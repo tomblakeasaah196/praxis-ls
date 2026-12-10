@@ -131,7 +131,7 @@ function NavCluster({
   const area = active ?? family.areas[0];
   if (!area) return null;
 
-  // An area with no sections of its own (the Control Tower, God mode) has
+  // An area with no sections of its own (the Control Tower, Help Center) has
   // nothing to list, so the row lists the family's AREAS instead. That is the
   // right answer for `monitor`, whose four members are each a single screen —
   // and it means the row is never a lone dropdown with nothing beside it.

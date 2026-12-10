@@ -171,9 +171,9 @@ const SECTION = {
   incident: "/fleet/incidents",
   work_order: "/fleet/work-orders",
   // Vault & compliance
-  compliance_flag: "/vault/compliance-flags",
-  document_vault: "/vault/documents",
-  document_signature: "/vault/signatures",
+  compliance_flag: "/control/compliance-flags",
+  document_vault: "/library/documents",
+  document_signature: "/library/documents",
   // Master data
   client: "/master/clients",
   supplier: "/master/suppliers",

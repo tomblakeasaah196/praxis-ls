@@ -56,7 +56,7 @@ function open(access: Partial<NavAccess>, task: Record<string, unknown> = TASK, 
     >
       <ApprovalsPage />
     </ShellContext.Provider>,
-    { path: "/governance/approvals", routes: { "/approvals": [task] } },
+    { path: "/control/approvals", routes: { "/approvals": [task] } },
   );
 }
 

@@ -294,6 +294,12 @@ d("Documents library: access follows the record, names come from it", () => {
     expect(await found("FAC-TEST-0142 mbarga")).toEqual([]);
   });
 
+  test("a search that is a document's number puts that document first (CFG-03)", async () => {
+    const ceo = reach({ ceo: true });
+    const first = (await repo().libraryPage(c, ceo, { tab: "documents", q: "fac-test-0142", limit: 200 })).rows[0];
+    expect(String(first.doc_id)).toBe(String(ids.invoice));
+  });
+
   /* ── PR 3: activity and expiry (14990) ───────────────────────────────── */
 
   test("activity: an open is one line per ten minutes, and its readers are the file's", async () => {

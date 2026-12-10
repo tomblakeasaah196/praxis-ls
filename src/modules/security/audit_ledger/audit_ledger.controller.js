@@ -1,10 +1,11 @@
 // ai:none — the append-only audit ledger. It RECORDS what the AI did; a tool that writes to it would be the AI marking its own homework, and reads go through each module's own trail.
-// search:none — the audit ledger is evidence filtered by actor and date on Governance › Audit ledger, never browsed by name.
+// search:none — the audit log is evidence filtered by period and searched on Control › Audit Log, never browsed by name.
 "use strict";
 const { asyncHandler, AppError } = require("../../../utils/errors");
 const { makeController } = require("../../../shared/crud/resource");
 const service = require("./audit_ledger.service");
-const { resolveEntityLabel } = require("./entity-label");
+const { resolveEntityLabel, labelsFor } = require("./entity-label");
+const { moduleNames } = require("@praxis/shared");
 
 // Base CRUD + soft-delete restore stay ENV-scoped: soft_delete rows and the
 // business records they restore are per-environment business data.
@@ -47,6 +48,60 @@ const get = asyncHandler(async (req, res) => {
   // client falls back to the raw entity_ref, same as before this existed.
   const entity_label = await resolveEntityLabel(req, row.entity_ref);
   res.json({ data: { ...row, entity_label } });
+});
+
+// GET /audit — the Audit Log (USR-10..13). Replaces crud.list (newest rows,
+// no period, no search). Query: `q`, `from` / `to` (ISO instants, `to`
+// exclusive), `before` (the last ledger_id the screen holds, for Load More),
+// `limit` (1..200, default 50). Answers `{ data, meta: { has_more, limit } }`;
+// the sibling `meta` keeps apiPaged from collapsing the list.
+//
+// Each row carries `actor_name` and `entity_label`, so the screen shows a
+// person and a record rather than two UUIDs. The name is the snapshot taken
+// when they acted (migration 0510), else today's name; a row neither can name
+// keeps `actor_name: null` and the screen says "Someone".
+const ISO = /^\d{4}-\d{2}-\d{2}(T[\d:.]+(Z|[+-]\d{2}:?\d{2})?)?$/;
+const fold = (v) => String(v || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+
+function moduleKeysNamed(q) {
+  const term = fold(q).trim();
+  if (term.length < 3) return [];
+  return Object.keys(moduleNames.MODULE_NAMES || {}).filter((key) => {
+    const t = moduleNames.moduleText(key) || {};
+    return fold(t.name).includes(term) || fold(t.name_fr).includes(term);
+  });
+}
+
+const list = asyncHandler(async (req, res) => {
+  const limit = Math.min(Math.max(Number.parseInt(req.query.limit, 10) || 50, 1), 200);
+  const from = ISO.test(String(req.query.from || "")) ? req.query.from : null;
+  const to = ISO.test(String(req.query.to || "")) ? req.query.to : null;
+  const before = /^\d{1,18}$/.test(String(req.query.before || "")) ? req.query.before : null;
+  const q = String(req.query.q || "").slice(0, 120);
+
+  const { rows, hasMore } = await req.tenantDb((c) =>
+    service.searchLog(c, { q, from, to, before, limit, moduleKeys: moduleKeysNamed(q) }),
+  );
+
+  const unnamed = [...new Set(rows.filter((r) => !r.actor_name_snapshot && r.actor_user_id).map((r) => r.actor_user_id))];
+  const names = new Map();
+  if (unnamed.length) {
+    const found = await req.identityDb((c) =>
+      c.query("SELECT user_id::text AS id, full_name FROM app_user WHERE user_id = ANY($1::uuid[])", [unnamed]),
+    );
+    for (const u of found.rows) names.set(u.id, u.full_name);
+  }
+  const labels = await labelsFor(req, rows.map((r) => r.entity_ref));
+
+  res.json({
+    data: rows.map((r) => ({
+      ...r,
+      actor_name: r.actor_name_snapshot || names.get(String(r.actor_user_id)) || null,
+      entity_label: labels.get(r.entity_ref)?.label || null,
+      entity_noun: labels.get(r.entity_ref)?.noun || null,
+    })),
+    meta: { has_more: hasMore, limit },
+  });
 });
 
 const listSoftDeletes = asyncHandler(async (req, res) => {
@@ -155,7 +210,8 @@ module.exports = {
   listReviews, createReview, getReview, completeReview, decideEntry,
   listSecurityEvents,
   myFeed,
-  // Must follow `...crud` — overrides crud.get with the scope-aware version
-  // above. `list` is intentionally left as crud.list, unchanged.
+  // Must follow `...crud`: overrides crud.get with the scope-aware version
+  // and crud.list with the Audit Log's search above.
   get,
+  list,
 };

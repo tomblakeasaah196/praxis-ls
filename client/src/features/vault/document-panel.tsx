@@ -10,7 +10,9 @@ import i18n, { tr } from "@/lib/i18n";
 import { dateFmt, dateTimeFmt } from "@/lib/format";
 import { useAuth } from "@/app/auth/auth-context";
 import { useCan, useCanOpenRoute } from "@/lib/route-access";
-import { useListPaged, useResource } from "@/lib/use-resource";
+import { errMsg, useList, useListPaged, useResource } from "@/lib/use-resource";
+import { tenant } from "@/lib/api-client";
+import { usePrompt } from "@/components/ui/use-prompt";
 import { downloadVaultDoc } from "@/lib/vault-file";
 import {
   ACTIVITY_LABEL,
@@ -59,6 +61,92 @@ function DocumentActivity({ docId }: { docId: string }) {
         ))}
       </ul>
       <Pagination page={page} pageSize={25} total={lines.total} onPageChange={setPage} />
+    </section>
+  );
+}
+
+type SignatureLine = {
+  signature_id: string;
+  document_vault_id?: string | null;
+  signer_name?: string | null;
+  signer_role?: string | null;
+  assurance_words?: string | null;
+  status?: string | null;
+  signed_at?: string | null;
+  verify_code?: string | null;
+  revoked_at?: string | null;
+};
+
+/**
+ * The signatures on this document (CFG-03, 10/12/2026). The Signatures tab was
+ * a lookup by reference; the lookup is now the library's own search, and what
+ * it showed is here beside the preview, with its one write, Revoke (`approve`
+ * on the vault, as the route is). Signing and the external chain live on the
+ * record's own screen.
+ */
+export function DocumentSignatures({ row }: { row: LibraryRow }) {
+  const can = useCan("MOD-64");
+  const [prompt, promptDialog] = usePrompt();
+  const [failed, setFailed] = React.useState<string | null>(null);
+  const ref = row.entity_ref && row.entity_ref.includes(":") ? row.entity_ref : null;
+  const { rows, error, reload } = useList<SignatureLine>(
+    ref ? `/signatures?entity_ref=${encodeURIComponent(ref)}` : null,
+  );
+  if (!ref || error || !rows) return null;
+  // A signature tied to another version of the file is not this file's.
+  const mine = rows.filter((s) => !s.document_vault_id || s.document_vault_id === row.doc_id);
+  if (!mine.length) return null;
+
+  const revoke = async (s: SignatureLine) => {
+    const reason = await prompt({
+      title: tr("Revoke This Signature"),
+      description: tr("Anyone scanning a printed copy is told it was revoked, and why."),
+      label: tr("Reason"),
+      placeholder: tr("Signed against the wrong revision"),
+      validate: (v) => (v.trim().length < 3 ? tr("At least 3 characters.") : null),
+      confirmLabel: tr("Revoke"),
+    });
+    if (!reason) return;
+    setFailed(null);
+    try {
+      await tenant(`/signatures/${encodeURIComponent(s.signature_id)}/revoke`, {
+        method: "POST",
+        body: { reason },
+      });
+      reload();
+    } catch (e) {
+      setFailed(errMsg(e));
+    }
+  };
+
+  return (
+    <section className="space-y-1">
+      <h3 className="text-sm font-semibold">{tr("Signatures")}</h3>
+      {failed ? <ErrorState message={failed} /> : null}
+      <ul className="divide-y rounded-lg border">
+        {mine.map((s) => (
+          <li key={s.signature_id} className="flex items-center justify-between gap-3 px-3 py-2 text-sm">
+            <span className="min-w-0">
+              <span className="font-medium">{s.signer_name || tr("Signer")}</span>
+              {s.signer_role ? <span className="text-muted-foreground"> · {s.signer_role}</span> : null}
+              {s.assurance_words ? (
+                <span className="block text-xs text-muted-foreground">{s.assurance_words}</span>
+              ) : null}
+            </span>
+            <span className="flex shrink-0 flex-col items-end gap-1 text-xs text-muted-foreground">
+              {s.status ? <StatusPill status={s.status} /> : null}
+              <span className="num">{dateTimeFmt(s.signed_at)}</span>
+              {s.verify_code ? <span className="num">{s.verify_code}</span> : null}
+              {can("approve") && !s.revoked_at ? (
+                <Button size="sm" variant="ghost" onClick={() => void revoke(s)}>
+                  {tr("Revoke")}
+                </Button>
+              ) : null}
+            </span>
+          </li>
+        ))}
+      </ul>
+      {promptDialog}
     </section>
   );
 }
@@ -129,6 +217,8 @@ export function DocumentPanel({
       </div>
 
       <VaultPreviewBody docId={row.doc_id} title={name} className="h-[55vh]" />
+
+      {row.signed ? <DocumentSignatures row={row} /> : null}
 
       <dl className="divide-y rounded-lg border px-3">
         <Detail label={mail ? tr("Mail Subject") : tr("Belongs To")}>{row.belongs_to}</Detail>

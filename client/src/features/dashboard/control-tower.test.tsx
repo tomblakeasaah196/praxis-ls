@@ -583,10 +583,10 @@ describe("Briefing", () => {
     );
     expect(
       screen.getByRole("link", { name: /awaiting approval/ }),
-    ).toHaveAttribute("href", "/governance/approvals");
+    ).toHaveAttribute("href", "/control/approvals");
     expect(
       screen.getByRole("link", { name: /compliance flag/ }),
-    ).toHaveAttribute("href", "/vault/compliance-flags");
+    ).toHaveAttribute("href", "/control/compliance-flags");
     expect(
       screen.getByRole("link", { name: /unposted journal/ }),
     ).toHaveAttribute("href", "/finance/journals");

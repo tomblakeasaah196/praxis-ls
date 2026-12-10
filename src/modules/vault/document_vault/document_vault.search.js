@@ -20,7 +20,7 @@ module.exports = recordProvider({
   type: "document",
   module: "MOD-64",
   label: { en: "Documents", fr: "Documents" },
-  route: "/vault/documents",
+  route: "/library/documents",
   from: `document_vault dv ${library.REF_JOIN}`,
   columns: ["dv.original_name", `(${c.type_label})`, `(${c.number})`, `(${c.party})`],
   select: `dv.doc_id AS id, ${c.number} AS ref,
@@ -32,5 +32,5 @@ module.exports = recordProvider({
   prepare: (identityClient, user) => library.reachFor(identityClient, user),
   restrict: (reach, params) => library.readable(reach, params, c),
   order: "dv.created_at DESC",
-  url: (r) => `/vault/documents?focus=${encodeURIComponent(r.id)}`,
+  url: (r) => `/library/documents?focus=${encodeURIComponent(r.id)}`,
 });

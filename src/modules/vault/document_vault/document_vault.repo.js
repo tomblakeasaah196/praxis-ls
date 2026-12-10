@@ -196,11 +196,19 @@ async function pageOf(client, reach, q) {
   const recent = truthy(q.recent);
   const seen = recent ? seenBy(reach, params) : "";
   const { wh, words } = filtersOf(reach, q, params, c);
+  // Search by reference (CFG-03, 10/12/2026): the Signatures tab's lookup moved
+  // here, so a search that IS a document's number puts that document first,
+  // and the screen opens it. One word only: a number has no spaces.
+  let exact = "";
+  if (words.length === 1) {
+    params.push(words[0]);
+    exact = `(search_fold(coalesce(${c.number}, '')) = search_fold($${params.length}::text)) DESC,`;
+  }
   const { rows } = await client.query(
     `SELECT dv.doc_id, ${TOTAL_COL}
        FROM document_vault dv ${library.REF_JOIN} ${hayOf(c, words)} ${seen}
       WHERE ${wh.join(" AND ")}
-      ORDER BY ${recent ? "seen.at DESC," : ""} dv.created_at DESC, dv.doc_id DESC
+      ORDER BY ${exact} ${recent ? "seen.at DESC," : ""} dv.created_at DESC, dv.doc_id DESC
       LIMIT $1 OFFSET $2`,
     params,
   );

@@ -144,7 +144,7 @@ async function questionsBetween(client, from, to, { limit = 20 } = {}) {
  * (rbac.js). Names come back so a refusal can say who to ask.
  */
 async function budgetAdmins(client, { action = "view" } = {}) {
-  const col = action === "edit" ? "can_update" : "can_read";
+  const col = action === "approve" ? "can_approve" : action === "edit" ? "can_update" : "can_read";
   const { rows } = await client.query(
     `SELECT DISTINCT u.user_id, u.full_name, u.email
        FROM app_user u

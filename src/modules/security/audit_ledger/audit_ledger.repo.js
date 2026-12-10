@@ -157,6 +157,56 @@ async function myFeed(client, userId, cap) {
   return rows;
 }
 
+// The Audit Log's list (USR-10..13, 10/12/2026). It replaced crud.list, which
+// returned the newest rows with no period and no search, so the screen loaded
+// one page and searched only what it had: last month was unreachable and a
+// search never found it. Keyset paging on ledger_id (a per-schema identity,
+// strictly increasing), so Load More is stable while new rows arrive; one row
+// past the limit says whether there is more without a count over the table.
+//
+// `q` matches the action, the record reference, the module code, the person's
+// name as it was when they acted and their role. `moduleKeys` are the codes
+// whose NAME matched in either language, resolved by the controller, so
+// "Coffre" finds MOD-64 rows without the ledger storing a name.
+const LOG_COLUMNS =
+  "ledger_id, created_at, actor_user_id, actor_role, action, module_key, entity_ref, " +
+  "metadata, is_sensitive, actor_name_snapshot";
+
+const escapeLike = (s) => s.replace(/[\\%_]/g, (ch) => "\\" + ch);
+
+async function searchLog(client, { q, from, to, before, limit, moduleKeys = [] } = {}) {
+  const params = [];
+  const where = [];
+  const add = (v) => {
+    params.push(v);
+    return `$${params.length}`;
+  };
+  if (from) where.push(`created_at >= ${add(from)}::timestamptz`);
+  if (to) where.push(`created_at < ${add(to)}::timestamptz`);
+  if (before) where.push(`ledger_id < ${add(before)}::bigint`);
+  const term = String(q || "").trim();
+  if (term) {
+    const like = add(`%${escapeLike(term)}%`);
+    const ors = [
+      `action ILIKE ${like}`,
+      `entity_ref ILIKE ${like}`,
+      `module_key::text ILIKE ${like}`,
+      `actor_name_snapshot ILIKE ${like}`,
+      `actor_role ILIKE ${like}`,
+    ];
+    if (moduleKeys.length) ors.push(`upper(module_key::text) = ANY(${add(moduleKeys)}::text[])`);
+    where.push(`(${ors.join(" OR ")})`);
+  }
+  const cap = add(limit + 1);
+  const { rows } = await client.query(
+    `SELECT ${LOG_COLUMNS} FROM immutable_ledger` +
+      (where.length ? ` WHERE ${where.join(" AND ")}` : "") +
+      ` ORDER BY ledger_id DESC LIMIT ${cap}`,
+    params,
+  );
+  return { rows: rows.slice(0, limit), hasMore: rows.length > limit };
+}
+
 // ── Security-events read (4.2) — security-critical rows out of event_log ──
 async function listSecurityEvents(client, q = {}) {
   const limit = Math.min(Math.max(parseInt(q.limit, 10) || 50, 1), 200);
@@ -177,6 +227,7 @@ async function listSecurityEvents(client, q = {}) {
 
 module.exports = {
   ...crud,
+  searchLog,
   listSoftDeletes,
   getSoftDelete,
   requestRestore,

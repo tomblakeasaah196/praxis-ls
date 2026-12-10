@@ -123,18 +123,13 @@ describe("the settings hub offers only the editors you can open", () => {
   });
 
   it("never collapses to a bare heading, even for a user with no grants at all", () => {
-    // WHY THIS CANNOT GO EMPTY TODAY, which is worth pinning rather than
-    // assuming: "My Appearance" is registered with `module_key: null` — it is
-    // the personal typography screen, deliberately ungated, and the shell's
-    // account menu already points every user at it. So the filtered grid always
-    // keeps at least that one card.
-    //
-    // The empty branch in the component is still there for the day that stops
-    // being true; it is not reachable from the current registry, and a test
-    // that forced it would be testing a fixture rather than the screen.
+    // My Appearance was the one ungated card and kept the grid from ever going
+    // empty. It became a My Workspace tab (SET-17, 10/12/2026), so a user with
+    // no grants now reaches the hub's own empty branch: still one page title,
+    // and no administration offered.
     mount(<SettingsHub />, shell([]));
     expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
-    expect(screen.getByText("My Appearance")).toBeInTheDocument();
+    expect(screen.queryByText("My Appearance")).toBeNull();
     expect(screen.queryByText("IAM & Security")).toBeNull();
   });
 

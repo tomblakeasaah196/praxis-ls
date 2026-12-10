@@ -161,20 +161,17 @@ describe("an area lands under exactly one verb", () => {
     expect(placement()).toEqual({
       // `ai` is the assistant's workspace, gated on MOD-78 (Praxis AI), which
       // sits in the monitor group, so it files under Monitor. Its admin
-      // counterpart, `ai-control` (MOD-70), stays in `configure`. The split is
-      // deliberate: use the assistant here, set its budget there.
-      monitor: ["tower", "workspace", "ai", "comms", "support"],
+      // counterpart, Control's AI tab (MOD-70), stays in `configure`. The split
+      // is deliberate: use the assistant here, set its budget there. The Help
+      // Center is ungated and names its family (SET-11, 10/12/2026).
+      monitor: ["tower", "workspace", "ai", "comms", "support", "help"],
       engage: ["sales", "commercial", "procurement"],
       fulfill: ["operations", "wms", "fleet"],
       transact: ["finance", "costing"],
       empower: ["hr"],
-      configure: [
-        "master",
-        "vault",
-        "governance",
-        "ai-control",
-        "settings",
-      ],
+      // The Configure round (CFG-07, 10/12/2026): Master Data, Library,
+      // Control, Settings.
+      configure: ["master", "library", "control", "settings"],
     });
   });
 
@@ -188,8 +185,12 @@ describe("an area lands under exactly one verb", () => {
    * makes it 1–3 and the Vault stays where a document vault belongs.
    */
   it("counts modules rather than screens, so one module cannot outvote three", () => {
-    expect(placement().configure).toContain("vault");
-    expect(placement().monitor).not.toContain("vault");
+    // The Vault this case was written for is now Library (MOD-64 alone) and
+    // Control (flags, approvals, users, roles, audit, AI). Both stay where an
+    // administrator looks for them.
+    expect(placement().configure).toEqual(expect.arrayContaining(["library", "control"]));
+    expect(placement().monitor).not.toContain("library");
+    expect(placement().monitor).not.toContain("control");
   });
 
   /** Finance keeps its Tax center (MOD-07) and its Chart of Accounts (MOD-06)

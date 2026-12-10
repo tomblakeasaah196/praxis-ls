@@ -1,5 +1,5 @@
 /**
- * Governance & Security › Roles: the role list, and one page per role
+ * Control › Roles: the role list, and one page per role
  * (`?role=<id>`) that holds everything about it (owner decisions of 4 Dec
  * 2026; SmartLS tracker I-01, I-03).
  *
@@ -48,7 +48,7 @@ import { RoleHiddenFields } from "./field-visibility";
 import { RoleKpiPanel } from "./role-kpi-panel";
 import { type Role, ConfirmDelete, shell } from "./shared";
 
-const CRUMB = <HubCrumb area="Governance & Security" to="/governance" />;
+const CRUMB = <HubCrumb area="Control" to="/control" />;
 const isCeoRole = (r: Role) => String(r.code).toUpperCase() === "CEO";
 
 function RoleForm({

@@ -27,6 +27,7 @@ import {
 import { ApiError } from "@/lib/api-client";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/data-list";
+import { HubCrumb, HubTabs } from "@/components/tabbed-hub";
 import { SettingsCard, Field, Segmented } from "@/components/settings/controls";
 import { FontPicker } from "@/components/settings/font-picker";
 import { fontByValue } from "@/lib/fonts";
@@ -167,9 +168,11 @@ export function MyAppearancePage() {
      */
     <section className={pageShell.wide}>
       <PageHeader
+        eyebrow={<HubCrumb area="My Workspace" to="/workspace" />}
         title="My Appearance"
         description="Your own typography. Applies to you across every device you sign in on, and to nobody else."
       />
+      <HubTabs />
 
       <div className="mt-2 grid gap-6 lg:grid-cols-[minmax(0,32rem)_minmax(0,1fr)]">
         <div className="flex min-w-0 flex-col gap-5">

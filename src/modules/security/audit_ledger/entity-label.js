@@ -35,6 +35,19 @@ const ENTITY_LABEL = {
   app_user: { schema: "identity", table: "app_user", pk: "user_id", column: "full_name" },
   corporate_entity: { schema: "tenant", table: "corporate_entity", pk: "entity_id", column: "legal_name" },
   vacancy: { schema: "tenant", table: "vacancy", pk: "vacancy_id", column: "title" },
+  // The Audit Log's names (USR-11, 10/12/2026): it read `employee:<uuid>`.
+  // Each prefix is one a module writes (`client:${id}`, `employee:${id}`, the
+  // CRUD kit's `client_master`, `supplier_master`, `iam_role`, `workflow`), and
+  // each column was checked against its migration (0300, 0230, 0110, 0120).
+  employee: { schema: "tenant", table: "employee", pk: "employee_id", column: "full_name" },
+  client: { schema: "tenant", table: "client_master", pk: "client_id", column: "name" },
+  client_master: { schema: "tenant", table: "client_master", pk: "client_id", column: "name" },
+  supplier: { schema: "tenant", table: "supplier_master", pk: "supplier_id", column: "name" },
+  supplier_master: { schema: "tenant", table: "supplier_master", pk: "supplier_id", column: "name" },
+  treasury_account: { schema: "tenant", table: "treasury_account", pk: "treasury_account_id", column: "label" },
+  iam_role: { schema: "identity", table: "role", pk: "role_id", column: "name" },
+  role: { schema: "identity", table: "role", pk: "role_id", column: "name" },
+  workflow: { schema: "tenant", table: "workflow", pk: "workflow_id", column: "name" },
 };
 
 function parseRef(entityRef) {
@@ -71,4 +84,76 @@ async function resolveEntityLabel(req, entityRef) {
   }
 }
 
-module.exports = { ENTITY_LABEL, resolveEntityLabel };
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * Names for a page of the Audit Log, in one query per record type rather than
+ * one per row (USR-11). Reads this file's map first, then the notification
+ * label registry (`shared/notifications/record-label.js`), which already names
+ * invoices, files, quotations, payroll runs and the rest the way people say
+ * them. Returns `Map<entity_ref, { label, noun }>`; anything unresolved is
+ * simply absent and the row keeps its type. Never throws: a name is an
+ * enrichment, and the log must list whether or not it works.
+ */
+async function labelsFor(req, entityRefs) {
+  const recordLabel = require("../../../shared/notifications/record-label");
+  const byType = new Map();
+  for (const ref of new Set((entityRefs || []).filter(Boolean))) {
+    const parsed = recordLabel.parseRef(ref);
+    if (!parsed || !UUID.test(parsed.id)) continue;
+    if (!ENTITY_LABEL[parsed.type] && !recordLabel.REGISTRY[parsed.type]) continue;
+    if (!byType.has(parsed.type)) byType.set(parsed.type, new Map());
+    const ids = byType.get(parsed.type);
+    const id = parsed.id.toLowerCase();
+    if (!ids.has(id)) ids.set(id, []);
+    ids.get(id).push(ref);
+  }
+  const out = new Map();
+  for (const [type, ids] of byType) {
+    const meta = ENTITY_LABEL[type];
+    const entry = meta ? null : recordLabel.REGISTRY[type];
+    const db = meta && meta.schema === "identity" ? req.identityDb : req.tenantDb;
+    // `table`, `pk`, `column`, `from` and `label` are constants of this file
+    // and of record-label.js; only the ids are parameters.
+    const sql = meta
+      ? `SELECT ${meta.pk}::text AS id, ${meta.column}::text AS label, NULL::text AS party FROM ${meta.table} WHERE ${meta.pk} = ANY($1::uuid[])`
+      : `SELECT ${entry.pk}::text AS id, (${entry.label})::text AS label, ${entry.party ? `(${entry.party})::text` : "NULL::text"} AS party FROM ${entry.from} WHERE ${entry.pk} = ANY($1::uuid[])`;
+    // A savepoint, so a type whose table this schema lacks fails alone and
+    // does not abort the request's transaction for the next type.
+    const rows = await db(async (c) => {
+      let saved = false;
+      try {
+        await c.query("SAVEPOINT praxis_audit_label");
+        saved = true;
+      } catch {
+        /* @silent:parse autocommit: a failed lookup aborts nothing and needs no guard */
+      }
+      try {
+        const res = await c.query(sql, [[...ids.keys()]]);
+        if (saved) await c.query("RELEASE SAVEPOINT praxis_audit_label");
+        return res.rows;
+      } catch {
+        if (saved) {
+          try {
+            await c.query("ROLLBACK TO SAVEPOINT praxis_audit_label");
+          } catch {
+            /* @silent:teardown the connection is already unusable; the original error is the useful one */
+          }
+        }
+        return [];
+      }
+    });
+    for (const row of rows) {
+      const label = row.label && String(row.label).replace(/\s+/g, " ").trim();
+      if (!label) continue;
+      const party = row.party && String(row.party).replace(/\s+/g, " ").trim();
+      const text = party ? `${label}, ${party}` : label;
+      for (const ref of ids.get(String(row.id).toLowerCase()) || []) {
+        out.set(ref, { label: text, noun: entry ? entry.noun : null });
+      }
+    }
+  }
+  return out;
+}
+
+module.exports = { ENTITY_LABEL, resolveEntityLabel, labelsFor };

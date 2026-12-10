@@ -1,11 +1,16 @@
 /**
- * Governance — the audit ledger and access reviews.
+ * Control › Audit Log, plus security events, access reviews and the restore
+ * queue.
  *
- * Split out of `features/governance/pages.tsx` (928 lines) in Phase 4, audit F7.
+ * The Log tab (USR-10..13, 10/12/2026) is fetched from the server a page at a
+ * time, filtered there by period and search, so Load More reaches last month
+ * and a search finds rows the screen has not loaded. Each row names the
+ * person and the record (the server resolves both) and says the action in
+ * words, in English or French (`lib/audit-action.ts`).
  */
 
 import * as React from "react";
-import { tr } from "@/lib/i18n";
+import i18n, { tr, useLang } from "@/lib/i18n";
 import { Segmented } from "@/components/ui/segmented";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -17,7 +22,14 @@ import { HubCrumb, HubTabs } from "@/components/tabbed-hub";
 import { Pill, type Tone } from "@/components/ui/pill";
 import { useList, useResource, errMsg } from "@/lib/use-resource";
 import { tenant } from "@/lib/api-client";
-import { num, dateFmt, enumLabel } from "@/lib/format";
+import { num, dateFmt, dateTimeFmt, enumLabel, friendlyModule } from "@/lib/format";
+import { useInfiniteQuery, keepPreviousData } from "@tanstack/react-query";
+import { tenantPaged } from "@/lib/api-client";
+import { tenantKey } from "@/lib/query-client";
+import { SearchField } from "@/features/workspace/search-field";
+import { NativeSelect } from "@/components/ui/select";
+import { moduleNames } from "@praxis/shared";
+import { auditAction, auditRecordNoun } from "@/lib/audit-action";
 import { RowActions } from "@/components/ui/row-actions";
 import { AuditDetailModal } from "@/components/audit/audit-detail-modal";
 import { shell, shortId } from "./shared";
@@ -48,11 +60,42 @@ type LedgerEntry = {
   action: string;
   module_key?: string | null;
   entity_ref?: string | null;
-  before_json?: unknown;
-  after_json?: unknown;
-  ip?: string | null;
+  metadata?: Record<string, unknown> | null;
+  is_sensitive?: boolean;
+  actor_name_snapshot?: string | null;
+  /** Resolved by GET /audit: the person, and the record by its name. */
+  actor_name?: string | null;
+  entity_label?: string | null;
   created_at?: string | null;
 };
+
+/** The owner's answer (10/12/2026): the Log opens on the last 30 days. */
+type Period = "today" | "7" | "30" | "90" | "all";
+const PAGE = 50;
+
+function periodStart(p: Period): string | null {
+  if (p === "all") return null;
+  const d = new Date();
+  d.setHours(0, 0, 0, 0);
+  if (p !== "today") d.setDate(d.getDate() - Number(p));
+  return d.toISOString();
+}
+
+function logPath(q: string, period: Period, before: string | null): string {
+  const p = new URLSearchParams({ limit: String(PAGE) });
+  const from = periodStart(period);
+  if (from) p.set("from", from);
+  if (q.trim()) p.set("q", q.trim());
+  if (before) p.set("before", before);
+  return `/audit?${p.toString()}`;
+}
+
+/** "Vault & Compliance: Documents & Signatures", never "MOD-64". */
+function moduleLabel(key: string | null | undefined, action: string, lang: string): string {
+  const text = key ? moduleNames.moduleText(String(key).toUpperCase()) : null;
+  if (text) return lang.startsWith("fr") ? text.name_fr || text.name : text.name;
+  return friendlyModule(key, action);
+}
 type SecurityEvent = {
   event_id: number | string;
   event_type_key: string;
@@ -335,7 +378,25 @@ export function AuditPage() {
   const actorName = useActorNames();
   const [q, setQ] = React.useState("");
 
-  const ledger = useList<LedgerEntry>(tab === "ledger" ? "/audit" : null);
+  useLang();
+  const lang = i18n.language || "en";
+  const [period, setPeriod] = React.useState<Period>("30");
+  const [logQ, setLogQ] = React.useState("");
+  const ledger = useInfiniteQuery({
+    queryKey: [...tenantKey("/audit"), "log", period, logQ],
+    queryFn: ({ pageParam }) => tenantPaged<LedgerEntry[]>(logPath(logQ, period, pageParam)),
+    initialPageParam: null as string | null,
+    getNextPageParam: (last) => {
+      const rows = Array.isArray(last.data) ? last.data : [];
+      return last.hasMore && rows.length ? String(rows[rows.length - 1].ledger_id) : undefined;
+    },
+    enabled: tab === "ledger",
+    placeholderData: keepPreviousData,
+  });
+  const ledgerRows: LedgerEntry[] = React.useMemo(
+    () => (ledger.data?.pages ?? []).flatMap((pg) => (Array.isArray(pg.data) ? pg.data : [])),
+    [ledger.data],
+  );
   const events = useList<SecurityEvent>(
     tab === "events" ? "/audit/events" : null,
   );
@@ -373,36 +434,38 @@ export function AuditPage() {
 
   const ledgerCols: Column<LedgerEntry>[] = [
     {
+      key: "created_at",
+      label: "When",
+      render: (r) => <span className="num whitespace-nowrap">{dateTimeFmt(r.created_at)}</span>,
+    },
+    {
+      key: "actor_name",
+      label: "Who",
+      render: (r) => r.actor_name || r.actor_name_snapshot || tr("Someone"),
+    },
+    {
       key: "action",
       label: "Action",
       render: (r) => (
-        <span className="font-medium text-primary-ink">
-          {enumLabel(r.action)}
+        <span className="font-medium text-foreground">
+          {auditAction(r, lang)}
+          {r.is_sensitive ? (
+            <Pill tone="warn" className="ml-2">
+              {tr("Sensitive")}
+            </Pill>
+          ) : null}
         </span>
       ),
     },
     {
+      key: "entity_label",
+      label: "Record",
+      render: (r) => r.entity_label || auditRecordNoun(r.entity_ref, lang) || "—",
+    },
+    {
       key: "module_key",
       label: "Module",
-      render: (r) =>
-        r.module_key ? <Pill tone="mute">{r.module_key}</Pill> : "—",
-    },
-    {
-      key: "entity_ref",
-      label: "Entity",
-      render: (r) => (
-        <span className="num text-muted-foreground">{r.entity_ref || "—"}</span>
-      ),
-    },
-    {
-      key: "actor_user_id",
-      label: "Actor",
-      render: (r) => actor(r.actor_user_id),
-    },
-    {
-      key: "created_at",
-      label: "When",
-      render: (r) => <span className="num">{dateFmt(r.created_at)}</span>,
+      render: (r) => <span className="text-muted-foreground">{moduleLabel(r.module_key, r.action, lang)}</span>,
     },
   ];
   const eventCols: Column<SecurityEvent>[] = [
@@ -552,9 +615,6 @@ export function AuditPage() {
     },
   ];
 
-  const ledgerRows = (ledger.rows || []).filter((r) =>
-    hit(`${r.action} ${r.entity_ref || ""} ${r.module_key || ""}`),
-  );
   const eventRows = (events.rows || []).filter((r) =>
     hit(`${r.event_type_key} ${r.entity_ref || ""} ${r.module_key || ""}`),
   );
@@ -565,8 +625,8 @@ export function AuditPage() {
   return (
     <section className={shell}>
       <PageHeader
-        eyebrow={<HubCrumb area="Governance & Security" to="/governance" />}
-        title="Audit Ledger"
+        eyebrow={<HubCrumb area="Control" to="/control" />}
+        title="Audit Log"
         description="Append-only trail of every create, lock, post, reverse, permission change and AI action. Writes are blocked at the database, not just the API."
         action={
           tab === "reviews" && can("create") ? (
@@ -582,7 +642,7 @@ export function AuditPage() {
         value={tab}
         onChange={setTab}
         options={[
-          { value: "ledger", label: "Ledger" },
+          { value: "ledger", label: "Log" },
           { value: "events", label: "Security Events" },
           { value: "reviews", label: "Access Reviews" },
           { value: "restores", label: "Restore Queue" },
@@ -596,27 +656,55 @@ export function AuditPage() {
 
       {tab === "ledger" && (
         <>
-          <div className="mb-3 flex justify-end">
-            <Input
-              value={q}
-              onChange={(e) => setQ(e.target.value)}
-              placeholder="Search action, entity or module…"
+          <div className="mb-3 flex flex-wrap items-end justify-end gap-2">
+            <NativeSelect
+              aria-label={tr("Period")}
+              value={period}
+              onChange={(e) => setPeriod(e.target.value as Period)}
+              className="w-auto"
+            >
+              <option value="today">{tr("Today")}</option>
+              <option value="7">{tr("Last 7 Days")}</option>
+              <option value="30">{tr("Last 30 Days")}</option>
+              <option value="90">{tr("Last 90 Days")}</option>
+              <option value="all">{tr("Everything")}</option>
+            </NativeSelect>
+            <SearchField
+              value={logQ}
+              onChange={setLogQ}
+              label={tr("Search the audit log")}
+              placeholder={tr("Person, action, record or module")}
               className="w-full max-w-xs"
             />
           </div>
           <DataList
             columns={ledgerCols}
-            rows={ledger.loading ? null : ledgerRows}
-            error={ledger.error}
-            loading={ledger.loading}
+            rows={ledger.isPending ? null : ledgerRows}
+            error={ledger.error ? errMsg(ledger.error) : null}
+            loading={ledger.isPending}
             rowKey={(r) => String(r.ledger_id)}
             onRowClick={(r) => setDetail(r)}
-            empty={{
-              title: "Ledger is empty",
-              /* @prose:keep the Ledger tab's empty state, and all it then shows. */
-              hint: "Entries appear as documents are locked, posted or reversed.",
-            }}
+            empty={
+              logQ.trim() || period !== "all"
+                ? { title: tr("Nothing in this period matches") }
+                : {
+                    title: "Ledger is empty",
+                    /* @prose:keep the Log tab's empty state, and all it then shows. */
+                    hint: "Entries appear as documents are locked, posted or reversed.",
+                  }
+            }
           />
+          {ledger.hasNextPage && (
+            <div className="mt-3 flex justify-center">
+              <Button
+                variant="outline"
+                onClick={() => void ledger.fetchNextPage()}
+                loading={ledger.isFetchingNextPage}
+              >
+                {tr("Load More")}
+              </Button>
+            </div>
+          )}
         </>
       )}
 
@@ -693,8 +781,9 @@ export function AuditPage() {
 
       {detail && (
         <AuditDetailModal
-          row={detail}
+          row={{ ...detail, ledger_scope: "tenant" }}
           actorName={actorName}
+          subject="others"
           onClose={() => setDetail(null)}
         />
       )}

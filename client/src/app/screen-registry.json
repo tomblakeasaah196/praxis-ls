@@ -1,6 +1,6 @@
 {
   "$comment": "Canonical UI screen registry — the AI's map of the app's screens. Each screen maps to its route, the module it belongs to (module_key), a one-line purpose, and the AI action_keys reachable from it. Keep this in sync when adding a route (see doc/AI_READINESS.md). Ingested into the AI global corpus by src/services/ai/knowledge/codebase.js; also usable by the frontend for nav/breadcrumbs.",
-  "$comment_actions": "`actions[]` is now COMPLETE for every <module>.ai.js manifest action, not just a sample. It is read in both directions: screen->actions grounds the assistant ('where do I raise an invoice?'), and the INVERSION action->route is how src/services/ai/answer-sources.js turns the reads the orchestrator executed into the citations under an answer. An action missing here is an answer that cannot say where it read from, so tests/unit/ai-readiness.test.js asserts every manifest read is declared on exactly one screen. Where a module owns several screens the split is by entity, not by module_key (MOD-64's signatures live on /vault/signatures, its documents on /vault/documents).",
+  "$comment_actions": "`actions[]` is now COMPLETE for every <module>.ai.js manifest action, not just a sample. It is read in both directions: screen->actions grounds the assistant ('where do I raise an invoice?'), and the INVERSION action->route is how src/services/ai/answer-sources.js turns the reads the orchestrator executed into the citations under an answer. An action missing here is an answer that cannot say where it read from, so tests/unit/ai-readiness.test.js asserts every manifest read is declared on exactly one screen. Where a module owns several screens the split is by entity, not by module_key (MOD-64's documents and the signatures on them live on /library/documents).",
   "$comment_search": "Search that finds everything (meeting 6, PR 4 — G5). ⌘K reads this file for pages: every screen carries title_fr (and optional synonyms beside the shared list in packages/shared/schemas/search.js); hubs[] are the area landing pages (kept out of screens[] on purpose — route-access and the ribbon read screens[], and a hub is gated by its sections); redirects[] are old addresses that still work; section_hubs[] are hubs that keep their sections in their own component; tabs[] are every URL-addressable 360 tab (useUrlTab), with the record types they open on. app: public-web marks a screen served by the public site rather than this app. scripts/check-search-registry.js fails the build on a route, hub section, tab or record module this file does not account for, and on an entry the code no longer has.",
   "version": 1,
   "screens": [
@@ -33,8 +33,8 @@
     {
       "id": "security_users",
       "title": "Users",
-      "route": "/governance/users",
-      "area": "governance",
+      "route": "/control/users",
+      "area": "control",
       "module_key": "MOD-67",
       "purpose": "People with an account, and one page per person with everything they can do: their roles, access given to them alone (by family or module, at View, Work, Approve or Full), Copy Access From another person, signing authorities, branch access and where they are signed in.",
       "actions": [
@@ -54,8 +54,8 @@
     {
       "id": "security_roles",
       "title": "Roles",
-      "route": "/governance/roles",
-      "area": "governance",
+      "route": "/control/roles",
+      "area": "control",
       "module_key": "MOD-67",
       "purpose": "Roles, and one page per role: its access by family or module at View, Work, Approve or Full, Give All and Withdraw All, Copy Access From another role, the fields it cannot see, and its Control Tower band. New Role can start from a starter role.",
       "actions": [],
@@ -63,13 +63,21 @@
     },
     {
       "id": "audit",
-      "title": "Audit Ledger",
-      "route": "/governance/audit",
-      "area": "governance",
+      "title": "Audit Log",
+      "route": "/control/audit",
+      "area": "control",
       "module_key": "MOD-69",
-      "purpose": "Immutable audit trail + soft-delete restore.",
+      "purpose": "Who did what and when: every create, lock, post, reverse, permission change and AI action, written as a sentence with the person's name, the record's name and the module's name, the date and time on each row. Opens on the last 30 days, 50 rows at a time with Load More; the search runs on the server over everything. Also Security Events, Access Reviews and the Restore Queue.",
       "actions": [],
-      "title_fr": "Registre d'audit"
+      "title_fr": "Journal d'audit",
+      "synonyms": [
+        "audit ledger",
+        "audit trail",
+        "journal",
+        "piste d'audit",
+        "registre d'audit",
+        "historique"
+      ]
     },
     {
       "id": "notifications",
@@ -87,8 +95,8 @@
     {
       "id": "workflows",
       "title": "Approval Chains",
-      "route": "/governance/workflows",
-      "area": "governance",
+      "route": "/control/approval-chains",
+      "area": "control",
       "module_key": "MOD-67",
       "purpose": "Every event that can wait for a decision, and who decides it, in order: a role or the requester's line manager. Each chain has its history of versions. Events can be marked as needing no approval.",
       "actions": [
@@ -102,13 +110,20 @@
         "save_workflow_steps",
         "set_event_approval_needed"
       ],
-      "title_fr": "Circuits d'approbation"
+      "title_fr": "Circuits d'approbation",
+      "synonyms": [
+        "workflows",
+        "approval workflow",
+        "flux de travail",
+        "chaîne d'approbation",
+        "circuit de validation"
+      ]
     },
     {
       "id": "approvals",
       "title": "Approvals",
-      "route": "/governance/approvals",
-      "area": "governance",
+      "route": "/control/approvals",
+      "area": "control",
       "module_key": "MOD-67",
       "purpose": "Runtime approval queue for approvable events.",
       "actions": [
@@ -185,8 +200,8 @@
     {
       "id": "my_appearance",
       "title": "My Appearance",
-      "route": "/my-appearance",
-      "area": "settings",
+      "route": "/workspace/my-appearance",
+      "area": "home",
       "module_key": null,
       "purpose": "Each user's own typography, overriding the tenant fonts for themselves only. Self-service — no permission required.",
       "actions": [],
@@ -1195,32 +1210,20 @@
       "title_fr": "Proforma & avances"
     },
     {
-      "id": "ai_overview",
-      "title": "Overview",
-      "route": "/ai-control/overview",
-      "area": "ai",
+      "id": "ai_control",
+      "title": "AI Control",
+      "route": "/control/ai",
+      "area": "control",
       "module_key": "MOD-70",
-      "purpose": "This month's Praxis AI spend against the organisation's monthly budget, with the 80% warning, the average cost of a question, spend per person and the latest questions with what each cost in CFA. Test and Live count together.",
+      "purpose": "This month's Praxis AI spend against the organisation's monthly budget, with the 80% warning, the average cost of a question, spend per person and the latest questions with what each cost in CFA. Test and Live count together. Settings, at the top right for Approve and above, opens the monthly budget and the AI switches in a window (?settings=open). Who may use Praxis AI is set in role permissions (the Praxis AI line), not here.",
       "actions": [],
-      "title_fr": "Vue d'ensemble",
+      "title_fr": "Contrôle de l'IA",
       "synonyms": [
         "ai spend",
         "ai cost",
         "coût ia",
         "dépenses ia",
-        "budget ia"
-      ]
-    },
-    {
-      "id": "ai_settings",
-      "title": "Settings",
-      "route": "/ai-control/settings",
-      "area": "ai",
-      "module_key": "MOD-70",
-      "purpose": "The organisation's monthly Praxis AI budget in CFA: administrators are warned at 80% and the assistant stops at 100% until next month or until the budget is raised. Who may use Praxis AI is set in role permissions (the Praxis AI line), not here.",
-      "actions": [],
-      "title_fr": "Paramètres",
-      "synonyms": [
+        "budget ia",
         "ai budget",
         "ai cap",
         "plafond ia",
@@ -1755,38 +1758,33 @@
       "title_fr": "Ma sécurité"
     },
     {
-      "id": "vault_overview",
+      "id": "control_overview",
       "title": "Overview",
-      "route": "/vault/overview",
-      "area": "vault",
+      "route": "/control/overview",
+      "area": "control",
       "module_key": "MOD-64",
-      "purpose": "Document vault summary, and the address of the public verification portal to pass to a counterparty.",
+      "purpose": "The one overview of Control: approvals waiting, open compliance flags, documents in the Library and this month's AI spend, each figure opening the tab it counts, then the latest documents.",
       "actions": [
         "verification_portal"
       ],
-      "title_fr": "Vue d'ensemble"
+      "title_fr": "Vue d'ensemble",
+      "synonyms": [
+        "control",
+        "contrôle",
+        "vault",
+        "coffre"
+      ]
     },
     {
-      "id": "vault_documents",
+      "id": "library_documents",
       "title": "Documents",
-      "route": "/vault/documents",
-      "area": "vault",
+      "route": "/library/documents",
+      "area": "library",
       "module_key": "MOD-64",
-      "purpose": "Stored documents, gated download.",
+      "purpose": "The document library: every document the reader may open, named from its record, with a preview, details, versions and the signatures on it. One search box finds a document by its name, party, type or reference: typing a reference such as FCT-2026-0001 puts that document first and opens it.",
       "actions": [
         "list_documents",
-        "archive_document"
-      ],
-      "title_fr": "Documents"
-    },
-    {
-      "id": "vault_signatures",
-      "title": "Signatures",
-      "route": "/vault/signatures",
-      "area": "vault",
-      "module_key": "MOD-64",
-      "purpose": "Signature blocks used on documents.",
-      "actions": [
+        "archive_document",
         "list_signatures",
         "signature_menu",
         "sign_document",
@@ -1802,13 +1800,22 @@
         "issue_wet_signature_job",
         "mark_wet_signature_printed"
       ],
-      "title_fr": "Signatures"
+      "title_fr": "Documents",
+      "synonyms": [
+        "library",
+        "bibliothèque",
+        "vault",
+        "coffre",
+        "reference",
+        "référence",
+        "signatures"
+      ]
     },
     {
       "id": "vault_compliance",
       "title": "Compliance Flags",
-      "route": "/vault/compliance-flags",
-      "area": "vault",
+      "route": "/control/compliance-flags",
+      "area": "control",
       "module_key": "MOD-65",
       "purpose": "Compliance checks raised against records, one card per client, supplier or record: upload or request a missing document by email from a connected mailbox, approve what comes back, or waive a flag with a reason.",
       "actions": [
@@ -1822,23 +1829,6 @@
         "approve_received_document"
       ],
       "title_fr": "Alertes de conformité"
-    },
-    {
-      "id": "vault_reports",
-      "title": "Reports",
-      "route": "/vault/reports",
-      "area": "vault",
-      "module_key": "MOD-63",
-      "purpose": "Saved reports and dashboard tiles.",
-      "actions": [
-        "list_reports",
-        "run_report",
-        "list_saved_reports",
-        "dashboard_tiles",
-        "save_report",
-        "set_dashboard_tile"
-      ],
-      "title_fr": "Rapports"
     },
     {
       "id": "workspace",
@@ -1943,7 +1933,14 @@
       "area": "home",
       "module_key": "MOD-78",
       "purpose": "The assistant's full workspace: conversation history and Spaces, the thread, and a panel for the records, tables and charts an answer produces. Gated on MOD-78 (Praxis AI), a normal line in role permissions: View to ask, Create or Edit for the assistant to also prepare changes to confirm. MOD-78 sits in the monitor group, so the area files under Overview. Distinct from AI Control, which sets the monthly budget rather than using the assistant.",
-      "actions": [],
+      "actions": [
+        "list_reports",
+        "run_report",
+        "list_saved_reports",
+        "dashboard_tiles",
+        "save_report",
+        "set_dashboard_tile"
+      ],
       "title_fr": "IA Praxis"
     },
     {
@@ -2102,16 +2099,6 @@
       "module_key": null,
       "purpose": "One training video with its chapters and a transcript that seeks on click; ?t= opens it at a moment.",
       "actions": []
-    },
-    {
-      "id": "governance",
-      "title": "Governance & Security",
-      "route": "/governance",
-      "area": "governance",
-      "module_key": "MOD-75",
-      "purpose": "Approvals, workflows, users, roles and the audit ledger, as tabs.",
-      "actions": [],
-      "title_fr": "Gouvernance & sécurité"
     },
     {
       "id": "master_currencies",
@@ -2786,28 +2773,69 @@
       ]
     },
     {
-      "id": "hub_vault",
-      "route": "/vault",
-      "title": "Vault & Compliance",
-      "title_fr": "Coffre et conformité",
+      "id": "hub_library",
+      "route": "/library",
+      "title": "Library",
+      "title_fr": "Bibliothèque",
       "synonyms": [
-        "conformité",
-        "compliance",
+        "documents",
+        "bibliothèque",
+        "vault",
+        "coffre",
         "archives"
       ]
     },
     {
-      "id": "hub_ai_control",
-      "route": "/ai-control",
-      "title": "AI Control",
-      "title_fr": "Contrôle de l'IA",
+      "id": "hub_control",
+      "route": "/control",
+      "title": "Control",
+      "title_fr": "Contrôle",
       "synonyms": [
-        "ia",
-        "intelligence artificielle"
+        "governance",
+        "gouvernance",
+        "security",
+        "sécurité",
+        "compliance",
+        "conformité"
       ]
     }
   ],
   "redirects": [
+    {
+      "route": "/governance",
+      "to": "/control/approvals",
+      "why": "Governance & Security became part of Control (Configure review Q1, CFG-01, 10/12/2026); the query string is kept."
+    },
+    {
+      "route": "/governance/:section",
+      "to": "/control/approvals",
+      "why": "Each Governance & Security tab is a Control tab (GOVERNANCE_MOVED in app.tsx): Approvals, Users, Roles; Workflows to Approval Chains; Audit Ledger to Audit Log. The query string is kept."
+    },
+    {
+      "route": "/vault",
+      "to": "/control/overview",
+      "why": "Vault & Compliance became part of Control (CFG-01, 10/12/2026)."
+    },
+    {
+      "route": "/vault/:section",
+      "to": "/control/overview",
+      "why": "Each Vault & Compliance tab went somewhere real (VAULT_MOVED in app.tsx): Documents to the Library (CFG-07), Compliance Flags and Overview to Control, Signatures to the Library's search by reference (CFG-03), Reports to Praxis AI (CFG-02). The query string is kept, so ?focus= still opens a document."
+    },
+    {
+      "route": "/ai-control",
+      "to": "/control/ai",
+      "why": "AI Control is a tab of Control (CFG-01, 10/12/2026)."
+    },
+    {
+      "route": "/ai-control/:section",
+      "to": "/control/ai",
+      "why": "AI Control is one page (AI-01): Overview opens it, Settings opens it with the settings window (?settings=open)."
+    },
+    {
+      "route": "/my-appearance",
+      "to": "/workspace/my-appearance",
+      "why": "My Appearance became a tab of My Workspace (SET-17, 10/12/2026); the query string is kept."
+    },
     {
       "route": "/hr/vacancies",
       "to": "/hr/recruitment",
@@ -2945,28 +2973,28 @@
     },
     {
       "route": "/security",
-      "to": "/governance/users",
-      "why": "Security & Access joined Governance as Governance & Security (4 Dec 2026); the query string is kept."
+      "to": "/control/users",
+      "why": "Security & Access joined Governance (4 Dec 2026), and Governance became Control (10/12/2026); the query string is kept."
     },
     {
       "route": "/security/:section",
-      "to": "/governance/users",
-      "why": "Each old Security & Access tab opens where its job moved on 4 Dec 2026 (SECURITY_MOVED in app.tsx): Users, Overview, Capabilities and Sessions to Users; Roles, Permission Matrix and Field Visibility to Roles; Scopes to People & HR › Organisation; My Security to My Workspace. The query string is kept."
+      "to": "/control/users",
+      "why": "Each old Security & Access tab opens where its job moved on 4 Dec 2026 (SECURITY_MOVED in app.tsx): Users, Overview, Capabilities and Sessions to Control › Users; Roles, Permission Matrix and Field Visibility to Control › Roles; Scopes to People & HR › Organisation; My Security to My Workspace. The query string is kept."
     },
     {
       "route": "/approvals",
-      "to": "/governance/approvals",
-      "why": "Approvals became a tab of Governance & Security (4 Dec 2026); the query string is kept."
+      "to": "/control/approvals",
+      "why": "Approvals is a tab of Control (10/12/2026); the query string is kept."
     },
     {
       "route": "/workflows",
-      "to": "/governance/workflows",
-      "why": "Workflows became a tab of Governance & Security (4 Dec 2026)."
+      "to": "/control/approval-chains",
+      "why": "Workflows became Control › Approval Chains (10/12/2026)."
     },
     {
       "route": "/audit",
-      "to": "/governance/audit",
-      "why": "The Audit Ledger became a tab of Governance & Security (4 Dec 2026)."
+      "to": "/control/audit",
+      "why": "The Audit Ledger became Control › Audit Log (10/12/2026)."
     },
     {
       "route": "/notifications",

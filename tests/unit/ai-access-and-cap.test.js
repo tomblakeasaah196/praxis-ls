@@ -222,7 +222,7 @@ describe("the monthly AI cap: warn at 80%, stop at 100%", () => {
     expect(msg.title).toBe("Praxis AI has used 80% of this month's AI budget");
     expect(msg.body).toContain("80 000 CFA spent of 100 000 CFA");
     expect(msg.body).toContain("01/01/2027");
-    expect(msg.url).toBe("/ai-control/overview");
+    expect(msg.url).toBe("/control/ai");
 
     spent.value = 90000;
     await ask();
@@ -253,7 +253,7 @@ describe("the monthly AI cap: warn at 80%, stop at 100%", () => {
     const stop = notifications.notifyMany.mock.calls[1][2];
     expect(stop.title).toBe("Praxis AI has stopped: this month's AI budget is used up");
     expect(stop.priority).toBe("HIGH");
-    expect(stop.url).toBe("/ai-control/settings");
+    expect(stop.url).toBe("/control/ai?settings=open");
   });
 
   it("a new month starts clean: the same levels alert again", async () => {

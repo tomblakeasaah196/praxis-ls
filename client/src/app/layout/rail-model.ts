@@ -9,7 +9,7 @@
  * what a fixed strip of icons is for. So this holds the Control Tower, search,
  * whatever the user pinned, and the quick actions, and nothing route-dependent.
  */
-import { AREAS, areaRoute, type Area } from "./areas";
+import { AREAS, areaRoute, currentAreaKeys, type Area } from "./areas";
 import type { RibbonFamily } from "./ribbon-model";
 
 /**
@@ -61,7 +61,7 @@ export function resolveRailPins(
   const byKey = new Map(available.map((a) => [a.key, a]));
 
   if (saved) {
-    return saved
+    return currentAreaKeys(saved)
       .map((k) => byKey.get(k))
       .filter((a): a is Area => !!a)
       .slice(0, MAX_RAIL_PINS);

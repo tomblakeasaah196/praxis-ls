@@ -58,10 +58,9 @@ import { UsersPage } from "./security/users";
 import { RolesPage } from "./security/roles";
 import { RoleHiddenFields } from "./security/field-visibility";
 import { MySessions } from "./security/sessions";
-import { ReportsPage } from "./vault/reports";
 import { ComplianceFlagsPage } from "./vault/compliance-flags";
+import { isGated } from "./vault/shared";
 import { DocumentsPage } from "./vault/documents";
-import { SignaturesPage } from "./vault/signatures";
 import { QuotationsPage } from "./commercial/quotations";
 import { QuotationEditorPage } from "./commercial/quotation-editor";
 import { QuotationTemplatesPage } from "./commercial/quotation-templates";
@@ -817,23 +816,8 @@ const AREAS: Area[] = [
     ],
   },
   {
-    area: "Vault",
+    area: "Library and Control",
     screens: [
-      {
-        name: "Reports",
-        render: () => <ReportsPage />,
-        routes: {
-          "/reports/catalogue": [
-            {
-              report_key: "ar_ageing",
-              name: "AR ageing",
-              describe: "Receivables by bucket",
-            },
-          ],
-          "/reports/saved": [],
-          "/reports/tiles": [],
-        },
-      },
       {
         name: "Compliance flags",
         render: () => <ComplianceFlagsPage />,
@@ -967,29 +951,6 @@ const AREAS: Area[] = [
           ],
         },
       },
-      {
-        // Search-first: nothing is fetched until a document reference is typed,
-        // so on arrival there is no request to be loading or to fail. Its
-        // "empty" IS its initial state, which is the correct design for a lookup
-        // screen and is why `states` narrows what this case asserts.
-        name: "Signatures",
-        render: () => <SignaturesPage />,
-        routes: {
-          "/signatures": [
-            {
-              signature_id: "sg1",
-              entity_ref: "OPS-1",
-              signer: "Amina",
-              signed_at: "2026-07-02",
-            },
-          ],
-        },
-        states: ["empty", "populated"],
-        // "Enter a reference" IS the arrival state here — the screen fetches
-        // nothing until one is typed, so an empty state with data available is
-        // correct rather than a fixture that failed to land.
-        rendersRows: false,
-      },
     ],
   },
   {
@@ -1059,10 +1020,12 @@ const AREAS: Area[] = [
           "/audit": [
             {
               ledger_id: "al1",
-              action: "UPDATE",
-              table_name: "clients",
-              actor_id: "u1",
-              created_at: "2026-07-01",
+              action: "invoice.created",
+              module_key: "MOD-09",
+              entity_ref: "invoice:11111111-1111-4111-8111-111111111111",
+              entity_label: "FA-2026-0012, Northwind",
+              actor_name: "Awa",
+              created_at: "2026-07-01T09:00:00Z",
             },
           ],
           "/users": USERS,
@@ -2044,11 +2007,11 @@ const AREAS: Area[] = [
     ],
   },
   {
-    area: "AI control",
+    area: "Control",
     screens: [
       {
-        name: "AI overview",
-        render: () => <aiControl.AiOverviewPage />,
+        name: "AI Control",
+        render: () => <aiControl.AiControlPage />,
         routes: {
           "/ai/governance/overview": {
             budget: {
@@ -2075,24 +2038,6 @@ const AREAS: Area[] = [
               },
             ],
           },
-        },
-      },
-      {
-        name: "AI settings",
-        render: () => <aiControl.AiSettingsPage />,
-        routes: {
-          "/ai/governance/budget": {
-            month_start: "2026-12-01",
-            month_end: "2026-12-31",
-            spent_xaf: 0,
-            cap_xaf: 100000,
-            warn_at_xaf: 80000,
-            pct_used: 0,
-            state: "OK",
-          },
-          "/ai/governance/features": [
-            { feature_key: "ai.dictionary_posting", is_enabled: true },
-          ],
         },
       },
     ],
@@ -2574,40 +2519,13 @@ describe.each(CASES)(
  * Same family as the Control Tower defect in Addendum 6, where any 403 fell into
  * an empty state that told the user everything was fine.
  */
-describe("403 vs FEATURE_DISABLED (Vault reports)", () => {
-  const paths = {
-    "/reports/catalogue": null,
-    "/reports/saved": null,
-    "/reports/tiles": null,
-  };
-
-  it("a missing GRANT reports a permission problem, not a feature flag", async () => {
-    const routes = Object.fromEntries(
-      Object.keys(paths).map((k) => [
-        k,
-        apiError(403, "You don't have permission to do this.", "FORBIDDEN"),
-      ]),
-    );
-    const { container } = renderScreen(<ReportsPage />, { routes });
-    await waitFor(() => expect(container.textContent).toMatch(/permission/i));
-    expect(container.textContent).not.toMatch(/isn't enabled|feature flag/i);
-  });
-
-  it("a genuinely disabled FEATURE still says so, and names the remedy", async () => {
-    const routes = Object.fromEntries(
-      Object.keys(paths).map((k) => [
-        k,
-        apiError(
-          403,
-          "Feature 'reports' is off for this tenant",
-          "FEATURE_DISABLED",
-        ),
-      ]),
-    );
-    const { container } = renderScreen(<ReportsPage />, { routes });
-    await waitFor(() =>
-      expect(container.textContent).toMatch(/isn't enabled/i),
-    );
-    expect(container.textContent).toMatch(/developer dashboard/i);
+describe("403 vs FEATURE_DISABLED", () => {
+  // The Reports screen this was found on went in the Configure round (CFG-02).
+  // The discrimination lives in one function, used by the signature screens.
+  it("a missing GRANT is not a disabled feature, and a disabled feature is", () => {
+    const forbidden = { code: "FORBIDDEN" };
+    const disabled = { code: "FEATURE_DISABLED" };
+    expect(isGated(forbidden.code)).toBe(false);
+    expect(isGated(disabled.code)).toBe(true);
   });
 });

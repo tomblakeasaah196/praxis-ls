@@ -70,7 +70,10 @@ describe("moduleForPath", () => {
   it("does not let one route prefix-match a sibling that merely starts the same way", () => {
     // `/master` must not swallow `/my-appearance`. The registry has both, and a
     // naive `startsWith` gates a personal preferences screen on master data.
-    expect(moduleForPath("/my-appearance")).toBeNull();
+    // My Appearance is a My Workspace tab since SET-17 (10/12/2026); the old
+    // path redirects to it, and neither is gated on master data.
+    expect(moduleForPath("/workspace/my-appearance")).toBeNull();
+    expect(moduleForPath("/my-appearance")).not.toBe("MOD-01");
   });
 
   it("says `undefined` for an unregistered path and `null` for an ungated one", () => {
@@ -127,8 +130,10 @@ describe("a hub landing page is gated by its sections, not by one module", () =>
     // a hub anyone can open, and the way that happens is not malice — it is one
     // new hub whose sections nobody added to the registry, which is the same
     // omission that made all thirteen of them open before this.
+    // An area that names its `family` is open to everyone on purpose: the Help
+    // Center, which filters each chapter by the reader's access on the server.
     const wideOpen = AREAS.filter(
-      (a) => a.basePath && gatingModulesForPath(a.basePath).length === 0,
+      (a) => a.basePath && !a.family && gatingModulesForPath(a.basePath).length === 0,
     ).map((a) => a.basePath);
     expect(wideOpen).toEqual([]);
   });
@@ -154,14 +159,15 @@ describe("a person's own account page needs no module grant", () => {
     expect(canOpenRoute(finance, "/notifications")).toBe(true);
   });
 
-  it("still refuses Governance & Security", () => {
-    expect(canOpenRoute(finance, "/governance/users")).toBe(false);
-    expect(canOpenRoute(finance, "/governance/roles")).toBe(false);
-    expect(canOpenRoute(finance, "/governance")).toBe(false);
+  it("still refuses Control", () => {
+    expect(canOpenRoute(finance, "/control/users")).toBe(false);
+    expect(canOpenRoute(finance, "/control/roles")).toBe(false);
+    expect(canOpenRoute(finance, "/control")).toBe(false);
     // And the tabs beside them that ARE administration: their APIs require
     // the module.
-    expect(canOpenRoute(finance, "/governance/workflows")).toBe(false);
-    expect(canOpenRoute(finance, "/governance/approvals")).toBe(false);
+    expect(canOpenRoute(finance, "/control/approval-chains")).toBe(false);
+    expect(canOpenRoute(finance, "/control/approvals")).toBe(false);
+    expect(canOpenRoute(finance, "/control/audit")).toBe(false);
   });
 });
 

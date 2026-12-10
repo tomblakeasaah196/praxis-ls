@@ -187,7 +187,7 @@ export function TodayPage() {
    * the smallest correct answer; the notification that announced each
    * approval still reaches them.
    */
-  const queueOpen = canOpen("/governance/approvals");
+  const queueOpen = canOpen("/control/approvals");
   // A step the chain gave this person by name (they are the requester's line
   // manager, WF-01) is theirs to answer here even without the queue: the
   // panel then shows it with its own Approve and Reject.
@@ -318,7 +318,7 @@ export function TodayPage() {
               className="min-w-0"
               action={
                 <AccessLink
-                  to="/governance/approvals"
+                  to="/control/approvals"
                   className="text-sm text-muted-foreground transition-colors hover:text-primary-ink"
                 >
                   Open Queue →
@@ -390,7 +390,7 @@ export function TodayPage() {
                         <li key={id || i}>
                           {id ? (
                             <AccessLink
-                              to={{ pathname: "/governance/approvals", search: `?focus=${encodeURIComponent(id)}` }}
+                              to={{ pathname: "/control/approvals", search: `?focus=${encodeURIComponent(id)}` }}
                               whenDenied="text"
                               className="flex items-center justify-between gap-3 rounded-md border border-border px-3 py-2 text-sm transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                             >
@@ -405,7 +405,7 @@ export function TodayPage() {
                       );
                     })}
                   </ul>
-                  <More count={approvals.length - PANEL_CAP} to="/governance/approvals" />
+                  <More count={approvals.length - PANEL_CAP} to="/control/approvals" />
                 </>
               ) : (
                 <p className="micro">

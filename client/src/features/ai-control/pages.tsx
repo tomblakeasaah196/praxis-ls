@@ -1,24 +1,25 @@
 /**
  * AI Control: what Praxis AI cost this month, and the monthly budget.
  *
- * Two pages since the 3 Dec 2026 simplification (tracker I-08), written for
- * the person who pays for the assistant rather than the one who runs it:
- *
- *   Overview   this month's spend against the budget, with the 80% warning,
- *              the average cost of a question, spend per person and the latest
- *              questions with what each cost, in CFA
- *   Settings   the one monthly budget, and the AI switches worth having
+ * ONE page since the Configure review (AI-01, 10/12/2026), a tab of Control,
+ * written for the person who pays for the assistant rather than the one who
+ * runs it: this month's spend against the budget, with the 80% warning, the
+ * average cost of a question, spend per person and the latest questions with
+ * what each cost, in CFA. The budget and the AI switches are a window opened
+ * from Settings at the top right, offered to Approve and above on MOD-70 (the
+ * owner's answer of 10/12/2026; the server asks the same). `?settings=open`
+ * opens it, which is where the old /ai-control/settings address now lands.
  *
  * What left these screens, deliberately: who may use Praxis AI (now the Praxis
  * AI line in role permissions, MOD-78), per-person grants and limits (the owner
  * decided there are none), and models, tokens, vendors and health signals
  * (Praxis operations, in the platform console). Test and Live spend count as
- * one figure. Server-side gate: MOD-70 view to read, edit to change.
+ * one figure. Server-side gate: MOD-70 view to read, approve to change.
  */
 import { pageShell } from "@/lib/layout";
 import { tr } from "@/lib/i18n";
-import { currentLocale } from "@/lib/i18n";
 import * as React from "react";
+import { useSearchParams } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ErrorState, LoadingRow } from "@/components/ui/states";
@@ -27,6 +28,7 @@ import { KpiRow, KpiTile } from "@/components/ui/kpi-tile";
 import { Pill } from "@/components/ui/pill";
 import { Panel } from "@/components/ui/panel";
 import { Callout } from "@/components/ui/callout";
+import { Dialog } from "@/components/ui/dialog";
 import { HubTabs, HubCrumb } from "@/components/tabbed-hub";
 import { SettingsCard, Field, Toggle } from "@/components/settings/controls";
 import { useConfirm } from "@/components/ui/use-confirm";
@@ -36,24 +38,9 @@ import { dateDmy, dateTimeFmt, num } from "@/lib/format";
 import * as api from "@/lib/ai-governance-api";
 import { reportActionError } from "@/lib/action-error";
 import { useCan } from "@/lib/route-access";
+import { cfa } from "./money";
 
 const shell = pageShell.wide;
-
-/**
- * An amount in CFA, the way the owner reads it: whole francs, grouped, and the
- * word CFA. Below 100 a question can cost a few francs and change, so the
- * cents stay there and only there, where they are the whole figure.
- */
-function cfa(value: unknown): string {
-  if (value === null || value === undefined || value === "") return "-";
-  const n = Number(value);
-  if (!Number.isFinite(n)) return "-";
-  const digits = n !== 0 && Math.abs(n) < 100 ? 2 : 0;
-  return `${n.toLocaleString(currentLocale(), {
-    minimumFractionDigits: digits,
-    maximumFractionDigits: digits,
-  })} CFA`;
-}
 
 /** What a call with no question behind it was for, in plain words. */
 const FEATURE_LABEL: Record<string, string> = {
@@ -148,12 +135,27 @@ function StatePill({ state }: { state?: string | null }) {
   return <Pill tone="ok">{tr("On Track")}</Pill>;
 }
 
-/* ═══════════════════════ Overview ═══════════════════════ */
+/* ═══════════════════════ AI Control ═══════════════════════ */
 
 type PersonRow = api.OverviewPerson & Record<string, unknown>;
 type QuestionRow = api.OverviewQuestion & Record<string, unknown>;
 
-export function AiOverviewPage() {
+export function AiControlPage() {
+  // Changing the budget and the switches is `approve` on MOD-70
+  // (governance.routes.js), so the button is offered to exactly those people.
+  const can = useCan("MOD-70");
+  const [params, setParams] = useSearchParams();
+  const settingsOpen = params.get("settings") === "open" && can("approve");
+  const setSettingsOpen = (open: boolean) =>
+    setParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        if (open) next.set("settings", "open");
+        else next.delete("settings");
+        return next;
+      },
+      { replace: true },
+    );
   const o = useResource(() => api.getOverview(), []);
   const d = o.data;
   const b = d?.budget;
@@ -227,11 +229,23 @@ export function AiOverviewPage() {
   return (
     <section className={shell}>
       <PageHeader
-        eyebrow={<HubCrumb area="AI Control" to="/ai-control" />}
-        title="Overview"
-        description="What Praxis AI cost this month against the monthly budget. Test and Live count together. Administrators are told at 80%, and Praxis AI stops at 100% until next month or until the budget is raised."
+        eyebrow={<HubCrumb area="Control" to="/control" />}
+        title="AI Control"
+        description="What Praxis AI cost this month against the monthly budget. Test and Live count together. Administrators are told at 80%, and Praxis AI stops at 100% until next month or until the budget is raised. Who may use Praxis AI is set in role permissions, on the Praxis AI line."
+        action={
+          can("approve") && (
+            <Button variant="outline" onClick={() => setSettingsOpen(true)}>
+              {tr("Settings")}
+            </Button>
+          )
+        }
       />
       <HubTabs />
+      <AiSettingsDialog
+        open={settingsOpen}
+        onClose={() => setSettingsOpen(false)}
+        onSaved={o.reload}
+      />
 
       {o.error ? (
         <ErrorState message={errMsg(o.error)} />
@@ -307,7 +321,7 @@ export function AiOverviewPage() {
   );
 }
 
-/* ═══════════════════════ Settings ═══════════════════════ */
+/* ═══════════════════════ The settings window ═══════════════════════ */
 
 /**
  * The AI switches a tenant is offered, in plain words. Only switches that
@@ -319,7 +333,29 @@ const SWITCHES: Record<string, string> = {
   "ai.dictionary_posting": "Suggest the accounts for a new Financial Dictionary entry",
 };
 
-export function AiSettingsPage() {
+function AiSettingsDialog({
+  open,
+  onClose,
+  onSaved,
+}: {
+  open: boolean;
+  onClose: () => void;
+  onSaved: () => void;
+}) {
+  return (
+    <Dialog
+      open={open}
+      onClose={onClose}
+      title={tr("AI Settings")}
+      description="One monthly AI budget for the whole organisation, Test and Live together. Who may use Praxis AI is set in role permissions, on the Praxis AI line."
+      size="lg"
+    >
+      {open && <AiSettingsBody onSaved={onSaved} />}
+    </Dialog>
+  );
+}
+
+function AiSettingsBody({ onSaved }: { onSaved: () => void }) {
   const can = useCan("MOD-70");
   const toast = useToast();
   const [confirm, confirmDialog] = useConfirm();
@@ -361,6 +397,7 @@ export function AiSettingsPage() {
       await api.setMonthlyCap(parsed);
       setDraft(null);
       b.reload();
+      onSaved();
       toast.success(tr("Monthly AI budget saved"));
     } catch (err) {
       reportActionError(err);
@@ -382,18 +419,12 @@ export function AiSettingsPage() {
   }
 
   const switches = (flags.data || []).filter((f) => SWITCHES[f.feature_key]);
-  const editable = can("edit");
+  const editable = can("approve");
 
   return (
-    <section className={shell}>
+    <>
       {confirmDialog}
-      <PageHeader
-        eyebrow={<HubCrumb area="AI Control" to="/ai-control" />}
-        title="Settings"
-        description="One monthly AI budget for the whole organisation, Test and Live together. Who may use Praxis AI is set in role permissions, on the Praxis AI line."
-      />
-      <HubTabs />
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid gap-4">
         <SettingsCard
           title="Monthly AI Budget"
           desc="Administrators are told when this month's spend reaches 80% of the budget. At 100% Praxis AI stops for everyone until the 1st of next month, or until the budget is raised here. Leave it empty for no limit."
@@ -456,6 +487,6 @@ export function AiSettingsPage() {
           </SettingsCard>
         )}
       </div>
-    </section>
+    </>
   );
 }

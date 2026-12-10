@@ -395,6 +395,21 @@ async function takeOne(browser, ctx, item, spec, device) {
   let page = null;
   try {
     await context.clock.setFixedTime(CLOCK);
+    // The clock reminder (TIM-01) is decided by the SERVER from the real time of
+    // day, not from CLOCK, so a retake after 07:30 drew "Time to Clock In" over
+    // every picture (10/12/2026). A picture is taken at 01/12/2026 10:00, where
+    // that window means nothing: drop it from the filming browser's copy only.
+    await context.route(/\/api\/tenant\/attendance\/me(\?|$)/, async (route) => {
+      const res = await route.fetch();
+      let body;
+      try {
+        body = await res.json();
+      } catch {
+        return route.fulfill({ response: res });
+      }
+      for (const o of [body, body && body.data]) if (o && typeof o === "object" && "reminder" in o) o.reminder = null;
+      return route.fulfill({ response: res, json: body });
+    });
     await context.addInitScript(() => document.addEventListener("DOMContentLoaded", () => document.documentElement.setAttribute("spellcheck", "false")));
     if (spec.env === "test") {
       await context.addInitScript(() => {
