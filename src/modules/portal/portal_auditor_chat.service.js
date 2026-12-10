@@ -172,18 +172,18 @@ async function messages(client, { grant, groupId, before }) {
  * media for a photo or a clip), then announced through Smart Comms itself, so
  * the person asked gets the same notification a colleague's message raises.
  */
-async function send(client, { grant, auditor, groupId, body, file, isVoiceNote = false, durationMs = null, waveform = null }) {
+async function send(client, { grant, groupId, body, file: upload, isVoiceNote = false, durationMs = null, waveform = null }) {
   const t = await ownThread(client, grant, groupId);
   const text = body === null || body === undefined ? null : String(body).trim().slice(0, 4000) || null;
-  if (!text && !file) throw new AppError("EMPTY_MESSAGE", "Write a message or attach a file.", 422);
+  if (!text && !upload) throw new AppError("EMPTY_MESSAGE", "Write a message or attach a file.", 422);
   let descriptor = null;
-  if (file) {
-    if (!AUDITOR_TYPES.has(bare(file.mimetype))) {
+  if (upload) {
+    if (!AUDITOR_TYPES.has(bare(upload.mimetype))) {
       throw new AppError("FILE_TYPE_NOT_ALLOWED", "Send a PDF, a photo or a voice note.", 415);
     }
     descriptor = await media.store(client, {
       groupId: t.group_id,
-      file,
+      file: upload,
       isVoiceNote: isVoiceNote === true || String(isVoiceNote) === "true",
       durationMs,
       waveform,

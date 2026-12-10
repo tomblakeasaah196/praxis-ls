@@ -1692,7 +1692,7 @@ export const fr = {
   auditorChat: {
     title: "Messages",
     ask: "Poser une question",
-    askTitle: "À qui voulez-vous poser votre question ?",
+    askTitle: "À qui voulez-vous poser votre question ?",
     searchPeople: "Rechercher par nom",
     noPeople: "Personne ne correspond à ce nom.",
     none: "Vous n’avez encore rien demandé",
@@ -1700,7 +1700,7 @@ export const fr = {
     pick: "Choisissez une conversation, ou posez une question",
     nothingYet: "Rien d’écrit pour l’instant",
     attachment: "Pièce jointe",
-    you: "Vous : {{text}}",
+    you: "Vous : {{text}}",
     formerStaff: "Ancien membre du personnel",
     emptyTitle: "Écrivez votre question ci-dessous",
     emptyHint: "Vous pouvez joindre un PDF ou une photo, ou enregistrer une note vocale.",
