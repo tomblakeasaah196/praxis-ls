@@ -95,7 +95,7 @@ async function withLive(meta, fn) {
 
 function types() {
   return [
-    ...Object.entries(TYPES).map(([key, t]) => ({ key, label: t.label, kind: "record" })),
+    ...Object.entries(TYPES).filter(([, t]) => !t.hidden).map(([key, t]) => ({ key, label: t.label, kind: "record" })),
     { key: "person", label: "Person", kind: "person", categories: person.CATEGORIES },
   ];
 }
@@ -116,7 +116,7 @@ async function search(slug, { type, q, from, to }) {
     return withLive(meta, (c) => person.search(c, { text: q || null }));
   }
   const t = TYPES[type];
-  if (!t) throw new AppError("PURGE_BAD_TYPE", `Unknown record type: ${type}`, 422);
+  if (!t || t.hidden) throw new AppError("PURGE_BAD_TYPE", `Unknown record type: ${type}`, 422);
   const { meta } = await tenantOf(slug);
   return withLive(meta, (c) => t.find(c, { text: q || null, from: from || null, to: to || null }));
 }
@@ -313,8 +313,10 @@ async function approvalView(token) {
     counts: plan.counts || {},
     summary: mail.countsText(plan.counts),
     kind: r.kind,
-    documents: (plan.nodes || []).filter((n) => ["root", "child", "related"].includes(n.via)).map((n) => ({ what: n.what, number: n.number, status: n.status })),
-    categories: (plan.categories || []).map((cat) => ({ label: cat.label, count: cat.count, outcome: cat.outcome })),
+    documents: (plan.kind === "person" ? [] : plan.nodes || []).filter((n) => ["root", "child", "related"].includes(n.via)).map((n) => ({ what: n.what, number: n.number, status: n.status })),
+    categories: plan.employee
+      ? [{ label: "Employee Record", count: 1, outcome: plan.employee.sentences.join(" ") }]
+      : (plan.categories || []).map((cat) => ({ label: cat.label, count: cat.count, outcome: cat.outcome })),
     journal_entries: (plan.journal || []).length,
     numbers: (plan.numbers || []).map((n) => ({ number: n.number, outcome: n.outcome })),
     warnings: (plan.warnings || []).map((w) => w.message),

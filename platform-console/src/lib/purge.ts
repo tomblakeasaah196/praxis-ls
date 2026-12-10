@@ -8,13 +8,14 @@ export type PurgeType = "dossier" | "costing" | "quotation" | "invoice" | "perso
 
 export type PurgeStatus = "awaiting_ceo" | "approved" | "declined" | "executed" | "cancelled" | "expired" | "failed";
 
-export type SearchHit = { id: string; what: string; label?: string | null; number?: string | null; status?: string | null; date?: string | null; amount?: string | number | null; currency?: string | null; client?: string | null };
+export type SearchHit = { id: string; what: string; label?: string | null; number?: string | null; status?: string | null; date?: string | null; amount?: string | number | null; currency?: string | null; client?: string | null; has_login?: boolean; staff_no?: string | null };
 
 export type PlanNode = { key: string; table: string; id: string; via: string; phase: string; parent: string | null; what: string; number: string | null; status: string | null; date?: string | null; amount?: string | number | null; currency?: string | null };
 export type Candidate = { key: string; type: string; role: "child" | "related"; ticked: boolean; why: string; parent: string | null; what: string; number: string | null; status: string | null };
 export type NumberOutcome = { key: string; what: string; number: string; outcome: "freed" | "gap"; reason: string };
 export type Issue = { code: string; message: string };
 export type Category = { key: string; label: string; count: number; items: { what: string; label: string | null }[]; handover_to: string | null; handover_name: string | null; outcome: string };
+export type AttachedRow = { table: string; what: string; outcome: "goes" | "link cleared" | "kept"; count: number };
 export type Colleague = { user_id: string; full_name: string; email: string };
 
 export type Plan = {
@@ -33,7 +34,9 @@ export type Plan = {
   hash: string;
   dry_run?: { ok: boolean; skipped?: boolean; message?: string; total?: number };
   // A person (PRG-03)
-  person?: { full_name: string; email: string; status: string; roles: string[]; employee_status: string | null };
+  person?: { full_name: string; email: string | null; status: string | null; roles: string[]; employee_status: string | null; has_login?: boolean; staff_no?: string | null };
+  // A person who never signed in (PRG-06): deleted whole, or set Terminated when history hangs on them.
+  employee?: { mode: "delete" | "terminate"; history: { key: string; label: string; count: number }[]; attached: AttachedRow[]; sentences: string[] };
   categories?: Category[];
   handover?: Record<string, string | null>;
   mailbox_access?: string[];
@@ -211,6 +214,11 @@ export const approval = {
   decide: (token: string, body: { decision: "approve" | "decline"; name: string; note?: string }) =>
     publicCall<{ status: string; ref: string }>(`/purge-approval/${enc(token)}`, body),
 };
+
+/** "ACTIVE" is read "Active", "IN_PROGRESS" "In Progress": a status is chrome, not a shout. */
+export function statusLabel(s?: string | null): string {
+  return String(s ?? "").toLowerCase().replace(/_/g, " ").replace(/\b\w/g, (m) => m.toUpperCase());
+}
 
 export const STATUS_LABEL: Record<PurgeStatus, string> = {
   awaiting_ceo: "Awaiting CEO",

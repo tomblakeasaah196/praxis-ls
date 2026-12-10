@@ -42,6 +42,36 @@ function dateFilter(col, q, params) {
 }
 
 const TYPES = {
+  /**
+   * The root of a person who has no sign-in (person.js). Never offered to the
+   * console and never accepted from it: `hidden`. It exists so the same walk
+   * that finds an operation file's rows finds an employee's, from the schema's
+   * own foreign keys.
+   *
+   * `owned` names the nullable links that are PART of the employee rather than
+   * merely mentioning them. The walk clears a nullable link and keeps the row,
+   * which is right for a manager's `reports_to` and wrong for a draft contract
+   * or an onboarding checklist that is worth nothing without its person.
+   */
+  employee: {
+    hidden: true,
+    table: "employee",
+    pk: "employee_id",
+    label: "Employee",
+    owned: [
+      "hr_contract.employee_id", "onboarding_checklist.employee_id", "employee_earning.employee_id",
+      "appraisal.employee_id", "driver_license.employee_id", "training_attendance.employee_id",
+      "kpi_target.employee_id",
+    ],
+    describe: (r) => ({ number: r.staff_no || null, status: r.status, date: r.created_at }),
+    async children() {
+      return [];
+    },
+    async related() {
+      return [];
+    },
+  },
+
   dossier: {
     table: "dossier",
     pk: "dossier_id",

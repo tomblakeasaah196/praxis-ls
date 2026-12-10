@@ -12,7 +12,7 @@ import { useAsync } from "@/lib/useAsync";
 import { fmtDateDmy, fmtDateTime } from "@/lib/format";
 import { failMessage } from "@/lib/fail-message";
 import { useUpload } from "@/lib/use-upload";
-import { download, purge, STATUS_LABEL, STATUS_TONE, type PurgeRequest as Req } from "@/lib/purge";
+import { download, purge, statusLabel, STATUS_LABEL, STATUS_TONE, type PurgeRequest as Req } from "@/lib/purge";
 import { Button, Card, ConfirmModal, Empty, Field, Loading, Modal, PageHeader, Pill } from "@/components/ui";
 import { Callout, KeyValue } from "@/components/blocks";
 import { FilePicker, UploadList } from "@/components/ui/file-upload";
@@ -118,6 +118,28 @@ function whatGoes(r: Req): string {
   return `${r.plan.total} ${r.plan.total === 1 ? "record goes" : "records go"}${extra.length ? `, with ${extra.join(" and ")}` : ""}.`;
 }
 
+/** The consequence, said where it is committed (the fifth rule: a consequence stays visible in the confirm). */
+function personConsequence(r: Req): string {
+  const e = r.plan.employee;
+  if (e) {
+    return e.mode === "delete"
+      ? "The employee record is deleted completely, with the rows that belong to it. Links to them from records that stay are cleared. This cannot be undone in the app; the snapshot is kept in the log."
+      : "The employee record is marked Terminated and keeps their name. Nothing else changes. This cannot be undone in the app.";
+  }
+  return "Their sign-in closes, their access to every mailbox ends and their employee record is marked Terminated. This cannot be undone in the app.";
+}
+
+/** What becomes of each kind of work they hold, as approved. */
+function PersonConsequences({ r }: { r: Req }) {
+  const rows = (r.plan.categories || []).filter((c) => c.count > 0);
+  if (!rows.length) return null;
+  return (
+    <ul style={{ margin: 0, paddingLeft: 18 }}>
+      {rows.map((c) => <li key={c.key}>{c.label} ({c.count}): {c.outcome}</li>)}
+    </ul>
+  );
+}
+
 function approvalText(r: Req): string {
   if (r.approved_at) {
     const via = r.approved_via === "document" ? `signed request${r.approval_doc_name ? ` (${r.approval_doc_name})` : ""}` : "the emailed link";
@@ -144,8 +166,8 @@ function Result({ r }: { r: Req }) {
           <KeyValue
             items={[
               ...Object.entries(res.outcome || {}).map(([cat, o]) => [cat.replace(/^\w/, (m) => m.toUpperCase()), Object.entries(o).map(([k, n]) => `${n} ${k.replace(/_/g, " ")}`).join(", ")] as const),
-              ["Sign-In", res.account ? `closed, ${res.account.sessions_killed} sessions ended` : "closed"],
-              ["Employee Record", res.account?.employee || "terminated"],
+              ["Sign-In", res.account?.login === "none" ? "None, never signed in" : res.account ? `Closed, ${res.account.sessions_killed} sessions ended` : "Closed"],
+              ["Employee Record", statusLabel(res.account?.employee || "terminated")],
             ]}
           />
         ) : (
@@ -294,10 +316,9 @@ function RunModal({ r, onClose, onDone }: { r: Req; onClose: () => void; onDone:
     >
       <div className="stack" style={{ gap: 12 }}>
         <p className="dim" style={{ margin: 0 }}>
-          {person
-            ? "Their work is handed over as approved, their sign-in closes and their employee record is marked Terminated. This cannot be undone in the app."
-            : `${whatGoes(r)} This cannot be undone in the app; the snapshot is kept in the log.`}
+          {person ? personConsequence(r) : `${whatGoes(r)} This cannot be undone in the app; the snapshot is kept in the log.`}
         </p>
+        {person && !r.plan.employee && <PersonConsequences r={r} />}
         {sentTo ? (
           <Callout tone="info">A 6-digit code was emailed to {sentTo}. It is valid 10 minutes.</Callout>
         ) : (

@@ -415,6 +415,8 @@ code.tag { background: var(--canvas); border: 1px solid var(--line); padding: 1p
 }
 .crumb { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--muted); min-width: 0; }
 .crumb b { color: var(--ink); font-weight: 600; }
+.crumb a { color: var(--muted); text-decoration: none; }
+.crumb a:hover { color: var(--ink); text-decoration: underline; }
 .crumb svg { color: var(--line-strong); }
 .topbar .tools { margin-left: auto; display: flex; align-items: center; gap: 6px; }
 .areatabs { flex: none; background: var(--paper); border-bottom: 1px solid var(--line); padding: 0 24px; }
