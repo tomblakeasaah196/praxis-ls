@@ -182,7 +182,7 @@ describe("teamOf: which mailboxes sign as a team, and with what label", () => {
     expect(service.teamOf(shared, { language: "en", signAs: "TEAM", person }).signed_by).toBeNull();
     expect(service.teamOf(shared, { language: "en", signAs: "bogus", person }).signed_by).toBeNull();
     expect(service.teamOf(shared, { language: "en", signAs: undefined, person }).signed_by).toBeNull();
-    expect(service.teamOf(shared, { language: "en", signAs: "TEAM_AND_ME", person }).signed_by).toBe("Marie Nguema");
+    expect(service.teamOf(shared, { language: "en", signAs: "TEAM_AND_ME", person }).signed_by).toBe("Marie NGUEMA");
   });
 
   test("no catalogue entry: the mailbox's department, then its display name", () => {
@@ -243,7 +243,7 @@ describe("resolveFor: the send path", () => {
     const r = await service.resolveFor(client(SHARED_CONN), {
       userId: "u1", connectionId: "c1", language: "en", signAs: "TEAM_AND_ME",
     });
-    expect(r.text).toContain("Sent by Marie Nguema");
+    expect(r.text).toContain("Sent by Marie NGUEMA");
     expect(r.html).not.toContain("+237 6 99 99 99 99");
     expect(r.html).not.toContain("Operations Officer");
   });
@@ -263,7 +263,7 @@ describe("resolveFor: the send path", () => {
 
     repo.getProfile.mockResolvedValue({ ...profile, is_enabled: true });
     const on = await service.resolveFor(client(personal), { userId: "u1", connectionId: "c1", language: "en" });
-    expect(on.text).toContain("Marie Nguema");
+    expect(on.text).toContain("Marie NGUEMA");
     expect(on.text).toContain("+237 6 00 00 00 00");
     expect(put.mock.calls.at(-1)[1]).toMatchObject({ user_id: "u1", identity_key: null });
   });

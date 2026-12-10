@@ -116,7 +116,7 @@ describe("offices: what the entity holds, drawn the way the card always drew an 
 describe("the person: only what the card asks for", () => {
   test("pronouns are never printed, even when a profile still carries them", () => {
     const m = model();
-    expect(m.person.person_line).toBe("Timothée Massomba");
+    expect(m.person.person_line).toBe("Timothée MASSOMBA");
     expect(JSON.stringify(m)).not.toContain("he/him");
   });
 

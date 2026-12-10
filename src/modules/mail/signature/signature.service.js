@@ -17,6 +17,7 @@ const zipMod = require("./signature.zip");
 const htmlMod = require("./signature.html");
 const pngMod = require("./signature.png");
 const { resolveLanguage } = require("./language");
+const { formatSignerName } = require("../../../services/signatures/names");
 const events = require("./signature.events");
 const { AppError } = require("../../../utils/errors");
 const { emitEvent, audit } = require("../../../shared/events/emit");
@@ -28,6 +29,22 @@ const registry = require("../../../services/tenant/registry.service");
 const { config } = require("../../../config/env");
 const { logger } = require("../../../config/logger");
 const metrics = require("../../../shared/observability/metrics");
+
+/**
+ * The name a signature prints for this person.
+ *
+ * `employee.signatory_name` is the name HR typed for paper ("Joel EFALA"),
+ * which is not always the full name on the staff record ("ESSAMA EFALA Joel
+ * Raphael"). Sealed PDFs, purchase orders and cash requests already prefer it;
+ * an email signature is the same person signing, so it prefers it too and
+ * falls back to the full name, then the login name. A blank or whitespace-only
+ * signatory name counts as none.
+ */
+function nameOf(person) {
+  if (!person) return null;
+  const signatory = String(person.signatory_name || "").trim();
+  return signatory || person.employee_full_name || person.user_full_name || null;
+}
 
 /**
  * The employee fields the renderer reads, projected out of `loadPerson`'s row.
@@ -46,7 +63,7 @@ function employeeOf(person) {
     // joins the hash rather than being added to the model alone, because this
     // shape is deliberately the single definition both sides read (above).
     employee_id: person.employee_id || null,
-    full_name: person.employee_full_name || person.user_full_name,
+    full_name: nameOf(person),
     job_title: person.job_title,
     department: person.department,
     email: person.employee_email || person.user_email || null,
@@ -124,8 +141,12 @@ async function cardLogo(dataUri) {
  *       person on their next send.
  *   5 — the card carries every office ticked for the signature, grows to fit
  *       them, prints the notices under the image and drops pronouns.
+ *   6 — the name is the employee's signatory name when HR typed one, and it
+ *       prints as typed with the surname in capitals instead of all in
+ *       capitals. A person with no signatory name has the same inputs as
+ *       before and a different picture, so the cache must not survive this.
  */
-const RENDERER_VERSION = 5;
+const RENDERER_VERSION = 6;
 
 function inputsFor(person, entity, profile, template, mailbox, language, identity, system, branding, team = null) {
   return {
@@ -213,10 +234,10 @@ function teamOf(mailbox, { system, language, signAs, person }) {
   // No label at all still signs as the team: resolve() puts the company's name
   // in that slot. Falling back to the PERSONAL signature here would hand the
   // sender's mobile to everyone writing to a generic address.
-  const name = person && (person.employee_full_name || person.user_full_name);
+  const name = nameOf(person);
   return {
     label,
-    signed_by: signAs === "TEAM_AND_ME" && name ? String(name).trim() : null,
+    signed_by: signAs === "TEAM_AND_ME" && name ? formatSignerName(String(name).trim()) : null,
     department: mailbox.catalogue_department || mailbox.department || null,
   };
 }
@@ -974,7 +995,9 @@ async function sendSignatureTo(client, { userId, language = "en" } = {}, actor =
 
   const sig = await module.exports.signatureForUse(client, { userId, language });
   const copy = SEND_COPY[sig.language === "fr" ? "fr" : "en"];
-  const first = String((person.employee_full_name || person.user_full_name || "").trim()).split(/\s+/)[0] || "";
+  // The signatory name's first word ("Joel EFALA" -> "Joel"): the full name
+  // is often surname-first here, and "Hello ESSAMA" greets nobody.
+  const first = String(nameOf(person) || "").trim().split(/\s+/)[0] || "";
   const rule = '<hr style="border:0;border-top:1px solid #cbd5e1;margin:16px 0">';
   const html = `<div style="font-family:sans-serif;font-size:14px;line-height:20px;color:#1e293b">`
     + `<p>${htmlMod.esc(copy.hello(first))}</p><p>${htmlMod.esc(copy.lead)}</p>`
@@ -1001,7 +1024,14 @@ async function getOwnProfile(client, userId) {
   const person = await repo.loadPerson(client, userId);
   const profile = await repo.getProfile(client, userId);
   const preview = await resolveFor(client, { userId, language: (profile && profile.language) || "en" });
-  return { person, profile, preview };
+  // `signature_name` is the name the card prints, formatted the way the card
+  // formats it, so Your Details reads the same as the Live Preview beside it.
+  const signatureName = person && nameOf(person);
+  return {
+    person: person && { ...person, signature_name: signatureName ? formatSignerName(signatureName) : null },
+    profile,
+    preview,
+  };
 }
 
 async function saveOwnProfile(client, userId, fields, actor = {}) {

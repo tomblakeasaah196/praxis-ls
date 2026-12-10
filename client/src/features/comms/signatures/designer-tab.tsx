@@ -141,7 +141,9 @@ export function DesignerTab() {
   const profile = ((me && !Array.isArray(me) ? me.profile : null) ||
     {}) as Partial<Record<ProfileKey | PhoneKey, string | null>>;
   const person = ((me && !Array.isArray(me) ? me.person : null) ||
-    {}) as Partial<Record<"employee_full_name" | "user_full_name" | "job_title", string | null>>;
+    {}) as Partial<
+    Record<"signature_name" | "employee_full_name" | "user_full_name" | "job_title", string | null>
+  >;
   const staff = (mine && !Array.isArray(mine) ? mine.employee : null) || null;
   const linked = Boolean(mine && !Array.isArray(mine) && mine.linked);
 
@@ -237,7 +239,10 @@ export function DesignerTab() {
             <div className="flex justify-between gap-3">
               <dt className="text-muted-foreground">{tr("Name")}</dt>
               <dd className="text-right font-medium">
-                {person.employee_full_name || person.user_full_name || tr("Not set")}
+                {person.signature_name ||
+                  person.employee_full_name ||
+                  person.user_full_name ||
+                  tr("Not set")}
               </dd>
             </div>
             <div className="flex justify-between gap-3">

@@ -23,6 +23,7 @@
 "use strict";
 
 const crypto = require("crypto");
+const { formatSignerName } = require("../../../services/signatures/names");
 
 const join = (parts, sep = " · ") =>
   parts.map((p) => (p === null || p === undefined ? "" : String(p).trim())).filter(Boolean).join(sep);
@@ -161,9 +162,12 @@ function resolve(input = {}, lang = "en") {
     : null;
   const impersonal = system || Boolean(team);
 
-  const fullName = impersonal
-    ? null
-    : (employee.full_name || user.full_name || null);
+  // Printed AS TYPED with the surname in capitals ("Joel EFALA"), the rule
+  // sealed documents follow (services/signatures/names.js). A signatory name
+  // HR typed that way passes through unchanged; a full name gets the same
+  // treatment a seal gives it. The card no longer capitalises the whole line.
+  const rawName = impersonal ? null : (employee.full_name || user.full_name || null);
+  const fullName = rawName ? (formatSignerName(rawName) || null) : null;
   const sentBy = team && team.signed_by
     ? (language === "fr" ? `Envoyé par ${team.signed_by}` : `Sent by ${team.signed_by}`)
     : null;

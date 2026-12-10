@@ -159,6 +159,7 @@ async function loadPerson(client, userId) {
   const { rows } = await client.query(
     `SELECT u.user_id, u.full_name AS user_full_name, u.email AS user_email,
             e.employee_id, e.full_name AS employee_full_name, e.job_title, e.department,
+            e.signatory_name,
             e.entity_id, e.avatar_ref,
             e.email        AS employee_email,
             e.phone_desk   AS employee_phone_desk,
@@ -328,17 +329,23 @@ async function loadBranding(client) {
  * offered rather than offered and broken.
  */
 async function listSignatureStaff(client, { search = null, limit = 500 } = {}) {
+  // `full_name` here is the name the SIGNATURE prints: the signatory name HR
+  // typed for paper when there is one, the full name otherwise (the same
+  // pick `signature.service` nameOf makes). Search matches every spelling,
+  // so "Essama" still finds the person whose card reads "Joel EFALA".
   const { rows } = await client.query(
     `SELECT u.user_id,
-            COALESCE(e.full_name, u.full_name) AS full_name,
+            COALESCE(NULLIF(btrim(e.signatory_name), ''), e.full_name, u.full_name) AS full_name,
             e.job_title, e.department, u.email,
             (p.user_id IS NOT NULL) AS has_profile
        FROM app_user u
        JOIN employee e ON e.employee_id = u.employee_id
        LEFT JOIN user_signature_profile p ON p.user_id = u.user_id
       WHERE u.status = 'ACTIVE'
-        AND ($1::text IS NULL OR COALESCE(e.full_name, u.full_name) ILIKE '%' || $1 || '%')
-      ORDER BY COALESCE(e.full_name, u.full_name)
+        AND ($1::text IS NULL
+             OR COALESCE(e.full_name, u.full_name) ILIKE '%' || $1 || '%'
+             OR e.signatory_name ILIKE '%' || $1 || '%')
+      ORDER BY COALESCE(NULLIF(btrim(e.signatory_name), ''), e.full_name, u.full_name)
       LIMIT $2`,
     [search || null, Math.min(Number(limit) || 500, 2000)],
   );
