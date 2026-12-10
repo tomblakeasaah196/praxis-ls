@@ -73,8 +73,6 @@ const GRANDFATHERED = new Map(
     addCatalogueEntry: "the mailbox catalogue is read-only today",
     toggleCatalogueEntry: "the mailbox catalogue is read-only today",
     accessLog: "the delegated-mailbox audit trail has no screen",
-    deliverabilityHistory:
-      "the health tab shows the current verdict, not a history",
     previewSignature: "the signature screens render their own preview",
     acceptSuggestionBatch: "the binding chip accepts one suggestion at a time",
     breakglass:

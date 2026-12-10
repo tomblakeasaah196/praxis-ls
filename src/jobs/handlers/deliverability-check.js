@@ -10,11 +10,17 @@
  *
  * Retention runs even when the health check throws: a DNS lookup failing is a
  * normal Tuesday, and it is not a reason to stop pruning.
+ *
+ * WHO HEARS ABOUT A FALL (SET-04, owner decision 10/12/2026): Praxis, and only
+ * Praxis. A record that went from PASS to FAIL is a notice in Praxis's morning
+ * summary (deliverability-monitor.reportRegressions), and the admin console's
+ * Email Deliverability page shows the rows. The tenant receives nothing.
  */
 "use strict";
 
 const registry = require("../../services/tenant/registry.service");
 const service = require("../../modules/mail/deliverability/deliverability.service");
+const monitor = require("../../services/platform/deliverability-monitor.service");
 const mailboxRepo = require("../../modules/mail/mail/mailbox.repo");
 const { logger } = require("../../config/logger");
 const { captureIfOurs } = require("../../shared/observability/capture");
@@ -23,7 +29,7 @@ module.exports = async function deliverabilityCheck(job) {
   const { tenantMeta, env = "live" } = job.data || {};
   if (!tenantMeta) throw new Error("deliverability-check job needs tenantMeta");
 
-  return registry.withTenantConnection(tenantMeta, env, async (client) => {
+  const out = await registry.withTenantConnection(tenantMeta, env, async (client) => {
     let health = null;
     let error = null;
     try {
@@ -47,4 +53,10 @@ module.exports = async function deliverabilityCheck(job) {
     if (error) throw new Error(error);
     return { ...health, swept_send_windows: sweptWindows };
   });
+
+  // After the connection is back in the pool: the notice writes to the
+  // platform database, and holding a tenant connection for it buys nothing.
+  // It never throws.
+  await monitor.reportRegressions(tenantMeta, out);
+  return out;
 };

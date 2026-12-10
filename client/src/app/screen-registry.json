@@ -2000,20 +2000,6 @@
       "title_fr": "Appel"
     },
     {
-      "id": "settings_deliverability",
-      "title": "Deliverability",
-      "route": "/settings/deliverability",
-      "area": "settings",
-      "module_key": "MOD-70",
-      "purpose": "Outbound domain health: SPF, DKIM, DMARC, MX, PTR and public RBL checks with scheduled re-checks and regression alerts.",
-      "actions": [
-        "deliverability_dashboard",
-        "deliverability_history",
-        "check_delivery_route"
-      ],
-      "title_fr": "Délivrabilité"
-    },
-    {
       "id": "support",
       "title": "Support & Feedback",
       "route": "/support",
@@ -2826,6 +2812,11 @@
       "route": "/godmode",
       "to": "/",
       "why": "God Mode left the tenant app (Configure review Q3, CFG-04, 10/12/2026). Permanent deletion is done by Praxis from the platform console."
+    },
+    {
+      "route": "/settings/deliverability",
+      "to": "/settings",
+      "why": "Deliverability left the tenant app (SET-04, 10/12/2026). Praxis monitors every tenant's sending domains from the admin console's Email Deliverability page; the tenant receives no deliverability alert."
     },
     {
       "route": "/settings/client-support",

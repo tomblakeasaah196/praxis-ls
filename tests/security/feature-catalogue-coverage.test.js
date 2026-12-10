@@ -47,31 +47,53 @@ const ROOT = path.resolve(__dirname, "../..");
 const TENANT = path.join(ROOT, "migrations/tenant");
 const SEEDS = path.join(ROOT, "migrations/seeds");
 
-/** Everything the tenant migrations put into `feature_state`. */
+/**
+ * The keys a `DELETE FROM <table> WHERE feature_key = '…'` (or `IN (…)`)
+ * retires. A retirement is how a flag leaves (9160, 9161, 9195 and tenant
+ * 15220), so a parse that read only the INSERTs would keep every retired flag
+ * alive here forever.
+ */
+function deletedKeys(sql, table) {
+  const out = new Set();
+  const re = new RegExp(`DELETE FROM ${table.replace(".", "\\.")}\\s+WHERE feature_key\\s*(?:=\\s*'([^']+)'|IN\\s*\\(([^)]*)\\))`, "gi");
+  for (const m of sql.matchAll(re)) {
+    if (m[1]) out.add(m[1]);
+    else for (const k of m[2].matchAll(/'([^']+)'/g)) out.add(k[1]);
+  }
+  return out;
+}
+
+/** Everything the tenant migrations put into `feature_state`, less what they retire. */
 function tenantFlags() {
   const keys = new Set();
-  for (const f of fs.readdirSync(TENANT)) {
+  const retired = new Set();
+  for (const f of fs.readdirSync(TENANT).sort()) {
     const sql = fs.readFileSync(path.join(TENANT, f), "utf8").split(/^-- DOWN\s*$/m)[0];
     const block = sql.match(/INSERT INTO feature_state[\s\S]*?;/g) || [];
     for (const b of block) {
       for (const m of b.matchAll(/\(\s*'([a-z][a-z0-9_.]*)'\s*,\s*'(?:on|off)'/g)) keys.add(m[1]);
     }
+    for (const k of deletedKeys(sql, "feature_state")) retired.add(k);
   }
+  for (const k of retired) keys.delete(k);
   return keys;
 }
 
-/** Everything the platform seeds put into `feature_catalogue`, with its default. */
+/** Everything the platform seeds put into `feature_catalogue`, with its default, less what they retire. */
 function catalogue() {
   const rows = new Map();
-  for (const f of fs.readdirSync(SEEDS)) {
-    const sql = fs.readFileSync(path.join(SEEDS, f), "utf8");
+  const retired = new Set();
+  for (const f of fs.readdirSync(SEEDS).sort()) {
+    const sql = fs.readFileSync(path.join(SEEDS, f), "utf8").split(/^-- DOWN\s*$/m)[0];
     const blocks = sql.match(/INSERT INTO platform\.feature_catalogue[\s\S]*?ON CONFLICT/g) || [];
     for (const b of blocks) {
       for (const m of b.matchAll(/\(\s*'([a-z][a-z0-9_.]*)'\s*,\s*'MOD-[^']*'[\s\S]*?'(on|off)'\s*,\s*'(\{[^}]*\})'/g)) {
         rows.set(m[1], { default_state: m[2], depends_on: m[3].slice(1, -1).split(",").filter(Boolean) });
       }
     }
+    for (const k of deletedKeys(sql, "platform.feature_catalogue")) retired.add(k);
   }
+  for (const k of retired) rows.delete(k);
   return rows;
 }
 
@@ -143,19 +165,28 @@ describe("the two halves of a feature flag agree", () => {
 describe("the mail programme is switchable, and switched on where it is ready", () => {
   const MAIL = [...CATALOGUE.keys()].filter((k) => k.startsWith("mail."));
 
-  test("all seventeen keys are in the catalogue", () => {
+  test("all sixteen keys are in the catalogue", () => {
     // 15 -> 17. Tenant migration 12775 split `mail.provider.oauth` into
     // `mail.provider.microsoft` and `mail.provider.google`, catalogued in seed
     // 9131. The umbrella key stays and still works, so this is two keys added,
     // none removed: Microsoft became urgent on its own clock (Exchange Online
     // retired Basic auth for SMTP AUTH in April 2026, leaving OAuth the only
     // way in) while Google still waits on restricted-scope verification.
-    expect(MAIL.length).toBe(17);
+    //
+    // 17 -> 16. SET-04 (10/12/2026) moved deliverability to the admin console
+    // for every tenant, and seed 9195 retired `mail.deliverability`, which
+    // gated only the tenant routes that went with it.
+    expect(MAIL.length).toBe(16);
+  });
+
+  test("mail.deliverability is retired on both sides (SET-04)", () => {
+    expect(CATALOGUE.has("mail.deliverability")).toBe(false);
+    expect(TENANT_FLAGS.has("mail.deliverability")).toBe(false);
   });
 
   test.each([
     "mail.core", "mail.composer", "mail.binding", "mail.notes", "mail.doc_intake",
-    "mail.signatures", "mail.deliverability", "mail.shared_inbox", "mail.followup",
+    "mail.signatures", "mail.shared_inbox", "mail.followup",
     "mail.secure_links", "mail.archive", "mail.antispoof",
   ])("%s ships on — its chapter is built and mounted", (key) => {
     // 9110: default_state answers "is this module SHIPPABLE?", not "did the

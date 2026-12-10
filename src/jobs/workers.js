@@ -532,8 +532,10 @@ async function scheduleRecurring() {
   // been added to config/env.js and then read by nobody.
   //
   // Deliverability: the daily re-check is what turns "your DKIM record
-  // disappeared" into a red row and a notification instead of into invoices
-  // that quietly stop arriving (§6.5).
+  // disappeared" into a red row on the admin console's Email Deliverability
+  // page and a notice in Praxis's morning summary, instead of into invoices
+  // that quietly stop arriving (§6.5). Praxis only since SET-04: the tenant is
+  // not told.
   const deliverEvery = config.MAIL_DELIVERABILITY_INTERVAL_MS;
   if (!deliverEvery || deliverEvery <= 0) {
     logger.info("mail deliverability scheduler disabled (MAIL_DELIVERABILITY_INTERVAL_MS=0)");

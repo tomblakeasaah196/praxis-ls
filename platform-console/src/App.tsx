@@ -24,6 +24,7 @@ import { OpsBackups } from "@/features/ops/OpsBackups";
 import { OpsUptime } from "@/features/ops/OpsUptime";
 import { OpsMaintenance } from "@/features/ops/OpsMaintenance";
 import { OpsCommsCalls } from "@/features/ops/OpsCommsCalls";
+import { OpsDeliverability } from "@/features/ops/OpsDeliverability";
 import { OpsUsage } from "@/features/ops/OpsUsage";
 import { OpsServer, OpsServerStandalone } from "@/features/ops/OpsServer";
 import { BuildingBlocks } from "@/features/BuildingBlocks";
@@ -130,6 +131,9 @@ export default function App() {
           invisible without a metric. */}
       <Route path="/ops/comms" element={<RequireAuth><OpsCommsCalls /></RequireAuth>} />
       <Route path="/ops/usage" element={<RequireAuth><OpsUsage /></RequireAuth>} />
+      {/* Email Deliverability (SET-04, 10/12/2026): every organisation's sending
+          domains, moved here from the tenant's Settings. Praxis only. */}
+      <Route path="/ops/deliverability" element={<RequireAuth><OpsDeliverability /></RequireAuth>} />
       {/* Ops Server (doc/OPS_ADMIN_CONSOLE.md): read from the second server,
           so it opens WITHOUT a console session too, for someone who cannot
           sign in because the main server is down and holds a watch pass or a

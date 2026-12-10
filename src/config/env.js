@@ -946,8 +946,9 @@ const Schema = z.object({
   // undo into "somewhere between 20 and 80 seconds", which reads as unreliable.
   // The tick is cheap: one indexed query per tenant that usually returns nothing.
   MAIL_SEND_FLUSH_INTERVAL_MS: int(5000),
-  // Daily domain-health re-check (PR-2). 0 disables the schedule; POST
-  // /mail/deliverability/check still runs on demand.
+  // Daily domain-health re-check (PR-2) for every LIVE tenant. 0 disables the
+  // schedule; the admin console's Email Deliverability page still runs it on
+  // demand per tenant (POST /api/platform/ops/deliverability/:slug/check).
   MAIL_DELIVERABILITY_INTERVAL_MS: int(86400000),
   // Public RBLs for the sending IP. Comma-separated. A paid feed later is a
   // value change, not a code change (Q35).

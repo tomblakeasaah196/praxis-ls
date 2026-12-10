@@ -486,6 +486,66 @@ export type CommsCalls = {
   alert: { threshold: number; window_hours: number; source: string };
 };
 
+/* ── Email Deliverability (SET-04) ───────────────────────────────────────── */
+//
+// Every LIVE tenant's sending domains, read from its own `domain_health_check`
+// rows (tenant migration 10767), which the daily check writes. Praxis only:
+// the tenant has no deliverability screen and is told nothing (owner decision
+// 10/12/2026). A domain with `last_checked_at: null` is one the tenant sends
+// from that has never been checked, which is shown, not hidden.
+
+export type DeliverabilityVerdict = "PASS" | "FAIL" | "UNKNOWN";
+export type DeliverabilityRecordKey = "SPF" | "DKIM" | "DMARC" | "MX" | "PTR" | "RBL";
+
+export type DeliverabilityRecordState = {
+  verdict: DeliverabilityVerdict;
+  value: string | null;
+  /** What to change in DNS, as the check worded it. */
+  suggestion: string | null;
+  selector: string | null;
+  checked_at: string | null;
+};
+
+export type DeliverabilityDomain = {
+  domain: string;
+  /** The worst record's verdict; null when the domain was never checked. */
+  verdict: DeliverabilityVerdict | null;
+  last_checked_at: string | null;
+  records: Partial<Record<DeliverabilityRecordKey, DeliverabilityRecordState>>;
+};
+
+export type DeliverabilityTenant = {
+  slug: string;
+  display_name: string;
+  tenant_id: string;
+  /** False when the tenant's database could not be read; `error` says why. */
+  ok: boolean;
+  error: string | null;
+  domains: DeliverabilityDomain[];
+};
+
+export type DeliverabilityOverview = {
+  tenants: DeliverabilityTenant[];
+  totals: { tenants: number; unreadable: number; domains: number; failing: number; never_checked: number };
+  read_at: string;
+};
+
+export type DeliverabilityHistory = {
+  slug: string;
+  domain: string;
+  rows: (DeliverabilityRecordState & { record: DeliverabilityRecordKey })[];
+};
+
+export type DeliverabilityCheck = {
+  slug: string;
+  /** Sending domains checked. */
+  checked: number;
+  /** Records that went from Pass to Fail in this run (sent to the morning summary). */
+  regressions: number;
+  domains: DeliverabilityDomain[];
+  checked_at: string;
+};
+
 /** 202 from a real database recovery. The live database is NOT replaced. */
 export type RestoreAccepted = {
   accepted: boolean;
@@ -589,6 +649,16 @@ export const ops = {
   commsCalls: (days = 30) => api<CommsCalls>(`/ops/comms/calls${qs({ days })}`),
   // The daily call check — read-only here: it runs on its own schedule.
   commsCanary: () => api<CommsCanary>("/ops/comms/canary"),
+
+  // Email Deliverability (SET-04). The overview reads every LIVE tenant once,
+  // one after another; Check Now re-runs one tenant's checks (ops.operate).
+  deliverability: () => api<DeliverabilityOverview>("/ops/deliverability"),
+  deliverabilityHistory: (slug: string, domain: string, limit = 50) =>
+    api<DeliverabilityHistory>(
+      `/ops/deliverability/${encodeURIComponent(slug)}/domains/${encodeURIComponent(domain)}/history${qs({ limit })}`,
+    ),
+  checkDeliverability: (slug: string) =>
+    api<DeliverabilityCheck>(`/ops/deliverability/${encodeURIComponent(slug)}/check`, { method: "POST" }),
 
   // Entitlement & metering (WS-S3)
   usage: (period?: string) => api<FleetUsage>(`/ops/usage${qs({ period })}`),

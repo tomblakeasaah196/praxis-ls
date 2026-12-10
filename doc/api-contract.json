@@ -1,13 +1,13 @@
 {
   "generated_by": "scripts/check-api-contract.js",
   "api_version": "v1",
-  "modules_mounted": 142,
-  "route_count": 2124,
+  "modules_mounted": 141,
+  "route_count": 2126,
   "tiers": {
     "public": 97,
     "self-scoped": 163,
     "pick-list": 14,
-    "gated": 1850
+    "gated": 1852
   },
   "routes": {
     "DELETE /api/platform/escalation/rules/:id": {
@@ -271,7 +271,7 @@
     "DELETE /api/tenant/documents/:id": {
       "auth": true,
       "rbac": true,
-      "validated": false,
+      "validated": true,
       "tier": "gated"
     },
     "DELETE /api/tenant/documents/:id/forever": {
@@ -1133,6 +1133,18 @@
       "tier": "gated"
     },
     "GET /api/platform/ops/comms/canary": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "GET /api/platform/ops/deliverability": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "GET /api/platform/ops/deliverability/:slug/domains/:domain/history": {
       "auth": true,
       "rbac": true,
       "validated": false,
@@ -2639,6 +2651,12 @@
       "validated": false,
       "tier": "gated"
     },
+    "GET /api/tenant/employees/org-chart/people/:employeeId": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
     "GET /api/tenant/employees/org-chart/presence": {
       "auth": true,
       "rbac": true,
@@ -3372,18 +3390,6 @@
       "tier": "gated"
     },
     "GET /api/tenant/mail/cpanel-preset": {
-      "auth": true,
-      "rbac": true,
-      "validated": false,
-      "tier": "gated"
-    },
-    "GET /api/tenant/mail/deliverability": {
-      "auth": true,
-      "rbac": true,
-      "validated": false,
-      "tier": "gated"
-    },
-    "GET /api/tenant/mail/deliverability/:domain/history": {
       "auth": true,
       "rbac": true,
       "validated": false,
@@ -5739,6 +5745,12 @@
       "validated": false,
       "tier": "gated"
     },
+    "GET /api/tenant/smartcomm/people/:userId": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
     "GET /api/tenant/smartcomm/quick-replies": {
       "auth": true,
       "rbac": true,
@@ -7542,6 +7554,12 @@
       "validated": false,
       "tier": "gated"
     },
+    "POST /api/platform/ops/deliverability/:slug/check": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
     "POST /api/platform/ops/drills": {
       "auth": true,
       "rbac": true,
@@ -8802,6 +8820,12 @@
       "validated": false,
       "tier": "gated"
     },
+    "POST /api/tenant/documents/remove": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
     "POST /api/tenant/drivers/": {
       "auth": true,
       "rbac": true,
@@ -9583,18 +9607,6 @@
       "tier": "gated"
     },
     "POST /api/tenant/mail/connections/:id/test": {
-      "auth": true,
-      "rbac": true,
-      "validated": false,
-      "tier": "gated"
-    },
-    "POST /api/tenant/mail/deliverability/check": {
-      "auth": true,
-      "rbac": true,
-      "validated": false,
-      "tier": "gated"
-    },
-    "POST /api/tenant/mail/deliverability/route": {
       "auth": true,
       "rbac": true,
       "validated": false,

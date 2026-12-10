@@ -262,7 +262,8 @@ function parseRef(entityRef) {
  * promising a record and delivering a list is a smaller version of the same
  * broken promise this module exists to end.
  *
- * Null for a ref that maps nowhere (a `domain:` deliverability alert), for a
+ * Null for a ref that maps nowhere (a `domain:` ref on a deliverability alert
+ * sent before SET-04 moved those to Praxis, which tenants still hold), for a
  * detail type whose id is missing, and for no ref at all — a God Mode PIN has
  * no entity and no page, and inventing `/notifications` for it would send the
  * reader back to the list they clicked from.
