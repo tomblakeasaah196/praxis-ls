@@ -92,14 +92,14 @@ async function referencingColumns(client) {
        FROM information_schema.columns
       WHERE table_schema = current_schema() AND data_type = 'uuid'`,
   );
-  const out = new Map();
+  const found = new Map();
   for (const r of [...fks, ...named.filter((n) => DOC_ID_COLUMN.test(n.col))]) {
     if (r.tbl === "document_vault" && r.col === "doc_id") continue;
     if (r.tbl === "email_attachment" && r.col === "vault_id") continue;
     if (r.tbl === "document_activity" && r.col === "doc_id") continue;
-    out.set(`${r.tbl}.${r.col}`, r);
+    found.set(`${r.tbl}.${r.col}`, r);
   }
-  return [...out.values()];
+  return [...found.values()];
 }
 
 /**
@@ -190,6 +190,8 @@ async function deleteStored(storage, pipeline, key) {
   return failed;
 }
 
+// The operator reads these lines; stdout, not console.log (no-console).
+const out = (s) => process.stdout.write(`${s}\n`);
 const mb = (n) => `${(Number(n) / (1024 * 1024)).toFixed(1)} MB`;
 
 async function runTenant(registry, meta, { apply, batch }) {
@@ -219,7 +221,7 @@ async function runTenant(registry, meta, { apply, batch }) {
     if (apply) {
       for (const key of row.paths || []) totals.storageFailures += await deleteStored(storage, pipeline, key);
     }
-    console.log(`  ${meta.slug}: ${totals.groups} groups, ${totals.moved} rows ${apply ? "moved" : "to move"}, `
+    out(`  ${meta.slug}: ${totals.groups} groups, ${totals.moved} rows ${apply ? "moved" : "to move"}, `
       + `${totals.freed} copies ${apply ? "deleted" : "to delete"} (${mb(totals.bytes)})`);
     cursor = [row.last_sha, row.last_deco];
   }
@@ -240,10 +242,10 @@ async function main() {
     console.error(`dedupe-mail-attachments: tenant "${slug}" is not in the registry`);
     process.exit(2);
   }
-  console.log(apply ? "APPLYING: rows are moved and unreferenced copies deleted." : "DRY RUN: nothing is written. Add --apply to do it.");
+  out(apply ? "APPLYING: rows are moved and unreferenced copies deleted." : "DRY RUN: nothing is written. Add --apply to do it.");
   for (const meta of metas) {
     const t = await runTenant(registry, meta, { apply, batch });
-    console.log(`${meta.slug}: ${t.groups} groups, ${t.moved} attachment rows ${apply ? "moved" : "to move"}, `
+    out(`${meta.slug}: ${t.groups} groups, ${t.moved} attachment rows ${apply ? "moved" : "to move"}, `
       + `${t.freed} stored copies ${apply ? "deleted" : "to delete"}, about ${mb(t.bytes)} ${apply ? "freed" : "to free"}`
       + (t.storageFailures ? `, ${t.storageFailures} stored files could not be deleted (listed above)` : ""));
   }

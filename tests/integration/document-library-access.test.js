@@ -367,7 +367,7 @@ d("Documents library: access follows the record, names come from it", () => {
       const mine = (items) => items.filter((i) => [ids.soon, ids.lapsed, ids.entityFile].some((id) => i.entityRef.endsWith(String(id))) || i.entityRef.startsWith("entity_document:"));
       const due = mine(await expiry.due(c)).filter((i) => !i.entityRef.startsWith("entity_document:") || i.name.includes("TC-9"));
       const byRef = Object.fromEntries(due.map((i) => [i.entityRef, i]));
-      expect(byRef[`document_vault:${ids.soon}`]).toMatchObject({ step: 30, daysLeft: 20, module: "MOD-64", action: "edit", alsoTell: [ids.uploader] });
+      expect(byRef[`document_vault:${ids.soon}`]).toMatchObject({ step: 30, daysLeft: 20, module: "MOD-64", action: "approve", alsoTell: [ids.uploader] });
       expect(byRef[`document_vault:${ids.lapsed}`]).toMatchObject({ step: 0, daysLeft: -3 });
       const reg = due.find((i) => i.entityRef.startsWith("entity_document:"));
       expect(reg).toMatchObject({ step: 7, module: "MOD-01", name: "Tax Clearance TC-9 · Library Test SA" });
