@@ -29,12 +29,12 @@
 const repo = require("./quotation.repo");
 const events = require("./quotation.events");
 const rules = require("./quotation.rules");
-const { assertTransition, computeTotals, normaliseFamilyOrder, COSTING_QUOTABLE, assertLanguage, assertOutput, assertParty } = rules;
+const { assertTransition, computeTotals, normaliseFamilyOrder, COSTING_QUOTABLE, assertLanguage, assertOutput, assertParty, marginSettingOf, appliedMargin } = rules;
 const quotationSections = require("./quotation.sections");
 const finalInvoice = require("../../finance/final_invoice/final_invoice.service");
 const numbering = require("../../../services/documents/numbering.service");
 const documents = require("../../../services/documents/document.service");
-const { getRule } = require("../../../shared/config/settings");
+const { getRule, getSetting } = require("../../../shared/config/settings");
 const { emitEvent, audit, resolveActorId } = require("../../../shared/events/emit");
 const { atomically } = require("../../../shared/db/tx");
 const { AppError } = require("../../../utils/errors");
@@ -43,10 +43,34 @@ const ref = (id) => "quotation:" + id;
 
 async function vatRate(client) { return getRule(client, "finance", "vat", "rate_percent", 19.25); }
 
-/** The tenant's target margin for a quotation priced from a costing (14381; 0 % when unset). */
+/* ── the default margin (SET-08) ──────────────────────────────────────────
+ *
+ * The setting `commercial.quotation`, now kept by the Quotations page's own
+ * settings button rather than Settings: a switch and a percentage. Read with
+ * MOD-27 `view` (the editor's under-target warning needs it); changed with
+ * MOD-27 `approve`. The write goes through the settings hub's own `put`, so it
+ * is validated by setting.rules, version-bumped and audited like any other
+ * setting write.
+ */
+const MARGIN_SECTION = "commercial";
+const MARGIN_KEY = "quotation";
+
+/** The margin setting, normalised: `{ enabled, target_margin_percent }`. Never null. */
+async function readSettings(client) {
+  return marginSettingOf(await getSetting(client, MARGIN_SECTION, MARGIN_KEY, null));
+}
+
+/** Save the margin setting. `data` is the shared `quotation.commercialSettings` shape. */
+async function saveSettings(client, { data, actor = {} }) {
+  const settingService = require("../../security/setting/setting.service");
+  const value = { enabled: data.enabled === true, target_margin_percent: Number(data.target_margin_percent) };
+  await settingService.put(client, { section: MARGIN_SECTION, key: MARGIN_KEY, value, actor });
+  return readSettings(client);
+}
+
+/** The margin a quotation priced from a costing applies: the percentage when ON, 0 when OFF or unset (14381). */
 async function targetMargin(client) {
-  const v = Number(await getRule(client, "commercial", "quotation", "target_margin_percent", 0));
-  return Number.isFinite(v) && v >= 0 && v < 100 ? v : 0;
+  return appliedMargin(await readSettings(client));
 }
 
 async function replaceLines(client, id, lines) {
@@ -478,9 +502,10 @@ async function priceCosting(client, costingId) {
       { status: link.costing.status },
     );
   }
-  const margin = await targetMargin(client);
+  const setting = await readSettings(client);
+  const margin = appliedMargin(setting);
   const vat = await vatRate(client);
-  return { link, margin, vat, priced: priceCostingLines(link.lines, { targetMarginPercent: margin, vatRatePercent: vat }) };
+  return { link, margin, marginEnabled: setting.enabled, vat, priced: priceCostingLines(link.lines, { targetMarginPercent: margin, vatRatePercent: vat }) };
 }
 
 /** A billed line as the quotation stores it. */
@@ -507,7 +532,7 @@ async function fromCostingPreview(client, { costingId }) {
 }
 
 async function buildPreview(client, costingId) {
-  const { link, margin, vat, priced } = await priceCosting(client, costingId);
+  const { link, margin, marginEnabled, vat, priced } = await priceCosting(client, costingId);
   const c = link.costing;
   const requests = await repo.openQuoteRequests(client, c.client_id);
   const fresh = requests.filter((r) => !r.answered);
@@ -517,6 +542,8 @@ async function buildPreview(client, costingId) {
   const preview = {
     costing: c,
     target_margin_percent: margin,
+    // OFF: no margin, the services quoted at cost (the screen says "No margin").
+    margin_enabled: marginEnabled,
     lines,
     own_costs: priced.own.map((l) => ({ label: l.label, qty: l.qty, unit_cost: l.unit_cost, amount: Math.round(l.qty * l.unit_cost * 100) / 100 })),
     floor: priced.floor,
@@ -648,5 +675,5 @@ async function declineReasons(client) {
 
 module.exports = {
   createDraft, updateDraft, transition, accept, convert, decline, declineByStaff, declineReasons, fromCostingPreview, createFromCosting, get, list, listPage,
-  targetMargin, resolveQuoteRequest, issue, ensureRequest, strip, requestFull,
+  targetMargin, readSettings, saveSettings, resolveQuoteRequest, issue, ensureRequest, strip, requestFull,
 };

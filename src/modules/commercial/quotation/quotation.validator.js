@@ -45,6 +45,8 @@ const schemas = {
   aiFromCosting: shared.fromCosting.extend({ costing_id: z.string().guid() }),
   aiFromCostingPreview: z.object({ costing_id: z.string().guid() }),
   costingParam: z.object({ costingId: z.string().guid() }),
+  // The Quotations page's settings (SET-08): the default margin, ON or OFF.
+  settings: shared.commercialSettings,
   render: z.object({ output: z.enum(shared.OUTPUTS).optional(), language: z.enum(["EN", "FR"]).optional() }),
 };
 const mw = (k) => (req, _res, next) => { const p = schemas[k].safeParse(req.body); if (!p.success) return next(new AppError("VALIDATION_ERROR", "Invalid body", 422, p.error.flatten().fieldErrors)); req.body = p.data; return next(); };
@@ -60,5 +62,5 @@ const renderQuery = (req, _res, next) => {
 module.exports = {
   create: mw("create"), update: mw("update"), transition: mw("transition"), accept: mw("accept"), convert: mw("convert"), fromCosting: mw("fromCosting"),
   send: mw("send"), decline: mw("decline"), share: mw("share"), revise: mw("revise"), revoke: mw("revoke"), draftSections: mw("draftSections"),
-  template: mw("template"), templatePatch: mw("templatePatch"), costingParam, renderQuery, schemas,
+  template: mw("template"), templatePatch: mw("templatePatch"), settings: mw("settings"), costingParam, renderQuery, schemas,
 };

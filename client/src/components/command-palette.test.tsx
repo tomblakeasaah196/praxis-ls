@@ -196,9 +196,9 @@ describe("pages, in real words (meeting 6, G5)", () => {
   });
 
   it("ignores accents and case, and reads the French title", async () => {
-    open(shell(["MOD-70"]));
-    await type("PARAMETRES commerciaux");
-    expect(within(group("Pages")).getByText("Commercial Settings")).toBeInTheDocument();
+    open(shell(["MOD-40"]));
+    await type("CONFORMITE des vehicules");
+    expect(within(group("Pages")).getByText("Vehicle Compliance")).toBeInTheDocument();
   });
 
   it("finds a hub by its area name", async () => {

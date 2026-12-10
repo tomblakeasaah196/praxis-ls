@@ -64,7 +64,6 @@ import { DocumentsPage } from "./vault/documents";
 import { QuotationsPage } from "./commercial/quotations";
 import { QuotationEditorPage } from "./commercial/quotation-editor";
 import { QuotationTemplatesPage } from "./commercial/quotation-templates";
-import { CommercialSettingsPage } from "./settings/commercial-settings";
 import { MarginSimulationsPage } from "./commercial/margin-simulations";
 import { ExtraChargeSimulationsPage } from "./commercial/extra-charge-simulations";
 import { PricingVariancePage } from "./commercial/pricing-variance";
@@ -718,7 +717,7 @@ const AREAS: Area[] = [
           [`/quotations/${QUOTATION_ID}/preview`]: { html: "<p>Preview</p>", language: "EN", output: "FULL" },
           [`/quotations/${QUOTATION_ID}`]: QUOTATION,
           "/quotations/templates": QUOTATION_TEMPLATES,
-          "/settings/commercial/quotation": { value: { target_margin_percent: 20 } },
+          "/quotations/settings": { enabled: true, target_margin_percent: 20 },
         },
         populatedProof: /QT-2026-001/,
         states: ["loading", "error", "populated"],
@@ -1795,15 +1794,6 @@ const AREAS: Area[] = [
           label is rendered per block, so it fires only if the blocks landed.
         */
         populatedProof: /Shown on the page/,
-      },
-      {
-        // Meeting 6, PR 4: the target margin a quotation from a costing is
-        // priced at (0 % until the tenant sets one).
-        name: "Commercial",
-        render: () => <CommercialSettingsPage />,
-        routes: { "/settings/commercial/quotation": { value: { target_margin_percent: 15 } } },
-        populatedProof: /94[.,]12/,
-        states: ["loading", "error", "populated"],
       },
       {
         // Calls audit PR-6: the recording opt-in, both retentions, the named

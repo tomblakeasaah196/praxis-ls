@@ -52,8 +52,41 @@ const ANSWER_WITHIN_WORKING_HOURS = 4;
 /* ─── owners ──────────────────────────────────────────────────────────────── */
 
 /**
+ * The Leads page's settings button (SET-09, owner decision 10/12/2026): the
+ * default sales owner, setting `sales.default_owner`. Read with MOD-20 `view`,
+ * changed with MOD-20 `approve`. The answer carries the person's name, since a
+ * sales approver need not hold the user directory's grant to look it up, and
+ * whether their login is still ACTIVE: an inactive one is skipped by
+ * `defaultOwner` below. The write goes through the settings hub's own `put`
+ * (validated by setting.rules, version-bumped and audited).
+ */
+const OWNER_SECTION = "sales";
+const OWNER_KEY = "default_owner";
+
+async function readSettings(client) {
+  const configured = await getSetting(client, OWNER_SECTION, OWNER_KEY, null);
+  const id = (configured && configured.user_id) || null;
+  const card = id ? await repo.userCard(client, id) : null;
+  return {
+    user_id: id,
+    name: card ? card.full_name || card.email || null : null,
+    active: Boolean(card && card.status === "ACTIVE"),
+  };
+}
+
+async function saveSettings(client, { data, actor = {} }) {
+  const userId = data.user_id || null;
+  if (userId && !(await repo.activeUser(client, userId))) {
+    throw new AppError("OWNER_NOT_ACTIVE", "That person cannot sign in, so new website leads cannot go to them. Choose someone with an active login.", 422);
+  }
+  const settingService = require("../../security/setting/setting.service");
+  await settingService.put(client, { section: OWNER_SECTION, key: OWNER_KEY, value: { user_id: userId }, actor });
+  return readSettings(client);
+}
+
+/**
  * Who owns a row nobody named an owner for (§3.2): the default sales owner
- * (setting `sales.default_owner`, Settings & Admin), else the first active
+ * (setting `sales.default_owner`, the Leads page's settings), else the first active
  * CEO-role user (for SMART, the MD), else the first person who may work leads.
  * Null only on a tenant with nobody at all who could.
  */
@@ -666,6 +699,6 @@ async function makeClient(client, { id, clientData = {}, actor = {}, strict = tr
 
 module.exports = {
   capture, update, get, list, duplicates, clientRow, findOrCreateForIntake, stepForArrival, ensureStepBy,
-  logActivity, setNextStep, completeNextStep, archive, reopen, makeClient, defaultOwner,
+  logActivity, setNextStep, completeNextStep, archive, reopen, makeClient, defaultOwner, readSettings, saveSettings,
   answerBy, endOfToday, COMPANY_FIELDS, ANSWER_REQUEST,
 };

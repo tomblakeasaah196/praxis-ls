@@ -31,11 +31,13 @@ jest.mock("../../src/shared/events/emit", () => ({
   resolveActorId: jest.fn(async (_c, id) => id),
 }));
 
-// Settings: the tenant VAT rate falls back to 19.25, the target margin is 20 %.
+// Settings: the tenant VAT rate falls back to 19.25, the target margin is 20 %,
+// stored in the shape saved before the ON/OFF switch existed (SET-08), which
+// reads as ON because the percentage is above 0.
+let mockMarginSetting = { target_margin_percent: 20 };
 jest.mock("../../src/shared/config/settings", () => ({
-  getRule: jest.fn(async (_c, section, key, field, fallback) =>
-    section === "commercial" && key === "quotation" && field === "target_margin_percent" ? 20 : fallback),
-  getSetting: jest.fn(async () => null),
+  getRule: jest.fn(async (_c, _section, _key, _field, fallback) => fallback),
+  getSetting: jest.fn(async (_c, section, key) => (section === "commercial" && key === "quotation" ? mockMarginSetting : null)),
   putSetting: jest.fn(async () => {}),
 }));
 
@@ -259,8 +261,46 @@ describe("createFromCosting — one click", () => {
     const db = fakeDb();
     const p = await quotation.fromCostingPreview(db, { costingId: UUID(1) });
     expect(p.target_margin_percent).toBe(20);
+    expect(p.margin_enabled).toBe(true);
     expect(p.totals.total_ht).toBe(900000); // 250 000 + 450 000 + 200 000
     expect(db.store.quotation).toHaveLength(0);
     expect(db.queries.some((q) => /^INSERT/.test(q.sql))).toBe(false);
+  });
+});
+
+describe("the default margin switched OFF (SET-08)", () => {
+  const actor = { user_id: UUID(9) };
+  afterEach(() => { mockMarginSetting = { target_margin_percent: 20 }; });
+
+  it("applies no margin: services at cost, débours at cost, the percentage kept for later", async () => {
+    mockMarginSetting = { enabled: false, target_margin_percent: 20 };
+    const p = await quotation.fromCostingPreview(fakeDb(), { costingId: UUID(1) });
+    expect(p.margin_enabled).toBe(false);
+    expect(p.target_margin_percent).toBe(0);
+    expect(p.lines.find((l) => l.label === "Clearance fee").unit_price).toBe(100000);
+    expect(p.lines.find((l) => l.label === "Transportation").unit_price).toBe(160000);
+    expect(p.lines.find((l) => l.label === "Customs duties").unit_price).toBe(450000);
+    expect(p.totals.total_ht).toBe(810000); // 2 × 100 000 + 450 000 + 160 000
+    await expect(quotation.readSettings(fakeDb())).resolves.toEqual({ enabled: false, target_margin_percent: 20 });
+  });
+
+  it("records the quotation as priced at 0 %", async () => {
+    mockMarginSetting = { enabled: false, target_margin_percent: 20 };
+    const db = fakeDb();
+    await quotation.createFromCosting(db, { costingId: UUID(1), actor });
+    expect(Number(db.store.quotation[0].margin_percent)).toBe(0);
+  });
+
+  it("ON prices at the percentage, as before", async () => {
+    mockMarginSetting = { enabled: true, target_margin_percent: 20 };
+    const p = await quotation.fromCostingPreview(fakeDb(), { costingId: UUID(1) });
+    expect(p.target_margin_percent).toBe(20);
+    expect(p.lines.find((l) => l.label === "Clearance fee").unit_price).toBe(125000);
+  });
+
+  it("an unset tenant reads as OFF at 0 %, which prices exactly as 0 % did", async () => {
+    mockMarginSetting = null;
+    await expect(quotation.readSettings(fakeDb())).resolves.toEqual({ enabled: false, target_margin_percent: 0 });
+    await expect(quotation.targetMargin(fakeDb())).resolves.toBe(0);
   });
 });

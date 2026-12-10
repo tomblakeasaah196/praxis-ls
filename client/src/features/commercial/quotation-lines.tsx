@@ -28,23 +28,19 @@ import { listSalesTaxCodes, type TaxCode } from "@/lib/masterdata-api";
 import { dictLabel } from "@/lib/dict-label";
 import { cell, money } from "@/lib/format";
 import { errMsg, useResource } from "@/lib/use-resource";
-import { tenant } from "@/lib/api-client";
-import { quotationFromCostingPreview, type FromCostingPreview } from "@/lib/quotation-api";
+import { appliedMargin, getQuotationSettings, quotationFromCostingPreview, type FromCostingPreview } from "@/lib/quotation-api";
 import { blankLine, qLineTotal, type QLine } from "./quotation-model";
 
 const taxCodeLabel = (c: TaxCode) => `${c.code}${c.rate_percent != null ? ` · ${c.rate_percent}%` : ""}`;
 
-/** The tenant's target margin (Settings › Commercial); 0 % when unset, as the server reads it. */
+/**
+ * The tenant's default margin (the Quotations page's settings, SET-08): the
+ * percentage when it is ON, 0 when it is OFF or unset, as the server applies it.
+ * Read with MOD-27 `view`, which anyone on this screen holds.
+ */
 async function readTargetMargin(): Promise<number> {
-  try {
-    const row = await tenant<{ value: { target_margin_percent?: number } }>("/settings/commercial/quotation");
-    const m = Number(row?.value?.target_margin_percent);
-    return Number.isFinite(m) ? m : 0;
-  } catch (e) {
-    // A tenant provisioned before 14381 has no row yet: 0 %, as the server reads it.
-    if ((e as { status?: number }).status === 404) return 0;
-    throw e;
-  }
+  const m = appliedMargin(await getQuotationSettings());
+  return Number.isFinite(m) ? m : 0;
 }
 
 /**
@@ -376,7 +372,9 @@ export function ImportCostingDialog({
         {preview ? (
           <div className="rounded-lg border p-3 text-sm">
             <p>
-              {tv("{{count}} lines at a {{margin}} % margin.", { count: preview.lines.length, margin: preview.target_margin_percent })}
+              {preview.margin_enabled === false
+                ? tv("{{count}} lines with no margin.", { count: preview.lines.length })
+                : tv("{{count}} lines at a {{margin}} % margin.", { count: preview.lines.length, margin: preview.target_margin_percent })}
             </p>
             <p className="num font-semibold">
               {tr("Total (HT)")}: {money(preview.totals.total_ht, ccy)}

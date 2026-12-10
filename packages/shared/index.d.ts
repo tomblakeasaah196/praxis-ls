@@ -1650,7 +1650,7 @@ export declare namespace lead {
   const done: z.ZodType<{ task_id?: string; activity: LeadActivity; next_step: LeadNextStep | null }, unknown>;
   const archive: z.ZodType<{ reason: string; reason_code?: LostReason }, unknown>;
   const reopen: z.ZodType<{ next_step: LeadNextStep }, unknown>;
-  /** Settings › the default sales owner (`sales.default_owner`). */
+  /** The Leads page's settings: the default sales owner (`sales.default_owner`). */
   const defaultOwnerSetting: z.ZodType<{ user_id: string | null }, unknown>;
   // Read by the API only; typed loosely so a form does not mistake them for its own.
   const listQuery: z.ZodTypeAny;
@@ -1673,7 +1673,10 @@ export declare namespace quotation {
   const familyOrder: z.ZodType<string[], unknown>;
   const fromCosting: z.ZodType<QuotationFromCosting, unknown>;
   const targetMargin: z.ZodType<number, unknown>;
-  const commercialSettings: z.ZodType<{ target_margin_percent: number }, unknown>;
+  /** The Quotations page's settings: the default margin, ON or OFF, and its percentage. */
+  const commercialSettings: z.ZodType<{ enabled: boolean; target_margin_percent: number }, unknown>;
+  /** What the settings store accepts: the same, with `enabled` optional for a row saved before it existed. */
+  const commercialSettingsStored: z.ZodType<{ enabled?: boolean; target_margin_percent: number }, unknown>;
   /** A client's no: the portal, the link and staff Record Decline. */
   const decline: z.ZodTypeAny;
   /** The section library, in its fixed print order (lean revamp §3.4). */

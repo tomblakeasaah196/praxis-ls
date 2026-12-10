@@ -221,22 +221,6 @@
       "title_fr": "Schémas de numérotation"
     },
     {
-      "id": "settings_commercial",
-      "title": "Commercial Settings",
-      "route": "/settings/commercial",
-      "area": "settings",
-      "module_key": "MOD-70",
-      "purpose": "The target margin a quotation created straight from a costing is priced at (0 % until set).",
-      "actions": [],
-      "title_fr": "Paramètres commerciaux",
-      "synonyms": [
-        "target margin",
-        "marge cible",
-        "marge",
-        "margin"
-      ]
-    },
-    {
       "id": "settings_calls",
       "title": "Calls",
       "route": "/settings/calls",
@@ -1549,9 +1533,18 @@
         "add_meeting_note",
         "get_meeting_discovery",
         "get_lead_discovery",
-        "save_meeting_discovery_section"
+        "save_meeting_discovery_section",
+        "get_lead_settings",
+        "set_default_sales_owner"
       ],
-      "title_fr": "Prospects"
+      "title_fr": "Prospects",
+      "synonyms": [
+        "default sales owner",
+        "website lead owner",
+        "responsable commercial par défaut",
+        "lead settings",
+        "paramètres des prospects"
+      ]
     },
     {
       "id": "sales_lead_dossier",
@@ -1626,13 +1619,21 @@
         "send_quotation",
         "revise_quotation",
         "decline_quotation",
-        "list_quotation_decline_reasons"
+        "list_quotation_decline_reasons",
+        "get_quotation_settings",
+        "set_quotation_margin"
       ],
       "title_fr": "Devis",
       "synonyms": [
         "devis",
         "cotation",
-        "offres"
+        "offres",
+        "target margin",
+        "default margin",
+        "marge cible",
+        "marge par défaut",
+        "quotation settings",
+        "paramètres des devis"
       ]
     },
     {
@@ -2715,6 +2716,11 @@
     }
   ],
   "redirects": [
+    {
+      "route": "/settings/commercial",
+      "to": "/sales/quotations?settings=open",
+      "why": "Settings › Commercial moved to the pages it governs (SET-08, SET-09, 10/12/2026): the default margin to the Quotations page's settings button, which this opens for an approver; the default sales owner to the Leads page's settings button."
+    },
     {
       "route": "/governance",
       "to": "/control/approvals",

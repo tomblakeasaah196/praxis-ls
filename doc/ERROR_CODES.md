@@ -25,7 +25,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NOT_A_MEMBER` | `PERMISSION_DENIED` | 7× |
 | `NOT_YOURS` | `PERMISSION_DENIED` | 3× |
 
-## All codes (835)
+## All codes (836)
 
 | Code | Status | Raised | Alias of |
 |---|---|---|---|
@@ -114,7 +114,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `BAD_LANGUAGE` | 422 | 1× | — |
 | `BAD_LAYOUT` | 422 | 1× | — |
 | `BAD_LEGACY_KIND` | — | 1× | — |
-| `BAD_MARGIN` | 422 | 1× | — |
+| `BAD_MARGIN` | — | 1× | — |
 | `BAD_METHOD` | 422 | 2× | — |
 | `BAD_MIRROR` | 422 | 1× | — |
 | `BAD_MONTH` | 422 | 1× | — |
@@ -580,6 +580,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `OVER_DISBURSED` | 422 | 1× | — |
 | `OVER_PAID` | 422 | 2× | — |
 | `OVER_RETIRED` | 422 | 2× | — |
+| `OWNER_NOT_ACTIVE` | — | 1× | — |
 | `PARENT_POSTABLE` | 422 | 2× | — |
 | `PARTICIPANT_FORBIDDEN` | 403 | 1× | — |
 | `PARTY_GONE` | — | 1× | — |

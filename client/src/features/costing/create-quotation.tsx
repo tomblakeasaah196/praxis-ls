@@ -9,7 +9,8 @@
  * for the same costing at the same margin:
  *
  *   · débours pass through at cost — no margin, no VAT;
- *   · our services take the tenant's target margin (Settings › Commercial);
+ *   · our services take the default margin kept by the Quotations page's
+ *     settings button, or none when it is switched off (SET-08);
  *   · our own costs are not billed — they are the floor the services must
  *     cover, said in so many words, with a warning when they do not.
  *
@@ -35,7 +36,7 @@ import { LoadingRow, ErrorState } from "@/components/ui/states";
 import { Table, THead, TBody, TR, TH, TD } from "@/components/ui/table";
 import { useToast } from "@/components/ui/toast";
 import { useResource, errMsg } from "@/lib/use-resource";
-import { useCanUseModule } from "@/lib/route-access";
+import { useCan, useCanUseModule } from "@/lib/route-access";
 import { amount, money, dateFmt } from "@/lib/format";
 import { tr, tv } from "@/lib/i18n";
 import { dictLabel } from "@/lib/dict-label";
@@ -180,6 +181,10 @@ function PreviewBody({
   drafts: { quotation_id: string; doc_number: string | null; status: string }[];
 }) {
   const ccy = p.costing.currency || "XAF";
+  // Only an approver may change the default margin (MOD-27 `approve`), so only
+  // an approver is offered the way to it.
+  const canSetMargin = useCan("MOD-27")("approve");
+  const marginOn = p.margin_enabled !== false;
   return (
     <div className="space-y-4">
       {drafts.length > 0 && (
@@ -200,10 +205,12 @@ function PreviewBody({
       <div className="grid gap-3 sm:grid-cols-3">
         <div className="rounded-lg border p-3">
           <p className="micro">{tr("Margin applied to services")}</p>
-          <p className="num text-lg font-semibold text-foreground">{p.target_margin_percent} %</p>
-          <AccessLink className="micro text-primary-ink underline" to="/settings/commercial">
-            {tr("Change it in Settings › Commercial")}
-          </AccessLink>
+          <p className="num text-lg font-semibold text-foreground">{marginOn ? `${p.target_margin_percent} %` : tr("No margin")}</p>
+          {canSetMargin ? (
+            <AccessLink className="micro text-primary-ink underline" to="/sales/quotations?settings=open">
+              {tr("Change the Default Margin")}
+            </AccessLink>
+          ) : null}
         </div>
         <div className="rounded-lg border p-3">
           <p className="micro">{tr("Total (HT)")}</p>

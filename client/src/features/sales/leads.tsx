@@ -11,6 +11,9 @@
  * a search (company, contact, email, phone, or a request's reference) go to
  * `GET /leads`, which answers one page, its total and the three tiles over the
  * same set, so a tile never disagrees with the rows under it.
+ *
+ * The settings button beside Capture Lead (SET-09) opens who a website lead
+ * goes to, for an approver only (MOD-20 `approve`).
  */
 import * as React from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
@@ -39,6 +42,8 @@ import { lead as leadShape } from "@shared";
 import { CaptureLeadDialog } from "./lead-capture";
 import { DueDate, LeadRecordView } from "./lead-360";
 import { LeadsBoard } from "./leads-board";
+import { LeadSettingsDialog } from "./lead-settings";
+import { PageSettingsButton } from "@/components/page-settings-button";
 
 const PAGE = 50;
 const VIEWS = leadShape.VIEWS as readonly LeadView[];
@@ -97,6 +102,7 @@ export function LeadsPage() {
   const [page, setPage] = React.useState(0);
   const [selId, setSelId] = React.useState<string | null>(null);
   const [capture, setCapture] = React.useState(false);
+  const [settings, setSettings] = React.useState(false);
   const q = useDebounced(search);
 
   // A new filter starts at the first page.
@@ -135,8 +141,14 @@ export function LeadsPage() {
         eyebrow={<HubCrumb area="Sales & CRM" to="/sales" />}
         title={tr("Leads")}
         description={tr("One row per company. Every open company has a dated next step.")}
-        action={can("create") && <Button onClick={() => setCapture(true)}>{tr("Capture Lead")}</Button>}
+        action={
+          <div className="flex flex-wrap items-center gap-2">
+            {can("create") && <Button onClick={() => setCapture(true)}>{tr("Capture Lead")}</Button>}
+            {can("approve") && <PageSettingsButton label={tr("Lead Settings")} onClick={() => setSettings(true)} />}
+          </div>
+        }
       />
+      <LeadSettingsDialog open={settings && can("approve")} onClose={() => setSettings(false)} />
       <HubTabs />
 
       <div className="mb-3 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">

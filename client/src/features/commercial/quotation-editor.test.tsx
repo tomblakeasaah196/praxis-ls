@@ -117,7 +117,7 @@ function editorAt(q: Record<string, unknown>) {
     [`/quotations/${ID}/preview`]: { html: "<p>Preview</p>", language: "EN", output: "FULL" },
     [`/quotations/${ID}`]: q,
     "/quotations/templates": TEMPLATES,
-    "/settings/commercial/quotation": { value: { target_margin_percent: 0 } },
+    "/quotations/settings": { enabled: false, target_margin_percent: 0 },
     "/leads/l1": { lead_id: "l1", email: "buyer@cimencam.cm" },
   };
   return renderScreen(

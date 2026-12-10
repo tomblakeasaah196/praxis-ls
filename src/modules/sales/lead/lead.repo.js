@@ -281,6 +281,13 @@ async function activeUser(client, userId) {
   return rows[0] ? rows[0].user_id : null;
 }
 
+/** A login's name and whether it is ACTIVE, for the Leads page's settings (SET-09). Null when there is no such login. */
+async function userCard(client, userId) {
+  if (!userId) return null;
+  const { rows } = await client.query("SELECT user_id, full_name, email, status FROM app_user WHERE user_id = $1", [userId]);
+  return rows[0] || null;
+}
+
 /** The first active CEO-role user: today's MD, the owner of last resort (§3.2). */
 async function firstCeo(client) {
   const { rows } = await client.query(
@@ -325,6 +332,6 @@ async function clientTypeIdByCode(client, code) {
 module.exports = {
   insert, get, getForUpdate, update, duplicates, forClient, clientFacts,
   openRequestCount, openRequests, insertActivity, requestOnLead,
-  list, buildWhere, activeUser, firstCeo, defaultEntityId, clientTypeIdByCode,
+  list, buildWhere, activeUser, userCard, firstCeo, defaultEntityId, clientTypeIdByCode,
   WRITABLE, OPEN_STAGES,
 };

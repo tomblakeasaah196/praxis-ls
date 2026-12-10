@@ -96,6 +96,18 @@ export async function findDuplicates(keys: { company_name?: string; email?: stri
   return tenant<{ exact: Duplicate[]; similar: Duplicate[] }>(`/leads/duplicates?${p.toString()}`);
 }
 
+/**
+ * The Leads page's settings (SET-09): who a website or portal lead that no
+ * company on file claims goes to. Read with MOD-20 `view`, saved with
+ * `approve`; the body is `@praxis/shared` lead.defaultOwnerSetting. `active`
+ * is false when that login can no longer sign in, and the lead then goes to the
+ * managing director.
+ */
+export type LeadSettings = { user_id: string | null; name: string | null; active: boolean };
+export const getLeadSettings = () => tenant<LeadSettings>("/leads/settings");
+export const saveLeadSettings = (body: { user_id: string | null }) =>
+  tenant<LeadSettings>("/leads/settings", { method: "PUT", body });
+
 /** The company row of a client the duplicate check found without one. */
 export const clientRow = (clientId: string) =>
   tenant<{ lead_id: string }>(`/leads/clients/${encodeURIComponent(clientId)}/row`, { method: "POST" });

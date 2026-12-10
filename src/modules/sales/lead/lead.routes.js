@@ -20,8 +20,13 @@ const MODULE = "MOD-20";
 const router = express.Router();
 router.use(authMiddleware);
 router.get("/", requirePermission(MODULE, "view"), validator.list, controller.list);
-// Declared before `/:id` so neither is read as an id.
+// Declared before `/:id` so none is read as an id.
 router.get("/duplicates", requirePermission(MODULE, "view"), validator.duplicates, controller.duplicates);
+// The Leads page's settings button (SET-09): who a website lead goes to.
+// Reading it is `view`; changing it is `approve`, the owner's decision of
+// 10/12/2026 (only people who may approve leads see the button).
+router.get("/settings", requirePermission(MODULE, "view"), controller.settings);
+router.put("/settings", requirePermission(MODULE, "approve"), validator.settings, controller.saveSettings);
 router.post("/clients/:clientId/row", requirePermission(MODULE, "edit"), controller.clientRow);
 // The 360° dossier, kept next to the read it extends. `view` is the right gate:
 // it aggregates records the caller can already open one screen at a time, and
