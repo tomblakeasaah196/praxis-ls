@@ -84,6 +84,21 @@ async function applyBranding(log = console.warn) {
     }
   }
   log(`branding: ${look.appearance.name}, ${look.appearance.primary}, ${look.appearance.fontDisplay.split(",")[0]}`);
+  await switchOnAssistant(log);
+}
+
+/**
+ * Praxis AI switched on, as the tenant has it. A freshly provisioned copy has the company's
+ * assistant switch off, and since 09/12/2026 the shell withdraws Praxis AI from the Monitor row,
+ * the phone's sheet and the command palette while it is off: every picture of the ribbon lost it
+ * with nothing failing. Set through the platform's own feature override, which projects into both
+ * schemas, as the platform console's switch does.
+ */
+async function switchOnAssistant(log = console.warn) {
+  guard();
+  const tenants = require("../../src/services/platform/tenants.service");
+  for (const key of ["ai.assistant", "ai.assistant.backend"]) await tenants.setFeature(SLUG, key, "on", null);
+  log("praxis ai: switched on");
 }
 
 /** The company record (LIVE), so an invitation names it and every document carries its letterhead. */
@@ -1487,4 +1502,4 @@ async function praxisAnswers(title, { body, status } = {}) {
   return ticket.ticket_id;
 }
 
-module.exports = { SLUG, ORIGIN, PASSWORD, guard, tenantClient, applyBranding, ensureEntity, ensureCast, ensureSandboxData, ensureWorkspaceData, ensureCommsData, resetCommsTakes, steady, ensureSupportData, praxisAnswers, SUPPORT_TICKETS, ensureMyHrData, resetMyHrTakes, forgetLeaveRequests, MY_HR_LEAVE_REASONS, lateDay, spokenDay, WORKSPACE_DAY, shiftDay, byDay, monthBefore, invite, ready, resetSecurity, setQuickPin, enableAuthenticator, codeFor, freshCode };
+module.exports = { SLUG, ORIGIN, PASSWORD, guard, tenantClient, applyBranding, switchOnAssistant, ensureEntity, ensureCast, ensureSandboxData, ensureWorkspaceData, ensureCommsData, resetCommsTakes, steady, ensureSupportData, praxisAnswers, SUPPORT_TICKETS, ensureMyHrData, resetMyHrTakes, forgetLeaveRequests, MY_HR_LEAVE_REASONS, lateDay, spokenDay, WORKSPACE_DAY, shiftDay, byDay, monthBefore, invite, ready, resetSecurity, setQuickPin, enableAuthenticator, codeFor, freshCode };
