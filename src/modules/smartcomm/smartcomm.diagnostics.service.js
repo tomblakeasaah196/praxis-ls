@@ -16,7 +16,7 @@
  *    8 recording     3 short parts, each a complete container (server check)
  *    9 transcription reference clips through Groq, then FORCED through
  *                    Gemini; the runner's parts in the production order (O1)
- *   10 summary       Gemini, then DeepSeek FORCED (O2); schema, language,
+ *   10 summary       Gemini, then Claude FORCED (O2); schema, language,
  *                    key points quoted from the transcript
  *   11 cleanup       the run's audio objects deleted
  *
@@ -60,6 +60,17 @@ const WORKER_WATCHDOG_MS = 15000;
 const SIGNAL_WATCHDOG_MS = 15000;
 const PIPELINE_WATCHDOG_MS = 4 * 60 * 1000;
 const MATCH_MIN = 0.85;
+/**
+ * A reference clip's pass mark, by language. French is 80% (owner, CALL-01,
+ * 11/12/2026): the clip is a synthetic voice whose French is harder to hear
+ * than its English, and a provider that is down scores near 0%, so 80% still
+ * catches every outage.
+ */
+const CLIP_MATCH_MIN = Object.freeze({ en: 0.85, fr: 0.8 });
+const clipMin = (language) => CLIP_MATCH_MIN[language] || MATCH_MIN;
+/** What the provider heard, kept on a failed reference check (synthetic
+ *  audio, so nothing personal), capped. */
+const HEARD_MAX = 400;
 const PARTS = 3;
 const QUEUE = "comms-diagnostics";
 const EVENT = "comms:diagnostics";
@@ -82,6 +93,17 @@ const STEPS = Object.freeze([
  *  success is the server's container check on the uploaded parts). */
 const DEVICE_KEYS = new Set(["ring", "microphone", "audio", "connection", "recording"]);
 const TERMINAL = new Set(["pass", "warn", "fail", "skipped"]);
+/**
+ * Device-step failures caused by THIS device or network, not the server.
+ * They are amber ("Check", with the setting to change), so red always means
+ * "tell support" (owner, CALL-01, 11/12/2026). Decided here rather than on
+ * the screen, so every app version reports them the same way.
+ */
+const DEVICE_CAUSED = new Set([
+  "PUSH_DENIED", "PUSH_NOT_SET_UP", "RING_NOT_RECEIVED",
+  "MIC_BLOCKED", "MIC_UNAVAILABLE", "MIC_SILENT",
+  "FILTER_SILENT", "RELAY_BLOCKED",
+]);
 const PIPELINE_KEYS = ["transcription", "summary", "cleanup"];
 
 const FIXTURES = path.join(__dirname, "diagnostics-fixtures");
@@ -115,10 +137,55 @@ function words(text) {
     .filter(Boolean);
 }
 
+/**
+ * Number words as digits, in both languages: a transcriber is free to write
+ * "neuf heures" as "9 h" or "four" as "4", and neither is a wrong word. Single
+ * words only; the reference texts use nothing longer.
+ */
+const NUMBER_WORDS = new Map(Object.entries({
+  zero: 0, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10,
+  eleven: 11, twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15, sixteen: 16, seventeen: 17,
+  eighteen: 18, nineteen: 19, twenty: 20, thirty: 30, forty: 40, fifty: 50, sixty: 60,
+  "zéro": 0, un: 1, une: 1, deux: 2, trois: 3, quatre: 4, cinq: 5, sept: 7, huit: 8, neuf: 9,
+  dix: 10, onze: 11, douze: 12, treize: 13, quatorze: 14, quinze: 15, seize: 16, vingt: 20,
+  trente: 30, quarante: 40, cinquante: 50, soixante: 60,
+}).map(([w, n]) => [w, String(n)]));
+/** "h", "heure", "heures": one token, so "15 h", "15h00" and "quinze heures" agree. */
+const HOUR_WORDS = new Set(["h", "heure", "heures"]);
+/** "numéro 4", "n° 4", "number 4", "no. 4": one token before a number. */
+const NUMBER_SIGNS = new Set(["numéro", "numero", "number", "n", "no", "num", "nº"]);
+
+/**
+ * The words a transcript is SCORED on: `words`, then the spellings that are
+ * the same word written differently (numbers, hours, "numéro") folded to one.
+ * CALL-01 (11/12/2026): "neuf heures" against "9 h" was two wrong words, and
+ * the French clip scored 75-78% on both providers (run fbcec780).
+ */
+function matchTokens(text) {
+  const split = String(text || "")
+    // "9h", "15h00": the digits and the letters are separate words.
+    .replace(/(\p{N})(\p{L})/gu, "$1 $2")
+    .replace(/(\p{L})(\p{N})/gu, "$1 $2");
+  const raw = words(split).map((w) => NUMBER_WORDS.get(w) || (HOUR_WORDS.has(w) ? "h" : w));
+  const out = [];
+  for (let i = 0; i < raw.length; i += 1) {
+    const w = raw[i];
+    const next = raw[i + 1];
+    if (NUMBER_SIGNS.has(w) && next && /^\p{N}+$/u.test(next)) {
+      out.push("#");
+    } else if (w === "00" && out[out.length - 1] === "h") {
+      // "15 h 00" is "15 h".
+    } else {
+      out.push(w);
+    }
+  }
+  return out;
+}
+
 /** 1 − word error rate against the expected text, floored at 0. */
 function wordMatch(expected, got) {
-  const a = words(expected);
-  const b = words(got);
+  const a = matchTokens(expected);
+  const b = matchTokens(got);
   if (!a.length) return b.length ? 0 : 1;
   let prev = Array.from({ length: b.length + 1 }, (_, j) => j);
   for (let i = 1; i <= a.length; i += 1) {
@@ -211,6 +278,7 @@ function buildReport(run) {
         const t = Number.isFinite(c.ms) ? ` ${Math.round(c.ms)} ms` : "";
         const m = Number.isFinite(c.match) ? ` match ${Math.round(c.match * 100)}%` : "";
         lines.push(`    - ${c.label}: ${c.ok ? "ok" : "failed"}${t}${m}${c.error ? ` (${clean(c.error, 160)})` : ""}`);
+        if (c.heard) lines.push(`      heard: ${clean(c.heard, HEARD_MAX)}`);
       }
     }
   }
@@ -485,7 +553,7 @@ async function reportStep(liveClient, { runId, actor, key, result, meta }) {
     return {
       ...run,
       steps: withStep(run.steps, key, {
-        status: result.status,
+        status: result.status === "fail" && DEVICE_CAUSED.has(result.code) ? "warn" : result.status,
         ms: Number.isFinite(result.ms) ? result.ms : null,
         code: result.code || null,
         cause: result.cause || null,
@@ -513,7 +581,8 @@ async function uploadPart(liveClient, { runId, actor, index, file, slug, meta })
     entry = { index: i, bytes: file.buffer.length, ok: false, error: "not a complete audio file (no container header)" };
   } else {
     const key = diagKey({ slug, runId: run.run_id, index: i, ext: sniff.ext });
-    await storage.put(key, file.buffer, sniff.mediaType);
+    // The storage contract a call's part uses (pipeline registerPart).
+    await storage.put(file.buffer, { key, contentType: sniff.mediaType });
     entry = { index: i, bytes: file.buffer.length, ok: true, container: sniff.container, media_type: sniff.mediaType, key };
   }
   return update(liveClient, run.run_id, (r) => {
@@ -534,10 +603,17 @@ async function uploadPart(liveClient, { runId, actor, index, file, slug, meta })
   }, meta);
 }
 
-/** Step 7's relay credential: a short-lived one for this run only. */
+/**
+ * Step 7's relay credential: a short-lived one for this run only, minted by
+ * the SAME function a call's credential is (`iceForToken`), so the relay host,
+ * ports and secret are resolved exactly as for a call. Relay-only on purpose:
+ * the step proves the relay, not the direct path.
+ */
 function iceForRun() {
   const turn = require("./smartcomm.turn.service");
-  return turn.iceConfigFor({ token: `diag-${turn.newCallToken()}`, ttlSeconds: 120, relayOnly: true });
+  return require("./smartcomm.call.service").iceForToken({
+    token: `diag-${turn.newCallToken()}`, ttlSeconds: 120, relayOnly: true,
+  });
 }
 
 /** Steps 9–11: hand the run to the worker. Without one, they are skipped
@@ -593,7 +669,10 @@ async function roundtripJob({ withLiveDb, runId, userId, enqueuedAt, tenantMeta,
     return { ...r, steps, signal_nonce: nonce };
   }, meta));
   if (run.status === "RUNNING") {
-    realtime.publishToUser(meta.slug, env, userId, EVENT, { run_id: runId, kind: "signal", nonce });
+    // The room a call's worker events travel to (`call:summary_ready` from the
+    // pipeline job, through the same Redis emitter), so a pass here is proof
+    // that a worker event reaches this person's screen.
+    realtime.publishToCommsUser(meta.slug, userId, EVENT, { run_id: runId, kind: "signal", nonce });
   }
   return { ms };
 }
@@ -643,15 +722,18 @@ async function checkReferenceClips({ clips, onResult = null }) {
       const out = await transcribeClip({ audio: clip.audio, mediaType: "audio/ogg", only, vendor });
       const text = out.ok ? out.result.text : "";
       const match = out.ok ? wordMatch(clip.text, text) : 0;
+      const min = clipMin(clip.language);
       const lang = out.ok ? pipeline.toEnFr(out.result.detected_language || out.result.language, null) : null;
       const check = {
         label: `${clip.language.toUpperCase()} clip via ${only === "groq" ? "Groq" : "Gemini"}`,
         provider: only, language: clip.language,
-        ok: out.ok && match >= MATCH_MIN && lang === clip.language,
+        ok: out.ok && match >= min && lang === clip.language,
         ms: out.ms, match: out.ok ? Math.round(match * 1000) / 1000 : null,
         detected_language: lang,
-        error: !out.ok ? out.error : match < MATCH_MIN ? `only ${Math.round(match * 100)}% of the words matched` : lang !== clip.language ? `detected language ${lang || "unknown"}` : null,
+        error: !out.ok ? out.error : match < min ? `only ${Math.round(match * 100)}% of the words matched (pass mark ${Math.round(min * 100)}%)` : lang !== clip.language ? `detected language ${lang || "unknown"}` : null,
       };
+      // On a miss, what was heard: the next "75%" is then read, not guessed.
+      if (out.ok && !check.ok) check.heard = clean(text, HEARD_MAX);
       checks.push(check);
       if (onResult) await onResult(check, out);
     }
@@ -684,7 +766,8 @@ async function checkSummaries({ transcript, onResult = null }) {
     const unquoted = parsed ? parsed.key_points.filter((p) => !quotedFrom(p.text, text)) : [];
     const ok = !!parsed && parsed.key_points.length > 0 && (lang === null || lang === transcript.language) && unquoted.length === 0;
     const check = {
-      label: `Summary via ${only === "gemini" ? "Gemini" : "DeepSeek"}`,
+      // The second vendor is Claude since DeepSeek was retired (3 Dec 2026).
+      label: `Summary via ${only === "gemini" ? "Gemini" : "Claude"}`,
       provider: only, ok, ms: Date.now() - started,
       error: error ? clean(error, 160)
         : !llmOk ? `${only} did not answer (${out && out.llm ? `answered by ${out.llm.provider}` : "no reply"})`
@@ -782,7 +865,7 @@ async function pipelineJob({ withLiveDb, withEnvDb, runId, userId, tenantMeta, e
   await withLiveDb((c) => setStep(c, runId, "summary", sumFailed.length
     ? {
       status: "fail", ms: Date.now() - s0, detail: { checks: sums },
-      code: sumFailed.length === 2 ? "SUMMARY_DOWN" : sumFailed[0].provider === "gemini" ? "GEMINI_SUMMARY_FAILED" : "DEEPSEEK_SUMMARY_FAILED",
+      code: sumFailed.length === 2 ? "SUMMARY_DOWN" : sumFailed[0].provider === "gemini" ? "GEMINI_SUMMARY_FAILED" : "CLAUDE_SUMMARY_FAILED",
       cause: sumFailed.map((f) => `${f.label}: ${f.error}`).join("; "),
       fix: "Tell support which summary provider failed (it is in this report).",
     }
@@ -816,6 +899,7 @@ module.exports = {
   // pure helpers (tested directly)
   blankSteps,
   wordMatch,
+  matchTokens,
   guessLanguage,
   quotedFrom,
   finalStatus,
@@ -832,5 +916,7 @@ module.exports = {
   QUEUE,
   EVENT,
   MATCH_MIN,
+  CLIP_MATCH_MIN,
+  DEVICE_CAUSED,
   PARTS,
 };

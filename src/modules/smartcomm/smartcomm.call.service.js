@@ -1047,11 +1047,24 @@ function credentialTtl(call, now = Date.now()) {
  *  (created, answered, or checked by turnFor). The token comes from the row;
  *  only a call dialled before 14060 has none, and gets one here. */
 async function iceFor(client, call, settings = null) {
-  const { iceConfigFor, newCallToken } = require("./smartcomm.turn.service");
+  const { newCallToken } = require("./smartcomm.turn.service");
   const token = call.turn_token
     || await repo.ensureTurnToken(client, { callId: call.call_id, token: newCallToken() });
   if (!token) throw new AppError("NOT_FOUND", "Call not found", 404);
   const { relay_only: relayOnly } = settings || await callSettings(client);
+  return iceForToken({ token, ttlSeconds: credentialTtl(call), relayOnly });
+}
+
+/**
+ * The ICE config for one relay token: the ONE place the relay and its secret
+ * are resolved. Calls use it through `iceFor`; Settings → Calls → Test Calls
+ * uses it for step 7, so the test proves the relay exactly as a call reaches
+ * it. (CALL-01, 11/12/2026: the test called `iceConfigFor` itself, without the
+ * relay or the secret #696 made inputs, and every run 500'd on step 7 while
+ * real calls connected.)
+ */
+async function iceForToken({ token, ttlSeconds, relayOnly = false }) {
+  const { iceConfigFor } = require("./smartcomm.turn.service");
   // The relay's host and ports are settable from the platform console, so they
   // are read per call through the runtime config (cached, ~30 s) rather than
   // captured from env at boot — a console change reaches the next call.
@@ -1060,7 +1073,7 @@ async function iceFor(client, call, settings = null) {
   // these two lines, and nothing that only needs to describe the relay is
   // handed the means to impersonate it.
   const secret = await require("./smartcomm.turn.secret.service").activeSecret();
-  return iceConfigFor({ token, ttlSeconds: credentialTtl(call), relayOnly, relay, secret });
+  return iceConfigFor({ token, ttlSeconds, relayOnly, relay, secret });
 }
 
 /** GET /calls/:id/turn — a refreshed credential for a participant of a live
@@ -1179,6 +1192,7 @@ module.exports = {
   listCalls,
   getCall,
   turnFor,
+  iceForToken,
   credentialTtl,
   publicCall,
   // The one recording-flag helper (audit B14): the pipeline reads it too.

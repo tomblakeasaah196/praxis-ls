@@ -44,6 +44,7 @@ import {
   type DiagStep,
 } from "@/lib/smartcomm-api";
 import { browserDeps, runDeviceSteps, type DeviceDeps, type DevicePhase } from "./test-calls-runner";
+import { createRunInbox, type RunEvent } from "./test-calls-inbox";
 
 const POLL_MS = 2_000;
 const POLL_MAX_MS = 5 * 60 * 1000;
@@ -111,7 +112,18 @@ export function TestCalls({ deps = browserDeps }: { deps?: DeviceDeps }) {
   const [phase, setPhase] = React.useState<DevicePhase | null>(null);
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
-  const runId = React.useRef<string | null>(null);
+  // The run's socket events, held while a run is starting (test-calls-inbox.ts).
+  const inbox = React.useMemo(() => createRunInbox((p) => {
+    if (p.kind === "signal" && p.nonce) {
+      void ackDiagSignal(p.run_id, p.nonce).then(setRun).catch(() => {
+        /* @silent:teardown — a late or refused echo is judged by the server's watchdog, which the run shows. */
+      });
+      return;
+    }
+    void getDiagRun(p.run_id).then(setRun).catch(() => {
+      /* @silent:teardown — the poll below reads the run again. */
+    });
+  }), []);
 
   const loadList = React.useCallback(() => {
     listDiagRuns()
@@ -127,31 +139,22 @@ export function TestCalls({ deps = browserDeps }: { deps?: DeviceDeps }) {
   // The worker's live signal (step 3) and the server steps' progress.
   React.useEffect(() => {
     const s = getCommsSocket();
-    const onEvent = (p: { run_id?: string; kind?: string; nonce?: string } | null) => {
-      if (!p || !p.run_id || p.run_id !== runId.current) return;
-      if (p.kind === "signal" && p.nonce) {
-        void ackDiagSignal(p.run_id, p.nonce).then(setRun).catch(() => {
-          /* @silent:teardown — a late or refused echo is judged by the server's watchdog, which the run shows. */
-        });
-        return;
-      }
-      void getDiagRun(p.run_id).then(setRun).catch(() => {
-        /* @silent:teardown — the poll below reads the run again. */
-      });
-    };
+    const onEvent = (p: RunEvent) => inbox.accept(p);
     s.on("comms:diagnostics", onEvent);
     return () => {
       s.off("comms:diagnostics", onEvent);
     };
-  }, []);
+  }, [inbox]);
 
   const start = async () => {
     setBusy(true);
     setError(null);
+    // Before the request: the worker's signal can arrive before its answer.
+    inbox.expect();
     try {
       const started = await startDiagRun(import.meta.env.VITE_BUILD_SHA || undefined);
-      runId.current = started.run_id;
       setRun(started);
+      inbox.bind(started.run_id);
       const id = started.run_id;
       await runDeviceSteps({
         ring: (endpoint) => diagRing(id, endpoint),
@@ -169,6 +172,7 @@ export function TestCalls({ deps = browserDeps }: { deps?: DeviceDeps }) {
       }
       setRun(latest);
     } catch (e) {
+      if (!inbox.runId) inbox.bind(null);
       setError(errMsg(e));
     } finally {
       setPhase(null);
@@ -180,7 +184,7 @@ export function TestCalls({ deps = browserDeps }: { deps?: DeviceDeps }) {
   const open = async (id: string) => {
     setError(null);
     try {
-      runId.current = id;
+      inbox.bind(id);
       setRun(await getDiagRun(id));
     } catch (e) {
       setError(errMsg(e));

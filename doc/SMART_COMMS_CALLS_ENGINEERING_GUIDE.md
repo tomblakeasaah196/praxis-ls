@@ -1139,7 +1139,10 @@ usage line.
 `transcribePart` and `draftSummary` in their diagnostics mode (the audio comes
 from the run, nothing is counted in the call signals, and a provider can be
 FORCED — possible only there). The push is `testRing` with the run's nonce; the
-relay credential is the TURN service's. A run writes its row and its usage and
+relay credential comes from the calls' own `iceForToken`, the one function that
+resolves the relay and its secret for every call. `tests/unit/call-diagnostics-contract.test.js`
+reads the source to keep it that way: the test path must call the shared code
+exactly as a call does (CALL-01, 11/12/2026, below). A run writes its row and its usage and
 nothing else: no call, part, transcript, metric, chat or notification
 (`tests/unit/call-diagnostics.test.js` asserts it). Its audio goes under
 `tenant_<slug>/comms/diagnostics/<run>/` and is deleted by step 11.
@@ -1150,18 +1153,34 @@ nothing else: no call, part, transcript, metric, chat or notification
 | --- | --- | --- | --- |
 | 1 | Server and worker | a job goes through the real queue and worker in ≤ 5 s | no worker running (`WORKER_DOWN`), or its queue is backed up (`WORKER_SLOW`); Redis unreachable (`QUEUE_UNREACHABLE`) |
 | 2 | Schedules | the daily record sweep runs at a daytime hour locally; no ring or cap deadline overdue | a stale midnight repeatable; the call clock is not being processed |
-| 3 | Live signals | the worker's emitter reaches this screen in ≤ 5 s | the API has no redis adapter subscribed, or a proxy blocks the socket (`SIGNAL_LOST`) — skipped when step 1 is red, since it IS the worker's emitter |
+| 3 | Live signals | the worker's emitter reaches this screen in ≤ 5 s, through the comms room a call's worker events (`call:summary_ready`) use | the API has no redis adapter subscribed, or a proxy blocks the socket (`SIGNAL_LOST`) — skipped when step 1 is red, since it IS the worker's emitter |
 | 4 | Ring to this device | a real ring push reaches this device; the service worker echoes the nonce in ≤ 10 s | notifications blocked (`PUSH_DENIED`), device not set up (`PUSH_NOT_SET_UP`, iPhone: not installed), push dropped (`RING_NOT_RECEIVED`) |
 | 5 | Microphone | permission, a device, a voice level | blocked (`MIC_BLOCKED`), no device, or muted (`MIC_SILENT`) |
 | 6 | Audio | sound would play; the noise filter loads and is not silent over speech | autoplay held (`SOUND_BLOCKED`, amber), filter unavailable (amber) or silent (`FILTER_SILENT`) |
-| 7 | Connection | STUN finds a public address; a TURN credential; a relayed call to itself (RTT, jitter, loss) | no relay configured (amber), relay refuses the credential or its ports are blocked (`RELAY_REFUSED`) |
+| 7 | Connection | STUN finds a public address; a TURN credential; a relayed call to itself (RTT, jitter, loss) | no relay configured (amber), the relay answered but refused the credential (`RELAY_REFUSED`); this network reaches no relay at all (`RELAY_BLOCKED`, amber) |
 | 8 | Recording | 3 parts from the real `CallRecorder`, each decodes alone, each passes the server's container check | a part that is a headerless slice (`PART_UNDECODABLE`, `BAD_CONTAINER`) |
-| 9 | Transcription | reference clips ≥ 85% word match in the right language via Groq and via Gemini; the runner's parts in the production order (O1) | a provider key or quota (`GROQ_FAILED` / `GEMINI_FAILED`); amber when only the runner's own parts failed |
-| 10 | Summary | Gemini and DeepSeek (each forced) pass the shared schema, in English, with key points quoted from the transcript | a provider key (`GEMINI_SUMMARY_FAILED` / `DEEPSEEK_SUMMARY_FAILED`) |
+| 9 | Transcription | reference clips in the right language via Groq and via Gemini, at ≥ 85% word match in English and ≥ 80% in French (owner, CALL-01); the runner's parts in the production order (O1) | a provider key or quota (`GROQ_FAILED` / `GEMINI_FAILED`); amber when only the runner's own parts failed. A missed clip keeps what the provider heard (`heard:` in the report) |
+| 10 | Summary | Gemini and Claude (each forced) pass the shared schema, in English, with key points quoted from the transcript | a provider key (`GEMINI_SUMMARY_FAILED` / `CLAUDE_SUMMARY_FAILED`) |
 | 11 | Clean-up | the run's audio deleted | storage refused a delete (`CLEANUP`) |
 
 A step that cannot run because an earlier one failed is **skipped** (grey),
 not red, so the screen names one broken thing.
+
+**Red is the server's; amber is this device's** (owner, CALL-01, 11/12/2026).
+A device step that fails for a reason on the runner's device or network
+(`PUSH_DENIED`, `PUSH_NOT_SET_UP`, `RING_NOT_RECEIVED`, `MIC_BLOCKED`,
+`MIC_UNAVAILABLE`, `MIC_SILENT`, `FILTER_SILENT`, `RELAY_BLOCKED`) is stored
+amber, with its code and the setting to change, so a run whose server steps
+are clean reads "Passed with warnings". The list is `DEVICE_CAUSED` in the
+service, applied on the server so every app version agrees. A step the server
+REFUSED (an HTTP error from our API) is `SERVER_ERROR` with the status, code
+and request id, and stays red: before CALL-01 it read `DEVICE_ERROR`.
+
+**Word matching.** `wordMatch` is 1 − word error rate on `matchTokens`: the
+words, lower-cased, accents kept, with the spellings that are the same word
+folded to one (a number word and its digits, "h"/"heure"/"heures", "15 h 00",
+"numéro"/"n°"/"number" before a number). Before CALL-01 "neuf heures" against
+"9 h" counted as two wrong words.
 
 **Reading a report.** "Copy report" gives plain text: run id, environment,
 server and app versions, browser, then one line per step with its status and
@@ -1179,7 +1198,7 @@ command is in the JSON).
 **The daily platform check.** `comms-call-canary`, once a day at
 `COMMS_CALL_CANARY_CRON` / `COMMS_CALL_CANARY_TZ` (10:00 Africa/Douala), proves
 the shared pieces — the queue, the emitter's subscribers, the scheduler, one
-EN clip through Groq and forced through Gemini, a Gemini and a forced DeepSeek
+EN clip through Groq and forced through Gemini, a Gemini and a forced Claude
 summary, and a TURN allocation from the server (`turn-probe.js`, a minimal
 RFC 5766 Allocate) — plus cheap per-tenant checks that spend no credit (the
 database answers; no call ringing or live past its deadline; no transcript in

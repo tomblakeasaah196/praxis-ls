@@ -16,10 +16,20 @@
 jest.mock("../../src/services/ai/transcription.service", () => ({ transcribe: jest.fn() }));
 jest.mock("../../src/services/ai/gemini-transcription.service", () => ({ transcribe: jest.fn() }));
 jest.mock("../../src/services/ai/llm.service", () => ({ chat: jest.fn() }));
+// The storage mock keeps the REAL contract, `put(buffer, { key, contentType })`
+// and its BAD_STORAGE_BUFFER refusal: a mock that accepted anything is how
+// `put(key, buffer, type)` shipped and failed every LIVE run's step 8 (CALL-01).
 jest.mock("../../src/services/storage.service", () => ({
-  put: jest.fn(async () => {}), get: jest.fn(), delete: jest.fn(async () => {}),
+  put: jest.fn(async (buffer, opts) => {
+    if (!Buffer.isBuffer(buffer)) {
+      throw Object.assign(new Error("Only binary buffers can be stored"), { code: "BAD_STORAGE_BUFFER", status: 400 });
+    }
+    if (!opts || typeof opts.key !== "string" || typeof opts.contentType !== "string") throw new Error("put needs { key, contentType }");
+    return { key: opts.key, size: buffer.length, content_type: opts.contentType };
+  }),
+  get: jest.fn(), delete: jest.fn(async () => {}),
 }));
-jest.mock("../../src/realtime", () => ({ publishToUser: jest.fn(), publish: jest.fn() }));
+jest.mock("../../src/realtime", () => ({ publishToUser: jest.fn(), publishToCommsUser: jest.fn(), publish: jest.fn() }));
 jest.mock("../../src/modules/ai/governance/governance.service", () => ({ recordUsage: jest.fn(async () => ({})) }));
 jest.mock("../../src/services/platform/ai-vendor.service", () => ({ getConfig: jest.fn(async () => null) }));
 jest.mock("../../src/modules/smartcomm/smartcomm.call.signals", () => ({ providerResult: jest.fn(async () => {}) }));
@@ -244,8 +254,9 @@ describe("a healthy run", () => {
     // Summaries: each vendor forced, no fallback hop.
     expect(llm.chat.mock.calls.map((c) => [c[0].vendorName, c[0].singleVendor])).toEqual([["gemini", true], ["anthropic", true]]);
     // The audio went under the run's own prefix and is gone.
-    expect(storage.put.mock.calls.map((c) => c[0])).toEqual([1, 2, 3].map((i) => `tenant_acme/comms/diagnostics/${runId}/part_${i}.webm`));
-    expect(storage.delete.mock.calls.map((c) => c[0]).sort()).toEqual(storage.put.mock.calls.map((c) => c[0]).sort());
+    expect(storage.put.mock.calls.map((c) => c[1].key)).toEqual([1, 2, 3].map((i) => `tenant_acme/comms/diagnostics/${runId}/part_${i}.webm`));
+    expect(storage.put.mock.calls.every((c) => Buffer.isBuffer(c[0]) && c[1].contentType === "audio/webm")).toBe(true);
+    expect(storage.delete.mock.calls.map((c) => c[0]).sort()).toEqual(storage.put.mock.calls.map((c) => c[1].key).sort());
   });
 
   test("a run writes nothing but its own row: no call table, metric, signal, chat or notification", async () => {
@@ -258,6 +269,7 @@ describe("a healthy run", () => {
     expect(signals.providerResult).not.toHaveBeenCalled();
     expect(notifications.notifyMany).not.toHaveBeenCalled();
     expect(realtime.publishToUser.mock.calls.every((c) => c[3] === "comms:diagnostics")).toBe(true);
+    expect(realtime.publishToCommsUser.mock.calls.every((c) => c[2] === "comms:diagnostics")).toBe(true);
     // Usage is recorded, under the diagnostics feature line only.
     expect(governance.recordUsage).toHaveBeenCalled();
     expect(governance.recordUsage.mock.calls.every((c) => c[1].featureKey === "diagnostics")).toBe(true);
@@ -325,7 +337,7 @@ describe("each step turns red on its own failure, and only that step", () => {
     expect(step(run, "schedules").status).toBe("pass");
   });
 
-  test("a wrong TURN secret, denied push and a blocked microphone are the device's steps 7, 4 and 5", async () => {
+  test("a wrong TURN secret is red on step 7; denied push and a blocked microphone are amber on 4 and 5 (this device)", async () => {
     const live = db();
     const run = await diag.startRun(live, live, { actor, env: "live", tenantMeta });
     const report = (key, result) => diag.reportStep(live, { runId: run.run_id, actor, key, result });
@@ -336,7 +348,29 @@ describe("each step turns red on its own failure, and only that step", () => {
     await report("ring", { status: "fail", code: "PUSH_DENIED" });
     await report("microphone", { status: "fail", code: "MIC_BLOCKED" });
     s = statusOf(live.runs.get(run.run_id));
-    expect(Object.entries(s).filter(([, v]) => v === "fail").map(([k]) => k).sort()).toEqual(["connection", "microphone", "ring"]);
+    expect(Object.entries(s).filter(([, v]) => v === "fail").map(([k]) => k)).toEqual(["connection"]);
+    expect([s.ring, s.microphone]).toEqual(["warn", "warn"]);
+    // The device's code and its fix travel with the amber.
+    expect(step(live.runs.get(run.run_id), "ring").code).toBe("PUSH_DENIED");
+  });
+
+  test("owner, CALL-01: a device-caused failure is amber, so a server-clean run reads Passed with warnings", async () => {
+    expect([...diag.DEVICE_CAUSED].sort()).toEqual([
+      "FILTER_SILENT", "MIC_BLOCKED", "MIC_SILENT", "MIC_UNAVAILABLE",
+      "PUSH_DENIED", "PUSH_NOT_SET_UP", "RELAY_BLOCKED", "RING_NOT_RECEIVED",
+    ]);
+    const live = db();
+    const runId = await runToPipeline(live);
+    await diag.reportStep(live, { runId, actor, key: "connection", result: { status: "fail", code: "RELAY_BLOCKED" } });
+    await runPipeline(live, runId);
+    const run = live.runs.get(runId);
+    expect(step(run, "connection").status).toBe("warn");
+    expect(run.status).toBe("WARN");
+    // A server refusal the runner names is NOT the device's: it stays red.
+    const other = db();
+    const r2 = await diag.startRun(other, other, { actor, env: "live", tenantMeta });
+    await diag.reportStep(other, { runId: r2.run_id, actor, key: "connection", result: { status: "fail", code: "SERVER_ERROR" } });
+    expect(step(other.runs.get(r2.run_id), "connection").status).toBe("fail");
   });
 
   test("a part that is not a complete file: step 8, and it is never stored", async () => {
@@ -382,7 +416,8 @@ describe("the device's reports", () => {
     const live = db();
     const run = await diag.startRun(live, live, { actor, env: "live", tenantMeta });
     await diag.roundtripJob({ withLiveDb: (fn) => fn(live), runId: run.run_id, userId: U1, enqueuedAt: Date.now(), tenantMeta });
-    expect(realtime.publishToUser).toHaveBeenCalledWith("acme", "live", U1, "comms:diagnostics",
+    // The comms room, where a call's worker events go (call:summary_ready).
+    expect(realtime.publishToCommsUser).toHaveBeenCalledWith("acme", U1, "comms:diagnostics",
       expect.objectContaining({ kind: "signal", nonce: expect.any(String) }));
     await expect(diag.ackSignal(live, { runId: run.run_id, actor, nonce: "not-the-nonce" })).rejects.toMatchObject({ status: 409 });
     const nonce = live.runs.get(run.run_id).signal_nonce;
@@ -394,5 +429,80 @@ describe("the device's reports", () => {
     const run = await diag.startRun(live, live, { actor, env: "live", tenantMeta });
     await diag.roundtripJob({ withLiveDb: (fn) => fn(live), runId: run.run_id, userId: U1, enqueuedAt: Date.now() - 9000, tenantMeta });
     expect(step(live.runs.get(run.run_id), "worker")).toMatchObject({ status: "fail", code: "WORKER_SLOW" });
+  });
+});
+
+describe("CALL-01 (11/12/2026): what LIVE run fbcec780 found", () => {
+  test("a number or an hour written as digits is the same word, in both languages", () => {
+    expect(diag.wordMatch("ce matin à neuf heures", "ce matin à 9h")).toBe(1);
+    expect(diag.wordMatch("avant quinze heures", "avant 15 h 00")).toBe(1);
+    expect(diag.wordMatch("avant quinze heures", "avant 15h00")).toBe(1);
+    expect(diag.wordMatch("le conteneur numéro quatre", "le conteneur n° 4")).toBe(1);
+    expect(diag.wordMatch("container number four", "container no. 4")).toBe(1);
+    expect(diag.wordMatch("at nine this morning", "at 9 this morning")).toBe(1);
+    // An elision with a typographic apostrophe is still the same two words.
+    expect(diag.wordMatch("à l'entrepôt", "à l’entrepôt")).toBe(1);
+    // A wrong number is still wrong.
+    expect(diag.wordMatch("avant quinze heures", "avant 16 h")).toBeLessThan(1);
+    // "n'est" is not a number sign.
+    expect(diag.matchTokens("ce n'est pas")).toEqual(["ce", "n", "est", "pas"]);
+  });
+
+  test("the French reference clip passes at 80% (owner), English still at 85%, and a miss records what was heard", async () => {
+    expect(diag.CLIP_MATCH_MIN).toEqual({ en: 0.85, fr: 0.8 });
+    const fr = ref.clips.find((c) => c.language === "fr");
+    const en = ref.clips.find((c) => c.language === "en");
+    // Drop words until each clip sits just over 80%.
+    const trim = (text) => {
+      const w = text.split(" ");
+      const keep = Math.ceil(w.length * 0.82);
+      return w.slice(0, keep).join(" ");
+    };
+    const heard = (audio) => (audio.equals(fr.audio) ? trim(fr.text) : audio.equals(en.audio) ? trim(en.text) : clipText(audio));
+    transcription.transcribe.mockImplementation(async ({ audio }) => ({ text: heard(audio), detected_language: clipLang(audio) }));
+    gemini.transcribe.mockImplementation(async ({ audio }) => ({ text: heard(audio), detected_language: clipLang(audio), provider: "gemini" }));
+    const checks = await diag.checkReferenceClips({ clips: ref.clips });
+    const byLabel = Object.fromEntries(checks.map((c) => [c.label, c]));
+    expect(byLabel["FR clip via Groq"].ok).toBe(true);
+    expect(byLabel["FR clip via Gemini"].ok).toBe(true);
+    expect(byLabel["EN clip via Groq"].ok).toBe(false);
+    expect(byLabel["EN clip via Groq"].error).toMatch(/pass mark 85%/);
+    expect(byLabel["EN clip via Groq"].heard).toBe(trim(en.text));
+    expect(byLabel["FR clip via Groq"].heard).toBeUndefined();
+    expect(diag.buildReport({
+      run_id: "r", env: "live", started_at: new Date().toISOString(), status: "FAILED",
+      steps: diag.withStep(diag.blankSteps(), "transcription", { status: "fail", detail: { checks } }),
+    })).toMatch(/heard: Good morning/);
+  });
+
+  test("step 7 mints its relay credential through the calls' own function, with the relay and its secret", async () => {
+    const calls = require("../../src/modules/smartcomm/smartcomm.call.service");
+    const spy = jest.spyOn(calls, "iceForToken");
+    jest.spyOn(require("../../src/services/platform/runtime-config.service"), "turn").mockResolvedValue({
+      host: "turn.example.test", secretSet: true, portUdp: 3478, portTcp: 3478, tlsPort: 0, transports: "udp,tcp",
+      stunUrls: "", backupHost: "",
+    });
+    jest.spyOn(require("../../src/modules/smartcomm/smartcomm.turn.secret.service"), "activeSecret").mockResolvedValue("s3cret");
+    const ice = await diag.iceForRun();
+    expect(spy).toHaveBeenCalledWith(expect.objectContaining({ ttlSeconds: 120, relayOnly: true, token: expect.stringMatching(/^diag-/) }));
+    expect(ice.turnConfigured).toBe(true);
+    expect(ice.iceTransportPolicy).toBe("relay");
+    const urls = ice.iceServers.flatMap((s) => [s.urls].flat());
+    expect(urls).toContain("turn:turn.example.test:3478?transport=udp");
+    const turn = ice.iceServers.find((s) => [s.urls].flat().some((u) => u.startsWith("turn:")));
+    expect(turn.credential).toEqual(expect.any(String));
+    spy.mockRestore();
+  });
+
+  test("the second summary vendor is named Claude, as it is since 3 Dec 2026", async () => {
+    llm.chat.mockImplementation(async ({ vendorName }) => (vendorName === "anthropic"
+      ? { provider: null, text: "down" }
+      : { provider: vendorName, text: summaryJson() }));
+    const live = db();
+    const runId = await runToPipeline(live);
+    await runPipeline(live, runId);
+    const s = step(live.runs.get(runId), "summary");
+    expect(s.code).toBe("CLAUDE_SUMMARY_FAILED");
+    expect(s.detail.checks.map((c) => c.label)).toEqual(["Summary via Gemini", "Summary via Claude"]);
   });
 });
