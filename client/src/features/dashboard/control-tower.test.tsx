@@ -113,7 +113,6 @@ function ceoShell(prefs: Partial<ShellPrefs> = {}): ShellContextValue {
       "MOD-68",
       "MOD-70",
       "MOD-75",
-      "MOD-00B",
     ],
   };
   const modules = Object.values(byGroup).flat().sort();

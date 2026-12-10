@@ -112,7 +112,6 @@ const ALL = grant({
     "MOD-68",
     "MOD-70",
     "MOD-75",
-    "MOD-00B",
   ],
 });
 
@@ -175,7 +174,6 @@ describe("an area lands under exactly one verb", () => {
         "governance",
         "ai-control",
         "settings",
-        "godmode",
       ],
     });
   });

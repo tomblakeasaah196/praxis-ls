@@ -208,6 +208,12 @@ const PROCESSORS = [
   // each other, and the loser's auto-query would be raised twice.
   { name: "attendance-reconcile", concurrency: 1, handler: require("./handlers/attendance-reconcile") },
   { name: "attendance-reconcile-scheduler", concurrency: 1, handler: require("./handlers/attendance-reconcile-scheduler") },
+  // Clock reminders and the automatic clock-out (MOD-14, 15120). concurrency 1:
+  // two sweeps of one tenant in the same minute would race for the same
+  // reminder rows. The row is claimed before it is sent, so the loser stays
+  // quiet, but it would still read everything first.
+  { name: "attendance-reminder", concurrency: 1, handler: require("./handlers/attendance-reminder") },
+  { name: "attendance-reminder-scheduler", concurrency: 1, handler: require("./handlers/attendance-reminder-scheduler") },
   // Contract term + probation warnings (MOD-12, 0700). concurrency 1: two
   // passes over one tenant would each emit the warning before the other's
   // event landed to suppress it, and the point of the dedupe is that a manager
@@ -249,11 +255,6 @@ const PROCESSORS = [
   // wipes of one tenant would DROP/CREATE the same schema against each other.
   { name: "sandbox-wipe", concurrency: 1, handler: require("./handlers/sandbox-wipe") },
   { name: "sandbox-wipe-scheduler", concurrency: 1, handler: require("./handlers/sandbox-wipe-scheduler") },
-  // God-Mode PIN rotation (G24): weekly mint + out-of-band delivery to the
-  // CEO, per tenant. concurrency 1 — two concurrent rotations of one tenant
-  // would each email a different PIN, and the first becomes wrong instantly.
-  { name: "godmode-pin-rotation", concurrency: 1, handler: require("./handlers/godmode-pin-rotation") },
-  { name: "godmode-pin-rotation-scheduler", concurrency: 1, handler: require("./handlers/godmode-pin-rotation-scheduler") },
   // Uptime sampling for the Overview widget (§8.2). concurrency 1 is not a
   // performance choice — the uptime denominator assumes ONE sample per
   // interval, and a second concurrent worker would double the numerator.
@@ -809,6 +810,21 @@ async function scheduleRecurring() {
     logger.info({ pattern: attCron, tz: config.FX_SYNC_TZ || "UTC" }, "attendance reconcile scheduler registered");
   }
 
+  // Clock reminders (MOD-14, 15120). Every 60s rather than a cron: "at your
+  // start time" is promised to a minute. The tick fans out per tenant (LIVE
+  // only, where the clock lives) and each sweep is silent almost always.
+  const clockReminderEvery = config.ATTENDANCE_REMINDER_EVERY_MS;
+  if (!clockReminderEvery) {
+    logger.info("clock reminder sweep disabled (ATTENDANCE_REMINDER_EVERY_MS=0)");
+  } else {
+    await enqueue("attendance-reminder-scheduler", "tick", {}, {
+      repeat: { every: clockReminderEvery },
+      removeOnComplete: true,
+      removeOnFail: 50,
+    });
+    logger.info({ every: clockReminderEvery }, "clock reminder scheduler registered");
+  }
+
   // Contract term + probation warnings (MOD-12, 0700). 07:00 local — these are
   // for a person to act on, so they should be waiting when the working day
   // starts rather than arriving overnight among the machine noise.
@@ -1005,19 +1021,14 @@ async function scheduleRecurring() {
     logger.info({ pattern: sandboxWipeCron }, "sandbox wipe scheduler registered");
   }
 
-  // God-Mode PIN rotation (G24): weekly, Monday 06:00 UTC — the start of the
-  // working week, matching the legacy's weekly cadence. The fan-out honours
-  // each tenant's CEO and delivers via the SECURITY email channel.
-  const pinCron = config.GODMODE_PIN_CRON;
-  if (!pinCron) {
-    logger.info("godmode pin rotation scheduler disabled (GODMODE_PIN_CRON empty)");
-  } else {
-    await enqueue("godmode-pin-rotation-scheduler", "tick", {}, {
-      repeat: { pattern: pinCron, tz: "UTC" },
-      removeOnComplete: true,
-      removeOnFail: 50,
-    });
-    logger.info({ pattern: pinCron }, "godmode pin rotation scheduler registered");
+  // God Mode left the tenant app (CFG-04, doc/CONFIGURE_REVIEW_ENGINEERING_GUIDE.md
+  // Q3) and its weekly PIN rotation went with it. BullMQ keeps a repeatable
+  // registered until it is removed, and no worker takes this queue any more,
+  // so the Monday tick an earlier release left in Redis is removed here.
+  const retiredPinQueue = require("./queue-producer").getQueue("godmode-pin-rotation-scheduler");
+  for (const r of await retiredPinQueue.getRepeatableJobs()) {
+    await retiredPinQueue.removeRepeatableByKey(r.key);
+    logger.info({ key: r.key }, "retired godmode pin rotation schedule removed");
   }
 
   // Nightly fleet backup (§3.2, WS-B1). Wall-clock cron for the same reason as

@@ -210,6 +210,13 @@ export default tseslint.config(
       "praxis/no-raw-upload": "error",
 
       /**
+       * ONE ON/OFF SWITCH. A hand-rolled one drew its knob outside its track on
+       * AI Control; use <Switch> from components/ui/switch. See
+       * client/eslint-local-rules/no-hand-rolled-switch.cjs.
+       */
+      "praxis/no-hand-rolled-switch": "error",
+
+      /**
        * The companion to the rule above, and the one that would have caught
        * what it missed: no-raw-upload governs how a file is PICKED, this one
        * governs whether the user is told anything while it uploads.

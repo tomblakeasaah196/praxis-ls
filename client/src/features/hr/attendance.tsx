@@ -26,6 +26,7 @@ import { PAGE_SIZE } from "./my-hr-paged-state";
 import { dateFmt, dateTimeFmt, distanceFmt, timeFmt, todayISO } from "@/lib/format";
 import { ZoneNote } from "./attendance-zone-note";
 import { InfoHint } from "@/components/ui/info-hint";
+import { AttendanceCharges } from "./attendance-charges";
 import * as api from "@/lib/hr-api";
 import { reportActionError } from "@/lib/action-error";
 import { useConfirm } from "@/components/ui/use-confirm";
@@ -265,7 +266,10 @@ function AttendanceLog({ date }: { date: string }) {
       label: "Clock Out",
       render: (r) =>
         r.clock_out_at ? (
-          <span className="num">{timeFmt(r.clock_out_at, r.timezone, date)}</span>
+          <span className="flex flex-wrap items-center gap-1">
+            <span className="num">{timeFmt(r.clock_out_at, r.timezone, date)}</span>
+            {r.auto_closed_at && <Pill tone="mute">{tr("Auto Closed")}</Pill>}
+          </span>
         ) : (
           <Pill tone="warn">{tr("Still In")}</Pill>
         ),
@@ -1112,6 +1116,7 @@ export function AttendancePage() {
         description="Team clock-ins, lateness and absences. Employees clock in/out from the clock in the title bar (or the floating cluster on a phone)."
       />
       <HubTabs />{" "}
+      <AttendanceCharges />
       <div className="chips mb-4">
         {VIEWS.map((v) => (
           <button

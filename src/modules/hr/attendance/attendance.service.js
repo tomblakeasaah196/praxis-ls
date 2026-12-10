@@ -13,7 +13,7 @@
 const { makeService } = require("../../../shared/crud/resource");
 const { logger } = require("../../../config/logger");
 const { emitEvent, audit, resolveActorId } = require("../../../shared/events/emit");
-const { getSetting } = require("../../../shared/config/settings");
+const { getSetting, putSetting } = require("../../../shared/config/settings");
 const { AppError } = require("../../../utils/errors");
 const repo = require("./attendance.repo");
 const events = require("./attendance.events");
@@ -31,6 +31,8 @@ const review = require("./attendance.review");
 const analytics = require("./attendance.analytics");
 const attendanceExport = require("./attendance.export");
 const calendar = require("./attendance.calendar");
+const reminders = require("./attendance.reminders");
+const { bestEffort } = require("./attendance.best-effort");
 
 const base = makeService({ repo, moduleKey: events.MODULE, entity: "attendance", events });
 
@@ -231,6 +233,30 @@ async function forClock(client, row) {
 }
 
 /**
+ * Bring ONE person's day up to date the moment they punch (owner decision,
+ * 10 Dec 2026: "at the same millisecond someone clocks in it appears there").
+ *
+ * My HR, the HR history and the employee 360 read the reconciled day, which the
+ * nightly run used to be the only thing to write, so a morning clock-in showed
+ * nowhere until the next night. Re-running is safe by construction (upsert on
+ * employee and day, waivers and raised queries kept), and it is narrowed to the
+ * person who punched, so it never re-prices the roster. QUIET, so it adds no
+ * ledger line of its own. A punch held for review is not presence yet and is
+ * left to the review. Never fails the punch: a reconcile that errors is logged
+ * and the nightly run writes the day as before.
+ */
+async function refreshDay(client, { employeeId, at, row = null, actor = {} }) {
+  if (row && (row.review_status === "PENDING" || row.review_status === "REJECTED")) return;
+  try {
+    const day = await employeeDay(client, employeeId, at);
+    await bestEffort(client, "attendance_day_refresh", () =>
+      reconcile.reconcileDate(client, { date: day.date, actor, employeeIds: [employeeId], quiet: true }));
+  } catch (err) {
+    logger.warn({ err: err && err.message, employee: employeeId }, "[attendance] could not refresh the day at the punch, the nightly run will");
+  }
+}
+
+/**
  * Take a clock-out back: the shift is running again, as if it had not been
  * closed. Shared by the employee's own two-minute Undo and a manager's Reopen,
  * so the two cannot clear different fields.
@@ -243,6 +269,8 @@ async function clearClockOut(client, before, { actor = {}, eventKey }) {
     out_within_geofence: null,
     out_geo_label: null,
     out_punched_offline: false,
+    // The shift is running again, so it is nobody's automatic closing any more (15120).
+    auto_closed_at: null,
   });
   const entityRef = `attendance:${before.attendance_id}`;
   await emitEvent(client, { eventTypeKey: eventKey, moduleKey: events.MODULE, entityRef, actorUserId: actor.user_id || null });
@@ -265,6 +293,8 @@ const parseHHMM = (s) => {
  *  (first by code, so the choice is stable) — the punch and the settlement must
  *  cite the same clause or the employee is told two different things. */
 async function latenessRule(client) {
+  // Off means no rule applies to anyone (see reconcile.chargesEnabled).
+  if (!(await reconcile.chargesEnabled(client))) return null;
   const { rows } = await client.query(
     "SELECT * FROM hr_rule WHERE kind = 'LATENESS' AND is_active ORDER BY code LIMIT 1",
   );
@@ -774,7 +804,7 @@ module.exports = {
    */
   async me(client, { actor = {}, fingerprint = null }) {
     const empId = actor && actor.user_id ? await repo.employeeIdForUser(client, actor.user_id) : null;
-    if (!empId) return { linked: false, open: null, done: null, expected_minutes: null, undo_until: null, device: null };
+    if (!empId) return { linked: false, open: null, done: null, expected_minutes: null, undo_until: null, device: null, reminder: null };
     const open = await repo.openForEmployee(client, empId);
     /*
      * The day is the OPEN shift's day when there is one — a night shift that
@@ -805,6 +835,17 @@ module.exports = {
         ? { known: true, hr_device_id: row.hr_device_id, label: row.label, status: row.status }
         : { known: false, hr_device_id: null, label: null, status: null };
     }
+    /*
+     * The in-app reminder window (TIM-01, TIM-02): what is due of this person
+     * right now, decided by the same function the push sweep uses. Never fails
+     * the clock's own read: no window is the safe answer.
+     */
+    let reminder = null;
+    try {
+      reminder = await bestEffort(client, "attendance_reminder_read", () => reminders.reminderFor(client, empId));
+    } catch (err) {
+      logger.warn({ err: err && err.message }, "[attendance] could not work out the clock reminder");
+    }
     return {
       linked: true,
       open: await forClock(client, open),
@@ -812,6 +853,7 @@ module.exports = {
       expected_minutes: day.expectedMinutes,
       undo_until: undoUntil,
       device,
+      reminder,
     };
   },
 
@@ -833,7 +875,9 @@ module.exports = {
     if (Date.now() - new Date(last.clock_out_at).getTime() > UNDO_MS + UNDO_SLACK_MS) {
       throw new AppError("UNDO_EXPIRED", "It is too late to undo. Ask a manager to reopen the shift", 409);
     }
-    return forClock(client, await clearClockOut(client, last, { actor, eventKey: events.CLOCK_OUT_UNDONE }));
+    const reopened = await clearClockOut(client, last, { actor, eventKey: events.CLOCK_OUT_UNDONE });
+    await refreshDay(client, { employeeId: empId, at: reopened.clock_in_at, row: reopened, actor });
+    return forClock(client, reopened);
   },
 
   /**
@@ -1046,6 +1090,9 @@ module.exports = {
       }
     }
 
+    // The day shows in My HR and the HR history from this moment, not tomorrow.
+    await refreshDay(client, { employeeId: empId, at: row.clock_in_at, row, actor });
+
     /*
      * `device_new` is TRANSIENT — not a column, and deliberately not one.
      *
@@ -1130,6 +1177,7 @@ module.exports = {
     const entityRef = `attendance:${before.attendance_id}`;
     await emitEvent(client, { eventTypeKey: events.CLOCKED_OUT, moduleKey: events.MODULE, entityRef, actorUserId: actor.user_id || null });
     await audit(client, { actorUserId: actor.user_id || null, action: events.CLOCKED_OUT, moduleKey: events.MODULE, entityRef, before, after: row });
+    await refreshDay(client, { employeeId: before.employee_id, at: before.clock_in_at, row, actor });
     return row;
   },
 
@@ -1230,6 +1278,43 @@ module.exports = {
    * Punches held for a manager (14403), oldest first: the queue a `block`
    * policy fills instead of refusing people at the door.
    */
+  /**
+   * "Still Working" (TIM-02): no clock-out reminder for 30 minutes or an hour.
+   * The caller's own shift only, and no grant beyond being signed in, like the
+   * clock itself.
+   */
+  async snoozeReminder(client, { minutes, actor = {} }) {
+    const empId = await resolveEmployee(client, null, actor);
+    const m = Number(minutes);
+    if (!reminders.SNOOZE_MINUTES.includes(m)) {
+      throw new AppError("INVALID_SNOOZE", "Choose 30 minutes or 1 hour", 422);
+    }
+    const row = await reminders.snooze(client, { employeeId: empId, minutes: m });
+    if (!row) throw new AppError("NO_OPEN_SHIFT", "You are not clocked in", 409);
+    return { snoozed_until: row.snoozed_until };
+  },
+
+  /** The company-wide switch for lateness and absence charges, and how many house rules sit behind it. */
+  async charges(client) {
+    const { rows } = await client.query("SELECT count(*)::int AS n FROM hr_rule WHERE kind IN ('LATENESS','ABSENCE') AND is_active");
+    return { enabled: await reconcile.chargesEnabled(client), active_rules: rows[0] ? rows[0].n : 0 };
+  },
+
+  /**
+   * Switch charging on or off for the whole company (owner decision,
+   * 10 Dec 2026). Takes effect for days reconciled from now on; days already
+   * charged stay as they are, and every house rule is kept.
+   */
+  async setCharges(client, { enabled, actor = {} }) {
+    const before = await reconcile.chargesEnabled(client);
+    const next = enabled === true;
+    await putSetting(client, { section: "hr", key: "attendance_charges", value: { enabled: next }, actor });
+    const entityRef = "setting:hr.attendance_charges";
+    await emitEvent(client, { eventTypeKey: events.CHARGES_CHANGED, moduleKey: events.MODULE, entityRef, actorUserId: actor.user_id || null, payload: { enabled: next } });
+    await audit(client, { actorUserId: actor.user_id || null, action: events.CHARGES_CHANGED, moduleKey: events.MODULE, entityRef, before: { enabled: before }, after: { enabled: next } });
+    return this.charges(client);
+  },
+
   async reviewQueue(client) {
     const rows = await repo.reviewQueue(client);
     const timezone = (await attendancePolicy(client)).timeZone;

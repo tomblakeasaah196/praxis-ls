@@ -13,5 +13,6 @@ module.exports = {
   rules: {
     "no-native-dialogs": require("../../client/eslint-local-rules/no-native-dialogs.cjs"),
     "no-raw-upload": require("../../client/eslint-local-rules/no-raw-upload.cjs"),
+    "no-hand-rolled-switch": require("../../client/eslint-local-rules/no-hand-rolled-switch.cjs"),
   },
 };

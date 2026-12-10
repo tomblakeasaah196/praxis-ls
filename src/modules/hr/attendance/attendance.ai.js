@@ -20,9 +20,23 @@ module.exports = {
       permission: { module: "MOD-14", action: "view" },
       describe: "List clock-ins held for a manager's decision (off-site or unapproved device under a block policy, or an offline time that does not add up). A held punch is not paid until approved.",
     },
+    {
+      key: "get_attendance_charges",
+      service: (c) => service.charges(c),
+      permission: { module: "MOD-14", action: "view" },
+      describe: "Say whether this company charges for lateness and absence (the company-wide switch, off by default) and how many lateness or absence house rules are switched on behind it.",
+    },
   ],
 
   writes: [
+    {
+      key: "set_attendance_charges",
+      service: (c, p, actor) => service.setCharges(c, { enabled: p.enabled === true, actor }),
+      schema: validator.schemas.chargesSwitch,
+      permission: { module: "MOD-14", action: "approve" },
+      confirm: true,
+      describe: "Switch lateness and absence charges on or off for the whole company. Off, days still read Late or Absent but cost nothing; days already charged stay as they are and the house rules are kept.",
+    },
     {
       key: "create_attendance",
       service: (c, p, actor) => service.create(c, { data: p, actor }),

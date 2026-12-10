@@ -15,6 +15,39 @@ const M = events.MODULE;
 
 const executor = require("../../services/workflow/executor");
 const onApproved = require("../../services/workflow/on-approved");
+const { atomically } = require("../../shared/db/tx");
+const { logger } = require("../../config/logger");
+
+/** Who changed a chain, for its history. */
+const by = (actor = {}) => ({
+  changedBy: actor.user_id || null,
+  changedByName: actor.full_name || actor.display_name || actor.email || null,
+});
+
+/**
+ * TEST runs the chains LIVE runs (WF-07). A change saved in LIVE is copied to
+ * TEST straight after, by the same function the migration and a TEST reset
+ * use. Best effort and after the LIVE commit: a TEST copy that fails must not
+ * undo the change in LIVE, and the next save or reset copies it again.
+ * A change made IN TEST stays in TEST, which is what TEST is for.
+ */
+async function mirrorToTest(client, workflowId = null) {
+  try {
+    const { rows } = await client.query("SELECT current_schema() AS s");
+    if (!rows[0] || rows[0].s !== "live") return false;
+    await client.query("SELECT live.copy_live_approval_chains($1::uuid)", [workflowId]);
+    return true;
+  } catch (err) {
+    // TEST keeps its previous copy; the next LIVE save or a TEST reset copies it again.
+    logger.warn({ err, workflowId }, "[workflow] could not copy the chain to TEST");
+    return false;
+  }
+}
+
+async function record(client, { key, ref, actor, before = null, after = null }) {
+  await emitEvent(client, { eventTypeKey: key, moduleKey: M, entityRef: ref, actorUserId: actor.user_id });
+  await audit(client, { actorUserId: actor.user_id, action: key, moduleKey: M, entityRef: ref, before, after });
+}
 
 module.exports = {
   // ---- event_type registration ----
@@ -48,6 +81,100 @@ module.exports = {
     return workflow;
   },
 
+  /** Every approvable event with its chain: the Approval Chains screen. */
+  approvalChains: (client) => repo.approvalChains(client),
+
+  /** The saved versions of one chain, newest first (WF-08). */
+  listVersions: (client, workflowId) => repo.listVersions(client, workflowId),
+
+  /**
+   * Switch an event between "follows its chain" and "no approval needed"
+   * (WF-09). Switching approval off also stops the chain it had, so nothing
+   * starts on it; switching it back on leaves the chain off until someone
+   * turns it on, after looking at it.
+   */
+  async setApprovalNeeded(client, { key, needed, actor }) {
+    const out = await atomically(client, async () => {
+      const before = await repo.getEventTypeByKey(client, key);
+      if (!before || !before.is_approvable) throw new AppError("NOT_FOUND", "No approvable event with that key", 404);
+      const row = await repo.setApprovalNeeded(client, key, needed === true);
+      const stopped = [];
+      if (needed !== true) {
+        for (const w of await repo.activeWorkflowsFor(client, before.event_type_id)) {
+          await repo.updateWorkflow(client, w.workflow_id, { is_active: false });
+          await repo.writeVersion(client, w.workflow_id, { note: "Turned off: this event needs no approval.", ...by(actor) });
+          stopped.push(w.workflow_id);
+        }
+      }
+      await record(client, {
+        key: events.APPROVAL_NEEDED_SET, ref: `event_type:${before.event_type_id}`, actor,
+        before: { approval_needed: before.approval_needed }, after: { approval_needed: row.approval_needed, stopped },
+      });
+      return { ...row, stopped };
+    });
+    // The event's own flag travels with the full copy; the chains it stopped, one by one.
+    for (const id of out.stopped) await mirrorToTest(client, id);
+    if (!out.stopped.length) {
+      try {
+        const { rows } = await client.query("SELECT current_schema() AS s");
+        if (rows[0] && rows[0].s === "live") {
+          await client.query(
+            "UPDATE sandbox.event_type SET approval_needed = $2 WHERE key = $1",
+            [key, out.approval_needed],
+          );
+        }
+      } catch (err) {
+        // TEST keeps the old flag until the next TEST reset copies LIVE again.
+        logger.warn({ err, key }, "[workflow] could not copy the approval switch to TEST");
+      }
+    }
+    return out;
+  },
+
+  /**
+   * Save a chain's steps as one list, in the order given (WF-02, WF-03, WF-04).
+   *
+   * This is what the chain window's Save does: the person reorders, edits,
+   * adds and removes, and the whole list is written at once, renumbered 1..n,
+   * so there is never a gap or two steps on one number. A step that keeps its
+   * `workflow_step_id` is updated in place, so an approval open on it carries
+   * on; a step left out is retired if an approval used it and deleted if not.
+   * One version is written for the save, with the note the person gave.
+   */
+  async replaceSteps(client, { workflowId, steps, note = null, actor }) {
+    const out = await atomically(client, async () => {
+      const workflow = await repo.getWorkflow(client, workflowId);
+      if (!workflow || workflow.retired_at) throw new AppError("NOT_FOUND", "Workflow not found", 404);
+      const current = await repo.listSteps(client, workflowId);
+      const keep = new Set(steps.map((x) => x.workflow_step_id).filter(Boolean));
+      for (const id of keep) {
+        if (!current.some((c) => c.workflow_step_id === id)) {
+          throw new AppError("UNKNOWN_STEP", "A step in the list is not part of this chain", 422);
+        }
+      }
+      // Removed first: a retired step keeps its number, out of the live index.
+      for (const c of current) {
+        if (!keep.has(c.workflow_step_id)) await repo.removeStep(client, workflowId, c.workflow_step_id);
+      }
+      await repo.parkSteps(client, workflowId);
+      const written = [];
+      for (const [i, step] of steps.entries()) {
+        const data = { ...step, step_seq: i + 1 };
+        written.push(step.workflow_step_id
+          ? await repo.updateStep(client, step.workflow_step_id, data)
+          : await repo.addStep(client, { ...data, workflow_id: workflowId }));
+      }
+      const version = await repo.writeVersion(client, workflowId, { note, ...by(actor) });
+      await record(client, {
+        key: events.STEPS_SAVED, ref: `workflow:${workflowId}`, actor,
+        before: { steps: current }, after: { steps: written, version_no: version && version.version_no },
+      });
+      return { ...workflow, steps: written, version };
+    });
+    await mirrorToTest(client, workflowId);
+    return out;
+  },
+
   async createWorkflow(client, { data, actor }) {
     const et = await repo.getEventTypeByKey(client, data.event_type_key);
     if (!et) throw new AppError("UNKNOWN_EVENT_TYPE", `No event type '${data.event_type_key}'`, 400);
@@ -59,6 +186,9 @@ module.exports = {
       );
     }
     const row = await repo.createWorkflow(client, { event_type_id: et.event_type_id, name: data.name });
+    await repo.writeVersion(client, row.workflow_id, { note: "Created.", ...by(actor) });
+    // A chain made for an event says that event needs approval (WF-09).
+    if (et.approval_needed !== true) await repo.setApprovalNeeded(client, et.key, true);
     await emitEvent(client, {
       eventTypeKey: events.WORKFLOW_CREATED,
       moduleKey: M,
@@ -72,6 +202,7 @@ module.exports = {
       entityRef: `workflow:${row.workflow_id}`,
       after: row,
     });
+    await mirrorToTest(client, row.workflow_id);
     return row;
   },
 
@@ -83,6 +214,12 @@ module.exports = {
     if (patch.name !== undefined) clean.name = patch.name;
     if (patch.is_active !== undefined) clean.is_active = patch.is_active === true;
     const row = Object.keys(clean).length ? await repo.updateWorkflow(client, id, clean) : before;
+    if (Object.keys(clean).length) {
+      const said = clean.is_active === true && !before.is_active ? "Turned on."
+        : clean.is_active === false && before.is_active ? "Turned off."
+          : "Renamed.";
+      await repo.writeVersion(client, id, { note: patch.change_note || said, ...by(actor) });
+    }
     await emitEvent(client, {
       eventTypeKey: events.WORKFLOW_UPDATED,
       moduleKey: M,
@@ -97,16 +234,29 @@ module.exports = {
       before,
       after: row,
     });
+    await mirrorToTest(client, id);
     return row;
   },
 
   // ---- steps ----
   listSteps: (client, workflowId) => repo.listSteps(client, workflowId),
 
+  /**
+   * Add one step. Inserting at a number already used moves that step and the
+   * ones after it down one, rather than refusing (WF-04); a number past the end
+   * lands at the end. No number at all means "last".
+   */
   async addStep(client, { workflowId, data, actor }) {
-    const workflow = await repo.getWorkflow(client, workflowId);
-    if (!workflow) throw new AppError("NOT_FOUND", "Workflow not found", 404);
-    const row = await repo.addStep(client, { ...data, workflow_id: workflowId });
+    const row = await atomically(client, async () => {
+      const workflow = await repo.getWorkflow(client, workflowId);
+      if (!workflow || workflow.retired_at) throw new AppError("NOT_FOUND", "Workflow not found", 404);
+      const live = await repo.listSteps(client, workflowId);
+      const seq = Math.min(Math.max(Number(data.step_seq) || live.length + 1, 1), live.length + 1);
+      if (seq <= live.length) await repo.shiftFrom(client, workflowId, seq);
+      const added = await repo.addStep(client, { ...data, step_seq: seq, workflow_id: workflowId });
+      await repo.writeVersion(client, workflowId, { note: data.change_note || `Step ${seq} added.`, ...by(actor) });
+      return added;
+    });
     await emitEvent(client, {
       eventTypeKey: events.STEP_ADDED,
       moduleKey: M,
@@ -120,11 +270,19 @@ module.exports = {
       entityRef: `workflow_step:${row.workflow_step_id}`,
       after: row,
     });
+    await mirrorToTest(client, workflowId);
     return row;
   },
 
+  /** Remove one step; the ones after it move up, so no gap is left (WF-03). */
   async removeStep(client, { workflowId, stepId, actor }) {
-    const removed = await repo.removeStep(client, workflowId, stepId);
+    const removed = await atomically(client, async () => {
+      const gone = await repo.removeStep(client, workflowId, stepId);
+      if (!gone) return null;
+      await repo.renumber(client, workflowId);
+      await repo.writeVersion(client, workflowId, { note: "A step was removed.", ...by(actor) });
+      return gone;
+    });
     if (!removed) return null;
     await emitEvent(client, {
       eventTypeKey: events.STEP_REMOVED,
@@ -138,6 +296,7 @@ module.exports = {
       moduleKey: M,
       entityRef: `workflow_step:${stepId}`,
     });
+    await mirrorToTest(client, workflowId);
     return removed;
   },
 

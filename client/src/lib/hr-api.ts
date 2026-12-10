@@ -66,6 +66,8 @@ export type AttendanceRow = {
   /** The workplace zone the clock times belong to (e.g. Africa/Douala). */
   timezone?: string | null;
   department?: string | null;
+  /** Set when the system closed the shift itself, at the person's last activity. */
+  auto_closed_at?: string | null;
 };
 
 export type AbsenceResult = {
@@ -183,8 +185,19 @@ export const openPunch = () => tenant<AttendanceRow | null>("/attendance/open");
  * two-minute window in which the person can take that clock-out back.
  * `expected_minutes` is today's target from their schedule, null on a day off.
  */
+export type ClockReminder = {
+  /** What is due of the caller right now: start the day, or end it. */
+  kind: "CLOCK_IN" | "CLOCK_OUT";
+  /** When it fell due (their own start or end time), ISO. */
+  due_at: string | null;
+  /** The "Still Working" choices, in minutes. Empty for a clock-in. */
+  snooze_minutes: number[];
+  snoozed_until: string | null;
+};
 export type ClockState = {
   linked: boolean;
+  /** The in-app clock reminder, decided on the server by the same rule as the push. Null when nothing is due. */
+  reminder?: ClockReminder | null;
   open: AttendanceRow | null;
   done: AttendanceRow | null;
   expected_minutes: number | null;
@@ -200,6 +213,14 @@ export const clockState = () => {
   const id = deviceId();
   return tenant<ClockState>("/attendance/me" + qs({ device: id || undefined }));
 };
+/** "Still Working": no clock-out reminder for 30 minutes or an hour. */
+export const snoozeClockReminder = (minutes: 30 | 60) =>
+  tenant<{ snoozed_until: string }>("/attendance/reminder/snooze", { method: "POST", body: { minutes } });
+/** The company-wide switch for lateness and absence charges. */
+export type AttendanceCharges = { enabled: boolean; active_rules: number };
+export const attendanceCharges = () => tenant<AttendanceCharges>("/attendance/charges");
+export const setAttendanceCharges = (enabled: boolean) =>
+  tenant<AttendanceCharges>("/attendance/charges", { method: "PUT", body: { enabled } });
 /** Take back a clock-out made in the last two minutes. */
 export const undoClockOut = () =>
   tenant<AttendanceRow>("/attendance/undo-clock-out", { method: "POST", body: {} });
@@ -1357,6 +1378,10 @@ export type PayrollSummary = {
 export type PayrollRunDetail = PayrollRun & {
   items: PayrollItem[];
   summary?: PayrollSummary;
+  /** Why the approver last sent it back to Computed (APR-02). */
+  last_rejection?: { note: string | null; at: string | null; by: string | null } | null;
+  /** Who the submitted run waits on in its approval chain. */
+  pending_approval?: { step: number | null; waits_on: string | null } | null;
 };
 
 /**
@@ -1502,7 +1527,25 @@ export const createLeave = (body: {
   half_day_end?: boolean;
   reason?: string;
   amount?: number;
+  document_vault_id?: string;
 }) => tenant<LeaveRequest>("/leave", { method: "POST", body });
+/** The document a leave type asks for (APR-03), filed on the employee before
+ *  the request is sent. Returns the id the request then carries. */
+export type LeaveEvidence = { doc_id: string; file_name: string | null };
+export const uploadLeaveEvidence = (
+  file: File,
+  employeeId: string | null,
+  ctx?: { onProgress?: (percent: number) => void; signal?: AbortSignal },
+) =>
+  uploadFile<LeaveEvidence>(
+    employeeId ? "/tenant/leave/evidence" : "/tenant/leave/mine/evidence",
+    file,
+    {
+      fields: employeeId ? { employee_id: employeeId } : {},
+      onProgress: ctx?.onProgress,
+      signal: ctx?.signal,
+    },
+  );
 export const decideLeave = (id: string, status: "APPROVED" | "REJECTED") =>
   tenant<LeaveRequest>(`/leave/${id}/decision`, {
     method: "POST",

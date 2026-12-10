@@ -299,7 +299,8 @@ export const AREAS: Area[] = [
     // people and roles that do it next, the record last.
     sections: [
       { key: "approvals", label: "Approvals" },
-      { key: "workflows", label: "Workflows" },
+      // Renamed from "Workflows" (WF-08); the key stays so old links work.
+      { key: "workflows", label: "Approval Chains" },
       { key: "users", label: "Users" },
       { key: "roles", label: "Roles" },
       { key: "audit", label: "Audit Ledger" },
@@ -339,7 +340,6 @@ export const AREAS: Area[] = [
       { key: "catalogue", label: "Module Catalogue" },
     ],
   },
-  { key: "godmode", label: "God Mode", basePath: "/godmode", sections: [] },
 ];
 
 const BY_PATH = new Map(AREAS.map((a) => [a.basePath, a]));

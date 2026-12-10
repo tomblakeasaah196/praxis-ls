@@ -1,0 +1,114 @@
+# Purge console
+
+The platform console's **Purge** page (Organisations, Purge) permanently removes
+an organisation's LIVE records, or a person, on the organisation CEO's written
+approval. It replaces the tenant app's God Mode (CFG-04, Q3). TEST never needs
+it: TEST is wiped whole from the organisation's page.
+
+Tracker rows PRG-01 to PRG-04. Decisions: `doc/CONFIGURE_REVIEW_ENGINEERING_GUIDE.md`
+§3.5 and the owner's answers of 10/12/2026.
+
+## Who
+
+- `purge.read` sees the page, the requests and the log. `purge.run` asks for and
+  runs a purge. Both are granted to **Root Admin** only (migration
+  `platform/0142`). A Root Admin bypasses capabilities anyway.
+- The organisation's **CEO** (role `CEO`, status ACTIVE, oldest first) approves.
+  They need no console account.
+
+## The five steps
+
+1. **Find it.** New Purge: organisation, record type (Operation File, Costing,
+   Quotation, Invoice, Person), search by number, name or date range.
+2. **See what happens.** The server builds the plan and runs it once inside a
+   transaction it rolls back (the dry run), so "this would succeed" is the
+   database's answer, not the screen's.
+   - A **record** shows its children and related records with ticks. A costing's
+     quotations are ticked; invoices on the same operation file are offered, and
+     pre-ticked only when the file holds nothing but this costing. The file
+     itself stays unless it is the record chosen. Rows the records own go with
+     them; a row elsewhere that only points at them keeps its place and loses
+     the link (listed as Kept, Link Cleared).
+   - A **person** shows six categories. Pick a colleague for any of them; a
+     category left on Nobody gets the default below.
+3. **Ask.** A reason of at least one sentence. Sending it emails the CEO a
+   Praxis-branded request with an **Review and Approve** link, single use, valid
+   72 hours. If the link cannot be used, **Attach Signed Request** stores the
+   CEO's signed letter or saved email (its SHA-256 is kept) and counts as the
+   approval.
+4. **Code.** Once approved, **Run Purge** emails the admin a 6-digit code, valid
+   10 minutes, 5 tries, at most 5 codes in 15 minutes.
+5. **Run.** Password and code. The plan is built again inside the purge's own
+   transaction and must hash to what the CEO approved; if anything changed
+   (a new quotation, a payment), it refuses with `PURGE_PLAN_CHANGED`: cancel and
+   ask again. When documents already reached the client (portal, bundle, email,
+   ledger), the admin must also tick that they still want them deleted.
+
+## What always stops a purge
+
+- A payment, a payment allocation, or an applied customer advance.
+- A journal entry in a period that is not OPEN. Reopen the period, or post a
+  reversal instead.
+- Removing the only active CEO.
+- An append-only table holding a row that would have to go.
+
+## Accounting and numbers (PRG-02)
+
+- Journal entries posted by the documents go with them, only while their period
+  is open. The journal's delete guard opens only for the tenant database's
+  owner with `praxis.purge = on` set in the transaction (migration
+  `tenant/15110`); the application's own role cannot open it.
+- A document's number is **freed** only when it is the last one issued in its
+  series; the counter steps back and the next document reuses it. Any other
+  number is a **gap**, recorded in the log with the reason.
+
+## Removing a person (PRG-03)
+
+| Category | Handed over | Left on Nobody |
+| --- | --- | --- |
+| Open operation files they own | the colleague owns them | no owner |
+| Open tasks, onboarding items | the colleague's | tasks deleted, items unassigned |
+| Clients, suppliers, leads, quote requests | the colleague manages them | no account manager |
+| Pending approvals | the colleague decides | unassigned; the chain's role decides |
+| Personal mailboxes, assigned conversations | the colleague gets access (Manager) | mailboxes archived, conversations unassigned |
+| Their uploads filed against nothing | the colleague's | deleted, file kept 30 days |
+
+Whatever is chosen: their access to every mailbox is revoked, the sign-in is
+closed (SUSPENDED, sessions killed, reset links and quick PIN voided, push
+devices removed, copied to TEST), and the employee record is marked TERMINATED
+with today's date. Closed files, done tasks and decided approvals keep their
+name.
+
+## What is kept
+
+- **The log, forever.** The tenant's `purge_log` is written in the purge's own
+  commit and cannot be updated or deleted (trigger). It is copied to
+  `platform.purge_log`, append-only too, so restoring a tenant backup does not
+  remove the record. Each row holds who asked, who approved and how, who ran it,
+  the reason, the counts, the numbers, and a snapshot of every removed or
+  changed row (credentials excluded), sealed with its SHA-256. **Download
+  Snapshot** on the request page saves it as JSON.
+- **The files, 30 days.** Removed files move to `purge-quarantine/<org>/<purge>/`
+  and can be downloaded from the request page until then. The `purge-sweep` job
+  (every six hours) destroys them after 30 days, expires unanswered links, and
+  copies any log row the platform database missed.
+- There is **no one-click restore**. A restore is a deliberate manual job from
+  the snapshot.
+
+## Emails
+
+All three are Praxis-branded (`src/services/platform/purge/purge-mail.js`):
+the approval request to the CEO, the code to the admin, and the receipt to the
+CEO with a copy to every active Root Admin.
+
+## Code map
+
+| Piece | Where |
+| --- | --- |
+| Plan for a record | `src/services/platform/purge/plan.js`, `types.js`, `catalogue.js` |
+| Plan and run for a person | `src/services/platform/purge/person.js` |
+| Run for a record | `src/services/platform/purge/execute.js` |
+| Flow, approval, code, quarantine, sweep | `src/services/platform/purge/purge.service.js` |
+| API | `src/modules/platform/purge/` (`/api/platform/purge/*`, public `/api/platform/purge-approval/:token`) |
+| Screens | `platform-console/src/features/purge/` |
+| Tests | `tests/integration/purge-engine.test.js`, `tests/integration/purge-console.test.js`, `tests/unit/purge-console.test.js` |

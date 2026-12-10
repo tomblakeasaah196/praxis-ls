@@ -42,6 +42,7 @@ describe("the self-service clock routes take no grant", () => {
     ["post", "/clock-out"],
     ["post", "/fix"],
     ["post", "/undo-clock-out"],
+    ["post", "/reminder/snooze"],
     ["patch", "/devices/:deviceId/name"],
     ["get", "/me"],
   ])("%s %s has no permission check", (method, path) => {

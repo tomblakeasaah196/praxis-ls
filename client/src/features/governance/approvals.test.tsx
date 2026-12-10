@@ -50,3 +50,60 @@ describe("Approvals: opened on one approval", () => {
     expect(other?.className ?? "").not.toMatch(/outline-primary/);
   });
 });
+
+/**
+ * A rejection always says why (owner, 10/12/2026), and the CEO deciding an item
+ * they raised is asked once, then the decision is sent as a CEO override (APR-01).
+ */
+describe("Approvals: deciding", () => {
+  it("will not send a rejection without a reason", async () => {
+    const { default: userEvent } = await import("@testing-library/user-event");
+    const user = userEvent.setup();
+    view("/approvals");
+    const reject = await screen.findAllByRole("button", { name: "Reject" });
+    await user.click(reject[0]);
+    // The button cannot be pressed until there is a reason.
+    expect(await screen.findByRole("button", { name: "Reject Request" })).toBeDisabled();
+    await user.type(screen.getByLabelText(/Reason for Rejection/), "no");
+    expect(screen.getByRole("button", { name: "Reject Request" })).toBeDisabled();
+    await user.clear(screen.getByLabelText(/Reason for Rejection/));
+    expect(tenant).not.toHaveBeenCalledWith(expect.stringMatching(/\/act$/), expect.anything());
+    await user.type(screen.getByLabelText(/Reason for Rejection/), "Wrong supplier on the request");
+    await user.click(screen.getByRole("button", { name: "Reject Request" }));
+    await vi.waitFor(() =>
+      expect(tenant).toHaveBeenCalledWith(
+        "/approvals/t1/act",
+        expect.objectContaining({ method: "POST", body: { action: "reject", note: "Wrong supplier on the request" } }),
+      ),
+    );
+  });
+
+  it("asks the CEO once, then sends the approval as a CEO decision", async () => {
+    const { default: userEvent } = await import("@testing-library/user-event");
+    const { ApiError } = await vi.importActual<typeof import("@/lib/api-client")>("@/lib/api-client");
+    const user = userEvent.setup();
+    let asked = 0;
+    tenant.mockImplementation(async (path: string, opts?: { body?: { ceo_override?: boolean } }) => {
+      if (path.endsWith("/act")) {
+        if (!opts?.body?.ceo_override) {
+          asked += 1;
+          throw new ApiError("CEO_OVERRIDE_CONFIRM", "You raised this item.", 409);
+        }
+        return { approved: true, ceo_override: true };
+      }
+      return ROWS;
+    });
+    view("/approvals");
+    const approve = await screen.findAllByRole("button", { name: "Approve" });
+    await user.click(approve[0]);
+    expect(await screen.findByText("You raised this. Approve it as CEO?")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Approve as CEO" }));
+    await vi.waitFor(() =>
+      expect(tenant).toHaveBeenCalledWith(
+        "/approvals/t1/act",
+        expect.objectContaining({ body: expect.objectContaining({ action: "approve", ceo_override: true }) }),
+      ),
+    );
+    expect(asked).toBe(1);
+  });
+});

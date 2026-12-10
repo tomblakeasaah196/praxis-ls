@@ -42,7 +42,6 @@ import { PraxisMark } from "@/components/ai/icons";
 import {
   AREA_ICON,
   CommsIcon,
-  GodModeIcon,
   HrIcon,
   MasterIcon,
   OperationsIcon,
@@ -103,7 +102,6 @@ const EXTRA_AREA_ICON: Record<string, (p: IP) => React.JSX.Element> = {
   "Vault & compliance": VaultIcon,
   "Settings & admin": SettingsIcon,
   "Master data": MasterIcon,
-  "God mode": GodModeIcon,
   "AI Control": PaletteIcon,
   // The assistant's own mark, not a second drawing of it. `ribbon-model.test.ts`
   // pins that no two areas share a glyph, and the rail is icons-only — so the

@@ -350,8 +350,9 @@ export async function api<T = unknown>(path: string, opts: ReqOpts = {}): Promis
  * rule the client's apiWithProgress follows. Used by the support-ticket
  * screenshot path (0105); this console had no uploads before it.
  */
-export async function apiUpload<T = unknown>(path: string, file: File, field = "file"): Promise<T> {
+export async function apiUpload<T = unknown>(path: string, file: File, field = "file", fields: Record<string, string> = {}): Promise<T> {
   const form = new FormData();
+  for (const [k, v] of Object.entries(fields)) form.append(k, v);
   form.append(field, file, file.name);
   syncFromStorage();
   if (!session.token) throw endSession();
@@ -367,7 +368,7 @@ export async function apiUpload<T = unknown>(path: string, file: File, field = "
 
   if (res.status === 401) {
     const r = await renew(sent);
-    if (r === "renewed") return apiUpload<T>(path, file, field);
+    if (r === "renewed") return apiUpload<T>(path, file, field, fields);
     if (r === "unreachable") throw mainUnreachable();
     if (r === "refused") throw endSession();
   }

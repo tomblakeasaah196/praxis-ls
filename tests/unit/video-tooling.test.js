@@ -287,3 +287,26 @@ describe("the ground on a copy grounded before", () => {
     expect(body.slice(taken, stop)).toMatch(/WHERE NOT EXISTS/);
   });
 });
+
+describe("the Help Center pictures' ground", () => {
+  // The My HR pictures read Brice's HR record. Only the ws2 video's prepare made it, so a copy that had
+  // never filmed that video could not take ws-my-hr-leave ("27.5 earned, 5 taken, 2026" not on screen).
+  it("grounds Brice's HR record before any picture is taken", () => {
+    const src = fs.readFileSync(path.join(__dirname, "../../scripts/guide/shoot.js"), "utf8");
+    const prepare = src.slice(src.indexOf("if (opts.prepare) {"));
+    expect(prepare.slice(0, prepare.indexOf("\n  }\n"))).toMatch(/ground\.ensureMyHrData\(/);
+  });
+});
+
+describe("the ground switches Praxis AI on", () => {
+  // A fresh copy has the assistant switch off, and the shell then withdraws Praxis AI from the
+  // Monitor row: the ribbon picture lost it on a retake with nothing failing.
+  it("turns both assistant switches on through the platform's override, every time it brands", () => {
+    const src = fs.readFileSync(path.join(__dirname, "../../scripts/video/ground.js"), "utf8");
+    const brand = src.slice(src.indexOf("async function applyBranding"), src.indexOf("async function switchOnAssistant"));
+    expect(brand).toMatch(/await switchOnAssistant\(log\)/);
+    const body = src.slice(src.indexOf("async function switchOnAssistant"));
+    expect(body).toMatch(/tenants\.setFeature\(SLUG, key, "on"/);
+    expect(body).toMatch(/"ai\.assistant", "ai\.assistant\.backend"/);
+  });
+});

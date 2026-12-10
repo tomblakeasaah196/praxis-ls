@@ -29,6 +29,10 @@ import { OpsServer, OpsServerStandalone } from "@/features/ops/OpsServer";
 import { BuildingBlocks } from "@/features/BuildingBlocks";
 import { MySecurity } from "@/features/MySecurity";
 import { HelpVideos } from "@/features/HelpVideos";
+import { Purge } from "@/features/purge/Purge";
+import { NewPurge } from "@/features/purge/NewPurge";
+import { PurgeRequest } from "@/features/purge/PurgeRequest";
+import { ApprovePurge } from "@/features/purge/ApprovePurge";
 
 /** Draw again whenever the session changes, in this window or another one. */
 function useSession() {
@@ -141,6 +145,12 @@ export default function App() {
       <Route path="/my-security" element={<RequireAuth><MySecurity /></RequireAuth>} />
       <Route path="/support" element={<RequireAuth><Support /></RequireAuth>} />
       <Route path="/help-videos" element={<RequireAuth><HelpVideos /></RequireAuth>} />
+      {/* Purge (PRG-01 to PRG-04). The CEO's Approve link opens WITHOUT a
+          console session: the token in the link is the credential. */}
+      <Route path="/purge" element={<RequireAuth><Purge /></RequireAuth>} />
+      <Route path="/purge/new" element={<RequireAuth><NewPurge /></RequireAuth>} />
+      <Route path="/purge/requests/:id" element={<RequireAuth><PurgeRequest /></RequireAuth>} />
+      <Route path="/purge/approve/:token" element={<ApprovePurge />} />
       <Route path="*" element={<Navigate to={session.token ? "/overview" : "/login"} replace />} />
     </Routes>
   );

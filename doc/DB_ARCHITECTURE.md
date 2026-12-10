@@ -130,7 +130,7 @@ Feature/module changes here are **projected** into each tenant DB's `feature_sta
 
 - Non-accounting master/operational data: **soft-delete**; restore needs a second admin (maker-checker); both logged.
 - Accounting-connected data: **never deletable** — only reversed by a reason-bearing reversal that is itself posted/locked/logged.
-- God Mode (CEO + PIN): purges junk non-accounting data only; **refuses ledger-connected records**; writes the full removed payload to the immutable ledger.
+- Permanent deletion: done by Praxis from the platform console's purge console on the CEO's written yes (Configure review Q3; God Mode, the tenant-side CEO + PIN purge, was removed under CFG-04). Every purge is kept in `purge_log` here and in `platform.purge_log`.
 
 ---
 

@@ -288,11 +288,17 @@ const correctDay = z
  *  the employee-facing grant this rides on can never approve a device. */
 const deviceRename = z.object({ label: z.string().trim().min(1).max(80) });
 
+/** "Still Working": 30 minutes or an hour, nothing else (TIM-02). */
+const snoozeReminder = z.object({ minutes: z.union([z.literal(30), z.literal(60)]) }).strict();
+
+/** The company-wide switch for lateness and absence charges. */
+const chargesSwitch = z.object({ enabled: z.boolean() }).strict();
+
 const update = create.partial();
 const workSiteUpdate = workSite.partial();
 // AI-facing: the record id travels IN the payload — the copilot has no route param.
 const aiUpdate = update.extend({ attendance_id: z.string().guid() });
-const schemas = { create, update, clockIn, clockOut, attachFix, reviewDecision, noBody, workSite, workSiteUpdate, placeSearch, deviceRegister, deviceUpdate, deviceRename, dayWindow, analyticsWindow, exportWindow, punchWindow, mapWindow, weeklyRun, justify, reconcileRun, correctDay, aiUpdate };
+const schemas = { create, update, clockIn, clockOut, attachFix, reviewDecision, noBody, snoozeReminder, chargesSwitch, workSite, workSiteUpdate, placeSearch, deviceRegister, deviceUpdate, deviceRename, dayWindow, analyticsWindow, exportWindow, punchWindow, mapWindow, weeklyRun, justify, reconcileRun, correctDay, aiUpdate };
 
 const mw = (k) => (req, _res, next) => {
   const p = schemas[k].safeParse(req.body);
@@ -317,6 +323,8 @@ module.exports = {
   attachFix: mw("attachFix"),
   reviewDecision: mw("reviewDecision"),
   noBody: mw("noBody"),
+  snoozeReminder: mw("snoozeReminder"),
+  chargesSwitch: mw("chargesSwitch"),
   workSite: mw("workSite"),
   workSiteUpdate: mw("workSiteUpdate"),
   placeSearch: qmw("placeSearch"),

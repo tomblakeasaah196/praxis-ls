@@ -86,19 +86,23 @@
     },
     {
       "id": "workflows",
-      "title": "Workflows",
+      "title": "Approval Chains",
       "route": "/governance/workflows",
       "area": "governance",
       "module_key": "MOD-67",
-      "purpose": "Universal Event Engine: event types, workflows, steps.",
+      "purpose": "Every event that can wait for a decision, and who decides it, in order: a role or the requester's line manager. Each chain has its history of versions. Events can be marked as needing no approval.",
       "actions": [
         "list_event_types",
+        "list_approval_chains",
         "list_workflows",
         "get_workflow",
+        "list_workflow_versions",
         "create_workflow",
-        "add_workflow_step"
+        "add_workflow_step",
+        "save_workflow_steps",
+        "set_event_approval_needed"
       ],
-      "title_fr": "Flux de travail"
+      "title_fr": "Circuits d'approbation"
     },
     {
       "id": "approvals",
@@ -834,7 +838,9 @@
         "list_held_punches",
         "review_held_punch",
         "reopen_attendance",
-        "correct_attendance_day"
+        "correct_attendance_day",
+        "get_attendance_charges",
+        "set_attendance_charges"
       ],
       "title_fr": "Présences"
     },
@@ -2108,16 +2114,6 @@
       "title_fr": "Gouvernance & sécurité"
     },
     {
-      "id": "godmode",
-      "title": "God Mode",
-      "route": "/godmode",
-      "area": "admin",
-      "module_key": "MOD-00B",
-      "purpose": "CEO purge console — destructive tenant-wide operations.",
-      "actions": [],
-      "title_fr": "Mode Dieu"
-    },
-    {
       "id": "master_currencies",
       "title": "Currencies",
       "route": "/master/currencies",
@@ -2876,6 +2872,11 @@
       "route": "/settings/business-setup",
       "to": "/master/corporate-entities",
       "why": "Retired duplicate of the corporate-entity editor (2026-07-18)."
+    },
+    {
+      "route": "/godmode",
+      "to": "/",
+      "why": "God Mode left the tenant app (Configure review Q3, CFG-04, 10/12/2026). Permanent deletion is done by Praxis from the platform console."
     },
     {
       "route": "/settings/client-support",

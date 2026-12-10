@@ -50,6 +50,19 @@ d("cash-request budget gates (real Postgres)", () => {
     jest.spyOn(require("../../src/modules/vault/document_signature/signing-proof.service"), "settle")
       .mockResolvedValue({ assurance: "AES_PASSKEY", otpChallengeId: null, passkeyCredentialId: "integration-test" });
 
+    // The gates are reached by a direct transition. Since 15130 a cash request
+    // waits on its approval chain (Line manager, then CEO), and the pending
+    // guard rightly refuses a direct decision while it does; that chain is
+    // pinned by the workflow suites. So the cash request chains are off for
+    // this run, and put back exactly as they were in afterAll.
+    ids.chainsOff = (await client.query(
+      `UPDATE workflow w SET is_active = false
+         FROM event_type et
+        WHERE et.event_type_id = w.event_type_id AND w.is_active
+          AND et.key IN ('disbursal.requested', 'disbursal.validated', 'disbursal.approved')
+       RETURNING w.workflow_id`,
+    )).rows.map((r) => r.workflow_id);
+
     ids.client = (await client.query("INSERT INTO client_master (name) VALUES ($1) RETURNING client_id", ["Gates Test Co"])).rows[0].client_id;
     ids.dossier = (await client.query("INSERT INTO dossier (ref, client_id) VALUES ($1,$2) RETURNING dossier_id", [`GTE-${Date.now()}`, ids.client])).rows[0].dossier_id;
     // Raised as a DRAFT on purpose — the first thing asserted is that a budget
@@ -82,6 +95,10 @@ d("cash-request budget gates (real Postgres)", () => {
       await client.query("DELETE FROM costing WHERE costing_id = $1", [ids.costing]);
       await client.query("DELETE FROM dossier WHERE dossier_id = $1", [ids.dossier]);
       await client.query("DELETE FROM client_master WHERE client_id = $1", [ids.client]);
+      await client.query("DELETE FROM approval_task WHERE entity_ref = $1", [`cash_request:${ids.request}`]);
+      if (ids.chainsOff && ids.chainsOff.length) {
+        await client.query("UPDATE workflow SET is_active = true WHERE workflow_id = ANY($1::uuid[])", [ids.chainsOff]);
+      }
       client.release();
     }
     if (pool) await pool.end();

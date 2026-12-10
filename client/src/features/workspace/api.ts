@@ -405,6 +405,8 @@ export type WorkspaceApproval = {
   leave_ends?: string | null;
   /** The record's own number ("FAC-2026-0012"), when its kind has one. */
   entity_label?: string | null;
+  /** Set when the chain named this person for the step (a line manager). */
+  assigned_user_id?: string | null;
 };
 
 export type WorkspaceAlert = {

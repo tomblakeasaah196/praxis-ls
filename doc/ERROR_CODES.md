@@ -104,7 +104,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `BAD_DECISION` | 422 | 2× | — |
 | `BAD_DOC_TYPE` | 422 | 5× | — |
 | `BAD_FEE_ACCOUNT` | 422 | 1× | — |
-| `BAD_FILE` | 400, 422 | 23× | — |
+| `BAD_FILE` | 400, 422 | 24× | — |
 | `BAD_FILE_TYPE` | 422 | 15× | — |
 | `BAD_FONT` | 422 | 3× | — |
 | `BAD_HEADERS` | 422 | 1× | — |
@@ -174,6 +174,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `CATALOGUE_TAKEN` | 409 | 1× | — |
 | `CATEGORY_INACTIVE` | 422 | 1× | — |
 | `CATEGORY_LOCKED` | 422 | 2× | — |
+| `CEO_OVERRIDE_CONFIRM` | 409 | 1× | — |
 | `CEO_ROLE_FIXED` | 409 | 2× | — |
 | `CERTIFIED_NOT_AVAILABLE` | — | 2× | — |
 | `CLASH_DETECTED` | 409 | 1× | — |
@@ -345,11 +346,12 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `INVALID_QTY` | 422 | 3× | — |
 | `INVALID_RESET_TOKEN` | 400 | 1× | — |
 | `INVALID_ROTATION` | 422 | 1× | — |
+| `INVALID_SNOOZE` | 422 | 1× | — |
 | `INVALID_SORT` | — | 2× | — |
 | `INVALID_STATE` | 422 | 1× | — |
 | `INVALID_SUBSCRIPTION` | 422 | 2× | — |
 | `INVALID_TOKEN` | 401 | 10× | — |
-| `INVALID_TRANSITION` | 409, 422 | 31× | — |
+| `INVALID_TRANSITION` | 409, 422 | 32× | — |
 | `INVALID_VALUE` | 409, 422 | 13× | — |
 | `INVITE_FAILED` | 502 | 1× | — |
 | `INVOICE_NOT_ISSUED` | 409 | 1× | — |
@@ -448,9 +450,9 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NOT_DOCUMENT` | 422 | 1× | — |
 | `NOT_DONE` | 422 | 1× | — |
 | `NOT_EDITABLE` | 400 | 1× | — |
-| `NOT_ELIGIBLE` | 403 | 3× | — |
+| `NOT_ELIGIBLE` | 403 | 4× | — |
 | `NOT_ENABLED` | 400 | 4× | — |
-| `NOT_FOUND` | 404, 422 | 870× | — |
+| `NOT_FOUND` | 404, 422 | 873× | — |
 | `NOT_GROUP_OWNER` | 403 | 1× | — |
 | `NOT_LEAF` | 422 | 1× | — |
 | `NOT_LINKED` | 422 | 1× | — |
@@ -500,7 +502,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NO_DOSSIER` | 422 | 2× | — |
 | `NO_EFFECTIVE_CODE` | 422 | 1× | — |
 | `NO_EFFECTIVE_TAX` | 422 | 1× | — |
-| `NO_EMPLOYEE` | 400, 422 | 11× | — |
+| `NO_EMPLOYEE` | 400, 422 | 12× | — |
 | `NO_ENTITY` | 422 | 1× | — |
 | `NO_ENTITY_REF` | 422 | 8× | — |
 | `NO_ENVELOPE` | 409 | 4× | — |
@@ -518,7 +520,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NO_NETWORK` | 422 | 2× | — |
 | `NO_ONE_IN_SCOPE` | 422 | 1× | — |
 | `NO_OPEN_PERIOD` | 422 | 1× | — |
-| `NO_OPEN_SHIFT` | 404 | 1× | — |
+| `NO_OPEN_SHIFT` | 404, 409 | 2× | — |
 | `NO_ORIGIN` | 422 | 1× | — |
 | `NO_OWNER` | 422 | 1× | — |
 | `NO_PARENT` | 422 | 1× | — |
@@ -634,7 +636,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `PURGE_ACK_REQUIRED` | 409 | 1× | — |
 | `PURGE_BAD_DECISION` | 422 | 1× | — |
 | `PURGE_BAD_TYPE` | 422 | 2× | — |
-| `PURGE_BLOCKED` | 409 | 2× | — |
+| `PURGE_BLOCKED` | 409 | 3× | — |
 | `PURGE_CODE_EXPIRED` | 403 | 1× | — |
 | `PURGE_CODE_INVALID` | 403 | 2× | — |
 | `PURGE_CODE_LIMIT` | 429 | 1× | — |
@@ -670,7 +672,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `QUOTE_REQUEST_NOT_FOUND` | 422 | 1× | — |
 | `QUOTE_REQUEST_OTHER_CLIENT` | 422 | 1× | — |
 | `RATE_LIMITED` | 429 | 1× | — |
-| `REASON_REQUIRED` | 422 | 11× | — |
+| `REASON_REQUIRED` | 422 | 12× | — |
 | `REAUTH_REQUIRED` | 403 | 2× | — |
 | `RECIPIENT_NOT_ALLOWED` | — | 1× | — |
 | `RECIPIENT_REJECTED` | 422 | 2× | — |
@@ -720,7 +722,6 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `SAME_PASSWORD` | 422 | 1× | — |
 | `SAME_PERSON` | 422 | 1× | — |
 | `SAME_ROLE` | 422 | 1× | — |
-| `SAME_VALIDATOR_APPROVER` | — | 1× | — |
 | `SANCTION_NOT_PENDING` | 409 | 1× | — |
 | `SANDBOX_NO_EMAIL` | 409 | 2× | — |
 | `SCANNED_PDF` | 422 | 2× | — |
@@ -732,14 +733,12 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `SCORING_UNAVAILABLE` | 502 | 1× | — |
 | `SECTION_AUTOMATIC` | 422 | 2× | — |
 | `SELF_ACCESS_CHANGE` | 403 | 1× | — |
-| `SELF_APPROVAL` | 403 | 2× | — |
-| `SELF_APPROVE` | 422 | 1× | — |
+| `SELF_APPROVAL` | — | 1× | — |
 | `SELF_DELETE` | 409 | 1× | — |
 | `SELF_GRANT_FORBIDDEN` | 403 | 1× | — |
 | `SELF_REMOVE` | 409 | 1× | — |
 | `SELF_ROLE_CHANGE` | 403 | 1× | — |
 | `SELF_SCOPE` | 409 | 1× | — |
-| `SELF_SETTLE` | 422 | 1× | — |
 | `SENDER_NOT_AUTHORIZED` | 422 | 2× | — |
 | `SEND_RATE_LIMIT` | — | 2× | — |
 | `SERVICE_PAUSED` | 424 | 1× | — |
@@ -839,6 +838,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `UNKNOWN_RATE` | 422 | 1× | — |
 | `UNKNOWN_REPORT` | 404, 422 | 4× | — |
 | `UNKNOWN_SIGN_REASON` | 422 | 2× | — |
+| `UNKNOWN_STEP` | 422 | 1× | — |
 | `UNKNOWN_STEP_REFERENCE` | 422 | 1× | — |
 | `UNKNOWN_TREASURY_ACCOUNT` | 404 | 1× | — |
 | `UNSUPPORTED_FORMAT` | 422 | 2× | — |

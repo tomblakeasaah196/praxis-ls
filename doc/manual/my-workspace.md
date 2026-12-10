@@ -55,7 +55,7 @@ and the section tabs (**Today**, **Tasks**, **Calendar** and the rest) sit at th
 |---|---|
 | **New Event** | Opens the form to book an event. See [My Workspace · Calendar](/workspace/calendar) |
 | **New Task** | Opens the form to add a task ([Add a Task](#ws-task-new)) |
-| **Awaiting Me** | What waits for your approval, up to eight rows, each with its amount, such as `702 400 XAF`. Shown only if you can open [Governance & Security · Approvals](/governance/approvals). **Open Queue** opens the queue |
+| **Awaiting Me** | What waits for your approval, up to eight rows, each with its amount, such as `702 400 XAF`. Shown if you can open [Governance & Security · Approvals](/governance/approvals), or when a request waits for you as someone's line manager. **Open Queue** opens the queue |
 | **Unread Alerts** | Your unread notifications, up to eight, with **High** or **Normal**, the title and the day. **All Notifications** opens [My Workspace · Notifications](/workspace/notifications) |
 | **The Day** | Your tasks, steps and events for today in time order. Under the title, a count such as 3 task deadlines, 1 step deadline, 2 events |
 | **Recent Activity** | What you did yourself, newest first: **Last 24 hours**, or **Latest actions** when there is nothing that recent |
@@ -97,7 +97,9 @@ On a phone, a row leaves out the event's place and the task's assignee to keep t
 1. In **Unread Alerts**, press an alert. It opens what it is about and is marked read. An alert that
    points nowhere you can open is simply marked read.
 2. In **Awaiting Me**, press a row. The approvals queue opens on that approval, with its approve and
-   reject buttons beside it.
+   reject buttons beside it. A request that waits for you as the requester's line manager carries
+   its own **Approve** and **Reject** on the row. A rejection always asks for the reason, which the
+   requester reads.
 3. When a panel holds more than eight, press the line under it, such as and 4 more, to see the rest.
 
 [Watch: an unread alert](video:ws1-your-day@01:12)
@@ -1031,6 +1033,17 @@ The table shows 25 days at a time. Press **Next** and **Previous** to move throu
 
 [Watch: your attendance](video:ws2-your-hr@01:41)
 
+### Clock Reminders {#ws-my-hr-clock-reminders}
+
+The product reminds you at the start and the end of your own day. The times are yours: the start and end set for you, in your workplace's time zone. Nothing is sent on a weekend, a holiday, a day off or a day of approved leave.
+
+1. At the start of your day, a notification arrives on every device you have signed in on. Tap it and the app opens ready to clock you in.
+2. With the app open, a window covers the screen with one button, **Clock In**. It cannot be closed: press the button.
+3. At the end of your day the same happens with **Clock Out**. If you are still working, press **Still Working**, then choose **30 minutes** or **1 hour**, and the reminder comes back later.
+4. If you forget to clock out, the system closes your shift about two hours after your day ends, at the last moment you were active, and marks it **Auto Closed**. Someone who never clocked in is not clocked out; that day stays an absence.
+
+Your clock-in shows in this table the moment you make it.
+
 ### Look at Another Period {#ws-my-hr-attendance-period}
 
 1. Open [My Workspace · My HR](/workspace/my-hr) and press **Attendance**.
@@ -1078,8 +1091,11 @@ not shown.
 4. Press **Send Request**. **Leave request sent to HR.** shows, and the request is under **My Requests**
    as **Requested**. HR is told.
 
-Weekends and public holidays inside the dates are not counted. When a type of leave needs a document, the
-form says **This leave needs a document. HR will ask you for it.**
+Weekends and public holidays inside the dates are not counted. When a type of leave needs a document,
+such as a medical certificate for maternity leave, the form adds **Supporting Document**. Press
+**Attach the document** and pick a PDF or a photograph of it, up to 15 MB. You see it before you send,
+and **Send Request** waits until one is attached. The document is filed on your own record. Sick leave
+needs no document.
 
 [Watch: requesting leave, and a request that overlaps](video:ws2-your-hr@02:21)
 

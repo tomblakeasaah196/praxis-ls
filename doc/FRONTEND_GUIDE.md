@@ -341,7 +341,8 @@ return `{ rows | data, error, loading, reload }`.
 | Date input                       | `<DateField>`                                                                             | **Never `<Input type="date">`.** Reads and writes dd/mm/yyyy whatever the OS locale is; stores ISO. Takes `min`/`max`/`required` and an RHF `{...field}` spread (§3.12). |
 | Date **and time** input           | `<DateTimeField>`                                                                         | **Never `<Input type="datetime-local">`** — it renders its date part in the OS locale too. dd/mm/yyyy HH:mm, 24-hour; stores `YYYY-MM-DDTHH:mm` (§3.12). |
 | Choose one                       | `<NativeSelect>` (default) · `<Select>` (rich options) · `<SearchSelect>` (server-backed) · `<EntityPicker>` (server-searched corporate entities, ACTIVE-only) |                                                                                                                            |
-| Toggle                           | `<Checkbox>` / `<RadioGroup>`                                                             |                                                                                                                                                                 |
+| Tick / pick one                  | `<Checkbox>` / `<RadioGroup>`                                                             |                                                                                                                                                                 |
+| On/off switch                    | `<Switch>` (`components/ui/switch`) · `<Toggle>` for a labelled settings row              | **Never a hand-rolled `role="switch"`.** The knob is a child of the track, so it cannot be drawn outside it. Takes `checked`, `onChange(next)`, `label`, `busy`, `disabled`. `no-hand-rolled-switch` fails the lint. |
 | View switch                      | `<Segmented>` (2–5 fixed) · `<Chips>` (wrapping filters)                                  |                                                                                                                                                                 |
 | Tabs                             | `<Tabs>` / `<TabList>`                                                                    | Real `tablist`/`tab` semantics + arrow keys.                                                                                                                    |
 | Sections of one record           | `<SectionTabs>`                                                                           | A `<nav>` of buttons bound to `?tab=` — the 360 strip. One scrollable row on a phone; `sticky` to pin it. §3.16.                                                |
@@ -367,6 +368,16 @@ return `{ rows | data, error, loading, reload }`.
 | Column control                   | `<ColumnsMenu>` + `useColumnVisibility`                                                   | Persists the HIDDEN set, per screen (§7.2).                                                                                                                     |
 | Row actions                      | `<RowActions>`                                                                            | Also what bounds the row-action button to the row height (§7.1).                                                                                                |
 | A map of places                  | `<GeoMap>`                                                                                | `components/geo-map/geo-map`. Street tiles through our own signed `/api/map-tiles` route (the provider key never reaches a browser), zoom and pinch, geofence circles, pins grouped when close, token colours. Lazy: Leaflet is never in the main bundle. Hand it plain pins and fences; it fetches nothing. |
+
+**One switch.** `<Switch>` is a `<button role="switch" aria-checked>`: Space and Enter, a focus ring,
+a `busy` state that blocks a second press while a request is in flight, `bg-primary` for on, `motion-safe:`
+transitions. Always give it a name: `label`, or `aria-labelledby` pointing at visible text. For a row with a label
+and a hint use `<Toggle label hint checked onChange>` from `components/settings/controls`, which wires the name
+and the description for you. The `praxis/no-hand-rolled-switch` ESLint rule is an **error** in all three
+frontends and flags `role="switch"`, a `rounded-full` + `transition-transform` + `translate-x-N` knob, and the
+`peer-checked:` checkbox recipe; `public-web/` and `platform-console/` carry their own copy of the primitive at
+`components/ui/switch.tsx` (they cannot import from `client/`), and that file is the one path the rule allows.
+The escape hatch is `eslint-disable-next-line praxis/no-hand-rolled-switch` with a written reason.
 
 **See them all:** `npm run workbench` in `client/` opens the Ladle workbench —
 every primitive, every state, light and dark, with an a11y panel.
@@ -1810,6 +1821,7 @@ in English (`"The record": "Le dossier"`), not a dossier.
 - [ ] No raw UUIDs, ISO dates, dotted event keys or SCREAMING_ENUMs on screen (§5).
 - [ ] No raw `<table>` / `<input>` / `<textarea>` / `role="menu"` — use the primitives (§3.5).
 - [ ] No `window.confirm` / `alert` / `prompt` — `useConfirm()`, `usePrompt()`, `<Callout>` or `useToast()` (§3.10).
+- [ ] An on/off control is `<Switch>` (or `<Toggle>` for a labelled row), never a hand-drawn `role="switch"` or a restyled checkbox (§3.5).
 - [ ] No `<Input type="date">` or `type="datetime-local"` — `<DateField>` / `<DateTimeField>`; no locale-less `toLocaleDateString()`; no ISO date on a document or export (§3.12).
 - [ ] New shared component? Add a story, a usage example, a best-practices note and a test.
 - [ ] Row actions go in `<RowActions>` — that is what keeps the row at its density height (§7.1).

@@ -136,6 +136,13 @@ module.exports = {
     const fingerprint = d.length >= 8 && d.length <= 200 ? d : null;
     res.json({ data: await clockDb(req, (c) => service.me(c, { actor: actor(req), fingerprint })) });
   }),
+  // "Still Working" (TIM-02). The caller's own open shift, in LIVE like the clock.
+  snoozeReminder: asyncHandler(async (req, res) =>
+    res.json({ data: await clockDb(req, (c) => service.snoozeReminder(c, { minutes: req.body.minutes, actor: actor(req) })) })),
+  // The company-wide switch for lateness and absence charges.
+  charges: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.charges(c)) })),
+  setCharges: asyncHandler(async (req, res) =>
+    res.json({ data: await req.tenantDb((c) => service.setCharges(c, { enabled: req.body.enabled, actor: actor(req) })) })),
   undoClockOut: asyncHandler(async (req, res) =>
     res.json({ data: await clockDb(req, (c) => service.undoClockOut(c, { actor: actor(req) })) })),
   reopen: asyncHandler(async (req, res) =>

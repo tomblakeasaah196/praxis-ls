@@ -63,13 +63,15 @@ async function describeEntity(client, entityRef) {
 }
 
 /** Notify the approvers for a freshly-opened step. `excludeUserId` drops the
- *  person who just triggered/advanced it (no "approve your own action" noise). */
-async function onTaskOpened(client, { entityRef, roleId, amountXaf = null, excludeUserId = null }) {
+ *  person who just triggered/advanced it (no "approve your own action" noise).
+ *  `userId` is a step assigned to one person (a line manager, WF-01): only they
+ *  are told. */
+async function onTaskOpened(client, { entityRef, roleId, userId = null, amountXaf = null, excludeUserId = null }) {
   try {
-    if (!roleId) return 0;
+    if (!roleId && !userId) return 0;
     const repo = require("../../modules/notification/notification.repo");
     const service = require("../../modules/notification/notification.service");
-    const recipients = await repo.roleRecipients(client, roleId);
+    const recipients = userId ? [userId] : await repo.roleRecipients(client, roleId);
     const amt = fmtAmount(amountXaf);
     const described = await describeEntity(client, entityRef);
     // The record by its reference and name ("Quotation QT-2026-0042, Acme"), and
@@ -81,10 +83,10 @@ async function onTaskOpened(client, { entityRef, roleId, amountXaf = null, exclu
       ? `${described} It is awaiting your approval.`
       : `${what} is awaiting your approval${amt ? `: ${amt}` : ""}.`;
     let sent = 0;
-    for (const userId of recipients) {
-      if (excludeUserId && userId === excludeUserId) continue;
+    for (const recipient of recipients) {
+      if (excludeUserId && recipient === excludeUserId) continue;
       await service.notify(client, {
-        userId,
+        userId: recipient,
         eventTypeKey: "approval.pending",
         title: "Approval needed",
         body,
@@ -101,8 +103,9 @@ async function onTaskOpened(client, { entityRef, roleId, amountXaf = null, exclu
   }
 }
 
-/** Notify the original requester of the final decision. */
-async function onOutcome(client, { entityRef, approved, actorUserId = null }) {
+/** Notify the original requester of the final decision, with the reason when
+ *  it was rejected (a rejection always carries one since 15130). */
+async function onOutcome(client, { entityRef, approved, actorUserId = null, note = null }) {
   try {
     const repo = require("../../modules/notification/notification.repo");
     const service = require("../../modules/notification/notification.service");
@@ -114,7 +117,9 @@ async function onOutcome(client, { entityRef, approved, actorUserId = null }) {
       userId: requester,
       eventTypeKey: approved ? "approval.approved" : "approval.rejected",
       title: approved ? "Approved" : "Not approved",
-      body: `Your ${what} was ${approved ? "approved" : "rejected"}.`,
+      body: approved || !note
+        ? `Your ${what} was ${approved ? "approved" : "rejected"}.`
+        : `Your ${what} was rejected. Reason: ${String(note).trim()}`,
       entityRef,
       category: "approvals",
       priority: approved ? "NORMAL" : "HIGH",
