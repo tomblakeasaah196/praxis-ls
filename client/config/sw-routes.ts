@@ -40,3 +40,13 @@ export const isOwnFont = ({ request, sameOrigin }: RouteMatch): boolean =>
  *  tiles for a day. Inline on purpose: workbox serialises this function. */
 export const isOwnImage = ({ request, sameOrigin }: RouteMatch): boolean =>
   sameOrigin && request.destination === "image" && !String(request.url || "").includes("/api/map-tiles/");
+
+/**
+ * A script or stylesheet of the app's own build (`/assets/…`, content-hashed).
+ * Only the start-up ones are precached (config/precache.ts); the rest are kept
+ * the first time a screen opens, and by the background warm (public/sw-warm.js).
+ */
+export const isOwnAsset = ({ request, sameOrigin }: RouteMatch): boolean =>
+  sameOrigin &&
+  (request.destination === "script" || request.destination === "style") &&
+  /\/assets\/[^/]+\.(?:js|css)(?:$|\?)/.test(new URL(request.url).pathname);

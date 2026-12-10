@@ -31,6 +31,9 @@ router.post("/history/:id/disown", validator.disown, controller.disown);
 
 // /seals before /:kind, so the seal board is not read as a mark kind.
 router.get("/seals", requirePermission(SETTINGS, "edit"), controller.seals);
+// The preview first: "/seals/:entityId/preview" would otherwise never be
+// ambiguous, but keeping the longer path above the shorter reads as intended.
+router.post("/seals/:entityId/preview", requirePermission(SETTINGS, "edit"), singleFile("file"), validator.previewSeal, controller.previewSeal);
 router.post("/seals/:entityId", requirePermission(SETTINGS, "edit"), singleFile("file"), validator.setSeal, controller.setSeal);
 router.put("/seals/:entityId/holders", requirePermission(SETTINGS, "edit"), validator.setHolders, controller.setHolders);
 

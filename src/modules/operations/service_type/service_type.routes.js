@@ -1,6 +1,6 @@
 /**
- * Service taxonomy (MOD-29 — see service_type.events.js for why it rides the
- * dossier's module key). Feature-gated on `operations`.
+ * Service taxonomy (MOD-79 "Master Data: Service Types", USR-02; the Website
+ * tab stays MOD-29, see service_type.events.js). Feature-gated on `operations`.
  *
  * Hand-rolled rather than makeRouter() so DELETE maps to the service's archive
  * (deactivate) rather than the kit's soft-delete: `dossier.service_type_id` is a
@@ -21,7 +21,7 @@ const dossier360 = require("./service_type_360.service");
 // from the /360 payload on purpose — see service_type_commercial.repo.js.
 const commercial = require("./service_type_commercial.service");
 const { sendPaged } = require("../../../shared/http/paged");
-const { MODULE } = require("./service_type.events");
+const { MODULE, WEBSITE } = require("./service_type.events");
 // The shipment/service-detail form lives on the service type, so its routes
 // hang off this router rather than claiming a second basePath — `/service-types
 // /:id/field-sets` reads as what it is, and the module loader mounts one router
@@ -46,13 +46,13 @@ router.use(authMiddleware);
 
 // The dictionary form, the Control Tower filter and the file forms pick a
 // service from this list; see middleware/pick-list.js. The 360 and the
-// template, field and pricing reads below stay MOD-29.
+// template, field and pricing reads below are MOD-79.
 router.get("/", pickList("service-types"), controller.list);
 router.post("/", requirePermission(MODULE, "create"), validator.create, controller.create);
 router.get("/:id", requirePermission(MODULE, "view"), controller.get);
 // The 360° rollup: dossiers/templates/dictionary/margin sims/money — money keys
 // arrive nulled for callers without finance visibility (MOD-09 read), same rule
-// the party masters use. Gated MOD-29 view like the base record.
+// the party masters use. Gated MOD-79 view like the base record.
 router.get(
   "/:id/360",
   requirePermission(MODULE, "view"),
@@ -74,7 +74,7 @@ router.get(
  * look at. The tab fetches its summary when it opens and a block's rows when
  * the sub-tab holding it opens.
  *
- * Gated MOD-29 `view` at the door, like every other route on this router —
+ * Gated MOD-79 `view` at the door, like every other route on this router —
  * that is the grant to READ A SERVICE TYPE. Which money a caller then sees is
  * a second question with eleven answers, resolved by `commercial.access` from
  * the module that owns each block. The route refuses a block the caller may
@@ -269,7 +269,7 @@ router.put(
 /* ── Service-type web profile (PR1 — guide §4.5) ────────────────────────── */
 //
 // The "Website" tab on the service-type dossier. Mounted on THIS router
-// because (a) it is the same MOD-29 permission, (b) the URL shape
+// because (a) it is the website's permission (MOD-29, WEBSITE), (b) the URL shape
 // `/service-types/:id/web…` reads as what it is, and (c) the module
 // loader mounts one router per basePath — the same arrangement
 // `service_type_field` uses ("the form lives on the service type, so its
@@ -310,7 +310,7 @@ const {
 // a service type's public face governs how it is grouped.
 router.get(
   "/web/groups",
-  requirePermission(MODULE, "view"),
+  requirePermission(WEBSITE, "view"),
   asyncHandler(async (req, res) => {
     const data = await req.tenantDb((c) => webService.listGroups(c));
     res.json({ data });
@@ -318,7 +318,7 @@ router.get(
 );
 router.post(
   "/web/groups",
-  requirePermission(MODULE, "edit"),
+  requirePermission(WEBSITE, "edit"),
   validateCreateGroup,
   asyncHandler(async (req, res) => {
     const data = await req.tenantDb((c) => webService.createGroup(c, {
@@ -329,7 +329,7 @@ router.post(
 );
 router.patch(
   "/web/groups/:groupId",
-  requirePermission(MODULE, "edit"),
+  requirePermission(WEBSITE, "edit"),
   validateUpdateGroup,
   asyncHandler(async (req, res) => {
     const data = await req.tenantDb((c) => webService.updateGroup(c, {
@@ -343,7 +343,7 @@ router.patch(
 // operator learns it here instead of on the live page.
 router.delete(
   "/web/groups/:groupId",
-  requirePermission(MODULE, "edit"),
+  requirePermission(WEBSITE, "edit"),
   validateWebAction,
   asyncHandler(async (req, res) => {
     const data = await req.tenantDb((c) => webService.deleteGroup(c, {
@@ -358,7 +358,7 @@ router.delete(
 // Literal path, registered before `/:id/web` for the reason given above.
 router.get(
   "/web/routing",
-  requirePermission(MODULE, "view"),
+  requirePermission(WEBSITE, "view"),
   asyncHandler(async (req, res) => {
     const data = await req.tenantDb((c) => webService.genericRules(c));
     res.json({ data });
@@ -366,7 +366,7 @@ router.get(
 );
 router.put(
   "/web/routing",
-  requirePermission(MODULE, "edit"),
+  requirePermission(WEBSITE, "edit"),
   validateReplaceRouting,
   asyncHandler(async (req, res) => {
     const data = await req.tenantDb((c) => webService.replaceRules(c, {
@@ -380,7 +380,7 @@ router.put(
 // creation. The tab never branches on a 404 (guide §3.1, §4.5 GET row).
 router.get(
   "/:id/web",
-  requirePermission(MODULE, "view"),
+  requirePermission(WEBSITE, "view"),
   asyncHandler(async (req, res) => {
     const data = await req.tenantDb((c) => webService.getTab(c, req.params.id));
     res.json({ data });
@@ -391,7 +391,7 @@ router.get(
 // Slug + media writes are 422 LOCKED while published.
 router.put(
   "/:id/web",
-  requirePermission(MODULE, "edit"),
+  requirePermission(WEBSITE, "edit"),
   validateUpsertProfile,
   asyncHandler(async (req, res) => {
     const data = await req.tenantDb((c) => webService.upsertProfile(c, {
@@ -406,7 +406,7 @@ router.put(
 // refuses on a missing grant or an exhausted one.
 router.post(
   "/:id/web/ai-copy",
-  requirePermission(MODULE, "edit"),
+  requirePermission(WEBSITE, "edit"),
   validateAiCopy,
   asyncHandler(async (req, res) => {
     const data = await req.tenantDb((c) => webService.draftCopy(c, {
@@ -421,7 +421,7 @@ router.post(
 // Publish — the §4.2 gate, atomically. Each missing item is named in 422.
 router.post(
   "/:id/web/publish",
-  requirePermission(MODULE, "edit"),
+  requirePermission(WEBSITE, "edit"),
   validateWebAction,
   asyncHandler(async (req, res) => {
     const data = await req.tenantDb((c) => webService.publish(c, {
@@ -433,7 +433,7 @@ router.post(
 // Unpublish — always available, keeps content.
 router.post(
   "/:id/web/unpublish",
-  requirePermission(MODULE, "edit"),
+  requirePermission(WEBSITE, "edit"),
   validateWebAction,
   asyncHandler(async (req, res) => {
     const data = await req.tenantDb((c) => webService.unpublish(c, {
@@ -446,7 +446,7 @@ router.post(
 // the old vault row and clears its public scope.
 router.post(
   "/:id/web/media",
-  requirePermission(MODULE, "edit"),
+  requirePermission(WEBSITE, "edit"),
   validateReplaceMedia,
   asyncHandler(async (req, res) => {
     const data = await req.tenantDb((c) => webService.uploadMedia(c, {
@@ -464,7 +464,7 @@ router.post(
 // row and clears its public scope.
 router.delete(
   "/:id/web/media/:docId",
-  requirePermission(MODULE, "edit"),
+  requirePermission(WEBSITE, "edit"),
   asyncHandler(async (req, res) => {
     const data = await req.tenantDb((c) => webService.removeMedia(c, {
       serviceTypeId: req.params.id, documentId: req.params.docId, actor: req.user || {},
@@ -476,7 +476,7 @@ router.delete(
 // precedent: one PUT with the whole ordered list.
 router.put(
   "/:id/web/faq",
-  requirePermission(MODULE, "edit"),
+  requirePermission(WEBSITE, "edit"),
   validateReplaceFaq,
   asyncHandler(async (req, res) => {
     const data = await req.tenantDb((c) => webService.replaceFaq(c, {
@@ -488,7 +488,7 @@ router.put(
 // Related set-replace — a metadata tweak, stays live while published.
 router.put(
   "/:id/web/related",
-  requirePermission(MODULE, "edit"),
+  requirePermission(WEBSITE, "edit"),
   validateReplaceRelated,
   asyncHandler(async (req, res) => {
     const data = await req.tenantDb((c) => webService.replaceRelated(c, {
@@ -505,7 +505,7 @@ router.put(
 // lands, not what the public page shows.
 router.put(
   "/:id/web/members",
-  requirePermission(MODULE, "edit"),
+  requirePermission(WEBSITE, "edit"),
   validateReplaceMembers,
   asyncHandler(async (req, res) => {
     const data = await req.tenantDb((c) => webService.replaceMembers(c, {
@@ -518,7 +518,7 @@ router.put(
 );
 router.put(
   "/:id/web/routing",
-  requirePermission(MODULE, "edit"),
+  requirePermission(WEBSITE, "edit"),
   validateReplaceRouting,
   asyncHandler(async (req, res) => {
     const data = await req.tenantDb((c) => webService.replaceRules(c, {

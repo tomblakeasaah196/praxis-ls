@@ -1583,11 +1583,14 @@ people then see it under **Seals You May Apply**, and can put it on what they si
 
 1. Open [My Workspace · My Signature](/workspace/my-signature). **Company Seals** lists each company.
 2. On the company, press **Upload Seal** (**Upload Another** when it has one), and choose a PNG, JPEG or
-   WebP picture of the seal.
-3. Press **Save Seal**, and confirm it's you ([Confirm It's You](#ws-confirm-its-you)). **The company seal
+   WebP picture of the seal. A scan on white or plain paper is best.
+3. Look at the two pictures under it. **As Uploaded** is your file; **Will Be Saved As** is what Praxis
+   keeps, with a plain background taken away so the seal prints on the document without a box around it.
+   The colours of the seal stay exactly as scanned. A seal already saved is never changed.
+4. Press **Save Seal**, and confirm it's you ([Confirm It's You](#ws-confirm-its-you)). **The company seal
    is saved.** shows.
-4. Under **Who May Apply It**, tick the people who may apply this seal, and untick the others.
-5. Press **Save Holders**. **Who may apply the seal is saved.** shows.
+5. Under **Who May Apply It**, tick the people who may apply this seal, and untick the others.
+6. Press **Save Holders**. **Who may apply the seal is saved.** shows.
 
 ### Choose Which Documents Carry the Seal {#ws-seal-rules needs="MOD-70 edit"}
 
@@ -1616,6 +1619,8 @@ seal and has not been given it is told so before anything is signed.
 | There is nothing to remove. | The mark was removed already, perhaps in another window. | Nothing. |
 | No companies yet. | No company is set up in Praxis. | Ask your administrator. |
 | No seal yet. | The company has no seal yet. | Upload one. |
+| The background is not one plain colour, so it will be kept. Scan the stamp on white paper to print it without one. | The seal was photographed on a busy or uneven background, so Praxis keeps the picture as it is. | Scan the stamp on white paper and choose that file instead. |
+| We could not find a seal in that image. Scan the stamp on plain paper. | The picture is blank, or the seal is too faint to find. | Scan the stamp again, pressed firmly, on plain paper. |
 
 #### Related
 

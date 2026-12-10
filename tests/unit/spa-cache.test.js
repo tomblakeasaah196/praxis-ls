@@ -62,7 +62,13 @@ describe("setSpaCacheHeaders", () => {
     },
   );
 
-  it("names exactly the three files that decide the build", () => {
-    expect([...REVALIDATE_ALWAYS].sort()).toEqual(["index.html", "push-handler.js", "sw.js"]);
+  it("names exactly the files that decide the build", () => {
+    expect([...REVALIDATE_ALWAYS].sort()).toEqual([
+      "asset-list.json",
+      "index.html",
+      "push-handler.js",
+      "sw-warm.js",
+      "sw.js",
+    ]);
   });
 });

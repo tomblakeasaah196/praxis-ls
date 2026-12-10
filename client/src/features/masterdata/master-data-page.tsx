@@ -39,9 +39,8 @@ const TABS = hubTabs("/master", {
   "financial-dictionary": FinancialDictionaryPage,
   "tax-jurisdictions": TaxJurisdictionsPage,
   // Service types — the taxonomy IS master data (0310_operations.sql:7,
-  // "services as DATA, not code"). Backend module stays under operations and
-  // rides MOD-29 with the dossier (see service_type.events.js for why
-  // re-keying would 403 non-CEO users); this hub tab is a pure UI regrouping.
+  // "services as DATA, not code"). Backend module stays under operations; its
+  // permission is MOD-79 "Master Data: Service Types" (USR-02).
   "service-types": ServiceTypesPage,
 });
 

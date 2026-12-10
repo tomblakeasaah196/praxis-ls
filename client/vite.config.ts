@@ -2,7 +2,9 @@ import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import { VitePWA } from "vite-plugin-pwa";
 import path from "node:path";
-import { isOwnFont, isOwnImage } from "./config/sw-routes";
+import fs from "node:fs";
+import { isOwnAsset, isOwnFont, isOwnImage } from "./config/sw-routes";
+import { splitPrecache, type ManifestEntry } from "./config/precache";
 import {
   sharedAlias,
   SHARED_COMMONJS_INCLUDE,
@@ -170,6 +172,20 @@ export default defineConfig({
         // and it would have been paid on the metered mobile connections this
         // PWA is built for.
         globPatterns: ["**/*.{js,css,html,svg}"],
+        // APP-01: of everything the glob finds, only the start-up files are
+        // precached, so a new build parks (and the banner shows) once THEY are
+        // down, not once all 258 files are. The rest go to asset-list.json for
+        // the background warm (public/sw-warm.js). See config/precache.ts.
+        // Runs after Vite has written dist/index.html, which names them.
+        manifestTransforms: [
+          async (entries: ManifestEntry[]) => {
+            const dist = path.resolve(__dirname, "dist");
+            const html = fs.readFileSync(path.join(dist, "index.html"), "utf8");
+            const { precache, later } = splitPrecache(entries, html);
+            fs.writeFileSync(path.join(dist, "asset-list.json"), JSON.stringify(later));
+            return { manifest: precache, warnings: [] };
+          },
+        ],
         // The entry chunk carries the whole en/fr string dictionary, and on
         // 09/12/2026 it crossed Workbox's 2 MiB default by 678 bytes. Past the
         // limit the plugin does not quietly skip the file: it fails the build,
@@ -185,6 +201,18 @@ export default defineConfig({
         // One year, 60 entries: comfortably more than the library, and the
         // hashed filenames make staleness impossible.
         runtimeCaching: [
+          {
+            // APP-01: the app's own scripts and stylesheets that are not
+            // precached. Content-hashed, so a cached copy is never stale.
+            // No expiration plugin: public/sw-warm.js keeps this cache to the
+            // current build and the one before it.
+            urlPattern: isOwnAsset,
+            handler: "CacheFirst",
+            options: {
+              cacheName: "praxis-assets",
+              cacheableResponse: { statuses: [200] },
+            },
+          },
           {
             // Our own files only: see config/sw-routes.ts for the night this
             // matched every site's fonts and images and refused them all.
@@ -220,7 +248,7 @@ export default defineConfig({
         // Add web-push display handlers (push + notificationclick) to the
         // generated SW without switching to a fully custom injectManifest SW.
         // push-handler.js lives in client/public/ so it's served at the root.
-        importScripts: ["/push-handler.js"],
+        importScripts: ["/push-handler.js", "/sw-warm.js"],
       },
     }),
   ],

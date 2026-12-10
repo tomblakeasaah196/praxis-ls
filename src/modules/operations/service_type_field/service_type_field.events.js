@@ -2,10 +2,9 @@
 /**
  * Shipment-detail field sets — the form a service type asks for.
  *
- * MODULE KEY: rides **MOD-29**, like `service_type` and `geo_place`, and for the
- * same reason spelled out there: a module_key absent from
- * `platform.feature_catalogue` has grants for nobody, and "you can manage
- * operation files, you can manage the details they capture" is a coherent rule.
+ * MODULE KEY: **MOD-79** (Master Data: Service Types), like `service_type`
+ * itself since USR-02 (10/12/2026): the form a service type asks for is part
+ * of the service type, and changing it changes every new file of that type.
  *
  * Publishing is audited separately from editing a draft. Editing a draft
  * changes nothing anybody sees; publishing changes the form every new file of
@@ -13,7 +12,7 @@
  * in an audit trail six months later.
  */
 module.exports = {
-  MODULE: "MOD-29",
+  MODULE: "MOD-79",
   SET_CREATED: "service_type_field_set.created",
   SET_PUBLISHED: "service_type_field_set.published",
   SET_UPDATED: "service_type_field_set.updated",
