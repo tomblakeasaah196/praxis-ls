@@ -456,7 +456,26 @@ const NOUN_ARTICLE: Record<string, string> = {
   tax_code: "a tax code",
   tax_jurisdiction: "a tax jurisdiction",
   expense_rate: "an expense rate",
+  // The vault's own tables read as what a person calls them: a document, not
+  // "a document vault" (Audit Log review, 10/12/2026).
+  document: "a document",
+  document_vault: "a document",
+  document_signature: "a signature",
+  signature_request: "a signature request",
+  compliance_flag: "a compliance flag",
+  client_document: "a client document",
+  supplier_document: "a supplier document",
+  approval: "an approval",
+  workflow: "an approval chain",
 };
+
+/** "document_vault" → "Document", for a Record column with no record name: the noun without its article. */
+export function recordNounEn(type: string | null | undefined): string | null {
+  const n = type ? NOUN_ARTICLE[type.toLowerCase()] : null;
+  if (!n) return null;
+  const bare = n.replace(/^(an?|the) /, "");
+  return bare.charAt(0).toUpperCase() + bare.slice(1);
+}
 
 /**
  * Extract the entity type from `entity_ref` (e.g. "sales_order:UUID" → "sales_order").

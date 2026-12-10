@@ -13,7 +13,7 @@
  * Nothing here returns the raw action key. An action neither table knows
  * still reads as words, with the key's last segment spelled out.
  */
-import { humanize } from "@/lib/audit-humanize";
+import { humanize, recordNounEn } from "@/lib/audit-humanize";
 import type { AuditFeedRow } from "@/features/dashboard/use-my-audit-feed";
 
 type Row = {
@@ -270,6 +270,21 @@ export function auditRecordNoun(entityRef: string | null | undefined, lang: stri
     const n = NOUN_FR[t];
     return n ? n.replace(/^une? /, "").replace(/^./, (c) => c.toUpperCase()) : null;
   }
+  const known = recordNounEn(t);
+  if (known) return known;
   const spelled = t.replace(/_/g, " ");
   return spelled.charAt(0).toUpperCase() + spelled.slice(1);
+}
+
+/**
+ * The Who column. A row with no person behind it (a nightly job, an automatic
+ * step) is the system's own and says so; "Someone" is kept for a person whose
+ * name the reader is not shown. The screen translates the two words; a name is shown as it is.
+ */
+export function auditWho(row: {
+  actor_user_id?: string | null;
+  actor_name?: string | null;
+  actor_name_snapshot?: string | null;
+}): string {
+  return row.actor_name || row.actor_name_snapshot || (row.actor_user_id ? "Someone" : "System");
 }

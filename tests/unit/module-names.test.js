@@ -103,8 +103,8 @@ describe("Smart Comms: one switch per tab", () => {
     expect(routeKey("/comms/calls/:callId")).toBe("MOD-64V");
   });
 
-  it("leaves MOD-64 to the Vault, where it still gates documents and signatures", () => {
-    expect(moduleText("MOD-64").name).toBe("Vault & Compliance: Documents & Signatures");
+  it("leaves MOD-64 to the Library, where it still gates documents and signatures", () => {
+    expect(moduleText("MOD-64").name).toBe("Library: Documents & Signatures");
     const comms = registry.screens.filter((s) => s.route.startsWith("/comms"));
     expect(comms.some((s) => s.module_key === "MOD-64")).toBe(false);
   });
