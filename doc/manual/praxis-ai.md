@@ -198,8 +198,16 @@ makes the change itself: it fills in a card for you to check, and nothing is sav
    ![A change waiting to be confirmed](shot:ai-confirm)
 3. Check every value. Change any that are wrong, and fill in any it could not: the card counts the
    required fields left, and says **Ready** when there are none. A date reads day first, as everywhere
-   in Praxis.
+   in Praxis. A choice from a list is a dropdown, with the one Praxis picked already selected. To
+   pick a person, a client or another record, type a few letters of its name and choose it.
+   When you leave a field, the card checks it. A value that will not be accepted is marked in red
+   under its field, the card says **Fix the marked fields**, and **Confirm** stays off until it is
+   right. If Praxis filled in a value that will not be accepted, the card marks it as soon as it opens.
 4. Press **Confirm**. The change is saved, and the card says so.
+
+For a meeting, **Repeats** offers the same choices as the calendar. If the place is already booked
+at that time, the card says so: press **Book it anyway** to keep both, or change the time or place
+and press **Confirm** again.
 
 To leave the change unmade, do nothing: an unconfirmed card changes nothing, and stays in the
 conversation until you delete it.
@@ -217,6 +225,8 @@ Praxis prepares only a change your role may make. When it may not, it says so, a
 | Praxis AI is unavailable: the plan's AI spend limit for this month has been reached | Your company's plan allows no more Praxis AI this month | Ask your administrator |
 | Praxis AI is unavailable: your plan's limits could not be checked just now | Praxis could not check your plan | Try again in a minute; if it keeps happening, tell your administrator |
 | Praxis AI could not make this change: … | The change was refused, for the reason given | Correct the value it names, and press **Confirm** again |
+| Some values need fixing. I have marked them on the card. | A value was refused when you pressed **Confirm** | Correct the fields marked in red, and press **Confirm** again |
+| … is already booked at … during this time | Another event uses that place at that time | Press **Book it anyway** to keep both, or change the time or place |
 | Your role does not allow this. Ask your administrator if you need it. | Your role does not include this change | Ask your administrator to add it to your role |
 | Could not open that conversation. | The conversation was deleted, or the link is not yours | Choose another in the list |
 | Could not prepare the Word document. | The document could not be made | Press **Download as Word** again; if it keeps failing, use **Copy** |
