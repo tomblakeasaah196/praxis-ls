@@ -12,8 +12,17 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
-import { renderScreen } from "@/test/screen-harness";
+import { apiClientMock, authContextMock, renderScreen } from "@/test/screen-harness";
 import type { OrgPerson } from "@/lib/org-chart-api";
+
+vi.mock("@/lib/api-client", async () => apiClientMock());
+vi.mock("@/app/auth/auth-context", async () => authContextMock());
+// The card's own read stays in flight: these tests are about the tooltip and the ring.
+vi.mock("@/lib/org-chart-api", async () => ({
+  ...(await vi.importActual<typeof import("@/lib/org-chart-api")>("@/lib/org-chart-api")),
+  fetchOrgPersonCard: () => new Promise(() => {}),
+}));
+
 import { OrgAvatar } from "./org-avatar";
 
 const PERSON: OrgPerson = {
@@ -76,9 +85,9 @@ describe("OrgAvatar tooltip and card", () => {
     await user.click(avatar());
     expect(await screen.findByRole("dialog", { name: "Amina Ndongo" })).toBeInTheDocument();
     await waitFor(() => expect(screen.queryByRole("tooltip")).not.toBeInTheDocument());
-    // The pointer wanders off and back over the avatar with the card still open.
-    await user.unhover(avatar());
-    await user.hover(avatar());
+    // The card is a modal dialog since 10 Dec 2026: the avatar is behind it and
+    // cannot be pointed at, so nothing can reopen the name over the card.
+    expect(screen.queryByRole("button", { name: "Amina Ndongo, Managing Director" })).not.toBeInTheDocument();
     await new Promise((r) => setTimeout(r, 450));
     expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
   });

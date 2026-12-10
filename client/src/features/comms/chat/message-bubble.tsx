@@ -41,7 +41,7 @@
  */
 import * as React from "react";
 import { cn } from "@/lib/cn";
-import { tr } from "@/lib/i18n";
+import { tr, tv } from "@/lib/i18n";
 import { DropdownMenu, DropdownItem, DropdownSeparator } from "@/components/ui/dropdown-menu";
 import { ReactionBar, ReactionChips } from "@/components/ui/emoji-picker";
 import { useConfirm } from "@/components/ui/use-confirm";
@@ -141,6 +141,7 @@ export function MessageBubble({
   onReacted,
   onInfo,
   pending,
+  onSenderOpen,
 }: {
   message: CommMessage;
   mine: boolean;
@@ -158,6 +159,8 @@ export function MessageBubble({
   onReacted?: () => void;
   /** Message Info: who has this message, and who has read it. Own messages. */
   onInfo?: (m: CommMessage) => void;
+  /** The sender's name opens their person card (a group's bubbles). */
+  onSenderOpen?: () => void;
   /**
    * A message the server has not confirmed yet: drawn from the thread's local
    * copy, with no actions, and with Retry and Delete once it has failed.
@@ -405,7 +408,18 @@ export function MessageBubble({
           )}
         >
           {!mine && !deleted && senderName && (
-            <div className="mb-0.5 text-[11px] font-semibold text-primary-ink">{senderName}</div>
+            onSenderOpen ? (
+              <button
+                type="button"
+                onClick={onSenderOpen}
+                aria-label={tv("About {{name}}", { name: senderName })}
+                className="mb-0.5 block text-left text-[11px] font-semibold text-primary-ink hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                {senderName}
+              </button>
+            ) : (
+              <div className="mb-0.5 text-[11px] font-semibold text-primary-ink">{senderName}</div>
+            )
           )}
 
           {repliedTo && !deleted && (

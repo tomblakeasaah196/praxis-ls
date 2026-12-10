@@ -105,6 +105,25 @@ A file in a message can also be saved to the Vault from its own menu.
 
 [Watch: starting a conversation](video:sc1-chat-and-calls@02:28)
 
+### Learn About a Colleague {#sc-chat-person}
+
+1. Press a colleague's picture: beside their conversation in **Chats**, at the top of your conversation
+   with them, or in a group's list of people. In a group, you can also press the name above their
+   message.
+2. Their card opens with their picture large, their job, and whether they are online now.
+   ![A colleague's card](shot:sc-chat-person)
+3. To write to them, press **Message**. Your conversation with them opens.
+
+| On the card | What it shows |
+|---|---|
+| On leave until 20/12/2026 | They are away on approved leave or a mission, and when they are back. The kind of leave is never shown |
+| **Work** | Their department, branch, **Manager**, workplace, **Local Time**, **Working Hours** and when they **Joined** |
+| **Contact** | Their work email and phones. Press one to write or call |
+| **Shared With You** | The groups you are both in, and the photos and files you have sent each other. Press one to open it |
+
+Press the manager's name to see the manager's card; **Back** returns to the first one. Everyone sees the
+same card: only work details are on it.
+
 ### Manage a Group {#sc-chat-group}
 
 Press **Conversation Options** at the top right of a conversation.
@@ -438,6 +457,20 @@ marks:
   3: button "Add to Message" | Files, records and emoji
   4: textbox "Write a message" | Your message
   5: button "Record a voice note" | A voice note
+```
+
+```shot sc-chat-person
+open: /comms
+as: brice
+device: desktop
+do:
+  - click: button "About Nadège Tchouameni"
+  - wait: button "Message"
+crop: viewport
+marks:
+  1: button "Message" | Write to them
+  2: text "Work" | Department, manager, local time
+  3: text "Contact" | Work email and phones
 ```
 
 ```shot sc-chat-menu

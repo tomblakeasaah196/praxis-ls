@@ -20,12 +20,15 @@
  * distinction is not carried by colour alone, and the tooltip and the card both
  * say "Head".
  *
- * THE CARD. Name, post, whether they are online or when they were last here,
- * their department and manager, matricule, login, and the WORK email and phone.
- * "Message" opens a direct conversation in Smart Comms (offered only to a role
- * that can open it, and only for someone with a login). "Manage" opens the
- * existing sheet, where Change Manager and Change Department live, because the
- * card is for looking and the sheet is for changing.
+ * THE CARD. Since 10 Dec 2026 it is the person card every screen opens
+ * (features/comms/person-card.tsx): the photo large, the post, presence, the
+ * department and manager, the WORK email and phones, local time, start date,
+ * leave, and what the reader shares with them in chat. The chart adds what only
+ * it knows: direct reports, matricule and whether they have a login. "Message"
+ * is the card's own (offered only to a role that can open Smart Comms, and only
+ * for someone with a login). "Manage" opens the existing sheet, where Change
+ * Manager and Change Department live, because the card is for looking and the
+ * sheet is for changing.
  *
  * ONE SURFACE AT A TIME. The tooltip and the card hang off the same button, and
  * on a phone they used to open together: a tap opens the card, focus moves, and
@@ -36,17 +39,16 @@
  * Radix hands focus back to the avatar then and that focus would reopen it.
  */
 import * as React from "react";
-import { tr, tv } from "@/lib/i18n";
+import { tr } from "@/lib/i18n";
 import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
-import { Popover, PopoverClose } from "@/components/ui/popover";
 import { Tooltip } from "@/components/ui/tooltip";
-import { lastSeenText } from "@/features/comms/presence";
+import { PersonCardDialog, type PersonTarget } from "@/features/comms/person-card";
 import { cn } from "@/lib/cn";
 import { useMediaQuery } from "@/lib/use-media-query";
 import type { OrgPerson } from "@/lib/org-chart-api";
 
-/** How long after the card closes the tooltip stays shut (Radix returns focus). */
+/** How long after the card closes the tooltip stays shut (focus returns to the avatar). */
 const TIP_QUIET_MS = 400;
 
 export type OrgAvatarProps = {
@@ -61,10 +63,6 @@ export type OrgAvatarProps = {
   directReports?: number;
   /** Search hit, drawn like the boxes' own highlight. */
   hit?: boolean;
-  /** Offer Message: the role can open Smart Comms and this person has a login. */
-  canMessage?: boolean;
-  messaging?: boolean;
-  onMessage?: () => void;
   /** Offer Manage (the existing sheet). */
   onManage?: () => void;
   className?: string;
@@ -78,156 +76,120 @@ export function OrgAvatar({
   manager,
   directReports = 0,
   hit = false,
-  canMessage = false,
-  messaging = false,
-  onMessage,
   onManage,
   className,
 }: OrgAvatarProps) {
   const label = person.job_title ? `${person.full_name}, ${person.job_title}` : person.full_name;
-  const seen = online === false ? lastSeenText(person.last_seen_at) : "";
-  const presence = online ? tr("Online now") : seen;
-  const phone = person.phone_mobile || person.phone_desk || null;
 
   // No hover (a phone or tablet): the tooltip never opens, the card is the way in.
   const noHover = useMediaQuery("(hover: none)", false);
-  const [cardOpen, setCardOpen] = React.useState(false);
+  const [card, setCard] = React.useState<PersonTarget | null>(null);
   const [tipOpen, setTipOpen] = React.useState(false);
   const tipQuietUntil = React.useRef(0);
 
-  const onCardOpenChange = (next: boolean) => {
-    setCardOpen(next);
-    if (next) setTipOpen(false);
-    else tipQuietUntil.current = Date.now() + TIP_QUIET_MS;
+  const openCard = () => {
+    setTipOpen(false);
+    setCard({
+      employeeId: person.employee_id,
+      // Everything the chart already holds, drawn at once; the read adds the rest.
+      initial: {
+        employee_id: person.employee_id,
+        user_id: person.user_id ?? null,
+        full_name: person.full_name,
+        avatar_ref: person.avatar_ref ?? null,
+        job_title: person.job_title,
+        department: department || null,
+        manager:
+          manager && person.reports_to
+            ? { employee_id: person.reports_to, user_id: null, full_name: manager }
+            : null,
+        email: person.email ?? null,
+        phone_mobile: person.phone_mobile ?? null,
+        phone_desk: person.phone_desk ?? null,
+        has_account: person.has_account,
+        presence_hidden: Boolean(person.presence_hidden),
+        last_seen_at: person.last_seen_at ?? null,
+      },
+    });
+  };
+  const closeCard = () => {
+    setCard(null);
+    tipQuietUntil.current = Date.now() + TIP_QUIET_MS;
   };
   const onTipOpenChange = (next: boolean) => {
-    if (next && (noHover || cardOpen || Date.now() < tipQuietUntil.current)) return;
+    if (next && (noHover || card || Date.now() < tipQuietUntil.current)) return;
     setTipOpen(next);
   };
 
   return (
-    <Tooltip
-      open={tipOpen && !cardOpen && !noHover}
-      onOpenChange={onTipOpenChange}
-      content={
-        <span className="block text-left">
-          <span className="block font-medium">{person.full_name}</span>
-          {person.job_title && <span className="block text-muted-foreground">{person.job_title}</span>}
-          {isHead && <span className="block text-primary-ink">{tr("Head")}</span>}
-        </span>
-      }
-    >
-      <span className={cn("inline-flex", className)}>
-        <Popover
-          label={person.full_name}
-          align="center"
-          className="w-72"
-          open={cardOpen}
-          onOpenChange={onCardOpenChange}
-          trigger={
-            <button
-              type="button"
-              aria-label={label}
+    <>
+      <Tooltip
+        open={tipOpen && !card && !noHover}
+        onOpenChange={onTipOpenChange}
+        content={
+          <span className="block text-left">
+            <span className="block font-medium">{person.full_name}</span>
+            {person.job_title && <span className="block text-muted-foreground">{person.job_title}</span>}
+            {isHead && <span className="block text-primary-ink">{tr("Head")}</span>}
+          </span>
+        }
+      >
+        <span className={cn("inline-flex", className)}>
+          <button
+            type="button"
+            aria-label={label}
+            onClick={openCard}
+            className={cn(
+              "relative rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring",
+              hit && "ring-2 ring-ring",
+            )}
+          >
+            <Avatar
+              name={person.full_name}
+              src={person.avatar_ref}
               className={cn(
-                "relative rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                hit && "ring-2 ring-ring",
+                "ring-2 ring-offset-2 ring-offset-card",
+                isHead ? "h-10 w-10 ring-primary" : "h-9 w-9 ring-brand-blue",
               )}
-            >
-              <Avatar
-                name={person.full_name}
-                src={person.avatar_ref}
+            />
+            {person.has_account && (
+              <span
+                aria-hidden
                 className={cn(
-                  "ring-2 ring-offset-2 ring-offset-card",
-                  isHead ? "h-10 w-10 ring-primary" : "h-9 w-9 ring-brand-blue",
+                  "absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full ring-2 ring-card",
+                  online ? "bg-[rgb(var(--ok))]" : "bg-[rgb(var(--ink-3))]",
                 )}
               />
-              {person.has_account && (
-                <span
-                  aria-hidden
-                  className={cn(
-                    "absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full ring-2 ring-card",
-                    online ? "bg-[rgb(var(--ok))]" : "bg-[rgb(var(--ink-3))]",
-                  )}
-                />
-              )}
-            </button>
-          }
-        >
-          <div className="space-y-3 p-3 text-left">
-            <div className="flex items-center gap-3">
-              <Avatar name={person.full_name} src={person.avatar_ref} className="h-12 w-12 text-label" />
-              <div className="min-w-0">
-                <p className="break-words text-sm font-semibold">{person.full_name}</p>
-                {person.job_title && <p className="break-words text-xs text-muted-foreground">{person.job_title}</p>}
-                {presence && (
-                  <p className="mt-0.5 flex items-center gap-1.5 text-xs text-muted-foreground">
-                    <span
-                      aria-hidden
-                      className={cn("h-2 w-2 rounded-full", online ? "bg-[rgb(var(--ok))]" : "bg-[rgb(var(--ink-3))]")}
-                    />
-                    {presence}
-                  </p>
-                )}
-              </div>
-            </div>
-
-            <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs">
-              <dt className="text-muted-foreground">{tr("Department")}</dt>
-              <dd className="break-words">{department || tr("No Department")}</dd>
-              <dt className="text-muted-foreground">{tr("Manager")}</dt>
-              <dd className="break-words">{manager || tr("No Manager")}</dd>
-              <dt className="text-muted-foreground">{tr("Direct Reports")}</dt>
-              <dd>{directReports}</dd>
-              <dt className="text-muted-foreground">{tr("Matricule")}</dt>
-              <dd>{person.staff_no || tr("Not recorded")}</dd>
-              <dt className="text-muted-foreground">{tr("Login")}</dt>
-              <dd>{person.has_account ? tr("Has a login") : tr("No login yet")}</dd>
-              {person.email && (
-                <>
-                  <dt className="text-muted-foreground">{tr("Email")}</dt>
-                  <dd className="min-w-0 break-all">
-                    <a className="text-primary-ink hover:underline" href={`mailto:${person.email}`}>
-                      {person.email}
-                    </a>
-                  </dd>
-                </>
-              )}
-              {phone && (
-                <>
-                  <dt className="text-muted-foreground">{tr("Phone")}</dt>
-                  <dd>
-                    <a className="text-primary-ink hover:underline" href={`tel:${phone.replace(/\s+/g, "")}`}>
-                      {phone}
-                    </a>
-                  </dd>
-                </>
-              )}
-            </dl>
-
-            {(canMessage || onManage) && (
-              <div className="flex flex-wrap gap-2">
-                {canMessage && onMessage && (
-                  <Button
-                    size="sm"
-                    loading={messaging}
-                    onClick={onMessage}
-                    aria-label={tv("Message {{name}}", { name: person.full_name })}
-                  >
-                    {tr("Message")}
-                  </Button>
-                )}
-                {onManage && (
-                  <PopoverClose asChild>
-                    <Button variant="outline" size="sm" onClick={onManage}>
-                      {tr("Manage")}
-                    </Button>
-                  </PopoverClose>
-                )}
-              </div>
             )}
-          </div>
-        </Popover>
-      </span>
-    </Tooltip>
+          </button>
+        </span>
+      </Tooltip>
+      <PersonCardDialog
+        target={card}
+        onClose={closeCard}
+        // The chart polls presence for everyone on it; use that, not a socket
+        // this screen may not hold.
+        online={() => online}
+        extraRows={[
+          { label: tr("Direct Reports"), value: directReports },
+          { label: tr("Matricule"), value: person.staff_no || tr("Not recorded") },
+          { label: tr("Login"), value: person.has_account ? tr("Has a login") : tr("No login yet") },
+        ]}
+        actions={
+          onManage ? (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                closeCard();
+                onManage();
+              }}
+            >
+              {tr("Manage")}
+            </Button>
+          ) : undefined
+        }
+      />
+    </>
   );
 }

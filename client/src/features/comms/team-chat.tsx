@@ -72,6 +72,7 @@ import { dial, useCall } from "./call/call-session";
 import { PinnedCallSummary } from "./call/pinned-call-summary";
 import { Composer, type QueuedSend } from "./chat/composer";
 import { MessageBubble } from "./chat/message-bubble";
+import { PersonAvatarButton, PersonCardDialog, type PersonTarget } from "./person-card";
 import { ForwardDialog } from "./chat/forward-dialog";
 import { MessageInfoDialog } from "./chat/message-info";
 import { CallLine, DayDivider, JumpToLatest } from "./chat/thread-aids";
@@ -356,6 +357,7 @@ function ChannelRow({
       ? `${senderName}: ${channelPreview(c)}`
       : offlineSince || channelPreview(c);
   return (
+    <div className="relative">
     <button
       type="button"
       onClick={onClick}
@@ -451,6 +453,18 @@ function ChannelRow({
         </span>
       </span>
     </button>
+    {/* The avatar opens the person card, WhatsApp's way. A sibling laid over
+        the row's avatar, not a child of the row: a button cannot hold one. */}
+    {isDirect && c.partner_user_id && (
+      <PersonAvatarButton
+        target={{ userId: c.partner_user_id, initial: { full_name: channelTitle(c), avatar_ref: c.partner_avatar_ref ?? null } }}
+        label={channelTitle(c)}
+        className="absolute left-2.5 top-1/2 h-10 w-10 -translate-y-1/2"
+      >
+        <span className="sr-only">{channelTitle(c)}</span>
+      </PersonAvatarButton>
+    )}
+    </div>
   );
 }
 
@@ -1097,6 +1111,8 @@ function Thread({
   }, [msgs]);
   const timeline = React.useMemo(() => buildTimeline(msgs, calls, pending), [msgs, calls, pending]);
   const [infoFor, setInfoFor] = React.useState<api.CommMessage | null>(null);
+  /** The sender whose name was tapped: their person card. */
+  const [personFor, setPersonFor] = React.useState<PersonTarget | null>(null);
   /** One card per distinct URL in this page, from the tenant's own preview cache. */
   const linkPreviews = view.links;
 
@@ -1315,11 +1331,23 @@ function Thread({
         >
           <ArrowLeftIcon width={20} height={20} />
         </button>
-        <Avatar
-          name={channelTitle(ch.data)}
-          src={ch.data?.kind === "DIRECT" ? ch.data?.partner_avatar_ref : null}
-          size="sm"
-        />
+        <PersonAvatarButton
+          target={
+            ch.data?.kind === "DIRECT" && ch.data.partner_user_id
+              ? {
+                  userId: ch.data.partner_user_id,
+                  initial: { full_name: channelTitle(ch.data), avatar_ref: ch.data.partner_avatar_ref ?? null },
+                }
+              : null
+          }
+          label={channelTitle(ch.data)}
+        >
+          <Avatar
+            name={channelTitle(ch.data)}
+            src={ch.data?.kind === "DIRECT" ? ch.data?.partner_avatar_ref : null}
+            size="sm"
+          />
+        </PersonAvatarButton>
         {/* Name, and — for a DIRECT thread — a WhatsApp-style presence line under
             it. The "· direct" kind label is gone: product jargon has no place in
             the one line a person reads to know whom they are talking to. */}
@@ -1494,6 +1522,15 @@ function Thread({
                     onReply={(message) => { if (!composerBusy.current) setReplyTo(message); }}
                     onForward={setForwarding}
                     onInfo={setInfoFor}
+                    onSenderOpen={
+                      item.message.sender_user_id && item.message.sender_user_id !== meId
+                        ? () =>
+                            setPersonFor({
+                              userId: item.message.sender_user_id as string,
+                              initial: { full_name: item.message.sender_name || names.get(item.message.sender_user_id as string) || undefined },
+                            })
+                        : undefined
+                    }
                     onChanged={() => { thread.reload(); onSent(); void refreshAround(item.message.message_id); }}
                     links={linkPreviews}
                     revealed={revealedId === item.message.message_id}
@@ -1577,6 +1614,7 @@ function Thread({
       )}
 
       <MessageInfoDialog message={infoFor} onClose={() => setInfoFor(null)} />
+      <PersonCardDialog target={personFor} onClose={() => setPersonFor(null)} />
 
       <ForwardDialog
         message={forwarding}

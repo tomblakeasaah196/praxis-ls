@@ -43,6 +43,9 @@ router.post("/config/email/test-send", setupCreate, v.emailTestSend, c.testSend)
 
 // directory + cross-channel reads
 router.get("/colleagues", view, c.colleagues);
+// The person card a tapped avatar opens (smartcomm.people.js). Same gate as the
+// directory, which already lists everyone this card can be asked about.
+router.get("/people/:userId", view, c.personCard);
 router.get("/unread", view, c.unread);
 router.get("/starred", view, c.starred);
 router.get("/search", view, c.search);

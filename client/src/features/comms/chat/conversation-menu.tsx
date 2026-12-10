@@ -30,6 +30,8 @@ import { useCan } from "@/lib/route-access";
 import { useResource, errMsg } from "@/lib/use-resource";
 import * as api from "@/lib/smartcomm-api";
 import { PeoplePicker } from "./people-picker";
+import { Avatar } from "@/components/ui/avatar";
+import { PersonAvatarButton } from "../person-card";
 
 function MoreIcon() {
   return (
@@ -166,7 +168,15 @@ function RemovePeopleDialog({
         <ul className="divide-y divide-border rounded-lg border border-border">
           {others.map((m) => (
             <li key={m.user_id} className="flex items-center gap-2 px-3 py-2 text-sm">
-              <span className="min-w-0 flex-1 truncate">{m.full_name || m.email}</span>
+              {/* The person: their avatar and name open their card. */}
+              <PersonAvatarButton
+                target={{ userId: m.user_id, initial: { full_name: m.full_name || m.email || "", avatar_ref: m.avatar_ref ?? null } }}
+                label={m.full_name || m.email || ""}
+                className="flex min-w-0 flex-1 items-center gap-2 rounded-md text-left hover:underline"
+              >
+                <Avatar name={m.full_name || m.email || ""} src={m.avatar_ref} size="sm" />
+                <span className="min-w-0 truncate">{m.full_name || m.email}</span>
+              </PersonAvatarButton>
               {/* Removing someone is Chat edit on the route, and the server also
                   requires the person who made the group. */}
               {can("edit") && (

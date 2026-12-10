@@ -27,6 +27,7 @@ const setManager = vi.fn();
 const setDepartment = vi.fn();
 const moveDepartment = vi.fn();
 const fetchOrgPresence = vi.fn();
+const fetchOrgPersonCard = vi.fn();
 vi.mock("@/lib/org-chart-api", async () => {
   const actual = await vi.importActual<typeof import("@/lib/org-chart-api")>("@/lib/org-chart-api");
   return {
@@ -36,6 +37,7 @@ vi.mock("@/lib/org-chart-api", async () => {
     setDepartment: (...a: unknown[]) => setDepartment(...a),
     moveDepartment: (...a: unknown[]) => moveDepartment(...a),
     fetchOrgPresence: (...a: unknown[]) => fetchOrgPresence(...a),
+    fetchOrgPersonCard: (...a: unknown[]) => fetchOrgPersonCard(...a),
   };
 });
 
@@ -119,6 +121,8 @@ describe("OrganisationPage", () => {
     setDepartment.mockReset().mockResolvedValue({});
     moveDepartment.mockReset().mockResolvedValue({});
     fetchOrgPresence.mockReset().mockResolvedValue({ online: {} });
+    // The card's own read stays in flight: what the chart holds is drawn at once.
+    fetchOrgPersonCard.mockReset().mockReturnValue(new Promise(() => {}));
   });
 
   it("shows employees who have no login, and who sit in no department", async () => {

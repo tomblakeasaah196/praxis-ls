@@ -7,6 +7,7 @@ const schedule = require("./smartcomm.schedule.service");
 const cfg = require("./smartcomm.config.service");
 const erp = require("./smartcomm.erp.service");
 const links = require("./smartcomm.links.service");
+const people = require("./smartcomm.people");
 const { asyncHandler, AppError } = require("../../utils/errors");
 const { readUpload } = require("../../shared/http/upload.middleware");
 const { readPermissions } = require("../../middleware/rbac");
@@ -163,6 +164,7 @@ module.exports = {
   updateQuickReply: A((c, req) => service.updateQuickReply(c, { id: req.params.id, patch: req.body, actor: actor(req) })),
   deleteQuickReply: A((c, req) => service.deleteQuickReply(c, { id: req.params.id, actor: actor(req) })),
   colleagues: A((c, req) => service.colleagues(c, req.query, actor(req))),
+  personCard: A((c, req) => people.personCard(c, { userId: req.params.userId, viewerId: actor(req).user_id || null })),
 
   // ── Media ──
   /**
