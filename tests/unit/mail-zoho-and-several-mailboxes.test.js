@@ -292,14 +292,14 @@ describe("a refused Zoho sign-in is said in plain words", () => {
   };
   // Zoho's reply to a wrong password, word for word as it reached LIVE on 10/12/2026.
   const WRONG_PASSWORD_REPLY = "3 NO [AUTHENTICATIONFAILED] Invalid credentials(Failure)";
-  const ZOHO_US = { imap_host: "imappro.zoho.com", smtp_host: "smtppro.zoho.com", email_address: "ada@example.com" };
+  const ZOHO_MAILBOX = { imap_host: "imappro.zoho.com", smtp_host: "smtppro.zoho.com", email_address: "ada@example.com" };
 
   test("Zoho's \"Invalid credentials\" says the password is wrong, and only that", () => {
     const d = errors.describeImapFailure(zohoSaid(WRONG_PASSWORD_REPLY, "AUTHENTICATIONFAILED"));
     expect(d.code).toBe("IMAP_AUTH_FAILED");
     expect(d.cause).toBeUndefined();
 
-    const r = errors.withZohoAdvice({ ok: false, stage: "imap", code: d.code, error: d.message }, ZOHO_US);
+    const r = errors.withZohoAdvice({ ok: false, stage: "imap", code: d.code, error: d.message }, ZOHO_MAILBOX);
     expect(r.error).toBe("Zoho says this password is wrong for ada@example.com. Use the password you sign in to mail.zoho.com with.");
     expect(r.cause).toBe("wrong_password");
     expect(r.provider_hint).toBe("zoho");
@@ -323,13 +323,13 @@ describe("a refused Zoho sign-in is said in plain words", () => {
   });
 
   test("a refused SMTP sign-in on Zoho, with the mailbox password, is the same wrong password", () => {
-    const r = errors.withZohoAdvice({ ok: false, code: "SMTP_AUTH_FAILED", smtp_auth: "same", error: "Sending (SMTP) was refused" }, ZOHO_US);
+    const r = errors.withZohoAdvice({ ok: false, code: "SMTP_AUTH_FAILED", smtp_auth: "same", error: "Sending (SMTP) was refused" }, ZOHO_MAILBOX);
     expect(r.cause).toBe("wrong_password");
     expect(r.error).toMatch(/^Zoho says this password is wrong for ada@example.com\./);
   });
 
   test("a refused SEPARATE sending sign-in keeps its own sentence: it is not the mailbox password", () => {
-    const r = errors.withZohoAdvice({ ok: false, code: "SMTP_AUTH_FAILED", smtp_auth: "separate", error: "Sending (SMTP) was refused: the SEPARATE sending credentials" }, ZOHO_US);
+    const r = errors.withZohoAdvice({ ok: false, code: "SMTP_AUTH_FAILED", smtp_auth: "separate", error: "Sending (SMTP) was refused: the SEPARATE sending credentials" }, ZOHO_MAILBOX);
     expect(r.error).toMatch(/SEPARATE sending credentials/);
     expect(r.cause).toBeUndefined();
   });
@@ -340,7 +340,7 @@ describe("a refused Zoho sign-in is said in plain words", () => {
       "AUTHENTICATIONFAILED",
     ));
     expect(d.cause).toBe("imap_disabled");
-    const r = errors.withZohoAdvice({ ok: false, code: d.code, error: d.message }, ZOHO_US);
+    const r = errors.withZohoAdvice({ ok: false, code: d.code, error: d.message }, ZOHO_MAILBOX);
     expect(r.error).toBe(errors.IMAP_DISABLED_MESSAGE);
     expect(r.cause).toBe("imap_disabled");
     expect(r.error).not.toMatch(/password is wrong/);
