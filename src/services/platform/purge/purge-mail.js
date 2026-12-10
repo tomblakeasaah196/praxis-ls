@@ -30,6 +30,9 @@ const CATEGORY_WORDS = {
 const TABLE_WORDS = {
   dossier: "operation files", costing: "costings", quotation: "quotations", invoice: "invoices and credit notes",
   journal_entry: "journal entries", journal_line: "journal lines", document_vault: "files",
+  client_master: "clients", supplier_master: "suppliers", lead: "leads", client_contact: "contacts",
+  supplier_contact: "supplier contacts", email_thread: "email conversations", email_message: "emails",
+  meeting: "meetings", quote_request: "quote requests",
 };
 
 /** "3 quotations, 2 invoices and credit notes, 14 more records". */
@@ -62,8 +65,64 @@ function personItems(plan) {
   return items;
 }
 
+const plural = (k, one, many) => `${k} ${k === 1 ? one : many}`;
+
+/**
+ * What happens to the emails of a party purge (PRG-07), in one sentence: the
+ * request's choice, stated in the CEO's approval email and the console.
+ */
+function mailSentence(m) {
+  if (!m || !m.threads) return "None of these records has emails linked to it.";
+  const what = `${plural(m.threads, "email conversation", "email conversations")} (${plural(m.messages, "email", "emails")}, ${plural(m.attachments, "attachment", "attachments")})`;
+  return m.choice === "unlink"
+    ? `Their emails are kept: ${what} stay in the mailbox, no longer linked to anything deleted.`
+    : `Their emails are deleted too: ${what}.`;
+}
+
+/** One line per record of a request of several: the record, then what goes with it. */
+function batchItems(plan) {
+  return (plan.items || []).map((it) => {
+    if (it.covered_by) return `${it.label}: removed with ${it.covered_by}.`;
+    return `${it.label}: ${countsText(it.plan.counts)}.`;
+  });
+}
+
+function batchApprovalRequest({ request, tenant, plan, link, consoleUrl }) {
+  const sections = [
+    { title: "What Would Be Deleted", items: batchItems(plan) },
+    { title: "Emails", items: [mailSentence(plan.mail)] },
+  ];
+  const freed = plan.numbers.filter((x) => x.outcome === "freed").map((x) => `${x.number} becomes free and is reused by the next document.`);
+  const gaps = plan.numbers.filter((x) => x.outcome === "gap").map((x) => `${x.number} stays unused; the gap is recorded.`);
+  if (freed.length || gaps.length) sections.push({ title: "Numbers", items: [...freed, ...gaps] });
+  if (plan.warnings.length) sections.push({ title: "Already With Your Client", items: plan.warnings.map((w) => w.message) });
+  return alertMail.render({
+    tone: "urgent",
+    label: "Your Approval",
+    title: `Praxis LS asks to delete ${request.root_label} for good`,
+    lead: [
+      `${request.requested_by_name} at Praxis LS has prepared the permanent deletion of these test records from your live data, with everything connected to them.`,
+      "Nothing is deleted unless you approve. All of them are deleted together or none is. Praxis keeps a sealed record of what was removed.",
+    ],
+    facts: [
+      ["Organisation", tenant.display_name || tenant.slug],
+      ["Reference", request.ref],
+      ["Asked by", `${request.requested_by_name}, Praxis LS`],
+      ["Reason", request.reason],
+      ["In total", countsText(plan.counts)],
+      ["Link valid until", `${dmy(request.approval_expires_at)} ${new Date(request.approval_expires_at).toISOString().slice(11, 16)} UTC`],
+    ],
+    sections,
+    action: { label: "Review and Approve", url: link },
+    consoleUrl,
+    event: "purge.approval_requested",
+    reason: "You get this because you are the CEO on file for this organisation in Praxis LS. If you did not ask for this, do not approve it, and reply to this email.",
+  });
+}
+
 function approvalRequest({ request, tenant, plan, link, consoleUrl }) {
   if (plan.kind === "person") return personApprovalRequest({ request, tenant, plan, link, consoleUrl });
+  if (plan.kind === "batch") return batchApprovalRequest({ request, tenant, plan, link, consoleUrl });
   const facts = [
     ["Organisation", tenant.display_name || tenant.slug],
     ["Reference", request.ref],
@@ -146,9 +205,11 @@ function receipt({ request, tenant, result, quarantineUntil, consoleUrl }) {
   const freed = result.numbers.filter((n) => n.outcome === "freed").map((n) => `${n.number} freed: the next document reuses it.`);
   const gaps = result.numbers.filter((n) => n.outcome === "gap").map((n) => `${n.number} not reused: the gap is recorded.`);
   const person = request.kind === "person";
+  const several = request.root_type === "batch" && request.plan && request.plan.kind === "batch";
   const sections = [person
     ? { title: "What Happened", items: personItems(request.plan || {}) }
-    : { title: "What Was Deleted", items: [countsText(result.counts)] }];
+    : { title: "What Was Deleted", items: several ? batchItems(request.plan) : [countsText(result.counts)] }];
+  if (several) sections.push({ title: "Emails", items: [mailSentence(request.plan.mail)] });
   if (result.journal.length) sections.push({ title: "Accounting", items: [`${result.journal.length} journal ${result.journal.length === 1 ? "entry" : "entries"} removed.`] });
   if (freed.length || gaps.length) sections.push({ title: "Numbers", items: [...freed, ...gaps] });
   return alertMail.render({
@@ -158,7 +219,9 @@ function receipt({ request, tenant, result, quarantineUntil, consoleUrl }) {
     lead: [
       person
         ? `On your approval, Praxis LS removed ${request.root_label.replace(/^Person /, "")} from your live data, with the handover you approved.`
-        : `On your approval, Praxis LS deleted ${request.root_label} and everything it held from your live data.`,
+        : several
+          ? `On your approval, Praxis LS deleted ${request.root_label} and everything connected to them from your live data.`
+          : `On your approval, Praxis LS deleted ${request.root_label} and everything it held from your live data.`,
       quarantineUntil
         ? `Its files are kept, sealed, until ${dmy(quarantineUntil)}, then destroyed. The record of what was removed is kept for good.`
         : "The record of what was removed is kept for good.",
@@ -178,4 +241,4 @@ function receipt({ request, tenant, result, quarantineUntil, consoleUrl }) {
   });
 }
 
-module.exports = { approvalRequest, code, receipt, countsText };
+module.exports = { approvalRequest, code, receipt, countsText, mailSentence, batchItems };

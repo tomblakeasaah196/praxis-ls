@@ -186,6 +186,128 @@ const TYPES = {
     },
   },
 
+  /**
+   * Test parties (PRG-07). A party purge takes everything that hangs off the
+   * party: its contacts, aliases, domains and portal access (the walk and
+   * LOOSE in plan.js), its Library documents, and its leads, quotations,
+   * operation files, meetings and quote requests with what hangs off each.
+   * `party` switches plan.js to the party rules: the links in PARTY_OWNED go
+   * with it, and posted accounting, an issued invoice or a payment refuses it.
+   */
+  client: {
+    party: true,
+    table: "client_master",
+    pk: "client_id",
+    label: "Client",
+    describe: (r) => ({ number: partyName(r), status: r.is_active === false ? "INACTIVE" : null, date: r.created_at }),
+    async find(c, q) {
+      const params = [];
+      const where = ["cm.merged_into_id IS NULL"];
+      if (q.text) {
+        params.push(`%${q.text}%`);
+        where.push(`(cm.legal_name ILIKE $1 OR cm.name ILIKE $1 OR cm.trading_name ILIKE $1 OR cm.ref ILIKE $1 OR cm.email::text ILIKE $1)`);
+      }
+      where.push(...dateFilter("cm.created_at", q, params));
+      const { rows } = await c.query(
+        `SELECT cm.client_id AS id, COALESCE(NULLIF(cm.legal_name, ''), cm.name) AS number, cm.ref AS title,
+                CASE WHEN cm.is_active THEN 'ACTIVE' ELSE 'INACTIVE' END AS status, cm.created_at,
+                (cm.linked_supplier_id IS NOT NULL OR EXISTS (SELECT 1 FROM supplier_master s WHERE s.linked_client_id = cm.client_id)) AS also_supplier
+           FROM client_master cm
+          WHERE ${where.join(" AND ")}
+          ORDER BY cm.created_at DESC LIMIT ${LIMIT}`,
+        params,
+      );
+      return rows;
+    },
+    async children(c, row) {
+      const out = [];
+      const add = (type, rows, col) => rows.forEach((r) => out.push({ type, id: r[col] }));
+      add("dossier", (await c.query("SELECT dossier_id FROM dossier WHERE client_id = $1 ORDER BY created_at", [row.client_id])).rows, "dossier_id");
+      add("quotation", (await c.query("SELECT quotation_id FROM quotation WHERE client_id = $1 ORDER BY created_at", [row.client_id])).rows, "quotation_id");
+      add("invoice", (await c.query("SELECT invoice_id FROM invoice WHERE client_id = $1 ORDER BY (type = 'CREDIT_NOTE'), created_at", [row.client_id])).rows, "invoice_id");
+      add("lead", (await c.query("SELECT lead_id FROM lead WHERE client_id = $1 ORDER BY created_at", [row.client_id])).rows, "lead_id");
+      return out;
+    },
+    async related(c, row) {
+      const { rows } = await c.query(
+        "SELECT supplier_id FROM supplier_master WHERE supplier_id = $1 OR linked_client_id = $2",
+        [row.linked_supplier_id || null, row.client_id],
+      );
+      return rows.map((r) => ({ type: "supplier", id: r.supplier_id, ticked: false, why: "the same company, as a supplier" }));
+    },
+  },
+
+  supplier: {
+    party: true,
+    table: "supplier_master",
+    pk: "supplier_id",
+    label: "Supplier",
+    describe: (r) => ({ number: partyName(r), status: r.is_active === false ? "INACTIVE" : null, date: r.created_at }),
+    async find(c, q) {
+      const params = [];
+      const where = ["sm.merged_into_id IS NULL"];
+      if (q.text) {
+        params.push(`%${q.text}%`);
+        where.push(`(sm.legal_name ILIKE $1 OR sm.name ILIKE $1 OR sm.trading_name ILIKE $1 OR sm.ref ILIKE $1 OR sm.email::text ILIKE $1)`);
+      }
+      where.push(...dateFilter("sm.created_at", q, params));
+      const { rows } = await c.query(
+        `SELECT sm.supplier_id AS id, COALESCE(NULLIF(sm.legal_name, ''), sm.name) AS number, sm.ref AS title,
+                CASE WHEN sm.is_active THEN 'ACTIVE' ELSE 'INACTIVE' END AS status, sm.created_at,
+                (sm.linked_client_id IS NOT NULL OR EXISTS (SELECT 1 FROM client_master cm WHERE cm.linked_supplier_id = sm.supplier_id)) AS also_client
+           FROM supplier_master sm
+          WHERE ${where.join(" AND ")}
+          ORDER BY sm.created_at DESC LIMIT ${LIMIT}`,
+        params,
+      );
+      return rows;
+    },
+    async children() {
+      return [];
+    },
+    async related(c, row) {
+      const { rows } = await c.query(
+        "SELECT client_id FROM client_master WHERE client_id = $1 OR linked_supplier_id = $2",
+        [row.linked_client_id || null, row.supplier_id],
+      );
+      return rows.map((r) => ({ type: "client", id: r.client_id, ticked: false, why: "the same company, as a client" }));
+    },
+  },
+
+  lead: {
+    party: true,
+    table: "lead",
+    pk: "lead_id",
+    label: "Lead",
+    describe: (r) => ({ number: r.company_name || r.contact_name || r.public_ref || null, status: r.status, date: r.created_at }),
+    async find(c, q) {
+      const params = [];
+      const where = [];
+      if (q.text) {
+        params.push(`%${q.text}%`);
+        where.push(`(l.company_name ILIKE $1 OR l.contact_name ILIKE $1 OR l.email::text ILIKE $1 OR l.public_ref ILIKE $1)`);
+      }
+      where.push(...dateFilter("l.created_at", q, params));
+      const { rows } = await c.query(
+        `SELECT l.lead_id AS id, COALESCE(NULLIF(l.company_name, ''), l.contact_name) AS number, l.contact_name AS title,
+                l.status, l.created_at, cm.legal_name AS party
+           FROM lead l LEFT JOIN client_master cm ON cm.client_id = l.client_id
+          ${where.length ? "WHERE " + where.join(" AND ") : ""}
+          ORDER BY l.created_at DESC LIMIT ${LIMIT}`,
+        params,
+      );
+      return rows;
+    },
+    async children(c, row) {
+      // quotation.lead_id is not a foreign key, so the walk cannot see it.
+      const { rows } = await c.query("SELECT quotation_id FROM quotation WHERE lead_id = $1 ORDER BY created_at", [row.lead_id]);
+      return rows.map((r) => ({ type: "quotation", id: r.quotation_id }));
+    },
+    async related() {
+      return [];
+    },
+  },
+
   invoice: {
     table: "invoice",
     pk: "invoice_id",
@@ -245,4 +367,12 @@ function typeOf(name) {
   return t;
 }
 
-module.exports = { TYPES, typeOf, INVOICE_KIND, LIMIT };
+/** A client's or supplier's name as people read it: the legal name first. */
+function partyName(r) {
+  return r.legal_name || r.name || r.trading_name || r.ref || null;
+}
+
+/** The party types, in the order a request removes them: a lead under a client goes with the client. */
+const PARTY_TYPES = ["client", "supplier", "lead"];
+
+module.exports = { TYPES, typeOf, INVOICE_KIND, LIMIT, PARTY_TYPES };

@@ -475,13 +475,16 @@ router.get("/archive/verify", requireFeature("mail.archive"), requirePermission(
       const chain = archive.verify(rows);
       const { rows: cov } = await c.query(
         `SELECT (SELECT count(*) FROM email_message)::int AS messages,
-                (SELECT count(*) FROM email_archive)::int AS archived`,
+                (SELECT count(*) FROM email_archive WHERE email_message_id IS NOT NULL)::int AS archived,
+                (SELECT count(*) FROM email_archive WHERE email_message_id IS NULL)::int AS detached`,
       );
-      const { messages, archived } = cov[0] || { messages: 0, archived: 0 };
+      // `detached`: sealed rows whose message an approved purge deleted (15170).
+      // They stay in the chain, so the chain still verifies; they are not a gap.
+      const { messages, archived, detached } = cov[0] || { messages: 0, archived: 0, detached: 0 };
       const complete = messages === archived;
       return {
         ...chain,
-        coverage: { messages, archived, unarchived: messages - archived, complete },
+        coverage: { messages, archived, unarchived: messages - archived, detached: detached || 0, complete },
         // One field a human can act on without reading the other five.
         verdict: !chain.ok ? "CHAIN_BROKEN" : complete ? "SOUND" : "INCOMPLETE",
       };
