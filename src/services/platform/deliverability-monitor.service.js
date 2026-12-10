@@ -52,21 +52,48 @@ const defaultRaise = (a) => require("./alert-routing.service").raise(a);
 const errText = (err) => String((err && (err.message || err.code)) || err || "unknown error").slice(0, 200);
 const iso = (v) => (v instanceof Date ? v.toISOString() : v || null);
 
+/** A verdict older than this is not shown as the domain's current state. The
+ *  daily job checks every domain, so a domain this old has stopped being checked. */
+const STALE_MS = 3 * 24 * 60 * 60 * 1000;
+/** Rows written by one run of the checks land within seconds of each other. A
+ *  record older than its domain's newest run by more than this is left over
+ *  from an earlier run (a PTR row from before the check stopped writing one
+ *  for a provider's server), and is not part of the current answer. */
+const RUN_MS = 60 * 60 * 1000;
+
 /**
- * The latest rows of one tenant, one entry per sending domain. A domain the
- * tenant sends from that has never been checked is listed with no records,
- * so "never checked" is visible rather than indistinguishable from "fine".
+ * The latest rows of one tenant, one entry per domain it sends from TODAY.
+ *
+ * Only `sending` decides which domains are listed: a domain checked once and
+ * no longer used (its rows stay, they are history) is not listed, and a domain
+ * in use that has never been checked is listed with no records, so "never
+ * checked" is visible rather than indistinguishable from "fine".
+ *
+ *   stale   the newest check is older than STALE_MS: the verdict is shown as
+ *           what was found then, and is not counted as failing now.
+ *   hosted  no reverse DNS or blocklist row in the current run: the mail
+ *           leaves through a provider's servers, whose reputation is theirs.
  */
-function shape(latest, sending = []) {
+function shape(latest, sending = [], now = Date.now()) {
   const byDomain = new Map();
-  const entry = (domain) => {
-    if (!byDomain.has(domain)) byDomain.set(domain, { domain, verdict: null, last_checked_at: null, records: {} });
-    return byDomain.get(domain);
-  };
-  for (const d of sending) if (d) entry(String(d).toLowerCase());
-  for (const r of latest) {
-    const e = entry(String(r.domain).toLowerCase());
+  for (const d of sending) {
+    if (!d) continue;
+    const key = String(d).toLowerCase();
+    byDomain.set(key, { domain: key, verdict: null, last_checked_at: null, stale: false, hosted: true, records: {} });
+  }
+  const rows = latest.filter((r) => byDomain.has(String(r.domain).toLowerCase()));
+  const newest = new Map();
+  for (const r of rows) {
+    const d = String(r.domain).toLowerCase();
     const at = iso(r.checked_at);
+    if (at && (!newest.get(d) || at > newest.get(d))) newest.set(d, at);
+  }
+  for (const r of rows) {
+    const d = String(r.domain).toLowerCase();
+    const e = byDomain.get(d);
+    const at = iso(r.checked_at);
+    const top = newest.get(d);
+    if (at && top && Date.parse(top) - Date.parse(at) > RUN_MS) continue;
     e.records[r.record] = {
       verdict: r.verdict,
       value: r.value || null,
@@ -74,11 +101,18 @@ function shape(latest, sending = []) {
       selector: r.selector || null,
       checked_at: at,
     };
+    if (r.record === "PTR" || r.record === "RBL") e.hosted = false;
     if (at && (!e.last_checked_at || at > e.last_checked_at)) e.last_checked_at = at;
     if (!e.verdict || (RANK[r.verdict] || 0) > (RANK[e.verdict] || 0)) e.verdict = r.verdict;
   }
+  for (const e of byDomain.values()) {
+    e.stale = !!e.last_checked_at && now - Date.parse(e.last_checked_at) > STALE_MS;
+  }
   return [...byDomain.values()].sort((a, b) => a.domain.localeCompare(b.domain));
 }
+
+/** Whether a domain counts among the failing: a current FAIL, never a stale one. */
+const failingNow = (d) => d.verdict === "FAIL" && !d.stale;
 
 /** One tenant's latest state, read from its LIVE schema. */
 async function readTenant(client) {
@@ -110,7 +144,8 @@ async function overview({ listTenants = defaultList, withTenant = defaultWith } 
       tenants: tenants.length,
       unreadable: tenants.filter((t) => !t.ok).length,
       domains: domains.length,
-      failing: domains.filter((d) => d.verdict === "FAIL").length,
+      failing: domains.filter(failingNow).length,
+      stale: domains.filter((d) => d.stale).length,
       never_checked: domains.filter((d) => !d.last_checked_at).length,
     },
     read_at: new Date().toISOString(),
@@ -194,4 +229,4 @@ async function checkTenant(
   };
 }
 
-module.exports = { overview, history, checkTenant, reportRegressions, shape, RECORDS, EVENT };
+module.exports = { overview, history, checkTenant, reportRegressions, shape, failingNow, RECORDS, EVENT, STALE_MS };

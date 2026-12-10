@@ -48,11 +48,27 @@ const VERDICT: Record<DeliverabilityVerdict, { label: string; tone: Tone }> = {
   UNKNOWN: { label: "Unknown", tone: "warn" },
 };
 
+/** Reverse DNS and blocklists describe the server that hands the mail over. */
+const SERVER_RECORDS = new Set<DeliverabilityRecordKey>(["PTR", "RBL"]);
+const PROVIDER_HOLDS = "Sent through a mail provider's servers: their reverse DNS and reputation are the provider's to keep, so they are not checked.";
+
 function Verdict({ v }: { v: DeliverabilityVerdict | null | undefined }) {
   if (!v) return <Pill tone="mute">Not Checked</Pill>;
   const s = VERDICT[v];
   return <Pill tone={s.tone} dot>{s.label}</Pill>;
 }
+
+/** One record of one domain: a provider's server records say so instead of "Not Checked". */
+function RecordVerdict({ domain, record }: { domain: DeliverabilityDomain; record: DeliverabilityRecordKey }) {
+  const s = domain.records[record];
+  if (!s && SERVER_RECORDS.has(record) && domain.hosted && domain.last_checked_at) {
+    return <span title={PROVIDER_HOLDS}><Pill tone="mute">Provider&apos;s</Pill></span>;
+  }
+  return <Verdict v={s?.verdict} />;
+}
+
+/** A current failure: a stale verdict is what was found then, not now. */
+const failingNow = (d: DeliverabilityDomain) => d.verdict === "FAIL" && !d.stale;
 
 export function OpsDeliverability() {
   const { toast, fail } = useToast();
@@ -90,7 +106,7 @@ export function OpsDeliverability() {
   const data = q.data;
   const tenants = (data?.tenants ?? []).map((t) => (fresh[t.slug] ? { ...t, domains: fresh[t.slug] } : t));
   const domains = tenants.flatMap((t) => t.domains);
-  const failing = domains.filter((d) => d.verdict === "FAIL").length;
+  const failing = domains.filter(failingNow).length;
   const never = domains.filter((d) => !d.last_checked_at).length;
   const unreadable = tenants.filter((t) => !t.ok).length;
 
@@ -98,7 +114,7 @@ export function OpsDeliverability() {
     <>
       <PageHeader
         title="Email Deliverability"
-        desc="SPF, DKIM, DMARC, MX, reverse DNS and public blocklists for every domain each organisation sends from, as the daily check last found them. Organisations are not told about a failing record: Praxis is, in the morning summary."
+        desc="SPF, DKIM, DMARC and MX for every domain each organisation sends from today, as the daily check last found them, plus reverse DNS and public blocklists for an organisation's own mail server. A mail provider's own domain (gmail.com, outlook.com) is not listed: nobody but the provider can fix it. Organisations are not told about a failing record: Praxis is, in the morning summary."
         sub={data ? `Read ${fmtDateTime(data.read_at)}` : undefined}
         actions={
           <Button onClick={reload} loading={q.loading && Boolean(data)}>
@@ -120,7 +136,7 @@ export function OpsDeliverability() {
         <>
           <KpiGrid>
             <KpiTile label="Sending Domains" value={domains.length} caption={`${tenants.length} ${tenants.length === 1 ? "organisation" : "organisations"}`} />
-            <KpiTile label="Domains Failing" value={failing} tone={failing ? "bad" : "ok"} about="Domains with at least one record that failed its last check." />
+            <KpiTile label="Domains Failing" value={failing} tone={failing ? "bad" : "ok"} about="Domains with at least one record that failed a check in the last three days. An older verdict shows as Stale and is not counted." />
             <KpiTile label="Never Checked" value={never} tone={never ? "warn" : undefined} about="Domains an organisation sends from that the daily check has not reached yet. Check Now runs it." />
             <KpiTile label="Not Readable" value={unreadable} tone={unreadable ? "bad" : undefined} about="Organisations whose database could not be read just now." />
           </KpiGrid>
@@ -159,7 +175,7 @@ function TenantCard({
   onCheck: () => void;
   onOpen: (d: DeliverabilityDomain) => void;
 }) {
-  const worst = t.domains.some((d) => d.verdict === "FAIL") ? "FAIL" : null;
+  const worst = t.domains.some(failingNow) ? "FAIL" : null;
   return (
     <Card
       title={t.display_name}
@@ -202,11 +218,16 @@ function TenantCard({
                   <td className="mono">{d.domain}</td>
                   {RECORDS.map((r) => (
                     <td key={r.key}>
-                      <Verdict v={d.records[r.key]?.verdict} />
+                      <RecordVerdict domain={d} record={r.key} />
                     </td>
                   ))}
                   <td title={d.last_checked_at ? fmtDateTime(d.last_checked_at) : undefined}>
                     {d.last_checked_at ? ago(d.last_checked_at) : "Never"}
+                    {d.stale && (
+                      <span title="This check is more than three days old. Its verdict is what was found then; Check Now reads the domain again.">
+                        {" "}<Pill tone="warn">Stale</Pill>
+                      </span>
+                    )}
                   </td>
                   <td style={{ textAlign: "right" }}>
                     <button
@@ -303,7 +324,7 @@ function HistoryDrawer({
                   return (
                     <tr key={r.key}>
                       <th scope="row" style={{ width: 120 }}>{r.label}</th>
-                      <td><Verdict v={s?.verdict} /></td>
+                      <td><RecordVerdict domain={domain} record={r.key} /></td>
                       <td className="mono" style={{ fontSize: 12, wordBreak: "break-all" }}>{s?.value || ""}</td>
                     </tr>
                   );

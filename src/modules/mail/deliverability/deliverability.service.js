@@ -59,23 +59,34 @@ async function resolveIpv4(host) {
   }
 }
 
-async function checkOne(client, domain, { smtpHost = null, ip = null } = {}) {
-  const base = await dnsCheck.checkDomain(domain, { smtpHost });
+/**
+ * A host a mail PROVIDER runs. Reverse DNS and blocklists describe the server
+ * that hands the mail to the world, and when that is Zoho's or Google's, they
+ * are the provider's to keep, not the organisation's to fix. They are checked
+ * only for an organisation's own server; otherwise no row is written, and the
+ * console says the provider holds them rather than showing "Unknown".
+ */
+const HOSTED = /zoho|zillum|google|gmail|outlook|office365|microsoft|sendgrid|amazonses|amazonaws|mailgun|mailjet|mandrill|mailchimp|postmark|brevo|sendinblue|proton|fastmail|messagingengine|icloud|yahoo/i;
+const ownServer = (smtpHost) => !!smtpHost && !HOSTED.test(String(smtpHost));
+
+async function checkOne(client, domain, { smtpHost = null, hosts = [], ip = null } = {}) {
+  const base = await dnsCheck.checkDomain(domain, { smtpHost, hosts });
   const dmarc = await checkDmarc(domain);
-  const sendingIp = ip || await resolveIpv4(smtpHost);
-  const ptr = sendingIp ? await checkPtr(sendingIp) : { ok: null, hint: "No sending IP to check PTR against." };
-  const rbl = sendingIp
-    ? await checkRbl(sendingIp, { hosts: hostsFrom(config.MAIL_RBL_HOSTS) })
-    : { ok: null, hint: "No sending IP to check RBLs against." };
 
   const rows = [
     toRow(domain, "MX", base.mx),
     toRow(domain, "SPF", base.spf),
     toRow(domain, "DKIM", base.dkim, { selector: base.dkim && base.dkim.selector }),
     toRow(domain, "DMARC", dmarc),
-    toRow(domain, "PTR", ptr),
-    toRow(domain, "RBL", rbl),
   ];
+  if (ip || ownServer(smtpHost)) {
+    const sendingIp = ip || await resolveIpv4(smtpHost);
+    const ptr = sendingIp ? await checkPtr(sendingIp) : { ok: null, hint: `${smtpHost} did not resolve to an address, so its reverse DNS could not be read.` };
+    const rbl = sendingIp
+      ? await checkRbl(sendingIp, { hosts: hostsFrom(config.MAIL_RBL_HOSTS) })
+      : { ok: null, hint: `${smtpHost} did not resolve to an address, so the blocklists could not be asked about it.` };
+    rows.push(toRow(domain, "PTR", ptr), toRow(domain, "RBL", rbl));
+  }
 
   const stored = [];
   const regressions = [];
@@ -92,16 +103,15 @@ async function checkOne(client, domain, { smtpHost = null, ip = null } = {}) {
 }
 
 async function checkAll(client) {
-  const domains = await repo.sendingDomains(client);
-  const smtpHost = await repo.sendingIp(client);
+  const targets = await repo.sendingTargets(client);
   const results = [];
-  for (const domain of domains) {
-    results.push(await checkOne(client, domain, { smtpHost }));
+  for (const t of targets) {
+    results.push(await checkOne(client, t.domain, { smtpHost: t.smtpHost, hosts: t.hosts }));
   }
-  return { domains: domains.length, results };
+  return { domains: targets.length, results };
 }
 
 const dashboard = (client) => repo.latestByDomain(client);
 const history = (client, domain, q) => repo.history(client, domain, q);
 
-module.exports = { checkOne, checkAll, checkDmarc, dashboard, history };
+module.exports = { checkOne, checkAll, checkDmarc, dashboard, history, ownServer };
