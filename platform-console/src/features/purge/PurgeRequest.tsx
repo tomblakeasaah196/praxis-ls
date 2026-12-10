@@ -320,7 +320,7 @@ function RunModal({ r, onClose, onDone }: { r: Req; onClose: () => void; onDone:
         </p>
         {person && !r.plan.employee && <PersonConsequences r={r} />}
         {sentTo ? (
-          <Callout tone="info">A 6-digit code was emailed to {sentTo}. It is valid 10 minutes.</Callout>
+          <Callout tone="info">A 6-digit code was sent to your address, {sentTo}. It is valid 10 minutes.</Callout>
         ) : (
           <Button onClick={sendCode} loading={sending}>Email Me a Code</Button>
         )}

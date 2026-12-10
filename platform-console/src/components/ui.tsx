@@ -233,12 +233,16 @@ export function Empty({ children, title, action }: { children?: ReactNode; title
 export function Modal({ title, children, footer, onClose, maxWidth }: { title: ReactNode; children: ReactNode; footer?: ReactNode; onClose: () => void; maxWidth?: number }) {
   const box = useRef<HTMLDivElement>(null);
   const titleId = useId();
+  // Callers pass a new onClose on every render. Held in a ref so the effect below runs once, when
+  // the window opens: depending on it re-focused the first field on every keystroke.
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
   useEffect(() => {
     const before = document.activeElement as HTMLElement | null;
     const first = box.current?.querySelector<HTMLElement>("input, select, textarea, button:not([disabled])");
     first?.focus();
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
+      if (e.key === "Escape") closeRef.current();
       if (e.key !== "Tab" || !box.current) return;
       const f = Array.from(box.current.querySelectorAll<HTMLElement>("a[href], button:not([disabled]), input, select, textarea, [tabindex]:not([tabindex='-1'])"));
       if (!f.length) return;
@@ -256,7 +260,7 @@ export function Modal({ title, children, footer, onClose, maxWidth }: { title: R
       document.removeEventListener("keydown", onKey);
       before?.focus?.();
     };
-  }, [onClose]);
+  }, []);
   return (
     <div className="scrim" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div className="modal card" style={maxWidth ? { maxWidth } : undefined} role="dialog" aria-modal="true" aria-labelledby={titleId} ref={box}>
