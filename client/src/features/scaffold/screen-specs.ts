@@ -51,17 +51,6 @@ export const SPECS: ScreenSpec[] = [
       { label: "Recent", columns: ["Item", "Type", "Opened", "Last activity"] },
     ],
   },
-  {
-    path: "godmode",
-    area: "Overview",
-    title: "Godmode Console",
-    purpose:
-      "Platform superadmin surface (cross-tenant). Separate from the tenant app — provision, suspend, capacity. Superadmin only.",
-    module: "platform",
-    status: "none",
-    columns: ["Tenant", "Plan", "Status", "Users", "Capacity", "Actions"],
-    actions: ["Provision tenant"],
-  },
 
   /* ───────────────────────────── Commercial ───────────────────────────── */
   {

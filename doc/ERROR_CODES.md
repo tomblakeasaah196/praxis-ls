@@ -450,7 +450,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NOT_EDITABLE` | 400 | 1× | — |
 | `NOT_ELIGIBLE` | 403 | 3× | — |
 | `NOT_ENABLED` | 400 | 4× | — |
-| `NOT_FOUND` | 404, 422 | 870× | — |
+| `NOT_FOUND` | 404, 422 | 871× | — |
 | `NOT_GROUP_OWNER` | 403 | 1× | — |
 | `NOT_LEAF` | 422 | 1× | — |
 | `NOT_LINKED` | 422 | 1× | — |
@@ -634,7 +634,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `PURGE_ACK_REQUIRED` | 409 | 1× | — |
 | `PURGE_BAD_DECISION` | 422 | 1× | — |
 | `PURGE_BAD_TYPE` | 422 | 2× | — |
-| `PURGE_BLOCKED` | 409 | 2× | — |
+| `PURGE_BLOCKED` | 409 | 3× | — |
 | `PURGE_CODE_EXPIRED` | 403 | 1× | — |
 | `PURGE_CODE_INVALID` | 403 | 2× | — |
 | `PURGE_CODE_LIMIT` | 429 | 1× | — |

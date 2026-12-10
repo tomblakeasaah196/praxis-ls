@@ -240,7 +240,6 @@ const MODULE_NAMES = {
   "MOD-71": M(["People & HR: Discipline", "Personnel & RH: Discipline"], ["Queries and sanctions.", "Les demandes d'explication et les sanctions."]),
 
   // ── Configure ──────────────────────────────────────────────────────────
-  "MOD-00B": M(["God Mode", "Mode Dieu"], ["The console that clears test data. Use with great care.", "La console qui efface les données de test. À utiliser avec grande prudence."]),
   "MOD-01": M(["Master Data: Corporate Entities", "Données de base: Entités juridiques"], ["The companies in the group and their details.", "Les sociétés du groupe et leurs informations."]),
   "MOD-02": M(
     ["People & HR: Employees", "Personnel & RH: Employés"],

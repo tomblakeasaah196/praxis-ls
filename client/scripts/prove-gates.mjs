@@ -180,9 +180,9 @@ const CASES = [
     name: "prose (hole A — a Modal's own title)",
     defect: "`Modal` is `Dialog` aliased and is what the tree actually says; 11 sentence-case modal titles in the Configure hubs",
     cmd: ["npm", ["run", "check:prose"]],
-    file: "src/features/godmode/godmode-page.tsx",
-    from: 'title="Purge Record"',
-    to: 'title="Purge record"',
+    file: "src/features/masterdata/party-360.tsx",
+    from: 'title="Add Document"',
+    to: 'title="Add document"',
   },
   {
     name: "prose (hole B — a KPI caption as a JSX prop)",

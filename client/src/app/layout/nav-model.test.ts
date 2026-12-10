@@ -43,8 +43,8 @@ describe("areaEntries", () => {
   });
 
   it("lists a grouping's children rather than the grouping itself", () => {
-    // "Overview" is not a destination; Control Tower, My workspace, Support and
-    // God mode are.
+    // "Overview" is not a destination; Control Tower, My workspace and Support
+    // are.
     const labels = areaEntries(NAV).map((e) => e.label);
     expect(labels).not.toContain("Overview");
     expect(labels).toContain("Control Tower");

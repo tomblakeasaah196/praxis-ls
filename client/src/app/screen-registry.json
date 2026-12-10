@@ -2108,16 +2108,6 @@
       "title_fr": "Gouvernance & sécurité"
     },
     {
-      "id": "godmode",
-      "title": "God Mode",
-      "route": "/godmode",
-      "area": "admin",
-      "module_key": "MOD-00B",
-      "purpose": "CEO purge console — destructive tenant-wide operations.",
-      "actions": [],
-      "title_fr": "Mode Dieu"
-    },
-    {
       "id": "master_currencies",
       "title": "Currencies",
       "route": "/master/currencies",
@@ -2876,6 +2866,11 @@
       "route": "/settings/business-setup",
       "to": "/master/corporate-entities",
       "why": "Retired duplicate of the corporate-entity editor (2026-07-18)."
+    },
+    {
+      "route": "/godmode",
+      "to": "/",
+      "why": "God Mode left the tenant app (Configure review Q3, CFG-04, 10/12/2026). Permanent deletion is done by Praxis from the platform console."
     },
     {
       "route": "/settings/client-support",

@@ -224,11 +224,6 @@ export const SupportIcon = (p: IP) => (
     <path d="M12 17h.01" />
   </svg>
 );
-export const GodModeIcon = (p: IP) => (
-  <svg {...sic(p)}>
-    <path d="M13 3 4 14h6l-1 7 9-11h-6z" />
-  </svg>
-);
 export const DotIcon = (p: IP) => (
   <svg {...sic(p)} width={14} height={14}>
     <circle cx="12" cy="12" r="3.5" />
@@ -239,5 +234,4 @@ export const CHILD_ICON: Record<string, (p: IP) => React.JSX.Element> = {
   "/": TowerIcon,
   "/workspace": WorkspaceIcon,
   "/support": SupportIcon,
-  "/godmode": GodModeIcon,
 };

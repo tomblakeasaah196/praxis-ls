@@ -207,15 +207,15 @@ function requireCapability(code) {
 
 
 /**
- * CEO-only guard for destructive/privileged surfaces (e.g. God Mode purge).
+ * CEO-only guard for destructive/privileged surfaces (e.g. the mail break-glass read).
  * Unlike requirePermission (which any granted role passes), this admits ONLY the
  * CEO. Must run after authMiddleware (needs req.user.is_ceo).
  */
 function requireCeo() {
   return function ceoCheck(req, _res, next) {
     if (!req.user) throw new AppError("AUTH_REQUIRED", "Authentication required", 401);
-    // `!== true` rather than `!`: this gate stands in front of the God Mode
-    // purge, and a truthy non-boolean must not pass it.
+    // `!== true` rather than `!`: this gate stands in front of privileged
+    // reads (the mail break-glass), and a truthy non-boolean must not pass it.
     if (req.user.is_ceo !== true) throw new AppError("PERMISSION_DENIED", "This action is restricted to the CEO", 403);
     return next();
   };
