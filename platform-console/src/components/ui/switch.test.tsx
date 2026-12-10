@@ -1,5 +1,5 @@
-import { describe, expect, it, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Switch } from "./switch";
 
@@ -10,6 +10,10 @@ import { Switch } from "./switch";
  * keyboard, and that does nothing while disabled or busy.
  */
 describe("Switch (console copy)", () => {
+  // This app runs vitest without globals, so Testing Library cannot unmount
+  // between tests by itself; a leftover switch would be found by the next one.
+  afterEach(cleanup);
+
   it("is a named switch with the knob inside the track", () => {
     render(<Switch checked label="Alerts" onChange={() => {}} />);
     const sw = screen.getByRole("switch", { name: "Alerts" });
