@@ -50,7 +50,7 @@ d("cash-request budget gates (real Postgres)", () => {
     jest.spyOn(require("../../src/modules/vault/document_signature/signing-proof.service"), "settle")
       .mockResolvedValue({ assurance: "AES_PASSKEY", otpChallengeId: null, passkeyCredentialId: "integration-test" });
 
-    // The gates are reached by a direct transition. Since 15120 a cash request
+    // The gates are reached by a direct transition. Since 15130 a cash request
     // waits on its approval chain (Line manager, then CEO), and the pending
     // guard rightly refuses a direct decision while it does; that chain is
     // pinned by the workflow suites. So the cash request chains are off for
