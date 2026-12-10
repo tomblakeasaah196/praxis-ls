@@ -13,11 +13,21 @@
  *                    vault only, MOD-64 delete (owner answer 6).
  *   The daily purge  does Delete for good to everything 30 days in the Trash.
  *
+ * Remove from the Library itself (owner answers of 10/12/2026): ANY document
+ * may be removed, legal records included, by whoever holds `delete` on the
+ * vault (MOD-64), or on clients (MOD-03) or suppliers (MOD-04) for their
+ * documents. A client's or a supplier's file takes its record with it, as on
+ * the 360; every other file just leaves the Library, and whatever record it
+ * belongs to keeps it. Each goes to the Trash on its own and comes back on its
+ * own.
+ *
  * A file still used elsewhere (an email carries it, a signature was made on
  * it) cannot lose its vault row: about sixty columns reference document_vault
- * with NO ACTION. Delete for good then refuses and says so, the file stays in
- * the Trash, and the purge leaves it and logs it. Nothing pretends a file is
- * gone when it is not.
+ * with NO ACTION, and one stored copy serves every email that carries the same
+ * file (DOC-02). Delete for good and the purge then KEEP the row and the
+ * bytes, so the email still opens its attachment, and mark the row
+ * `deleted_for_good_at` in its payload: it leaves the Trash and never comes
+ * back to the Library. Nothing breaks a conversation.
  *
  * The columns are plain (migration 15180): this file is their only writer.
  */
@@ -66,6 +76,9 @@ async function moveToTrash(c, { kind, partyId, row, actor = {} }) {
   return rows[0] || null;
 }
 
+/** SQL: a trashed row that was deleted for good but kept because something still uses its file. */
+const KEPT_IN_USE = "(dv.trash_payload->>'deleted_for_good_at') IS NOT NULL";
+
 /** One document in the Trash, or a 404 that says it is not there. */
 async function trashed(c, id) {
   const { rows } = await c.query(
@@ -73,24 +86,97 @@ async function trashed(c, id) {
     [id],
   );
   const doc = rows[0];
-  if (!doc) throw new AppError("NOT_FOUND", "That document was not found.", 404);
+  if (!doc || (doc.trash_payload && doc.trash_payload.deleted_for_good_at)) {
+    throw new AppError("NOT_FOUND", "That document was not found.", 404);
+  }
   if (!doc.trashed_at) throw new AppError("NOT_IN_TRASH", "That document is not in the Trash.", 409);
   return doc;
 }
 
+/** The client or supplier record a file belongs to, if it is one of theirs. */
+async function partyRecordOf(c, docId) {
+  for (const [kind, spec] of Object.entries(KINDS)) {
+    const { rows } = await c.query(`SELECT * FROM ${spec.table} WHERE vault_id = $1 LIMIT 1`, [docId]);
+    if (rows[0]) return { kind, row: rows[0], partyId: rows[0][spec.parentPk] };
+  }
+  return null;
+}
+
+/** Most documents one Remove takes. */
+const REMOVE_MAX = 100;
+
 /**
- * Put a document back where it was removed from. `mayRemove(kind)` answers
+ * Remove documents from the Library to the Trash, each in its own transaction
+ * so each can be restored on its own. `allowed(kind, id)` answers, per file,
+ * whether this person may remove it ("client", "supplier" or "library"): the
+ * caller checks they may read it and hold the right `delete`. What one file
+ * refuses does not stop the rest; the answer says which went and which did not.
+ */
+async function removeFromLibrary(c, { ids, actor = {}, allowed }) {
+  const unique = [...new Set((ids || []).map(String))].slice(0, REMOVE_MAX);
+  const out = { removed: [], refused: [] };
+  for (const id of unique) {
+    try {
+      const { rows } = await c.query("SELECT doc_id, status, trashed_at FROM document_vault WHERE doc_id = $1", [id]);
+      const doc = rows[0];
+      if (!doc) throw new AppError("NOT_FOUND", "That document was not found.", 404);
+      if (doc.trashed_at) throw new AppError("ALREADY_IN_TRASH", "That document is already in the Trash.", 409);
+      const party = await partyRecordOf(c, id);
+      const kind = party ? party.kind : "library";
+      if (!(await allowed(kind, id))) {
+        throw new AppError("FORBIDDEN", "You may not remove this document.", 403);
+      }
+      await c.query("BEGIN");
+      try {
+        if (party) {
+          const spec = KINDS[kind];
+          await moveToTrash(c, { kind, partyId: party.partyId, row: party.row, actor });
+          await c.query(`DELETE FROM ${spec.table} WHERE document_id = $1`, [party.row.document_id]);
+          await audit(c, {
+            actorUserId: actor.user_id || null, action: `${spec.table}.trashed`, moduleKey: spec.moduleKey,
+            entityRef: `${spec.table}:${party.row.document_id}`, before: party.row,
+          });
+        } else {
+          await c.query(
+            `UPDATE document_vault
+                SET trashed_at = now(), trashed_by = $2, trash_payload = $3::jsonb, updated_at = now()
+              WHERE doc_id = $1 AND trashed_at IS NULL`,
+            [id, await actorIn(c, actor.user_id), JSON.stringify({ kind: "library", status: doc.status })],
+          );
+          await audit(c, {
+            actorUserId: actor.user_id || null, action: "document_vault.trashed", moduleKey: "MOD-64",
+            entityRef: `document_vault:${id}`, before: { doc_id: id, status: doc.status },
+          });
+        }
+        await c.query("COMMIT");
+      } catch (e) {
+        await c.query("ROLLBACK");
+        throw e;
+      }
+      if (party) await recheckCompliance(c, kind, party.partyId);
+      out.removed.push({ id, kind });
+    } catch (err) {
+      if (!(err instanceof AppError)) logger.warn({ err, docId: id }, "[trash] a document was not removed");
+      out.refused.push({ id, code: err.code || "FAILED", message: err instanceof AppError ? err.message : "It could not be removed." });
+    }
+  }
+  return out;
+}
+
+/**
+ * Put a document back where it was removed from. `mayRemove(kind, id)` answers
  * whether this person holds `delete` on that kind's module: Restore is for
  * whoever may remove (owner answer 6).
  */
 async function restore(c, { id, actor = {}, mayRemove }) {
   const doc = await trashed(c, id);
   const payload = doc.trash_payload || {};
+  if (payload.kind === "library") return restoreToLibrary(c, { id, actor, mayRemove });
   const spec = KINDS[payload.kind];
   if (!spec || !payload.row) {
     throw new AppError("RESTORE_NOT_SUPPORTED", "This document was not removed from a client or a supplier, so there is no record to put it back on.", 422);
   }
-  if (!(await mayRemove(payload.kind))) {
+  if (!(await mayRemove(payload.kind, id))) {
     throw new AppError("FORBIDDEN", `Only someone who may remove ${payload.kind} documents can restore this one.`, 403);
   }
   const parent = await c.query(`SELECT 1 FROM ${spec.parent} WHERE ${spec.parentPk} = $1`, [payload.party_id]);
@@ -126,6 +212,32 @@ async function restore(c, { id, actor = {}, mayRemove }) {
   }
 }
 
+/**
+ * A file removed from the Library alone (no client or supplier record went
+ * with it) comes back as it was: out of the Trash, its status untouched.
+ */
+async function restoreToLibrary(c, { id, actor = {}, mayRemove }) {
+  if (!(await mayRemove("library", id))) {
+    throw new AppError("FORBIDDEN", "Only someone who may remove this document can restore it.", 403);
+  }
+  await c.query("BEGIN");
+  try {
+    await c.query(
+      "UPDATE document_vault SET trashed_at = NULL, trashed_by = NULL, trash_payload = NULL, updated_at = now() WHERE doc_id = $1",
+      [id],
+    );
+    await audit(c, {
+      actorUserId: actor.user_id || null, action: "document_vault.restored", moduleKey: "MOD-64",
+      entityRef: `document_vault:${id}`,
+    });
+    await c.query("COMMIT");
+  } catch (e) {
+    await c.query("ROLLBACK");
+    throw e;
+  }
+  return { restored: true, id, kind: "library" };
+}
+
 /** Compliance read again after a document comes or goes (DOC-14). Best effort: the 360 reads it again on open. */
 async function recheckCompliance(c, kind, partyId) {
   try {
@@ -140,8 +252,9 @@ async function recheckCompliance(c, kind, partyId) {
 
 /**
  * Remove one file for good: its vault row in the database, then its bytes
- * (and any thumbnails) in storage. Refuses, saying why, when another record
- * still uses the file.
+ * (and any thumbnails) in storage. When another record still uses the file
+ * (an email, a signature, an invoice), the row and the bytes stay for it and
+ * the file leaves the Trash and the Library for good: `kept: true`.
  */
 async function destroy(c, { id, actor = {} }) {
   const doc = await trashed(c, id);
@@ -158,19 +271,41 @@ async function destroy(c, { id, actor = {} }) {
     await c.query("COMMIT");
   } catch (e) {
     await c.query("ROLLBACK");
-    if (e && e.code === "23503") {
-      throw new AppError(
-        "STILL_IN_USE",
-        "Another record still uses this file (an email or a signature, for example), so it cannot be deleted for good. It stays in the Trash.",
-        409,
-      );
-    }
+    if (e && e.code === "23503") return keepForItsUser(c, { id, doc, payload, actor });
     throw e;
   }
   // The bytes after the row: a crash between the two leaves an orphan file,
   // never a row that points at nothing.
   await removeBytes(doc.storage_path);
   return { deleted: true, id };
+}
+
+/**
+ * Delete for good, for a file another record still uses: the email keeps its
+ * attachment (owner answer 2, 10/12/2026). The row and the bytes stay; the
+ * file leaves the Trash and never returns to the Library.
+ */
+async function keepForItsUser(c, { id, doc, payload, actor = {} }) {
+  await c.query("BEGIN");
+  try {
+    await c.query(
+      `UPDATE document_vault
+          SET trash_payload = COALESCE(trash_payload, '{}'::jsonb) || jsonb_build_object('deleted_for_good_at', now()), updated_at = now()
+        WHERE doc_id = $1`,
+      [id],
+    );
+    await audit(c, {
+      actorUserId: actor.user_id || null, action: "document_vault.deleted_for_good",
+      moduleKey: "MOD-64", entityRef: `document_vault:${id}`,
+      before: { doc_id: id, entity_ref: doc.entity_ref, trash_payload: payload },
+      metadata: { kept_for: "another record still uses this file" },
+    });
+    await c.query("COMMIT");
+  } catch (e) {
+    await c.query("ROLLBACK");
+    throw e;
+  }
+  return { deleted: true, kept: true, id };
 }
 
 /** The file and its derivatives. A key never written answers ENOENT, which is expected. */
@@ -193,23 +328,24 @@ async function purgeExpired(c, { now = new Date(), limit = 500 } = {}) {
   const { rows } = await c.query(
     `SELECT doc_id FROM document_vault
       WHERE trashed_at IS NOT NULL AND trashed_at < $1::timestamptz - make_interval(days => $2)
+        AND (trash_payload->>'deleted_for_good_at') IS NULL
       ORDER BY trashed_at LIMIT $3`,
     [now.toISOString(), TRASH_DAYS, limit],
   );
   const out = { deleted: 0, kept: 0, failed: 0 };
   for (const { doc_id: id } of rows) {
     try {
-      await destroy(c, { id, actor: { user_id: null } });
-      out.deleted += 1;
+      const done = await destroy(c, { id, actor: { user_id: null } });
+      if (done.kept) out.kept += 1;
+      else out.deleted += 1;
     } catch (err) {
-      if (err && err.code === "STILL_IN_USE") out.kept += 1;
-      else {
-        out.failed += 1;
-        logger.warn({ err, docId: id }, "[trash] purge could not delete a file");
-      }
+      out.failed += 1;
+      logger.warn({ err, docId: id }, "[trash] purge could not delete a file");
     }
   }
   return out;
 }
 
-module.exports = { TRASH_DAYS, KINDS, removeModuleOf, moveToTrash, restore, destroy, purgeExpired, recheckCompliance };
+module.exports = {
+  TRASH_DAYS, KINDS, KEPT_IN_USE, REMOVE_MAX, removeModuleOf, moveToTrash, removeFromLibrary, restore, destroy, purgeExpired, recheckCompliance,
+};

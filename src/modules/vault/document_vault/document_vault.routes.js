@@ -86,7 +86,11 @@ router.get("/:id/preview", requirePermission(MODULE, "view"), requireDocumentPer
 router.post("/", requirePermission(MODULE, "create"), singleFile("file"), validator.create, controller.create);
 // Archiving a file asks the same of the person as changing it: they must be
 // able to reach it through its record, not only hold the vault's delete grant.
-router.delete("/:id", requirePermission(MODULE, "delete"), requireDocumentPermission("edit"), controller.archive);
+// Remove (10/12/2026): Archive is gone; every removal goes to the Trash. The
+// grant is checked per document by the controller (delete on MOD-64, or on
+// MOD-03 / MOD-04 for client and supplier documents), so a route-level
+// `delete` on MOD-64 would wrongly refuse a client manager.
+router.post("/remove", requirePermission(MODULE, "view"), validator.remove, controller.remove);
 // The Library Trash (DOC-15). Restore: whoever may remove that kind of
 // document, checked in the controller from the row. Delete for good: Full on
 // the vault (owner answer 6, 10/12/2026).

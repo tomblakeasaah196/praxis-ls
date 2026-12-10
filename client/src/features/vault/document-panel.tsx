@@ -2,7 +2,8 @@
  * The open document, beside the list on a desktop and in a sheet on a phone:
  * the file itself, what it is, where it belongs, its versions, and what can be
  * done with it. Open Record is offered only when the reader may open that
- * record's screen; Upload New Version and Archive only with the vault's grants.
+ * record's screen; Upload New Version only with the vault's grants, Remove for
+ * whoever may remove documents (the server checks each one).
  */
 import * as React from "react";
 import { useNavigate } from "react-router-dom";
@@ -164,12 +165,15 @@ function Detail({ label, children }: { label: string; children: React.ReactNode 
 export function DocumentPanel({
   row,
   onNewVersion,
-  onArchive,
+  canRemove,
+  onRemove,
   onOpenVersion,
 }: {
   row: LibraryRow;
   onNewVersion: (row: LibraryRow) => void;
-  onArchive: (row: LibraryRow) => Promise<unknown>;
+  /** Whether this reader holds a grant that removes documents; the server checks this one. */
+  canRemove: boolean;
+  onRemove: (row: LibraryRow) => Promise<unknown>;
   onOpenVersion: (docId: string) => void;
 }) {
   const can = useCan("MOD-64");
@@ -209,9 +213,9 @@ export function DocumentPanel({
             {tr("Upload New Version")}
           </Button>
         ) : null}
-        {!archived && can("delete") ? (
-          <Button size="sm" variant="ghost" onClick={() => onArchive(row)}>
-            {tr("Archive")}
+        {canRemove ? (
+          <Button size="sm" variant="ghost" onClick={() => onRemove(row)}>
+            {tr("Remove")}
           </Button>
         ) : null}
       </div>

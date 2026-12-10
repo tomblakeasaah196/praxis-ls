@@ -21,7 +21,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `BAD_AMOUNT` | `INVALID_AMOUNT` | 16× |
 | `BAD_STATE` | `BAD_STATUS` | 37× |
 | `EMPLOYEE_NOT_FOUND` | `NOT_FOUND` | 3× |
-| `FORBIDDEN` | `PERMISSION_DENIED` | 9× |
+| `FORBIDDEN` | `PERMISSION_DENIED` | 11× |
 | `NOT_A_MEMBER` | `PERMISSION_DENIED` | 7× |
 | `NOT_YOURS` | `PERMISSION_DENIED` | 3× |
 
@@ -59,6 +59,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `ALREADY_HAS_ACCESS` | 409 | 1× | — |
 | `ALREADY_INSTANTIATED` | 409 | 1× | — |
 | `ALREADY_IN_TEAM` | 409 | 1× | — |
+| `ALREADY_IN_TRASH` | 409 | 1× | — |
 | `ALREADY_MATCHED` | 409 | 1× | — |
 | `ALREADY_MERGED` | 409 | 2× | — |
 | `ALREADY_POSTED` | 409 | 3× | — |
@@ -273,7 +274,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `FILE_TOO_LARGE` | 413 | 7× | — |
 | `FIXED_PARITY` | 422 | 3× | — |
 | `FLAG_CLOSED` | 409 | 1× | — |
-| `FORBIDDEN` | 403 | 9× | `PERMISSION_DENIED` |
+| `FORBIDDEN` | 403 | 11× | `PERMISSION_DENIED` |
 | `FULLY_DISBURSED` | 422 | 1× | — |
 | `FULLY_PAID` | 422 | 2× | — |
 | `FX_NOT_HERE` | — | 1× | — |
@@ -450,7 +451,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NOT_EDITABLE` | 400 | 1× | — |
 | `NOT_ELIGIBLE` | 403 | 4× | — |
 | `NOT_ENABLED` | 400 | 4× | — |
-| `NOT_FOUND` | 404, 422 | 871× | — |
+| `NOT_FOUND` | 404, 422 | 872× | — |
 | `NOT_GROUP_OWNER` | 403 | 1× | — |
 | `NOT_IN_TRASH` | 409 | 1× | — |
 | `NOT_LEAF` | 422 | 1× | — |
@@ -768,7 +769,6 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `STATEMENT_DOES_NOT_FOOT` | 409 | 1× | — |
 | `STEPUP_REQUIRED` | 403 | 1× | — |
 | `STEP_EXISTS` | 409 | 1× | — |
-| `STILL_IN_USE` | — | 1× | — |
 | `STORAGE_LIMIT` | 413 | 2× | — |
 | `STORY_NOT_PUBLISHED` | 422 | 1× | — |
 | `SUBMISSION_BLOCKED` | 422 | 1× | — |

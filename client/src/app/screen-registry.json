@@ -1727,10 +1727,10 @@
       "route": "/library/documents",
       "area": "library",
       "module_key": "MOD-64",
-      "purpose": "The document library: every document the reader may open, named from its record, with a preview, details, versions and the signatures on it. One search box finds a document by its name, party, type or reference: typing a reference such as FCT-2026-0001 puts that document first and opens it.",
+      "purpose": "The document library: every document the reader may open, named from its record, with a preview, details, versions and the signatures on it. One search box finds a document by its name, party, type or reference: typing a reference such as FCT-2026-0001 puts that document first and opens it. Tick one or several documents and Remove sends them to the Trash, where they wait 30 days.",
       "actions": [
         "list_documents",
-        "archive_document",
+        "remove_document",
         "list_signatures",
         "signature_menu",
         "sign_document",

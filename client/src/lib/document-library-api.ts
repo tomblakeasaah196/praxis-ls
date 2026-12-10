@@ -32,7 +32,9 @@ export type LibraryRow = {
   /** In the Library Trash (DOC-15): when, by whom, from which kind of record, and the whole days left. */
   trashed_at?: string | null;
   trashed_by_name?: string | null;
-  trash_kind?: "client" | "supplier" | null;
+  trash_kind?: "client" | "supplier" | "library" | null;
+  /** A record the law asks to keep: the Remove confirm says so (10/12/2026). */
+  legal_record?: "accounting" | "payroll" | "employment" | "signed" | null;
   trash_days_left?: number | null;
   area: Area | null;
   area_label: string | null;
@@ -120,9 +122,15 @@ export const libraryTiles = (tab: "documents" | "mail") =>
 export const libraryTypes = () => tenant<LibraryType[]>("/documents/types");
 export const documentVersions = (id: string) =>
   tenant<LibraryVersion[]>(`/documents/${encodeURIComponent(id)}/versions`);
-export const archiveDocument = (id: string) =>
-  tenant(`/documents/${encodeURIComponent(id)}`, { method: "DELETE" });
-/** Put a document in the Trash back on its client or supplier (DOC-15). */
+/** What a Remove answered: which documents went to the Trash and which did not, with why. */
+export type RemoveResult = {
+  removed: { id: string; kind: "client" | "supplier" | "library" }[];
+  refused: { id: string; code: string; message: string }[];
+};
+/** Send one or several documents to the Library Trash, each on its own (10/12/2026). */
+export const removeDocuments = (ids: string[]) =>
+  tenant<RemoveResult>("/documents/remove", { method: "POST", body: { ids } });
+/** Put a document in the Trash back: on its client or supplier, or in the Library (DOC-15). */
 export const restoreDocument = (id: string) =>
   tenant(`/documents/${encodeURIComponent(id)}/restore`, { method: "POST" });
 /** Delete a document in the Trash for good: its file and its row (DOC-15, Full on the vault). */

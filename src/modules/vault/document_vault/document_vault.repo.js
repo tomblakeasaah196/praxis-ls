@@ -157,10 +157,17 @@ function filtersOf(reach, q, params, c) {
   if (truthy(q.trash)) {
     const may = reach.removable || { all: false, modules: [] };
     wh.push("dv.trashed_at IS NOT NULL");
+    // Deleted for good but kept for the email or record still using it: gone
+    // from the Trash too, never back in the Library.
+    wh.push("(dv.trash_payload->>'deleted_for_good_at') IS NULL");
     wh.push(`(${bind(Boolean(reach.ceo || may.all), "boolean")} OR (${c.owners}) && ${bind(may.modules || [], "text[]")})`);
   } else wh.push("dv.trashed_at IS NULL");
+  // Archived files are found with Status: Archived, and show their tag. The
+  // everyday list leaves them out because the system archives its own
+  // leftovers too (orphaned website pictures, unclaimed scans). The Trash
+  // shows whatever was removed, archived or not.
   if (q.status) wh.push(`dv.status = ${bind(String(q.status).toUpperCase(), "text")}`);
-  else wh.push("dv.status <> 'ARCHIVED'");
+  else if (!truthy(q.trash)) wh.push("dv.status <> 'ARCHIVED'");
   if (q.area) wh.push(`${c.area} = ${bind(q.area, "text")}`);
   if (q.doc_type) wh.push(`dv.doc_type = ${bind(q.doc_type, "text")}`);
   if (q.entity_ref) wh.push(`dv.entity_ref = ${bind(q.entity_ref, "text")}`);

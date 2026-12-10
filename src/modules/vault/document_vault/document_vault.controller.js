@@ -134,6 +134,26 @@ function disposition(name) {
   return `inline; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(name)}`;
 }
 
+/**
+ * Who may remove (and so restore) a document: they may read it, and they hold
+ * `delete` on the vault (MOD-64), or on clients (MOD-03) or suppliers (MOD-04)
+ * for a document of theirs. Grants are read on the identity schema first; the
+ * returned check runs on the document's schema (the two share a connection,
+ * see service.readerReach).
+ */
+async function removerFor(req) {
+  const user = req.user || {};
+  const { reach, removable } = await req.identityDb(async (c) => ({
+    reach: await library.reachFor(c, user),
+    removable: await library.removableFor(c, user),
+  }));
+  return (c) => async (kind, id) => {
+    const module = trash.removeModuleOf(kind);
+    const holds = user.is_ceo === true || removable.all || Boolean(module && removable.modules.includes(module));
+    return holds && service.mayRead(c, reach, id, user);
+  };
+}
+
 module.exports = {
   fileMeta,
   disposition,
@@ -155,15 +175,22 @@ module.exports = {
     sendPaged(res, await req.tenantDb((c) => service.listLibrary(c, reach, req.query)));
   }),
 
-  // Restore (DOC-15): for whoever may remove that kind of document (owner
-  // answer 6). The route asks only for the Library; the kind is in the row.
+  // Remove from the Library (owner answers of 10/12/2026): one or several
+  // documents to the Trash, each on its own. Any document, legal records
+  // included, for whoever may read it and holds `delete` on the vault, or on
+  // clients or suppliers for theirs. The answer lists what went and what did not.
+  remove: asyncHandler(async (req, res) => {
+    const allowed = await removerFor(req);
+    res.json({
+      data: await req.tenantDb((c) => trash.removeFromLibrary(c, { ids: req.body.ids, actor: req.user || { user_id: null }, allowed: allowed(c) })),
+    });
+  }),
+
+  // Restore (DOC-15): for whoever may remove that document (owner answer 6).
+  // The route asks only for the Library; the kind is in the row.
   restore: asyncHandler(async (req, res) => {
-    const removable = await req.identityDb((c) => library.removableFor(c, req.user));
-    const mayRemove = async (kind) => {
-      const module = trash.removeModuleOf(kind);
-      return Boolean(module && (req.user.is_ceo === true || removable.modules.includes(module)));
-    };
-    res.json({ data: await req.tenantDb((c) => trash.restore(c, { id: req.params.id, actor: req.user || { user_id: null }, mayRemove })) });
+    const allowed = await removerFor(req);
+    res.json({ data: await req.tenantDb((c) => trash.restore(c, { id: req.params.id, actor: req.user || { user_id: null }, mayRemove: allowed(c) })) });
   }),
 
   // Delete for good (DOC-15): Full on the vault, checked by the route.
@@ -346,5 +373,4 @@ module.exports = {
     });
     res.status(201).json({ data });
   }),
-  archive: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.archiveDocument(c, { id: req.params.id, actor: req.user || { user_id: null } })) })),
 };

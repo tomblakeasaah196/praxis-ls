@@ -1,8 +1,12 @@
 "use strict";
 /**
  * The Library Trash (DOC-14, DOC-15): a removed client or supplier document
- * keeps its file 30 days, Restore puts the record back, Delete for good refuses
- * a file another record still uses, and the purge counts what it kept.
+ * keeps its file 30 days, Restore puts the record back, Delete for good keeps
+ * a file another record still uses (hidden for good, bytes kept), and the
+ * purge counts what it kept.
+ *
+ * Remove from the Library (owner answers of 10/12/2026): any document, several
+ * at once, each on its own; a client's or supplier's file takes its record.
  */
 jest.mock("../../src/shared/events/emit", () => ({ audit: jest.fn(async () => {}) }));
 jest.mock("../../src/services/storage.service", () => ({ delete: jest.fn(async () => {}) }));
@@ -128,15 +132,25 @@ describe("destroy (Delete for good)", () => {
     expect(storage.delete).toHaveBeenCalledWith("tenant/docs/v-1.pdf");
   });
 
-  test("a file another record still uses stays in the Trash and nothing is deleted from storage", async () => {
+  test("a file an email still carries keeps its row and bytes, and leaves the Trash and the Library for good", async () => {
     const fk = Object.assign(new Error("fk"), { code: "23503" });
     const c = fakeClient([
       [/SELECT doc_id, storage_path/, { rows: [IN_TRASH] }],
       [/DELETE FROM document_vault/, fk],
     ]);
-    await expect(trash.destroy(c, { id: "v-1" })).rejects.toMatchObject({ code: "STILL_IN_USE", status: 409 });
+    await expect(trash.destroy(c, { id: "v-1" })).resolves.toEqual({ deleted: true, kept: true, id: "v-1" });
     expect(c.calls.map((x) => x.sql)).toContain("ROLLBACK");
+    const mark = c.calls.find((x) => /deleted_for_good_at/.test(x.sql));
+    expect(mark.sql).toMatch(/UPDATE document_vault/);
     expect(storage.delete).not.toHaveBeenCalled();
+    expect(audit).toHaveBeenCalledWith(c, expect.objectContaining({ action: "document_vault.deleted_for_good", metadata: expect.any(Object) }));
+  });
+
+  test("a file already deleted for good and kept for its email is not found again", async () => {
+    const kept = { ...IN_TRASH, trash_payload: { ...IN_TRASH.trash_payload, deleted_for_good_at: "2026-12-10T00:00:00Z" } };
+    const c = fakeClient([[/SELECT doc_id, storage_path/, { rows: [kept] }]]);
+    await expect(trash.destroy(c, { id: "v-1" })).rejects.toMatchObject({ code: "NOT_FOUND" });
+    await expect(trash.restore(c, { id: "v-1", mayRemove: async () => true })).rejects.toMatchObject({ code: "NOT_FOUND" });
   });
 });
 
@@ -158,6 +172,8 @@ describe("purgeExpired (the daily job)", () => {
     expect(out).toEqual({ deleted: 1, kept: 1, failed: 1 });
     const pick = c.calls[0];
     expect(pick.params.slice(0, 2)).toEqual(["2026-12-31T00:00:00.000Z", 30]);
+    // A file already kept for its email is never picked again.
+    expect(pick.sql).toContain("(trash_payload->>'deleted_for_good_at') IS NULL");
   });
 });
 
@@ -181,5 +197,111 @@ describe("the Library list", () => {
     expect(sql).toContain("dv.trashed_at IS NOT NULL");
     expect(sql).toMatch(/ORDER BY[\s\S]*dv\.trashed_at DESC/);
     expect(params).toEqual(expect.arrayContaining([["MOD-03"]]));
+    // What was deleted for good but kept for an email is not in the Trash either.
+    expect(sql).toContain("(dv.trash_payload->>'deleted_for_good_at') IS NULL");
+  });
+
+  test("archived files are found with the Archived status, and the Trash shows archived files that were removed", async () => {
+    const plain = { query: jest.fn(async () => ({ rows: [] })) };
+    await repo.libraryPage(plain, { ceo: true, modules: [] }, { tab: "documents" }).catch(() => {});
+    expect(pageQuery(plain)[0]).toContain("dv.status <> 'ARCHIVED'");
+
+    const asked = { query: jest.fn(async () => ({ rows: [] })) };
+    await repo.libraryPage(asked, { ceo: true, modules: [] }, { tab: "documents", status: "archived" }).catch(() => {});
+    expect(pageQuery(asked)[0]).not.toContain("dv.status <> 'ARCHIVED'");
+    expect(pageQuery(asked)[1]).toEqual(expect.arrayContaining(["ARCHIVED"]));
+
+    const bin = { query: jest.fn(async () => ({ rows: [] })) };
+    await repo.libraryPage(bin, { ceo: true, modules: [], removable: { all: true, modules: [] } }, { tab: "documents", trash: "1" }).catch(() => {});
+    expect(pageQuery(bin)[0]).not.toContain("dv.status <> 'ARCHIVED'");
+  });
+});
+
+describe("removeFromLibrary (Remove, several at once)", () => {
+  const vaultRow = (id, status = "VERIFIED") => ({ rows: [{ doc_id: id, status, trashed_at: null }] });
+
+  test("a file of no client or supplier leaves the Library alone, its status kept for Restore", async () => {
+    const c = fakeClient([
+      [/SELECT doc_id, status, trashed_at FROM document_vault/, vaultRow("v-9", "ARCHIVED")],
+      [/FROM app_user/, { rows: [{ user_id: "u-1" }] }],
+    ]);
+    const allowed = jest.fn(async () => true);
+    const out = await trash.removeFromLibrary(c, { ids: ["v-9"], actor: { user_id: "u-1" }, allowed });
+    expect(out).toEqual({ removed: [{ id: "v-9", kind: "library" }], refused: [] });
+    expect(allowed).toHaveBeenCalledWith("library", "v-9");
+    const upd = c.calls.find((x) => /UPDATE document_vault/.test(x.sql));
+    expect(JSON.parse(upd.params[2])).toEqual({ kind: "library", status: "ARCHIVED" });
+    expect(c.calls.some((x) => /DELETE FROM/.test(x.sql))).toBe(false);
+    expect(audit).toHaveBeenCalledWith(c, expect.objectContaining({ action: "document_vault.trashed" }));
+  });
+
+  test("a client's file takes its record with it, as on the 360, and compliance is read again", async () => {
+    const c = fakeClient([
+      [/SELECT doc_id, status, trashed_at FROM document_vault/, vaultRow("v-1")],
+      [/FROM client_document WHERE vault_id/, { rows: [ROW] }],
+      [/UPDATE document_vault/, { rows: [{ doc_id: "v-1" }] }],
+    ]);
+    const out = await trash.removeFromLibrary(c, { ids: ["v-1"], allowed: async (kind) => kind === "client" });
+    expect(out.removed).toEqual([{ id: "v-1", kind: "client" }]);
+    const del = c.calls.find((x) => /DELETE FROM client_document/.test(x.sql));
+    expect(del.params).toEqual(["d-1"]);
+    expect(audit).toHaveBeenCalledWith(c, expect.objectContaining({ action: "client_document.trashed" }));
+    expect(compliance.sync).toHaveBeenCalledWith(c, { kind: "client", partyId: "c-1" });
+  });
+
+  test("each document goes on its own: a refusal or a document already in the Trash does not stop the rest", async () => {
+    const c = fakeClient([
+      [/SELECT doc_id, status, trashed_at FROM document_vault/, (sql, [id]) =>
+        id === "gone" ? { rows: [] } : id === "binned" ? { rows: [{ doc_id: id, status: "VERIFIED", trashed_at: new Date() }] } : vaultRow(id)],
+    ]);
+    const allowed = async (_kind, id) => id !== "theirs";
+    const out = await trash.removeFromLibrary(c, { ids: ["mine", "theirs", "gone", "binned", "mine"], allowed });
+    expect(out.removed).toEqual([{ id: "mine", kind: "library" }]);
+    expect(out.refused.map((r) => [r.id, r.code])).toEqual([
+      ["theirs", "FORBIDDEN"],
+      ["gone", "NOT_FOUND"],
+      ["binned", "ALREADY_IN_TRASH"],
+    ]);
+    // One transaction per document that went, none for those refused.
+    expect(c.calls.filter((x) => x.sql === "BEGIN")).toHaveLength(1);
+  });
+
+  test("at most 100 documents at once", async () => {
+    const c = fakeClient([[/SELECT doc_id, status, trashed_at FROM document_vault/, (sql, [id]) => vaultRow(id)]]);
+    const ids = Array.from({ length: 130 }, (_, i) => `v-${i}`);
+    const out = await trash.removeFromLibrary(c, { ids, allowed: async () => true });
+    expect(out.removed).toHaveLength(trash.REMOVE_MAX);
+  });
+});
+
+describe("restore, for a file removed from the Library alone", () => {
+  const inBin = { ...IN_TRASH, trash_payload: { kind: "library", status: "VERIFIED" } };
+
+  test("comes back to the Library without touching any record", async () => {
+    const c = fakeClient([[/SELECT doc_id, storage_path/, { rows: [inBin] }]]);
+    const mayRemove = jest.fn(async () => true);
+    await expect(trash.restore(c, { id: "v-1", mayRemove })).resolves.toEqual({ restored: true, id: "v-1", kind: "library" });
+    expect(mayRemove).toHaveBeenCalledWith("library", "v-1");
+    expect(c.calls.some((x) => /SET trashed_at = NULL/.test(x.sql))).toBe(true);
+    expect(c.calls.some((x) => /INSERT/.test(x.sql))).toBe(false);
+  });
+
+  test("refuses someone who may not remove it", async () => {
+    const c = fakeClient([[/SELECT doc_id, storage_path/, { rows: [inBin] }]]);
+    await expect(trash.restore(c, { id: "v-1", mayRemove: async () => false })).rejects.toMatchObject({ code: "FORBIDDEN" });
+  });
+});
+
+describe("legal records, for the Remove confirm", () => {
+  const { legalRecord } = require("../../src/modules/vault/document_vault/document_vault.library");
+
+  test("reads the record a file belongs to and its type", () => {
+    expect(legalRecord({ ref_prefix: "final_invoice" })).toBe("accounting");
+    expect(legalRecord({ doc_type: "SUPPLIER_INVOICE" })).toBe("accounting");
+    expect(legalRecord({ doc_type: "PAYSLIP" })).toBe("payroll");
+    expect(legalRecord({ ref_prefix: "hr_contract" })).toBe("employment");
+    expect(legalRecord({ doc_type: "QUOTATION", signed: true })).toBe("signed");
+    expect(legalRecord({ doc_type: "QUOTATION", signed: false })).toBeNull();
+    expect(legalRecord({ doc_type: "CLIENT_DOCUMENT" })).toBeNull();
   });
 });
