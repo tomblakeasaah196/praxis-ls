@@ -33,6 +33,11 @@ router.post("/auth/pin/login", loginLimiter, validate("pinLogin"), c.pinLogin);
 // own token (derived from the backup key) on every route.
 router.use("/backup-agent", require("./ops/backup-agent.routes"));
 
+// The tenant CEO's answer to a purge request (PRG-04). Public: the CEO has no
+// console account, and the 72-hour single-use token in the emailed link is the
+// credential. Before platformAuth for the same reason as the backup agent.
+router.use("/", require("./purge/purge.routes").publicRouter);
+
 router.use(platformAuth);
 
 // Error Command Center (doc/PROMPT_ErrorMonitor_Module.md). Its own router
@@ -56,6 +61,11 @@ router.use("/", require("./monitoring/monitoring.routes"));
 // publish, unpublish, remove, preview. Its routes live with the help module,
 // each behind help.read or help.write (migration 0135).
 router.use("/help-videos", require("../help/help-video.routes").platformRouter);
+
+// The purge console (PRG-01 to PRG-04, doc/CONFIGURE_REVIEW_ENGINEERING_GUIDE.md
+// §3.5): Praxis deletes a tenant's LIVE records on the tenant CEO's written yes.
+// Its own router: fourteen routes under purge.read and purge.run.
+router.use("/", require("./purge/purge.routes").router);
 
 // Any signed-in platform user may ask who they are; it needs no capability.
 router.get("/me", c.me);

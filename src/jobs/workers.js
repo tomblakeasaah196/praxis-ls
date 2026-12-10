@@ -174,6 +174,8 @@ const PROCESSORS = [
   { name: "media-reconcile-scheduler", concurrency: 1, handler: require("./handlers/media-reconcile-scheduler") },
   // Help Center videos (doc/HELP_CENTER.md §7.1): pieces of an upload nobody finished, removed after a day.
   { name: "help-video-purge", concurrency: 1, handler: require("./handlers/help-video-purge") },
+  // Purge console (PRG-01 to PRG-04): quarantined files destroyed after 30 days, stale Approve links expired.
+  { name: "purge-sweep", concurrency: 1, handler: require("./handlers/purge-sweep") },
   // Help Center search (doc/HELP_CENTER.md §8.3): the meaning index, embedded once per piece of Help text.
   { name: "help-index", concurrency: 1, handler: require("./handlers/help-index") },
   { name: "mail-webhook-renew", concurrency: 2, handler: require("./handlers/mail-webhook-renew") },
@@ -596,6 +598,10 @@ async function scheduleRecurring() {
   // Help videos: an upload left unfinished for a day is aborted and its pieces removed. Every six
   // hours is plenty for a promise measured in days, and a tick with nothing to do is two queries.
   await enqueue("help-video-purge", "tick", {}, { repeat: { every: 6 * 60 * 60 * 1000 }, removeOnComplete: true, removeOnFail: 50 });
+
+  // Purge console: a quarantine is kept 30 days and an Approve link 72 hours, so every six hours
+  // keeps both promises within a quarter of a day. A pass with nothing due is three queries.
+  await enqueue("purge-sweep", "tick", {}, { repeat: { every: 6 * 60 * 60 * 1000 }, removeOnComplete: true, removeOnFail: 50 });
 
   // Help Center's meaning index: at boot (a release ships new chapters and manifests) and every
   // fifteen minutes (a vendor that was away, or a new embeddings model). A tick with nothing new
