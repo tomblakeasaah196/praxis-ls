@@ -33,7 +33,8 @@ export class PortalError extends Error {
   }
 }
 
-type Opts = Omit<RequestInit, "body"> & { body?: unknown; auth?: boolean };
+/** `whole` returns the body as sent, `{ data, meta }`, for a list that pages. */
+type Opts = Omit<RequestInit, "body"> & { body?: unknown; auth?: boolean; whole?: boolean };
 
 function signedOut() {
   portalSession.dropAccess();
@@ -41,7 +42,7 @@ function signedOut() {
 }
 
 async function send(path: string, opts: Opts): Promise<Response | null> {
-  const { body, auth = true, headers, ...rest } = opts;
+  const { body, auth = true, headers, whole: _whole, ...rest } = opts;
   const h = new Headers(headers);
   if (body !== undefined) h.set("Content-Type", "application/json");
   if (auth) {
@@ -95,6 +96,7 @@ export async function portalApi<T = unknown>(path: string, opts: Opts = {}): Pro
     reportLater(bad, `portal ${path.split("?")[0]}`.slice(0, 80));
     throw bad;
   }
+  if (opts.whole) return json as T;
   return (json && typeof json === "object" && "data" in json ? json.data : json) as T;
 }
 
@@ -262,7 +264,7 @@ export type PortalGrant = {
 };
 export type PortalMe = {
   portal_user: PortalUser;
-  grants: Record<"CLIENT" | "INVESTOR" | "AUDITOR", PortalGrant>;
+  grants: Record<"CLIENT" | "AUDITOR", PortalGrant>;
   company: { client_id: string; name: string; legal_name: string | null; language: string | null } | null;
 };
 export const portalMe = () => portalApi<PortalMe>("/me");
@@ -1042,94 +1044,31 @@ export const portalPushTest = (lang: string) =>
     body: {},
   });
 
-// ── Investor and auditor terminals ──────────────────────────────────────────
+// ── The auditor's Audit Log (SET-19) ────────────────────────────────────────
 
-type IncomeStatement = { charges: number; produits: number; hao_net: number; result: number };
-type BalanceSheet = { active: number; passif: number; result: number; balanced: boolean };
-
-export type InvestorView = {
-  portal: "INVESTOR";
-  /** OHADA basis. PRD open question 4 (IFRS view) resolved as OHADA — no restatement layer. */
-  basis: "OHADA";
-  period: { from: string; to: string };
-  kpis: {
-    revenue: number;
-    charges: number;
-    net_result: number;
-    net_margin_pct: number | null;
-    expense_ratio_pct: number | null;
-    cash_on_hand: number;
-    balance_sheet_total: number;
-  };
-  income_statement: IncomeStatement;
-  balance_sheet: BalanceSheet;
-  cash_position: { accounts: { account_code: string; balance: number }[]; total_cash: number };
-  cash_flow: Record<string, unknown>;
-};
-export type AuditTrailEntry = {
-  ledger_id: number;
+/** One Audit Log row, as Control > Audit Log reads it. */
+export type PortalAuditEntry = {
+  ledger_id: string | number;
   action: string;
-  module_key: string | null;
   entity_ref: string | null;
-  created_at: string;
-  actor_user_id: string | null;
+  entity_label: string | null;
+  entity_noun: string | null;
   actor_name: string | null;
-  actor_email: string | null;
-};
-export type TrialBalanceRow = { account_code: string; debit: string | number; credit: string | number };
-export type AuditorView = {
-  portal: "AUDITOR";
-  basis: "OHADA";
-  period: { from: string; to: string };
-  scope: { entity_id: string | null };
-  disclosure: string;
-  income_statement: IncomeStatement;
-  balance_sheet: BalanceSheet;
-  cash_flow: Record<string, unknown>;
-  trial_balance: { rows: TrialBalanceRow[]; totals: { debit: number; credit: number; balanced?: boolean } };
-  procurement_spend: unknown;
-  audit_trail: AuditTrailEntry[];
-};
-const periodQs = (q?: { from?: string; to?: string }) =>
-  new URLSearchParams(Object.entries(q || {}).filter(([, v]) => !!v) as [string, string][]).toString();
-export const portalInvestorView = (q?: { from?: string; to?: string }) => {
-  const s = periodQs(q);
-  return portalApi<InvestorView>(`/investor${s ? `?${s}` : ""}`);
-};
-export const portalAuditorView = (q?: { from?: string; to?: string }) => {
-  const s = periodQs(q);
-  return portalApi<AuditorView>(`/auditor${s ? `?${s}` : ""}`);
+  created_at: string;
 };
 
-// ── Auditor data room (PRD §5.2) ────────────────────────────────────────────
-
-export type PortalDataRoom = {
-  room_id: string;
-  subject_email: string;
-  request_note: string;
-  status: "OPEN" | "ANSWERED";
-  created_at: string;
-  answered_at: string | null;
-  answered_by: string | null;
-  doc_count: number;
-};
-export type PortalDataRoomDoc = {
-  doc_id: string;
-  doc_type: string | null;
-  original_name: string | null;
-  created_at: string;
-  name_en: string | null;
-  name_fr: string | null;
-  doc_type_code: string | null;
-};
-export type PortalDataRoomDetail = { room: PortalDataRoom; docs: PortalDataRoomDoc[] };
-export const portalDataRoomList = () => portalApi<PortalDataRoom[]>("/auditor/data-room");
-export const portalDataRoomCreate = (note: string) =>
-  portalApi<PortalDataRoom>("/auditor/data-room", { method: "POST", body: { note } });
-export const portalDataRoomDetail = (id: string) =>
-  portalApi<PortalDataRoomDetail>(`/auditor/data-room/${encodeURIComponent(id)}`);
-export const portalDataRoomDownload = (roomId: string, docId: string, filename: string) =>
-  portalDownload(
-    `/auditor/data-room/${encodeURIComponent(roomId)}/documents/${encodeURIComponent(docId)}/download`,
-    filename,
+/**
+ * The full Audit Log, newest first. `before` is the last `ledger_id` held, for
+ * Load More; `to` is exclusive. Read-only: the auditor's login has no route
+ * that writes.
+ */
+export async function portalAuditLog(q: { q?: string; from?: string; to?: string; before?: string; limit?: number }) {
+  const p = new URLSearchParams();
+  for (const [k, v] of Object.entries(q)) if (v !== undefined && v !== "") p.set(k, String(v));
+  const s = p.toString();
+  const r = await portalApi<{ data: PortalAuditEntry[]; meta?: { has_more?: boolean } }>(
+    `/auditor/audit-log${s ? `?${s}` : ""}`,
+    { whole: true },
   );
+  return { data: r.data ?? [], has_more: !!r.meta?.has_more };
+}

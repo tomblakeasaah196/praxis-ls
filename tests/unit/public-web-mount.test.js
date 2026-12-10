@@ -80,7 +80,7 @@ describe("public-web mount path", () => {
 
   test("does not claim the ERP's own entry points", () => {
     for (const p of ["/", "/login", "/reset-password", "/dashboard",
-                     "/settings/portal-access", "/operations/files"]) {
+                     "/control/portal-access", "/operations/files"]) {
       expect({ p, claimed: claims.test(p) }).toEqual({ p, claimed: false });
     }
   });

@@ -33,7 +33,6 @@ const ME = (scope: "ALL" | "OPERATIONS" | "BILLING" = "ALL") => ({
   portal_user: { portal_user_id: "u1", email: "marie@acme.cm", full_name: "Marie Nguema" },
   grants: {
     CLIENT: { allowed: true, client_id: "c1", expires_at: null, access_scope: scope, is_client_admin: true },
-    INVESTOR: { allowed: false, client_id: null, expires_at: null },
     AUDITOR: { allowed: false, client_id: null, expires_at: null },
   },
   company: { client_id: "c1", name: "Acme Trading", legal_name: null, language: "en" },
@@ -354,6 +353,55 @@ describe("a colleague given only Billing", () => {
     const labels = [...container.querySelectorAll(".pt-tab")].map((n) => n.textContent);
     expect(labels).not.toContain(en.nav.shipments);
     expect(calls).not.toContain("GET /portal/client/shipments");
+  });
+});
+
+describe("an auditor", () => {
+  const AUDITOR_ME = {
+    portal_user: { portal_user_id: "a1", email: "audit@firm.cm", full_name: "Awa Fotso" },
+    grants: {
+      CLIENT: { allowed: false, client_id: null, expires_at: null },
+      AUDITOR: { allowed: true, client_id: null, expires_at: "2027-03-10T23:59:59.999Z" },
+    },
+    company: null,
+  };
+  const ROW = (id: number, over: Record<string, unknown> = {}) => ({
+    ledger_id: String(id),
+    action: "invoice.posted",
+    entity_ref: `invoice:${id}`,
+    entity_label: `INV-${id}`,
+    entity_noun: "Invoice",
+    actor_name: "Paul Mbarga",
+    created_at: "2026-12-01T09:30:00Z",
+    ...over,
+  });
+
+  it("opens on the full Audit Log, read-only, and Load More asks for the rows before the last", async () => {
+    const asked: string[] = [];
+    stubApi(true, {
+      "/portal/me": () => [200, { data: AUDITOR_ME }],
+      "/portal/auditor/audit-log": (_init, url) => {
+        asked.push(url?.search ?? "");
+        const before = url?.searchParams.get("before");
+        return before
+          ? [200, { data: [ROW(1, { actor_name: null, action: "settings.changed" })], meta: { has_more: false, limit: 50 } }]
+          : [200, { data: [ROW(3), ROW(2)], meta: { has_more: true, limit: 50 } }];
+      },
+    });
+    sessionStorage.setItem("praxis.portal.token", "tok");
+    const view = await mount("/portal");
+    await waitFor(() => expect(view.getByText("INV-3", { exact: false })).toBeTruthy());
+    expect(view.getByText(en.audit.readOnly, { exact: false })).toBeTruthy();
+    // Nothing on the screen writes: no upload, no request form, no send.
+    expect(view.container.querySelector("textarea")).toBeNull();
+    expect(view.queryByText(/request a document/i)).toBeNull();
+
+    fireEvent.click(view.getByRole("button", { name: new RegExp(en.audit.loadMore, "i") }));
+    await waitFor(() => expect(view.getByText(en.audit.system, { exact: false })).toBeTruthy());
+    expect(asked.some((q) => q.includes("before=2"))).toBe(true);
+    expect(view.queryByRole("button", { name: new RegExp(en.audit.loadMore, "i") })).toBeNull();
+    // It only ever reads.
+    expect(calls.filter((c) => c.includes("/portal/auditor") && !c.startsWith("GET "))).toEqual([]);
   });
 });
 

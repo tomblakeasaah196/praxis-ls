@@ -15,7 +15,7 @@ const { AppError } = require("../../utils/errors");
 
 function portalAuth(portalType = null) {
   // NAMED, deliberately (API-F23 / SEC-L5). This returned an anonymous function,
-  // so `GET /portal/me`, `/client`, `/investor` and `/auditor` appeared in the
+  // so `GET /portal/me`, `/client` and the auditor routes appeared in the
   // route stack as `<anonymous>, <anonymous>` — indistinguishable from an
   // unauthenticated route. Every tool that reads the mounted routers to ask
   // "what is reachable without credentials?" therefore reported the entire
@@ -26,7 +26,10 @@ function portalAuth(portalType = null) {
   // hang a security inventory on, which is exactly TC-Q6's complaint about
   // matching middleware by name — but until the tooling matches by reference,
   // an anonymous auth middleware is an auth middleware nothing can see.
-  return async function portalAuthCheck(req, _res, next) {
+  //
+  // `.portal` names the grant it asks for, so a test can read the router and
+  // list exactly what each portal opens (tests/unit/portal-auditor.test.js).
+  const check = async function portalAuthCheck(req, _res, next) {
     const header = req.headers.authorization;
     if (!header || !header.startsWith("Bearer ")) throw new AppError("AUTH_REQUIRED", "Portal authorization required", 401);
     const payload = service.verifyToken(header.slice("Bearer ".length).trim());
@@ -53,6 +56,8 @@ function portalAuth(portalType = null) {
     }
     return next();
   };
+  check.portal = portalType;
+  return check;
 }
 
 /**

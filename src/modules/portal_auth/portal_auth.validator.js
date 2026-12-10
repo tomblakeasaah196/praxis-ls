@@ -331,12 +331,22 @@ const schemas = {
     language: z.enum(["en", "fr"]).optional(),
   }),
   pushUnsubscribe: z.object({ endpoint: z.string().url().max(1024) }).strict(),
+  // The deprecated staff onboarding toggle's path (a client and a step). It
+  // lived in the auditor data room's validator until that was removed (SET-19).
+  onboardingToggle: z.object({ clientId: z.string().guid(), stepKey: z.string().min(1).max(80) }),
 };
 
 const mw = (k) => (req, _res, next) => {
   const p = schemas[k].safeParse(req.body);
   if (!p.success) return next(new AppError("VALIDATION_ERROR", "Invalid body", 422, p.error.flatten().fieldErrors));
   req.body = p.data;
+  return next();
+};
+/** The same, for a route's path parameters. */
+const mwParams = (k) => (req, _res, next) => {
+  const p = schemas[k].safeParse(req.params);
+  if (!p.success) return next(new AppError("VALIDATION_ERROR", "Invalid request", 422, p.error.flatten().fieldErrors));
+  req.params = p.data;
   return next();
 };
 /** The same, for a GET's query string — parsed into `req.validatedQuery`. */
@@ -367,7 +377,7 @@ module.exports = {
   offerSignComplete: mw("offerSignComplete"), quoteFill: mw("quoteFill"),
   quotationDecline: mw("quotationDecline"),
   notifySettings: mw("notifySettings"), pushSubscribe: mw("pushSubscribe"), pushUnsubscribe: mw("pushUnsubscribe"),
-  places: mwQuery("places"),
+  places: mwQuery("places"), onboardingToggle: mwParams("onboardingToggle"),
   isPushService,
   schemas,
 };

@@ -118,6 +118,7 @@ const HUB_COMPONENT_KEYS: Record<string, string[]> = {
     "compliance-flags",
     "users",
     "roles",
+    "portal-access",
     "audit",
     "ai",
   ],

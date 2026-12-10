@@ -4,8 +4,8 @@
  *   PEOPLE       who at the client can sign in, what each of them sees
  *                (Everything / Shipments & documents / Billing), who manages
  *                their team, until when — and the invitation each is waiting
- *                on. Invite, resend, change and remove all happen here; the
- *                Settings → Portal access screen keeps investors and auditors.
+ *                on. Invite, resend, change and remove all happen here, and
+ *                Control > Portal Access offers the same invite (SET-19).
  *   ONBOARDING   the client's checklist, ticked off as each step completes.
  *                The steps themselves are the tenant's, set once for every
  *                client in ⚙ Settings on the Clients list.
@@ -72,7 +72,7 @@ export type PortalPerson = {
 };
 
 export type InviteDefaults = { access_scope: PortalScope; first_is_admin: boolean };
-type People = { members: PortalPerson[]; defaults: InviteDefaults; tenant_name?: string | null };
+export type People = { members: PortalPerson[]; defaults: InviteDefaults; tenant_name?: string | null };
 type Added = PortalPerson & { invite: { sent: boolean; emailed: boolean } };
 
 /** A contact on the client's record, offered as a one-tap invite. */
@@ -93,7 +93,7 @@ const SIGN_IN_TONE: Record<SignIn, Tone> = {
 };
 const SIGN_IN_LABEL: Record<SignIn, string> = {
   ACTIVE: "Can sign in",
-  INVITED: "Invitation sent",
+  INVITED: "Invitation Sent",
   INVITE_EXPIRED: "Invitation expired",
   NOT_INVITED: "Not invited yet",
   DISABLED: "Sign-in switched off",
@@ -116,7 +116,7 @@ function signInDetail(p: PortalPerson): string | null {
   return null;
 }
 
-const peoplePath = (clientId: string) => `/portal/clients/${encodeURIComponent(clientId)}/people`;
+export const peoplePath = (clientId: string) => `/portal/clients/${encodeURIComponent(clientId)}/people`;
 
 /**
  * A section heading and its one action — the same markup as the `Section`
@@ -386,7 +386,7 @@ export function ClientPortalPeople({
                   <span className="whitespace-nowrap">
                     {p.expires_at ? (
                       ended(p) ? (
-                        <Pill tone="bad">{tr("Access ended")}</Pill>
+                        <Pill tone="bad">{tr("Access Ended")}</Pill>
                       ) : (
                         dateFmt(p.expires_at)
                       )
@@ -447,7 +447,7 @@ function PersonPills({ p }: { p: PortalPerson }) {
         </Pill>
       ) : null}
       <Pill tone={SIGN_IN_TONE[p.sign_in]}>{tr(SIGN_IN_LABEL[p.sign_in])}</Pill>
-      {ended(p) ? <Pill tone="bad">{tr("Access ended")}</Pill> : null}
+      {ended(p) ? <Pill tone="bad">{tr("Access Ended")}</Pill> : null}
     </>
   );
 }
@@ -464,7 +464,13 @@ function ScopeChoice({ value, onChange }: { value: PortalScope; onChange: (s: Po
   );
 }
 
-function InviteSheet({
+/**
+ * Invite one person at a client to its portal. The Client 360's Portal tab and
+ * Control > Portal Access both open THIS dialog, on the same route
+ * (POST /portal/clients/:id/people, MOD-29 create), so a client login is made
+ * one way whichever door it was made from (SET-19, owner 10/12/2026).
+ */
+export function InviteSheet({
   open,
   clientId,
   defaults,

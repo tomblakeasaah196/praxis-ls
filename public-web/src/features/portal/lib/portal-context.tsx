@@ -11,7 +11,7 @@ import { portalMe, portalLogout, type PortalMe, type Scope } from "@/lib/portal-
 import { portalSession, refreshPortalSession, PORTAL_SIGNED_OUT } from "@/lib/portal-session";
 import { forgetPushDevice } from "./portal-pwa";
 
-export type PortalKind = "CLIENT" | "INVESTOR" | "AUDITOR";
+export type PortalKind = "CLIENT" | "AUDITOR";
 
 type Ctx = {
   me: PortalMe;
@@ -39,9 +39,9 @@ export const firstNameOf = (full: string | null | undefined): string | null => {
   return s ? s.split(/\s+/)[0] : null;
 };
 
-/** Which terminal a login opens on: a client first, then investor, auditor. */
+/** Which terminal a login opens on: a client first, then an auditor. */
 export function kindsOf(me: PortalMe): PortalKind[] {
-  return (["CLIENT", "INVESTOR", "AUDITOR"] as PortalKind[]).filter((k) => me.grants[k]?.allowed);
+  return (["CLIENT", "AUDITOR"] as PortalKind[]).filter((k) => me.grants[k]?.allowed);
 }
 
 type Status = { state: "checking" } | { state: "out" } | { state: "in"; me: PortalMe };

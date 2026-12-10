@@ -629,28 +629,15 @@ export const SPECS: ScreenSpec[] = [
     actions: ["New template"],
   },
   {
-    path: "portal/access",
-    area: "Settings",
-    title: "Portal access",
+    path: "control/portal-access",
+    area: "Control",
+    title: "Portal Access",
     purpose:
-      "Grant scoped external access — clients see their files and invoices, investors a board terminal, auditors a time-boxed view.",
-    module: "portal",
+      "Everyone outside the company who can sign in: client contacts follow their files and invoices, auditors read the full Audit Log until their last day of access.",
+    module: "MOD-67",
     status: "ready",
-    tabs: [
-      {
-        label: "Grants",
-        columns: ["Party", "Type", "Scope", "Expires", "Status"],
-        actions: ["Grant access", "Revoke"],
-      },
-      {
-        label: "Client view",
-        columns: ["File", "Invoices", "Receivables ageing"],
-      },
-      {
-        label: "Investor terminal",
-        columns: ["Income statement", "Cash position"],
-      },
-    ],
+    columns: ["Person", "Portal", "Sign-In", "Access Ends"],
+    actions: ["Add Client Login", "Add Auditor", "Resend Invitation", "Remove Access"],
   },
 
   /* ───────────────────────────── People & HR ───────────────────────────── */

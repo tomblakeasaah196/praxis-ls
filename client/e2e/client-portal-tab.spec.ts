@@ -158,11 +158,10 @@ async function openClients(page: Page, search = "") {
 
 const GRANTS = [
   { portal_access_id: "pa-1", portal: "AUDITOR", subject_email: "auditor@kpmg-cameroun.example", client_id: null, expires_at: "2026-12-31T23:59:59.999Z", created_at: "2026-09-01T09:00:00Z" },
-  { portal_access_id: "pa-2", portal: "INVESTOR", subject_email: "board.member@fund.example", client_id: null, expires_at: null, created_at: "2026-08-15T09:00:00Z" },
   { portal_access_id: "pa-3", portal: "CLIENT", subject_email: "ops@client-one.example", client_id: "c-1", expires_at: null, created_at: "2026-09-02T09:00:00Z" },
   { portal_access_id: "pa-4", portal: "CLIENT", subject_email: "finance@client-one.example", client_id: "c-1", expires_at: null, created_at: "2026-09-03T09:00:00Z" },
 ];
-const PORTAL_USERS = [{ portal_user_id: "u-1", email: "board.member@fund.example", last_login_at: "2026-09-20T09:00:00Z" }];
+const PORTAL_USERS = [{ portal_user_id: "u-1", email: "ops@client-one.example", last_login_at: "2026-09-20T09:00:00Z" }];
 
 async function openPortalAccess(page: Page) {
   await seedSession(page);
@@ -176,8 +175,9 @@ async function openPortalAccess(page: Page) {
   await page.route("**/api/tenant/clients**", (route) =>
     route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(CLIENTS) }),
   );
-  await page.goto("/settings/portal-access", { waitUntil: "domcontentloaded" });
-  await page.getByRole("heading", { level: 1, name: "Portal access" }).waitFor({ timeout: 15_000 });
+  // Control > Portal Access since SET-19 (10/12/2026); the Settings address redirects.
+  await page.goto("/control/portal-access", { waitUntil: "domcontentloaded" });
+  await page.getByRole("heading", { level: 1, name: "Portal Access" }).waitFor({ timeout: 15_000 });
   await page.getByText("auditor@kpmg-cameroun.example").first().waitFor({ timeout: 15_000 });
   await splashGone(page);
 }
@@ -269,10 +269,9 @@ test.describe("on a phone", () => {
     await info.attach("settings-phone", { body: await page.screenshot(), contentType: "image/png" });
   });
 
-  test("Portal access is a card per grant", async ({ page }, info) => {
+  test("Portal Access is a card per login", async ({ page }, info) => {
     await openPortalAccess(page);
-    await expect(page.getByText("auditor@kpmg-cameroun.example")).toBeVisible();
-    await expect(page.locator("table").first()).toBeVisible(); // the short client list stays a table
+    await expect(page.getByText("auditor@kpmg-cameroun.example").first()).toBeVisible();
     expect(await overflowing(page, "main")).toEqual([]);
     const scrollX = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     expect(scrollX).toBe(0);
@@ -341,10 +340,10 @@ for (const width of [1280, 1440, 1920]) {
       await info.attach(`settings-${width}`, { body: await page.screenshot(), contentType: "image/png" });
     });
 
-    test("Portal access is the shared list table, rows at the user's density", async ({ page }, info) => {
+    test("Portal Access is the shared list table, rows at the user's density", async ({ page }, info) => {
       await openPortalAccess(page);
       const grants = page.locator("table").first();
-      await expect(grants.locator("thead th")).toHaveText(["Email", "Portal", "Sign-in", "Access until", "Granted", "Actions"]);
+      await expect(grants.locator("thead th")).toHaveText(["Person", "Portal", "Sign-In", "Access Ends", "Actions"]);
       const frame = await grants.evaluate((t) => {
         const box = t.parentElement as HTMLElement;
         return box.scrollWidth - box.clientWidth;

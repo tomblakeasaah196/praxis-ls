@@ -4,9 +4,8 @@
  * TC-C10 — portal auth at 3.2% functions.
  *
  * This is the only authentication surface in the product that faces people
- * outside the company: client contacts, investors and auditors. An auditor
- * grant exposes the tenant's full financial statements and general-ledger
- * trail; a client grant exposes that client's dossiers, invoices and
+ * outside the company: client contacts and auditors. An auditor grant
+ * exposes the tenant's full Audit Log; a client grant exposes that client's dossiers, invoices and
  * receivables ageing. It is also the surface least likely to have a password
  * manager behind it, and it was the least tested thing in the repository.
  *

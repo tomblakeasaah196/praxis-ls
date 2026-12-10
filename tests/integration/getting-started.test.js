@@ -43,7 +43,7 @@ d("Getting started on an empty LIVE (meeting 6, 3.9)", () => {
     expect(g.env).toBe("live");
     expect(g.items.map((i) => [i.key, i.label, i.to])).toEqual([
       ["client", "Create a client", "/master/clients"],
-      ["portal", "Invite them to the portal", "/settings/portal-access"],
+      ["portal", "Invite them to the portal", "/control/portal-access"],
       ["file", "Open the first operations file", "/operations/files"],
       ["treasury", "Set the treasury accounts", "/master/treasury-accounts"],
       ["mailbox", "Connect the mailbox", "/comms/setup"],

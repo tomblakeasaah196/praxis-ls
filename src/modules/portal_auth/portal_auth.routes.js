@@ -9,15 +9,9 @@
  *                         GET  /portal/client   (CLIENT grant)
  *                         GET  /portal/client/documents          (CLIENT grant)
  *                         GET  /portal/client/documents/:id/download (CLIENT grant)
- *                         GET  /portal/investor (INVESTOR grant)
- *                         GET  /portal/auditor  (AUDITOR grant)
- *                         GET/POST /portal/auditor/data-room     (AUDITOR grant)
- *                         GET  /portal/auditor/data-room/:id     (AUDITOR grant)
- *                         GET  /portal/auditor/data-room/:id/documents/:docId/download (AUDITOR grant)
- *   STAFF (MOD-67)        GET  /portal/data-room
- *                         POST /portal/data-room/:id/documents
- *                         POST /portal/data-room/:id/answer
- *                         GET  /portal/users
+ *                         GET  /portal/auditor/audit-log (AUDITOR grant: the full
+ *                              Audit Log, read-only, and nothing else; SET-19)
+ *   STAFF (MOD-67)        GET  /portal/users
  *                         POST /portal/users
  *                         POST /portal/users/invite
  *                         POST /portal/users/:id/password
@@ -41,6 +35,7 @@ const c = require("./portal_auth.controller");
 // Names match what the write-route validator gate recognises (`controller` /
 // `validator` / `c` / `v`) — a chain named `controller.` or `validator.` reads as unvalidated.
 const controller = require("../portal/portal.controller");
+const auditLog = require("../security/audit_ledger/audit_ledger.controller");
 const v = require("./portal_auth.validator");
 // The staff half's shared forms (14260, D1/D2): the Accept dialog and "Request
 // from client" validate with the same schemas the API does.
@@ -50,7 +45,7 @@ const { body } = require("../../shared/http/validate");
 // proof of payment, the client's own team — and the staff half of each.
 const pc = require("../portal/portal_client.controller");
 // SEC-C3, 2026-08-04. The portal is the INTERNET-FACING auth tier — external
-// clients, investors and auditors — and it was the least protected: no limiter
+// clients and auditors — and it was the least protected: no limiter
 // on any of the three public routes, and (SEC-H6) an 8-character password
 // policy with no complexity or breach check behind them. The password policy is
 // a separate fix; this closes the unlimited-guessing half.
@@ -158,16 +153,13 @@ router.get("/client/tickets", portalAuth("CLIENT"), OPS, c.tickets);
 router.get("/client/tickets/:id", portalAuth("CLIENT"), OPS, c.ticket);
 router.post("/client/tickets", portalAuth("CLIENT"), OPS, v.raiseTicket, c.raiseTicket);
 router.post("/client/tickets/:id/replies", portalAuth("CLIENT"), OPS, v.replyTicket, c.replyTicket);
-router.get("/investor", portalAuth("INVESTOR"), c.investor);
-router.get("/auditor", portalAuth("AUDITOR"), c.auditor);
-// Auditor data room (PRD §5.2) — the auditor's requests and the documents
-// staff answered with. Scoped to the grant identity, like every portal route.
-const ctrl = require("../audit_room/audit_room.controller");
-const validator = require("../audit_room/audit_room.validator");
-router.get("/auditor/data-room", portalAuth("AUDITOR"), ctrl.list);
-router.post("/auditor/data-room", portalAuth("AUDITOR"), validator.create, ctrl.create);
-router.get("/auditor/data-room/:id", portalAuth("AUDITOR"), validator.id, ctrl.detail);
-router.get("/auditor/data-room/:id/documents/:docId/download", portalAuth("AUDITOR"), validator.idDoc, ctrl.download);
+// The auditor's whole portal (SET-19, owner 10/12/2026): "For now let them
+// see the full Audit Log. Full." It is the staff Audit Log's own reader
+// (Control > Audit Log), so the two can never disagree: the same search, the
+// same period, the same names and labels, the same Load More. It is a GET and
+// the ONLY route an AUDITOR grant opens: an auditor writes nothing, and
+// tests/unit/portal-auditor.test.js reads this router to prove it.
+router.get("/auditor/audit-log", portalAuth("AUDITOR"), auditLog.list);
 // Client portal — onboarding command centre, secure messaging + certified
 // PDF export, and self-service quoting (PRD §11.1). All scoped to the grant's
 // client_id (controller `clientId(req)`); `export` is a static path so it is
@@ -241,13 +233,6 @@ router.post("/users/invite", authMiddleware, requirePermission(M, "create"), v.i
 router.post("/users/:id/password", authMiddleware, requirePermission(M, "edit"), v.password, c.setPassword);
 router.post("/users/:id/status", authMiddleware, requirePermission(M, "edit"), v.status, c.setStatus);
 
-// Staff: manage the data room — list every request, attach vault documents,
-// mark answered. Same gate (MOD-67) as the portal users/grants above.
-router.get("/data-room", authMiddleware, requirePermission(M, "view"), ctrl.listStaff);
-router.get("/data-room/:id", authMiddleware, requirePermission(M, "view"), validator.id, ctrl.detailStaff);
-router.post("/data-room/:id/documents", authMiddleware, requirePermission(M, "edit"), validator.attach, ctrl.attach);
-router.post("/data-room/:id/answer", authMiddleware, requirePermission(M, "edit"), validator.id, ctrl.answer);
-
 // Staff: client portal support — the account team's side of the thread and the
 // onboarding checklist. Same gate (MOD-67).
 router.get("/messages", authMiddleware, requirePermission(M, "view"), controller.staffMessages);
@@ -300,13 +285,13 @@ const onboardingSunset = deprecate({
   reason: "A client's onboarding checklist is managed from the Client 360 since Settings → Client support was retired.",
 });
 router.get("/onboarding", authMiddleware, requirePermission(M, "view"), onboardingSunset, controller.staffOnboarding);
-router.post("/onboarding/:clientId/:stepKey", authMiddleware, requirePermission(M, "edit"), onboardingSunset, validator.toggle, controller.staffToggleOnboarding);
+router.post("/onboarding/:clientId/:stepKey", authMiddleware, requirePermission(M, "edit"), onboardingSunset, v.onboardingToggle, controller.staffToggleOnboarding);
 
 // A client's portal, managed from that client's record (Client 360 → Portal):
 // who at the client can sign in, what each of them sees, and their onboarding
 // checklist. MOD-29 — the team that runs the client portal decides who at a
-// client gets in. Investor and auditor grants stay on MOD-67 (`/portals/access`):
-// they open the tenant's own books, not one client's shipments.
+// client gets in. Auditor grants stay on MOD-67 (`/portals/access`): they open
+// the tenant's own Audit Log, not one client's shipments.
 const CP = (action) => requirePermission("MOD-29", action);
 router.get("/clients/:clientId/people", authMiddleware, PORTAL_CLIENT, CP("view"), pc.staffPeople);
 router.post("/clients/:clientId/people", authMiddleware, PORTAL_CLIENT, CP("create"), v.staffPersonAdd, pc.staffPeopleAdd);

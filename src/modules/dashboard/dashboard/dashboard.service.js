@@ -278,7 +278,7 @@ function controlTowerOptions(q = {}) {
  */
 const GETTING_STARTED = [
   { key: "client", label: "Create a client", to: "/master/clients", done: (n) => n.clients > 0, count: (n) => n.clients },
-  { key: "portal", label: "Invite them to the portal", to: "/settings/portal-access", done: (n) => n.portal_invites > 0, count: (n) => n.portal_invites },
+  { key: "portal", label: "Invite them to the portal", to: "/control/portal-access", done: (n) => n.portal_invites > 0, count: (n) => n.portal_invites },
   { key: "file", label: "Open the first operations file", to: "/operations/files", done: (n) => n.operations_files > 0, count: (n) => n.operations_files },
   { key: "treasury", label: "Set the treasury accounts", to: "/master/treasury-accounts", done: (n) => n.treasury_accounts > 0, count: (n) => n.treasury_accounts },
   { key: "mailbox", label: "Connect the mailbox", to: "/comms/setup", done: (n) => n.mailboxes > 0, count: (n) => n.mailboxes },

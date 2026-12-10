@@ -8,6 +8,7 @@
  *   Compliance Flags  what a client, supplier or record is missing
  *   Users             people, and one page per person with what they can do
  *   Roles             roles, and one page per role
+ *   Portal Access     who outside the company can sign in: clients, auditors
  *   Audit Log         who did what, and when
  *   AI Control        what Praxis AI cost this month, and its budget
  *
@@ -30,6 +31,7 @@ import { ApprovalChainsPage } from "@/features/governance/approval-chains";
 import { AuditPage } from "@/features/governance/audit";
 import { UsersPage } from "@/features/security/users";
 import { RolesPage } from "@/features/security/roles";
+import { PortalAccessPage } from "@/features/portal/portal-access";
 import { ComplianceFlagsPage } from "@/features/vault/compliance-flags";
 import { AiControlPage } from "@/features/ai-control/pages";
 import { ControlOverview } from "./overview";
@@ -41,6 +43,7 @@ const TABS = hubTabs("/control", {
   "compliance-flags": ComplianceFlagsPage,
   users: UsersPage,
   roles: RolesPage,
+  "portal-access": PortalAccessPage,
   audit: AuditPage,
   ai: AiControlPage,
 });

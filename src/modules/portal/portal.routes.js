@@ -1,8 +1,9 @@
 /**
- * Portals. Access management (grant/revoke/list) is IAM-gated (MOD-67). Each
- * data view is additionally feature-gated: portal.client (MOD-29), portal.investor
- * (MOD-56), portal.audit (MOD-69). External-user auth is a separate surface; these
- * routes let staff manage grants and preview each portal's exact scope.
+ * Portals. Access management (grant/revoke/list) is IAM-gated (MOD-67), and the
+ * client view is additionally feature-gated (portal.client, MOD-29). There are
+ * two portals since SET-19 (10/12/2026): Client and Auditor. An auditor reads
+ * the full Audit Log, which staff already open at Control > Audit Log, so it
+ * has no staff preview here. External-user auth is a separate surface.
  */
 "use strict";
 const express = require("express");
@@ -30,7 +31,5 @@ router.get("/client", requireFeature("portal.client"), requirePermission("MOD-29
 router.get("/client/dossier/:dossierId", requireFeature("portal.client"), requirePermission("MOD-29", "view"), controller.staffClientChain);
 // Meeting 5 — one issued invoice, grouped by family, for the staff preview.
 router.get("/client/invoice/:invoiceId", requireFeature("portal.client"), requirePermission("MOD-29", "view"), controller.staffClientInvoice);
-router.get("/investor", requireFeature("portal.investor"), requirePermission("MOD-56", "view"), controller.investor);
-router.get("/auditor", requireFeature("portal.audit"), requirePermission("MOD-69", "view"), controller.auditor);
 
 module.exports = { basePath: "/portals", feature: null, router };

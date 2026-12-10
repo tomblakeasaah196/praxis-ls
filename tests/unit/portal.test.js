@@ -1,27 +1,17 @@
 "use strict";
 
-// Mock the delegated producers so the portal views can be exercised without a DB.
-jest.mock("../../src/modules/vault/report/report.service", () => ({
-  run: jest.fn(async (_c, { reportKey }) => {
-    const data =
-      {
-        income_statement: { produits: 1000, charges: 600, result: 400 },
-        balance_sheet: { active: 5000 },
-        cash_position: { total_cash: 250 },
-        cash_flow: { net: 100 },
-        trial_balance: { rows: [], totals: { debit: 5, credit: 5 } },
-        procurement_spend: { total: 300 },
-      }[reportKey] || {};
-    return { report_key: reportKey, data };
-  }),
-}));
+// The grant rules without a database: the repo and the event writers are stubs.
 jest.mock("../../src/modules/portal/portal.repo", () => ({
-  auditLedger: jest.fn(async () => [
-    { ledger_id: 1, action: "invoice.posted", actor_name: "Jane" },
-  ]),
+  insertAccess: jest.fn(async (_c, row) => ({ portal_access_id: "pa-1", ...row })),
+  portalSetting: jest.fn(async () => null),
+  countClientGrants: jest.fn(async () => 0),
+}));
+jest.mock("../../src/shared/events/emit", () => ({
+  ...jest.requireActual("../../src/shared/events/emit"),
+  emitEvent: jest.fn(async () => {}),
+  audit: jest.fn(async () => {}),
 }));
 
-const report = require("../../src/modules/vault/report/report.service");
 const repo = require("../../src/modules/portal/portal.repo");
 const portal = require("../../src/modules/portal/portal.service");
 const { isGrantUsable } = require("../../src/modules/portal/portal.rules");
@@ -49,73 +39,38 @@ describe("Portal access grant usability", () => {
   });
 });
 
-describe("investorView KPIs (OHADA basis — PRD Q4 resolved)", () => {
-  test("derives net margin + expense ratio from the statements", async () => {
-    const out = await portal.investorView(
-      {},
-      { params: { from: "2026-01-01", to: "2026-06-30" } },
-    );
-    expect(out.basis).toBe("OHADA");
-    expect(out.kpis.net_margin_pct).toBe(40); // 400/1000
-    expect(out.kpis.expense_ratio_pct).toBe(60); // 600/1000
-    expect(out.kpis.revenue).toBe(1000);
+describe("two portals: Client and Auditor (SET-19)", () => {
+  beforeEach(() => repo.insertAccess.mockClear());
+  const future = () => new Date(Date.now() + 90 * 86400000).toISOString().slice(0, 10);
+
+  test("the Investor portal is gone", async () => {
+    expect(portal.PORTALS).toEqual(["CLIENT", "AUDITOR"]);
+    await expect(
+      portal.grantAccess({}, { portal: "INVESTOR", subjectEmail: "i@example.com", expiresAt: future() }),
+    ).rejects.toMatchObject({ code: "BAD_PORTAL" });
+    expect(repo.insertAccess).not.toHaveBeenCalled();
   });
 
-  test("margins are null (not 0 or Infinity) when revenue is zero", async () => {
-    const orig = report.run.getMockImplementation();
-    report.run.mockImplementation(async (c, args) =>
-      args.reportKey === "income_statement"
-        ? { data: { produits: 0, charges: 0, result: 0 } }
-        : orig(c, args),
-    );
-    const out = await portal.investorView({}, { params: {} });
-    expect(out.kpis.net_margin_pct).toBeNull();
-    expect(out.kpis.expense_ratio_pct).toBeNull();
-    report.run.mockImplementation(orig);
-  });
-});
-
-describe("auditorView (curated, period-scoped)", () => {
-  beforeEach(() => repo.auditLedger.mockClear());
-
-  test("composes statements + procurement + a named audit trail, OHADA basis", async () => {
-    const out = await portal.auditorView(
-      {},
-      { params: { from: "2026-01-01", to: "2026-12-31", entity_id: "e1" } },
-    );
-    expect(out.portal).toBe("AUDITOR");
-    expect(out.basis).toBe("OHADA");
-    expect(out.scope.entity_id).toBe("e1");
-    expect(out.income_statement).toBeDefined();
-    expect(out.trial_balance).toBeDefined();
-    expect(out.procurement_spend).toBeDefined();
-    expect(out.audit_trail).toEqual([
-      { ledger_id: 1, action: "invoice.posted", actor_name: "Jane" },
-    ]);
-    expect(out.disclosure).toMatch(/excluded/i);
+  test("an auditor's access always ends: no end date is refused", async () => {
+    await expect(
+      portal.grantAccess({}, { portal: "AUDITOR", subjectEmail: "a@example.com" }),
+    ).rejects.toMatchObject({ code: "END_DATE_REQUIRED", status: 422 });
+    expect(repo.insertAccess).not.toHaveBeenCalled();
   });
 
-  test("queries the ledger with a finance/document allow-list, never HR/security", async () => {
-    await portal.auditorView(
-      {},
-      { params: { from: "2026-01-01", to: "2026-12-31" } },
-    );
-    const arg = repo.auditLedger.mock.calls[0][1];
-    expect(arg.from).toBe("2026-01-01");
-    expect(arg.to).toBe("2026-12-31");
-    expect(arg.prefixes).toEqual(
-      expect.arrayContaining(["invoice", "journal", "document", "costing"]),
-    );
-    for (const banned of [
-      "permission",
-      "role",
-      "godmode",
-      "payroll",
-      "employee",
-      "user",
-      "session",
-    ]) {
-      expect(arg.prefixes).not.toContain(banned);
-    }
+  test("an end date already passed is refused", async () => {
+    await expect(
+      portal.grantAccess({}, { portal: "AUDITOR", subjectEmail: "a@example.com", expiresAt: "2020-01-01" }),
+    ).rejects.toMatchObject({ code: "END_DATE_PAST" });
+  });
+
+  test("a future end date grants it, never scoped to a client", async () => {
+    const row = await portal.grantAccess({}, {
+      portal: "AUDITOR", subjectEmail: "Auditor@Example.com", expiresAt: future(), clientId: "cl-1",
+    });
+    expect(row.portal).toBe("AUDITOR");
+    expect(row.subject_email).toBe("auditor@example.com");
+    expect(row.client_id).toBeNull();
+    expect(row.expires_at).toBe(future());
   });
 });

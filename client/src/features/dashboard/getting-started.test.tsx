@@ -54,7 +54,7 @@ const CHECKLIST: GettingStarted = {
   total: 6,
   items: [
     { key: "client", label: "Create a client", to: "/master/clients", done: true, count: 1 },
-    { key: "portal", label: "Invite them to the portal", to: "/settings/portal-access", done: false, count: 0 },
+    { key: "portal", label: "Invite them to the portal", to: "/control/portal-access", done: false, count: 0 },
     { key: "file", label: "Open the first operations file", to: "/operations/files", done: false, count: 0 },
     { key: "treasury", label: "Set the treasury accounts", to: "/master/treasury-accounts", done: true, count: 2 },
     { key: "mailbox", label: "Connect the mailbox", to: "/comms/setup", done: false, count: 0 },
@@ -74,7 +74,7 @@ describe("Getting started", () => {
     const links = within(list).getAllByRole("link");
     expect(links.map((a) => a.getAttribute("href"))).toEqual([
       "/master/clients",
-      "/settings/portal-access",
+      "/control/portal-access",
       "/operations/files",
       "/master/treasury-accounts",
       "/comms/setup",

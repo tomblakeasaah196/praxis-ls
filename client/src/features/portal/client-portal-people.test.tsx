@@ -2,7 +2,7 @@
  * A client's portal, managed from the Client 360's Portal tab: who at the
  * client can sign in, the invitation each is waiting on, and their onboarding
  * checklist. Every write goes to the client-scoped routes (MOD-29), never to
- * the investor/auditor screen's.
+ * the auditor grant's.
  *
  * Both shells are exercised: the desktop table (jsdom's default — no
  * matchMedia means "desktop") and the phone's cards, with `matchMedia`

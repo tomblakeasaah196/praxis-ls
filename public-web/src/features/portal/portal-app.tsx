@@ -1,6 +1,6 @@
 /**
- * The external portal — a client's, an investor's or an auditor's view of the
- * tenant, behind their own sign-in.
+ * The external portal: a client's or an auditor's view of the tenant, behind
+ * their own sign-in.
  *
  * What this file owns: the routes, the portal's own light/dark ground (applied
  * on the way in, handed back to the public site on the way out), the layer the
@@ -19,7 +19,7 @@ import { Routes, Route, Navigate, useLocation } from "react-router-dom";
 import { useLang, getLang } from "@/lib/i18n";
 import { applyPortalTheme, restoreSiteTheme, watchSystemTheme, resolvePortalTheme } from "./lib/theme";
 import { usePortalPwa } from "./lib/portal-pwa";
-import { PortalSessionGate, type PortalKind } from "./lib/portal-context";
+import { PortalSessionGate } from "./lib/portal-context";
 import { LayerContext, ToastProvider, EmptyState } from "./ui/kit";
 import { BrandMark } from "./ui/brand";
 import { LockIcon, LogOutIcon } from "./ui/icons";
@@ -35,7 +35,7 @@ import { RequestsPage } from "./screens/quotes";
 import { QuotationsPage } from "./screens/offers";
 import { QuotationPage } from "./screens/quotation";
 import { AccountPage } from "./screens/account";
-import { InvestorTerminal, AuditorTerminal } from "./screens/terminals";
+import { AuditorTerminal } from "./screens/terminals";
 
 export function PortalApp() {
   useLang();
@@ -91,7 +91,8 @@ function SignedIn() {
             </Routes>
           ) : (
             <Routes>
-              <Route index element={<Terminal kind={ctx.kind} />} />
+              {/* The one other portal is the auditor's: the Audit Log (SET-19). */}
+              <Route index element={<AuditorTerminal />} />
               <Route path="account" element={<AccountPage />} />
               <Route path="*" element={<Navigate to="/portal" replace />} />
             </Routes>
@@ -123,10 +124,6 @@ function OldQuotes() {
  *  not on a screen of 403s. */
 function Guard({ ok, el }: { ok: boolean; el: React.ReactElement }) {
   return ok ? el : <Navigate to="/portal" replace />;
-}
-
-function Terminal({ kind }: { kind: PortalKind }) {
-  return kind === "INVESTOR" ? <InvestorTerminal /> : <AuditorTerminal />;
 }
 
 /** While the session is checked: the tenant's mark on the portal's ground. */
