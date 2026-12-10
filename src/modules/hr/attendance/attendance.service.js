@@ -32,6 +32,7 @@ const analytics = require("./attendance.analytics");
 const attendanceExport = require("./attendance.export");
 const calendar = require("./attendance.calendar");
 const reminders = require("./attendance.reminders");
+const { bestEffort } = require("./attendance.best-effort");
 
 const base = makeService({ repo, moduleKey: events.MODULE, entity: "attendance", events });
 
@@ -229,24 +230,6 @@ async function forClock(client, row) {
   if (!row) return null;
   const device = row.hr_device_id ? await repo.getDevice(client, row.hr_device_id) : null;
   return { ...row, device_label: device ? device.label : null, location_status: locationStatus(row) };
-}
-
-/**
- * Run an optional step inside a SAVEPOINT, so a failure rolls back only that
- * step. Inside a request's transaction a failed query otherwise poisons every
- * query after it, and "best effort" would take the whole punch down with it.
- * Rethrows after the rollback: the caller decides what to log.
- */
-async function bestEffort(client, name, fn) {
-  await client.query(`SAVEPOINT ${name}`);
-  try {
-    const out = await fn();
-    await client.query(`RELEASE SAVEPOINT ${name}`);
-    return out;
-  } catch (err) {
-    await client.query(`ROLLBACK TO SAVEPOINT ${name}`);
-    throw err;
-  }
 }
 
 /**

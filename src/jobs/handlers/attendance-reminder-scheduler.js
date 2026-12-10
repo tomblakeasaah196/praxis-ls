@@ -30,8 +30,9 @@ module.exports = async function attendanceReminderScheduler() {
       "sweep",
       { tenantMeta: meta },
       // One job id per tenant so a tick that overlaps its predecessor cannot
-      // stack two sweeps of the same people. BullMQ dedupes on it.
-      { jobId: `attreminder:${meta.db_name}`, attempts: 1, removeOnComplete: true, removeOnFail: true },
+      // stack two sweeps of the same people. BullMQ dedupes on it. No colon:
+      // BullMQ refuses a custom id with one unless it has exactly three parts.
+      { jobId: `attreminder-${meta.db_name}`, attempts: 1, removeOnComplete: true, removeOnFail: true },
     );
     enqueued += 1;
   }
