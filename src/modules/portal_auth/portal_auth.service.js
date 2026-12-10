@@ -1,6 +1,6 @@
 /**
  * Portal auth (PRD §11.1) — authentication for EXTERNAL portal users (client
- * contacts, investors, auditors). Deliberately parallel to app_user and kept off
+ * contacts, auditors). Deliberately parallel to app_user and kept off
  * the RBAC path: a portal user has no role/capability and can only ever reach the
  * scoped portal views. The token carries identity only; the *scope* is resolved
  * per request from portal_access (0340), so revoking a grant cuts access at once.
@@ -327,9 +327,9 @@ async function createUser(client, { email, password, fullName }) {
   // and "12345678" both passed.
   //
   // The weakness was inverted relative to exposure: a portal account belongs to
-  // an external client contact, investor or auditor, and it exposes that
-  // client's dossiers, invoices and receivables ageing — or, for an auditor
-  // grant, the tenant's full financial statements and general-ledger trail.
+  // an external client contact or auditor, and it exposes that client's
+  // dossiers, invoices and receivables ageing, or, for an auditor grant, the
+  // tenant's full Audit Log.
   // Those are the accounts least likely to have a password manager behind them.
   await passwordPolicy.assertStrongPassword(password, { email });
   const existing = await repo.findByEmail(client, email);

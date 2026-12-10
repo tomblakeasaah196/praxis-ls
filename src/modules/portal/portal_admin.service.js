@@ -6,7 +6,7 @@
  *
  * Gated on MOD-29 (the client portal) in the routes, not MOD-67: the account
  * team that runs a client's portal is the team that decides who at that client
- * gets in. Investor and auditor grants stay on MOD-67 in portal.service — they
+ * gets in. Auditor grants stay on MOD-67 in portal.service: they
  * expose the tenant's own books, not one client's shipments.
  *
  * Only the TENANT half lives here. A person's login and their set-password

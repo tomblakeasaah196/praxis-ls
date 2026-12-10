@@ -320,8 +320,8 @@ describe.each([
 });
 
 /**
- * "Every other signed-in caller" means a STAFF login. A client portal contact,
- * investor or auditor signs in through portal_auth, whose token is signed with
+ * "Every other signed-in caller" means a STAFF login. A client portal contact
+ * or auditor signs in through portal_auth, whose token is signed with
  * the same JWT_ACCESS_SECRET but carries `typ: "portal"` and a portal_user id.
  * The staff `authMiddleware` refuses it twice over (wrong `typ`, and an id that
  * is not in app_user), and every pick-list route sits behind that middleware.

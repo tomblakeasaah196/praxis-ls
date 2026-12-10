@@ -112,6 +112,4 @@ module.exports = {
     res.setHeader("X-Content-Type-Options", "nosniff");
     res.send(buffer);
   }),
-  investor: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.investorView(c, { params: req.query })) })),
-  auditor: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.auditorView(c, { params: req.query })) })),
 };

@@ -1,4 +1,4 @@
-// ai:none — portal sign-in for clients, investors and auditors. Issuing and checking credentials is the boundary the AI runs INSIDE, never a tool it may call.
+// ai:none — portal sign-in for clients and auditors. Issuing and checking credentials is the boundary the AI runs INSIDE, never a tool it may call.
 // search:none — portal sign-in accounts are credentials, administered on a client's Portal tab.
 "use strict";
 const service = require("./portal_auth.service");
@@ -10,7 +10,7 @@ const registry = require("../../services/tenant/registry.service");
 const { logger } = require("../../config/logger");
 const { asyncHandler } = require("../../utils/errors");
 
-const PORTALS = ["CLIENT", "INVESTOR", "AUDITOR"];
+const PORTALS = portal.PORTALS;
 
 /**
  * The tenant's own name, for invite emails.
@@ -186,8 +186,6 @@ module.exports = {
   ticket: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => portal.clientTicketDetail(c, { clientId: req.portal.clientId, ticketId: req.params.id })) })),
   raiseTicket: asyncHandler(async (req, res) => res.status(201).json({ data: await req.tenantDb((c) => portal.clientRaiseTicket(c, { clientId: req.portal.clientId, dossierId: req.body.dossier_id, milestoneInstanceId: req.body.milestone_instance_id, subject: req.body.subject, body: req.body.body, raisedBy: req.portal.user.email || null })) })),
   replyTicket: asyncHandler(async (req, res) => res.status(201).json({ data: await req.tenantDb((c) => portal.clientReplyTicket(c, { clientId: req.portal.clientId, ticketId: req.params.id, body: req.body.body })) })),
-  investor: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => portal.investorView(c, { params: req.query })) })),
-  auditor: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => portal.auditorView(c, { params: req.query })) })),
 
   // ── Staff management (IAM-gated) ──
   listUsers: asyncHandler(async (req, res) => res.json({ data: await req.identityDb((c) => service.listUsers(c)) })),

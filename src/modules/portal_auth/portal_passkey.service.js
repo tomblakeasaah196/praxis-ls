@@ -1,5 +1,5 @@
 /**
- * Face ID / fingerprint for PORTAL users (14150) — the client, investor or
+ * Face ID / fingerprint for PORTAL users (14150) — the client or
  * auditor signing in to the portal with their phone's own screen lock.
  *
  * The ceremony is the staff one (`security/app_user/webauthn.service.js`), and

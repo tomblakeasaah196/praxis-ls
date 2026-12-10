@@ -6,7 +6,7 @@
  *
  *   1. Who manages it: the client portal's grant (MOD-29), on routes that exist
  *      only while the client portal is switched on — never the IAM grant the
- *      investor and auditor portals keep.
+ *      auditor portal keeps.
  *   2. What a new person gets: the tenant's invite defaults (scope, and whether
  *      the first person becomes the client's admin), unless staff choose.
  *   3. Nobody is silently moved between companies, and the refusal says which.
@@ -108,7 +108,7 @@ describe("who manages a client's portal", () => {
     expect(handles.map((h) => h.feature).filter(Boolean)).toEqual(["portal.client"]);
   });
 
-  it("leaves the investor and auditor portals on the IAM grant", () => {
+  it("leaves the auditor portal on the IAM grant", () => {
     const portals = require("../../src/modules/portal/portal.routes").router;
     const grant = portals.stack.find((l) => l.route && l.route.path === "/access" && l.route.methods.post);
     expect(grant.route.stack.map((s) => s.handle.gate).filter(Boolean)).toEqual([[["MOD-67", "edit"]]]);

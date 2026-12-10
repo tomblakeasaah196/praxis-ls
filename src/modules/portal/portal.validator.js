@@ -3,7 +3,7 @@ const { z } = require("zod");
 const { AppError } = require("../../utils/errors");
 const schemas = {
   grant: z.object({
-    portal: z.enum(["CLIENT", "INVESTOR", "AUDITOR"]),
+    portal: z.enum(["CLIENT", "AUDITOR"]),
     subject_email: z.string().email(),
     client_id: z.string().guid().optional().nullable(),
     expires_at: z.string().optional().nullable(),

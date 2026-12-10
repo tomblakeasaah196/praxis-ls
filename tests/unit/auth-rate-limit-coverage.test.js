@@ -95,7 +95,7 @@ const REQUIRED = [
   // Enrolment hands out a permanent way in; it is limited like a guess.
   ["tenant", tenantAuth, "POST /auth/passkey/register/options", "webauthn"],
   ["tenant", tenantAuth, "POST /auth/passkey/register/verify", "webauthn"],
-  // External portal — clients, investors, auditors. Internet-facing.
+  // External portal: clients and auditors. Internet-facing.
   ["portal", portal, "POST /auth/login", "login"],
   ["portal", portal, "POST /auth/forgot", "forgot"],
   ["portal", portal, "POST /auth/accept", "reset"],
