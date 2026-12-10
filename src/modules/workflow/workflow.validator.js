@@ -50,7 +50,7 @@ const stepRule = (s, ctx) => {
   if (s.approver_kind !== "LINE_MANAGER" && !s.role_id) {
     ctx.addIssue({ code: "custom", path: ["role_id"], message: "Choose who answers this step." });
   }
-  if (s.min_amount_xaf != null && s.max_amount_xaf != null && s.max_amount_xaf < s.min_amount_xaf) {
+  if (s.min_amount_xaf !== null && s.min_amount_xaf !== undefined && s.max_amount_xaf !== null && s.max_amount_xaf !== undefined && s.max_amount_xaf < s.min_amount_xaf) {
     ctx.addIssue({ code: "custom", path: ["max_amount_xaf"], message: "The upper amount is below the lower one." });
   }
 };

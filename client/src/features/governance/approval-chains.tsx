@@ -129,7 +129,8 @@ export function ApprovalChainsPage() {
   const all = chains.data || [];
   const needing = all.filter((c) => c.approval_needed !== false);
   const none = all.filter((c) => c.approval_needed === false);
-  const open = all.find((c) => c.workflow_id === openId) || null;
+  // `openId` null must open nothing: an event with no chain has workflow_id null too.
+  const open = openId ? all.find((c) => c.workflow_id === openId) || null : null;
 
   async function setUp(c: wf.ApprovalChain) {
     setBusy(c.event_type_key);

@@ -56,7 +56,7 @@ router.get("/balances/:employeeId", requirePermission(M, "view"), controller.bal
 router.get("/ledger/:employeeId", requirePermission(M, "view"), controller.ledger);
 router.post("/adjustments", requirePermission(M, "approve"), validator.adjust, controller.adjust);
 
-router.post("/evidence", requirePermission(M, "create"), singleFile("file"), controller.uploadEvidence);
+router.post("/evidence", requirePermission(M, "create"), singleFile("file"), validator.evidence, controller.uploadEvidence);
 router.get("/", requirePermission(M, "view"), controller.list);
 router.post("/", requirePermission(M, "create"), validator.create, controller.create);
 router.get("/:id", requirePermission(M, "view"), controller.get);

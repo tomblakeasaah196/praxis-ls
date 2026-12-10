@@ -83,10 +83,10 @@ async function onTaskOpened(client, { entityRef, roleId, userId = null, amountXa
       ? `${described} It is awaiting your approval.`
       : `${what} is awaiting your approval${amt ? `: ${amt}` : ""}.`;
     let sent = 0;
-    for (const userId of recipients) {
-      if (excludeUserId && userId === excludeUserId) continue;
+    for (const recipient of recipients) {
+      if (excludeUserId && recipient === excludeUserId) continue;
       await service.notify(client, {
-        userId,
+        userId: recipient,
         eventTypeKey: "approval.pending",
         title: "Approval needed",
         body,

@@ -19,6 +19,12 @@
 --   workflow_version              every saved state of a chain, for History (WF-08).
 --   approval_task.status          gains CANCELLED: the record behind it was
 --                                 withdrawn, so the task stops waiting (APR-05).
+--
+-- No new CHECK on an existing table (13791 rule, see
+-- tests/unit/migration-constraint-ordering.test.js): approver_kind is a plain
+-- column held to ROLE | LINE_MANAGER by workflow.validator.js, and the old
+-- approval_task status CHECK is dropped rather than replaced, since the engine
+-- is the only writer of a task's status and writes only its own set.
 --   approval_task.ceo_override    the CEO decided something they raised (APR-01).
 --   event_type payroll.submitted  the payroll chain's own event (APR-02). The old
 --                                 binding, payroll.status_changed, fires on EVERY
@@ -64,13 +70,6 @@ DO $$
 DECLARE
   r RECORD;
 BEGIN
-  IF NOT EXISTS (SELECT 1 FROM pg_constraint
-                  WHERE conname = 'workflow_step_approver_kind_chk'
-                    AND conrelid = 'workflow_step'::regclass) THEN
-    ALTER TABLE workflow_step ADD CONSTRAINT workflow_step_approver_kind_chk
-      CHECK (approver_kind IN ('ROLE', 'LINE_MANAGER'));
-  END IF;
-
   -- The table-level UNIQUE (workflow_id, step_seq) from 0120, by discovery: its
   -- generated name predates several renames.
   FOR r IN
@@ -83,7 +82,8 @@ BEGIN
     EXECUTE format('ALTER TABLE workflow_step DROP CONSTRAINT IF EXISTS %I', r.conname);
   END LOOP;
 
-  -- approval_task.status: the same values plus CANCELLED.
+  -- approval_task.status: the old CHECK would refuse CANCELLED. It goes, and
+  -- the engine's own set (executor.js) is the rule from here (13791 rule).
   FOR r IN
     SELECT c.conname FROM pg_constraint c
      WHERE c.conrelid = 'approval_task'::regclass AND c.contype = 'c'
@@ -92,12 +92,6 @@ BEGIN
   LOOP
     EXECUTE format('ALTER TABLE approval_task DROP CONSTRAINT IF EXISTS %I', r.conname);
   END LOOP;
-  IF NOT EXISTS (SELECT 1 FROM pg_constraint
-                  WHERE conname = 'approval_task_status_chk'
-                    AND conrelid = 'approval_task'::regclass) THEN
-    ALTER TABLE approval_task ADD CONSTRAINT approval_task_status_chk
-      CHECK (status IN ('PENDING', 'VALIDATED', 'APPROVED', 'REJECTED', 'SKIPPED', 'CANCELLED'));
-  END IF;
 END $$;
 
 CREATE UNIQUE INDEX IF NOT EXISTS ux_workflow_step_live_seq
@@ -223,7 +217,14 @@ END
 $fn$;
 
 -- ── LIVE pass ──────────────────────────────────────────────────────────────
-DO $$
+-- A function, because a NEW tenant meets it twice: its roles, event types and
+-- sample chains are seeded AFTER the migrations, so on a fresh provision this
+-- pass finds nothing to change and seeds/90992_seed_approval_chain_defaults.sql
+-- calls it again once they exist. One definition, so both agree.
+CREATE OR REPLACE FUNCTION apply_approval_chain_defaults()
+RETURNS text[]
+LANGUAGE plpgsql
+AS $fn$
 DECLARE
   v_ceo      uuid;
   v_event    uuid;
@@ -238,9 +239,31 @@ DECLARE
   ];
   r          RECORD;
 BEGIN
+  -- LIVE only. TEST takes LIVE's chains through copy_live_approval_chains().
   IF current_schema() = 'sandbox' THEN
-    RETURN;
+    RETURN v_made;
   END IF;
+
+  -- Not seeded yet (a fresh provision, where roles and event types arrive with
+  -- the seeds): nothing here can be decided, so nothing is touched, and the
+  -- seed runs this again.
+  SELECT role_id INTO v_ceo FROM role WHERE code = 'CEO' LIMIT 1;
+  IF v_ceo IS NULL THEN
+    RAISE NOTICE '[15110] %: no CEO role yet; approval chain defaults wait for the seeds.', current_schema();
+    RETURN v_made;
+  END IF;
+
+  -- 0. A role step with no role: on a new tenant 0467 makes the Leave request
+  --    chain before the roles are seeded, so its step reached nobody. It takes
+  --    the role 0506 would have chosen.
+  UPDATE workflow_step s
+     SET role_id = (SELECT role_id FROM role
+                     ORDER BY (CASE WHEN code = 'HR_MANAGER' THEN 0
+                                    WHEN code = 'MANAGEMENT' THEN 1
+                                    WHEN code = 'CEO'        THEN 2
+                                    ELSE 3 END), is_system DESC
+                     LIMIT 1)
+   WHERE s.role_id IS NULL AND s.approver_kind = 'ROLE' AND s.retired_at IS NULL;
 
   -- 6a. History starts from the chains as they stand, before anything below.
   INSERT INTO workflow_version (workflow_id, version_no, snapshot, change_note, changed_by_name)
@@ -259,8 +282,6 @@ BEGIN
    WHERE w.retired_at IS NULL
      AND NOT EXISTS (SELECT 1 FROM workflow_version v WHERE v.workflow_id = w.workflow_id)
   ON CONFLICT (workflow_id, version_no) DO NOTHING;
-
-  SELECT role_id INTO v_ceo FROM role WHERE code = 'CEO' LIMIT 1;
 
   -- 1. Payroll moves to its own event.
   SELECT event_type_id INTO v_event FROM event_type WHERE key = 'payroll.submitted';
@@ -299,6 +320,8 @@ BEGIN
     FOR r IN
       SELECT et.event_type_id, et.key FROM event_type et
        WHERE et.key::text = ANY (v_waits) AND et.is_approvable
+         -- Not decided yet: a "needs no approval" the owner chose is kept.
+         AND et.approval_needed IS NULL
          AND NOT EXISTS (SELECT 1 FROM workflow w WHERE w.event_type_id = et.event_type_id
                           AND w.is_active AND w.retired_at IS NULL)
     LOOP
@@ -317,6 +340,7 @@ BEGIN
                   WHEN 'po.issued'                THEN 'Purchase order'
                   WHEN 'pr.submitted'             THEN 'Purchase request'
                   ELSE 'Supplier invoice' END, true)
+        ON CONFLICT DO NOTHING
         RETURNING workflow_id INTO v_wf;
       ELSE
         UPDATE workflow_step SET retired_at = now()
@@ -329,7 +353,8 @@ BEGIN
         UPDATE workflow SET is_active = true WHERE workflow_id = v_wf;
       END IF;
       INSERT INTO workflow_step (workflow_id, step_seq, step_kind, role_id, approver_kind)
-      VALUES (v_wf, 1, 'APPROVE', v_ceo, 'ROLE');
+      VALUES (v_wf, 1, 'APPROVE', v_ceo, 'ROLE')
+      ON CONFLICT DO NOTHING;
       v_made := v_made || r.key::text;
       INSERT INTO workflow_version (workflow_id, version_no, snapshot, change_note, changed_by_name)
       SELECT v_wf, COALESCE(MAX(v.version_no), 0) + 1,
@@ -360,7 +385,8 @@ BEGIN
        AND v_step.min_amount_xaf IS NULL AND v_step.max_amount_xaf IS NULL THEN
       UPDATE workflow_step SET step_seq = 2 WHERE workflow_step_id = v_step.workflow_step_id;
       INSERT INTO workflow_step (workflow_id, step_seq, step_kind, role_id, approver_kind)
-      VALUES (v_wf, 1, 'APPROVE', NULL, 'LINE_MANAGER');
+      VALUES (v_wf, 1, 'APPROVE', NULL, 'LINE_MANAGER')
+      ON CONFLICT DO NOTHING;
       INSERT INTO workflow_version (workflow_id, version_no, snapshot, change_note, changed_by_name)
       SELECT v_wf, COALESCE(MAX(v.version_no), 0) + 1,
              jsonb_build_object('name', (SELECT name FROM workflow WHERE workflow_id = v_wf), 'is_active', true,
@@ -392,7 +418,12 @@ BEGIN
   IF array_length(v_made, 1) > 0 THEN
     RAISE NOTICE '[15110] %: approval chains switched on or changed: %', current_schema(), array_to_string(v_made, ', ');
   END IF;
-END $$;
+
+  RETURN v_made;
+END
+$fn$;
+
+SELECT apply_approval_chain_defaults();
 
 -- ── SANDBOX pass: TEST takes LIVE's chains ─────────────────────────────────
 DO $$
@@ -417,10 +448,9 @@ END $$;
 -- DROP TABLE IF EXISTS workflow_version;
 -- DROP INDEX IF EXISTS ux_workflow_step_live_seq;
 -- DROP INDEX IF EXISTS ix_approval_task_assigned_user;
--- ALTER TABLE approval_task DROP CONSTRAINT IF EXISTS approval_task_status_chk;
+-- UPDATE approval_task SET status = 'SKIPPED' WHERE status = 'CANCELLED';
 -- ALTER TABLE approval_task ADD CONSTRAINT approval_task_status_check
 --   CHECK (status IN ('PENDING','VALIDATED','APPROVED','REJECTED','SKIPPED'));
--- ALTER TABLE workflow_step DROP CONSTRAINT IF EXISTS workflow_step_approver_kind_chk;
 -- ALTER TABLE workflow_step ADD CONSTRAINT workflow_step_workflow_id_step_seq_key UNIQUE (workflow_id, step_seq);
 -- ALTER TABLE approval_task DROP COLUMN IF EXISTS ceo_override;
 -- ALTER TABLE event_type DROP COLUMN IF EXISTS approval_needed;

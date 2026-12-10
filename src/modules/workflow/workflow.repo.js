@@ -26,7 +26,7 @@ function stepRow(data) {
     max_amount_xaf: data.max_amount_xaf ?? null,
   };
   if (data.workflow_id) row.workflow_id = data.workflow_id;
-  if (data.step_seq != null) row.step_seq = data.step_seq;
+  if (data.step_seq !== undefined && data.step_seq !== null) row.step_seq = data.step_seq;
   return row;
 }
 

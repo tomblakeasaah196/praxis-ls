@@ -497,6 +497,10 @@ async function main() {
     await ground.ensureCast({ log: console.warn });
     await ground.ensureSandboxData(console.warn);
     await ground.ensureWorkspaceData(console.warn);
+    // Brice's HR record (his month of attendance, the query, the review, the contracts, the advance, August's
+    // leave in the ledger): the My HR pictures read it. Only the ws2 video's prepare made it before, so on a
+    // fresh filming copy his balance read "0 taken" and ws-my-hr-leave could not be taken.
+    await ground.ensureMyHrData(console.warn);
     // A filming leaves replies, reactions and a sent summary behind; a picture shows the sample as seeded.
     await ground.resetCommsTakes(console.warn);
     await ground.ensureCommsData(console.warn);

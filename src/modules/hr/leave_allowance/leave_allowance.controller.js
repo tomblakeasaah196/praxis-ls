@@ -37,8 +37,7 @@ module.exports = {
 
   /** HR files the document for a request it records on someone's behalf. */
   uploadEvidence: asyncHandler(async (req, res) => {
-    const employeeId = req.body && req.body.employee_id;
-    if (!employeeId || !/^[0-9a-f-]{36}$/i.test(String(employeeId))) throw new AppError("VALIDATION_ERROR", "Choose who this is for", 422, { employee_id: ["Choose who this is for."] });
+    const employeeId = req.body.employee_id;
     const out = await req.tenantDb((c) => service.uploadEvidence(c, {
       employeeId,
       file: readUpload(req),

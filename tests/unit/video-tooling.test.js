@@ -287,3 +287,13 @@ describe("the ground on a copy grounded before", () => {
     expect(body.slice(taken, stop)).toMatch(/WHERE NOT EXISTS/);
   });
 });
+
+describe("the Help Center pictures' ground", () => {
+  // The My HR pictures read Brice's HR record. Only the ws2 video's prepare made it, so a copy that had
+  // never filmed that video could not take ws-my-hr-leave ("27.5 earned, 5 taken, 2026" not on screen).
+  it("grounds Brice's HR record before any picture is taken", () => {
+    const src = fs.readFileSync(path.join(__dirname, "../../scripts/guide/shoot.js"), "utf8");
+    const prepare = src.slice(src.indexOf("if (opts.prepare) {"));
+    expect(prepare.slice(0, prepare.indexOf("\n  }\n"))).toMatch(/ground\.ensureMyHrData\(/);
+  });
+});

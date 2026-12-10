@@ -191,7 +191,7 @@ export function TodayPage() {
   // A step the chain gave this person by name (they are the requester's line
   // manager, WF-01) is theirs to answer here even without the queue: the
   // panel then shows it with its own Approve and Reject.
-  const named = approvals.some((a) => !!a.assigned_user_id);
+  const named = Array.isArray(approvals) && approvals.some((a) => !!a.assigned_user_id);
   const showApprovals = queueOpen || named;
   const [decide, decideDialogs] = useDecideApproval();
   const [deciding, setDeciding] = React.useState<string | null>(null);
