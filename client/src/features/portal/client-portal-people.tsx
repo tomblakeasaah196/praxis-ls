@@ -93,7 +93,7 @@ const SIGN_IN_TONE: Record<SignIn, Tone> = {
 };
 const SIGN_IN_LABEL: Record<SignIn, string> = {
   ACTIVE: "Can sign in",
-  INVITED: "Invitation sent",
+  INVITED: "Invitation Sent",
   INVITE_EXPIRED: "Invitation expired",
   NOT_INVITED: "Not invited yet",
   DISABLED: "Sign-in switched off",
@@ -386,7 +386,7 @@ export function ClientPortalPeople({
                   <span className="whitespace-nowrap">
                     {p.expires_at ? (
                       ended(p) ? (
-                        <Pill tone="bad">{tr("Access ended")}</Pill>
+                        <Pill tone="bad">{tr("Access Ended")}</Pill>
                       ) : (
                         dateFmt(p.expires_at)
                       )
@@ -447,7 +447,7 @@ function PersonPills({ p }: { p: PortalPerson }) {
         </Pill>
       ) : null}
       <Pill tone={SIGN_IN_TONE[p.sign_in]}>{tr(SIGN_IN_LABEL[p.sign_in])}</Pill>
-      {ended(p) ? <Pill tone="bad">{tr("Access ended")}</Pill> : null}
+      {ended(p) ? <Pill tone="bad">{tr("Access Ended")}</Pill> : null}
     </>
   );
 }

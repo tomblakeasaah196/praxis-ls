@@ -123,11 +123,12 @@ export function PortalAccessPage() {
             ends: g.expires_at ? String(g.expires_at) : null,
             ended,
             signIn: ended
-              ? { tone: "bad" as const, label: tr("Access ended") }
+              ? { tone: "bad" as const, label: tr("Access Ended") }
               : !login
-                ? { tone: "warn" as const, label: tr("No sign-in yet") }
+                ? { tone: "warn" as const, label: tr("No Sign-In Yet") }
                 : !last
-                  ? { tone: "blue" as const, label: tr("Invitation sent") }
+                  ? { tone: "blue" as const, label: tr("Invitation Sent") }
+                  // @prose:keep a date makes it a sentence, not a name; same words as Client Portal People
                   : { tone: "ok" as const, label: tv("Last signed in {{date}}", { date: dateFmt(last) }) },
           };
         }),
