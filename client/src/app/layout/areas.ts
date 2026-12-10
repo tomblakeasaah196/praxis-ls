@@ -340,7 +340,6 @@ export const AREAS: Area[] = [
       { key: "catalogue", label: "Module Catalogue" },
     ],
   },
-  { key: "godmode", label: "God Mode", basePath: "/godmode", sections: [] },
 ];
 
 const BY_PATH = new Map(AREAS.map((a) => [a.basePath, a]));

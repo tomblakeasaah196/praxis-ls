@@ -7,9 +7,10 @@
  * co-approves restores": requestRestore() flags intent, restore() is the
  * second, different admin actually confirming it.
  *
- * Deliberately NOT God Mode: godmode.service.js's purge is CEO-PIN-gated
- * and irreversible by design; this is the everyday, reversible path
- * ("Super Admin: soft-delete; restore" — no PIN, just the MOD-69 grant).
+ * Deliberately NOT a purge: permanent deletion is irreversible by design and
+ * is done by Praxis from the platform console (src/services/platform/purge/,
+ * on the CEO's written yes); this is the everyday, reversible path
+ * ("Super Admin: soft-delete; restore", just the MOD-69 grant).
  */
 "use strict";
 const { makeService } = require("../../../shared/crud/resource");

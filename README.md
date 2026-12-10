@@ -60,7 +60,7 @@ Package manager: **pnpm** with **Turborepo**. Shared TypeScript types live in `p
 
 | Group                          | Covers                                                                                                                                             |
 | ------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| I. Dashboard & Workspace       | Role-filtered home; CEO God Mode purge console                                                                                                     |
+| I. Dashboard & Workspace       | Role-filtered home                                                                                                                                 |
 | II. Master Data                | Corporate entities, employees, clients, suppliers, financial dictionary, chart of accounts, tax jurisdiction, currency/FX, treasury, expense rates |
 | III. HR                        | Vacancies, contracts, KPIs, attendance, leave/allowances, SOPs, payroll (auto-posting), trainings, succession                                      |
 | IV. Sales & CRM                | Leads, meetings, campaigns, AI-assisted proposals, pipeline (Kanban), inbound intake, portfolio builder                                            |

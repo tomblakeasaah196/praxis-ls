@@ -297,3 +297,16 @@ describe("the Help Center pictures' ground", () => {
     expect(prepare.slice(0, prepare.indexOf("\n  }\n"))).toMatch(/ground\.ensureMyHrData\(/);
   });
 });
+
+describe("the ground switches Praxis AI on", () => {
+  // A fresh copy has the assistant switch off, and the shell then withdraws Praxis AI from the
+  // Monitor row: the ribbon picture lost it on a retake with nothing failing.
+  it("turns both assistant switches on through the platform's override, every time it brands", () => {
+    const src = fs.readFileSync(path.join(__dirname, "../../scripts/video/ground.js"), "utf8");
+    const brand = src.slice(src.indexOf("async function applyBranding"), src.indexOf("async function switchOnAssistant"));
+    expect(brand).toMatch(/await switchOnAssistant\(log\)/);
+    const body = src.slice(src.indexOf("async function switchOnAssistant"));
+    expect(body).toMatch(/tenants\.setFeature\(SLUG, key, "on"/);
+    expect(body).toMatch(/"ai\.assistant", "ai\.assistant\.backend"/);
+  });
+});

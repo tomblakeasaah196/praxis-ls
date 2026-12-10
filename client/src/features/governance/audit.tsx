@@ -685,7 +685,7 @@ export function AuditPage() {
             empty={{
               title: "Nothing soft-deleted",
               /* @prose:keep where a deleted record goes, and who can destroy it. */
-              hint: "Deleted records wait here until restored or purged in God Mode.",
+              hint: "Deleted records wait here until restored. Only Praxis can delete one for good.",
             }}
           />
         </>

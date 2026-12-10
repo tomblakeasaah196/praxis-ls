@@ -28,7 +28,6 @@ export const NAV: NavGroup[] = [
       { to: "/workspace", label: "My Workspace" },
       { to: "/ai", label: "Praxis AI" },
       { to: "/support", label: "Support & Feedback" },
-      { to: "/godmode", label: "God Mode" },
     ],
   },
   {
