@@ -93,6 +93,16 @@ const CASES = {
       "searchHint", "none", "noMatch",
     ],
   },
+  // An auditor's questions to staff (SET-19).
+  "portal.auditorChat": {
+    LABEL: [
+      "title", "ask", "searchPeople", "formerStaff", "attachment",
+    ],
+    PROSE: [
+      "askTitle", "noPeople", "none", "noneHint", "pick", "nothingYet", "you",
+      "emptyTitle", "emptyHint",
+    ],
+  },
   "portal.bill": {
     LABEL: [
       "toPay", "nothingDue", "ivePaid", "pay", "inReviewCount", "howToPay", "holder",
@@ -161,7 +171,7 @@ const CASES = {
   "portal.nav": {
     LABEL: [
       "home", "shipments", "quotes", "requests", "quotations", "billing", "documents",
-      "account",
+      "account", "messages",
     ],
     PROSE: [
       "label",

@@ -58,8 +58,12 @@ export function Composer({
   about = null,
   onClearAbout,
   draft,
+  withPlace = true,
 }: {
   onSend: (items: Outgoing[]) => void;
+  /** Offer "Location". An auditor's conversation takes words, files and voice
+   *  notes only (SET-19). */
+  withPlace?: boolean;
   stage: { id: string; label: string } | null;
   onClearStage: () => void;
   /** The offer the next message asks about ("Ask about this quotation"). */
@@ -312,7 +316,7 @@ export function Composer({
 
       {/* ── the +: camera, photos & PDFs, location ── */}
       <Sheet open={attach} onClose={() => setAttach(false)} title={t("portal.chat.attach")}>
-        <div className="grid grid-cols-3 gap-3 pb-1">
+        <div className={`grid gap-3 pb-1 ${withPlace ? "grid-cols-3" : "grid-cols-2"}`}>
           <FilePicker
             accept="image/*"
             capture="environment"
@@ -341,12 +345,14 @@ export function Composer({
               </span>
             }
           />
-          <button type="button" className="pt-card pt-card-press flex h-full flex-col items-center justify-center gap-2 px-2 py-4 text-center" onClick={() => void findMe()}>
-            <IconDisc tone="ok">
-              <PinIcon />
-            </IconDisc>
-            <span className="text-sm font-semibold text-foreground">{t("portal.chat.location")}</span>
-          </button>
+          {withPlace && (
+            <button type="button" className="pt-card pt-card-press flex h-full flex-col items-center justify-center gap-2 px-2 py-4 text-center" onClick={() => void findMe()}>
+              <IconDisc tone="ok">
+                <PinIcon />
+              </IconDisc>
+              <span className="text-sm font-semibold text-foreground">{t("portal.chat.location")}</span>
+            </button>
+          )}
         </div>
       </Sheet>
 

@@ -29,7 +29,8 @@ export function ComposerActions({
   disabled?: boolean;
   onEmoji: (glyph: string) => void;
   onFile: () => void;
-  onRecord: (card: ErpCard) => void;
+  /** Omitted in a conversation that takes no record cards (an auditor's, SET-19). */
+  onRecord?: (card: ErpCard) => void;
 }) {
   const [open, setOpen] = React.useState(false);
   const [panel, setPanel] = React.useState("menu");
@@ -102,18 +103,20 @@ export function ComposerActions({
             <UploadIcon />
             {tr("Attach File")}
           </button>
-          <button
-            type="button"
-            className={itemClass}
-            onClick={() => setPanel("record")}
-          >
-            <HashIcon />
-            {tr("Attach Record")}
-          </button>
+          {onRecord && (
+            <button
+              type="button"
+              className={itemClass}
+              onClick={() => setPanel("record")}
+            >
+              <HashIcon />
+              {tr("Attach Record")}
+            </button>
+          )}
         </div>
       )}
       {panel === "emoji" && <PickerPanel onPick={onEmoji} />}
-      {panel === "record" && (
+      {panel === "record" && onRecord && (
         <div className="p-3">
           <ErpPicker embedded open onClose={close} onPick={onRecord} />
         </div>

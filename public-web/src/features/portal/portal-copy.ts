@@ -42,6 +42,7 @@ export const en = {
     billing: "Billing",
     documents: "Documents",
     account: "Account",
+    messages: "Messages",
   },
   common: {
     back: "Back",
@@ -852,6 +853,22 @@ export const en = {
     none: "Nothing has been recorded yet.",
     noMatch: "Nothing matches this search or these days.",
   },
+  auditorChat: {
+    title: "Messages",
+    ask: "Ask someone",
+    askTitle: "Who do you want to ask?",
+    searchPeople: "Search by name",
+    noPeople: "Nobody matches this name.",
+    none: "You have not asked anyone yet",
+    noneHint: "Ask a member of staff for a document or an explanation. Only that person sees your question.",
+    pick: "Choose a conversation, or ask someone",
+    nothingYet: "Nothing written yet",
+    attachment: "Attachment",
+    you: "You: {{text}}",
+    formerStaff: "Former staff member",
+    emptyTitle: "Write your question below",
+    emptyHint: "You can attach a PDF or a photo, or record a voice note.",
+  },
 } as const;
 
 export const fr = {
@@ -867,6 +884,7 @@ export const fr = {
     billing: "Factures",
     documents: "Documents",
     account: "Compte",
+    messages: "Messages",
   },
   common: {
     back: "Retour",
@@ -1670,5 +1688,21 @@ export const fr = {
     system: "Système",
     none: "Rien n’a encore été enregistré.",
     noMatch: "Rien ne correspond à cette recherche ou à ces dates.",
+  },
+  auditorChat: {
+    title: "Messages",
+    ask: "Poser une question",
+    askTitle: "À qui voulez-vous poser votre question ?",
+    searchPeople: "Rechercher par nom",
+    noPeople: "Personne ne correspond à ce nom.",
+    none: "Vous n’avez encore rien demandé",
+    noneHint: "Demandez un document ou une explication à un membre du personnel. Seule cette personne voit votre question.",
+    pick: "Choisissez une conversation, ou posez une question",
+    nothingYet: "Rien d’écrit pour l’instant",
+    attachment: "Pièce jointe",
+    you: "Vous : {{text}}",
+    formerStaff: "Ancien membre du personnel",
+    emptyTitle: "Écrivez votre question ci-dessous",
+    emptyHint: "Vous pouvez joindre un PDF ou une photo, ou enregistrer une note vocale.",
   },
 } as const;

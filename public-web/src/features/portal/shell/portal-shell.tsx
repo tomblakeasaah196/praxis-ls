@@ -193,6 +193,7 @@ export function PortalShell({ children }: { children: React.ReactNode }) {
           icon: <ShieldIcon />,
           end: true,
         },
+        { to: "/portal/messages", label: t("portal.nav.messages"), icon: <ChatIcon /> },
       ];
 
   const deskNav = nav.filter((n) => !n.phone);

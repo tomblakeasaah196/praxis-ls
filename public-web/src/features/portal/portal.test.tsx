@@ -400,8 +400,74 @@ describe("an auditor", () => {
     await waitFor(() => expect(view.getByText(en.audit.system, { exact: false })).toBeTruthy());
     expect(asked.some((q) => q.includes("before=2"))).toBe(true);
     expect(view.queryByRole("button", { name: new RegExp(en.audit.loadMore, "i") })).toBeNull();
-    // It only ever reads.
+    // The Audit Log only ever reads.
     expect(calls.filter((c) => c.includes("/portal/auditor") && !c.startsWith("GET "))).toEqual([]);
+  });
+
+  const CONVO = {
+    group_id: "g1",
+    staff: { user_id: "u1", name: "Grace Mbah" },
+    last: { body: "Here is the March statement.", at: "2026-12-09T10:00:00Z", mine: false, attachments: 1 },
+    unread: 1,
+  };
+  const MESSAGES = [
+    { message_id: "m1", body: "Could I have the March bank statement?", created_at: "2026-12-09T09:00:00Z", from_auditor: true, mine: true, sender_name: null, attachments: [] },
+    {
+      message_id: "m2",
+      body: "Here is the March statement.",
+      created_at: "2026-12-09T10:00:00Z",
+      from_auditor: false,
+      mine: false,
+      sender_name: "Grace Mbah",
+      attachments: [{ attachment_id: "f1", kind: "FILE", file_name: "march.pdf", mime_type: "application/pdf", byte_size: 1200, width: null, height: null, duration_ms: null }],
+    },
+  ];
+
+  it("asks a member of staff by name, and the conversation opens", async () => {
+    let started: unknown = null;
+    stubApi(true, {
+      "/portal/me": () => [200, { data: AUDITOR_ME }],
+      "/portal/auditor/conversations": (init) => {
+        if (init?.method === "POST") {
+          started = JSON.parse(String(init.body));
+          return [201, { data: { group_id: "g1", staff: { user_id: "u1", name: "Grace Mbah" } } }];
+        }
+        return [200, { data: started ? [CONVO] : [] }];
+      },
+      "/portal/auditor/people": () => [200, { data: [{ user_id: "u1", full_name: "Grace Mbah" }] }],
+      "/portal/auditor/conversations/g1/messages": () => [200, { data: { group_id: "g1", messages: [] } }],
+      "/portal/auditor/conversations/g1/read": () => [200, { data: { ok: true } }],
+    });
+    sessionStorage.setItem("praxis.portal.token", "tok");
+    const view = await mount("/portal/messages");
+    await waitFor(() => expect(view.getByText(en.auditorChat.none)).toBeTruthy());
+
+    fireEvent.click(view.getByRole("button", { name: new RegExp(en.auditorChat.ask, "i") }));
+    const person = await waitFor(() => view.getByRole("button", { name: /Grace Mbah/ }));
+    fireEvent.click(person);
+    await waitFor(() => expect(started).toEqual({ user_id: "u1" }));
+    await waitFor(() => expect(view.getByText(en.auditorChat.emptyTitle)).toBeTruthy());
+  });
+
+  it("reads a conversation, opens staff's file from its own route, and offers no location", async () => {
+    stubApi(true, {
+      "/portal/me": () => [200, { data: AUDITOR_ME }],
+      "/portal/auditor/conversations": () => [200, { data: [CONVO] }],
+      "/portal/auditor/conversations/g1/messages": () => [200, { data: { group_id: "g1", messages: MESSAGES } }],
+      "/portal/auditor/conversations/g1/read": () => [200, { data: { ok: true } }],
+      "/portal/auditor/conversations/g1/messages#send": () => [201, { data: { message_id: "m3", created_at: "2026-12-10T10:00:00Z" } }],
+    });
+    sessionStorage.setItem("praxis.portal.token", "tok");
+    const view = await mount("/portal/messages/g1");
+    await waitFor(() => expect(view.getByText("Could I have the March bank statement?")).toBeTruthy());
+    expect(view.getAllByText("Here is the March statement.").length).toBeGreaterThan(0);
+    expect(view.getByText("march.pdf")).toBeTruthy();
+    // Opened: the read mark is set.
+    await waitFor(() => expect(calls).toContain("POST /portal/auditor/conversations/g1/read"));
+
+    fireEvent.click(view.getByRole("button", { name: new RegExp(en.chat.attach, "i") }));
+    await waitFor(() => expect(view.getByText(en.chat.photosFiles)).toBeTruthy());
+    expect(view.queryByText(en.chat.location)).toBeNull();
   });
 });
 

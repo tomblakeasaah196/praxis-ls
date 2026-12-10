@@ -127,7 +127,7 @@ function attachmentView(a) {
     kind: voice ? "VOICE" : image ? "IMAGE" : "FILE",
     file_name: a.filename || null,
     mime_type: a.content_type || null,
-    byte_size: a.size_bytes == null ? null : Number(a.size_bytes),
+    byte_size: a.size_bytes === null || a.size_bytes === undefined ? null : Number(a.size_bytes),
     width: a.width ?? null,
     height: a.height ?? null,
     duration_ms: a.duration_ms ?? null,
@@ -174,7 +174,7 @@ async function messages(client, { grant, groupId, before }) {
  */
 async function send(client, { grant, auditor, groupId, body, file, isVoiceNote = false, durationMs = null, waveform = null }) {
   const t = await ownThread(client, grant, groupId);
-  const text = body == null ? null : String(body).trim().slice(0, 4000) || null;
+  const text = body === null || body === undefined ? null : String(body).trim().slice(0, 4000) || null;
   if (!text && !file) throw new AppError("EMPTY_MESSAGE", "Write a message or attach a file.", 422);
   let descriptor = null;
   if (file) {

@@ -77,8 +77,12 @@ export function Composer({
   onEditLast,
   onBusyChange,
   onQueue,
+  noRecords = false,
 }: {
   channelId: string;
+  /** No record cards: an auditor's conversation takes words, files and voice
+   *  notes only, and the server refuses the rest (SET-19). */
+  noRecords?: boolean;
   replyTo?: {
     message_id: string;
     body?: string | null;
@@ -502,7 +506,7 @@ export function Composer({
             setPasteMessage(null);
             fileOpenRef.current?.();
           }}
-          onRecord={(card) => {
+          onRecord={noRecords ? undefined : (card) => {
             setRecords((r) =>
               r.some((x) => x.kind === card.kind && x.id === card.id)
                 ? r
