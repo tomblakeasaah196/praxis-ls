@@ -104,7 +104,7 @@ async function onTaskOpened(client, { entityRef, roleId, userId = null, amountXa
 }
 
 /** Notify the original requester of the final decision, with the reason when
- *  it was rejected (a rejection always carries one since 15110). */
+ *  it was rejected (a rejection always carries one since 15120). */
 async function onOutcome(client, { entityRef, approved, actorUserId = null, note = null }) {
   try {
     const repo = require("../../modules/notification/notification.repo");

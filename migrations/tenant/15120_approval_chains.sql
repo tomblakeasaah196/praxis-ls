@@ -1,5 +1,5 @@
 -- ============================================================================
--- TENANT DB — 15110 Approval chains rebuilt (tracker WF-01 to WF-09, APR-02,
+-- TENANT DB — 15120 Approval chains rebuilt (tracker WF-01 to WF-09, APR-02,
 -- APR-03, APR-05). Owner decisions of 09/12 and 10/12/2026.
 --
 -- SCHEMA
@@ -249,7 +249,7 @@ BEGIN
   -- seed runs this again.
   SELECT role_id INTO v_ceo FROM role WHERE code = 'CEO' LIMIT 1;
   IF v_ceo IS NULL THEN
-    RAISE NOTICE '[15110] %: no CEO role yet; approval chain defaults wait for the seeds.', current_schema();
+    RAISE NOTICE '[15120] %: no CEO role yet; approval chain defaults wait for the seeds.', current_schema();
     RETURN v_made;
   END IF;
 
@@ -315,7 +315,7 @@ BEGIN
 
   -- 2. Every waiting event has an active chain.
   IF v_ceo IS NULL THEN
-    RAISE WARNING '[15110] %: no CEO role, so no default approval chains were created.', current_schema();
+    RAISE WARNING '[15120] %: no CEO role, so no default approval chains were created.', current_schema();
   ELSE
     FOR r IN
       SELECT et.event_type_id, et.key FROM event_type et
@@ -416,7 +416,7 @@ BEGIN
      AND lr.status <> 'REQUESTED';
 
   IF array_length(v_made, 1) > 0 THEN
-    RAISE NOTICE '[15110] %: approval chains switched on or changed: %', current_schema(), array_to_string(v_made, ', ');
+    RAISE NOTICE '[15120] %: approval chains switched on or changed: %', current_schema(), array_to_string(v_made, ', ');
   END IF;
 
   RETURN v_made;
@@ -438,7 +438,7 @@ BEGIN
     RETURN;
   END IF;
   v_n := copy_live_approval_chains(NULL);
-  RAISE NOTICE '[15110] sandbox: copied % approval chain(s) from LIVE', v_n;
+  RAISE NOTICE '[15120] sandbox: copied % approval chain(s) from LIVE', v_n;
 END $$;
 
 -- DOWN

@@ -59,7 +59,7 @@ async function getWorkflowForEvent(client, eventTypeKey) {
       "WHERE et.key = $1 AND w.is_active = true AND w.retired_at IS NULL AND et.is_approvable = true " +
       // An event the owner marked as needing no approval never opens a chain,
       // even if one is still defined for it (WF-09). NULL is "not decided yet"
-      // and follows the chain, which is what every event did before 15110.
+      // and follows the chain, which is what every event did before 15120.
       "AND COALESCE(et.approval_needed, true) = true ORDER BY w.created_at DESC LIMIT 1",
     [eventTypeKey],
   );
@@ -68,7 +68,7 @@ async function getWorkflowForEvent(client, eventTypeKey) {
 
 async function getSteps(client, workflowId) {
   const { rows } = await client.query(
-    // Retired steps (removed after past approvals used them, 15110) are kept for
+    // Retired steps (removed after past approvals used them, 15120) are kept for
     // those approvals' history and never route anything new.
     "SELECT * FROM workflow_step WHERE workflow_id = $1 AND retired_at IS NULL ORDER BY step_seq ASC",
     [workflowId],

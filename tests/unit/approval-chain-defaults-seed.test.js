@@ -2,7 +2,7 @@
 
 /**
  * A new tenant gets the approval chain defaults (WF-09, APR-02) from a SEED,
- * because provisioning runs the migrations before the seeds: when 15110 runs
+ * because provisioning runs the migrations before the seeds: when 15120 runs
  * there, the CEO role, the event types and the sample chains do not exist yet.
  *
  * The seed decides every approvable event it can see, so it must apply AFTER
