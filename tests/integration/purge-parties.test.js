@@ -11,6 +11,11 @@
  *     detached; under "keep the emails, unlink them" the mail stays, unlinked
  *   - a company that is both client and supplier, taken in one request
  *   - a lead that goes with its client is logged, not removed twice
+ *   - rows keyed by several columns (portal chat read markers, people told
+ *     about the client's updates, portal update settings, read marks and
+ *     labels on its emails) go too, and the preview names them in plain words
+ *   - both sides of a company in one request: the link between them is not
+ *     shown as kept, and the supplier side's own email goes with the choice
  *   - a request with one blocked item names it and cannot be sent
  *   - a failure in the second item rolls the whole request back
  *
@@ -47,6 +52,8 @@ d("purge test clients, suppliers and leads (real Postgres)", () => {
   let ceoUserId;
   let ceoEmail;
   let connectionId;
+  let staffId;
+  let labelId;
 
   // A code is limited to five per admin per quarter hour: one admin per purge.
   const newAdmin = async () => {
@@ -96,9 +103,22 @@ d("purge test clients, suppliers and leads (real Postgres)", () => {
       [`desk-${tag}@example.test`],
     );
     connectionId = conn.email_connection_id;
+    // A colleague who follows the client's updates and reads its email.
+    const { rows: [staff] } = await pool.query(
+      "INSERT INTO app_user (email, full_name, password_hash, status) VALUES ($1, 'Desk Testperson', 'x', 'ACTIVE') RETURNING user_id",
+      [`desk-person-${tag}@example.test`],
+    );
+    staffId = staff.user_id;
+    const { rows: [label] } = await pool.query(
+      "INSERT INTO email_label (name, owner_user_id) VALUES ('Rates', $1) RETURNING email_label_id",
+      [staffId],
+    );
+    labelId = label.email_label_id;
   });
 
   afterAll(async () => {
+    if (labelId) await pool.query("DELETE FROM email_label WHERE email_label_id = $1", [labelId]).catch(() => {});
+    if (staffId) await pool.query("DELETE FROM app_user WHERE user_id = $1", [staffId]).catch(() => {});
     if (ceoUserId) {
       await pool.query("DELETE FROM user_role WHERE user_id = $1", [ceoUserId]).catch(() => {});
       await pool.query("DELETE FROM app_user WHERE user_id = $1", [ceoUserId]).catch(() => {});
@@ -183,7 +203,14 @@ d("purge test clients, suppliers and leads (real Postgres)", () => {
       );
       await ingestHooks.appendToArchive(c, { messageId: message.email_message_id, message });
       const { rows: [sealed] } = await c.query("SELECT * FROM email_archive WHERE email_message_id = $1", [message.email_message_id]);
-      return { cl, id, contact, alias, domain, access, portalUser, lead, activity, file, costing, quote, doc, note, thread, message, mailFile, attachment, sealed };
+
+      // Rows keyed by several columns, as the client portal and the mailbox keep them.
+      await c.query("INSERT INTO client_message_cursor (client_id, portal_user_id, thread_key, last_read_at) VALUES ($1, $2, 'general', now())", [id, portalUser.portal_user_id]);
+      await c.query("INSERT INTO client_notify_person (client_id, user_id) VALUES ($1, $2)", [id, staffId]);
+      await c.query("INSERT INTO portal_notify_setting (client_id, subject_email, language) VALUES ($1, $2, 'fr')", [id, portalEmail]);
+      await c.query("INSERT INTO email_message_state (email_message_id, user_id, is_read) VALUES ($1, $2, true)", [message.email_message_id, staffId]);
+      await c.query("INSERT INTO email_thread_label (email_thread_id, email_label_id) VALUES ($1, $2)", [thread.email_thread_id, labelId]);
+      return { cl, id, contact, alias, domain, access, portalUser, portalEmail, lead, activity, file, costing, quote, doc, note, thread, message, mailFile, attachment, sealed };
     });
   }
 
@@ -210,6 +237,13 @@ d("purge test clients, suppliers and leads (real Postgres)", () => {
     expect(preview.blockers).toEqual([]);
     expect(preview.dry_run.ok).toBe(true);
     expect(preview.mail).toMatchObject({ choice: "delete", threads: 1, messages: 1, attachments: 1 });
+    // Rows keyed by several columns are listed one by one, in plain words.
+    const counts = preview.items[0].plan.counts;
+    for (const t of ["client_message_cursor", "client_notify_person", "portal_notify_setting", "email_message_state", "email_thread_label"]) {
+      expect([t, counts[t]]).toEqual([t, 1]);
+    }
+    expect(preview.labels.client_message_cursor).toEqual(["portal chat read marker", "portal chat read markers"]);
+    expect(preview.items[0].plan.nodes.find((n) => n.table === "client_message_cursor").what).toBe("Portal chat read marker");
 
     const { req, approval, done } = await purge({ items: [{ type: "client", id: f.id }], mail: "delete" });
     expect(req.root_type).toBe("batch");
@@ -230,6 +264,20 @@ d("purge test clients, suppliers and leads (real Postgres)", () => {
     ]) {
       expect([table, await exists(table, pk, id)]).toEqual([table, false]);
     }
+
+    const gone = async (sql, params) => (await pool.query(sql, params)).rowCount === 0;
+    expect(await gone("SELECT 1 FROM client_message_cursor WHERE client_id = $1", [f.id])).toBe(true);
+    expect(await gone("SELECT 1 FROM client_notify_person WHERE client_id = $1", [f.id])).toBe(true);
+    expect(await gone("SELECT 1 FROM portal_notify_setting WHERE client_id = $1", [f.id])).toBe(true);
+    expect(await gone("SELECT 1 FROM email_message_state WHERE email_message_id = $1", [f.message.email_message_id])).toBe(true);
+    expect(await gone("SELECT 1 FROM email_thread_label WHERE email_thread_id = $1", [f.thread.email_thread_id])).toBe(true);
+    // The colleague and the label are someone else's: they stay.
+    expect(await exists("app_user", "user_id", staffId)).toBe(true);
+    expect(await exists("email_label", "email_label_id", labelId)).toBe(true);
+    // The log keeps each such row whole.
+    const { rows: [line] } = await pool.query("SELECT snapshot FROM purge_log WHERE purge_id = $1", [req.purge_id]);
+    const cursor = line.snapshot.rows.find((r) => r.table === "client_message_cursor");
+    expect(cursor.row).toMatchObject({ client_id: f.id, thread_key: "general" });
 
     // The sealed row stays, detached, with its hashes: the chain still verifies.
     const { rows: [sealed] } = await pool.query("SELECT * FROM email_archive WHERE email_archive_id = $1", [f.sealed.email_archive_id]);
@@ -277,13 +325,28 @@ d("purge test clients, suppliers and leads (real Postgres)", () => {
       await c.query("UPDATE client_master SET linked_supplier_id = $1 WHERE client_id = $2", [s.supplier_id, f.id]);
       const { rows: [sc] } = await c.query("INSERT INTO supplier_contact (supplier_id, name) VALUES ($1, 'Bo Testperson') RETURNING *", [s.supplier_id]);
       await c.query("INSERT INTO party_alias (party_kind, party_id, alias) VALUES ('supplier', $1, $2)", [s.supplier_id, `TFS ${uniq()}`]);
-      return { ...s, contact: sc };
+      // The supplier side has an email of its own.
+      const { rows: [st] } = await c.query(
+        "INSERT INTO email_thread (email_connection_id, thread_key, subject, entity_ref) VALUES ($1, $2, 'Supplier invoice', $3) RETURNING *",
+        [connectionId, `thread-sup-${uniq()}`, `supplier:${s.supplier_id}`],
+      );
+      return { ...s, contact: sc, thread: st };
     });
 
     // The client's preview says the same company is also a supplier.
     const one = await service.preview(SLUG, { type: "client", id: f.id });
     const also = one.items[0].plan.candidates.find((x) => x.key === `supplier_master:${sup.supplier_id}`);
     expect(also).toMatchObject({ ticked: false, why: "the same company, as a supplier" });
+
+    // With both sides ticked, the link between them is not "kept": both go.
+    const both = await service.preview(SLUG, { items: [{ type: "supplier", id: sup.supplier_id }, { type: "client", id: f.id }], mail: "delete" });
+    expect(both.blockers).toEqual([]);
+    expect(both.dry_run.ok).toBe(true);
+    for (const it of both.items) {
+      expect(it.plan.unlink.filter((u) => u.table === "client_master" || u.table === "supplier_master")).toEqual([]);
+    }
+    // The email choice covers the supplier side's thread too.
+    expect(both.mail).toMatchObject({ threads: 2 });
 
     const { req, done } = await purge({
       items: [{ type: "supplier", id: sup.supplier_id }, { type: "client", id: f.id }],
@@ -294,6 +357,7 @@ d("purge test clients, suppliers and leads (real Postgres)", () => {
     expect(await exists("client_master", "client_id", f.id)).toBe(false);
     expect(await exists("supplier_master", "supplier_id", sup.supplier_id)).toBe(false);
     expect(await exists("supplier_contact", "contact_id", sup.contact.contact_id)).toBe(false);
+    expect(await exists("email_thread", "email_thread_id", sup.thread.email_thread_id)).toBe(false);
     const { rows: lines } = await pool.query("SELECT item, root_type FROM purge_log WHERE purge_id = $1 ORDER BY item", [req.purge_id]);
     expect(lines.map((l) => l.root_type)).toEqual(["client", "supplier"]);
     const log = await service.getLog(req.purge_id);

@@ -41,6 +41,8 @@ export type Plan = {
   mail?: MailCounts;
   party?: boolean;
   covered?: boolean;
+  /** What each table is called where a person reads it, [one, many] (labels.js on the server). */
+  labels?: Record<string, [string, string]>;
   root: { type: string; id: string; what: string; number: string | null; status?: string | null; email?: string };
   candidates?: Candidate[];
   nodes: PlanNode[];

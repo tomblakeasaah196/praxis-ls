@@ -18,6 +18,7 @@
 "use strict";
 
 const alertMail = require("../alert-mail");
+const labels = require("./labels");
 const { dmy } = require("./plan");
 
 /** A removed person's categories (PRG-03), singular and plural. */
@@ -27,13 +28,13 @@ const CATEGORY_WORDS = {
   mailbox: ["mailbox item", "mailbox items"], documents: ["document", "documents"],
 };
 
-const TABLE_WORDS = {
-  dossier: "operation files", costing: "costings", quotation: "quotations", invoice: "invoices and credit notes",
-  journal_entry: "journal entries", journal_line: "journal lines", document_vault: "files",
-  client_master: "clients", supplier_master: "suppliers", lead: "leads", client_contact: "contacts",
-  supplier_contact: "supplier contacts", email_thread: "email conversations", email_message: "emails",
-  meeting: "meetings", quote_request: "quote requests",
-};
+// The tables an email names one by one; the rest are summed as "more records".
+// Their words come from the one map, labels.js.
+const NAMED = new Set([
+  "dossier", "costing", "quotation", "invoice", "journal_entry", "journal_line", "document_vault",
+  "client_master", "supplier_master", "lead", "client_contact", "supplier_contact", "email_thread",
+  "email_message", "meeting", "quote_request",
+]);
 
 /** "3 quotations, 2 invoices and credit notes, 14 more records". */
 function countsText(counts) {
@@ -41,7 +42,7 @@ function countsText(counts) {
   let other = 0;
   for (const [table, n] of Object.entries(counts || {})) {
     if (CATEGORY_WORDS[table]) named.push(`${n} ${CATEGORY_WORDS[table][n === 1 ? 0 : 1]}`);
-    else if (TABLE_WORDS[table]) named.push(`${n} ${n === 1 ? TABLE_WORDS[table].replace(/s$/, "").replace(/ and credit note$/, "") : TABLE_WORDS[table]}`);
+    else if (NAMED.has(table)) named.push(`${n} ${labels.words(table, n)}`);
     else other += n;
   }
   if (other) named.push(`${other} more record${other === 1 ? "" : "s"}`);
