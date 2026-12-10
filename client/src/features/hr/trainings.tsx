@@ -264,7 +264,7 @@ export function MeetingRecorder({
         )}
         {!recording && sent > 0 && (
           <span className="micro text-muted-foreground">
-            {sent} slice{sent === 1 ? "" : "s"} captured — the AI drafts minutes from these.
+            {sent} slice{sent === 1 ? "" : "s"} captured. The AI drafts minutes from these.
           </span>
         )}
       </div>

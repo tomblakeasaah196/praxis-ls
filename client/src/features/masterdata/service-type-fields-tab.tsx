@@ -537,8 +537,8 @@ export function ServiceTypeFieldsTab({
       {set?.is_active && (
         <Callout tone="info" title={`v${set.version} is live and read-only`}>
           Every new file of this service type is created against this version.
-          To change it, create a new version from it, edit that, and publish —
-          files already open keep the version they were created under, so
+          To change it, create a new version from it, edit that, and publish.
+          Files already open keep the version they were created under, so
           nothing in flight is disturbed.
         </Callout>
       )}
@@ -781,7 +781,7 @@ function NewFieldForm({
       </Button>
       {key && !/^[a-z][a-z0-9_]*$/.test(slug) && (
         <p className="micro text-muted-foreground">
-          A key is snake_case and at least two characters — “{key}” becomes “
+          A key is snake_case and at least two characters: “{key}” becomes “
           {slug || "…"}”.
         </p>
       )}

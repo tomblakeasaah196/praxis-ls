@@ -54,49 +54,74 @@ import {
 import { Tooltip } from "@/components/ui/tooltip";
 
 /**
- * Progressive reveal for row B, by viewport tier.
+ * Row B shows the destinations that FIT, and the "…" menu holds all of them.
  *
- * The same device `nav-model.ts` uses for the old top bar, and for the same
- * reason: Tailwind cannot see a class assembled at runtime, and measuring text
- * to decide what fits means a layout pass on every navigation. The overflow menu
- * beside the row always holds EVERY item — including the ones already shown —
- * so no destination is ever only reachable at one window width, and nobody has
- * to work out which bucket a section is in.
+ * It used to reveal by COUNT per viewport tier (six items, then the seventh and
+ * eighth at `lg`, the ninth at `xl`, the tenth at `2xl`), which assumed every
+ * label was about as long as Finance's. Settings & Admin is not: eight labels
+ * of 101 characters and a 25-character "Settings & Admin Overview" beside them.
+ * At 1278px all eight showed and "Module Catalogue" drew on top of the
+ * Overview link (lead check of #841, 10/12/2026). Measured in a browser, the
+ * same count rule also ran Master Data, Finance and My Workspace into their
+ * Overview link at 1024px, and never showed Finance's eleventh section at all.
+ *
+ * So the row measures. A ghost copy of the labels, invisible and out of the
+ * layout, gives each one's width in the current font and density (bold, the
+ * active weight, so the row never overruns when the current tab is far right);
+ * the cluster's own width says how much room there is beside the area switcher
+ * and the commands; the row shows as many as fit and hides the rest. Both are
+ * watched with a ResizeObserver, so a window resize, a density change or a font
+ * arriving late re-fits the row. The work is a few widths summed per resize.
+ *
+ * THE MENU IS THERE EXACTLY WHEN SOMETHING IS HIDDEN, and holds every item, so
+ * no destination is reachable only at one width. e2e/layout.spec.ts holds both
+ * in a real browser: the equivalence, and that no tab crosses the Overview link
+ * at 1024, 1280 and 1440.
  */
-const REVEAL = [
-  "inline-flex",
-  "inline-flex",
-  "inline-flex",
-  "inline-flex",
-  "inline-flex",
-  "inline-flex",
-  "hidden lg:inline-flex",
-  "hidden lg:inline-flex",
-  "hidden xl:inline-flex",
-  "hidden 2xl:inline-flex",
-];
-const revealClass = (i: number) => REVEAL[i] ?? "hidden";
+const ROOT_GAP = 4; // gap-1 between the switcher, the nav and the menu
+const NAV_GAP = 2; // gap-0.5 between two destinations
 
-/**
- * At what breakpoint every item in a row of length `count` is already visible,
- * so the overflow trigger can hide itself instead of sitting there as a
- * redundant "…" beside a complete row. Below that width the menu remains — no
- * destination is ever only reachable through it, and no destination is ever
- * unreachable without it.
- *
- * MUST TRACK REVEAL, and the layout gate asserts the equivalence in a real
- * browser rather than trusting this comment. A nine-item row completes at `xl`
- * and a ten-item row at `2xl`, which is what lets Master Data — nine sections,
- * the longest of them "Financial dictionary" — show every one of them on a
- * 1280px-wide viewport. That width is not hypothetical: a 1920px monitor at
- * Windows' 125% scaling reports 1536 CSS px, so the tier below `2xl` is where
- * a good share of real desktops actually sit.
- */
-function overflowHiddenAt(count: number): string {
-  if (count <= 6) return "hidden"; // never needed — every item shows at md
-  if (count <= 8) return "lg:hidden";
-  if (count === 9) return "xl:hidden";
-  return "2xl:hidden"; // the tenth item is the only one held back to 2xl
+/** How many of `count` items fit, given their widths, the room, and the menu's width. */
+export function fitCount(widths: number[], room: number, menu: number): number {
+  const count = widths.length;
+  if (!count || room <= 0) return count;
+  const sum = (n: number) => widths.slice(0, n).reduce((a, w) => a + w, 0) + NAV_GAP * Math.max(0, n - 1);
+  if (sum(count) <= room) return count;
+  let n = count - 1;
+  while (n > 0 && sum(n) + ROOT_GAP + menu > room) n -= 1;
+  return n;
+}
+
+function useRowFit(count: number) {
+  const rootRef = React.useRef<HTMLDivElement>(null);
+  const switcherRef = React.useRef<HTMLDivElement>(null);
+  const ghostRef = React.useRef<HTMLDivElement>(null);
+  const [fit, setFit] = React.useState(count);
+
+  const refit = React.useCallback(() => {
+    const root = rootRef.current;
+    const ghost = ghostRef.current;
+    if (!root || !ghost) return;
+    const width = root.getBoundingClientRect().width;
+    // Not laid out (a test renderer, a hidden row): offer everything.
+    if (!width) return setFit(count);
+    const cells = Array.from(ghost.children) as HTMLElement[];
+    const widths = cells.slice(0, count).map((c) => c.getBoundingClientRect().width);
+    const menu = cells[count]?.getBoundingClientRect().width ?? 36;
+    const switcher = switcherRef.current ? switcherRef.current.getBoundingClientRect().width + ROOT_GAP : 0;
+    setFit(fitCount(widths, width - switcher, menu));
+  }, [count]);
+
+  React.useLayoutEffect(() => {
+    refit();
+    if (typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(() => refit());
+    if (rootRef.current) ro.observe(rootRef.current);
+    if (ghostRef.current) ro.observe(ghostRef.current);
+    return () => ro.disconnect();
+  }, [refit]);
+
+  return { rootRef, switcherRef, ghostRef, fit: Math.min(fit, count) };
 }
 
 /** A drawing pin, filled when the ribbon is held open. */
@@ -150,16 +175,35 @@ function NavCluster({
           to: sectionRoute(area.area, s),
         }));
 
+  return <NavRow family={family} area={area} asAreas={asAreas} items={items} />;
+}
+
+function NavRow({
+  family,
+  area,
+  asAreas,
+  items,
+}: {
+  family: RibbonFamily;
+  area: RibbonArea;
+  asAreas: boolean;
+  items: { key: string; label: string; to: string; end?: boolean }[];
+}) {
+  const { t } = useTranslation();
+  const { rootRef, switcherRef, ghostRef, fit } = useRowFit(items.length);
+  const hidden = fit < items.length;
+  const name = asAreas ? navT(t, family.label) : navT(t, area.area.label);
+
   return (
-    <div className="flex min-w-0 items-center gap-1">
+    <div ref={rootRef} className="relative flex min-w-0 flex-1 items-center gap-1">
       {!asAreas && family.areas.length > 1 && (
-        <AreaSwitcher family={family} current={area.area} />
+        <div ref={switcherRef} className="flex-none">
+          <AreaSwitcher family={family} current={area.area} />
+        </div>
       )}
       <nav
         className="flex min-w-0 items-center gap-0.5"
-        aria-label={
-          asAreas ? `${navT(t, family.label)} areas` : `${navT(t, area.area.label)} sections`
-        }
+        aria-label={`${name} ${asAreas ? "areas" : "sections"}`}
       >
         {items.map((it, i) => (
           <NavLink
@@ -167,31 +211,29 @@ function NavCluster({
             to={it.to}
             end={it.end}
             className={({ isActive }) =>
-              cn("ribbon-item", revealClass(i), isActive && "active")
+              cn("ribbon-item", i >= fit && "hidden", isActive && "active")
             }
           >
             {it.label}
           </NavLink>
         ))}
       </nav>
-      {items.length > 4 && (
+      {(hidden || items.length > 4) && (
         <DropdownMenu
           align="start"
           className="grid w-[min(30rem,calc(100vw-8rem))] grid-cols-2 gap-0.5"
           trigger={
             <button
               type="button"
-              className={cn("ribbon-item", overflowHiddenAt(items.length))}
-              aria-label={`All ${asAreas ? navT(t, family.label) : navT(t, area.area.label)} destinations`}
+              className={cn("ribbon-item", !hidden && "hidden")}
+              aria-label={`All ${name} destinations`}
             >
               <MoreIcon />
             </button>
           }
         >
           <DropdownLabel>
-            <span className="micro">
-              {asAreas ? navT(t, family.label) : navT(t, area.area.label)}
-            </span>
+            <span className="micro">{name}</span>
           </DropdownLabel>
           {items.map((it) => (
             <DropdownItem key={it.key} to={it.to}>
@@ -200,6 +242,23 @@ function NavCluster({
           ))}
         </DropdownMenu>
       )}
+      {/* The ruler: every label at the active weight, then the menu button,
+          measured and never seen. Out of the layout and the accessibility
+          tree. */}
+      <div
+        ref={ghostRef}
+        aria-hidden
+        className="pointer-events-none invisible absolute left-0 top-0 flex h-0 w-max overflow-hidden"
+      >
+        {items.map((it) => (
+          <span key={it.key} className="ribbon-item active flex-none">
+            {it.label}
+          </span>
+        ))}
+        <span className="ribbon-item flex-none">
+          <MoreIcon />
+        </span>
+      </div>
     </div>
   );
 }

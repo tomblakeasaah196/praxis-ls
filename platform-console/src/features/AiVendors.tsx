@@ -44,7 +44,7 @@ export function AiVendorsSection() {
             <span className="muted">→</span>
             <Pill tone="mute">{fallback ? fallback.display_name || fallback.vendor : "—"}</Pill>
             <span className="muted">
-              {primary ? "Chosen here; every organisation's assistant and drafting tries the primary first." : "No primary chosen yet — the code default applies."}
+              {primary ? "Chosen here; every organisation's assistant and drafting tries the primary first." : "No primary chosen yet: the code default applies."}
             </span>
           </div>
         )}
@@ -163,7 +163,7 @@ function MakePrimaryButton({ v, onDone }: { v: AiVendor; onDone: () => void }) {
               </div>
               {!ready && (
                 <div style={{ color: "var(--warn)" }}>
-                  {name} has {v.has_key ? "" : "no saved key"}{!v.has_key && !v.is_active ? " and " : ""}{v.is_active ? "" : "Active off"} — until that is fixed every
+                  {name} has {v.has_key ? "" : "no saved key"}{!v.has_key && !v.is_active ? " and " : ""}{v.is_active ? "" : "Active off"}. Until that is fixed, every
                   turn will fail over to the fallback after a failed call. Save a key and switch it on first, or expect slower answers.
                 </div>
               )}
@@ -232,7 +232,7 @@ export function PostingModelStatus({ refreshKey = 0 }: { refreshKey?: number }) 
   if (m.status === "fallback") {
     return <Pill tone="warn">Dictionary posting falls back to {m.model || "—"}{m.detail ? ` · ${m.detail.slice(0, 80)}` : ""}</Pill>;
   }
-  return <Pill tone="warn">No Gemini key — dictionary posting uses its local suggestion</Pill>;
+  return <Pill tone="warn">No Gemini key: dictionary posting uses its local suggestion</Pill>;
 }
 
 function VendorCard({ v, onSaved }: { v: AiVendor; onSaved: () => void }) {

@@ -304,7 +304,7 @@ export function MyAppearancePage() {
               </Button>
             )}
             <Button loading={busy} onClick={onSave}>
-              {busy ? "Saving…" : "Save changes"}
+              {busy ? tr("Saving…") : tr("Save Changes")}
             </Button>
           </div>
         </div>

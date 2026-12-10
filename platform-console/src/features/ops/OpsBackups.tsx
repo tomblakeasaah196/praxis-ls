@@ -53,7 +53,7 @@ export function OpsBackups() {
   const checkTools = () => {
     setBusy("preflight");
     ops.backupPreflight()
-      .then((r) => { setPreflight(r); if (!r.ok) toast("Preflight failed — see details"); })
+      .then((r) => { setPreflight(r); if (!r.ok) toast("Preflight failed: see details"); })
       .catch(fail)
       .finally(() => setBusy(null));
   };
@@ -121,7 +121,7 @@ export function OpsBackups() {
           {(s?.never_count || 0) > 0 && (
             <div className="banner warn" style={{ marginBottom: 12 }}>
               {s?.never_count} tenant{s?.never_count === 1 ? "" : "s"} have never been backed up. Until a dump
-              exists there is nothing to restore from — this is the highest-priority row on the page.
+              exists there is nothing to restore from. This is the highest-priority row on the page.
             </div>
           )}
           {(d?.never_drilled.length || 0) > 0 && (
@@ -166,7 +166,7 @@ export function OpsBackups() {
                 {!wal.data.healthy && (
                   <div className="banner warn">
                     {wal.data.error}
-                    {" "}Until this is fixed the real recovery point is the last nightly dump, not minutes —
+                    {" "}Until this is fixed the real recovery point is the last nightly dump, not minutes,
                     which is the assurance most worth not being wrong about.
                   </div>
                 )}

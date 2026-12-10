@@ -1596,7 +1596,7 @@ function CurrencyDossier({
         body={
           <>
             This removes the currency entirely. If it is used by any record,
-            deletion is blocked — deactivate it instead to keep the history.{" "}
+            deletion is blocked. Deactivate it instead to keep the history.{" "}
             {allCodes.length <= 1 && "This is the only currency."}
           </>
         }

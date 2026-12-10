@@ -10,8 +10,8 @@
  * `areas.ts` + `GET /permissions/mine`.
  *
  * The tiered `TOPBAR` table that used to live here went with the menubar it
- * described — the ribbon's second row reveals progressively by its own table
- * (`REVEAL` in ribbon.tsx), and a list nothing renders is a list nobody
+ * described — the ribbon's second row shows what fits by measuring
+ * (`useRowFit` in ribbon.tsx), and a list nothing renders is a list nobody
  * maintains.
  *
  * Mirrors the target IA map (doc/FE_IA_HANDOFF.md).

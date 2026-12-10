@@ -150,6 +150,26 @@ function literals(line) {
   ) {
     out.push(line.trim());
   }
+
+  /* ...and the same line when it ends or starts with an expression.
+   *
+   * `Display heading —{" "}` followed by `{fontName}` on the next line is
+   * wrapped JSX text too, but the `{" "}` spacer the formatter adds put a brace
+   * and a quote on the line, so the test above skipped it and the Appearance
+   * preview printed "Display heading — Plus Jakarta Sans" to every tenant
+   * (lead check of #841, 10/12/2026). Take the text BETWEEN the expressions
+   * and read each piece the same way. */
+  else if (/[\u2013\u2014\u2015]/.test(line) && /\{[^{}]*\}/.test(line) && !line.includes("//")) {
+    for (const piece of line.split(/\{[^{}]*\}/)) {
+      if (
+        /[\u2013\u2014\u2015]/.test(piece) &&
+        !/[<>{}"'`=]/.test(piece) &&
+        /[A-Za-z]{2,}\s+[A-Za-z]{2,}/.test(piece)
+      ) {
+        out.push(piece.trim());
+      }
+    }
+  }
   return out;
 }
 
