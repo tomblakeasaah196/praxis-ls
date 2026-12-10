@@ -53,9 +53,14 @@ function requireDocumentPermission(action) {
     // Not found is still the controller's answer to give, with its own shape:
     // `assertDocumentAccess` returns null rather than throwing, so this
     // deliberately does NOT leak existence through the authorisation path.
-    await req.tenantDb((docClient) =>
-      req.identityDb((identityClient) =>
-        service.assertDocumentAccess(docClient, identityClient, req.params.id, req.user, action)));
+    //
+    // One after the other, NEVER nested: `req.tenantDb` and `req.identityDb`
+    // share one connection and re-pin its search_path, so a nested pair hands
+    // both callbacks the same client pinned to LIVE. In TEST the document was
+    // then looked up on LIVE, was not found, and the check let the request
+    // through to a controller that read it from TEST.
+    const reach = await req.identityDb((identityClient) => service.readerReach(identityClient, req.user, action));
+    await req.tenantDb((docClient) => service.assertDocumentReach(docClient, reach, req.params.id, req.user));
     return next();
   };
 }

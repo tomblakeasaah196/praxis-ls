@@ -263,9 +263,9 @@ module.exports = {
     // A new version may only replace a file this person may read: the same
     // rule as opening it, checked before a byte is stored.
     if (b.replaces_doc_id) {
-      const readable = await req.tenantDb((docClient) =>
-        req.identityDb((identityClient) =>
-          service.assertDocumentAccess(docClient, identityClient, b.replaces_doc_id, req.user, "view")));
+      // Grants on LIVE, then the file in this environment: never nested (routes.js).
+      const reach = await req.identityDb((identityClient) => service.readerReach(identityClient, req.user, "view"));
+      const readable = await req.tenantDb((docClient) => service.assertDocumentReach(docClient, reach, b.replaces_doc_id, req.user));
       if (!readable) throw new AppError("NOT_FOUND", "The file this replaces was not found", 404);
     }
     const data = await req.tenantDb(async (c) => {
