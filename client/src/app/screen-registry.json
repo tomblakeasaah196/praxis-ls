@@ -1970,6 +1970,7 @@
         "list_comms_channels",
         "comms_unread",
         "search_comms",
+        "comms_person_card",
         "create_comms_channel",
         "post_comms_message",
         "rename_comms_group",
