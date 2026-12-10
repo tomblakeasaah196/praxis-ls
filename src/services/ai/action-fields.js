@@ -13,6 +13,8 @@
  */
 "use strict";
 
+const { INCOTERMS } = require("@praxis/shared/data/incoterms");
+
 /**
  * Where a PERSON is picked from, best first.
  *
@@ -166,6 +168,15 @@ function buildFieldMeta(schema, availableReads) {
         ...(typeof prop.maximum === "number" ? { max: prop.maximum } : {}),
         ...(prop.type === "integer" ? { step: 1 } : {}),
       };
+    } else if (key === "incoterm") {
+      // The eleven Incoterms 2020: a fixed list, so a dropdown, never a box a
+      // person types "fob" into (10/12/2026, free-text audit).
+      meta[key] = { ...base, widget: "select", options: INCOTERMS.map((t) => ({ value: t.code, label: `${t.code} (${t.name_en})` })) };
+    } else if (key === "currency" || key.endsWith("_currency")) {
+      // A currency is a code from the tenant's own active list. 27 AI writes
+      // asked for one as free text (10/12/2026, free-text audit).
+      const ref = availableReads && availableReads.has("list_currencies") ? "list_currencies" : null;
+      meta[key] = ref ? { ...base, widget: "select", ref } : { ...base, widget: "text", maxLength: 3 };
     } else if (isRefField(key)) {
       const ref = resolveRef(key, availableReads);
       meta[key] = ref ? { ...base, widget: "select", ref } : { ...base, widget: "text" };
@@ -208,10 +219,16 @@ function rowsToOptions(data, limit = 100) {
   const rows = Array.isArray(data) ? data : Array.isArray(data && data.rows) ? data.rows : Array.isArray(data && data.items) ? data.items : [];
   return rows.slice(0, limit).map((row) => {
     if (row === null || typeof row !== "object") return { value: row, label: String(row) };
-    const idKey = Object.keys(row).find((k) => k.endsWith("_id")) || (row.id !== undefined ? "id" : null);
+    // A table keyed by a CODE rather than an id (currency: 'XAF') is valued by
+    // its code, which is what the field stores; it used to come back as the
+    // whole row stringified.
+    const idKey =
+      Object.keys(row).find((k) => k.endsWith("_id")) ||
+      (row.id !== undefined ? "id" : row.code !== undefined ? "code" : null);
     const value = idKey ? row[idKey] : row.value !== undefined ? row.value : JSON.stringify(row);
     const labelKey = ID_KEYS.find((k) => row[k] !== undefined && row[k] !== null && row[k] !== "");
-    const label = labelKey ? String(row[labelKey]) : String(value);
+    let label = labelKey ? String(row[labelKey]) : String(value);
+    if (idKey === "code" && labelKey && labelKey !== "code") label = `${row.code} (${label})`;
     return { value, label };
   });
 }

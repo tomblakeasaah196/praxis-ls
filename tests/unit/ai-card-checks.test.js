@@ -75,6 +75,24 @@ describe("the card's fields", () => {
     expect(meta.recurrence_rule).toEqual({ label: "Repeats", required: false, widget: "recurrence" });
   });
 
+  test("a currency is picked from the tenant's list, an incoterm from the eleven", () => {
+    const meta = buildFieldMeta(
+      { properties: { currency: { type: "string" }, salary_currency: { type: "string" }, incoterm: { type: "string" } } },
+      new Set(["list_currencies"]),
+    );
+    expect(meta.currency).toMatchObject({ widget: "select", ref: "list_currencies" });
+    expect(meta.salary_currency).toMatchObject({ widget: "select", ref: "list_currencies" });
+    expect(meta.incoterm.options).toHaveLength(11);
+    expect(meta.incoterm.options[0]).toEqual({ value: "EXW", label: "EXW (Ex Works)" });
+    // Without the read, a short box rather than a picker that cannot load.
+    expect(buildFieldMeta({ properties: { currency: { type: "string" } } }, new Set()).currency).toMatchObject({ widget: "text", maxLength: 3 });
+  });
+
+  test("a row keyed by a code is valued by its code", () => {
+    const { rowsToOptions } = require("../../src/services/ai/action-fields");
+    expect(rowsToOptions([{ code: "XAF", name: "CFA franc", is_base: true }])).toEqual([{ value: "XAF", label: "XAF (CFA franc)" }]);
+  });
+
   test("a lower-case code reads Title Case, a sentence is left alone", () => {
     expect(optionLabel("meeting")).toBe("Meeting");
     expect(optionLabel("IN_PROGRESS")).toBe("In Progress");
