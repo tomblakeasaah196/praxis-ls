@@ -380,8 +380,8 @@ team mailboxes you were given, with what you may do in each: **Read only**, **Ca
 ![My Signature](shot:sc-signature)
 
 1. Open [Smart Comms · Email Setup](/comms/setup) and go to **My Signature**.
-2. **Your Details** come from HR: your name and job title. A change there reaches your next email by
-   itself.
+2. **Your Details** come from HR: your name and job title. The name is your **Signatory Name** when HR
+   has filled one in, and your full name otherwise. A change there reaches your next email by itself.
 3. Under **What You Can Set**, type your **Desk Phone**, **Mobile** and **WhatsApp**. They are saved to
    your staff record.
 4. **Some details are missing** lists what your signature lacks, each with a link to where it is filled

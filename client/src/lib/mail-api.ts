@@ -1327,6 +1327,8 @@ export type SignatureProfile = {
     user_id?: string;
     user_full_name?: string | null;
     employee_full_name?: string | null;
+    /** The name the signature prints: the signatory name, else the full name. */
+    signature_name?: string | null;
     job_title?: string | null;
     department?: string | null;
   } | null;

@@ -60,14 +60,14 @@ describe("resolution and blank-safety", () => {
       employee, entity, profile: {}, template,
       mailbox: { email_address: "marie@smartlogistics.cm" },
     }, "en");
-    expect(m.person.full_name).toBe("Marie Nguema");
+    expect(m.person.full_name).toBe("Marie NGUEMA");
     expect(m.person.job_title).toBe("Operations Officer");
     expect(m.contact.email).toBe("marie@smartlogistics.cm");
     expect(m.company.legal_name).toBe("Smart Logistics SARL");
     expect(m.contact.phone_desk).toBeNull();
     expect(m.contact.phone_mobile).toBeNull();
     const out = html.render(m);
-    expect(out).toMatch(/Marie Nguema/);
+    expect(out).toMatch(/Marie NGUEMA/);
     expect(out).not.toMatch(/ · · /);
     expect(out).not.toMatch(/T null|undefined/);
   });
@@ -173,7 +173,7 @@ describe("HTML / PNG parity", () => {
     const shot = async () => Buffer.from("fake-png");
     const fromPng = await png.render(m, 2, shot);
     expect(fromPng.text).toBe(fromHtml);
-    expect(fromHtml).toMatch(/Marie Nguema/);
+    expect(fromHtml).toMatch(/Marie NGUEMA/);
     expect(fromHtml).toMatch(/Operations Officer/);
     expect(fromHtml).toMatch(/marie@smartlogistics\.cm/);
   });
@@ -190,7 +190,7 @@ describe("HTML / PNG parity", () => {
       seen = pageHtml;
       return Buffer.from("x");
     });
-    expect(seen).toMatch(/Marie Nguema/);
+    expect(seen).toMatch(/Marie NGUEMA/);
     expect(seen).toMatch(/Moving cargo/);
   });
 });

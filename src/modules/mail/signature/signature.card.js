@@ -113,7 +113,8 @@ body{font-family:'${fonts.body}',sans-serif;-webkit-font-smoothing:antialiased;-
 .logo-fallback{font-size:20px;font-weight:800;color:${p.ink};letter-spacing:0.5px;line-height:1.2}
 .divider-line{width:2px;height:185px;background:linear-gradient(180deg,${p.dividerTop} 0%,${p.ink} 50%,${p.dividerTail} 100%);margin:0 14px;border-radius:2px;flex-shrink:0}
 .right-info{flex:1;padding-left:12px;display:flex;flex-direction:column;justify-content:center;min-width:0}
-.person-name{font-size:25px;font-weight:800;color:${p.ink};letter-spacing:0.8px;line-height:1.15;margin-bottom:4px;text-transform:uppercase}
+.person-name{font-size:25px;font-weight:800;color:${p.ink};letter-spacing:0.8px;line-height:1.15;margin-bottom:4px}
+.person-name.is-label{text-transform:uppercase}
 .person-title-row{display:flex;align-items:center;margin-bottom:14px}
 .title-dash{width:32px;height:2.5px;background:linear-gradient(90deg,${p.warm},${p.warmDeep});margin-right:10px;border-radius:2px;flex-shrink:0}
 .person-title{font-size:15px;font-weight:600;color:${p.title};letter-spacing:0.5px}
@@ -155,6 +156,10 @@ function fields(model) {
 
   return {
     name: person.full_name || person.person_line || company.legal_name || "",
+    // A PERSON's name prints as typed ("Joel EFALA"), the casing HR chose for
+    // their signatory name. A mailbox or company label in that slot keeps the
+    // capitals the approved General Enquiries card carries.
+    label: !person.full_name,
     // A shared mailbox has no job title, so its title line is the company,
     // which is what the approved General Enquiries card carries.
     title: person.job_title || person.department || (m.team ? company.legal_name || "" : ""),
@@ -273,7 +278,7 @@ function body(model, palette, options = {}) {
     <div class="left-brand">${brand}</div>
     <div class="divider-line"></div>
     <div class="right-info">
-      <div class="person-name">${esc(f.name)}</div>
+      <div class="person-name${f.label ? " is-label" : ""}">${esc(f.name)}</div>
       ${f.title || !m.team ? `<div class="person-title-row"><div class="title-dash"></div><div class="person-title">${esc(f.title)}</div></div>` : ""}
       <div class="contact-list">${rows}</div>
     </div>
