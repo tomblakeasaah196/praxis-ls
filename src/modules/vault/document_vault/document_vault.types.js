@@ -230,6 +230,12 @@ const DOC_TYPES = {
   PAYSLIP:               { label: "Payslip",                  module: "hr/payroll",                    moduleKey: "MOD-17" },
   PAYROLL_DEDUCTION_EVIDENCE: { label: "Payroll deduction evidence", module: "hr/payroll",            moduleKey: "MOD-17" },
   /*
+   * The document a leave type asks for (a medical certificate for maternity
+   * leave, tracker APR-03). Filed on the EMPLOYEE, because it is theirs and is
+   * read on their file; reading follows Leave.
+   */
+  LEAVE_EVIDENCE:        { label: "Leave evidence",           module: "hr/leave_allowance",            moduleKey: "MOD-15" },
+  /*
    * The agreement an employee signs when they ask for an advance (14810): the
    * voluntary assignment Code du travail art. 75(1)(c) requires before an
    * advance may be taken back from pay. Reading it follows Payroll, like the

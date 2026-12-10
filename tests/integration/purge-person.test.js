@@ -1,0 +1,272 @@
+"use strict";
+/**
+ * Removing a person who never had a sign-in (PRG-06), and the shared-mailbox
+ * handover (PRG-05), against the real platform and tenant databases.
+ *
+ * A person HR recorded who never got a login has no app_user row. They must be
+ * found by their employee record, removed whole when nothing hangs on them, and
+ * set Terminated when something does. Same approval flow as every purge: the
+ * CEO's link, a code, the admin's password. Mail is captured, not sent. Needs the
+ * same databases as purge-console.test.js, and COMMITS (the service opens its
+ * own connection), so what it creates it removes.
+ */
+const hasDb = !!process.env.DATABASE_URL && !!process.env.TEST_ENTITY_ID && !!process.env.TENANT_DB_SUPERUSER;
+const d = hasDb ? describe : describe.skip;
+
+const mockSent = [];
+jest.mock("../../src/services/platform/platform-mail.service", () => ({
+  send: jest.fn(async (msg) => {
+    mockSent.push(msg);
+    return { ok: true };
+  }),
+  transportFrom: jest.fn(),
+}));
+
+const sent = mockSent;
+
+d("purge: a person with no sign-in (real Postgres)", () => {
+  const SLUG = "citenant";
+  const PASSWORD = "Purge-test-password-2";
+  const entityId = process.env.TEST_ENTITY_ID;
+  const tag = Math.random().toString(36).slice(2, 8);
+  const made = { employees: [], users: [], scopes: [] };
+  let pool;
+  let platformDb;
+  let service;
+  let adminId;
+  let ceoUserId;
+  let ceoEmail;
+
+  const tokenFrom = (msg) => (String(msg.text).match(/purge\/approve\/([A-Za-z0-9_-]{20,})/) || [])[1];
+  const codeFrom = (msg) => (String(msg.text).match(/\b(\d{6})\b/) || [])[1];
+  const exists = async (table, pk, id) => (await pool.query(`SELECT 1 FROM ${table} WHERE ${pk} = $1`, [id])).rowCount > 0;
+
+  beforeAll(async () => {
+    const { Pool } = require("pg");
+    pool = new Pool({ connectionString: process.env.DATABASE_URL });
+    platformDb = require("../../src/services/platform/db");
+    service = require("../../src/services/platform/purge/purge.service");
+    const argon2 = require("argon2");
+
+    const { rows: [admin] } = await platformDb.query(
+      `INSERT INTO platform.platform_user (email, full_name, password_hash, role, is_active)
+       VALUES ($1, 'Purge Person Admin', $2, 'PLATFORM_ROOT_ADMIN', true) RETURNING platform_user_id`,
+      [`purge-person-admin-${tag}@example.test`, await argon2.hash(PASSWORD)],
+    );
+    adminId = admin.platform_user_id;
+
+    // The tenant's CEO: the one already there, or one made for the test.
+    const { rows: ceos } = await pool.query(
+      `SELECT u.user_id, u.email FROM app_user u JOIN user_role ur ON ur.user_id = u.user_id
+         JOIN role r ON r.role_id = ur.role_id WHERE r.code = 'CEO' AND u.status = 'ACTIVE'
+        ORDER BY u.created_at ASC LIMIT 1`,
+    );
+    if (ceos[0]) {
+      ceoEmail = ceos[0].email;
+    } else {
+      const { rows: [u] } = await pool.query(
+        "INSERT INTO app_user (email, full_name, password_hash, status) VALUES ($1, 'Test Ceo', 'x', 'ACTIVE') RETURNING user_id, email",
+        [`ceo-person-${tag}@example.test`],
+      );
+      await pool.query("INSERT INTO user_role (user_id, role_id) SELECT $1, role_id FROM role WHERE code = 'CEO'", [u.user_id]);
+      ceoUserId = u.user_id;
+      ceoEmail = u.email;
+    }
+  });
+
+  afterAll(async () => {
+    for (const id of made.scopes) await pool.query("DELETE FROM scope WHERE scope_id = $1", [id]).catch(() => {});
+    for (const id of made.users) {
+      await pool.query("DELETE FROM email_connection_member WHERE user_id = $1", [id]).catch(() => {});
+      await pool.query("DELETE FROM app_user WHERE user_id = $1", [id]).catch(() => {});
+    }
+    for (const id of made.employees) {
+      for (const t of ["attendance_log", "hr_contract", "employee_allowance"]) await pool.query(`DELETE FROM ${t} WHERE employee_id = $1`, [id]).catch(() => {});
+      await pool.query("UPDATE employee SET reports_to = NULL WHERE reports_to = $1", [id]).catch(() => {});
+      await pool.query("DELETE FROM employee WHERE employee_id = $1", [id]).catch(() => {});
+    }
+    if (ceoUserId) {
+      await pool.query("DELETE FROM user_role WHERE user_id = $1", [ceoUserId]).catch(() => {});
+      await pool.query("DELETE FROM app_user WHERE user_id = $1", [ceoUserId]).catch(() => {});
+    }
+    if (adminId) await platformDb.query("UPDATE platform.platform_user SET is_active = false WHERE platform_user_id = $1", [adminId]).catch(() => {});
+    if (pool) await pool.end();
+    if (platformDb) await platformDb.close();
+  });
+
+  const mkEmployee = async (name, reportsTo = null) => {
+    const { rows: [e] } = await pool.query(
+      "INSERT INTO employee (full_name, status, staff_no, email, reports_to) VALUES ($1, 'ACTIVE', $2, $3, $4) RETURNING employee_id",
+      [name, `PT-${tag}-${made.employees.length}`, `${name.toLowerCase().replace(/ /g, ".")}-${tag}@example.test`, reportsTo],
+    );
+    made.employees.push(e.employee_id);
+    return e.employee_id;
+  };
+
+  const mkUser = async (name, employeeId = null) => {
+    const { rows: [u] } = await pool.query(
+      "INSERT INTO app_user (email, full_name, password_hash, status, employee_id) VALUES ($1, $2, 'x', 'ACTIVE', $3) RETURNING user_id",
+      [`${name.toLowerCase().replace(/ /g, ".")}-${tag}@example.test`, name, employeeId],
+    );
+    made.users.push(u.user_id);
+    return u.user_id;
+  };
+
+  /** Ask, approve on the link, take the code, run. */
+  async function removePerson(id, extra = {}) {
+    sent.length = 0;
+    const req = await service.createRequest(adminId, { slug: SLUG, type: "person", id, reason: "Hired by mistake and never used the system.", ...extra }, null);
+    const mail = sent.find((m) => [].concat(m.to).includes(ceoEmail));
+    await service.decide(tokenFrom(mail), { decision: "approve", name: "Test Ceo" }, null);
+    sent.length = 0;
+    await service.sendCode(adminId, req.purge_id, null);
+    const done = await service.run(adminId, req.purge_id, { password: PASSWORD, code: codeFrom(sent[0]) }, null);
+    return { req, done, mail };
+  }
+
+  test("search finds an employee with no sign-in by name, first name, email or staff number, once", async () => {
+    const lonely = await mkEmployee("Zoelle Nosignin");
+    const linked = await mkEmployee("Yvanne Haslogin");
+    const login = await mkUser("Yvanne Haslogin", linked);
+
+    for (const q of ["Zoelle Nosignin", "zoelle", `zoelle.nosignin-${tag}`, `PT-${tag}-0`]) {
+      const hits = await service.search(SLUG, { type: "person", q });
+      expect(hits.find((h) => h.id === lonely)).toMatchObject({ label: "Zoelle Nosignin", has_login: false, what: "Person" });
+      expect(hits.filter((h) => h.id === lonely)).toHaveLength(1);
+    }
+    // A login and its employee are one person, answered with the login.
+    const both = await service.search(SLUG, { type: "person", q: "Yvanne" });
+    expect(both.filter((h) => h.label === "Yvanne Haslogin")).toHaveLength(1);
+    expect(both.find((h) => h.label === "Yvanne Haslogin")).toMatchObject({ id: login, has_login: true });
+    expect(both.some((h) => h.id === linked)).toBe(false);
+
+    // The hidden employee root is not a record type anyone may ask for.
+    await expect(service.search(SLUG, { type: "employee", q: "x" })).rejects.toMatchObject({ code: "PURGE_BAD_TYPE" });
+    expect(service.types().some((t) => t.key === "employee")).toBe(false);
+  });
+
+  test("with no history the employee is deleted completely; links to them are cleared; the log keeps the snapshot", async () => {
+    const gone = await mkEmployee("Wanda Neverhere");
+    const report = await mkEmployee("Vic Reportsto", gone);
+    await pool.query("INSERT INTO employee_allowance (employee_id, label, amount) VALUES ($1, 'Transport', 5000)", [gone]);
+    await pool.query("INSERT INTO hr_contract (employee_id, kind, status) VALUES ($1, 'CDI', 'DRAFT')", [gone]);
+    const { rows: [scope] } = await pool.query(
+      "INSERT INTO scope (entity_id, code, name, head_employee_id) VALUES ($1, $2, 'Unit', $3) RETURNING scope_id",
+      [entityId, `PT${tag}`, gone],
+    );
+    made.scopes.push(scope.scope_id);
+
+    const preview = await service.preview(SLUG, { type: "person", id: gone });
+    expect(preview.person).toMatchObject({ has_login: false, full_name: "Wanda Neverhere" });
+    expect(preview.employee.mode).toBe("delete");
+    expect(preview.employee.history).toEqual([]);
+    expect(preview.employee.sentences.join(" ")).toMatch(/deleted completely/);
+    expect(preview.blockers).toEqual([]);
+    expect(preview.dry_run.ok).toBe(true);
+    const attached = Object.fromEntries(preview.employee.attached.map((a) => [`${a.table}|${a.outcome}`, a.count]));
+    expect(attached["hr_contract|goes"]).toBe(1);
+    expect(attached["employee_allowance|goes"]).toBe(1);
+    expect(attached["employee|link cleared"]).toBe(1);
+    expect(attached["scope|link cleared"]).toBe(1);
+    // A dry run changes nothing.
+    expect(await exists("employee", "employee_id", gone)).toBe(true);
+
+    const { req, done, mail } = await removePerson(gone);
+    expect(done.status).toBe("executed");
+    expect(mail.text).toMatch(/deleted completely/);
+    expect(done.result.account).toMatchObject({ login: "none", employee: "deleted" });
+
+    expect(await exists("employee", "employee_id", gone)).toBe(false);
+    // TEST's one-way copy of the employee goes too, so they leave its roster.
+    expect((await pool.query("SELECT 1 FROM sandbox.employee WHERE employee_id = $1", [gone])).rowCount).toBe(0);
+    expect((await pool.query("SELECT count(*)::int AS n FROM hr_contract WHERE employee_id = $1", [gone])).rows[0].n).toBe(0);
+    expect((await pool.query("SELECT count(*)::int AS n FROM employee_allowance WHERE employee_id = $1", [gone])).rows[0].n).toBe(0);
+    expect((await pool.query("SELECT reports_to FROM employee WHERE employee_id = $1", [report])).rows[0].reports_to).toBeNull();
+    expect((await pool.query("SELECT head_employee_id FROM scope WHERE scope_id = $1", [scope.scope_id])).rows[0].head_employee_id).toBeNull();
+
+    // Gone from the search, so from every list that reads the same table.
+    expect((await service.search(SLUG, { type: "person", q: `wanda.neverhere-${tag}` })).length).toBe(0);
+
+    const { rows: [tlog] } = await pool.query("SELECT * FROM purge_log WHERE purge_id = $1", [req.purge_id]);
+    expect(tlog).toMatchObject({ kind: "person", root_type: "person", root_label: "Person Wanda Neverhere" });
+    expect(tlog.snapshot.rows.some((r) => r.table === "employee" && r.row.employee_id === gone)).toBe(true);
+    expect(tlog.unlinked.map((u) => `${u.table}.${u.column}`).sort()).toEqual(["employee.reports_to", "scope.head_employee_id"]);
+    expect(JSON.stringify(tlog.snapshot)).not.toMatch(/password_hash/);
+    expect((await service.getLog(req.purge_id)).kind).toBe("person");
+    expect(done.result.mirrored).toBe(true);
+  });
+
+  test("with history the employee is set Terminated and keeps their name; nothing is deleted", async () => {
+    const kept = await mkEmployee("Ugo Hadattendance");
+    const { rows: [att] } = await pool.query("INSERT INTO attendance_log (employee_id, clock_in_at) VALUES ($1, now()) RETURNING attendance_id", [kept]);
+
+    const preview = await service.preview(SLUG, { type: "person", id: kept });
+    expect(preview.employee.mode).toBe("terminate");
+    expect(preview.employee.history).toEqual([{ key: "attendance", label: "Attendance records", count: 1 }]);
+    expect(preview.employee.sentences.join(" ")).toMatch(/marked Terminated/);
+    expect(preview.dry_run.ok).toBe(true);
+    expect(preview.employee.attached.find((a) => a.table === "attendance")).toMatchObject({ outcome: "kept", count: 1 });
+
+    const { req, done } = await removePerson(kept);
+    expect(done.status).toBe("executed");
+    expect(done.result.account).toMatchObject({ login: "none", employee: "terminated" });
+    const { rows: [e] } = await pool.query("SELECT full_name, status, is_active, terminated_on FROM employee WHERE employee_id = $1", [kept]);
+    expect(e).toMatchObject({ full_name: "Ugo Hadattendance", status: "TERMINATED", is_active: false });
+    expect(e.terminated_on).not.toBeNull();
+    expect(await exists("attendance_log", "attendance_id", att.attendance_id)).toBe(true);
+    const { rows: [tlog] } = await pool.query("SELECT kind, snapshot, counts FROM purge_log WHERE purge_id = $1", [req.purge_id]);
+    expect(tlog.kind).toBe("person");
+    expect(tlog.counts).toEqual({ employee: 1 });
+    expect(tlog.snapshot.rows[0]).toMatchObject({ table: "employee", action: "terminate" });
+  });
+
+  test("attendance that appears after the CEO said yes turns a deletion into a refusal; nothing is removed", async () => {
+    const raced = await mkEmployee("Tess Racedwith");
+    sent.length = 0;
+    const req = await service.createRequest(adminId, { slug: SLUG, type: "person", id: raced, reason: "Hired by mistake and never used the system." }, null);
+    await service.decide(tokenFrom(sent.find((m) => [].concat(m.to).includes(ceoEmail))), { decision: "approve", name: "Test Ceo" }, null);
+    await pool.query("INSERT INTO attendance_log (employee_id, clock_in_at) VALUES ($1, now())", [raced]);
+    sent.length = 0;
+    await service.sendCode(adminId, req.purge_id, null);
+    await expect(service.run(adminId, req.purge_id, { password: PASSWORD, code: codeFrom(sent[0]) }, null)).rejects.toMatchObject({ code: "PURGE_PLAN_CHANGED" });
+    expect(await exists("employee", "employee_id", raced)).toBe(true);
+    await service.cancel(adminId, req.purge_id, null);
+  });
+
+  test("shared mailbox access is counted, handed over when a colleague is named and ended when not", async () => {
+    const leaver = await mkUser("Sam Sharedbox");
+    const heir = await mkUser("Hana Heir");
+    const { rows: [shared] } = await pool.query(
+      "INSERT INTO email_connection (email_address, kind) VALUES ($1, 'SHARED') RETURNING email_connection_id",
+      [`shared-${tag}@example.test`],
+    );
+    await pool.query("INSERT INTO email_connection_member (email_connection_id, user_id, member_role) VALUES ($1, $2, 'AGENT')", [shared.email_connection_id, leaver]);
+    const live = async (uid) => (await pool.query(
+      "SELECT count(*)::int AS n FROM email_connection_member WHERE email_connection_id = $1 AND user_id = $2 AND revoked_at IS NULL",
+      [shared.email_connection_id, uid],
+    )).rows[0].n;
+
+    const plain = await service.preview(SLUG, { type: "person", id: leaver });
+    const row = plain.categories.find((c) => c.key === "mailbox");
+    expect(row.count).toBe(1);
+    expect(row.items[0]).toMatchObject({ what: "Shared Mailbox Access", label: `shared-${tag}@example.test` });
+    expect(plain.categories.find((c) => c.key === "mailbox").outcome).toMatch(/access to shared mailboxes ends/);
+    const handed = await service.preview(SLUG, { type: "person", id: leaver, handover: { mailbox: heir } });
+    expect(handed.categories.find((c) => c.key === "mailbox")).toMatchObject({ count: 1, handover_name: "Hana Heir" });
+
+    const { done } = await removePerson(leaver, { handover: { mailbox: heir } });
+    expect(done.result.outcome.mailbox).toMatchObject({ handed_over: 1 });
+    expect(await live(heir)).toBe(1);
+    expect(await live(leaver)).toBe(0);
+
+    // Not handed over: the access just ends.
+    const second = await mkUser("Ned Noheir");
+    await pool.query("INSERT INTO email_connection_member (email_connection_id, user_id, member_role) VALUES ($1, $2, 'AGENT')", [shared.email_connection_id, second]);
+    const { done: ended } = await removePerson(second);
+    expect(ended.result.outcome.mailbox).toMatchObject({ access_ended: 1 });
+    expect(await live(second)).toBe(0);
+
+    await pool.query("DELETE FROM email_connection_member WHERE email_connection_id = $1", [shared.email_connection_id]);
+    await pool.query("DELETE FROM email_connection WHERE email_connection_id = $1", [shared.email_connection_id]);
+  });
+});

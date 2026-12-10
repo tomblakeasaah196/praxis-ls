@@ -37,7 +37,9 @@ const ref = (id) => "payroll_run:" + id;
 const TRANSITIONS = {
   OPEN: ["COMPUTED", "REJECTED"],
   COMPUTED: ["SUBMITTED", "OPEN", "REJECTED"],
-  SUBMITTED: ["APPROVED", "REJECTED"],
+  // COMPUTED: the approval chain sent the run back with a reason (APR-02,
+  // owner 10/12/2026). Only the chain does that; see setStatus.
+  SUBMITTED: ["APPROVED", "REJECTED", "COMPUTED"],
   APPROVED: ["VALIDATED", "REJECTED"],
   VALIDATED: ["DISBURSED"],
   DISBURSED: [],
@@ -263,6 +265,10 @@ async function setStatus(client, { id, status, actor = {}, viaChain = false, mar
   if (!before) throw new AppError("NOT_FOUND", "Payroll run not found", 404);
   const allowed = TRANSITIONS[before.status] || [];
   if (!allowed.includes(status)) throw new AppError("INVALID_TRANSITION", `Cannot move payroll ${before.status} → ${status}`, 422);
+  // Back to Computed from Submitted is the chain's rejection, never a button.
+  if (before.status === "SUBMITTED" && status === "COMPUTED" && !viaChain) {
+    throw new AppError("INVALID_TRANSITION", "A submitted run goes back to Computed only when its approver sends it back", 422);
+  }
   // The validator's confirmation is settled before anything moves: a wrong
   // password refuses the validation, it does not leave it half-sealed.
   const settled = status === "VALIDATED" ? await payslipSeal.settleForRun(client, { runId: id, actor, proof }) : null;
@@ -293,15 +299,22 @@ async function setStatus(client, { id, status, actor = {}, viaChain = false, mar
   const sealing = status === "VALIDATED"
     ? await payslipSeal.sealRun(client, { runId: id, actor, marks, settled })
     : null;
-  // On submit-for-approval, open the tenant's configurable approval chain (bound
-  // to payroll.status_changed). No workflow bound → autoApproved; the manual
-  // APPROVED transition path is unchanged (BUILD_CONVENTIONS §2).
+  // On submit-for-approval, open the tenant's payroll approval chain (APR-02).
+  // It binds to payroll.submitted, which fires once per submission: the old
+  // binding, payroll.status_changed, fires on every move, so an active chain on
+  // it opened a second approval the moment the first was approved. No chain
+  // active → autoApproved, and the manual APPROVED path is unchanged.
   if (status === "SUBMITTED") {
     // The chain's amount thresholds read the month's net payroll. It is a sum
     // of the items: `payroll_run` has no total column, and reading one that
     // does not exist sent every run up the chain as "no amount".
     const totals = await repo.runWithTotals(client, id);
-    await executor.start(client, { eventTypeKey: "payroll.status_changed", entityRef: ref(id), amountXaf: totals ? Number(totals.net_total) : null });
+    await executor.start(client, {
+      eventTypeKey: events.SUBMITTED,
+      entityRef: ref(id),
+      amountXaf: totals ? Number(totals.net_total) : null,
+      actorUserId: actor.user_id || null,
+    });
   }
   await emitEvent(client, { eventTypeKey: events.STATUS_CHANGED, moduleKey: events.MODULE, entityRef: ref(id), actorUserId: actor.user_id || null, payload: { from: before.status, to: status } });
   await audit(client, { actorUserId: actor.user_id || null, action: events.STATUS_CHANGED, moduleKey: events.MODULE, entityRef: ref(id), before, after: row });
@@ -349,13 +362,49 @@ async function tryPost(client, run, actor) {
 async function get(client, id) {
   const run = await repo.runWithTotals(client, id);
   if (!run) return null;
+  const { last_rejection, pending_approval } = await approvalState(client, id, run.status);
   const rows = await repo.listItems(client, id);
   const previous = await repo.previousItems(client, { entityId: run.entity_id, periodCode: run.period_code });
   const items = rows.map((i) => {
     const p = previous[i.employee_id];
     return { ...i, previous_gross: p ? Number(p.gross) : null, previous_net: p ? Number(p.net_pay) : null };
   });
-  return { ...run, items, summary: summary.summarize(items, previous) };
+  return { ...run, items, summary: summary.summarize(items, previous), last_rejection, pending_approval };
+}
+
+/**
+ * Where the run stands with its approval chain, for the run page:
+ *  - `last_rejection`: why it was last sent back, who said so and when, while it
+ *    waits to be submitted again (null once resubmitted, or if it never was);
+ *  - `pending_approval`: who it waits on now, while it is submitted.
+ * Users are read from LIVE, where identity lives, whichever schema this is.
+ */
+async function approvalState(client, id, status) {
+  const none = { last_rejection: null, pending_approval: null };
+  if (status !== "COMPUTED" && status !== "SUBMITTED") return none;
+  const { identityPrefix } = require("../../../shared/db/identity-schema");
+  const idp = await identityPrefix(client);
+  const { rows } = await client.query(
+    `SELECT at.status, at.note, at.acted_at, ws.step_seq,
+            u.full_name AS acted_by_name, r.name AS role_name, au.full_name AS assigned_name
+       FROM approval_task at
+       LEFT JOIN workflow_step ws  ON ws.workflow_step_id = at.workflow_step_id
+       LEFT JOIN ${idp}app_user u  ON u.user_id = at.acted_by
+       LEFT JOIN ${idp}app_user au ON au.user_id = at.assigned_user_id
+       LEFT JOIN ${idp}role r      ON r.role_id = at.assigned_role_id
+      WHERE at.entity_ref = $1
+      ORDER BY at.created_at DESC LIMIT 1`,
+    [ref(id)],
+  );
+  const t = rows && rows[0];
+  if (!t) return none;
+  if (status === "COMPUTED" && t.status === "REJECTED") {
+    return { ...none, last_rejection: { note: t.note || null, at: t.acted_at, by: t.acted_by_name || null } };
+  }
+  if (status === "SUBMITTED" && t.status === "PENDING") {
+    return { ...none, pending_approval: { step: t.step_seq, waits_on: t.assigned_name || t.role_name || null } };
+  }
+  return none;
 }
 const list = (client, q) => repo.listRuns(client, q);
 const listPage = (client, q) => repo.listRunsPage(client, q);
@@ -395,6 +444,10 @@ function periodEnd(periodCode) {
 
 // A cleared approval chain advances the run SUBMITTED → APPROVED (BUILD_CONVENTIONS §2/§5).
 onApproved.register("payroll_run", (client, { id, actor }) => setStatus(client, { id, status: "APPROVED", actor: actor || {}, viaChain: true }));
+// A rejection sends it back to Computed, so HR corrects it and submits again
+// (APR-02, owner 10/12/2026). The reason stays on the approval task and the
+// run page shows it (`last_rejection` in get()).
+onApproved.registerReject("payroll_run", (client, { id, actor }) => setStatus(client, { id, status: "COMPUTED", actor: actor || {}, viaChain: true }));
 
 // ── G18: effective-dated rate configuration ─────────────────────────────────
 

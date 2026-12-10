@@ -51,6 +51,8 @@ export type NavPage = {
   end?: boolean;
   /** Other paths that belong to this page (a record under its list). */
   also?: RegExp;
+  /** A page below this one, named in the crumb after it: Organisations > Purge > New Purge. */
+  leaves?: { match: RegExp; label: string }[];
 };
 
 export type NavArea = {
@@ -79,7 +81,7 @@ export const AREAS: NavArea[] = [
     pages: [
       { to: "/tenants", label: "Organisations", icon: Building2, also: /^\/tenants\// },
       // Permanent removal of live records or a person, on the CEO's approval (PRG-01 to PRG-04).
-      { to: "/purge", label: "Purge", icon: Trash2, cap: "purge.read", end: true, also: /^\/purge\/(new|requests)/ },
+      { to: "/purge", label: "Purge", icon: Trash2, cap: "purge.read", end: true, also: /^\/purge\/(new|requests)/, leaves: [{ match: /^\/purge\/new$/, label: "New Purge" }, { match: /^\/purge\/requests\//, label: "Purge Request" }] },
     ],
   },
   {
@@ -149,7 +151,8 @@ export function visibleAreas(): NavArea[] {
 }
 
 export function pageMatches(p: NavPage, path: string): boolean {
-  if (p.end) return path === p.to;
+  // `end` stops a page claiming its siblings' paths, but not the ones it names in `also`.
+  if (p.end) return path === p.to || (!!p.also && p.also.test(path));
   return path === p.to || path.startsWith(p.to + "/") || (!!p.also && p.also.test(path));
 }
 
@@ -165,12 +168,14 @@ export function canOpenPath(path: string): boolean {
 }
 
 /** The area and page a path belongs to; the most specific page wins. */
-export function locate(areas: NavArea[], path: string): { area: NavArea | null; page: NavPage | null } {
+export function locate(areas: NavArea[], path: string): { area: NavArea | null; page: NavPage | null; leaf: string | null } {
   let best: { area: NavArea; page: NavPage } | null = null;
   for (const area of areas) {
     for (const page of area.pages) {
       if (pageMatches(page, path) && (!best || page.to.length > best.page.to.length)) best = { area, page };
     }
   }
-  return best ?? { area: null, page: null };
+  if (!best) return { area: null, page: null, leaf: null };
+  const leaf = best.page.leaves?.find((l) => l.match.test(path))?.label ?? null;
+  return { ...best, leaf };
 }

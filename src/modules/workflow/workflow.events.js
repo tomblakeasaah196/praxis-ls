@@ -13,4 +13,6 @@ module.exports = {
   WORKFLOW_ARCHIVED: "workflow.archived",
   STEP_ADDED: "workflow_step.added",
   STEP_REMOVED: "workflow_step.removed",
+  STEPS_SAVED: "workflow.steps_saved",
+  APPROVAL_NEEDED_SET: "event_type.approval_needed_set",
 };

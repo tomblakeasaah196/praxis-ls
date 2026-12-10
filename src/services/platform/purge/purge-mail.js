@@ -54,6 +54,8 @@ function nodeItems(plan, limit = 12) {
 
 /** What happens to each category of a removed person's work. */
 function personItems(plan) {
+  // A person who never signed in: the employee record, deleted or terminated.
+  if (plan.employee) return [...plan.employee.sentences, "Their name stays on everything they already did, where there is anything."];
   const items = (plan.categories || []).filter((cat) => cat.count).map((cat) => `${cat.label} (${cat.count}): ${cat.outcome}`);
   items.push("Their sign-in is closed, their access to every mailbox ends, and their employee record is marked Terminated.");
   items.push("Their name stays on everything they already did.");
@@ -102,7 +104,7 @@ function personApprovalRequest({ request, tenant, plan, link, consoleUrl }) {
     label: "Your Approval",
     title: `Praxis LS asks to remove ${name} from your live data`,
     lead: [
-      `${request.requested_by_name} at Praxis LS has prepared the removal of ${name} (${plan.person.email}), with the handover below.`,
+      `${request.requested_by_name} at Praxis LS has prepared the removal of ${name} ${plan.person.email ? `(${plan.person.email})` : "(no sign-in account)"}, as described below.`,
       "Nothing happens unless you approve. Praxis keeps a sealed record of every change.",
     ],
     facts: [

@@ -82,11 +82,14 @@ const adjust = z.object({
 const mineCreate = create.omit({ employee_id: true });
 
 const update = create.partial();
+/** HR attaches a supporting document for someone else's request (multipart:
+ *  the file rides beside this one field). */
+const evidence = z.object({ employee_id: z.string().guid("Choose who this is for.") });
 const leaveTypeUpdate = leaveType.partial().omit({ code: true });
 // AI-facing: the record id travels IN the payload — the copilot has no route param.
 const aiUpdate = update.extend({ leave_request_id: z.string().guid() });
 const aiDecision = decision.extend({ leave_request_id: z.string().guid() });
-const schemas = { create, mineCreate, update, decision, cancel, leaveType, leaveTypeUpdate, holiday, adjust, aiUpdate, aiDecision };
+const schemas = { create, mineCreate, update, evidence, decision, cancel, leaveType, leaveTypeUpdate, holiday, adjust, aiUpdate, aiDecision };
 
 const mw = (k) => (req, _res, next) => {
   const p = schemas[k].safeParse(req.body);
@@ -99,6 +102,7 @@ module.exports = {
   create: mw("create"),
   mineCreate: mw("mineCreate"),
   update: mw("update"),
+  evidence: mw("evidence"),
   decision: mw("decision"),
   cancel: mw("cancel"),
   leaveType: mw("leaveType"),

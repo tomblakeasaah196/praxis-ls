@@ -55,11 +55,24 @@
  */
 "use strict";
 
+const { z } = require("zod");
+const { EVENT_TYPES } = require("@praxis/shared/rules/calendar-event-types");
 const service = require("./tasks.service");
 const validator = require("./tasks.validator");
 const identityCache = require("../../../shared/cache/identity-cache");
 
 const MOD = "MOD-00A";
+
+/**
+ * An event's Type as the AI may write it: one of the calendar screen's own
+ * eleven, so the card draws the same dropdown with the model's pick selected
+ * and the person can change it. The HTTP schema keeps the column's free string
+ * (an older word must still load); only what the AI proposes is narrowed.
+ * `safeExtend` because the update schema carries a refinement.
+ */
+const eventType = { event_type: z.enum(EVENT_TYPES).optional() };
+const aiEventCreate = validator.schemas.eventCreate.safeExtend(eventType);
+const aiEventUpdate = validator.schemas.aiEventUpdate.safeExtend(eventType);
 
 /**
  * The caller, with no reach beyond themselves. `permission_scope`/`scope_ids`
@@ -155,10 +168,10 @@ module.exports = {
     {
       key: "create_calendar_event",
       service: async (c, p, actor) => service.createEvent(c, await deleteCtx(c, actor), p),
-      schema: validator.schemas.eventCreate,
+      schema: aiEventCreate,
       permission: { module: MOD, action: "create" },
       confirm: true,
-      describe: "Put a meeting or reminder on the caller's calendar (start, end or all-day, location, participants, recurrence).",
+      describe: "Put a meeting or reminder on the caller's calendar (start, end or all-day, location, participants, recurrence). Always choose event_type from its list, from what the person said; they can change it on the card. Invite a colleague by user_id from find_assignees, or an outside guest by external_name.",
     },
     {
       key: "update_calendar_event",
@@ -166,7 +179,7 @@ module.exports = {
         const { event_id, ...patch } = p;
         return service.updateEvent(c, await deleteCtx(c, actor), event_id, patch);
       },
-      schema: validator.schemas.aiEventUpdate,
+      schema: aiEventUpdate,
       permission: { module: MOD, action: "edit" },
       confirm: true,
       describe: "Move or amend a calendar event the caller organises, by id. Only its organiser may change it; an invitee answers through their own response. `series` decides whether one occurrence or the whole recurrence changes.",

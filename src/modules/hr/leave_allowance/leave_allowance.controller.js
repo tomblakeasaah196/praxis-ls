@@ -3,6 +3,7 @@
 const { makeController } = require("../../../shared/crud/resource");
 const { asyncHandler, AppError } = require("../../../utils/errors");
 const service = require("./leave_allowance.service");
+const { readUpload } = require("../../../shared/http/upload.middleware");
 
 const base = makeController(service, "Leave request");
 const actor = (req) => req.user || { user_id: null };
@@ -21,6 +22,29 @@ module.exports = {
     const out = await req.tenantDb((c) => service.minePage(c, eid, req.query));
     res.set("X-Total-Count", String(out.total));
     return res.json({ data: out.rows });
+  }),
+
+  /** The caller files the document their own leave request carries (APR-03). */
+  uploadMineEvidence: asyncHandler(async (req, res) => {
+    const out = await req.tenantDb((c) => service.uploadEvidence(c, {
+      employeeId: req.user.employee_id,
+      file: readUpload(req),
+      slug: req.tenant && req.tenant.slug,
+      actor: actor(req),
+    }));
+    res.status(201).json({ data: out });
+  }),
+
+  /** HR files the document for a request it records on someone's behalf. */
+  uploadEvidence: asyncHandler(async (req, res) => {
+    const employeeId = req.body.employee_id;
+    const out = await req.tenantDb((c) => service.uploadEvidence(c, {
+      employeeId,
+      file: readUpload(req),
+      slug: req.tenant && req.tenant.slug,
+      actor: actor(req),
+    }));
+    res.status(201).json({ data: out });
   }),
 
   /** Self-service request — the employee is the caller (service forces it). */

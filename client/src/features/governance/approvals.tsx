@@ -1,7 +1,9 @@
 /**
- * Governance — the approver's own queue.
+ * Governance: the approver's own queue.
  *
- * Split out of `features/governance/pages.tsx` in Phase 4 (audit F7).
+ * Split out of `features/governance/pages.tsx` in Phase 4 (audit F7). Deciding
+ * goes through useDecideApproval, which asks for the reason on a rejection and
+ * asks the CEO once before deciding an item they raised (APR-01).
  */
 
 import { pageShell } from "@/lib/layout";
@@ -12,12 +14,11 @@ import { ErrorState } from "@/components/ui/states";
 import { PageHeader, DataList, type Column } from "@/components/data-list";
 import { KpiRow, KpiTile } from "@/components/ui/kpi-tile";
 import { HubCrumb, HubTabs } from "@/components/tabbed-hub";
-import { Pill, type Tone } from "@/components/ui/pill";
+import { Pill } from "@/components/ui/pill";
 import { useList, errMsg } from "@/lib/use-resource";
-import { tenant } from "@/lib/api-client";
 import { money, num, dateFmt, enumLabel, humanizeRef } from "@/lib/format";
 import { RowActions } from "@/components/ui/row-actions";
-import { usePrompt } from "@/components/ui/use-prompt";
+import { useDecideApproval, type DecideAction } from "./use-decide-approval";
 import { AccessLink } from "@/components/ui/access-link";
 import { useFocusRow } from "@/lib/use-focus-row";
 import { useCan } from "@/lib/route-access";
@@ -38,13 +39,12 @@ type ApprovalTask = {
   leave_starts?: string | null;
   leave_ends?: string | null;
   module_key?: string | null;
-};
-const actTone = (s?: string | null): Tone => {
-  const u = String(s || "").toUpperCase();
-  if (u === "APPROVED" || u === "VALIDATED") return "ok";
-  if (u === "REJECTED") return "bad";
-  if (u === "PENDING") return "warn";
-  return "mute";
+  approver_kind?: string | null;
+  raised_by_name?: string | null;
+  assigned_user_name?: string | null;
+  raised_by_me?: boolean | null;
+  can_override?: boolean | null;
+  assigned_to_me?: boolean | null;
 };
 const LEAVE_KIND: Record<string, string> = {
   leave: "Leave",
@@ -70,7 +70,7 @@ export function ApprovalsPage() {
   );
   const [busy, setBusy] = React.useState<string | null>(null);
   const [actError, setActError] = React.useState<string | null>(null);
-  const [prompt, promptDialog] = usePrompt();
+  const [decide, decideDialogs] = useDecideApproval();
   const list = rows || [];
   const idOf = (r: ApprovalTask) => String(r.approval_task_id || r.id || "");
   // `?focus=<approval id>`: arriving from a row in My Space's Awaiting Me
@@ -81,39 +81,17 @@ export function ApprovalsPage() {
   // module: approval-permission.js on the server.
   const can = useCan("MOD-67");
 
-  async function act(
-    r: ApprovalTask,
-    action: "validate" | "approve" | "reject",
-  ) {
+  async function act(r: ApprovalTask, action: DecideAction) {
     const id = idOf(r);
     if (!id) return;
-    // The reason is what the requester reads to know what to change, so it gets
-    // a labelled textarea rather than a one-line OS box. Still optional: the
-    // validate hook is absent, so an empty answer submits.
-    let note: string | undefined;
-    if (action === "reject") {
-      const typed = await prompt({
-        title: "Reject this request?",
-        description: "The requester sees this note. Say what would need to change.",
-        label: "Reason for Rejection",
-        hint: "Optional, but a rejection without one usually comes back.",
-        multiline: true,
-        confirmLabel: "Reject request",
-      });
-      if (typed === null) return;
-      note = typed || undefined;
-    }
     setBusy(id + action);
-    // Was `alert(errMsg(e))`. The refusals this screen now produces —
-    // SELF_APPROVAL, NOT_ELIGIBLE, WRONG_ACTION_FOR_STEP — are explanatory
-    // messages a user needs to read next to the row, not dismiss in a modal.
+    // Refusals (SELF_APPROVAL, NOT_ELIGIBLE, WRONG_ACTION_FOR_STEP) are
+    // explanations a person reads next to the row, not a modal to dismiss.
     try {
-      await tenant(`/approvals/${id}/act`, {
-        method: "POST",
-        body: { action, note },
-      });
-      setActError(null);
-      reload();
+      if (await decide(r, action)) {
+        setActError(null);
+        reload();
+      }
     } catch (e) {
       setActError(errMsg(e));
     } finally {
@@ -148,9 +126,9 @@ export function ApprovalsPage() {
     },
     {
       key: "workflow",
-      label: "Workflow",
+      label: "Approval Chain",
       render: (r) => (
-        <span className="text-muted-foreground">{r.workflow_name || "—"}</span>
+        <span className="text-muted-foreground">{r.workflow_name || ""}</span>
       ),
     },
     {
@@ -158,12 +136,27 @@ export function ApprovalsPage() {
       label: "Stage",
       render: (r) =>
         r.step_kind ? (
-          <Pill tone="blue">
-            {enumLabel(r.step_kind)}
-            {r.step_seq ? ` · ${r.step_seq}` : ""}
-          </Pill>
+          <span className="flex flex-wrap items-center gap-1.5">
+            <Pill tone="blue">
+              {tr(enumLabel(r.step_kind))}
+              {r.step_seq ? ` · ${r.step_seq}` : ""}
+            </Pill>
+            {r.approver_kind === "LINE_MANAGER" && (
+              <Pill tone="mute">
+                {r.assigned_to_me ? tr("You, as Line Manager") : tr("Line Manager")}
+              </Pill>
+            )}
+          </span>
+        ) : null,
+    },
+    {
+      key: "raised_by",
+      label: "Raised By",
+      render: (r) =>
+        r.raised_by_me ? (
+          <Pill tone="warn">{tr("You")}</Pill>
         ) : (
-          "—"
+          <span className="text-muted-foreground">{r.raised_by_name || ""}</span>
         ),
     },
     {
@@ -172,20 +165,15 @@ export function ApprovalsPage() {
       className: "num text-right",
       render: (r) => money(r.amount_xaf),
     },
-    { key: "created", label: "Raised", render: (r) => dateFmt(r.created_at) },
-    {
-      key: "status",
-      label: "Status",
-      render: (r) => (
-        <Pill tone={actTone(r.status)}>{r.status || "PENDING"}</Pill>
-      ),
-    },
+    { key: "created", label: "Waiting Since", render: (r) => dateFmt(r.created_at) },
     {
       key: "_a",
       label: "",
       render: (r) => {
         const id = idOf(r);
-        if (!can("approve", r.module_key || "MOD-67")) return null;
+        // A step the chain gave this person by name (their report's line
+        // manager) is theirs whatever their grants; the server agrees.
+        if (!r.assigned_to_me && !can("approve", r.module_key || "MOD-67")) return null;
         return (
           <RowActions>
             {r.step_kind === "VALIDATE" && (
@@ -221,7 +209,7 @@ export function ApprovalsPage() {
 
   return (
     <section className={pageShell.wide}>
-      {promptDialog}
+      {decideDialogs}
       <PageHeader
         eyebrow={<HubCrumb area="Control" to="/control" />}
         title={tr("Approvals")}

@@ -134,6 +134,7 @@ describe("start + act lifecycle", () => {
     const r = await act(c, {
       approvalTaskId: "t1",
       action: "reject",
+      note: "Wrong amount.",
       actor: { user_id: "u1" },
     });
     expect(r.completed).toBe(true);

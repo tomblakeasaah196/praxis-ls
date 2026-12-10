@@ -26,7 +26,7 @@ import { TabbedHub } from "@/components/tabbed-hub";
 import { hubTabs } from "@/app/layout/areas";
 import { useAiEnabled } from "@/components/ai-actions";
 import { ApprovalsPage } from "@/features/governance/approvals";
-import { WorkflowsPage } from "@/features/governance/workflows";
+import { ApprovalChainsPage } from "@/features/governance/approval-chains";
 import { AuditPage } from "@/features/governance/audit";
 import { UsersPage } from "@/features/security/users";
 import { RolesPage } from "@/features/security/roles";
@@ -37,7 +37,7 @@ import { ControlOverview } from "./overview";
 const TABS = hubTabs("/control", {
   overview: ControlOverview,
   approvals: ApprovalsPage,
-  "approval-chains": WorkflowsPage,
+  "approval-chains": ApprovalChainsPage,
   "compliance-flags": ComplianceFlagsPage,
   users: UsersPage,
   roles: RolesPage,

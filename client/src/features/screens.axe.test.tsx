@@ -70,7 +70,7 @@ import { ExtraChargeSimulationsPage } from "./commercial/extra-charge-simulation
 import { PricingVariancePage } from "./commercial/pricing-variance";
 import { AuditPage } from "./governance/audit";
 import { NotificationsPage } from "./governance/notifications";
-import { WorkflowsPage } from "./governance/workflows";
+import { ApprovalChainsPage } from "./governance/approval-chains";
 import { ApprovalsPage } from "./governance/approvals";
 import { ClientsPage as MasterClientsPage } from "./master/clients";
 import { SuppliersPage as MasterSuppliersPage } from "./master/suppliers";
@@ -1046,18 +1046,42 @@ const AREAS: Area[] = [
         },
       },
       {
-        name: "Workflows",
-        render: () => <WorkflowsPage />,
+        name: "Approval Chains",
+        render: () => <ApprovalChainsPage />,
         routes: {
-          "/workflows": [
+          "/approval-chains": [
             {
+              event_type_id: "e1",
+              event_type_key: "invoice.issued",
+              event_name: "Invoice issued",
+              approval_needed: true,
               workflow_id: "w1",
-              name: "Invoice approval",
-              event_type_key: "INVOICE_SUBMIT",
-              step_count: 2,
+              name: "Final invoice",
               is_active: true,
+              steps: [
+                { workflow_step_id: "s1", step_seq: 1, step_kind: "APPROVE", approver_kind: "LINE_MANAGER" },
+                { workflow_step_id: "s2", step_seq: 2, step_kind: "APPROVE", approver_kind: "ROLE", role_id: "r1" },
+              ],
+              step_count: 2,
+              version_no: 2,
+              pending_count: 1,
+            },
+            {
+              event_type_id: "e2",
+              event_type_key: "regie.write_off",
+              event_name: "Advance written off",
+              approval_needed: false,
+              workflow_id: null,
+              name: null,
+              is_active: null,
+              steps: [],
+              step_count: 0,
+              version_no: null,
+              pending_count: 0,
             },
           ],
+          "/roles": [{ role_id: "r1", code: "CEO", name: "CEO" }],
+          "/scopes/tree": [],
         },
       },
       {

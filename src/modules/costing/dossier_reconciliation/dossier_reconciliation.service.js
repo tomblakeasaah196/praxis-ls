@@ -602,8 +602,14 @@ async function settle(client, { dossierId, returned = {}, actor = {}, ip = null 
   // Maker-checker. The previous implementation refused self-validation and it
   // was right to; the legacy allowed Operations to validate its own submission
   // (`api/ocr/validate.php` granted OPERATIONS) and that is the hole.
-    if (header.submitted_by && actor.user_id && header.submitted_by === actor.user_id) {
-    throw new AppError("SELF_SETTLE", "The person who submitted cannot settle — maker-checker", 422);
+  // The CEO may settle what they submitted (APR-01), logged as an override.
+  {
+    const { makerCheck } = require("../../../services/workflow/maker-checker");
+    await makerCheck(client, {
+      actor, makerId: header.submitted_by, entityRef: `dossier:${dossierId}`, moduleKey: "MOD-76",
+      code: "SELF_SETTLE", message: "You submitted this reconciliation, so someone else must settle it", status: 422,
+      what: "file reconciliation",
+    });
   }
 
   const lineReturns = Object.entries(returned || {});

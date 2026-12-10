@@ -13,14 +13,28 @@
  */
 "use strict";
 
-// Irregular field → list-read mappings the pluralisation convention can't derive.
+const { INCOTERMS } = require("@praxis/shared/data/incoterms");
+
+/**
+ * Where a PERSON is picked from, best first.
+ *
+ * `list_users` is Security's user list (MOD-67), which only an administrator
+ * holds, so for everyone else the picker fell back to a box asking for a raw
+ * user id: the Assigned To of a task and every guest of an event (10/12/2026).
+ * `find_assignees` is My Workspace's own lookup of active people, open to
+ * anyone who can make a task, and returns `user_id` + `full_name` only.
+ */
+const PEOPLE = ["list_users", "find_assignees"];
+
+// Irregular field → list-read mappings the pluralisation convention can't
+// derive. A list is tried in order, and the first read the caller holds wins.
 const OVERRIDES = {
-  owner_ops_id: "list_users",
-  owner_sales_id: "list_users",
-  owner_id: "list_users",
-  requested_by: "list_users",
-  assigned_to: "list_users",
-  user_id: "list_users",
+  owner_ops_id: PEOPLE,
+  owner_sales_id: PEOPLE,
+  owner_id: PEOPLE,
+  requested_by: PEOPLE,
+  assigned_to: PEOPLE,
+  user_id: PEOPLE,
   grn_id: "list_goods_received",
   pr_id: "list_purchase_requests",
   po_id: "list_purchase_orders",
@@ -57,7 +71,10 @@ function isRefField(key) {
  */
 function resolveRef(key, availableReads) {
   const inSet = (k) => k && availableReads && availableReads.has(k);
-  if (OVERRIDES[key] && inSet(OVERRIDES[key])) return OVERRIDES[key];
+  if (OVERRIDES[key]) {
+    const hit = [].concat(OVERRIDES[key]).find(inSet);
+    if (hit) return hit;
+  }
   const base = key.replace(/_id$/, "");
   const candidates = [`list_${pluralize(base)}`, `list_${base}s`, `list_${base}`];
   return candidates.find(inSet) || null;
@@ -79,7 +96,9 @@ function humanize(key) {
  */
 function optionLabel(v) {
   const s = String(v);
-  if (!/^[A-Z][A-Z0-9]*(_[A-Z0-9]+)*$/.test(s)) return s;
+  // A lower-case code ("meeting", "pickup", "this") is a code all the same: the
+  // calendar's Type list read "meeting" on the card and "Meeting" on the screen.
+  if (!/^[A-Z][A-Z0-9]*(_[A-Z0-9]+)*$/.test(s) && !/^[a-z][a-z0-9]*(_[a-z0-9]+)*$/.test(s)) return s;
   // Title Case, as a status reads on the screens ("In Progress", "To Do").
   return s.toLowerCase().split("_").map((w) => w[0].toUpperCase() + w.slice(1)).join(" ");
 }
@@ -103,12 +122,27 @@ function datePattern(pattern) {
  * enums (options carried inline) and for reference fields (options fetched from
  * `ref` via /ai/options), `number` for numeric fields, else `text`.
  */
+/**
+ * Fields the card never draws. `force` books past a clash warning: it is offered
+ * as the "Book it anyway" button once the server has named the clash, never as
+ * a Yes/No nobody can read before there is anything to override.
+ */
+const HIDDEN = new Set(["force"]);
+
 function buildFieldMeta(schema, availableReads) {
   const meta = {};
   if (!schema || !schema.properties) return meta;
   const required = new Set(schema.required || []);
   for (const [key, prop] of Object.entries(schema.properties)) {
+    if (HIDDEN.has(key)) continue;
     const base = { label: humanize(key), required: required.has(key) };
+    // A repeat rule is an iCal RRULE nobody should be asked to type. The card
+    // offers the screen's own choices (Daily, Weekly…) and reads a rule the
+    // model wrote back as a sentence.
+    if (key === "recurrence_rule") {
+      meta[key] = { ...base, label: "Repeats", widget: "recurrence" };
+      continue;
+    }
     // Array of objects (line items, narratives) → repeatable rows, each row a
     // mini-form built from the item's own fields. Scalar arrays and free-form
     // objects have no sensible single-input widget, so they stay hidden (whatever
@@ -134,6 +168,15 @@ function buildFieldMeta(schema, availableReads) {
         ...(typeof prop.maximum === "number" ? { max: prop.maximum } : {}),
         ...(prop.type === "integer" ? { step: 1 } : {}),
       };
+    } else if (key === "incoterm") {
+      // The eleven Incoterms 2020: a fixed list, so a dropdown, never a box a
+      // person types "fob" into (10/12/2026, free-text audit).
+      meta[key] = { ...base, widget: "select", options: INCOTERMS.map((t) => ({ value: t.code, label: `${t.code} (${t.name_en})` })) };
+    } else if (key === "currency" || key.endsWith("_currency")) {
+      // A currency is a code from the tenant's own active list. 27 AI writes
+      // asked for one as free text (10/12/2026, free-text audit).
+      const ref = availableReads && availableReads.has("list_currencies") ? "list_currencies" : null;
+      meta[key] = ref ? { ...base, widget: "select", ref } : { ...base, widget: "text", maxLength: 3 };
     } else if (isRefField(key)) {
       const ref = resolveRef(key, availableReads);
       meta[key] = ref ? { ...base, widget: "select", ref } : { ...base, widget: "text" };
@@ -176,12 +219,18 @@ function rowsToOptions(data, limit = 100) {
   const rows = Array.isArray(data) ? data : Array.isArray(data && data.rows) ? data.rows : Array.isArray(data && data.items) ? data.items : [];
   return rows.slice(0, limit).map((row) => {
     if (row === null || typeof row !== "object") return { value: row, label: String(row) };
-    const idKey = Object.keys(row).find((k) => k.endsWith("_id")) || (row.id !== undefined ? "id" : null);
+    // A table keyed by a CODE rather than an id (currency: 'XAF') is valued by
+    // its code, which is what the field stores; it used to come back as the
+    // whole row stringified.
+    const idKey =
+      Object.keys(row).find((k) => k.endsWith("_id")) ||
+      (row.id !== undefined ? "id" : row.code !== undefined ? "code" : null);
     const value = idKey ? row[idKey] : row.value !== undefined ? row.value : JSON.stringify(row);
     const labelKey = ID_KEYS.find((k) => row[k] !== undefined && row[k] !== null && row[k] !== "");
-    const label = labelKey ? String(row[labelKey]) : String(value);
+    let label = labelKey ? String(row[labelKey]) : String(value);
+    if (idKey === "code" && labelKey && labelKey !== "code") label = `${row.code} (${label})`;
     return { value, label };
   });
 }
 
-module.exports = { buildFieldMeta, datePattern, optionLabel, resolveRef, rowsToOptions, isRefField };
+module.exports = { HIDDEN, PEOPLE, buildFieldMeta, datePattern, optionLabel, resolveRef, rowsToOptions, isRefField };
