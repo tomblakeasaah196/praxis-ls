@@ -1072,3 +1072,68 @@ export async function portalAuditLog(q: { q?: string; from?: string; to?: string
   );
   return { data: r.data ?? [], has_more: !!r.meta?.has_more };
 }
+
+// ── Auditor: questions to staff, in their Smart Comms (SET-19) ─────────────
+
+/** A member of staff the auditor may ask. */
+export type AuditorPerson = { user_id: string; full_name: string };
+/** One conversation: the auditor and the one person they asked. */
+export type AuditorConversation = {
+  group_id: string;
+  staff: { user_id: string; name: string | null };
+  last: { body: string | null; at: string; mine: boolean; attachments: number } | null;
+  unread: number;
+};
+export type AuditorAttachment = {
+  attachment_id: string;
+  kind: "IMAGE" | "FILE" | "VOICE";
+  file_name: string | null;
+  mime_type: string | null;
+  byte_size: number | null;
+  width: number | null;
+  height: number | null;
+  duration_ms: number | null;
+};
+export type AuditorMessage = {
+  message_id: string;
+  body: string | null;
+  created_at: string;
+  from_auditor: boolean;
+  mine: boolean;
+  sender_name: string | null;
+  attachments: AuditorAttachment[];
+};
+
+const auditorThread = (groupId: string) => `/auditor/conversations/${encodeURIComponent(groupId)}`;
+export const portalAuditorPeople = (q: string) =>
+  portalApi<AuditorPerson[]>(`/auditor/people${q.trim() ? `?q=${encodeURIComponent(q.trim())}` : ""}`);
+export const portalAuditorConversations = () => portalApi<AuditorConversation[]>("/auditor/conversations");
+export const portalAuditorStart = (userId: string) =>
+  portalApi<{ group_id: string; staff: { user_id: string; name: string | null } }>("/auditor/conversations", {
+    method: "POST",
+    body: { user_id: userId },
+  });
+export const portalAuditorMessages = (groupId: string, before?: string | null) =>
+  portalApi<{ group_id: string; messages: AuditorMessage[] }>(
+    `${auditorThread(groupId)}/messages${before ? `?before=${encodeURIComponent(before)}` : ""}`,
+  );
+/** Words, or one file or voice note with an optional caption. Multipart, so a file reports its percentage. */
+export function portalAuditorSend(
+  groupId: string,
+  input: { body?: string; voice?: boolean; duration_ms?: number | null },
+  file?: File | null,
+  onProgress?: (pct: number) => void,
+) {
+  const form = new FormData();
+  if (input.body) form.append("body", input.body);
+  if (input.voice) form.append("voice", "true");
+  if (input.duration_ms) form.append("duration_ms", String(Math.round(input.duration_ms)));
+  if (file) form.append("file", file, file.name);
+  return portalUpload<{ message_id: string; created_at: string }>(`${auditorThread(groupId)}/messages`, form, onProgress);
+}
+export const portalAuditorRead = (groupId: string) =>
+  portalApi<{ ok: true }>(`${auditorThread(groupId)}/read`, { method: "POST", body: {} });
+export const portalAuditorFile = (groupId: string, attachmentId: string) =>
+  portalBlob(`${auditorThread(groupId)}/files/${encodeURIComponent(attachmentId)}`);
+export const portalAuditorFileDownload = (groupId: string, attachmentId: string, filename: string) =>
+  portalDownload(`${auditorThread(groupId)}/files/${encodeURIComponent(attachmentId)}`, filename);

@@ -25,7 +25,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NOT_A_MEMBER` | `PERMISSION_DENIED` | 7× |
 | `NOT_YOURS` | `PERMISSION_DENIED` | 3× |
 
-## All codes (837)
+## All codes (841)
 
 | Code | Status | Raised | Alias of |
 |---|---|---|---|
@@ -83,6 +83,9 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `ATTACHMENT_TOO_LARGE` | — | 1× | — |
 | `ATTENDEE_ATTENDED` | 409 | 1× | — |
 | `AUDIO_TOO_LARGE` | 413 | 1× | — |
+| `AUDITOR_ACCESS_ENDED` | — | 1× | — |
+| `AUDITOR_CHAT_LIMITED` | — | 1× | — |
+| `AUDITOR_CONVERSATION` | 422 | 1× | — |
 | `AUTH_REQUIRED` | 401 | 18× | — |
 | `BACKUP_KEY_NOT_SET` | 503 | 2× | — |
 | `BAD_ACTION` | 422 | 4× | — |
@@ -247,7 +250,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `EMPTY_DRAFT` | 422 | 2× | — |
 | `EMPTY_FILE` | 422 | 4× | — |
 | `EMPTY_IMAGE` | 422 | 1× | — |
-| `EMPTY_MESSAGE` | 422 | 3× | — |
+| `EMPTY_MESSAGE` | 422 | 4× | — |
 | `EMPTY_PAGE` | 422 | 1× | — |
 | `EMPTY_RECONCILIATION` | 422 | 1× | — |
 | `EMPTY_SET` | 422 | 1× | — |
@@ -272,6 +275,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `FILES_TOO_LARGE` | 413 | 3× | — |
 | `FILE_REQUIRED` | 422 | 4× | — |
 | `FILE_TOO_LARGE` | 413 | 7× | — |
+| `FILE_TYPE_NOT_ALLOWED` | — | 1× | — |
 | `FIXED_PARITY` | 422 | 3× | — |
 | `FLAG_CLOSED` | 409 | 1× | — |
 | `FORBIDDEN` | 403 | 11× | `PERMISSION_DENIED` |
@@ -451,7 +455,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NOT_EDITABLE` | 400 | 1× | — |
 | `NOT_ELIGIBLE` | 403 | 4× | — |
 | `NOT_ENABLED` | 400 | 4× | — |
-| `NOT_FOUND` | 404, 422 | 867× | — |
+| `NOT_FOUND` | 404, 422 | 872× | — |
 | `NOT_GROUP_OWNER` | 403 | 1× | — |
 | `NOT_IN_TRASH` | 409 | 1× | — |
 | `NOT_LEAF` | 422 | 1× | — |
@@ -847,7 +851,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `USER_NOT_ACTIVE` | 422 | 1× | — |
 | `VACANCY_CLOSED` | — | 1× | — |
 | `VACANCY_HAS_APPLICANTS` | — | 1× | — |
-| `VALIDATION_ERROR` | 400, 422 | 361× | — |
+| `VALIDATION_ERROR` | 400, 422 | 363× | — |
 | `VALIDATOR_NOT_LINE_MANAGER` | — | 1× | — |
 | `VARIANCE_UNEXPLAINED` | 422 | 1× | — |
 | `VAULT_DOC_FOREIGN` | 422 | 1× | — |

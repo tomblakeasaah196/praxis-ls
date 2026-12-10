@@ -9,13 +9,13 @@
  */
 import * as React from "react";
 import { useTranslation } from "react-i18next";
-import { portalChatAttachmentDownload, type ChatAttachment, type ChatMessage } from "@/lib/portal-api";
+import { type ChatAttachment, type ChatMessage } from "@/lib/portal-api";
 import { cn } from "@/lib/cn";
 import { Avatar, Busy, Sheet, Shimmer, errorText, useToast } from "../ui/kit";
 import { DocIcon, PinIcon, PlayIcon, PauseIcon, CheckIcon, DoubleCheckIcon, ClockIcon, ImageIcon, DownloadIcon, QuoteIcon } from "../ui/icons";
 import { timeOf } from "../lib/when";
 import { formatBytes } from "../ui/upload";
-import { useAttachmentUrl, attachmentUrl, clock, mapsUrl } from "../lib/chat-media";
+import { useAttachmentUrl, attachmentUrl, clock, mapsUrl, useChatFiles } from "../lib/chat-media";
 
 /* ── a photo ─────────────────────────────────────────────────────────────── */
 
@@ -56,12 +56,13 @@ export function PhotoViewer({ att, onClose }: { att: ChatAttachment | null; onCl
   const { t } = useTranslation();
   const toast = useToast();
   const url = useAttachmentUrl(att ? att.attachment_id : null, true, !!att);
+  const files = useChatFiles();
   const [busy, setBusy] = React.useState(false);
   async function original() {
     if (!att) return;
     setBusy(true);
     try {
-      await portalChatAttachmentDownload(att.attachment_id, att.name || "photo.jpg");
+      await files.download(att.attachment_id, att.name || "photo.jpg");
     } catch (e) {
       toast(errorText(e), "bad");
     } finally {
@@ -98,11 +99,12 @@ export function FileCard({ att, mine }: { att: ChatAttachment; mine: boolean }) 
   const toast = useToast();
   const [busy, setBusy] = React.useState(false);
   const name = att.name || t("portal.chat.kind.FILE");
+  const files = useChatFiles();
   async function get() {
     if (!att.attachment_id) return;
     setBusy(true);
     try {
-      await portalChatAttachmentDownload(att.attachment_id, att.name || "document.pdf");
+      await files.download(att.attachment_id, att.name || "document.pdf");
     } catch (e) {
       toast(errorText(e), "bad");
     } finally {
@@ -154,6 +156,7 @@ export function VoicePlayer({ att, mine, localUrl }: { att: ChatAttachment; mine
   const [pos, setPos] = React.useState(0);
   const [length, setLength] = React.useState(att.duration_ms || 0);
   const shape = React.useMemo(() => bars(att.attachment_id || att.name || "voice"), [att.attachment_id, att.name]);
+  const files = useChatFiles();
 
   async function ensureSource(): Promise<boolean> {
     const el = audio.current;
@@ -165,7 +168,7 @@ export function VoicePlayer({ att, mine, localUrl }: { att: ChatAttachment; mine
     }
     setLoading(true);
     try {
-      el.src = await attachmentUrl(att.attachment_id);
+      el.src = await attachmentUrl(att.attachment_id, false, files);
       return true;
     } catch (e) {
       toast(errorText(e), "bad");

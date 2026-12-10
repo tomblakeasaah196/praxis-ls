@@ -10,7 +10,25 @@
  * ceiling, so a long session does not hold every photo it ever showed.
  */
 import * as React from "react";
-import { portalChatAttachment } from "@/lib/portal-api";
+import { portalChatAttachment, portalChatAttachmentDownload } from "@/lib/portal-api";
+
+/**
+ * Where a conversation's files come from. A client's chat reads its own
+ * attachments route; an auditor's conversation (SET-19) reads its own, by
+ * conversation. The bubbles ask the nearest provider, so they draw either.
+ */
+export type ChatFiles = {
+  key: string;
+  blob: (id: string, preview: boolean) => Promise<Blob>;
+  download: (id: string, filename: string) => Promise<void>;
+};
+export const CLIENT_FILES: ChatFiles = {
+  key: "client",
+  blob: (id, preview) => portalChatAttachment(id, preview),
+  download: (id, filename) => portalChatAttachmentDownload(id, filename),
+};
+export const ChatFilesContext = React.createContext<ChatFiles>(CLIENT_FILES);
+export const useChatFiles = () => React.useContext(ChatFilesContext);
 
 const CACHE_LIMIT = 80;
 const cache = new Map<string, Promise<string>>();
@@ -36,11 +54,11 @@ export function seedAttachmentUrl(id: string, preview: boolean, url: string) {
 }
 
 /** An object URL for one attachment, fetched once per page. */
-export function attachmentUrl(id: string, preview = false): Promise<string> {
-  const key = `${id}:${preview ? "p" : "o"}`;
+export function attachmentUrl(id: string, preview = false, files: ChatFiles = CLIENT_FILES): Promise<string> {
+  const key = `${files.key === CLIENT_FILES.key ? "" : `${files.key}/`}${id}:${preview ? "p" : "o"}`;
   const hit = cache.get(key);
   if (hit) return hit;
-  const url = portalChatAttachment(id, preview).then((blob) => URL.createObjectURL(blob));
+  const url = files.blob(id, preview).then((blob) => URL.createObjectURL(blob));
   // A failed fetch is not remembered, so the next render tries again.
   url.catch(() => cache.delete(key));
   remember(key, url);
@@ -50,16 +68,17 @@ export function attachmentUrl(id: string, preview = false): Promise<string> {
 /** The URL once it has arrived; null while loading; "error" if it could not be fetched. */
 export function useAttachmentUrl(id: string | null, preview = false, enabled = true): string | null | "error" {
   const [url, setUrl] = React.useState<string | null | "error">(null);
+  const files = useChatFiles();
   React.useEffect(() => {
     if (!id || !enabled) return;
     let live = true;
-    attachmentUrl(id, preview)
+    attachmentUrl(id, preview, files)
       .then((u) => live && setUrl(u))
       .catch(() => live && setUrl("error"));
     return () => {
       live = false;
     };
-  }, [id, preview, enabled]);
+  }, [id, preview, enabled, files]);
   return url;
 }
 

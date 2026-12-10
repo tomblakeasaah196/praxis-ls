@@ -74,6 +74,11 @@ describe("the conversation menu", () => {
     expect(await items()).toEqual(["Pin", "Mute", "Rename Group", "Add People", "Remove People", "Leave Group"]);
   });
 
+  it("offers an auditor's conversation only pin and mute: it cannot be left or shared (SET-19)", async () => {
+    await open(group({ kind: "AUDITOR", name: "(Auditor) Awa Fotso", can_manage: true }));
+    expect(await items()).toEqual(["Pin", "Mute"]);
+  });
+
   it("offers someone else in the group only their own marks and leaving", async () => {
     await open(group({ can_manage: false }));
     expect(await items()).toEqual(["Pin", "Mute", "Leave Group"]);

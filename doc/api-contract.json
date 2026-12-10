@@ -2,12 +2,12 @@
   "generated_by": "scripts/check-api-contract.js",
   "api_version": "v1",
   "modules_mounted": 141,
-  "route_count": 2115,
+  "route_count": 2125,
   "tiers": {
     "public": 97,
     "self-scoped": 163,
     "pick-list": 14,
-    "gated": 1841
+    "gated": 1851
   },
   "routes": {
     "DELETE /api/platform/escalation/rules/:id": {
@@ -4219,6 +4219,30 @@
       "validated": false,
       "tier": "gated"
     },
+    "GET /api/tenant/portal/auditor/conversations": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "GET /api/tenant/portal/auditor/conversations/:groupId/files/:attachmentId": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "GET /api/tenant/portal/auditor/conversations/:groupId/messages": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "GET /api/tenant/portal/auditor/people": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
     "GET /api/tenant/portal/auth/passkeys": {
       "auth": true,
       "rbac": true,
@@ -4568,6 +4592,24 @@
       "tier": "gated"
     },
     "GET /api/tenant/portals/access": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "GET /api/tenant/portals/access/:id/conversations": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "GET /api/tenant/portals/access/:id/conversations/:groupId/files/:attachmentId": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "GET /api/tenant/portals/access/:id/conversations/:groupId/messages": {
       "auth": true,
       "rbac": true,
       "validated": false,
@@ -10201,6 +10243,24 @@
       "tier": "gated"
     },
     "POST /api/tenant/permissions/copy": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "POST /api/tenant/portal/auditor/conversations": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "POST /api/tenant/portal/auditor/conversations/:groupId/messages": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "POST /api/tenant/portal/auditor/conversations/:groupId/read": {
       "auth": true,
       "rbac": true,
       "validated": false,

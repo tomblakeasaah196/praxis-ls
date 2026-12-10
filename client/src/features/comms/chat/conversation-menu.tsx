@@ -218,7 +218,9 @@ export function ConversationMenu({
   const [confirm, confirmElement] = useConfirm();
   const [prompt, promptElement] = usePrompt();
   const [dialog, setDialog] = React.useState<"add" | "remove" | null>(null);
-  const group = channel.kind !== "DIRECT";
+  // An auditor's conversation is neither: its one member is the person the
+  // auditor asked, who cannot leave it or bring anybody in (SET-19).
+  const group = channel.kind !== "DIRECT" && channel.kind !== "AUDITOR";
   /** The person who made the group (the server checks that too). Chat `edit`
    *  is asked inline below, where the gate and the reader can both see it. */
   const creator = group && channel.can_manage === true;
