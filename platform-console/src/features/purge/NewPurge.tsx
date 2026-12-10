@@ -144,6 +144,13 @@ export function NewPurge() {
     );
   }
 
+/** The other side of a company (its supplier or client record), added as a record of its own. */
+  function addSide(c: Candidate) {
+    const t = c.type as PartyType;
+    const id = c.key.split(":")[1];
+    setTicked((xs) => (xs.some((x) => keyOf(x) === keyOf({ type: t, id })) ? xs : [...xs, { type: t, id, name: c.number || c.what, exclude: [], include: [] }]));
+  }
+
   /** A child or related record of one ticked party, (un)ticked. */
   function toggleItem(itemKey: string, c: Candidate) {
     setTicked((xs) =>
@@ -287,7 +294,7 @@ export function NewPurge() {
 
         {party && ticked.length > 0 && (planning && !batch ? <Loading label="Working out what would happen" /> : batch && (
           <>
-            <PlanView plan={batch} onToggleItem={toggleItem} />
+            <PlanView plan={batch} onToggleItem={toggleItem} onAddItem={addSide} />
             <Card title="Reason and Request">
               <div className="stack" style={{ gap: 12 }}>
                 <Field label="Reason" hint="The CEO reads it in the approval email, and it is kept in the log for good. Write it as a full sentence.">

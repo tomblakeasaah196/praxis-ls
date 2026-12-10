@@ -25,7 +25,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NOT_A_MEMBER` | `PERMISSION_DENIED` | 7× |
 | `NOT_YOURS` | `PERMISSION_DENIED` | 3× |
 
-## All codes (845)
+## All codes (836)
 
 | Code | Status | Raised | Alias of |
 |---|---|---|---|
@@ -176,7 +176,6 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `CATEGORY_LOCKED` | 422 | 2× | — |
 | `CEO_OVERRIDE_CONFIRM` | 409 | 1× | — |
 | `CEO_ROLE_FIXED` | 409 | 2× | — |
-| `CERTIFIED_NOT_AVAILABLE` | — | 2× | — |
 | `CLASH_DETECTED` | 409 | 1× | — |
 | `CLASS_MISMATCH` | 422 | 1× | — |
 | `CLIENT_CLOSED_REQUEST` | 499 | 1× | — |
@@ -214,6 +213,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `DATE_BEFORE_OPENING` | 422 | 1× | — |
 | `DATE_REQUIRED` | 422 | 1× | — |
 | `DEBOURS_ALWAYS_HT` | — | 1× | — |
+| `DECIDE_ON_RECORD` | 422 | 1× | — |
 | `DEFAULT_OUT_OF_SCOPE` | — | 1× | — |
 | `DEVICE_REVOKED` | 422 | 1× | — |
 | `DIAGNOSTICS_BAD_SIGNAL` | 409 | 1× | — |
@@ -253,7 +253,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `EMPTY_PAGE` | 422 | 1× | — |
 | `EMPTY_RECONCILIATION` | 422 | 1× | — |
 | `EMPTY_SET` | 422 | 1× | — |
-| `EMPTY_SIGNATURE` | 422 | 1× | — |
+| `EMPTY_SIGNATURE` | 422 | 2× | — |
 | `EMPTY_SIGNATURE_MENU` | 422 | 2× | — |
 | `EMPTY_STATEMENT` | 422 | 2× | — |
 | `EMPTY_TRANSCRIPT` | 422 | 1× | — |
@@ -263,7 +263,6 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `ENTITY_NOT_IN_IDENTITY_SCHEMA` | — | 1× | — |
 | `ENTITY_REQUIRED` | 422 | 9× | — |
 | `ENTRY_NOT_ON_ACCOUNT` | 400 | 1× | — |
-| `ENVELOPE_IN_FLIGHT` | 409 | 1× | — |
 | `ESIGN_UNAVAILABLE` | 409 | 2× | — |
 | `EVENT_FORBIDDEN` | 403 | 2× | — |
 | `EVERY_LINE_NEEDS_BUDGET` | — | 1× | — |
@@ -452,7 +451,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NOT_EDITABLE` | 400 | 1× | — |
 | `NOT_ELIGIBLE` | 403 | 4× | — |
 | `NOT_ENABLED` | 400 | 4× | — |
-| `NOT_FOUND` | 404, 422 | 878× | — |
+| `NOT_FOUND` | 404, 422 | 877× | — |
 | `NOT_GROUP_OWNER` | 403 | 1× | — |
 | `NOT_IN_TRASH` | 409 | 1× | — |
 | `NOT_LEAF` | 422 | 1× | — |
@@ -465,7 +464,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NOT_PRICED_BY_QUOTATION` | — | 1× | — |
 | `NOT_PUBLISHED` | 422 | 1× | — |
 | `NOT_QUERIED` | 422 | 1× | — |
-| `NOT_READY` | 409 | 4× | — |
+| `NOT_READY` | 409 | 3× | — |
 | `NOT_RELEASED` | 422 | 1× | — |
 | `NOT_REPRINTABLE` | 409 | 1× | — |
 | `NOT_REVERSIBLE` | 422 | 1× | — |
@@ -497,7 +496,6 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NO_CREDIT_ACCOUNT` | 422 | 1× | — |
 | `NO_CUSTODIAN` | 422 | 2× | — |
 | `NO_DISBURSEMENT_ACCOUNT` | 422 | 1× | — |
-| `NO_DOCUMENT` | 409 | 1× | — |
 | `NO_DOCUMENT_LOADER` | — | 1× | — |
 | `NO_DOC_TYPE` | 422 | 4× | — |
 | `NO_DOSSIER` | 422 | 2× | — |
@@ -506,7 +504,6 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NO_EMPLOYEE` | 400, 422 | 12× | — |
 | `NO_ENTITY` | 422 | 1× | — |
 | `NO_ENTITY_REF` | 422 | 8× | — |
-| `NO_ENVELOPE` | 409 | 4× | — |
 | `NO_EXPENSE_ACCOUNT` | 422, 500 | 5× | — |
 | `NO_FIELD_SET` | 422 | 1× | — |
 | `NO_FILE` | 400 | 3× | — |
@@ -525,7 +522,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NO_ORIGIN` | 422 | 1× | — |
 | `NO_OWNER` | 422 | 1× | — |
 | `NO_PARENT` | 422 | 1× | — |
-| `NO_PARTIES` | 422 | 2× | — |
+| `NO_PARTIES` | 422 | 1× | — |
 | `NO_PERIOD` | 404, 422 | 3× | — |
 | `NO_POSTING_RULE` | 422 | 1× | — |
 | `NO_RATE` | 404, 422 | 2× | — |
@@ -657,11 +654,6 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `PURGE_REFUSED` | 409 | 1× | — |
 | `PURGE_STATE` | 409 | 8× | — |
 | `PURGE_TOO_MANY` | 422 | 1× | — |
-| `QES_CANCEL_REFUSED` | 409 | 1× | — |
-| `QES_LEDGER_FAILED` | 500 | 1× | — |
-| `QES_NOT_CONFIGURED` | 409 | 4× | — |
-| `QES_PROVIDER_ERROR` | 502 | 2× | — |
-| `QES_PROVIDER_UNSUPPORTED` | 422 | 1× | — |
 | `QUERY_ALREADY_CLOSED` | — | 1× | — |
 | `QUERY_ALREADY_SANCTIONED` | 409 | 1× | — |
 | `QUERY_EMPLOYEE_MISMATCH` | 422 | 1× | — |
@@ -849,13 +841,12 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `UNKNOWN_TREASURY_ACCOUNT` | 404 | 1× | — |
 | `UNSUPPORTED_FORMAT` | 422 | 2× | — |
 | `UNSUPPORTED_IMAGE` | 400, 415 | 8× | — |
-| `UNVERIFIED` | 401 | 2× | — |
 | `UNVERIFIED_PLACE` | — | 1× | — |
 | `USER_INACTIVE` | 401 | 5× | — |
 | `USER_NOT_ACTIVE` | 422 | 1× | — |
 | `VACANCY_CLOSED` | — | 1× | — |
 | `VACANCY_HAS_APPLICANTS` | — | 1× | — |
-| `VALIDATION_ERROR` | 400, 422 | 364× | — |
+| `VALIDATION_ERROR` | 400, 422 | 362× | — |
 | `VALIDATOR_NOT_LINE_MANAGER` | — | 1× | — |
 | `VARIANCE_UNEXPLAINED` | 422 | 1× | — |
 | `VAULT_DOC_FOREIGN` | 422 | 1× | — |

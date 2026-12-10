@@ -28,6 +28,38 @@ function shortEntity(entityRef) {
 }
 const cap = (s) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : s);
 
+/**
+ * How an approval notification travels, the same for every one of them.
+ *
+ *   urgency "high"   FCM and APNs may hold a "normal" push until a dozing phone
+ *                    next wakes on its own, which is tens of minutes. A request
+ *                    waiting on a decision is the case "high" exists for.
+ *   tag + renotify   one banner per record: the next step, or the outcome,
+ *                    replaces the last one and still alerts, so a phone does
+ *                    not stack "Approval needed" for something already decided.
+ *   emailFallback    push reached no device (none registered, all lapsed): the
+ *                    email goes anyway. A person who never turned push on still
+ *                    hears about the decision they are waiting on.
+ *   confirmCommitted the push leaves only once the approval it announces is
+ *                    saved: it is queued from inside the acting transaction,
+ *                    and a rolled-back decision must not ring a phone.
+ *   ctx.env          the worker opens the schema the approval lives in, so a
+ *                    TEST approval is confirmed against TEST, and stays in the
+ *                    TEST bell: nothing from TEST pushes or emails anyone
+ *                    (meeting 6, PR 4; push.service and email.service).
+ */
+function delivery(client, entityRef) {
+  const env = client && client[Symbol.for("praxis.conn.env")] === "sandbox" ? "sandbox" : "live";
+  return {
+    urgency: "high",
+    pushTag: `approval:${entityRef}`,
+    renotify: true,
+    emailFallback: true,
+    confirmCommitted: true,
+    ctx: { env },
+  };
+}
+
 function fmtAmount(x) {
   const n = Number(x);
   if (!Number.isFinite(n) || n <= 0) return null;
@@ -65,13 +97,22 @@ async function describeEntity(client, entityRef) {
 /** Notify the approvers for a freshly-opened step. `excludeUserId` drops the
  *  person who just triggered/advanced it (no "approve your own action" noise).
  *  `userId` is a step assigned to one person (a line manager, WF-01): only they
- *  are told. */
-async function onTaskOpened(client, { entityRef, roleId, userId = null, amountXaf = null, excludeUserId = null }) {
+ *  are told.
+ *
+ *  A decision a module takes on its own screen (decisions.js) passes its own
+ *  `recipients` (the holders of the grant that decides it), a `label` naming
+ *  what is being decided, and a `url` to the record, where its buttons are.
+ *  `reminder` is the 24-hour nudge (approval-reminders.js): same people, same
+ *  link, worded as a reminder. */
+async function onTaskOpened(client, {
+  entityRef, roleId = null, userId = null, amountXaf = null, excludeUserId = null, taskId = null,
+  recipients: given = null, label = null, url = null, reminder = false,
+}) {
   try {
-    if (!roleId && !userId) return 0;
+    if (!roleId && !userId && !(Array.isArray(given) && given.length)) return 0;
     const repo = require("../../modules/notification/notification.repo");
     const service = require("../../modules/notification/notification.service");
-    const recipients = userId ? [userId] : await repo.roleRecipients(client, roleId);
+    const recipients = userId ? [userId] : Array.isArray(given) && given.length ? given : await repo.roleRecipients(client, roleId);
     const amt = fmtAmount(amountXaf);
     const described = await describeEntity(client, entityRef);
     // The record by its reference and name ("Quotation QT-2026-0042, Acme"), and
@@ -79,20 +120,27 @@ async function onTaskOpened(client, { entityRef, roleId, userId = null, amountXa
     const resolved = described ? null : await recordLabel.resolve(client, entityRef);
     const what = resolved ? `${resolved.noun} ${recordLabel.describe(resolved)}` : cap(shortEntity(entityRef));
     // A colon, never a dash (CLAUDE.md rule six): the bell is copy a tenant reads.
+    const waiting = reminder ? "is still awaiting your approval" : "is awaiting your approval";
+    const subject = label && !described ? `${label}: ${what}` : what;
     const body = described
-      ? `${described} It is awaiting your approval.`
-      : `${what} is awaiting your approval${amt ? `: ${amt}` : ""}.`;
+      ? `${described} It ${waiting}.`
+      : `${subject} ${waiting}${amt ? `: ${amt}` : ""}.`;
     let sent = 0;
-    for (const recipient of recipients) {
-      if (excludeUserId && recipient === excludeUserId) continue;
+    for (const recipient of new Set(recipients)) {
+      if (!recipient || (excludeUserId && String(recipient) === String(excludeUserId))) continue;
       await service.notify(client, {
         userId: recipient,
-        eventTypeKey: "approval.pending",
-        title: "Approval needed",
+        eventTypeKey: reminder ? "approval.reminder" : "approval.pending",
+        title: reminder ? "Approval still waiting" : "Approval needed",
         body,
         entityRef,
+        // Straight to the decision: the queue opens on this approval,
+        // highlighted, with Approve and Reject on its row. A module's own
+        // decision opens the record instead, where its buttons are.
+        url: url || (taskId ? `/approvals?focus=${taskId}` : "/approvals"),
         category: "approvals",
-        priority: "NORMAL",
+        priority: reminder ? "HIGH" : "NORMAL",
+        ...delivery(client, entityRef),
       });
       sent += 1;
     }
@@ -103,6 +151,58 @@ async function onTaskOpened(client, { entityRef, roleId, userId = null, amountXa
   }
 }
 
+/**
+ * Tell the requester a step of their approval is done and who has it now
+ * (owner, 10/12/2026: each step in-app and quiet, a push only for the final
+ * decision). `inAppOnly`: the bell and the badge, no push, no email.
+ */
+async function onStep(client, { entityRef, actorUserId = null, nextRoleId = null, nextUserId = null }) {
+  try {
+    const repo = require("../../modules/notification/notification.repo");
+    const service = require("../../modules/notification/notification.service");
+    const requester = await repo.requesterFor(client, entityRef);
+    if (!requester || String(requester) === String(actorUserId || "")) return 0;
+    const resolved = await recordLabel.resolve(client, entityRef);
+    const what = resolved ? `${resolved.noun.toLowerCase()} ${resolved.label}` : shortEntity(entityRef);
+    const who = await whoHasIt(client, { roleId: nextRoleId, userId: nextUserId });
+    await service.notify(client, {
+      userId: requester,
+      eventTypeKey: "approval.step",
+      title: "Approval step done",
+      body: `Your ${what} passed a step${who ? ` and is now with ${who}` : ""}.`,
+      entityRef,
+      category: "approvals",
+      priority: "NORMAL",
+      inAppOnly: true,
+    });
+    return 1;
+  } catch (err) {
+    logger.error({ err, entityRef }, "[notify-approvals] onStep failed");
+    return 0;
+  }
+}
+
+/** "the CEO", "Ama Nkeng": who the next step waits on, or null. */
+async function whoHasIt(client, { roleId, userId }) {
+  try {
+    if (!client || typeof client.query !== "function") return null;
+    const { identityPrefix } = require("../../shared/db/identity-schema");
+    const id = await identityPrefix(client);
+    if (userId) {
+      const { rows } = await client.query(`SELECT full_name FROM ${id}app_user WHERE user_id = $1`, [userId]);
+      return rows && rows[0] && rows[0].full_name ? rows[0].full_name : null;
+    }
+    if (roleId) {
+      const { rows } = await client.query(`SELECT name FROM ${id}role WHERE role_id = $1`, [roleId]);
+      return rows && rows[0] && rows[0].name ? `the ${rows[0].name}` : null;
+    }
+    return null;
+  } catch {
+    /* @silent:storage who has it is an enrichment; the step line still goes out. */
+    return null;
+  }
+}
+
 /** Notify the original requester of the final decision, with the reason when
  *  it was rejected (a rejection always carries one since 15130). */
 async function onOutcome(client, { entityRef, approved, actorUserId = null, note = null }) {
@@ -110,25 +210,111 @@ async function onOutcome(client, { entityRef, approved, actorUserId = null, note
     const repo = require("../../modules/notification/notification.repo");
     const service = require("../../modules/notification/notification.service");
     const requester = await repo.requesterFor(client, entityRef);
-    if (!requester || requester === actorUserId) return 0; // don't ping the actor about their own decision
+    // The person a request is ABOUT hears the outcome too: leave HR typed for
+    // somebody is that person's leave, and they are the one waiting on it.
+    const people = new Set([requester, ...(await subjectUsers(client, entityRef))].filter(Boolean).map(String));
+    if (actorUserId) people.delete(String(actorUserId)); // not about their own decision
+    if (!people.size) return 0;
     const resolved = await recordLabel.resolve(client, entityRef);
     const what = resolved ? `${resolved.noun.toLowerCase()} ${resolved.label}` : shortEntity(entityRef);
-    await service.notify(client, {
-      userId: requester,
-      eventTypeKey: approved ? "approval.approved" : "approval.rejected",
-      title: approved ? "Approved" : "Not approved",
-      body: approved || !note
-        ? `Your ${what} was ${approved ? "approved" : "rejected"}.`
-        : `Your ${what} was rejected. Reason: ${String(note).trim()}`,
-      entityRef,
-      category: "approvals",
-      priority: approved ? "NORMAL" : "HIGH",
-    });
-    return 1;
+    for (const userId of people) {
+      await service.notify(client, {
+        userId,
+        eventTypeKey: approved ? "approval.approved" : "approval.rejected",
+        title: approved ? "Approved" : "Not approved",
+        body: approved || !note
+          ? `Your ${what} was ${approved ? "approved" : "rejected"}.`
+          : `Your ${what} was rejected. Reason: ${String(note).trim()}`,
+        entityRef,
+        category: "approvals",
+        priority: approved ? "NORMAL" : "HIGH",
+        ...delivery(client, entityRef),
+      });
+    }
+    return people.size;
   } catch (err) {
     logger.error({ err, entityRef }, "[notify-approvals] onOutcome failed");
     return 0;
   }
 }
 
-module.exports = { onTaskOpened, onOutcome };
+/**
+ * 48 hours and still waiting: the CEO is told (approval-reminders.js), with
+ * who it is waiting on, so the next move is a call rather than a search.
+ */
+async function onOverdue(client, { userId, entityRef, label = null, url = null, roleId = null, assignedUserId = null }) {
+  try {
+    if (!userId) return 0;
+    const service = require("../../modules/notification/notification.service");
+    const resolved = await recordLabel.resolve(client, entityRef);
+    const what = resolved ? `${resolved.noun} ${recordLabel.describe(resolved)}` : cap(shortEntity(entityRef));
+    const subject = label ? `${label}: ${what}` : what;
+    const who = await whoHasIt(client, { roleId, userId: assignedUserId });
+    await service.notify(client, {
+      userId,
+      eventTypeKey: "approval.overdue",
+      title: "Approval overdue",
+      body: `${subject} has waited over two days${who ? ` for ${who}` : ""}.`,
+      entityRef,
+      url: url || "/approvals",
+      category: "approvals",
+      priority: "HIGH",
+      ...delivery(client, entityRef),
+    });
+    return 1;
+  } catch (err) {
+    logger.error({ err, entityRef }, "[notify-approvals] onOverdue failed");
+    return 0;
+  }
+}
+
+/** Several reminders for one person in one sweep, said once. */
+async function onBunch(client, { userId, count, escalation = false }) {
+  try {
+    if (!userId || !count) return 0;
+    const service = require("../../modules/notification/notification.service");
+    await service.notify(client, {
+      userId,
+      eventTypeKey: escalation ? "approval.overdue" : "approval.reminder",
+      title: escalation ? "Approvals overdue" : "Approvals still waiting",
+      body: escalation
+        ? `${count} approvals have waited over two days.`
+        : `${count} approvals are still awaiting your decision.`,
+      entityRef: null,
+      url: "/approvals",
+      category: "approvals",
+      priority: "HIGH",
+      ...delivery(client, `reminders:${escalation ? "overdue" : "waiting"}`),
+    });
+    return 1;
+  } catch (err) {
+    logger.error({ err, userId }, "[notify-approvals] onBunch failed");
+    return 0;
+  }
+}
+
+/** The records that are about one person, and how to find that person. */
+const SUBJECT_SQL = {
+  leave_allowance: "SELECT employee_id FROM leave_request WHERE leave_request_id = $1",
+};
+
+/** Active sign-ins of the person a record is about, or [] (most records). */
+async function subjectUsers(client, entityRef) {
+  try {
+    const [type, id] = String(entityRef || "").split(":");
+    const sql = SUBJECT_SQL[type];
+    if (!sql || !id || !client || typeof client.query !== "function") return [];
+    const { rows } = await client.query(sql, [id]);
+    const employeeId = rows && rows[0] ? rows[0].employee_id : null;
+    if (!employeeId) return [];
+    const { identityPrefix } = require("../../shared/db/identity-schema");
+    const idp = await identityPrefix(client);
+    const res = await client.query(`SELECT user_id FROM ${idp}app_user WHERE employee_id = $1 AND status = 'ACTIVE'`, [employeeId]);
+    return (res.rows || []).map((r) => r.user_id);
+  } catch {
+    /* @silent:storage the subject is an extra recipient; the requester is still told. */
+    return [];
+  }
+}
+
+module.exports = { onTaskOpened, onStep, onOutcome, onOverdue, onBunch, delivery };

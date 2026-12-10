@@ -248,7 +248,6 @@ const menu = {
     { preset_code: "DRAWN", label: "Draw your signature", blurb: "Sign with your finger or a stylus.", tier: "2", assurance_level: "AES_OTP", assurance_words: "Confirmed by a code sent to your email", visual_mark: "DRAWN" },
   ],
   blocked: [
-    { preset_code: "CERTIFIED", label: "Certified signature", reason: "FEATURE_OFF", reason_words: "Not switched on for this workspace yet" },
     { preset_code: "PRINT_SIGN", label: "Print and sign", reason: "PAPER_NOT_ALLOWED", reason_words: "The sender did not allow signing on paper" },
   ],
   default: "STAMP",
@@ -315,7 +314,6 @@ export const SIGN_SCENES: SignScene[] = [
       menu: {
         ...menu,
         blocked: [
-          { preset_code: "CERTIFIED", label: "Signature certifiée", reason: "FEATURE_OFF", reason_words: "Pas encore activé pour cet espace de travail" },
           { preset_code: "PRINT_SIGN", label: "Imprimer et signer", reason: "PAPER_NOT_ALLOWED", reason_words: "L'expéditeur n'a pas autorisé la signature sur papier" },
         ],
         cards: [

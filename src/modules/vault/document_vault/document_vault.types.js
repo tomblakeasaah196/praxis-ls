@@ -263,8 +263,6 @@ const DOC_TYPES = {
  * narrow this but must never widen it.
  *
  *   signable   can this doc type be signed at all?
- *   allowsQes  may it be sent for third-party certification? Costs money per
- *              envelope, so it is off unless the document's nature warrants it.
  *   allowsWet  may it be printed and signed in ink? A payslip must not be — it
  *              would put a salary on paper travelling through an office — while
  *              a delivery note is signed on paper more often than not.
@@ -282,30 +280,22 @@ const DOC_TYPES = {
  * is luck rather than design. Same class as the canonical.js CodeQL finding.
  */
 const SIGNATURE_CEILING = Object.assign(Object.create(null), {
-  FINAL_INVOICE:       { signable: true, allowsQes: true,  allowsWet: true },
-  PROFORMA_ADVANCE:    { signable: true, allowsQes: false, allowsWet: true },
-  QUOTATION:           { signable: true, allowsQes: true,  allowsWet: true },
-  PROPOSAL:            { signable: true, allowsQes: true,  allowsWet: true },
-  PURCHASE_ORDER:      { signable: true, allowsQes: true,  allowsWet: true },
-  DELIVERY_NOTE:       { signable: true, allowsQes: false, allowsWet: true },
-  TRANSIT_ORDER:       { signable: true, allowsQes: false, allowsWet: true },
+  FINAL_INVOICE:       { signable: true, allowsWet: true },
+  PROFORMA_ADVANCE:    { signable: true, allowsWet: true },
+  QUOTATION:           { signable: true, allowsWet: true },
+  PROPOSAL:            { signable: true, allowsWet: true },
+  PURCHASE_ORDER:      { signable: true, allowsWet: true },
+  DELIVERY_NOTE:       { signable: true, allowsWet: true },
+  TRANSIT_ORDER:       { signable: true, allowsWet: true },
   /*
    * The one type that may NOT be wet-signed. An employment contract carries a
    * salary, and the wet path prints it, hands it to a courier and posts the
    * scan back through a shared mailbox. It is also the type most likely to be
-   * disputed years later, which is why it is the only one where certification
-   * is worth its cost.
+   * disputed years later.
    */
-  EMPLOYMENT_CONTRACT: { signable: true, allowsQes: true,  allowsWet: false },
+  EMPLOYMENT_CONTRACT: { signable: true, allowsWet: false },
   /*
-   * The costing worksheet: signable, but neither certifiable nor wet-signable.
-   *
-   * NOT CERTIFIED. Certification is bought per envelope from a third party and
-   * is for documents a stranger relies on — an invoice, a contract, an offer.
-   * A costing is an INTERNAL budget: it is never sent to the client, and the
-   * legacy system's own sheet says "estimate" on it. Paying a certification fee
-   * three times per file (issue, validate, approve) for a document nobody
-   * outside the building reads is a cost with no counterparty.
+   * The costing worksheet: signable, but not wet-signable.
    *
    * NOT WET. The three seals exist to record WHO decided, and the wet path
    * prints the page, collects an ink signature and scans it back — at which
@@ -313,7 +303,7 @@ const SIGNATURE_CEILING = Object.assign(Object.create(null), {
    * decided. It also cannot be automatic, and these seals are applied by the
    * transition itself so that no approval can be recorded without one.
    */
-  COSTING:             { signable: true, allowsQes: false, allowsWet: false },
+  COSTING:             { signable: true, allowsWet: false },
   /*
    * The cash request and its per-instalment receipt (owner decisions Q12, Q16).
    *
@@ -323,26 +313,19 @@ const SIGNATURE_CEILING = Object.assign(Object.create(null), {
    * voucher, and the person taking it is not always at a screen. Refusing the
    * paper path would not make the cash stay put; it would make the record of
    * it live in a drawer.
-   *
-   * NOT CERTIFIED, for the costing's reason exactly: certification is bought
-   * per envelope from a third party and is for documents a stranger relies on.
-   * Both of these are internal treasury paper.
    */
-  CASH_REQUEST:         { signable: true, allowsQes: false, allowsWet: true },
-  CASH_PAYMENT_RECEIPT: { signable: true, allowsQes: false, allowsWet: true },
+  CASH_REQUEST:         { signable: true, allowsWet: true },
+  CASH_PAYMENT_RECEIPT: { signable: true, allowsWet: true },
   /*
    * The payslip (14820): sealed by whoever validates the run, then
-   * acknowledged by the employee. Neither certified nor wet.
-   *
-   * NOT CERTIFIED: a third-party envelope per employee per month is a cost
-   * with no counterparty; the employer's own seal is what a bank or a landlord
-   * checks, through the QR.
+   * acknowledged by the employee. The employer's own seal is what a bank or a
+   * landlord checks, through the QR.
    *
    * NOT WET: the wet path prints a salary, hands it to a courier and posts the
    * scan back through a shared mailbox, which is the EMPLOYMENT_CONTRACT
    * argument exactly. The employee acknowledges with their own signature.
    */
-  PAYSLIP:              { signable: true, allowsQes: false, allowsWet: false },
+  PAYSLIP:              { signable: true, allowsWet: false },
   /*
    * The employee's own salary advance agreement (14810).
    *
@@ -350,14 +333,11 @@ const SIGNATURE_CEILING = Object.assign(Object.create(null), {
    * themselves, from their own session and with their own fingerprint or face.
    * A paper copy signed in ink and scanned back by HR would record that HR
    * uploaded a scan, which is the one thing art. 75 does not accept.
-   *
-   * NOT CERTIFIED: an internal instrument between an employer and its own
-   * employee, for an amount the employee chose. Nobody outside relies on it.
    */
-  SALARY_ADVANCE_AGREEMENT: { signable: true, allowsQes: false, allowsWet: false },
+  SALARY_ADVANCE_AGREEMENT: { signable: true, allowsWet: false },
 });
 
-const NOT_SIGNABLE = Object.freeze({ signable: false, allowsQes: false, allowsWet: false });
+const NOT_SIGNABLE = Object.freeze({ signable: false, allowsWet: false });
 
 /** The ceiling for a doc type. Unregistered types are not signable. */
 const signaturePolicyFor = (docType) =>

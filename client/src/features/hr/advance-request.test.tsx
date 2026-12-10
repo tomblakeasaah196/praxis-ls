@@ -174,7 +174,7 @@ describe("Request an Advance", () => {
     });
   });
 
-  it("ticks the name stamp when Settings › Signatures says so for the agreement", async () => {
+  it("ticks the name stamp when the seal rules say so for the agreement", async () => {
     renderScreen(<RequestAdvanceModal existing={req()} onClose={vi.fn()} onDone={vi.fn()} />, {
       routes: signatureRoutes({ stamp: true, stampDefault: true }),
     });

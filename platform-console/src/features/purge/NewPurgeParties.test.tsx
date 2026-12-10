@@ -32,10 +32,18 @@ const empty = { nodes: [], unlink: [], journal: [], numbers: [], counts: {}, war
 function itemPlan(it: Item, blocked: boolean) {
   const label = it.id === CLIENTS[1].id ? "Client Billed Testing SARL" : it.type === "supplier" ? "Supplier Testing Freight SARL" : "Client Testing Freight SARL";
   const blockers = blocked ? [{ code: "sent", message: `Invoice FAC-9 was issued to the client. A purge removes test data only.`, item: `${it.type}:${it.id}`, item_label: label }] : [];
+  // The first client is also a supplier: its preview offers that side.
+  const candidates = it.id === CLIENTS[0].id
+    ? [{ key: `supplier_master:${SUPPLIERS[0].id}`, type: "supplier", role: "related", ticked: false, why: "the same company, as a supplier", parent: null, what: "Supplier", number: "Testing Freight SARL", status: null }]
+    : [];
   return {
     key: `${it.type}:${it.id}`, type: it.type, id: it.id, label, covered_by: null,
-    plan: { ...empty, root: { type: it.type, id: it.id, what: it.type, number: label }, total: 4, blockers,
-      nodes: [{ key: `client_master:${it.id}`, table: "client_master", id: it.id, via: "root", phase: "doc", parent: null, what: "Client", number: label, status: null }],
+    plan: { ...empty, root: { type: it.type, id: it.id, what: it.type, number: label }, total: 4, blockers, candidates,
+      nodes: [
+        { key: `client_master:${it.id}`, table: "client_master", id: it.id, via: "root", phase: "doc", parent: null, what: "Client", number: label, status: null },
+        { key: `client_message_cursor:${it.id}|u|general`, table: "client_message_cursor", id: [it.id, "u", "general"], via: "cascade", phase: "doc", parent: null, what: "Portal chat read marker", number: null, status: null },
+        { key: `client_message_cursor:${it.id}|v|general`, table: "client_message_cursor", id: [it.id, "v", "general"], via: "cascade", phase: "doc", parent: null, what: "Portal chat read marker", number: null, status: null },
+      ],
     },
   };
 }
@@ -45,6 +53,7 @@ function batchPlan(items: Item[], mail: string) {
   return {
     ...empty, kind: "batch", root: { type: "batch", id: items[0].id, what: `${items.length} records`, number: null },
     items: planned, mail: { choice: mail, threads: 2, messages: 5, attachments: 1 },
+    labels: { client_master: ["client", "clients"], client_message_cursor: ["portal chat read marker", "portal chat read markers"] },
     total: planned.length * 4, blockers,
     dry_run: blockers.length ? { ok: false, skipped: true, items: [] } : { ok: true, items: planned.map((p) => ({ key: p.key, ok: true })) },
   };
@@ -129,6 +138,21 @@ describe("New Purge: test clients, suppliers and leads", () => {
     expect(requests[0]).toMatchObject({ slug: "acme", mail: "unlink", reason: "Test data entered before go live." });
     expect((requests[0].items as Item[]).map((i) => i.id)).toEqual([CLIENTS[0].id, SUPPLIERS[0].id]);
     expect(requests[0].type).toBeUndefined();
+  });
+
+  it("adds the supplier side of a client in one click, and names what goes in plain words", async () => {
+    const user = await open();
+    await search(user, "Client");
+    await user.click(within((await screen.findByText("CL-001")).closest("tr")!).getByRole("button", { name: "Add" }));
+    expect((await screen.findAllByText(/2 portal chat read markers/)).length).toBeGreaterThan(0);
+    expect(screen.queryByText(/Client Message Cursor/)).toBeNull();
+
+    await user.click(await screen.findByRole("button", { name: "Add Its Supplier Side Too" }));
+    await waitFor(() => expect(previews.at(-1)?.items).toHaveLength(2));
+    expect(previews.at(-1)!.items[1]).toMatchObject({ type: "supplier", id: SUPPLIERS[0].id });
+    expect(await screen.findByText("Chosen (2)")).toBeTruthy();
+    expect(await screen.findByText(/Its supplier side is in this request too/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Add Its Supplier Side Too" })).toBeNull();
   });
 
   it("names a blocked record, refuses to send until it is unticked, then sends the rest", async () => {

@@ -136,8 +136,22 @@ before an organisation went live. Owner's decisions of 10/12/2026:
   owns, an expense rate) are kept and their link is cleared, and the preview
   says so under **Kept, Link Cleared**.
 - **Both a client and a supplier.** Search shows **Also a Supplier** / **Also a
-  Client**, and the preview offers the other side, unticked. Add both to take
-  the company out in one go; the link between them is cleared first.
+  Client**, and each side's preview section has **Add Its Supplier Side Too**
+  (or Client): one click adds the other side as a record of its own, with its
+  own log line, and the email choice covers its emails too. Ticking both from
+  the search does the same. With both in the request, the link between them is
+  cleared before the deletes and is not shown as kept.
+- **Rows keyed by several columns.** A portal chat read marker is keyed by
+  client, user and thread; a person told about a client's updates by client and
+  user. The engine reads every column of a primary key from pg_catalog
+  (`catalogue.js`), so such a row is planned, deleted and snapshotted one by one
+  like any other. Only a table with no primary key at all still refuses, in
+  plain words.
+- **Plain words.** Every table a person reads in a preview, a refusal, the
+  approval email or the receipt has one label in `labels.js` ("portal chat read
+  markers", "suggested email links"); the plan carries them to the console as
+  `labels`. A refusal from the database names the record and what still points
+  at it; the raw answer stays in the error's details.
 - **Overlap.** Records are planned clients first, then suppliers, then leads,
   each from what the earlier ones do not already remove. A lead added with its
   client is removed once, with the client, and its own log line says so.
@@ -192,6 +206,7 @@ CEO with a copy to every active Root Admin.
 | Plan and run for a person | `src/services/platform/purge/person.js` |
 | Run for a record | `src/services/platform/purge/execute.js` |
 | Several records in one request (PRG-07) | `src/services/platform/purge/batch.js` |
+| What each table is called | `src/services/platform/purge/labels.js` |
 | Flow, approval, code, quarantine, sweep | `src/services/platform/purge/purge.service.js` |
 | API | `src/modules/platform/purge/` (`/api/platform/purge/*`, public `/api/platform/purge-approval/:token`) |
 | Screens | `platform-console/src/features/purge/` |

@@ -254,6 +254,17 @@ async function sendToUser(a, b) {
   // table". Its sole caller was services/notifications.service.js, which had
   // zero importers and has been deleted. A tenant client is now required.
   const { table, owner } = DEVICE_TABLES[devices] || DEVICE_TABLES.staff;
+  // "Nothing from TEST may email or push anyone" (meeting 6, PR 4). A staff
+  // login's devices live in the LIVE schema, so a TEST client reading its own
+  // empty push_subscription found none, and that emptiness WAS the rule. Said
+  // out loud here, so nothing that reads devices from identity later (the way
+  // recipients now are) can turn TEST into real pushes on real phones.
+  if (client && devices === "staff") {
+    const { identityPrefix } = require("../db/identity-schema");
+    if ((await identityPrefix(client)) === "live.") {
+      return { sent: 0, failed: 0, total: 0, pruned: 0, reason: "sandbox environment" };
+    }
+  }
 
   const webpush = await configuredClient();
   if (!webpush || !q) return { sent: 0, failed: 0, total: 0, pruned: 0, reason: "push not configured" };

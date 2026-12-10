@@ -13,6 +13,7 @@ const { emitEvent, audit, resolveActorId } = require("../../../shared/events/emi
 const numbering = require("../../../services/documents/numbering.service");
 const documents = require("../../../services/documents/document.service");
 const executor = require("../../../services/workflow/executor");
+const decisions = require("../../../services/workflow/decisions");
 const onApproved = require("../../../services/workflow/on-approved");
 const { assertNoPendingChain } = require("../../../services/workflow/pending-guard");
 const compliance = require("../../master/compliance/compliance.service");
@@ -146,8 +147,17 @@ async function transition(client, { poId, to, entityId = null, date = null, acto
       // Open the tenant's configurable approval chain on issue (bound to po.issued).
       // No workflow bound → autoApproved and the manual APPROVED_LOCKED path
       // stays available (see the note on W8 below).
-      await executor.start(client, { eventTypeKey: "po.issued", entityRef: ref(poId), amountXaf: updated.total_ttc === null || updated.total_ttc === undefined ? null : Number(updated.total_ttc) });
+      await executor.start(client, {
+        eventTypeKey: "po.issued", entityRef: ref(poId), amountXaf: updated.total_ttc === null || updated.total_ttc === undefined ? null : Number(updated.total_ttc), actorUserId: actor.user_id || null,
+        // No chain: Approve on the PO decides it, and it is on the list meanwhile.
+        fallback: { moduleKey: events.MODULE, label: "Purchase order approval" },
+      });
     }
+    // Approved here (or by the chain, which already closed its own task and
+    // told the requester): nothing about it waits any more.
+    if (to === "APPROVED_LOCKED") await decisions.settle(client, ref(poId), { approved: true, actor, notifyRequester: !viaChain });
+    // Cancelled while waiting: its approval is withdrawn, not left on the list.
+    if (to === "CANCELLED") await decisions.cancel(client, ref(poId), "Closed because the purchase order was cancelled.");
     await emitEvent(client, { eventTypeKey: events.transition(to), moduleKey: events.MODULE, entityRef: ref(poId), actorUserId: actor.user_id || null });
     await audit(client, { actorUserId: actor.user_id || null, action: events.transition(to), moduleKey: events.MODULE, entityRef: ref(poId), after: updated });
     await client.query("COMMIT");
@@ -278,6 +288,17 @@ async function unlockTransition(client, { poId, action, reason = null, actor = {
     // DENY_UNLOCK keeps the request metadata: a reopening asked for and refused
     // is the audit trail (same as costing).
     const updated = await repo.update(client, poId, patch);
+    // An unlock request waits on an approver: on the Approvals list and in
+    // Awaiting Me until it is granted or refused, and the approvers told.
+    if (action === "REQUEST_UNLOCK") {
+      await decisions.open(client, {
+        entityRef: ref(poId), moduleKey: events.MODULE, label: "Purchase order unlock request",
+        requestedBy: actor.user_id || null,
+        amountXaf: po.total_ttc === null || po.total_ttc === undefined ? null : Number(po.total_ttc),
+      });
+    } else {
+      await decisions.settle(client, ref(poId), { approved: action === "UNLOCK", actor });
+    }
     await emitEvent(client, { eventTypeKey: events.unlockEvent(action), moduleKey: events.MODULE, entityRef: ref(poId), actorUserId: actor.user_id || null });
     await audit(client, { actorUserId: actor.user_id || null, action: events.unlockEvent(action), moduleKey: events.MODULE, entityRef: ref(poId), before: po, after: updated });
     await client.query("COMMIT");

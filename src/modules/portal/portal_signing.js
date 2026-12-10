@@ -36,7 +36,7 @@ const signing = require("../vault/signature_public/signature_public.service");
 const presets = require("../../services/signatures/presets");
 const { AppError } = require("../../utils/errors");
 
-/** The two cards a signed-in client can complete here: the others hand off (QES) or go to paper. */
+/** The two cards a signed-in client can complete here: the other one goes to paper. */
 const DIGITAL = ["STAMP", "DRAWN"];
 const langOf = (lang) => (String(lang || "").toLowerCase().startsWith("fr") ? "fr" : "en");
 

@@ -68,7 +68,7 @@ export function SignDocumentModal({
 }) {
   const [menu, setMenu] = React.useState<SignatureMenu | null>(null);
   // My Signature (14800): what this person can apply, and the ticks' defaults
-  // for this document type (Settings › Signatures).
+  // for this document type (My Signature › Seal Rules).
   const [mine, setMine] = React.useState<ApplyOptions | null>(null);
   const [addStamp, setAddStamp] = React.useState(false);
   const [addSeal, setAddSeal] = React.useState(false);
@@ -406,8 +406,8 @@ const keyOf = (p: PartyDraft) => `${p.source}:${p.source_ref || p.email}`;
  * link at a time, so "who goes first" is a real decision and the list is
  * reorderable rather than sorted for us.
  *
- * ── The two sender booleans ────────────────────────────────────────────────
- * Certified and paper, and nothing else (§1.5(a)). Every digital card is
+ * ── The one sender boolean ─────────────────────────────────────────────────
+ * Paper, and nothing else (§1.5(a)). Every digital card is
  * AES_OTP: STAMP and DRAWN differ in appearance and never in legal weight, so
  * a sender choosing between them would be picking a LOOK on the signer's
  * behalf — the one choice the signer was meant to make.
@@ -428,7 +428,6 @@ export function SendForSignatureModal({
   const [cands, setCands] = React.useState<Candidates | null>(null);
   const [parties, setParties] = React.useState<PartyDraft[]>([]);
   const [message, setMessage] = React.useState("");
-  const [requireCertified, setRequireCertified] = React.useState(false);
   const [allowPaper, setAllowPaper] = React.useState(true);
   const [expiresInDays, setExpiresInDays] = React.useState("14");
   const [manual, setManual] = React.useState<PartyDraft | null>(null);
@@ -555,7 +554,6 @@ export function SendForSignatureModal({
             doc_type: docType,
             parties,
             ...(message.trim() ? { message: message.trim() } : {}),
-            require_certified: requireCertified,
             allow_paper: allowPaper,
             ...(Number(expiresInDays) > 0
               ? { expires_in_days: Number(expiresInDays) }
@@ -818,14 +816,6 @@ export function SendForSignatureModal({
             </Field>
 
             <div className="grid gap-2 sm:grid-cols-2">
-              <label className="flex items-center gap-2 text-sm">
-                <input
-                  type="checkbox"
-                  checked={requireCertified}
-                  onChange={(e) => setRequireCertified(e.target.checked)}
-                />
-                {tr("Require a certified signature")}
-              </label>
               <label className="flex items-center gap-2 text-sm">
                 <input
                   type="checkbox"

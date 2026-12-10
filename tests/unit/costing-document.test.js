@@ -97,12 +97,10 @@ describe("COSTING is a registered doc type", () => {
     expect(DOC_TYPES.COSTING.module).toBe("costing/costing");
   });
 
-  test("it is signable, but neither certified nor wet", () => {
+  test("it is signable, but not wet", () => {
     const p = signaturePolicyFor("COSTING");
     expect(p.signable).toBe(true);
-    // Certification costs money per envelope and a costing never leaves the
-    // building; the wet path cannot be applied by a transition at all.
-    expect(p.allowsQes).toBe(false);
+    // The wet path cannot be applied by a transition at all.
     expect(p.allowsWet).toBe(false);
   });
 });

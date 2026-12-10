@@ -272,3 +272,32 @@ describe("one device only (a call's Test ring, calls audit A15)", () => {
     expect(params).toEqual(["u-1"]);
   });
 });
+
+describe("TEST never pushes anyone (meeting 6, PR 4)", () => {
+  // A staff login's devices live in the LIVE schema. A TEST client used to find
+  // none in its own empty table, and that emptiness was the whole rule; it is
+  // explicit now, so reading identity from live (as recipients do) cannot turn
+  // a TEST approval into a real push on a real phone.
+  function schemaClient(schema) {
+    return {
+      query: jest.fn(async (sql) => {
+        if (/current_schema/.test(sql)) return { rows: [{ s: schema }] };
+        if (/SELECT endpoint/.test(sql)) return { rows: [SUB] };
+        return { rows: [], rowCount: 1 };
+      }),
+    };
+  }
+
+  test("a TEST client sends nothing and reads no device", async () => {
+    const client = schemaClient("sandbox");
+    const out = await push.sendToUser(client, { user_id: "u-1", title: "Approval needed" });
+    expect(out).toMatchObject({ sent: 0, reason: "sandbox environment" });
+    expect(client.query.mock.calls.some((c) => /SELECT endpoint/.test(c[0]))).toBe(false);
+    expect(mockSendNotification).not.toHaveBeenCalled();
+  });
+
+  test("a LIVE client pushes", async () => {
+    const out = await push.sendToUser(schemaClient("live"), { user_id: "u-1", title: "Approval needed" });
+    expect(out.sent).toBe(1);
+  });
+});

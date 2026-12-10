@@ -56,7 +56,7 @@ and the section tabs (**Today**, **Tasks**, **Calendar** and the rest) sit at th
 |---|---|
 | **New Event** | Opens the form to book an event. See [My Workspace · Calendar](/workspace/calendar) |
 | **New Task** | Opens the form to add a task ([Add a Task](#ws-task-new)) |
-| **Awaiting Me** | What waits for your approval, up to eight rows, each with its amount, such as `702 400 XAF`. Shown if you can open [Control · Approvals](/control/approvals), or when a request waits for you as someone's line manager. **Open Queue** opens the queue |
+| **Awaiting Me** | What waits for your approval, up to eight rows, each with its amount, such as `702 400 XAF`. Every request waiting on you is here, including those decided on their own screen, such as a salary advance, a held punch or a client's payment proof. Shown if you can open [Control · Approvals](/control/approvals), or when something waits for you by name or on its own screen. **Open Queue** opens the queue |
 | **Unread Alerts** | Your unread notifications, up to eight, with **High** or **Normal**, the title and the day. **All Notifications** opens [My Workspace · Notifications](/workspace/notifications) |
 | **The Day** | Your tasks, steps and events for today in time order. Under the title, a count such as 3 task deadlines, 1 step deadline, 2 events |
 | **Recent Activity** | What you did yourself, newest first: **Last 24 hours**, or **Latest actions** when there is nothing that recent |
@@ -100,8 +100,13 @@ On a phone, a row leaves out the event's place and the task's assignee to keep t
 2. In **Awaiting Me**, press a row. The approvals queue opens on that approval, with its approve and
    reject buttons beside it. A request that waits for you as the requester's line manager carries
    its own **Approve** and **Reject** on the row. A rejection always asks for the reason, which the
-   requester reads.
+   requester reads. A request decided on its own screen, such as a salary advance or a held punch,
+   opens that screen, where its own buttons are.
 3. When a panel holds more than eight, press the line under it, such as and 4 more, to see the rest.
+
+Nobody has to keep checking. Whoever can decide is told the moment a request arrives, again after a
+day if it is still waiting, and the CEO is told after two days. The requester is told at each step,
+and by a phone notification when it is decided.
 
 [Watch: an unread alert](video:ws1-your-day@01:12)
 
@@ -1452,6 +1457,7 @@ also open it from your name at the top right, **My Signature**.
 | **Name Stamp** | Your rectangular name stamp, printed to the right of your signature when you choose it. **No name stamp yet.** until you add one |
 | **Seals You May Apply** | Your company's seals you have been allowed to put on documents. Shown only when you have one |
 | **Company Seals** | Each company's seal and who may apply it. Shown only to people who manage signature settings |
+| **Seal Rules** | For each kind of document, whether it must carry the company seal and which marks start ticked. Shown only to people who manage signature settings |
 | **Signing History** | Every signature you made, newest first |
 
 On a phone, the cards sit one under the other.
@@ -1582,6 +1588,21 @@ people then see it under **Seals You May Apply**, and can put it on what they si
    is saved.** shows.
 4. Under **Who May Apply It**, tick the people who may apply this seal, and untick the others.
 5. Press **Save Holders**. **Who may apply the seal is saved.** shows.
+
+### Choose Which Documents Carry the Seal {#ws-seal-rules needs="MOD-70 edit"}
+
+**Seal Rules** lists each kind of document you sign: invoices, quotations, purchase orders, delivery notes
+and the others. Each change is saved as soon as you tick or untick.
+
+1. Open [My Workspace · My Signature](/workspace/my-signature) and go down to **Seal Rules**.
+2. On a kind of document, tick **Requires Company Seal** when it must always carry the company seal. The
+   seal is then applied whatever the signer ticks, and **Company Seal Ticked** is ticked and cannot be
+   changed.
+3. Otherwise, tick **Name Stamp Ticked** or **Company Seal Ticked** to have that mark ticked already when
+   someone signs this kind of document. The signer can still untick it.
+
+A kind of document with nothing ticked offers both marks unticked. A person who must apply a required
+seal and has not been given it is told so before anything is signed.
 
 #### Messages You May See
 

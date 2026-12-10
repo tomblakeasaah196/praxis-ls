@@ -193,7 +193,7 @@ describe("the QR path stays short, because the path length is printed on paper",
 
   test("the flag has a platform catalogue row, or no tenant can switch it", () => {
     const seed = read(path.join(ROOT, "migrations/seeds/9115_seed_signature_features.sql"));
-    for (const key of ["signatures.portal", "signatures.external", "signatures.qes", "signatures.wet"]) {
+    for (const key of ["signatures.portal", "signatures.external", "signatures.wet"]) {
       expect(seed).toContain(`'${key}'`);
     }
   });

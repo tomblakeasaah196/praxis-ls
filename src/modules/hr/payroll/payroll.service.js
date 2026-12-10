@@ -27,6 +27,7 @@ const { logger } = require("../../../config/logger");
 const payrollRates = require("../../../services/accounting/payroll-rates");
 const journal = require("../../finance/journal_entry/journal_entry.service");
 const executor = require("../../../services/workflow/executor");
+const decisions = require("../../../services/workflow/decisions");
 const onApproved = require("../../../services/workflow/on-approved");
 const { assertNoPendingChain } = require("../../../services/workflow/pending-guard");
 const { emitEvent, audit } = require("../../../shared/events/emit");
@@ -314,6 +315,26 @@ async function setStatus(client, { id, status, actor = {}, viaChain = false, mar
       entityRef: ref(id),
       amountXaf: totals ? Number(totals.net_total) : null,
       actorUserId: actor.user_id || null,
+      // No chain: Approve on the run decides it, on the list meanwhile.
+      fallback: { moduleKey: events.MODULE, label: "Payroll approval" },
+    });
+  }
+  // The Approvals list follows the run. Approving or rejecting closes its
+  // approval (the requester told, unless a chain did that already); an
+  // approved run then waits on its validation, which is a decision too, and
+  // closes when the run is validated or rejected.
+  if (status === "APPROVED" || status === "REJECTED" || status === "VALIDATED" || status === "COMPUTED") {
+    await decisions.settle(client, ref(id), {
+      approved: status === "APPROVED" || status === "VALIDATED",
+      actor,
+      notifyRequester: !viaChain && status !== "VALIDATED",
+    });
+  }
+  if (status === "APPROVED") {
+    const totals = await repo.runWithTotals(client, id);
+    await decisions.open(client, {
+      entityRef: ref(id), moduleKey: events.MODULE, label: "Payroll validation",
+      amountXaf: totals ? Number(totals.net_total) : null,
     });
   }
   await emitEvent(client, { eventTypeKey: events.STATUS_CHANGED, moduleKey: events.MODULE, entityRef: ref(id), actorUserId: actor.user_id || null, payload: { from: before.status, to: status } });

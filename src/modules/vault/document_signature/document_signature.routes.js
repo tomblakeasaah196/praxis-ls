@@ -28,7 +28,6 @@ router.get("/", requirePermission(MODULE, "view"), validator.listQuery, controll
 router.get("/menu", requirePermission(MODULE, "view"), validator.menuQuery, controller.menu);
 router.get("/stats", requirePermission(MODULE, "view"), controller.stats);
 router.get("/reasons", requirePermission(MODULE, "view"), controller.reasons);
-router.get("/presets", requirePermission(MODULE, "view"), controller.presets);
 // The tenant's own verification portal address, for staff to pass on.
 router.get("/portal", requirePermission(MODULE, "view"), controller.portal);
 // After /menu, /stats and /portal: an :id route declared first would swallow them.

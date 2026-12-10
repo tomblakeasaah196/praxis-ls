@@ -55,18 +55,6 @@ const SPEC = {
   // with: secret only. The probe checks it is an age key and shows its public
   // half. The same key is on the ops server and in the owner's Bitwarden.
   "backup.encryption": { probe: probes.backupKey, cfg: (_value, secret) => ({ identity: secret }) },
-  // Certified signatures (SIGNATURE_ENGINEERING_GUIDE §7.2, §7.5). The API
-  // key is the SECRET (a bearer credential — anyone holding it can spend the
-  // account's envelope allowance); the optional base_url is plain config, for
-  // a provider sandbox that moves the API. The probe is GET /me, which also
-  // says WHICH account the key is for — the one thing a wrong key's error
-  // never says.
-  //
-  // The PRICING row (`qes.pricing`: unit_cost, currency, monthly_quota) has
-  // no SPEC entry on purpose — there is no connectivity to test, and a probe
-  // for a number would pass or fail on a guess. It is still settable through
-  // the same console route, which does not consult the SPEC.
-  "qes.signwell": { probe: probes.signwell, cfg: (value, secret) => ({ api_key: secret, base_url: value && value.base_url }) },
   // Microsoft Entra app for mailbox OAuth. Deploy-wide on purpose: ONE
   // multi-tenant registration serves every tenant, so the credential belongs
   // here beside the other infra secrets rather than in each tenant's vault.

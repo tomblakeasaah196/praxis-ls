@@ -24,6 +24,8 @@ vi.mock("@/components/signing/use-signing-proof", () => ({
 }));
 const disown = vi.fn(async (id: string) => ({ signature_id: id }));
 const sealBoard = vi.fn(async () => ({ companies: [], people: [] }));
+const sealRules = vi.fn(async (): Promise<Record<string, Record<string, boolean>>> => ({}));
+const setSealRules = vi.fn(async (_v: unknown) => ({}));
 vi.mock("@/lib/my-signature-api", async () => {
   const real = await vi.importActual<typeof import("@/lib/my-signature-api")>("@/lib/my-signature-api");
   return {
@@ -33,6 +35,8 @@ vi.mock("@/lib/my-signature-api", async () => {
     removeMark: (...a: unknown[]) => removeMark(...a),
     disown: (id: string) => disown(id),
     getSealBoard: () => sealBoard(),
+    getSealRules: () => sealRules(),
+    setSealRules: (v: unknown) => setSealRules(v),
   };
 });
 
@@ -74,6 +78,8 @@ beforeEach(() => {
   disown.mockClear();
   logout.mockClear();
   sealBoard.mockClear();
+  sealRules.mockClear();
+  setSealRules.mockClear();
 });
 
 describe("My Signature", () => {
@@ -100,6 +106,27 @@ describe("My Signature", () => {
     await screen.findByText("197.210.44.12");
     expect(screen.queryByText("Company Seals")).not.toBeInTheDocument();
     expect(sealBoard).not.toHaveBeenCalled();
+    expect(screen.queryByText("Seal Rules")).not.toBeInTheDocument();
+    expect(sealRules).not.toHaveBeenCalled();
+  });
+
+  it("gives an administrator the seal rules the settings page used to hold (SET-02)", async () => {
+    overview.mockResolvedValue({ signature: null, name_stamp: null, seals: [], can_manage_seals: true });
+    sealRules.mockResolvedValueOnce({ PAYSLIP: { require_seal: true } });
+    renderPage();
+    expect(await screen.findByText("Seal Rules")).toBeInTheDocument();
+    // A required seal shows its tick ticked and locked.
+    const payslip = (await screen.findByText("Payslip")).closest("fieldset") as HTMLElement;
+    const locked = within(payslip).getByRole("checkbox", { name: "Company Seal Ticked" });
+    expect(locked).toBeChecked();
+    expect(locked).toBeDisabled();
+    // Ticking one saves the whole rule set, with the other types left alone.
+    const invoice = screen.getByText("Invoice").closest("fieldset") as HTMLElement;
+    await userEvent.click(within(invoice).getByRole("checkbox", { name: "Requires Company Seal" }));
+    await waitFor(() => expect(setSealRules).toHaveBeenCalledWith({
+      PAYSLIP: { require_seal: true },
+      FINAL_INVOICE: { require_seal: true },
+    }));
   });
 
   it("shows Company Seals to an administrator of signature settings", async () => {

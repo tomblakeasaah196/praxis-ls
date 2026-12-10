@@ -21,6 +21,8 @@ const { logger } = require("../../../config/logger");
 const repo = require("./hr_sanction.repo");
 const queryRepo = require("../hr_query/hr_query.repo");
 const events = require("./hr_sanction.events");
+const decisions = require("../../../services/workflow/decisions");
+const { delivery: approvalDelivery } = require("../../../services/workflow/notify-approvals");
 
 const base = makeService({ repo, moduleKey: events.MODULE, entity: "hr_sanction", events });
 const ref = (id) => `hr_sanction:${id}`;
@@ -60,12 +62,16 @@ async function employeeUsers(client, employeeId) {
 
 /** Everyone who can approve: MOD-71 `approve` holders and the CEO role. */
 async function approvers(client) {
+  // Identity data is in the live schema in TEST too (identity-schema.js): the
+  // sandbox copies of these tables are empty, so TEST told nobody.
+  const { identityPrefix } = require("../../../shared/db/identity-schema");
+  const id = await identityPrefix(client);
   const { rows } = await client.query(
     `SELECT DISTINCT u.user_id
-       FROM app_user u
-       JOIN user_role ur ON ur.user_id = u.user_id
-       JOIN role r       ON r.role_id  = ur.role_id
-       LEFT JOIN permission p ON p.role_id = r.role_id AND p.module_key = $1
+       FROM ${id}app_user u
+       JOIN ${id}user_role ur ON ur.user_id = u.user_id
+       JOIN ${id}role r       ON r.role_id  = ur.role_id
+       LEFT JOIN ${id}permission p ON p.role_id = r.role_id AND p.module_key = $1
       WHERE u.status = 'ACTIVE' AND (r.code = 'CEO' OR p.can_approve = true)`,
     [events.MODULE],
   );
@@ -122,6 +128,12 @@ async function create(client, { data, actor }) {
 
     if (waits) {
       await emitEvent(client, { eventTypeKey: events.APPROVAL_REQUESTED, moduleKey: events.MODULE, entityRef: ref(row.hr_sanction_id), actorUserId: actor && actor.user_id });
+      // On the Approvals list and in Awaiting Me until it is decided; the
+      // approvers are told just below, in this module's words.
+      await decisions.open(client, {
+        entityRef: ref(row.hr_sanction_id), moduleKey: events.MODULE, label: "Sanction approval",
+        requestedBy: (actor && actor.user_id) || null, notify: false,
+      });
       const { rows } = await client.query("SELECT full_name FROM employee WHERE employee_id = $1", [row.employee_id]);
       const who = (rows[0] && rows[0].full_name) || "An employee";
       await notify(client, (await approvers(client)).filter((u) => u !== (actor && actor.user_id)), {
@@ -132,6 +144,7 @@ async function create(client, { data, actor }) {
         body: row.reason,
         entityRef: ref(row.hr_sanction_id),
         url: `/hr/discipline?sanction=${row.hr_sanction_id}`,
+        ...approvalDelivery(client, ref(row.hr_sanction_id)),
       }, "the approvers");
     } else {
       await tellEmployee(client, row);
@@ -152,6 +165,8 @@ async function decide(client, { id, approve, note = null, actor }) {
 
     const key = approve ? events.APPROVED : events.REJECTED;
     await emitEvent(client, { eventTypeKey: key, moduleKey: events.MODULE, entityRef: ref(id), actorUserId: actor && actor.user_id });
+    // Off the Approvals list; the issuer is told just below.
+    await decisions.settle(client, ref(id), { approved: approve === true, actor, note, notifyRequester: false });
     await audit(client, { actorUserId: actor && actor.user_id, action: key, moduleKey: events.MODULE, entityRef: ref(id), after: row });
 
     if (approve) await tellEmployee(client, row);
@@ -163,6 +178,7 @@ async function decide(client, { id, approve, note = null, actor }) {
         body: note || row.reason,
         entityRef: ref(id),
         url: `/hr/discipline?sanction=${id}`,
+        ...approvalDelivery(client, ref(id)),
       }, "the issuer");
     }
     return row;

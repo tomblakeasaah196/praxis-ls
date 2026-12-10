@@ -84,7 +84,7 @@ async function getSteps(client, workflowId) {
  * to MOD-67 in the permission check, because a task nobody can action is worse
  * than one gated slightly too broadly.
  */
-function createTask(client, wf, step, { entityRef, amountXaf, assignedUserId = null, assignedRoleId, status = "PENDING", note = null }) {
+function createTask(client, wf, step, { entityRef, amountXaf, assignedUserId = null, assignedRoleId, status = "PENDING", note = null, requestedBy = null }) {
   const row = {
     workflow_id: wf.workflow_id, workflow_step_id: step.workflow_step_id,
     entity_ref: entityRef, amount_xaf: amountXaf ?? null,
@@ -92,6 +92,8 @@ function createTask(client, wf, step, { entityRef, amountXaf, assignedUserId = n
     assigned_user_id: assignedUserId || null,
     status,
     module_key: wf.module_key || null,
+    // Who asked (15190): the person told the outcome, and kept from deciding.
+    requested_by: requestedBy || null,
   };
   if (status !== "PENDING") {
     row.acted_at = new Date().toISOString();
@@ -182,7 +184,7 @@ async function ceoRoleId(client) {
  * line manager step that had to be skipped on the way. Null when the chain has
  * no further step.
  */
-async function openNext(client, wf, steps, afterSeq, { entityRef, amountXaf, excludeUserId = null }) {
+async function openNext(client, wf, steps, afterSeq, { entityRef, amountXaf, excludeUserId = null, requestedBy = null }) {
   const applicable = applicableSteps(steps, amountXaf);
   let cursor = afterSeq;
   for (;;) {
@@ -196,18 +198,19 @@ async function openNext(client, wf, steps, afterSeq, { entityRef, amountXaf, exc
         assignedUserId = mgr.userId;
         assignedRoleId = null;
       } else if (applicable.some((s) => s.step_seq > step.step_seq)) {
-        await createTask(client, wf, step, { entityRef, amountXaf, assignedRoleId: null, status: "SKIPPED", note: mgr.reason });
+        await createTask(client, wf, step, { entityRef, amountXaf, assignedRoleId: null, status: "SKIPPED", note: mgr.reason, requestedBy });
         cursor = step.step_seq;
         continue;
       } else {
         assignedRoleId = await ceoRoleId(client);
       }
     }
-    const task = await createTask(client, wf, step, { entityRef, amountXaf, assignedUserId, assignedRoleId });
+    const task = await createTask(client, wf, step, { entityRef, amountXaf, assignedUserId, assignedRoleId, requestedBy });
     const roleId = assignedRoleId !== undefined ? assignedRoleId : step.role_id;
     // Tell whoever decides it (best-effort; never blocks task creation).
     await require("./notify-approvals").onTaskOpened(client, {
       entityRef, roleId, userId: assignedUserId, amountXaf, excludeUserId,
+      taskId: task && task.approval_task_id ? task.approval_task_id : null,
     });
     return { task, step };
   }
@@ -240,11 +243,34 @@ function warnAutoApproved(eventTypeKey, entityRef, reason) {
   );
 }
 
+async function priorRequester(client, entityRef) {
+  const res = await client.query(
+    "SELECT requested_by FROM approval_task WHERE entity_ref = $1 AND requested_by IS NOT NULL ORDER BY created_at ASC LIMIT 1",
+    [entityRef],
+  );
+  return res && res.rows && res.rows[0] ? res.rows[0].requested_by : null;
+}
+
 /**
  * Open the first approval task for an approvable event. If no active workflow or
  * no applicable step, the record needs no approval → { autoApproved: true }.
  */
-async function start(client, { eventTypeKey, entityRef, amountXaf = null, actorUserId = null }) {
+async function start(client, { eventTypeKey, entityRef, amountXaf = null, actorUserId = null, fallback = null }) {
+  const result = await startChain(client, { eventTypeKey, entityRef, amountXaf, actorUserId });
+  // No chain applies, and the record still waits on a person (it does not
+  // finalise itself on autoApproved): its module's own decision goes on the
+  // Approvals list instead, so it is never waiting where nobody looks (owner,
+  // 10/12/2026). `fallback` names that decision: { moduleKey, action, label }.
+  if (result.autoApproved && fallback && fallback.moduleKey) {
+    const task = await require("./decisions").open(client, {
+      entityRef, amountXaf, requestedBy: actorUserId, ...fallback,
+    });
+    return { ...result, direct: true, task };
+  }
+  return result;
+}
+
+async function startChain(client, { eventTypeKey, entityRef, amountXaf = null, actorUserId = null }) {
   if (!entityRef) throw new AppError("NO_ENTITY_REF", "entityRef is required", 422);
   // Idempotency guard: never open a second chain for an entity that already has
   // a pending task. This lets the universal emit-hook and a module's explicit
@@ -264,7 +290,14 @@ async function start(client, { eventTypeKey, entityRef, amountXaf = null, actorU
     warnAutoApproved(eventTypeKey, entityRef, "no_applicable_step");
     return { autoApproved: true, reason: "no_applicable_step" };
   }
-  const opened = await openNext(client, wf, steps, -Infinity, { entityRef, amountXaf, excludeUserId: actorUserId });
+  // Who asked (15190). A record already through an earlier chain keeps the
+  // requester it had: the next leg of a cash request is opened by the approver
+  // of the last one, who did not ask for it. Otherwise the submitter the caller
+  // names, else the earliest attributed actor on the record.
+  const requestedBy = (await priorRequester(client, entityRef))
+    || actorUserId
+    || (await require("../../modules/notification/notification.repo").requesterFor(client, entityRef));
+  const opened = await openNext(client, wf, steps, -Infinity, { entityRef, amountXaf, excludeUserId: actorUserId, requestedBy });
   if (!opened) {
     warnAutoApproved(eventTypeKey, entityRef, "no_applicable_step");
     return { autoApproved: true, reason: "no_applicable_step" };
@@ -424,6 +457,13 @@ async function act(client, { approvalTaskId, action, actor = {}, note = null, ce
   const status = ACTION_STATUS[action];
   if (!status) throw new AppError("BAD_ACTION", "action must be validate|approve|reject|skip", 422);
 
+  // A decision a module takes on its own screen (decisions.js) is on the list
+  // so nobody misses it, and is decided where its rules and evidence are.
+  const probe = await client.query("SELECT workflow_id FROM approval_task WHERE approval_task_id = $1", [approvalTaskId]);
+  if (probe.rows[0] && !probe.rows[0].workflow_id) {
+    throw new AppError("DECIDE_ON_RECORD", "Open the record to decide this one: it is decided on its own screen.", 422);
+  }
+
   const { rows } = await client.query(
     "SELECT at.*, ws.step_seq, ws.workflow_id, ws.step_kind, ws.approver_kind, " +
       "ws.role_id AS step_role_id, ws.scope_id AS step_scope_id, " +
@@ -473,11 +513,20 @@ async function act(client, { approvalTaskId, action, actor = {}, note = null, ce
   const wf = { workflow_id: task.workflow_id, module_key: task.module_key || null };
   const opened = await openNext(client, wf, steps, task.step_seq, {
     entityRef: task.entity_ref, amountXaf: task.amount_xaf, excludeUserId: actor.user_id || null,
+    requestedBy: task.requested_by || null,
   });
   if (!opened) {
     await notifyApprovals.onOutcome(client, { entityRef: task.entity_ref, approved: true, actorUserId: actor.user_id || null });
     return { completed: true, approved: true, entityRef: task.entity_ref, ceo_override: override === true };
   }
+  // The requester hears each step quietly, in-app (owner, 10/12/2026); the
+  // push is kept for the final decision above.
+  await notifyApprovals.onStep(client, {
+    entityRef: task.entity_ref,
+    actorUserId: actor.user_id || null,
+    nextRoleId: opened.task ? opened.task.assigned_role_id : null,
+    nextUserId: opened.task ? opened.task.assigned_user_id : null,
+  });
   return { advanced: true, task: opened.task, step_seq: opened.step.step_seq, ceo_override: override === true };
 }
 

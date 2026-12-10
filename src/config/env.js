@@ -626,6 +626,9 @@ const Schema = z.object({
   // the same reason: a start time is promised to the minute. 0 disables the
   // sweep, so nobody is reminded and no shift is closed automatically.
   ATTENDANCE_REMINDER_EVERY_MS: z.coerce.number().int().min(0).default(60000),
+  // Approval reminders (15190): 24 hours to the deciders, 48 to the CEO. Every
+  // 15 minutes; 0 disables the sweep and nobody is reminded.
+  APPROVAL_REMINDER_EVERY_MS: z.coerce.number().int().min(0).default(900000),
   // Régie d'avance aging (KB §6.8 step 4): reclassify advances past their
   // policy window from 581 to a receivable on the holder (4211). 06:00 UTC —
   // it POSTS to the ledger, so it runs before the working day starts rather
@@ -674,19 +677,6 @@ const Schema = z.object({
    * cron here.
    */
   SIGNATURE_REMINDER_CRON: z.string().default("20 * * * *"),
-  /*
-   * QES poll backstop (SIGNATURE_ENGINEERING_GUIDE §7.4 step 6). Every
-   * thirty minutes, asking the provider where each tenant's open envelopes
-   * are. The interval is the worst-case lateness of a completion whose
-   * webhook was lost. Empty disables it — which means a lost webhook stalls
-   * a chain until a human looks, so the worker warns when it is.
-   */
-  QES_POLL_CRON: z.string().default("*/30 * * * *"),
-  // QES quota watch (§7.5): daily at 06:00 UTC, counting the fleet's issued
-  // envelopes against the platform's monthly allowance. Wall-clock cron for
-  // the reason the FX sync uses one — the monthly allowance is a calendar
-  // fact, and an interval-based repeat drifts off it after every restart.
-  QES_QUOTA_CRON: z.string().default("0 6 * * *"),
   /*
    * Sandbox auto-wipe (G3, PRD §5.5): daily tick that enqueues a rebuild per
    * tenant honouring each tenant's sandbox_wipe_days.

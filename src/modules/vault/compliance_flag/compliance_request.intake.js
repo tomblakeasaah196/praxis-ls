@@ -21,6 +21,7 @@ const repo = require("./compliance_request.repo");
 const mail = require("./compliance_request.mail");
 const events = require("./compliance_flag.events");
 const { emitEvent } = require("../../../shared/events/emit");
+const decisions = require("../../../services/workflow/decisions");
 
 /**
  * @param {object} client the sync's connection
@@ -45,7 +46,15 @@ async function onInbound(client, { messageId, threadId = null, inReplyTo = null,
       from_address: from,
       suggested_document_type_id: mail.suggestType(a.filename, types),
     });
-    if (row) received += 1;
+    if (!row) continue;
+    received += 1;
+    // On the Approvals list until approved or sent back on the card. The
+    // person who asked is told just below, once for the whole reply.
+    await decisions.open(client, {
+      entityRef: `compliance_received:${row.received_id}`, moduleKey: events.MODULE, action: "edit",
+      label: "Received compliance document", requestedBy: req.requested_by || null,
+      assignedUserId: req.requested_by || null, notify: false, url: "/vault/compliance-flags",
+    });
   }
   await repo.markAnswered(client, req.request_id);
   await repo.bindThread(client, threadId, req.entity_ref);

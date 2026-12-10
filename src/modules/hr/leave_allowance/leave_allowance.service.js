@@ -47,6 +47,7 @@ const employeeService = require("../../master/employees/employees.service");
 const { assertNoPendingChain } = require("../../../services/workflow/pending-guard");
 const { makerCheck } = require("../../../services/workflow/maker-checker");
 const { tellHr, tellCancelled } = require("./leave-request-notify");
+const decisions = require("../../../services/workflow/decisions");
 
 const base = makeService({ repo, moduleKey: events.MODULE, entity: "leave_allowance", events });
 
@@ -311,6 +312,14 @@ module.exports = {
     });
     // B-07: HR hears at once, by name and dates, including the HR people the
     // approval chain does not name (leave-request-notify.js).
+    // On the Approvals list and in Awaiting Me even with no chain bound to leave:
+    // HR's direct decision is still a decision somebody is waiting on. A chain
+    // that opened its own task keeps it (open() finds it). HR is told by tellHr.
+    await decisions.open(client, {
+      entityRef: ref(row.leave_request_id), moduleKey: events.MODULE,
+      label: row.kind === "mission" ? "Mission request" : row.kind === "salary_advance" ? "Salary advance request" : "Leave request",
+      requestedBy: actor.user_id || null, notify: false,
+    });
     await tellHr(client, { row, typeName: type.name, actor });
     return row;
   },
@@ -371,6 +380,9 @@ module.exports = {
       decided_at: new Date().toISOString(),
     });
     await emitEvent(client, { eventTypeKey: events.DECIDED, moduleKey: events.MODULE, entityRef: ref(id), actorUserId: actor.user_id });
+    // Off the list; the employee (and whoever filed it) told, unless the chain
+    // that decided it has told them already.
+    await decisions.settle(client, ref(id), { approved: status === "APPROVED", actor, notifyRequester: !viaChain });
     await audit(client, { actorUserId: actor.user_id, action: events.DECIDED, moduleKey: events.MODULE, entityRef: ref(id), before, after: row });
     return row;
   },

@@ -40,6 +40,7 @@ const journalEntry = require("../../finance/journal_entry/journal_entry.service"
 const crypto = require("crypto");
 
 const MODULE = events.MODULE;
+const decisions = require("../../../services/workflow/decisions");
 const ref = (id) => "dossier_reconciliation:" + id;
 
 /* ═══════════════════ Unaccounted spend (guide §8.1) ══════════════════════ */
@@ -537,6 +538,13 @@ async function submit(client, { dossierId, note = null, actor = {}, ip = null })
     eventTypeKey: events.SUBMITTED, moduleKey: MODULE,
     entityRef: ref(header.reconciliation_id), actorUserId: actor.user_id || null,
   });
+  // Waiting on Finance to settle it: on the Approvals list and in Awaiting Me
+  // for whoever may settle (MOD-76 validate), and they are told.
+  await decisions.open(client, {
+    entityRef: ref(header.reconciliation_id), moduleKey: MODULE, action: "validate",
+    label: "Budget reconciliation", requestedBy: actor.user_id || null,
+    url: `/costing/reconciliation?dossier=${dossierId}`,
+  });
   await audit(client, {
     actorUserId: actor.user_id || null, action: events.SUBMITTED, moduleKey: MODULE,
     entityRef: ref(header.reconciliation_id),
@@ -563,6 +571,7 @@ async function reject(client, { dossierId, reason, actor = {}, ip = null }) {
     eventTypeKey: events.REJECTED, moduleKey: MODULE,
     entityRef: ref(header.reconciliation_id), actorUserId: actor.user_id || null,
   });
+  await decisions.settle(client, ref(header.reconciliation_id), { approved: false, actor, note: text });
   await audit(client, {
     actorUserId: actor.user_id || null, action: events.REJECTED, moduleKey: MODULE,
     entityRef: ref(header.reconciliation_id), before: { status: header.status }, after: { status: out.status, reason: text }, ip,
@@ -933,6 +942,7 @@ async function settle(client, { dossierId, returned = {}, actor = {}, ip = null 
     // sees everything). The onEvent fan-out in shared/notifications/notify-events.js
     // targets MOD-76 view holders; the MD, as the person to whom Finance
     // reports, is among them by virtue of their grant.
+    await decisions.settle(client, ref(header.reconciliation_id), { approved: true, actor });
     await emitEvent(client, {
       eventTypeKey: events.SETTLED, moduleKey: MODULE,
       entityRef: ref(header.reconciliation_id), actorUserId: actor.user_id || null,

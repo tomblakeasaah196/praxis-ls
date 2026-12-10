@@ -4,26 +4,26 @@
  *
  * ── The funnel ─────────────────────────────────────────────────────────────
  *
- *   1. DOC-TYPE CEILING    document_vault.types.js — { signable, allowsWet,
- *                          allowsQes }. Code, not tenant-editable. A payslip is
- *                          never wet-signed; a delivery note never needs QES.
+ *   1. DOC-TYPE CEILING    document_vault.types.js — { signable, allowsWet }.
+ *                          Code, not tenant-editable. A payslip is never
+ *                          wet-signed.
  *          ↓
  *   2. TENANT MENU         setting signature_policy.<DOC_TYPE>
  *                          { allowed: [...], default: "STAMP" }
  *          ↓
- *   3. SENDER, AT DISPATCH two booleans, not a menu:
- *                          requireCertified → collapse to CERTIFIED alone
+ *   3. SENDER, AT DISPATCH one boolean, not a menu:
  *                          allowPaper       → keep or drop PRINT_SIGN
  *          ↓
  *   4. SIGNER CHOICE       the cards the signing page renders.
  *
- * ── Why the sender gets booleans and not a preset list ─────────────────────
+ * ── Why the sender gets a boolean and not a preset list ────────────────────
  * Every digital card is AES_OTP: STAMP and DRAWN differ in appearance, never in
  * legal weight. A sender picking between them is choosing a LOOK on the
  * signer's behalf — which is precisely the choice the signer was meant to make.
- * The only sender decisions that change the EVIDENCE are whether third-party
- * certification is required and whether paper is acceptable. So the control is
- * two checkboxes, and the multi-select with its subset validation is gone.
+ * The only sender decision that changes the EVIDENCE is whether paper is
+ * acceptable. So the control is one checkbox, and the multi-select with its
+ * subset validation is gone. (Certified signing through a third-party provider
+ * was removed in SET-02 of the Configure review, 10/12/2026: never used.)
  *
  * ⚠ resolveMenu MUST run server-side on every render of the signing page. A
  *   menu resolved once at dispatch and trusted thereafter would keep offering a
@@ -41,13 +41,11 @@ const { getSetting } = require("../../shared/config/settings");
  * undefined the code expects. Same class as the canonical.js BUILDERS finding.
  */
 const CARD_FLAG = Object.assign(Object.create(null), {
-  CERTIFIED: "signatures.qes",
   PRINT_SIGN: "signatures.wet",
 });
 
 /** Cards a tenant may never enable for a doc type whose ceiling forbids them. */
 const CEILING_CARD = Object.assign(Object.create(null), {
-  CERTIFIED: "allowsQes",
   PRINT_SIGN: "allowsWet",
 });
 
@@ -118,7 +116,6 @@ const ASSURANCE_WORDS = new Map(Object.entries({
   AES_OTP: { fr: "Confirmé par un code envoyé à votre e-mail", en: "Confirmed by a code sent to your email" },
   AES_PASSKEY: { fr: "Confirmé par votre empreinte ou votre visage", en: "Confirmed with your fingerprint or face" },
   AES_PASSWORD: { fr: "Confirmé par votre mot de passe", en: "Confirmed with your password" },
-  QES: { fr: "Identité vérifiée par un prestataire indépendant", en: "Identity checked by an independent provider" },
   WET: { fr: "Signé à la main, puis rapproché de ce dossier", en: "Signed by hand, then matched back to this record" },
 }));
 
@@ -138,8 +135,7 @@ const ASSURANCE_WORDS = new Map(Object.entries({
 const BLOCKED_WORDS = new Map(Object.entries({
   NOT_AVAILABLE_FOR_DOC_TYPE: { fr: "Indisponible pour ce type de document", en: "Not available for this kind of document" },
   FEATURE_OFF: { fr: "Pas encore activé pour cet espace de travail", en: "Not switched on for this workspace yet" },
-  NOT_ENABLED_BY_TENANT: { fr: "Désactivé dans Paramètres → Signatures", en: "Turned off at Settings → Signatures" },
-  CERTIFIED_REQUIRED: { fr: "L'expéditeur exige une signature certifiée", en: "The sender required a certified signature" },
+  NOT_ENABLED_BY_TENANT: { fr: "Non proposé pour ce type de document", en: "Not offered for this kind of document" },
   PAPER_NOT_ALLOWED: { fr: "L'expéditeur n'a pas autorisé la signature sur papier", en: "The sender did not allow signing on paper" },
   NOT_IN_MENU: { fr: "Indisponible pour ce document", en: "Not available for this document" },
 }));
@@ -156,7 +152,7 @@ function assuranceWords(level, language) {
   return language === "en" ? pair.en : pair.fr;
 }
 
-async function resolveMenu(client, { docType, requireCertified = false, allowPaper = true, language = "fr" } = {}) {
+async function resolveMenu(client, { docType, allowPaper = true, language = "fr" } = {}) {
   // Required lazily: document_vault.types requires utils/errors, and a top-level
   // cycle through this module would leave AppError undefined at load time.
   const { signaturePolicyFor } = require("../../modules/vault/document_vault/document_vault.types");
@@ -203,10 +199,6 @@ async function resolveMenu(client, { docType, requireCertified = false, allowPap
       block(p, "NOT_ENABLED_BY_TENANT");
       continue;
     }
-    if (requireCertified && p.preset_code !== "CERTIFIED") {
-      block(p, "CERTIFIED_REQUIRED");
-      continue;
-    }
     if (!allowPaper && p.preset_code === "PRINT_SIGN") {
       block(p, "PAPER_NOT_ALLOWED");
       continue;
@@ -236,23 +228,14 @@ async function resolveMenu(client, { docType, requireCertified = false, allowPap
     });
   }
 
-  // requireCertified with no certified card left is a configuration error the
-  // sender must see AT DISPATCH — not a signing link the counterparty opens to
-  // find nothing they can do.
-  if (requireCertified && !cards.length) {
-    throw new AppError(
-      "CERTIFIED_NOT_AVAILABLE",
-      `Certified signature was required for '${docType}' but is not available: ${blocked.filter((b) => b.preset_code === "CERTIFIED").map((b) => b.reason).join(", ") || "not enabled"}.`,
-      422,
-      { doc_type: docType, blocked },
-    );
-  }
+  // An empty menu is a configuration error the sender must see AT DISPATCH —
+  // not a signing link the counterparty opens to find nothing they can do.
   if (!cards.length) {
     throw new AppError(
       "EMPTY_SIGNATURE_MENU",
-      `No signature method is available for '${docType}'. Enable at least one at Settings → Signatures.`,
+      `No signature method is available for '${docType}'.`,
       422,
-      { doc_type: docType, blocked, settings_route: "/settings/signatures" },
+      { doc_type: docType, blocked },
     );
   }
 

@@ -50,6 +50,29 @@ module.exports = async function notificationDeliver(job) {
   if (!recipients || !recipients.length) return { pushed: 0, emailed: 0, recipients: 0 };
   if (!notification || !notification.title) throw new Error("notification-deliver job needs a notification with a title");
 
-  return registry.withTenantConnection(tenantMeta, env, (c) =>
-    notifications.deliverOutbound(c, { recipients, notification }));
+  return registry.withTenantConnection(tenantMeta, env, async (c) => {
+    if (notification.confirmNotificationId && !(await committed(c, notification.confirmNotificationId))) {
+      // Not visible yet: the producer's transaction is still open, or it rolled
+      // back. Retry while attempts remain (BullMQ's backoff gives a slow commit
+      // over a minute); on the last one, conclude it rolled back and send
+      // nothing, because what the push announces never happened.
+      const attempts = (job.opts && job.opts.attempts) || 1;
+      if ((job.attemptsMade || 0) + 1 < attempts) {
+        throw new Error("notification not committed yet; retrying");
+      }
+      return { pushed: 0, emailed: 0, recipients: 0, skipped: "not committed" };
+    }
+    return notifications.deliverOutbound(c, { recipients, notification });
+  });
 };
+
+/**
+ * Is the in-app row this delivery announces saved? It is written in the same
+ * transaction as the change, so seeing it means the change committed too.
+ */
+async function committed(client, notificationId) {
+  const { rows } = await client.query("SELECT 1 FROM notification WHERE notification_id = $1", [notificationId]);
+  return rows.length > 0;
+}
+
+module.exports.committed = committed;

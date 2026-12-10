@@ -512,10 +512,6 @@ const BusinessPoliciesPage = lazyNamed(
   () => import("@/features/settings/business-policies"),
   "BusinessPoliciesPage",
 );
-const SignaturesSettingsPage = lazyNamed(
-  () => import("@/features/settings/signatures-page"),
-  "SignaturesSettingsPage",
-);
 
 /**
  * Fallback for the routes that render OUTSIDE the shell (reset-password, the
@@ -1040,9 +1036,12 @@ export function App() {
                 path="settings/business-setup"
                 element={<Navigate to="/master/corporate-entities" replace />}
               />
+              {/* Document Signatures left Settings with Certified Signing
+                  (SET-02, 10/12/2026): the seal rules moved to My Signature,
+                  and old links land there with their query string. */}
               <Route
-                path="settings/signatures"
-                element={<SignaturesSettingsPage />}
+                path="settings/signatures/*"
+                element={<KeepQueryRedirect to="/workspace/my-signature" />}
               />
               <Route path="settings/login" element={<LoginEditor />} />
               <Route path="settings/pwa" element={<PwaPage />} />

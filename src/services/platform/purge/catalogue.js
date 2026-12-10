@@ -1,7 +1,11 @@
 /**
  * What the tenant schema itself says about how rows hang together: every
  * single-column foreign key, every primary key, and which tables are
- * append-only. Read once per purge from pg_catalog, never from a hand list.
+ * append-only.
+ *
+ * A primary key of several columns (a portal chat read marker is keyed by
+ * client, user and thread) is a list of columns, and a row's id is then the
+ * list of its values: `idOf`, `keyPart` and `whereKey` handle both shapes. Read once per purge from pg_catalog, never from a hand list.
  *
  * Scoped to the session's current schema (`live` for a purge), because one
  * tenant database holds both `live` and `sandbox` and pg_constraint is
@@ -27,12 +31,14 @@ async function load(c) {
       ORDER BY ct.relname, ca.attname`,
   );
   const pks = await c.query(
-    `SELECT t.relname AS table_name, a.attname AS pk
+    `SELECT t.relname AS table_name, array_agg(a.attname::text ORDER BY k.ord) AS cols
        FROM pg_index i
        JOIN pg_class t ON t.oid = i.indrelid
-       JOIN pg_attribute a ON a.attrelid = i.indrelid AND a.attnum = i.indkey[0]
-      WHERE i.indisprimary AND array_length(i.indkey::int2[], 1) = 1
-        AND t.relnamespace = to_regnamespace(current_schema())`,
+       CROSS JOIN LATERAL unnest(i.indkey::int2[]) WITH ORDINALITY AS k(attnum, ord)
+       JOIN pg_attribute a ON a.attrelid = i.indrelid AND a.attnum = k.attnum
+      WHERE i.indisprimary
+        AND t.relnamespace = to_regnamespace(current_schema())
+      GROUP BY t.relname`,
   );
   const appendOnly = await c.query(
     `SELECT DISTINCT t.relname AS table_name
@@ -49,7 +55,7 @@ async function load(c) {
     if (!byParent.has(fk.parent_table)) byParent.set(fk.parent_table, []);
     byParent.get(fk.parent_table).push(fk);
   }
-  const pk = new Map(pks.rows.map((r) => [r.table_name, r.pk]));
+  const pk = new Map(pks.rows.map((r) => [r.table_name, r.cols.length === 1 ? r.cols[0] : r.cols]));
   return {
     referencing: (table) => byParent.get(table) || [],
     pkOf: (table) => pk.get(table) || null,
@@ -72,4 +78,21 @@ function ident(name) {
   return `"${name}"`;
 }
 
-module.exports = { load, fromArrays, ident };
+/** A row's id under its primary key: one value, or the list of a composite key's values. */
+function idOf(pk, row) {
+  return Array.isArray(pk) ? pk.map((col) => row[col]) : row[pk];
+}
+
+/** The id as it appears in a node's key ("client_message_cursor:<client>|<user>|<thread>"). */
+function keyPart(id) {
+  if (!Array.isArray(id)) return id;
+  return id.map((v) => (v instanceof Date ? v.toISOString() : String(v))).join("|");
+}
+
+/** `WHERE` text and parameters that pick exactly this row, from parameter `$start`. */
+function whereKey(pk, id, start = 1) {
+  if (!Array.isArray(pk)) return { sql: `${ident(pk)} = $${start}`, params: [id] };
+  return { sql: pk.map((col, i) => `${ident(col)} = $${start + i}`).join(" AND "), params: id };
+}
+
+module.exports = { load, fromArrays, ident, idOf, keyPart, whereKey };

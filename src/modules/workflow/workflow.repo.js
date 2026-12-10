@@ -10,6 +10,9 @@
  */
 "use strict";
 
+/** The most open approvals the queue returns in one read: every one, in practice. */
+const PENDING_QUEUE_MAX = 2000;
+
 const { insertOne, updateOne, getById, page } = require("../../shared/db/query-helpers");
 
 /** The columns a step is written with; approver_kind decides who answers it. */
@@ -290,17 +293,26 @@ module.exports = {
   async listApprovals(client, q = {}, viewer = null) {
     const { identityPrefix } = require("../../shared/db/identity-schema");
     const idp = await identityPrefix(client);
-    const { limit, offset } = page(q);
+    // The PENDING queue is every approval waiting, never the first page of it
+    // (owner, 10/12/2026: "Every approval must appear on the approval list").
+    // The shared page() caps at 200 for history views; a queue of open
+    // decisions is bounded by the work itself, so it takes up to 2000.
+    const paged = page(q);
+    const pending = String(q.status || "").toUpperCase() === "PENDING";
+    const limit = pending && !q.limit ? PENDING_QUEUE_MAX : paged.limit;
+    const offset = paged.offset;
     const params = [limit, offset];
     const wh = [];
     if (q.status) {
       params.push(q.status);
       wh.push(`at.status = $${params.length}`);
     }
+    let me = null;
     if (viewer && viewer.isCeo !== true && viewer.userId) {
       // A step for one named person (a line manager) is theirs alone (WF-01).
       params.push(viewer.userId);
-      wh.push(`(at.assigned_user_id IS NULL OR at.assigned_user_id = $${params.length}::uuid)`);
+      me = params.length;
+      wh.push(`(at.assigned_user_id IS NULL OR at.assigned_user_id = $${me}::uuid)`);
     }
     if (viewer && viewer.isCeo !== true) {
       const roleIds = Array.isArray(viewer.roleIds) ? viewer.roleIds : [];
@@ -309,7 +321,19 @@ module.exports = {
 
       const moduleKeys = Array.isArray(viewer.moduleKeys) ? viewer.moduleKeys : [];
       params.push(moduleKeys);
-      wh.push(`(at.module_key IS NULL OR at.module_key = ANY($${params.length}::citext[]))`);
+      const mk = params.length;
+      // A decision taken with another grant (decide_action, decisions.js) is
+      // shown to holders of that grant: "<module>:<action>".
+      const grants = Array.isArray(viewer.grants) ? viewer.grants : [];
+      params.push(grants);
+      // ...and one given to the viewer by name is theirs whatever their grants,
+      // exactly as Awaiting Me has it: the two lists are the same work.
+      const mine = me ? `at.assigned_user_id = $${me}::uuid OR ` : "";
+      wh.push(
+        `(${mine}at.module_key IS NULL
+          OR (at.decide_action IS NULL AND at.module_key = ANY($${mk}::citext[]))
+          OR (at.decide_action IS NOT NULL AND (at.module_key::text || ':' || at.decide_action) = ANY($${params.length}::text[])))`,
+      );
     }
     const where = wh.length ? `WHERE ${wh.join(" AND ")}` : "";
     // Decorate for a human-readable inbox: the workflow name, the current stage,
@@ -317,7 +341,8 @@ module.exports = {
     // "prefix:uuid". Other entity types fall back to a humanised ref client-side.
     const { rows } = await client.query(
       `SELECT at.*,
-              w.name        AS workflow_name,
+              COALESCE(w.name, at.decision_label) AS workflow_name,
+              (at.workflow_id IS NULL) AS decided_on_record,
               ws.step_kind  AS step_kind,
               ws.step_seq   AS step_seq,
               ws.approver_kind AS approver_kind,
@@ -334,9 +359,12 @@ module.exports = {
          LEFT JOIN leave_request lr ON at.entity_ref = 'leave_allowance:' || lr.leave_request_id::text
          LEFT JOIN employee      e  ON e.employee_id = lr.employee_id
          LEFT JOIN LATERAL (
-              SELECT el.actor_user_id FROM event_log el
-               WHERE el.entity_ref = at.entity_ref AND el.actor_user_id IS NOT NULL
-               ORDER BY el.created_at ASC LIMIT 1) rq ON true
+              -- Who asked: the approval says (15190); older ones fall back to
+              -- the earliest attributed actor, as requesterFor does.
+              SELECT COALESCE(at.requested_by, (
+                SELECT el.actor_user_id FROM event_log el
+                 WHERE el.entity_ref = at.entity_ref AND el.actor_user_id IS NOT NULL
+                 ORDER BY el.created_at ASC LIMIT 1)) AS actor_user_id) rq ON true
          LEFT JOIN ${idp}app_user ru ON ru.user_id = rq.actor_user_id
          LEFT JOIN ${idp}app_user au ON au.user_id = at.assigned_user_id
          ${where}

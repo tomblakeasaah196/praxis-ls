@@ -45,6 +45,8 @@ const completeBody = z
      * canvas into every read of the signature.
      */
     mark_image_b64: z.string().max(200_000).regex(/^data:image\/(png|jpeg);base64,/).optional(),
+    // The pad, or an uploaded picture, which is cleaned before storing (SET-02).
+    mark_source: z.enum(["DRAWN", "UPLOADED"]).optional(),
     lang: z.enum(["fr", "en"]).optional(),
   })
   .strict();

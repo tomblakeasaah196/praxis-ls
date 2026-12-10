@@ -125,21 +125,6 @@ const PROCESSORS = [
    */
   { name: "signature-reminder", concurrency: 1, handler: require("./handlers/signature-reminder") },
   { name: "signature-reminder-scheduler", concurrency: 1, handler: require("./handlers/signature-reminder-scheduler") },
-  /*
-   * Certified-signature backstop (SIGNATURE_ENGINEERING_GUIDE §7.4 step 6).
-   * The webhook is the fast path; this is the one that exists because
-   * webhooks get lost. Concurrency 1 per queue: the poll settles chains
-   * (writes signatures, emails the next party), and two passes over one
-   * tenant's envelopes would race the guarded transitions for nothing —
-   * the claim arbiter makes it safe, but safe-and-serial is cheaper than
-   * safe-and-contended.
-   */
-  { name: "qes-poll", concurrency: 1, handler: require("./handlers/qes-poll") },
-  { name: "qes-poll-scheduler", concurrency: 1, handler: require("./handlers/qes-poll-scheduler") },
-  // The quota watch (§7.5): one sweep, one number, daily. Concurrency 1 —
-  // a second concurrent sweep would count the fleet twice and could emit
-  // the threshold alert in the same minute.
-  { name: "qes-quota", concurrency: 1, handler: require("./handlers/qes-quota") },
   // Wet-signature decode (SIGNATURE_ENGINEERING_GUIDE §8.4): the barcode is
   // the expensive half of the ingest, so one attachment per job and
   // concurrency 1 — a decode burst is a CPU burst on the worker host.
@@ -214,6 +199,8 @@ const PROCESSORS = [
   // quiet, but it would still read everything first.
   { name: "attendance-reminder", concurrency: 1, handler: require("./handlers/attendance-reminder") },
   { name: "attendance-reminder-scheduler", concurrency: 1, handler: require("./handlers/attendance-reminder-scheduler") },
+  { name: "approval-reminder", concurrency: 1, handler: require("./handlers/approval-reminder") },
+  { name: "approval-reminder-scheduler", concurrency: 1, handler: require("./handlers/approval-reminder-scheduler") },
   // Contract term + probation warnings (MOD-12, 0700). concurrency 1: two
   // passes over one tenant would each emit the warning before the other's
   // event landed to suppress it, and the point of the dedupe is that a manager
@@ -827,6 +814,21 @@ async function scheduleRecurring() {
     logger.info({ every: clockReminderEvery }, "clock reminder scheduler registered");
   }
 
+  // Approval reminders (15190): 24 hours to whoever can decide, 48 hours to the
+  // CEO, each once per approval. An interval, so the promise holds to within a
+  // quarter of an hour whatever time the approval opened.
+  const approvalReminderEvery = config.APPROVAL_REMINDER_EVERY_MS;
+  if (!approvalReminderEvery) {
+    logger.info("approval reminder sweep disabled (APPROVAL_REMINDER_EVERY_MS=0)");
+  } else {
+    await enqueue("approval-reminder-scheduler", "tick", {}, {
+      repeat: { every: approvalReminderEvery },
+      removeOnComplete: true,
+      removeOnFail: 50,
+    });
+    logger.info({ every: approvalReminderEvery }, "approval reminder scheduler registered");
+  }
+
   // Contract term + probation warnings (MOD-12, 0700). 07:00 local — these are
   // for a person to act on, so they should be waiting when the working day
   // starts rather than arriving overnight among the machine noise.
@@ -983,40 +985,16 @@ async function scheduleRecurring() {
     logger.info({ pattern: signatureCron }, "signature reminder scheduler registered");
   }
 
-  /*
-   * QES poll backstop (SIGNATURE_ENGINEERING_GUIDE §7.4 step 6) — every
-   * thirty minutes. The interval is the worst-case lateness of a completion
-   * whose webhook was lost: a counterparty who signs on the provider's
-   * platform settles here within half an hour even if the webhook never
-   * arrives.
-   */
-  const qesPollCron = config.QES_POLL_CRON;
-  if (!qesPollCron) {
-    logger.warn("QES poll backstop disabled (QES_POLL_CRON empty) — lost webhooks will stall chains");
-  } else {
-    await enqueue("qes-poll-scheduler", "tick", {}, {
-      repeat: { pattern: qesPollCron, tz: "UTC" },
-      removeOnComplete: true,
-      removeOnFail: 50,
-    });
-    logger.info({ pattern: qesPollCron }, "qes poll backstop registered");
-  }
-
-  // QES quota watch (§7.5) — daily at 06:00 UTC. Wall-clock cron for the
-  // same reason as the FX sync: "the 1st of the month at 06:00" is a
-  // calendar promise about the monthly allowance, and an interval-based
-  // repeat would drift off it after every restart. The sweep counts the
-  // CURRENT calendar month, so a missed day is recovered by the next one.
-  const qesQuotaCron = config.QES_QUOTA_CRON;
-  if (!qesQuotaCron) {
-    logger.info("qes quota watch disabled (QES_QUOTA_CRON empty)");
-  } else {
-    await enqueue("qes-quota", "sweep", {}, {
-      repeat: { pattern: qesQuotaCron, tz: "UTC" },
-      removeOnComplete: true,
-      removeOnFail: 50,
-    });
-    logger.info({ pattern: qesQuotaCron }, "qes quota watch registered");
+  // Certified signing (QES) left the product with its provider (SET-02,
+  // Configure review, 10/12/2026). BullMQ keeps a repeatable registered until
+  // it is removed, and no worker takes these queues any more, so the poll and
+  // quota ticks an earlier release left in Redis are removed here.
+  for (const name of ["qes-poll-scheduler", "qes-quota"]) {
+    const retired = require("./queue-producer").getQueue(name);
+    for (const r of await retired.getRepeatableJobs()) {
+      await retired.removeRepeatableByKey(r.key);
+      logger.info({ key: r.key, queue: name }, "retired certified signing schedule removed");
+    }
   }
 
   // Sandbox auto-wipe (G3, PRD §5.5). Daily at 03:30 UTC — outside every

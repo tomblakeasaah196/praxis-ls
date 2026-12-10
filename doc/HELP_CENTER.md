@@ -968,3 +968,8 @@ And while building PR 1, found and not fixed there (each belongs to another PR o
   which showed that `guide:shots` never grounded Brice's HR record: only the ws2 video's prepare did, so
   his balance read "0 taken" and ws-my-hr-leave could not be taken. The prepare now calls
   `ensureMyHrData` (pinned in `tests/unit/video-tooling.test.js`).
+- 10/12/2026 · JBS Praxis with the approvals chat · Every approval on the list: Awaiting Me now lists the
+  requests decided on their own screen (a salary advance, a held punch, a client's payment proof) and
+  opens them there, and the chapter says who is told and when (at once, a reminder after a day, the CEO
+  after two). Getting Started's Notifications says an approval reaches the phone, or email without one.
+  The My Workspace pictures were retaken; none changed beyond a pixel.

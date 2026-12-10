@@ -197,7 +197,6 @@
     "client/src/features/settings/pwa-page.tsx": 8,
     "client/src/features/settings/rail-card.tsx": 1,
     "client/src/features/settings/scheduled-reports.tsx": 2,
-    "client/src/features/settings/signatures-page.tsx": 3,
     "client/src/features/settings/tax-brackets-editor.tsx": 4,
     "client/src/features/settings/tax-jurisdictions.tsx": 10,
     "client/src/features/settings/tower-card.tsx": 1,
