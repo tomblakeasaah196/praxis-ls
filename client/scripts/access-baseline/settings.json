@@ -1,11 +1,7 @@
 {
   "src/features/settings/bank-accounts.tsx": 2,
-  "src/features/settings/business-policies.tsx": 2,
-  "src/features/settings/custom-fields.tsx": 2,
   "src/features/settings/device-ring-card.tsx": 1,
   "src/features/settings/document-templates.tsx": 2,
-  "src/features/settings/payment-gateways.tsx": 2,
-  "src/features/settings/scheduled-reports.tsx": 2,
   "src/features/settings/tax-jurisdictions.tsx": 1,
   "src/features/settings/website-about-sections.tsx": 1,
   "src/features/settings/website-about.tsx": 4,

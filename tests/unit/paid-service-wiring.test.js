@@ -60,7 +60,7 @@ describe("a job that meets a paused service", () => {
 
   test("fails as before when it is not safe to repeat (deferRedo refuses it)", async () => {
     jest.spyOn(health, "deferRedo").mockResolvedValue(false);
-    await expect(run("email", { to: "x" })).rejects.toMatchObject({ code: "SERVICE_PAUSED" });
+    await expect(run("pdf", { to: "x" })).rejects.toMatchObject({ code: "SERVICE_PAUSED" });
   });
 });
 

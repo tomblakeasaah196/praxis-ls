@@ -658,14 +658,6 @@ const Schema = z.object({
    * generator for one entity on demand.
    */
   TAX_OBLIGATION_CRON: z.string().default("0 5 * * *"),
-  // Scheduled reports (1.3): the tick that fans `scheduled-report` out per live
-  // tenant. HOURLY, at five past — `next_run_at` is a timestamp and the due
-  // query asks `next_run_at <= now()`, so this interval is the resolution of
-  // the whole feature: tick daily and every cadence becomes "whenever the cron
-  // happened to fire". Five past the hour keeps it clear of the pile of jobs
-  // every other scheduler puts on the hour. Empty disables it;
-  // POST /reports/scheduled/run-due still runs a tenant's due reports on demand.
-  SCHEDULED_REPORT_CRON: z.string().default("5 * * * *"),
   /*
    * Signing reminders (SIGNATURE_ENGINEERING_GUIDE §6.8). Hourly at :20 —
    * clear of the report tick at :05, because both fan out one job per tenant

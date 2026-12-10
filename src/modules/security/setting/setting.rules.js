@@ -11,16 +11,14 @@ const KNOWN_SECTIONS = [
   "appearance", "legal", "finance", "comms", "email", "fx", "workflow",
   "numbering", "commercial", "procurement", "security", "ai", "hr", "sales",
   // Pixie-parity gap-fixes hosted in the generic setting store:
-  "document_template", "custom_field", "integration_secret", "email_signature",
+  "document_template", "integration_secret", "email_signature",
   // Settings › Website › Messages: the inbox, the sender mailbox, the bot check.
   "website_messages",
 ];
 
-// document_template.status vocabulary and custom_field.field_type vocabulary —
-// enforced so a consuming module can trust the shape it reads back (see
+// document_template.status vocabulary, enforced so a consuming module can trust the shape it reads back (see
 // doc/GAP_FIXES_PLAN.md §1.1 / §2.2 and the "settings must be enforced" rule).
 const TEMPLATE_STATUS = ["draft", "published", "archived"];
-const FIELD_TYPES = ["text", "number", "boolean", "date", "select", "multiselect"];
 
 function assertValue(section, key, value) {
   /* hr.timezone is one of the few scalar settings the hub accepts, and its
@@ -49,12 +47,10 @@ function assertValue(section, key, value) {
 
   if (value === null || typeof value !== "object" || Array.isArray(value)) {
     // arrays are allowed for a few list-style settings (e.g. dunning policy)
-    // and for custom_field, whose value is an array of field definitions.
     const listOk = ["finance", "commercial"].includes(section)
-      || section === "custom_field"
       || key.endsWith("_policy") || key.endsWith("_tiers");
     if (!(Array.isArray(value) && listOk)) {
-      throw new AppError("BAD_VALUE", "a setting value must be a JSON object (or a list for policy/tier/custom_field settings)", 422);
+      throw new AppError("BAD_VALUE", "a setting value must be a JSON object (or a list for policy/tier settings)", 422);
     }
   }
   // Settings › Commercial (meeting 6, PR 4): the target margin a quotation
@@ -120,31 +116,8 @@ function assertValue(section, key, value) {
     }
   }
 
-  // Custom field definitions (2.2) — value is an array of field defs for the
-  // entity_type named by `key`; each def needs a stable key + a known type.
-  if (section === "custom_field") {
-    if (!Array.isArray(value)) {
-      throw new AppError("BAD_CUSTOM_FIELD", "custom_field value must be an array of field definitions", 422);
-    }
-    const seen = new Set();
-    for (const d of value) {
-      if (!d || typeof d !== "object" || Array.isArray(d)) {
-        throw new AppError("BAD_CUSTOM_FIELD", "each custom field must be an object", 422);
-      }
-      if (!d.field_key || typeof d.field_key !== "string") {
-        throw new AppError("BAD_CUSTOM_FIELD", "each custom field needs a string field_key", 422);
-      }
-      if (seen.has(d.field_key)) {
-        throw new AppError("BAD_CUSTOM_FIELD", "duplicate custom field_key '" + d.field_key + "'", 422);
-      }
-      seen.add(d.field_key);
-      if (!d.field_type || !FIELD_TYPES.includes(d.field_type)) {
-        throw new AppError("BAD_CUSTOM_FIELD", "custom field '" + d.field_key + "' field_type must be " + FIELD_TYPES.join("|"), 422);
-      }
-    }
-  }
 
   return true;
 }
 
-module.exports = { KNOWN_SECTIONS, TEMPLATE_STATUS, FIELD_TYPES, assertValue };
+module.exports = { KNOWN_SECTIONS, TEMPLATE_STATUS, assertValue };

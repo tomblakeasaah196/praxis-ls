@@ -135,11 +135,11 @@
     {
       "id": "appearance",
       "title": "Appearance",
-      "route": "/appearance",
+      "route": "/settings/appearance",
       "area": "settings",
       "module_key": "MOD-70",
-      "purpose": "White-label theming for the whole tenant: colour, logo, favicon, typography, corner radius, theme mode. Requires Settings edit.",
-      "actions": [],
+      "purpose": "White-label theming for the whole tenant: colour, logo, favicon, typography, corner radius, theme mode, with a live preview beside the controls. The first tab of Settings & Admin. Requires Settings edit.",
+      "actions": ["list_settings", "get_settings_section", "set_setting"],
       "title_fr": "Apparence"
     },
     {
@@ -206,20 +206,6 @@
       "purpose": "Each user's own typography, overriding the tenant fonts for themselves only. Self-service — no permission required.",
       "actions": [],
       "title_fr": "Mon apparence"
-    },
-    {
-      "id": "settings",
-      "title": "Settings",
-      "route": "/settings",
-      "area": "settings",
-      "module_key": "MOD-70",
-      "purpose": "Tenant configuration hub.",
-      "actions": [
-        "list_settings",
-        "get_settings_section",
-        "set_setting"
-      ],
-      "title_fr": "Paramètres"
     },
     {
       "id": "settings_numbering",
@@ -325,7 +311,9 @@
         "toggle_client_onboarding_step",
         "get_client_portal_settings",
         "set_client_invite_defaults",
-        "portal_quote_services"
+        "portal_quote_services",
+        "get_client_field_config",
+        "set_client_field_config"
       ],
       "title_fr": "Clients"
     },
@@ -340,7 +328,9 @@
         "list_suppliers",
         "get_supplier",
         "create_supplier",
-        "update_supplier"
+        "update_supplier",
+        "get_supplier_field_config",
+        "set_supplier_field_config"
       ],
       "title_fr": "Fournisseurs"
     },
@@ -422,21 +412,6 @@
       ]
     },
     {
-      "id": "settings_payment_gateways",
-      "title": "Payment Gateways",
-      "route": "/settings/payment-gateways",
-      "area": "settings",
-      "module_key": "MOD-09",
-      "purpose": "Per-tenant payment gateway providers and encrypted credentials.",
-      "actions": [
-        "list_payment_gateways",
-        "upsert_payment_gateway",
-        "set_gateway_active",
-        "delete_payment_gateway"
-      ],
-      "title_fr": "Passerelles de paiement"
-    },
-    {
       "id": "master_treasury_reconciliation",
       "title": "Reconciliation",
       "route": "/master/treasury-accounts/:id?tab=Reconciliation",
@@ -452,35 +427,6 @@
         "build_reconciliation"
       ],
       "title_fr": "Rapprochement bancaire"
-    },
-    {
-      "id": "settings_scheduled_reports",
-      "title": "Scheduled Reports",
-      "route": "/settings/scheduled-reports",
-      "area": "settings",
-      "module_key": "MOD-63",
-      "purpose": "Automated report delivery on a cadence to email recipients.",
-      "actions": [
-        "list_scheduled_reports",
-        "create_scheduled_report",
-        "update_scheduled_report",
-        "delete_scheduled_report"
-      ],
-      "title_fr": "Rapports planifiés"
-    },
-    {
-      "id": "settings_api_keys",
-      "title": "API Keys & Secrets",
-      "route": "/settings/api-keys",
-      "area": "settings",
-      "module_key": "MOD-70",
-      "purpose": "Encrypted, write-only third-party AI provider keys.",
-      "actions": [
-        "list_ai_vendors",
-        "set_ai_vendor",
-        "test_ai_vendor"
-      ],
-      "title_fr": "Clés API et secrets"
     },
     {
       "id": "fleet_vehicles",
@@ -2169,21 +2115,6 @@
       ]
     },
     {
-      "id": "settings_custom_fields",
-      "title": "Custom Fields",
-      "route": "/settings/custom-fields",
-      "area": "settings",
-      "module_key": "MOD-70",
-      "purpose": "Per-entity field definitions.",
-      "actions": [
-        "get_client_field_config",
-        "get_supplier_field_config",
-        "set_client_field_config",
-        "set_supplier_field_config"
-      ],
-      "title_fr": "Champs personnalisés"
-    },
-    {
       "id": "settings_catalogue",
       "title": "Module Catalogue",
       "route": "/settings/catalogue",
@@ -2618,26 +2549,6 @@
       "actions": []
     },
     {
-      "id": "settings_business_policies",
-      "title": "Business Policies",
-      "title_fr": "Politiques de l'entreprise",
-      "route": "/settings/business-policies",
-      "area": "settings",
-      "module_key": "MOD-70",
-      "purpose": "Tenant-wide business rules: approvals, thresholds, defaults.",
-      "actions": []
-    },
-    {
-      "id": "settings_factory_languages",
-      "title": "Factory Languages",
-      "title_fr": "Langues de l'usine",
-      "route": "/settings/factory-languages",
-      "area": "settings",
-      "module_key": "MOD-70",
-      "purpose": "Planned: the languages documents are produced in.",
-      "actions": []
-    },
-    {
       "id": "document_view",
       "title": "Document",
       "title_fr": "Document",
@@ -2645,16 +2556,6 @@
       "area": "vault",
       "module_key": null,
       "purpose": "A generated document (invoice, quotation…) rendered on screen, gated by its own module on the API.",
-      "actions": []
-    },
-    {
-      "id": "settings_help_center",
-      "title": "Help Center Settings",
-      "title_fr": "Paramètres du centre d'aide",
-      "route": "/settings/help-center",
-      "area": "settings",
-      "module_key": "MOD-70",
-      "purpose": "Planned: the tenant's help center.",
       "actions": []
     },
     {
@@ -2804,6 +2705,13 @@
         "compliance",
         "conformité"
       ]
+    },
+    {
+      "id": "hub_settings",
+      "route": "/settings",
+      "title": "Settings & Admin",
+      "title_fr": "Paramètres et administration",
+      "synonyms": ["settings", "paramètres", "admin", "administration", "configuration"]
     }
   ],
   "redirects": [
@@ -3011,6 +2919,46 @@
       "route": "/notifications",
       "to": "/workspace/notifications",
       "why": "Notifications became a tab of My Workspace (4 Dec 2026)."
+    },
+    {
+      "route": "/appearance",
+      "to": "/settings/appearance",
+      "why": "Appearance became a tab of Settings & Admin (SET-01, 10/12/2026); the query string is kept."
+    },
+    {
+      "route": "/settings/scheduled-reports",
+      "to": "/settings",
+      "why": "Scheduled Reports were removed with their hourly job (SET-05, 10/12/2026); Praxis AI produces reports on request."
+    },
+    {
+      "route": "/settings/api-keys",
+      "to": "/settings",
+      "why": "Tenant API keys were removed (SET-10, 10/12/2026); keys live only in the Praxis admin console."
+    },
+    {
+      "route": "/settings/business-policies",
+      "to": "/settings",
+      "why": "Business Policies was hidden and unused; removed with every trace (owner, 10/12/2026)."
+    },
+    {
+      "route": "/settings/payment-gateways",
+      "to": "/settings",
+      "why": "Payment Gateways was hidden and unused; removed with every trace (owner, 10/12/2026)."
+    },
+    {
+      "route": "/settings/custom-fields",
+      "to": "/settings",
+      "why": "Custom Fields was hidden and unused; removed with every trace (owner, 10/12/2026)."
+    },
+    {
+      "route": "/settings/factory-languages",
+      "to": "/settings",
+      "why": "Factory Languages was an unbuilt placeholder; removed (owner, 10/12/2026)."
+    },
+    {
+      "route": "/settings/help-center",
+      "to": "/settings",
+      "why": "The Help Center placeholder in Settings was removed; the real Help Center is /help (owner, 10/12/2026)."
     }
   ],
   "section_hubs": [

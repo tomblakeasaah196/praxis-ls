@@ -6,7 +6,7 @@ Closes API F-25. Derived from `doc/api-contract.json`, which `check-api-contract
 
 | | |
 |---|---|
-| Routes | 2129 |
+| Routes | 2120 |
 | Modules mounted | 142 |
 | API version | v1 |
 
@@ -43,7 +43,7 @@ What IS true and worth stating: 61 authenticated routes carry no `requirePermiss
 
 ## Routes
 
-All 2129 mounted routes, grouped by path prefix.
+All 2120 mounted routes, grouped by path prefix.
 
 ### `platform/ai-vendors`
 
@@ -917,7 +917,9 @@ All 2129 mounted routes, grouped by path prefix.
 | GET | `/api/tenant/documents/:id` | — |
 | GET | `/api/tenant/documents/:id/activity` | — |
 | GET | `/api/tenant/documents/:id/download` | — |
+| DELETE | `/api/tenant/documents/:id/forever` | — |
 | GET | `/api/tenant/documents/:id/preview` | — |
+| POST | `/api/tenant/documents/:id/restore` | — |
 | GET | `/api/tenant/documents/:id/versions` | — |
 | GET | `/api/tenant/documents/activity` | — |
 | GET | `/api/tenant/documents/tiles` | — |
@@ -1738,17 +1740,6 @@ All 2129 mounted routes, grouped by path prefix.
 | GET | `/api/tenant/party-document-types/:id` | — |
 | PATCH | `/api/tenant/party-document-types/:id` | — |
 
-### `tenant/payment-gateways`
-
-| Method | Path | Body validated |
-|---|---|---|
-| GET | `/api/tenant/payment-gateways/` | — |
-| POST | `/api/tenant/payment-gateways/` | — |
-| DELETE | `/api/tenant/payment-gateways/:provider` | — |
-| GET | `/api/tenant/payment-gateways/:provider` | — |
-| PATCH | `/api/tenant/payment-gateways/:provider/active` | — |
-| PATCH | `/api/tenant/payment-gateways/:provider/role` | — |
-
 ### `tenant/payroll`
 
 | Method | Path | Body validated |
@@ -2186,11 +2177,6 @@ All 2129 mounted routes, grouped by path prefix.
 | POST | `/api/tenant/reports/saved` | — |
 | DELETE | `/api/tenant/reports/saved/:id` | — |
 | GET | `/api/tenant/reports/saved/:id/run` | — |
-| GET | `/api/tenant/reports/scheduled` | — |
-| POST | `/api/tenant/reports/scheduled` | — |
-| DELETE | `/api/tenant/reports/scheduled/:id` | — |
-| PATCH | `/api/tenant/reports/scheduled/:id` | — |
-| POST | `/api/tenant/reports/scheduled/run-due` | — |
 | GET | `/api/tenant/reports/tiles` | — |
 | PUT | `/api/tenant/reports/tiles` | — |
 

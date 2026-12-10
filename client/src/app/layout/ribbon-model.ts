@@ -211,6 +211,10 @@ export function buildRibbon(access: NavAccess): RibbonFamily[] {
       )
         family = verb;
     }
+    // An area that names its family wins a tie it is part of, never a majority:
+    // Settings & Admin holds one module each under three verbs and belongs
+    // under Configure, where everyone looks for it.
+    if (area.family && votes.get(area.family) === votes.get(family)) family = area.family;
 
     // Within the area, everything readable shows — including a section whose
     // own module sits under a different verb (the Tax center), and one that is
