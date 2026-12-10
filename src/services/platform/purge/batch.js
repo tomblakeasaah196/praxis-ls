@@ -96,6 +96,26 @@ async function build(c, sel) {
     planned.push({ key: itemKey(it), type: it.type, id: it.id, label: name, covered_by: coveredBy, plan });
   }
 
+  // A link from one item's row to a row ANOTHER item removes (a client that
+  // is also a supplier, both ticked) is not "kept, link cleared": both rows go.
+  // It is still cleared first, or the first delete would be refused, so it
+  // moves to the item's detach list, which runs before its deletes and is not
+  // shown as something kept.
+  const goneBy = new Map();
+  for (const it of planned) for (const n of it.plan.nodes) goneBy.set(n.key, it.key);
+  for (const it of planned) {
+    const keep = [];
+    for (const u of it.plan.unlink) {
+      const other = goneBy.get(u.key);
+      if (other && other !== it.key && u.by === "purge") {
+        it.plan.detach = [...(it.plan.detach || []), { key: u.key, table: u.table, pk: u.pk, id: u.id, column: u.column }];
+      } else if (!(other && other !== it.key)) {
+        keep.push(u);
+      }
+    }
+    it.plan.unlink = keep;
+  }
+
   const counts = {};
   const mailCounts = { choice: mail, threads: 0, messages: 0, attachments: 0 };
   const tag = (it) => (x) => ({ ...x, item: it.key, item_label: it.label, message: `${it.label}: ${x.message}` });
@@ -116,6 +136,7 @@ async function build(c, sel) {
     counts,
     total: planned.reduce((a, it) => a + it.plan.total, 0),
     warnings: planned.flatMap((it) => it.plan.warnings.map(tag(it))),
+    labels: Object.assign({}, ...planned.map((it) => it.plan.labels || {})),
     blockers: planned.flatMap((it) => it.plan.blockers.map(tag(it))),
   };
   batch.hash = crypto.createHash("sha256")

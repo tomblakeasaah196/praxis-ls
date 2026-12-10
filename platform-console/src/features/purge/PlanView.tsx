@@ -10,7 +10,7 @@
  * their emails, then one section per record with what stops it, if anything.
  */
 import type { ReactNode } from "react";
-import { Card, InfoHint, Pill } from "@/components/ui";
+import { Button, Card, InfoHint, Pill } from "@/components/ui";
 import { Callout, KeyValue } from "@/components/blocks";
 import { mailCountsText, MAIL_LABEL, statusLabel, type AttachedRow, type BatchItem, type Candidate, type Category, type Colleague, type Handover, type Plan, type PlanNode } from "@/lib/purge";
 
@@ -34,6 +34,13 @@ const TABLE_LABEL: Record<string, string> = {
 };
 const pretty = (t: string) => TABLE_LABEL[t] || t.replace(/_/g, " ").replace(/\b\w/g, (m) => m.toUpperCase());
 
+/** The server's plain words for a table (labels.js), [one, many]; the old Title Case only as a last resort. */
+type Labels = Plan["labels"];
+const words = (labels: Labels, t: string, n: number) => {
+  const w = labels?.[t];
+  return w ? w[n === 1 ? 0 : 1] : pretty(t);
+};
+
 function nodeLine(n: PlanNode): ReactNode {
   return (
     <>
@@ -48,6 +55,7 @@ export function PlanView({
   plan,
   onToggle,
   onToggleItem,
+  onAddItem,
   onHandover,
   handover,
   colleagues,
@@ -56,11 +64,13 @@ export function PlanView({
   onToggle?: (c: Candidate) => void;
   /** Several records: a child or related record of one item (un)ticked. */
   onToggleItem?: (itemKey: string, c: Candidate) => void;
+  /** Several records: add the other side of a company (its supplier or client record) as its own record. */
+  onAddItem?: (c: Candidate) => void;
   onHandover?: (key: keyof Handover, userId: string | null) => void;
   handover?: Handover;
   colleagues?: Colleague[];
 }) {
-  if (plan.kind === "batch") return <BatchPlan plan={plan} onToggleItem={onToggleItem} />;
+  if (plan.kind === "batch") return <BatchPlan plan={plan} onToggleItem={onToggleItem} onAddItem={onAddItem} />;
   return (
     <div className="stack" style={{ gap: 16 }}>
       {plan.blockers.length > 0 && (
@@ -119,7 +129,7 @@ function RecordPlan({ plan, onToggle }: { plan: Plan; onToggle?: (c: Candidate) 
             <div key={via}>
               <div className="field-label"><b>{VIA_LABEL[via] || via}</b><span className="muted">&nbsp;{ns.length}</span></div>
               {via === "owned" || via === "cascade" ? (
-                <div className="dim">{summarise(ns)}</div>
+                <div className="dim">{summarise(ns, plan.labels)}</div>
               ) : (
                 <ul style={{ margin: 0, paddingLeft: 18 }}>
                   {ns.slice(0, 40).map((n) => <li key={n.key}>{nodeLine(n)}</li>)}
@@ -145,7 +155,7 @@ function RecordPlan({ plan, onToggle }: { plan: Plan; onToggle?: (c: Candidate) 
       )}
       {plan.unlink.length > 0 && (
         <Card title={`Kept, Link Cleared (${plan.unlink.length})`}>
-          <div className="dim">{summariseUnlink(plan.unlink)}</div>
+          <div className="dim">{summariseUnlink(plan.unlink, plan.labels)}</div>
         </Card>
       )}
     </>
@@ -153,8 +163,9 @@ function RecordPlan({ plan, onToggle }: { plan: Plan; onToggle?: (c: Candidate) 
 }
 
 /** Several records in one request: the emails, the totals, then one section per record. */
-function BatchPlan({ plan, onToggleItem }: { plan: Plan; onToggleItem?: (itemKey: string, c: Candidate) => void }) {
+function BatchPlan({ plan, onToggleItem, onAddItem }: { plan: Plan; onToggleItem?: (itemKey: string, c: Candidate) => void; onAddItem?: (c: Candidate) => void }) {
   const items = plan.items || [];
+  const inRequest = new Set(items.map((it) => `${it.type}:${it.id}`));
   const failed = new Map((plan.dry_run?.items || []).filter((x) => !x.ok).map((x) => [x.key, x.message || ""]));
   const blocked = items.filter((it) => it.plan.blockers.length > 0 || failed.has(it.key));
   const mail = plan.mail;
@@ -196,13 +207,39 @@ function BatchPlan({ plan, onToggleItem }: { plan: Plan; onToggleItem?: (itemKey
         />
       </Card>
       {items.map((it) => (
-        <ItemSection key={it.key} item={it} failure={failed.get(it.key)} onToggle={onToggleItem ? (c) => onToggleItem(it.key, c) : undefined} />
+        <ItemSection
+          key={it.key}
+          item={it}
+          labels={plan.labels}
+          failure={failed.get(it.key)}
+          inRequest={inRequest}
+          onToggle={onToggleItem ? (c) => onToggleItem(it.key, c) : undefined}
+          onAdd={onAddItem}
+        />
       ))}
     </div>
   );
 }
 
-function ItemSection({ item, failure, onToggle }: { item: BatchItem; failure?: string; onToggle?: (c: Candidate) => void }) {
+/** The other side of a company: a client's supplier record, or a supplier's client record. */
+const SIDE: Record<string, string> = { supplier: "Supplier", client: "Client" };
+const isOtherSide = (c: Candidate) => c.role === "related" && !!SIDE[c.type];
+
+function ItemSection({
+  item,
+  labels,
+  failure,
+  inRequest,
+  onToggle,
+  onAdd,
+}: {
+  item: BatchItem;
+  labels: Labels;
+  failure?: string;
+  inRequest: Set<string>;
+  onToggle?: (c: Candidate) => void;
+  onAdd?: (c: Candidate) => void;
+}) {
   const p = item.plan;
   if (item.covered_by) {
     return (
@@ -211,7 +248,10 @@ function ItemSection({ item, failure, onToggle }: { item: BatchItem; failure?: s
       </Card>
     );
   }
-  const candidates = p.candidates || [];
+  const candidates = (p.candidates || []).filter((c) => !isOtherSide(c));
+  // The same company's other side goes in as a record of its own (own log
+  // line, own email count), not as a tick inside this one.
+  const sides = (p.candidates || []).filter(isOtherSide);
   return (
     <Card title={`${item.label} (${p.total})`}>
       <div className="stack" style={{ gap: 12 }}>
@@ -237,10 +277,22 @@ function ItemSection({ item, failure, onToggle }: { item: BatchItem; failure?: s
             ))}
           </div>
         )}
-        <div className="dim">{summarise(p.nodes) || "Nothing"}</div>
+        {sides.map((c) => (
+          <div key={c.key} className="row" style={{ gap: 10, alignItems: "center", flexWrap: "wrap" }}>
+            <Pill tone="info">Also a {SIDE[c.type]}</Pill>
+            {inRequest.has(`${c.type}:${c.key.split(":")[1]}`) ? (
+              <span className="dim">Its {SIDE[c.type].toLowerCase()} side is in this request too, so both go together.</span>
+            ) : onAdd ? (
+              <Button size="sm" onClick={() => onAdd(c)}>Add Its {SIDE[c.type]} Side Too</Button>
+            ) : (
+              <span className="dim">Its {SIDE[c.type].toLowerCase()} side stays.</span>
+            )}
+          </div>
+        ))}
+        <div className="dim">{summarise(p.nodes, labels) || "Nothing"}</div>
         {p.unlink.length > 0 && (
           <div className="dim">
-            <b>Kept, Link Cleared:</b> {summariseUnlink(p.unlink)}
+            <b>Kept, Link Cleared:</b> {summariseUnlink(p.unlink, labels)}
           </div>
         )}
       </div>
@@ -248,15 +300,15 @@ function ItemSection({ item, failure, onToggle }: { item: BatchItem; failure?: s
   );
 }
 
-function summarise(ns: PlanNode[]): string {
+function summarise(ns: PlanNode[], labels?: Labels): string {
   const by = new Map<string, number>();
   for (const n of ns) by.set(n.table, (by.get(n.table) || 0) + 1);
-  return [...by].map(([t, k]) => `${k} ${pretty(t)}`).join(", ");
+  return [...by].map(([t, k]) => `${k} ${words(labels, t, k)}`).join(", ");
 }
-function summariseUnlink(us: Plan["unlink"]): string {
+function summariseUnlink(us: Plan["unlink"], labels?: Labels): string {
   const by = new Map<string, number>();
   for (const u of us) by.set(u.table, (by.get(u.table) || 0) + 1);
-  return [...by].map(([t, k]) => `${k} ${pretty(t)}`).join(", ");
+  return [...by].map(([t, k]) => `${k} ${words(labels, t, k)}`).join(", ");
 }
 
 const ATTACHED_TONE: Record<AttachedRow["outcome"], "bad" | "warn" | "mute"> = { goes: "bad", "link cleared": "warn", kept: "mute" };

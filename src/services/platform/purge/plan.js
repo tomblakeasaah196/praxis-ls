@@ -44,6 +44,7 @@ const { AppError } = require("../../../utils/errors");
 const numbering = require("../../documents/numbering.service");
 const catalogue = require("./catalogue");
 const { TYPES, typeOf } = require("./types");
+const labels = require("./labels");
 
 const MAX_ROWS = 5000;
 
@@ -134,7 +135,7 @@ const BY_REF = [
   { table: "email_attachment_classification", col: "suggested_entity_ref" },
 ];
 
-const key = (table, id) => `${table}:${id}`;
+const key = (table, id) => `${table}:${catalogue.keyPart(id)}`;
 
 const existsCache = new WeakMap();
 /** Does this table exist in the purge's schema? An older tenant may lack a newer one. */
@@ -177,7 +178,7 @@ function labelFor(table, row) {
   if (table === "document_vault") {
     return { what: "File", number: row.original_name || row.title || row.doc_type || null, status: row.status, date: row.created_at };
   }
-  return { what: table, number: null, status: row.status || null, date: row.created_at || null };
+  return { what: labels.what(table), number: null, status: row.status || null, date: row.created_at || null };
 }
 
 /**
@@ -222,15 +223,17 @@ async function build(c, input, opts = {}) {
   const taken = (k) => nodes.has(k) || claimed.has(k);
 
   const addNode = (table, pk, row, meta) => {
-    const k = key(table, row[pk]);
+    const id = catalogue.idOf(pk, row);
+    const k = key(table, id);
     if (taken(k)) return null;
-    const node = { key: k, table, pk, id: row[pk], row, ...meta, ...labelFor(table, row) };
+    const node = { key: k, table, pk, id, row, ...meta, ...labelFor(table, row) };
     nodes.set(k, node);
     return node;
   };
   const addUnlink = (table, pk, row, column, refersTo, by = "purge") => {
-    const rk = key(table, row[pk]);
-    unlink.set(`${rk}|${column}`, { key: rk, table, pk, id: row[pk], column, value: row[column], refers_to: refersTo, by });
+    const id = catalogue.idOf(pk, row);
+    const rk = key(table, id);
+    unlink.set(`${rk}|${column}`, { key: rk, table, pk, id, column, value: row[column], refers_to: refersTo, by });
   };
 
   // A Library row that is also a mail attachment stays when the request keeps the emails.
@@ -315,24 +318,25 @@ async function build(c, input, opts = {}) {
           [value],
         );
         for (const r of rows) {
-          const rk = childPk ? key(fk.child_table, r[childPk]) : null;
+          const rid = childPk ? catalogue.idOf(childPk, r) : null;
+          const rk = childPk ? key(fk.child_table, rid) : null;
           if (rk && taken(rk)) continue;
           if (PAYMENT_TABLES.has(fk.child_table)) {
             block("payment", `${n.what}${n.number ? " " + n.number : ""} has ${PAYMENT_LABEL[fk.child_table]}. Reverse or unallocate the payment in the app first.`, { node: n.key, table: fk.child_table });
             continue;
           }
           if (fk.on_delete === "n" || fk.on_delete === "d") {
-            if (rk) unlink.set(`${rk}|${fk.child_col}`, { key: rk, table: fk.child_table, pk: childPk, id: r[childPk], column: fk.child_col, value, refers_to: n.key, by: "database" });
+            if (rk) unlink.set(`${rk}|${fk.child_col}`, { key: rk, table: fk.child_table, pk: childPk, id: rid, column: fk.child_col, value, refers_to: n.key, by: "database" });
             continue;
           }
           // A sealed message's archive row is never removed: the purge detaches it (15170).
           if (fk.child_table === "email_archive") {
             if (fk.nullable && childPk) addUnlink(fk.child_table, childPk, r, fk.child_col, n.key);
-            else block("sealed", `${n.what} is sealed in the mail archive, which this database cannot detach yet.`, { node: n.key });
+            else block("sealed", `${n.what}${n.number ? " " + n.number : ""} is sealed in the mail archive, and this organisation's database cannot detach it yet.`, { node: n.key });
             continue;
           }
           if (cat.isAppendOnly(fk.child_table)) {
-            block("append_only", `${fk.child_table} is a permanent record and points at ${n.what}${n.number ? " " + n.number : ""}.`, { node: n.key, table: fk.child_table });
+            block("append_only", `${n.what}${n.number ? " " + n.number : ""} has ${labels.words(fk.child_table)}, which are kept for good and cannot be removed.`, { node: n.key, table: fk.child_table });
             continue;
           }
           if (fk.on_delete !== "c" && fk.nullable && owned.has(`${fk.child_table}.${fk.child_col}`) && (await keepsMail(fk.child_table, r))) {
@@ -341,17 +345,17 @@ async function build(c, input, opts = {}) {
           }
           if (fk.on_delete === "c" || !fk.nullable || owned.has(`${fk.child_table}.${fk.child_col}`)) {
             if (!childPk) {
-              block("no_key", `${fk.child_table} has no primary key, so its rows under ${n.key} cannot be listed one by one.`, { node: n.key, table: fk.child_table });
+              block("no_key", `The ${labels.words(fk.child_table)} of ${n.what}${n.number ? " " + n.number : ""} could not be listed one by one, so they cannot be removed safely.`, { node: n.key, table: fk.child_table });
               continue;
             }
             addNode(fk.child_table, childPk, r, { via: fk.on_delete === "c" ? "cascade" : "owned", phase: n.phase, parent: n.key });
             continue;
           }
           if (!childPk) {
-            block("no_key", `${fk.child_table} has no primary key and links to ${n.key}.`, { node: n.key, table: fk.child_table });
+            block("no_key", `The ${labels.words(fk.child_table)} that point at ${n.what}${n.number ? " " + n.number : ""} could not be listed one by one, so their link cannot be cleared safely.`, { node: n.key, table: fk.child_table });
             continue;
           }
-          unlink.set(`${rk}|${fk.child_col}`, { key: rk, table: fk.child_table, pk: childPk, id: r[childPk], column: fk.child_col, value, refers_to: n.key, by: "purge" });
+          unlink.set(`${rk}|${fk.child_col}`, { key: rk, table: fk.child_table, pk: childPk, id: rid, column: fk.child_col, value, refers_to: n.key, by: "purge" });
         }
         if (nodes.size > MAX_ROWS) break;
       }
@@ -515,6 +519,8 @@ async function build(c, input, opts = {}) {
     total: nodes.size,
     warnings,
     blockers,
+    // What each table is called where a person reads it (labels.js).
+    labels: labelsFor([...Object.keys(counts), ...[...unlink.values()].map((u) => u.table)]),
   };
   if (party) Object.assign(plan, { party: true, covered: false, mail, detach });
   plan.hash = hashOf(plan);
@@ -720,6 +726,13 @@ async function partyChecks(c, cat, nodes, unlink, block) {
   return [...detach.values()];
 }
 
+/** [one, many] for each table named in a plan. */
+function labelsFor(tables) {
+  const out = {};
+  for (const t of new Set(tables)) out[t] = [labels.words(t, 1), labels.words(t, 2)];
+  return out;
+}
+
 /** What the plan would REMOVE and CHANGE, hashed: what the CEO approves. */
 function hashOf(plan) {
   const body = {
@@ -814,4 +827,5 @@ async function sentSignals(c, n, nodes) {
   return out;
 }
 
-module.exports = { build, planNumbers, hashOf, PAYMENT_TABLES, MAX_ROWS, dmy };
+module.exports = {
+  labelsFor, build, planNumbers, hashOf, PAYMENT_TABLES, MAX_ROWS, dmy };

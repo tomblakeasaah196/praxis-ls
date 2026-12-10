@@ -28,6 +28,7 @@ const crypto = require("crypto");
 const { AppError } = require("../../../utils/errors");
 const catalogue = require("./catalogue");
 const planner = require("./plan");
+const labels = require("./labels");
 
 const PHASES = ["doc", "file", "journal"];
 
@@ -56,10 +57,8 @@ async function deleteAll(c, plan) {
       for (const n of pending) {
         await c.query("SAVEPOINT purge_row");
         try {
-          const r = await c.query(
-            `DELETE FROM ${catalogue.ident(n.table)} WHERE ${catalogue.ident(n.pk)} = $1`,
-            [n.id],
-          );
+          const w = catalogue.whereKey(n.pk, n.id);
+          const r = await c.query(`DELETE FROM ${catalogue.ident(n.table)} WHERE ${w.sql}`, w.params);
           await c.query("RELEASE SAVEPOINT purge_row");
           if (r.rowCount) removed[n.table] = (removed[n.table] || 0) + r.rowCount;
         } catch (err) {
@@ -77,13 +76,21 @@ async function deleteAll(c, plan) {
   return removed;
 }
 
+/**
+ * The database said no. In words the owner reads: what could not go and, when
+ * the database names it, what still points at it. The raw answer stays in the
+ * error's details for whoever debugs it.
+ */
 function refusal(n, err) {
   const detail = err.detail || err.message || String(err);
+  const name = `${n.what}${n.number ? " " + n.number : ""}`;
+  const holder = /referenced from table "([a-z0-9_]+)"/.exec(detail);
+  const why = holder ? `: ${labels.words(holder[1])} still point at it` : "";
   return new AppError(
     "PURGE_REFUSED",
-    `The database refused to remove ${n.what}${n.number ? " " + n.number : ""} (${n.table}): ${detail}. Nothing was removed.`,
+    `${name} could not be removed${why}. Nothing was removed.`,
     409,
-    { table: n.table, constraint: err.constraint || null },
+    { table: n.table, constraint: err.constraint || null, detail },
   );
 }
 
@@ -107,10 +114,8 @@ async function run(c, plan, meta, opts = {}) {
   // Two rows that both go but point at each other (a company that is both
   // client and supplier): one link is cleared first, or neither could go.
   for (const d of plan.detach || []) {
-    await c.query(
-      `UPDATE ${catalogue.ident(d.table)} SET ${catalogue.ident(d.column)} = NULL WHERE ${catalogue.ident(d.pk)} = $1`,
-      [d.id],
-    );
+    const w = catalogue.whereKey(d.pk, d.id);
+    await c.query(`UPDATE ${catalogue.ident(d.table)} SET ${catalogue.ident(d.column)} = NULL WHERE ${w.sql}`, w.params);
   }
 
   // Links on records that stay: the database clears SET NULL ones itself.
@@ -125,10 +130,8 @@ async function run(c, plan, meta, opts = {}) {
         [u.id, meta.ref],
       );
     } else if (u.by === "purge") {
-      await c.query(
-        `UPDATE ${catalogue.ident(u.table)} SET ${catalogue.ident(u.column)} = NULL WHERE ${catalogue.ident(u.pk)} = $1`,
-        [u.id],
-      );
+      const w = catalogue.whereKey(u.pk, u.id);
+      await c.query(`UPDATE ${catalogue.ident(u.table)} SET ${catalogue.ident(u.column)} = NULL WHERE ${w.sql}`, w.params);
     }
     unlinked.push({ key: u.key, table: u.table, column: u.column, refers_to: u.refers_to });
   }
@@ -206,4 +209,4 @@ async function logCovered(c, plan, meta, coveredBy) {
   return { counts: {}, total: 0, numbers: [], journal: [], files: [], unlinked: [], snapshot, snapshot_sha256: sha };
 }
 
-module.exports = { run, logCovered, canonical, rootLabel };
+module.exports = { run, logCovered, canonical, rootLabel, refusal };
