@@ -688,7 +688,8 @@ function selectTools(tools, contextText, limit = TOOL_LIMIT) {
 // One definition, shared with the action card so it can check a field when the
 // person leaves it with the same rules Confirm applies. Why it is lenient, and
 // which formats it judges: packages/shared/rules/ai-payload-check.js.
-const { validatePayload } = require("@praxis/shared/rules/ai-payload-check");
+const { validatePayload, payloadProblems } = require("@praxis/shared/rules/ai-payload-check");
+const { AppError } = require("../../utils/errors");
 
 /**
  * One assistant turn. Returns { answer, actions:[{action_run_id, action_key,
@@ -1311,7 +1312,13 @@ async function confirmAction({ client, user, actionRunId, registry, payload: edi
   );
   const run = rows[0];
   if (!run) throw new Error("action run not found");
-  if (run.status !== "AWAITING_CONFIRM") throw new Error(`cannot confirm in state ${run.status}`);
+  // A proposal the model got wrong is stored VALIDATION_FAILED, and the card
+  // shows what is wrong under the field. Once the person has fixed it, the
+  // EDITED payload is what runs, and it is checked again below, so a fixed card
+  // may be confirmed. Without an edited payload it stays refused: the model's
+  // first draft is the thing that failed.
+  const fixable = run.status === "VALIDATION_FAILED" && edited && typeof edited === "object";
+  if (run.status !== "AWAITING_CONFIRM" && !fixable) throw new Error(`cannot confirm in state ${run.status}`);
 
   // Re-check the governance gate at execution time (feature may have been turned
   // off or the budget hard-capped between propose and confirm).
@@ -1340,10 +1347,19 @@ async function confirmAction({ client, user, actionRunId, registry, payload: edi
     // the catalogue between propose and confirm, we don't execute — the safe
     // reading of "no schema found" is "this action no longer exists".
     if (!cat[0]) throw new Error(`action '${run.action_key}' no longer in catalogue`);
-    const errs = validatePayload(cat[0].payload_schema, edited);
-    if (errs.length) throw new Error(`invalid payload: ${errs.join("; ")}`);
+    // A 422 with `fields`, so the card prints each problem under its field
+    // rather than one sentence in the chat naming keys nobody was shown.
+    const problems = payloadProblems(cat[0].payload_schema, edited);
+    if (problems.length) {
+      const fields = {};
+      for (const pr of problems) if (!fields[pr.field]) fields[pr.field] = [pr.note];
+      throw new AppError("VALIDATION_ERROR", `invalid payload: ${problems.map((pr) => pr.message).join("; ")}`, 422, fields);
+    }
     payload = edited;
-    await client.query("UPDATE ai_action_run SET proposed_payload=$2 WHERE action_run_id=$1", [actionRunId, payload]);
+    await client.query(
+      "UPDATE ai_action_run SET proposed_payload=$2, status='AWAITING_CONFIRM', validation_error=NULL WHERE action_run_id=$1",
+      [actionRunId, payload],
+    );
   }
 
   // SEC H1. THE gap. This ran the executor with the caller's identity and no
