@@ -24,7 +24,6 @@ jest.mock("../../src/modules/portal/portal_auditor_chat.repo", () => ({
   markRead: jest.fn(),
 }));
 jest.mock("../../src/modules/smartcomm/smartcomm.repo", () => ({
-  getChannel: jest.fn(),
   insertMessage: jest.fn(async (_c, row) => ({ message_id: "m1", created_at: "2026-12-10T10:00:00.000Z", ...row })),
   addAttachment: jest.fn(),
   updateChannel: jest.fn(),
@@ -50,28 +49,25 @@ const past = () => new Date(Date.now() - 86400000).toISOString();
 beforeEach(() => jest.clearAllMocks());
 
 describe("staff writing in an auditor conversation", () => {
-  it("leaves every other conversation alone", async () => {
-    smartRepo.getChannel.mockResolvedValue({ group_id: GROUP, kind: "DIRECT" });
+  // Smart Comms asks this before every staff write (smartcomm-auditor-rules.test.js).
+  it("leaves a conversation that is not an auditor's alone", async () => {
+    repo.threadByGroup.mockResolvedValue(null);
     await expect(service.assertStaffMayWrite(client, GROUP, [{ attachment_kind: "ERP" }])).resolves.toBeUndefined();
-    expect(repo.threadByGroup).not.toHaveBeenCalled();
   });
 
   it("takes words, files and voice notes", async () => {
-    smartRepo.getChannel.mockResolvedValue({ group_id: GROUP, kind: "AUDITOR" });
     repo.threadByGroup.mockResolvedValue({ is_active: true, expires_at: future() });
     await expect(service.assertStaffMayWrite(client, GROUP, [])).resolves.toBeUndefined();
     await expect(service.assertStaffMayWrite(client, GROUP, [{ attachment_kind: "VAULT" }, { attachment_kind: "MEDIA" }])).resolves.toBeUndefined();
   });
 
   it("refuses a record card or a call card", async () => {
-    smartRepo.getChannel.mockResolvedValue({ group_id: GROUP, kind: "AUDITOR" });
     repo.threadByGroup.mockResolvedValue({ is_active: true, expires_at: future() });
     await expect(service.assertStaffMayWrite(client, GROUP, [{ attachment_kind: "ERP" }])).rejects.toMatchObject({ code: "AUDITOR_CHAT_LIMITED", status: 422 });
     await expect(service.assertStaffMayWrite(client, GROUP, [{ attachment_kind: "CALL" }])).rejects.toMatchObject({ code: "AUDITOR_CHAT_LIMITED" });
   });
 
   it("refuses anything once the access has ended or been removed", async () => {
-    smartRepo.getChannel.mockResolvedValue({ group_id: GROUP, kind: "AUDITOR" });
     repo.threadByGroup.mockResolvedValue({ is_active: true, expires_at: past() });
     await expect(service.assertStaffMayWrite(client, GROUP, [])).rejects.toMatchObject({ code: "AUDITOR_ACCESS_ENDED", status: 409 });
     repo.threadByGroup.mockResolvedValue({ is_active: false, expires_at: future() });

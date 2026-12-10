@@ -251,10 +251,10 @@ async function file(client, { grant, groupId, attachmentId }) {
  * ordinary one; for an auditor's, refuses once the access has ended, and
  * refuses anything but words, files and voice notes.
  */
+/** Called by Smart Comms before every staff write. A conversation that is not an auditor's has no thread row. */
 async function assertStaffMayWrite(client, groupId, attachments = []) {
-  const g = await smartRepo.getChannel(client, groupId);
-  if (!g || g.kind !== "AUDITOR") return;
   const t = await repo.threadByGroup(client, groupId);
+  if (!t) return;
   if (hasEnded(t)) {
     throw new AppError("AUDITOR_ACCESS_ENDED", "This auditor's access has ended. The conversation is kept, read only.", 409);
   }

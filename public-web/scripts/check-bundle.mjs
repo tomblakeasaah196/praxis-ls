@@ -263,8 +263,19 @@ const FIRST_PAINT_BUDGET_KB = 132.2;
  * only then would be gone with them. The portal's guarded parses (a proxy page
  * where JSON should be is a named, reported error rather than "Unexpected token
  * '<'" in the visitor's face) are the rest. Measured 226.0; two tenths over it.
+ *
+ * ── 226.2 → 227.6, FOR THE AUDITOR'S MESSAGES (SET-19) ──────────────────────
+ *
+ * A new portal page, not growth in an existing one: the owner replaced the
+ * auditor's data room with a conversation in the company's Smart Comms, so an
+ * auditor asks any member of staff by name and reads the answer, files and
+ * voice notes included. The page reuses the client chat's bubbles, composer and
+ * voice player rather than carrying its own; what it adds is the page, the
+ * people picker, its API calls and its copy, about 1.2 kB gzipped inside the
+ * portal chunk. Nothing on a public route moved. Measured 227.4; two tenths
+ * over it.
  */
-const DEFERRED_BUDGET_KB = 226.2;
+const DEFERRED_BUDGET_KB = 227.6;
 
 /**
  * What ONE route adds to the first paint: its own lazy chunk, plus everything

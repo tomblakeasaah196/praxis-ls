@@ -50,8 +50,9 @@ const NOT_IN_IT = "You are not in this conversation.";
 
 /**
  * An auditor's conversation (SET-19) takes words, files and voice notes, and
- * nothing once the auditor's access has ended. Nothing for any other kind.
- * Required lazily: the portal module announces through this one.
+ * nothing once the auditor's access has ended. Any other conversation has no
+ * row in comms_auditor_thread, so the check is one lookup by key that finds
+ * nothing. Required lazily: the portal module announces through this one.
  */
 const auditorRules = (client, groupId, attachments) =>
   require("../portal/portal_auditor_chat.service").assertStaffMayWrite(client, groupId, attachments);
