@@ -95,6 +95,16 @@ module.exports = {
     });
     res.json({ data: { online } });
   }),
+  // One person's card. Read on the LIVE connection whichever chip is on, like
+  // Smart Comms: people are real in both modes (see smartcomm.people.js).
+  orgChartPerson: asyncHandler(async (req, res) => {
+    const { commsDb } = require("../../smartcomm/smartcomm.env");
+    const people = require("../../smartcomm/smartcomm.people");
+    const data = await commsDb(req, (c) =>
+      people.personCard(c, { employeeId: req.params.employeeId, viewerId: (req.user && req.user.user_id) || null }),
+    );
+    res.json({ data });
+  }),
   orgChartPdf: asyncHandler(async (req, res) => {
     const chart = await readOrgChart(req);
     const lang = req.query && typeof req.query.lang === "string" ? req.query.lang.toLowerCase() : null;

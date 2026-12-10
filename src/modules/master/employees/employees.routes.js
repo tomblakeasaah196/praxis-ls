@@ -42,6 +42,9 @@ router.get("/drivers", requirePermission(MODULE, "view"), controller.drivers);
 router.get("/org-chart", requirePermission(MODULE, "view"), controller.orgChart);
 router.get("/org-chart/pdf", requirePermission(MODULE, "view"), controller.orgChartPdf);
 router.get("/org-chart/presence", requirePermission(MODULE, "view"), controller.orgChartPresence);
+// One person's card, opened from their avatar on the chart: the same card Smart
+// Comms opens (smartcomm/smartcomm.people.js), reached by HR record.
+router.get("/org-chart/people/:employeeId", requirePermission(MODULE, "view"), controller.orgChartPerson);
 // The staff-document registry (12764), and the contract-requirement list the
 // creation wizard scores an unsaved draft against. Both before `/:id`, same
 // reason as `/mine`.

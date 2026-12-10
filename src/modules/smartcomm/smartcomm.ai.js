@@ -4,6 +4,7 @@ const validator = require("./smartcomm.validator");
 const { z } = require("zod");
 const pipeline = require("./smartcomm.call.pipeline.service");
 const calls = require("./smartcomm.call.service");
+const people = require("./smartcomm.people");
 const { AppError } = require("../../utils/errors");
 // Chat and Calls are live in both modes. The assistant hands every manifest the
 // client of the mode the person is in, so each comms tool moves it to live for
@@ -27,6 +28,7 @@ module.exports = {
   reads: [
     { key: "list_comms_channels", service: (c, p, caller) => onLive(c, (lc) => service.listChannels(lc, caller, p)), permission: { module: "MOD-64T", action: "view" }, describe: "Channels the user belongs to (with unread counts), newest activity first, 50 at a time. `q` finds a channel by its name or the other person's name; `after` is the last row's list_cursor, for the next 50." },
     { key: "comms_unread", service: (c, p, caller) => onLive(c, (lc) => service.unread(lc, caller)), permission: { module: "MOD-64T", action: "view" }, describe: "Per-channel unread counts for the user." },
+    { key: "comms_person_card", service: (c, p, caller) => onLive(c, (lc) => people.personCard(lc, { userId: p.user_id, viewerId: (caller && caller.user_id) || null })), permission: { module: "MOD-64T", action: "view" }, describe: "One colleague's person card by login (`user_id`): post, department and branch, manager, WORK email and phones, place of work, time zone and working hours, start date, whether they are away on approved leave or a mission and until when (never the leave type), last seen, and the groups and photos the user shares with them." },
     { key: "search_comms", service: (c, p, caller) => onLive(c, (lc) => service.search(lc, { actor: caller, term: p.q })), permission: { module: "MOD-64T", action: "view" }, describe: "Search messages across the user's channels." },
     // The call record half (PR-2), READ-ONLY on purpose. The assistant may read
     // a call it is a participant of — the same rule the screen enforces — and it

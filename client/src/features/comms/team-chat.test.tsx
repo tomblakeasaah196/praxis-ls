@@ -677,7 +677,10 @@ describe("the list goes by the newest activity", () => {
     ];
     render(chat());
     const list = await screen.findByText("Pinned");
-    const rows = Array.from(list.closest(".space-y-px")!.querySelectorAll("button")).map((b) => b.textContent || "");
+    // The rows, not the avatar beside a direct one (it opens the person card).
+    const rows = Array.from(list.closest(".space-y-px")!.querySelectorAll("button"))
+      .filter((b) => !(b.getAttribute("aria-label") || "").startsWith("About "))
+      .map((b) => b.textContent || "");
     expect(rows[0]).toContain("Pinned");
     expect(rows[1]).toMatch(/Timothee Massomba/);
     expect(rows[1]).toMatch(/Missed voice call/);

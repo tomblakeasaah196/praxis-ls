@@ -11,6 +11,7 @@
  * scope routes (MOD-67), which keep the approval tree and its cache in step.
  */
 import { tenant, tenantDownload } from "./api-client";
+import type { PersonCard } from "./smartcomm-api";
 
 export type OrgDepartment = {
   scope_id: string;
@@ -60,6 +61,10 @@ export type OrgChart = {
 };
 
 export const fetchOrgChart = () => tenant<OrgChart>("/employees/org-chart");
+
+/** One person's card by HR record: the same card Smart Comms opens. */
+export const fetchOrgPersonCard = (employeeId: string) =>
+  tenant<PersonCard>(`/employees/org-chart/people/${encodeURIComponent(employeeId)}`);
 
 /** Who is online right now, keyed by login id. Advisory: `{}` when unknown. */
 export const fetchOrgPresence = () =>

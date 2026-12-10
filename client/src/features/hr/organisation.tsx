@@ -26,7 +26,6 @@
  * same grant its route checks, and is not drawn for a role that lacks it.
  */
 import * as React from "react";
-import { useNavigate } from "react-router-dom";
 import { tr, tv, currentLocale } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -46,9 +45,7 @@ import { PlusIcon, DownloadIcon } from "@/components/ui/icons";
 import { PageHeader } from "@/components/data-list";
 import { HubCrumb, HubTabs } from "@/components/tabbed-hub";
 import { useResource, errMsg } from "@/lib/use-resource";
-import { useCan, useCanOpenRoute } from "@/lib/route-access";
-import { useAuth } from "@/app/auth/auth-context";
-import { createChannel } from "@/lib/smartcomm-api";
+import { useCan } from "@/lib/route-access";
 import { cn } from "@/lib/cn";
 import * as api from "@/lib/org-chart-api";
 import { OrgAvatar } from "./org-avatar";
@@ -88,12 +85,6 @@ export function OrganisationPage() {
   const model = React.useMemo(() => buildOrgModel(chart.data), [chart.data]);
   const toast = useToast();
   const [confirm, confirmDialog] = useConfirm();
-  const navigate = useNavigate();
-  const { user } = useAuth();
-  // Message is offered only to a role that can open Smart Comms, like every
-  // other link into another area (the seventh frontend rule).
-  const canOpen = useCanOpenRoute();
-  const canChat = canOpen("/comms");
 
   const [view, setView] = React.useState<View>("departments");
   const [q, setQ] = React.useState("");
@@ -151,21 +142,6 @@ export function OrganisationPage() {
     for (const p of chart.data?.people ?? []) if (p.reports_to) m.set(p.reports_to, (m.get(p.reports_to) ?? 0) + 1);
     return m;
   }, [chart.data]);
-
-  const [messaging, setMessaging] = React.useState<string | null>(null);
-  /** A direct conversation in Smart Comms: opens the existing one when there is one. */
-  async function messagePerson(p: OrgPerson) {
-    if (!p.user_id || !canOpen("/comms")) return;
-    setMessaging(p.employee_id);
-    try {
-      const ch = await createChannel({ name: p.full_name, kind: "DIRECT", member_ids: [p.user_id] });
-      navigate(`/comms?channel=${ch.group_id}`);
-    } catch (e) {
-      toast.error(errMsg(e));
-    } finally {
-      setMessaging(null);
-    }
-  }
 
   const name = (id: string | null | undefined) =>
     (id && model.personById.get(id)?.full_name) || "";
@@ -352,9 +328,6 @@ export function OrganisationPage() {
       department={deptName(p.scope_id)}
       manager={name(p.reports_to)}
       directReports={reportCount.get(p.employee_id) ?? 0}
-      canMessage={canChat && Boolean(p.user_id) && p.user_id !== user?.user_id}
-      messaging={messaging === p.employee_id}
-      onMessage={() => void messagePerson(p)}
       onManage={() => setOpenPerson(p.employee_id)}
     />
   );

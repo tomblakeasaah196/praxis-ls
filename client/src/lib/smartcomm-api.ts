@@ -578,6 +578,47 @@ export const markRead = (id: string) =>
  * or an email across everyone, `offset` is the next page. The reader is never
  * in their own list.
  */
+/**
+ * The person card a tapped avatar opens (smartcomm.people.js). WORK information
+ * only: the same card for every reader, and never the leave type.
+ */
+export type PersonCard = {
+  user_id: string | null;
+  employee_id: string | null;
+  full_name: string;
+  avatar_ref: string | null;
+  job_title: string | null;
+  department: string | null;
+  branch: string | null;
+  place_of_work: string | null;
+  manager: { employee_id: string; user_id: string | null; full_name: string } | null;
+  email: string | null;
+  phone_mobile: string | null;
+  phone_desk: string | null;
+  /** ISO `YYYY-MM-DD`. */
+  hired_on: string | null;
+  /** IANA zone of the company they work for; null without an HR record. */
+  time_zone: string | null;
+  working_hours: { start: string; end: string } | null;
+  /** Approved leave or mission running today (`current`) or within a fortnight. */
+  away: { kind: "leave" | "mission"; starts_on: string; ends_on: string; current: boolean } | null;
+  has_account: boolean;
+  presence_hidden: boolean;
+  last_seen_at: string | null;
+  /** What the reader shares with them in chat; null for the reader's own card. */
+  shared: {
+    groups: { group_id: string; name: string }[];
+    group_count: number;
+    direct_group_id: string | null;
+    photos: { media_id: string; width: number | null; height: number | null }[];
+    photo_count: number;
+    file_count: number;
+  } | null;
+};
+
+export const fetchPersonCard = (userId: string) =>
+  tenant<PersonCard>(`/smartcomm/people/${encodeURIComponent(userId)}`);
+
 export const listColleagues = (opts: { q?: string; offset?: number; limit?: number } = {}) => {
   const p = new URLSearchParams();
   if (opts.q && opts.q.trim()) p.set("q", opts.q.trim());
