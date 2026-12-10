@@ -6,5 +6,7 @@ module.exports = {
   RUN_REOPENED: "payroll.run_reopened",
   COMPUTED: "payroll.computed",
   STATUS_CHANGED: "payroll.status_changed",
+  // The payroll approval chain's event (15110, APR-02): once per submission.
+  SUBMITTED: "payroll.submitted",
   POSTED: "payroll.posted",
 };

@@ -33,7 +33,8 @@ const APPROVAL_SELECT = `
  *
  * Mirrors the eligibility the approval decision route enforces:
  *   - a task assigned to a role the caller does not hold is not theirs;
- *   - a task assigned directly to another user is not theirs;
+ *   - a task assigned directly to another user is not theirs, and one
+ *     assigned directly to the caller is, whatever their grants (WF-01);
  *   - a task for a module they cannot approve is not theirs;
  *   - NULL assignment or module means "open to anyone";
  *   - the CEO sees everything, consistent with the RBAC bypass.
@@ -46,9 +47,15 @@ const approvals = (c, { userId = null, roleIds = [], moduleKeys = [], isCeo = fa
     c,
     `${APPROVAL_SELECT}
       WHERE at.status='PENDING'
-        AND (at.assigned_role_id IS NULL OR at.assigned_role_id = ANY($1::uuid[]))
-        AND (at.assigned_user_id IS NULL OR at.assigned_user_id = $2)
-        AND (at.module_key IS NULL OR at.module_key = ANY($3::citext[]))
+        AND (
+          -- A step the chain gave to this person by name (a line manager,
+          -- WF-01) is theirs whatever their roles and grants: the chain chose
+          -- them, and nobody else can answer it.
+          at.assigned_user_id = $2
+          OR (at.assigned_user_id IS NULL
+              AND (at.assigned_role_id IS NULL OR at.assigned_role_id = ANY($1::uuid[]))
+              AND (at.module_key IS NULL OR at.module_key = ANY($3::citext[])))
+        )
       ORDER BY at.created_at DESC LIMIT 50`,
     [roleIds, userId, moduleKeys],
   );

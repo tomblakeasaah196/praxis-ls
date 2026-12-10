@@ -45,6 +45,7 @@ const events = require("./leave_allowance.events");
 const rules = require("./leave.rules");
 const employeeService = require("../../master/employees/employees.service");
 const { assertNoPendingChain } = require("../../../services/workflow/pending-guard");
+const { makerCheck } = require("../../../services/workflow/maker-checker");
 const { tellHr, tellCancelled } = require("./leave-request-notify");
 
 const base = makeService({ repo, moduleKey: events.MODULE, entity: "leave_allowance", events });
@@ -230,6 +231,33 @@ module.exports = {
    * A request is always bound to an active employee (HR integrity), and a leave
    * request is priced and checked for clashes before it is stored.
    */
+  /**
+   * File the document a leave request carries (tracker APR-03), BEFORE the
+   * request exists: the request form uploads on Save, then sends the returned
+   * id with the request. Filed on the employee, so it is theirs whatever
+   * becomes of the request, and create() accepts only a document of that
+   * employee, so one person cannot attach another's file.
+   */
+  async uploadEvidence(client, { employeeId, file, slug, actor = {} }) {
+    if (!employeeId) throw new AppError("NO_EMPLOYEE", "No employee record on this account", 422);
+    if (!file) throw new AppError("BAD_FILE", "Choose the document to attach", 400);
+    await employeeService.assertActive(client, employeeId);
+    const vault = require("../../vault/document_vault/document_vault.service");
+    const doc = await vault.createDocument(client, {
+      entityRef: `employee:${employeeId}`,
+      docType: "LEAVE_EVIDENCE",
+      file,
+      originalName: file.originalname || null,
+      fileContext: "Leave evidence",
+      maxBytes: EVIDENCE_MAX_BYTES,
+      allowedTypes: EVIDENCE_TYPES,
+      sniff: true,
+      slug,
+      actor,
+    });
+    return { doc_id: doc.doc_id, file_name: doc.file_name || file.originalname || null };
+  },
+
   /** Self-service request — the employee is the caller, never the body. */
   async createMine(client, { data, actor = {} }) {
     if (!actor.employee_id) throw new AppError("NO_EMPLOYEE", "No employee record on this account", 422);
@@ -262,6 +290,7 @@ module.exports = {
         document_vault_id: [`Attach the document ${type.name.toLowerCase()} requires.`],
       });
     }
+    if (data.document_vault_id) await assertEmployeeDocument(client, data.document_vault_id, data.employee_id);
 
     const days = await priceRequest(client, data, type);
 
@@ -325,6 +354,10 @@ module.exports = {
       if (before.status === status) return before;
       throw new AppError("INVALID_TRANSITION", `Request already ${before.status}`, 422);
     }
+    // Maker-checker on HR's direct decision (tracker APR-04). A chain applies
+    // the rule in the engine; deciding directly used to skip it, so HR could
+    // approve leave they raised, or their own. The CEO may, and it is logged.
+    if (!viaChain) await assertNotOwnLeave(client, before, actor);
 
     if (status === "APPROVED" && isLeave(before.kind) && before.leave_type_id) {
       await chargeEntitlement(client, before, actor);
@@ -407,6 +440,11 @@ module.exports = {
       cancel_note: why,
       cancelled_by: by,
     });
+    // A withdrawn request leaves nothing waiting in anyone's approvals queue
+    // (tracker APR-05): its open task closes in the same transaction.
+    await require("../../../services/workflow/executor").closeForEntity(client, ref(id), {
+      note: `Closed because the request was cancelled: ${why}`,
+    });
     await emitEvent(client, { eventTypeKey: events.CANCELLED, moduleKey: events.MODULE, entityRef: ref(id), actorUserId: actor.user_id });
     await audit(client, { actorUserId: actor.user_id || null, action: "leave_allowance.cancelled", moduleKey: events.MODULE, entityRef: ref(id), before, after: row });
 
@@ -427,6 +465,45 @@ module.exports = {
     return row;
   },
 };
+
+const EVIDENCE_TYPES = ["application/pdf", "image/png", "image/jpeg", "image/webp"];
+const EVIDENCE_MAX_BYTES = 15 * 1024 * 1024;
+
+/** A leave request may carry only a document filed on its own employee. */
+async function assertEmployeeDocument(client, docId, employeeId) {
+  const { rows } = await client.query(
+    "SELECT 1 FROM document_vault WHERE doc_id = $1 AND entity_ref = $2",
+    [docId, `employee:${employeeId}`],
+  );
+  if (!rows.length) {
+    throw new AppError("VALIDATION_ERROR", "That document is not on this person's file", 422, {
+      document_vault_id: ["Attach the document again."],
+    });
+  }
+}
+
+/**
+ * The person who raised a leave request, and the employee it is for, do not
+ * decide it. "Raised" is the earliest attributed actor on the record, the same
+ * reading the approvals engine uses.
+ */
+async function assertNotOwnLeave(client, request, actor = {}) {
+  if (!actor || !actor.user_id) return { override: false };
+  const ownLeave = actor.employee_id && String(actor.employee_id) === String(request.employee_id);
+  const { requesterFor } = require("../../notification/notification.repo");
+  const makerId = ownLeave ? actor.user_id : await requesterFor(client, ref(request.leave_request_id));
+  return makerCheck(client, {
+    actor,
+    makerId,
+    entityRef: ref(request.leave_request_id),
+    moduleKey: events.MODULE,
+    code: "SELF_APPROVAL",
+    message: ownLeave
+      ? "This is your own leave, so someone else must decide it."
+      : "You raised this leave request, so someone else must decide it.",
+    what: "leave request",
+  });
+}
 
 /**
  * Check the balance and post the consumption, in that order and in the caller's

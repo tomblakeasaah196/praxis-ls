@@ -56,7 +56,11 @@ function nextStep(steps, afterSeq, amount) {
 async function getWorkflowForEvent(client, eventTypeKey) {
   const { rows } = await client.query(
     "SELECT w.*, et.module_key FROM workflow w JOIN event_type et ON et.event_type_id = w.event_type_id " +
-      "WHERE et.key = $1 AND w.is_active = true AND et.is_approvable = true ORDER BY w.created_at DESC LIMIT 1",
+      "WHERE et.key = $1 AND w.is_active = true AND w.retired_at IS NULL AND et.is_approvable = true " +
+      // An event the owner marked as needing no approval never opens a chain,
+      // even if one is still defined for it (WF-09). NULL is "not decided yet"
+      // and follows the chain, which is what every event did before 15110.
+      "AND COALESCE(et.approval_needed, true) = true ORDER BY w.created_at DESC LIMIT 1",
     [eventTypeKey],
   );
   return rows[0] || null;
@@ -64,7 +68,9 @@ async function getWorkflowForEvent(client, eventTypeKey) {
 
 async function getSteps(client, workflowId) {
   const { rows } = await client.query(
-    "SELECT * FROM workflow_step WHERE workflow_id = $1 ORDER BY step_seq ASC",
+    // Retired steps (removed after past approvals used them, 15110) are kept for
+    // those approvals' history and never route anything new.
+    "SELECT * FROM workflow_step WHERE workflow_id = $1 AND retired_at IS NULL ORDER BY step_seq ASC",
     [workflowId],
   );
   return rows;
@@ -78,13 +84,133 @@ async function getSteps(client, workflowId) {
  * to MOD-67 in the permission check, because a task nobody can action is worse
  * than one gated slightly too broadly.
  */
-function createTask(client, wf, step, { entityRef, amountXaf }) {
-  return insertOne(client, "approval_task", {
+function createTask(client, wf, step, { entityRef, amountXaf, assignedUserId = null, assignedRoleId, status = "PENDING", note = null }) {
+  const row = {
     workflow_id: wf.workflow_id, workflow_step_id: step.workflow_step_id,
     entity_ref: entityRef, amount_xaf: amountXaf ?? null,
-    assigned_role_id: step.role_id || null, status: "PENDING",
+    assigned_role_id: assignedRoleId !== undefined ? assignedRoleId : (step.role_id || null),
+    assigned_user_id: assignedUserId || null,
+    status,
     module_key: wf.module_key || null,
-  });
+  };
+  if (status !== "PENDING") {
+    row.acted_at = new Date().toISOString();
+    row.note = note;
+  }
+  return insertOne(client, "approval_task", row);
+}
+
+/* ── Line manager steps (tracker WF-01, owner decision Q11) ──────────────────
+ *
+ * A LINE_MANAGER step is decided by whoever the requester reports to
+ * (employee.reports_to), resolved when the step opens and written on the task
+ * as `assigned_user_id`, which Awaiting Me and the approvals queue already read.
+ *
+ * WHO the requester is: the person the record is about where the record says
+ * so (a leave request is about its employee, even when HR typed it), otherwise
+ * the person who raised it (the first attributed actor on the record, the same
+ * person maker-checker compares against).
+ *
+ * No manager, a manager with no active account, or a manager who IS the
+ * requester: the step is SKIPPED and recorded as such, and the request moves to
+ * the next step (owner decision of 10/12/2026). A line manager step that is the
+ * LAST step cannot skip to nothing, because five of the modules that start a
+ * chain do not finalise an auto-approval (W8); it goes to the CEO instead, so
+ * the request always reaches somebody who can decide it.
+ */
+const SUBJECT_EMPLOYEE = {
+  leave_allowance: "SELECT employee_id FROM leave_request WHERE leave_request_id = $1",
+};
+
+async function one(client, sql, params) {
+  try {
+    const res = await client.query(sql, params);
+    return res && res.rows && res.rows[0] ? res.rows[0] : null;
+  } catch (err) {
+    logger.warn({ err }, "[workflow] line manager lookup failed; the step is treated as having no manager");
+    return null;
+  }
+}
+
+async function lineManagerFor(client, entityRef) {
+  const { identityPrefix } = require("../../shared/db/identity-schema");
+  const repo = require("../../modules/notification/notification.repo");
+  const id = await identityPrefix(client);
+  const [type, recordId] = String(entityRef).split(":");
+  const maker = await repo.requesterFor(client, entityRef);
+
+  let employeeId = null;
+  if (SUBJECT_EMPLOYEE[type] && recordId) {
+    const row = await one(client, SUBJECT_EMPLOYEE[type], [recordId]);
+    employeeId = row ? row.employee_id : null;
+  }
+  if (!employeeId && maker) {
+    const row = await one(client, `SELECT employee_id FROM ${id}app_user WHERE user_id = $1`, [maker]);
+    employeeId = row ? row.employee_id : null;
+  }
+  if (!employeeId) return { userId: null, reason: "No employee record for the requester, so there is no line manager." };
+
+  const mgr = await one(
+    client,
+    "SELECT m.employee_id, m.full_name FROM employee e JOIN employee m ON m.employee_id = e.reports_to " +
+      "WHERE e.employee_id = $1 AND m.is_active = true",
+    [employeeId],
+  );
+  if (!mgr) return { userId: null, reason: "The requester has no line manager." };
+
+  const user = await one(
+    client,
+    `SELECT user_id FROM ${id}app_user WHERE employee_id = $1 AND status = 'ACTIVE' ORDER BY created_at LIMIT 1`,
+    [mgr.employee_id],
+  );
+  if (!user) return { userId: null, reason: `${mgr.full_name || "The line manager"} has no active account.` };
+  if (maker && String(user.user_id) === String(maker)) {
+    return { userId: null, reason: "The line manager raised this request." };
+  }
+  return { userId: user.user_id, name: mgr.full_name || null };
+}
+
+async function ceoRoleId(client) {
+  const { identityPrefix } = require("../../shared/db/identity-schema");
+  const id = await identityPrefix(client);
+  const row = await one(client, `SELECT role_id FROM ${id}role WHERE code = 'CEO' LIMIT 1`, []);
+  return row ? row.role_id : null;
+}
+
+/**
+ * Open the next applicable step after `afterSeq` and return it, recording any
+ * line manager step that had to be skipped on the way. Null when the chain has
+ * no further step.
+ */
+async function openNext(client, wf, steps, afterSeq, { entityRef, amountXaf, excludeUserId = null }) {
+  const applicable = applicableSteps(steps, amountXaf);
+  let cursor = afterSeq;
+  for (;;) {
+    const step = applicable.find((s) => s.step_seq > cursor);
+    if (!step) return null;
+    let assignedUserId = null;
+    let assignedRoleId;
+    if (step.approver_kind === "LINE_MANAGER") {
+      const mgr = await lineManagerFor(client, entityRef);
+      if (mgr.userId) {
+        assignedUserId = mgr.userId;
+        assignedRoleId = null;
+      } else if (applicable.some((s) => s.step_seq > step.step_seq)) {
+        await createTask(client, wf, step, { entityRef, amountXaf, assignedRoleId: null, status: "SKIPPED", note: mgr.reason });
+        cursor = step.step_seq;
+        continue;
+      } else {
+        assignedRoleId = await ceoRoleId(client);
+      }
+    }
+    const task = await createTask(client, wf, step, { entityRef, amountXaf, assignedUserId, assignedRoleId });
+    const roleId = assignedRoleId !== undefined ? assignedRoleId : step.role_id;
+    // Tell whoever decides it (best-effort; never blocks task creation).
+    await require("./notify-approvals").onTaskOpened(client, {
+      entityRef, roleId, userId: assignedUserId, amountXaf, excludeUserId,
+    });
+    return { task, step };
+  }
 }
 
 /**
@@ -134,17 +260,16 @@ async function start(client, { eventTypeKey, entityRef, amountXaf = null, actorU
     return { autoApproved: true, reason: "no_workflow" };
   }
   const steps = await getSteps(client, wf.workflow_id);
-  const applicable = applicableSteps(steps, amountXaf);
-  if (applicable.length === 0) {
+  if (applicableSteps(steps, amountXaf).length === 0) {
     warnAutoApproved(eventTypeKey, entityRef, "no_applicable_step");
     return { autoApproved: true, reason: "no_applicable_step" };
   }
-  const task = await createTask(client, wf, applicable[0], { entityRef, amountXaf });
-  // Tell the eligible approvers (best-effort; never blocks task creation).
-  await require("./notify-approvals").onTaskOpened(client, {
-    entityRef, roleId: applicable[0].role_id, amountXaf, excludeUserId: actorUserId,
-  });
-  return { autoApproved: false, task, workflow_id: wf.workflow_id, step_seq: applicable[0].step_seq };
+  const opened = await openNext(client, wf, steps, -Infinity, { entityRef, amountXaf, excludeUserId: actorUserId });
+  if (!opened) {
+    warnAutoApproved(eventTypeKey, entityRef, "no_applicable_step");
+    return { autoApproved: true, reason: "no_applicable_step" };
+  }
+  return { autoApproved: false, task: opened.task, workflow_id: wf.workflow_id, step_seq: opened.step.step_seq };
 }
 
 const ACTION_STATUS = { validate: "VALIDATED", approve: "APPROVED", reject: "REJECTED", skip: "SKIPPED" };
@@ -178,15 +303,28 @@ const KIND_ACTIONS = {
  *           unscoped steps: not being in the organigramme is not the same as
  *           being everywhere in it.
  *
- * The CEO bypasses both, consistent with requirePermission (PRD §3). The CEO does
- * NOT bypass maker-checker below — see the note there.
+ * The CEO bypasses both, consistent with requirePermission (PRD §3). The CEO
+ * passes maker-checker below only by confirming it as an override (APR-01).
  */
 function assertEligible(task, actor) {
   if (actor.is_ceo === true) return;
 
-  if (task.step_role_id) {
+  // A task assigned to one person (a line manager step, WF-01) is theirs alone.
+  if (task.assigned_user_id) {
+    if (String(task.assigned_user_id) !== String(actor.user_id || "")) {
+      throw new AppError(
+        "NOT_ELIGIBLE",
+        "This step is for the requester's line manager",
+        403,
+      );
+    }
+    return;
+  }
+
+  const roleId = task.step_role_id || task.assigned_role_id || null;
+  if (roleId) {
     const held = Array.isArray(actor.role_ids) ? actor.role_ids : [];
-    if (!held.includes(task.step_role_id)) {
+    if (!held.includes(roleId)) {
       throw new AppError(
         "NOT_ELIGIBLE",
         "This step is assigned to a role you do not hold",
@@ -227,36 +365,46 @@ function assertEligible(task, actor) {
 }
 
 /**
- * Maker-checker: the person who raised a record may never decide it.
+ * Maker-checker: the person who raised a record does not decide it.
  *
  * The "maker" is the earliest attributed actor on the entity in `event_log`,
- * which is how `notify-approvals` already identifies the requester to notify —
- * the comparison existed, it just decided whether to send a notification rather
- * than whether the action was allowed (audit finding W5).
+ * which is how `notify-approvals` identifies the requester to notify (audit
+ * finding W5).
  *
- * Enforced for EVERYONE, CEO included. That is a deliberate departure from the
- * CEO's RBAC bypass: segregation of duties is the one control whose whole
- * purpose is that no single person can complete a transaction alone, and a
- * bypass for the most powerful account is the case it exists for. Confirmed as
- * "maker-checker must always be enforced". On a tenant small enough that the
- * only approver is also the only requester, this WILL block — that is the
- * control working, and the answer is a second user, not an exemption.
+ * The CEO is the one exception (tracker APR-01, owner decision Q9 of
+ * 10/12/2026): the CEO may decide what the CEO raised, so that work never waits
+ * on a call to unblock it. It is deliberate and visible, never accidental: the
+ * decision must carry `ceoOverride: true` (the screen asks "You raised this.
+ * Approve it as CEO?" first), the task is marked `ceo_override`, and the audit
+ * log records `approval.ceo_override`. Without the flag the CEO gets
+ * CEO_OVERRIDE_CONFIRM, which is the screen's cue to ask.
  *
  * A null maker (nothing attributed on the entity, e.g. a system-generated record,
  * or TEST mode where actor attribution is dropped to survive the cross-schema FK)
- * means there is no one to check against — an absence, not a bypass.
+ * means there is no one to check against: an absence, not a bypass.
  */
-async function assertNotMaker(client, task, actor) {
-  if (!actor.user_id) return;
+async function assertNotMaker(client, task, actor, { ceoOverride = false } = {}) {
+  if (!actor.user_id) return { override: false };
   const repo = require("../../modules/notification/notification.repo");
   const maker = await repo.requesterFor(client, task.entity_ref);
-  if (maker && maker === actor.user_id) {
+  if (!maker || String(maker) !== String(actor.user_id)) return { override: false };
+  if (actor.is_ceo === true && !ceoOverride) {
     throw new AppError(
-      "SELF_APPROVAL",
-      "You raised this item — it must be decided by someone else",
-      403,
+      "CEO_OVERRIDE_CONFIRM",
+      "You raised this item. Confirm that you are deciding it as CEO.",
+      409,
     );
   }
+  const { makerCheck } = require("./maker-checker");
+  return makerCheck(client, {
+    actor,
+    makerId: maker,
+    entityRef: task.entity_ref,
+    moduleKey: task.module_key || null,
+    code: "SELF_APPROVAL",
+    message: "You raised this item, so someone else must decide it.",
+    what: "approval task",
+  });
 }
 
 /**
@@ -272,12 +420,12 @@ async function assertNotMaker(client, task, actor) {
  * env-independent like grants, so reading it on the env client would judge a TEST
  * approval against an empty sandbox.user_scope.
  */
-async function act(client, { approvalTaskId, action, actor = {}, note = null }) {
+async function act(client, { approvalTaskId, action, actor = {}, note = null, ceoOverride = false }) {
   const status = ACTION_STATUS[action];
   if (!status) throw new AppError("BAD_ACTION", "action must be validate|approve|reject|skip", 422);
 
   const { rows } = await client.query(
-    "SELECT at.*, ws.step_seq, ws.workflow_id, ws.step_kind, " +
+    "SELECT at.*, ws.step_seq, ws.workflow_id, ws.step_kind, ws.approver_kind, " +
       "ws.role_id AS step_role_id, ws.scope_id AS step_scope_id, " +
       "ws.capability_code AS step_capability_code " +
       "FROM approval_task at " +
@@ -297,31 +445,55 @@ async function act(client, { approvalTaskId, action, actor = {}, note = null }) 
     );
   }
 
+  // A rejection always says why: the requester reads it to know what to change
+  // (owner, 10/12/2026). The route checks it too; this covers the AI and any
+  // other caller that reaches the engine without the route.
+  if (action === "reject" && String(note || "").trim().length < 3) {
+    throw new AppError("REASON_REQUIRED", "Say why this is rejected", 422, {
+      note: ["Say why this is rejected, so the requester knows what to change."],
+    });
+  }
+
   assertEligible(task, actor);
-  await assertNotMaker(client, task, actor);
+  const { override } = await assertNotMaker(client, task, actor, { ceoOverride });
 
   await client.query(
-    "UPDATE approval_task SET status = $2, acted_by = $3, acted_at = now(), note = $4 WHERE approval_task_id = $1",
-    [approvalTaskId, status, actor.user_id || null, note],
+    "UPDATE approval_task SET status = $2, acted_by = $3, acted_at = now(), note = $4, ceo_override = $5 WHERE approval_task_id = $1",
+    [approvalTaskId, status, actor.user_id || null, note, override === true],
   );
 
   const notifyApprovals = require("./notify-approvals");
 
   if (action === "reject") {
-    await notifyApprovals.onOutcome(client, { entityRef: task.entity_ref, approved: false, actorUserId: actor.user_id || null });
-    return { completed: true, approved: false, entityRef: task.entity_ref };
+    await notifyApprovals.onOutcome(client, { entityRef: task.entity_ref, approved: false, actorUserId: actor.user_id || null, note });
+    return { completed: true, approved: false, entityRef: task.entity_ref, ceo_override: override === true };
   }
 
   const steps = await getSteps(client, task.workflow_id);
-  const next = nextStep(steps, task.step_seq, task.amount_xaf);
-  if (!next) {
+  const wf = { workflow_id: task.workflow_id, module_key: task.module_key || null };
+  const opened = await openNext(client, wf, steps, task.step_seq, {
+    entityRef: task.entity_ref, amountXaf: task.amount_xaf, excludeUserId: actor.user_id || null,
+  });
+  if (!opened) {
     await notifyApprovals.onOutcome(client, { entityRef: task.entity_ref, approved: true, actorUserId: actor.user_id || null });
-    return { completed: true, approved: true, entityRef: task.entity_ref };
+    return { completed: true, approved: true, entityRef: task.entity_ref, ceo_override: override === true };
   }
-  const newTask = await createTask(client, { workflow_id: task.workflow_id }, next, { entityRef: task.entity_ref, amountXaf: task.amount_xaf });
-  // Notify the next step's approvers that it's now their turn.
-  await notifyApprovals.onTaskOpened(client, { entityRef: task.entity_ref, roleId: next.role_id, amountXaf: task.amount_xaf, excludeUserId: actor.user_id || null });
-  return { advanced: true, task: newTask, step_seq: next.step_seq };
+  return { advanced: true, task: opened.task, step_seq: opened.step.step_seq, ceo_override: override === true };
+}
+
+/**
+ * The record behind these tasks stopped waiting (a leave request withdrawn,
+ * tracker APR-05): its pending tasks close as CANCELLED, so nothing sits in
+ * Approvals asking for a decision that no longer exists. Returns how many closed.
+ */
+async function closeForEntity(client, entityRef, { note = "Closed because the request was withdrawn." } = {}) {
+  if (!entityRef) return 0;
+  const res = await client.query(
+    "UPDATE approval_task SET status = 'CANCELLED', acted_at = now(), note = $2 " +
+      "WHERE entity_ref = $1 AND status = 'PENDING'",
+    [entityRef, note],
+  );
+  return (res && res.rowCount) || 0;
 }
 
 async function pendingForEntity(client, entityRef) {
@@ -333,7 +505,7 @@ async function pendingForEntity(client, entityRef) {
 }
 
 module.exports = {
-  stepApplies, applicableSteps, nextStep, start, act, pendingForEntity,
+  stepApplies, applicableSteps, nextStep, start, act, pendingForEntity, closeForEntity, lineManagerFor,
   // Exported for unit tests — the routing and eligibility rules are pure and are
   // the part worth pinning down, same rationale as stepApplies/nextStep above.
   assertEligible, KIND_ACTIONS,

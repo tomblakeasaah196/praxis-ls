@@ -62,6 +62,8 @@ import { useSigningProof } from "@/components/signing/use-signing-proof";
 import { MyAdvanceRequests, RequestAdvanceModal } from "./advance-request";
 import { MyContractModal } from "./my-contract-sign";
 import { PagedView, SubTabs } from "./my-hr-paged";
+import { LeaveEvidenceField } from "./leave-evidence";
+import { useLeaveEvidence } from "./use-leave-evidence";
 import { PAGE_SIZE, useRefreshPaths, useView } from "./my-hr-paged-state";
 
 /* ── what the /mine endpoints return ──────────────────────────────────────── */
@@ -395,6 +397,8 @@ export function RequestLeaveForm({
   const toast = useToast();
   const chosen = balances.find((b) => b.leave_type_id === f.leave_type_id);
   const backwards = Boolean(f.starts_on && f.ends_on && f.ends_on < f.starts_on);
+  const evidence = useLeaveEvidence(null);
+  const needsDocument = Boolean(chosen?.requires_document);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -402,6 +406,8 @@ export function RequestLeaveForm({
     setError(null);
     setDateError({});
     try {
+      // The document goes first, so the request can carry its id (APR-03).
+      const documentId = needsDocument ? await evidence.send() : null;
       await tenant("/leave/mine", {
         method: "POST",
         body: {
@@ -410,6 +416,7 @@ export function RequestLeaveForm({
           starts_on: f.starts_on,
           ends_on: f.ends_on,
           reason: f.reason.trim() || undefined,
+          document_vault_id: documentId || undefined,
         },
       });
       toast.success(tr("Leave request sent to HR."));
@@ -458,16 +465,18 @@ export function RequestLeaveForm({
           <Field label={tr("Reason")} className="sm:col-span-2">
             <Textarea rows={2} maxLength={2000} value={f.reason} onChange={(e) => set("reason", e.target.value)} />
           </Field>
+          {needsDocument && chosen && <LeaveEvidenceField upload={evidence.upload} typeName={chosen.name} />}
         </div>
-        {chosen?.requires_document && (
-          <p className="text-sm text-muted-foreground">{tr("This leave needs a document. HR will ask you for it.")}</p>
-        )}
         {error && <ErrorState message={error} />}
         <div className="flex justify-end gap-2">
           <Button type="button" variant="outline" onClick={onClose} disabled={busy}>
             {tr("Cancel")}
           </Button>
-          <Button type="submit" loading={busy} disabled={busy || !f.starts_on || !f.ends_on || backwards}>
+          <Button
+            type="submit"
+            loading={busy}
+            disabled={busy || !f.starts_on || !f.ends_on || backwards || (needsDocument && !evidence.picked)}
+          >
             {tr("Send Request")}
           </Button>
         </div>

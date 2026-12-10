@@ -66,6 +66,8 @@ import {
 import { TaskDialog } from "./tasks/task-dialog";
 import { EventDialog } from "./calendar/event-dialog";
 import { useCan, useCanOpenRoute } from "@/lib/route-access";
+import { useDecideApproval } from "@/features/governance/use-decide-approval";
+import { tr } from "@/lib/i18n";
 
 /* ── focused Today panel reads ──────────────────────────────────────────── */
 
@@ -176,7 +178,8 @@ export function TodayPage() {
   const notes = alertsQ.data ?? [];
 
   /*
-   * Awaiting Me is offered only to someone who can open the approvals queue.
+   * Awaiting Me is offered to someone who can open the approvals queue, and
+   * to anyone a chain named for a step (below).
    * The server lists what the caller may APPROVE (by module), but acting
    * happens in the queue, and the queue is MOD-67's. A role that may approve
    * an invoice but not open the queue was shown rows it could do nothing
@@ -184,7 +187,14 @@ export function TodayPage() {
    * the smallest correct answer; the notification that announced each
    * approval still reaches them.
    */
-  const showApprovals = canOpen("/governance/approvals");
+  const queueOpen = canOpen("/governance/approvals");
+  // A step the chain gave this person by name (they are the requester's line
+  // manager, WF-01) is theirs to answer here even without the queue: the
+  // panel then shows it with its own Approve and Reject.
+  const named = approvals.some((a) => !!a.assigned_user_id);
+  const showApprovals = queueOpen || named;
+  const [decide, decideDialogs] = useDecideApproval();
+  const [deciding, setDeciding] = React.useState<string | null>(null);
 
   // "Cash to account for" (MOD-76, owner Q10) — its own fetch so it never gates
   // the day timeline, and its own panel below the day.
@@ -198,6 +208,21 @@ export function TodayPage() {
   /** Opening an alert reads it, as the bell does. The list is re-read either
    *  way, so a failure leaves the alert where it was and says so. */
   const toast = useToast();
+  async function decideHere(a: WorkspaceApproval, action: "approve" | "reject") {
+    const id = String(a.approval_task_id || a.id || "");
+    setDeciding(id + action);
+    try {
+      if (await decide(a, action)) {
+        toast.success(action === "approve" ? tr("Approved.") : tr("Rejected, with your reason."));
+        void approvalsQ.refetch();
+      }
+    } catch (e) {
+      toast.error(errMsg(e));
+    } finally {
+      setDeciding(null);
+    }
+  }
+
   const markRead = React.useCallback(
     async (id: string) => {
       try {
@@ -285,6 +310,7 @@ export function TodayPage() {
           The inner fix is the `min-w-0` on the alert title below; this is the
           boundary that stops any future row doing the same thing to the pair.
         */}
+        {decideDialogs}
         <div className={`grid gap-4 ${showApprovals ? "lg:grid-cols-2" : ""}`}>
           {showApprovals && (
             <Panel
@@ -331,6 +357,35 @@ export function TodayPage() {
                           </span>
                         </>
                       );
+                      if (a.assigned_user_id && id) {
+                        return (
+                          <li
+                            key={id}
+                            className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border px-3 py-2 text-sm"
+                          >
+                            <span className="flex min-w-0 flex-1 items-center justify-between gap-3">{row}</span>
+                            <span className="flex shrink-0 gap-1.5">
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                loading={deciding === id + "reject"}
+                                disabled={!!deciding}
+                                onClick={() => void decideHere(a, "reject")}
+                              >
+                                {tr("Reject")}
+                              </Button>
+                              <Button
+                                size="sm"
+                                loading={deciding === id + "approve"}
+                                disabled={!!deciding}
+                                onClick={() => void decideHere(a, "approve")}
+                              >
+                                {tr("Approve")}
+                              </Button>
+                            </span>
+                          </li>
+                        );
+                      }
                       return (
                         <li key={id || i}>
                           {id ? (

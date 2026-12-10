@@ -26,6 +26,7 @@ const { authMiddleware } = require("../../../middleware/auth");
 const { requirePermission } = require("../../../middleware/rbac");
 const controller = require("./leave_allowance.controller");
 const validator = require("./leave_allowance.validator");
+const { singleFile } = require("../../../shared/http/upload.middleware");
 
 const M = "MOD-15";
 const router = express.Router();
@@ -35,6 +36,8 @@ router.use(authMiddleware);
 router.get("/mine", controller.mine);
 router.get("/mine/balances", controller.myBalances);
 // Self-service request — the employee is the caller, no MOD grant needed.
+// The document a leave type asks for, filed on Save before the request (APR-03).
+router.post("/mine/evidence", singleFile("file"), controller.uploadMineEvidence);
 router.post("/mine", validator.mineCreate, controller.createMine);
 // Cancelling or withdrawing your own request. A note is required, as for HR.
 router.post("/mine/:id/cancel", validator.cancel, controller.cancelMine);
@@ -53,6 +56,7 @@ router.get("/balances/:employeeId", requirePermission(M, "view"), controller.bal
 router.get("/ledger/:employeeId", requirePermission(M, "view"), controller.ledger);
 router.post("/adjustments", requirePermission(M, "approve"), validator.adjust, controller.adjust);
 
+router.post("/evidence", requirePermission(M, "create"), singleFile("file"), controller.uploadEvidence);
 router.get("/", requirePermission(M, "view"), controller.list);
 router.post("/", requirePermission(M, "create"), validator.create, controller.create);
 router.get("/:id", requirePermission(M, "view"), controller.get);

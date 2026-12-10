@@ -3,7 +3,8 @@
  * 4 Dec 2026).
  *
  *   Approvals    what is waiting on a decision
- *   Workflows    the approval chains
+ *   Approval Chains  who decides what, in order (tab key `workflows`, so
+ *                    old links still land on it)
  *   Users        people, and one page per person with everything they can do
  *   Roles        roles, and one page per role: its access and hidden fields
  *   Audit Ledger the record of every security-critical act
@@ -27,14 +28,14 @@
 import { TabbedHub } from "@/components/tabbed-hub";
 import { hubTabs } from "@/app/layout/areas";
 import { ApprovalsPage } from "./approvals";
-import { WorkflowsPage } from "./workflows";
+import { ApprovalChainsPage } from "./approval-chains";
 import { AuditPage } from "./audit";
 import { UsersPage } from "@/features/security/users";
 import { RolesPage } from "@/features/security/roles";
 
 const TABS = hubTabs("/governance", {
   approvals: ApprovalsPage,
-  workflows: WorkflowsPage,
+  workflows: ApprovalChainsPage,
   users: UsersPage,
   roles: RolesPage,
   audit: AuditPage,

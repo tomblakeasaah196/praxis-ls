@@ -1,4 +1,4 @@
-// search:none — workflow definitions are configuration on Governance › Workflows.
+// search:none — approval chains are configuration on Governance › Approval Chains.
 "use strict";
 const { asyncHandler, AppError } = require("../../utils/errors");
 const identityCache = require("../../shared/cache/identity-cache");
@@ -27,19 +27,20 @@ const actor = (req) => req.user || { user_id: null };
  * schema the ids actually come from.
  */
 async function assertStepRefs(req, body = {}) {
-  const roleId = body.role_id || null;
-  const scopeId = body.scope_id || null;
-  if (!roleId && !scopeId) return;
+  const list = Array.isArray(body.steps) ? body.steps : [body];
+  const roleIds = [...new Set(list.map((x) => x && x.approver_kind !== "LINE_MANAGER" && x.role_id).filter(Boolean))];
+  const scopeIds = [...new Set(list.map((x) => x && x.scope_id).filter(Boolean))];
+  if (!roleIds.length && !scopeIds.length) return;
 
   const missing = await req.identityDb(async (c) => {
     const out = [];
-    if (roleId) {
-      const { rows } = await c.query("SELECT 1 FROM role WHERE role_id = $1 LIMIT 1", [roleId]);
-      if (!rows.length) out.push("role");
+    if (roleIds.length) {
+      const { rows } = await c.query("SELECT count(*)::int AS n FROM role WHERE role_id = ANY($1::uuid[])", [roleIds]);
+      if (rows[0].n !== roleIds.length) out.push("role");
     }
-    if (scopeId) {
-      const { rows } = await c.query("SELECT 1 FROM scope WHERE scope_id = $1 LIMIT 1", [scopeId]);
-      if (!rows.length) out.push("scope");
+    if (scopeIds.length) {
+      const { rows } = await c.query("SELECT count(*)::int AS n FROM scope WHERE scope_id = ANY($1::uuid[])", [scopeIds]);
+      if (rows[0].n !== scopeIds.length) out.push("scope");
     }
     return out;
   });
@@ -115,6 +116,36 @@ module.exports = {
       ),
     });
   }),
+  /** Save the chain window: the whole list of steps, in order (WF-02..04). */
+  replaceSteps: asyncHandler(async (req, res) => {
+    await assertStepRefs(req, req.body);
+    const out = await req.tenantDb((c) =>
+      service.replaceSteps(c, {
+        workflowId: req.params.id,
+        steps: req.body.steps,
+        note: req.body.change_note || null,
+        actor: actor(req),
+      }),
+    );
+    res.json({ data: out });
+  }),
+
+  listVersions: asyncHandler(async (req, res) =>
+    res.json({ data: await req.tenantDb((c) => service.listVersions(c, req.params.id)) }),
+  ),
+
+  approvalChains: asyncHandler(async (req, res) =>
+    res.json({ data: await req.tenantDb((c) => service.approvalChains(c)) }),
+  ),
+
+  setApprovalNeeded: asyncHandler(async (req, res) =>
+    res.json({
+      data: await req.tenantDb((c) =>
+        service.setApprovalNeeded(c, { key: req.params.key, needed: req.body.approval_needed, actor: actor(req) }),
+      ),
+    }),
+  ),
+
   removeStep: asyncHandler(async (req, res) => {
     const row = await req.tenantDb((c) =>
       service.removeStep(c, { workflowId: req.params.id, stepId: req.params.stepId, actor: actor(req) }),
@@ -130,19 +161,30 @@ module.exports = {
     // identity client for the same reason grants are.
     const u = actor(req);
     const viewer = u.is_ceo === true
-      ? { isCeo: true }
+      ? { isCeo: true, userId: u.user_id }
       : {
         isCeo: false,
+        userId: u.user_id,
         roleIds: u.role_ids || [],
         moduleKeys: await req.identityDb((c) => identityCache.getApprovableModules(c, u.role_ids || [])),
       };
-    res.json({ data: await req.tenantDb((c) => service.listApprovals(c, req.query, viewer)) });
+    const rows = await req.tenantDb((c) => service.listApprovals(c, req.query, viewer));
+    // What the queue needs to ask the right question: is this the caller's own
+    // item, and may they decide it anyway (the CEO, APR-01).
+    res.json({
+      data: rows.map((r) => {
+        const mine = !!(u.user_id && r.raised_by && String(r.raised_by) === String(u.user_id));
+        const named = !!(u.user_id && r.assigned_user_id && String(r.assigned_user_id) === String(u.user_id));
+        return { ...r, raised_by_me: mine, can_override: mine && u.is_ceo === true, assigned_to_me: named };
+      }),
+    });
   }),
 
   actApproval: asyncHandler(async (req, res) => {
     const decider = await approvalActor(req);
     const result = await req.tenantDb((c) => service.actApproval(c, {
       approvalTaskId: req.params.id, action: req.body.action, note: req.body.note,
+      ceoOverride: req.body.ceo_override === true,
       actor: decider,
     }));
     res.json({ data: result });

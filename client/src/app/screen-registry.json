@@ -86,19 +86,23 @@
     },
     {
       "id": "workflows",
-      "title": "Workflows",
+      "title": "Approval Chains",
       "route": "/governance/workflows",
       "area": "governance",
       "module_key": "MOD-67",
-      "purpose": "Universal Event Engine: event types, workflows, steps.",
+      "purpose": "Every event that can wait for a decision, and who decides it, in order: a role or the requester's line manager. Each chain has its history of versions. Events can be marked as needing no approval.",
       "actions": [
         "list_event_types",
+        "list_approval_chains",
         "list_workflows",
         "get_workflow",
+        "list_workflow_versions",
         "create_workflow",
-        "add_workflow_step"
+        "add_workflow_step",
+        "save_workflow_steps",
+        "set_event_approval_needed"
       ],
-      "title_fr": "Flux de travail"
+      "title_fr": "Circuits d'approbation"
     },
     {
       "id": "approvals",
