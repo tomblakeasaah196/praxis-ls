@@ -119,6 +119,8 @@ async function build(c, input, opts = {}) {
   const cat = opts.cat || (await catalogue.load(c));
   const exclude = new Set(input.exclude || []);
   const include = new Set(input.include || []);
+  // Nullable links the type says belong to the record (types.js, `owned`).
+  const owned = new Set(t.owned || []);
 
   const root = await rowOf(c, t.table, t.pk, input.id);
   if (!root) throw new AppError("PURGE_NOT_FOUND", "That record does not exist, or was already removed.", 404);
@@ -207,7 +209,7 @@ async function build(c, input, opts = {}) {
             block("append_only", `${fk.child_table} is a permanent record and points at ${n.what}${n.number ? " " + n.number : ""}.`, { node: n.key, table: fk.child_table });
             continue;
           }
-          if (fk.on_delete === "c" || !fk.nullable) {
+          if (fk.on_delete === "c" || !fk.nullable || owned.has(`${fk.child_table}.${fk.child_col}`)) {
             if (!childPk) {
               block("no_key", `${fk.child_table} has no primary key, so its rows under ${n.key} cannot be listed one by one.`, { node: n.key, table: fk.child_table });
               continue;
@@ -298,9 +300,11 @@ async function build(c, input, opts = {}) {
     if (n.table === "invoice" || n.table === "quotation" || n.table === "costing") refs.push(`${n.table}:${n.id}`);
     const params = [refs];
     let sql = "SELECT * FROM document_vault WHERE entity_ref = ANY($1::text[])";
-    if (n.row.pdf_vault_id) {
-      params.push(n.row.pdf_vault_id);
-      sql += ` OR doc_id = $${params.length}`;
+    // The file a record points at: a document's PDF, an employee paper's scan.
+    const vaultIds = [n.row.pdf_vault_id, n.row.vault_id].filter(Boolean);
+    if (vaultIds.length) {
+      params.push(vaultIds);
+      sql += ` OR doc_id = ANY($${params.length}::uuid[])`;
     }
     if (n.table === "dossier") {
       params.push(n.id);

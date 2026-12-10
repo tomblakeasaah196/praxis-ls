@@ -133,7 +133,13 @@ function DesktopFrame({ areas, here, page, pathname }: { areas: NavArea[]; here:
               <>
                 <span>{here.area.label}</span>
                 <ChevronRight size={16} aria-hidden="true" />
-                <b>{here.page.label}</b>
+                {here.leaf ? <Link to={here.page.to}>{here.page.label}</Link> : <b>{here.page.label}</b>}
+                {here.leaf && (
+                  <>
+                    <ChevronRight size={16} aria-hidden="true" />
+                    <b>{here.leaf}</b>
+                  </>
+                )}
               </>
             ) : (
               <b>{here.page?.label ?? accountPage(pathname)?.label ?? "Praxis LS Admin"}</b>

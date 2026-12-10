@@ -7,9 +7,9 @@
  * a request's page does not, because the CEO approved exactly this plan).
  */
 import type { ReactNode } from "react";
-import { Card, Pill } from "@/components/ui";
+import { Card, InfoHint, Pill } from "@/components/ui";
 import { Callout, KeyValue } from "@/components/blocks";
-import type { Candidate, Category, Colleague, Handover, Plan, PlanNode } from "@/lib/purge";
+import { statusLabel, type AttachedRow, type Candidate, type Category, type Colleague, type Handover, type Plan, type PlanNode } from "@/lib/purge";
 
 const VIA_LABEL: Record<string, string> = {
   root: "The Record",
@@ -33,7 +33,7 @@ function nodeLine(n: PlanNode): ReactNode {
     <>
       <span>{n.what || pretty(n.table)}</span>
       {n.number && <span className="mono"> {n.number}</span>}
-      {n.status && <span className="muted"> · {String(n.status).toLowerCase().replace(/_/g, " ")}</span>}
+      {n.status && <span className="muted"> · {statusLabel(n.status)}</span>}
     </>
   );
 }
@@ -96,7 +96,7 @@ function RecordPlan({ plan, onToggle }: { plan: Plan; onToggle?: (c: Candidate) 
                 <input type="checkbox" checked={c.ticked} disabled={!onToggle} onChange={() => onToggle?.(c)} />
                 <span style={{ fontWeight: 600 }}>{c.what}</span>
                 {c.number && <span className="mono">{c.number}</span>}
-                {c.status && <Pill tone="mute">{String(c.status).toLowerCase().replace(/_/g, " ")}</Pill>}
+                {c.status && <Pill tone="mute">{statusLabel(c.status)}</Pill>}
                 <span className="muted" style={{ fontSize: 12.5 }}>{c.why}</span>
               </label>
             ))}
@@ -127,7 +127,7 @@ function RecordPlan({ plan, onToggle }: { plan: Plan; onToggle?: (c: Candidate) 
               <div key={n.key} className="row" style={{ gap: 8, alignItems: "center" }}>
                 <span className="mono">{n.number}</span>
                 <Pill tone={n.outcome === "freed" ? "ok" : "warn"}>{n.outcome === "freed" ? "Freed" : "Gap Recorded"}</Pill>
-                <span className="muted" style={{ fontSize: 12.5 }}>{n.reason}</span>
+                <InfoHint label={n.number}>{n.reason}</InfoHint>
               </div>
             ))}
           </div>
@@ -153,8 +153,49 @@ function summariseUnlink(us: Plan["unlink"]): string {
   return [...by].map(([t, k]) => `${k} ${pretty(t)}`).join(", ");
 }
 
+const ATTACHED_TONE: Record<AttachedRow["outcome"], "bad" | "warn" | "mute"> = { goes: "bad", "link cleared": "warn", kept: "mute" };
+const ATTACHED_LABEL: Record<AttachedRow["outcome"], string> = { goes: "Deleted", "link cleared": "Link Cleared", kept: "Kept" };
+
+/** A person who never signed in: what is attached to the employee record, and what becomes of it. */
+function EmployeePlan({ plan }: { plan: Plan }) {
+  const p = plan.person!;
+  const e = plan.employee!;
+  const deleting = e.mode === "delete";
+  return (
+    <>
+      <Card title={p.full_name}>
+        <KeyValue
+          items={[
+            ["Email", p.email ? <span className="mono" key="e">{p.email}</span> : "None"],
+            ["Staff Number", p.staff_no ? <span className="mono" key="s">{p.staff_no}</span> : "None"],
+            ["Sign-In", "None, never signed in"],
+            ["Employee Record", p.employee_status ? statusLabel(p.employee_status) : "None linked"],
+          ]}
+        />
+      </Card>
+      <Callout tone={deleting ? "bad" : "warn"}>
+        <b>{deleting ? "The employee record will be deleted completely." : "The employee record will be set to Terminated."}</b>
+        <div style={{ marginTop: 4 }}>{e.sentences.join(" ")}</div>
+      </Callout>
+      {e.attached.length > 0 && (
+        <Card title="Attached to Them">
+          <div className="stack" style={{ gap: 6 }}>
+            {e.attached.map((a) => (
+              <div key={`${a.table}|${a.outcome}`} className="row" style={{ gap: 10, alignItems: "center" }}>
+                <Pill tone={ATTACHED_TONE[a.outcome]}>{ATTACHED_LABEL[a.outcome]}</Pill>
+                <span>{a.count} {a.what}</span>
+              </div>
+            ))}
+          </div>
+        </Card>
+      )}
+    </>
+  );
+}
+
 function PersonPlan({ plan, onHandover, handover, colleagues }: { plan: Plan; onHandover?: (key: keyof Handover, userId: string | null) => void; handover?: Handover; colleagues?: Colleague[] }) {
   const p = plan.person;
+  if (p && plan.employee) return <EmployeePlan plan={plan} />;
   return (
     <>
       {p && (
@@ -163,8 +204,8 @@ function PersonPlan({ plan, onHandover, handover, colleagues }: { plan: Plan; on
             items={[
               ["Email", <span className="mono" key="e">{p.email}</span>],
               ["Roles", p.roles.length ? p.roles.join(", ") : "None"],
-              ["Sign-In", p.status === "ACTIVE" ? "Active" : p.status],
-              ["Employee Record", p.employee_status ? p.employee_status.toLowerCase() : "None linked"],
+              ["Sign-In", statusLabel(p.status)],
+              ["Employee Record", p.employee_status ? statusLabel(p.employee_status) : "None linked"],
               ["Mailbox Access", plan.mailbox_access && plan.mailbox_access.length ? plan.mailbox_access.join(", ") : "None"],
             ]}
           />
@@ -185,8 +226,9 @@ function CategoryRow({ cat, value, colleagues, onChange }: { cat: Category; valu
   return (
     <div>
       <div className="row between" style={{ gap: 10, alignItems: "center", flexWrap: "wrap" }}>
-        <div>
+        <div className="row" style={{ gap: 6, alignItems: "center" }}>
           <b>{cat.label}</b> <span className="muted">{cat.count}</span>
+          <InfoHint label={cat.label}>{cat.outcome}</InfoHint>
         </div>
         {onChange ? (
           <select
@@ -202,7 +244,6 @@ function CategoryRow({ cat, value, colleagues, onChange }: { cat: Category; valu
           <span className="dim">{cat.handover_name || "Nobody"}</span>
         )}
       </div>
-      <div className="muted" style={{ fontSize: 12.5 }}>{cat.outcome}</div>
       {cat.items.length > 0 && (
         <details style={{ marginTop: 4 }}>
           <summary className="dim" style={{ cursor: "pointer", fontSize: 13 }}>Show {Math.min(cat.items.length, 50)}</summary>

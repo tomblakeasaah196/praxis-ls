@@ -70,7 +70,7 @@ Tracker rows PRG-01 to PRG-04. Decisions: `doc/CONFIGURE_REVIEW_ENGINEERING_GUID
 | Open tasks, onboarding items | the colleague's | tasks deleted, items unassigned |
 | Clients, suppliers, leads, quote requests | the colleague manages them | no account manager |
 | Pending approvals | the colleague decides | unassigned; the chain's role decides |
-| Personal mailboxes, assigned conversations | the colleague gets access (Manager) | mailboxes archived, conversations unassigned |
+| Personal mailboxes, shared mailbox access, assigned conversations | the colleague gets the same access (a personal mailbox: Manager) | mailboxes archived, shared access ended, conversations unassigned |
 | Their uploads filed against nothing | the colleague's | deleted, file kept 30 days |
 
 Whatever is chosen: their access to every mailbox is revoked, the sign-in is
@@ -78,6 +78,27 @@ closed (SUSPENDED, sessions killed, reset links and quick PIN voided, push
 devices removed, copied to TEST), and the employee record is marked TERMINATED
 with today's date. Closed files, done tasks and decided approvals keep their
 name.
+
+### A person who never signed in (PRG-06)
+
+An employee HR recorded who never got a login has no `app_user` row. Search
+(`person.search`) finds every sign-in account and every such employee by name,
+email or staff number, once each (a login and its employee are one result), and
+marks the ones with no sign-in. The preview walks the employee record through
+the engine's own foreign-key catalogue (the hidden `employee` type in
+`types.js`) and says plainly which of two things will happen:
+
+- **No history** (no payroll line, advance, attendance, leave, signed paper,
+  posted accounting, dispatch or discipline): the employee record is deleted
+  with the rows that belong to it. A link from a record that stays (someone's
+  `reports_to`, the head of a unit, an organisation chart position) is cleared
+  and recorded in the log. TEST's copy of the employee is removed too.
+- **History**: the record is set TERMINATED and keeps its name, as for a person
+  with a login.
+
+Which one is decided at the preview and again when the purge runs, and the
+plan's hash covers it. The approval flow, the log (kind `person`) and the
+receipts are the same.
 
 ## What is kept
 

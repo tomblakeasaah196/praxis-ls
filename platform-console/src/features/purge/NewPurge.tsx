@@ -10,7 +10,7 @@ import { platform } from "@/lib/api";
 import { useAsync } from "@/lib/useAsync";
 import { fmtDateDmy } from "@/lib/format";
 import type { TenantListRow } from "@/lib/types";
-import { purge, TYPE_LABEL, type Candidate, type Handover, type Plan, type PurgeType, type SearchHit } from "@/lib/purge";
+import { purge, statusLabel, TYPE_LABEL, type Candidate, type Handover, type Plan, type PurgeType, type SearchHit } from "@/lib/purge";
 import { Button, Card, Field, Loading, PageHeader, Pill } from "@/components/ui";
 import { Callout, EmptyState, Segmented } from "@/components/blocks";
 import { DateField } from "@/components/DateField";
@@ -143,7 +143,7 @@ export function NewPurge() {
             >
               <div style={{ flex: "1 1 260px" }}>
                 <Field label="Search">
-                  <input value={text} onChange={(e) => setText(e.target.value)} placeholder={type === "person" ? "Name or email" : "Number, file, client"} />
+                  <input value={text} onChange={(e) => setText(e.target.value)} placeholder={type === "person" ? "Name, email or staff number" : "Number, file, client"} />
                 </Field>
               </div>
               {type !== "person" && (
@@ -167,9 +167,12 @@ export function NewPurge() {
                   <tbody>
                     {hits.map((h) => (
                       <tr key={h.id} aria-selected={picked?.id === h.id}>
-                        <td className="mono">{h.number || h.label || h.id.slice(0, 8)}</td>
+                        <td className="mono">{type === "person" ? h.number || h.staff_no || "No email" : h.number || h.label || h.id.slice(0, 8)}</td>
                         <td>{[type === "person" ? h.label : h.title, h.party, h.file_ref, h.kind].filter(Boolean).join(" · ")}</td>
-                        <td>{h.status && <Pill tone="mute">{String(h.status).toLowerCase().replace(/_/g, " ")}</Pill>}</td>
+                        <td>
+                          {h.status && <Pill tone="mute">{statusLabel(h.status)}</Pill>}
+                          {type === "person" && h.has_login === false && <> <Pill tone="info">No Sign-In</Pill></>}
+                        </td>
                         <td className="dim">{fmtDateDmy(h.created_at || h.date || null)}</td>
                         <td style={{ textAlign: "right" }}>
                           <Button size="sm" variant={picked?.id === h.id ? "primary" : "default"} onClick={() => choose(h)}>
