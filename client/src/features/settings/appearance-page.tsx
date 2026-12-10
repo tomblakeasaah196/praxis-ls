@@ -208,7 +208,7 @@ export function AppearancePage() {
               disabled={!dirty || busy}
               title={dirty ? undefined : tr("No unsaved changes")}
             >
-              {busy ? "Saving…" : "Save changes"}
+              {busy ? tr("Saving…") : tr("Save Changes")}
             </Button>
           }
         />
@@ -453,7 +453,7 @@ export function AppearancePage() {
                       className="text-base font-semibold"
                       style={{ fontFamily: fontDisplay || "inherit" }}
                     >
-                      Display heading —{" "}
+                      Display heading:{" "}
                       {fontByValue(fontDisplay)?.name ??
                         (fontDisplay ? "custom" : "default")}
                     </div>

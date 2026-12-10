@@ -240,13 +240,13 @@ function ContainerPicker({
                     */}
                   {u.delivered_on && u.delivered_on.length > 0 && (
                     <span className="block text-xs font-medium text-[rgb(var(--bad))]">
-                      Already signed for on {u.delivered_on.join(", ")} — say why
+                      Already signed for on {u.delivered_on.join(", ")}. Say why
                       it is going out again.
                     </span>
                   )}
                   {u.issued_on && u.issued_on.length > 0 && (
                     <span className="block text-xs text-warn">
-                      Out on {u.issued_on.join(", ")} — tick only if this is a split load.
+                      Out on {u.issued_on.join(", ")}. Tick only if this is a split load.
                     </span>
                   )}
                   {on && u.delivered_on && u.delivered_on.length > 0 && (

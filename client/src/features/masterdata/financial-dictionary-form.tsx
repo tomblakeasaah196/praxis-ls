@@ -229,7 +229,7 @@ function NewAccountPanel({
       </div>
       {exists && (
         <p className="mt-2 text-xs text-warn-ink">
-          {code} already exists — pick it from the list instead.
+          {code} already exists. Pick it from the list instead.
         </p>
       )}
       {err && (

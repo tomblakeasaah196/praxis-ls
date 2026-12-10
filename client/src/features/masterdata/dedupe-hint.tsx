@@ -67,7 +67,7 @@ export function DedupeHint({
           <Pill tone="orange">Possible duplicates</Pill>
           <span className="micro">
             {candidates.length} similar {kind}
-            {candidates.length === 1 ? "" : "s"} already exist — check before
+            {candidates.length === 1 ? "" : "s"} already exist. Check before
             creating.
           </span>
         </span>

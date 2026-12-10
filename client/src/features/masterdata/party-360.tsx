@@ -827,7 +827,7 @@ function DuplicatesPanel({
         <Pill tone="orange">Possible duplicates</Pill>
         <span className="micro">
           This {kind} looks like {strong.length} existing record
-          {strong.length === 1 ? "" : "s"} — review before trading.
+          {strong.length === 1 ? "" : "s"}. Review before trading.
         </span>
       </div>
       <ul className="mt-2.5 space-y-1.5">
@@ -2880,7 +2880,7 @@ export function PartyDossier({
               Operations files
             </h4>
             <span className="micro">
-              Operations files for this client — status, milestone progress and
+              Operations files for this client: status, milestone progress and
               billed value.
             </span>
           </div>
@@ -2954,7 +2954,7 @@ export function PartyDossier({
           </MiniTable>
           {d.dossiers.length >= 25 && (
             <p className="micro">
-              Showing the 25 most recent — open Operations for the full list.
+              Showing the 25 most recent. Open Operations for the full list.
             </p>
           )}
         </div>

@@ -62,7 +62,7 @@ function MailTestHelp({ code, error }: { code?: string | unknown; error?: string
     ? [
         "Make the From address a REAL mailbox on its domain (create the mailbox or alias if it doesn't exist).",
         "Check DNS: valid MX, plus SPF allowing this mail server and DKIM (mxtoolbox.com / dmarcian.com).",
-        "From must match the authenticated SMTP account — send as the login's own address or a real alias of it.",
+        "From must match the authenticated SMTP account: send as the login's own address or a real alias of it.",
         "cPanel/Exim hosts: allow authenticated senders to use any From address, or send from the account's own address.",
         "On a relay (SendGrid/SES/Postmark): verify the From domain as a sender identity.",
         "Then press Test again.",
@@ -75,7 +75,7 @@ function MailTestHelp({ code, error }: { code?: string | unknown; error?: string
   return (
     <div style={{ marginTop: 8, padding: "10px 12px", borderRadius: 8, border: "1px solid var(--line)", background: "var(--panel-2)", fontSize: 12, lineHeight: 1.55, color: "var(--ink-2)" }}>
       <div style={{ fontWeight: 600, color: "var(--ink)", marginBottom: 6 }}>
-        {kind === "sender" ? "550 Sender verify failed — how to fix" : "SMTP login rejected — how to fix"}
+        {kind === "sender" ? "550 Sender verify failed: how to fix" : "SMTP login rejected: how to fix"}
       </div>
       <ol style={{ margin: 0, paddingLeft: 18, display: "grid", gap: 3 }}>
         {steps.map((s) => <li key={s}>{s}</li>)}
@@ -442,7 +442,7 @@ function AlertsCard({ rows, onSaved }: { rows: Record<string, PlatformSetting>; 
 
       <div className="row" style={{ justifyContent: "space-between", marginTop: 12, alignItems: "center" }}>
         <span className="muted" style={{ fontSize: 11.5 }}>
-          {pageRow?.secret_set ? "Page channel configured." : "No page channel — pages use the default."}
+          {pageRow?.secret_set ? "Page channel configured." : "No page channel: pages use the default."}
         </span>
         <div className="row" style={{ gap: 6 }}>
           {pageRow?.secret_set && <TestButton section="alerts" keyName="page" />}

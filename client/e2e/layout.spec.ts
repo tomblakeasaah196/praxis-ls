@@ -329,6 +329,45 @@ test.describe("the ribbon's chrome budget", () => {
     ).toBeHidden();
   });
 
+  /**
+   * NO TAB CROSSES THE OVERVIEW LINK, at any desktop width. Row B used to
+   * reveal by COUNT per viewport tier, which assumed Finance-length labels:
+   * Settings & Admin's eight long labels drew "Module Catalogue" over
+   * "Settings & Admin Overview" at 1278px (lead check of #841, 10/12/2026),
+   * and measuring showed Master Data, Finance and My Workspace doing the same
+   * at 1024. The row now measures; this holds it, on the longest rows, at the
+   * three widths a desktop actually is, with the menu there exactly when
+   * something is hidden.
+   */
+  for (const [path, marker, area] of [
+    ["/settings/numbering", /Document Numbering/i, "Settings & Admin"],
+    ["/master/clients", /Clients/i, "Master data"],
+    ["/finance/invoices", /Invoices/i, "Finance"],
+    ["/workspace/tasks", /Tasks/i, "My Workspace"],
+    ["/control/approvals", /Approvals/i, "Control"],
+  ] as const) {
+    test(`row B on ${path} never runs into the commands beside it`, async ({ page }) => {
+      for (const width of [1024, 1280, 1440]) {
+        await page.setViewportSize({ width, height: 900 });
+        await openScreen(page, path, marker);
+        const r = await page.evaluate(() => {
+          const nav = document.querySelector("nav[aria-label$='sections']") as HTMLElement;
+          const rowB = nav.parentElement!.parentElement as HTMLElement;
+          const links = Array.from(nav.querySelectorAll("a")).filter((a) => a.getBoundingClientRect().width > 0);
+          const commands = rowB.lastElementChild as HTMLElement;
+          const commandsLeft = commands === nav.parentElement ? Infinity : commands.getBoundingClientRect().left;
+          const lastRight = links.length ? links[links.length - 1].getBoundingClientRect().right : 0;
+          return { shown: links.length, total: nav.querySelectorAll("a").length, lastRight, commandsLeft };
+        });
+        expect(r.shown, `nothing shown at ${width}`).toBeGreaterThan(0);
+        expect(r.lastRight, `${path} at ${width}: the last tab ends past the commands`).toBeLessThanOrEqual(r.commandsLeft);
+        const menu = page.getByRole("button", { name: new RegExp(`All ${area} destinations`, "i") });
+        if (r.shown < r.total) await expect(menu, `${r.total - r.shown} hidden at ${width} with no menu`).toBeVisible();
+        else await expect(menu, `a redundant menu at ${width}`).toBeHidden();
+      }
+    });
+  }
+
   test("the hub draws no tab strip of its own on a desktop", async ({
     page,
   }) => {

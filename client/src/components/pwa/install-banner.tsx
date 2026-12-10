@@ -172,7 +172,7 @@ export function InstallBanner() {
                   <span className="font-medium text-foreground">
                     Add to Home Screen
                   </span>{" "}
-                  to use {brandName} like an app — full screen, on your home
+                  to use {brandName} like an app: full screen, on your home
                   screen.
                 </>
               )}

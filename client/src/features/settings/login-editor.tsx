@@ -204,7 +204,7 @@ export function LoginEditor() {
       <div className="fixed inset-x-0 bottom-0 z-30 border-t bg-card/90 p-3 backdrop-blur">
         <div className="mx-auto flex w-full max-w-wide items-center justify-end gap-3">
           <Button loading={busy} onClick={onSave} disabled={!loaded}>
-            {busy ? "Saving…" : "Save changes"}
+            {busy ? tr("Saving…") : tr("Save Changes")}
           </Button>
         </div>
       </div>

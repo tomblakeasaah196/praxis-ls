@@ -464,7 +464,7 @@ function MilestonesTab({
       </div>
       {templates.length === 0 ? (
         <div className="rounded-lg border px-3 py-6 text-center micro">
-          No template versions yet — publish one to give this service a
+          No template versions yet. Publish one to give this service a
           milestone chain.
         </div>
       ) : (
@@ -815,7 +815,7 @@ function DictionaryTab({
         >
           <span>
             <span className="font-medium text-foreground">
-              Also applicable — any service
+              Also applicable: any service
             </span>
             <span className="ml-2 micro">
               {generic.length} line{generic.length === 1 ? "" : "s"} not scoped
@@ -924,7 +924,7 @@ function DossiersTab({
       </MiniTable>
       {more > 0 && (
         <p className="micro">
-          Showing 25 most recent — {more} older dossier{more === 1 ? "" : "s"}{" "}
+          Showing 25 most recent: {more} older dossier{more === 1 ? "" : "s"}{" "}
           not listed here.{" "}
           <DeepLink href="/operations/files">See all in Operations →</DeepLink>
         </p>

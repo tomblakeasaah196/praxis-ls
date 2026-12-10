@@ -16,7 +16,7 @@ import { ErrorState } from "@/components/ui/states";
 import { PageSkeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/data-list";
-import { HubCrumb } from "@/components/tabbed-hub";
+import { HubCrumb, HubTabs } from "@/components/tabbed-hub";
 import { Input } from "@/components/ui/input";
 import { Field, Select } from "@/components/ui/modal";
 
@@ -186,7 +186,7 @@ function NumberingEditor({
       <div className="mt-3 flex items-center justify-end gap-3">
         {saved && <span className="text-xs text-ok">Saved.</span>}
         <Button size="sm" onClick={save} loading={busy}>
-          Save scheme
+          {tr("Save Scheme")}
         </Button>
       </div>
     </div>
@@ -268,6 +268,8 @@ export function NumberingPage() {
         title="Document Numbering"
         description="Per-document numbering schemes: prefix, padding, reset cadence and separator."
       />
+      {/* The Settings tab strip on a phone, where the ribbon has none. */}
+      <HubTabs />
 
       <div className="space-y-4">
         <Field label={tr("Document Type")}>

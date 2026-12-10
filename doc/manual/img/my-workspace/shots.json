@@ -87,14 +87,14 @@
   },
   "ws-monitor": {
     "spec": "9e378a083f28a8a2",
-    "source": "bc22fc62350be536",
+    "source": "89abdcde9fb340f9",
     "devices": [
       "desktop"
     ]
   },
   "ws-my-appearance": {
     "spec": "c813a837d8f0a612",
-    "source": "e34b2129f00054da",
+    "source": "d6baa49357bb8960",
     "devices": [
       "desktop",
       "phone"

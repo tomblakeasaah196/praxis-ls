@@ -211,10 +211,14 @@ export function buildRibbon(access: NavAccess): RibbonFamily[] {
       )
         family = verb;
     }
-    // An area that names its family wins a tie it is part of, never a majority:
-    // Settings & Admin holds one module each under three verbs and belongs
-    // under Configure, where everyone looks for it.
-    if (area.family && votes.get(area.family) === votes.get(family)) family = area.family;
+    // An area that names its family sits there whenever this person has that
+    // family at all. Settings & Admin holds one module each under three verbs
+    // and belongs under Configure, where everyone looks for it. The first rule
+    // let it win only a TIE, so a Finance role that can open just one Settings
+    // tab, whose module votes Monitor, found Settings & Admin in the Monitor
+    // row (seen filming gs-find-your-way, 10/12/2026). A person without
+    // Configure keeps the vote's answer rather than losing the area.
+    if (area.family && rank.has(area.family)) family = area.family;
 
     // Within the area, everything readable shows — including a section whose
     // own module sits under a different verb (the Tax center), and one that is

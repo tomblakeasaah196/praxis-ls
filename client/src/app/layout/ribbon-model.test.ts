@@ -208,6 +208,20 @@ describe("an area lands under exactly one verb", () => {
     expect(finance.sections.map((s) => s.key)).toContain("journals");
   });
 
+  /**
+   * A ROLE THAT SEES ONE SETTINGS TAB still finds Settings & Admin under
+   * Configure. Its tabs sit under three verbs, and a Finance role whose only
+   * Settings tab is Calls (MOD-64V) voted it 1-0 into Monitor, where the
+   * filming of gs-find-your-way caught it (10/12/2026). A person with no
+   * Configure at all keeps the vote's answer rather than losing the area.
+   */
+  it("puts an area that names its family there whenever the person has it", () => {
+    const where = (byGroup: Record<string, string[]>) =>
+      buildRibbon(grant(byGroup)).find((f) => f.areas.some((a) => a.area.key === "settings"))?.key;
+    expect(where({ monitor: ["MOD-64V"], configure: ["MOD-03"] })).toBe("configure");
+    expect(where({ monitor: ["MOD-64V"] })).toBe("monitor");
+  });
+
   it("drops a family whose modules resolve to no screen in this client", () => {
     const out = buildRibbon(
       grant({ fulfill: ["MOD-29"], empower: ["MOD-999"] }),

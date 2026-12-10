@@ -1765,7 +1765,7 @@ follows you to every device you sign in on, and changes nothing for your colleag
 
 1. Press **Monitor**, then **My Workspace**, then **My Appearance**.
 2. Pick a text size, or a font in **Typography**.
-3. Check **Preview**, then press **Save changes**. The text size is saved the moment you pick it.
+3. Check **Preview**, then press **Save Changes**. The text size is saved the moment you pick it.
 
 ## My Security {#ws-my-security screen=/workspace/my-security}
 
