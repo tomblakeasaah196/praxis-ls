@@ -297,7 +297,7 @@ export function PersonCardDialog({
             <Avatar
               name={name}
               src={shown.avatar_ref}
-              className="h-32 w-32 text-3xl ring-4 ring-card shadow-sm"
+              className="h-32 w-32 bg-primary text-3xl text-primary-foreground ring-4 ring-card shadow-sm"
             />
             {presence && (
               <span
@@ -313,7 +313,7 @@ export function PersonCardDialog({
           {presence && <p className="text-xs text-muted-foreground">{presence}</p>}
           {away && <Pill tone="warn">{away}</Pill>}
           {!isMe && canChat && shown.user_id && (
-            <Button size="sm" loading={messaging} onClick={() => void message()} className="mt-1">
+            <Button size="sm" loading={messaging} onClick={() => void message()} className="mt-2">
               {tr("Message")}
             </Button>
           )}

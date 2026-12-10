@@ -1,21 +1,21 @@
 {
   "sc-call-record": {
     "spec": "182f8158ac6e4939",
-    "source": "8d4b17e3b5119f3c",
+    "source": "bff6fe2ccd6b143f",
     "devices": [
       "desktop"
     ]
   },
   "sc-calls": {
     "spec": "066f8b151afe9833",
-    "source": "8d4b17e3b5119f3c",
+    "source": "bff6fe2ccd6b143f",
     "devices": [
       "desktop"
     ]
   },
   "sc-chat": {
     "spec": "81d8b2fbb7b2a45e",
-    "source": "8d4b17e3b5119f3c",
+    "source": "bff6fe2ccd6b143f",
     "devices": [
       "desktop",
       "phone"
@@ -23,35 +23,42 @@
   },
   "sc-chat-call": {
     "spec": "ed9ceb0efeabbce3",
-    "source": "8d4b17e3b5119f3c",
+    "source": "bff6fe2ccd6b143f",
     "devices": [
       "desktop"
     ]
   },
   "sc-chat-menu": {
     "spec": "a04f4ab32caea71b",
-    "source": "8d4b17e3b5119f3c",
+    "source": "bff6fe2ccd6b143f",
+    "devices": [
+      "desktop"
+    ]
+  },
+  "sc-chat-person": {
+    "spec": "45dce55b7dc11cde",
+    "source": "bff6fe2ccd6b143f",
     "devices": [
       "desktop"
     ]
   },
   "sc-chat-thread": {
     "spec": "2111e9ea59eabc4b",
-    "source": "8d4b17e3b5119f3c",
+    "source": "bff6fe2ccd6b143f",
     "devices": [
       "desktop"
     ]
   },
   "sc-client-conversation": {
     "spec": "3fa555db51394dd3",
-    "source": "8d4b17e3b5119f3c",
+    "source": "bff6fe2ccd6b143f",
     "devices": [
       "desktop"
     ]
   },
   "sc-client-inbox": {
     "spec": "51d7986ee9b49496",
-    "source": "8d4b17e3b5119f3c",
+    "source": "bff6fe2ccd6b143f",
     "devices": [
       "desktop",
       "phone"
@@ -59,35 +66,35 @@
   },
   "sc-mail": {
     "spec": "6e550c14e6026242",
-    "source": "8d4b17e3b5119f3c",
+    "source": "bff6fe2ccd6b143f",
     "devices": [
       "desktop"
     ]
   },
   "sc-mail-thread": {
     "spec": "727cae334eaa3572",
-    "source": "8d4b17e3b5119f3c",
+    "source": "bff6fe2ccd6b143f",
     "devices": [
       "desktop"
     ]
   },
   "sc-setup": {
     "spec": "4ede6e3141b83de0",
-    "source": "8d4b17e3b5119f3c",
+    "source": "bff6fe2ccd6b143f",
     "devices": [
       "desktop"
     ]
   },
   "sc-setup-company": {
     "spec": "6ed3efb9f17425a1",
-    "source": "8d4b17e3b5119f3c",
+    "source": "bff6fe2ccd6b143f",
     "devices": [
       "desktop"
     ]
   },
   "sc-signature": {
     "spec": "5631d595bc8f5e49",
-    "source": "8d4b17e3b5119f3c",
+    "source": "bff6fe2ccd6b143f",
     "devices": [
       "desktop"
     ]
