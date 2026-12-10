@@ -129,3 +129,16 @@ describe("reverse DNS and blocklists belong to the server that sends", () => {
     expect(dns.resolve4).not.toHaveBeenCalled();
   });
 });
+
+describe("SPF that could not be read", () => {
+  it("is not called missing when the parent domain could not be looked up", async () => {
+    // mail.example.com has no TXT; example.com, where SPF usually lives, times out.
+    dns.resolveTxt.mockImplementation((name) =>
+      name === "mail.example.com"
+        ? NOT_FOUND()
+        : Promise.reject(Object.assign(new Error("timeout"), { code: "ETIMEOUT" })));
+    dns.resolveMx.mockResolvedValue([]);
+    const out = await checkDomain("mail.example.com", { smtpHost: "smtp.zoho.com" });
+    expect(out.spf).toEqual(expect.objectContaining({ ok: null, error: "ETIMEOUT" }));
+  });
+});

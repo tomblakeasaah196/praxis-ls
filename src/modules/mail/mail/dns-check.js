@@ -137,7 +137,11 @@ async function checkSpf(domain, smtpHost) {
       try {
         const pr = await readTxt(parent);
         if (pr.found) { txts = pr.txts; where = parent; }
-      } catch { /* parent check is best-effort */ }
+      } catch (err) {
+        // We could not look where the record most often is, so "missing"
+        // would be a guess: say the check did not complete.
+        return { ok: null, error: err.code || err.message, hint: `SPF on ${parent} could not be read right now. Verify again in a moment.` };
+      }
     }
   }
 
