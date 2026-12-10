@@ -7,21 +7,21 @@
  * schema, which only a real database shows.
  *
  *   DOC-07  A document request from Compliance Flags is saved in TEST although
- *           its mailbox lives in LIVE (15140 dropped the foreign key), its
- *           email is queued on LIVE marked as a test, and a request whose
- *           email cannot be queued leaves no row behind.
+ *           its mailbox lives in LIVE (15140 dropped the foreign key), then
+ *           records the Message-ID its email went out with, and a request
+ *           whose email cannot be queued leaves no row behind.
  *
  *   DOC-12  A document vaulted in TEST (what "send by email" renders there) is
  *           attached to a LIVE draft as a staged copy, so the test send
  *           carries the file; a LIVE document is referenced as it always was,
  *           with nothing copied.
  *
- * One connection, re-pinned between the schemas the way `req.tenantDb` /
- * `req.identityDb` do it, one call after the other. Each test is one
- * transaction, rolled back, except the full Request: a request is not one
- * transaction in production either (the outbox treats its event and signature
- * as best effort, and a failure there must not undo the queue), so that test
- * runs as production does and removes what it wrote.
+ * One connection, one transaction per test, rolled back. The connection is
+ * re-pinned between the schemas the way `req.tenantDb` / `req.identityDb` do
+ * it, one call after the other. The outbox's own queueing is tested in its own
+ * suites; here the Request's TEST-schema save is real and its queue result is
+ * what the outbox returns (the unit suite compliance-request-order pins the
+ * order).
  *
  * Runs only with DATABASE_URL pointing at a provisioned tenant; self-skips
  * otherwise, like every suite in this directory.
@@ -37,14 +37,14 @@ d("TEST requests and attachments across the LIVE and TEST schemas (real schema)"
   const slug = process.env.TEST_TENANT_SLUG || "citenant";
   const one = async (sql, params) => (await c.query(sql, params)).rows[0];
 
-  let inTx = false;
-  const pinTo = (schema) => c.query(`SET ${inTx ? "LOCAL " : ""}search_path = ${schema}, public`);
+  const pinTo = (schema) => c.query(`SET LOCAL search_path = ${schema}, public`);
   // The shape of req.tenantDb / req.identityDb for a request made in TEST.
   const db = {
     env: "sandbox",
     tenantDb: async (fn) => { await pinTo("sandbox"); try { return await fn(c); } finally { await pinTo("live"); } },
     identityDb: async (fn) => { await pinTo("live"); return fn(c); },
   };
+  let seq = 0;
 
   beforeAll(async () => {
     const { Pool } = require("pg");
@@ -57,25 +57,20 @@ d("TEST requests and attachments across the LIVE and TEST schemas (real schema)"
   });
   beforeEach(async () => {
     await c.query("BEGIN");
-    inTx = true;
     await pinTo("live");
   });
-  afterEach(async () => {
-    if (inTx) await c.query("ROLLBACK");
-    inTx = false;
-    await pinTo("live");
-  });
+  afterEach(() => c.query("ROLLBACK"));
 
   /** A client and a document type in TEST, a mailbox in LIVE only. */
   async function fixture() {
     await pinTo("sandbox");
     const clientId = (await one(
       "INSERT INTO client_master (name, legal_name, country_code) VALUES ($1, $1, 'CM') RETURNING client_id",
-      [`Test schema trial ${stamp}`],
+      [`Test schema trial ${stamp} ${seq}`],
     )).client_id;
     const typeId = (await one(
       "INSERT INTO party_document_type (code, name, applies_to) VALUES ($1, 'Trial Licence', 'CLIENT') RETURNING document_type_id",
-      [`TRIAL_${stamp}`],
+      [`TRIAL_${stamp}_${++seq}`],
     )).document_type_id;
     await pinTo("live");
     const connectionId = (await one(
@@ -100,52 +95,35 @@ d("TEST requests and attachments across the LIVE and TEST schemas (real schema)"
     }
   });
 
-  test("DOC-07: a request made in TEST is saved in TEST, and its email is queued on LIVE as a test", async () => {
+  test("DOC-07: a request made in TEST is saved in TEST against a LIVE mailbox, then records its Message-ID", async () => {
     const requests = require("../../src/modules/vault/compliance_flag/compliance_request.service");
-    // As production runs it: no transaction around the whole request.
-    await c.query("ROLLBACK");
-    inTx = false;
     const { clientId, typeId, connectionId } = await fixture();
-    try {
-      await requestedInTest(requests, { clientId, typeId, connectionId });
-    } finally {
-      await pinTo("sandbox");
-      await c.query("DELETE FROM compliance_doc_request WHERE entity_ref = $1", [`client:${clientId}`]);
-      await c.query("DELETE FROM client_request WHERE client_id = $1", [clientId]);
-      await c.query("DELETE FROM client_master WHERE client_id = $1", [clientId]);
-      await c.query("DELETE FROM party_document_type WHERE document_type_id = $1", [typeId]);
-      await pinTo("live");
-      await c.query("DELETE FROM email_send_queue WHERE email_connection_id = $1", [connectionId]);
-      await c.query("DELETE FROM email_connection WHERE email_connection_id = $1", [connectionId]);
-    }
-  });
+    const input = { document_type_ids: [typeId], connection_id: connectionId, to: ["awa@example.test"], cc: [], language: "en" };
 
-  async function requestedInTest(requests, { clientId, typeId, connectionId }) {
-    const out = await requests.request(db, {
-      kind: "client", partyId: clientId, env: "sandbox", slug, actor: {},
-      input: { document_type_ids: [typeId], connection_id: connectionId, to: ["awa@example.test"], cc: [], language: "en" },
+    // Step 1, in TEST: this INSERT is what failed on the foreign key.
+    const plan = await db.tenantDb(async (x) => {
+      const p = await requests.prepareRequest(x, { kind: "client", partyId: clientId, input });
+      const saved = await requests.saveRequest(x, { plan: p, input, actor: {} });
+      return { ...p, requestId: saved.request_id };
     });
-    expect(out.test_mode).toBe(true);
-
     await pinTo("sandbox");
-    const saved = await one(
-      "SELECT email_connection_id, from_address::text AS from_address, message_ids FROM compliance_doc_request WHERE request_id = $1",
-      [out.request_id],
-    );
-    expect(saved.email_connection_id).toBe(connectionId);
-    expect(saved.from_address).toBe(`requests-${stamp}@example.test`);
-    expect(saved.message_ids).toHaveLength(1);
+    expect(await one("SELECT email_connection_id, message_ids FROM compliance_doc_request WHERE request_id = $1", [plan.requestId]))
+      .toEqual({ email_connection_id: connectionId, message_ids: [] });
 
-    await pinTo("live");
-    const queued = await one(
-      "SELECT payload FROM email_send_queue WHERE email_connection_id = $1 ORDER BY created_at DESC LIMIT 1",
-      [connectionId],
-    );
-    expect(queued.payload.testMode).toBe(true);
-    expect(queued.payload.messageId).toBe(saved.message_ids[0]);
+    // Step 3, after the queue (what outbox.send returns for a TEST send).
+    const messageId = `<request-${stamp}@example.test>`;
+    const out = await db.tenantDb((x) => requests.recordRequest(x, {
+      plan, requestId: plan.requestId, input, actor: {},
+      queued: { email_send_queue_id: null, message_id_header: messageId, from_address: `requests-${stamp}@example.test`, release_at: new Date(), undo_seconds: 0, test_mode: true },
+    }));
+    expect(out).toEqual(expect.objectContaining({ request_id: plan.requestId, test_mode: true }));
+    await pinTo("sandbox");
+    expect(await one("SELECT from_address::text AS from_address, message_ids FROM compliance_doc_request WHERE request_id = $1", [plan.requestId]))
+      .toEqual({ from_address: `requests-${stamp}@example.test`, message_ids: [messageId] });
     // Nothing of the request was written to LIVE.
-    expect((await one("SELECT count(*)::int AS n FROM compliance_doc_request WHERE request_id = $1", [out.request_id])).n).toBe(0);
-  }
+    await pinTo("live");
+    expect((await one("SELECT count(*)::int AS n FROM compliance_doc_request WHERE request_id = $1", [plan.requestId])).n).toBe(0);
+  });
 
   test("DOC-07: a request whose email cannot be queued leaves nothing behind", async () => {
     const requests = require("../../src/modules/vault/compliance_flag/compliance_request.service");
