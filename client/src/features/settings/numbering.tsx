@@ -199,6 +199,10 @@ function NumberingEditor({
 // document_vault doc_type registry); the page is driven by it instead of the
 // full module catalogue, which listed every MOD-xx (IAM, WMS, HR…) — none of
 // which issue documents — and required IAM-view access just to load.
+//
+// SET-12 (Configure review 10/12/2026): every key passed to numbering.allocate()
+// is listed, Costing first. tests/unit/numbering-page-lists-every-issuer.test.js
+// fails when a service starts numbering under a key that is not here.
 const DOC_NUMBER_MODULES: {
   group: string;
   items: { key: string; label: string }[];
@@ -206,6 +210,7 @@ const DOC_NUMBER_MODULES: {
   {
     group: "Documents",
     items: [
+      { key: "MOD-46", label: "Costing" },
       { key: "MOD-51", label: "Final Invoice" },
       { key: "MOD-51-CN", label: "Credit Note" },
       { key: "MOD-50", label: "Proforma / Customer Advance" },
@@ -214,10 +219,20 @@ const DOC_NUMBER_MODULES: {
       { key: "MOD-60", label: "Purchase Order" },
       { key: "MOD-62", label: "Purchase Request" },
       { key: "MOD-61", label: "Supplier Invoice" },
+      { key: "MOD-33", label: "Goods Received Note" },
       { key: "MOD-30", label: "Transit Order" },
       { key: "MOD-32", label: "Delivery Note" },
       { key: "MOD-29", label: "Operations File" },
       { key: "MOD-49", label: "Cash Request / Régie Advance" },
+      { key: "MOD-09", label: "Bank Reconciliation and Cash Count" },
+      { key: "MOD-20-INTAKE", label: "Quote Request" },
+    ],
+  },
+  {
+    group: "People",
+    items: [
+      { key: "MOD-12", label: "HR Contract" },
+      { key: "MOD-17-ADV", label: "Salary Advance Agreement" },
     ],
   },
   {
@@ -247,7 +262,7 @@ export function NumberingPage() {
   );
 
   return (
-    <section className={pageShell.reading}>
+    <section className={pageShell.wide}>
       <PageHeader
         eyebrow={<HubCrumb area="Settings" to="/settings" />}
         title="Document Numbering"
@@ -265,7 +280,7 @@ export function NumberingPage() {
                 (an <optgroup> would nest them and lose it in dark mode). */}
             {DOC_NUMBER_MODULES.map((g) => (
               <React.Fragment key={g.group}>
-                <option disabled>{"— " + g.group + " —"}</option>
+                <option disabled>{g.group}</option>
                 {g.items.map((it) => (
                   <option key={it.key} value={it.key}>
                     {it.label}
