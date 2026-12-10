@@ -41,6 +41,19 @@ const cfg = (kind) => {
   return k;
 };
 
+const decisions = require("../../../services/workflow/decisions");
+
+/** What a change request asks for, as the Approvals list names it. */
+const CHANGE_LABEL = {
+  BANK_CREATE: "New bank account",
+  BANK_UPDATE: "Bank account change",
+  TAX_REGISTRATION: "Tax registration change",
+  LEGAL_NAME: "Legal name change",
+  CREDIT_LIMIT: "Credit limit change",
+  STATUS: "Status change",
+  MERGE: "Merge request",
+};
+
 /** LIVE routes through maker-checker; TEST/sandbox applies directly. */
 const isGoverned = (env) => env === "live";
 
@@ -70,6 +83,14 @@ async function open(c, { kind, partyId, changeType, targetTable = null, targetId
     eventTypeKey: "party.change_requested", moduleKey: k.moduleKey,
     entityRef: `party_change:${row.change_request_id}`, actorUserId: actor.user_id || null,
     priority: "HIGH", payload: { change_type: changeType, party: `${kind}:${partyId}` },
+  });
+  // On the Approvals list and in Awaiting Me, and the approvers told: a change
+  // to a bank account waited on a second person with nobody told it was there.
+  await decisions.open(c, {
+    entityRef: `party_change:${row.change_request_id}`, moduleKey: k.moduleKey,
+    label: CHANGE_LABEL[changeType] || "Master data change",
+    requestedBy: actor.user_id || null,
+    url: `${kind === "supplier" ? "/master/suppliers" : "/master/clients"}?focus=${partyId}`,
   });
   if (changeType === "BANK_CREATE" || changeType === "BANK_UPDATE") {
     await emitEvent(c, {
@@ -194,6 +215,7 @@ async function approve(c, { kind, partyId, changeRequestId, actor = {} }) {
       actorUserId: actor.user_id || null, action: `${kind}.change_approved`, moduleKey: k.moduleKey,
       entityRef: `party_change:${changeRequestId}`, isSensitive: true, after: { change_type: request.change_type, applied_ref: appliedRef },
     });
+    await decisions.settle(c, `party_change:${changeRequestId}`, { approved: true, actor });
     await c.query("COMMIT");
     return { approved: true, change_request_id: changeRequestId, change_type: request.change_type, applied };
   } catch (e) {
@@ -219,6 +241,7 @@ async function reject(c, { kind, partyId, changeRequestId, actor = {} }) {
     actorUserId: actor.user_id || null, action: `${kind}.change_rejected`, moduleKey: k.moduleKey,
     entityRef: `party_change:${changeRequestId}`, isSensitive: true, after: { change_type: request.change_type },
   });
+  await decisions.settle(c, `party_change:${changeRequestId}`, { approved: false, actor });
   return row;
 }
 

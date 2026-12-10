@@ -205,6 +205,11 @@ sign-in on a new device.
 3. Press **View all notifications** to see them all on
    [My Workspace · Notifications](/workspace/notifications).
 
+A request waiting on your decision also reaches your phone, even with Praxis closed, once you allow
+notifications on it. With no device set up, the same message comes by email. If the request is still
+waiting a day later you are reminded once. When a request of yours is decided, you are told the same
+way, with the reason when it was refused.
+
 ## Lock and Sign Out {#gs-lock-sign-out}
 
 Lock the screen when you step away: everything stays as you left it. Sign out at the end of the day, or

@@ -5,6 +5,7 @@
  */
 "use strict";
 
+const decisions = require("../../../services/workflow/decisions");
 const repo = require("./purchase_request.repo");
 const events = require("./purchase_request.events");
 const { assertTransition } = require("./purchase_request.rules");
@@ -68,7 +69,12 @@ async function transition(client, { id, to, entityId = null, date = null, actor 
         entityRef: ref(id),
         amountXaf: lines.length ? total : null,
         actorUserId: actor.user_id || null,
+        // No chain: Approve on the request decides it, on the list meanwhile.
+        fallback: { moduleKey: events.MODULE, label: "Purchase request approval" },
       });
+    }
+    if (to === "APPROVED" || to === "REJECTED") {
+      await decisions.settle(client, ref(id), { approved: to === "APPROVED", actor, notifyRequester: !viaChain });
     }
     await emitEvent(client, { eventTypeKey: events.transition(to), moduleKey: events.MODULE, entityRef: ref(id), actorUserId: actor.user_id || null });
     await audit(client, { actorUserId: actor.user_id || null, action: events.transition(to), moduleKey: events.MODULE, entityRef: ref(id), after: updated });

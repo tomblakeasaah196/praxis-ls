@@ -68,6 +68,7 @@ import { EventDialog } from "./calendar/event-dialog";
 import { useCan, useCanOpenRoute } from "@/lib/route-access";
 import { useDecideApproval } from "@/features/governance/use-decide-approval";
 import { tr } from "@/lib/i18n";
+import { entityRoute } from "@praxis/shared";
 
 /* ── focused Today panel reads ──────────────────────────────────────────── */
 
@@ -192,7 +193,11 @@ export function TodayPage() {
   // manager, WF-01) is theirs to answer here even without the queue: the
   // panel then shows it with its own Approve and Reject.
   const named = Array.isArray(approvals) && approvals.some((a) => !!a.assigned_user_id);
-  const showApprovals = queueOpen || named;
+  // A decision taken on its own record (a payment proof, a held punch) opens
+  // that record, not the queue, so it needs no queue access to be useful: the
+  // person holding the grant that decides it sees it here either way.
+  const onRecord = Array.isArray(approvals) && approvals.some((a) => !!a.decided_on_record);
+  const showApprovals = queueOpen || named || onRecord;
   const [decide, decideDialogs] = useDecideApproval();
   const [deciding, setDeciding] = React.useState<string | null>(null);
 
@@ -357,7 +362,11 @@ export function TodayPage() {
                           </span>
                         </>
                       );
-                      if (a.assigned_user_id && id) {
+                      // Decided on its own screen: the row opens the record.
+                      const record = a.decided_on_record
+                        ? (a.open_url ? { url: a.open_url } : entityRoute.linkFor(a.entity_ref ?? null))
+                        : null;
+                      if (a.assigned_user_id && id && !a.decided_on_record) {
                         return (
                           <li
                             key={id}
@@ -390,7 +399,7 @@ export function TodayPage() {
                         <li key={id || i}>
                           {id ? (
                             <AccessLink
-                              to={{ pathname: "/governance/approvals", search: `?focus=${encodeURIComponent(id)}` }}
+                              to={record ? record.url : { pathname: "/governance/approvals", search: `?focus=${encodeURIComponent(id)}` }}
                               whenDenied="text"
                               className="flex items-center justify-between gap-3 rounded-md border border-border px-3 py-2 text-sm transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                             >

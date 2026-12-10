@@ -43,6 +43,25 @@ const { AppError } = require("../../utils/errors");
 
 const MODULE_OPS = "MOD-29";
 const MODULE_FINANCE = "MOD-52";
+const decisions = require("../../services/workflow/decisions");
+
+/**
+ * What a client sent now waits on staff: on the Approvals list and in Awaiting
+ * Me for whoever may review it (owner, 10/12/2026). Staff hear about it from
+ * notify-events in that event's own words, so this tells nobody twice.
+ */
+async function waitForReview(c, { entityRef, clientId, kind }) {
+  const proof = kind === "proof";
+  await decisions.open(c, {
+    entityRef,
+    moduleKey: proof ? MODULE_FINANCE : MODULE_OPS,
+    // The grant each review route asks for (portal_auth.routes.js).
+    action: proof ? "create" : "edit",
+    label: proof ? "Client payment proof" : "Client document or answer",
+    url: proof ? "/finance/receivables" : `/master/clients?focus=${clientId}`,
+    notify: false,
+  });
+}
 
 /** What a client may send: a scan, a phone photo, or a PDF. Checked on the
  *  DECODED, sniffed bytes by the vault — a renamed .exe is refused on content. */
@@ -399,6 +418,7 @@ async function uploadForRequest(c, { clientId, requestId, file, email, name = nu
     entityRef: `client_request:${requestId}`,
     payload: { client_id: clientId, dossier_id: request.dossier_id, doc_type_code: code, kind: "DOCUMENT", by: byOf(email, name) },
   });
+  await waitForReview(c, { entityRef: `client_request:${requestId}`, clientId, kind: "request" });
   return requestView(await repo.clientRequest(c, clientId, requestId));
 }
 
@@ -415,6 +435,7 @@ async function answerRequest(c, { clientId, requestId, text, email, name = null 
     entityRef: `client_request:${requestId}`,
     payload: { client_id: clientId, dossier_id: request.dossier_id, kind: "INFO", by: byOf(email, name) },
   });
+  await waitForReview(c, { entityRef: `client_request:${requestId}`, clientId, kind: "request" });
   return requestView(await repo.clientRequest(c, clientId, requestId));
 }
 
@@ -436,6 +457,7 @@ async function shareDocument(c, { clientId, dossierId = null, docTypeCode = null
     entityRef: `client_request:${row.client_request_id}`,
     payload: { client_id: clientId, dossier_id: dossierId, doc_type_code: docTypeCode, kind: "DOCUMENT", unsolicited: true, by: byOf(email, name) },
   });
+  await waitForReview(c, { entityRef: `client_request:${row.client_request_id}`, clientId, kind: "request" });
   return requestView(await repo.clientRequest(c, clientId, row.client_request_id));
 }
 
@@ -613,6 +635,7 @@ async function submitProof(c, { clientId, email, name = null, amount, currency, 
     priority: "HIGH",
     payload: { client_id: clientId, amount: total, currency, invoices: allocs.length, by: byOf(email, name) },
   });
+  await waitForReview(c, { entityRef: `payment_proof:${row.payment_proof_id}`, clientId, kind: "proof" });
   return proofView(await repo.proofById(c, row.payment_proof_id));
 }
 
@@ -861,6 +884,9 @@ async function reviewRequest(c, { requestId, decision, note = null, document = n
   let filed = null;
   const row = await atomically(c, async () => {
     const reviewed = await repo.reviewRequest(c, { requestId, status: next, note: note ? String(note).trim() : null, reviewedBy: reviewer });
+    // Off the Approvals list. The client hears through the portal (notify-portal).
+    if (decision === "CANCEL") await decisions.cancel(c, `client_request:${requestId}`, "Closed because the request was cancelled.");
+    else await decisions.settle(c, `client_request:${requestId}`, { approved: decision === "ACCEPT", actor, note, notifyRequester: false });
     if (current.answer_doc_id && decision !== "CANCEL") {
       await repo.setVaultReview(c, { docId: current.answer_doc_id, status: decision === "ACCEPT" ? "VERIFIED" : "REJECTED", verifiedBy: reviewer });
     }
@@ -920,6 +946,7 @@ async function confirmProof(c, { proofId, treasuryAccountId = null, actor = {} }
   if (proof.status !== "SUBMITTED") throw new AppError("ALREADY_REVIEWED", "This payment was already reviewed", 409);
   const reviewer = await resolveActorId(c, actor.user_id);
   const flipped = await repo.reviewProof(c, { proofId, status: "CONFIRMED", reviewedBy: reviewer });
+  if (flipped) await decisions.settle(c, `payment_proof:${proofId}`, { approved: true, actor, notifyRequester: false });
   if (!flipped) throw new AppError("ALREADY_REVIEWED", "This payment was already reviewed", 409);
 
   let receiptId = null;
@@ -954,6 +981,7 @@ async function rejectProof(c, { proofId, note, actor = {} }) {
   if (!String(note || "").trim()) throw new AppError("REASON_REQUIRED", "Tell the client why", 422);
   const reviewer = await resolveActorId(c, actor.user_id);
   const row = await repo.reviewProof(c, { proofId, status: "REJECTED", note: String(note).trim(), reviewedBy: reviewer });
+  if (row) await decisions.settle(c, `payment_proof:${proofId}`, { approved: false, actor, note, notifyRequester: false });
   if (!row) {
     if (!(await repo.proofById(c, proofId))) throw notFound("That payment");
     throw new AppError("ALREADY_REVIEWED", "This payment was already reviewed", 409);

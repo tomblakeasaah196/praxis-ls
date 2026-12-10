@@ -4,6 +4,10 @@
  * owning panel instead of being turned into a false empty state.
  */
 
+/** Awaiting Me lists every approval waiting on the person (owner, 10/12/2026),
+ *  not the newest fifty. The bound only protects the page from a runaway. */
+const AWAITING_MAX = 2000;
+
 const queryRows = async (client, sql, params) => {
   const { rows } = await client.query(sql, params);
   return rows;
@@ -18,7 +22,8 @@ const queryRows = async (client, sql, params) => {
  */
 const APPROVAL_SELECT = `
   SELECT at.*,
-         w.name        AS workflow_name,
+         COALESCE(w.name, at.decision_label) AS workflow_name,
+         (at.workflow_id IS NULL) AS decided_on_record,
          lr.kind       AS leave_kind,
          lr.starts_on  AS leave_starts,
          lr.ends_on    AS leave_ends,
@@ -39,9 +44,9 @@ const APPROVAL_SELECT = `
  *   - NULL assignment or module means "open to anyone";
  *   - the CEO sees everything, consistent with the RBAC bypass.
  */
-const approvals = (c, { userId = null, roleIds = [], moduleKeys = [], isCeo = false } = {}) => {
+const approvals = (c, { userId = null, roleIds = [], moduleKeys = [], grants = [], isCeo = false } = {}) => {
   if (isCeo) {
-    return queryRows(c, `${APPROVAL_SELECT} WHERE at.status='PENDING' ORDER BY at.created_at DESC LIMIT 50`);
+    return queryRows(c, `${APPROVAL_SELECT} WHERE at.status='PENDING' ORDER BY at.created_at DESC LIMIT ${AWAITING_MAX}`);
   }
   return queryRows(
     c,
@@ -54,10 +59,15 @@ const approvals = (c, { userId = null, roleIds = [], moduleKeys = [], isCeo = fa
           at.assigned_user_id = $2
           OR (at.assigned_user_id IS NULL
               AND (at.assigned_role_id IS NULL OR at.assigned_role_id = ANY($1::uuid[]))
-              AND (at.module_key IS NULL OR at.module_key = ANY($3::citext[])))
+              AND (at.module_key IS NULL
+                   OR (at.decide_action IS NULL AND at.module_key = ANY($3::citext[]))
+                   -- A decision taken with another grant (decisions.js): shown
+                   -- to holders of that grant, "<module>:<action>".
+                   OR (at.decide_action IS NOT NULL
+                       AND (at.module_key::text || ':' || at.decide_action) = ANY($4::text[]))))
         )
-      ORDER BY at.created_at DESC LIMIT 50`,
-    [roleIds, userId, moduleKeys],
+      ORDER BY at.created_at DESC LIMIT ${AWAITING_MAX}`,
+    [roleIds, userId, moduleKeys, grants],
   );
 };
 

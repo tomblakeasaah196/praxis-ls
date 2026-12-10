@@ -376,6 +376,9 @@ async function resolveTenantMeta(ctx = {}) {
  * Returns false when there is no tenant context or no Redis — the caller then
  * delivers inline, exactly as before, so nothing depends on the queue being up.
  */
+/** How long a delivery that confirms its in-app row waits before first looking. */
+const CONFIRM_DELAY_MS = 1000;
+
 async function enqueueDelivery(ctx, { recipients, notification }) {
   if (!recipients || !recipients.length) return true;
   const tenantMeta = await resolveTenantMeta(ctx);
@@ -391,7 +394,14 @@ async function enqueueDelivery(ctx, { recipients, notification }) {
       // returning 5xx is the case this exists for and it is usually over in
       // seconds; `removeOnFail` is kept so a persistent failure stays visible
       // in the queue rather than being swept away.
-      { removeOnComplete: 500, removeOnFail: 500 },
+      //
+      // A delivery that waits for its in-app row (`confirmNotificationId`)
+      // starts a second late, so the producer's transaction has usually
+      // committed by the time the worker looks; the handler retries if not.
+      {
+        removeOnComplete: 500, removeOnFail: 500,
+        ...(notification && notification.confirmNotificationId ? { delay: CONFIRM_DELAY_MS } : {}),
+      },
     );
     return true;
   } catch (err) {
@@ -699,7 +709,7 @@ async function notify(client, {
   category = null, dedupeKey = null,
   url = null, pushTag = undefined, renotify = false, requireInteraction = false,
   urgency = "normal", pushData = null, actions = null, emailFallback = false, forceEmail = false,
-  force = false, ctx = {}, emailOnceEvery = null,
+  force = false, ctx = {}, emailOnceEvery = null, confirmCommitted = false, inAppOnly = false,
 } = {}) {
   if (!userId || !title) return null;
   const cat = category || categoryFor(eventTypeKey);
@@ -777,9 +787,19 @@ async function notify(client, {
     title, body, category: cat, isSecurity, priority, linkUrl,
     url: pushUrl, tag: pushTag, renotify, requireInteraction, urgency,
     data: pushData, actions, emailFallback, eventTypeKey, entityRef,
+    // `confirmCommitted`: the worker sends only once this in-app row is visible,
+    // i.e. once the transaction that wrote it (and the change it announces) has
+    // committed. Queued from inside that transaction, the push could otherwise
+    // ring a phone about an approval that was then rolled back.
+    confirmNotificationId: confirmCommitted && inApp ? inApp.notification_id : null,
   };
 
   if (inApp) announce(recipients, notification, [{ notification_id: inApp.notification_id, user_id: userId }]);
+
+  // `inAppOnly`: the bell, the badge and the open tab's live update, nothing
+  // that reaches a phone or an inbox. An approval's intermediate step tells its
+  // requester this way; the push is kept for the decision itself.
+  if (inAppOnly && !isSecurity && !force) return inApp;
 
   if (!(await enqueueDelivery(ctx, { recipients, notification }))) {
     await deliverOutbound(client, { recipients, notification });

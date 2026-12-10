@@ -42,6 +42,7 @@ const { AppError } = require("../../../utils/errors");
 const stRef = (id) => "bank_statement:" + id;
 const reconRef = (id) => "reconciliation:" + id;
 const countRef = (id) => "cash_count:" + id;
+const decisions = require("../../../services/workflow/decisions");
 
 /** Uploads ride the same base64 data-URL convention as the rest of the product. */
 function decodeUpload(file) {
@@ -888,6 +889,13 @@ async function buildReconciliation(client, { treasuryAccountId, statementId, per
       eventTypeKey: events.RECONCILIATION_BUILT, moduleKey: events.MODULE,
       entityRef: reconRef(row.reconciliation_id), actorUserId: actor && actor.user_id ? actor.user_id : null,
     });
+    // A built reconciliation waits on its approver: on the Approvals list and
+    // in Awaiting Me until it is approved, and the approvers told.
+    await decisions.open(client, {
+      entityRef: reconRef(row.reconciliation_id), moduleKey: events.MODULE, label: "Bank reconciliation",
+      requestedBy: actor && actor.user_id ? actor.user_id : null,
+      url: `/master/treasury-accounts/${treasuryAccountId}?tab=Reconciliation`,
+    });
     await client.query("COMMIT");
 
     return {
@@ -962,6 +970,7 @@ async function approveReconciliation(client, { reconciliationId, actor }) {
     });
     if (row.statement_id) await repo.updateStatement(client, row.statement_id, { status: "RECONCILED" });
 
+    await decisions.settle(client, reconRef(reconciliationId), { approved: true, actor });
     await emitEvent(client, {
       eventTypeKey: events.RECONCILIATION_APPROVED, moduleKey: events.MODULE,
       entityRef: reconRef(reconciliationId), actorUserId: actor && actor.user_id ? actor.user_id : null,
@@ -1212,6 +1221,12 @@ async function attestCashCount(client, { cashCountId, varianceReason, actor }) {
       eventTypeKey: events.CASH_COUNT_ATTESTED, moduleKey: events.MODULE,
       entityRef: countRef(cashCountId), actorUserId: actor && actor.user_id ? actor.user_id : null,
     });
+    // An attested count waits on its approver: on the list, and they are told.
+    await decisions.open(client, {
+      entityRef: countRef(cashCountId), moduleKey: events.MODULE, label: "Cash count",
+      requestedBy: actor && actor.user_id ? actor.user_id : null,
+      url: `/master/treasury-accounts/${row.treasury_account_id}`,
+    });
     await audit(client, {
       actorUserId: actor && actor.user_id ? actor.user_id : null, action: events.CASH_COUNT_ATTESTED,
       moduleKey: events.MODULE, entityRef: countRef(cashCountId), before: row, after: updated,
@@ -1320,6 +1335,7 @@ async function approveCashCount(client, { cashCountId, proposeAdjustment = true,
       adjustment_entry_id: adjustmentEntryId || null,
     });
 
+    await decisions.settle(client, countRef(cashCountId), { approved: true, actor });
     await emitEvent(client, {
       eventTypeKey: events.CASH_COUNT_APPROVED,
       moduleKey: events.MODULE,
@@ -1364,6 +1380,7 @@ async function cancelCashCount(client, { cashCountId, reason, actor }) {
         : row.variance_reason,
     });
 
+    await decisions.cancel(client, countRef(cashCountId), "Closed because the cash count was cancelled.");
     await emitEvent(client, {
       eventTypeKey: events.CASH_COUNT_CANCELLED,
       moduleKey: events.MODULE,

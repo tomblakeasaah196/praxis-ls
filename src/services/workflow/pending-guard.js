@@ -38,7 +38,9 @@ const { AppError } = require("../../utils/errors");
 async function assertNoPendingChain(client, entityRef, { viaChain = false, what = "record" } = {}) {
   if (viaChain) return;
   const { rows } = await client.query(
-    "SELECT approval_task_id FROM approval_task WHERE entity_ref = $1 AND status = 'PENDING' LIMIT 1",
+    // A task with no workflow is a decision this very route takes, put on the
+    // Approvals list so it is seen (decisions.js); only a CHAIN blocks it.
+    "SELECT approval_task_id FROM approval_task WHERE entity_ref = $1 AND status = 'PENDING' AND workflow_id IS NOT NULL LIMIT 1",
     [entityRef],
   );
   if (rows.length) {

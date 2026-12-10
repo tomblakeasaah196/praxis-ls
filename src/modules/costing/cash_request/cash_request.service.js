@@ -26,6 +26,7 @@ const { logger } = require("../../../config/logger");
 const numbering = require("../../../services/documents/numbering.service");
 const documents = require("../../../services/documents/document.service");
 const executor = require("../../../services/workflow/executor");
+const decisions = require("../../../services/workflow/decisions");
 const proofObligations = require("../../../services/compliance/proof-obligation.service");
 // Q17: the catalogue decides whether a line owes a receipt. One reader for that
 // question in the whole codebase — the compliance service uses the same one.
@@ -817,17 +818,33 @@ async function transition(client, { id, to, entityId = null, date = null, reason
       fields.over_budget_reason = null;
     }
     const updated = await repo.update(client, id, fields);
+    // A leg decided here closes its place on the Approvals list. Validating is
+    // a step (the requester hears the outcome); approving or rejecting is the
+    // decision, and a chain that decided it has told them already.
+    if (to === "VALIDATED" || to === "APPROVED" || to === "REJECTED") {
+      await decisions.settle(client, ref(id), {
+        approved: to !== "REJECTED", actor, note: to === "REJECTED" ? reason : null,
+        notifyRequester: to !== "VALIDATED" && !viaChain,
+      });
+    }
     if (to === "SUBMITTED") {
       await documents.capture(client, { entityRef: ref(id), docType: "CASH_REQUEST", status: "PENDING" });
       // First approval leg: finance validates. No workflow bound → autoApproved
       // and the manual VALIDATED path stays available (W8 pattern).
-      await executor.start(client, { eventTypeKey: "disbursal.requested", entityRef: ref(id), amountXaf: updated.amount === null || updated.amount === undefined ? null : Number(updated.amount) });
+      await executor.start(client, {
+        eventTypeKey: "disbursal.requested", entityRef: ref(id), amountXaf: updated.amount === null || updated.amount === undefined ? null : Number(updated.amount), actorUserId: actor.user_id || null,
+        // No chain: Validate on the request decides it, on the list meanwhile.
+        fallback: { moduleKey: events.MODULE, action: "validate", label: "Cash request validation" },
+      });
     }
     if (to === "VALIDATED") {
       // Second approval leg: management approves (10721, seeded default
       // workflow on disbursal.validated). Completion → APPROVED via the
       // onApproved handler below.
-      await executor.start(client, { eventTypeKey: "disbursal.validated", entityRef: ref(id), amountXaf: updated.amount === null || updated.amount === undefined ? null : Number(updated.amount) });
+      await executor.start(client, {
+        eventTypeKey: "disbursal.validated", entityRef: ref(id), amountXaf: updated.amount === null || updated.amount === undefined ? null : Number(updated.amount), actorUserId: actor.user_id || null,
+        fallback: { moduleKey: events.MODULE, label: "Cash request approval" },
+      });
     }
     if (to === "APPROVED") {
       /*
@@ -842,7 +859,7 @@ async function transition(client, { id, to, entityId = null, date = null, reason
        * authorises the treasury to act, and the act itself is `disburse`, which
        * moves real money and must stay a deliberate human step.
        */
-      await executor.start(client, { eventTypeKey: "disbursal.approved", entityRef: ref(id), amountXaf: updated.amount === null || updated.amount === undefined ? null : Number(updated.amount) });
+      await executor.start(client, { eventTypeKey: "disbursal.approved", entityRef: ref(id), amountXaf: updated.amount === null || updated.amount === undefined ? null : Number(updated.amount), actorUserId: actor.user_id || null });
     }
     /*
      * The seal, LAST — after the row is updated and after the chain is opened,

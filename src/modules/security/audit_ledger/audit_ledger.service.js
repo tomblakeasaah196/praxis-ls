@@ -19,6 +19,9 @@ const { AppError } = require("../../../utils/errors");
 const entityRegistry = require("../../../shared/crud/entity-registry");
 const repo = require("./audit_ledger.repo");
 const events = require("./audit_ledger.events");
+const decisions = require("../../../services/workflow/decisions");
+/** Where restores are decided: the Audit Ledger, with its soft deletes. */
+const AUDIT_URL = "/governance/audit";
 
 const crud = makeService({ repo, moduleKey: events.MODULE, entity: "audit_ledger", events });
 
@@ -34,6 +37,12 @@ async function requestRestore(client, { id, actor }) {
     moduleKey: events.MODULE,
     entityRef: row.entity_ref,
     actorUserId: actor.user_id,
+  });
+  // A restore waits on a second admin: on the Approvals list and in Awaiting
+  // Me, and the approvers told (the person who deleted it never decides it).
+  await decisions.open(client, {
+    entityRef: `soft_delete:${id}`, moduleKey: events.MODULE, label: "Restore request",
+    requestedBy: actor.user_id || null, url: AUDIT_URL,
   });
   return row;
 }
@@ -74,6 +83,7 @@ async function restore(client, { id, actor }) {
   // it restored below is the whole fix in that case.
 
   const restored = await repo.markRestored(client, id, actor.user_id);
+  await decisions.settle(client, `soft_delete:${id}`, { approved: true, actor });
   await emitEvent(client, {
     eventTypeKey: events.RESTORED,
     moduleKey: events.MODULE,

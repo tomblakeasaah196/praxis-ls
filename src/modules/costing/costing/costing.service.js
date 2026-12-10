@@ -23,6 +23,7 @@ const suggest = require("./costing.suggest");
 const numbering = require("../../../services/documents/numbering.service");
 const currency = require("../../master/currency/currency.service");
 const executor = require("../../../services/workflow/executor");
+const decisions = require("../../../services/workflow/decisions");
 const onApproved = require("../../../services/workflow/on-approved");
 const { assertNoPendingChain } = require("../../../services/workflow/pending-guard");
 const { emitEvent, audit, resolveActorId } = require("../../../shared/events/emit");
@@ -127,6 +128,16 @@ async function unlockTransition(client, { id, action, reason = null, actor = {} 
   // fact that a reopening was asked for and refused is the audit trail.
 
   const row = await repo.update(client, id, patch);
+  // An unlock request waits on an approver: on the Approvals list and in
+  // Awaiting Me until it is granted or refused, and the approvers told.
+  if (action === "REQUEST_UNLOCK") {
+    await decisions.open(client, {
+      entityRef: "costing:" + id, moduleKey: events.MODULE, label: "Costing unlock request",
+      requestedBy: actor.user_id || null, amountXaf: Number(before.total_ttc_xaf) || null,
+    });
+  } else {
+    await decisions.settle(client, "costing:" + id, { approved: action === "UNLOCK", actor });
+  }
   if (action === "UNLOCK") {
     /*
      * The seals stop speaking for the sheet the moment it is editable again
@@ -634,6 +645,24 @@ async function setStatus(client, { id, to, actor = {}, viaChain = false, proof =
   }
 
   const row = await repo.update(client, id, patch);
+  // The validation leg is a decision too, by the person named on the sheet: on
+  // the Approvals list and in Awaiting Me (theirs alone), and they are told. It
+  // closes when they pass it on or send it back, before any approval chain
+  // opens, so the next leg is not mistaken for this one.
+  if (status === "SUBMITTED_FOR_VALIDATION") {
+    await decisions.open(client, {
+      entityRef: "costing:" + id, moduleKey: events.MODULE, action: "edit", label: "Costing validation",
+      requestedBy: actor.user_id || null, assignedUserId: before.validator_id || null,
+      amountXaf: Number(row.total_ttc_xaf) || null,
+    });
+  }
+  if (to === "SUBMIT_APPROVAL" || to === "APPROVE" || to === "REJECT") {
+    // Validating is a step, not the outcome: the requester hears the final
+    // decision, from here or from the chain (which already told them).
+    await decisions.settle(client, "costing:" + id, {
+      approved: to !== "REJECT", actor, notifyRequester: to !== "SUBMIT_APPROVAL" && !viaChain,
+    });
+  }
   // On submit-for-approval, open the tenant's configurable approval chain (if any
   // workflow is bound to costing.submitted).
   // No workflow bound → autoApproved and the manual APPROVE path stays available;
@@ -642,7 +671,11 @@ async function setStatus(client, { id, to, actor = {}, viaChain = false, proof =
     // `total_ht` — the money the sheet commits us to. Read from the stored
     // column (12766) rather than recomputed: it is the figure the registry and
     // the KPI strip show, so the threshold and the screen agree.
-    await executor.start(client, { eventTypeKey: "costing.submitted", entityRef: "costing:" + id, amountXaf: Number(row.total_ttc_xaf) || null });
+    await executor.start(client, {
+      eventTypeKey: "costing.submitted", entityRef: "costing:" + id, amountXaf: Number(row.total_ttc_xaf) || null, actorUserId: actor.user_id || null,
+      // No chain: the APPROVE button decides it, and it is on the list meanwhile.
+      fallback: { moduleKey: events.MODULE, label: "Costing approval" },
+    });
   }
   if (status === "APPROVED_LOCKED") {
     await emitEvent(client, { eventTypeKey: events.APPROVED, moduleKey: events.MODULE, entityRef: "costing:" + id, actorUserId: actor.user_id || null });

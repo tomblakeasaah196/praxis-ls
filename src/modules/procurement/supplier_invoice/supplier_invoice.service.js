@@ -14,6 +14,9 @@ const journalEntry = require("../../finance/journal_entry/journal_entry.service"
 const numbering = require("../../../services/documents/numbering.service");
 const documents = require("../../../services/documents/document.service");
 const executor = require("../../../services/workflow/executor");
+const decisions = require("../../../services/workflow/decisions");
+/** The grant the Post route asks for (supplier_invoice.routes.js). */
+const POST_ACTION = "approve";
 const onApproved = require("../../../services/workflow/on-approved");
 const { assertNoPendingChain } = require("../../../services/workflow/pending-guard");
 const { getRule } = require("../../../shared/config/settings");
@@ -88,7 +91,11 @@ async function match(client, { supplierInvoiceId, actor = {} }) {
       // Open the tenant's configurable approval chain on a clean match (bound to
       // supplier_invoice.matched). No workflow bound → autoApproved and the
       // explicit Post step stays available (see the note on W8 below).
-      await executor.start(client, { eventTypeKey: "supplier_invoice.matched", entityRef: ref(supplierInvoiceId), amountXaf: result.invoice_total === null || result.invoice_total === undefined ? null : Number(result.invoice_total) });
+      await executor.start(client, {
+        eventTypeKey: "supplier_invoice.matched", entityRef: ref(supplierInvoiceId), amountXaf: result.invoice_total === null || result.invoice_total === undefined ? null : Number(result.invoice_total), actorUserId: actor.user_id || null,
+        // No chain: Post on the invoice decides it, on the list meanwhile.
+        fallback: { moduleKey: events.MODULE, action: POST_ACTION, label: "Supplier invoice approval" },
+      });
     }
     await audit(client, { actorUserId: actor.user_id || null, action: events.MATCHED, moduleKey: events.MODULE, entityRef: ref(supplierInvoiceId), after: result });
     await client.query("COMMIT");
@@ -122,6 +129,9 @@ async function post(client, { supplierInvoiceId, entryDate, sourceDocRef, suppli
     const updated = await repo.update(client, supplierInvoiceId, { status: "POSTED_LOCKED", doc_number: number, entry_id: entry.entry_id, amount_ht: built.amount_ht, amount_ttc: built.amount_ttc });
     await documents.capture(client, { entityRef: ref(supplierInvoiceId), docType: "SUPPLIER_INVOICE", status: "VERIFIED" });
     await emitEvent(client, { eventTypeKey: events.POSTED, moduleKey: events.MODULE, entityRef: ref(supplierInvoiceId), actorUserId: actor.user_id || null });
+    // Posting is the approval outcome: off the list, and the requester told
+    // (by the chain already, when one decided it).
+    await decisions.settle(client, ref(supplierInvoiceId), { approved: true, actor, notifyRequester: !viaChain });
     await audit(client, { actorUserId: actor.user_id || null, action: events.POSTED, moduleKey: events.MODULE, entityRef: ref(supplierInvoiceId), after: { doc_number: number, entry_id: entry.entry_id, totals: built } });
     await client.query("COMMIT");
     return { supplier_invoice: updated, entry, doc_number: number, totals: built };

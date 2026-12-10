@@ -14,6 +14,7 @@
 "use strict";
 
 const repo = require("./margin_simulation.repo");
+const decisions = require("../../../services/workflow/decisions");
 const events = require("./margin_simulation.events");
 const { computeMargin, priceForMargin, lineEconomics, classifyLine } = require("./margin_simulation.rules");
 const quotationService = require("../quotation/quotation.service");
@@ -306,6 +307,12 @@ async function submit(client, { id, justification = null, actor = {} }) {
     params: [await resolveActorId(client, actor.user_id), reason || null],
   });
   await emitEvent(client, { eventTypeKey: events.SUBMITTED, moduleKey: events.MODULE, entityRef: ref(id), actorUserId: actor.user_id || null });
+  // On the Approvals list and in Awaiting Me, and the approvers told: nobody
+  // was, so a submitted simulation waited where only its submitter knew.
+  await decisions.open(client, {
+    entityRef: ref(id), moduleKey: events.MODULE, label: "Margin simulation",
+    requestedBy: actor.user_id || null,
+  });
   await audit(client, { actorUserId: actor.user_id || null, action: events.SUBMITTED, moduleKey: events.MODULE, entityRef: ref(id), before: { status: sim.status }, after: { status: out.status } });
   return out;
 }
@@ -325,6 +332,7 @@ async function approve(client, { id, actor = {} }) {
     params: [await resolveActorId(client, actor.user_id)],
   });
   await emitEvent(client, { eventTypeKey: events.APPROVED, moduleKey: events.MODULE, entityRef: ref(id), actorUserId: actor.user_id || null });
+  await decisions.settle(client, ref(id), { approved: true, actor });
   await audit(client, { actorUserId: actor.user_id || null, action: events.APPROVED, moduleKey: events.MODULE, entityRef: ref(id), before: { status: sim.status }, after: { status: out.status } });
   return out;
 }
@@ -338,6 +346,7 @@ async function reject(client, { id, reason, actor = {} }) {
     params: [await resolveActorId(client, actor.user_id), String(reason).trim().slice(0, 2000)],
   });
   await audit(client, { actorUserId: actor.user_id || null, action: events.REJECTED, moduleKey: events.MODULE, entityRef: ref(id), before: { status: sim.status }, after: { status: out.status, reason: out.reject_reason } });
+  await decisions.settle(client, ref(id), { approved: false, actor, note: out.reject_reason });
   return out;
 }
 

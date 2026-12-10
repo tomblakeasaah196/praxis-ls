@@ -78,3 +78,34 @@ test("the queue is registered on the worker runtime — an unregistered queue is
   expect(src).toMatch(/name:\s*"notification-deliver"/);
   expect(src).toMatch(/handlers\/notification-deliver/);
 });
+
+describe("a delivery that waits for its approval to be saved (confirmNotificationId)", () => {
+  const confirmed = { ...notification, category: "approvals", confirmNotificationId: "n-1" };
+  const dbWith = (rows) => ({ query: jest.fn(async () => ({ rows })) });
+
+  test("sends once the in-app row is visible, i.e. the transaction committed", async () => {
+    const db = dbWith([{ "?column?": 1 }]);
+    mockWithTenantConnection.mockImplementationOnce(async (_m, _e, fn) => fn(db));
+    await handler({ data: { tenantMeta, env: "sandbox", recipients, notification: confirmed }, opts: { attempts: 5 }, attemptsMade: 0 });
+    expect(db.query.mock.calls[0][1]).toEqual(["n-1"]);
+    expect(mockDeliverOutbound).toHaveBeenCalledWith(db, { recipients, notification: confirmed });
+    // The approval's own schema: a TEST approval is confirmed against TEST.
+    expect(mockWithTenantConnection.mock.calls[0][1]).toBe("sandbox");
+  });
+
+  test("not visible yet with attempts left: throws, so BullMQ tries again", async () => {
+    const db = dbWith([]);
+    mockWithTenantConnection.mockImplementationOnce(async (_m, _e, fn) => fn(db));
+    await expect(handler({ data: { tenantMeta, recipients, notification: confirmed }, opts: { attempts: 5 }, attemptsMade: 1 }))
+      .rejects.toThrow(/not committed/);
+    expect(mockDeliverOutbound).not.toHaveBeenCalled();
+  });
+
+  test("still not visible on the last attempt: it rolled back, and nothing is sent", async () => {
+    const db = dbWith([]);
+    mockWithTenantConnection.mockImplementationOnce(async (_m, _e, fn) => fn(db));
+    const out = await handler({ data: { tenantMeta, recipients, notification: confirmed }, opts: { attempts: 5 }, attemptsMade: 4 });
+    expect(out).toMatchObject({ pushed: 0, skipped: "not committed" });
+    expect(mockDeliverOutbound).not.toHaveBeenCalled();
+  });
+});

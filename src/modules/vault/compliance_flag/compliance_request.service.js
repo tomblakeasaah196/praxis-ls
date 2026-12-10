@@ -40,6 +40,7 @@ const events = require("./compliance_flag.events");
 const { emitEvent, audit, resolveActorId } = require("../../../shared/events/emit");
 const { AppError } = require("../../../utils/errors");
 const { atomically } = require("../../../shared/db/tx");
+const decisions = require("../../../services/workflow/decisions");
 const { clientPortal } = require("@praxis/shared");
 
 const outbox = () => require("../../mail/mail/outbox.service");
@@ -240,6 +241,7 @@ async function approve(c, { receivedId, input, actor }) {
     });
     await repo.verifyVault(c, { vaultId: got.vault_id, partyKind: got.party_kind, partyId: got.party_id, verifiedBy: reviewer });
     await repo.decideReceived(c, receivedId, { status: "APPROVED", documentTypeId: type.document_type_id, filedDocumentId: filed.document_id, decidedBy: reviewer });
+    await decisions.settle(c, `compliance_received:${receivedId}`, { approved: true, actor, notifyRequester: false });
     if (got.party_kind === "client") await repo.closePortalRequestsFor(c, { clientId: got.party_id, documentTypeId: type.document_type_id, reviewedBy: reviewer });
     await partyCompliance().sync(c, { kind: got.party_kind, partyId: got.party_id });
     await repo.closeIfDone(c, got.request_id);
@@ -270,6 +272,7 @@ async function sendBack(db, { receivedId, input, actor, env, slug }) {
   return db.tenantDb(async (c) => {
     const decidedBy = await resolveActorId(c, actor.user_id);
     await repo.decideReceived(c, receivedId, { status: "SENT_BACK", note: input.reason, decidedBy });
+    await decisions.settle(c, `compliance_received:${receivedId}`, { approved: false, actor, note: input.reason, notifyRequester: false });
     if (queued.message_id_header) await repo.addSent(c, plan.req.request_id, { messageId: queued.message_id_header });
     await audit(c, {
       actorUserId: actor.user_id || null, action: events.DOC_SENT_BACK, moduleKey: events.MODULE, entityRef: plan.got.entity_ref,
