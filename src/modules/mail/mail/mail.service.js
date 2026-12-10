@@ -554,7 +554,7 @@ async function retryOnZohoFallback(client, id, test, primary, fallback) {
   const retry = await testConnection(client, id);
   if (retry.ok) return retry;
   await repo.updateConnection(client, id, { imap_host: primary.imap_host, smtp_host: primary.smtp_host });
-  await repo.setError(client, id, test.error || "verify failed");
+  await repo.setError(client, id, test.detail || test.error || "verify failed");
   return test;
 }
 
@@ -773,7 +773,7 @@ async function testConnection(client, id) {
     if (mapped) result.code = mapped.code;
   }
   if (!result.ok) result.smtp_auth = separateSmtpCredentials ? "separate" : "same";
-  // A refusal from Zoho has two causes the password cannot fix, so it names them.
+  // A refused Zoho sign-in is said in Zoho's terms (smtp-error.map withZohoAdvice).
   result = withZohoAdvice(result, conn);
   if (result.ok) {
     // A test that passes is a success like any other: the failure count goes
@@ -782,11 +782,16 @@ async function testConnection(client, id) {
     // password would have stayed paused after the password was put right.
     await repo.updateConnection(client, id, { status: "CONNECTED", last_error: null, consecutive_failures: 0 });
   } else {
-    await repo.setError(client, id, result.error || result.stage || "verify failed");
+    // What is STORED is the full sentence built from the server's own reply
+    // (`detail`), not the shorter one the window shows: it carries
+    // SIGN_IN_REFUSED_MARK for the sync brake and the raw words for whoever
+    // investigates.
+    const stored = result.detail || result.error;
+    await repo.setError(client, id, stored || result.stage || "verify failed");
     // A refused sign-in is counted here too, so the schedule's own tries after
     // a wrong password start from one and not from zero: each one is a refused
     // sign-in at the mail host, and the host is counting.
-    if (result.code === "IMAP_AUTH_FAILED") await mailbox.markSyncFailure(client, id, result.error);
+    if (result.code === "IMAP_AUTH_FAILED") await mailbox.markSyncFailure(client, id, stored);
   }
   return result;
 }

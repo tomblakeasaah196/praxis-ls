@@ -7,7 +7,7 @@
  *     read as `zoho.com`).
  *   · The short form sends an address and a password; the server fills in the
  *     hosts and never takes them from the browser.
- *   · A refused Zoho sign-in names IMAP access and the app-specific password.
+ *   · A refused Zoho password reads as a wrong password, in one sentence.
  *   · A person may connect a second and third mailbox of their own; the first
  *     becomes the default by itself, later ones only when "Make this my
  *     default" is ticked.
@@ -227,14 +227,18 @@ describe("Sign in with Zoho saves with the right hosts", () => {
     expect(r.status).toBe("CONNECTED");
   });
 
-  test("when both refuse, the paid hosts are put back and the refusal carries Zoho's advice", async () => {
+  test("when both refuse, the paid hosts are put back and the refusal says the password is wrong", async () => {
     mockVerify.mockResolvedValue(refusedImap);
     const r = await service.connect(client, { ...ZOHO_FORM, actor: { user_id: "tom" } });
     expect(mockVerify).toHaveBeenCalledTimes(2);
-    expect(mockRows.get(r.email_connection_id)).toMatchObject({ imap_host: "imappro.zoho.com", smtp_host: "smtppro.zoho.com" });
+    const row = mockRows.get(r.email_connection_id);
+    expect(row).toMatchObject({ imap_host: "imappro.zoho.com", smtp_host: "smtppro.zoho.com" });
     expect(r.status).toBe("ERROR");
-    expect(r.test.error).toMatch(/IMAP access is switched on/);
-    expect(r.test.error).toMatch(/app-specific password/);
+    expect(r.test.cause).toBe("wrong_password");
+    expect(r.test.error).toBe(errors.zohoWrongPasswordMessage(ZOHO_FORM.email_address, "mail.zoho.com"));
+    // What is STORED keeps the server's own words and the mark the sync brake reads.
+    expect(row.last_error).toBe(refusedImap.error);
+    expect(errors.isSignInRefusal(row.last_error)).toBe(true);
   });
 
   test("\"Try another password\" works the hosts out again, fallback included", async () => {
@@ -277,33 +281,70 @@ describe("Sign in with Zoho saves with the right hosts", () => {
 /* ── The refused-password wording ────────────────────────────────────────── */
 
 describe("a refused Zoho sign-in is said in plain words", () => {
-  test("IMAP access and the app-specific password are named, in that order", () => {
-    const r = errors.withZohoAdvice(refusedImap, { imap_host: "imappro.zoho.com" });
-    expect(r.error.indexOf("IMAP access")).toBeLessThan(r.error.indexOf("app-specific password"));
-    expect(r.error).toMatch(/Zoho Mail, Settings, Mail Accounts, IMAP Access/);
-    expect(r.error).toMatch(/Zoho Accounts \(Security, App Passwords\)/);
-    expect(r.provider_hint).toBe("zoho");
-    expect(r.error).not.toMatch(/—/);
-  });
-
-  test("the sync brake can still read it as a refused sign-in", () => {
-    const r = errors.withZohoAdvice(refusedImap, { imap_host: "imappro.zoho.eu" });
-    expect(errors.isSignInRefusal(r.error)).toBe(true);
-  });
-
-  test("a refused SMTP sign-in on Zoho gets the same advice", () => {
-    const r = errors.withZohoAdvice({ ok: false, code: "SMTP_AUTH_FAILED", error: "Sending (SMTP) was refused" }, { smtp_host: "smtppro.zoho.com" });
-    expect(r.error).toMatch(/^Zoho refused the sign-in/);
-  });
-
   // MAIL-01 (Configure review 09/12/2026): when Zoho SAYS why, the window says
   // that one cause in one sentence, not three guesses and "check the password".
-  const zohoSaid = (words) => {
+  const zohoSaid = (words, code) => {
     const err = new Error("Command failed");
     err.authenticationFailed = true;
     err.response = words;
+    if (code) err.serverResponseCode = code;
     return err;
   };
+  // Zoho's reply to a wrong password, word for word as it reached LIVE on 10/12/2026.
+  const WRONG_PASSWORD_REPLY = "3 NO [AUTHENTICATIONFAILED] Invalid credentials(Failure)";
+  const ZOHO_US = { imap_host: "imappro.zoho.com", smtp_host: "smtppro.zoho.com", email_address: "ada@example.com" };
+
+  test("Zoho's \"Invalid credentials\" says the password is wrong, and only that", () => {
+    const d = errors.describeImapFailure(zohoSaid(WRONG_PASSWORD_REPLY, "AUTHENTICATIONFAILED"));
+    expect(d.code).toBe("IMAP_AUTH_FAILED");
+    expect(d.cause).toBeUndefined();
+
+    const r = errors.withZohoAdvice({ ok: false, stage: "imap", code: d.code, error: d.message }, ZOHO_US);
+    expect(r.error).toBe("Zoho says this password is wrong for ada@example.com. Use the password you sign in to mail.zoho.com with.");
+    expect(r.cause).toBe("wrong_password");
+    expect(r.provider_hint).toBe("zoho");
+    // No guesses and no protocol dump in the window.
+    expect(r.error).not.toMatch(/IMAP|two-step|administrator|AUTHENTICATIONFAILED|Invalid credentials|Failure|—/i);
+    // The one other cause of this exact reply is the ⓘ, not a second guess here.
+    expect(r.hint).toBe(errors.ZOHO_APP_PASSWORD_HINT);
+    expect(r.hint).toMatch(/Zoho Accounts \(Security, App Passwords\)/);
+    expect(r.hint).not.toMatch(/IMAP|—/);
+    // The raw reply is kept in what is stored, with the mark the sync brake reads.
+    expect(r.detail).toContain(WRONG_PASSWORD_REPLY);
+    expect(r.detail).toContain(errors.SIGN_IN_REFUSED_MARK);
+    expect(errors.isSignInRefusal(r.detail)).toBe(true);
+    expect(errors.isSignInRefusal(r.error)).toBe(true);
+  });
+
+  test("the sign-in site follows the mailbox's Zoho data centre", () => {
+    expect(errors.withZohoAdvice(refusedImap, { imap_host: "imappro.zoho.eu", email_address: "a@example.de" }).sign_in_site).toBe("mail.zoho.eu");
+    expect(errors.withZohoAdvice(refusedImap, { imap_host: "imappro.zoho.com.au" }).sign_in_site).toBe("mail.zoho.com.au");
+    expect(errors.withZohoAdvice(refusedImap, { imap_host: "imap.zoho.com" }).sign_in_site).toBe("mail.zoho.com");
+  });
+
+  test("a refused SMTP sign-in on Zoho, with the mailbox password, is the same wrong password", () => {
+    const r = errors.withZohoAdvice({ ok: false, code: "SMTP_AUTH_FAILED", smtp_auth: "same", error: "Sending (SMTP) was refused" }, ZOHO_US);
+    expect(r.cause).toBe("wrong_password");
+    expect(r.error).toMatch(/^Zoho says this password is wrong for ada@example.com\./);
+  });
+
+  test("a refused SEPARATE sending sign-in keeps its own sentence: it is not the mailbox password", () => {
+    const r = errors.withZohoAdvice({ ok: false, code: "SMTP_AUTH_FAILED", smtp_auth: "separate", error: "Sending (SMTP) was refused: the SEPARATE sending credentials" }, ZOHO_US);
+    expect(r.error).toMatch(/SEPARATE sending credentials/);
+    expect(r.cause).toBeUndefined();
+  });
+
+  test("IMAP switched off is told apart from a wrong password even under Zoho's AUTHENTICATIONFAILED code", () => {
+    const d = errors.describeImapFailure(zohoSaid(
+      "NO [AUTHENTICATIONFAILED] You are yet to enable IMAP for your account. Please contact your administrator (Failure)",
+      "AUTHENTICATIONFAILED",
+    ));
+    expect(d.cause).toBe("imap_disabled");
+    const r = errors.withZohoAdvice({ ok: false, code: d.code, error: d.message }, ZOHO_US);
+    expect(r.error).toBe(errors.IMAP_DISABLED_MESSAGE);
+    expect(r.cause).toBe("imap_disabled");
+    expect(r.error).not.toMatch(/password is wrong/);
+  });
 
   test("IMAP switched off is named in one sentence with where to switch it on", () => {
     const d = errors.describeImapFailure(zohoSaid("NO [ALERT] You are yet to enable IMAP for your account. Please contact your administrator (Failure)"));

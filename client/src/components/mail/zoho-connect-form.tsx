@@ -13,11 +13,17 @@
  *
  * ── WHAT A REFUSAL USUALLY MEANS ────────────────────────────────────────────
  *
- * Zoho refuses an IMAP sign-in until "IMAP Access" is ticked for the address,
- * and wants an app-specific password when two-step verification is on. Both
- * look exactly like a wrong password. The ⓘ on the password says so before the
- * attempt; the refusal itself says so in plain words after it (the server puts
- * Zoho's advice in front of the error), and the person can type another
+ * A wrong password, said as a wrong password. Zoho answers a mistyped password
+ * with "Invalid credentials", and the window says exactly that, in the
+ * reader's language, naming the address and where they sign in to Zoho Mail
+ * (`cause: "wrong_password"` from the server). It used to open with three
+ * guesses and Zoho's raw reply, and on 10/12/2026 sent the owner to switch IMAP
+ * on for everyone when one password was simply wrong.
+ *
+ * IMAP switched off, and a password that must be changed first, are told
+ * apart by the server from Zoho's own words and arrive as their own sentence.
+ * The one other cause of "Invalid credentials" (two-step sign-in, which wants
+ * an app password) is the ⓘ on the password field. The person can type another
  * password right there, which re-tests without creating a second mailbox.
  *
  * Used for a person's own mailbox (My Mailbox) and for a team address
@@ -37,6 +43,18 @@ import * as api from "@/lib/mail-api";
 import type { ConnectScope } from "./connect-method-modal";
 
 type Saved = { id: string; address: string; ok: boolean; error: string | null };
+
+/** What the window says about a refusal: the server's cause, in the reader's language. */
+function refusalText(saved: Saved, test: api.TestResult | undefined): string | null {
+  if (saved.ok) return null;
+  if (test && test.cause === "wrong_password") {
+    return tv("Zoho says this password is wrong for {{address}}. Use the password you sign in to {{site}} with.", {
+      address: saved.address,
+      site: test.sign_in_site || "mail.zoho.com",
+    });
+  }
+  return (test && test.error) || null;
+}
 
 export function ZohoConnectForm({
   scope,
@@ -72,12 +90,8 @@ export function ZohoConnectForm({
 
   function remember(r: { email_connection_id: string; email_address: string; status?: string; test?: api.TestResult }) {
     const ok = String(r.status || "").toUpperCase() === "CONNECTED";
-    setSaved({
-      id: r.email_connection_id,
-      address: r.email_address || email,
-      ok,
-      error: ok ? null : (r.test && r.test.error) || null,
-    });
+    const next: Saved = { id: r.email_connection_id, address: r.email_address || email, ok, error: null };
+    setSaved({ ...next, error: refusalText(next, r.test) });
     setPassword("");
   }
 
@@ -157,7 +171,7 @@ export function ZohoConnectForm({
           <Field
             label={tr("Password")}
             required
-            about={tr("Zoho lets a mail app in only when IMAP access is switched on for this address (Zoho Mail, Settings, Mail Accounts, IMAP Access). If two-step verification is on, use an app-specific password from Zoho Accounts (Security, App Passwords), not your usual one.")}
+            about={tr("If two-step sign-in is on for this address, use an app password from Zoho Accounts (Security, App Passwords).")}
             aboutLabel={tr("About the Zoho password")}
           >
             <Input
