@@ -32,6 +32,7 @@
 import {
   AREAS,
   areaRoute,
+  sectionOffered,
   sectionRoute,
   type Area,
   type AreaSection,
@@ -216,8 +217,9 @@ export function buildRibbon(access: NavAccess): RibbonFamily[] {
     // ungated or unregistered (null / undefined). Hiding a screen because
     // somebody forgot a registry entry is the worse failure of the two.
     const sections = area.sections.filter((s) => {
-      const mod = moduleForRoute(sectionRoute(area, s));
-      return !mod || verbOf.has(mod);
+      const route = sectionRoute(area, s);
+      const mod = moduleForRoute(route);
+      return (!mod || verbOf.has(mod)) && sectionOffered(access, route);
     });
 
     const list = families.get(family) ?? [];

@@ -87,5 +87,10 @@ router.post("/", requirePermission(MODULE, "create"), singleFile("file"), valida
 // Archiving a file asks the same of the person as changing it: they must be
 // able to reach it through its record, not only hold the vault's delete grant.
 router.delete("/:id", requirePermission(MODULE, "delete"), requireDocumentPermission("edit"), controller.archive);
+// The Library Trash (DOC-15). Restore: whoever may remove that kind of
+// document, checked in the controller from the row. Delete for good: Full on
+// the vault (owner answer 6, 10/12/2026).
+router.post("/:id/restore", requirePermission(MODULE, "view"), requireDocumentPermission("view"), controller.restore);
+router.delete("/:id/forever", requirePermission(MODULE, "delete"), requireDocumentPermission("view"), controller.destroy);
 
 module.exports = { basePath: "/documents", feature: null, router };

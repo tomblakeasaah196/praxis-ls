@@ -7,6 +7,7 @@ const crypto = require("crypto");
 const nodePath = require("path");
 const repo = require("./document_vault.repo");
 const library = require("./document_vault.library");
+const { TRASH_DAYS } = require("./document_vault.trash");
 const { EXT_BY_MIME, contentTypeForPath } = require("./document_vault.mime");
 const events = require("./document_vault.events");
 const { assertDocType, moduleKeyForDocType } = require("./document_vault.types");
@@ -251,6 +252,10 @@ function shapeLibraryRow(row) {
     content_type: contentType,
     extension,
     record_url: library.recordUrl(row),
+    // In the Trash (DOC-15): whole days left before the daily purge deletes it.
+    trash_days_left: row.trashed_at
+      ? Math.max(0, TRASH_DAYS - Math.floor((Date.now() - new Date(row.trashed_at).getTime()) / 86400000))
+      : null,
     download_name: `${String(name).replace(/[^\p{L}\p{N} ._·-]+/gu, " ").replace(/\s+/g, " ").trim().slice(0, 120) || "Document"}.${extension}`,
   };
 }

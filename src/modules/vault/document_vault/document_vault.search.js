@@ -28,7 +28,7 @@ module.exports = recordProvider({
                 THEN concat_ws(' · ', concat_ws(' ', ${c.type_label}, ${c.number}), ${c.party})
                 ELSE COALESCE(${c.file_name}, ${c.type_label}) END AS title,
            ${c.type_label} AS sub, dv.status AS status, dv.created_at AS date`,
-  where: `dv.storage_path NOT LIKE 'pending://%' AND dv.status <> 'ARCHIVED' AND ${c.category} = 'business'`,
+  where: `dv.storage_path NOT LIKE 'pending://%' AND dv.status <> 'ARCHIVED' AND dv.trashed_at IS NULL AND ${c.category} = 'business'`,
   prepare: (identityClient, user) => library.reachFor(identityClient, user),
   restrict: (reach, params) => library.readable(reach, params, c),
   order: "dv.created_at DESC",

@@ -1812,6 +1812,24 @@
       ]
     },
     {
+      "id": "library_trash",
+      "title": "Trash",
+      "route": "/library/trash",
+      "area": "library",
+      "module_key": "MOD-64",
+      "purpose": "Documents removed from a client or a supplier, kept 30 days with their file and the days each has left. Restore puts one back on its record; Delete for Good removes the file now. Offered to whoever may remove a document.",
+      "actions": [],
+      "title_fr": "Corbeille",
+      "synonyms": [
+        "deleted documents",
+        "removed",
+        "restore",
+        "corbeille",
+        "documents supprimés",
+        "restaurer"
+      ]
+    },
+    {
       "id": "vault_compliance",
       "title": "Compliance Flags",
       "route": "/control/compliance-flags",

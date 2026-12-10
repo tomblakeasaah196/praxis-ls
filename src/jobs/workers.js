@@ -222,6 +222,8 @@ const PROCESSORS = [
   { name: "contract-lapse-scheduler", concurrency: 1, handler: require("./handlers/contract-lapse-scheduler") },
   { name: "document-expiry", concurrency: 1, handler: require("./handlers/document-expiry") },
   { name: "document-expiry-scheduler", concurrency: 1, handler: require("./handlers/document-expiry-scheduler") },
+  { name: "library-trash-purge", concurrency: 1, handler: require("./handlers/library-trash-purge") },
+  { name: "library-trash-purge-scheduler", concurrency: 1, handler: require("./handlers/library-trash-purge-scheduler") },
   // Tax obligation generation + reminders (MOD-01, PR-05, 13970). concurrency 1
   // is load-bearing rather than tidy: generation inserts under
   // `ux_tax_calendar_generation_key` and the reminder sweep reads then writes
@@ -853,6 +855,20 @@ async function scheduleRecurring() {
       removeOnFail: 50,
     });
     logger.info({ pattern: docExpiryCron, tz: config.FX_SYNC_TZ || "UTC" }, "document expiry scheduler registered");
+  }
+
+  // The Library Trash (DOC-15): files removed 30 days ago are deleted for good,
+  // once a night, in LIVE and TEST.
+  const trashPurgeCron = config.LIBRARY_TRASH_PURGE_CRON;
+  if (!trashPurgeCron) {
+    logger.info("library trash purge disabled (LIBRARY_TRASH_PURGE_CRON empty)");
+  } else {
+    await enqueue("library-trash-purge-scheduler", "tick", {}, {
+      repeat: { pattern: trashPurgeCron, tz: config.FX_SYNC_TZ || "UTC" },
+      removeOnComplete: true,
+      removeOnFail: 50,
+    });
+    logger.info({ pattern: trashPurgeCron, tz: config.FX_SYNC_TZ || "UTC" }, "library trash purge scheduler registered");
   }
 
   // Workspace reminders (MOD-00A, 13810). Every 60s rather than a cron, because

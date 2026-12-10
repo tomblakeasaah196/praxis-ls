@@ -9,6 +9,7 @@ const COST_PROOF_TYPES = [
 const path = require("path");
 const service = require("./document_vault.service");
 const library = require("./document_vault.library");
+const trash = require("./document_vault.trash");
 const preview = require("./document_vault.preview");
 const { DOC_TYPES } = require("./document_vault.types");
 const outbox = require("./attachment_outbox.service");
@@ -143,9 +144,31 @@ module.exports = {
   // are identity data, resolved once, and the rows come from the tenant schema.
   // `tab=mail` lists mail attachments of the mailboxes they read; anything
   // else lists business documents.
+  // `trash=1` is the Library Trash (DOC-15): what the reader could open AND
+  // may remove, each with the days it has left.
   list: asyncHandler(async (req, res) => {
-    const reach = await req.identityDb((c) => library.reachFor(c, req.user));
+    const reach = await req.identityDb(async (c) => {
+      const r = await library.reachFor(c, req.user);
+      if (req.query.trash === "1" || req.query.trash === "true") r.removable = await library.removableFor(c, req.user);
+      return r;
+    });
     sendPaged(res, await req.tenantDb((c) => service.listLibrary(c, reach, req.query)));
+  }),
+
+  // Restore (DOC-15): for whoever may remove that kind of document (owner
+  // answer 6). The route asks only for the Library; the kind is in the row.
+  restore: asyncHandler(async (req, res) => {
+    const removable = await req.identityDb((c) => library.removableFor(c, req.user));
+    const mayRemove = async (kind) => {
+      const module = trash.removeModuleOf(kind);
+      return Boolean(module && (req.user.is_ceo === true || removable.modules.includes(module)));
+    };
+    res.json({ data: await req.tenantDb((c) => trash.restore(c, { id: req.params.id, actor: req.user || { user_id: null }, mayRemove })) });
+  }),
+
+  // Delete for good (DOC-15): Full on the vault, checked by the route.
+  destroy: asyncHandler(async (req, res) => {
+    res.json({ data: await req.tenantDb((c) => trash.destroy(c, { id: req.params.id, actor: req.user || { user_id: null } })) });
   }),
 
   // All, Added This Month, Pending Review, Signed: over what this reader may
