@@ -10,9 +10,13 @@
 import { TabbedHub } from "@/components/tabbed-hub";
 import { hubTabs } from "@/app/layout/areas";
 import { DocumentsPage } from "@/features/vault/documents";
+import { TrashPage } from "./trash";
 
+// Trash (DOC-15) is offered only to whoever may remove a document
+// (areas.ts SECTION_NEEDS); TabbedHub and the ribbon both ask.
 const TABS = hubTabs("/library", {
   documents: DocumentsPage,
+  trash: TrashPage,
 });
 
 export function LibraryHub() {

@@ -456,6 +456,22 @@ async function reachFor(identityClient, user, action = "view") {
   return { ceo: false, userId: user.user_id || null, employeeId: user.employee_id || null, modules, admin, allMail };
 }
 
+/**
+ * What one person may REMOVE, for the Trash (DOC-15, owner answers 5 and 6,
+ * 10/12/2026): `delete` on the client or supplier master removes that kind of
+ * document and may restore it; `delete` on the vault (Full) deletes for good
+ * and sees the whole Trash. `modules` are the owner modules held with delete.
+ */
+async function removableFor(identityClient, user, kinds = { "MOD-03": true, "MOD-04": true }) {
+  if (!user) return { all: false, modules: [] };
+  if (user.is_ceo === true) return { all: true, modules: Object.keys(kinds) };
+  const holds = async (module) =>
+    (await identityCache.getGrants(identityClient, { role_ids: user.role_ids || [], module })).some((g) => g.can_delete === true);
+  const modules = [];
+  for (const module of Object.keys(kinds)) if (await holds(module)) modules.push(module);
+  return { all: await holds(ADMIN_MODULE), modules };
+}
+
 /** A reach that sees only what the person uploaded or is about: for callers with no identity connection. */
 const ownOnly = (user) => ({
   ceo: false, userId: (user && user.user_id) || null, employeeId: (user && user.employee_id) || null, modules: [], admin: false, allMail: false,
@@ -505,5 +521,5 @@ module.exports = {
   recordUrl,
   REF_JOIN, RECORDS, PERSONAL_TYPES, MAIL_PREFIXES, OTHER_TYPES, OTHER_PREFIXES, AREAS, AREA_KEYS, ADMIN_MODULE,
   columns, readable, reachFor, ownOnly, moduleKeys, areaOf, areaModules, titled, recordOf,
-  FORMATS, SIGNED, CURRENT,
+  FORMATS, SIGNED, CURRENT, removableFor,
 };

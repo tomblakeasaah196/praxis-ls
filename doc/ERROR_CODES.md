@@ -21,11 +21,11 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `BAD_AMOUNT` | `INVALID_AMOUNT` | 16× |
 | `BAD_STATE` | `BAD_STATUS` | 37× |
 | `EMPLOYEE_NOT_FOUND` | `NOT_FOUND` | 3× |
-| `FORBIDDEN` | `PERMISSION_DENIED` | 8× |
+| `FORBIDDEN` | `PERMISSION_DENIED` | 9× |
 | `NOT_A_MEMBER` | `PERMISSION_DENIED` | 7× |
 | `NOT_YOURS` | `PERMISSION_DENIED` | 3× |
 
-## All codes (842)
+## All codes (845)
 
 | Code | Status | Raised | Alias of |
 |---|---|---|---|
@@ -67,7 +67,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `ALREADY_RECONCILED` | 409 | 1× | — |
 | `ALREADY_REPLACED` | 409 | 1× | — |
 | `ALREADY_REQUESTED` | 409 | 1× | — |
-| `ALREADY_RESTORED` | 409 | 1× | — |
+| `ALREADY_RESTORED` | 409 | 2× | — |
 | `ALREADY_RETIRED` | 422 | 1× | — |
 | `ALREADY_REVERSED` | 409 | 1× | — |
 | `ALREADY_REVIEWED` | 409 | 3× | — |
@@ -275,7 +275,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `FILE_TOO_LARGE` | 413 | 7× | — |
 | `FIXED_PARITY` | 422 | 3× | — |
 | `FLAG_CLOSED` | 409 | 1× | — |
-| `FORBIDDEN` | 403 | 8× | `PERMISSION_DENIED` |
+| `FORBIDDEN` | 403 | 9× | `PERMISSION_DENIED` |
 | `FULLY_DISBURSED` | 422 | 1× | — |
 | `FULLY_PAID` | 422 | 2× | — |
 | `FX_NOT_HERE` | — | 1× | — |
@@ -452,8 +452,9 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NOT_EDITABLE` | 400 | 1× | — |
 | `NOT_ELIGIBLE` | 403 | 4× | — |
 | `NOT_ENABLED` | 400 | 4× | — |
-| `NOT_FOUND` | 404, 422 | 875× | — |
+| `NOT_FOUND` | 404, 422 | 876× | — |
 | `NOT_GROUP_OWNER` | 403 | 1× | — |
+| `NOT_IN_TRASH` | 409 | 1× | — |
 | `NOT_LEAF` | 422 | 1× | — |
 | `NOT_LINKED` | 422 | 1× | — |
 | `NOT_ON_THIS_FILE` | 409 | 1× | — |
@@ -585,6 +586,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `OVER_RETIRED` | 422 | 2× | — |
 | `PARENT_POSTABLE` | 422 | 2× | — |
 | `PARTICIPANT_FORBIDDEN` | 403 | 1× | — |
+| `PARTY_GONE` | — | 1× | — |
 | `PART_AUDIO_DELETED` | 409 | 1× | — |
 | `PART_COUNT_TOO_LOW` | 409 | 1× | — |
 | `PART_NOT_DECLARED` | 409 | 1× | — |
@@ -704,7 +706,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `REQUIRED_FIELDS_MISSING` | — | 1× | — |
 | `RERUN_LIMIT` | 409 | 1× | — |
 | `RESERVED_HOST` | 409 | 1× | — |
-| `RESTORE_NOT_SUPPORTED` | 422 | 1× | — |
+| `RESTORE_NOT_SUPPORTED` | 422 | 2× | — |
 | `RESULT_SET_TOO_LARGE` | 500 | 1× | — |
 | `RETIRED_FIELD` | 422 | 1× | — |
 | `REVIEWS_INCOMPLETE` | 422 | 1× | — |
@@ -775,6 +777,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `STATEMENT_DOES_NOT_FOOT` | 409 | 1× | — |
 | `STEPUP_REQUIRED` | 403 | 1× | — |
 | `STEP_EXISTS` | 409 | 1× | — |
+| `STILL_IN_USE` | — | 1× | — |
 | `STORAGE_LIMIT` | 413 | 2× | — |
 | `STORY_NOT_PUBLISHED` | 422 | 1× | — |
 | `SUBMISSION_BLOCKED` | 422 | 1× | — |

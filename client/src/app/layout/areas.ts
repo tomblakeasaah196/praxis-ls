@@ -39,6 +39,34 @@ export type AreaSection = {
   to?: string;
 };
 
+/**
+ * A section offered only to a person who may DO something, not just read the
+ * area. Kept beside AREAS rather than in a section literal, because the Help
+ * Center's twin of this file (packages/shared/guide/areas.js) reads sections
+ * as plain `{ key, label }`.
+ *
+ * The Library Trash (DOC-15, owner answer 5, 10/12/2026) is for whoever may
+ * remove a document: `delete` on clients or suppliers, or Full on the vault.
+ */
+export const SECTION_NEEDS: Readonly<Record<string, { anyOf: readonly string[]; action: "delete" }>> = {
+  "/library/trash": { anyOf: ["MOD-03", "MOD-04", "MOD-64"], action: "delete" },
+};
+
+/**
+ * Does this person get the section at `route`? Yes unless SECTION_NEEDS names
+ * it and they hold none of its modules with the action. Unknown actions (an
+ * older API, the first paint) are offered, as `canDo` offers them.
+ */
+export function sectionOffered(
+  access: { actions?: Record<string, string[]>; isCeo?: boolean },
+  route: string,
+): boolean {
+  const needs = SECTION_NEEDS[route];
+  if (!needs || access.isCeo || !access.actions) return true;
+  const held = access.actions;
+  return needs.anyOf.some((m) => (held[m.toUpperCase()] ?? []).includes(needs.action));
+}
+
 export type Area = {
   /** Stable id. Used as a rail-pin key, so renaming one un-pins it. */
   key: string;
@@ -305,7 +333,10 @@ export const AREAS: Area[] = [
     basePath: "/library",
     // The document library on its own, right after Master Data (Configure
     // review Q2, CFG-07). Search by reference lives in its one search box (Q4).
-    sections: [{ key: "documents", label: "Documents" }],
+    sections: [
+      { key: "documents", label: "Documents" },
+      { key: "trash", label: "Trash" },
+    ],
   },
   {
     key: "control",

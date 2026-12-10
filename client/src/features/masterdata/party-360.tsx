@@ -1845,7 +1845,7 @@ export function PartyDossier({
   // The Documents table's File column: for a reader who may not attach, only
   // when some row has a file to view.
   const showFileColumn =
-    mayAttach || (d.documents ?? []).some((doc) => !!doc.vault_id);
+    mayAttach || mayDiscard || (d.documents ?? []).some((doc) => !!doc.vault_id);
   const openParty = (targetKind: api.PartyKind, id?: string | null) =>
     navigate(
       `/master/${targetKind === "client" ? "clients" : "suppliers"}${id ? `?focus=${encodeURIComponent(id)}` : ""}`,
@@ -1912,6 +1912,40 @@ export function PartyDossier({
     if (!agreed) return;
     await act(() => CHILD_API[k].remove(kind, partyId, id), c.removed);
     if (k === "bank") forgetReveal(id);
+  }
+
+  /**
+   * Remove a document (DOC-14). With a file it goes to the Library Trash for
+   * 30 days, where Restore puts it back; on paper only there is nothing to
+   * keep, so it is deleted. Either way the server reads compliance again.
+   */
+  async function removeDocument(doc: api.PartyDocument) {
+    const what =
+      [doc.document_type_name, doc.document_number].filter(Boolean).join(" ") ||
+      tr("This document");
+    const party = isClient ? tr("client") : tr("supplier");
+    const toTrash = !!doc.vault_id;
+    const agreed = await confirm({
+      title: toTrash
+        ? tv("Move {{what}} to the Trash?", { what })
+        : tv("Delete {{what}}?", { what }),
+      body: toTrash
+        ? tv(
+            "It leaves this {{party}} and stays in the Library Trash for 30 days, where it can be restored. Compliance for this {{party}} is checked again now.",
+            { party },
+          )
+        : tv(
+            "It has no file, so nothing goes to the Trash: it is deleted from this {{party}} and cannot be restored. Compliance for this {{party}} is checked again now.",
+            { party },
+          ),
+      confirmLabel: toTrash ? tr("Move to Trash") : tr("Delete"),
+      destructive: true,
+    });
+    if (!agreed) return;
+    await act(
+      () => api.documents.remove(kind, partyId, doc.document_id),
+      toTrash ? tr("Moved to the Trash.") : tr("Document deleted."),
+    );
   }
 
   /** A revealed number is for the row as it was; after an edit it may lie. */
@@ -2407,6 +2441,8 @@ export function PartyDossier({
                 busy={busy}
                 canAttach={mayAttach}
                 canVerify={mayApprove}
+                canRemove={mayDiscard}
+                onRemove={() => void removeDocument(doc)}
                 onAttached={(vaultId) => linkScan(doc, vaultId)}
                 onError={setError}
                 onVerify={() =>
@@ -2454,7 +2490,7 @@ export function PartyDossier({
                   </Td>
                   {showFileColumn && (
                   <Td r>
-                    {(mayAttach || !!doc.vault_id) && (
+                    {(mayAttach || mayDiscard || !!doc.vault_id) && (
                     <div className="flex flex-wrap justify-end gap-2">
                       {mayAttach ? (
                         <ScanAttachment
@@ -2487,6 +2523,16 @@ export function PartyDossier({
                           }
                         >
                           Verify
+                        </Button>
+                      )}
+                      {mayDiscard && (
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          disabled={busy}
+                          onClick={() => void removeDocument(doc)}
+                        >
+                          {tr("Remove")}
                         </Button>
                       )}
                     </div>
@@ -3176,6 +3222,8 @@ function PartyDocumentCard({
   busy,
   canAttach,
   canVerify,
+  canRemove,
+  onRemove,
   onAttached,
   onError,
   onVerify,
@@ -3187,6 +3235,9 @@ function PartyDocumentCard({
   canAttach: boolean;
   /** `approve` on the party: mark the document verified. */
   canVerify: boolean;
+  /** `delete` on the party: remove it to the Library Trash (DOC-14). */
+  canRemove: boolean;
+  onRemove: () => void;
   onAttached: (vaultId: string) => void | Promise<void>;
   onError: (message: string | null) => void;
   onVerify: () => void;
@@ -3216,23 +3267,35 @@ function PartyDocumentCard({
             onError={onError}
             menuLabel={tr("Document actions")}
             menuItems={
-              canVerify &&
-              doc.vault_id &&
-              doc.verification_status !== "VERIFIED" && (
-                <DropdownItem onSelect={onVerify} disabled={busy}>
-                  {tr("Verify")}
-                </DropdownItem>
+              ((canVerify && doc.vault_id && doc.verification_status !== "VERIFIED") || canRemove) && (
+              <>
+                {canVerify &&
+                  doc.vault_id &&
+                  doc.verification_status !== "VERIFIED" && (
+                    <DropdownItem onSelect={onVerify} disabled={busy}>
+                      {tr("Verify")}
+                    </DropdownItem>
+                  )}
+                {canRemove && (
+                  <DropdownItem onSelect={onRemove} disabled={busy}>
+                    {tr("Remove")}
+                  </DropdownItem>
+                )}
+              </>
               )
             }
           />
-        ) : doc.vault_id ? (
-          // May not attach or replace a file: View stays, and Verify (a
-          // different grant) is the only thing the menu could hold.
+        ) : doc.vault_id || canRemove ? (
+          // May not attach or replace a file: View stays, and Verify and
+          // Remove (different grants) are what the menu can hold.
           <>
             <ScanViewOnly vaultId={doc.vault_id} onError={onError} />
-            {canVerify && doc.verification_status !== "VERIFIED" && (
+            {((canVerify && doc.vault_id && doc.verification_status !== "VERIFIED") || canRemove) && (
               <MoreMenu label={tr("Document actions")} disabled={busy}>
-                <DropdownItem onSelect={onVerify}>{tr("Verify")}</DropdownItem>
+                {canVerify && doc.vault_id && doc.verification_status !== "VERIFIED" && (
+                  <DropdownItem onSelect={onVerify}>{tr("Verify")}</DropdownItem>
+                )}
+                {canRemove && <DropdownItem onSelect={onRemove}>{tr("Remove")}</DropdownItem>}
               </MoreMenu>
             )}
           </>

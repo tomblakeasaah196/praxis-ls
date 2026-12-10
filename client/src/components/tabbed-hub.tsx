@@ -36,7 +36,7 @@ import { navT } from "@/lib/i18n";
 import { useParams, useNavigate, Link } from "react-router-dom";
 import { cn } from "@/lib/cn";
 import { TabList, TabsRoot, TabsContent } from "@/components/ui/tabs";
-import type { HubTab } from "@/app/layout/areas";
+import { sectionOffered, type HubTab } from "@/app/layout/areas";
 import { buildRibbon } from "@/app/layout/ribbon-model";
 import { useShell } from "@/app/layout/shell-context";
 import { useCanOpenRoute } from "@/lib/route-access";
@@ -118,11 +118,17 @@ export function TabbedHub({
    * already have refused the hub; the fallback keeps the array non-empty for
    * the indexing below rather than for any case a person can reach. */
   const canOpen = useCanOpenRoute();
+  // A section that needs an ACTION as well as read access (the Library Trash,
+  // areas.ts SECTION_NEEDS) is filtered by the same rule the ribbon uses.
+  const { access: navAccess } = useShell();
   const allTabs = tabs;
   tabs = React.useMemo(() => {
-    const open = allTabs.filter((x) => canOpen(`${basePath}/${x.key}`));
+    const open = allTabs.filter((x) => {
+      const route = `${basePath}/${x.key}`;
+      return canOpen(route) && sectionOffered(navAccess, route);
+    });
     return open.length ? open : allTabs;
-  }, [allTabs, basePath, canOpen]);
+  }, [allTabs, basePath, canOpen, navAccess]);
   // `inPlace` swaps tab content in local state without touching the route, so the
   // hub stays on one page (no URL change / scroll reset). Routed hubs keep their
   // deep-linkable `<basePath>/:section` behaviour (the default).
