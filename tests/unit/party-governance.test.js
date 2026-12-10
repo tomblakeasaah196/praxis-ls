@@ -107,7 +107,21 @@ describe("maker-checker — pickSensitiveMaster + assertNotRequester (pure)", ()
         { requested_by: "u1" },
         { user_id: "u1" },
       ),
-    ).toThrow(/must be approved by someone else/);
+    ).toThrow(/someone else must approve it/);
+  });
+  it("lets the CEO approve their own change, as an override the caller logs (APR-01)", () => {
+    expect(
+      changeRequest.assertNotRequester(
+        { requested_by: "u1" },
+        { user_id: "u1", is_ceo: true },
+      ),
+    ).toBe(true);
+    expect(
+      changeRequest.assertNotRequester(
+        { requested_by: "u1" },
+        { user_id: "u2", is_ceo: true },
+      ),
+    ).toBe(false);
   });
   it("allows a different approver, and a null maker", () => {
     expect(() =>

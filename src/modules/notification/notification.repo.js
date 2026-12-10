@@ -180,12 +180,19 @@ async function putPreferences(client, userId, prefs) {
 }
 // ── Recipient lookups (for producers that fan a notification to a group) ──
 /** Active user_ids holding a given role (approval task assignees). */
+/**
+ * Active holders of a role. Roles and who holds them are identity data in the
+ * LIVE schema; in TEST the business client sits on `sandbox`, whose `user_role`
+ * is empty, so this read nobody and approvers in TEST were never told (APR-02).
+ */
 async function roleRecipients(client, roleId) {
   if (!roleId) return [];
+  const { identityPrefix } = require("../../shared/db/identity-schema");
+  const id = await identityPrefix(client);
   const { rows } = await client.query(
     `SELECT DISTINCT u.user_id
-       FROM app_user u
-       JOIN user_role ur ON ur.user_id = u.user_id
+       FROM ${id}app_user u
+       JOIN ${id}user_role ur ON ur.user_id = u.user_id
       WHERE ur.role_id = $1 AND u.status = 'ACTIVE'`,
     [roleId],
   );

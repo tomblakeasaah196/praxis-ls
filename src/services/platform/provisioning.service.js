@@ -808,6 +808,19 @@ async function wipeSandbox(input) {
     // Traps its own errors, so it cannot roll the rebuild back.
     const people = await copyLivePeopleIntoSandbox(cli);
     logger.info({ slug, ...people }, "copied live people into the rebuilt sandbox");
+    // And the approval chains LIVE runs (WF-07): a rebuilt TEST is in line with
+    // LIVE, not with the sample chains the seeds bring. Last, because the seeds
+    // ran with the rebuild. In a savepoint, so a failed copy leaves TEST on its
+    // seeded chains rather than rolling the rebuild back.
+    await cli.query("SAVEPOINT copy_chains");
+    try {
+      const { rows } = await cli.query("SELECT live.copy_live_approval_chains(NULL) AS n");
+      await cli.query("RELEASE SAVEPOINT copy_chains");
+      logger.info({ slug, chains: rows[0] && rows[0].n }, "copied live approval chains into the rebuilt sandbox");
+    } catch (err) {
+      await cli.query("ROLLBACK TO SAVEPOINT copy_chains");
+      logger.error({ slug, err }, "could not copy live approval chains into the rebuilt sandbox; TEST keeps its seeded chains");
+    }
     await cli.query("COMMIT");
   } catch (err) {
     try {

@@ -962,3 +962,9 @@ And while building PR 1, found and not fixed there (each belongs to another PR o
   Canvas downloads a Word document in the company's look. In the videos a typed question is answered on
   camera: `scripts/video/ai-preload.js` stands in for the provider and plays the same prepared answers
   through the real assistant, its reads and its rendering.
+- 10/12/2026 · JBS Praxis with the approvals chat · My Workspace follows the approvals rebuild: Awaiting Me
+  shows the line manager's own rows with Approve and Reject, a rejection always asks why, and Request Leave
+  takes the **Supporting Document** a type asks for. Its pictures were retaken on a fresh filming copy,
+  which showed that `guide:shots` never grounded Brice's HR record: only the ws2 video's prepare did, so
+  his balance read "0 taken" and ws-my-hr-leave could not be taken. The prepare now calls
+  `ensureMyHrData` (pinned in `tests/unit/video-tooling.test.js`).

@@ -586,13 +586,16 @@ async function setStatus(client, { id, to, actor = {}, viaChain = false, proof =
   // validated a sheet never approves it. Raising and validating may be one
   // person — an operations manager can do both — but approval is a second pair
   // of eyes. SUPER_ADMIN alone is exempt: it is the training account.
+  // The CEO may approve what they validated (APR-01, owner decision Q9), logged
+  // as an override by makerCheck.
   if (to === "APPROVE" && before.validated_by && String(before.validated_by) === String(actor.user_id)
       && !(await repo.isSuperAdmin(client, actor.user_id))) {
-    throw new AppError(
-      "SAME_VALIDATOR_APPROVER",
-      "You validated this costing, so someone else must approve it",
-      403,
-    );
+    const { makerCheck } = require("../../../services/workflow/maker-checker");
+    await makerCheck(client, {
+      actor, makerId: before.validated_by, entityRef: "costing:" + id, moduleKey: "MOD-46",
+      code: "SAME_VALIDATOR_APPROVER", message: "You validated this costing, so someone else must approve it",
+      what: "costing approval",
+    });
   }
 
   /*

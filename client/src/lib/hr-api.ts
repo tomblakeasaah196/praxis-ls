@@ -1378,6 +1378,10 @@ export type PayrollSummary = {
 export type PayrollRunDetail = PayrollRun & {
   items: PayrollItem[];
   summary?: PayrollSummary;
+  /** Why the approver last sent it back to Computed (APR-02). */
+  last_rejection?: { note: string | null; at: string | null; by: string | null } | null;
+  /** Who the submitted run waits on in its approval chain. */
+  pending_approval?: { step: number | null; waits_on: string | null } | null;
 };
 
 /**
@@ -1523,7 +1527,25 @@ export const createLeave = (body: {
   half_day_end?: boolean;
   reason?: string;
   amount?: number;
+  document_vault_id?: string;
 }) => tenant<LeaveRequest>("/leave", { method: "POST", body });
+/** The document a leave type asks for (APR-03), filed on the employee before
+ *  the request is sent. Returns the id the request then carries. */
+export type LeaveEvidence = { doc_id: string; file_name: string | null };
+export const uploadLeaveEvidence = (
+  file: File,
+  employeeId: string | null,
+  ctx?: { onProgress?: (percent: number) => void; signal?: AbortSignal },
+) =>
+  uploadFile<LeaveEvidence>(
+    employeeId ? "/tenant/leave/evidence" : "/tenant/leave/mine/evidence",
+    file,
+    {
+      fields: employeeId ? { employee_id: employeeId } : {},
+      onProgress: ctx?.onProgress,
+      signal: ctx?.signal,
+    },
+  );
 export const decideLeave = (id: string, status: "APPROVED" | "REJECTED") =>
   tenant<LeaveRequest>(`/leave/${id}/decision`, {
     method: "POST",

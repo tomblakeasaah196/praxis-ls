@@ -12,6 +12,24 @@
 
 const { insertOne, updateOne, getById, page } = require("../../shared/db/query-helpers");
 
+/** The columns a step is written with; approver_kind decides who answers it. */
+function stepRow(data) {
+  const lineManager = data.approver_kind === "LINE_MANAGER";
+  const row = {
+    step_kind: data.step_kind,
+    approver_kind: lineManager ? "LINE_MANAGER" : "ROLE",
+    // A line-manager step names a person at run time, never a role.
+    role_id: lineManager ? null : data.role_id || null,
+    capability_code: data.capability_code || null,
+    scope_id: data.scope_id || null,
+    min_amount_xaf: data.min_amount_xaf ?? null,
+    max_amount_xaf: data.max_amount_xaf ?? null,
+  };
+  if (data.workflow_id) row.workflow_id = data.workflow_id;
+  if (data.step_seq !== undefined && data.step_seq !== null) row.step_seq = data.step_seq;
+  return row;
+}
+
 module.exports = {
   // ---- event_type (registration) ----
   async listEventTypes(client, q = {}) {
@@ -56,14 +74,105 @@ module.exports = {
   // ---- workflow ----
   async listWorkflows(client, q = {}) {
     const { limit, offset } = page(q);
+    // `step_count` is the real number of live steps: the screen's Steps column
+    // read a field nobody sent and showed a dash for every chain (WF-04).
     const { rows } = await client.query(
-      `SELECT w.*, et.key AS event_type_key
+      `SELECT w.*, et.key AS event_type_key,
+              (SELECT count(*)::int FROM workflow_step ws
+                WHERE ws.workflow_id = w.workflow_id AND ws.retired_at IS NULL) AS step_count
          FROM workflow w
          JOIN event_type et ON et.event_type_id = w.event_type_id
+        WHERE w.retired_at IS NULL
         ORDER BY w.created_at DESC LIMIT $1 OFFSET $2`,
       [limit, offset],
     );
     return rows;
+  },
+
+  /**
+   * Every approvable event, with the chain it runs (WF-08, WF-09): the active
+   * one, else the newest kept one, with its steps in order. An event with no
+   * chain still appears, so nothing approvable is invisible.
+   */
+  async approvalChains(client) {
+    const { rows } = await client.query(
+      `SELECT et.event_type_id, et.key AS event_type_key, et.module_key, et.name AS event_name,
+              et.description AS event_description, et.approval_needed,
+              w.workflow_id, w.name, w.is_active, w.updated_at,
+              COALESCE(st.steps, '[]'::json) AS steps,
+              COALESCE(json_array_length(st.steps), 0) AS step_count,
+              (SELECT max(v.version_no) FROM workflow_version v WHERE v.workflow_id = w.workflow_id) AS version_no,
+              (SELECT count(*)::int FROM approval_task t
+                WHERE t.workflow_id = w.workflow_id AND t.status = 'PENDING') AS pending_count
+         FROM event_type et
+         LEFT JOIN LATERAL (
+              SELECT * FROM workflow w
+               WHERE w.event_type_id = et.event_type_id AND w.retired_at IS NULL
+               ORDER BY w.is_active DESC, w.updated_at DESC
+               LIMIT 1) w ON true
+         LEFT JOIN LATERAL (
+              SELECT json_agg(json_build_object(
+                       'workflow_step_id', ws.workflow_step_id, 'step_seq', ws.step_seq,
+                       'step_kind', ws.step_kind, 'approver_kind', ws.approver_kind,
+                       'role_id', ws.role_id, 'scope_id', ws.scope_id,
+                       'capability_code', ws.capability_code,
+                       'min_amount_xaf', ws.min_amount_xaf, 'max_amount_xaf', ws.max_amount_xaf)
+                     ORDER BY ws.step_seq) AS steps
+                FROM workflow_step ws
+               WHERE ws.workflow_id = w.workflow_id AND ws.retired_at IS NULL) st ON true
+        WHERE et.is_approvable
+        ORDER BY et.module_key, et.key`,
+    );
+    return rows;
+  },
+
+  async setApprovalNeeded(client, key, needed) {
+    const { rows } = await client.query(
+      `UPDATE event_type SET approval_needed = $2 WHERE key = $1 AND is_approvable RETURNING *`,
+      [key, needed],
+    );
+    return rows[0] || null;
+  },
+
+  /** Active chains on one event, for switching approval off. */
+  async activeWorkflowsFor(client, eventTypeId) {
+    const { rows } = await client.query(
+      `SELECT * FROM workflow WHERE event_type_id = $1 AND is_active AND retired_at IS NULL`,
+      [eventTypeId],
+    );
+    return rows;
+  },
+
+  // ---- workflow_version (WF-08 history) ----
+  async listVersions(client, workflowId) {
+    const { rows } = await client.query(
+      `SELECT * FROM workflow_version WHERE workflow_id = $1 ORDER BY version_no DESC`,
+      [workflowId],
+    );
+    return rows;
+  },
+  async writeVersion(client, workflowId, { note = null, changedBy = null, changedByName = null } = {}) {
+    const { rows } = await client.query(
+      `INSERT INTO workflow_version (workflow_id, version_no, snapshot, change_note, changed_by, changed_by_name)
+       SELECT w.workflow_id,
+              COALESCE((SELECT max(version_no) FROM workflow_version WHERE workflow_id = w.workflow_id), 0) + 1,
+              jsonb_build_object(
+                'name', w.name, 'is_active', w.is_active,
+                'steps', COALESCE((
+                  SELECT jsonb_agg(jsonb_build_object(
+                           'step_seq', ws.step_seq, 'step_kind', ws.step_kind,
+                           'approver_kind', ws.approver_kind, 'role_id', ws.role_id,
+                           'scope_id', ws.scope_id, 'capability_code', ws.capability_code,
+                           'min_amount_xaf', ws.min_amount_xaf, 'max_amount_xaf', ws.max_amount_xaf)
+                         ORDER BY ws.step_seq)
+                    FROM workflow_step ws
+                   WHERE ws.workflow_id = w.workflow_id AND ws.retired_at IS NULL), '[]'::jsonb)),
+              $2, $3, $4
+         FROM workflow w WHERE w.workflow_id = $1
+       RETURNING *`,
+      [workflowId, note, changedBy, changedByName],
+    );
+    return rows[0] || null;
   },
   getWorkflow(client, id) {
     return getById(client, "workflow", "workflow_id", id);
@@ -81,26 +190,74 @@ module.exports = {
   // ---- workflow_step ----
   async listSteps(client, workflowId) {
     const { rows } = await client.query(
-      `SELECT * FROM workflow_step WHERE workflow_id = $1 ORDER BY step_seq ASC`,
+      `SELECT * FROM workflow_step WHERE workflow_id = $1 AND retired_at IS NULL ORDER BY step_seq ASC`,
       [workflowId],
     );
     return rows;
   },
   addStep(client, data) {
-    return insertOne(client, "workflow_step", {
-      workflow_id: data.workflow_id,
-      step_seq: data.step_seq,
-      step_kind: data.step_kind,
-      role_id: data.role_id || null,
-      capability_code: data.capability_code || null,
-      scope_id: data.scope_id || null,
-      min_amount_xaf: data.min_amount_xaf ?? null,
-      max_amount_xaf: data.max_amount_xaf ?? null,
-    });
+    return insertOne(client, "workflow_step", stepRow(data));
   },
+  updateStep(client, stepId, data) {
+    return updateOne(client, "workflow_step", "workflow_step_id", stepId, stepRow(data));
+  },
+  /** Open a gap at `seq`: every live step at or after it moves down one (WF-04). */
+  async shiftFrom(client, workflowId, seq) {
+    // Two passes, so the partial unique index never sees two steps on one number.
+    await client.query(
+      `UPDATE workflow_step SET step_seq = -(step_seq + 1)
+        WHERE workflow_id = $1 AND retired_at IS NULL AND step_seq >= $2`,
+      [workflowId, seq],
+    );
+    await client.query(
+      `UPDATE workflow_step SET step_seq = -step_seq
+        WHERE workflow_id = $1 AND retired_at IS NULL AND step_seq < 0`,
+      [workflowId],
+    );
+  },
+  /** Close the gaps: live steps renumbered 1..n in their order (WF-03). */
+  async renumber(client, workflowId) {
+    await client.query(
+      `UPDATE workflow_step SET step_seq = -step_seq WHERE workflow_id = $1 AND retired_at IS NULL`,
+      [workflowId],
+    );
+    await client.query(
+      `UPDATE workflow_step ws SET step_seq = o.n
+         FROM (SELECT workflow_step_id, row_number() OVER (ORDER BY -step_seq) AS n
+                 FROM workflow_step WHERE workflow_id = $1 AND retired_at IS NULL) o
+        WHERE ws.workflow_step_id = o.workflow_step_id`,
+      [workflowId],
+    );
+  },
+  /** Move every live step out of the way before a whole list is written. */
+  async parkSteps(client, workflowId) {
+    await client.query(
+      `UPDATE workflow_step SET step_seq = -step_seq - 1000 WHERE workflow_id = $1 AND retired_at IS NULL`,
+      [workflowId],
+    );
+  },
+  /**
+   * Take a step out of the chain. A step an approval already ran through is
+   * RETIRED, keeping its number, so that history still reads and a task open
+   * on it can finish; a step nothing used is deleted.
+   */
   async removeStep(client, workflowId, stepId) {
+    const used = await client.query(
+      `SELECT 1 FROM approval_task WHERE workflow_step_id = $1 LIMIT 1`,
+      [stepId],
+    );
+    if (used.rows.length) {
+      const { rows } = await client.query(
+        `UPDATE workflow_step SET retired_at = now()
+          WHERE workflow_step_id = $1 AND workflow_id = $2 AND retired_at IS NULL
+          RETURNING workflow_step_id`,
+        [stepId, workflowId],
+      );
+      return rows[0] || null;
+    }
     const { rows } = await client.query(
-      `DELETE FROM workflow_step WHERE workflow_step_id = $1 AND workflow_id = $2 RETURNING workflow_step_id`,
+      `DELETE FROM workflow_step WHERE workflow_step_id = $1 AND workflow_id = $2 AND retired_at IS NULL
+        RETURNING workflow_step_id`,
       [stepId, workflowId],
     );
     return rows[0] || null;
@@ -131,6 +288,8 @@ module.exports = {
    * overview and what the existing callers get until they opt in.
    */
   async listApprovals(client, q = {}, viewer = null) {
+    const { identityPrefix } = require("../../shared/db/identity-schema");
+    const idp = await identityPrefix(client);
     const { limit, offset } = page(q);
     const params = [limit, offset];
     const wh = [];
@@ -138,10 +297,15 @@ module.exports = {
       params.push(q.status);
       wh.push(`at.status = $${params.length}`);
     }
+    if (viewer && viewer.isCeo !== true && viewer.userId) {
+      // A step for one named person (a line manager) is theirs alone (WF-01).
+      params.push(viewer.userId);
+      wh.push(`(at.assigned_user_id IS NULL OR at.assigned_user_id = $${params.length}::uuid)`);
+    }
     if (viewer && viewer.isCeo !== true) {
       const roleIds = Array.isArray(viewer.roleIds) ? viewer.roleIds : [];
       params.push(roleIds);
-      wh.push(`(at.assigned_role_id IS NULL OR at.assigned_role_id = ANY($${params.length}::uuid[]))`);
+      wh.push(`(at.assigned_user_id IS NOT NULL OR at.assigned_role_id IS NULL OR at.assigned_role_id = ANY($${params.length}::uuid[]))`);
 
       const moduleKeys = Array.isArray(viewer.moduleKeys) ? viewer.moduleKeys : [];
       params.push(moduleKeys);
@@ -156,6 +320,10 @@ module.exports = {
               w.name        AS workflow_name,
               ws.step_kind  AS step_kind,
               ws.step_seq   AS step_seq,
+              ws.approver_kind AS approver_kind,
+              rq.actor_user_id AS raised_by,
+              ru.full_name     AS raised_by_name,
+              au.full_name     AS assigned_user_name,
               lr.kind       AS leave_kind,
               lr.starts_on  AS leave_starts,
               lr.ends_on    AS leave_ends,
@@ -165,6 +333,12 @@ module.exports = {
          LEFT JOIN workflow_step ws ON ws.workflow_step_id = at.workflow_step_id
          LEFT JOIN leave_request lr ON at.entity_ref = 'leave_allowance:' || lr.leave_request_id::text
          LEFT JOIN employee      e  ON e.employee_id = lr.employee_id
+         LEFT JOIN LATERAL (
+              SELECT el.actor_user_id FROM event_log el
+               WHERE el.entity_ref = at.entity_ref AND el.actor_user_id IS NOT NULL
+               ORDER BY el.created_at ASC LIMIT 1) rq ON true
+         LEFT JOIN ${idp}app_user ru ON ru.user_id = rq.actor_user_id
+         LEFT JOIN ${idp}app_user au ON au.user_id = at.assigned_user_id
          ${where}
         ORDER BY at.created_at DESC LIMIT $1 OFFSET $2`,
       params,

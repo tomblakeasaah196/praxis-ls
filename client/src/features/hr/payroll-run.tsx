@@ -42,7 +42,7 @@ import { useSigningProof } from "@/components/signing/use-signing-proof";
 import { getApplyOptions } from "@/lib/my-signature-api";
 import { DataList, type Column } from "@/components/data-list";
 import { useResource, errMsg } from "@/lib/use-resource";
-import { num } from "@/lib/format";
+import { num, dateFmt } from "@/lib/format";
 import * as api from "@/lib/hr-api";
 import type { SigningProof } from "@/lib/signing-proof";
 import { useCan } from "@/lib/route-access";
@@ -761,9 +761,15 @@ export function RunView({
 
   // Computing is `edit`; a status change asks for whatever its target state
   // asks for on the route. A clerk who may submit is not shown Approve.
-  const offered = actionsFor(d.status).filter((a) =>
-    can(a.kind === "compute" ? "edit" : transitionActions.actionFor(transitionActions.payrollStatus, a.to)),
-  );
+  // While its approval chain is open, the run is decided in Approvals, where
+  // the chain's order and maker-checker apply (APR-02). Approve and Reject here
+  // would only be refused.
+  const waiting = d.status === "SUBMITTED" && d.pending_approval ? d.pending_approval : null;
+  const offered = actionsFor(d.status)
+    .filter((a) => !(waiting && (a.to === "APPROVED" || a.to === "REJECTED")))
+    .filter((a) =>
+      can(a.kind === "compute" ? "edit" : transitionActions.actionFor(transitionActions.payrollStatus, a.to)),
+    );
   const Heading = embedded ? "h2" : "h1";
   const t = summary?.totals;
   const change = summary?.change;
@@ -869,6 +875,30 @@ export function RunView({
         )}
       </div>
 
+      {waiting && (
+        <Callout tone="info" title={tr("Waiting for Approval")}>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <span>
+              {waiting.waits_on
+                ? tv("With {{who}}. The run moves on once it is approved.", { who: waiting.waits_on })
+                : tr("The run moves on once it is approved.")}
+            </span>
+            <AccessLink to="/governance/approvals" className="text-sm text-primary-ink underline-offset-2 hover:underline">
+              {tr("Open Approvals")}
+            </AccessLink>
+          </div>
+        </Callout>
+      )}
+      {d.status === "COMPUTED" && d.last_rejection && (
+        <Callout tone="warn" title={tr("Sent Back by the Approver")}>
+          <span>
+            {d.last_rejection.note
+              ? tv("Reason: {{note}}", { note: d.last_rejection.note })
+              : tr("No reason was recorded.")}
+            {d.last_rejection.by && <> {tv("({{who}}, {{when}})", { who: d.last_rejection.by, when: dateFmt(d.last_rejection.at) })}</>}
+          </span>
+        </Callout>
+      )}
       {d.status === "REJECTED" && (
         <Callout tone="bad" title={tr("This run was rejected")}>
           <div className="flex flex-wrap items-center justify-between gap-3">

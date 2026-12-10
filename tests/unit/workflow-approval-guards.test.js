@@ -113,9 +113,21 @@ describe("action must match step_kind (W9)", () => {
     const r = await act(taskClient({ step_kind: "VALIDATE" }), {
       approvalTaskId: "t1",
       action: "reject",
+      note: "Missing the signed form.",
       actor: { user_id: "u1" },
     });
     expect(r).toMatchObject({ completed: true, approved: false });
+  });
+
+  it("a rejection without a reason is refused (owner, 10/12/2026)", async () => {
+    await expect(
+      act(taskClient({ step_kind: "APPROVE" }), {
+        approvalTaskId: "t1",
+        action: "reject",
+        note: "  ",
+        actor: { user_id: "u1" },
+      }),
+    ).rejects.toMatchObject({ code: "REASON_REQUIRED" });
   });
 });
 
@@ -211,7 +223,7 @@ describe("eligibility (W2/W6)", () => {
   });
 });
 
-/* ── W5: maker-checker, enforced for everyone including the CEO ───────────── */
+/* ── W5: maker-checker, with the CEO override of APR-01 ────────────────────── */
 
 describe("maker-checker (W5)", () => {
   it("blocks the person who raised the record", async () => {
@@ -235,13 +247,39 @@ describe("maker-checker (W5)", () => {
     expect(r.completed).toBe(true);
   });
 
-  it("is NOT waived for the CEO — segregation of duties has no bypass", async () => {
+  it("asks the CEO to confirm before deciding their own record", async () => {
     const c = taskClient({}, { maker: "u1" });
     await expect(
       act(c, {
         approvalTaskId: "t1",
         action: "approve",
         actor: { user_id: "u1", is_ceo: true },
+      }),
+    ).rejects.toMatchObject({ code: "CEO_OVERRIDE_CONFIRM", status: 409 });
+  });
+
+  it("lets the CEO decide their own record once confirmed, and logs it as an override", async () => {
+    const c = taskClient({}, { maker: "u1" });
+    const r = await act(c, {
+      approvalTaskId: "t1",
+      action: "approve",
+      ceoOverride: true,
+      actor: { user_id: "u1", is_ceo: true },
+    });
+    expect(r).toMatchObject({ completed: true, ceo_override: true });
+    const logged = c.calls.find((q) => /INSERT INTO immutable_ledger/.test(q.sql));
+    expect(logged).toBeTruthy();
+    expect(logged.params).toContain("approval.ceo_override");
+  });
+
+  it("the confirmation flag does nothing for anyone but the CEO", async () => {
+    const c = taskClient({}, { maker: "u1" });
+    await expect(
+      act(c, {
+        approvalTaskId: "t1",
+        action: "approve",
+        ceoOverride: true,
+        actor: { user_id: "u1" },
       }),
     ).rejects.toMatchObject({ code: "SELF_APPROVAL" });
   });
@@ -334,9 +372,12 @@ function taskClient(stepOver = {}, { maker = null } = {}) {
     step_capability_code: null,
     ...stepOver,
   };
+  const calls = [];
   return {
     task,
-    query: async (sql) => {
+    calls,
+    query: async (sql, params) => {
+      calls.push({ sql, params });
       if (/JOIN workflow_step ws ON/.test(sql)) return { rows: [task] };
       if (/FROM event_log/.test(sql))
         return { rows: maker ? [{ actor_user_id: maker }] : [] };

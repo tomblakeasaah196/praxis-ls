@@ -13,6 +13,10 @@
  *   /api/tenant/workflows/:id         GET  detail(+steps) · PATCH edit
  *   /api/tenant/workflows/:id/steps   GET  list · POST add
  *   /api/tenant/workflows/:id/steps/:stepId   DELETE remove
+ *   /api/tenant/workflows/:id/steps   PUT  save the whole list, in order
+ *   /api/tenant/workflows/:id/versions        GET  the chain's history
+ *   /api/tenant/approval-chains       GET  every approvable event + its chain
+ *   /api/tenant/event-types/:key/approval     PATCH  needs approval, or not
  *   /api/tenant/approvals             GET  runtime approval_task queue
  */
 "use strict";
@@ -30,6 +34,8 @@ router.use(authMiddleware);
 // event_type registry
 router.get("/event-types", requirePermission(M, "view"), controller.listEventTypes);
 router.post("/event-types", requirePermission(M, "create"), validator.registerEventType, controller.registerEventType);
+router.patch("/event-types/:key/approval", requirePermission(M, "edit"), validator.setApprovalNeeded, controller.setApprovalNeeded);
+router.get("/approval-chains", requirePermission(M, "view"), controller.approvalChains);
 
 // workflows
 router.get("/workflows", requirePermission(M, "view"), controller.listWorkflows);
@@ -40,7 +46,9 @@ router.patch("/workflows/:id", requirePermission(M, "edit"), validator.updateWor
 // workflow steps
 router.get("/workflows/:id/steps", requirePermission(M, "view"), controller.listSteps);
 router.post("/workflows/:id/steps", requirePermission(M, "edit"), validator.addStep, controller.addStep);
+router.put("/workflows/:id/steps", requirePermission(M, "edit"), validator.replaceSteps, controller.replaceSteps);
 router.delete("/workflows/:id/steps/:stepId", requirePermission(M, "edit"), controller.removeStep);
+router.get("/workflows/:id/versions", requirePermission(M, "view"), controller.listVersions);
 
 // approval_task runtime queue.
 //

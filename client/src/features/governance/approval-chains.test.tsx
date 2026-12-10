@@ -1,0 +1,189 @@
+/**
+ * Approval Chains (tracker WF-01 to WF-09): the chain window edits the whole
+ * list and saves it in one request, in the order on screen.
+ */
+import { describe, it, expect, vi, beforeEach } from "vitest";
+import { render, screen, within, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { MemoryRouter } from "react-router-dom";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { ToastProvider } from "@/components/ui/toast";
+
+const tenant = vi.fn();
+vi.mock("@/lib/api-client", async () => {
+  const actual = await vi.importActual<typeof import("@/lib/api-client")>("@/lib/api-client");
+  return { ...actual, tenant: (...a: unknown[]) => tenant(...a) };
+});
+vi.mock("@/lib/route-access", async () => {
+  const actual = await vi.importActual<typeof import("@/lib/route-access")>("@/lib/route-access");
+  return { ...actual, useCan: () => () => true };
+});
+
+import { ApprovalChainsPage } from "./approval-chains";
+
+const CHAINS = [
+  {
+    event_type_id: "e1",
+    event_type_key: "disbursal.requested",
+    event_name: "Cash request raised",
+    approval_needed: true,
+    workflow_id: "w1",
+    name: "Cash request",
+    is_active: true,
+    steps: [
+      { workflow_step_id: "s1", step_seq: 1, step_kind: "APPROVE", approver_kind: "LINE_MANAGER", role_id: null },
+      { workflow_step_id: "s2", step_seq: 2, step_kind: "APPROVE", approver_kind: "ROLE", role_id: "r-ceo" },
+    ],
+    step_count: 2,
+    version_no: 2,
+    pending_count: 0,
+  },
+  {
+    event_type_id: "e2",
+    event_type_key: "pr.submitted",
+    event_name: "Purchase request submitted",
+    approval_needed: null,
+    workflow_id: null,
+    name: null,
+    is_active: null,
+    steps: [],
+    step_count: 0,
+    version_no: null,
+    pending_count: 0,
+  },
+  {
+    event_type_id: "e3",
+    event_type_key: "regie.write_off",
+    event_name: "Advance written off",
+    approval_needed: false,
+    workflow_id: null,
+    name: null,
+    is_active: null,
+    steps: [],
+    step_count: 0,
+    version_no: null,
+    pending_count: 0,
+  },
+];
+const ROLES = [
+  { role_id: "r-ceo", code: "CEO", name: "CEO" },
+  { role_id: "r-fin", code: "FIN", name: "Finance Manager" },
+];
+const VERSIONS = [
+  {
+    workflow_version_id: "v2",
+    workflow_id: "w1",
+    version_no: 2,
+    snapshot: { name: "Cash request", is_active: true, steps: CHAINS[0].steps },
+    change_note: "Line manager first, then the CEO",
+    changed_by_name: "Ada Admin",
+    created_at: "2026-12-10T09:00:00Z",
+  },
+  {
+    workflow_version_id: "v1",
+    workflow_id: "w1",
+    version_no: 1,
+    snapshot: { name: "Cash request", is_active: true, steps: [CHAINS[0].steps[1]] },
+    change_note: "Created.",
+    changed_by_name: "Ada Admin",
+    created_at: "2026-12-01T09:00:00Z",
+  },
+];
+
+beforeEach(() => {
+  tenant.mockReset();
+  tenant.mockImplementation(async (path: string, opts?: { method?: string }) => {
+    if (opts?.method === "PUT") return { ...CHAINS[0], steps: [], version: { version_no: 3 } };
+    if (path === "/approval-chains") return CHAINS;
+    if (path === "/roles") return ROLES;
+    if (path === "/scopes/tree") return [];
+    if (path === "/workflows/w1/versions") return VERSIONS;
+    return [];
+  });
+});
+
+function view() {
+  return render(
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } })}>
+      <ToastProvider>
+        <MemoryRouter>
+          <ApprovalChainsPage />
+        </MemoryRouter>
+      </ToastProvider>
+    </QueryClientProvider>,
+  );
+}
+
+describe("Approval Chains", () => {
+  it("lists every approvable event: a chain, one with no chain yet, and one that needs no approval", async () => {
+    view();
+    expect((await screen.findAllByText("Cash request")).length).toBeGreaterThan(0);
+    // Nothing opens by itself: an event with no chain has no workflow id either.
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(screen.getAllByText("Starts when: Cash request raised").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("No Chain Yet").length).toBeGreaterThan(0);
+    expect(screen.getByText("No Approval Needed")).toBeInTheDocument();
+    expect(screen.getAllByText("Advance written off").length).toBeGreaterThan(0);
+    // The chain reads left to right, line manager first.
+    const trail = screen.getAllByRole("list", { name: "Steps in order" })[0];
+    expect(within(trail).getByText("Line Manager")).toBeInTheDocument();
+    expect(within(trail).getByText("CEO")).toBeInTheDocument();
+  });
+
+  it("saves the whole list in the order on screen, after a reorder", async () => {
+    const user = userEvent.setup();
+    view();
+    await user.click((await screen.findAllByText("Cash request"))[0]);
+    const dialog = await screen.findByRole("dialog");
+    await within(dialog).findByRole("button", { name: "Move step 2 up" });
+    await user.click(within(dialog).getByRole("button", { name: "Move step 2 up" }));
+    await user.click(within(dialog).getByRole("button", { name: "Save Changes" }));
+    await waitFor(() => expect(tenant).toHaveBeenCalledWith("/workflows/w1/steps", expect.objectContaining({ method: "PUT" })));
+    const put = tenant.mock.calls.find((c) => c[1]?.method === "PUT")!;
+    const steps = (put[1] as { body: { steps: { workflow_step_id?: string; approver_kind: string }[] } }).body.steps;
+    expect(steps.map((s) => s.workflow_step_id)).toEqual(["s2", "s1"]);
+    expect(steps[1].approver_kind).toBe("LINE_MANAGER");
+  });
+
+  it("asks before removing a step, and the steps after it close the gap", async () => {
+    const user = userEvent.setup();
+    view();
+    await user.click((await screen.findAllByText("Cash request"))[0]);
+    const dialog = await screen.findByRole("dialog");
+    await user.click(await within(dialog).findByRole("button", { name: "Remove step 1" }));
+    expect(await screen.findByText("Remove step 1?")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Remove Step" }));
+    await waitFor(() => expect(within(dialog).queryByRole("button", { name: "Remove step 2" })).not.toBeInTheDocument());
+    await user.click(within(dialog).getByRole("button", { name: "Save Changes" }));
+    await waitFor(() => expect(tenant).toHaveBeenCalledWith("/workflows/w1/steps", expect.objectContaining({ method: "PUT" })));
+    const put = tenant.mock.calls.find((c) => c[1]?.method === "PUT")!;
+    expect((put[1] as { body: { steps: unknown[] } }).body.steps).toHaveLength(1);
+  });
+
+  it("offers the requester's line manager as who decides a step", async () => {
+    const user = userEvent.setup();
+    view();
+    await user.click((await screen.findAllByText("Cash request"))[0]);
+    const dialog = await screen.findByRole("dialog");
+    await user.click(await within(dialog).findByRole("button", { name: "Add Step" }));
+    const pickers = within(dialog).getAllByLabelText(/Who Decides/);
+    const last = pickers[pickers.length - 1] as HTMLSelectElement;
+    expect(within(last).getByRole("option", { name: "The requester's line manager" })).toBeInTheDocument();
+    // A new step with nobody chosen cannot be saved.
+    expect(within(dialog).getByRole("button", { name: "Save Changes" })).toBeDisabled();
+    await user.selectOptions(last, "Finance Manager");
+    expect(within(dialog).getByRole("button", { name: "Save Changes" })).toBeEnabled();
+  });
+
+  it("shows the chain's history of versions, newest first", async () => {
+    const user = userEvent.setup();
+    view();
+    await user.click((await screen.findAllByText("Cash request"))[0]);
+    const dialog = await screen.findByRole("dialog");
+    await user.click(await within(dialog).findByRole("radio", { name: /History/ }));
+    expect(await within(dialog).findByText("Version 2")).toBeInTheDocument();
+    expect(within(dialog).getByText("Line manager first, then the CEO")).toBeInTheDocument();
+    expect(within(dialog).getByText("Version 1")).toBeInTheDocument();
+    expect(within(dialog).getByText("Current")).toBeInTheDocument();
+  });
+});

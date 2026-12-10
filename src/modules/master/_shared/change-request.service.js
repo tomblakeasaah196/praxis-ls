@@ -147,11 +147,17 @@ function pickSensitiveMaster(patch) {
   return { sensitive, changeType };
 }
 
-/** The requester may never approve their own request (maker-checker). */
+/**
+ * The requester does not approve their own request (maker-checker), except the
+ * CEO (tracker APR-01, owner decision Q9): `true` means the CEO is approving
+ * their own change, which the caller logs as an override.
+ */
 function assertNotRequester(request, actor) {
   if (actor.user_id && request.requested_by && String(request.requested_by) === String(actor.user_id)) {
-    throw new AppError("SELF_APPROVAL", "You raised this change — it must be approved by someone else.", 403);
+    if (actor.is_ceo === true) return true;
+    throw new AppError("SELF_APPROVAL", "You raised this change, so someone else must approve it.", 403);
   }
+  return false;
 }
 
 async function load(c, changeRequestId) {
@@ -167,10 +173,14 @@ async function approve(c, { kind, partyId, changeRequestId, actor = {} }) {
     throw new AppError("NOT_FOUND", "Change request not found", 404);
   }
   if (request.status !== "PENDING") throw new AppError("ALREADY_DECIDED", `Change request already ${request.status}`, 422);
-  assertNotRequester(request, actor);
+  const override = assertNotRequester(request, actor);
 
   await c.query("BEGIN");
   try {
+    if (override) {
+      const { logOverride } = require("../../../services/workflow/maker-checker");
+      await logOverride(c, { actor, entityRef: `party_change:${changeRequestId}`, moduleKey: k.moduleKey, rule: "SELF_APPROVAL", what: `${kind} ${String(request.change_type || "change").toLowerCase()}` });
+    }
     const applied = await applyChange(c, { request, actor });
     const decidedBy = await resolveActorId(c, actor.user_id);
     const appliedRef = applied && (applied.bank_account_id || applied.registration_id || applied[k.pk])

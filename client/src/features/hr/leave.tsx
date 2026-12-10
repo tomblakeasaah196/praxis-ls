@@ -41,6 +41,8 @@ import { money, dateFmt } from "@/lib/format";
 import { cn } from "@/lib/cn";
 import * as api from "@/lib/hr-api";
 import { useCan } from "@/lib/route-access";
+import { LeaveEvidenceField } from "./leave-evidence";
+import { useLeaveEvidence } from "./use-leave-evidence";
 
 const shell = pageShell.wide;
 
@@ -181,13 +183,18 @@ function NewRequestForm({
   }, [typeRows, f.leave_type_id]);
 
   const chosenType = typeRows.find((t) => t.leave_type_id === f.leave_type_id);
+  const evidence = useLeaveEvidence(f.employee_id || null);
+  const needsDocument = wantsLeave && Boolean(chosenType?.requires_document);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setBusy(true);
     setError(null);
     try {
+      // The document goes first, so the request can carry its id (APR-03).
+      const documentId = needsDocument ? await evidence.send() : null;
       await api.createLeave({
+        document_vault_id: documentId || undefined,
         employee_id: f.employee_id,
         kind: f.kind,
         leave_type_id: wantsLeave && f.leave_type_id ? f.leave_type_id : undefined,
@@ -304,6 +311,7 @@ function NewRequestForm({
               />
             </Field>
           )}
+          {needsDocument && chosenType && <LeaveEvidenceField upload={evidence.upload} typeName={chosenType.name} />}
           <Field label={tr("Reason")} className="sm:col-span-2">
             <Input
               value={f.reason}
@@ -325,7 +333,7 @@ function NewRequestForm({
           <Button
             type="submit"
             loading={busy}
-            disabled={!f.employee_id || busy}
+            disabled={!f.employee_id || busy || (needsDocument && !evidence.picked)}
           >
             Submit request
           </Button>

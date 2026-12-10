@@ -313,9 +313,13 @@ async function submit(client, { id, justification = null, actor = {} }) {
 /** SUBMITTED → APPROVED. Maker-checker: the submitter never approves their own. */
 async function approve(client, { id, actor = {} }) {
   const sim = await mustBe(client, id, "SUBMITTED", "approve");
-  if (sim.submitted_by && actor.user_id && sim.submitted_by === actor.user_id) {
-    throw new AppError("SELF_APPROVE", "The person who submitted cannot approve — maker-checker", 422);
-  }
+  // The CEO may approve what they submitted (APR-01), logged as an override.
+  const { makerCheck } = require("../../../services/workflow/maker-checker");
+  await makerCheck(client, {
+    actor, makerId: sim.submitted_by, entityRef: ref(id), moduleKey: events.MODULE,
+    code: "SELF_APPROVE", message: "You submitted this simulation, so someone else must approve it", status: 422,
+    what: "margin simulation",
+  });
   const out = await repo.setStatus(client, id, {
     sql: "status = 'APPROVED', approved_by = $2, approved_at = now()",
     params: [await resolveActorId(client, actor.user_id)],
