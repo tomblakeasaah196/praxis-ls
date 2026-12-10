@@ -8,12 +8,18 @@ import { ApiError } from "@/lib/api-client";
 import { ActionForm } from "./action-form";
 import type { AiActionRun } from "@/lib/ai-api";
 
-vi.mock("@/lib/ai-api", () => ({ fetchActionOptions: vi.fn().mockResolvedValue([]) }));
+vi.mock("@/lib/ai-api", () => ({
+  fetchActionOptions: vi.fn().mockResolvedValue([]),
+}));
 
 const run: AiActionRun = {
   action_run_id: "run-1",
   action_key: "create_task",
-  payload: { title: "Call the customer", due_at: "2026-12-11T10:00", start_on: "2026-12-03" },
+  payload: {
+    title: "Call the customer",
+    due_at: "2026-12-11T10:00",
+    start_on: "2026-12-03",
+  },
   field_meta: {
     title: { label: "Title", required: true, widget: "text" },
     due_at: { label: "Due At", widget: "datetime" },
@@ -43,7 +49,12 @@ describe("ActionForm dates", () => {
 const event: AiActionRun = {
   action_run_id: "run-2",
   action_key: "create_calendar_event",
-  payload: { title: "Board review", start_at: "2026-12-14T09:00", end_at: "2026-12-14T10:00", location: "Board room" },
+  payload: {
+    title: "Board review",
+    start_at: "2026-12-14T09:00",
+    end_at: "2026-12-14T10:00",
+    location: "Board room",
+  },
   schema: {
     properties: {
       title: { type: "string", minLength: 1, maxLength: 20 },
@@ -58,7 +69,14 @@ const event: AiActionRun = {
   },
   field_meta: {
     title: { label: "Title", required: true, widget: "text" },
-    event_type: { label: "Event Type", widget: "select", options: [{ value: "meeting", label: "Meeting" }, { value: "call", label: "Call" }] },
+    event_type: {
+      label: "Event Type",
+      widget: "select",
+      options: [
+        { value: "meeting", label: "Meeting" },
+        { value: "call", label: "Call" },
+      ],
+    },
     recurrence_rule: { label: "Repeats", widget: "recurrence" },
   },
 };
@@ -67,7 +85,9 @@ describe("ActionForm checks", () => {
   it("marks a value under its field when the person leaves it, and holds Confirm", () => {
     render(<ActionForm action={event} onConfirm={() => {}} />);
     const title = screen.getByLabelText("Title", { exact: false });
-    fireEvent.change(title, { target: { value: "A title that is far too long" } });
+    fireEvent.change(title, {
+      target: { value: "A title that is far too long" },
+    });
     fireEvent.blur(title);
     expect(screen.getByText("At most 20 characters")).toBeInTheDocument();
     expect(title).toHaveAttribute("aria-invalid", "true");
@@ -81,7 +101,11 @@ describe("ActionForm checks", () => {
   it("shows the problems of a draft the model got wrong straight away", () => {
     render(
       <ActionForm
-        action={{ ...event, payload: { ...event.payload, event_type: "rdv" }, validation_errors: ["'event_type' must be one of: meeting, call"] }}
+        action={{
+          ...event,
+          payload: { ...event.payload, event_type: "rdv" },
+          validation_errors: ["'event_type' must be one of: meeting, call"],
+        }}
         onConfirm={() => {}}
       />,
     );
@@ -89,15 +113,36 @@ describe("ActionForm checks", () => {
   });
 
   it("offers the screens' repeat choices and reads a custom rule as words", () => {
-    render(<ActionForm action={{ ...event, payload: { ...event.payload, recurrence_rule: "FREQ=WEEKLY;INTERVAL=2;BYDAY=MO" } }} onConfirm={() => {}} />);
+    render(
+      <ActionForm
+        action={{
+          ...event,
+          payload: {
+            ...event.payload,
+            recurrence_rule: "FREQ=WEEKLY;INTERVAL=2;BYDAY=MO",
+          },
+        }}
+        onConfirm={() => {}}
+      />,
+    );
     const repeats = screen.getByLabelText("Repeats");
-    expect(screen.getByRole("option", { name: "Does Not Repeat" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("option", { name: "Does Not Repeat" }),
+    ).toBeInTheDocument();
     expect(repeats).toHaveValue("custom");
-    expect((repeats as HTMLSelectElement).selectedOptions[0].textContent).not.toMatch(/FREQ/);
+    expect(
+      (repeats as HTMLSelectElement).selectedOptions[0].textContent,
+    ).not.toMatch(/FREQ/);
   });
 
   it("marks the fields a 422 names, under the field", async () => {
-    const onConfirm = vi.fn().mockRejectedValue(new ApiError("VALIDATION_ERROR", "invalid", 422, { title: ["Required"] }));
+    const onConfirm = vi
+      .fn()
+      .mockRejectedValue(
+        new ApiError("VALIDATION_ERROR", "invalid", 422, {
+          title: ["Required"],
+        }),
+      );
     render(<ActionForm action={event} onConfirm={onConfirm} />);
     fireEvent.click(screen.getByRole("button", { name: /confirm/i }));
     expect(await screen.findByText("Required")).toBeInTheDocument();
@@ -106,7 +151,14 @@ describe("ActionForm checks", () => {
   it("offers Book it anyway on a clash, and books with force", async () => {
     const onConfirm = vi
       .fn()
-      .mockRejectedValueOnce(new ApiError("CLASH_DETECTED", "1 event is already booked at Board room during this time.", 409, { clashes: [] as unknown as string[] }))
+      .mockRejectedValueOnce(
+        new ApiError(
+          "CLASH_DETECTED",
+          "1 event is already booked at Board room during this time.",
+          409,
+          { clashes: [] as unknown as string[] },
+        ),
+      )
       .mockResolvedValueOnce(undefined);
     render(<ActionForm action={event} onConfirm={onConfirm} />);
     fireEvent.click(screen.getByRole("button", { name: /confirm/i }));
@@ -114,7 +166,10 @@ describe("ActionForm checks", () => {
     expect(screen.queryByText(/object Object/)).toBeNull();
     fireEvent.click(book);
     await waitFor(() => expect(onConfirm).toHaveBeenCalledTimes(2));
-    expect(onConfirm.mock.calls[1][0]).toMatchObject({ force: true, title: "Board review" });
+    expect(onConfirm.mock.calls[1][0]).toMatchObject({
+      force: true,
+      title: "Board review",
+    });
     expect(onConfirm.mock.calls[0][0]).not.toHaveProperty("force");
   });
 });

@@ -27,11 +27,11 @@ import { DateField } from "@/components/ui/date-field";
 import { DateTimeField } from "@/components/ui/datetime-field";
 import { SearchSelect } from "@/components/ui/search-select";
 import {
-  REPEAT_KINDS,
-  buildRule,
-  describeRule,
-  parseRule,
-} from "@/features/workspace/repeat";
+  REPEAT_CHOICES,
+  choiceOf,
+  choiceRule,
+  ruleWords,
+} from "@/lib/repeat-choices";
 import { ApiError } from "@/lib/api-client";
 import {
   fetchActionOptions,
@@ -89,13 +89,11 @@ function RepeatSelect({
   onChange: (v: unknown) => void;
   invalid: boolean;
 }) {
-  const rules = REPEAT_KINDS.map((k) => ({
+  const rules = REPEAT_CHOICES.map((k) => ({
     ...k,
-    rule: buildRule({ ...parseRule(null, anchor), kind: k.value }) ?? "",
+    rule: choiceRule(k.value, anchor),
   }));
-  const state = parseRule(value || null, anchor);
-  const plain = !value || (state.interval === 1 && !state.until);
-  const selected = !value ? "none" : plain ? state.kind : "custom";
+  const selected = choiceOf(value);
   return (
     <select
       id={id}
@@ -113,7 +111,7 @@ function RepeatSelect({
         </option>
       ))}
       {selected === "custom" && (
-        <option value="custom">{describeRule(value) ?? "Custom"}</option>
+        <option value="custom">{ruleWords(value)}</option>
       )}
     </select>
   );
@@ -131,6 +129,7 @@ function Field({
   anchor = null,
   refLabel,
   onRefLabel,
+  onBlur,
 }: {
   id: string;
   m: AiFieldMeta;
@@ -145,6 +144,8 @@ function Field({
   /** The picked record's name, once the person has picked one by search. */
   refLabel?: string;
   onRefLabel?: (label: string) => void;
+  /** Leaving a typed control checks it. A pick from a list cannot be malformed. */
+  onBlur?: () => void;
 }) {
   const str = value === undefined || value === null ? "" : String(value);
   const errId = `${id}-error`;
@@ -171,6 +172,7 @@ function Field({
     const aria = {
       "aria-invalid": error ? true : undefined,
       "aria-describedby": error ? errId : undefined,
+      onBlur,
     };
 
     if (m.widget === "select" && m.options && m.options.length) {
@@ -225,14 +227,36 @@ function Field({
     // has said which fields are dates since action-fields.js learned to, and the
     // card drew them as a plain box showing "2026-12-11T10:00" (Praxis AI audit A29).
     if (m.widget === "date") {
-      return <DateField id={id} value={str.slice(0, 10)} onChange={(iso) => onChange(iso)} {...aria} />;
+      return (
+        <DateField
+          id={id}
+          value={str.slice(0, 10)}
+          onChange={(iso) => onChange(iso)}
+          {...aria}
+        />
+      );
     }
     if (m.widget === "datetime") {
-      return <DateTimeField id={id} value={str.slice(0, 16)} onChange={(iso) => onChange(iso)} {...aria} />;
+      return (
+        <DateTimeField
+          id={id}
+          value={str.slice(0, 16)}
+          onChange={(iso) => onChange(iso)}
+          {...aria}
+        />
+      );
     }
 
     if (m.widget === "recurrence") {
-      return <RepeatSelect id={id} value={str} anchor={anchor} onChange={onChange} invalid={Boolean(error)} />;
+      return (
+        <RepeatSelect
+          id={id}
+          value={str}
+          anchor={anchor}
+          onChange={onChange}
+          invalid={Boolean(error)}
+        />
+      );
     }
 
     if (m.widget === "boolean") {
@@ -471,20 +495,20 @@ export function ActionForm({
           );
         }
         return (
-          <div key={f} onBlur={() => checkField(f)}>
-            <Field
-              id={`${action.action_run_id}-${f}`}
-              m={m}
-              value={values[f]}
-              onChange={(v) => setVal(f, v)}
-              options={options}
-              loading={loading}
-              error={notes[f]}
-              anchor={anchor}
-              refLabel={refLabels[f]}
-              onRefLabel={(l) => setRefLabels((s) => ({ ...s, [f]: l }))}
-            />
-          </div>
+          <Field
+            key={f}
+            onBlur={() => checkField(f)}
+            id={`${action.action_run_id}-${f}`}
+            m={m}
+            value={values[f]}
+            onChange={(v) => setVal(f, v)}
+            options={options}
+            loading={loading}
+            error={notes[f]}
+            anchor={anchor}
+            refLabel={refLabels[f]}
+            onRefLabel={(l) => setRefLabels((s) => ({ ...s, [f]: l }))}
+          />
         );
       })}
       {/* Fields the card does not draw (an object, a list of plain values)
@@ -494,7 +518,7 @@ export function ActionForm({
         .filter((k) => !meta[k] || meta[k].widget === "array")
         .map((k) => (
           <p key={k} className="micro text-bad">
-            {(meta[k]?.label ?? k.replace(/_/g, " "))}: {notes[k]}
+            {meta[k]?.label ?? k.replace(/_/g, " ")}: {notes[k]}
           </p>
         ))}
       {refusal && refusal.code === "CLASH_DETECTED" && (
@@ -502,7 +526,12 @@ export function ActionForm({
           tone="warn"
           title="Already Booked"
           action={
-            <Button size="sm" variant="outline" loading={busy} onClick={() => submit({ force: true })}>
+            <Button
+              size="sm"
+              variant="outline"
+              loading={busy}
+              onClick={() => submit({ force: true })}
+            >
               Book it anyway
             </Button>
           }
