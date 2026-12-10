@@ -262,7 +262,9 @@ const PASSWORD_CHANGE_MESSAGE =
 function isSignInRefusal(text) {
   const t = String(text || "");
   return t.includes(SIGN_IN_REFUSED_MARK) || IMAP_AUTH_SNIFF.test(t)
-    || t.includes(IMAP_DISABLED_MESSAGE) || t.includes(PASSWORD_CHANGE_MESSAGE);
+    || t.includes(IMAP_DISABLED_MESSAGE) || t.includes(PASSWORD_CHANGE_MESSAGE)
+    // The Zoho window sentence, should it ever be stored in place of `detail`.
+    || t.startsWith(ZOHO_WRONG_PASSWORD_PREFIX);
 }
 
 function describeImapFailure(err, where) {
@@ -300,21 +302,35 @@ function describeImapFailure(err, where) {
 }
 
 /**
- * What to do when ZOHO refuses a sign-in, said at the moment it matters.
+ * What the window says when ZOHO refuses a password: that the password is
+ * wrong, and nothing else.
  *
- * A refused Zoho sign-in is usually not a mistyped password. Zoho will not
- * accept an IMAP sign-in at all until "IMAP Access" is ticked for that address
- * in Zoho Mail, and an account with two-step verification needs an
- * app-specific password rather than the one the person signs in to Zoho with
- * (zoho.com/mail/help/imap-access.html and two-factor-authentication.html,
- * checked 2 Dec 2026). Neither is visible from here, and both look exactly
- * like a wrong password, so the sentence names them in the order they are met.
+ * Zoho answers a wrong password with `NO [AUTHENTICATIONFAILED] Invalid
+ * credentials(Failure)`. This used to open with three guesses (IMAP access,
+ * two-step, an administrator block) and then repeat the server's raw reply.
+ * On LIVE (10/12/2026) a person was refused four times with exactly that reply
+ * while IMAP access was on for every mailbox and two-step was off for the whole
+ * organisation: the password was simply wrong, and the window sent the owner
+ * to switch IMAP on for everyone. A wrong password reads as a wrong password.
+ *
+ * The two causes that are NOT a wrong password are told apart before this:
+ * IMAP switched off has its own reply from Zoho ("You are yet to enable IMAP"),
+ * and a password that must be changed has its own too. Each gets its own
+ * sentence (IMAP_DISABLED_MESSAGE, PASSWORD_CHANGE_MESSAGE). The one other
+ * real cause of this exact reply, two-step sign-in wanting an app password, is
+ * the ⓘ on the password field (ZOHO_APP_PASSWORD_HINT), not a second guess in
+ * the error.
+ *
+ * The server's raw reply is not lost: it is kept in what is STORED
+ * (`last_error`, `last_failure_reason`, via `detail`), and it carries
+ * SIGN_IN_REFUSED_MARK, which the sync brake reads back.
  */
-const ZOHO_SIGN_IN_ADVICE =
-  "Zoho refused the sign-in. Check three things in Zoho: IMAP access is switched on for this "
-  + "address (Zoho Mail, Settings, Mail Accounts, IMAP Access); if two-step verification is on, "
-  + "use an app-specific password from Zoho Accounts (Security, App Passwords) instead of your "
-  + "usual password; and if your company's Zoho administrator has blocked IMAP, ask them to allow it.";
+const ZOHO_WRONG_PASSWORD_PREFIX = "Zoho says this password is wrong for ";
+function zohoWrongPasswordMessage(address, site) {
+  return `${ZOHO_WRONG_PASSWORD_PREFIX}${address || "this address"}. Use the password you sign in to ${site} with.`;
+}
+const ZOHO_APP_PASSWORD_HINT =
+  "If two-step sign-in is on for this address, use an app password from Zoho Accounts (Security, App Passwords).";
 
 /** Is this mailbox served by Zoho, judged by the hosts it signs in to? */
 function isZohoMailbox(conn) {
@@ -322,28 +338,51 @@ function isZohoMailbox(conn) {
   return /(^|[.\s])zoho(cloud)?\./.test(hosts);
 }
 
+/** Where this person signs in to Zoho Mail in a browser: mail.zoho.com, .eu, .in, .com.au... */
+function zohoSignInSite(conn) {
+  const host = String((conn && (conn.imap_host || conn.smtp_host)) || "").toLowerCase();
+  const m = host.match(/(?:^|\.)zoho\.([a-z.]+)$/);
+  return `mail.zoho.${m ? m[1] : "com"}`;
+}
+
 /**
- * A test result with Zoho's advice in front of a refused sign-in. Anything
+ * A test result whose refused Zoho sign-in is said in Zoho's terms. Anything
  * else (success, an unreachable host, a mailbox that is not on Zoho) comes
- * back untouched. The original sentence is kept after the advice because it
- * carries SIGN_IN_REFUSED_MARK, which the sync brake reads back.
+ * back untouched.
+ *
+ * `error` is what the window shows; `detail` is the sentence the server built
+ * from Zoho's raw reply, and is what gets stored. `cause` lets the window say
+ * it in the reader's language.
  */
 function withZohoAdvice(result, conn) {
   if (!result || result.ok) return result;
   if (result.code !== "IMAP_AUTH_FAILED" && result.code !== "SMTP_AUTH_FAILED") return result;
   if (!isZohoMailbox(conn)) return result;
-  // A refusal whose cause is already named needs no list of guesses in front
-  // of it (MAIL-01): the sentence IS the advice.
+  // A refusal whose cause is already named is already the advice (MAIL-01).
   const text = String(result.error || "");
-  if (text.includes(IMAP_DISABLED_MESSAGE) || text.includes(PASSWORD_CHANGE_MESSAGE)) {
-    return { ...result, provider_hint: "zoho" };
-  }
-  return { ...result, error: `${ZOHO_SIGN_IN_ADVICE} ${result.error || ""}`.trim(), provider_hint: "zoho" };
+  if (text.includes(IMAP_DISABLED_MESSAGE)) return { ...result, provider_hint: "zoho", cause: "imap_disabled" };
+  if (text.includes(PASSWORD_CHANGE_MESSAGE)) return { ...result, provider_hint: "zoho", cause: "password_change" };
+  // A separate SENDING sign-in that was refused is that credential, said by
+  // the SMTP message already: it is not the mailbox password.
+  if (result.code === "SMTP_AUTH_FAILED" && result.smtp_auth === "separate") return { ...result, provider_hint: "zoho" };
+  const site = zohoSignInSite(conn);
+  return {
+    ...result,
+    error: zohoWrongPasswordMessage(conn && conn.email_address, site),
+    detail: text || undefined,
+    cause: "wrong_password",
+    sign_in_site: site,
+    hint: ZOHO_APP_PASSWORD_HINT,
+    provider_hint: "zoho",
+  };
 }
 
 module.exports = {
   IMAP_DISABLED_MESSAGE, PASSWORD_CHANGE_MESSAGE,
-  ZOHO_SIGN_IN_ADVICE,
+  ZOHO_APP_PASSWORD_HINT,
+  ZOHO_WRONG_PASSWORD_PREFIX,
+  zohoWrongPasswordMessage,
+  zohoSignInSite,
   isZohoMailbox,
   withZohoAdvice,
   mapSmtpError,

@@ -185,6 +185,10 @@ export type TestResult = {
   code?: string;
   /** Which sending credential was offered, so a client can mark the right field. */
   smtp_auth?: SmtpAuthMode;
+  /** Why a sign-in was refused, when the server knows: "wrong_password", "imap_disabled", "password_change". */
+  cause?: string;
+  /** Where the person signs in to their mail in a browser (Zoho: mail.zoho.com, mail.zoho.eu...). */
+  sign_in_site?: string;
 };
 
 export type Autoconfig = {

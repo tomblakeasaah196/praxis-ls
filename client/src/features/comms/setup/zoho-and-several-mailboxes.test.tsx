@@ -48,7 +48,16 @@ const REFUSED = {
   email_connection_id: "new-1",
   email_address: "tom@smartlsgroup.com",
   status: "ERROR",
-  test: { ok: false, code: "IMAP_AUTH_FAILED", error: "Zoho refused the sign-in. Check three things in Zoho: IMAP access is switched on for this address." },
+  // What the server sends for Zoho's "Invalid credentials": the window builds
+  // its own sentence from `cause`, so the raw reply in `detail` never shows.
+  test: {
+    ok: false,
+    code: "IMAP_AUTH_FAILED",
+    cause: "wrong_password",
+    sign_in_site: "mail.zoho.eu",
+    error: "Zoho says this password is wrong for tom@smartlsgroup.com. Use the password you sign in to mail.zoho.eu with.",
+    detail: "Receiving (IMAP) was refused: the mail server rejected this mailbox's sign-in (3 NO [AUTHENTICATIONFAILED] Invalid credentials(Failure)).",
+  },
 };
 
 const ZOHO_CARD = /Sign in with Zoho/i;
@@ -148,7 +157,7 @@ describe("the short form saves", () => {
     });
   });
 
-  it("a refused password stays on the form with Zoho's advice, and Try Again re-tests the same mailbox", async () => {
+  it("a refused password says the password is wrong, and Try Again re-tests the same mailbox", async () => {
     const user = userEvent.setup();
     const tenant = vi.spyOn(apiClient, "tenant");
     renderScreen(<MyMailboxTab />, {
@@ -166,7 +175,13 @@ describe("the short form saves", () => {
     await user.type(screen.getByLabelText(/^Password/i), "usual-password");
     await user.click(screen.getByRole("button", { name: /Connect and Test/i }));
 
-    expect(await screen.findByText(/Check three things in Zoho/)).toBeInTheDocument();
+    expect(
+      await screen.findByText("Zoho says this password is wrong for tom@smartlsgroup.com. Use the password you sign in to mail.zoho.eu with."),
+    ).toBeInTheDocument();
+    // No guesses and no protocol dump in the window.
+    expect(screen.queryByText(/AUTHENTICATIONFAILED|Invalid credentials|IMAP access|Check three things/)).not.toBeInTheDocument();
+    // The one other cause is the ⓘ on the password field.
+    expect(screen.getByRole("button", { name: /About the Zoho password/i })).toBeInTheDocument();
     await user.type(screen.getByLabelText(/^Password/i), "app-password");
     await user.click(screen.getByRole("button", { name: /Try Again/i }));
 
