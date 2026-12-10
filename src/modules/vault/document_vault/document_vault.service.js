@@ -218,6 +218,13 @@ const denied = (doc) => new AppError(
  */
 const readerReach = (identityClient, user, action = "view") => library.reachFor(identityClient, user, action);
 
+/** Whether this reader may read this document: the same rule as assertDocumentReach, as a yes or no. */
+async function mayRead(docClient, reach, docId, user) {
+  if (!user) return false;
+  if (user.is_ceo) return true;
+  return Boolean(reach && (await repo.isReadable(docClient, reach, docId)));
+}
+
 async function assertDocumentReach(docClient, reach, docId, user) {
   if (!user) throw new AppError("AUTH_REQUIRED", "Authentication required", 401);
   const doc = await repo.get(docClient, docId);
@@ -252,6 +259,9 @@ function shapeLibraryRow(row) {
     content_type: contentType,
     extension,
     record_url: library.recordUrl(row),
+    // A legal record (accounting, payroll, employment, signed) the Remove
+    // confirm names, so nobody removes one without being told (10/12/2026).
+    legal_record: library.legalRecord(row),
     // In the Trash (DOC-15): whole days left before the daily purge deletes it.
     trash_days_left: row.trashed_at
       ? Math.max(0, TRASH_DAYS - Math.floor((Date.now() - new Date(row.trashed_at).getTime()) / 86400000))
@@ -475,4 +485,4 @@ async function archiveDocument(client, { id, actor = {} }) {
 }
 
 module.exports = { capture, fetchBytes, getByRef, get, list, listPaged, listLibrary, getLibraryRow, namedDocument, shapeLibraryRow, libraryTiles, versionsOf, newVersionOf,
-  recordAccess, activityPage, docActivity, assertDocumentAccess, readerReach, assertDocumentReach, createDocument, archiveDocument, resolveStatus, hasBytes };
+  recordAccess, activityPage, docActivity, assertDocumentAccess, readerReach, assertDocumentReach, mayRead, createDocument, archiveDocument, resolveStatus, hasBytes };

@@ -1525,6 +1525,9 @@ async function existingCopy(client, { checksum, decorative }) {
       WHERE ea.checksum_sha256 = $1 AND ea.direction = 'IN'
         AND COALESCE(${decorativeRule.decorativeSql("ea")}, false) = $2::boolean
         AND dv.status <> 'ARCHIVED'
+        -- A copy removed from the Library stays for the emails that carry it,
+        -- but a new email brings its file in afresh, so the Library lists it.
+        AND dv.trashed_at IS NULL
       ORDER BY dv.created_at, dv.doc_id
       LIMIT 1`,
     [checksum, Boolean(decorative)],

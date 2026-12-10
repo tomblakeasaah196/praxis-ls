@@ -9,6 +9,7 @@ const controller = require("./document_vault.controller");
 const service = require("./document_vault.service");
 const validator = require("./document_vault.validator");
 const { singleFile } = require("../../../shared/http/upload.middleware");
+const { deprecate } = require("../../../middleware/api-version");
 
 const MODULE = "MOD-64";
 const router = express.Router();
@@ -86,7 +87,20 @@ router.get("/:id/preview", requirePermission(MODULE, "view"), requireDocumentPer
 router.post("/", requirePermission(MODULE, "create"), singleFile("file"), validator.create, controller.create);
 // Archiving a file asks the same of the person as changing it: they must be
 // able to reach it through its record, not only hold the vault's delete grant.
-router.delete("/:id", requirePermission(MODULE, "delete"), requireDocumentPermission("edit"), controller.archive);
+// Remove (10/12/2026): Archive is gone; every removal goes to the Trash. The
+// grant is checked per document by the controller (delete on MOD-64, or on
+// MOD-03 / MOD-04 for client and supplier documents), so a route-level
+// `delete` on MOD-64 would wrongly refuse a client manager.
+router.post("/remove", requirePermission(MODULE, "view"), validator.remove, controller.remove);
+// The old Archive route, kept for a PWA tab still running a build from before
+// 10/12/2026 whose Archive button calls it. It does what Remove does for that
+// one document, never the old archive, so an old tab gets today's behaviour.
+const archiveSunset = deprecate({
+  sunset: "2027-01-09",
+  replacement: "POST /api/tenant/documents/remove",
+  reason: "Archive was replaced by Remove, which sends a document to the 30-day Trash.",
+});
+router.delete("/:id", requirePermission(MODULE, "view"), archiveSunset, controller.removeOne);
 // The Library Trash (DOC-15). Restore: whoever may remove that kind of
 // document, checked in the controller from the row. Delete for good: Full on
 // the vault (owner answer 6, 10/12/2026).

@@ -337,6 +337,40 @@ FORMATS.other = `NOT (${FORMATS.pdf} OR ${FORMATS.image} OR ${FORMATS.office})`;
 const SIGNED = `(EXISTS (SELECT 1 FROM signature_request sr WHERE sr.document_vault_id = dv.doc_id AND sr.status = 'COMPLETED')
   OR EXISTS (SELECT 1 FROM document_signature ds WHERE ds.document_vault_id = dv.doc_id))`;
 
+/**
+ * Which documents are legal records, for the Remove confirm (owner answer 1,
+ * 10/12/2026): anything may be removed, but the person is told plainly when
+ * the law asks for it to be kept. Read from the record a file belongs to (its
+ * reference prefix) and its type, so an upload typed as an invoice counts too.
+ *
+ *   accounting  invoices, credit notes, receipts, supplier invoices, cash and
+ *               bank records: the OHADA accounting act keeps these 10 years.
+ *   payroll     payslips and payroll evidence.
+ *   employment  employment contracts and salary advance agreements.
+ *   signed      anything signed, which may be needed as evidence.
+ */
+const LEGAL_ACCOUNTING = new Set([
+  "invoice", "final_invoice", "credit_note", "advance", "proforma_advance", "payment_receipt", "supplier_invoice",
+  "cash_payment_receipt", "regie_advance", "reconciliation", "reconciliation_statement", "cash_count",
+  "FINAL_INVOICE", "PROFORMA_ADVANCE", "CREDIT_NOTE", "PAYMENT_RECEIPT", "SUPPLIER_INVOICE", "CASH_PAYMENT_RECEIPT",
+  "RECONCILIATION_STATEMENT", "BANK_RECONCILIATION", "CASH_COUNT_SHEET", "REGIE_ADVANCE", "COST_PROOF",
+]);
+const LEGAL_PAYROLL = new Set(["payslip", "PAYSLIP", "PAYROLL_DEDUCTION_EVIDENCE"]);
+const LEGAL_EMPLOYMENT = new Set([
+  "hr_contract", "employment_contract", "salary_advance_agreement", "EMPLOYMENT_CONTRACT", "SALARY_ADVANCE_AGREEMENT",
+]);
+
+/** "accounting", "payroll", "employment", "signed" or null, for one library row. */
+function legalRecord(row) {
+  if (!row) return null;
+  const keys = [row.ref_prefix, row.doc_type].filter(Boolean).map(String);
+  if (keys.some((k) => LEGAL_ACCOUNTING.has(k))) return "accounting";
+  if (keys.some((k) => LEGAL_PAYROLL.has(k))) return "payroll";
+  if (keys.some((k) => LEGAL_EMPLOYMENT.has(k))) return "employment";
+  if (row.signed === true) return "signed";
+  return null;
+}
+
 /** A file a newer version replaces leaves the list; its history keeps it. */
 const CURRENT = "NOT EXISTS (SELECT 1 FROM document_vault nv WHERE nv.replaces_doc_id = dv.doc_id)";
 
@@ -521,5 +555,5 @@ module.exports = {
   recordUrl,
   REF_JOIN, RECORDS, PERSONAL_TYPES, MAIL_PREFIXES, OTHER_TYPES, OTHER_PREFIXES, AREAS, AREA_KEYS, ADMIN_MODULE,
   columns, readable, reachFor, ownOnly, moduleKeys, areaOf, areaModules, titled, recordOf,
-  FORMATS, SIGNED, CURRENT, removableFor,
+  FORMATS, SIGNED, CURRENT, removableFor, legalRecord,
 };

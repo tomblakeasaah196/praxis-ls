@@ -44,11 +44,13 @@ const schemas = {
   }),
   // AI-facing: the document is in the URL for the HTTP routes, but a copilot
   // call has no URL — it passes one flat object, so the id must be IN the schema.
-  aiArchive: z.object({ document_vault_id: z.string().guid() }),
+  // Remove from the Library (10/12/2026): one or several, at most 100 at once.
+  remove: z.object({ ids: z.array(z.string().guid()).min(1).max(100) }),
+  aiRemove: z.object({ document_vault_id: z.string().guid() }),
 };
 const mw = (k) => (req, _res, next) => {
   const p = schemas[k].safeParse(req.body ?? {});
   if (!p.success) return next(new AppError("VALIDATION_ERROR", "Invalid body", 422, p.error.flatten().fieldErrors));
   req.body = p.data; return next();
 };
-module.exports = { ...passthrough, create: mw("create"), schemas };
+module.exports = { ...passthrough, create: mw("create"), remove: mw("remove"), schemas };

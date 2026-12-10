@@ -21,7 +21,11 @@
  * runs FAIL CLOSED: the assistant lists only what the caller uploaded and,
  * for an employee, their own payslips and contracts; never a payslip or a mail
  * attachment of anyone else. The screen, which has both connections, shows the
- * rest. `archive` carries the same gate as its HTTP route (`MOD-64 delete`).
+ * rest. `remove_document` sends one file to the Library Trash, the same
+ * removal as the Library's Remove (Archive is gone, 10/12/2026). It asks for
+ * `MOD-64 delete` and, for the same reason as above, runs FAIL CLOSED on
+ * reach: the assistant removes only a document the caller uploaded or is
+ * about. Nothing it removes is deleted; it waits 30 days in the Trash.
  * `create` is left out for a different reason: it takes a base64 data URL, and
  * an upload is a file picker's job, not a sentence's.
  */
@@ -30,6 +34,23 @@
 const service = require("./document_vault.service");
 const validator = require("./document_vault.validator");
 const library = require("./document_vault.library");
+const trash = require("./document_vault.trash");
+const { AppError } = require("../../../utils/errors");
+
+/** One file to the Trash for the assistant, refused unless the caller may read it without identity grants. */
+async function removeForAssistant(c, p, actor) {
+  const reach = library.ownOnly(actor);
+  const out = await trash.removeFromLibrary(c, {
+    ids: [p.document_vault_id],
+    actor,
+    allowed: (_kind, id) => service.mayRead(c, reach, id, actor),
+  });
+  if (!out.removed.length) {
+    const why = out.refused[0];
+    throw new AppError(why ? why.code : "FAILED", why ? why.message : "That document could not be removed.", why && why.code === "FORBIDDEN" ? 403 : 409);
+  }
+  return { removed: true, document_vault_id: p.document_vault_id, restorable_for_days: trash.TRASH_DAYS };
+}
 
 const MOD = "MOD-64";
 
@@ -49,12 +70,12 @@ module.exports = {
 
   writes: [
     {
-      key: "archive_document",
-      service: (c, p, actor) => service.archiveDocument(c, { id: p.document_vault_id, actor }),
-      schema: validator.schemas.aiArchive,
+      key: "remove_document",
+      service: (c, p, actor) => removeForAssistant(c, p, actor),
+      schema: validator.schemas.aiRemove,
       permission: { module: MOD, action: "delete" },
       confirm: true,
-      describe: "Archive (soft-delete) a vaulted document by id. The bytes and the audit trail survive; the document stops appearing in the vault.",
+      describe: "Remove a document from the Library to its Trash by id. It can be restored for 30 days, then it is deleted for good; a file an email still carries stays on the email. Only a document the caller uploaded or is about.",
     },
   ],
 };

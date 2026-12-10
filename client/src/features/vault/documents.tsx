@@ -16,7 +16,7 @@
 import * as React from "react";
 import { useSearchParams } from "react-router-dom";
 import { pageShell } from "@/lib/layout";
-import i18n, { tr, trc } from "@/lib/i18n";
+import i18n, { tr, trc, tv } from "@/lib/i18n";
 import { dateFmt, dateTimeFmt, num } from "@/lib/format";
 import { tenant } from "@/lib/api-client";
 import { errMsg, useListPaged, useRefresh, useResource } from "@/lib/use-resource";
@@ -26,7 +26,7 @@ import { isDesktopNow } from "@/lib/use-media-query";
 import {
   ACTIVITY_LABEL,
   AREAS,
-  archiveDocument,
+  removeDocuments,
   libraryTiles,
   libraryTypes,
   rowName,
@@ -52,6 +52,8 @@ import { StatusPill } from "@/components/ui/pill";
 import { Pagination } from "@/components/ui/pagination";
 import { EmptyState, ErrorState, LoadingRow } from "@/components/ui/states";
 import { useConfirm } from "@/components/ui/use-confirm";
+import { useToast } from "@/components/ui/toast";
+import { removeConfirm, removeOutcome } from "@/features/library/remove";
 import { SearchSelect, type Row } from "@/components/ui/search-select";
 import { EntityPicker } from "@/components/entity-picker";
 import { EmployeePicker } from "@/components/employee-picker";
@@ -140,16 +142,21 @@ function DocumentIndexRow({
   selected,
   onOpen,
   mail,
+  ticked,
+  onTick,
 }: {
   r: LibraryRow;
   selected: boolean;
   onOpen: () => void;
   mail: boolean;
+  /** Ticked for Remove; the tick box shows only for someone who may remove. */
+  ticked?: boolean;
+  onTick?: (on: boolean) => void;
 }) {
   // A mail attachment names the client or supplier its sender belongs to
   // (matched on the sender's company domain when it arrived), then the email.
   const sub = mail ? [r.party, r.mail_subject, dateFmt(r.created_at)] : [r.type_label, areaOf(r), dateFmt(r.created_at)];
-  return (
+  const row = (
     <IndexRow selected={selected} onClick={onOpen} className="items-center gap-2">
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="truncate font-medium">{rowName(r, tr("Document"))}</span>
@@ -158,6 +165,20 @@ function DocumentIndexRow({
       <ExpiryPill expires={r.expires} />
       {r.status && r.status.toUpperCase() !== "VERIFIED" ? <StatusPill status={r.status} /> : null}
     </IndexRow>
+  );
+  if (!onTick) return row;
+  // The tick box is the row's SIBLING: the row is a button, and a control
+  // inside a button is neither valid nor reachable.
+  return (
+    <div className="flex items-center gap-1">
+      <Checkbox
+        className="pl-2"
+        checked={!!ticked}
+        onCheckedChange={onTick}
+        label={<span className="sr-only">{tv("Select {{name}}", { name: rowName(r, tr("Document")) })}</span>}
+      />
+      <div className="min-w-0 flex-1">{row}</div>
+    </div>
   );
 }
 
@@ -316,8 +337,16 @@ function ActivityIndexRow({ a, selected, onOpen }: { a: ActivityRow; selected: b
 
 export function DocumentsPage() {
   const can = useCan("MOD-64");
+  const canClient = useCan("MOD-03");
+  const canSupplier = useCan("MOD-04");
+  // Remove (10/12/2026): delete on the vault, or on clients or suppliers for
+  // their documents. The server checks each document; this only decides
+  // whether the tick boxes are drawn.
+  const canRemove = can("delete") || canClient("delete") || canSupplier("delete");
+  const toast = useToast();
   const reload = useRefresh();
   const [confirm, confirmDialog] = useConfirm();
+  const [ticked, setTicked] = React.useState<Map<string, LibraryRow>>(new Map());
   const [params, setParams] = useSearchParams();
   const [view, setView] = React.useState<View>("documents");
   const mail = view === "mail";
@@ -338,6 +367,7 @@ export function DocumentsPage() {
   const [error, setError] = React.useState<string | null>(null);
 
   React.useEffect(() => setPage(0), [view, area, filters, search, action]);
+  React.useEffect(() => setTicked(new Map()), [view, area, filters, search, page]);
 
   const list = useListPaged<LibraryRow>(activity ? null : "/documents", {
     page,
@@ -423,22 +453,51 @@ export function DocumentsPage() {
     setFilters(NO_FILTERS);
   };
 
-  const archive = async (row: LibraryRow) => {
+  const tick = (r: LibraryRow, on: boolean) =>
+    setTicked((cur) => {
+      const next = new Map(cur);
+      if (on) next.set(r.doc_id, r);
+      else next.delete(r.doc_id);
+      return next;
+    });
+
+  /**
+   * Remove one or several documents to the Trash (10/12/2026). One confirm
+   * names how many, and how many are legal records; each goes on its own, so
+   * what one refuses does not stop the rest.
+   */
+  const remove = async (picked: LibraryRow[]) => {
+    if (!picked.length) return;
+    const words = removeConfirm(picked);
     const ok = await confirm({
-      title: tr("Archive Document"),
-      body: rowName(row, tr("Document")),
-      confirmLabel: tr("Archive"),
-      destructive: true,
+      title: words.title,
+      body: (
+        <div className="space-y-2">
+          {words.paragraphs.map((p) => (
+            <p key={p}>{p}</p>
+          ))}
+        </div>
+      ),
+      confirmLabel: words.confirmLabel,
+      destructive: words.destructive,
     });
     if (!ok) return;
     try {
-      await archiveDocument(row.doc_id);
-      setSelected(null);
+      const out = await removeDocuments(picked.map((r) => r.doc_id));
+      const line = removeOutcome(out.removed.length, out.refused.length);
+      if (out.refused.length) toast.error(out.refused.length === 1 ? `${line} ${out.refused[0].message}` : line);
+      else toast.success(line);
+      const gone = new Set(out.removed.map((r) => r.id));
+      if (selected && gone.has(selected.doc_id)) setSelected(null);
+      setTicked(new Map());
       reload();
     } catch (e) {
       setError(errMsg(e));
     }
   };
+  const tickable = canRemove && !activity && view !== "recent";
+  const pageRows = rows ?? [];
+  const allTicked = pageRows.length > 0 && pageRows.every((r) => ticked.has(r.doc_id));
 
   const tile = (key: "all" | "this_month" | "pending" | "signed" | "expiring") => num(tiles.data?.[key] ?? 0);
   const monthOn = filters.from === firstOfMonth() && !filters.to;
@@ -561,6 +620,26 @@ export function DocumentsPage() {
               </div>
             ) : (
               <div className="space-y-2">
+                {tickable && pageRows.length > 0 ? (
+                  <div className="flex min-h-9 items-center justify-between gap-2 px-1">
+                    <Checkbox
+                      className="pl-2"
+                      checked={allTicked ? true : ticked.size > 0 ? "indeterminate" : false}
+                      onCheckedChange={(on) => setTicked(on ? new Map(pageRows.map((r) => [r.doc_id, r])) : new Map())}
+                      label={ticked.size ? tv("{{n}} Selected", { n: ticked.size }) : tr("Select All")}
+                    />
+                    {ticked.size > 0 && canRemove ? (
+                      <div className="flex items-center gap-2">
+                        <Button size="sm" variant="ghost" onClick={() => setTicked(new Map())}>
+                          {tr("Clear")}
+                        </Button>
+                        <Button size="sm" variant="destructive" onClick={() => remove([...ticked.values()])}>
+                          {tv("Remove {{n}}", { n: ticked.size })}
+                        </Button>
+                      </div>
+                    ) : null}
+                  </div>
+                ) : null}
                 <div className="space-y-1 rounded-lg border p-1 lg:max-h-[70vh] lg:overflow-auto">
                   {rows === null ? (
                     <LoadingRow label={tr("Loading…")} />
@@ -593,6 +672,8 @@ export function DocumentsPage() {
                         mail={mail}
                         selected={!!selected && selected.doc_id === r.doc_id}
                         onOpen={() => setSelected(r)}
+                        ticked={ticked.has(r.doc_id)}
+                        onTick={tickable ? (on) => tick(r, on) : undefined}
                       />
                     ))
                   )}
@@ -605,7 +686,8 @@ export function DocumentsPage() {
                 key={selected.doc_id}
                 row={selected}
                 onNewVersion={(row) => setUpload({ open: true, replaces: row })}
-                onArchive={archive}
+                canRemove={canRemove}
+                onRemove={(row) => remove([row])}
                 onOpenVersion={(id) => {
                   if (id !== selected.doc_id) setPreview({ doc_id: id, title: rowName(selected, tr("Document")) });
                 }}

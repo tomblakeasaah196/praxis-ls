@@ -55,13 +55,23 @@ export function TrashPage() {
   });
 
   const mayRestore = (row: LibraryRow) =>
-    row.trash_kind === "client" ? canClient : row.trash_kind === "supplier" ? canSupplier : false;
+    row.trash_kind === "client"
+      ? canClient || canPurge
+      : row.trash_kind === "supplier"
+        ? canSupplier || canPurge
+        : row.trash_kind === "library"
+          ? canPurge
+          : false;
 
   async function restore(row: LibraryRow) {
     setBusy(row.doc_id);
     try {
       await restoreDocument(row.doc_id);
-      toast.success(tv("{{name}} is back on its record.", { name: row.name }));
+      toast.success(
+        row.trash_kind === "library"
+          ? tv("{{name}} is back in the Library.", { name: row.name })
+          : tv("{{name}} is back on its record.", { name: row.name }),
+      );
       list.reload();
     } catch (e) {
       toast.error(errMsg(e));
