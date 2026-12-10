@@ -23,6 +23,14 @@ router.post("/access/:id/revoke", requirePermission("MOD-67", "edit"), controlle
 // A client-team member's scope and admin flag (14150).
 router.post("/access/:id/team", requirePermission("MOD-67", "edit"), validator.team, controller.setTeamRole);
 router.get("/access/check", requirePermission("MOD-67", "view"), controller.check);
+// An auditor's conversations in Smart Comms (SET-19), read only, for the people
+// who oversee auditors: Portal Access managers, and the CEO, who passes every
+// check. Owner answer: "Portal Access managers too". `edit`, not `view`: what
+// staff said to an auditor is for the people who decide who audits.
+const auditorChat = require("./portal_auditor.controller");
+router.get("/access/:id/conversations", requirePermission("MOD-67", "edit"), auditorChat.oversight);
+router.get("/access/:id/conversations/:groupId/messages", requirePermission("MOD-67", "edit"), auditorChat.oversightMessages);
+router.get("/access/:id/conversations/:groupId/files/:attachmentId", requirePermission("MOD-67", "edit"), auditorChat.oversightFile);
 
 // Scoped data views
 router.get("/client", requireFeature("portal.client"), requirePermission("MOD-29", "view"), controller.staffClient);

@@ -111,6 +111,14 @@ const PLACE_KINDS = [
   "WAREHOUSE", "INLAND", "CITY", "ADDRESS", "OTHER",
 ];
 const schemas = {
+  // The auditor's conversation (SET-19). Multipart, so numbers and booleans
+  // arrive as strings; optInt coerces. One file per message at most.
+  auditorStart: z.object({ user_id: z.string().uuid() }),
+  auditorSend: z.object({
+    body: z.preprocess((v) => (v === undefined || v === null ? "" : v), z.string().max(4000)),
+    voice: z.preprocess((v) => v === true || v === "true", z.boolean()).optional(),
+    duration_ms: optInt(0, 600000),
+  }),
   login: z.object({ email: z.string().email(), password: z.string().min(1), trust_device: trust }),
   refresh: z.object({ refresh_token: z.string().min(20).max(200) }),
   logout: z.object({ refresh_token: z.string().min(20).max(200).optional() }),
@@ -373,6 +381,7 @@ module.exports = {
   staffPersonAdd: mw("staffPersonAdd"), staffPersonUpdate: mw("staffPersonUpdate"), profile: mw("profile"),
   inviteDefaults: mw("inviteDefaults"), onboardingStepCreate: mw("onboardingStepCreate"),
   onboardingStepUpdate: mw("onboardingStepUpdate"), onboardingStepMove: mw("onboardingStepMove"),
+  auditorStart: mw("auditorStart"), auditorSend: mw("auditorSend"),
   chatSend: mw("chatSend"), chatRead: mw("chatRead"), staffChatSend: mw("staffChatSend"), staffChatRead: mw("staffChatRead"),
   offerSignComplete: mw("offerSignComplete"), quoteFill: mw("quoteFill"),
   quotationDecline: mw("quotationDecline"),

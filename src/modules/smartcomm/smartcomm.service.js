@@ -48,6 +48,14 @@ async function assertMember(client, groupId, userId) {
 /** What a person reads when a conversation is not theirs (audit K18). */
 const NOT_IN_IT = "You are not in this conversation.";
 
+/**
+ * An auditor's conversation (SET-19) takes words, files and voice notes, and
+ * nothing once the auditor's access has ended. Nothing for any other kind.
+ * Required lazily: the portal module announces through this one.
+ */
+const auditorRules = (client, groupId, attachments) =>
+  require("../portal/portal_auditor_chat.service").assertStaffMayWrite(client, groupId, attachments);
+
 // ── Channels ──
 const listChannels = (client, actor, q) => repo.listChannelsForUser(client, actor.user_id, q);
 async function getChannel(client, { id, actor }) {
@@ -160,6 +168,9 @@ async function leaveChannel(client, { groupId, actor }) {
   await assertMember(client, groupId, actor.user_id);
   const g = await repo.getChannel(client, groupId);
   if (g && g.kind === "DIRECT") throw new AppError("DIRECT_CONVERSATION", "A direct conversation cannot be left.", 422);
+  // The person an auditor asked is the conversation's only member: leaving
+  // would leave the auditor's question with nobody (SET-19).
+  if (g && g.kind === "AUDITOR") throw new AppError("AUDITOR_CONVERSATION", "An auditor's conversation cannot be left.", 422);
   const removed = await repo.removeMember(client, groupId, actor.user_id);
   if (removed) {
     await membershipAudit(client, { groupId, actor, action: "comms.member_left", after: { user_id: actor.user_id } });
@@ -319,6 +330,7 @@ async function writeMessage(client, { groupId, body = null, mediaVaultId = null,
   assertNotSandbox(client);
   await assertMember(client, groupId, actor.user_id);
   if (!body && !mediaVaultId && (!attachments || !attachments.length)) throw new AppError("EMPTY_MESSAGE", "Write a message or attach a file.", 422);
+  await auditorRules(client, groupId, attachments);
   const row = { group_id: groupId, sender_user_id: actor.user_id || null, body, media_vault_id: mediaVaultId, reply_to_message_id: replyTo };
   if (clientRef) row.client_ref = clientRef;
   const m = await repo.insertMessage(client, row);
@@ -473,6 +485,7 @@ async function editMessage(client, { messageId, body, actor }) {
   if (m.sender_user_id !== actor.user_id) throw new AppError("NOT_YOURS", "You can only edit your own message", 403);
   await assertMember(client, m.group_id, actor.user_id);
   if (m.deleted_at) throw new AppError("NOT_FOUND", "Message was deleted", 404);
+  await auditorRules(client, m.group_id, []);
   const updated = await repo.editMessage(client, messageId, body);
   if (!updated) throw new AppError("NOT_FOUND", "Message was deleted", 404);
   rtPublish(m.group_id, "comms:message_edited", { group_id: m.group_id, message: updated });
@@ -482,6 +495,7 @@ async function deleteMessage(client, { messageId, actor }) {
   const m = await repo.getMessage(client, messageId);
   if (!m) throw new AppError("NOT_FOUND", "Message not found", 404);
   if (m.sender_user_id !== actor.user_id) throw new AppError("NOT_YOURS", "You can only delete your own message", 403);
+  await auditorRules(client, m.group_id, []);
   const deleted = Boolean(await repo.softDeleteMessage(client, messageId));
   if (deleted) rtPublish(m.group_id, "comms:message_deleted", { group_id: m.group_id, message_id: messageId });
   return { deleted };
@@ -619,6 +633,11 @@ async function thread(client, { groupId, actor, limit, before, beforeId, erpAllo
   // Every sender on the page, named from the payload (audit K2): the client's
   // colleague list is one page of fifty and read "Someone" past it.
   const names = await repo.namesFor(client, messages.map((m) => m.sender_user_id));
+  // An auditor is not an app_user: their messages carry the grant, and the
+  // name they had when they asked is on the conversation's auditor row (SET-19).
+  const auditorLabel = messages.some((m) => m.sender_portal_access_id)
+    ? ((await client.query("SELECT auditor_name FROM comms_auditor_thread WHERE group_id = $1", [groupId])).rows[0] || {}).auditor_name || null
+    : null;
 
   return {
     group_id: groupId,
@@ -629,7 +648,9 @@ async function thread(client, { groupId, actor, limit, before, beforeId, erpAllo
     calls,
     messages: withTicks.map((m) => ({
       ...m,
-      sender_name: m.sender_user_id ? names.get(m.sender_user_id) || null : null,
+      sender_name: m.sender_user_id
+        ? names.get(m.sender_user_id) || null
+        : m.sender_portal_access_id ? `(Auditor) ${auditorLabel || "Auditor"}` : null,
       attachments: byMessage.get(m.message_id)?.attachments || [],
       reactions: byMessage.get(m.message_id)?.reactions || [],
       starred_by_me: starSet.has(m.message_id),
