@@ -401,6 +401,17 @@ async function takeOne(browser, ctx, item, spec, device) {
     // (10/12/2026). Dropped from this browser only: scripts/video/quiet-reminder.js.
     await dropClockReminder(context);
     await context.addInitScript(() => document.addEventListener("DOMContentLoaded", () => document.documentElement.setAttribute("spellcheck", "false")));
+    // The pictures are of a Windows PC and an Android phone (UA above), and
+    // both have their own sign-in (Windows Hello, the screen lock). Headless
+    // Chromium answers that it has none, which drops the passkey panel from My
+    // Security and "Use Windows Hello" from the lock screen, so a retake on
+    // such a machine no longer matched the published pictures (10/12/2026).
+    // Only the question is answered, and no passkey is held. The sign-in window
+    // then offers "Sign in with a passkey" under Sign In, as it does on any
+    // device with its own sign-in.
+    await context.addInitScript(() => {
+      if (window.PublicKeyCredential) window.PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable = () => Promise.resolve(true);
+    });
     if (spec.env === "test") {
       await context.addInitScript(() => {
         try {
