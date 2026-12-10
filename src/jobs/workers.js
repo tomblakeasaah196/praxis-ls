@@ -174,6 +174,8 @@ const PROCESSORS = [
   { name: "media-reconcile-scheduler", concurrency: 1, handler: require("./handlers/media-reconcile-scheduler") },
   // Help Center videos (doc/HELP_CENTER.md §7.1): pieces of an upload nobody finished, removed after a day.
   { name: "help-video-purge", concurrency: 1, handler: require("./handlers/help-video-purge") },
+  // Purge console (PRG-01 to PRG-04): quarantined files destroyed after 30 days, stale Approve links expired.
+  { name: "purge-sweep", concurrency: 1, handler: require("./handlers/purge-sweep") },
   // Help Center search (doc/HELP_CENTER.md §8.3): the meaning index, embedded once per piece of Help text.
   { name: "help-index", concurrency: 1, handler: require("./handlers/help-index") },
   { name: "mail-webhook-renew", concurrency: 2, handler: require("./handlers/mail-webhook-renew") },
@@ -253,11 +255,6 @@ const PROCESSORS = [
   // wipes of one tenant would DROP/CREATE the same schema against each other.
   { name: "sandbox-wipe", concurrency: 1, handler: require("./handlers/sandbox-wipe") },
   { name: "sandbox-wipe-scheduler", concurrency: 1, handler: require("./handlers/sandbox-wipe-scheduler") },
-  // God-Mode PIN rotation (G24): weekly mint + out-of-band delivery to the
-  // CEO, per tenant. concurrency 1 — two concurrent rotations of one tenant
-  // would each email a different PIN, and the first becomes wrong instantly.
-  { name: "godmode-pin-rotation", concurrency: 1, handler: require("./handlers/godmode-pin-rotation") },
-  { name: "godmode-pin-rotation-scheduler", concurrency: 1, handler: require("./handlers/godmode-pin-rotation-scheduler") },
   // Uptime sampling for the Overview widget (§8.2). concurrency 1 is not a
   // performance choice — the uptime denominator assumes ONE sample per
   // interval, and a second concurrent worker would double the numerator.
@@ -602,6 +599,10 @@ async function scheduleRecurring() {
   // Help videos: an upload left unfinished for a day is aborted and its pieces removed. Every six
   // hours is plenty for a promise measured in days, and a tick with nothing to do is two queries.
   await enqueue("help-video-purge", "tick", {}, { repeat: { every: 6 * 60 * 60 * 1000 }, removeOnComplete: true, removeOnFail: 50 });
+
+  // Purge console: a quarantine is kept 30 days and an Approve link 72 hours, so every six hours
+  // keeps both promises within a quarter of a day. A pass with nothing due is three queries.
+  await enqueue("purge-sweep", "tick", {}, { repeat: { every: 6 * 60 * 60 * 1000 }, removeOnComplete: true, removeOnFail: 50 });
 
   // Help Center's meaning index: at boot (a release ships new chapters and manifests) and every
   // fifteen minutes (a vendor that was away, or a new embeddings model). A tick with nothing new
@@ -1020,19 +1021,14 @@ async function scheduleRecurring() {
     logger.info({ pattern: sandboxWipeCron }, "sandbox wipe scheduler registered");
   }
 
-  // God-Mode PIN rotation (G24): weekly, Monday 06:00 UTC — the start of the
-  // working week, matching the legacy's weekly cadence. The fan-out honours
-  // each tenant's CEO and delivers via the SECURITY email channel.
-  const pinCron = config.GODMODE_PIN_CRON;
-  if (!pinCron) {
-    logger.info("godmode pin rotation scheduler disabled (GODMODE_PIN_CRON empty)");
-  } else {
-    await enqueue("godmode-pin-rotation-scheduler", "tick", {}, {
-      repeat: { pattern: pinCron, tz: "UTC" },
-      removeOnComplete: true,
-      removeOnFail: 50,
-    });
-    logger.info({ pattern: pinCron }, "godmode pin rotation scheduler registered");
+  // God Mode left the tenant app (CFG-04, doc/CONFIGURE_REVIEW_ENGINEERING_GUIDE.md
+  // Q3) and its weekly PIN rotation went with it. BullMQ keeps a repeatable
+  // registered until it is removed, and no worker takes this queue any more,
+  // so the Monday tick an earlier release left in Redis is removed here.
+  const retiredPinQueue = require("./queue-producer").getQueue("godmode-pin-rotation-scheduler");
+  for (const r of await retiredPinQueue.getRepeatableJobs()) {
+    await retiredPinQueue.removeRepeatableByKey(r.key);
+    logger.info({ key: r.key }, "retired godmode pin rotation schedule removed");
   }
 
   // Nightly fleet backup (§3.2, WS-B1). Wall-clock cron for the same reason as

@@ -6,8 +6,8 @@ Closes API F-25. Derived from `doc/api-contract.json`, which `check-api-contract
 
 | | |
 |---|---|
-| Routes | 2110 |
-| Modules mounted | 145 |
+| Routes | 2123 |
+| Modules mounted | 144 |
 | API version | v1 |
 
 ## The out-of-band request contract
@@ -43,7 +43,7 @@ What IS true and worth stating: 61 authenticated routes carry no `requirePermiss
 
 ## Routes
 
-All 2110 mounted routes, grouped by path prefix.
+All 2123 mounted routes, grouped by path prefix.
 
 ### `platform/ai-vendors`
 
@@ -222,6 +222,33 @@ All 2110 mounted routes, grouped by path prefix.
 | PATCH | `/api/platform/plans/:id` | — |
 | GET | `/api/platform/plans/:id/features` | — |
 | PUT | `/api/platform/plans/:id/features` | — |
+
+### `platform/purge`
+
+| Method | Path | Body validated |
+|---|---|---|
+| GET | `/api/platform/purge/log` | — |
+| GET | `/api/platform/purge/log/:id` | — |
+| GET | `/api/platform/purge/log/:id/snapshot` | — |
+| GET | `/api/platform/purge/requests` | — |
+| POST | `/api/platform/purge/requests` | — |
+| GET | `/api/platform/purge/requests/:id` | — |
+| POST | `/api/platform/purge/requests/:id/approval-document` | — |
+| POST | `/api/platform/purge/requests/:id/cancel` | — |
+| POST | `/api/platform/purge/requests/:id/code` | — |
+| GET | `/api/platform/purge/requests/:id/files/:docId` | — |
+| POST | `/api/platform/purge/requests/:id/resend` | — |
+| POST | `/api/platform/purge/requests/:id/run` | — |
+| POST | `/api/platform/purge/tenants/:slug/preview` | — |
+| GET | `/api/platform/purge/tenants/:slug/search` | — |
+| GET | `/api/platform/purge/types` | — |
+
+### `platform/purge-approval`
+
+| Method | Path | Body validated |
+|---|---|---|
+| GET | `/api/platform/purge-approval/:token` | — |
+| POST | `/api/platform/purge-approval/:token` | — |
 
 ### `platform/push`
 
@@ -1126,15 +1153,6 @@ All 2110 mounted routes, grouped by path prefix.
 | POST | `/api/tenant/geo-places/` | — |
 | POST | `/api/tenant/geo-places/confirm` | — |
 | GET | `/api/tenant/geo-places/search` | — |
-
-### `tenant/god-mode`
-
-| Method | Path | Body validated |
-|---|---|---|
-| GET | `/api/tenant/god-mode/:id/dependencies` | — |
-| POST | `/api/tenant/god-mode/pin` | — |
-| POST | `/api/tenant/god-mode/purge` | — |
-| GET | `/api/tenant/god-mode/soft-deletes` | — |
 
 ### `tenant/goods-received`
 

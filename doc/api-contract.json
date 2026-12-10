@@ -1,13 +1,13 @@
 {
   "generated_by": "scripts/check-api-contract.js",
   "api_version": "v1",
-  "modules_mounted": 145,
-  "route_count": 2110,
+  "modules_mounted": 144,
+  "route_count": 2123,
   "tiers": {
-    "public": 96,
+    "public": 98,
     "self-scoped": 161,
     "pick-list": 14,
-    "gated": 1839
+    "gated": 1850
   },
   "routes": {
     "DELETE /api/platform/escalation/rules/:id": {
@@ -1265,6 +1265,60 @@
       "tier": "gated"
     },
     "GET /api/platform/plans/:id/features": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "GET /api/platform/purge-approval/:token": {
+      "auth": false,
+      "rbac": false,
+      "validated": false,
+      "tier": "public"
+    },
+    "GET /api/platform/purge/log": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "GET /api/platform/purge/log/:id": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "GET /api/platform/purge/log/:id/snapshot": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "GET /api/platform/purge/requests": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "GET /api/platform/purge/requests/:id": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "GET /api/platform/purge/requests/:id/files/:docId": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "GET /api/platform/purge/tenants/:slug/search": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "GET /api/platform/purge/types": {
       "auth": true,
       "rbac": true,
       "validated": false,
@@ -2904,18 +2958,6 @@
       "tier": "gated"
     },
     "GET /api/tenant/geo-places/search": {
-      "auth": true,
-      "rbac": true,
-      "validated": false,
-      "tier": "gated"
-    },
-    "GET /api/tenant/god-mode/:id/dependencies": {
-      "auth": true,
-      "rbac": true,
-      "validated": false,
-      "tier": "gated"
-    },
-    "GET /api/tenant/god-mode/soft-deletes": {
       "auth": true,
       "rbac": true,
       "validated": false,
@@ -7596,6 +7638,54 @@
       "validated": false,
       "tier": "gated"
     },
+    "POST /api/platform/purge-approval/:token": {
+      "auth": false,
+      "rbac": false,
+      "validated": false,
+      "tier": "public"
+    },
+    "POST /api/platform/purge/requests": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "POST /api/platform/purge/requests/:id/approval-document": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "POST /api/platform/purge/requests/:id/cancel": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "POST /api/platform/purge/requests/:id/code": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "POST /api/platform/purge/requests/:id/resend": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "POST /api/platform/purge/requests/:id/run": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "POST /api/platform/purge/tenants/:slug/preview": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
     "POST /api/platform/push/subscribe": {
       "auth": true,
       "rbac": false,
@@ -9055,18 +9145,6 @@
       "tier": "gated"
     },
     "POST /api/tenant/geo-places/confirm": {
-      "auth": true,
-      "rbac": true,
-      "validated": false,
-      "tier": "gated"
-    },
-    "POST /api/tenant/god-mode/pin": {
-      "auth": true,
-      "rbac": true,
-      "validated": false,
-      "tier": "gated"
-    },
-    "POST /api/tenant/god-mode/purge": {
       "auth": true,
       "rbac": true,
       "validated": false,

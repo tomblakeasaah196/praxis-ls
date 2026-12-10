@@ -32,6 +32,7 @@ import {
   Plug,
   Server,
   ShieldCheck,
+  Trash2,
   TriangleAlert,
   Users,
   Waves,
@@ -75,7 +76,11 @@ export const AREAS: NavArea[] = [
     label: "Organisations",
     icon: Building2,
     bottom: true,
-    pages: [{ to: "/tenants", label: "Organisations", icon: Building2, also: /^\/tenants\// }],
+    pages: [
+      { to: "/tenants", label: "Organisations", icon: Building2, also: /^\/tenants\// },
+      // Permanent removal of live records or a person, on the CEO's approval (PRG-01 to PRG-04).
+      { to: "/purge", label: "Purge", icon: Trash2, cap: "purge.read", end: true, also: /^\/purge\/(new|requests)/ },
+    ],
   },
   {
     key: "monitoring",

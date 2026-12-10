@@ -42,6 +42,14 @@ const SRC = path.join(ROOT, "src");
  * belongs on the view.
  */
 const ALLOW_BASE_TABLE = {
+  "services/platform/purge/types.js":
+    "The purge console (PRG-01). A Praxis admin finds a record to DELETE for " +
+    "good, and a half-finished draft file is exactly the kind of thing a tenant " +
+    "asks to have removed; hiding drafts would make them unpurgeable. Never " +
+    "shown to a tenant.",
+  "services/platform/purge/plan.js":
+    "The purge impact tree (PRG-01): the file of ONE known costing or quotation, " +
+    "by dossier_id, so its other documents can be offered. A draft's are too.",
   "modules/vault/document_vault/document_vault.library.js":
     "Names ONE known document from the file it is filed against (its client, " +
     "its entity) by dossier_id. A draft's documents are the uploader's and " +

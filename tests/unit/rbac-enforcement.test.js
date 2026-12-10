@@ -334,7 +334,7 @@ describe("RBAC enforcement (TC-C3)", () => {
     });
   });
 
-  describe("requireCeo — the God Mode gate", () => {
+  describe("requireCeo — the CEO-only gate", () => {
     it("admits the CEO", async () => {
       const { error, nexted } = await run(requireCeo(), makeReq(ceo));
       expect(error).toBeNull();

@@ -38,6 +38,15 @@ const PUBLIC = new Set([
   // password. Rate limited with the password's own limiter, and its answer is
   // identical for an unknown email (platform-quick-pin.test.js).
   "post /auth/pin/login",
+  // The CEO's purge approval (0142, PRG-04). The caller is the tenant's CEO,
+  // who has no console account: the credential is the 256-bit token in the
+  // emailed link, stored only as its sha256, single use and valid 72 hours.
+  // Rate limited with the login limiter. The view shows what would be deleted
+  // and nothing else; approving moves the request to "approved", which still
+  // needs a Root Admin's password AND emailed code to run. Single use and the
+  // refusal of an unknown token are tested in tests/integration/purge-console.test.js.
+  "get /purge-approval/:token",
+  "post /purge-approval/:token",
 ]);
 
 /**
@@ -218,10 +227,14 @@ describe("platform API — every authenticated route carries a capability gate",
   it("the public allow-list has not grown", () => {
     // A deliberate tripwire. Widening the anonymous surface should require
     // editing a test that says, in words, what you are widening it to.
+    // Widened on purpose by the CEO's purge approval link (0142): a token in
+    // an email, single use, 72 hours, and approving alone deletes nothing.
     expect([...PUBLIC].sort()).toEqual([
+      "get /purge-approval/:token",
       "post /auth/login",
       "post /auth/pin/login",
       "post /auth/refresh",
+      "post /purge-approval/:token",
     ]);
   });
 

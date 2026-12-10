@@ -701,10 +701,6 @@ const Schema = z.object({
    * deliberate acts, not one forgotten default.
    */
   SANDBOX_WIPE_CRON: z.string().default(""),
-  // God-Mode PIN rotation (G24): weekly, Monday 06:00 UTC — the legacy's
-  // cadence, so a destructive credential is never standing for more than a
-  // week.
-  GODMODE_PIN_CRON: z.string().default("0 6 * * 1"),
 
   // Milestone SLA scan (MOD-31): 06:00 and 18:00 — the start and the end of a
   // working day, which is when somebody can still act on "this file will

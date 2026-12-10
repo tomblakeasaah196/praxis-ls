@@ -21,11 +21,11 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `BAD_AMOUNT` | `INVALID_AMOUNT` | 16× |
 | `BAD_STATE` | `BAD_STATUS` | 37× |
 | `EMPLOYEE_NOT_FOUND` | `NOT_FOUND` | 3× |
-| `FORBIDDEN` | `PERMISSION_DENIED` | 7× |
+| `FORBIDDEN` | `PERMISSION_DENIED` | 8× |
 | `NOT_A_MEMBER` | `PERMISSION_DENIED` | 7× |
 | `NOT_YOURS` | `PERMISSION_DENIED` | 3× |
 
-## All codes (821)
+## All codes (840)
 
 | Code | Status | Raised | Alias of |
 |---|---|---|---|
@@ -238,7 +238,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `DUP_TILE` | 422 | 1× | — |
 | `EMAIL_FAILED` | 502 | 1× | — |
 | `EMAIL_REQUIRED` | 422 | 3× | — |
-| `EMAIL_SEND_FAILED` | 502 | 2× | — |
+| `EMAIL_SEND_FAILED` | 502 | 3× | — |
 | `EMAIL_TAKEN` | 409 | 2× | — |
 | `EMPLOYEE_INACTIVE` | 422 | 1× | — |
 | `EMPLOYEE_NOT_FOUND` | 404, 422 | 3× | `NOT_FOUND` |
@@ -274,7 +274,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `FILE_TOO_LARGE` | 413 | 7× | — |
 | `FIXED_PARITY` | 422 | 3× | — |
 | `FLAG_CLOSED` | 409 | 1× | — |
-| `FORBIDDEN` | 403 | 7× | `PERMISSION_DENIED` |
+| `FORBIDDEN` | 403 | 8× | `PERMISSION_DENIED` |
 | `FULLY_DISBURSED` | 422 | 1× | — |
 | `FULLY_PAID` | 422 | 2× | — |
 | `FX_NOT_HERE` | — | 1× | — |
@@ -333,7 +333,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `INVALID_CHALLENGE` | 400 | 12× | — |
 | `INVALID_CODE` | — | 1× | — |
 | `INVALID_CREDENTIALS` | 401 | 3× | — |
-| `INVALID_CURRENT_PASSWORD` | 403 | 3× | — |
+| `INVALID_CURRENT_PASSWORD` | 403 | 4× | — |
 | `INVALID_CURSOR` | 400 | 2× | — |
 | `INVALID_DATE` | 422 | 1× | — |
 | `INVALID_DAYS` | 422 | 1× | — |
@@ -451,7 +451,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NOT_EDITABLE` | 400 | 1× | — |
 | `NOT_ELIGIBLE` | 403 | 3× | — |
 | `NOT_ENABLED` | 400 | 4× | — |
-| `NOT_FOUND` | 404, 422 | 866× | — |
+| `NOT_FOUND` | 404, 422 | 871× | — |
 | `NOT_GROUP_OWNER` | 403 | 1× | — |
 | `NOT_LEAF` | 422 | 1× | — |
 | `NOT_LINKED` | 422 | 1× | — |
@@ -632,6 +632,25 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `PUBLIC_ADDRESS_NEEDS_LABEL` | 422 | 1× | — |
 | `PUBLISHED` | 422 | 2× | — |
 | `PUBLISHED_SET` | — | 1× | — |
+| `PURGE_ACK_REQUIRED` | 409 | 1× | — |
+| `PURGE_BAD_DECISION` | 422 | 1× | — |
+| `PURGE_BAD_TYPE` | 422 | 2× | — |
+| `PURGE_BLOCKED` | 409 | 3× | — |
+| `PURGE_CODE_EXPIRED` | 403 | 1× | — |
+| `PURGE_CODE_INVALID` | 403 | 2× | — |
+| `PURGE_CODE_LIMIT` | 429 | 1× | — |
+| `PURGE_CODE_LOCKED` | 403 | 1× | — |
+| `PURGE_DRY_RUN_FAILED` | 409 | 1× | — |
+| `PURGE_FILES_GONE` | 410 | 1× | — |
+| `PURGE_FILE_REQUIRED` | 422 | 1× | — |
+| `PURGE_LINK_INVALID` | 404 | 2× | — |
+| `PURGE_NAME_REQUIRED` | 422 | 2× | — |
+| `PURGE_NOT_FOUND` | — | 1× | — |
+| `PURGE_NO_CEO` | 409 | 1× | — |
+| `PURGE_PLAN_CHANGED` | — | 1× | — |
+| `PURGE_REASON_REQUIRED` | 422 | 1× | — |
+| `PURGE_REFUSED` | 409 | 1× | — |
+| `PURGE_STATE` | 409 | 8× | — |
 | `QES_CANCEL_REFUSED` | 409 | 1× | — |
 | `QES_LEDGER_FAILED` | 500 | 1× | — |
 | `QES_NOT_CONFIGURED` | 409 | 4× | — |
@@ -831,7 +850,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `USER_NOT_ACTIVE` | 422 | 1× | — |
 | `VACANCY_CLOSED` | — | 1× | — |
 | `VACANCY_HAS_APPLICANTS` | — | 1× | — |
-| `VALIDATION_ERROR` | 400, 422 | 360× | — |
+| `VALIDATION_ERROR` | 400, 422 | 362× | — |
 | `VALIDATOR_NOT_LINE_MANAGER` | — | 1× | — |
 | `VARIANCE_UNEXPLAINED` | 422 | 1× | — |
 | `VAULT_DOC_FOREIGN` | 422 | 1× | — |

@@ -106,6 +106,10 @@ const CAP_CATALOGUE = [
   // `help.write` uploads, publishes, unpublishes and removes, which changes
   // what every tenant's readers are shown. Root Admin and Support hold both.
   "help.read", "help.write",
+  // The purge console (migration 0142, PRG-01 to PRG-04). `purge.read` lists
+  // the requests and the permanent log; `purge.run` previews, asks the tenant
+  // CEO, and deletes a tenant's LIVE records for good. Root Admin only.
+  "purge.read", "purge.run",
 ];
 
 // Root Admin is the built-in superuser: it bypasses capability checks entirely

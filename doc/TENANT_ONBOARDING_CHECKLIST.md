@@ -78,11 +78,11 @@ them require a redeploy. Run the steps in order: each one unblocks the next.
       `SUPPRESSED` (never leaves the server), generated PDFs are watermarked
       `TEST SANDBOX`, AI generation takes the mock path. Spot-check all three.
 
-## 6. God Mode (CEO)
+## 6. Permanent deletion
 
-- [ ] **Set the PIN** — CEO → God Mode → Set PIN (or wait for the weekly
-      rotation email). Confirm purge works and that an expired PIN is refused
-      after 7 days.
+- [ ] Nothing to set up in the tenant. God Mode left the tenant app (Configure
+      review Q3, CFG-04); permanent deletion of LIVE data is done by Praxis from
+      the platform console's purge console, on the CEO's written yes.
 
 ## 7. External surfaces
 

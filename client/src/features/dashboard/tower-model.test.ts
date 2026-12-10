@@ -113,7 +113,6 @@ const CEO = grant({
     "MOD-68",
     "MOD-70",
     "MOD-75",
-    "MOD-00B",
   ],
 });
 
