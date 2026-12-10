@@ -426,10 +426,10 @@ function buildApp() {
    * the signature covers — so the raw form must be captured HERE, where the
    * global parser runs, because a route-level `express.text` behind it never
    * runs: body-parser sets `req._body` once it has parsed, and every
-   * downstream body parser bails on that flag. (The QES webhook audit found
-   * exactly this: every genuine delivery was rejected 401 because the route
-   * only ever saw a parsed object.) `req.rawBody` is read by
-   * qes_public.controller and is null for non-JSON bodies.
+   * downstream body parser bails on that flag. (An audit of a provider webhook
+   * found exactly this: every genuine delivery was rejected 401 because the
+   * route only ever saw a parsed object.) `req.rawBody` is null for non-JSON
+   * bodies.
    */
   /**
    * The routes allowed a bigger body than the global limit below, and why each

@@ -38,6 +38,11 @@ const repo = require("../signature_request/signature_request.repo");
 const mail = require("../signature_request/signature_request.mail");
 const events = require("../signature_request/signature_request.events");
 const sigRepo = require("../document_signature/document_signature.repo");
+const sharp = require("sharp");
+const { normalizeSignature, fromDataUrl } = require("../../../services/signatures/mark-normalize");
+
+// The stored mark's ceiling, the same as the validator's mark_image_b64 cap.
+const MARK_MAX_B64 = 200_000;
 const sigService = require("../document_signature/document_signature.service");
 const canonical = require("../../../services/signatures/canonical");
 const tokens = require("../../../services/signatures/tokens");
@@ -304,6 +309,38 @@ async function verifyOtp(client, { token, code, ip = null, userAgent = null }) {
 // ───────────────────────────────────────────────────────────────────────────
 
 /**
+ * An uploaded picture of a signature, through the clean-up engine My Signature
+ * uses (SET-02): the paper made transparent and the picture trimmed to the ink,
+ * so it prints at the size of the signature and not of the sheet it was on.
+ * The ink's colour is never changed. Returns a PNG data URL.
+ */
+async function cleanUploadedMark(markImageB64, language) {
+  const src = fromDataUrl(markImageB64);
+  if (!src) return null;
+  try {
+    let png = await normalizeSignature(src.buffer);
+    // The mark is stored on the row (the validator's 200 KB cap). A trimmed
+    // signature is far under it; a dense one is brought down to print size.
+    for (const edge of [900, 600, 400]) {
+      if (Math.ceil(png.length / 3) * 4 <= MARK_MAX_B64) break;
+      png = await sharp(png).resize({ width: edge, height: edge, fit: "inside", withoutEnlargement: true }).png().toBuffer();
+    }
+    return `data:image/png;base64,${png.toString("base64")}`;
+  } catch (err) {
+    if (err && err.code === "EMPTY_SIGNATURE") {
+      throw new AppError(
+        "EMPTY_SIGNATURE",
+        language === "en"
+          ? "We could not find a signature in that picture. Sign on plain paper and photograph it closer, or draw your signature."
+          : "Nous ne trouvons pas de signature sur cette image. Signez sur une feuille blanche et photographiez-la de plus près, ou dessinez votre signature.",
+        422,
+      );
+    }
+    throw err;
+  }
+}
+
+/**
  * Sign.
  *
  * Rules 2 and 3 both land here, in this order: the amendment check first
@@ -312,9 +349,9 @@ async function verifyOtp(client, { token, code, ip = null, userAgent = null }) {
  */
 async function complete(client, opts) {
   const {
-    token, presetCode, signReason = null, markImageB64 = null,
+    token, presetCode, signReason = null, markImageB64 = null, markSource = "DRAWN",
     fullName = null, partyRole = null,
-    ip = null, userAgent = null, lang = "fr", sendEmail = null, origin = null, slug = null,
+    ip = null, userAgent = null, lang = "fr", sendEmail = null, origin = null,
   } = opts;
   const language = langOf(lang);
 
@@ -333,28 +370,6 @@ async function complete(client, opts) {
       { preset_code: presetCode, allowed: [...senderAllowed] });
   }
   const card = presets.assertAllowed(menu, presetCode);
-
-  // ── The certified card (PR-4) — the provider does the identity check ──────
-  //
-  // This branch sits BEFORE the OTP requirement on purpose, and that ordering
-  // is the point of §6.6's sentence "CERTIFIED hands off to the provider,
-  // which does its own identity check". The OTP proves control of an address;
-  // the provider verifies the PERSON, and requiring both would make the
-  // counterparty do a verification the card exists to replace. The database
-  // agrees: ck_sig_external_verified (10771) exempts QES — and this is the
-  // only path that may write a QES signature.
-  //
-  // The handoff settles NOBODY here. The party goes to the provider's side,
-  // and the chain moves on when the webhook (or the poll backstop) says the
-  // provider is done — see modules/vault/qes/qes.service.js for the four
-  // rules that govern what happens then.
-  if (card.assurance_level === "QES") {
-    const qesService = require("../qes/qes.service");
-    const out = await qesService.handoff(client, {
-      party, request, language, slug, origin,
-    });
-    return { signed: false, certified: true, ...out };
-  }
 
   // The paper card (PR-5): PRINT_SIGN is settled by returned-paper
   // reconciliation, not by an email OTP act. The signing link is still the
@@ -377,9 +392,8 @@ async function complete(client, opts) {
 
   // RULE 2 — no threshold, no setting, no exception. This is the requirement
   // for the DIGITAL cards (STAMP, DRAWN): both are AES_OTP, and the code is
-  // what makes them true. It runs after the two branches above because the
-  // certified card's verification is the provider's, not an OTP (§6.6), and
-  // the paper card settles out of band — and that ordering is asserted by the
+  // what makes them true. It runs after the paper branch above because the
+  // paper card settles out of band, and that ordering is asserted by the
   // wiring test, so it cannot drift back.
 
   const challenge = await repo.latestOtp(client, { partyId: party.party_id });
@@ -404,6 +418,13 @@ async function complete(client, opts) {
         { available: allowed.map((r) => r.reason_code) });
     }
   }
+
+  // An uploaded picture of a signature is cleaned before anything settles, so
+  // a picture with no signature in it is refused while the signer can still
+  // pick another one.
+  const mark = card.visual_mark === "DRAWN"
+    ? (markSource === "UPLOADED" ? await cleanUploadedMark(markImageB64, language) : markImageB64)
+    : null;
 
   // Rule 1's other half. The signer MAY refine their own name and role — that
   // is the DECLARED identity, and the portal says the name is claimed. They
@@ -432,7 +453,7 @@ async function complete(client, opts) {
     signer_role: signerRole,
     signer_email: party.email,
     signature_request_id: request.request_id,
-    mark_image_b64: card.visual_mark === "DRAWN" ? markImageB64 : null,
+    mark_image_b64: mark,
     verify_code: tokens.mintVerifyCode(),
     ip,
     user_agent: userAgent,
@@ -528,4 +549,5 @@ async function declineSigning(client, { token, reasonCode, note = null, lang = "
 module.exports = {
   resolve, sendOtp, verifyOtp, complete, declineSigning,
   resolveToken, assertSignable, langOf,
+  cleanUploadedMark,
 };

@@ -31,7 +31,7 @@ module.exports = {
   writes: [
     {
       key: "create_signature_request",
-      service: (c, p, actor) => service.create(c, { entityRef: p.entity_ref, docType: p.doc_type, parties: p.parties, message: p.message, requireCertified: p.require_certified, allowPaper: p.allow_paper, expiresInDays: p.expires_in_days, language: p.lang, actor }),
+      service: (c, p, actor) => service.create(c, { entityRef: p.entity_ref, docType: p.doc_type, parties: p.parties, message: p.message, allowPaper: p.allow_paper, expiresInDays: p.expires_in_days, language: p.lang, actor }),
       schema: validator.schemas.create,
       permission: { module: MOD, action: "create" },
       confirm: true,

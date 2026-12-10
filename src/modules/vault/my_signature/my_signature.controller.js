@@ -41,7 +41,7 @@ module.exports = {
     const docType = req.validatedQuery && req.validatedQuery.doc_type;
     const mine = await req.identityDb((c) => service.applyOptions(c, req.user.user_id));
     // Which ticks start ticked for this document type, and whether it must
-    // carry the company seal (Settings › Signatures, stamp_defaults).
+    // carry the company seal (My Signature › Seal Rules, stamp_defaults).
     const defaults = docType
       ? await req.tenantDb((c) => sigService.stampDefaults(c, docType))
       : { require_seal: false, name_stamp: false, company_seal: false };

@@ -6,8 +6,8 @@ Closes API F-25. Derived from `doc/api-contract.json`, which `check-api-contract
 
 | | |
 |---|---|
-| Routes | 2123 |
-| Modules mounted | 144 |
+| Routes | 2129 |
+| Modules mounted | 142 |
 | API version | v1 |
 
 ## The out-of-band request contract
@@ -43,7 +43,7 @@ What IS true and worth stating: 61 authenticated routes carry no `requirePermiss
 
 ## Routes
 
-All 2123 mounted routes, grouped by path prefix.
+All 2129 mounted routes, grouped by path prefix.
 
 ### `platform/ai-vendors`
 
@@ -391,6 +391,12 @@ All 2123 mounted routes, grouped by path prefix.
 | DELETE | `/api/tenant/appraisals/templates/:templateId` | — |
 | PUT | `/api/tenant/appraisals/templates/:templateId` | — |
 
+### `tenant/approval-chains`
+
+| Method | Path | Body validated |
+|---|---|---|
+| GET | `/api/tenant/approval-chains` | — |
+
 ### `tenant/approvals`
 
 | Method | Path | Body validated |
@@ -424,6 +430,8 @@ All 2123 mounted routes, grouped by path prefix.
 | GET | `/api/tenant/attendance/absence` | — |
 | GET | `/api/tenant/attendance/analytics` | — |
 | GET | `/api/tenant/attendance/analytics/mine` | — |
+| GET | `/api/tenant/attendance/charges` | — |
+| PUT | `/api/tenant/attendance/charges` | — |
 | POST | `/api/tenant/attendance/clock-in` | — |
 | POST | `/api/tenant/attendance/clock-out` | — |
 | GET | `/api/tenant/attendance/days` | — |
@@ -443,6 +451,7 @@ All 2123 mounted routes, grouped by path prefix.
 | GET | `/api/tenant/attendance/place-search` | — |
 | GET | `/api/tenant/attendance/punches/mine` | — |
 | POST | `/api/tenant/attendance/reconcile` | — |
+| POST | `/api/tenant/attendance/reminder/snooze` | — |
 | GET | `/api/tenant/attendance/review` | — |
 | POST | `/api/tenant/attendance/undo-clock-out` | — |
 | POST | `/api/tenant/attendance/weekly-summaries` | — |
@@ -908,6 +917,7 @@ All 2123 mounted routes, grouped by path prefix.
 | GET | `/api/tenant/documents/:id` | — |
 | GET | `/api/tenant/documents/:id/activity` | — |
 | GET | `/api/tenant/documents/:id/download` | — |
+| GET | `/api/tenant/documents/:id/preview` | — |
 | GET | `/api/tenant/documents/:id/versions` | — |
 | GET | `/api/tenant/documents/activity` | — |
 | GET | `/api/tenant/documents/tiles` | — |
@@ -1042,6 +1052,7 @@ All 2123 mounted routes, grouped by path prefix.
 |---|---|---|
 | GET | `/api/tenant/event-types` | — |
 | POST | `/api/tenant/event-types` | — |
+| PATCH | `/api/tenant/event-types/:key/approval` | — |
 
 ### `tenant/expense-rates`
 
@@ -1315,6 +1326,7 @@ All 2123 mounted routes, grouped by path prefix.
 | POST | `/api/tenant/leave/:id/decision` | — |
 | POST | `/api/tenant/leave/adjustments` | — |
 | GET | `/api/tenant/leave/balances/:employeeId` | — |
+| POST | `/api/tenant/leave/evidence` | — |
 | GET | `/api/tenant/leave/holidays` | — |
 | POST | `/api/tenant/leave/holidays` | — |
 | DELETE | `/api/tenant/leave/holidays/:id` | — |
@@ -1323,6 +1335,7 @@ All 2123 mounted routes, grouped by path prefix.
 | POST | `/api/tenant/leave/mine` | — |
 | POST | `/api/tenant/leave/mine/:id/cancel` | — |
 | GET | `/api/tenant/leave/mine/balances` | — |
+| POST | `/api/tenant/leave/mine/evidence` | — |
 | GET | `/api/tenant/leave/types` | — |
 | POST | `/api/tenant/leave/types` | — |
 | PATCH | `/api/tenant/leave/types/:id` | — |
@@ -1976,7 +1989,6 @@ All 2123 mounted routes, grouped by path prefix.
 | GET | `/api/tenant/public/portfolio/` | — |
 | GET | `/api/tenant/public/portfolio/:slug` | — |
 | GET | `/api/tenant/public/portfolio/media/:id` | — |
-| POST | `/api/tenant/public/qes/:provider/webhook` | — |
 | GET | `/api/tenant/public/quotations/:token` | — |
 | POST | `/api/tenant/public/quotations/:token/accept` | — |
 | POST | `/api/tenant/public/quotations/:token/accept/complete` | — |
@@ -2312,7 +2324,6 @@ All 2123 mounted routes, grouped by path prefix.
 | POST | `/api/tenant/signatures/internal` | — |
 | GET | `/api/tenant/signatures/menu` | — |
 | GET | `/api/tenant/signatures/portal` | — |
-| GET | `/api/tenant/signatures/presets` | — |
 | POST | `/api/tenant/signatures/print-jobs` | — |
 | GET | `/api/tenant/signatures/print-jobs/:id/barcode` | — |
 | POST | `/api/tenant/signatures/print-jobs/:id/printed` | — |
@@ -2321,8 +2332,6 @@ All 2123 mounted routes, grouped by path prefix.
 | POST | `/api/tenant/signatures/proof/otp` | — |
 | GET | `/api/tenant/signatures/proof/window` | — |
 | POST | `/api/tenant/signatures/proof/window/end` | — |
-| GET | `/api/tenant/signatures/qes/quote` | — |
-| GET | `/api/tenant/signatures/qes/usage` | — |
 | GET | `/api/tenant/signatures/reasons` | — |
 | GET | `/api/tenant/signatures/stats` | — |
 
@@ -2861,7 +2870,9 @@ All 2123 mounted routes, grouped by path prefix.
 | PATCH | `/api/tenant/workflows/:id` | — |
 | GET | `/api/tenant/workflows/:id/steps` | — |
 | POST | `/api/tenant/workflows/:id/steps` | — |
+| PUT | `/api/tenant/workflows/:id/steps` | — |
 | DELETE | `/api/tenant/workflows/:id/steps/:stepId` | — |
+| GET | `/api/tenant/workflows/:id/versions` | — |
 
 ### `tenant/workspace`
 

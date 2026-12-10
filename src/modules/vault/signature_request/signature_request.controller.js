@@ -68,7 +68,6 @@ module.exports = {
       docType: b.doc_type,
       parties: b.parties,
       message: b.message || null,
-      requireCertified: b.require_certified === true,
       allowPaper: b.allow_paper !== false,
       expiresInDays: b.expires_in_days,
       actor: req.user || {},

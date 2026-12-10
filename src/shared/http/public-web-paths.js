@@ -136,7 +136,7 @@ function normaliseBase(input) {
   //
   // House precedent for removing rather than fencing this shape:
   // `signatures/verify-link.js` (a while loop, with the reasoning written out),
-  // `vault/qes/qes.service.js`, `spreadsheet/build.js` and
+  // `spreadsheet/build.js` and
   // `spreadsheet/helpers.js`. A split is used here instead of a loop because
   // this function needs the segments anyway.
   if (raw.length > MAX_BASE_INPUT) return null;

@@ -77,7 +77,6 @@ async function history(c, clientId) {
        ((SELECT count(*) FROM outbound_order WHERE client_id = $1)
         + (SELECT count(*) FROM inventory_item WHERE owner_client_id = $1))::int AS warehouse,
        ((SELECT count(*) FROM signature_party WHERE party_id = $1)
-        + (SELECT count(*) FROM qes_envelope WHERE party_id = $1)
         + (SELECT count(*) FROM signature_otp WHERE party_id = $1)
         + (SELECT count(*) FROM signature_print_job WHERE party_id = $1))::int AS signatures,
        (SELECT count(*) FROM party_change_request

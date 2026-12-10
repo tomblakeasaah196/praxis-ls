@@ -1,4 +1,4 @@
-// ai:none — the unauthenticated public signing page for an external counterparty. Same reason as qes_public.
+// ai:none — the unauthenticated public signing page for an external counterparty: no session, so no actor the AI could act as.
 "use strict";
 
 const service = require("./signature_public.service");
@@ -94,11 +94,11 @@ module.exports = {
       presetCode: b.preset_code,
       signReason: b.sign_reason || null,
       markImageB64: b.mark_image_b64 || null,
+      markSource: b.mark_source || "DRAWN",
       fullName: b.full_name || null,
       partyRole: b.party_role === undefined ? null : b.party_role,
       lang: lang(req),
       origin: origin(req),
-      slug: (req.tenant && req.tenant.slug) || null,
       // The next party's link, when the chain advances on this signature.
       // See chainMailer for why this used to be missing.
       sendEmail: chainMailer(req, c),

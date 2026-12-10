@@ -205,27 +205,13 @@ describe("§6.6 — completion cannot bypass verification", () => {
     expect(guard).toBeLessThan(otpCheck);
   });
 
-  test("the certified card is handed to the provider, which does the identity check", () => {
-    // PR-4 replaced the 501: CERTIFIED no longer verifies by OTP — the
-    // provider verifies the person, and §6.6 puts that handoff BEFORE the
-    // OTP requirement on purpose. The branch must exist, it must call the
-    // qes service, and the database exemption (ck_sig_external_verified
-    // above) is what lets the resulting row carry no OTP challenge.
+  test("there is no certified card any more, and nothing hands off to a provider", () => {
+    // SET-02 (Configure review, 10/12/2026) removed certified signing. A
+    // branch that came back would sign with no OTP, because the provider was
+    // the identity check, so its absence is pinned.
     const src = code(publicService);
-    expect(src).toMatch(/assurance_level === "QES"/);
-    expect(src).toMatch(/qes\.service/);
-    expect(src).toMatch(/handoff/);
-  });
-
-  test("the certified handoff sits before the OTP requirement, on purpose", () => {
-    // If the OTP check ran first, a certified signer would need a code the
-    // card exists to replace. Order in the source is the assertion: the QES
-    // BRANCH (anchored on the `if`, so an earlier mention in a comment cannot
-    // stand in for it) must come before the OTP_REQUIRED throw.
-    const src = code(publicService);
-    const qesAt = src.indexOf('if (card.assurance_level === "QES")');
-    expect(qesAt).toBeGreaterThan(0);
-    expect(qesAt).toBeLessThan(src.indexOf("OTP_REQUIRED"));
+    expect(src).not.toMatch(/assurance_level === "QES"/);
+    expect(src).not.toMatch(/qes\.service/);
   });
 
   test("the paper card hands off to the wet-signature service, and settles no signature row", () => {
@@ -237,8 +223,7 @@ describe("§6.6 — completion cannot bypass verification", () => {
     expect(src).toMatch(/assurance_level === "WET"/);
     expect(src).toMatch(/signature_wet\.service/);
     expect(src).toMatch(/wet\.issue\(/);
-    // And it sits before the OTP requirement, the same ordering rule as the
-    // certified card: a paper act is not an OTP act.
+    // And it sits before the OTP requirement: a paper act is not an OTP act.
     const wetAt = src.indexOf("assurance_level === \"WET\"");
     const otpAt = src.indexOf("OTP_REQUIRED");
     expect(wetAt).toBeGreaterThan(0);
@@ -246,10 +231,8 @@ describe("§6.6 — completion cannot bypass verification", () => {
   });
 
   test("the digital cards still require the verified code bound to this payload", () => {
-    // What PR-4 moved is the CERTIFIED card, not the rule: STAMP and DRAWN
-    // still verify an OTP first, with no threshold and no setting that
-    // disables it. The requirement must sit AFTER the two card branches —
-    // which is also what keeps the WET refusal (still PR-5's) in front of it.
+    // STAMP and DRAWN verify an OTP first, with no threshold and no setting
+    // that disables it. The requirement must sit AFTER the paper branch.
     const src = code(publicService);
     const otpAt = src.indexOf("OTP_REQUIRED");
     expect(otpAt).toBeGreaterThan(0);

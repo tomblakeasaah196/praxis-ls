@@ -2,8 +2,8 @@
  * The signature method cards — one component, three audiences.
  *
  * The sender sees them when dispatching, the signer sees them on the public
- * signing page (PR-3), and an administrator sees them as checkboxes at
- * Settings → Signatures. All three render from the SAME catalogue
+ * signing page (PR-3), and staff see them when signing in the app. All three
+ * render from the SAME catalogue
  * (`signature_preset`, seeded in migration 10741), which is the point: a tenant
  * that renames a card renames it everywhere, and a card that has not shipped
  * cannot appear in one surface and not another.
@@ -58,7 +58,7 @@ export type SignatureMenu = {
   cards: PresetCard[];
   default: string;
   blocked: BlockedCard[];
-  ceiling?: { signable: boolean; allowsQes: boolean; allowsWet: boolean };
+  ceiling?: { signable: boolean; allowsWet: boolean };
 };
 
 export function SignatureCard({

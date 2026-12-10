@@ -6,7 +6,9 @@
  * set or change your marks, each change needs a fresh proof (passkey, password
  * or an emailed code), and every change is emailed to you. Holders of the
  * signature settings permission also see Company Seals: one seal per company,
- * and who may apply it.
+ * and who may apply it, and Seal Rules: which documents must carry the seal
+ * and which ticks start ticked (moved here from the Document Signatures
+ * settings page, which went with Certified Signing in SET-02, 10/12/2026).
  *
  * "That Wasn't Me" is on each row of the history: it revokes the signature at
  * once, signs you out everywhere and makes you set a new password.
@@ -367,6 +369,92 @@ function CompanySeals({ userId, confirmSign }: { userId: string; confirmSign: Re
   );
 }
 
+/**
+ * The document types a seal rule can be set for: the signable types a person
+ * applies My Signature to. PROPOSAL is left out, as it was on the settings
+ * page this came from: nothing produces a new one.
+ */
+const SEAL_RULE_TYPES = [
+  "FINAL_INVOICE",
+  "PROFORMA_ADVANCE",
+  "QUOTATION",
+  "PURCHASE_ORDER",
+  "DELIVERY_NOTE",
+  "TRANSIT_ORDER",
+  "EMPLOYMENT_CONTRACT",
+  "PAYSLIP",
+];
+
+/**
+ * Seal Rules, per document type (14800): which of the two ticks on Apply My
+ * Signature start ticked, and which types REQUIRE the company seal. A required
+ * seal is applied whatever was ticked; a signer who has not been given it is
+ * told so before anything is signed. A type with no rule has both ticks
+ * optional and unticked.
+ */
+function SealRules() {
+  const qc = useQueryClient();
+  const toast = useToast();
+  const rules = useQuery({ queryKey: ["my-signature", "seal-rules"], queryFn: api.getSealRules });
+  const [busy, setBusy] = React.useState(false);
+
+  async function set(docType: string, key: keyof api.SealRule, on: boolean) {
+    const current = rules.data || {};
+    const next = { ...current, [docType]: { ...(current[docType] || {}), [key]: on } };
+    setBusy(true);
+    try {
+      await api.setSealRules(next);
+      qc.setQueryData(["my-signature", "seal-rules"], next);
+    } catch (e) {
+      toast.error(message(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <SettingsCard
+      title={tr("Seal Rules")}
+      desc={tr("For each kind of document: whether it must carry the company seal, and which marks start ticked when someone signs it.")}
+    >
+      {rules.isLoading ? (
+        <LoadingRow />
+      ) : rules.error ? (
+        <Callout tone="bad">{message(rules.error)}</Callout>
+      ) : (
+        <div className="flex flex-col divide-y">
+          {SEAL_RULE_TYPES.map((t) => {
+            const row = (rules.data || {})[t] || {};
+            return (
+              <fieldset key={t} className="grid gap-2 py-2 sm:grid-cols-[12rem_repeat(3,minmax(0,1fr))] sm:items-center">
+                <legend className="text-sm font-medium sm:float-left sm:w-48">{docTypeLabel(t)}</legend>
+                <Checkbox
+                  label={tr("Requires Company Seal")}
+                  checked={row.require_seal === true}
+                  disabled={busy}
+                  onCheckedChange={(v) => void set(t, "require_seal", v)}
+                />
+                <Checkbox
+                  label={tr("Name Stamp Ticked")}
+                  checked={row.name_stamp === true}
+                  disabled={busy}
+                  onCheckedChange={(v) => void set(t, "name_stamp", v)}
+                />
+                <Checkbox
+                  label={tr("Company Seal Ticked")}
+                  checked={row.company_seal === true || row.require_seal === true}
+                  disabled={busy || row.require_seal === true}
+                  onCheckedChange={(v) => void set(t, "company_seal", v)}
+                />
+              </fieldset>
+            );
+          })}
+        </div>
+      )}
+    </SettingsCard>
+  );
+}
+
 function History() {
   const { logout } = useAuth();
   const toast = useToast();
@@ -521,6 +609,7 @@ export function MySignaturePage() {
             </SettingsCard>
           )}
           {mine.data.can_manage_seals && <CompanySeals userId={userId} confirmSign={confirmSign} />}
+          {mine.data.can_manage_seals && <SealRules />}
           <History />
         </div>
       )}

@@ -322,22 +322,14 @@ describe("funnel level 3 — the sender gets two booleans, not a menu", () => {
       .toEqual(["STAMP"]);
   });
 
-  test("`requireCertified` collapses the menu to CERTIFIED alone", async () => {
-    jest.spyOn(presets, "resolveMenu").mockResolvedValue({
-      cards: [{ preset_code: "STAMP" }, { preset_code: "CERTIFIED" }], blocked: [], default: "STAMP",
-    });
-    expect(await service.resolveAllowedPresets({}, { docType: "FINAL_INVOICE", requireCertified: true }))
-      .toEqual(["CERTIFIED"]);
-  });
-
-  test("requiring certification where it is unavailable fails at CREATE, not at signing", async () => {
+  test("a sender who allows no paper on a paper-only menu is told at CREATE, not at signing", async () => {
     // The sender finds out; the counterparty does not open a page with no
     // options on it.
     jest.spyOn(presets, "resolveMenu").mockResolvedValue({
-      cards: [{ preset_code: "STAMP" }], blocked: [{ preset_code: "CERTIFIED", reason: "FEATURE_OFF" }], default: "STAMP",
+      cards: [{ preset_code: "PRINT_SIGN" }], blocked: [], default: "PRINT_SIGN",
     });
-    expect(await codeOf(service.resolveAllowedPresets({}, { docType: "DELIVERY_NOTE", requireCertified: true })))
-      .toBe("CERTIFIED_NOT_AVAILABLE");
+    expect(await codeOf(service.resolveAllowedPresets({}, { docType: "DELIVERY_NOTE", allowPaper: false })))
+      .toBe("EMPTY_SIGNATURE_MENU");
   });
 });
 

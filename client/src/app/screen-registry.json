@@ -1741,7 +1741,7 @@
       "route": "/workspace/my-signature",
       "area": "home",
       "module_key": null,
-      "purpose": "Your own signature and name stamp, the company seals you may apply, and every signature you made with its IP address and device. Report one that was not you. Self-service; administrators of signature settings also manage each company's seal here.",
+      "purpose": "Your own signature and name stamp, the company seals you may apply, and every signature you made with its IP address and device. Report one that was not you. Self-service; administrators of signature settings also manage each company's seal here, and which documents must carry it (seal rules).",
       "actions": [
         "my_signing_history"
       ],
@@ -1788,8 +1788,6 @@
         "list_signatures",
         "signature_menu",
         "sign_document",
-        "qes_quote",
-        "qes_usage",
         "list_signature_requests",
         "get_signature_request",
         "create_signature_request",
@@ -2497,16 +2495,6 @@
       "actions": []
     },
     {
-      "id": "settings_signatures",
-      "title": "Signature Settings",
-      "title_fr": "Paramètres de signature",
-      "route": "/settings/signatures",
-      "area": "settings",
-      "module_key": "MOD-70",
-      "purpose": "How documents are signed: presets, decline reasons, signing windows.",
-      "actions": []
-    },
-    {
       "id": "settings_login",
       "title": "Login Page",
       "title_fr": "Page de connexion",
@@ -2973,6 +2961,11 @@
       "route": "/settings/pipeline-stages",
       "to": "/sales/leads",
       "why": "Stages are fixed since the lean revamp (D3); the board is on the Leads list."
+    },
+    {
+      "route": "/settings/signatures/*",
+      "to": "/workspace/my-signature",
+      "why": "Document Signatures left Settings with Certified Signing (Configure review SET-02, 10/12/2026); its seal rules moved to My Signature. The query string is kept."
     },
     {
       "route": "/my-signature",

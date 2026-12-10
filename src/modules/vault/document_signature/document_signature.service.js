@@ -47,12 +47,11 @@ const METHOD_WORDS = {
   // paper no longer names the method, so the verification page MUST.
   AES_PASSWORD: { fr: "Vérifié par mot de passe", en: "Verified by password" },
   AES_PASSWORD_WINDOW: { fr: "Vérifié par mot de passe, dans une fenêtre de signature de 5 minutes", en: "Verified by password, within a 5-minute signing window" },
-  QES:     { fr: "Certifié par un tiers de confiance",    en: "Certified by a trust provider" },
   WET:     { fr: "Signé à la main et rapproché",          en: "Signed by hand and reconciled" },
 };
 /** Every assurance a row may carry (migration 14210 moved this out of a CHECK). */
 const ASSURANCE_LEVELS = new Set([
-  "SES", "AES_PASSWORD", "AES_PASSWORD_WINDOW", "AES_OTP", "AES_PASSKEY", "AES_PASSKEY_WINDOW", "AES_OTP_WINDOW", "QES", "WET",
+  "SES", "AES_PASSWORD", "AES_PASSWORD_WINDOW", "AES_OTP", "AES_PASSKEY", "AES_PASSKEY_WINDOW", "AES_OTP_WINDOW", "WET",
 ]);
 /** Levels a proof hands over as is (14345, 14800): a passkey, a password, or a window one opened. */
 const PROOF_LEVELS = new Set(["AES_PASSKEY", "AES_PASSKEY_WINDOW", "AES_OTP_WINDOW", "AES_PASSWORD", "AES_PASSWORD_WINDOW"]);
@@ -64,7 +63,7 @@ const PROOF_LEVELS = new Set(["AES_PASSKEY", "AES_PASSKEY_WINDOW", "AES_OTP_WIND
  */
 const ASSURANCE_RANK = Object.freeze({
   SES: 1, AES_PASSWORD: 1.5, AES_PASSWORD_WINDOW: 1.5,
-  AES_OTP: 2, AES_OTP_WINDOW: 2, AES_PASSKEY: 2, AES_PASSKEY_WINDOW: 2, WET: 2, QES: 3,
+  AES_OTP: 2, AES_OTP_WINDOW: 2, AES_PASSKEY: 2, AES_PASSKEY_WINDOW: 2, WET: 2,
 });
 const methodWords = (level, lang) => (METHOD_WORDS[level] || METHOD_WORDS.SES)[lang === "en" ? "en" : "fr"];
 
@@ -260,9 +259,6 @@ async function get(client, id, { language = "fr", full = false } = {}) {
   if (status === "AMENDED") await onAmendmentDetected(client, sig, liveDoc);
   return present(sig, status, { language, full, reasonWords: await reasonWordsMap(client, language) });
 }
-
-/** The full card catalogue, for the settings screen. */
-const presetCatalogue = (client) => presets.catalogue(client, { activeOnly: false });
 
 /** The controlled signing-reason vocabulary (§3.12). Never free text. */
 const reasons = (client) => presets.reasons(client);
@@ -496,7 +492,7 @@ async function signInternal(client, opts) {
 
 /**
  * The two ticks' defaults for one document type, and whether it REQUIRES the
- * company seal (Settings › Signatures, `signature_policy.stamp_defaults`).
+ * company seal (My Signature › Seal Rules, `signature_policy.stamp_defaults`).
  * Anywhere a type is not listed, both ticks are optional and start unticked.
  */
 async function stampDefaults(client, docType) {
@@ -846,7 +842,6 @@ module.exports = {
   listByRef, get, menu, reasons, signInternal, revoke, supersedeAll, setArtifact, stats,
   disown, historyFor, stampDefaults, resolveMarks, disownWords, ASSURANCE_LEVELS, ASSURANCE_RANK, DISOWN_REASON,
   scans, pruneScans, portalUrl,
-  presets: presetCatalogue,
   // Exported for the public portal, which detects the same amendment from the
   // other side of the wall and must raise the same flag. One detector, two
   // entry points — two would drift.
