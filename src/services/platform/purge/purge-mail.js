@@ -20,6 +20,13 @@
 const alertMail = require("../alert-mail");
 const { dmy } = require("./plan");
 
+/** A removed person's categories (PRG-03), singular and plural. */
+const CATEGORY_WORDS = {
+  files: ["open operation file", "open operation files"], tasks: ["open task", "open tasks"],
+  clients: ["client, supplier or lead", "clients, suppliers and leads"], approvals: ["pending approval", "pending approvals"],
+  mailbox: ["mailbox item", "mailbox items"], documents: ["document", "documents"],
+};
+
 const TABLE_WORDS = {
   dossier: "operation files", costing: "costings", quotation: "quotations", invoice: "invoices and credit notes",
   journal_entry: "journal entries", journal_line: "journal lines", document_vault: "files",
@@ -30,7 +37,8 @@ function countsText(counts) {
   const named = [];
   let other = 0;
   for (const [table, n] of Object.entries(counts || {})) {
-    if (TABLE_WORDS[table]) named.push(`${n} ${n === 1 ? TABLE_WORDS[table].replace(/s$/, "").replace(/ and credit note$/, "") : TABLE_WORDS[table]}`);
+    if (CATEGORY_WORDS[table]) named.push(`${n} ${CATEGORY_WORDS[table][n === 1 ? 0 : 1]}`);
+    else if (TABLE_WORDS[table]) named.push(`${n} ${n === 1 ? TABLE_WORDS[table].replace(/s$/, "").replace(/ and credit note$/, "") : TABLE_WORDS[table]}`);
     else other += n;
   }
   if (other) named.push(`${other} more record${other === 1 ? "" : "s"}`);
@@ -44,7 +52,16 @@ function nodeItems(plan, limit = 12) {
   return items;
 }
 
+/** What happens to each category of a removed person's work. */
+function personItems(plan) {
+  const items = (plan.categories || []).filter((cat) => cat.count).map((cat) => `${cat.label} (${cat.count}): ${cat.outcome}`);
+  items.push("Their sign-in is closed, their access to every mailbox ends, and their employee record is marked Terminated.");
+  items.push("Their name stays on everything they already did.");
+  return items;
+}
+
 function approvalRequest({ request, tenant, plan, link, consoleUrl }) {
+  if (plan.kind === "person") return personApprovalRequest({ request, tenant, plan, link, consoleUrl });
   const facts = [
     ["Organisation", tenant.display_name || tenant.slug],
     ["Reference", request.ref],
@@ -78,6 +95,31 @@ function approvalRequest({ request, tenant, plan, link, consoleUrl }) {
   });
 }
 
+function personApprovalRequest({ request, tenant, plan, link, consoleUrl }) {
+  const name = plan.person.full_name;
+  return alertMail.render({
+    tone: "urgent",
+    label: "Your Approval",
+    title: `Praxis LS asks to remove ${name} from your live data`,
+    lead: [
+      `${request.requested_by_name} at Praxis LS has prepared the removal of ${name} (${plan.person.email}), with the handover below.`,
+      "Nothing happens unless you approve. Praxis keeps a sealed record of every change.",
+    ],
+    facts: [
+      ["Organisation", tenant.display_name || tenant.slug],
+      ["Reference", request.ref],
+      ["Asked by", `${request.requested_by_name}, Praxis LS`],
+      ["Reason", request.reason],
+      ["Link valid until", `${dmy(request.approval_expires_at)} ${new Date(request.approval_expires_at).toISOString().slice(11, 16)} UTC`],
+    ],
+    sections: [{ title: "What Would Happen", items: personItems(plan) }],
+    action: { label: "Review and Approve", url: link },
+    consoleUrl,
+    event: "purge.approval_requested",
+    reason: "You get this because you are the CEO on file for this organisation in Praxis LS. If you did not ask for this, do not approve it, and reply to this email.",
+  });
+}
+
 function code({ request, tenant, user, code: digits, minutes, consoleUrl }) {
   return alertMail.render({
     tone: "notice",
@@ -101,15 +143,20 @@ function code({ request, tenant, user, code: digits, minutes, consoleUrl }) {
 function receipt({ request, tenant, result, quarantineUntil, consoleUrl }) {
   const freed = result.numbers.filter((n) => n.outcome === "freed").map((n) => `${n.number} freed: the next document reuses it.`);
   const gaps = result.numbers.filter((n) => n.outcome === "gap").map((n) => `${n.number} not reused: the gap is recorded.`);
-  const sections = [{ title: "What Was Deleted", items: [countsText(result.counts)] }];
+  const person = request.kind === "person";
+  const sections = [person
+    ? { title: "What Happened", items: personItems(request.plan || {}) }
+    : { title: "What Was Deleted", items: [countsText(result.counts)] }];
   if (result.journal.length) sections.push({ title: "Accounting", items: [`${result.journal.length} journal ${result.journal.length === 1 ? "entry" : "entries"} removed.`] });
   if (freed.length || gaps.length) sections.push({ title: "Numbers", items: [...freed, ...gaps] });
   return alertMail.render({
     tone: "clear",
-    label: "Deleted",
-    title: `${request.root_label} was deleted`,
+    label: person ? "Removed" : "Deleted",
+    title: person ? `${request.root_label.replace(/^Person /, "")} was removed` : `${request.root_label} was deleted`,
     lead: [
-      `On your approval, Praxis LS deleted ${request.root_label} and everything it held from your live data.`,
+      person
+        ? `On your approval, Praxis LS removed ${request.root_label.replace(/^Person /, "")} from your live data, with the handover you approved.`
+        : `On your approval, Praxis LS deleted ${request.root_label} and everything it held from your live data.`,
       quarantineUntil
         ? `Its files are kept, sealed, until ${dmy(quarantineUntil)}, then destroyed. The record of what was removed is kept for good.`
         : "The record of what was removed is kept for good.",

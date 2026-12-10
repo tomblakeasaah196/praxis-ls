@@ -40,6 +40,7 @@ const registry = require("../../tenant/registry.service");
 const storage = require("../../storage.service");
 const planner = require("./plan");
 const executor = require("./execute");
+const person = require("./person");
 const mail = require("./purge-mail");
 const { TYPES } = require("./types");
 
@@ -93,10 +94,27 @@ async function withLive(meta, fn) {
 /* ── 1. find and preview ─────────────────────────────────────────────────── */
 
 function types() {
-  return Object.entries(TYPES).map(([key, t]) => ({ key, label: t.label }));
+  return [
+    ...Object.entries(TYPES).map(([key, t]) => ({ key, label: t.label, kind: "record" })),
+    { key: "person", label: "Person", kind: "person", categories: person.CATEGORIES },
+  ];
+}
+
+/** The plan for a selection: a record's impact tree, or a person's handover (PRG-03). */
+function planFor(c, sel) {
+  if (sel.type === "person") return person.build(c, { id: sel.id, handover: sel.handover || {} });
+  return planner.build(c, { type: sel.type, id: sel.id, exclude: sel.exclude || [], include: sel.include || [] });
+}
+
+function runnerFor(plan) {
+  return plan.kind === "person" ? person.run : executor.run;
 }
 
 async function search(slug, { type, q, from, to }) {
+  if (type === "person") {
+    const { meta } = await tenantOf(slug);
+    return withLive(meta, (c) => person.search(c, { text: q || null }));
+  }
   const t = TYPES[type];
   if (!t) throw new AppError("PURGE_BAD_TYPE", `Unknown record type: ${type}`, 422);
   const { meta } = await tenantOf(slug);
@@ -107,9 +125,9 @@ async function search(slug, { type, q, from, to }) {
 async function preview(slug, selection) {
   const { meta } = await tenantOf(slug);
   return withLive(meta, async (c) => {
-    const plan = await planner.build(c, selection);
+    const plan = await planFor(c, selection);
     plan.dry_run = await dryRun(c, plan);
-    return plan;
+    return plan.kind === "person" ? { ...plan, colleagues: await person.colleagues(c, selection.id) } : plan;
   });
 }
 
@@ -117,7 +135,7 @@ async function dryRun(c, plan) {
   if (plan.blockers.length) return { ok: false, skipped: true };
   await c.query("SAVEPOINT purge_dry_run");
   try {
-    const out = await executor.run(c, plan, {
+    const out = await runnerFor(plan)(c, plan, {
       purge_id: crypto.randomUUID(), ref: "DRY-RUN", reason: "dry run",
       actor: { name: "dry run", email: "dry-run@praxisls.invalid" }, approval: {},
     }, { dryRun: true });
@@ -178,14 +196,14 @@ function approvalLink(token) {
   return `${consoleUrl()}/#/purge/approve/${token}`;
 }
 
-async function createRequest(actorId, { slug, type, id, exclude = [], include = [], reason }, ip) {
+async function createRequest(actorId, { slug, type, id, exclude = [], include = [], handover = {}, reason }, ip) {
   if (!reason || String(reason).trim().length < 10) {
     throw new AppError("PURGE_REASON_REQUIRED", "Write the reason in a full sentence (at least 10 characters).", 422);
   }
   const actor = await platformUser(actorId);
   const { meta, tenant } = await tenantOf(slug);
   const { plan, ceo } = await withLive(meta, async (c) => {
-    const p = await planner.build(c, { type, id, exclude, include });
+    const p = await planFor(c, { type, id, exclude, include, handover });
     p.dry_run = await dryRun(c, p);
     return { plan: p, ceo: await ceoOf(c) };
   });
@@ -202,15 +220,16 @@ async function createRequest(actorId, { slug, type, id, exclude = [], include = 
     `INSERT INTO platform.purge_request
        (ref, tenant_id, root_type, root_id, root_label, selection, plan, plan_hash, reason,
         requested_by, requested_by_name, requested_by_email, ceo_user_id, ceo_name, ceo_email,
-        approval_token_hash, approval_expires_at)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17)
+        approval_token_hash, approval_expires_at, kind)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18)
      RETURNING *`,
     [
       newRef(), tenant.tenant_id, type, id, executor.rootLabel(plan),
-      JSON.stringify({ exclude, include }), JSON.stringify(plan), plan.hash, String(reason).trim(),
+      JSON.stringify({ exclude, include, handover: plan.handover || undefined }), JSON.stringify(plan), plan.hash, String(reason).trim(),
       actor.platform_user_id, actor.full_name || actor.email, actor.email,
       ceo ? ceo.user_id : null, ceo ? ceo.full_name : null, ceo ? ceo.email : null,
       ceo && ceo.email ? sha256(token) : null, ceo && ceo.email ? expires.toISOString() : null,
+      plan.kind === "person" ? "person" : "record",
     ],
   );
   const request = rows[0];
@@ -226,7 +245,7 @@ async function sendApproval(request, tenant, plan, token) {
   const { html, text } = mail.approvalRequest({ request, tenant, plan, link: approvalLink(token), consoleUrl: consoleUrl() });
   const out = await require("../platform-mail.service").send({
     to: request.ceo_email,
-    subject: `Approval needed: delete ${request.root_label} (${request.ref})`,
+    subject: `Approval needed: ${request.kind === "person" ? "remove" : "delete"} ${request.root_label} (${request.ref})`,
     text, html,
   });
   if (out.ok) {
@@ -293,7 +312,9 @@ async function approvalView(token) {
     expires_at: r.approval_expires_at,
     counts: plan.counts || {},
     summary: mail.countsText(plan.counts),
+    kind: r.kind,
     documents: (plan.nodes || []).filter((n) => ["root", "child", "related"].includes(n.via)).map((n) => ({ what: n.what, number: n.number, status: n.status })),
+    categories: (plan.categories || []).map((cat) => ({ label: cat.label, count: cat.count, outcome: cat.outcome })),
     journal_entries: (plan.journal || []).length,
     numbers: (plan.numbers || []).map((n) => ({ number: n.number, outcome: n.outcome })),
     warnings: (plan.warnings || []).map((w) => w.message),
@@ -448,11 +469,11 @@ async function run(actorId, purgeId, { password, code, acknowledge_sent: ackSent
   try {
     result = await withLive(meta, async (c) => {
       const selection = r.selection || {};
-      const plan = await planner.build(c, { type: r.root_type, id: r.root_id, exclude: selection.exclude || [], include: selection.include || [] });
+      const plan = await planFor(c, { type: r.root_type, id: r.root_id, exclude: selection.exclude || [], include: selection.include || [], handover: selection.handover || {} });
       if (plan.hash !== r.plan_hash) {
         throw new AppError("PURGE_PLAN_CHANGED", "The records changed since the CEO approved this purge. Cancel it and ask again, so the CEO approves what would really be deleted.", 409);
       }
-      const out = await executor.run(c, plan, { purge_id: r.purge_id, ref: r.ref, kind: r.kind, reason: r.reason, actor, approval });
+      const out = await runnerFor(plan)(c, plan, { purge_id: r.purge_id, ref: r.ref, kind: r.kind, reason: r.reason, actor, approval });
       return { commit: true, value: out };
     });
   } catch (err) {
@@ -467,11 +488,13 @@ async function run(actorId, purgeId, { password, code, acknowledge_sent: ackSent
   }
 
   // Committed. Everything below is after the fact and must not undo it.
+  if (result.sessions) await forgetPerson(tenant.slug, r.root_id, result.sessions);
   const quarantine = await quarantineFiles(tenant.slug, r.purge_id, result.files);
   const until = quarantine.moved.length ? new Date(Date.now() + QUARANTINE_DAYS * 86400000).toISOString() : null;
   const summary = {
     counts: result.counts, total: result.total, numbers: result.numbers, journal: result.journal,
     unlinked: result.unlinked, files: quarantine.files, snapshot_sha256: result.snapshot_sha256,
+    outcome: result.outcome || undefined, account: result.account || undefined,
     actor_name: actor.name, mirrored: false,
   };
   await platformDb.query(
@@ -523,8 +546,27 @@ async function sendReceipt(r, tenant, result, until) {
     `SELECT email FROM platform.platform_user WHERE role = 'PLATFORM_ROOT_ADMIN' AND is_active`,
   );
   const to = [r.ceo_email, ...roots.map((x) => x.email)].filter(Boolean);
-  const out = await require("../platform-mail.service").send({ to: [...new Set(to)], subject: `Deleted: ${r.root_label} (${r.ref})`, text, html });
+  const out = await require("../platform-mail.service").send({ to: [...new Set(to)], subject: `${r.kind === "person" ? "Removed" : "Deleted"}: ${r.root_label} (${r.ref})`, text, html });
   if (!out.ok) logger.warn({ ref: r.ref, reason: out.reason }, "[purge] receipt not sent");
+}
+
+/**
+ * A removed person's cached identity and session index live in Redis, keyed by
+ * tenant. Dropped after the commit, best effort: the sessions are already dead
+ * in the database, so the cache only shortens how long a stale entry lasts.
+ */
+async function forgetPerson(slug, userId, sessionIds) {
+  try {
+    const requestContext = require("../../../config/request-context");
+    const identityCache = require("../../../shared/cache/identity-cache");
+    const sessionStore = require("../../../shared/cache/session-store");
+    await requestContext.run({ tenant: slug }, async () => {
+      await identityCache.invalidateUser(userId);
+      await Promise.allSettled(sessionIds.map((sid) => sessionStore.removeSession(sid, userId)));
+    });
+  } catch (err) {
+    logger.warn({ err, userId }, "[purge] cached sign-in of a removed person not cleared; it expires by itself");
+  }
 }
 
 /* ── files: 30 days in quarantine, then destroyed ──────────────────────────── */

@@ -171,6 +171,8 @@ One screen, Control > Approval Chains, named in plain words ("Cash request", "Pa
 
 ### 3.5 Purge console (platform console, LIVE only)
 
+Built in PRs #819 (engine) and the console PR that followed; how it works as built, and the decisions of 10/12/2026 that refined the steps below (a 6-digit code emailed to the admin instead of a stored PIN, the CEO's approval by a single-use emailed link or an attached signed request, files kept 30 days, payments always refuse), are in **`doc/PURGE_CONSOLE.md`**.
+
 1. Pick a tenant, a record type and search (number, name, date range).
 2. The console shows the **impact tree**: the record, every child record, every file, every journal line, and every number it holds. Posted items are marked.
 3. For a person, a **handover** step: per category (open files, tasks, clients and leads, pending approvals, mailbox access, documents), tick to hand over and pick a colleague; unticked items go with the person. History keeps the original name.
