@@ -318,19 +318,8 @@ export function Seg<T extends string>({
   );
 }
 
-export function Switch({ checked, onChange, label, disabled }: { checked: boolean; onChange: (v: boolean) => void; label: string; disabled?: boolean }) {
-  return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={checked}
-      aria-label={label}
-      disabled={disabled}
-      className="pt-switch disabled:opacity-50"
-      onClick={() => onChange(!checked)}
-    />
-  );
-}
+/** The one switch lives in `components/ui/switch.tsx`; portal screens keep importing it from here. */
+export { Switch } from "@/components/ui/switch";
 
 export function initialsOf(name: string | null | undefined, email?: string | null): string {
   const src = (name || "").trim() || (email || "").split("@")[0] || "";

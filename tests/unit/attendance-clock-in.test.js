@@ -510,3 +510,57 @@ describe("expectedMinutes", () => {
     expect(calendar.minutesBetween("22:00", "06:00")).toBe(480);
   });
 });
+
+describe("clockIn after the clock reminders work (TIM-03 and the live day)", () => {
+  const reconcile = require("../../src/modules/hr/attendance/attendance.reconcile");
+
+  it("works the morning after an automatic clock-out: the closed shift no longer blocks it", async () => {
+    // Yesterday's shift was closed by the system. It has a clock-out, so the
+    // open lookup finds nothing, and the one-shift-a-day rule looks only at the
+    // same local date. Before this, an unclosed shift answered ALREADY_CLOCKED_IN
+    // until a manager closed it.
+    repo.openForEmployee.mockResolvedValueOnce(null);
+    repo.lastForEmployee.mockResolvedValueOnce({
+      attendance_id: "att-yesterday",
+      clock_in_at: new Date("2026-12-10T07:03:00Z"),
+      clock_out_at: new Date("2026-12-10T16:41:00Z"),
+      auto_closed_at: new Date("2026-12-10T18:00:20Z"),
+    });
+    repo.create.mockImplementation(async (_c, data) => ({ attendance_id: "att-today", ...data }));
+    // Only the clock moves: timers, microtasks and the rest stay real.
+    jest.useFakeTimers({
+      now: new Date("2026-12-11T07:00:00Z"),
+      doNotFake: ["nextTick", "setImmediate", "clearImmediate", "setTimeout", "clearTimeout", "setInterval", "clearInterval", "queueMicrotask", "performance"],
+    });
+    try {
+      const out = await service.clockIn(client, { employeeId: "emp-1" });
+      expect(out.attendance_id).toBe("att-today");
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it("brings that person's day up to date at the punch, for that person only, without a ledger line", async () => {
+    repo.create.mockImplementation(async (_c, data) => ({ attendance_id: "att-live", ...data }));
+    await service.clockIn(client, { employeeId: "emp-1" });
+    expect(reconcile.reconcileDate).toHaveBeenCalledTimes(1);
+    expect(reconcile.reconcileDate.mock.calls[0][1]).toMatchObject({ employeeIds: ["emp-1"], quiet: true });
+  });
+
+  it("leaves a punch held for review to the review", async () => {
+    settings({ geofence: "block" });
+    repo.activeSitesForEntity.mockResolvedValueOnce([
+      { work_site_id: "site-1", latitude: 4.05, longitude: 9.76, radius_m: 100 },
+    ]);
+    repo.create.mockImplementation(async (_c, data) => ({ attendance_id: "att-held-2", ...data }));
+    await service.clockIn(client, { employeeId: "emp-1", latitude: 4.065, longitude: 9.76 });
+    expect(reconcile.reconcileDate).not.toHaveBeenCalled();
+  });
+
+  it("never fails the punch when the day cannot be refreshed", async () => {
+    repo.create.mockImplementation(async (_c, data) => ({ attendance_id: "att-ok", ...data }));
+    reconcile.reconcileDate.mockRejectedValueOnce(new Error("reconcile is down"));
+    const out = await service.clockIn(client, { employeeId: "emp-1" });
+    expect(out.attendance_id).toBe("att-ok");
+  });
+});

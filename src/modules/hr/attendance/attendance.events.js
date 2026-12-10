@@ -22,4 +22,9 @@ module.exports = {
   CLOCK_OUT_UNDONE: "attendance.clock_out_undone",
   // A manager removed a clock-out so the shift runs again.
   REOPENED: "attendance.reopened",
+  // 15120. The system closed an open shift about two hours after the person's
+  // end time, at their last recorded activity.
+  AUTO_CLOSED: "attendance.auto_closed",
+  // HR switched lateness and absence charges on or off.
+  CHARGES_CHANGED: "attendance.charges_changed",
 };

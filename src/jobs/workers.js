@@ -208,6 +208,12 @@ const PROCESSORS = [
   // each other, and the loser's auto-query would be raised twice.
   { name: "attendance-reconcile", concurrency: 1, handler: require("./handlers/attendance-reconcile") },
   { name: "attendance-reconcile-scheduler", concurrency: 1, handler: require("./handlers/attendance-reconcile-scheduler") },
+  // Clock reminders and the automatic clock-out (MOD-14, 15120). concurrency 1:
+  // two sweeps of one tenant in the same minute would race for the same
+  // reminder rows. The row is claimed before it is sent, so the loser stays
+  // quiet, but it would still read everything first.
+  { name: "attendance-reminder", concurrency: 1, handler: require("./handlers/attendance-reminder") },
+  { name: "attendance-reminder-scheduler", concurrency: 1, handler: require("./handlers/attendance-reminder-scheduler") },
   // Contract term + probation warnings (MOD-12, 0700). concurrency 1: two
   // passes over one tenant would each emit the warning before the other's
   // event landed to suppress it, and the point of the dedupe is that a manager
@@ -802,6 +808,21 @@ async function scheduleRecurring() {
       removeOnFail: 50,
     });
     logger.info({ pattern: attCron, tz: config.FX_SYNC_TZ || "UTC" }, "attendance reconcile scheduler registered");
+  }
+
+  // Clock reminders (MOD-14, 15120). Every 60s rather than a cron: "at your
+  // start time" is promised to a minute. The tick fans out per tenant (LIVE
+  // only, where the clock lives) and each sweep is silent almost always.
+  const clockReminderEvery = config.ATTENDANCE_REMINDER_EVERY_MS;
+  if (!clockReminderEvery) {
+    logger.info("clock reminder sweep disabled (ATTENDANCE_REMINDER_EVERY_MS=0)");
+  } else {
+    await enqueue("attendance-reminder-scheduler", "tick", {}, {
+      repeat: { every: clockReminderEvery },
+      removeOnComplete: true,
+      removeOnFail: 50,
+    });
+    logger.info({ every: clockReminderEvery }, "clock reminder scheduler registered");
   }
 
   // Contract term + probation warnings (MOD-12, 0700). 07:00 local — these are

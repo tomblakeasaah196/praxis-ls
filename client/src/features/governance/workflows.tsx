@@ -9,6 +9,7 @@ import { tr } from "@/lib/i18n";
 import * as React from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Switch } from "@/components/ui/switch";
 import { Modal, Field, Select } from "@/components/ui/modal";
 import { ErrorState } from "@/components/ui/states";
 import { PageHeader, DataList, type Column } from "@/components/data-list";
@@ -27,32 +28,6 @@ import {
 import { reportActionError } from "@/lib/action-error";
 import { RowActions } from "@/components/ui/row-actions";
 import { useCan } from "@/lib/route-access";
-
-function Toggle({
-  on,
-  busy,
-  disabled,
-  onClick,
-}: {
-  on: boolean;
-  busy?: boolean;
-  disabled?: boolean;
-  onClick: () => void;
-}) {
-  return (
-    <button
-      onClick={onClick}
-      disabled={busy || disabled}
-      role="switch"
-      aria-checked={on}
-      className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${on ? "bg-primary" : "bg-[rgb(var(--ink-3)/0.3)]"} ${busy ? "opacity-60" : ""}`}
-    >
-      <span
-        className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${on ? "translate-x-6" : "translate-x-1"}`}
-      />
-    </button>
-  );
-}
 
 function band(s: wf.WorkflowStep): string {
   if (s.min_amount_xaf == null && s.max_amount_xaf == null) return "any amount";
@@ -522,11 +497,12 @@ export function WorkflowsPage() {
       key: "active",
       label: "Active",
       render: (w) => (
-        <Toggle
-          on={!!w.is_active}
+        <Switch
+          checked={!!w.is_active}
           busy={busy === w.workflow_id}
           disabled={!can("edit")}
-          onClick={() => toggleActive(w)}
+          onChange={() => void toggleActive(w)}
+          label={`${tr("Active")}: ${w.name}`}
         />
       ),
     },

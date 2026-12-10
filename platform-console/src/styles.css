@@ -329,6 +329,42 @@ code.tag { background: var(--canvas); border: 1px solid var(--line); padding: 1p
 .menu hr { border: none; border-top: 1px solid var(--line); margin: 4px 2px; }
 .menu .menu-label { font-size: 12px; font-weight: 600; color: var(--muted); padding: 8px 12px 4px; }
 
+/* ── Switch ──────────────────────────────────────────────────────────────────
+   The console's one on/off control (components/ui/switch.tsx). Track 44 x 24,
+   knob 16, off 4px in and on 24px in. The knob is a CHILD of the track, which is
+   the property a hand-rolled one lost. The `.menu button` rules above also match
+   a switch that lives in a menu (full width, 40px tall, a hover wash), so the
+   menu variants are restated here with equal or higher specificity and come
+   later in the file. */
+.switch, .menu button.switch {
+  position: relative; display: inline-flex; align-items: center; flex: none; gap: 0;
+  width: 44px; height: 24px; min-height: 0; padding: 0; border: none; border-radius: 999px;
+  cursor: pointer; text-align: left;
+}
+.switch, .menu button.switch, .menu button.switch:hover, .menu button.switch:focus-visible { background: var(--line-strong); }
+.switch[aria-checked="true"], .menu button.switch[aria-checked="true"],
+.menu button.switch[aria-checked="true"]:hover, .menu button.switch[aria-checked="true"]:focus-visible { background: var(--accent); }
+.switch:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 999px; }
+.switch:disabled { opacity: 0.5; cursor: not-allowed; }
+.switch[aria-busy="true"]:disabled { opacity: 0.6; cursor: progress; }
+.switch-knob {
+  display: block; width: 16px; height: 16px; border-radius: 50%; background: #fff;
+  box-shadow: 0 1px 2px rgba(20, 22, 27, 0.3); transform: translateX(4px); pointer-events: none;
+}
+.switch[aria-checked="true"] .switch-knob { transform: translateX(24px); }
+@media (prefers-reduced-motion: no-preference) {
+  .switch { transition: background-color var(--dur) ease; }
+  .switch-knob { transition: transform var(--dur) ease; }
+}
+/* A labelled row that carries a switch: the whole row is the click target. */
+.switch-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 40px;
+  padding: 0 12px; border-radius: 6px; color: var(--ink); font: 500 14px var(--sans); cursor: pointer;
+}
+.switch-row:hover { background: var(--canvas); }
+.switch-row.is-inert { cursor: default; }
+.switch-row.is-inert:hover { background: none; }
+
 /* ── Shell: desktop ──────────────────────────────────────────────────────── */
 .app { display: flex; height: 100%; min-height: 0; width: 100%; }
 .rail {

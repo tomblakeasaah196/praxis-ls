@@ -45,6 +45,10 @@ export default {
     "./index.html",
     "./src/**/*.{ts,tsx}",
     "!./src/features/portal/**",
+    // Only the portal draws the switch (through features/portal/ui/kit.tsx), and
+    // the portal's own config scans src/components/**, so its utilities already
+    // travel with the lazy chunk instead of every stranger's first paint.
+    "!./src/components/ui/switch.tsx",
   ],
   theme: {
     screens: {

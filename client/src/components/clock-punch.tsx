@@ -50,6 +50,7 @@ import { Dialog } from "@/components/ui/dialog";
 import { useToast } from "@/components/ui/toast";
 import { ClockIcon } from "@/components/ui/icons";
 import { ClockInDialog, type ClockInStep, type LocationAsk } from "@/components/clock-in-dialog";
+import { ClockDeepLink, ClockReminderWindow } from "@/components/clock-reminder";
 import i18n from "@/lib/i18n";
 import { hoursFmt, timerFmt } from "@/lib/clock-format";
 
@@ -159,6 +160,10 @@ export function ClockPunchProvider({ children }: { children: React.ReactNode }) 
           is hidden with CSS on a phone, not unmounted. */}
       <ClockInFlow clock={state} />
       <ClockOutDialog clock={state} />
+      {/* The reminder window and the tap on the push (TIM-01, TIM-02): both
+          step aside for the two dialogs above and answer to the same clock. */}
+      <ClockReminderWindow clock={state} />
+      <ClockDeepLink clock={state} />
     </ClockContext.Provider>
   );
 }
@@ -213,6 +218,8 @@ function useClockState(enabled: boolean) {
   const [linked, setLinked] = React.useState<boolean | null>(null);
   const [busy, setBusy] = React.useState(false);
   const [confirming, setConfirming] = React.useState(false);
+  /** What the server says is due of this person right now (the reminder window). */
+  const [reminder, setReminder] = React.useState<api.ClockReminder | null>(null);
   /**
    * Is this browser on the person's device register? From `/attendance/me`,
    * so the clock knows BEFORE the tap whether to ask for a name. Null when it
@@ -254,6 +261,7 @@ function useClockState(enabled: boolean) {
       setLinked(st.linked);
       setExpected(st.expected_minutes ?? null);
       setDeviceKnown(st.device ? st.device.known : null);
+      setReminder(st.reminder ?? null);
       const q = st.linked ? queuedPunch() : null;
       if (q) {
         setPunch(q.state === "in" ? q.row : null);
@@ -288,7 +296,8 @@ function useClockState(enabled: boolean) {
     void refresh();
     // A queued punch going out (or being refused) changes what the clock shows,
     // and so does midnight: a periodic re-read is what unlocks tomorrow.
-    const id = setInterval(() => void refresh(), 5 * 60_000);
+    // A minute, not five: the reminder window is promised to the minute.
+    const id = setInterval(() => void refresh(), 60_000);
     const onVisible = () => {
       if (document.visibilityState === "visible") void refresh();
     };
@@ -622,9 +631,20 @@ function useClockState(enabled: boolean) {
     }
   }
 
+  /** "Still Working": hide the window for 30 minutes or an hour, then ask again. */
+  async function snooze(minutes: 30 | 60) {
+    await api.snoozeClockReminder(minutes);
+    setReminder(null);
+    await refresh();
+  }
+
   return {
     phase,
     busy,
+    reminder,
+    snooze,
+    /** The clock-in dialog is open: location, device name or a failure. */
+    clockInOpen: step !== null,
     /** The open shift (phase `on`) or today's finished one (phase `done`). */
     shift: phase === "on" ? punch : phase === "done" ? done : null,
     expectedMinutes: expected,
