@@ -1946,12 +1946,12 @@ function EmployeeDetail({
                 the login they already have. Only the employee id travels in
                 the URL; the target screen reads the record itself, so the form
                 cannot be pre-filled with whatever a hand-edited link says.  */}
-            {account.data && canOpen("/governance/users") &&
+            {account.data && canOpen("/control/users") &&
               (account.data.provisioned ? (
                 <Button
                   size="sm"
                   variant="outline"
-                  onClick={() => navigate("/governance/users")}
+                  onClick={() => navigate("/control/users")}
                 >
                   Open their account
                 </Button>
@@ -1971,7 +1971,7 @@ function EmployeeDetail({
                       : undefined
                   }
                   onClick={() =>
-                    navigate(`/governance/users?provision=${eid}`)
+                    navigate(`/control/users?provision=${eid}`)
                   }
                 >
                   {inSandbox ? "Provision account (live only)" : "Provision account"}
@@ -2545,8 +2545,8 @@ export function EmployeesPage() {
             // person's details filled in. The navigation belongs here, not in
             // the wizard: it leaves the HR area, and the screen that owns the
             // route is the one that should decide to leave it.
-            if (provision && canOpen("/governance/users"))
-              navigate(`/governance/users?provision=${e.employee_id}`);
+            if (provision && canOpen("/control/users"))
+              navigate(`/control/users?provision=${e.employee_id}`);
           }}
         />
       )}

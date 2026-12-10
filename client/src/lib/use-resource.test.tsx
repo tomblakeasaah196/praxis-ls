@@ -470,3 +470,44 @@ describe("callerSite", () => {
     expect(callerSite("Error")).toBeNull();
   });
 });
+
+/* ──────────── DOC-08: a board that re-reads itself, without flicker ──────────── */
+
+function PollProbe({
+  fetcher,
+  poll,
+}: {
+  fetcher: () => Promise<{ v: string }>;
+  poll: number;
+}) {
+  const { data, loading } = useResource(fetcher, ["poll-probe"], { poll });
+  // Once something is on screen, a later render with no data or a loading
+  // state is the flicker a skeleton would show.
+  const shown = React.useRef(false);
+  const flickered = React.useRef(false);
+  if (shown.current && (!data || loading)) flickered.current = true;
+  if (data) shown.current = true;
+  return (
+    <div>
+      <span data-testid="poll-value">{data?.v ?? "none"}</span>
+      <span data-testid="poll-flicker">{String(flickered.current)}</span>
+    </div>
+  );
+}
+
+describe("useResource with poll", () => {
+  it("re-reads on its own and keeps the current data on screen while it does", async () => {
+    let n = 0;
+    const fetcher = () => Promise.resolve({ v: `read ${++n}` });
+    render(<PollProbe fetcher={fetcher} poll={40} />, { wrapper: wrapper() });
+    await waitFor(() =>
+      expect(screen.getByTestId("poll-value")).toHaveTextContent("read 1"),
+    );
+    // Nothing pressed: the next reads replace the data in place.
+    await waitFor(
+      () => expect(screen.getByTestId("poll-value")).toHaveTextContent("read 3"),
+      { timeout: 2000 },
+    );
+    expect(screen.getByTestId("poll-flicker")).toHaveTextContent("false");
+  });
+});

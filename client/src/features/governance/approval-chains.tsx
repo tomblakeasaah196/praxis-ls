@@ -281,7 +281,7 @@ export function ApprovalChainsPage() {
     <section className={pageShell.wide}>
       {confirmDialog}
       <PageHeader
-        eyebrow={<HubCrumb area="Governance & Security" to="/governance" />}
+        eyebrow={<HubCrumb area="Control" to="/control" />}
         title={tr("Approval Chains")}
         description={tr(
           "Every event that can wait for a decision, and who decides it, in order. A chain runs in LIVE and TEST alike: a change saved in LIVE is copied to TEST.",

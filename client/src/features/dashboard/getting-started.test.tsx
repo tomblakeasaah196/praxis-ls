@@ -80,7 +80,7 @@ describe("Getting started", () => {
       "/comms/setup",
       // The server still names the old Security address; the step links where
       // it moved, which is also the address its access is checked at.
-      "/governance/users",
+      "/control/users",
     ]);
     expect(within(links[0]).getAllByText("Done").length).toBeGreaterThan(0);
     expect(within(links[2]).getAllByText("To do").length).toBeGreaterThan(0);

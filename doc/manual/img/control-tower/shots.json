@@ -1,77 +1,77 @@
 {
   "ct-briefing": {
     "spec": "54b7b0ab076aed4a",
-    "source": "90f20e184008ef8c",
+    "source": "5e17eafeccaa64b6",
     "devices": [
       "desktop"
     ]
   },
   "ct-filters": {
     "spec": "99124034274bc823",
-    "source": "90f20e184008ef8c",
+    "source": "5e17eafeccaa64b6",
     "devices": [
       "desktop"
     ]
   },
   "ct-filters-phone": {
     "spec": "a7577193599fcdd3",
-    "source": "90f20e184008ef8c",
+    "source": "5e17eafeccaa64b6",
     "devices": [
       "phone"
     ]
   },
   "ct-itinerary": {
     "spec": "baca92a54ac76129",
-    "source": "90f20e184008ef8c",
+    "source": "5e17eafeccaa64b6",
     "devices": [
       "desktop"
     ]
   },
   "ct-kpi-band": {
     "spec": "0342afe3d565372b",
-    "source": "90f20e184008ef8c",
+    "source": "5e17eafeccaa64b6",
     "devices": [
       "desktop"
     ]
   },
   "ct-kpi-picker": {
     "spec": "8e7c0328d97763cd",
-    "source": "90f20e184008ef8c",
+    "source": "5e17eafeccaa64b6",
     "devices": [
       "desktop"
     ]
   },
   "ct-map": {
     "spec": "fbd86334a266cc09",
-    "source": "90f20e184008ef8c",
+    "source": "5e17eafeccaa64b6",
     "devices": [
       "desktop"
     ]
   },
   "ct-meeting": {
     "spec": "24ac3c59d68df946",
-    "source": "90f20e184008ef8c",
+    "source": "5e17eafeccaa64b6",
     "devices": [
       "desktop"
     ]
   },
   "ct-not-on-map": {
     "spec": "9a08b276dcdbec52",
-    "source": "90f20e184008ef8c",
+    "source": "5e17eafeccaa64b6",
     "devices": [
       "desktop"
     ]
   },
   "ct-overview": {
     "spec": "455e306f0df12fdc",
-    "source": "90f20e184008ef8c",
+    "source": "5e17eafeccaa64b6",
     "devices": [
       "desktop"
     ]
   },
   "ct-overview-phone": {
     "spec": "46f5013df0780873",
-    "source": "90f20e184008ef8c",
+    "source": "5e17eafeccaa64b6",
     "devices": [
       "phone"
     ]

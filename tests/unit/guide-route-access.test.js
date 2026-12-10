@@ -43,7 +43,9 @@ describe("moduleForPath (server twin)", () => {
   });
 
   it("does not let a route prefix-match a sibling that starts the same way", () => {
-    expect(moduleForPath("/my-appearance")).toBeNull();
+    // My Appearance is a My Workspace tab since SET-17 (10/12/2026).
+    expect(moduleForPath("/workspace/my-appearance")).toBeNull();
+    expect(moduleForPath("/my-appearance")).not.toBe("MOD-01");
   });
 
   it("says undefined for an unregistered path and null for an ungated one", () => {
@@ -66,7 +68,10 @@ describe("a hub landing page is gated by its sections (server twin)", () => {
   });
 
   it("leaves no area landing page ungated by accident", () => {
-    const wideOpen = model.areas.filter((a) => a.basePath && gating(a.basePath).length === 0).map((a) => a.basePath);
+    // An area naming its `family` (the Help Center) is open to everyone on purpose.
+    const wideOpen = model.areas
+      .filter((a) => a.basePath && !a.family && gating(a.basePath).length === 0)
+      .map((a) => a.basePath);
     expect(wideOpen).toEqual([]);
   });
 
@@ -93,8 +98,8 @@ describe("own account and record-granted pages (server twin)", () => {
     expect(canOpen(finance, "/notifications")).toBe(true);
   });
 
-  it("still refuses Governance & Security", () => {
-    for (const p of ["/governance/users", "/governance/roles", "/governance", "/governance/workflows", "/governance/approvals"]) {
+  it("still refuses Control", () => {
+    for (const p of ["/control/users", "/control/roles", "/control/approval-chains", "/control/approvals", "/control/audit"]) {
       expect(canOpen(finance, p)).toBe(false);
     }
   });

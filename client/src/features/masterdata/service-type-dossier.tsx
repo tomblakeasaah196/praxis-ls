@@ -1128,7 +1128,7 @@ function AutomationTab({ st }: { st: api.ServiceType }) {
         </p>
         <p className="mt-2">
           <AccessLink
-            to="/governance/roles"
+            to="/control/roles"
             className="text-primary-ink underline underline-offset-2 hover:opacity-80"
           >
             Open roles

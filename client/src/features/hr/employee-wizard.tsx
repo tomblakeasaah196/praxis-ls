@@ -1145,7 +1145,7 @@ export function EmployeeWizard({
   // Provisioning hands over to Security → Users. An HR officer whose role does
   // not include it used to be offered the checkbox, ticked by default, and was
   // then sent to "Security & Access is not part of your access" on saving.
-  const canProvision = useCanOpenRoute()("/governance/users");
+  const canProvision = useCanOpenRoute()("/control/users");
   // Identity is pinned to LIVE whatever the LIVE/TEST toggle says, so a sandbox
   // employee has nothing in the live schema to hang a login on.
   const inSandbox = tokenStore.getEnv() !== "live";

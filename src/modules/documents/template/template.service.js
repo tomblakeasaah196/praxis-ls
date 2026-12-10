@@ -503,7 +503,7 @@ async function records(client, docType) {
     }
     if (docType === "PAYSLIP") {
       const { rows } = await client.query(
-        "SELECT i.payroll_run_item_id AS id, COALESCE(e.full_name, LEFT(i.payroll_run_item_id::text, 8)) || ' — ' || r.period_code AS label " +
+        "SELECT i.payroll_run_item_id AS id, COALESCE(e.full_name, LEFT(i.payroll_run_item_id::text, 8)) || ' · ' || r.period_code AS label " +
           "FROM payroll_run_item i JOIN payroll_run r ON r.payroll_run_id = i.payroll_run_id LEFT JOIN employee e ON e.employee_id = i.employee_id " +
           "ORDER BY r.period_code DESC LIMIT 25",
       );
@@ -2105,8 +2105,13 @@ async function generate(client, { docType, entityId, recordId, actor, origin = n
   if (!store) return { buffer: await pdf.renderHtml(html), language: cfg.language };
   const out = await pdf.renderAndStore(client, { html, key, entityRef, docType, actor });
   await recordArtifact(client, signatures, out);
-  return out;
+  // The name to save it under (DOC-11: Settings › Document Templates downloads
+  // what it generated), the same one the composer attaches it as.
+  return { ...out, filename: pdfFileName(docType, data) };
 }
+
+/** `INV-2026-0042.pdf`; the document type for sample data with no number. */
+const pdfFileName = (docType, data) => `${String((data && data.number) || docType).replace(/[^\w.-]+/g, "-")}.pdf`;
 
 /**
  * Write the rendered artifact back onto every signature the document carries.
@@ -2274,7 +2279,7 @@ async function composePrefill(client, { docType, recordId, entityId = null, acto
     record_id: recordId,
     language: cfg.language,
     vault_id: artifact.doc_id,
-    filename: `${String(data.number || docType).replace(/[^\w.-]+/g, "-")}.pdf`,
+    filename: pdfFileName(docType, data),
     to,
     subject: copy.subject,
     body: copy.body,

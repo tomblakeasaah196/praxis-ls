@@ -476,7 +476,7 @@ export function UsersPage() {
    * ── THE DEEP LINK FROM AN EMPLOYEE RECORD ────────────────────────────────
    *
    * "Provision account" on somebody's HR dossier arrives here as
-   * `/governance/users?provision=<employee_id>`, and this resolves it: it asks
+   * `/control/users?provision=<employee_id>`, and this resolves it: it asks
    * the employees API who that is and opens the New-user dialog with their name,
    * email and employee link already filled in.
    *
@@ -684,7 +684,7 @@ export function UsersPage() {
   return (
     <section className={shell}>
       <PageHeader
-        eyebrow={<HubCrumb area="Governance & Security" to="/governance" />}
+        eyebrow={<HubCrumb area="Control" to="/control" />}
         title={tr("Users")}
         description="Tenant user accounts. Open a person to see and change everything they can do."
         action={

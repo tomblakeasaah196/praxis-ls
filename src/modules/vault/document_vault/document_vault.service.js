@@ -7,6 +7,7 @@ const crypto = require("crypto");
 const nodePath = require("path");
 const repo = require("./document_vault.repo");
 const library = require("./document_vault.library");
+const { TRASH_DAYS } = require("./document_vault.trash");
 const { EXT_BY_MIME, contentTypeForPath } = require("./document_vault.mime");
 const events = require("./document_vault.events");
 const { assertDocType, moduleKeyForDocType } = require("./document_vault.types");
@@ -23,6 +24,10 @@ const EXT = {
   "application/vnd.ms-excel": "xls",
   "application/vnd.openxmlformats-officedocument.wordprocessingml.document": "docx",
   "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": "xlsx",
+  // DOC-05: PowerPoint is previewed now, so it keeps its extension instead of
+  // being stored as `.bin`.
+  "application/vnd.openxmlformats-officedocument.presentationml.presentation": "pptx",
+  "application/vnd.ms-powerpoint": "ppt",
   // A client's voice note in the portal chat (14170). The chat sniffs these
   // itself; here they only choose the stored extension.
   "audio/webm": "webm", "audio/ogg": "ogg", "audio/mp4": "m4a", "audio/mpeg": "mp3", "audio/aac": "aac",
@@ -191,12 +196,35 @@ async function assertDocumentAccess(docClient, identityClient, docId, user, acti
   // (MOD-64 edit) for anything that is neither personal nor mail.
   const reach = await library.reachFor(identityClient, user, action);
   if (await repo.isReadable(docClient, reach, docId)) return doc;
+  throw denied(doc);
+}
 
-  throw new AppError(
-    "PERMISSION_DENIED",
-    `No permission to read this document (${doc.doc_type || "untyped"}: needs ${moduleKeyForDocType(doc.doc_type)})`,
-    403,
-  );
+const denied = (doc) => new AppError(
+  "PERMISSION_DENIED",
+  `No permission to read this document (${doc.doc_type || "untyped"}: needs ${moduleKeyForDocType(doc.doc_type)})`,
+  403,
+);
+
+/**
+ * The same rule as `assertDocumentAccess`, in two steps, for a caller that
+ * must not nest one pinned connection inside the other: `readerReach` on the
+ * identity schema first, then `assertDocumentReach` on the document's schema.
+ *
+ * `req.tenantDb` and `req.identityDb` share ONE connection and re-pin its
+ * search_path, so a nested pair hands both callbacks the same client, pointed
+ * at whichever schema was pinned last. Mail attaching a document from the TEST
+ * vault (DOC-12) reads the grants on LIVE, then the document on TEST, one
+ * after the other.
+ */
+const readerReach = (identityClient, user, action = "view") => library.reachFor(identityClient, user, action);
+
+async function assertDocumentReach(docClient, reach, docId, user) {
+  if (!user) throw new AppError("AUTH_REQUIRED", "Authentication required", 401);
+  const doc = await repo.get(docClient, docId);
+  if (!doc) return null;
+  if (user.is_ceo) return doc;
+  if (reach && (await repo.isReadable(docClient, reach, docId))) return doc;
+  throw denied(doc);
 }
 
 /** A library row as the screen reads it: a name a person recognises, its area, a file name to save it as. */
@@ -224,6 +252,10 @@ function shapeLibraryRow(row) {
     content_type: contentType,
     extension,
     record_url: library.recordUrl(row),
+    // In the Trash (DOC-15): whole days left before the daily purge deletes it.
+    trash_days_left: row.trashed_at
+      ? Math.max(0, TRASH_DAYS - Math.floor((Date.now() - new Date(row.trashed_at).getTime()) / 86400000))
+      : null,
     download_name: `${String(name).replace(/[^\p{L}\p{N} ._·-]+/gu, " ").replace(/\s+/g, " ").trim().slice(0, 120) || "Document"}.${extension}`,
   };
 }
@@ -319,6 +351,8 @@ async function createDocument(client, opts) {
   const {
     entityRef = null, docType = null, dataUrl, file = null, fileContext = null, folderRef = null,
     dossierId = null, docTypeRefId = null, clientId = null, originalName = null,
+    // A mail attachment filed under the supplier its sender belongs to (DOC-04).
+    supplierId = null,
     // Stricter rules for one caller, rather than tightened for all. An
     // operations file accepts what legacy accepted — 5 MB, PDF/PNG/JPG, content
     // sniffed — while the HR and finance paths keep the 25 MB and the wider
@@ -413,6 +447,7 @@ async function createDocument(client, opts) {
     // 0669: the typed filing. `doc_type` (text) stays populated from the
     // registry code so every existing reader keeps working.
     doc_type_ref_id: docTypeRefId, client_id: clientId,
+    ...(supplierId ? { supplier_id: supplierId } : {}),
     original_name: originalName,
     title, area, tags: tags || [], expires_on: expiresOn, replaces_doc_id: replacesDocId,
     ...(versionNo ? { version_no: versionNo } : {}),
@@ -440,4 +475,4 @@ async function archiveDocument(client, { id, actor = {} }) {
 }
 
 module.exports = { capture, fetchBytes, getByRef, get, list, listPaged, listLibrary, getLibraryRow, namedDocument, shapeLibraryRow, libraryTiles, versionsOf, newVersionOf,
-  recordAccess, activityPage, docActivity, assertDocumentAccess, createDocument, archiveDocument, resolveStatus, hasBytes };
+  recordAccess, activityPage, docActivity, assertDocumentAccess, readerReach, assertDocumentReach, createDocument, archiveDocument, resolveStatus, hasBytes };

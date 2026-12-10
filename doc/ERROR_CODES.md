@@ -21,11 +21,11 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `BAD_AMOUNT` | `INVALID_AMOUNT` | 16× |
 | `BAD_STATE` | `BAD_STATUS` | 37× |
 | `EMPLOYEE_NOT_FOUND` | `NOT_FOUND` | 3× |
-| `FORBIDDEN` | `PERMISSION_DENIED` | 8× |
+| `FORBIDDEN` | `PERMISSION_DENIED` | 9× |
 | `NOT_A_MEMBER` | `PERMISSION_DENIED` | 7× |
 | `NOT_YOURS` | `PERMISSION_DENIED` | 3× |
 
-## All codes (840)
+## All codes (846)
 
 | Code | Status | Raised | Alias of |
 |---|---|---|---|
@@ -67,7 +67,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `ALREADY_RECONCILED` | 409 | 1× | — |
 | `ALREADY_REPLACED` | 409 | 1× | — |
 | `ALREADY_REQUESTED` | 409 | 1× | — |
-| `ALREADY_RESTORED` | 409 | 1× | — |
+| `ALREADY_RESTORED` | 409 | 2× | — |
 | `ALREADY_RETIRED` | 422 | 1× | — |
 | `ALREADY_REVERSED` | 409 | 1× | — |
 | `ALREADY_REVIEWED` | 409 | 3× | — |
@@ -83,7 +83,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `ATTACHMENT_TOO_LARGE` | — | 1× | — |
 | `ATTENDEE_ATTENDED` | 409 | 1× | — |
 | `AUDIO_TOO_LARGE` | 413 | 1× | — |
-| `AUTH_REQUIRED` | 401 | 17× | — |
+| `AUTH_REQUIRED` | 401 | 18× | — |
 | `BACKUP_KEY_NOT_SET` | 503 | 2× | — |
 | `BAD_ACTION` | 422 | 4× | — |
 | `BAD_AMOUNT` | 422 | 16× | `INVALID_AMOUNT` |
@@ -276,7 +276,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `FILE_TOO_LARGE` | 413 | 7× | — |
 | `FIXED_PARITY` | 422 | 3× | — |
 | `FLAG_CLOSED` | 409 | 1× | — |
-| `FORBIDDEN` | 403 | 8× | `PERMISSION_DENIED` |
+| `FORBIDDEN` | 403 | 9× | `PERMISSION_DENIED` |
 | `FULLY_DISBURSED` | 422 | 1× | — |
 | `FULLY_PAID` | 422 | 2× | — |
 | `FX_NOT_HERE` | — | 1× | — |
@@ -453,8 +453,9 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NOT_EDITABLE` | 400 | 1× | — |
 | `NOT_ELIGIBLE` | 403 | 4× | — |
 | `NOT_ENABLED` | 400 | 4× | — |
-| `NOT_FOUND` | 404, 422 | 874× | — |
+| `NOT_FOUND` | 404, 422 | 876× | — |
 | `NOT_GROUP_OWNER` | 403 | 1× | — |
+| `NOT_IN_TRASH` | 409 | 1× | — |
 | `NOT_LEAF` | 422 | 1× | — |
 | `NOT_LINKED` | 422 | 1× | — |
 | `NOT_ON_THIS_FILE` | 409 | 1× | — |
@@ -465,7 +466,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NOT_PRICED_BY_QUOTATION` | — | 1× | — |
 | `NOT_PUBLISHED` | 422 | 1× | — |
 | `NOT_QUERIED` | 422 | 1× | — |
-| `NOT_READY` | 409 | 3× | — |
+| `NOT_READY` | 409 | 4× | — |
 | `NOT_RELEASED` | 422 | 1× | — |
 | `NOT_REPRINTABLE` | 409 | 1× | — |
 | `NOT_REVERSIBLE` | 422 | 1× | — |
@@ -586,6 +587,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `OVER_RETIRED` | 422 | 2× | — |
 | `PARENT_POSTABLE` | 422 | 2× | — |
 | `PARTICIPANT_FORBIDDEN` | 403 | 1× | — |
+| `PARTY_GONE` | — | 1× | — |
 | `PART_AUDIO_DELETED` | 409 | 1× | — |
 | `PART_COUNT_TOO_LOW` | 409 | 1× | — |
 | `PART_NOT_DECLARED` | 409 | 1× | — |
@@ -619,6 +621,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `PREFIX_TAKEN` | 422 | 1× | — |
 | `PRESET_NOT_ALLOWED` | 422 | 3× | — |
 | `PREVIEW_UNAVAILABLE` | 422 | 1× | — |
+| `PREVIEW_UNREADABLE` | 422 | 2× | — |
 | `PRICING_ALWAYS_ON` | 422 | 1× | — |
 | `PRIMARY_DEACTIVATION_BLOCKED` | 422 | 1× | — |
 | `PRIMARY_HOST` | — | 1× | — |
@@ -636,8 +639,8 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `PUBLISHED_SET` | — | 1× | — |
 | `PURGE_ACK_REQUIRED` | 409 | 1× | — |
 | `PURGE_BAD_DECISION` | 422 | 1× | — |
-| `PURGE_BAD_TYPE` | 422 | 2× | — |
-| `PURGE_BLOCKED` | 409 | 3× | — |
+| `PURGE_BAD_TYPE` | 422 | 3× | — |
+| `PURGE_BLOCKED` | 409 | 4× | — |
 | `PURGE_CODE_EXPIRED` | 403 | 1× | — |
 | `PURGE_CODE_INVALID` | 403 | 2× | — |
 | `PURGE_CODE_LIMIT` | 429 | 1× | — |
@@ -649,10 +652,12 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `PURGE_NAME_REQUIRED` | 422 | 2× | — |
 | `PURGE_NOT_FOUND` | — | 1× | — |
 | `PURGE_NO_CEO` | 409 | 1× | — |
+| `PURGE_NO_ITEMS` | 422 | 1× | — |
 | `PURGE_PLAN_CHANGED` | — | 1× | — |
 | `PURGE_REASON_REQUIRED` | 422 | 1× | — |
 | `PURGE_REFUSED` | 409 | 1× | — |
 | `PURGE_STATE` | 409 | 8× | — |
+| `PURGE_TOO_MANY` | 422 | 1× | — |
 | `QES_CANCEL_REFUSED` | 409 | 1× | — |
 | `QES_LEDGER_FAILED` | 500 | 1× | — |
 | `QES_NOT_CONFIGURED` | 409 | 4× | — |
@@ -702,7 +707,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `REQUIRED_FIELDS_MISSING` | — | 1× | — |
 | `RERUN_LIMIT` | 409 | 1× | — |
 | `RESERVED_HOST` | 409 | 1× | — |
-| `RESTORE_NOT_SUPPORTED` | 422 | 1× | — |
+| `RESTORE_NOT_SUPPORTED` | 422 | 2× | — |
 | `RESULT_SET_TOO_LARGE` | 500 | 1× | — |
 | `RETIRED_FIELD` | 422 | 1× | — |
 | `REVIEWS_INCOMPLETE` | 422 | 1× | — |
@@ -773,6 +778,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `STATEMENT_DOES_NOT_FOOT` | 409 | 1× | — |
 | `STEPUP_REQUIRED` | 403 | 1× | — |
 | `STEP_EXISTS` | 409 | 1× | — |
+| `STILL_IN_USE` | — | 1× | — |
 | `STORAGE_LIMIT` | 413 | 2× | — |
 | `STORY_NOT_PUBLISHED` | 422 | 1× | — |
 | `SUBMISSION_BLOCKED` | 422 | 1× | — |

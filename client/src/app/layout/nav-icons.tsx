@@ -200,11 +200,12 @@ export const AREA_ICON: Record<string, (p: IP) => React.JSX.Element> = {
   Fleet: FleetIcon,
   "People & HR": HrIcon,
   "Master data": MasterIcon,
-  Vault: VaultIcon,
+  Library: FilesIcon,
   Comms: CommsIcon,
-  // Governance and Security & Access became one area on 4 Dec 2026; it keeps
-  // the shield, which is what an administrator looks for.
-  "Governance & Security": SecurityIcon,
+  // Vault & Compliance, Governance & Security and AI Control became Control on
+  // 10/12/2026 (CFG-01); it keeps Governance's shield, which is what an
+  // administrator looks for.
+  Control: SecurityIcon,
   "Settings & Admin": SettingsIcon,
 };
 
@@ -224,6 +225,13 @@ export const SupportIcon = (p: IP) => (
     <path d="M12 17h.01" />
   </svg>
 );
+/** The Help Center: an open book, apart from Support's question mark. */
+export const HelpIcon = (p: IP) => (
+  <svg {...sic(p)}>
+    <path d="M12 6c-1.6-1.3-4-2-7-2v14c3 0 5.4.7 7 2 1.6-1.3 4-2 7-2V4c-3 0-5.4.7-7 2z" />
+    <path d="M12 6v14" />
+  </svg>
+);
 export const DotIcon = (p: IP) => (
   <svg {...sic(p)} width={14} height={14}>
     <circle cx="12" cy="12" r="3.5" />
@@ -234,4 +242,5 @@ export const CHILD_ICON: Record<string, (p: IP) => React.JSX.Element> = {
   "/": TowerIcon,
   "/workspace": WorkspaceIcon,
   "/support": SupportIcon,
+  "/help": HelpIcon,
 };

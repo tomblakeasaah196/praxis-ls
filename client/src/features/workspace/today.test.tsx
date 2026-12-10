@@ -274,9 +274,9 @@ describe("Today — the approvals and alerts roll-up", () => {
     const ref = await screen.findByText("Purchase request PR-1042");
     const link = ref.closest("a");
     expect(link).toBeTruthy();
-    expect(link?.getAttribute("href")).toBe("/governance/approvals?focus=a1");
+    expect(link?.getAttribute("href")).toBe("/control/approvals?focus=a1");
     const leave = screen.getByText("Leave request LV-77").closest("a");
-    expect(leave?.getAttribute("href")).toBe("/governance/approvals?focus=a2");
+    expect(leave?.getAttribute("href")).toBe("/control/approvals?focus=a2");
   });
 
   it("lists every unread alert with its priority", async () => {
@@ -297,7 +297,7 @@ describe("Today — the approvals and alerts roll-up", () => {
 
     const queue = screen.getByRole("link", { name: /Open Queue/ });
     const all = screen.getByRole("link", { name: /All Notifications/ });
-    expect(queue.getAttribute("href")).toBe("/governance/approvals");
+    expect(queue.getAttribute("href")).toBe("/control/approvals");
     expect(all.getAttribute("href")).toBe("/workspace/notifications");
   });
 

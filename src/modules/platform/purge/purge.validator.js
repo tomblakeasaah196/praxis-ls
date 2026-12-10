@@ -8,7 +8,9 @@
 const { z } = require("zod");
 const { AppError } = require("../../../utils/errors");
 
-const TYPE = z.enum(["dossier", "costing", "quotation", "invoice", "person"]);
+const TYPE = z.enum(["dossier", "costing", "quotation", "invoice", "client", "supplier", "lead", "person"]);
+/** What a request of several records may hold (PRG-07): test parties and their documents. */
+const ITEM_TYPE = z.enum(["client", "supplier", "lead", "dossier", "costing", "quotation", "invoice"]);
 const SLUG = z.string().trim().min(1).max(64).regex(/^[a-z0-9][a-z0-9-]*$/i);
 /** `<type>:<uuid>` keys of children and related records the admin (un)ticked. */
 const KEYS = z.array(z.string().regex(/^[a-z_]+:[0-9a-fA-F-]{36}$/)).max(500).default([]);
@@ -39,17 +41,33 @@ const HANDOVER = z
   .strict()
   .default({});
 
+/** One record of a request of several, with its own (un)ticked children. */
+const ITEM = z.object({ type: ITEM_TYPE, id: z.string().uuid(), exclude: KEYS, include: KEYS }).strict();
+
+/**
+ * One record (type and id), or several (items, PRG-07), never both. `mail` is
+ * the request's choice for a party's emails: delete them too (the default) or
+ * keep them, unlinked.
+ */
 const selection = {
-  type: TYPE,
-  id: z.string().uuid(),
+  type: TYPE.optional(),
+  id: z.string().uuid().optional(),
   exclude: KEYS,
   include: KEYS,
   handover: HANDOVER,
+  items: z.array(ITEM).min(1).max(50).optional(),
+  mail: z.enum(["delete", "unlink"]).default("delete"),
 };
 
+function oneOrSeveral(v, ctx) {
+  const one = v.type !== undefined || v.id !== undefined;
+  if (v.items && one) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["items"], message: "Send one record or a list of records, not both." });
+  if (!v.items && !(v.type && v.id)) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["type"], message: "Choose a record to purge." });
+}
+
 const BODY_SCHEMAS = {
-  preview: z.object(selection).strict(),
-  request: z.object({ slug: SLUG, ...selection, reason: z.string().trim().min(10).max(2000) }).strict(),
+  preview: z.object(selection).strict().superRefine(oneOrSeveral),
+  request: z.object({ slug: SLUG, ...selection, reason: z.string().trim().min(10).max(2000) }).strict().superRefine(oneOrSeveral),
   empty: z.object({}).strict(),
   run: z
     .object({

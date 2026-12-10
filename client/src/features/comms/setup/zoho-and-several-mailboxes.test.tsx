@@ -167,7 +167,7 @@ describe("the short form saves", () => {
     await user.click(screen.getByRole("button", { name: /Connect and Test/i }));
 
     expect(await screen.findByText(/Check three things in Zoho/)).toBeInTheDocument();
-    await user.type(screen.getByLabelText(/^Another Password/i), "app-password");
+    await user.type(screen.getByLabelText(/^Password/i), "app-password");
     await user.click(screen.getByRole("button", { name: /Try Again/i }));
 
     expect(await screen.findByText(/Connected: tom@smartlsgroup.com/)).toBeInTheDocument();

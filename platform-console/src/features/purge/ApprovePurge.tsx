@@ -116,6 +116,9 @@ export function ApprovePurge() {
                   {view.summary}
                 </p>
                 <ul style={{ margin: 0, paddingLeft: 18 }}>
+                  {(view.items || []).map((line, i) => (
+                    <li key={`item-${i}`}>{line}</li>
+                  ))}
                   {view.documents.map((d, i) => (
                     <li key={i}>
                       {d.what}
@@ -133,6 +136,12 @@ export function ApprovePurge() {
                     </li>
                   )}
                 </ul>
+                {view.mail && (
+                  <>
+                    <b style={{ display: "block", marginTop: 12 }}>Emails</b>
+                    <p style={{ margin: "4px 0 0" }}>{view.mail.sentence}</p>
+                  </>
+                )}
                 {view.numbers.length > 0 && (
                   <>
                     <b style={{ display: "block", marginTop: 12 }}>Numbers</b>

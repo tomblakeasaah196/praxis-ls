@@ -32,6 +32,7 @@
 import {
   AREAS,
   areaRoute,
+  sectionOffered,
   sectionRoute,
   type Area,
   type AreaSection,
@@ -42,15 +43,16 @@ import { PraxisMark } from "@/components/ai/icons";
 import {
   AREA_ICON,
   CommsIcon,
+  FilesIcon,
+  HelpIcon,
   HrIcon,
   MasterIcon,
   OperationsIcon,
-  PaletteIcon,
   SalesIcon,
+  SecurityIcon,
   SettingsIcon,
   SupportIcon,
   TowerIcon,
-  VaultIcon,
   WorkspaceIcon,
   type IP,
 } from "./nav-icons";
@@ -99,10 +101,13 @@ const EXTRA_AREA_ICON: Record<string, (p: IP) => React.JSX.Element> = {
   "My workspace": WorkspaceIcon,
   "Smart Comms": CommsIcon,
   "Support & feedback": SupportIcon,
-  "Vault & compliance": VaultIcon,
+  Library: FilesIcon,
+  // The shield Governance & Security wore: Control is where an administrator
+  // decides who may do what, and that is what they look for.
+  Control: SecurityIcon,
+  "Help Center": HelpIcon,
   "Settings & admin": SettingsIcon,
   "Master data": MasterIcon,
-  "AI Control": PaletteIcon,
   // The assistant's own mark, not a second drawing of it. `ribbon-model.test.ts`
   // pins that no two areas share a glyph, and the rail is icons-only — so the
   // area a user reaches the assistant through has to carry the same mark the
@@ -184,7 +189,16 @@ export function buildRibbon(access: NavAccess): RibbonFamily[] {
       const verb = verbOf.get(mod);
       if (verb) votes.set(verb, (votes.get(verb) ?? 0) + 1);
     }
-    if (votes.size === 0) continue;
+    // An area open to everyone (the Help Center) has nothing to vote with and
+    // says where it sits instead. It is offered only when that family is in
+    // this person's catalogue at all, so it never opens a family on its own.
+    if (votes.size === 0) {
+      if (!area.family || !rank.has(area.family)) continue;
+      const list = families.get(area.family) ?? [];
+      list.push({ area, sections: area.sections });
+      families.set(area.family, list);
+      continue;
+    }
 
     let family = "";
     for (const [verb, n] of votes) {
@@ -203,8 +217,9 @@ export function buildRibbon(access: NavAccess): RibbonFamily[] {
     // ungated or unregistered (null / undefined). Hiding a screen because
     // somebody forgot a registry entry is the worse failure of the two.
     const sections = area.sections.filter((s) => {
-      const mod = moduleForRoute(sectionRoute(area, s));
-      return !mod || verbOf.has(mod);
+      const route = sectionRoute(area, s);
+      const mod = moduleForRoute(route);
+      return (!mod || verbOf.has(mod)) && sectionOffered(access, route);
     });
 
     const list = families.get(family) ?? [];

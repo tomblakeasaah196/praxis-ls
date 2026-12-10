@@ -44,7 +44,9 @@ import { EmployeePicker } from "@/components/employee-picker";
 import { OperationsFilePicker, fileLabel } from "@/components/operations/file-picker";
 import { usePrompt } from "@/components/ui/use-prompt";
 
-const ACCEPT = ".pdf,.png,.jpg,.jpeg,.webp,.txt,.csv,.docx,.xlsx";
+// The Office formats the Library previews (DOC-05), old and new: a .doc, .xls
+// or .ppt is converted on the server like the rest.
+const ACCEPT = ".pdf,.png,.jpg,.jpeg,.webp,.txt,.csv,.docx,.doc,.xlsx,.xls,.pptx,.ppt";
 const MAX_BYTES = 25 * 1024 * 1024;
 
 const AREA_LABEL: Record<Area, string> = {

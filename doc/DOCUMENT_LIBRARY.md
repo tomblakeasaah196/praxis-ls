@@ -18,8 +18,10 @@ One rule (`library.readable`) serves all four doors.
 | Holder of the document's module grant (`view`) | That module's documents: MOD-51 final invoices, MOD-17 payslips, MOD-60 purchase orders… |
 | Holder of any module grant of an area (`view`) | A file uploaded to the library under that area: an HR policy is read by HR, a tariff by Sales. MOD-64 does not count as an area's grant |
 | The employee a personal document is about | Their own payslip, contract, salary advance agreement. Never anyone else's |
-| Vault administrator (MOD-64 `edit`) | Every business document except personal ones (payslips, contracts, CVs, staff files) and mail |
+| Vault administrator (MOD-64 `approve`) | Every business document except personal ones (payslips, contracts, CVs, staff files) and mail |
+| MOD-64 `full` (the level holding `delete`) | Also every mail attachment, of every mailbox (owner decision 10/12/2026) |
 | MOD-64 `view` alone | The screen, not the files |
+| MOD-64 `edit` | Uploads, and sees what they uploaded. Until 10/12/2026 this was the administrator's grant, and every role held it (DOC-06) |
 | Member of a mailbox | That mailbox's attachments, on **Mail Attachments** only, under the mailbox's own rule (owner, member, thread visibility, shares) |
 
 The module of a document comes from its registered type (`document_vault.types.js`) or, for an
@@ -33,7 +35,8 @@ closed (`library.ownOnly`): what the caller uploaded and their own personal docu
 | Category | Where it shows |
 |---|---|
 | Business documents | **Documents** |
-| Mail attachments (`email_message:`, `email_draft:`, `email_attachment:`, `email_thread:`) | **Mail Attachments** |
+| Mail attachments (`email_message:`, `email_draft:`, `email_attachment:`, `email_thread:`) | **Mail Attachments**, named by their file name and showing the client or supplier the sender belongs to (matched on the sender's address, then company domain; never a webmail domain) |
+| Pictures inside an email (signature logos, icons: inline images up to 256 KB, `MAIL_INLINE_IMAGE`) | Nowhere. Each distinct picture is stored once and the email draws it (`src/modules/mail/mail/decorative.js`) |
 | Chat files, website pictures, signature scans, staged or intake uploads | Nowhere in the library. Each stays on its own screen |
 | Placeholders (`pending://`, a record whose file is not made yet) | Nowhere |
 | Archived | Only under the **Archived** status filter |
@@ -63,8 +66,22 @@ A file uploaded to the library names its area (`document_vault.area`), and that 
 
 ## 5. Preview
 
-The preview dialog shows PDF, images and plain text. Office files (Word, Excel) and anything else
-are downloaded.
+The preview dialog asks `GET /documents/:id/preview`, which runs the same access check as download
+(DOC-05, `document_vault.preview.js`):
+
+- PDF, images and plain text are shown as themselves.
+- Word, Excel, CSV and PowerPoint, the old binary formats included, are converted to PDF by
+  LibreOffice on our own server (`src/services/office-preview/soffice.js`; nothing leaves the
+  server). The PDF is cached in object storage under `tenant_<slug>/vault/previews/<content_hash>.pdf`,
+  so the second look is instant and a new version gets a new preview. One conversion at a time,
+  six waiting at most, 60 seconds each, files up to 25 MB.
+- Where LibreOffice is missing (a developer PC) or its queue is full, a `.docx` is shown as
+  sanitised HTML (mammoth) and an `.xlsx` or `.csv` as a plain table, capped at 500 rows and 50
+  columns, in a sandboxed frame.
+- Anything else, or a file over the cap, says so and points at Download. A file nothing can read
+  is a 422: "This file could not be read."
+
+CI's image build runs a real conversion inside the image (`scripts/ci/office-preview-probe.js`).
 
 ## 6. Finding a document
 
@@ -72,7 +89,7 @@ All filters are the server's (`filtersOf` in the repo), so a page of 25 is alway
 
 | Control | Filter |
 |---|---|
-| Views | Documents, Recent (`recent=1`: what this reader opened or downloaded, most recent first), Mail Attachments, Activity (MOD-64 `edit`, §9) |
+| Views | Documents, Recent (`recent=1`: what this reader opened or downloaded, most recent first), Mail Attachments, Activity (MOD-64 `approve`, §9) |
 | Tiles | All (clears every filter), Added This Month (`from` = the 1st), Pending Review (`status=PENDING`), Expiring Soon (`expiry=soon`), Signed (`signed=1`: a completed signature request or a document signature). Each counts what this reader may open |
 | Area chips | `area` |
 | Search | Name, number, party, title, tags, file name (`q`) |
@@ -116,7 +133,7 @@ are written after the file is sent and never cost the reader the file.
 
 | Who | Reads |
 |---|---|
-| MOD-64 `edit` | The Activity view: every line on a file they may read, newest first, by action. A payslip's lines stay hidden with the payslip |
+| MOD-64 `approve` | The Activity view: every line on a file they may read, newest first, by action. A payslip's lines stay hidden with the payslip |
 | The vault administrators, the CEO, the uploader | A file's own Activity, in its panel |
 | Anyone | Recent: their own opens and downloads |
 
@@ -136,7 +153,7 @@ date), so a missed morning is caught up and a renewed date starts again.
 | Corporate entity register | MOD-01 `view`, and who filed it | The entity |
 | Client or supplier register | MOD-03 or MOD-04 `view`, and who filed it | The client or supplier |
 | Employee register | MOD-12 `view`, and who filed it | The employee |
-| Library | MOD-64 `edit`, and who uploaded it | The file, on Documents |
+| Library | MOD-64 `approve`, and who uploaded it | The file, on Documents |
 
 Only the current file is watched: not an archived or replaced file, an inactive register row, or a
 register row with a later one of the same type for the same record (its renewal). From a week out

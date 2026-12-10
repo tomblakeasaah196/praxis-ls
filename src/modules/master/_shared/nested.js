@@ -35,6 +35,8 @@ const numbering = require("../../../services/documents/numbering.service");
 // the module it mounts beside. No cycle: the outbox service reads
 // document_vault and media_attachment, never master tables' services.
 const attachmentOutbox = require("../../vault/document_vault/attachment_outbox.service");
+// The Library Trash (DOC-14): a removed client or supplier document keeps its file for 30 days.
+const trash = require("../../vault/document_vault/document_vault.trash");
 // The entity dossier's redaction helpers (PR-04): the same authority that
 // redacts the /360 bundle, applied to the entity's child collections.
 // entity-360.service depends only on the repo/rules/renewals/letterhead
@@ -373,16 +375,24 @@ function buildResource(cfg) {
     async remove(c, { parentId, id, actor = {} }) {
       const before = await getById(c, table, pk, id);
       if (!belongs(before, parentId)) throw new AppError("NOT_FOUND", `${label} not found`, 404);
+      // A client's or a supplier's document goes to the Library Trash for 30
+      // days with its file (DOC-14, DOC-15): the record goes now, Restore puts
+      // it back. Entity documents and paper-only records are deleted as before.
+      const toTrash = isDocument && trash.KINDS[kind] && before.vault_id;
       await c.query("BEGIN");
       try {
+        if (toTrash) await trash.moveToTrash(c, { kind, partyId: parentId, row: before, actor });
         await c.query(`DELETE FROM ${table} WHERE ${pk} = $1`, [id]);
-        await audit(c, { actorUserId: actor.user_id || null, action: `${label}.deleted`, moduleKey, entityRef: `${label}:${id}`, before });
+        await audit(c, { actorUserId: actor.user_id || null, action: toTrash ? `${label}.trashed` : `${label}.deleted`, moduleKey, entityRef: `${label}:${id}`, before });
         // A removed bank account is a bank change like any other: the same HIGH
         // BEC signal a create or an edit raises, so "the account we paid last
         // month has gone" is never silent.
         if (isBank) await afterWrite(c, { op: "delete", row: before, actor });
         await c.query("COMMIT");
-        return { deleted: true, id };
+        // The party's compliance is read again at once (DOC-14): a missing
+        // required document raises its flag now, not on the next open.
+        if (isDocument && trash.KINDS[kind]) await trash.recheckCompliance(c, kind, parentId);
+        return { deleted: true, id, trashed: Boolean(toTrash), vault_id: toTrash ? before.vault_id : null };
       } catch (e) {
         await c.query("ROLLBACK");
         throw e;

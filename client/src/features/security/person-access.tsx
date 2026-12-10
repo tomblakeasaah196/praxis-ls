@@ -1,5 +1,5 @@
 /**
- * One person's page under Governance & Security › Users (`?user=<id>`): every
+ * One person's page under Control › Users (`?user=<id>`): every
  * part of their access in one place (owner decisions of 4 Dec 2026; SmartLS
  * tracker I-01, "you grant item by item across too many screens").
  *
@@ -266,7 +266,7 @@ export function PersonPage({
     <section className={shell}>
       {confirmDialog}
       <PageHeader
-        eyebrow={<HubCrumb area="Governance & Security" to="/governance" />}
+        eyebrow={<HubCrumb area="Control" to="/control" />}
         title={name}
         description={data.user.email}
         action={

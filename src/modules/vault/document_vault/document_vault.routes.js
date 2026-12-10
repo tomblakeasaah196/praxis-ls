@@ -53,22 +53,31 @@ function requireDocumentPermission(action) {
     // Not found is still the controller's answer to give, with its own shape:
     // `assertDocumentAccess` returns null rather than throwing, so this
     // deliberately does NOT leak existence through the authorisation path.
-    await req.tenantDb((docClient) =>
-      req.identityDb((identityClient) =>
-        service.assertDocumentAccess(docClient, identityClient, req.params.id, req.user, action)));
+    //
+    // One after the other, NEVER nested: `req.tenantDb` and `req.identityDb`
+    // share one connection and re-pin its search_path, so a nested pair hands
+    // both callbacks the same client pinned to LIVE. In TEST the document was
+    // then looked up on LIVE, was not found, and the check let the request
+    // through to a controller that read it from TEST.
+    const reach = await req.identityDb((identityClient) => service.readerReach(identityClient, req.user, action));
+    await req.tenantDb((docClient) => service.assertDocumentReach(docClient, reach, req.params.id, req.user));
     return next();
   };
 }
 
 router.get("/", requirePermission(MODULE, "view"), controller.list);
 router.get("/tiles", requirePermission(MODULE, "view"), controller.tiles);
-// Who opened, downloaded, uploaded or archived what: the vault administrators.
-router.get("/activity", requirePermission(MODULE, "edit"), controller.activity);
+// Who opened, downloaded, uploaded or archived what: the vault administrators,
+// MOD-64 approve (DOC-06: edit is the grant everyone holds to upload).
+router.get("/activity", requirePermission(MODULE, "approve"), controller.activity);
 router.get("/:id/activity", requirePermission(MODULE, "view"), requireDocumentPermission("view"), controller.docActivity);
 router.get("/types", requirePermission(MODULE, "view"), controller.types);
 router.get("/:id/versions", requirePermission(MODULE, "view"), requireDocumentPermission("view"), controller.versions);
 router.get("/:id", requirePermission(MODULE, "view"), requireDocumentPermission("view"), controller.get);
 router.get("/:id/download", requirePermission(MODULE, "view"), requireDocumentPermission("view"), controller.download);
+// The preview window (DOC-05): the same two checks as download, because a
+// preview IS the file. An Office file comes back as a PDF converted here.
+router.get("/:id/preview", requirePermission(MODULE, "view"), requireDocumentPermission("view"), controller.preview);
 // Writes: upload a document and soft-delete (archive).
 //
 // `singleFile` must run BEFORE the validator: multipart bodies are parsed by
@@ -78,5 +87,10 @@ router.post("/", requirePermission(MODULE, "create"), singleFile("file"), valida
 // Archiving a file asks the same of the person as changing it: they must be
 // able to reach it through its record, not only hold the vault's delete grant.
 router.delete("/:id", requirePermission(MODULE, "delete"), requireDocumentPermission("edit"), controller.archive);
+// The Library Trash (DOC-15). Restore: whoever may remove that kind of
+// document, checked in the controller from the row. Delete for good: Full on
+// the vault (owner answer 6, 10/12/2026).
+router.post("/:id/restore", requirePermission(MODULE, "view"), requireDocumentPermission("view"), controller.restore);
+router.delete("/:id/forever", requirePermission(MODULE, "delete"), requireDocumentPermission("view"), controller.destroy);
 
 module.exports = { basePath: "/documents", feature: null, router };

@@ -34,6 +34,8 @@ import { tenant } from "@/lib/api-client";
 import { useResource } from "@/lib/use-resource";
 import { dateTimeFmt, friendlyModule } from "@/lib/format";
 import { humanize } from "@/lib/audit-humanize";
+import { auditAction, auditRecordNoun } from "@/lib/audit-action";
+import i18n from "@/lib/i18n";
 
 /**
  * The wire shape of a ledger entry. Both surfaces converge on this: the
@@ -68,6 +70,8 @@ export type AuditLedgerEntry = {
    *  on Governance rows, both of which still just show the raw entity_ref
    *  until/unless this arrives. */
   entity_label?: string | null;
+  /** The person's name, resolved by GET /audit (the Audit Log's list). */
+  actor_name?: string | null;
 };
 
 /** Compact JSON viewer — labelled field list rather than raw text (audit A4). */
@@ -104,10 +108,13 @@ type Props = {
   row: AuditLedgerEntry;
   /** Optional actor id → name map (Governance passes one from useActorNames). */
   actorName?: Record<string, string>;
+  /** "others": the Audit Log, where the row may be anyone's, so the title is
+   *  the action ("Created an invoice") and not "You created an invoice". */
+  subject?: "self" | "others";
   onClose: () => void;
 };
 
-export function AuditDetailModal({ row, actorName, onClose }: Props) {
+export function AuditDetailModal({ row, actorName, subject = "self", onClose }: Props) {
   // Fetch the full row only when the list payload didn't include the heavy
   // fields — for the Control Tower widget that's always; for Governance
   // that's never. `useResource` returns null until it resolves, so we render
@@ -142,6 +149,10 @@ export function AuditDetailModal({ row, actorName, onClose }: Props) {
       entity_ref: string | null;
     },
   );
+  const lang = i18n.language || "en";
+  const title = subject === "others" ? auditAction(full, lang) : humanised.text;
+  const recordLabel =
+    full.entity_label || row.entity_label || auditRecordNoun(row.entity_ref, lang) || row.entity_ref || "—";
   const isSensitive =
     row.is_sensitive === true ||
     full.is_sensitive === true ||
@@ -152,7 +163,7 @@ export function AuditDetailModal({ row, actorName, onClose }: Props) {
       open
       onClose={onClose}
       size="xl"
-      title={humanised.text}
+      title={title}
       description="Ledger entries are append-only — a database trigger forbids update and delete."
     >
       <div className="space-y-4">
@@ -174,17 +185,11 @@ export function AuditDetailModal({ row, actorName, onClose }: Props) {
                 once the /audit/:id fetch resolves. Falls back to the raw
                 entity_ref — same as before this existed — for entity types
                 entity-label.js doesn't map yet, or before the fetch lands. */}
-            <span>{full.entity_label || row.entity_ref || "—"}</span>
-            {full.entity_label && row.entity_ref ? (
-              <span className="num text-muted-foreground">
-                {" "}
-                · {row.entity_ref}
-              </span>
-            ) : null}
+            <span>{recordLabel}</span>
           </div>
           <div>
             <div className="micro uppercase tracking-wide">Actor</div>
-            <span>{actorLabel(full, actorName)}</span>
+            <span>{full.actor_name || actorLabel(full, actorName)}</span>
             {row.actor_role ? (
               <span className="text-muted-foreground"> · {row.actor_role}</span>
             ) : null}

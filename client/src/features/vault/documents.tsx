@@ -1,11 +1,12 @@
 /**
- * Vault & Compliance · Documents: the document library (doc/DOCUMENT_LIBRARY.md).
+ * Library · Documents: the document library (doc/DOCUMENT_LIBRARY.md).
  *
  * The server lists only what this reader may open (the document's own module
- * grant, their own payslip or contract, what they uploaded, MOD-64 edit for
+ * grant, their own payslip or contract, what they uploaded, MOD-64 approve for
  * the rest of the business documents) and names each row from its record:
  * "Final Invoice FAC-2026-0142 · Dangote Cement". Mail attachments sit apart,
- * under Mail Attachments, for the mailboxes the reader belongs to.
+ * under Mail Attachments, for the mailboxes the reader belongs to (and for
+ * MOD-64 full, owner decision 10/12/2026).
  *
  * Desktop: tiles, area chips and one search above a split pane, the list on
  * the left and the open document (preview, details, versions) on the right.
@@ -145,7 +146,9 @@ function DocumentIndexRow({
   onOpen: () => void;
   mail: boolean;
 }) {
-  const sub = mail ? [r.mail_subject, dateFmt(r.created_at)] : [r.type_label, areaOf(r), dateFmt(r.created_at)];
+  // A mail attachment names the client or supplier its sender belongs to
+  // (matched on the sender's company domain when it arrived), then the email.
+  const sub = mail ? [r.party, r.mail_subject, dateFmt(r.created_at)] : [r.type_label, areaOf(r), dateFmt(r.created_at)];
   return (
     <IndexRow selected={selected} onClick={onOpen} className="items-center gap-2">
       <span className="flex min-w-0 flex-1 flex-col">
@@ -405,6 +408,15 @@ export function DocumentsPage() {
     setSelected(rows[0]);
   }, [rows, selected, focusId, activity]);
 
+  // Search by reference (CFG-03): typing a document's number opens it, on a
+  // phone too. The server already put the exact match first.
+  React.useEffect(() => {
+    const ref = search.trim().toLowerCase();
+    const top = rows?.[0];
+    if (!ref || !top?.number || String(top.number).toLowerCase() !== ref) return;
+    setSelected((cur) => (cur?.doc_id === top.doc_id ? cur : top));
+  }, [rows, search]);
+
   const clearAll = () => {
     setArea("");
     setQ("");
@@ -437,7 +449,7 @@ export function DocumentsPage() {
   return (
     <section className={pageShell.wide}>
       <PageHeader
-        eyebrow={<HubCrumb area="Vault & Compliance" to="/vault" />}
+        eyebrow={<HubCrumb area="Library" to="/library" />}
         title={tr("Documents")}
         action={can("create") ? <Button onClick={openUpload}>{tr("Upload Documents")}</Button> : undefined}
       />
@@ -447,7 +459,7 @@ export function DocumentsPage() {
         <Chips
           label={tr("Document View")}
           value={view}
-          options={can("edit") ? [...VIEWS, ACTIVITY_VIEW] : VIEWS}
+          options={can("approve") ? [...VIEWS, ACTIVITY_VIEW] : VIEWS}
           onChange={(v) => {
             setView(v as View);
             setSelected(null);

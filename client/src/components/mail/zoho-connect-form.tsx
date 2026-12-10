@@ -155,7 +155,7 @@ export function ZohoConnectForm({
             />
           </Field>
           <Field
-            label={retrying ? tr("Another Password") : tr("Password")}
+            label={tr("Password")}
             required
             about={tr("Zoho lets a mail app in only when IMAP access is switched on for this address (Zoho Mail, Settings, Mail Accounts, IMAP Access). If two-step verification is on, use an app-specific password from Zoho Accounts (Security, App Passwords), not your usual one.")}
             aboutLabel={tr("About the Zoho password")}

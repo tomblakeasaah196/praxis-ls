@@ -1,12 +1,12 @@
 ---
 title: My Workspace
 area: workspace
-summary: Your day, your tasks and calendar, how your work is going, and your own HR, signature, notifications and security.
-covers: client/src/features/workspace, client/src/app/layout/ribbon.tsx
+summary: Your day, your tasks and calendar, how your work is going, and your own HR, signature, notifications, appearance and security.
+covers: client/src/features/workspace, client/src/features/settings/my-appearance.tsx, client/src/app/layout/ribbon.tsx
 ---
 
 My Workspace is the part of Praxis about you: what wants you today, the tasks and appointments you share
-with your colleagues, how that work is going, and your own HR, signature, notifications and sign-in.
+with your colleagues, how that work is going, and your own HR, signature, notifications, look and sign-in.
 Everyone at your company has it. What each person sees in it is their own.
 
 ## The Monitor Workflow {#ws-monitor}
@@ -23,6 +23,7 @@ your job, rather than the work of one department. My Workspace is one of them.
 | [Praxis AI](/ai) | Ask the assistant about your company's work, in your own words |
 | [Smart Comms](/comms) | Chat with your colleagues: direct messages and groups, with files and voice notes |
 | [Support & Feedback](/support) | Report a problem to the Praxis team, follow its answer and rate the fix |
+| [Help Center](/help) | Every chapter of this guide and its videos. It is also at the bottom of the menu |
 
 An area your company has not given you does not appear in the row. On a phone, press **Monitor** in the
 bar at the bottom, then the area you want ([On a Phone](#gs-find-your-way-phone)).
@@ -32,7 +33,7 @@ bar at the bottom, then the area you want ([On a Phone](#gs-find-your-way-phone)
 1. Press **Monitor** in the ribbon.
 2. Press **My Workspace** in the row below it. It opens on [Today](#ws-today).
 3. Press a tab to change section: **Today**, **Tasks**, **Calendar**, **Analytics**, **My HR**, **My
-   Signature**, **Notifications** or **My Security**. On a phone, the tabs are at the top of the page:
+   Signature**, **Notifications**, **My Appearance** or **My Security**. On a phone, the tabs are at the top of the page:
    swipe them sideways to see them all.
 
 > **Tip:** **My security** is also under your name at the top right, and **View all notifications**
@@ -55,7 +56,7 @@ and the section tabs (**Today**, **Tasks**, **Calendar** and the rest) sit at th
 |---|---|
 | **New Event** | Opens the form to book an event. See [My Workspace · Calendar](/workspace/calendar) |
 | **New Task** | Opens the form to add a task ([Add a Task](#ws-task-new)) |
-| **Awaiting Me** | What waits for your approval, up to eight rows, each with its amount, such as `702 400 XAF`. Every request waiting on you is here, including those decided on their own screen, such as a salary advance, a held punch or a client's payment proof. Shown if you can open [Governance & Security · Approvals](/governance/approvals), or when something waits for you by name or on its own screen. **Open Queue** opens the queue |
+| **Awaiting Me** | What waits for your approval, up to eight rows, each with its amount, such as `702 400 XAF`. Every request waiting on you is here, including those decided on their own screen, such as a salary advance, a held punch or a client's payment proof. Shown if you can open [Control · Approvals](/control/approvals), or when something waits for you by name or on its own screen. **Open Queue** opens the queue |
 | **Unread Alerts** | Your unread notifications, up to eight, with **High** or **Normal**, the title and the day. **All Notifications** opens [My Workspace · Notifications](/workspace/notifications) |
 | **The Day** | Your tasks, steps and events for today in time order. Under the title, a count such as 3 task deadlines, 1 step deadline, 2 events |
 | **Recent Activity** | What you did yourself, newest first: **Last 24 hours**, or **Latest actions** when there is nothing that recent |
@@ -1731,6 +1732,25 @@ press **Reconnect**.
 - [Notifications](#gs-notifications) in Getting Started: the bell at the top.
 - [My Security](#ws-my-security): a change to how you sign in sends you a **High** Security notification.
 
+## My Appearance {#ws-my-appearance screen=/workspace/my-appearance}
+
+How Praxis looks to you alone: the size of everything on screen and the fonts it is written in. It
+follows you to every device you sign in on, and changes nothing for your colleagues.
+
+![My Appearance](shot:ws-my-appearance)
+
+| Card | What it is for |
+|---|---|
+| **Text size** | Makes text, rows and buttons larger or smaller together: **Small**, **Default**, **Large** or **Largest** |
+| **Typography** | The **Display Font**, **Body Font** and **Mono Font** you read Praxis in. Left on the default, each one follows your company's brand |
+| **Preview** | How your choices read, before you save them |
+
+### Change How Praxis Looks to You {#ws-my-appearance-change}
+
+1. Press **Monitor**, then **My Workspace**, then **My Appearance**.
+2. Pick a text size, or a font in **Typography**.
+3. Check **Preview**, then press **Save changes**. The text size is saved the moment you pick it.
+
 ## My Security {#ws-my-security screen=/workspace/my-security}
 
 How you get into your account: your profile picture, your passkeys, your password, an authenticator app,
@@ -2515,6 +2535,15 @@ marks:
   2: text "Always on" | Security alerts cannot be turned off
   3: checkbox "Email: Tasks" | One box per category and way
   4: button "Save Preferences" | Saves your choices
+```
+
+```shot ws-my-appearance
+open: /workspace/my-appearance
+as: brice
+crop: viewport
+sources: client/src/features/settings/my-appearance.tsx
+marks:
+  1: text "Typography" | The fonts you read Praxis in
 ```
 
 ```shot ws-my-security

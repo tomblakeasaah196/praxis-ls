@@ -28,6 +28,7 @@
 import {
   AREAS,
   areaRoute,
+  currentAreaKeys,
   sectionRoute,
   type Area,
   type AreaSection,
@@ -83,7 +84,7 @@ export const DEFAULT_TOWER_PINS = [
   "commercial",
   "procurement",
   "hr",
-  "vault",
+  "library",
   "settings",
 ];
 
@@ -136,7 +137,7 @@ export function resolveTowerPins(
   const byKey = new Map(available.map((a) => [a.key, a]));
 
   if (saved) {
-    return saved
+    return currentAreaKeys(saved)
       .map((k) => byKey.get(k))
       .filter((a): a is Area => !!a)
       .slice(0, MAX_TOWER_PINS);

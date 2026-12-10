@@ -9,6 +9,8 @@ const COST_PROOF_TYPES = [
 const path = require("path");
 const service = require("./document_vault.service");
 const library = require("./document_vault.library");
+const trash = require("./document_vault.trash");
+const preview = require("./document_vault.preview");
 const { DOC_TYPES } = require("./document_vault.types");
 const outbox = require("./attachment_outbox.service");
 const { asyncHandler, AppError } = require("../../../utils/errors");
@@ -142,9 +144,31 @@ module.exports = {
   // are identity data, resolved once, and the rows come from the tenant schema.
   // `tab=mail` lists mail attachments of the mailboxes they read; anything
   // else lists business documents.
+  // `trash=1` is the Library Trash (DOC-15): what the reader could open AND
+  // may remove, each with the days it has left.
   list: asyncHandler(async (req, res) => {
-    const reach = await req.identityDb((c) => library.reachFor(c, req.user));
+    const reach = await req.identityDb(async (c) => {
+      const r = await library.reachFor(c, req.user);
+      if (req.query.trash === "1" || req.query.trash === "true") r.removable = await library.removableFor(c, req.user);
+      return r;
+    });
     sendPaged(res, await req.tenantDb((c) => service.listLibrary(c, reach, req.query)));
+  }),
+
+  // Restore (DOC-15): for whoever may remove that kind of document (owner
+  // answer 6). The route asks only for the Library; the kind is in the row.
+  restore: asyncHandler(async (req, res) => {
+    const removable = await req.identityDb((c) => library.removableFor(c, req.user));
+    const mayRemove = async (kind) => {
+      const module = trash.removeModuleOf(kind);
+      return Boolean(module && (req.user.is_ceo === true || removable.modules.includes(module)));
+    };
+    res.json({ data: await req.tenantDb((c) => trash.restore(c, { id: req.params.id, actor: req.user || { user_id: null }, mayRemove })) });
+  }),
+
+  // Delete for good (DOC-15): Full on the vault, checked by the route.
+  destroy: asyncHandler(async (req, res) => {
+    res.json({ data: await req.tenantDb((c) => trash.destroy(c, { id: req.params.id, actor: req.user || { user_id: null } })) });
   }),
 
   // All, Added This Month, Pending Review, Signed: over what this reader may
@@ -208,6 +232,35 @@ module.exports = {
     }
   }),
 
+  // What the preview window shows (DOC-05, document_vault.preview.js): the
+  // file itself when the browser draws it, an Office file converted to PDF on
+  // this server, or JSON saying it is a light HTML preview or a download. The
+  // route has run the same access check as download. Logged as OPENED, as the
+  // viewers' `?as=open` download always was.
+  preview: asyncHandler(async (req, res) => {
+    const doc = await req.tenantDb((c) => preview.loadDocument(c, req.params.id));
+    if (!doc) throw new AppError("NOT_FOUND", "Document not found", 404);
+    const out = await preview.previewDocument(doc, { slug: req.tenant && req.tenant.slug });
+    res.setHeader("X-Praxis-Preview", out.kind);
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    res.setHeader("Cache-Control", "private, no-store");
+    if (out.kind === "native" || out.kind === "pdf") {
+      const meta = fileMeta(doc);
+      const name = out.kind === "pdf" ? meta.filename.replace(/\.[A-Za-z0-9]{1,8}$/, ".pdf") : meta.filename;
+      res.setHeader("Content-Type", out.kind === "pdf" ? "application/pdf" : out.contentType);
+      res.setHeader("Content-Disposition", `inline; filename="${name}"`);
+      res.send(out.buffer);
+    } else {
+      res.json({ data: { kind: out.kind, html: out.html, truncated: out.truncated, reason: out.reason } });
+    }
+    try {
+      await req.tenantDb((c) =>
+        service.recordAccess(c, { docId: req.params.id, userId: req.user && req.user.user_id, action: "OPENED" }));
+    } catch (err) {
+      logger.warn({ err, doc_id: req.params.id }, "[document_vault] access not recorded");
+    }
+  }),
+
   // Activity: every line on a file this reader may read (MOD-64 edit, checked
   // by the route), paged 25 at a time.
   activity: asyncHandler(async (req, res) => {
@@ -233,9 +286,9 @@ module.exports = {
     // A new version may only replace a file this person may read: the same
     // rule as opening it, checked before a byte is stored.
     if (b.replaces_doc_id) {
-      const readable = await req.tenantDb((docClient) =>
-        req.identityDb((identityClient) =>
-          service.assertDocumentAccess(docClient, identityClient, b.replaces_doc_id, req.user, "view")));
+      // Grants on LIVE, then the file in this environment: never nested (routes.js).
+      const reach = await req.identityDb((identityClient) => service.readerReach(identityClient, req.user, "view"));
+      const readable = await req.tenantDb((docClient) => service.assertDocumentReach(docClient, reach, b.replaces_doc_id, req.user));
       if (!readable) throw new AppError("NOT_FOUND", "The file this replaces was not found", 404);
     }
     const data = await req.tenantDb(async (c) => {

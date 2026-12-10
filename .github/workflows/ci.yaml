@@ -1896,6 +1896,31 @@ jobs:
             exit 1
           fi
 
+      - name: LibreOffice converts inside the image
+        # DOC-05: the Library previews Word, Excel, CSV and PowerPoint by
+        # converting them to PDF with LibreOffice in this container. The unit
+        # tests mock the process and no developer PC has the suite, so this is
+        # the only place a real conversion runs before a deploy, as the `node`
+        # user the API runs as. A missing package or import filter would
+        # otherwise surface as "This file could not be read" on the first file
+        # somebody opens. Same stderr-plus-marker convention as the probes above.
+        run: |
+          set -euo pipefail
+          status=0
+          out=$(docker exec -w /app praxis-ci node scripts/ci/office-preview-probe.js 2>&1) || status=$?
+          echo "$out"
+          report=$(printf '%s\n' "$out" | grep -o 'OFFICE_PREVIEW_REPORT .*' | tail -1 | cut -d' ' -f2- || true)
+          if [ -z "$report" ]; then
+            echo "::error::The office preview probe never reported. Output above."
+            exit 1
+          fi
+          if [ "$status" != "0" ] || [ "$(printf '%s' "$report" | jq '.ok')" != "true" ]; then
+            echo "::error::LibreOffice did not convert inside the image: Library previews of Office files would fail."
+            printf '%s' "$report" | jq .
+            exit 1
+          fi
+          docker image inspect -f 'runtime image size: {{.Size}} bytes' praxis-ls:ci
+
       - name: The worker image holds what its three services run
         # worker, uptime-probe and host-stats each start a different file from
         # this image (docker-compose.yml `command:`). Resolving them proves the

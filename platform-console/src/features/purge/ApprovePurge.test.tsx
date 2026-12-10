@@ -73,6 +73,26 @@ describe("the CEO's approval page", () => {
     expect(JSON.parse(String((init as RequestInit).body))).toEqual({ decision: "approve", name: "Kofi Ceo" });
   });
 
+  it("lists each record of a request of several, and says what happens to their emails", async () => {
+    const several = {
+      ...VIEW,
+      record: "2 clients and 1 lead",
+      documents: [],
+      numbers: [],
+      warnings: [],
+      summary: "2 clients, 1 lead, 14 more records",
+      items: ["Client Testing Freight SARL: 1 client, 9 more records.", "Client Other Testing SARL: 1 client, 3 more records.", "Lead Testing Prospect: removed with Client Testing Freight SARL."],
+      mail: { choice: "unlink", threads: 2, messages: 5, attachments: 1, sentence: "Their emails are kept: 2 email conversations (5 emails, 1 attachment) stay in the mailbox, no longer linked to anything deleted." },
+    };
+    fetchMock.mockReturnValueOnce(json(200, { data: several }));
+    open();
+    expect(await screen.findByRole("heading", { name: "Delete 2 clients and 1 lead for good?" })).toBeTruthy();
+    expect(screen.getByText("Client Testing Freight SARL: 1 client, 9 more records.")).toBeTruthy();
+    expect(screen.getByText(/removed with Client Testing Freight SARL/)).toBeTruthy();
+    expect(screen.getByText("Emails")).toBeTruthy();
+    expect(screen.getByText(/Their emails are kept: 2 email conversations/)).toBeTruthy();
+  });
+
   it("says when the link was already used", async () => {
     fetchMock.mockReturnValueOnce(json(404, { error: { code: "PURGE_LINK_INVALID", message: "This link is not valid, or a newer one was sent." } }));
     open();

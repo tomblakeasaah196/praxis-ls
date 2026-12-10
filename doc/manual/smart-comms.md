@@ -353,6 +353,10 @@ Setup shows only **My Signature**.
 5. Check the **Incoming Server (IMAP)** and **Outgoing Server (SMTP)**, type your **Password** and press
    **Connect and Test**. Your mail starts appearing in Mail within a minute or two.
 
+When a mail server refuses to connect and says why, the window says that one reason and where to fix
+it. Zoho refuses until IMAP is switched on for your address, and refuses a new or reset account until
+you have signed in to Zoho Mail in a browser once and set your own **Password**.
+
 Each mailbox you connected has **Mailbox actions**: **Test**, **Sync Now**, **Edit Settings**, **Make
 Default** (the one mail is sent from) and **Disconnect**. **Shared Mailboxes You Can Work** lists the
 team mailboxes you were given, with what you may do in each: **Read only**, **Can send** or

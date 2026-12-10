@@ -32,9 +32,12 @@
  * by their employee record and removed one of two ways, and the preview says
  * which and why:
  *
- *   no history   no payroll line, advance, attendance, leave, signed paper,
+ *   no history   no payroll line, advance, punch, leave request, signed paper,
  *                posted accounting, dispatch or discipline: the record is
- *                deleted outright with the rows that belong to it. A link from a
+ *                deleted outright with the rows that belong to it. Rows the
+ *                SYSTEM made (the nightly reconciler's bare absences, leave
+ *                accruals, import opening balances) are not history and go
+ *                with it. A link from a
  *                record that stays (someone's reports_to, the head of a unit) is
  *                cleared and recorded.
  *   history      the record is set Terminated and keeps its name, as for a
@@ -219,12 +222,24 @@ async function employeeOnlyOf(c, id) {
 const HISTORY = [
   { key: "payroll", label: "Payroll lines", tables: ["payroll_run_item"], sql: "SELECT count(*)::int AS n FROM payroll_run_item WHERE employee_id = $1" },
   {
+    // A punch is something the person did. A reconciled day is the nightly job's
+    // row and is history only once something real hangs on it: a punch, leave, a
+    // query, a waiver, a correction, or a deduction. A bare ABSENT with none of
+    // those is system-made and goes with the employee.
     key: "attendance", label: "Attendance records", tables: ["attendance_log", "attendance_day"],
-    sql: "SELECT (SELECT count(*) FROM attendance_log WHERE employee_id = $1) + (SELECT count(*) FROM attendance_day WHERE employee_id = $1) AS n",
+    sql: `SELECT (SELECT count(*) FROM attendance_log WHERE employee_id = $1)
+              + (SELECT count(*) FROM attendance_day
+                  WHERE employee_id = $1
+                    AND (attendance_id IS NOT NULL OR first_clock_in_at IS NOT NULL OR leave_request_id IS NOT NULL
+                         OR hr_query_id IS NOT NULL OR justified OR justified_by IS NOT NULL
+                         OR corrected_at IS NOT NULL OR corrected_status IS NOT NULL
+                         OR deduction_amount > 0 OR deduction_pct > 0)) AS n`,
   },
   {
+    // A request is history. A ledger line is history only when it belongs to a
+    // request (taken, returned). Accruals and opening balances are system-made.
     key: "leave", label: "Leave records", tables: ["leave_request", "leave_ledger"],
-    sql: "SELECT (SELECT count(*) FROM leave_request WHERE employee_id = $1) + (SELECT count(*) FROM leave_ledger WHERE employee_id = $1) AS n",
+    sql: "SELECT (SELECT count(*) FROM leave_request WHERE employee_id = $1) + (SELECT count(*) FROM leave_ledger WHERE employee_id = $1 AND leave_request_id IS NOT NULL) AS n",
   },
   {
     key: "advances", label: "Salary advances", tables: ["salary_advance", "salary_advance_request"],
@@ -264,6 +279,29 @@ async function historyOf(c, employeeId) {
     if (n) out.push({ key: h.key, label: h.label, count: n });
   }
   return out;
+}
+
+/**
+ * What becomes of the matricule when the record is deleted. Numbers come from
+ * employee_number_sequence (employees.repo.allocateStaffNo), where next_no is
+ * the next FREE number. The last one issued can go back to the pool, the same
+ * way an invoice number is freed only when it is the last of its series; any
+ * other is a gap: free in the unique index, never handed out by the sequence,
+ * and usable by hand (an import carries a matricule).
+ * Returns { number, kind: "none" | "last" | "gap", key, n }.
+ */
+async function staffNoFate(c, employeeId) {
+  const { rows: [e] } = await c.query("SELECT staff_no, entity_id FROM employee WHERE employee_id = $1", [employeeId]);
+  if (!e || !e.staff_no) return { number: null, kind: "none" };
+  const m = /^(.*)-([0-9]+)$/.exec(String(e.staff_no));
+  if (!m || !(await tableExists(c, "employee_number_sequence"))) return { number: e.staff_no, kind: "gap" };
+  const n = Number(m[2]);
+  const { rows } = await c.query(
+    "SELECT sequence_key, prefix, next_no FROM employee_number_sequence WHERE sequence_key = ANY($1::text[])",
+    [[e.entity_id ? String(e.entity_id) : "*", "*"]],
+  );
+  const seq = rows.find((r) => r.prefix === m[1] && r.next_no - 1 === n);
+  return seq ? { number: e.staff_no, kind: "last", key: seq.sequence_key, n } : { number: e.staff_no, kind: "gap" };
 }
 
 /** Links to the employee the schema's foreign keys do not declare. */
@@ -313,17 +351,21 @@ async function buildEmployeeOnly(c, employee, opts = {}) {
     for (const n of engine.nodes) if (n.via !== "root") note(n.table, "goes");
     for (const u of [...engine.unlink, ...loose]) note(u.table, "link cleared");
   } else {
-    for (const h of history) attached.set(`h|${h.key}`, { table: h.key, what: h.label.toLowerCase(), outcome: "kept", count: h.count });
+    // Each kind of thing once: the walk's rows by table. WHY it is kept is the
+    // sentence below, which counts only what the person did.
     for (const u of [...engine.unlink, ...loose]) note(u.table, "kept");
     for (const n of engine.nodes) if (n.via !== "root") note(n.table, "kept");
   }
   const rows = [...attached.values()].sort((a, b) => a.outcome.localeCompare(b.outcome) || a.what.localeCompare(b.what));
 
   const name = employee.full_name;
+  const fate = mode === "delete" ? await staffNoFate(c, id) : { kind: "none" };
   const sentences = mode === "delete"
     ? [
-      `${name} never signed in and has no payroll, attendance, leave, signed paper or posted accounting, so the employee record is deleted completely, with the rows that belong to it.`,
+      `${name} never signed in and has no payroll, punches, leave requests, signed paper or posted accounting, so the employee record is deleted completely. The absences and leave balances the system made for them go with it.`,
       "A link to them from a record that stays (such as who reports to them) is cleared and recorded.",
+      ...(fate.kind === "last" ? [`Their staff number ${fate.number} goes back to the pool, so the next employee gets it.`] : []),
+      ...(fate.kind === "gap" ? [`Their staff number ${fate.number} becomes free, but later numbers are already in use, so it is not handed out by itself. Set it by hand on a new employee or an import.`] : []),
     ]
     : [
       `${name} never signed in, but the record has history (${history.map((h) => `${h.count} ${h.label.toLowerCase()}`).join(", ")}). Deleting it would erase or orphan that, so the employee record is marked Terminated and keeps its name.`,
@@ -620,7 +662,12 @@ async function runEmployeeOnly(c, plan, meta, { dryRun }) {
   const mode = plan.employee.mode;
 
   if (mode === "delete") {
+    const fate = await staffNoFate(c, id);
     const out = await executor.run(c, plan, { ...meta, kind: "person" }, { dryRun });
+    // The last matricule issued goes back to the pool; any other is a recorded gap.
+    if (fate.kind === "last") {
+      await c.query("UPDATE employee_number_sequence SET next_no = $2, updated_at = now() WHERE sequence_key = $1 AND next_no = $2 + 1", [fate.key, fate.n]);
+    }
     // TEST holds a one-way copy of every live employee (14250); it must not
     // keep a person LIVE no longer has. Best effort, in a savepoint: LIVE counts.
     await c.query("SAVEPOINT purge_person_sandbox");
@@ -634,6 +681,7 @@ async function runEmployeeOnly(c, plan, meta, { dryRun }) {
     const outcome = { employee: { deleted: out.counts.employee || 1 } };
     for (const [table, n] of Object.entries(out.counts)) if (table !== "employee") outcome.employee[`${table}_deleted`] = n;
     if (out.unlinked.length) outcome.employee.links_cleared = out.unlinked.length;
+    if (fate.kind !== "none") outcome.employee.staff_no = `${fate.number} ${fate.kind === "last" ? "returned to the pool" : "free, a gap in the series"}`;
     return { ...out, outcome, account: { login: "none", sessions_killed: 0, employee: "deleted" } };
   }
 

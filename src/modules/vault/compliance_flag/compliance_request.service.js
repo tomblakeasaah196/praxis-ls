@@ -25,8 +25,10 @@
  *
  * Mail lives in identity storage (always LIVE); the request, the flags and the
  * party live in the request's schema (LIVE or TEST). So each action runs its
- * steps on the right one, in order: prepare on the tenant schema, send on the
- * identity one, record on the tenant schema. A TEST send is held in the
+ * steps on the right one, in order: prepare AND SAVE on the tenant schema,
+ * queue the email on the identity one, record what it went out as on the
+ * tenant schema. Saving first means a request that cannot be saved has sent
+ * nothing, and a queue that fails takes the saved row back. A TEST send is held in the
  * sandbox sink by the outbox and delivered to nobody, exactly like a send from
  * Smart Comms in TEST.
  */
@@ -42,6 +44,7 @@ const { AppError } = require("../../../utils/errors");
 const { atomically } = require("../../../shared/db/tx");
 const decisions = require("../../../services/workflow/decisions");
 const { clientPortal } = require("@praxis/shared");
+const { logger } = require("../../../config/logger");
 
 const outbox = () => require("../../mail/mail/outbox.service");
 const mailRepo = () => require("../../mail/mail/mail.repo");
@@ -143,52 +146,110 @@ async function queueEmail(c, actor, { connectionId, to, cc = [], email, env, slu
   return { ...queued, from_address: conn.email_address };
 }
 
-/** Step 3 of Request (tenant schema): open the portal requests and record it. */
-async function recordRequest(c, { plan, input, queued, actor }) {
-  let clientRequestIds = [];
-  if (plan.kind === "client") {
-    // The portal half, for a client who prefers to upload there. A type
-    // already open in the portal is not asked twice (that endpoint refuses it).
-    const open = await portalRepo().openRequestTypes(c, plan.partyId);
-    const items = plan.types.filter((t) => !open.has(t.document_type_id)).map((t) => ({ document_type_id: t.document_type_id }));
-    if (items.length) {
-      const rows = await portalService().requestDocuments(c, { clientId: plan.partyId, items, actor });
-      clientRequestIds = rows.map((r) => r.client_request_id);
-    }
-  }
+/**
+ * Step 1b of Request (tenant schema): SAVE the request, before any email is
+ * queued. A request that cannot be saved must not have sent anything (DOC-07:
+ * in TEST the save failed on a mailbox foreign key AFTER the email was queued).
+ * The Message-ID and the sending address are filled in by `recordRequest`
+ * once the outbox has them.
+ */
+async function saveRequest(c, { plan, input, actor }) {
   const requestedBy = await resolveActorId(c, actor.user_id);
-  const row = await repo.insertRequest(c, {
+  return repo.insertRequest(c, {
     entity_ref: plan.entityRef, party_kind: plan.kind, party_id: plan.partyId,
     document_type_ids: plan.types.map((t) => t.document_type_id),
-    email_connection_id: input.connection_id, from_address: queued.from_address,
+    email_connection_id: input.connection_id, from_address: null,
     to_addresses: input.to, cc_addresses: input.cc || [], subject: plan.email.subject, language: input.language,
-    note: input.intro || null, message_ids: queued.message_id_header ? [queued.message_id_header] : [],
-    client_request_ids: clientRequestIds, requested_by: requestedBy,
+    note: input.intro || null, message_ids: [], client_request_ids: [], requested_by: requestedBy,
   });
-  await audit(c, {
-    actorUserId: actor.user_id || null, action: events.DOCS_REQUESTED, moduleKey: events.MODULE, entityRef: plan.entityRef,
-    after: { request_id: row.request_id, documents: plan.types.map((t) => t.name), to: input.to, from: queued.from_address },
+}
+
+/**
+ * Step 3 of Request (tenant schema), once the email is queued: open the
+ * portal requests, record what the email went out as, and say so. One
+ * transaction, so a failure leaves the saved row as it was for the caller to
+ * take back.
+ */
+async function recordRequest(c, { plan, requestId, input, queued, actor }) {
+  return atomically(c, async () => {
+    let clientRequestIds = [];
+    if (plan.kind === "client") {
+      // The portal half, for a client who prefers to upload there. A type
+      // already open in the portal is not asked twice (that endpoint refuses it).
+      const open = await portalRepo().openRequestTypes(c, plan.partyId);
+      const items = plan.types.filter((t) => !open.has(t.document_type_id)).map((t) => ({ document_type_id: t.document_type_id }));
+      if (items.length) {
+        const rows = await portalService().requestDocuments(c, { clientId: plan.partyId, items, actor });
+        clientRequestIds = rows.map((r) => r.client_request_id);
+      }
+    }
+    await repo.recordFirstSend(c, requestId, {
+      fromAddress: queued.from_address, messageId: queued.message_id_header || null, clientRequestIds,
+    });
+    await audit(c, {
+      actorUserId: actor.user_id || null, action: events.DOCS_REQUESTED, moduleKey: events.MODULE, entityRef: plan.entityRef,
+      after: { request_id: requestId, documents: plan.types.map((t) => t.name), to: input.to, from: queued.from_address },
+    });
+    await emitEvent(c, {
+      eventTypeKey: events.DOCS_REQUESTED, moduleKey: events.MODULE, entityRef: plan.entityRef, actorUserId: actor.user_id || null,
+      payload: { request_id: requestId, documents: plan.types.length },
+    });
+    return { request_id: requestId, release_at: queued.release_at, undo_seconds: queued.undo_seconds, test_mode: !!queued.test_mode, portal_requests: clientRequestIds.length };
   });
-  await emitEvent(c, {
-    eventTypeKey: events.DOCS_REQUESTED, moduleKey: events.MODULE, entityRef: plan.entityRef, actorUserId: actor.user_id || null,
-    payload: { request_id: row.request_id, documents: plan.types.length },
-  });
-  return { request_id: row.request_id, release_at: queued.release_at, undo_seconds: queued.undo_seconds, test_mode: !!queued.test_mode, portal_requests: clientRequestIds.length };
+}
+
+/**
+ * Take back an email that was queued for a step whose record could not be
+ * written. It is still in its undo window (the outbox holds every send for
+ * it), so cancelling means it never leaves, and the person can simply try
+ * again rather than the client receiving two.
+ */
+async function unqueue(db, actor, queued) {
+  if (!queued || !queued.email_send_queue_id) return;
+  await db.identityDb((c) => outbox().cancel(c, actor, queued.email_send_queue_id)).catch((err) =>
+    logger.warn({ err: err && err.message, email_send_queue_id: queued.email_send_queue_id }, "[compliance] queued email could not be taken back"));
 }
 
 /**
  * Request on a card. `db` is `{ tenantDb, identityDb }` from the request, so
- * each step runs on its own schema (see the header).
+ * each step runs on its own schema (see the header). The ORDER is the point:
+ * save, then queue, then record. Nothing is queued for a request that could
+ * not be saved, and a request whose email could not be queued is taken back.
  */
 async function request(db, { kind, partyId, input, actor, env, slug }) {
-  const plan = await db.tenantDb((c) => prepareRequest(c, { kind, partyId, input }));
-  const queued = await db.identityDb((c) => queueEmail(c, actor, {
-    connectionId: input.connection_id, to: input.to, cc: input.cc, email: plan.email, env, slug, sendPoint: "compliance.request",
-  }));
-  return db.tenantDb((c) => recordRequest(c, { plan, input, queued, actor }));
+  const plan = await db.tenantDb(async (c) => {
+    const p = await prepareRequest(c, { kind, partyId, input });
+    const saved = await saveRequest(c, { plan: p, input, actor });
+    return { ...p, requestId: saved.request_id };
+  });
+  const takeBack = () => db.tenantDb((c) => repo.deleteUnsentRequest(c, plan.requestId)).catch((err) =>
+    logger.warn({ err: err && err.message, request_id: plan.requestId }, "[compliance] unsent request could not be removed"));
+
+  let queued;
+  try {
+    queued = await db.identityDb((c) => queueEmail(c, actor, {
+      connectionId: input.connection_id, to: input.to, cc: input.cc, email: plan.email, env, slug, sendPoint: "compliance.request",
+    }));
+  } catch (err) {
+    await takeBack();
+    throw err;
+  }
+  try {
+    return await db.tenantDb((c) => recordRequest(c, { plan, requestId: plan.requestId, input, queued, actor }));
+  } catch (err) {
+    await unqueue(db, actor, queued);
+    await takeBack();
+    throw err;
+  }
 }
 
-/** Chase again, in the same conversation, for what is still outstanding. */
+/**
+ * Chase again, in the same conversation, for what is still outstanding.
+ *
+ * Nothing is written before the queue here (the request already exists), so
+ * the order is check, queue, record; a record that fails takes the queued
+ * chase back, so a retry does not send the client two.
+ */
 async function chase(db, { requestId, input = {}, actor, env, slug }) {
   const plan = await db.tenantDb(async (c) => {
     const req = await repo.requestById(c, requestId);
@@ -204,11 +265,16 @@ async function chase(db, { requestId, input = {}, actor, env, slug }) {
     connectionId: plan.req.email_connection_id, to: plan.req.to_addresses, cc: plan.req.cc_addresses, email: plan.email, env, slug,
     reply: { messageIds: plan.req.message_ids }, sendPoint: "compliance.chase",
   }));
-  return db.tenantDb(async (c) => {
-    if (queued.message_id_header) await repo.addSent(c, requestId, { messageId: queued.message_id_header, chase: true });
-    await audit(c, { actorUserId: actor.user_id || null, action: "compliance.documents_chased", moduleKey: events.MODULE, entityRef: plan.req.entity_ref, after: { request_id: requestId } });
-    return { request_id: requestId, release_at: queued.release_at, undo_seconds: queued.undo_seconds, test_mode: !!queued.test_mode };
-  });
+  try {
+    return await db.tenantDb((c) => atomically(c, async () => {
+      if (queued.message_id_header) await repo.addSent(c, requestId, { messageId: queued.message_id_header, chase: true });
+      await audit(c, { actorUserId: actor.user_id || null, action: "compliance.documents_chased", moduleKey: events.MODULE, entityRef: plan.req.entity_ref, after: { request_id: requestId } });
+      return { request_id: requestId, release_at: queued.release_at, undo_seconds: queued.undo_seconds, test_mode: !!queued.test_mode };
+    }));
+  } catch (err) {
+    await unqueue(db, actor, queued);
+    throw err;
+  }
 }
 
 /**
@@ -269,17 +335,23 @@ async function sendBack(db, { receivedId, input, actor, env, slug }) {
     connectionId: plan.req.email_connection_id, to, cc: plan.req.cc_addresses, email: plan.email, env, slug,
     reply: { messageIds: plan.req.message_ids }, sendPoint: "compliance.send_back",
   }));
-  return db.tenantDb(async (c) => {
-    const decidedBy = await resolveActorId(c, actor.user_id);
-    await repo.decideReceived(c, receivedId, { status: "SENT_BACK", note: input.reason, decidedBy });
-    await decisions.settle(c, `compliance_received:${receivedId}`, { approved: false, actor, note: input.reason, notifyRequester: false });
-    if (queued.message_id_header) await repo.addSent(c, plan.req.request_id, { messageId: queued.message_id_header });
-    await audit(c, {
-      actorUserId: actor.user_id || null, action: events.DOC_SENT_BACK, moduleKey: events.MODULE, entityRef: plan.got.entity_ref,
-      after: { received_id: receivedId, file: plan.got.filename, reason: input.reason },
-    });
-    return { received_id: receivedId, release_at: queued.release_at, undo_seconds: queued.undo_seconds, test_mode: !!queued.test_mode };
-  });
+  try {
+    return await db.tenantDb((c) => atomically(c, async () => {
+      const decidedBy = await resolveActorId(c, actor.user_id);
+      await repo.decideReceived(c, receivedId, { status: "SENT_BACK", note: input.reason, decidedBy });
+      await decisions.settle(c, `compliance_received:${receivedId}`, { approved: false, actor, note: input.reason, notifyRequester: false });
+      if (queued.message_id_header) await repo.addSent(c, plan.req.request_id, { messageId: queued.message_id_header });
+      await audit(c, {
+        actorUserId: actor.user_id || null, action: events.DOC_SENT_BACK, moduleKey: events.MODULE, entityRef: plan.got.entity_ref,
+        after: { received_id: receivedId, file: plan.got.filename, reason: input.reason },
+      });
+      return { received_id: receivedId, release_at: queued.release_at, undo_seconds: queued.undo_seconds, test_mode: !!queued.test_mode };
+    }));
+  } catch (err) {
+    // Still PENDING on the card: the reason must not reach the sender twice.
+    await unqueue(db, actor, queued);
+    throw err;
+  }
 }
 
-module.exports = { options, senderMailboxes, prepareRequest, recordRequest, request, chase, approve, sendBack };
+module.exports = { options, senderMailboxes, prepareRequest, saveRequest, recordRequest, request, chase, approve, sendBack };

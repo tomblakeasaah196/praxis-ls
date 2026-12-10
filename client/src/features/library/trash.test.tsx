@@ -1,0 +1,86 @@
+/**
+ * The Library Trash (DOC-15, owner answer 6): Restore is offered for a kind of
+ * document the reader may remove, Delete for Good only with Full on the vault,
+ * and Delete for Good asks first.
+ */
+import { describe, it, expect, vi, beforeEach } from "vitest";
+import { screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { renderScreen } from "@/test/screen-harness";
+
+vi.mock("@/lib/api-client", async () => {
+  const { apiClientMock } = await import("@/test/screen-harness");
+  return apiClientMock();
+});
+
+const { granted } = vi.hoisted(() => ({ granted: new Set<string>() }));
+vi.mock("@/lib/route-access", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/route-access")>();
+  return {
+    ...actual,
+    useCan: (moduleKey: string) => (action: string, other?: string) =>
+      granted.has(`${other || moduleKey}:${action}`),
+    useCanOpenRoute: () => () => true,
+  };
+});
+
+import { TrashPage } from "./trash";
+
+const removed = new Date().toISOString();
+const ROWS = [
+  {
+    doc_id: "v-1",
+    name: "Trade Register RC-123",
+    belongs_to: "Client: Harbour Freight",
+    trashed_at: removed,
+    trashed_by_name: "Ada Mbeki",
+    trash_kind: "client",
+    trash_days_left: 30,
+  },
+  {
+    doc_id: "v-2",
+    name: "Tax Card NIU-9",
+    belongs_to: "Supplier: Coastal Haulage",
+    trashed_at: removed,
+    trashed_by_name: "Ada Mbeki",
+    trash_kind: "supplier",
+    trash_days_left: 2,
+  },
+];
+
+const routes = { "/documents": ROWS };
+
+function rowOf(name: string) {
+  const cell = screen.getAllByText(name)[0];
+  return cell.closest("tr") ?? cell.closest("li") ?? cell.parentElement!;
+}
+
+describe("Library Trash", () => {
+  beforeEach(() => granted.clear());
+
+  it("offers Restore only for a kind the reader may remove, and no Delete for Good without Full", async () => {
+    granted.add("MOD-03:delete");
+    renderScreen(<TrashPage />, { routes });
+    await screen.findAllByText("Trade Register RC-123");
+    expect(within(rowOf("Trade Register RC-123") as HTMLElement).queryByRole("button", { name: "Restore" })).not.toBeNull();
+    expect(within(rowOf("Tax Card NIU-9") as HTMLElement).queryByRole("button", { name: "Restore" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Delete for Good" })).toBeNull();
+  });
+
+  it("shows the days each document has left", async () => {
+    granted.add("MOD-03:delete");
+    renderScreen(<TrashPage />, { routes });
+    expect((await screen.findAllByText("30 days")).length).toBeGreaterThan(0);
+    expect(screen.getAllByText("2 days").length).toBeGreaterThan(0);
+  });
+
+  it("Delete for Good names the document and asks before anything is deleted", async () => {
+    granted.add("MOD-64:delete");
+    renderScreen(<TrashPage />, { routes });
+    await screen.findAllByText("Trade Register RC-123");
+    const user = userEvent.setup();
+    await user.click(within(rowOf("Trade Register RC-123") as HTMLElement).getByRole("button", { name: "Delete for Good" }));
+    const dialog = await screen.findByRole("dialog", { name: "Delete Trade Register RC-123 for good?" });
+    expect(within(dialog).getByRole("button", { name: "Delete for Good" })).toBeTruthy();
+  });
+});

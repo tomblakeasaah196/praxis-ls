@@ -43,7 +43,7 @@ export function TowerHero({
   // decision 08/12/2026): the file count is Operations, the approvals count
   // is the approvals queue.
   const showFiles = canOpen("/operations/files");
-  const showApprovals = !!approvals && canOpen("/governance/approvals");
+  const showApprovals = !!approvals && canOpen("/control/approvals");
   const subline = [
     showFiles &&
       `${activeFiles} operations file${activeFiles === 1 ? "" : "s"} in motion.`,

@@ -34,6 +34,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { parseChapter } = require("../../packages/shared/guide/parse");
 const src = require("./sources");
+const { dropClockReminder } = require("../video/quiet-reminder");
 
 /** The fixed clock every picture is taken at (§6.1): 01/12/2026, 10:00 in Douala. */
 const CLOCK = new Date("2026-12-01T10:00:00+01:00");
@@ -395,6 +396,10 @@ async function takeOne(browser, ctx, item, spec, device) {
   let page = null;
   try {
     await context.clock.setFixedTime(CLOCK);
+    // The clock reminder is decided by the server from the REAL time of day,
+    // not from CLOCK, so it drew over every retake after the start time
+    // (10/12/2026). Dropped from this browser only: scripts/video/quiet-reminder.js.
+    await dropClockReminder(context);
     await context.addInitScript(() => document.addEventListener("DOMContentLoaded", () => document.documentElement.setAttribute("spellcheck", "false")));
     if (spec.env === "test") {
       await context.addInitScript(() => {

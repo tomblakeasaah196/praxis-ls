@@ -60,12 +60,6 @@ const SECTIONS: Section[] = [
         icon: "palette",
       },
       {
-        to: "/my-appearance",
-        label: "My Appearance",
-        desc: "Your own fonts: overrides the workspace, for you only",
-        icon: "palette",
-      },
-      {
         to: "/workspace/my-hr",
         label: "My HR",
         desc: "Your payslips, leave & advances",
@@ -214,13 +208,13 @@ const SECTIONS: Section[] = [
         icon: "key",
       },
       {
-        to: "/governance/users",
+        to: "/control/users",
         label: "IAM & Security",
         desc: "People, what each can do, signing authorities and sessions",
         icon: "shield",
       },
       {
-        to: "/governance/roles",
+        to: "/control/roles",
         label: "Roles & Access",
         desc: "Each role's access by family or module, and its hidden fields",
         icon: "shield",
@@ -237,7 +231,7 @@ const SECTIONS: Section[] = [
     heading: "Administration",
     cards: [
       {
-        to: "/ai-control",
+        to: "/control/ai",
         label: "AI Control",
         desc: "AI features, per-user access & spend caps",
         icon: "shield",

@@ -71,8 +71,39 @@ describe("what a reader reaches", () => {
     expect(reach.modules).toContain("MOD-51");
   });
 
+  // DOC-06 (Configure review 09/12/2026): every role held MOD-64 edit, so edit
+  // made everyone a vault administrator. Edit uploads; approve administers;
+  // full (the level holding delete) also reads every mail attachment.
+  it("makes a vault administrator of MOD-64 approve, never of edit", async () => {
+    identityCache.getGrants.mockImplementation(async (_c, { module }) =>
+      module === "MOD-64" ? [{ can_read: true, can_create: true, can_update: true, can_approve: false, can_delete: false }] : [],
+    );
+    expect(await library.reachFor({}, { user_id: "u", role_ids: ["r"] })).toMatchObject({ admin: false, allMail: false });
+    identityCache.getGrants.mockImplementation(async (_c, { module }) =>
+      module === "MOD-64" ? [{ can_read: true, can_update: true, can_approve: true, can_delete: false }] : [],
+    );
+    expect(await library.reachFor({}, { user_id: "u", role_ids: ["r"] })).toMatchObject({ admin: true, allMail: false });
+  });
+
+  it("reads every mail attachment only with MOD-64 full", async () => {
+    identityCache.getGrants.mockImplementation(async (_c, { module }) =>
+      module === "MOD-64" ? [{ can_read: true, can_update: true, can_approve: true, can_delete: true }] : [],
+    );
+    expect(await library.reachFor({}, { user_id: "u", role_ids: ["r"] })).toMatchObject({ admin: true, allMail: true });
+    const params = [];
+    const sql = library.readable({ ceo: false, userId: "u", employeeId: null, modules: [], admin: true, allMail: true }, params);
+    expect(params).toContain(true);
+    expect(sql).toMatch(/= 'mail' THEN \(\$\d+::boolean OR /);
+  });
+
+  it("never lists a picture from inside an email", () => {
+    const { category } = library.columns();
+    expect(category).toContain("MAIL_INLINE_IMAGE");
+    expect(category).toMatch(/ea\.disposition = 'inline'.*THEN 'other'/s);
+  });
+
   it("is nobody's for no user, and only one's own without grants", () => {
-    expect(library.ownOnly(null)).toEqual({ ceo: false, userId: null, employeeId: null, modules: [], admin: false });
+    expect(library.ownOnly(null)).toEqual({ ceo: false, userId: null, employeeId: null, modules: [], admin: false, allMail: false });
     expect(library.ownOnly({ user_id: "u", employee_id: "e" })).toMatchObject({ userId: "u", employeeId: "e", modules: [], admin: false });
   });
 

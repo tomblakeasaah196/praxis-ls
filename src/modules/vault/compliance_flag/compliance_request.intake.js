@@ -73,7 +73,7 @@ async function onInbound(client, { messageId, threadId = null, inReplyTo = null,
         title: `${name} sent ${received === 1 ? "a document" : `${received} documents`}`,
         body: "Review and approve them on Compliance Flags.",
         entityRef: req.entity_ref,
-        url: "/vault/compliance-flags",
+        url: "/control/compliance-flags",
         category: "compliance",
       });
     }

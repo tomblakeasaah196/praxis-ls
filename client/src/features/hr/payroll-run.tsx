@@ -883,7 +883,7 @@ export function RunView({
                 ? tv("With {{who}}. The run moves on once it is approved.", { who: waiting.waits_on })
                 : tr("The run moves on once it is approved.")}
             </span>
-            <AccessLink to="/governance/approvals" className="text-sm text-primary-ink underline-offset-2 hover:underline">
+            <AccessLink to="/control/approvals" className="text-sm text-primary-ink underline-offset-2 hover:underline">
               {tr("Open Approvals")}
             </AccessLink>
           </div>

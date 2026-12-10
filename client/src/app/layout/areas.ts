@@ -39,6 +39,34 @@ export type AreaSection = {
   to?: string;
 };
 
+/**
+ * A section offered only to a person who may DO something, not just read the
+ * area. Kept beside AREAS rather than in a section literal, because the Help
+ * Center's twin of this file (packages/shared/guide/areas.js) reads sections
+ * as plain `{ key, label }`.
+ *
+ * The Library Trash (DOC-15, owner answer 5, 10/12/2026) is for whoever may
+ * remove a document: `delete` on clients or suppliers, or Full on the vault.
+ */
+export const SECTION_NEEDS: Readonly<Record<string, { anyOf: readonly string[]; action: "delete" }>> = {
+  "/library/trash": { anyOf: ["MOD-03", "MOD-04", "MOD-64"], action: "delete" },
+};
+
+/**
+ * Does this person get the section at `route`? Yes unless SECTION_NEEDS names
+ * it and they hold none of its modules with the action. Unknown actions (an
+ * older API, the first paint) are offered, as `canDo` offers them.
+ */
+export function sectionOffered(
+  access: { actions?: Record<string, string[]>; isCeo?: boolean },
+  route: string,
+): boolean {
+  const needs = SECTION_NEEDS[route];
+  if (!needs || access.isCeo || !access.actions) return true;
+  const held = access.actions;
+  return needs.anyOf.some((m) => (held[m.toUpperCase()] ?? []).includes(needs.action));
+}
+
 export type Area = {
   /** Stable id. Used as a rail-pin key, so renaming one un-pins it. */
   key: string;
@@ -47,6 +75,13 @@ export type Area = {
   basePath: string;
   /** Where the area's own landing page is. Defaults to `basePath`. */
   to?: string;
+  /** The family an area OPEN TO EVERYONE sits in. An area is normally placed by
+   *  the vote of its screens' modules (ribbon-model.ts), and an area with no
+   *  gated screen has no vote and is dropped. This places one that is meant to
+   *  be there for every signed-in person (the Help Center). Never set it on a
+   *  gated area: its modules decide. Written after `to` and before
+   *  `sections`, the order packages/shared/guide/areas.js reads. */
+  family?: string;
   sections: AreaSection[];
 };
 
@@ -94,6 +129,10 @@ export const AREAS: Area[] = [
       // people cannot open. My Security is LAST, on the owner's word.
       // Ungated: each reads only the caller's own rows.
       { key: "notifications", label: "Notifications" },
+      // Your own text size, fonts, rail shortcuts and Control Tower band
+      // (SET-17, 10/12/2026): about the person signed in, so it is a tab here
+      // for everyone, like My HR. Ungated: it reads only the caller's own row.
+      { key: "my-appearance", label: "My Appearance" },
       { key: "my-security", label: "My Security" },
     ],
   },
@@ -123,6 +162,16 @@ export const AREAS: Area[] = [
     key: "support",
     label: "Support & Feedback",
     basePath: "/support",
+    sections: [],
+  },
+  // The Help Center in the Monitor row (SET-11, 10/12/2026); the sidebar link
+  // stays. It is open to everyone, so it has no module to vote with and
+  // `family` places it instead (ribbon-model.ts).
+  {
+    key: "help",
+    label: "Help Center",
+    basePath: "/help",
+    family: "monitor",
     sections: [],
   },
 
@@ -279,44 +328,35 @@ export const AREAS: Area[] = [
     ],
   },
   {
-    key: "vault",
-    label: "Vault & Compliance",
-    basePath: "/vault",
+    key: "library",
+    label: "Library",
+    basePath: "/library",
+    // The document library on its own, right after Master Data (Configure
+    // review Q2, CFG-07). Search by reference lives in its one search box (Q4).
     sections: [
-      { key: "overview", label: "Overview" },
       { key: "documents", label: "Documents" },
-      { key: "signatures", label: "Signatures" },
-      { key: "compliance-flags", label: "Compliance Flags" },
-      { key: "reports", label: "Reports" },
+      { key: "trash", label: "Trash" },
     ],
   },
   {
-    key: "governance",
-    label: "Governance & Security",
-    basePath: "/governance",
-    // Governance and Security & Access, merged on 4 Dec 2026 (see
-    // features/governance/hub.tsx for what went where). Work first, the
-    // people and roles that do it next, the record last.
+    key: "control",
+    label: "Control",
+    basePath: "/control",
+    // Vault & Compliance, Governance & Security and AI Control as ONE section
+    // (Configure review Q1, CFG-01, 10/12/2026). Daily work first, on the
+    // owner's word: what waits on a decision, then the flags, then the people
+    // and roles, the record, and AI last. Each tab keeps the module that gated
+    // it before the merge, so no grant moved. The old addresses redirect
+    // (app.tsx, screen-registry.json redirects[]).
     sections: [
+      { key: "overview", label: "Overview" },
       { key: "approvals", label: "Approvals" },
-      // Renamed from "Workflows" (WF-08); the key stays so old links work.
-      { key: "workflows", label: "Approval Chains" },
+      { key: "approval-chains", label: "Approval Chains" },
+      { key: "compliance-flags", label: "Compliance Flags" },
       { key: "users", label: "Users" },
       { key: "roles", label: "Roles" },
-      { key: "audit", label: "Audit Ledger" },
-    ],
-  },
-  {
-    key: "ai-control",
-    label: "AI Control",
-    basePath: "/ai-control",
-    // Two pages since the 3 Dec 2026 simplification (tracker I-08): what the
-    // assistant cost this month against the cap, and the cap itself. Who may
-    // use Praxis AI is the Praxis AI line in role permissions (MOD-78), and the
-    // vendor, model, token and health detail went to the platform console.
-    sections: [
-      { key: "overview", label: "Overview" },
-      { key: "settings", label: "Settings" },
+      { key: "audit", label: "Audit Log" },
+      { key: "ai", label: "AI Control" },
     ],
   },
   {
@@ -398,6 +438,27 @@ export function sectionsOf(basePath: string): AreaSection[] {
  * excluded from prefix matching entirely and handled as the exact `/` case —
  * an empty prefix matches everything.
  */
+/**
+ * Area keys that existed before the Configure round (10/12/2026), and what
+ * each became. A person's saved rail and tower pins are stored by key, so
+ * without this a pinned Vault would silently vanish from their shortcuts.
+ */
+export const RENAMED_AREA_KEY: Record<string, string> = {
+  vault: "library",
+  governance: "control",
+  "ai-control": "control",
+};
+
+/** A saved pin list read in today's keys, each area once, in its order. */
+export function currentAreaKeys(saved: string[]): string[] {
+  const out: string[] = [];
+  for (const k of saved) {
+    const key = RENAMED_AREA_KEY[k] ?? k;
+    if (!out.includes(key)) out.push(key);
+  }
+  return out;
+}
+
 export function areaForPath(pathname: string): Area | undefined {
   if (pathname === "/") return AREAS.find((a) => a.key === "tower");
   let best: Area | undefined;

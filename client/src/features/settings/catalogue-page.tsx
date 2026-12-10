@@ -96,7 +96,7 @@ export function ModuleCataloguePage() {
         title="Module Catalogue"
         description="Every MOD-xx the platform knows about: the same list role access is set on. Read-only."
         action={
-          <AccessLink to="/governance/roles">
+          <AccessLink to="/control/roles">
             <Button variant="outline">Roles</Button>
           </AccessLink>
         }

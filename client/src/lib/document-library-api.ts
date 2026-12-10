@@ -1,5 +1,5 @@
 /**
- * The Documents library (Vault & Compliance · Documents, doc/DOCUMENT_LIBRARY.md).
+ * The Documents library (Library · Documents, doc/DOCUMENT_LIBRARY.md).
  *
  * The server lists only what the reader may open and names each row from its
  * record; this module is its client: the tiles, the type list, a file's
@@ -29,6 +29,11 @@ export type LibraryRow = {
   number: string | null;
   party: string | null;
   belongs_to: string | null;
+  /** In the Library Trash (DOC-15): when, by whom, from which kind of record, and the whole days left. */
+  trashed_at?: string | null;
+  trashed_by_name?: string | null;
+  trash_kind?: "client" | "supplier" | null;
+  trash_days_left?: number | null;
   area: Area | null;
   area_label: string | null;
   area_label_fr: string | null;
@@ -51,6 +56,8 @@ export type LibraryRow = {
   expires: string | null;
   uploaded_by: string | null;
   signed: boolean;
+  /** `<prefix>:<record id>`: the record this file is about. */
+  entity_ref: string | null;
   doc_type: string | null;
   doc_type_ref_id: string | null;
   dossier_id: string | null;
@@ -115,6 +122,12 @@ export const documentVersions = (id: string) =>
   tenant<LibraryVersion[]>(`/documents/${encodeURIComponent(id)}/versions`);
 export const archiveDocument = (id: string) =>
   tenant(`/documents/${encodeURIComponent(id)}`, { method: "DELETE" });
+/** Put a document in the Trash back on its client or supplier (DOC-15). */
+export const restoreDocument = (id: string) =>
+  tenant(`/documents/${encodeURIComponent(id)}/restore`, { method: "POST" });
+/** Delete a document in the Trash for good: its file and its row (DOC-15, Full on the vault). */
+export const deleteDocumentForGood = (id: string) =>
+  tenant(`/documents/${encodeURIComponent(id)}/forever`, { method: "DELETE" });
 
 /** What a document belongs to, when it is filed through a record. */
 export type BelongsKind = "none" | "entity" | "client" | "supplier" | "employee" | "dossier";

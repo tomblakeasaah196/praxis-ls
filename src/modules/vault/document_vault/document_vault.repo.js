@@ -89,6 +89,12 @@ async function archive(client, id) {
  * named from their records, paged at 25.
  * ------------------------------------------------------------------ */
 
+/** The party a document in the Trash belonged to, from its snapshot (15180). */
+const TRASH_PARTY = `CASE dv.trash_payload->>'kind'
+    WHEN 'client' THEN (SELECT x.name FROM client_master x WHERE x.client_id = (dv.trash_payload->>'party_id')::uuid)
+    WHEN 'supplier' THEN (SELECT x.name FROM supplier_master x WHERE x.supplier_id = (dv.trash_payload->>'party_id')::uuid)
+  END`;
+
 /** A row that holds a file: a placeholder captured before its bytes is not one. */
 const HAS_FILE = "dv.storage_path NOT LIKE 'pending://%'";
 
@@ -108,7 +114,13 @@ async function namedRows(client, ids) {
             dv.original_name, dv.uploaded_by, dv.storage_path, dv.client_id, dv.dossier_id, dv.content_hash,
             dv.title, dv.tags, dv.expires_on, dv.replaces_doc_id, dv.doc_type_ref_id,
             ${library.SIGNED} AS signed, NOT ${library.CURRENT} AS replaced,
-            ${c.type_label} AS type_label, ${c.number} AS number, ${c.party} AS party, ${c.area} AS area,
+            ${c.type_label} AS type_label,
+            -- A document in the Trash has lost its record (DOC-15): its number and
+            -- party are read from the snapshot Restore will put back.
+            COALESCE(${c.number}, dv.trash_payload->'row'->>'document_number') AS number,
+            COALESCE(${c.party}, ${TRASH_PARTY}) AS party, ${c.area} AS area,
+            dv.trashed_at, dv.trash_payload->>'kind' AS trash_kind,
+            (SELECT u.full_name FROM app_user u WHERE u.user_id = dv.trashed_by) AS trashed_by_name,
             ${c.category} AS category, ${c.file_name} AS file_name, ${c.mail_subject} AS mail_subject,
             ${c.corporate_entity} AS corporate_entity_id,
             r.p AS ref_prefix, r.rid AS ref_id, ${c.client_ref} AS client_ref, ${c.supplier_ref} AS supplier_ref,
@@ -140,6 +152,13 @@ function filtersOf(reach, q, params, c) {
   };
   const wh = [HAS_FILE, library.CURRENT, `${c.category} = ${bind(q.tab === "mail" ? "mail" : "business", "text")}`];
   wh.push(library.readable(reach, params, c));
+  // The Trash (DOC-15) is its own list: what this reader could open AND may
+  // remove (owner answer 5, 10/12/2026). Every other list leaves it out.
+  if (truthy(q.trash)) {
+    const may = reach.removable || { all: false, modules: [] };
+    wh.push("dv.trashed_at IS NOT NULL");
+    wh.push(`(${bind(Boolean(reach.ceo || may.all), "boolean")} OR (${c.owners}) && ${bind(may.modules || [], "text[]")})`);
+  } else wh.push("dv.trashed_at IS NULL");
   if (q.status) wh.push(`dv.status = ${bind(String(q.status).toUpperCase(), "text")}`);
   else wh.push("dv.status <> 'ARCHIVED'");
   if (q.area) wh.push(`${c.area} = ${bind(q.area, "text")}`);
@@ -196,11 +215,19 @@ async function pageOf(client, reach, q) {
   const recent = truthy(q.recent);
   const seen = recent ? seenBy(reach, params) : "";
   const { wh, words } = filtersOf(reach, q, params, c);
+  // Search by reference (CFG-03, 10/12/2026): the Signatures tab's lookup moved
+  // here, so a search that IS a document's number puts that document first,
+  // and the screen opens it. One word only: a number has no spaces.
+  let exact = "";
+  if (words.length === 1) {
+    params.push(words[0]);
+    exact = `(search_fold(coalesce(${c.number}, '')) = search_fold($${params.length}::text)) DESC,`;
+  }
   const { rows } = await client.query(
     `SELECT dv.doc_id, ${TOTAL_COL}
        FROM document_vault dv ${library.REF_JOIN} ${hayOf(c, words)} ${seen}
       WHERE ${wh.join(" AND ")}
-      ORDER BY ${recent ? "seen.at DESC," : ""} dv.created_at DESC, dv.doc_id DESC
+      ORDER BY ${exact} ${recent ? "seen.at DESC," : ""} ${truthy(q.trash) ? "dv.trashed_at DESC," : ""} dv.created_at DESC, dv.doc_id DESC
       LIMIT $1 OFFSET $2`,
     params,
   );

@@ -4,22 +4,43 @@
  */
 import { ApiError, api, apiUpload, session } from "@/lib/api";
 
-export type PurgeType = "dossier" | "costing" | "quotation" | "invoice" | "person";
+export type PurgeType = "dossier" | "costing" | "quotation" | "invoice" | "client" | "supplier" | "lead" | "person";
+
+/** Test parties (PRG-07): ticked several at a time into one request. */
+export type PartyType = "client" | "supplier" | "lead";
+export const PARTY_TYPES: PartyType[] = ["client", "supplier", "lead"];
+export const isParty = (t: PurgeType): t is PartyType => (PARTY_TYPES as PurgeType[]).includes(t);
+
+/** A party's emails: deleted with it (the default), or kept in the mailbox and unlinked. */
+export type MailChoice = "delete" | "unlink";
+export const MAIL_LABEL: Record<MailChoice, string> = {
+  delete: "Delete Their Emails Too",
+  unlink: "Keep the Emails, Unlink Them",
+};
 
 export type PurgeStatus = "awaiting_ceo" | "approved" | "declined" | "executed" | "cancelled" | "expired" | "failed";
 
-export type SearchHit = { id: string; what: string; label?: string | null; number?: string | null; status?: string | null; date?: string | null; amount?: string | number | null; currency?: string | null; client?: string | null; has_login?: boolean; staff_no?: string | null };
+export type SearchHit = { id: string; what: string; label?: string | null; number?: string | null; status?: string | null; date?: string | null; amount?: string | number | null; currency?: string | null; client?: string | null; has_login?: boolean; staff_no?: string | null; also_supplier?: boolean; also_client?: boolean };
 
 export type PlanNode = { key: string; table: string; id: string; via: string; phase: string; parent: string | null; what: string; number: string | null; status: string | null; date?: string | null; amount?: string | number | null; currency?: string | null };
 export type Candidate = { key: string; type: string; role: "child" | "related"; ticked: boolean; why: string; parent: string | null; what: string; number: string | null; status: string | null };
 export type NumberOutcome = { key: string; what: string; number: string; outcome: "freed" | "gap"; reason: string };
-export type Issue = { code: string; message: string };
+export type Issue = { code: string; message: string; item?: string; item_label?: string };
 export type Category = { key: string; label: string; count: number; items: { what: string; label: string | null }[]; handover_to: string | null; handover_name: string | null; outcome: string };
 export type AttachedRow = { table: string; what: string; outcome: "goes" | "link cleared" | "kept"; count: number };
 export type Colleague = { user_id: string; full_name: string; email: string };
 
+/** One record of a request of several (PRG-07), with its own plan. */
+export type BatchItem = { key: string; type: PartyType | PurgeType; id: string; label: string; covered_by: string | null; plan: Plan };
+export type MailCounts = { choice: MailChoice; threads: number; messages: number; attachments: number };
+
 export type Plan = {
-  kind?: "person";
+  kind?: "person" | "batch";
+  // Several records (PRG-07)
+  items?: BatchItem[];
+  mail?: MailCounts;
+  party?: boolean;
+  covered?: boolean;
   root: { type: string; id: string; what: string; number: string | null; status?: string | null; email?: string };
   candidates?: Candidate[];
   nodes: PlanNode[];
@@ -32,7 +53,7 @@ export type Plan = {
   warnings: Issue[];
   blockers: Issue[];
   hash: string;
-  dry_run?: { ok: boolean; skipped?: boolean; message?: string; total?: number };
+  dry_run?: { ok: boolean; skipped?: boolean; message?: string; total?: number; items?: { key: string; ok: boolean; covered?: boolean; label?: string; message?: string }[] };
   // A person (PRG-03)
   person?: { full_name: string; email: string | null; status: string | null; roles: string[]; employee_status: string | null; has_login?: boolean; staff_no?: string | null };
   // A person who never signed in (PRG-06): deleted whole, or set Terminated when history hangs on them.
@@ -44,7 +65,11 @@ export type Plan = {
 };
 
 export type Handover = Partial<Record<"files" | "tasks" | "clients" | "approvals" | "mailbox" | "documents", string | null>>;
-export type Selection = { type: PurgeType; id: string; exclude?: string[]; include?: string[]; handover?: Handover };
+export type PartyItem = { type: PartyType; id: string; exclude?: string[]; include?: string[] };
+/** One record (type and id), or several test parties at once (items and their mail choice). */
+export type Selection =
+  | { type: PurgeType; id: string; exclude?: string[]; include?: string[]; handover?: Handover }
+  | { items: PartyItem[]; mail: MailChoice };
 
 export type QuarantinedFile = { doc_id: string; name: string | null; quarantine_key: string | null; outcome: string };
 
@@ -191,6 +216,9 @@ export type ApprovalView = {
   journal_entries: number;
   numbers: { number: string; outcome: "freed" | "gap" }[];
   warnings: string[];
+  // Several records (PRG-07): one line each, and what happens to their emails.
+  items?: string[];
+  mail?: MailCounts & { sentence: string };
 };
 
 async function publicCall<T>(path: string, body?: unknown): Promise<T> {
@@ -243,5 +271,15 @@ export const TYPE_LABEL: Record<PurgeType, string> = {
   costing: "Costing",
   quotation: "Quotation",
   invoice: "Invoice",
+  client: "Client",
+  supplier: "Supplier",
+  lead: "Lead",
   person: "Person",
 };
+
+/** "3 email conversations (5 emails, 2 attachments)", or null when there are none. */
+export function mailCountsText(m?: MailCounts | null): string | null {
+  if (!m || !m.threads) return null;
+  const n = (k: number, one: string, many: string) => `${k} ${k === 1 ? one : many}`;
+  return `${n(m.threads, "email conversation", "email conversations")} (${n(m.messages, "email", "emails")}, ${n(m.attachments, "attachment", "attachments")})`;
+}

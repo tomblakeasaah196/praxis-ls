@@ -15,6 +15,7 @@
 const fs = require("node:fs");
 const path = require("node:path");
 const { launch } = require("./browser");
+const { dropClockReminder } = require("./quiet-reminder");
 const { DESKTOP, PHONE } = require("./style");
 
 /** The browsers filming presents as: Chrome on a Windows computer and on an Android phone. */
@@ -215,6 +216,9 @@ async function filmShot(browser, shot, dir, { origin, password, emailOf }) {
     geolocation: { latitude: 4.0511, longitude: 9.7679 },
     ...(shot.still ? { reducedMotion: "reduce" } : {}),
   });
+  // The clock reminder window follows the REAL time of day on the server, so a video filmed after
+  // the start time showed "Time to Clock In" over every scene. Dropped in this browser only.
+  await dropClockReminder(context);
   if (!phone) await context.addInitScript(CURSOR);
   if (shot.authenticator) await context.addInitScript(TOUCH_GATE);
   // No red underline under words the dictionary lacks as a person types.

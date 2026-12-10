@@ -111,6 +111,9 @@ module.exports = {
    * Gated on `export` (Q19): a print is a publish.
    */
   statement: asyncHandler(async (req, res) => {
+    // The reader's vault grants, read on LIVE BEFORE the business connection is
+    // opened: identity inside tenantDb shares its client and re-pins it.
+    const reach = req.identityDb ? await req.identityDb((i) => vault.readerReach(i, req.user, "view")) : null;
     const out = await req.tenantDb(async (c) => {
       if (req.query.format === "xlsx") {
         // registrationNumbers (PR-04): the cover's RCCM/NIU are our own entity's
@@ -131,8 +134,8 @@ module.exports = {
       // read must not become a 409 from fetchBytes' pending-row guard), then
       // reuse the bytes. Anything else renders fresh.
       if (data.statement_doc_id) {
-        const identity = req.identityDb ? await req.identityDb((i) => i) : null;
-        await vault.assertDocumentAccess(c, identity || c, data.statement_doc_id, req.user, "view");
+        if (reach) await vault.assertDocumentReach(c, reach, data.statement_doc_id, req.user);
+        else await vault.assertDocumentAccess(c, c, data.statement_doc_id, req.user, "view");
         const { doc, buffer } = await vault.fetchBytes(c, data.statement_doc_id);
         const meta = fileMeta(doc);
         return { buffer, filename: meta.filename, contentType: meta.contentType };

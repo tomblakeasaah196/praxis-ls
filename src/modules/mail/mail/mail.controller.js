@@ -275,9 +275,22 @@ module.exports = {
       ...req.body, file: req.file, slug: req.tenant && req.tenant.slug,
     })),
   })),
-  attachFromVault: asyncHandler(async (req, res) => res.status(201).json({
-    data: await req.identityDb((c) => attachments.fromVault(c, actor(req), req.body || {})),
-  })),
+  // In TEST a generated document (a payslip, an invoice) is vaulted in the
+  // TEST schema while the draft is in LIVE (DOC-12): its bytes are read there
+  // first, one connection after the other, and staged on the draft as a copy.
+  // LIVE, and a TEST id that IS in the LIVE vault, take the ordinary path:
+  // the same vault_id referenced, nothing copied.
+  attachFromVault: asyncHandler(async (req, res) => {
+    const input = req.body || {};
+    const who = actor(req);
+    const fromTest = await attachments.readTestDocument(
+      { tenantDb: req.tenantDb, identityDb: req.identityDb, env: req.env }, who, input.vault_id,
+    );
+    const data = await req.identityDb((c) => (fromTest
+      ? attachments.fromTestVault(c, who, { ...input, slug: req.tenant && req.tenant.slug }, fromTest)
+      : attachments.fromVault(c, who, input)));
+    return res.status(201).json({ data });
+  }),
   removeAttachment: asyncHandler(async (req, res) => res.json({
     data: await req.identityDb((c) => attachments.remove(c, actor(req), req.params.id, req.params.attachmentId)),
   })),

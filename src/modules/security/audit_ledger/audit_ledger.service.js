@@ -139,10 +139,12 @@ const listSecurityEvents = (client, q) => repo.listSecurityEvents(client, q);
 // runs it against BOTH the identity client and the tenant client and merges
 // the two ordered lists.
 const myFeed = (client, userId, cap) => repo.myFeed(client, userId, cap);
+const searchLog = (client, opts) => repo.searchLog(client, opts);
 
 module.exports = {
   ...crud, listSoftDeletes, requestRestore, restore,
   createReview, listReviews, getReview, decideEntry, completeReview,
   listSecurityEvents,
   myFeed,
+  searchLog,
 };

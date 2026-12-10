@@ -20,7 +20,7 @@ module.exports = recordProvider({
   type: "document",
   module: "MOD-64",
   label: { en: "Documents", fr: "Documents" },
-  route: "/vault/documents",
+  route: "/library/documents",
   from: `document_vault dv ${library.REF_JOIN}`,
   columns: ["dv.original_name", `(${c.type_label})`, `(${c.number})`, `(${c.party})`],
   select: `dv.doc_id AS id, ${c.number} AS ref,
@@ -28,9 +28,9 @@ module.exports = recordProvider({
                 THEN concat_ws(' · ', concat_ws(' ', ${c.type_label}, ${c.number}), ${c.party})
                 ELSE COALESCE(${c.file_name}, ${c.type_label}) END AS title,
            ${c.type_label} AS sub, dv.status AS status, dv.created_at AS date`,
-  where: `dv.storage_path NOT LIKE 'pending://%' AND dv.status <> 'ARCHIVED' AND ${c.category} = 'business'`,
+  where: `dv.storage_path NOT LIKE 'pending://%' AND dv.status <> 'ARCHIVED' AND dv.trashed_at IS NULL AND ${c.category} = 'business'`,
   prepare: (identityClient, user) => library.reachFor(identityClient, user),
   restrict: (reach, params) => library.readable(reach, params, c),
   order: "dv.created_at DESC",
-  url: (r) => `/vault/documents?focus=${encodeURIComponent(r.id)}`,
+  url: (r) => `/library/documents?focus=${encodeURIComponent(r.id)}`,
 });

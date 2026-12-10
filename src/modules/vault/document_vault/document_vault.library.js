@@ -18,12 +18,18 @@
  *   - the CEO reads everything;
  *   - the uploader reads what they uploaded;
  *   - a MAIL attachment is read by whoever may read that message (mailbox owner
- *     or member, and the thread's own visibility), a draft's by its author;
+ *     or member, and the thread's own visibility), a draft's by its author,
+ *     and by a holder of Full on the vault (MOD-64 delete: owner decision
+ *     10/12/2026, tracker DOC-06);
  *   - a PERSONAL document (payslip, contract, staff file, CV) is read through
  *     its own module's grant, or by the employee it is about. Never through the
  *     vault administrator's grant;
  *   - anything else is read through its own module's grant, or by a vault
- *     administrator (MOD-64 edit). MOD-64 view opens the screen, not the files.
+ *     administrator (MOD-64 APPROVE). MOD-64 view opens the screen, not the
+ *     files, and MOD-64 edit uploads: everyone may file a document, and sees
+ *     what they filed, without seeing every other party's bank letter. Until
+ *     10/12/2026 the administrator was MOD-64 edit, which all 17 roles on the
+ *     first tenant held, so the rule above was a rule for nobody (DOC-06).
  *
  * ── WHAT A ROW IS CALLED ────────────────────────────────────────────────────
  *
@@ -43,8 +49,13 @@ const identityCache = require("../../../shared/cache/identity-cache");
 const { DOC_TYPES } = require("./document_vault.types");
 // The mailbox's own thread rule, never a copy of it.
 const mailVisibility = require("../../mail/triage/visibility");
+// What a picture in an email is, decided once for mail and the library (DOC-01, DOC-02).
+const decorative = require("../../mail/mail/decorative");
 
-/** The vault administrator's grant: `edit` on it reads every business document. */
+/**
+ * The vault's own grant. `approve` on it reads every business document; `full`
+ * (the only level holding `delete`) also reads every mail attachment.
+ */
 const ADMIN_MODULE = "MOD-64";
 
 /** The parsed reference, joined once per row. */
@@ -175,10 +186,11 @@ const MAIL_PREFIXES = ["email_message", "email_draft", "email_attachment", "emai
  * They stay where they belong; the library does not list them.
  */
 const OTHER_TYPES = [
+  decorative.INLINE_DOC_TYPE,
   "COMMS_ATTACHMENT", "WET_SIGNATURE_SCAN", "QUOTE_ATTACHMENT", "ENQUIRY_ATTACHMENT", "ENQUIRY_REPLY_ATTACHMENT",
   "SITE_MEDIA", "INSIGHT_MEDIA", "SERVICE_TYPE_MEDIA", "SUCCESS_STORY_MEDIA",
 ];
-const OTHER_PREFIXES = ["client_chat", "contact_enquiry", "site_leader", "site_partner", "site_credential", "site_image", "insight_article", "success_story"];
+const OTHER_PREFIXES = ["mail_inline", "client_chat", "contact_enquiry", "site_leader", "site_partner", "site_credential", "site_image", "insight_article", "success_story"];
 
 /**
  * The library's areas, from the owning module's number, in the order the shell
@@ -261,7 +273,17 @@ function typeLabelSql() {
     ELSE 'Document' END`;
 }
 
+/**
+ * A picture inside an email (a signature logo, an icon) is not a document: the
+ * email draws it, the library does not list it (DOC-02). New ones are stored
+ * as MAIL_INLINE_IMAGE; the ones stored before that are recognised by the
+ * attachment row that points at them, with the same rule.
+ */
+const DECORATIVE_MAIL = `EXISTS (SELECT 1 FROM email_attachment ea
+    WHERE ea.vault_id = dv.doc_id AND ${decorative.decorativeSql("ea")})`;
+
 const CATEGORY = `CASE
+    WHEN r.p = ANY(${arr(MAIL_PREFIXES)}) AND ${DECORATIVE_MAIL} THEN 'other'
     WHEN r.p = ANY(${arr(MAIL_PREFIXES)}) THEN 'mail'
     WHEN dv.public_media_scope IS NOT NULL
       OR dv.doc_type = ANY(${arr(OTHER_TYPES)})
@@ -324,7 +346,12 @@ const CURRENT = "NOT EXISTS (SELECT 1 FROM document_vault nv WHERE nv.replaces_d
  */
 function columns() {
   const number = perPrefix("number");
-  const party = perPrefix("party");
+  // A mail attachment's party is the client or supplier its sender belongs
+  // to, filed when it arrived (DOC-04).
+  const party = `CASE WHEN r.p = ANY(${arr(MAIL_PREFIXES)}) THEN COALESCE(
+      (SELECT cm.name FROM client_master cm WHERE cm.client_id = dv.client_id),
+      (SELECT sm.name FROM supplier_master sm WHERE sm.supplier_id = dv.supplier_id))
+    ELSE ${perPrefix("party")} END`;
   const owners = ownersSql();
   const type = typeLabelSql();
   const fileName = "NULLIF(regexp_replace(COALESCE(dv.original_name, ''), '\\.[A-Za-z0-9]{1,8}$', ''), '')";
@@ -343,7 +370,7 @@ function columns() {
     // the library keeps its own. The library shows and filters by either.
     expires: `COALESCE(dv.expires_on, ${perPrefix("expires")})`,
     client_ref: `COALESCE(dv.client_id, ${perPrefixBy(clientOf)})`,
-    supplier_ref: perPrefixBy(supplierOf),
+    supplier_ref: `COALESCE(dv.supplier_id, ${perPrefixBy(supplierOf)})`,
     mail_subject: `CASE WHEN r.p = 'email_message' AND r.rid IS NOT NULL THEN (SELECT m.subject FROM email_message m WHERE m.email_message_id = r.rid)
                         WHEN r.p = 'email_draft' AND r.rid IS NOT NULL THEN (SELECT x.subject FROM email_draft x WHERE x.email_draft_id = r.rid) END`,
   };
@@ -363,23 +390,35 @@ function readable(reach, params, cols = columns()) {
   const employee = bind(reach.employeeId, "uuid");
   const modules = bind(reach.modules, "text[]");
   const admin = bind(Boolean(reach.admin), "boolean");
-  const mail = `CASE
-      WHEN r.p = 'email_message' AND r.rid IS NOT NULL THEN EXISTS (
+  const allMail = bind(Boolean(reach.allMail), "boolean");
+  // A message the reader may open: their mailbox (owned or shared with them,
+  // not archived) and the thread's own visibility.
+  const visibleMessage = (id) => `EXISTS (
         SELECT 1 FROM email_message m
           JOIN email_thread t ON t.email_thread_id = m.email_thread_id
           JOIN email_connection c ON c.email_connection_id = t.email_connection_id
-         WHERE m.email_message_id = r.rid
+         WHERE m.email_message_id = ${id}
            AND c.status <> 'ARCHIVED'
            AND (c.owner_user_id = ${user}
                 OR EXISTS (SELECT 1 FROM email_connection_member cm
                             WHERE cm.email_connection_id = c.email_connection_id AND cm.user_id = ${user} AND cm.revoked_at IS NULL))
-           AND ${mailVisibility.clause(user)})
+           AND ${mailVisibility.clause(user)})`;
+  // One stored file can belong to many emails (owner decision 10/12/2026:
+  // one copy of each file). It is read through ANY email that carries it and
+  // that the reader may open, never through the vault row's own reference
+  // alone: the second mailbox's member reaches the copy the first mailbox's
+  // email stored, and a stranger to both reaches nothing.
+  const mail = `(CASE
+      WHEN r.p = 'email_message' AND r.rid IS NOT NULL THEN ${visibleMessage("r.rid")}
       WHEN r.p = 'email_draft' AND r.rid IS NOT NULL THEN EXISTS (
         SELECT 1 FROM email_draft x WHERE x.email_draft_id = r.rid AND x.user_id = ${user})
-      ELSE FALSE END`;
+      ELSE FALSE END
+    OR EXISTS (SELECT 1 FROM email_attachment ea
+                WHERE ea.vault_id = dv.doc_id AND ea.email_message_id IS NOT NULL
+                  AND ${visibleMessage("ea.email_message_id")}))`;
   return `(dv.uploaded_by = ${user}
     OR CASE
-         WHEN ${cols.category} = 'mail' THEN ${mail}
+         WHEN ${cols.category} = 'mail' THEN (${allMail} OR ${mail})
          WHEN ${cols.personal} THEN (${cols.owners}) && ${modules}
                                    OR (${employee} IS NOT NULL AND ${cols.subject_employee} = ${employee})
          ELSE (${cols.owners}) && ${modules} OR ${admin}
@@ -396,26 +435,46 @@ function moduleKeys() {
 
 /**
  * What one reader may reach, resolved once per request on the identity schema:
- * the modules they read through (`view`, or `edit` for a change) and whether
- * they are a vault administrator.
+ * the modules they read through (`view`, or `edit` for a change), whether they
+ * are a vault administrator (MOD-64 approve) and whether they also read every
+ * mail attachment (MOD-64 full, the level that holds delete).
  */
 async function reachFor(identityClient, user, action = "view") {
-  if (!user) return { ceo: false, userId: null, employeeId: null, modules: [], admin: false };
-  if (user.is_ceo === true) return { ceo: true, userId: user.user_id, employeeId: user.employee_id || null, modules: [], admin: true };
+  if (!user) return { ceo: false, userId: null, employeeId: null, modules: [], admin: false, allMail: false };
+  if (user.is_ceo === true) return { ceo: true, userId: user.user_id, employeeId: user.employee_id || null, modules: [], admin: true, allMail: true };
   const column = action === "edit" ? "can_update" : "can_read";
   const modules = [];
   let admin = false;
+  let allMail = false;
   for (const module of moduleKeys()) {
     const grants = await identityCache.getGrants(identityClient, { role_ids: user.role_ids || [], module });
-    if (module === ADMIN_MODULE) admin = grants.some((g) => g.can_update === true);
-    else if (grants.some((g) => g[column] === true)) modules.push(module);
+    if (module === ADMIN_MODULE) {
+      admin = grants.some((g) => g.can_approve === true);
+      allMail = grants.some((g) => g.can_delete === true);
+    } else if (grants.some((g) => g[column] === true)) modules.push(module);
   }
-  return { ceo: false, userId: user.user_id || null, employeeId: user.employee_id || null, modules, admin };
+  return { ceo: false, userId: user.user_id || null, employeeId: user.employee_id || null, modules, admin, allMail };
+}
+
+/**
+ * What one person may REMOVE, for the Trash (DOC-15, owner answers 5 and 6,
+ * 10/12/2026): `delete` on the client or supplier master removes that kind of
+ * document and may restore it; `delete` on the vault (Full) deletes for good
+ * and sees the whole Trash. `modules` are the owner modules held with delete.
+ */
+async function removableFor(identityClient, user, kinds = { "MOD-03": true, "MOD-04": true }) {
+  if (!user) return { all: false, modules: [] };
+  if (user.is_ceo === true) return { all: true, modules: Object.keys(kinds) };
+  const holds = async (module) =>
+    (await identityCache.getGrants(identityClient, { role_ids: user.role_ids || [], module })).some((g) => g.can_delete === true);
+  const modules = [];
+  for (const module of Object.keys(kinds)) if (await holds(module)) modules.push(module);
+  return { all: await holds(ADMIN_MODULE), modules };
 }
 
 /** A reach that sees only what the person uploaded or is about: for callers with no identity connection. */
 const ownOnly = (user) => ({
-  ceo: false, userId: (user && user.user_id) || null, employeeId: (user && user.employee_id) || null, modules: [], admin: false,
+  ceo: false, userId: (user && user.user_id) || null, employeeId: (user && user.employee_id) || null, modules: [], admin: false, allMail: false,
 });
 
 /**
@@ -462,5 +521,5 @@ module.exports = {
   recordUrl,
   REF_JOIN, RECORDS, PERSONAL_TYPES, MAIL_PREFIXES, OTHER_TYPES, OTHER_PREFIXES, AREAS, AREA_KEYS, ADMIN_MODULE,
   columns, readable, reachFor, ownOnly, moduleKeys, areaOf, areaModules, titled, recordOf,
-  FORMATS, SIGNED, CURRENT,
+  FORMATS, SIGNED, CURRENT, removableFor,
 };

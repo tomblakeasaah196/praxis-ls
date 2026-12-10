@@ -127,19 +127,58 @@ function ClientSupportRedirect() {
  * their query string (`/security/users?provision=<id>` still provisions).
  */
 const SECURITY_MOVED: Record<string, string> = {
-  overview: "/governance/users",
-  users: "/governance/users",
-  roles: "/governance/roles",
-  permissions: "/governance/roles",
-  capabilities: "/governance/users",
-  "field-visibility": "/governance/roles",
-  sessions: "/governance/users",
+  overview: "/control/users",
+  users: "/control/users",
+  roles: "/control/roles",
+  permissions: "/control/roles",
+  capabilities: "/control/users",
+  "field-visibility": "/control/roles",
+  sessions: "/control/users",
   scopes: "/hr/organisation",
   "my-security": "/workspace/my-security",
 };
 function SecurityMovedRedirect() {
   const { section } = useParams();
-  return <KeepQueryRedirect to={SECURITY_MOVED[section || ""] || "/governance/users"} />;
+  return <KeepQueryRedirect to={SECURITY_MOVED[section || ""] || "/control/users"} />;
+}
+/**
+ * Where each tab of the three merged areas went (Configure review, 10/12/2026).
+ * Vault & Compliance, Governance & Security and AI Control became Control
+ * (CFG-01); Documents became the Library (CFG-07); Reports went because Praxis
+ * AI makes a report on request (CFG-02); Signatures went because signing is My
+ * Workspace › My Signature and the reference lookup is the Library's search
+ * (CFG-03). Every old address lands somewhere real, query string kept, so a
+ * `?focus=` in a bell, an email or the AI's answer still opens its record.
+ */
+const VAULT_MOVED: Record<string, string> = {
+  overview: "/control/overview",
+  documents: "/library/documents",
+  "compliance-flags": "/control/compliance-flags",
+  signatures: "/library/documents",
+  reports: "/ai",
+  reconciliation: "/control/overview",
+};
+const GOVERNANCE_MOVED: Record<string, string> = {
+  approvals: "/control/approvals",
+  workflows: "/control/approval-chains",
+  users: "/control/users",
+  roles: "/control/roles",
+  audit: "/control/audit",
+};
+// The AI settings are a window on the one AI Control page now (AI-01).
+const AI_CONTROL_MOVED: Record<string, string> = {
+  overview: "/control/ai",
+  settings: "/control/ai?settings=open",
+};
+function MovedSectionRedirect({
+  moved,
+  fallback,
+}: {
+  moved: Record<string, string>;
+  fallback: string;
+}) {
+  const { section } = useParams();
+  return <KeepQueryRedirect to={moved[section || ""] || fallback} />;
 }
 const DashboardPage = lazyNamed(
   () => import("@/features/dashboard"),
@@ -179,9 +218,11 @@ const DocumentPage = lazyNamed(
 );
 
 // Hubs — one chunk each, which is also one feature area each.
-const GovernanceHub = lazyNamed(
-  () => import("@/features/governance/hub"),
-  "GovernanceHub",
+// Control: Vault & Compliance, Governance & Security and AI Control as one
+// area (CFG-01, 10/12/2026).
+const ControlHub = lazyNamed(
+  () => import("@/features/control/hub"),
+  "ControlHub",
 );
 const FleetHub = lazyNamed(() => import("@/features/fleet/hub"), "FleetHub");
 const WarehouseHub = lazyNamed(
@@ -284,7 +325,8 @@ const CommercialHub = lazyNamed(
   () => import("@/features/commercial/hub"),
   "CommercialHub",
 );
-const VaultHub = lazyNamed(() => import("@/features/vault/hub"), "VaultHub");
+// The document library, its own area after Master Data (CFG-07).
+const LibraryHub = lazyNamed(() => import("@/features/library/hub"), "LibraryHub");
 const OperationsHub = lazyNamed(
   () => import("@/features/operations/hub"),
   "OperationsHub",
@@ -323,10 +365,6 @@ const ProcurementHub = lazyNamed(
   () => import("@/features/procurement/hub"),
   "ProcurementHub",
 );
-const AiControlHub = lazyNamed(
-  () => import("@/features/ai-control/hub"),
-  "AiControlHub",
-);
 // The assistant's own screen. Its own chunk, and a big one (the three panes, the
 // canvas, the table view) — which is exactly why it must not be bundled with the
 // drawer: the drawer is mounted on every screen in the product, and it stays
@@ -359,13 +397,6 @@ const TreasuryDossierPage = lazyNamed(
 const AppearancePage = lazyNamed(
   () => import("@/features/settings/appearance-page"),
   "AppearancePage",
-);
-// Self-service typography. Separate chunk from the tenant editor above: every
-// user can reach this one, only Settings-edit holders reach that one, so they
-// should not share a download.
-const MyAppearancePage = lazyNamed(
-  () => import("@/features/settings/my-appearance"),
-  "MyAppearancePage",
 );
 const LoginEditor = lazyNamed(
   () => import("@/features/settings/login-editor"),
@@ -691,7 +722,7 @@ export function App() {
             >
               <Route index element={<DashboardPage />} />
               {/* Security & Access joined Governance (4 Dec 2026): see SECURITY_MOVED. */}
-              <Route path="security" element={<KeepQueryRedirect to="/governance/users" />} />
+              <Route path="security" element={<KeepQueryRedirect to="/control/users" />} />
               <Route path="security/:section" element={<SecurityMovedRedirect />} />
               {/* Fleet — one hub, deep-linkable tabs */}
               <Route path="fleet" element={<FleetHub />} />
@@ -741,9 +772,31 @@ export function App() {
               {/* Finance — one hub, deep-linkable tabs (per-section routes still resolve) */}
               <Route path="finance" element={<FinanceHub />} />
               <Route path="finance/:section" element={<FinanceHub />} />
-              {/* Governance & Security — one hub, deep-linkable tabs (4 Dec 2026). */}
-              <Route path="governance" element={<GovernanceHub />} />
-              <Route path="governance/:section" element={<GovernanceHub />} />
+              {/* Control: one hub, deep-linkable tabs (CFG-01, 10/12/2026). The
+                  three areas it replaced redirect, tab by tab (VAULT_MOVED,
+                  GOVERNANCE_MOVED, AI_CONTROL_MOVED). */}
+              <Route path="control" element={<ControlHub />} />
+              <Route path="control/:section" element={<ControlHub />} />
+              <Route
+                path="governance"
+                element={<KeepQueryRedirect to="/control/approvals" />}
+              />
+              <Route
+                path="governance/:section"
+                element={
+                  <MovedSectionRedirect moved={GOVERNANCE_MOVED} fallback="/control/approvals" />
+                }
+              />
+              <Route path="vault" element={<KeepQueryRedirect to="/control/overview" />} />
+              <Route
+                path="vault/:section"
+                element={<MovedSectionRedirect moved={VAULT_MOVED} fallback="/control/overview" />}
+              />
+              <Route path="ai-control" element={<KeepQueryRedirect to="/control/ai" />} />
+              <Route
+                path="ai-control/:section"
+                element={<MovedSectionRedirect moved={AI_CONTROL_MOVED} fallback="/control/ai" />}
+              />
               {/* My HR became a tab of My Workspace (3 Dec 2026). The old
                   address keeps its ?tab= so a link to a tab still lands on it. */}
               <Route path="my-hr" element={<KeepQueryRedirect to="/workspace/my-hr" />} />
@@ -752,12 +805,16 @@ export function App() {
               {/* Governance's screens became tabs of Governance & Security, and
                   Notifications a tab of My Workspace (4 Dec 2026). The old
                   addresses keep their query string, so ?focus= still lands. */}
-              <Route path="audit" element={<KeepQueryRedirect to="/governance/audit" />} />
+              <Route path="audit" element={<KeepQueryRedirect to="/control/audit" />} />
               <Route path="notifications" element={<KeepQueryRedirect to="/workspace/notifications" />} />
-              <Route path="workflows" element={<KeepQueryRedirect to="/governance/workflows" />} />
-              <Route path="approvals" element={<KeepQueryRedirect to="/governance/approvals" />} />
+              <Route path="workflows" element={<KeepQueryRedirect to="/control/approval-chains" />} />
+              <Route path="approvals" element={<KeepQueryRedirect to="/control/approvals" />} />
               <Route path="appearance" element={<AppearancePage />} />
-              <Route path="my-appearance" element={<MyAppearancePage />} />
+              {/* My Appearance became a tab of My Workspace (SET-17, 10/12/2026). */}
+              <Route
+                path="my-appearance"
+                element={<KeepQueryRedirect to="/workspace/my-appearance" />}
+              />
               <Route path="settings" element={<SettingsHub />} />
 
               {/* --- IA-map screens not yet built → shared placeholder (see doc/FE_IA_HANDOFF.md) --- */}
@@ -786,9 +843,6 @@ export function App() {
             Control Tower, NOT under AI Control: this is where you USE the
             assistant, AI Control is where an administrator governs it. */}
               <Route path="ai" element={<AiWorkspace />} />
-              {/* AI Control — governance admin hub */}
-              <Route path="ai-control" element={<AiControlHub />} />
-              <Route path="ai-control/:section" element={<AiControlHub />} />
               {/* Commercial */}
               {/* Commercial — one hub, deep-linkable tabs */}
               <Route path="commercial" element={<CommercialHub />} />
@@ -946,10 +1000,9 @@ export function App() {
                 element={<TreasuryDossierPage />}
               />
               <Route path="master/:section" element={<MasterDataPage />} />
-              {/* Vault */}
-              {/* Vault & compliance — same shape as Security: one hub, old paths become sections. */}
-              <Route path="vault" element={<VaultHub />} />
-              <Route path="vault/:section" element={<VaultHub />} />
+              {/* Library: the document library (CFG-07). */}
+              <Route path="library" element={<LibraryHub />} />
+              <Route path="library/:section" element={<LibraryHub />} />
               {/* Comms — Smart Comms hub */}
               <Route path="comms" element={<CommsHub />} />
               <Route path="comms/calls/:callId" element={<CommsHub />} />

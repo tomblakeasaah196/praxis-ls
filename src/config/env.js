@@ -608,6 +608,10 @@ const Schema = z.object({
   // the same reason. Empty disables them; the Expiring Soon tile and the
   // Expired filter still answer on demand.
   DOCUMENT_EXPIRY_CRON: z.string().default("5 7 * * *"),
+  // The Library Trash purge (DOC-15): files 30 days in the Trash are deleted
+  // for good. 03:20, when nobody is restoring anything. Empty disables it, and
+  // the Trash then keeps files until someone deletes them by hand.
+  LIBRARY_TRASH_PURGE_CRON: z.string().default("20 3 * * *"),
   // Careers job alerts (13792). 09:00 rather than 07:00: this one writes to
   // candidates, not to staff, and a job advert that lands at seven in the
   // morning reads as a mass send. Empty disables the fan-out entirely.

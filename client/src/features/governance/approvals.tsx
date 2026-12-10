@@ -234,7 +234,7 @@ export function ApprovalsPage() {
     <section className={pageShell.wide}>
       {decideDialogs}
       <PageHeader
-        eyebrow={<HubCrumb area="Governance & Security" to="/governance" />}
+        eyebrow={<HubCrumb area="Control" to="/control" />}
         title={tr("Approvals")}
         description="Everything waiting on your decision: approval chains, decided here, and requests decided on their own screen, which Open takes you to."
       />

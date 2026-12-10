@@ -43,7 +43,7 @@ module.exports = {
       key: "list_documents",
       service: (c, p, actor) => service.listLibrary(c, library.ownOnly(actor), { ...(p || {}), tab: "documents" }),
       permission: { module: MOD, action: "view" },
-      describe: "List documents the caller may read, named from their record (type, number, party). Filter by q (words), area, doc_type, dossier_id, client_id or entity_ref. Returns metadata, never bytes.",
+      describe: "List documents the caller may read, named from their record (type, number, party). Filter by q (words), area, doc_type, dossier_id, client_id or entity_ref. Returns metadata, never bytes, and never what is in the Library Trash.",
     },
   ],
 

@@ -19,6 +19,7 @@ import { describe, it, expect } from "vitest";
 import {
   AREAS,
   areaForPath,
+  currentAreaKeys,
   areaRoute,
   hubTabs,
   sectionRoute,
@@ -107,16 +108,19 @@ const HUB_COMPONENT_KEYS: Record<string, string[]> = {
     "tax-jurisdictions",
     "service-types",
   ],
-  "/vault": [
+  // The Configure round (10/12/2026): Vault & Compliance, Governance & Security
+  // and AI Control became one Control section, and Library its own item.
+  "/library": ["documents", "trash"],
+  "/control": [
     "overview",
-    "documents",
-    "signatures",
-    "verification",
+    "approvals",
+    "approval-chains",
     "compliance-flags",
-    "reports",
+    "users",
+    "roles",
+    "audit",
+    "ai",
   ],
-  // Governance & Security (4 Dec 2026): Security & Access joined Governance.
-  "/governance": ["approvals", "workflows", "users", "roles", "audit"],
   "/workspace": [
     "today",
     "tasks",
@@ -125,9 +129,9 @@ const HUB_COMPONENT_KEYS: Record<string, string[]> = {
     "my-hr",
     "my-signature",
     "notifications",
+    "my-appearance",
     "my-security",
   ],
-  "/ai-control": ["overview", "settings"],
 };
 
 const Stub = () => null;
@@ -199,7 +203,9 @@ describe("every destination can be permission-filtered", () => {
    *  whose every route is ungated could never be placed at all — it would be
    *  absent from the ribbon rather than visible in it. */
   it("gates at least one route in every area", () => {
-    const ungated = AREAS.filter((a) =>
+    // An area that names its `family` (the Help Center, which everyone may
+    // read) is placed by that and needs no vote.
+    const ungated = AREAS.filter((a) => !a.family).filter((a) =>
       [areaRoute(a), ...a.sections.map((s) => sectionRoute(a, s))].every(
         (r) => !moduleForRoute(r),
       ),
@@ -234,10 +240,23 @@ describe("areaForPath", () => {
     expect(areaForPath("/fleet")?.key).toBe("fleet");
   });
 
-  it("finds Governance & Security from one of its tabs", () => {
-    // Governance's screens were top-level paths until 4 Dec 2026; they are
-    // tabs now, and the old paths redirect.
-    expect(areaForPath("/governance/approvals")?.key).toBe("governance");
-    expect(areaForPath("/governance/users")?.key).toBe("governance");
+  it("finds Control from one of its tabs", () => {
+    // Governance & Security's screens were tabs of their own area until the
+    // Configure round (10/12/2026); they are Control's now, and the old paths
+    // redirect.
+    expect(areaForPath("/control/approvals")?.key).toBe("control");
+    expect(areaForPath("/control/users")?.key).toBe("control");
+    expect(areaForPath("/library/documents")?.key).toBe("library");
+    expect(areaForPath("/governance/users")).toBeUndefined();
+  });
+});
+
+describe("saved pins survive the Configure round's renames", () => {
+  it("reads an old key as its new area, once", () => {
+    expect(currentAreaKeys(["vault", "governance", "ai-control", "finance"])).toEqual([
+      "library",
+      "control",
+      "finance",
+    ]);
   });
 });
