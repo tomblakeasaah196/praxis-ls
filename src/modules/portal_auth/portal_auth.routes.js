@@ -45,7 +45,7 @@ const { body } = require("../../shared/http/validate");
 // proof of payment, the client's own team — and the staff half of each.
 const pc = require("../portal/portal_client.controller");
 // SEC-C3, 2026-08-04. The portal is the INTERNET-FACING auth tier — external
-// clients, investors and auditors — and it was the least protected: no limiter
+// clients and auditors — and it was the least protected: no limiter
 // on any of the three public routes, and (SEC-H6) an 8-character password
 // policy with no complexity or breach check behind them. The password policy is
 // a separate fix; this closes the unlimited-guessing half.

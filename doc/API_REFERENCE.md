@@ -6,7 +6,7 @@ Closes API F-25. Derived from `doc/api-contract.json`, which `check-api-contract
 
 | | |
 |---|---|
-| Routes | 2126 |
+| Routes | 2115 |
 | Modules mounted | 141 |
 | API version | v1 |
 
@@ -43,7 +43,7 @@ What IS true and worth stating: 61 authenticated routes carry no `requirePermiss
 
 ## Routes
 
-All 2126 mounted routes, grouped by path prefix.
+All 2115 mounted routes, grouped by path prefix.
 
 ### `platform/ai-vendors`
 
@@ -1800,11 +1800,7 @@ All 2126 mounted routes, grouped by path prefix.
 
 | Method | Path | Body validated |
 |---|---|---|
-| GET | `/api/tenant/portal/auditor` | — |
-| GET | `/api/tenant/portal/auditor/data-room` | — |
-| POST | `/api/tenant/portal/auditor/data-room` | — |
-| GET | `/api/tenant/portal/auditor/data-room/:id` | — |
-| GET | `/api/tenant/portal/auditor/data-room/:id/documents/:docId/download` | — |
+| GET | `/api/tenant/portal/auditor/audit-log` | — |
 | POST | `/api/tenant/portal/auth/accept` | — |
 | POST | `/api/tenant/portal/auth/code` | — |
 | POST | `/api/tenant/portal/auth/code/verify` | — |
@@ -1904,11 +1900,6 @@ All 2126 mounted routes, grouped by path prefix.
 | POST | `/api/tenant/portal/clients/:clientId/people/:id` | — |
 | POST | `/api/tenant/portal/clients/:clientId/people/:id/invite` | — |
 | POST | `/api/tenant/portal/clients/:clientId/people/:id/revoke` | — |
-| GET | `/api/tenant/portal/data-room` | — |
-| GET | `/api/tenant/portal/data-room/:id` | — |
-| POST | `/api/tenant/portal/data-room/:id/answer` | — |
-| POST | `/api/tenant/portal/data-room/:id/documents` | — |
-| GET | `/api/tenant/portal/investor` | — |
 | GET | `/api/tenant/portal/invoice-bundles/:invoiceId` | — |
 | POST | `/api/tenant/portal/invoice-bundles/:invoiceId` | — |
 | POST | `/api/tenant/portal/invoice-bundles/:invoiceId/withdraw` | — |
@@ -1942,11 +1933,9 @@ All 2126 mounted routes, grouped by path prefix.
 | POST | `/api/tenant/portals/access/:id/revoke` | — |
 | POST | `/api/tenant/portals/access/:id/team` | — |
 | GET | `/api/tenant/portals/access/check` | — |
-| GET | `/api/tenant/portals/auditor` | — |
 | GET | `/api/tenant/portals/client` | — |
 | GET | `/api/tenant/portals/client/dossier/:dossierId` | — |
 | GET | `/api/tenant/portals/client/invoice/:invoiceId` | — |
-| GET | `/api/tenant/portals/investor` | — |
 
 ### `tenant/pricing-variance`
 

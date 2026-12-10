@@ -2,12 +2,12 @@
   "generated_by": "scripts/check-api-contract.js",
   "api_version": "v1",
   "modules_mounted": 141,
-  "route_count": 2126,
+  "route_count": 2115,
   "tiers": {
     "public": 97,
     "self-scoped": 163,
     "pick-list": 14,
-    "gated": 1852
+    "gated": 1841
   },
   "routes": {
     "DELETE /api/platform/escalation/rules/:id": {
@@ -4213,25 +4213,7 @@
       "validated": false,
       "tier": "self-scoped"
     },
-    "GET /api/tenant/portal/auditor": {
-      "auth": true,
-      "rbac": true,
-      "validated": false,
-      "tier": "gated"
-    },
-    "GET /api/tenant/portal/auditor/data-room": {
-      "auth": true,
-      "rbac": true,
-      "validated": false,
-      "tier": "gated"
-    },
-    "GET /api/tenant/portal/auditor/data-room/:id": {
-      "auth": true,
-      "rbac": true,
-      "validated": false,
-      "tier": "gated"
-    },
-    "GET /api/tenant/portal/auditor/data-room/:id/documents/:docId/download": {
+    "GET /api/tenant/portal/auditor/audit-log": {
       "auth": true,
       "rbac": true,
       "validated": false,
@@ -4537,24 +4519,6 @@
       "validated": false,
       "tier": "gated"
     },
-    "GET /api/tenant/portal/data-room": {
-      "auth": true,
-      "rbac": true,
-      "validated": false,
-      "tier": "gated"
-    },
-    "GET /api/tenant/portal/data-room/:id": {
-      "auth": true,
-      "rbac": true,
-      "validated": false,
-      "tier": "gated"
-    },
-    "GET /api/tenant/portal/investor": {
-      "auth": true,
-      "rbac": true,
-      "validated": false,
-      "tier": "gated"
-    },
     "GET /api/tenant/portal/invoice-bundles/:invoiceId": {
       "auth": true,
       "rbac": true,
@@ -4615,12 +4579,6 @@
       "validated": false,
       "tier": "gated"
     },
-    "GET /api/tenant/portals/auditor": {
-      "auth": true,
-      "rbac": true,
-      "validated": false,
-      "tier": "gated"
-    },
     "GET /api/tenant/portals/client": {
       "auth": true,
       "rbac": true,
@@ -4634,12 +4592,6 @@
       "tier": "gated"
     },
     "GET /api/tenant/portals/client/invoice/:invoiceId": {
-      "auth": true,
-      "rbac": true,
-      "validated": false,
-      "tier": "gated"
-    },
-    "GET /api/tenant/portals/investor": {
       "auth": true,
       "rbac": true,
       "validated": false,
@@ -10254,12 +10206,6 @@
       "validated": false,
       "tier": "gated"
     },
-    "POST /api/tenant/portal/auditor/data-room": {
-      "auth": true,
-      "rbac": true,
-      "validated": false,
-      "tier": "gated"
-    },
     "POST /api/tenant/portal/auth/accept": {
       "auth": false,
       "rbac": false,
@@ -10543,18 +10489,6 @@
       "tier": "gated"
     },
     "POST /api/tenant/portal/clients/:clientId/people/:id/revoke": {
-      "auth": true,
-      "rbac": true,
-      "validated": false,
-      "tier": "gated"
-    },
-    "POST /api/tenant/portal/data-room/:id/answer": {
-      "auth": true,
-      "rbac": true,
-      "validated": false,
-      "tier": "gated"
-    },
-    "POST /api/tenant/portal/data-room/:id/documents": {
       "auth": true,
       "rbac": true,
       "validated": false,

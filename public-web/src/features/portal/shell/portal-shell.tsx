@@ -190,7 +190,7 @@ export function PortalShell({ children }: { children: React.ReactNode }) {
         {
           to: "/portal",
           label: t(`portal.kind.${portal.kind}`),
-          icon: portal.kind === "INVESTOR" ? <WalletIcon /> : <ShieldIcon />,
+          icon: <ShieldIcon />,
           end: true,
         },
       ];

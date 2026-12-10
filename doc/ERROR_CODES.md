@@ -44,7 +44,6 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `ALLOCATION_EXCEEDS` | 422 | 1× | — |
 | `ALREADY_ACKNOWLEDGED` | 409 | 2× | — |
 | `ALREADY_ACTED` | 422 | 1× | — |
-| `ALREADY_ANSWERED` | 409 | 1× | — |
 | `ALREADY_ARCHIVED` | 409 | 1× | — |
 | `ALREADY_CLAIMED` | 409 | 1× | — |
 | `ALREADY_CLIENT` | 409 | 1× | — |
@@ -224,7 +223,6 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `DOCUMENT_AMENDED` | 409 | 3× | — |
 | `DOCUMENT_NOT_YOURS` | 422 | 1× | — |
 | `DOCUMENT_UNREADABLE` | — | 1× | — |
-| `DOC_NOT_VERIFIED` | 422 | 1× | — |
 | `DOC_TYPE_NOT_SIGNABLE` | 422 | 1× | — |
 | `DOSSIERS_REQUIRED` | 422 | 1× | — |
 | `DOSSIER_REQUIRED` | 422 | 1× | — |
@@ -257,6 +255,8 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `EMPTY_SIGNATURE_MENU` | 422 | 2× | — |
 | `EMPTY_STATEMENT` | 422 | 2× | — |
 | `EMPTY_TRANSCRIPT` | 422 | 1× | — |
+| `END_DATE_PAST` | 422 | 1× | — |
+| `END_DATE_REQUIRED` | 422 | 2× | — |
 | `ENTITLEMENT_CHECK_UNAVAILABLE` | — | 1× | — |
 | `ENTITLEMENT_EXCEEDED` | — | 1× | — |
 | `ENTITY_MISMATCH` | 422 | 1× | — |
@@ -451,7 +451,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NOT_EDITABLE` | 400 | 1× | — |
 | `NOT_ELIGIBLE` | 403 | 4× | — |
 | `NOT_ENABLED` | 400 | 4× | — |
-| `NOT_FOUND` | 404, 422 | 873× | — |
+| `NOT_FOUND` | 404, 422 | 867× | — |
 | `NOT_GROUP_OWNER` | 403 | 1× | — |
 | `NOT_IN_TRASH` | 409 | 1× | — |
 | `NOT_LEAF` | 422 | 1× | — |

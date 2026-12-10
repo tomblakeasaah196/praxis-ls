@@ -91,14 +91,6 @@ const SecureLinkPage = lazyNamed(
 // and its verification review reads the privacy policy — see legal-content.ts.
 const PrivacyPage = lazyNamed(() => import("@/features/legal/legal-page"), "PrivacyPage");
 const TermsPage = lazyNamed(() => import("@/features/legal/legal-page"), "TermsPage");
-const PortalAccessPage = lazyNamed(
-  () => import("@/features/portal/pages"),
-  "PortalAccessPage",
-);
-const AuditRoomPage = lazyNamed(
-  () => import("@/features/portal/data-room"),
-  "AuditRoomPage",
-);
 /**
  * Settings → Client support was retired when client management moved into the
  * Client 360: a client's onboarding checklist is its Portal tab, the
@@ -568,8 +560,8 @@ export function App() {
 
             The staff side of the portal is unaffected and stays in this app:
             a client's portal users and onboarding are its Client 360 (Portal
-            tab), investors and auditors are /settings/portal-access, and the
-            audit room is where staff answer auditors and publish documents. */}
+            tab), and every client and auditor login is Control > Portal
+            Access. */}
 
             {/* The verification portal. Deliberately NOT under `/public/*`,
             which every other stranger-facing surface uses — and the exception
@@ -953,13 +945,10 @@ export function App() {
               {/* The second My HR page, merged into the first: it held the
                   payslip PDFs, so it opens on Pay. */}
               <Route path="self-service" element={<Navigate to="/workspace/my-hr?tab=pay" replace />} />
-              {/* Portal grant management. Moved off `/portal/*` (2026-08-17) so
-                  the external multi-audience portal can own that prefix. */}
-              <Route
-                path="settings/portal-access"
-                element={<PortalAccessPage />}
-              />
-              <Route path="settings/audit-room" element={<AuditRoomPage />} />
+              {/* Portal Access is a Control tab (SET-19, 10/12/2026), and the
+                  auditor data room was removed with it. */}
+              <Route path="settings/portal-access" element={<Navigate to="/control/portal-access" replace />} />
+              <Route path="settings/audit-room" element={<Navigate to="/control/portal-access" replace />} />
               <Route path="settings/client-support" element={<ClientSupportRedirect />} />
               {/* Settings hub cards without a dedicated editor yet */}
               {/* Business setup was a duplicate of the Corporate entities editor (MOD-01) —

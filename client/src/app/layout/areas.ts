@@ -356,6 +356,10 @@ export const AREAS: Area[] = [
       { key: "compliance-flags", label: "Compliance Flags" },
       { key: "users", label: "Users" },
       { key: "roles", label: "Roles" },
+      // Who outside the company can sign in: client contacts and auditors
+      // (SET-19, 10/12/2026). Beside the people and roles it is the outside
+      // half of.
+      { key: "portal-access", label: "Portal Access" },
       { key: "audit", label: "Audit Log" },
       { key: "ai", label: "AI Control" },
     ],

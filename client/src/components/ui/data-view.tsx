@@ -6,8 +6,8 @@
  *
  *   - `features/vault/pages.tsx:61`  — the fallback renderer for EVERY catalogue
  *     report, so any report returning a non-array shape showed raw JSON.
- *   - `features/portal/pages.tsx:200` — the same, on the EXTERNAL CLIENT PORTAL.
- *     That is the surface a tenant's own customers see.
+ *   - the old portal access page (removed in SET-19), on the EXTERNAL CLIENT
+ *     PORTAL preview. That is the surface a tenant's own customers see.
  *   - `features/governance/pages.tsx:118` — audit-ledger values.
  *
  * `<pre>{JSON.stringify(data, null, 2)}</pre>` is a debugging tool. Shipping it

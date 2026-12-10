@@ -20,7 +20,7 @@ import { withChunkReload } from "@/lib/report";
  * ── TWO PREFIXES, AND WHY THEY ARE THERE ───────────────────────────────────
  *
  * `/public/*` is the marketing site and everything a visitor reads without an
- * account; `/portal/*` is the external portal a client, investor or auditor signs
+ * account; `/portal/*` is the external portal a client or an auditor signs
  * into. Both prefixes are deliberate, not inherited: this app is served from the
  * SAME origin as the tenant ERP (`src/server.js` mounts it beside `client/dist`),
  * so the prefix is what keeps `/track` — an ERP screen — from being quietly

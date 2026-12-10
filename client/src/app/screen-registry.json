@@ -2117,32 +2117,24 @@
     {
       "id": "portal_access",
       "title": "Portal Access",
-      "route": "/settings/portal-access",
-      "area": "settings",
+      "route": "/control/portal-access",
+      "area": "control",
       "module_key": "MOD-67",
-      "purpose": "Grant and revoke investor and auditor portal logins, and preview what each would see. Client portal users are managed on each client (Clients → Portal).",
+      "purpose": "Everyone outside the company who can sign in, on one list: client contacts, who follow their shipments and invoices, and auditors, who read the full Audit Log, read-only, until their last day of access (required, 90 days proposed). Add Client Login opens the same invite as the client's own Portal tab; Add Auditor; Resend Invitation and Remove Access on each row.",
       "actions": [
         "list_portal_access",
-        "client_portal_view",
-        "investor_portal_view",
-        "grant_portal_access"
+        "grant_portal_access",
+        "client_portal_view"
+      ],
+      "synonyms": [
+        "auditor",
+        "auditeur",
+        "client login",
+        "accès client",
+        "external access",
+        "accès externe"
       ],
       "title_fr": "Accès portail"
-    },
-    {
-      "id": "settings_audit_room",
-      "title": "Auditor Data Room",
-      "route": "/settings/audit-room",
-      "area": "settings",
-      "module_key": "MOD-67",
-      "purpose": "External auditors' document requests and the vault documents shared in answer (data room).",
-      "actions": [
-        "list_audit_room_requests",
-        "get_audit_room_request",
-        "attach_audit_room_document",
-        "answer_audit_room_request"
-      ],
-      "title_fr": "Salle de données des auditeurs"
     },
     {
       "id": "public_site",
@@ -2922,6 +2914,16 @@
       "route": "/appearance",
       "to": "/settings/appearance",
       "why": "Appearance became a tab of Settings & Admin (SET-01, 10/12/2026); the query string is kept."
+    },
+    {
+      "route": "/settings/portal-access",
+      "to": "/control/portal-access",
+      "why": "Portal Access is a Control tab, beside Users and Roles (SET-19, 10/12/2026)."
+    },
+    {
+      "route": "/settings/audit-room",
+      "to": "/control/portal-access",
+      "why": "The auditor data room was removed (SET-19, 10/12/2026): an auditor reads the full Audit Log, and their questions to staff travel in Smart Comms."
     },
     {
       "route": "/settings/scheduled-reports",

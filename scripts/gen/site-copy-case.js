@@ -87,12 +87,10 @@ const CASES = {
   },
   "portal.audit": {
     LABEL: [
-      "title", "until", "trialBalance", "account", "debit", "credit", "noMovements",
-      "trail", "noPostings", "system", "dataRoom", "ask", "what", "send",
-      "noRequests", "noDocs", "room.OPEN", "room.ANSWERED",
+      "title", "readOnly", "until", "search", "from", "to", "loadMore", "system",
     ],
     PROSE: [
-      "asked",
+      "searchHint", "none", "noMatch",
     ],
   },
   "portal.bill": {
@@ -139,16 +137,6 @@ const CASES = {
   },
   "portal.docs": LABEL,
   "portal.err": PROSE,
-  "portal.fin": {
-    LABEL: [
-      "title", "period", "revenue", "netResult", "cash", "bsTotal", "incomeStatement",
-      "produits", "charges", "hao", "balanceSheet", "actif", "passif", "result",
-      "total", "cashPosition", "noTreasury",
-    ],
-    PROSE: [
-      "unbalanced",
-    ],
-  },
   "portal.home": {
     LABEL: [
       "greet.morning", "greet.afternoon", "greet.evening", "hello.morning",
