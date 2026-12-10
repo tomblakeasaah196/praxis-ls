@@ -51,6 +51,8 @@ const threadRepo = require("./thread.repo");
 const triageHooks = require("../triage/ingest-hooks");
 const followupService = require("../triage/followup.service");
 const intake = require("../binding/intake.service");
+const senderParty = require("../binding/sender-party");
+const decorativeRule = require("./decorative");
 const complianceIntake = require("../../vault/compliance_flag/compliance_request.intake");
 const semantic = require("../assist/semantic.service");
 const ocrQueue = require("../assist/ocr.enqueue");
@@ -1256,7 +1258,7 @@ async function syncConnection(client, id, ctx = {}) {
         // the chain's content hash covers headers + body + attachment hashes
         // (§9.6), so archiving first would seal a message with its attachments
         // left out of the seal.
-        const att = await persistAttachments(client, row.email_message_id, m.attachments, ctx);
+        const att = await persistAttachments(client, row.email_message_id, m.attachments, ctx, { from: m.from, direction: row.direction });
         attachments += att.saved;
         // PR-5 §9.6/§9.7/§9.8 — archive, verdict, DSN. One call site, so the
         // wiring test has one thing to assert on and a later edit to this loop
@@ -1420,12 +1422,27 @@ async function syncConnection(client, id, ctx = {}) {
  *
  * @returns {{saved:number, hashes:string[]}} hashes in attachment order.
  */
-async function persistAttachments(client, inboundId, list, ctx = {}) {
+async function persistAttachments(client, inboundId, list, ctx = {}, msg = {}) {
   if (!list || !list.length) return { saved: 0, hashes: [] };
   const slug = ctx.slug || "unknown";
   const crypto = require("crypto");
   let saved = 0;
   const hashes = [];
+  // DOC-04: the party an inbound sender belongs to, asked once per message and
+  // only when a real file arrived. Undefined until asked.
+  let party;
+  const partyOf = async () => {
+    if (party !== undefined) return party;
+    party = null;
+    if (msg.direction !== "OUT" && msg.from) {
+      party = await senderParty.partyForSender(client, msg.from).catch((err) => {
+        /* @silent:storage filing under a party is an enrichment; the file is kept unfiled */
+        logger.warn({ err: err && err.message }, "[mail] sender party not resolved");
+        return null;
+      });
+    }
+    return party;
+  };
   // `ux_email_attachment_cid_message` allows one part per Content-ID, and a
   // malformed message can repeat one. The repeat is kept as a plain attachment
   // rather than failing its INSERT inside the catch below and vanishing.
@@ -1437,23 +1454,31 @@ async function persistAttachments(client, inboundId, list, ctx = {}) {
     try {
       const contentType = a.content_type || "application/octet-stream";
       const checksum = crypto.createHash("sha256").update(a.content).digest("hex");
-      const dataUrl = `data:${contentType};base64,${a.content.toString("base64")}`;
+      // What a `cid:` in the body resolves against (RFC 2392). Recorded only
+      // with an id to resolve, so a part that merely SAYS inline stays an
+      // attachment the reader can find in the strip.
+      const disposition = a.disposition === "inline" && cid ? "inline" : "attachment";
+      const filename = a.filename || null;
 
-      const doc = await documentVault.createDocument(client, {
-        dataUrl, slug, entityRef: `email_message:${inboundId}`, docType: null, actor: { user_id: null },
+      // DOC-01: a signature logo or icon is stored once for the whole tenant
+      // and never becomes a Library document (decorative.js); a real file is
+      // stored as before, NAMED by its file name (DOC-03) and filed under its
+      // sender's client or supplier (DOC-04).
+      const decorative = decorativeRule.isDecorative({
+        content_type: contentType, disposition, content_id: cid, size_bytes: a.content.length,
       });
+      const vaultId = decorative
+        ? await storeInlineOnce(client, { checksum, content: a.content, contentType, filename, slug })
+        : await storeMailFile(client, { inboundId, content: a.content, contentType, filename, slug, party: await partyOf() });
 
       await repo.addAttachment(client, {
         // `email_message_id`, not `email_inbound_id` — 10737 renamed it. The
         // old name failed this INSERT inside the @silent catch below, so every
         // inbound attachment was stored in the vault and then orphaned.
-        email_message_id: inboundId, direction: "IN", vault_id: doc.doc_id,
-        filename: a.filename || null, content_type: contentType, size_bytes: a.content.length,
+        email_message_id: inboundId, direction: "IN", vault_id: vaultId,
+        filename, content_type: contentType, size_bytes: a.content.length,
         checksum_sha256: checksum,
-        // What a `cid:` in the body resolves against (RFC 2392). Recorded only
-        // with an id to resolve, so a part that merely SAYS inline stays an
-        // attachment the reader can find in the strip.
-        disposition: a.disposition === "inline" && cid ? "inline" : "attachment",
+        disposition,
         content_id: cid,
       });
       hashes.push(checksum);
@@ -1470,6 +1495,41 @@ async function persistAttachments(client, inboundId, list, ctx = {}) {
     }
   }
   return { saved, hashes };
+}
+
+/**
+ * One stored copy of a decorative picture (DOC-01), found by the SHA-256 of
+ * the bytes the sender sent. A second email with the same logo points at the
+ * first copy. Two syncs racing on a brand-new logo may each store one, which
+ * costs a duplicate and nothing else.
+ */
+async function storeInlineOnce(client, { checksum, content, contentType, filename, slug }) {
+  const ref = decorativeRule.inlineRef(checksum);
+  const { rows } = await client.query(
+    `SELECT doc_id FROM document_vault
+      WHERE entity_ref = $1 AND doc_type = $2 AND status <> 'ARCHIVED'
+      ORDER BY created_at LIMIT 1`,
+    [ref, decorativeRule.INLINE_DOC_TYPE],
+  );
+  if (rows[0]) return rows[0].doc_id;
+  const doc = await documentVault.createDocument(client, {
+    dataUrl: `data:${contentType};base64,${content.toString("base64")}`,
+    slug, entityRef: ref, docType: decorativeRule.INLINE_DOC_TYPE, originalName: filename, actor: { user_id: null },
+  });
+  return doc.doc_id;
+}
+
+/** A real file from an email: one vault row, named and filed (DOC-03, DOC-04). */
+async function storeMailFile(client, { inboundId, content, contentType, filename, slug, party }) {
+  const doc = await documentVault.createDocument(client, {
+    dataUrl: `data:${contentType};base64,${content.toString("base64")}`,
+    slug, entityRef: `email_message:${inboundId}`, docType: null,
+    originalName: filename,
+    clientId: party && party.kind === "client" ? party.id : null,
+    supplierId: party && party.kind === "supplier" ? party.id : null,
+    actor: { user_id: null },
+  });
+  return doc.doc_id;
 }
 
 /** Send from a connected mailbox; records the OUT copy for the thread view. */
@@ -2320,4 +2380,7 @@ module.exports = {
   // Exported for its test: the third refused sign-in reaches Faults as the
   // organisation's own setting (tests/unit/tell-tenant.test.js).
   syncFailed,
+  // Exported for its test: what a synced message's files become in the
+  // Library (tests/unit/mail-attachments-library.test.js).
+  _internals: { persistAttachments },
 };

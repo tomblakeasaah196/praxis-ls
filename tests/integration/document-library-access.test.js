@@ -7,8 +7,9 @@
  * Owner decision of 4 Dec 2026: a document is listed and opened through the
  * record it belongs to. A payslip is read by Payroll and by the employee it is
  * about, never by a vault administrator; a mail attachment by whoever may read
- * that mailbox, and only on the Mail tab; anything else by its module's grant
- * or a vault administrator (MOD-64 edit). MOD-64 view alone opens the screen,
+ * that mailbox (or by MOD-64 full, 10/12/2026), and only on the Mail tab;
+ * anything else by its module's grant or a vault administrator (MOD-64
+ * approve since DOC-06; edit, which every role holds, only uploads). MOD-64 view alone opens the screen,
  * not the files. Each case below is one person of that rule, against the real
  * migrated schema, inside one transaction that is rolled back.
  */
@@ -80,6 +81,16 @@ d("Documents library: access follows the record, names come from it", () => {
     ids.invoice = await vault("FINAL_INVOICE", `final_invoice:${invoice.invoice_id}`);
     ids.payslip = await vault("PAYSLIP", `payslip:${item.payroll_run_item_id}`);
     ids.mail = await vault(null, `email_message:${message.email_message_id}`, { name: "BL-42.pdf" });
+    // DOC-04: a file from a sender matched to a client; DOC-02: the signature
+    // logo of the same email, stored before pictures were kept apart.
+    ids.mailFiled = await vault(null, `email_message:${message.email_message_id}`, { name: "Invoice 7.pdf" });
+    ids.logo = await vault(null, `email_message:${message.email_message_id}`, { name: "image001.png", path: "vault/test/logo.png" });
+    await c.query(
+      `INSERT INTO email_attachment (email_message_id, direction, vault_id, filename, content_type, size_bytes, disposition, content_id)
+       VALUES ($1, 'IN', $2, 'image001.png', 'image/png', 4096, 'inline', 'logo@test'),
+              ($1, 'IN', $3, 'Invoice 7.pdf', 'application/pdf', 52000, 'attachment', NULL)`,
+      [message.email_message_id, ids.logo, ids.mailFiled],
+    );
     // A website picture carries scope rules of its own; when this schema
     // refuses the bare row, the case is left out rather than the run aborted.
     await c.query("SAVEPOINT site_media");
@@ -93,6 +104,7 @@ d("Documents library: access follows the record, names come from it", () => {
     ids.policyV1 = await vault(null, null, { title: "Fire Insurance", area: "finance", by: ids.uploader, status: "PENDING", path: "vault/test/fire.png" });
     ids.policyV2 = await vault(null, null, { title: "Fire Insurance", area: "finance", by: ids.uploader, replaces: ids.policyV1, version: 2, path: "vault/test/fire2.pdf", client: client.client_id });
     ids.client = client.client_id;
+    await c.query("UPDATE document_vault SET client_id = $1 WHERE doc_id = $2", [client.client_id, ids.mailFiled]);
   });
 
   afterAll(async () => {
@@ -126,7 +138,30 @@ d("Documents library: access follows the record, names come from it", () => {
     expect(docs).not.toContain(String(ids.placeholder));
     expect(docs).not.toContain(String(ids.mail));
     if (ids.site) expect(docs).not.toContain(String(ids.site));
-    expect(ours(await listed(ceo, "mail"))).toEqual([String(ids.mail)]);
+    expect(ours(await listed(ceo, "mail")).sort()).toEqual([ids.mail, ids.mailFiled].map(String).sort());
+    expect(docs).not.toContain(String(ids.logo));
+  });
+
+  test("a picture inside an email is listed nowhere, while the email's files are (DOC-02)", async () => {
+    const ceo = reach({ ceo: true });
+    expect(ours(await listed(ceo, "mail"))).not.toContain(String(ids.logo));
+    expect(ours(await listed(ceo))).not.toContain(String(ids.logo));
+    const [logo] = await repo().libraryRows(c, [ids.logo]);
+    expect(logo.category).toBe("other");
+  });
+
+  test("a mail attachment names the client its sender belongs to and is found under that client (DOC-04)", async () => {
+    const [filed] = await repo().libraryRows(c, [ids.mailFiled]);
+    expect(filed).toMatchObject({ category: "mail", party: "Dangote Cement Test", file_name: "Invoice 7" });
+    expect(String(filed.client_ref)).toBe(String(ids.client));
+    const under = await repo().libraryPage(c, reach({ ceo: true }), { tab: "mail", belongs_kind: "client", belongs_id: ids.client, limit: 200 });
+    expect(ours(under.rows.map((r) => String(r.doc_id)))).toEqual([String(ids.mailFiled)]);
+  });
+
+  test("MOD-64 full reads every mail attachment; approve alone does not (DOC-06)", async () => {
+    expect(ours(await listed(reach({ userId: ids.stranger, admin: true, allMail: true }), "mail")).sort())
+      .toEqual([ids.mail, ids.mailFiled].map(String).sort());
+    expect(ours(await listed(reach({ userId: ids.stranger, admin: true, allMail: false }), "mail"))).toEqual([]);
   });
 
   test("an employee sees their own payslip and nobody else's", async () => {
@@ -154,7 +189,7 @@ d("Documents library: access follows the record, names come from it", () => {
   });
 
   test("a mail attachment is the mailbox's: its member sees it on the Mail tab, nobody else does", async () => {
-    expect(ours(await listed(reach({ userId: ids.member }), "mail"))).toEqual([String(ids.mail)]);
+    expect(ours(await listed(reach({ userId: ids.member }), "mail")).sort()).toEqual([ids.mail, ids.mailFiled].map(String).sort());
     expect(ours(await listed(reach({ userId: ids.stranger, admin: true, modules: ["MOD-51", "MOD-17"] }), "mail"))).toEqual([]);
   });
 

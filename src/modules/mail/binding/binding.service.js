@@ -5,29 +5,29 @@
 "use strict";
 
 const extract = require("./binding.extract");
+const senderParty = require("./sender-party");
 const { AppError } = require("../../../utils/errors");
 const { emitEvent, audit } = require("../../../shared/events/emit");
 const { getSetting } = require("../../../shared/config/settings");
 
 async function lookupWorld(client, fromAddress) {
-  const domain = String(fromAddress || "").split("@")[1] || "";
-  const [dossiers, invoices, contacts, domains] = await Promise.all([
+  // The sender's party comes from the one rule the Library files attachments
+  // by (sender-party.js, DOC-04): exact address, then company domain, never a
+  // webmail domain, clients AND suppliers, exactly one party or none. The
+  // values are spelled the way `extract` compares them.
+  const from = String(fromAddress || "").toLowerCase();
+  const domain = from.includes("@") ? from.split("@")[1] : "";
+  const [dossiers, invoices, party] = await Promise.all([
     client.query(`SELECT dossier_id, ref FROM dossier_visible LIMIT 500`).then((r) => r.rows).catch(() => []),
     client.query(`SELECT invoice_id, doc_number FROM invoice LIMIT 500`).then((r) => r.rows).catch(() => []),
-    client.query(
-      `SELECT email, 'client:' || client_id AS entity_ref, name AS label
-         FROM client_master WHERE lower(email) = lower($1)
-       UNION ALL
-       SELECT email, 'client:' || client_id, name FROM client_contact WHERE lower(email) = lower($1)`,
-      [fromAddress],
-    ).then((r) => r.rows).catch(() => []),
-    domain
-      ? client.query(
-        `SELECT lower(split_part(email,'@',2)) AS domain, 'client:' || client_id AS entity_ref, name AS label
-           FROM client_master WHERE email LIKE '%@%' LIMIT 200`,
-      ).then((r) => r.rows.filter((x) => x.domain === domain.toLowerCase())).catch(() => [])
-      : [],
+    senderParty.partyForSender(client, fromAddress).catch(() => {
+      /* @silent:storage a suggestion is advisory; no party means no party suggestion */
+      return null;
+    }),
   ]);
+  const hit = party ? { entity_ref: `${party.kind}:${party.id}`, label: party.label } : null;
+  const contacts = hit && party.matched_on === "SENDER_ADDRESS" ? [{ ...hit, email: from }] : [];
+  const domains = hit && party.matched_on === "SENDER_DOMAIN" ? [{ ...hit, domain }] : [];
   return { dossiers, invoices, contacts, domains, pos: [], quotes: [] };
 }
 
