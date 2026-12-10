@@ -12,6 +12,7 @@
  * hex or a raw palette class: this is a white-label product and the colour a
  * tenant sees is theirs, resolved from `--primary` and friends at runtime.
  */
+import { EVENT_TYPES } from "@praxis/shared/rules/calendar-event-types";
 import i18n from "@/lib/i18n";
 import type { Tone } from "@/components/ui/pill";
 import type { BoardColumn, ParticipantResponse, TaskPriority, TaskStatus } from "./api";
@@ -85,23 +86,14 @@ export const AUDIENCE_LABEL = {
  *
  * An OPEN list on purpose, mirroring the column: `event_type` selects a colour
  * and a filter chip, nothing branches on it, so a tenant whose business does
- * something new adds a word here rather than waiting for a migration. Types
+ * something new adds a word to the shared list rather than waiting for a migration. Types
  * outside this list still render — `eventTypeTone` falls back rather than
  * throwing, because a row written by another client is not an error.
  */
-export const EVENT_TYPE_OPTIONS = [
-  "meeting",
-  "call",
-  "appointment",
-  "delivery",
-  "pickup",
-  "visit",
-  "review",
-  "training",
-  "deadline",
-  "reminder",
-  "other",
-] as const;
+// ONE list for this dropdown and Praxis AI's event card (10/12/2026): the
+// card offered a free text box, so the same kind of event became several chips.
+// Add a word in packages/shared/rules/calendar-event-types.js.
+export const EVENT_TYPE_OPTIONS = EVENT_TYPES;
 
 const EVENT_TYPE_TONE: Record<string, Tone> = {
   meeting: "blue",

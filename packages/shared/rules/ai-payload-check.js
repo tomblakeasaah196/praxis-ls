@@ -200,7 +200,12 @@ function notesFromMessages(messages) {
     else if (/is not in the expected format$/.test(s)) note = "Not in the expected format";
     else {
       const tail = /' (must|needs|allows) (.+)$/.exec(s);
-      if (tail) note = (tail[1] === "must" ? tail[2] : `${tail[1]} ${tail[2]}`).replace(/^./, (c) => c.toUpperCase());
+      if (tail) {
+        // "must be at least 3" → "At least 3"; "must be a number" → "Must be a number".
+        const rest = tail[2].replace(/^be (?=at |more |less )/, "");
+        const text = tail[1] === "must" ? (rest === tail[2] ? `must ${rest}` : rest) : `${tail[1]} ${rest}`;
+        note = text.replace(/^./, (c) => c.toUpperCase());
+      }
     }
     out[key] = note;
   }

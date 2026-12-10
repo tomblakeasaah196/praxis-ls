@@ -150,7 +150,7 @@ export type UseAiThread = {
  * the place and the button that books over it.
  */
 function confirmFailText(e: unknown): string {
-  if (e instanceof ApiError && e.code !== "CLASH_DETECTED" && e.fields && Object.keys(e.fields).length) {
+  if (e instanceof ApiError && e.status === 422 && e.fields && Object.keys(e.fields).length) {
     return "Some values need fixing. I have marked them on the card.";
   }
   return errMsg(e);

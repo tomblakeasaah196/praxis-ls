@@ -425,12 +425,15 @@ export function ActionForm({
     setRefusal(null);
     Promise.resolve(onConfirm(body)).catch((e: unknown) => {
       if (!(e instanceof ApiError)) return;
-      if (e.fields && Object.keys(e.fields).length) {
+      // Only a 422 names fields. A clash's 409 carries the clashing events
+      // under the same key, which are not notes about anything typed.
+      if (e.status === 422 && e.fields) {
         const next: Record<string, string> = {};
         for (const [k, v] of Object.entries(e.fields)) {
-          next[k] = Array.isArray(v) ? String(v[0] ?? "") : String(v);
+          const first = Array.isArray(v) ? v[0] : v;
+          if (typeof first === "string" && first) next[k] = first;
         }
-        setNotes((n) => ({ ...n, ...next }));
+        if (Object.keys(next).length) setNotes((n) => ({ ...n, ...next }));
       }
       if (e.code === "CLASH_DETECTED") {
         setRefusal({ code: e.code, message: e.message });
