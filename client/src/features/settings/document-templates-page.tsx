@@ -17,7 +17,7 @@ import { ErrorState } from "@/components/ui/states";
 import { useToast } from "@/components/ui/toast";
 import { downloadVaultDoc } from "@/lib/vault-file";
 import { PageHeader } from "@/components/data-list";
-import { HubCrumb } from "@/components/tabbed-hub";
+import { HubCrumb, HubTabs } from "@/components/tabbed-hub";
 import { useResource, useList, errMsg } from "@/lib/use-resource";
 import { tenant } from "@/lib/api-client";
 
@@ -229,6 +229,7 @@ export function TemplateStudioPage() {
           </div>
         }
       />
+      <HubTabs />
       {error && (
         <div className="mb-3">
           <ErrorState message={error} />

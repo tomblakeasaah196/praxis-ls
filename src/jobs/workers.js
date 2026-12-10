@@ -84,7 +84,6 @@ const PROCESSORS = [
   { name: "regie-aging", concurrency: 1, handler: require("./handlers/regie-aging") },
   { name: "regie-aging-scheduler", concurrency: 1, handler: require("./handlers/regie-aging-scheduler") },
   { name: "pdf", concurrency: 2, handler: require("./handlers/pdf-render") },
-  { name: "email", concurrency: 3, handler: require("./handlers/email-send") },
   // Outbound notification delivery (push + email). Concurrency 4 because the
   // work is almost entirely waiting on two third parties — a push service and
   // an SMTP server — and a mail arriving for a shared mailbox with a dozen
@@ -111,12 +110,6 @@ const PROCESSORS = [
   // attachment extraction (§8.6), which is doc-vision delivered somewhere a
   // person can actually reach it. Restoring the chat flow means building its
   // route first, at which point this handler is a `git show` away.
-  { name: "scheduled-report", concurrency: 1, handler: require("./handlers/scheduled-report") },
-  // The half that was missing. `scheduled-report` was registered from the day
-  // reports shipped and enqueued by nothing — its own header deferred the
-  // trigger to "an app scheduled-task or external cron", which was never part
-  // of the repo, so a scheduled report only ran if somebody POSTed the route.
-  { name: "scheduled-report-scheduler", concurrency: 1, handler: require("./handlers/scheduled-report-scheduler") },
   /*
    * Signing reminders (SIGNATURE_ENGINEERING_GUIDE §6.8). Two nudges per
    * request, then silence. Concurrency 1 on both halves: the sweep sends
@@ -306,7 +299,7 @@ function startWorkers() {
         // The tenant was never missing, only unread: every tenant-scoped job
         // carries `tenantMeta` (the registry row) because the handler needs it
         // to open a connection at all. Falling back to its slug fixes the whole
-        // class — fx-sync, mail-sync, orchestration-dispatch, scheduled-report —
+        // class — fx-sync, mail-sync, orchestration-dispatch —
         // rather than one queue, and costs nothing: the row is already in hand.
         const tenantSlug = (ctx && ctx.tenant)
           || (job.data && job.data.tenantMeta && job.data.tenantMeta.slug)
@@ -949,20 +942,16 @@ async function scheduleRecurring() {
     logger.info({ pattern: taxObligationCron, tz: config.FX_SYNC_TZ || "UTC" }, "tax obligation scheduler registered");
   }
 
-  // Scheduled reports (1.3). Hourly rather than daily: `next_run_at` is a
-  // timestamp, so the tick interval is the resolution of every cadence a tenant
-  // can choose. Live only — a Test run would generate the report, have its mail
-  // suppressed by the sandbox guard, and still consume `next_run_at`.
-  const reportCron = config.SCHEDULED_REPORT_CRON;
-  if (!reportCron) {
-    logger.info("scheduled-report scheduler disabled (SCHEDULED_REPORT_CRON empty)");
-  } else {
-    await enqueue("scheduled-report-scheduler", "tick", {}, {
-      repeat: { pattern: reportCron, tz: "UTC" },
-      removeOnComplete: true,
-      removeOnFail: 50,
-    });
-    logger.info({ pattern: reportCron }, "scheduled-report scheduler registered");
+  // Scheduled Reports were removed with their hourly tick (SET-05, 10/12/2026:
+  // Praxis AI produces a report on request). BullMQ keeps a repeatable
+  // registered until it is removed, and no worker takes these queues any more,
+  // so the tick an earlier release left in Redis is removed here.
+  for (const name of ["scheduled-report-scheduler", "scheduled-report"]) {
+    const retiredQueue = require("./queue-producer").getQueue(name);
+    for (const r of await retiredQueue.getRepeatableJobs()) {
+      await retiredQueue.removeRepeatableByKey(r.key);
+      logger.info({ key: r.key, queue: name }, "retired scheduled report schedule removed");
+    }
   }
 
   /*

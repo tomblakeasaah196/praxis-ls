@@ -1150,38 +1150,6 @@ export const setTreasuryActive = (id: string, active: boolean) =>
     body: { active },
   });
 
-/* ── Payment gateways(/payment-gateways) — credentials write-only ── */
-export type Gateway = {
-  provider: string;
-  active: boolean;
-  role?: string | null;
-  has_credentials: boolean;
-  updated_at?: string;
-};
-export type GatewayInput = {
-  provider: string;
-  active?: boolean;
-  role?: string | null;
-  credentials?: string;
-};
-export const listGateways = () => tenant<Gateway[]>("/payment-gateways");
-export const upsertGateway = (body: GatewayInput) =>
-  tenant<Gateway>("/payment-gateways", { method: "POST", body });
-export const setGatewayActive = (provider: string, active: boolean) =>
-  tenant<Gateway>(`/payment-gateways/${provider}/active`, {
-    method: "PATCH",
-    body: { active },
-  });
-export const setGatewayRole = (provider: string, role: string) =>
-  tenant<Gateway>(`/payment-gateways/${provider}/role`, {
-    method: "PATCH",
-    body: { role },
-  });
-export const deleteGateway = (provider: string) =>
-  tenant<{ deleted: boolean }>(`/payment-gateways/${provider}`, {
-    method: "DELETE",
-  });
-
 /* ── Rate providers(/rate-providers) — carriers & rate authorities ─────────
  * Shipping lines, airlines, hauliers, rail, and rate-setting authorities
  * (port/customs) an expense rate can be scoped to. Seeded-but-editable: a

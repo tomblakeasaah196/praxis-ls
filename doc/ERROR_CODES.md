@@ -25,7 +25,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NOT_A_MEMBER` | `PERMISSION_DENIED` | 7× |
 | `NOT_YOURS` | `PERMISSION_DENIED` | 3× |
 
-## All codes (836)
+## All codes (835)
 
 | Code | Status | Raised | Alias of |
 |---|---|---|---|
@@ -99,7 +99,6 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `BAD_CODE` | 422 | 2× | — |
 | `BAD_CONTEXT` | 422 | 1× | — |
 | `BAD_CREDENTIALS` | 401 | 1× | — |
-| `BAD_CUSTOM_FIELD` | 422 | 5× | — |
 | `BAD_DATE` | 422 | 1× | — |
 | `BAD_DECISION` | 422 | 2× | — |
 | `BAD_DOC_TYPE` | 422 | 5× | — |
@@ -451,7 +450,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NOT_EDITABLE` | 400 | 1× | — |
 | `NOT_ELIGIBLE` | 403 | 4× | — |
 | `NOT_ENABLED` | 400 | 4× | — |
-| `NOT_FOUND` | 404, 422 | 875× | — |
+| `NOT_FOUND` | 404, 422 | 869× | — |
 | `NOT_GROUP_OWNER` | 403 | 1× | — |
 | `NOT_IN_TRASH` | 409 | 1× | — |
 | `NOT_LEAF` | 422 | 1× | — |
@@ -834,7 +833,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `UNKNOWN_MODULE` | — | 1× | — |
 | `UNKNOWN_PAYLOAD_VERSION` | 422 | 1× | — |
 | `UNKNOWN_RATE` | 422 | 1× | — |
-| `UNKNOWN_REPORT` | 404, 422 | 4× | — |
+| `UNKNOWN_REPORT` | 404, 422 | 2× | — |
 | `UNKNOWN_SIGN_REASON` | 422 | 2× | — |
 | `UNKNOWN_STEP` | 422 | 1× | — |
 | `UNKNOWN_STEP_REFERENCE` | 422 | 1× | — |

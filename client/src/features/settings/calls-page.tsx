@@ -45,7 +45,7 @@ import { tenant } from "@/lib/api-client";
 import { putSetting } from "@/lib/mail-api";
 import { errMsg } from "@/lib/use-resource";
 import { PageHeader } from "@/components/data-list";
-import { HubCrumb } from "@/components/tabbed-hub";
+import { HubCrumb, HubTabs } from "@/components/tabbed-hub";
 import { Panel } from "@/components/ui/panel";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -333,11 +333,12 @@ export function CallsPage() {
 
   return (
     <div className={pageShell.wide}>
-      <HubCrumb area="Settings" to="/settings" />
       <PageHeader
+        eyebrow={<HubCrumb area="Settings" to="/settings" />}
         title={tr("Calls")}
         description={tr("Whether this device can ring, recording and privacy, and your own call preferences.")}
       />
+      <HubTabs />
 
       {error && (
         <div className="mb-3">

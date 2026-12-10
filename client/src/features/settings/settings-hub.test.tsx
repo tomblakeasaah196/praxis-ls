@@ -3,26 +3,24 @@
  *
  * The ⌘K palette has its own file because it is the widest of them; these are
  * the rest of the sweep, and they are grouped because they are one bug in three
- * places — a hard-coded list of destinations written before the shell knew what
+ * places: a hard-coded list of destinations written before the shell knew what
  * a grant was.
  *
- *   SETTINGS HUB      twenty-four cards, including IAM, the module catalogue,
- *                     payment gateways and portal access.
+ *   SETTINGS HUB      eight tabs since SET-01 (10/12/2026), each gated by the
+ *                     module its route carries.
  *   APP LAUNCHER      twelve tiles on the landing screen, four of them Finance.
  *   QUICK ACTIONS     Messages, in the title bar, the icon rail AND the touch
- *                     cluster — so one unfiltered entry is three ways to a 403.
+ *                     cluster, so one unfiltered entry is three ways to a 403.
  *
  * Each one also gets the negative: nothing is filtered while the permissions
  * read is unresolved, because the empty starting value is indistinguishable
- * from a user who genuinely has nothing, and a Settings page that renders as a
- * bare heading for a second on every first login is a worse bug than the one
- * being fixed.
+ * from a user who genuinely has nothing.
  */
 import * as React from "react";
 import { describe, it, expect, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import { axe } from "jest-axe";
-import { MemoryRouter } from "react-router-dom";
+import { MemoryRouter, Route, Routes } from "react-router-dom";
 import type { NavAccess } from "@/lib/nav-access";
 import {
   ShellContext,
@@ -43,6 +41,32 @@ vi.mock("@/app/auth/auth-context", async () => {
   };
 });
 
+// The eight tab pages each fetch their own data. Their contents are not this
+// file's question, so each is a stub that draws the strip the way the real
+// page does: <HubTabs /> under its own heading.
+vi.mock("./appearance-page", () => ({ AppearancePage: () => stub("Appearance") }));
+vi.mock("./login-editor", () => ({ LoginEditor: () => stub("Login Screen") }));
+vi.mock("./pwa-page", () => ({ PwaPage: () => stub("App & PWA") }));
+vi.mock("./website-pages", () => ({ WebsitePagesPage: () => stub("Website Pages") }));
+vi.mock("./numbering", () => ({ NumberingPage: () => stub("Document Numbering") }));
+vi.mock("./document-templates-page", () => ({ TemplateStudioPage: () => stub("Document Templates") }));
+vi.mock("./calls-page", () => ({ CallsPage: () => stub("Calls") }));
+vi.mock("./catalogue-page", () => ({ ModuleCataloguePage: () => stub("Module Catalogue") }));
+vi.mock("@/lib/site-content-api", async () => {
+  const actual = await vi.importActual<typeof import("@/lib/site-content-api")>("@/lib/site-content-api");
+  return { ...actual, useWebsiteEnabled: () => true };
+});
+
+function stub(title: string) {
+  return (
+    <main>
+      <h1>{title}</h1>
+      <HubTabs />
+    </main>
+  );
+}
+
+import { HubTabs } from "@/components/tabbed-hub";
 import { SettingsHub } from "./settings-hub";
 import { AppLauncher } from "@/features/dashboard/components/app-launcher";
 import { useQuickActions } from "@/components/quick-actions";
@@ -100,66 +124,80 @@ function mount(ui: React.ReactElement, value: ShellContextValue) {
   );
 }
 
-/** A warehouse role — no IAM (MOD-67), no settings (MOD-70), no finance. */
+/** The hub as app.tsx mounts it: `settings/:section`. */
+function mountHub(value: ShellContextValue, at = "/settings/appearance") {
+  return render(
+    <MemoryRouter initialEntries={[at]}>
+      <ShellContext.Provider value={value}>
+        <Routes>
+          <Route path="/settings/:section" element={<SettingsHub />} />
+        </Routes>
+      </ShellContext.Provider>
+    </MemoryRouter>,
+  );
+}
+
+const tabNames = () => screen.getAllByRole("tab").map((t) => t.textContent);
+
+/** A warehouse role: no IAM (MOD-67), no settings (MOD-70), no finance. */
 const WAREHOUSE = ["MOD-33", "MOD-34", "MOD-35", "MOD-36", "MOD-37", "MOD-38"];
 
-describe("the settings hub offers only the editors you can open", () => {
-  it("drops a card into a module the user lacks", () => {
-    mount(<SettingsHub />, shell(WAREHOUSE));
-    expect(screen.queryByText("IAM & Security")).toBeNull();
-    expect(screen.queryByText("Module Catalogue")).toBeNull();
+describe("Settings & Admin is eight tabs, and offers only the ones you can open", () => {
+  const EIGHT = [
+    "Appearance",
+    "Login Screen",
+    "App & PWA",
+    "Website Pages",
+    "Document Numbering",
+    "Document Templates",
+    "Calls",
+    "Module Catalogue",
+  ];
+
+  it("draws the eight agreed tabs, in order, while access is unresolved", () => {
+    // `canOpen` passes everything until the permissions read lands, so this is
+    // the full list: nothing missing here is missing because of a grant.
+    mountHub(shell([], false));
+    expect(tabNames()).toEqual(EIGHT);
   });
 
-  it("keeps a card the user can open", () => {
-    mount(<SettingsHub />, shell([...WAREHOUSE, "MOD-67"]));
-    expect(screen.getByText("IAM & Security")).toBeInTheDocument();
-  });
-
-  it("drops a section whose cards are all gone, rather than leaving a bare heading", () => {
-    // The same rule `buildRibbon` applies to an empty family: a heading over
-    // nothing tells the user something is there and then refuses to say what.
-    mount(<SettingsHub />, shell(WAREHOUSE));
-    expect(screen.queryByText("Administration")).toBeNull();
-  });
-
-  it("never collapses to a bare heading, even for a user with no grants at all", () => {
-    // My Appearance was the one ungated card and kept the grid from ever going
-    // empty. It became a My Workspace tab (SET-17, 10/12/2026), so a user with
-    // no grants now reaches the hub's own empty branch: still one page title,
-    // and no administration offered.
-    mount(<SettingsHub />, shell([]));
-    expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
-    expect(screen.queryByText("My Appearance")).toBeNull();
-    expect(screen.queryByText("IAM & Security")).toBeNull();
-  });
-
-  it("filters nothing while the permissions read is unresolved", () => {
-    mount(<SettingsHub />, shell([], false));
-    expect(screen.getByText("IAM & Security")).toBeInTheDocument();
-  });
-
-  it("keeps the five hidden cards off the grid, whatever the user may open", () => {
-    // The unresolved shell is the right fixture for a UI-only hide: `canOpen`
-    // passes EVERYTHING through until the permissions read lands, so anything
-    // missing from this grid is missing because of HIDDEN_CARDS and not
-    // because of a grant. It also pins that a hidden card does not flash onto
-    // the grid for the first second of a login.
-    mount(<SettingsHub />, shell([], false));
-    for (const label of [
-      "Business Setup",
-      "Business Policies",
+  it("carries none of the cards that left Settings (SET-01)", () => {
+    mountHub(shell([], false));
+    for (const gone of [
+      "IAM & Security",
+      "Roles & Access",
+      "Notifications",
+      "Currencies & FX",
+      "Tax Rates",
+      "Bank Accounts",
+      "Scheduled Reports",
+      "API Keys",
+      "Deliverability",
+      "Portal Access",
       "Payment Gateways",
       "Custom Fields",
+      "Business Policies",
       "Factory Languages",
     ])
-      expect(screen.queryByText(label)).toBeNull();
-    // Their neighbours in the same sections are untouched.
-    expect(screen.getByText("Bank Accounts")).toBeInTheDocument();
-    expect(screen.getByText("Scheduled Reports")).toBeInTheDocument();
+      expect(screen.queryByRole("tab", { name: gone })).toBeNull();
   });
 
-  it("is axe-clean once filtered", async () => {
-    const { container } = mount(<SettingsHub />, shell(WAREHOUSE));
+  it("drops a tab into a module the user lacks", () => {
+    // MOD-70 alone: the Settings tabs, not the ones gated elsewhere.
+    mountHub(shell(["MOD-70"]));
+    const names = tabNames();
+    expect(names).toContain("Appearance");
+    expect(names.length).toBeLessThan(EIGHT.length);
+  });
+
+  it("opens the tab the address names", () => {
+    mountHub(shell([], false), "/settings/calls");
+    expect(screen.getByRole("heading", { level: 1, name: "Calls" })).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: "Calls" })).toHaveAttribute("aria-selected", "true");
+  });
+
+  it("is axe-clean", async () => {
+    const { container } = mountHub(shell(["MOD-70"]));
     expect(await axe(container)).toHaveNoViolations();
   });
 });

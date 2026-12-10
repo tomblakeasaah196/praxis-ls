@@ -26,7 +26,7 @@ import { pageShell } from "@/lib/layout";
 import { tr } from "@/lib/i18n";
 import * as React from "react";
 import { PageHeader } from "@/components/data-list";
-import { HubCrumb } from "@/components/tabbed-hub";
+import { HubCrumb, HubTabs } from "@/components/tabbed-hub";
 import { Tabs } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -578,9 +578,7 @@ export function PwaPage() {
 
       {cfg.splashEnabled && (
         <>
-          <SettingsCard
-            title="Animation"
-          >
+          <SettingsCard title="Animation">
             <div className="grid gap-2 sm:grid-cols-2">
               {SPLASH_PRESETS.map((p) => (
                 <button
@@ -972,6 +970,7 @@ export function PwaPage() {
           </Button>
         }
       />
+      <HubTabs />
 
       {/* There is one installed app per workspace, so this screen is the same in
           Test and Live (see branding.controller.js). Said here, unprompted,

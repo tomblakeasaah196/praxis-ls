@@ -83,13 +83,8 @@ import { PurchaseOrdersPage } from "./procurement/purchase-orders";
 import { GoodsReceivedPage } from "./procurement/goods-received";
 import { SupplierInvoicesPage } from "./procurement/supplier-invoices";
 import { BankAccountsPage } from "./settings/bank-accounts";
-import { PaymentGatewaysPage } from "./settings/payment-gateways";
-import { ScheduledReportsPage } from "./settings/scheduled-reports";
-import { ApiKeysPage } from "./settings/api-keys";
-import { CustomFieldsPage } from "./settings/custom-fields";
 import { CommsSetupPage } from "./comms/setup/index";
 import { CallsPage } from "./settings/calls-page";
-import { BusinessPoliciesPage } from "./settings/business-policies";
 import { CurrenciesPage } from "./settings/currencies";
 import { TaxJurisdictionsPage } from "./settings/tax-jurisdictions";
 import { WebsitePagesPage } from "./settings/website-pages";
@@ -1802,39 +1797,6 @@ const AREAS: Area[] = [
         populatedProof: /Shown on the page/,
       },
       {
-        name: "Payment gateways",
-        render: () => <PaymentGatewaysPage />,
-        routes: {
-          "/payment-gateways": [
-            { gateway_id: "g1", provider: "MTN", is_active: true },
-          ],
-        },
-      },
-      {
-        name: "Scheduled reports",
-        render: () => <ScheduledReportsPage />,
-        routes: {
-          "/reports/scheduled": [
-            { schedule_id: "s1", report_key: "ar_ageing", cadence: "weekly" },
-          ],
-          "/reports/catalogue": [],
-        },
-      },
-      {
-        name: "API keys",
-        render: () => <ApiKeysPage />,
-        routes: {
-          "/settings/integration_secret": [
-            { key: "exchangerate", last4: "9f2a" },
-          ],
-        },
-      },
-      {
-        name: "Custom fields",
-        render: () => <CustomFieldsPage />,
-        routes: { "/settings": [] },
-      },
-      {
         // Meeting 6, PR 4: the target margin a quotation from a costing is
         // priced at (0 % until the tenant sets one).
         name: "Commercial",
@@ -1976,11 +1938,6 @@ const AREAS: Area[] = [
           },
         },
         populatedProof: /Amina Ndoumbe/,
-      },
-      {
-        name: "Business policies",
-        render: () => <BusinessPoliciesPage />,
-        routes: { "/settings": [] },
       },
       {
         name: "Currencies",

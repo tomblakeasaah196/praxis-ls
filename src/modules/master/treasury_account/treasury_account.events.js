@@ -7,7 +7,6 @@ module.exports = {
   VERIFIED: "treasury_account.verified",
   UNVERIFIED: "treasury_account.unverified",
   PRIMARY_SET: "treasury_account.primary_set",
-  GATEWAY_SET: "payment_gateway.set",
   CATEGORY_CREATED: "treasury_category.created",
   CATEGORY_UPDATED: "treasury_category.updated",
 };

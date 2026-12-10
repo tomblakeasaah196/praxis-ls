@@ -208,10 +208,6 @@ const WorkspaceEntry = lazyNamed(
   () => import("@/features/workspace/legacy-route"),
   "WorkspaceEntry",
 );
-const Planned = lazyNamed(
-  () => import("@/features/scaffold/screen-scaffold"),
-  "Planned",
-);
 const DocumentPage = lazyNamed(
   () => import("@/components/document-view"),
   "DocumentPage",
@@ -393,23 +389,7 @@ const TreasuryDossierPage = lazyNamed(
   "TreasuryDossierPage",
 );
 
-// Settings leaf editors.
-const AppearancePage = lazyNamed(
-  () => import("@/features/settings/appearance-page"),
-  "AppearancePage",
-);
-const LoginEditor = lazyNamed(
-  () => import("@/features/settings/login-editor"),
-  "LoginEditor",
-);
-const PwaPage = lazyNamed(
-  () => import("@/features/settings/pwa-page"),
-  "PwaPage",
-);
-const WebsitePagesPage = lazyNamed(
-  () => import("@/features/settings/website-pages"),
-  "WebsitePagesPage",
-);
+// Settings leaf editors that are not tabs of Settings & Admin (settings-hub.tsx).
 const WebsitePageEditorPage = lazyNamed(
   () => import("@/features/settings/website-page-editor"),
   "WebsitePageEditorPage",
@@ -466,51 +446,15 @@ const WebsiteInsightEditorPage = lazyNamed(
   () => import("@/features/settings/website-insight-editor"),
   "WebsiteInsightEditorPage",
 );
-const TemplateStudioPage = lazyNamed(
-  () => import("@/features/settings/document-templates-page"),
-  "TemplateStudioPage",
-);
-const ModuleCataloguePage = lazyNamed(
-  () => import("@/features/settings/catalogue-page"),
-  "ModuleCataloguePage",
-);
-const PaymentGatewaysPage = lazyNamed(
-  () => import("@/features/settings/payment-gateways"),
-  "PaymentGatewaysPage",
-);
-const ScheduledReportsPage = lazyNamed(
-  () => import("@/features/settings/scheduled-reports"),
-  "ScheduledReportsPage",
-);
-const ApiKeysPage = lazyNamed(
-  () => import("@/features/settings/api-keys"),
-  "ApiKeysPage",
-);
-const NumberingPage = lazyNamed(
-  () => import("@/features/settings/numbering"),
-  "NumberingPage",
-);
-const CallsPage = lazyNamed(
-  () => import("@/features/settings/calls-page"),
-  "CallsPage",
-);
 // Settings › Commercial (meeting 6, G1): the target margin a quotation priced
 // straight from a costing applies to its services.
 const CommercialSettingsPage = lazyNamed(
   () => import("@/features/settings/commercial-settings"),
   "CommercialSettingsPage",
 );
-const CustomFieldsPage = lazyNamed(
-  () => import("@/features/settings/custom-fields"),
-  "CustomFieldsPage",
-);
 const DeliverabilityPage = lazyNamed(
   () => import("@/features/settings/deliverability-panel"),
   "DeliverabilityPage",
-);
-const BusinessPoliciesPage = lazyNamed(
-  () => import("@/features/settings/business-policies"),
-  "BusinessPoliciesPage",
 );
 
 /**
@@ -805,13 +749,19 @@ export function App() {
               <Route path="notifications" element={<KeepQueryRedirect to="/workspace/notifications" />} />
               <Route path="workflows" element={<KeepQueryRedirect to="/control/approval-chains" />} />
               <Route path="approvals" element={<KeepQueryRedirect to="/control/approvals" />} />
-              <Route path="appearance" element={<AppearancePage />} />
+              {/* Appearance became a tab of Settings & Admin (SET-01, 10/12/2026). */}
+              <Route path="appearance" element={<KeepQueryRedirect to="/settings/appearance" />} />
               {/* My Appearance became a tab of My Workspace (SET-17, 10/12/2026). */}
               <Route
                 path="my-appearance"
                 element={<KeepQueryRedirect to="/workspace/my-appearance" />}
               />
+              {/* Settings & Admin: eight tabs, like Control (SET-01, 10/12/2026).
+                  Static routes below still win over `:section`, so the
+                  website editors and the pages that have not moved yet keep
+                  their addresses. */}
               <Route path="settings" element={<SettingsHub />} />
+              <Route path="settings/:section" element={<SettingsHub />} />
 
               {/* --- IA-map screens not yet built → shared placeholder (see doc/FE_IA_HANDOFF.md) --- */}
               {/* Overview */}
@@ -1003,11 +953,6 @@ export function App() {
               <Route path="comms" element={<CommsHub />} />
               <Route path="comms/calls/:callId" element={<CommsHub />} />
               <Route path="comms/:section" element={<CommsHub />} />
-              {/* Settings & Admin (new) */}
-              <Route path="settings/numbering" element={<NumberingPage />} />
-              {/* Smart Comms calls (PR-3): the tenant's noise-filter default and
-                  recording retention, plus the person's own preference. */}
-              <Route path="settings/calls" element={<CallsPage />} />
               <Route
                 path="settings/commercial"
                 element={<CommercialSettingsPage />}
@@ -1015,10 +960,6 @@ export function App() {
               {/* The second My HR page, merged into the first: it held the
                   payslip PDFs, so it opens on Pay. */}
               <Route path="self-service" element={<Navigate to="/workspace/my-hr?tab=pay" replace />} />
-              <Route
-                path="settings/catalogue"
-                element={<ModuleCataloguePage />}
-              />
               {/* Portal grant management. Moved off `/portal/*` (2026-08-17) so
                   the external multi-audience portal can own that prefix. */}
               <Route
@@ -1043,14 +984,11 @@ export function App() {
                 path="settings/signatures/*"
                 element={<KeepQueryRedirect to="/workspace/my-signature" />}
               />
-              <Route path="settings/login" element={<LoginEditor />} />
-              <Route path="settings/pwa" element={<PwaPage />} />
               {/* The tenant's public website. The list and the page editor are
                   two routes rather than one screen with a drawer: a page's
                   identity and its blocks are edited at different rhythms, and a
                   block save that re-rendered the identity form would lose a
                   half-typed meta description. */}
-              <Route path="settings/website" element={<WebsitePagesPage />} />
               {/* Static before dynamic. `:pageId` would happily match the
                   literal "articles" — React Router ranks a static segment
                   higher, so these two win, but the ordering is written this way
@@ -1078,34 +1016,22 @@ export function App() {
                 path="settings/website/:pageId"
                 element={<WebsitePageEditorPage />}
               />
-              <Route
-                path="settings/business-policies"
-                element={<BusinessPoliciesPage />}
-              />
-              <Route
-                path="settings/payment-gateways"
-                element={<PaymentGatewaysPage />}
-              />
-              <Route
-                path="settings/custom-fields"
-                element={<CustomFieldsPage />}
-              />
               {/* Pipeline Stages left with the fixed stages (lean revamp,
                   D3): New, Contacted, Meeting, Quoted, Won, Lost. */}
               <Route
                 path="settings/pipeline-stages"
                 element={<Navigate to="/sales/leads?view=board" replace />}
               />
-              <Route
-                path="settings/scheduled-reports"
-                element={<ScheduledReportsPage />}
-              />
-              <Route path="settings/api-keys" element={<ApiKeysPage />} />
-              <Route path="settings/factory-languages" element={<Planned />} />
-              <Route
-                path="settings/document-templates"
-                element={<TemplateStudioPage />}
-              />
+              {/* Removed with Settings' card grid (SET-05, SET-10, owner
+                  10/12/2026): Scheduled Reports, API Keys, and five pages that
+                  were hidden or unfinished. An old link lands on Settings. */}
+              <Route path="settings/scheduled-reports" element={<Navigate to="/settings" replace />} />
+              <Route path="settings/api-keys" element={<Navigate to="/settings" replace />} />
+              <Route path="settings/business-policies" element={<Navigate to="/settings" replace />} />
+              <Route path="settings/payment-gateways" element={<Navigate to="/settings" replace />} />
+              <Route path="settings/custom-fields" element={<Navigate to="/settings" replace />} />
+              <Route path="settings/factory-languages" element={<Navigate to="/settings" replace />} />
+              <Route path="settings/help-center" element={<Navigate to="/settings" replace />} />
               <Route path="documents/:docType/:id" element={<DocumentPage />} />
               {/* Email signatures are part of Comms → Setup now. The old
                   address keeps working, query string included. */}
@@ -1117,10 +1043,6 @@ export function App() {
                 path="settings/deliverability"
                 element={<DeliverabilityPage />}
               />
-              {/* No BE yet — scaffolded like factory-languages. The Settings hub still
-            links here (settings-hub.tsx), so without this route the card dead-ends
-            on the catch-all redirect. */}
-              <Route path="settings/help-center" element={<Planned />} />
             </Route>
 
             <Route path="*" element={<Navigate to="/" replace />} />

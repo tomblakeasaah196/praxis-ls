@@ -1,9 +1,7 @@
 /**
- * Treasury accounts (MOD-09) + payment gateways (2.3), gated. Two sub-routers
- * under one module so external URLs stay clean without a new module dir:
- *   /treasury-accounts/*  — bank/cash/MoMo accounts (extended in 0519 revamp)
- *   /payment-gateways/*   — per-tenant gateway config, credentials write-only
- * Both ride the same MOD-09 permission (money-in config).
+ * Treasury accounts (MOD-09), gated: /treasury-accounts/*, bank, cash and
+ * MoMo accounts (extended in the 0519 revamp). Payment gateways used to sit
+ * beside them; they were never used and were removed (owner, 10/12/2026).
  */
 "use strict";
 const express = require("express");
@@ -47,17 +45,7 @@ treasuryRouter.post("/:id/signatories", requirePermission(MODULE, "edit"), valid
 treasuryRouter.patch("/:id/signatories/:sigId", requirePermission(MODULE, "edit"), validator.updateSignatory, controller.updateSignatory);
 treasuryRouter.delete("/:id/signatories/:sigId", requirePermission(MODULE, "edit"), controller.removeSignatory);
 
-const gatewayRouter = express.Router();
-gatewayRouter.use(authMiddleware);
-gatewayRouter.get("/", requirePermission(MODULE, "view"), controller.listGateways);
-gatewayRouter.get("/:provider", requirePermission(MODULE, "view"), controller.getGateway);
-gatewayRouter.post("/", requirePermission(MODULE, "edit"), validator.gatewayUpsert, controller.upsertGateway);
-gatewayRouter.patch("/:provider/active", requirePermission(MODULE, "edit"), validator.gatewayActive, controller.setGatewayActive);
-gatewayRouter.patch("/:provider/role",   requirePermission(MODULE, "edit"), validator.gatewayRole,   controller.setGatewayRole);
-gatewayRouter.delete("/:provider", requirePermission(MODULE, "delete"), controller.deleteGateway);
-
 const router = express.Router();
 router.use("/treasury-accounts", treasuryRouter);
-router.use("/payment-gateways", gatewayRouter);
 
 module.exports = { basePath: "/", feature: null, router };
