@@ -3,7 +3,6 @@
   "CEO": {
     "modules": [
       "MOD-00A",
-      "MOD-00B",
       "MOD-01",
       "MOD-02",
       "MOD-03",
@@ -105,7 +104,6 @@
         "MOD-72"
       ],
       "configure": [
-        "MOD-00B",
         "MOD-01",
         "MOD-02",
         "MOD-03",

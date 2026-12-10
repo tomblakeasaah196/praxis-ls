@@ -1,0 +1,217 @@
+/**
+ * What a purge would do, drawn from the server's plan: the record and what goes
+ * with it, the accounting, the numbers, what stays but loses a link, and what
+ * stops it. For a person, the handover per category.
+ *
+ * Read-only unless `onToggle` / `onHandover` are given (New Purge passes them;
+ * a request's page does not, because the CEO approved exactly this plan).
+ */
+import type { ReactNode } from "react";
+import { Card, Pill } from "@/components/ui";
+import { Callout, KeyValue } from "@/components/blocks";
+import type { Candidate, Category, Colleague, Handover, Plan, PlanNode } from "@/lib/purge";
+
+const VIA_LABEL: Record<string, string> = {
+  root: "The Record",
+  child: "Part of It",
+  related: "Chosen With It",
+  owned: "Rows It Owns",
+  cascade: "Removed With Their Parent",
+  journal: "Journal Entries",
+  file: "Files",
+};
+const VIA_ORDER = ["root", "child", "related", "journal", "file", "owned", "cascade"];
+
+const TABLE_LABEL: Record<string, string> = {
+  dossier: "Operation File", costing: "Costing", quotation: "Quotation", invoice: "Invoice",
+  journal_entry: "Journal Entry", journal_line: "Journal Line", document_vault: "File",
+};
+const pretty = (t: string) => TABLE_LABEL[t] || t.replace(/_/g, " ").replace(/\b\w/g, (m) => m.toUpperCase());
+
+function nodeLine(n: PlanNode): ReactNode {
+  return (
+    <>
+      <span>{n.what || pretty(n.table)}</span>
+      {n.number && <span className="mono"> {n.number}</span>}
+      {n.status && <span className="muted"> · {String(n.status).toLowerCase().replace(/_/g, " ")}</span>}
+    </>
+  );
+}
+
+export function PlanView({
+  plan,
+  onToggle,
+  onHandover,
+  handover,
+  colleagues,
+}: {
+  plan: Plan;
+  onToggle?: (c: Candidate) => void;
+  onHandover?: (key: keyof Handover, userId: string | null) => void;
+  handover?: Handover;
+  colleagues?: Colleague[];
+}) {
+  return (
+    <div className="stack" style={{ gap: 16 }}>
+      {plan.blockers.length > 0 && (
+        <Callout tone="bad">
+          <b>This cannot be purged yet.</b>
+          <ul style={{ margin: "6px 0 0", paddingLeft: 18 }}>
+            {plan.blockers.map((b) => <li key={b.code + b.message}>{b.message}</li>)}
+          </ul>
+        </Callout>
+      )}
+      {plan.warnings.length > 0 && (
+        <Callout tone="warn">
+          <b>The client already has some of this.</b>
+          <ul style={{ margin: "6px 0 0", paddingLeft: 18 }}>
+            {plan.warnings.map((w, i) => <li key={i}>{w.message}</li>)}
+          </ul>
+        </Callout>
+      )}
+      {plan.dry_run && !plan.dry_run.skipped && (
+        plan.dry_run.ok
+          ? <Callout tone="ok">Dry run passed: the database accepted the whole purge, then it was rolled back.</Callout>
+          : <Callout tone="bad">Dry run failed: {plan.dry_run.message}</Callout>
+      )}
+      {plan.kind === "person" ? (
+        <PersonPlan plan={plan} onHandover={onHandover} handover={handover} colleagues={colleagues} />
+      ) : (
+        <RecordPlan plan={plan} onToggle={onToggle} />
+      )}
+    </div>
+  );
+}
+
+function RecordPlan({ plan, onToggle }: { plan: Plan; onToggle?: (c: Candidate) => void }) {
+  const groups = VIA_ORDER.map((via) => [via, plan.nodes.filter((n) => n.via === via)] as const).filter(([, ns]) => ns.length);
+  const candidates = plan.candidates || [];
+  return (
+    <>
+      {candidates.length > 0 && (
+        <Card title="Children and Related Records" about="Ticked records are deleted with the record. Untick one to keep it: its link to what goes is cleared instead.">
+          <div className="stack" style={{ gap: 8 }}>
+            {candidates.map((c) => (
+              <label key={c.key} className="row" style={{ gap: 10, alignItems: "center" }}>
+                <input type="checkbox" checked={c.ticked} disabled={!onToggle} onChange={() => onToggle?.(c)} />
+                <span style={{ fontWeight: 600 }}>{c.what}</span>
+                {c.number && <span className="mono">{c.number}</span>}
+                {c.status && <Pill tone="mute">{String(c.status).toLowerCase().replace(/_/g, " ")}</Pill>}
+                <span className="muted" style={{ fontSize: 12.5 }}>{c.why}</span>
+              </label>
+            ))}
+          </div>
+        </Card>
+      )}
+      <Card title={`What Goes (${plan.total})`}>
+        <div className="stack" style={{ gap: 14 }}>
+          {groups.map(([via, ns]) => (
+            <div key={via}>
+              <div className="field-label"><b>{VIA_LABEL[via] || via}</b><span className="muted">&nbsp;{ns.length}</span></div>
+              {via === "owned" || via === "cascade" ? (
+                <div className="dim">{summarise(ns)}</div>
+              ) : (
+                <ul style={{ margin: 0, paddingLeft: 18 }}>
+                  {ns.slice(0, 40).map((n) => <li key={n.key}>{nodeLine(n)}</li>)}
+                  {ns.length > 40 && <li className="muted">and {ns.length - 40} more</li>}
+                </ul>
+              )}
+            </div>
+          ))}
+        </div>
+      </Card>
+      {plan.numbers.length > 0 && (
+        <Card title="Numbers">
+          <div className="stack" style={{ gap: 6 }}>
+            {plan.numbers.map((n) => (
+              <div key={n.key} className="row" style={{ gap: 8, alignItems: "center" }}>
+                <span className="mono">{n.number}</span>
+                <Pill tone={n.outcome === "freed" ? "ok" : "warn"}>{n.outcome === "freed" ? "Freed" : "Gap Recorded"}</Pill>
+                <span className="muted" style={{ fontSize: 12.5 }}>{n.reason}</span>
+              </div>
+            ))}
+          </div>
+        </Card>
+      )}
+      {plan.unlink.length > 0 && (
+        <Card title={`Kept, Link Cleared (${plan.unlink.length})`}>
+          <div className="dim">{summariseUnlink(plan.unlink)}</div>
+        </Card>
+      )}
+    </>
+  );
+}
+
+function summarise(ns: PlanNode[]): string {
+  const by = new Map<string, number>();
+  for (const n of ns) by.set(n.table, (by.get(n.table) || 0) + 1);
+  return [...by].map(([t, k]) => `${k} ${pretty(t)}`).join(", ");
+}
+function summariseUnlink(us: Plan["unlink"]): string {
+  const by = new Map<string, number>();
+  for (const u of us) by.set(u.table, (by.get(u.table) || 0) + 1);
+  return [...by].map(([t, k]) => `${k} ${pretty(t)}`).join(", ");
+}
+
+function PersonPlan({ plan, onHandover, handover, colleagues }: { plan: Plan; onHandover?: (key: keyof Handover, userId: string | null) => void; handover?: Handover; colleagues?: Colleague[] }) {
+  const p = plan.person;
+  return (
+    <>
+      {p && (
+        <Card title={p.full_name}>
+          <KeyValue
+            items={[
+              ["Email", <span className="mono" key="e">{p.email}</span>],
+              ["Roles", p.roles.length ? p.roles.join(", ") : "None"],
+              ["Sign-In", p.status === "ACTIVE" ? "Active" : p.status],
+              ["Employee Record", p.employee_status ? p.employee_status.toLowerCase() : "None linked"],
+              ["Mailbox Access", plan.mailbox_access && plan.mailbox_access.length ? plan.mailbox_access.join(", ") : "None"],
+            ]}
+          />
+        </Card>
+      )}
+      <Card title="Handover" about="Pick a colleague to take a category over. A category left on Nobody gets the default shown under it. Whatever is chosen, the sign-in closes, mailbox access ends and the employee record is marked Terminated. The name stays on everything already done.">
+        <div className="stack" style={{ gap: 14 }}>
+          {(plan.categories || []).map((cat) => (
+            <CategoryRow key={cat.key} cat={cat} value={handover ? handover[cat.key as keyof Handover] ?? null : cat.handover_to} colleagues={colleagues} onChange={onHandover} />
+          ))}
+        </div>
+      </Card>
+    </>
+  );
+}
+
+function CategoryRow({ cat, value, colleagues, onChange }: { cat: Category; value: string | null; colleagues?: Colleague[]; onChange?: (key: keyof Handover, userId: string | null) => void }) {
+  return (
+    <div>
+      <div className="row between" style={{ gap: 10, alignItems: "center", flexWrap: "wrap" }}>
+        <div>
+          <b>{cat.label}</b> <span className="muted">{cat.count}</span>
+        </div>
+        {onChange ? (
+          <select
+            aria-label={`Hand ${cat.label} Over To`}
+            value={value || ""}
+            onChange={(e) => onChange(cat.key as keyof Handover, e.target.value || null)}
+            style={{ maxWidth: 260 }}
+          >
+            <option value="">Nobody</option>
+            {(colleagues || []).map((c) => <option key={c.user_id} value={c.user_id}>{c.full_name}</option>)}
+          </select>
+        ) : (
+          <span className="dim">{cat.handover_name || "Nobody"}</span>
+        )}
+      </div>
+      <div className="muted" style={{ fontSize: 12.5 }}>{cat.outcome}</div>
+      {cat.items.length > 0 && (
+        <details style={{ marginTop: 4 }}>
+          <summary className="dim" style={{ cursor: "pointer", fontSize: 13 }}>Show {Math.min(cat.items.length, 50)}</summary>
+          <ul style={{ margin: "4px 0 0", paddingLeft: 18 }}>
+            {cat.items.map((it, i) => <li key={i}>{it.what}{it.label ? `: ${it.label}` : ""}</li>)}
+          </ul>
+        </details>
+      )}
+    </div>
+  );
+}
+

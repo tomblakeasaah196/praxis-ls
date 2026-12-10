@@ -114,7 +114,6 @@ import { SopsPage } from "./hr/sops";
 import { TalentPoolView, SuccessionPanel } from "./hr/talent-pool";
 import { SupportPage } from "./support/support-page";
 import { HelpPage } from "./help/help-page";
-import { GodModePage } from "./godmode/godmode-page";
 
 /* ── fixtures ─────────────────────────────────────────────────────────────── */
 
@@ -2402,20 +2401,6 @@ const AREAS: Area[] = [
         },
         populatedProof: /Guides by Area/,
         states: ["loading", "error", "populated"],
-      },
-      {
-        name: "God Mode",
-        render: () => <GodModePage />,
-        routes: {
-          "/god-mode/soft-deletes": [
-            {
-              soft_delete_id: "g1",
-              table_name: "clients",
-              deleted_at: "2026-07-01",
-              is_accounting_connected: false,
-            },
-          ],
-        },
       },
     ],
   },

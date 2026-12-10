@@ -161,10 +161,6 @@ const SupportPage = lazyNamed(
   () => import("@/features/support/support-page"),
   "SupportPage",
 );
-const GodModePage = lazyNamed(
-  () => import("@/features/godmode/godmode-page"),
-  "GodModePage",
-);
 const WorkspaceHub = lazyNamed(
   () => import("@/features/workspace/hub"),
   "WorkspaceHub",
@@ -782,7 +778,10 @@ export function App() {
               <Route path="help/videos/:slug" element={<VideoPlayerPage />} />
               <Route path="support" element={<SupportPage />} />
               <Route path="support/tickets/new" element={<TicketNewPage />} />
-              <Route path="godmode" element={<GodModePage />} />
+              {/* God Mode left the tenant app (CONFIGURE_REVIEW_ENGINEERING_GUIDE
+                  Q3, CFG-04): permanent deletion is done by Praxis from the
+                  platform console. An old bookmark lands on the Control Tower. */}
+              <Route path="godmode" element={<Navigate to="/" replace />} />
               {/* Praxis AI — the assistant's workspace. Sits in Overview beside the
             Control Tower, NOT under AI Control: this is where you USE the
             assistant, AI Control is where an administrator governs it. */}

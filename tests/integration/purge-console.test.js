@@ -249,4 +249,89 @@ d("purge console flow (real Postgres)", () => {
     await expect(service.createRequest(adminId, { slug: SLUG, type: "costing", id: "00000000-0000-4000-8000-000000000000", reason: "oops" }, null))
       .rejects.toMatchObject({ code: "PURGE_REASON_REQUIRED" });
   });
+  test("removing a person hands the ticked work over, applies the defaults to the rest, closes the login and keeps the name", async () => {
+    const tag = Math.random().toString(36).slice(2, 8);
+    const mk = async (name) => (await pool.query(
+      "INSERT INTO app_user (email, full_name, password_hash, status) VALUES ($1, $2, 'x', 'ACTIVE') RETURNING user_id",
+      [`${name.toLowerCase().replace(/ /g, ".")}-${tag}@example.test`, name],
+    )).rows[0].user_id;
+    const leaver = await mk("Leaving Person");
+    const colleague = await mk("Taking Over");
+    const { rows: [emp] } = await pool.query("INSERT INTO employee (full_name, status) VALUES ('Leaving Person', 'ACTIVE') RETURNING employee_id");
+    await pool.query("UPDATE app_user SET employee_id = $2 WHERE user_id = $1", [leaver, emp.employee_id]);
+    const { rows: [task] } = await pool.query(
+      "INSERT INTO task (title, created_by, assigned_to) VALUES ('Chase the BL', $1, $1) RETURNING task_id", [leaver],
+    );
+    const { rows: [doneTask] } = await pool.query(
+      "INSERT INTO task (title, created_by, assigned_to, status) VALUES ('Old work', $1, $1, 'DONE') RETURNING task_id", [leaver],
+    );
+    const { rows: [lead] } = await pool.query(
+      "INSERT INTO lead (company_name, owner_user_id) VALUES ('Lead Co', $1) RETURNING lead_id", [leaver],
+    );
+    const { rows: [box] } = await pool.query(
+      "INSERT INTO email_connection (email_address, owner_user_id, kind) VALUES ($1, $2, 'PERSONAL') RETURNING email_connection_id",
+      [`box-${tag}@example.test`, leaver],
+    );
+    await pool.query("INSERT INTO email_connection_member (email_connection_id, user_id, member_role) VALUES ($1, $2, 'MANAGER')", [box.email_connection_id, leaver]);
+
+    sent.length = 0;
+    const preview = await service.preview(SLUG, { type: "person", id: leaver, handover: { tasks: colleague } });
+    expect(preview.kind).toBe("person");
+    // role.code is citext: an un-cast array arrives as the string "{...}" and broke the console.
+    expect(Array.isArray(preview.person.roles)).toBe(true);
+    expect(preview.dry_run.ok).toBe(true);
+    expect(preview.colleagues.some((p) => p.user_id === colleague)).toBe(true);
+    expect(preview.categories.find((c) => c.key === "tasks")).toMatchObject({ count: 1, handover_name: "Taking Over" });
+    expect(preview.categories.find((c) => c.key === "clients").count).toBe(1);
+    // The dry run changed nothing.
+    expect((await pool.query("SELECT status FROM app_user WHERE user_id = $1", [leaver])).rows[0].status).toBe("ACTIVE");
+
+    const req = await service.createRequest(adminId, {
+      slug: SLUG, type: "person", id: leaver, handover: { tasks: colleague }, reason: "Left the company at the end of November.",
+    }, null);
+    expect(req.kind).toBe("person");
+    const approvalMail = sent.find((m) => [].concat(m.to).includes(ceoEmail));
+    expect(approvalMail.subject).toMatch(/^Approval needed: remove Person Leaving Person/);
+    expect(approvalMail.text).toContain("Handed over to Taking Over");
+    await service.decide(tokenFrom(approvalMail), { decision: "approve", name: "Test Ceo" }, null);
+    sent.length = 0;
+    await service.sendCode(adminId, req.purge_id, null);
+    const done = await service.run(adminId, req.purge_id, { password: PASSWORD, code: codeFrom(sent[0]) }, null);
+    expect(done.status).toBe("executed");
+    expect(done.result.account.login).toBe("closed");
+
+    const one = async (sql, id) => (await pool.query(sql, [id])).rows[0];
+    expect((await one("SELECT assigned_to FROM task WHERE task_id = $1", task.task_id)).assigned_to).toBe(colleague);
+    // Done work keeps the person's name.
+    expect((await one("SELECT assigned_to FROM task WHERE task_id = $1", doneTask.task_id)).assigned_to).toBe(leaver);
+    expect((await one("SELECT owner_user_id FROM lead WHERE lead_id = $1", lead.lead_id)).owner_user_id).toBeNull();
+    const boxNow = await one("SELECT status, archived_at FROM email_connection WHERE email_connection_id = $1", box.email_connection_id);
+    expect(boxNow.status).toBe("ARCHIVED");
+    expect(boxNow.archived_at).not.toBeNull();
+    expect((await one("SELECT count(*)::int AS n FROM email_connection_member WHERE user_id = $1 AND revoked_at IS NULL", leaver)).n).toBe(0);
+    const user = await one("SELECT status, full_name FROM app_user WHERE user_id = $1", leaver);
+    expect(user).toEqual({ status: "SUSPENDED", full_name: "Leaving Person" });
+    const e = await one("SELECT status, terminated_on FROM employee WHERE employee_id = $1", emp.employee_id);
+    expect(e.status).toBe("TERMINATED");
+    expect(e.terminated_on).not.toBeNull();
+
+    const { rows: [tlog] } = await pool.query("SELECT kind, snapshot FROM purge_log WHERE purge_id = $1", [req.purge_id]);
+    expect(tlog.kind).toBe("person");
+    expect(JSON.stringify(tlog.snapshot)).not.toMatch(/password_hash/);
+    expect((await service.getLog(req.purge_id)).kind).toBe("person");
+    expect(sent.some((m) => /^Removed: Person Leaving Person/.test(m.subject))).toBe(true);
+
+    await pool.query("DELETE FROM task WHERE task_id = ANY($1)", [[task.task_id, doneTask.task_id]]);
+    await pool.query("DELETE FROM lead WHERE lead_id = $1", [lead.lead_id]);
+  });
+
+  test("the only active CEO cannot be removed", async () => {
+    const { rows } = await pool.query(
+      `SELECT u.user_id FROM app_user u JOIN user_role ur ON ur.user_id = u.user_id JOIN role r ON r.role_id = ur.role_id
+        WHERE r.code = 'CEO' AND u.status = 'ACTIVE'`,
+    );
+    if (rows.length !== 1) return;
+    const plan = await service.preview(SLUG, { type: "person", id: rows[0].user_id });
+    expect(plan.blockers.map((b) => b.code)).toContain("last_ceo");
+  });
 });

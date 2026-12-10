@@ -8,7 +8,7 @@
 const { z } = require("zod");
 const { AppError } = require("../../../utils/errors");
 
-const TYPE = z.enum(["dossier", "costing", "quotation", "invoice"]);
+const TYPE = z.enum(["dossier", "costing", "quotation", "invoice", "person"]);
 const SLUG = z.string().trim().min(1).max(64).regex(/^[a-z0-9][a-z0-9-]*$/i);
 /** `<type>:<uuid>` keys of children and related records the admin (un)ticked. */
 const KEYS = z.array(z.string().regex(/^[a-z_]+:[0-9a-fA-F-]{36}$/)).max(500).default([]);
@@ -32,11 +32,19 @@ const QUERY_SCHEMAS = {
   }),
 };
 
+/** Removing a person (PRG-03): per category, the colleague who takes it over, or nothing. */
+const COLLEAGUE = z.string().uuid().nullable().optional();
+const HANDOVER = z
+  .object({ files: COLLEAGUE, tasks: COLLEAGUE, clients: COLLEAGUE, approvals: COLLEAGUE, mailbox: COLLEAGUE, documents: COLLEAGUE })
+  .strict()
+  .default({});
+
 const selection = {
   type: TYPE,
   id: z.string().uuid(),
   exclude: KEYS,
   include: KEYS,
+  handover: HANDOVER,
 };
 
 const BODY_SCHEMAS = {

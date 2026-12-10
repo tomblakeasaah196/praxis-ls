@@ -73,6 +73,50 @@ describe("purge emails", () => {
   });
 });
 
+describe("removing a person: the emails and the snapshot", () => {
+  const personPlan = {
+    kind: "person",
+    person: { full_name: "Leaving Person", email: "leaving@example.test" },
+    counts: { tasks: 2, clients: 1 },
+    categories: [
+      { key: "tasks", label: "Open Tasks", count: 2, outcome: "Handed over to Taking Over." },
+      { key: "clients", label: "Clients, Suppliers and Leads", count: 1, outcome: "They stay, with no account manager." },
+      { key: "mailbox", label: "Mailbox Access", count: 0, outcome: "Archived." },
+    ],
+  };
+
+  test("the CEO reads the handover per category, and that the name stays", () => {
+    const { text } = mail.approvalRequest({
+      request: { ...request, kind: "person", root_label: "Person Leaving Person" }, tenant, plan: personPlan,
+      link: "https://console.example/#/purge/approve/tok", consoleUrl: "https://console.example",
+    });
+    expect(text).toContain("remove Leaving Person");
+    expect(text).toContain("Open Tasks (2): Handed over to Taking Over.");
+    expect(text).not.toContain("Mailbox Access (0)");
+    expect(text).toContain("employee record is marked Terminated");
+    expect(text).toContain("Their name stays");
+    expect(text).not.toMatch(DASHES);
+  });
+
+  test("the receipt says removed, not deleted", () => {
+    const { text } = mail.receipt({
+      request: { ...request, kind: "person", root_label: "Person Leaving Person", plan: personPlan }, tenant, quarantineUntil: null, consoleUrl: "https://console.example",
+      result: { counts: personPlan.counts, numbers: [], journal: [], actor_name: "Ada Admin", snapshot_sha256: "b".repeat(64) },
+    });
+    expect(text).toContain("Leaving Person was removed");
+    expect(text).not.toMatch(/was deleted/);
+  });
+
+  test("counts of a person read as words", () => {
+    expect(mail.countsText({ tasks: 1, clients: 2 })).toBe("1 open task, 2 clients, suppliers and leads");
+  });
+
+  test("the snapshot never keeps a credential", () => {
+    const { scrub } = require("../../src/services/platform/purge/person");
+    expect(scrub({ user_id: "u", full_name: "A", password_hash: "x", secret_key: "y", totp_secret: "z", refresh_token: "t" })).toEqual({ user_id: "u", full_name: "A" });
+  });
+});
+
 describe("numbers: only the tail of a series is freed", () => {
   const client = (seq) => ({ query: jest.fn(async () => ({ rows: [{ year: 2026, seq }] })) });
   const doc = (n) => ({ key: `invoice:${n}`, what: "Invoice", number: `INV-2026-${String(n).padStart(4, "0")}`, moduleKey: "MOD-51", entityId: "e" });
