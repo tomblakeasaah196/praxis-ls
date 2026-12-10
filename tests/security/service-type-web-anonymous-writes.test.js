@@ -56,18 +56,30 @@ describe("the Website tab admin endpoints are gated", () => {
     expect(blocks.length).toBeGreaterThan(0);
     for (const block of blocks) {
       // The mount order: authMiddleware (from router.use) → permission → validator? → handler.
-      // requirePermission must appear in the chain, AND the module key must be MOD-29.
+      // requirePermission must appear in the chain, AND the module key must be the
+      // website's (WEBSITE = MOD-29), not Service Types' own MOD-79 (USR-02).
       expect(block.body).toMatch(/requirePermission\(/);
       // Every non-GET write must declare edit. View-only reads are also gated, on view.
       const isWrite = ["POST", "PUT", "PATCH", "DELETE"].includes(block.method);
       if (isWrite) {
-        expect(block.body).toMatch(/requirePermission\(\s*MODULE\s*,\s*"edit"\s*\)/);
+        expect(block.body).toMatch(/requirePermission\(\s*WEBSITE\s*,\s*"edit"\s*\)/);
       } else {
         // GET can be view OR edit (publish/unpublish are technically actions; we treat
         // them on edit. GET /web alone is view).
-        expect(block.body).toMatch(/requirePermission\(\s*MODULE\s*,\s*"(?:view|edit)"\s*\)/);
+        expect(block.body).toMatch(/requirePermission\(\s*WEBSITE\s*,\s*"(?:view|edit)"\s*\)/);
       }
     }
+  });
+
+  test("the website key is MOD-29 and the service type's own key is MOD-79 (USR-02)", () => {
+    const events = require("../../src/modules/operations/service_type/service_type.events");
+    expect(events.WEBSITE).toBe("MOD-29");
+    expect(events.MODULE).toBe("MOD-79");
+    // Creating, changing and archiving a service type answer MOD-79, so an
+    // operations role with Work on files (MOD-29) cannot make one.
+    expect(src).toMatch(/router\.post\("\/", requirePermission\(MODULE, "create"\)/);
+    expect(src).toMatch(/router\.patch\("\/:id", requirePermission\(MODULE, "edit"\)/);
+    expect(src).toMatch(/router\.delete\("\/:id", requirePermission\(MODULE, "delete"\)/);
   });
 
   test("no public path is exposed for the admin surface", () => {

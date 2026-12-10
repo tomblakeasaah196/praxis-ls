@@ -1,0 +1,61 @@
+/**
+ * The role picker: one chip per role, pressed when the person holds it.
+ *
+ * ONE PICKER, ONE SAVE. Roles are chosen in three places (New User, Edit User
+ * and the person's Access page, USR-01 of 10/12/2026), and all three draw this
+ * component and save through the same `PATCH /users/:id { role_ids }`. That
+ * route carries every rule about roles on the server: nobody changes their own
+ * roles, nobody grants a role they do not hold, and the last CEO keeps the CEO
+ * role (app_user.service `assertMayChangeRoles`). A second save path would be a
+ * second copy of those rules, and the one that drifts is the one nobody tests.
+ */
+import * as React from "react";
+import type { Role } from "./shared";
+
+export function RoleChips({
+  roles,
+  value,
+  onChange,
+  disabled,
+  ...group
+}: {
+  roles: Role[];
+  value: string[];
+  onChange: (next: string[]) => void;
+  disabled?: boolean;
+  /** What `<Field>` lends its single child, so the label names the group. */
+  id?: string;
+  "aria-labelledby"?: string;
+  "aria-label"?: string;
+  "aria-describedby"?: string;
+}) {
+  const toggle = (roleId: string) =>
+    onChange(value.includes(roleId) ? value.filter((x) => x !== roleId) : [...value, roleId]);
+  return (
+    <div {...group} role="group" className="flex flex-wrap gap-1.5 rounded-lg border p-2">
+      {roles.map((r) => {
+        const on = value.includes(r.role_id);
+        return (
+          <button
+            key={r.role_id}
+            type="button"
+            aria-pressed={on}
+            disabled={disabled}
+            onClick={() => toggle(r.role_id)}
+            className={`chip ${on ? "on" : ""}`}
+          >
+            {r.name}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+/** Same roles, any order. */
+export function sameRoles(a: string[], b: string[]): boolean {
+  if (a.length !== b.length) return false;
+  const x = [...a].sort();
+  const y = [...b].sort();
+  return x.every((v, i) => v === y[i]);
+}

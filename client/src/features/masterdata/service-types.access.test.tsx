@@ -7,8 +7,9 @@
  * detail-form buttons, Publish register and the website tab's Save, and was
  * refused only when it pressed one.
  *
- * Each button follows the route behind it, and they are not all MOD-29:
- *   service types, dictionary lines, field sets, website   MOD-29  create/edit/delete
+ * Each button follows the route behind it, and they are not all one key:
+ *   service types, dictionary lines, field sets            MOD-79  create/edit/delete
+ *   the Website tab (the website's own permission)         MOD-29  edit
  *   milestone templates, stage rename, assumptions         MOD-31  create/edit
  *   the scheduling policy (a Settings value)               MOD-70  edit
  *
@@ -37,11 +38,13 @@ import { ServiceTypesPage } from "./service-types";
 const ST_ID = "st-access-1";
 
 const READER: Record<string, string[]> = {
+  "MOD-79": ["view"],
   "MOD-29": ["view"],
   "MOD-31": ["view"],
   "MOD-70": ["view"],
 };
 const EDITOR: Record<string, string[]> = {
+  "MOD-79": ["view", "create", "edit", "delete"],
   "MOD-29": ["view", "create", "edit", "delete"],
   "MOD-31": ["view", "create", "edit"],
   "MOD-70": ["view", "edit"],
@@ -217,6 +220,19 @@ describe("Service Types list · New service type", () => {
     expect(button(/^Archive$/)).not.toBeInTheDocument();
   });
 
+  // USR-02 (10/12/2026): an operations role with every right on FILES (MOD-29)
+  // no longer creates or changes service types; that is MOD-79.
+  it("is not drawn for an operations role holding everything on files but only View on Service Types", async () => {
+    renderScreen(
+      shell({ ...READER, "MOD-29": ["view", "create", "edit", "delete"] }, <ServiceTypesPage />),
+      { routes: ROUTES, path: `/?focus=${ST_ID}` },
+    );
+    await screen.findByRole("heading", { name: "Sea freight" });
+    expect(button(/New service type/i)).not.toBeInTheDocument();
+    expect(button(/^Edit$/)).not.toBeInTheDocument();
+    expect(button(/^Archive$/)).not.toBeInTheDocument();
+  });
+
   it("is still drawn for a role that holds create, with Edit and Archive on the dossier", async () => {
     renderScreen(shell(EDITOR, <ServiceTypesPage />), {
       routes: ROUTES,
@@ -229,7 +245,7 @@ describe("Service Types list · New service type", () => {
 
   it("splits Edit (edit) from Archive (delete)", async () => {
     renderScreen(
-      shell({ ...EDITOR, "MOD-29": ["view", "edit"] }, <ServiceTypesPage />),
+      shell({ ...EDITOR, "MOD-79": ["view", "edit"] }, <ServiceTypesPage />),
       { routes: ROUTES, path: `/?focus=${ST_ID}` },
     );
     expect(await screen.findByRole("button", { name: /^Edit$/ })).toBeInTheDocument();
@@ -273,9 +289,9 @@ describe("Service type dossier · Milestones", () => {
     expect(screen.getByRole("button", { name: /BOOKING French label/i })).toBeInTheDocument();
   });
 
-  it("asks MOD-70 for the policy and MOD-31 for the template, not MOD-29", async () => {
+  it("asks MOD-70 for the policy and MOD-31 for the template, not MOD-79", async () => {
     mountDossier(
-      { ...READER, "MOD-29": ["view", "create", "edit", "delete"], "MOD-70": ["view", "edit"] },
+      { ...READER, "MOD-79": ["view", "create", "edit", "delete"], "MOD-70": ["view", "edit"] },
       "Milestones",
     );
     await screen.findByText(/Version 1/);
@@ -382,8 +398,8 @@ describe("Service type dossier · Assumptions", () => {
     await waitFor(() => expect(screen.getByDisplayValue("CUSTOMS_HOURS")).toBeEnabled());
   });
 
-  it("is MOD-31 that decides, not MOD-29", async () => {
-    mountDossier({ ...READER, "MOD-29": ["view", "create", "edit", "delete"] }, "Assumptions");
+  it("is MOD-31 that decides, not MOD-79", async () => {
+    mountDossier({ ...READER, "MOD-79": ["view", "create", "edit", "delete"] }, "Assumptions");
     await screen.findByDisplayValue("CUSTOMS_HOURS");
     expect(button(/Publish register/i)).not.toBeInTheDocument();
   });

@@ -22,7 +22,7 @@
  *                     it, so a refusal reads as one rather than as an empty
  *                     table.
  *   Automation & AI — the two AI reads + a note on the auto-instantiation
- *                     handler; a deep link to the RBAC matrix filtered by MOD-29.
+ *                     handler; a deep link to the RBAC matrix filtered by MOD-79.
  *
  * DEEP-LINKS. Rows send the user to the module that owns them, not into a
  * modal stacked over this one; the target modules already know how to focus a
@@ -303,9 +303,9 @@ function Header({
   onEdit: () => void;
   onArchive: () => void;
   archiving: boolean;
-  /** PATCH /service-types/:id is MOD-29 edit. */
+  /** PATCH /service-types/:id is MOD-79 edit. */
   canEdit: boolean;
-  /** DELETE /service-types/:id (the archive) is MOD-29 delete. */
+  /** DELETE /service-types/:id (the archive) is MOD-79 delete. */
   canArchive: boolean;
 }) {
   return (
@@ -633,8 +633,8 @@ function DictionaryTab({
   const [showGeneric, setShowGeneric] = React.useState(false);
   const act = useRowAction();
   // Tiering, adding and removing a line are PUT/DELETE /service-types/:id/dictionary/:itemId:
-  // MOD-29 edit (service_type.routes.js). A reader sees the tier, not the controls.
-  const mayEdit = useCan("MOD-29")("edit");
+  // MOD-79 edit (service_type.routes.js). A reader sees the tier, not the controls.
+  const mayEdit = useCan("MOD-79")("edit");
   const dictHref = (code: string) =>
     `/master/financial-dictionary?focus=${encodeURIComponent(code)}`;
 
@@ -949,7 +949,7 @@ function QuoteCardPanel({
 }: {
   st: api.ServiceType;
   onSaveMode: (mode: string) => Promise<void>;
-  /** The card is saved with PATCH /service-types/:id: MOD-29 edit. A reader sees it as text. */
+  /** The card is saved with PATCH /service-types/:id: MOD-79 edit. A reader sees it as text. */
   canEdit: boolean;
 }) {
   const mode = st.transport_mode || serviceScope.modeFromKey(st.key);
@@ -1163,10 +1163,13 @@ export function ServiceTypeDossier({
     () => api.getServiceTypeDossier(serviceTypeId),
     [serviceTypeId],
   );
-  // service_type.routes.js: every write is MOD-29 `edit` except the archive
-  // (DELETE), which is `delete`. Publishing a template is MOD-31, asked below.
-  const can = useCan("MOD-29");
+  // service_type.routes.js: every write is MOD-79 `edit` except the archive
+  // (DELETE), which is `delete`. The Website tab is the website's permission
+  // (MOD-29), as it was before Service Types had a key of their own (USR-02).
+  // Publishing a template is MOD-31, asked below.
+  const can = useCan("MOD-79");
   const mayEdit = can("edit");
+  const mayEditWebsite = can("edit", "MOD-29");
   const mayPublishTemplate = can("create", "MOD-31");
   const websiteOn = useWebsiteFeature();
   const tabs = React.useMemo<Tab[]>(
@@ -1403,7 +1406,7 @@ export function ServiceTypeDossier({
           // prop changes → the tab re-GETs so readiness.name_en_present ticks.
           serviceTypeNameEn={st.name_en}
           onEditServiceType={onEdit}
-          canWrite={mayEdit}
+          canWrite={mayEditWebsite}
         />
       )}
     </div>

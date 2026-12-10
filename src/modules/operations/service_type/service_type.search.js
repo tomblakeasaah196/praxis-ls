@@ -1,5 +1,5 @@
 /**
- * ⌘K search provider — service types by name (EN or FR) or key (MOD-29, as the module rides).
+ * ⌘K search provider — service types by name (EN or FR) or key (MOD-79, Master Data: Service Types).
  *
  * Gated on the module's `view` grant by the search service, run on the
  * request's LIVE or TEST connection, bounded by the service's limit
@@ -10,7 +10,7 @@ const { recordProvider } = require("../../../services/search/provider.js");
 
 module.exports = recordProvider({
   type: "service_type",
-  module: "MOD-29",
+  module: "MOD-79",
   label: { en: "Service types", fr: "Types de service" },
   route: "/master/service-types",
   from: "service_type st",

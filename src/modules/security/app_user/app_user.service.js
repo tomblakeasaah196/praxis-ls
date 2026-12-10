@@ -1461,6 +1461,23 @@ async function assertMayChangeRoles(client, { id, roleIds, actor }) {
   }
   if (actor.is_ceo) return; // holds everything already
 
+  // USR-01 (owner, 10/12/2026): the CEO's roles are protected. Roles can now be
+  // changed from Edit User as well as the Access page, and both screens lock
+  // them; this is the same rule where it cannot be stepped around. Like rule 3
+  // for passwords: only a CEO changes a CEO. A no-op (the same set) still passes,
+  // because a form may post the whole record back.
+  const targetCodes = await repo.roleCodes(client, id);
+  if (targetCodes.includes("CEO")) {
+    const currentIds = (await repo.roleIds(client, id)).map(String).sort();
+    const nextIds = [...new Set(roleIds.map(String))].sort();
+    const unchanged =
+      currentIds.length === nextIds.length && currentIds.every((r, i) => r === nextIds[i]);
+    if (!unchanged) {
+      throw new AppError("PRIVILEGED_TARGET", "Only a CEO can change a CEO's roles.", 403);
+    }
+    return;
+  }
+
   const actorRoleIds = (await repo.roleIds(client, actor.user_id)).map(String);
   const held = new Set(actorRoleIds);
   const granting = roleIds.map(String).filter((r) => !held.has(r));
@@ -1762,6 +1779,8 @@ async function pinLogin(client, { email, pin, ip, userAgent, environment, device
 
 module.exports = {
   listUsers, getUser, listLinkableEmployees, createUser, updateUser, setPassword, setStatus,
+  // Exported for tests: who may change whose roles (SEC H4, USR-01).
+  assertMayChangeRoles,
   getSignature, setSignature,
   setQuickPin, getQuickPinStatus, removeQuickPin, pinLogin,
   PIN_MAX_FAILS, PIN_WINDOW_MAX,

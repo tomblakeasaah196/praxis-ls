@@ -190,3 +190,69 @@ describe("the employee picker", () => {
     expect(posts[0].init?.body).toMatchObject({ employee_id: "e-1" });
   });
 });
+
+/*
+ * USR-01 (owner, 10/12/2026): Edit User shows and saves the person's roles,
+ * through the same PATCH /users/:id the Access page's Save Roles uses, and the
+ * CEO's roles (and your own) are shown but cannot be changed there.
+ */
+describe("Edit User carries the roles", () => {
+  const ROLES = [
+    { role_id: "r-ceo", code: "CEO", name: "CEO" },
+    { role_id: "r-fin", code: "FINANCE", name: "Finance" },
+    { role_id: "r-ops", code: "OPERATIONS", name: "Operations" },
+  ];
+  const MARIE = { user_id: "u-marie", email: "marie@tenant.cm", full_name: "Marie NGO", status: "ACTIVE" };
+  const BOSS = { user_id: "u-boss", email: "boss@tenant.cm", full_name: "Le Patron", status: "ACTIVE" };
+  const renderEdit = () =>
+    renderScreen(<UsersPage />, {
+      routes: {
+        "/users": [MARIE, BOSS],
+        "/users/employees": STAFF,
+        "/roles": ROLES,
+        "/capabilities": [],
+        "/users/u-marie": { ...MARIE, role_ids: ["r-fin"] },
+        "/users/u-boss": { ...BOSS, role_ids: ["r-ceo"] },
+      },
+    });
+  const openEdit = async (u: ReturnType<typeof setup>, name: string) => {
+    renderEdit();
+    // The list draws a table row and a phone card for each person: use the row.
+    const row = (await screen.findAllByText(name))
+      .map((el) => el.closest("tr"))
+      .find(Boolean) as HTMLElement;
+    await u.click(within(row).getByRole("button", { name: /^Edit$/ }));
+    return dialog();
+  };
+
+  it("shows the roles the person holds and saves a change with the rest of the record", async () => {
+    const u = setup();
+    const d = await openEdit(u, "Marie NGO");
+    const finance = await d.findByRole("button", { name: "Finance" });
+    expect(finance).toHaveAttribute("aria-pressed", "true");
+    await u.click(d.getByRole("button", { name: "Operations" }));
+    await u.click(d.getByRole("button", { name: /Save changes/i }));
+    const patch = posts.find((p) => p.path === "/users/u-marie" && p.init?.method === "PATCH");
+    expect(patch?.init?.body).toMatchObject({ role_ids: ["r-fin", "r-ops"] });
+  });
+
+  it("sends no role_ids when the roles did not change", async () => {
+    const u = setup();
+    const d = await openEdit(u, "Marie NGO");
+    await d.findByRole("button", { name: "Finance" });
+    await u.click(d.getByRole("button", { name: /Save changes/i }));
+    const patch = posts.find((p) => p.path === "/users/u-marie" && p.init?.method === "PATCH");
+    expect(patch?.init?.body).not.toHaveProperty("role_ids");
+  });
+
+  it("shows the CEO's roles but does not let them be changed", async () => {
+    const u = setup();
+    const d = await openEdit(u, "Le Patron");
+    expect(await d.findByRole("button", { name: "CEO" })).toBeDisabled();
+    expect(d.getByRole("button", { name: "Finance" })).toBeDisabled();
+    expect(d.getByText(/The CEO passes every check/i)).toBeInTheDocument();
+    await u.click(d.getByRole("button", { name: /Save changes/i }));
+    const patch = posts.find((p) => p.path === "/users/u-boss" && p.init?.method === "PATCH");
+    expect(patch?.init?.body).not.toHaveProperty("role_ids");
+  });
+});
