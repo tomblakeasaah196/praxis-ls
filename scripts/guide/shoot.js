@@ -34,6 +34,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { parseChapter } = require("../../packages/shared/guide/parse");
 const src = require("./sources");
+const { dropClockReminder } = require("../video/quiet-reminder");
 
 /** The fixed clock every picture is taken at (§6.1): 01/12/2026, 10:00 in Douala. */
 const CLOCK = new Date("2026-12-01T10:00:00+01:00");
@@ -395,21 +396,10 @@ async function takeOne(browser, ctx, item, spec, device) {
   let page = null;
   try {
     await context.clock.setFixedTime(CLOCK);
-    // The clock reminder (TIM-01) is decided by the SERVER from the real time of
-    // day, not from CLOCK, so a retake after 07:30 drew "Time to Clock In" over
-    // every picture (10/12/2026). A picture is taken at 01/12/2026 10:00, where
-    // that window means nothing: drop it from the filming browser's copy only.
-    await context.route(/\/api\/tenant\/attendance\/me(\?|$)/, async (route) => {
-      const res = await route.fetch();
-      let body;
-      try {
-        body = await res.json();
-      } catch {
-        return route.fulfill({ response: res });
-      }
-      for (const o of [body, body && body.data]) if (o && typeof o === "object" && "reminder" in o) o.reminder = null;
-      return route.fulfill({ response: res, json: body });
-    });
+    // The clock reminder is decided by the server from the REAL time of day,
+    // not from CLOCK, so it drew over every retake after the start time
+    // (10/12/2026). Dropped from this browser only: scripts/video/quiet-reminder.js.
+    await dropClockReminder(context);
     await context.addInitScript(() => document.addEventListener("DOMContentLoaded", () => document.documentElement.setAttribute("spellcheck", "false")));
     if (spec.env === "test") {
       await context.addInitScript(() => {
