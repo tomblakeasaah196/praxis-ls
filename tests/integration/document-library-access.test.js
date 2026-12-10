@@ -22,6 +22,7 @@ d("Documents library: access follows the record, names come from it", () => {
   let c;
   const repo = () => require("../../src/modules/vault/document_vault/document_vault.repo");
   const ids = {};
+  const att = {};
 
   const one = async (sql, params) => (await c.query(sql, params)).rows[0];
   const user = (name) =>
@@ -85,12 +86,34 @@ d("Documents library: access follows the record, names come from it", () => {
     // logo of the same email, stored before pictures were kept apart.
     ids.mailFiled = await vault(null, `email_message:${message.email_message_id}`, { name: "Invoice 7.pdf" });
     ids.logo = await vault(null, `email_message:${message.email_message_id}`, { name: "image001.png", path: "vault/test/logo.png" });
-    await c.query(
-      `INSERT INTO email_attachment (email_message_id, direction, vault_id, filename, content_type, size_bytes, disposition, content_id)
-       VALUES ($1, 'IN', $2, 'image001.png', 'image/png', 4096, 'inline', 'logo@test'),
-              ($1, 'IN', $3, 'Invoice 7.pdf', 'application/pdf', 52000, 'attachment', NULL)`,
+    const attRows = await c.query(
+      `INSERT INTO email_attachment (email_message_id, direction, vault_id, filename, content_type, size_bytes, disposition, content_id, checksum_sha256)
+       VALUES ($1, 'IN', $2, 'image001.png', 'image/png', 4096, 'inline', 'logo@test', 'sha-logo'),
+              ($1, 'IN', $3, 'Invoice 7.pdf', 'application/pdf', 52000, 'attachment', NULL, 'sha-invoice-7')
+       RETURNING email_attachment_id, filename`,
       [message.email_message_id, ids.logo, ids.mailFiled],
     );
+    att.a = attRows.rows.find((r) => r.filename === "Invoice 7.pdf").email_attachment_id;
+
+    // ONE stored copy of each file (owner, 10/12/2026): the same invoice
+    // arrives in a SECOND mailbox, whose email points at the copy the first
+    // stored. Only that second mailbox's member is in it.
+    ids.memberB = await user("Member B");
+    const connB = await one("INSERT INTO email_connection (email_address, owner_user_id) VALUES ($1, NULL) RETURNING email_connection_id", [`billing.${Date.now()}@example.org`]);
+    await c.query("INSERT INTO email_connection_member (email_connection_id, user_id) VALUES ($1, $2)", [connB.email_connection_id, ids.memberB]);
+    const threadB = await one(
+      "INSERT INTO email_thread (email_connection_id, thread_key, subject, visibility) VALUES ($1, $2, 'Fwd: invoice 7', 'TEAM') RETURNING email_thread_id",
+      [connB.email_connection_id, `tb-${Date.now()}`],
+    );
+    const messageB = await one(
+      "INSERT INTO email_message (email_thread_id, email_connection_id, direction, from_address, subject) VALUES ($1, $2, 'IN', 'agent@example.org', 'Fwd: invoice 7') RETURNING email_message_id",
+      [threadB.email_thread_id, connB.email_connection_id],
+    );
+    att.b = (await one(
+      `INSERT INTO email_attachment (email_message_id, direction, vault_id, filename, content_type, size_bytes, disposition, checksum_sha256)
+       VALUES ($1, 'IN', $2, 'Invoice 7.pdf', 'application/pdf', 52000, 'attachment', 'sha-invoice-7') RETURNING email_attachment_id`,
+      [messageB.email_message_id, ids.mailFiled],
+    )).email_attachment_id;
     // A website picture carries scope rules of its own; when this schema
     // refuses the bare row, the case is left out rather than the run aborted.
     await c.query("SAVEPOINT site_media");
@@ -156,6 +179,25 @@ d("Documents library: access follows the record, names come from it", () => {
     expect(String(filed.client_ref)).toBe(String(ids.client));
     const under = await repo().libraryPage(c, reach({ ceo: true }), { tab: "mail", belongs_kind: "client", belongs_id: ids.client, limit: 200 });
     expect(ours(under.rows.map((r) => String(r.doc_id)))).toEqual([String(ids.mailFiled)]);
+  });
+
+  test("one stored copy shared by two mailboxes is read through each reader's own email, never through the copy", async () => {
+    // The Library: the second mailbox's member reaches the copy the first
+    // mailbox's email stored; the first mailbox's member keeps it; a stranger
+    // to both reaches nothing.
+    expect(ours(await listed(reach({ userId: ids.memberB }), "mail"))).toEqual([String(ids.mailFiled)]);
+    expect(await repo().isReadable(c, reach({ userId: ids.memberB }), ids.mailFiled)).toBe(true);
+    expect(await repo().isReadable(c, reach({ userId: ids.memberB }), ids.mail)).toBe(false);
+    expect(await repo().isReadable(c, reach({ userId: ids.stranger }), ids.mailFiled)).toBe(false);
+
+    // Mail: each attachment opens through its own email. Matching bytes give
+    // no way into the other mailbox's attachment.
+    const threads = require("../../src/modules/mail/mail/thread.repo");
+    expect(await threads.attachmentIfVisible(c, ids.memberB, att.b)).toMatchObject({ vault_id: ids.mailFiled });
+    expect(await threads.attachmentIfVisible(c, ids.member, att.a)).toMatchObject({ vault_id: ids.mailFiled });
+    expect(await threads.attachmentIfVisible(c, ids.memberB, att.a)).toBeNull();
+    expect(await threads.attachmentIfVisible(c, ids.member, att.b)).toBeNull();
+    expect(await threads.attachmentIfVisible(c, ids.stranger, att.b)).toBeNull();
   });
 
   test("MOD-64 full reads every mail attachment; approve alone does not (DOC-06)", async () => {

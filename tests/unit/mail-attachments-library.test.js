@@ -28,15 +28,20 @@ const png = (bytes) => Buffer.alloc(bytes, 7);
 const LOGO = { filename: "image001.png", content_type: "image/png", disposition: "inline", content_id: "logo@x", content: png(4 * 1024) };
 const PDF = { filename: "Invoice 42.pdf", content_type: "application/pdf", disposition: "attachment", content: Buffer.from("%PDF-1.4 hello") };
 
-/** A pg-shaped client answering the two questions persistAttachments asks. */
-function fakeClient({ storedLogo = null, party = [] } = {}) {
+/**
+ * A pg-shaped client answering the two questions persistAttachments asks: is
+ * a copy of these bytes already stored (per kind: picture or file), and which
+ * party sent them.
+ */
+function fakeClient({ storedLogo = null, storedFile = null, party = [] } = {}) {
   const calls = [];
   return {
     calls,
     async query(sql, params) {
       calls.push({ sql, params });
-      if (/FROM document_vault/.test(sql) && /entity_ref = \$1/.test(sql)) {
-        return { rows: storedLogo ? [{ doc_id: storedLogo }] : [] };
+      if (/FROM email_attachment ea/.test(sql) && /checksum_sha256 = \$1/.test(sql)) {
+        const hit = params[1] === true ? storedLogo : storedFile;
+        return { rows: hit ? [{ vault_id: hit }] : [] };
       }
       if (/WITH hits AS/.test(sql)) return { rows: party };
       return { rows: [] };
@@ -86,6 +91,16 @@ describe("a mail with a signature logo and a PDF", () => {
     const rows = mailRepo.addAttachment.mock.calls.map((c) => c[1]);
     expect(rows.map((r) => r.disposition)).toEqual(["inline", "attachment"]);
     expect(rows.map((r) => r.vault_id)).toEqual(["doc-1", "doc-2"]);
+  });
+
+  it("points a second copy of a real file at the one already stored, and never at a picture", async () => {
+    const client = fakeClient({ storedLogo: "doc-logo", storedFile: "doc-pdf" });
+    await _internals.persistAttachments(client, "msg-7", [PDF], { slug: "acme" }, { from: "ops@acme.cm", direction: "IN" });
+    expect(documentVault.createDocument).not.toHaveBeenCalled();
+    expect(mailRepo.addAttachment.mock.calls[0][1]).toMatchObject({ vault_id: "doc-pdf", filename: "Invoice 42.pdf", disposition: "attachment" });
+    const ask = client.calls.find((c) => /FROM email_attachment ea/.test(c.sql));
+    expect(ask.params[1]).toBe(false);
+    expect(ask.sql).toMatch(/ORDER BY dv\.created_at/);
   });
 
   it("points the second email's logo at the copy already stored", async () => {

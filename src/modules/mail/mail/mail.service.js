@@ -1460,16 +1460,18 @@ async function persistAttachments(client, inboundId, list, ctx = {}, msg = {}) {
       const disposition = a.disposition === "inline" && cid ? "inline" : "attachment";
       const filename = a.filename || null;
 
-      // DOC-01: a signature logo or icon is stored once for the whole tenant
-      // and never becomes a Library document (decorative.js); a real file is
-      // stored as before, NAMED by its file name (DOC-03) and filed under its
-      // sender's client or supplier (DOC-04).
+      // ONE stored copy of each file (owner, 10/12/2026): bytes already stored
+      // for this tenant are pointed at, not stored again. A signature logo or
+      // icon never becomes a Library document (DOC-01, decorative.js); a real
+      // file's first copy is NAMED by its file name (DOC-03) and filed under
+      // its sender's client or supplier (DOC-04).
       const decorative = decorativeRule.isDecorative({
         content_type: contentType, disposition, content_id: cid, size_bytes: a.content.length,
       });
-      const vaultId = decorative
-        ? await storeInlineOnce(client, { checksum, content: a.content, contentType, filename, slug })
-        : await storeMailFile(client, { inboundId, content: a.content, contentType, filename, slug, party: await partyOf() });
+      const vaultId = (await existingCopy(client, { checksum, decorative }))
+        || (decorative
+          ? await storeInlineOnce(client, { checksum, content: a.content, contentType, filename, slug })
+          : await storeMailFile(client, { inboundId, content: a.content, contentType, filename, slug, party: await partyOf() }));
 
       await repo.addAttachment(client, {
         // `email_message_id`, not `email_inbound_id` — 10737 renamed it. The
@@ -1498,28 +1500,54 @@ async function persistAttachments(client, inboundId, list, ctx = {}, msg = {}) {
 }
 
 /**
- * One stored copy of a decorative picture (DOC-01), found by the SHA-256 of
- * the bytes the sender sent. A second email with the same logo points at the
- * first copy. Two syncs racing on a brand-new logo may each store one, which
- * costs a duplicate and nothing else.
+ * The copy of these bytes already stored for this tenant, or null (owner
+ * decision 10/12/2026: ONE stored copy of each file).
+ *
+ * Found through the attachment rows that already point at a copy, by the
+ * SHA-256 of the bytes the sender sent, so a copy stored before this rule
+ * counts as well as one stored after it. The oldest copy wins, which is the
+ * one the clean-up script (scripts/mail/dedupe-attachments.js) keeps.
+ *
+ * A picture inside an email and a file sent as an attachment are matched only
+ * with their own kind: the Library hides a copy that decorative rows point at
+ * (DOC-02), and a real document must never be hidden because the same bytes
+ * once arrived as a signature.
+ *
+ * Who may READ the shared copy is not decided by the copy: Mail opens an
+ * attachment through its own email (visible.js), and the Library through any
+ * email carrying it that the reader may open (document_vault.library.js).
+ */
+async function existingCopy(client, { checksum, decorative }) {
+  const { rows } = await client.query(
+    `SELECT ea.vault_id
+       FROM email_attachment ea
+       JOIN document_vault dv ON dv.doc_id = ea.vault_id
+      WHERE ea.checksum_sha256 = $1 AND ea.direction = 'IN'
+        AND COALESCE(${decorativeRule.decorativeSql("ea")}, false) = $2::boolean
+        AND dv.status <> 'ARCHIVED'
+      ORDER BY dv.created_at, dv.doc_id
+      LIMIT 1`,
+    [checksum, Boolean(decorative)],
+  );
+  return rows[0] ? rows[0].vault_id : null;
+}
+
+/**
+ * The first copy of a decorative picture (DOC-01): typed MAIL_INLINE_IMAGE, so
+ * the Library never lists it, and filed under no message, since every email
+ * carrying the logo points at it. Two syncs racing on a brand-new logo may
+ * each store one, which costs a duplicate the clean-up script folds.
  */
 async function storeInlineOnce(client, { checksum, content, contentType, filename, slug }) {
-  const ref = decorativeRule.inlineRef(checksum);
-  const { rows } = await client.query(
-    `SELECT doc_id FROM document_vault
-      WHERE entity_ref = $1 AND doc_type = $2 AND status <> 'ARCHIVED'
-      ORDER BY created_at LIMIT 1`,
-    [ref, decorativeRule.INLINE_DOC_TYPE],
-  );
-  if (rows[0]) return rows[0].doc_id;
   const doc = await documentVault.createDocument(client, {
     dataUrl: `data:${contentType};base64,${content.toString("base64")}`,
-    slug, entityRef: ref, docType: decorativeRule.INLINE_DOC_TYPE, originalName: filename, actor: { user_id: null },
+    slug, entityRef: decorativeRule.inlineRef(checksum), docType: decorativeRule.INLINE_DOC_TYPE,
+    originalName: filename, actor: { user_id: null },
   });
   return doc.doc_id;
 }
 
-/** A real file from an email: one vault row, named and filed (DOC-03, DOC-04). */
+/** The first copy of a real file from an email: named and filed (DOC-03, DOC-04). */
 async function storeMailFile(client, { inboundId, content, contentType, filename, slug, party }) {
   const doc = await documentVault.createDocument(client, {
     dataUrl: `data:${contentType};base64,${content.toString("base64")}`,

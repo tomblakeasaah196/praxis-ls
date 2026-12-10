@@ -391,20 +391,31 @@ function readable(reach, params, cols = columns()) {
   const modules = bind(reach.modules, "text[]");
   const admin = bind(Boolean(reach.admin), "boolean");
   const allMail = bind(Boolean(reach.allMail), "boolean");
-  const mail = `CASE
-      WHEN r.p = 'email_message' AND r.rid IS NOT NULL THEN EXISTS (
+  // A message the reader may open: their mailbox (owned or shared with them,
+  // not archived) and the thread's own visibility.
+  const visibleMessage = (id) => `EXISTS (
         SELECT 1 FROM email_message m
           JOIN email_thread t ON t.email_thread_id = m.email_thread_id
           JOIN email_connection c ON c.email_connection_id = t.email_connection_id
-         WHERE m.email_message_id = r.rid
+         WHERE m.email_message_id = ${id}
            AND c.status <> 'ARCHIVED'
            AND (c.owner_user_id = ${user}
                 OR EXISTS (SELECT 1 FROM email_connection_member cm
                             WHERE cm.email_connection_id = c.email_connection_id AND cm.user_id = ${user} AND cm.revoked_at IS NULL))
-           AND ${mailVisibility.clause(user)})
+           AND ${mailVisibility.clause(user)})`;
+  // One stored file can belong to many emails (owner decision 10/12/2026:
+  // one copy of each file). It is read through ANY email that carries it and
+  // that the reader may open, never through the vault row's own reference
+  // alone: the second mailbox's member reaches the copy the first mailbox's
+  // email stored, and a stranger to both reaches nothing.
+  const mail = `(CASE
+      WHEN r.p = 'email_message' AND r.rid IS NOT NULL THEN ${visibleMessage("r.rid")}
       WHEN r.p = 'email_draft' AND r.rid IS NOT NULL THEN EXISTS (
         SELECT 1 FROM email_draft x WHERE x.email_draft_id = r.rid AND x.user_id = ${user})
-      ELSE FALSE END`;
+      ELSE FALSE END
+    OR EXISTS (SELECT 1 FROM email_attachment ea
+                WHERE ea.vault_id = dv.doc_id AND ea.email_message_id IS NOT NULL
+                  AND ${visibleMessage("ea.email_message_id")}))`;
   return `(dv.uploaded_by = ${user}
     OR CASE
          WHEN ${cols.category} = 'mail' THEN (${allMail} OR ${mail})
