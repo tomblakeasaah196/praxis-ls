@@ -34,6 +34,18 @@ d("purge: a person with no sign-in (real Postgres)", () => {
   let platformDb;
   let service;
   let adminId;
+  let passwordHash;
+  const admins = [];
+  // An admin may ask for five codes in fifteen minutes, and this file removes more people than that.
+  const newAdmin = async () => {
+    const { rows: [admin] } = await platformDb.query(
+      `INSERT INTO platform.platform_user (email, full_name, password_hash, role, is_active)
+       VALUES ($1, 'Purge Person Admin', $2, 'PLATFORM_ROOT_ADMIN', true) RETURNING platform_user_id`,
+      [`purge-person-admin-${tag}-${admins.length}@example.test`, passwordHash],
+    );
+    adminId = admin.platform_user_id;
+    admins.push(adminId);
+  };
   let ceoUserId;
   let ceoEmail;
 
@@ -48,12 +60,8 @@ d("purge: a person with no sign-in (real Postgres)", () => {
     service = require("../../src/services/platform/purge/purge.service");
     const argon2 = require("argon2");
 
-    const { rows: [admin] } = await platformDb.query(
-      `INSERT INTO platform.platform_user (email, full_name, password_hash, role, is_active)
-       VALUES ($1, 'Purge Person Admin', $2, 'PLATFORM_ROOT_ADMIN', true) RETURNING platform_user_id`,
-      [`purge-person-admin-${tag}@example.test`, await argon2.hash(PASSWORD)],
-    );
-    adminId = admin.platform_user_id;
+    passwordHash = await argon2.hash(PASSWORD);
+    await newAdmin();
 
     // The tenant's CEO: the one already there, or one made for the test.
     const { rows: ceos } = await pool.query(
@@ -81,7 +89,7 @@ d("purge: a person with no sign-in (real Postgres)", () => {
       await pool.query("DELETE FROM app_user WHERE user_id = $1", [id]).catch(() => {});
     }
     for (const id of made.employees) {
-      for (const t of ["attendance_log", "hr_contract", "employee_allowance"]) await pool.query(`DELETE FROM ${t} WHERE employee_id = $1`, [id]).catch(() => {});
+      for (const t of ["attendance_log", "attendance_day", "leave_ledger", "hr_contract", "employee_allowance"]) await pool.query(`DELETE FROM ${t} WHERE employee_id = $1`, [id]).catch(() => {});
       await pool.query("UPDATE employee SET reports_to = NULL WHERE reports_to = $1", [id]).catch(() => {});
       await pool.query("DELETE FROM employee WHERE employee_id = $1", [id]).catch(() => {});
     }
@@ -89,7 +97,7 @@ d("purge: a person with no sign-in (real Postgres)", () => {
       await pool.query("DELETE FROM user_role WHERE user_id = $1", [ceoUserId]).catch(() => {});
       await pool.query("DELETE FROM app_user WHERE user_id = $1", [ceoUserId]).catch(() => {});
     }
-    if (adminId) await platformDb.query("UPDATE platform.platform_user SET is_active = false WHERE platform_user_id = $1", [adminId]).catch(() => {});
+    for (const id of admins) await platformDb.query("UPDATE platform.platform_user SET is_active = false WHERE platform_user_id = $1", [id]).catch(() => {});
     if (pool) await pool.end();
     if (platformDb) await platformDb.close();
   });
@@ -114,6 +122,7 @@ d("purge: a person with no sign-in (real Postgres)", () => {
 
   /** Ask, approve on the link, take the code, run. */
   async function removePerson(id, extra = {}) {
+    await newAdmin();
     sent.length = 0;
     const req = await service.createRequest(adminId, { slug: SLUG, type: "person", id, reason: "Hired by mistake and never used the system.", ...extra }, null);
     const mail = sent.find((m) => [].concat(m.to).includes(ceoEmail));
@@ -205,7 +214,9 @@ d("purge: a person with no sign-in (real Postgres)", () => {
     expect(preview.employee.history).toEqual([{ key: "attendance", label: "Attendance records", count: 1 }]);
     expect(preview.employee.sentences.join(" ")).toMatch(/marked Terminated/);
     expect(preview.dry_run.ok).toBe(true);
-    expect(preview.employee.attached.find((a) => a.table === "attendance")).toMatchObject({ outcome: "kept", count: 1 });
+    expect(preview.employee.attached.find((a) => a.table === "attendance_log")).toMatchObject({ outcome: "kept", count: 1 });
+    // Each thing once: no second "attendance records" line beside the rows themselves.
+    expect(preview.employee.attached.filter((a) => a.table === "attendance")).toEqual([]);
 
     const { req, done } = await removePerson(kept);
     expect(done.status).toBe("executed");
@@ -218,6 +229,71 @@ d("purge: a person with no sign-in (real Postgres)", () => {
     expect(tlog.kind).toBe("person");
     expect(tlog.counts).toEqual({ employee: 1 });
     expect(tlog.snapshot.rows[0]).toMatchObject({ table: "employee", action: "terminate" });
+  });
+
+  /** A leave type for ledger lines, made once. */
+  async function leaveType() {
+    const { rows } = await pool.query("SELECT leave_type_id FROM leave_type LIMIT 1");
+    if (rows[0]) return rows[0].leave_type_id;
+    const { rows: [t] } = await pool.query("INSERT INTO leave_type (code, name) VALUES ($1, 'Annual') RETURNING leave_type_id", [`PT${tag}`]);
+    return t.leave_type_id;
+  }
+
+  const absentDay = (employeeId, date, extra = "") => pool.query(
+    `INSERT INTO attendance_day (employee_id, work_date, status ${extra ? ", " + extra.split("=")[0] : ""})
+     VALUES ($1, $2, 'ABSENT' ${extra ? ", " + extra.split("=")[1] : ""}) RETURNING attendance_day_id`,
+    [employeeId, date],
+  );
+
+  test("reconciler absences, accruals and opening balances are not history: a full delete that lists each thing once", async () => {
+    const quiet = await mkEmployee("Sia Systemrows");
+    const lt = await leaveType();
+    for (const day of ["2026-12-01", "2026-12-02", "2026-12-03"]) await absentDay(quiet, day);
+    await pool.query("INSERT INTO leave_ledger (employee_id, leave_type_id, period_year, period_month, kind, days, note) VALUES ($1, $2, 2026, 12, 'ACCRUAL', 1.5, 'Accrual 12/2026')", [quiet, lt]);
+    await pool.query("INSERT INTO leave_ledger (employee_id, leave_type_id, period_year, kind, days, note) VALUES ($1, $2, 2026, 'ADJUSTMENT', 10, 'Opening balance set by employee import')", [quiet, lt]);
+
+    const preview = await service.preview(SLUG, { type: "person", id: quiet });
+    expect(preview.employee.mode).toBe("delete");
+    expect(preview.employee.history).toEqual([]);
+    expect(preview.dry_run.ok).toBe(true);
+    const lines = preview.employee.attached;
+    expect(lines.filter((a) => a.what === "attendance days")).toEqual([{ table: "attendance_day", what: "attendance days", outcome: "goes", count: 3 }]);
+    expect(lines.filter((a) => a.what === "leave entries")).toEqual([{ table: "leave_ledger", what: "leave entries", outcome: "goes", count: 2 }]);
+    expect(lines.some((a) => /records$/.test(a.what))).toBe(false);
+
+    const { done } = await removePerson(quiet);
+    expect(done.result.account).toMatchObject({ employee: "deleted" });
+    expect(await exists("employee", "employee_id", quiet)).toBe(false);
+    expect((await pool.query("SELECT count(*)::int AS n FROM attendance_day WHERE employee_id = $1", [quiet])).rows[0].n).toBe(0);
+    expect((await pool.query("SELECT count(*)::int AS n FROM leave_ledger WHERE employee_id = $1", [quiet])).rows[0].n).toBe(0);
+  });
+
+  test("an absence that was justified, corrected or charged is history: set Terminated, rows kept", async () => {
+    const cases = [
+      ["Jad Justified", "justified=true", 1],
+      ["Cor Corrected", "corrected_at=now()", 1],
+      ["Dee Deducted", "deduction_amount=2500", 1],
+    ];
+    for (const [name, extra] of cases) {
+      const id = await mkEmployee(name);
+      await absentDay(id, "2026-12-01");
+      await absentDay(id, "2026-12-02", extra);
+      const preview = await service.preview(SLUG, { type: "person", id });
+      expect(preview.employee.mode).toBe("terminate");
+      expect(preview.employee.history).toEqual([{ key: "attendance", label: "Attendance records", count: 1 }]);
+      // The bare absence is kept with the rest, listed once.
+      expect(preview.employee.attached.filter((a) => a.table === "attendance_day")).toEqual([{ table: "attendance_day", what: "attendance days", outcome: "kept", count: 2 }]);
+    }
+    // A leave request is history, and the ledger line tied to it with it.
+    const lt = await leaveType();
+    const tied = await mkEmployee("Tia Tiedleave");
+    const { rows: [lr] } = await pool.query("INSERT INTO leave_request (employee_id, kind, starts_on, ends_on) VALUES ($1, 'leave', '2026-12-07', '2026-12-08') RETURNING leave_request_id", [tied]);
+    await pool.query("INSERT INTO leave_ledger (employee_id, leave_type_id, period_year, kind, days, leave_request_id) VALUES ($1, $2, 2026, 'TAKEN', -2, $3)", [tied, lt, lr.leave_request_id]);
+    const preview = await service.preview(SLUG, { type: "person", id: tied });
+    expect(preview.employee.mode).toBe("terminate");
+    expect(preview.employee.history).toEqual([{ key: "leave", label: "Leave records", count: 2 }]);
+    await pool.query("DELETE FROM leave_ledger WHERE employee_id = $1", [tied]);
+    await pool.query("DELETE FROM leave_request WHERE leave_request_id = $1", [lr.leave_request_id]);
   });
 
   test("attendance that appears after the CEO said yes turns a deletion into a refusal; nothing is removed", async () => {
