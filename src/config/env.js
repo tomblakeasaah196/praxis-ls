@@ -591,6 +591,14 @@ const Schema = z.object({
   // granted rather than accrued.
   LEAVE_ACCRUAL_CRON: z.string().default("0 2 1 * *"),
 
+  // The books' next year (PAY-02): every company's twelve months of the coming
+  // year are opened from 1 December, so January never finds no period to post
+  // into, which is how payroll stopped posting in 2026. Daily rather than once
+  // a year: the job is idempotent, so a missed 1 December is made good the
+  // next morning instead of becoming next January's outage. Empty disables it,
+  // and the months are then opened by hand.
+  LEDGER_YEAR_CRON: z.string().default("20 4 * * *"),
+
   // Nightly attendance reconciliation (MOD-14). 03:00 in the FX timezone — the
   // day being reconciled is over by then in the workplace zone, and the answer
   // is waiting before anybody opens the app. Empty disables it: days are then

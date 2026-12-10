@@ -357,9 +357,16 @@ BEGIN
     ('VT','Ventes',v_ent1),('AC','Achats',v_ent1),('BQ','Banque',v_ent1),('PAIE','Paie',v_ent1),('OD','Opérations diverses',v_ent1),
     ('VT','Ventes',v_ent2),('AC','Achats',v_ent2),('BQ','Banque',v_ent2),('PAIE','Paie',v_ent2),('OD','Opérations diverses',v_ent2)
     ON CONFLICT (entity_id,code) DO NOTHING;
-  INSERT INTO accounting_period (entity_id,code,starts_on,ends_on,status) VALUES
-    (v_ent1, to_char(CURRENT_DATE,'YYYY'), date_trunc('year',CURRENT_DATE)::date, (date_trunc('year',CURRENT_DATE)+interval '1 year - 1 day')::date, 'OPEN'),
-    (v_ent2, to_char(CURRENT_DATE,'YYYY'), date_trunc('year',CURRENT_DATE)::date, (date_trunc('year',CURRENT_DATE)+interval '1 year - 1 day')::date, 'OPEN')
+  -- 15240 already opened each company's monthly periods (its trigger fires on
+  -- the INSERTs above). The demo's money path posts on TODAY's date, so the
+  -- current year is added only where no month of it exists yet: never a
+  -- yearly period on top of the monthly ones.
+  INSERT INTO accounting_period (entity_id,code,starts_on,ends_on,status)
+    SELECT e, to_char(CURRENT_DATE,'YYYY'), date_trunc('year',CURRENT_DATE)::date, (date_trunc('year',CURRENT_DATE)+interval '1 year - 1 day')::date, 'OPEN'
+      FROM unnest(ARRAY[v_ent1, v_ent2]) AS e
+     WHERE NOT EXISTS (SELECT 1 FROM accounting_period p WHERE p.entity_id = e
+                         AND p.starts_on <= (date_trunc('year',CURRENT_DATE)+interval '1 year - 1 day')::date
+                         AND p.ends_on >= date_trunc('year',CURRENT_DATE)::date)
     ON CONFLICT (entity_id,code) DO NOTHING;
 
   -- ==========================================================================

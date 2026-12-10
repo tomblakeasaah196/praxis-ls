@@ -954,7 +954,8 @@
       "actions": [
         "get_payroll_run",
         "compute_payroll",
-        "set_payroll_status"
+        "set_payroll_status",
+        "post_payroll_to_ledger"
       ],
       "title_fr": "Paie du mois"
     },

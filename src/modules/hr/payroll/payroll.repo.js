@@ -8,6 +8,28 @@ const { insertOne, getById, page, updateOne, TOTAL_COL, splitTotal } = require("
 const createRun = (client, data) => insertOne(client, "payroll_run", data);
 const findRun = (client, id) => getById(client, "payroll_run", "payroll_run_id", id);
 
+/** The run, locked until the transaction ends: posting it happens once. */
+async function findRunForUpdate(client, id) {
+  const { rows } = await client.query("SELECT * FROM payroll_run WHERE payroll_run_id = $1 FOR UPDATE", [id]);
+  return rows[0] || null;
+}
+
+/**
+ * A validated entry already written for this run and never linked to it, if
+ * any (its own entry, not a reversal). Posting the run again would book the
+ * payroll twice; linking the one that exists is the repair.
+ */
+async function entryForRun(client, sourceDocRef) {
+  const { rows } = await client.query(
+    `SELECT entry_id FROM journal_entry
+      WHERE source_doc_ref = $1 AND corrects_entry_id IS NULL AND status = 'validated'
+        AND NOT EXISTS (SELECT 1 FROM journal_entry r WHERE r.corrects_entry_id = journal_entry.entry_id)
+      ORDER BY created_at LIMIT 1`,
+    [sourceDocRef],
+  );
+  return rows[0] ? rows[0].entry_id : null;
+}
+
 async function runByPeriod(client, entityId, periodCode) {
   const { rows } = await client.query(
     "SELECT * FROM payroll_run WHERE entity_id = $1 AND period_code = $2",
@@ -405,7 +427,7 @@ async function listConfig(client, entityId) {
 }
 
 module.exports = {
-  createRun, findRun, runByPeriod, updateRun, listRuns, listRunsPage, runWithTotals, deleteItems, insertItem, listItems,
+  createRun, findRun, findRunForUpdate, entryForRun, runByPeriod, updateRun, listRuns, listRunsPage, runWithTotals, deleteItems, insertItem, listItems,
   payrollRoster, allowancesForPeriod, yearToDate, previousItems,
   payslipsForEmployee, payslipsPage, itemBelongsToEmployee, attendanceInputs, periodReconciled,
   configForPeriod, upsertConfig, listConfig,

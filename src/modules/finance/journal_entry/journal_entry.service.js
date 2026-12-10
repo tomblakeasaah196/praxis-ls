@@ -102,6 +102,19 @@ async function buildAndInsert(client, input) {
   return { entry: finalEntry, lines: lineRows };
 }
 
+/** What the money log records about one posting, before and after. */
+const postedFields = (input) => (out) => ({
+  journal: input.journalCode || input.journalId || null,
+  entity_id: input.entityId || null,
+  entry_date: input.entryDate || null,
+  source: input.source || null,
+  source_doc_ref: input.sourceDocRef || null,
+  lines: Array.isArray(input.lines) ? input.lines.length : 0,
+  debit: (input.lines || []).reduce((a, l) => a + Number(l.debit || 0), 0),
+  entry_id: out && out.entry ? out.entry.entry_id : null,
+  entry_no: out && out.entry ? out.entry.entry_no : null,
+});
+
 async function post(client, input) {
   // OBS L2: every posting in the product funnels through here — determination
   // .postDocument, invoice posting, receipts, credit notes and depreciation all
@@ -112,17 +125,7 @@ async function post(client, input) {
   // from "entry Y was written".
   return withMoneyLog(
     "entry.posted",
-    (out) => ({
-      journal: input.journalCode || input.journalId || null,
-      entity_id: input.entityId || null,
-      entry_date: input.entryDate || null,
-      source: input.source || null,
-      source_doc_ref: input.sourceDocRef || null,
-      lines: Array.isArray(input.lines) ? input.lines.length : 0,
-      debit: (input.lines || []).reduce((a, l) => a + Number(l.debit || 0), 0),
-      entry_id: out && out.entry ? out.entry.entry_id : null,
-      entry_no: out && out.entry ? out.entry.entry_no : null,
-    }),
+    postedFields(input),
     async () => {
       await client.query("BEGIN");
       try {
@@ -135,6 +138,25 @@ async function post(client, input) {
       }
     },
   );
+}
+
+/**
+ * Post one entry inside the CALLER's transaction (PAY-03): the caller's own
+ * writes and the entry commit or roll back together, so a document cannot move
+ * on while its entry failed. `post` cannot be used there: it opens and commits
+ * its own transaction, which on a shared connection commits the caller's too.
+ *
+ * The balance and no-compensation checks are constraint triggers deferred to
+ * COMMIT (0220, 0464). They are made to fire HERE, so a refusal is thrown from
+ * this call, where the caller can name it, and not from a COMMIT that knows
+ * nothing about what was being posted.
+ */
+async function postWithin(client, input) {
+  return withMoneyLog("entry.posted", postedFields(input), async () => {
+    const out = await buildAndInsert(client, input);
+    await client.query("SET CONSTRAINTS trg_entry_balanced, trg_entry_no_compensation IMMEDIATE");
+    return out;
+  });
 }
 
 async function reverse(client, { entryId, reason = null, entryDate = null, actor = {}, ip = null }) {
@@ -227,4 +249,8 @@ async function getPeriodForDate(client, { entityId, date }) {
   return repo.getPeriodForDate(client, { entityId, date });
 }
 
-module.exports = { post, reverse, get, list, listPaged, buildAndInsert, earliestOpenPeriod, getPeriodForDate };
+/** The first day of an entity's books (its earliest period), or null when it
+ *  has none. A document dated before it belongs to the opening balances. */
+const booksStart = (client, entityId) => repo.booksStart(client, entityId);
+
+module.exports = { post, postWithin, booksStart, reverse, get, list, listPaged, buildAndInsert, earliestOpenPeriod, getPeriodForDate };

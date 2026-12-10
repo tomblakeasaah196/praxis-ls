@@ -1382,6 +1382,9 @@ export type PayrollRunDetail = PayrollRun & {
   last_rejection?: { note: string | null; at: string | null; by: string | null } | null;
   /** Who the submitted run waits on in its approval chain. */
   pending_approval?: { step: number | null; waits_on: string | null } | null;
+  /** The first day of the company's books (ISO), or null when it has none. A
+   *  month ending before it is paid without a ledger entry (PAY-01). */
+  books_start?: string | null;
 };
 
 /**
@@ -1432,6 +1435,9 @@ export const setPayrollStatus = (id: string, status: string, proof?: SigningProo
     method: "POST",
     body: proof ? { status, proof } : { status },
   });
+/** Post the ledger entry of a run validated without one (PAY-01). Once only. */
+export const postPayrollToLedger = (id: string) =>
+  tenant<PayrollRun>(`/payroll/${id}/post`, { method: "POST", body: {} });
 /** Email the payslips of a run marked Paid that have not gone yet. */
 export const sendPayslips = (id: string) =>
   tenant<{ queued: boolean }>(`/payroll/${id}/payslips/send`, { method: "POST", body: {} });

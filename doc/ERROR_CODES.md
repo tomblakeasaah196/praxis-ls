@@ -25,7 +25,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NOT_A_MEMBER` | `PERMISSION_DENIED` | 7× |
 | `NOT_YOURS` | `PERMISSION_DENIED` | 3× |
 
-## All codes (837)
+## All codes (841)
 
 | Code | Status | Raised | Alias of |
 |---|---|---|---|
@@ -61,7 +61,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `ALREADY_IN_TRASH` | 409 | 1× | — |
 | `ALREADY_MATCHED` | 409 | 1× | — |
 | `ALREADY_MERGED` | 409 | 2× | — |
-| `ALREADY_POSTED` | 409 | 3× | — |
+| `ALREADY_POSTED` | 409 | 4× | — |
 | `ALREADY_PROPOSED` | 409 | 1× | — |
 | `ALREADY_QUOTED` | 409 | 1× | — |
 | `ALREADY_RECONCILED` | 409 | 1× | — |
@@ -160,6 +160,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `BAD_WINDOW` | 422 | 1× | — |
 | `BASE_CURRENCY` | 409, 422 | 2× | — |
 | `BASE_CURRENCY_CORRUPT` | — | 1× | — |
+| `BEFORE_BOOKS` | — | 1× | — |
 | `BREACHED_PASSWORD` | 422 | 1× | — |
 | `BUDGET_EXHAUSTED` | 422 | 1× | — |
 | `BUNDLE_TOO_LARGE` | 413 | 1× | — |
@@ -423,6 +424,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NOTHING_TO_BILL` | 422 | 1× | — |
 | `NOTHING_TO_DISPATCH` | 409 | 1× | — |
 | `NOTHING_TO_DRAFT` | 422 | 1× | — |
+| `NOTHING_TO_POST` | 422 | 1× | — |
 | `NOTHING_TO_PUBLISH` | 422 | 1× | — |
 | `NOTHING_TO_REVIEW` | 409 | 1× | — |
 | `NOTHING_TO_SUMMARISE` | 422 | 1× | — |
@@ -451,7 +453,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NOT_EDITABLE` | 400 | 1× | — |
 | `NOT_ELIGIBLE` | 403 | 4× | — |
 | `NOT_ENABLED` | 400 | 4× | — |
-| `NOT_FOUND` | 404, 422 | 867× | — |
+| `NOT_FOUND` | 404, 422 | 868× | — |
 | `NOT_GROUP_OWNER` | 403 | 1× | — |
 | `NOT_IN_TRASH` | 409 | 1× | — |
 | `NOT_LEAF` | 422 | 1× | — |
@@ -594,6 +596,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `PASSKEY_REVOKED` | — | 2× | — |
 | `PASSWORD_REQUIRED` | — | 1× | — |
 | `PAYLOAD_TOO_LARGE` | 413 | 1× | — |
+| `PAYROLL_NOT_POSTED` | — | 2× | — |
 | `PAYSLIP_NOT_ISSUED` | 422 | 1× | — |
 | `PERIOD_CLOSED` | 422 | 1× | — |
 | `PERIOD_NOT_OPEN` | 422 | 1× | — |
@@ -715,6 +718,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `RUN_EXISTS` | 409 | 1× | — |
 | `RUN_LOCKED` | 422 | 1× | — |
 | `RUN_NOT_PAID` | 422 | 1× | — |
+| `RUN_NOT_VALIDATED` | 422 | 1× | — |
 | `SAME_DATE` | 422 | 1× | — |
 | `SAME_LANGUAGE` | 422 | 1× | — |
 | `SAME_PASSWORD` | 422 | 1× | — |
