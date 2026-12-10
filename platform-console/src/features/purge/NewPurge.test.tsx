@@ -97,7 +97,7 @@ describe("New Purge: a person", () => {
     expect(await screen.findByText("The employee record will be deleted completely.")).toBeTruthy();
     expect(screen.getByText(/so the employee record is deleted completely/)).toBeTruthy();
     expect(screen.getByText("1 contracts")).toBeTruthy();
-    expect(screen.getByText("Deleted")).toBeTruthy();
+    expect(screen.getByText("Removed With Them")).toBeTruthy();
     expect(screen.getByText("Link Cleared")).toBeTruthy();
     expect(screen.getByText("None, never signed in")).toBeTruthy();
     // No handover picker: there is no sign-in to hand over.

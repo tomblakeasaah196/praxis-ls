@@ -154,7 +154,7 @@ function summariseUnlink(us: Plan["unlink"]): string {
 }
 
 const ATTACHED_TONE: Record<AttachedRow["outcome"], "bad" | "warn" | "mute"> = { goes: "bad", "link cleared": "warn", kept: "mute" };
-const ATTACHED_LABEL: Record<AttachedRow["outcome"], string> = { goes: "Deleted", "link cleared": "Link Cleared", kept: "Kept" };
+const ATTACHED_LABEL: Record<AttachedRow["outcome"], string> = { goes: "Removed With Them", "link cleared": "Link Cleared", kept: "Kept" };
 
 /** A person who never signed in: what is attached to the employee record, and what becomes of it. */
 function EmployeePlan({ plan }: { plan: Plan }) {

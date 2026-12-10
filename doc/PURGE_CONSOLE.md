@@ -88,11 +88,22 @@ marks the ones with no sign-in. The preview walks the employee record through
 the engine's own foreign-key catalogue (the hidden `employee` type in
 `types.js`) and says plainly which of two things will happen:
 
-- **No history** (no payroll line, advance, attendance, leave, signed paper,
+- **No history** (no payroll line, advance, punch, leave request, signed paper,
   posted accounting, dispatch or discipline): the employee record is deleted
   with the rows that belong to it. A link from a record that stays (someone's
   `reports_to`, the head of a unit, an organisation chart position) is cleared
-  and recorded in the log. TEST's copy of the employee is removed too.
+  and recorded in the log. TEST's copy of the employee is removed too. Rows the
+  system made are not history and go with the record: the nightly reconciler's
+  absences with no punch, leave accruals and import opening balances. A day with
+  a punch, a waiver, a correction or a deduction, and a ledger line tied to a
+  leave request, are history.
+  Search does not filter on status, so a person already set TERMINATED (by an
+  earlier purge or by HR) is found and can be deleted: the termination itself
+  is not history. The matricule (`employee.staff_no`, drawn from
+  `employee_number_sequence`) is freed with the record. If it was the last one
+  issued the sequence is wound back, so the next hire gets it; any other is a
+  gap, free in the unique index and not handed out by the sequence, which can be
+  set by hand (an import carries a matricule). The preview says which applies.
 - **History**: the record is set TERMINATED and keeps its name, as for a person
   with a login.
 
