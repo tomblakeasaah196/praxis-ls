@@ -838,7 +838,9 @@
         "list_held_punches",
         "review_held_punch",
         "reopen_attendance",
-        "correct_attendance_day"
+        "correct_attendance_day",
+        "get_attendance_charges",
+        "set_attendance_charges"
       ],
       "title_fr": "Présences"
     },

@@ -15,6 +15,7 @@ import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/cn";
 import { InfoHint } from "@/components/ui/info-hint";
+import { Switch } from "@/components/ui/switch";
 import { FilePicker } from "@/components/ui/image-upload";
 import { UploadProgress } from "@/components/ui/upload-progress";
 import { useUpload } from "@/lib/use-upload";
@@ -183,6 +184,13 @@ export function TextArea(
   return <Textarea {...props} />;
 }
 
+/**
+ * A labelled on/off row. The switch itself is the shared `Switch`; this keeps
+ * the settings pages' `{ checked, onChange, label, hint }` shape and makes the
+ * whole row the click target. The `<label>` only widens the target: the
+ * accessible name comes from `aria-labelledby`, so a screen reader hears the
+ * label alone (not "Label Hint") and the hint arrives as the description.
+ */
 export function Toggle({
   checked,
   onChange,
@@ -194,33 +202,33 @@ export function Toggle({
   label: string;
   hint?: string;
 }) {
+  const uid = React.useId();
+  const labelId = `${uid}-label`;
+  const hintId = hint ? `${uid}-hint` : undefined;
   return (
     <label className="flex cursor-pointer items-center justify-between gap-3 rounded-lg border p-3">
       <span>
-        <span className="block text-sm font-medium text-foreground">
+        <span
+          id={labelId}
+          className="block text-sm font-medium text-foreground"
+        >
           {label}
         </span>
         {hint && (
-          <span className="block text-xs text-muted-foreground">{hint}</span>
+          <span
+            id={hintId}
+            className="block text-xs text-muted-foreground"
+          >
+            {hint}
+          </span>
         )}
       </span>
-      <button
-        type="button"
-        role="switch"
-        aria-checked={checked}
-        onClick={() => onChange(!checked)}
-        className={cn(
-          "relative h-6 w-11 flex-none rounded-full transition-colors",
-          checked ? "bg-primary" : "bg-muted",
-        )}
-      >
-        <span
-          className={cn(
-            "absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-transform",
-            checked ? "translate-x-[22px]" : "translate-x-0.5",
-          )}
-        />
-      </button>
+      <Switch
+        checked={checked}
+        onChange={onChange}
+        aria-labelledby={labelId}
+        aria-describedby={hintId}
+      />
     </label>
   );
 }

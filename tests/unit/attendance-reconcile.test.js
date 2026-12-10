@@ -120,3 +120,65 @@ describe("reconcileDate (PR1 calendar)", () => {
     expect(c.inserts[0].status).toBe("PRESENT");
   });
 });
+
+describe("the company-wide charges switch (10 Dec 2026)", () => {
+  const rule = {
+    hr_rule_id: "rule-late", kind: "LATENESS", effect: "DEDUCT_PCT_DAY", auto_query: false,
+    tiers: [{ after_minutes: 10, deduction_pct: 50 }],
+  };
+  /** 08:00 in Douala against a 07:30 start: thirty minutes late. */
+  const late = [{ employee_id: EMP, attendance_id: "p1", clock_in_at: "2026-08-01T07:00:00Z", clock_out_at: null }];
+
+  /** The same fixture, with the setting that decides charging and an active rule. */
+  function withSwitch(enabled) {
+    const c = clientFor({ punches: late });
+    const inner = c.query;
+    c.query = async (sql, params = []) => {
+      const s = String(sql);
+      if (/FROM setting/.test(s) && params[1] === "attendance_charges") {
+        return { rows: enabled === null ? [] : [{ value: { enabled } }] };
+      }
+      if (/FROM hr_rule/.test(s)) return { rows: params[0] === "LATENESS" ? [rule] : [] };
+      return inner(sql, params);
+    };
+    return c;
+  }
+
+  it("charges lateness when HR has switched charging on", async () => {
+    const c = withSwitch(true);
+    await reconcileDate(c, { date: SAT });
+    expect(c.inserts[0].status).toBe("LATE");
+    expect(Number(c.inserts[0].deduction_amount)).toBeGreaterThan(0);
+    expect(c.inserts[0].hr_rule_id).toBe("rule-late");
+  });
+
+  it.each([["switched off", false], ["never set, which is how it ships", null]])(
+    "still reads Late with the minutes but takes no money when %s",
+    async (_name, enabled) => {
+      const c = withSwitch(enabled);
+      await reconcileDate(c, { date: SAT });
+      expect(c.inserts[0].status).toBe("LATE");
+      expect(c.inserts[0].minutes_late).toBeGreaterThan(0);
+      expect(Number(c.inserts[0].deduction_amount)).toBe(0);
+      expect(c.inserts[0].hr_rule_id).toBeNull();
+    },
+  );
+
+  it("does not write a ledger line when a punch refreshes its own day (quiet)", async () => {
+    const c = withSwitch(true);
+    let ledger = 0;
+    const inner = c.query;
+    c.query = async (sql, params) => {
+      const text = String(sql);
+      if (/INSERT INTO immutable_ledger/.test(text)) ledger += 1;
+      // The narrowed pass reads the named people, not the active roster.
+      if (/FROM employee WHERE employee_id = ANY/.test(text)) return inner("FROM employee WHERE is_active", []);
+      return inner(sql, params);
+    };
+    await reconcileDate(c, { date: SAT, employeeIds: [EMP], quiet: true });
+    expect(ledger).toBe(0);
+    // The control: the same pass, not quiet, does write its line.
+    await reconcileDate(c, { date: SAT, employeeIds: [EMP] });
+    expect(ledger).toBe(1);
+  });
+});

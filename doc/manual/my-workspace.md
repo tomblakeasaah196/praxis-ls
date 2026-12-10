@@ -1033,6 +1033,17 @@ The table shows 25 days at a time. Press **Next** and **Previous** to move throu
 
 [Watch: your attendance](video:ws2-your-hr@01:41)
 
+### Clock Reminders {#ws-my-hr-clock-reminders}
+
+The product reminds you at the start and the end of your own day. The times are yours: the start and end set for you, in your workplace's time zone. Nothing is sent on a weekend, a holiday, a day off or a day of approved leave.
+
+1. At the start of your day, a notification arrives on every device you have signed in on. Tap it and the app opens ready to clock you in.
+2. With the app open, a window covers the screen with one button, **Clock In**. It cannot be closed: press the button.
+3. At the end of your day the same happens with **Clock Out**. If you are still working, press **Still Working**, then choose **30 minutes** or **1 hour**, and the reminder comes back later.
+4. If you forget to clock out, the system closes your shift about two hours after your day ends, at the last moment you were active, and marks it **Auto Closed**. Someone who never clocked in is not clocked out; that day stays an absence.
+
+Your clock-in shows in this table the moment you make it.
+
 ### Look at Another Period {#ws-my-hr-attendance-period}
 
 1. Open [My Workspace · My HR](/workspace/my-hr) and press **Attendance**.

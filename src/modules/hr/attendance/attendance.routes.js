@@ -40,6 +40,14 @@ router.get("/open", view, controller.open);
 // The clock's state for the caller (14403): linked to an employee, and on the
 // clock or not. No grant: like `/days/mine`, it only ever describes the caller.
 router.get("/me", controller.me);
+// "Still Working" on the clock-out reminder (TIM-02): the caller's own shift
+// only, so no grant beyond being signed in, like the clock.
+router.post("/reminder/snooze", validator.snoozeReminder, controller.snoozeReminder);
+// Whether this company charges for lateness and absence at all. Reading is
+// `view`; flipping it moves money off payslips, so it is `approve`, the same
+// authority as waiving a day.
+router.get("/charges", view, controller.charges);
+router.put("/charges", requirePermission(M, "approve"), validator.chargesSwitch, controller.setCharges);
 router.post("/clock-in", validator.clockIn, controller.clockIn);
 router.post("/clock-out", validator.clockOut, controller.clockOut);
 // A location reading that arrived after its punch (14403): the service only

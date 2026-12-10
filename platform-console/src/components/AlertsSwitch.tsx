@@ -5,10 +5,11 @@
  * Each state says what to do about it, because "it does not work" has four
  * different causes here and only one of them is fixed by pressing the switch.
  */
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { BellOff, BellRing } from "lucide-react";
 import { pushState, turnAlertsOff, turnAlertsOn, type PushState } from "@/lib/pwa";
 import { useToast } from "@/components/Toast";
+import { Switch } from "@/components/ui/switch";
 
 const WHY: Partial<Record<PushState, string>> = {
   unsupported: "This browser cannot show alerts.",
@@ -19,6 +20,7 @@ const WHY: Partial<Record<PushState, string>> = {
 
 export function AlertsSwitch() {
   const { toast } = useToast();
+  const labelId = useId();
   const [state, setState] = useState<PushState | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -50,21 +52,16 @@ export function AlertsSwitch() {
 
   return (
     <div style={{ padding: "4px 0" }}>
-      <button type="button" role="switch" aria-checked={on} disabled={!usable || busy} onClick={() => void flip()} style={{ justifyContent: "space-between" }}>
-        <span className="row" style={{ gap: 10 }}>
+      {/* The <label> only widens the click target to the whole row; the switch
+          is named by the text through aria-labelledby, so it reads as "Alerts
+          on This Device" and nothing else. */}
+      <label className={`switch-row${!usable || busy ? " is-inert" : ""}`}>
+        <span className="row" style={{ gap: 10 }} id={labelId}>
           {on ? <BellRing size={17} strokeWidth={1.7} aria-hidden="true" /> : <BellOff size={17} strokeWidth={1.7} aria-hidden="true" />}
           Alerts on This Device
         </span>
-        <span
-          aria-hidden="true"
-          style={{
-            width: 36, height: 22, borderRadius: 999, flex: "none", position: "relative",
-            background: on ? "var(--accent)" : "var(--line-strong)", transition: "background-color var(--dur) ease",
-          }}
-        >
-          <span style={{ position: "absolute", top: 3, left: on ? 17 : 3, width: 16, height: 16, borderRadius: "50%", background: "#fff", transition: "left var(--dur) ease" }} />
-        </span>
-      </button>
+        <Switch checked={on} busy={busy} disabled={!usable} onChange={() => void flip()} aria-labelledby={labelId} />
+      </label>
       {state && WHY[state] && (
         <p className="muted" style={{ fontSize: 12.5, padding: "2px 12px 6px", lineHeight: 1.45 }}>
           {WHY[state]}

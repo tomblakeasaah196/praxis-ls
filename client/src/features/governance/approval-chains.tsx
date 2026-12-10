@@ -26,7 +26,8 @@ import { tr, tv } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Modal, Field, Select } from "@/components/ui/modal";
-import { Checkbox } from "@/components/ui/checkbox";
+import { Switch } from "@/components/ui/switch";
+import { InfoHint } from "@/components/ui/info-hint";
 import { Segmented } from "@/components/ui/segmented";
 import { ErrorState, EmptyState, LoadingRow } from "@/components/ui/states";
 import { PageHeader, DataList, type Column } from "@/components/data-list";
@@ -359,6 +360,7 @@ function ChainWindow({
   const [steps, setSteps] = React.useState<Draft[]>(initial);
   const [name, setName] = React.useState(chain.name || "");
   const [active, setActive] = React.useState(!!chain.is_active);
+  const activeLabelId = React.useId();
   const [note, setNote] = React.useState("");
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
@@ -477,14 +479,14 @@ function ChainWindow({
               <Field label={tr("Name")} required>
                 <Input value={name} onChange={(e) => setName(e.target.value)} disabled={!canEdit} maxLength={120} />
               </Field>
-              <div className="pb-2">
-                <Checkbox
-                  checked={active}
-                  onCheckedChange={setActive}
-                  disabled={!canEdit}
-                  label={tr("Chain On")}
-                  about={tr("Off, nothing new waits on this chain. Items already waiting keep their approvals.")}
-                />
+              <div className="flex items-center gap-2 pb-2">
+                <span id={activeLabelId} className="text-sm font-medium text-foreground">
+                  {tr("Chain On")}
+                </span>
+                <InfoHint label={tr("About Chain On")}>
+                  {tr("Off, nothing new waits on this chain. Items already waiting keep their approvals.")}
+                </InfoHint>
+                <Switch checked={active} onChange={setActive} disabled={!canEdit} aria-labelledby={activeLabelId} />
               </div>
             </div>
 
