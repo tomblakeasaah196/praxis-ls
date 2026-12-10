@@ -172,6 +172,11 @@ function Thread({ groupId, who, onBack, onChanged }: { groupId: string; who: str
   const [older, setOlder] = React.useState(false);
   const [hasMore, setHasMore] = React.useState(false);
   const bottom = React.useRef<HTMLDivElement>(null);
+  // Read through a ref: the page passes a new arrow on every render, and a
+  // load that depended on it would run again each time the list refreshed,
+  // which a read mark itself causes.
+  const changed = React.useRef(onChanged);
+  changed.current = onChanged;
 
   const files = React.useMemo<ChatFiles>(
     () => ({
@@ -194,13 +199,13 @@ function Thread({ groupId, who, onBack, onChanged }: { groupId: string; who: str
       });
       setHasMore((h) => h || r.messages.length >= 50);
       setError(null);
-      void portalAuditorRead(groupId).then(onChanged, () => {
+      void portalAuditorRead(groupId).then(() => changed.current(), () => {
         /* @silent:teardown a read mark that fails is set again on the next refresh */
       });
     } catch (e) {
       setError(errorText(e));
     }
-  }, [groupId, onChanged]);
+  }, [groupId]);
 
   React.useEffect(() => {
     void load();
@@ -240,7 +245,6 @@ function Thread({ groupId, who, onBack, onChanged }: { groupId: string; who: str
         }
       }
       await load();
-      onChanged();
     } catch (e) {
       toast(errorText(e), "bad");
     } finally {
