@@ -28,6 +28,7 @@ import {
   KeyRound,
   LifeBuoy,
   Layers,
+  MailCheck,
   Phone,
   Plug,
   Server,
@@ -99,6 +100,7 @@ export const AREAS: NavArea[] = [
       { to: "/ops/usage", label: "Usage", icon: Gauge, cap: "ops.read" },
       { to: "/ops/maintenance", label: "Maintenance", icon: CalendarClock, cap: "ops.read" },
       { to: "/ops/comms", label: "Calls", icon: Phone, cap: "ops.read" },
+      { to: "/ops/deliverability", label: "Email Deliverability", icon: MailCheck, cap: "ops.read" },
     ],
   },
   {

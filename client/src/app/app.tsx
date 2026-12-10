@@ -446,10 +446,6 @@ const WebsiteInsightEditorPage = lazyNamed(
   () => import("@/features/settings/website-insight-editor"),
   "WebsiteInsightEditorPage",
 );
-const DeliverabilityPage = lazyNamed(
-  () => import("@/features/settings/deliverability-panel"),
-  "DeliverabilityPage",
-);
 
 /**
  * Fallback for the routes that render OUTSIDE the shell (reset-password, the
@@ -1036,9 +1032,11 @@ export function App() {
                 path="settings/email-signatures"
                 element={<KeepQueryRedirect to="/comms/setup" />}
               />
+              {/* Deliverability is Praxis's now, in the admin console, for
+                  every tenant (SET-04). An old link lands on Settings. */}
               <Route
                 path="settings/deliverability"
-                element={<DeliverabilityPage />}
+                element={<Navigate to="/settings" replace />}
               />
             </Route>
 

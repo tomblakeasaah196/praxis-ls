@@ -14,3 +14,11 @@ describe("the crumb names a page below Purge", () => {
     expect(locate(AREAS, "/nowhere")).toEqual({ area: null, page: null, leaf: null });
   });
 });
+
+/** SET-04: deliverability moved from the tenant's Settings to the console. */
+describe("Email Deliverability is a Monitoring page", () => {
+  it("is in the menu, so it is reachable, and asks for ops.read", () => {
+    const hit = locate(AREAS, "/ops/deliverability");
+    expect(hit).toMatchObject({ area: { key: "monitoring" }, page: { label: "Email Deliverability", cap: "ops.read" }, leaf: null });
+  });
+});

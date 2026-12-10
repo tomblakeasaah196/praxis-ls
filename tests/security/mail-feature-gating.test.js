@@ -112,7 +112,6 @@ describe("every other chapter's routes carry their own flag", () => {
     ["binding/binding.routes.js", ["mail.binding", "mail.notes"]],
     ["triage/triage.routes.js", ["mail.shared_inbox", "mail.followup", "mail.secure_links", "mail.archive"]],
     ["assist/assist.routes.js", ["mail.ai"]],
-    ["deliverability/deliverability.routes.js", ["mail.deliverability"]],
     ["signature/signature.routes.js", ["mail.signatures"]],
   ];
 
@@ -190,7 +189,10 @@ describe("mail.antispoof gates the verdict, which has no route to gate", () => {
 describe("the flag index and the code agree", () => {
   const GUIDE_FLAGS = [
     "mail.core", "mail.composer", "mail.shared_inbox", "mail.signatures",
-    "mail.deliverability", "mail.binding", "mail.notes", "mail.doc_intake",
+    // `mail.deliverability` is not here: it gated the tenant deliverability
+    // screen, which SET-04 (10/12/2026) moved to the admin console, and seed
+    // 9195 took the flag out of the catalogue rather than leave it inert.
+    "mail.binding", "mail.notes", "mail.doc_intake",
     "mail.ai", "mail.followup", "mail.secure_links", "mail.archive",
     "mail.antispoof", "mail.provider.oauth",
     // PR-4 §8.6. Deliberately separate from `mail.ai`: drafting sends a

@@ -18,7 +18,7 @@ const read = (module) => fs.readFileSync(
 );
 
 describe("mail OAuth callback authentication scope", () => {
-  test.each(["assist", "binding", "deliverability"])(
+  test.each(["assist", "binding"])(
     "%s does not install catch-all authentication ahead of the callback router",
     (module) => {
       expect(read(module)).not.toMatch(/^\s*router\.use\(authMiddleware\)/m);

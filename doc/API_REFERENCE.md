@@ -6,8 +6,8 @@ Closes API F-25. Derived from `doc/api-contract.json`, which `check-api-contract
 
 | | |
 |---|---|
-| Routes | 2124 |
-| Modules mounted | 142 |
+| Routes | 2126 |
+| Modules mounted | 141 |
 | API version | v1 |
 
 ## The out-of-band request contract
@@ -43,7 +43,7 @@ What IS true and worth stating: 61 authenticated routes carry no `requirePermiss
 
 ## Routes
 
-All 2124 mounted routes, grouped by path prefix.
+All 2126 mounted routes, grouped by path prefix.
 
 ### `platform/ai-vendors`
 
@@ -176,6 +176,9 @@ All 2124 mounted routes, grouped by path prefix.
 | GET | `/api/platform/ops/backups/wal` | — |
 | GET | `/api/platform/ops/comms/calls` | — |
 | GET | `/api/platform/ops/comms/canary` | — |
+| GET | `/api/platform/ops/deliverability` | — |
+| POST | `/api/platform/ops/deliverability/:slug/check` | — |
+| GET | `/api/platform/ops/deliverability/:slug/domains/:domain/history` | — |
 | GET | `/api/platform/ops/drills` | — |
 | POST | `/api/platform/ops/drills` | — |
 | POST | `/api/platform/ops/drills/:slug` | — |
@@ -913,7 +916,7 @@ All 2124 mounted routes, grouped by path prefix.
 |---|---|---|
 | GET | `/api/tenant/documents/` | — |
 | POST | `/api/tenant/documents/` | — |
-| DELETE | `/api/tenant/documents/:id` | — |
+| DELETE | `/api/tenant/documents/:id` | yes |
 | GET | `/api/tenant/documents/:id` | — |
 | GET | `/api/tenant/documents/:id/activity` | — |
 | GET | `/api/tenant/documents/:id/download` | — |
@@ -922,6 +925,7 @@ All 2124 mounted routes, grouped by path prefix.
 | POST | `/api/tenant/documents/:id/restore` | — |
 | GET | `/api/tenant/documents/:id/versions` | — |
 | GET | `/api/tenant/documents/activity` | — |
+| POST | `/api/tenant/documents/remove` | — |
 | GET | `/api/tenant/documents/tiles` | — |
 | GET | `/api/tenant/documents/types` | — |
 
@@ -973,6 +977,7 @@ All 2124 mounted routes, grouped by path prefix.
 | PATCH | `/api/tenant/employees/mine` | — |
 | GET | `/api/tenant/employees/org-chart` | — |
 | GET | `/api/tenant/employees/org-chart/pdf` | — |
+| GET | `/api/tenant/employees/org-chart/people/:employeeId` | — |
 | GET | `/api/tenant/employees/org-chart/presence` | — |
 | GET | `/api/tenant/employees/readiness-requirements` | — |
 | GET | `/api/tenant/employees/roster` | — |
@@ -1405,10 +1410,6 @@ All 2124 mounted routes, grouped by path prefix.
 | GET | `/api/tenant/mail/context` | — |
 | GET | `/api/tenant/mail/context/:tab` | — |
 | GET | `/api/tenant/mail/cpanel-preset` | — |
-| GET | `/api/tenant/mail/deliverability` | — |
-| GET | `/api/tenant/mail/deliverability/:domain/history` | — |
-| POST | `/api/tenant/mail/deliverability/check` | — |
-| POST | `/api/tenant/mail/deliverability/route` | — |
 | GET | `/api/tenant/mail/drafts` | — |
 | POST | `/api/tenant/mail/drafts` | — |
 | DELETE | `/api/tenant/mail/drafts/:id` | — |
@@ -2473,6 +2474,7 @@ All 2124 mounted routes, grouped by path prefix.
 | GET | `/api/tenant/smartcomm/messages/:messageId/info` | — |
 | POST | `/api/tenant/smartcomm/messages/:messageId/react` | — |
 | POST | `/api/tenant/smartcomm/messages/:messageId/star` | — |
+| GET | `/api/tenant/smartcomm/people/:userId` | — |
 | GET | `/api/tenant/smartcomm/quick-replies` | — |
 | POST | `/api/tenant/smartcomm/quick-replies` | — |
 | DELETE | `/api/tenant/smartcomm/quick-replies/:id` | — |

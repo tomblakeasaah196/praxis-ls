@@ -16,8 +16,11 @@ const v = require("./signature.validator");
 const router = express.Router();
 router.use(authMiddleware);
 
-// Route-scoped feature gates — never router-level. See the header in
-// deliverability.routes.js for why a router.use here must never come back.
+// Route-scoped feature gates — never router-level. This router shares the
+// /mail base path with every mail module, so an unscoped router.use gate here
+// runs for every /mail/* request that falls through it, including paths it does
+// not own: with mail.signatures off the inbox, folders and mailbox setup would
+// answer 403. See tests/security/mail-gate-scope-signature.test.js.
 router.get("/signature", requireFeature("mail.signatures"), c.me);
 router.put("/signature", requireFeature("mail.signatures"), v.profile, c.saveMe);
 router.get("/signature/preview", requireFeature("mail.signatures"), c.preview);

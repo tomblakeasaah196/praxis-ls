@@ -1305,7 +1305,7 @@ export const runCommand = (key: string, body: {
   method: "POST", body: body,
 });
 
-/* ── PR-2: signatures & deliverability ──────────────────────────────────── */
+/* ── PR-2: signatures ──────────────────────────────────────────────────── */
 
 export type SignatureTemplate = {
   signature_template_id: string;
@@ -1641,53 +1641,6 @@ export type SignatureDiagnostics = {
  */
 export const diagnoseSignature = (write = false) =>
   tenant<SignatureDiagnostics>(`/mail/signature/diagnose${write ? "?write=true" : ""}`);
-
-export type DomainHealthRow = {
-  domain_health_check_id: string;
-  domain: string;
-  record: "MX" | "SPF" | "DKIM" | "DMARC" | "PTR" | "RBL";
-  selector?: string | null;
-  verdict: "PASS" | "FAIL" | "UNKNOWN";
-  value?: string | null;
-  suggestion?: string | null;
-  checked_at: string;
-};
-
-/**
- * "Will mail we send actually REACH this domain?"
- *
- * The opposite question to the rest of this panel. Every other check is about a
- * domain we send AS; this is about one we send TO, and it catches a relay that
- * hosts the recipient's domain and would file the message into a mailbox on
- * itself rather than routing it — accepted, never delivered, never bounced.
- */
-export type DeliveryRouteVerdict = {
-  state: "OK" | "LOCAL_TRAP" | "UNKNOWN";
-  ok: boolean | null;
-  reason: string;
-  domain: string | null;
-  smtp_host: string | null;
-  relay_ips?: string[];
-  recipient_ips?: string[];
-  mx_hosts?: string[];
-  sender_source?: string;
-};
-
-export const checkDeliveryRoute = (domain: string) =>
-  tenant<DeliveryRouteVerdict>("/mail/deliverability/route", {
-    method: "POST",
-    body: { domain },
-  });
-
-export const listDeliverability = () => tenant<DomainHealthRow[]>("/mail/deliverability");
-export const checkDeliverability = (domain?: string) =>
-  tenant("/mail/deliverability/check", {
-    method: "POST",
-    body: domain ? { domain } : {},
-  });
-export const deliverabilityHistory = (domain: string) =>
-  tenant<DomainHealthRow[]>(`/mail/deliverability/${encodeURIComponent(domain)}/history`);
-
 
 /* ── PR-3, PR-4, PR-5 ──────────────────────────────────────────────────────
  *

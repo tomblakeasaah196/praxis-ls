@@ -57,6 +57,11 @@ router.use("/", require("./ops/ops.routes"));
 // the brief and a test alert. Its own router beside ops, under the same caps.
 router.use("/", require("./monitoring/monitoring.routes"));
 
+// Email Deliverability (SET-04, 10/12/2026): every tenant's sending domains,
+// their history and Check Now. Moved here from the tenant's Settings; the
+// tenant has no deliverability screen, API or notification any more.
+router.use("/", require("./deliverability/deliverability.routes"));
+
 // The Help Center's video library (doc/HELP_CENTER.md §7): upload in pieces,
 // publish, unpublish, remove, preview. Its routes live with the help module,
 // each behind help.read or help.write (migration 0135).
