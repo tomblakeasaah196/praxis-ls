@@ -41,6 +41,7 @@
 "use strict";
 
 const rules = require("./attendance.rules");
+const { bestEffort } = require("./attendance.best-effort");
 const calendar = require("./attendance.calendar");
 const events = require("./attendance.events");
 const { workSchedule } = require("@praxis/shared");
@@ -479,14 +480,11 @@ async function sweep(client, { now = new Date(), push = pushTo } = {}) {
     if (d.plan.clockOut.autoCloseDue && d.openRow) {
       const seen = users.map((u) => activity.get(u)).filter(Boolean).sort().pop() || null;
       try {
-        await client.query("SAVEPOINT attendance_auto_close");
-        const closed = await autoClose(client, {
+        const closed = await bestEffort(client, "attendance_auto_close", () => autoClose(client, {
           row: d.openRow, employee: emp, lastActivity: seen, endAt: d.plan.clockOut.endAt, now, timeZone: d.timeZone,
-        });
-        await client.query("RELEASE SAVEPOINT attendance_auto_close");
+        }));
         if (closed) out.auto_closed += 1;
       } catch (err) {
-        await client.query("ROLLBACK TO SAVEPOINT attendance_auto_close").catch(() => {});
         logger.error({ err: err && err.message, employee: emp.employee_id }, "[attendance] automatic clock-out failed");
       }
     }
@@ -518,16 +516,10 @@ async function autoClose(client, { row, employee, lastActivity: seen = null, end
   // The person's day, brought up to date with the closing (best effort, in its
   // own savepoint so a failure here cannot undo the closing).
   try {
-    await client.query("SAVEPOINT attendance_auto_close_day");
-    try {
-      await require("./attendance.reconcile").reconcileDate(client, {
+    await bestEffort(client, "attendance_auto_close_day", () =>
+      require("./attendance.reconcile").reconcileDate(client, {
         date: rules.localDate(closed.clock_in_at, timeZone), employeeIds: [row.employee_id], quiet: true,
-      });
-      await client.query("RELEASE SAVEPOINT attendance_auto_close_day");
-    } catch (err) {
-      await client.query("ROLLBACK TO SAVEPOINT attendance_auto_close_day");
-      throw err;
-    }
+      }));
   } catch (err) {
     logger.warn({ err: err && err.message }, "[attendance] could not refresh the day after the automatic clock-out");
   }

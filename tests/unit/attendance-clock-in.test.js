@@ -564,3 +564,34 @@ describe("clockIn after the clock reminders work (TIM-03 and the live day)", () 
     expect(out.attendance_id).toBe("att-ok");
   });
 });
+
+describe("me answers the reminder on a plain connection (fault of 10 Dec 2026)", () => {
+  // GET /attendance/me runs OUTSIDE a transaction, and Postgres refuses a
+  // SAVEPOINT there (25P01). The first version asked for one anyway, so the
+  // reminder was null on every call and the window never drew. This client
+  // refuses what Postgres refuses, unlike the `{ rows: [] }` one above.
+  const plain = {
+    query: async (sql) => {
+      if (/^\s*(SAVEPOINT|RELEASE SAVEPOINT|ROLLBACK TO SAVEPOINT)/i.test(String(sql))) {
+        throw Object.assign(new Error("SAVEPOINT can only be used in transaction blocks"), { code: "25P01" });
+      }
+      return { rows: [] };
+    },
+  };
+
+  it("returns the reminder that is due instead of null", async () => {
+    const reminders = require("../../src/modules/hr/attendance/attendance.reminders");
+    const due = { kind: "CLOCK_IN", due_at: "2026-12-10T07:00:00.000Z", snooze_minutes: [], snoozed_until: null };
+    const spy = jest.spyOn(reminders, "reminderFor").mockResolvedValue(due);
+    repo.employeeIdForUser.mockResolvedValueOnce("emp-1");
+    repo.openForEmployee.mockResolvedValueOnce(null);
+    repo.lastForEmployee.mockResolvedValueOnce(null);
+    try {
+      const out = await service.me(plain, { actor: { user_id: "user-1" } });
+      expect(out.reminder).toEqual(due);
+      expect(spy).toHaveBeenCalledWith(plain, "emp-1");
+    } finally {
+      spy.mockRestore();
+    }
+  });
+});
