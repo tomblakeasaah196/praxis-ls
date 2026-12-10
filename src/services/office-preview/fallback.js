@@ -82,7 +82,9 @@ function parseCsv(text, { separator = sniffSeparator(text), maxRows = MAX_ROWS }
   let field = "";
   let quoted = false;
   let truncated = false;
-  const src = String(text).replace(/^﻿/, "");
+  // A byte-order mark (Excel's "CSV UTF-8" starts with one) is not part of the first field.
+  const raw = String(text);
+  const src = raw.charCodeAt(0) === 0xfeff ? raw.slice(1) : raw;
   const endRow = () => {
     row.push(field);
     field = "";

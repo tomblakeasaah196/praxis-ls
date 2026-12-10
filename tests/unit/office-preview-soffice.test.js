@@ -33,6 +33,14 @@ function fakeSpawn(behave) {
 
 const argAfter = (args, flag) => args[args.indexOf(flag) + 1];
 const inputOf = (args) => args[args.length - 1];
+/** Wait for a condition rather than a fixed time: a loaded CI runner is slow to write temp files. */
+async function until(cond, ms = 5000) {
+  const end = Date.now() + ms;
+  while (!cond()) {
+    if (Date.now() > end) throw new Error("condition not met in time");
+    await new Promise((r) => setTimeout(r, 5));
+  }
+}
 const writePdf = (args) => fs.writeFileSync(path.join(argAfter(args, "--outdir"), "source.pdf"), PDF);
 
 afterEach(() => {
@@ -146,14 +154,13 @@ describe("soffice runner", () => {
     fakeSpawn((args, child) => children.push({ args, child }));
     const first = soffice.convertToPdf(Buffer.from("1"), "docx", { binary: "/fake/soffice" });
     const second = soffice.convertToPdf(Buffer.from("2"), "docx", { binary: "/fake/soffice" });
-    await new Promise((r) => setTimeout(r, 50));
+    await until(() => children.length === soffice.MAX_CONCURRENT && soffice._state().waiting === 1);
+    await new Promise((r) => setTimeout(r, 30));
     expect(children).toHaveLength(soffice.MAX_CONCURRENT);
-    expect(soffice._state().waiting).toBe(1);
     writePdf(children[0].args);
     children[0].child.emit("close", 0, null);
     await first;
-    await new Promise((r) => setTimeout(r, 50));
-    expect(children).toHaveLength(2);
+    await until(() => children.length === 2);
     writePdf(children[1].args);
     children[1].child.emit("close", 0, null);
     await second;
@@ -170,7 +177,7 @@ describe("soffice runner", () => {
     await expect(soffice.convertToPdf(Buffer.from("late"), "csv", { binary: "/fake/soffice" })).rejects.toMatchObject({ code: "SOFFICE_BUSY" });
     // Let them all finish, one by one.
     for (let i = 0; i < running.length; i += 1) {
-      await new Promise((r) => setTimeout(r, 20));
+      await until(() => children.length > i);
       const { args, child } = children[i];
       writePdf(args);
       child.emit("close", 0, null);
