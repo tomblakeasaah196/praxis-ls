@@ -45,8 +45,10 @@
 
 import { pageShell } from "@/lib/layout";
 import { IndexRow } from "@/components/ui/index-row";
-import { tr } from "@/lib/i18n";
+import { tr, tv } from "@/lib/i18n";
 import * as React from "react";
+import { useToast } from "@/components/ui/toast";
+import { periodLabel } from "@/features/hr/payroll-shared";
 import { errMsg, useList, useRefresh, useResource } from "@/lib/use-resource";
 import { tenant } from "@/lib/api-client";
 import { SearchSelect } from "@/components/ui/search-select";
@@ -74,11 +76,18 @@ import {
   type BracketsState,
 } from "./tax-brackets-editor";
 import { useCan } from "@/lib/route-access";
+import {
+  TAX_KINDS,
+  currentVersion,
+  groupByCode,
+  rateLabel,
+  type Code,
+  type Kind,
+} from "./tax-codes";
 
 /* ─────────────────────────── kinds & helpers ─────────────────────────── */
 
-const KINDS = ["VAT", "WHT", "INCOME", "PAYROLL", "OTHER"] as const;
-type Kind = (typeof KINDS)[number];
+const KINDS = TAX_KINDS;
 
 /**
  * `French (English)` on every family, not just TVA.
@@ -116,60 +125,10 @@ const KIND_HINT: Record<Kind, string> = {
   VAT: "Collectée sur les ventes, récupérable sur les achats. (VAT.)",
   WHT: "Retenue à la source, dont les 15% non-résidents. (Withholding.)",
   INCOME: "Impôt sur les sociétés et minimum de perception. (Corporate tax.)",
-  PAYROLL: "CNPS, CFC, FNE, CAC, IRPP. (Payroll charges; these drive payroll.)",
+  PAYROLL: "CNPS, CFC, FNE, CAC, IRPP, RAV, TDL. (These drive payroll.)",
   OTHER: "Patente, timbre, taxe foncière et le reste. (Other taxes due.)",
 };
 const RATE_REQUIRED: ReadonlySet<Kind> = new Set(["VAT", "WHT", "INCOME"]);
-
-type Code = Record<string, unknown>;
-const iso = (d: unknown): string => (d == null ? "" : String(d).slice(0, 10));
-
-/** The version effective today, else the most recent by effective_from. */
-function currentVersion(versions: Code[]): Code | null {
-  if (!versions.length) return null;
-  const today = todayISO();
-  const eff = versions.filter((v) => {
-    const from = iso(v.effective_from);
-    const to = iso(v.effective_to);
-    return (!from || from <= today) && (!to || to >= today);
-  });
-  const pool = eff.length ? eff : versions;
-  return (
-    [...pool].sort((a, b) =>
-      iso(a.effective_from) < iso(b.effective_from) ? 1 : -1,
-    )[0] ?? null
-  );
-}
-
-/** Group a flat code list into { code → versions[] (newest first) }. */
-function groupByCode(codes: Code[]): Map<string, Code[]> {
-  const m = new Map<string, Code[]>();
-  for (const c of codes) {
-    const k = String(c.code ?? "");
-    const arr = m.get(k) ?? [];
-    arr.push(c);
-    m.set(k, arr);
-  }
-  for (const [, arr] of m)
-    arr.sort((a, b) =>
-      iso(a.effective_from) < iso(b.effective_from) ? 1 : -1,
-    );
-  return m;
-}
-
-/** Compact human summary of a code's rate/scale. */
-function rateLabel(c: Code | null): string {
-  if (!c) return "—";
-  const parts: string[] = [];
-  if (c.rate_percent != null) parts.push(`${num(c.rate_percent as number)}%`);
-  const b = c.brackets as Record<string, unknown> | null;
-  if (b && typeof b === "object") {
-    if (Array.isArray(b.annual_brackets)) parts.push("barème");
-    if (b.cap_xaf != null) parts.push(`cap ${num(b.cap_xaf as number)}`);
-    if (b.risk_classes) parts.push("risk classes");
-  }
-  return parts.join(" · ") || "—";
-}
 
 /**
  * The row that says where a code posts, and whether that is usable.
@@ -384,9 +343,37 @@ function NewJurisdictionForm({
 
 /* ─────────────────── add / amend a tax code (shared body) ─────────────── */
 
-type CodeTarget = { code: string; kind: Kind; current: Code | null };
+export type CodeTarget = { code: string; kind: Kind; current: Code | null };
 
-function CodeFormModal({
+/** What saving a PAYROLL code did to the runs it reaches (PAY-06). */
+type Recompute = {
+  recomputed: { payroll_run_id: string; period_code: string }[];
+  failed: { payroll_run_id: string; period_code: string; reason: string }[];
+};
+
+
+/**
+ * Say what a payroll rate change did to the payroll, never nothing. A run that
+ * could not be recomputed is named with the reason, and stays as it was.
+ */
+function reportRecompute(toast: ReturnType<typeof useToast>, r?: Recompute) {
+  if (!r) return;
+  if (r.recomputed.length)
+    toast.success(
+      tv("Payroll recomputed with the new rate: {{months}}", {
+        months: r.recomputed.map((x) => periodLabel(x.period_code)).join(", "),
+      }),
+    );
+  for (const f of r.failed)
+    toast.error(
+      tv("The {{month}} payroll was not recomputed and keeps the old rate: {{reason}}", {
+        month: periodLabel(f.period_code),
+        reason: f.reason,
+      }),
+    );
+}
+
+export function CodeFormModal({
   jurisdictionId,
   mode,
   target,
@@ -417,6 +404,7 @@ function CodeFormModal({
   const [legalRef, setLegalRef] = React.useState("");
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
+  const toast = useToast();
 
   React.useEffect(() => {
     if (!open) return;
@@ -435,7 +423,7 @@ function CodeFormModal({
       setCredit(c?.posts_credit_account ? String(c.posts_credit_account) : "");
       const b = parseBrackets(c?.brackets);
       setBrackets(b);
-      setShowAdvanced(b.scaleOn || b.capOn || b.riskOn);
+      setShowAdvanced(b.scaleOn || b.capOn || b.riskOn || b.bandsOn);
       setLegalRef(c?.legal_reference ? String(c.legal_reference) : "");
       setEffectiveFrom(todayISO());
     } else {
@@ -485,7 +473,11 @@ function CodeFormModal({
         mode === "amend"
           ? `/tax-jurisdictions/${jurisdictionId}/codes/supersede`
           : `/tax-jurisdictions/${jurisdictionId}/codes`;
-      await tenant(path, { method: "POST", body });
+      const saved = await tenant<{ payroll_recompute?: Recompute }>(path, {
+        method: "POST",
+        body,
+      });
+      reportRecompute(toast, saved?.payroll_recompute);
       onDone();
       onClose();
     } catch (e) {

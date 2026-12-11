@@ -537,6 +537,69 @@ onApproved.register("payroll_run", (client, { id, actor }) => setStatus(client, 
 // run page shows it (`last_rejection` in get()).
 onApproved.registerReject("payroll_run", (client, { id, actor }) => setStatus(client, { id, status: "COMPUTED", actor: actor || {}, viaChain: true }));
 
+// ── PAY-06: a payroll rate changed on the Tax screen ────────────────────────
+
+/**
+ * Recompute every COMPUTED run a payroll rate change reaches (owner, 10/12/2026:
+ * "Recompute automatically").
+ *
+ * A run is reached when its month ENDS on or after the new rate's date, because
+ * `compute` reads the rates in force at the period end. Only COMPUTED runs: an
+ * OPEN run has no payslips yet and will read the new rate when it is computed,
+ * and from SUBMITTED on, the figures are in someone's hands for approval and
+ * change only when they send the run back.
+ *
+ * Each run is recomputed on its own savepoint (or its own transaction when the
+ * caller has none), so one that fails is rolled back alone, is NAMED in the
+ * result with its reason, and does not undo the rate change or the other runs.
+ * Never silent: the caller shows `failed` to the person who changed the rate.
+ */
+async function recomputeForRateChange(client, { from, actor = {} }) {
+  const runs = await repo.computedRunsFrom(client, from);
+  const out = { recomputed: [], failed: [] };
+  for (const run of runs) {
+    try {
+      await isolated(client, () => compute(client, { id: run.payroll_run_id, actor }));
+      out.recomputed.push({ payroll_run_id: run.payroll_run_id, period_code: run.period_code });
+    } catch (err) {
+      logger.error({ err, runId: run.payroll_run_id }, "payroll: recompute after a rate change failed");
+      out.failed.push({ payroll_run_id: run.payroll_run_id, period_code: run.period_code, reason: err.message || String(err.code || err) });
+    }
+  }
+  return out;
+}
+
+/** `fn` on a savepoint inside the caller's transaction, else in its own. */
+async function isolated(client, fn) {
+  let inTx = true;
+  try {
+    await client.query("SAVEPOINT payroll_recompute");
+  } catch {
+    inTx = false; // 25P01: not in a transaction block
+  }
+  if (!inTx) return atomically(client, fn);
+  try {
+    const result = await fn();
+    await client.query("RELEASE SAVEPOINT payroll_recompute");
+    return result;
+  } catch (err) {
+    await client.query("ROLLBACK TO SAVEPOINT payroll_recompute");
+    await client.query("RELEASE SAVEPOINT payroll_recompute");
+    throw err;
+  }
+}
+
+/**
+ * The PAYROLL tax codes, every version, for the Payroll page's Rates window.
+ * Read from MOD-17 so a payroll officer sees the rates in use; changing one is
+ * still the Tax screen's grant (MOD-07 edit), checked by its own route.
+ */
+async function rates(client) {
+  const jurisdiction = await repo.payrollJurisdiction(client);
+  if (!jurisdiction) return { jurisdiction: null, codes: [] };
+  return { jurisdiction, codes: await repo.payrollCodes(client, jurisdiction.jurisdiction_id) };
+}
+
 // ── G18: effective-dated rate configuration ─────────────────────────────────
 
 /** Top-level keys a tenant may override. Anything else is a typo, not a rate. */
@@ -615,4 +678,4 @@ async function effectiveRates(client, { entityId, asOf = null }) {
   };
 }
 
-module.exports = { createRun, compute, setStatus, postMissed, get, list, listPage, myPayslips, myPayslipsPage, employeePayslips, ownPayslipPdf, saveConfig, listConfig, effectiveRates };
+module.exports = { createRun, compute, recomputeForRateChange, rates, setStatus, postMissed, get, list, listPage, myPayslips, myPayslipsPage, employeePayslips, ownPayslipPdf, saveConfig, listConfig, effectiveRates };

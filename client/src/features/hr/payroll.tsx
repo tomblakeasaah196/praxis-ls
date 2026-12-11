@@ -46,6 +46,7 @@ import * as api from "@/lib/hr-api";
 import { useCan } from "@/lib/route-access";
 import { DeductionsTab, type RecordMode } from "./payroll-deductions";
 import { RunView } from "./payroll-run";
+import { PayrollRatesModal } from "./payroll-rates";
 import {
   RUN_STATUS_LABEL,
   RUN_STATUS_TONE,
@@ -363,8 +364,9 @@ export function PayrollPage() {
   const [tab, setTab] = useUrlTab(PAYROLL_TABS, "current");
   const [creatingRun, setCreatingRun] = React.useState(false);
   const [creatingDeduction, setCreatingDeduction] = React.useState<RecordMode | null>(null);
+  const [ratesOpen, setRatesOpen] = React.useState(false);
 
-  const action =
+  const write =
     tab === "deductions"
       ? can("approve") && (
           // Two doors, because the two jobs ask for different things: an
@@ -382,6 +384,15 @@ export function PayrollPage() {
             {tr("New Run")}
           </Button>
         );
+  // Rates is a read: everyone who opens Payroll sees the rates in use (PAY-06).
+  const action = (
+    <div className="flex flex-wrap gap-2">
+      <Button variant="outline" onClick={() => setRatesOpen(true)}>
+        {tr("Rates")}
+      </Button>
+      {write}
+    </div>
+  );
 
   return (
     <section className={shell}>
@@ -407,6 +418,7 @@ export function PayrollPage() {
       {tab === "deductions" && (
         <DeductionsTab creating={creatingDeduction} onCreatingChange={setCreatingDeduction} />
       )}
+      <PayrollRatesModal open={ratesOpen} onClose={() => setRatesOpen(false)} />
       {creatingRun && (
         <NewRunForm
           onClose={() => setCreatingRun(false)}
