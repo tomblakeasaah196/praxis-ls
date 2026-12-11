@@ -950,7 +950,7 @@ export type DiagStepKey =
   | "worker" | "schedules" | "signals" | "ring" | "microphone" | "audio"
   | "connection" | "recording" | "transcription" | "summary" | "cleanup";
 export type DiagStatus = "pending" | "running" | "pass" | "warn" | "fail" | "skipped";
-export type DiagCheck = { label: string; ok: boolean; ms?: number | null; match?: number | null; error?: string | null };
+export type DiagCheck = { label: string; ok: boolean; ms?: number | null; match?: number | null; error?: string | null; heard?: string };
 export type DiagStep = {
   key: DiagStepKey;
   n: number;

@@ -470,7 +470,7 @@ module.exports = {
         throw new AppError("NOT_FOUND", "Test run not found", 404);
       }
     });
-    res.json({ data: diagnostics.iceForRun() });
+    res.json({ data: await diagnostics.iceForRun() });
   }),
   diagStep: asyncHandler(async (req, res) => {
     const data = await req.identityDb((c) => diagnostics.reportStep(c, {
