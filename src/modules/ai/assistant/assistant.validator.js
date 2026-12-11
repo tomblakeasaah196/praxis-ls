@@ -99,6 +99,11 @@ const schemas = {
     title: z.string().max(200).optional(),
     // A draft the person is reading: a long memo or report, not a dataset.
     markdown: z.string().min(1).max(200000),
+    // The answer the draft came from: its tables and figures are read again
+    // from it (AI-06). Optional, so a draft with no stored answer still downloads.
+    message_id: z.string().uuid().optional(),
+    // Word by default, which is what the button did before it became a menu.
+    format: z.enum(["docx", "pdf"]).optional(),
   }).strict(),
   exportTables: z.object({
     tables: z

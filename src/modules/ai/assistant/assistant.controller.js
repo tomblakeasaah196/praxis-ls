@@ -4,7 +4,6 @@
 const service = require("./assistant.service");
 const { asyncHandler, AppError } = require("../../../utils/errors");
 const { buildTablesWorkbook } = require("./assistant.export");
-const { buildCanvasDocument } = require("./assistant.docx");
 const { resolveContext, exportFilename } = require("../../../services/spreadsheet");
 const { readPermissions } = require("../../../middleware/rbac");
 const { logger } = require("../../../config/logger");
@@ -53,27 +52,18 @@ const exportTables = asyncHandler(async (req, res) => {
 });
 
 /**
- * A Canvas draft → .docx in the company's look (Help Center audit A21). Same
- * branding source as the Excel exports, so the logo and colours match.
+ * A Canvas draft as a report, Word or PDF (AI-06). The service builds it from
+ * the draft and the answer behind it; the name of the file is the report's
+ * own title, accents and all (fault d8e69a56).
  */
 const exportDocument = asyncHandler(async (req, res) => {
-  const buf = await req.tenantDb(async (client) => {
-    const context = await resolveContext(client, {
-      title: req.body.title || "Praxis AI Draft",
-      actor: user(req),
-    });
-    return buildCanvasDocument(req.body.markdown, context, {
-      title: req.body.title,
-      askedBy: req.user && (req.user.full_name || req.user.username),
-    });
-  });
-  res.setHeader("Content-Type", "application/vnd.openxmlformats-officedocument.wordprocessingml.document");
-  res.setHeader(
-    "Content-Disposition",
-    contentDisposition(exportFilename({ base: req.body.title || "praxis-ai-draft", env: req.env, extension: "docx" })),
-  );
-  res.setHeader("Content-Length", buf.length);
-  res.send(buf);
+  const out = await req.tenantDb((client) => service.exportReport(client, { user: user(req), body: req.body }));
+  res.setHeader("Content-Type", out.format === "pdf"
+    ? "application/pdf"
+    : "application/vnd.openxmlformats-officedocument.wordprocessingml.document");
+  res.setHeader("Content-Disposition", contentDisposition(exportFilename({ base: out.title || "praxis-ai-report", env: req.env, extension: out.format })));
+  res.setHeader("Content-Length", out.buffer.length);
+  res.send(out.buffer);
 });
 
 /**

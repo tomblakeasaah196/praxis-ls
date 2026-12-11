@@ -56,8 +56,27 @@ test("the rules block exists in exactly ONE place (no duplicated string)", () =>
 });
 
 test("both ask() and askStream() build from the shared builder", () => {
-  const callSites = SRC.split("buildSystemPrompt({ user, patternBlock, feedbackBlock, prefsBlock, mode, screen, hits })").length - 1;
+  const callSites = SRC.split("buildSystemPrompt({ user, patternBlock, feedbackBlock, prefsBlock, mode, screen, hits, timezone })").length - 1;
   expect(callSites).toBe(2);
+});
+
+// AI-06 (10/12/2026): "today" was computed in UTC, so just after midnight in
+// Douala the assistant dated a report the day before.
+test("today is the company's day, not UTC's", () => {
+  const justAfterMidnight = new Date("2026-12-09T23:30:00Z"); // 00:30 on 10/12 in Douala
+  const douala = orch.buildSystemPrompt({ user: { display_name: "Ada" }, mode: "ask", hits: [], now: justAfterMidnight, timezone: "Africa/Douala" });
+  expect(douala.full).toContain("Today is 10 December 2026.");
+  const unknown = orch.buildSystemPrompt({ user: { display_name: "Ada" }, mode: "ask", hits: [], now: justAfterMidnight, timezone: "Not/AZone" });
+  expect(unknown.full).toContain("Today is 9 December 2026.");
+});
+
+test("the company's zone is read from its first entity", async () => {
+  const entityRepo = require("../../src/modules/master/corporate_entity/corporate_entity.repo");
+  const spy = jest.spyOn(entityRepo, "first").mockResolvedValue({ timezone: "Africa/Lagos" });
+  await expect(orch.companyTimezone({})).resolves.toBe("Africa/Lagos");
+  spy.mockResolvedValue(null);
+  await expect(orch.companyTimezone({})).resolves.toBe("Africa/Douala");
+  spy.mockRestore();
 });
 
 // Help Center audit A2 (09/12/2026): the drawer showed "Viewing: Finance" and

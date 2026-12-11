@@ -2154,6 +2154,24 @@ async function renderPdfFromData(client, { docType, data, entityId, actor }) {
   return pdf.renderAndStore(client, { html, key, entityRef, docType, actor });
 }
 
+/**
+ * A Praxis AI report (AI-06) as a file, PDF or Word, in the company's document
+ * look: the letterhead and kit tokens `resolveCfg` gives every document, in the
+ * report's own language, with the Appearance fonts on top. Both formats are
+ * drawn from the ONE layout `ai-report.reportLayout` built, so the design pick
+ * for every document (DOC-13) restyles this report in the same place.
+ *
+ * NOT VAULTED. The owner's decision (10/12/2026) was a reference number and no
+ * copy: the person keeps the file they downloaded.
+ */
+async function reportFile(client, { layout, format, fonts = {} }) {
+  const aiReport = require("../../../services/documents/templates/ai-report");
+  const { cfg, entity } = await resolveCfg(client, "ai_report", null, null, { language: layout.lang });
+  const sheet = { ...cfg, fontBody: fonts.body || null, fontDisplay: fonts.display || null };
+  if (format === "docx") return aiReport.toDocx(layout, sheet, entity);
+  return pdf.renderHtml(aiReport.toHtml(layout, sheet, entity));
+}
+
 /** Send a document to a recipient: render it, attach the PDF (falling back to
  *  inline HTML if the render fails), then vault a PDF copy (best-effort) and
  *  audit. `to` is resolved from the record where possible (e.g. a proposal's
@@ -2331,7 +2349,7 @@ function contractArticles(bodyMd) {
 
 module.exports = {
   // Exported for the test that pins it — see tests/unit/contract-draft.
-  contractArticles, onePerStep, resolveDocLanguage, list, getConfig, setConfig, records, preview, generate, renderPdfFromData, send, composePrefill,
+  contractArticles, onePerStep, resolveDocLanguage, list, getConfig, setConfig, records, preview, generate, renderPdfFromData, reportFile, send, composePrefill,
   // resolveCfg + watermark: the documents everything-on-the-letterhead seam.
   // renderPdfFromData stamps a timestamped entity_ref, built for one-shot
   // contract PDFs; the reconciliation statement (MOD-76) vaults under a

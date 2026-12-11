@@ -178,8 +178,14 @@ A tab with nothing in it yet says so. **Close panel** hides the panel; **Open in
 2. Praxis reads the records it needs and writes the draft. A long draft opens in the **Canvas**.
    ![A draft in the Canvas](shot:ai-canvas)
 3. Read it. To change it, ask in the conversation: `Make it shorter`, or `Write it in French`.
-4. Press **Copy** to paste it into an email, or **Download as Word** for a Word document in your
-   company's look, with your logo and your company's name at the top.
+4. Press **Copy** to paste it into an email, or press **Download** and choose **Word** or **PDF**.
+   Either way it is a report in your company's look: your letterhead, a title, a reference number,
+   the date, who it was prepared for and by, and page numbers. When the answer showed records, they
+   are printed as a table with their totals, read again from Praxis rather than copied from the text.
+
+> **Note:** The report is in the language of the answer. Ask in French and every word of it, the
+> labels and the number formats included, is French. A report made in TEST carries a faint TEST
+> watermark on every page.
 
 > **Tip:** The draft uses the figures Praxis read. Check the amounts and the dates against the record
 > before you send it.
@@ -229,7 +235,7 @@ Praxis prepares only a change your role may make. When it may not, it says so, a
 | … is already booked at … during this time | Another event uses that place at that time | Press **Book it anyway** to keep both, or change the time or place |
 | Your role does not allow this. Ask your administrator if you need it. | Your role does not include this change | Ask your administrator to add it to your role |
 | Could not open that conversation. | The conversation was deleted, or the link is not yours | Choose another in the list |
-| Could not prepare the Word document. | The document could not be made | Press **Download as Word** again; if it keeps failing, use **Copy** |
+| Could not prepare the report. | The report could not be made | Press **Download** again; if it keeps failing, use **Copy** |
 | Could not record your feedback. | Your **Good answer** or **Bad answer** was not saved | Press it again |
 | The microphone is blocked for this site | Your browser has not allowed Praxis to use the microphone | Allow the microphone for Praxis in your browser's site settings |
 
@@ -329,12 +335,12 @@ do:
   - wait: button "Open the tables"
   - click: button "Open the tables"
   - click: tab "Canvas"
-  - wait: button "Download the draft as a Word document"
+  - wait: button "Download the report"
 crop: viewport
 marks:
   1: tab "Canvas" | The draft
   2: button "Copy the draft" | Copy
-  3: button "Download the draft as a Word document" | Download as Word
+  3: button "Download the report" | Word or PDF
   4: button "Close the answer panel" | Hides the panel
 ```
 

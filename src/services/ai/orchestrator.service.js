@@ -12,6 +12,7 @@ const { retrieve, toContextBlock } = require("./retrieval.service");
 const { redactExternal, redactForReasoning } = require("./redact");
 const governance = require("../../modules/ai/governance/governance.service");
 const convo = require("../../modules/ai/assistant/assistant.repo");
+const entityRepo = require("../../modules/master/corporate_entity/corporate_entity.repo");
 const { buildFieldMeta } = require("./action-fields");
 const { logger } = require("../../config/logger");
 const health = require("./health.service");
@@ -225,9 +226,33 @@ function statusFor(calls, ctx) {
   return name ? `Reading ${readLabel({ action_key: name }).toLowerCase()}` : "Working on it";
 }
 
-/** Today, day-first with the month in words (the house style), for the prompt's dynamic tail. */
-function todayWords(now = new Date()) {
-  return new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }).format(now);
+/**
+ * Today, day-first with the month in words (the house style), for the prompt's
+ * dynamic tail, in the COMPANY's time zone.
+ *
+ * It was UTC. Douala is an hour ahead, so between midnight and one in the
+ * morning the assistant believed it was still yesterday: the owner's report of
+ * 10/12/2026 was titled "9 December 2026" over a footer dated 10/12/2026
+ * (AI-06). An unknown zone falls back to UTC rather than failing the turn.
+ */
+function todayWords(now = new Date(), timeZone = "UTC") {
+  try {
+    return new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone }).format(now);
+  } catch {
+    /* @silent:parse an unknown zone name: the date in UTC is still a date */
+    return new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }).format(now);
+  }
+}
+
+/** The company's time zone: its first entity's, as every export reads it. */
+async function companyTimezone(client) {
+  try {
+    const entity = await entityRepo.first(client);
+    return (entity && entity.timezone) || "Africa/Douala";
+  } catch {
+    /* @silent:storage the zone only sets which day "today" is; a failed read keeps the default */
+    return "Africa/Douala";
+  }
 }
 
 /** Order-insensitive key for "the same call with the same arguments". */
@@ -902,6 +927,11 @@ const SYSTEM_RULES =
   "• The server draws every figure, point and row from the data: never type a number into a tool. " +
   "• Your written answer then leads with the finding in one or two sentences and adds at most three " +
   "  short points. Never repeat the table's rows or the chart's values in prose. " +
+  // AI-06: the model summed rows itself and set the sum against one row's own
+  // figure ("13 of the 14 milestones"), above a table that disproved it.
+  "• A count, total or share you write must be one the server computed: a dataset summary, " +
+  "  aggregate_data, a figure, or show_table's rows and totals. Never add up rows yourself, and never " +
+  "  set one record's value against a total of several (one file's 14 milestones is not the three files' 14). " +
   // HOW-TO QUESTIONS (doc/HELP_CENTER.md §10): the product's own guide and its
   // training videos answer them, cut to this person by search_help, so it is the
   // first read; find_screen stays for 'take me to' and for a screen the guide
@@ -952,11 +982,11 @@ function screenDirective(screen) {
   return `\n\nTHE PERSON IS LOOKING AT the "${title}" screen (${route}). When they say "this", "here" or "this screen", they mean it: read that screen's records to answer.`;
 }
 
-function buildSystemPrompt({ user, patternBlock = "", feedbackBlock = "", prefsBlock = "", mode, screen = null, hits = [], now = new Date() }) {
+function buildSystemPrompt({ user, patternBlock = "", feedbackBlock = "", prefsBlock = "", mode, screen = null, hits = [], now = new Date(), timezone = "UTC" }) {
   const dynamic =
     // In the per-turn tail, never in SYSTEM_RULES: a date in the static prefix
     // would change the cached bytes every day.
-    `\n\nToday is ${todayWords(now)}.` +
+    `\n\nToday is ${todayWords(now, timezone)}.` +
     whoIsAsking(user) +
     patternBlock +
     feedbackBlock +
@@ -1019,7 +1049,8 @@ async function ask({ client, user, conversationId, message, allowed, registry, f
   // `staticPrefix` is the cacheable rules block passed to llm as `cachePrefix`.
   // The CONTEXT inside it is redacted REASONING-class (audit A1) — see the note
   // on buildSystemPrompt.
-  const prompt = buildSystemPrompt({ user, patternBlock, feedbackBlock, prefsBlock, mode, screen, hits });
+  const timezone = await companyTimezone(client);
+  const prompt = buildSystemPrompt({ user, patternBlock, feedbackBlock, prefsBlock, mode, screen, hits, timezone });
 
   // ── Conversation memory ──────────────────────────────────────────────────
   // Until 2026-08-01 this array was just [system, user] on every call, so the
@@ -1944,7 +1975,8 @@ async function* askStream({ client, user, conversationId, message, allowed, regi
   // Same shared builder as ask() (audit B5) — no second copy of the rules to
   // drift, the static prefix is cacheable via `cachePrefix` below, and the
   // CONTEXT is redacted REASONING-class (audit A1) inside buildSystemPrompt.
-  const prompt = buildSystemPrompt({ user, patternBlock, feedbackBlock, prefsBlock, mode, screen, hits });
+  const timezone = await companyTimezone(client);
+  const prompt = buildSystemPrompt({ user, patternBlock, feedbackBlock, prefsBlock, mode, screen, hits, timezone });
 
   // ── Conversation memory (same as non-streaming) ──
   const resolvedId = await history_.resolveId(client, { user, conversationId });
@@ -2254,6 +2286,8 @@ module.exports = {
   // Exported for the B5 dedupe test: both ask()/askStream() build from the ONE
   // shared prompt, and its static prefix is the single SYSTEM_RULES constant.
   buildSystemPrompt,
+  // Exported for the test that pins which day "today" is (AI-06).
+  companyTimezone,
   SYSTEM_RULES,
   // Exported for the J1 ownership test: `resolveId` is the single point where a
   // client-supplied conversation_id is checked against the caller, on the path

@@ -37,6 +37,7 @@ import { cn } from "@/lib/cn";
 import { Markdown, renderInline } from "@/components/markdown";
 import { Table, TBody, TD, TH, THead, TR } from "@/components/ui/table";
 import { Tooltip } from "@/components/ui/tooltip";
+import { DropdownItem, DropdownMenu } from "@/components/ui/dropdown-menu";
 import { InfoHint } from "@/components/ui/info-hint";
 import { CheckIcon, DownloadIcon, XIcon } from "@/components/ui/icons";
 import { screenByRoute } from "@/app/screen-registry";
@@ -216,7 +217,7 @@ function PaneEmpty({ title, body }: { title: string; body: string }) {
 function CanvasView({
   artifact,
 }: {
-  artifact: { title: string; text: string } | null;
+  artifact: TurnOutput["artifact"];
 }) {
   const [copied, setCopied] = React.useState(false);
   const [saving, setSaving] = React.useState(false);
@@ -241,19 +242,22 @@ function CanvasView({
     }
   }
 
-  // A Word document in the company's look, not a .md file nobody here opens
-  // (audit A21). Built on the server, where the branding is.
-  async function download() {
+  // A report in the company's document look, in Word or PDF (AI-06), not a
+  // .md file nobody here opens (audit A21). Built on the server, which reads
+  // the answer's records and figures again rather than trusting the prose.
+  async function download(format: "docx" | "pdf") {
     if (!artifact || saving) return;
     setSaving(true);
     try {
-      await downloadAiDocument(
-        artifact.title,
-        artifact.text,
-        `${slug(artifact.title) || "draft"}.docx`,
-      );
+      await downloadAiDocument({
+        title: artifact.title,
+        markdown: artifact.text,
+        messageId: artifact.messageId ?? null,
+        format,
+        filename: `${slug(artifact.title) || "report"}.${format}`,
+      });
     } catch (e) {
-      toast.error(`Could not prepare the Word document. ${errMsg(e)}`);
+      toast.error(`Could not prepare the report. ${errMsg(e)}`);
     } finally {
       setSaving(false);
     }
@@ -275,16 +279,30 @@ function CanvasView({
             {copied ? <CheckIcon width={14} height={14} /> : <CopyIcon />}
           </button>
         </Tooltip>
-        <Tooltip content={saving ? "Preparing…" : "Download as Word"}>
-          <button
-            type="button"
-            onClick={download}
-            disabled={saving}
-            aria-label="Download the draft as a Word document"
-            className="tap-24 grid h-7 w-7 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground disabled:opacity-50"
-          >
-            <DownloadIcon width={14} height={14} />
-          </button>
+        {/* The tooltip sits on a wrapper: a menu trigger must be the button
+            itself, and Tooltip does not forward a ref. */}
+        <Tooltip content={saving ? "Preparing…" : "Download"}>
+          <span className="inline-flex">
+            <DropdownMenu
+              trigger={
+                <button
+                  type="button"
+                  disabled={saving}
+                  aria-label="Download the report"
+                  className="tap-24 grid h-7 w-7 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground disabled:opacity-50"
+                >
+                  <DownloadIcon width={14} height={14} />
+                </button>
+              }
+            >
+              <DropdownItem onSelect={() => void download("docx")}>
+                Word
+              </DropdownItem>
+              <DropdownItem onSelect={() => void download("pdf")}>
+                PDF
+              </DropdownItem>
+            </DropdownMenu>
+          </span>
         </Tooltip>
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4">

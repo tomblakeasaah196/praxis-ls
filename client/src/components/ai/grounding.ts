@@ -248,9 +248,18 @@ export function artifactTitle(text: string): string {
     .replace(LINK, "$1")
     .replace(/[*_`#]/g, "")
     .trim();
-  return clean.length > 60
-    ? clean.slice(0, 57).trimEnd() + "…"
-    : clean || "Draft";
+  // "Operations files report, 9 December 2026: three files are…" was the
+  // title the owner's report carried (AI-06). A heading is a title as written;
+  // a first LINE that names itself before a colon is titled by those words;
+  // anything else too long is cut at a word, never inside one.
+  const colon = heading ? -1 : clean.indexOf(": ");
+  if (colon > 0 && colon <= 60) {
+    return clean.slice(0, colon).replace(/,\s*\d{1,2}\s+\p{L}+\s+\d{4}$/u, "").trim();
+  }
+  if (clean.length <= 60) return clean || "Draft";
+  const cut = clean.slice(0, 57);
+  const space = cut.lastIndexOf(" ");
+  return (space > 30 ? cut.slice(0, space) : cut).trimEnd() + "…";
 }
 
 /**

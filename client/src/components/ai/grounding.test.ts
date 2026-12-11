@@ -247,6 +247,28 @@ describe("artifactTitle", () => {
     expect(title).toHaveLength(58);
     expect(title.endsWith("…")).toBe(true);
   });
+
+  // AI-06: the owner's report was titled by its first sentence, cut mid-word.
+  it("takes the words before a colon, without the date, as the title", () => {
+    expect(
+      artifactTitle(
+        "Operations files report, 9 December 2026: three files are in flight (two open, one in progress).",
+      ),
+    ).toBe("Operations files report");
+  });
+
+  it("keeps a heading whole, colon and all", () => {
+    expect(artifactTitle("## Payment Reminder: Invoice SBX-INV-0001\n\nDear client")).toBe(
+      "Payment Reminder: Invoice SBX-INV-0001",
+    );
+  });
+
+  it("cuts a long first line at a word, never inside one", () => {
+    const title = artifactTitle(
+      "Three files are in flight across the corridor and none has a costing recorded yet",
+    );
+    expect(title).toBe("Three files are in flight across the corridor and none…");
+  });
 });
 
 describe("documentBody", () => {
