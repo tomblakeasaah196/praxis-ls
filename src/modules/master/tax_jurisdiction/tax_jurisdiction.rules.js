@@ -3,6 +3,7 @@
  *   assertRate            percent codes need a 0–100 rate; bracket codes use `brackets`
  *   assertEffectiveWindow effective_to (if set) must be >= effective_from
  *   assertPostingAccounts BOTH sides of the entry are named (meeting 7)
+ *   assertAmountBands     a RAV or TDL table the payroll engine can read (PAY-06)
  *   pickEffective         the tax_code row effective at a date for one code key
  */
 "use strict";
@@ -87,6 +88,44 @@ function assertPostingAccounts({ postsDebitAccount, postsCreditAccount }, postab
   return true;
 }
 
+/**
+ * A table of fixed amounts by band (RAV, TDL: `brackets.amount_bands`) reads.
+ *
+ * The payroll engine falls back to its built-in figures when it cannot read a
+ * table (`payroll-rates.readAmountBands`), which is right for a row nobody
+ * touched and wrong for one somebody just typed: they would save a Finance Law
+ * change, see it listed, and every payslip would go on charging the old
+ * amounts. So a table that would be ignored is refused here, in words.
+ */
+function assertAmountBands(brackets) {
+  const bands = brackets && brackets.amount_bands;
+  if (bands === undefined || bands === null) return true;
+  const refuse = (msg) => { throw new AppError("BAD_BANDS", msg, 422, { brackets: [msg] }); };
+  if (!Array.isArray(bands) || !bands.length) refuse("The table of amounts by band is empty.");
+  let last = 0;
+  let top = 0;
+  for (const b of bands) {
+    const amount = Number(b && b.amount);
+    if (!b || b.amount === null || b.amount === undefined || b.amount === "" || !Number.isFinite(amount) || amount < 0) {
+      refuse("Every band needs an amount of 0 or more.");
+    }
+    const hasUpto = b.upto !== null && b.upto !== undefined;
+    const hasAbove = b.above !== null && b.above !== undefined;
+    if (hasAbove) { top += 1; continue; }
+    const ceiling = Number(b.upto);
+    if (!hasUpto || !Number.isFinite(ceiling) || ceiling <= last) {
+      refuse("Each band's upper limit must be higher than the one before it.");
+    }
+    last = ceiling;
+  }
+  if (top !== 1) refuse("The table needs one top band, for everything above the last limit.");
+  const period = brackets.amount_period;
+  if (period !== undefined && period !== null && period !== "month" && period !== "year") {
+    refuse("The amounts are either per month or per year.");
+  }
+  return true;
+}
+
 function pickEffective(rows, date) {
   const d = Date.parse(date);
   const eff = rows.filter((r) => {
@@ -99,4 +138,4 @@ function pickEffective(rows, date) {
   return eff[0];
 }
 
-module.exports = { assertRate, assertEffectiveWindow, assertPostingAccounts, pickEffective };
+module.exports = { assertRate, assertEffectiveWindow, assertPostingAccounts, assertAmountBands, pickEffective };

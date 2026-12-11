@@ -11,7 +11,7 @@
 const repo = require("./tax_jurisdiction.repo");
 const { atomically } = require("../../../shared/db/tx");
 const events = require("./tax_jurisdiction.events");
-const { assertRate, assertEffectiveWindow, assertPostingAccounts, pickEffective } = require("./tax_jurisdiction.rules");
+const { assertRate, assertEffectiveWindow, assertPostingAccounts, assertAmountBands, pickEffective } = require("./tax_jurisdiction.rules");
 const { emitEvent, audit } = require("../../../shared/events/emit");
 const { AppError } = require("../../../utils/errors");
 
@@ -53,10 +53,38 @@ async function setActive(client, { id, active, actor = {} }) {
   return row;
 }
 
-async function addCode(client, { jurisdictionId, code, kind, ratePercent = null, baseRule = null, appliesTo = null, recoverable = null, postsDebitAccount = null, postsCreditAccount = null, brackets = null, effectiveFrom = null, effectiveTo = null, legalReference = null, actor = {} }) {
+/**
+ * A PAYROLL code changed: recompute the COMPUTED runs it reaches (PAY-06, owner
+ * 10/12/2026), inside the same transaction as the change, each run on its own
+ * savepoint. Required lazily: the payroll engine is a large module and most
+ * tax-code writes (VAT, withholding) never need it.
+ */
+async function recomputePayroll(client, { kind, effectiveFrom, actor }) {
+  if (kind !== "PAYROLL") return null;
+  const payroll = require("../../hr/payroll/payroll.service");
+  return payroll.recomputeForRateChange(client, { from: effectiveFrom, actor });
+}
+
+/**
+ * Add a code. A PAYROLL code also recomputes the runs it reaches, and the row
+ * comes back with `payroll_recompute: { recomputed, failed }` so the screen can
+ * say which months moved and which could not.
+ */
+async function addCode(client, args) {
+  return atomically(client, async () => {
+    const row = await insertCode(client, args);
+    const recompute = await recomputePayroll(client, { kind: row.kind, effectiveFrom: iso(row.effective_from), actor: args.actor || {} });
+    return recompute ? { ...row, payroll_recompute: recompute } : row;
+  });
+}
+
+const iso = (d) => (d instanceof Date ? d.toISOString().slice(0, 10) : String(d).slice(0, 10));
+
+async function insertCode(client, { jurisdictionId, code, kind, ratePercent = null, baseRule = null, appliesTo = null, recoverable = null, postsDebitAccount = null, postsCreditAccount = null, brackets = null, effectiveFrom = null, effectiveTo = null, legalReference = null, actor = {} }) {
   const jur = await repo.getJur(client, jurisdictionId);
   if (!jur) throw new AppError("NOT_FOUND", "Jurisdiction not found", 404);
   assertRate({ kind, ratePercent, brackets });
+  assertAmountBands(brackets);
   assertEffectiveWindow({ effectiveFrom, effectiveTo });
   // Meeting 7, 01:25:15 — "every account is actually mapped to their account".
   // Both sides, both postable leaves. Seed 90999 repaired the twelve that shipped
@@ -104,7 +132,9 @@ async function supersedeCode(client, { jurisdictionId, code, effectiveFrom, newR
       await emitEvent(client, { eventTypeKey: events.CODE_EXPIRED, moduleKey: events.MODULE, entityRef: cref(current.tax_code_id), actorUserId: actor.user_id || null });
     }
     // Nested: joins this transaction rather than opening its own.
-    return addCode(client, { jurisdictionId, code, effectiveFrom, ...newRow, actor });
+    const row = await insertCode(client, { jurisdictionId, code, effectiveFrom, ...newRow, actor });
+    const recompute = await recomputePayroll(client, { kind: row.kind, effectiveFrom: iso(row.effective_from), actor });
+    return recompute ? { ...row, payroll_recompute: recompute } : row;
   });
 }
 

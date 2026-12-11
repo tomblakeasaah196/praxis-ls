@@ -42,6 +42,57 @@ const ACCOUNTS = ["661", "664", "4313", "4312", "4471", "4211", "758", "422"];
 
 const n = (v) => Math.round(Number(v) || 0);
 
+/**
+ * The day-book payroll posts to: Paie (owner, 10/12/2026). It was OD
+ * (Opérations diverses), which no tenant had either. KB §3 keeps payroll in
+ * its own journal, so the accountant reads it on its own.
+ */
+const JOURNAL = "PAIE";
+
+const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+
+/** "2026-11" as "November 2026": a month, so no day to put first. */
+function monthLabel(periodCode) {
+  const [y, m] = String(periodCode || "").split("-").map(Number);
+  return MONTHS[m - 1] ? `${MONTHS[m - 1]} ${y}` : String(periodCode || "");
+}
+
+/** ISO "2027-01-01" as "01/01/2027", the way a person reads a date here. */
+const dmy = (iso) => {
+  const [y, m, d] = String(iso || "").slice(0, 10).split("-");
+  return d ? `${d}/${m}/${y}` : String(iso || "");
+};
+
+/**
+ * Why a payroll could not be posted, in words a payroll officer can act on
+ * (PAY-03). The engine's codes are an accountant's ("UNKNOWN_JOURNAL", "No
+ * journal for OD") and the screen said nothing at all. Each sentence names
+ * what is missing and who can fix it, and the last line is always the same:
+ * the run did not move, so nothing has to be undone.
+ */
+function refusal(code, { month = "this month", booksStart = null, err = null } = {}) {
+  const tail = " The run was not validated and nothing was changed.";
+  const pg = String((err && err.message) || "");
+  const account = /account (\S+) (?:is not postable|requires)|unknown account (\S+)/.exec(pg);
+  switch (code) {
+    case "NO_BOOKS":
+      return "The payroll could not be posted: this company's books are not set up yet (no accounting months). Ask your accountant." + tail;
+    case "UNKNOWN_JOURNAL":
+      return "The payroll could not be posted: this company has no Payroll journal in its books. Ask your accountant." + tail;
+    case "NO_PERIOD":
+      return `The payroll could not be posted: the books have no accounting month for ${month}. Ask your accountant to open it.` + tail;
+    case "PERIOD_NOT_OPEN":
+      return `The payroll could not be posted: ${month} is closed in the books. Ask your accountant to reopen it.` + tail;
+    case "BEFORE_BOOKS":
+      return `${month} is before this company's books start on ${dmy(booksStart)}, so it is not posted to the ledger. Its amounts belong in the opening balances.`;
+    default:
+      if (account) {
+        return `The payroll could not be posted: account ${account[1] || account[2]} cannot take entries in your chart of accounts. Ask your accountant.` + tail;
+      }
+      return "The payroll could not be posted to the ledger. Your administrator can see the reason in the error log." + tail;
+  }
+}
+
 /** Balanced lines for a run's items. Returns [] when there is nothing to post. */
 function entryLines(items = []) {
   const t = { gross: 0, employer: 0, cnps: 0, injury: 0, state: 0, net: 0, recovered: {} };
@@ -90,4 +141,4 @@ function entryLines(items = []) {
   return lines.filter((l) => l.debit > 0 || l.credit > 0);
 }
 
-module.exports = { entryLines, RECOVERY_ACCOUNT, ACCOUNTS };
+module.exports = { entryLines, refusal, monthLabel, JOURNAL, RECOVERY_ACCOUNT, ACCOUNTS };

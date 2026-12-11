@@ -8,10 +8,16 @@
  * DISBURSED, or REJECTED. Segregation of duties: whoever computes shouldn't be
  * the sole approver — enforced via RBAC on the transition routes.
  *
- * GL posting is a guarded, gracefully-degrading step: it builds a balanced entry
- * (661/664 debit; 431/447/422 credit) and posts through journal_entry.service. If
- * the ledger isn't configured (no journal/period/accounts) it records the run
- * without an entry_id rather than failing the payroll.
+ * GL posting is part of validation (PAY-03, 10/12/2026): the balanced entry
+ * (661/664 debit; 431/447/422 credit) is written in the same transaction as the
+ * move to VALIDATED, into the Payroll journal (PAIE). If it cannot be posted the
+ * run stays APPROVED, nothing it touched moves, and the person is told why in
+ * plain words. Until then a failed posting was logged and the run carried on to
+ * DISBURSED with no entry and nothing on screen.
+ *
+ * The one month that validates without an entry is a month BEFORE THE BOOKS
+ * START (owner, 10/12/2026: the books start on 01/01/2027): it is paid, and the
+ * run page says it was not posted and why. Its amounts are opening balances.
  */
 "use strict";
 const repo = require("./payroll.repo");
@@ -31,6 +37,7 @@ const decisions = require("../../../services/workflow/decisions");
 const onApproved = require("../../../services/workflow/on-approved");
 const { assertNoPendingChain } = require("../../../services/workflow/pending-guard");
 const { emitEvent, audit } = require("../../../shared/events/emit");
+const { atomically } = require("../../../shared/db/tx");
 const { AppError } = require("../../../utils/errors");
 
 const ref = (id) => "payroll_run:" + id;
@@ -261,8 +268,18 @@ async function compute(client, { id, config = null, actor = {} }) {
  * say what happened. The emails at DISBURSED are the caller's to queue, after
  * the transaction has committed (payslip.mail).
  */
-async function setStatus(client, { id, status, actor = {}, viaChain = false, marks = null, proof = null }) {
-  const before = await repo.findRun(client, id);
+async function setStatus(client, opts) {
+  // Validation posts the ledger entry, so it is ONE transaction: a refused
+  // posting leaves the run, its instalments, its earnings and its seals exactly
+  // as they were (PAY-03). The other moves keep the shape they had.
+  if (opts.status === "VALIDATED") return atomically(client, () => moveStatus(client, opts));
+  return moveStatus(client, opts);
+}
+
+async function moveStatus(client, { id, status, actor = {}, viaChain = false, marks = null, proof = null }) {
+  // Validating locks the run, so two people pressing Validate at once cannot
+  // post it twice: the second waits, then finds it VALIDATED and is refused.
+  const before = status === "VALIDATED" ? await repo.findRunForUpdate(client, id) : await repo.findRun(client, id);
   if (!before) throw new AppError("NOT_FOUND", "Payroll run not found", 404);
   const allowed = TRANSITIONS[before.status] || [];
   if (!allowed.includes(status)) throw new AppError("INVALID_TRANSITION", `Cannot move payroll ${before.status} → ${status}`, 422);
@@ -280,7 +297,9 @@ async function setStatus(client, { id, status, actor = {}, viaChain = false, mar
 
   let entry_id = before.entry_id;
   if (status === "VALIDATED" && !entry_id) {
-    entry_id = await tryPost(client, before, actor); // best-effort; may stay null
+    // Throws, in plain words, when the entry cannot be written; null only for
+    // a month before the books start, or a run with nothing to post.
+    entry_id = (await postRun(client, before, actor)).entry_id;
     if (entry_id) {
       await emitEvent(client, { eventTypeKey: events.POSTED, moduleKey: events.MODULE, entityRef: ref(id), actorUserId: actor.user_id || null });
     }
@@ -343,36 +362,80 @@ async function setStatus(client, { id, status, actor = {}, viaChain = false, mar
 }
 
 /**
- * Post the run's balanced entry (payroll.posting) and return its id, or null.
+ * Post the run's balanced entry (payroll.posting) into the Payroll journal,
+ * inside the caller's transaction. Returns `{ entry_id }`:
  *
- * Degrades rather than failing the run when the ledger is not configured (no
- * journal, no open period): payroll is recorded without an entry_id and the
- * run page says so. The failure is LOGGED, not swallowed, because twice
- * before this posting died silently on a defect (an unpostable 447, a missing
- * source_doc_ref) and nobody knew payroll had never reached the ledger.
+ *   - the new entry's id;
+ *   - `entry_id: null, before_books` for a month that ends before the
+ *     company's books start, which is paid without an entry by decision;
+ *   - `entry_id: null` for a run with nothing to post (no pay at all).
+ *
+ * Anything else THROWS `PAYROLL_NOT_POSTED` with a sentence a payroll officer
+ * can act on. Never a silent null: twice before this a posting died on a
+ * defect and nobody knew payroll had not reached the ledger, and on 10/12/2026
+ * it was dying on every run (PAY-01).
  */
-async function tryPost(client, run, actor) {
+async function postRun(client, run, actor) {
   const items = await repo.listItems(client, run.payroll_run_id);
   const lines = posting.entryLines(items);
-  if (!lines.length) return null;
+  if (!lines.length) return { entry_id: null };
+  const entryDate = periodEnd(run.period_code);
+  const month = posting.monthLabel(run.period_code);
+  const booksStart = await journal.booksStart(client, run.entity_id);
+  if (!booksStart) {
+    throw new AppError("PAYROLL_NOT_POSTED", posting.refusal("NO_BOOKS", { month }), 422);
+  }
+  if (entryDate < booksStart) return { entry_id: null, before_books: booksStart };
   try {
-    const entry = await journal.post(client, {
+    const out = await journal.postWithin(client, {
       entityId: run.entity_id,
-      entryDate: periodEnd(run.period_code),
-      journalCode: "OD",
+      entryDate,
+      journalCode: posting.JOURNAL,
       description: `Payroll ${run.period_code}`,
       sourceDocRef: ref(run.payroll_run_id),
       source: "SYSTEM_AUTO",
       lines,
       actor,
     });
-    return entry ? entry.entry_id || entry.entryId || null : null;
+    return { entry_id: out && out.entry ? out.entry.entry_id : null };
   } catch (err) {
-    // The run is validated without an entry; the run page shows "not posted"
-    // from the null entry_id.
-    logger.warn({ err, run: run.payroll_run_id }, "[payroll] ledger posting failed; run validated without an entry");
-    return null;
+    // The engine's own words stay in the log for whoever fixes it; the person
+    // gets what happened and what to do about it.
+    logger.error({ err, run: run.payroll_run_id, period: run.period_code }, "[payroll] ledger posting refused; the run is not validated");
+    throw new AppError("PAYROLL_NOT_POSTED", posting.refusal(err && err.code, { month, err }), 422);
   }
+}
+
+/**
+ * Post the entry of a run that was validated without one (PAY-01): the
+ * November 2026 TEST run, and any run that went through while the books did
+ * not exist. Once only: the run is locked, a run that has its entry is refused,
+ * and an entry already written for it but never linked is linked rather than
+ * posted again. A month before the books start is refused with the reason.
+ */
+async function postMissed(client, { id, actor = {} }) {
+  return atomically(client, async () => {
+    const run = await repo.findRunForUpdate(client, id);
+    if (!run) throw new AppError("NOT_FOUND", "Payroll run not found", 404);
+    if (!["VALIDATED", "DISBURSED"].includes(run.status)) {
+      throw new AppError("RUN_NOT_VALIDATED", "Only a validated or paid run can be posted from here. Validating a run posts it.", 422);
+    }
+    if (run.entry_id) throw new AppError("ALREADY_POSTED", "This run is already posted to the ledger.", 409);
+    const linked = await repo.entryForRun(client, ref(id));
+    let entryId = linked;
+    if (!entryId) {
+      const out = await postRun(client, run, actor);
+      if (out.before_books) {
+        throw new AppError("BEFORE_BOOKS", posting.refusal("BEFORE_BOOKS", { month: posting.monthLabel(run.period_code), booksStart: out.before_books }), 422);
+      }
+      if (!out.entry_id) throw new AppError("NOTHING_TO_POST", "This run has no pay to post.", 422);
+      entryId = out.entry_id;
+    }
+    const row = await repo.updateRun(client, id, { entry_id: entryId });
+    await emitEvent(client, { eventTypeKey: events.POSTED, moduleKey: events.MODULE, entityRef: ref(id), actorUserId: actor.user_id || null });
+    await audit(client, { actorUserId: actor.user_id || null, action: events.POSTED, moduleKey: events.MODULE, entityRef: ref(id), before: run, after: row });
+    return row;
+  });
 }
 
 /**
@@ -390,7 +453,11 @@ async function get(client, id) {
     const p = previous[i.employee_id];
     return { ...i, previous_gross: p ? Number(p.gross) : null, previous_net: p ? Number(p.net_pay) : null };
   });
-  return { ...run, items, summary: summary.summarize(items, previous), last_rejection, pending_approval };
+  // The run page says why a validated run has no entry: a month before the
+  // books start is paid without one by decision; any other is offered Post to
+  // the Ledger (PAY-01).
+  const books_start = await journal.booksStart(client, run.entity_id);
+  return { ...run, items, summary: summary.summarize(items, previous), last_rejection, pending_approval, books_start };
 }
 
 /**
@@ -470,6 +537,69 @@ onApproved.register("payroll_run", (client, { id, actor }) => setStatus(client, 
 // run page shows it (`last_rejection` in get()).
 onApproved.registerReject("payroll_run", (client, { id, actor }) => setStatus(client, { id, status: "COMPUTED", actor: actor || {}, viaChain: true }));
 
+// ── PAY-06: a payroll rate changed on the Tax screen ────────────────────────
+
+/**
+ * Recompute every COMPUTED run a payroll rate change reaches (owner, 10/12/2026:
+ * "Recompute automatically").
+ *
+ * A run is reached when its month ENDS on or after the new rate's date, because
+ * `compute` reads the rates in force at the period end. Only COMPUTED runs: an
+ * OPEN run has no payslips yet and will read the new rate when it is computed,
+ * and from SUBMITTED on, the figures are in someone's hands for approval and
+ * change only when they send the run back.
+ *
+ * Each run is recomputed on its own savepoint (or its own transaction when the
+ * caller has none), so one that fails is rolled back alone, is NAMED in the
+ * result with its reason, and does not undo the rate change or the other runs.
+ * Never silent: the caller shows `failed` to the person who changed the rate.
+ */
+async function recomputeForRateChange(client, { from, actor = {} }) {
+  const runs = await repo.computedRunsFrom(client, from);
+  const out = { recomputed: [], failed: [] };
+  for (const run of runs) {
+    try {
+      await isolated(client, () => compute(client, { id: run.payroll_run_id, actor }));
+      out.recomputed.push({ payroll_run_id: run.payroll_run_id, period_code: run.period_code });
+    } catch (err) {
+      logger.error({ err, runId: run.payroll_run_id }, "payroll: recompute after a rate change failed");
+      out.failed.push({ payroll_run_id: run.payroll_run_id, period_code: run.period_code, reason: err.message || String(err.code || err) });
+    }
+  }
+  return out;
+}
+
+/** `fn` on a savepoint inside the caller's transaction, else in its own. */
+async function isolated(client, fn) {
+  let inTx = true;
+  try {
+    await client.query("SAVEPOINT payroll_recompute");
+  } catch {
+    inTx = false; // 25P01: not in a transaction block
+  }
+  if (!inTx) return atomically(client, fn);
+  try {
+    const result = await fn();
+    await client.query("RELEASE SAVEPOINT payroll_recompute");
+    return result;
+  } catch (err) {
+    await client.query("ROLLBACK TO SAVEPOINT payroll_recompute");
+    await client.query("RELEASE SAVEPOINT payroll_recompute");
+    throw err;
+  }
+}
+
+/**
+ * The PAYROLL tax codes, every version, for the Payroll page's Rates window.
+ * Read from MOD-17 so a payroll officer sees the rates in use; changing one is
+ * still the Tax screen's grant (MOD-07 edit), checked by its own route.
+ */
+async function rates(client) {
+  const jurisdiction = await repo.payrollJurisdiction(client);
+  if (!jurisdiction) return { jurisdiction: null, codes: [] };
+  return { jurisdiction, codes: await repo.payrollCodes(client, jurisdiction.jurisdiction_id) };
+}
+
 // ── G18: effective-dated rate configuration ─────────────────────────────────
 
 /** Top-level keys a tenant may override. Anything else is a typo, not a rate. */
@@ -548,4 +678,4 @@ async function effectiveRates(client, { entityId, asOf = null }) {
   };
 }
 
-module.exports = { createRun, compute, setStatus, get, list, listPage, myPayslips, myPayslipsPage, employeePayslips, ownPayslipPdf, saveConfig, listConfig, effectiveRates };
+module.exports = { createRun, compute, recomputeForRateChange, rates, setStatus, postMissed, get, list, listPage, myPayslips, myPayslipsPage, employeePayslips, ownPayslipPdf, saveConfig, listConfig, effectiveRates };

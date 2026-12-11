@@ -126,6 +126,8 @@ Mnemonics that always hold in SYSCOHADA:
 
 **Journals (journaux).** Entries are grouped into day-books before centralisation: typically **Achats** (purchases), **Ventes** (sales), **Banque/Caisse** (treasury), **Paie** (payroll), **OD** (opérations diverses / miscellaneous). SmartLS's **MOD-55 Journal Entries** should let entries be tagged to a journal; the **grand livre** and **balance** are derived (see §13).
 
+> **As built (PAY-02, 10/12/2026).** Every company gets the day-books **VT** Ventes, **AC** Achats, **BQ** Banque, **CA** Caisse, **PAIE** Paie, **OD** Opérations diverses and **AN** À nouveaux (opening balances), and one accounting period per calendar month, from the year its books start (2027 for every tenant on that date). Migration `15260` and its trigger create them; the `ledger-year` job opens the next year from 1 December. Payroll posts to **PAIE**. A document dated before the books start is part of the opening balances and is not posted.
+
 ---
 
 ## 4. Architecture: Chart of Accounts vs Financial Dictionary vs Posting Rules — the merge decision
@@ -744,6 +746,10 @@ Dr  571 Caisse (or 53x MoMo) ......................... amount     (leg 2: arrivi
 Cameroon payroll turns one gross figure into ~8 separate levies split across employee and employer. **All rates [VERIFY] annually against the Finance Law + CNPS decree; confirm with a licensed accountant.** SmartLS is **not** a tax authority — payslips must be labelled as computed estimates until professionally validated.
 
 ### 9.1 The levies (2025/2026 figures)
+
+> **As built (PAY-06, 10/12/2026).** Every payroll rate is a dated tax code on Master data › Tax, family PAYROLL: CNPS (pension, family, injury), CFC, FNE, CAC, IRPP and, from seed `909994`, **RAV** and **TDL** as tables of fixed amounts by band (`brackets.amount_bands`, `amount_period` month or year, TDL `floor` 62,000). A Finance Law is entered as a new version from its date; earlier months keep theirs. Changing a payroll code recomputes every COMPUTED run whose month ends on or after that date and names any it could not. The Payroll page's **Rates** window shows them; only a role that may edit the Tax screen changes one. Help Center: `doc/manual/finance-law-rates.md`.
+>
+> **Loi de finances 2027.** Adopted by the National Assembly (night of 6 to 7 December 2026) and the Senate (about 9 December 2026); **not yet promulgated on 10/12/2026**. The press reports no change to CNPS, IRPP, CAC, CFC, FNE, RAV or TDL; reported measures are on VAT (deductible only on a DGI e-invoice, art. 143; no refund on cash-paid invoices, art. 149; cash expenses from 100,000 non-deductible), a 5% fintech withholding (art. 21 ter), a 2% IGS instalment (art. C 38), a progressive property tax (0.1 to 0.3%), and the young-graduate first-job credits (art. 105). **No 2027 figure is entered**: they go in from the signed text once it is published (sources in PR "feat(tax): 2027 finance law rates (PAY-06)").
 
 **Employee side (withheld from gross):**
 

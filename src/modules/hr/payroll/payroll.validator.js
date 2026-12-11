@@ -27,6 +27,9 @@ const status = z.object({
 const acknowledge = z.object({ proof: z.any() }).strict();
 // Send the run's payslips again: nothing in the body.
 const sendPayslips = z.object({}).strict();
+// Post to the Ledger on a run validated without its entry (PAY-01): no body.
+const postMissed = z.object({}).strict();
+const aiPostMissed = z.object({ payroll_run_id: z.string().guid() });
 
 /* ── Salary advances (0698) ────────────────────────────────────────────────
  *
@@ -120,7 +123,7 @@ const aiAdvanceUpdate = advanceUpdate.extend({ salary_advance_id: z.string().gui
 const aiAdvanceRequestApprove = z.object({ salary_advance_request_id: z.string().guid() });
 const aiAdvanceRequestDecline = advanceRequestDecline.extend({ salary_advance_request_id: z.string().guid() });
 const schemas = {
-  createRun, compute, status, acknowledge, sendPayslips, aiStatus, aiCompute, advance, advanceUpdate, aiAdvanceUpdate,
+  createRun, compute, status, acknowledge, sendPayslips, postMissed, aiPostMissed, aiStatus, aiCompute, advance, advanceUpdate, aiAdvanceUpdate,
   advanceRequest, advanceRequestSign, advanceRequestDecline, advanceRequestNoBody, agreementQuery,
   aiAdvanceRequestApprove, aiAdvanceRequestDecline,
 };
@@ -144,6 +147,7 @@ module.exports = {
   status: mw("status"),
   acknowledge: mw("acknowledge"),
   sendPayslips: mw("sendPayslips"),
+  postMissed: mw("postMissed"),
   advance: mw("advance"),
   advanceUpdate: mw("advanceUpdate"),
   advanceRequest: mw("advanceRequest"),

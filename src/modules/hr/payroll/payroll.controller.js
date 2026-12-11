@@ -79,6 +79,7 @@ module.exports = {
     res.json({ data: await req.tenantDb((c) => service.listConfig(c, { entityId: req.query.entity_id })) })),
   /* The rates that WILL be used and which layer each came from — default, the
      accountant's tax code, or this entity's override (meeting 7, 01:20:56). */
+  rates: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.rates(c)) })),
   effectiveRates: asyncHandler(async (req, res) =>
     res.json({ data: await req.tenantDb((c) => service.effectiveRates(c, { entityId: req.query.entity_id, asOf: req.query.as_of || null })) })),
   saveConfig: asyncHandler(async (req, res) =>
@@ -102,6 +103,9 @@ module.exports = {
     }
     res.json({ data });
   }),
+  /* Post to the Ledger, for a run validated without its entry (PAY-01). */
+  postMissed: asyncHandler(async (req, res) =>
+    res.json({ data: await req.tenantDb((c) => service.postMissed(c, { id: req.params.id, actor: actor(req) })) })),
   /* Send the run's payslips that have not gone yet (a fixed address, a mail
      server that was down). The same job, the same once-each stamp. */
   sendPayslips: asyncHandler(async (req, res) => {

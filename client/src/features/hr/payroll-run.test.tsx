@@ -7,7 +7,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { screen, within, fireEvent, waitFor } from "@testing-library/react";
 import { Route, Routes, useLocation } from "react-router-dom";
-import { apiClientMock, authContextMock, renderScreen } from "@/test/screen-harness";
+import { apiClientMock, apiError, authContextMock, renderScreen } from "@/test/screen-harness";
 import { PayrollRunPage } from "./payroll-run";
 
 vi.mock("@/lib/api-client", async () => apiClientMock());
@@ -97,7 +97,7 @@ const totals = {
   employer_cost: 890438,
 };
 
-const detail = (status: string) => ({
+const detail = (status: string, over: Record<string, unknown> = {}) => ({
   payroll_run_id: RUN,
   entity_id: "ent-1",
   entity_name: "Acme Logistics SA",
@@ -118,6 +118,7 @@ const detail = (status: string) => ({
     checks,
     warnings: [{ code: "NO_CNPS_NUMBER", employee_id: "e-2", employee_name: "Ben Fotso", item_id: "i-2" }],
   },
+  ...over,
 });
 
 /** Where the router is, so the deep link is asserted rather than assumed. */
@@ -126,7 +127,13 @@ function Where() {
   return <output data-testid="where">{loc.pathname + loc.search}</output>;
 }
 
-function renderRun(status: string, path = `/hr/payroll/runs/${RUN}`, seals: unknown[] = []) {
+function renderRun(
+  status: string,
+  path = `/hr/payroll/runs/${RUN}`,
+  seals: unknown[] = [],
+  over: Record<string, unknown> = {},
+  extra: Record<string, unknown> = {},
+) {
   return renderScreen(
     <>
       <Routes>
@@ -137,8 +144,9 @@ function renderRun(status: string, path = `/hr/payroll/runs/${RUN}`, seals: unkn
     {
       path,
       routes: {
-        [`/payroll/${RUN}`]: detail(status),
+        [`/payroll/${RUN}`]: detail(status, over),
         "/my-signature/apply-options": { seals, defaults: {} },
+        ...extra,
       },
     },
   );
@@ -206,5 +214,46 @@ describe("payroll run page", () => {
     expect(await screen.findByText("This run was rejected")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Start November 2026 Again" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Submit for Approval" })).not.toBeInTheDocument();
+  });
+
+  /* PAY-01 / PAY-03 (10/12/2026). The books start on 01/01/2027. */
+  const books = { books_start: "2027-01-01", entry_id: null };
+
+  it("says a month before the books start is paid without posting, and offers nothing to post", async () => {
+    renderRun("DISBURSED", undefined, [], books);
+    expect(await screen.findByText("Before the Books")).toBeInTheDocument();
+    expect(
+      screen.getByText("November 2026 is before your books start on 01/01/2027, so it is not posted. Its amounts belong in the opening balances."),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("Not Posted")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Post to the Ledger" })).not.toBeInTheDocument();
+  });
+
+  it("offers Post to the Ledger on a run validated without its entry, and asks first", async () => {
+    renderRun("DISBURSED", undefined, [], { ...books, period_code: "2027-01" }, { [`/payroll/${RUN}/post`]: { payroll_run_id: RUN } });
+    expect(await screen.findByText("Not Posted")).toBeInTheDocument();
+    expect(screen.getByText("This run was validated without its ledger entry.")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Post to the Ledger" }));
+    const ask = await screen.findByRole("dialog", { name: "Post the January 2027 payroll to the ledger?" });
+    expect(within(ask).getByText(/A run is posted once\./)).toBeInTheDocument();
+    fireEvent.click(within(ask).getByRole("button", { name: "Post to the Ledger" }));
+    expect(await screen.findByText("The payroll is posted to the ledger")).toBeInTheDocument();
+  });
+
+  it("shows why a posting was refused, in the server's words", async () => {
+    const why = "The payroll could not be posted: January 2027 is closed in the books. Ask your accountant to reopen it. The run was not validated and nothing was changed.";
+    renderRun("DISBURSED", undefined, [], { ...books, period_code: "2027-01" }, { [`/payroll/${RUN}/post`]: apiError(422, why, "PAYROLL_NOT_POSTED") });
+    fireEvent.click(await screen.findByRole("button", { name: "Post to the Ledger" }));
+    const ask = await screen.findByRole("dialog", { name: "Post the January 2027 payroll to the ledger?" });
+    fireEvent.click(within(ask).getByRole("button", { name: "Post to the Ledger" }));
+    expect(await screen.findByText("The payroll was not posted")).toBeInTheDocument();
+    expect(screen.getByText(why)).toBeInTheDocument();
+  });
+
+  it("does not promise a posting when validating a month before the books", async () => {
+    renderRun("APPROVED", undefined, [], books);
+    fireEvent.click(await screen.findByRole("button", { name: "Validate and Post" }));
+    const ask = await screen.findByRole("dialog", { name: "Validate the November 2026 payroll?" });
+    expect(within(ask).getByText(/before your books start on 01\/01\/2027/)).toBeInTheDocument();
   });
 });

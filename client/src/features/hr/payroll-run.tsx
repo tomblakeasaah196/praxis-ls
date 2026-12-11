@@ -42,7 +42,8 @@ import { useSigningProof } from "@/components/signing/use-signing-proof";
 import { getApplyOptions } from "@/lib/my-signature-api";
 import { DataList, type Column } from "@/components/data-list";
 import { useResource, errMsg } from "@/lib/use-resource";
-import { num, dateFmt } from "@/lib/format";
+import { ApiError } from "@/lib/api-client";
+import { num, dateFmt, dateDmy } from "@/lib/format";
 import * as api from "@/lib/hr-api";
 import type { SigningProof } from "@/lib/signing-proof";
 import { useCan } from "@/lib/route-access";
@@ -60,6 +61,13 @@ import {
 const STEPS = ["OPEN", "COMPUTED", "SUBMITTED", "APPROVED", "VALIDATED", "DISBURSED"];
 
 const n = (v: unknown) => (v == null || v === "" ? 0 : Number(v));
+
+/** The last day of a "YYYY-MM" month, ISO, as the server dates the entry. */
+function monthEnd(periodCode?: string | null): string {
+  const [y, m] = String(periodCode || "").split("-").map(Number);
+  if (!y || !m) return "";
+  return new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10);
+}
 
 /** A change, signed, in whole francs. */
 function signed(v: number): string {
@@ -604,12 +612,19 @@ export function RunView({
   const run = useResource(() => api.getPayrollRun(runId), [runId]);
   const [busy, setBusy] = React.useState<string | null>(null);
   const [error, setError] = React.useState<string | null>(null);
+  // Why the payroll could not be posted, in the server's plain words (PAY-03).
+  // Kept apart from `error` so it is shown as what it is: the run did not move.
+  const [notPosted, setNotPosted] = React.useState<string | null>(null);
   const [filter, setFilter] = React.useState<string | null>(null);
 
   const d = run.data;
   const items = React.useMemo(() => d?.items || [], [d]);
   const summary = d?.summary;
   const month = periodLabel(d?.period_code);
+  // A month that ends before the books start is paid without a ledger entry,
+  // by decision (PAY-01); any other validated run must have one.
+  const beforeBooks = !!d?.books_start && monthEnd(d?.period_code) < d.books_start;
+  const unposted = !!d && (d.status === "VALIDATED" || d.status === "DISBURSED") && !d.entry_id;
   const openEmployee = params.get("employee");
 
   const open = React.useCallback(
@@ -669,10 +684,14 @@ export function RunView({
       const seals = Array.isArray(opts?.seals) ? opts.seals : null;
       const hasSeal = !!seals && seals.some((x) => x.entity_id === d.entity_id);
       const ok = await confirm({
-        title: tv("Validate and post the {{month}} payroll?", { month }),
+        title: beforeBooks ? tv("Validate the {{month}} payroll?", { month }) : tv("Validate and post the {{month}} payroll?", { month }),
         body: (
           <div className="space-y-2">
-            <p>{tv("This posts the payroll journal for {{amount}} to the ledger.", { amount: francs(summary?.totals.employer_cost) })}</p>
+            <p>
+              {beforeBooks
+                ? tv("{{month}} is before your books start on {{date}}, so it is not posted. Its amounts belong in the opening balances.", { month, date: dateDmy(d.books_start) })
+                : tv("This posts the payroll journal for {{amount}} to the ledger.", { amount: francs(summary?.totals.employer_cost) })}
+            </p>
             <p>{tr("It also settles this month's deduction instalments. Neither can be undone from this page.")}</p>
             <p>{tr("Every payslip is sealed in your name.")}</p>
             {seals && !hasSeal && (
@@ -706,6 +725,7 @@ export function RunView({
     }
     setBusy(a.key);
     setError(null);
+    setNotPosted(null);
     try {
       if (a.kind === "compute") {
         const out = await api.computePayroll(runId);
@@ -727,7 +747,33 @@ export function RunView({
       run.reload();
       onChanged?.();
     } catch (e) {
-      setError(errMsg(e));
+      if (e instanceof ApiError && e.code === "PAYROLL_NOT_POSTED") setNotPosted(errMsg(e));
+      else setError(errMsg(e));
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  /** Post the entry of a run validated without one (PAY-01). Once only. */
+  async function postToLedger() {
+    if (!d) return;
+    const ok = await confirm({
+      title: tv("Post the {{month}} payroll to the ledger?", { month }),
+      body: tv("This posts the payroll journal for {{amount}}. A run is posted once.", { amount: francs(summary?.totals.employer_cost) }),
+      confirmLabel: tr("Post to the Ledger"),
+      cancelLabel: tr("Not Yet"),
+    });
+    if (!ok) return;
+    setBusy("post");
+    setError(null);
+    setNotPosted(null);
+    try {
+      await api.postPayrollToLedger(runId);
+      toast.success(tr("The payroll is posted to the ledger"));
+      run.reload();
+      onChanged?.();
+    } catch (e) {
+      setNotPosted(errMsg(e));
     } finally {
       setBusy(null);
     }
@@ -853,7 +899,8 @@ export function RunView({
             <Heading className="text-xl font-semibold">{tv("{{month}} Payroll", { month })}</Heading>
             <Pill tone={RUN_STATUS_TONE[d.status] || "mute"}>{tr(RUN_STATUS_LABEL[d.status] || d.status)}</Pill>
             {d.entry_id && <Pill tone="ok">{tr("Posted to the Ledger")}</Pill>}
-            {d.status === "VALIDATED" && !d.entry_id && <Pill tone="warn">{tr("Not Posted")}</Pill>}
+            {unposted && !beforeBooks && <Pill tone="warn">{tr("Not Posted")}</Pill>}
+            {unposted && beforeBooks && <Pill tone="mute">{tr("Before the Books")}</Pill>}
           </div>
           {d.entity_name && <p className="text-sm text-muted-foreground">{d.entity_name}</p>}
           {d.status !== "REJECTED" && <StepBar steps={STEPS.map((k) => ({ key: k, label: tr(RUN_STATUS_LABEL[k]) }))} current={d.status} />}
@@ -906,6 +953,30 @@ export function RunView({
             {can("create") && d.entity_id && (
               <Button size="sm" loading={busy === "restart"} onClick={() => void restart()}>
                 {tv("Start {{month}} Again", { month })}
+              </Button>
+            )}
+          </div>
+        </Callout>
+      )}
+      {notPosted && (
+        <Callout tone="bad" title={tr("The payroll was not posted")}>
+          <span>{notPosted}</span>
+        </Callout>
+      )}
+      {unposted && beforeBooks && (
+        <Callout tone="info" title={tr("Not posted to the ledger")}>
+          <span>
+            {tv("{{month}} is before your books start on {{date}}, so it is not posted. Its amounts belong in the opening balances.", { month, date: dateDmy(d.books_start) })}
+          </span>
+        </Callout>
+      )}
+      {unposted && !beforeBooks && (
+        <Callout tone="warn" title={tr("Not posted to the ledger")}>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <span>{tr("This run was validated without its ledger entry.")}</span>
+            {can("approve") && (
+              <Button size="sm" loading={busy === "post"} disabled={!!busy} onClick={() => void postToLedger()}>
+                {tr("Post to the Ledger")}
               </Button>
             )}
           </div>
