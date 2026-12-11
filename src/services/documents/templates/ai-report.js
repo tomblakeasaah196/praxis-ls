@@ -585,7 +585,7 @@ function dataImage(url) {
 /** The TEST watermark as a picture: Word has no text watermark the docx package can write. */
 async function watermarkPng(text, accent) {
   const sharp = require("sharp");
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1200"><text x="600" y="640" font-family="Arial, sans-serif" font-size="300" font-weight="800" fill="#${accent}" fill-opacity="0.05" text-anchor="middle" transform="rotate(-35 600 600)" letter-spacing="30">${k.esc(text)}</text></svg>`;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1200"><text x="600" y="640" font-family="sans-serif" font-size="300" font-weight="800" fill="#${accent}" fill-opacity="0.05" text-anchor="middle" transform="rotate(-35 600 600)" letter-spacing="30">${k.esc(text)}</text></svg>`;
   return sharp(Buffer.from(svg)).png().toBuffer();
 }
 
