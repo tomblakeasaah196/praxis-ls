@@ -29,6 +29,15 @@ async function getPeriodForDate(client, { entityId, date }) {
   return rows[0] || null;
 }
 
+/** The first day of an entity's books: the start of its earliest period, ISO. */
+async function booksStart(client, entityId) {
+  const { rows } = await client.query(
+    "SELECT to_char(MIN(starts_on), 'YYYY-MM-DD') AS d FROM accounting_period WHERE entity_id = $1",
+    [entityId],
+  );
+  return (rows[0] && rows[0].d) || null;
+}
+
 async function lockSequence(client, journalId, periodId) {
   await client.query("SELECT pg_advisory_xact_lock(hashtext($1))", [journalId + ":" + periodId]);
 }
@@ -122,6 +131,6 @@ async function earliestOpenPeriod(client, { entityId, onOrAfter }) {
 }
 
 module.exports = {
-  getJournal, getPeriodForDate, earliestOpenPeriod, lockSequence, nextEntryNo,
+  getJournal, getPeriodForDate, earliestOpenPeriod, booksStart, lockSequence, nextEntryNo,
   insertEntry, insertLine, setStatus, getEntry, listLines, listEntries,
 };

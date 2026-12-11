@@ -95,6 +95,9 @@ router.post("/:id/compute", requirePermission(M, "edit"), validator.compute, con
 const TRANSITION_ACTION = transitionActions.payrollStatus;
 
 router.post("/:id/status", validator.status, requireTransitionPermission(M, TRANSITION_ACTION, { field: "status" }), controller.setStatus);
+// Post the entry of a run validated without one (PAY-01): the same grant as
+// validating, which is what posts it the first time. Once only (the service).
+router.post("/:id/post", requirePermission(M, "approve"), validator.postMissed, controller.postMissed);
 // Email the payslips that have not gone yet: the same grant as marking the run
 // Paid, which is what sends them the first time.
 router.post("/:id/payslips/send", requirePermission(M, "approve"), validator.sendPayslips, controller.sendPayslips);

@@ -126,6 +126,8 @@ Mnemonics that always hold in SYSCOHADA:
 
 **Journals (journaux).** Entries are grouped into day-books before centralisation: typically **Achats** (purchases), **Ventes** (sales), **Banque/Caisse** (treasury), **Paie** (payroll), **OD** (opérations diverses / miscellaneous). SmartLS's **MOD-55 Journal Entries** should let entries be tagged to a journal; the **grand livre** and **balance** are derived (see §13).
 
+> **As built (PAY-02, 10/12/2026).** Every company gets the day-books **VT** Ventes, **AC** Achats, **BQ** Banque, **CA** Caisse, **PAIE** Paie, **OD** Opérations diverses and **AN** À nouveaux (opening balances), and one accounting period per calendar month, from the year its books start (2027 for every tenant on that date). Migration `15260` and its trigger create them; the `ledger-year` job opens the next year from 1 December. Payroll posts to **PAIE**. A document dated before the books start is part of the opening balances and is not posted.
+
 ---
 
 ## 4. Architecture: Chart of Accounts vs Financial Dictionary vs Posting Rules — the merge decision

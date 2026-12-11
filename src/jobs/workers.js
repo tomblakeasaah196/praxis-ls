@@ -180,6 +180,9 @@ const PROCESSORS = [
   // harmless thanks to the unique index, but they would fight over it rather
   // than share the work.
   { name: "leave-accrual", concurrency: 1, handler: require("./handlers/leave-accrual") },
+  // Opens next year's accounting months from 1 December (PAY-02).
+  { name: "ledger-year", concurrency: 1, handler: require("./handlers/ledger-year") },
+  { name: "ledger-year-scheduler", concurrency: 1, handler: require("./handlers/ledger-year-scheduler") },
   { name: "leave-accrual-scheduler", concurrency: 1, handler: require("./handlers/leave-accrual-scheduler") },
   // Nightly attendance reconciliation (MOD-14, 0697). concurrency 1: two passes
   // over one tenant's day would upsert the same (employee, date) rows against
@@ -775,6 +778,20 @@ async function scheduleRecurring() {
       removeOnFail: 50,
     });
     logger.info({ pattern: leaveCron, tz: config.FX_SYNC_TZ || "UTC" }, "leave accrual scheduler registered");
+  }
+
+  // Next year's accounting months (PAY-02). Daily, idempotent; it only adds a
+  // year from 1 December, so the other 334 days it changes nothing.
+  const ledgerCron = config.LEDGER_YEAR_CRON;
+  if (!ledgerCron) {
+    logger.info("ledger year scheduler disabled (LEDGER_YEAR_CRON empty)");
+  } else {
+    await enqueue("ledger-year-scheduler", "tick", {}, {
+      repeat: { pattern: ledgerCron, tz: config.FX_SYNC_TZ || "UTC" },
+      removeOnComplete: true,
+      removeOnFail: 50,
+    });
+    logger.info({ pattern: ledgerCron, tz: config.FX_SYNC_TZ || "UTC" }, "ledger year scheduler registered");
   }
 
   // Nightly attendance reconciliation (MOD-14, 0697). 03:00 local, i.e. after

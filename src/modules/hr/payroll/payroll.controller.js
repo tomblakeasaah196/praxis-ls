@@ -102,6 +102,9 @@ module.exports = {
     }
     res.json({ data });
   }),
+  /* Post to the Ledger, for a run validated without its entry (PAY-01). */
+  postMissed: asyncHandler(async (req, res) =>
+    res.json({ data: await req.tenantDb((c) => service.postMissed(c, { id: req.params.id, actor: actor(req) })) })),
   /* Send the run's payslips that have not gone yet (a fixed address, a mail
      server that was down). The same job, the same once-each stamp. */
   sendPayslips: asyncHandler(async (req, res) => {
