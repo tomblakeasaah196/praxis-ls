@@ -259,3 +259,130 @@ describe("exporting a canvas as a report", () => {
     expect(out).toMatchObject({ format: "docx", title: "Memo" });
   });
 });
+
+// The lead's review of #854: the report printed the false total right under the
+// table that disproved it, and named one file "Draft" in the table and by a
+// reference in the prose. The records decide both.
+describe("the prose never contradicts the records", () => {
+  const FILES = {
+    title: "Operations files",
+    columns: [
+      { key: "reference", label: "Reference", type: "text" },
+      { key: "title", label: "Title", type: "text" },
+      { key: "milestones_total", label: "Milestones", type: "number" },
+      { key: "milestones_overdue", label: "Overdue milestones", type: "number" },
+      { key: "file_id", label: "File", type: "text" },
+    ],
+    rows: [
+      { reference: "SLA4B7C2D9E3F5HT", title: "Generators to Garoua", milestones_total: 14, milestones_overdue: 11, file_id: "d69be65d-0000-4000-8000-000000000001" },
+      { reference: "SLG8H2J6K3M7N4SM", title: "Pipes &amp; Fittings", milestones_total: 1, milestones_overdue: 1, file_id: "d69be65d-0000-4000-8000-000000000002" },
+      { reference: null, title: "Paint", milestones_total: 1, milestones_overdue: 1, file_id: "d69be65d-0000-4000-8000-000000000003" },
+    ],
+    total: 3,
+  };
+  const prose = (layout) => layout.parts.filter((p) => p.role === "para" || p.role === "list")
+    .flatMap((p) => (p.role === "list" ? p.items : [p])).map(text);
+
+  it("drops '13 of the 14' (three files' overdue against one file's milestones) and says a sentence went", () => {
+    const layout = report.reportLayout({ ...base, tables: [FILES], markdown: "# Files\nThree files are open. None has a costing yet, and 13 of the 14 milestones on the three files are overdue.\n- The Generators file has 1 of 14 milestones done." });
+    const all = prose(layout).join("\n");
+    expect(all).not.toMatch(/13 of the 14/);
+    expect(all).toContain("Three files are open.");
+    expect(all).toContain("1 of 14 milestones done"); // one file's own figures: true, kept
+    expect(all).toContain("A sentence whose figures did not match the records was left out of this report.");
+  });
+
+  it("drops the same claim in French ('13 des 14 jalons'), with the note in French", () => {
+    const layout = report.reportLayout({ ...base, tables: [FILES], markdown: "# Dossiers\nTrois dossiers sont ouverts. Aucun n'a de coût, et 13 des 14 jalons sont en retard.\n- Le dossier Generators a 11 jalons en retard sur 14." });
+    const all = prose(layout).join("\n");
+    expect(layout.lang).toBe("fr");
+    expect(all).not.toMatch(/13 des 14/);
+    expect(all).toContain("11 jalons en retard sur 14");
+    expect(all).toContain("Une phrase dont les chiffres ne correspondaient pas aux données a été retirée de ce rapport.");
+  });
+
+  it("keeps a total set against a total ('13 of the 16 milestones')", () => {
+    const layout = report.reportLayout({ ...base, tables: [FILES], markdown: "# Files\n13 of the 16 milestones on the three files are overdue." });
+    expect(prose(layout).join("\n")).toContain("13 of the 16 milestones");
+    expect(prose(layout).join("\n")).not.toMatch(/left out/);
+  });
+
+  it("judges nothing when not every row was read", () => {
+    const layout = report.reportLayout({ ...base, tables: [{ ...FILES, truncated: true, total: 40 }], markdown: "# Files\n13 of the 14 milestones are overdue." });
+    expect(prose(layout).join("\n")).toContain("13 of the 14");
+  });
+
+  it("a file with no number is 'Draft' in the prose too, never a reference the table does not hold", () => {
+    const layout = report.reportLayout({ ...base, tables: [FILES], markdown: "# Files\n- SLK5P8Q3R6S2T9SM (Paint), 10 packages.\n- Paint (SLK5P8Q3R6S2T9SM) again." });
+    const list = prose(layout);
+    expect(list[0]).toBe("Draft (Paint), 10 packages.");
+    expect(list[1]).toBe("Paint (Draft) again.");
+    const row = layout.parts.find((p) => p.role === "table").rows[2];
+    expect(row[0]).toBe("Draft");
+  });
+
+  it("a file the table numbers carries the table's number in the prose, and an id becomes that number", () => {
+    const numbered = { ...FILES, rows: FILES.rows.map((r) => (r.title === "Paint" ? { ...r, reference: "SLK5P8Q3R6S2T9SM" } : r)) };
+    const layout = report.reportLayout({ ...base, tables: [numbered], markdown: "# Files\n- SLWRONGWRONG12SM (Paint) is late.\n- d69be65d-0000-4000-8000-000000000002 (Pipes & Fittings) is fine." });
+    const list = prose(layout);
+    expect(list[0]).toBe("SL-K5P8Q3R6S2T9-SM (Paint) is late.");
+    expect(list[1]).toBe("SL-G8H2J6K3M7N4-SM (Pipes & Fittings) is fine.");
+    expect(layout.parts.find((p) => p.role === "table").rows[2][0]).toBe("SL-K5P8Q3R6S2T9-SM");
+  });
+
+  it("an operations file past draft is never called 'Draft', even when its number was not read", () => {
+    const unread = { ...FILES, columns: [...FILES.columns, { key: "status", label: "Status", type: "text" }],
+      rows: FILES.rows.map((r) => ({ ...r, status: r.title === "Paint" ? "IN_PROGRESS" : "OPEN" })) };
+    const layout = report.reportLayout({ ...base, tables: [unread], markdown: "# Files\n- SLK5P8Q3R6S2T9SM (Paint) is late." });
+    expect(layout.parts.find((p) => p.role === "table").rows[2][0]).toBe("");
+    expect(prose(layout)[0]).toBe("SL-K5P8Q3R6S2T9-SM (Paint) is late.");
+    const draft = { ...unread, rows: unread.rows.map((r) => (r.title === "Paint" ? { ...r, status: "DRAFT" } : r)) };
+    expect(report.reportLayout({ ...base, tables: [draft], markdown: "x" }).parts.find((p) => p.role === "table").rows[2][0]).toBe("Draft");
+  });
+
+  it("an id no record owns is removed, not called a draft", () => {
+    expect(report._internal.tidy("Ask about d69be65d-0000-4000-8000-00000000ffff (Paint) today.", "en")).toBe("Ask about (Paint) today.");
+  });
+});
+
+describe("the letterhead and the footer", () => {
+  const entity = { legal_name: "Example Logistics Ltd", address_lines: ["1 Example Street", "Douala"] };
+  const PNG = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
+  const named = (lh) => lh.header.filter((b) => b.visible && b.lines.some((l) => /Example Logistics/i.test(l.text || "")));
+
+  it("the tenant's logo sits in the logo's place, and the company is named once", () => {
+    const lh = report._internal.letterhead(entity, { ...kit.defaults(), logo: { url: PNG } }, "en");
+    expect(lh.header.find((b) => b.id === "logo").kind).toBe("image");
+    expect(named(lh).map((b) => b.id)).toEqual(["company_name"]);
+  });
+
+  it("a WebP logo from Appearance reaches the Word letterhead, as PNG", async () => {
+    const webp = await require("sharp")({ create: { width: 40, height: 20, channels: 3, background: "#F5821F" } }).webp().toBuffer();
+    const out = await report.toDocx(report.reportLayout({ ...base, markdown: "Text." }), { ...kit.defaults(), logo: { url: `data:image/webp;base64,${webp.toString("base64")}` } }, entity);
+    const zip = await JSZip.loadAsync(out);
+    const media = Object.keys(zip.files).filter((f) => f.startsWith("word/media/") && !zip.files[f].dir);
+    const plain = await JSZip.loadAsync(await report.toDocx(report.reportLayout({ ...base, markdown: "Text." }), kit.defaults(), entity));
+    const plainMedia = Object.keys(plain.files).filter((f) => f.startsWith("word/media/") && !plain.files[f].dir);
+    expect(media.length).toBe(plainMedia.length + 1); // the logo, on top of whatever else (the TEST mark) the page carries
+    const pngs = await Promise.all(media.map(async (f) => (await zip.file(f).async("nodebuffer")).subarray(1, 4).toString()));
+    expect(pngs.every((x) => x === "PNG")).toBe(true); // the WebP went in as PNG
+    const headers = Object.keys(zip.files).filter((f) => /^word\/header\d*\.xml$/.test(f));
+    const xml = (await Promise.all(headers.map((f) => zip.file(f).async("string")))).join("");
+    expect(xml).toMatch(/<pic:pic/); // the letterhead, in the page header, carries the logo
+    expect(xml).not.toMatch(/Example Logistics Ltd[\s\S]*Example Logistics Ltd/); // and names the company once
+  });
+
+  it("a company with no logo is named once, by the wordmark", () => {
+    const lh = report._internal.letterhead(entity, kit.defaults(), "en");
+    expect(named(lh).map((b) => b.id)).toEqual(["logo"]);
+    const html = report.toHtml(report.reportLayout({ ...base, preparedFor: "", markdown: "# Files\nText." }), kit.defaults(), entity);
+    expect(html.match(/Example Logistics Ltd/gi)).toHaveLength(1); // the "Prepared for" line is the block's, not the letterhead's
+  });
+
+  it("the PDF footer prints in the body's own face, not the system sans", () => {
+    const foot = report._internal.pageFooter(report.reportLayout({ ...base, markdown: "Text." }), kit.defaults());
+    expect(foot).toMatch(/@font-face\{font-family:'Noto Sans'/);
+    expect(foot).toMatch(/font-family:'Noto Sans', sans-serif/);
+    expect(foot).not.toMatch(/JetBrains/);
+  });
+});

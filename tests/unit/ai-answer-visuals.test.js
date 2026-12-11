@@ -258,3 +258,41 @@ describe("a status reads as the screens print it", () => {
     expect(v.toJSON().charts[0].points.map((p) => p.x)).toEqual(["Approved", "Draft"]);
   });
 });
+
+// AI-06: told only "do not repeat the rows", the model added them up itself and
+// wrote "13 of the 14 milestones are overdue": 11 + 1 + 1 overdue on three
+// files, set against the 14 milestones of ONE of them. The totals now come back
+// with the table, computed over every row, with the rule to cite only them.
+describe("a table hands the model its totals, so it never adds rows itself", () => {
+  const files = [
+    { file_id: "00000000-0000-4000-8000-000000000001", reference: "SL-A4B7C2D9E3F5-HT", title: "Generators to Garoua", weight_kg: "17316", milestones_total: 14, milestones_overdue: 11 },
+    { file_id: "00000000-0000-4000-8000-000000000002", reference: "SL-G8H2J6K3M7N4-SM", title: "Pipes & Fittings", weight_kg: "254866", milestones_total: 1, milestones_overdue: 1 },
+    { file_id: "00000000-0000-4000-8000-000000000003", reference: "SL-K5P8Q3R6S2T9-SM", title: "Paint", weight_kg: "9900", milestones_total: 1, milestones_overdue: 1 },
+  ];
+
+  test("13 overdue of 16 milestones across three files, never 13 of one file's 14", async () => {
+    const data = new D.TurnData({ hiddenKeys: [] });
+    data.ingest({ source: "list_operations_files", label: "Operations files", payload: {}, data: files });
+    const visuals = new V.AnswerVisuals({ data });
+    const res = JSON.parse(await visuals.run(call("show_table", { title: "Operations files", dataset: "d1", columns: ["reference", "title", "weight_kg", "milestones_total", "milestones_overdue"], filters: [], sort_by: "", order: "default" }), { canOpen: open }));
+    expect(res.rows).toBe(3);
+    expect(res.totals.count).toBe(3);
+    expect(res.totals.sums).toEqual({ "Weight Kg": 282082, "Milestones Total": 16, "Milestones Overdue": 13 });
+    expect(res.note).toMatch(/Never add rows up yourself, and never set one row's value against a total of several/);
+  });
+
+  test("a read that was cut short gives no totals, and says not to total it", async () => {
+    const data = new D.TurnData({ hiddenKeys: [] });
+    data.ingest({ source: "list_operations_files", label: "Operations files", payload: {}, data: files, complete: false });
+    const visuals = new V.AnswerVisuals({ data });
+    const res = JSON.parse(await visuals.run(call("show_table", { title: "Files", dataset: "d1", columns: ["title", "milestones_overdue"], filters: [], sort_by: "", order: "default" }), { canOpen: open }));
+    expect(res.totals).toBeUndefined();
+    expect(res.note).toMatch(/do not total or count these rows/);
+  });
+
+  test("the prompt forbids the model's own sums", () => {
+    const orch = require("../../src/services/ai/orchestrator.service");
+    const p = orch.buildSystemPrompt({ user: { display_name: "Ada" }, mode: "ask", hits: [] });
+    expect(p.full).toMatch(/Never add up rows yourself, and never\s+set one record's value against a total of several/);
+  });
+});

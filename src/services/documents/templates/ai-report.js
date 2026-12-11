@@ -44,6 +44,7 @@
  */
 
 const k = require("./kit");
+const { fontFaceCss } = require("../../pdf.fonts");
 const { classifyReference, displayOperationReference } = require("../operation-reference");
 
 /* ── Words ──────────────────────────────────────────────────────────────── */
@@ -63,6 +64,7 @@ const WORDS = {
     of: "of",
     figuresFrom: "Figures read from Praxis on",
     draft: "Draft",
+    dropped: "A sentence whose figures did not match the records was left out of this report.",
     total: "Total",
     yes: "Yes",
     no: "No",
@@ -82,6 +84,7 @@ const WORDS = {
     of: "sur",
     figuresFrom: "Chiffres lus dans Praxis le",
     draft: "Brouillon",
+    dropped: "Une phrase dont les chiffres ne correspondaient pas aux données a été retirée de ce rapport.",
     total: "Total",
     yes: "Oui",
     no: "Non",
@@ -172,7 +175,9 @@ function quotes(s, lang) {
 /** Everything a sentence goes through before it is printed. */
 function tidy(text, lang) {
   let s = decodeEntities(text);
-  s = s.replace(UUID, WORDS[lang].draft);
+  // An id the records did not resolve (reconcile() names the ones they do) is
+  // removed: it is not a draft, it is just not a word a person can use.
+  s = s.replace(UUID, "").replace(/\(\s*\)/g, "").replace(/ {2,}/g, " ").replace(/ ([,.;:])/g, "$1");
   s = s.replace(STORED_REF, humanRef);
   s = dayFirstDates(s);
   s = regroup(s, lang);
@@ -323,7 +328,9 @@ function titleOf(parts, lang, hint) {
 /* ── Records from the stored answer ─────────────────────────────────────── */
 
 const REF_COLUMN = /(^|_)(ref|reference|number|no|code)$/;
-const NOT_SUMMED = /(^|_)(id|year|month|rate|pct|percent|percentage|ratio|score|age|days?|number|no|ref|reference|code|lat|lng|latitude|longitude)$/;
+// One rule with the totals the model is given (answer-visuals), so the report's
+// Total row and the model's figures can never disagree about what is summed.
+const { NOT_SUMMED } = require("../../ai/answer-visuals");
 const TITLE_COLUMN = /(^|_)(title|name|label|subject|description)$/;
 
 /** One cell of a stored table, as the report prints it. */
@@ -332,7 +339,10 @@ function cellText(value, column, row, columns, lang) {
   if (value === null || value === undefined || value === "") {
     // A record with no number yet is a draft: say so, never print its id.
     // When its title is in another column of the row, "Draft" alone names it.
-    if (REF_COLUMN.test(column.key)) {
+    // An operations file is numbered the moment it leaves draft, so a row whose
+    // status says otherwise is NOT a draft: its number was not read, and the
+    // cell stays empty rather than say something false.
+    if (REF_COLUMN.test(column.key) && isDraftRow(row)) {
       const shown = columns.some((c) => TITLE_COLUMN.test(c.key));
       const t = !shown && Object.keys(row).map((key) => (TITLE_COLUMN.test(key) ? row[key] : null)).find(Boolean);
       return t ? `${w.draft} · ${tidy(String(t), lang)}` : w.draft;
@@ -343,6 +353,13 @@ function cellText(value, column, row, columns, lang) {
   if (typeof value === "number") return formatNumber(value, lang);
   if (["number", "money", "integer", "decimal"].includes(column.type) && /^-?\d+(\.\d+)?$/.test(String(value))) return formatNumber(Number(value), lang);
   return tidy(String(value), lang);
+}
+
+const STATUS_KEY = /(^|_)status$/;
+/** No status column, or a status that says draft. */
+function isDraftRow(row) {
+  const key = Object.keys(row || {}).find((x) => STATUS_KEY.test(x));
+  return !key || !row[key] || /draft|brouillon/i.test(String(row[key]));
 }
 
 const numeric = (v) => (typeof v === "number" ? v : typeof v === "string" && /^-?\d+(\.\d+)?$/.test(v.trim()) ? Number(v) : null);
@@ -404,6 +421,137 @@ function kpis(figures, tables, lang) {
   return out.slice(0, 4).filter((x) => x.label && x.value);
 }
 
+/* ── The prose against the records ──────────────────────────────────────── */
+
+const compact = (v) => String(v || "").replace(/[^0-9A-Za-z]/g, "").toUpperCase();
+const PROSE_REF = /\b[A-Z0-9]{2}-?[0-9A-Z]{12}-?[A-Z0-9]{2}\b/g;
+
+/** Each stored row's reference, title and ids, read from the raw replayed tables. */
+function recordsOf(tables) {
+  const out = [];
+  for (const t of tables || []) {
+    const rows = t.rows || [];
+    const cols = t.columns || [];
+    const ref = cols.find((c) => REF_COLUMN.test(c.key) && !isIdColumn(c, rows));
+    const title = cols.find((c) => TITLE_COLUMN.test(c.key));
+    const ids = cols.filter((c) => isIdColumn(c, rows));
+    for (const r of rows) {
+      out.push({
+        ref: ref && r[ref.key] ? String(r[ref.key]) : null,
+        draft: !(ref && r[ref.key]) && isDraftRow(r),
+        hasRefColumn: Boolean(ref),
+        title: title && r[title.key] ? decodeEntities(String(r[title.key])).trim() : null,
+        ids: ids.map((c) => String(r[c.key] || "").toLowerCase()).filter(Boolean),
+      });
+    }
+  }
+  return out;
+}
+
+/**
+ * The prose names records the way the table does (AI-06, the lead's review).
+ * The table said "Draft" for a file whose prose carried a reference: one of the
+ * two was wrong, and a report must not print both. The RECORDS decide:
+ *   - an id in the prose is that row's reference, or the draft word when the
+ *     row has no number; an id no row owns is dropped later by tidy();
+ *   - a reference written next to a record's title ("REF (Title)" or
+ *     "Title (REF)") is replaced by that row's own reference, or the draft word.
+ * Prose about a record the tables do not hold is left as written.
+ */
+function reconcile(markdown, records, lang) {
+  if (!records.length) return markdown;
+  const w = WORDS[lang];
+  // The row's number, or the draft word for a real draft. A numbered record
+  // whose number the table did not read decides nothing (null): the prose's
+  // reference is left as written rather than overwritten with a guess.
+  const shown = (r) => (r.ref ? humanRef(compact(r.ref)) : r.draft ? w.draft : null);
+  let s = String(markdown || "").replace(UUID, (id) => {
+    const r = records.find((x) => x.ids.includes(id.toLowerCase()));
+    return (r && shown(r)) || id;
+  });
+  const byTitle = new Map();
+  for (const r of records) {
+    if (!r.title || !r.hasRefColumn) continue;
+    const key = r.title.toLowerCase();
+    byTitle.set(key, byTitle.has(key) ? null : r); // an ambiguous title decides nothing
+  }
+  const find = (title) => byTitle.get(decodeEntities(title).trim().toLowerCase()) || null;
+  s = s.replace(new RegExp(`${PROSE_REF.source}(\\s*\\(([^()\\n]{1,80})\\))`, "g"), (all, tail, title) => {
+    const r = find(title);
+    return r && shown(r) ? `${shown(r)}${tail}` : all;
+  });
+  s = s.replace(new RegExp(`([^()\\n]{1,80}?)(\\s*\\()${PROSE_REF.source}(\\))`, "g"), (all, title, open, close) => {
+    // The words before "(REF)" END with the record's title: "- Paint", "the
+    // Paint", "client X, Paint". The longest title that ends them wins.
+    const before = decodeEntities(title).trim().toLowerCase();
+    let r = null;
+    let best = 0;
+    for (const [key, rec] of byTitle) {
+      if (!rec || key.length <= best) continue;
+      if (before === key || before.endsWith(` ${key}`)) { r = rec; best = key.length; }
+    }
+    return r && shown(r) ? `${title}${open}${shown(r)}${close}` : all;
+  });
+  return s;
+}
+
+/** A number as written in prose ("13", "282 082", "1,250,000"), or null. */
+function proseNumber(text) {
+  const digits = String(text).replace(/[\s\u00a0\u202f,.]/g, "");
+  return /^\d+$/.test(digits) ? Number(digits) : null;
+}
+
+/**
+ * Sentences whose figures contradict the records, dropped (AI-06, the lead's
+ * review): "13 of the 14 milestones are overdue" printed right under a table
+ * whose overdue column summed to 13 over three files and whose 14 belonged to
+ * ONE file. The pattern is a total of several rows set against a figure that
+ * is not a total ("N of [the] M", "N out of M", "N des M", "N sur [les] M"): N is a column
+ * sum no single row carries, and M is no sum, count or headline figure.
+ *
+ * Only judged when every row was read: a partial read proves nothing. A
+ * per-record claim ("1 of 14 milestones done") is never touched, since 1 is a
+ * row's own value. Returns the markdown and how many sentences went.
+ */
+function dropContradictions(markdown, tables, figures) {
+  const complete = (tables || []).filter((t) => !t.truncated && (t.total === undefined || t.total === (t.rows || []).length) && (t.rows || []).length > 1);
+  if (!complete.length) return { markdown, dropped: 0 };
+  const totals = new Set();
+  const rowValues = new Set();
+  for (const f of figures || []) { const n = numeric(f.value); if (n !== null) totals.add(n); }
+  for (const t of complete) {
+    const rows = t.rows;
+    totals.add(rows.length);
+    if (Number.isFinite(t.total)) totals.add(t.total);
+    for (const c of t.columns || []) {
+      const values = rows.map((r) => numeric(r[c.key]));
+      for (const v of values) if (v !== null) rowValues.add(v);
+      if (NOT_SUMMED.test(c.key) || isIdColumn(c, rows) || values.every((v) => v === null)) continue;
+      totals.add(Math.round(values.reduce((a, v) => a + (v || 0), 0) * 1e6) / 1e6);
+    }
+  }
+  const CLAIM = /(\d[\d\s\u00a0\u202f,.]*\d|\d)\s+(?:of|out of|sur|des|parmi)\s+(?:the\s+|les\s+)?(\d[\d\s\u00a0\u202f,.]*\d|\d)\b/gi;
+  const wrong = (sentence) => {
+    for (const m of sentence.matchAll(CLAIM)) {
+      const n = proseNumber(m[1]);
+      const of = proseNumber(m[2]);
+      if (n === null || of === null) continue;
+      if (totals.has(n) && !rowValues.has(n) && !totals.has(of)) return true;
+    }
+    return false;
+  };
+  let dropped = 0;
+  const lines = String(markdown || "").split("\n").map((line) => {
+    const lead = (line.match(/^\s*(?:[-*+]\s+|\d+[.)]\s+|#{1,6}\s+|>\s*)?/) || [""])[0];
+    const sentences = line.slice(lead.length).split(/(?<=[.!?])\s+/);
+    const kept = sentences.filter((x) => { const bad = wrong(x); if (bad) dropped += 1; return !bad; });
+    if (kept.length === sentences.length) return line;
+    const rest = kept.join(" ").trim();
+    return rest ? lead + rest.replace(/^\p{Ll}/u, (c) => c.toUpperCase()) : null;
+  }).filter((line) => line !== null);
+  return { markdown: lines.join("\n"), dropped };
+}
+
 /* ── The layout ─────────────────────────────────────────────────────────── */
 
 /** dd/mm/yyyy in the company's time zone. */
@@ -438,7 +586,11 @@ function reportLayout(input = {}) {
   const when = input.generatedAt instanceof Date ? input.generatedAt : new Date();
   const today = dayOf(when, input.timezone);
 
-  const body = parse(input.markdown, lang);
+  // The prose is checked against the records before it is laid out: names as
+  // the table names them, and no sentence whose figures the table disproves.
+  const checked = dropContradictions(reconcile(input.markdown, recordsOf(input.tables), lang), input.tables, input.figures);
+  const body = parse(checked.markdown, lang);
+  if (checked.dropped) body.push({ role: "para", spans: [{ text: w.dropped, italic: true }] });
   const { title, parts } = titleOf(body, lang, input.title);
   const tables = (input.tables || []).map((t) => recordTable(t, lang)).filter((t) => t.rows.length);
 
@@ -509,11 +661,33 @@ function partHtml(p) {
   }
 }
 
-/** Chromium's per-page footer: confidentiality, provenance, page X of Y. */
+/**
+ * The @font-face rules of the body's family, for the footer. Chromium draws the
+ * page footer in a context of its own that sees none of the page's fonts, so
+ * without them the footer fell back to the system sans and printed in a
+ * different face from the body above it (the lead's review of #854).
+ */
+function bodyFaces(cfg) {
+  const c = { ...k.defaults(), ...cfg };
+  const families = [cfg.fontBody, ...String(c.font || "").split(",")]
+    .map((x) => String(x || "").replace(/['"]/g, "").trim())
+    .filter((x) => x && !/^(sans-serif|serif|monospace|system-ui)$/i.test(x));
+  const blocks = fontFaceCss().split("@font-face{").slice(1).map((b) => `@font-face{${b.slice(0, b.indexOf("}") + 1)}`);
+  for (const family of families) {
+    const own = blocks.filter((b) => b.includes(`font-family:'${family}'`) && b.includes("font-style:normal"));
+    if (own.length) return { family, css: own.join("") };
+  }
+  return { family: null, css: "" };
+}
+
+/** Chromium's per-page footer: confidentiality, provenance, page X of Y, in the body's face. */
 function pageFooter(layout, cfg) {
   const c = { ...k.defaults(), ...cfg };
   const f = layout.foot;
-  return `<div style="width:100%;font-size:${SCALE.foot}pt;color:${c.muted};padding:0 ${c.margin_mm}mm;display:flex;justify-content:space-between;font-family:sans-serif;">`
+  const faces = bodyFaces(cfg);
+  const family = faces.family ? `'${faces.family}', sans-serif` : "sans-serif";
+  return (faces.css ? `<style>${faces.css}</style>` : "")
+    + `<div style="width:100%;font-size:${SCALE.foot}pt;color:${c.muted};padding:0 ${c.margin_mm}mm;display:flex;justify-content:space-between;font-family:${family};">`
     + `<span>${k.esc(f.left)}</span><span>${k.esc(f.middle)}</span>`
     + `<span>${k.esc(f.page)} <span class="pageNumber"></span> ${k.esc(f.of)} <span class="totalPages"></span></span></div>`;
 }
@@ -553,9 +727,24 @@ function style(cfg) {
   </style>`;
 }
 
+/**
+ * The letterhead both renderers print: the kit's composed blocks, so the
+ * tenant's logo from Appearance sits where the payslip puts it, and the
+ * company's name printed ONCE. A company with no logo gets its name as the
+ * wordmark in the logo's place, and the company-name block beside it then said
+ * it a second time (the lead's review of #854), so that block steps aside.
+ */
+function letterhead(entity, cfg, lang) {
+  const lh = k.composed(entity, { ...cfg, language: lang });
+  const wordmark = (lh.header || []).some((b) => b.visible && b.id === "logo" && b.kind === "wordmark");
+  if (!wordmark) return lh;
+  return { ...lh, header: lh.header.map((b) => (b.id === "company_name" ? { ...b, visible: false } : b)) };
+}
+
 /** The PDF's HTML: the kit's shell and letterhead, the layout in between. */
 function toHtml(layout, cfg = {}, entity = {}) {
-  const sheet = { ...cfg, language: layout.lang, watermark: layout.watermark };
+  const base = { ...cfg, language: layout.lang, watermark: layout.watermark };
+  const sheet = { ...base, letterhead: letterhead(entity, base, layout.lang) };
   const body = [
     `<meta name="praxis-page-footer" content="${k.esc(pageFooter(layout, sheet))}">`,
     style(sheet),
@@ -576,10 +765,24 @@ const hex = (colour, fallback) => {
 const family = (stack, fallback) => String(stack || "").split(",")[0].trim().replace(/^["']|["']$/g, "") || fallback;
 
 /** A data: URL as { type, data } for an ImageRun, or null. */
-function dataImage(url) {
-  const m = /^data:image\/(png|jpe?g|gif|bmp);base64,(.+)$/i.exec(String(url || ""));
+/**
+ * A data-URL picture as Word can embed it. Word takes PNG, JPEG, GIF and BMP
+ * only, and Appearance stores a tenant's logo as WebP (the image pipeline's
+ * brand derivative), so anything else is redrawn as PNG first. Without that
+ * the Word letterhead silently lost the logo the PDF printed.
+ */
+async function dataImage(url) {
+  const m = /^data:image\/([a-z0-9.+-]+);base64,(.+)$/i.exec(String(url || ""));
   if (!m) return null;
-  return { type: m[1].toLowerCase().startsWith("jp") ? "jpg" : m[1].toLowerCase(), data: Buffer.from(m[2], "base64") };
+  const kind = m[1].toLowerCase();
+  const data = Buffer.from(m[2], "base64");
+  if (/^(png|jpe?g|gif|bmp)$/.test(kind)) return { type: kind.startsWith("jp") ? "jpg" : kind, data };
+  try {
+    return { type: "png", data: await require("sharp")(data, { density: 300 }).png().toBuffer() };
+  } catch {
+    /* @silent:parse a picture sharp cannot read prints no logo, as before, and the name still does */
+    return null;
+  }
 }
 
 /** The TEST watermark as a picture: Word has no text watermark the docx package can write. */
@@ -714,7 +917,7 @@ async function toDocx(layout, cfg = {}, entity = {}) {
   // aligns it. A picture line is the logo; the rest are its text lines.
   const linePara = async (b, l, align) => {
     if (l.type === "image") {
-      const img = dataImage(l.src);
+      const img = await dataImage(l.src);
       if (!img) return null;
       let width = 150;
       let height = 50;
@@ -735,7 +938,7 @@ async function toDocx(layout, cfg = {}, entity = {}) {
     });
   };
   const head = [];
-  const live = (k.composed(entity, { ...cfg, language: layout.lang }).header || []).filter((b) => b.visible && b.lines && b.lines.length);
+  const live = (letterhead(entity, cfg, layout.lang).header || []).filter((b) => b.visible && b.lines && b.lines.length);
   const grid = new Map();
   for (const b of live) {
     if (!grid.has(b.row)) grid.set(b.row, new Map());
@@ -820,5 +1023,6 @@ module.exports = {
   toDocx,
   WORDS,
   SCALE,
-  _internal: { languageOf, tidy, regroup, quotes, dayFirstDates, decodeEntities, humanRef, titleOf, parse, recordTable, kpis, formatNumber },
+  _internal: {
+    reconcile, dropContradictions, recordsOf, letterhead, pageFooter, languageOf, tidy, regroup, quotes, dayFirstDates, decodeEntities, humanRef, titleOf, parse, recordTable, kpis, formatNumber },
 };

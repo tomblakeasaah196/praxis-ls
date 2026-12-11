@@ -927,6 +927,11 @@ const SYSTEM_RULES =
   "• The server draws every figure, point and row from the data: never type a number into a tool. " +
   "• Your written answer then leads with the finding in one or two sentences and adds at most three " +
   "  short points. Never repeat the table's rows or the chart's values in prose. " +
+  // AI-06: the model summed rows itself and set the sum against one row's own
+  // figure ("13 of the 14 milestones"), above a table that disproved it.
+  "• A count, total or share you write must be one the server computed: a dataset summary, " +
+  "  aggregate_data, a figure, or show_table's rows and totals. Never add up rows yourself, and never " +
+  "  set one record's value against a total of several (one file's 14 milestones is not the three files' 14). " +
   // HOW-TO QUESTIONS (doc/HELP_CENTER.md §10): the product's own guide and its
   // training videos answer them, cut to this person by search_help, so it is the
   // first read; find_screen stays for 'take me to' and for a screen the guide

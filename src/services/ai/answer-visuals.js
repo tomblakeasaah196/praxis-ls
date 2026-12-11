@@ -429,12 +429,21 @@ class AnswerVisuals {
       complete: ds.complete,
       replay: replaySpec(this.data, ds, { columns: cols, filters: filters || null, sort_by: sortBy || null, descending: descending === true }),
     });
+    // The totals go back to the model with the table (AI-06). Told only "do not
+    // repeat the rows", it added them up itself and set the sum against one
+    // row's figure: "13 of the 14 milestones are overdue" printed above a table
+    // that said 11, 1 and 1 overdue on three files, 14 belonging to one of them.
+    // The server sums every matching row; the model cites, it never adds.
+    const totals = ds.complete ? columnTotals(matched, cols, typeOf) : null;
     return JSON.stringify({
       shown: title,
       rows: matched.length,
-      note: matched.length > TABLE_INLINE_ROWS
+      ...(totals ? { totals } : {}),
+      note: (matched.length > TABLE_INLINE_ROWS
         ? `The Table page shows the first ${TABLE_INLINE_ROWS} rows; the Excel download has all ${matched.length}.`
-        : "The Table page shows every row; do not repeat them in your answer.",
+        : "The Table page shows every row; do not repeat them in your answer.") + " " + (totals
+        ? "`rows` and `totals` are computed by the server over every matching row: a count or total you write must be one of these. Never add rows up yourself, and never set one row's value against a total of several."
+        : "Not every row was read, so there are no totals: do not total or count these rows in your answer."),
     });
   }
 
@@ -482,6 +491,29 @@ class AnswerVisuals {
   }
 }
 
+/**
+ * Columns whose numbers are not quantities: adding them up means nothing (a
+ * year, a rate, a reference). One rule for the model's totals and the report's
+ * Total row, so the two can never disagree.
+ */
+const NOT_SUMMED = /(^|_)(id|year|month|rate|pct|percent|percentage|ratio|score|age|days?|number|no|ref|reference|code|lat|lng|latitude|longitude)$/;
+
+/** The sum of each quantity column over every row, keyed by the column's label, with the row count. */
+function columnTotals(rows, cols, typeOf) {
+  const sums = {};
+  for (const c of cols) {
+    if (typeOf(c) !== "number" || NOT_SUMMED.test(c)) continue;
+    let sum = 0;
+    let seen = false;
+    for (const r of rows) {
+      const n = num(r[c]);
+      if (n !== null) { sum += n; seen = true; }
+    }
+    if (seen) sums[labelOf(c)] = Math.round(sum * 1e6) / 1e6;
+  }
+  return { count: rows.length, ...(Object.keys(sums).length ? { sums } : {}) };
+}
+
 /** A table cell as stored: numbers as numbers, days as ISO, objects summarised, never a display string. */
 function rawCell(v, type) {
   if (v === null || v === undefined) return null;
@@ -523,4 +555,6 @@ module.exports = {
   LOOKUP,
   LIMITS,
   TABLE_INLINE_ROWS,
+  NOT_SUMMED,
+  columnTotals,
 };
