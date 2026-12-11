@@ -13,6 +13,8 @@
  *   progressive : { annual_brackets:[{upto,rate}…,{above,rate}], deductions?:{…} }
  *   cap         : { cap_xaf: number }
  *   risk classes: { risk_classes: { <name>: <rate>, … } }
+ *   amount bands: { amount_bands:[{upto,amount}…,{above,amount}],
+ *                   amount_period:"month"|"year", floor? }   (RAV, TDL: PAY-06)
  *
  * `buildBrackets` serialises the editor state back to that object (or null when
  * nothing is filled); `parseBrackets` hydrates the editor from an existing row
@@ -24,9 +26,11 @@ import { Input } from "@/components/ui/input";
 import { tr } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
 import { num } from "@/lib/format";
+import { Select } from "@/components/ui/modal";
 
 type ThresholdRow = { limit: string; rate: string };
 type RiskRow = { name: string; rate: string };
+type AmountRow = { limit: string; amount: string };
 
 export type BracketsValue = Record<string, unknown> | null;
 
@@ -42,6 +46,11 @@ export type BracketsState = {
   capXaf: string;
   riskOn: boolean;
   risk: RiskRow[];
+  bandsOn: boolean;
+  bands: AmountRow[];
+  topAmount: string;
+  amountPeriod: "month" | "year";
+  floor: string;
 };
 
 export const emptyBracketsState = (): BracketsState => ({
@@ -56,6 +65,11 @@ export const emptyBracketsState = (): BracketsState => ({
   capXaf: "",
   riskOn: false,
   risk: [{ name: "", rate: "" }],
+  bandsOn: false,
+  bands: [{ limit: "", amount: "" }],
+  topAmount: "",
+  amountPeriod: "month",
+  floor: "",
 });
 
 const n = (s: string): number | null => {
@@ -110,6 +124,30 @@ export function buildBrackets(s: BracketsState): BracketsValue {
       if (name && rate != null) classes[name] = rate;
     }
     if (Object.keys(classes).length) out.risk_classes = classes;
+  }
+
+  if (s.bandsOn) {
+    const rows = s.bands
+      .map((r) => ({ upto: n(r.limit), amount: n(r.amount) }))
+      .filter((r) => r.upto != null && r.amount != null) as {
+      upto: number;
+      amount: number;
+    }[];
+    const bands: Record<string, number>[] = rows.map((r) => ({
+      upto: r.upto,
+      amount: r.amount,
+    }));
+    const top = n(s.topAmount);
+    if (top != null) {
+      const lastLimit = rows.length ? Math.max(...rows.map((r) => r.upto)) : 0;
+      bands.push({ above: lastLimit, amount: top });
+    }
+    if (bands.length) {
+      out.amount_bands = bands;
+      out.amount_period = s.amountPeriod;
+      const floor = n(s.floor);
+      if (floor != null) out.floor = floor;
+    }
   }
 
   return Object.keys(out).length ? out : null;
@@ -170,6 +208,26 @@ export function parseBrackets(value: unknown): BracketsState {
     s.risk = rows.length ? rows : [{ name: "", rate: "" }];
   }
 
+  const bands = Array.isArray(v.amount_bands)
+    ? (v.amount_bands as Record<string, unknown>[])
+    : null;
+  if (bands && bands.length) {
+    s.bandsOn = true;
+    const rows: AmountRow[] = [];
+    for (const b of bands) {
+      if (b.upto != null)
+        rows.push({
+          limit: String(b.upto),
+          amount: b.amount != null ? String(b.amount) : "",
+        });
+      else if (b.above != null)
+        s.topAmount = b.amount != null ? String(b.amount) : "";
+    }
+    s.bands = rows.length ? rows : [{ limit: "", amount: "" }];
+    s.amountPeriod = v.amount_period === "year" ? "year" : "month";
+    if (v.floor != null) s.floor = String(v.floor);
+  }
+
   return s;
 }
 
@@ -183,7 +241,7 @@ function Toggle({
   on: boolean;
   onChange: (v: boolean) => void;
   title: string;
-  hint: string;
+  hint?: string;
 }) {
   return (
     <div>
@@ -195,7 +253,7 @@ function Toggle({
         />
         <span className="text-sm font-medium">{title}</span>
       </label>
-      <p className="pl-6 micro text-muted-foreground">{hint}</p>
+      {hint && <p className="pl-6 micro text-muted-foreground">{hint}</p>}
     </div>
   );
 }
@@ -231,6 +289,22 @@ export function BracketsEditor({
           ? state.risk.filter((_, j) => j !== i)
           : state.risk,
     });
+
+  const setBand = (i: number, patch: Partial<AmountRow>) =>
+    set({ bands: state.bands.map((r, j) => (j === i ? { ...r, ...patch } : r)) });
+  const addBand = () =>
+    set({ bands: [...state.bands, { limit: "", amount: "" }] });
+  const removeBand = (i: number) =>
+    set({
+      bands:
+        state.bands.length > 1
+          ? state.bands.filter((_, j) => j !== i)
+          : state.bands,
+    });
+  const lastBandLimit = state.bands
+    .map((r) => Number(r.limit))
+    .filter((x) => Number.isFinite(x) && x > 0)
+    .reduce((a, b) => Math.max(a, b), 0);
 
   const lastLimit = state.rows
     .map((r) => Number(r.limit))
@@ -437,6 +511,112 @@ export function BracketsEditor({
             <Button size="sm" variant="outline" onClick={addRisk}>
               + Add class
             </Button>
+          </div>
+        )}
+      </div>
+
+      {/* Fixed amounts by band (RAV, TDL) */}
+      <div className="space-y-2 border-t pt-3">
+        <Toggle
+          on={state.bandsOn}
+          onChange={(v) => set({ bandsOn: v })}
+          title="Fixed amounts by band"
+        />
+        {state.bandsOn && (
+          <div className="space-y-2 pl-6">
+            {state.bands.map((r, i) => (
+              <div key={i} className="flex items-center gap-2">
+                <span className="w-12 shrink-0 micro text-muted-foreground">
+                  Up to
+                </span>
+                <Input
+                  type="number"
+                  min="0"
+                  step="1"
+                  className="num text-right"
+                  value={r.limit}
+                  onChange={(e) => setBand(i, { limit: e.target.value })}
+                  placeholder="100000"
+                  aria-label={`Band ${i + 1} upper limit`}
+                />
+                <span className="micro text-muted-foreground">XAF →</span>
+                <Input
+                  type="number"
+                  min="0"
+                  step="1"
+                  className="num w-32 text-right"
+                  value={r.amount}
+                  onChange={(e) => setBand(i, { amount: e.target.value })}
+                  placeholder="750"
+                  aria-label={`Band ${i + 1} amount`}
+                />
+                <span className="micro text-muted-foreground">{tr("XAF")}</span>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => removeBand(i)}
+                  aria-label="Remove band"
+                >
+                  ✕
+                </Button>
+              </div>
+            ))}
+            <div className="flex items-center gap-2">
+              <span className="w-12 shrink-0 micro text-muted-foreground">
+                Above
+              </span>
+              <span
+                className="num rounded-md border bg-background px-3 py-2 text-right text-sm text-muted-foreground"
+                style={{ minWidth: "8rem" }}
+              >
+                {lastBandLimit ? num(lastBandLimit) : "—"}
+              </span>
+              <span className="micro text-muted-foreground">XAF →</span>
+              <Input
+                type="number"
+                min="0"
+                step="1"
+                className="num w-32 text-right"
+                value={state.topAmount}
+                onChange={(e) => set({ topAmount: e.target.value })}
+                placeholder="13000"
+                aria-label="Top band amount"
+              />
+              <span className="micro text-muted-foreground">{tr("XAF")}</span>
+            </div>
+            <Button size="sm" variant="outline" onClick={addBand}>
+              + Add band
+            </Button>
+            <div className="flex flex-wrap items-center gap-2 pt-1">
+              <span className="micro text-muted-foreground">
+                Amounts Are
+              </span>
+              <Select
+                className="w-36"
+                value={state.amountPeriod}
+                onChange={(e) =>
+                  set({ amountPeriod: e.target.value as "month" | "year" })
+                }
+                aria-label="Amounts are per"
+              >
+                <option value="month">Per Month</option>
+                <option value="year">Per Year</option>
+              </Select>
+              <span className="ml-3 micro text-muted-foreground">
+                Nothing Due Below
+              </span>
+              <Input
+                type="number"
+                min="0"
+                step="1"
+                className="num w-32 text-right"
+                value={state.floor}
+                onChange={(e) => set({ floor: e.target.value })}
+                placeholder="62000"
+                aria-label="Nothing due below"
+              />
+              <span className="micro text-muted-foreground">{tr("XAF")}</span>
+            </div>
           </div>
         )}
       </div>

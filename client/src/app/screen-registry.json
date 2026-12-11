@@ -905,10 +905,11 @@
       "route": "/hr/payroll",
       "area": "hr",
       "module_key": "MOD-17",
-      "purpose": "Payroll for the month: the run in progress for each entity, or a card to start the next month. Three tabs: Current Run, Run History and Deductions.",
+      "purpose": "Payroll for the month: the run in progress for each entity, or a card to start the next month. Three tabs: Current Run, Run History and Deductions. Rates opens the payroll rates in use and their history; a person who may edit the Tax screen updates one from a date there.",
       "actions": [
         "list_payroll_runs",
-        "create_payroll_run"
+        "create_payroll_run",
+        "list_payroll_rates"
       ],
       "title_fr": "Paie",
       "synonyms": [

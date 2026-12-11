@@ -82,6 +82,9 @@ router.get("/employees/:employeeId/payslips", requirePermission(M, "view"), cont
 router.get("/config", requirePermission(M, "view"), controller.listConfig);
 // Where each rate comes from today. Also before "/:id".
 router.get("/config/effective", requirePermission(M, "view"), controller.effectiveRates);
+// The PAYROLL tax codes and their history, for the Rates window (PAY-06). Read
+// on MOD-17; changing one stays MOD-07 edit on /tax-jurisdictions. Before /:id.
+router.get("/rates", requirePermission(M, "view"), controller.rates);
 router.post("/config", requirePermission(M, "edit"), validator.saveConfig, controller.saveConfig);
 router.get("/", requirePermission(M, "view"), controller.list);
 router.get("/:id", requirePermission(M, "view"), controller.get);

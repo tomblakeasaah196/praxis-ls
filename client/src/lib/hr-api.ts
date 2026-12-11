@@ -1394,6 +1394,20 @@ export type PayrollRunDetail = PayrollRun & {
 export const listPayrollRuns = () => tenant<PayrollRun[]>("/payroll?limit=200&offset=0");
 export const getPayrollRun = (id: string) =>
   tenant<PayrollRunDetail>(`/payroll/${id}`);
+/** One version of a payroll tax code, as the Tax screen stores it (PAY-06). */
+export type PayrollRateVersion = Record<string, unknown> & {
+  tax_code_id: string;
+  code: string;
+  effective_from: string;
+  effective_to: string | null;
+  legal_reference: string | null;
+};
+/** The payroll rates in use and their history, for the Payroll page's Rates window. */
+export const getPayrollRates = () =>
+  tenant<{
+    jurisdiction: { jurisdiction_id: string; name: string } | null;
+    codes: PayrollRateVersion[];
+  }>("/payroll/rates");
 /** One employee's payslips across runs — the profile 360's Payroll tab
  *  (10708). Every run stage is included: the question a manager asks is "has
  *  this month been computed for this person", not only "what have they been

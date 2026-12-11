@@ -418,6 +418,47 @@ async function upsertConfig(client, { entityId, effectiveDate, config, actorUser
 }
 
 /** Full history for an entity, newest first. */
+/** COMPUTED runs whose month ends on or after `from` (a rate change reaches them). */
+async function computedRunsFrom(client, from) {
+  const { rows } = await client.query(
+    `SELECT payroll_run_id, period_code
+       FROM payroll_run
+      WHERE status = 'COMPUTED'
+        AND (to_date(period_code, 'YYYY-MM') + interval '1 month' - interval '1 day')::date >= $1::date
+      ORDER BY period_code`,
+    [from],
+  );
+  return rows;
+}
+
+/** The active jurisdiction holding payroll codes (one per tenant in practice). */
+async function payrollJurisdiction(client) {
+  const { rows } = await client.query(
+    `SELECT j.jurisdiction_id, j.name, j.country_code
+       FROM tax_jurisdiction j
+      WHERE j.is_active
+      ORDER BY EXISTS (SELECT 1 FROM tax_code t WHERE t.jurisdiction_id = j.jurisdiction_id AND t.kind = 'PAYROLL') DESC,
+               j.name
+      LIMIT 1`,
+  );
+  return rows[0] || null;
+}
+
+/** Every version of every PAYROLL code of a jurisdiction, newest first per code. */
+async function payrollCodes(client, jurisdictionId) {
+  const { rows } = await client.query(
+    `SELECT tax_code_id, code, kind, rate_percent, base_rule, applies_to, recoverable,
+            posts_debit_account, posts_credit_account, brackets,
+            to_char(effective_from, 'YYYY-MM-DD') AS effective_from,
+            to_char(effective_to, 'YYYY-MM-DD') AS effective_to, legal_reference
+       FROM tax_code
+      WHERE jurisdiction_id = $1 AND kind = 'PAYROLL'
+      ORDER BY code, effective_from DESC`,
+    [jurisdictionId],
+  );
+  return rows;
+}
+
 async function listConfig(client, entityId) {
   const { rows } = await client.query(
     "SELECT * FROM payroll_config WHERE entity_id = $1 ORDER BY effective_date DESC",
@@ -427,7 +468,7 @@ async function listConfig(client, entityId) {
 }
 
 module.exports = {
-  createRun, findRun, findRunForUpdate, entryForRun, runByPeriod, updateRun, listRuns, listRunsPage, runWithTotals, deleteItems, insertItem, listItems,
+  createRun, findRun, findRunForUpdate, computedRunsFrom, payrollJurisdiction, payrollCodes, entryForRun, runByPeriod, updateRun, listRuns, listRunsPage, runWithTotals, deleteItems, insertItem, listItems,
   payrollRoster, allowancesForPeriod, yearToDate, previousItems,
   payslipsForEmployee, payslipsPage, itemBelongsToEmployee, attendanceInputs, periodReconciled,
   configForPeriod, upsertConfig, listConfig,

@@ -47,6 +47,8 @@
  *   rate   — `rate_percent` is a percentage; the config key is a fraction.
  *   cap    — the monthly ceiling, read from `brackets.cap_xaf`.
  *   scale  — the IRPP barème and its deductions, read from `brackets`.
+ *   bands  — RAV and TDL, fixed amounts by band, read from `brackets.amount_bands`
+ *            (BANDS_FROM_CODE below; seed 909994 made them tax codes).
  *
  * CNPS pension deliberately maps from the EMPLOYEE code: the engine applies one
  * `cnps_pension_rate` to both sides (KB §9.1 — they are equal by law), so taking
@@ -113,6 +115,43 @@ function readBrackets(brackets) {
   return out;
 }
 
+/**
+ * Fixed amounts by band (RAV, TDL), read from `brackets.amount_bands`.
+ *
+ * Same ceiling convention as the IRPP scale: `upto` is the band's inclusive
+ * ceiling, `above` the open-ended top band. `per` is the unit the ENGINE wants
+ * ("month" for RAV, "year" for TDL), and `amount_period` the unit the row was
+ * entered in, so a law that states TDL monthly does not get charged twelve
+ * times over. Returns null on a shape it cannot read, so a malformed table
+ * falls back to DEFAULTS rather than charging a wrong amount silently.
+ */
+function readAmountBands(brackets, { key, per }) {
+  const raw = brackets && brackets.amount_bands;
+  if (!Array.isArray(raw) || !raw.length) return null;
+  const entered = brackets.amount_period === "year" ? "year" : "month";
+  const factor = entered === per ? 1 : entered === "year" ? 1 / 12 : 12;
+  const out = [];
+  for (const b of raw) {
+    if (!b || typeof b !== "object") return null;
+    const amount = Number(b.amount);
+    if (b.amount === null || b.amount === undefined || b.amount === "" || !Number.isFinite(amount) || amount < 0) return null;
+    const hasUpto = b.upto !== null && b.upto !== undefined;
+    const hasAbove = b.above !== null && b.above !== undefined;
+    const ceiling = hasUpto ? Number(b.upto) : hasAbove ? Infinity : null;
+    if (ceiling === null || !(ceiling > 0)) return null;
+    out.push({ upTo: ceiling, [key]: Math.round(amount * factor) });
+  }
+  out.sort((a, b) => a.upTo - b.upTo);
+  if (out[out.length - 1].upTo !== Infinity) return null;
+  return out;
+}
+
+/** tax_code.code → the band key the engine reads, its amount field and unit. */
+const BANDS_FROM_CODE = {
+  RAV: { config: "rav_bands", key: "amount", per: "month" },
+  TDL: { config: "tdl_bands", key: "annual", per: "year", floor: "tdl_floor" },
+};
+
 /** The two IRPP deductions the engine takes, read from the same `brackets`. */
 function readDeductions(brackets) {
   const d = brackets && brackets.deductions;
@@ -144,6 +183,15 @@ function mergeRates(codes = []) {
       const cap = Number(row.brackets && row.brackets.cap_xaf);
       if (Number.isFinite(cap) && cap > 0) patch.cnps_ceiling = cap;
     }
+    const banded = BANDS_FROM_CODE[code];
+    if (banded) {
+      const bands = readAmountBands(row.brackets, banded);
+      if (bands) patch[banded.config] = bands;
+      const floor = Number(row.brackets && row.brackets.floor);
+      if (banded.floor && row.brackets && row.brackets.floor !== null && row.brackets.floor !== undefined && Number.isFinite(floor) && floor >= 0) {
+        patch[banded.floor] = floor;
+      }
+    }
     if (code === "IRPP") {
       const brackets = readBrackets(row.brackets);
       if (brackets) patch.irpp_brackets = brackets;
@@ -165,7 +213,7 @@ function disagreements(taxPatch = {}, override = {}) {
   for (const [key, taxValue] of Object.entries(taxPatch)) {
     if (!Object.prototype.hasOwnProperty.call(override, key)) continue;
     const ov = override[key];
-    if (key === "irpp_brackets") {
+    if (Array.isArray(taxValue)) {
       if (JSON.stringify(ov) !== JSON.stringify(taxValue)) out.push({ key, tax_code: taxValue, override: ov });
       continue;
     }
@@ -210,6 +258,8 @@ module.exports = {
   mergeRates,
   readBrackets,
   readDeductions,
+  readAmountBands,
+  BANDS_FROM_CODE,
   disagreements,
   effectivePayrollCodes,
   fromTaxCodes,

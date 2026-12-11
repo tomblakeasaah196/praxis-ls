@@ -79,6 +79,8 @@ Clock in and out exist (`src/modules/hr/attendance`, `client/src/components/cloc
 
 - Neither LIVE nor TEST has journals or accounting periods; the chart of accounts is seeded. A payroll posting fails with `UNKNOWN_JOURNAL` and the run carries on to DISBURSED without an entry, with nothing on screen.
   - **Fixed (PAY-01 to PAY-03).** Migration `15260_ledger_books_2027.sql` gives every company, LIVE and TEST, the journals VT, AC, BQ, CA, PAIE, OD and AN and the twelve 2027 months, and a trigger does the same for every new company. The `ledger-year` job opens next year's months from 1 December. Payroll posts to PAIE inside the validation's transaction: a refused posting refuses the validation, in plain words, and changes nothing. A month before the books start (before 01/01/2027) is validated and paid without an entry, and the run page says so. A run validated without its entry gets **Post to the Ledger**, once only.
+- RAV and TDL lived only in the payroll engine's defaults, so a Finance Law could not change them without a developer.
+  - **Done (PAY-06).** Seed `909994_seed_payroll_rav_tdl.sql` makes them dated PAYROLL tax codes with today's figures (from 01/01/2026, nothing on a payslip moves). The band editor on the Tax screen edits tables of fixed amounts; the Payroll page's **Rates** window lists every payroll rate and its history, and offers **Update** to a role that may edit the Tax screen. A payroll rate change recomputes the COMPUTED runs it reaches and names any it could not. The 2027 Finance Law was voted but not promulgated on 10/12/2026: no 2027 figure is entered (OHADA_KB §9.1, Help Center "Updating Rates for a New Finance Law").
 - The currencies page logs "`/currencies/sync-status` data is undefined" on both environments.
 
 ### 1.8 Signatures
@@ -258,7 +260,7 @@ PR 1 comes first so the remaining demo documents can be removed on screen. PR 7 
 - AI Control: view removed from Management (AI-04).
 - Client and supplier create rights per the agreed split (USR-03).
 - A former employee marked Terminated (USR-06).
-- 2027 journals and periods: arrive with migration 15260 at deploy, no manual change (PAY-02, 10/12/2026). The 2027 finance law rates (PAY-06) are entered from the signed text once it is published.
+- 2027 journals and periods: arrive with migration 15260 at deploy, no manual change (PAY-02, 10/12/2026). The 2027 finance law rates (PAY-06) are entered from the signed text once it is published, on the Tax screen or from Payroll, **Rates**; seed 909994 adds RAV and TDL as tax codes at deploy.
 - The leftover PENDING approval task of a withdrawn demo leave (APR-05) and two demo supplier documents (DOC-09), removed on screen once PRs 1 and 2 ship.
 
 Done on 10/12/2026 with the owner's yes: the demo leave request withdrawn; the Cash request chain set to CEO only until the line-manager step ships.
