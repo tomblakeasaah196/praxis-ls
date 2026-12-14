@@ -2,6 +2,8 @@
 const service = require("./client_master.service");
 const accountManager = require("./account_manager.service");
 const actions = require("../_shared/actions").build("client");
+// Bulk import from the Excel template (D7): template, preview, commit.
+const { importHandlers } = require("../_shared/party.import.http");
 const { asyncHandler, AppError } = require("../../../utils/errors");
 const actor = (req) => req.user || { user_id: null };
 module.exports = {
@@ -39,4 +41,5 @@ module.exports = {
   approveChange: actions.approveChange,
   rejectChange: actions.rejectChange,
   revealBank: actions.revealBank,
+  ...importHandlers("client"),
 };

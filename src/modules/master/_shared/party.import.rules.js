@@ -308,7 +308,7 @@ function buildPlan({ kind, rows = [], existing = [], lookups = {}, decisions = {
         if (onlyName && values.niu && theirs && dedup.normReg(theirs) !== dedup.normReg(values.niu)) {
           r.action = "review";
           r.candidates = ranked;
-          r.warnings.push(`${p.name} has the same name but a different NIU (${theirs}). Pick it, or create a new ${k.label}`);
+          r.warnings.push(`${p.name} has the same name but a different NIU. Pick it, or create a new ${k.label}`);
         } else {
           match = p;
         }

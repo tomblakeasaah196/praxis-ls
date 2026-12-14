@@ -14,6 +14,13 @@ module.exports = {
     { key: "get_client_told_list", service: (c, p) => accountManager.told(c, { clientId: p && typeof p === "object" ? p.client_id : p }), permission: { module: "MOD-03", action: "view" }, describe: "Who is told about a client's activity (messages, documents, payment claims, quote requests): its account manager, the CEO-role users and the 'Also notify' people, each with whether they can still be reached, and whether alerts fall back to the Client inbox team because no reachable account manager is named." },
     { key: "get_client_account_manager", service: (c, id) => accountManager.get(c, { clientId: id && typeof id === "object" ? id.client_id : id }), permission: { module: "MOD-03", action: "view" }, describe: "Who looks after a client (their account manager): name, job title, and whether they can still be reached. The client's portal messages reach this person first." },
   ],
+  // The bulk import (GET /clients/import/template, POST /clients/import/preview and
+  // /import/commit, D7 14/12/2026) is deliberately NOT a tool: it reads an
+  // uploaded .xlsx and the reviewer's per-row choices on a screen, neither of
+  // which the assistant can hold, and it writes through the same create_client and
+  // update_client services already listed here. The assistant creates or fills one
+  // record at a time with those; a whole file goes through Master Data, Clients,
+  // Import, where a person sees the preview before anything is written.
   // Discarding a draft client (DELETE /clients/:id, meeting 6, 3.6) is
   // deliberately absent: the assistant may not delete a client.
   writes: [
