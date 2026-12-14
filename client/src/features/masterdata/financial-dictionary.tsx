@@ -18,6 +18,8 @@ import { tr } from "@/lib/i18n";
 import * as React from "react";
 import { useRecordParam } from "@/app/layout/nav-trail-context";
 import { Button } from "@/components/ui/button";
+import { PageActionsMenu } from "@/components/page-actions-menu";
+import { PageSettingsButton } from "@/components/page-settings-button";
 import { Input } from "@/components/ui/input";
 import { Pill } from "@/components/ui/pill";
 import { Segmented } from "@/components/ui/segmented";
@@ -121,21 +123,19 @@ export function FinancialDictionaryPage() {
         description="Priced lines with their OHADA posting rules: the single source every quote, invoice and costing reads."
         action={
           <div className="flex items-center gap-2">
-            <Button variant="ghost" size="sm" onClick={() => setSettings(true)}>
-              ⚙ Settings
-            </Button>
-            {can("create") && (
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => setImporting(true)}
-              >
-                Import
-              </Button>
-            )}
             {can("create") && (
               <Button onClick={() => setEditing("new")}>New item</Button>
             )}
+            <PageSettingsButton label={tr("Settings")} onClick={() => setSettings(true)} />
+            <PageActionsMenu
+              items={[
+                can("create") && {
+                  key: "import",
+                  label: tr("Import"),
+                  onSelect: () => setImporting(true),
+                },
+              ]}
+            />
           </div>
         }
       />
