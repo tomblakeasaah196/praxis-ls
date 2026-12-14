@@ -3,6 +3,7 @@
 const {
   insertOne, getById, page, updateOne, splitTotal,
 } = require("../../../shared/db/query-helpers");
+const { identityPrefix } = require("../../../shared/db/identity-schema");
 
 /**
  * Columns a caller may write. Declared explicitly rather than inferred from the
@@ -276,10 +277,16 @@ async function documentsAndTax(client, id) {
 
 /** The obligation calendar rows for this entity (0342's tax_calendar). */
 async function taxObligations(client, id, { limit = 24 } = {}) {
+  // `app_user` is identity data and lives in LIVE whatever schema this client
+  // is on; in TEST the sandbox copy is a mirror that may not hold the name.
+  const idp = await identityPrefix(client);
   const { rows } = await client.query(
-    `SELECT c.*, tr.tax_kind, tr.country_code, tr.tax_number
+    `SELECT c.*, tr.tax_kind, tr.country_code, tr.tax_number,
+            u.full_name AS responsible_name
        FROM tax_calendar c
        LEFT JOIN entity_tax_registration tr ON tr.tax_registration_id = c.tax_registration_id
+       -- Who files it (audit E-06): the Filing Calendar's Assign shows the name.
+       LEFT JOIN ${idp}app_user u ON u.user_id = c.responsible_user_id
       WHERE c.entity_id = $1
       ORDER BY c.status = 'PENDING' DESC, c.due_on
       LIMIT $2`,

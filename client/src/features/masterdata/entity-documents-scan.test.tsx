@@ -16,7 +16,7 @@
  * has to say so; if someone deletes that sentence, this fails.
  */
 import { describe, it, expect, vi } from "vitest";
-import { screen, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import {
@@ -28,6 +28,7 @@ import {
 vi.mock("@/lib/api-client", async () => apiClientMock());
 vi.mock("@/app/auth/auth-context", async () => authContextMock());
 
+import * as apiClient from "@/lib/api-client";
 import { EntityDossier } from "./entity-360";
 
 const BASE = {
@@ -234,7 +235,8 @@ describe("Corporate entities · Documents — the Add document form", () => {
     expect(screen.getByLabelText(/^Reference Number/i)).toHaveAttribute(
       "readonly",
     );
-    expect(screen.getByText(/generated automatically/i)).toBeInTheDocument();
+    // The read-only "Assigned on save" says it; the sentence restating it
+    // under the box was deleted (E-16, the prose ladder's first rung).
 
     // "Issued on" carries no hint, so its label text is exactly the field name.
     expect(screen.getByLabelText("Issued On")).toHaveAttribute(
@@ -288,5 +290,60 @@ describe("Corporate entities · Documents — the stored-but-unlinked scan", () 
     expect(
       screen.getByTitle(/finishes automatically on the next reconciliation/i),
     ).toBeInTheDocument();
+  });
+});
+
+/*
+ * ── E-11: after the first save, the dialog is the created row ──────────────
+ *
+ * The record is created before its file is uploaded. When the upload failed,
+ * the dialog stayed an ADD form, so pressing Save again to retry created a
+ * second document. It now becomes the edit of the one it created.
+ */
+describe("Corporate entities · Documents — a failed upload after the create", () => {
+  it("turns the dialog into Edit Document and retries on the same record", async () => {
+    const writes: { path: string; method: string }[] = [];
+    const readThrough = apiClient.tenant;
+    vi.spyOn(apiClient, "tenant").mockImplementation((async (
+      path: string,
+      init?: { method?: string },
+    ) => {
+      const method = init?.method || "GET";
+      if (method !== "GET") {
+        writes.push({ path, method });
+        return { ...PAPER_ONLY, document_id: "d9", document_number: "DOC-9" };
+      }
+      return (readThrough as (p: string, i?: unknown) => Promise<unknown>)(path, init);
+    }) as typeof apiClient.tenant);
+    vi.spyOn(apiClient, "tenantWithProgress").mockRejectedValue(
+      new Error("The storage service refused the file."),
+    );
+    try {
+      const user = await openDocuments([]);
+      await user.click(await screen.findByRole("button", { name: /add document/i }));
+      await screen.findByRole("heading", { name: "Add Document" });
+      await user.selectOptions(
+        screen.getByLabelText(/^Document Type/i),
+        "dt1",
+      );
+      await user.upload(
+        screen.getByLabelText("Document File"),
+        new File(["%PDF-1.4"], "statutes.pdf", { type: "application/pdf" }),
+      );
+      await user.click(screen.getByRole("button", { name: /^save$/i }));
+
+      expect(
+        await screen.findByRole("heading", { name: "Edit Document" }),
+      ).toBeInTheDocument();
+      expect(writes).toEqual([{ path: "/entities/e1/documents", method: "POST" }]);
+      // No "Save & Add Another" once the record exists.
+      expect(screen.queryByRole("button", { name: /add another/i })).toBeNull();
+
+      await user.click(screen.getByRole("button", { name: /^save$/i }));
+      await waitFor(() => expect(writes).toHaveLength(2));
+      expect(writes[1]).toEqual({ path: "/entities/e1/documents/d9", method: "PATCH" });
+    } finally {
+      vi.restoreAllMocks();
+    }
   });
 });

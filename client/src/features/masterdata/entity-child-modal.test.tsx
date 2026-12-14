@@ -286,16 +286,47 @@ describe("Master Data · entity nested modals", () => {
       screen.getByRole("combobox", { name: "Search entity" }),
       "{Escape}",
     );
-    expect(
-      within(
+    // E-07: the employee, client and supplier links search the server as
+    // they are typed into. They used to be selects filled from the first page
+    // of each list, so the 51st employee could never be linked.
+    const seen: string[] = [];
+    const readThrough = apiClient.tenant;
+    const spy = vi.spyOn(apiClient, "tenant").mockImplementation(((
+      path: string,
+      init?: unknown,
+    ) => {
+      seen.push(path);
+      return (readThrough as (p: string, i?: unknown) => Promise<unknown>)(path, init);
+    }) as typeof apiClient.tenant);
+    try {
+      await user.click(
+        await screen.findByRole("button", { name: /^is also an employee$/i }),
+      );
+      await user.type(
         await screen.findByRole("combobox", { name: /is also an employee/i }),
-      ).getByRole("option", { name: "Amina Ndoumbe" }),
-    ).toBeTruthy();
-    expect(
-      within(
+        "Ami",
+      );
+      expect(
+        await screen.findByRole("option", { name: "Amina Ndoumbe" }),
+      ).toBeTruthy();
+      await waitFor(() =>
+        expect(seen.some((p) => /^\/employees\?.*q=Ami/.test(p))).toBe(true),
+      );
+      await user.keyboard("{Escape}");
+      await user.click(
+        await screen.findByRole("button", { name: /^is also a client$/i }),
+      );
+      await user.type(
         await screen.findByRole("combobox", { name: /is also a client/i }),
-      ).getByRole("option", { name: "Bolloré Transport" }),
-    ).toBeTruthy();
+        "Bol",
+      );
+      expect(
+        await screen.findByRole("option", { name: "Bolloré Transport" }),
+      ).toBeTruthy();
+      await user.keyboard("{Escape}");
+    } finally {
+      spy.mockRestore();
+    }
 
     expect(await axe(container)).toHaveNoViolations();
   });
@@ -464,7 +495,7 @@ describe("Master Data · entity nested modals", () => {
       await screen.findByRole("button", { name: /tax & jurisdiction/i }),
     );
     await user.click(
-      await screen.findByRole("button", { name: /^add registration$/i }),
+      await screen.findByRole("button", { name: /^add tax registration$/i }),
     );
 
     // `jurisdiction_name` was rendered in the table and could never be populated,

@@ -28,7 +28,7 @@ vi.mock("@/app/auth/auth-context", async () => authContextMock());
 
 import * as apiClient from "@/lib/api-client";
 import { CorporateEntitiesPage } from "./corporate-entities";
-import { ClientsPage } from "./clients";
+import { ClientForm } from "./clients";
 import { EntityDossier } from "./entity-360";
 
 const ENTITY_360 = {
@@ -314,6 +314,42 @@ describe("PR-09 · the group-structure parent picker", () => {
   });
 });
 
+describe("E-18 · clearing the parent clears what it owned", () => {
+  it("sends no ownership percentage once the parent is set to None", async () => {
+    const user = userEvent.setup();
+    const bodies: Record<string, unknown>[] = [];
+    const server = serveEntitySearch([], (_path, init) => {
+      bodies.push(init?.body ?? {});
+      return {};
+    });
+    renderScreen(<EntityDossier entityId="e1" onEdit={() => {}} />, {
+      routes: {
+        "/entities/e1/360": {
+          ...ENTITY_360,
+          structure: {
+            ...ENTITY_360.structure,
+            parent_entity_id: "e-alpha",
+            relationship_type: "SUBSIDIARY",
+            ownership_percent: 60,
+          },
+        },
+      },
+    });
+    await user.click(await screen.findByRole("button", { name: /^structure$/i }));
+    await user.click(await screen.findByRole("button", { name: /edit structure/i }));
+    await user.click(await screen.findByRole("combobox", { name: /parent entity/i }));
+    await user.click(await screen.findByRole("option", { name: "None" }));
+    await user.click(screen.getByRole("button", { name: /save structure/i }));
+    await waitFor(() => expect(bodies.length).toBeGreaterThan(0));
+    expect(bodies[0]).toMatchObject({
+      parent_entity_id: null,
+      relationship_type: null,
+      ownership_percent: null,
+    });
+    server.restore();
+  });
+});
+
 describe("PR-09 · the corporate-entities list is server-side", () => {
   it("pages and searches on the server, so entity 205 is findable and openable", async () => {
     const user = userEvent.setup();
@@ -371,7 +407,7 @@ describe("PR-09 · the corporate-entities list is server-side", () => {
     await screen.findByText(/Omega Freight 205 SAS/);
     expect(pages.paths.length).toBe(1); // the list page, and nothing else
 
-    await user.click(screen.getByRole("button", { name: "New entity" }));
+    await user.click(screen.getByRole("button", { name: "New Entity" }));
     await screen.findByRole("dialog", { name: "New Corporate Entity" });
 
     // No entity list was fetched to render this form — the fetch happens when
@@ -406,8 +442,10 @@ describe("PR-09 · the client form's entity link", () => {
     const user = userEvent.setup();
     const server = serveEntitySearch([]);
 
-    renderScreen(<ClientsPage />, { routes: { "/clients": [] } });
-    await user.click(screen.getByRole("button", { name: /new client/i }));
+    // X-04: the flat list page this opened from is gone; the form is the same.
+    renderScreen(<ClientForm row={null} onClose={() => {}} onSaved={() => {}} />, {
+      routes: { "/clients": [] },
+    });
     await screen.findByRole("dialog", { name: "New Client" });
 
     // THE OLD DEFECT: this form fetched the whole entity list on open, once

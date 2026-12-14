@@ -45,7 +45,7 @@ export const isFinal = (s?: string | null): boolean =>
 /* ── Accounting framework ──────────────────────────────────────────────── */
 
 export const FRAMEWORKS: { value: string; label: string }[] = [
-  { value: "OHADA", label: "OHADA (SYSCOHADA révisé)" },
+  { value: "OHADA", label: "OHADA (SYSCOHADA révisé)" }, // @prose:keep the standard's own French name
   { value: "IFRS", label: "IFRS" },
   { value: "IFRS_SME", label: "IFRS for SMEs" },
   { value: "US_GAAP", label: "US GAAP" },
@@ -177,3 +177,19 @@ export const ENTITY_TAB_LABEL: Record<string, string> = {
 };
 
 export const entityTabLabel = (tab: string): string => ENTITY_TAB_LABEL[tab] ?? tab;
+
+/* ── Times ─────────────────────────────────────────────────────────────── */
+
+/**
+ * Minutes since midnight, or NaN for something that is not a time. The
+ * working calendar compares hours as numbers (E-10): as strings "9:00" sorted
+ * after "17:00", so a day typed without its leading zero was refused as
+ * closing before it opened.
+ */
+export const minutesOf = (v: string): number => {
+  const m = /^(\d{1,2}):(\d{2})/.exec(String(v || "").trim());
+  if (!m) return Number.NaN;
+  const h = Number(m[1]);
+  const min = Number(m[2]);
+  return h > 23 || min > 59 ? Number.NaN : h * 60 + min;
+};

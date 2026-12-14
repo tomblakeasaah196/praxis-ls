@@ -3414,7 +3414,7 @@
       "record_types": [
         "corporate_entity"
       ],
-      "module_key": "MOD-09"
+      "module_key": "MOD-01"
     },
     {
       "id": "entity_360_letterhead",
@@ -3458,7 +3458,7 @@
       "record_types": [
         "corporate_entity"
       ],
-      "module_key": "MOD-29"
+      "module_key": "MOD-01"
     },
     {
       "id": "service_type_360_overview",

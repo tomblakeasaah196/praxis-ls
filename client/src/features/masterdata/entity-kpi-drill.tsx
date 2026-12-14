@@ -37,6 +37,8 @@
  */
 import type * as React from "react";
 import { useLocation } from "react-router-dom";
+import { useCanOpenRoute } from "@/lib/route-access";
+import { countryName } from "./entity-labels";
 import { Avatar } from "@/components/ui/avatar";
 import { Pill } from "@/components/ui/pill";
 import { useResource } from "@/lib/use-resource";
@@ -154,11 +156,15 @@ function EmployeesDrill({
     [entityId],
   );
   const employees = data || [];
+  // E-08: a row is a link only for a reader who may open the HR master.
+  const canOpen = useCanOpenRoute()(EMPLOYEES_ROUTE);
   const rows: KpiDetailRow[] = employees.map((e) => ({
     id: e.employee_id,
     // The HR master opens on the focused row (`useRecordParam`), so this lands
     // on the person rather than on the roster.
-    href: `${EMPLOYEES_ROUTE}?focus=${encodeURIComponent(e.employee_id)}`,
+    href: canOpen
+      ? `${EMPLOYEES_ROUTE}?focus=${encodeURIComponent(e.employee_id)}`
+      : undefined,
     cells: [
       // Photo when HR has one uploaded, initials otherwise — the image column
       // the drill was asked for, without inventing a person that has no photo.
@@ -201,14 +207,16 @@ function JournalDrill({
     [entityId],
   );
   const entries = data || [];
+  const canOpen = useCanOpenRoute()(JOURNALS_ROUTE);
   const rows: KpiDetailRow[] = entries.map((j) => ({
     id: j.entry_id,
     // The Journals screen is one list; there is no per-entry route to focus, so
     // the row opens the screen and the reference is in the cell above.
-    href: JOURNALS_ROUTE,
+    href: canOpen ? JOURNALS_ROUTE : undefined,
     cells: [
-      j.source_doc_ref ||
-        (j.entry_no != null ? `#${j.entry_no}` : j.entry_id.slice(0, 8)),
+      // E-08: the entry NUMBER a person reads off the ledger, never the first
+      // eight characters of a UUID, which nobody can look up anywhere.
+      j.source_doc_ref || (j.entry_no != null ? `#${j.entry_no}` : "—"),
       j.entry_date ? dateDmy(j.entry_date) : "—",
       j.description || "—",
       <Pill key="status" tone={String(j.status).toUpperCase() === "VALIDATED" ? "ok" : "mute"}>
@@ -285,7 +293,7 @@ export function EntityKpiDrill({
 
 const RENEWAL_TITLE: Record<api.RenewalItem["state"], string> = {
   EXPIRED: "Expired",
-  DUE: "Due now",
+  DUE: "Due Now",
   APPROACHING: "Approaching",
 };
 const RENEWAL_DESCRIPTION: Record<api.RenewalItem["state"], string> = {
@@ -354,7 +362,7 @@ export function RenewalsDrill({
         cells: [
           i.label,
           enumLabel(i.kind),
-          i.country_code || "—",
+          i.country_code ? countryName(i.country_code) : "—",
           dateDmy(i.expires_on),
           i.days_remaining != null ? num(i.days_remaining) : "—",
           <Pill key="s" tone={RENEWAL_PILL[i.state] || "mute"}>
