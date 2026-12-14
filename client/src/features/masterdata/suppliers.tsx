@@ -46,6 +46,7 @@ const STATUS_TONE: Record<string, "ok" | "mute" | "blue" | "orange" | "warn"> = 
 };
 import { PartyDossier } from "./party-360";
 import { MasterDataSettings } from "./master-data-settings";
+import { ImportPartiesButton } from "./import-parties-button";
 import { useCan } from "@/lib/route-access";
 
 function SupplierForm({
@@ -449,6 +450,7 @@ export function SuppliersPage() {
         description="Vendor master with a live 360: AVL, KYC, banks, WHT and payables."
         action={
           <div className="flex items-center gap-2">
+            <ImportPartiesButton kind="supplier" />
             <Button variant="ghost" size="sm" onClick={() => setSettings(true)}>
               ⚙ Settings
             </Button>

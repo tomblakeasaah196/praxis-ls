@@ -532,6 +532,15 @@ export declare namespace partyCommon {
   const blockReason: z.ZodObject<Record<string, z.ZodTypeAny>>;
   const ROLE_TAGS: readonly string[];
   const ADDRESS_TYPES: readonly string[];
+  /** The bulk import's upload body (D7): the filled template as a data URL. */
+  const importUpload: z.ZodObject<{ file: z.ZodString; filename: z.ZodOptional<z.ZodString> }>;
+  /** …plus the reviewer's choices: sheet row → a record id, "new" or "skip". */
+  const importCommit: z.ZodObject<{
+    file: z.ZodString;
+    filename: z.ZodOptional<z.ZodString>;
+    decisions: z.ZodOptional<z.ZodType<Record<string, string>>>;
+  }>;
+  const IMPORT_DECISIONS: readonly ["new", "skip"];
 }
 
 /**
