@@ -138,6 +138,14 @@ const CLEARABLE = [
   "rccm",
   "email",
   "rating",
+  // D6: the form's Industry, Website, Currency, Withholding Rate and Mobile
+  // Money boxes can be emptied.
+  "industry",
+  "website",
+  "default_currency",
+  "withholding_rate",
+  "momo_network",
+  "momo_number",
 ];
 const clearable = Object.fromEntries(CLEARABLE.map((k) => [k, base[k].nullable()]));
 

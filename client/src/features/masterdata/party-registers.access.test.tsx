@@ -114,7 +114,7 @@ describe("Supplier form: the inline category button", () => {
   it("is drawn for a role that may create supplier categories", async () => {
     const dialog = await openSupplierEdit({ "MOD-04": ["edit", "create"] });
     expect(
-      within(dialog).getByRole("button", { name: "+" }),
+      within(dialog).getByRole("button", { name: "Add a Category" }),
     ).toBeInTheDocument();
   });
 
@@ -124,7 +124,7 @@ describe("Supplier form: the inline category button", () => {
       within(dialog).getByRole("combobox", { name: "Category" }),
     ).toBeInTheDocument();
     expect(
-      within(dialog).queryByRole("button", { name: "+" }),
+      within(dialog).queryByRole("button", { name: "Add a Category" }),
     ).toBeNull();
   });
 });

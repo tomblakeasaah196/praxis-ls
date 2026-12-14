@@ -15,6 +15,10 @@ export const CLIENT_CLEARABLE = [
   "email",
   "payment_terms_days",
   "credit_limit",
+  "client_type_id",
+  "industry",
+  "website",
+  "default_currency",
 ] as const;
 
 /** What Edit Supplier may empty; a set of payment methods empties to `[]`. */
@@ -24,6 +28,12 @@ export const SUPPLIER_CLEARABLE = [
   "email",
   "rating",
   "payment_methods",
+  "industry",
+  "website",
+  "default_currency",
+  "withholding_rate",
+  "momo_network",
+  "momo_number",
 ] as const;
 
 /**

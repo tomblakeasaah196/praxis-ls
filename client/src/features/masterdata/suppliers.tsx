@@ -29,7 +29,13 @@ import {
 } from "./country-registration-fields";
 import { DedupeHint } from "./dedupe-hint";
 import { SUPPLIER_CLEARABLE, emptiedRegistrations } from "./clear-emptied";
-import { withClears } from "@/lib/clear-on-edit";
+import { editPatch } from "@/lib/clear-on-edit";
+import { useToast } from "@/components/ui/toast";
+import { CurrencySelect } from "@/components/currency-select";
+import { EntityPicker } from "@/components/entity-picker";
+import { useRequiredFields, requiredMessage, missingRequired } from "./required-fields";
+import { sentForApproval } from "./pending-changes";
+import { FormSection } from "./form-section";
 import { Pill } from "@/components/ui/pill";
 import { useResource, errMsg } from "@/lib/use-resource";
 import { enumLabel } from "@/lib/format";
@@ -51,7 +57,10 @@ import { usePartyRegister, REGISTER_PAGE_SIZE } from "./party-register";
 import { PageSettingsButton } from "@/components/page-settings-button";
 import { Pagination } from "@/components/ui/pagination";
 
-function SupplierForm({
+/** The form value of a nullable column: "" for none. */
+const str = (v: unknown) => (v === null || v === undefined ? "" : String(v));
+
+export function SupplierForm({
   row,
   onClose,
   onSaved,
@@ -61,25 +70,12 @@ function SupplierForm({
   onSaved: (saved?: api.Supplier) => void;
 }) {
   const isNew = row === null;
-  const [countryCode, setCountryCode] = React.useState(
-    row?.country_code ?? "CM",
-  );
-  const [legalName, setLegalName] = React.useState(
-    row?.legal_name ?? row?.name ?? "",
-  );
-  const [tradingName, setTradingName] = React.useState(row?.trading_name ?? "");
+  const toast = useToast();
+  const required = useRequiredFields("SUPPLIER");
+  const req = (key: string) => isNew && required.has(key);
+  const extra = (row ?? {}) as Record<string, unknown>;
   /**
-   * Review #28 — the category is the supplier_type REGISTRY, not free text.
-   * `supplier_type_id` is the canonical FK (the shared schema says so); the
-   * legacy free-text `supplier_type` column is left alone on rows that carry
-   * one. The select offers the registry's active rows plus an inline
-   * "Add a category…" path, so a category the tenant has not seeded yet costs
-   * one prompt rather than a trip to Settings.
-   */
-  const [typeId, setTypeId] = React.useState(row?.supplier_type_id ?? "");
-  const [email, setEmail] = React.useState(row?.email ?? "");
-  /**
-   * Review #29 — payment methods are a SET. A vendor paid by bank transfer
+   * Review #29: payment methods are a SET. A vendor paid by bank transfer
    * for invoices and mobile money for small disbursements records both; the
    * server mirrors the first entry onto the legacy scalar for old readers.
    */
@@ -88,33 +84,59 @@ function SupplierForm({
     : row?.payment_method
       ? [row.payment_method]
       : [];
+  /** What the form opened with, as typed: the "before" of an edit (F-04). */
+  const initial = React.useMemo(
+    () => ({
+      country_code: row?.country_code ?? "CM",
+      legal_name: row?.legal_name ?? row?.name ?? "",
+      trading_name: str(row?.trading_name),
+      supplier_type_id: str(row?.supplier_type_id),
+      entity_id: str(row?.entity_id),
+      industry: str(extra.industry),
+      website: str(extra.website),
+      default_currency: str(extra.default_currency),
+      email: str(row?.email),
+      rating: str(row?.rating),
+      withholding_rate: str(extra.withholding_rate),
+      momo_network: str(row?.momo_network),
+      momo_number: str(row?.momo_number),
+      is_non_resident: row?.is_non_resident ?? false,
+    }),
+    // The form is mounted per record; `row` does not change under it.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [],
+  );
+  const [v, setV] = React.useState(initial);
+  const set = <K extends keyof typeof initial>(key: K, value: (typeof initial)[K]) => {
+    setV((prev) => ({ ...prev, [key]: value }));
+    setLocal((prev) => {
+      if (!(key in prev)) return prev;
+      const next = { ...prev };
+      delete next[key as string];
+      return next;
+    });
+  };
   const [methods, setMethods] = React.useState<string[]>(loadedMethods);
-  const [rating, setRating] = React.useState(
-    row?.rating != null ? String(row.rating) : "",
-  );
-  const [nonResident, setNonResident] = React.useState(
-    row?.is_non_resident ?? false,
-  );
-  const [active, setActive] = React.useState(row?.is_active ?? true);
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
+  /** Required-field messages, by field key, said at each box (F-01). */
+  const [local, setLocal] = React.useState<Record<string, string>>({});
 
-  // #28 — the registry the category picker offers. Loaded here (not globally):
+  // #28: the registry the category picker offers. Loaded here (not globally):
   // the list is tiny and the form is the only consumer on this screen.
   const types = useResource(() => api.listSupplierTypes(), []);
   const supplierTypes = (types.data || []).filter(
-    (t) => t.is_active !== false || t.supplier_type_id === typeId,
+    (t) => t.is_active !== false || t.supplier_type_id === v.supplier_type_id,
   );
   const [promptFor, promptDialog] = usePrompt();
   // POST /supplier-types is `create` on Suppliers (MOD-04), not `edit`.
   const canAddCategory = useCan("MOD-04")("create");
 
-  /** Inline "Add a category…" — create in the registry, then select it. */
+  /** Inline "Add a Category": create in the registry, then select it. */
   async function addCategory() {
     const name = await promptFor({
-      title: tr("Add a supplier category"),
-      label: tr("Category name"),
-      hint: tr("Appears in this picker for every supplier from now on."),
+      title: tr("Add a Supplier Category"),
+      label: tr("Category Name"),
       placeholder: tr("Customs broker"),
     });
     if (!name || !name.trim()) return;
@@ -129,7 +151,7 @@ function SupplierForm({
         name: name.trim(),
       });
       types.reload();
-      setTypeId(created.supplier_type_id);
+      set("supplier_type_id", created.supplier_type_id);
     } catch (err) {
       setError(errMsg(err));
     }
@@ -137,64 +159,136 @@ function SupplierForm({
 
   // Country drives the dynamic tax/legal IDs (§2.2); registrations + primary
   // contact/address are collected here and written as their own rows on save.
-  const reqs = useCountryRegistrations(countryCode);
-  const [regs, setRegs] = React.useState<RegValues>(() => ({
-    NIU: row?.niu ?? "",
-    RCCM: row?.rccm ?? "",
-  }));
-  const [contact, setContact] = React.useState({ name: "", email: "" });
+  const reqs = useCountryRegistrations(v.country_code);
+  const initialRegs = React.useMemo<RegValues>(
+    () => ({ NIU: str(row?.niu), RCCM: str(row?.rccm) }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [],
+  );
+  const [regs, setRegs] = React.useState<RegValues>(initialRegs);
+  const [contact, setContact] = React.useState({ name: "", email: "", phone: "" });
   const [address, setAddress] = React.useState({
     line1: row?.address ?? "",
     city: row?.city ?? "",
   });
+  const momo = methods.includes("MOBILE_MONEY");
+
+  const primaryContact = () =>
+    contact.name.trim()
+      ? {
+          name: contact.name.trim(),
+          email: contact.email.trim() || undefined,
+          phone: contact.phone.trim() || undefined,
+        }
+      : undefined;
+  const primaryAddress = () =>
+    address.line1.trim() || address.city.trim()
+      ? {
+          line1: address.line1.trim() || undefined,
+          city: address.city.trim() || undefined,
+          country_code: v.country_code || undefined,
+        }
+      : undefined;
+
+  /** The body the server reads, every box parsed: "" is "not filled in". */
+  function bodyOf(): Record<string, unknown> {
+    const num = (s: string) => (s.trim() === "" ? undefined : Number(s));
+    const txt = (s: string) => s.trim() || undefined;
+    return {
+      name: v.legal_name.trim() || v.trading_name.trim(),
+      legal_name: txt(v.legal_name),
+      trading_name: txt(v.trading_name),
+      supplier_type_id: txt(v.supplier_type_id),
+      entity_id: txt(v.entity_id),
+      industry: txt(v.industry),
+      website: txt(v.website),
+      default_currency: txt(v.default_currency),
+      email: txt(v.email),
+      country_code: txt(v.country_code),
+      rating: num(v.rating),
+      withholding_rate: num(v.withholding_rate),
+      momo_network: momo ? txt(v.momo_network) : undefined,
+      momo_number: momo ? txt(v.momo_number) : undefined,
+      is_non_resident: v.is_non_resident,
+      // The list is canonical; the server mirrors [0] onto the legacy scalar.
+      payment_methods: methods,
+    };
+  }
+
+  /** The company's required fields, said at each box. New only. */
+  function checkRequired(): boolean {
+    if (!isNew) return true;
+    const missing = missingRequired("SUPPLIER", required, {
+      ...bodyOf(),
+      registrations: toRegistrationsPayload(reqs, regs, v.country_code),
+      primary_contact: primaryContact(),
+      primary_address: primaryAddress(),
+    });
+    const next: Record<string, string> = {};
+    for (const key of missing) next[key === "name" ? "legal_name" : key] = requiredMessage(key === "name" ? "legal_name" : key);
+    setLocal(next);
+    return missing.length === 0;
+  }
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
-    setBusy(true);
     setError(null);
-    const name = legalName.trim() || tradingName.trim();
-    const primary_contact = contact.name.trim()
-      ? { name: contact.name.trim(), email: contact.email.trim() || undefined }
-      : undefined;
-    const primary_address =
-      address.line1.trim() || address.city.trim()
-        ? {
-            line1: address.line1.trim() || undefined,
-            city: address.city.trim() || undefined,
-            country_code: countryCode || undefined,
-          }
-        : undefined;
-    const body: api.SupplierInput = {
-      name,
-      legal_name: legalName.trim() || undefined,
-      trading_name: tradingName.trim() || undefined,
-      supplier_type_id: typeId || undefined,
-      email: email || undefined,
-      country_code: countryCode || undefined,
-      // The list is canonical; the server mirrors [0] onto the legacy scalar.
-      payment_methods: methods.length
-        ? (methods as api.SupplierInput["payment_methods"])
-        : undefined,
-      rating: rating === "" ? undefined : Number(rating),
-      is_non_resident: nonResident,
-      registrations: toRegistrationsPayload(reqs, regs, countryCode),
-      ...(isNew ? { primary_contact, primary_address } : {}),
-    };
+    if (!v.legal_name.trim()) {
+      setLocal((prev) => ({ ...prev, legal_name: requiredMessage("legal_name") }));
+      return;
+    }
+    if (!checkRequired()) return;
+    setBusy(true);
+    const body = bodyOf();
     try {
-      let saved: api.Supplier | undefined;
-      if (isNew) saved = await api.createSupplier(body);
-      else
-        // An emptied box is sent as null (an unticked set as []), or the PATCH
-        // would keep the old value (see clear-emptied.ts). The methods the
-        // form loaded are the "before", legacy scalar included.
-        await api.updateSupplier(
-          row!.supplier_id,
-          withClears(
-            { ...body, is_active: active },
-            { ...row, payment_methods: loadedMethods },
-            [...SUPPLIER_CLEARABLE, ...emptiedRegistrations(regs)],
-          ),
+      let saved: api.Supplier;
+      if (isNew) {
+        saved = await api.createSupplier({
+          ...(body as api.SupplierInput),
+          payment_methods: methods.length
+            ? (methods as api.SupplierInput["payment_methods"])
+            : undefined,
+          registrations: toRegistrationsPayload(reqs, regs, v.country_code),
+          primary_contact: primaryContact(),
+          primary_address: primaryAddress(),
+        });
+        toast.success(tr("Supplier created"));
+      } else {
+        // Only what changed (F-04), read on the values as typed against what
+        // the form opened with; an emptied box is sent as null. No Active
+        // tick: status moves through the header's Activate and Deactivate (F-03).
+        const raw = {
+          ...v,
+          name: body.name,
+          ...(momo ? {} : { momo_network: initial.momo_network, momo_number: initial.momo_number }),
+        };
+        const changed = editPatch(
+          raw as Record<string, unknown>,
+          { ...initial, name: row?.name ?? "" },
+          SUPPLIER_CLEARABLE.filter((k) => k !== "payment_methods"),
         );
+        const patch: Record<string, unknown> = Object.fromEntries(
+          Object.entries(changed).map(([k, val]) => [k, val === null ? null : body[k]]),
+        );
+        if ([...methods].sort().join() !== [...loadedMethods].sort().join()) {
+          patch.payment_methods = methods;
+        }
+        const regsChanged = ["NIU", "RCCM"].some(
+          (k) => (regs[k] ?? "").trim() !== (initialRegs[k] ?? "").trim(),
+        );
+        if (regsChanged) {
+          patch.registrations = toRegistrationsPayload(reqs, regs, v.country_code);
+          for (const key of emptiedRegistrations(regs)) {
+            if ((initialRegs[key.toUpperCase()] ?? "").trim()) patch[key] = null;
+          }
+        }
+        if (Object.keys(patch).length === 0) {
+          onClose();
+          return;
+        }
+        saved = await api.updateSupplier(row!.supplier_id, patch as Partial<api.SupplierInput>);
+        toast.success(sentForApproval(saved) ? tr("Sent for approval") : tr("Supplier saved"));
+      }
       onSaved(saved);
       onClose();
     } catch (err) {
@@ -204,54 +298,61 @@ function SupplierForm({
     }
   }
 
+  const requiredKinds = ["NIU", "RCCM"].filter((k) => req(k.toLowerCase()));
+
   return (
     <Modal
       open
       onClose={onClose}
-      title={isNew ? "New Supplier" : "Edit Supplier"}
-      description="Vendor master: country, registrations, payment method and WHT."
+      title={isNew ? tr("New Supplier") : tr("Edit Supplier")}
+      description="Vendor master: country, registrations, payment method and withholding."
     >
-      <form className="space-y-4" onSubmit={submit}>
+      <form className="space-y-4" onSubmit={submit} noValidate>
         <div className="grid gap-4 sm:grid-cols-2">
-          {/* 1 · Identity — country first, it drives the registration IDs. */}
+          {/* Identity: country first, it decides the registration IDs. */}
           <Field label={tr("Country")} required className="sm:col-span-2">
             <SmartCountryPicker
-              value={countryCode}
-              onChange={setCountryCode}
+              value={v.country_code}
+              onChange={(c) => set("country_code", c)}
               allowEmpty={false}
             />
           </Field>
-          <Field label={tr("Legal Name")} required>
+          <Field label={tr("Legal Name")} required error={local.legal_name}>
             <Input
-              value={legalName}
-              onChange={(e) => setLegalName(e.target.value)}
+              value={v.legal_name}
+              onChange={(e) => set("legal_name", e.target.value)}
               placeholder="Bolloré Transport SA"
             />
           </Field>
-          <Field label="Trading / DBA Name">
+          <Field label={tr("Trading Name")} required={req("trading_name")} error={local.trading_name}>
             <Input
-              value={tradingName}
-              onChange={(e) => setTradingName(e.target.value)}
+              value={v.trading_name}
+              onChange={(e) => set("trading_name", e.target.value)}
               placeholder="Bolloré"
             />
           </Field>
 
-          {/* 2 · Country-driven tax / legal IDs. */}
-          <div className="sm:col-span-2 pt-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-            Tax &amp; legal registration
-          </div>
+          <FormSection>{tr("Tax and Legal Registration")}</FormSection>
           <CountryRegistrationFields
-            country={countryCode}
+            country={v.country_code}
             values={regs}
-            onChange={setRegs}
+            onChange={(next) => {
+              setRegs(next);
+              setLocal((prev) => {
+                const { niu: _n, rccm: _r, ...rest } = prev;
+                return rest;
+              });
+            }}
+            errors={{ NIU: local.niu, RCCM: local.rccm }}
+            requiredKinds={isNew ? requiredKinds : undefined}
           />
 
-          {/* Non-blocking duplicate detection (§5.1) — advisory, dismissible. */}
+          {/* Non-blocking duplicate detection (§5.1), advisory and dismissible. */}
           <DedupeHint
             kind="supplier"
-            legalName={legalName}
-            name={tradingName}
-            email={contact.email || email}
+            legalName={v.legal_name}
+            name={v.trading_name}
+            email={contact.email || v.email}
             excludeId={isNew ? undefined : row?.supplier_id}
             registrations={[
               { kind: "NIU", number: regs.NIU },
@@ -259,20 +360,20 @@ function SupplierForm({
             ].filter((r) => r.number)}
           />
 
-          {/* #28 — a searchable registry picker, not free text. The registry
-              is small (a tenant curates it), so a native select stays the
-              right control; SearchSelect earns its keep past ~20 rows. */}
+          {/* #28: the categories registry, not free text. */}
           <Field
             label={tr("Category")}
+            required={req("supplier_type_id")}
+            error={local.supplier_type_id}
             about={canAddCategory ? tr("From the supplier categories registry: add one inline if it is missing.") : undefined}
           >
             <div className="flex items-center gap-2">
               <Select
-                value={typeId}
-                onChange={(e) => setTypeId(e.target.value)}
+                value={v.supplier_type_id}
+                onChange={(e) => set("supplier_type_id", e.target.value)}
                 aria-label={tr("Category")}
               >
-                <option value="">—</option>
+                <option value="">{tr("None")}</option>
                 {supplierTypes.map((t) => (
                   <option key={t.supplier_type_id} value={t.supplier_type_id}>
                     {t.name}
@@ -281,140 +382,231 @@ function SupplierForm({
               </Select>
               {canAddCategory && (
                 <Button
-                  type="button"
                   size="sm"
                   variant="outline"
                   onClick={addCategory}
                   title={tr("Add a Category")}
+                  aria-label={tr("Add a Category")}
                 >
                   +
                 </Button>
               )}
             </div>
           </Field>
-          {/* #29 — every method the vendor accepts, not one. Checkboxes rather
-              than a multi-select listbox: four known options, and a control
-              where the current state is readable without opening anything. */}
-          <Field label={tr("Payment Methods")} about={tr("Tick every method this vendor accepts.")}>
-            <div className="flex flex-wrap gap-x-4 gap-y-1.5 pt-1">
-              {(["BANK", "CHEQUE", "CASH", "MOBILE_MONEY"] as const).map((m) => (
-                <label key={m} className="flex items-center gap-2 text-sm">
-                  <input
-                    type="checkbox"
-                    checked={methods.includes(m)}
-                    onChange={(e) =>
-                      setMethods((prev) =>
-                        e.target.checked
-                          ? [...prev, m]
-                          : prev.filter((x) => x !== m),
-                      )
-                    }
-                  />
-                  {enumLabel(m)}
-                </label>
-              ))}
-            </div>
+          <Field
+            label={tr("Corporate Entity")}
+            about="Which of our entities buys from this supplier. Only active entities are offered for a new link."
+          >
+            {/* F-12: a supplier can now be linked to an entity from its form. */}
+            <EntityPicker
+              label={tr("Corporate Entity")}
+              value={v.entity_id || null}
+              onChange={(id) => set("entity_id", id ?? "")}
+              placeholder={tr("None")}
+            />
+          </Field>
+          <Field label={tr("Industry")} required={req("industry")} error={local.industry}>
+            <Input
+              value={v.industry}
+              onChange={(e) => set("industry", e.target.value)}
+              placeholder={tr("Logistics")}
+            />
+          </Field>
+          <Field label={tr("Website")} required={req("website")} error={local.website}>
+            <Input
+              type="url"
+              value={v.website}
+              onChange={(e) => set("website", e.target.value)}
+              placeholder="https://supplier.cm"
+            />
           </Field>
 
-          {/* 3 · Primary contact + address (new-supplier only). */}
+          {/* Primary contact and address: New only; the 360 adds more. */}
           {isNew && (
             <>
-              <div className="sm:col-span-2 pt-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                Primary contact &amp; address
-              </div>
-              <Field label="Contact Name">
+              <FormSection>{tr("Primary Contact and Address")}</FormSection>
+              <Field
+                label={tr("Contact Name")}
+                required={req("contacts.operations")}
+                error={local["contacts.operations"]}
+              >
                 <Input
                   value={contact.name}
-                  onChange={(e) =>
-                    setContact({ ...contact, name: e.target.value })
-                  }
+                  onChange={(e) => {
+                    setContact({ ...contact, name: e.target.value });
+                    setLocal(({ "contacts.operations": _c, ...rest }) => rest);
+                  }}
                   placeholder="Jean Fotso"
                 />
               </Field>
-              <Field label="Contact Email">
+              <Field label={tr("Contact Email")}>
                 <Input
                   type="email"
                   value={contact.email}
-                  onChange={(e) =>
-                    setContact({ ...contact, email: e.target.value })
-                  }
+                  onChange={(e) => setContact({ ...contact, email: e.target.value })}
                   placeholder="ap@supplier.cm"
                 />
               </Field>
-              <Field label="Address Line">
+              <Field label={tr("Contact Phone")}>
+                <Input
+                  type="tel"
+                  value={contact.phone}
+                  onChange={(e) => setContact({ ...contact, phone: e.target.value })}
+                  placeholder="+237 6 99 00 00 00"
+                />
+              </Field>
+              <Field
+                label={tr("Address Line")}
+                required={req("addresses.registered")}
+                error={local["addresses.registered"]}
+              >
                 <Input
                   value={address.line1}
-                  onChange={(e) =>
-                    setAddress({ ...address, line1: e.target.value })
-                  }
+                  onChange={(e) => {
+                    setAddress({ ...address, line1: e.target.value });
+                    setLocal(({ "addresses.registered": _a, ...rest }) => rest);
+                  }}
                   placeholder="Zone industrielle, Bonabéri"
                 />
               </Field>
               <Field label={tr("City")}>
                 <Input
                   value={address.city}
-                  onChange={(e) =>
-                    setAddress({ ...address, city: e.target.value })
-                  }
+                  onChange={(e) => setAddress({ ...address, city: e.target.value })}
                   placeholder={tr("Douala")}
                 />
               </Field>
             </>
           )}
 
-          {/* 4 · Terms. */}
-          <div className="sm:col-span-2 pt-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-            Terms
-          </div>
-          <Field label={tr("Email")} about="Used to send purchase orders">
+          <FormSection>{tr("Payment Terms")}</FormSection>
+          {/* #29: every method the vendor accepts, not one. */}
+          <Field
+            label={tr("Payment Methods")}
+            required={req("payment_method")}
+            error={local.payment_method}
+            className="sm:col-span-2"
+          >
+            <div className="flex flex-wrap gap-x-4 gap-y-1.5 pt-1">
+              {(["BANK", "CHEQUE", "CASH", "MOBILE_MONEY"] as const).map((m) => (
+                <label key={m} className="flex items-center gap-2 text-sm">
+                  <input
+                    type="checkbox"
+                    checked={methods.includes(m)}
+                    onChange={(e) => {
+                      setMethods((prev) =>
+                        e.target.checked ? [...prev, m] : prev.filter((x) => x !== m),
+                      );
+                      setLocal(({ payment_method: _p, ...rest }) => rest);
+                    }}
+                  />
+                  {tr(METHOD_LABEL[m])}
+                </label>
+              ))}
+            </div>
+          </Field>
+          {momo && (
+            <>
+              <Field label={tr("Mobile Money Network")}>
+                <Select
+                  value={v.momo_network}
+                  onChange={(e) => set("momo_network", e.target.value)}
+                  aria-label={tr("Mobile Money Network")}
+                >
+                  <option value="">{tr("None")}</option>
+                  <option value="MTN">MTN</option>
+                  <option value="ORANGE">Orange</option>
+                  {v.momo_network && !["MTN", "ORANGE"].includes(v.momo_network) && (
+                    <option value={v.momo_network}>{v.momo_network}</option>
+                  )}
+                </Select>
+              </Field>
+              <Field label={tr("Mobile Money Number")}>
+                <Input
+                  type="tel"
+                  className="num"
+                  value={v.momo_number}
+                  onChange={(e) => set("momo_number", e.target.value)}
+                  placeholder="+237 6 99 00 00 00"
+                />
+              </Field>
+            </>
+          )}
+          <Field
+            label={tr("Currency")}
+            required={req("default_currency")}
+            error={local.default_currency}
+            about="The currency this supplier bills in when a document does not say."
+          >
+            <CurrencySelect
+              value={v.default_currency}
+              onChange={(c) => set("default_currency", c)}
+              placeholder={tr("None")}
+              aria-label={tr("Currency")}
+            />
+          </Field>
+          <Field
+            label={tr("Withholding Rate (%)")}
+            required={req("withholding_rate")}
+            error={local.withholding_rate}
+            about="The tax withheld on this supplier's invoices, when it differs from the rule for its residency."
+          >
+            <Input
+              type="number"
+              min="0"
+              max="100"
+              step="0.01"
+              className="num"
+              value={v.withholding_rate}
+              onChange={(e) => set("withholding_rate", e.target.value)}
+            />
+          </Field>
+          <Field label={tr("Email")} about="Where purchase orders are sent.">
             <Input
               type="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
+              value={v.email}
+              onChange={(e) => set("email", e.target.value)}
               placeholder="ap@supplier.cm"
             />
           </Field>
-          <Field label="Rating (1 to 5)">
+          <Field label={tr("Rating")}>
             <Input
               type="number"
               min="1"
               max="5"
               className="num"
-              value={rating}
-              onChange={(e) => setRating(e.target.value)}
+              value={v.rating}
+              onChange={(e) => set("rating", e.target.value)}
+              placeholder="1 to 5"
             />
           </Field>
-          <label className="flex items-center gap-2 text-sm">
+          <label className="flex items-center gap-2 text-sm sm:col-span-2">
             <input
               type="checkbox"
-              checked={nonResident}
-              onChange={(e) => setNonResident(e.target.checked)}
-            />{" "}
-            Non-resident (WHT)
+              checked={v.is_non_resident}
+              onChange={(e) => set("is_non_resident", e.target.checked)}
+            />
+            {tr("Non-Resident for Withholding")}
           </label>
-          {!isNew && (
-            <label className="flex items-center gap-2 text-sm">
-              <input
-                type="checkbox"
-                checked={active}
-                onChange={(e) => setActive(e.target.checked)}
-              />{" "}
-              Active
-            </label>
-          )}
         </div>
         {error && <ErrorState message={error} />}
         <FormButtons
           busy={busy}
-          disabled={!legalName.trim() || busy}
           onCancel={onClose}
-          saveLabel={isNew ? "Create supplier" : "Save changes"}
+          saveLabel={isNew ? tr("Create Supplier") : tr("Save Changes")}
         />
       </form>
       {promptDialog}
     </Modal>
   );
 }
+
+const METHOD_LABEL: Record<string, string> = {
+  BANK: "Bank Transfer",
+  CHEQUE: "Cheque",
+  CASH: "Cash",
+  MOBILE_MONEY: "Mobile Money",
+};
 
 export function SuppliersPage() {
   const can = useCan("MOD-04");

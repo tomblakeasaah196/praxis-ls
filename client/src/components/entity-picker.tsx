@@ -89,7 +89,7 @@ export function EntityPicker({
   placeholder,
   disabled = false,
   allowEmpty = true,
-  emptyLabel = tr("— none —"),
+  emptyLabel = tr("None"),
   excludeIds = [],
 }: {
   /** The linked entity id, or null/"" for no link. */
