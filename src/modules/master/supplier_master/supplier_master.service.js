@@ -77,4 +77,5 @@ async function update(client, { id, patch, actor = {}, env }) {
 
 const get = (client, id) => repo.get(client, id);
 const list = (client, q) => repo.list(client, q);
-module.exports = { create, update, get, list };
+const listPaged = (client, q) => repo.listPaged(client, q);
+module.exports = { create, update, get, list, listPaged };

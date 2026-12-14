@@ -33,8 +33,16 @@ vi.mock("@/lib/api-client", async () => {
         return NEW;
       }
       if (path === "/clients") return server.clients;
+      // A focused client that is not on the page is fetched on its own (X-01).
+      const one = path.match(/^\/clients\/([^/?]+)$/);
+      if (one) return (server.clients as { client_id: string }[]).find((c) => c.client_id === one[1]);
       return base.tenant(path);
     },
+    // The list pages from the server (X-01).
+    tenantPaged: async (path: string) =>
+      path.startsWith("/clients?")
+        ? { data: server.clients, total: server.clients.length }
+        : base.tenantPaged(path),
   };
 });
 vi.mock("@/app/auth/auth-context", async () => authContextMock());

@@ -107,6 +107,7 @@ async function update(client, { id, patch, actor = {}, env }) {
 
 const get = (client, id) => repo.get(client, id);
 const list = (client, q) => repo.list(client, q);
+const listPaged = (client, q) => repo.listPaged(client, q);
 
 /** Credit status for a client + a proposed additional exposure. */
 async function creditCheck(client, { clientId, additionalAmount = 0 }) {
@@ -197,4 +198,4 @@ async function discard(client, { id, actor = {} }) {
   });
 }
 
-module.exports = { create, update, get, list, creditCheck, setPublicReferenceConsent, discardCheck, discard };
+module.exports = { create, update, get, list, listPaged, creditCheck, setPublicReferenceConsent, discardCheck, discard };

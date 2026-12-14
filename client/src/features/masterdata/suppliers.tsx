@@ -7,7 +7,7 @@
  * actions. The detail view is shared (party-360.tsx); the edit form stays here.
  */
 import * as React from "react";
-import { tr } from "@/lib/i18n";
+import { tr, tv } from "@/lib/i18n";
 import { IndexRow } from "@/components/ui/index-row";
 import { Button } from "@/components/ui/button";
 import { FormButtons } from "@/components/ui/form-buttons";
@@ -47,6 +47,9 @@ const STATUS_TONE: Record<string, "ok" | "mute" | "blue" | "orange" | "warn"> = 
 import { PartyDossier } from "./party-360";
 import { MasterDataSettings } from "./master-data-settings";
 import { useCan } from "@/lib/route-access";
+import { usePartyRegister, REGISTER_PAGE_SIZE } from "./party-register";
+import { PageSettingsButton } from "@/components/page-settings-button";
+import { Pagination } from "@/components/ui/pagination";
 
 function SupplierForm({
   row,
@@ -55,7 +58,7 @@ function SupplierForm({
 }: {
   row: (api.Supplier & Partial<api.PartyExtras>) | null;
   onClose: () => void;
-  onSaved: () => void;
+  onSaved: (saved?: api.Supplier) => void;
 }) {
   const isNew = row === null;
   const [countryCode, setCountryCode] = React.useState(
@@ -178,7 +181,8 @@ function SupplierForm({
       ...(isNew ? { primary_contact, primary_address } : {}),
     };
     try {
-      if (isNew) await api.createSupplier(body);
+      let saved: api.Supplier | undefined;
+      if (isNew) saved = await api.createSupplier(body);
       else
         // An emptied box is sent as null (an unticked set as []), or the PATCH
         // would keep the old value (see clear-emptied.ts). The methods the
@@ -191,7 +195,7 @@ function SupplierForm({
             [...SUPPLIER_CLEARABLE, ...emptiedRegistrations(regs)],
           ),
         );
-      onSaved();
+      onSaved(saved);
       onClose();
     } catch (err) {
       setError(errMsg(err));
@@ -414,26 +418,24 @@ function SupplierForm({
 
 export function SuppliersPage() {
   const can = useCan("MOD-04");
-  const suppliers = useResource(() => api.listSuppliers(), []);
-  const [q, setQ] = React.useState("");
+  const suppliers = usePartyRegister<api.Supplier>("/suppliers", (s) => s.supplier_id);
+  const { q, setQ, search } = suppliers;
   const [editing, setEditing] = React.useState<api.Supplier | "new" | null>(
     null,
   );
   const [settings, setSettings] = React.useState(false);
 
-  const rows = React.useMemo(() => suppliers.data || [], [suppliers.data]);
+  const rows = suppliers.rows;
   // The open supplier lives in the URL (`?focus=<id>`), as on Clients — so a
   // ⌘K result, a drill-in or the back arrow can land on one (meeting 6, G5).
   const {
     record: selected,
     id: selId,
     open: select,
+    openId,
     close,
     preselect,
-  } = useRecordParam(rows, (s) => s.supplier_id);
-  const filtered = q
-    ? rows.filter((s) => s.name.toLowerCase().includes(q.toLowerCase()))
-    : rows;
+  } = useRecordParam(suppliers.known, (s) => s.supplier_id);
   // Opens the first supplier beside a desktop's detail pane — never on a
   // phone, where it is a full-screen sheet over the list (SplitPane onClose).
   React.useEffect(() => {
@@ -449,10 +451,8 @@ export function SuppliersPage() {
         description="Vendor master with a live 360: AVL, KYC, banks, WHT and payables."
         action={
           <div className="flex items-center gap-2">
-            <Button variant="ghost" size="sm" onClick={() => setSettings(true)}>
-              ⚙ Settings
-            </Button>
-            {can("create") && <Button onClick={() => setEditing("new")}>New supplier</Button>}
+            <PageSettingsButton label={tr("Supplier Settings")} onClick={() => setSettings(true)} />
+            {can("create") && <Button onClick={() => setEditing("new")}>{tr("New Supplier")}</Button>}
           </div>
         }
       />
@@ -470,20 +470,38 @@ export function SuppliersPage() {
           active={!!selected}
           onClose={close}
           sheetTitle={selected?.name}
+          selectionInUrl
         >
           <div className="space-y-2">
             <Input
-              placeholder="Search supplier…"
+              type="search"
+              aria-label={tr("Search Suppliers")}
+              placeholder={tr("Name, reference, NIU or email")}
               value={q}
               onChange={(e) => setQ(e.target.value)}
             />
             <div className="space-y-1 rounded-lg border p-1 lg:max-h-[70vh] lg:overflow-auto">
               {suppliers.loading ? (
                 <LoadingRow label="Loading suppliers…" />
-              ) : filtered.length === 0 ? (
-                <div className="px-3 py-4 micro">No suppliers.</div>
+              ) : rows.length === 0 ? (
+                search ? (
+                  <div className="px-3 py-4 micro">
+                    {tv("No supplier matches “{{q}}”.", { q: search })}
+                  </div>
+                ) : (
+                  <EmptyState
+                    title={tr("No suppliers yet")}
+                    action={
+                      can("create") ? (
+                        <Button size="sm" onClick={() => setEditing("new")}>
+                          {tr("New Supplier")}
+                        </Button>
+                      ) : undefined
+                    }
+                  />
+                )
               ) : (
-                filtered.map((s) => {
+                rows.map((s) => {
                   // Bug #10: prefer the lifecycle ladder over the boolean.
                   const status = s.registration_status || (s.is_active ? "ACTIVE" : "DEACTIVATED");
                   return (
@@ -502,6 +520,12 @@ export function SuppliersPage() {
                 })
               )}
             </div>
+            <Pagination
+              page={suppliers.page}
+              pageSize={REGISTER_PAGE_SIZE}
+              total={suppliers.total}
+              onPageChange={suppliers.setPage}
+            />
           </div>
           {selected ? (
             <PartyDossier
@@ -512,8 +536,8 @@ export function SuppliersPage() {
             />
           ) : (
             <EmptyState
-              title="No supplier selected"
-              hint="Choose a supplier from the list."
+              title={suppliers.focusMissing ? tr("This supplier could not be found") : tr("No supplier selected")}
+              hint={suppliers.focusMissing ? undefined : tr("Choose a supplier from the list.")}
             />
           )}
         </SplitPane>
@@ -522,7 +546,12 @@ export function SuppliersPage() {
         <SupplierForm
           row={editing === "new" ? null : editing}
           onClose={() => setEditing(null)}
-          onSaved={suppliers.reload}
+          onSaved={(saved) => {
+            suppliers.reload();
+            // A new supplier opens, as a new client does (L-03): its papers
+            // and Activate are on its 360.
+            if (editing === "new" && saved?.supplier_id) openId(saved.supplier_id);
+          }}
         />
       )}
       <MasterDataSettings

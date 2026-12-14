@@ -1,6 +1,7 @@
 /** Client master repository (MOD-03). All client_master SQL lives here. */
 "use strict";
-const { insertOne, getById, page, updateOne } = require("../../../shared/db/query-helpers");
+const { insertOne, getById, updateOne } = require("../../../shared/db/query-helpers");
+const partyList = require("../_shared/party-list");
 
 const insert = (client, data) => insertOne(client, "client_master", data);
 const get = (client, id) => getById(client, "client_master", "client_id", id);
@@ -12,20 +13,10 @@ async function update(client, id, fields) {
   return updateOne(client, "client_master", "client_id", id, fields, "*", null, { touch: "updated_at" });
 }
 
-async function list(client, q = {}) {
-  const { limit, offset } = page(q);
-  const params = [limit, offset];
-  const wh = [];
-  if (q.entity_id) { params.push(q.entity_id); wh.push("entity_id = $" + params.length); }
-  if (q.q) { params.push("%" + q.q + "%"); wh.push("name ILIKE $" + params.length); }
-  if (q.active !== undefined) { params.push(q.active === "true" || q.active === true); wh.push("is_active = $" + params.length); }
-  const where = wh.length ? "WHERE " + wh.join(" AND ") : "";
-  const { rows } = await client.query(
-    "SELECT * FROM client_master " + where + " ORDER BY created_at DESC LIMIT $1 OFFSET $2",
-    params,
-  );
-  return rows;
-}
+// X-01/X-02/A-06: paged, searched over the whole register, ordered by name.
+const SPEC = { table: "client_master", pk: "client_id" };
+const list = (client, q = {}) => partyList.list(client, SPEC, q);
+const listPaged = (client, q = {}) => partyList.listPaged(client, SPEC, q);
 
 
 /**
@@ -123,4 +114,4 @@ async function outstandingFor(client, clientId) {
   };
 }
 
-module.exports = { outstandingFor, insert, get, update, list };
+module.exports = { outstandingFor, insert, get, update, list, listPaged };
