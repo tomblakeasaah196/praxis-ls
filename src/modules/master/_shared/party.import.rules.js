@@ -660,7 +660,6 @@ function planFill(kind, r, p, L) {
     }
   }
   for (const d of w.documents) {
-    const type = r.refs[d.slot];
     if (!(p.doc_type_ids || []).map(String).includes(String(d.document_type_id))) {
       const { slot, ...doc } = d;
       fill.documents.push({ slot, ...doc });

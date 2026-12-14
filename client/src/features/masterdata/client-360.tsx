@@ -24,6 +24,7 @@ import * as api from "@/lib/masterdata-api";
 import { ClientForm } from "./clients";
 import { PartyDossier } from "./party-360";
 import { MasterDataSettings } from "./master-data-settings";
+import { ImportPartiesButton } from "./import-parties-button";
 import { Modal } from "@/components/ui/modal";
 import { tenant } from "@/lib/api-client";
 import { useCanUseModule, useCan } from "@/lib/route-access";
@@ -107,6 +108,7 @@ export function ClientsPage() {
                 {reviewCount > 0 ? <Pill tone="blue">{String(reviewCount)}</Pill> : null}
               </Button>
             ) : null}
+            <ImportPartiesButton kind="client" />
             <Button variant="ghost" size="sm" onClick={() => setSettings(true)}>
               ⚙ {tr("Settings")}
             </Button>
