@@ -39,6 +39,8 @@ const { KIND, SYNONYMS, MAX_ROWS, columnsFor } = require("./party.import.columns
 
 const SCHEMA = { client: clientMaster, supplier: supplierMaster };
 const STRONG = new Set(["Same tax / legal ID", "Identical name"]);
+/** The New Client form's "Possible duplicates" threshold (dedup.service). */
+const WEAK_MIN = 55;
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const CHILD_TARGETS = new Set(["contact", "address", "doc1", "doc2", "bank"]);
 
@@ -299,8 +301,15 @@ function buildPlan({ kind, rows = [], existing = [], lookups = {}, decisions = {
       match = byId.get(String(decision)) || null;
       if (!match) r.errors.push(`The ${k.label} picked for this row no longer exists`);
     } else if (decision !== "new") {
-      const ranked = dedup.rankCandidates(dedup.normalizeInput(dedupInput(values)), candidates, { min: 55, cap: 5 });
-      const strong = ranked.filter((c) => c.reasons.some((x) => STRONG.has(x)));
+      // Ranked at any score, then judged: a STRONG reason stands on its own
+      // (an identical name scores 40, under the form's 55, and the owner's
+      // rule still calls it the same company), a weaker one only past the
+      // form's own threshold, so what the preview holds back is what the
+      // New Client form would have flagged as a possible duplicate.
+      const all = dedup.rankCandidates(dedup.normalizeInput(dedupInput(values)), candidates, { min: 1, cap: 50 });
+      const isStrong = (c) => c.reasons.some((x) => STRONG.has(x));
+      const strong = all.filter(isStrong);
+      const ranked = all.filter((c) => isStrong(c) || c.score >= WEAK_MIN).slice(0, 5);
       if (strong.length === 1) {
         const p = byId.get(String(strong[0].id));
         const onlyName = !strong[0].reasons.includes("Same tax / legal ID");
@@ -453,6 +462,11 @@ function rowWrites(kind, r, country) {
       default: break;
     }
   }
+  // What the plan settled on the row's behalf: the only corporate entity, and
+  // the country taken from it. Without these a defaulted row would be created
+  // with neither, and so with no reference number.
+  if (r.refs.entity && !master.entity_id) master.entity_id = r.refs.entity.entity_id;
+  if (country && !master.country_code) master.country_code = country;
   const documents = ["doc1", "doc2"].filter((d) => docs[d].document_type_id).map((d) => ({ slot: d, ...docs[d] }));
   return {
     master,
@@ -635,12 +649,10 @@ function planFill(kind, r, p, L) {
     }
   };
   if (w.contact) {
-    if (p.has_contact) r.kept.push({ column: "Primary contact", recorded: "already has a contact", file: w.contact.name });
-    else { fill.contact = { ...w.contact, role_tags: [kind === "client" ? "BILLING" : "OPERATIONS"] }; childChange("contact"); }
+    if (!p.has_contact) { fill.contact = { ...w.contact, role_tags: [kind === "client" ? "BILLING" : "OPERATIONS"] }; childChange("contact"); }
   }
   if (w.address) {
-    if (p.has_address) r.kept.push({ column: "Address", recorded: "already has an address", file: [w.address.line1, w.address.city].filter(Boolean).join(", ") });
-    else {
+    if (!p.has_address) {
       fill.address = { ...w.address, type: "REGISTERED" };
       if (blank(p.address) && w.address.line1) fill.masterAddress.address = w.address.line1;
       if (blank(p.city) && w.address.city) fill.masterAddress.city = w.address.city;
@@ -649,18 +661,15 @@ function planFill(kind, r, p, L) {
   }
   for (const d of w.documents) {
     const type = r.refs[d.slot];
-    if ((p.doc_type_ids || []).map(String).includes(String(d.document_type_id))) {
-      r.kept.push({ column: `${d.slot === "doc1" ? "Document 1" : "Document 2"}`, recorded: `already has a ${type.name}`, file: d.physical_ref || type.name });
-    } else {
+    if (!(p.doc_type_ids || []).map(String).includes(String(d.document_type_id))) {
       const { slot, ...doc } = d;
       fill.documents.push({ slot, ...doc });
       childChange(slot);
     }
   }
   if (w.bank) {
-    if (p.has_bank || pendingOf(p, "BANK_CREATE")) {
-      r.kept.push({ column: "Bank account", recorded: p.has_bank ? "already has a bank account" : "a bank account is waiting for approval", file: w.bank.bank_name || w.bank.account_number || w.bank.iban });
-    } else { fill.bank = w.bank; childChange("bank"); }
+    if (!p.has_bank && pendingOf(p, "BANK_CREATE")) r.warnings.push("A bank account is already waiting for approval, so the bank cells are left to it");
+    else if (!p.has_bank) { fill.bank = w.bank; childChange("bank"); }
   }
 
   const patch = { ...fill.master, ...fill.masterAddress };
