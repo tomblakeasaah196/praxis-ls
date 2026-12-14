@@ -1,0 +1,9 @@
+{
+  "note": "What a transcriber returns for the reference clips, in the forms Groq (Whisper) and Gemini write them: numbers as digits, hours as '9 h' or '15h00', 'n° 4', typographic apostrophes. Scored by tests/unit/call-diagnostics.test.js against reference.json. CALL-01 (11/12/2026). When a LIVE run misses a clip, its report carries a 'heard:' line: add that text here (with the run id) so the scoring is pinned by what providers really return.",
+  "samples": [
+    { "language": "fr", "provider": "groq", "form": "digits and '9 h'", "text": "Bonjour, ici le service des expéditions de Douala au sujet du conteneur numéro 4. Le camion a quitté le port ce matin à 9 h et doit arriver à l'entrepôt avant 15 h. Merci de prévoir 2 personnes pour le déchargement et de m'envoyer le bon de livraison signé une fois tout compté." },
+    { "language": "fr", "provider": "gemini", "form": "'n° 4', '9h', '15h00', typographic apostrophes", "text": "Bonjour, ici le service des expéditions de Douala au sujet du conteneur n° 4. Le camion a quitté le port ce matin à 9h et doit arriver à l’entrepôt avant 15h00. Merci de prévoir deux personnes pour le déchargement et de m’envoyer le bon de livraison signé une fois tout compté." },
+    { "language": "en", "provider": "groq", "form": "digits", "text": "Good morning, this is the Douala dispatch desk calling about container number 4. The truck left the port at 9 this morning and should reach the warehouse before 3 this afternoon. Please have 2 people ready to unload, and send me the signed delivery note once everything is counted." },
+    { "language": "en", "provider": "gemini", "form": "'no. 4'", "text": "Good morning, this is the Douala dispatch desk calling about container no. 4. The truck left the port at nine this morning and should reach the warehouse before three this afternoon. Please have two people ready to unload and send me the signed delivery note once everything is counted." }
+  ]
+}

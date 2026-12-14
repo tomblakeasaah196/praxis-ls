@@ -56,7 +56,12 @@ function app() {
   a.use((req, _res, next) => {
     req.tenant = { slug: "acme" };
     req.env = "live";
-    const db = (fn) => fn({ query: async () => ({ rows: [] }) });
+    // An open run of this user's, for the routes that look one up.
+    const db = (fn) => fn({
+      query: async (sql) => (/FROM comms_call_diagnostic_run WHERE run_id/.test(sql)
+        ? { rows: [{ run_id: RUN, user_id: "11111111-1111-1111-1111-111111111111", status: "RUNNING", steps: [] }] }
+        : { rows: [] }),
+    });
     req.tenantDb = db;
     req.identityDb = db;
     next();
@@ -114,5 +119,22 @@ describe("the Test right gates every diagnostics route", () => {
       .send({ status: "pass", detail: { blob: "x".repeat(500) } });
     expect(res.status).toBe(422);
     expect(spy).not.toHaveBeenCalled();
+  });
+
+  // CALL-01 (11/12/2026): this route answered 500 on every LIVE run, "Cannot
+  // read properties of undefined (reading 'stunUrls')": the test minted its
+  // relay credential without the relay #696 made an input. Through the real
+  // service now, with the relay and secret mocked at their sources.
+  test("step 7's relay credential is served with the configured relay, as a call's is", async () => {
+    jest.spyOn(require("../../src/services/platform/runtime-config.service"), "turn").mockResolvedValue({
+      host: "turn.example.test", secretSet: true, portUdp: 3478, portTcp: 3478, tlsPort: 5349,
+      transports: "udp,tcp", stunUrls: "", backupHost: "",
+    });
+    jest.spyOn(require("../../src/modules/smartcomm/smartcomm.turn.secret.service"), "activeSecret").mockResolvedValue("s3cret");
+    const res = await request(app()).get(`/diagnostics/runs/${RUN}/ice`).set("x-grants", "MOD-64V:test");
+    expect(res.status).toBe(200);
+    expect(res.body.data.turnConfigured).toBe(true);
+    expect(res.body.data.iceTransportPolicy).toBe("relay");
+    expect(JSON.stringify(res.body.data.iceServers)).toMatch(/turns:turn\.example\.test:5349/);
   });
 });

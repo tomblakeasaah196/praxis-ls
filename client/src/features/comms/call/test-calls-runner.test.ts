@@ -7,6 +7,7 @@
 import { describe, it, expect, vi } from "vitest";
 import { runDeviceSteps, SPEECH_LEVEL, type DeviceApi, type DeviceDeps } from "./test-calls-runner";
 import type { DiagResult } from "@/lib/smartcomm-api";
+import { ApiError } from "@/lib/api-client";
 
 const stream = { getTracks: () => [{ stop: vi.fn() }] } as unknown as MediaStream;
 const ICE = { iceServers: [{ urls: ["stun:turn.example.test:3478"] }], turnConfigured: true };
@@ -99,6 +100,16 @@ describe("the device steps", () => {
     expect(reports.connection.code).toBe("RELAY_REFUSED");
   });
 
+  it("a relay this network cannot reach at all is named as the network's (the server shows it amber)", async () => {
+    const { a, reports } = api();
+    await runDeviceSteps(a, deps({
+      stunAddress: async () => false,
+      relayCall: async () => ({ connected: false, stats: { rttMs: null, jitterMs: null, lossPct: null } }),
+    }));
+    expect(reports.connection).toMatchObject({ status: "fail", code: "RELAY_BLOCKED" });
+    expect(reports.connection.fix).toMatch(/another network/);
+  });
+
   it("no relay configured is a warning when STUN works", async () => {
     const { a, reports } = api({ ice: async () => ({ ...ICE, turnConfigured: false }) });
     await runDeviceSteps(a, deps());
@@ -129,5 +140,25 @@ describe("the device steps", () => {
     await runDeviceSteps(a, deps());
     expect(reports.connection).toMatchObject({ status: "fail", code: "DEVICE_ERROR" });
     expect(reports.ring.status).toBe("pass");
+  });
+
+  // CALL-01 (11/12/2026): LIVE's step 7 (a 500) and step 8 (a 400) both read
+  // DEVICE_ERROR, which pointed at the runner's device for a server fault.
+  it("a refusal from our server is named as the server's, with its code and request id", async () => {
+    const err = Object.assign(new ApiError("INTERNAL_ERROR", "Something went wrong", 500), { requestId: "req-42" });
+    const { a, reports } = api({ ice: async () => { throw err; } });
+    await runDeviceSteps(a, deps());
+    expect(reports.connection).toMatchObject({
+      status: "fail", code: "SERVER_ERROR",
+      detail: { status: 500, error_code: "INTERNAL_ERROR", request_id: "req-42" },
+    });
+    expect(reports.connection.cause).toMatch(/500 INTERNAL_ERROR/);
+    expect(reports.ring.status).toBe("pass");
+  });
+
+  it("an upload the server refuses fails step 8 as the server's", async () => {
+    const { a, reports } = api({ upload: async () => { throw new ApiError("BAD_STORAGE_BUFFER", "Only binary buffers can be stored", 400); } });
+    await runDeviceSteps(a, deps());
+    expect(reports.recording).toMatchObject({ status: "fail", code: "SERVER_ERROR" });
   });
 });

@@ -1169,8 +1169,8 @@ async function raiseOpsAlert({ call, failures, tenantMeta, env = "live" }) {
  */
 /**
  * `diagnostics = { only }` (calls audit PR-7) forces one summary vendor with
- * no fallback hop, so a test proves Gemini and DeepSeek each on their own.
- * Production never passes it (O2: Gemini first, DeepSeek as the last resort).
+ * no fallback hop, so a test proves Gemini and Claude each on their own.
+ * Production never passes it (O2: Gemini first, Claude as the last resort).
  */
 async function draftSummary({ call, names, rows, parts, language, verdict, diagnostics = null }) {
   const v = verdict || assess({ call, parts, names });

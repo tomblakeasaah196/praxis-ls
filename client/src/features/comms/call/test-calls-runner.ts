@@ -20,6 +20,7 @@
  */
 import { tr, tv } from "@/lib/i18n";
 import type { DiagResult, IceConfig } from "@/lib/smartcomm-api";
+import { ApiError } from "@/lib/api-client";
 import { checkDeviceRing, needsInstall, type DeviceRingStatus } from "../call/device-ring-check";
 import { applyNoiseSuppression } from "../call/noise-suppression";
 import { CallRecorder, type RecorderPart } from "../call/call-recorder";
@@ -195,11 +196,21 @@ export async function connectionStep(api: DeviceApi, deps: DeviceDeps): Promise<
     rtt_ms: call.stats.rttMs, jitter_ms: call.stats.jitterMs, loss_pct: call.stats.lossPct,
   };
   if (!call.connected) {
-    return {
-      status: "fail", code: "RELAY_REFUSED", ms: deps.now() - t0, detail,
-      cause: tv("A test call through the relay did not connect within {{s}} seconds: the relay refused the credential or its ports are blocked from this network.", { s: RELAY_WAIT_MS / 1000 }),
-      fix: tr("Try another network; if it fails everywhere, tell support the relay (TURN) is refusing calls."),
-    };
+    // The relay's own address answered (STUN) and the call still did not
+    // connect: the relay refused the credential, which is the server's. No
+    // answer at all: this network blocks the relay (the server marks that
+    // amber, CALL-01).
+    return stun
+      ? {
+        status: "fail", code: "RELAY_REFUSED", ms: deps.now() - t0, detail,
+        cause: tv("A test call through the relay did not connect within {{s}} seconds, although the relay answered: it refused the credential.", { s: RELAY_WAIT_MS / 1000 }),
+        fix: tr("Tell support the relay (TURN) is refusing calls; this report names the run."),
+      }
+      : {
+        status: "fail", code: "RELAY_BLOCKED", ms: deps.now() - t0, detail,
+        cause: tv("This network did not let a test call reach the relay within {{s}} seconds.", { s: RELAY_WAIT_MS / 1000 }),
+        fix: tr("Try another network (mobile data instead of this Wi-Fi). If it fails on every network, tell support."),
+      };
   }
   const slow = (call.stats.rttMs ?? 0) > 400;
   const lossy = (call.stats.lossPct ?? 0) > 5;
@@ -252,6 +263,30 @@ export async function recordingStep(stream: MediaStream, api: DeviceApi, deps: D
 }
 
 /**
+ * A step that threw. A refusal from OUR server is named as one, with its code
+ * and request id: CALL-01 (11/12/2026) found steps 7 and 8 reported as
+ * DEVICE_ERROR on every run, which read as the runner's device while the
+ * server was answering 500 and 400.
+ */
+export function failureOf(err: unknown): DiagResult {
+  if (err instanceof ApiError) {
+    return {
+      status: "fail", code: "SERVER_ERROR",
+      cause: tv("The server refused this step ({{status}} {{code}}): {{msg}}", {
+        status: err.status, code: err.code, msg: String(err.message || "").slice(0, 200),
+      }),
+      fix: tr("Tell support: copy this report, it names the request."),
+      detail: { status: err.status, error_code: err.code, request_id: err.requestId || null },
+    };
+  }
+  return {
+    status: "fail", code: "DEVICE_ERROR",
+    cause: String((err as Error)?.message || err).slice(0, 300),
+    fix: tr("Run the test again; if it repeats, copy the report for support."),
+  };
+}
+
+/**
  * Steps 4–8 in order. Each is reported as it finishes; one that throws is
  * reported as failed with the error, and the run goes on to the next.
  */
@@ -266,11 +301,7 @@ export async function runDeviceSteps(
     try {
       result = await fn();
     } catch (err) {
-      result = {
-        status: "fail", code: "DEVICE_ERROR",
-        cause: String((err as Error)?.message || err).slice(0, 300),
-        fix: tr("Run the test again; if it repeats, copy the report for support."),
-      };
+      result = failureOf(err);
     }
     if (result) await api.report(key, result);
   };

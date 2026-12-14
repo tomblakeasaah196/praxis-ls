@@ -18,6 +18,8 @@ const A = vi.hoisted(() => ({
   get: vi.fn(),
   report: vi.fn(),
   finish: vi.fn(),
+  ack: vi.fn(),
+  socket: {} as Record<string, (p: unknown) => void>,
 }));
 vi.mock("@/lib/smartcomm-api", async (orig) => ({
   ...(await orig<typeof import("@/lib/smartcomm-api")>()),
@@ -29,9 +31,14 @@ vi.mock("@/lib/smartcomm-api", async (orig) => ({
   diagRing: async () => ({ nonce: "n1", result: { sent: 1, failed: 0, total: 1 } }),
   diagIce: async () => ({ iceServers: [], turnConfigured: true }),
   uploadDiagPart: async () => A.start.mock.results[0]?.value,
-  ackDiagSignal: async () => ({}),
+  ackDiagSignal: (...a: unknown[]) => A.ack(...a),
 }));
-vi.mock("@/lib/comms-socket", () => ({ getCommsSocket: () => ({ on: vi.fn(), off: vi.fn() }) }));
+vi.mock("@/lib/comms-socket", () => ({
+  getCommsSocket: () => ({
+    on: (event: string, fn: (p: unknown) => void) => { A.socket[event] = fn; },
+    off: vi.fn(),
+  }),
+}));
 
 import { TestCalls } from "./test-calls";
 import type { DeviceDeps } from "./test-calls-runner";
@@ -70,6 +77,8 @@ beforeEach(() => {
   A.cap = { limit: 3, used: 0, remaining: 3, next_available_at: null };
   A.runs = [];
   A.start.mockReset().mockResolvedValue(runOf("RUNNING"));
+  A.ack.mockReset().mockResolvedValue(runOf("RUNNING"));
+  A.socket = {};
   A.report.mockReset().mockResolvedValue(runOf("RUNNING"));
   A.finish.mockReset().mockResolvedValue(runOf("RUNNING"));
   A.get.mockReset().mockResolvedValue(runOf("FAILED", { 9: { status: "fail", code: "GROQ_FAILED", cause: "EN clip via Groq: 401" } }));
@@ -117,5 +126,32 @@ describe("Test Calls", () => {
     renderTab();
     await userEvent.click(await screen.findByRole("button", { name: /24 Sept 2026/ }));
     expect(await screen.findByRole("list", { name: "Test steps" })).toBeInTheDocument();
+  });
+
+  // CALL-01 (11/12/2026): the worker's signal arrives before the start
+  // request's answer, and was dropped as "not my run" on every LIVE run.
+  it("the worker's live signal that beats the start answer is still echoed", async () => {
+    let answer: (r: DiagRun) => void = () => {};
+    A.start.mockReturnValue(new Promise<DiagRun>((r) => { answer = r; }));
+    renderTab();
+    await userEvent.click(await screen.findByRole("button", { name: "Run the test" }));
+    await waitFor(() => expect(A.start).toHaveBeenCalled());
+    // The signal, then (later) the run id.
+    A.socket["comms:diagnostics"]({ run_id: "r1", kind: "signal", nonce: "nonce-123" });
+    A.socket["comms:diagnostics"]({ run_id: "someone-elses", kind: "signal", nonce: "nonce-999" });
+    expect(A.ack).not.toHaveBeenCalled();
+    answer(runOf("RUNNING"));
+    await waitFor(() => expect(A.ack).toHaveBeenCalledWith("r1", "nonce-123"));
+    expect(A.ack).toHaveBeenCalledTimes(1);
+  });
+
+  it("a signal after the run is known is echoed at once, and a stray one is ignored", async () => {
+    renderTab();
+    await userEvent.click(await screen.findByRole("button", { name: "Run the test" }));
+    await waitFor(() => expect(A.finish).toHaveBeenCalledWith("r1"));
+    A.socket["comms:diagnostics"]({ run_id: "r1", kind: "signal", nonce: "nonce-123" });
+    A.socket["comms:diagnostics"]({ run_id: "r2", kind: "signal", nonce: "nonce-999" });
+    await waitFor(() => expect(A.ack).toHaveBeenCalledWith("r1", "nonce-123"));
+    expect(A.ack).toHaveBeenCalledTimes(1);
   });
 });
