@@ -60,13 +60,16 @@ function makeDecide(kind) {
   };
 }
 
+/** Who is reading, for the Pending Approval card's per-row answers. */
+const viewerOf = (req) => (req.user ? { user_id: req.user.user_id, role_ids: req.user.role_ids || [], is_ceo: req.user.is_ceo === true } : null);
+
 function build(kind) {
   const decideChange = makeDecide(kind);
   const dossier = kind === "client" ? party360.clientDossier : party360.supplierDossier;
   return {
     dossier: asyncHandler(async (req, res) => {
       const canSee = await canSeeFinancials(req);
-      res.json({ data: await req.tenantDb((c) => dossier(c, { partyId: req.params.id, canSeeFinancials: canSee })) });
+      res.json({ data: await req.tenantDb((c) => dossier(c, { partyId: req.params.id, canSeeFinancials: canSee, viewer: viewerOf(req) })) });
     }),
     // Invoice-level aging drill-down for the 360's Aging cards (receivables for
     // a client, payables for a supplier) — ?bucket=current|d1_30|d31_60|d61_90|d90_plus.
@@ -173,4 +176,5 @@ function build(kind) {
   };
 }
 
-module.exports = { build, maskBank, assertApproveGrant, makeDecide };
+module.exports = {
+  viewerOf, build, maskBank, assertApproveGrant, makeDecide };

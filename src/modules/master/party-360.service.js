@@ -254,7 +254,7 @@ async function supplierKpis(c, partyId) {
 }
 
 /** GET /clients/:id/360 */
-async function clientDossier(c, { partyId, canSeeFinancials = false }) {
+async function clientDossier(c, { partyId, canSeeFinancials = false, viewer = null }) {
   const party = await one(
     c,
     "SELECT cm.*, ct.name AS category_name FROM client_master cm LEFT JOIN client_type ct ON ct.client_type_id = cm.client_type_id WHERE cm.client_id = $1",
@@ -295,14 +295,14 @@ async function clientDossier(c, { partyId, canSeeFinancials = false }) {
   const [aliases, duplicate_candidates, pending_changes] = [
     await aliasesFor(c, "client", partyId),
     await duplicatesFor(c, "client", party, coll.registrations),
-    await changeRequest.pendingFor(c, { kind: "client", partyId }),
+    await changeRequest.pendingFor(c, { kind: "client", partyId, viewer }),
   ];
 
   return { party, kpis, compliance: comp, gl_parity: parity, ...coll, dossiers, invoices, receipts, advances, aliases, duplicate_candidates, pending_changes };
 }
 
 /** GET /suppliers/:id/360 */
-async function supplierDossier(c, { partyId, canSeeFinancials = false }) {
+async function supplierDossier(c, { partyId, canSeeFinancials = false, viewer = null }) {
   const party = await one(
     c,
     "SELECT sm.*, st.name AS category_name FROM supplier_master sm LEFT JOIN supplier_type st ON st.supplier_type_id = sm.supplier_type_id WHERE sm.supplier_id = $1",
@@ -325,7 +325,7 @@ async function supplierDossier(c, { partyId, canSeeFinancials = false }) {
     await supplierScorecard.evaluate(c, { supplierId: partyId }),
     await aliasesFor(c, "supplier", partyId),
     await duplicatesFor(c, "supplier", party, coll.registrations),
-    await changeRequest.pendingFor(c, { kind: "supplier", partyId }),
+    await changeRequest.pendingFor(c, { kind: "supplier", partyId, viewer }),
   ];
 
   return { party, kpis, compliance: comp, gl_parity: parity, ...coll, purchase_orders, supplier_invoices, scorecard, aliases, duplicate_candidates, pending_changes };

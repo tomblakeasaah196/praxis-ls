@@ -50,6 +50,7 @@ import {
 import { EyeIcon } from "@/components/ui/icons";
 import * as api from "@/lib/masterdata-api";
 import { DiscardDraftClient } from "./client-discard";
+import { PendingChangesCard } from "./pending-changes-card";
 import { useUrlTab } from "@/lib/use-url-tab";
 import { useRefreshEvent } from "@/lib/open-in-app";
 import { ClientPortalTab } from "@/features/portal/client-portal-staff";
@@ -1345,78 +1346,6 @@ function ScorecardCard({ s }: { s: api.Scorecard }) {
   );
 }
 
-/** Pending sensitive-field / merge change requests awaiting a second approver (§8). */
-function PendingChangesCard({
-  items,
-  kind,
-  partyId,
-  onAct,
-  canDecide,
-}: {
-  items: api.PendingChange[];
-  kind: api.PartyKind;
-  partyId: string;
-  onAct: (fn: () => Promise<unknown>, ok: string) => void;
-  /** Approve and Reject are the party's `approve` grant; without it the card
-   *  only says what is waiting. */
-  canDecide: boolean;
-}) {
-  if (!items || items.length === 0) return null;
-  return (
-    <div className="rounded-xl border border-warn/40 bg-warn-fill/40 p-4">
-      <h4 className="mb-2 flex items-center gap-2 text-sm font-semibold text-foreground">
-        <Pill tone="orange">Pending approval</Pill> Sensitive changes
-      </h4>
-      <ul className="space-y-2">
-        {items.map((c) => (
-          <li
-            key={c.change_request_id}
-            className="flex flex-wrap items-center justify-between gap-2 text-sm"
-          >
-            <span className="text-muted-foreground">
-              {enumLabel(c.change_type)}
-              {c.reason ? ` · ${c.reason}` : ""}
-            </span>
-            {canDecide && (
-              <div className="flex gap-2">
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={() =>
-                    onAct(
-                      () => api.approveChange(kind, partyId, c.change_request_id),
-                      "Change approved",
-                    )
-                  }
-                >
-                  Approve
-                </Button>
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  onClick={() =>
-                    onAct(
-                      () => api.rejectChange(kind, partyId, c.change_request_id),
-                      "Change rejected",
-                    )
-                  }
-                >
-                  Reject
-                </Button>
-              </div>
-            )}
-          </li>
-        ))}
-      </ul>
-      {canDecide && (
-        <p className="mt-2 micro">
-          Maker-checker: the person who raised a change cannot approve it.
-        </p>
-      )}
-    </div>
-  );
-}
-
 /* The KPI drill-in dialog itself lives in components/kpi-details-modal — the entity
  * dossier opens the same one. The row derivation below is party-specific. */
 /** Which KPI a click opened — one of the four tiles per party kind. The
@@ -2186,11 +2115,17 @@ export function PartyDossier({
         canMerge={mayApprove}
       />
       <PendingChangesCard
-        items={d.pending_changes || []}
-        kind={kind}
-        partyId={partyId}
-        onAct={act}
-        canDecide={mayApprove}
+        items={d.pending_changes}
+        approveGrant={mayApprove}
+        onDecide={(crid, action, body) =>
+          action === "approve"
+            ? api.approveChange(kind, partyId, crid, body)
+            : api.rejectChange(kind, partyId, crid, body)
+        }
+        onDone={(message) => {
+          toast.success(message);
+          reload();
+        }}
       />
 
       {/* KPI strip — every tile except "Credit available" is a drill-in. The

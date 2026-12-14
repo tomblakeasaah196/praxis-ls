@@ -477,8 +477,18 @@ async function reject(c, { kind, partyId, changeRequestId, note = null, actor = 
  * What waits on a record, for its 360's Pending Approval card: the change in
  * words, from and to, who raised it and when, and who decides (the chain
  * step's role or named person). Role and user names are identity data.
+ *
+ * `viewer` (the session's user_id, role_ids, is_ceo) answers, per row, whether
+ * this person raised it (`mine`: never offered Approve, audit A-04, unless the
+ * CEO, who is asked first and logged) and whether the chain's step is theirs
+ * (`chain_decides`). A row with no chain is decided by the register's approve
+ * grant, which the screen already knows.
+ *
+ * The raw payload and previous values are NOT returned: a bank change carries
+ * an account number, and the 360 is read by roles that may not see one. The
+ * card reads `change`, which masks it.
  */
-async function pendingFor(c, { kind, partyId }) {
+async function pendingFor(c, { kind, partyId, viewer = null }) {
   const { identityPrefix } = require("../../../shared/db/identity-schema");
   const idp = await identityPrefix(c);
   const { rows } = await c.query(
@@ -500,11 +510,22 @@ async function pendingFor(c, { kind, partyId }) {
       ORDER BY pcr.requested_at DESC`,
     [kind, partyId],
   );
-  return rows.map((r) => ({
-    ...r,
-    label: CHANGE_LABEL[r.change_type] || "Change",
-    change: describe(r.change_type, r.payload, r.previous || {}),
-  }));
+  const me = viewer && viewer.user_id ? String(viewer.user_id) : null;
+  const held = new Set(((viewer && viewer.role_ids) || []).map(String));
+  const ceo = !!(viewer && viewer.is_ceo === true);
+  return rows.map(({ payload, previous, ...r }) => {
+    const mine = !!(me && r.requested_by && String(r.requested_by) === me);
+    const chainDecides = !!r.via_chain && (ceo
+      || (r.assigned_user_id ? String(r.assigned_user_id) === me : held.has(String(r.assigned_role_id || ""))));
+    return {
+      ...r,
+      label: CHANGE_LABEL[r.change_type] || "Change",
+      change: describe(r.change_type, payload, previous || {}),
+      mine,
+      can_override: mine && ceo,
+      chain_decides: chainDecides,
+    };
+  });
 }
 
 // ── The master edit: which changes are governed ─────────────────────────────

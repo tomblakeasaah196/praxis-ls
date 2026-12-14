@@ -52,7 +52,7 @@ module.exports = {
     const governance = await dossierService.canSeeGovernance(req);
     const financials = await dossierService.canSeeFinancials(req);
     const capabilities = await dossierService.capabilitiesFor(req);
-    const data = await req.tenantDb((c) => dossierService.dossier(c, req.params.id, { governance, financials, capabilities, tax: capabilities.view === true }));
+    const data = await req.tenantDb((c) => dossierService.dossier(c, req.params.id, { governance, financials, capabilities, tax: capabilities.view === true, viewer: require("../_shared/actions").viewerOf(req) }));
     res.json({ data });
   }),
 

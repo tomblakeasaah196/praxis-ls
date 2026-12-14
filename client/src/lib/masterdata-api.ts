@@ -546,6 +546,11 @@ export type TaxObligation = {
    */
   tax_number?: string | null;
   redacted?: boolean;
+  /** Who files it; the override of the registration's own Responsible. */
+  responsible_user_id?: string | null;
+  responsible_name?: string | null;
+  /** Why it was waived, when it was. */
+  status_reason?: string | null;
 };
 
 export type LetterheadConfig = {
@@ -862,6 +867,8 @@ export type Entity360 = {
   /** PR-01: the caller's MOD-01 view/edit/approve + public-story capabilities.
    *  Absent (null) for non-request reads such as the AI surface. */
   capabilities: EntityCapabilities | null;
+  /** A status change waiting on the Corporate Entities approval chain (D1). */
+  pending_changes?: PendingChange[];
 };
 
 export const listEntities = () => tenant<Entity[]>("/entities");
@@ -877,14 +884,34 @@ export const setEntityActive = (id: string, active: boolean) =>
 export const getEntity = (id: string) => tenant<Entity>(`/entities/${id}`);
 export const entityDossier = (id: string) =>
   tenant<Entity360>(`/entities/${id}/360`);
+/** Decide an entity's pending status change from its 360 (D1). */
+export const decideEntityChange = (
+  id: string,
+  changeRequestId: string,
+  action: "approve" | "reject",
+  body: ChangeDecision = {},
+) =>
+  tenant(`/entities/${id}/change-requests/${changeRequestId}/${action}`, {
+    method: "POST",
+    body,
+  });
+/**
+ * In LIVE a lifecycle change may need an approval: the server then answers 202
+ * with `{ pending: true, change_request_id, change_type: "STATUS" }` instead of
+ * the updated entity, and nothing has changed yet.
+ */
+export type EntityStatusResult =
+  | Entity
+  | { pending: true; change_request_id: string; change_type: "STATUS" };
 export const setEntityStatus = (
   id: string,
   status: EntityLifecycle,
   reason?: string,
 ) =>
-  tenant<Entity>(`/entities/${id}/status`, {
+  tenant<EntityStatusResult>(`/entities/${id}/status`, {
     method: "POST",
-    body: { status, reason },
+    // A reason only when one is given: an empty one is not a reason.
+    body: reason ? { status, reason } : { status },
   });
 export const setEntityStructure = (id: string, body: Record<string, unknown>) =>
   tenant<Entity>(`/entities/${id}/structure`, { method: "POST", body });
@@ -2367,12 +2394,29 @@ export type PendingChange = {
   change_type: string;
   target_table?: string | null;
   target_id?: string | null;
-  payload?: Record<string, unknown> | null;
   reason?: string | null;
   status: string;
   requested_by?: string | null;
+  requested_by_name?: string | null;
   requested_at?: string;
+  /** "Client · Probe SARL · Status: Draft to Active", as the Approvals list names it. */
+  summary?: string | null;
+  /** The change in words, from and to: "Status: Draft to Active". */
+  change?: string | null;
+  label?: string | null;
+  approval_task_id?: string | null;
+  /** Decided by the register's approval chain (D1); false: by the approve grant. */
+  via_chain?: boolean;
+  decider_role?: string | null;
+  decider_name?: string | null;
+  /** The reader raised it: never offered Approve (A-04), the CEO excepted. */
+  mine?: boolean;
+  can_override?: boolean;
+  /** The chain's current step is the reader's (role or named person). */
+  chain_decides?: boolean;
 };
+/** A decision from a 360's Pending Approval card. A rejection carries why. */
+export type ChangeDecision = { note?: string; ceo_override?: boolean };
 export type Scorecard = {
   score_on_time: number;
   score_claims: number;
@@ -2579,17 +2623,21 @@ export const approveChange = (
   kind: PartyKind,
   id: string,
   changeRequestId: string,
+  body: ChangeDecision = {},
 ) =>
   tenant(`${base(kind)}/${id}/change-requests/${changeRequestId}/approve`, {
     method: "POST",
+    body,
   });
 export const rejectChange = (
   kind: PartyKind,
   id: string,
   changeRequestId: string,
+  body: ChangeDecision = {},
 ) =>
   tenant(`${base(kind)}/${id}/change-requests/${changeRequestId}/reject`, {
     method: "POST",
+    body,
   });
 
 /* ── Masked-bank reveal (PR3-C §3.5) — finance/CEO only; audited server-side ─── */

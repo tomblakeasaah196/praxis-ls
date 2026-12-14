@@ -333,7 +333,7 @@ function letterheadSource(entity, { addresses, registrations, config = null }) {
  *                          canSeeGovernance, _shared/confidential.canSeeFinancials,
  *                          capabilitiesFor, and canSeeRegistrations
  */
-async function dossier(c, id, { governance = false, financials = false, capabilities = null, tax = false } = {}) {
+async function dossier(c, id, { governance = false, financials = false, capabilities = null, tax = false, viewer = null } = {}) {
   const entity = await repo.get(c, id);
   if (!entity) throw new AppError("NOT_FOUND", "Entity not found", 404);
 
@@ -473,7 +473,7 @@ async function dossier(c, id, { governance = false, financials = false, capabili
     capabilities: capabilities || null,
     // A status change waiting on the Corporate Entities chain (D1), for the
     // 360's Pending Approval card.
-    pending_changes: await require("./_shared/change-request.service").pendingFor(c, { kind: "corporate_entity", partyId: id }),
+    pending_changes: await require("./_shared/change-request.service").pendingFor(c, { kind: "corporate_entity", partyId: id, viewer }),
   };
 }
 
