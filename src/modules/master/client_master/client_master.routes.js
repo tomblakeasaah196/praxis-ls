@@ -21,7 +21,9 @@ router.post("/dedupe-check", requirePermission(MODULE, "view"), validate(partyCo
 
 // Who can be named account manager (PR 3, 14200) — the account manager
 // picker's search, gated like naming one. Static prefix, before /:id.
-router.get("/account-manager-candidates", requireAnyPermission([[MODULE, "edit"], ["MOD-64C", "edit"]]), controller.accountManagerCandidates);
+// F-11: New Client offers the picker, so a role that may only CREATE a client
+// (Sales) reads it too; the list is names and job titles of app users.
+router.get("/account-manager-candidates", requireAnyPermission([[MODULE, "create"], [MODULE, "edit"], ["MOD-64C", "edit"]]), controller.accountManagerCandidates);
 
 router.get("/", requirePermission(MODULE, "view"), controller.list);
 router.get("/:id", requirePermission(MODULE, "view"), controller.get);

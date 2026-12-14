@@ -223,7 +223,7 @@ describe("the header and panels of a client's 360", () => {
     expect(await screen.findByRole("heading", { name: "Kribi Freight SARL" })).toBeInTheDocument();
     // The panels still SAY what is going on...
     expect(screen.getByText("Possible duplicates")).toBeInTheDocument();
-    expect(screen.getByText(/Sensitive changes/)).toBeInTheDocument();
+    expect(screen.getByText("Changes Waiting for Approval")).toBeInTheDocument();
     // ...and offer nothing to do about it.
     gone(
       /^Edit$/,
@@ -237,7 +237,6 @@ describe("the header and panels of a client's 360", () => {
       /^Reject$/,
       /→ Supplier/,
     );
-    expect(screen.queryByText(/Maker-checker/)).toBeNull();
   });
 
   it("a View-only role gets no empty wrapper where the buttons were", async () => {
@@ -265,7 +264,6 @@ describe("the header and panels of a client's 360", () => {
       /^Reject$/,
       /→ Supplier/,
     );
-    expect(screen.getByText(/Maker-checker/)).toBeInTheDocument();
   });
 
   it("edit alone: Edit and Deactivate, but not what is `approve`", async () => {

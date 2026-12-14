@@ -78,6 +78,9 @@ describe("Create Client", () => {
 
     await user.click(await screen.findByRole("button", { name: /new client/i }));
     await user.type(await screen.findByPlaceholderText("Acme SA"), NEW.name);
+    // The seeded policy requires the company phone (13900); the form now says
+    // so at the box before it submits (F-01).
+    await user.type(screen.getByLabelText(/^Phone/), "+237690000000");
     await user.click(screen.getByRole("button", { name: /create client/i }));
 
     await waitFor(() => expect(server.posted).toBe(1));

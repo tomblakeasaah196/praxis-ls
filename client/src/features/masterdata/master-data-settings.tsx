@@ -1,7 +1,9 @@
 /**
  * Master Data settings (spec §5.3, §6) — the gear behind the Clients and
  * Suppliers headers. Per-tenant configuration of:
- *   - which fields are REQUIRED / VISIBLE on the master forms (party_field_config),
+ *   - which fields the New form REQUIRES and which are required to ACTIVATE
+ *     (party_field_config). Required is offered only for a field the form has
+ *     (owner decision D6); the Visible column is gone, nothing read it (ST-02),
  *   - the CLIENT and SUPPLIER category registries, and
  *   - the KYC document-type registry,
  * with the inline "+ Add" pattern for categories and document types (§6.1).
@@ -10,7 +12,7 @@
  * already on; the same component serves the "Settings → Master Data" entry.
  */
 import * as React from "react";
-import { tr } from "@/lib/i18n";
+import { tr, tv } from "@/lib/i18n";
 import { Modal, Select } from "@/components/ui/modal";
 import { Button } from "@/components/ui/button";
 import { SectionTabs } from "@/components/ui/section-tabs";
@@ -20,13 +22,27 @@ import { Pill } from "@/components/ui/pill";
 import { EmptyState, ErrorState, LoadingRow } from "@/components/ui/states";
 import { useToast } from "@/components/ui/toast";
 import { useResource, errMsg } from "@/lib/use-resource";
-import { enumLabel } from "@/lib/format";
 import * as api from "@/lib/masterdata-api";
 import { useCan, useCanUseModule } from "@/lib/route-access";
+import { useConfirm } from "@/components/ui/use-confirm";
+import { partyConfig } from "@shared";
 import { ClientPortalSettings } from "@/features/portal/client-portal-settings";
 
 type Side = "CLIENT" | "SUPPLIER";
-const SECTIONS = ["Required fields", "Categories", "Document types", "Client portal"] as const;
+const SECTIONS = ["Required Fields", "Categories", "Document Types", "Client Portal"] as const;
+/** The register each side is configured under (ST-01): its own grant, never the other's. */
+const SIDE_MODULE: Record<Side, string> = { CLIENT: "MOD-03", SUPPLIER: "MOD-04" };
+const SIDE_LABEL: Record<Side, string> = { CLIENT: "Clients", SUPPLIER: "Suppliers" };
+const GROUP_LABEL: Record<string, string> = {
+  IDENTITY: "Identity",
+  CONTACT: "Contact",
+  ADDRESS: "Address",
+  BANK: "Bank",
+  ACCOUNTING: "Accounting",
+  COMPLIANCE: "Compliance",
+  OTHER: "Other",
+};
+const APPLIES_LABEL: Record<string, string> = { BOTH: "Both", CLIENT: "Clients", SUPPLIER: "Suppliers" };
 type Section = (typeof SECTIONS)[number];
 
 /* ── Field-requirement config ──────────────────────────────────────────────── */
@@ -52,7 +68,7 @@ function FieldConfigEditor({ side }: { side: Side }) {
     setBusy(true);
     try {
       await api.putMasterConfig(side, rows);
-      toast.success("Field configuration saved");
+      toast.success(tr("Field configuration saved"));
     } catch (e) {
       toast.error(errMsg(e));
     } finally {
@@ -66,33 +82,35 @@ function FieldConfigEditor({ side }: { side: Side }) {
   const groups = cfg.data?.groups ?? [];
   return (
     <div className="space-y-4">
-      <p className="micro">
-        Which fields the {side.toLowerCase()} form requires and shows.
-      </p>
       {groups.map((g) => {
         const inGroup = rows.filter((r) => (r.field_group || "OTHER") === g);
         if (inGroup.length === 0) return null;
         return (
           <div key={g} className="overflow-x-auto rounded-lg border">
-            <div className="border-b bg-muted/50 px-3 py-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-              {g}
+            <div className="border-b bg-muted/50 px-3 py-1.5 text-xs font-semibold text-muted-foreground">
+              {tr(GROUP_LABEL[g] || g)}
             </div>
             <table className="w-full text-sm">
               <tbody className="divide-y divide-border">
                 {inGroup.map((r) => (
                   <tr key={r.field_key}>
                     <td className="px-3 py-1.5 text-foreground">
-                      {r.label_override || enumLabel(r.field_key)}
+                      {tr(partyConfig.labelFor(r.field_key, r.label_override))}
                     </td>
                     <td className="w-24 px-3 py-1.5">
-                      <Checkbox
-                        checked={r.is_required}
-                        disabled={r.field_key === "name" || !canEdit}
-                        onCheckedChange={(v) =>
-                          set(r.field_key, { is_required: !!v })
-                        }
-                        label={<span className="text-xs">{tr("Required")}</span>}
-                      />
+                      {/* D6: Required (to create) only for a field the New
+                          form has a box for; the rest are added on the 360
+                          and can still be required to activate. */}
+                      {partyConfig.isFormField(side, r.field_key) ? (
+                        <Checkbox
+                          checked={r.is_required}
+                          disabled={r.field_key === "name" || !canEdit}
+                          onCheckedChange={(v) =>
+                            set(r.field_key, { is_required: !!v })
+                          }
+                          label={<span className="text-xs">{tr("Required")}</span>}
+                        />
+                      ) : null}
                     </td>
                     <td className="w-32 px-3 py-1.5">
                       {/* 14030 — the ACTIVATION half of the policy. It is
@@ -108,18 +126,8 @@ function FieldConfigEditor({ side }: { side: Side }) {
                           set(r.field_key, { required_for_activation: !!v })
                         }
                         label={
-                          <span className="text-xs">Required to activate</span>
+                          <span className="text-xs">{tr("Required to Activate")}</span>
                         }
-                      />
-                    </td>
-                    <td className="w-24 px-3 py-1.5">
-                      <Checkbox
-                        checked={r.is_visible}
-                        disabled={!canEdit}
-                        onCheckedChange={(v) =>
-                          set(r.field_key, { is_visible: !!v })
-                        }
-                        label={<span className="text-xs">Visible</span>}
                       />
                     </td>
                   </tr>
@@ -132,7 +140,7 @@ function FieldConfigEditor({ side }: { side: Side }) {
       {canEdit && (
         <div className="flex justify-end">
           <Button loading={busy} onClick={save}>
-            Save configuration
+            {tr("Save Configuration")}
           </Button>
         </div>
       )}
@@ -179,6 +187,7 @@ function RegistryManager({
   activation?: boolean;
 }) {
   const toast = useToast();
+  const [confirm, confirmDialog] = useConfirm();
   const can = useCan(module);
   const mayCreate = can("create");
   const mayEdit = can("edit");
@@ -189,13 +198,13 @@ function RegistryManager({
 
   async function submit() {
     if (!form.code || !form.name) {
-      toast.error("Code and name are required");
+      toast.error(tr("Code and name are required."));
       return;
     }
     setBusy(true);
     try {
       await create(form);
-      toast.success(`${title} added`);
+      toast.success(tv("{{name}} added", { name: form.name }));
       setForm({});
       setAdding(false);
       list.reload();
@@ -206,8 +215,21 @@ function RegistryManager({
     }
   }
   async function toggle(it: RegItem) {
+    const active = it.is_active ?? true;
+    // ST-02: switching one off hides it from every picker, so it is asked first.
+    if (
+      active &&
+      !(await confirm({
+        title: tv("Deactivate {{name}}?", { name: it.name }),
+        body: tr("It is no longer offered for new records. Records that already use it keep it."),
+        confirmLabel: tr("Deactivate"),
+        destructive: true,
+      }))
+    )
+      return;
     try {
-      await deactivate(it.id, !(it.is_active ?? true));
+      await deactivate(it.id, !active);
+      toast.success(active ? tv("{{name}} deactivated", { name: it.name }) : tv("{{name}} activated", { name: it.name }));
       list.reload();
     } catch (e) {
       toast.error(errMsg(e));
@@ -220,8 +242,8 @@ function RegistryManager({
       await update(it.id, { required_for_activation: !it.required_for_activation });
       toast.success(
         !it.required_for_activation
-          ? `${it.code} is now required to activate`
-          : `${it.code} no longer gates activation`,
+          ? tv("{{name}} is now required to activate", { name: it.name })
+          : tv("{{name}} no longer blocks activation", { name: it.name }),
       );
       list.reload();
     } catch (e) {
@@ -239,7 +261,7 @@ function RegistryManager({
             variant="outline"
             onClick={() => setAdding((a) => !a)}
           >
-            + Add new
+            {tr("Add New")}
           </Button>
         )}
       </div>
@@ -270,7 +292,7 @@ function RegistryManager({
                   <option value="">{af.label}…</option>
                   {af.options.map((o) => (
                     <option key={o} value={o}>
-                      {o}
+                      {tr(APPLIES_LABEL[o] || o)}
                     </option>
                   ))}
                 </Select>
@@ -295,10 +317,10 @@ function RegistryManager({
                 setForm({});
               }}
             >
-              Cancel
+              {tr("Cancel")}
             </Button>
             <Button size="sm" loading={busy} onClick={submit}>
-              Add
+              {tr("Add")}
             </Button>
           </div>
         </div>
@@ -339,7 +361,7 @@ function RegistryManager({
                         onCheckedChange={() => toggleActivation(it)}
                         label={
                           <span className="text-xs">
-                            Required to activate
+                            {tr("Required to Activate")}
                           </span>
                         }
                       />
@@ -348,10 +370,11 @@ function RegistryManager({
                   {mayEdit && (
                     <td className="whitespace-nowrap px-3 py-1.5 text-right">
                       <button
-                        onClick={() => toggle(it)}
+                        type="button"
+                        onClick={() => void toggle(it)}
                         className="text-sm text-primary-ink underline"
                       >
-                        {(it.is_active ?? true) ? "Deactivate" : "Activate"}
+                        {(it.is_active ?? true) ? tr("Deactivate") : tr("Activate")}
                       </button>
                     </td>
                   )}
@@ -361,6 +384,7 @@ function RegistryManager({
           </table>
         </div>
       )}
+      {confirmDialog}
     </div>
   );
 }
@@ -376,40 +400,50 @@ export function MasterDataSettings({
   onClose: () => void;
   initialSide?: Side;
 }) {
-  const [side, setSide] = React.useState<Side>(initialSide);
-  const [section, setSection] = React.useState<Section>("Required fields");
+  // ST-01: each side is offered by its own grant, so a Clients-only role is
+  // never shown a Suppliers side that answers 403.
+  const canClients = useCanUseModule("MOD-03");
+  const canSuppliers = useCanUseModule("MOD-04");
+  const sides = (["CLIENT", "SUPPLIER"] as Side[]).filter((x) => (x === "CLIENT" ? canClients : canSuppliers));
+  const [picked, setSide] = React.useState<Side>(initialSide);
+  const side: Side = sides.includes(picked) ? picked : sides[0] ?? initialSide;
+  const [section, setSection] = React.useState<Section>("Required Fields");
   // The client portal's settings for every client (who a new invite sees, the
   // onboarding checklist) — Clients side only, and only for the people who
   // run the client portal (MOD-29).
   const canClientPortal = useCanUseModule("MOD-29");
-  const sections = SECTIONS.filter((x) => x !== "Client portal" || (side === "CLIENT" && canClientPortal));
-  const shown: Section = sections.includes(section) ? section : "Required fields";
+  const sections = SECTIONS.filter((x) => x !== "Client Portal" || (side === "CLIENT" && canClientPortal));
+  const shown: Section = sections.includes(section) ? section : "Required Fields";
   if (!open) return null;
 
   return (
     <Modal
       open
       onClose={onClose}
-      title="Master data settings"
+      title={tr("Master Data Settings")}
       description="Settings for every client or supplier: required fields, categories, KYC document types and the client portal."
       // `xl` so the registry tables get real width on desktop; on narrow
       // windows the tables fall back to horizontal scroll (see wrappers below).
       size="xl"
     >
-      <div className="mb-4 flex items-center gap-2">
-        {(["CLIENT", "SUPPLIER"] as Side[]).map((s) => (
-          <Button
-            key={s}
-            size="sm"
-            variant={side === s ? "default" : "outline"}
-            onClick={() => setSide(s)}
-          >
-            {enumLabel(s)}s
-          </Button>
-        ))}
-      </div>
+      {sides.length > 1 && (
+        <div className="mb-4 flex items-center gap-2">
+          {sides.map((s) => (
+            <Button
+              key={s}
+              size="sm"
+              icon={null}
+              variant={side === s ? "default" : "outline"}
+              aria-pressed={side === s}
+              onClick={() => setSide(s)}
+            >
+              {tr(SIDE_LABEL[s])}
+            </Button>
+          ))}
+        </div>
+      )}
       <SectionTabs
-        label="Master data sections"
+        label={tr("Master Data Sections")}
         value={shown}
         onChange={setSection}
         className="mb-4"
@@ -417,11 +451,11 @@ export function MasterDataSettings({
       />
 
       <div className="max-h-[60vh] overflow-auto pr-1">
-        {shown === "Required fields" && <FieldConfigEditor side={side} />}
+        {shown === "Required Fields" && <FieldConfigEditor side={side} />}
         {shown === "Categories" &&
           (side === "CLIENT" ? (
             <RegistryManager
-              title="Client categories"
+              title={tr("Client Categories")}
               module="MOD-03"
               load={async () =>
                 (await api.listClientTypes()).map((t) => ({
@@ -441,7 +475,7 @@ export function MasterDataSettings({
             />
           ) : (
             <RegistryManager
-              title="Supplier categories"
+              title={tr("Supplier Categories")}
               module="MOD-04"
               load={async () =>
                 (await api.listSupplierTypes()).map((t) => ({
@@ -460,28 +494,32 @@ export function MasterDataSettings({
               }
             />
           ))}
-        {shown === "Client portal" && <ClientPortalSettings />}
-        {shown === "Document types" && (
+        {shown === "Client Portal" && <ClientPortalSettings />}
+        {shown === "Document Types" && (
           <RegistryManager
-            title="KYC document types"
-            module="MOD-03"
+            key={side}
+            title={tr("KYC Document Types")}
+            // ST-01: the side's own grant. A type for both sides is listed on each.
+            module={SIDE_MODULE[side]}
             activation
             load={async () =>
-              (await api.listDocumentTypes()).map((t) => ({
+              (await api.listDocumentTypes())
+                .filter((t) => t.applies_to === "BOTH" || t.applies_to === side)
+                .map((t) => ({
                 id: t.document_type_id,
                 code: t.code,
                 name: t.name,
                 is_system: t.is_system,
                 is_active: t.is_active,
                 required_for_activation: t.required_for_activation,
-                extra: <Pill tone="mute">{t.applies_to}</Pill>,
+                extra: <Pill tone="mute">{tr(APPLIES_LABEL[t.applies_to] || t.applies_to)}</Pill>,
               }))
             }
             create={(b) =>
               api.createDocumentType({
                 code: b.code,
                 name: b.name,
-                applies_to: b.applies_to || "BOTH",
+                applies_to: b.applies_to || side,
               })
             }
             update={(id, body) => api.updateDocumentType(id, body)}
@@ -492,7 +530,7 @@ export function MasterDataSettings({
               {
                 key: "applies_to",
                 label: "Applies To",
-                options: ["BOTH", "CLIENT", "SUPPLIER"],
+                options: [side, "BOTH"],
               },
             ]}
           />

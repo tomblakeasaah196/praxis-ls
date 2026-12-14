@@ -127,10 +127,22 @@ describe("Master Data settings · Required fields", () => {
       ),
       { routes: { ...ROUTES, "/master-config/SUPPLIER": { applies_to: "SUPPLIER", groups: [], fields: [] } } },
     );
-    await screen.findByText(/Which fields the supplier form requires/i);
+    expect(await screen.findByRole("button", { name: /^Suppliers$/, pressed: true })).toBeInTheDocument();
     expect(button(/Save configuration/i)).not.toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: /Clients/i }));
+    await user.click(screen.getByRole("button", { name: /^Clients$/ }));
     expect(await screen.findByRole("button", { name: /Save configuration/i })).toBeInTheDocument();
+  });
+});
+
+// ST-01 (14/12/2026): each side is offered by its own grant.
+describe("Master Data settings · one side per grant", () => {
+  it("a Clients-only role is never offered the Suppliers side", async () => {
+    renderScreen(
+      shell({ "MOD-03": ["view", "edit"] }, <MasterDataSettings open onClose={() => {}} initialSide="SUPPLIER" />),
+      { routes: ROUTES },
+    );
+    expect(await screen.findByRole("button", { name: /Save configuration/i })).toBeInTheDocument();
+    expect(button(/^Suppliers$/)).not.toBeInTheDocument();
   });
 });
 
@@ -146,7 +158,7 @@ describe("Master Data settings · Categories and KYC document types", () => {
     expect(button(/Add new/i)).not.toBeInTheDocument();
     expect(button(/^Deactivate$/)).not.toBeInTheDocument();
 
-    await user.click(screen.getByRole("button", { name: /^Document types$/ }));
+    await user.click(screen.getByRole("button", { name: /^Document Types$/ }));
     expect(await screen.findByText("RCCM")).toBeInTheDocument();
     expect(button(/Add new/i)).not.toBeInTheDocument();
     expect(button(/^Deactivate$/)).not.toBeInTheDocument();
@@ -164,7 +176,7 @@ describe("Master Data settings · Categories and KYC document types", () => {
     expect(screen.getByRole("button", { name: /Add new/i })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /^Deactivate$/ })).toBeInTheDocument();
 
-    await user.click(screen.getByRole("button", { name: /^Document types$/ }));
+    await user.click(screen.getByRole("button", { name: /^Document Types$/ }));
     expect(await screen.findByText("RCCM")).toBeInTheDocument();
     expect(screen.getByRole("checkbox", { name: /Required to activate/i })).toBeEnabled();
   });

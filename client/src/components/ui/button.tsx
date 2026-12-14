@@ -75,6 +75,10 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
       disabled,
       children,
       icon,
+      // F-02 (parties audit, 14/12/2026): a <button> with no type SUBMITS the
+      // form around it, so "Change" beside a picked account manager created the
+      // client. A Button is a plain button unless it says type="submit".
+      type = "button",
       ...props
     },
     ref,
@@ -89,6 +93,7 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
     return (
       <button
         ref={ref}
+        type={type}
         disabled={disabled || loading}
         className={cn(
           "inline-flex items-center justify-center gap-2 rounded-[11px] font-semibold transition-all",

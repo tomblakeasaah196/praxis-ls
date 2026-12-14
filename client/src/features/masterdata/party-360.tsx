@@ -40,7 +40,7 @@ import { MiniTable, Th, Td } from "./mini-table";
 import { DropdownItem, DropdownSeparator } from "@/components/ui/dropdown-menu";
 import { MoreMenu } from "@/components/ui/more-menu";
 import { useConfirm } from "@/components/ui/use-confirm";
-import { withClears } from "@/lib/clear-on-edit";
+import { editPatch } from "@/lib/clear-on-edit";
 import {
   SCAN_ACCEPT,
   openVaultDoc,
@@ -363,32 +363,6 @@ function formValues(
       f.key,
       f.type === "checkbox" ? r[f.key] === true : (r[f.key] ?? ""),
     ]),
-  );
-}
-
-/**
- * The PATCH body for an edit: only what changed, with `null` for an optional
- * field the operator emptied while the row held a value (`withClears`).
- *
- * `before` is what the FORM started from, not the raw row. For a masked bank
- * row the hidden numbers are not in it, so a box left blank there is "keep it",
- * never "clear it", and the mask itself is never sent back as a number.
- */
-function editPatch(
-  values: Record<string, unknown>,
-  before: Record<string, unknown>,
-  clearable: readonly string[],
-): Record<string, unknown> {
-  const withNulls = withClears(values, before, clearable);
-  const same = (a: unknown, b: unknown) =>
-    a === b || (a ?? "") === (b ?? "");
-  return Object.fromEntries(
-    Object.entries(withNulls).filter(
-      ([k, v]) =>
-        v !== undefined &&
-        !(typeof v === "string" && v.trim() === "") &&
-        !same(v, before[k]),
-    ),
   );
 }
 

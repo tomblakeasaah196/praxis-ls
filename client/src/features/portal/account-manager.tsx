@@ -320,7 +320,8 @@ export function ClientToldFields({ value, onChange }: { value: ToldPick; onChang
         ) : (
           <EmployeePicker
             id="new-client-account-manager"
-            label={tr("Account manager")}
+            label={tr("Account Manager")}
+            hideLabel
             placeholder={tr("Search by name or job title…")}
             requireAccount
             source={CANDIDATES}

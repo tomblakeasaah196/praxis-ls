@@ -24,7 +24,6 @@ vi.mock("@/lib/api-client", async () => apiClientMock());
 vi.mock("@/app/auth/auth-context", async () => authContextMock());
 
 import { SuppliersPage } from "./suppliers";
-import { ClientsPage as ClientsRegister } from "./clients";
 import { ClientsPage as ClientsHub } from "./client-360";
 
 const as = (grants: Record<string, string[]>, ui: React.ReactNode) => (
@@ -165,24 +164,6 @@ const clientRoutes = {
   },
   "/party-document-types": [],
 };
-
-describe("Client register (flat list)", () => {
-  it("a row opens the Edit form only for a role that may edit", async () => {
-    const user = userEvent.setup();
-    const first = renderScreen(as({ "MOD-03": [] }, <ClientsRegister />), {
-      routes: clientRoutes,
-    });
-    await user.click((await screen.findAllByText("Kribi Freight"))[0]);
-    expect(screen.queryByRole("dialog")).toBeNull();
-    first.unmount();
-
-    renderScreen(as({ "MOD-03": ["edit"] }, <ClientsRegister />), {
-      routes: clientRoutes,
-    });
-    await user.click((await screen.findAllByText("Kribi Freight"))[0]);
-    expect(await screen.findByRole("dialog")).toBeInTheDocument();
-  });
-});
 
 describe("Client hub", () => {
   it("a View-only role has no New Client and no Edit on the 360", async () => {

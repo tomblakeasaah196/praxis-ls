@@ -638,6 +638,11 @@ export declare namespace partyConfig {
     data: Record<string, unknown>,
     config: FieldConfig[],
   ): { ok: boolean; missing: string[] };
+  /** The fields the New Client / New Supplier forms fill (D6). */
+  const FORM_FIELDS: { CLIENT: string[]; SUPPLIER: string[] };
+  const FIELD_LABELS: Record<string, string>;
+  function isFormField(appliesTo: string, key: string): boolean;
+  function labelFor(key: string, override?: string | null): string;
 }
 
 /** A country as the reference module and the picker render it. */

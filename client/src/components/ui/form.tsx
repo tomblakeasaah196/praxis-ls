@@ -119,11 +119,25 @@ export function Form<TFieldValues extends FieldValues>({
   onSubmit,
   children,
   className,
+  errorAliases,
+  onInvalid,
 }: {
   form: UseFormReturn<TFieldValues>;
   onSubmit: SubmitHandler<TFieldValues>;
   children: React.ReactNode;
   className?: string;
+  /**
+   * A rule on a field the screen derives rather than shows, said at the box
+   * that feeds it: `{ name: { to: "legal_name", message: "Legal Name is
+   * required." } }`. The client form derives `name` from the legal name, and
+   * an empty form used to say "Client name is required. That isn't a field on
+   * this screen, so please report it." (parties audit F-01). The server's 422
+   * for the same key is routed there too.
+   */
+  errorAliases?: Record<string, { to: string; message?: string }>;
+  /** Called when the schema refuses a submit, so checks the schema cannot
+   *  make (a company's own required fields) are said in the same pass. */
+  onInvalid?: () => void;
 }) {
   // Scopes the "is this message on screen?" lookup below to THIS form.
   const formRef = React.useRef<HTMLFormElement>(null);
@@ -157,7 +171,14 @@ export function Form<TFieldValues extends FieldValues>({
               : String(messages);
             // Only fields the form actually has; anything else falls through to
             // the banner rather than being silently dropped.
-            if (name in form.getValues()) {
+            const alias = errorAliases?.[name];
+            if (alias && alias.to in form.getValues()) {
+              form.setError(alias.to as Path<TFieldValues>, {
+                type: "server",
+                message: alias.message || message,
+              });
+              routed = true;
+            } else if (name in form.getValues()) {
               form.setError(name as Path<TFieldValues>, {
                 type: "server",
                 message,
@@ -174,6 +195,17 @@ export function Form<TFieldValues extends FieldValues>({
       }
     },
     (errors) => {
+      onInvalid?.();
+      // A derived field's message goes to the box that feeds it (F-01).
+      for (const [from, alias] of Object.entries(errorAliases || {})) {
+        const err = (errors as Record<string, { message?: string } | undefined>)[from];
+        if (err) {
+          form.setError(alias.to as Path<TFieldValues>, {
+            type: "validation",
+            message: alias.message || err.message,
+          });
+        }
+      }
       /**
        * THE SILENT FAIL. `handleSubmit` refuses to call `onSubmit` when the
        * schema rejects the values, and every message it produced is rendered by
@@ -197,6 +229,7 @@ export function Form<TFieldValues extends FieldValues>({
         // `root` is this banner's own key — walking it would echo the previous
         // message back into itself.
         .filter(({ path }) => path !== "root" && !path.startsWith("root."))
+        .filter(({ path }) => !errorAliases?.[path])
         .filter(({ path }) => {
           // Only `"` and `\` are special inside a quoted attribute selector.
           const escaped = path.replace(/\\/g, "\\\\").replace(/"/g, '\\"');

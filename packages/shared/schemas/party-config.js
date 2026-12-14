@@ -79,6 +79,79 @@ const DEFAULT_ROWS = [
   ["SUPPLIER", "avl_status", "COMPLIANCE", false],
 ];
 
+/**
+ * The fields the New Client and New Supplier forms fill (owner decision D6,
+ * 14/12/2026). Settings · Required fields offers "Required" only for these,
+ * and only these are demanded when a record is created: a field the form has no
+ * box for cannot be required of it. Everything else (documents, bank accounts,
+ * owners) is added on the 360 and may still be required to ACTIVATE.
+ */
+const FORM_FIELDS = {
+  CLIENT: [
+    "name", "legal_name", "trading_name", "client_type_id", "industry", "website",
+    "niu", "rccm", "phone", "contacts.billing", "addresses.registered",
+    "credit_limit", "payment_terms_days", "is_withholding_agent", "default_currency",
+    "relationship_manager_user_id",
+  ],
+  SUPPLIER: [
+    "name", "legal_name", "trading_name", "supplier_type_id", "industry", "website",
+    "niu", "rccm", "is_non_resident", "contacts.operations", "addresses.registered",
+    "payment_method", "withholding_rate", "default_currency",
+  ],
+};
+
+function isFormField(appliesTo, key) {
+  const list = FORM_FIELDS[String(appliesTo || "").toUpperCase()];
+  return !!list && list.includes(key);
+}
+
+/**
+ * What a person calls each key (audit ST-02, F-05): the settings rows, the
+ * activation checklist and a refusal name the field as the form does, never
+ * "contacts.billing". Title Case: these are field names (chrome).
+ */
+const FIELD_LABELS = {
+  name: "Name",
+  legal_name: "Legal Name",
+  trading_name: "Trading Name",
+  client_type_id: "Category",
+  supplier_type_id: "Supplier Type",
+  industry: "Industry",
+  website: "Website",
+  niu: "NIU",
+  rccm: "RCCM",
+  phone: "Phone",
+  tax_residency_country: "Tax Residency",
+  risk_tier: "Risk Tier",
+  registrations: "Tax and Legal Registrations",
+  beneficial_owners: "Beneficial Owners",
+  documents: "Documents",
+  "contacts.billing": "Billing Contact",
+  "contacts.operations": "Operations Contact",
+  "addresses.registered": "Registered Address",
+  bank_accounts: "Bank Accounts",
+  credit_limit: "Credit Limit",
+  payment_terms_days: "Payment Terms",
+  is_withholding_agent: "Withholding Agent",
+  default_currency: "Currency",
+  relationship_manager_user_id: "Account Manager",
+  is_non_resident: "Non-Resident",
+  payment_method: "Payment Method",
+  withholding_rate: "Withholding Rate",
+  avl_status: "Approved Vendor Status",
+};
+
+/** A key's label: the tenant's override, the known label, or the key made readable. */
+function labelFor(key, override) {
+  if (override && String(override).trim()) return String(override).trim();
+  if (FIELD_LABELS[key]) return FIELD_LABELS[key];
+  return String(key || "")
+    .split(/[._]/)
+    .filter(Boolean)
+    .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+    .join(" ");
+}
+
 /** The stable order groups render in on the settings page. */
 const GROUP_ORDER = [
   "IDENTITY",
@@ -131,9 +204,18 @@ const isBlank = (v) => {
  * required" is enforced against whatever the create modal submitted.
  */
 function resolveValue(data, key) {
-  if (Object.prototype.hasOwnProperty.call(data, key)) return data[key];
-  if (key.startsWith("contacts")) return data.contacts;
-  if (key.startsWith("addresses")) return data.addresses;
+  if (Object.prototype.hasOwnProperty.call(data, key) && !isBlank(data[key])) return data[key];
+  // The New Client / New Supplier forms send ONE primary contact and address,
+  // and the tax IDs as `registrations` rows (audit F-05): each answers its key.
+  if (key.startsWith("contacts")) return !isBlank(data.contacts) ? data.contacts : data.primary_contact;
+  if (key.startsWith("addresses")) return !isBlank(data.addresses) ? data.addresses : data.primary_address;
+  if (key === "niu" || key === "rccm") {
+    const want = key.toUpperCase();
+    const hit = (Array.isArray(data.registrations) ? data.registrations : [])
+      .find((r) => r && String(r.kind || "").toUpperCase() === want && !isBlank(r.number));
+    return hit ? hit.number : data[key];
+  }
+  if (key === "payment_method") return !isBlank(data.payment_method) ? data.payment_method : data.payment_methods;
   if (key === "bank_accounts")
     return data.bank_accounts !== undefined ? data.bank_accounts : data.banks;
   if (key === "registrations") return data.registrations;
@@ -143,7 +225,7 @@ function resolveValue(data, key) {
       ? data.beneficial_owners
       : data.beneficialOwners;
   }
-  return undefined;
+  return data[key];
 }
 
 /**
@@ -159,7 +241,6 @@ function checkFlagged(data, config, flag) {
   const missing = [];
   for (const c of rows) {
     if (!c[flag]) continue;
-    if (c.is_visible === false) continue; // a hidden field cannot be demanded of a form
     // A declared "No NIU" answers the NIU requirement: the party has none, and
     // the record says so rather than leaving the box looking forgotten.
     if (c.field_key === "niu" && data && data.no_niu === true) continue;
@@ -177,7 +258,10 @@ function checkFlagged(data, config, flag) {
  * @returns {{ok: boolean, missing: string[]}}
  */
 function checkRequired(data, config) {
-  return checkFlagged(data, config, "is_required");
+  // Only what the New form fills can be demanded when the record is created
+  // (D6): a required "documents" or "bank_accounts" made New impossible (F-05).
+  const rows = (config || []).filter((c) => !c.applies_to || isFormField(c.applies_to, c.field_key));
+  return checkFlagged(data, rows, "is_required");
 }
 
 /**
@@ -201,3 +285,7 @@ exports.defaultsFor = defaultsFor;
 exports.effectiveConfig = effectiveConfig;
 exports.checkRequired = checkRequired;
 exports.checkActivationRequired = checkActivationRequired;
+exports.FORM_FIELDS = FORM_FIELDS;
+exports.FIELD_LABELS = FIELD_LABELS;
+exports.isFormField = isFormField;
+exports.labelFor = labelFor;
