@@ -377,6 +377,7 @@ export function ImportPartiesPage({ kind }: { kind: api.PartyKind }) {
         {result && (
           <ResultPanel
             result={result}
+            module={w.module}
             onAgain={startOver}
             goTo={w.goTo}
             onDone={canOpen(w.list) ? () => navigate(w.list) : null}
@@ -486,15 +487,18 @@ function PreviewRow({
 
 function ResultPanel({
   result,
+  module,
   onAgain,
   goTo,
   onDone,
 }: {
   result: api.PartyImportResult;
+  module: string;
   onAgain: () => void;
   goTo: string;
   onDone: (() => void) | null;
 }) {
+  const can = useCan(module);
   const look = result.results.filter(
     (x) => x.status === "failed" || (x.message && (x.status === "created" || x.status === "filled")),
   );
@@ -523,9 +527,11 @@ function ResultPanel({
           </Callout>
         )}
         <div className="flex flex-wrap justify-end gap-2">
-          <Button variant="outline" onClick={onAgain}>
-            {tr("Import Another File")}
-          </Button>
+          {can("create") && can("edit") && (
+            <Button variant="outline" onClick={onAgain}>
+              {tr("Import Another File")}
+            </Button>
+          )}
           {onDone && <Button onClick={onDone}>{tr(goTo)}</Button>}
         </div>
       </div>

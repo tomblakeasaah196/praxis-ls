@@ -126,7 +126,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `BAD_ORIGINAL` | 422 | 1× | — |
 | `BAD_OTP_SUBJECT` | 422 | 1× | — |
 | `BAD_PARENT` | 422, 500 | 3× | — |
-| `BAD_PARTY_KIND` | 422 | 11× | — |
+| `BAD_PARTY_KIND` | 422 | 12× | — |
 | `BAD_PORTAL` | 422 | 1× | — |
 | `BAD_PRINCIPAL` | 422 | 2× | — |
 | `BAD_PROOF_METHOD` | 500 | 1× | — |
@@ -323,10 +323,10 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `IDEMPOTENCY_KEY_REUSED` | 422 | 1× | — |
 | `IMAGE_PROCESSING_FAILED` | 422 | 1× | — |
 | `IMAGE_TOO_LARGE` | 413 | 8× | — |
-| `IMPORT_EMPTY` | 422 | 1× | — |
-| `IMPORT_EMPTY_FILE` | 400 | 1× | — |
-| `IMPORT_ROW_INVALID` | 422 | 1× | — |
-| `IMPORT_TOO_LARGE` | 422 | 1× | — |
+| `IMPORT_EMPTY` | 422 | 2× | — |
+| `IMPORT_EMPTY_FILE` | 400 | 2× | — |
+| `IMPORT_ROW_INVALID` | 422 | 2× | — |
+| `IMPORT_TOO_LARGE` | 422 | 2× | — |
 | `IMPORT_UNREADABLE` | 422 | 2× | — |
 | `INACTIVE_SERVICE_TYPE` | 422 | 1× | — |
 | `INCOMPLETE` | — | 2× | — |

@@ -4,8 +4,6 @@
  * the shared `partyCommon.importCommit` shape, so the screen sends exactly
  * what the API validates.
  */
-import type { z } from "zod";
-import type { partyCommon } from "@shared";
 import { tenant, tenantDownload, tenantWithProgress } from "./api-client";
 
 export type PartyKind = "client" | "supplier";
@@ -55,8 +53,8 @@ export type PartyImportPreview = {
   unknown_headers: string[];
 };
 
-/** Sheet row number → a record id, "new" or "skip". */
-export type PartyImportDecisions = NonNullable<z.input<typeof partyCommon.importCommit>["decisions"]>;
+/** Sheet row number → a record id, "new" or "skip" (partyCommon.importCommit). */
+export type PartyImportDecisions = Record<string, string>;
 
 export type PartyImportResult = {
   summary: {
