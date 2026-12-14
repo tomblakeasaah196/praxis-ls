@@ -42,6 +42,7 @@ export function ClientsPage() {
   const clients = usePartyRegister<api.Client>("/clients", (c) => c.client_id);
   const { q, setQ, search } = clients;
   const [editing, setEditing] = React.useState<api.Client | "new" | null>(null);
+  const [saves, setSaves] = React.useState(0);
   const [settings, setSettings] = React.useState(false);
   // What clients sent through their portal that is waiting for us — across
   // every client, so an upload never waits for someone to open the right
@@ -193,6 +194,7 @@ export function ClientsPage() {
               partyId={selected.client_id}
               onEdit={() => setEditing(selected)}
               onChanged={clients.reload}
+              version={saves}
             />
           ) : (
             <EmptyState
@@ -208,6 +210,8 @@ export function ClientsPage() {
           onClose={() => setEditing(null)}
           onSaved={(saved) => {
             clients.reload();
+            // The open 360 re-reads too: its header kept the old name (P-01).
+            setSaves((n) => n + 1);
             // A new client is the one the operator wants next: its papers
             // and Activate are on its 360. The reload that holds it is still
             // in flight, hence by id (OUT-6, live QA 08/12/2026).

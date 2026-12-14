@@ -615,6 +615,7 @@ export function SuppliersPage() {
   const [editing, setEditing] = React.useState<api.Supplier | "new" | null>(
     null,
   );
+  const [saves, setSaves] = React.useState(0);
   const [settings, setSettings] = React.useState(false);
 
   const rows = suppliers.rows;
@@ -725,6 +726,7 @@ export function SuppliersPage() {
               partyId={selected.supplier_id}
               onEdit={() => setEditing(selected)}
               onChanged={suppliers.reload}
+              version={saves}
             />
           ) : (
             <EmptyState
@@ -740,6 +742,8 @@ export function SuppliersPage() {
           onClose={() => setEditing(null)}
           onSaved={(saved) => {
             suppliers.reload();
+            // The open 360 re-reads too: its header kept the old name (P-01).
+            setSaves((n) => n + 1);
             // A new supplier opens, as a new client does (L-03): its papers
             // and Activate are on its 360.
             if (editing === "new" && saved?.supplier_id) openId(saved.supplier_id);

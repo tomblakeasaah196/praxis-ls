@@ -574,7 +574,7 @@ describe("Documents", () => {
     const dialog = await screen.findByRole("dialog", { name: /Add Document/ });
     expect(within(dialog).queryByText("Document File")).toBeNull();
     expect(
-      within(dialog).getByRole("button", { name: "Add document" }),
+      within(dialog).getByRole("button", { name: "Add Document" }),
     ).toBeInTheDocument();
   });
 

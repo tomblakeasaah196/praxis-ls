@@ -50,6 +50,7 @@ import {
 import { EyeIcon } from "@/components/ui/icons";
 import * as api from "@/lib/masterdata-api";
 import { useDiscardDraft } from "./party-discard";
+import { countryName } from "./entity-labels";
 import { PendingChangesCard } from "./pending-changes-card";
 import { sentForApproval } from "./pending-changes";
 import { useUrlTab } from "@/lib/use-url-tab";
@@ -327,6 +328,28 @@ const BANK_FIELDS: FieldSpec[] = [
   { key: "swift_bic", label: "SWIFT/BIC" },
   { key: "currency", label: "Currency", placeholder: "XAF" },
 ];
+/** The kinds a registration is filed under (P-06): a list, so "niu" and
+ *  "N.I.U." stop being three different kinds. The server upper-cases too. */
+const REGISTRATION_KINDS = ["NIU", "RCCM", "VAT", "TIN", "EORI", "CNPS"];
+const REGISTRATION_FIELDS: FieldSpec[] = [
+  {
+    key: "kind",
+    label: "Kind",
+    type: "select",
+    options: REGISTRATION_KINDS.map((k) => ({ value: k, label: k })),
+  },
+  { key: "number", label: "Number" },
+  { key: "country_code", label: "Country", type: "country" },
+  { key: "issuing_authority", label: "Issuing Authority" },
+  { key: "expires_on", label: "Expires", type: "date" },
+];
+const OWNER_FIELDS: FieldSpec[] = [
+  { key: "full_name", label: "Full Legal Name" },
+  { key: "nationality", label: "Nationality", type: "country" },
+  { key: "ownership_percent", label: "Ownership %", type: "number" },
+  { key: "id_number", label: "ID Number" },
+  { key: "is_pep", label: "Politically Exposed", type: "checkbox" },
+];
 /** What the API masks for a caller without finance visibility
  *  (master/_shared/confidential.js `maskBank`). */
 const MASKED_BANK_KEYS = ["account_number", "iban", "swift_bic"] as const;
@@ -345,13 +368,19 @@ const CLEARABLE = {
     "swift_bic",
     "currency",
   ],
+  // Registrations and owners take a plain patch (party-common.js patchOf):
+  // an emptied box keeps its value, so nothing is sent as null.
+  registration: [],
+  owner: [],
 } as const;
 
 type ChildKind = keyof typeof CLEARABLE;
 type Editing =
   | { kind: "contact"; row: api.Contact }
   | { kind: "address"; row: api.Address }
-  | { kind: "bank"; row: api.BankAccount };
+  | { kind: "bank"; row: api.BankAccount }
+  | { kind: "registration"; row: api.Registration }
+  | { kind: "owner"; row: api.BeneficialOwner };
 
 /** The form's starting values for a row: the fields it shows, nulls as blanks. */
 function formValues(
@@ -374,6 +403,8 @@ const CHILD_API = {
   contact: api.contacts,
   address: api.addresses,
   bank: api.banks,
+  registration: api.registrations,
+  owner: api.beneficialOwners,
 } as const;
 
 const childId = (e: Editing): string =>
@@ -381,7 +412,11 @@ const childId = (e: Editing): string =>
     ? e.row.contact_id
     : e.kind === "address"
       ? e.row.address_id
-      : e.row.bank_account_id;
+      : e.kind === "registration"
+        ? e.row.registration_id
+        : e.kind === "owner"
+          ? e.row.owner_id
+          : e.row.bank_account_id;
 
 /** The words for one collection's row actions. A function, not a constant, so
  *  `tr()` runs at render time in the reader's language. */
@@ -407,6 +442,28 @@ function childCopy(k: ChildKind) {
       updated: tr("Address updated"),
       removed: tr("Address removed"),
       primarySet: tr("Primary address set"),
+    };
+  if (k === "registration")
+    return {
+      menu: tr("Registration Actions"),
+      edit: tr("Edit Registration"),
+      remove: tr("Remove Registration"),
+      removeAsk: tr("Remove this registration?"),
+      noOtherPrimary: "",
+      updated: tr("Registration updated"),
+      removed: tr("Registration removed"),
+      primarySet: "",
+    };
+  if (k === "owner")
+    return {
+      menu: tr("Owner Actions"),
+      edit: tr("Edit Owner"),
+      remove: tr("Remove Owner"),
+      removeAsk: tr("Remove this owner?"),
+      noOtherPrimary: "",
+      updated: tr("Owner updated"),
+      removed: tr("Owner removed"),
+      primarySet: "",
     };
   return {
     menu: tr("Bank Account Actions"),
@@ -451,6 +508,28 @@ function editForm(e: Editing): {
       fields: ADDRESS_FIELDS,
       initial: formValues(ADDRESS_FIELDS, e.row),
       clearable: CLEARABLE.address,
+    };
+  if (e.kind === "registration") {
+    // A kind outside the list (an older free-text row) stays selectable.
+    const kind = String(e.row.kind || "").toUpperCase();
+    const fields = REGISTRATION_KINDS.includes(kind) || !kind
+      ? REGISTRATION_FIELDS
+      : REGISTRATION_FIELDS.map((f) =>
+          f.key === "kind" ? { ...f, options: [...(f.options ?? []), { value: kind, label: kind }] } : f,
+        );
+    return {
+      title: c.edit,
+      fields,
+      initial: { ...formValues(fields, e.row), kind },
+      clearable: CLEARABLE.registration,
+    };
+  }
+  if (e.kind === "owner")
+    return {
+      title: c.edit,
+      fields: OWNER_FIELDS,
+      initial: formValues(OWNER_FIELDS, e.row),
+      clearable: CLEARABLE.owner,
     };
   const row = e.row;
   if (!row.masked)
@@ -568,6 +647,12 @@ export function AddDocumentModal({
     null,
   );
   const [uploadSuccess, setUploadSuccess] = React.useState(false);
+  /**
+   * The row a first Save created (P-05). When the upload after it fails, the
+   * dialog becomes that row's Edit: a second Save updates it and retries the
+   * file, rather than creating a second document.
+   */
+  const [createdId, setCreatedId] = React.useState<string | null>(null);
   const set = (k: string, v: string) => setValues((s) => ({ ...s, [k]: v }));
 
   function pick(f: File | null) {
@@ -596,14 +681,22 @@ export function AddDocumentModal({
     setUploadProgress(file ? 0 : null);
     setUploadSuccess(false);
     try {
-      const created = await api.documents.create(kind, partyId, {
+      const fields = {
         document_type_id: values.document_type_id || undefined,
         // document_number is assigned by the client/supplier document service;
         // never accept a browser-provided value for this system reference.
         issued_on: values.issued_on || undefined,
         expires_on: values.expires_on || undefined,
         physical_ref: values.physical_ref || undefined,
-      });
+      };
+      let documentId = createdId;
+      if (documentId) {
+        await api.documents.update(kind, partyId, documentId, fields);
+      } else {
+        documentId = (await api.documents.create(kind, partyId, fields)).document_id;
+        setCreatedId(documentId);
+      }
+      const created = { document_id: documentId };
       if (file) {
         const vaulted = await api.uploadVaultDocument(
           {
@@ -621,6 +714,7 @@ export function AddDocumentModal({
         await new Promise((resolve) => setTimeout(resolve, 450));
       }
       onAdded(!!file);
+      setCreatedId(null);
       if (keepOpen) {
         setValues({});
         setFile(null);
@@ -640,7 +734,7 @@ export function AddDocumentModal({
   }
 
   return (
-    <Modal open onClose={onClose} title="Add Document">
+    <Modal open onClose={onClose} title={createdId ? tr("Edit Document") : tr("Add Document")}>
       <form onSubmit={save} className="space-y-4">
         <div className="grid gap-3 sm:grid-cols-2">
           <Field label={tr("Type")}>
@@ -707,19 +801,23 @@ export function AddDocumentModal({
 
         {error && <ErrorState message={error} />}
         <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
-          <Button
-            type="submit"
-            variant="ghost"
-            name="submitIntent"
-            value="add-another"
-            disabled={busy}
-          >
-            Save & add another
-          </Button>
+          {createdId ? (
+            <span />
+          ) : (
+            <Button
+              type="submit"
+              variant="ghost"
+              name="submitIntent"
+              value="add-another"
+              disabled={busy}
+            >
+              {tr("Save & Add Another")}
+            </Button>
+          )}
           <FormButtons
             busy={busy}
             onCancel={onClose}
-            saveLabel="Add document"
+            saveLabel={createdId ? tr("Save Changes") : tr("Add Document")}
           />
         </div>
       </form>
@@ -1498,23 +1596,29 @@ function KpiDetails({
     if (key === "payables") {
       title = `Payables · ${partyLabel}`;
       description = "Posted supplier invoices with an open balance.";
+      // The KPI's own filter (party-360.service.js supplierKpis): posted
+      // invoices only, so a draft is not counted here either (P-04).
       rows = supInvoices
-        .filter((i) => isOpenInvoiceStatus(i.status))
+        .filter((i) => i.status === "POSTED_LOCKED")
         .map(toBillRow);
       empty = "No open supplier invoices on the recent list.";
     } else if (key === "overdue") {
       title = `Overdue payables · ${partyLabel}`;
       description = "Supplier invoices past their due date.";
       rows = supInvoices
-        .filter((i) => isOpenInvoiceStatus(i.status) && isOverdueDue(i.due_on))
+        .filter((i) => i.status === "POSTED_LOCKED" && isOverdueDue(i.due_on))
         .map(toBillRow);
       empty = "No overdue payables on the recent list.";
     } else if (key === "ytd_spend") {
       title = `YTD spend · ${partyLabel}`;
       description = "Supplier invoices from this calendar year (recent list).";
+      // Posted or paid, as the KPI sums them (P-04).
       const yearInv = supInvoices.filter((i) => {
         const anyI = i as unknown as { created_at?: string | null };
-        return currentYear(anyI.created_at) || currentYear(i.due_on);
+        return (
+          ["POSTED_LOCKED", "PAID"].includes(String(i.status)) &&
+          (currentYear(anyI.created_at) || currentYear(i.due_on))
+        );
       });
       rows = yearInv.map(toBillRow);
       empty = "No supplier invoices this year on the recent list.";
@@ -1569,11 +1673,14 @@ export function PartyDossier({
   partyId,
   onEdit,
   onChanged,
+  version = 0,
 }: {
   kind: api.PartyKind;
   partyId: string;
   onEdit: () => void;
   onChanged?: () => void;
+  /** Bumped by the page when the Edit form saves, so the header re-reads (P-01). */
+  version?: number;
 }) {
   const toast = useToast();
   const navigate = useNavigate();
@@ -1582,7 +1689,7 @@ export function PartyDossier({
       kind === "client"
         ? api.clientDossier(partyId)
         : api.supplierDossier(partyId),
-    [kind, partyId],
+    [kind, partyId, version],
   );
   const docTypes = useResource(
     () => api.listDocumentTypes(kind === "client" ? "CLIENT" : "SUPPLIER"),
@@ -1642,7 +1749,6 @@ export function PartyDossier({
   const [merging, setMerging] = React.useState<api.DedupeCandidate | null>(
     null,
   );
-  const [revealed, setRevealed] = React.useState<Record<string, string>>({});
   // Edit on a contact, address or bank row: the Add form, prefilled.
   const [editing, setEditing] = React.useState<Editing | null>(null);
   const [confirm, confirmDialog] = useConfirm();
@@ -1867,7 +1973,6 @@ export function PartyDossier({
     });
     if (!agreed) return;
     await act(() => CHILD_API[k].remove(kind, partyId, id), c.removed);
-    if (k === "bank") forgetReveal(id);
   }
 
   /**
@@ -1904,16 +2009,6 @@ export function PartyDossier({
     );
   }
 
-  /** A revealed number is for the row as it was; after an edit it may lie. */
-  function forgetReveal(bankId: string) {
-    setRevealed((s) => {
-      if (!(bankId in s)) return s;
-      const next = { ...s };
-      delete next[bankId];
-      return next;
-    });
-  }
-
   async function saveEdit(e: Editing, values: Record<string, unknown>) {
     const form = editForm(e);
     const patch = editPatch(values, form.initial, form.clearable);
@@ -1921,21 +2016,7 @@ export function PartyDossier({
     const id = childId(e);
     const result = await CHILD_API[e.kind].update(kind, partyId, id, patch);
     toast.success(savedOr(childCopy(e.kind).updated)(result));
-    if (e.kind === "bank") forgetReveal(id);
     reload();
-  }
-
-  async function revealBankNumber(bankId: string) {
-    setError(null);
-    try {
-      const r = await api.revealBank(kind, partyId, bankId);
-      setRevealed((s) => ({
-        ...s,
-        [bankId]: r.account_number || r.iban || r.swift_bic || "—",
-      }));
-    } catch (e) {
-      setError(errMsg(e));
-    }
   }
 
   return (
@@ -2666,20 +2747,12 @@ export function PartyDossier({
                   )}
                 </Td>
                 <Td>
-                  {revealed[b.bank_account_id] ||
-                    b.account_number ||
+                  {b.account_number ||
                     b.iban ||
                     b.momo_number ||
                     "—"}
-                  {/* Masked reveal (§3.5): a dedicated, audited endpoint — never the whole number in the list payload. */}
-                  {b.masked && !revealed[b.bank_account_id] && (
-                    <button
-                      className="ml-2 text-primary-ink underline micro"
-                      onClick={() => revealBankNumber(b.bank_account_id)}
-                    >
-                      Reveal
-                    </button>
-                  )}
+                  {/* P-02: a row is masked exactly when this reader may not
+                      reveal it (confidential.js), so no Reveal is offered. */}
                 </Td>
                 <Td>
                   {b.is_verified ? (
@@ -2731,6 +2804,7 @@ export function PartyDossier({
                 <Th>{tr("Number")}</Th>
                 <Th>{tr("Country")}</Th>
                 <Th>{tr("Expires")}</Th>
+                {(canWrite("edit") || canWrite("delete")) && <Th r>{""}</Th>}
               </>
             }
           >
@@ -2738,8 +2812,30 @@ export function PartyDossier({
               <tr key={r.registration_id}>
                 <Td>{r.kind}</Td>
                 <Td>{r.number || "—"}</Td>
-                <Td>{r.country_code || "—"}</Td>
+                <Td>{r.country_code ? countryName(r.country_code) : "—"}</Td>
                 <Td>{dateFmt(r.expires_on)}</Td>
+                {(canWrite("edit") || canWrite("delete")) && (
+                  <Td r>
+                    <RowMenu
+                      label={childCopy("registration").menu}
+                      className="ml-auto"
+                      canEdit={canWrite("edit")}
+                      canDelete={canWrite("delete")}
+                      isPrimary
+                      disabled={busy}
+                      onEdit={() => setEditing({ kind: "registration", row: r })}
+                      onPrimary={() => {}}
+                      onRemove={() =>
+                        void removeChild(
+                          "registration",
+                          r.registration_id,
+                          [r.kind, r.number].filter(Boolean).join(" ") || tr("This registration"),
+                          false,
+                        )
+                      }
+                    />
+                  </Td>
+                )}
               </tr>
             ))}
           </MiniTable>
@@ -2754,21 +2850,37 @@ export function PartyDossier({
               <>
                 <Th>{tr("Name")}</Th>
                 <Th>{tr("Nationality")}</Th>
-                <Th r>Ownership</Th>
+                <Th r>{tr("Ownership")}</Th>
                 <Th>{tr("PEP")}</Th>
+                {(canWrite("edit") || canWrite("delete")) && <Th r>{""}</Th>}
               </>
             }
           >
             {d.beneficial_owners.map((o: api.BeneficialOwner) => (
               <tr key={o.owner_id}>
                 <Td>{o.full_name}</Td>
-                <Td>{o.nationality || "—"}</Td>
+                <Td>{o.nationality ? countryName(o.nationality) : "—"}</Td>
                 <Td r>
                   {o.ownership_percent != null
                     ? `${o.ownership_percent}%`
                     : "—"}
                 </Td>
                 <Td>{o.is_pep ? <Pill tone="orange">{tr("PEP")}</Pill> : "—"}</Td>
+                {(canWrite("edit") || canWrite("delete")) && (
+                  <Td r>
+                    <RowMenu
+                      label={childCopy("owner").menu}
+                      className="ml-auto"
+                      canEdit={canWrite("edit")}
+                      canDelete={canWrite("delete")}
+                      isPrimary
+                      disabled={busy}
+                      onEdit={() => setEditing({ kind: "owner", row: o })}
+                      onPrimary={() => {}}
+                      onRemove={() => void removeChild("owner", o.owner_id, o.full_name || tr("This owner"), false)}
+                    />
+                  </Td>
+                )}
               </tr>
             ))}
           </MiniTable>
@@ -3041,17 +3153,7 @@ export function PartyDossier({
         <AddModal
           title="Add Registration"
           onClose={() => setAdding(null)}
-          fields={[
-            {
-              key: "kind",
-              label: "Kind",
-              placeholder: "NIU, RCCM, VAT, EORI…",
-            },
-            { key: "number", label: "Number" },
-            { key: "country_code", label: "Country", type: "country" },
-            { key: "issuing_authority", label: "Issuing Authority" },
-            { key: "expires_on", label: "Expires", type: "date" },
-          ]}
+          fields={REGISTRATION_FIELDS}
           onSubmit={async (v) => {
             const result = await api.registrations.create(
               kind,
@@ -3067,13 +3169,7 @@ export function PartyDossier({
         <AddModal
           title="Add Beneficial Owner"
           onClose={() => setAdding(null)}
-          fields={[
-            { key: "full_name", label: "Full Legal Name" },
-            { key: "nationality", label: "Nationality", type: "country" },
-            { key: "ownership_percent", label: "Ownership %", type: "number" },
-            { key: "id_number", label: "ID Number" },
-            { key: "is_pep", label: "Politically Exposed", type: "checkbox" },
-          ]}
+          fields={OWNER_FIELDS}
           onSubmit={async (v) => {
             await api.beneficialOwners.create(
               kind,

@@ -181,7 +181,7 @@ describe("EntityPicker · server-side search (PR-09)", () => {
     const onChange = renderPicker({ initialValue: "e-alpha" });
 
     await open(user);
-    await user.click(await screen.findByRole("option", { name: "— none —" }));
+    await user.click(await screen.findByRole("option", { name: "None" }));
     expect(onChange).toHaveBeenCalledWith(null);
   });
 
@@ -322,7 +322,7 @@ describe("EntityPicker · accessibility", () => {
     await open(user);
     const input = screen.getByRole("combobox", { name: "Search entity" });
     expect(input).toHaveAttribute("aria-expanded", "true");
-    // choices[0] is the "— none —" entry; one ArrowDown lands on Alpha.
+    // choices[0] is the "None" entry; one ArrowDown lands on Alpha.
     await user.type(input, "{ArrowDown}");
     await user.type(input, "{Enter}");
 
