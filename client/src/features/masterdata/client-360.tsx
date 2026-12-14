@@ -24,7 +24,9 @@ import * as api from "@/lib/masterdata-api";
 import { ClientForm } from "./clients";
 import { PartyDossier } from "./party-360";
 import { MasterDataSettings } from "./master-data-settings";
-import { ImportPartiesButton } from "./import-parties-button";
+import { useImportPartiesItem } from "./import-parties-action";
+import { PageActionsMenu } from "@/components/page-actions-menu";
+import { PageSettingsButton } from "@/components/page-settings-button";
 import { Modal } from "@/components/ui/modal";
 import { tenant } from "@/lib/api-client";
 import { useCanUseModule, useCan } from "@/lib/route-access";
@@ -57,6 +59,7 @@ export function ClientsPage() {
   const reviewCount = toReview.data?.length ?? 0;
   // A tenant without the client portal answers FEATURE_DISABLED: no queue then.
   const showQueue = canClientPortal && !toReview.error;
+  const importItem = useImportPartiesItem("client");
 
   const rows = React.useMemo(() => clients.data || [], [clients.data]);
   /*
@@ -95,28 +98,24 @@ export function ClientsPage() {
         title={tr("Clients")}
         description="Customer master with a live 360: compliance, KYC, banks, terms and receivables."
         action={
-          <div className="flex flex-wrap items-center gap-2">
-            {showQueue ? (
-              <Button
-                variant="outline"
-                size="sm"
-                icon={null}
-                onClick={() => setQueueOpen(true)}
-                title={tr("Documents and answers clients sent through their portal")}
-              >
-                {tr("To review")}
-                {reviewCount > 0 ? <Pill tone="blue">{String(reviewCount)}</Pill> : null}
-              </Button>
-            ) : null}
-            <ImportPartiesButton kind="client" />
-            <Button variant="ghost" size="sm" onClick={() => setSettings(true)}>
-              ⚙ {tr("Settings")}
-            </Button>
+          <div className="flex items-center gap-2">
             {can("create") && (
               <Button onClick={() => setEditing("new")}>
                 {tr("New client")}
               </Button>
             )}
+            <PageSettingsButton label={tr("Settings")} onClick={() => setSettings(true)} />
+            <PageActionsMenu
+              items={[
+                showQueue && {
+                  key: "review",
+                  label: tr("To Review"),
+                  count: reviewCount,
+                  onSelect: () => setQueueOpen(true),
+                },
+                importItem,
+              ]}
+            />
           </div>
         }
       />
