@@ -1,5 +1,5 @@
 -- ============================================================================
--- SEED (per tenant schema): 909995 the approval chains for master-data changes
+-- SEED (per tenant schema): 90991 the approval chains for master-data changes
 -- (owner decision D1 of 14/12/2026, doc/MASTER_DATA_PARTIES_AUDIT_2026-12-14.md).
 --
 -- One approvable event per register, so each company decides who approves a
@@ -43,7 +43,7 @@ DECLARE
 BEGIN
   SELECT role_id INTO v_role FROM live.role WHERE code = 'CEO' LIMIT 1;
   IF v_role IS NULL THEN
-    RAISE WARNING '[909995] no CEO role yet: master-data chains not seeded';
+    RAISE WARNING '[90991] no CEO role yet: master-data chains not seeded';
     RETURN;
   END IF;
 
@@ -67,7 +67,7 @@ BEGIN
     VALUES (v_wf, 1, 'APPROVE', v_role);
   END LOOP;
 EXCEPTION WHEN OTHERS THEN
-  RAISE WARNING '[909995] could not seed the master-data chains: %', SQLERRM;
+  RAISE WARNING '[90991] could not seed the master-data chains: %', SQLERRM;
 END $$;
 
 -- ============================================================================

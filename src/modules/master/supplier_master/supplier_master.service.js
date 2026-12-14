@@ -63,7 +63,7 @@ async function update(client, { id, patch, actor = {}, env }) {
     // the Suppliers chain in LIVE (D1, F-04), applied at once in TEST.
     const changes = await changeRequest.governMasterEdit(client, { kind: "supplier", partyId: id, before, patch: masterPatch, registrations });
     const row = Object.keys(masterPatch).length ? await repo.update(client, id, masterPatch) : before;
-    const pending = await changeRequest.settleMasterEdit(client, { kind: "supplier", partyId: id, changes, env, actor });
+    const pending = await changeRequest.settleMasterEdit(client, { kind: "supplier", partyId: id, changes, env: await changeRequest.envOf(client, env), actor });
     await emitEvent(client, { eventTypeKey: events.UPDATED, moduleKey: events.MODULE, entityRef: "supplier:" + id, actorUserId: actor.user_id || null });
     await audit(client, { actorUserId: actor.user_id || null, action: events.UPDATED, moduleKey: events.MODULE, entityRef: "supplier:" + id, before, after: row });
     const result = await repo.get(client, id);

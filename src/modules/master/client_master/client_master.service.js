@@ -92,7 +92,7 @@ async function update(client, { id, patch, actor = {}, env }) {
       await accountManager.setAlsoNotify(client, { clientId: id, userIds: alsoNotifyIds || [], actor });
     }
     // After the plain fields, so an activation reads the record as saved.
-    const pending = await changeRequest.settleMasterEdit(client, { kind: "client", partyId: id, changes, env, actor });
+    const pending = await changeRequest.settleMasterEdit(client, { kind: "client", partyId: id, changes, env: await changeRequest.envOf(client, env), actor });
     await emitEvent(client, { eventTypeKey: events.UPDATED, moduleKey: events.MODULE, entityRef: "client:" + id, actorUserId: actor.user_id || null });
     await audit(client, { actorUserId: actor.user_id || null, action: events.UPDATED, moduleKey: events.MODULE, entityRef: "client:" + id, before, after: row });
     const result = await repo.get(client, id);

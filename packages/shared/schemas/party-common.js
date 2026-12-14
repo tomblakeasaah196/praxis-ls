@@ -219,6 +219,12 @@ exports.beneficialOwnerUpdate = patchOf(beneficialOwnerShape);
 // A human applies a HARD_BLOCK with a reason; the reason is mandatory precisely
 // because this is the one block a rule can never issue.
 exports.blockReason = z.object({ reason: requiredText("A block reason") });
+// A decision on a pending master-data change from its record's Pending Approval
+// card (D1). A rejection says why; the approval engine refuses one without.
+exports.changeDecision = z.object({
+  note: z.string().trim().max(2000).optional(),
+  ceo_override: z.boolean().optional(),
+});
 
 // ── Dedupe check (PR3-C §5.1) ───────────────────────────────────────────────
 // The candidate a create form / 360 asks about. All optional — the more it

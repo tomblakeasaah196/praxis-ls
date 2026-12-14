@@ -1,4 +1,5 @@
 "use strict";
+const decideEntityChange = require("../_shared/actions").makeDecide("corporate_entity");
 const service = require("./corporate_entity.service");
 const calendar = require("./corporate_entity.calendar");
 const taxCalendar = require("./corporate_entity.tax-calendar");
@@ -167,6 +168,7 @@ module.exports = {
         status: req.body.status,
         reason: req.body.reason ?? null,
         actor: req.user || {},
+        entityId: req.params.id,
       }));
     res.json({ data });
   }),
@@ -177,6 +179,7 @@ module.exports = {
       taxCalendar.assign(c, req.params.obligationId, {
         responsible_user_id: req.body.responsible_user_id ?? null,
         actor: req.user || {},
+        entityId: req.params.id,
       }));
     res.json({ data });
   }),
@@ -203,15 +206,23 @@ module.exports = {
   setOpsReferencePrefix: asyncHandler(async (req, res) =>
     res.json({ data: await req.tenantDb((c) => service.setOpsReferencePrefix(c, { id: req.params.id, prefix: req.body.ops_reference_prefix, actor: actor(req) })) })),
 
-  setStatus: asyncHandler(async (req, res) =>
-    res.json({ data: await req.tenantDb((c) => service.setStatus(c, { id: req.params.id, status: req.body.status, reason: req.body.reason || null, actor: actor(req) })) })),
+  // In LIVE the Corporate Entities chain decides it (D1): 202 while it waits.
+  setStatus: asyncHandler(async (req, res) => {
+    const data = await req.tenantDb((c) => service.setStatus(c, { id: req.params.id, status: req.body.status, reason: req.body.reason || null, actor: actor(req), env: req.env }));
+    res.status(data && data.pending ? 202 : 200).json({ data });
+  }),
 
   setStructure: asyncHandler(async (req, res) =>
     res.json({ data: await req.tenantDb((c) => service.setStructure(c, { id: req.params.id, patch: req.body, actor: actor(req) })) })),
 
-  setActive: asyncHandler(async (req, res) =>
-    res.json({ data: await req.tenantDb((c) => service.setActive(c, { id: req.params.id, active: req.body.active === true, actor: actor(req) })) })),
+  setActive: asyncHandler(async (req, res) => {
+    const data = await req.tenantDb((c) => service.setActive(c, { id: req.params.id, active: req.body.active === true, actor: actor(req), env: req.env }));
+    res.status(data && data.pending ? 202 : 200).json({ data });
+  }),
 
   uploadLogo: asyncHandler(async (req, res) =>
     res.json({ data: await req.tenantDb((c) => service.uploadLogo(c, { id: req.params.id, dataUrl: req.body.data_url, variant: req.body.variant || "light", slug: req.tenant.slug, actor: actor(req) })) })),
+  // D1: decisions on a pending status change, through the entity's chain.
+  approveChange: asyncHandler(async (req, res) => res.json({ data: await decideEntityChange(req, "approve") })),
+  rejectChange: asyncHandler(async (req, res) => res.json({ data: await decideEntityChange(req, "reject") })),
 };

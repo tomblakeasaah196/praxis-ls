@@ -471,6 +471,9 @@ async function dossier(c, id, { governance = false, financials = false, capabili
     // themselves; this is the answer the UI reads to hide/disable controls
     // that would otherwise 403. Absent (AI reads) = no capabilities.
     capabilities: capabilities || null,
+    // A status change waiting on the Corporate Entities chain (D1), for the
+    // 360's Pending Approval card.
+    pending_changes: await require("./_shared/change-request.service").pendingFor(c, { kind: "corporate_entity", partyId: id }),
   };
 }
 

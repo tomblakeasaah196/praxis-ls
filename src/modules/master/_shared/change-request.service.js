@@ -11,7 +11,7 @@
  *
  * WHO DECIDES. Each register has one approvable event in Control · Approval
  * Chains (`client.change_requested`, `supplier.change_requested`,
- * `corporate_entity.change_requested`, seed 909995), shipped with a one-step
+ * `corporate_entity.change_requested`, seed 90991), shipped with a one-step
  * chain approved by the CEO that the company edits. Anyone with the register's
  * `edit` grant raises a change; the chain decides. Before D1 the decision took
  * the register's `approve` grant, which no default role held (audit A-03), so
@@ -48,7 +48,7 @@ const KIND = {
   corporate_entity: { table: "corporate_entity", pk: "entity_id", moduleKey: "MOD-01", noun: "Corporate Entity", url: (id) => `/master/corporate-entities/${id}` },
 };
 
-/** The register's approvable event (seed 909995). */
+/** The register's approvable event (seed 90991). */
 const eventFor = (kind) => `${kind}.change_requested`;
 
 // Allow-lists for the apply path, kept in step with _shared/nested.js so an
@@ -88,6 +88,22 @@ const ONE_AT_A_TIME = new Set(["LEGAL_NAME", "CREDIT_LIMIT", "STATUS", "MERGE", 
 
 /** LIVE routes through the chain; TEST/sandbox applies directly. */
 const isGoverned = (env) => env === "live";
+
+/**
+ * The environment a connection writes to, for a caller that did not say (the
+ * AI's writes pass no `env`, so an AI edit in LIVE used to skip approval).
+ * The tenant client's schema IS the environment: `live` or `sandbox`.
+ */
+async function envOf(c, env) {
+  if (env) return env;
+  try {
+    const { rows } = await c.query("SELECT current_schema() AS s");
+    return rows && rows[0] && rows[0].s === "live" ? "live" : "sandbox";
+  } catch {
+    /* @silent:expected a client that cannot answer is treated as LIVE: governed is the safe side. */
+    return "live";
+  }
+}
 
 /** Lower/trim/collapse, the same dedup key the write path stores (0513). */
 const normName = (v) => (String(v || "").toLowerCase().replace(/\s+/g, " ").trim() || null);
@@ -190,6 +206,9 @@ async function previousFor(c, { kind, changeType, partyId, targetTable, targetId
  */
 async function raise(c, { kind, partyId, changeType, targetTable = null, targetId = null, payload = {}, reason = null, actor = {} }) {
   const k = cfg(kind);
+  // The table's CHECKs were dropped by 15270 (a new CHECK on an existing table
+  // breaks provisioning), so this, the only writer, holds the list.
+  if (!CHANGE_LABEL[changeType]) throw new AppError("BAD_CHANGE", `Unknown change type: ${changeType}`, 422);
   if (!(await approvalNeeded(c, kind))) {
     return atomically(c, () => applyChange(c, {
       request: { party_kind: kind, party_id: partyId, change_type: changeType, target_table: targetTable, target_id: targetId, payload },
@@ -201,7 +220,7 @@ async function raise(c, { kind, partyId, changeType, targetTable = null, targetI
     if (!record) throw new AppError("NOT_FOUND", `${k.noun} not found`, 404);
     if (ONE_AT_A_TIME.has(changeType) || (changeType === "BANK_UPDATE" && targetId)) {
       const { rows } = await c.query(
-        `SELECT 1 FROM party_change_request
+        `SELECT change_request_id FROM party_change_request
           WHERE party_kind = $1 AND party_id = $2 AND change_type = $3 AND status = 'PENDING'
             AND ($4::uuid IS NULL OR target_id = $4::uuid) LIMIT 1`,
         [kind, partyId, changeType, changeType === "BANK_UPDATE" ? targetId : null],
@@ -423,6 +442,11 @@ function assertNotRequester(request, actor) {
  * register's approve grant, checked at the route. A request on a chain is
  * decided through the chain (`decide` in actions.js).
  */
+// Lazy: decisions.js reaches the executor, which reaches on-approved, which
+// requires this file. The fallback decision is settled on the same task the
+// chain's start opened.
+const decisions = () => require("../../../services/workflow/decisions");
+
 async function approve(c, { kind, partyId, changeRequestId, actor = {} }) {
   const request = await load(c, changeRequestId);
   assertBelongs(request, kind, partyId);
@@ -434,7 +458,7 @@ async function approve(c, { kind, partyId, changeRequestId, actor = {} }) {
       await logOverride(c, { actor, entityRef: `party_change:${changeRequestId}`, moduleKey: k.moduleKey, rule: "SELF_APPROVAL", what: `${kind} ${String(request.change_type || "change").toLowerCase()}` });
     }
     const out = await applyApproved(c, { changeRequestId, actor });
-    await require("../../../services/workflow/decisions").settle(c, `party_change:${changeRequestId}`, { approved: true, actor });
+    await decisions().settle(c, `party_change:${changeRequestId}`, { approved: true, actor });
     return out;
   });
 }
@@ -444,7 +468,7 @@ async function reject(c, { kind, partyId, changeRequestId, note = null, actor = 
   assertBelongs(request, kind, partyId);
   return atomically(c, async () => {
     const row = await markRejected(c, { changeRequestId, actor });
-    await require("../../../services/workflow/decisions").settle(c, `party_change:${changeRequestId}`, { approved: false, actor, note });
+    await decisions().settle(c, `party_change:${changeRequestId}`, { approved: false, actor, note });
     return row;
   });
 }
@@ -620,7 +644,7 @@ function pickSensitiveMaster(patch) {
 
 module.exports = {
   KIND, BANK_COLS, REG_COLS, MASTER_SENSITIVE_COLS, SENSITIVE_MASTER, CHANGE_LABEL,
-  isGoverned, approvalNeeded, raise, open, applyChange, applyApproved, markRejected,
+  isGoverned, envOf, approvalNeeded, raise, open, applyChange, applyApproved, markRejected,
   approve, reject, pendingFor, pendingTask, splitSensitive, pickSensitiveMaster,
   registrationChanges, governMasterEdit, settleMasterEdit,
   assertNotRequester, describe, statusLabel, mirrorNiuRccm, eventFor,

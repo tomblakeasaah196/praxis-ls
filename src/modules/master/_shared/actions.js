@@ -30,11 +30,18 @@ async function assertApproveGrant(req, moduleKey) {
 const opposite = (kind) => (kind === "client" ? "supplier" : "client");
 const MODULE_KEY = { client: "MOD-03", supplier: "MOD-04" };
 
-function build(kind) {
-  async function decideChange(req, action) {
+function makeDecide(kind) {
+  return async function decideChange(req, action) {
     const actor = actorOf(req);
     const crid = req.params.crid;
-    const task = await req.tenantDb((c) => changeRequest.pendingTask(c, crid));
+    // The request must be this record's, whichever path decides it.
+    const task = await req.tenantDb(async (c) => {
+      const { rows } = await c.query("SELECT party_kind, party_id FROM party_change_request WHERE change_request_id = $1", [crid]);
+      if (!rows[0] || rows[0].party_kind !== kind || String(rows[0].party_id) !== String(req.params.id)) {
+        throw new AppError("NOT_FOUND", "Change request not found", 404);
+      }
+      return changeRequest.pendingTask(c, crid);
+    });
     if (task && task.workflow_id) {
       const { assertMayDecide } = require("../../workflow/approval-permission");
       const { approvalActor } = require("../../workflow/workflow.controller");
@@ -46,12 +53,15 @@ function build(kind) {
         ceoOverride: !!(req.body && req.body.ceo_override === true), actor: decider,
       }));
     }
-    await assertApproveGrant(req, MODULE_KEY[kind]);
+    await assertApproveGrant(req, (changeRequest.KIND[kind] || {}).moduleKey);
     return req.tenantDb((c) => (action === "approve"
       ? changeRequest.approve(c, { kind, partyId: req.params.id, changeRequestId: crid, actor })
       : changeRequest.reject(c, { kind, partyId: req.params.id, changeRequestId: crid, note: req.body && req.body.note, actor })));
-  }
+  };
+}
 
+function build(kind) {
+  const decideChange = makeDecide(kind);
   const dossier = kind === "client" ? party360.clientDossier : party360.supplierDossier;
   return {
     dossier: asyncHandler(async (req, res) => {
@@ -163,4 +173,4 @@ function build(kind) {
   };
 }
 
-module.exports = { build, maskBank, assertApproveGrant };
+module.exports = { build, maskBank, assertApproveGrant, makeDecide };
