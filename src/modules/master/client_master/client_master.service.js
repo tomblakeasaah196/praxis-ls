@@ -11,9 +11,7 @@
 const repo = require("./client_master.repo");
 const events = require("./client_master.events");
 const { kycComplete, creditStatus } = require("./client_master.rules");
-const numbering = require("../../../services/documents/numbering.service");
 const masterConfig = require("../master_config/master_config.service");
-const lifecycle = require("../party-lifecycle.service");
 const partyWrite = require("../_shared/party-write.service");
 const changeRequest = require("../_shared/change-request.service");
 const accountManager = require("./account_manager.service");
@@ -33,7 +31,10 @@ async function create(client, { data, actor = {} }) {
     partyWrite.validateRegistrations({ registrations, country: masterData.country_code, kind: "client", category: null });
     Object.assign(masterData, partyWrite.niuRccmMirror(registrations), { name_norm: partyWrite.normalizeName(masterData) });
     // Tenant field-requirement policy on top of the static schema (§5.2).
-    await masterConfig.enforceRequired(client, "CLIENT", masterData);
+    // Checked against the WHOLE payload (F-05): registrations, the primary
+    // contact and the address are rows of their own, and stripping them first
+    // made every one of them read as missing.
+    await masterConfig.enforceRequired(client, "CLIENT", { ...masterData, registrations, primary_contact, primary_address });
     // The account manager (14200) is named through its own service whichever
     // door it comes in by — it must be an ACTIVE login, and naming one is
     // audited and tells them — so it is not a plain column of the insert.
@@ -42,11 +43,8 @@ async function create(client, { data, actor = {} }) {
     const { relationship_manager_user_id: accountManagerId, also_notify_user_ids: alsoNotifyIds, ...insertable } = masterData;
     // A new client starts as a DRAFT unless told otherwise.
     const payload = { registration_status: "DRAFT", ...insertable };
-    let ref = payload.ref || null;
-    if (!ref && payload.entity_id) {
-      const alloc = await numbering.allocate(client, { moduleKey: events.MODULE, entityId: payload.entity_id, date: new Date().toISOString().slice(0, 10) });
-      ref = alloc.number;
-    }
+    // Every new client gets a reference, with or without an entity (F-12).
+    const ref = payload.ref || (await partyWrite.allocateRef(client, { moduleKey: events.MODULE, entityId: payload.entity_id || null }));
     const row = await repo.insert(client, { ...payload, ref });
     // Registrations, primary contact and primary address — same transaction.
     await partyWrite.writeChildren(client, { kind: "client", partyId: row.client_id, registrations, primary_contact, primary_address });
@@ -66,35 +64,26 @@ async function create(client, { data, actor = {} }) {
 async function update(client, { id, patch, actor = {}, env }) {
   const before = await repo.get(client, id);
   if (!before) throw new AppError("NOT_FOUND", "Client not found", 404);
-  // The nested blocks are managed via the 360 endpoints on edit — strip them
-  // from the flat patch. Registrations sent from the edit form still re-mirror
-  // OHADA NIU/RCCM onto the master, and any name change refreshes name_norm.
+  // The nested blocks are managed via the 360 endpoints on edit: strip them
+  // from the flat patch.
   const masterPatch = partyWrite.applyNoNiu(patch);
   const { registrations } = masterPatch;
   delete masterPatch.registrations; delete masterPatch.primary_contact; delete masterPatch.primary_address;
+  if (registrations) {
+    partyWrite.validateRegistrations({ registrations, country: masterPatch.country_code ?? before.country_code, kind: "client", category: null });
+  }
   // The account manager goes through its own service, as on create (14200):
   // an ACTIVE login, audited, and the person told.
   const accountManagerId = masterPatch.relationship_manager_user_id;
   delete masterPatch.relationship_manager_user_id;
   const alsoNotifyIds = masterPatch.also_notify_user_ids;
   delete masterPatch.also_notify_user_ids;
-  // Sensitive-field maker-checker (§8): in LIVE, split legal name / credit limit
-  // / status out of the direct patch — they need a second authorization. Done
-  // BEFORE the mirror + name_norm recompute so a pending legal-name change never
-  // half-applies through name_norm.
-  const gate = changeRequest.isGoverned(env) ? changeRequest.pickSensitiveMaster(masterPatch) : { sensitive: {}, changeType: null };
-  if (registrations) {
-    partyWrite.validateRegistrations({ registrations, country: masterPatch.country_code ?? before.country_code, kind: "client", category: null });
-    Object.assign(masterPatch, partyWrite.niuRccmMirror(registrations));
-  }
-  if (masterPatch.name !== undefined || masterPatch.legal_name !== undefined) {
-    masterPatch.name_norm = partyWrite.normalizeName({ name: masterPatch.name ?? before.name, legal_name: masterPatch.legal_name ?? before.legal_name });
-  }
   return atomically(client, async () => {
-    let pending = null;
-    if (gate.changeType) {
-      pending = await changeRequest.open(client, { kind: "client", partyId: id, changeType: gate.changeType, payload: gate.sensitive, actor });
-    }
+    // Status, legal name (with the display name), credit limit and tax IDs:
+    // only what CHANGED, each its own request for the Clients chain in LIVE
+    // (D1, F-04), applied at once in TEST. The Edit form's NIU and RCCM write
+    // the registration rows, which the master mirrors (F-08).
+    const changes = await changeRequest.governMasterEdit(client, { kind: "client", partyId: id, before, patch: masterPatch, registrations });
     const row = Object.keys(masterPatch).length ? await repo.update(client, id, masterPatch) : before;
     if (accountManagerId !== undefined) {
       await accountManager.set(client, { clientId: id, userId: accountManagerId || null, actor });
@@ -102,16 +91,16 @@ async function update(client, { id, patch, actor = {}, env }) {
     if (alsoNotifyIds !== undefined) {
       await accountManager.setAlsoNotify(client, { clientId: id, userIds: alsoNotifyIds || [], actor });
     }
-    // Activation (§3): allocate the aux account + refresh compliance the first
-    // time a client becomes ACTIVE. Keyed on "active without an aux account" so a
-    // retry after a mid-activation failure still completes it.
-    if (row.registration_status === "ACTIVE" && !row.coa_aux_account) {
-      await lifecycle.onActivate(client, { kind: "client", partyId: id });
-    }
+    // After the plain fields, so an activation reads the record as saved.
+    const pending = await changeRequest.settleMasterEdit(client, { kind: "client", partyId: id, changes, env, actor });
     await emitEvent(client, { eventTypeKey: events.UPDATED, moduleKey: events.MODULE, entityRef: "client:" + id, actorUserId: actor.user_id || null });
     await audit(client, { actorUserId: actor.user_id || null, action: events.UPDATED, moduleKey: events.MODULE, entityRef: "client:" + id, before, after: row });
     const result = await repo.get(client, id);
-    if (pending) result.pending_change = { change_request_id: pending.change_request_id, change_type: pending.change_type };
+    if (pending.length) {
+      // `pending_change` (the first) is what callers before D1 read; the list is all of them.
+      result.pending_change = pending[0];
+      result.pending_changes = pending;
+    }
     return result;
   });
 }

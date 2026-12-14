@@ -140,6 +140,12 @@ function buildResource(cfg) {
         priority: "HIGH", payload: { op, is_verified: row.is_verified === true },
       });
     }
+    // NIU and RCCM on the master follow the registration rows (F-08): a
+    // number added or corrected on the Registrations tab reaches the header
+    // and the invoices that print it.
+    if (table === "party_registration" && (kind === "client" || kind === "supplier")) {
+      await changeRequest.mirrorNiuRccm(c, kind, row[parentCol]);
+    }
     if (isDocument && row.vault_id && row.scan_status === "PENDING") {
       // A scan just arrived on a paper-only record — advance PENDING → SCANNED so
       // the compliance engine stops warning about a missing scan. Verification
@@ -297,16 +303,11 @@ function buildResource(cfg) {
       // Sensitive-field maker-checker (§8): in LIVE a bank / tax-registration
       // create is written as a PENDING change request and applied only on a
       // second authorization; in TEST/sandbox it applies directly.
+      if (table === "party_registration" && data.kind) data = { ...data, kind: String(data.kind).trim().toUpperCase() };
       if (governed && changeRequest.isGoverned(env)) {
-        await c.query("BEGIN");
-        try {
-          const cr = await changeRequest.open(c, { kind, partyId: parentId, changeType: governed.create, targetTable: table, payload: data, actor });
-          await c.query("COMMIT");
-          return cr;
-        } catch (e) {
-          await c.query("ROLLBACK");
-          throw e;
-        }
+        // The register's approval chain decides it (D1). With approval
+        // switched off for the register, raise() applies it at once.
+        return inTx(c, () => changeRequest.raise(c, { kind, partyId: parentId, changeType: governed.create, targetTable: table, payload: data, actor }));
       }
       try {
         return await inTx(c, async () => {
@@ -353,16 +354,9 @@ function buildResource(cfg) {
       if (rowRules) rowRules(before, patch);
       // Sensitive-field maker-checker (§8): a bank / tax-registration EDIT is
       // governed in LIVE the same way a create is.
+      if (table === "party_registration" && patch.kind) patch = { ...patch, kind: String(patch.kind).trim().toUpperCase() };
       if (governed && changeRequest.isGoverned(env)) {
-        await c.query("BEGIN");
-        try {
-          const cr = await changeRequest.open(c, { kind, partyId: parentId, changeType: governed.update, targetTable: table, targetId: id, payload: patch, actor });
-          await c.query("COMMIT");
-          return cr;
-        } catch (e) {
-          await c.query("ROLLBACK");
-          throw e;
-        }
+        return inTx(c, () => changeRequest.raise(c, { kind, partyId: parentId, changeType: governed.update, targetTable: table, targetId: id, payload: patch, actor }));
       }
       return inTx(c, async () => {
         const row = await updateOne(c, table, pk, id, provided(patch), "*", updateAllow, touch ? { touch: "updated_at" } : {});
@@ -375,14 +369,23 @@ function buildResource(cfg) {
     async remove(c, { parentId, id, actor = {} }) {
       const before = await getById(c, table, pk, id);
       if (!belongs(before, parentId)) throw new AppError("NOT_FOUND", `${label} not found`, 404);
-      // A client's or a supplier's document goes to the Library Trash for 30
-      // days with its file (DOC-14, DOC-15): the record goes now, Restore puts
-      // it back. Entity documents and paper-only records are deleted as before.
-      const toTrash = isDocument && trash.KINDS[kind] && before.vault_id;
+      // A client's, a supplier's or a corporate entity's document goes to the
+      // Library Trash for 30 days with its file (DOC-14, DOC-15, audit E-01):
+      // the record goes now, Restore puts it back. Paper-only records have no
+      // file to keep and are deleted as before.
+      const binKind = cfg.trashKind || kind;
+      const toTrash = isDocument && trash.KINDS[binKind] && before.vault_id;
       await c.query("BEGIN");
       try {
-        if (toTrash) await trash.moveToTrash(c, { kind, partyId: parentId, row: before, actor });
+        if (toTrash) await trash.moveToTrash(c, { kind: binKind, partyId: parentId, row: before, actor });
         await c.query(`DELETE FROM ${table} WHERE ${pk} = $1`, [id]);
+        // The last NIU (or RCCM) row removed clears the master's mirror of it (F-08).
+        const regKind = String(before.kind || "").toUpperCase();
+        if (table === "party_registration" && (kind === "client" || kind === "supplier") && (regKind === "NIU" || regKind === "RCCM")) {
+          const { rows: left } = await c.query(`SELECT 1 FROM party_registration WHERE ${parentCol} = $1 AND upper(kind) = $2 LIMIT 1`, [parentId, regKind]);
+          if (!left.length) await c.query(`UPDATE ${parentTable} SET ${regKind.toLowerCase()} = NULL, updated_at = now() WHERE ${parentPk} = $1`, [parentId]);
+          else await changeRequest.mirrorNiuRccm(c, kind, parentId);
+        }
         await audit(c, { actorUserId: actor.user_id || null, action: toTrash ? `${label}.trashed` : `${label}.deleted`, moduleKey, entityRef: `${label}:${id}`, before });
         // A removed bank account is a bank change like any other: the same HIGH
         // BEC signal a create or an edit raises, so "the account we paid last
@@ -391,7 +394,7 @@ function buildResource(cfg) {
         await c.query("COMMIT");
         // The party's compliance is read again at once (DOC-14): a missing
         // required document raises its flag now, not on the next open.
-        if (isDocument && trash.KINDS[kind]) await trash.recheckCompliance(c, kind, parentId);
+        if (isDocument && trash.KINDS[binKind]) await trash.recheckCompliance(c, binKind, parentId);
         return { deleted: true, id, trashed: Boolean(toTrash), vault_id: toTrash ? before.vault_id : null };
       } catch (e) {
         await c.query("ROLLBACK");
@@ -582,7 +585,7 @@ function assertPublicAddressLabel(before, patch) {
   if (!String(fr || "").trim() && !String(en || "").trim()) {
     throw new AppError(
       "PUBLIC_ADDRESS_NEEDS_LABEL",
-      "A public address needs the label visitors will read beside it — write it in at least one language.",
+      "A public address needs the label visitors will read beside it. Write it in at least one language.",
       422,
     );
   }
@@ -692,6 +695,8 @@ function mountEntityNested(router, { moduleKey, parentTable, parentPk }) {
       isVerifiableRegistration: r.isVerifiableRegistration,
       numberingKey: r.numberingKey, immutable: r.immutable,
       primaryScope: r.primaryScope, rowRules: r.rowRules,
+      // E-01: a removed entity document keeps its file in the Library Trash.
+      trashKind: r.isDocument ? "entity" : undefined,
     });
     // `people` carries the cap table and personal identifiers, and `documents`
     // the statutes and tax certificates — both need the same UPDATE grant that

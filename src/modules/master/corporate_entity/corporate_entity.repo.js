@@ -180,9 +180,16 @@ async function ancestors(client, id) {
  */
 async function collections(client, id) {
   const people = await client.query(
-    `SELECT p.*, e.code AS holder_entity_code, e.legal_name AS holder_entity_name
+    `SELECT p.*, e.code AS holder_entity_code, e.legal_name AS holder_entity_name,
+            em.full_name AS employee_name, cm.name AS client_name, sm.name AS supplier_name
        FROM entity_person p
        LEFT JOIN corporate_entity e ON e.entity_id = p.holder_entity_id
+       -- The names behind the "Is also an employee / client / supplier" links
+       -- (audit E-07): the edit form's searched pickers show who is linked
+       -- without loading three whole registers to find one name.
+       LEFT JOIN employee em ON em.employee_id = p.employee_id
+       LEFT JOIN client_master cm ON cm.client_id = p.client_id
+       LEFT JOIN supplier_master sm ON sm.supplier_id = p.supplier_id
       WHERE p.entity_id = $1
       ORDER BY p.role, p.ownership_percent DESC NULLS LAST, p.full_name`,
     [id],

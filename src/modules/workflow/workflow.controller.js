@@ -191,3 +191,7 @@ module.exports = {
     res.json({ data: result });
   }),
 };
+
+// The decider as the act route builds it, for a route that decides a task it
+// found itself (a 360's Pending Approval card, D1).
+module.exports.approvalActor = approvalActor;

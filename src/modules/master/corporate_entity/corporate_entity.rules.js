@@ -22,28 +22,33 @@ const { entityCommon } = require("@praxis/shared");
  */
 const { personRoles } = entityCommon;
 
-const LIFECYCLE = ["DRAFT", "PENDING_REVIEW", "ACTIVE", "SUSPENDED", "DEACTIVATED", "ARCHIVED"];
+const LIFECYCLE = entityCommon.LIFECYCLE_STATES;
 
 /**
  * Legal lifecycle transitions.
  *
- * ARCHIVED is terminal: an entity with ledger history can never be deleted, and
- * "archived then quietly reactivated" is how a dormant company's books get mixed
- * into a live period. Reaching it again requires a deliberate DEACTIVATED hop,
- * which is auditable.
+ * The table lives in the shared schema (`entityCommon.LIFECYCLE_TRANSITIONS`),
+ * so the dossier's Change Status dialog offers exactly the moves this refuses
+ * nothing of (audit E-03). ARCHIVED is terminal: an entity with ledger history
+ * can never be deleted, and "archived then quietly reactivated" is how a dormant
+ * company's books get mixed into a live period. Reaching it again requires a
+ * deliberate DEACTIVATED hop, which is auditable.
+ *
+ * DRAFT and PENDING_REVIEW can reach DEACTIVATED ("abandon this draft") so that
+ * the legacy POST /entities/:id/active route, which maps false -> DEACTIVATED
+ * from whatever state it finds, stays total.
  */
-// DRAFT and PENDING_REVIEW can reach DEACTIVATED ("abandon this draft") so that
-// the legacy POST /entities/:id/active route, which maps false -> DEACTIVATED
-// from whatever state it finds, stays total. Without it, deactivating a draft
-// entity would 409 on a route that has always accepted it.
-const TRANSITIONS = {
-  DRAFT: ["PENDING_REVIEW", "ACTIVE", "DEACTIVATED", "ARCHIVED"],
-  PENDING_REVIEW: ["ACTIVE", "DRAFT", "DEACTIVATED", "ARCHIVED"],
-  ACTIVE: ["SUSPENDED", "DEACTIVATED"],
-  SUSPENDED: ["ACTIVE", "DEACTIVATED"],
-  DEACTIVATED: ["ACTIVE", "ARCHIVED"],
-  ARCHIVED: [],
-};
+const TRANSITIONS = entityCommon.LIFECYCLE_TRANSITIONS;
+
+/** "Active", "Pending Review": what a person reads, never the raw enum. */
+const statusLabel = (s) => entityCommon.LIFECYCLE_LABELS[s] || String(s);
+
+/** "Suspended or Deactivated", "Active, Draft or Archived". */
+function orList(items) {
+  const labels = items.map(statusLabel);
+  if (labels.length <= 1) return labels.join("");
+  return `${labels.slice(0, -1).join(", ")} or ${labels[labels.length - 1]}`;
+}
 
 function assertTransition(from, to) {
   if (!LIFECYCLE.includes(to)) throw new AppError("BAD_STATUS", `"${to}" is not a valid entity status`, 422);
@@ -53,18 +58,20 @@ function assertTransition(from, to) {
   if (!allowed.includes(to)) {
     throw new AppError(
       "BAD_TRANSITION",
-      `An entity cannot go from ${current} to ${to}.` +
-        (allowed.length ? ` From ${current} the options are: ${allowed.join(", ")}.` : " That status is final."),
+      `An entity cannot go from ${statusLabel(current)} to ${statusLabel(to)}.` +
+        (allowed.length
+          ? ` From ${statusLabel(current)} it can move to ${orList(allowed)}.`
+          : ` ${statusLabel(current)} is final.`),
       409,
     );
   }
   return true;
 }
 
-/** Deactivating or archiving needs a reason — it is the audit trail's whole point. */
+/** Deactivating or archiving needs a reason: it is the audit trail's whole point. */
 function assertReasonFor(status, reason) {
-  if (["SUSPENDED", "DEACTIVATED", "ARCHIVED"].includes(status) && !String(reason || "").trim()) {
-    throw new AppError("REASON_REQUIRED", `Give a reason when moving an entity to ${status}.`, 422);
+  if (entityCommon.LIFECYCLE_REASON_REQUIRED.includes(status) && !String(reason || "").trim()) {
+    throw new AppError("REASON_REQUIRED", `Give a reason for moving this entity to ${statusLabel(status)}.`, 422);
   }
   return true;
 }
@@ -253,7 +260,7 @@ function readiness(entity, children) {
 }
 
 module.exports = {
-  LIFECYCLE, TRANSITIONS,
+  LIFECYCLE, TRANSITIONS, statusLabel,
   assertTransition, assertReasonFor, assertFiscalMonth, assertNoCycle,
   reconcileCapTable, readiness,
 };

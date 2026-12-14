@@ -112,6 +112,8 @@ function approvalLabel(a: WorkspaceApproval): string {
   if (a.leave_employee) {
     return `${LEAVE_KIND[a.leave_kind || "leave"] || "Leave"} · ${a.leave_employee}`;
   }
+  // A master-data change names the record and the change (audit A-05).
+  if (a.subject) return a.subject;
   const kind = humanizeRef(a.entity_ref).split(" ")[0] || "";
   if (a.entity_label) return kind ? `${kind} ${a.entity_label}` : a.entity_label;
   if (a.workflow_name) return a.workflow_name;

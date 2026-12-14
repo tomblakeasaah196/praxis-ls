@@ -7,7 +7,7 @@
  */
 
 import { pageShell } from "@/lib/layout";
-import { tr } from "@/lib/i18n";
+import { tr, tv } from "@/lib/i18n";
 import * as React from "react";
 import { Button } from "@/components/ui/button";
 import { ErrorState } from "@/components/ui/states";
@@ -50,6 +50,8 @@ type ApprovalTask = {
   decided_on_record?: boolean | null;
   /** Where Open goes when the record's type has no page of its own. */
   open_url?: string | null;
+  /** What the record calls itself: "Client · Probe SARL · Status: Draft to Active". */
+  subject?: string | null;
 };
 const LEAVE_KIND: Record<string, string> = {
   leave: "Leave",
@@ -66,6 +68,8 @@ function entityLabel(r: ApprovalTask): { title: string; sub?: string } {
       .join(" – ");
     return { title: `${kind} · ${r.leave_employee}`, sub: dates || undefined };
   }
+  // A master-data change names the record and the change (audit A-05).
+  if (r.subject) return { title: r.subject, sub: r.raised_by_name ? tv("Raised by {{name}}", { name: r.raised_by_name }) : undefined };
   return { title: humanizeRef(r.entity_ref) };
 }
 

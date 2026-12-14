@@ -43,6 +43,10 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { KpiRow, KpiTile } from "@/components/ui/kpi-tile";
 import { EmptyState, ErrorState, LoadingRow } from "@/components/ui/states";
 import { useToast } from "@/components/ui/toast";
+import { useConfirm } from "@/components/ui/use-confirm";
+import { SearchSelect } from "@/components/ui/search-select";
+import { SmartCurrencyPicker } from "@/components/smart-currency-picker";
+import { useBaseCurrency } from "@/lib/use-base-currency";
 import { SmartCountryPicker } from "@/components/smart-country-picker";
 import { TimezonePicker } from "@/components/timezone-picker";
 import { RegimePicker } from "@/components/regime-picker";
@@ -76,6 +80,23 @@ import { reportActionError } from "@/lib/action-error";
 import { pageShell } from "@/lib/layout";
 import { entityCommon } from "@shared";
 import * as api from "@/lib/masterdata-api";
+import {
+  ADDRESS_TYPE_LABEL,
+  ENTITY_TAB_LABEL,
+  addressTypeLabel,
+  allowedMoves,
+  countryName,
+  frameworkLabel,
+  isFinal,
+  lifecycleLabel,
+  needsReason,
+  obligationLabel,
+  periodLabel,
+  regimeLabel,
+  taxKindLabel,
+  TAX_KIND_LABEL,
+  type Lifecycle,
+} from "./entity-labels";
 import {
   EntityKpiDrill,
   RenewalsDrill,
@@ -141,28 +162,12 @@ type Tab = (typeof TABS)[number];
  * Documents, Structure, Letterhead, Renewals.
  */
 /**
- * What each tab is CALLED on screen, as distinct from what it is VALUED at.
- *
- * Chrome is Title Case (CLAUDE.md, sixth frontend rule), but a tab's value is
- * the `?tab=` parameter and a deep-link target: `letterhead-deep-link.test.tsx`
- * links to `?tab=Banking %26 treasury` and must keep working. So the rename
- * happens here, at the point of display, exactly as SHORT_LABEL does it for the
- * phone, and the value is left alone.
- *
- * screen-registry.json already carries these Title Case names in its `title`
- * field. Until this map existed the two disagreed: the registry said
- * "Identity & Registrations" and the strip rendered "Identity & registrations".
+ * What each tab is CALLED on screen, as distinct from what it is VALUED at:
+ * `ENTITY_TAB_LABEL` in ./entity-labels, shared with the letterhead studio.
+ * Chrome is Title Case, but a tab's value is the `?tab=` parameter and a
+ * deep-link target (`letterhead-deep-link.test.tsx` links to
+ * `?tab=Banking %26 treasury`), so the rename happens at the point of display.
  */
-const TAB_LABEL: Partial<Record<Tab, string>> = {
-  "Identity & registrations": "Identity & Registrations",
-  "Tax & jurisdiction": "Tax & Jurisdiction",
-  "People & shareholding": "People & Shareholding",
-  "Contacts & addresses": "Contacts & Addresses",
-  "Banking & treasury": "Banking & Treasury",
-  "Working calendar": "Working Calendar",
-  "Public story": "Public Story",
-};
-
 const SHORT_LABEL: Partial<Record<Tab, string>> = {
   "Identity & registrations": "Identity",
   "Tax & jurisdiction": "Tax",
@@ -1725,7 +1730,7 @@ export function EntityDossier({
         onChange={setTab}
         sticky
         className="mb-4"
-        tabs={tabs.map((t) => ({ value: t, label: TAB_LABEL[t] ?? t, shortLabel: SHORT_LABEL[t] }))}
+        tabs={tabs.map((t) => ({ value: t, label: ENTITY_TAB_LABEL[t] ?? t, shortLabel: SHORT_LABEL[t] }))}
       />
 
       {tab === "Overview" && (

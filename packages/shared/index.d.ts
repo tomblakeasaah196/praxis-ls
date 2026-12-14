@@ -593,6 +593,12 @@ export declare namespace entityCommon {
   const ESTABLISHMENT_KINDS: readonly string[];
   const RELATIONSHIP_TYPES: readonly string[];
   const LIFECYCLE_STATES: readonly string[];
+  /** Legal lifecycle moves from each state: the API refuses anything else. */
+  const LIFECYCLE_TRANSITIONS: Readonly<Record<string, readonly string[]>>;
+  /** Title Case label per lifecycle state. */
+  const LIFECYCLE_LABELS: Readonly<Record<string, string>>;
+  /** Target states a move into needs a written reason for. */
+  const LIFECYCLE_REASON_REQUIRED: readonly string[];
   const ACCOUNTING_FRAMEWORKS: readonly string[];
   const CONTACT_ROLE_TAGS: readonly string[];
 }
