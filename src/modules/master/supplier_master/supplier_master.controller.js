@@ -14,6 +14,9 @@ module.exports = {
   get: asyncHandler(async (req, res) => { const r = await req.tenantDb((c) => service.get(c, req.params.id)); if (!r) throw new AppError("NOT_FOUND", "Supplier not found", 404); res.json({ data: r }); }),
   create: asyncHandler(async (req, res) => res.status(201).json({ data: await req.tenantDb((c) => service.create(c, { data: req.body, actor: actor(req) })) })),
   update: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.update(c, { id: req.params.id, patch: req.body, actor: actor(req), env: req.env })) })),
+  // A-06: discard a DRAFT supplier with no history, as a client draft is.
+  discardCheck: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.discardCheck(c, { id: req.params.id })) })),
+  discard: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.discard(c, { id: req.params.id, actor: actor(req) })) })),
   // 360° dossier + lifecycle actions (shared with the client master).
   dossier: actions.dossier,
   agingDetail: actions.agingDetail,

@@ -49,8 +49,9 @@ import {
 } from "@/lib/vault-file";
 import { EyeIcon } from "@/components/ui/icons";
 import * as api from "@/lib/masterdata-api";
-import { DiscardDraftClient } from "./client-discard";
+import { useDiscardDraft } from "./party-discard";
 import { PendingChangesCard } from "./pending-changes-card";
+import { sentForApproval } from "./pending-changes";
 import { useUrlTab } from "@/lib/use-url-tab";
 import { useRefreshEvent } from "@/lib/open-in-app";
 import { ClientPortalTab } from "@/features/portal/client-portal-staff";
@@ -367,8 +368,7 @@ function formValues(
 }
 
 /** A maker-checker answer (LIVE bank change): queued, not applied. */
-const isPending = (r: unknown) =>
-  !!r && typeof r === "object" && (r as { pending?: unknown }).pending === true;
+const isPending = sentForApproval;
 
 const CHILD_API = {
   contact: api.contacts,
@@ -1704,6 +1704,18 @@ export function PartyDossier({
     }
   }
 
+  // Before the early returns (hooks): the draft's discard check (A-06).
+  const head = (
+    dossier.data as { party?: { registration_status?: string | null; name?: string; legal_name?: string | null } } | null
+  )?.party;
+  const discard = useDiscardDraft({
+    kind,
+    id: partyId,
+    name: head?.legal_name || head?.name || "",
+    enabled: head?.registration_status === "DRAFT" && mayDiscard,
+    onDiscarded: onChanged,
+  });
+
   if (dossier.loading) return <LoadingRow label="Loading 360…" />;
   if (dossier.error) return <ErrorState message={dossier.error} />;
   if (!dossier.data)
@@ -1732,19 +1744,60 @@ export function PartyDossier({
   }));
   // Conversion bridge (§6): the linked opposite-kind counterpart, if any.
   const linkedId = isClient ? p.linked_supplier_id : p.linked_client_id;
-  // Which header buttons this reader is offered: the row is drawn only if at
-  // least one is, so a read-only role gets no empty wrapper.
+  // Which header actions this reader is offered (D3, A-04, A-06). Each asks
+  // the grant its route checks: Activate, Deactivate, Verify, Block, Unblock
+  // and Merge are all raised with `edit` (D1); the chain decides them in LIVE.
+  const pendingTypes = new Set((d.pending_changes ?? []).map((c) => c.change_type));
+  const merged = !!(p as { merged_into_id?: string | null }).merged_into_id;
+  const status = p.registration_status || "DRAFT";
+  const settled = mayEdit && !merged && !pendingTypes.has("STATUS");
   const showVerify =
-    mayApprove && comp.can_verify && p.verification_status !== "VERIFIED";
-  const showDiscard =
-    isClient && p.registration_status === "DRAFT" && mayDiscard;
+    mayEdit && comp.can_verify && p.verification_status !== "VERIFIED" && !pendingTypes.has("VERIFY");
+  const showActivate = settled && ["DRAFT", "PENDING_REVIEW", "SUSPENDED", "DEACTIVATED"].includes(status);
+  const showDeactivate = settled && ["ACTIVE", "SUSPENDED", "PENDING_REVIEW"].includes(status);
+  const showDeactivateInstead = settled && discard.offer === "deactivate" && !showDeactivate;
+  const showBlock = mayEdit && !blocked && !pendingTypes.has("BLOCK");
+  const showUnblock = mayEdit && blocked && !pendingTypes.has("UNBLOCK");
   const showBridge = linkedId
     ? isClient
       ? canOpenSuppliers
       : canOpenClients
     : mayConvert;
-  const hasHeaderActions =
-    canMail || mayEdit || showVerify || showDiscard || mayApprove || showBridge;
+  const showCalm = showVerify || showActivate || showBridge || showUnblock;
+  const showRisky = showDeactivate || showDeactivateInstead || showBlock || discard.offer === "discard";
+  const showDangerous = showCalm && showRisky;
+  const hasMenu = showCalm || showRisky;
+  const hasHeaderActions = canMail || mayEdit || hasMenu;
+  /** A-02: a lifecycle action that waits on the chain does not say it happened. */
+  const pendingOr = (done: string) => (result: unknown) =>
+    sentForApproval(result) ? tr("Sent for approval") : done;
+  const activate = () =>
+    act(
+      () => api.setRegistrationStatus(kind, partyId, "ACTIVE"),
+      pendingOr(isClient ? tr("Client activated") : tr("Supplier activated")),
+    );
+  /** Deactivate is confirmed (D3): it stops the record being used. */
+  async function deactivate(history?: string) {
+    const name = p.legal_name || p.name;
+    const ok = await confirm({
+      title: tv("Deactivate {{name}}?", { name }),
+      body: [
+        history ? tv("It already has {{what}}, so it is deactivated, not deleted.", { what: history }) : "",
+        isClient
+          ? tr("It can no longer be chosen on new files, quotations or invoices. Activate it again at any time.")
+          : tr("It can no longer be chosen on new purchase orders. Activate it again at any time."),
+      ]
+        .filter(Boolean)
+        .join(" "),
+      confirmLabel: tr("Deactivate"),
+      destructive: true,
+    });
+    if (!ok) return;
+    await act(
+      () => api.setRegistrationStatus(kind, partyId, "DEACTIVATED"),
+      pendingOr(isClient ? tr("Client deactivated") : tr("Supplier deactivated")),
+    );
+  }
   // The Documents table's File column: for a reader who may not attach, only
   // when some row has a file to view.
   const showFileColumn =
@@ -1958,112 +2011,80 @@ export function PartyDossier({
             )}
             {mayEdit && (
               <Button size="sm" variant="ghost" onClick={onEdit}>
-                Edit
+                {tr("Edit")}
               </Button>
             )}
-            {showVerify && (
-              <Button
-                size="sm"
-                variant="outline"
-                loading={busy}
-                onClick={() =>
-                  act(() => api.verifyParty(kind, partyId), "Verified")
-                }
+            {/* D3 (14/12/2026): only Mail and Edit stay in view; the rest is
+                behind the ⋮, destructive last and confirmed. */}
+            {hasMenu && (
+              <MoreMenu
+                label={isClient ? tr("Client Actions") : tr("Supplier Actions")}
+                disabled={busy}
               >
-                Verify
-              </Button>
+                {showVerify && (
+                  <DropdownItem
+                    onSelect={() =>
+                      void act(() => api.verifyParty(kind, partyId), pendingOr(tr("Verified")))
+                    }
+                  >
+                    {tr("Verify")}
+                  </DropdownItem>
+                )}
+                {showActivate && (
+                  <DropdownItem onSelect={() => void activate()}>{tr("Activate")}</DropdownItem>
+                )}
+                {showBridge &&
+                  (linkedId ? (
+                    // The counterpart is the OTHER register: offered only to
+                    // someone who can open it.
+                    <DropdownItem
+                      onSelect={() => openParty(isClient ? "supplier" : "client", linkedId)}
+                    >
+                      {isClient ? tr("View Supplier") : tr("View Client")}
+                    </DropdownItem>
+                  ) : (
+                    // Converting creates a draft in the OTHER register, so it
+                    // asks that register's `create`.
+                    <DropdownItem onSelect={() => setConverting(true)}>
+                      {isClient ? tr("Convert to Supplier") : tr("Convert to Client")}
+                    </DropdownItem>
+                  ))}
+                {showUnblock && (
+                  <DropdownItem
+                    onSelect={() =>
+                      void act(() => api.unblockParty(kind, partyId), pendingOr(tr("Unblocked")))
+                    }
+                  >
+                    {tr("Unblock")}
+                  </DropdownItem>
+                )}
+                {showDangerous && <DropdownSeparator />}
+                {showDeactivate && (
+                  <DropdownItem destructive onSelect={() => void deactivate()}>
+                    {tr("Deactivate")}
+                  </DropdownItem>
+                )}
+                {discard.offer === "deactivate" && mayEdit && !showDeactivate && (
+                  <DropdownItem
+                    destructive
+                    onSelect={() => void deactivate(discard.history)}
+                  >
+                    {tr("Deactivate Instead")}
+                  </DropdownItem>
+                )}
+                {showBlock && (
+                  <DropdownItem destructive onSelect={() => setBlocking(true)}>
+                    {tr("Block")}
+                  </DropdownItem>
+                )}
+                {discard.offer === "discard" && (
+                  <DropdownItem destructive onSelect={() => void discard.run()}>
+                    {tr("Discard Draft")}
+                  </DropdownItem>
+                )}
+              </MoreMenu>
             )}
-            {/* Lifecycle on/off (registration_status), independent of the hard block below. */}
-            {!mayEdit ? null : p.registration_status === "ACTIVE" ? (
-              <Button
-                size="sm"
-                variant="outline"
-                loading={busy}
-                onClick={() =>
-                  act(
-                    () =>
-                      api.setRegistrationStatus(kind, partyId, "DEACTIVATED"),
-                    isClient ? "Client deactivated" : "Supplier deactivated",
-                  )
-                }
-              >
-                Deactivate
-              </Button>
-            ) : (
-              <Button
-                size="sm"
-                variant="outline"
-                loading={busy}
-                onClick={() =>
-                  act(
-                    () => api.setRegistrationStatus(kind, partyId, "ACTIVE"),
-                    isClient ? "Client activated" : "Supplier activated",
-                  )
-                }
-              >
-                Activate
-              </Button>
-            )}
-            {/* Meeting 6, 3.6: a DRAFT client with no history can be
-                discarded; with history it says "Deactivate instead". */}
-            {showDiscard && (
-              <DiscardDraftClient
-                clientId={partyId}
-                name={p.name}
-                onDeactivate={() =>
-                  act(
-                    () =>
-                      api.setRegistrationStatus(kind, partyId, "DEACTIVATED"),
-                    "Client deactivated",
-                  )
-                }
-                onDiscarded={onChanged}
-              />
-            )}
-            {!mayApprove ? null : blocked ? (
-              <Button
-                size="sm"
-                variant="outline"
-                loading={busy}
-                onClick={() =>
-                  act(() => api.unblockParty(kind, partyId), "Unblocked")
-                }
-              >
-                Unblock
-              </Button>
-            ) : (
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={() => setBlocking(true)}
-              >
-                Block
-              </Button>
-            )}
-            {/* Conversion bridge (§6): once linked, View the counterpart instead of re-converting. */}
-            {!showBridge ? null : linkedId ? (
-              // The counterpart is the OTHER register: offered only to someone
-              // who can open it.
-              <Button
-                size="sm"
-                variant="ghost"
-                onClick={() =>
-                  openParty(isClient ? "supplier" : "client", linkedId)
-                }
-              >
-                {isClient ? "View supplier" : "View client"}
-              </Button>
-            ) : (
-              // Converting creates a draft in the OTHER register, so it asks
-              // that register's `create`.
-              <Button
-                size="sm"
-                variant="ghost"
-                onClick={() => setConverting(true)}
-              >
-                {isClient ? "→ Supplier" : "→ Client"}
-              </Button>
-            )}
+            {discard.dialog}
           </div>
           )}
         </div>
@@ -2086,7 +2107,7 @@ export function PartyDossier({
         kind={kind}
         onOpen={(id) => openParty(kind, id)}
         onMerge={(c) => setMerging(c)}
-        canMerge={mayApprove}
+        canMerge={mayEdit}
       />
       <PendingChangesCard
         items={d.pending_changes}
@@ -2979,12 +3000,12 @@ export function PartyDossier({
           onClose={() => setAdding(null)}
           fields={BANK_FIELDS}
           onSubmit={async (v) => {
-            await api.banks.create(
+            const result = await api.banks.create(
               kind,
               partyId,
               v as Partial<api.BankAccount>,
             );
-            toast.success("Bank account added");
+            toast.success(savedOr(tr("Bank account added"))(result));
             reload();
           }}
         />
@@ -3032,12 +3053,12 @@ export function PartyDossier({
             { key: "expires_on", label: "Expires", type: "date" },
           ]}
           onSubmit={async (v) => {
-            await api.registrations.create(
+            const result = await api.registrations.create(
               kind,
               partyId,
               v as Partial<api.Registration>,
             );
-            toast.success("Registration added");
+            toast.success(isPending(result) ? tr("Sent for approval") : tr("Registration added"));
             reload();
           }}
         />
@@ -3071,7 +3092,7 @@ export function PartyDossier({
           onSubmit={async (reason) => {
             await act(
               () => api.blockParty(kind, partyId, reason),
-              "Party blocked",
+              pendingOr(tr("Blocked")),
             );
           }}
         />

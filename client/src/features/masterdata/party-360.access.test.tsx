@@ -11,7 +11,8 @@
  * The grants, read off the routes (`client_master.routes.js`,
  * `supplier_master.routes.js`, `master/_shared/nested.js`):
  *   Edit, Activate, Deactivate, Copy from origin  PATCH / POST   `edit`
- *   Verify, Block, Unblock, Merge, Approve, Reject, Verify document  `approve`
+ *   Verify, Block, Unblock, Merge (raised; D1)     POST           `edit`
+ *   Approve, Reject off a chain, Verify document   `approve`
  *   Discard draft                                  DELETE         `delete`
  *   + Add on any tab                               POST           `create`
  *   convert                                        `create` on the OTHER register
@@ -23,6 +24,7 @@
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 
 import {
   apiClientMock,
@@ -217,6 +219,29 @@ beforeEach(() => {
   tenantMock.mockClear();
 });
 
+/** The items behind the header's ⋮ (D3), or [] when it is not drawn. */
+async function menuItems(kind: Kind = "client"): Promise<string[]> {
+  const trigger = screen.queryByRole("button", {
+    name: kind === "client" ? "Client Actions" : "Supplier Actions",
+  });
+  if (!trigger) return [];
+  const user = userEvent.setup();
+  await user.click(trigger);
+  const menu = await screen.findByRole("menu");
+  const out = within(menu)
+    .getAllByRole("menuitem")
+    .map((m) => (m.textContent ?? "").trim());
+  await user.keyboard("{Escape}");
+  return out;
+}
+/** Wait for the discard check to answer before reading the menu. */
+async function discardChecked() {
+  await vi.waitFor(() =>
+    expect(tenantMock.mock.calls.some(([p]) => String(p).includes("discard-check"))).toBe(true),
+  );
+  await new Promise((r) => setTimeout(r, 30));
+}
+
 describe("the header and panels of a client's 360", () => {
   it("a View-only role is offered no write button at all", async () => {
     mount("Overview", { grants: VIEW_ONLY });
@@ -225,18 +250,7 @@ describe("the header and panels of a client's 360", () => {
     expect(screen.getByText("Possible duplicates")).toBeInTheDocument();
     expect(screen.getByText("Changes Waiting for Approval")).toBeInTheDocument();
     // ...and offer nothing to do about it.
-    gone(
-      /^Edit$/,
-      /^Verify$/,
-      /^Deactivate$/,
-      /^Activate$/,
-      /^Block$/,
-      /^Unblock$/,
-      /^Merge/,
-      /^Approve$/,
-      /^Reject$/,
-      /→ Supplier/,
-    );
+    gone(/^Edit$/, /^Client Actions$/, /^Merge/, /^Approve$/, /^Reject$/);
   });
 
   it("a View-only role gets no empty wrapper where the buttons were", async () => {
@@ -249,35 +263,31 @@ describe("the header and panels of a client's 360", () => {
     }
   });
 
-  it("the holder of every grant sees what it always saw", async () => {
+  it("D3: only Mail and Edit stay in view; the rest is behind the menu, destructive last", async () => {
     mount("Overview", {
       grants: { "MOD-03": ALL, "MOD-04": ["create"] },
     });
     await screen.findByRole("heading", { name: "Kribi Freight SARL" });
-    there(
-      /^Edit$/,
-      /^Verify$/,
-      /^Deactivate$/,
-      /^Block$/,
-      /^Merge/,
-      /^Approve$/,
-      /^Reject$/,
-      /→ Supplier/,
-    );
+    there(/^Edit$/, /^Merge/, /^Approve$/, /^Reject$/);
+    gone(/^Verify$/, /^Deactivate$/, /^Block$/, /→ Supplier/);
+    expect(await menuItems()).toEqual(["Verify", "Convert to Supplier", "Deactivate", "Block"]);
   });
 
-  it("edit alone: Edit and Deactivate, but not what is `approve`", async () => {
+  it("edit alone: Edit, Merge and the lifecycle menu, but no decision on a change", async () => {
+    // Activate, Deactivate, Verify, Block and Merge are raised with `edit`
+    // (D1); deciding a change off the chain is `approve`.
     mount("Overview", { grants: { "MOD-03": ["edit"] } });
     await screen.findByRole("heading", { name: "Kribi Freight SARL" });
-    there(/^Edit$/, /^Deactivate$/);
-    gone(/^Verify$/, /^Block$/, /^Merge/, /^Approve$/, /^Reject$/);
+    there(/^Edit$/, /^Merge/);
+    gone(/^Approve$/, /^Reject$/);
+    expect(await menuItems()).toEqual(["Verify", "Deactivate", "Block"]);
   });
 
-  it("approve alone: Verify, Block, Merge, Approve, Reject, but no Edit or Deactivate", async () => {
+  it("approve alone: Approve and Reject, but no Edit, Merge or menu", async () => {
     mount("Overview", { grants: { "MOD-03": ["approve"] } });
     await screen.findByRole("heading", { name: "Kribi Freight SARL" });
-    there(/^Verify$/, /^Block$/, /^Merge/, /^Approve$/, /^Reject$/);
-    gone(/^Edit$/, /^Deactivate$/, /^Activate$/);
+    there(/^Approve$/, /^Reject$/);
+    gone(/^Edit$/, /^Merge/, /^Client Actions$/);
   });
 
   it("a blocked or inactive party offers the matching reverse action to its holder only", async () => {
@@ -286,8 +296,33 @@ describe("the header and panels of a client's 360", () => {
       party: { registration_status: "DEACTIVATED", hard_blocked_at: "2026-01-01" },
     });
     await screen.findByRole("heading", { name: "Kribi Freight SARL" });
-    there(/^Activate$/, /^Unblock$/);
-    gone(/^Deactivate$/, /^Block$/);
+    const items = await menuItems();
+    expect(items).toEqual(expect.arrayContaining(["Activate", "Unblock"]));
+    expect(items).not.toContain("Deactivate");
+    expect(items).not.toContain("Block");
+  });
+
+  it("A-04: Activate is not offered while a status change waits for approval", async () => {
+    mount("Overview", {
+      grants: { "MOD-03": ["edit"] },
+      party: { registration_status: "DRAFT" },
+      data: {
+        pending_changes: [{ change_request_id: "cr2", change_type: "STATUS", status: "PENDING" }],
+      },
+    });
+    await screen.findByRole("heading", { name: "Kribi Freight SARL" });
+    const items = await menuItems();
+    expect(items).not.toContain("Activate");
+    expect(items).not.toContain("Deactivate");
+  });
+
+  it("A-06: an archived or merged record offers no Activate", async () => {
+    mount("Overview", {
+      grants: { "MOD-03": ["edit"] },
+      party: { registration_status: "ARCHIVED", merged_into_id: "c2" },
+    });
+    await screen.findByRole("heading", { name: "Kribi Freight SARL" });
+    expect(await menuItems()).not.toContain("Activate");
   });
 
   it("a blocked party shows a View-only role no Unblock", async () => {
@@ -296,18 +331,18 @@ describe("the header and panels of a client's 360", () => {
       party: { registration_status: "DEACTIVATED", hard_blocked_at: "2026-01-01" },
     });
     await screen.findByRole("heading", { name: "Kribi Freight SARL" });
-    gone(/^Activate$/, /^Unblock$/);
+    expect(await menuItems()).toEqual([]);
   });
 
   it("converting asks the OTHER register's create", async () => {
-    // A supplier 360: "→ Client" is a POST to /clients/convert-from-supplier.
+    // A supplier 360: Convert to Client is a POST to /clients/convert-from-supplier.
     mount("Overview", {
       kind: "supplier",
       grants: { "MOD-04": ALL, "MOD-03": ["edit"] },
     });
     await screen.findByRole("heading", { name: "Kribi Freight SARL" });
-    gone(/→ Client/);
     expect(screen.getByRole("button", { name: /^Edit$/ })).toBeInTheDocument();
+    expect(await menuItems("supplier")).not.toContain("Convert to Client");
   });
 
   it("converting is offered to a holder of the other register's create", async () => {
@@ -316,11 +351,11 @@ describe("the header and panels of a client's 360", () => {
       grants: { "MOD-04": [], "MOD-03": ["create"] },
     });
     await screen.findByRole("heading", { name: "Kribi Freight SARL" });
-    there(/→ Client/);
     gone(/^Edit$/);
+    expect(await menuItems("supplier")).toEqual(["Convert to Client"]);
   });
 
-  it("Discard draft is drawn for `delete`, and the check is not even asked otherwise", async () => {
+  it("Discard Draft is offered for `delete`, and the check is not even asked otherwise", async () => {
     const draft = { registration_status: "DRAFT" };
     const routes = {
       "/clients/c1/discard-check": {
@@ -337,7 +372,7 @@ describe("the header and panels of a client's 360", () => {
       routes,
     });
     await screen.findByRole("heading", { name: "Kribi Freight SARL" });
-    gone(/Discard draft/);
+    expect(await menuItems()).not.toContain("Discard Draft");
     expect(
       tenantMock.mock.calls.some(([p]) => String(p).includes("discard-check")),
     ).toBe(false);
@@ -348,10 +383,32 @@ describe("the header and panels of a client's 360", () => {
       party: draft,
       routes,
     });
-    expect(await screen.findByRole("button", { name: "Discard draft" })).toBeInTheDocument();
+    await screen.findByRole("heading", { name: "Kribi Freight SARL" });
+    await discardChecked();
+    expect(await menuItems()).toEqual(["Discard Draft"]);
   });
 
-  it("'Deactivate instead' (a PATCH) needs edit, not delete", async () => {
+  it("A-06: a supplier draft can be discarded too", async () => {
+    mount("Overview", {
+      kind: "supplier",
+      grants: { "MOD-04": ["delete"] },
+      party: { registration_status: "DRAFT" },
+      routes: {
+        "/suppliers/s1/discard-check": {
+          supplier_id: "s1",
+          registration_status: "DRAFT",
+          can_discard: true,
+          reason: null,
+          history: [],
+        },
+      },
+    });
+    await screen.findByRole("heading", { name: "Kribi Freight SARL" });
+    await discardChecked();
+    expect(await menuItems("supplier")).toEqual(["Discard Draft"]);
+  });
+
+  it("'Deactivate Instead' (a PATCH) needs edit, not delete", async () => {
     const routes = {
       "/clients/c1/discard-check": {
         client_id: "c1",
@@ -367,12 +424,8 @@ describe("the header and panels of a client's 360", () => {
       routes,
     });
     await screen.findByRole("heading", { name: "Kribi Freight SARL" });
-    await vi.waitFor(() =>
-      expect(
-        tenantMock.mock.calls.some(([p]) => String(p).includes("discard-check")),
-      ).toBe(true),
-    );
-    gone(/Deactivate instead/);
+    await discardChecked();
+    expect(await menuItems()).not.toContain("Deactivate Instead");
     first.unmount();
 
     mount("Overview", {
@@ -380,9 +433,9 @@ describe("the header and panels of a client's 360", () => {
       party: { registration_status: "DRAFT" },
       routes,
     });
-    expect(
-      await screen.findByRole("button", { name: "Deactivate instead" }),
-    ).toBeInTheDocument();
+    await screen.findByRole("heading", { name: "Kribi Freight SARL" });
+    await discardChecked();
+    expect(await menuItems()).toContain("Deactivate Instead");
   });
 });
 
@@ -554,6 +607,7 @@ describe("a supplier's 360 asks MOD-04, not MOD-03", () => {
       grants: { "MOD-04": ALL },
     });
     await screen.findByRole("heading", { name: "Kribi Freight SARL" });
-    there(/^Edit$/, /^Verify$/, /^Block$/, /^Merge/, /^Approve$/);
+    there(/^Edit$/, /^Merge/, /^Approve$/);
+    expect(await menuItems("supplier")).toEqual(expect.arrayContaining(["Verify", "Block"]));
   });
 });

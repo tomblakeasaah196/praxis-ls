@@ -12,6 +12,7 @@ const changeRequest = require("../_shared/change-request.service");
 const { emitEvent, audit } = require("../../../shared/events/emit");
 const { AppError } = require("../../../utils/errors");
 const { atomically } = require("../../../shared/db/tx");
+const discardRepo = require("./supplier_master.discard.repo");
 
 /**
  * Review #29 — `payment_methods` (the list) is canonical; `payment_method`
@@ -75,7 +76,66 @@ async function update(client, { id, patch, actor = {}, env }) {
   });
 }
 
+/**
+ * What a discard would refuse on, asked before the destructive button is
+ * offered (A-06): a supplier with history is told "Deactivate instead"
+ * without first being asked to confirm a delete. Same shape as the client's.
+ */
+async function discardCheck(client, { id }) {
+  const row = await repo.get(client, id);
+  if (!row) throw new AppError("NOT_FOUND", "Supplier not found", 404);
+  const counts = await discardRepo.history(client, id);
+  const history = Object.entries(counts)
+    .filter(([, n]) => Number(n) > 0)
+    .map(([key, n]) => ({ key, count: Number(n), label: discardRepo.HISTORY_LABELS[key] || key }));
+  const isDraft = row.registration_status === "DRAFT";
+  return {
+    supplier_id: id,
+    registration_status: row.registration_status,
+    can_discard: isDraft && history.length === 0,
+    reason: !isDraft ? "NOT_DRAFT" : history.length ? "HAS_HISTORY" : null,
+    history,
+  };
+}
+
+/**
+ * Discard a DRAFT supplier with no history (A-06): one transaction, the row
+ * locked, history re-counted under the lock, its own rows snapshotted into
+ * the audit trail, then removed. Not in the AI manifest: the assistant may
+ * not delete a supplier.
+ */
+async function discard(client, { id, actor = {} }) {
+  return atomically(client, async () => {
+    const { rows } = await client.query("SELECT * FROM supplier_master WHERE supplier_id = $1 FOR UPDATE", [id]);
+    const row = rows[0];
+    if (!row) throw new AppError("NOT_FOUND", "Supplier not found", 404);
+    if (row.registration_status !== "DRAFT") {
+      throw new AppError("SUPPLIER_NOT_DRAFT", "Only a draft supplier can be discarded. Deactivate instead.", 409, { registration_status: row.registration_status });
+    }
+    const check = await discardCheck(client, { id });
+    if (check.history.length) {
+      throw new AppError(
+        "SUPPLIER_HAS_HISTORY",
+        `This supplier already has ${check.history.map((h) => `${h.count} ${h.label}`).join(", ")}. Deactivate instead.`,
+        409,
+        { history: check.history },
+      );
+    }
+    const children = await discardRepo.children(client, id);
+    const snapshot = { supplier: row, ...children };
+    const removed = await discardRepo.removeAll(client, id);
+    if (removed !== 1) throw new AppError("SUPPLIER_NOT_DRAFT", "Only a draft supplier can be discarded. Deactivate instead.", 409);
+    await emitEvent(client, { eventTypeKey: events.DISCARDED, moduleKey: events.MODULE, entityRef: "supplier:" + id, actorUserId: actor.user_id || null });
+    await audit(client, { actorUserId: actor.user_id || null, action: events.DISCARDED, moduleKey: events.MODULE, entityRef: "supplier:" + id, before: snapshot, after: null, isSensitive: true });
+    return {
+      discarded: true,
+      supplier_id: id,
+      removed: Object.fromEntries(Object.entries(children).map(([k, v]) => [k, v.length])),
+    };
+  });
+}
+
 const get = (client, id) => repo.get(client, id);
 const list = (client, q) => repo.list(client, q);
 const listPaged = (client, q) => repo.listPaged(client, q);
-module.exports = { create, update, get, list, listPaged };
+module.exports = { create, update, get, list, listPaged, discardCheck, discard };

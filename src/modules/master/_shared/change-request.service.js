@@ -639,6 +639,12 @@ async function settleMasterEdit(c, { kind, partyId, changes, env, actor = {} }) 
   const pending = [];
   for (const ch of changes) {
     if (isGoverned(env)) {
+      // D2: Activate refuses until every "Required to activate" item is in,
+      // when it is ASKED for, not only when it is approved: a request the
+      // approver could never apply is a request nobody should wait on.
+      if (ch.payload && ch.payload.registration_status === "ACTIVE") {
+        await require("../party-lifecycle.service").assertActivatable(c, { kind, partyId });
+      }
       const r = await raise(c, { kind, partyId, changeType: ch.changeType, targetTable: ch.targetTable || null, targetId: ch.targetId || null, payload: ch.payload, actor });
       if (r && r.pending) pending.push({ change_request_id: r.change_request_id, change_type: r.change_type, summary: r.summary });
     } else {

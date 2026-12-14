@@ -25,7 +25,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NOT_A_MEMBER` | `PERMISSION_DENIED` | 7× |
 | `NOT_YOURS` | `PERMISSION_DENIED` | 3× |
 
-## All codes (849)
+## All codes (851)
 
 | Code | Status | Raised | Alias of |
 |---|---|---|---|
@@ -461,7 +461,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NOT_EDITABLE` | 400 | 1× | — |
 | `NOT_ELIGIBLE` | 403 | 4× | — |
 | `NOT_ENABLED` | 400 | 4× | — |
-| `NOT_FOUND` | 404, 422 | 878× | — |
+| `NOT_FOUND` | 404, 422 | 880× | — |
 | `NOT_GROUP_OWNER` | 403 | 1× | — |
 | `NOT_IN_TRASH` | 409 | 1× | — |
 | `NOT_LEAF` | 422 | 1× | — |
@@ -789,6 +789,8 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `SUMMARY_DISCARDED` | 409 | 1× | — |
 | `SUMMARY_NOT_PENDING` | 409 | 1× | — |
 | `SUMMARY_NOT_PENDING_REVIEW` | 409 | 1× | — |
+| `SUPPLIER_HAS_HISTORY` | — | 1× | — |
+| `SUPPLIER_NOT_DRAFT` | 409 | 2× | — |
 | `SUPPLIER_NOT_VERIFIED` | — | 1× | — |
 | `SUPPLIER_REQUIRED` | 422 | 1× | — |
 | `SYSTEM_ACCOUNT` | 422 | 1× | — |

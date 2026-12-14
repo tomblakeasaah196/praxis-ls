@@ -2683,6 +2683,18 @@ export type ClientDiscardCheck = {
   reason: "NOT_DRAFT" | "HAS_HISTORY" | null;
   history: { key: string; count: number; label: string }[];
 };
+/** A-06: the same check and discard on either register. */
+export type PartyDiscardCheck = Omit<ClientDiscardCheck, "client_id"> & {
+  client_id?: string;
+  supplier_id?: string;
+};
+export const partyDiscardCheck = (kind: PartyKind, id: string) =>
+  tenant<PartyDiscardCheck>(`/${kind === "client" ? "clients" : "suppliers"}/${id}/discard-check`);
+export const discardParty = (kind: PartyKind, id: string) =>
+  tenant<{ discarded: true; removed: Record<string, number> }>(
+    `/${kind === "client" ? "clients" : "suppliers"}/${id}`,
+    { method: "DELETE" },
+  );
 export const clientDiscardCheck = (id: string) =>
   tenant<ClientDiscardCheck>(`/clients/${id}/discard-check`);
 /** Delete a DRAFT client with no history and its own children, in one

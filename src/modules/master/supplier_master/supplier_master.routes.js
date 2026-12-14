@@ -24,6 +24,11 @@ router.get("/:id/360", requirePermission(MODULE, "view"), controller.dossier);
 router.get("/:id/aging", requirePermission(MODULE, "view"), controller.agingDetail);
 router.post("/", requirePermission(MODULE, "create"), validator.create, controller.create);
 router.patch("/:id", requirePermission(MODULE, "edit"), validator.update, controller.update);
+// Discard a DRAFT supplier with no history (A-06), as a client draft is
+// discarded: the register's `delete` right; the check lets the screen say
+// "Deactivate instead" before asking to confirm.
+router.get("/:id/discard-check", requirePermission(MODULE, "delete"), controller.discardCheck);
+router.delete("/:id", requirePermission(MODULE, "delete"), controller.discard);
 
 // Manual hard block (reason required); verify doubles as AVL-approval and is the
 // digital-scan gate (Hard Rule 9).
