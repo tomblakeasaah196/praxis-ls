@@ -5,7 +5,9 @@
  * and the tests. It reads no files: the caller hands it each chapter's source,
  * so the same code runs at boot, in the gate and in a unit test.
  *
- *   const guide = buildGuide([{ slug, source }], { areaOrder })
+ *   const guide = buildGuide([{ slug, source, fr? }], { areaOrder, lang? })
+ *                                       lang "fr": each chapter in its French
+ *                                       file where it has one (translate.js)
  *   contentsFor(guide, reader)          the chapters and sections a reader may read
  *   chapterFor(guide, slug, reader)     one chapter cut to them, or null (a 404)
  *   forScreen(guide, route, reader)     the Help panel's For This Screen
@@ -32,12 +34,19 @@ const { plain, formatTime, parseTime } = require("./inline");
 const { parseNeeds, holds } = require("./needs");
 const access = require("./access");
 const moments = require("./moments");
+const { translateChapter } = require("./translate");
+const { stemFr } = require("./stem");
 
 /**
- * @param {{slug: string, source: string}[]} files
- * @param {{areaOrder?: string[]}} [opts]  areas.ts keys in rail order
+ * @param {{slug: string, source: string, fr?: string}[]} files  `fr`: the chapter's
+ *        French file, when it has one (`<slug>.fr.md`)
+ * @param {{areaOrder?: string[], lang?: "en"|"fr"}} [opts]  areas.ts keys in rail
+ *        order; the language of the guide. A French guide serves each chapter in
+ *        its French file, and in English where it has none or its French has a
+ *        problem: a reader is never left without the chapter (doc/HELP_CENTER.md §5.4).
  */
 function buildGuide(files, opts = {}) {
+  const lang = opts.lang === "fr" ? "fr" : "en";
   const chapters = [];
   const problems = [];
   for (const f of files) {
@@ -45,7 +54,13 @@ function buildGuide(files, opts = {}) {
     for (const p of r.problems) problems.push({ chapter: f.slug, ...p });
     // A chapter with a problem is not served: the gate names it, and a reader
     // never receives half a chapter.
-    if (!r.problems.length) chapters.push(r.chapter);
+    if (r.problems.length) continue;
+    if (lang === "fr" && typeof f.fr === "string") {
+      const t = translateChapter(r.chapter, f.fr);
+      for (const p of t.problems) problems.push({ chapter: `${f.slug}.fr`, ...p });
+      if (!t.problems.length) { chapters.push(t.chapter); continue; }
+    }
+    chapters.push({ ...r.chapter, lang: "en" });
   }
   const areaRank = new Map((opts.areaOrder || []).map((k, i) => [k, i]));
   const rank = (c) => (c.order !== null ? [0, c.order] : [1, areaRank.has(c.area) ? areaRank.get(c.area) : 999]);
@@ -63,9 +78,9 @@ function buildGuide(files, opts = {}) {
     }
   }
   const passages = chapters.flatMap(passagesOf);
-  const index = words.createIndex(passages.filter((p) => !p.whole));
+  const index = words.createIndex(passages.filter((p) => !p.whole), lang === "fr" ? { stem: stemFr } : {});
   const byKey = new Map(passages.map((p) => [p.key, p]));
-  return { chapters, bySlug, byId, passages, byKey, index, problems };
+  return { lang, chapters, bySlug, byId, passages, byKey, index, problems };
 }
 
 /**
@@ -264,6 +279,7 @@ module.exports = {
   readableIds: filter.readableIds,
   stepNumber: filter.stepNumber,
   passagesOf,
+  translateChapter,
   createIndex: words.createIndex,
   query: words.query,
   terms: words.terms,

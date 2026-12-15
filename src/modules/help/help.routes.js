@@ -1,7 +1,7 @@
 /**
  * The Help Center (doc/HELP_CENTER.md §9).
  *
- *   GET  /help                           contents, cut to the reader
+ *   GET  /help?lang=                     contents, cut to the reader, in their language
  *   GET  /help/chapters/:slug            one chapter, cut to the reader; 404 when nothing is theirs
  *   GET  /help/for-screen?route=         the Help panel's For This Screen
  *   GET  /help/images/:chapter/:file     a picture, only if a part the reader keeps shows it
@@ -51,7 +51,7 @@ const answerLimiter = makeLimiter({
 
 const router = express.Router();
 router.use(authMiddleware);
-router.get("/", controller.contents);
+router.get("/", v.contents, controller.contents);
 router.get("/chapters/:slug", v.chapter, v.chapterQuery, controller.chapter);
 router.get("/for-screen", v.forScreen, controller.forScreen);
 router.get("/images/:chapter/:file", v.image, controller.image);

@@ -365,8 +365,12 @@ commit message, for a change nothing a person sees moved.
 - **The text never names a tenant.** Pictures and videos are taken in the
   Smart LS look on TEST data with the invented cast; the words say "your
   company". Nothing in `doc/manual/` is used outside the signed-in product.
-- **English first.** Chapters are English until after launch; video manifests
-  already carry French and English for every line.
+- **English first, French beside it.** A chapter is written in English, and
+  `<chapter>.fr.md` is the same chapter in French: French words, the names on
+  the screen in **bold English** as the pictures show them, the French build's
+  label in « » where it differs. The gate holds the two in step block by block,
+  and an English chapter does not change without its French (`French-unchanged:
+  <reason>` is the escape). How to write one: `doc/manual/README.md` §8.
 - **An area's chapter is written in its own chat**, which audits the area,
   asks JBS Praxis four to eight questions, fixes what it found, then writes
   (`doc/HELP_CENTER.md` §13, start prompts in §12.4). `doc/manual/README.md`

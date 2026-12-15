@@ -13,7 +13,7 @@ model disagree, the model is wrong: fix it.
 
 Someone at a freight, customs or logistics company in Central or West Africa, at work, on a computer at a
 desk or on a phone at the port. They know their job well and are not technical. Many think in French and
-read the guide in English (French comes after launch, `doc/HELP_CENTER.md` §5.4). They open help because
+read the guide in French: every chapter has its French file beside it (§8, `doc/HELP_CENTER.md` §5.4). They open help because
 they are stuck **right now**, so the answer comes first and the background after, if at all.
 
 ## 2 · The voice
@@ -240,6 +240,7 @@ explained here.
 - [ ] Every picture was looked at, desktop and phone, and none is stale.
 - [ ] Words people search with that the area does not use are in `packages/shared/schemas/search.js`.
 - [ ] No em dash, no double dash, no tenant name, no date month-first.
+- [ ] The chapter's French file (`<chapter>.fr.md`) moved with it, written to §8.
 - [ ] `npm run check:guide` and `npm run ci` pass.
 - [ ] `doc/HELP_CENTER.md` §13's table has the chapter, and the bugs fixed are in the PR body.
 
@@ -289,3 +290,99 @@ marks:
   1: <target> | <what it is>
 ```
 ````
+
+## 8 · The French file
+
+Every chapter has `<chapter>.fr.md` beside it: the same chapter in French words (JBS Praxis, 15/12/2026,
+`doc/HELP_CENTER.md` §5.4). A French reader gets it; a French file that is missing or out of step leaves
+them the English chapter. `getting-started.fr.md` is the model, reviewed for tone, accuracy and ease of
+use before this standard was written from that review.
+
+### 8.1 What the checker holds you to
+
+`npm run check:guide` (rule 10) refuses a French file that is not in step with its English, block by block:
+
+- the same sections and tasks, with the same `{#id}`, `screen=` and `needs`; the same steps, bullets,
+  notes, table rows, pictures, links and video moments, in the same order. Not one paragraph more or less;
+- the same **bold** names in each section as the English section, spelled the same;
+- front matter of `title` and `summary` only (the rest is the English chapter's);
+- no ```` ```shot ```` spec: the pictures are the English chapter's, never retaken in French. Each picture's
+  captions are given in French in a block at the end, one line per mark:
+
+  ````md
+  ```legend gs-sign-in
+  1: Votre e-mail
+  2: Votre mot de passe
+  3: Vous connecte
+  ```
+  ````
+
+- no dash, no tenant name, as in English;
+- an English chapter changed in a PR changes its French in the same PR, unless the PR body or a commit
+  message says `French-unchanged: <reason>` (a typo fixed in the English only).
+
+### 8.2 The standard
+
+1. Address the reader as « vous », in the present tense, with short sentences. Neutral international
+   French: no Québécois forms, no stiff administrative turns, no anglicism where an ordinary French word
+   exists.
+2. **The names on the screen stay in English, in bold**, exactly as the English chapter has them, because
+   the pictures show the English screens and the videos say the names in English. Where the French build
+   shows that control under another label, the label follows in « » at its first mention in each ##
+   section (or task with its own heading): **Search Help** (« Rechercher dans l'aide »). Take the label
+   from the French side of `client/src/lib/i18n-dict.ts`, and only where the screen really translates it
+   (the component passes the string through `tr()` or `navT()`): with **FR** on, the ribbon's
+   **Monitor** stays Monitor, so it gets no « ». No « » means the French screen shows the English name.
+3. « » are used for nothing else. An English name that is not bold in the English chapter is written
+   plain, without quotes (« appuyez sur le bouton Set my password qu'il contient »).
+4. Messages in a table's Message column stay in English, verbatim: that is what the screen prints. The
+   other columns are full French sentences.
+5. Titles are sentence case, always (« Premiers pas », never « Premiers Pas »). Task titles are
+   infinitives (« Se connecter », « Ouvrir une page »); a section title may be a noun (« Notifications »).
+6. A step starts with an imperative: « Appuyez sur », « Saisissez », « Choisissez ». « Saisir » for a
+   field; « taper » for a key or a search.
+7. « par exemple » for "such as", never « comme » after a verb.
+8. Typography: « » with a space inside, a plain space before : ; ? !, É where it is needed, « e-mail »
+   with a hyphen, no dash of any kind: a colon or a full stop instead.
+9. Keys stay in code spans as the keyboard names them (`Enter`, `Esc`, `Ctrl+K`); « les touches
+   fléchées ».
+10. Captions: a control is a present-tense verb saying what it does (« Enregistre le mot de passe »,
+    « Vous connecte »), or an infinitive for an alternative the reader may choose (« Utiliser plutôt un
+    code de secours »); an area is a noun phrase (« Le rail »). No bare pronoun, no unclear subject.
+11. A video link reads « Vidéo : <what it shows> ».
+12. A note still opens `> **Tip:**` or `> **Important:**` literally (the page prints « Astuce : »); the
+    text after it is French.
+13. The company is « votre entreprise », never its name.
+14. An English bold term the text later refers to in French is glossed once:
+    **A passkey** (une clé d'accès).
+
+### 8.3 Glossary
+
+| English | French |
+|---|---|
+| sign in / sign out | se connecter / se déconnecter |
+| sign-in (noun) | connexion |
+| password | mot de passe |
+| email address / email message | adresse e-mail (always, for the address) / e-mail |
+| screen, page, tab | écran, page, onglet |
+| record | fiche |
+| file (operations) | dossier |
+| workflow, area | flux de travail, domaine |
+| ribbon, rail | ruban, rail |
+| step, section | étape, section |
+| press | appuyer sur |
+| type, enter (in a field) | saisir |
+| box, field | champ |
+| picture (in the guide) / screenshot | image / capture d'écran |
+| passkey | clé d'accès |
+| recovery code | code de secours |
+| two-step verification | vérification en deux étapes |
+| authenticator app | application d'authentification |
+| request, approve | demande, approuver |
+| device | appareil |
+| switch (LIVE and TEST) | passer de … à |
+| reload, save, lock | recharger, enregistrer, verrouiller |
+| wrong | incorrect |
+| spam folder | courriers indésirables |
+| Help, Help Center | l'aide, le centre d'aide |
+| training video, video moment | vidéo de formation, moment de la vidéo |

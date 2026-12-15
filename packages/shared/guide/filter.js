@@ -170,7 +170,7 @@ function cutBlocks(blocks, ctx) {
  * @param {{canOpen?: Function, canDo?: Function, canSeeVideo?: Function}} reader
  * @param {{ids?: Map<string,string>}} [opts]  readableIds() over the whole guide,
  *        so a `#slug` into another chapter resolves; defaults to this chapter's own
- * @returns {null | {slug, title, summary, area, order, intro, sections, shots: string[]}}
+ * @returns {null | {slug, title, summary, area, order, lang, intro, sections, shots: string[]}}
  *          `shots` lists `<shot>.<device>` the reader may fetch (images endpoint)
  */
 function cutChapter(chapter, reader, opts = {}) {
@@ -190,6 +190,8 @@ function cutChapter(chapter, reader, opts = {}) {
     summary: chapter.summary,
     area: chapter.area,
     order: chapter.order,
+    // The language its words are in: French where its French file is served.
+    lang: chapter.lang === "fr" ? "fr" : "en",
     intro,
     sections,
     shots: [...ctx.shots].sort(),

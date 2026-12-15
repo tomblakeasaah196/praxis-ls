@@ -2,7 +2,8 @@
  * The Help Center's guide and video moments, served to their reader
  * (doc/HELP_CENTER.md §5, §8, §9).
  *
- * The chapters are FILES, not rows: `doc/manual/<chapter>.md` and their pictures
+ * The chapters are FILES, not rows: `doc/manual/<chapter>.md`, its French
+ * `<chapter>.fr.md` where it has one (§5.4), and their pictures
  * under `doc/manual/img/<chapter>/`, shipped with each release (the Dockerfile
  * copies `doc/manual/`, and CI's docker-build job checks it did). So are the
  * videos' words: `doc/manual/videos/<slug>.json`, read by help-video.manifests.
@@ -43,6 +44,11 @@ const DEFAULT_DIR = path.join(ROOT, "doc", "manual");
 
 /** `doc/manual/<slug>.md`, English: README.md is how to write one, not a chapter. */
 const CHAPTER_FILE = /^([a-z0-9]+(?:-[a-z0-9]+)*)\.md$/;
+/** `doc/manual/<slug>.fr.md`: the same chapter in French, the names on the screen in English. */
+const FRENCH_FILE = (slug) => `${slug}.fr.md`;
+
+/** The reader's language: French or, for anything else, English. */
+const langOf = (lang) => (lang === "fr" ? "fr" : "en");
 
 let state = null;
 let dir = DEFAULT_DIR;
@@ -57,28 +63,49 @@ function readChapters(from) {
     logger.error({ err, dir: from }, "[help] the manual is missing; the Help Center has no chapters");
     return [];
   }
+  const all = new Set(names);
   return names
     .filter((n) => CHAPTER_FILE.test(n) && n !== "README.md")
     .sort()
-    .map((n) => ({ slug: n.replace(/\.md$/, ""), source: fs.readFileSync(path.join(from, n), "utf8") }));
+    .map((n) => {
+      const slug = n.replace(/\.md$/, "");
+      const out = { slug, source: fs.readFileSync(path.join(from, n), "utf8") };
+      if (all.has(FRENCH_FILE(slug))) out.fr = fs.readFileSync(path.join(from, FRENCH_FILE(slug)), "utf8");
+      return out;
+    });
 }
 
-/** The guide, the videos' words and the route model, built once. */
+/**
+ * The guide in both languages, the videos' words and the route model, built
+ * once. The French guide holds every chapter: in French where its French file
+ * is in step with its English, in English otherwise (§5.4).
+ */
 function load() {
   if (state) return state;
   const model = access.routeModel();
-  const guide = engine.buildGuide(readChapters(dir), { areaOrder: model.areas.map((a) => a.key) });
+  const files = readChapters(dir);
+  const areaOrder = model.areas.map((a) => a.key);
+  const guide = engine.buildGuide(files, { areaOrder });
+  const fr = engine.buildGuide(files, { areaOrder, lang: "fr" });
   if (guide.problems.length) {
     const chapters = [...new Set(guide.problems.map((p) => p.chapter))];
     logger.error({ chapters, problems: guide.problems.length }, "[help] chapters with problems are not served (npm run check:guide)");
+  }
+  const frOnly = fr.problems.filter((p) => /\.fr$/.test(p.chapter));
+  if (frOnly.length) {
+    const chapters = [...new Set(frOnly.map((p) => p.chapter))];
+    logger.error({ chapters, problems: frOnly.length }, "[help] French chapters with problems are served in English (npm run check:guide)");
   }
   const library = engine.buildLibrary([...manifests.all().values()]);
   let byHash = null;
   state = {
     guide,
+    guides: { en: guide, fr },
     model,
     library,
-    // Every piece of Help text the meaning index holds a vector for (§8.3).
+    // Every piece of Help text the meaning index holds a vector for (§8.3). The
+    // English: a French chapter is in step with it, so a passage's key is the
+    // same in both and a meaning hit finds its French passage too.
     units: () => [...engine.meaningUnits(guide), ...engine.momentUnits(library)],
     byHash: () => byHash || (byHash = meaning.keysByHash(state.units())),
   };
@@ -113,8 +140,13 @@ async function readerOf(navAccess) {
 /**
  * @param {{ask: boolean, meaning: boolean}} ai  what AI adds for this tenant now (help.ai-gate)
  */
-function contents(reader, ai = { ask: false, meaning: false }) {
-  return { ...engine.contentsFor(load().guide, reader), videos: [], ask: Boolean(ai.ask), meaning: Boolean(ai.meaning) };
+function contents(reader, ai = { ask: false, meaning: false }, lang = "en") {
+  return { ...engine.contentsFor(guideOf(lang), reader), videos: [], ask: Boolean(ai.ask), meaning: Boolean(ai.meaning) };
+}
+
+/** The guide a reader of this language reads. */
+function guideOf(lang) {
+  return load().guides[langOf(lang)];
 }
 
 /** MOMENTS_PER_CHAPTER: the right rail's video moments, at most this many over all the chapter's screens. */
@@ -126,8 +158,8 @@ const MOMENTS_PER_CHAPTER = 6;
  * desktop's right rail. Null when nothing of it is theirs.
  */
 function chapter(slug, reader, lang = "en") {
-  const { guide, library } = load();
-  const cut = engine.chapterFor(guide, slug, reader);
+  const { library } = load();
+  const cut = engine.chapterFor(guideOf(lang), slug, reader);
   if (!cut) return cut;
   const moments = [];
   const seen = new Set();
@@ -144,8 +176,8 @@ function chapter(slug, reader, lang = "en") {
 }
 
 function forScreen(route, reader, lang = "en") {
-  const { guide, library } = load();
-  return { route, ...engine.forScreen(guide, route, reader, { library, lang }) };
+  const { library } = load();
+  return { route, ...engine.forScreen(guideOf(lang), route, reader, { library, lang }) };
 }
 
 /**
@@ -153,19 +185,32 @@ function forScreen(route, reader, lang = "en") {
  * (AI on for the tenant), a question of three words or more is also embedded
  * and the two rankings fused; whatever goes wrong there, the words answer.
  *
- * @param {{q: string, offset?: number, limit?: number, prefix?: boolean}} body
+ * The guide searched is the reader's language's (`lang`): a French reader's
+ * words are stemmed as French and the sections come back with French titles.
+ *
+ * @param {{q: string, offset?: number, limit?: number, prefix?: boolean, lang?: "en"|"fr"}} body
  * @param {{meaning?: boolean, moments?: number}} [opts]
  */
-async function search({ q, offset, limit, prefix }, reader, opts = {}) {
+async function search({ q, offset, limit, prefix, lang }, reader, opts = {}) {
   const st = load();
   const ranked = opts.meaning ? await meaning.rank(q, st, { on: true }) : null;
-  return engine.searchFor(st.guide, q, reader, { offset, limit, prefix, library: st.library, meaning: ranked, moments: opts.moments });
+  return engine.searchFor(guideOf(lang), q, reader, { offset, limit, prefix, library: st.library, meaning: ranked, moments: opts.moments });
 }
 
 /** The words engine alone, for callers that must not wait on a vendor (⌘K). */
-function searchWords({ q, offset, limit, prefix }, reader, opts = {}) {
-  const { guide, library } = load();
-  return engine.searchFor(guide, q, reader, { offset, limit, prefix, library, moments: opts.moments });
+function searchWords({ q, offset, limit, prefix, lang }, reader, opts = {}) {
+  const { library } = load();
+  return engine.searchFor(guideOf(lang), q, reader, { offset, limit, prefix, library, moments: opts.moments });
+}
+
+/**
+ * A section's or task's title by its id, in a language: in French only when its
+ * chapter is served in French (null otherwise), so a caller can fall back.
+ */
+function titleOf(id, lang = "en") {
+  const hit = guideOf(lang).byId.get(id);
+  if (!hit || (langOf(lang) === "fr" && hit.chapter.lang !== "fr")) return null;
+  return hit.task ? hit.task.title : hit.section.title;
 }
 
 /** The file of a picture the reader may see, or null (missing and refused look alike). */
@@ -200,6 +245,7 @@ module.exports = {
   forScreen,
   search,
   searchWords,
+  titleOf,
   picture,
   units,
   reset,

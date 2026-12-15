@@ -37,13 +37,20 @@ module.exports = {
 
   async search(_c, { term, limit, context }) {
     if (!context) return [];
-    const { results, moments } = service.searchWords({ q: term, limit }, context, { moments: 3 });
+    // ⌘K does not say who is reading in which language, so both guides answer:
+    // the English first, then what only the French words found, each with its
+    // French title where its chapter is served in French (doc/HELP_CENTER.md §5.4).
+    const en = service.searchWords({ q: term, limit }, context, { moments: 3 });
+    const fr = service.searchWords({ q: term, limit, lang: "fr" }, context, { moments: 0 });
+    const seen = new Set(en.results.map((r) => r.id));
+    const results = [...en.results, ...fr.results.filter((r) => !seen.has(r.id))].slice(0, limit || undefined);
+    const { moments } = en;
     const sections = results.map((r) => ({
       id: r.id,
       type: "help",
       ref: null,
-      title: r.title,
-      title_fr: null,
+      title: service.titleOf(r.id, "en") || r.title,
+      title_fr: service.titleOf(r.id, "fr"),
       sub: [r.chapterTitle, r.step ? `Step ${r.step}` : null, r.text].filter(Boolean).join(" · "),
       status: null,
       amount: null,
