@@ -88,7 +88,7 @@ describe("the doors call it", () => {
   test("Extra Access above the actor's own is refused", async () => {
     const accessService = require("../../src/modules/security/app_user/app_user.access");
     const w = world();
-    w.query.mockImplementation(async (sql, params) => {
+    w.query.mockImplementation(async (sql) => {
       const q = String(sql);
       if (/FROM app_user/.test(q)) return { rows: [{ user_id: "u-marie", full_name: "Marie" }] };
       if (/JOIN user_role ur/.test(q)) return { rows: [{ module_key: "MOD-51", ...WORK }] };
