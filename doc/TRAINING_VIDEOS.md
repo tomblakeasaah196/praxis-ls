@@ -20,6 +20,8 @@ paper (how a line is spoken, how a subtitle splits, the cast, that a scene is wh
 | Smart Comms, part 2: Votre courrier, vos clients et votre messagerie (Mail, Client Inbox, Email Setup, My Signature) | `sc2-mail-and-setup.js` | Filmed 09/12/2026; manifest in `doc/manual/videos/`, moments in Smart Comms' chapter; for JBS Praxis to upload in Help Videos (§5) |
 | Monitor, part 1: La Tour de contrôle (Control Tower: filters, map, Not on the Map, KPI band, Briefing, Meeting View, phone) | `mt1-control-tower.js` | Filmed 09/12/2026, 4:46, 10 chapters; manifest in `doc/manual/videos/`, moments in Control Tower's chapter; for JBS Praxis to upload in Help Videos (§5) |
 | Monitor, part 2: Signaler un problème (Report a Problem, the tickets, Praxis's answer, Rate the Fix, phone) | `mt2-support.js` | Filmed 09/12/2026, 4:08, 9 chapters; manifest in `doc/manual/videos/`, moments in Support & Feedback's chapter; for JBS Praxis to upload in Help Videos (§5) |
+| Master Data, part 1: Vos clients et vos fournisseurs (Configure and Master Data's sections, finding and adding a client, a client's page and its tabs, papers and scans, a draft activated, the Client Actions menu, a LIVE change and its approval chain, suppliers and their bank, an import) | `mdp1-clients-and-suppliers.js` | Filmed 15/12/2026, 11:31, 11 chapters; manifest in `doc/manual/videos/`, moments in Master Data's two chapters; for JBS Praxis to upload in Help Videos (§5) |
+| Master Data, part 2: Vos sociétés (Corporate Entities: the header, figures and tabs, Edit Details and Change Status, a tax registration and its Filing Calendar, Letterhead and Banking & Treasury) | `mdp2-your-companies.js` | Filmed 15/12/2026, 4:47, 6 chapters; manifest in `doc/manual/videos/`, moments in Master Data's parties chapter; for JBS Praxis to upload in Help Videos (§5) |
 
 ---
 
@@ -334,6 +336,19 @@ the words say "your company"). `tests/unit/video-tooling.test.js` refuses a line
 32. **A take that writes is undone before the next.** Answering a query, acknowledging a review, a leave request,
     an advance, a signature, read notifications and saved preferences all stay. `resetMyHrTakes` puts them back,
     from the ground hook of the first shot that changes them, so a single shot can be filmed again on its own.
+33. **A filming tenant older than a seed's defaults.** Seed `909993` gives a new company's Sales the right to add and
+    change clients and Finance to add suppliers, but runs only on a tenant nobody has signed in to yet. The filming
+    copy was older, so Arlette saw clients and no **New Client**. `ground.ensureMasterDataParties` now applies those
+    same statements to the copy (`newCompanyPartyGrants`, decided by JBS Praxis on 15/12/2026, rather than
+    re-provisioning). When a cast member lacks a module, read the seeds' guards before blaming the role.
+34. **Verifying a paper is the approver's.** **Verify** on a paper's row asks the register's `approve` grant
+    (`_shared/nested.js`), which no default role holds but the CEO, who passes every check. Film it as Patrick, in a
+    second shot with no `ground`, so it carries on from the shot that added the papers. Film the two together.
+35. **An ampersand in a drawn picture.** `sharp` reads an SVG as XML: "Mbanga Fruits & Légumes" in a made-up scan
+    stops it with "xmlParseEntityRef". Write `&amp;`.
+36. **`MSYS_NO_PATHCONV=1` reaches further than the route.** Git Bash needs it so `/master/clients` is not turned into
+    a Windows path, but exported, it also stops `/c/Users/...` being converted for the next `node` command, which
+    then cannot find its script. Set it on the `make.js` call only.
 
 ## 7 · Bugs found while filming
 
@@ -378,6 +393,11 @@ Each is fixed on the video's branch, in the screen's own code, and listed here.
 | 09/12/2026 | Praxis AI page, answer panel | Picking the conversation the page had reopened by itself greyed out the panel's **Table** and **Sources** for good, and the panel's Table never counted the answer's own Table page, so it said "No tables in this answer" beside one | Fixed the same day (`workspace.tsx`, `answer-pages.tsx`); `workspace-pane.test.tsx`, `answer-pages.test.tsx` |
 | 09/12/2026 | The notification bell, Support & Feedback | Praxis's answer to a ticket ("Praxis replied to your ticket", "Praxis is working on your ticket") was written to the raiser's notifications but never shown: the bell hides a row about a module its reader cannot open, and it read the grants without the list of modules open to everyone, where #813 had put Support & Feedback. Only the CEO saw answers | Fixed the same day: `OPEN_TO_EVERYONE` lives beside `visibleModuleKeys` in `permission.repo.js` and the bell's gate holds it (`notification.access.js`); `tests/unit/notification-access.test.js` |
 | 09/12/2026 | `scripts/video/scenes` | Fields drawn by `Field` carry no `<label for>`, so `getByLabel` waited for ever; the dropzone's "Choose a file" is not a label around the input | Fixed the same day: the Monitor scenes find a field by its role and name, and press the dropzone's own words |
+| 15/12/2026 | Edit Client and Edit Supplier, on a record with no legal name stored | **Legal Name** opened on the display name, and the save compared against that same borrowed value, so the name was never sent: Activate kept saying "Legal name not set" however often the operator saved | Fixed the same day: the "before" of an edit is the stored legal name (`clients.tsx`, `suppliers.tsx`); `client-edit-clear.test.tsx`, `supplier-form.test.tsx` |
+| 15/12/2026 | A client's or supplier's page | Activate's refusal ("Missing Business Licence / RCCM … Legal name not set.") stayed printed above the page while the operator fixed each item, and still named them after the name was saved and the papers added: only the next button pressed in the panel cleared it | Fixed the same day: a refusal goes when the record is read again (`party-360.tsx`); `party-360.stale-refusal.test.tsx` |
+| 15/12/2026 | **Corporate Entity** picker (New Client, a nested entity's parent) | Each company read its code and name joined by an em dash, in copy a tenant reads | Fixed the same day: "SBX · Smart Logistics Sandbox SARL", as the entity list writes it (`entity-picker.tsx`); `entity-picker.test.tsx`, `corporate-entities.pickers.test.tsx` |
+| 15/12/2026 | New Corporate Entity, Edit Corporate Entity | The form's button read **Create entity** and **Save changes**, where every other form of the area says **Create Client** and **Save Changes** | Fixed the same day: **Create Entity**, **Save Changes** (`corporate-entities.tsx`), and the chapter's step; `corporate-entities.pickers.test.tsx` |
+| 15/12/2026 | `scripts/video/ground.js` | Arlette (Sales) could not add a client on the filming copy: the copy predates seed `909993`'s new-company defaults (§6.33) | Fixed the same day: `newCompanyPartyGrants` applies the seed's statements to both schemas from `ensureMasterDataParties` |
 
 ## 8 · Where the work stands
 
@@ -478,6 +498,38 @@ could not be scored, a review's figures at the database's scale, a leave overlap
 message dropped, and a task alert that printed status codes), each with a test, and two in the ground. §6.28 to §6.32 are new. The My HR fixes touched `client/src/features/hr`, so the chapter's seven My HR
 pictures were retaken.
 
+**15/12/2026 · Master Data, group 1: Clients, Suppliers and Corporate Entities** (`mdp1-clients-and-suppliers.js`,
+`mdp2-your-companies.js`), on a fresh local copy with its own dependencies, after the area's audit (decisions D1 to
+D8 in `doc/MASTER_DATA_PARTIES_AUDIT_2026-12-14.md`), its fixes (#858, #859) and its chapter (#861). The shape was
+decided by JBS Praxis; no question round. `ground.ensureMasterDataParties` gives TEST a complete client and supplier
+with verified scans, a draft with no papers, the SBX entity's VAT registration and Filing Calendar, and LIVE a credit
+limit change raised by Josiane for the CEO; `resetMasterDataTakes` puts every take back (the draft, the clients a take
+created or imported, the headcount, the filing calendar, the LIVE change) so a shot can be filmed again on its own.
+
+Part 1, **Vos clients et vos fournisseurs**: Configure and Master Data's sections (Josiane); **Search Clients**, ⌘K and
+a new client (Arlette, Sales, who picks herself as **Account Manager**); a client's page, its pills, figures and tabs,
+and the same on Arlette's phone; **Documents** (**View**, **Replace**, **Remove**); the draft that **Activate** refuses,
+its legal name and two papers added by Josiane, then verified by Patrick (the approver's step, §6.34) and activated;
+the **Client Actions** menu (**Deactivate** and **Block** asked first, **Discard Draft**); in LIVE, Patrick approving
+Josiane's credit limit change and **Client change approval** in Control · Approval Chains; Serge's suppliers
+(**Payment Methods**, **AVL Approved**, **AVL Scorecard**, **Banks**); an import of five made-up rows
+(`scripts/guide/samples/clients-import.xlsx`, made by `make-clients-import.js`): three new, one filling the
+Brasseries' website, one refused for a phone number in **Email**, **Load 4 Rows**, **Load Clients**, **Import Finished**.
+110 lines (1,659 French words), 12 filmed shots and two cards, 11 minutes 31 seconds, 11 chapters, 31 MB.
+
+Part 2, **Vos sociétés**: Corporate Entities' list, header, figures and tabs; **Edit Details** (Headcount 48 to 52,
+**Save Changes**) and **Change Status** (**New Status**, **Reason**, cancelled); **Tax & Jurisdiction**, the VAT
+registration and **Filing Calendar** (**Generate Now**, **Assign** to Serge, **Mark Done**, **Waive** with its reason),
+and the same calendar on Josiane's phone (**Filing actions**); **Letterhead** in French and English and **Banking &
+Treasury** (**Open Treasury**). 48 lines (705 words), 5 filmed shots and two cards, 4 minutes 47 seconds, 6 chapters,
+14 MB. Both -16.3 LUFS, 1920 × 1080, each with its manifest, two VTT files and a poster; 29 moments in
+`master-data-parties.md` and 2 in `master-data.md`.
+
+Four defects in the product were fixed on the branch (§7: the legal name never sent, a stale refusal, an em dash in
+the entity picker, the entity form's sentence-case buttons), each with a test, and one in the ground; §6.33 to §6.36
+are new. The chapter was corrected where the screen differs: a paper's **Number** is given on save and it has no
+issuer field, **Load** is confirmed with **Load Clients**, and **Verify** on a paper is the approver's.
+
 - [x] Plan, build the tooling, write, film and check part 1.
 - [x] Part 2 (safer sign-in), the same day.
 - [x] 07/12/2026 · Help Center PR 2: the tooling writes the manifest, VTT captions and a poster; both
@@ -497,6 +549,7 @@ pictures were retaken.
 - [x] 08/12/2026 · My Workspace, part 2 (`ws2-your-hr.js`), with its manifest and the chapter's `video:` moments.
 - [x] 09/12/2026 · Smart Comms, parts 1 and 2 (`sc1-chat-and-calls.js`, `sc2-mail-and-setup.js`), with their manifests and the chapter's `video:` moments.
 - [x] 09/12/2026 · Monitor, parts 1 and 2 (`mt1-control-tower.js`, `mt2-support.js`), with their manifests and the two chapters' `video:` moments.
+- [x] 15/12/2026 · Master Data, group 1, parts 1 and 2 (`mdp1-clients-and-suppliers.js`, `mdp2-your-companies.js`), with their manifests and the two chapters' `video:` moments.
 - [ ] What follows is JBS Praxis's to choose (the day-to-day modules). The closing card says "le travail de tous les jours"
       and promises no particular video.
 - [ ] A per-tenant switch that turns TEST off, and on for a period (the owner's follow-up).

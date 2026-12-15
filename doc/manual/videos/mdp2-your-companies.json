@@ -1,0 +1,464 @@
+{
+  "schema": 1,
+  "slug": "mdp2-your-companies",
+  "title": {
+    "fr": "Master Data, partie 2 : vos sociétés",
+    "en": "Master Data, Part 2: Your Companies"
+  },
+  "series": "Master Data",
+  "part": 2,
+  "parts": 2,
+  "voice": "fr",
+  "duration": 287.3,
+  "file": "Praxis-LS-10-Vos-Societes-FR-EN.mp4",
+  "captions": {
+    "en": "Praxis-LS-10-Vos-Societes-FR-EN.en.vtt",
+    "fr": "Praxis-LS-10-Vos-Societes-FR-EN.fr.vtt"
+  },
+  "poster": "Praxis-LS-10-Vos-Societes-FR-EN.jpg",
+  "routes": [
+    "/master/corporate-entities"
+  ],
+  "chapters": [
+    {
+      "n": 1,
+      "title": {
+        "fr": "Bienvenue",
+        "en": "Welcome"
+      },
+      "start": 0,
+      "end": 25.48
+    },
+    {
+      "n": 2,
+      "title": {
+        "fr": "Une société et sa page",
+        "en": "A company and its page"
+      },
+      "start": 25.48,
+      "end": 99.26
+    },
+    {
+      "n": 3,
+      "title": {
+        "fr": "Modifier et changer le statut",
+        "en": "Editing and changing the status"
+      },
+      "start": 99.26,
+      "end": 143.33
+    },
+    {
+      "n": 4,
+      "title": {
+        "fr": "Les impôts et le calendrier des déclarations",
+        "en": "Tax and the filing calendar"
+      },
+      "start": 143.33,
+      "end": 222
+    },
+    {
+      "n": 5,
+      "title": {
+        "fr": "L'en-tête et la banque",
+        "en": "Letterhead and bank"
+      },
+      "start": 222,
+      "end": 269.29
+    },
+    {
+      "n": 6,
+      "title": {
+        "fr": "Pour conclure",
+        "en": "Wrapping up"
+      },
+      "start": 269.29,
+      "end": 287.3
+    }
+  ],
+  "cues": [
+    {
+      "start": 0.35,
+      "end": 6.25,
+      "chapter": 1,
+      "route": null,
+      "fr": "Bienvenue dans la deuxième vidéo sur «Master Data» : vos propres sociétés, «Corporate Entities».",
+      "en": "Welcome to the second video about Master Data: your own companies, Corporate Entities."
+    },
+    {
+      "start": 6.95,
+      "end": 14.27,
+      "chapter": 1,
+      "route": null,
+      "fr": "Ce sont les sociétés qui facturent, achètent, emploient et déclarent. Leurs informations s'impriment sur chaque document qu'elles émettent.",
+      "en": "They are the companies that bill, buy, employ staff and report. Their details print on every document they issue."
+    },
+    {
+      "start": 14.97,
+      "end": 19.04,
+      "chapter": 1,
+      "route": null,
+      "fr": "L'application reste en anglais, et les noms de boutons sont dits en anglais.",
+      "en": "The application stays in English, and button names are spoken in English."
+    },
+    {
+      "start": 19.74,
+      "end": 25.03,
+      "chapter": 1,
+      "route": null,
+      "fr": "Nous suivons Josiane Ekambi, l'administratrice. Les personnes et les données sont fictives.",
+      "en": "We follow Josiane Ekambi, the administrator. The people and data are fictional."
+    },
+    {
+      "start": 25.83,
+      "end": 31.2,
+      "chapter": 2,
+      "route": "/master/corporate-entities",
+      "fr": "«Corporate Entities» liste vos sociétés, chacune par son code et son nom, avec son statut.",
+      "en": "Corporate Entities lists your companies, each by its code and name, with its status."
+    },
+    {
+      "start": 31.9,
+      "end": 38.3,
+      "chapter": 2,
+      "route": "/master/corporate-entities",
+      "fr": "«New Entity» en ajoute une. Son code, une clé courte qui ouvre ses références, ne change plus ensuite.",
+      "en": "New Entity adds one. Its code, a short key that leads its references, cannot change later."
+    },
+    {
+      "start": 39.01,
+      "end": 48.34,
+      "chapter": 2,
+      "route": "/master/corporate-entities",
+      "fr": "Josiane est sur la société de test, au code «SBX». L'en-tête donne sa raison sociale, son statut, sa forme juridique, son pays et son cadre comptable.",
+      "en": "Josiane is on the test company, code SBX. The header gives its legal name, status, legal form, country and accounting framework."
+    },
+    {
+      "start": 49.05,
+      "end": 55.38,
+      "chapter": 2,
+      "route": "/master/corporate-entities",
+      "fr": "Les chiffres : ses associés, la part du capital enregistrée, ses employés, ses filiales et ses écritures.",
+      "en": "The figures: its shareholders, the ownership recorded, its employees, its subsidiaries and its journal entries."
+    },
+    {
+      "start": 56.08,
+      "end": 60.12,
+      "chapter": 2,
+      "route": "/master/corporate-entities",
+      "fr": "Un chiffre ouvre ce qu'il compte, si votre rôle peut ouvrir cette zone.",
+      "en": "A figure opens what it counts, if your role can open that area."
+    },
+    {
+      "start": 60.83,
+      "end": 69.38,
+      "chapter": 2,
+      "route": "/master/corporate-entities",
+      "fr": "«Overview» rassemble son profil, sa constitution, et ce que les autres modules reprennent : la devise, le pays de paie, la langue, l'exercice.",
+      "en": "Overview gathers its profile, its incorporation, and what other modules carry over: the currency, the payroll country, the language, the fiscal year."
+    },
+    {
+      "start": 70.08,
+      "end": 78.04,
+      "chapter": 2,
+      "route": "/master/corporate-entities",
+      "fr": "Puis ses onglets. «Identity & Registrations» pour ses numéros, «Documents» pour ses statuts, ses attestations et ses assurances.",
+      "en": "Then its tabs. Identity & Registrations for its numbers, Documents for its statutes, its clearances and its insurance."
+    },
+    {
+      "start": 78.75,
+      "end": 86.22,
+      "chapter": 2,
+      "route": "/master/corporate-entities",
+      "fr": "«People & Shareholding» pour ses associés et ses dirigeants, «Contacts & Addresses» et «Structure» pour sa place dans le groupe.",
+      "en": "People & Shareholding for its shareholders and officers, Contacts & Addresses, and Structure for its place in the group."
+    },
+    {
+      "start": 86.93,
+      "end": 93.09,
+      "chapter": 2,
+      "route": "/master/corporate-entities",
+      "fr": "«Renewals» dit ce qui a expiré ou expire bientôt. «Working Calendar» tient ses horaires et ses jours fériés.",
+      "en": "Renewals says what has expired or expires soon. Working Calendar holds its opening hours and public holidays."
+    },
+    {
+      "start": 93.79,
+      "end": 98.81,
+      "chapter": 2,
+      "route": "/master/corporate-entities",
+      "fr": "Et «Public Story», ce que votre site public dit de cette société, s'il en parle.",
+      "en": "And Public Story, what your public website says about this company, if it does."
+    },
+    {
+      "start": 99.61,
+      "end": 103.24,
+      "chapter": 3,
+      "route": "/master/corporate-entities",
+      "fr": "L'effectif a changé. Josiane appuie sur «Edit Details».",
+      "en": "The headcount has changed. Josiane presses “Edit Details”."
+    },
+    {
+      "start": 103.95,
+      "end": 108.85,
+      "chapter": 3,
+      "route": "/master/corporate-entities",
+      "fr": "Le code est marqué «Permanent» : il ne se change pas. Le reste se met à jour ici.",
+      "en": "The code is marked Permanent: it cannot be changed. Everything else is updated here."
+    },
+    {
+      "start": 109.55,
+      "end": 112.94,
+      "chapter": 3,
+      "route": "/master/corporate-entities",
+      "fr": "Dans «Headcount», elle passe de quarante-huit à cinquante-deux.",
+      "en": "In Headcount, she goes from forty-eight to fifty-two."
+    },
+    {
+      "start": 113.65,
+      "end": 117.22,
+      "chapter": 3,
+      "route": "/master/corporate-entities",
+      "fr": "Elle appuie sur «Save Changes». La page se met à jour.",
+      "en": "She presses “Save Changes”. The page updates."
+    },
+    {
+      "start": 117.93,
+      "end": 122.88,
+      "chapter": 3,
+      "route": "/master/corporate-entities",
+      "fr": "Le statut se change à part : menu «Entity Actions», puis «Change Status».",
+      "en": "The status is changed apart: the Entity Actions menu, then Change Status."
+    },
+    {
+      "start": 123.58,
+      "end": 131.08,
+      "chapter": 3,
+      "route": "/master/corporate-entities",
+      "fr": "«New Status» n'offre que les passages permis depuis le statut actuel. «Archived», quand il est offert, est marqué «Permanent».",
+      "en": "New Status offers only the moves allowed from the current status. Archived, when it is offered, is marked Permanent."
+    },
+    {
+      "start": 131.78,
+      "end": 137.49,
+      "chapter": 3,
+      "route": "/master/corporate-entities",
+      "fr": "«Reason» est demandée, et reste dans l'historique. Sans elle, «Update Status» reste grisé.",
+      "en": "Reason is required, and stays on the audit trail. Without it, “Update Status” stays greyed out."
+    },
+    {
+      "start": 138.19,
+      "end": 142.87,
+      "chapter": 3,
+      "route": "/master/corporate-entities",
+      "fr": "En «LIVE», le changement de statut attend votre approbateur. Josiane annule.",
+      "en": "In LIVE, a change of status waits for your approver. Josiane cancels."
+    },
+    {
+      "start": 143.68,
+      "end": 149.49,
+      "chapter": 4,
+      "route": "/master/corporate-entities",
+      "fr": "Sur «Tax & Jurisdiction», les immatriculations fiscales de la société, une ligne par pays.",
+      "en": "On Tax & Jurisdiction, the company's tax registrations, one row per country."
+    },
+    {
+      "start": 150.19,
+      "end": 156.68,
+      "chapter": 4,
+      "route": "/master/corporate-entities",
+      "fr": "Ici, la TVA au Cameroun : son numéro, son régime, et son rythme, une déclaration chaque mois, le quinze.",
+      "en": "Here, VAT in Cameroon: its number, its regime, and its rhythm, a return each month, on the fifteenth."
+    },
+    {
+      "start": 157.4,
+      "end": 162.63,
+      "chapter": 4,
+      "route": "/master/corporate-entities",
+      "fr": "«Add Tax Registration» en ajoute une, avec l'impôt, le numéro, le régime et le rythme.",
+      "en": "Add Tax Registration adds one, with the tax, the number, the regime and the rhythm."
+    },
+    {
+      "start": 163.33,
+      "end": 169.92,
+      "chapter": 4,
+      "route": "/master/corporate-entities",
+      "fr": "Dessous, «Filing Calendar» : les déclarations que la société doit, faites à partir de ces immatriculations.",
+      "en": "Below, Filing Calendar: the filings the company owes, made from these registrations."
+    },
+    {
+      "start": 170.62,
+      "end": 175.29,
+      "chapter": 4,
+      "route": "/master/corporate-entities",
+      "fr": "Pour chacune : ce qui est dû, la période, l'échéance, le responsable, et le statut.",
+      "en": "For each: what is owed, the period, the due date, who is responsible, and the status."
+    },
+    {
+      "start": 175.99,
+      "end": 181.99,
+      "chapter": 4,
+      "route": "/master/corporate-entities",
+      "fr": "Le calendrier se met à jour chaque nuit. «Generate Now» le fait tout de suite : ici, il est déjà à jour.",
+      "en": "The calendar updates each night. Generate Now does it at once: here, it is already up to date."
+    },
+    {
+      "start": 182.69,
+      "end": 188.48,
+      "chapter": 4,
+      "route": "/master/corporate-entities",
+      "fr": "La TVA de novembre est due aujourd'hui. Josiane appuie sur «Assign», et choisit Serge Ndzana.",
+      "en": "November's VAT is due today. Josiane presses Assign, and picks Serge Ndzana."
+    },
+    {
+      "start": 189.19,
+      "end": 193.44,
+      "chapter": 4,
+      "route": "/master/corporate-entities",
+      "fr": "Une fois la déclaration déposée, «Mark Done». La ligne passe à «Done».",
+      "en": "Once the return is filed, Mark Done. The row becomes Done."
+    },
+    {
+      "start": 194.16,
+      "end": 198.49,
+      "chapter": 4,
+      "route": "/master/corporate-entities",
+      "fr": "Une déclaration qui n'est pas due se dispense, avec «Waive» et la raison.",
+      "en": "A filing that is not owed is waived, with Waive and the reason."
+    },
+    {
+      "start": 199.2,
+      "end": 204.19,
+      "chapter": 4,
+      "route": "/master/corporate-entities",
+      "fr": "Elle appuie sur «Waive Filing». La ligne passe à «Waived», et la raison reste.",
+      "en": "She presses “Waive Filing”. The row becomes Waived, and the reason is kept."
+    },
+    {
+      "start": 205,
+      "end": 208.62,
+      "chapter": 4,
+      "route": "/master/corporate-entities",
+      "fr": "Sur son téléphone, Josiane touche la société «SBX».",
+      "en": "On her phone, Josiane taps the SBX company."
+    },
+    {
+      "start": 209.33,
+      "end": 213.34,
+      "chapter": 4,
+      "route": "/master/corporate-entities",
+      "fr": "Elle ouvre l'onglet «Tax», et descend jusqu'au calendrier des déclarations.",
+      "en": "She opens the Tax tab, and goes down to the filing calendar."
+    },
+    {
+      "start": 214.05,
+      "end": 221.55,
+      "chapter": 4,
+      "route": "/master/corporate-entities",
+      "fr": "Une carte par déclaration. Son bouton «Filing actions» offre «Mark Done», «Assign» et «Waive», d'où qu'elle soit.",
+      "en": "One card per filing. Its Filing actions button offers Mark Done, Assign and Waive, wherever she is."
+    },
+    {
+      "start": 222.35,
+      "end": 227.61,
+      "chapter": 5,
+      "route": "/master/corporate-entities",
+      "fr": "«Letterhead» montre ce que les documents de la société impriment en haut et en bas de page.",
+      "en": "Letterhead shows what the company's documents print at the top and bottom of the page."
+    },
+    {
+      "start": 228.31,
+      "end": 235.23,
+      "chapter": 5,
+      "route": "/master/corporate-entities",
+      "fr": "Tout vient de sa fiche : la raison sociale, la forme et le capital, le siège, le téléphone, l'email et le site.",
+      "en": "Everything comes from its record: the legal name, the legal form and capital, the registered office, the phone, the email and the website."
+    },
+    {
+      "start": 235.93,
+      "end": 241.07,
+      "chapter": 5,
+      "route": "/master/corporate-entities",
+      "fr": "Ses numéros fiscaux et commerciaux, et ses coordonnées bancaires, s'impriment au pied du document.",
+      "en": "Its tax and trade numbers, and its bank details, print at the foot of the document."
+    },
+    {
+      "start": 241.78,
+      "end": 246.28,
+      "chapter": 5,
+      "route": "/master/corporate-entities",
+      "fr": "Elle passe en «English» : les mêmes blocs, en anglais, pour les documents en anglais.",
+      "en": "She switches to English: the same blocks, in English, for documents in English."
+    },
+    {
+      "start": 246.98,
+      "end": 253.12,
+      "chapter": 5,
+      "route": "/master/corporate-entities",
+      "fr": "On fait glisser un bloc pour le déplacer, on l'ouvre pour le modifier. «Save Wording and Brand» enregistre.",
+      "en": "Drag a block to move it, open it to edit it. “Save Wording and Brand” saves."
+    },
+    {
+      "start": 253.82,
+      "end": 256.82,
+      "chapter": 5,
+      "route": "/master/corporate-entities",
+      "fr": "Les coordonnées bancaires viennent de «Banking & Treasury».",
+      "en": "The bank details come from Banking & Treasury."
+    },
+    {
+      "start": 257.53,
+      "end": 264.61,
+      "chapter": 5,
+      "route": "/master/corporate-entities",
+      "fr": "Ici, en lecture seule, les comptes de la société. Le compte principal, «Primary», est celui qui s'imprime sur ses documents.",
+      "en": "Here, read only, the company's accounts. The primary account, Primary, is the one that prints on its documents."
+    },
+    {
+      "start": 265.31,
+      "end": 268.84,
+      "chapter": 5,
+      "route": "/master/corporate-entities",
+      "fr": "Les comptes eux-mêmes se gèrent dans la trésorerie : «Open Treasury».",
+      "en": "The accounts themselves are managed in Treasury: Open Treasury."
+    },
+    {
+      "start": 269.64,
+      "end": 271.02,
+      "chapter": 6,
+      "route": null,
+      "fr": "Voilà pour vos sociétés.",
+      "en": "That wraps up your companies."
+    },
+    {
+      "start": 271.72,
+      "end": 276.62,
+      "chapter": 6,
+      "route": null,
+      "fr": "Gardez leur fiche à jour : ce qu'elle contient s'imprime sur chaque facture et chaque document.",
+      "en": "Keep their record up to date: what it holds prints on every invoice and every document."
+    },
+    {
+      "start": 277.32,
+      "end": 280.96,
+      "chapter": 6,
+      "route": null,
+      "fr": "Le calendrier des déclarations dit ce qui est dû, et qui s'en occupe.",
+      "en": "The filing calendar says what is owed, and who is on it."
+    },
+    {
+      "start": 281.66,
+      "end": 284.69,
+      "chapter": 6,
+      "route": null,
+      "fr": "La première partie présente vos clients et vos fournisseurs.",
+      "en": "Part one covers your clients and your suppliers."
+    },
+    {
+      "start": 285.39,
+      "end": 286.85,
+      "chapter": 6,
+      "route": null,
+      "fr": "Merci d'avoir regardé.",
+      "en": "Thank you for watching."
+    }
+  ]
+}

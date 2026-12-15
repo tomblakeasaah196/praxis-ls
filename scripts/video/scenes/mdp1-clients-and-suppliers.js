@@ -181,8 +181,8 @@ module.exports = {
             en: "She can also press “Ctrl K”, anywhere, and type the name.",
             speech: "Elle peut aussi appuyer sur «Control K», n'importe où, et taper le nom.",
             do: async (s) => { await s.type(s.page.getByRole("searchbox", { name: "Search Clients" }), "", { delay: 0 }); await s.wait(0.4); } },
-          { fr: "Une nouvelle société veut travailler avec Smart LS. Arlette appuie sur «New Client».",
-            en: "A new company wants to work with Smart LS. Arlette presses “New Client”.",
+          { fr: "Une nouvelle société veut travailler avec vous. Arlette appuie sur «New Client».",
+            en: "A new company wants to work with you. Arlette presses “New Client”.",
             do: async (s) => { await s.click(btn(s, "New Client")); await s.wait(1); } },
           { fr: "«Country» décide des numéros et des papiers demandés. Le Cameroun est déjà choisi.",
             en: "Country decides which numbers and papers are asked for. Cameroon is already chosen.",
@@ -419,7 +419,7 @@ module.exports = {
             do: async (s) => { await s.click(btn(s, "Client Actions")); await s.wait(0.5); await s.click(menuItem(s, "Activate")); await s.wait(1.4); } },
           { fr: "En «TEST», c'est immédiat. En «LIVE», l'activation attend l'accord de votre approbateur.",
             en: "In TEST, it is immediate. In LIVE, activating waits for your approver.",
-            do: (s) => soft(s, s.page.getByText("Active", { exact: true }).first()) },
+            do: (s) => soft(s, row(s, "Mbanga Fruits")) },
         ],
       }],
     },
@@ -580,9 +580,17 @@ module.exports = {
           { fr: "La dernière ligne a un problème : un numéro de téléphone à la place de l'email. Elle ne sera pas chargée.",
             en: "The last row has a problem: a phone number where the email goes. It will not be loaded.",
             do: (s) => soft(s, s.page.getByText(/is not an email address/).first()) },
-          { fr: "Elle appuie sur «Load». «Import Finished» dit combien de clients ont été créés, complétés, ou laissés de côté.",
-            en: "She presses Load. Import Finished says how many were created, filled, or left out.",
-            do: async (s) => { const load = s.page.getByRole("button", { name: /^Load/ }).first(); await bring(s, load); await s.click(load); await s.wait(2); } },
+          { fr: "Elle appuie sur «Load 4 Rows», et confirme avec «Load Clients». «Import Finished» dit combien de clients ont été créés, complétés, ou laissés de côté.",
+            en: "She presses “Load 4 Rows”, and confirms with “Load Clients”. Import Finished says how many clients were created, filled, or left out.",
+            do: async (s) => {
+              const load = s.page.getByRole("button", { name: /^Load \d+ Rows?$/ }).first();
+              await bring(s, load);
+              await s.click(load);
+              await s.wait(1);
+              await s.click(btn(s, "Load Clients", s.page.getByRole("alertdialog").or(s.page.getByRole("dialog")).last()));
+              await s.wait(2);
+              await soft(s, s.page.getByRole("heading", { name: "Import Finished" }).first());
+            } },
           { fr: "Elle corrige la ligne fautive dans son fichier, et le charge de nouveau : les lignes déjà chargées apparaissent alors comme déjà enregistrées.",
             en: "She fixes the faulty row in her file, and loads it again: rows already loaded then show as already on file." },
         ],

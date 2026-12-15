@@ -9,7 +9,7 @@
  * The shape was decided by JBS Praxis (15/12/2026): Corporate Entities, its header, figures and tabs; Edit
  * Details and Change Status; a tax registration and its Filing Calendar (Generate Now, Assign, Mark Done,
  * Waive); Letterhead and Banking & Treasury. Josiane Ekambi, the administrator, keeps the company's own
- * records, on the TEST company Smart Logistics Sandbox SARL that `ground.ensureMasterDataParties` completes.
+ * records, on the TEST company (code SBX) that `ground.ensureMasterDataParties` completes.
  *
  * Every shot starts from the same records: `fresh` puts the headcount and the filing calendar back.
  */
@@ -88,8 +88,8 @@ module.exports = {
           { fr: "«New Entity» en ajoute une. Son code, une clé courte qui ouvre ses références, ne change plus ensuite.",
             en: "New Entity adds one. Its code, a short key that leads its references, cannot change later.",
             do: (s) => soft(s, btn(s, "New Entity")) },
-          { fr: "Josiane est sur «Smart Logistics Sandbox». L'en-tête donne sa raison sociale, son statut, sa forme juridique, son pays et son cadre comptable.",
-            en: "Josiane is on Smart Logistics Sandbox. The header gives its legal name, status, legal form, country and accounting framework.",
+          { fr: "Josiane est sur la société de test, au code «SBX». L'en-tête donne sa raison sociale, son statut, sa forme juridique, son pays et son cadre comptable.",
+            en: "Josiane is on the test company, code SBX. The header gives its legal name, status, legal form, country and accounting framework.",
             do: (s) => soft(s, s.page.getByRole("heading", { name: "Smart Logistics Sandbox SARL", level: 2 })) },
           { fr: "Les chiffres : ses associés, la part du capital enregistrée, ses employés, ses filiales et ses écritures.",
             en: "The figures: its shareholders, the ownership recorded, its employees, its subsidiaries and its journal entries.",
@@ -211,20 +211,28 @@ module.exports = {
           kind: "phone", as: "josiane", start: "/master/corporate-entities", env: "sandbox", ground: fresh,
           label: { eyebrow: "Sur téléphone · On the phone", title: "Josiane Ekambi", subtitle: "Filing Calendar" },
           lines: [
-            { fr: "Sur son téléphone, Josiane touche «Smart Logistics Sandbox».",
-              en: "On her phone, Josiane taps Smart Logistics Sandbox.",
+            { fr: "Sur son téléphone, Josiane touche la société «SBX».",
+              en: "On her phone, Josiane taps the SBX company.",
               do: async (s) => { await s.wait(1.2); await s.click(s.page.getByRole("button", { name: /^SBX · Smart Logistics Sandbox SARL/ })); await s.wait(1.2); } },
-            { fr: "Elle ouvre «Tax & Jurisdiction», et descend jusqu'au calendrier des déclarations.",
-              en: "She opens Tax & Jurisdiction, and goes down to the filing calendar.",
+            { fr: "Elle ouvre l'onglet «Tax», et descend jusqu'au calendrier des déclarations.",
+              en: "She opens the Tax tab, and goes down to the filing calendar.",
               do: async (s) => {
                 await s.click(sectionTab(s, "Tax & Jurisdiction"));
                 await s.wait(1);
                 await bring(s, s.page.getByRole("heading", { name: "Filing Calendar" }).first(), "start");
                 await s.wait(0.6);
               } },
-            { fr: "Les mêmes lignes, et les mêmes boutons. Elle peut marquer une déclaration faite, d'où qu'elle soit.",
-              en: "The same rows, and the same buttons. She can mark a filing done, wherever she is.",
-              do: async (s) => { await bring(s, btn(s, "Mark Done")); await s.wait(1.2); } },
+            { fr: "Une carte par déclaration. Son bouton «Filing actions» offre «Mark Done», «Assign» et «Waive», d'où qu'elle soit.",
+              en: "One card per filing. Its Filing actions button offers Mark Done, Assign and Waive, wherever she is.",
+              do: async (s) => {
+                const more = s.page.getByRole("listitem").filter({ hasText: "Nov 2026" }).getByRole("button", { name: "Filing actions" }).first();
+                await bring(s, more);
+                await s.click(more);
+                await s.wait(0.8);
+                await soft(s, menuItem(s, "Mark Done"));
+                await s.wait(1.2);
+                await s.key("Escape");
+              } },
           ],
         },
       ],
