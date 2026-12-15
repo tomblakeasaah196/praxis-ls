@@ -1,7 +1,7 @@
 /**
  * Tenant website content (migration 12753).
  *
- * MODULE KEY: MOD-29, the same key service_type_web rides and for the same
+ * MODULE KEY: MOD-80, the same key service_type_web rides and for the same
  * stated reason — all administration of the tenant's public face sits behind
  * one permission rather than three. It is a compromise, and the same one:
  * marketing copy is not dossier work, and this should move to its own module
@@ -13,7 +13,7 @@
 "use strict";
 
 module.exports = {
-  MODULE: "MOD-29",
+  MODULE: "MOD-80",
   PAGE_CREATED: "site.page_created",
   PAGE_UPDATED: "site.page_updated",
   PAGE_PUBLISHED: "site.page_published",

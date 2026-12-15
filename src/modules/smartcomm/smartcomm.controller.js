@@ -407,6 +407,10 @@ module.exports = {
   })),
   listCalls: A((c, req) => calls.listCalls(c, actor(req))),
   callProcessing: A((c) => calls.processingDisclosure(c)),
+  // CA-01: the company's stored call settings, on the current environment
+  // (the sweep and the settings screen both read per environment).
+  callCompanySettings: asyncHandler(async (req, res) =>
+    res.json({ data: await req.tenantDb((c) => calls.companySettings(c)) })),
   callCapabilities: asyncHandler(async (req, res) => {
     const [canDial, settingsAdmin, canTest] = await require("../../middleware/rbac").readPermissions(req, [
       ["MOD-64V", "create"], ["MOD-70", "edit"], ["MOD-64V", "test"],

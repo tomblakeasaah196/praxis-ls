@@ -352,21 +352,6 @@ function copyCatalogue() {
   };
 }
 
-/** The nav — published pages only, in nav order. */
-async function listPublicPages(client) {
-  const pages = await repo.listPages(client);
-  const site = await switches.load(client);
-  return siteLanguages.withoutUnofferedLanguage(pages
-    .filter((p) => p.is_published)
-    .map((p) => ({
-      key: p.key,
-      title_fr: p.title_fr,
-      title_en: p.title_en,
-      slug_fr: p.slug_fr,
-      slug_en: p.slug_en,
-    })), site);
-}
-
 /**
  * English first (website v2): every bilingual value in a block carries the
  * language this tenant requires. Run after the type's own schema, which has
@@ -667,7 +652,6 @@ module.exports = {
   editorMeta,
   // public
   getPublicPage,
-  listPublicPages,
   getPublicCopy,
   copyCatalogue,
   resolveMetricsFor,

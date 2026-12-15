@@ -343,8 +343,8 @@ const CASES = {
   },
   "site.about": {
     LABEL: [
-      "title", "kicker", "titleMain", "titleAccent", "founded", "hq", "storyKicker",
-      "storyTitle", "mission", "vision", "principles", "messageKicker",
+      "title", "titleMain", "titleAccent", "founded", "hq", "storyKicker",
+      "storyTitle", "mission", "vision", "messageKicker",
       "messageTitle", "timelineKicker", "timelineTitle", "timelineYear",
       "peopleKicker", "peopleTitle", "readBio", "linkedin", "networkKicker",
       "networkTitle", "networkPlaces", "entityFocus", "entityCoverage",
@@ -361,7 +361,7 @@ const CASES = {
   "site.brand": {
     LABEL: [
       "memberNumber", "requestQuote", "talkToUs", "forPartners", "downloadPdf",
-      "read", "phone", "email",
+      "phone", "email",
     ],
     PROSE: ["clientsCaption", "memberOf"],
   },
@@ -374,7 +374,7 @@ const CASES = {
   },
   "site.trust": {
     LABEL: [
-      "title", "eyebrow", "policiesTitle", "legalTitle", "credentialsTitle",
+      "title", "eyebrow", "policiesTitle", "legalTitle",
       "membershipsTitle", "version", "effective", "approvedBy", "published",
       "allDocuments", "language",
     ],
@@ -408,10 +408,10 @@ const CASES = {
   },
   "site.careers": {
     LABEL: [
-      "title", "titleMain", "titleAccent", "list", "empty", "quietCta", "openTitle",
+      "title", "titleMain", "titleAccent", "list", "empty", "quietCta",
       "openCta", "openFormTitle", "openWanted", "openSubmit", "alertTitle",
       "alertEmail", "alertName", "alertCta", "unsubTitle", "cultureTitle",
-      "cultureMore", "apply", "seeOther", "lookingFor", "back", "published",
+      "cultureMore", "apply", "lookingFor", "back", "published",
       "applyTitle", "fullName", "email", "phone", "address", "experience",
       "expectedSalary", "portfolio", "coverNote", "cv", "optional", "submit",
       "anotherRole", "moreTitle",
@@ -421,15 +421,15 @@ const CASES = {
       "openSentCv", "openSentNoCv", "openSentNote", "alertLead", "alertSending",
       "alertSentTitle", "alertSentNote", "alertConsent", "unsubBusy", "unsubDone",
       "unsubNote", "closeNote", "closed", "closedHint", "testPosting", "salaryFrom",
-      "salaryUpTo", "years", "coverHint", "cvHint", "cvRequired", "sending",
+      "salaryUpTo", "years", "coverHint", "cvHint", "sending",
       "sentTitle", "sentCv", "sentNoCv", "sentNote", "err", "limited", "moreLead",
       "fileTypeWord",
     ],
   },
   "site.chrome": {
     LABEL: [
-      "skip", "language", "theme", "themeLight", "themeDark", "menu", "closeMenu",
-      "login", "portalEntry", "home",
+      "skip", "language", "themeLight", "themeDark", "menu", "closeMenu",
+      "portalEntry",
     ],
     PROSE: [
       "toEnglish", "toFrench",
@@ -438,13 +438,13 @@ const CASES = {
   "site.contact": {
     LABEL: [
       "title", "kicker", "titleMain", "titleAccent", "bandCta", "otherTitle",
-      "coverageKicker", "coverageTitle", "offices", "officesTitle", "phone", "email",
-      "covers", "otherGo", "subject",
+      "offices", "officesTitle", "phone", "email",
+      "otherGo", "subject",
       "type", "typeGeneral", "typePartnership", "typeCareers", "typeMedia", "message",
       "send", "promise.*.t", "attach",
     ],
     PROSE: [
-      "sub", "bandLead", "otherTrack", "coverageAlt", "coverageNone", "otherPortal",
+      "sub", "bandLead", "otherTrack", "otherPortal",
       "otherQuote", "sending", "sent", "err", "limited", "promise.*.d", "attachTypes",
     ],
   },
@@ -527,11 +527,11 @@ const CASES = {
   "site.footer": {
     LABEL: [
       "company", "services", "clients", "legal", "powered", "about", "contact",
-      "portfolio", "careers", "track", "portal", "quote", "privacy", "terms",
+      "portfolio", "careers", "track", "portal", "quote", "privacy",
       "social", "verify", "partners", "trust", "impressum",
     ],
     PROSE: [
-      "rights", "socialOn", "credentials", "legalEntity",
+      "rights", "socialOn", "credentials",
     ],
   },
   "site.hero": {
@@ -554,7 +554,7 @@ const CASES = {
     LABEL: [
       "kicker", "title", "titleMain", "titleAccent", "filterLabel", "kindLabel",
       "kindAll", "kindArticle", "kindAnnouncement", "all", "pagination", "previous",
-      "next", "pageOf", "none", "noneForTag", "showAll", "by", "backToIndex", "gone",
+      "next", "pageOf", "none", "noneForTag", "showAll", "backToIndex", "gone",
       "gallery",
       // 14680, the library.
       "lead", "yearLabel", "allYears", "noneForYear", "minutes", "share",
@@ -719,10 +719,10 @@ const CASES = {
   },
   "site.track": {
     LABEL: [
-      "kicker", "title", "label", "submit", "reference", "current",
+      "kicker", "title", "label", "submit", "reference",
     ],
     PROSE: [
-      "placeholder", "busy", "hint", "notFound", "empty", "notFoundHint", "limited",
+      "placeholder", "hint", "notFound", "empty", "notFoundHint", "limited",
       "limitedHint",
     ],
   },
@@ -730,7 +730,7 @@ const CASES = {
     LABEL: [
       "title", "titleMain", "titleAccent", "progress", "current", "timeline",
       "origin", "destination", "openPortal", "service", "lastUpdate", "noStages",
-      "searchAgain", "theAnswer", "verdictOpened", "verdictMoving", "verdictDone",
+      "theAnswer", "verdictOpened", "verdictMoving", "verdictDone",
       "scheduled", "noMatch", "askDesk", "tooMany", "failedTitle",
     ],
     PROSE: [

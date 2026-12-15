@@ -71,20 +71,29 @@ describe("the block library and the CHECK agree", () => {
     expect([...schema.BLOCK_TYPES].sort()).toEqual([...checkTypes()].sort());
   });
 
-  it("covers every block the plan's library names", () => {
-    for (const type of [
-      "hero", "stat_chips", "stat_counters", "logo_strip", "feature_list",
-      "card_grid", "text_image", "two_column_values", "leader_message",
-      "pillar_framework", "testimonials", "form_block", "contact_block",
-      "cta_band", "policies",
-      // The words the APP puts on a tenant's pages, overridden one dictionary
-      // key at a time (13790). Not in the original plan's fourteen: the plan
-      // assumed the scaffold's own copy was ours to write, which on a
-      // white-label product it is not.
-      "copy_overrides",
+  it("is the seven types the public site draws, and nothing else (D12, WP-06)", () => {
+    // The other nine saved and never rendered: a testimonial a tenant wrote
+    // reached no visitor. 15296 removed them with their rows.
+    expect([...schema.BLOCK_TYPES].sort()).toEqual([
+      "card_grid", "copy_overrides", "cta_band", "feature_list", "hero",
+      "stat_chips", "stat_counters",
+    ]);
+    for (const gone of [
+      "logo_strip", "text_image", "two_column_values", "leader_message",
+      "pillar_framework", "testimonials", "form_block", "contact_block", "policies",
     ]) {
-      expect(schema.BLOCK_TYPES).toContain(type);
+      expect(schema.validateBlock(gone, {}).ok).toBe(false);
     }
+  });
+
+  it("deletes the stored rows of the removed types before narrowing the CHECK", () => {
+    const m = fs.readFileSync(
+      path.join(repoRoot, "migrations/tenant/15296_website_block_library.sql"), "utf8",
+    );
+    const del = m.indexOf("DELETE FROM site_block");
+    expect(del).toBeGreaterThan(-1);
+    expect(del).toBeLessThan(m.indexOf("ADD CONSTRAINT site_block_type_chk"));
+    expect(m).toMatch(/-- DESTRUCTIVE:/);
   });
 });
 
@@ -111,8 +120,8 @@ describe("content is closed, not open", () => {
   });
 
   it("takes images as vault ids, never as URLs", () => {
-    const url = schema.validateBlock("text_image", {
-      body: { fr: "x" }, image: "https://example.com/hero.jpg",
+    const url = schema.validateBlock("card_grid", {
+      items: [{ title: { fr: "x" }, image: "https://example.com/hero.jpg" }],
     });
     expect(url.ok).toBe(false);
   });
@@ -126,31 +135,6 @@ describe("content is closed, not open", () => {
       items: [{ title: { fr: "x" }, accent: "ACCENT" }],
     });
     expect(token.ok).toBe(true);
-  });
-
-  it("requires alt text on every logo", () => {
-    // A strip of unlabelled logos is unreadable to a screen reader and
-    // worthless to a crawler.
-    const noAlt = schema.validateBlock("logo_strip", {
-      items: [{ image: "11111111-1111-4111-8111-111111111111" }],
-    });
-    expect(noAlt.ok).toBe(false);
-  });
-
-  it("takes map coordinates rather than an embed", () => {
-    const embed = schema.validateBlock("contact_block", { map_embed: "<iframe>" });
-    expect(embed.ok).toBe(false);
-    const coords = schema.validateBlock("contact_block", { lat: 4.05, lng: 9.7 });
-    expect(coords.ok).toBe(true);
-  });
-
-  it("carries a leader's paragraphs as an array, not one blob to split", () => {
-    const ok = schema.validateBlock("leader_message", {
-      name: "T. MASSOMBA",
-      role: { fr: "Directeur Général" },
-      paragraphs: [{ fr: "un" }, { fr: "deux" }],
-    });
-    expect(ok.ok).toBe(true);
   });
 });
 

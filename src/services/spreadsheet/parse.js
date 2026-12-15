@@ -34,7 +34,7 @@ const MAX_ROWS = 100000;
 const MAX_COLS = 256;
 
 function tooLarge(limitMb) {
-  const e = new Error(`Spreadsheet is too large — the limit is ${limitMb} MB`);
+  const e = new Error(`Spreadsheet is too large: the limit is ${limitMb} MB`);
   e.status = 413;
   return e;
 }
@@ -52,7 +52,7 @@ async function parseWorkbook(buffer) {
   const wb = new ExcelJS.Workbook();
   await wb.xlsx.load(buffer);
   if (wb.worksheets.length > MAX_SHEETS) {
-    const e = new Error(`Workbook has too many sheets — the limit is ${MAX_SHEETS}`);
+    const e = new Error(`Workbook has too many sheets: the limit is ${MAX_SHEETS}`);
     e.status = 413;
     throw e;
   }
@@ -70,7 +70,7 @@ async function parseWorkbook(buffer) {
       if (rowNumber === 1) return;
       total += 1;
       if (total > MAX_ROWS) {
-        const e = new Error(`Workbook has too many rows — the limit is ${MAX_ROWS}`);
+        const e = new Error(`Workbook has too many rows: the limit is ${MAX_ROWS}`);
         e.status = 413;
         throw e;
       }

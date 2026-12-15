@@ -46,7 +46,7 @@ const { canSeeFinancials } = require("../../master/_shared/confidential");
 
 /**
  * Block → the module whose `view` grant opens it, and the name to put in the
- * refusal. `null` means ungated beyond MOD-29 `view` on the service type
+ * refusal. `null` means ungated beyond `view` on the service type
  * itself (see the header: margin sims, for continuity).
  */
 const BLOCK_GATE = {

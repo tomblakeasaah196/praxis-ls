@@ -3,7 +3,7 @@
  * Website settings — theme, social links, partners, credentials, the group
  * About and leadership.
  *
- * MODULE KEY: MOD-29, the same key `site_content` and `service_type_web` ride,
+ * MODULE KEY: MOD-80, the same key `site_content` and `service_type_web` ride,
  * and for the reason stated there: all administration of the tenant's public
  * face sits behind one permission rather than six. Splitting it would mean an
  * administrator who can write the homepage but not set its colours, which is
@@ -15,7 +15,7 @@
  * documents.
  */
 module.exports = {
-  MODULE: "MOD-29",
+  MODULE: "MOD-80",
   THEME_UPDATED: "site.theme_updated",
   SOCIAL_UPDATED: "site.social_updated",
   PARTNER_CREATED: "site.partner_created",

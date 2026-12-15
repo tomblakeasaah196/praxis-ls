@@ -147,8 +147,8 @@
       "title": "Website Pages",
       "route": "/settings/website",
       "area": "settings",
-      "module_key": "MOD-29",
-      "purpose": "The tenant's public website content: pages (key, titles, slugs, SEO, publish state) and the ordered blocks on them. Only the two block types the marketing site renders have a form — the figures band and the credentials row — and a figure may bind to a metric in the registry so the number is recomputed from the ledger on every page view. Requires MOD-29 edit; not gated on the website package, so a site can be prepared before it is bought.",
+      "module_key": "MOD-80",
+      "purpose": "The public website, page by page: what each page shows, whether it is published, and the figures and credentials on the home page. The same website in Test and Live; publishing decides what visitors see.",
       "actions": [],
       "title_fr": "Pages du site web"
     },
@@ -157,8 +157,8 @@
       "title": "Website Page",
       "route": "/settings/website/:pageId",
       "area": "settings",
-      "module_key": "MOD-29",
-      "purpose": "One page of the public website: its identity and SEO fields, and its blocks — add, reorder, hide, delete, and edit the figures and credentials the marketing site draws. Block types with no editor here are listed and left untouched so they keep their place in the order.",
+      "module_key": "MOD-80",
+      "purpose": "One page of the public website: its titles, search and share text, what it shows, and whether it is published.",
       "actions": [],
       "title_fr": "Page web"
     },
@@ -167,8 +167,8 @@
       "title": "Insights",
       "route": "/settings/website/articles",
       "area": "settings",
-      "module_key": "MOD-29",
-      "purpose": "The tenant's public articles: headline (English or French), date, byline and role, tags and state (draft, scheduled or published). Creation asks for a headline; Import turns Markdown files with front matter into drafts. Publishing is its own action and is refused until the article has an address and a body. Sits beside Website pages because an article is website content; requires MOD-29 edit and is not gated on the website package, so articles can be written before a site is bought.",
+      "module_key": "MOD-80",
+      "purpose": "The articles and announcements on the public website: write, import, schedule and publish them.",
       "actions": [
         "list_insight_articles",
         "create_insight_draft"
@@ -180,8 +180,8 @@
       "title": "Article",
       "route": "/settings/website/articles/:articleId",
       "area": "settings",
-      "module_key": "MOD-29",
-      "purpose": "One article: headline and address in English or French, byline name, role and photo, its date (past backdates, future schedules), excerpt, body, tags and search metadata. One explicit save with a discard warning, because an article is one long text rather than a set of independent blocks. Cover and photos upload through the vault and save immediately, since an upload that waited for Save would leave an orphaned public document.",
+      "module_key": "MOD-80",
+      "purpose": "One article on the public website: its headline, date, author, text, pictures and search text.",
       "actions": [
         "get_insight_article"
       ],
@@ -209,16 +209,16 @@
     },
     {
       "id": "settings_numbering",
-      "title": "Numbering Schemes",
+      "title": "Document Numbering",
       "route": "/settings/numbering",
       "area": "settings",
       "module_key": "MOD-70",
-      "purpose": "Configure per-document numbering (prefix, padding, reset).",
+      "purpose": "Configure how each document type is numbered (code, padding, reset, separator) behind each company's Document Prefix, and see each company's next number.",
       "actions": [
         "get_numbering_scheme",
         "set_numbering_scheme"
       ],
-      "title_fr": "Schémas de numérotation"
+      "title_fr": "Numérotation des documents"
     },
     {
       "id": "settings_calls",
@@ -2150,9 +2150,10 @@
       "route": "/settings/catalogue",
       "area": "settings",
       "module_key": "MOD-70",
-      "purpose": "Modules and features enabled for this tenant's plan.",
+      "purpose": "Every module, and whether Praxis has it on or off for your company.",
       "actions": [
-        "list_modules"
+        "list_modules",
+        "module_status"
       ],
       "title_fr": "Catalogue des modules"
     },
@@ -2463,7 +2464,7 @@
       "title_fr": "Textes du site web",
       "route": "/settings/website/copy",
       "area": "settings",
-      "module_key": "MOD-29",
+      "module_key": "MOD-80",
       "purpose": "Every string the public website shows, editable in English and French.",
       "actions": []
     },
@@ -2473,7 +2474,7 @@
       "title_fr": "Thème du site web",
       "route": "/settings/website/theme",
       "area": "settings",
-      "module_key": "MOD-29",
+      "module_key": "MOD-80",
       "purpose": "The public website's colours, fonts and label capitalisation.",
       "actions": []
     },
@@ -2483,7 +2484,7 @@
       "title_fr": "Site web : à propos",
       "route": "/settings/website/about",
       "area": "settings",
-      "module_key": "MOD-29",
+      "module_key": "MOD-80",
       "purpose": "The About page of the public website.",
       "actions": []
     },
@@ -2493,7 +2494,7 @@
       "title_fr": "Partenaires du site web",
       "route": "/settings/website/partners",
       "area": "settings",
-      "module_key": "MOD-29",
+      "module_key": "MOD-80",
       "purpose": "Partner logos shown on the public website.",
       "actions": []
     },
@@ -2503,7 +2504,7 @@
       "title_fr": "Réseaux sociaux du site web",
       "route": "/settings/website/social",
       "area": "settings",
-      "module_key": "MOD-29",
+      "module_key": "MOD-80",
       "purpose": "Social links in the public website's footer.",
       "actions": []
     },
@@ -2513,7 +2514,7 @@
       "title_fr": "Carrières du site web",
       "route": "/settings/website/careers",
       "area": "settings",
-      "module_key": "MOD-29",
+      "module_key": "MOD-80",
       "purpose": "The careers page of the public website.",
       "actions": []
     },
@@ -2533,7 +2534,7 @@
       "title_fr": "Options du site web",
       "route": "/settings/website/options",
       "area": "settings",
-      "module_key": "MOD-29",
+      "module_key": "MOD-80",
       "purpose": "The languages the public website offers (English only, or English and French) and its optional sections: top rail, portfolio, case notes, corridors and network, Careers in the header, and the visitor dark mode switch. Every option starts off.",
       "actions": []
     },
@@ -2543,7 +2544,7 @@
       "title_fr": "Profil IA du site web",
       "route": "/settings/website/ai-profile",
       "area": "settings",
-      "module_key": "MOD-29",
+      "module_key": "MOD-80",
       "purpose": "What ChatGPT, Gemini, Claude and other AI assistants read about the company: the summary, other names, offices, services, sectors, areas served, credentials, leadership, what the company does not do, and contact. Published at /llms.txt and in the website's search data; an empty summary publishes nothing.",
       "actions": [
         "get_site_ai_profile",
@@ -2556,8 +2557,8 @@
       "title_fr": "Photographies du site web",
       "route": "/settings/website/photographs",
       "area": "settings",
-      "module_key": "MOD-29",
-      "purpose": "The pictures in the bands of the public pages, one slot at a time: the homepage steps, the About page, For Partners, Trust and Compliance, and each service family. Upload, replace, describe for screen readers, or remove.",
+      "module_key": "MOD-80",
+      "purpose": "The pictures in the bands of the public pages: the home page steps, the About page, For Partners, and Trust and Compliance. Upload, replace, describe for screen readers, or remove.",
       "actions": []
     },
     {
@@ -2566,7 +2567,7 @@
       "title_fr": "Documents de confiance",
       "route": "/settings/website/documents",
       "area": "settings",
-      "module_key": "MOD-29",
+      "module_key": "MOD-80",
       "purpose": "The policies on the public website (Quality, Health Safety and Environment, ESG, Code of Conduct, Anti-Corruption) and the privacy policy: edit the draft, publish it as a page and a PDF, withdraw it, and draft the privacy policy from your companies.",
       "actions": []
     },

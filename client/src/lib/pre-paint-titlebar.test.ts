@@ -50,6 +50,7 @@ const script = loadPrePaintScript();
 
 function runPrePaint(env: {
   theme?: string | null;
+  company?: string | null;
   titlebarDark?: string | null;
   titlebarLight?: string | null;
   osIsDark?: boolean;
@@ -62,6 +63,7 @@ function runPrePaint(env: {
 
   const store: Record<string, string> = {};
   if (env.theme != null) store["praxis.theme"] = env.theme;
+  if (env.company != null) store["praxis.theme.company"] = env.company;
   if (env.titlebarDark != null)
     store["praxis.titlebar.dark"] = env.titlebarDark;
   if (env.titlebarLight != null)
@@ -134,6 +136,18 @@ describe("pre-paint titlebar script (index.html <head>)", () => {
 
     runPrePaint({ theme: null, osIsDark: false });
     expect(document.documentElement.classList.contains("dark")).toBe(false);
+  });
+
+  // D6: the company's Theme Mode is the default for someone with no choice.
+  it("uses the company's theme when the person has not chosen, and their own when they have", () => {
+    runPrePaint({ company: "dark", osIsDark: false });
+    expect(document.documentElement.classList.contains("dark")).toBe(true);
+    document.documentElement.className = "";
+    runPrePaint({ company: "dark", theme: "light", osIsDark: true });
+    expect(document.documentElement.classList.contains("dark")).toBe(false);
+    document.documentElement.className = "";
+    runPrePaint({ company: "light", theme: "system", osIsDark: true });
+    expect(document.documentElement.classList.contains("dark")).toBe(true);
   });
 
   it("restores the cached --titlebar-bg for a returning user (dark)", () => {

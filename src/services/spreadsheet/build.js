@@ -388,8 +388,8 @@ function addReferenceSheet(wb, context, colors, blocks, lang) {
   });
   ws.state = "visible";
   ws.getCell("A1").value = pickLang(
-    "Référence — les valeurs acceptées par ce tenant. Copiez-les dans la feuille de données.",
-    "Reference — the values this tenant accepts. Copy them into the data sheet.",
+    "Référence : les valeurs acceptées par ce tenant. Copiez-les dans la feuille de données.",
+    "Reference: the values this tenant accepts. Copy them into the data sheet.",
     lang,
   );
   ws.getCell("A1").font = { bold: true, size: 12, color: { argb: colors.primary } };

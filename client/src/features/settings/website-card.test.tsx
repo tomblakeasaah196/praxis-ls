@@ -85,7 +85,7 @@ import { HubTabs } from "@/components/tabbed-hub";
 import { SettingsHub } from "./settings-hub";
 
 /** MOD-70 opens the hub's other tabs; MOD-29 is the one this tab needs. */
-const ADMIN = ["MOD-70", "MOD-29"];
+const ADMIN = ["MOD-70", "MOD-80"];
 
 function shell(modules: string[]): ShellContextValue {
   const access: NavAccess = {
@@ -134,13 +134,12 @@ describe("the Website Pages tab", () => {
     expect(await screen.findByRole("tab", { name: "Website Pages" })).toBeInTheDocument();
   });
 
-  it("is not offered when the package is off", async () => {
+  it("is still offered when the package is off (WS-03: the page says the site is off)", async () => {
     metaAnswer = { website_enabled: false };
     mount(<SettingsHub />, shell(ADMIN));
     await waitFor(() =>
-      expect(tab("Website Pages")).toBeNull(),
+      expect(tab("Website Pages")).toBeInTheDocument(),
     );
-    // The rest of the strip is untouched: this filters one tab.
     expect(tab("Login Screen")).toBeInTheDocument();
   });
 
@@ -157,7 +156,7 @@ describe("the Website Pages tab", () => {
 
   it("stays hidden from a user without the module, whatever the package says", async () => {
     // The package answer must not become a way around the grant. MOD-70 alone
-    // opens the hub; MOD-29 is what opens this screen.
+    // opens the hub; MOD-80 is what opens this screen.
     mount(<SettingsHub />, shell(["MOD-70"]));
     await waitFor(() =>
       expect(tab("Website Pages")).toBeNull(),

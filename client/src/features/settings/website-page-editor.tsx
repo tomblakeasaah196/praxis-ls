@@ -323,7 +323,7 @@ function IdentityCard({
   // Every write on this screen (the page, a block, its order) is `edit` on
   // MOD-29 (site_content.routes.js). A reader sees the content, not the
   // controls that change it.
-  const can = useCan("MOD-29");
+  const can = useCan("MOD-80");
   const [form, setForm] = React.useState({
     key: page.key,
     title_fr: page.title_fr ?? "",
@@ -508,7 +508,7 @@ function BlocksCard({
   metrics: { key: string; unit: string | null }[];
   onChanged: () => void;
 }) {
-  const can = useCan("MOD-29");
+  const can = useCan("MOD-80");
   const [busy, setBusy] = React.useState(false);
   const [err, setErr] = React.useState<string | null>(null);
   const [deleting, setDeleting] = React.useState<api.SiteBlock | null>(null);
@@ -634,7 +634,7 @@ function BlockCard({
   onChanged: () => void;
 }) {
   const editable = isEditable(block.type);
-  const can = useCan("MOD-29");
+  const can = useCan("MOD-80");
   const [visible, setVisible] = React.useState(block.is_visible);
   const [err, setErr] = React.useState<string | null>(null);
   /**
@@ -795,7 +795,7 @@ function ItemFrame({
   badge?: React.ReactNode;
   children: React.ReactNode;
 }) {
-  const can = useCan("MOD-29");
+  const can = useCan("MOD-80");
   return (
     <div className="rounded-lg border bg-muted/30 p-3">
       <div className="mb-2 flex items-center justify-between">
@@ -848,7 +848,7 @@ function SaveRow({
   error: string | null;
   onSave: () => void;
 }) {
-  const can = useCan("MOD-29");
+  const can = useCan("MOD-80");
   if (!can("edit")) return null;
   return (
     <>
@@ -881,7 +881,7 @@ function CounterItems({
   metrics: { key: string; unit: string | null }[];
   onSaved: () => void;
 }) {
-  const can = useCan("MOD-29");
+  const can = useCan("MOD-80");
   type Item = {
     label: api.Bilingual;
     sublabel: api.Bilingual;
@@ -1093,7 +1093,7 @@ function ChipItems({
   block: api.SiteBlock;
   onSaved: () => void;
 }) {
-  const can = useCan("MOD-29");
+  const can = useCan("MOD-80");
   type Item = { label: api.Bilingual; value: api.Bilingual };
 
   const [items, setItems] = useItems<Item>(block, (raw) => {
@@ -1351,7 +1351,7 @@ function FeatureItems({
   block: api.SiteBlock;
   onSaved: () => void;
 }) {
-  const can = useCan("MOD-29");
+  const can = useCan("MOD-80");
   type Item = { title: api.Bilingual; text: api.Bilingual };
   const c = (block.content ?? {}) as Partial<api.FeatureListContent>;
   const [heading, setHeading] = React.useState<api.Bilingual>({ fr: c.title?.fr ?? "", en: c.title?.en ?? "" });

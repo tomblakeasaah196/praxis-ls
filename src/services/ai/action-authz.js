@@ -48,6 +48,7 @@ const identityCache = require("../../shared/cache/identity-cache");
 const { AppError } = require("../../utils/errors");
 const { logger } = require("../../config/logger");
 const metrics = require("../../shared/observability/metrics");
+const featureModules = require("../../shared/http/feature-modules");
 
 /**
  * Action verb -> permission column. Must stay in step with middleware/rbac.js;
@@ -96,6 +97,9 @@ function parseRequirement(required) {
   return { moduleKey, action: action.toLowerCase(), column };
 }
 
+/** Why a module switched off for the company refuses: the person's words, as the route gate says it. */
+const SWITCHED_OFF = "switched off for the company";
+
 function deny(actionKey, reason, required) {
   metrics.inc("praxis_ai_action_denials_total", { action: actionKey }, 1,
     "AI actions refused for want of a permission.");
@@ -104,6 +108,9 @@ function deny(actionKey, reason, required) {
   // The person reads this (a refused Confirm, or the model passing it on), so
   // it says what happened in their words. The action key and the module code
   // are for the log line above, not for them (Praxis AI audit A28).
+  if (reason === SWITCHED_OFF) {
+    return new AppError("AI_ACTION_FORBIDDEN", "This is switched off for your company.", 403);
+  }
   return new AppError(
     "AI_ACTION_FORBIDDEN",
     "Your role does not allow this. Ask your administrator if you need it.",
@@ -150,8 +157,19 @@ function deny(actionKey, reason, required) {
  * counting: `assertAllowed` does that for a refusal that is acted on, and
  * `allows` asks without one (a proposal checked before it is offered).
  */
-async function refusal(client, user, def) {
+async function refusal(client, user, def, off) {
   if (!user) return { reason: "not authenticated" };
+
+  // A module switched off for the company (decision D3) refuses everyone, the
+  // CEO included, as `requireFeature` does on its routes. The assistant calls
+  // services directly, so the route's gate never sees these calls.
+  const target = parseRequirement(def && def.required_permission);
+  if (target) {
+    const offKeys = off || (await featureModules.offModuleKeys(client));
+    if (offKeys.includes(String(target.moduleKey).toUpperCase())) {
+      return { reason: SWITCHED_OFF, required: def.required_permission };
+    }
+  }
 
   // CEO bypass, matching rbac.js. PRD §3: the CEO sees everything by design.
   if (user.is_ceo) return null;
@@ -182,9 +200,9 @@ async function refusal(client, user, def) {
   return null;
 }
 
-async function assertAllowed(client, user, def) {
+async function assertAllowed(client, user, def, off) {
   const actionKey = (def && def.action_key) || "unknown";
-  const no = await refusal(client, user, def);
+  const no = await refusal(client, user, def, off);
   if (no) throw deny(actionKey, no.reason, no.required);
   return true;
 }
@@ -207,12 +225,12 @@ async function allows(client, user, def) {
  */
 async function filterAllowed(client, user, defs) {
   if (!Array.isArray(defs)) return [];
-  if (user && user.is_ceo) return defs;
+  const off = await featureModules.offModuleKeys(client);
+  if (user && user.is_ceo) return withoutOff(defs, off);
   const out = [];
   for (const def of defs) {
     try {
-       
-      await assertAllowed(client, user, def);
+      await assertAllowed(client, user, def, off);
       out.push(def);
     } catch (err) {
       /*
@@ -232,4 +250,13 @@ async function filterAllowed(client, user, defs) {
   return out;
 }
 
-module.exports = { assertAllowed, allows, filterAllowed, parseRequirement, COLUMN, SIGNED_IN };
+/** `defs` less those of a module switched off for the company. */
+function withoutOff(defs, off) {
+  if (!off || !off.length) return defs;
+  return defs.filter((def) => {
+    const req = parseRequirement(def && def.required_permission);
+    return !req || !off.includes(String(req.moduleKey).toUpperCase());
+  });
+}
+
+module.exports = { assertAllowed, allows, filterAllowed, withoutOff, parseRequirement, COLUMN, SIGNED_IN };

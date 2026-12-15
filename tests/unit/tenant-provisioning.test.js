@@ -467,7 +467,9 @@ describe("tenant provisioning (TC-C9)", () => {
     it("seeds the display name without clobbering a tenant's own edit", async () => {
       await svc.provisionTenant({ slug: "acme", name: "Acme Ltd" });
       const seeds = sqlMatching(/INSERT INTO (live|sandbox)\.setting/);
-      expect(seeds).toHaveLength(2);
+      // Live only: Appearance is one look for TEST and LIVE (D2, 15/12/2026).
+      expect(seeds).toHaveLength(1);
+      expect(seeds[0].text).toMatch(/INSERT INTO live\.setting/);
       for (const s of seeds) {
         expect(s.text).toMatch(/ON CONFLICT \(section, key\) DO NOTHING/);
         expect(s.params[0]).toBe("Acme Ltd");

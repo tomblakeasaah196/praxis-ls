@@ -1,194 +1,363 @@
 /**
- * Settings — document numbering schemes, per module.
+ * Settings: document numbering, per document type.
  *
  * Split out of `features/settings/config-pages.tsx` in Phase 4 (audit F7). The
- * live preview matters more than it looks: a numbering scheme is effectively
+ * preview matters more than it looks: a numbering scheme is effectively
  * immutable once documents exist under it, so seeing the result before saving
  * is the only cheap moment to catch a mistake.
+ *
+ * Settings & Admin audit, 15/12/2026 (decisions D4 and D5):
+ *   - Each company's Document Prefix leads its numbers (SLAS-INV-2026-0042),
+ *     so this screen sets Code, Padding, Reset and Separator and has no
+ *     Prefix field. It used to show the generic "DOC" and save it over every
+ *     company's prefix (DN-02).
+ *   - What is typed is sent, "" included: an empty Code or Separator leaves
+ *     the part out. Dropping it made the server fall back to its token, and a
+ *     padding-only save printed INV-INV-2026-00044 (DN-01).
+ *   - Each company's NEXT number is shown, computed from the server's own
+ *     counters with the shared formatter (DN-09), and a Super Admin may set a
+ *     starting number while a series has issued nothing this year (D5).
+ *   - A change to a series that has issued numbers is confirmed with what
+ *     changes (DN-08). View-only roles see the scheme, not inputs (DN-13).
  */
 
 import { pageShell } from "@/lib/layout";
-import { tr } from "@/lib/i18n";
+import { tr, tv } from "@/lib/i18n";
 import * as React from "react";
+import { numbering } from "@praxis/shared";
 import { errMsg } from "@/lib/use-resource";
-import { tenant } from "@/lib/api-client";
+import { ApiError, tenant } from "@/lib/api-client";
+import { useCan } from "@/lib/route-access";
 import { ErrorState } from "@/components/ui/states";
 import { PageSkeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
+import { Pill } from "@/components/ui/pill";
 import { PageHeader } from "@/components/data-list";
 import { HubCrumb, HubTabs } from "@/components/tabbed-hub";
 import { Input } from "@/components/ui/input";
 import { Field, Select } from "@/components/ui/modal";
+import { useConfirm } from "@/components/ui/use-confirm";
+import { usePrompt } from "@/components/ui/use-prompt";
 
-const RESET_OPTIONS = ["yearly", "never"];
+type Reset = "yearly" | "never";
 
-type Scheme = {
-  prefix?: string;
+const RESET_LABEL: Record<Reset, string> = {
+  yearly: "Every Year",
+  never: "Never",
+};
+
+export type Scheme = {
   code?: string;
   padding?: number;
-  reset?: string;
+  reset?: Reset;
   separator?: string;
 };
 
-function previewOf(s: Scheme): string {
-  const sep = s.separator ?? "-";
-  const year = new Date().getUTCFullYear();
-  const seq = String(1).padStart(Math.max(1, Number(s.padding) || 4), "0");
-  const parts = [
-    s.prefix,
-    s.code,
-    s.reset === "never" ? null : year,
-    seq,
-  ].filter((p) => p !== null && p !== undefined && p !== "");
-  return parts.join(sep);
+export type NumberingEntity = {
+  entity_id: string;
+  code: string;
+  name: string;
+  prefix: string;
+  calendar_year: number;
+  next: Record<Reset, number>;
+  next_number: string;
+  start_seq: number | null;
+  issued_this_period: boolean;
+  issued_ever: boolean;
+};
+
+export type NumberingRead = {
+  module_key: string;
+  scheme: Scheme;
+  default_code: string;
+  is_default: boolean;
+  preview: string;
+  entities: NumberingEntity[];
+};
+
+/** The number this company's next document takes under scheme `s`. */
+function nextNumberFor(e: NumberingEntity, s: Scheme): string {
+  const reset: Reset = s.reset === "never" ? "never" : "yearly";
+  return numbering.formatNumber(
+    { ...s, prefix: e.prefix },
+    { year: reset === "never" ? 0 : e.calendar_year, seq: e.next[reset] },
+  );
 }
 
-function NumberingEditor({
+type FieldErrors = Partial<Record<keyof Scheme | "_", string>>;
+
+export function NumberingEditor({
   moduleKey,
   label,
+  labelOf = (k) => k,
 }: {
   moduleKey: string;
   label: string;
+  /** Names another document type in a "code in use" refusal. */
+  labelOf?: (moduleKey: string) => string;
 }) {
-  const [scheme, setScheme] = React.useState<Scheme | null>(null);
-  const [isDefault, setIsDefault] = React.useState(true);
+  const can = useCan("MOD-70");
+  const mayEdit = can("edit");
+  const [confirm, confirmDialog] = useConfirm();
+  const [prompt, promptDialog] = usePrompt();
+  const [data, setData] = React.useState<NumberingRead | null>(null);
+  const [draft, setDraft] = React.useState<Scheme | null>(null);
   const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = React.useState<FieldErrors>({});
   const [busy, setBusy] = React.useState(false);
   const [saved, setSaved] = React.useState(false);
+
+  const path = `/numbering-schemes/${encodeURIComponent(moduleKey)}`;
+
+  function adopt(d: NumberingRead) {
+    setData(d);
+    setDraft({ ...d.scheme });
+  }
 
   React.useEffect(() => {
     let live = true;
     setLoading(true);
     setError(null);
     setSaved(false);
-    tenant<{ scheme: Scheme; is_default: boolean }>(
-      `/numbering-schemes/${encodeURIComponent(moduleKey)}`,
-    )
-      .then((d) => {
-        if (!live) return;
-        setScheme(d.scheme || {});
-        setIsDefault(d.is_default !== false);
-      })
+    setFieldErrors({});
+    tenant<NumberingRead>(path)
+      .then((d) => live && adopt(d))
       .catch((e) => live && setError(errMsg(e)))
       .finally(() => live && setLoading(false));
     return () => {
       live = false;
     };
-  }, [moduleKey]);
+  }, [path]);
 
   function patch(p: Partial<Scheme>) {
-    setScheme((s) => ({ ...(s || {}), ...p }));
+    setDraft((s) => ({ ...(s || {}), ...p }));
     setSaved(false);
+    setFieldErrors((f) => {
+      const next = { ...f };
+      for (const k of Object.keys(p)) delete next[k as keyof Scheme];
+      return next;
+    });
+  }
+
+  function showFailure(e: unknown) {
+    if (e instanceof ApiError && e.code === "CODE_IN_USE") {
+      const other = (e.details as { module_key?: string } | undefined)?.module_key;
+      setFieldErrors({ code: other ? tv("Already used by {{name}}.", { name: labelOf(other) }) : e.message });
+      return;
+    }
+    if (e instanceof ApiError && e.fields) {
+      const f: FieldErrors = {};
+      for (const [k, v] of Object.entries(e.fields)) {
+        const msg = Array.isArray(v) ? v[0] : String(v);
+        const key = (["code", "padding", "reset", "separator"].includes(k) ? k : "_") as keyof FieldErrors;
+        if (msg) f[key] = msg;
+      }
+      setFieldErrors(f);
+      if (f._ || !Object.keys(f).length) setError(errMsg(e));
+      return;
+    }
+    setError(errMsg(e));
   }
 
   async function save() {
-    if (!scheme) return;
-    setBusy(true);
+    if (!draft || !data) return;
     setError(null);
+    setFieldErrors({});
+    const scheme = {
+      // What is typed is what is meant: "" leaves the part out (DN-01).
+      code: (draft.code ?? "").trim(),
+      padding: Number(draft.padding),
+      reset: draft.reset === "never" ? "never" : "yearly",
+      separator: draft.separator ?? "",
+    } satisfies Scheme;
+
+    const changed = data.entities
+      .filter((e) => e.issued_ever)
+      .map((e) => ({ e, before: nextNumberFor(e, data.scheme), after: nextNumberFor(e, scheme) }))
+      .filter((c) => c.before !== c.after);
+    if (changed.length) {
+      const resetChanged = (data.scheme.reset ?? "yearly") !== scheme.reset;
+      const ok = await confirm({
+        title: tv("Change how {{name}} numbers read?", { name: label }),
+        body: (
+          <div className="space-y-2">
+            <p>{tr("Numbers already issued keep theirs. The next ones change:")}</p>
+            <ul className="space-y-1">
+              {changed.map((c) => (
+                <li key={c.e.entity_id} className="font-mono text-sm">
+                  {c.before} → {c.after}
+                </li>
+              ))}
+            </ul>
+            {resetChanged && (
+              <p>{tr("The new reset uses its own counter, so it starts again from 1.")}</p>
+            )}
+          </div>
+        ),
+        confirmLabel: tr("Change Numbering"),
+        cancelLabel: tr("Keep As Is"),
+      });
+      if (!ok) return;
+    }
+
+    setBusy(true);
     try {
-      const body = {
-        scheme: {
-          prefix: scheme.prefix || undefined,
-          code: scheme.code || undefined,
-          padding: scheme.padding ? Number(scheme.padding) : undefined,
-          reset: scheme.reset || undefined,
-          separator: scheme.separator || undefined,
-        },
-      };
-      const d = await tenant<{ scheme: Scheme; is_default: boolean }>(
-        `/numbering-schemes/${encodeURIComponent(moduleKey)}`,
-        { method: "PUT", body },
-      );
-      setScheme(d.scheme || scheme);
-      setIsDefault(d.is_default !== false);
+      const d = await tenant<NumberingRead>(path, { method: "PUT", body: { scheme } });
+      adopt(d);
       setSaved(true);
     } catch (e) {
-      setError(errMsg(e));
+      showFailure(e);
     } finally {
       setBusy(false);
     }
   }
 
+  async function setStart(e: NumberingEntity) {
+    if (!data) return;
+    const reset: Reset = data.scheme.reset === "never" ? "never" : "yearly";
+    const value = await prompt({
+      title: tv("Where should {{company}} {{name}} numbers start?", { company: e.code, name: label }),
+      label: tr("Starting Number"),
+      type: "number",
+      defaultValue: String(e.start_seq ?? e.next[reset]),
+      validate: (v) => {
+        const n = Number(v);
+        return Number.isInteger(n) && n >= 1 && n <= numbering.START_MAX
+          ? null
+          : tr("Enter a whole number from 1.");
+      },
+      confirmLabel: tr("Continue"),
+    });
+    if (value === null) return;
+    const start = Number(value);
+    const first = numbering.formatNumber(
+      { ...data.scheme, prefix: e.prefix },
+      { year: reset === "never" ? 0 : e.calendar_year, seq: start },
+    );
+    const ok = await confirm({
+      title: tv("Start at {{number}}?", { number: first }),
+      body: tr(
+        "The next document takes this number. It can be changed until that document is issued, then it is fixed for the year. The change is written to the audit log.",
+      ),
+      confirmLabel: tr("Set Starting Number"),
+    });
+    if (!ok) return;
+    setError(null);
+    try {
+      adopt(await tenant<NumberingRead>(`${path}/start`, { method: "PUT", body: { entity_id: e.entity_id, start } }));
+    } catch (err) {
+      setError(errMsg(err));
+    }
+  }
+
   if (loading) return <PageSkeleton rows={5} cols={3} />;
-  if (error && !scheme) return <ErrorState message={error} />;
-  if (!scheme) return null;
+  if (error && !data) return <ErrorState message={error} />;
+  if (!data || !draft) return null;
+
+  const reset: Reset = draft.reset === "never" ? "never" : "yearly";
 
   return (
     <div className="rounded-lg border bg-muted/30 p-4">
-      <div className="mb-3 flex items-center justify-between">
-        <div>
-          <span className="text-sm font-medium">{label}</span>
-          <span className="ml-2 text-xs text-muted-foreground">
-            {moduleKey}
-          </span>
-          {isDefault && (
-            <span className="ml-2 rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground">
-              default
-            </span>
-          )}
-        </div>
-        <code className="rounded bg-background px-2 py-1 text-xs">
-          {previewOf(scheme)}
-        </code>
+      <div className="mb-3 flex items-center gap-2">
+        <span className="text-sm font-medium">{label}</span>
+        {data.is_default && <Pill tone="mute">{tr("Default")}</Pill>}
       </div>
-      <div className="grid gap-4 sm:grid-cols-5">
-        <Field label="Prefix">
+      <div className="grid gap-4 sm:grid-cols-4">
+        <Field
+          label={tr("Code")}
+          about={tr("Printed after the company's Document Prefix. Leave it empty to leave it out.")}
+          error={fieldErrors.code}
+        >
           <Input
-            value={scheme.prefix ?? ""}
-            onChange={(e) => patch({ prefix: e.target.value })}
-            placeholder="INV"
-          />
-        </Field>
-        <Field label={tr("Code")} hint="Segment after prefix">
-          <Input
-            value={scheme.code ?? ""}
+            value={draft.code ?? ""}
             onChange={(e) => patch({ code: e.target.value })}
-            placeholder="51"
+            placeholder={data.default_code}
+            maxLength={numbering.CODE_MAX}
+            readOnly={!mayEdit}
           />
         </Field>
-        <Field label="Padding">
+        <Field label={tr("Padding")} about={tr("How many digits the counter shows")} error={fieldErrors.padding}>
           <Input
             type="number"
-            min="1"
-            max="10"
+            min={numbering.PADDING_MIN}
+            max={numbering.PADDING_MAX}
             className="num text-right"
-            value={scheme.padding ?? 4}
+            value={draft.padding ?? 4}
             onChange={(e) => patch({ padding: Number(e.target.value) })}
+            readOnly={!mayEdit}
           />
         </Field>
-        <Field label={tr("Reset")}>
+        <Field label={tr("Reset")} error={fieldErrors.reset}>
           <Select
-            value={scheme.reset ?? "yearly"}
-            onChange={(e) => patch({ reset: e.target.value })}
+            value={reset}
+            onChange={(e) => patch({ reset: e.target.value as Reset })}
+            disabled={!mayEdit}
           >
-            {RESET_OPTIONS.map((o) => (
+            {numbering.RESETS.map((o) => (
               <option key={o} value={o}>
-                {o}
+                {tr(RESET_LABEL[o])}
               </option>
             ))}
           </Select>
         </Field>
-        <Field label="Separator">
+        <Field label={tr("Separator")} error={fieldErrors.separator}>
           <Input
-            maxLength={3}
-            value={scheme.separator ?? "-"}
+            maxLength={numbering.SEPARATOR_MAX}
+            value={draft.separator ?? ""}
             onChange={(e) => patch({ separator: e.target.value })}
             placeholder="-"
+            readOnly={!mayEdit}
           />
         </Field>
       </div>
+
+      <div className="mt-4 overflow-x-auto rounded-md border bg-background">
+        <table className="w-full text-sm">
+          <thead className="bg-muted/50">
+            <tr>
+              <th className="px-3 py-2 text-left font-medium">{tr("Company")}</th>
+              <th className="px-3 py-2 text-left font-medium">{tr("Next Number")}</th>
+              <th className="px-3 py-2 text-right font-medium">{tr("Starting Number")}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {data.entities.map((e) => (
+              <tr key={e.entity_id} className="border-t">
+                <td className="px-3 py-2">{e.name}</td>
+                <td className="px-3 py-2 font-mono" data-testid={`next-${e.code}`}>
+                  {nextNumberFor(e, draft)}
+                </td>
+                <td className="px-3 py-2 text-right">
+                  {mayEdit && !e.issued_this_period && reset === (data.scheme.reset ?? "yearly") ? (
+                    <Button size="sm" variant="ghost" onClick={() => setStart(e)}>
+                      {e.start_seq ? tv("Starts at {{n}}", { n: e.start_seq }) : tr("Set Starting Number")}
+                    </Button>
+                  ) : (
+                    <span className="num">{e.start_seq ?? ""}</span>
+                  )}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
       {error && (
         <div className="mt-3">
           <ErrorState message={error} />
         </div>
       )}
-      <div className="mt-3 flex items-center justify-end gap-3">
-        {saved && <span className="text-xs text-ok">Saved.</span>}
-        <Button size="sm" onClick={save} loading={busy}>
-          {tr("Save Scheme")}
-        </Button>
-      </div>
+      {mayEdit && (
+        <div className="mt-3 flex items-center justify-end gap-3">
+          {saved && <span className="text-xs text-ok">{tr("Saved.")}</span>}
+          <Button size="sm" onClick={save} loading={busy}>
+            {tr("Save Scheme")}
+          </Button>
+        </div>
+      )}
+      {confirmDialog}
+      {promptDialog}
     </div>
   );
 }
@@ -203,6 +372,7 @@ function NumberingEditor({
 // SET-12 (Configure review 10/12/2026): every key passed to numbering.allocate()
 // is listed, Costing first. tests/unit/numbering-page-lists-every-issuer.test.js
 // fails when a service starts numbering under a key that is not here.
+// The operation file is not listed: its reference is random (DN-10).
 const DOC_NUMBER_MODULES: {
   group: string;
   items: { key: string; label: string }[];
@@ -222,7 +392,6 @@ const DOC_NUMBER_MODULES: {
       { key: "MOD-33", label: "Goods Received Note" },
       { key: "MOD-30", label: "Transit Order" },
       { key: "MOD-32", label: "Delivery Note" },
-      { key: "MOD-29", label: "Operations File" },
       { key: "MOD-49", label: "Cash Request / Régie Advance" },
       { key: "MOD-09", label: "Bank Reconciliation and Cash Count" },
       { key: "MOD-20-INTAKE", label: "Quote Request" },
@@ -236,14 +405,14 @@ const DOC_NUMBER_MODULES: {
     ],
   },
   {
-    group: "Master codes",
+    group: "Client and Supplier Codes",
     items: [
       { key: "MOD-04", label: "Supplier Code" },
       { key: "MOD-03", label: "Client Code" },
     ],
   },
   {
-    group: "Master documents",
+    group: "Company and Party Documents",
     items: [
       { key: "MOD-01-DOC", label: "Corporate Entity Document" },
       { key: "MOD-04-DOC", label: "Supplier KYC Document" },
@@ -266,7 +435,7 @@ export function NumberingPage() {
       <PageHeader
         eyebrow={<HubCrumb area="Settings" to="/settings" />}
         title="Document Numbering"
-        description="Per-document numbering schemes: prefix, padding, reset cadence and separator."
+        description="How each document type is numbered: the company's Document Prefix, then the code, the year and the counter."
       />
       {/* The Settings tab strip on a phone, where the ribbon has none. */}
       <HubTabs />
@@ -282,10 +451,10 @@ export function NumberingPage() {
                 (an <optgroup> would nest them and lose it in dark mode). */}
             {DOC_NUMBER_MODULES.map((g) => (
               <React.Fragment key={g.group}>
-                <option disabled>{g.group}</option>
+                <option disabled>{tr(g.group)}</option>
                 {g.items.map((it) => (
                   <option key={it.key} value={it.key}>
-                    {it.label}
+                    {tr(it.label)}
                   </option>
                 ))}
               </React.Fragment>
@@ -295,7 +464,8 @@ export function NumberingPage() {
         <NumberingEditor
           key={selected}
           moduleKey={selected}
-          label={DOC_MODULE_LABEL[selected] || selected}
+          label={tr(DOC_MODULE_LABEL[selected] || selected)}
+          labelOf={(k) => tr(DOC_MODULE_LABEL[k] || k)}
         />
       </div>
     </section>

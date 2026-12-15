@@ -789,7 +789,7 @@ export type CapTable = {
  * the dossier hides or disables controls that would otherwise predictably 403.
  * The routes are still the authority — this only shapes the UI.
  *
- * `public_story` is MOD-01 `edit` OR MOD-29 `edit` (Decision Q10): the entity
+ * `public_story` is MOD-01 `edit` OR MOD-80 `edit` (Decision Q10): the entity
  * editor owns the whole dossier including the Story tab, and the website editor
  * keeps writing the Story on its own.
  */

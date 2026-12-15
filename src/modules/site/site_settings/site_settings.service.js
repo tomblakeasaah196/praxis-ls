@@ -349,7 +349,7 @@ async function updateCareers(client, { patch, actor = {} }) {
 
 /**
  * Languages offered and the optional sections. Read and written from the
- * WEBSITE permission (MOD-29), like every other control on the public site.
+ * WEBSITE permission (MOD-80), like every other control on the public site.
  *
  * The language check runs on the way IN to French-off, not on the way out:
  * turning French off is always allowed, because the public reads stop serving
@@ -622,7 +622,7 @@ async function updateEntityStory(client, { entityId, patch, actor = {} }) {
  * The service catalogue the Story tab's focus picker offers (Decision Q8):
  * every ACTIVE service type with its transport mode derived by the SAME
  * function the public payload derives it from. Authenticated and
- * permission-gated at the route (MOD-01 or MOD-29 view — the same callers who
+ * permission-gated at the route (MOD-01 or MOD-80 view — the same callers who
  * may read a story may read the list it classifies against); nothing here is
  * stranger-facing.
  */

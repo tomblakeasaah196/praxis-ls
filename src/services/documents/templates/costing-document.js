@@ -49,7 +49,7 @@ function lineName(l, lang) {
   // for the name in the sheet's language.
   const fromDictionary = i && (!saved || saved === i.en || saved === i.fr);
   const name = fromDictionary ? (lang === "fr" ? i.fr || i.en : i.en || i.fr) || saved : saved;
-  return [l.container_type ? `${name} — ${l.container_type}` : name, l.item_code || ""];
+  return [l.container_type ? `${name}, ${l.container_type}` : name, l.item_code || ""];
 }
 
 /**

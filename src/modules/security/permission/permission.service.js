@@ -19,6 +19,7 @@
 const repo = require("./permission.repo");
 const crypto = require("crypto");
 const catalogueRepo = require("../../catalogue/catalogue.repo");
+const featureModules = require("../../../shared/http/feature-modules");
 const { AppError } = require("../../../utils/errors");
 
 /**
@@ -30,7 +31,7 @@ const { AppError } = require("../../../utils/errors");
  * do by clicking it and getting a 403. A ribbon whose tabs differ per role
  * cannot be built on that.
  *
- * SHAPE. `{ modules, actions, groups, byGroup, isCeo, version }`:
+ * SHAPE. `{ modules, actions, groups, byGroup, isCeo, version, off }`:
  *   modules  the MOD-xx keys this caller can read
  *   actions  MOD-xx -> what this caller may do on it beyond reading
  *            (`create`, `edit`, `delete`, `approve`, `export`, `validate`,
@@ -44,6 +45,8 @@ const { AppError } = require("../../../utils/errors");
  *   isCeo    the CEO bypass rbac.js already applies, surfaced so the shell
  *            agrees with the enforcement path instead of showing a CEO an empty
  *            ribbon
+ *   off      modules switched off for the company (shared/http/feature-modules.js),
+ *            already left out of everything above, the CEO's answer included
  *   version  a short digest of the resolved set
  *
  * WHY `byGroup` AND NOT JUST `groups`. `groups` says which tabs exist; it does
@@ -100,13 +103,19 @@ async function navAccess(client, user) {
     if (OPEN_TO_EVERYONE.includes(key)) visible.add(key);
   }
 
+  // Switched off for the company (decision D3): no role reads it, the CEO's
+  // included, and `off` tells the shell why it is gone, so its address shows a
+  // switched-off page rather than a request for access.
+  const off = await offModules(client);
+  for (const key of off) visible.delete(key);
+
   // The CEO branch mirrors the one above: rbac.js lets the CEO through every
   // action whatever the permission table holds, so reading grant rows would tell
   // a CEO with none that every button on every screen is not theirs.
   const everyAction = Object.keys(repo.WRITE_ACTIONS);
   const actions = user.is_ceo
     ? Object.fromEntries([...visible].sort().map((k) => [k, everyAction]))
-    : await repo.grantedActions(client, user.role_ids || []);
+    : withoutOff(await repo.grantedActions(client, user.role_ids || []), off);
   const groups = [];
   const byGroup = {};
   for (const m of catalogue) {
@@ -157,13 +166,28 @@ async function navAccess(client, user) {
       [...visible]
         .map((key) => `${verbOf.get(key) ?? ""}:${key}`)
         .sort()
-        .join(",") + (held ? `|${held}` : ""),
+        .join(",") + (held ? `|${held}` : "") + (off.length ? `|off:${off.join(",")}` : ""),
     )
     .digest("hex")
     .slice(0, 12);
 
-  return { modules: [...visible].sort(), actions, groups, byGroup, isCeo: Boolean(user.is_ceo), version };
+  return { modules: [...visible].sort(), actions, groups, byGroup, isCeo: Boolean(user.is_ceo), version, off };
 }
+
+/** The company's off modules; none when the switch cannot be read (the routes still refuse). */
+async function offModules(client) {
+  try {
+    return await featureModules.offModuleKeys(client);
+  } catch (err) {
+    // taxonomy: degraded-optional — the shell then offers what `requireFeature`
+    // still refuses, which is the state before D3; the refusal is the control.
+    logger.warn({ err }, "[permissions] company feature switch unreadable: nothing hidden for it");
+    return [];
+  }
+}
+
+const withoutOff = (actions, off) =>
+  off.length ? Object.fromEntries(Object.entries(actions || {}).filter(([k]) => !off.includes(String(k).toUpperCase()))) : actions;
 
 const { makeService } = require("../../../shared/crud/resource");
 const { emitEvent, audit } = require("../../../shared/events/emit");

@@ -1,6 +1,6 @@
 /**
  * Insight articles — `GET/POST/PATCH/DELETE /insights`, gated server-side by
- * MOD-29 view/edit (`content/insight/insight.routes.js`).
+ * MOD-80 view/edit (`content/insight/insight.routes.js`).
  *
  * ── WHY THIS FILE DID NOT EXIST UNTIL NOW ──────────────────────────────────
  *

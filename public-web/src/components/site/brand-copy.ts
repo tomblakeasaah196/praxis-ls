@@ -22,7 +22,6 @@ export const en = {
     talkToUs: "Talk to us",
     forPartners: "For partners",
     downloadPdf: "Download PDF",
-    read: "Read",
     phone: "Phone",
     email: "Email",
 } as const;
@@ -35,7 +34,6 @@ export const fr = {
     talkToUs: "Nous parler",
     forPartners: "Partenaires",
     downloadPdf: "Télécharger le PDF",
-    read: "Lire",
     phone: "Téléphone",
     email: "E-mail",
 } as const;

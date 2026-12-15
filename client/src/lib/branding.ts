@@ -13,7 +13,11 @@ export type BrandPill = {
  * optional so the default literal and pre-fetch state stay valid.
  */
 export type Branding = {
+  /** The Display Name, or the workspace slug when none is set (see nameIsSet). */
   name: string | null;
+  /** False when `name` is only the slug fallback, so a form never saves it back
+   *  as the Display Name (audit AP-11). Absent on old cached copies. */
+  nameIsSet?: boolean;
   primary: string | null;
   primaryForeground: string | null;
   logoUrl: string | null;
@@ -83,17 +87,17 @@ export const saveBranding = (patch: Partial<Branding>) =>
 export const uploadImage = (
   dataUrl: string,
   onProgress?: (percent: number) => void,
-) =>
-  onProgress
-    ? tenantWithProgress<{ logoUrl: string }>(
-        "/branding/logo",
-        { dataUrl },
-        onProgress,
-      )
+  /** Which picture this is, so a refusal names it ("Favicon must be…"). */
+  field?: "logo" | "logoAlt" | "favicon",
+) => {
+  const body = field ? { dataUrl, field } : { dataUrl };
+  return onProgress
+    ? tenantWithProgress<{ logoUrl: string }>("/branding/logo", body, onProgress)
     : tenant<{ logoUrl: string }>("/branding/logo", {
         method: "POST",
-        body: { dataUrl },
+        body,
       });
+};
 
 /** Gated(edit). Uploads the homepage hero photograph; returns its /media URL.
  *  The URL is stored by `saveBranding({ siteHeroUrl })`, so the website and the

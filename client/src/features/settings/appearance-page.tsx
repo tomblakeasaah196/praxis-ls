@@ -4,6 +4,17 @@
  * set, logo / alt-logo / favicon, typography, corner radius, and theme mode —
  * every field persists. Saving re-applies branding live via the branding
  * context (primary/foreground re-tint immediately through theme.ts).
+ *
+ * Settings & Admin audit, 15/12/2026:
+ *   - ONE LOOK (D2): read and written in LIVE from either environment, and the
+ *     screen says "Same in Test and Live".
+ *   - Theme Mode is the default for anyone who has not chosen their own (D6).
+ *   - Colours and the radius are checked by `@praxis/shared` before Save, the
+ *     same rules the API applies (AP-02).
+ *   - Save, Discard and the uploads only for a role that holds Settings edit;
+ *     everyone else reads (AP-03).
+ *   - Leaving with unsaved changes asks first, and Discard Changes goes back to
+ *     what is saved (AP-06). A failed read blocks Save (AP-07).
  */
 import { Callout } from "@/components/ui/callout";
 import { pageShell } from "@/lib/layout";
@@ -27,51 +38,88 @@ import {
 import { FontPicker } from "@/components/settings/font-picker";
 import { fontByValue } from "@/lib/fonts";
 import { useFieldHighlight } from "@/lib/use-url-tab";
+import { useCan } from "@/lib/route-access";
+import { useLeaveGuard } from "@/lib/use-leave-guard";
+import { InfoHint } from "@/components/ui/info-hint";
+import { branding as brandingRules } from "@shared";
 
 /**
  * `fallback` is what the app ACTUALLY renders when a token is unset — the values
- * in index.css. The editor used to show `#000000` for any unset token, which was
- * wrong twice over: it misrepresented the live appearance (nothing was black),
- * and because Save posts whatever the inputs hold, one click would persist black
- * as the tenant's brand palette without anyone having chosen it. Showing the real
- * default makes the form honest and makes an accidental Save a no-op.
+ * in index.css. It is shown as the placeholder and in the swatch, never put in
+ * the field, so an untouched field saves as "not set" rather than as a copy of
+ * the default. `label` is a name a person reads, not the CSS token (AP-04).
  */
-const COLORS: { key: keyof Branding; token: string; fallback: string }[] = [
-  { key: "primary", token: "primary", fallback: "#F5821F" },
-  { key: "primaryForeground", token: "primary-fg", fallback: "#FFFFFF" },
-  { key: "secondary", token: "secondary", fallback: "#1C9BD7" },
-  { key: "accent", token: "accent", fallback: "#1C9BD7" },
-  { key: "accentDeep", token: "accent-deep", fallback: "#0C4A7A" },
-  { key: "accentGlow", token: "accent-glow", fallback: "#34AAE2" },
-  { key: "info", token: "info", fallback: "#1884C4" },
-  { key: "success", token: "success", fallback: "#2E9B5B" },
-  { key: "warn", token: "warn", fallback: "#B08018" },
-  { key: "danger", token: "danger", fallback: "#C0392B" },
+const COLORS: {
+  key: keyof Branding;
+  label: string;
+  fallback: string;
+  about?: string;
+}[] = [
+  { key: "primary", label: "Primary", fallback: brandingRules.DEFAULT_PRIMARY },
+  {
+    key: "primaryForeground",
+    label: "Text on Primary",
+    fallback: "#FFFFFF",
+    about: "Leave it empty and the app picks black or white, whichever reads better on your primary.",
+  },
+  { key: "secondary", label: "Secondary", fallback: "#1C9BD7" },
+  { key: "accent", label: "Accent", fallback: "#1C9BD7" },
+  { key: "accentDeep", label: "Accent Deep", fallback: "#0C4A7A" },
+  {
+    key: "accentGlow",
+    label: "Accent Glow",
+    fallback: "#34AAE2",
+    about: "Used in email signatures only. The app itself does not use it.",
+  },
+  { key: "info", label: "Info", fallback: "#1884C4" },
+  { key: "success", label: "Success", fallback: "#2E9B5B" },
+  { key: "warn", label: "Warning", fallback: "#B08018" },
+  { key: "danger", label: "Danger", fallback: "#C0392B" },
 ];
 
-export function AppearancePage() {
-  const { branding, setBranding, ready } = useBranding();
+type Form = {
+  name: string;
+  theme: "dark" | "light";
+  colors: Record<string, string>;
+  logoUrl: string;
+  logoAltUrl: string;
+  faviconUrl: string;
+  fontDisplay: string;
+  fontBody: string;
+  fontMono: string;
+  radius: string;
+};
 
-  const [name, setName] = React.useState(branding.name || "");
-  const [theme, setTheme] = React.useState<"dark" | "light">(
-    branding.theme || "dark",
-  );
-  const [colors, setColors] = React.useState<Record<string, string>>(() => {
-    const seed: Record<string, string> = {};
-    for (const { key } of COLORS)
-      seed[key] = (branding[key] as string | null) || "";
-    return seed;
-  });
-  const [logoUrl, setLogoUrl] = React.useState(branding.logoUrl || "");
-  const [logoAltUrl, setLogoAltUrl] = React.useState(branding.logoAltUrl || "");
+/** The saved look in the form's shape. The name is the tenant's own only:
+ *  the slug fallback is never put in the field to be saved back (AP-11). */
+export function formFrom(b: Branding): Form {
+  const colors: Record<string, string> = {};
+  for (const { key } of COLORS) colors[key] = (b[key] as string | null) || "";
+  return {
+    name: b.nameIsSet === false ? "" : b.name || "",
+    theme: b.theme || "dark",
+    colors,
+    logoUrl: b.logoUrl || "",
+    logoAltUrl: b.logoAltUrl || "",
+    faviconUrl: b.faviconUrl || "",
+    fontDisplay: b.fontDisplay || "",
+    fontBody: b.fontBody || "",
+    fontMono: b.fontMono || "",
+    radius: b.radius || "",
+  };
+}
+
+export function AppearancePage() {
+  const { branding, setBranding, ready, brandingFailed, reload } = useBranding();
+  const canEdit = useCan("MOD-70")("edit");
+  const readOnly = !canEdit;
   useFieldHighlight();
-  const [faviconUrl, setFaviconUrl] = React.useState(branding.faviconUrl || "");
-  const [fontDisplay, setFontDisplay] = React.useState(
-    branding.fontDisplay || "",
-  );
-  const [fontBody, setFontBody] = React.useState(branding.fontBody || "");
-  const [fontMono, setFontMono] = React.useState(branding.fontMono || "");
-  const [radius, setRadius] = React.useState(branding.radius || "");
+
+  const [form, setForm] = React.useState<Form>(() => formFrom(branding));
+  const set = <K extends keyof Form>(k: K, v: Form[K]) =>
+    setForm((f) => ({ ...f, [k]: v }));
+  const setColor = (k: string, v: string) =>
+    setForm((f) => ({ ...f, colors: { ...f.colors, [k]: v } }));
 
   const [busy, setBusy] = React.useState(false);
   const [msg, setMsg] = React.useState<{
@@ -79,107 +127,83 @@ export function AppearancePage() {
     text: string;
   } | null>(null);
 
-  // The form fields are seeded from `branding` at mount. On a hard reload this
+  // The form is seeded from `branding` at mount. On a hard reload this
   // component can mount BEFORE the public GET /branding resolves, so it captures
-  // the defaults ("Praxis LS" + default colours). Re-seed the fields once, when
-  // branding becomes ready, so they reflect the tenant's saved values instead of
-  // staying stuck on defaults. Guarded so a later save/edit is never clobbered.
+  // the defaults. Re-seed once, when branding becomes ready, so the fields hold
+  // the tenant's saved values. Guarded so a later edit is never clobbered.
   const syncedRef = React.useRef(false);
   React.useEffect(() => {
     if (!ready || syncedRef.current) return;
     syncedRef.current = true;
-    setName(branding.name || "");
-    setTheme(branding.theme || "dark");
-    const seed: Record<string, string> = {};
-    for (const { key } of COLORS)
-      seed[key] = (branding[key] as string | null) || "";
-    setColors(seed);
-    setLogoUrl(branding.logoUrl || "");
-    setLogoAltUrl(branding.logoAltUrl || "");
-    setFaviconUrl(branding.faviconUrl || "");
-    setFontDisplay(branding.fontDisplay || "");
-    setFontBody(branding.fontBody || "");
-    setFontMono(branding.fontMono || "");
-    setRadius(branding.radius || "");
+    setForm(formFrom(branding));
   }, [ready, branding]);
 
-  // What is saved right now, in the same shape as the form state. Save is
-  // enabled only when the form differs from it — a muted button says "nothing
-  // to save" without a message, and an accidental tap cannot re-post the same
-  // values. `branding` is replaced by the saved row on success, so a save
-  // re-baselines and the button goes quiet again by itself.
-  const current = JSON.stringify([
-    name,
-    theme,
-    colors,
-    logoUrl,
-    logoAltUrl,
-    faviconUrl,
-    fontDisplay,
-    fontBody,
-    fontMono,
-    radius,
-  ]);
-  const saved = React.useMemo(() => {
-    const seed: Record<string, string> = {};
-    for (const { key } of COLORS)
-      seed[key] = (branding[key] as string | null) || "";
-    return JSON.stringify([
-      branding.name || "",
-      branding.theme || "dark",
-      seed,
-      branding.logoUrl || "",
-      branding.logoAltUrl || "",
-      branding.faviconUrl || "",
-      branding.fontDisplay || "",
-      branding.fontBody || "",
-      branding.fontMono || "",
-      branding.radius || "",
-    ]);
-  }, [branding]);
-  const dirty = ready && current !== saved;
-  // A "Saved" note stops being true the moment the form is edited again.
+  // Save is enabled only when the form differs from what is saved, so an
+  // accidental tap cannot re-post the same values. `branding` is replaced by
+  // the saved row on success, so a save re-baselines by itself.
+  const saved = React.useMemo(() => JSON.stringify(formFrom(branding)), [branding]);
+  const dirty = ready && JSON.stringify(form) !== saved;
   React.useEffect(() => {
     if (dirty) setMsg((m) => (m?.kind === "ok" ? null : m));
   }, [dirty]);
 
-  const setColor = (k: string, v: string) =>
-    setColors((c) => ({ ...c, [k]: v }));
-  const primary = colors.primary || "#0f766e";
+  // Inline errors from the shared rules (AP-02): the API refuses the same.
+  const colorErrors: Record<string, string | null> = {};
+  for (const { key } of COLORS)
+    colorErrors[key] = brandingRules.colourError(form.colors[key]);
+  const radiusError = brandingRules.lengthError(form.radius);
+  const invalid =
+    !!radiusError || Object.values(colorErrors).some((e) => e !== null);
+
+  const leaveEl = useLeaveGuard(dirty && canEdit);
+
+  const primary = form.colors.primary || brandingRules.DEFAULT_PRIMARY;
+  const saveBlocked = brandingFailed || invalid;
 
   async function onSave() {
+    if (saveBlocked) return;
     setBusy(true);
     setMsg(null);
     const patch: Partial<Branding> = {
-      name: name || null,
-      theme,
-      logoUrl: logoUrl || null,
-      logoAltUrl: logoAltUrl || null,
-      faviconUrl: faviconUrl || null,
-      fontDisplay: fontDisplay || null,
-      fontBody: fontBody || null,
-      fontMono: fontMono || null,
-      radius: radius || null,
+      name: form.name.trim() || null,
+      theme: form.theme,
+      logoUrl: form.logoUrl || null,
+      logoAltUrl: form.logoAltUrl || null,
+      faviconUrl: form.faviconUrl || null,
+      fontDisplay: form.fontDisplay || null,
+      fontBody: form.fontBody || null,
+      fontMono: form.fontMono || null,
+      radius: form.radius.trim() || null,
     };
     const colorPatch = patch as Record<string, string | null>;
-    for (const { key } of COLORS) colorPatch[key] = colors[key] || null;
+    for (const { key } of COLORS)
+      colorPatch[key] = form.colors[key].trim() || null;
     try {
-      const saved = await saveBranding(patch);
-      setBranding(saved); // re-tints the app immediately
-      setMsg({ kind: "ok", text: "Saved. Branding is live across the app." });
+      const next = await saveBranding(patch);
+      setBranding(next); // re-tints this session at once
+      setForm(formFrom(next));
+      setMsg({
+        kind: "ok",
+        text: tr("Saved. Other people see it the next time they open the app."),
+      });
     } catch (err) {
       setMsg({
         kind: "err",
         text:
           err instanceof ApiError && err.status === 403
-            ? "You need the Settings edit permission to change branding."
+            ? tr("You need the Settings edit permission to change branding.")
             : err instanceof ApiError
               ? err.message
-              : "Couldn't save. Try again.",
+              : tr("Couldn't save. Try again."),
       });
     } finally {
       setBusy(false);
     }
+  }
+
+  function onDiscard() {
+    setForm(formFrom(branding));
+    setMsg(null);
   }
 
   return (
@@ -190,26 +214,42 @@ export function AppearancePage() {
      * PWA. Below `lg` the preview stacks under the controls.
      */
     <section className={pageShell.wide}>
+      {leaveEl}
       {/* The header IS the save bar: Save sits at the right of the title and
           the whole strip sticks to the top of <main> (the app's scroll
-          container). It used to be a fixed footer, which on a phone sat on
-          top of the colour rows and the bottom nav's own floating button.
-          Negative margins bleed the opaque strip over <main>'s padding so
-          content scrolls cleanly underneath instead of peeking round it. */}
+          container). Negative margins bleed the opaque strip over <main>'s
+          padding so content scrolls cleanly underneath. */}
       <div className="sticky top-0 z-20 -mx-4 -mt-4 bg-background px-4 pt-4 md:-mx-6 md:-mt-6 md:px-6 md:pt-6">
         <PageHeader
           eyebrow={<HubCrumb area="Settings" to="/settings" />}
-          title="Appearance"
-          description="White-label the workspace: identity, colours, logos, type. Changes apply on save."
+          title={tr("Appearance")}
+          description={tr("White-label the workspace: identity, colours, logos, type. Changes apply on save.")}
           action={
-            <Button
-              loading={busy}
-              onClick={onSave}
-              disabled={!dirty || busy}
-              title={dirty ? undefined : tr("No unsaved changes")}
-            >
-              {busy ? tr("Saving…") : tr("Save Changes")}
-            </Button>
+            canEdit && (
+              <div className="flex items-center gap-2">
+                {dirty && (
+                  <Button variant="ghost" onClick={onDiscard} disabled={busy}>
+                    {tr("Discard Changes")}
+                  </Button>
+                )}
+                <Button
+                  loading={busy}
+                  onClick={onSave}
+                  disabled={!dirty || busy || saveBlocked}
+                  title={
+                    brandingFailed
+                      ? tr("The saved look did not load")
+                      : invalid
+                        ? tr("Fix the highlighted fields first")
+                        : dirty
+                          ? undefined
+                          : tr("No unsaved changes")
+                  }
+                >
+                  {busy ? tr("Saving…") : tr("Save Changes")}
+                </Button>
+              </div>
+            )
           }
         />
         {msg && (
@@ -227,27 +267,53 @@ export function AppearancePage() {
         <HubTabs />
       </div>
 
-      <div className="mt-2 grid gap-6 lg:grid-cols-[minmax(0,40rem)_minmax(0,1fr)]">
+      <div className="mt-2 flex flex-col gap-3">
+        {/* One look for both environments (D2). Said here, unprompted, because
+            the TEST banner above says changes do not affect live operations. */}
+        <Callout tone="info" title={tr("Same in Test and Live.")}>
+          {tr("The company has one look: saving here changes it in both environments.")}
+        </Callout>
+        {brandingFailed && (
+          <Callout
+            tone="bad"
+            title={tr("The saved look did not load.")}
+            action={
+              <Button size="sm" variant="outline" onClick={() => void reload()}>
+                {tr("Try Again")}
+              </Button>
+            }
+          >
+            {tr("Saving is off so the defaults shown here cannot replace your real look.")}
+          </Callout>
+        )}
+      </div>
+
+      <div className="mt-4 grid gap-6 lg:grid-cols-[minmax(0,40rem)_minmax(0,1fr)]">
         <div className="flex min-w-0 flex-col gap-5">
           <SettingsCard
             title={tr("Identity")}
-            desc="Shown across the app and on the login screen."
+            desc={tr("Shown across the app and on the login screen.")}
           >
             <div className="grid gap-4 sm:grid-cols-2">
               <Field label={tr("Display Name")}>
                 <Input
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  placeholder="Smart Logistics"
+                  value={form.name}
+                  onChange={(e) => set("name", e.target.value)}
+                  placeholder={tr("Your Company")}
+                  disabled={readOnly}
                 />
               </Field>
-              <Field label="Theme Mode">
+              <Field
+                label={tr("Theme Mode")}
+                about={tr("The default for everyone who has not picked their own under My Appearance. People who picked keep their choice.")}
+              >
                 <Segmented
-                  value={theme}
-                  onChange={setTheme}
+                  value={form.theme}
+                  onChange={(v) => set("theme", v)}
+                  disabled={readOnly}
                   options={[
-                    { value: "dark", label: "Dark" },
-                    { value: "light", label: "Light" },
+                    { value: "dark", label: tr("Dark") },
+                    { value: "light", label: tr("Light") },
                   ]}
                 />
               </Field>
@@ -255,106 +321,130 @@ export function AppearancePage() {
           </SettingsCard>
 
           <SettingsCard
-            title="Colours"
-            desc="The brand token set."
+            title={tr("Colours")}
+            desc={tr("The brand token set.")}
             notice={
-              /* @prose:keep saving re-tints the live app for every user. */
+              /* @prose:keep says who sees a save, and when. */
               <Callout tone="warn">
-                Saving applies the accent to the live app at once, for everyone.
+                {tr("Saving changes the look for everyone. Other people see it the next time they open the app.")}
               </Callout>
             }
           >
-            <div className="grid gap-2 sm:grid-cols-2">
-              {COLORS.map(({ key, token, fallback }) => (
+            <div className="grid gap-x-4 gap-y-2 sm:grid-cols-2">
+              {COLORS.map(({ key, label, fallback, about }) => (
                 <ColorRow
                   key={key}
-                  token={token}
-                  value={colors[key] || fallback}
+                  label={tr(label)}
+                  about={about ? tr(about) : undefined}
+                  value={form.colors[key]}
+                  placeholder={fallback}
                   onChange={(v) => setColor(key, v)}
+                  error={colorErrors[key] ? tr(colorErrors[key]!) : null}
+                  disabled={readOnly}
                 />
               ))}
             </div>
           </SettingsCard>
 
           <SettingsCard
-            title="Logos & favicon"
-            desc="Transparent PNG/WEBP recommended, ≤512 KB."
+            title={tr("Logos & Favicon")}
+            action={
+              /* The format note and where the home-screen icon lives (AP-09):
+                 behind the ⓘ, a sibling of the heading. */
+              <InfoHint label={tr("About Logos & Favicon")}>
+                <>
+                  {tr("Transparent PNG or WebP recommended, 512 KB at most.")}{" "}
+                  {tr("Installing the app on a phone or desktop uses a separate square icon:")}{" "}
+                  <AccessLink
+                    to="/settings/pwa"
+                    className="font-medium text-primary-ink hover:underline"
+                  >
+                    {tr("App & PWA")}
+                  </AccessLink>
+                  . {tr("Left unset, it uses the logo here.")}
+                </>
+              </InfoHint>
+            }
           >
             <div className="grid gap-4 sm:grid-cols-3">
               {/* `data-field="logo"`: a signature reporting "no logo" links
                 straight here rather than to the top of Appearance. */}
               <div data-field="logo">
                 <ImageField
-                  label="Logo"
-                  value={logoUrl}
-                  onChange={setLogoUrl}
+                  label={tr("Logo")}
+                  value={form.logoUrl}
+                  onChange={(v) => set("logoUrl", v)}
+                  field="logo"
+                  disabled={readOnly}
                 />
               </div>
               <ImageField
-                label="Alt logo (for light/dark)"
-                value={logoAltUrl}
-                onChange={setLogoAltUrl}
+                label={tr("Alt Logo")}
+                about={tr("Shown instead of the logo in the dark theme: the sidebar, the sign-in page, the website footer and the client portal.")}
+                value={form.logoAltUrl}
+                onChange={(v) => set("logoAltUrl", v)}
+                field="logoAlt"
+                disabled={readOnly}
               />
               <ImageField
-                label="Favicon"
-                value={faviconUrl}
-                onChange={setFaviconUrl}
+                label={tr("Favicon")}
+                value={form.faviconUrl}
+                onChange={(v) => set("faviconUrl", v)}
                 shape="square"
+                field="favicon"
+                disabled={readOnly}
               />
             </div>
-            {/* The home-screen icon lives on its own screen, and someone looking
-              for it will look here first. Say where it is rather than letting
-              them settle for the sidebar logo — which is the wrong shape for a
-              circular crop and is only the FALLBACK for the app icon. */}
-            <p className="mt-3 text-[11px] text-muted-foreground">
-              Installing the app on a phone or desktop uses a separate square
-              icon —{" "}
-              <AccessLink
-                to="/settings/pwa"
-                className="font-medium text-primary-ink hover:underline"
-              >
-                App &amp; PWA
-              </AccessLink>
-              . Leave it unset and it falls back to the logo above.
-            </p>
           </SettingsCard>
 
           <SettingsCard
-            title="Typography & Shape"
-            desc="Fifteen self-hosted families, so every user renders exactly what you pick. Each can override it for themselves under My Appearance."
+            title={tr("Typography & Shape")}
+            desc={tr("Fifteen self-hosted families, so every user renders exactly what you pick. Each can override it for themselves under My Appearance.")}
           >
             <div className="grid gap-4 sm:grid-cols-2">
               <Field label={tr("Display Font")}>
                 <FontPicker
                   slot="display"
-                  value={fontDisplay}
-                  onChange={setFontDisplay}
+                  value={form.fontDisplay}
+                  onChange={(v) => set("fontDisplay", v)}
+                  disabled={readOnly}
                   aria-label={tr("Display font")}
                 />
               </Field>
               <Field label={tr("Body Font")}>
                 <FontPicker
                   slot="body"
-                  value={fontBody}
-                  onChange={setFontBody}
+                  value={form.fontBody}
+                  onChange={(v) => set("fontBody", v)}
+                  disabled={readOnly}
                   aria-label={tr("Body font")}
                 />
               </Field>
               <Field label={tr("Mono Font")}>
                 <FontPicker
                   slot="mono"
-                  value={fontMono}
-                  onChange={setFontMono}
+                  value={form.fontMono}
+                  onChange={(v) => set("fontMono", v)}
+                  disabled={readOnly}
                   aria-label={tr("Mono font")}
                 />
               </Field>
-              <Field label="Corner Radius">
-                <Input
-                  value={radius}
-                  onChange={(e) => setRadius(e.target.value)}
-                  placeholder="18px"
-                />
-              </Field>
+              <div className="flex flex-col gap-1">
+                <Field label={tr("Corner Radius")}>
+                  <Input
+                    value={form.radius}
+                    onChange={(e) => set("radius", e.target.value)}
+                    placeholder="12px"
+                    disabled={readOnly}
+                    aria-invalid={radiusError ? true : undefined}
+                  />
+                </Field>
+                {radiusError && (
+                  <p role="alert" className="text-xs text-destructive">
+                    {tr(radiusError)}
+                  </p>
+                )}
+              </div>
             </div>
           </SettingsCard>
         </div>
@@ -362,20 +452,25 @@ export function AppearancePage() {
         <div className="min-w-0 lg:sticky lg:top-24 lg:self-start">
           <SettingsCard title={tr("Preview")}>
             {(() => {
-              const c = (k: string, fb: string) => colors[k] || fb;
-              const radiusVal = radius || "12px";
-              const isDark = theme === "dark";
+              // An invalid value previews as its default, as the app would paint it.
+              const c = (k: string, fb: string) =>
+                brandingRules.isColour(form.colors[k]) ? form.colors[k] : fb;
+              const pvPrimary = brandingRules.isColour(primary)
+                ? primary
+                : brandingRules.DEFAULT_PRIMARY;
+              const radiusVal = radiusError ? "12px" : form.radius || "12px";
+              const isDark = form.theme === "dark";
               const pv = {
-                "--pv-primary": primary,
+                "--pv-primary": pvPrimary,
                 "--pv-primary-fg": c("primaryForeground", "#ffffff"),
                 "--pv-secondary": c("secondary", "#1c9bd7"),
-                "--pv-accent": c("accent", "#f5821f"),
-                "--pv-info": c("info", "#2f6feb"),
-                "--pv-success": c("success", "#16a34a"),
-                "--pv-warn": c("warn", "#d97706"),
-                "--pv-danger": c("danger", "#dc2626"),
+                "--pv-accent": c("accent", "#1c9bd7"),
+                "--pv-info": c("info", "#1884c4"),
+                "--pv-success": c("success", "#2e9b5b"),
+                "--pv-warn": c("warn", "#b08018"),
+                "--pv-danger": c("danger", "#c0392b"),
                 borderRadius: radiusVal,
-                fontFamily: fontBody || "inherit",
+                fontFamily: form.fontBody || "inherit",
                 color: isDark ? "#e5e7eb" : "#0f172a",
                 background: isDark ? "#0b1220" : "#ffffff",
                 borderColor: isDark
@@ -391,13 +486,15 @@ export function AppearancePage() {
                   {label}
                 </span>
               );
+              const logo = (isDark && form.logoAltUrl) || form.logoUrl;
+              const shownName = form.name || tr("Your Company");
               return (
                 <div className="space-y-4 border p-4" style={pv}>
                   {/* Top bar: logo/avatar + name + primary/secondary actions */}
                   <div className="flex items-center gap-3">
-                    {logoUrl ? (
+                    {logo ? (
                       <img
-                        src={logoUrl}
+                        src={logo}
                         alt=""
                         className="h-10 w-auto"
                         style={{ borderRadius: radiusVal }}
@@ -406,32 +503,32 @@ export function AppearancePage() {
                       <span
                         className="flex h-10 w-10 items-center justify-center text-lg font-semibold"
                         style={{
-                          background: primary,
+                          background: pvPrimary,
                           color: "var(--pv-primary-fg)" as string,
                           borderRadius: radiusVal,
-                          fontFamily: fontDisplay || "inherit",
+                          fontFamily: form.fontDisplay || "inherit",
                         }}
                       >
-                        {(name || "P").charAt(0)}
+                        {shownName.charAt(0)}
                       </span>
                     )}
                     <div
                       className="flex-1 text-lg font-semibold"
-                      style={{ fontFamily: fontDisplay || "inherit" }}
+                      style={{ fontFamily: form.fontDisplay || "inherit" }}
                     >
-                      {name || "Praxis LS"}
+                      {shownName}
                     </div>
-                    <button
+                    <span
                       className="px-3 py-1.5 text-sm font-semibold"
                       style={{
-                        background: primary,
+                        background: pvPrimary,
                         color: "var(--pv-primary-fg)" as string,
                         borderRadius: radiusVal,
                       }}
                     >
-                      Primary
-                    </button>
-                    <button
+                      {tr("Primary")}
+                    </span>
+                    <span
                       className="px-3 py-1.5 text-sm font-semibold"
                       style={{
                         background: "var(--pv-secondary)" as string,
@@ -439,47 +536,43 @@ export function AppearancePage() {
                         borderRadius: radiusVal,
                       }}
                     >
-                      Secondary
-                    </button>
+                      {tr("Secondary")}
+                    </span>
                   </div>
 
                   {/* Typography samples */}
                   <div className="space-y-1">
-                    {/* Name the FAMILY, not the stack. This printed the whole CSS
-                      value — `"Montserrat", Georgia, serif` — which is noise,
-                      and worse, it listed fallbacks the viewer might have been
-                      looking at without knowing it. */}
                     <div
                       className="text-base font-semibold"
-                      style={{ fontFamily: fontDisplay || "inherit" }}
+                      style={{ fontFamily: form.fontDisplay || "inherit" }}
                     >
-                      Display heading:{" "}
-                      {fontByValue(fontDisplay)?.name ??
-                        (fontDisplay ? "custom" : "default")}
+                      {tr("Display heading:")}{" "}
+                      {fontByValue(form.fontDisplay)?.name ??
+                        (form.fontDisplay ? tr("custom") : tr("default"))}
                     </div>
                     <p
                       className="text-sm opacity-80"
-                      style={{ fontFamily: fontBody || "inherit" }}
+                      style={{ fontFamily: form.fontBody || "inherit" }}
                     >
-                      Body text in{" "}
-                      {fontByValue(fontBody)?.name ??
-                        (fontBody ? "a custom font" : "the default font")}
-                      . The quick brown fox clears customs at Douala.
+                      {tr("Body text in")}{" "}
+                      {fontByValue(form.fontBody)?.name ??
+                        (form.fontBody ? tr("a custom font") : tr("the default font"))}
+                      . {tr("The quick brown fox clears customs at Douala.")}
                     </p>
                     <code
                       className="text-xs opacity-80"
-                      style={{ fontFamily: fontMono || "monospace" }}
+                      style={{ fontFamily: form.fontMono || "monospace" }}
                     >
-                      SLAS-2026-0142 · 12,000,000 XAF
+                      INV-2026-0142 · 12,000,000 XAF
                     </code>
                   </div>
 
                   {/* Status tokens */}
                   <div className="flex flex-wrap gap-1.5">
-                    {pill("Info", c("info", "#2f6feb"))}
-                    {pill("Success", c("success", "#16a34a"))}
-                    {pill("Warning", c("warn", "#d97706"))}
-                    {pill("Danger", c("danger", "#dc2626"))}
+                    {pill(tr("Info"), c("info", "#1884c4"))}
+                    {pill(tr("Success"), c("success", "#2e9b5b"))}
+                    {pill(tr("Warning"), c("warn", "#b08018"))}
+                    {pill(tr("Danger"), c("danger", "#c0392b"))}
                     <span
                       className="px-2 py-0.5 text-[11px] font-semibold"
                       style={{
@@ -488,7 +581,7 @@ export function AppearancePage() {
                         color: "#fff",
                       }}
                     >
-                      Accent
+                      {tr("Accent")}
                     </span>
                   </div>
 
@@ -497,14 +590,13 @@ export function AppearancePage() {
                     className="p-3 text-sm"
                     style={{
                       borderRadius: radiusVal,
-                      borderLeft: `3px solid ${c("accent", "#f5821f")}`,
+                      borderLeft: `3px solid ${c("accent", "#1c9bd7")}`,
                       background: isDark
                         ? "rgba(255,255,255,0.04)"
                         : "rgba(0,0,0,0.03)",
                     }}
                   >
-                    Card surface · {radiusVal} radius ·{" "}
-                    {isDark ? "dark" : "light"} theme
+                    {tr("Card surface")} · {radiusVal} · {isDark ? tr("Dark") : tr("Light")}
                   </div>
                 </div>
               );

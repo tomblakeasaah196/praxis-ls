@@ -59,7 +59,8 @@ import { ApiError } from "@/lib/api-client";
 import { errMsg } from "@/lib/use-resource";
 import * as api from "@/lib/site-settings-api";
 import { SOCIAL_PLATFORMS, isValidSocialUrl } from "@praxis/shared/design/social";
-import { WebsiteNav } from "./website-nav";
+import { WebsiteFrame, WebsiteNav } from "./website-nav";
+import { useCan } from "@/lib/route-access";
 
 /** The message a field carries when this screen — not the server — refuses it.
  *  Written once so the inline row and the summary cannot drift apart. */
@@ -92,6 +93,9 @@ function attribute(fields: ApiError["fields"]): {
 }
 
 export function WebsiteSocialPage() {
+  // Saving is `edit` on the website module; a reader sees the links (WS-04).
+  const can = useCan("MOD-80");
+  const editable = can("edit");
   const [links, setLinks] = React.useState<Record<string, string> | null>(null);
   const [loadError, setLoadError] = React.useState<string | null>(null);
   /** A refusal the server did not pin to one of these seven fields. */
@@ -219,11 +223,14 @@ export function WebsiteSocialPage() {
 
   if (loadError) {
     return (
-      <ErrorState message={loadError} action={<Button onClick={load}>{tr("Try again")}</Button>} />
+      <WebsiteFrame>
+        <ErrorState message={loadError} action={<Button onClick={load}>{tr("Try again")}</Button>} />
+      </WebsiteFrame>
     );
   }
 
   return (
+    <WebsiteFrame>
     <div className="space-y-5">
       <PageHeader
         eyebrow={<HubCrumb area="Settings" to="/settings" />}
@@ -237,7 +244,7 @@ export function WebsiteSocialPage() {
       {!links ? null : (
         <>
           <SettingsCard
-            title={tr("Footer links")}
+            title={tr("Footer Links")}
             desc={tr("Each link must be on that platform's own domain, over https.")}
           >
             <div className="grid gap-4 sm:grid-cols-2">
@@ -250,6 +257,7 @@ export function WebsiteSocialPage() {
                         inputs.current[p.id] = el;
                       }}
                       value={links[p.id] ?? ""}
+                      readOnly={!editable}
                       placeholder={p.placeholder}
                       aria-invalid={message ? true : undefined}
                       aria-describedby={message ? `social-error-${p.id}` : undefined}
@@ -289,16 +297,19 @@ export function WebsiteSocialPage() {
             </Callout>
           )}
 
-          <div className="flex justify-end gap-2">
-            <Button variant="outline" onClick={load} disabled={busy}>
-              {tr("Discard changes")}
-            </Button>
-            <Button onClick={save} disabled={busy}>
-              {busy ? tr("Saving…") : tr("Save links")}
-            </Button>
-          </div>
+          {editable && (
+            <div className="flex justify-end gap-2">
+              <Button variant="outline" onClick={load} disabled={busy}>
+                {tr("Discard Changes")}
+              </Button>
+              <Button onClick={save} disabled={busy}>
+                {busy ? tr("Saving…") : tr("Save Links")}
+              </Button>
+            </div>
+          )}
         </>
       )}
     </div>
+    </WebsiteFrame>
   );
 }

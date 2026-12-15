@@ -91,7 +91,6 @@ const LIFECYCLE_TONE: Record<string, Tone> = {
 const FRAMEWORKS = SHARED_FRAMEWORKS as { value: api.AccountingFramework; label: string }[];
 
 /** How an entity's document numbers restart. Null means "inherit the tenant default". */
-const NUMBERING_RESETS = ["NEVER", "ANNUAL", "MONTHLY"] as const;
 
 /** A titled block of fields — thirty controls in one flat grid is a wall. */
 /**
@@ -777,22 +776,8 @@ function EntityForm({
               ))}
             </Select>
           </Field>
-          <Field
-            label="Numbering Resets"
-            about="When this entity's document counters restart"
-          >
-            <Select
-              value={v.numbering_reset}
-              onChange={(e) => set("numbering_reset", e.target.value)}
-            >
-              <option value="">{tr("Tenant Default")}</option>
-              {NUMBERING_RESETS.map((n) => (
-                <option key={n} value={n}>
-                  {enumLabel(n)}
-                </option>
-              ))}
-            </Select>
-          </Field>
+          {/* No Numbering Resets here (audit DN-11): it was stored and never
+              read. Settings › Document Numbering decides, per document type. */}
         </Fieldset>
 
         <Fieldset

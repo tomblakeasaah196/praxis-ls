@@ -414,7 +414,7 @@ async function issue(client, { id, date = null, actor = {} }) {
   await client.query("BEGIN");
   try {
     const { number } = await numbering.allocate(client, {
-      moduleKey: events.MODULE, entityId: before.entity_id, date: date || today(),
+      moduleKey: events.MODULE, entityId: before.entity_id, date: date || null,
     });
     const after = await repo.update(client, id, {
       status: "ISSUED", ot_number: number, issued_at: new Date().toISOString(),

@@ -10,4 +10,11 @@ module.exports = {
     }));
     res.json({ data });
   }),
+  setStart: asyncHandler(async (req, res) => {
+    const data = await req.tenantDb((c) => service.setStart(c, {
+      moduleKey: req.params.moduleKey, entityId: req.body.entity_id, start: req.body.start,
+      actor: req.user || { user_id: null }, ip: req.ip,
+    }));
+    res.json({ data });
+  }),
 };

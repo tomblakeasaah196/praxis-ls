@@ -21,6 +21,7 @@ module.exports = {
 
   reads: [
     { key: "list_modules", service: () => service.listModules(), permission: { module: MOD, action: "view" }, describe: "Every module in this deployment with its key (MOD-xx), name and group — the map behind every other action's module_key." },
+    { key: "module_status", service: (c) => service.listStatus(c), permission: { module: "MOD-70", action: "view" }, describe: "Every module with whether it is on or off for this company (state). Only Praxis switches a module on or off; a company cannot." },
   ],
 
   writes: [],

@@ -1165,11 +1165,11 @@ export function ServiceTypeDossier({
   );
   // service_type.routes.js: every write is MOD-79 `edit` except the archive
   // (DELETE), which is `delete`. The Website tab is the website's permission
-  // (MOD-29), as it was before Service Types had a key of their own (USR-02).
+  // (MOD-80 Website since D1, 15/12/2026).
   // Publishing a template is MOD-31, asked below.
   const can = useCan("MOD-79");
   const mayEdit = can("edit");
-  const mayEditWebsite = can("edit", "MOD-29");
+  const mayEditWebsite = can("edit", "MOD-80");
   const mayPublishTemplate = can("create", "MOD-31");
   const websiteOn = useWebsiteFeature();
   const tabs = React.useMemo<Tab[]>(

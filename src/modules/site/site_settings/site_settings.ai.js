@@ -1,5 +1,5 @@
 /**
- * Website settings (MOD-29) AI manifest: the AI profile.
+ * Website settings (MOD-80) AI manifest: the AI profile.
  *
  * The AI profile is the text AI assistants read about the company (served at
  * /llms.txt and folded into the website's structured data), so it is the one
@@ -12,7 +12,7 @@
 const service = require("./site_settings.service");
 const validator = require("./site_settings.validator");
 
-const MOD = "MOD-29";
+const MOD = "MOD-80";
 
 module.exports = {
   entity: "site_ai_profile",

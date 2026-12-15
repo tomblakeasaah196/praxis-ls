@@ -11,6 +11,7 @@ const events = require("./smart_receivables.events");
 const { ageingBuckets, planAllocation, dunningFor, daysOverdue } = require("./smart_receivables.rules");
 const journalEntry = require("../journal_entry/journal_entry.service");
 const numbering = require("../../../services/documents/numbering.service");
+const { lockForPost } = require("../../../services/documents/lock-document");
 const documents = require("../../../services/documents/document.service");
 const { getSetting } = require("../../../shared/config/settings");
 const { accountFor } = require("../../../shared/config/finance-accounts");
@@ -71,6 +72,8 @@ async function postCore(client, { receiptId, entityId, entryDate, sourceDocRef, 
 
   await client.query("BEGIN");
   try {
+    // DN-05: a second post of the same draft waits here, then is refused.
+    await lockForPost(client, "payment_receipt", receiptId, ["DRAFT"], "This receipt has already been posted.");
     // DATA 5.3: LOCK the open invoices before planning the allocation. This is
     // the only caller that WRITES allocations; the read-only callers below
     // deliberately do not lock. Two concurrent receipts for one client used to
@@ -97,7 +100,8 @@ async function postCore(client, { receiptId, entityId, entryDate, sourceDocRef, 
       await repo.insertAllocation(client, { receipt_id: receiptId, invoice_id: alloc.invoice_id, amount: alloc.amount });
     }
     const { number } = await numbering.allocate(client, { moduleKey: events.MODULE, entityId, date: entryDate });
-    const updated = await repo.updateReceipt(client, receiptId, { status: "POSTED_LOCKED", entry_id: entry.entry_id });
+    // DN-04: the receipt keeps the number it took (uq_payment_receipt_doc_number).
+    const updated = await repo.updateReceipt(client, receiptId, { status: "POSTED_LOCKED", entry_id: entry.entry_id, doc_number: number });
     await documents.capture(client, { entityRef: ref(receiptId), docType: "PAYMENT_RECEIPT", status: "VERIFIED" });
     await emitEvent(client, { eventTypeKey: events.POSTED, moduleKey: events.MODULE, entityRef: ref(receiptId), actorUserId: actor.user_id || null });
     await audit(client, { actorUserId: actor.user_id || null, action: events.POSTED, moduleKey: events.MODULE, entityRef: ref(receiptId), after: { entry_id: entry.entry_id, doc_number: number, plan } });

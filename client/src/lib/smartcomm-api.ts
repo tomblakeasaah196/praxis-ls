@@ -741,6 +741,19 @@ export type CallProcessing = {
 };
 export const fetchCallProcessing = () => tenant<CallProcessing>(`/smartcomm/calls/processing`);
 
+/**
+ * The company's stored call settings, read under Calls (MOD-64V view) rather
+ * than Settings, so a role without MOD-70 sees its company's real values
+ * (CA-01). Each is the setting's stored value, or null when never set.
+ */
+export type CallCompanySettings = {
+  call_recording: Record<string, unknown> | null;
+  call_noise_suppression: Record<string, unknown> | null;
+  call_privacy: Record<string, unknown> | null;
+};
+export const fetchCallCompanySettings = () =>
+  tenant<CallCompanySettings>(`/smartcomm/calls/company-settings`);
+
 /** A settings admin erases one person's call records (PR-6, audit G3). */
 export type CallErasure = { user_id: string; calls: number; audio_parts: number; audio_failed: number; transcripts: number; drafts: number };
 export const eraseUserCallRecords = (userId: string) =>

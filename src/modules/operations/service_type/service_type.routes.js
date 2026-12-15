@@ -1,6 +1,6 @@
 /**
  * Service taxonomy (MOD-79 "Master Data: Service Types", USR-02; the Website
- * tab stays MOD-29, see service_type.events.js). Feature-gated on `operations`.
+ * tab is MOD-80 Website, see service_type.events.js). Feature-gated on `operations`.
  *
  * Hand-rolled rather than makeRouter() so DELETE maps to the service's archive
  * (deactivate) rather than the kit's soft-delete: `dossier.service_type_id` is a
@@ -269,7 +269,7 @@ router.put(
 /* ── Service-type web profile (PR1 — guide §4.5) ────────────────────────── */
 //
 // The "Website" tab on the service-type dossier. Mounted on THIS router
-// because (a) it is the website's permission (MOD-29, WEBSITE), (b) the URL shape
+// because (a) it is the website's permission (MOD-80, WEBSITE), (b) the URL shape
 // `/service-types/:id/web…` reads as what it is, and (c) the module
 // loader mounts one router per basePath — the same arrangement
 // `service_type_field` uses ("the form lives on the service type, so its
@@ -306,7 +306,7 @@ const {
 // while `/web/groups` cannot actually collide with `/:id/web` (the second
 // segment is a literal "web" there and "groups" here), keeping the literal
 // path first means a future `/:id/...` route cannot start swallowing these by
-// accident. Same MOD-29 permission as the rest of the web tab: whoever governs
+// accident. Same MOD-80 permission as the rest of the web tab: whoever governs
 // a service type's public face governs how it is grouped.
 router.get(
   "/web/groups",

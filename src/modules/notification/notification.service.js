@@ -9,6 +9,7 @@ const repo = require("./notification.repo");
 const pushService = require("../../shared/push/push.service");
 const emailService = require("../../services/email.service");
 const { systemMailHtml } = require("../../services/mail-layout");
+const { mailBrand, PRODUCT: MAIL_PRODUCT } = require("../../services/mail-brand");
 const { logger } = require("../../config/logger");
 const { CATEGORIES, categoryFor, isSecurityCategory } = require("../../shared/notifications/categories");
 const events = require("./notification.events");
@@ -66,10 +67,11 @@ const summary = (client, actor, gate = null) => repo.summary(client, actor.user_
  * faces first is the most this surface can honestly do; the generic keyword is
  * what most recipients will actually see.
  */
-function notificationEmailHtml({ name, title, body }) {
+function notificationEmailHtml({ name, title, body, brand = "Praxis LS" }) {
   const greeting = name ? `Hi ${String(name).trim().split(/\s+/)[0]},` : "Hi,";
   return systemMailHtml({
-    brand: "Praxis LS",
+    // The company's look (D7, audit X-01), from services/mail-brand.js.
+    brand,
     heading: title,
     preheader: body || title,
     lead: [greeting, ...(body ? [body] : [])],
@@ -99,10 +101,13 @@ async function deliverEmail(client, { userId, person, isSecurity, title, body })
   try {
     const to = person && person.email;
     if (!to) return false;
+    const brand = await mailBrand(client);
     await emailService.send(client, {
       to,
-      subject: title,
-      html: notificationEmailHtml({ name: person.full_name, title, body }),
+      // The subject names the company too (D7): "Acme: Leave approved". Not
+      // our product name for a tenant that has none of its own.
+      subject: brand.name && brand.name !== MAIL_PRODUCT.name ? `${brand.name}: ${title}` : title,
+      html: notificationEmailHtml({ name: person.full_name, title, body, brand }),
       text: body ? `${title}\n\n${body}` : title,
       purpose: "NOTIFICATIONS",
       moduleKey: events.MODULE,

@@ -78,7 +78,7 @@ function parseCsv(input) {
   // 25 million characters in one request; imports are register-sized, so the
   // cap is generous and the rejection is loud.
   if (text.length > 5 * 1024 * 1024) {
-    const e = new Error("Spreadsheet is too large — the limit is 5 MB");
+    const e = new Error("Spreadsheet is too large: the limit is 5 MB");
     e.status = 413;
     throw e;
   }

@@ -39,8 +39,11 @@ export function FontPicker({
   onChange,
   id,
   className,
+  disabled,
   "aria-label": ariaLabel,
 }: {
+  /** View-only (Appearance for a role without Settings edit). */
+  disabled?: boolean;
   /** Which token this fills. Orders the groups so the apt one leads. */
   slot: FontSlot;
   /** The persisted CSS font-family string ("" = inherit the default). */
@@ -110,6 +113,7 @@ export function FontPicker({
     <div className={cn("flex flex-col gap-1.5", className)}>
       <Select
         id={id}
+        disabled={disabled}
         aria-label={ariaLabel}
         value={selected ? selected.id : isCustom ? CUSTOM : ""}
         placeholder="Use the default"
@@ -134,6 +138,7 @@ export function FontPicker({
           <Input
             aria-label="Custom CSS font-family"
             value={value}
+            disabled={disabled}
             onChange={(e) => onChange(e.target.value)}
             placeholder='"Acme Grotesk", system-ui, sans-serif'
             className="font-mono text-xs"
@@ -143,7 +148,7 @@ export function FontPicker({
             self-hosted — the library above is guaranteed on every device.
           </p>
         </div>
-      ) : (
+      ) : disabled ? null : (
         <button
           type="button"
           onClick={() => setShowAdvanced(true)}

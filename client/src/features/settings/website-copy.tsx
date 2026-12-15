@@ -27,7 +27,7 @@
  * sentence behind it in grey says the true thing — this is what your visitors
  * read; write something else here if you want something else.
  *
- * Clearing a field therefore means "go back to what Praxis ships", which is the
+ * Clearing a field therefore means "go back to the standard wording", which is the
  * only reset gesture this screen needs and the reason there is no per-row
  * delete button.
  *
@@ -69,7 +69,8 @@ import {
   useRequiredSiteLanguage,
   type SiteLang,
 } from "@/lib/site-languages";
-import { WebsiteNav } from "./website-nav";
+import { WebsiteFrame, WebsiteNav } from "./website-nav";
+import { isOwnedCopyKey } from "./website-registry";
 import { useCan } from "@/lib/route-access";
 
 /** One row's edit state. Both halves are plain strings; empty means "not
@@ -101,9 +102,9 @@ export function WebsiteCopyPage() {
   const [query, setQuery] = React.useState("");
   const [open, setOpen] = React.useState<string | null>(null);
   const [confirm, confirmDialog] = useConfirm();
-  // Saving and publishing the wording are `edit` on MOD-29
+  // Saving and publishing the wording are `edit` on the website module
   // (site_content.routes.js).
-  const can = useCan("MOD-29");
+  const can = useCan("MOD-80");
   const required: SiteLang = useRequiredSiteLanguage();
   const optional: SiteLang = required === "fr" ? "en" : "fr";
 
@@ -145,8 +146,30 @@ export function WebsiteCopyPage() {
 
   React.useEffect(load, [load]);
 
-  const sections = catalogue?.sections ?? [];
   const entries = React.useMemo(() => catalogue?.entries ?? [], [catalogue]);
+  /** What this screen lists: a line a page card edits is edited there, once
+   *  (D10). It is still in `entries`, so saving here keeps it. */
+  const shown = React.useMemo(() => entries.filter((e) => !isOwnedCopyKey(e.key)), [entries]);
+  /** One group per page (WP-08): catalogue sections that share a label, as
+   *  "About" and "About page" did, are listed as one. */
+  const sections = React.useMemo(() => {
+    const groups: { key: string; label: string; pages: string[]; members: Set<string> }[] = [];
+    for (const s of catalogue?.sections ?? []) {
+      const g = groups.find((x) => x.label === s.label);
+      if (g) {
+        g.members.add(s.key);
+        for (const p of s.pages) if (!g.pages.includes(p)) g.pages.push(p);
+      } else {
+        groups.push({ key: s.key, label: s.label, pages: [...s.pages], members: new Set([s.key]) });
+      }
+    }
+    return groups;
+  }, [catalogue]);
+  const groupOf = React.useMemo(() => {
+    const m = new Map<string, string>();
+    for (const g of sections) for (const k of g.members) m.set(k, g.key);
+    return m;
+  }, [sections]);
 
   /** Rows per section, after the filter. Built once per keystroke rather than
    *  per section render — 465 rows filtered 24 times is the difference between
@@ -154,7 +177,7 @@ export function WebsiteCopyPage() {
   const bySection = React.useMemo(() => {
     const q = query.trim().toLowerCase();
     const out = new Map<string, api.CopyCatalogueEntry[]>();
-    for (const e of entries) {
+    for (const e of shown) {
       if (
         q &&
         !e.label.toLowerCase().includes(q) &&
@@ -164,20 +187,23 @@ export function WebsiteCopyPage() {
       ) {
         continue;
       }
-      const list = out.get(e.section);
+      const group = groupOf.get(e.section) ?? e.section;
+      const list = out.get(group);
       if (list) list.push(e);
-      else out.set(e.section, [e]);
+      else out.set(group, [e]);
     }
     return out;
-  }, [entries, query]);
+  }, [shown, groupOf, query]);
 
   const overriddenIn = React.useCallback(
-    (section: string) =>
-      entries.filter((e) => e.section === section && isSet(drafts[e.key])).length,
-    [entries, drafts],
+    (group: string) =>
+      shown.filter(
+        (e) => (groupOf.get(e.section) ?? e.section) === group && isSet(drafts[e.key]),
+      ).length,
+    [shown, groupOf, drafts],
   );
 
-  const overriddenTotal = entries.filter((e) => isSet(drafts[e.key])).length;
+  const overriddenTotal = shown.filter((e) => isSet(drafts[e.key])).length;
 
   /** A row written in the optional language only. The API refuses it, so the
    *  button is disabled and the offending fields are marked — the same shape
@@ -264,16 +290,16 @@ export function WebsiteCopyPage() {
         ? {
             title: tr("Put your wording live?"),
             body: tr(
-              "Visitors will read your text instead of the wording Praxis ships. You can take it down again at any time.",
+              "Visitors will read your text instead of the standard wording. You can take it down again at any time.",
             ),
-            confirmLabel: tr("Publish wording"),
+            confirmLabel: tr("Publish Wording"),
           }
         : {
-            title: tr("Go back to the Praxis wording?"),
+            title: tr("Go back to the standard wording?"),
             body: tr(
-              "Your text is kept and stops being shown. Visitors read the wording Praxis ships until you publish again.",
+              "Your text is kept and stops being shown. Visitors read the standard wording until you publish again.",
             ),
-            confirmLabel: tr("Unpublish wording"),
+            confirmLabel: tr("Unpublish Wording"),
             destructive: true,
           },
     );
@@ -291,22 +317,25 @@ export function WebsiteCopyPage() {
 
   if (loadError) {
     return (
-      <ErrorState
-        message={loadError}
-        action={<Button onClick={load}>{tr("Try again")}</Button>}
-      />
+      <WebsiteFrame>
+        <ErrorState
+          message={loadError}
+          action={<Button onClick={load}>{tr("Try again")}</Button>}
+        />
+      </WebsiteFrame>
     );
   }
 
   const live = Boolean(page?.is_published);
 
   return (
+    <WebsiteFrame>
     <div className="space-y-5">
       <PageHeader
         eyebrow={<HubCrumb area="Settings" to="/settings" />}
         title={tr("Website Wording")}
         description={tr(
-          "Every heading, label and sentence the site shows around your content. Leave a field blank to keep the wording Praxis ships, or hide an optional line.",
+          "Every heading, label and sentence the site shows around your content that no page card edits. Leave a field blank to keep the standard wording, or hide an optional line.",
         )}
       />
       <WebsiteNav />
@@ -316,7 +345,7 @@ export function WebsiteCopyPage() {
       ) : (
         <>
           <SettingsCard
-            title={tr("What your visitors read")}
+            title={tr("What Your Visitors Read")}
             desc={
               required === "fr"
                 ? tr(
@@ -337,12 +366,12 @@ export function WebsiteCopyPage() {
                     ? tr("1 sentence in your words")
                     : `${overriddenTotal} ${tr("sentences in your words")}`}
                   {" · "}
-                  {`${entries.length} ${tr("available")}`}
+                  {`${shown.length} ${tr("available")}`}
                 </span>
               </div>
               {page && can("edit") ? (
                 <Button variant="outline" onClick={() => publish(!live)} disabled={busy}>
-                  {live ? tr("Unpublish wording") : tr("Publish wording")}
+                  {live ? tr("Unpublish Wording") : tr("Publish Wording")}
                 </Button>
               ) : null}
             </div>
@@ -353,7 +382,7 @@ export function WebsiteCopyPage() {
                  different things. */
               <Callout tone="warn" title={tr("Not live yet")}>
                 {tr(
-                  "Your wording is saved but visitors still read the Praxis version. Publish it to put it on the site.",
+                  "Your wording is saved but visitors still read the standard version. Publish it to put it on the site.",
                 )}
               </Callout>
             ) : null}
@@ -498,10 +527,10 @@ export function WebsiteCopyPage() {
           {can("edit") && (
             <div className="flex justify-end gap-2">
               <Button variant="outline" onClick={load} disabled={busy}>
-                {tr("Discard changes")}
+                {tr("Discard Changes")}
               </Button>
               <Button onClick={save} disabled={busy || incomplete.length > 0}>
-                {busy ? tr("Saving…") : tr("Save wording")}
+                {busy ? tr("Saving…") : tr("Save Wording")}
               </Button>
             </div>
           )}
@@ -509,5 +538,6 @@ export function WebsiteCopyPage() {
       )}
       {confirmDialog}
     </div>
+    </WebsiteFrame>
   );
 }

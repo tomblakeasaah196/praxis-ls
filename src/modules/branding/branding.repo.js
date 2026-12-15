@@ -7,16 +7,27 @@
 
 const SECTION = "appearance";
 
+/*
+ * ONE LOOK FOR TEST AND LIVE (owner decision D2, 15/12/2026). Appearance and the
+ * Login Screen are read and written in the LIVE schema whatever environment the
+ * connection is pinned to, the way App & PWA already was. Qualifying the table
+ * here, rather than choosing a connection in each caller, is what makes every
+ * server-side reader agree: the PDF logo, exports, the company profile, emails
+ * and the public pages all see the one look (audit X-02, X-04, X-09).
+ * Migration 15300 removed the TEST copies.
+ */
+const BRAND_TABLE = "live.setting";
+
 /** All appearance key/value rows for the tenant. */
 async function getAppearance(client) {
-  const { rows } = await client.query(`SELECT key, value FROM setting WHERE section = $1`, [SECTION]);
+  const { rows } = await client.query(`SELECT key, value FROM ${BRAND_TABLE} WHERE section = $1`, [SECTION]);
   return rows;
 }
 
 /** Upsert one appearance setting (value stored as jsonb). */
 async function upsertAppearance(client, key, value, actorId) {
   await client.query(
-    `INSERT INTO setting (section, key, value, updated_by)
+    `INSERT INTO ${BRAND_TABLE} AS setting (section, key, value, updated_by)
      VALUES ($1, $2, $3::jsonb, $4)
      ON CONFLICT (section, key) DO UPDATE
         SET value = EXCLUDED.value,
@@ -30,12 +41,12 @@ async function upsertAppearance(client, key, value, actorId) {
 // ── Login screen editor (3.2) — same setting table, section='login' ──
 const LOGIN_SECTION = "login";
 async function getLogin(client) {
-  const { rows } = await client.query(`SELECT key, value FROM setting WHERE section = $1`, [LOGIN_SECTION]);
+  const { rows } = await client.query(`SELECT key, value FROM ${BRAND_TABLE} WHERE section = $1`, [LOGIN_SECTION]);
   return rows;
 }
 async function upsertLogin(client, key, value, actorId) {
   await client.query(
-    `INSERT INTO setting (section, key, value, updated_by)
+    `INSERT INTO ${BRAND_TABLE} AS setting (section, key, value, updated_by)
      VALUES ($1, $2, $3::jsonb, $4)
      ON CONFLICT (section, key) DO UPDATE
         SET value = EXCLUDED.value, updated_by = EXCLUDED.updated_by,
@@ -68,6 +79,7 @@ async function upsertPwa(client, key, value, actorId) {
 }
 
 module.exports = {
+  BRAND_TABLE,
   SECTION,
   LOGIN_SECTION,
   PWA_SECTION,

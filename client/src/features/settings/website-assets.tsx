@@ -143,7 +143,7 @@ export function AssetSlotField({
   // cover is `edit` on Master Data (MOD-01) or the website (MOD-29), every
   // other slot `edit` on MOD-29. A role without it sees the image and nothing
   // to change it with.
-  const can = useCan("MOD-29");
+  const can = useCan("MOD-80");
   const mayWrite =
     slot === "entity-cover" ? can("edit") || can("edit", "MOD-01") : can("edit");
   const [provenance, setProvenance] = React.useState<api.AssetProvenance>("owned");

@@ -54,10 +54,13 @@ const SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/;
  * here and refused everywhere else. A portrait is a leader's photo, never one
  * of these.
  *
- * Service families take a key per family, `family-<group key>`, because the
- * families are the tenant's own (Master Data), not a list this file can name.
+ * The per-family slots (`family-<group key>`) were removed on 15/12/2026 (D12,
+ * WP-06): stored and listed, never drawn by the public site.
  */
 const SITE_IMAGE_SLOTS = {
+  // The homepage hero, with its description (WP-11). The hero falls back to
+  // the branding hero and then the login backdrop while it is empty.
+  "home-hero": { page: "home", label: "Home: Hero", aspect: "16:9" },
   "home-step-1": { page: "home", label: "Working With Us: Step One", aspect: "4:3" },
   "home-step-2": { page: "home", label: "Working With Us: Step Two", aspect: "4:3" },
   "home-step-3": { page: "home", label: "Working With Us: Step Three", aspect: "4:3" },
@@ -88,12 +91,10 @@ const SITE_IMAGE_SLOTS = {
   "portfolio-hero": { page: "pages", label: "Our Work: Hero", aspect: "16:9" },
 };
 
-const FAMILY_SLOT = /^family-[a-z0-9]+(-[a-z0-9]+)*$/;
-
-/** True for a registry key or a `family-<key>` slot. */
+/** True for a registry key. */
 function isImageSlot(key) {
   const k = String(key || "");
-  return Object.prototype.hasOwnProperty.call(SITE_IMAGE_SLOTS, k) || (k.length <= 64 && FAMILY_SLOT.test(k));
+  return Object.prototype.hasOwnProperty.call(SITE_IMAGE_SLOTS, k);
 }
 
 /** What the upload may weigh and how wide it must be, for every slot alike. */

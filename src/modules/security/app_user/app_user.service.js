@@ -42,6 +42,7 @@ const sessionStore = require("../../../shared/cache/session-store");
 const encryption = require("../../../services/encryption.service");
 const emailService = require("../../../services/email.service");
 const { systemMailHtml } = require("../../../services/mail-layout");
+const { mailBrand } = require("../../../services/mail-brand");
 const storage = require("../../../services/storage.service");
 const imagePipeline = require("../../../services/image-pipeline.service");
 const qr = require("../../../services/signatures/qr");
@@ -971,14 +972,18 @@ async function logout(client, { actor, sessionId }) {
 // ── Self-service password reset (email one-time link) ──
 const sha256 = (s) => crypto.createHash("sha256").update(String(s)).digest("hex");
 
-/** Branded HTML for the reset email, in the shared system-mail frame. */
-function resetEmailHtml({ name, link }) {
+/**
+ * Branded HTML for the reset email, in the shared system-mail frame. `brand` is
+ * the company's look (services/mail-brand.js): its Display Name, logo and
+ * primary, the way portal emails already wear it (D7, audit X-01).
+ */
+function resetEmailHtml({ name, link, brand = { name: "Praxis LS" } }) {
   return systemMailHtml({
-    brand: "Praxis LS",
+    brand,
     heading: "Reset your password",
     preheader: `This link expires in ${RESET_TTL_MIN} minutes and works once.`,
     lead: [
-      `Hi ${name}, we received a request to reset your Praxis LS password. Choose the button below to set a new one.`,
+      `Hi ${name}, we received a request to reset your ${brand.name} password. Choose the button below to set a new one.`,
       `This link expires in ${RESET_TTL_MIN} minutes and can be used once.`,
     ],
     action: { href: link, label: "Reset password" },
@@ -991,11 +996,12 @@ async function sendResetEmail(client, { to, name, token, origin }) {
   const base = origin || `https://app.${config.APP_BASE_DOMAIN}`;
   const link = `${base}/reset-password?token=${encodeURIComponent(token)}`;
   const firstName = name ? String(name).trim().split(/\s+/)[0] : "there";
-  const text = `Hi ${firstName},\n\nWe received a request to reset your Praxis LS password. Open the link below within ${RESET_TTL_MIN} minutes to choose a new one (single use):\n\n${link}\n\nIf you didn't request this, ignore this email. Your password won't change.`;
+  const brand = await mailBrand(client, { origin: base });
+  const text = `Hi ${firstName},\n\nWe received a request to reset your ${brand.name} password. Open the link below within ${RESET_TTL_MIN} minutes to choose a new one (single use):\n\n${link}\n\nIf you didn't request this, ignore this email. Your password won't change.`;
   await emailService.send(client, {
     to,
-    subject: "Reset your Praxis LS password",
-    html: resetEmailHtml({ name: firstName, link }),
+    subject: `Reset your ${brand.name} password`,
+    html: resetEmailHtml({ name: firstName, link, brand }),
     text,
     purpose: "NOTIFICATIONS",
     moduleKey: events.MODULE,
@@ -1017,9 +1023,9 @@ async function sendResetEmail(client, { to, name, token, origin }) {
  * news, and it has to carry who the account is for and what it is for — a person
  * who was not expecting it should be able to tell whether it is real.
  */
-function inviteEmailHtml({ name, link, orgName, hours }) {
+function inviteEmailHtml({ name, link, orgName, hours, brand = null }) {
   return systemMailHtml({
-    brand: orgName,
+    brand: brand || orgName,
     heading: `Your ${orgName} account is ready`,
     preheader: `Choose a password to activate it. The link works once and expires in ${hours} hours.`,
     lead: [
@@ -1060,21 +1066,17 @@ async function issueInvite(client, { userId, origin, actor = {} }) {
   const base = origin || `https://app.${config.APP_BASE_DOMAIN}`;
   const link = `${base}/reset-password?token=${encodeURIComponent(token)}`;
   const firstName = user.full_name ? String(user.full_name).trim().split(/\s+/)[0] : "there";
-  let orgName = "Praxis LS";
-  try {
-    const { rows } = await client.query("SELECT legal_name FROM corporate_entity WHERE is_active = true ORDER BY created_at ASC LIMIT 1");
-    if (rows[0] && rows[0].legal_name) orgName = rows[0].legal_name;
-  } catch (err) {
-    // White-labelling the subject line is a nicety; failing the invitation over
-    // it is not. Fall back to the product name. (taxonomy: degraded-optional)
-    logger.warn({ err }, "[auth] could not resolve entity name for invitation");
-  }
+  // The company's Display Name, logo and colour (D7, audit X-01). It used to be
+  // the first entity's LEGAL name, which is not what staff call the company.
+  // mailBrand never throws and falls back to the product name.
+  const brand = await mailBrand(client, { origin: base });
+  const orgName = brand.name;
   const hours = Math.round(INVITE_TTL_MIN / 60);
   const text = `Hi ${firstName},\n\nAn account has been created for you on ${orgName}. Open the link below within ${hours} hours to choose your password (single use):\n\n${link}\n\nNot expecting this? Tell your administrator. The account cannot be used until a password is set.`;
   await emailService.send(client, {
     to: user.email,
     subject: `Activate your ${orgName} account`,
-    html: inviteEmailHtml({ name: firstName, link, orgName, hours }),
+    html: inviteEmailHtml({ name: firstName, link, orgName, hours, brand }),
     text,
     purpose: "NOTIFICATIONS",
     moduleKey: events.MODULE,

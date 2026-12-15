@@ -45,7 +45,6 @@ export const en = {
     noStagesHint:
       "The desk publishes each stage as it is confirmed. Come back once the first one is marked, or open the portal for the documents already on file.",
     loading: "Looking up that reference…",
-    searchAgain: "Try another reference",
     /* ── §8.1's verdict line ────────────────────────────────────────────
        Three statuses, written as an ANSWER rather than as a record's state.
        "IN_PROGRESS" is what the column says; "On the move" is what somebody
@@ -93,7 +92,6 @@ export const fr = {
     noStagesHint:
       "Le bureau publie chaque étape à mesure qu’elle est confirmée. Revenez une fois la première validée, ou ouvrez le portail pour les documents déjà au dossier.",
     loading: "Recherche de cette référence…",
-    searchAgain: "Essayer une autre référence",
     theAnswer: "Où se trouve cet envoi",
     verdictOpened: "Ouvert, pas encore en mouvement",
     verdictMoving: "En mouvement",

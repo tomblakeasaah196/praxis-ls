@@ -14,6 +14,7 @@ import { CountUp } from "@/components/ui/count-up";
 import { getLang } from "@/lib/i18n";
 import { en as shippedEn, fr as shippedFr } from "@/lib/i18n-dict";
 import { pickBilingual, type StatCounter } from "@/lib/site-api";
+import { imageSources, useSiteImages } from "@/lib/site-images";
 import { p } from "@/lib/base-path";
 import { HERO_SCRIMS, SCRIM_SPLIT, SCRIM_STACKED } from "./hero-scrim";
 /* The scrim's floor and stop lists live in `hero-scrim.ts` so the portal's
@@ -269,7 +270,12 @@ export function Hero({
   // photograph here set one there. Preferring the new field without the fallback
   // would blank the hero for all of them on deploy, to fix a problem they had
   // already worked around.
-  const image = branding?.siteHeroUrl || login?.backgroundUrl || null;
+  //
+  // The `home-hero` slot (Settings › Website › Pages › Home) comes before
+  // both: it is the one with a description a screen reader can say (WP-11).
+  const own = imageSources(useSiteImages()["home-hero"], getLang());
+  const image = own?.src || branding?.siteHeroUrl || login?.backgroundUrl || null;
+  const imageAlt = own?.alt || "";
 
   return (
     /* `vignette` darkens the corners of whatever photograph the tenant
@@ -289,8 +295,8 @@ export function Hero({
         <>
           <img
             src={image}
-            alt=""
-            aria-hidden
+            alt={imageAlt}
+            aria-hidden={imageAlt ? undefined : true}
             className="hero-art absolute inset-0 h-full w-full object-cover"
           />
           {/*

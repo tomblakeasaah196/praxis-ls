@@ -305,7 +305,8 @@ async function loadBranding(client) {
   };
   try {
     const { rows } = await client.query(
-      `SELECT key, value FROM setting WHERE section = 'appearance' AND key = ANY($1)`,
+      // LIVE whatever the environment: one look for TEST and LIVE (D2, audit X-04).
+      `SELECT key, value FROM live.setting WHERE section = 'appearance' AND key = ANY($1)`,
       [Object.values(KEYS)],
     );
     const byKey = new Map(rows.map((r) => [r.key, r.value]));

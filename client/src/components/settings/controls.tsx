@@ -20,6 +20,8 @@ import { FilePicker } from "@/components/ui/image-upload";
 import { UploadProgress } from "@/components/ui/upload-progress";
 import { useUpload } from "@/lib/use-upload";
 import { fileToDataUrl, type UploadProfile } from "@/lib/image-compress";
+import { tr } from "@/lib/i18n";
+import { branding as brandingRules } from "@shared";
 
 /** "pending backend" badge. */
 export function Soon({ className }: { className?: string }) {
@@ -196,11 +198,13 @@ export function Toggle({
   onChange,
   label,
   hint,
+  disabled,
 }: {
   checked: boolean;
   onChange: (v: boolean) => void;
   label: string;
   hint?: string;
+  disabled?: boolean;
 }) {
   const uid = React.useId();
   const labelId = `${uid}-label`;
@@ -226,6 +230,7 @@ export function Toggle({
       <Switch
         checked={checked}
         onChange={onChange}
+        disabled={disabled}
         aria-labelledby={labelId}
         aria-describedby={hintId}
       />
@@ -237,10 +242,12 @@ export function Segmented<T extends string>({
   value,
   options,
   onChange,
+  disabled,
 }: {
   value: T;
   options: { value: T; label: string }[];
   onChange: (v: T) => void;
+  disabled?: boolean;
 }) {
   return (
     <div className="inline-flex rounded-lg border bg-accent/40 p-0.5">
@@ -249,8 +256,10 @@ export function Segmented<T extends string>({
           key={o.value}
           type="button"
           onClick={() => onChange(o.value)}
+          disabled={disabled}
+          aria-pressed={value === o.value}
           className={cn(
-            "rounded-md px-3 py-1.5 text-xs font-semibold transition-colors",
+            "rounded-md px-3 py-1.5 text-xs font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-60",
             value === o.value
               ? "bg-card text-foreground shadow-sm"
               : "text-muted-foreground hover:text-foreground",
@@ -335,31 +344,83 @@ export function Slider({
 
 export function ColorRow({
   token,
+  label,
   value,
   onChange,
+  placeholder,
+  error,
+  about,
+  disabled,
 }: {
-  token: string;
+  /** The CSS token, printed in code type when there is no `label`. */
+  token?: string;
+  /** A name a person reads ("Text on Primary"). Replaces the token (audit AP-04). */
+  label?: string;
   value: string;
   onChange: (v: string) => void;
+  /** What an empty field inherits, shown in the swatch and as the placeholder. */
+  placeholder?: string;
+  /** The inline error, from `@praxis/shared` branding.colourError (audit AP-02). */
+  error?: string | null;
+  about?: string;
+  disabled?: boolean;
 }) {
-  const safe = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(value) ? value : "#000000";
+  const uid = React.useId();
+  const isHex = (v?: string) => !!v && /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(v);
+  const expand = (v: string) =>
+    v.length === 4 ? `#${v.slice(1).replace(/./g, (c) => c + c)}` : v;
+  const shown = isHex(value) ? value : isHex(placeholder) ? placeholder! : "#000000";
+  const name = label || token || "";
+  const errId = `${uid}-err`;
+  const aboutId = `${uid}-about`;
+  const describedBy =
+    [error ? errId : null, about ? aboutId : null].filter(Boolean).join(" ") ||
+    undefined;
   return (
-    <div className="flex items-center gap-2">
-      <input
-        type="color"
-        value={safe}
-        onChange={(e) => onChange(e.target.value)}
-        className="h-7 w-7 flex-none cursor-pointer rounded border bg-transparent p-0.5"
-        aria-label={token}
-      />
-      <code className="w-24 flex-none text-[11px] text-muted-foreground">
-        {token}
-      </code>
-      <Input
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        className="h-8 text-xs"
-      />
+    <div className="flex flex-col gap-1">
+      <div className="flex items-center gap-2">
+        <input
+          type="color"
+          value={expand(shown)}
+          onChange={(e) => onChange(e.target.value)}
+          disabled={disabled}
+          className="h-7 w-7 flex-none cursor-pointer rounded border bg-transparent p-0.5 disabled:cursor-not-allowed"
+          aria-label={name}
+        />
+        {label ? (
+          <span className="flex w-32 flex-none items-center gap-1.5">
+            <label htmlFor={`${uid}-hex`} className="text-xs font-medium text-foreground">
+              {label}
+            </label>
+            {/* SIBLING of the label, never inside it. §3.17. */}
+            {about && (
+              <InfoHint label={`About ${label}`} textId={aboutId}>
+                {about}
+              </InfoHint>
+            )}
+          </span>
+        ) : (
+          <code className="w-24 flex-none text-[11px] text-muted-foreground">
+            {token}
+          </code>
+        )}
+        <Input
+          id={`${uid}-hex`}
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          placeholder={placeholder}
+          disabled={disabled}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={describedBy}
+          aria-label={label ? undefined : name}
+          className="h-8 text-xs"
+        />
+      </div>
+      {error && (
+        <p id={errId} role="alert" className="text-xs text-destructive">
+          {error}
+        </p>
+      )}
     </div>
   );
 }
@@ -380,11 +441,24 @@ export function ImageField({
   shape = "logo",
   upload,
   profile = "brand",
+  disabled = false,
+  field,
+  showUrl = true,
+  about,
 }: {
   label: string;
+  /** Behind an ⓘ beside the label. */
+  about?: string;
   value: string;
   onChange: (url: string) => void;
   soon?: boolean;
+  /** View-only: the picture shows, nothing can be changed (audit AP-03). */
+  disabled?: boolean;
+  /** Which branding picture this is, so a refusal names it (audit PW-05). */
+  field?: "logo" | "logoAlt" | "favicon";
+  /** The paste-a-URL box. Off where the stored path means nothing to a
+   *  person, like the sign-in background (audit LS-06). */
+  showUrl?: boolean;
   maxBytes?: number;
   /** Minimum source dimensions required by the receiving endpoint. */
   minimumWidth?: number;
@@ -434,7 +508,7 @@ export function ImageField({
       const dataUrl = await fileToDataUrl(file);
       return upload
         ? await upload(dataUrl, ctx.onProgress)
-        : (await uploadImage(dataUrl, ctx.onProgress)).logoUrl;
+        : (await uploadImage(dataUrl, ctx.onProgress, field)).logoUrl;
     },
     onAllComplete: ([url]) => {
       if (url) onChange(url);
@@ -458,16 +532,18 @@ export function ImageField({
   }, [item?.state, item?.error, item?.errorCause]);
 
   function onFile(file?: File | null) {
-    if (!file) return;
+    if (!file || disabled) return;
     setErr(null);
-    if (!file.type.startsWith("image/")) {
-      return setErr("That's not an image file.");
+    // Exactly what the server stores (audit PW-05): it refuses AVIF, HEIC and
+    // BMP, so the picker does not offer them and a drop says so here.
+    if (!brandingRules.UPLOAD_ACCEPT.split(",").includes(file.type)) {
+      return setErr(tr("Use a PNG, JPEG, WebP, SVG or GIF image."));
     }
     void uploader.pick([file]);
   }
 
   return (
-    <Field label={label} soon={soon}>
+    <Field label={label} soon={soon} about={about}>
       {/* The drop target adds a POINTER-ONLY shortcut on top of FilePicker's
           own control, which is what keyboard and AT users activate — so the
           drag handlers below are an enhancement, not the control. That is the
@@ -506,8 +582,8 @@ export function ImageField({
         <div className="min-w-0 flex-1 space-y-1">
           <FilePicker
             variant="inline"
-            accept="image/*"
-            disabled={uploading}
+            accept={brandingRules.UPLOAD_ACCEPT}
+            disabled={uploading || disabled}
             trigger={
               uploading
                 ? "Uploading…"
@@ -526,24 +602,29 @@ export function ImageField({
           )}
         </div>
       </div>
-      <div className="flex items-center gap-2">
-        <Input
-          value={value.startsWith("data:") ? "" : value}
-          onChange={(e) => onChange(e.target.value)}
-          placeholder="…or paste a hosted URL"
-          className="h-8 text-xs"
-        />
-        {value && (
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            onClick={() => onChange("")}
-          >
-            Clear
-          </Button>
-        )}
-      </div>
+      {(showUrl || value) && !disabled && (
+        <div className="flex items-center gap-2">
+          {showUrl && (
+            <Input
+              value={value.startsWith("data:") ? "" : value}
+              onChange={(e) => onChange(e.target.value)}
+              placeholder="…or paste a hosted URL"
+              aria-label={`${label}: URL`}
+              className="h-8 text-xs"
+            />
+          )}
+          {value && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => onChange("")}
+            >
+              {tr("Clear")}
+            </Button>
+          )}
+        </div>
+      )}
       {hint && <p className="text-[11px] text-muted-foreground">{hint}</p>}
       {err && <p className="text-xs text-destructive">{err}</p>}
     </Field>

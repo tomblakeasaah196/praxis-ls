@@ -3,7 +3,7 @@
 /**
  * Insights — the editor's surface (WS5).
  *
- * Gated on MOD-29 like the rest of the website admin. The PUBLIC read is a
+ * Gated on MOD-80 like the rest of the website admin. The PUBLIC read is a
  * separate module, `insight_public`, mounted at /public/insights and gated on
  * the `website` feature; this one is not, for the reason `site_content` gives:
  * a writer must be able to draft before the package is switched on, and a
@@ -18,6 +18,7 @@ const { asyncHandler } = require("../../../utils/errors");
 const service = require("./insight.service");
 const events = require("./insight.events");
 const v = require("./insight.validator");
+const { oneWebsite } = require("../../site/one-website");
 
 const MODULE = events.MODULE;
 const router = express.Router();
@@ -25,6 +26,8 @@ const router = express.Router();
 // Writing the tenant's articles is staff work. Nothing here is reachable
 // without an account.
 router.use(authMiddleware);
+// One website, articles included, edited in LIVE from TEST or LIVE (D9).
+router.use(oneWebsite());
 
 router.get("/", requirePermission(MODULE, "view"), v.listQuery, asyncHandler(async (req, res) => {
   const { tag, kind } = req.validatedQuery;

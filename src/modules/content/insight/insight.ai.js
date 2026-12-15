@@ -1,5 +1,5 @@
 /**
- * Insights (MOD-29) AI manifest.
+ * Insights (MOD-80) AI manifest.
  *
  * Reads are open to anyone who can view the website editor: the assistant can
  * list the library, read one article, and say what is scheduled or still a
@@ -12,7 +12,7 @@
 const service = require("./insight.service");
 const validator = require("./insight.validator");
 
-const MOD = "MOD-29";
+const MOD = "MOD-80";
 
 module.exports = {
   entity: "insight_article",

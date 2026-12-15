@@ -18,7 +18,7 @@
  *
  * The screen is `master/service-types` — the taxonomy lives in the Master Data
  * hub in the UI; the backend module stays under `operations` because it rides
- * MOD-79 (Master Data: Service Types, USR-02); the website reads stay MOD-29
+ * MOD-79 (Master Data: Service Types, USR-02); the website reads are MOD-80 (Website)
  * (see service_type.events.js).
  */
 const service = require("./service_type.service");
@@ -103,7 +103,7 @@ module.exports = {
     },
     {
       key: "list_website_services",
-      service: (c) => websiteServices(c), permission: { module: "MOD-29", action: "view" },
+      service: (c) => websiteServices(c), permission: { module: "MOD-80", action: "view" },
       describe: "The website services a visitor can ask a quote for (Sea Freight, Air Freight, ...): each with the ERP service types it quotes for (members: id, name, flow, Incoterms), its own quote routing rules, and the generic routing rules (direction IMPORT/EXPORT by span O/M/D/OM/MD/OMD of the work, to END_TO_END, IMPORT, EXPORT, a named TYPE or DESK review).",
     },
     {
@@ -112,7 +112,7 @@ module.exports = {
         const found = await websiteService.evaluateFor(c, p && p.website_service_id, (p && p.answers) || {});
         return found ? { website_service: found.name, ...found.result } : { error: "not a published website service" };
       },
-      permission: { module: "MOD-29", action: "view" },
+      permission: { module: "MOD-80", action: "view" },
       describe: "Run the quote engine without filing anything: give website_service_id and answers { direction IMPORT|EXPORT, knows YES|NO, incoterm (when knows YES), party BUYER|SELLER, start SUPPLIER_PREMISES|ORIGIN_PORT|DESTINATION_PORT, end ORIGIN_PORT|DESTINATION_PORT|PREMISES|PREMISES_DUTY_PAID, insured YES|NO (C terms), member (when two types tie) }, any of them NOT_SURE. Returns the next question when incomplete; else the outcome (RESOLVED with service_type_id, or DESK with a reason), the Incoterm and how it was reached, the scope of work and the sentence a visitor reads.",
     },
     {

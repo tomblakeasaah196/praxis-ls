@@ -123,10 +123,15 @@
         var SURFACE_DARK = "#12161e";
         try {
           var stored = localStorage.getItem("praxis.theme");
+          // No choice of their own: the company's Theme Mode (D6), which the
+          // branding read stores; with neither, follow the system.
+          var company = localStorage.getItem("praxis.theme.company");
           var mode =
             stored === "light" || stored === "dark" || stored === "system"
               ? stored
-              : "system";
+              : company === "light" || company === "dark"
+                ? company
+                : "system";
           var isDark =
             mode === "dark" ||
             (mode === "system" &&

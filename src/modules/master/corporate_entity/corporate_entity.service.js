@@ -74,6 +74,29 @@ const CREATE_CAMEL_ALIASES = {
  * entity response without re-executing this transaction, which prevents duplicate
  * entities and duplicate initial addresses on reconnect (outbox flush).
  */
+/**
+ * Numbers are unique per company because each company's Document Prefix leads
+ * them (audit D4, 15/12/2026). Two companies with one prefix would print the
+ * same SLAS-INV-2026-0001 from two counters, so a prefix another company
+ * already uses is refused.
+ */
+async function assertDocPrefixFree(client, prefix, exceptId = null) {
+  const p = typeof prefix === "string" ? prefix.trim() : "";
+  if (!p) return;
+  const { rows } = await client.query(
+    "SELECT code FROM corporate_entity WHERE upper(btrim(doc_prefix)) = upper($1) AND ($2::uuid IS NULL OR entity_id <> $2::uuid) LIMIT 1",
+    [p, exceptId],
+  );
+  if (rows[0]) {
+    throw new AppError(
+      "DOC_PREFIX_IN_USE",
+      `The Document Prefix ${p} is already used by ${rows[0].code}. Each company needs its own, or their document numbers would be the same.`,
+      409,
+      { doc_prefix: ["Already used by " + rows[0].code + "."] },
+    );
+  }
+}
+
 async function create(client, input = {}, actorArg = null) {
   const { actor = actorArg || {}, ...body } = input;
   for (const [camel, col] of Object.entries(CREATE_CAMEL_ALIASES)) {
@@ -90,6 +113,7 @@ async function create(client, input = {}, actorArg = null) {
   const existing = await repo.getByCode(client, code);
   if (existing) throw new AppError("DUPLICATE_CODE", "An entity with code " + code + " already exists", 409);
   rules.assertFiscalMonth(entityBody.fiscal_year_start_month);
+  await assertDocPrefixFree(client, entityBody.doc_prefix);
 
   if (entityBody.parent_entity_id) {
     const parent = await repo.get(client, entityBody.parent_entity_id);
@@ -259,6 +283,9 @@ async function update(client, { id, patch = {}, actor = {} }) {
   for (const k of repo.WRITABLE) if (patch[k] !== undefined) fields[k] = patch[k];
   if (patch.bank_block !== undefined) fields.bank_block = JSON.stringify(patch.bank_block || {});
   rules.assertFiscalMonth(fields.fiscal_year_start_month);
+  if (fields.doc_prefix !== undefined && String(fields.doc_prefix || "").trim() !== String(before.doc_prefix || "").trim()) {
+    await assertDocPrefixFree(client, fields.doc_prefix, id);
+  }
 
   // Re-parenting through the generic PATCH goes through the same cycle guard as
   // the dedicated structure endpoint — otherwise the guard is one request away

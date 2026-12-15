@@ -59,7 +59,7 @@ import { useList, useRefresh, errMsg } from "@/lib/use-resource";
 import { tr } from "@/lib/i18n";
 import * as api from "@/lib/insights-api";
 import * as site from "@/lib/site-content-api";
-import { WebsiteNav } from "./website-nav";
+import { WebsiteFrame, WebsiteNav } from "./website-nav";
 /* One copy, shared with the editor — which now pins too, so a writer who has
    just made a piece an announcement does not have to come back here to put it
    on the home page. See website-insight-pin.tsx. */
@@ -82,7 +82,7 @@ const readyToPublish = (r: api.InsightArticle) =>
 type KindFilter = "all" | api.InsightKind;
 
 export function WebsiteInsightsPage() {
-  const can = useCan("MOD-29");
+  const can = useCan("MOD-80");
   const { rows, error, loading } = useList<api.InsightArticle>("/insights");
   const refresh = useRefresh();
   const nav = useNavigate();
@@ -115,7 +115,7 @@ export function WebsiteInsightsPage() {
   React.useEffect(() => {
     let alive = true;
     // Uncached, like the pages screen: a screen ABOUT the website should notice
-    // the package being switched on without a reload. A 403 (MOD-29 edit but
+    // the package being switched on without a reload. A 403 (website edit but
     // not view) simply leaves the notice undrawn.
     site
       .fetchSiteMeta()
@@ -261,7 +261,7 @@ export function WebsiteInsightsPage() {
     {
       key: "_a",
       label: "",
-      // Edit, Publish, Pin and Delete are all `edit` on MOD-29
+      // Edit, Publish, Pin and Delete are all `edit` on the website module
       // (insight.routes.js); a reader gets no cell at all.
       render: (r) =>
         can("edit") ? (
@@ -317,6 +317,7 @@ export function WebsiteInsightsPage() {
   ];
 
   return (
+    <WebsiteFrame>
     <ListPage<api.InsightArticle>
       eyebrow={<HubCrumb area="Settings" to="/settings" />}
       title={tr("Insights")}
@@ -473,6 +474,7 @@ export function WebsiteInsightsPage() {
         }
       />
     </ListPage>
+    </WebsiteFrame>
   );
 }
 

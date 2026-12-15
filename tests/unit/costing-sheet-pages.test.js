@@ -91,7 +91,7 @@ describe("one language per sheet", () => {
     for (const w of ENGLISH) expect(t).not.toContain(w);
     // The Dictionary's French name, not the English copy the line was saved with.
     expect(t).toContain("Dédouanement");
-    expect(t).toContain("Frais de manutention terminal (THC) — FT45HC");
+    expect(t).toContain("Frais de manutention terminal (THC), FT45HC");
   });
 
   test("a description somebody typed over the Dictionary name prints as typed", () => {
