@@ -1,6 +1,6 @@
 # Master Data money audit, 15/12/2026
 
-The audit behind the Help Center chapter for Master Data, group 2 of 3: **Treasury, Currencies and Tax** (`doc/HELP_CENTER.md` §13). 54 findings (9 high, 21 medium, 24 low), met as a user would meet the screens: the three lists, the treasury account 360 and its tabs, the account, category, signatory, document and cash-count forms, the currency 360 with its rates and sync, the tax jurisdiction with its families, codes and versions, for every role that can open them, on a computer and on a phone, in TEST and in LIVE.
+The audit behind the Help Center chapter for Master Data, group 2 of 3: **Treasury, Currencies and Tax** (`doc/HELP_CENTER.md` §13). 54 findings (9 high, 21 medium, 24 low), and 6 more found while writing the chapter, met as a user would meet the screens: the three lists, the treasury account 360 and its tabs, the account, category, signatory, document and cash-count forms, the currency 360 with its rates and sync, the tax jurisdiction with its families, codes and versions, for every role that can open them, on a computer and on a phone, in TEST and in LIVE.
 
 The tracker is `doc/MASTER_DATA_MONEY_AUDIT_TRACKER_2026-12-15.xlsx`. This file is its source and the record of the decisions. Group 1 (Clients, Suppliers, Corporate Entities) is `doc/MASTER_DATA_PARTIES_AUDIT_2026-12-14.md`; group 3 (Service Types, Financial Dictionary, Expense Rates) has its own chat. Tax rates for a new Finance Law already have a chapter, `doc/manual/finance-law-rates.md`, and are audited here only where they meet the Tax screen.
 
@@ -127,6 +127,53 @@ Owner: **THIS CHAT** (fixed before the chapter is written), **VIDEO CHAT**, **NO
 |---|---|---|---|---|---|---|---|
 | G-01 | MED | The TEST treasury accounts have no category, so every chip reads (0), every row shows "—" and Readiness asks for a category nobody can set. They have no bank details, signatories, documents or entries, so the 360 has nothing to show. LIVE has no treasury accounts at all. | `scripts/tenant (sandbox seed); scripts/video/ground.js` | ensureMasterDataMoney in ground: categories on the TEST accounts, bank details, a signatory, a bank letter, a few posted entries. | Seen | D8 | THIS CHAT |
 | G-02 | LOW | The audit's own tries changed TEST: Afriland verified, USD deleted. | filming copy | The ground function resets both. | Seen |  | THIS CHAT |
+
+### Found while writing the chapter
+
+| # | Sev | Finding | Where | Fix | Evidence | Decision | Owner |
+|---|---|---|---|---|---|---|---|
+| W-01 | MED | While a Verify waited for the chain in LIVE, Verify was still offered, and pressing it raised a second request. Set as Primary and Deactivate the same. | `dossier.tsx` | Hide each action while its own change waits. | Seen (Serge, LIVE) | D2 | THIS CHAT |
+| W-02 | LOW | The tax rate summary printed French in the English build ("barème progressif", "plafond 750 000"). | `tax-codes.ts` | Words through `tr()`, numbers through the reader's locale. | Seen | D7 | THIS CHAT |
+| W-03 | LOW | The reconciliation tab printed "État de rapprochement" in the English build, and "Build reconciliation" in sentence case. | `reconciliation-tab.tsx` | English key, French in the dictionary; Title Case button. | Seen |  | THIS CHAT |
+| W-04 | MED | New Account: the Category list had no accessible name, and in the two-column form it was squeezed to four letters. New Category sat inside the same Field, so the wrapper took the label's id. | `account-modal.tsx` | The list is the Field's only child; New Category is an icon button beside it, its name and tooltip kept. | Seen (picture), axe tree | | THIS CHAT |
+| W-05 | LOW | Filming ground: Currencies had no rate and showed the filming copy's failed sync (no provider key); the LIVE Verify was dated on the filming day, after the pictures' clock. | `scripts/video/ground.js` | A week of the feed and a night's sync that worked in TEST; the request dated 30/11/2026. | Seen | D8 | THIS CHAT |
+| W-06 | LOW | An empty value prints an em dash ("Routing Code —", Override and Set By in the rate table). It comes from the shared cell formatter used across the product. | `lib/format.ts (cell)` | A product-wide change, not this chat's: left for a sweep of `cell()`. | Seen |  | NONE |
+
+## State at Finish (15/12/2026)
+
+Every THIS CHAT row has a fix: 58 DONE, 1 PARTIAL (TD-11), none OPEN. W-06 is left, as above. The tracker
+carries the files, the test and the date of each.
+
+What changed, in short:
+
+- **D1, D8.** A treasury account's header keeps Edit, and Verify while unverified; Set as Primary, Mark
+  Unverified and Activate or Deactivate are behind Account Actions, each confirmed. Deactivating the primary
+  asks which account takes over. An account with no category can be given one, once; a company's own
+  categories have Edit Category and Deactivate Category.
+- **D2.** In LIVE, Verify, Set as Primary, Deactivate and a change to the bank details raise a request on the
+  chain *Treasury account change approval* (seed 909915, one CEO step). TEST applies at once. The account
+  shows what waits, who raised it and who decides it; the requester is never offered Approve.
+- **D3.** Set as Base is refused once a journal entry is posted, in words, and the page says why it is not
+  offered.
+- **D4.** Treasury's page, 360, lines, signatories and documents need Treasury edit or Journals view; the
+  account pickers on other screens still read the list with view alone.
+- **D5, D6, D7** as decided: no Deactivate on a jurisdiction with codes, Applies To and Base Rule are pick
+  lists, the tax families read in English with their acronym.
+- **TD-11 is partial.** The KPI drill names the ledger code and offers View in Journals, but Journals has no
+  filter by account yet, so the reader searches for the code there.
+
+Checked on a local filming copy while taking the chapter's eleven pictures (TEST and LIVE, desktop 1440
+and phone 390), as Serge and Patrick: the three screens open with no refusal and no sideways scroll, and in
+LIVE the waiting Verify shows on the account with Approve and Reject for Patrick. D4 for Operations and Sales
+(an account on a form, not the Treasury screen) is held by the server and client tests in
+`tests/unit/treasury-money-audit.test.js` and `client/src/lib/route-access` rather than re-checked by hand.
+
+Not verified, or left:
+
+- W-06, the em dash for an empty value, is the shared formatter's and left for a product-wide sweep.
+- The exchange-rate sync was not run against the real provider: the filming copy has no key, so the
+  pictures show a sync seeded by the ground.
+- Not checked in a real phone browser; the phone checks were a 390px viewport in Chromium.
 
 ## Questions for JBS Praxis
 
