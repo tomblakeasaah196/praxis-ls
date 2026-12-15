@@ -320,6 +320,8 @@ async function loadPage(def: WebsitePageDef): Promise<Loaded> {
 function PageCard({ def }: { def: WebsitePageDef }) {
   const can = useCan("MOD-80");
   const editable = can("edit");
+  // The Forms card is Settings configuration (MOD-70), not website content.
+  const canSettings = useCan("MOD-70");
   const lang = useRequiredSiteLanguage();
   const [confirm, confirmElement] = useConfirm();
   const [loaded, setLoaded] = React.useState<Loaded | null>(null);
@@ -654,7 +656,7 @@ function PageCard({ def }: { def: WebsitePageDef }) {
 
           {editable && <SaveFoot busy={busy} dirty={dirty} onSave={() => void save()} onDiscard={() => void load()} />}
 
-          {def.key === "contact" && (
+          {def.key === "contact" && canSettings("view") && (
             <div className="mt-8">
               <WebsiteFormsCard />
             </div>
