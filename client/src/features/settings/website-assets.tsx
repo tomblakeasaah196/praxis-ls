@@ -140,8 +140,8 @@ export function AssetSlotField({
 }) {
   const spec = api.ASSET_SLOTS[slot];
   // The grant `mediaSlotGate` asks for (site_settings.routes.js): an entity
-  // cover is `edit` on Master Data (MOD-01) or the website (MOD-29), every
-  // other slot `edit` on MOD-29. A role without it sees the image and nothing
+  // cover is `edit` on Master Data (MOD-01) or the website (MOD-80), every
+  // other slot `edit` on MOD-80. A role without it sees the image and nothing
   // to change it with.
   const can = useCan("MOD-80");
   const mayWrite =

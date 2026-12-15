@@ -41,7 +41,7 @@ vi.mock("@/app/auth/auth-context", async () => {
 });
 
 /** What `/site/meta` answers, per test. `null` throws — the 403 a user without
- *  MOD-29 view gets, and the network failure, are the same case here. */
+ *  MOD-80 view gets, and the network failure, are the same case here. */
 let metaAnswer: { website_enabled: boolean } | null = { website_enabled: true };
 
 vi.mock("@/lib/api-client", async () => {
@@ -84,7 +84,7 @@ function stub(title: string) {
 import { HubTabs } from "@/components/tabbed-hub";
 import { SettingsHub } from "./settings-hub";
 
-/** MOD-70 opens the hub's other tabs; MOD-29 is the one this tab needs. */
+/** MOD-70 opens the hub's other tabs; MOD-80 is the one this tab needs. */
 const ADMIN = ["MOD-70", "MOD-80"];
 
 function shell(modules: string[]): ShellContextValue {
