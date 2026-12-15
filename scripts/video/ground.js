@@ -531,6 +531,33 @@ async function ensureMasterDataMoney(log = console.warn) {
     await c.query(
       `INSERT INTO currency (code, name, symbol, decimals, is_base, is_active)
        VALUES ('USD', 'US Dollar', '$', 2, false, true) ON CONFLICT (code) DO NOTHING`);
+
+    // ── Currencies as a working company sees them ──────────────────────────────
+    // The register was added at the start of the year, not on the day of filming.
+    await c.query(
+      `UPDATE currency SET created_at = '2026-01-05 09:00+01', updated_at = '2026-01-05 09:00+01'
+        WHERE created_at > '2026-12-01'`);
+    // A week of the nightly feed against the base (stored as the provider gives it:
+    // 1 XAF = n of the quote). The euro is at fixed parity and is never synced.
+    const FEED = { USD: 1 / 603.4, CNY: 1 / 84.6, NGN: 2.61 };
+    const DAYS = ["2026-11-24", "2026-11-25", "2026-11-26", "2026-11-27", "2026-11-28", "2026-11-29", "2026-11-30", "2026-12-01"];
+    for (const [i, day] of DAYS.entries()) {
+      const drift = 1 + ((i % 5) - 2) * 0.0015;
+      for (const [quote, rate] of Object.entries(FEED)) {
+        await c.query(
+          `INSERT INTO fx_rate_daily (base_code, quote_code, rate, as_of_date, source, is_override, fetched_at)
+           SELECT 'XAF', $1, $2, $3::date, 'exchangerate-api', false, ($3::date + time '00:00') AT TIME ZONE 'Africa/Douala'
+            WHERE NOT EXISTS (SELECT 1 FROM fx_rate_daily WHERE base_code = 'XAF' AND quote_code = $1 AND as_of_date = $3::date)`,
+          [quote, (rate * drift).toFixed(10), day]);
+      }
+    }
+    // The last sync is the night's, and it worked: a failed run left by a filming
+    // copy with no provider key is not what the company sees.
+    await c.query("DELETE FROM fx_sync_run WHERE status = 'error' OR started_at > '2026-12-01 01:00+01'");
+    await c.query(
+      `INSERT INTO fx_sync_run (base_code, trigger, status, updated_count, reason, started_at, finished_at)
+       SELECT 'XAF', 'cron', 'ok', 3, 'EUR (BEAC) at fixed parity: not synced', '2026-12-01 00:00:04+01', '2026-12-01 00:00:06+01'
+        WHERE NOT EXISTS (SELECT 1 FROM fx_sync_run)`);
   } finally {
     await c.end();
   }
@@ -554,6 +581,10 @@ async function ensureMasterDataMoney(log = console.warn) {
       await treasury.verify(live, { id: acc.treasury_account_id, actor, env: "live" });
       log("LIVE data: a bank account whose Verify waits for the CEO");
     }
+    // Raised the day before the pictures' clock (01/12/2026), not on the day of filming.
+    await live.query(
+      `UPDATE party_change_request SET requested_at = '2026-11-30 16:20+01', created_at = '2026-11-30 16:20+01'
+        WHERE party_kind = 'treasury_account' AND status = 'PENDING' AND requested_at > '2026-12-01'`);
   } finally {
     await live.end();
   }

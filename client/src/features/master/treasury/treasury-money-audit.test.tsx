@@ -503,6 +503,9 @@ describe("Treasury account form (TF-01, TF-03..TF-05, D8)", () => {
     await user.click((await screen.findAllByRole("button", { name: "New Account" }))[0]);
     const again = await screen.findByRole("dialog", { name: /New Treasury Account/ });
     expect(within(again).getByRole("button", { name: "New Category" })).toBeInTheDocument();
+    // The list keeps its name with New Category beside it (found while writing
+    // the chapter: the wrapper took the label's id and the list had none).
+    expect(within(again).getByRole("combobox", { name: "Category" })).toBeInTheDocument();
   });
 });
 

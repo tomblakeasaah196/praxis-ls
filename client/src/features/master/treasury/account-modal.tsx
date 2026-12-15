@@ -43,6 +43,7 @@
 import * as React from "react";
 import { tr, tv } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
+import { PlusIcon } from "@/components/ui/icons";
 import { DateField } from "@/components/ui/date-field";
 import { Modal, Field, Select } from "@/components/ui/modal";
 import { Input } from "@/components/ui/input";
@@ -487,13 +488,17 @@ export function AccountModal({
                 />
               </Field>
             ) : (
-              <Field
-                label={isEdit ? <>{tr("Category")}<PERMANENT /></> : tr("Category")}
-                htmlFor="treasury-category"
-                required
-                about={isEdit ? tr("Set once. After that it stays fixed.") : undefined}
-              >
-                {isEdit ? (
+              // The list is the Field's only child, so the label names it. With
+              // New Category inside the Field too, the wrapper took the id and
+              // the list was announced with no name at all.
+              <div className="flex items-end gap-2">
+                <Field
+                  label={isEdit ? <>{tr("Category")}<PERMANENT /></> : tr("Category")}
+                  htmlFor="treasury-category"
+                  required
+                  about={isEdit ? tr("Set once. After that it stays fixed.") : undefined}
+                  className="flex-1"
+                >
                   <Select
                     id="treasury-category"
                     value={categoryId}
@@ -501,28 +506,22 @@ export function AccountModal({
                   >
                     {categoryOptions}
                   </Select>
-                ) : (
-                  <div className="flex items-center gap-2">
-                    <Select
-                      id="treasury-category"
-                      value={categoryId}
-                      onChange={(e) => setCategoryId(e.target.value)}
-                      className="flex-1"
-                    >
-                      {categoryOptions}
-                    </Select>
-                    {canNewCategory && (
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={() => setNewCatOpen(true)}
-                      >
-                        {tr("New Category")}
-                      </Button>
-                    )}
-                  </div>
+                </Field>
+                {/* An icon: in a two-column form a worded button left the list
+                    four letters wide. Its name, and its tooltip, stay. */}
+                {!isEdit && canNewCategory && (
+                  <Button
+                    variant="outline"
+                    size="icon"
+                    icon={null}
+                    aria-label={tr("New Category")}
+                    title={tr("New Category")}
+                    onClick={() => setNewCatOpen(true)}
+                  >
+                    <PlusIcon width={16} height={16} aria-hidden="true" />
+                  </Button>
                 )}
-              </Field>
+              </div>
             )}
             <Field label={tr("Currency")} htmlFor="treasury-currency">
               <CurrencySelect
