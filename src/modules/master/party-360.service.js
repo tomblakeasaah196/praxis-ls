@@ -77,7 +77,10 @@ async function clientOpenInvoices(c, partyId) {
  *  whole — so its full amount_ttc is the outstanding balance. */
 async function supplierOpenInvoices(c, partyId) {
   const { rows } = await c.query(
-    `SELECT supplier_invoice_id AS id, doc_number, due_on, amount_ttc AS amount
+    // P-03: a bill is summed in the base currency (amount × its own posted
+    // fx_rate, 1 for a base-currency bill) and shown in its own.
+    `SELECT supplier_invoice_id AS id, doc_number, due_on, amount_ttc * fx_rate AS amount,
+            currency, amount_ttc AS amount_doc
        FROM supplier_invoice WHERE supplier_id = $1 AND status = 'POSTED_LOCKED'`,
     [partyId],
   );
@@ -93,6 +96,7 @@ function annotateAging(rows, asOf) {
       doc_number: r.doc_number || null,
       due_on: r.due_on || null,
       amount: Number(r.amount) || 0,
+      ...(r.currency ? { currency: String(r.currency).trim(), amount_doc: Number(r.amount_doc) || 0 } : {}),
       bucket: bucketOf(daysOver),
       days_overdue: daysOver !== null && daysOver > 0 ? daysOver : 0,
       days_until_due: daysOver !== null && daysOver < 0 ? -daysOver : null,
@@ -228,15 +232,15 @@ async function supplierKpis(c, partyId) {
   const payable = await one(
     c,
     `SELECT
-       COALESCE(SUM(amount_ttc) FILTER (WHERE status = 'POSTED_LOCKED'), 0) AS payables,
-       COALESCE(SUM(amount_ttc) FILTER (WHERE status = 'POSTED_LOCKED' AND due_on < CURRENT_DATE), 0) AS overdue,
+       COALESCE(SUM(amount_ttc * fx_rate) FILTER (WHERE status = 'POSTED_LOCKED'), 0) AS payables,
+       COALESCE(SUM(amount_ttc * fx_rate) FILTER (WHERE status = 'POSTED_LOCKED' AND due_on < CURRENT_DATE), 0) AS overdue,
        MIN(due_on) FILTER (WHERE status = 'POSTED_LOCKED' AND due_on < CURRENT_DATE) AS oldest_due
      FROM supplier_invoice WHERE supplier_id = $1`,
     [partyId],
   );
   const ytd = await one(
     c,
-    `SELECT COALESCE(SUM(amount_ttc), 0) AS v FROM supplier_invoice
+    `SELECT COALESCE(SUM(amount_ttc * fx_rate), 0) AS v FROM supplier_invoice
       WHERE supplier_id = $1 AND status = ANY($2)
         AND date_part('year', created_at) = date_part('year', CURRENT_DATE)`,
     [partyId, SUPPLIER_POSTED],
@@ -329,7 +333,7 @@ async function supplierDossier(c, { partyId, canSeeFinancials = false, viewer = 
     await compliance.glParity(c, { kind: "supplier", partyId }),
   ];
   const purchase_orders = (await c.query("SELECT po_id, doc_number, total_ttc, status, created_at FROM purchase_order WHERE supplier_id = $1 ORDER BY created_at DESC LIMIT 25", [partyId])).rows;
-  const supplier_invoices = (await c.query("SELECT supplier_invoice_id, doc_number, amount_ttc, wht_total, status, due_on, created_at FROM supplier_invoice WHERE supplier_id = $1 ORDER BY created_at DESC LIMIT 25", [partyId])).rows;
+  const supplier_invoices = (await c.query("SELECT supplier_invoice_id, doc_number, amount_ttc, wht_total, currency, fx_rate, status, due_on, created_at FROM supplier_invoice WHERE supplier_id = $1 ORDER BY created_at DESC LIMIT 25", [partyId])).rows;
 
   // 360 richness (§3): AVL scorecard (computed on load), aliases, likely
   // duplicates, and any pending change requests.

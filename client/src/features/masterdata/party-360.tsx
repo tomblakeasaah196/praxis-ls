@@ -59,7 +59,10 @@ import { ClientPortalTab } from "@/features/portal/client-portal-staff";
 import { ClientChatPanel } from "@/features/portal/client-chat-panel";
 import { ClientQuoteRequestsTab } from "@/features/sales/client-quote-requests";
 import { AccountManagerCard } from "@/features/portal/account-manager";
-import { ClientSentFiles, RequestFromClientDialog } from "@/features/portal/client-kyc";
+import {
+  ClientSentFiles,
+  RequestFromClientDialog,
+} from "@/features/portal/client-kyc";
 import { useCan, useCanUseModule } from "@/lib/route-access";
 import { ComposeIconButton as MailIconButton } from "@/features/comms/inbox/composer/compose-icon-button";
 import {
@@ -392,10 +395,7 @@ type Editing =
   | { kind: "owner"; row: api.BeneficialOwner };
 
 /** The form's starting values for a row: the fields it shows, nulls as blanks. */
-function formValues(
-  fields: FieldSpec[],
-  row: object,
-): Record<string, unknown> {
+function formValues(fields: FieldSpec[], row: object): Record<string, unknown> {
   const r = row as Record<string, unknown>;
   return Object.fromEntries(
     fields.map((f) => [
@@ -436,7 +436,9 @@ function childCopy(k: ChildKind) {
       edit: tr("Edit Contact"),
       remove: tr("Remove Contact"),
       removeAsk: tr("Remove this contact?"),
-      noOtherPrimary: tr("It is the primary contact, and no other contact becomes primary in its place."),
+      noOtherPrimary: tr(
+        "It is the primary contact, and no other contact becomes primary in its place.",
+      ),
       updated: tr("Contact updated"),
       removed: tr("Contact removed"),
       primarySet: tr("Primary contact set"),
@@ -447,7 +449,9 @@ function childCopy(k: ChildKind) {
       edit: tr("Edit Address"),
       remove: tr("Remove Address"),
       removeAsk: tr("Remove this address?"),
-      noOtherPrimary: tr("It is the primary address, and no other address becomes primary in its place."),
+      noOtherPrimary: tr(
+        "It is the primary address, and no other address becomes primary in its place.",
+      ),
       updated: tr("Address updated"),
       removed: tr("Address removed"),
       primarySet: tr("Primary address set"),
@@ -479,7 +483,9 @@ function childCopy(k: ChildKind) {
     edit: tr("Edit Bank Account"),
     remove: tr("Remove Bank Account"),
     removeAsk: tr("Remove this bank account?"),
-    noOtherPrimary: tr("It is the primary bank account, and no other account becomes primary in its place."),
+    noOtherPrimary: tr(
+      "It is the primary bank account, and no other account becomes primary in its place.",
+    ),
     updated: tr("Bank account updated"),
     removed: tr("Bank account removed"),
     primarySet: tr("Primary bank account set"),
@@ -521,11 +527,17 @@ function editForm(e: Editing): {
   if (e.kind === "registration") {
     // A kind outside the list (an older free-text row) stays selectable.
     const kind = String(e.row.kind || "").toUpperCase();
-    const fields = REGISTRATION_KINDS.includes(kind) || !kind
-      ? REGISTRATION_FIELDS
-      : REGISTRATION_FIELDS.map((f) =>
-          f.key === "kind" ? { ...f, options: [...(f.options ?? []), { value: kind, label: kind }] } : f,
-        );
+    const fields =
+      REGISTRATION_KINDS.includes(kind) || !kind
+        ? REGISTRATION_FIELDS
+        : REGISTRATION_FIELDS.map((f) =>
+            f.key === "kind"
+              ? {
+                  ...f,
+                  options: [...(f.options ?? []), { value: kind, label: kind }],
+                }
+              : f,
+          );
     return {
       title: c.edit,
       fields,
@@ -553,10 +565,16 @@ function editForm(e: Editing): {
   for (const k of hidden) initial[k] = "";
   return {
     title: c.edit,
-    about: tr("Account numbers are hidden for your role. Leave a number blank to keep it, or type the full number to replace it."),
+    about: tr(
+      "Account numbers are hidden for your role. Leave a number blank to keep it, or type the full number to replace it.",
+    ),
     fields: BANK_FIELDS.map((f) =>
       hidden.has(f.key)
-        ? { ...f, placeholder: (row[f.key as keyof api.BankAccount] as string) || undefined }
+        ? {
+            ...f,
+            placeholder:
+              (row[f.key as keyof api.BankAccount] as string) || undefined,
+          }
         : f,
     ),
     initial,
@@ -702,7 +720,8 @@ export function AddDocumentModal({
       if (documentId) {
         await api.documents.update(kind, partyId, documentId, fields);
       } else {
-        documentId = (await api.documents.create(kind, partyId, fields)).document_id;
+        documentId = (await api.documents.create(kind, partyId, fields))
+          .document_id;
         setCreatedId(documentId);
       }
       const created = { document_id: documentId };
@@ -743,7 +762,11 @@ export function AddDocumentModal({
   }
 
   return (
-    <Modal open onClose={onClose} title={createdId ? tr("Edit Document") : tr("Add Document")}>
+    <Modal
+      open
+      onClose={onClose}
+      title={createdId ? tr("Edit Document") : tr("Add Document")}
+    >
       <form onSubmit={save} className="space-y-4">
         <div className="grid gap-3 sm:grid-cols-2">
           <Field label={tr("Type")}>
@@ -856,7 +879,11 @@ type Tab = (typeof CLIENT_TABS)[number];
 // portal PR 3); "Quote requests" what they have asked us to price (meeting 6,
 // PR 2). Suppliers have none of these, so the four are dropped there.
 const SUPPLIER_TABS = CLIENT_TABS.filter(
-  (t) => t !== "Operations" && t !== "Quote requests" && t !== "Portal" && t !== "Messages",
+  (t) =>
+    t !== "Operations" &&
+    t !== "Quote requests" &&
+    t !== "Portal" &&
+    t !== "Messages",
 );
 
 /* ── PR3-C: duplicates, governed merge, scorecard, pending changes ─────────── */
@@ -1069,7 +1096,12 @@ const CONVERT_CARRIED_OVER = [
   "Documents that are not rejected or expired, without a second copy of the file",
 ];
 /** What it does not: each is copied on purpose with Copy from Origin, or added. */
-const CONVERT_TODO = ["Contacts", "Addresses", "Bank accounts", "Verification and activation"];
+const CONVERT_TODO = [
+  "Contacts",
+  "Addresses",
+  "Bank accounts",
+  "Verification and activation",
+];
 
 /** Smart Copy conversion confirm modal (Hard Rule 2): shows what carries over to
  *  the new draft automatically and what does not, requires an explicit
@@ -1099,7 +1131,9 @@ function ConvertModal({
       await (kind === "client"
         ? api.convertFromClient(partyId)
         : api.convertFromSupplier(partyId));
-      onDone(isClient ? tr("Draft supplier created") : tr("Draft client created"));
+      onDone(
+        isClient ? tr("Draft supplier created") : tr("Draft client created"),
+      );
       onClose();
     } catch (e) {
       setError(errMsg(e));
@@ -1137,13 +1171,19 @@ function ConvertModal({
             ))}
           </ul>
           <p className="mt-2 text-sm text-muted-foreground">
-            {tr("Copy contacts, addresses and bank accounts from the new draft, section by section, with Copy from Origin.")}
+            {tr(
+              "Copy contacts, addresses and bank accounts from the new draft, section by section, with Copy from Origin.",
+            )}
           </p>
         </div>
         <Checkbox
           checked={ack}
           onCheckedChange={setAck}
-          label={isClient ? tr("Create a draft supplier from this client") : tr("Create a draft client from this supplier")}
+          label={
+            isClient
+              ? tr("Create a draft supplier from this client")
+              : tr("Create a draft client from this supplier")
+          }
         />
         {error && <ErrorState message={error} />}
       </div>
@@ -1359,7 +1399,16 @@ function AgingDetailModal({
                         ? "Due today"
                         : "No due date"}
                 </Td>
-                <Td r>{money(i.amount)}</Td>
+                <Td r>
+                  {money(i.amount)}
+                  {i.currency &&
+                  i.currency !== "XAF" &&
+                  i.amount_doc !== undefined ? (
+                    <span className="block text-xs text-muted-foreground">
+                      {money(i.amount_doc, i.currency)}
+                    </span>
+                  ) : null}
+                </Td>
               </tr>
             ))}
           </MiniTable>
@@ -1372,48 +1421,117 @@ function AgingDetailModal({
 const SCORE_TONE = (v: number): Tone =>
   v >= 80 ? "ok" : v >= 60 ? "warn" : "bad";
 
-/** Supplier AVL scorecard (§3.3): six sub-scores + overall. Static class names
- *  only (Tailwind cannot purge-detect dynamically built ones). */
+/** Supplier AVL scorecard (§3.3). P-11: a sub-score with no data behind it
+ *  (Claims and Safety have no feed yet; Fulfilment needs a decided purchase
+ *  order) is not printed as if it had been measured; it is named once below.
+ *  "Fulfilment" is closed over decided purchase orders, which is what the
+ *  number is: it is not delivery timeliness. Static class names only. */
+const SCORE_ROWS: [keyof api.Scorecard, string][] = [
+  ["score_on_time", "Fulfilment"],
+  ["score_claims", "Claims"],
+  ["score_disputes", "Disputes"],
+  ["score_responsiveness", "Responsiveness"],
+  ["score_safety", "Safety"],
+  ["score_compliance", "Compliance"],
+];
+
 function ScorecardCard({ s }: { s: api.Scorecard }) {
-  const rows: [string, number][] = [
-    ["On-time", s.score_on_time],
-    ["Claims", s.score_claims],
-    ["Disputes", s.score_disputes],
-    ["Responsiveness", s.score_responsiveness],
-    ["Safety", s.score_safety],
-    ["Compliance", s.score_compliance],
-  ];
+  const estimated = new Set(s.estimated || []);
+  const measured = SCORE_ROWS.filter(([k]) => !estimated.has(k));
+  const missing = SCORE_ROWS.filter(([k]) => estimated.has(k)).map(([, l]) =>
+    tr(l),
+  );
   return (
     <div className="rounded-xl border bg-card p-4">
       <div className="mb-3 flex items-center justify-between">
-        <h4 className="text-sm font-semibold text-foreground">AVL scorecard</h4>
+        <h4 className="text-sm font-semibold text-foreground">
+          {tr("AVL Scorecard")}
+        </h4>
         <div className="flex items-center gap-2">
-          <span className="micro">Overall</span>
+          <span className="micro">{tr("Overall")}</span>
           <Pill tone={SCORE_TONE(s.score_overall)}>{num(s.score_overall)}</Pill>
         </div>
       </div>
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-        {rows.map(([label, v]) => (
-          <div key={label} className="rounded-lg border p-2">
-            <div className="flex items-center justify-between">
-              <span className="micro">{label}</span>
-              <Pill tone={SCORE_TONE(v)}>{num(v)}</Pill>
+        {measured.map(([k, label]) => {
+          const v = Number(s[k]) || 0;
+          return (
+            <div key={k} className="rounded-lg border p-2">
+              <div className="flex items-center justify-between">
+                <span className="micro">{tr(label)}</span>
+                <Pill tone={SCORE_TONE(v)}>{num(v)}</Pill>
+              </div>
+              <div className="mt-1.5 h-1.5 overflow-hidden rounded bg-muted">
+                <div
+                  className="h-full bg-primary"
+                  style={{ width: `${Math.max(0, Math.min(100, v))}%` }}
+                />
+              </div>
             </div>
-            <div className="mt-1.5 h-1.5 overflow-hidden rounded bg-muted">
-              <div
-                className="h-full bg-primary"
-                style={{ width: `${Math.max(0, Math.min(100, v))}%` }}
-              />
-            </div>
-          </div>
-        ))}
+          );
+        })}
       </div>
-      {s.last_evaluated_at && (
-        <p className="mt-2 micro">Evaluated {dateFmt(s.last_evaluated_at)}</p>
+      {missing.length > 0 && (
+        <p className="mt-2 micro">
+          {tv("No data yet: {{names}}.", { names: missing.join(", ") })}
+        </p>
       )}
     </div>
   );
 }
+
+/** P-11: the terms saved on a supplier, shown where a buyer reads them. */
+function SupplierTermsCard({
+  party,
+}: {
+  party: api.Supplier & api.PartyExtras;
+}) {
+  const methods = (
+    party.payment_methods?.length
+      ? party.payment_methods
+      : party.payment_method
+        ? [party.payment_method]
+        : []
+  ).map((m) => tr(PAYMENT_METHOD_LABEL[m] || enumLabel(m)));
+  const momo =
+    party.momo_number && (party.payment_methods || []).includes("MOBILE_MONEY")
+      ? `${party.momo_network ? `${party.momo_network} ` : ""}${party.momo_number}`
+      : null;
+  const wht = party.withholding_rate;
+  const rows: [string, string][] = [
+    [tr("Payment Methods"), methods.length ? methods.join(", ") : "—"],
+    ...(momo ? ([[tr("Mobile Money"), momo]] as [string, string][]) : []),
+    [tr("Rating"), party.rating ? `${party.rating} / 5` : "—"],
+    [
+      tr("Withholding Rate"),
+      wht !== null && wht !== undefined && wht !== "" ? `${Number(wht)}%` : "—",
+    ],
+    [tr("Non-Resident"), party.is_non_resident ? tr("Yes") : tr("No")],
+  ];
+  return (
+    <div className="rounded-xl border bg-card p-4">
+      <h4 className="mb-3 text-sm font-semibold text-foreground">
+        {tr("Supplier Terms")}
+      </h4>
+      <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-sm">
+        {rows.map(([k, v]) => (
+          <React.Fragment key={k}>
+            <dt className="text-muted-foreground">{k}</dt>
+            <dd className="text-foreground">{v}</dd>
+          </React.Fragment>
+        ))}
+      </dl>
+    </div>
+  );
+}
+
+const PAYMENT_METHOD_LABEL: Record<string, string> = {
+  BANK: "Bank Transfer",
+  BANK_TRANSFER: "Bank Transfer",
+  CHEQUE: "Cheque",
+  CASH: "Cash",
+  MOBILE_MONEY: "Mobile Money",
+};
 
 /* The KPI drill-in dialog itself lives in components/kpi-details-modal — the entity
  * dossier opens the same one. The row derivation below is party-specific. */
@@ -1450,6 +1568,30 @@ function isOverdueDue(iso?: string | null): boolean {
  *  render every underlying row — the KPI number itself is authoritative and
  *  computed in SQL. This hint is shown when the list is at the cap so the user
  *  knows to jump into the module for the full history. */
+/** P-13: the 360 lists at most 25 rows of a register (party-360.service.js
+ *  LIMIT 25); a full page says so, on every tab that is capped. */
+const RECENT_CAP = 25;
+function RecentCapNote({
+  count,
+  module,
+}: {
+  count: number;
+  module: "Operations" | "Finance";
+}) {
+  if (count < RECENT_CAP) return null;
+  return (
+    <p className="micro" data-testid="recent-cap-note">
+      {module === "Operations"
+        ? tr("Showing the 25 most recent. Open Operations for the full list.")
+        : module === "Procurement"
+          ? tr(
+              "Showing the 25 most recent. Open Procurement for the full list.",
+            )
+          : tr("Showing the 25 most recent. Open Finance for the full list.")}
+    </p>
+  );
+}
+
 const RECENT_CAP_HINT =
   "Showing the 25 most recent: open the module for the full list.";
 
@@ -1586,8 +1728,8 @@ function KpiDetails({
         i.doc_number || i.supplier_invoice_id.slice(0, 8),
         i.status ? enumLabel(i.status) : "—",
         dateFmt(i.due_on),
-        money(i.wht_total),
-        money(i.amount_ttc),
+        money(i.wht_total, i.currency),
+        money(i.amount_ttc, i.currency),
       ],
     });
     if (key === "payables") {
@@ -1767,7 +1909,10 @@ export function PartyDossier({
   const mayEdit = canWrite("edit");
   const mayApprove = canWrite("approve");
   const mayDiscard = canWrite("delete");
-  const mayConvert = canWrite("create", kind === "client" ? "MOD-04" : "MOD-03");
+  const mayConvert = canWrite(
+    "create",
+    kind === "client" ? "MOD-04" : "MOD-03",
+  );
   const mayAttach = mayEdit && canWrite("create", "MOD-64");
   // Compose is a send on Mail: POST /mail/send asks MOD-72 `create`.
   const canMail = useCanUseModule("MOD-72") && canWrite("create", "MOD-72");
@@ -1788,7 +1933,11 @@ export function PartyDossier({
   // A client's upload, payment claim or message arriving live re-reads this
   // 360 at once — the documents and the "Required to activate" list included.
   useRefreshEvent((d) => {
-    if (d.scope === "screen" || (d.scope === "client" && d.clientId === partyId)) dossier.reload();
+    if (
+      d.scope === "screen" ||
+      (d.scope === "client" && d.clientId === partyId)
+    )
+      dossier.reload();
   });
   async function act(
     fn: () => Promise<unknown>,
@@ -1809,7 +1958,13 @@ export function PartyDossier({
 
   // Before the early returns (hooks): the draft's discard check (A-06).
   const head = (
-    dossier.data as { party?: { registration_status?: string | null; name?: string; legal_name?: string | null } } | null
+    dossier.data as {
+      party?: {
+        registration_status?: string | null;
+        name?: string;
+        legal_name?: string | null;
+      };
+    } | null
   )?.party;
   const discard = useDiscardDraft({
     kind,
@@ -1823,7 +1978,10 @@ export function PartyDossier({
   if (dossier.error) return <ErrorState message={dossier.error} />;
   if (!dossier.data)
     return (
-      <EmptyState title={tr("Not found")} hint="This record could not be loaded." />
+      <EmptyState
+        title={tr("Not found")}
+        hint="This record could not be loaded."
+      />
     );
 
   // One local shape covers both party kinds; the per-branch narrowing below is
@@ -1852,15 +2010,24 @@ export function PartyDossier({
   // Which header actions this reader is offered (D3, A-04, A-06). Each asks
   // the grant its route checks: Activate, Deactivate, Verify, Block, Unblock
   // and Merge are all raised with `edit` (D1); the chain decides them in LIVE.
-  const pendingTypes = new Set((d.pending_changes ?? []).map((c) => c.change_type));
+  const pendingTypes = new Set(
+    (d.pending_changes ?? []).map((c) => c.change_type),
+  );
   const merged = !!(p as { merged_into_id?: string | null }).merged_into_id;
   const status = p.registration_status || "DRAFT";
   const settled = mayEdit && !merged && !pendingTypes.has("STATUS");
   const showVerify =
-    mayEdit && comp.can_verify && p.verification_status !== "VERIFIED" && !pendingTypes.has("VERIFY");
-  const showActivate = settled && ["DRAFT", "PENDING_REVIEW", "SUSPENDED", "DEACTIVATED"].includes(status);
-  const showDeactivate = settled && ["ACTIVE", "SUSPENDED", "PENDING_REVIEW"].includes(status);
-  const showDeactivateInstead = settled && discard.offer === "deactivate" && !showDeactivate;
+    mayEdit &&
+    comp.can_verify &&
+    p.verification_status !== "VERIFIED" &&
+    !pendingTypes.has("VERIFY");
+  const showActivate =
+    settled &&
+    ["DRAFT", "PENDING_REVIEW", "SUSPENDED", "DEACTIVATED"].includes(status);
+  const showDeactivate =
+    settled && ["ACTIVE", "SUSPENDED", "PENDING_REVIEW"].includes(status);
+  const showDeactivateInstead =
+    settled && discard.offer === "deactivate" && !showDeactivate;
   const showBlock = mayEdit && !blocked && !pendingTypes.has("BLOCK");
   const showUnblock = mayEdit && blocked && !pendingTypes.has("UNBLOCK");
   const showBridge = linkedId
@@ -1869,7 +2036,11 @@ export function PartyDossier({
       : canOpenClients
     : mayConvert;
   const showCalm = showVerify || showActivate || showBridge || showUnblock;
-  const showRisky = showDeactivate || showDeactivateInstead || showBlock || discard.offer === "discard";
+  const showRisky =
+    showDeactivate ||
+    showDeactivateInstead ||
+    showBlock ||
+    discard.offer === "discard";
   const showDangerous = showCalm && showRisky;
   const hasMenu = showCalm || showRisky;
   const hasHeaderActions = canMail || mayEdit || hasMenu;
@@ -1887,10 +2058,18 @@ export function PartyDossier({
     const ok = await confirm({
       title: tv("Deactivate {{name}}?", { name }),
       body: [
-        history ? tv("It already has {{what}}, so it is deactivated, not deleted.", { what: history }) : "",
+        history
+          ? tv("It already has {{what}}, so it is deactivated, not deleted.", {
+              what: history,
+            })
+          : "",
         isClient
-          ? tr("It can no longer be chosen on new files, quotations or invoices. Activate it again at any time.")
-          : tr("It can no longer be chosen on new purchase orders. Activate it again at any time."),
+          ? tr(
+              "It can no longer be chosen on new files, quotations or invoices. Activate it again at any time.",
+            )
+          : tr(
+              "It can no longer be chosen on new purchase orders. Activate it again at any time.",
+            ),
       ]
         .filter(Boolean)
         .join(" "),
@@ -1900,13 +2079,17 @@ export function PartyDossier({
     if (!ok) return;
     await act(
       () => api.setRegistrationStatus(kind, partyId, "DEACTIVATED"),
-      pendingOr(isClient ? tr("Client deactivated") : tr("Supplier deactivated")),
+      pendingOr(
+        isClient ? tr("Client deactivated") : tr("Supplier deactivated"),
+      ),
     );
   }
   // The Documents table's File column: for a reader who may not attach, only
   // when some row has a file to view.
   const showFileColumn =
-    mayAttach || mayDiscard || (d.documents ?? []).some((doc) => !!doc.vault_id);
+    mayAttach ||
+    mayDiscard ||
+    (d.documents ?? []).some((doc) => !!doc.vault_id);
   const openParty = (targetKind: api.PartyKind, id?: string | null) =>
     navigate(
       `/master/${targetKind === "client" ? "clients" : "suppliers"}${id ? `?focus=${encodeURIComponent(id)}` : ""}`,
@@ -2075,90 +2258,115 @@ export function PartyDossier({
             )}
           </div>
           {hasHeaderActions && (
-          <div className="flex flex-wrap items-center gap-2">
-            {canMail && (
-              <MailIconButton
-                to={(p as { email?: string | null }).email || undefined}
-                className="grid h-8 w-8 place-items-center rounded-md border border-border text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-              />
-            )}
-            {mayEdit && (
-              <Button size="sm" variant="ghost" onClick={onEdit}>
-                {tr("Edit")}
-              </Button>
-            )}
-            {/* D3 (14/12/2026): only Mail and Edit stay in view; the rest is
+            <div className="flex flex-wrap items-center gap-2">
+              {canMail && (
+                <MailIconButton
+                  to={(p as { email?: string | null }).email || undefined}
+                  className="grid h-8 w-8 place-items-center rounded-md border border-border text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+                />
+              )}
+              {mayEdit && (
+                <Button size="sm" variant="ghost" onClick={onEdit}>
+                  {tr("Edit")}
+                </Button>
+              )}
+              {/* D3 (14/12/2026): only Mail and Edit stay in view; the rest is
                 behind the ⋮, destructive last and confirmed. */}
-            {hasMenu && (
-              <MoreMenu
-                label={isClient ? tr("Client Actions") : tr("Supplier Actions")}
-                disabled={busy}
-              >
-                {showVerify && (
-                  <DropdownItem
-                    onSelect={() =>
-                      void act(() => api.verifyParty(kind, partyId), pendingOr(tr("Verified")))
-                    }
-                  >
-                    {tr("Verify")}
-                  </DropdownItem>
-                )}
-                {showActivate && (
-                  <DropdownItem onSelect={() => void activate()}>{tr("Activate")}</DropdownItem>
-                )}
-                {showBridge &&
-                  (linkedId ? (
-                    // The counterpart is the OTHER register: offered only to
-                    // someone who can open it.
+              {hasMenu && (
+                <MoreMenu
+                  label={
+                    isClient ? tr("Client Actions") : tr("Supplier Actions")
+                  }
+                  disabled={busy}
+                >
+                  {showVerify && (
                     <DropdownItem
-                      onSelect={() => openParty(isClient ? "supplier" : "client", linkedId)}
+                      onSelect={() =>
+                        void act(
+                          () => api.verifyParty(kind, partyId),
+                          pendingOr(tr("Verified")),
+                        )
+                      }
                     >
-                      {isClient ? tr("View Supplier") : tr("View Client")}
+                      {tr("Verify")}
                     </DropdownItem>
-                  ) : (
-                    // Converting creates a draft in the OTHER register, so it
-                    // asks that register's `create`.
-                    <DropdownItem onSelect={() => setConverting(true)}>
-                      {isClient ? tr("Convert to Supplier") : tr("Convert to Client")}
+                  )}
+                  {showActivate && (
+                    <DropdownItem onSelect={() => void activate()}>
+                      {tr("Activate")}
                     </DropdownItem>
-                  ))}
-                {showUnblock && (
-                  <DropdownItem
-                    onSelect={() =>
-                      void act(() => api.unblockParty(kind, partyId), pendingOr(tr("Unblocked")))
-                    }
-                  >
-                    {tr("Unblock")}
-                  </DropdownItem>
-                )}
-                {showDangerous && <DropdownSeparator />}
-                {showDeactivate && (
-                  <DropdownItem destructive onSelect={() => void deactivate()}>
-                    {tr("Deactivate")}
-                  </DropdownItem>
-                )}
-                {discard.offer === "deactivate" && mayEdit && !showDeactivate && (
-                  <DropdownItem
-                    destructive
-                    onSelect={() => void deactivate(discard.history)}
-                  >
-                    {tr("Deactivate Instead")}
-                  </DropdownItem>
-                )}
-                {showBlock && (
-                  <DropdownItem destructive onSelect={() => setBlocking(true)}>
-                    {tr("Block")}
-                  </DropdownItem>
-                )}
-                {discard.offer === "discard" && (
-                  <DropdownItem destructive onSelect={() => void discard.run()}>
-                    {tr("Discard Draft")}
-                  </DropdownItem>
-                )}
-              </MoreMenu>
-            )}
-            {discard.dialog}
-          </div>
+                  )}
+                  {showBridge &&
+                    (linkedId ? (
+                      // The counterpart is the OTHER register: offered only to
+                      // someone who can open it.
+                      <DropdownItem
+                        onSelect={() =>
+                          openParty(isClient ? "supplier" : "client", linkedId)
+                        }
+                      >
+                        {isClient ? tr("View Supplier") : tr("View Client")}
+                      </DropdownItem>
+                    ) : (
+                      // Converting creates a draft in the OTHER register, so it
+                      // asks that register's `create`.
+                      <DropdownItem onSelect={() => setConverting(true)}>
+                        {isClient
+                          ? tr("Convert to Supplier")
+                          : tr("Convert to Client")}
+                      </DropdownItem>
+                    ))}
+                  {showUnblock && (
+                    <DropdownItem
+                      onSelect={() =>
+                        void act(
+                          () => api.unblockParty(kind, partyId),
+                          pendingOr(tr("Unblocked")),
+                        )
+                      }
+                    >
+                      {tr("Unblock")}
+                    </DropdownItem>
+                  )}
+                  {showDangerous && <DropdownSeparator />}
+                  {showDeactivate && (
+                    <DropdownItem
+                      destructive
+                      onSelect={() => void deactivate()}
+                    >
+                      {tr("Deactivate")}
+                    </DropdownItem>
+                  )}
+                  {discard.offer === "deactivate" &&
+                    mayEdit &&
+                    !showDeactivate && (
+                      <DropdownItem
+                        destructive
+                        onSelect={() => void deactivate(discard.history)}
+                      >
+                        {tr("Deactivate Instead")}
+                      </DropdownItem>
+                    )}
+                  {showBlock && (
+                    <DropdownItem
+                      destructive
+                      onSelect={() => setBlocking(true)}
+                    >
+                      {tr("Block")}
+                    </DropdownItem>
+                  )}
+                  {discard.offer === "discard" && (
+                    <DropdownItem
+                      destructive
+                      onSelect={() => void discard.run()}
+                    >
+                      {tr("Discard Draft")}
+                    </DropdownItem>
+                  )}
+                </MoreMenu>
+              )}
+              {discard.dialog}
+            </div>
           )}
         </div>
         {blocked && p.hard_block_reason && (
@@ -2313,7 +2521,9 @@ export function PartyDossier({
         <div className="grid gap-4 lg:grid-cols-2">
           {/* Who looks after this client — the first person their portal
               messages reach (client portal PR 3). */}
-          {isClient ? <AccountManagerCard clientId={partyId} className="lg:col-span-2" /> : null}
+          {isClient ? (
+            <AccountManagerCard clientId={partyId} className="lg:col-span-2" />
+          ) : null}
           <div className="rounded-xl border bg-card p-4">
             <h4 className="mb-3 text-sm font-semibold text-foreground">
               Compliance
@@ -2341,7 +2551,8 @@ export function PartyDossier({
                             className="flex items-center gap-2 text-sm"
                           >
                             <span className="text-muted-foreground">
-                              {f.message || tr("A compliance check needs attention")}
+                              {f.message ||
+                                tr("A compliance check needs attention")}
                             </span>
                           </li>
                         ))}
@@ -2365,7 +2576,8 @@ export function PartyDossier({
                               {tr(SEVERITY_LABEL[f.severity] || "Note")}
                             </Pill>
                             <span className="text-muted-foreground">
-                              {f.message || tr("A compliance check needs attention")}
+                              {f.message ||
+                                tr("A compliance check needs attention")}
                             </span>
                           </li>
                         ))}
@@ -2391,6 +2603,11 @@ export function PartyDossier({
           />
           {!isClient && d.scorecard && <ScorecardCard s={d.scorecard} />}
           {!isClient && (
+            <SupplierTermsCard
+              party={d.party as api.Supplier & api.PartyExtras}
+            />
+          )}
+          {!isClient && (
             <div className="rounded-xl border bg-card p-4">
               <h4 className="mb-3 text-sm font-semibold text-foreground">
                 Payables
@@ -2412,14 +2629,20 @@ export function PartyDossier({
       {tab === "Documents" && (
         <Section
           title={tr("KYC / Compliance Documents")}
-          about={tr("A PDF or clear photo. Add the details now and attach the file later from the row. Verify once you have checked it against the original.")}
+          about={tr(
+            "A PDF or clear photo. Add the details now and attach the file later from the row. Verify once you have checked it against the original.",
+          )}
           onAdd={canWrite("create") ? () => setAdding("document") : undefined}
           extra={
             // The portal asks the client; the client portal's grant (MOD-29)
             // is what the endpoint checks (POST /portal/clients/:id/document-requests
             // is `edit`), so only a holder of that sees the button.
             isClient && canClientPortal && canWrite("edit", "MOD-29") ? (
-              <Button size="sm" variant="outline" onClick={() => setRequesting(true)}>
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => setRequesting(true)}
+              >
                 {tr("Request from client")}
               </Button>
             ) : null
@@ -2427,7 +2650,9 @@ export function PartyDossier({
         >
           {/* What the client sent through the portal and nobody has accepted
               yet — accepted files are simply documents below (14260, D1). */}
-          {isClient && canClientPortal ? <ClientSentFiles clientId={partyId} onChanged={reload} /> : null}
+          {isClient && canClientPortal ? (
+            <ClientSentFiles clientId={partyId} onChanged={reload} />
+          ) : null}
           {/* One set of records, two shells (see `responsive-list.tsx`). The
               phone branch is not a squeezed table: it is six columns of data
               re-laid out as four lines, which is the only shape in which a
@@ -2447,8 +2672,7 @@ export function PartyDossier({
                 onError={setError}
                 onVerify={() =>
                   void act(
-                    () =>
-                      api.verifyDocument(kind, partyId, doc.document_id),
+                    () => api.verifyDocument(kind, partyId, doc.document_id),
                     "Document verified",
                   )
                 }
@@ -2489,55 +2713,62 @@ export function PartyDossier({
                     </Pill>
                   </Td>
                   {showFileColumn && (
-                  <Td r>
-                    {(mayAttach || mayDiscard || !!doc.vault_id) && (
-                    <div className="flex flex-wrap justify-end gap-2">
-                      {mayAttach ? (
-                        <ScanAttachment
-                          vaultId={doc.vault_id}
-                          docType={
-                            isClient ? "CLIENT_DOCUMENT" : "SUPPLIER_DOCUMENT"
-                          }
-                          entityRef={`${kind}_document:${doc.document_id}`}
-                          onAttached={(vaultId) => linkScan(doc, vaultId)}
-                          onError={setError}
-                        />
-                      ) : (
-                        <ScanViewOnly vaultId={doc.vault_id} onError={setError} />
+                    <Td r>
+                      {(mayAttach || mayDiscard || !!doc.vault_id) && (
+                        <div className="flex flex-wrap justify-end gap-2">
+                          {mayAttach ? (
+                            <ScanAttachment
+                              vaultId={doc.vault_id}
+                              docType={
+                                isClient
+                                  ? "CLIENT_DOCUMENT"
+                                  : "SUPPLIER_DOCUMENT"
+                              }
+                              entityRef={`${kind}_document:${doc.document_id}`}
+                              onAttached={(vaultId) => linkScan(doc, vaultId)}
+                              onError={setError}
+                            />
+                          ) : (
+                            <ScanViewOnly
+                              vaultId={doc.vault_id}
+                              onError={setError}
+                            />
+                          )}
+                          {mayApprove &&
+                            doc.vault_id &&
+                            doc.verification_status !== "VERIFIED" && (
+                              <Button
+                                size="sm"
+                                variant="ghost"
+                                loading={busy}
+                                onClick={() =>
+                                  void act(
+                                    () =>
+                                      api.verifyDocument(
+                                        kind,
+                                        partyId,
+                                        doc.document_id,
+                                      ),
+                                    "Document verified",
+                                  )
+                                }
+                              >
+                                Verify
+                              </Button>
+                            )}
+                          {mayDiscard && (
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              disabled={busy}
+                              onClick={() => void removeDocument(doc)}
+                            >
+                              {tr("Remove")}
+                            </Button>
+                          )}
+                        </div>
                       )}
-                      {mayApprove && doc.vault_id && doc.verification_status !== "VERIFIED" && (
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          loading={busy}
-                          onClick={() =>
-                            void act(
-                              () =>
-                                api.verifyDocument(
-                                  kind,
-                                  partyId,
-                                  doc.document_id,
-                                ),
-                              "Document verified",
-                            )
-                          }
-                        >
-                          Verify
-                        </Button>
-                      )}
-                      {mayDiscard && (
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          disabled={busy}
-                          onClick={() => void removeDocument(doc)}
-                        >
-                          {tr("Remove")}
-                        </Button>
-                      )}
-                    </div>
-                    )}
-                  </Td>
+                    </Td>
                   )}
                 </tr>
               ))}
@@ -2550,7 +2781,11 @@ export function PartyDossier({
         <Section
           title="Contacts"
           onAdd={canWrite("create") ? () => setAdding("contact") : undefined}
-          onCopy={linkedId && mayEdit && isCopy ? () => copySection("contacts") : undefined}
+          onCopy={
+            linkedId && mayEdit && isCopy
+              ? () => copySection("contacts")
+              : undefined
+          }
         >
           {d.contacts.length === 0 ? (
             <Empty />
@@ -2649,7 +2884,11 @@ export function PartyDossier({
         <Section
           title="Addresses"
           onAdd={canWrite("create") ? () => setAdding("address") : undefined}
-          onCopy={linkedId && mayEdit && isCopy ? () => copySection("addresses") : undefined}
+          onCopy={
+            linkedId && mayEdit && isCopy
+              ? () => copySection("addresses")
+              : undefined
+          }
         >
           {d.addresses.length === 0 ? (
             <Empty />
@@ -2706,7 +2945,11 @@ export function PartyDossier({
         <Section
           title="Bank Accounts"
           onAdd={canWrite("create") ? () => setAdding("bank") : undefined}
-          onCopy={linkedId && mayEdit && isCopy ? () => copySection("banks") : undefined}
+          onCopy={
+            linkedId && mayEdit && isCopy
+              ? () => copySection("banks")
+              : undefined
+          }
         >
           <MiniTable
             empty={d.banks.length === 0}
@@ -2736,10 +2979,7 @@ export function PartyDossier({
                   )}
                 </Td>
                 <Td>
-                  {b.account_number ||
-                    b.iban ||
-                    b.momo_number ||
-                    "—"}
+                  {b.account_number || b.iban || b.momo_number || "—"}
                   {/* P-02: a row is masked exactly when this reader may not
                       reveal it (confidential.js), so no Reveal is offered. */}
                 </Td>
@@ -2765,7 +3005,10 @@ export function PartyDossier({
                         void removeChild(
                           "bank",
                           b.bank_account_id,
-                          [b.bank_name, b.account_number || b.iban || b.momo_number]
+                          [
+                            b.bank_name,
+                            b.account_number || b.iban || b.momo_number,
+                          ]
                             .filter(Boolean)
                             .join(" ") || tr("This bank account"),
                           !!b.is_primary,
@@ -2783,7 +3026,9 @@ export function PartyDossier({
       {tab === "Registrations" && (
         <Section
           title="Registrations / Tax IDs"
-          onAdd={canWrite("create") ? () => setAdding("registration") : undefined}
+          onAdd={
+            canWrite("create") ? () => setAdding("registration") : undefined
+          }
         >
           <MiniTable
             empty={d.registrations.length === 0}
@@ -2812,13 +3057,16 @@ export function PartyDossier({
                       canDelete={canWrite("delete")}
                       isPrimary
                       disabled={busy}
-                      onEdit={() => setEditing({ kind: "registration", row: r })}
+                      onEdit={() =>
+                        setEditing({ kind: "registration", row: r })
+                      }
                       onPrimary={() => {}}
                       onRemove={() =>
                         void removeChild(
                           "registration",
                           r.registration_id,
-                          [r.kind, r.number].filter(Boolean).join(" ") || tr("This registration"),
+                          [r.kind, r.number].filter(Boolean).join(" ") ||
+                            tr("This registration"),
                           false,
                         )
                       }
@@ -2832,7 +3080,10 @@ export function PartyDossier({
       )}
 
       {tab === "Owners" && (
-        <Section title={tr("Beneficial Owners")} onAdd={canWrite("create") ? () => setAdding("owner") : undefined}>
+        <Section
+          title={tr("Beneficial Owners")}
+          onAdd={canWrite("create") ? () => setAdding("owner") : undefined}
+        >
           <MiniTable
             empty={d.beneficial_owners.length === 0}
             head={
@@ -2854,7 +3105,9 @@ export function PartyDossier({
                     ? `${o.ownership_percent}%`
                     : "—"}
                 </Td>
-                <Td>{o.is_pep ? <Pill tone="orange">{tr("PEP")}</Pill> : "—"}</Td>
+                <Td>
+                  {o.is_pep ? <Pill tone="orange">{tr("PEP")}</Pill> : "—"}
+                </Td>
                 {(canWrite("edit") || canWrite("delete")) && (
                   <Td r>
                     <RowMenu
@@ -2866,7 +3119,14 @@ export function PartyDossier({
                       disabled={busy}
                       onEdit={() => setEditing({ kind: "owner", row: o })}
                       onPrimary={() => {}}
-                      onRemove={() => void removeChild("owner", o.owner_id, o.full_name || tr("This owner"), false)}
+                      onRemove={() =>
+                        void removeChild(
+                          "owner",
+                          o.owner_id,
+                          o.full_name || tr("This owner"),
+                          false,
+                        )
+                      }
                     />
                   </Td>
                 )}
@@ -2879,11 +3139,18 @@ export function PartyDossier({
       {tab === "Portal" && isClient && (
         <ClientPortalTab
           clientId={partyId}
-          dossiers={(d.dossiers ?? []).map((ds) => ({ dossier_id: ds.dossier_id, ref: ds.ref || ds.dossier_id.slice(0, 8) }))}
+          dossiers={(d.dossiers ?? []).map((ds) => ({
+            dossier_id: ds.dossier_id,
+            ref: ds.ref || ds.dossier_id.slice(0, 8),
+          }))}
           // The client's own contacts, offered as one-tap invitations.
           contacts={(d.contacts ?? [])
             .filter((c) => !!c.email)
-            .map((c) => ({ name: c.name, email: String(c.email), phone: c.phone || null }))}
+            .map((c) => ({
+              name: c.name,
+              email: String(c.email),
+              phone: c.phone || null,
+            }))}
         />
       )}
 
@@ -2960,7 +3227,10 @@ export function PartyDossier({
                       <div className="min-w-[8rem] space-y-1">
                         <div className="flex items-center justify-between gap-2">
                           <span className="micro">
-                            {stageLabel(ds.current_milestone, ds.current_milestone_en) || "—"}
+                            {stageLabel(
+                              ds.current_milestone,
+                              ds.current_milestone_en,
+                            ) || "—"}
                           </span>
                           <span className="micro">
                             {done}/{total}
@@ -2983,11 +3253,7 @@ export function PartyDossier({
               );
             })}
           </MiniTable>
-          {d.dossiers.length >= 25 && (
-            <p className="micro">
-              Showing the 25 most recent. Open Operations for the full list.
-            </p>
-          )}
+          <RecentCapNote count={d.dossiers.length} module="Operations" />
         </div>
       )}
 
@@ -3020,37 +3286,44 @@ export function PartyDossier({
                 </tr>
               ))}
             </MiniTable>
+            <RecentCapNote count={d.invoices.length} module="Finance" />
           </div>
         ) : (
-          <MiniTable
-            empty={d.supplier_invoices.length === 0}
-            head={
-              <>
-                <Th>Bill</Th>
-                <Th>{tr("Status")}</Th>
-                <Th>{tr("Due")}</Th>
-                <Th r>{tr("WHT")}</Th>
-                <Th r>{tr("Total")}</Th>
-              </>
-            }
-          >
-            {d.supplier_invoices.map((i: SupplierBill) => (
-              <tr key={i.supplier_invoice_id}>
-                <Td>
-                  <DeepLink
-                    route={MODULE_ROUTE.supplier_invoice}
-                    id={i.supplier_invoice_id}
-                  >
-                    {i.doc_number || i.supplier_invoice_id.slice(0, 8)}
-                  </DeepLink>
-                </Td>
-                <Td>{enumLabel(i.status)}</Td>
-                <Td>{dateFmt(i.due_on)}</Td>
-                <Td r>{money(i.wht_total)}</Td>
-                <Td r>{money(i.amount_ttc)}</Td>
-              </tr>
-            ))}
-          </MiniTable>
+          <div className="space-y-4">
+            <MiniTable
+              empty={d.supplier_invoices.length === 0}
+              head={
+                <>
+                  <Th>Bill</Th>
+                  <Th>{tr("Status")}</Th>
+                  <Th>{tr("Due")}</Th>
+                  <Th r>{tr("WHT")}</Th>
+                  <Th r>{tr("Total")}</Th>
+                </>
+              }
+            >
+              {d.supplier_invoices.map((i: SupplierBill) => (
+                <tr key={i.supplier_invoice_id}>
+                  <Td>
+                    <DeepLink
+                      route={MODULE_ROUTE.supplier_invoice}
+                      id={i.supplier_invoice_id}
+                    >
+                      {i.doc_number || i.supplier_invoice_id.slice(0, 8)}
+                    </DeepLink>
+                  </Td>
+                  <Td>{enumLabel(i.status)}</Td>
+                  <Td>{dateFmt(i.due_on)}</Td>
+                  <Td r>{money(i.wht_total, i.currency)}</Td>
+                  <Td r>{money(i.amount_ttc, i.currency)}</Td>
+                </tr>
+              ))}
+            </MiniTable>
+            <RecentCapNote
+              count={d.supplier_invoices.length}
+              module="Procurement"
+            />
+          </div>
         ))}
 
       {confirmDialog}
@@ -3149,7 +3422,11 @@ export function PartyDossier({
               partyId,
               v as Partial<api.Registration>,
             );
-            toast.success(isPending(result) ? tr("Sent for approval") : tr("Registration added"));
+            toast.success(
+              isPending(result)
+                ? tr("Sent for approval")
+                : tr("Registration added"),
+            );
             reload();
           }}
         />
@@ -3276,27 +3553,32 @@ function PartyDocumentCard({
         canAttach ? (
           <ScanCardActions
             vaultId={doc.vault_id}
-            docType={kind === "client" ? "CLIENT_DOCUMENT" : "SUPPLIER_DOCUMENT"}
+            docType={
+              kind === "client" ? "CLIENT_DOCUMENT" : "SUPPLIER_DOCUMENT"
+            }
             entityRef={`${kind}_document:${doc.document_id}`}
             onAttached={onAttached}
             onError={onError}
             menuLabel={tr("Document actions")}
             menuItems={
-              ((canVerify && doc.vault_id && doc.verification_status !== "VERIFIED") || canRemove) && (
-              <>
-                {canVerify &&
-                  doc.vault_id &&
-                  doc.verification_status !== "VERIFIED" && (
-                    <DropdownItem onSelect={onVerify} disabled={busy}>
-                      {tr("Verify")}
+              ((canVerify &&
+                doc.vault_id &&
+                doc.verification_status !== "VERIFIED") ||
+                canRemove) && (
+                <>
+                  {canVerify &&
+                    doc.vault_id &&
+                    doc.verification_status !== "VERIFIED" && (
+                      <DropdownItem onSelect={onVerify} disabled={busy}>
+                        {tr("Verify")}
+                      </DropdownItem>
+                    )}
+                  {canRemove && (
+                    <DropdownItem onSelect={onRemove} disabled={busy}>
+                      {tr("Remove")}
                     </DropdownItem>
                   )}
-                {canRemove && (
-                  <DropdownItem onSelect={onRemove} disabled={busy}>
-                    {tr("Remove")}
-                  </DropdownItem>
-                )}
-              </>
+                </>
               )
             }
           />
@@ -3305,12 +3587,23 @@ function PartyDocumentCard({
           // Remove (different grants) are what the menu can hold.
           <>
             <ScanViewOnly vaultId={doc.vault_id} onError={onError} />
-            {((canVerify && doc.vault_id && doc.verification_status !== "VERIFIED") || canRemove) && (
+            {((canVerify &&
+              doc.vault_id &&
+              doc.verification_status !== "VERIFIED") ||
+              canRemove) && (
               <MoreMenu label={tr("Document actions")} disabled={busy}>
-                {canVerify && doc.vault_id && doc.verification_status !== "VERIFIED" && (
-                  <DropdownItem onSelect={onVerify}>{tr("Verify")}</DropdownItem>
+                {canVerify &&
+                  doc.vault_id &&
+                  doc.verification_status !== "VERIFIED" && (
+                    <DropdownItem onSelect={onVerify}>
+                      {tr("Verify")}
+                    </DropdownItem>
+                  )}
+                {canRemove && (
+                  <DropdownItem onSelect={onRemove}>
+                    {tr("Remove")}
+                  </DropdownItem>
                 )}
-                {canRemove && <DropdownItem onSelect={onRemove}>{tr("Remove")}</DropdownItem>}
               </MoreMenu>
             )}
           </>
@@ -3359,7 +3652,9 @@ function ScanViewOnly({
 }
 
 function Empty() {
-  return <div className="px-3 py-6 text-center micro">{tr("Nothing here yet.")}</div>;
+  return (
+    <div className="px-3 py-6 text-center micro">{tr("Nothing here yet.")}</div>
+  );
 }
 
 function Section({
@@ -3430,7 +3725,9 @@ function BlockModal({
       open
       onClose={onClose}
       title={tr("Block")}
-      description={tr("A blocked supplier gets no new purchase order or supplier invoice, and a blocked client no new file, quotation or invoice. The reason is kept on the audit trail. Unblock lifts it.")}
+      description={tr(
+        "A blocked supplier gets no new purchase order or supplier invoice, and a blocked client no new file, quotation or invoice. The reason is kept on the audit trail. Unblock lifts it.",
+      )}
     >
       <label className="space-y-1 text-sm">
         <span className="font-medium text-foreground">{tr("Reason")}</span>

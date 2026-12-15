@@ -20,6 +20,13 @@ describe("supplier scorecard — computeScores (pure)", () => {
     expect(s.score_compliance).toBe(100);
     expect(s.score_overall).toBeGreaterThan(80);
     expect(s.score_overall).toBeLessThanOrEqual(100);
+    // P-11: every fallback is marked, so the 360 does not print it as measured.
+    expect(s.estimated).toEqual(["score_on_time", "score_claims", "score_disputes", "score_responsiveness", "score_safety"]);
+  });
+
+  it("marks only claims and safety as estimated once there is PO and activity data (P-11)", () => {
+    const s = scorecard.computeScores({ poClosed: 3, poCancelled: 1, poTotal: 5, activity: 2 });
+    expect(s.estimated).toEqual(["score_claims", "score_safety"]);
   });
 
   it("derives on-time from the PO fulfilment ratio", () => {

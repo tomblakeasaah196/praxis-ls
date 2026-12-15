@@ -107,6 +107,7 @@ export type PartyExtras = {
   website?: string | null;
   tax_residency_country?: string | null;
   default_currency?: string | null;
+  withholding_rate?: number | string | null;
   hard_block_reason?: string | null;
   hard_blocked_at?: string | null;
   category_name?: string | null;
@@ -2425,6 +2426,8 @@ export type Scorecard = {
   score_safety: number;
   score_compliance: number;
   score_overall: number;
+  /** P-11: sub-scores that are a fallback, not a measurement. */
+  estimated?: string[];
   last_evaluated_at?: string | null;
 };
 
@@ -2514,6 +2517,9 @@ export type Supplier360 = {
     doc_number?: string | null;
     amount_ttc?: number | null;
     wht_total?: number | null;
+    /** The bill's own currency; KPIs sum amount × fx_rate in the base (P-03). */
+    currency?: string | null;
+    fx_rate?: number | string | null;
     status?: string;
     due_on?: string | null;
   }[];
@@ -2533,7 +2539,11 @@ export type AgingInvoice = {
   id: string;
   doc_number?: string | null;
   due_on?: string | null;
+  /** In the base currency, so the bucket sums. */
   amount: number;
+  /** A supplier bill's own currency and amount, when it differs (P-03). */
+  currency?: string;
+  amount_doc?: number;
   bucket: AgingBucket;
   /** > 0 once the due date has passed; 0 otherwise. */
   days_overdue: number;

@@ -317,12 +317,13 @@ async function logOverride(client, { kind, partyId, action = null, reason, actor
 async function enforceAllowed(client, { kind, partyId, action = null, override = null, actor = {} }) {
   const gate = await assertAllowed(client, { kind, partyId, action });
   if (!gate.allowed) {
-    throw new AppError("COMPLIANCE_BLOCKED", gate.reason || "Party is hard-blocked — action not allowed.", 409, { blockingFlags: gate.blockingFlags });
+    const why = gate.reason && gate.reason !== "Party is hard-blocked" ? `: ${String(gate.reason).replace(/[.\s]+$/, "")}` : "";
+    throw new AppError("COMPLIANCE_BLOCKED", `This ${kind} is blocked${why}. Unblock it before going on.`, 409, { blockingFlags: gate.blockingFlags });
   }
   if (gate.requiresOverride) {
     const reason = override && String(override).trim() ? String(override).trim() : null;
     if (!reason) {
-      throw new AppError("OVERRIDE_REQUIRED", `Compliance is ${gate.state} for this party — proceed only with a logged override reason.`, 422, { blockingFlags: gate.blockingFlags, state: gate.state });
+      throw new AppError("OVERRIDE_REQUIRED", `This ${kind} has open compliance issues. Give a reason to go ahead anyway.`, 422, { blockingFlags: gate.blockingFlags, state: gate.state });
     }
     await logOverride(client, { kind, partyId, action, reason, actor });
     return { ...gate, overridden: true, override_reason: reason };

@@ -97,12 +97,25 @@ async function inTx(c, fn) {
   }
 }
 
+/** "client_bank_account" -> "Bank account": the parent prefix and the
+ *  underscores go, so a refusal never prints a table name. */
+function readableNoun(table) {
+  const words = String(table || "record")
+    .replace(/^(client|supplier|entity|party)_/, "")
+    .replace(/_/g, " ")
+    .trim();
+  return words.charAt(0).toUpperCase() + words.slice(1);
+}
+
 function buildResource(cfg) {
   const {
     table, pk, parentCol, parentTable, parentPk, moduleKey, label, writable,
     touch, isBank, isDocument, isVerifiableRegistration, kind, governed,
     numberingKey, immutable = [], primaryScope, rowRules,
   } = cfg;
+  // What a person reads in a refusal: "Bank account was not found.", never the
+  // table name (A-08). Audit actions keep the table name.
+  const noun = readableNoun(label);
   const insertAllow = [...writable, parentCol];
   const updateAllow = writable.filter((field) => !immutable.includes(field));
 
@@ -179,7 +192,7 @@ function buildResource(cfg) {
    */
   async function verify(c, { parentId, id, actor = {} }) {
     const before = await getById(c, table, pk, id);
-    if (!belongs(before, parentId)) throw new AppError("NOT_FOUND", `${label} not found`, 404);
+    if (!belongs(before, parentId)) throw new AppError("NOT_FOUND", `${noun} was not found.`, 404);
 
     if (isVerifiableRegistration) {
       if (!String(before.number || "").trim()) {
@@ -201,7 +214,7 @@ function buildResource(cfg) {
             RETURNING *`,
           [id, actor.user_id || null, parentId],
         );
-        if (!row) throw new AppError("NOT_FOUND", `${label} not found`, 404);
+        if (!row) throw new AppError("NOT_FOUND", `${noun} was not found.`, 404);
         await audit(c, {
           actorUserId: actor.user_id || null,
           action: `${label}.verified`,
@@ -254,9 +267,9 @@ function buildResource(cfg) {
    */
   async function unverify(c, { parentId, id, actor = {} }) {
     const before = await getById(c, table, pk, id);
-    if (!belongs(before, parentId)) throw new AppError("NOT_FOUND", `${label} not found`, 404);
+    if (!belongs(before, parentId)) throw new AppError("NOT_FOUND", `${noun} was not found.`, 404);
     if (!isVerifiableRegistration) {
-      throw new AppError("NOT_VERIFIABLE", `${label} cannot be unverified`, 422);
+      throw new AppError("NOT_VERIFIABLE", `This ${noun.toLowerCase()} cannot be unverified.`, 422);
     }
     if (before.verified !== true) return before;
 
@@ -270,7 +283,7 @@ function buildResource(cfg) {
           RETURNING *`,
         [id, parentId],
       );
-      if (!row) throw new AppError("NOT_FOUND", `${label} not found`, 404);
+      if (!row) throw new AppError("NOT_FOUND", `${noun} was not found.`, 404);
       await audit(c, {
         actorUserId: actor.user_id || null,
         action: `${label}.unverified`,
@@ -348,7 +361,7 @@ function buildResource(cfg) {
     },
     async update(c, { parentId, id, patch, actor = {}, env }) {
       const before = await getById(c, table, pk, id);
-      if (!belongs(before, parentId)) throw new AppError("NOT_FOUND", `${label} not found`, 404);
+      if (!belongs(before, parentId)) throw new AppError("NOT_FOUND", `${noun} was not found.`, 404);
       // Row-aware rules the schema cannot express (see the addresses spec):
       // checked against the row the patch lands on, before any write.
       if (rowRules) rowRules(before, patch);
@@ -368,7 +381,7 @@ function buildResource(cfg) {
     },
     async remove(c, { parentId, id, actor = {} }) {
       const before = await getById(c, table, pk, id);
-      if (!belongs(before, parentId)) throw new AppError("NOT_FOUND", `${label} not found`, 404);
+      if (!belongs(before, parentId)) throw new AppError("NOT_FOUND", `${noun} was not found.`, 404);
       // A client's, a supplier's or a corporate entity's document goes to the
       // Library Trash for 30 days with its file (DOC-14, DOC-15, audit E-01):
       // the record goes now, Restore puts it back. Paper-only records have no
@@ -748,4 +761,5 @@ function mountEntityNested(router, { moduleKey, parentTable, parentPk }) {
   }
 }
 
-module.exports = { mountNested, mountEntityNested, buildResource, resourceSpecs, entityResourceSpecs, validate, partyResource, fileVerifiedDocument };
+module.exports = {
+  readableNoun, mountNested, mountEntityNested, buildResource, resourceSpecs, entityResourceSpecs, validate, partyResource, fileVerifiedDocument };
