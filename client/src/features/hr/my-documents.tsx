@@ -308,7 +308,6 @@ export function SendPaperModal({
             {!picked && (
               <FilePicker
                 accept={PAPER_ACCEPT}
-                label={name ? `${tr("Choose the file")}: ${name}` : tr("Choose the file")}
                 onPick={(files) => void upload.pick(files)}
               />
             )}

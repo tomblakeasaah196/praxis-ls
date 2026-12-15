@@ -1422,7 +1422,7 @@ told in your notifications.
    **Send Document** opens. ![Sending a document HR asked for](shot:ws-send-document)
 3. If the document has an expiry date, such as an ID card or a driving licence, type it under
    **Expiry Date**, as `31/05/2031`.
-4. Press **Choose the file** and pick a clear photo or scan: a PDF, a picture or a Word file, up to 8 MB.
+4. Press **Choose a file** and pick a clear photo or scan: a PDF, a picture or a Word file, up to 8 MB.
    A preview shows.
 5. Press **Send to HR**. The bar shows how much has gone. **Sent to HR. It is waiting for their check.**
    shows, and the document shows **To Check**.
@@ -2453,6 +2453,7 @@ marks:
 ```shot ws-my-hr
 open: /workspace/my-hr
 as: brice
+device: desktop
 crop: viewport
 sources: client/src/components/ui/kpi-tile.tsx, client/src/components/ui/section-tabs.tsx
 marks:
@@ -2474,19 +2475,20 @@ marks:
   3: text "Requested" | What HR asked you for
   4: button "Send" | Send it
   5: text "To Check" | What you sent, waiting for HR
-  6: button "Open" >> nth=0 | Open the file
+  6: button "Open" | Open the file
 ```
 
 ```shot ws-send-document
 open: /workspace/my-hr?tab=documents
 as: brice
+sources: client/src/components/ui/date-field.tsx
 do:
   - click: button "Send"
   - wait: dialog "Send Document"
 crop: modal
 marks:
-  1: label "Expiry Date" | The day it expires
-  2: [role="dialog"] button:has-text("Choose the file") | A photo or scan of it
+  1: [role="dialog"] label:has-text("Expiry Date") | The day it expires
+  2: button "Choose a file or drag it here" | A photo or scan of it
   3: button "Send to HR" | Sends it to HR
 ```
 

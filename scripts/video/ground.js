@@ -1197,6 +1197,11 @@ async function ensureMyPapers(log = console.warn, { day = WORKSPACE_DAY } = {}) 
       body: { document_type_id: await typeId("EMP_DIPLOMA") },
       file: { buffer: diploma, mimetype: "application/pdf", originalname: "diploma.pdf" },
     });
+    // Sent the day before the filming day, not on the day the ground ran: the screen reads "Sent by you on".
+    await client.query(
+      "UPDATE employee_document SET created_at = ($2::date - 1) + time '16:20' WHERE employee_id = $1 AND source = 'EMPLOYEE' AND is_active",
+      [brice.employee_id, day],
+    );
 
     await require("../../src/modules/master/employees/employees.papers.service").requestDocuments(client, {
       employeeId: brice.employee_id, documentTypeIds: [await typeId("EMP_ID_CARD")],
