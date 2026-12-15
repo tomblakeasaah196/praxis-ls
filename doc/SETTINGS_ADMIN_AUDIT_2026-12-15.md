@@ -28,7 +28,7 @@ MOD-29 is also Operations Files, which is how Operations came to own the public 
 
 ## Decisions (JBS Praxis, 15/12/2026, binding)
 
-- **D1 Website grant (Q1).** The public website gets its own module key (Website, MOD-29W), assignable in Roles. Super Admin holds create, view, edit and delete; CEO and Management view. Operations, Finance, Warehouse and Fleet lose it. A migration re-keys existing companies the same way. Covers WS-01, WS-02, WS-10, H-01.
+- **D1 Website grant (Q1).** The public website gets its own module key (Website, MOD-80), assignable in Roles. Super Admin holds create, view, edit and delete; CEO and Management view. Operations, Finance, Warehouse and Fleet lose it. A migration re-keys existing companies the same way. Covers WS-01, WS-02, WS-10, H-01.
 - **D2 One look for TEST and LIVE (Q2).** Appearance and Login Screen are one look for both environments, as App & PWA already is: they always read and write LIVE, both screens say "Same in Test and Live", and the TEST copies are removed. Covers X-02, X-03, X-04, X-09.
 - **D3 A switched-off module (Q3).** A module switched off for the company disappears everywhere: ribbon, hub tabs, links, ⌘K, the Control Tower, Praxis AI and the Help Center, and its address shows a switched-off page. Module Catalogue gains a Status column (On, Off), says that Praxis switches modules, and loses the Order column. Covers MC-01, MC-02, MC-04, MC-05.
 - **D4 Prefix (Q4).** Each company's Document Prefix (Corporate Entities) always leads its numbers: SLAS-INV-2026-0042. Document Numbering sets Code, Padding, Reset and Separator; its Prefix field goes. Numbers are unique per company. Covers DN-02, DN-03.
