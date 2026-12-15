@@ -2124,7 +2124,7 @@ export declare namespace help {
 }
 
 /** `GET /permissions/mine`'s answer, as much of it as the route rules read. */
-export type RouteAccessReader = { modules: string[]; actions?: Record<string, string[]>; isCeo?: boolean };
+export type RouteAccessReader = { modules: string[]; actions?: Record<string, string[]>; isCeo?: boolean; off?: string[] };
 
 export declare namespace routeAccess {
   /** The signed-in person's own account pages: a session is enough. */
@@ -2141,4 +2141,44 @@ export declare namespace routeAccess {
   function canOpenRoute(access: RouteAccessReader, pathname: string, model: RouteModel): boolean;
   function canDo(access: RouteAccessReader, module: string, action: string): boolean;
   function parseAreas(source: string): unknown[];
+}
+
+/** Appearance and Login Screen payloads (schemas/branding.js, audit AP-02). */
+export declare namespace branding {
+  const DEFAULT_PRIMARY: string;
+  const LOGIN_LAYOUT_DEFAULT: "centered" | "split";
+  const COLOUR_FIELDS: string[];
+  const COLOUR_MESSAGE: string;
+  const LENGTH_MESSAGE: string;
+  const UPLOAD_TYPES: string[];
+  const UPLOAD_ACCEPT: string;
+  const UPLOAD_FIELDS: ("logo" | "logoAlt" | "favicon")[];
+  const colour: z.ZodTypeAny;
+  const length: z.ZodTypeAny;
+  const appearance: z.ZodTypeAny;
+  const login: z.ZodTypeAny;
+  const upload: z.ZodTypeAny;
+  function colourError(value: unknown): string | null;
+  function lengthError(value: unknown): string | null;
+  function isColour(value: unknown): boolean;
+}
+
+/** Document Numbering (schemas/numbering.js, audit DN-01..DN-16, D4, D5). */
+export declare namespace numbering {
+  type Reset = "yearly" | "never";
+  type Scheme = { code?: string; padding?: number; reset?: Reset; separator?: string };
+  type FormatScheme = Scheme & { prefix?: string | null };
+  const RESETS: ReadonlyArray<Reset>;
+  const CODE_MAX: number;
+  const SEPARATOR_MAX: number;
+  const PADDING_MIN: number;
+  const PADDING_MAX: number;
+  const START_MAX: number;
+  const PREFIX_MESSAGE: string;
+  const DEFAULTS: { prefix: string; padding: number; reset: Reset; separator: string };
+  const scheme: z.ZodTypeAny;
+  const put: z.ZodTypeAny;
+  const aiPut: z.ZodTypeAny;
+  const start: z.ZodTypeAny;
+  function formatNumber(cfg: FormatScheme, at: { year: number; seq: number }): string;
 }

@@ -57,7 +57,7 @@ describe("the Website tab admin endpoints are gated", () => {
     for (const block of blocks) {
       // The mount order: authMiddleware (from router.use) → permission → validator? → handler.
       // requirePermission must appear in the chain, AND the module key must be the
-      // website's (WEBSITE = MOD-29), not Service Types' own MOD-79 (USR-02).
+      // website's (WEBSITE = MOD-80, D1), not Service Types' own MOD-79 (USR-02).
       expect(block.body).toMatch(/requirePermission\(/);
       // Every non-GET write must declare edit. View-only reads are also gated, on view.
       const isWrite = ["POST", "PUT", "PATCH", "DELETE"].includes(block.method);
@@ -71,9 +71,9 @@ describe("the Website tab admin endpoints are gated", () => {
     }
   });
 
-  test("the website key is MOD-29 and the service type's own key is MOD-79 (USR-02)", () => {
+  test("the website key is MOD-80 (D1) and the service type's own key is MOD-79 (USR-02)", () => {
     const events = require("../../src/modules/operations/service_type/service_type.events");
-    expect(events.WEBSITE).toBe("MOD-29");
+    expect(events.WEBSITE).toBe("MOD-80");
     expect(events.MODULE).toBe("MOD-79");
     // Creating, changing and archiving a service type answer MOD-79, so an
     // operations role with Work on files (MOD-29) cannot make one.

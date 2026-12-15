@@ -14,9 +14,9 @@
  *
  * A manifest action carries ONE static permission, so wiring them would mean
  * declaring MOD-70 for all of them — and MOD-70 is the Studio administrator's
- * grant, which the route lets through IN ADDITION to the owning module's. The
- * result would be a copilot that generates and emails any document type to
- * anyone holding the Studio grant, which is precisely the skeleton key the
+ * grant, which the routes accept for SAMPLE data only (DT-02). The result
+ * would be a copilot that generates and emails any document type to anyone
+ * holding the Studio grant, which is precisely the skeleton key the
  * document-type gate exists to prevent (the same shape as SEC-M3 in the vault).
  *
  * `list` and the config pair ARE here: their routes carry a plain

@@ -101,6 +101,21 @@ async function switchOnAssistant(log = console.warn) {
   log("praxis ai: switched on");
 }
 
+/**
+ * Settings & Admin's pictures (15/12/2026, audit G-01). The Website package is
+ * off on a fresh copy, and Website Pages then shows only "The public site is
+ * off": the cards, Proof and Wording cannot be pictured. The tenant has it on,
+ * so the filming copy does too. Nothing else here: the look is applyBranding's,
+ * and Document Numbering, Templates, Calls and the Catalogue read what the
+ * sandbox already holds.
+ */
+async function ensureSettingsData(log = console.warn) {
+  guard();
+  const tenants = require("../../src/services/platform/tenants.service");
+  await tenants.setFeature(SLUG, "website", "on", null);
+  log("settings: the website package on");
+}
+
 /** The company record (LIVE), so an invitation names it and every document carries its letterhead. */
 async function ensureEntity(log = console.warn) {
   const client = await tenantClient(SLUG, "live");
@@ -2090,4 +2105,4 @@ async function ensureControlData(log = console.warn) {
 }
 
 
-module.exports = { SLUG, ORIGIN, PASSWORD, guard, tenantClient, applyBranding, switchOnAssistant, ensureEntity, ensureCast, ensureSandboxData, ensureMasterDataParties, resetMasterDataTakes, MASTER_DATA_TAKE_CLIENTS, newCompanyGrantStatement, ensureWorkspaceData, ensureCommsData, resetCommsTakes, steady, ensureSupportData, praxisAnswers, SUPPORT_TICKETS, ensureMyHrData, ensureMyPapers, resetMyHrTakes, forgetLeaveRequests, MY_HR_LEAVE_REASONS, lateDay, spokenDay, WORKSPACE_DAY, shiftDay, byDay, monthBefore, invite, ready, resetSecurity, setQuickPin, enableAuthenticator, codeFor, freshCode, ensureMasterDataServices, ensureLibraryData, ensureControlData };
+module.exports = { SLUG, ORIGIN, PASSWORD, guard, tenantClient, applyBranding, switchOnAssistant, ensureSettingsData, ensureEntity, ensureCast, ensureSandboxData, ensureMasterDataParties, resetMasterDataTakes, MASTER_DATA_TAKE_CLIENTS, newCompanyGrantStatement, ensureWorkspaceData, ensureCommsData, resetCommsTakes, steady, ensureSupportData, praxisAnswers, SUPPORT_TICKETS, ensureMyHrData, ensureMyPapers, resetMyHrTakes, forgetLeaveRequests, MY_HR_LEAVE_REASONS, lateDay, spokenDay, WORKSPACE_DAY, shiftDay, byDay, monthBefore, invite, ready, resetSecurity, setQuickPin, enableAuthenticator, codeFor, freshCode, ensureMasterDataServices, ensureLibraryData, ensureControlData };

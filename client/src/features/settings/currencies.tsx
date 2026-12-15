@@ -1791,7 +1791,7 @@ export function CurrenciesPage() {
   return (
     <section className={pageShell.wide}>
       <PageHeader
-        eyebrow={<HubCrumb area="Settings" to="/settings" />}
+        eyebrow={<HubCrumb area={tr("Settings & Admin")} to="/settings" />}
         title="Currencies & FX"
         description="Add currencies from the world library, set your base, sync live rates, and open a 360 on any one. A manual rate stands until you release it; the CFA franc ↔ euro parity is fixed."
         action={

@@ -146,6 +146,23 @@ describe("the email fallback", () => {
     expect(mockEmailSend.mock.calls[0][1]).toMatchObject({ to: "u@x.com", subject: "Mail from Ama" });
   });
 
+  test("the email wears the company's name in its subject and frame (D7, audit X-01)", async () => {
+    repo.isChannelEnabled.mockImplementation(async (_c, _u, ch) => ch === "IN_APP");
+    mockSendToUser.mockResolvedValue({ sent: 0, failed: 0, total: 0, reason: "no registered devices" });
+    const branded = {
+      query: jest.fn(async (sql, params = []) =>
+        /FROM live\.setting WHERE section = \$1/.test(sql) && params[0] === "appearance"
+          ? { rows: [{ key: "display_name", value: "Acme Freight" }, { key: "primary_color", value: "#0B1F3A" }] }
+          : { rows: [{ email: "u@x.com", full_name: "U" }] }),
+    };
+    await svc.notify(branded, mailOpts);
+    const mail = mockEmailSend.mock.calls[0][1];
+    expect(mail.subject).toBe("Acme Freight: Mail from Ama");
+    expect(mail.html).toContain("Acme Freight");
+    expect(mail.html).toContain("border-top:4px solid #0B1F3A");
+    expect(mail.html).not.toContain("Praxis LS");
+  });
+
   test("every device failed → the email goes out too", async () => {
     repo.isChannelEnabled.mockImplementation(async (_c, _u, ch) => ch === "IN_APP");
     mockSendToUser.mockResolvedValue({ sent: 0, failed: 3, total: 3 });

@@ -1570,17 +1570,17 @@ export function ServiceTypeDossier({
   );
   // service_type.routes.js: every write is MOD-79 `edit` except the archive
   // (DELETE), which is `delete`. The Website tab is the website's permission
-  // (MOD-29), as it was before Service Types had a key of their own (USR-02).
+  // (MOD-80 Website since D1, 15/12/2026).
   // Publishing a template is MOD-31, asked below.
   const can = useCan("MOD-79");
   const mayEdit = can("edit");
-  const mayEditWebsite = can("edit", "MOD-29");
+  const mayEditWebsite = can("edit", "MOD-80");
   const mayPublishTemplate = can("create", "MOD-31");
   // Each tab on the grant its own reads ask (ST-07): the Website tab reads
-  // MOD-29 and Assumptions reads MOD-31, so offering either without its view
+  // MOD-80 and Assumptions reads MOD-31, so offering either without its view
   // opened a tab on a refusal.
   const holds = useHoldsModule();
-  const mayViewWebsite = holds("MOD-29");
+  const mayViewWebsite = holds("MOD-80");
   const mayViewAssumptions = holds("MOD-31");
   const base = useBaseCurrency();
   const [confirm, confirmDialog] = useConfirm();

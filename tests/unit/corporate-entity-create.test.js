@@ -37,7 +37,7 @@ const service = require("../../src/modules/master/corporate_entity/corporate_ent
  * the code-uniqueness probe, the parent lookup, the INSERT (whose column list
  * is the object under test), the ops-prefix read, and the event/audit writes.
  */
-function fakeCreate({ existingCodes = [], parents = {} } = {}) {
+function fakeCreate({ existingCodes = [], parents = {}, usedPrefixes = {} } = {}) {
   const state = { sql: [], insertedColumns: null, insertedRow: null };
   return {
     state,
@@ -56,6 +56,11 @@ function fakeCreate({ existingCodes = [], parents = {} } = {}) {
         state.insertedColumns = cols;
         state.insertedRow = Object.fromEntries(cols.map((c, i) => [c, params[i]]));
         return { rows: [{ entity_id: "e-new", ops_reference_prefix: null, ...state.insertedRow }] };
+      }
+      // The Document Prefix is one company's (audit D4): { PREFIX: code }.
+      if (/^SELECT code FROM corporate_entity WHERE upper\(btrim\(doc_prefix\)\)/i.test(s)) {
+        const owner = usedPrefixes[String(params[0]).toUpperCase()];
+        return { rows: owner ? [{ code: owner }] : [] };
       }
       // operation-reference.entityPrefix — a stored prefix short-circuits the walk.
       if (/^SELECT ops_reference_prefix, trading_name, legal_name FROM corporate_entity WHERE entity_id/i.test(s)) {
@@ -215,5 +220,18 @@ describe("caller shapes", () => {
     const c = fakeCreate();
     await expect(service.create(c, { code: "BAD", legal_name: "B", fiscal_year_start_month: 13, actor: {} }))
       .rejects.toMatchObject({ code: "BAD_MONTH" });
+  });
+});
+
+describe("one Document Prefix per company (audit D4, 15/12/2026)", () => {
+  it("refuses a prefix another company uses, before anything is written", async () => {
+    const parsed = entityCommon.masterCreate.parse({ ...FULL_BODY, code: "NEWCO", doc_prefix: "slas" });
+    const c = fakeCreate({ usedPrefixes: { SLAS: "SLAS" } });
+    await expect(service.create(c, { ...parsed, actor: { user_id: "u1" } })).rejects.toMatchObject({
+      code: "DOC_PREFIX_IN_USE",
+      status: 409,
+      details: { doc_prefix: [expect.stringMatching(/SLAS/)] },
+    });
+    expect(c.state.insertedRow).toBeNull();
   });
 });

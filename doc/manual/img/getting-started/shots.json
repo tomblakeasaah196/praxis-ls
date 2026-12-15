@@ -1,7 +1,7 @@
 {
   "gs-account-menu": {
     "spec": "8c3bee5d8912f612",
-    "source": "f813cafc5b707462",
+    "source": "994483736d1aafcc",
     "devices": [
       "desktop",
       "phone"
@@ -9,21 +9,21 @@
   },
   "gs-find-your-way": {
     "spec": "9f4deb4ecf912c95",
-    "source": "d5a0dd7cb463c406",
+    "source": "3e2f3882593db59d",
     "devices": [
       "desktop"
     ]
   },
   "gs-find-your-way-phone": {
     "spec": "42b74d15a7184662",
-    "source": "9c56a99f7e3cd7ec",
+    "source": "e26ef452d009667f",
     "devices": [
       "phone"
     ]
   },
   "gs-forgotten-password": {
     "spec": "9407f724f43cba70",
-    "source": "4a2ad9521bdd4a3a",
+    "source": "2dea4aa95b6e675e",
     "devices": [
       "desktop",
       "phone"
@@ -79,7 +79,7 @@
   },
   "gs-sign-in": {
     "spec": "516cfb0c5bd9ea69",
-    "source": "4a2ad9521bdd4a3a",
+    "source": "2dea4aa95b6e675e",
     "devices": [
       "desktop",
       "phone"
@@ -87,7 +87,7 @@
   },
   "gs-two-step": {
     "spec": "adc9915de1964621",
-    "source": "4a2ad9521bdd4a3a",
+    "source": "2dea4aa95b6e675e",
     "devices": [
       "desktop",
       "phone"

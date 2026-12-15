@@ -61,7 +61,10 @@ import { auditTheme, type ContrastRow } from "@praxis/shared/design/palette";
 // moment to learn a field was wrong.
 import { siteSettings } from "@praxis/shared";
 import { SITE_FONT_ROLES } from "@praxis/shared/design/site-fonts";
-import { WebsiteNav } from "./website-nav";
+import { WebsiteFrame, WebsiteNav } from "./website-nav";
+import { useCan } from "@/lib/route-access";
+import { SwitchToggles } from "./website-options";
+import { SWITCH_DEFAULTS } from "./website-options-model";
 
 const ROLE_LABEL: Record<string, string> = {
   display: "Display",
@@ -173,7 +176,7 @@ function ContrastReport({ tokens, label }: { tokens: Record<string, string>; lab
         <ul className="space-y-1 text-xs text-bad">
           {failing.map((r: ContrastRow) => (
             <li key={`${r.fg}${r.bg}`}>
-              {r.fg} {tr("on")} {r.bg} — {r.ratio}:1 ({tr("needs")} {r.required}:1)
+              {r.fg} {tr("on")} {r.bg}: {r.ratio}:1 ({tr("needs")} {r.required}:1)
             </li>
           ))}
         </ul>
@@ -183,7 +186,13 @@ function ContrastReport({ tokens, label }: { tokens: Record<string, string>; lab
 }
 
 export function WebsiteThemePage() {
+  // Saving the theme and the dark mode switch is `edit` on the website module
+  // (site_settings.routes.js). A reader sees the theme and its preview (WS-04).
+  const can = useCan("MOD-80");
+  const editable = can("edit");
   const [form, setForm] = React.useState<api.SiteTheme | null>(null);
+  const [switches, setSwitches] = React.useState<api.SiteSwitches | null>(null);
+  const [savedSwitches, setSavedSwitches] = React.useState<api.SiteSwitches | null>(null);
   const [preview, setPreview] = React.useState<api.ThemePreview | null>(null);
   const [loadError, setLoadError] = React.useState<string | null>(null);
   const [saveError, setSaveError] = React.useState<string | null>(null);
@@ -191,10 +200,16 @@ export function WebsiteThemePage() {
   const [busy, setBusy] = React.useState(false);
 
   const load = React.useCallback(() => {
-    Promise.all([api.getTheme(), api.getThemePreview()])
-      .then(([theme, p]) => {
+    Promise.all([api.getTheme(), api.getThemePreview(), api.getSwitches().catch(() => {
+      /* @silent:parse PRESENTATION: the dark mode switch shows its default. doc/ERROR_HANDLING.md */
+      return null;
+    })])
+      .then(([theme, p, sw]) => {
         setForm(theme);
         setPreview(p);
+        const next = { ...SWITCH_DEFAULTS, ...(sw || {}) };
+        setSwitches(next);
+        setSavedSwitches(next);
         setLoadError(null);
       })
       .catch((e) => setLoadError(errMsg(e)));
@@ -223,6 +238,10 @@ export function WebsiteThemePage() {
     setSaveError(null);
     try {
       await api.saveTheme(form);
+      if (switches && savedSwitches && switches.visitor_theme_switch !== savedSwitches.visitor_theme_switch) {
+        await api.saveSwitches({ visitor_theme_switch: switches.visitor_theme_switch });
+        setSavedSwitches(switches);
+      }
       // Re-read the preview rather than deriving locally: the point of this
       // screen is that what it shows is what the site will paint, and the only
       // way to keep that true is to ask the same endpoint the site asks.
@@ -237,17 +256,20 @@ export function WebsiteThemePage() {
 
   if (loadError) {
     return (
-      <ErrorState
-        message={loadError}
-        action={<Button onClick={load}>{tr("Try again")}</Button>}
-      />
+      <WebsiteFrame>
+        <ErrorState
+          message={loadError}
+          action={<Button onClick={load}>{tr("Try again")}</Button>}
+        />
+      </WebsiteFrame>
     );
   }
 
   return (
+    <WebsiteFrame>
     <div className="space-y-5">
       <PageHeader
-        eyebrow={<HubCrumb area="Settings" to="/settings" />}
+        eyebrow={<HubCrumb area={tr("Settings & Admin")} to="/settings" />}
         title={tr("Website Theme")}
         description={tr(
           "The colours and faces of your public site. Pick up to three brand colours; everything else is derived so it stays readable.",
@@ -258,7 +280,7 @@ export function WebsiteThemePage() {
       {!form || !preview ? null : (
         <div className="space-y-5">
           <SettingsCard
-            title={tr("Brand colours")}
+            title={tr("Brand Colours")}
             desc={tr(
               "Your accent is the only thing on the site that looks pressable. The second and third are used for structure and for the transport lines.",
             )}
@@ -296,7 +318,7 @@ export function WebsiteThemePage() {
           </SettingsCard>
 
           {preview.corrections.length > 0 && (
-            <Callout tone="info" title={tr("What we changed, and why")}>
+            <Callout tone="info" title={tr("What We Changed, and Why")}>
               <ul className="space-y-1 text-sm">
                 {preview.corrections.map((c, i) => (
                   <li key={i}>
@@ -347,8 +369,8 @@ export function WebsiteThemePage() {
           </SettingsCard>
 
           <SettingsCard
-            title={tr("Shape and first impression")}
-            desc={tr("A visitor's own light/dark choice always wins after their first visit.")}
+            title={tr("Shape and First Impression")}
+            desc={tr("A visitor's own light or dark choice always wins after their first visit.")}
           >
             <div className="grid gap-4 sm:grid-cols-2">
               <Field label={tr("Corner Radius")}>
@@ -371,6 +393,18 @@ export function WebsiteThemePage() {
                 />
               </Field>
             </div>
+            {switches && (
+              <div className="mt-4">
+                <SwitchToggles
+                  keys={["visitor_theme_switch"]}
+                  value={switches}
+                  onChange={(next) => {
+                    setSaved(false);
+                    setSwitches(next);
+                  }}
+                />
+              </div>
+            )}
           </SettingsCard>
 
           {/* Owner decision D5 (tenant review 29 Sep 2026): every label on the
@@ -417,16 +451,19 @@ export function WebsiteThemePage() {
             </Callout>
           )}
 
-          <div className="flex justify-end gap-2">
-            <Button variant="outline" onClick={load} disabled={busy}>
-              {tr("Discard changes")}
-            </Button>
-            <Button onClick={save} disabled={busy}>
-              {busy ? tr("Saving…") : tr("Save theme")}
-            </Button>
-          </div>
+          {editable && (
+            <div className="flex justify-end gap-2">
+              <Button variant="outline" onClick={load} disabled={busy}>
+                {tr("Discard Changes")}
+              </Button>
+              <Button onClick={save} disabled={busy}>
+                {busy ? tr("Saving…") : tr("Save Theme")}
+              </Button>
+            </div>
+          )}
         </div>
       )}
     </div>
+    </WebsiteFrame>
   );
 }

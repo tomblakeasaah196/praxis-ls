@@ -491,7 +491,8 @@ const masterShape = {
   default_currency: nullableCurrency,
   default_tax_jurisdiction_id: nullableUuid,
   payroll_country: nullableCountry,
-  numbering_reset: z.enum(["NEVER", "ANNUAL", "MONTHLY"]).optional().nullable(),
+  // No numbering_reset (audit DN-11, 15/12/2026): it was stored and never read.
+  // Settings › Document Numbering decides each document type's reset.
   vat_registered: z.boolean().optional().nullable(),
 
   parent_entity_id: nullableUuid,

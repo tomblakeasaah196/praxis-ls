@@ -34,6 +34,7 @@ import { useTranslation } from "react-i18next";
 import { NavLink, Outlet, useNavigate, useLocation } from "react-router-dom";
 import { useAuth } from "@/app/auth/auth-context";
 import { useBranding } from "@/app/branding/branding-context";
+import { useBrandLogo } from "@/app/branding/brand-logo";
 import { CommandPaletteProvider } from "@/app/layout/command-palette-context";
 import { NAV, type NavGroup } from "@/app/layout/nav-model";
 import {
@@ -781,6 +782,8 @@ export function AppShell() {
   // treatment); `branding` is the in-app token layer. The title bar uses the
   // former, the drawer's wordmark the latter — see AppMark.
   const { branding, pwa } = useBranding();
+  // The Alt Logo in the dark theme (audit AP-05).
+  const brandLogo = useBrandLogo();
   const brandName = branding.name || "Praxis LS";
   const navigate = useNavigate();
   const location = useLocation();
@@ -1172,7 +1175,7 @@ export function AppShell() {
               />
               <aside className="lux-sidebar-in absolute left-0 top-0 flex h-full w-72 flex-col overflow-y-auto border-r bg-sidebar">
                 <div className="flex h-[66px] flex-none items-center justify-between border-b px-4">
-                  <Brand name={brandName} logoUrl={branding.logoUrl} />
+                  <Brand name={brandName} logoUrl={brandLogo} />
                   <button
                     type="button"
                     onClick={() => setSidebarOpen(false)}

@@ -474,6 +474,8 @@ const MODULE_LABEL: Record<string, string> = {
   "MOD-78": "Praxis AI",
   // Service Types left MOD-29 for a key of their own (USR-02, 0144).
   "MOD-79": "Service Types",
+  // The public website left MOD-29 for a key of its own (D1, 15/12/2026).
+  "MOD-80": "Website",
 };
 
 /**

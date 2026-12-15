@@ -41,52 +41,79 @@ router.use(authMiddleware);
  * Gate on the module that owns `:docType`, resolved per request.
  * `requirePermission` binds its module at mount time, which can't work here
  * because the module depends on the URL. Mirrors it otherwise, CEO bypass
- * included. A caller holding MOD-70 also passes — an administrator previewing
- * from the Studio shouldn't need every business module's grant.
+ * included.
+ *
+ * A REAL RECORD NEEDS THE OWNING MODULE'S GRANT (DT-02). MOD-70 used to pass
+ * every one of these routes, so anyone holding Settings view could open the
+ * Studio and preview a payslip or an employment contract of a real person.
+ * The Studio grant now buys the SAMPLE only: `studio: true` lets MOD-70 in,
+ * and `req.docAccess.owning` says whether the caller may see real records, which
+ * the handlers below check before they load one.
  */
-function requireDocTypePermission(action) {
+async function holds(req, moduleKey, column) {
+  const roleIds = req.user.role_ids || [];
+  return req.identityDb(async (c) => {
+    const grants = await identityCache.getGrants(c, { role_ids: roleIds, module: moduleKey });
+    return grants.some((g) => g[column] === true);
+  });
+}
+
+function requireDocTypePermission(action, { studio = false } = {}) {
   return async function docTypeRbac(req, _res, next) {
     if (!req.user) throw new AppError("AUTH_REQUIRED", "Authentication required", 401);
-    if (req.user.is_ceo) return next();
-
-    const owning = moduleKeyForDocType(req.params.docType);
-    const roleIds = req.user.role_ids || [];
+    if (req.user.is_ceo) {
+      req.docAccess = { owning: true };
+      return next();
+    }
+    const owningKey = moduleKeyForDocType(req.params.docType);
     const column = action === "edit" ? "can_update" : "can_read";
-
-    const allowed = await req.identityDb(async (c) => {
-      for (const moduleKey of [owning, M]) {
-         
-        const grants = await identityCache.getGrants(c, { role_ids: roleIds, module: moduleKey });
-        if (grants.some((g) => g[column] === true)) return true;
-      }
-      return false;
-    });
-
+    const owning = await holds(req, owningKey, column);
+    const allowed = owning || (studio && owningKey !== M && (await holds(req, M, "can_read")));
     if (!allowed) {
       throw new AppError(
         "PERMISSION_DENIED",
-        `No permission to ${action === "edit" ? "generate" : "view"} ${req.params.docType} documents (needs ${owning})`,
+        `No permission to ${action === "edit" ? "generate" : "view"} ${req.params.docType} documents (needs ${owningKey})`,
         403,
       );
     }
+    req.docAccess = { owning };
     return next();
   };
+}
+
+/** A record named in the body needs the owning module, whatever let the caller in. */
+function requireRecordAccess(req, _res, next) {
+  if (req.body && req.body.record_id && !(req.docAccess && req.docAccess.owning)) {
+    return next(new AppError(
+      "PERMISSION_DENIED",
+      `Real ${req.params.docType} records need ${moduleKeyForDocType(req.params.docType)}; the Studio previews sample data`,
+      403,
+    ));
+  }
+  return next();
 }
 
 // ── Studio: tenant configuration. Settings permission, unchanged. ────────────
 router.get("/", requirePermission(M, "view"), controller.list);
 router.get("/:docType/config", requirePermission(M, "view"), controller.getConfig);
 router.put("/:docType/config", requirePermission(M, "edit"), validator.setConfig, controller.setConfig);
+// The Studio's own PDF: rendered from what the preview shows and never stored
+// (DT-01, DT-09). A sample comes out watermarked SAMPLE.
+router.post("/:docType/studio-pdf", requireDocTypePermission("view", { studio: true }), validator.preview, requireRecordAccess, controller.studioPdf);
 
 // ── Viewer: reading and producing a document of a given type. ────────────────
-// `records` feeds the Studio's preview picker but also lists real records, so it
-// follows the owning module too.
-router.get("/:docType/records", requireDocTypePermission("view"), controller.records);
-router.post("/:docType/preview", requireDocTypePermission("view"), validator.preview, controller.preview);
+// `records` feeds the Studio's preview picker and lists real records, so it
+// answers empty for a caller who holds only the Studio grant.
+router.get("/:docType/records", requireDocTypePermission("view", { studio: true }), controller.records);
+router.post("/:docType/preview", requireDocTypePermission("view", { studio: true }), validator.preview, requireRecordAccess, controller.preview);
 router.post("/:docType/generate", requireDocTypePermission("edit"), validator.preview, controller.generate);
 router.post("/:docType/:id/send", requireDocTypePermission("edit"), validator.sendDoc, controller.send);
 // Opens the composer on a document: renders and vaults the PDF, then returns the
 // address, subject and body to open on. `edit`, because it produces an artifact.
 router.post("/:docType/:id/compose", requireDocTypePermission("edit"), validator.composePrefill, controller.composePrefill);
+
+// Exported for the test that pins the gate.
+router.requireDocTypePermission = requireDocTypePermission;
+router.requireRecordAccess = requireRecordAccess;
 
 module.exports = { basePath: "/document-templates", feature: null, router };

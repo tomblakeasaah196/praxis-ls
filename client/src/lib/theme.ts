@@ -198,13 +198,21 @@ export function labelOn(fill?: string | null): string | null {
 
 export function applyBrand(brand: Brand) {
   const r = root();
+  /*
+   * A cleared value REMOVES the property (audit AP-08). These used to skip a
+   * null, so clearing a colour, the radius or a font on Appearance left the old
+   * inline value painted until a reload. Removing it hands the token back to
+   * index.css, which is what "not set" means.
+   */
   const set = (name: string, value?: string | null) => {
     if (value) r.style.setProperty(name, value);
+    else r.style.removeProperty(name);
   };
-  /** Set a triplet token only when the value converts cleanly. */
+  /** Set a triplet token only when the value converts cleanly; otherwise remove it. */
   const setTriplet = (name: string, value?: string | null) => {
     const t = value ? hexToTriplet(value) : null;
     if (t) r.style.setProperty(name, t);
+    else r.style.removeProperty(name);
   };
 
   // Accent (full colour strings — Tailwind consumes these directly).
@@ -260,6 +268,9 @@ export function applyBrand(brand: Brand) {
       "--primary-ink-dark",
       rgbCss(toAccessibleInk(accent, surfaces(DARK_SURFACE, DARK_CARD))),
     );
+  } else {
+    r.style.removeProperty("--primary-ink-light");
+    r.style.removeProperty("--primary-ink-dark");
   }
 
   // Brand-mark gradient stops (raw triplets in index.css).

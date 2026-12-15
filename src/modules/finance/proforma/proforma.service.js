@@ -26,7 +26,10 @@ async function recordPayment(client, opts) {
   // so a proforma payment failed unless the caller named an account. Both now
   // come from ('finance','accounts'); an explicit override still wins.
   const treasury = await accountFor(client, "treasury", treasuryCoa);
-  const advance = await accountFor(client, "customer_advance", advanceAccount);
+  // Named apart from the advance row below: the same name in the try block
+  // shadowed it, and the journal line read it before it existed (a
+  // ReferenceError on every advance, found with DN-04).
+  const advanceCoa = await accountFor(client, "customer_advance", advanceAccount);
 
   await client.query("BEGIN");
   try {
@@ -35,14 +38,14 @@ async function recordPayment(client, opts) {
       description: "Customer advance received (proforma)", sourceDocRef, source: "SYSTEM_RULE",
       lines: [
         { account_code: treasury, debit: amount, credit: 0, dossier_id: dossierId },
-        { account_code: advance, debit: 0, credit: amount, dossier_id: dossierId },
+        { account_code: advanceCoa, debit: 0, credit: amount, dossier_id: dossierId },
       ],
       validate: true, actor, ip,
     });
-    const advance = await repo.insertAdvance(client, { client_id: clientId, dossier_id: dossierId, amount, entry_id: entry.entry_id });
+    // DN-04: the advance keeps the number it took (uq_advance_doc_number).
     const { number } = await numbering.allocate(client, { moduleKey: events.MODULE, entityId, date: entryDate });
+    const advance = await repo.insertAdvance(client, { client_id: clientId, dossier_id: dossierId, amount, entry_id: entry.entry_id, doc_number: number });
     await documents.capture(client, { entityRef: "advance:" + advance.advance_id, docType: "PROFORMA_ADVANCE", status: "VERIFIED" });
-    advance.doc_number = number;
     await emitEvent(client, { eventTypeKey: events.PAID, moduleKey: events.MODULE, entityRef: "advance:" + advance.advance_id, actorUserId: actor.user_id || null });
     await audit(client, { actorUserId: actor.user_id || null, action: events.PAID, moduleKey: events.MODULE, entityRef: "advance:" + advance.advance_id, after: advance, ip });
     await client.query("COMMIT");

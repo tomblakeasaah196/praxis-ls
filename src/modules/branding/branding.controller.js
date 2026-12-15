@@ -1,96 +1,88 @@
 // ai:none — white-label appearance. A tenant's colours, logo and fonts are theirs to choose in the appearance screen; nothing is gained by asking a model to repaint the product.
 // search:none — one row of tenant branding, edited on Appearance; there is nothing to look up by name.
 /**
- * BRANDING RESOLUTION: LIVE IS THE BASE, SANDBOX MAY OVERRIDE — 2026-08-01.
+ * ONE LOOK FOR TEST AND LIVE (owner decision D2, 15/12/2026).
  *
- * These handlers used `req.tenantDb` alone, which is env-scoped, so appearance
- * was stored TWICE — `live.setting` and `sandbox.setting` — with neither aware
- * of the other. Two consequences, both bad:
+ * Appearance and the Login Screen were stored twice, once per schema, with TEST
+ * overlaying LIVE. A name, colour or logo changed in LIVE then never showed in
+ * TEST again once TEST had a copy, and a Login Screen saved in TEST could never
+ * reach the sign-in page, which is read signed out from LIVE (audit X-02, X-03,
+ * X-09). They now behave as App & PWA always has: read and written in LIVE from
+ * either environment, and both screens say "Same in Test and Live". The repo
+ * qualifies the table (`live.setting`), so every reader agrees; migration 15300
+ * removed the TEST copies.
  *
- *   1. `wipeSandbox` does `DROP SCHEMA sandbox CASCADE` (provisioning.service
- *      :210), so branding configured in TEST was destroyed on every wipe — and
- *      that wipe is meant to run on a cron.
- *   2. Configuring it in LIVE did NOT show in TEST: getBranding reads only its
- *      own schema and nulls anything missing, so TEST fell back to defaults and
- *      the editor rendered every colour as #000000.
- *
- * The model now: **live is canonical and shows in both environments; sandbox can
- * override it, and that override is disposable.** Reads take live as the base
- * and overlay any value the sandbox schema actually sets. Writes still go to the
- * CURRENT env, so editing in TEST changes only TEST.
- *
- * That keeps a real use for the sandbox — try a palette against test data
- * without touching what customers see — while making the wipe non-destructive in
- * the way that matters: it only ever discards a deliberate experiment, and the
- * tenant's real branding, held in live, is untouched and reappears immediately.
- *
- * NOTE the uploads below are unaffected — they key off `req.tenant.slug` and
- * write to storage, never to a schema, so they were never env-scoped.
+ * NOTE the uploads below key off `req.tenant.slug` and write to storage, never
+ * to a schema, so they were never environment-scoped.
  */
 "use strict";
 const { asyncHandler } = require("../../utils/errors");
+const { logger } = require("../../config/logger");
 const service = require("./branding.service");
 
+/** The live binding (auth, sessions and RBAC use it too). The repo pins the table to live either way. */
+const liveDb = (req) => req.identityDb || req.tenantDb;
+
 /**
- * Read live, then overlay whatever this environment explicitly sets.
- * Only non-null overrides win, so a sandbox row that was never configured
- * can't blank out a live value. Costs a second round trip in TEST only.
+ * The public site's server-rendered head (name, favicons, share card) is
+ * memoised for five minutes per process. Drop this tenant's hosts so the next
+ * visit is rendered from what was just saved (audit X-06). Best effort: a failed
+ * lookup only means the old head lives out its five minutes.
  */
-async function resolveEnvOverlay(req, read) {
-  const base = await (req.identityDb || req.tenantDb)(read);
-  if (!req.env || req.env === "live") return base;
-  let override = {};
+async function dropHeadCache(req) {
   try {
-    override = (await req.tenantDb(read)) || {};
-  } catch {
-    return base; // sandbox schema missing/mid-rebuild → live is still correct
+    const publicHead = require("../../shared/http/public-head");
+    const hosts = new Set([req.hostname].filter(Boolean));
+    if (req.tenant && req.tenant.tenant_id) {
+      const registry = require("../../services/tenant/registry.service");
+      for (const h of await registry.publicHosts(req.tenant.tenant_id)) hosts.add(h);
+    }
+    for (const h of hosts) publicHead.invalidateHost(String(h).toLowerCase());
+  } catch (err) {
+    logger.warn({ err }, "[branding] could not clear the public head cache"); // taxonomy: degraded-optional
   }
-  const out = { ...base };
-  for (const [k, v] of Object.entries(override)) {
-    if (v !== null && v !== undefined && v !== "") out[k] = v;
-  }
-  return out;
 }
 
 module.exports = {
   // Public — no auth. Falls the display name back to the tenant slug so the
   // login always has *something* to show even before appearance is configured.
+  //
+  // `nameIsSet` says whether `name` is the tenant's own or that fallback, so the
+  // Appearance form leaves the field empty instead of saving the slug back as
+  // the Display Name (audit AP-11).
   get: asyncHandler(async (req, res) => {
-    const b = await resolveEnvOverlay(req, (c) => service.getBranding(c));
-    res.json({ data: { ...b, name: b.name || req.tenant.slug } });
+    const b = await liveDb(req)((c) => service.getBranding(c));
+    res.json({ data: { ...b, name: b.name || req.tenant.slug, nameIsSet: Boolean(b.name) } });
   }),
 
   // Gated (see routes) — upserts only the provided appearance fields. The
   // service picks the known token fields out of the body (unknown keys are
   // ignored), so the full appearance token set flows through here.
   //
-  // Writes to the CURRENT env: saving in TEST creates a sandbox-only override,
-  // saving in LIVE sets the value every environment inherits.
+  // Writes LIVE from either environment (D2).
   put: asyncHandler(async (req, res) => {
-    const data = await req.tenantDb((c) =>
+    const data = await liveDb(req)((c) =>
       service.setBranding(c, { ...(req.body || {}), actorId: req.user.user_id }),
     );
-    res.json({ data });
+    await dropHeadCache(req);
+    res.json({ data: { ...data, name: data.name || req.tenant.slug, nameIsSet: Boolean(data.name) } });
   }),
 
   // Gated — stores an uploaded logo (base64 data URL) via the file storage
   // service and returns its /media URL. Client then sets it and saves.
   uploadLogo: asyncHandler(async (req, res) => {
-    const data = await service.uploadLogo({ dataUrl: req.body.dataUrl, slug: req.tenant.slug });
+    const data = await service.uploadLogo({ dataUrl: req.body.dataUrl, slug: req.tenant.slug, field: req.body.field });
     res.json({ data });
   }),
 
   // Login screen editor (3.2). GET is PUBLIC (the login page reads it pre-auth);
-  // PUT + background upload are gated (see routes).
-  // Same live-base/sandbox-override model as appearance. Note the login page
-  // itself is read PRE-AUTH with no env header, so it always renders the LIVE
-  // config — a sandbox override is only ever visible to someone already signed
-  // in and switched to TEST, which is the right blast radius for an experiment.
+  // PUT + background upload are gated (see routes). LIVE both ways (D2): the
+  // sign-in page is read signed out, from LIVE, so a TEST copy never reached it.
   getLogin: asyncHandler(async (req, res) => {
-    res.json({ data: await resolveEnvOverlay(req, (c) => service.getLogin(c)) });
+    res.json({ data: await liveDb(req)((c) => service.getLogin(c)) });
   }),
   putLogin: asyncHandler(async (req, res) => {
-    const data = await req.tenantDb((c) => service.setLogin(c, { ...(req.body || {}), actorId: req.user.user_id }));
+    const data = await liveDb(req)((c) => service.setLogin(c, { ...(req.body || {}), actorId: req.user.user_id }));
     res.json({ data });
   }),
   uploadSiteHero: asyncHandler(async (req, res) => {
@@ -108,9 +100,9 @@ module.exports = {
    * the boot splash renders BEFORE anyone signs in, so it needs the tenant's
    * splash preset and colours pre-auth.
    *
-   * ENVIRONMENT-INDEPENDENT — LIVE ALWAYS, READ AND WRITE. Unlike appearance,
-   * this section deliberately has no sandbox override, and that is not an
-   * oversight:
+   * ENVIRONMENT-INDEPENDENT — LIVE ALWAYS, READ AND WRITE. Appearance and the
+   * Login Screen followed this model on 15/12/2026 (D2). Why it was first right
+   * here:
    *
    *   - There is exactly ONE installed app per tenant origin. You cannot
    *     install a sandbox copy of it; the manifest is per-origin, and a device
@@ -126,9 +118,8 @@ module.exports = {
    *     as asked, somewhere nothing reads, and then destroyed by the next
    *     sandbox wipe.
    *
-   * Trying a palette against test data (which is what the appearance override
-   * is for, see the header of this file) has no equivalent here. The screen
-   * says so at the top, so "I am in TEST" never implies "this is not real".
+   * The screen says so at the top, so "I am in TEST" never implies "this is
+   * not real".
    *
    * `identityDb` is the same live binding auth/sessions/RBAC already use — the
    * existing precedent for "this is the same in both environments".
@@ -140,6 +131,10 @@ module.exports = {
     const data = await (req.identityDb || req.tenantDb)((c) =>
       service.setPwa(c, { ...(req.body || {}), actorId: req.user.user_id }),
     );
+    res.json({ data });
+  }),
+  uploadTitlebarImage: asyncHandler(async (req, res) => {
+    const data = await service.uploadTitlebarImage({ dataUrl: req.body.dataUrl, slug: req.tenant.slug });
     res.json({ data });
   }),
   uploadAppIcon: asyncHandler(async (req, res) => {

@@ -54,11 +54,14 @@ import {
   savePwaConfig,
   uploadAppIcon,
   uploadTitlebarImage,
+  EMPTY_PWA_CONFIG,
   PWA_RANGES,
   type PwaConfig,
   type EffectivePwa,
 } from "@/lib/pwa-config";
 import { cn } from "@/lib/cn";
+import { useCan } from "@/lib/route-access";
+import { useLeaveGuard } from "@/lib/use-leave-guard";
 import {
   AppIcon,
   HomeScreenPreview,
@@ -76,6 +79,7 @@ import {
   type SourceMeta,
 } from "./pwa/validation";
 
+// @prose:keep tab labels are chrome; their values are not URLs (local state).
 const TABS = [
   { value: "icon", label: "Icon" },
   { value: "identity", label: "Identity" },
@@ -123,13 +127,21 @@ const SPLASH_PRESETS: {
 function Split({
   children,
   preview,
+  readOnly = false,
 }: {
   children: React.ReactNode;
   preview: React.ReactNode;
+  /** A role without Settings edit reads every control and changes none (PW-01). */
+  readOnly?: boolean;
 }) {
   return (
     <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
-      <div className="flex min-w-0 flex-col gap-4">{children}</div>
+      <fieldset
+        disabled={readOnly}
+        className="m-0 flex min-w-0 flex-col gap-4 border-0 p-0"
+      >
+        {children}
+      </fieldset>
       <div className="lg:sticky lg:top-4 lg:self-start">
         <div className="lux-card flex flex-col items-center gap-4 p-5">
           {preview}
@@ -157,7 +169,10 @@ function Warnings({ items }: { items: PwaWarning[] }) {
 }
 
 export function PwaPage() {
-  const { branding, ready, pwaConfig, setPwaConfig } = useBranding();
+  const { branding, ready, pwaConfig, setPwaConfig, pwaFailed, reload } =
+    useBranding();
+  const canEdit = useCan("MOD-70")("edit");
+  const readOnly = !canEdit;
   const [tab, setTab] = React.useState("icon");
   const [draft, setDraft] = React.useState<PwaConfig>(pwaConfig);
   const [busy, setBusy] = React.useState(false);
@@ -218,6 +233,17 @@ export function PwaPage() {
       set(key, (e.target.value || null) as PwaConfig[typeof key]),
   });
 
+  // Appearance's pattern (PW-06): Save Changes only when something changed, and
+  // a "Saved" note that goes the moment the form is edited again.
+  const dirty =
+    ready &&
+    JSON.stringify({ ...EMPTY_PWA_CONFIG, ...draft }) !==
+      JSON.stringify({ ...EMPTY_PWA_CONFIG, ...pwaConfig });
+  React.useEffect(() => {
+    if (dirty) setMsg((m) => (m?.kind === "ok" ? null : m));
+  }, [dirty]);
+  const leaveEl = useLeaveGuard(dirty && canEdit);
+
   const iconIssues = React.useMemo(
     () => iconWarnings(cfg, source),
     [cfg, source],
@@ -226,6 +252,9 @@ export function PwaPage() {
   const manifestIssues = React.useMemo(() => manifestWarnings(cfg), [cfg]);
 
   async function onSave() {
+    // A failed read leaves the defaults in the form; saving them would replace
+    // the real design (PW-03).
+    if (pwaFailed) return;
     setBusy(true);
     setMsg(null);
     try {
@@ -234,17 +263,18 @@ export function PwaPage() {
       setDraft(saved);
       setMsg({
         kind: "ok",
-        text: "Saved. New installs pick this up immediately; devices that already installed the app refresh their icon when the manifest cache expires.",
+        // Desktop Chrome and Edge keep the icon from install time (PW-02).
+        text: tr("Saved. New installs and phones pick this up on their own. A desktop install keeps its old icon until it is reinstalled once."),
       });
     } catch (err) {
       setMsg({
         kind: "err",
         text:
           err instanceof ApiError && err.status === 403
-            ? "You need the Settings edit permission to change the app design."
+            ? tr("You need the Settings edit permission to change the app design.")
             : err instanceof ApiError
               ? err.message
-              : "Couldn't save. Try again.",
+              : tr("Couldn't save. Try again."),
       });
     } finally {
       setBusy(false);
@@ -253,6 +283,7 @@ export function PwaPage() {
 
   const iconPanel = (
     <Split
+      readOnly={readOnly}
       preview={
         <>
           <MaskRow cfg={cfg} safeZone={safeZone} />
@@ -264,19 +295,20 @@ export function PwaPage() {
               onChange={(e) => setSafeZone(e.target.checked)}
               className="h-3.5 w-3.5 accent-primary"
             />
-            Show the maskable safe zone
+            {tr("Show the Maskable Safe Zone")}
           </label>
           <HomeScreenPreview cfg={cfg} mask="circle" />
         </>
       }
     >
       <SettingsCard
-        title="Source image"
-        desc="A square PNG or SVG, at least 512×512. This is the mark the operating system puts on a home screen: it does not have to be your sidebar logo, and usually shouldn't be."
+        title={tr("Source Image")}
+        desc={tr("A square PNG or SVG, at least 512×512. This is the mark the operating system puts on a home screen: it does not have to be your sidebar logo, and usually shouldn't be.")}
       >
         <div className="flex flex-col gap-4">
           <ImageField
-            label="App icon"
+            label={tr("App Icon")}
+            disabled={readOnly}
             value={draft.iconUrl || ""}
             onChange={(url) => set("iconUrl", url || null)}
             shape="square"
@@ -289,10 +321,12 @@ export function PwaPage() {
             upload={async (dataUrl, onProgress) =>
               (await uploadAppIcon(dataUrl, onProgress)).iconUrl
             }
-            hint={
+            about={
               draft.iconUrl
                 ? undefined
-                : `Not set, inheriting your brand logo${branding.logoUrl ? "" : " (which isn't set either, so a letter mark is used)"}.`
+                : branding.logoUrl
+                  ? tr("Not set: your brand logo is used.")
+                  : tr("Not set, and neither is the brand logo, so a letter mark is used.")
             }
           />
           <Warnings items={iconIssues} />
@@ -300,53 +334,53 @@ export function PwaPage() {
       </SettingsCard>
 
       <SettingsCard
-        title="Framing"
-        desc="How the artwork sits inside the tile. The safe-zone padding applies to the maskable variant: the one Android crops."
+        title={tr("Framing")}
+        desc={tr("How the artwork sits inside the tile. The safe-zone padding applies to the maskable variant: the one Android crops.")}
       >
         <div className="grid gap-4 sm:grid-cols-2">
           <Slider
-            label="Zoom"
+            label={tr("Zoom")}
             unit="%"
             step={1}
             {...num("iconZoom", cfg.iconZoom)}
           />
           <Slider
-            label="Safe-zone padding"
+            label={tr("Safe-Zone Padding")}
             unit="%"
             {...num("maskablePadding", cfg.maskablePadding)}
-            hint="20% is the platform recommendation."
+            about={tr("20% is the platform recommendation.")}
           />
           <Slider
-            label="Nudge left / right"
+            label={tr("Nudge Left or Right")}
             unit="%"
             {...num("iconOffsetX", cfg.iconOffsetX)}
           />
           <Slider
-            label="Nudge up / down"
+            label={tr("Nudge Up or Down")}
             unit="%"
             {...num("iconOffsetY", cfg.iconOffsetY)}
           />
           <Slider
-            label="Padding (plain icon)"
+            label={tr("Padding (Plain Icon)")}
             unit="%"
             {...num("iconPadding", cfg.iconPadding)}
-            hint="Used where the icon isn't cropped: iOS, desktop, the install dialog."
+            about={tr("Used where the icon isn't cropped: iOS, desktop, the install dialog.")}
           />
           <Slider
-            label="Corner rounding (plain icon)"
+            label={tr("Corner Rounding (Plain Icon)")}
             unit="%"
             {...num("iconRadius", cfg.iconRadius)}
-            hint="Ignored on the maskable variant: the launcher supplies the shape."
+            about={tr("Ignored on the maskable variant: the launcher supplies the shape.")}
           />
         </div>
       </SettingsCard>
 
       <SettingsCard
-        title="Backgrounds"
-        desc="What sits behind the artwork in each variant."
+        title={tr("Backgrounds")}
+        desc={tr("What sits behind the artwork in each variant.")}
       >
         <div className="grid gap-5 sm:grid-cols-2">
-          <Field label="Plain Icon Background">
+          <Field label={tr("Plain Icon Background")}>
             <div className="flex items-center gap-2">
               <input
                 type="color"
@@ -374,11 +408,14 @@ export function PwaPage() {
                   )
                 }
               >
-                Transparent
+                {tr("Transparent")}
               </Button>
             </div>
           </Field>
-          <Field label="Maskable Background">
+          <Field
+            label={tr("Maskable Background")}
+            about={tr("Always opaque: a transparent maskable icon shows the wallpaper through the crop.")}
+          >
             <div className="flex items-center gap-2">
               <input
                 type="color"
@@ -393,13 +430,9 @@ export function PwaPage() {
                 size="sm"
                 onClick={() => set("maskableBackground", null)}
               >
-                Use brand colour
+                {tr("Use Brand Colour")}
               </Button>
             </div>
-            <p className="text-[11px] text-muted-foreground">
-              Always opaque: a transparent maskable icon shows the wallpaper
-              through the crop.
-            </p>
           </Field>
         </div>
       </SettingsCard>
@@ -408,6 +441,7 @@ export function PwaPage() {
 
   const identityPanel = (
     <Split
+      readOnly={readOnly}
       preview={
         <>
           <AppIcon cfg={cfg} size={84} />
@@ -432,18 +466,18 @@ export function PwaPage() {
       }
     >
       <SettingsCard
-        title="Names"
-        desc="What the install dialog, the home-screen label and the app switcher show."
+        title={tr("Names")}
+        desc={tr("What the install dialog, the home-screen label and the app switcher show.")}
       >
         <div className="grid gap-4 sm:grid-cols-2">
-          <FormField label="App Name">
+          <FormField label={tr("App Name")}>
             <Input
               {...text("appName")}
               placeholder={branding.name || "Praxis LS"}
               maxLength={60}
             />
           </FormField>
-          <FormField label="Short Name">
+          <FormField label={tr("Short Name")}>
             <Input
               {...text("shortName")}
               placeholder={cfg.name.slice(0, 12)}
@@ -463,9 +497,9 @@ export function PwaPage() {
         </div>
       </SettingsCard>
 
-      <SettingsCard title="Window" desc="How the installed app opens.">
+      <SettingsCard title={tr("Window")} desc={tr("How the installed app opens.")}>
         <div className="flex flex-col gap-4">
-          <FormField label="Display Mode">
+          <FormField label={tr("Display Mode")}>
             <Segmented
               value={cfg.display}
               onChange={(v) => set("display", v)}
@@ -477,7 +511,7 @@ export function PwaPage() {
               ]}
             />
           </FormField>
-          <FormField label="Orientation">
+          <FormField label={tr("Orientation")}>
             <Segmented
               value={cfg.orientation}
               onChange={(v) => set("orientation", v)}
@@ -493,11 +527,14 @@ export function PwaPage() {
       </SettingsCard>
 
       <SettingsCard
-        title="Colours"
-        desc="The system chrome around the app, and the plate the operating system paints while it launches."
+        title={tr("Colours")}
+        desc={tr("The system chrome around the app, and the plate the operating system paints while it launches.")}
       >
         <div className="grid gap-5 sm:grid-cols-2">
-          <Field label="Theme Colour">
+          <Field
+            label={tr("Theme Colour")}
+            about={tr("Paints the desktop title bar and the Android status bar. Your brand colour is bold there; matching the app background makes the window look continuous instead.")}
+          >
             <div className="flex items-center gap-2">
               <input
                 type="color"
@@ -512,7 +549,7 @@ export function PwaPage() {
                 size="sm"
                 onClick={() => set("themeColor", null)}
               >
-                Use brand colour
+                {tr("Use Brand Colour")}
               </Button>
               <Button
                 type="button"
@@ -520,18 +557,14 @@ export function PwaPage() {
                 size="sm"
                 onClick={() => set("themeColor", cfg.backgroundColor)}
               >
-                Match app
+                {tr("Match App")}
               </Button>
             </div>
-            {/* This is the one manifest field whose effect is invisible from
-                    inside a browser tab, so say where it lands. */}
-            <p className="text-[11px] text-muted-foreground">
-              Paints the desktop title bar and the Android status bar. Your
-              brand colour is bold there; matching the app background makes the
-              window look continuous instead.
-            </p>
           </Field>
-          <Field label="Launch Background">
+          <Field
+            label={tr("Launch Background")}
+            about={tr("Painted by the operating system before any of your code runs, so it should match the splash background.")}
+          >
             <div className="flex items-center gap-2">
               <input
                 type="color"
@@ -546,13 +579,9 @@ export function PwaPage() {
                 size="sm"
                 onClick={() => set("backgroundColor", null)}
               >
-                Follow theme
+                {tr("Follow Theme")}
               </Button>
             </div>
-            <p className="text-[11px] text-muted-foreground">
-              Painted by the OS before any of your code runs, so it should match
-              the splash background.
-            </p>
           </Field>
         </div>
       </SettingsCard>
@@ -560,17 +589,16 @@ export function PwaPage() {
   );
 
   const splashPanel = (
-    <Split preview={<SplashPreview cfg={cfg} />}>
+    <Split readOnly={readOnly} preview={<SplashPreview cfg={cfg} />}>
       <SettingsCard
-        title="Launch screen"
-        desc="Shown while the app starts. The operating system paints a still plate first (that's the launch background); this is what your app draws over it."
+        title={tr("Launch Screen")}
+        desc={tr("Shown while the app starts. The operating system paints a still plate first (that's the launch background); this is what your app draws over it.")}
       >
         <div className="flex flex-col gap-4">
           <Toggle
             checked={cfg.splashEnabled}
             onChange={(v) => set("splashEnabled", v)}
-            label="Show a branded launch screen"
-            hint="Off means the app goes straight to the sign-in screen."
+            label={tr("Show a Branded Launch Screen")}
           />
           <Warnings items={splashIssues} />
         </div>
@@ -578,7 +606,10 @@ export function PwaPage() {
 
       {cfg.splashEnabled && (
         <>
-          <SettingsCard title="Animation">
+          <SettingsCard
+            title={tr("Animation")}
+            desc={tr("Every preset falls back to its still composition for anyone whose device asks for reduced motion.")}
+          >
             <div className="grid gap-2 sm:grid-cols-2">
               {SPLASH_PRESETS.map((p) => (
                 <button
@@ -601,25 +632,24 @@ export function PwaPage() {
                 </button>
               ))}
             </div>
-            <p className="mt-3 text-[11px] text-muted-foreground">
-              Every preset falls back to its still composition for anyone whose
-              device asks for reduced motion.
-            </p>
           </SettingsCard>
 
           <SettingsCard
-            title="Content"
-            desc="What appears on the launch screen, and for how long."
+            title={tr("Content")}
+            desc={tr("What appears on the launch screen, and for how long.")}
           >
             <div className="flex flex-col gap-4">
-              <FormField label="Tagline">
+              <FormField label={tr("Tagline")}>
                 <Input
                   {...text("splashTagline")}
                   placeholder={cfg.splashTagline}
                   maxLength={60}
                 />
               </FormField>
-              <Field label="Background">
+              <Field
+                label={tr("Background")}
+                about={tr("Text colour is chosen automatically for contrast.")}
+              >
                 <div className="flex items-center gap-2">
                   <input
                     type="color"
@@ -634,24 +664,21 @@ export function PwaPage() {
                     size="sm"
                     onClick={() => set("splashBackground", null)}
                   >
-                    Reset
+                    {tr("Reset")}
                   </Button>
-                  <span className="text-[11px] text-muted-foreground">
-                    Text colour is chosen automatically for contrast.
-                  </span>
                 </div>
               </Field>
               <Slider
-                label="Minimum hold"
+                label={tr("Minimum Hold")}
                 unit="ms"
                 step={50}
                 {...num("splashDuration", cfg.splashDuration)}
-                about="It stays up this long even when the app is ready sooner, so keep it short."
+                about={tr("It stays up this long even when the app is ready sooner, so keep it short.")}
               />
               <Toggle
                 checked={cfg.splashShowProgress}
                 onChange={(v) => set("splashShowProgress", v)}
-                label="Show the progress bar"
+                label={tr("Show the Progress Bar")}
               />
             </div>
           </SettingsCard>
@@ -662,9 +689,10 @@ export function PwaPage() {
 
   const installPanel = (
     <Split
+      readOnly={readOnly}
       preview={
         <div className="w-full">
-          <p className="micro mb-2">Install prompt</p>
+          <p className="micro mb-2">{tr("Install Prompt")}</p>
           <div className="flex items-start gap-3 rounded-2xl border bg-popover p-3.5 shadow-l">
             <AppIcon cfg={cfg} size={40} />
             <div className="min-w-0 flex-1">
@@ -685,7 +713,7 @@ export function PwaPage() {
               </div>
             </div>
           </div>
-          <p className="micro mb-2 mt-5">On iOS</p>
+          <p className="micro mb-2 mt-5">{tr("On iOS")}</p>
           <div className="rounded-2xl border bg-popover p-3.5 text-[13px] leading-snug text-muted-foreground shadow-l">
             {cfg.installIosBody ||
               `Tap Share, then Add to Home Screen to use ${cfg.name} like an app: full screen, on your home screen.`}
@@ -694,15 +722,15 @@ export function PwaPage() {
       }
     >
       <SettingsCard
-        title="Install prompt"
-        desc="The banner offering to add the app to a device. Android and desktop Chromium get a real install button; iOS can only be told where the Share menu is, because Apple provides no install API."
+        title={tr("Install Prompt")}
+        desc={tr("The banner offering to add the app to a device. Android and desktop Chromium get a real install button; iOS can only be told where the Share menu is, because Apple provides no install API.")}
       >
         <div className="flex flex-col gap-4">
           <Toggle
             checked={cfg.installEnabled}
             onChange={(v) => set("installEnabled", v)}
-            label="Show the install prompt"
-            hint="Staff can still install from the account menu when this is off."
+            label={tr("Show the Install Prompt")}
+            hint={tr("Staff can still install from the account menu when this is off.")}
           />
           <FormField label={tr("Title")}>
             <Input
@@ -719,7 +747,7 @@ export function PwaPage() {
               maxLength={200}
             />
           </FormField>
-          <FormField label="Body (iOS)">
+          <FormField label={tr("Body (iOS)")}>
             <Textarea
               {...text("installIosBody")}
               rows={2}
@@ -727,7 +755,7 @@ export function PwaPage() {
               maxLength={200}
             />
           </FormField>
-          <FormField label="Button">
+          <FormField label={tr("Button")}>
             <Input
               {...text("installButton")}
               placeholder="Install"
@@ -741,10 +769,11 @@ export function PwaPage() {
 
   const offlinePanel = (
     <Split
+      readOnly={readOnly}
       preview={
         <div className="flex w-full flex-col gap-5">
           <div>
-            <p className="micro mb-2">Offline</p>
+            <p className="micro mb-2">{tr("Offline")}</p>
             <div className="flex items-center gap-2 rounded-full border bg-popover px-3.5 py-1.5 text-[13px] font-medium text-muted-foreground shadow-m">
               <span
                 className="h-2 w-2 rounded-full bg-[rgb(var(--warn))]"
@@ -755,7 +784,7 @@ export function PwaPage() {
             </div>
           </div>
           <div>
-            <p className="micro mb-2">Update available</p>
+            <p className="micro mb-2">{tr("Update Available")}</p>
             <div className="flex items-center gap-3 rounded-xl border bg-popover p-3 pl-4 shadow-l">
               <div className="min-w-0 flex-1">
                 <p className="text-sm font-semibold text-foreground">
@@ -771,7 +800,7 @@ export function PwaPage() {
             </div>
           </div>
           <div>
-            <p className="micro mb-2">Ready offline</p>
+            <p className="micro mb-2">{tr("Ready Offline")}</p>
             <div className="rounded-xl border bg-popover p-3 pl-4 text-sm font-medium text-foreground shadow-l">
               {cfg.offlineReadyText || "Ready to work offline."}
             </div>
@@ -780,18 +809,18 @@ export function PwaPage() {
       }
     >
       <SettingsCard
-        title="Offline & updates"
-        desc="Wording only. When these appear is decided by the service worker (going offline, or a new build finishing its download) and is not a design choice."
+        title={tr("Offline & Updates")}
+        desc={tr("Wording only. When these appear is decided by the service worker (going offline, or a new build finishing its download) and is not a design choice.")}
       >
         <div className="flex flex-col gap-4">
-          <FormField label="Offline Notice">
+          <FormField label={tr("Offline Notice")}>
             <Input
               {...text("offlineText")}
               placeholder="You're offline: some data may be out of date."
               maxLength={120}
             />
           </FormField>
-          <FormField label="Ready-offline Confirmation">
+          <FormField label={tr("Ready Offline Confirmation")}>
             <Input
               {...text("offlineReadyText")}
               placeholder="Ready to work offline."
@@ -799,14 +828,14 @@ export function PwaPage() {
             />
           </FormField>
           <div className="grid gap-4 sm:grid-cols-2">
-            <FormField label="Update Title">
+            <FormField label={tr("Update Title")}>
               <Input
                 {...text("updateTitle")}
                 placeholder="New version available"
                 maxLength={60}
               />
             </FormField>
-            <FormField label="Update Button">
+            <FormField label={tr("Update Button")}>
               <Input
                 {...text("updateButton")}
                 placeholder="Reload"
@@ -814,7 +843,7 @@ export function PwaPage() {
               />
             </FormField>
           </div>
-          <FormField label="Update Body">
+          <FormField label={tr("Update Body")}>
             <Input
               {...text("updateBody")}
               placeholder="Reload to get the latest update."
@@ -835,44 +864,43 @@ export function PwaPage() {
    */
   const titlebarPanel = (
     <Split
+      readOnly={readOnly}
       preview={
         <div className="flex w-full flex-col gap-4">
-          <TitleBarPreview cfg={cfg} theme="dark" caption="Dark theme" />
-          <TitleBarPreview cfg={cfg} theme="light" caption="Light theme" />
-          <p className="text-[11px] leading-snug text-muted-foreground">
-            Both are shown because the bar follows whichever theme the user is
-            in. It is not one colour for everyone.
-          </p>
+          <TitleBarPreview cfg={cfg} theme="dark" caption={tr("Dark Theme")} />
+          <TitleBarPreview cfg={cfg} theme="light" caption={tr("Light Theme")} />
         </div>
       }
     >
       <SettingsCard
         title={tr("Colour")}
-        desc="What the installed window's title bar is painted with. It also colours the small strip the operating system keeps behind the minimise, maximise and close buttons, so the two never disagree."
+        desc={tr("What the installed window's title bar is painted with. It also colours the small strip the operating system keeps behind the minimise, maximise and close buttons, so the two never disagree.")}
       >
         <div className="flex flex-col gap-4">
-          <Field label="Treatment">
+          <Field
+            label={tr("Treatment")}
+            about={
+              cfg.titlebarMode === "surface"
+                ? tr("Follows your app's own surface in each theme: the window reads as one continuous instrument.")
+                : cfg.titlebarMode === "brand"
+                  ? tr("Your brand colour, edge to edge. Bold, and the same in both themes: check it against dark.")
+                  : tr("Two explicit colours, one per theme.")
+            }
+          >
             <Segmented
               value={cfg.titlebarMode}
               onChange={(v) => set("titlebarMode", v)}
               options={[
-                { value: "surface", label: "Match App" },
-                { value: "brand", label: "Brand Colour" },
-                { value: "custom", label: "Custom" },
+                { value: "surface", label: tr("Match App") },
+                { value: "brand", label: tr("Brand Colour") },
+                { value: "custom", label: tr("Custom") },
               ]}
             />
-            <p className="text-[11px] text-muted-foreground">
-              {cfg.titlebarMode === "surface"
-                ? "Follows your app's own surface in each theme: the window reads as one continuous instrument."
-                : cfg.titlebarMode === "brand"
-                  ? "Your brand colour, edge to edge. Bold, and the same in both themes: check it against dark below."
-                  : "Two explicit colours, one per theme."}
-            </p>
           </Field>
 
           {cfg.titlebarMode === "custom" && (
             <div className="grid gap-4 sm:grid-cols-2">
-              <Field label="Dark Theme">
+              <Field label={tr("Dark Theme")}>
                 <input
                   type="color"
                   aria-label="Title bar colour, dark theme"
@@ -881,7 +909,7 @@ export function PwaPage() {
                   className="h-8 w-full cursor-pointer rounded border bg-transparent p-0.5"
                 />
               </Field>
-              <Field label="Light Theme">
+              <Field label={tr("Light Theme")}>
                 <input
                   type="color"
                   aria-label="Title bar colour, light theme"
@@ -896,33 +924,34 @@ export function PwaPage() {
       </SettingsCard>
 
       <SettingsCard
-        title="Artwork"
-        desc="An optional image behind the bar. It sits on its own layer under the text, so keep it as texture: a low opacity and a wide, quiet image. Anything busy competes with the controls sitting on top of it."
+        title={tr("Artwork")}
+        desc={tr("An optional image behind the bar. It sits on its own layer under the text, so keep it as texture: a low opacity and a wide, quiet image. Anything busy competes with the controls sitting on top of it.")}
       >
         <div className="flex flex-col gap-4">
           <ImageField
-            label="Background image"
+            label={tr("Background Image")}
+            disabled={readOnly}
             value={draft.titlebarImageUrl || ""}
             onChange={(url) => set("titlebarImageUrl", url || null)}
             shape="wide"
             maxBytes={2_000_000}
             profile="photo"
             upload={uploadTitlebarImage}
-            hint="Wide and low: roughly 1600×44 on a laptop."
+            about={tr("Wide and low: roughly 1600×44 on a laptop.")}
           />
           {cfg.titlebarImageUrl && (
             <div className="grid gap-4 sm:grid-cols-2">
               <Slider
-                label="Opacity"
+                label={tr("Opacity")}
                 unit="%"
                 {...num("titlebarImageOpacity", cfg.titlebarImageOpacity)}
-                hint="Capped at 60%: above that, text on the bar starts to lose contrast."
+                about={tr("Capped at 60%: above that, text on the bar starts to lose contrast.")}
               />
               <Slider
-                label="Blur"
+                label={tr("Blur")}
                 unit="px"
                 {...num("titlebarBlur", cfg.titlebarBlur)}
-                hint="Softens detail into texture. A little goes a long way."
+                about={tr("Softens detail into texture. A little goes a long way.")}
               />
             </div>
           )}
@@ -930,8 +959,8 @@ export function PwaPage() {
       </SettingsCard>
 
       <SettingsCard
-        title="Where this shows"
-        desc="Installed windows only, on desktop Chromium (Windows, macOS, Linux, ChromeOS)."
+        title={tr("Where This Shows")}
+        desc={tr("Installed windows only, on desktop Chromium (Windows, macOS, Linux, ChromeOS).")}
       >
         <div className="flex flex-col gap-3">
           <Warnings
@@ -959,15 +988,37 @@ export function PwaPage() {
   };
 
   return (
-    <section className={cn(pageShell.wide, "pb-24")}>
+    <section className={pageShell.wide}>
+      {leaveEl}
       <PageHeader
-        eyebrow={<HubCrumb area="Settings" to="/settings" />}
-        title="App & PWA"
-        description="How your workspace looks once it's installed: the home-screen icon, the launch screen, and the prompts around installing and going offline."
+        eyebrow={<HubCrumb area={tr("Settings & Admin")} to="/settings" />}
+        title={tr("App & PWA")}
+        description={tr("How your workspace looks once it's installed: the home-screen icon, the launch screen, and the prompts around installing and going offline.")}
         action={
-          <Button onClick={onSave} disabled={busy}>
-            {busy ? "Saving…" : "Save"}
-          </Button>
+          canEdit && (
+            <div className="flex items-center gap-2">
+              {dirty && (
+                <Button
+                  variant="ghost"
+                  disabled={busy}
+                  onClick={() => {
+                    setDraft(pwaConfig);
+                    setMsg(null);
+                  }}
+                >
+                  {tr("Discard Changes")}
+                </Button>
+              )}
+              <Button
+                loading={busy}
+                onClick={onSave}
+                disabled={!dirty || busy || pwaFailed}
+                title={dirty ? undefined : tr("No unsaved changes")}
+              >
+                {busy ? tr("Saving…") : tr("Save Changes")}
+              </Button>
+            </div>
+          )
         }
       />
       <HubTabs />
@@ -978,11 +1029,26 @@ export function PwaPage() {
           TEST" would otherwise imply "this is not real" — the opposite of the
           truth. */}
       <div className="mb-4">
-        <Callout tone="info" title="Same in Test and Live.">
-          A workspace has one installed app, so there is nothing to sandbox
-          here: saving applies to the real app in both environments.
+        <Callout tone="info" title={tr("Same in Test and Live.")}>
+          {tr("A workspace has one installed app, so there is nothing to sandbox here: saving applies to the real app in both environments.")}
         </Callout>
       </div>
+
+      {pwaFailed && (
+        <div className="mb-4">
+          <Callout
+            tone="bad"
+            title={tr("The saved app design did not load.")}
+            action={
+              <Button size="sm" variant="outline" onClick={() => void reload()}>
+                {tr("Try Again")}
+              </Button>
+            }
+          >
+            {tr("Saving is off so the defaults shown here cannot replace your real design.")}
+          </Callout>
+        </div>
+      )}
 
       {msg && (
         <div className="mb-4">
@@ -994,7 +1060,7 @@ export function PwaPage() {
         value={tab}
         onValueChange={setTab}
         label="App and PWA sections"
-        tabs={TABS.map((t) => ({ ...t, content: PANELS[t.value] }))}
+        tabs={TABS.map((t) => ({ ...t, label: tr(t.label), content: PANELS[t.value] }))}
       />
     </section>
   );

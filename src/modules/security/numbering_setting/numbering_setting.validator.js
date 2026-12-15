@@ -1,21 +1,34 @@
 "use strict";
-const { z } = require("zod");
+/**
+ * The shapes are @praxis/shared's `numbering`, so the screen, this route, the
+ * general settings API and the AI refuse the same things (DN-07). A refusal
+ * names the field (DN-16): "Invalid body" told nobody what to fix.
+ */
+const { numbering } = require("@praxis/shared");
 const { AppError } = require("../../../utils/errors");
-const scheme = z.object({
-  prefix: z.string().max(12).optional(),
-  code: z.string().max(12).optional(),
-  padding: z.number().int().min(1).max(10).optional(),
-  reset: z.enum(["yearly", "never"]).optional(),
-  separator: z.string().max(3).optional(),
-});
-const put = z.object({ scheme });
-// AI-facing: the module is in the URL for HTTP, in the payload for the copilot.
-const aiPut = put.extend({ module_key: z.string().min(1).max(32) });
-const schemas = { put, aiPut };
+
+const schemas = { put: numbering.put, aiPut: numbering.aiPut, start: numbering.start };
+
+/** Field errors keyed by the field the screen draws (`code`, not `scheme.code`). */
+function fieldErrors(error) {
+  const out = {};
+  for (const issue of error.issues) {
+    const path = issue.path.filter((p) => p !== "scheme");
+    const key = path.length ? String(path[0]) : "_";
+    (out[key] = out[key] || []).push(issue.message);
+  }
+  return out;
+}
+
 const mw = (k) => (req, _res, next) => {
   const p = schemas[k].safeParse(req.body);
-  if (!p.success) return next(new AppError("VALIDATION_ERROR", "Invalid body", 422, p.error.flatten().fieldErrors));
+  if (!p.success) {
+    const fields = fieldErrors(p.error);
+    const first = Object.values(fields)[0];
+    return next(new AppError("VALIDATION_ERROR", (first && first[0]) || "Check the highlighted fields.", 422, fields));
+  }
   req.body = p.data;
   return next();
 };
-module.exports = { put: mw("put"), schemas };
+
+module.exports = { put: mw("put"), start: mw("start"), schemas, fieldErrors };

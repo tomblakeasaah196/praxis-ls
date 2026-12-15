@@ -3,7 +3,7 @@
  * The website's brand layer, the administrator's surface (14660): photograph
  * slots, trust documents and the privacy policy's draft.
  *
- * Gated on MOD-29 like every other part of the tenant's public face, and not
+ * Gated on MOD-80 like every other part of the tenant's public face, and not
  * feature-gated, so a site can be prepared before the `website` package is
  * switched on. The stranger-facing reads are in `site_public`.
  *
@@ -17,11 +17,14 @@ const { asyncHandler } = require("../../../utils/errors");
 const service = require("./site_brand.service");
 const events = require("./site_brand.events");
 const v = require("./site_brand.validator");
+const { oneWebsite } = require("../one-website");
 
 const MODULE = events.MODULE;
 const router = express.Router();
 
 router.use(authMiddleware);
+// One website, edited in LIVE from TEST or LIVE (D9, one-website.js).
+router.use(oneWebsite());
 
 const view = requirePermission(MODULE, "view");
 const edit = requirePermission(MODULE, "edit");

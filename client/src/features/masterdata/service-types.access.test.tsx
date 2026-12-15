@@ -9,7 +9,7 @@
  *
  * Each button follows the route behind it, and they are not all one key:
  *   service types, dictionary lines, field sets            MOD-79  create/edit/delete
- *   the Website tab (the website's own permission)         MOD-29  edit
+ *   the Website tab (the website's own permission)         MOD-80  edit
  *   milestone templates, stage rename, assumptions         MOD-31  create/edit
  *   the scheduling policy (a Settings value)               MOD-70  edit
  *
@@ -39,13 +39,13 @@ const ST_ID = "st-access-1";
 
 const READER: Record<string, string[]> = {
   "MOD-79": ["view"],
-  "MOD-29": ["view"],
+  "MOD-80": ["view"],
   "MOD-31": ["view"],
   "MOD-70": ["view"],
 };
 const EDITOR: Record<string, string[]> = {
   "MOD-79": ["view", "create", "edit", "delete"],
-  "MOD-29": ["view", "create", "edit", "delete"],
+  "MOD-80": ["view", "create", "edit", "delete"],
   "MOD-31": ["view", "create", "edit"],
   "MOD-70": ["view", "edit"],
 };
@@ -465,6 +465,45 @@ describe("Service type dossier · Website", () => {
     expect(button(/Add highlight/i)).not.toBeInTheDocument();
     expect(button(/^Manage$/)).not.toBeInTheDocument();
     expect(screen.queryByText(/Add gallery image/i)).not.toBeInTheDocument();
+  });
+
+  it("is not drawn for an operations role holding everything on files (D1: the website is MOD-80)", async () => {
+    renderScreen(
+      shell(
+        { ...READER, "MOD-29": ["view", "create", "edit", "delete"] },
+        <ServiceTypeDossier
+          serviceTypeId={ST_ID}
+          onEdit={() => {}}
+          onPublishTemplate={() => {}}
+          onEditPolicy={() => {}}
+        />,
+      ),
+      { routes, path: "/?tab=Website" },
+    );
+    await screen.findByTestId("web-profile-editor");
+    expect(button(/^Save$/)).not.toBeInTheDocument();
+    expect(button(/^Publish$/)).not.toBeInTheDocument();
+  });
+
+  it("offers no Website tab to a role holding Files but not the website (ST-07 asks MOD-80, not MOD-29)", async () => {
+    const { "MOD-80": _website, ...noWebsite } = READER;
+    renderScreen(
+      shell(
+        { ...noWebsite, "MOD-29": ["view", "create", "edit", "delete"] },
+        <ServiceTypeDossier
+          serviceTypeId={ST_ID}
+          onEdit={() => {}}
+          onPublishTemplate={() => {}}
+          onEditPolicy={() => {}}
+        />,
+      ),
+      { routes, path: "/?tab=Overview" },
+    );
+    await screen.findByRole("heading", { name: "Sea freight" });
+    // SectionTabs draws real buttons (section-tabs.tsx), not role="tab".
+    expect(button(/^Overview$/)).toBeInTheDocument();
+    expect(button(/^Website$/)).not.toBeInTheDocument();
+    expect(screen.queryByTestId("web-profile-editor")).not.toBeInTheDocument();
   });
 
   it("draws them for an editor", async () => {

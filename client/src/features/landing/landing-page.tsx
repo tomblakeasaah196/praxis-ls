@@ -12,6 +12,13 @@ import * as React from "react";
 import { Link, Navigate, useLocation } from "react-router-dom";
 import { useAuth } from "@/app/auth/auth-context";
 import { useBranding } from "@/app/branding/branding-context";
+import { useBrandLogo } from "@/app/branding/brand-logo";
+import {
+  LOGIN_LAYOUT_DEFAULT,
+  DEFAULT_LOGIN_SUBTEXT,
+  defaultLoginHeadline,
+  accentOverrideStyle,
+} from "@/lib/login-defaults";
 import { LoginModal } from "@/features/auth/login-modal";
 import {
   BrandGlyph,
@@ -55,6 +62,7 @@ function ThemeCycle() {
 export function LandingPage() {
   const { status } = useAuth();
   const { branding } = useBranding();
+  const logoUrl = useBrandLogo();
   const location = useLocation();
   const [open, setOpen] = React.useState(false);
 
@@ -93,7 +101,7 @@ export function LandingPage() {
     fetchLogin()
       .then((cfg) => alive && setLogin(cfg))
       .catch(() => {
-        /* no login config / offline — fall back to hero + generic copy */
+        /* @silent:parse — no login config or offline: the hero and generic copy */
       });
     return () => {
       alive = false;
@@ -113,27 +121,22 @@ export function LandingPage() {
   const eyebrow = hero.eyebrow || "Welcome to your operational command center";
   const kicker = brandName.toUpperCase();
   const headline =
-    login?.headline ||
-    hero.headline ||
-    `Everything ${brandName} runs, in one workspace.`;
-  const subheadline =
-    login?.subtext ||
-    hero.subheadline ||
-    "Sign in to manage operations end to end, from the floor to global dispatch.";
+    login?.headline || hero.headline || defaultLoginHeadline(brandName);
+  const subheadline = login?.subtext || hero.subheadline || DEFAULT_LOGIN_SUBTEXT;
   const body = hero.body || null;
   const pills = hero.pills || [];
   const backgroundUrl = login?.backgroundUrl || hero.imageUrl || null;
   const showLogo = login?.showLogo ?? true;
-  const layout = login?.layout || "split";
+  const layout = login?.layout || LOGIN_LAYOUT_DEFAULT;
 
   return (
     <div
       className="landing"
       data-layout={layout}
       style={
-        login?.accentOverride
-          ? ({ "--primary": login.accentOverride } as React.CSSProperties)
-          : undefined
+        accentOverrideStyle(login?.accentOverride) as
+          | React.CSSProperties
+          | undefined
       }
     >
       {/* Opened from a WhatsApp link, say: this browser cannot install the
@@ -155,9 +158,9 @@ export function LandingPage() {
       <header className="landing-top">
         <div className="landing-brand">
           {showLogo &&
-            (branding.logoUrl ? (
+            (logoUrl ? (
               <img
-                src={branding.logoUrl}
+                src={logoUrl}
                 alt={brandName}
                 style={{ height: 30, width: "auto" }}
               />

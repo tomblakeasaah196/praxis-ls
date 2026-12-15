@@ -149,19 +149,22 @@
       "title": "Website Pages",
       "route": "/settings/website",
       "area": "settings",
-      "module_key": "MOD-29",
-      "purpose": "The tenant's public website content: pages (key, titles, slugs, SEO, publish state) and the ordered blocks on them. Only the two block types the marketing site renders have a form — the figures band and the credentials row — and a figure may bind to a metric in the registry so the number is recomputed from the ledger on every page view. Requires MOD-29 edit; not gated on the website package, so a site can be prepared before it is bought.",
+      "module_key": "MOD-80",
+      "purpose": "The public website, page by page: one card for each page (Home, About, Services, Partners, Trust, Careers, Insights, Contact, Track, Quote, Our Work, Verify, Legal) with its photographs, words, section switches, search title and description, and whether it is published; plus the site options (languages, top rail) and the SEO and AI profile. The same website in Test and Live; publishing decides what visitors see.",
       "actions": [],
       "title_fr": "Pages du site web"
     },
     {
       "id": "settings_website_page",
       "title": "Website Page",
-      "route": "/settings/website/:pageId",
+      "route": "/settings/website/pages/:pageKey",
       "area": "settings",
-      "module_key": "MOD-29",
-      "purpose": "One page of the public website: its identity and SEO fields, and its blocks — add, reorder, hide, delete, and edit the figures and credentials the marketing site draws. Block types with no editor here are listed and left untouched so they keep their place in the order.",
-      "actions": [],
+      "module_key": "MOD-80",
+      "purpose": "One page of the public website: its hero photograph and description, the words and lists it shows, its section switches, one search title and description that is also its share text, and whether it is published. Contact carries the forms settings; Careers the open applications and job alerts switches. The SEO and AI card is what AI assistants read about the company (/llms.txt): its summary, other names, offices, services, sectors, credentials, leadership and contact, pre-filled from About and Proof.",
+      "actions": [
+        "get_site_ai_profile",
+        "update_site_ai_profile"
+      ],
       "title_fr": "Page web"
     },
     {
@@ -169,8 +172,8 @@
       "title": "Insights",
       "route": "/settings/website/articles",
       "area": "settings",
-      "module_key": "MOD-29",
-      "purpose": "The tenant's public articles: headline (English or French), date, byline and role, tags and state (draft, scheduled or published). Creation asks for a headline; Import turns Markdown files with front matter into drafts. Publishing is its own action and is refused until the article has an address and a body. Sits beside Website pages because an article is website content; requires MOD-29 edit and is not gated on the website package, so articles can be written before a site is bought.",
+      "module_key": "MOD-80",
+      "purpose": "The articles and announcements on the public website: write, import, schedule and publish them.",
       "actions": [
         "list_insight_articles",
         "create_insight_draft"
@@ -182,8 +185,8 @@
       "title": "Article",
       "route": "/settings/website/articles/:articleId",
       "area": "settings",
-      "module_key": "MOD-29",
-      "purpose": "One article: headline and address in English or French, byline name, role and photo, its date (past backdates, future schedules), excerpt, body, tags and search metadata. One explicit save with a discard warning, because an article is one long text rather than a set of independent blocks. Cover and photos upload through the vault and save immediately, since an upload that waited for Save would leave an orphaned public document.",
+      "module_key": "MOD-80",
+      "purpose": "One article on the public website: its headline, date, author, text, pictures and search text.",
       "actions": [
         "get_insight_article"
       ],
@@ -211,16 +214,16 @@
     },
     {
       "id": "settings_numbering",
-      "title": "Numbering Schemes",
+      "title": "Document Numbering",
       "route": "/settings/numbering",
       "area": "settings",
       "module_key": "MOD-70",
-      "purpose": "Configure per-document numbering (prefix, padding, reset).",
+      "purpose": "Configure how each document type is numbered (code, padding, reset, separator) behind each company's Document Prefix, and see each company's next number.",
       "actions": [
         "get_numbering_scheme",
         "set_numbering_scheme"
       ],
-      "title_fr": "Schémas de numérotation"
+      "title_fr": "Numérotation des documents"
     },
     {
       "id": "settings_calls",
@@ -2154,9 +2157,10 @@
       "route": "/settings/catalogue",
       "area": "settings",
       "module_key": "MOD-70",
-      "purpose": "Modules and features enabled for this tenant's plan.",
+      "purpose": "Every module, and whether Praxis has it on or off for your company.",
       "actions": [
-        "list_modules"
+        "list_modules",
+        "module_status"
       ],
       "title_fr": "Catalogue des modules"
     },
@@ -2453,8 +2457,8 @@
     },
     {
       "id": "settings_login",
-      "title": "Login Page",
-      "title_fr": "Page de connexion",
+      "title": "Login Screen",
+      "title_fr": "Écran de connexion",
       "route": "/settings/login",
       "area": "settings",
       "module_key": "MOD-70",
@@ -2467,8 +2471,8 @@
       "title_fr": "Textes du site web",
       "route": "/settings/website/copy",
       "area": "settings",
-      "module_key": "MOD-29",
-      "purpose": "Every string the public website shows, editable in English and French.",
+      "module_key": "MOD-80",
+      "purpose": "The wording the public website shows that no page card edits: navigation, footer, forms, buttons and messages, editable in English and French, one group per page.",
       "actions": []
     },
     {
@@ -2477,7 +2481,7 @@
       "title_fr": "Thème du site web",
       "route": "/settings/website/theme",
       "area": "settings",
-      "module_key": "MOD-29",
+      "module_key": "MOD-80",
       "purpose": "The public website's colours, fonts and label capitalisation.",
       "actions": []
     },
@@ -2487,18 +2491,18 @@
       "title_fr": "Site web : à propos",
       "route": "/settings/website/about",
       "area": "settings",
-      "module_key": "MOD-29",
-      "purpose": "The About page of the public website.",
+      "module_key": "MOD-80",
+      "purpose": "The About page of the public website: positioning, story, how we work, mission and vision, timeline, ESG pillars and their points, photographs, and the group and company leaders with their biographies.",
       "actions": []
     },
     {
       "id": "settings_website_partners",
-      "title": "Website Partners",
-      "title_fr": "Partenaires du site web",
+      "title": "Website Proof",
+      "title_fr": "Preuves du site web",
       "route": "/settings/website/partners",
       "area": "settings",
-      "module_key": "MOD-29",
-      "purpose": "Partner logos shown on the public website.",
+      "module_key": "MOD-80",
+      "purpose": "Proof on the public website: carriers, clients and memberships with their logos and web links, and the certifications and licences (issuer, reference, link, issue and expiry dates) that the About page, the homepage, the Trust page and the SEO and AI profile show.",
       "actions": []
     },
     {
@@ -2507,61 +2511,8 @@
       "title_fr": "Réseaux sociaux du site web",
       "route": "/settings/website/social",
       "area": "settings",
-      "module_key": "MOD-29",
+      "module_key": "MOD-80",
       "purpose": "Social links in the public website's footer.",
-      "actions": []
-    },
-    {
-      "id": "settings_website_careers",
-      "title": "Website Careers",
-      "title_fr": "Carrières du site web",
-      "route": "/settings/website/careers",
-      "area": "settings",
-      "module_key": "MOD-29",
-      "purpose": "The careers page of the public website.",
-      "actions": []
-    },
-    {
-      "id": "settings_website_messages",
-      "title": "Website Messages",
-      "title_fr": "Messages du site web",
-      "route": "/settings/website/messages",
-      "area": "settings",
-      "module_key": "MOD-70",
-      "purpose": "Where website messages are emailed, the mailbox that sends them, and the spam check on the website forms.",
-      "actions": []
-    },
-    {
-      "id": "settings_website_options",
-      "title": "Website Options",
-      "title_fr": "Options du site web",
-      "route": "/settings/website/options",
-      "area": "settings",
-      "module_key": "MOD-29",
-      "purpose": "The languages the public website offers (English only, or English and French) and its optional sections: top rail, portfolio, case notes, corridors and network, Careers in the header, and the visitor dark mode switch. Every option starts off.",
-      "actions": []
-    },
-    {
-      "id": "settings_website_ai_profile",
-      "title": "Website AI Profile",
-      "title_fr": "Profil IA du site web",
-      "route": "/settings/website/ai-profile",
-      "area": "settings",
-      "module_key": "MOD-29",
-      "purpose": "What ChatGPT, Gemini, Claude and other AI assistants read about the company: the summary, other names, offices, services, sectors, areas served, credentials, leadership, what the company does not do, and contact. Published at /llms.txt and in the website's search data; an empty summary publishes nothing.",
-      "actions": [
-        "get_site_ai_profile",
-        "update_site_ai_profile"
-      ]
-    },
-    {
-      "id": "settings_website_photographs",
-      "title": "Website Photographs",
-      "title_fr": "Photographies du site web",
-      "route": "/settings/website/photographs",
-      "area": "settings",
-      "module_key": "MOD-29",
-      "purpose": "The pictures in the bands of the public pages, one slot at a time: the homepage steps, the About page, For Partners, Trust and Compliance, and each service family. Upload, replace, describe for screen readers, or remove.",
       "actions": []
     },
     {
@@ -2570,7 +2521,7 @@
       "title_fr": "Documents de confiance",
       "route": "/settings/website/documents",
       "area": "settings",
-      "module_key": "MOD-29",
+      "module_key": "MOD-80",
       "purpose": "The policies on the public website (Quality, Health Safety and Environment, ESG, Code of Conduct, Anti-Corruption) and the privacy policy: edit the draft, publish it as a page and a PDF, withdraw it, and draft the privacy policy from your companies.",
       "actions": []
     },
@@ -2741,6 +2692,36 @@
     }
   ],
   "redirects": [
+    {
+      "route": "/settings/website/careers",
+      "to": "/settings/website",
+      "why": "Website Careers moved onto the Careers card of Website Pages (D8, 15/12/2026); the old address opens /settings/website/pages/careers, query string kept."
+    },
+    {
+      "route": "/settings/website/messages",
+      "to": "/settings/website",
+      "why": "Website Messages became the Forms card on the Contact page card (D8, 15/12/2026); the old address opens /settings/website/pages/contact."
+    },
+    {
+      "route": "/settings/website/options",
+      "to": "/settings/website",
+      "why": "Website Options moved (D8, 15/12/2026): the languages and top rail to the Site Options card (/settings/website/pages/site), each section switch to the page card it governs, the visitor dark mode switch to Website Theme."
+    },
+    {
+      "route": "/settings/website/ai-profile",
+      "to": "/settings/website",
+      "why": "Website AI Profile became the SEO and AI card of Website Pages (D8, 15/12/2026); the old address opens /settings/website/pages/seo-ai."
+    },
+    {
+      "route": "/settings/website/photographs",
+      "to": "/settings/website",
+      "why": "Each website photograph moved onto the page card that shows it (D8, 15/12/2026), with its description."
+    },
+    {
+      "route": "/settings/website/:pageId",
+      "to": "/settings/website",
+      "why": "The free-form page editor became one fixed card per public page (D8, 15/12/2026): a card key opens its card, an old page id the list of pages."
+    },
     {
       "route": "/settings/commercial",
       "to": "/sales/quotations?settings=open",

@@ -135,7 +135,24 @@ describe("the rebuilt About page (PR 4)", () => {
       "/site/about": ABOUT,
       "/site/entities": [],
       "/site/legal": LEGAL,
-      "/site/partners": { partners: [], credentials: [] },
+      // The row under the hero is Proof's certifications (D10), not the
+      // sections' own credentials list.
+      "/site/partners": {
+        partners: [],
+        credentials: [
+          {
+            id: "c1",
+            name: "Licensed Customs Broker",
+            issuer: "Cameroon Customs",
+            identifier: "CB-0042",
+            issued_on: null,
+            expires_on: null,
+            logo_id: null,
+            logo_variants: null,
+            url: null,
+          },
+        ],
+      },
       "/site/documents": DOCS,
       "/site/images": {},
     });
@@ -145,7 +162,8 @@ describe("the rebuilt About page (PR 4)", () => {
       </MemoryRouter>,
     );
     await waitFor(() => expect(screen.getByText("We began in Douala in 2021 as a customs brokerage.")).toBeInTheDocument());
-    expect(screen.getByText("2021, Douala")).toBeInTheDocument();
+    await waitFor(() => expect(screen.getAllByText("Licensed Customs Broker").length).toBeGreaterThan(0));
+    expect(screen.queryByText("2021, Douala")).toBeNull();
     expect(screen.getByText("One File, One Owner")).toBeInTheDocument();
     expect(screen.getByText("When we opened in Douala in 2021, we did one thing.")).toBeInTheDocument();
     expect(screen.getByText("Managing Director")).toBeInTheDocument();

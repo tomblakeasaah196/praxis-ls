@@ -51,7 +51,7 @@ async function record(client, { poId, receivedBy = null, supplierInvoiceRef = nu
     // longer slip through and print a truncated UUID instead of a number.
     const effEntity = entityId || po.entity_id || null;
     if (effEntity) {
-      const { number } = await numbering.allocate(client, { moduleKey: events.NUMBERING_KEY, entityId: effEntity, date: date || new Date().toISOString().slice(0, 10) });
+      const { number } = await numbering.allocate(client, { moduleKey: events.NUMBERING_KEY, entityId: effEntity, date: date || null });
       await repo.update(client, grn.grn_id, { doc_number: number, entity_id: effEntity });
     }
     if (po.status === "APPROVED_LOCKED") await poService.transition(client, { poId, to: "RECEIVED", entityId, date, actor });

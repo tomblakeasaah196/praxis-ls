@@ -1,6 +1,6 @@
 /**
- * Settings › Website › AI Profile: what AI assistants read about the company
- * (14700).
+ * The SEO and AI card on Website › Pages: what AI assistants read about the
+ * company (14700). It was the AI Profile section (D8).
  *
  * The same row feeds `/llms.txt`, `/llms-full.txt` and the Organization
  * structured data every public page carries. It is plain English written for a
@@ -28,10 +28,15 @@
  * Other names, sectors and areas served are short strings. A textarea with one
  * per line is the list editor the rest of the app already uses (HR onboarding,
  * SOPs), and it pastes from a document without a click per item.
+ *
+ * ── PRE-FILLED FROM ABOUT AND PROOF (WP-10) ───────────────────────────────
+ *
+ * The founding year, the head office, the leaders and the credentials are
+ * already written in About and Proof. A blank field here shows what those
+ * say as its placeholder, and Fill From About and Proof copies them into the
+ * blank fields, so a fact is typed once and only reworded here.
  */
 import * as React from "react";
-import { PageHeader } from "@/components/data-list";
-import { HubCrumb } from "@/components/tabbed-hub";
 import { Button } from "@/components/ui/button";
 import { Callout } from "@/components/ui/callout";
 import { DateField } from "@/components/ui/date-field";
@@ -45,7 +50,7 @@ import { tr } from "@/lib/i18n";
 import { errMsg } from "@/lib/use-resource";
 import { siteSettings } from "@praxis/shared";
 import * as api from "@/lib/site-settings-api";
-import { WebsiteNav } from "./website-nav";
+import { suggestionsFrom } from "./website-ai-profile-model";
 
 type TextKey =
   | "summary"
@@ -58,7 +63,7 @@ type TextKey =
   | "contact"
   | "reviewed_on";
 type ListKey = "alternate_names" | "sectors" | "areas_served";
-type Key = TextKey | ListKey;
+export type Key = TextKey | ListKey;
 
 const TEXT_KEYS: TextKey[] = [
   "summary",
@@ -118,8 +123,37 @@ function normal(k: Key, v: string): string | null | string[] {
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
-export function WebsiteAiProfilePage() {
-  const can = useCan("MOD-29");
+
+function useSuggestions(): Partial<Record<Key, string>> {
+  const [out, setOut] = React.useState<Partial<Record<Key, string>>>({});
+  React.useEffect(() => {
+    let alive = true;
+    void Promise.all([
+      // A read this reader may not open gives no suggestion for its fields.
+      api.getAbout().catch(() => {
+        /* @silent:parse — no About to suggest from */
+        return null;
+      }),
+      api.listLeaders().catch(() => {
+        /* @silent:parse — no leaders to suggest from */
+        return [] as api.Leader[];
+      }),
+      api.listCredentials().catch(() => {
+        /* @silent:parse — no credentials to suggest from */
+        return [] as api.Credential[];
+      }),
+    ]).then(([about, leaders, creds]) => {
+      if (alive) setOut(suggestionsFrom(about, leaders || [], creds || []));
+    });
+    return () => {
+      alive = false;
+    };
+  }, []);
+  return out;
+}
+
+export function SeoAiCard() {
+  const can = useCan("MOD-80");
   const editable = can("edit") !== false;
   const [loaded, setLoaded] = React.useState<Form | null>(null);
   const [form, setForm] = React.useState<Form>(() => toForm(null));
@@ -127,6 +161,7 @@ export function WebsiteAiProfilePage() {
   const [loadError, setLoadError] = React.useState<string | null>(null);
   const [saveError, setSaveError] = React.useState<string | null>(null);
   const [saved, setSaved] = React.useState(false);
+  const suggested = useSuggestions();
 
   const load = React.useCallback(async () => {
     setBusy(true);
@@ -205,7 +240,7 @@ export function WebsiteAiProfilePage() {
         value={form[k]}
         rows={rows}
         maxLength={max}
-        placeholder={placeholder}
+        placeholder={placeholder ?? (suggested[k] || undefined)}
         disabled={off}
         onChange={(e) => set(k, e.target.value)}
       />
@@ -213,7 +248,7 @@ export function WebsiteAiProfilePage() {
       <Input
         value={form[k]}
         maxLength={max}
-        placeholder={placeholder}
+        placeholder={placeholder ?? (suggested[k] || undefined)}
         disabled={off}
         onChange={(e) => set(k, e.target.value)}
       />
@@ -221,30 +256,37 @@ export function WebsiteAiProfilePage() {
 
   if (loadError) {
     return (
-      <>
-        <PageHeader
-          eyebrow={<HubCrumb area="Settings" to="/settings" />}
-          title={tr("AI Profile")}
-        />
-        <WebsiteNav />
-        <ErrorState
-          message={loadError}
-          action={<Button onClick={() => void load()}>{tr("Try again")}</Button>}
-        />
-      </>
+      <ErrorState
+        message={loadError}
+        action={<Button onClick={() => void load()}>{tr("Try again")}</Button>}
+      />
     );
   }
 
+  const blanks = (Object.keys(suggested) as Key[]).filter((k) => suggested[k] && !form[k].trim());
+
   return (
     <>
-      <PageHeader
-        eyebrow={<HubCrumb area="Settings" to="/settings" />}
-        title={tr("AI Profile")}
-        description={tr(
-          "What ChatGPT, Gemini, Claude and other AI assistants read about the company. Published at /llms.txt and in the website's search data. Write plain facts in English. Leave it empty and nothing is published.",
-        )}
-      />
-      <WebsiteNav />
+      <Callout tone="info" className="mb-4">
+        {tr("Published at /llms.txt and in the website's search data, in plain English. An empty summary publishes nothing.")}
+      </Callout>
+      {editable && blanks.length > 0 && (
+        <div className="mb-4 flex flex-wrap items-center gap-2">
+          <Button
+            variant="outline"
+            onClick={() => {
+              setSaved(false);
+              setForm((f) => {
+                const next = { ...f };
+                for (const k of blanks) next[k] = suggested[k] || "";
+                return next;
+              });
+            }}
+          >
+            {tr("Fill From About and Proof")}
+          </Button>
+        </div>
+      )}
 
       {saveError && (
         <Callout tone="bad" title={tr("Not saved")} className="mb-4">

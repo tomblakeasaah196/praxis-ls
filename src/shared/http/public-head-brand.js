@@ -131,9 +131,9 @@ async function aboutFallback(client) {
 }
 
 const ROUTES = [
-  // Home. Its photograph is the homepage hero, which lives in branding
-  // (`site_hero_url`) rather than in a slot; `headFor` supplies it.
-  pageRoute(/^\/?()$/, "home", "home", null, { slot: null }),
+  // Home. Its photograph is the `home-hero` slot; while that is empty
+  // `headFor` falls back to the branding hero (`site_hero_url`).
+  pageRoute(/^\/?()$/, "home", "home", null, { slot: "home-hero" }),
   pageRoute(/^\/about()\/?$/, "about", "about", "About", { slot: "about-hero", fallback: aboutFallback }),
   pageRoute(/^\/services()\/?$/, "services", "services", "Services", { slot: "services-hero" }),
   pageRoute(/^\/partners()\/?$/, "partners", "partners", "For Partners", { slot: "partners-hero" }),

@@ -64,27 +64,44 @@ function checkTypes() {
 }
 
 describe("the block library and the CHECK agree", () => {
-  it("defines exactly the types the database admits", () => {
-    // A type in the CHECK but not the registry is a row that saves and renders
-    // as nothing. A type in the registry but not the CHECK is an editor option
-    // that 500s on save. Both are silent until a tenant hits them.
-    expect([...schema.BLOCK_TYPES].sort()).toEqual([...checkTypes()].sort());
+  it("admits every type the registry defines", () => {
+    // A type in the registry but not the CHECK is an editor option that 500s
+    // on save. The reverse is guarded by the registry itself (below): 15296
+    // could not narrow the CHECK on an existing table (migration-constraint-
+    // ordering), so the nine retired types stay admitted by Postgres and are
+    // refused by validateBlock on every write.
+    const admitted = new Set(checkTypes());
+    for (const t of schema.BLOCK_TYPES) expect(admitted.has(t)).toBe(true);
+    const extra = checkTypes().filter((t) => !schema.BLOCK_TYPES.includes(t)).sort();
+    expect(extra).toEqual([
+      "contact_block", "form_block", "leader_message", "logo_strip", "pillar_framework",
+      "policies", "testimonials", "text_image", "two_column_values",
+    ]);
   });
 
-  it("covers every block the plan's library names", () => {
-    for (const type of [
-      "hero", "stat_chips", "stat_counters", "logo_strip", "feature_list",
-      "card_grid", "text_image", "two_column_values", "leader_message",
-      "pillar_framework", "testimonials", "form_block", "contact_block",
-      "cta_band", "policies",
-      // The words the APP puts on a tenant's pages, overridden one dictionary
-      // key at a time (13790). Not in the original plan's fourteen: the plan
-      // assumed the scaffold's own copy was ours to write, which on a
-      // white-label product it is not.
-      "copy_overrides",
+  it("is the seven types the public site draws, and nothing else (D12, WP-06)", () => {
+    // The other nine saved and never rendered: a testimonial a tenant wrote
+    // reached no visitor. 15296 removed them with their rows.
+    expect([...schema.BLOCK_TYPES].sort()).toEqual([
+      "card_grid", "copy_overrides", "cta_band", "feature_list", "hero",
+      "stat_chips", "stat_counters",
+    ]);
+    for (const gone of [
+      "logo_strip", "text_image", "two_column_values", "leader_message",
+      "pillar_framework", "testimonials", "form_block", "contact_block", "policies",
     ]) {
-      expect(schema.BLOCK_TYPES).toContain(type);
+      expect(schema.validateBlock(gone, {}).ok).toBe(false);
     }
+  });
+
+  it("deletes the stored rows of the removed types, and adds no constraint (15296)", () => {
+    const m = fs.readFileSync(
+      path.join(repoRoot, "migrations/tenant/15296_website_block_library.sql"), "utf8",
+    );
+    expect(m.indexOf("DELETE FROM site_block")).toBeGreaterThan(-1);
+    expect(m).toMatch(/-- DESTRUCTIVE:/);
+    const code = m.split("\n").filter((l) => !l.trim().startsWith("--")).join("\n");
+    expect(code).not.toMatch(/ADD\s+CONSTRAINT/i);
   });
 });
 
@@ -111,8 +128,8 @@ describe("content is closed, not open", () => {
   });
 
   it("takes images as vault ids, never as URLs", () => {
-    const url = schema.validateBlock("text_image", {
-      body: { fr: "x" }, image: "https://example.com/hero.jpg",
+    const url = schema.validateBlock("card_grid", {
+      items: [{ title: { fr: "x" }, image: "https://example.com/hero.jpg" }],
     });
     expect(url.ok).toBe(false);
   });
@@ -126,31 +143,6 @@ describe("content is closed, not open", () => {
       items: [{ title: { fr: "x" }, accent: "ACCENT" }],
     });
     expect(token.ok).toBe(true);
-  });
-
-  it("requires alt text on every logo", () => {
-    // A strip of unlabelled logos is unreadable to a screen reader and
-    // worthless to a crawler.
-    const noAlt = schema.validateBlock("logo_strip", {
-      items: [{ image: "11111111-1111-4111-8111-111111111111" }],
-    });
-    expect(noAlt.ok).toBe(false);
-  });
-
-  it("takes map coordinates rather than an embed", () => {
-    const embed = schema.validateBlock("contact_block", { map_embed: "<iframe>" });
-    expect(embed.ok).toBe(false);
-    const coords = schema.validateBlock("contact_block", { lat: 4.05, lng: 9.7 });
-    expect(coords.ok).toBe(true);
-  });
-
-  it("carries a leader's paragraphs as an array, not one blob to split", () => {
-    const ok = schema.validateBlock("leader_message", {
-      name: "T. MASSOMBA",
-      role: { fr: "Directeur Général" },
-      paragraphs: [{ fr: "un" }, { fr: "deux" }],
-    });
-    expect(ok.ok).toBe(true);
   });
 });
 

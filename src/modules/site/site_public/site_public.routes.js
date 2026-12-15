@@ -10,7 +10,7 @@
  * ── THE ONE EXCEPTION, AND IT IS AUTHENTICATED ─────────────────────────────
  *
  * The `/preview/*` routes at the bottom of this file are the decision-Q9
- * preview: a signed-in operator with MOD-01 or MOD-29 view may read the
+ * preview: a signed-in operator with MOD-01 or MOD-80 view may read the
  * stranger-facing payload built from the SANDBOX schema, so test content can
  * be rehearsed without ever being served to one. They carry their own cache
  * and robots safeguards — `private, no-store` and `X-Robots-Tag: noindex` —
@@ -37,10 +37,8 @@ const router = express.Router();
 const notFound = (msg) => new AppError("NOT_FOUND", msg, 404);
 const limit = makeLimiter({ name: "site-public", max: 240, windowMs: 15 * 60 * 1000 });
 
-/** The nav. Published pages only. */
-router.get("/pages", limit, asyncHandler(async (req, res) => {
-  res.json({ data: await req.tenantDbIn("live", (c) => service.listPublicPages(c)) });
-}));
+/* `GET /pages`, the published-page list, was removed on 15/12/2026 (D12,
+   WP-06): the site's navigation is built in public-web and nothing read it. */
 
 /**
  * One page by key, blocks in order, metrics resolved.
@@ -322,7 +320,7 @@ router.get("/card.jpg", cardLimit, asyncHandler(async (req, res) => {
  *
  *   AUTHENTICATION + PERMISSION. `authMiddleware` first — an anonymous caller
  *   gets a 401, not a sandbox read — then the Story read's own gate
- *   (MOD-01 view OR MOD-29 view, Decision Q10): the two roles that may edit a
+ *   (MOD-01 view OR MOD-80 view, Decision Q10): the two roles that may edit a
  *   story are the two that may rehearse it.
  *
  *   ENVIRONMENT. Pinned to SANDBOX with `tenantDbIn`, exactly as the anonymous
@@ -375,7 +373,7 @@ function sandboxDb(req, fn) {
  *  scripts/check-api-contract.js reads as auth + rbac, so the preview surface
  *  is recorded as gated — which is the one thing it must never stop being. */
 const previewGate = [authMiddleware,
-  requireAnyPermission([["MOD-01", "view"], ["MOD-29", "view"]])];
+  requireAnyPermission([["MOD-01", "view"], ["MOD-80", "view"]])];
 
 /** The stranger-facing entity payload, built from the TEST schema. Same
  *  allow-list, same lifecycle predicate — a DRAFT entity in Test previews as

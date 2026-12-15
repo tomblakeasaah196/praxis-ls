@@ -256,10 +256,22 @@ export const uploadAppIcon = (
         body: { dataUrl },
       });
 
-/** Gated(edit). Title-bar artwork. Reuses the app-icon endpoint — same tenant
- *  namespace, same public /media segment, same 2 MB cap — and only the field it
- *  is assigned to differs. */
+/** Gated(edit). Title-bar artwork, through its own endpoint (audit PW-04): the
+ *  app-icon upload caps the longest edge at 1024 px, and this strip is meant to
+ *  be about 1600 px wide, so it came back shrunk and soft. Same tenant
+ *  namespace, public /media segment and 2 MB cap; the photo profile. */
 export const uploadTitlebarImage = async (
   dataUrl: string,
   onProgress?: (percent: number) => void,
-) => (await uploadAppIcon(dataUrl, onProgress)).iconUrl;
+) =>
+  (onProgress
+    ? await tenantWithProgress<{ titlebarImageUrl: string }>(
+        "/branding/pwa/titlebar",
+        { dataUrl },
+        onProgress,
+      )
+    : await tenant<{ titlebarImageUrl: string }>("/branding/pwa/titlebar", {
+        method: "POST",
+        body: { dataUrl },
+      })
+  ).titlebarImageUrl;

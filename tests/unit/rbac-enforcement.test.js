@@ -374,13 +374,13 @@ describe("RBAC enforcement (TC-C3)", () => {
 
   describe("requireAnyPermission — the OR gate (PR-01, Decision Q10)", () => {
     const ENTITY_EDIT = [["MOD-01", "edit"]];
-    const STORY_PUT = [["MOD-01", "edit"], ["MOD-29", "edit"]];
-    const STORY_GET = [["MOD-01", "view"], ["MOD-29", "view"]];
+    const STORY_PUT = [["MOD-01", "edit"], ["MOD-80", "edit"]];
+    const STORY_GET = [["MOD-01", "view"], ["MOD-80", "view"]];
 
     it("admits a caller holding the FIRST member grant", async () => {
       MOCK_GRANTS_BY_MODULE = {
         "MOD-01": [{ can_update: true }],
-        "MOD-29": [],
+        "MOD-80": [],
       };
       const { error, nexted } = await run(
         requireAnyPermission(STORY_PUT),
@@ -393,7 +393,7 @@ describe("RBAC enforcement (TC-C3)", () => {
     it("admits a caller holding only the SECOND member grant — the website editor", async () => {
       MOCK_GRANTS_BY_MODULE = {
         "MOD-01": [],
-        "MOD-29": [{ can_update: true }],
+        "MOD-80": [{ can_update: true }],
       };
       const { error, nexted } = await run(
         requireAnyPermission(STORY_PUT),
@@ -406,7 +406,7 @@ describe("RBAC enforcement (TC-C3)", () => {
     it("denies a caller holding neither member grant", async () => {
       MOCK_GRANTS_BY_MODULE = {
         "MOD-01": [{ can_read: true }], // view, not edit
-        "MOD-29": [{ can_read: true }],
+        "MOD-80": [{ can_read: true }],
       };
       const { error, nexted } = await run(
         requireAnyPermission(STORY_PUT),
@@ -415,7 +415,7 @@ describe("RBAC enforcement (TC-C3)", () => {
       expect(nexted).toBe(false);
       expect(error.code).toBe("PERMISSION_DENIED");
       expect(error.status).toBe(403);
-      expect(error.message).toBe("No permission for MOD-01.edit or MOD-29.edit");
+      expect(error.message).toBe("No permission for MOD-01.edit or MOD-80.edit");
     });
 
     it("does not let a view grant on one module satisfy an edit OR-gate", async () => {
@@ -423,7 +423,7 @@ describe("RBAC enforcement (TC-C3)", () => {
       // member must hold the action it is listed with.
       MOCK_GRANTS_BY_MODULE = {
         "MOD-01": [],
-        "MOD-29": [{ can_read: true }],
+        "MOD-80": [{ can_read: true }],
       };
       const { error } = await run(
         requireAnyPermission(STORY_PUT),
@@ -433,13 +433,13 @@ describe("RBAC enforcement (TC-C3)", () => {
     });
 
     it("maps each member's action to its own column", async () => {
-      // approve maps to can_approve for MOD-01, while MOD-29 edit maps to
+      // approve maps to can_approve for MOD-01, while MOD-80 edit maps to
       // can_update — a broken shared map would let one action leak into the
       // other's column.
-      const SPEC = [["MOD-01", "approve"], ["MOD-29", "edit"]];
+      const SPEC = [["MOD-01", "approve"], ["MOD-80", "edit"]];
       MOCK_GRANTS_BY_MODULE = {
         "MOD-01": [{ can_approve: true }],
-        "MOD-29": [],
+        "MOD-80": [],
       };
       const { error } = await run(requireAnyPermission(SPEC), makeReq(clerk));
       expect(error).toBeNull();
@@ -448,7 +448,7 @@ describe("RBAC enforcement (TC-C3)", () => {
     it("applies the SAME view gate to the story READ", async () => {
       MOCK_GRANTS_BY_MODULE = {
         "MOD-01": [],
-        "MOD-29": [{ can_read: true }],
+        "MOD-80": [{ can_read: true }],
       };
       const { error, nexted } = await run(
         requireAnyPermission(STORY_GET),

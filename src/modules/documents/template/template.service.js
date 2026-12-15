@@ -58,7 +58,7 @@ async function currencyCatalog(client) {
       "SELECT code, symbol, name, decimals FROM currency WHERE is_active = true",
     );
     const m = {};
-    for (const r of rows) m[r.code.trim()] = { symbol: r.symbol || r.code.trim(), name: r.name, decimals: Number.isInteger(r.decimals) ? r.decimals : 2 };
+    for (const r of rows) m[r.code.trim()] = { symbol: r.symbol || r.code.trim(), name: r.name, decimals: Number.isInteger(r.decimals) ? r.decimals : kit.isoDecimals(r.code.trim()) };
     return m;
   } catch {
     /* @silent:storage — an unreadable currency master must not fail the render;
@@ -180,7 +180,8 @@ async function resolveEntity(client, entityId, { language = "en" } = {}) {
     entity.letterhead_sources = { addresses: [], treasuryAccounts: [], establishments: [] };
   }
 
-  return { entity, brand: { logo_url: await resolveLogo(ref) } };
+  // The company primary is the accent's floor (audit X-05), under the letterhead and the studio.
+  return { entity, brand: { logo_url: await resolveLogo(ref), accent: await brandLogo.brandingPrimary(client) } };
 }
 
 /*
@@ -351,8 +352,21 @@ async function peekEntityDefaultLanguage(client, entityId) {
   }
 }
 
-async function resolveCfg(client, docType, entityId, override, { language = null, recordLanguage = null, readerLanguage = null } = {}) {
-  const saved = await savedConfig(client, docType, entityId);
+/** `hr.timezone`, the one company time zone setting; Douala when unset or unreadable. */
+async function companyTimeZone(client) {
+  try {
+    return await require("../../dashboard/workspace/workspace.time").timezoneOf(client);
+  } catch {
+    /* @silent:storage — an unreadable setting must not fail the render. */
+    return kit.DEFAULT_TIME_ZONE;
+  }
+}
+
+/** Build inside the company's time zone; the kit reads it while the build runs. */
+const buildIn = (cfg, fn) => kit.withTimeZone(cfg && cfg.time_zone, fn);
+
+async function resolveCfg(client, docType, entityId, override, { language = null, recordLanguage = null, readerLanguage = null, skipSaved = false } = {}) {
+  const saved = skipSaved ? {} : await savedConfig(client, docType, entityId);
   // Language, decided BEFORE the entity, in one call rather than two: operator's
   // pick, then the Studio's saved doc-type language, then the entity's own
   // default_language, then 'en'. The entity is then resolved IN that language,
@@ -390,7 +404,9 @@ async function resolveCfg(client, docType, entityId, override, { language = null
   const base = (entity.default_currency || "").trim() || "XAF";
   cfg.base_currency = base;
   const b = currencies[base];
-  entity.default_currency_decimals = b ? b.decimals : 2;
+  entity.default_currency_decimals = b ? b.decimals : kit.isoDecimals(base);
+  // The company's time zone, so a timestamp prints the day it was there (DT-05).
+  cfg.time_zone = await companyTimeZone(client);
 
   /*
    * Compose the shell ONCE, here, and hand it to the kit on `cfg`.
@@ -418,24 +434,94 @@ async function resolveCfg(client, docType, entityId, override, { language = null
   return { cfg, entity };
 }
 
+/*
+ * The doc types whose language the Studio's Language setting does not decide,
+ * said on the screen beside it (DT-17). Same facts as resolveDocLanguage.
+ */
+const LANGUAGE_RULE = {
+  COSTING: "english_default",
+  PAYSLIP: "employee_contract",
+  SALARY_ADVANCE_AGREEMENT: "employee_contract",
+  EMPLOYMENT_CONTRACT: "contract_language",
+};
+
 async function getConfig(client, { docType, entityId }) {
   const tpl = registry.get(docType);
   if (!tpl) throw new AppError("UNKNOWN_DOC", `No template '${docType}'`, 404);
   const def = await safeGet(client, keyOf(docType, null));
   const ov = entityId ? await safeGet(client, keyOf(docType, entityId)) : null;
   const { entity } = await resolveEntity(client, entityId);
+  /*
+   * What prints today (DT-08). The controls showed fixed values (#F5821F, A4,
+   * Left) whatever the entity's letterhead or the company's colours said, so
+   * an operator "changing" the accent was often changing it away from a value
+   * they had never seen. `inherited` is everything below the Studio's own
+   * setting for this scope: brand, entity letterhead, and for an entity the
+   * tenant default. The screen shows it until the operator sets a value.
+   */
+  const inheritedOverride = entityId ? ((def && def.value) || {}) : {};
+  let inherited = null;
+  try {
+    const { cfg } = await resolveCfgWithout(client, docType, entityId, inheritedOverride);
+    inherited = {
+      accent: cfg.accent, paper: cfg.paper, margin_mm: cfg.margin_mm, language: null,
+      logo: { show: cfg.logo ? cfg.logo.show !== false : true },
+      show: cfg.show || {},
+    };
+  } catch (err) {
+    logger.warn({ err: err && err.message, doc_type: docType }, "[documents] studio config read without its inherited values");
+  }
   return {
     docType, entity_id: entityId || null, title: tpl.title, fields: tpl.fields || [],
     tenant_default: (def && def.value) || {},
     entity_override: ov ? ov.value : null,
-    defaults: kit.defaults({ logo_url: await resolveLogo(entity.logo_light_ref || (await brandingLogoRef(client))) }),
+    entity: { entity_id: entity.entity_id || null, legal_name: entity.legal_name || null },
+    inherited,
+    language_rule: LANGUAGE_RULE[docType] || null,
+    defaults: kit.defaults({
+      logo_url: await resolveLogo(entity.logo_light_ref || (await brandingLogoRef(client))),
+      accent: await brandLogo.brandingPrimary(client),
+    }),
   };
+}
+
+/** resolveCfg with none of the Studio's saved config, only `override` on top. */
+async function resolveCfgWithout(client, docType, entityId, override) {
+  return resolveCfg(client, docType, entityId, override, { skipSaved: true });
+}
+
+/**
+ * What an entity's settings change from the tenant default, and nothing else
+ * (DT-07). The screen loads the merged settings and saved them back whole, so
+ * every value became the entity's own and a later change to the default never
+ * reached it. Nested groups (logo, show, signature) are compared key by key.
+ */
+function overrideOnly(config, base) {
+  const same = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+  const out = {};
+  for (const [key, val] of Object.entries(config || {})) {
+    const from = base ? base[key] : undefined;
+    if (val && typeof val === "object" && !Array.isArray(val) && from && typeof from === "object") {
+      const inner = {};
+      for (const [k2, v2] of Object.entries(val)) if (!same(v2, from[k2])) inner[k2] = v2;
+      if (Object.keys(inner).length) out[key] = inner;
+    } else if (!same(val, from)) {
+      out[key] = val;
+    }
+  }
+  return out;
 }
 
 async function setConfig(client, { docType, entityId, config, actor }) {
   if (!registry.get(docType)) throw new AppError("UNKNOWN_DOC", `No template '${docType}'`, 404);
-  await settings.put(client, { section: SECTION, key: keyOf(docType, entityId), value: config || {}, actor });
-  return { ok: true, docType, entity_id: entityId || null };
+  let value = config || {};
+  if (entityId) {
+    const def = await safeGet(client, keyOf(docType, null));
+    value = overrideOnly(value, (def && def.value) || {});
+  }
+  // An empty override is "use the default": nothing of the entity's own.
+  await settings.put(client, { section: SECTION, key: keyOf(docType, entityId), value, actor });
+  return { ok: true, docType, entity_id: entityId || null, config: value };
 }
 
 /* ── record loading (real records for the preview picker / generate) ────────── */
@@ -953,7 +1039,15 @@ async function loadRecord(client, docType, recordId, opts = {}) {
   }
 
   if (docType === "PAYMENT_RECEIPT") {
-    const { rows } = await client.query("SELECT r.*, cm.name AS client_name FROM payment_receipt r LEFT JOIN client_master cm ON cm.client_id = r.client_id WHERE r.receipt_id = $1", [recordId]);
+    // The entity (DT-03): the account the money landed in, else the invoice it pays.
+    const { rows } = await client.query(
+      `SELECT r.*, cm.name AS client_name,
+              COALESCE(ta.entity_id, (SELECT i.entity_id FROM payment_allocation a JOIN invoice i ON i.invoice_id = a.invoice_id
+                                       WHERE a.receipt_id = r.receipt_id AND i.entity_id IS NOT NULL ORDER BY a.allocation_id LIMIT 1)) AS doc_entity_id
+         FROM payment_receipt r
+         LEFT JOIN client_master cm ON cm.client_id = r.client_id
+         LEFT JOIN treasury_account ta ON ta.treasury_account_id = r.treasury_account_id
+        WHERE r.receipt_id = $1`, [recordId]);
     const r = rows[0];
     if (!r) return null;
     // What the receipt pays: allocations onto invoices.
@@ -963,7 +1057,7 @@ async function loadRecord(client, docType, recordId, opts = {}) {
     );
     const allocations = al.rows.map((a) => ({ label: a.doc_number || (a.invoice_id ? `Facture ${String(a.invoice_id).slice(0, 8)}` : "Imputation"), amount: Number(a.amount) }));
     return {
-      entity_id: null,
+      entity_id: r.doc_entity_id || null,
       data: {
         number: String(r.receipt_id).slice(0, 8), date: r.received_on || r.created_at, method: RECEIPT_METHOD[r.method] || r.method,
         amount: Number(r.amount), party: { name: r.client_name || "—", lines: [] },
@@ -975,13 +1069,13 @@ async function loadRecord(client, docType, recordId, opts = {}) {
   }
 
   if (docType === "PROFORMA_ADVANCE") {
-    const { rows } = await client.query("SELECT a.*, cm.name AS client_name FROM advance a LEFT JOIN client_master cm ON cm.client_id = a.client_id WHERE a.advance_id = $1", [recordId]);
+    const { rows } = await client.query("SELECT a.*, cm.name AS client_name, d.entity_id AS doc_entity_id FROM advance a LEFT JOIN client_master cm ON cm.client_id = a.client_id LEFT JOIN dossier d ON d.dossier_id = a.dossier_id WHERE a.advance_id = $1", [recordId]);
     const a = rows[0];
     if (!a) return null;
     const amount = Number(a.amount);
     const applied = Number(a.applied_amount || 0);
     return {
-      entity_id: null,
+      entity_id: a.doc_entity_id || null,
       data: {
         number: String(a.advance_id).slice(0, 8), date: a.received_on || a.created_at,
         party: { name: a.client_name || "—", lines: [] },
@@ -1093,7 +1187,7 @@ async function loadRecord(client, docType, recordId, opts = {}) {
     const { rows } = await client.query(
       `SELECT pr.*, u.full_name AS requester,
               COALESCE(e.signatory_name, u.full_name) AS requester_name,
-              e.job_title AS requester_title
+              e.job_title AS requester_title, e.entity_id AS doc_entity_id
          FROM purchase_request pr
          LEFT JOIN app_user u ON u.user_id = pr.requested_by
          LEFT JOIN employee e ON e.employee_id = u.employee_id
@@ -1106,7 +1200,8 @@ async function loadRecord(client, docType, recordId, opts = {}) {
     const lines = lr.rows.map((l) => ({ label: l.label, qty: Number(l.qty), unit: Number(l.unit_price), amount: Number(l.qty) * Number(l.unit_price) }));
     const total = lines.reduce((s2, l) => s2 + l.amount, 0);
     return {
-      entity_id: null,
+      // The requester's employing entity (DT-03): a request has no file.
+      entity_id: pr.doc_entity_id || null,
       data: {
         number: pr.doc_number || String(pr.pr_id).slice(0, 8), date: pr.created_at, status: pr.status, department: pr.department,
         party: { name: pr.requester || pr.department || "—", lines: [pr.department].filter(Boolean) },
@@ -1680,12 +1775,12 @@ async function loadRecord(client, docType, recordId, opts = {}) {
     const { rows } = await client.query("SELECT * FROM regie_advance WHERE regie_advance_id = $1", [recordId]);
     const ra = rows[0];
     if (!ra) return null;
-    return { entity_id: null, data: { number: String(ra.regie_advance_id).slice(0, 8), date: ra.issued_on || ra.created_at, status: ra.state, amount: Number(ra.amount), party: { name: "—", lines: [] }, currency: null } };
+    return { entity_id: ra.entity_id || null, data: { number: String(ra.regie_advance_id).slice(0, 8), date: ra.issued_on || ra.created_at, status: ra.state, amount: Number(ra.amount), party: { name: "—", lines: [] }, currency: null } };
   }
 
   if (docType === "WORK_ORDER") {
     const { rows } = await client.query(
-      "SELECT wo.*, v.registration FROM work_order wo LEFT JOIN vehicle v ON v.vehicle_id = wo.vehicle_id WHERE wo.work_order_id = $1",
+      "SELECT wo.*, v.registration, COALESCE(d.entity_id, v.entity_id) AS doc_entity_id FROM work_order wo LEFT JOIN vehicle v ON v.vehicle_id = wo.vehicle_id LEFT JOIN dossier d ON d.dossier_id = wo.dossier_id WHERE wo.work_order_id = $1",
       [recordId],
     );
     const wo = rows[0];
@@ -1693,7 +1788,7 @@ async function loadRecord(client, docType, recordId, opts = {}) {
     const lr = await client.query("SELECT * FROM work_order_part WHERE work_order_id = $1 ORDER BY work_order_part_id", [recordId]);
     const parts = lr.rows.map((p) => ({ label: p.label, qty: Number(p.qty), unit_cost: Number(p.unit_cost) }));
     const cost = wo.cost !== null && wo.cost !== undefined ? Number(wo.cost) : parts.reduce((s2, p) => s2 + p.qty * p.unit_cost, 0);
-    return { entity_id: null, data: { number: String(wo.work_order_id).slice(0, 8), date: wo.opened_on || wo.created_at, status: wo.status, vehicle: wo.registration || "—", description: wo.description, parts, cost, currency: null } };
+    return { entity_id: wo.doc_entity_id || null, data: { number: String(wo.work_order_id).slice(0, 8), date: wo.opened_on || wo.created_at, status: wo.status, vehicle: wo.registration || "—", description: wo.description, parts, cost, currency: null } };
   }
 
   if (docType === "SOP_DOCUMENT") {
@@ -1744,11 +1839,11 @@ async function loadRecord(client, docType, recordId, opts = {}) {
   if (docType === "TRANSIT_ORDER") return transitOrderData(client, recordId);
 
   if (docType === "GRN") {
-    const { rows } = await client.query("SELECT * FROM grn_inbound WHERE grn_inbound_id = $1", [recordId]);
+    const { rows } = await client.query("SELECT g.*, d.entity_id AS doc_entity_id FROM grn_inbound g LEFT JOIN dossier d ON d.dossier_id = g.dossier_id WHERE g.grn_inbound_id = $1", [recordId]);
     const g = rows[0];
     if (!g) return null;
     const lr = await client.query("SELECT item, ordered, received, condition FROM grn_line WHERE grn_inbound_id = $1 ORDER BY grn_line_id", [recordId]);
-    return { entity_id: null, data: { number: String(g.grn_inbound_id).slice(0, 8), date: g.created_at, po_ref: g.dossier_id ? String(g.dossier_id).slice(0, 8) : null, qa_status: g.qa_status, supplier: "—", lines: lr.rows.map((l) => ({ item: l.item, ordered: String(Number(l.ordered)), received: String(Number(l.received)), condition: l.condition || "" })), currency: null } };
+    return { entity_id: g.doc_entity_id || null, data: { number: String(g.grn_inbound_id).slice(0, 8), date: g.created_at, po_ref: g.dossier_id ? String(g.dossier_id).slice(0, 8) : null, qa_status: g.qa_status, supplier: "—", lines: lr.rows.map((l) => ({ item: l.item, ordered: String(Number(l.ordered)), received: String(Number(l.received)), condition: l.condition || "" })), currency: null } };
   }
 
   if (docType === "GOODS_RECEIVED") {
@@ -1787,7 +1882,7 @@ async function loadRecord(client, docType, recordId, opts = {}) {
   }
 
   if (docType === "CYCLE_COUNT_SHEET") {
-    const { rows } = await client.query("SELECT * FROM cycle_count WHERE cycle_count_id = $1", [recordId]);
+    const { rows } = await client.query("SELECT cc.*, e.entity_id AS doc_entity_id FROM cycle_count cc LEFT JOIN app_user u ON u.user_id = cc.counted_by LEFT JOIN employee e ON e.employee_id = u.employee_id WHERE cc.cycle_count_id = $1", [recordId]);
     const cc = rows[0];
     if (!cc) return null;
     const raw = cc.discrepancy;
@@ -1806,18 +1901,18 @@ async function loadRecord(client, docType, recordId, opts = {}) {
     }));
     const locRow = cc.location_id ? await client.query("SELECT zone FROM warehouse_location WHERE location_id = $1", [cc.location_id]).then((x) => x.rows[0]).catch(() => null) : null;
     const location = (locRow && locRow.zone) || (cc.location_id ? String(cc.location_id).slice(0, 8) : "—");
-    return { entity_id: null, data: { number: String(cc.cycle_count_id).slice(0, 8), date: cc.created_at, location, lines, currency: null } };
+    return { entity_id: cc.doc_entity_id || null, data: { number: String(cc.cycle_count_id).slice(0, 8), date: cc.created_at, location, lines, currency: null } };
   }
 
   if (docType === "TRIP_SHEET") {
     const { rows } = await client.query(
-      "SELECT d.*, v.registration, e.full_name AS driver_name FROM fleet_dispatch d LEFT JOIN vehicle v ON v.vehicle_id = d.vehicle_id LEFT JOIN employee e ON e.employee_id = d.driver_employee_id WHERE d.fleet_dispatch_id = $1",
+      "SELECT d.*, v.registration, e.full_name AS driver_name, COALESCE(dos.entity_id, v.entity_id, e.entity_id) AS doc_entity_id FROM fleet_dispatch d LEFT JOIN vehicle v ON v.vehicle_id = d.vehicle_id LEFT JOIN employee e ON e.employee_id = d.driver_employee_id LEFT JOIN dossier dos ON dos.dossier_id = d.dossier_id WHERE d.fleet_dispatch_id = $1",
       [recordId],
     );
     const d = rows[0];
     if (!d) return null;
     const dist = d.odometer_out !== null && d.odometer_in !== null && d.odometer_out !== undefined && d.odometer_in !== undefined ? Number(d.odometer_in) - Number(d.odometer_out) : null;
-    return { entity_id: null, data: { number: String(d.fleet_dispatch_id).slice(0, 8), date: d.check_out_at || d.created_at, vehicle: d.registration || "—", driver: d.driver_name || "—", origin: "", destination: "", odometer_out: d.odometer_out, odometer_in: d.odometer_in, distance: dist, currency: null } };
+    return { entity_id: d.doc_entity_id || null, data: { number: String(d.fleet_dispatch_id).slice(0, 8), date: d.check_out_at || d.created_at, vehicle: d.registration || "—", driver: d.driver_name || "—", origin: "", destination: "", odometer_out: d.odometer_out, odometer_in: d.odometer_in, distance: dist, currency: null } };
   }
 
   if (docType === "PAYSLIP") {
@@ -1990,11 +2085,12 @@ async function verifyBlockFor(client, { entityRef, origin = null, signatures = n
 }
 
 /** Live preview → HTML (no PDF). Real record when recordId + a loader exist, else sample. */
-async function preview(client, { docType, entityId, recordId, config, origin = null, language = null, env = "live", variant = null, record = null }) {
+async function preview(client, { docType, entityId, recordId, config, origin = null, language = null, env = "live", variant = null, record = null, sampleMark = false }) {
   const tpl = registry.get(docType);
   if (!tpl) throw new AppError("UNKNOWN_DOC", `No template '${docType}'`, 404);
   let data = tpl.sampleData;
   let ent = entityId;
+  let recEntity = null;
   let real = false;
   /*
    * The ref the verification block is looked up under.
@@ -2024,23 +2120,31 @@ async function preview(client, { docType, entityId, recordId, config, origin = n
    */
   if (record && record.id && record.data) {
     data = record.data;
-    ent = ent || record.entity_id;
+    ent = record.entity_id || ent;
+    recEntity = record.entity_id || null;
     real = true;
     signedRef = `${docType.toLowerCase()}:${record.id}`;
   } else if (record && record.data) {
     data = record.data;
-    ent = ent || record.entity_id;
+    ent = record.entity_id || ent;
+    recEntity = record.entity_id || null;
   } else if (recordId) {
     // `variant`: which printing of a record (a quotation's Full or Extract).
     const rec = await loadRecord(client, docType, recordId, { variant });
     if (rec) {
       data = rec.data;
-      ent = ent || rec.entity_id;
+      // A real record prints on ITS entity's letterhead. The Studio's entity
+      // pick used to win, and the PDF of a real invoice came out under another
+      // company's name (DT-01). The pick applies to a sample, or to a record
+      // that names no entity.
+      ent = rec.entity_id || ent;
+      recEntity = rec.entity_id || null;
       real = true;
       signedRef = `${docType.toLowerCase()}:${recordId}`;
     }
   }
   const { cfg, entity } = await resolveCfg(client, docType, ent, config, { language, recordLanguage: recordLanguageFor(docType, data), readerLanguage: readerLanguageFor(docType, data) });
+  if (sampleMark && !real) cfg.watermark = SAMPLE_MARK;
   cfg.wet_print = await wetPrintBlockFor(client, { entityRef: signedRef });
   const verify = await verifyBlockFor(client, { entityRef: signedRef, origin, env });
   // The preview must show the seal the PDF will carry, or the operator checks
@@ -2048,12 +2152,15 @@ async function preview(client, { docType, entityId, recordId, config, origin = n
   const seals = await sealsFor(client, { entityRef: signedRef, entity, data, cfg, origin, env });
   const shown = seals.length ? { ...data, seals } : data;
   return {
-    html: tpl.build(shown, cfg, entity, verify),
+    html: buildIn(cfg, () => tpl.build(shown, cfg, entity, verify)),
     sample: !real,
     data: shown, // structured data for the native (app-themed) detail view
     language: cfg.language,
     title: tpl.title,
-    entity: { legal_name: entity.legal_name, niu: entity.niu, rccm: entity.rccm },
+    entity: { entity_id: entity.entity_id || null, legal_name: entity.legal_name, niu: entity.niu, rccm: entity.rccm },
+    // Which entity the sheet shows and why (DT-04): the record's own, the one
+    // picked, or the first company because nothing named one.
+    entity_source: recEntity ? "record" : (ent ? "picked" : "default"),
     /* `suggested_to` was here, and it is gone: it existed to seed the default
        of `window.prompt("Send document to (email):")`, and the composer now
        resolves the recipient properly — with the party's NAME and their
@@ -2078,22 +2185,32 @@ async function preview(client, { docType, entityId, recordId, config, origin = n
  * `origin` is the host the QR should resolve on. The HTTP path passes the
  * request's own host; the worker passes the tenant's. See verify-link.js.
  */
+const SAMPLE_MARK = "SAMPLE";
+
 async function generate(client, { docType, entityId, recordId, actor, origin = null, language = null, env = "live", variant = null, store = true }) {
   const tpl = registry.get(docType);
   if (!tpl) throw new AppError("UNKNOWN_DOC", `No template '${docType}'`, 404);
   const rec = recordId ? await loadRecord(client, docType, recordId, { variant }) : null;
+  // A record that does not load is an error, never a sample stored under its
+  // ref (DT-09).
+  if (recordId && !rec) throw new AppError("NOT_FOUND", `No ${docType} ${recordId}`, 404);
+  // Sample data is never vaulted: it is a picture of the template, not a
+  // document, and it is marked so on the page.
+  if (!rec) store = false;
   const data = rec ? rec.data : tpl.sampleData;
-  const ent = entityId || (rec && rec.entity_id);
+  // The record's own entity first (DT-01): the stored copy, and the signatures'
+  // artifact hash written from it, must be of the document as issued.
+  const ent = (rec && rec.entity_id) || entityId;
   const { cfg, entity } = await resolveCfg(client, docType, ent, null, { language, recordLanguage: recordLanguageFor(docType, data), readerLanguage: readerLanguageFor(docType, data) });
   const entityRef = `${docType.toLowerCase()}:${recordId || "adhoc"}`;
   const key = `documents/${docType}/${recordId || "adhoc"}-${Date.now()}.pdf`;
   // G2 — sandbox renders are watermarked TEST SANDBOX regardless of config.
-  cfg.watermark = kit.watermarkFor(client, cfg.watermark);
-  const signatures = await activeSignatures(client, entityRef);
+  cfg.watermark = rec ? kit.watermarkFor(client, cfg.watermark) : SAMPLE_MARK;
+  const signatures = rec ? await activeSignatures(client, entityRef) : [];
   cfg.wet_print = await wetPrintBlockFor(client, { entityRef });
   const verify = await verifyBlockFor(client, { entityRef, origin, signatures, env });
   const seals = await sealsFor(client, { entityRef, entity, data, cfg, origin, signatures, env });
-  const html = tpl.build(seals.length ? { ...data, seals } : data, cfg, entity, verify);
+  const html = buildIn(cfg, () => tpl.build(seals.length ? { ...data, seals } : data, cfg, entity, verify));
   /*
    * `store: false` renders a COPY and keeps nothing (B-09). The vault holds one
    * row per entity_ref and a render replaces its bytes, and the signatures'
@@ -2102,7 +2219,7 @@ async function generate(client, { docType, entityId, recordId, actor, origin = n
    * default: it would replace the signed master as the deduction's evidence
    * and as the artifact the signature attests to.
    */
-  if (!store) return { buffer: await pdf.renderHtml(html), language: cfg.language };
+  if (!store) return { buffer: await pdf.renderHtml(html), language: cfg.language, filename: pdfFileName(docType, data), sample: !rec };
   const out = await pdf.renderAndStore(client, { html, key, entityRef, docType, actor });
   await recordArtifact(client, signatures, out);
   // The name to save it under (DOC-11: Settings › Document Templates downloads
@@ -2112,6 +2229,21 @@ async function generate(client, { docType, entityId, recordId, actor, origin = n
 
 /** `INV-2026-0042.pdf`; the document type for sample data with no number. */
 const pdfFileName = (docType, data) => `${String((data && data.number) || docType).replace(/[^\w.-]+/g, "-")}.pdf`;
+
+/**
+ * The Studio's Generate PDF: the preview, as a file, kept nowhere.
+ *
+ * It went through `generate`, which vaults. So a PDF made to check a layout
+ * replaced the record's stored copy, on whichever letterhead had been picked,
+ * and rewrote the hash its signatures attest to (DT-01); and on sample data it
+ * filed an unmarked FCT-2026-0001 addressed to a real company (DT-09). Here it
+ * renders exactly what the preview renders, unsaved edits included, a sample
+ * comes out marked SAMPLE, and nothing is stored or written back.
+ */
+async function studioPdf(client, { docType, entityId = null, recordId = null, config = null, origin = null, language = null, env = "live" }) {
+  const shown = await preview(client, { docType, entityId, recordId, config, origin, language, env, sampleMark: true });
+  return { buffer: await pdf.renderHtml(shown.html), filename: pdfFileName(docType, recordId ? shown.data : { number: `${docType}-SAMPLE` }), sample: shown.sample };
+}
 
 /**
  * Write the rendered artifact back onto every signature the document carries.
@@ -2150,7 +2282,7 @@ async function renderPdfFromData(client, { docType, data, entityId, actor }) {
   // No verification block: this path renders from computed data under a
   // timestamped ref that no signature can point at. A report is not a signed
   // document, and printing a QR on one would resolve to nothing.
-  const html = tpl.build(data, cfg, entity, null);
+  const html = buildIn(cfg, () => tpl.build(data, cfg, entity, null));
   return pdf.renderAndStore(client, { html, key, entityRef, docType, actor });
 }
 
@@ -2261,7 +2393,7 @@ async function composePrefill(client, { docType, recordId, entityId = null, acto
   const rec = await loadRecord(client, docType, recordId);
   if (!rec) throw new AppError("NOT_FOUND", `No ${docType} ${recordId}`, 404);
   const data = rec.data;
-  const ent = entityId || rec.entity_id;
+  const ent = rec.entity_id || entityId;
   const { cfg, entity } = await resolveCfg(client, docType, ent, null, { language, recordLanguage: recordLanguageFor(docType, data), readerLanguage: readerLanguageFor(docType, data) });
 
   // The artifact, vaulted. Not best-effort: a compose window that opens with
@@ -2349,7 +2481,7 @@ function contractArticles(bodyMd) {
 
 module.exports = {
   // Exported for the test that pins it — see tests/unit/contract-draft.
-  contractArticles, onePerStep, resolveDocLanguage, list, getConfig, setConfig, records, preview, generate, renderPdfFromData, reportFile, send, composePrefill,
+  contractArticles, onePerStep, overrideOnly, resolveDocLanguage, list, getConfig, setConfig, records, preview, generate, studioPdf, renderPdfFromData, reportFile, send, composePrefill,
   // resolveCfg + watermark: the documents everything-on-the-letterhead seam.
   // renderPdfFromData stamps a timestamped entity_ref, built for one-shot
   // contract PDFs; the reconciliation statement (MOD-76) vaults under a

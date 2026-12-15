@@ -238,7 +238,7 @@ describe("pillar admin routes", () => {
   });
 
   it("gates reads on view and every write on edit, under the Website permission", () => {
-    // The pillars are website pages, so they stay on MOD-29 (WEBSITE) when the
+    // The pillars are website pages, so they stay on the Website permission (WEBSITE, MOD-80 since D1) when the
     // service types themselves moved to MOD-79 (USR-02, 10/12/2026).
     // From the section comment, not the path string: slicing at the path
     // starts *inside* router.get(, so the verb token is already behind us.

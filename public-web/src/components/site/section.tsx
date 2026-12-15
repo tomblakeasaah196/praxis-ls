@@ -112,7 +112,7 @@ export function Section({
  *  (N12).
  *
  *  There are two of them. A card that knows its `mode` composes a panel: a wash
- *  of its own colour, its glyph bled off the corner, its code in the mono face.
+ *  of its own colour, its glyph bled off the corner.
  *  A card that does not — an insight, a case note — keeps the centred tile it
  *  always had, which is why the insights grid is untouched by any of this. */
 export function MediaCard({
@@ -121,7 +121,6 @@ export function MediaCard({
   icon: Icon,
   mode,
   accent: accentToken,
-  code,
   eyebrow,
   title,
   children,
@@ -148,8 +147,6 @@ export function MediaCard({
    * answer, and this is the answer.
    */
   accent?: string | null;
-  /** The mono code drawn top-left of the panel. Needs `mode` and `icon`. */
-  code?: string;
   eyebrow?: React.ReactNode;
   title: React.ReactNode;
   children?: React.ReactNode;
@@ -170,10 +167,10 @@ export function MediaCard({
    * read as unfinished — repetition is the thing a visitor notices, not
    * absence. So a card that knows its identity draws a panel instead: a
    * diagonal wash of its own colour at 8%, its glyph oversized and bled off the
-   * bottom-right corner, and its code set in the mono face top-left.
+   * bottom-right corner. No code: a positional one read as the tenant's (WP-07).
    *
    * Nothing here is thrown away when photography arrives. The panel occupies
-   * the same slot the cover will, and the bar and the code stay as overlay
+   * the same slot the cover will, and the bar stays as overlay
    * furniture above it — which is why the bar is drawn on the CARD rather than
    * inside the panel.
    */
@@ -204,14 +201,6 @@ export function MediaCard({
             background: `linear-gradient(135deg, color-mix(in srgb, ${accent} 8%, transparent) 0%, transparent 62%), rgb(var(--ink) / 0.04)`,
           }}
         >
-          {code ? (
-            <span
-              className="absolute left-4 top-3.5 font-mono text-[11px] font-semibold tracking-tight"
-              style={{ color: accent }}
-            >
-              {code}
-            </span>
-          ) : null}
           <span
             aria-hidden
             className="pointer-events-none absolute -bottom-7 -right-6 opacity-[0.55]"

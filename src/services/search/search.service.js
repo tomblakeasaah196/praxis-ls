@@ -33,13 +33,19 @@ const { atomically } = require("../../shared/db/tx");
 const identityCache = require("../../shared/cache/identity-cache");
 const { logger } = require("../../config/logger");
 const registry = require("./registry");
+const featureModules = require("../../shared/http/feature-modules");
 
 const DEFAULT_LIMIT = 5;
 
-/** Which of these modules the person may view — rbac.js's answer, per module. */
+/**
+ * Which of these modules the person may view — rbac.js's answer, per module —
+ * less any module switched off for the company (decision D3), which nobody
+ * searches, the CEO included: its routes refuse everyone.
+ */
 async function allowedModules(identityClient, user, modules) {
-  const wanted = [...new Set(modules)];
   if (!user) return new Set();
+  const off = new Set(await featureModules.offModuleKeys(identityClient));
+  const wanted = [...new Set(modules)].filter((m) => !off.has(String(m).toUpperCase()));
   if (user.is_ceo === true) return new Set(wanted);
   const out = new Set();
   for (const module of wanted) {

@@ -135,7 +135,7 @@ const TABS = [
   "Working calendar",
   /* §6.8. Last in the strip on purpose: it is the only tab whose audience is
      strangers rather than the finance and compliance staff the other ten serve,
-     and it is behind a different permission (MOD-29, the website's, not
+     and it is behind a different permission (MOD-80, the website's, not
      MOD-01's). Somebody opening this dossier to check a tax jurisdiction should
      not pass through the marketing copy to get there. */
   "Public story",
@@ -1496,7 +1496,7 @@ type DossierCapabilities = {
   view: boolean;
   edit: boolean;
   approve: boolean;
-  /** May edit the public story: MOD-01 edit OR MOD-29 edit (decision Q10). */
+  /** May edit the public story: MOD-01 edit OR MOD-80 edit (decision Q10). */
   public_story: boolean;
 };
 
@@ -1643,7 +1643,7 @@ export function EntityDossier({
   // Treasury's rows, but the /360 bundle carries them under MOD-01 view so the
   // reader can see which account the payment block prints; only the way INTO
   // Treasury asks for Treasury. The Public story is read and written under
-  // MOD-01 OR MOD-29 (decision Q10, site_settings.routes.js), so hiding the
+  // MOD-01 OR MOD-80 (decision Q10, site_settings.routes.js), so hiding the
   // tab from a MOD-01 administrator hid something the server lets them edit.
   const canOpen = useCanOpenRoute();
   // Corporate Entities is MOD-01. The dossier's own `capabilities` answer view,
@@ -2164,9 +2164,6 @@ export function EntityDossier({
                     )}
                   </span>
                 ) : null}
-              </Detail>
-              <Detail label="Numbering Resets">
-                {e.numbering_reset ? enumLabel(e.numbering_reset) : null}
               </Detail>
               <Detail label="VAT Registered">
                 {e.vat_registered == null

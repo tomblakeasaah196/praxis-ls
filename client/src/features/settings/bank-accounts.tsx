@@ -233,7 +233,7 @@ export function BankAccountsPage() {
   return (
     <section className={pageShell.wide}>
       <PageHeader
-        eyebrow={<HubCrumb area="Settings" to="/settings" />}
+        eyebrow={<HubCrumb area={tr("Settings & Admin")} to="/settings" />}
         title="Bank Accounts"
         description="Company bank, cash and mobile-money accounts, each mapped to a chart-of-accounts code."
         action={

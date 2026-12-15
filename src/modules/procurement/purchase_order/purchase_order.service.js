@@ -120,7 +120,7 @@ async function transition(client, { poId, to, entityId = null, date = null, acto
     const fields = { status: to };
     if (to === "ISSUED_LOCKED" && !po.doc_number) {
       if (!entityId) throw new AppError("ENTITY_REQUIRED", "entity_id required to issue (number allocation)", 422);
-      const { number } = await numbering.allocate(client, { moduleKey: events.MODULE, entityId, date: date || new Date().toISOString().slice(0, 10) });
+      const { number } = await numbering.allocate(client, { moduleKey: events.MODULE, entityId, date: date || null });
       fields.doc_number = number;
       // The document must not change under the supplier after it is issued: the
       // facts it printed are captured here, the same pattern as the transit-order

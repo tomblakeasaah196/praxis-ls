@@ -13,6 +13,7 @@ const events = require("./credit_note.events");
 const journalEntry = require("../journal_entry/journal_entry.service");
 const determination = require("../../../services/accounting/determination");
 const numbering = require("../../../services/documents/numbering.service");
+const { lockForPost } = require("../../../services/documents/lock-document");
 const documents = require("../../../services/documents/document.service");
 const { emitEvent, audit, resolveActorId } = require("../../../shared/events/emit");
 const { AppError } = require("../../../utils/errors");
@@ -93,10 +94,13 @@ async function postCore(client, { creditNoteId, entryDate, sourceDocRef = null, 
   const lineRows = await repo.listLines(client, creditNoteId);
   if (lineRows.length === 0) throw new AppError("NO_LINES", "Credit note has no lines", 422);
   const econLines = econLinesFrom(lineRows, cn.dossier_id);
-  const date = entryDate || new Date().toISOString().slice(0, 10);
+  // The company's day, not UTC's (DN-06).
+  const date = entryDate || (await numbering.companyToday(client, cn.entity_id));
 
   await client.query("BEGIN");
   try {
+    // DN-05: a second post of the same draft waits here, then is refused.
+    await lockForPost(client, "invoice", creditNoteId, ["DRAFT"], "This credit note has already been posted.");
     const determined = await determination.resolve(client, { context: "sale", counterpartAccount: "4111", entryDate: date, lines: econLines });
     // Reverse the sale entry: swap debit/credit on every determined line so
     // revenue (707/705) and output VAT (443) are debited and the client

@@ -54,19 +54,39 @@ async function resolveLogo(ref) {
   return ref;
 }
 
+/** One Appearance value, read from LIVE whatever the connection's environment
+ *  (D2, 15/12/2026: one look for TEST and LIVE, audit X-04). */
+async function appearanceValue(client, key) {
+  try {
+    const { rows } = await client.query(
+      "SELECT value FROM live.setting WHERE section = 'appearance' AND key = $1 LIMIT 1",
+      [key],
+    );
+    const v = rows[0] && rows[0].value;
+    return v ? (typeof v === "string" ? v : String(v)) : null;
+  } catch { return null; } // @silent:degraded-optional a document still renders without the brand
+}
+
 /**
  * Tenant-wide logo reference (Appearance → logo_url), used when a corporate
  * entity has no per-entity logo of its own. Most tenants set only the branding
  * logo, so without this the documents fall back to the brand NAME.
  */
 async function brandingLogoRef(client) {
-  try {
-    const { rows } = await client.query(
-      "SELECT value FROM setting WHERE section = 'appearance' AND key = 'logo_url' LIMIT 1",
-    );
-    const v = rows[0] && rows[0].value;
-    return v ? (typeof v === "string" ? v : String(v)) : null;
-  } catch { return null; }
+  return appearanceValue(client, "logo_url");
+}
+
+/**
+ * The company primary (Appearance → primary_color), six-digit lower-case, or
+ * null. Documents fall back to it before the house orange (audit X-05): the
+ * accent came from the entity letterhead or the Document Templates studio and
+ * otherwise printed #F5821F whatever colour the company had chosen.
+ */
+async function brandingPrimary(client) {
+  const v = await appearanceValue(client, "primary_color");
+  if (!v || !/^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i.test(v.trim())) return null;
+  const t = v.trim().toLowerCase();
+  return t.length === 4 ? `#${t.slice(1).split("").map((c) => c + c).join("")}` : t;
 }
 
 /** The entity's own logo if it has one, else the tenant's, resolved to bytes. */
@@ -75,4 +95,4 @@ async function entityLogo(client, entity) {
   return resolveLogo(ref);
 }
 
-module.exports = { resolveLogo, brandingLogoRef, entityLogo, LOGO_MIME };
+module.exports = { resolveLogo, brandingLogoRef, brandingPrimary, entityLogo, LOGO_MIME };

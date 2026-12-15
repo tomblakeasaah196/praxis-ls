@@ -462,6 +462,12 @@ vi.mock("@/lib/pwa-config", async () => {
   };
 });
 
+/** What the mocked context holds as SAVED, and whether its read failed. */
+const mockStored: { config: Partial<PwaConfig>; failed: boolean } = {
+  config: {},
+  failed: false,
+};
+
 vi.mock("@/app/branding/branding-context", async () => {
   const { effectivePwa: resolve, EMPTY_PWA_CONFIG: empty } =
     await vi.importActual<typeof import("@/lib/pwa-config")>(
@@ -473,8 +479,10 @@ vi.mock("@/app/branding/branding-context", async () => {
       setBranding: vi.fn(),
       ready: true,
       pwa: resolve(empty, BRAND),
-      pwaConfig: empty,
+      pwaConfig: { ...empty, ...mockStored.config },
       setPwaConfig: vi.fn(),
+      pwaFailed: mockStored.failed,
+      reload: vi.fn(async () => {}),
     }),
     BrandingProvider: ({ children }: { children: React.ReactNode }) => (
       <>{children}</>
@@ -511,7 +519,7 @@ describe("PwaPage", () => {
 
     await user.click(screen.getByRole("tab", { name: "Identity" }));
     await user.type(await screen.findByLabelText("App Name"), "Acme Go");
-    await user.click(screen.getByRole("button", { name: "Save" }));
+    await user.click(screen.getByRole("button", { name: "Save Changes" }));
 
     await waitFor(() => expect(saveSpy).toHaveBeenCalled());
     const patch = saveSpy.mock.calls[0][0];
@@ -526,16 +534,52 @@ describe("PwaPage", () => {
   it("clearing a field posts null, which is how a tenant goes back to inheriting", async () => {
     const user = userEvent.setup();
     saveSpy.mockClear();
+    mockStored.config = { appName: "Old Name" };
     renderPage();
 
     await user.click(screen.getByRole("tab", { name: "Identity" }));
     const appName = await screen.findByLabelText("App Name");
-    await user.type(appName, "Temp");
     await user.clear(appName);
-    await user.click(screen.getByRole("button", { name: "Save" }));
+    await user.click(screen.getByRole("button", { name: "Save Changes" }));
 
     await waitFor(() => expect(saveSpy).toHaveBeenCalled());
     expect(saveSpy.mock.calls[0][0].appName).toBeNull();
+    mockStored.config = {};
+  });
+
+  // Audit PW-06: Appearance's pattern. Nothing changed, nothing to save.
+  it("offers Save Changes only once something changed", async () => {
+    const user = userEvent.setup();
+    renderPage();
+    const save = screen.getByRole("button", { name: "Save Changes" });
+    expect(save).toBeDisabled();
+    await user.click(screen.getByRole("tab", { name: "Identity" }));
+    await user.type(await screen.findByLabelText("App Name"), "X");
+    expect(screen.getByRole("button", { name: "Save Changes" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Discard Changes" })).toBeInTheDocument();
+  });
+
+  // Audit PW-03: a failed read leaves the defaults in the form; Save stays off.
+  it("blocks Save and says so when the saved design did not load", async () => {
+    const user = userEvent.setup();
+    mockStored.failed = true;
+    renderPage();
+    expect(screen.getByText("The saved app design did not load.")).toBeInTheDocument();
+    await user.click(screen.getByRole("tab", { name: "Identity" }));
+    await user.type(await screen.findByLabelText("App Name"), "X");
+    expect(screen.getByRole("button", { name: "Save Changes" })).toBeDisabled();
+    mockStored.failed = false;
+  });
+
+  // Audit PW-02: the save message tells the truth about desktop installs.
+  it("says a desktop install needs reinstalling once", async () => {
+    const user = userEvent.setup();
+    saveSpy.mockClear();
+    renderPage();
+    await user.click(screen.getByRole("tab", { name: "Identity" }));
+    await user.type(await screen.findByLabelText("App Name"), "Y");
+    await user.click(screen.getByRole("button", { name: "Save Changes" }));
+    expect(await screen.findByText(/reinstalled once/)).toBeInTheDocument();
   });
 
   it("surfaces the safe-zone warning next to the preview that shows it", async () => {

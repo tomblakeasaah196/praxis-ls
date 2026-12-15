@@ -29,8 +29,8 @@ describe("groupLines — the printed client lines", () => {
   test("six customs lines become two: disbursements and our fee, never mixed", () => {
     const out = groupLines(DETAIL, "en", REGISTRY);
     expect(out.map((l) => [l.label, l.amount, l.tax])).toEqual([
-      ["Customs Formalities — Disbursements", 330000, null],
-      ["Customs Formalities — Service Fee", 170000, 19.25],
+      ["Customs Formalities: Disbursements", 330000, null],
+      ["Customs Formalities: Service Fee", 170000, 19.25],
       ["Port & Terminal Charges", 300000, null],
     ]);
   });
@@ -41,8 +41,8 @@ describe("groupLines — the printed client lines", () => {
   });
 
   test("French headings and suffixes in a French document; both in a bilingual one", () => {
-    expect(groupLines(DETAIL, "fr", REGISTRY)[0].label).toBe("Formalités Douanières — Débours");
-    expect(groupLines(DETAIL, "bilingual", REGISTRY)[1].label).toBe("Formalités Douanières / Customs Formalities — Honoraires / Service Fee");
+    expect(groupLines(DETAIL, "fr", REGISTRY)[0].label).toBe("Formalités Douanières: Débours");
+    expect(groupLines(DETAIL, "bilingual", REGISTRY)[1].label).toBe("Formalités Douanières / Customs Formalities: Honoraires / Service Fee");
   });
 
   test("a family made up for this file groups its lines under its own text", () => {
@@ -74,8 +74,8 @@ describe("the printed quotation and invoice are grouped; their data is not", () 
 
   test.each(["QUOTATION", "FINAL_INVOICE"])("%s prints families, not the costing's lines", (docType) => {
     const out = html(docType);
-    expect(out).toContain("Customs Formalities — Disbursements");
-    expect(out).toContain("Customs Formalities — Service Fee");
+    expect(out).toContain("Customs Formalities: Disbursements");
+    expect(out).toContain("Customs Formalities: Service Fee");
     expect(out).not.toContain("Officer transport to customs");
     expect(out).not.toContain("Gate pass");
   });
@@ -92,8 +92,8 @@ describe("family order — per document, with the registry as the default", () =
 
   test("no order: the registry's", () => {
     expect(labels(groupLines([...DETAIL, CUSTOM], "en", REGISTRY))).toEqual([
-      "Customs Formalities — Disbursements",
-      "Customs Formalities — Service Fee",
+      "Customs Formalities: Disbursements",
+      "Customs Formalities: Service Fee",
       "Port & Terminal Charges",
       "DAP Douala–Bangui",
     ]);
@@ -104,8 +104,8 @@ describe("family order — per document, with the registry as the default", () =
     expect(labels(out)).toEqual([
       "DAP Douala–Bangui",
       "Port & Terminal Charges",
-      "Customs Formalities — Disbursements",
-      "Customs Formalities — Service Fee",
+      "Customs Formalities: Disbursements",
+      "Customs Formalities: Service Fee",
     ]);
   });
 
@@ -121,6 +121,6 @@ describe("family order — per document, with the registry as the default", () =
       null,
     );
     expect(html.indexOf("Port &amp; Terminal Charges")).toBeGreaterThan(-1);
-    expect(html.indexOf("Port &amp; Terminal Charges")).toBeLessThan(html.indexOf("Customs Formalities — Disbursements"));
+    expect(html.indexOf("Port &amp; Terminal Charges")).toBeLessThan(html.indexOf("Customs Formalities: Disbursements"));
   });
 });

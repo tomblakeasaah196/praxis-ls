@@ -27,6 +27,8 @@ function accentInk(accent) {
   return walkToContrast(accent, "#ffffff", 4.5, "darker");
 }
 
+// The empty-value marker in a table with no rows, not copy.
+const EMPTY_CELL = "—";
 const esc = (s) => String(s === null || s === undefined ? "" : s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
 /**
@@ -47,13 +49,39 @@ const esc = (s) => String(s === null || s === undefined ? "" : s).replace(/[&<>"
  * "312 812,5 XAF" — one decimal, on a signed document, which reads as a
  * truncation and is the kind of thing a client queries.
  */
+/**
+ * A currency's minor units when the tenant's master does not list it (DT-17).
+ * ICU knows ISO 4217, so XAF and XOF come out with 0 and EUR with 2, where the
+ * old fallback gave every unknown currency 2.
+ */
+function isoDecimals(ccy) {
+  try {
+    return new Intl.NumberFormat("en", { style: "currency", currency: String(ccy || "XAF") }).resolvedOptions().maximumFractionDigits;
+  } catch {
+    /* @silent:parse — not an ISO code; two decimals is the safe reading. */
+    return 2;
+  }
+}
+const decimalsOf = (ccy, cfg) => {
+  const cur = (cfg && cfg.currencies && cfg.currencies[ccy]) || null;
+  return cur && Number.isInteger(cur.decimals) ? cur.decimals : isoDecimals(ccy);
+};
+/**
+ * The figure itself. Space grouping on every sheet, as the corridor writes it;
+ * the decimal mark follows the sheet's language, so an English document reads
+ * "312 812.50" and a French one "312 812,50" (DT-17).
+ */
+function grouped(v, min, dec, cfg) {
+  const out = v.toLocaleString("fr-FR", { minimumFractionDigits: min, maximumFractionDigits: dec });
+  return cfg && cfg.language === "en" ? out.replace(",", ".") : out;
+}
 const money = (n, ccy = "XAF", cfg = {}) => {
   const cur = (cfg && cfg.currencies && cfg.currencies[ccy]) || null;
   const unit = (cur && cur.symbol) || ccy;
-  const dec = cur && Number.isInteger(cur.decimals) ? cur.decimals : 2;
+  const dec = decimalsOf(ccy, cfg);
   const v = Number(n || 0);
   const min = Number.isInteger(v) ? 0 : dec;
-  return `${v.toLocaleString("fr-FR", { minimumFractionDigits: min, maximumFractionDigits: dec })} ${unit}`;
+  return `${grouped(v, min, dec, cfg)} ${unit}`;
 };
 const xaf = (n, cfg) => money(n, "XAF", cfg);
 /**
@@ -63,11 +91,10 @@ const xaf = (n, cfg) => money(n, "XAF", cfg);
  * `money`, so a line and the total it adds up to print the same way.
  */
 const figure = (n, ccy = "XAF", cfg = {}) => {
-  const cur = (cfg && cfg.currencies && cfg.currencies[ccy]) || null;
-  const dec = cur && Number.isInteger(cur.decimals) ? cur.decimals : 2;
+  const dec = decimalsOf(ccy, cfg);
   const v = Number(n || 0);
   const min = Number.isInteger(v) ? 0 : dec;
-  return v.toLocaleString("fr-FR", { minimumFractionDigits: min, maximumFractionDigits: dec });
+  return grouped(v, min, dec, cfg);
 };
 /**
  * A date as it is printed on an OHADA commercial document: dd/mm/yyyy.
@@ -94,17 +121,37 @@ const figure = (n, ccy = "XAF", cfg = {}) => {
  * The bare-string fast path never builds a Date at all, so a plain calendar date
  * cannot be moved by anything.
  */
-const CALENDAR_DATE = /^(\d{4})-(\d{2})-(\d{2})/;
-const dateFmt = (d) => {
+const CALENDAR_DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
+/*
+ * A TIMESTAMP prints the day it was in the company's time zone (DT-05). Read
+ * with UTC getters, a quotation raised at 00:30 in Douala carried the previous
+ * day. A bare calendar date never reaches this: it has no zone to move by.
+ * The zone is set for the length of one synchronous build by `withTimeZone`.
+ */
+const DEFAULT_TIME_ZONE = "Africa/Douala";
+let currentTimeZone = DEFAULT_TIME_ZONE;
+function withTimeZone(tz, fn) {
+  const before = currentTimeZone;
+  currentTimeZone = tz || DEFAULT_TIME_ZONE;
+  try { return fn(); } finally { currentTimeZone = before; }
+}
+const dateFmt = (d, tz = null) => {
   if (!d) return "";
   if (typeof d === "string") {
-    const m = CALENDAR_DATE.exec(d);
+    const m = CALENDAR_DATE.exec(d.trim());
     if (m) return `${m[3]}/${m[2]}/${m[1]}`;
   }
   const dt = d instanceof Date ? d : new Date(d);
   if (Number.isNaN(dt.getTime())) return String(d);
-  const pad = (n) => String(n).padStart(2, "0");
-  return `${pad(dt.getUTCDate())}/${pad(dt.getUTCMonth() + 1)}/${dt.getUTCFullYear()}`;
+  try {
+    const parts = new Intl.DateTimeFormat("en-GB", { timeZone: tz || currentTimeZone, year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(dt); // @date-format:parts reads the parts, renders nothing
+    const get = (t) => parts.find((p) => p.type === t).value;
+    return `${get("day")}/${get("month")}/${get("year")}`;
+  } catch {
+    /* @silent:parse — an unknown zone name; the UTC day is still a real day. */
+    const pad = (n) => String(n).padStart(2, "0");
+    return `${pad(dt.getUTCDate())}/${pad(dt.getUTCMonth() + 1)}/${dt.getUTCFullYear()}`;
+  }
 };
 
 /* ── amount in words (FR/EN) ────────────────────────────────────────────────
@@ -313,7 +360,7 @@ function defaults(brand = {}) {
     // rendered the shell without going through the resolver.
     language: "en",
     logo: { url: brand.logo_url || null, show: true, height_mm: 15, align: "left" },
-    show: { tax_breakdown: true, notes: true, bank: true, signature: true, terms: true, qr: true, words: true },
+    show: { notes: true, bank: true, signature: true, terms: true, qr: true, words: true },
     footer_text: "",
     terms: "",
     signature: { name: "", title: "", image_url: "" },
@@ -797,7 +844,7 @@ function parties(list = [], cfg = {}) {
 /** Line-item table. `columns`=[{key,label,num?}], `rows`=[obj]. */
 function lineTable(columns, rows = [], cfg = {}) {
   const th = columns.map((c) => `<th class="${c.num ? "num" : ""}">${t(typeof c.label === "string" ? { fr: c.label, en: c.label } : c.label, cfg.language)}</th>`).join("");
-  const tb = rows.map((r) => `<tr>${columns.map((c) => `<td class="${c.num ? "num" : ""}">${c.num ? esc(r[c.key]) : esc(r[c.key])}</td>`).join("")}</tr>`).join("") || `<tr><td colspan="${columns.length}" class="muted">—</td></tr>`;
+  const tb = rows.map((r) => `<tr>${columns.map((c) => `<td class="${c.num ? "num" : ""}">${c.num ? esc(r[c.key]) : esc(r[c.key])}</td>`).join("")}</tr>`).join("") || `<tr><td colspan="${columns.length}" class="muted">${EMPTY_CELL}</td></tr>`;
   return `<table class="items"><thead><tr>${th}</tr></thead><tbody>${tb}</tbody></table>`;
 }
 
@@ -1185,7 +1232,7 @@ function cargoTable(columns, rows = [], cfg = {}, foot = []) {
   const th = columns.map((c) => `<th class="${c.num ? "num" : ""}">${t(typeof c.label === "string" ? { fr: c.label, en: c.label } : c.label, cfg.language)}</th>`).join("");
   const tb = (rows || []).length
     ? rows.map((r) => `<tr>${columns.map((c) => `<td class="${c.num ? "num" : ""}">${esc(r[c.key])}</td>`).join("")}</tr>`).join("")
-    : `<tr><td colspan="${columns.length}" class="muted">—</td></tr>`;
+    : `<tr><td colspan="${columns.length}" class="muted">${EMPTY_CELL}</td></tr>`;
   const tf = (foot || []).filter(Boolean).map(([label, value, opt]) => {
     const cls = opt && opt.sub ? " class=\"sub\"" : "";
     return `<tr><td${cls} colspan="${columns.length - 1}">${t(typeof label === "string" ? { fr: label, en: label } : label, cfg.language)}</td><td${cls || ' class=""'}><div class="num">${esc(value)}</div></td></tr>`;
@@ -1636,7 +1683,7 @@ function shellMm(entity = {}, cfg = {}, opts = {}) {
 }
 
 module.exports = {
-  esc, money, figure, xaf, dateFmt, t, defaults, mergeCfg, words, wordsBlock,
+  esc, money, figure, xaf, dateFmt, withTimeZone, DEFAULT_TIME_ZONE, isoDecimals, t, defaults, mergeCfg, words, wordsBlock,
   shell, letterhead, titleMeta, head, parties, lineTable, totals, section,
   bankBlock, termsBlock, signatureBlock, signerBlock,
   tick, clause, clauseText, factsGrid, ruledBlock, pairRow, cargoTable, instrumentHead,

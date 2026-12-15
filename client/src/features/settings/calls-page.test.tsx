@@ -13,13 +13,19 @@ import { MemoryRouter } from "react-router-dom";
 
 const settings: Record<string, unknown> = {};
 const putSetting = vi.fn(async () => ({}));
+const toastSuccess = vi.fn();
+/** Every path the page asked the tenant API for: none may be `/settings/...` (CA-01). */
+const tenantPaths: string[] = [];
 
-vi.mock("@/lib/api-client", () => ({
+vi.mock("@/lib/api-client", async (orig) => ({
+  ...(await orig<typeof import("@/lib/api-client")>()),
   tenant: vi.fn(async (path: string) => {
+    tenantPaths.push(path);
     const key = path.split("/").pop() as string;
     return { value: settings[key] ?? null };
   }),
 }));
+vi.mock("@/components/ui/toast", () => ({ useToast: () => ({ success: toastSuccess, error: vi.fn() }) }));
 vi.mock("@/lib/mail-api", () => ({ putSetting: (...a: unknown[]) => putSetting(...(a as [])) }));
 const prefs = vi.hoisted(() => ({
   stored: { noiseSuppression: null, doNotDisturb: null, quietHours: null, hideLastSeen: null } as Record<string, unknown>,
@@ -37,14 +43,26 @@ vi.mock("@/lib/preferences", async (orig) => ({
   }),
 }));
 const api = vi.hoisted(() => ({
-  caps: { calls: true, can_dial: true, recording: false, settings_admin: false },
+  caps: { calls: true, can_dial: true, recording: false, settings_admin: false } as Record<string, boolean> | null,
+  companyFails: false,
   /** Whether this deployment has a TURN relay at all (FN-2 / audit C13). */
   relayConfigured: true,
   erase: vi.fn(async (_id: string) => ({ user_id: "u2", calls: 3, audio_parts: 5, audio_failed: 0, transcripts: 3, drafts: 1 })),
 }));
 vi.mock("@/lib/smartcomm-api", async (orig) => ({
   ...(await orig<typeof import("@/lib/smartcomm-api")>()),
-  fetchCallCapabilities: vi.fn(async () => api.caps),
+  fetchCallCapabilities: vi.fn(async () => {
+    if (api.caps === null) throw new Error("capabilities unavailable");
+    return api.caps;
+  }),
+  fetchCallCompanySettings: vi.fn(async () => {
+    if (api.companyFails) throw new Error("Could not read the company call settings");
+    return {
+      call_recording: settings.call_recording ?? null,
+      call_noise_suppression: settings.call_noise_suppression ?? null,
+      call_privacy: settings.call_privacy ?? null,
+    };
+  }),
   fetchCallProcessing: vi.fn(async () => ({
     recording_enabled: false,
     transcription: [
@@ -126,6 +144,9 @@ describe("Settings → Calls: recording and privacy (PR-6, G1–G4)", () => {
     prefs.save.mockClear();
     api.erase.mockClear();
     api.caps = { calls: true, can_dial: true, recording: false, settings_admin: true };
+    api.companyFails = false;
+    tenantPaths.length = 0;
+    toastSuccess.mockClear();
     for (const k of Object.keys(settings)) delete settings[k];
   });
 
@@ -189,7 +210,7 @@ describe("Settings → Calls: recording and privacy (PR-6, G1–G4)", () => {
   });
 
   it("tells someone without MOD-70 the company half is read-only, instead of the 403 (F10)", async () => {
-    api.caps = { ...api.caps, settings_admin: false };
+    api.caps = { ...api.caps!, settings_admin: false };
     renderPage();
     expect(await screen.findByText(/only a settings administrator can change them/i)).toBeInTheDocument();
     expect(screen.getByRole("checkbox", { name: /record and summarise calls/i })).toBeDisabled();
@@ -198,7 +219,7 @@ describe("Settings → Calls: recording and privacy (PR-6, G1–G4)", () => {
   });
 
   it("offers erasure only to a settings admin", async () => {
-    api.caps = { ...api.caps, settings_admin: false };
+    api.caps = { ...api.caps!, settings_admin: false };
     renderPage();
     await screen.findByRole("checkbox", { name: /do not disturb/i });
     expect(screen.queryByRole("button", { name: /erase call records/i })).not.toBeInTheDocument();
@@ -214,5 +235,62 @@ describe("Settings → Calls: recording and privacy (PR-6, G1–G4)", () => {
     await userEvent.click(within(dialog).getByRole("button", { name: /erase call records/i }));
     await waitFor(() => expect(api.erase).toHaveBeenCalledWith("u2"));
     expect(await screen.findByText(/erased 3 calls/i)).toBeInTheDocument();
+  });
+});
+
+describe("Settings → Calls: the company half for every role (audit 15/12/2026)", () => {
+  beforeEach(() => {
+    putSetting.mockClear();
+    api.caps = { calls: true, can_dial: true, recording: false, settings_admin: false };
+    api.companyFails = false;
+    tenantPaths.length = 0;
+    toastSuccess.mockClear();
+    for (const k of Object.keys(settings)) delete settings[k];
+  });
+
+  it("shows a role without MOD-70 the company's real values, read under Calls (CA-01)", async () => {
+    settings.call_recording = { enabled: true, retention_days: 14 };
+    settings.call_noise_suppression = { enabled: true };
+    renderPage();
+    expect(await screen.findByRole("checkbox", { name: /record and summarise calls/i })).toBeChecked();
+    expect(screen.getByRole("checkbox", { name: /filter calls by default/i })).toBeChecked();
+    expect(screen.getByRole("spinbutton", { name: /keep recordings for/i })).toHaveValue(14);
+    expect(screen.getByText(/filter on/i)).toBeInTheDocument();
+    expect(tenantPaths.filter((p) => p.startsWith("/settings"))).toEqual([]);
+  });
+
+  it("a failed company read shows no defaults as the company's", async () => {
+    api.companyFails = true;
+    renderPage();
+    expect(await screen.findByText(/^Company default:/)).toBeInTheDocument();
+    expect(screen.queryByText(/shown for reference/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/in force for you now/i)).not.toBeInTheDocument();
+  });
+
+  it("locks the company controls when the capabilities read failed (CA-03)", async () => {
+    api.caps = null;
+    renderPage();
+    expect(await screen.findByRole("checkbox", { name: /record and summarise calls/i })).toBeDisabled();
+    expect(screen.getByRole("checkbox", { name: /send every call through the relay/i })).toBeDisabled();
+  });
+
+  it("a clamped number shows the value kept, and a save says so in a toast (CA-03)", async () => {
+    api.caps = { ...api.caps!, settings_admin: true };
+    settings.call_recording = { enabled: true, retention_days: 365 };
+    renderPage();
+    const days = await screen.findByRole("spinbutton", { name: /keep recordings for/i });
+    await userEvent.clear(days);
+    await userEvent.type(days, "900");
+    await userEvent.tab();
+    expect(days).toHaveValue(365);
+    await userEvent.clear(days);
+    await userEvent.type(days, "20");
+    await userEvent.tab();
+    await waitFor(() => expect(toastSuccess).toHaveBeenCalledWith("Saved"));
+  });
+
+  it("names the relay switch in Title Case (CA-04)", async () => {
+    renderPage();
+    expect(await screen.findByText("Relay-Only Calls")).toBeInTheDocument();
   });
 });

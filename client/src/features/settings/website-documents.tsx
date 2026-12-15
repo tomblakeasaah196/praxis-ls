@@ -32,7 +32,7 @@ import { dateFmt } from "@/lib/format";
 import { errMsg } from "@/lib/use-resource";
 import { useCan } from "@/lib/route-access";
 import * as api from "@/lib/site-brand-api";
-import { WebsiteNav } from "./website-nav";
+import { WebsiteFrame, WebsiteNav } from "./website-nav";
 
 const STATUS: Record<api.DocumentStatus, { label: () => string; tone: Tone }> = {
   DRAFT: { label: () => tr("Draft"), tone: "mute" },
@@ -103,10 +103,10 @@ function Editor({
   const [failure, setFailure] = React.useState<string | null>(null);
   const [confirm, confirmElement] = useConfirm();
   const [keyTouched, setKeyTouched] = React.useState(!creating);
-  // Saving, publishing, withdrawing and deleting are all `edit` on MOD-29
+  // Saving, publishing, withdrawing and deleting are all `edit` on the website module
   // (site_brand.routes.js). A reader opens a document to read it and preview
   // its PDF; the fields are locked and the writes are not drawn.
-  const can = useCan("MOD-29");
+  const can = useCan("MOD-80");
   const editable = can("edit");
   const locked = busy || !editable;
 
@@ -363,8 +363,8 @@ export function WebsiteDocumentsPage() {
   const [open, setOpen] = React.useState<string | "new" | null>(null);
   const [busy, setBusy] = React.useState(false);
   const [confirm, confirmElement] = useConfirm();
-  // The routes are guarded by MOD-29 `edit` (site_brand.routes.js).
-  const can = useCan("MOD-29");
+  // The routes are guarded by the website module's `edit` (site_brand.routes.js).
+  const can = useCan("MOD-80");
 
   const load = React.useCallback(async () => {
     setError(null);
@@ -405,7 +405,7 @@ export function WebsiteDocumentsPage() {
   const current = open && open !== "new" ? (docs || []).find((d) => d.document_id === open) || null : null;
 
   return (
-    <>
+    <WebsiteFrame>
       <PageHeader
         title={tr("Trust Documents")}
         description={tr(
@@ -466,6 +466,6 @@ export function WebsiteDocumentsPage() {
         />
       ) : null}
       {confirmElement}
-    </>
+    </WebsiteFrame>
   );
 }

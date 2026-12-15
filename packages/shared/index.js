@@ -55,6 +55,7 @@ const websiteMessages = require("./schemas/website-messages");
 const transitionActions = require("./rules/transition-actions");
 const hrDiscipline = require("./schemas/hr-discipline");
 const help = require("./schemas/help");
+const branding = require("./schemas/branding");
 const routeAccess = require("./guide/access");
 
 // Named `exports.x =` assignments, NOT `module.exports = { x }`.
@@ -275,3 +276,13 @@ exports.help = help;
 // of canOpenRoute, which cuts the guide to its reader. The client's
 // route-access.ts imports the lists, so the shell and the server cannot drift.
 exports.routeAccess = routeAccess;
+// Appearance and Login Screen (audit AP-02, 15/12/2026): what a colour and a
+// corner radius may be, the one default primary and the sign-in layout default.
+// Shared because Save must refuse exactly what PUT /branding refuses, under the
+// field, instead of a blank primary button for everyone.
+exports.branding = branding;
+// Document Numbering (audit DN-01..DN-16, decisions D4 and D5, 15/12/2026): a
+// numbering scheme (Code, Padding, Reset, Separator; the prefix is each
+// company's), a series' starting number, and the one formatter. Shared because
+// the screen's preview must be the number the server will issue.
+exports.numbering = require("./schemas/numbering");

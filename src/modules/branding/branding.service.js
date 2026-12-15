@@ -13,6 +13,7 @@ const { AppError } = require("../../utils/errors");
 const storage = require("../../services/storage.service");
 const imagePipeline = require("../../services/image-pipeline.service");
 const repo = require("./branding.repo");
+const { branding: brandingSchemas } = require("@praxis/shared");
 
 const LOGO_EXT = {
   "image/png": "png",
@@ -74,8 +75,33 @@ async function getBranding(client) {
   return out;
 }
 
+/**
+ * The colour and length rules are `@praxis/shared`'s (audit AP-02), checked
+ * here as well as at the route so a caller that is not the HTTP route (a seed,
+ * a script) cannot write a colour the app cannot paint.
+ */
+function checkShape(schema, changes, code) {
+  const parsed = schema.safeParse(changes);
+  if (parsed.success) return parsed.data;
+  const issue = parsed.error.issues[0];
+  const field = issue && issue.path && issue.path[0];
+  throw new AppError(code, `${field ? `${field}: ` : ""}${issue ? issue.message : "invalid value"}`, 422);
+}
+
+/** Only what actually changed, old and new, for the audit trail (audit AP-06). */
+function diff(before, changes) {
+  const out = { before: {}, after: {} };
+  for (const [k, v] of Object.entries(changes)) {
+    const was = before[k] === undefined ? null : before[k];
+    if (JSON.stringify(was) === JSON.stringify(v)) continue;
+    out.before[k] = was;
+    out.after[k] = v;
+  }
+  return out;
+}
+
 async function setBranding(client, { actorId, ...fields }) {
-  const changes = {};
+  let changes = {};
   for (const field of Object.keys(KEYS)) {
     if (fields[field] !== undefined) changes[field] = fields[field]; // only touch provided fields
   }
@@ -84,16 +110,20 @@ async function setBranding(client, { actorId, ...fields }) {
   if (changes.theme !== undefined && changes.theme !== null && !["dark", "light"].includes(changes.theme)) {
     throw new AppError("BAD_THEME", "brand_theme must be 'dark' or 'light'", 422);
   }
+  changes = checkShape(brandingSchemas.appearance, changes, "BAD_APPEARANCE");
+  const before = await getBranding(client);
   for (const [field, val] of Object.entries(changes)) {
-     
+    if (!KEYS[field]) continue;
     await repo.upsertAppearance(client, KEYS[field], val, actorId);
   }
+  const d = diff(before, changes);
   await audit(client, {
     actorUserId: actorId,
     action: "appearance.updated",
     moduleKey: "MOD-70",
     entityRef: "setting:appearance",
-    after: changes,
+    before: d.before,
+    after: d.after,
   });
   return getBranding(client);
 }
@@ -105,16 +135,20 @@ async function setBranding(client, { actorId, ...fields }) {
  * disk. Does NOT persist logo_url itself — the caller sets it via setBranding()
  * on Save, so upload + the rest of the appearance form commit together.
  */
-async function uploadLogo({ dataUrl, slug }) {
+/** What an upload is called in its error, so a favicon says "Favicon" (audit PW-05). */
+const UPLOAD_LABEL = { logo: "Logo", logoAlt: "Alt logo", favicon: "Favicon" };
+
+async function uploadLogo({ dataUrl, slug, field = "logo" }) {
+  const label = UPLOAD_LABEL[field] || UPLOAD_LABEL.logo;
   const m = /^data:([^;]+);base64,(.+)$/s.exec(String(dataUrl || ""));
   if (!m) throw new AppError("BAD_IMAGE", "Expected a base64 image data URL", 400);
   const contentType = m[1].toLowerCase();
   const ext = LOGO_EXT[contentType];
-  if (!ext) throw new AppError("UNSUPPORTED_IMAGE", `Unsupported image type: ${contentType}`, 400);
+  if (!ext) throw new AppError("UNSUPPORTED_IMAGE", `${label}: use a PNG, JPEG, WebP, SVG or GIF image`, 400);
 
   const buffer = Buffer.from(m[2], "base64");
   if (buffer.length > MAX_LOGO_BYTES) {
-    throw new AppError("IMAGE_TOO_LARGE", "Logo must be 512 KB or smaller", 413);
+    throw new AppError("IMAGE_TOO_LARGE", `${label} must be 512 KB or smaller`, 413);
   }
 
   const key = `tenant_${slug}/branding/logo_${crypto.randomBytes(6).toString("hex")}.${ext}`;
@@ -147,18 +181,21 @@ async function getLogin(client) {
 }
 
 async function setLogin(client, { actorId, ...fields }) {
-  const changes = {};
+  let changes = {};
   for (const field of Object.keys(LOGIN_KEYS)) {
     if (fields[field] !== undefined) changes[field] = fields[field];
   }
   if (changes.layout !== undefined && changes.layout !== null && !["centered", "split"].includes(changes.layout)) {
     throw new AppError("BAD_LAYOUT", "login.layout must be 'centered' or 'split'", 422);
   }
+  changes = checkShape(brandingSchemas.login, changes, "BAD_LOGIN");
+  const before = await getLogin(client);
   for (const [field, val] of Object.entries(changes)) {
-     
+    if (!LOGIN_KEYS[field]) continue;
     await repo.upsertLogin(client, LOGIN_KEYS[field], val, actorId);
   }
-  await audit(client, { actorUserId: actorId, action: "login.updated", moduleKey: "MOD-70", entityRef: "setting:login", after: changes });
+  const d = diff(before, changes);
+  await audit(client, { actorUserId: actorId, action: "login.updated", moduleKey: "MOD-70", entityRef: "setting:login", before: d.before, after: d.after });
   return getLogin(client);
 }
 
@@ -383,7 +420,32 @@ async function uploadAppIcon({ dataUrl, slug }) {
   return { iconUrl: stored.public_url };
 }
 
+/**
+ * Title-bar artwork (audit PW-04). It used to go through the app-icon upload,
+ * whose 'brand' profile caps the longest edge at 1024 px, so a strip meant to be
+ * about 1600 px wide came back shrunk and soft. Its own key prefix and the
+ * 'photo' profile (2400 px): it is texture behind the bar, not a brand mark.
+ */
+async function uploadTitlebarImage({ dataUrl, slug }) {
+  const m = /^data:([^;]+);base64,(.+)$/s.exec(String(dataUrl || ""));
+  if (!m) throw new AppError("BAD_IMAGE", "Expected a base64 image data URL", 400);
+  const contentType = m[1].toLowerCase();
+  const ext = LOGO_EXT[contentType];
+  if (!ext) throw new AppError("UNSUPPORTED_IMAGE", "Title bar image: use a PNG, JPEG, WebP, SVG or GIF image", 400);
+  const buffer = Buffer.from(m[2], "base64");
+  if (buffer.length > MAX_ICON_BYTES) {
+    throw new AppError("IMAGE_TOO_LARGE", "Title bar image must be 2 MB or smaller", 413);
+  }
+  const key = `tenant_${slug}/branding/titlebar_${crypto.randomBytes(6).toString("hex")}.${ext}`;
+  const stored = await imagePipeline.storeImage(
+    { buffer, mimetype: contentType, originalname: `titlebar.${ext}` },
+    { key, profile: "photo" },
+  );
+  return { titlebarImageUrl: stored.public_url };
+}
+
 module.exports = {
+  uploadTitlebarImage,
   getBranding,
   setBranding,
   uploadLogo,

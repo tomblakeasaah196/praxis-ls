@@ -127,6 +127,21 @@ describe("applyBrand — accessible accent text", () => {
     ).toBe("");
   });
 
+  // Audit AP-08: clearing a colour, the radius or a font repaints at once.
+  it("removes a token whose value was cleared, instead of keeping the old one", () => {
+    const style = document.documentElement.style;
+    applyBrand({ primary: "#1C9BD7", secondary: "#123456", radius: "4px", fontBody: "Inter" } as Parameters<typeof applyBrand>[0]);
+    expect(style.getPropertyValue("--secondary")).toBe("#123456");
+    expect(style.getPropertyValue("--radius")).toBe("4px");
+    applyBrand({ primary: "#1C9BD7", secondary: null, radius: null, fontBody: null } as Parameters<typeof applyBrand>[0]);
+    expect(style.getPropertyValue("--secondary")).toBe("");
+    expect(style.getPropertyValue("--radius")).toBe("");
+    expect(style.getPropertyValue("--font-body")).toBe("");
+    applyBrand({ primary: null } as Parameters<typeof applyBrand>[0]);
+    expect(style.getPropertyValue("--primary")).toBe("");
+    expect(style.getPropertyValue("--primary-ink-light")).toBe("");
+  });
+
   it("resetBrand clears the derived ink vars", () => {
     applyBrand({ primary: "#1C9BD7" });
     expect(

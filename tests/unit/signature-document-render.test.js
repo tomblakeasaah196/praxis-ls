@@ -49,9 +49,15 @@ const SIGNATURE = {
  */
 const body = (html) => String(html).replace(/<style>[\s\S]*?<\/style>/g, "");
 
-/** A tenant connection that answers only what the render path asks it. */
+/**
+ * A tenant connection that answers only what the render path asks it: the
+ * invoice head, so the record loads (a record that does not load is a 404,
+ * never a sample stored under its ref), and nothing else.
+ */
 const makeClient = () => ({
-  query: async () => ({ rows: [] }),
+  query: async (sql, params) => (/FROM invoice i\b/.test(String(sql))
+    ? { rows: [{ invoice_id: params && params[0], doc_number: "FCT-2026-0001", issued_on: "2026-07-27", status: "POSTED", currency: "XAF", service_ht: 0, disbursement_total: 0, vat_total: 0, total_ttc: 0 }] }
+    : { rows: [] }),
 });
 
 afterEach(() => jest.restoreAllMocks());

@@ -56,9 +56,12 @@ export type NavAccess = {
   version: string;
   /**
    * Modules switched off for the whole ORGANISATION, which no role opens, the
-   * CEO's included. Set by the shell (`withSwitchedOff`), never by the API: today
-   * Praxis AI (MOD-78) when the company has the assistant off, so the ribbon, the
-   * phone's sheets and ⌘K stop offering a page that would send them home.
+   * CEO's included. The API lists the company's off modules (decision D3:
+   * Praxis switches them in its console) and has already left them out of
+   * `modules`, `actions` and `byGroup`; the shell adds Praxis AI (MOD-78) when
+   * the company has the assistant off (`withSwitchedOff`). The ribbon, links,
+   * ⌘K and the Control Tower stop offering them, and their address shows a
+   * switched-off page.
    */
   off?: string[];
 };
@@ -134,6 +137,9 @@ export function coerceNavAccess(raw: unknown): NavAccess {
     isCeo: Boolean(a.isCeo),
     version: typeof a.version === "string" ? a.version : "",
     ...coerceActions(a.actions),
+    ...(Array.isArray(a.off) && a.off.length
+      ? { off: a.off.filter((k): k is string => typeof k === "string").map((k) => k.toUpperCase()) }
+      : {}),
   };
 }
 

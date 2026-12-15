@@ -390,9 +390,13 @@ const TreasuryDossierPage = lazyNamed(
 );
 
 // Settings leaf editors that are not tabs of Settings & Admin (settings-hub.tsx).
-const WebsitePageEditorPage = lazyNamed(
-  () => import("@/features/settings/website-page-editor"),
-  "WebsitePageEditorPage",
+const WebsitePageCardPage = lazyNamed(
+  () => import("@/features/settings/website-page-card"),
+  "WebsitePageCardPage",
+);
+const WebsiteOldPageRedirect = lazyNamed(
+  () => import("@/features/settings/website-page-card"),
+  "WebsiteOldPageRedirect",
 );
 const WebsiteCopyPage = lazyNamed(
   () => import("@/features/settings/website-copy"),
@@ -417,26 +421,6 @@ const WebsitePartnersPage = lazyNamed(
 const WebsiteSocialPage = lazyNamed(
   () => import("@/features/settings/website-social"),
   "WebsiteSocialPage",
-);
-const WebsiteCareersPage = lazyNamed(
-  () => import("@/features/settings/website-careers"),
-  "WebsiteCareersPage",
-);
-const WebsiteMessagesPage = lazyNamed(
-  () => import("@/features/settings/website-messages"),
-  "WebsiteMessagesPage",
-);
-const WebsiteOptionsPage = lazyNamed(
-  () => import("@/features/settings/website-options"),
-  "WebsiteOptionsPage",
-);
-const WebsiteAiProfilePage = lazyNamed(
-  () => import("@/features/settings/website-ai-profile"),
-  "WebsiteAiProfilePage",
-);
-const WebsiteImagesPage = lazyNamed(
-  () => import("@/features/settings/website-images"),
-  "WebsiteImagesPage",
 );
 const WebsiteDocumentsPage = lazyNamed(
   () => import("@/features/settings/website-documents"),
@@ -978,25 +962,37 @@ export function App() {
                 path="settings/signatures/*"
                 element={<KeepQueryRedirect to="/workspace/my-signature" />}
               />
-              {/* The tenant's public website. The list and the page editor are
-                  two routes rather than one screen with a drawer: a page's
-                  identity and its blocks are edited at different rhythms, and a
-                  block save that re-rendered the identity form would lose a
-                  half-typed meta description. */}
-              {/* Static before dynamic. `:pageId` would happily match the
-                  literal "articles" — React Router ranks a static segment
-                  higher, so these two win, but the ordering is written this way
-                  so a reader sees why the collision is not one. */}
+              {/* The tenant's public website (D8): the list of pages is the
+                  Settings tab, each page's card its own route. Careers,
+                  Messages, Options, AI Profile and Photographs moved onto the
+                  cards; their old addresses land there. Static before
+                  dynamic: `:pageId` is the old page editor's address. */}
               <Route path="settings/website/copy" element={<WebsiteCopyPage />} />
               <Route path="settings/website/theme" element={<WebsiteThemePage />} />
               <Route path="settings/website/about" element={<WebsiteAboutPage />} />
               <Route path="settings/website/partners" element={<WebsitePartnersPage />} />
               <Route path="settings/website/social" element={<WebsiteSocialPage />} />
-              <Route path="settings/website/careers" element={<WebsiteCareersPage />} />
-              <Route path="settings/website/messages" element={<WebsiteMessagesPage />} />
-              <Route path="settings/website/options" element={<WebsiteOptionsPage />} />
-              <Route path="settings/website/ai-profile" element={<WebsiteAiProfilePage />} />
-              <Route path="settings/website/photographs" element={<WebsiteImagesPage />} />
+              <Route path="settings/website/pages/:pageKey" element={<WebsitePageCardPage />} />
+              <Route
+                path="settings/website/careers"
+                element={<KeepQueryRedirect to="/settings/website/pages/careers" />}
+              />
+              <Route
+                path="settings/website/messages"
+                element={<KeepQueryRedirect to="/settings/website/pages/contact" />}
+              />
+              <Route
+                path="settings/website/options"
+                element={<KeepQueryRedirect to="/settings/website/pages/site" />}
+              />
+              <Route
+                path="settings/website/ai-profile"
+                element={<KeepQueryRedirect to="/settings/website/pages/seo-ai" />}
+              />
+              <Route
+                path="settings/website/photographs"
+                element={<KeepQueryRedirect to="/settings/website" />}
+              />
               <Route path="settings/website/documents" element={<WebsiteDocumentsPage />} />
               <Route
                 path="settings/website/articles"
@@ -1008,7 +1004,7 @@ export function App() {
               />
               <Route
                 path="settings/website/:pageId"
-                element={<WebsitePageEditorPage />}
+                element={<WebsiteOldPageRedirect />}
               />
               {/* Pipeline Stages left with the fixed stages (lean revamp,
                   D3): New, Contacted, Meeting, Quoted, Won, Lost. */}

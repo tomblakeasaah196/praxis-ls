@@ -70,5 +70,8 @@ router.post("/site/hero", authMiddleware, requirePermission("MOD-70", "edit"), v
 router.get("/pwa", controller.getPwa);
 router.put("/pwa", authMiddleware, requirePermission("MOD-70", "edit"), validatePwa, controller.putPwa);
 router.post("/pwa/icon", authMiddleware, requirePermission("MOD-70", "edit"), validateAppIcon, controller.uploadAppIcon);
+// Title-bar artwork has its own upload (audit PW-04): wider than an icon, and a
+// photograph-like texture, so it is not squeezed through the icon's 1024 px cap.
+router.post("/pwa/titlebar", authMiddleware, requirePermission("MOD-70", "edit"), validateAppIcon, controller.uploadTitlebarImage);
 
 module.exports = { basePath: "/branding", feature: null, router };

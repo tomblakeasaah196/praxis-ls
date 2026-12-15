@@ -111,16 +111,13 @@ export const en = {
     chrome: {
       skip: "Skip to content",
       language: "Language",
-      theme: "Theme",
       themeLight: "Light theme",
       themeDark: "Dark theme",
       menu: "Menu",
       closeMenu: "Close menu",
-      login: "Sign in",
       portalEntry: "Client portal",
       toEnglish: "Read this page in English",
       toFrench: "Lire cette page en français",
-      home: "Home",
     },
     nav: {
       about: "About",
@@ -171,7 +168,6 @@ export const en = {
      */
     about: {
       title: "About us",
-      kicker: "Who we are",
       /* Split where the French splits ("Les femmes et les hommes | derrière le
          fret"), so a tenant who rewrites the first half in either language
          keeps "behind the freight" on the end (website v2: the About hero
@@ -186,7 +182,6 @@ export const en = {
       storyTitle: "What we are for",
       mission: "Our mission",
       vision: "Where we are going",
-      principles: "How we work",
 
       messageKicker: "From the desk",
       messageTitle: "A word from our chief executive",
@@ -207,7 +202,7 @@ export const en = {
       networkLead:
         "Each one is a registered company with its own licences, its own people and its own ground. Where two of them cover the same country, the ring joins them.",
       networkLabel:
-        "Our companies as a network — use the arrow keys to move between them",
+        "Our companies as a network. Use the arrow keys to move between them",
       /* A LABEL AND A NUMBER, not a pluralised sentence.
          i18next resolves `key_one` / `key_other` at runtime, but
          `check:i18n` reads the dictionary statically and sees only a `t()`
@@ -271,7 +266,6 @@ export const en = {
       noneForTag: "Nothing under that topic yet",
       noneForTagHint: "Other topics have articles. Clear the filter to see them.",
       showAll: "Show every article",
-      by: "By",
       backToIndex: "All articles",
       gone: "That article is not here",
       goneHint:
@@ -297,7 +291,7 @@ export const en = {
       title: "Freight that moves your business forward",
       titleMain: "Freight that moves your business",
       titleAccent: "forward",
-      sub: "Sea, air and hinterland logistics across the OHADA/CEMAC region — with one team, one platform, and total visibility.",
+      sub: "Sea, air and hinterland logistics across the OHADA/CEMAC region, with one team, one platform, and total visibility.",
       cta: "Request a quote",
       cta2: "Track a shipment",
       /* The hero's second button (website v2): a person, not a lookup. */
@@ -313,15 +307,13 @@ export const en = {
       label: "File or container reference",
       placeholder: "e.g. SL7Z3K9QW2M4XBSM",
       submit: "Track",
-      busy: "Tracking…",
       hint: "Enter your file reference.",
       notFound:
         "We could not find that reference. Check it against your documents and try again.",
       empty: "Enter a reference to see its progress.",
       reference: "File reference",
-      current: "Current stage",
       notFoundHint:
-        "Tracking works on the exact reference printed on your documents — a bill of lading number will not match until the desk has opened a file.",
+        "Tracking works on the exact reference printed on your documents. A bill of lading number will not match until the desk has opened a file.",
       limited:
         "Too many tracking attempts from this connection. Wait a few minutes and try again.",
       limitedHint:
@@ -367,7 +359,7 @@ export const en = {
         },
         {
           t: "You watch it move",
-          d: "Every stage on a tracking page, and every document in your portal — no chasing by email.",
+          d: "Every stage on a tracking page, and every document in your portal. No chasing by email.",
         },
       ],
     },
@@ -377,7 +369,7 @@ export const en = {
       sub: "Published case notes from operations we have run.",
       more: "Read the story",
       empty:
-        "We publish case notes as work finishes. Nothing to show yet — ask us for references instead.",
+        "We publish case notes as work finishes. Nothing to show yet: ask us for references instead.",
       lanes: "Lanes we run",
       lanesSub:
         "Completed files over the last 24 months, counted from the operations ledger.",
@@ -410,7 +402,7 @@ export const en = {
       environment: "Environment",
       social: "Social",
       governance: "Governance",
-      figureAlt: "{{pillar}} — the commitments listed beside this drawing, drawn",
+      figureAlt: "{{pillar}}: the commitments listed beside this drawing, drawn",
     },
     quote: {
       title: "Get a quote",
@@ -422,7 +414,7 @@ export const en = {
       titleAccent: "your shipment",
       whatHappens: "What happens next",
       bandLead:
-        "Four short steps — what you need, the route, the cargo, and where to send the answer. Most take under two minutes.",
+        "Four short steps: what you need, the route, the cargo, and where to send the answer. Most take under two minutes.",
       bandCta: "Start a quote",
       /* The second door, and it is a LINK not a button — §7.6's hierarchy.
          Tracking is the service; the quote is the conversion. */
@@ -442,7 +434,7 @@ export const en = {
       incotermPick: "Choose an Incoterm",
       cargo: "Cargo description",
       cargoHint:
-        "Weight, volume, container count, commodity, hazmat — anything the desk needs to price it.",
+        "Weight, volume, container count, commodity, hazmat: anything the desk needs to price it.",
       /* ── WS2: the four-step wizard ─────────────────────────────────── */
       stepsLabel: "Quote steps",
       stepNeed: "What you need",
@@ -456,7 +448,7 @@ export const en = {
          step on a three-step one. */
       stepHint_need: "Two answers, so we know which desk this belongs to.",
       stepHint_route: "Where it starts and where it has to end up.",
-      stepHint_details: "Everything here is optional — each answer makes the price closer to final.",
+      stepHint_details: "Everything here is optional. Each answer makes the price closer to final.",
       stepHint_contact: "Where to send the answer.",
       next: "Continue",
       mode: "How is it moving?",
@@ -494,7 +486,7 @@ export const en = {
       destinationAirport: "Airport of arrival",
       originPlace: "Place of collection",
       destinationPlace: "Place of delivery",
-      placeHint: "Start typing and pick from the list, or just type it — both work.",
+      placeHint: "Start typing and pick from the list, or just type it. Both work.",
       placeSuggestions: "Place suggestions",
       incotermHint: "The delivery term agreed with your supplier. Ask them if you are not sure.",
       warehouseLocation: "Where do you need the storage?",
@@ -513,7 +505,7 @@ export const en = {
       attachment: "Attach a document (optional)",
       attachmentHint: "A packing list, a proforma invoice or a photo. PDF, PNG or JPEG, up to 8 MB.",
       fileType: "That file type is not accepted. Send a PDF, a PNG or a JPEG.",
-      fileTooLarge: "That file is {{size}} — the limit is {{limit}}.",
+      fileTooLarge: "That file is {{size}}. The limit is {{limit}}.",
       fileUnreadable: "That file could not be read. Try another copy of it.",
       fileRemove: "Remove the attachment",
       notes: "Anything else we should know?",
@@ -528,7 +520,7 @@ export const en = {
       errEmail: "Enter an email address we can reply to.",
       submit: "Request quote",
       sending: "Sending…",
-      sent: "Thank you — we've received your request and will reply shortly.",
+      sent: "Thank you. We've received your request and will reply shortly.",
       reference: "Your quote reference is",
       err: "Something went wrong. Please try again.",
       limited:
@@ -538,7 +530,7 @@ export const en = {
       steps: [
         {
           t: "You get a reference",
-          d: "Straight away, on the screen — quote it on the phone or in an email and anyone here can find your request.",
+          d: "Straight away, on the screen. Quote it on the phone or in an email and anyone here can find your request.",
         },
         {
           t: "The desk sees it",
@@ -596,7 +588,7 @@ export const en = {
     },
     contact: {
       title: "Talk to someone",
-      sub: "Questions, partnership, or a shipment that is going wrong — this reaches the desk that handles it.",
+      sub: "Questions, partnership, or a shipment that is going wrong: this reaches the desk that handles it.",
       /* The standalone /contact page: an eyebrow pill, and a heading whose
          second half carries the accent colour (UI_UPGRADE_PLAN §4 pattern 2). */
       kicker: "Contact desk",
@@ -608,20 +600,12 @@ export const en = {
       otherTitle: "Faster than a message",
       otherTrack:
         "A reference is enough. The same milestones the desk would read back to you, without waiting for a reply.",
-      /* §8.5's coverage figure. "Where are you" is the second question a
-         contact page is asked, and this one could not answer it. */
-      coverageKicker: "Presence",
-      coverageTitle: "Where we are, and where we deliver",
-      coverageAlt:
-        "A diagram linking each office to the places it covers. The same offices and places are listed as text below.",
       offices: "Offices",
       /* The contact page's offices band (website v2): each published company
          with its address, phone and email. */
       officesTitle: "Our offices",
       phone: "Phone",
       email: "Email",
-      covers: "Delivers to",
-      coverageNone: "Coverage areas are not published for these offices yet.",
       otherPortal:
         "Already a client. Your files, documents and invoices, with nothing to look up.",
       otherQuote:
@@ -677,14 +661,12 @@ export const en = {
          check. */
       verify: "Authenticate our documents",
       privacy: "Privacy",
-      terms: "Terms of service",
       /* §9.5. `social` names the nav landmark; `socialOn` is the accessible
          name of one link, because a row of seven links all called "Social" is
          a row a screen-reader user cannot navigate. */
       social: "Social",
       socialOn: "{{platform}}, in a new tab",
       credentials: "Accredited:",
-      legalEntity: "Legal entity:",
       partners: "For partners",
       trust: "Trust and compliance",
       impressum: "Impressum",
@@ -748,7 +730,7 @@ export const en = {
     },
     crash: {
       title: "This page stopped working",
-      hint: "Nothing you sent us is lost — a request that had already gone through is on its way to the desk. Reloading usually fixes it. If it does not, the homepage gets you to the same forms.",
+      hint: "Nothing you sent us is lost: a request that had already gone through is on its way to the desk. Reloading usually fixes it. If it does not, the homepage gets you to the same forms.",
       reload: "Reload the page",
       home: "Back to the homepage",
     },
@@ -935,16 +917,13 @@ export const fr = {
     chrome: {
       skip: "Aller au contenu",
       language: "Langue",
-      theme: "Thème",
       themeLight: "Thème clair",
       themeDark: "Thème sombre",
       menu: "Menu",
       closeMenu: "Fermer le menu",
-      login: "Connexion",
       portalEntry: "Portail client",
       toEnglish: "Read this page in English",
       toFrench: "Lire cette page en français",
-      home: "Accueil",
     },
     nav: {
       about: "À propos",
@@ -964,7 +943,6 @@ export const fr = {
      *  qui est ici est du mobilier, jamais un fait sur le client. */
     about: {
       title: "À propos",
-      kicker: "Qui nous sommes",
       titleMain: "Les femmes et les hommes",
       titleAccent: "derrière le fret",
       sub: "Un groupe logistique, ses sociétés, et celles et ceux qui les dirigent.",
@@ -975,7 +953,6 @@ export const fr = {
       storyTitle: "Notre raison d’être",
       mission: "Notre mission",
       vision: "Notre cap",
-      principles: "Nos principes",
 
       messageKicker: "Le mot du dirigeant",
       messageTitle: "Message du directeur général",
@@ -996,7 +973,7 @@ export const fr = {
       networkLead:
         "Chacune est une société immatriculée, avec ses licences, ses équipes et son terrain. Lorsque deux d’entre elles couvrent le même pays, l’anneau les relie.",
       networkLabel:
-        "Nos sociétés en réseau — utilisez les flèches pour passer de l’une à l’autre",
+        "Nos sociétés en réseau. Utilisez les flèches pour passer de l’une à l’autre",
       networkPlaces: "Couverture : {{count}}",
       entityFocus: "Ce qu’elle traite",
       entityCoverage: "Où elle opère",
@@ -1045,7 +1022,6 @@ export const fr = {
       noneForTag: "Rien sous ce thème pour l’instant",
       noneForTagHint: "D’autres thèmes contiennent des articles. Retirez le filtre pour les voir.",
       showAll: "Afficher tous les articles",
-      by: "Par",
       backToIndex: "Tous les articles",
       gone: "Cet article n’est pas ici",
       goneHint: "Le lien est peut-être ancien ou mal recopié. Tout ce qui est publié figure sur l’index.",
@@ -1069,7 +1045,7 @@ export const fr = {
       title: "Le fret qui fait avancer votre entreprise",
       titleMain: "Le fret qui fait avancer",
       titleAccent: "votre entreprise",
-      sub: "Logistique maritime, aérienne et terrestre dans la région OHADA/CEMAC — une équipe, une plateforme, une visibilité totale.",
+      sub: "Logistique maritime, aérienne et terrestre dans la région OHADA/CEMAC : une équipe, une plateforme, une visibilité totale.",
       cta: "Demander un devis",
       cta2: "Suivre un envoi",
       contact: "Nous contacter",
@@ -1081,15 +1057,13 @@ export const fr = {
       label: "Référence de dossier ou de conteneur",
       placeholder: "ex. SL7Z3K9QW2M4XBSM",
       submit: "Suivre",
-      busy: "Recherche…",
       hint: "Saisissez votre référence de dossier.",
       notFound:
         "Nous n’avons pas trouvé cette référence. Vérifiez-la sur vos documents et réessayez.",
       empty: "Saisissez une référence pour voir son avancement.",
       reference: "Référence du dossier",
-      current: "Étape en cours",
       notFoundHint:
-        "Le suivi fonctionne sur la référence exacte imprimée sur vos documents — un numéro de connaissement ne correspondra pas tant que le bureau n’a pas ouvert de dossier.",
+        "Le suivi fonctionne sur la référence exacte imprimée sur vos documents. Un numéro de connaissement ne correspondra pas tant que le bureau n’a pas ouvert de dossier.",
       limited:
         "Trop de tentatives de suivi depuis cette connexion. Attendez quelques minutes et réessayez.",
       limitedHint:
@@ -1135,7 +1109,7 @@ export const fr = {
         },
         {
           t: "Vous suivez l’avancement",
-          d: "Chaque étape sur une page de suivi, et chaque document dans votre portail — sans relance par courriel.",
+          d: "Chaque étape sur une page de suivi, et chaque document dans votre portail, sans relance par courriel.",
         },
       ],
     },
@@ -1145,7 +1119,7 @@ export const fr = {
       sub: "Notes de cas publiées sur des opérations que nous avons menées.",
       more: "Lire le cas",
       empty:
-        "Nous publions ces notes au fil des opérations terminées. Rien à montrer pour l’instant — demandez-nous des références.",
+        "Nous publions ces notes au fil des opérations terminées. Rien à montrer pour l’instant : demandez-nous des références.",
       lanes: "Axes que nous opérons",
       lanesSub:
         "Dossiers terminés sur les 24 derniers mois, comptés depuis le registre des opérations.",
@@ -1167,7 +1141,7 @@ export const fr = {
       environment: "Environnement",
       social: "Social",
       governance: "Gouvernance",
-      figureAlt: "{{pillar}} — les engagements listés à côté de ce dessin, dessinés",
+      figureAlt: "{{pillar}} : les engagements listés à côté de ce dessin, dessinés",
     },
     quote: {
       title: "Demander un devis",
@@ -1177,7 +1151,7 @@ export const fr = {
       titleAccent: "votre expédition",
       whatHappens: "La suite",
       bandLead:
-        "Quatre étapes courtes — votre besoin, le trajet, la marchandise, et où envoyer la réponse. Comptez moins de deux minutes.",
+        "Quatre étapes courtes : votre besoin, le trajet, la marchandise, et où envoyer la réponse. Comptez moins de deux minutes.",
       bandCta: "Demander un devis",
       bandTrack: "Suivre un envoi",
       name: "Votre nom",
@@ -1195,7 +1169,7 @@ export const fr = {
       incotermPick: "Choisir un incoterm",
       cargo: "Description de la cargaison",
       cargoHint:
-        "Poids, volume, nombre de conteneurs, marchandise, matières dangereuses — tout ce dont le bureau a besoin pour chiffrer.",
+        "Poids, volume, nombre de conteneurs, marchandise, matières dangereuses : tout ce dont le bureau a besoin pour chiffrer.",
       stepsLabel: "Étapes du devis",
       stepNeed: "Votre besoin",
       stepRoute: "Trajet",
@@ -1204,7 +1178,7 @@ export const fr = {
       stepContact: "Vos coordonnées",
       stepHint_need: "Deux réponses, pour savoir à quel bureau cela revient.",
       stepHint_route: "Où cela commence et où cela doit arriver.",
-      stepHint_details: "Tout est facultatif ici — chaque réponse rapproche le prix du prix final.",
+      stepHint_details: "Tout est facultatif ici. Chaque réponse rapproche le prix du prix final.",
       stepHint_contact: "Où envoyer la réponse.",
       next: "Continuer",
       mode: "Comment la marchandise voyage-t-elle ?",
@@ -1230,7 +1204,7 @@ export const fr = {
       destinationAirport: "Aéroport d’arrivée",
       originPlace: "Lieu d’enlèvement",
       destinationPlace: "Lieu de livraison",
-      placeHint: "Commencez à saisir et choisissez dans la liste, ou saisissez librement — les deux fonctionnent.",
+      placeHint: "Commencez à saisir et choisissez dans la liste, ou saisissez librement. Les deux fonctionnent.",
       placeSuggestions: "Suggestions de lieux",
       incotermHint: "L’incoterm convenu avec votre fournisseur. Demandez-lui en cas de doute.",
       warehouseLocation: "Où avez-vous besoin du stockage ?",
@@ -1249,7 +1223,7 @@ export const fr = {
       attachment: "Joindre un document (facultatif)",
       attachmentHint: "Une liste de colisage, une facture proforma ou une photo. PDF, PNG ou JPEG, jusqu’à 8 Mo.",
       fileType: "Ce type de fichier n’est pas accepté. Envoyez un PDF, un PNG ou un JPEG.",
-      fileTooLarge: "Ce fichier fait {{size}} — la limite est de {{limit}}.",
+      fileTooLarge: "Ce fichier fait {{size}}. La limite est de {{limit}}.",
       fileUnreadable: "Ce fichier n’a pas pu être lu. Essayez une autre copie.",
       fileRemove: "Retirer la pièce jointe",
       notes: "Autre chose à nous signaler ?",
@@ -1264,7 +1238,7 @@ export const fr = {
       errEmail: "Saisissez une adresse courriel à laquelle répondre.",
       submit: "Demander un devis",
       sending: "Envoi…",
-      sent: "Merci — nous avons reçu votre demande et vous répondrons rapidement.",
+      sent: "Merci. Nous avons reçu votre demande et vous répondrons rapidement.",
       reference: "Votre référence de devis est",
       err: "Une erreur est survenue. Veuillez réessayer.",
       limited:
@@ -1274,7 +1248,7 @@ export const fr = {
       steps: [
         {
           t: "Vous recevez une référence",
-          d: "Immédiatement, à l’écran — citez-la au téléphone ou dans un courriel et n’importe qui ici retrouve votre demande.",
+          d: "Immédiatement, à l’écran. Citez-la au téléphone ou dans un courriel et n’importe qui ici retrouve votre demande.",
         },
         {
           t: "Le bureau la voit",
@@ -1338,17 +1312,10 @@ export const fr = {
       otherTitle: "Plus rapide qu’un message",
       otherTrack:
         "Une référence suffit. Les mêmes jalons que le bureau vous lirait, sans attendre de réponse.",
-      coverageKicker: "Présence",
-      coverageTitle: "Où nous sommes, et où nous livrons",
-      coverageAlt:
-        "Un schéma reliant chaque bureau aux zones qu’il dessert. Les mêmes bureaux et zones sont listés en texte ci-dessous.",
       offices: "Bureaux",
       officesTitle: "Nos bureaux",
       phone: "Téléphone",
       email: "E-mail",
-      covers: "Dessert",
-      coverageNone:
-        "Les zones desservies ne sont pas encore publiées pour ces bureaux.",
       otherPortal:
         "Déjà client. Vos dossiers, documents et factures, sans rien à rechercher.",
       otherQuote:
@@ -1400,11 +1367,9 @@ export const fr = {
       quote: "Demander un devis",
       verify: "Authentifier nos documents",
       privacy: "Confidentialité",
-      terms: "Conditions d’utilisation",
       social: "Réseaux sociaux",
       socialOn: "{{platform}}, dans un nouvel onglet",
       credentials: "Agréments :",
-      legalEntity: "Entité juridique :",
       partners: "Partenaires",
       trust: "Confiance et conformité",
       impressum: "Impressum",
@@ -1463,7 +1428,7 @@ export const fr = {
     },
     crash: {
       title: "Cette page s’est arrêtée",
-      hint: "Rien de ce que vous nous avez envoyé n’est perdu — une demande déjà partie est en route vers le bureau. Recharger règle le problème la plupart du temps. Sinon, la page d’accueil mène aux mêmes formulaires.",
+      hint: "Rien de ce que vous nous avez envoyé n’est perdu : une demande déjà partie est en route vers le bureau. Recharger règle le problème la plupart du temps. Sinon, la page d’accueil mène aux mêmes formulaires.",
       reload: "Recharger la page",
       home: "Retour à l’accueil",
     },

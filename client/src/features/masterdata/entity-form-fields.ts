@@ -57,7 +57,6 @@ export const EMPTY_VALUES: EntityFormValues = {
   default_language: "",
   fiscal_year_start_month: "",
   accounting_framework: "",
-  numbering_reset: "",
   default_currency: "",
   default_tax_jurisdiction_id: "",
   payroll_country: "",
@@ -127,8 +126,6 @@ export function entityFormBody(v: EntityFormValues): Record<string, unknown> {
         : Number(v.fiscal_year_start_month),
     accounting_framework: (v.accounting_framework ||
       null) as api.AccountingFramework | null,
-    numbering_reset: (v.numbering_reset || null) as
-      "NEVER" | "ANNUAL" | "MONTHLY" | null,
 
     default_currency: text(v.default_currency),
     default_tax_jurisdiction_id: v.default_tax_jurisdiction_id || null,

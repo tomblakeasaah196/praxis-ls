@@ -1,29 +1,22 @@
 /**
- * The tenant's public website — pages, blocks, and the two stat blocks the
- * marketing site actually renders. `GET/POST/PATCH/DELETE /site/*`, gated
- * server-side by MOD-29 view/edit (site_content.routes.js).
+ * The tenant's public website: pages, blocks and the site wording.
+ * `GET/POST/PATCH /site/*`, gated server-side by the website module
+ * (site_content.routes.js) and always the one LIVE website (D9).
  *
- * ── WHY ONLY TWO BLOCK TYPES HAVE A FORM ───────────────────────────────────
+ * ── FIXED PAGES, NOT A PAGE BUILDER (D8) ──────────────────────────────────
  *
- * The block library has fifteen. `public-web` renders two of them — the proof
- * strip under the hero reads the home page's `stat_counters` and `stat_chips`
- * and nothing else. An editor offering the other thirteen would let a tenant
- * spend an afternoon authoring a `leader_message` that no page displays, which
- * is a worse experience than an editor that is visibly narrow: the first reads
- * as broken, the second as unfinished.
- *
- * So `EDITABLE_BLOCK_TYPES` is the list this screen writes, and it grows when
- * `public-web` learns to draw another one — in the same commit, or it is the
- * same bug again.
+ * The public site reads blocks from four page keys and SEO meta from twelve,
+ * so the editor is one fixed card per page (`website-registry.ts`). It never
+ * creates a page under a key of its own, never deletes one, and writes only
+ * the block types those pages draw (`CardBlockType`). A row is created under
+ * its fixed key on the first save.
  *
  * ── WHY `content` IS TYPED HERE AND VALIDATED THERE ───────────────────────
  *
  * The server holds the only definition of a block's shape
  * (`site_content.schema.js`, a Zod schema per type) and answers 422 with field
- * errors. These types are the client's reading of that contract for the two it
- * edits — convenience, never authority. `errMsg` turns the 422 into the field
- * list, so a shape this file gets wrong surfaces as a message rather than as a
- * silent write.
+ * errors. These types are the client's reading of that contract for the types
+ * it edits, never authority. `errMsg` turns the 422 into the field list.
  */
 import * as React from "react";
 import { tenant } from "./api-client";
@@ -76,35 +69,14 @@ export type CtaBandContent = {
   cta?: BlockLink;
 };
 
-export type EditableBlockType =
+/** The block types the page cards write: each one a band some page draws.
+ *  `card_grid` is read on Partners and edited there when a page has one. */
+export type CardBlockType =
   | "hero"
   | "stat_counters"
   | "feature_list"
-  | "stat_chips"
+  | "card_grid"
   | "cta_band";
-
-/**
- * The five the public site draws — and the list that must grow in the SAME
- * commit as the renderer.
- *
- * It held two for as long as `public-web` drew two. When the marketing page
- * learned to prefer a tenant's `hero`, `feature_list` and `cta_band` over its
- * own dictionary copy, those three became content a tenant could see on their
- * site and not edit here — which is the worse half of the original defect,
- * because a block that renders and cannot be changed reads as broken rather
- * than as unbuilt. Hence this list, in that commit's follow-up.
- *
- * The order is RENDER order on the home page, not alphabetical: this is what
- * the "add a block" menu offers, and offering them in the order they appear is
- * the difference between a menu and a list of type names.
- */
-export const EDITABLE_BLOCK_TYPES: EditableBlockType[] = [
-  "hero",
-  "stat_counters",
-  "feature_list",
-  "cta_band",
-  "stat_chips",
-];
 
 export type SiteBlock = {
   block_id: string;
@@ -150,11 +122,8 @@ export type SiteMeta = {
 export type PagePatch = Partial<
   Pick<
     SitePage,
-    | "key"
     | "title_fr"
     | "title_en"
-    | "slug_fr"
-    | "slug_en"
     | "meta_title_fr"
     | "meta_title_en"
     | "meta_description_fr"
@@ -210,10 +179,8 @@ export type CopyOverrideItem = {
   hidden?: true;
 };
 
-/** The block type that carries them. Not in `EDITABLE_BLOCK_TYPES`: the page
- *  editor must not offer "Add a copy override block" beside Hero and Figures —
- *  it is not a band on a page, it is the whole site's wording, and it has a
- *  screen of its own. */
+/** The block type that carries them. Not a band on a page: it is the whole
+ *  site's wording, and it has a screen of its own. */
 export const COPY_BLOCK_TYPE = "copy_overrides";
 
 /**
@@ -226,9 +193,9 @@ export const COPY_BLOCK_TYPE = "copy_overrides";
  * mean a tenant's entire site wording going dark the day they unpublish their
  * homepage to redo it. A row of its own keeps one publish switch for one thing.
  *
- * It is deliberately absent from the Pages list (`website-pages.tsx` filters
- * it) because it is not a page a visitor can reach: it has no URL, no nav
- * position and no blocks but this one. The Copy tab is its editor.
+ * It is not on the Pages list because it is not a page a visitor can reach.
+ * The Wording screen is its editor; a page card writes its own search title
+ * and sentence into it too (`website-copy-store.ts`).
  */
 export const COPY_PAGE_KEY = "site-copy";
 
@@ -254,6 +221,7 @@ export const listSitePages = () => tenant<SitePage[]>("/site/pages");
 export const fetchSitePage = (pageId: string) =>
   tenant<PageTab>(`/site/pages/${encodeURIComponent(pageId)}`);
 
+/** Only ever called with a fixed key: a page card's own, or the wording row. */
 export const createSitePage = (body: PagePatch & { key: string }) =>
   tenant<SitePage>("/site/pages", { method: "POST", body });
 
@@ -271,16 +239,12 @@ export const publishSitePage = (pageId: string, published: boolean) =>
     body: { published },
   });
 
-export const deleteSitePage = (pageId: string) =>
-  tenant(`/site/pages/${encodeURIComponent(pageId)}`, { method: "DELETE" });
-
 export const createSiteBlock = (
   pageId: string,
   body: {
-    // `COPY_BLOCK_TYPE` as well as the band types: the copy screen creates its
-    // block through the same endpoint, and widening the parameter here is
-    // honest about that rather than casting at the one call site.
-    type: EditableBlockType | typeof COPY_BLOCK_TYPE;
+    // `COPY_BLOCK_TYPE` as well as the band types: the wording is created
+    // through the same endpoint.
+    type: CardBlockType | typeof COPY_BLOCK_TYPE;
     content?: unknown;
     sort_order?: number;
   },
@@ -301,15 +265,9 @@ export const updateSiteBlock = (
     body,
   });
 
+/** Used when a band is cleared: the page then shows the standard wording. */
 export const deleteSiteBlock = (blockId: string) =>
   tenant(`/site/blocks/${encodeURIComponent(blockId)}`, { method: "DELETE" });
-
-/** Whole-page order in one statement, so two blocks can never claim one slot. */
-export const reorderSiteBlocks = (pageId: string, blockIds: string[]) =>
-  tenant<SiteBlock[]>(
-    `/site/pages/${encodeURIComponent(pageId)}/blocks/reorder`,
-    { method: "POST", body: { block_ids: blockIds } },
-  );
 
 /* ── the one thing the Settings hub needs ─────────────────────────────────── */
 
@@ -330,7 +288,7 @@ let metaPromise: Promise<SiteMeta | null> | null = null;
 export function loadSiteMeta(): Promise<SiteMeta | null> {
   if (!metaPromise) {
     metaPromise = fetchSiteMeta().catch(() => {
-      // A 403 here is the ordinary answer for anyone without MOD-29, and a
+      // A 403 here is the ordinary answer for anyone without MOD-80, and a
       // network failure must not take the Settings grid down with it. Drop the
       // cache so a later mount can ask again.
       metaPromise = null;
