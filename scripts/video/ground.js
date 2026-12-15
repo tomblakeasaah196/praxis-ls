@@ -1861,4 +1861,43 @@ async function praxisAnswers(title, { body, status } = {}) {
   return ticket.ticket_id;
 }
 
-module.exports = { SLUG, ORIGIN, PASSWORD, guard, tenantClient, applyBranding, switchOnAssistant, ensureEntity, ensureCast, ensureSandboxData, ensureMasterDataParties, resetMasterDataTakes, MASTER_DATA_TAKE_CLIENTS, newCompanyGrantStatement, ensureWorkspaceData, ensureCommsData, resetCommsTakes, steady, ensureSupportData, praxisAnswers, SUPPORT_TICKETS, ensureMyHrData, ensureMyPapers, resetMyHrTakes, forgetLeaveRequests, MY_HR_LEAVE_REASONS, lateDay, spokenDay, WORKSPACE_DAY, shiftDay, byDay, monthBefore, invite, ready, resetSecurity, setQuickPin, enableAuthenticator, codeFor, freshCode };
+
+/**
+ * What Control's pictures read that no seed makes (Control audit G-01, 15/12/2026):
+ *   TEST  one invited auditor whose access ends in 90 days: Portal Access was empty in both
+ *         environments. No client login: the client portal is off on a new company (audit P-04), and
+ *         the page says so rather than listing logins nobody can use.
+ *   LIVE  one open access review, so Audit Log · Access Reviews is not empty. Reviews are kept with the
+ *         people they review, in LIVE.
+ * Invented people only, on example addresses. Idempotent: a second run adds nothing.
+ */
+async function ensureControlData(log = console.warn) {
+  const t = await tenantClient(SLUG, "sandbox");
+  try {
+    const auditor = "c.nana@cabinet-audit.example";
+    if (!(await t.query("SELECT 1 FROM portal_access WHERE subject_email = $1 AND is_active", [auditor])).rows[0]) {
+      await t.query(
+        `INSERT INTO portal_access (portal, subject_email, starts_at, expires_at)
+         VALUES ('AUDITOR', $1, now() - interval '3 days', (now() + interval '90 days')::date)`,
+        [auditor],
+      );
+      log("control: an invited auditor, access ending in 90 days");
+    }
+  } finally {
+    await t.end();
+  }
+
+  const l = await tenantClient(SLUG, "live");
+  try {
+    if (!(await l.query("SELECT 1 FROM access_review WHERE completed_at IS NULL")).rows[0]) {
+      const ceo = (await l.query("SELECT user_id FROM app_user WHERE lower(email::text) = $1", [require("./cast").emailOf("patrick")])).rows[0];
+      const reviews = require("../../src/modules/security/audit_ledger/audit_ledger.service");
+      await reviews.createReview(l, { name: "Year-End Access Review 2026", actor: { user_id: ceo ? ceo.user_id : null } });
+      log("control: an open access review in LIVE");
+    }
+  } finally {
+    await l.end();
+  }
+}
+
+module.exports = { SLUG, ORIGIN, PASSWORD, guard, tenantClient, applyBranding, switchOnAssistant, ensureEntity, ensureCast, ensureSandboxData, ensureMasterDataParties, resetMasterDataTakes, MASTER_DATA_TAKE_CLIENTS, newCompanyGrantStatement, ensureWorkspaceData, ensureCommsData, resetCommsTakes, steady, ensureSupportData, praxisAnswers, SUPPORT_TICKETS, ensureMyHrData, ensureMyPapers, resetMyHrTakes, forgetLeaveRequests, MY_HR_LEAVE_REASONS, lateDay, spokenDay, WORKSPACE_DAY, shiftDay, byDay, monthBefore, invite, ready, resetSecurity, setQuickPin, enableAuthenticator, codeFor, freshCode, ensureControlData };

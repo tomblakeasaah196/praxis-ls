@@ -1,6 +1,6 @@
 # Control audit, 15/12/2026
 
-The audit behind the Help Center chapter for **Control** (Configure workflow, `/control`), which merged Vault & Compliance, Governance & Security and AI Control on 10/12/2026 (`doc/HELP_CENTER.md` §13). Nine tabs: Overview, Approvals, Approval Chains, Compliance Flags, Users, Roles, Portal Access, Audit Log and AI Control. 35 findings (5 high, 16 medium, 12 low, 2 for information).
+The audit behind the Help Center chapter for **Control** (Configure workflow, `/control`), which merged Vault & Compliance, Governance & Security and AI Control on 10/12/2026 (`doc/HELP_CENTER.md` §13). Nine tabs: Overview, Approvals, Approval Chains, Compliance Flags, Users, Roles, Portal Access, Audit Log and AI Control. 36 findings (5 high, 17 medium, 12 low, 2 for information).
 
 The tracker is `doc/CONTROL_AUDIT_TRACKER_2026-12-15.xlsx`. This file is its source and the record of the decisions. The findings were met as a user would meet the tabs, with most weight on five questions the owner named: who can grant what, and whether a role can raise its own access; whether every approval chain reaches its approver; inviting, suspending and removing a user; portal access for client contacts and auditors; and whether the audit log records what it claims to.
 
@@ -117,12 +117,13 @@ Owner: **THIS CHAT** (fixed here, with a test), **HR CHAT** (belongs to another 
 | P-01 | MED | Add Client Login needs MOD-29 create, which only Operations holds, and Operations cannot open Portal Access (MOD-67). On a new company only the CEO can add, resend or remove a client login on this page; the Super Admin sees client logins with no action. | `portal-access.tsx:156,250; seeds 9021` | Owner decision: give Portal Access's Add Client Login to MOD-67 edit, or keep it with the account managers on the client. | Seen | D8 | THIS CHAT |
 | P-02 | LOW | Portal Access has no Hub › Control trail, unlike its eight neighbours. | `client/src/features/portal/portal-access.tsx` | Add the HubCrumb. | Seen |  | THIS CHAT |
 | P-03 | LOW | Client names come from the first 50 clients; a login for client 51 reads "Client". | `portal-access.tsx useList("/clients")` | Ask for the names of the clients on the page. | Code |  | THIS CHAT |
+| P-04 | MED | The client portal is a feature, off on a new company (platform seed 9110), and Portal Access does not know it: Add Client Login is offered, the dialog then answers "This is switched off for your company." Client logins are listed with buttons that fail the same way. Found while grounding the pictures. | `portal-access.tsx; portal_auth.routes.js PORTAL_CLIENT; seeds 9110` | Ask which portals are on; offer client logins only then, and say on the page that the client portal is off and who switches it on. | Seen |  | THIS CHAT |
 
 ### Audit Log
 
 | # | Sev | Finding | Where | Fix | Evidence | Decision | Owner |
 |---|---|---|---|---|---|---|---|
-| L-01 | MED | In TEST the Log reads the TEST trail only, so user, role, access and portal changes (which are always LIVE) never appear there, with nothing to say so. | `audit_ledger.controller.js list (req.tenantDb)` | Say on the TEST Log that people and access are in LIVE, or read them from LIVE. | Seen |  | THIS CHAT |
+| L-01 | MED | In TEST the Log reads the TEST trail only, so user, role and access changes (which are always LIVE) never appear there, with nothing to say so. Portal grants are kept per environment and do appear. | `audit_ledger.controller.js list (req.tenantDb)` | Say on the TEST Log that people and access are in LIVE, or read them from LIVE. | Seen |  | THIS CHAT |
 | L-02 | LOW | Security Events show raw values (priority codes, MOD-67, entity refs); Restore Queue shows the raw record ref; "New review", "Request restore", "Restore requested", "Soft-deleted", "Ledger is empty" are sentence case on chrome; the Restore tab prints a paragraph on maker-checker. | `client/src/features/governance/audit.tsx` | Labels, Title Case, the paragraph behind the ⓘ. | Code |  | THIS CHAT |
 
 ### Compliance Flags, Overview, AI Control

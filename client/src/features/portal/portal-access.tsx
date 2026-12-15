@@ -42,7 +42,7 @@ import { Table, THead, TBody, TR, TH, TD } from "@/components/ui/table";
 import { RowActions } from "@/components/ui/row-actions";
 import { ResponsiveList, RecordCard } from "@/components/ui/responsive-list";
 import { AccessLink } from "@/components/ui/access-link";
-import { errMsg, useList, useRefresh, type Row } from "@/lib/use-resource";
+import { errMsg, useList, useRefresh, useResource, type Row } from "@/lib/use-resource";
 import { cell, dateFmt, todayISO } from "@/lib/format";
 import { useCan } from "@/lib/route-access";
 import { InviteSheet, peoplePath, type People } from "./client-portal-people";
@@ -89,6 +89,11 @@ export function PortalAccessPage() {
   // Logins are identity data (portal_user) and grants are business data
   // (portal_access), so they are matched here by email rather than joined.
   const { rows: portalUsers } = useList("/portal/users");
+  // The client portal is a feature, off on a new company (Control audit P-04):
+  // client logins are offered only once it is on. Unknown counts as on, so a
+  // slow answer never hides a button that then reappears.
+  const portals = useResource(() => tenant<{ client: boolean }>("/portals/access/portals"), []);
+  const clientOn = portals.data ? portals.data.client : true;
   const [view, setView] = React.useState<View>("ALL");
   const [q, setQ] = React.useState("");
   const [addingAuditor, setAddingAuditor] = React.useState(false);
@@ -150,7 +155,8 @@ export function PortalAccessPage() {
 
   /** May this reader resend or remove this login? Asked of the grant its route carries. */
   // D8 (15/12/2026): whoever may edit Portal Access manages client logins here too.
-  const mayManage = (l: Login) => (l.portal === "CLIENT" ? can("edit", "MOD-29") || can("edit") : can("edit"));
+  const mayManage = (l: Login) =>
+    l.portal === "CLIENT" ? clientOn && (can("edit", "MOD-29") || can("edit")) : can("edit");
 
   async function resend(l: Login) {
     setBusy(l.id);
@@ -245,7 +251,7 @@ export function PortalAccessPage() {
         )}
         action={
           <div className="flex flex-wrap items-center gap-2">
-            {(can("create", "MOD-29") || can("edit")) && (
+            {clientOn && (can("create", "MOD-29") || can("edit")) && (
               <Button variant="outline" onClick={() => setAddingClient(true)}>
                 {tr("Add Client Login")}
               </Button>
@@ -255,6 +261,12 @@ export function PortalAccessPage() {
         }
       />
       <HubTabs />
+
+      {!clientOn && (
+        <Callout tone="info" title={tr("The client portal is off.")}>
+          {tr("Your company's client portal is not switched on, so client contacts cannot sign in. Ask Praxis to switch it on. Auditors are not affected.")}
+        </Callout>
+      )}
 
       <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <Segmented<View>

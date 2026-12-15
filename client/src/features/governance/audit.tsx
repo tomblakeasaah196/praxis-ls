@@ -670,12 +670,12 @@ export function AuditPage() {
 
       {tab === "ledger" && (
         <>
-          {/* Control audit L-01: TEST keeps its own trail, and people, roles,
-              access and portal logins are only ever changed in LIVE. */}
+          {/* Control audit L-01: TEST keeps its own trail, and people, roles
+              and access are only ever changed in LIVE. */}
           {tokenStore.getEnv() === "sandbox" && (
             <div className="mb-3">
               <Callout tone="info" title={tr("This is the TEST log.")}>
-                {tr("Users, roles, access and portal logins are always changed in LIVE, so their changes are in the LIVE log.")}
+                {tr("Users, roles and access are always changed in LIVE, so their changes are in the LIVE log.")}
               </Callout>
             </div>
           )}

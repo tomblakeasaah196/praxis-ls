@@ -31,7 +31,7 @@ const GRANTS = [
   },
 ];
 
-function open(actions: Record<string, string[]>) {
+function open(actions: Record<string, string[]>, clientPortal = true) {
   return renderScreen(
     <ShellContext.Provider
       value={{
@@ -46,7 +46,14 @@ function open(actions: Record<string, string[]>) {
     >
       <PortalAccessPage />
     </ShellContext.Provider>,
-    { path: "/control/portal-access", routes: { "/portals/access": GRANTS, "/portal/users": [] } },
+    {
+      path: "/control/portal-access",
+      routes: {
+        "/portals/access/portals": { client: clientPortal, auditor: true },
+        "/portals/access": GRANTS,
+        "/portal/users": [],
+      },
+    },
   );
 }
 
@@ -78,5 +85,13 @@ describe("Portal Access", () => {
     open({ "MOD-67": ["view"] });
     await screen.findAllByText("Fifty-First Freight");
     expect(screen.getAllByRole("link", { name: /Control/ }).length).toBeGreaterThan(0);
+  });
+
+  // P-04: the client portal is off on a new company, and the client routes refuse.
+  it("offers no client login when the client portal is off, and says why (P-04)", async () => {
+    open({ "MOD-67": ["view", "edit"] }, false);
+    expect(await screen.findByText("The client portal is off.")).toBeInTheDocument();
+    expect(has("Add Client Login")).toBe(false);
+    expect(has("Add Auditor")).toBe(true);
   });
 });
