@@ -219,10 +219,33 @@ const importCommit = importUpload.extend({
     .optional(),
 });
 
+/* ── Employee papers (15280) ───────────────────────────────────────────── */
+const PAPER_SCOPES = ["ALL", "DRIVERS", "FOREIGN"];
+const isoDay = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Use a date");
+const papersSettings = z.object({
+  items: z.array(z.object({
+    document_type_id: z.string().guid(),
+    is_required: z.boolean(),
+    employee_scope: z.enum(PAPER_SCOPES),
+  }).strict()).max(200),
+}).strict();
+const papersRequest = z.object({
+  document_type_ids: z.array(z.string().guid()).min(1, "Pick at least one document").max(30),
+  note: z.string().trim().max(1000).optional().nullable(),
+  due_on: isoDay.optional().nullable(),
+}).strict();
+const papersReview = z.object({
+  decision: z.enum(["ACCEPT", "REJECT"]),
+  note: z.string().trim().max(1000).optional().nullable(),
+  document_number: z.string().trim().max(80).optional().nullable(),
+  issued_on: isoDay.optional().nullable(),
+  expires_on: isoDay.optional().nullable(),
+}).strict();
+
 const schemas = {
   create, update, setActive, setStatus, updateMine, aiUpdate, aiSetActive,
   document: documentBody, allowance: allowanceBody, allowancePatch,
-  importUpload, importCommit,
+  importUpload, importCommit, papersSettings, papersRequest, papersReview,
 };
 const mw = (k) => (req, _res, next) => {
   const p = schemas[k].safeParse(req.body);
@@ -235,7 +258,8 @@ module.exports = {
   setStatus: mw("setStatus"), updateMine: mw("updateMine"),
   document: mw("document"), allowance: mw("allowance"), allowancePatch: mw("allowancePatch"),
   importUpload: mw("importUpload"), importCommit: mw("importCommit"),
-  schemas, EMPLOYMENT_TYPES, CIVILITIES, GENDERS, MARITAL_STATUSES,
+  papersSettings: mw("papersSettings"), papersRequest: mw("papersRequest"), papersReview: mw("papersReview"),
+  schemas, PAPER_SCOPES, EMPLOYMENT_TYPES, CIVILITIES, GENDERS, MARITAL_STATUSES,
   PAYMENT_METHODS, EMPLOYEE_STATUSES, ALLOWANCE_KINDS, PERIODICITIES,
   NAME_CHANGE_STATUSES,
 };

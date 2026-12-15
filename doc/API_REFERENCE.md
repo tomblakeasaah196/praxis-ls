@@ -6,7 +6,7 @@ Closes API F-25. Derived from `doc/api-contract.json`, which `check-api-contract
 
 | | |
 |---|---|
-| Routes | 2125 |
+| Routes | 2148 |
 | Modules mounted | 141 |
 | API version | v1 |
 
@@ -43,7 +43,7 @@ What IS true and worth stating: 61 authenticated routes carry no `requirePermiss
 
 ## Routes
 
-All 2125 mounted routes, grouped by path prefix.
+All 2148 mounted routes, grouped by path prefix.
 
 ### `platform/ai-vendors`
 
@@ -590,6 +590,8 @@ All 2125 mounted routes, grouped by path prefix.
 | POST | `/api/tenant/careers/documents/:token/items/:itemId` | — |
 | POST | `/api/tenant/careers/open-application` | yes |
 | GET | `/api/tenant/careers/settings/public` | — |
+| GET | `/api/tenant/careers/staff/:token` | — |
+| POST | `/api/tenant/careers/staff/:token/items/:requestId` | — |
 
 ### `tenant/cash-requests`
 
@@ -688,6 +690,9 @@ All 2125 mounted routes, grouped by path prefix.
 | GET | `/api/tenant/clients/account-manager-candidates` | — |
 | POST | `/api/tenant/clients/convert-from-supplier/:id` | — |
 | POST | `/api/tenant/clients/dedupe-check` | — |
+| POST | `/api/tenant/clients/import/commit` | — |
+| POST | `/api/tenant/clients/import/preview` | — |
+| GET | `/api/tenant/clients/import/template` | — |
 
 ### `tenant/company-profile`
 
@@ -960,7 +965,12 @@ All 2125 mounted routes, grouped by path prefix.
 | POST | `/api/tenant/employees/:id/documents` | — |
 | DELETE | `/api/tenant/employees/:id/documents/:documentId` | — |
 | PATCH | `/api/tenant/employees/:id/documents/:documentId` | — |
+| POST | `/api/tenant/employees/:id/documents/:documentId/review` | — |
 | GET | `/api/tenant/employees/:id/managers` | — |
+| GET | `/api/tenant/employees/:id/papers` | — |
+| POST | `/api/tenant/employees/:id/papers/link` | — |
+| POST | `/api/tenant/employees/:id/papers/requests` | — |
+| POST | `/api/tenant/employees/:id/papers/requests/:requestId/cancel` | — |
 | GET | `/api/tenant/employees/:id/pay` | — |
 | GET | `/api/tenant/employees/:id/readiness` | — |
 | GET | `/api/tenant/employees/:id/references` | — |
@@ -979,6 +989,9 @@ All 2125 mounted routes, grouped by path prefix.
 | GET | `/api/tenant/employees/org-chart/pdf` | — |
 | GET | `/api/tenant/employees/org-chart/people/:employeeId` | — |
 | GET | `/api/tenant/employees/org-chart/presence` | — |
+| GET | `/api/tenant/employees/papers/counts` | — |
+| GET | `/api/tenant/employees/papers/settings` | — |
+| PUT | `/api/tenant/employees/papers/settings` | — |
 | GET | `/api/tenant/employees/readiness-requirements` | — |
 | GET | `/api/tenant/employees/roster` | — |
 
@@ -997,6 +1010,8 @@ All 2125 mounted routes, grouped by path prefix.
 | DELETE | `/api/tenant/entities/:id/addresses/:childId` | — |
 | PATCH | `/api/tenant/entities/:id/addresses/:childId` | — |
 | GET | `/api/tenant/entities/:id/cap-table` | — |
+| POST | `/api/tenant/entities/:id/change-requests/:crid/approve` | — |
+| POST | `/api/tenant/entities/:id/change-requests/:crid/reject` | — |
 | GET | `/api/tenant/entities/:id/contacts` | — |
 | POST | `/api/tenant/entities/:id/contacts` | — |
 | DELETE | `/api/tenant/entities/:id/contacts/:childId` | — |
@@ -1637,6 +1652,7 @@ All 2125 mounted routes, grouped by path prefix.
 | GET | `/api/tenant/my-signature/seals` | — |
 | POST | `/api/tenant/my-signature/seals/:entityId` | — |
 | PUT | `/api/tenant/my-signature/seals/:entityId/holders` | — |
+| POST | `/api/tenant/my-signature/seals/:entityId/preview` | — |
 
 ### `tenant/notifications`
 
@@ -1752,6 +1768,7 @@ All 2125 mounted routes, grouped by path prefix.
 | GET | `/api/tenant/payroll/:id` | — |
 | POST | `/api/tenant/payroll/:id/compute` | — |
 | POST | `/api/tenant/payroll/:id/payslips/send` | — |
+| POST | `/api/tenant/payroll/:id/post` | — |
 | POST | `/api/tenant/payroll/:id/status` | — |
 | GET | `/api/tenant/payroll/advance-requests` | — |
 | GET | `/api/tenant/payroll/advance-requests/:requestId` | — |
@@ -1780,6 +1797,7 @@ All 2125 mounted routes, grouped by path prefix.
 | GET | `/api/tenant/payroll/mine` | — |
 | POST | `/api/tenant/payroll/mine/:runItemId/acknowledge` | — |
 | GET | `/api/tenant/payroll/mine/:runItemId/pdf` | — |
+| GET | `/api/tenant/payroll/rates` | — |
 
 ### `tenant/permissions`
 
@@ -2569,6 +2587,7 @@ All 2125 mounted routes, grouped by path prefix.
 |---|---|---|
 | GET | `/api/tenant/suppliers/` | — |
 | POST | `/api/tenant/suppliers/` | — |
+| DELETE | `/api/tenant/suppliers/:id` | — |
 | GET | `/api/tenant/suppliers/:id` | — |
 | PATCH | `/api/tenant/suppliers/:id` | — |
 | GET | `/api/tenant/suppliers/:id/360` | — |
@@ -2594,6 +2613,7 @@ All 2125 mounted routes, grouped by path prefix.
 | DELETE | `/api/tenant/suppliers/:id/contacts/:childId` | — |
 | PATCH | `/api/tenant/suppliers/:id/contacts/:childId` | — |
 | POST | `/api/tenant/suppliers/:id/copy-from-origin` | — |
+| GET | `/api/tenant/suppliers/:id/discard-check` | — |
 | GET | `/api/tenant/suppliers/:id/documents` | — |
 | POST | `/api/tenant/suppliers/:id/documents` | — |
 | DELETE | `/api/tenant/suppliers/:id/documents/:childId` | — |
@@ -2609,6 +2629,9 @@ All 2125 mounted routes, grouped by path prefix.
 | POST | `/api/tenant/suppliers/:id/verify` | — |
 | POST | `/api/tenant/suppliers/convert-from-client/:id` | — |
 | POST | `/api/tenant/suppliers/dedupe-check` | — |
+| POST | `/api/tenant/suppliers/import/commit` | — |
+| POST | `/api/tenant/suppliers/import/preview` | — |
+| GET | `/api/tenant/suppliers/import/template` | — |
 
 ### `tenant/support`
 

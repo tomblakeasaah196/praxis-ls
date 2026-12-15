@@ -73,6 +73,10 @@ import {
 import { MobileMoneyFields } from "./mobile-money-fields";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { PeopleViews } from "./section-view-switch";
+import { PageSettingsButton } from "@/components/page-settings-button";
+import { EmployeePapersSettingsDialog } from "./employee-papers-settings";
+import { EmployeePapersPanel } from "./employee-papers-panel";
+import { PAPERS_STATE_LABEL, PAPERS_STATE_TONE } from "./employee-papers-model";
 
 const shell = pageShell.wide;
 /** The lifecycle (12763). PENDING is `warn` rather than `mute` on purpose: a
@@ -501,6 +505,7 @@ function DocumentsPanel({
 
   return (
     <div className="space-y-4">
+      <EmployeePapersPanel employeeId={employeeId} canEdit={can("edit")} onChanged={onChanged} />
       {error && <ErrorState message={error} />}
       <MiniTable
         empty={docs.length === 0}
@@ -523,6 +528,9 @@ function DocumentsPanel({
                   <Pill tone="ok">{tr("Scanned")}</Pill>
                 ) : (
                   <Pill tone="mute">{tr("Paper only")}</Pill>
+                )}
+                {d.source === "EMPLOYEE" && d.verification_status === "PENDING" && (
+                  <Pill tone="blue">{tr("To Check")}</Pill>
                 )}
               </span>
             </Td>
@@ -1898,6 +1906,13 @@ function EmployeeDetail({
                 ) : (
                   <Pill tone="warn">{tr("No login")}</Pill>
                 ))}
+              {/* Where the must-have papers stand (15280). Only when something
+                  needs doing: a complete file is the quiet default. */}
+              {employee.papers_state && employee.papers_state !== "COMPLETE" && (
+                <button type="button" className="rounded-full" onClick={() => setTab("Documents")}>
+                  <Pill tone={PAPERS_STATE_TONE[employee.papers_state]}>{tr(PAPERS_STATE_LABEL[employee.papers_state])}</Pill>
+                </button>
+              )}
             </div>
             <p className="mt-1 text-sm text-muted-foreground">
               {[employee.job_title, employee.department, employee.entity_name]
@@ -2042,6 +2057,8 @@ function EmployeeDetail({
             // A new ID card can close the last gap, so the meter has to move
             // with it rather than on the next full page load.
             readiness.reload();
+            // And the papers status on the header and the roster's chips.
+            onChanged();
           }}
         />
       )}
@@ -2330,7 +2347,8 @@ export function EmployeesPage() {
    * are the server's now, which is the only place that can answer for everyone.
    */
   const [q, setQ] = React.useState("");
-  const [lens, setLens] = React.useState<"ALL" | "NO_LOGIN" | "PENDING">("ALL");
+  const [lens, setLens] = React.useState<"ALL" | "NO_LOGIN" | "PENDING" | api.PapersState>("ALL");
+  const [papersSettingsOpen, setPapersSettingsOpen] = React.useState(false);
   const [page, setPage] = React.useState(0);
   const term = useDebounced(q.trim(), 300);
   // A new question starts at the first page: page 4 of another list may not exist.
@@ -2343,7 +2361,11 @@ export function EmployeesPage() {
     // roster, so it composes with the search instead of being a second list.
     has_account: lens === "NO_LOGIN" ? "false" : undefined,
     status: lens === "PENDING" ? "PENDING" : undefined,
+    papers: lens === "MISSING" || lens === "TO_CHECK" || lens === "EXPIRING" ? lens : undefined,
   });
+  // Papers chips (15280) carry their own counts and show only when non-zero:
+  // a chip that always reads 0 trains people to skip the row.
+  const papersCounts = useResource(() => api.papersCounts(), []);
   // The chip's own count, asked of the server: the page in hand cannot know it.
   const awaiting = useListPaged<api.Employee>("/employees", { page: 0, pageSize: 1, has_account: "false" });
   const [creating, setCreating] = React.useState(false);
@@ -2420,6 +2442,9 @@ export function EmployeesPage() {
           can("create") && (
             <div className="flex flex-wrap gap-2">
               {can("edit") && (
+                <PageSettingsButton label={tr("Required Documents")} onClick={() => setPapersSettingsOpen(true)} />
+              )}
+              {can("edit") && (
                 <Button variant="outline" onClick={() => navigate("/hr/employees/import")}>
                   {tr("Import")}
                 </Button>
@@ -2458,6 +2483,9 @@ export function EmployeesPage() {
                   ["ALL", "All"],
                   ["NO_LOGIN", `Awaiting a login (${awaiting.total})`],
                   ["PENDING", "Not started"],
+                  ...(["MISSING", "TO_CHECK", "EXPIRING"] as const)
+                    .filter((k) => (papersCounts.data?.[k] || 0) > 0 || lens === k)
+                    .map((k) => [k, `${PAPERS_STATE_LABEL[k]} (${papersCounts.data?.[k] || 0})`] as const),
                 ] as const
               ).map(([key, label]) => (
                 <button
@@ -2525,7 +2553,7 @@ export function EmployeesPage() {
             <Pagination page={employees.page} pageSize={employees.pageSize} total={employees.total} onPageChange={setPage} />
           </div>
           {selected ? (
-            <EmployeeDetail employee={selected} onChanged={() => { employees.reload(); awaiting.reload(); }} />
+            <EmployeeDetail employee={selected} onChanged={() => { employees.reload(); awaiting.reload(); papersCounts.reload(); }} />
           ) : (
             <EmptyState
               title="No employee selected"
@@ -2533,6 +2561,16 @@ export function EmployeesPage() {
             />
           )}
         </SplitPane>
+      )}
+      {papersSettingsOpen && (
+        <EmployeePapersSettingsDialog
+          open
+          onClose={() => setPapersSettingsOpen(false)}
+          onSaved={() => {
+            employees.reload();
+            papersCounts.reload();
+          }}
+        />
       )}
       {creating && (
         <EmployeeWizard

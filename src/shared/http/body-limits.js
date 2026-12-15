@@ -105,11 +105,13 @@ const RAISED = [
        left on the 2 MB default, so a CV over ~1.5 MB failed with a bare 413)
        POST /api/tenant/candidates/:id/documents (a diploma, an ID, a reference)
        POST /api/tenant/careers/documents/:token/items/:itemId (the candidate's
-       own upload, from the link in a document request; 14760) */
-    path: /^\/api\/(v\d+\/)?tenant\/(vacancies\/[^/]+\/applicants|candidates\/[^/]+\/documents|careers\/documents\/[^/]+\/items\/[^/]+)\/?$/,
+       own upload, from the link in a document request; 14760)
+       POST /api/tenant/careers/staff/:token/items/:requestId (an employee's
+       paper, from the link HR sends; 15280, same 8 MB cap as a candidate's) */
+    path: /^\/api\/(v\d+\/)?tenant\/(vacancies\/[^/]+\/applicants|candidates\/[^/]+\/documents|careers\/(documents|staff)\/[^/]+\/items\/[^/]+)\/?$/,
     limit: "12mb",
     advertises: 8 * 1024 * 1024,
-    why: "A candidate's CV and supporting documents, base64'd in a JSON body.",
+    why: "A candidate's or employee's papers, base64'd in a JSON body.",
   },
   {
     name: "employee-documents",

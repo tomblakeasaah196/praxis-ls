@@ -24,6 +24,13 @@ export const en = {
   gone: "This link is no longer active.",
   goneNote: "It may have expired, or everything was already received. Please contact the person who sent it.",
   test: "This is a test request. Files sent here go to the test workspace.",
+  // An employee's own papers link (15280): the same page for a member of staff.
+  staffIntroEmployer: "{{employer}} needs the documents below for your staff file.",
+  staffIntro: "HR needs the documents below for your staff file.",
+  sentBack: "Please send it again. {{reason}}",
+  staffAllDone: "Thank you. HR has everything it asked for.",
+  staffAllDoneNote: "HR will check your documents. You can close this page.",
+  staffGoneNote: "It may have expired, or everything was already received. Please ask HR for a new link.",
 };
 
 export const fr = {
@@ -43,4 +50,10 @@ export const fr = {
   gone: "Ce lien n’est plus actif.",
   goneNote: "Il a peut-être expiré, ou tout a déjà été reçu. Merci de contacter la personne qui vous l’a envoyé.",
   test: "Ceci est une demande de test. Les fichiers envoyés ici vont dans l’espace de test.",
+  staffIntroEmployer: "{{employer}} a besoin des documents ci-dessous pour votre dossier du personnel.",
+  staffIntro: "Les ressources humaines ont besoin des documents ci-dessous pour votre dossier du personnel.",
+  sentBack: "Merci de le renvoyer. {{reason}}",
+  staffAllDone: "Merci. Les ressources humaines ont tout ce qu’elles ont demandé.",
+  staffAllDoneNote: "Les ressources humaines vont vérifier vos documents. Vous pouvez fermer cette page.",
+  staffGoneNote: "Il a peut-être expiré, ou tout a déjà été reçu. Merci de demander un nouveau lien aux ressources humaines.",
 };

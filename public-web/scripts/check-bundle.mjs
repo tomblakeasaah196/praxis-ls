@@ -274,8 +274,17 @@ const FIRST_PAINT_BUDGET_KB = 132.2;
  * people picker, its API calls and its copy, about 1.2 kB gzipped inside the
  * portal chunk. Nothing on a public route moved. Measured 227.4; two tenths
  * over it.
+ *
+ * ── 227.6 → 228.3, FOR THE EMPLOYEE'S PAPERS PAGE (15280) ────────────────────
+ *
+ * A new public page, not growth in an existing one: the link an employee gets
+ * when HR asks for a missing or expired paper (an ID card, a driving licence, a
+ * work permit). It shares the candidate page's chunk, upload row and progress,
+ * so what it adds is the staff variant of the page, its two API calls and its
+ * copy, about 0.5 kB gzipped. Nothing on the first-paint path moved. Measured
+ * 228.1; two tenths over it.
  */
-const DEFERRED_BUDGET_KB = 227.6;
+const DEFERRED_BUDGET_KB = 228.3;
 
 /**
  * What ONE route adds to the first paint: its own lazy chunk, plus everything

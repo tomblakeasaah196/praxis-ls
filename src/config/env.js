@@ -616,6 +616,11 @@ const Schema = z.object({
   // the same reason. Empty disables them; the Expiring Soon tile and the
   // Expired filter still answer on demand.
   DOCUMENT_EXPIRY_CRON: z.string().default("5 7 * * *"),
+  // Employee papers (15280): recompute each person's papers status (a date
+  // passes with nobody touching the record) and remind people of papers HR
+  // asked for. 07:10, after the expiry reminders. Empty disables it; the status
+  // still moves whenever somebody's papers change.
+  EMPLOYEE_PAPERS_CRON: z.string().default("10 7 * * *"),
   // The Library Trash purge (DOC-15): files 30 days in the Trash are deleted
   // for good. 03:20, when nobody is restoring anything. Empty disables it, and
   // the Trash then keeps files until someone deletes them by hand.

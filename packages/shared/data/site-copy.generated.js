@@ -2,7 +2,7 @@
 /**
  * GENERATED FILE — do not hand-edit.
  * The site copy catalogue: every `site.*` string a tenant may override.
- * 837 keys in 37 sections.
+ * 843 keys in 37 sections.
  * Source: public-web/src/lib/i18n-dict.ts
  * Regenerate with: node scripts/gen/gen-site-copy-catalogue.js
  *
@@ -90,6 +90,12 @@ exports.SITE_COPY_ENTRIES = [
   ["site.candidateDocs.replace","candidateDocs","Replace","Send a new version","Envoyer une nouvelle version"],
   ["site.candidateDocs.send","candidateDocs","Send","Send","Envoyer"],
   ["site.candidateDocs.sending","candidateDocs","Sending","Sending, {{percent}}%","Envoi en cours, {{percent}} %"],
+  ["site.candidateDocs.sentBack","candidateDocs","Sent Back","Please send it again. {{reason}}","Merci de le renvoyer. {{reason}}"],
+  ["site.candidateDocs.staffAllDone","candidateDocs","Staff All Done","Thank you. HR has everything it asked for.","Merci. Les ressources humaines ont tout ce qu’elles ont demandé."],
+  ["site.candidateDocs.staffAllDoneNote","candidateDocs","Staff All Done Note","HR will check your documents. You can close this page.","Les ressources humaines vont vérifier vos documents. Vous pouvez fermer cette page."],
+  ["site.candidateDocs.staffGoneNote","candidateDocs","Staff Gone Note","It may have expired, or everything was already received. Please ask HR for a new link.","Il a peut-être expiré, ou tout a déjà été reçu. Merci de demander un nouveau lien aux ressources humaines."],
+  ["site.candidateDocs.staffIntro","candidateDocs","Staff Intro","HR needs the documents below for your staff file.","Les ressources humaines ont besoin des documents ci-dessous pour votre dossier du personnel."],
+  ["site.candidateDocs.staffIntroEmployer","candidateDocs","Staff Intro Employer","{{employer}} needs the documents below for your staff file.","{{employer}} a besoin des documents ci-dessous pour votre dossier du personnel."],
   ["site.candidateDocs.test","candidateDocs","Test","This is a test request. Files sent here go to the test workspace.","Ceci est une demande de test. Les fichiers envoyés ici vont dans l’espace de test."],
   ["site.candidateDocs.title","candidateDocs","Title","Send your documents","Envoyez vos documents"],
   ["site.careers.address","careers","Address","Address","Adresse"],

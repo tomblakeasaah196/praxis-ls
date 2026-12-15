@@ -32,6 +32,9 @@ const validator = require("./careers.validator");
 // page it feeds; it is MOUNTED here because this is the tenant's one public
 // surface, and a candidate has no account.
 const candidatePublic = require("../candidate/candidate.public");
+// An employee's own papers link (15280): the same shape for a member of staff
+// who may have no account at all.
+const staffPublic = require("../../master/employees/employees.papers.public");
 // The bot check (Cloudflare Turnstile) in front of both applications. Off until
 // the tenant enters its keys in Settings › Website › Messages.
 const { requireHuman } = require("../../../shared/http/human-check");
@@ -120,6 +123,23 @@ router.post("/documents/:token/items/:itemId", documentLimiter, validator.docume
     data: await candidatePublic.upload(req, {
       token: req.params.token, itemId: req.params.itemId,
       dataUrl: req.body.data_url, filename: req.body.filename,
+    }),
+  })));
+
+/* ── An employee sending the papers HR asked for (15280) ────────────────────
+ *
+ * Two segments and four. `GET /staff/:token` is a GET on two, which nothing
+ * above declares (`/:token/apply` is a POST), and `GET /:token` is one, so a
+ * vacancy token is never read as a staff one or the other way round. */
+router.get("/staff/:token", readLimiter, asyncHandler(async (req, res) =>
+  res.json({ data: await staffPublic.view(req, req.params.token) })));
+
+router.post("/staff/:token/items/:requestId", documentLimiter, validator.staffDocumentUpload, asyncHandler(async (req, res) =>
+  res.status(201).json({
+    data: await staffPublic.upload(req, {
+      token: req.params.token, requestId: req.params.requestId,
+      dataUrl: req.body.data_url, filename: req.body.filename,
+      expiresOn: req.body.expires_on || null, documentNumber: req.body.document_number || null,
     }),
   })));
 

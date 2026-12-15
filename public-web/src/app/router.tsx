@@ -158,6 +158,11 @@ const CandidateDocuments = lazy(
   () => import("@/features/careers/documents-page"),
   "CandidateDocumentsPage",
 );
+/* An employee sending the staff papers HR asked for (15280): the same chunk. */
+const StaffDocuments = lazy(
+  () => import("@/features/careers/documents-page"),
+  "StaffDocumentsPage",
+);
 const CareersUnsubscribe = lazy(
   () => import("@/features/careers/careers-page"),
   "CareersUnsubscribePage",
@@ -375,6 +380,7 @@ export function AppRouter() {
           element={<CareersUnsubscribe />}
         />
         <Route path={p("/careers/documents/:token")} element={<CandidateDocuments />} />
+        <Route path={p("/careers/staff/:token")} element={<StaffDocuments />} />
         <Route path={p("/careers/:token")} element={<Vacancy />} />
         {/*
           The quote form has its own route again, and the redirect it replaces

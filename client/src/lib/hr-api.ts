@@ -1687,6 +1687,8 @@ export type Employee = {
    * an employee record answer "does this person have a way in?" without
    * opening the Users screen to find out. */
   account_user_id?: string | null;
+  /** Where this person's must-have papers stand (15280). Null for a leaver. */
+  papers_state?: PapersState | null;
   account_email?: string | null;
   account_username?: string | null;
   account_status?: string | null;
@@ -1747,6 +1749,9 @@ export type EmployeeDocument = {
   original_name?: string | null;
   scan_status?: string | null;
   verification_status?: string | null;
+  /** HR filed it, or the EMPLOYEE sent it through a request link (15280). */
+  source?: "HR" | "EMPLOYEE" | null;
+  rejection_reason?: string | null;
   notes?: string | null;
   created_at?: string | null;
 };
@@ -1940,6 +1945,87 @@ export const removeEmployeeDocument = (id: string, documentId: string) =>
   tenant<EmployeeDocument>(`/employees/${id}/documents/${documentId}`, {
     method: "DELETE",
   });
+
+/* Employee papers (15280): the must-have list, requests and checks */
+export type PapersState = "COMPLETE" | "MISSING" | "TO_CHECK" | "EXPIRING";
+export type PaperScope = "ALL" | "DRIVERS" | "FOREIGN";
+export type PaperStatus = "OK" | "EXPIRING" | "TO_CHECK" | "EXPIRED" | "REQUESTED" | "REJECTED" | "MISSING";
+export type PapersSettingRow = {
+  document_type_id: string;
+  code: string;
+  name: string;
+  requires_expiry: boolean;
+  is_required: boolean;
+  employee_scope: PaperScope;
+};
+export type PaperItem = {
+  document_type_id: string;
+  code: string;
+  name: string;
+  scope: PaperScope;
+  requires_expiry: boolean;
+  status: PaperStatus;
+  document_id: string | null;
+  expires_on: string | null;
+  request_id: string | null;
+  request_status: string | null;
+  review_note: string | null;
+};
+export type PaperRequest = {
+  request_id: string;
+  document_type_id: string;
+  document_type_code: string;
+  document_type_name: string;
+  status: "OPEN" | "SUBMITTED" | "ACCEPTED" | "REJECTED" | "CANCELLED";
+  note: string | null;
+  due_on: string | null;
+  review_note: string | null;
+  employee_document_id: string | null;
+  created_at: string;
+  submitted_at: string | null;
+  reviewed_at: string | null;
+};
+export type EmployeePapers = {
+  state: PapersState | null;
+  items: PaperItem[];
+  to_check: { document_id: string; document_type_id: string | null; name: string }[];
+  requests: PaperRequest[];
+  email: string | null;
+  link_expires_at: string | null;
+};
+export type PapersRequestResult = {
+  requests: PaperRequest[];
+  link_url: string | null;
+  link_expires_at: string;
+  emailed_to: string | null;
+};
+export const papersSettings = () => tenant<PapersSettingRow[]>("/employees/papers/settings");
+export const savePapersSettings = (items: Pick<PapersSettingRow, "document_type_id" | "is_required" | "employee_scope">[]) =>
+  tenant<{ items: PapersSettingRow[]; recomputed: { people: number; changed: number } }>("/employees/papers/settings", {
+    method: "PUT",
+    body: { items },
+  });
+export const papersCounts = () => tenant<Partial<Record<PapersState, number>>>("/employees/papers/counts");
+export const employeePapers = (id: string) => tenant<EmployeePapers>(`/employees/${id}/papers`);
+export const requestEmployeePapers = (
+  id: string,
+  body: { document_type_ids: string[]; note?: string | null; due_on?: string | null },
+) => tenant<PapersRequestResult>(`/employees/${id}/papers/requests`, { method: "POST", body });
+export const newPapersLink = (id: string) =>
+  tenant<{ link_url: string | null; link_expires_at: string }>(`/employees/${id}/papers/link`, { method: "POST" });
+export const cancelPapersRequest = (id: string, requestId: string) =>
+  tenant<{ cancelled: boolean }>(`/employees/${id}/papers/requests/${requestId}/cancel`, { method: "POST" });
+export const reviewEmployeeDocument = (
+  id: string,
+  documentId: string,
+  body: {
+    decision: "ACCEPT" | "REJECT";
+    note?: string | null;
+    document_number?: string | null;
+    issued_on?: string | null;
+    expires_on?: string | null;
+  },
+) => tenant<EmployeePapers>(`/employees/${id}/documents/${documentId}/review`, { method: "POST", body });
 
 /* Standing pay lines (12765) */
 export const employeeAllowances = (id: string) =>

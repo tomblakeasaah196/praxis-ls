@@ -661,16 +661,22 @@
       "route": "/hr/employees",
       "area": "hr",
       "module_key": "MOD-02",
-      "purpose": "Human capital master — staff records HR, payroll and fleet build on.",
+      "purpose": "Human capital master — staff records HR, payroll and fleet build on. The gear beside Import chooses the company's must-have staff papers (everyone, drivers only or foreign staff only); each person's Documents tab shows where their papers stand, asks them for what is missing by a secure link, and accepts or rejects what they send.",
       "actions": [
         "list_employees",
         "get_employee",
         "employee_roster",
         "employee_drivers",
         "employee_references",
+        "employee_papers",
+        "employee_papers_settings",
+        "employee_papers_counts",
         "create_employee",
         "update_employee",
-        "set_employee_active"
+        "set_employee_active",
+        "request_employee_documents",
+        "review_employee_document",
+        "set_employee_papers_settings"
       ],
       "title_fr": "Employés"
     },
