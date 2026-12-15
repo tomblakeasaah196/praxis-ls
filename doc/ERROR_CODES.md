@@ -25,7 +25,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NOT_A_MEMBER` | `PERMISSION_DENIED` | 7× |
 | `NOT_YOURS` | `PERMISSION_DENIED` | 3× |
 
-## All codes (851)
+## All codes (852)
 
 | Code | Status | Raised | Alias of |
 |---|---|---|---|
@@ -789,6 +789,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `SUMMARY_DISCARDED` | 409 | 1× | — |
 | `SUMMARY_NOT_PENDING` | 409 | 1× | — |
 | `SUMMARY_NOT_PENDING_REVIEW` | 409 | 1× | — |
+| `SUPPLIER_BLOCKED` | 409 | 1× | — |
 | `SUPPLIER_HAS_HISTORY` | — | 1× | — |
 | `SUPPLIER_NOT_DRAFT` | 409 | 2× | — |
 | `SUPPLIER_NOT_VERIFIED` | — | 1× | — |

@@ -95,3 +95,32 @@ describe("D2 Activate refuses until complete, when asked in LIVE", () => {
     expect(raise).not.toHaveBeenCalled();
   });
 });
+
+describe("A-07 a blocked supplier gets no new supplier invoice", () => {
+  const { assertSupplierUsable } = require("../../src/modules/procurement/supplier-eligibility");
+  const row = {
+    supplier_id: "s1", name: "Kribi Fuel", registration_status: "ACTIVE",
+    verification_status: "VERIFIED", avl_status: "APPROVED",
+    hard_blocked_at: "2026-12-01", hard_block_reason: "Unpaid customs fine",
+  };
+  const client = { query: async () => ({ rows: [row] }) };
+
+  it("refuses a new document, naming the reason", async () => {
+    await expect(assertSupplierUsable(client, "s1", { required: true, notBlocked: true })).rejects.toMatchObject({
+      code: "SUPPLIER_BLOCKED",
+      message: "Kribi Fuel is blocked: Unpaid customs fine. Unblock it before raising anything new for it.",
+    });
+  });
+
+  it("leaves a bill raised before the block alone", async () => {
+    await expect(assertSupplierUsable(client, "s1", { required: true })).resolves.toMatchObject({ supplier_id: "s1" });
+  });
+
+  it("the supplier invoice draft asks for it", () => {
+    const src = require("fs").readFileSync(
+      require("path").join(__dirname, "../../src/modules/procurement/supplier_invoice/supplier_invoice.service.js"),
+      "utf8",
+    );
+    expect(src).toMatch(/assertSupplierUsable\(client, supplierId, \{ required: true, lock: true, notBlocked: true \}\)/);
+  });
+});

@@ -454,29 +454,39 @@ describe("the tabs", () => {
       party: { linked_supplier_id: "s9" },
     });
     await screen.findByRole("heading", { name: "Kribi Freight SARL" });
-    gone(/^\+ Add$/, /Copy from origin/, ...menus);
+    gone(/^\+ Add$/, /Copy from origin/i, ...menus);
   });
 
   it.each(tabs)("%s: the holder sees + Add, Copy from origin and the row menu", async (tab, menus) => {
     mount(tab, {
       grants: { "MOD-03": ALL },
-      party: { linked_supplier_id: "s9" },
+      // P-10: Copy from Origin is on the converted copy only.
+      party: { linked_supplier_id: "s9", is_converted_copy: true },
     });
     await screen.findByRole("heading", { name: "Kribi Freight SARL" });
     there(/^\+ Add$/);
-    if (["Contacts", "Addresses", "Banks"].includes(tab)) there(/Copy from origin/);
-    else gone(/Copy from origin/);
+    if (["Contacts", "Addresses", "Banks"].includes(tab)) there(/Copy from origin/i);
+    else gone(/Copy from origin/i);
     there(...menus);
+  });
+
+  it("P-10: the origin of a conversion offers no Copy from Origin", async () => {
+    mount("Contacts", {
+      grants: { "MOD-03": ALL },
+      party: { linked_supplier_id: "s9", is_converted_copy: false },
+    });
+    await screen.findByRole("heading", { name: "Kribi Freight SARL" });
+    gone(/Copy from origin/i);
   });
 
   it("Copy from origin is `edit` (copy-from-origin), + Add is `create`", async () => {
     mount("Contacts", {
       grants: { "MOD-03": ["create"] },
-      party: { linked_supplier_id: "s9" },
+      party: { linked_supplier_id: "s9", is_converted_copy: true },
     });
     await screen.findByText("Awa Tchoua");
     there(/^\+ Add$/);
-    gone(/Copy from origin/);
+    gone(/Copy from origin/i);
   });
 
   it("the bank table draws no actions column for a View-only role", async () => {
@@ -495,7 +505,7 @@ describe("Documents", () => {
     await screen.findByText("Tax Clearance");
     gone(
       /^\+ Add$/,
-      /Copy from origin/,
+      /Copy from origin/i,
       /Request from client/,
       /Attach scan/,
       /^Replace$/,

@@ -51,6 +51,7 @@ import type * as api from "@/lib/masterdata-api";
 
 /** The full suite runs in parallel; a form with three fetches can take a while. */
 const SLOW = { timeout: 5000 };
+vi.setConfig({ testTimeout: 20000 });
 
 const ROW = {
   supplier_id: "s1",

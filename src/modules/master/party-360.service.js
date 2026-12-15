@@ -257,7 +257,14 @@ async function supplierKpis(c, partyId) {
 async function clientDossier(c, { partyId, canSeeFinancials = false, viewer = null }) {
   const party = await one(
     c,
-    "SELECT cm.*, ct.name AS category_name FROM client_master cm LEFT JOIN client_type ct ON ct.client_type_id = cm.client_type_id WHERE cm.client_id = $1",
+    `SELECT cm.*, ct.name AS category_name,
+            -- P-10: the converted copy is the newer of a linked pair; only it
+            -- copies sections from its origin.
+            (s.supplier_id IS NOT NULL AND s.created_at <= cm.created_at) AS is_converted_copy
+       FROM client_master cm
+       LEFT JOIN client_type ct ON ct.client_type_id = cm.client_type_id
+       LEFT JOIN supplier_master s ON s.supplier_id = cm.linked_supplier_id
+      WHERE cm.client_id = $1`,
     [partyId],
   );
   if (!party.client_id) throw new AppError("NOT_FOUND", "Client not found", 404);
@@ -305,7 +312,12 @@ async function clientDossier(c, { partyId, canSeeFinancials = false, viewer = nu
 async function supplierDossier(c, { partyId, canSeeFinancials = false, viewer = null }) {
   const party = await one(
     c,
-    "SELECT sm.*, st.name AS category_name FROM supplier_master sm LEFT JOIN supplier_type st ON st.supplier_type_id = sm.supplier_type_id WHERE sm.supplier_id = $1",
+    `SELECT sm.*, st.name AS category_name,
+            (cm.client_id IS NOT NULL AND cm.created_at <= sm.created_at) AS is_converted_copy
+       FROM supplier_master sm
+       LEFT JOIN supplier_type st ON st.supplier_type_id = sm.supplier_type_id
+       LEFT JOIN client_master cm ON cm.client_id = sm.linked_client_id
+      WHERE sm.supplier_id = $1`,
     [partyId],
   );
   if (!party.supplier_id) throw new AppError("NOT_FOUND", "Supplier not found", 404);

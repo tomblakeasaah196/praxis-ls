@@ -107,6 +107,15 @@ const SEVERITY_TONE: Record<string, Tone> = {
   RED: "bad",
   HARD_BLOCK: "bad",
 };
+/** P-07: what a flag's severity means, not its enum. */
+const SEVERITY_LABEL: Record<string, string> = {
+  INFO: "Note",
+  WARN: "Warning",
+  ESCALATED: "Escalated",
+  SOFT_BLOCK_RECOMMENDATION: "Review Before Use",
+  RED: "Serious",
+  HARD_BLOCK: "Blocked",
+};
 const REG_TONE: Record<string, Tone> = {
   DRAFT: "mute",
   PENDING_REVIEW: "blue",
@@ -1051,18 +1060,16 @@ function MergeModal({
   );
 }
 
+/** What `convert` copies (party-lifecycle.service.js): the record's own
+ *  fields, its registrations and its document references (P-10). */
 const CONVERT_CARRIED_OVER = [
-  "Legal name, trading name, and registrations (NIU, RCCM…)",
-  "Email, address, city, country",
-  "Industry, website, notes, tax residency, default currency, risk tier",
+  "Legal name, trading name, email, address, city and country",
+  "Industry, website, notes, tax residency, currency and risk tier",
+  "Registrations (NIU, RCCM and the rest)",
+  "Documents that are not rejected or expired, without a second copy of the file",
 ];
-const CONVERT_TODO = [
-  "Bank accounts",
-  "Contacts",
-  "Addresses",
-  "KYC / compliance documents",
-  "Verification",
-];
+/** What it does not: each is copied on purpose with Copy from Origin, or added. */
+const CONVERT_TODO = ["Contacts", "Addresses", "Bank accounts", "Verification and activation"];
 
 /** Smart Copy conversion confirm modal (Hard Rule 2): shows what carries over to
  *  the new draft automatically and what does not, requires an explicit
@@ -1080,7 +1087,7 @@ function ConvertModal({
   onClose: () => void;
   onDone: (msg: string) => void;
 }) {
-  const targetLabel = kind === "client" ? "supplier" : "client";
+  const isClient = kind === "client";
   const [ack, setAck] = React.useState(false);
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
@@ -1092,7 +1099,7 @@ function ConvertModal({
       await (kind === "client"
         ? api.convertFromClient(partyId)
         : api.convertFromSupplier(partyId));
-      onDone(`Draft ${targetLabel} created`);
+      onDone(isClient ? tr("Draft supplier created") : tr("Draft client created"));
       onClose();
     } catch (e) {
       setError(errMsg(e));
@@ -1105,46 +1112,47 @@ function ConvertModal({
     <Modal
       open
       onClose={onClose}
-      title={`Convert to ${targetLabel}`}
-      description={`Creates a new draft ${targetLabel} linked to "${partyName}" (Smart Copy).`}
+      title={isClient ? tr("Convert to Supplier") : tr("Convert to Client")}
+      description={tv(
+        isClient
+          ? "Creates a draft supplier linked to {{name}}. Both records stay; each keeps its own history."
+          : "Creates a draft client linked to {{name}}. Both records stay; each keeps its own history.",
+        { name: `“${partyName}”` },
+      )}
     >
       <div className="space-y-3 text-sm">
         <div>
-          <p className="mb-1 font-medium text-foreground">
-            Carried over automatically
-          </p>
+          <p className="mb-1 font-medium text-foreground">{tr("Copied Now")}</p>
           <ul className="list-disc space-y-1 pl-4 text-muted-foreground">
             {CONVERT_CARRIED_OVER.map((c) => (
-              <li key={c}>{c}</li>
+              <li key={c}>{tr(c)}</li>
             ))}
           </ul>
         </div>
         <div className="rounded-lg border border-warn/40 bg-warn-fill/30 p-3">
-          <p className="mb-1 font-medium text-foreground">
-            You&apos;ll need to complete before the draft can trade
-          </p>
+          <p className="mb-1 font-medium text-foreground">{tr("Not Copied")}</p>
           <ul className="list-disc space-y-1 pl-4 text-muted-foreground">
             {CONVERT_TODO.map((t) => (
-              <li key={t}>{t}</li>
+              <li key={t}>{tr(t)}</li>
             ))}
           </ul>
-          <p className="mt-2 micro">
-            Nothing copies automatically. Use &quot;Copy from origin&quot; per section.
+          <p className="mt-2 text-sm text-muted-foreground">
+            {tr("Copy contacts, addresses and bank accounts from the new draft, section by section, with Copy from Origin.")}
           </p>
         </div>
         <Checkbox
           checked={ack}
           onCheckedChange={setAck}
-          label={`I understand a new draft ${targetLabel} will be created and confirm this conversion.`}
+          label={isClient ? tr("Create a draft supplier from this client") : tr("Create a draft client from this supplier")}
         />
         {error && <ErrorState message={error} />}
       </div>
       <div className="mt-4 flex justify-end gap-2">
         <Button variant="ghost" onClick={onClose}>
-          Cancel
+          {tr("Cancel")}
         </Button>
         <Button variant="default" loading={busy} disabled={!ack} onClick={run}>
-          Create draft {targetLabel}
+          {isClient ? tr("Create Draft Supplier") : tr("Create Draft Client")}
         </Button>
       </div>
     </Modal>
@@ -1278,17 +1286,6 @@ function AgingCard({
             <div className="micro">{label}</div>
           </button>
         ))}
-      </div>
-      {/* Inline-SVG aging chart (§3.2) — no chart library (bundle stays acyclic). */}
-      <div className="mt-3">
-        <SvgBars
-          ariaLabel={title}
-          fmt={money}
-          data={AGING_COLUMNS.map(({ key, label }) => ({
-            label,
-            value: aging[key],
-          }))}
-        />
       </div>
     </div>
   );
@@ -1850,6 +1847,8 @@ export function PartyDossier({
   }));
   // Conversion bridge (§6): the linked opposite-kind counterpart, if any.
   const linkedId = isClient ? p.linked_supplier_id : p.linked_client_id;
+  // P-10: only the converted copy copies sections from its origin.
+  const isCopy = !!(p as { is_converted_copy?: boolean }).is_converted_copy;
   // Which header actions this reader is offered (D3, A-04, A-06). Each asks
   // the grant its route checks: Activate, Deactivate, Verify, Block, Unblock
   // and Merge are all raised with `edit` (D1); the chain decides them in LIVE.
@@ -2030,17 +2029,11 @@ export function PartyDossier({
                 {p.legal_name || p.name}
               </h3>
               {papersMissing ? (
-                <>
+                // P-08: the pill only, with the list on hover; the list
+                // itself is in the Overview's Compliance card.
+                <span title={missingPapers.map((f) => f.message).join(", ")}>
                   <Pill tone="warn">{tr("Documents Missing")}</Pill>
-                  <span
-                    className="text-sm text-muted-foreground"
-                    title={missingPapers.map((f) => f.message).join(", ")}
-                  >
-                    {missingPapers
-                      .map((f) => (f.message || "").replace(/^Missing /, ""))
-                      .join(", ")}
-                  </span>
-                </>
+                </span>
               ) : (
                 p.compliance_state && (
                   <Pill tone={STATE_TONE[p.compliance_state] || "mute"}>
@@ -2066,7 +2059,6 @@ export function PartyDossier({
               {[
                 p.ref,
                 p.category_name,
-                p.coa_aux_account && `Aux ${p.coa_aux_account}`,
                 p.niu
                   ? `NIU ${p.niu}`
                   : (p as { no_niu?: boolean }).no_niu && tr("No NIU"),
@@ -2171,7 +2163,7 @@ export function PartyDossier({
         </div>
         {blocked && p.hard_block_reason && (
           <div className="mt-3 rounded-lg border border-bad/40 bg-bad-fill/40 px-3 py-2 text-sm text-foreground">
-            <span className="font-medium">Hard-blocked</span> —{" "}
+            <span className="font-medium">{tr("Blocked")}:</span>{" "}
             {p.hard_block_reason}
           </div>
         )}
@@ -2349,7 +2341,7 @@ export function PartyDossier({
                             className="flex items-center gap-2 text-sm"
                           >
                             <span className="text-muted-foreground">
-                              {f.message || f.rule_key}
+                              {f.message || tr("A compliance check needs attention")}
                             </span>
                           </li>
                         ))}
@@ -2370,10 +2362,10 @@ export function PartyDossier({
                             className="flex items-center gap-2 text-sm"
                           >
                             <Pill tone={SEVERITY_TONE[f.severity] || "mute"}>
-                              {f.severity}
+                              {tr(SEVERITY_LABEL[f.severity] || "Note")}
                             </Pill>
                             <span className="text-muted-foreground">
-                              {f.message || f.rule_key}
+                              {f.message || tr("A compliance check needs attention")}
                             </span>
                           </li>
                         ))}
@@ -2383,17 +2375,14 @@ export function PartyDossier({
                 </div>
               );
             })()}
-            <p className="mt-3 micro">
-              GL parity:{" "}
-              {d.gl_parity.flagged ? (
-                <span className="text-bad">
-                  mismatch {money(d.gl_parity.mismatch)}
-                </span>
-              ) : (
-                "clean"
-              )}{" "}
-              · docs {money(d.gl_parity.docTotal)} vs GL {money(d.gl_parity.gl)}
-            </p>
+            {/* P-07: the ledger check is said only when it fails, in words. */}
+            {d.gl_parity.flagged && (
+              <p className="mt-3 text-sm text-bad">
+                {tv("The ledger and the documents differ by {{amount}}.", {
+                  amount: money(d.gl_parity.mismatch),
+                })}
+              </p>
+            )}
           </div>
           <AgingCard
             title={isClient ? "Aging" : "Aging (payables)"}
@@ -2561,7 +2550,7 @@ export function PartyDossier({
         <Section
           title="Contacts"
           onAdd={canWrite("create") ? () => setAdding("contact") : undefined}
-          onCopy={linkedId && mayEdit ? () => copySection("contacts") : undefined}
+          onCopy={linkedId && mayEdit && isCopy ? () => copySection("contacts") : undefined}
         >
           {d.contacts.length === 0 ? (
             <Empty />
@@ -2660,7 +2649,7 @@ export function PartyDossier({
         <Section
           title="Addresses"
           onAdd={canWrite("create") ? () => setAdding("address") : undefined}
-          onCopy={linkedId && mayEdit ? () => copySection("addresses") : undefined}
+          onCopy={linkedId && mayEdit && isCopy ? () => copySection("addresses") : undefined}
         >
           {d.addresses.length === 0 ? (
             <Empty />
@@ -2717,7 +2706,7 @@ export function PartyDossier({
         <Section
           title="Bank Accounts"
           onAdd={canWrite("create") ? () => setAdding("bank") : undefined}
-          onCopy={linkedId && mayEdit ? () => copySection("banks") : undefined}
+          onCopy={linkedId && mayEdit && isCopy ? () => copySection("banks") : undefined}
         >
           <MiniTable
             empty={d.banks.length === 0}
@@ -3410,7 +3399,7 @@ function Section({
             {/* Copy-from-origin (§6) — explicit, never automatic (Hard Rule 2). */}
             {onCopy && (
               <Button size="sm" variant="ghost" onClick={onCopy}>
-                Copy from origin
+                {tr("Copy from Origin")}
               </Button>
             )}
             {extra}
@@ -3440,20 +3429,20 @@ function BlockModal({
     <Modal
       open
       onClose={onClose}
-      title="Hard block"
-      description="A manual HARD_BLOCK stops this party at transactional gates. A reason is required and recorded on the immutable ledger."
+      title={tr("Block")}
+      description={tr("A blocked supplier gets no new purchase order or supplier invoice, and a blocked client no new file, quotation or invoice. The reason is kept on the audit trail. Unblock lifts it.")}
     >
       <label className="space-y-1 text-sm">
         <span className="font-medium text-foreground">{tr("Reason")}</span>
         <Input
           value={reason}
           onChange={(e) => setReason(e.target.value)}
-          placeholder="e.g. sanctions match pending review"
+          placeholder={tr("Sanctions match being reviewed")}
         />
       </label>
       <div className="mt-4 flex justify-end gap-2">
         <Button variant="ghost" onClick={onClose}>
-          Cancel
+          {tr("Cancel")}
         </Button>
         <Button
           variant="default"
@@ -3469,7 +3458,7 @@ function BlockModal({
             }
           }}
         >
-          Block
+          {tr("Block")}
         </Button>
       </div>
     </Modal>
