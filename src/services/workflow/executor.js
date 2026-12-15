@@ -440,6 +440,27 @@ async function assertNotMaker(client, task, actor, { ceoOverride = false } = {})
   });
 }
 
+/** The Audit Log line for one decision: approval.approved, .validated, .rejected or .skipped. */
+async function logDecision(client, { task, status, actor, note, override }) {
+  const { audit } = require("../../shared/events/emit");
+  await audit(client, {
+    actorUserId: actor.user_id || null,
+    action: `approval.${String(status).toLowerCase()}`,
+    moduleKey: task.module_key || "MOD-67",
+    entityRef: task.entity_ref,
+    isSensitive: override === true,
+    after: {
+      approval_task_id: task.approval_task_id,
+      workflow_id: task.workflow_id,
+      step_seq: task.step_seq,
+      step_kind: task.step_kind,
+      decision: status,
+      ...(note ? { note } : {}),
+      ...(override ? { ceo_override: true } : {}),
+    },
+  });
+}
+
 /**
  * Record a decision on a task and advance. Returns one of:
  *   { completed: true, approved: false }        — rejected
@@ -501,6 +522,12 @@ async function act(client, { approvalTaskId, action, actor = {}, note = null, ce
     "UPDATE approval_task SET status = $2, acted_by = $3, acted_at = now(), note = $4, ceo_override = $5 WHERE approval_task_id = $1",
     [approvalTaskId, status, actor.user_id || null, note, override === true],
   );
+
+  // One Audit Log line per decision (Control audit A-07, 15/12/2026). Only a
+  // party change was logged, by its own module; a leave, payroll, costing,
+  // purchase or cash decision left nothing, though the Log promises every
+  // approval. Written in the decision's transaction, so it goes with it.
+  await logDecision(client, { task, status, actor, note, override: override === true });
 
   const notifyApprovals = require("./notify-approvals");
 

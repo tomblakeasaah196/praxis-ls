@@ -23,7 +23,7 @@
 -- ON CONFLICT DO NOTHING: MOD-80 is new, so no row exists on the first run, and
 -- a row that exists later is the company's own choice. A FRESH tenant has no
 -- roles yet when tenant migrations run (roles are seeded in 9020), so seed
--- 909995 makes the same grant there.
+-- 909998 makes the same grant there.
 -- ============================================================================
 
 INSERT INTO permission (role_id, module_key, can_create, can_read, can_update, can_delete, can_approve)

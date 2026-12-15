@@ -1,8 +1,15 @@
 /**
- * WS-10: a refusal for a website screen named "Settings & Admin", printed the
- * registry's engineering purpose and listed Operations File 360 among what it
- * covers, because the website rode MOD-29 with the operations files. The
- * website is MOD-80 now (D1), and a permission with a name of its own is named.
+ * The page a person meets on a screen they may not open names the right thing.
+ *
+ * Control audit X-01, 15/12/2026: Finance, Operations and Sales can open
+ * Control's Overview, so "Control is not part of your access" on the Audit Log
+ * was untrue; AI Control read "Settings & Admin".
+ *
+ * Settings & Admin audit WS-10: a refusal for a website screen named "Settings
+ * & Admin", printed the registry's engineering purpose and listed Operations
+ * File 360 among what it covers, because the website rode MOD-29 with the
+ * operations files. The website is MOD-80 now (D1), and a permission with a
+ * name of its own is named.
  */
 import { describe, it, expect, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
@@ -22,16 +29,35 @@ const mount = (moduleKey: string, pathname: string) =>
     </MemoryRouter>,
   );
 
+const heading = (moduleKey: string, pathname: string) => {
+  mount(moduleKey, pathname);
+  return screen.getByRole("heading", { level: 1 }).textContent;
+};
+
+describe("the no-access page", () => {
+  it("names the Audit Log, not the Control area the reader can partly open", () => {
+    expect(heading("MOD-69", "/control/audit")).toMatch(/^Audit Log is not part of your access/);
+  });
+
+  it("names AI Control, not Settings & Admin, where most of its module lives", () => {
+    expect(heading("MOD-70", "/control/ai")).toMatch(/^AI Control is not part of your access/);
+  });
+
+  it("still names the area for a module that gates most of it", () => {
+    expect(heading("MOD-51", "/finance/invoices")).toMatch(/^Finance is not part of your access/);
+  });
+
+  it("carries no em dash", () => {
+    mount("MOD-69", "/control/audit");
+    expect(document.body.textContent).not.toContain("—");
+  });
+});
+
 describe("the refusal page names the right module", () => {
   it("names the Website, in plain words, without the operations files", () => {
     mount("MOD-80", "/settings/website");
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Website is not part of your access");
     expect(screen.queryByText(/Operations File/)).toBeNull();
     expect(screen.queryByText(/slugs|MOD-29|registry/)).toBeNull();
-  });
-
-  it("still names the area for a permission filed under one (Finance)", () => {
-    mount("MOD-51", "/finance/invoices");
-    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Finance is not part of your access");
   });
 });

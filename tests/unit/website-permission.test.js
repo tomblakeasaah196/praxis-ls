@@ -37,7 +37,7 @@ describe("the Website permission (D1, WS-01)", () => {
   it("grants the Super Admin everything and Management read, and nobody else", () => {
     for (const rel of [
       "migrations/tenant/15290_website_permission.sql",
-      "migrations/seeds/909995_seed_website_permission.sql",
+      "migrations/seeds/909998_seed_website_permission.sql",
     ]) {
       const sql = read(rel).split("-- DOWN")[0];
       expect(sql).toMatch(/'MOD-80'/);
@@ -161,7 +161,7 @@ describe("one website, edited from TEST or LIVE (D9, WP-01)", () => {
 
 describe("the seeded home page reads like the shipped site (WP-03)", () => {
   it("carries no literal em dash", () => {
-    const sql = read("migrations/seeds/909996_seed_website_home_matches_site.sql");
+    const sql = read("migrations/seeds/909999_seed_website_home_matches_site.sql");
     expect(sql.includes("—")).toBe(false);
     expect(sql).toMatch(/Freight that moves your business forward/);
   });

@@ -6,7 +6,14 @@ const insertAccess = (client, data) => insertOne(client, "portal_access", data);
 async function listAccess(client, { portal = null, limit = 50, offset = 0 } = {}) {
   const params = [limit, offset]; const wh = ["is_active = true"];
   if (portal) { params.push(portal); wh.push("portal = $" + params.length); }
-  return (await client.query("SELECT * FROM portal_access WHERE " + wh.join(" AND ") + " ORDER BY created_at DESC LIMIT $1 OFFSET $2", params)).rows;
+  // The client's name comes with each grant (audit P-03): the screen used to
+  // look it up in the first 50 clients, so client 51's logins read "Client".
+  return (await client.query(
+    "SELECT pa.*, cm.name AS client_name FROM portal_access pa" +
+    " LEFT JOIN client_master cm ON cm.client_id = pa.client_id WHERE " +
+    wh.map((w) => "pa." + w).join(" AND ") + " ORDER BY pa.created_at DESC LIMIT $1 OFFSET $2",
+    params,
+  )).rows;
 }
 async function activeFor(client, email, portal) {
   const { rows } = await client.query(

@@ -2,12 +2,12 @@
   "generated_by": "scripts/check-api-contract.js",
   "api_version": "v1",
   "modules_mounted": 141,
-  "route_count": 2156,
+  "route_count": 2161,
   "tiers": {
     "public": 98,
     "self-scoped": 168,
-    "pick-list": 14,
-    "gated": 1876
+    "pick-list": 15,
+    "gated": 1880
   },
   "routes": {
     "DELETE /api/platform/escalation/rules/:id": {
@@ -365,6 +365,12 @@
       "tier": "gated"
     },
     "DELETE /api/tenant/field-visibility/:id": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "DELETE /api/tenant/financial-dictionary/:id/rates/:rateId": {
       "auth": true,
       "rbac": true,
       "validated": false,
@@ -827,6 +833,12 @@
       "tier": "gated"
     },
     "DELETE /api/tenant/treasury-categories/:id": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "DELETE /api/tenant/users/:id": {
       "auth": true,
       "rbac": true,
       "validated": false,
@@ -1938,9 +1950,10 @@
     },
     "GET /api/tenant/chart-of-accounts/": {
       "auth": true,
-      "rbac": true,
+      "rbac": false,
       "validated": false,
-      "tier": "gated"
+      "tier": "pick-list",
+      "pick_list": true
     },
     "GET /api/tenant/chart-of-accounts/:code": {
       "auth": true,
@@ -4682,6 +4695,12 @@
       "tier": "gated"
     },
     "GET /api/tenant/portals/access/check": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "GET /api/tenant/portals/access/portals": {
       "auth": true,
       "rbac": true,
       "validated": false,
@@ -10116,6 +10135,12 @@
       "validated": false,
       "tier": "gated"
     },
+    "POST /api/tenant/milestones/apply-to-open-files": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
     "POST /api/tenant/milestones/dossier/:dossierId/recalculate": {
       "auth": true,
       "rbac": true,
@@ -12241,6 +12266,12 @@
       "tier": "gated"
     },
     "POST /api/tenant/users/:id/password": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "POST /api/tenant/users/:id/restore": {
       "auth": true,
       "rbac": true,
       "validated": false,

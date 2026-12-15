@@ -136,7 +136,10 @@ const RECORDS = {
     from: "employee x", pk: "x.employee_id",
     number: "(SELECT ed.document_number FROM employee_document ed WHERE ed.vault_id = dv.doc_id LIMIT 1)",
     expires: "(SELECT ed.expires_on FROM employee_document ed WHERE ed.vault_id = dv.doc_id LIMIT 1)",
-    party: "x.full_name", employee: "x.employee_id", entity: "x.entity_id", owners: ["MOD-02", "MOD-12"], personal: true,
+    party: "x.full_name", employee: "x.employee_id", entity: "x.entity_id",
+    // HR first: the first owner decides the area, and a staff paper is HR's
+    // (Library audit D-03, owner decision D2). Either grant still reads it.
+    owners: ["MOD-12", "MOD-02"], personal: true,
   },
   applicant:         { from: "job_applicant x", pk: "x.applicant_id", party: "x.full_name", owners: ["MOD-11"], personal: true },
   // A CV is filed against the vacancy it answered (or the open application),
@@ -212,7 +215,17 @@ const quote = (s) => `'${String(s).replace(/'/g, "''")}'`;
 const arr = (values) => (values.length ? `ARRAY[${values.map(quote).join(", ")}]::text[]` : "ARRAY[]::text[]");
 
 /** "Final invoice" → "Final Invoice": a type's name is chrome, Title Case. */
-const titled = (label) => String(label).replace(/(^|[\s/(-])([a-zà-ÿ])/g, (_m, a, b) => a + b.toUpperCase());
+const capitalised = (label) => String(label).replace(/(^|[\s/(-])([a-zà-ÿ])/g, (_m, a, b) => a + b.toUpperCase());
+
+/** The small words Title Case leaves lower, as the chrome does ("Delete for Good", "Bill of Lading"). */
+const SMALL_WORDS = ["of", "and", "or", "for", "to", "the", "a", "an", "in", "on", "at", "by"];
+const titled = (label) =>
+  capitalised(label).replace(/(\s)([A-Z][a-z]*)(?=\s)/g, (m, sp, w) => (SMALL_WORDS.includes(w.toLowerCase()) ? sp + w.toLowerCase() : m));
+/** The same in SQL, for a code opened out at read time: initcap capitalises every word. */
+const titledSql = (expr) => SMALL_WORDS.reduce((acc, w) => {
+  const up = w[0].toUpperCase() + w.slice(1);
+  return `replace(${acc}, ' ${up} ', ' ${w} ')`;
+}, `initcap(${expr})`);
 
 /** The record each prefix resolves to, with `same:` followed. */
 function recordOf(prefix) {
@@ -262,14 +275,45 @@ function areaModules(key) {
   return moduleKeys().filter((m) => m !== ADMIN_MODULE && areaOf(m) === key);
 }
 
+/**
+ * The papers a record's register types itself (party_document_type): a
+ * client's licence, a supplier's tax card, an entity's statutes, a staff CV.
+ * The vault row's own doc_type only says whose paper it is, so every one of a
+ * client's papers read "Client KYC Scan" (Library audit D-01, D-02).
+ */
+const REGISTER_PAPERS = Object.freeze({
+  CLIENT_DOCUMENT: "client_document",
+  SUPPLIER_DOCUMENT: "supplier_document",
+  ENTITY_DOCUMENT: "entity_document",
+});
+
+/**
+ * The register's name for the paper that holds this file; in the Trash, where
+ * the paper's row is gone, the one its snapshot names.
+ */
+function paperTypeSql(table) {
+  return `COALESCE(
+      (SELECT pdt.name FROM ${table} x JOIN party_document_type pdt ON pdt.document_type_id = x.document_type_id
+        WHERE x.vault_id = dv.doc_id ORDER BY x.created_at DESC LIMIT 1),
+      (SELECT pdt.name FROM party_document_type pdt
+        WHERE pdt.document_type_id = NULLIF(dv.trash_payload->'row'->>'document_type_id', '')::uuid))`;
+}
+
 /** A registered type's name; a dictionary type's; else the code opened out. */
 function typeLabelSql() {
-  const byType = Object.entries(DOC_TYPES).map(([code, t]) => `WHEN dv.doc_type = ${quote(code)} THEN ${quote(titled(t.label))}`);
+  const byType = Object.entries(DOC_TYPES).map(([code, t]) => {
+    const label = quote(titled(t.label));
+    const table = REGISTER_PAPERS[code];
+    return `WHEN dv.doc_type = ${quote(code)} THEN ${table ? `COALESCE(${paperTypeSql(table)}, ${label})` : label}`;
+  });
   return `CASE ${byType.join(" ")}
+    WHEN dv.doc_type LIKE 'EMP\\_%' OR dv.doc_type = 'EMPLOYEE_DOCUMENT' THEN COALESCE(${paperTypeSql("employee_document")},
+      (SELECT pdt.name FROM party_document_type pdt WHERE pdt.code = dv.doc_type LIMIT 1),
+      ${titledSql("replace(regexp_replace(dv.doc_type, '^EMP_', ''), '_', ' ')")})
     WHEN dv.doc_type = 'CV' THEN 'CV'
     WHEN dv.doc_type_ref_id IS NOT NULL THEN (SELECT dr.name_en FROM dictionary_ref dr WHERE dr.ref_id = dv.doc_type_ref_id)
     WHEN r.p = ANY(${arr(MAIL_PREFIXES)}) THEN 'Mail Attachment'
-    WHEN NULLIF(dv.doc_type, '') IS NOT NULL THEN initcap(replace(dv.doc_type, '_', ' '))
+    WHEN NULLIF(dv.doc_type, '') IS NOT NULL THEN ${titledSql("replace(dv.doc_type, '_', ' ')")}
     ELSE 'Document' END`;
 }
 
@@ -494,10 +538,11 @@ async function reachFor(identityClient, user, action = "view") {
  * What one person may REMOVE, for the Trash (DOC-15, owner answers 5 and 6,
  * 10/12/2026): `delete` on the client or supplier master removes that kind of
  * document and may restore it, and `delete` on Corporate Entities (MOD-01)
- * does the same for an entity's documents (audit E-01); `delete` on the vault (Full) deletes for good
+ * does the same for an entity's documents (audit E-01), and `delete` on HR (MOD-12)
+ * for a staff paper (Library audit D6); `delete` on the vault (Full) deletes for good
  * and sees the whole Trash. `modules` are the owner modules held with delete.
  */
-async function removableFor(identityClient, user, kinds = { "MOD-03": true, "MOD-04": true, "MOD-01": true }) {
+async function removableFor(identityClient, user, kinds = { "MOD-03": true, "MOD-04": true, "MOD-01": true, "MOD-12": true }) {
   if (!user) return { all: false, modules: [] };
   if (user.is_ceo === true) return { all: true, modules: Object.keys(kinds) };
   const holds = async (module) =>
@@ -555,6 +600,6 @@ function recordUrl(row) {
 module.exports = {
   recordUrl,
   REF_JOIN, RECORDS, PERSONAL_TYPES, MAIL_PREFIXES, OTHER_TYPES, OTHER_PREFIXES, AREAS, AREA_KEYS, ADMIN_MODULE,
-  columns, readable, reachFor, ownOnly, moduleKeys, areaOf, areaModules, titled, recordOf,
+  columns, readable, reachFor, ownOnly, moduleKeys, areaOf, areaModules, titled, titledSql, recordOf,
   FORMATS, SIGNED, CURRENT, removableFor, legalRecord,
 };

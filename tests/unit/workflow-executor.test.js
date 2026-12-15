@@ -141,3 +141,46 @@ describe("start + act lifecycle", () => {
     expect(r.approved).toBe(false);
   });
 });
+
+/**
+ * Control audit A-07 (15/12/2026): every decision taken in the engine writes
+ * one Audit Log line, in the decision's own transaction. Before, only a party
+ * change was logged, and by its own module.
+ */
+describe("each decision writes an Audit Log line (A-07)", () => {
+  const workflow = { workflow_id: "w1" };
+  const steps = [S(1, "VALIDATE", null, null), S(2, "APPROVE", null, null)];
+
+  function logged(c) {
+    const lines = [];
+    const query = c.query;
+    c.query = async (sql, params) => {
+      if (/INSERT INTO immutable_ledger/.test(sql)) lines.push({ action: params[4], ref: params[6], after: params[8] });
+      return query(sql, params);
+    };
+    return lines;
+  }
+
+  it("validated, then approved, each with its step", async () => {
+    const c = fakeClient({ workflow, steps });
+    const lines = logged(c);
+    await start(c, { eventTypeKey: "invoice.issued", entityRef: "invoice:9", amountXaf: 500 });
+    await act(c, { approvalTaskId: "t1", action: "validate", actor: { user_id: "u1" } });
+    await act(c, { approvalTaskId: "t2", action: "approve", actor: { user_id: "u2" } });
+    const decisions = lines.filter((l) => /^approval\./.test(l.action));
+    expect(decisions.map((l) => l.action)).toEqual(["approval.validated", "approval.approved"]);
+    expect(decisions.every((l) => l.ref === "invoice:9")).toBe(true);
+    const after = JSON.parse(typeof decisions[1].after === "string" ? decisions[1].after : JSON.stringify(decisions[1].after));
+    expect(after.step_seq).toBe(2);
+  });
+
+  it("a rejection is logged with its reason", async () => {
+    const c = fakeClient({ workflow, steps });
+    const lines = logged(c);
+    await start(c, { eventTypeKey: "invoice.issued", entityRef: "invoice:10", amountXaf: 500 });
+    await act(c, { approvalTaskId: "t1", action: "reject", note: "Wrong amount.", actor: { user_id: "u1" } });
+    const line = lines.find((l) => l.action === "approval.rejected");
+    expect(line).toBeTruthy();
+    expect(JSON.stringify(line.after)).toContain("Wrong amount.");
+  });
+});

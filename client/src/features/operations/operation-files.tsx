@@ -66,7 +66,10 @@ export function OperationsFilesPage() {
   const [searchParams] = useSearchParams();
   const [q, setQ] = React.useState(() => searchParams.get("ref") || "");
   const [status, setStatus] = React.useState("ALL");
-  const [serviceTypeId, setServiceTypeId] = React.useState("");
+  // Seeded from the URL so a service type's 360 can link to "all its files".
+  const [serviceTypeId, setServiceTypeId] = React.useState(
+    () => searchParams.get("service_type_id") || "",
+  );
   const [page, setPage] = React.useState(0);
   const [editing, setEditing] = React.useState<api.Dossier | "new" | null>(
     null,

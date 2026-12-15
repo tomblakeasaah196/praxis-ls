@@ -29,7 +29,7 @@ import { SplitPane } from "@/components/ui/split-pane";
 import { isDesktopNow } from "@/lib/use-media-query";
 import { PageHeader } from "@/components/data-list";
 import { HubCrumb, HubTabs } from "@/components/tabbed-hub";
-import { useResource } from "@/lib/use-resource";
+import { useRefresh, useResource } from "@/lib/use-resource";
 import * as api from "@/lib/operations-api";
 import { serviceScope } from "@shared";
 import { placementLabel } from "@/lib/quote-request-api";
@@ -48,6 +48,10 @@ export function ServiceTypesPage() {
     () => api.listServiceTypes({ includeInactive }),
     [includeInactive],
   );
+  // A save refreshes the list AND the open record's dossier (X-03). The forms
+  // used to reload the list only, so after Edit the header kept the old name
+  // and after a first chain the banner still offered "Publish First Template".
+  const refresh = useRefresh();
   const [q, setQ] = React.useState("");
   // `editing` and `templating` open modals over the selected service type.
   // `null` in `editing` means "create new"; `undefined` means "closed" — same
@@ -55,9 +59,12 @@ export function ServiceTypesPage() {
   const [editing, setEditing] = React.useState<
     api.ServiceType | null | undefined
   >(undefined);
-  const [templating, setTemplating] = React.useState<api.ServiceType | null>(
-    null,
-  );
+  // The service whose chain is being published, with the stages of its live
+  // version when it has one (ST-01), so the editor starts from the real chain.
+  const [templating, setTemplating] = React.useState<{
+    svc: api.ServiceType;
+    initial?: api.MilestoneStage[];
+  } | null>(null);
   // The ⚙ policy modal: how THIS service schedules, and what it does when its
   // SLA can no longer be met. Falls back to the tenant default when unset.
   const [policyFor, setPolicyFor] = React.useState<api.ServiceType | null>(
@@ -71,6 +78,7 @@ export function ServiceTypesPage() {
     id: focusId,
     openId: selectId,
     close: closeSel,
+    preselect,
   } = useRecordParam(rows, (r) => r.service_type_id);
   // The desktop's first-row default stays out of the URL; a pick is a step.
   const [defaultId, setDefaultId] = React.useState<string | null>(null);
@@ -102,6 +110,13 @@ export function ServiceTypesPage() {
     // Auto-select the first row once the list arrives, so the split pane is
     // never empty on first paint (matches client-360's behaviour).
     //
+    // Against the FILTERED rows, not all of them (X-02): after a search the
+    // pane kept the service picked before it, which the rail no longer showed,
+    // so the reader saw one service's record beside another's result. When the
+    // picked one leaves the results, the first result opens. A record the URL
+    // points at is moved with `preselect` (replace, not a new step: nobody
+    // navigated).
+    //
     // `!selected` rather than `!selId`, because the selected id can stop being
     // in `rows` without being cleared: untick "Show archived" while an archived
     // service is open and the list re-fetches without it. The pane then rendered
@@ -112,18 +127,21 @@ export function ServiceTypesPage() {
     // list (SplitPane onClose): opening one unasked would cover the list on
     // arrival, and — because closing clears the selection — re-open the sheet
     // the moment the reader closed it.
-    if (!rows.length || !isDesktopNow()) return;
-    if (!selected) setDefaultId(rows[0].service_type_id);
-  }, [rows, selected]);
+    if (!filtered.length || !isDesktopNow()) return;
+    if (selected && filtered.some((r) => r.service_type_id === selected.service_type_id)) return;
+    const first = filtered[0];
+    if (focusId) preselect(first);
+    else setDefaultId(first.service_type_id);
+  }, [filtered, selected, focusId, preselect]);
 
   return (
     <section className={shell}>
       <PageHeader
         eyebrow={<HubCrumb area="Master Data" to="/master" />}
-        title="Service Types"
-        description="The services you sell. Operations files are classified by service type, and each one carries the milestone chain new files start with."
+        title={tr("Service Types")}
+        description={tr("The services you sell. Operations files are classified by service type, and each one carries the milestone chain new files start with.")}
         action={
-          can("create") && <Button onClick={() => setEditing(null)}>New service type</Button>
+          can("create") && <Button onClick={() => setEditing(null)}>{tr("New Service Type")}</Button>
         }
       />
       <HubTabs />
@@ -148,7 +166,7 @@ export function ServiceTypesPage() {
       ) : (
         <SplitPane
           storageKey="master.service-types"
-          label="Service type list width"
+          label={tr("Service type list width")}
           defaultSize={280}
           min={220}
           max={480}
@@ -162,7 +180,7 @@ export function ServiceTypesPage() {
         >
           <div className="space-y-2">
             <Input
-              placeholder="Search service…"
+              placeholder={tr("Search service…")}
               value={q}
               onChange={(e) => setQ(e.target.value)}
             />
@@ -172,13 +190,13 @@ export function ServiceTypesPage() {
                 checked={includeInactive}
                 onChange={(e) => setIncludeInactive(e.target.checked)}
               />
-              Show archived
+              {tr("Show archived")}
             </label>
             <div className="space-y-1 rounded-lg border p-1 lg:max-h-[70vh] lg:overflow-auto">
               {list.loading ? (
-                <LoadingRow label="Loading service types…" />
+                <LoadingRow label={tr("Loading service types…")} />
               ) : filtered.length === 0 ? (
-                <div className="px-3 py-4 micro">No service types.</div>
+                <div className="px-3 py-4 micro">{tr("No service types.")}</div>
               ) : (
                 filtered.map((r) => (
                   <IndexRow
@@ -196,10 +214,10 @@ export function ServiceTypesPage() {
                             produces dossiers with no chain (0310_operations.sql:7). Amber pill on the
                             list keeps the fix one click away rather than buried in a tab. */}
                         {r.is_active && !r.has_active_template && (
-                          <Pill tone="warn">no chain</Pill>
+                          <Pill tone="warn">{tr("No Chain")}</Pill>
                         )}
                         <Pill tone={r.is_active ? "ok" : "mute"}>
-                          {r.is_active ? "Active" : "Off"}
+                          {r.is_active ? tr("Active") : tr("Archived")}
                         </Pill>
                       </div>
                     </div>
@@ -219,14 +237,18 @@ export function ServiceTypesPage() {
             <ServiceTypeDossier
               serviceTypeId={selected.service_type_id}
               onEdit={() => setEditing(selected)}
-              onPublishTemplate={() => setTemplating(selected)}
+              onPublishTemplate={(initial) => setTemplating({ svc: selected, initial })}
               onEditPolicy={() => setPolicyFor(selected)}
-              onChanged={list.reload}
+              onChanged={refresh}
             />
           ) : (
             <EmptyState
-              title="No service type selected"
-              hint="Pick one, or create a new one. A file needs one to carry milestones."
+              title={tr("No service type selected")}
+              hint={
+                can("create")
+                  ? tr("Pick one, or create a new one. A file needs one to carry milestones.")
+                  : tr("Pick one. A file needs one to carry milestones.")
+              }
             />
           )}
         </SplitPane>
@@ -237,14 +259,18 @@ export function ServiceTypesPage() {
         <ServiceTypeForm
           row={editing}
           onClose={() => setEditing(undefined)}
-          onSaved={list.reload}
+          onSaved={refresh}
         />
       )}
       {templating && (
         <TemplateForm
-          svc={templating}
+          svc={templating.svc}
+          // Start from the LIVE chain (ST-01). Without `initial` the editor
+          // opened on the shipped default, so publishing silently reverted a
+          // chain the company had changed. Operations · Milestones passes it.
+          initial={templating.initial}
           onClose={() => setTemplating(null)}
-          onSaved={list.reload}
+          onSaved={refresh}
         />
       )}
       {policyFor && (
@@ -252,6 +278,7 @@ export function ServiceTypesPage() {
           serviceTypeId={policyFor.service_type_id}
           serviceTypeName={policyFor.name_en || policyFor.name_fr}
           onClose={() => setPolicyFor(null)}
+          onSaved={refresh}
         />
       )}
     </section>

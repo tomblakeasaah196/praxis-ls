@@ -30,9 +30,19 @@
  * rendering trusts `money.masked` from the server — never re-computed here.
  */
 import { AccessLink } from "@/components/ui/access-link";
-import { useCan, useCanOpenRoute } from "@/lib/route-access";
+import { useCan, useCanOpenRoute, useHoldsModule } from "@/lib/route-access";
 import * as React from "react";
-import { tr } from "@/lib/i18n";
+import { tr, tv } from "@/lib/i18n";
+import { useConfirm } from "@/components/ui/use-confirm";
+import { InfoHint } from "@/components/ui/info-hint";
+import { ResponsiveList, RecordCard } from "@/components/ui/responsive-list";
+import { useBaseCurrency } from "@/lib/use-base-currency";
+import {
+  dictionaryCategoryLabel,
+  fileStatusLabel,
+  segmentLabel,
+  territoryLabel,
+} from "./service-type-labels";
 import { stageLabel } from "@/lib/stage-name";
 import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
@@ -73,7 +83,7 @@ function MiniTable({
   head,
   children,
   empty,
-  emptyLabel = "Nothing here yet.",
+  emptyLabel,
 }: {
   head: React.ReactNode;
   children: React.ReactNode;
@@ -81,7 +91,11 @@ function MiniTable({
   emptyLabel?: string;
 }) {
   if (empty)
-    return <div className="px-3 py-6 text-center micro">{emptyLabel}</div>;
+    return (
+      <div className="px-3 py-6 text-center micro">
+        {emptyLabel ?? tr("Nothing here yet.")}
+      </div>
+    );
   return (
     <div className="overflow-x-auto rounded-lg border">
       <table className="w-full text-sm">
@@ -203,8 +217,22 @@ const CATEGORY_TONE: Record<string, "ok" | "warn" | "mute" | "blue" | "bad"> = {
   other: "mute",
 };
 
-function humanTerritory(t?: string | null): string {
-  return t ? t.replace(/_/g, " ").toLowerCase() : "—";
+/** The live version's stages in the editor's shape, so "Publish New Version"
+ *  starts from the chain the company has, not the shipped one (ST-01). */
+function activeStages(
+  templates: api.ServiceTypeDossier["templates"],
+): api.MilestoneStage[] | undefined {
+  const live = templates.find((t) => t.is_active);
+  if (!live || !live.stages.length) return undefined;
+  return live.stages.map((s) => ({
+    ...s,
+    stage_seq: Number(s.stage_seq),
+    is_anchor: s.is_anchor ?? undefined,
+    is_target_lock: s.is_target_lock ?? undefined,
+    is_client_visible: s.is_client_visible ?? undefined,
+    is_optional: s.is_optional ?? undefined,
+    is_system: s.is_system ?? undefined,
+  }));
 }
 
 /* ── Readiness banner ─────────────────────────────────────────────────────── */
@@ -227,15 +255,16 @@ function ReadinessBanner({
       <div className="rounded-lg border border-warn/40 bg-warn-fill/40 px-4 py-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-2 text-sm text-foreground">
-            <Pill tone="warn">No milestone template</Pill>
+            <Pill tone="warn">{tr("No milestone template")}</Pill>
             <span className="text-muted-foreground">
-              New files of this service type ship with no milestone chain
-              until a template is published.
+              {tr(
+                "New files of this service type ship with no milestone chain until a template is published.",
+              )}
             </span>
           </div>
           {canPublish && (
             <Button size="sm" onClick={onPublishTemplate}>
-              Publish first template
+              {tr("Publish First Template")}
             </Button>
           )}
         </div>
@@ -244,16 +273,21 @@ function ReadinessBanner({
   }
   // Once the template exists, downgrade to a light checklist so the page reads
   // green rather than screaming — the sub-items still show what's still to do.
+  // @prose:keep checklist lines are statements that are true or not yet, read beside a tick, not names
   const items: { ok: boolean; label: string }[] = [
     {
       ok: readiness.has_active_template,
-      label: `Active milestone template v${readiness.active_template_version}`,
+      label: tv("Active milestone template v{{version}}", {
+        version: readiness.active_template_version ?? "",
+      }),
     },
     {
       ok: readiness.has_dictionary_line,
-      label: "At least one financial dictionary line scoped to this service",
+      label: tr(
+        "At least one financial dictionary line scoped to this service",
+      ),
     },
-    { ok: readiness.ever_used, label: "Ever used on a file" },
+    { ok: readiness.ever_used, label: tr("Ever used on a file") },
     // `ever_billed` is null when the caller can't see finance — omit it then
     // rather than imply "no revenue" from a masked view.
     ...(readiness.ever_billed === null
@@ -261,14 +295,14 @@ function ReadinessBanner({
       : [
           {
             ok: readiness.ever_billed === true,
-            label: "Ever billed on a FINAL invoice",
+            label: tr("Billed on a final invoice"),
           },
         ]),
   ];
   return (
     <div className="rounded-lg border border-[rgb(var(--ok))]/40 bg-[rgb(var(--ok)/0.06)] px-4 py-3">
       <div className="flex flex-wrap items-center gap-3 text-sm">
-        <Pill tone="ok">Ready</Pill>
+        <Pill tone="ok">{tr("Ready")}</Pill>
         <ul className="flex flex-wrap gap-x-4 gap-y-1 text-muted-foreground">
           {items.map((it) => (
             <li key={it.label} className="flex items-center gap-1.5">
@@ -289,12 +323,101 @@ function ReadinessBanner({
   );
 }
 
+/* ── Files opened before the chain (D6) ───────────────────────────────────── */
+
+/**
+ * "Apply to N open files without a chain" (D6, ST-05).
+ *
+ * A file takes its chain when it is opened, so files opened before the service
+ * had one never got it, and nothing gave it to them later. Once a chain exists,
+ * this offers it to them. The count is the server's (`stats.files_without_chain`:
+ * open and in-progress files only, completed and cancelled ones left alone) and
+ * the button is drawn only for a role that may publish a chain (MOD-31 create),
+ * the grant the route asks.
+ */
+function ApplyChainOffer({
+  serviceTypeId,
+  count,
+  version,
+  onApplied,
+}: {
+  serviceTypeId: string;
+  count: number;
+  version: number | null;
+  onApplied: () => void;
+}) {
+  const toast = useToast();
+  const [confirm, confirmDialog] = useConfirm();
+  const [busy, setBusy] = React.useState(false);
+  async function apply() {
+    const ok = await confirm({
+      title:
+        count === 1
+          ? tr("Apply the chain to 1 open file?")
+          : tv("Apply the chain to {{count}} open files?", { count }),
+      body: tv(
+        "Each file gets the stages of version {{version}}, scheduled from the day it was opened. Completed and cancelled files are left alone, and a file that already has a chain is not touched.",
+        { version: version ?? "" },
+      ),
+      confirmLabel: tr("Apply Chain"),
+    });
+    if (!ok) return;
+    setBusy(true);
+    try {
+      const out = await api.applyMilestonesToOpenFiles(serviceTypeId);
+      if (out.failed.length) {
+        toast.error(
+          tv(
+            "The chain was applied to {{applied}} files. These could not take it: {{refs}}",
+            {
+              applied: out.applied,
+              refs: out.failed.map((f) => f.ref).join(", "),
+            },
+          ),
+        );
+      } else {
+        toast.success(
+          out.applied === 1
+            ? tr("The chain was applied to 1 file")
+            : tv("The chain was applied to {{count}} files", {
+                count: out.applied,
+              }),
+        );
+      }
+      onApplied();
+    } catch (e) {
+      reportActionError(e);
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-warn/40 bg-warn-fill/40 px-4 py-3 text-sm">
+      <span className="text-foreground">
+        {count === 1
+          ? tr("1 open file of this service has no milestone chain.")
+          : tv(
+              "{{count}} open files of this service have no milestone chain.",
+              { count },
+            )}
+      </span>
+      <Button size="sm" loading={busy} onClick={() => void apply()}>
+        {count === 1
+          ? tr("Apply to 1 Open File Without a Chain")
+          : tv("Apply to {{count}} Open Files Without a Chain", { count })}
+      </Button>
+      {confirmDialog}
+    </div>
+  );
+}
+
 /* ── Header ─────────────────────────────────────────────────────────────── */
 
 function Header({
   st,
   onEdit,
   onArchive,
+  onRestore,
   archiving,
   canEdit,
   canArchive,
@@ -302,12 +425,16 @@ function Header({
   st: api.ServiceType;
   onEdit: () => void;
   onArchive: () => void;
+  /** Bring an archived service back (ST-03): PATCH is_active true. */
+  onRestore: () => void;
   archiving: boolean;
-  /** PATCH /service-types/:id is MOD-79 edit. */
+  /** PATCH /service-types/:id is MOD-79 edit, and so is Restore (it is that PATCH). */
   canEdit: boolean;
   /** DELETE /service-types/:id (the archive) is MOD-79 delete. */
   canArchive: boolean;
 }) {
+  const mayArchive = canArchive && st.is_active && !st.is_system;
+  const mayRestore = canEdit && !st.is_active;
   return (
     <div className="rounded-xl border bg-card p-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -319,11 +446,11 @@ function Header({
               {st.name_en || st.name_fr}
             </h2>
             <Pill tone={st.is_active ? "ok" : "mute"}>
-              {st.is_active ? "Active" : "Archived"}
+              {st.is_active ? tr("Active") : tr("Archived")}
             </Pill>
             {st.is_system && <Pill tone="blue">{tr("System")}</Pill>}
             {st.territory && (
-              <Pill tone="mute">{humanTerritory(st.territory)}</Pill>
+              <Pill tone="mute">{territoryLabel(st.territory)}</Pill>
             )}
           </div>
           <p className="mt-1 micro">
@@ -337,21 +464,31 @@ function Header({
               .join(" · ")}
           </p>
         </div>
-        {(canEdit || (canArchive && st.is_active && !st.is_system)) && (
+        {(canEdit || mayArchive) && (
           <div className="flex flex-wrap gap-2">
             {canEdit && (
               <Button size="sm" variant="ghost" onClick={onEdit}>
-                Edit
+                {tr("Edit")}
               </Button>
             )}
-            {canArchive && st.is_active && !st.is_system && (
+            {mayArchive && (
               <Button
                 size="sm"
                 variant="outline"
                 loading={archiving}
                 onClick={onArchive}
               >
-                Archive
+                {tr("Archive")}
+              </Button>
+            )}
+            {mayRestore && (
+              <Button
+                size="sm"
+                variant="outline"
+                loading={archiving}
+                onClick={onRestore}
+              >
+                {tr("Restore")}
               </Button>
             )}
           </div>
@@ -422,50 +559,58 @@ function MilestonesTab({
     const out = await api.renameMilestoneStage(stageId, body);
     const n = out.open_instances_updated ?? 0;
     toast.success(
-      n > 0
-        ? `Renamed, and updated ${n} open file${n === 1 ? "" : "s"}`
-        : "Renamed",
+      n === 0
+        ? tr("Renamed")
+        : n === 1
+          ? tr("Renamed, and updated 1 open file")
+          : tv("Renamed, and updated {{count}} open files", { count: n }),
     );
     onRenamed();
   };
   return (
     <div className="space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="micro">
-          A new version applies to future files only.
-        </p>
+      <div className="flex flex-wrap items-center justify-end gap-2">
         {(mayOpenMilestones || mayPolicy || mayPublish) && (
-          <div className="flex gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             {mayOpenMilestones && (
               <Button
                 size="sm"
                 variant="outline"
                 onClick={() => navigate("/operations/milestones")}
               >
-                Open in Milestones
+                {tr("Open in Milestones")}
               </Button>
             )}
             {/* The stages say WHAT happens; the policy says how the schedule
                 behaves when reality does not cooperate. They belong together. */}
             {mayPolicy && (
               <Button size="sm" variant="outline" onClick={onEditPolicy}>
-                Scheduling policy
+                {tr("Scheduling Policy")}
               </Button>
             )}
             {mayPublish && (
-              <Button size="sm" onClick={onPublish}>
-                {templates.some((t) => t.is_active)
-                  ? "Publish new version"
-                  : "Publish first template"}
-              </Button>
+              <>
+                <Button size="sm" onClick={onPublish}>
+                  {templates.some((t) => t.is_active)
+                    ? tr("Publish New Version")
+                    : tr("Publish First Template")}
+                </Button>
+                {/* Was a printed line beside the buttons (ST-17). */}
+                <InfoHint label={tr("About publishing a version")}>
+                  {tr(
+                    "A new version applies to files opened after it. Files already open keep the stages they were given.",
+                  )}
+                </InfoHint>
+              </>
             )}
           </div>
         )}
       </div>
       {templates.length === 0 ? (
         <div className="rounded-lg border px-3 py-6 text-center micro">
-          No template versions yet. Publish one to give this service a
-          milestone chain.
+          {tr(
+            "No template versions yet. Publish one to give this service a milestone chain.",
+          )}
         </div>
       ) : (
         templates.map((t) => {
@@ -476,99 +621,169 @@ function MilestonesTab({
               <div className="flex flex-wrap items-center justify-between gap-2 border-b bg-muted/40 px-3 py-2">
                 <div className="flex flex-wrap items-center gap-2 text-sm">
                   <span className="font-medium text-foreground">
-                    Version {t.version}
+                    {tv("Version {{version}}", { version: t.version })}
                   </span>
                   {t.is_active ? (
                     <Pill tone="ok">{tr("Active")}</Pill>
                   ) : (
-                    <Pill tone="mute">Superseded</Pill>
+                    <Pill tone="mute">{tr("Superseded")}</Pill>
                   )}
                   <span className="micro">
-                    {t.stages.length} stage{t.stages.length === 1 ? "" : "s"}
+                    {t.stages.length === 1
+                      ? tr("1 Stage")
+                      : tv("{{count}} Stages", { count: t.stages.length })}
                   </span>
                   {/* The one invariant a published chain can silently violate. */}
                   {totals.map(([seg, total]) => (
                     <Pill key={seg} tone={segmentOk(seg, total) ? "ok" : "bad"}>
-                      {seg === "MAIN" ? "" : `${seg} `}
+                      {seg === "MAIN" ? "" : `${segmentLabel(seg)} `}
                       {total}
-                      {seg === "STEADY" ? " (cadence)" : " / 100"}
+                      {seg === "STEADY" ? "" : " / 100"}
                     </Pill>
                   ))}
                 </div>
-                <span className="micro">Published {dateFmt(t.created_at)}</span>
+                <span className="micro">
+                  {tv("Published {{date}}", { date: dateFmt(t.created_at) })}
+                </span>
               </div>
               {t.stages.length === 0 ? (
-                <div className="px-3 py-4 micro">No stages on this version.</div>
+                <div className="px-3 py-4 micro">
+                  {tr("No stages on this version.")}
+                </div>
               ) : (
-                <MiniTable
-                  empty={false}
-                  head={
-                    <>
-                      <Th>Seq</Th>
-                      <Th>{tr("Code")}</Th>
-                      <Th>{tr("Label (FR)")}</Th>
-                      <Th>Label (EN)</Th>
-                      {/* The two columns the meeting was actually about and this
-                          table did not show: what share of the file's time a stage
-                          gets, and who we are waiting on for it. */}
-                      <Th r>Weight</Th>
-                      <Th>{tr("Owner")}</Th>
-                      <Th r>Offset (days)</Th>
-                    </>
-                  }
-                >
-                  {t.stages.map((s) => (
-                    <tr key={s.stage_id}>
-                      <Td>{s.stage_seq}</Td>
-                      <Td>
-                        <span className="font-mono text-xs">{s.code}</span>
-                      </Td>
-                      {/* Editable in place on the ACTIVE version only: a
-                          superseded version's wording is history. */}
-                      <Td>
-                        {t.is_active && s.stage_id && mayRename ? (
+                <ResponsiveList
+                  items={t.stages}
+                  className="p-2"
+                  renderItem={(s) => (
+                    <RecordCard
+                      title={
+                        <span>
+                          <span className="num mr-1.5 text-muted-foreground">
+                            {s.stage_seq}
+                          </span>
+                          {stageLabel(s.label_fr, s.label_en) || s.code}
+                        </span>
+                      }
+                      subtitle={<span className="font-mono">{s.code}</span>}
+                      meta={[
+                        [tr("Label (FR)"), s.label_fr],
+                        [tr("Label (EN)"), s.label_en || "—"],
+                        [tr("Weight"), `${s.weight ?? 0}%`],
+                        [tr("Owner"), owners.label(s.owner_tier)],
+                        [
+                          tr("Offset (Days)"),
+                          String(s.default_offset_days ?? 0),
+                        ],
+                      ]}
+                    >
+                      {t.is_active && s.stage_id && mayRename ? (
+                        <div className="mt-2 space-y-1">
                           <InlineEdit
-                            label={`${s.code} French label`}
+                            label={tv("{{code}} French label", {
+                              code: s.code,
+                            })}
                             value={s.label_fr}
                             required
                             onSave={(next) =>
                               rename(s.stage_id as string, { label_fr: next })
                             }
                           />
-                        ) : (
-                          s.label_fr
-                        )}
-                      </Td>
-                      <Td>
-                        {t.is_active && s.stage_id && mayRename ? (
                           <InlineEdit
-                            label={`${s.code} English label`}
+                            label={tv("{{code}} English label", {
+                              code: s.code,
+                            })}
                             value={s.label_en || ""}
-                            placeholder="Add the English name"
+                            placeholder={tr("Add the English name")}
                             onSave={(next) =>
                               rename(s.stage_id as string, {
                                 label_en: next.trim() || null,
                               })
                             }
                           />
-                        ) : (
-                          s.label_en || "—"
-                        )}
-                      </Td>
-                      <Td r>
-                        {s.weight ?? 0}%
-                        {horizon > 0 && (s.weight ?? 0) > 0 && s.chain_segment !== "STEADY" ? (
-                          <span className="micro text-muted-foreground">
-                            {" "}
-                            ≈{Math.round(((horizon * (s.weight ?? 0)) / 100) * 10) / 10}
-                          </span>
-                        ) : null}
-                      </Td>
-                      <Td>{owners.label(s.owner_tier)}</Td>
-                      <Td r>{s.default_offset_days}</Td>
-                    </tr>
-                  ))}
-                </MiniTable>
+                        </div>
+                      ) : null}
+                    </RecordCard>
+                  )}
+                >
+                  <MiniTable
+                    empty={false}
+                    head={
+                      <>
+                        <Th>{tr("Seq")}</Th>
+                        <Th>{tr("Code")}</Th>
+                        <Th>{tr("Label (FR)")}</Th>
+                        <Th>{tr("Label (EN)")}</Th>
+                        {/* The two columns the meeting was actually about and this
+                          table did not show: what share of the file's time a stage
+                          gets, and who we are waiting on for it. */}
+                        <Th r>{tr("Weight")}</Th>
+                        <Th>{tr("Owner")}</Th>
+                        <Th r>{tr("Offset (Days)")}</Th>
+                      </>
+                    }
+                  >
+                    {t.stages.map((s) => (
+                      <tr key={s.stage_id}>
+                        <Td>{s.stage_seq}</Td>
+                        <Td>
+                          <span className="font-mono text-xs">{s.code}</span>
+                        </Td>
+                        {/* Editable in place on the ACTIVE version only: a
+                          superseded version's wording is history. */}
+                        <Td>
+                          {t.is_active && s.stage_id && mayRename ? (
+                            <InlineEdit
+                              label={tv("{{code}} French label", {
+                                code: s.code,
+                              })}
+                              value={s.label_fr}
+                              required
+                              onSave={(next) =>
+                                rename(s.stage_id as string, { label_fr: next })
+                              }
+                            />
+                          ) : (
+                            s.label_fr
+                          )}
+                        </Td>
+                        <Td>
+                          {t.is_active && s.stage_id && mayRename ? (
+                            <InlineEdit
+                              label={tv("{{code}} English label", {
+                                code: s.code,
+                              })}
+                              value={s.label_en || ""}
+                              placeholder={tr("Add the English name")}
+                              onSave={(next) =>
+                                rename(s.stage_id as string, {
+                                  label_en: next.trim() || null,
+                                })
+                              }
+                            />
+                          ) : (
+                            s.label_en || "—"
+                          )}
+                        </Td>
+                        <Td r>
+                          {s.weight ?? 0}%
+                          {horizon > 0 &&
+                          (s.weight ?? 0) > 0 &&
+                          s.chain_segment !== "STEADY" ? (
+                            <span className="micro text-muted-foreground">
+                              {" "}
+                              ≈
+                              {Math.round(
+                                ((horizon * (s.weight ?? 0)) / 100) * 10,
+                              ) / 10}
+                            </span>
+                          ) : null}
+                        </Td>
+                        <Td>{owners.label(s.owner_tier)}</Td>
+                        <Td r>{s.default_offset_days}</Td>
+                      </tr>
+                    ))}
+                  </MiniTable>
+                </ResponsiveList>
               )}
             </div>
           );
@@ -610,7 +825,7 @@ function CoreToggle({
       label={
         <span className="text-xs">
           {tr("Core")}
-          <span className="sr-only"> — {label}</span>
+          <span className="sr-only">: {label}</span>
         </span>
       }
     />
@@ -635,8 +850,19 @@ function DictionaryTab({
   // Tiering, adding and removing a line are PUT/DELETE /service-types/:id/dictionary/:itemId:
   // MOD-79 edit (service_type.routes.js). A reader sees the tier, not the controls.
   const mayEdit = useCan("MOD-79")("edit");
-  const dictHref = (code: string) =>
-    `/master/financial-dictionary?focus=${encodeURIComponent(code)}`;
+  // ?focus takes the line's id (dictionary-register.ts). A code here opened
+  // nothing: the dictionary looked "#D081" up as an id and found no line.
+  const dictHref = (id: string) =>
+    `/master/financial-dictionary?focus=${encodeURIComponent(id)}`;
+
+  const scopedEmpty = mayEdit
+    ? tv(
+        "No dictionary line is scoped to {{service}} yet. Use the search above to add one.",
+        { service: serviceKey },
+      )
+    : tv("No dictionary line is scoped to {{service}} yet.", {
+        service: serviceKey,
+      });
 
   /** What Suggest charges offers for a file of this type: core ticked, the
    *  rest under "More charges". */
@@ -654,12 +880,25 @@ function DictionaryTab({
         .then(reload),
     );
 
-  const unlink = (d: api.ServiceTypeDictionaryItem) =>
+  const [confirm, confirmDialog] = useConfirm();
+  /** Take a line off this service, after saying what that changes (ST-14).
+   *  The line itself stays in the dictionary for every other service. */
+  const unlink = async (d: api.ServiceTypeDictionaryItem) => {
+    const ok = await confirm({
+      title: tv("Remove {{code}} from this service?", { code: d.code }),
+      body: tr(
+        "Costings and invoices of this service stop offering it first. The line stays in the dictionary for every other service, and documents already made keep it.",
+      ),
+      confirmLabel: tr("Remove Line"),
+      destructive: true,
+    });
+    if (!ok) return;
     act.run(d.dictionary_item_id, () =>
       api
         .removeServiceTypeDictionaryTier(serviceTypeId, d.dictionary_item_id)
         .then(reload),
     );
+  };
 
   /**
    * A line picked here is added as one of the service's MORE charges, not as
@@ -672,20 +911,40 @@ function DictionaryTab({
     if (!dictionaryItemId) return;
     act.run(dictionaryItemId, () =>
       api
-        .setServiceTypeDictionaryTier(
-          serviceTypeId,
-          dictionaryItemId,
-          "FULL",
-        )
+        .setServiceTypeDictionaryTier(serviceTypeId, dictionaryItemId, "FULL")
         .then(reload),
     );
   };
+
+  // State is whether the line is in use (ST-26). It printed "Disbursement"
+  // for a débours, which is the Category column's word, and "On" otherwise.
+  const statePill = (d: api.ServiceTypeDictionaryItem) =>
+    d.is_active === false ? (
+      <Pill tone="mute">{tr("Inactive")}</Pill>
+    ) : (
+      <Pill tone="ok">{tr("Active")}</Pill>
+    );
+  const removeButton = (d: api.ServiceTypeDictionaryItem) =>
+    mayEdit && (
+      <button
+        type="button"
+        disabled={act.busyId === d.dictionary_item_id}
+        onClick={() => void unlink(d)}
+        aria-label={tv("Remove {{code}} from {{service}}", {
+          code: d.code,
+          service: serviceKey,
+        })}
+        className="text-xs text-muted-foreground underline underline-offset-2 hover:text-foreground disabled:opacity-50"
+      >
+        {tr("Remove")}
+      </button>
+    );
 
   const renderRow =
     (showTier: boolean) => (d: api.ServiceTypeDictionaryItem) => (
       <tr key={d.dictionary_item_id}>
         <Td>
-          <DeepLink href={dictHref(d.code)}>{d.code}</DeepLink>
+          <DeepLink href={dictHref(d.dictionary_item_id)}>{d.code}</DeepLink>
         </Td>
         <Td>{d.label_en || d.label_fr}</Td>
         {showTier && (
@@ -705,7 +964,9 @@ function DictionaryTab({
           </Td>
         )}
         <Td>
-          <Pill tone={CATEGORY_TONE[d.category] || "mute"}>{d.category}</Pill>
+          <Pill tone={CATEGORY_TONE[d.category] || "mute"}>
+            {dictionaryCategoryLabel(d.category)}
+          </Pill>
         </Td>
         <Td>{d.shipping_line || "—"}</Td>
         <Td r>
@@ -714,95 +975,134 @@ function DictionaryTab({
             : "—"}
         </Td>
         <Td>{d.currency || "—"}</Td>
-        <Td>
-          {d.is_active === false ? (
-            <Pill tone="mute">{tr("Off")}</Pill>
-          ) : d.is_disbursement ? (
-            <Pill tone="blue">{tr("Disbursement")}</Pill>
-          ) : (
-            <Pill tone="ok">On</Pill>
-          )}
-        </Td>
-        {showTier && mayEdit && (
-          <Td>
-            <button
-              type="button"
-              disabled={act.busyId === d.dictionary_item_id}
-              onClick={() => unlink(d)}
-              aria-label={`Remove ${d.code} from ${serviceKey}`}
-              className="text-xs text-muted-foreground underline underline-offset-2 hover:text-foreground disabled:opacity-50"
-            >
-              Remove
-            </button>
-          </Td>
-        )}
+        <Td>{statePill(d)}</Td>
+        {showTier && mayEdit && <Td>{removeButton(d)}</Td>}
       </tr>
+    );
+
+  /** The same line as a card, for a phone (ST-19): the table is nine columns. */
+  const renderCard =
+    (showTier: boolean) => (d: api.ServiceTypeDictionaryItem) => (
+      <RecordCard
+        title={<DeepLink href={dictHref(d.dictionary_item_id)}>{d.code}</DeepLink>}
+        subtitle={d.label_en || d.label_fr}
+        pills={
+          <>
+            <Pill tone={CATEGORY_TONE[d.category] || "mute"}>
+              {dictionaryCategoryLabel(d.category)}
+            </Pill>
+            {statePill(d)}
+          </>
+        }
+        actions={showTier ? removeButton(d) || undefined : undefined}
+        meta={[
+          [tr("Shipping Line"), d.shipping_line || "—"],
+          [
+            tr("Default Price"),
+            d.default_price != null && d.default_price !== ""
+              ? `${money(d.default_price)} ${d.currency || ""}`.trim()
+              : "—",
+          ],
+        ]}
+      >
+        {showTier ? (
+          <div className="mt-2">
+            {mayEdit ? (
+              <CoreToggle
+                value={(d.tier || "BASIC") as api.Tier}
+                busy={act.busyId === d.dictionary_item_id}
+                label={d.label_en || d.label_fr || d.code}
+                onChange={(t) => setTier(d, t)}
+              />
+            ) : (d.tier || "BASIC") === "BASIC" ? (
+              <Pill tone="ok">{tr("Core")}</Pill>
+            ) : null}
+          </div>
+        ) : null}
+      </RecordCard>
     );
 
   return (
     <div className="space-y-4">
+      {/* The paragraph that led this tab is behind the ⓘ now (ST-17), and the
+          link draws nothing for a reader who cannot open the dictionary
+          (ST-08, rule seven): it stayed on screen as plain text. */}
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="micro">
-          Financial dictionary lines applicable to{" "}
-          <span className="font-mono">{serviceKey}</span>. Costing sheets,
-          margin sims and invoices for files of this type surface these first
-          when picking a line.
-        </p>
-        <DeepLink href="/master/financial-dictionary">
-          Open dictionary →
-        </DeepLink>
+        <span className="flex items-center gap-1.5">
+          <h3 className="text-sm font-semibold text-foreground">
+            {tr("Charges for This Service")}
+          </h3>
+          <InfoHint label={tr("About charges for this service")}>
+            {tr(
+              "Costing sheets, margin simulations and invoices of this service offer these lines first. Suggest Charges ticks the core lines and offers the others unticked. A line added here starts unticked: tick Core once it belongs on almost every file of this service.",
+            )}
+          </InfoHint>
+        </span>
+        <AccessLink
+          to="/master/financial-dictionary"
+          className="text-sm text-primary-ink underline underline-offset-2 hover:opacity-80"
+        >
+          {tr("Open dictionary →")}
+        </AccessLink>
       </div>
 
       {/* What Suggest charges offers for a file of this type. */}
       <div className="grid grid-cols-2 gap-2">
-        <Stat label="Core: offered ticked" value={num(counts.core)} />
-        <Stat label="More charges: offered unticked" value={num(counts.more)} />
+        <Stat label={tr("Core Charges")} value={num(counts.core)} />
+        <Stat label={tr("More Charges")} value={num(counts.more)} />
       </div>
 
       {mayEdit && (
         <div className="flex flex-wrap items-end justify-between gap-2">
-          <div className="min-w-[18rem] flex-1">
-            <div className="micro mb-1">Add a line to this service</div>
+          <div className="min-w-0 flex-1 sm:min-w-[18rem]">
+            <div className="micro mb-1">{tr("Add a Line to This Service")}</div>
             <DictionaryFinder
-              label={`Add a dictionary line to ${serviceKey}`}
-              placeholder="Search a charge to add…"
+              label={tv("Add a dictionary line to {{service}}", {
+                service: serviceKey,
+              })}
+              placeholder={tr("Search a charge to add…")}
               allowEmpty={false}
               // Mapping adds each fulfilment mode as its own row (F2).
               groupSiblings={false}
               onPick={(id) => addLine(id)}
             />
           </div>
-          <p className="micro max-w-sm">
-            {tr("Added under More charges. Tick Core once it belongs on almost every file of this type.")}
-          </p>
         </div>
       )}
 
       {act.error && <ErrorState message={act.error} />}
 
-      <MiniTable
-        empty={scoped.length === 0}
-        emptyLabel={
-          mayEdit
-            ? `No dictionary line is scoped to ${serviceKey} yet. Use the search above to add one.`
-            : `No dictionary line is scoped to ${serviceKey} yet.`
-        }
-        head={
-          <>
-            <Th>{tr("Code")}</Th>
-            <Th>{tr("Label")}</Th>
-            <Th>{tr("Core")}</Th>
-            <Th>{tr("Category")}</Th>
-            <Th>{tr("Shipping line")}</Th>
-            <Th r>{tr("Default price")}</Th>
-            <Th>{tr("Currency")}</Th>
-            <Th>{tr("State")}</Th>
-            {mayEdit && <Th></Th>}
-          </>
-        }
+      {confirmDialog}
+
+      <ResponsiveList
+        items={scoped}
+        renderItem={renderCard(true)}
+        empty={<div className="px-3 py-6 text-center micro">{scopedEmpty}</div>}
       >
-        {scoped.map(renderRow(true))}
-      </MiniTable>
+        <MiniTable
+          empty={scoped.length === 0}
+          emptyLabel={scopedEmpty}
+          head={
+            <>
+              <Th>{tr("Code")}</Th>
+              <Th>{tr("Label")}</Th>
+              <Th>{tr("Core")}</Th>
+              <Th>{tr("Category")}</Th>
+              <Th>{tr("Shipping Line")}</Th>
+              <Th r>{tr("Default Price")}</Th>
+              <Th>{tr("Currency")}</Th>
+              <Th>{tr("State")}</Th>
+              {mayEdit && (
+                <Th>
+                  <span className="sr-only">{tr("Actions")}</span>
+                </Th>
+              )}
+            </>
+          }
+        >
+          {scoped.map(renderRow(true))}
+        </MiniTable>
+      </ResponsiveList>
 
       {/* Generic bucket — collapsed by default so the tab reads about THIS
           service, but discoverable because a dossier of this type will surface
@@ -815,11 +1115,12 @@ function DictionaryTab({
         >
           <span>
             <span className="font-medium text-foreground">
-              Also applicable: any service
+              {tr("Also Applicable to Any Service")}
             </span>
             <span className="ml-2 micro">
-              {generic.length} line{generic.length === 1 ? "" : "s"} not scoped
-              to a specific service
+              {generic.length === 1
+                ? tr("1 Line")
+                : tv("{{count}} Lines", { count: generic.length })}
             </span>
           </span>
           <span aria-hidden className="micro">
@@ -828,22 +1129,24 @@ function DictionaryTab({
         </button>
         {showGeneric && (
           <div className="border-t p-3">
-            <MiniTable
-              empty={generic.length === 0}
-              head={
-                <>
-                  <Th>{tr("Code")}</Th>
-                  <Th>{tr("Label")}</Th>
-                  <Th>{tr("Category")}</Th>
-                  <Th>{tr("Shipping line")}</Th>
-                  <Th r>{tr("Default price")}</Th>
-                  <Th>{tr("Currency")}</Th>
-                  <Th>{tr("State")}</Th>
-                </>
-              }
-            >
-              {generic.map(renderRow(false))}
-            </MiniTable>
+            <ResponsiveList items={generic} renderItem={renderCard(false)}>
+              <MiniTable
+                empty={generic.length === 0}
+                head={
+                  <>
+                    <Th>{tr("Code")}</Th>
+                    <Th>{tr("Label")}</Th>
+                    <Th>{tr("Category")}</Th>
+                    <Th>{tr("Shipping Line")}</Th>
+                    <Th r>{tr("Default Price")}</Th>
+                    <Th>{tr("Currency")}</Th>
+                    <Th>{tr("State")}</Th>
+                  </>
+                }
+              >
+                {generic.map(renderRow(false))}
+              </MiniTable>
+            </ResponsiveList>
           </div>
         )}
       </div>
@@ -857,16 +1160,42 @@ function DossiersTab({
   dossiers,
   more,
   stats,
+  serviceTypeId,
+  masked,
 }: {
   dossiers: api.ServiceTypeDossierRow[];
   more: number;
   stats: api.ServiceTypeDossier["stats"];
+  serviceTypeId: string;
+  /** The reader cannot see finance (`money.masked`): the Billed column is not
+   *  drawn at all (ST-06), rather than drawn as a column of dashes. */
+  masked: boolean;
 }) {
+  /** One file's billed figure, in its own currency. A file billed in more than
+   *  one currency has no single total, and says so rather than adding them. */
+  const billed = (d: api.ServiceTypeDossierRow) =>
+    d.billed_mixed
+      ? tr("Several currencies")
+      : Number(d.billed_ttc) > 0
+        ? money(d.billed_ttc ?? 0, d.billed_currency || undefined)
+        : "—";
+  const stage = (d: api.ServiceTypeDossierRow) =>
+    stageLabel(d.current_milestone, d.current_milestone_en) ||
+    (d.status !== "COMPLETED" && d.milestone_total === 0 ? (
+      <span className="text-warn">{tr("No chain")}</span>
+    ) : (
+      "—"
+    ));
+  const fileHref = (d: api.ServiceTypeDossierRow) =>
+    `/operations/files?ref=${encodeURIComponent(d.ref)}`;
   return (
     <div className="space-y-4">
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
         <Stat label={tr("Open")} value={num(stats.dossiers_open)} />
-        <Stat label={tr("In progress")} value={num(stats.dossiers_in_progress)} />
+        <Stat
+          label={tr("In Progress")}
+          value={num(stats.dossiers_in_progress)}
+        />
         <Stat label={tr("Completed")} value={num(stats.dossiers_completed)} />
         <Stat
           label={tr("Cancelled")}
@@ -874,59 +1203,96 @@ function DossiersTab({
           tone="warn"
         />
       </div>
-      <MiniTable
-        empty={dossiers.length === 0}
-        emptyLabel="No operations files have ever been opened for this service type."
-        head={
-          <>
-            <Th>{tr("Reference")}</Th>
-            <Th>{tr("Client")}</Th>
-            <Th>{tr("Status")}</Th>
-            <Th>{tr("Milestones")}</Th>
-            <Th>Current stage</Th>
-            <Th r>Billed TTC</Th>
-            <Th>{tr("Opened")}</Th>
-          </>
+      <ResponsiveList
+        items={dossiers}
+        empty={
+          <div className="px-3 py-6 text-center micro">
+            {tr(
+              "No operations files have ever been opened for this service type.",
+            )}
+          </div>
         }
+        renderItem={(d) => (
+          <RecordCard
+            title={<DeepLink href={fileHref(d)}>{d.ref}</DeepLink>}
+            subtitle={d.client_name || undefined}
+            pills={
+              <Pill tone={DOSSIER_TONE[d.status] || "mute"}>
+                {fileStatusLabel(d.status)}
+              </Pill>
+            }
+            meta={[
+              [
+                tr("Milestones"),
+                d.milestone_total > 0
+                  ? `${d.milestone_done}/${d.milestone_total}`
+                  : "—",
+              ],
+              [tr("Current Stage"), stage(d)],
+              ...(masked
+                ? []
+                : [[tr("Billed TTC"), billed(d)] as [string, React.ReactNode]]),
+              [tr("Opened"), dateFmt(d.created_at)],
+            ]}
+          />
+        )}
       >
-        {dossiers.map((d) => (
-          <tr key={d.dossier_id}>
-            <Td>
-              <DeepLink
-                href={`/operations/files?ref=${encodeURIComponent(d.ref)}`}
-              >
-                {d.ref}
-              </DeepLink>
-            </Td>
-            <Td>{d.client_name || "—"}</Td>
-            <Td>
-              <Pill tone={DOSSIER_TONE[d.status] || "mute"}>{d.status}</Pill>
-            </Td>
-            <Td>
-              {d.milestone_total > 0
-                ? `${d.milestone_done}/${d.milestone_total}`
-                : "—"}
-            </Td>
-            <Td>
-              {stageLabel(d.current_milestone, d.current_milestone_en) ||
-                (d.status === "COMPLETED" ? (
-                  "—"
-                ) : d.milestone_total === 0 ? (
-                  <span className="text-warn">no chain</span>
-                ) : (
-                  "—"
-                ))}
-            </Td>
-            <Td r>{Number(d.billed_ttc) > 0 ? money(d.billed_ttc) : "—"}</Td>
-            <Td>{dateFmt(d.created_at)}</Td>
-          </tr>
-        ))}
-      </MiniTable>
+        <MiniTable
+          empty={dossiers.length === 0}
+          emptyLabel={tr(
+            "No operations files have ever been opened for this service type.",
+          )}
+          head={
+            <>
+              <Th>{tr("Reference")}</Th>
+              <Th>{tr("Client")}</Th>
+              <Th>{tr("Status")}</Th>
+              <Th>{tr("Milestones")}</Th>
+              <Th>{tr("Current Stage")}</Th>
+              {!masked && <Th r>{tr("Billed TTC")}</Th>}
+              <Th>{tr("Opened")}</Th>
+            </>
+          }
+        >
+          {dossiers.map((d) => (
+            <tr key={d.dossier_id}>
+              <Td>
+                <DeepLink href={fileHref(d)}>{d.ref}</DeepLink>
+              </Td>
+              <Td>{d.client_name || "—"}</Td>
+              <Td>
+                <Pill tone={DOSSIER_TONE[d.status] || "mute"}>
+                  {fileStatusLabel(d.status)}
+                </Pill>
+              </Td>
+              <Td>
+                {d.milestone_total > 0
+                  ? `${d.milestone_done}/${d.milestone_total}`
+                  : "—"}
+              </Td>
+              <Td>{stage(d)}</Td>
+              {!masked && <Td r>{billed(d)}</Td>}
+              <Td>{dateFmt(d.created_at)}</Td>
+            </tr>
+          ))}
+        </MiniTable>
+      </ResponsiveList>
       {more > 0 && (
         <p className="micro">
-          Showing 25 most recent: {more} older dossier{more === 1 ? "" : "s"}{" "}
-          not listed here.{" "}
-          <DeepLink href="/operations/files">See all in Operations →</DeepLink>
+          {more === 1
+            ? tr("The 25 most recent files are listed. 1 older file is not.")
+            : tv(
+                "The 25 most recent files are listed. {{count}} older files are not.",
+                { count: more },
+              )}{" "}
+          {/* This service's files, not every file (ST-08), and only for a
+              reader who can open Operations Files (rule seven). */}
+          <AccessLink
+            to={`/operations/files?service_type_id=${encodeURIComponent(serviceTypeId)}`}
+            className="text-primary-ink underline underline-offset-2 hover:opacity-80"
+          >
+            {tr("See all in Operations →")}
+          </AccessLink>
         </p>
       )}
     </div>
@@ -958,7 +1324,9 @@ function QuoteCardPanel({
   const [busy, setBusy] = React.useState(false);
   return (
     <div className="rounded-xl border bg-card p-4">
-      <h3 className="mb-3 text-sm font-semibold text-foreground">{tr("On the quote form")}</h3>
+      <h3 className="mb-3 text-sm font-semibold text-foreground">
+        {tr("On the Quote Form")}
+      </h3>
       <dl className="space-y-3 text-sm">
         <div>
           <dt className="micro">{tr("Card")}</dt>
@@ -990,12 +1358,26 @@ function QuoteCardPanel({
         </div>
         <div>
           <dt className="micro">{tr("Flow")}</dt>
-          <dd className="mt-0.5">{flow ? flowLabel(flow) : tr("Shown by its name: its territory names no flow")}</dd>
+          <dd className="mt-0.5">
+            {flow
+              ? flowLabel(flow)
+              : tr("Shown by its name: its territory names no flow")}
+          </dd>
         </div>
         <div>
-          <dt className="micro">{tr("Incoterms offered")}</dt>
+          <dt className="micro">{tr("Incoterms Offered")}</dt>
           <dd className="mt-1 flex flex-wrap gap-1">
-            {terms.length ? terms.map((c) => <span key={c} title={incotermLabel(c)}><Pill tone="mute">{c}</Pill></span>) : <span className="text-muted-foreground">{tr("None: a request reads “Not applicable”")}</span>}
+            {terms.length ? (
+              terms.map((c) => (
+                <span key={c} title={incotermLabel(c)}>
+                  <Pill tone="mute">{c}</Pill>
+                </span>
+              ))
+            ) : (
+              <span className="text-muted-foreground">
+                {tr("None: a request reads “Not applicable”")}
+              </span>
+            )}
           </dd>
         </div>
       </dl>
@@ -1018,7 +1400,9 @@ function OverviewTab({
   return (
     <div className="grid gap-4 lg:grid-cols-2">
       <div className="rounded-xl border bg-card p-4">
-        <h3 className="mb-3 text-sm font-semibold text-foreground">{tr("Identity")}</h3>
+        <h3 className="mb-3 text-sm font-semibold text-foreground">
+          {tr("Identity")}
+        </h3>
         <dl className="space-y-2 text-sm">
           <div>
             <dt className="micro">{tr("Display name")}</dt>
@@ -1029,7 +1413,7 @@ function OverviewTab({
               {canEdit ? (
                 <InlineEdit
                   className="font-medium text-foreground"
-                  label="Service name"
+                  label={tr("Service name")}
                   required
                   value={st.name_en || st.name_fr}
                   onSave={onEditName}
@@ -1047,14 +1431,14 @@ function OverviewTab({
           </div>
           <div>
             <dt className="micro">{tr("Territory")}</dt>
-            <dd className="mt-0.5">{humanTerritory(st.territory)}</dd>
+            <dd className="mt-0.5">{territoryLabel(st.territory)}</dd>
           </div>
           <div>
-            <dt className="micro">System row</dt>
+            <dt className="micro">{tr("System Row")}</dt>
             <dd className="mt-0.5">
               {st.is_system
-                ? "Yes: cannot be archived, but can be renamed."
-                : "No"}
+                ? tr("Yes: cannot be archived, but can be renamed.")
+                : tr("No")}
             </dd>
           </div>
         </dl>
@@ -1062,19 +1446,22 @@ function OverviewTab({
 
       <div className="rounded-xl border bg-card p-4">
         <h3 className="mb-3 text-sm font-semibold text-foreground">
-          At a glance
+          {tr("At a Glance")}
         </h3>
         <div className="grid grid-cols-2 gap-2">
-          <Stat label="Files total" value={num(d.stats.dossiers_total)} />
+          <Stat label={tr("Files Total")} value={num(d.stats.dossiers_total)} />
           <Stat
-            label="Template versions"
+            label={tr("Template Versions")}
             value={num(d.stats.template_versions)}
           />
           <Stat
-            label="Dictionary lines"
+            label={tr("Dictionary Lines")}
             value={num(d.stats.dictionary_items)}
           />
-          <Stat label="Margin sims" value={num(d.stats.margin_simulations)} />
+          <Stat
+            label={tr("Margin Sims")}
+            value={num(d.stats.margin_simulations)}
+          />
         </div>
       </div>
       <QuoteCardPanel st={st} onSaveMode={onSaveMode} canEdit={canEdit} />
@@ -1084,60 +1471,76 @@ function OverviewTab({
 
 /* ── Automation tab ─────────────────────────────────────────────────────── */
 
+/**
+ * What runs on its own for this service, in a few words (ST-09).
+ *
+ * It printed three paragraphs, listed the AI's internal tool names joined by em
+ * dashes, and said "anyone who can manage operations files can manage service
+ * types", which USR-02 made false: service types have their own permission.
+ * Each fact is now one line, with the detail behind its ⓘ.
+ */
 function AutomationTab({ st }: { st: api.ServiceType }) {
+  const rows: {
+    term: string;
+    value: React.ReactNode;
+    about: string;
+    aboutLabel: string;
+  }[] = [
+    {
+      term: tr("New Files"),
+      value: tr("Start with the active milestone chain"),
+      aboutLabel: tr("About new files"),
+      about: tr(
+        "The active chain is stamped onto each new file of this service type. A file keeps the chain it was given when a new version is published.",
+      ),
+    },
+    {
+      term: tr("Praxis AI"),
+      value: tr("Reads this service type, changes nothing"),
+      aboutLabel: tr("About Praxis AI on service types"),
+      about: tr(
+        "The assistant can list the service types, read one, and read this page without the money a reader may not see. Service types are changed by a person, here.",
+      ),
+    },
+    {
+      term: tr("Permissions"),
+      value: (
+        <AccessLink
+          to="/control/roles"
+          className="text-primary-ink underline underline-offset-2 hover:opacity-80"
+        >
+          {tr("Open roles")}
+        </AccessLink>
+      ),
+      aboutLabel: tr("About permissions on service types"),
+      about: tr(
+        "Service types have their own permission, given per role, separate from operations files. Publishing a milestone chain is the Milestones permission.",
+      ),
+    },
+  ];
   return (
     <div className="space-y-4">
-      <div className="rounded-xl border bg-card p-4">
-        <h3 className="mb-2 text-sm font-semibold text-foreground">
-          Auto-instantiation
-        </h3>
-        <p className="text-sm text-muted-foreground">
-          The active template is stamped onto each new file of this type.
-        </p>
-      </div>
-      <div className="rounded-xl border bg-card p-4">
-        <h3 className="mb-2 text-sm font-semibold text-foreground">
-          AI actions
-        </h3>
-        <ul className="space-y-1.5 text-sm text-muted-foreground">
-          <li>
-            <span className="font-mono text-xs">list_service_types</span> — the
-            assistant lists the taxonomy with milestone-template coverage.
-          </li>
-          <li>
-            <span className="font-mono text-xs">get_service_type</span> — one
-            row by id.
-          </li>
-          <li>
-            <span className="font-mono text-xs">get_service_type_360</span> —
-            everything on this page, minus money for callers without finance
-            visibility.
-          </li>
-        </ul>
-        <p className="mt-2 micro">
-          No assistant writes: <span className="font-mono">key</span> is
-          immutable after creation.
-        </p>
-      </div>
-      <div className="rounded-xl border bg-card p-4">
-        <h3 className="mb-2 text-sm font-semibold text-foreground">
-          Permissions
-        </h3>
-        <p className="text-sm text-muted-foreground">
-          Anyone who can manage operations files can manage service types.
-        </p>
-        <p className="mt-2">
-          <AccessLink
-            to="/control/roles"
-            className="text-primary-ink underline underline-offset-2 hover:opacity-80"
+      <dl className="divide-y rounded-xl border bg-card">
+        {rows.map((r) => (
+          <div
+            key={r.term}
+            className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3 text-sm"
           >
-            Open roles
-          </AccessLink>
-        </p>
-      </div>
+            <dt className="flex w-40 shrink-0 items-center gap-1.5 font-medium text-foreground">
+              {r.term}
+            </dt>
+            <dd className="flex min-w-0 flex-1 items-center gap-1.5 text-muted-foreground">
+              {r.value}
+              <InfoHint label={r.aboutLabel}>{r.about}</InfoHint>
+            </dd>
+          </div>
+        ))}
+      </dl>
       <p className="micro">
-        Service type <span className="font-mono">{st.key}</span>
-        {st.created_at && <> · created {dateFmt(st.created_at)}</>}
+        <span className="font-mono">{st.key}</span>
+        {st.created_at && (
+          <> · {tv("created {{date}}", { date: dateFmt(st.created_at) })}</>
+        )}
       </p>
     </div>
   );
@@ -1154,7 +1557,9 @@ export function ServiceTypeDossier({
 }: {
   serviceTypeId: string;
   onEdit: () => void;
-  onPublishTemplate: () => void;
+  /** Opens the chain editor, seeded with the live version's stages when there
+   *  is one (ST-01). */
+  onPublishTemplate: (initial?: api.MilestoneStage[]) => void;
   /** Opens the scheduling / SLA policy for THIS service type (⚙ on the tab). */
   onEditPolicy: () => void;
   onChanged?: () => void;
@@ -1171,10 +1576,21 @@ export function ServiceTypeDossier({
   const mayEdit = can("edit");
   const mayEditWebsite = can("edit", "MOD-80");
   const mayPublishTemplate = can("create", "MOD-31");
+  // Each tab on the grant its own reads ask (ST-07): the Website tab reads
+  // MOD-29 and Assumptions reads MOD-31, so offering either without its view
+  // opened a tab on a refusal.
+  const holds = useHoldsModule();
+  const mayViewWebsite = holds("MOD-29");
+  const mayViewAssumptions = holds("MOD-31");
+  const base = useBaseCurrency();
+  const [confirm, confirmDialog] = useConfirm();
   const websiteOn = useWebsiteFeature();
   const tabs = React.useMemo<Tab[]>(
-    () => (websiteOn ? [...BASE_TABS, "Website"] : [...BASE_TABS]),
-    [websiteOn],
+    () => [
+      ...BASE_TABS.filter((t) => t !== "Assumptions" || mayViewAssumptions),
+      ...(websiteOn && mayViewWebsite ? (["Website"] as const) : []),
+    ],
+    [websiteOn, mayViewWebsite, mayViewAssumptions],
   );
   // `?tab=` (use-url-tab), not local state: the tab survives a reload and a
   // link can land on it — same house pattern as entity-360. "Overview" is the
@@ -1205,31 +1621,64 @@ export function ServiceTypeDossier({
   // (`null`) a `?tab=Website` deep link must be allowed to stand, or every
   // reload of that tab would bounce to Overview before the answer arrived.
   React.useEffect(() => {
-    if (tab === "Website" && websiteOn === false) setTab("Overview");
-  }, [tab, websiteOn, setTab]);
+    if (tab === "Website" && (websiteOn === false || !mayViewWebsite))
+      setTab("Overview");
+    if (tab === "Assumptions" && !mayViewAssumptions) setTab("Overview");
+  }, [tab, websiteOn, mayViewWebsite, mayViewAssumptions, setTab]);
 
   const reload = () => {
     dossier.reload();
     onChanged?.();
   };
 
-  if (dossier.loading) return <LoadingRow label="Loading service type 360…" />;
+  if (dossier.loading)
+    return <LoadingRow label={tr("Loading service type 360…")} />;
   if (dossier.error) return <ErrorState message={dossier.error} />;
   if (!dossier.data)
     return (
       <EmptyState
         title={tr("Not found")}
-        hint="This service type could not be loaded."
+        hint={tr("This service type could not be loaded.")}
       />
     );
 
   const d = dossier.data;
   const st = d.service_type;
 
+  /**
+   * Archive, after saying what it does (ST-02). It was one press, and in the
+   * same transaction it takes the service's website page offline.
+   */
   async function archive() {
+    const ok = await confirm({
+      title: tv("Archive {{name}}?", { name: st.name_en || st.name_fr }),
+      body: tr(
+        "It is hidden from the pickers, so no new file, costing or quotation can use it. If it has a page on your website, that page is taken offline. Files already opened keep it, and it can be restored.",
+      ),
+      confirmLabel: tr("Archive Service Type"),
+      destructive: true,
+    });
+    if (!ok) return;
     setArchiving(true);
     try {
       await api.archiveServiceType(serviceTypeId);
+      reload();
+    } catch (e) {
+      reportActionError(e);
+    } finally {
+      setArchiving(false);
+    }
+  }
+
+  /**
+   * Bring an archived service back (ST-03). Show Archived listed it with no
+   * way back; the API always took `is_active: true`. Its website page stays
+   * offline: publishing it again is a person's choice, on the Website tab.
+   */
+  async function restore() {
+    setArchiving(true);
+    try {
+      await api.updateServiceType(serviceTypeId, { is_active: true });
       reload();
     } catch (e) {
       reportActionError(e);
@@ -1274,58 +1723,81 @@ export function ServiceTypeDossier({
       <Header
         st={st}
         onEdit={onEdit}
-        onArchive={archive}
+        onArchive={() => void archive()}
+        onRestore={() => void restore()}
         archiving={archiving}
         canEdit={mayEdit}
         canArchive={can("delete")}
       />
+      {confirmDialog}
 
       <ReadinessBanner
         readiness={d.readiness}
-        onPublishTemplate={onPublishTemplate}
+        onPublishTemplate={() => onPublishTemplate(activeStages(d.templates))}
         canPublish={mayPublishTemplate}
       />
+
+      {mayPublishTemplate &&
+        st.is_active &&
+        d.readiness.has_active_template &&
+        (d.stats.files_without_chain ?? 0) > 0 && (
+          <ApplyChainOffer
+            serviceTypeId={serviceTypeId}
+            count={d.stats.files_without_chain ?? 0}
+            version={d.readiness.active_template_version}
+            onApplied={reload}
+          />
+        )}
 
       {/* KPI strip — same slim divided-row pattern as party-360. */}
       <KpiRow stack>
         <KpiTile
-          label="Files"
+          label={tr("Files")}
           value={num(d.stats.dossiers_total)}
           hint={
             d.stats.dossiers_open + d.stats.dossiers_in_progress > 0
-              ? `${d.stats.dossiers_open + d.stats.dossiers_in_progress} live`
+              ? tv("{{count}} live", {
+                  count: d.stats.dossiers_open + d.stats.dossiers_in_progress,
+                })
               : undefined
           }
           onClick={() => setTab("Files")}
         />
         <KpiTile
-          label="Template"
-          value={d.readiness.has_active_template ? "Active" : "None"}
+          label={tr("Template")}
+          value={d.readiness.has_active_template ? tr("Active") : tr("None")}
           hint={templateHint}
           tone={d.readiness.has_active_template ? "ok" : "warn"}
           onClick={() => setTab("Milestones")}
         />
         <KpiTile
-          label="Dictionary"
+          label={tr("Dictionary")}
           value={num(d.stats.dictionary_items)}
           onClick={() => setTab("Dictionary")}
         />
         <KpiTile
-          label="Margin sims"
+          label={tr("Margin Sims")}
           value={num(d.stats.margin_simulations)}
           onClick={() => setTab("Commercial")}
         />
+        {/* The company's base currency, not XAF (X-06): a company on XOF read
+            "—" here because the XAF row it looked for did not exist. Other
+            currencies are on the Commercial tab, never added in. */}
         <KpiTile
-          label={d.money.masked ? "Billed" : "Billed (XAF)"}
+          label={
+            d.money.masked
+              ? tr("Billed")
+              : tv("Billed ({{currency}})", { currency: base })
+          }
           value={
             d.money.masked
               ? "—"
               : (() => {
-                  const xaf = d.money.billed.find((b) => b.currency === "XAF");
-                  return xaf ? money(xaf.billed_ttc) : "—";
+                  const row = d.money.billed.find((b) => b.currency === base);
+                  return row ? money(row.billed_ttc, base) : "—";
                 })()
           }
-          hint={d.money.masked ? "restricted" : undefined}
+          hint={d.money.masked ? tr("Restricted") : undefined}
           onClick={() => setTab("Commercial")}
         />
       </KpiRow>
@@ -1333,14 +1805,14 @@ export function ServiceTypeDossier({
       {/* Tabs — ninth "Website" tab only when the website feature is on. One
           row on a phone: `section-tabs.tsx`. */}
       <SectionTabs
-        label="Service type sections"
+        label={tr("Service type sections")}
         value={tab}
         onChange={setTab}
         sticky
         className="mb-4"
         tabs={tabs.map((t) => ({
           value: t,
-          label: t === "Website" ? tr("Website") : t,
+          label: tr(t),
         }))}
       />
 
@@ -1356,7 +1828,7 @@ export function ServiceTypeDossier({
         <MilestonesTab
           svc={st}
           templates={d.templates}
-          onPublish={onPublishTemplate}
+          onPublish={() => onPublishTemplate(activeStages(d.templates))}
           onEditPolicy={onEditPolicy}
           onRenamed={reload}
         />
@@ -1375,7 +1847,7 @@ export function ServiceTypeDossier({
           onChanged={reload}
         />
       )}
-      {tab === "Assumptions" && (
+      {tab === "Assumptions" && mayViewAssumptions && (
         <ServiceTypeAssumptions serviceTypeId={serviceTypeId} />
       )}
       {tab === "Dictionary" && (
@@ -1392,13 +1864,17 @@ export function ServiceTypeDossier({
           dossiers={d.dossiers}
           more={d.dossiers_more}
           stats={d.stats}
+          serviceTypeId={serviceTypeId}
+          masked={d.money.masked}
         />
       )}
       {tab === "Commercial" && (
-        <ServiceTypeCommercialTab serviceTypeId={d.service_type.service_type_id} />
+        <ServiceTypeCommercialTab
+          serviceTypeId={d.service_type.service_type_id}
+        />
       )}
       {tab === "Automation" && <AutomationTab st={st} />}
-      {tab === "Website" && websiteOn && (
+      {tab === "Website" && websiteOn && mayViewWebsite && (
         <ServiceTypeWebTab
           serviceTypeId={serviceTypeId}
           serviceTypeKey={st.key}

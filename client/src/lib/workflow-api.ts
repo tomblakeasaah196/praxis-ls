@@ -107,6 +107,10 @@ export type ApprovalChain = {
   step_count: number;
   version_no: number | null;
   pending_count: number;
+  /** Roles that can decide a role step here (the CEO and roles with Approve). null: any role. */
+  decider_role_ids?: string[] | null;
+  /** Authorities (VALIDATOR, APPROVER) at least one active person holds. */
+  capabilities_held?: string[];
 };
 export const listApprovalChains = () => tenant<ApprovalChain[]>("/approval-chains");
 

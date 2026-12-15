@@ -52,7 +52,7 @@ const SHOT_VERBS = new Set(["click", "fill", "select", "press", "wait", "upload"
 const TARGET_ROLES = new Set([
   "button", "link", "label", "row", "heading", "tab", "textbox", "dialog", "menuitem", "checkbox",
   "combobox", "region", "navigation", "option", "switch", "img", "cell", "text", "banner", "status", "searchbox",
-  "group", "menu", "list", "listitem", "alert", "main", "radio", "toolbar", "tabpanel",
+  "group", "menu", "list", "listitem", "alert", "main", "radio", "toolbar", "tabpanel", "radiogroup",
 ]);
 
 /** `button "Post"`, `label "Date"`, `dialog`, or a CSS selector. */

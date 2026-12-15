@@ -1,4 +1,4 @@
-// search:none — FX rate providers are configuration on Currencies.
+// search:none: carriers and authorities are a short register edited in the Expense Rates Carriers & Authorities dialog, found through the rates they price.
 "use strict";
 const service = require("./rate_provider.service");
 const { asyncHandler, AppError } = require("../../../utils/errors");

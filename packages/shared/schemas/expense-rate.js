@@ -53,8 +53,19 @@ const update = z.object({
   ...vatBasis,
 });
 
-/** AI-facing: expense_rate_id in the payload → list_expense_rates picker. */
-const aiUpdate = update.omit({ note: true }).extend({ expense_rate_id: uuid });
+/**
+ * AI-facing: expense_rate_id in the payload → list_expense_rates picker.
+ *
+ * The NOTE only (services audit ER-02). A rate's figure, window and scope are
+ * what costings priced from, so they are superseded, never edited: the AI sets
+ * a new rate from a date with set_dictionary_rate, as the screen does.
+ */
+const aiUpdate = z.object({ expense_rate_id: uuid, note: z.string().nullable() });
+
+/** Withdraw a rate that has not started (services audit D1): the line and the
+ *  rate in the path; the AI passes both flat. */
+const withdrawParams = z.object({ id: uuid, rateId: uuid });
+const aiWithdraw = z.object({ dictionary_item_id: uuid, expense_rate_id: uuid });
 
 /** The dictionary's "Edit standard rate" / a carrier's cell: a new series point. */
 const supersede = z.object({
@@ -144,6 +155,8 @@ function noteSaysTtc(note) {
 exports.create = create;
 exports.update = update;
 exports.aiUpdate = aiUpdate;
+exports.withdrawParams = withdrawParams;
+exports.aiWithdraw = aiWithdraw;
 exports.supersede = supersede;
 exports.applyAll = applyAll;
 exports.resolveQuery = resolveQuery;

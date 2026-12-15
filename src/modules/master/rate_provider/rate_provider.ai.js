@@ -39,7 +39,7 @@ module.exports = {
       schema: validator.schemas.aiUpdate,
       permission: { module: MOD, action: "edit" },
       confirm: true,
-      describe: "Update a rate provider by id (name, carrier code, country, order, or retire it with is_active).",
+      describe: "Update a rate provider by id (name, carrier code, country, order, or retire it with is_active: false). A retired provider's rates price no new costing; costings already made keep their figures.",
     },
   ],
 };

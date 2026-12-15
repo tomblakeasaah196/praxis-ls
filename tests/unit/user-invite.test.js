@@ -224,7 +224,11 @@ describe("re-sending an invitation", () => {
     // One live link at a time: an expired invitation people keep clicking is
     // worse than none, and two valid links are two ways in.
     await svc.issueInvite(fakeClient(), { userId: "u-9" });
-    expect(repo.invalidateUserResets).toHaveBeenCalledWith(expect.anything(), "u-9");
+    // Every OTHER link: the one just sent is spared, and the old ones go only
+    // once the email has left (a failed send keeps the old link working).
+    expect(repo.invalidateUserResets).toHaveBeenCalledWith(
+      expect.anything(), "u-9", { exceptResetId: expect.any(String) },
+    );
     expect(emailService.send).toHaveBeenCalledTimes(1);
   });
 

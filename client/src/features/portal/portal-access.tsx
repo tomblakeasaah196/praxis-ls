@@ -6,7 +6,8 @@
  *
  *   Client   follows its shipments, documents and invoices. A client login is
  *            made, resent and removed through the client portal's own engine
- *            (POST /portal/clients/:id/people, MOD-29), the very routes the
+ *            (POST /portal/clients/:id/people, MOD-29 or Portal Access's own
+ *            MOD-67 edit, owner decision D8), the very routes the
  *            Client 360's Portal tab uses, so it is one login whichever door
  *            it came through. Adding opens the same invite dialog.
  *   Auditor  reads the full Audit Log, read-only, and nothing else, until the
@@ -24,7 +25,7 @@ import { pageShell } from "@/lib/layout";
 import { Button } from "@/components/ui/button";
 import { DateField } from "@/components/ui/date-field";
 import { PageHeader } from "@/components/data-list";
-import { HubTabs } from "@/components/tabbed-hub";
+import { HubCrumb, HubTabs } from "@/components/tabbed-hub";
 import { Input } from "@/components/ui/input";
 import { Modal, Field } from "@/components/ui/modal";
 import { Pill, type Tone } from "@/components/ui/pill";
@@ -41,7 +42,7 @@ import { Table, THead, TBody, TR, TH, TD } from "@/components/ui/table";
 import { RowActions } from "@/components/ui/row-actions";
 import { ResponsiveList, RecordCard } from "@/components/ui/responsive-list";
 import { AccessLink } from "@/components/ui/access-link";
-import { errMsg, useList, useRefresh, type Row } from "@/lib/use-resource";
+import { errMsg, useList, useRefresh, useResource, type Row } from "@/lib/use-resource";
 import { cell, dateFmt, todayISO } from "@/lib/format";
 import { useCan } from "@/lib/route-access";
 import { InviteSheet, peoplePath, type People } from "./client-portal-people";
@@ -85,10 +86,14 @@ export function PortalAccessPage() {
   // Every live grant: the list defaults to 50, and a tenant with many clients
   // has more client logins than that.
   const { rows, error } = useList("/portals/access?limit=1000");
-  const { rows: clients } = useList("/clients");
   // Logins are identity data (portal_user) and grants are business data
   // (portal_access), so they are matched here by email rather than joined.
   const { rows: portalUsers } = useList("/portal/users");
+  // The client portal is a feature, off on a new company (Control audit P-04):
+  // client logins are offered only once it is on. Unknown counts as on, so a
+  // slow answer never hides a button that then reappears.
+  const portals = useResource(() => tenant<{ client: boolean }>("/portals/access/portals"), []);
+  const clientOn = portals.data ? portals.data.client : true;
   const [view, setView] = React.useState<View>("ALL");
   const [q, setQ] = React.useState("");
   const [addingAuditor, setAddingAuditor] = React.useState(false);
@@ -97,10 +102,6 @@ export function PortalAccessPage() {
   /** The auditor whose Smart Comms conversations are open, read only (SET-19). */
   const [reading, setReading] = React.useState<Login | null>(null);
 
-  const clientName = React.useMemo(
-    () => new Map((clients || []).map((c) => [String(c.client_id), cell(c.name ?? c.legal_name)])),
-    [clients],
-  );
   const loginByEmail = React.useMemo(
     () => new Map((portalUsers || []).map((u) => [String(u.email || "").toLowerCase(), u])),
     [portalUsers],
@@ -122,7 +123,7 @@ export function PortalAccessPage() {
             email,
             name: login && login.full_name ? String(login.full_name) : null,
             clientId,
-            clientName: clientId ? (clientName.get(clientId) ?? tr("Client")) : null,
+            clientName: clientId ? (g.client_name ? cell(g.client_name) : tr("Client")) : null,
             ends: g.expires_at ? String(g.expires_at) : null,
             ended,
             signIn: ended
@@ -135,7 +136,7 @@ export function PortalAccessPage() {
                   : { tone: "ok" as const, label: tv("Last signed in {{date}}", { date: dateFmt(last) }) },
           };
         }),
-    [rows, loginByEmail, clientName],
+    [rows, loginByEmail],
   );
 
   const counts = React.useMemo(
@@ -153,7 +154,9 @@ export function PortalAccessPage() {
     .sort((a, b) => (a.clientName ?? "").localeCompare(b.clientName ?? "") || a.email.localeCompare(b.email));
 
   /** May this reader resend or remove this login? Asked of the grant its route carries. */
-  const mayManage = (l: Login) => (l.portal === "CLIENT" ? can("edit", "MOD-29") : can("edit"));
+  // D8 (15/12/2026): whoever may edit Portal Access manages client logins here too.
+  const mayManage = (l: Login) =>
+    l.portal === "CLIENT" ? clientOn && (can("edit", "MOD-29") || can("edit")) : can("edit");
 
   async function resend(l: Login) {
     setBusy(l.id);
@@ -241,13 +244,14 @@ export function PortalAccessPage() {
   return (
     <section className={pageShell.wide}>
       <PageHeader
+        eyebrow={<HubCrumb area="Control" to="/control" />}
         title={tr("Portal Access")}
         description={tr(
           "Everyone outside the company who can sign in: client contacts, who follow their shipments and invoices, and auditors, who read the full Audit Log and ask your staff questions in Smart Comms until their last day of access.",
         )}
         action={
           <div className="flex flex-wrap items-center gap-2">
-            {can("create", "MOD-29") && (
+            {clientOn && (can("create", "MOD-29") || can("edit")) && (
               <Button variant="outline" onClick={() => setAddingClient(true)}>
                 {tr("Add Client Login")}
               </Button>
@@ -257,6 +261,12 @@ export function PortalAccessPage() {
         }
       />
       <HubTabs />
+
+      {!clientOn && (
+        <Callout tone="info" title={tr("The client portal is off.")}>
+          {tr("Your company's client portal is not switched on, so client contacts cannot sign in. Ask Praxis to switch it on. Auditors are not affected.")}
+        </Callout>
+      )}
 
       <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <Segmented<View>

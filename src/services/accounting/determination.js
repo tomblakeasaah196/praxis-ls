@@ -123,6 +123,29 @@ async function effectiveTax(client, taxCodeId, date) {
   return eff;
 }
 
+const CONTEXT_NAME = { sale: "Sale", purchase: "Purchase", disbursement: "Disbursement" };
+
+/**
+ * The refusal for a line with no rule in this context, naming the line as a
+ * person knows it (code and name) rather than by its id (services audit FD-01):
+ * "No posting_rule for item 3f2a… (sale)" told an accountant nothing they could
+ * act on. The id stays in the details for support.
+ */
+async function noRuleError(client, dictionaryItemId, context) {
+  const item = (await client.query(
+    "SELECT code::text AS code, COALESCE(NULLIF(label_en, ''), label_fr) AS label FROM dictionary_item WHERE dictionary_item_id = $1",
+    [dictionaryItemId],
+  )).rows[0];
+  const name = item ? [item.code, item.label].filter(Boolean).join(" ") : "A line on this document";
+  const ctx = CONTEXT_NAME[context] || context;
+  return new AppError(
+    "NO_POSTING_RULE",
+    `${item ? "Line " : ""}${name} has no ${ctx} rule, so it cannot be posted on this document. Add a ${ctx} rule to it in the Financial Dictionary.`,
+    422,
+    { dictionary_item_id: dictionaryItemId, context },
+  );
+}
+
 /**
  * DB resolve: economic lines -> resolvedLines -> compute(). Each economic line is
  * { dictionary_item_id, amount, is_disbursement?, dossier_id? }.
@@ -134,7 +157,7 @@ async function resolve(client, { context, counterpartAccount, entryDate, currenc
       "SELECT * FROM posting_rule WHERE dictionary_item_id = $1 AND applies_context = $2 ORDER BY created_at ASC LIMIT 1",
       [ln.dictionary_item_id, context],
     )).rows[0];
-    if (!rule) throw new AppError("NO_POSTING_RULE", "No posting_rule for item " + ln.dictionary_item_id + " (" + context + ")", 422);
+    if (!rule) throw await noRuleError(client, ln.dictionary_item_id, context);
 
     const item = (await client.query("SELECT is_disbursement FROM dictionary_item WHERE dictionary_item_id = $1", [ln.dictionary_item_id])).rows[0];
     const isDisbursement = typeof ln.is_disbursement === "boolean" ? ln.is_disbursement : (rule.is_disbursement || (item && item.is_disbursement) || false);

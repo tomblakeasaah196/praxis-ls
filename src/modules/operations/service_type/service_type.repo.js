@@ -47,7 +47,9 @@ async function list(client, q = {}) {
       "(SELECT COUNT(*)::int FROM milestone_template mt WHERE mt.service_type_id = st.service_type_id AND mt.is_active) > 0 AS has_active_template " +
       "FROM service_type st" +
       (wh.length ? " WHERE " + wh.join(" AND ") : "") +
-      " ORDER BY st.is_active DESC, st.name_fr ASC",
+      // By the name the list SHOWS (English, else French): ordering by name_fr
+      // put "Fret aérien" before "Customs" under English names (ST-18).
+      " ORDER BY st.is_active DESC, lower(COALESCE(NULLIF(st.name_en, ''), st.name_fr)) ASC",
     params,
   );
   return rows;
@@ -135,8 +137,13 @@ async function dossiersFor(client, serviceTypeId, { limit = 25 } = {}) {
   const { rows } = await client.query(
     "SELECT d.dossier_id, d.ref, d.title, d.status, d.created_at, d.client_id, " +
       "cm.name AS client_name, " +
-      "(SELECT COALESCE(SUM(total_ttc) FILTER (WHERE status IN ('POSTED_LOCKED','APPROVED_LOCKED','ISSUED_LOCKED')), 0) " +
-      " FROM invoice WHERE dossier_id = d.dossier_id AND type = 'FINAL') AS billed_ttc, " +
+      // Billed per file, in ONE currency or not at all: a file invoiced in XAF
+      // and EUR has no single total, and adding the two figures is a number
+      // that means nothing (ST-06). `billed_currency` says which currency the
+      // figure is in; `billed_mixed` says why there is none.
+      "CASE WHEN b.n_cur > 1 THEN NULL ELSE b.total END AS billed_ttc, " +
+      "CASE WHEN b.n_cur = 1 THEN b.cur END AS billed_currency, " +
+      "(b.n_cur > 1) AS billed_mixed, " +
       "(SELECT COUNT(*)::int FROM milestone_instance mi WHERE mi.dossier_id = d.dossier_id) AS milestone_total, " +
       "(SELECT COUNT(*)::int FROM milestone_instance mi WHERE mi.dossier_id = d.dossier_id AND mi.status = 'DONE') AS milestone_done, " +
       "(SELECT mi.label FROM milestone_instance mi WHERE mi.dossier_id = d.dossier_id " +
@@ -147,6 +154,10 @@ async function dossiersFor(client, serviceTypeId, { limit = 25 } = {}) {
       "   AND mi.status IN ('IN_PROGRESS','PENDING') " +
       "   ORDER BY (mi.status = 'IN_PROGRESS') DESC, mi.stage_seq ASC LIMIT 1) AS current_milestone_en " +
       "FROM dossier_visible d LEFT JOIN client_master cm ON cm.client_id = d.client_id " +
+      "LEFT JOIN LATERAL (SELECT COALESCE(SUM(i.total_ttc), 0) AS total, " +
+      "  COUNT(DISTINCT i.currency)::int AS n_cur, MIN(i.currency) AS cur " +
+      "  FROM invoice i WHERE i.dossier_id = d.dossier_id AND i.type = 'FINAL' " +
+      "  AND i.status IN ('POSTED_LOCKED','APPROVED_LOCKED','ISSUED_LOCKED')) b ON true " +
       "WHERE d.service_type_id = $1 ORDER BY d.created_at DESC LIMIT $2",
     [serviceTypeId, limit],
   );
@@ -211,7 +222,7 @@ async function moneyRollup(client, serviceTypeId) {
  * the aggregator doesn't fan out to eight sub-queries for numbers alone.
  * Returns integers, so a fresh service type reads all zeros rather than blanks.
  */
-async function stats(client, serviceTypeId, key) {
+async function stats(client, serviceTypeId, _key) {
   const { rows } = await client.query(
     "SELECT " +
       "  (SELECT COUNT(*)::int FROM dossier_visible WHERE service_type_id = $1) AS dossiers_total, " +
@@ -219,11 +230,21 @@ async function stats(client, serviceTypeId, key) {
       "  (SELECT COUNT(*)::int FROM dossier_visible WHERE service_type_id = $1 AND status = 'IN_PROGRESS') AS dossiers_in_progress, " +
       "  (SELECT COUNT(*)::int FROM dossier_visible WHERE service_type_id = $1 AND status = 'COMPLETED') AS dossiers_completed, " +
       "  (SELECT COUNT(*)::int FROM dossier_visible WHERE service_type_id = $1 AND status = 'CANCELLED') AS dossiers_cancelled, " +
+      // Open and in-progress files with no milestone chain: opened before the
+      // service had one (D6, ST-05). Completed and cancelled files are history
+      // and are never offered a chain.
+      "  (SELECT COUNT(*)::int FROM dossier_visible dv WHERE dv.service_type_id = $1 " +
+      "     AND dv.status IN ('OPEN','IN_PROGRESS') " +
+      "     AND NOT EXISTS (SELECT 1 FROM milestone_instance mi WHERE mi.dossier_id = dv.dossier_id)) AS files_without_chain, " +
       "  (SELECT COUNT(*)::int FROM milestone_template WHERE service_type_id = $1) AS template_versions, " +
       "  (SELECT version FROM milestone_template WHERE service_type_id = $1 AND is_active LIMIT 1) AS active_template_version, " +
-      "  (SELECT COUNT(*)::int FROM dictionary_item WHERE service_type_key = $2) AS dictionary_items, " +
+      // The lines the Dictionary tab lists: the tier join. service_type_key names
+      // ONE service per line (its first Basic one), so a line shared by several
+      // services counted for one of them: Sea Freight Import read 1 above a
+      // table of 95 (services audit ST-24).
+      "  (SELECT COUNT(*)::int FROM service_type_dictionary_item WHERE service_type_id = $1) AS dictionary_items, " +
       "  (SELECT COUNT(*)::int FROM margin_simulation WHERE service_type_id = $1) AS margin_simulations",
-    [serviceTypeId, key],
+    [serviceTypeId],
   );
   return rows[0] || {};
 }

@@ -13,12 +13,18 @@ import { moduleNames } from "@praxis/shared";
  * screen's `title` and `purpose` are the user-facing description of what the
  * module DOES, which is what the page has to say.
  */
-export function describeModule(moduleKey: string): {
+export function describeModule(
+  moduleKey: string,
+  pathname = "",
+): {
   title: string;
   purpose: string;
   screens: string[];
 } {
   const screens = screensForModule(moduleKey);
+
+  const path = pathname.replace(/[?#].*$/, "").replace(/\/+$/, "");
+  const here = path ? screens.find((s) => s.route === path) : undefined;
 
   // The area MOST of this module's screens live in. Most rather than first,
   // because several modules span two — MOD-07 gates the Tax center under
@@ -36,6 +42,20 @@ export function describeModule(moduleKey: string): {
       best = n;
       area = a;
     }
+  }
+
+  // The page the person tried to open is named for itself when the area would
+  // mislead (Control audit X-01, 15/12/2026): when the module gates only that
+  // one page of the area (Finance was told "Control is not part of your
+  // access" on Audit Log while Control's Overview was open to them), or when
+  // the page sits in another area than most of the module's screens (AI
+  // Control read "Settings & Admin").
+  if (here && (best < 2 || !area || !(here.route === area.basePath || here.route.startsWith(area.basePath + "/")))) {
+    return {
+      title: here.title,
+      purpose: here.purpose ?? "This part of the workspace is restricted.",
+      screens: screens.map((s) => s.title),
+    };
   }
 
   // A permission whose shared name is not "<area>: <screen>" is a thing of its

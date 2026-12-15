@@ -25,6 +25,8 @@ const service = require("./service_type.service");
 const dossier360 = require("./service_type_360.service");
 const commercial = require("./service_type_commercial.service");
 const { serviceScope } = require("@praxis/shared");
+const validator = require("./service_type.validator");
+const { AppError } = require("../../../utils/errors");
 const webRepo = require("../service_type_web/service_type_web.repo");
 const websiteService = require("../service_type_web/website-service");
 
@@ -63,6 +65,26 @@ async function websiteServices(c) {
  * to close.
  */
 const ALL_BLOCKS = Object.fromEntries(commercial.BLOCKS.map((b) => [b, true]));
+
+/**
+ * One page of one Commercial block, validated the way the route validates it
+ * (ST-20). The HTTP path runs `validator.commercialBlock` first; this read did
+ * not, so an unknown block reached the repo's plain `Error` (a 500) and `limit`
+ * went uncapped. Same schema and same block list as the route, not a copy.
+ */
+async function commercialBlockPage(c, p) {
+  const block = p && p.block;
+  if (!commercial.BLOCKS.includes(block)) {
+    throw new AppError("NOT_FOUND", "Unknown commercial block", 404, { block: [`one of: ${commercial.BLOCKS.join(", ")}`] });
+  }
+  const parsed = validator.schemas.commercialQuery.safeParse({ limit: p.limit, offset: p.offset });
+  if (!parsed.success) {
+    throw new AppError("VALIDATION_ERROR", "Invalid query", 422, parsed.error.flatten().fieldErrors);
+  }
+  const data = await commercial.blockPage(c, p.service_type_id, block, parsed.data);
+  if (!data) throw new AppError("NOT_FOUND", "Service type not found", 404);
+  return data;
+}
 
 /**
  * Where each active service lands in a quote request (meeting 6, PR 2): its
@@ -141,9 +163,7 @@ module.exports = {
     },
     {
       key: "list_service_type_commercial_block",
-      service: (c, p) => commercial.blockPage(c, p && p.service_type_id, p && p.block, {
-        limit: p && p.limit, offset: p && p.offset,
-      }),
+      service: (c, p) => commercialBlockPage(c, p),
       permission: { module: "MOD-09", action: "view" },
       describe: `One page of one money block for a service type. \`block\` is one of: ${commercial.BLOCKS.join(", ")}. Takes service_type_id, block, and optional limit (default 50, max 100) and offset; returns { rows, total } so the caller can page rather than see a truncated prefix.`,
     },

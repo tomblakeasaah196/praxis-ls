@@ -12,7 +12,7 @@
 -- CATALOGUE FIRST, THEN GATE. A key absent from platform.module_catalogue has
 -- grants for nobody and never appears in the permission matrix. The tenant
 -- half (Super Admin in full, Management reads, the CEO bypasses RBAC) is
--- tenant migration 15290 plus seed 909995 for organisations created after it.
+-- tenant migration 15290 plus seed 909998 for organisations created after it.
 --
 -- A seed rather than a platform migration for the same reason as 9170: the
 -- `website` feature row it re-files is written by seed 9116.

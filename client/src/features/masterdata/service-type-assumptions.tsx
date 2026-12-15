@@ -19,7 +19,8 @@
  * These ship seeded per service type (9091) and are ordinary editable rows.
  */
 import * as React from "react";
-import { tr } from "@/lib/i18n";
+import { tr, tv } from "@/lib/i18n";
+import { InfoHint } from "@/components/ui/info-hint";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -119,19 +120,23 @@ export function ServiceTypeAssumptions({
 
   return (
     <div className="space-y-4">
+      {/* The intro line is behind the ⓘ now (ST-17). */}
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="micro max-w-3xl">
-          What this service&apos;s schedule depends on.
-        </p>
+        <span className="flex items-center gap-1.5">
+          <h3 className="text-sm font-semibold text-foreground">{tr("Scheduling Assumptions")}</h3>
+          <InfoHint label={tr("About scheduling assumptions")}>
+            {tr("What this service's schedule depends on: counterparty hours, free time, what is excluded. The ones shown to clients print beside the dates they were promised.")}
+          </InfoHint>
+        </span>
         <Pill tone="mute">
-          {visible} of {rows.length} shown to clients
+          {tv("{{visible}} of {{total}} Shown to Clients", { visible, total: rows.length })}
         </Pill>
       </div>
 
       {rows.length === 0 ? (
         <EmptyState
-          title="Nothing published"
-          hint="Without a register, every date here reads as a firm promise."
+          title={tr("Nothing published")}
+          hint={tr("Without a register, every date here reads as a firm promise.")}
         />
       ) : (
         <div className="space-y-3">
@@ -150,22 +155,22 @@ export function ServiceTypeAssumptions({
                   }
                   placeholder="CUSTOMS_HOURS"
                   className="num max-w-[16rem]"
-                  aria-label={`Assumption ${i + 1} code`}
+                  aria-label={tv("Assumption {{n}} code", { n: i + 1 })}
                   disabled={!mayEdit}
                 />
-                {a.is_system && <Pill tone="mute">shipped</Pill>}
+                {a.is_system && <Pill tone="mute">{tr("Shipped")}</Pill>}
                 <div className="ml-auto flex items-center gap-2">
                   <Checkbox
                     checked={a.is_client_visible !== false}
                     onCheckedChange={(v) => set(i, { is_client_visible: v })}
                     disabled={!mayEdit}
-                    label="Show to the client"
+                    label={tr("Show to the client")}
                   />
                   {mayEdit && (
                     <button
                       type="button"
                       onClick={() => remove(i)}
-                      aria-label={`Remove ${a.code || `assumption ${i + 1}`}`}
+                      aria-label={tv("Remove {{name}}", { name: a.code || tv("assumption {{n}}", { n: i + 1 }) })}
                       className="px-2 text-muted-foreground hover:text-foreground"
                     >
                       ×
@@ -174,13 +179,13 @@ export function ServiceTypeAssumptions({
                 </div>
               </div>
               <div className="grid gap-2 lg:grid-cols-2">
-                <Field label="French" required>
+                <Field label={tr("French")} required>
                   <Textarea
                     value={a.text_fr}
                     onChange={(e) => set(i, { text_fr: e.target.value })}
                     disabled={!mayEdit}
                     rows={2}
-                    placeholder="La douane traite du lundi au vendredi, 07h30 to 15h30."
+                    placeholder="La douane traite du lundi au vendredi, de 07h30 à 15h30."
                   />
                 </Field>
                 <Field label={tr("English")}>
@@ -189,7 +194,7 @@ export function ServiceTypeAssumptions({
                     onChange={(e) => set(i, { text_en: e.target.value })}
                     disabled={!mayEdit}
                     rows={2}
-                    placeholder="Customs processes Mon: Fri, 07:30 to 15:30."
+                    placeholder="Customs processes Mon to Fri, 07:30 to 15:30."
                   />
                 </Field>
               </div>
@@ -201,22 +206,22 @@ export function ServiceTypeAssumptions({
       {mayEdit && (
         <div className="flex flex-wrap items-center gap-2">
           <Button size="sm" variant="outline" onClick={add}>
-            Add an assumption
+            {tr("Add an Assumption")}
           </Button>
           {duplicate && (
             <span className="text-sm text-[rgb(var(--bad))]">
-              Two entries share the code {duplicate}.
+              {tv("Two entries share the code {{code}}.", { code: duplicate })}
             </span>
           )}
           {!complete && rows.length > 0 && (
             <span className="micro">
-              Every entry needs a code and French text.
+              {tr("Every entry needs a code and French text.")}
             </span>
           )}
           <div className="ml-auto flex items-center gap-2">
             {saved && <Pill tone="ok">{tr("Saved")}</Pill>}
             <Button onClick={save} loading={busy} disabled={!canSave}>
-              Publish register
+              {tr("Publish Register")}
             </Button>
           </div>
         </div>

@@ -6,7 +6,7 @@ Closes API F-25. Derived from `doc/api-contract.json`, which `check-api-contract
 
 | | |
 |---|---|
-| Routes | 2156 |
+| Routes | 2161 |
 | Modules mounted | 141 |
 | API version | v1 |
 
@@ -43,7 +43,7 @@ What IS true and worth stating: 61 authenticated routes carry no `requirePermiss
 
 ## Routes
 
-All 2156 mounted routes, grouped by path prefix.
+All 2161 mounted routes, grouped by path prefix.
 
 ### `platform/ai-vendors`
 
@@ -1143,6 +1143,7 @@ All 2156 mounted routes, grouped by path prefix.
 | PATCH | `/api/tenant/financial-dictionary/:id` | — |
 | GET | `/api/tenant/financial-dictionary/:id/360` | — |
 | GET | `/api/tenant/financial-dictionary/:id/rate-history` | — |
+| DELETE | `/api/tenant/financial-dictionary/:id/rates/:rateId` | — |
 | POST | `/api/tenant/financial-dictionary/:id/rates/apply-all` | — |
 | POST | `/api/tenant/financial-dictionary/:id/rates/supersede` | — |
 | POST | `/api/tenant/financial-dictionary/:id/siblings` | — |
@@ -1631,6 +1632,7 @@ All 2156 mounted routes, grouped by path prefix.
 | POST | `/api/tenant/milestones/:id/advance` | — |
 | PATCH | `/api/tenant/milestones/:id/public-details` | — |
 | POST | `/api/tenant/milestones/:id/reopen` | — |
+| POST | `/api/tenant/milestones/apply-to-open-files` | — |
 | GET | `/api/tenant/milestones/assumptions/:serviceTypeId` | — |
 | PUT | `/api/tenant/milestones/assumptions/:serviceTypeId` | — |
 | GET | `/api/tenant/milestones/attribution` | — |
@@ -1969,6 +1971,7 @@ All 2156 mounted routes, grouped by path prefix.
 | POST | `/api/tenant/portals/access/:id/revoke` | — |
 | POST | `/api/tenant/portals/access/:id/team` | — |
 | GET | `/api/tenant/portals/access/check` | — |
+| GET | `/api/tenant/portals/access/portals` | — |
 | GET | `/api/tenant/portals/client` | — |
 | GET | `/api/tenant/portals/client/dossier/:dossierId` | — |
 | GET | `/api/tenant/portals/client/invoice/:invoiceId` | — |
@@ -2787,6 +2790,7 @@ All 2156 mounted routes, grouped by path prefix.
 |---|---|---|
 | GET | `/api/tenant/users/` | — |
 | POST | `/api/tenant/users/` | — |
+| DELETE | `/api/tenant/users/:id` | — |
 | GET | `/api/tenant/users/:id` | — |
 | PATCH | `/api/tenant/users/:id` | — |
 | POST | `/api/tenant/users/:id/2fa/reset` | — |
@@ -2797,6 +2801,7 @@ All 2156 mounted routes, grouped by path prefix.
 | PUT | `/api/tenant/users/:id/extras` | — |
 | POST | `/api/tenant/users/:id/invite` | — |
 | POST | `/api/tenant/users/:id/password` | — |
+| POST | `/api/tenant/users/:id/restore` | — |
 | POST | `/api/tenant/users/:id/status` | — |
 | GET | `/api/tenant/users/employees` | — |
 

@@ -152,6 +152,16 @@ const REGISTRY = {
   },
 
   // Costing and cash
+  // A change to a client, a supplier or one of the company's own entities,
+  // waiting on its chain (Control audit A-06): "Party change 2cc4b85f is
+  // awaiting your approval" named nothing. Its summary names the party and
+  // what changes.
+  party_change: {
+    noun: "Change",
+    from: "party_change_request t",
+    pk: "t.change_request_id",
+    label: "t.summary",
+  },
   costing: {
     noun: "Costing",
     from: "costing t LEFT JOIN dossier_visible d ON d.dossier_id = t.dossier_id",

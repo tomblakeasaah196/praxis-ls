@@ -32,7 +32,12 @@ export type LibraryRow = {
   /** In the Library Trash (DOC-15): when, by whom, from which kind of record, and the whole days left. */
   trashed_at?: string | null;
   trashed_by_name?: string | null;
-  trash_kind?: "client" | "supplier" | "entity" | "library" | null;
+  trash_kind?: RemoveKind | null;
+  /** Which record holds this file, for Remove (document_vault.trash.js KINDS). */
+  remove_kind?: RemoveKind | null;
+  /** Whether this reader may remove it (and so restore it): the server's own
+   *  answer, so Remove is offered only where it will work (Library audit X-03). */
+  removable?: boolean;
   /** A record the law asks to keep: the Remove confirm says so (10/12/2026). */
   legal_record?: "accounting" | "payroll" | "employment" | "signed" | null;
   trash_days_left?: number | null;
@@ -123,8 +128,18 @@ export const libraryTypes = () => tenant<LibraryType[]>("/documents/types");
 export const documentVersions = (id: string) =>
   tenant<LibraryVersion[]>(`/documents/${encodeURIComponent(id)}/versions`);
 /** What a Remove answered: which documents went to the Trash and which did not, with why. */
+/** What a removed document was: a paper on a record, or a file of the Library alone. */
+export type RemoveKind = "client" | "supplier" | "entity" | "employee" | "library";
+
+/** The modules whose `delete` removes their own papers, then the vault's for any file (areas.ts SECTION_NEEDS). */
+export const REMOVE_MODULES = ["MOD-03", "MOD-04", "MOD-01", "MOD-12", "MOD-64"] as const;
+
+/** Whether to offer Remove on a row: the server's answer, else whether the reader may remove anything. */
+export const removableRow = (r: Pick<LibraryRow, "removable">, canRemoveAny: boolean): boolean =>
+  typeof r.removable === "boolean" ? r.removable : canRemoveAny;
+
 export type RemoveResult = {
-  removed: { id: string; kind: "client" | "supplier" | "library" }[];
+  removed: { id: string; kind: RemoveKind }[];
   refused: { id: string; code: string; message: string }[];
 };
 /** Send one or several documents to the Library Trash, each on its own (10/12/2026). */

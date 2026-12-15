@@ -54,7 +54,7 @@ export function NoAccessPage({
   moduleKey: string;
   pathname: string;
 }) {
-  const { title, purpose, screens } = describeModule(moduleKey);
+  const { title, purpose, screens } = describeModule(moduleKey, pathname);
   const [state, setState] = React.useState<
     "idle" | "sending" | "sent" | "failed"
   >("idle");
@@ -114,7 +114,7 @@ export function NoAccessPage({
         <p className="mt-4 text-sm leading-relaxed text-muted-foreground">
           Your role does not include{" "}
           <span className="font-mono text-xs text-foreground">{moduleKey}</span>
-          , so this page has nothing from it to show you — not a summary, not a
+          , so this page has nothing from it to show you: not a summary, not a
           count. If you need it for your work, ask for it and an administrator
           can grant it.
         </p>

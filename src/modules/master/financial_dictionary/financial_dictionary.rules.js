@@ -197,6 +197,25 @@ function rateState(r, asOf = null) {
 }
 
 /**
+ * The rate a series charges today: the NEWEST point in force (services audit
+ * ER-02). Points come oldest first, so where two overlap (a legacy row the one
+ * supersede path never wrote) the last one wins, exactly as costing's
+ * `expense_rate.rules.pickRate` picks it, and the grid cannot show a figure
+ * costing does not use.
+ */
+function currentPoint(points = []) {
+  for (let i = points.length - 1; i >= 0; i -= 1) if (points[i] && points[i].in_force) return points[i];
+  return null;
+}
+
+/** The first point that starts after `asOf` (today when absent): a rate set
+ *  for later, which the grid shows as "From dd/mm/yyyy" (ER-05). */
+function upcomingPoint(points = [], asOf = null) {
+  const t = Date.parse(isDay(asOf) ? asOf : dayOf(new Date()));
+  return points.find((p) => p && p.effective_from && Date.parse(p.effective_from) > t) || null;
+}
+
+/**
  * First → last movement across a timeline. Returns nulls rather than 0 when
  * there is nothing to compare: "no change" and "only one data point" are
  * different answers and a chart that renders 0% for both is lying.
@@ -266,7 +285,9 @@ function proofMessage(item = {}, { docLabel = "document", amount = null } = {}) 
     ? ""
     : ` (${Number(amount)})`;
   const src = item.proof_source ? ` Expected source: ${item.proof_source}.` : "";
-  return `${item.code || "This line"} — ${item.label_en || item.label_fr || "dictionary item"} — ${why}, ` +
+  // No dashes: this is read in a notification (CLAUDE.md rule six).
+  const name = [item.code, item.label_en || item.label_fr].filter(Boolean).join(" ") || "This line";
+  return `${name} ${why}, ` +
     `but the ${docLabel}${amt} has no supporting document attached.${src}`;
 }
 
@@ -302,7 +323,7 @@ const IMPORT_COLUMNS = [
   { key: "default_price", header: "Default price", width: 14, number: true },
   { key: "currency", header: "Currency", width: 10 },
   { key: "is_billable", header: "Billable (Y/N)", width: 14, bool: true },
-  { key: "provider_kind", header: "Provider kind", width: 20, enum: PROVIDER_KINDS },
+  { key: "provider_kind", header: "Provider kind", width: 20, ref: "PROVIDER_KIND" },
   { key: "proof_source", header: "Proof source", width: 22, ref: "PROOF_SOURCE" },
   { key: "receipt_requirement", header: "Receipt requirement", width: 24, enum: RECEIPTS },
   { key: "requires_justification", header: "Justification (Y/N)", width: 18, bool: true },
@@ -360,7 +381,12 @@ const splitList = (v) => str(v).split(/[,;|]/).map((s) => s.trim()).filter(Boole
  *
  * @param {object} raw   header-keyed cell values (see IMPORT_COLUMNS)
  * @param {object} ctx   { accounts:Set<code>, taxCodes:Map<code,id>,
- *                         serviceTypes:Map<key,id>, existingLabels:Set<string> }
+ *                         serviceTypes:Map<key,id>,
+ *                         refs?:{ SUBCATEGORY, UNIT, PROOF_SOURCE, PROVIDER_KIND: Set<code> },
+ *                         existingLabels?:Map<lower label, code> }
+ *   A reference list that is supplied is checked (services audit FD-12): a
+ *   unit or provider kind the company does not have was saved before and then
+ *   showed as a raw code everywhere. Without it, only the fixed lists apply.
  * @returns {{valid:boolean, reasons:string[], data:object|null}}
  */
 function validateImportRow(raw = {}, ctx = {}) {
@@ -396,14 +422,20 @@ function validateImportRow(raw = {}, ctx = {}) {
     if (!RECEIPTS.includes(receipt)) reasons.push(`Receipt requirement "${receipt}" is not one of ${RECEIPTS.join(", ")}`);
     else out.receipt_requirement = receipt;
   }
+  const refs = ctx.refs || {};
+  const known = (kind) => (refs[kind] instanceof Set ? refs[kind] : Array.isArray(refs[kind]) ? new Set(refs[kind]) : null);
   const provider = upper(raw.provider_kind);
   if (provider) {
-    if (!PROVIDER_KINDS.includes(provider)) reasons.push(`Provider kind "${provider}" is not one of ${PROVIDER_KINDS.join(", ")}`);
+    const kinds = known("PROVIDER_KIND") || new Set(PROVIDER_KINDS);
+    if (!kinds.has(provider)) reasons.push(`Provider kind "${provider}" is not in your list (${[...kinds].join(", ")})`);
     else out.provider_kind = provider;
   }
-  for (const k of ["subcategory", "unit_of_measure", "proof_source"]) {
+  for (const [k, kind, label] of [["subcategory", "SUBCATEGORY", "Sub-category"], ["unit_of_measure", "UNIT", "Unit"], ["proof_source", "PROOF_SOURCE", "Proof source"]]) {
     const v = upper(raw[k]);
-    if (v) out[k] = v;
+    if (!v) continue;
+    const list = known(kind);
+    if (list && !list.has(v)) reasons.push(`${label} "${v}" is not in your list. Add it in Dictionary Settings first`);
+    else out[k] = v;
   }
 
   // ── numbers / booleans ──
@@ -447,7 +479,7 @@ function validateImportRow(raw = {}, ctx = {}) {
     const taxRaw = str(raw[`${ctxName}_tax_code`]);
     if (!debit && !credit && !taxRaw) continue;
     if (!debit || !credit) {
-      reasons.push(`${ctxName}: both a debit and a credit account are required (got debit "${debit || "—"}", credit "${credit || "—"}")`);
+      reasons.push(`${ctxName}: both a debit and a credit account are required (got debit "${debit || "blank"}", credit "${credit || "blank"}")`);
       continue;
     }
     let bad = false;
@@ -467,9 +499,27 @@ function validateImportRow(raw = {}, ctx = {}) {
     // unless the sheet tried to give one and got it wrong (a reason above).
     const triedAndFailed = reasons.some((r) => /^(sale|purchase|disbursement):/.test(r));
     if (ctx.allowMissingPosting && !triedAndFailed) out.needs_posting = true;
-    else reasons.push("No OHADA mapping — a row needs at least one context (sale / purchase / disbursement) with both a debit and a credit account");
+    else reasons.push("No posting: a row needs at least one context (sale, purchase or disbursement) with both a debit and a credit account");
   }
   out.posting_rules = postingRules;
+
+  // A billable line needs a Sale rule (services audit FD-01, D4): an invoice
+  // posts every line through it. Billable left blank follows the rules: a row
+  // with a Sale rule is billable, one without is not. A row waiting for the AI
+  // keeps a blank blank, so the suggestion decides it once accepted.
+  if (postingRules.length) {
+    const hasSale = postingRules.some((pr) => pr.applies_context === "sale");
+    if (out.is_billable === undefined) out.is_billable = hasSale;
+    else if (out.is_billable === true && !hasSale) {
+      reasons.push("Billable is Y but there is no Sale rule. Add the Sale accounts, or set Billable to N");
+    }
+  }
+
+  // A name already in the dictionary is a second line for the same thing (FD-12).
+  const existing = ctx.existingLabels instanceof Map ? ctx.existingLabels : null;
+  if (existing && out.label_fr && existing.has(out.label_fr.toLowerCase())) {
+    reasons.push(`Already in the dictionary as ${existing.get(out.label_fr.toLowerCase())}`);
+  }
 
   // A débours line always carries the flag — same rule as the HTTP path.
   if (DIRECTIONS.includes(out.direction)) out.is_disbursement = resolveDisbursement(out.direction, out.is_disbursement);
@@ -511,7 +561,7 @@ module.exports = {
   // spend
   SPEND_LENSES, normalisePeriod, monthKeys, spendSeries,
   // cost evolution
-  rateTimeline, rateState, rateTrend, dayBefore,
+  rateTimeline, rateState, rateTrend, dayBefore, currentPoint, upcomingPoint,
   // compliance
   proofObligation, missingProof, proofMessage,
   // import

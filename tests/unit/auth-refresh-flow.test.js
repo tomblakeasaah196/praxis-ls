@@ -49,6 +49,7 @@ const jwt = require("jsonwebtoken");
 // orchestration-outbox.test.js.
 
 let mockSession = null; // the row getActiveSession returns
+let mockHolderStatus = "ACTIVE"; // the account's status, D2
 const mockCalls = {
   killSession: [],
   touchSession: [],
@@ -60,6 +61,7 @@ const mockCalls = {
 
 jest.mock("../../src/modules/security/app_user/app_user.repo", () => ({
   getActiveSession: async () => mockSession,
+  getUserSafe: async (client, id) => ({ user_id: id, status: mockHolderStatus }),
   killSession: async (client, sid, killedBy) => {
     mockCalls.killSession.push({ sid, killedBy });
   },
@@ -170,6 +172,7 @@ async function expectRejection(promise, code) {
 describe("refresh() end to end (TC-Q2)", () => {
   beforeEach(() => {
     mockSession = liveSession();
+    mockHolderStatus = "ACTIVE";
     for (const k of Object.keys(mockCalls)) mockCalls[k].length = 0;
   });
 
@@ -241,6 +244,18 @@ describe("refresh() end to end (TC-Q2)", () => {
         svc.refresh(client, { refreshToken: makeRefreshToken() }),
         "SESSION_REVOKED",
       );
+    });
+
+    it("refuses a suspended or locked account and ends its session (D2, audit S-03)", async () => {
+      // Seen in the Control audit: a suspended person's refresh answered 200,
+      // and reactivating them brought the old session back.
+      for (const status of ["SUSPENDED", "LOCKED"]) {
+        mockSession = liveSession();
+        mockHolderStatus = status;
+        mockCalls.killSession.length = 0;
+        await expectRejection(svc.refresh(client, { refreshToken: makeRefreshToken() }), "SESSION_REVOKED");
+        expect(mockCalls.killSession).toEqual([{ sid: SID, killedBy: USER }]);
+      }
     });
 
     it("refuses a token whose subject is not the session's owner", async () => {

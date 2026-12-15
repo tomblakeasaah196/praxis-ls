@@ -354,7 +354,7 @@ describe("Financial dictionary — import modal", () => {
       <DictImportModal open onClose={() => {}} onImported={() => {}} />,
     );
     await waitFor(() =>
-      expect(screen.getByText(/Download template/)).toBeTruthy(),
+      expect(screen.getByText(/Download Template/)).toBeTruthy(),
     );
     // Visually hidden (sr-only) but NOT hidden from the accessibility tree — the
     // Upload button clicks it, and a nameless input is unusable by keyboard.

@@ -199,10 +199,12 @@ async function unpairedLines(c) {
         )
       ORDER BY di.label_en, di.code`,
     [
-      "\\s*[—–-]\\s*(client account|own cost|deposit|pour compte client|charge propre|d[ée]p[ôo]t)\\s*$",
-      "\\s*[—–-]\\s*(client account|pour compte client)\\s*$",
-      "\\s*[—–-]\\s*(own cost|charge propre)\\s*$",
-      "\\s*[—–-]\\s*(deposit|d[ée]p[ôo]t)\\s*$",
+      // The dash form 9082 wrote, and the parenthesised form the seeded names
+      // carry since services audit X-04 (D3); the same as dictionarySibling.
+      "\\s*([—–-]\\s*(client account|own cost|deposit|pour compte client|charge propre|d[ée]p[ôo]t)|\\(\\s*(client account|own cost|deposit|pour compte client|charge propre|d[ée]p[ôo]t)\\s*\\))\\s*$",
+      "\\s*([—–-]\\s*(client account|pour compte client)|\\(\\s*(client account|pour compte client)\\s*\\))\\s*$",
+      "\\s*([—–-]\\s*(own cost|charge propre)|\\(\\s*(own cost|charge propre)\\s*\\))\\s*$",
+      "\\s*([—–-]\\s*(deposit|d[ée]p[ôo]t)|\\(\\s*(deposit|d[ée]p[ôo]t)\\s*\\))\\s*$",
     ],
   );
   return rows;
@@ -235,10 +237,14 @@ async function dissolveSingleton(c, group) {
 async function listRules(c, id) {
   const { rows } = await c.query(
     `SELECT pr.*, da.label_fr AS debit_label, ca.label_fr AS credit_label,
-            da.class AS debit_class, ca.class AS credit_class
+            da.class AS debit_class, ca.class AS credit_class,
+            tc.code::text AS tax_code, tc.rate_percent AS tax_rate_percent
        FROM posting_rule pr
        LEFT JOIN chart_of_accounts da ON da.code = pr.debit_account
        LEFT JOIN chart_of_accounts ca ON ca.code = pr.credit_account
+       -- The tax code by name, so the 360 shows "19.25% (TVA_STD)" and not
+       -- the word "Tax" (services audit FD-15).
+       LEFT JOIN tax_code tc ON tc.tax_code_id = pr.tax_code_id
       WHERE pr.dictionary_item_id = $1
       ORDER BY pr.applies_context`,
     [id],
@@ -273,9 +279,23 @@ async function replaceTiers(c, id, tiers) {
 }
 
 /* ── list with the new facets ──────────────────────────────────────────────── */
+/** The whole list, as GET /financial-dictionary promises when no `limit` is
+ *  sent. It used to stop at page()'s 50, so a caller reading "every line" got
+ *  the Asset and Liability lines and none of the Expense or Revenue ones. */
 async function listItems(c, q = {}) {
+  return (await listItemsPaged(c, q, { whole: true })).rows;
+}
+
+/**
+ * One page of the dictionary and the true number of matches (audit X-01). The
+ * rails on Financial Dictionary and Expense Rates read 50 lines by code and no
+ * more, and a new company starts with 215: every Expense and Revenue line could
+ * be reached only by typing. `total` is what lets a rail page.
+ */
+async function listItemsPaged(c, q = {}, { whole = false } = {}) {
   const { limit, offset } = page(q);
-  const params = [limit, offset];
+  // LIMIT NULL is no limit in Postgres: one query shape for both.
+  const params = whole ? [null, 0] : [limit, offset];
   const wh = [];
   if (q.include_inactive === "true" || q.include_inactive === true) { /* all */ } else { wh.push("di.is_active = true"); }
   if (q.category) { params.push(q.category); wh.push("di.category = $" + params.length); }
@@ -298,12 +318,30 @@ async function listItems(c, q = {}) {
   }
   const where = wh.length ? "WHERE " + wh.join(" AND ") : "";
   const { rows } = await c.query(
-    `SELECT di.*, ${STANDARD_RATE_COLUMNS}, ${CLIENT_HEADING_COLUMNS}
+    `SELECT di.*, ${STANDARD_RATE_COLUMNS}, ${CLIENT_HEADING_COLUMNS}, COUNT(*) OVER () AS full_count
        FROM dictionary_item di ${join} ${standardRateJoin("di")} ${clientHeadingJoin("di")}
        ${where} ORDER BY di.code LIMIT $1 OFFSET $2`,
     params,
   );
-  return rows;
+  const total = rows.length ? Number(rows[0].full_count) : 0;
+  return { rows: rows.map(({ full_count: _n, ...r }) => r), total };
+}
+
+/**
+ * Every line's names, lower-cased, for the import's "already in the
+ * dictionary" check (services audit FD-05): importing the same sheet twice
+ * made every line a second time, with new codes.
+ */
+async function existingLabels(c) {
+  const { rows } = await c.query(
+    "SELECT code::text AS code, lower(btrim(label_fr)) AS fr, lower(btrim(label_en)) AS en FROM dictionary_item",
+  );
+  const out = new Map();
+  for (const r of rows) {
+    if (r.fr) out.set(r.fr, r.code);
+    if (r.en && !out.has(r.en)) out.set(r.en, r.code);
+  }
+  return out;
 }
 
 /* ── usage across the system (counts now; money rollups are PR2) ────────────── */
@@ -453,9 +491,17 @@ async function usageRows(c, id, kind, q = {}, { invoiceTypes = [] } = {}) {
  */
 const MONTH = (expr) => `to_char((${expr})::date, 'YYYY-MM')`;
 
+/*
+ * The estimated and committed sums come back per month AND per document
+ * currency and stored rate (services audit FD-10, decision D5: totals in one
+ * currency). A costing and a cash request store the rate they were priced at
+ * (`exchange_rate_to_xaf`); a purchase order stores none. The service converts
+ * each group into the company's base currency and adds them up, so a sheet in
+ * EUR is no longer added to one in XAF as if they were the same money.
+ */
 async function spendEstimated(c, id, from, to, dossierId = null) {
   const { rows } = await c.query(
-    `SELECT ${MONTH("co.created_at")} AS month,
+    `SELECT ${MONTH("co.created_at")} AS month, co.currency, co.exchange_rate_to_xaf AS rate,
             COALESCE(SUM(cl.qty * cl.unit_cost), 0) AS amount,
             COUNT(*) AS count
        FROM costing_line cl
@@ -463,34 +509,41 @@ async function spendEstimated(c, id, from, to, dossierId = null) {
       WHERE cl.dictionary_item_id = $1
         AND co.created_at >= $2::date AND co.created_at < ($3::date + 1)
         AND ($4::uuid IS NULL OR co.dossier_id = $4::uuid)
-      GROUP BY 1 ORDER BY 1`,
+      GROUP BY 1, 2, 3 ORDER BY 1`,
     [id, from, to, dossierId],
   );
   return rows;
 }
 
-async function spendCommitted(c, id, from, to, dossierId = null) {
+/**
+ * `sources` picks which documents count (D5): the purchase orders only for a
+ * reader who holds Purchase Orders, the cash requests only for one who holds
+ * Cash Requests. Both by default, for a caller that has already checked.
+ */
+async function spendCommitted(c, id, from, to, dossierId = null, { purchaseOrders = true, cashRequests = true } = {}) {
   const { rows } = await c.query(
-    `SELECT month, COALESCE(SUM(amount), 0) AS amount, COALESCE(SUM(cnt), 0) AS count FROM (
-       SELECT ${MONTH("po.created_at")} AS month, SUM(poi.qty * poi.unit_price) AS amount, COUNT(*) AS cnt
+    `SELECT month, currency, rate, COALESCE(SUM(amount), 0) AS amount, COALESCE(SUM(cnt), 0) AS count FROM (
+       SELECT ${MONTH("po.created_at")} AS month, po.currency, NULL::numeric AS rate,
+              SUM(poi.qty * poi.unit_price) AS amount, COUNT(*) AS cnt
          FROM purchase_order_item poi
          JOIN purchase_order po ON po.po_id = poi.po_id
-        WHERE poi.dictionary_item_id = $1
+        WHERE $5::boolean AND poi.dictionary_item_id = $1
           AND po.status <> 'CANCELLED'
           AND po.created_at >= $2::date AND po.created_at < ($3::date + 1)
           AND ($4::uuid IS NULL OR po.dossier_id = $4::uuid)
-        GROUP BY 1
+        GROUP BY 1, 2
        UNION ALL
-       SELECT ${MONTH("cr.created_at")} AS month, SUM(crl.budget_amount) AS amount, COUNT(*) AS cnt
+       SELECT ${MONTH("cr.created_at")} AS month, cr.currency, cr.exchange_rate_to_xaf AS rate,
+              SUM(crl.budget_amount) AS amount, COUNT(*) AS cnt
          FROM cash_request_line crl
          JOIN cash_request cr ON cr.cash_request_id = crl.cash_request_id
-        WHERE crl.dictionary_item_id = $1
+        WHERE $6::boolean AND crl.dictionary_item_id = $1
           AND cr.status IN ('SUBMITTED','APPROVED','DISBURSED','JUSTIFIED')
           AND cr.created_at >= $2::date AND cr.created_at < ($3::date + 1)
           AND ($4::uuid IS NULL OR cr.dossier_id = $4::uuid)
-        GROUP BY 1
-     ) u GROUP BY month ORDER BY month`,
-    [id, from, to, dossierId],
+        GROUP BY 1, 2, 3
+     ) u GROUP BY month, currency, rate ORDER BY month`,
+    [id, from, to, dossierId, purchaseOrders !== false, cashRequests !== false],
   );
   return rows;
 }
@@ -523,7 +576,8 @@ async function spendActual(c, id, from, to, dossierId = null) {
 const SPEND_DOCS_UNION = `
        SELECT 'estimated' AS lens, 'costing' AS doc_type, co.costing_id AS doc_id,
               co.doc_number, co.status, co.dossier_id, d.ref AS dossier_ref,
-              (cl.qty * cl.unit_cost) AS amount, co.currency, co.created_at::date AS doc_date, cl.label
+              (cl.qty * cl.unit_cost) AS amount, co.currency, co.exchange_rate_to_xaf AS rate,
+              co.created_at::date AS doc_date, cl.label
          FROM costing_line cl
          JOIN costing co ON co.costing_id = cl.costing_id
          LEFT JOIN dossier_visible d ON d.dossier_id = co.dossier_id
@@ -531,7 +585,7 @@ const SPEND_DOCS_UNION = `
           AND ($5::uuid IS NULL OR co.dossier_id = $5::uuid)
        UNION ALL
        SELECT 'committed', 'purchase_order', po.po_id, po.doc_number, po.status, po.dossier_id, d.ref,
-              (poi.qty * poi.unit_price), NULL, po.created_at::date, poi.label
+              (poi.qty * poi.unit_price), po.currency, NULL::numeric, po.created_at::date, poi.label
          FROM purchase_order_item poi
          JOIN purchase_order po ON po.po_id = poi.po_id
          LEFT JOIN dossier_visible d ON d.dossier_id = po.dossier_id
@@ -540,7 +594,7 @@ const SPEND_DOCS_UNION = `
           AND ($5::uuid IS NULL OR po.dossier_id = $5::uuid)
        UNION ALL
        SELECT 'committed', 'cash_request', cr.cash_request_id, cr.doc_number, cr.status, cr.dossier_id, d.ref,
-              crl.budget_amount, NULL, cr.created_at::date, crl.label
+              crl.budget_amount, cr.currency, cr.exchange_rate_to_xaf, cr.created_at::date, crl.label
          FROM cash_request_line crl
          JOIN cash_request cr ON cr.cash_request_id = crl.cash_request_id
          LEFT JOIN dossier_visible d ON d.dossier_id = cr.dossier_id
@@ -549,7 +603,7 @@ const SPEND_DOCS_UNION = `
           AND ($5::uuid IS NULL OR cr.dossier_id = $5::uuid)
        UNION ALL
        SELECT 'actual', 'cost_entry', ce.cost_entry_id, je.source_doc_ref, je.status, ce.dossier_id, d.ref,
-              ce.amount, NULL, COALESCE(je.entry_date, ce.created_at::date), ce.category
+              ce.amount, NULL, NULL::numeric, COALESCE(je.entry_date, ce.created_at::date), ce.category
          FROM cost_entry ce
          LEFT JOIN journal_entry je ON je.entry_id = ce.entry_id
          LEFT JOIN dossier_visible d ON d.dossier_id = ce.dossier_id
@@ -566,10 +620,14 @@ const SPEND_DOCS_UNION = `
  * "show me the receipts" list under a chart, not a browsable ledger. The tiles
  * above it open the paged version (`spendDocumentsPage`) for the whole set.
  */
-async function spendDocuments(c, id, from, to, limit = 100, dossierId = null) {
+/** Every document kind, for a caller that has already checked the reader's grants. */
+const ALL_DOC_TYPES = ["costing", "purchase_order", "cash_request", "cost_entry"];
+
+async function spendDocuments(c, id, from, to, limit = 100, dossierId = null, docTypes = ALL_DOC_TYPES) {
   const { rows } = await c.query(
-    `SELECT * FROM (${SPEND_DOCS_UNION}) docs ORDER BY doc_date DESC, lens LIMIT $4`,
-    [id, from, to, limit, dossierId],
+    `SELECT * FROM (${SPEND_DOCS_UNION}) docs WHERE doc_type = ANY($6::text[])
+      ORDER BY doc_date DESC, lens LIMIT $4`,
+    [id, from, to, limit, dossierId, docTypes],
   );
   return rows;
 }
@@ -580,13 +638,13 @@ async function spendDocuments(c, id, from, to, limit = 100, dossierId = null) {
  * tile). Ordered as the capped list is, with the id as the tie-break a stable
  * page needs.
  */
-async function spendDocumentsPage(c, id, from, to, { lens = null, dossierId = null, limit, offset }) {
+async function spendDocumentsPage(c, id, from, to, { lens = null, dossierId = null, limit, offset, docTypes = ALL_DOC_TYPES }) {
   const { rows } = await c.query(
     `SELECT *, ${TOTAL_COL} FROM (${SPEND_DOCS_UNION}) docs
-      WHERE ($6::text IS NULL OR lens = $6::text)
+      WHERE ($6::text IS NULL OR lens = $6::text) AND doc_type = ANY($8::text[])
       ORDER BY doc_date DESC, lens, doc_id
       LIMIT $4 OFFSET $7`,
-    [id, from, to, limit, dossierId, lens, offset],
+    [id, from, to, limit, dossierId, lens, offset, docTypes],
   );
   return splitTotal(rows);
 }
@@ -664,7 +722,7 @@ const getRef = (c, id) => getById(c, "dictionary_ref", "ref_id", id);
 module.exports = {
   createItem, createRule, updateItem, getItem, getItemRow, nextCode,
   listRules, deleteRules, listTiers, replaceTiers,
-  listItems, searchItems, usageCounts, usageRows,
+  listItems, listItemsPaged, searchItems, usageCounts, usageRows, existingLabels,
   siblingsOfGroups, itemsWithGroup, unpairedLines, setSiblingGroup, dissolveSingleton,
   spendEstimated, spendCommitted, spendActual, spendDocuments, spendDocumentsPage,
   rateHistory, openRate, insertRate, expireRate,

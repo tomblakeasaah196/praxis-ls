@@ -53,6 +53,7 @@ const CONSUMER = {
   "dictionary-lines": { module: "MOD-27", why: "Quotations=Work picks a line" },
   "dictionary-siblings": { module: "MOD-27", why: "Quotations=Work, the line guard" },
   "dictionary-refs": { module: "MOD-29", why: "Operations Files=Work picks a container type" },
+  accounts: { module: "MOD-05", why: "Financial Dictionary=Work maps a line's posting" },
   "tax-jurisdictions": { module: "MOD-27", why: "Quotations=Work picks a VAT code" },
   "tax-codes": { module: "MOD-27", why: "Quotations=Work picks a VAT code" },
   "rate-providers": { module: "MOD-29", why: "Operations Files=Work picks a carrier" },

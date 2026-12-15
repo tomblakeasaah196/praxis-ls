@@ -12,7 +12,6 @@
 import * as React from "react";
 import { tr } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Modal, Field, Select } from "@/components/ui/modal";
 import { ErrorState } from "@/components/ui/states";
 import { DataList, type Column } from "@/components/data-list";
@@ -22,21 +21,14 @@ import { tenant } from "@/lib/api-client";
 import { RowActions } from "@/components/ui/row-actions";
 import { type FieldVis, type Role, ConfirmDelete } from "./shared";
 import { useCan } from "@/lib/route-access";
+import { FIELD_LABEL } from "@/lib/rbac";
 
 const VISIBILITY = ["visible", "masked", "hidden"] as const;
 const VIS_LABEL: Record<string, string> = { visible: "Visible", masked: "Masked", hidden: "Hidden" };
 const visTone = (v: string): Tone =>
   v === "visible" ? "ok" : v === "masked" ? "warn" : "bad";
 
-/** Field keys the backend masks today — offered as suggestions, free text allowed. */
-const KNOWN_FIELDS = [
-  "dossier.margin",
-  "employee.salary",
-  "employee.personal",
-  "supplier.cost_rate",
-  "invoice.cost_price",
-  "quotation.margin",
-];
+const fieldName = (key: string) => (FIELD_LABEL[key] ? tr(FIELD_LABEL[key]) : key);
 
 function FieldVisForm({
   fv,
@@ -86,22 +78,15 @@ function FieldVisForm({
       description="Masks a confidential field for this role. Enforced server-side on read, so it holds even under the TEST toggle."
     >
       <form className="space-y-4" onSubmit={submit}>
-        <Field
-          label="Field Key"
-          required
-          hint="Dotted path, e.g. dossier.margin. Must match the key the backend masks on."
-        >
-          <Input
-            value={fieldKey}
-            onChange={(e) => setFieldKey(e.target.value)}
-            list="known-field-keys"
-            placeholder="dossier.margin"
-          />
-          <datalist id="known-field-keys">
-            {KNOWN_FIELDS.map((f) => (
-              <option key={f} value={f} />
+        <Field label={tr("Field")} required>
+          <Select value={fieldKey} onChange={(e) => setFieldKey(e.target.value)}>
+            <option value="">{tr("Choose…")}</option>
+            {Object.keys(FIELD_LABEL).map((f) => (
+              <option key={f} value={f}>
+                {fieldName(f)}
+              </option>
             ))}
-          </datalist>
+          </Select>
         </Field>
         <Field
           label="Visibility"
@@ -161,7 +146,7 @@ export function RoleHiddenFields({ role }: { role: Role }) {
       key: "field_key",
       label: "Field",
       render: (r) => (
-        <span className="num font-medium text-foreground">{r.field_key}</span>
+        <span className="font-medium text-foreground">{fieldName(r.field_key)}</span>
       ),
     },
     {
@@ -216,7 +201,7 @@ export function RoleHiddenFields({ role }: { role: Role }) {
       {del && (
         <ConfirmDelete
           title="Show This Field Again"
-          what={`${del.field_key} · ${del.visibility}`}
+          what={`${fieldName(del.field_key)} · ${tr(VIS_LABEL[del.visibility] || del.visibility)}`}
           path={`/field-visibility/${del.field_visibility_id}`}
           onClose={() => setDel(null)}
           onDone={reload}
