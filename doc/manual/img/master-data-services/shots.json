@@ -36,14 +36,14 @@
   },
   "mds-service-types": {
     "spec": "5efe2e25fac32058",
-    "source": "c6863548612d526e",
+    "source": "5dc8b4e02d48c16d",
     "devices": [
       "desktop"
     ]
   },
   "mds-st-chain": {
     "spec": "bab03caef681b5a6",
-    "source": "c6863548612d526e",
+    "source": "5dc8b4e02d48c16d",
     "devices": [
       "desktop"
     ]
@@ -64,7 +64,7 @@
   },
   "mds-st-milestones": {
     "spec": "f8ded2b7098f25d2",
-    "source": "c6863548612d526e",
+    "source": "5dc8b4e02d48c16d",
     "devices": [
       "desktop"
     ]
