@@ -25,6 +25,16 @@ router.post("/dedupe-check", requirePermission(MODULE, "view"), validate(partyCo
 // (Sales) reads it too; the list is names and job titles of app users.
 router.get("/account-manager-candidates", requireAnyPermission([[MODULE, "create"], [MODULE, "edit"], ["MOD-64C", "edit"]]), controller.accountManagerCandidates);
 
+// Bulk import from the Excel template (D7, 14/12/2026). Static prefix, before
+// /:id, so "import" is never read as an id. The template needs `create`. The
+// preview writes nothing but still needs `create` AND `edit`: a matched row
+// fills the empty fields of a record on file, and a role that could not make
+// that change has no business reading what it would change. Commit needs both
+// because one file creates and fills.
+router.get("/import/template", requirePermission(MODULE, "create"), controller.importTemplate);
+router.post("/import/preview", requirePermission(MODULE, "create"), requirePermission(MODULE, "edit"), validate(partyCommon.importUpload), controller.importPreview);
+router.post("/import/commit", requirePermission(MODULE, "create"), requirePermission(MODULE, "edit"), validate(partyCommon.importCommit), controller.importCommit);
+
 router.get("/", requirePermission(MODULE, "view"), controller.list);
 router.get("/:id", requirePermission(MODULE, "view"), controller.get);
 router.get("/:id/credit", requirePermission(MODULE, "view"), controller.creditCheck);

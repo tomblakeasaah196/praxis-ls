@@ -52,9 +52,11 @@ const STATUS_TONE: Record<string, "ok" | "mute" | "blue" | "orange" | "warn"> = 
 };
 import { PartyDossier } from "./party-360";
 import { MasterDataSettings } from "./master-data-settings";
+import { useImportPartiesItem } from "./import-parties-action";
+import { PageActionsMenu } from "@/components/page-actions-menu";
+import { PageSettingsButton } from "@/components/page-settings-button";
 import { useCan } from "@/lib/route-access";
 import { usePartyRegister, REGISTER_PAGE_SIZE } from "./party-register";
-import { PageSettingsButton } from "@/components/page-settings-button";
 import { Pagination } from "@/components/ui/pagination";
 
 /** The form value of a nullable column: "" for none. */
@@ -617,6 +619,7 @@ export function SuppliersPage() {
   );
   const [saves, setSaves] = React.useState(0);
   const [settings, setSettings] = React.useState(false);
+  const importItem = useImportPartiesItem("supplier");
 
   const rows = suppliers.rows;
   // The open supplier lives in the URL (`?focus=<id>`), as on Clients — so a
@@ -644,8 +647,9 @@ export function SuppliersPage() {
         description="Vendor master with a live 360: AVL, KYC, banks, WHT and payables."
         action={
           <div className="flex items-center gap-2">
-            <PageSettingsButton label={tr("Supplier Settings")} onClick={() => setSettings(true)} />
             {can("create") && <Button onClick={() => setEditing("new")}>{tr("New Supplier")}</Button>}
+            <PageSettingsButton label={tr("Settings")} onClick={() => setSettings(true)} />
+            <PageActionsMenu items={[importItem]} />
           </div>
         }
       />

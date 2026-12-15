@@ -2,6 +2,8 @@
 const { sendListOrPage } = require("../../../shared/http/paged");
 const service = require("./supplier_master.service");
 const actions = require("../_shared/actions").build("supplier");
+// Bulk import from the Excel template (D7): template, preview, commit.
+const { importHandlers } = require("../_shared/party.import.http");
 const { asyncHandler, AppError } = require("../../../utils/errors");
 const actor = (req) => req.user || { user_id: null };
 module.exports = {
@@ -31,4 +33,5 @@ module.exports = {
   approveChange: actions.approveChange,
   rejectChange: actions.rejectChange,
   revealBank: actions.revealBank,
+  ...importHandlers("supplier"),
 };

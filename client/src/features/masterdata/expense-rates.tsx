@@ -36,6 +36,7 @@ import { useSearchParams } from "react-router-dom";
 import { tr } from "@/lib/i18n";
 import { IndexRow } from "@/components/ui/index-row";
 import { Button } from "@/components/ui/button";
+import { PageSettingsButton } from "@/components/page-settings-button";
 import { SectionTabs } from "@/components/ui/section-tabs";
 import { Input } from "@/components/ui/input";
 import { Pill } from "@/components/ui/pill";
@@ -865,9 +866,10 @@ export function ExpenseRatesPage() {
         title="Expense Rates"
         description="Rates per shipping line, airline and authority. Feeds costing and the financial dictionary picker."
         action={
-          <Button variant="ghost" size="sm" onClick={() => setSettings(true)}>
-            ⚙ Carriers & authorities
-          </Button>
+          <PageSettingsButton
+            label={tr("Carriers & Authorities")}
+            onClick={() => setSettings(true)}
+          />
         }
       />
       <HubTabs />

@@ -17,7 +17,7 @@
  *   - `create` + `edit` (and the CEO, and an API with no `actions`): all of it.
  */
 import { describe, it, expect, vi, afterEach } from "vitest";
-import { cleanup, screen } from "@testing-library/react";
+import { cleanup, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import {
@@ -123,6 +123,25 @@ function renderAs(actions: string[] | undefined) {
 }
 
 const name = (re: RegExp) => screen.queryByRole("button", { name: re });
+const moreMenu = () => name(/^more actions/i);
+
+/**
+ * Import sits behind the header's `⋮` (a phone had no room for four buttons in
+ * one row). Opens the menu, reads whether Import is on it, and closes it again:
+ * an open Radix menu hides the rest of the page from the accessibility tree, so
+ * any "this button is absent" check made while it is open would pass for the
+ * wrong reason.
+ */
+async function importIsOffered() {
+  const trigger = moreMenu();
+  if (!trigger) return false;
+  const user = userEvent.setup();
+  await user.click(trigger);
+  const offered = screen.queryByRole("menuitem", { name: /^import$/i }) !== null;
+  await user.keyboard("{Escape}");
+  await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
+  return offered;
+}
 
 async function untilLoaded() {
   // The dossier header is the last thing to arrive.
@@ -138,7 +157,9 @@ describe("Financial Dictionary · write controls follow the grant", () => {
     expect(name(/^deactivate$/i)).toBeNull();
     expect(name(/^activate$/i)).toBeNull();
     expect(name(/^new item$/i)).toBeNull();
-    expect(name(/^import$/i)).toBeNull();
+    expect(await importIsOffered()).toBe(false);
+    // Import was the only thing behind the `⋮`, so there is no `⋮` to open.
+    expect(moreMenu()).toBeNull();
     // Reading is untouched: the line, its status and the settings gear stay.
     expect(screen.getByText("Active")).toBeInTheDocument();
     expect(name(/settings/i)).not.toBeNull();
@@ -151,7 +172,7 @@ describe("Financial Dictionary · write controls follow the grant", () => {
     expect(name(/^edit$/i)).not.toBeNull();
     expect(name(/^deactivate$/i)).not.toBeNull();
     expect(name(/^new item$/i)).toBeNull();
-    expect(name(/^import$/i)).toBeNull();
+    expect(await importIsOffered()).toBe(false);
   });
 
   it("a `create` holder gets New item and Import, but not Edit or Deactivate", async () => {
@@ -159,7 +180,7 @@ describe("Financial Dictionary · write controls follow the grant", () => {
     await untilLoaded();
 
     expect(name(/^new item$/i)).not.toBeNull();
-    expect(name(/^import$/i)).not.toBeNull();
+    expect(await importIsOffered()).toBe(true);
     expect(name(/^edit$/i)).toBeNull();
     expect(name(/^deactivate$/i)).toBeNull();
   });
@@ -168,16 +189,18 @@ describe("Financial Dictionary · write controls follow the grant", () => {
     renderAs(["create", "edit"]);
     await untilLoaded();
 
-    for (const re of [/^edit$/i, /^deactivate$/i, /^new item$/i, /^import$/i])
+    for (const re of [/^edit$/i, /^deactivate$/i, /^new item$/i])
       expect(name(re)).not.toBeNull();
+    expect(await importIsOffered()).toBe(true);
   });
 
   it("an API that sends no `actions` still offers everything (absent means unknown)", async () => {
     renderAs(undefined);
     await untilLoaded();
 
-    for (const re of [/^edit$/i, /^deactivate$/i, /^new item$/i, /^import$/i])
+    for (const re of [/^edit$/i, /^deactivate$/i, /^new item$/i])
       expect(name(re)).not.toBeNull();
+    expect(await importIsOffered()).toBe(true);
   });
 });
 
