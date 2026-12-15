@@ -78,12 +78,31 @@ async function createSession(client, { userId, deviceLabel, ip, userAgent, envir
 async function getActiveSession(client, sessionId) {
   const { rows } = await client.query(
     `SELECT session_id, user_id, killed_at, last_seen_at, refresh_jti, keep_signed_in, created_at,
+            previous_refresh_jti,
             EXTRACT(EPOCH FROM (now() - last_seen_at)) AS idle_seconds,
-            EXTRACT(EPOCH FROM (now() - created_at)) AS age_seconds
+            EXTRACT(EPOCH FROM (now() - created_at)) AS age_seconds,
+            EXTRACT(EPOCH FROM (now() - refresh_rotated_at)) AS rotated_seconds_ago
        FROM user_session WHERE session_id = $1`,
     [sessionId],
   );
   return rows[0] || null;
+}
+
+/**
+ * Rotate the session's refresh token from `fromJti` to `toJti`, keeping the one
+ * it replaces and when (the grace window, migration 15370). Only if the session
+ * still holds `fromJti` (NULL for a legacy session): two refreshes that both
+ * passed the checks must not both rotate, or the slower one hands its caller a
+ * token the session has already moved past. True when this call rotated it.
+ */
+async function rotateRefreshJti(client, sessionId, fromJti, toJti) {
+  const { rowCount } = await client.query(
+    `UPDATE user_session
+        SET previous_refresh_jti = refresh_jti, refresh_jti = $3, refresh_rotated_at = now()
+      WHERE session_id = $1 AND refresh_jti IS NOT DISTINCT FROM $2`,
+    [sessionId, fromJti || null, toJti],
+  );
+  return rowCount > 0;
 }
 
 /** Record the jti of the session's current (latest-issued) refresh token, for
@@ -569,6 +588,7 @@ module.exports = {
   createSession,
   getActiveSession,
   setRefreshJti,
+  rotateRefreshJti,
   touchSession,
   killSession,
   getTotpSecret,

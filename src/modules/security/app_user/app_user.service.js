@@ -732,12 +732,46 @@ async function resetMfaForUser(client, { id, actor }) {
   return { is_2fa_enabled: false, reset: true, sessions_signed_out: signedOut };
 }
 
-/** Pure reuse-detection predicate (exported for tests): true when the presented
- *  refresh token's jti is NOT the session's current one — i.e. a rotated-away /
- *  replayed token. Legacy sessions (no `refresh_jti` yet) return false, so they're
- *  grandfathered until their next refresh stamps a jti. */
+/**
+ * The grace window on reuse detection (doc/AUTH_SESSIONS.md, Trap 2; migration
+ * 15370). A refresh can be answered and the answer lost: a page load cancels the
+ * request, a phone drops its connection. The retry then presents the token the
+ * server has just rotated away, which used to read as theft and end the session.
+ * For this long after a rotation, that ONE token (the one rotated from) is
+ * answered with the session's current refresh token, re-signed and not rotated
+ * again, so a retry cannot slide the window forward. After it, or for any older
+ * token, it is reuse. Thirty seconds, the same as the platform console's
+ * REFRESH_GRACE_MS: a retry after a lost answer comes within seconds, and a
+ * token captured from an old request is still useless.
+ */
+const REFRESH_GRACE_SECONDS = 30;
+
+/**
+ * Pure verdict on the presented refresh token (exported for tests):
+ *   "current"  it is the session's current token, or the session is a legacy
+ *              one with no `refresh_jti` yet (grandfathered until its next
+ *              refresh stamps one), or the token carries no jti (defensive);
+ *   "grace"    it is the token the session was rotated FROM, at most
+ *              `graceSeconds` ago (`rotated_seconds_ago`, read by the repo);
+ *   "reused"   anything else: a rotated-away or replayed token.
+ */
+function refreshTokenState(session, payload, graceSeconds = REFRESH_GRACE_SECONDS) {
+  if (!session || !session.refresh_jti || !payload || !payload.jti) return "current";
+  if (session.refresh_jti === payload.jti) return "current";
+  // No lower bound: `now()` is the reading transaction's start, so a rotation
+  // committed by a concurrent refresh can read as slightly in the future. NaN
+  // (never rotated) fails the comparison.
+  const raw = session.rotated_seconds_ago;
+  const ago = raw === null || raw === undefined ? NaN : Number(raw);
+  if (session.previous_refresh_jti && session.previous_refresh_jti === payload.jti && ago <= graceSeconds) {
+    return "grace";
+  }
+  return "reused";
+}
+
+/** True when the presented refresh token is a rotated-away / replayed one, outside the grace window. */
 function refreshTokenReused(session, payload) {
-  return !!(session && session.refresh_jti && payload && payload.jti && session.refresh_jti !== payload.jti);
+  return refreshTokenState(session, payload) === "reused";
 }
 
 /**
@@ -770,11 +804,13 @@ async function refresh(client, { refreshToken, idleSeconds }) {
   }
 
   // Rotation reuse-detection: the presented refresh token must be the session's
-  // CURRENT one. A mismatch means a rotated-away (old / replayed) token was used
-  // after rotation — treat it as a compromise signal and revoke the whole
+  // CURRENT one, or the one it was rotated from within the grace window (a retry
+  // after a lost answer, REFRESH_GRACE_SECONDS). Anything else is a rotated-away
+  // (old / replayed) token: treat it as a compromise signal and revoke the whole
   // session. Legacy sessions with a NULL refresh_jti (issued before rotation
   // shipped) are grandfathered until their next refresh stamps one.
-  if (refreshTokenReused(session, payload)) {
+  const tokenState = refreshTokenState(session, payload);
+  if (tokenState === "reused") {
     await repo.killSession(client, payload.sid, payload.sub);
     await sessionStore.removeSession(payload.sid, payload.sub);
     await identityCache.invalidateUser(payload.sub);
@@ -842,11 +878,32 @@ async function refresh(client, { refreshToken, idleSeconds }) {
   // which any single refresh token is usable. Session identity/validity is still
   // the source of truth (getActiveSession above) — this doesn't create a new
   // session, it re-issues the credential for the existing one.
-  const newRefreshJti = uuid();
+  //
+  // Inside the grace window the caller is answered with the session's CURRENT
+  // jti, re-signed: the retry gets what the lost answer carried, and nothing
+  // rotates, so retrying cannot keep the window open.
+  let refreshJti;
+  if (tokenState === "grace") {
+    refreshJti = session.refresh_jti;
+    logger.info({ sid: payload.sid }, "[auth] refresh within the grace window: current token re-issued");
+  } else {
+    refreshJti = uuid();
+    const rotated = await repo.rotateRefreshJti(client, payload.sid, session.refresh_jti, refreshJti);
+    if (!rotated) {
+      // Another refresh of this session rotated it between our read and our
+      // write. If it rotated from this very token, this is the same retry as
+      // above: answer with where it went. Otherwise refuse, without ending the
+      // session the other request has just renewed.
+      const fresh = await repo.getActiveSession(client, payload.sid);
+      if (!fresh || fresh.killed_at || refreshTokenState(fresh, payload) !== "grace") {
+        throw new AppError("SESSION_REVOKED", "Session no longer active", 401);
+      }
+      refreshJti = fresh.refresh_jti;
+    }
+  }
   const rotatedRefreshToken = signRefreshToken({
-    userId: payload.sub, sessionId: payload.sid, jti: newRefreshJti, expiresInSeconds: judged.refreshTtl,
+    userId: payload.sub, sessionId: payload.sid, jti: refreshJti, expiresInSeconds: judged.refreshTtl,
   });
-  await repo.setRefreshJti(client, payload.sid, newRefreshJti);
 
   // No emitEvent + no audit here on purpose. Silent token refresh happens
   // every ~15 min on every active tab; it is machine noise, not user activity.
@@ -1985,6 +2042,8 @@ module.exports = {
   MFA_FREQUENCIES,
   refresh,
   refreshTokenReused,
+  refreshTokenState,
+  REFRESH_GRACE_SECONDS,
   me,
   logout,
   setAvatar,

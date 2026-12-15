@@ -773,7 +773,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `SERVICE_TYPE_INVALID` | 422 | 2× | — |
 | `SERVICE_TYPE_NOT_FOUND` | 422 | 1× | — |
 | `SESSION_EXPIRED` | 401 | 3× | — |
-| `SESSION_REVOKED` | 401 | 10× | — |
+| `SESSION_REVOKED` | 401 | 11× | — |
 | `SETUP_REQUIRED` | 400 | 1× | — |
 | `SHARED_MAILBOX_NOT_PRIVATE` | — | 1× | — |
 | `SHIFT_DONE_TODAY` | 409 | 1× | — |
