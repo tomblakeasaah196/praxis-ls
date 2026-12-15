@@ -112,6 +112,20 @@ describe("ST-06 · Billed TTC on the Files tab", () => {
   });
 });
 
+describe("ST-24 · the Dictionary count is the lines the tab lists", () => {
+  test("it counts the tier join, and binds only the service's id", async () => {
+    const c = recordingClient();
+    await stRepo.stats(c, ST_ID, "SEA");
+    const q = c.sql[0].text;
+    // service_type_key names one service per line, so a shared line counted
+    // for one of them: Sea Freight Import read 1 above a table of 95.
+    expect(q).toMatch(/FROM service_type_dictionary_item WHERE service_type_id = \$1\) AS dictionary_items/);
+    expect(q).not.toMatch(/service_type_key/);
+    // An unused $2 is refused by Postgres ("could not determine data type").
+    expect(c.sql[0].params).toEqual([ST_ID]);
+  });
+});
+
 describe("ST-05 · open files without a chain (D6)", () => {
   test("the 360 counts only open and in-progress files with no milestone instance", async () => {
     const c = recordingClient();

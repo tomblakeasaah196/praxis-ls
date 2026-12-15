@@ -300,7 +300,7 @@ const SPECS: Record<api.CommercialBlock, BlockSpec<unknown>> = {
         <Th>{tr("File")}</Th>
         <Th>{tr("Client")}</Th>
         <Th>{tr("Status")}</Th>
-        <Th>{tr("Valid until")}</Th>
+        <Th>{tr("Valid Until")}</Th>
         <Th r>{tr("Margin %")}</Th>
         <Th r>{tr("Total TTC")}</Th>
       </>
@@ -325,7 +325,7 @@ const SPECS: Record<api.CommercialBlock, BlockSpec<unknown>> = {
         pills={<Pill>{docStatus(r.status)}</Pill>}
         meta={[
           [tr("File"), r.dossier_ref],
-          [tr("Valid until"), dateFmt(r.valid_until)],
+          [tr("Valid Until"), dateFmt(r.valid_until)],
           [tr("Margin %"), pct(r.margin_percent)],
           [tr("Total TTC"), money(r.total_ttc, r.currency)],
         ]}
@@ -390,8 +390,8 @@ const SPECS: Record<api.CommercialBlock, BlockSpec<unknown>> = {
       <>
         <Th>{tr("File")}</Th>
         <Th>{tr("Currency")}</Th>
-        <Th r>{tr("Total cost")}</Th>
-        <Th r>{tr("Total price")}</Th>
+        <Th r>{tr("Total Cost")}</Th>
+        <Th r>{tr("Total Price")}</Th>
         <Th r>{tr("Margin %")}</Th>
         <Th>{tr("Created")}</Th>
       </>
@@ -410,8 +410,8 @@ const SPECS: Record<api.CommercialBlock, BlockSpec<unknown>> = {
       <RecordCard
         title={r.dossier_ref || tr("No file")}
         meta={[
-          [tr("Total cost"), money(r.total_cost, r.currency)],
-          [tr("Total price"), money(r.total_price, r.currency)],
+          [tr("Total Cost"), money(r.total_cost, r.currency)],
+          [tr("Total Price"), money(r.total_price, r.currency)],
           [tr("Margin %"), pct(r.margin_percent)],
           [tr("Created"), dateFmt(r.created_at)],
         ]}
@@ -421,7 +421,7 @@ const SPECS: Record<api.CommercialBlock, BlockSpec<unknown>> = {
 
   extra_charges: spec<api.CommercialExtraChargeRow>({
     title: "Extra Charges",
-    link: { href: "/commercial/extra-charge-simulation", label: "Open Extra-charge Simulation →" },
+    link: { href: "/commercial/extra-charge-simulation", label: "Open Extra Charges Simulation →" },
     empty: "No demurrage or detention has been simulated on a file of this service type.",
     subtotal: [
       { key: "doc_count", label: "Sims", money: false },
@@ -430,10 +430,10 @@ const SPECS: Record<api.CommercialBlock, BlockSpec<unknown>> = {
     head: (
       <>
         <Th>{tr("File")}</Th>
-        <Th>{tr("Shipping line")}</Th>
+        <Th>{tr("Shipping Line")}</Th>
         <Th>{tr("Container")}</Th>
-        <Th r>{tr("Free days")}</Th>
-        <Th>{tr("Out of port")}</Th>
+        <Th r>{tr("Free Days")}</Th>
+        <Th>{tr("Out of Port")}</Th>
         <Th r>{tr("Total")}</Th>
       </>
     ),
@@ -453,8 +453,8 @@ const SPECS: Record<api.CommercialBlock, BlockSpec<unknown>> = {
         subtitle={r.dossier_ref}
         meta={[
           [tr("Container"), r.container_variant],
-          [tr("Free days"), r.free_days == null ? null : num(r.free_days)],
-          [tr("Out of port"), dateFmt(r.out_of_port_on)],
+          [tr("Free Days"), r.free_days == null ? null : num(r.free_days)],
+          [tr("Out of Port"), dateFmt(r.out_of_port_on)],
           [tr("Total"), money(r.total_amount, r.currency)],
         ]}
       />
@@ -476,7 +476,7 @@ const SPECS: Record<api.CommercialBlock, BlockSpec<unknown>> = {
         <Th>{tr("File")}</Th>
         <Th>{tr("Quotation")}</Th>
         <Th r>{tr("Quoted")}</Th>
-        <Th r>{tr("Actual cost")}</Th>
+        <Th r>{tr("Actual Cost")}</Th>
         <Th r>{tr("Variance %")}</Th>
         <Th>{tr("Flag")}</Th>
       </>
@@ -512,7 +512,7 @@ const SPECS: Record<api.CommercialBlock, BlockSpec<unknown>> = {
         meta={[
           [tr("Quotation"), r.quotation_number],
           [tr("Quoted"), money(r.quoted_price)],
-          [tr("Actual cost"), money(r.actual_cost)],
+          [tr("Actual Cost"), money(r.actual_cost)],
           [tr("Variance %"), pct(r.variance_percent)],
         ]}
       />
@@ -675,7 +675,7 @@ const SPECS: Record<api.CommercialBlock, BlockSpec<unknown>> = {
         <Th>{tr("Client")}</Th>
         <Th>{tr("Status")}</Th>
         <Th r>{tr("Planned")}</Th>
-        <Th r>{tr("Of which débours")}</Th>
+        <Th r>{tr("Of Which Débours")}</Th>
       </>
     ),
     row: (r) => (
@@ -698,7 +698,7 @@ const SPECS: Record<api.CommercialBlock, BlockSpec<unknown>> = {
         meta={[
           [tr("File"), r.dossier_ref],
           [tr("Planned"), money(r.planned_total, r.currency)],
-          [tr("Of which débours"), money(r.planned_disbursement, r.currency)],
+          [tr("Of Which Débours"), money(r.planned_disbursement, r.currency)],
         ]}
       />
     ),
@@ -848,7 +848,7 @@ function Strip({ c }: { c: api.ServiceTypeCommercial }) {
                     <Th>{tr("Currency")}</Th>
                     <Th r>{tr("Quoted")}</Th>
                     <Th r>{tr("Planned")}</Th>
-                    <Th r>{tr("Billed net")}</Th>
+                    <Th r>{tr("Billed Net")}</Th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border">

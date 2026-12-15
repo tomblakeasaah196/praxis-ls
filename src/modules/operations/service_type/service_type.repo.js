@@ -222,7 +222,7 @@ async function moneyRollup(client, serviceTypeId) {
  * the aggregator doesn't fan out to eight sub-queries for numbers alone.
  * Returns integers, so a fresh service type reads all zeros rather than blanks.
  */
-async function stats(client, serviceTypeId, key) {
+async function stats(client, serviceTypeId, _key) {
   const { rows } = await client.query(
     "SELECT " +
       "  (SELECT COUNT(*)::int FROM dossier_visible WHERE service_type_id = $1) AS dossiers_total, " +
@@ -238,9 +238,13 @@ async function stats(client, serviceTypeId, key) {
       "     AND NOT EXISTS (SELECT 1 FROM milestone_instance mi WHERE mi.dossier_id = dv.dossier_id)) AS files_without_chain, " +
       "  (SELECT COUNT(*)::int FROM milestone_template WHERE service_type_id = $1) AS template_versions, " +
       "  (SELECT version FROM milestone_template WHERE service_type_id = $1 AND is_active LIMIT 1) AS active_template_version, " +
-      "  (SELECT COUNT(*)::int FROM dictionary_item WHERE service_type_key = $2) AS dictionary_items, " +
+      // The lines the Dictionary tab lists: the tier join. service_type_key names
+      // ONE service per line (its first Basic one), so a line shared by several
+      // services counted for one of them: Sea Freight Import read 1 above a
+      // table of 95 (services audit ST-24).
+      "  (SELECT COUNT(*)::int FROM service_type_dictionary_item WHERE service_type_id = $1) AS dictionary_items, " +
       "  (SELECT COUNT(*)::int FROM margin_simulation WHERE service_type_id = $1) AS margin_simulations",
-    [serviceTypeId, key],
+    [serviceTypeId],
   );
   return rows[0] || {};
 }
