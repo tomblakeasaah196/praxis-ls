@@ -48,7 +48,7 @@ describe("the Website permission (D1, WS-01)", () => {
   });
 
   it("files MOD-80 in the catalogue and the website feature under it", () => {
-    const sql = read("migrations/seeds/9200_catalogue_website_module.sql");
+    const sql = read("migrations/seeds/9197_catalogue_website_module.sql");
     expect(sql).toMatch(/'MOD-80'/);
     expect(sql).toMatch(/SET module_key\s*=\s*'MOD-80'\s+WHERE feature_key\s*=\s*'website'/);
   });

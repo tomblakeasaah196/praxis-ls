@@ -1,5 +1,5 @@
 -- ============================================================================
--- SEED (PLATFORM DB): 9200 the public website gets a permission of its own
+-- SEED (PLATFORM DB): 9197 the public website gets a permission of its own
 -- (MOD-80 Website). Owner decision D1, Settings & Admin audit 15/12/2026,
 -- findings WS-01 and WS-02.
 --

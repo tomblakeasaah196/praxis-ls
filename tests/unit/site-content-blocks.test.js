@@ -64,11 +64,19 @@ function checkTypes() {
 }
 
 describe("the block library and the CHECK agree", () => {
-  it("defines exactly the types the database admits", () => {
-    // A type in the CHECK but not the registry is a row that saves and renders
-    // as nothing. A type in the registry but not the CHECK is an editor option
-    // that 500s on save. Both are silent until a tenant hits them.
-    expect([...schema.BLOCK_TYPES].sort()).toEqual([...checkTypes()].sort());
+  it("admits every type the registry defines", () => {
+    // A type in the registry but not the CHECK is an editor option that 500s
+    // on save. The reverse is guarded by the registry itself (below): 15296
+    // could not narrow the CHECK on an existing table (migration-constraint-
+    // ordering), so the nine retired types stay admitted by Postgres and are
+    // refused by validateBlock on every write.
+    const admitted = new Set(checkTypes());
+    for (const t of schema.BLOCK_TYPES) expect(admitted.has(t)).toBe(true);
+    const extra = checkTypes().filter((t) => !schema.BLOCK_TYPES.includes(t)).sort();
+    expect(extra).toEqual([
+      "contact_block", "form_block", "leader_message", "logo_strip", "pillar_framework",
+      "policies", "testimonials", "text_image", "two_column_values",
+    ]);
   });
 
   it("is the seven types the public site draws, and nothing else (D12, WP-06)", () => {
@@ -86,14 +94,14 @@ describe("the block library and the CHECK agree", () => {
     }
   });
 
-  it("deletes the stored rows of the removed types before narrowing the CHECK", () => {
+  it("deletes the stored rows of the removed types, and adds no constraint (15296)", () => {
     const m = fs.readFileSync(
       path.join(repoRoot, "migrations/tenant/15296_website_block_library.sql"), "utf8",
     );
-    const del = m.indexOf("DELETE FROM site_block");
-    expect(del).toBeGreaterThan(-1);
-    expect(del).toBeLessThan(m.indexOf("ADD CONSTRAINT site_block_type_chk"));
+    expect(m.indexOf("DELETE FROM site_block")).toBeGreaterThan(-1);
     expect(m).toMatch(/-- DESTRUCTIVE:/);
+    const code = m.split("\n").filter((l) => !l.trim().startsWith("--")).join("\n");
+    expect(code).not.toMatch(/ADD\s+CONSTRAINT/i);
   });
 });
 

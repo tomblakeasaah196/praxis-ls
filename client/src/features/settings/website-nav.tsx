@@ -24,7 +24,7 @@
  * otherwise suggest that TEST is a sandbox here too.
  */
 import * as React from "react";
-import { NavLink, useLocation, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { cn } from "@/lib/cn";
 import { tr } from "@/lib/i18n";
 import { useCanOpenRoute } from "@/lib/route-access";
@@ -73,9 +73,8 @@ export function WebsiteSideNav() {
       <ul className="sticky top-4 flex flex-col gap-0.5">
         {sections.map((s) => (
           <li key={s.to}>
-            <NavLink
+            <Link
               to={s.to}
-              end
               aria-current={current === s.to ? "page" : undefined}
               className={cn(
                 "flex h-9 items-center rounded-[calc(var(--radius)-2px)] border-l-2 px-3 text-sm font-medium transition-colors",
@@ -86,7 +85,7 @@ export function WebsiteSideNav() {
               )}
             >
               {s.label()}
-            </NavLink>
+            </Link>
           </li>
         ))}
       </ul>

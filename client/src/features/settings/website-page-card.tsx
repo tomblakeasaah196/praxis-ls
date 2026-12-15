@@ -524,7 +524,7 @@ function PageCard({ def }: { def: WebsitePageDef }) {
         <>
           <SettingsCard title={tr("What This Page Shows")}>
             <div className="flex flex-col gap-5">
-              {slotKeys.length > 0 && (
+              {(images.slots ?? []).some((x) => def.slots.includes(x.key)) && (
                 <Band title={tr("Photographs")}>{photos(def.slots)}</Band>
               )}
               {def.bands.includes("hero") && (
@@ -685,7 +685,9 @@ function ElsewhereLinks({ def }: { def: WebsitePageDef }) {
             ? [{ to: "/master/service-types", label: tr("Open Service Types") }]
             : def.key === "portfolio"
               ? [{ to: "/sales/success-stories", label: tr("Open Success Stories") }]
-              : [];
+              : def.key === "legal"
+                ? [{ to: "/settings/website/documents", label: tr("Open Documents") }]
+                : [];
   if (!links.length) return null;
   return (
     <div className="flex flex-wrap gap-4">

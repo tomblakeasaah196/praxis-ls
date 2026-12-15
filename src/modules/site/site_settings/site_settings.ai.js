@@ -19,7 +19,7 @@ const MOD = "MOD-80";
 module.exports = {
   entity: "site_ai_profile",
   module_key: MOD,
-  screens: ["settings_website_ai_profile"],
+  screens: ["settings_website_page"],
   reads: [
     {
       key: "get_site_ai_profile",

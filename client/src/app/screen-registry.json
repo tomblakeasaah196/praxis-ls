@@ -158,8 +158,11 @@
       "route": "/settings/website/pages/:pageKey",
       "area": "settings",
       "module_key": "MOD-80",
-      "purpose": "One page of the public website: its hero photograph and description, the words and lists it shows, its section switches, one search title and description that is also its share text, and whether it is published. Contact carries the forms settings; Careers the open applications and job alerts switches.",
-      "actions": [],
+      "purpose": "One page of the public website: its hero photograph and description, the words and lists it shows, its section switches, one search title and description that is also its share text, and whether it is published. Contact carries the forms settings; Careers the open applications and job alerts switches. The SEO and AI card is what AI assistants read about the company (/llms.txt): its summary, other names, offices, services, sectors, credentials, leadership and contact, pre-filled from About and Proof.",
+      "actions": [
+        "get_site_ai_profile",
+        "update_site_ai_profile"
+      ],
       "title_fr": "Page web"
     },
     {

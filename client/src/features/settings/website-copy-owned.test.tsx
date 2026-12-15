@@ -66,6 +66,13 @@ beforeEach(() => {
   };
 });
 
+/** A group's own button. Not by name: the ⓘ buttons are named "About …". */
+const groups = (label: string) => screen.getAllByRole("button").filter((b) => b.textContent?.startsWith(label));
+const openGroup = async (label: string) => {
+  await screen.findByText("Calls to Action");
+  await userEvent.click(groups(label)[0]);
+};
+
 const mount = () =>
   render(
     <MemoryRouter>
@@ -76,31 +83,31 @@ const mount = () =>
 describe("the wording screen lists only what no card edits", () => {
   it("hides the lines a page card owns and keeps the rest", async () => {
     mount();
-    await userEvent.click(await screen.findByRole("button", { name: /About/ }));
+    await openGroup("About");
     expect(screen.getByText("Founded label")).toBeInTheDocument();
     expect(screen.getByText("Timeline title")).toBeInTheDocument();
     expect(screen.queryByText("Headline")).toBeNull();
     expect(screen.queryByText("Story title")).toBeNull();
-    await userEvent.click(screen.getByRole("button", { name: /Calls to Action/ }));
+    await openGroup("Calls to Action");
     expect(screen.getByText("Hero button")).toBeInTheDocument();
     expect(screen.queryByText("Hero headline")).toBeNull();
   });
 
   it("shows one group per label, however many catalogue sections carry it", async () => {
     mount();
-    await screen.findByRole("button", { name: /About/ });
-    expect(screen.getAllByRole("button", { name: /^About/ })).toHaveLength(1);
+    await screen.findByText("Calls to Action");
+    expect(groups("About")).toHaveLength(1);
   });
 
   it("never names the vendor", async () => {
     const { container } = mount();
-    await screen.findByRole("button", { name: /About/ });
+    await screen.findByText("Calls to Action");
     expect(container.textContent).not.toMatch(/Praxis/);
   });
 
   it("keeps a hidden owned line when it saves", async () => {
     mount();
-    await userEvent.click(await screen.findByRole("button", { name: /About/ }));
+    await openGroup("About");
     await userEvent.type(screen.getAllByRole("textbox").find((el) => el.getAttribute("placeholder") === "Founded")!, "Since");
     await userEvent.click(screen.getByRole("button", { name: "Save Wording" }));
     const write = [...calls].reverse().find((c) => c.path.startsWith("/site/blocks/"));

@@ -2,7 +2,7 @@
 -- TENANT DB: 15290 who may change the public website (MOD-80 Website).
 -- Owner decision D1, Settings & Admin audit 15/12/2026, WS-01 and WS-02.
 --
--- The catalogue half is platform seed 9200. Until today every website route
+-- The catalogue half is platform seed 9197. Until today every website route
 -- answered MOD-29 "Operations: Files", so the grant followed the files:
 -- Operations could create, publish and delete public pages, the theme, the
 -- wording and the trust documents, Finance, Warehouse and Fleet could read
