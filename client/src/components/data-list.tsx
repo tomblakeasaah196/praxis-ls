@@ -274,9 +274,10 @@ export function DataList<T extends Record<string, unknown>>({
       <EmptyState
         title={empty?.title || "Nothing here yet"}
         // "No records returned." was the default — a developer's sentence that
-        // tells an operator nothing (F11). Still a fallback, but every screen
-        // should be passing real copy.
-        hint={empty?.hint || "No records returned."}
+        // tells an operator nothing (F11). Still a fallback, but only for a
+        // screen that passes no title: under "The Trash is empty" it said the
+        // same thing again in database words (Library audit T-03).
+        hint={empty?.hint || (empty?.title ? undefined : "No records returned.")}
         action={empty?.action}
       />
     );

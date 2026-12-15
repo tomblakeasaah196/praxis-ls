@@ -49,7 +49,10 @@ export type AreaSection = {
  * remove a document: `delete` on clients or suppliers, or Full on the vault.
  */
 export const SECTION_NEEDS: Readonly<Record<string, { anyOf: readonly string[]; action: "delete" }>> = {
-  "/library/trash": { anyOf: ["MOD-03", "MOD-04", "MOD-64"], action: "delete" },
+  // Whoever may remove a kind of document (document_vault.trash.js KINDS):
+  // clients, suppliers, corporate entities, staff papers, or the vault itself
+  // (Library audit X-04, D6).
+  "/library/trash": { anyOf: ["MOD-03", "MOD-04", "MOD-01", "MOD-12", "MOD-64"], action: "delete" },
 };
 
 /**
@@ -332,6 +335,9 @@ export const AREAS: Area[] = [
     key: "library",
     label: "Library",
     basePath: "/library",
+    // No overview page of its own: the area opens on Documents, with its tab
+    // marked (Library audit X-05, owner decision D5, 15/12/2026).
+    to: "/library/documents",
     // The document library on its own, right after Master Data (Configure
     // review Q2, CFG-07). Search by reference lives in its one search box (Q4).
     sections: [

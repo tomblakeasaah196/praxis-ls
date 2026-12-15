@@ -303,11 +303,19 @@ async function updateDocument(client, { id, documentId, patch, actor = {} }) {
   return row;
 }
 
-/** Soft-delete: a staff file is evidence, so the row is deactivated, not erased. */
+/**
+ * Soft-delete: a staff file is evidence, so the row is deactivated, not erased.
+ * Its file goes to the Library's Trash for 30 days, where Restore reactivates
+ * the row (Library audit S-01, owner decision D6, 15/12/2026). Before, the
+ * file stayed in the Library and nothing could bring the paper back.
+ */
 async function removeDocument(client, { id, documentId, actor = {} }) {
   const before = await repo.getDocument(client, documentId);
   if (!before || before.employee_id !== id) throw new AppError("NOT_FOUND", "Document not found", 404);
   const row = await repo.archiveDocument(client, documentId);
+  if (before.vault_id && before.is_active !== false) {
+    await require("../../vault/document_vault/document_vault.trash").moveToTrash(client, { kind: "employee", partyId: id, row: before, actor });
+  }
   await audit(client, { actorUserId: actor.user_id || null, action: events.UPDATED, moduleKey: events.MODULE, entityRef: ref(id), before, after: row });
   await papers.syncQuietly(client, id);
   return row;

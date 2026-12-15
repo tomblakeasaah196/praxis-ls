@@ -528,6 +528,9 @@ async function main() {
     await ground.ensureCommsData(console.warn);
     // Support & Feedback's sample tickets, put back as seeded (a take may have added a reply or a rating).
     await ground.ensureSupportData(console.warn);
+    // The Library's own files, a second version, an expiring certificate, an operations file's bill of lading,
+    // two documents in the Trash, and the party papers filed as the product files them (Library chapter).
+    await ground.ensureLibraryData(console.warn);
     // Praxis AI's conversations: real reads of the TEST data, the model's side scripted (scripts/video/ai-ground.js).
     if (work.some((w) => w.item.slug === "praxis-ai")) await require("../video/ai-ground").ensureAiConversations(console.warn);
   }

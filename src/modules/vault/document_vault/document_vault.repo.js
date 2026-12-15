@@ -6,6 +6,7 @@
 "use strict";
 const { insertOne, getById, page, TOTAL_COL, splitTotal } = require("../../../shared/db/query-helpers");
 const library = require("./document_vault.library");
+const trash = require("./document_vault.trash");
 const { atomically } = require("../../../shared/db/tx");
 
 /**
@@ -93,7 +94,21 @@ async function archive(client, id) {
 const TRASH_PARTY = `CASE dv.trash_payload->>'kind'
     WHEN 'client' THEN (SELECT x.name FROM client_master x WHERE x.client_id = (dv.trash_payload->>'party_id')::uuid)
     WHEN 'supplier' THEN (SELECT x.name FROM supplier_master x WHERE x.supplier_id = (dv.trash_payload->>'party_id')::uuid)
+    WHEN 'entity' THEN (SELECT x.legal_name FROM corporate_entity x WHERE x.entity_id = (dv.trash_payload->>'party_id')::uuid)
+    WHEN 'employee' THEN (SELECT x.full_name FROM employee x WHERE x.employee_id = (dv.trash_payload->>'party_id')::uuid)
   END`;
+
+/**
+ * Which kind of document a row is for Remove (document_vault.trash.js KINDS):
+ * a paper on a client's, supplier's, entity's or employee's record, or a file
+ * of the Library alone. The list offers Remove only on the rows a reader may
+ * remove (Library audit X-03).
+ */
+const REMOVE_KIND = `CASE
+    WHEN dv.trashed_at IS NOT NULL THEN dv.trash_payload->>'kind'
+    ${Object.entries(trash.KINDS).map(([kind, k]) =>
+    `WHEN EXISTS (SELECT 1 FROM ${k.table} x WHERE x.vault_id = dv.doc_id${k.archive ? " AND x.is_active" : ""}) THEN '${kind}'`).join("\n    ")}
+    ELSE 'library' END`;
 
 /** A row that holds a file: a placeholder captured before its bytes is not one. */
 const HAS_FILE = "dv.storage_path NOT LIKE 'pending://%'";
@@ -117,7 +132,8 @@ async function namedRows(client, ids) {
             ${c.type_label} AS type_label,
             -- A document in the Trash has lost its record (DOC-15): its number and
             -- party are read from the snapshot Restore will put back.
-            COALESCE(${c.number}, dv.trash_payload->'row'->>'document_number') AS number,
+            COALESCE(${c.number}, dv.trash_payload->'row'->>'document_number', dv.trash_payload->'row'->>'title') AS number,
+            ${REMOVE_KIND} AS remove_kind,
             COALESCE(${c.party}, ${TRASH_PARTY}) AS party, ${c.area} AS area,
             dv.trashed_at, dv.trash_payload->>'kind' AS trash_kind,
             (SELECT u.full_name FROM app_user u WHERE u.user_id = dv.trashed_by) AS trashed_by_name,
@@ -160,7 +176,9 @@ function filtersOf(reach, q, params, c) {
     // Deleted for good but kept for the email or record still using it: gone
     // from the Trash too, never back in the Library.
     wh.push("(dv.trash_payload->>'deleted_for_good_at') IS NULL");
-    wh.push(`(${bind(Boolean(reach.ceo || may.all), "boolean")} OR (${c.owners}) && ${bind(may.modules || [], "text[]")})`);
+    // By the kind it was removed as, the same rule Restore applies: a reader
+    // sees in the Trash what they could put back (Library audit D6).
+    wh.push(`(dv.trash_payload->>'kind') = ANY(${bind(trash.kindsFor(reach.ceo ? { all: true } : may), "text[]")})`);
   } else wh.push("dv.trashed_at IS NULL");
   // Archived files are found with Status: Archived, and show their tag. The
   // everyday list leaves them out because the system archives its own

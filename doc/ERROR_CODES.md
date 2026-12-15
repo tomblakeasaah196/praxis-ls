@@ -603,7 +603,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `OWNER_NOT_ACTIVE` | — | 1× | — |
 | `PARENT_POSTABLE` | 422 | 2× | — |
 | `PARTICIPANT_FORBIDDEN` | 403 | 1× | — |
-| `PARTY_GONE` | — | 1× | — |
+| `PARTY_GONE` | — | 2× | — |
 | `PART_AUDIO_DELETED` | 409 | 1× | — |
 | `PART_COUNT_TOO_LOW` | 409 | 1× | — |
 | `PART_NOT_DECLARED` | 409 | 1× | — |
