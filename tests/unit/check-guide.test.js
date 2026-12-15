@@ -238,3 +238,12 @@ describe("check:guide", () => {
     expect(src.screenSources("/no/such/screen")).toEqual([]);
   });
 });
+
+describe("shot targets (library chapter, 15/12/2026)", () => {
+  // A chip group (`<div role="radiogroup">`) was read as a CSS selector, so a mark on one was
+  // "not on screen" while the picture showed it plainly.
+  it("reads a radiogroup as a role, not a CSS selector", () => {
+    const { parseTarget } = require("../../packages/shared/guide/parse");
+    expect(parseTarget('radiogroup "Document View"')).toEqual({ role: "radiogroup", name: "Document View" });
+  });
+});

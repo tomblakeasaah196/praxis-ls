@@ -20,7 +20,7 @@ rather than the daily work of one department. Master Data is the first of them.
 | Area | What it is for |
 |---|---|
 | [Master Data](/master) | The records every other screen reads from: this chapter and the ones it links to |
-| [Library](/library) | Every document filed in Praxis, in one place, and the Trash where a removed file waits 30 days |
+| [Library](/library) | Every document filed in Praxis, in one place, and the Trash where a removed file waits 30 days ([Library](#lib-access)) |
 | [Control](/control) | What waits on a decision, the approval chains that decide it, compliance flags, users and roles, the audit log and AI control |
 | [Settings & Admin](/settings) | How Praxis looks and behaves for your company: appearance, the login screen, the app, website pages, document numbering and templates, calls and the module catalogue |
 

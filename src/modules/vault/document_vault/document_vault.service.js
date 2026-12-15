@@ -7,7 +7,8 @@ const crypto = require("crypto");
 const nodePath = require("path");
 const repo = require("./document_vault.repo");
 const library = require("./document_vault.library");
-const { TRASH_DAYS } = require("./document_vault.trash");
+const trash = require("./document_vault.trash");
+const { TRASH_DAYS } = trash;
 const { EXT_BY_MIME, contentTypeForPath } = require("./document_vault.mime");
 const events = require("./document_vault.events");
 const { assertDocType, moduleKeyForDocType } = require("./document_vault.types");
@@ -276,7 +277,19 @@ function shapeLibraryRow(row) {
  */
 async function listLibrary(client, reach, q = {}) {
   const { rows, total } = await repo.libraryPage(client, reach, q);
-  return { rows: rows.map(shapeLibraryRow), total };
+  return { rows: rows.map((row) => withRemovable(shapeLibraryRow(row), reach)), total };
+}
+
+/**
+ * Whether this reader may remove (and so restore) this row: `delete` on the
+ * module of the record it belongs to, or on the vault for any file. The same
+ * rule the remove route applies (controller removerFor), so the list offers a
+ * tick box only where Remove will work (Library audit X-03).
+ */
+function withRemovable(row, reach = {}) {
+  if (!reach.removable && !reach.ceo) return row;
+  const kinds = trash.kindsFor(reach.ceo ? { all: true } : reach.removable);
+  return { ...row, removable: kinds.includes(row.remove_kind || "library") };
 }
 
 /**
@@ -484,5 +497,5 @@ async function archiveDocument(client, { id, actor = {} }) {
   return row;
 }
 
-module.exports = { capture, fetchBytes, getByRef, get, list, listPaged, listLibrary, getLibraryRow, namedDocument, shapeLibraryRow, libraryTiles, versionsOf, newVersionOf,
+module.exports = { capture, fetchBytes, getByRef, get, list, listPaged, listLibrary, withRemovable, getLibraryRow, namedDocument, shapeLibraryRow, libraryTiles, versionsOf, newVersionOf,
   recordAccess, activityPage, docActivity, assertDocumentAccess, readerReach, assertDocumentReach, mayRead, createDocument, archiveDocument, resolveStatus, hasBytes };
