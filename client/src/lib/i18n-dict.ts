@@ -7376,6 +7376,11 @@ export const en = {
     "Completed {{date}}": "Completed {{date}}",
     "Keep, mark to remove or flag each person's access as it stood when the review opened. A decision is a record: it changes nobody's access. Remove a role in Users.": "Keep, mark to remove or flag each person's access as it stood when the review opened. A decision is a record: it changes nobody's access. Remove a role in Users.",
     "Takes down every active person and their roles as they are now. You then keep, mark to remove or flag each one.": "Takes down every active person and their roles as they are now. You then keep, mark to remove or flag each one.",
+    "Field": "Field",
+    "Staff Personal Details": "Staff Personal Details",
+    "Operations File Margin": "Operations File Margin",
+    "Supplier Cost Rates": "Supplier Cost Rates",
+    "Ledger Accounts": "Ledger Accounts",
   },
   dataRoom: {
     staffDesc: "Document requests from external auditors — share vault documents in answer.",
@@ -14779,6 +14784,11 @@ export const fr: Dict = {
     "Completed {{date}}": "Terminée le {{date}}",
     "Keep, mark to remove or flag each person's access as it stood when the review opened. A decision is a record: it changes nobody's access. Remove a role in Users.": "Conservez, marquez à retirer ou signalez l'accès de chaque personne tel qu'il était à l'ouverture de la revue. Une décision est une trace : elle ne change l'accès de personne. Retirez un rôle dans Users.",
     "Takes down every active person and their roles as they are now. You then keep, mark to remove or flag each one.": "Relève chaque personne active et ses rôles tels qu'ils sont maintenant. Vous conservez, marquez à retirer ou signalez ensuite chacune.",
+    "Field": "Champ",
+    "Staff Personal Details": "Données personnelles du personnel",
+    "Operations File Margin": "Marge du dossier",
+    "Supplier Cost Rates": "Tarifs fournisseurs",
+    "Ledger Accounts": "Comptes du grand livre",
   },
   dataRoom: {
     staffDesc: "Demandes de documents des auditeurs externes — partagez les documents du coffre en réponse.",

@@ -25,11 +25,12 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NOT_A_MEMBER` | `PERMISSION_DENIED` | 7× |
 | `NOT_YOURS` | `PERMISSION_DENIED` | 3× |
 
-## All codes (856)
+## All codes (859)
 
 | Code | Status | Raised | Alias of |
 |---|---|---|---|
 | `2FA_NOT_IMPLEMENTED` | 501 | 1× | — |
+| `ABOVE_OWN_ACCESS` | — | 1× | — |
 | `ACCEPT_FIELDS_REQUIRED` | 422 | 3× | — |
 | `ACCOUNT_MANAGER_INACTIVE` | 422 | 1× | — |
 | `ACCOUNT_MISMATCH` | 422 | 1× | — |
@@ -87,7 +88,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `AUDITOR_ACCESS_ENDED` | — | 1× | — |
 | `AUDITOR_CHAT_LIMITED` | — | 1× | — |
 | `AUDITOR_CONVERSATION` | 422 | 1× | — |
-| `AUTH_REQUIRED` | 401 | 19× | — |
+| `AUTH_REQUIRED` | 401 | 20× | — |
 | `BACKUP_KEY_NOT_SET` | 503 | 2× | — |
 | `BAD_ACTION` | 422 | 4× | — |
 | `BAD_AMOUNT` | 422 | 16× | `INVALID_AMOUNT` |
@@ -364,6 +365,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `INVALID_TRANSITION` | 409, 422 | 32× | — |
 | `INVALID_VALUE` | 409, 422 | 13× | — |
 | `INVITE_FAILED` | 502 | 1× | — |
+| `INVITE_NOT_SENT` | 502 | 1× | — |
 | `INVOICE_NOT_ISSUED` | 409 | 1× | — |
 | `INVOICE_POSTED` | 422 | 1× | — |
 | `IN_USE` | 409 | 2× | — |
@@ -380,7 +382,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `KPI_NOT_PARTITIONED` | 500 | 2× | — |
 | `KPI_NOT_READABLE` | — | 1× | — |
 | `LAST_ADMIN` | 409 | 1× | — |
-| `LAST_CEO` | 409 | 2× | — |
+| `LAST_CEO` | 409 | 3× | — |
 | `LAST_HOST` | — | 1× | — |
 | `LAST_ROOT_ADMIN` | 409 | 2× | — |
 | `LEAD_ARCHIVED` | 409 | 2× | — |
@@ -444,7 +446,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NOT_AGED` | 422 | 1× | — |
 | `NOT_AN_ANNOUNCEMENT` | 422 | 1× | — |
 | `NOT_APPROVABLE` | 400 | 1× | — |
-| `NOT_ARCHIVED` | 409 | 1× | — |
+| `NOT_ARCHIVED` | 409 | 2× | — |
 | `NOT_AUTHOR` | 403 | 2× | — |
 | `NOT_A_DIRECT_CHANNEL` | 422 | 1× | — |
 | `NOT_A_DOCUMENT` | 422 | 1× | — |
@@ -464,7 +466,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NOT_EDITABLE` | 400 | 1× | — |
 | `NOT_ELIGIBLE` | 403 | 4× | — |
 | `NOT_ENABLED` | 400 | 4× | — |
-| `NOT_FOUND` | 404, 422 | 888× | — |
+| `NOT_FOUND` | 404, 422 | 890× | — |
 | `NOT_GROUP_OWNER` | 403 | 1× | — |
 | `NOT_IN_TRASH` | 409 | 1× | — |
 | `NOT_LEAF` | 422 | 1× | — |
@@ -596,6 +598,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `OVER_PAID` | 422 | 2× | — |
 | `OVER_RETIRED` | 422 | 2× | — |
 | `OWNER_NOT_ACTIVE` | — | 1× | — |
+| `OWN_ROLE` | — | 1× | — |
 | `PARENT_POSTABLE` | 422 | 2× | — |
 | `PARTICIPANT_FORBIDDEN` | 403 | 1× | — |
 | `PARTY_GONE` | — | 1× | — |
@@ -614,7 +617,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `PERIOD_NOT_OPEN` | 422 | 1× | — |
 | `PERMISSION_DENIED` | 403 | 17× | — |
 | `PERSONAL_MAILBOX` | — | 1× | — |
-| `PERSONAL_ROLE` | 409 | 4× | — |
+| `PERSONAL_ROLE` | 409 | 5× | — |
 | `PICK_LIST_SHAPE` | 500 | 2× | — |
 | `PIN_EXPIRED` | 422 | 1× | — |
 | `PIN_LOGIN_UNAVAILABLE` | 401 | 1× | — |
@@ -638,7 +641,8 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `PRIMARY_DEACTIVATION_BLOCKED` | 422 | 1× | — |
 | `PRIMARY_HOST` | — | 1× | — |
 | `PRINT_CODE_EXHAUSTED` | 500 | 1× | — |
-| `PRIVILEGED_TARGET` | 403 | 2× | — |
+| `PRIVILEGED_ROLE` | 403 | 1× | — |
+| `PRIVILEGED_TARGET` | 403 | 3× | — |
 | `PROFILE_ENTITY_MISMATCH` | 422 | 1× | — |
 | `PROFILE_SOURCE_KIND_MISMATCH` | 422 | 1× | — |
 | `PROOF_REQUIRED` | 422 | 1× | — |
@@ -721,9 +725,8 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `REVISION_OPEN` | 409 | 1× | — |
 | `REWARD_LOCKED` | 409 | 1× | — |
 | `ROLE_CODE_LOCKED` | 422 | 1× | — |
-| `ROLE_ESCALATION` | — | 1× | — |
 | `ROLE_IN_USE` | 409 | 1× | — |
-| `ROLE_NOT_FOUND` | 404 | 2× | — |
+| `ROLE_NOT_FOUND` | 404, 422 | 3× | — |
 | `ROOT_LOCKED` | 409 | 1× | — |
 | `ROTATION_REJECTED` | 404 | 1× | — |
 | `ROUTING_INVALID` | 422 | 2× | — |
@@ -750,7 +753,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `SELF_APPROVAL` | — | 1× | — |
 | `SELF_DELETE` | 409 | 1× | — |
 | `SELF_GRANT_FORBIDDEN` | 403 | 1× | — |
-| `SELF_REMOVE` | 409 | 1× | — |
+| `SELF_REMOVE` | 403, 409 | 2× | — |
 | `SELF_ROLE_CHANGE` | 403 | 1× | — |
 | `SELF_SCOPE` | 409 | 1× | — |
 | `SENDER_NOT_AUTHORIZED` | 422 | 2× | — |
@@ -759,7 +762,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `SERVICE_TYPE_INVALID` | 422 | 2× | — |
 | `SERVICE_TYPE_NOT_FOUND` | 422 | 1× | — |
 | `SESSION_EXPIRED` | 401 | 3× | — |
-| `SESSION_REVOKED` | 401 | 9× | — |
+| `SESSION_REVOKED` | 401 | 10× | — |
 | `SETUP_REQUIRED` | 400 | 1× | — |
 | `SHARED_MAILBOX_NOT_PRIVATE` | — | 1× | — |
 | `SHIFT_DONE_TODAY` | 409 | 1× | — |
@@ -843,7 +846,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `UNKNOWN_DOC_TYPE` | 422 | 2× | — |
 | `UNKNOWN_EMPLOYEE` | — | 1× | — |
 | `UNKNOWN_EVENT_TYPE` | 400 | 1× | — |
-| `UNKNOWN_FIELD` | — | 1× | — |
+| `UNKNOWN_FIELD` | 422 | 2× | — |
 | `UNKNOWN_FILTER` | — | 1× | — |
 | `UNKNOWN_JOURNAL` | 422 | 1× | — |
 | `UNKNOWN_KPI_ID` | — | 1× | — |

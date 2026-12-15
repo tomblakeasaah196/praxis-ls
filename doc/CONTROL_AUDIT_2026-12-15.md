@@ -1,6 +1,6 @@
 # Control audit, 15/12/2026
 
-The audit behind the Help Center chapter for **Control** (Configure workflow, `/control`), which merged Vault & Compliance, Governance & Security and AI Control on 10/12/2026 (`doc/HELP_CENTER.md` §13). Nine tabs: Overview, Approvals, Approval Chains, Compliance Flags, Users, Roles, Portal Access, Audit Log and AI Control. 41 findings (5 high, 19 medium, 15 low, 2 for information).
+The audit behind the Help Center chapter for **Control** (Configure workflow, `/control`), which merged Vault & Compliance, Governance & Security and AI Control on 10/12/2026 (`doc/HELP_CENTER.md` §13). Nine tabs: Overview, Approvals, Approval Chains, Compliance Flags, Users, Roles, Portal Access, Audit Log and AI Control. 42 findings (5 high, 20 medium, 15 low, 2 for information).
 
 The tracker is `doc/CONTROL_AUDIT_TRACKER_2026-12-15.xlsx`. This file is its source and the record of the decisions. The findings were met as a user would meet the tabs, with most weight on five questions the owner named: who can grant what, and whether a role can raise its own access; whether every approval chain reaches its approver; inviting, suspending and removing a user; portal access for client contacts and auditors; and whether the audit log records what it claims to.
 
@@ -97,6 +97,7 @@ Owner: **THIS CHAT** (fixed here, with a test), **HR CHAT** (belongs to another 
 |---|---|---|---|---|---|---|---|
 | R-01 | MED | The Line Manager tick on a role says "People who hold this role can approve for the people who report to them." A chain's Line Manager step uses the employee's Reports To, whatever role the manager holds; the tick only offers the role's holders as costing validators. | `client/src/features/security/roles.tsx RoleForm; iam_role is_line_manager` | Say what it does. | Code |  | THIS CHAT |
 | R-02 | MED | A Super Admin is offered New Role, but cannot give the role any access (MOD-67 approve) nor give it to anyone (U-02). The role is made empty and stays empty until the CEO opens it. | `roles.tsx; permission.routes.js` | Follows U-02 and S-05; at least say on the role page who can set its access. | Seen | D3 | THIS CHAT |
+| R-03 | MED | A role's **Hidden Fields** asks for a "Field Key" as free text ("Dotted path, e.g. dossier.margin"), lists hidden fields by that key, and suggested `invoice.cost_price` and `quotation.margin`, which the server never masks: hiding one saved a row, showed it on the role, and protected nothing. Found in the chapter's pictures. | `field-visibility.tsx; field_visibility.service.js; field-mask.js` | A list of the five fields the server masks, by name (Salary, Staff Personal Details, Operations File Margin, Supplier Cost Rates, Ledger Accounts); the server refuses any other key; a test holds the two lists equal. | Seen (picture ctl-role-page) |  | THIS CHAT |
 
 ### Approvals and Approval Chains
 

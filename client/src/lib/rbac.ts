@@ -174,3 +174,18 @@ export function authorityLabel(code: string, name?: string | null): string {
   // A company's own authority: its name, without any explanation after a dash.
   return String(name || code).split(/\s+[–—-]\s+/)[0];
 }
+
+/**
+ * The fields the server masks (`FIELD_MAP` in src/shared/rbac/field-mask.js),
+ * by name (Control audit R-03, 15/12/2026). It was free text over a list
+ * that offered two keys nothing masks, so a role could be told a margin was
+ * hidden while it was not; the server now refuses any other key too.
+ */
+export const FIELD_LABEL: Record<string, string> = {
+  "employee.salary": "Salary",
+  "employee.personal": "Staff Personal Details",
+  "dossier.margin": "Operations File Margin",
+  "supplier.cost_rate": "Supplier Cost Rates",
+  "gl.account": "Ledger Accounts",
+};
+
