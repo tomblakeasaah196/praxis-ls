@@ -205,6 +205,8 @@ const PROCESSORS = [
   { name: "contract-lapse-scheduler", concurrency: 1, handler: require("./handlers/contract-lapse-scheduler") },
   { name: "document-expiry", concurrency: 1, handler: require("./handlers/document-expiry") },
   { name: "document-expiry-scheduler", concurrency: 1, handler: require("./handlers/document-expiry-scheduler") },
+  { name: "compliance-checks", concurrency: 1, handler: require("./handlers/compliance-checks") },
+  { name: "compliance-checks-scheduler", concurrency: 1, handler: require("./handlers/compliance-checks-scheduler") },
   { name: "employee-papers", concurrency: 1, handler: require("./handlers/employee-papers") },
   { name: "employee-papers-scheduler", concurrency: 1, handler: require("./handlers/employee-papers-scheduler") },
   { name: "library-trash-purge", concurrency: 1, handler: require("./handlers/library-trash-purge") },
@@ -885,6 +887,21 @@ async function scheduleRecurring() {
       removeOnFail: 50,
     });
     logger.info({ pattern: papersCron, tz: config.FX_SYNC_TZ || "UTC" }, "employee papers scheduler registered");
+  }
+
+  // The morning compliance run: Run Checks for every tenant, LIVE, so every
+  // client, supplier and employee is rechecked each day. 07:20, after the
+  // papers run, whose statuses it reads.
+  const complianceCron = config.COMPLIANCE_CHECKS_CRON;
+  if (!complianceCron) {
+    logger.info("compliance checks scheduler disabled (COMPLIANCE_CHECKS_CRON empty)");
+  } else {
+    await enqueue("compliance-checks-scheduler", "tick", {}, {
+      repeat: { pattern: complianceCron, tz: config.FX_SYNC_TZ || "UTC" },
+      removeOnComplete: true,
+      removeOnFail: 50,
+    });
+    logger.info({ pattern: complianceCron, tz: config.FX_SYNC_TZ || "UTC" }, "compliance checks scheduler registered");
   }
 
   // The Library Trash (DOC-15): files removed 30 days ago are deleted for good,

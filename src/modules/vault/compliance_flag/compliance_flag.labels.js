@@ -24,6 +24,14 @@ const DOCUMENT_RULES = new Set([
   "party.doc_rejected",
   "party.scan_pending",
   "party.scan_overdue",
+  // An employee's paper (15280): titled by the document like a party's, but
+  // fixed on the employee's Documents tab, so its action is "record".
+  "staff.doc_missing",
+  "staff.doc_requested",
+  "staff.doc_rejected",
+  "staff.doc_to_check",
+  "staff.doc_expiring",
+  "staff.doc_expired",
 ]);
 
 const RULES = {
@@ -45,11 +53,17 @@ const RULES = {
   "regie.aged_unjustified": { problem: "Advance not justified", area: "finance" },
   "disbursement.tax_violation": { problem: "Disbursement carries tax", area: "finance" },
   "signature.wet_unreconciled": { problem: "Paper signature not returned", area: "signatures" },
+  "staff.doc_missing": { problem: "Missing", area: "staff", tab: "Documents" },
+  "staff.doc_requested": { problem: "Requested, not sent", area: "staff", tab: "Documents" },
+  "staff.doc_rejected": { problem: "Sent back", area: "staff", tab: "Documents" },
+  "staff.doc_to_check": { problem: "To check", area: "staff", tab: "Documents" },
+  "staff.doc_expiring": { problem: "Expiring soon", area: "staff", tab: "Documents" },
+  "staff.doc_expired": { problem: "Expired", area: "staff", tab: "Documents" },
   "dictionary.proof_missing.cash_request": { problem: "Receipt missing", area: "finance" },
   "dictionary.proof_missing.cost_entry": { problem: "Receipt missing", area: "finance" },
 };
 
-const AREAS = ["documents", "parties", "finance", "signatures"];
+const AREAS = ["documents", "parties", "staff", "finance", "signatures"];
 
 /** The rule keys under one area, for the SQL filter. */
 const rulesInArea = (area) => Object.keys(RULES).filter((k) => RULES[k].area === area);
@@ -69,6 +83,9 @@ function documentNameFrom(message) {
     /^(.+) rejected$/,
     /^(.+) awaiting digital scan$/,
     /^(.+) digital scan overdue$/,
+    /^(.+) requested$/,
+    /^(.+) sent back$/,
+    /^(.+) awaiting check$/,
   ];
   for (const re of patterns) {
     const hit = re.exec(m);
@@ -102,7 +119,7 @@ function present(flag, { documentName = null } = {}) {
   let detail = null;
   if (isDocument) {
     title = documentName || documentNameFrom(flag.message) || "Document";
-    if (flag.rule_key === "party.doc_expiring") problem = expiringProblem(flag.message);
+    if (flag.rule_key === "party.doc_expiring" || flag.rule_key === "staff.doc_expiring") problem = expiringProblem(flag.message);
   } else if (flag.rule_key === "party.field_missing") {
     title = documentNameFrom(flag.message) || "A required detail";
   } else {

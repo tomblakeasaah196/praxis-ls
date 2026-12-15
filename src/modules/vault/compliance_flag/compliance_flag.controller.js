@@ -4,7 +4,10 @@ const service = require("./compliance_flag.service");
 const requests = require("./compliance_request.service");
 const { asyncHandler } = require("../../../utils/errors");
 const { sendPaged } = require("../../../shared/http/paged");
+const { readPermissions } = require("../../../middleware/rbac");
 const actor = (req) => req.user || { user_id: null };
+// Staff flags name an employee: shown only to a reader who may open Employees.
+const seesStaff = async (req) => (await readPermissions(req, [["MOD-02", "view"]]))[0] === true;
 // Mail is sent on identity storage and the request is recorded on the
 // request's own schema; the service runs each step on the right one.
 const dbs = (req) => ({ tenantDb: req.tenantDb, identityDb: req.identityDb });
@@ -21,10 +24,19 @@ module.exports = {
     }
     return res.json({ data: await req.tenantDb((c) => service.list(c, req.query)) });
   }),
-  board: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.board(c, req.query)) })),
-  waivers: asyncHandler(async (req, res) => sendPaged(res, await req.tenantDb((c) => service.waivers(c, req.query)))),
+  board: asyncHandler(async (req, res) => {
+    const canSeeStaff = await seesStaff(req);
+    return res.json({ data: await req.tenantDb((c) => service.board(c, req.query, { canSeeStaff })) });
+  }),
+  waivers: asyncHandler(async (req, res) => {
+    const canSeeStaff = await seesStaff(req);
+    return sendPaged(res, await req.tenantDb((c) => service.waivers(c, req.query, { canSeeStaff })));
+  }),
   run: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.run(c, { rules: req.body.rules, actor: actor(req) })) })),
-  waive: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.waive(c, { id: req.params.id, reason: req.body.reason, actor: actor(req) })) })),
+  waive: asyncHandler(async (req, res) => {
+    const canSeeStaff = await seesStaff(req);
+    return res.json({ data: await req.tenantDb((c) => service.waive(c, { id: req.params.id, reason: req.body.reason, actor: actor(req), canSeeStaff })) });
+  }),
   revokeWaiver: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.revokeWaiver(c, { id: req.params.id, actor: actor(req) })) })),
   syncParty: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.syncParty(c, { kind: req.params.kind, partyId: req.params.partyId })) })),
   requestOptions: asyncHandler(async (req, res) => {
