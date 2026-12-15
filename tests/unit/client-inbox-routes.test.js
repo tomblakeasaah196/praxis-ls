@@ -110,3 +110,24 @@ describe("a client's account manager", () => {
     expect(at("/account-manager-candidates")).toBeLessThan(at("/:id"));
   });
 });
+
+/**
+ * Owner decision D8 (Control audit, 15/12/2026): a client's portal logins are
+ * also managed on Control > Portal Access, by whoever may edit Portal Access
+ * (MOD-67 edit). The client-portal team keeps its own grant (MOD-29).
+ */
+describe("a client's portal logins", () => {
+  test.each([
+    ["get", "/clients/:clientId/people", "view"],
+    ["post", "/clients/:clientId/people", "create"],
+    ["post", "/clients/:clientId/people/:id", "edit"],
+    ["post", "/clients/:clientId/people/:id/invite", "edit"],
+    ["post", "/clients/:clientId/people/:id/revoke", "edit"],
+  ])("%s %s opens to MOD-29 %s or to Portal Access's MOD-67 edit", (method, path, action) => {
+    expect(gateOn(portal, method, path)).toEqual([["MOD-29", action], ["MOD-67", "edit"]]);
+  });
+
+  it("the client's onboarding stays with the client-portal team", () => {
+    expect(gateOn(portal, "get", "/clients/:clientId/onboarding")).toEqual([["MOD-29", "view"]]);
+  });
+});

@@ -37,6 +37,8 @@ const CHAINS = [
     step_count: 2,
     version_no: 2,
     pending_count: 0,
+    decider_role_ids: ["r-ceo"],
+    capabilities_held: [],
   },
   {
     event_type_id: "e2",
@@ -185,5 +187,64 @@ describe("Approval Chains", () => {
     expect(within(dialog).getByText("Line manager first, then the CEO")).toBeInTheDocument();
     expect(within(dialog).getByText("Version 1")).toBeInTheDocument();
     expect(within(dialog).getByText("Current")).toBeInTheDocument();
+  });
+
+  // Owner decision D4 (15/12/2026): whoever edits chains keeps the last word,
+  // but the screen says, in words, when a step names someone who cannot decide.
+  it("warns on a step whose role cannot decide, and asks before saving it", async () => {
+    const user = userEvent.setup();
+    view();
+    await user.click((await screen.findAllByText("Cash request"))[0]);
+    const dialog = await screen.findByRole("dialog");
+    await user.click(await within(dialog).findByRole("button", { name: "Add Step" }));
+    const pickers = within(dialog).getAllByLabelText(/Who Decides/);
+    await user.selectOptions(pickers[pickers.length - 1] as HTMLSelectElement, "Finance Manager");
+    expect(
+      within(dialog).getByText(/Finance Manager cannot decide this step: the role has no Approve on this register/),
+    ).toBeInTheDocument();
+    await user.click(within(dialog).getByRole("button", { name: "Save Changes" }));
+    expect(await screen.findByText("Save a chain only the CEO can finish?")).toBeInTheDocument();
+    expect(tenant).not.toHaveBeenCalledWith("/workflows/w1/steps", expect.objectContaining({ method: "PUT" }));
+    await user.click(screen.getByRole("button", { name: "Save Anyway" }));
+    await waitFor(() => expect(tenant).toHaveBeenCalledWith("/workflows/w1/steps", expect.objectContaining({ method: "PUT" })));
+  });
+
+  it("shows a step's required authority, warns when nobody holds it, and clears it", async () => {
+    const withAuthority = CHAINS.map((c, i) =>
+      i === 0
+        ? { ...c, steps: [{ ...c.steps[1], capability_code: "APPROVER" }] }
+        : c,
+    );
+    tenant.mockImplementation(async (path: string, opts?: { method?: string }) => {
+      if (opts?.method === "PUT") return { ...CHAINS[0], steps: [], version: { version_no: 3 } };
+      if (path === "/approval-chains") return withAuthority;
+      if (path === "/roles") return ROLES;
+      if (path === "/scopes/tree") return [];
+      if (path === "/workflows/w1/versions") return VERSIONS;
+      return [];
+    });
+    const user = userEvent.setup();
+    view();
+    await user.click((await screen.findAllByText("Cash request"))[0]);
+    const dialog = await screen.findByRole("dialog");
+    expect(await within(dialog).findByText(/Nobody holds the Signing Authority this step requires/)).toBeInTheDocument();
+    const authority = within(dialog).getByRole("combobox", { name: "Authority Required" }) as HTMLSelectElement;
+    expect(authority.value).toBe("APPROVER");
+    await user.selectOptions(authority, "");
+    expect(within(dialog).queryByText(/Nobody holds the Signing Authority/)).not.toBeInTheDocument();
+    await user.click(within(dialog).getByRole("button", { name: "Save Changes" }));
+    await waitFor(() => expect(tenant).toHaveBeenCalledWith("/workflows/w1/steps", expect.objectContaining({ method: "PUT" })));
+    const put = tenant.mock.calls.find((c) => c[1]?.method === "PUT")!;
+    expect((put[1] as { body: { steps: { capability_code: string | null }[] } }).body.steps[0].capability_code).toBeNull();
+  });
+
+  it("says that an event switched to Needs No Approval goes through unchecked, before it does", async () => {
+    const user = userEvent.setup();
+    view();
+    await screen.findAllByText("Cash request");
+    await user.click(screen.getAllByRole("button", { name: "Needs No Approval" })[0]);
+    expect(
+      await screen.findByText(/From now on, Cash request raised goes through with nobody checking it/),
+    ).toBeInTheDocument();
   });
 });

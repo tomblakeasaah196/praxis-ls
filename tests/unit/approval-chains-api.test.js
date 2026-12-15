@@ -158,3 +158,57 @@ describe("HR's direct leave decision follows maker-checker (APR-04)", () => {
     expect(row.status).toBe("APPROVED");
   });
 });
+
+/**
+ * Owner decision D4 (15/12/2026): whoever may edit chains keeps editing them;
+ * the screen is told who can actually decide, and a saved step nobody but the
+ * CEO could answer is written into the Audit Log line as a warning.
+ */
+describe("who can decide a chain's steps (D4)", () => {
+  const repo = require("../../src/modules/workflow/workflow.repo");
+  const service = require("../../src/modules/workflow/workflow.service");
+
+  beforeEach(() => {
+    jest.spyOn(repo, "approvingRoles").mockResolvedValue({
+      ceo: ["r-ceo"],
+      byModule: new Map([["MOD-17", ["r-pay"]]]),
+    });
+    jest.spyOn(repo, "capabilitiesHeld").mockResolvedValue(["VALIDATOR"]);
+  });
+  afterEach(() => jest.restoreAllMocks());
+
+  it("lists the CEO and the roles with approve for each chain, and every role where the step's role decides", async () => {
+    jest.spyOn(repo, "approvalChains").mockResolvedValue([
+      { event_type_key: "payroll.submitted", module_key: "MOD-17", steps: [] },
+      { event_type_key: "client.change_requested", module_key: "MOD-03", steps: [] },
+      { event_type_key: "po.issued", module_key: "MOD-60", steps: [] },
+    ]);
+    const out = await service.approvalChains({});
+    expect(out[0].decider_role_ids.sort()).toEqual(["r-ceo", "r-pay"]);
+    expect(out[1].decider_role_ids).toBeNull();
+    expect(out[2].decider_role_ids).toEqual(["r-ceo"]);
+    expect(out[0].capabilities_held).toEqual(["VALIDATOR"]);
+  });
+
+  it("names the steps only the CEO could answer, and leaves line manager steps alone", async () => {
+    jest.spyOn(repo, "moduleOfWorkflow").mockResolvedValue("MOD-17");
+    const warnings = await service.undecidableSteps({}, "w1", [
+      { step_seq: 1, approver_kind: "LINE_MANAGER", role_id: null },
+      { step_seq: 2, approver_kind: "ROLE", role_id: "r-fin" },
+      { step_seq: 3, approver_kind: "ROLE", role_id: "r-pay" },
+      { step_seq: 4, approver_kind: "ROLE", role_id: "r-ceo", capability_code: "APPROVER" },
+    ]);
+    expect(warnings).toEqual([
+      { step_seq: 2, role_id: "r-fin", reason: "role has no approve on MOD-17" },
+      { step_seq: 4, capability_code: "APPROVER", reason: "nobody holds APPROVER" },
+    ]);
+  });
+
+  it("a master-data chain's role always decides, so its steps carry no warning", async () => {
+    jest.spyOn(repo, "moduleOfWorkflow").mockResolvedValue("MOD-03");
+    const warnings = await service.undecidableSteps({}, "w1", [
+      { step_seq: 1, approver_kind: "ROLE", role_id: "r-fin" },
+    ]);
+    expect(warnings).toEqual([]);
+  });
+});

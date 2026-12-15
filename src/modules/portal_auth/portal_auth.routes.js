@@ -18,7 +18,7 @@
  *                         POST /portal/users/invite
  *                         POST /portal/users/:id/password
  *                         POST /portal/users/:id/status
- *   STAFF (MOD-29)        GET/POST /portal/clients/:clientId/people      (Client 360)
+ *   STAFF (MOD-29, or MOD-67 edit) GET/POST /portal/clients/:clientId/people (Client 360, Portal Access)
  *                         POST /portal/clients/:clientId/people/:id[/invite|/revoke]
  *                         GET/POST /portal/clients/:clientId/onboarding[/:stepKey]
  *                         GET  /portal/settings  (+ invite-defaults, onboarding-steps)
@@ -28,7 +28,7 @@
 "use strict";
 const express = require("express");
 const { authMiddleware } = require("../../middleware/auth");
-const { requirePermission } = require("../../middleware/rbac");
+const { requirePermission, requireAnyPermission } = require("../../middleware/rbac");
 const { portalAuth, portalScope, portalClientAdmin } = require("./portal_auth.middleware");
 const { requireFeature } = require("../../middleware/feature-gate");
 const { deprecate } = require("../../middleware/api-version");
@@ -305,11 +305,15 @@ router.post("/onboarding/:clientId/:stepKey", authMiddleware, requirePermission(
 // client gets in. Auditor grants stay on MOD-67 (`/portals/access`): they open
 // the tenant's own Audit Log, not one client's shipments.
 const CP = (action) => requirePermission("MOD-29", action);
-router.get("/clients/:clientId/people", authMiddleware, PORTAL_CLIENT, CP("view"), pc.staffPeople);
-router.post("/clients/:clientId/people", authMiddleware, PORTAL_CLIENT, CP("create"), v.staffPersonAdd, pc.staffPeopleAdd);
-router.post("/clients/:clientId/people/:id", authMiddleware, PORTAL_CLIENT, CP("edit"), v.staffPersonUpdate, pc.staffPeopleUpdate);
-router.post("/clients/:clientId/people/:id/invite", authMiddleware, PORTAL_CLIENT, CP("edit"), v.empty, pc.staffPeopleResend);
-router.post("/clients/:clientId/people/:id/revoke", authMiddleware, PORTAL_CLIENT, CP("edit"), v.empty, pc.staffPeopleRevoke);
+// Who signs in for a client is also managed on Control > Portal Access, by
+// whoever may edit Portal Access (MOD-67 edit, the Super Admin), owner
+// decision D8 of 15/12/2026. Account managers keep doing it from the client.
+const CP_OR_ACCESS = (action) => requireAnyPermission([["MOD-29", action], ["MOD-67", "edit"]]);
+router.get("/clients/:clientId/people", authMiddleware, PORTAL_CLIENT, CP_OR_ACCESS("view"), pc.staffPeople);
+router.post("/clients/:clientId/people", authMiddleware, PORTAL_CLIENT, CP_OR_ACCESS("create"), v.staffPersonAdd, pc.staffPeopleAdd);
+router.post("/clients/:clientId/people/:id", authMiddleware, PORTAL_CLIENT, CP_OR_ACCESS("edit"), v.staffPersonUpdate, pc.staffPeopleUpdate);
+router.post("/clients/:clientId/people/:id/invite", authMiddleware, PORTAL_CLIENT, CP_OR_ACCESS("edit"), v.empty, pc.staffPeopleResend);
+router.post("/clients/:clientId/people/:id/revoke", authMiddleware, PORTAL_CLIENT, CP_OR_ACCESS("edit"), v.empty, pc.staffPeopleRevoke);
 router.get("/clients/:clientId/onboarding", authMiddleware, PORTAL_CLIENT, CP("view"), pc.staffOnboarding);
 // "Request from client" on Client 360 › Documents (14260, D2): where each
 // client document type stands, and one portal request per type picked.
