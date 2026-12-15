@@ -148,17 +148,17 @@
       "route": "/settings/website",
       "area": "settings",
       "module_key": "MOD-80",
-      "purpose": "The public website, page by page: what each page shows, whether it is published, and the figures and credentials on the home page. The same website in Test and Live; publishing decides what visitors see.",
+      "purpose": "The public website, page by page: one card for each page (Home, About, Services, Partners, Trust, Careers, Insights, Contact, Track, Quote, Our Work, Verify, Legal) with its photographs, words, section switches, search title and description, and whether it is published; plus the site options (languages, top rail) and the SEO and AI profile. The same website in Test and Live; publishing decides what visitors see.",
       "actions": [],
       "title_fr": "Pages du site web"
     },
     {
       "id": "settings_website_page",
       "title": "Website Page",
-      "route": "/settings/website/:pageId",
+      "route": "/settings/website/pages/:pageKey",
       "area": "settings",
       "module_key": "MOD-80",
-      "purpose": "One page of the public website: its titles, search and share text, what it shows, and whether it is published.",
+      "purpose": "One page of the public website: its hero photograph and description, the words and lists it shows, its section switches, one search title and description that is also its share text, and whether it is published. Contact carries the forms settings; Careers the open applications and job alerts switches.",
       "actions": [],
       "title_fr": "Page web"
     },
@@ -2465,7 +2465,7 @@
       "route": "/settings/website/copy",
       "area": "settings",
       "module_key": "MOD-80",
-      "purpose": "Every string the public website shows, editable in English and French.",
+      "purpose": "The wording the public website shows that no page card edits: navigation, footer, forms, buttons and messages, editable in English and French, one group per page.",
       "actions": []
     },
     {
@@ -2485,17 +2485,17 @@
       "route": "/settings/website/about",
       "area": "settings",
       "module_key": "MOD-80",
-      "purpose": "The About page of the public website.",
+      "purpose": "The About page of the public website: positioning, story, how we work, mission and vision, timeline, ESG pillars and their points, photographs, and the group and company leaders with their biographies.",
       "actions": []
     },
     {
       "id": "settings_website_partners",
-      "title": "Website Partners",
-      "title_fr": "Partenaires du site web",
+      "title": "Website Proof",
+      "title_fr": "Preuves du site web",
       "route": "/settings/website/partners",
       "area": "settings",
       "module_key": "MOD-80",
-      "purpose": "Partner logos shown on the public website.",
+      "purpose": "Proof on the public website: carriers, clients and memberships with their logos and web links, and the certifications and licences (issuer, reference, link, issue and expiry dates) that the About page, the homepage, the Trust page and the SEO and AI profile show.",
       "actions": []
     },
     {
@@ -2506,59 +2506,6 @@
       "area": "settings",
       "module_key": "MOD-80",
       "purpose": "Social links in the public website's footer.",
-      "actions": []
-    },
-    {
-      "id": "settings_website_careers",
-      "title": "Website Careers",
-      "title_fr": "Carrières du site web",
-      "route": "/settings/website/careers",
-      "area": "settings",
-      "module_key": "MOD-80",
-      "purpose": "The careers page of the public website.",
-      "actions": []
-    },
-    {
-      "id": "settings_website_messages",
-      "title": "Website Messages",
-      "title_fr": "Messages du site web",
-      "route": "/settings/website/messages",
-      "area": "settings",
-      "module_key": "MOD-70",
-      "purpose": "Where website messages are emailed, the mailbox that sends them, and the spam check on the website forms.",
-      "actions": []
-    },
-    {
-      "id": "settings_website_options",
-      "title": "Website Options",
-      "title_fr": "Options du site web",
-      "route": "/settings/website/options",
-      "area": "settings",
-      "module_key": "MOD-80",
-      "purpose": "The languages the public website offers (English only, or English and French) and its optional sections: top rail, portfolio, case notes, corridors and network, Careers in the header, and the visitor dark mode switch. Every option starts off.",
-      "actions": []
-    },
-    {
-      "id": "settings_website_ai_profile",
-      "title": "Website AI Profile",
-      "title_fr": "Profil IA du site web",
-      "route": "/settings/website/ai-profile",
-      "area": "settings",
-      "module_key": "MOD-80",
-      "purpose": "What ChatGPT, Gemini, Claude and other AI assistants read about the company: the summary, other names, offices, services, sectors, areas served, credentials, leadership, what the company does not do, and contact. Published at /llms.txt and in the website's search data; an empty summary publishes nothing.",
-      "actions": [
-        "get_site_ai_profile",
-        "update_site_ai_profile"
-      ]
-    },
-    {
-      "id": "settings_website_photographs",
-      "title": "Website Photographs",
-      "title_fr": "Photographies du site web",
-      "route": "/settings/website/photographs",
-      "area": "settings",
-      "module_key": "MOD-80",
-      "purpose": "The pictures in the bands of the public pages: the home page steps, the About page, For Partners, and Trust and Compliance. Upload, replace, describe for screen readers, or remove.",
       "actions": []
     },
     {
@@ -2738,6 +2685,36 @@
     }
   ],
   "redirects": [
+    {
+      "route": "/settings/website/careers",
+      "to": "/settings/website",
+      "why": "Website Careers moved onto the Careers card of Website Pages (D8, 15/12/2026); the old address opens /settings/website/pages/careers, query string kept."
+    },
+    {
+      "route": "/settings/website/messages",
+      "to": "/settings/website",
+      "why": "Website Messages became the Forms card on the Contact page card (D8, 15/12/2026); the old address opens /settings/website/pages/contact."
+    },
+    {
+      "route": "/settings/website/options",
+      "to": "/settings/website",
+      "why": "Website Options moved (D8, 15/12/2026): the languages and top rail to the Site Options card (/settings/website/pages/site), each section switch to the page card it governs, the visitor dark mode switch to Website Theme."
+    },
+    {
+      "route": "/settings/website/ai-profile",
+      "to": "/settings/website",
+      "why": "Website AI Profile became the SEO and AI card of Website Pages (D8, 15/12/2026); the old address opens /settings/website/pages/seo-ai."
+    },
+    {
+      "route": "/settings/website/photographs",
+      "to": "/settings/website",
+      "why": "Each website photograph moved onto the page card that shows it (D8, 15/12/2026), with its description."
+    },
+    {
+      "route": "/settings/website/:pageId",
+      "to": "/settings/website",
+      "why": "The free-form page editor became one fixed card per public page (D8, 15/12/2026): a card key opens its card, an old page id the list of pages."
+    },
     {
       "route": "/settings/commercial",
       "to": "/sales/quotations?settings=open",
