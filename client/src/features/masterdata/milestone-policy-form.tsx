@@ -33,6 +33,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Callout } from "@/components/ui/callout";
 import { errMsg, useResource } from "@/lib/use-resource";
 import { tenant } from "@/lib/api-client";
+import { tr, tv } from "@/lib/i18n";
 
 /** Mirrors DEFAULT_POLICY in milestone.schedule.js. */
 export type MilestonePolicy = {
@@ -63,44 +64,44 @@ const DEFAULTS: Required<
 const EARLY_OPTIONS: {
   value: NonNullable<MilestonePolicy["earlyCompletion"]>;
   label: string;
-  hint: string;
+  means: string;
 }[] = [
   {
     value: "HOLD",
     label: "Hold the promise",
-    hint: "The forecast improves; the date the client was given does not move.",
+    means: "The forecast improves; the date the client was given does not move.",
   },
   {
     value: "PULL_ON_CONFIRMATION",
     label: "Pull forward once readiness is confirmed",
-    hint: "Someone confirms the next stage can actually start early.",
+    means: "Someone confirms the next stage can actually start early.",
   },
   {
     value: "PULL_ALWAYS",
     label: "Always pull the promise forward",
-    hint: "The commitment tracks the forecast in both directions.",
+    means: "The commitment tracks the forecast in both directions.",
   },
 ];
 
 const FLOOR_OPTIONS: {
   value: NonNullable<MilestonePolicy["onFloorReached"]>;
   label: string;
-  hint: string;
+  means: string;
 }[] = [
   {
     value: "HOLD_AND_ALERT",
     label: "Hold the date and raise the breach",
-    hint: "The commitment stands, the forecast runs past it, and the owners are told.",
+    means: "The commitment stands, the forecast runs past it, and the owners are told.",
   },
   {
     value: "AUTO_RELEASE",
     label: "Release the lock and move the date",
-    hint: "The schedule stays internally consistent; the SLA quietly moves.",
+    means: "The schedule stays internally consistent; the SLA quietly moves.",
   },
   {
     value: "REQUIRE_REPLAN",
     label: "Stop and require a re-plan",
-    hint: "No further automatic movement until a human decides.",
+    means: "No further automatic movement until a human decides.",
   },
 ];
 
@@ -123,15 +124,28 @@ function unwrap(raw: unknown): Stored {
   return v || {};
 }
 
+/**
+ * What each choice of a select means, for the ⓘ beside it (ST-17). These were
+ * printed under each select as a grey paragraph that changed with the choice;
+ * the ⓘ now carries all three, so a person comparing them reads them together.
+ */
+const optionsAbout = (
+  lead: string,
+  options: { label: string; means: string }[],
+) => [tr(lead), ...options.map((o) => `${tr(o.label)}: ${tr(o.means)}`)].join(" ");
+
 export function MilestonePolicyForm({
   serviceTypeId,
   serviceTypeName,
   onClose,
+  onSaved,
 }: {
   /** Omit to edit the tenant-wide default; pass an id to edit that service's override. */
   serviceTypeId?: string;
   serviceTypeName?: string;
   onClose: () => void;
+  /** After a save, so the screen behind can refresh what it shows (X-03). */
+  onSaved?: () => void;
 }) {
   const stored = useResource(() => readPolicy(), []);
   const [form, setForm] = React.useState<MilestonePolicy | null>(null);
@@ -177,6 +191,7 @@ export function MilestonePolicyForm({
         next.by_service = by;
       }
       await writePolicy(next);
+      onSaved?.();
       onClose();
     } catch (err) {
       setError(errMsg(err));
@@ -195,21 +210,21 @@ export function MilestonePolicyForm({
       size="lg"
       title={
         scoped
-          ? `Scheduling policy: ${serviceTypeName || "this service"}`
-          : "Scheduling & SLA policy"
+          ? tv("Scheduling Policy: {{name}}", { name: serviceTypeName || tr("this service") })
+          : tr("Scheduling & SLA Policy")
       }
       description={
         scoped
-          ? "How this service type schedules and what happens when its SLA cannot be met. Falls back to the tenant default unless overridden."
-          : "How every milestone chain schedules by default, and what happens when an SLA date can no longer be met."
+          ? tr("How this service type schedules and what happens when its SLA cannot be met. Falls back to the tenant default unless overridden. Checked twice a day, and only when a milestone's health changes.")
+          : tr("How every milestone chain schedules by default, and what happens when an SLA date can no longer be met. Checked twice a day, and only when a milestone's health changes.")
       }
       footer={
         <>
           <Button variant="outline" onClick={onClose}>
-            Cancel
+            {tr("Cancel")}
           </Button>
           <Button onClick={save} loading={busy} disabled={busy || !form}>
-            Save policy
+            {tr("Save Policy")}
           </Button>
         </>
       }
@@ -217,21 +232,21 @@ export function MilestonePolicyForm({
       {stored.error ? (
         <p className="text-sm text-[rgb(var(--bad))]">{stored.error}</p>
       ) : !form ? (
-        <p className="micro">Loading the current policy…</p>
+        <p className="micro">{tr("Loading the current policy…")}</p>
       ) : (
         <div className="space-y-4">
           {scoped && (
             <Checkbox
               checked={overriding}
               onCheckedChange={setOverriding}
-              label="Override the tenant default for this service type"
-              about="Off means this service follows whatever the tenant-wide policy says, including future changes to it."
+              label={tr("Override the tenant default for this service type")}
+              about={tr("Off means this service follows whatever the tenant-wide policy says, including future changes to it.")}
             />
           )}
 
           <Field
-            label="When a Stage Finishes Early"
-            about="Delays always push the schedule out. This is only about the other direction."
+            label={tr("When a Stage Finishes Early")}
+            about={optionsAbout("Delays always push the schedule out. This is only about the other direction.", EARLY_OPTIONS)}
           >
             <Select
               value={form.earlyCompletion || "HOLD"}
@@ -245,22 +260,15 @@ export function MilestonePolicyForm({
             >
               {EARLY_OPTIONS.map((o) => (
                 <option key={o.value} value={o.value}>
-                  {o.label}
+                  {tr(o.label)}
                 </option>
               ))}
             </Select>
           </Field>
-          <p className="micro">
-            {
-              EARLY_OPTIONS.find(
-                (o) => o.value === (form.earlyCompletion || "HOLD"),
-              )?.hint
-            }
-          </p>
 
           <Field
-            label="When an SLA Date Can No Longer Be Met"
-            about="Raised when the remaining stages will not fit before the locked date even at their minimum durations."
+            label={tr("When an SLA Date Can No Longer Be Met")}
+            about={optionsAbout("Raised when the remaining stages will not fit before the locked date even at their minimum durations.", FLOOR_OPTIONS)}
           >
             <Select
               value={form.onFloorReached || "HOLD_AND_ALERT"}
@@ -274,32 +282,23 @@ export function MilestonePolicyForm({
             >
               {FLOOR_OPTIONS.map((o) => (
                 <option key={o.value} value={o.value}>
-                  {o.label}
+                  {tr(o.label)}
                 </option>
               ))}
             </Select>
           </Field>
-          <p className="micro">
-            {
-              FLOOR_OPTIONS.find(
-                (o) => o.value === (form.onFloorReached || "HOLD_AND_ALERT"),
-              )?.hint
-            }
-          </p>
 
           {form.onFloorReached === "AUTO_RELEASE" && (
             <Callout
               tone="warn"
-              title="Releasing the lock moves the client's date"
+              title={tr("Releasing the lock moves the client's date")}
             >
-              Every release is recorded and the owners are notified, but a date
-              that moves whenever it is inconvenient stops being a commitment.
-              Prefer holding it and acting on the alert.
+              {tr("Every release is recorded and the owners are notified, but a date that moves whenever it is inconvenient stops being a commitment. Prefer holding it and acting on the alert.")}
             </Callout>
           )}
 
           <div className="grid gap-3 sm:grid-cols-2">
-            <Field label="Flag as at Risk Within (Working Hours)">
+            <Field label={tr("Flag as at Risk Within (Working Hours)")}>
               <Input
                 value={String(form.riskHours ?? DEFAULTS.riskHours)}
                 onChange={(e) =>
@@ -312,7 +311,7 @@ export function MilestonePolicyForm({
                 disabled={disabled}
               />
             </Field>
-            <Field label="Flag as Due Within (Working Hours)">
+            <Field label={tr("Flag as Due Within (Working Hours)")}>
               <Input
                 value={String(form.dueHours ?? DEFAULTS.dueHours)}
                 onChange={(e) =>
@@ -330,14 +329,10 @@ export function MilestonePolicyForm({
           <Checkbox
             checked={form.showForecastToClient !== false}
             onCheckedChange={(v) => set({ showForecastToClient: v })}
-            label="Show the client the forecast as well as the committed date"
-            about="Off shows only the commitment on the portal. The forecast is always visible internally."
+            label={tr("Show the client the forecast as well as the committed date")}
+            about={tr("Off shows only the commitment on the portal. The forecast is always visible internally.")}
             disabled={disabled}
           />
-
-          <p className="micro">
-            Scanned twice a day, and only when a milestone&apos;s health changes.
-          </p>
 
           {error && <p className="text-sm text-[rgb(var(--bad))]">{error}</p>}
         </div>

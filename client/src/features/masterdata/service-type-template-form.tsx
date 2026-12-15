@@ -50,7 +50,9 @@
  * dictionary's contract, applied to milestones.
  */
 import * as React from "react";
-import { tr } from "@/lib/i18n";
+import { tr, tv } from "@/lib/i18n";
+import { useConfirm } from "@/components/ui/use-confirm";
+import { CHAIN_SEGMENTS, segmentLabel } from "./service-type-labels";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Modal, Field, Select } from "@/components/ui/modal";
@@ -209,6 +211,20 @@ export function TemplateForm({
   // party you need is missing is the moment to add it, not after cancelling out.
   const ownerReg = useMilestoneOwners();
   const [ownersOpen, setOwnersOpen] = React.useState(false);
+  const [confirm, confirmDialog] = useConfirm();
+
+  /** Put the shipped chain back, after saying what goes (ST-14). Every change
+   *  made in the editor is lost, and nothing on screen can bring it back. */
+  async function restoreDefault() {
+    const ok = await confirm({
+      title: tr("Restore the shipped chain?"),
+      body: tr("Every change made in this editor is replaced by the chain that shipped. Nothing is published until you press Publish New Version."),
+      confirmLabel: tr("Restore the Default"),
+      cancelLabel: tr("Keep My Changes"),
+      destructive: true,
+    });
+    if (ok && shipped.data) setRows(shipped.data.map(toRow));
+  }
 
   // Seed from the current version when editing one; from what shipped when
   // publishing a first template. A tenant editing their chain wants the REAL
@@ -292,42 +308,41 @@ export function TemplateForm({
          owner on one row do not fit in 768px, which is what pushed the English
          label behind an expander in the first place (meeting 7, 01:55:13). */
       size="wide"
-      title={`Milestone chain: ${svc.name_en || svc.name_fr}`}
-      description="The stages every new file of this service type starts with. Publishing creates a new active version; files already open keep the stages they were given."
+      title={tv("Milestone Chain: {{name}}", { name: svc.name_en || svc.name_fr })}
+      description={tr("The stages every new file of this service type starts with. Publishing creates a new active version; files already open keep the stages they were given.")}
       headerRight={
         drift > 0 ? (
           <Pill tone="warn">
             {drift === 1
-              ? "1 change from default"
-              : `${drift} changes from default`}
+              ? tr("1 Change from Default")
+              : tv("{{count}} Changes from Default", { count: drift })}
           </Pill>
         ) : shipped.data?.length ? (
-          <Pill tone="ok">Matches the shipped default</Pill>
+          <Pill tone="ok">{tr("Matches the Shipped Default")}</Pill>
         ) : null
       }
     >
       {shipped.loading && !rows ? (
-        <p className="micro">Loading the shipped chain…</p>
+        <p className="micro">{tr("Loading the shipped chain…")}</p>
       ) : (
         <form className="space-y-4" onSubmit={submit}>
           {/* The weight meter. Publishing is gated on this, so it leads. */}
           <div className="flex flex-wrap items-center gap-2 rounded-lg border border-border px-3 py-2">
-            <span className="micro">Weight per segment</span>
+            <span className="micro">{tr("Weight per Segment")}</span>
             {totals.map(([seg, total]) => (
               <Pill key={seg} tone={segmentOk(seg, total) ? "ok" : "bad"}>
-                {seg === "MAIN" ? "" : `${seg} `}
+                {seg === "MAIN" ? "" : `${segmentLabel(seg)} `}
                 {total}
-                {seg === "STEADY" ? " (cadence)" : " / 100"}
+                {seg === "STEADY" ? "" : " / 100"}
               </Pill>
             ))}
             {svc.default_duration_days ? (
               <span className="micro text-muted-foreground">
-                over {svc.default_duration_days} {durationUnit(svc)}
+                {tv("over {{count}} {{unit}}", { count: svc.default_duration_days, unit: tr(durationUnit(svc)) })}
               </span>
             ) : null}
             <span className="ml-auto micro">
-              {list.length} {list.length === 1 ? "stage" : "stages"} (allowed{" "}
-              {MIN_STAGES}–{MAX_STAGES})
+              {tv("{{count}} of {{min}} to {{max}} stages", { count: list.length, min: MIN_STAGES, max: MAX_STAGES })}
             </span>
             {/* The configuration button the meeting asked for (01:57:20), beside
                 the owners it configures rather than on a settings page nobody is
@@ -338,7 +353,7 @@ export function TemplateForm({
               size="sm"
               onClick={() => setOwnersOpen(true)}
             >
-              Milestone owners…
+              {tr("Milestone Owners…")}
             </Button>
           </div>
 
@@ -355,20 +370,20 @@ export function TemplateForm({
                       setRow(i, { code: e.target.value.toUpperCase() })
                     }
                     placeholder="VESSEL_ARRIVED"
-                    aria-label={`Stage ${i + 1} code`}
+                    aria-label={tv("Stage {{n}} code", { n: i + 1 })}
                   />
                   <Input
                     value={r.label_fr}
                     onChange={(e) => setRow(i, { label_fr: e.target.value })}
                     placeholder="Navire arrivé"
-                    aria-label={`Stage ${i + 1} label (French)`}
+                    aria-label={tv("Stage {{n}} label (French)", { n: i + 1 })}
                   />
                   {/* Beside the French one, not behind the expander. */}
                   <Input
                     value={r.label_en}
                     onChange={(e) => setRow(i, { label_en: e.target.value })}
                     placeholder="Vessel arrived"
-                    aria-label={`Stage ${i + 1} label (English)`}
+                    aria-label={tv("Stage {{n}} label (English)", { n: i + 1 })}
                   />
                   <div className="flex items-center gap-1">
                     <Input
@@ -379,7 +394,7 @@ export function TemplateForm({
                         })
                       }
                       className="num w-14"
-                      aria-label={`Stage ${i + 1} weight`}
+                      aria-label={tv("Stage {{n}} weight", { n: i + 1 })}
                     />
                     <span className="micro whitespace-nowrap">
                       %
@@ -399,7 +414,7 @@ export function TemplateForm({
                     onChange={(e) =>
                       setRow(i, { owner_tier: e.target.value as api.OwnerTier })
                     }
-                    aria-label={`Stage ${i + 1} owner`}
+                    aria-label={tv("Stage {{n}} owner", { n: i + 1 })}
                     className="max-w-[11rem]"
                   >
                     {/* `optionsWith` keeps a stage's stored owner in its own
@@ -412,14 +427,14 @@ export function TemplateForm({
                     ))}
                   </Select>
                   <div className="flex items-center justify-end gap-0.5">
-                    {r.is_anchor && <Pill tone="blue">anchor</Pill>}
+                    {r.is_anchor && <Pill tone="blue">{tr("Anchor")}</Pill>}
                     {r.is_target_lock && <Pill tone="orange">{tr("SLA")}</Pill>}
-                    {!r.is_client_visible && <Pill tone="mute">internal</Pill>}
+                    {!r.is_client_visible && <Pill tone="mute">{tr("Internal")}</Pill>}
                     <button
                       type="button"
                       onClick={() => move(i, -1)}
                       disabled={i === 0}
-                      aria-label={`Move ${r.code || `stage ${i + 1}`} earlier`}
+                      aria-label={tv("Move {{stage}} earlier", { stage: r.code || tv("stage {{n}}", { n: i + 1 }) })}
                       className="px-1 text-muted-foreground hover:text-foreground disabled:opacity-30"
                     >
                       ↑
@@ -428,7 +443,7 @@ export function TemplateForm({
                       type="button"
                       onClick={() => move(i, 1)}
                       disabled={i === list.length - 1}
-                      aria-label={`Move ${r.code || `stage ${i + 1}`} later`}
+                      aria-label={tv("Move {{stage}} later", { stage: r.code || tv("stage {{n}}", { n: i + 1 }) })}
                       className="px-1 text-muted-foreground hover:text-foreground disabled:opacity-30"
                     >
                       ↓
@@ -437,7 +452,11 @@ export function TemplateForm({
                       type="button"
                       onClick={() => setOpen(open === i ? null : i)}
                       aria-expanded={open === i}
-                      aria-label={`${open === i ? "Hide" : "Show"} details for ${r.code || `stage ${i + 1}`}`}
+                      aria-label={
+                        open === i
+                          ? tv("Hide details for {{stage}}", { stage: r.code || tv("stage {{n}}", { n: i + 1 }) })
+                          : tv("Show details for {{stage}}", { stage: r.code || tv("stage {{n}}", { n: i + 1 }) })
+                      }
                       className="px-1 text-muted-foreground hover:text-foreground"
                     >
                       {open === i ? "▾" : "▸"}
@@ -446,7 +465,7 @@ export function TemplateForm({
                       type="button"
                       onClick={() => removeRow(i)}
                       disabled={list.length <= MIN_STAGES}
-                      aria-label={`Remove ${r.code || `stage ${i + 1}`}`}
+                      aria-label={tv("Remove {{stage}}", { stage: r.code || tv("stage {{n}}", { n: i + 1 }) })}
                       className="px-1 text-muted-foreground hover:text-foreground disabled:opacity-30"
                     >
                       ×
@@ -459,8 +478,8 @@ export function TemplateForm({
                     {/* The English label used to be here. It is on the summary
                         row now — see the header. */}
                     <Field
-                      label="Minimum Duration (Hours)"
-                      about="The floor this stage can never be compressed below, however late the file runs."
+                      label={tr("Minimum Duration (Hours)")}
+                      about={tr("The floor this stage can never be compressed below, however late the file runs.")}
                     >
                       <Input
                         value={r.min_duration_hours}
@@ -475,22 +494,31 @@ export function TemplateForm({
                         className="num"
                       />
                     </Field>
+                    {/* A select of the four segments (ST-10). Free text let a
+                        typo open a fifth segment that then had to total 100 on
+                        its own, with a message that did not say why. A stored
+                        value outside the four stays visible so it can be fixed. */}
                     <Field
-                      label="Segment"
-                      about="MAIN for a normal chain; INBOUND / STEADY / OUTBOUND for open-ended services."
+                      label={tr("Segment")}
+                      about={tr("Main for a normal chain. Inbound, Steady and Outbound for open-ended services such as warehousing: each totals 100 on its own, and Steady stages run on a cadence and carry no weight.")}
                     >
-                      <Input
-                        value={r.chain_segment}
-                        onChange={(e) =>
-                          setRow(i, {
-                            chain_segment: e.target.value.toUpperCase(),
-                          })
-                        }
-                      />
+                      <Select
+                        value={r.chain_segment || "MAIN"}
+                        onChange={(e) => setRow(i, { chain_segment: e.target.value })}
+                      >
+                        {(CHAIN_SEGMENTS as readonly string[]).includes(r.chain_segment || "MAIN") ? null : (
+                          <option value={r.chain_segment}>{r.chain_segment}</option>
+                        )}
+                        {CHAIN_SEGMENTS.map((seg) => (
+                          <option key={seg} value={seg}>
+                            {segmentLabel(seg)}
+                          </option>
+                        ))}
+                      </Select>
                     </Field>
                     <Field
                       label={tr("Cadence")}
-                      about="Set only for steady-state stages, which run on a rhythm and are never overdue."
+                      about={tr("Set only for steady-state stages, which run on a rhythm and are never overdue.")}
                     >
                       <Select
                         value={r.cadence}
@@ -499,14 +527,14 @@ export function TemplateForm({
                         <option value="">{tr("None: scheduled normally")}</option>
                         {api.CADENCES.map((c) => (
                           <option key={c} value={c}>
-                            {c.charAt(0) + c.slice(1).toLowerCase()}
+                            {tr(c.charAt(0) + c.slice(1).toLowerCase())}
                           </option>
                         ))}
                       </Select>
                     </Field>
                     <Field
-                      label="Required Evidence"
-                      about="Document type that proves this stage happened."
+                      label={tr("Required Evidence")}
+                      about={tr("Document type that proves this stage happened.")}
                     >
                       <Input
                         value={r.required_evidence_doc_type}
@@ -520,8 +548,8 @@ export function TemplateForm({
                       />
                     </Field>
                     <Field
-                      label="Completed Automatically By"
-                      about="An event key that completes this stage when it fires, e.g. delivery_note.created."
+                      label={tr("Completed Automatically By")}
+                      about={tr("An event key that completes this stage when it fires, like delivery_note.created.")}
                     >
                       <Input
                         value={r.auto_advance_on_event}
@@ -535,26 +563,26 @@ export function TemplateForm({
                       <Checkbox
                         checked={r.is_anchor}
                         onCheckedChange={(v) => setRow(i, { is_anchor: v })}
-                        label="Anchor: the schedule stays provisional until this happens"
+                        label={tr("Anchor: the schedule stays provisional until this happens")}
                       />
                       <Checkbox
                         checked={r.is_target_lock}
                         onCheckedChange={(v) =>
                           setRow(i, { is_target_lock: v })
                         }
-                        label="SLA date. Hold this commitment and compress what remains instead of moving it"
+                        label={tr("SLA date. Hold this commitment and compress what remains instead of moving it")}
                       />
                       <Checkbox
                         checked={r.is_client_visible}
                         onCheckedChange={(v) =>
                           setRow(i, { is_client_visible: v })
                         }
-                        label="Visible to the client on the portal"
+                        label={tr("Visible to the client on the portal")}
                       />
                       <Checkbox
                         checked={r.is_optional}
                         onCheckedChange={(v) => setRow(i, { is_optional: v })}
-                        label="Optional. May be skipped without blocking the chain"
+                        label={tr("Optional. May be skipped without blocking the chain")}
                       />
                     </div>
                   </div>
@@ -571,17 +599,17 @@ export function TemplateForm({
               onClick={addRow}
               disabled={list.length >= MAX_STAGES}
             >
-              Add stage
+              {tr("Add Stage")}
             </Button>
             {shipped.data?.length ? (
               <Button
                 type="button"
                 variant="outline"
                 size="sm"
-                onClick={() => setRows(shipped.data!.map(toRow))}
+                onClick={() => void restoreDefault()}
                 disabled={drift === 0}
               >
-                Restore the default
+                {tr("Restore the Default")}
               </Button>
             ) : null}
           </div>
@@ -591,21 +619,23 @@ export function TemplateForm({
             <ul className="space-y-1 micro">
               {!balanced && (
                 <li>
-                  Each segment&apos;s weights must total 100 — they are the
-                  share of the file&apos;s time each stage gets.
+                  {tv("The weights in each segment must total 100: {{segments}}. A weight is the share of the file's time a stage gets.", {
+                    segments: totals
+                      .filter(([seg, total]) => !segmentOk(seg, total))
+                      .map(([seg, total]) => `${segmentLabel(seg)} ${tv("is at {{total}}", { total })}`)
+                      .join(", "),
+                  })}
                 </li>
               )}
-              {!named && <li>Every stage needs a code and a French label.</li>}
+              {!named && <li>{tr("Every stage needs a code and a French label.")}</li>}
               {!counted && (
                 <li>
-                  A chain must have between {MIN_STAGES} and {MAX_STAGES}{" "}
-                  stages.
+                  {tv("A chain must have between {{min}} and {{max}} stages.", { min: MIN_STAGES, max: MAX_STAGES })}
                 </li>
               )}
               {locks === 0 && (
                 <li>
-                  Mark one stage as the SLA date, so there is a commitment to
-                  protect.
+                  {tr("Mark one stage as the SLA date, so there is a commitment to protect.")}
                 </li>
               )}
             </ul>
@@ -616,14 +646,15 @@ export function TemplateForm({
             onClose={() => setOwnersOpen(false)}
             onChanged={ownerReg.reload}
           />
+          {confirmDialog}
 
           {error && <p className="text-sm text-[rgb(var(--bad))]">{error}</p>}
           <div className="flex justify-end gap-2">
             <Button type="button" variant="outline" onClick={onClose}>
-              Cancel
+              {tr("Cancel")}
             </Button>
             <Button type="submit" loading={busy} disabled={!canPublish}>
-              Publish new version
+              {tr("Publish New Version")}
             </Button>
           </div>
         </form>

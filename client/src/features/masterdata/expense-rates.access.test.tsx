@@ -4,7 +4,8 @@
  *
  * THE GAP. Every rate cell was a button that opened "Set rate", "Apply one rate
  * to all…" and "+ Add carrier" were offered under every grid, and the
- * Carriers & authorities dialog drew "+ Add new" and Deactivate on every row,
+ * Carriers & authorities dialog drew "+ Add new" and Deactivate on every row
+ * (since retitled "Add Carrier" and "Add New", services audit ER-13),
  * for a role that could read the rates and not change them. The server
  * refused the save after the form was filled in.
  *
@@ -141,7 +142,7 @@ describe("Expense Rates · write controls follow the grant", () => {
     renderAs([]);
     await openSea();
     expect(btn(/apply one rate to all/i)).toBeNull();
-    expect(btn(/\+ add carrier/i)).toBeNull();
+    expect(btn(/^add carrier$/i)).toBeNull();
     // Each carrier's rate is not a button either ("Not set" is text).
     expect(btn(/^set$/i)).toBeNull();
     expect(screen.getAllByText(/not set/i).length).toBe(2);
@@ -155,14 +156,14 @@ describe("Expense Rates · write controls follow the grant", () => {
     renderAs(["edit"]);
     await openSea();
     expect(btn(/apply one rate to all/i)).not.toBeNull();
-    expect(btn(/\+ add carrier/i)).toBeNull();
+    expect(btn(/^add carrier$/i)).toBeNull();
     expect(screen.getAllByRole("button", { name: /^set$/i }).length).toBe(2);
   });
 
   it("`create` adds a carrier, but cannot set a rate", async () => {
     renderAs(["create"]);
     await openSea();
-    expect(btn(/\+ add carrier/i)).not.toBeNull();
+    expect(btn(/^add carrier$/i)).not.toBeNull();
     expect(btn(/apply one rate to all/i)).toBeNull();
     expect(btn(/^set$/i)).toBeNull();
   });
@@ -173,7 +174,7 @@ describe("Expense Rates · write controls follow the grant", () => {
     await loaded();
     await user.click(screen.getByRole("button", { name: /carriers & authorities/i }));
     await screen.findByText("MAERSK");
-    expect(btn(/\+ add new/i)).toBeNull();
+    expect(btn(/^add new$/i)).toBeNull();
     expect(btn(/^deactivate$/i)).toBeNull();
 
     cleanup();
@@ -182,7 +183,7 @@ describe("Expense Rates · write controls follow the grant", () => {
     await loaded();
     await user2.click(screen.getByRole("button", { name: /carriers & authorities/i }));
     await screen.findByText("MAERSK");
-    expect(btn(/\+ add new/i)).not.toBeNull();
+    expect(btn(/^add new$/i)).not.toBeNull();
     expect(screen.getAllByRole("button", { name: /^deactivate$/i }).length).toBe(2);
   });
 
@@ -190,6 +191,6 @@ describe("Expense Rates · write controls follow the grant", () => {
     renderAs(undefined);
     await openSea();
     expect(btn(/apply one rate to all/i)).not.toBeNull();
-    expect(btn(/\+ add carrier/i)).not.toBeNull();
+    expect(btn(/^add carrier$/i)).not.toBeNull();
   });
 });

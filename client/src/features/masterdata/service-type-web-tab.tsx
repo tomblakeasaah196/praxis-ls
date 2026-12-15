@@ -34,6 +34,7 @@ import { ServiceTypeWebPillars } from "./service-type-web-pillars";
 import { ServiceTypeWebAiDialog } from "./service-type-web-ai-dialog";
 import { ServiceTypeWebQuoting } from "./service-type-web-quoting";
 import { Checkbox } from "@/components/ui/checkbox";
+import { useConfirm } from "@/components/ui/use-confirm";
 
 const IMAGE_ACCEPT = "image/png,image/jpeg,image/webp";
 const IMAGE_MAX_BYTES = 10 * 1024 * 1024;
@@ -517,6 +518,7 @@ export function ServiceTypeWebTab({
     [serviceTypeId, serviceTypeNameEn],
   );
   const toast = useToast();
+  const [confirm, confirmDialog] = useConfirm();
   // The editing language opens on the one the site REQUIRES (website v2):
   // English on an English-only site, French where French is offered.
   const requiredLang = useRequiredSiteLanguage();
@@ -1125,17 +1127,24 @@ export function ServiceTypeWebTab({
                 size="sm"
                 variant="outline"
                 loading={busy}
-                onClick={() =>
-                  void run(
-                    () => api.unpublishServiceTypeWeb(serviceTypeId),
-                    RESEED_NONE,
-                  )
-                }
+                onClick={async () => {
+                  // The public page goes offline the moment this is pressed
+                  // (ST-12), so it asks first and names what visitors lose.
+                  const ok = await confirm({
+                    title: tr("Take this page offline?"),
+                    body: tr("Visitors can no longer open it, and the service leaves the website's list and its quote form. The text and pictures are kept, and it can be published again."),
+                    confirmLabel: tr("Unpublish Page"),
+                    destructive: true,
+                  });
+                  if (ok) void run(() => api.unpublishServiceTypeWeb(serviceTypeId), RESEED_NONE);
+                }}
                 data-testid="web-unpublish"
               >
                 {tr("Unpublish")}
               </Button>
-            ) : (
+            ) : null}
+            {confirmDialog}
+            {isPublished ? null : (
               <Button
                 size="sm"
                 loading={busy}

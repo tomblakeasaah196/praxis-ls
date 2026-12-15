@@ -59,13 +59,19 @@ router.get("/:id/spend/documents", requirePermission(MODULE, "view"), v.spendDoc
 // (see the controller), because the rows name clients and amounts the counts
 // do not.
 router.get("/:id/usage/:kind", requirePermission(MODULE, "view"), v.usageQuery, c.usage);
-router.get("/:id/rate-history", requirePermission(MODULE, "view"), c.rateEvolution);
+// The rate history is what the Expense Rates grid is drawn from, so a role
+// that holds Expense Rates and not the dictionary reads it too (services
+// audit ER-09); prices are MOD-10's business as much as MOD-05's.
+router.get("/:id/rate-history", requireAnyPermission([[MODULE, "view"], [RATES_MODULE, "view"]]), c.rateEvolution);
 // Rates are EXPENSE-RATE writes, so they are gated on MOD-10 (Expense rates),
 // not on the dictionary: someone who may edit catalogue wording must not be
 // able to change what a line costs (meeting 5, 01:17:37). The dictionary's
 // own "Edit standard rate" pop-up posts here too, so it inherits the gate.
 router.post("/:id/rates/supersede", requirePermission(RATES_MODULE, "edit"), validateRate.rateSupersede, c.supersedeRate);
 router.post("/:id/rates/apply-all", requirePermission(RATES_MODULE, "edit"), validateRate.rateApplyAll, c.applyRateToProviders);
+// Withdraw a rate that has not started (services audit D1): the rate it closed
+// opens again. Refused for a rate already in force.
+router.delete("/:id/rates/:rateId", requirePermission(RATES_MODULE, "edit"), validateRate.rateWithdraw, c.withdrawRate);
 router.get("/:id", requirePermission(MODULE, "view"), c.get);
 router.post("/", requirePermission(MODULE, "create"), v.create, c.create);
 router.patch("/:id", requirePermission(MODULE, "edit"), v.update, c.update);

@@ -326,6 +326,39 @@ async function instantiate(client, { dossierId, serviceTypeId, baseDate, actor =
   } catch (err) { await client.query("ROLLBACK"); throw err; }
 }
 
+/**
+ * Give the service's active chain to its open files that have none (D6, ST-05).
+ *
+ * Files opened before a service had a chain never got one: instantiation runs
+ * when a file is created, and nothing ran it again once the chain existed. This
+ * is the "Apply to N open files without a chain" that publishing the first chain
+ * offers. Open and in-progress files only; completed and cancelled ones are left
+ * alone, and a file that already has a chain is never touched.
+ *
+ * One file per transaction (`instantiate` owns its own): a failure on one file
+ * does not undo the others, and is reported by reference rather than swallowed.
+ * Each chain is scheduled from the day its file was opened, as it would have
+ * been had the chain existed then.
+ */
+async function applyToOpenFiles(client, { serviceTypeId, actor = {} }) {
+  const tpl = await repo.activeTemplate(client, serviceTypeId);
+  if (!tpl) throw new AppError("NO_TEMPLATE", "This service type has no published milestone chain yet", 422);
+  const files = await repo.filesWithoutChain(client, serviceTypeId);
+  let applied = 0;
+  const failed = [];
+  for (const f of files) {
+    try {
+      await instantiate(client, { dossierId: f.dossier_id, serviceTypeId, actor });
+      applied += 1;
+    } catch (err) {
+      // Raced by another request that gave the file its chain first: nothing to do.
+      if (err && err.code === "ALREADY_INSTANTIATED") continue;
+      failed.push({ dossier_id: f.dossier_id, ref: f.ref, message: (err && err.message) || "Could not apply the chain" });
+    }
+  }
+  return { applied, failed, version: tpl.version };
+}
+
 /* ── Re-baselining ──────────────────────────────────────────────────────── */
 
 /**
@@ -842,7 +875,7 @@ async function changeCommittedDate(client, { dossierId, date, reason, source = "
 }
 
 module.exports = {
-  publishTemplate, activateTemplate, instantiate, advance, reopen, addStage, renameStage, recalculate, updatePublicDetails,
+  publishTemplate, activateTemplate, instantiate, applyToOpenFiles, advance, reopen, addStage, renameStage, recalculate, updatePublicDetails,
   commitment, changeCommittedDate, moveCommitment,
   getTemplate, listTemplates, listByDossier, listAssumptions, listSystemDefault, saveAssumptions, attribution,
   resolveTarget, resolveCalendar, resolvePolicy,

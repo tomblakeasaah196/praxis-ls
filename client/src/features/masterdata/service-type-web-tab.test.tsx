@@ -343,6 +343,10 @@ describe("ServiceTypeWebTab", () => {
     // Content still visible while published.
     expect(await screen.findByDisplayValue("Court FR")).toBeTruthy();
     await user.click(screen.getByTestId("web-unpublish"));
+    // ST-12: taking the page offline asks first, and nothing is sent until it is confirmed.
+    const dialog = await screen.findByRole("dialog", { name: "Take this page offline?" });
+    expect(unpublishServiceTypeWeb).not.toHaveBeenCalled();
+    await user.click(within(dialog).getByRole("button", { name: "Unpublish Page" }));
     await waitFor(() =>
       expect(unpublishServiceTypeWeb).toHaveBeenCalledWith(ST_ID),
     );

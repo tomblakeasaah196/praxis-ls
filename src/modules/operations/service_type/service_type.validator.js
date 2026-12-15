@@ -52,7 +52,7 @@ const OPS_REFERENCE_CODE = z
   .string()
   .trim()
   .toUpperCase()
-  .regex(/^[A-Z0-9]{2}$/, "Two characters, A-Z or 0-9 — e.g. SM");
+  .regex(/^[A-Z0-9]{2}$/, "Two characters, letters or digits, like SM");
 
 /**
  * What a public quote enquiry has to ask for this service (migration 12774).

@@ -78,7 +78,113 @@ const request = z.object({
   direction: z.enum(DIRECTIONS).nullish(),
   /** "Search again": skip the cache and ask afresh. */
   fresh: z.boolean().optional(),
+  /**
+   * The line is billed to a client (services audit FD-01, owner decision D4).
+   * Not part of the cached question: the answer is generic, and a billable
+   * line is given the Sale rule it needs on top of it (`withSaleRule`).
+   */
+  is_billable: z.boolean().optional(),
 });
+
+/* ── A line's posting rules, as every writer must send them ────────────────
+ *
+ * The dictionary form, PATCH/POST /financial-dictionary, the AI's
+ * create/update and the import all save posting rules. They agree on what a
+ * savable set is here, so none of them can save a line that cannot post
+ * (services audit FD-01, FD-02, FD-13):
+ *
+ *   - every rule names BOTH accounts (FD-13): a rule with one side empty
+ *     passed the API and the AI and failed later, at posting time;
+ *   - one rule per context (FD-02): determination takes the oldest Sale rule,
+ *     and an update rewrites them all with one timestamp, so two Sale rules
+ *     post to whichever the database returns first;
+ *   - a BILLABLE line has a Sale rule (FD-01, D4): a final invoice and a
+ *     credit note post every line through its Sale rule, and refuse a line
+ *     without one.
+ *
+ * Whether an account is POSTABLE (not a heading) needs the tenant's chart, so
+ * the API checks that beside this.
+ */
+const CONTEXT_LABEL = Object.freeze({ sale: "Sale", purchase: "Purchase", disbursement: "Disbursement" });
+
+const RULE_MESSAGES = Object.freeze({
+  accounts: "Every posting rule needs a debit and a credit account.",
+  duplicate: (ctx) => `There are two ${CONTEXT_LABEL[ctx] || ctx} rules. Keep one: only one of them can post.`,
+  saleNeeded: "A billable line needs a Sale rule, or no invoice can carry it. Add a Sale rule, or untick Billable.",
+  none: "Add at least one posting rule.",
+});
+
+const filled = (v) => typeof v === "string" && v.trim() !== "";
+
+const postingRule = z.object({
+  applies_context: z.enum(CONTEXTS),
+  debit_account: z.string({ message: RULE_MESSAGES.accounts }).trim().min(1, RULE_MESSAGES.accounts),
+  credit_account: z.string({ message: RULE_MESSAGES.accounts }).trim().min(1, RULE_MESSAGES.accounts),
+  tax_code_id: z.string().guid().nullish(),
+  is_disbursement: z.boolean().optional(),
+});
+
+/** What is wrong with a set of rules on its own: accounts, then duplicates. */
+function ruleProblems(rules) {
+  const list = Array.isArray(rules) ? rules : [];
+  const out = [];
+  if (list.length === 0) out.push(RULE_MESSAGES.none);
+  if (list.some((r) => !r || !filled(r.debit_account) || !filled(r.credit_account))) out.push(RULE_MESSAGES.accounts);
+  // One message per context, however many extra rules it has.
+  const counts = new Map();
+  for (const r of list) if (r && r.applies_context) counts.set(r.applies_context, (counts.get(r.applies_context) || 0) + 1);
+  for (const [ctx, n] of counts) if (n > 1) out.push(RULE_MESSAGES.duplicate(ctx));
+  return out;
+}
+
+const hasSaleRule = (rules) => (Array.isArray(rules) ? rules : []).some((r) => r && r.applies_context === "sale");
+
+/**
+ * Everything that stops a line saving, in the order a person fixes it. `[]`
+ * when it may be saved. `is_billable` undefined is read as "not stated":
+ * the API then decides it from the rules (`billableDefault`).
+ */
+function postingProblems({ is_billable, posting_rules }) {
+  const out = ruleProblems(posting_rules);
+  if (is_billable === true && !hasSaleRule(posting_rules)) out.push(RULE_MESSAGES.saleNeeded);
+  return out;
+}
+
+/** A line that does not say whether it is billable is billable when it has a Sale rule. */
+const billableDefault = (rules) => hasSaleRule(rules);
+
+/** The rules array, with the per-set checks as Zod issues on `posting_rules`. */
+const postingRules = z.array(postingRule).min(1, RULE_MESSAGES.none).superRefine((rules, ctx) => {
+  for (const message of ruleProblems(rules).filter((m) => m !== RULE_MESSAGES.accounts && m !== RULE_MESSAGES.none)) {
+    ctx.addIssue({ code: "custom", message });
+  }
+});
+
+/** For a whole line: the billable rule needs both fields, so it sits on the object. */
+function refineBillableSale(v, ctx) {
+  if (v.is_billable === true && Array.isArray(v.posting_rules) && !hasSaleRule(v.posting_rules)) {
+    ctx.addIssue({ code: "custom", path: ["posting_rules"], message: RULE_MESSAGES.saleNeeded });
+  }
+}
+
+/**
+ * The Sale rule a billable line needs, added to a suggestion that has none
+ * (D4: "the posting suggestion proposes the Sale rule a billable line needs").
+ * A débours is re-billed through its clearing account (4111 / 4731, no VAT of
+ * ours); anything else is our own sale, debit the client 4111 and credit class
+ * 7 revenue 706 (mapped onto the tenant's leaf, 7061 on a new company), with
+ * the line's VAT. Pure; returns the answer unchanged when nothing is needed.
+ */
+function withSaleRule(answer, isBillable) {
+  if (!isBillable || !answer || !Array.isArray(answer.postings)) return answer;
+  if (answer.postings.some((p) => p.context === "sale")) return answer;
+  const sale = answer.is_disbursement
+    ? { context: "sale", debit: "4111", credit: "4731" }
+    : { context: "sale", debit: "4111", credit: "706" };
+  // The VAT treatment is left as answered: it also decides the tax on the
+  // purchase rule, and a person sets the sale's tax code on the form.
+  return { ...answer, postings: [...answer.postings, sale] };
+}
 
 /** What the wizard sends back on save, for the audit trail (F3). */
 const provenance = z
@@ -111,6 +217,16 @@ exports.SOURCES = SOURCES;
 exports.answer = answer;
 exports.request = request;
 exports.provenance = provenance;
+exports.CONTEXT_LABEL = CONTEXT_LABEL;
+exports.RULE_MESSAGES = RULE_MESSAGES;
+exports.postingRule = postingRule;
+exports.postingRules = postingRules;
+exports.ruleProblems = ruleProblems;
+exports.postingProblems = postingProblems;
+exports.hasSaleRule = hasSaleRule;
+exports.billableDefault = billableDefault;
+exports.refineBillableSale = refineBillableSale;
+exports.withSaleRule = withSaleRule;
 
 /** One step down the ladder: high → medium → low (low stays low). */
 exports.lowerConfidence = (c) => (c === "high" ? "medium" : "low");

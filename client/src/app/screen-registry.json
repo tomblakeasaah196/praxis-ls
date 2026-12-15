@@ -389,6 +389,7 @@
         "list_rates_to_review_for_vat",
         "create_expense_rate",
         "update_expense_rate",
+        "withdraw_expense_rate",
         "list_rate_providers",
         "get_rate_provider",
         "create_rate_provider",

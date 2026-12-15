@@ -7,12 +7,16 @@ const { resolveContext } = require("../../../services/spreadsheet");
 const { emitEvent, audit } = require("../../../shared/events/emit");
 const currencyRepo = require("../currency/currency.repo");
 const expenseRateService = require("../expense_rate/expense_rate.service");
+const expenseRateRepo = require("../expense_rate/expense_rate.repo");
+const erEvents = require("../expense_rate/expense_rate.events");
 const { PARTY } = require("../party-accounting.service");
 const { page } = require("../../../shared/db/query-helpers");
 const crypto = require("crypto");
 const { dictionarySibling, dictionaryPosting } = require("@praxis/shared");
 const postingEngine = require("../../../services/ai/dictionary-posting/engine.service");
 const { AppError } = require("../../../utils/errors");
+const currencyService = require("../currency/currency.service");
+const identityCache = require("../../../shared/cache/identity-cache");
 
 // The only columns a caller may write on dictionary_item. `code`, ids and the
 // timestamps are server-owned; picking an explicit set (never spreading the
@@ -228,7 +232,7 @@ async function runReview(c, reviewId) {
   const callBudget = { left: Math.max(0, REVIEW_CALL_CAP - Number(review.fresh_calls || 0)) };
   try {
     const { rows: items } = await c.query(
-      `SELECT di.dictionary_item_id, di.code::text AS code, di.label_fr, di.label_en, di.category, di.direction, di.is_disbursement
+      `SELECT di.dictionary_item_id, di.code::text AS code, di.label_fr, di.label_en, di.category, di.direction, di.is_disbursement, di.is_billable
          FROM dictionary_item di
         WHERE di.is_active = true
           AND NOT EXISTS (SELECT 1 FROM dictionary_posting_review_line l
@@ -240,7 +244,7 @@ async function runReview(c, reviewId) {
       const before = callBudget.left;
       const sug = await postingEngine.suggest(
         c,
-        { label_fr: item.label_fr, label_en: item.label_en, category: item.category, direction: item.direction },
+        { label_fr: item.label_fr, label_en: item.label_en, category: item.category, direction: item.direction, is_billable: item.is_billable === true },
         { userId: review.started_by, excludeId: item.dictionary_item_id, callBudget },
       );
       const current = await repo.listRules(c, item.dictionary_item_id);
@@ -396,18 +400,26 @@ function normalise(data) {
   const itemData = pickItem(data);
   itemData.direction = direction;
   itemData.is_disbursement = rules.resolveDisbursement(direction, data.is_disbursement);
-  // Title Case on every save, so the catalogue stays the way 90995 left it.
-  if (itemData.label_fr !== undefined) itemData.label_fr = rules.titleCase(itemData.label_fr, "fr");
+  // English is Title Case on every save, as 90995 left the catalogue. French
+  // is kept as typed: French is never title-cased (CLAUDE.md rule six), and the
+  // seeded French names are sentence case since services audit X-04 (D3), so
+  // re-casing them on the next edit would undo that.
   if (itemData.label_en !== undefined) itemData.label_en = rules.titleCase(itemData.label_en, "en");
   return { itemData, posting_rules: data.posting_rules || [], service_tiers: data.service_tiers || [] };
 }
 
-function withCreateDefaults(item) {
+/**
+ * `currency` is the company's base currency (services audit X-06), and a line
+ * that does not say whether it is billable is billable when it has a Sale rule
+ * (FD-01, D4): the old default of "billable" is how 22 own-cost lines came to
+ * be billable with nothing to invoice them through.
+ */
+function withCreateDefaults(item, { currency, isBillable } = {}) {
   return {
     applicability_mode: "ANY_OPERATIONS",
     receipt_requirement: "NOT_REQUIRED",
-    currency: "XAF",
-    is_billable: true,
+    currency: currency || "XAF",
+    is_billable: isBillable === undefined ? true : isBillable,
     is_active: true,
     requires_justification: false,
     disbursement_vat_transparent: true,
@@ -445,7 +457,48 @@ async function assertClientHeading(c, refId) {
     "SELECT 1 FROM dictionary_ref WHERE ref_id = $1 AND kind = 'CLIENT_HEADING' AND is_active = true",
     [refId],
   );
-  if (!rows[0]) { const e = new Error("client_heading_ref_id must be an active client heading"); e.status = 422; throw e; }
+  if (!rows[0]) throw new AppError("CLIENT_HEADING_RETIRED", "That client heading is no longer in use. Pick another heading, or leave it empty.", 422);
+}
+
+/**
+ * The provider kind is one of the company's own (Dictionary Settings,
+ * PROVIDER_KIND), not four fixed values: a kind added there is savable on a
+ * line (services audit FD-03). A kind the line already carries is kept even
+ * if it was retired since, so an edit of something else still saves.
+ */
+async function assertProviderKind(c, kind, current = null) {
+  if (kind === undefined || kind === null || kind === "" || kind === current) return;
+  const { rows } = await c.query(
+    "SELECT 1 FROM dictionary_ref WHERE kind = 'PROVIDER_KIND' AND code = $1 AND is_active = true",
+    [kind],
+  );
+  if (!rows[0]) throw new AppError("PROVIDER_KIND_UNKNOWN", "That provider kind is not in your list. Add it in Dictionary Settings first.", 422);
+}
+
+/**
+ * Every rule passes the shared checks (both accounts, one rule per context, a
+ * Sale rule on a billable line), and every account it names can be posted to
+ * (services audit FD-01, FD-02, FD-13). A heading such as 706 cannot: the
+ * ledger refuses a line on it at posting time, in another module, much later.
+ * The client and supplier control accounts are allowed whatever their flag,
+ * as on the import (repo.postableAccounts).
+ */
+async function assertPostingRules(c, { isBillable, rules: postingRules }) {
+  const problems = dictionaryPosting.postingProblems({ is_billable: isBillable, posting_rules: postingRules });
+  if (problems.length) throw new AppError("POSTING_RULES_INVALID", problems[0], 422);
+  const codes = [...new Set(postingRules.flatMap((r) => [r.debit_account, r.credit_account]).map(String))];
+  const control = Object.values(PARTY).map((p) => p.parent);
+  const { rows } = await c.query(
+    `SELECT code FROM chart_of_accounts
+      WHERE code = ANY($1::text[]) AND (is_postable = true OR code = ANY($2::text[]))
+        AND is_active IS DISTINCT FROM false`,
+    [codes, control],
+  );
+  const ok = new Set(rows.map((r) => String(r.code)));
+  const bad = codes.find((code) => !ok.has(code));
+  if (bad) {
+    throw new AppError("ACCOUNT_NOT_POSTABLE", `Account ${bad} cannot be posted to: it is a heading or is not in your chart of accounts. Pick an account under it.`, 422);
+  }
 }
 
 /** The tenant's base currency — what a rate is in unless someone says otherwise. */
@@ -453,70 +506,19 @@ async function baseCurrency(c) {
   return (await currencyRepo.getBaseCode(c)) || "XAF";
 }
 
-const todayIso = () => new Date().toISOString().slice(0, 10);
-
-/** A date as a PERSON reads it here — day-first — for messages shown on screen.
- *  pg hands back a `date` column as a Date at UTC midnight. */
-function dayFirst(v) {
-  const iso = v instanceof Date ? v.toISOString().slice(0, 10) : String(v).slice(0, 10);
-  const [y, m, d] = iso.split("-");
-  return d && m && y ? `${d}/${m}/${y}` : iso;
-}
-
 /**
  * Open (or supersede) ONE rate series inside the caller's transaction.
  *
- * The core of `supersedeRate`, lifted out so the create wizard's price and
- * "apply to all carriers" write through exactly the same expire-then-insert
- * discipline — without each opening a transaction of its own inside another.
- * Returns { before, row }.
+ * The create wizard's price, a carrier's cell, the pencil and "apply to all
+ * carriers" all write through here, and here writes through
+ * expense_rate.service.openSeries: the ONE supersede path every rate write
+ * shares (services audit ER-02), POST /expense-rates, the import and the AI
+ * included. A rate saved again on its own start day replaces it; one that
+ * starts later must be withdrawn first (decision D1). Returns
+ * { before, row, replaced }.
  */
 async function openRateSeries(c, item, data) {
-  const key = {
-    rateProviderId: data.rate_provider_id || null,
-    containerTypeRefId: data.container_type_ref_id || null,
-  };
-  // provider_kind is a denormalised cache of rate_provider.kind (repo.js has
-  // no join for a single lookup, so this is the one place it is read fresh).
-  let providerKind = null;
-  if (key.rateProviderId) {
-    const { rows } = await c.query("SELECT kind FROM rate_provider WHERE rate_provider_id = $1", [key.rateProviderId]);
-    if (!rows[0]) { const e = new Error("rate provider not found"); e.status = 404; throw e; }
-    providerKind = rows[0].kind;
-  }
-  const effectiveFrom = data.effective_from || todayIso();
-  // "Price includes VAT" (meeting 6, F4): the HT is stored, the TTC kept beside
-  // it. Resolved before anything is expired, so a refusal (a débours, a line
-  // with no VAT rate) leaves the open rate untouched.
-  const basis = await expenseRateService.applyVatBasis(c, {
-    dictionaryItemId: item.dictionary_item_id,
-    figure: data.rate,
-    priceIncludesVat: data.price_includes_vat === true,
-    date: effectiveFrom,
-  });
-  const current = await repo.openRate(c, item.dictionary_item_id, key);
-  if (current) {
-    if (Date.parse(current.effective_from) >= Date.parse(effectiveFrom)) {
-      const e = new Error(`the current rate already starts on ${dayFirst(current.effective_from)}; a new rate must start after that day`);
-      e.status = 422;
-      throw e;
-    }
-    await repo.expireRate(c, current.expense_rate_id, rules.dayBefore(effectiveFrom));
-  }
-  const row = await repo.insertRate(c, {
-    dictionary_item_id: item.dictionary_item_id,
-    rate_provider_id: key.rateProviderId,
-    container_type_ref_id: key.containerTypeRefId,
-    provider_kind: providerKind,
-    ...basis,
-    // The BASE currency, not the item's: a rate is in the tenant's own money
-    // unless someone deliberately picks another (meeting 5, 01:11:19).
-    currency: data.currency || (await baseCurrency(c)),
-    effective_from: effectiveFrom,
-    effective_to: data.effective_to || null,
-    note: data.note || null,
-  });
-  return { before: current || null, row };
+  return expenseRateService.openSeries(c, item.dictionary_item_id, data);
 }
 
 async function create(c, { data, actor }) {
@@ -526,8 +528,10 @@ async function create(c, { data, actor }) {
   // opening today, in the same transaction as the item.
   const price = data.default_price === null || data.default_price === undefined ? null : Number(data.default_price);
   await assertClientHeading(c, itemData.client_heading_ref_id);
-  if (posting_rules.length === 0) { const e = new Error("a dictionary item requires at least one posting rule (KB §4)"); e.status = 422; throw e; }
-  const base = withCreateDefaults(itemData);
+  await assertProviderKind(c, itemData.provider_kind);
+  const isBillable = itemData.is_billable === undefined ? dictionaryPosting.billableDefault(posting_rules) : itemData.is_billable;
+  await assertPostingRules(c, { isBillable, rules: posting_rules });
+  const base = withCreateDefaults(itemData, { currency: await baseCurrency(c), isBillable });
 
   // Retry the whole transaction on the (rare) code collision — two creates for
   // the same direction can mint the same serial before either commits.
@@ -553,7 +557,7 @@ async function create(c, { data, actor }) {
       throw err;
     }
   }
-  const e = new Error("could not allocate a unique code, please retry"); e.status = 409; throw e;
+  throw new AppError("CODE_BUSY", "The line could not be given a code just now. Please save again.", 409);
 }
 
 async function update(c, { id, patch, actor }) {
@@ -563,7 +567,16 @@ async function update(c, { id, patch, actor }) {
   const { itemData, posting_rules, service_tiers } = normalise(merged);
   const rulesSent = Array.isArray(patch.posting_rules);
   const tiersSent = Array.isArray(patch.service_tiers);
-  if (rulesSent && posting_rules.length === 0) { const e = new Error("a dictionary item requires at least one posting rule (KB §4)"); e.status = 422; throw e; }
+  // The rules are checked whenever they are sent (the form always sends them),
+  // and the Sale rule whenever the line is or becomes billable: a patch that
+  // only ticks Billable is checked against the rules on file (FD-01, D4).
+  if (rulesSent) {
+    await assertPostingRules(c, { isBillable: itemData.is_billable === true, rules: posting_rules });
+  } else if (patch.is_billable === true && !before.is_billable) {
+    if (!dictionaryPosting.hasSaleRule(await repo.listRules(c, id))) {
+      throw new AppError("POSTING_RULES_INVALID", dictionaryPosting.RULE_MESSAGES.saleNeeded, 422);
+    }
+  }
   if (tiersSent) itemData.service_type_key = primaryServiceKey(service_tiers);
 
   // A direction change moves the item to the new letter's next free number and
@@ -571,7 +584,12 @@ async function update(c, { id, patch, actor }) {
   // moved from revenue to disbursement and kept its #R code — the letter and
   // the accounting said two different things.
   const recoded = itemData.direction && itemData.direction !== before.direction;
-  if (patch.client_heading_ref_id !== undefined) await assertClientHeading(c, patch.client_heading_ref_id);
+  // Only a heading that CHANGED is checked: a line under a heading retired
+  // since must still save when someone edits its name (services audit FD-04).
+  if (patch.client_heading_ref_id !== undefined && patch.client_heading_ref_id !== before.client_heading_ref_id) {
+    await assertClientHeading(c, patch.client_heading_ref_id);
+  }
+  if (patch.provider_kind !== undefined) await assertProviderKind(c, patch.provider_kind, before.provider_kind);
 
   for (let attempt = 0; attempt < 6; attempt++) {
     try {
@@ -586,7 +604,7 @@ async function update(c, { id, patch, actor }) {
       throw err;
     }
   }
-  const e = new Error("could not allocate a unique code, please retry"); e.status = 409; throw e;
+  throw new AppError("CODE_BUSY", "The line could not be given a code just now. Please save again.", 409);
 }
 
 async function updateOnce(c, { id, before, itemData, posting_rules, service_tiers, rulesSent, tiersSent, recoded, actor }) {
@@ -632,7 +650,7 @@ async function updateOnce(c, { id, before, itemData, posting_rules, service_tier
  * gap between committed and actual is the useful signal: money promised and not
  * yet posted is either work in flight or a document someone forgot to close.
  */
-async function spend(c, id, q = {}) {
+async function spend(c, id, q = {}, access = SPEND_ACCESS_ALL) {
   const item = await repo.getItem(c, id);
   if (!item) return null;
   const period = rules.normalisePeriod({ from: q.from, to: q.to });
@@ -646,18 +664,138 @@ async function spend(c, id, q = {}) {
   // Optionally one operations file only (meeting 5, 01:23:15 — "filter per
   // file, so you see everything spent on that file").
   const dossierId = q.dossier_id || null;
-  const estimated = await repo.spendEstimated(c, id, period.from, period.to, dossierId);
-  const committed = await repo.spendCommitted(c, id, period.from, period.to, dossierId);
-  const actual = await repo.spendActual(c, id, period.from, period.to, dossierId);
-  const series = rules.spendSeries(months, { estimated, committed, actual });
-  const documents = q.include_documents === false ? [] : await repo.spendDocuments(c, id, period.from, period.to, 100, dossierId);
+  const a = { ...SPEND_ACCESS_ALL, ...access };
+  const base = await baseCurrency(c);
+  const fx = fxCache(c, base);
+  // Each lens only from the documents this reader may open (services audit
+  // FD-10, D5): the same per-module gates the Usage tab applies. A lens the
+  // reader cannot see is reported as hidden, never as a zero.
+  const estimatedRows = a.costings ? await repo.spendEstimated(c, id, period.from, period.to, dossierId) : [];
+  const committedRows = a.purchaseOrders || a.cashRequests
+    ? await repo.spendCommitted(c, id, period.from, period.to, dossierId, { purchaseOrders: a.purchaseOrders, cashRequests: a.cashRequests })
+    : [];
+  const actual = a.actual ? await repo.spendActual(c, id, period.from, period.to, dossierId) : [];
+  const estimated = await fx.groups(estimatedRows);
+  const committed = await fx.groups(committedRows);
+  const series = rules.spendSeries(months, { estimated: estimated.rows, committed: committed.rows, actual });
+  const docTypes = spendDocTypes(a);
+  const documents = q.include_documents === false || !docTypes.length
+    ? []
+    : await fx.documents(await repo.spendDocuments(c, id, period.from, period.to, 100, dossierId, docTypes));
   return {
-    item: { dictionary_item_id: item.dictionary_item_id, code: item.code, label_fr: item.label_fr, label_en: item.label_en, currency: item.currency || "XAF", direction: item.direction },
+    // Every amount below is in the company's base currency (D5): a document in
+    // another currency is converted at the rate stored on it (costings and cash
+    // requests carry theirs) or the dated company rate (purchase orders). One
+    // with no rate to convert at is left out of the sums and counted in
+    // `unconverted`, so the reader is told rather than handed a mixed total.
+    item: { dictionary_item_id: item.dictionary_item_id, code: item.code, label_fr: item.label_fr, label_en: item.label_en, currency: base, direction: item.direction },
+    currency: base,
     period,
     dossier_id: dossierId,
     months: series.months,
     totals: series.totals,
+    hidden: SPEND_LENS_GATES.filter((g) => !g.open(a)).map((g) => g.lens),
+    unconverted: { count: estimated.unconverted.count + committed.unconverted.count, currencies: [...new Set([...estimated.unconverted.currencies, ...committed.unconverted.currencies])] },
     documents,
+  };
+}
+
+/** Every lens open, for a caller that has already checked the reader's grants. */
+const SPEND_ACCESS_ALL = Object.freeze({ costings: true, purchaseOrders: true, cashRequests: true, actual: true });
+
+/** Which lens each grant opens: a lens is shown when ANY of its sources is. */
+const SPEND_LENS_GATES = [
+  { lens: "estimated", open: (a) => a.costings },
+  { lens: "committed", open: (a) => a.purchaseOrders || a.cashRequests },
+  { lens: "actual", open: (a) => a.actual },
+];
+
+/** The document kinds a reader may list: the same grants as the sums. */
+function spendDocTypes(a) {
+  return [
+    a.costings && "costing",
+    a.purchaseOrders && "purchase_order",
+    a.cashRequests && "cash_request",
+    a.actual && "cost_entry",
+  ].filter(Boolean);
+}
+
+/**
+ * What a reader may see of an item's spend, from their grants: Costing
+ * (MOD-46), Purchase Orders (MOD-60) and Cash Requests (MOD-49), the modules the
+ * Usage tab gates on, and the ledger only with finance visibility (MOD-09, as
+ * `canSeeFinancials`). For the AI read, which has the actor and not the request.
+ */
+async function spendAccessFor(c, actor = {}) {
+  if (actor.is_ceo === true) return { ...SPEND_ACCESS_ALL };
+  const roleIds = Array.isArray(actor.role_ids) ? actor.role_ids : [];
+  const reads = async (moduleKey) => {
+    if (!roleIds.length) return false;
+    const grants = await identityCache.getGrants(c, { role_ids: roleIds, module: moduleKey });
+    return grants.some((g) => g.can_read === true);
+  };
+  return {
+    costings: await reads("MOD-46"),
+    purchaseOrders: await reads("MOD-60"),
+    cashRequests: await reads("MOD-49"),
+    actual: await reads("MOD-09"),
+  };
+}
+
+/**
+ * Amounts into the base currency, one rate lookup per currency and month.
+ * `exchange_rate_to_xaf` reads "1 <currency> = rate XAF", so it is used as is
+ * when the base is XAF; anything else goes through the company's dated rate
+ * (currency.service.rateFor, fixed parities included).
+ */
+function fxCache(c, base) {
+  const cache = new Map();
+  async function factor(currency, stored, date) {
+    const cur = currency ? String(currency).toUpperCase() : base;
+    if (cur === base) return 1;
+    if (base === "XAF" && stored !== null && stored !== undefined && Number(stored) > 0) return Number(stored);
+    const key = `${cur}|${String(date).slice(0, 7)}`;
+    if (!cache.has(key)) {
+      cache.set(key, await currencyService.rateFor(c, { base: cur, quote: base, date })
+        .then((r) => Number(r.rate))
+        .catch(() => null));
+    }
+    return cache.get(key);
+  }
+  const monthEnd = (month) => {
+    const [y, m] = String(month).slice(0, 7).split("-").map(Number);
+    return new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10);
+  };
+  return {
+    /** Month groups (month, currency, rate, amount, count) into one row a month. */
+    async groups(rows) {
+      const byMonth = new Map();
+      const unconverted = { count: 0, currencies: [] };
+      for (const r of rows) {
+        const month = String(r.month).slice(0, 7);
+        const f = await factor(r.currency, r.rate, monthEnd(month));
+        if (f === null) {
+          unconverted.count += Number(r.count) || 0;
+          if (!unconverted.currencies.includes(r.currency)) unconverted.currencies.push(r.currency);
+          continue;
+        }
+        const hit = byMonth.get(month) || { month, amount: 0, count: 0 };
+        hit.amount += (Number(r.amount) || 0) * f;
+        hit.count += Number(r.count) || 0;
+        byMonth.set(month, hit);
+      }
+      return { rows: [...byMonth.values()], unconverted };
+    },
+    /** Each document keeps its own amount and currency, plus `amount_base`. */
+    async documents(rows) {
+      const out = [];
+      for (const r of rows) {
+        const date = r.doc_date instanceof Date ? r.doc_date.toISOString().slice(0, 10) : String(r.doc_date).slice(0, 10);
+        const f = await factor(r.currency, r.rate, date);
+        out.push({ ...r, currency: r.currency || base, amount_base: f === null ? null : Math.round((Number(r.amount) || 0) * f * 100) / 100 });
+      }
+      return out;
+    },
   };
 }
 
@@ -666,19 +804,25 @@ async function spend(c, id, q = {}) {
  *
  * The window goes through the SAME `normalisePeriod` as `spend`, so a drill-in
  * opened from a tile lists the period that tile summed — a reversed or garbage
- * range is corrected the same way for both. `lens` NULL is every lens.
+ * range is corrected the same way for both. `lens` NULL is every lens. The
+ * reader's grants cut the documents exactly as they cut the sums.
  */
-async function spendDocumentsPage(c, id, q = {}) {
+async function spendDocumentsPage(c, id, q = {}, access = SPEND_ACCESS_ALL) {
   const item = await repo.getItemRow(c, id);
   if (!item) return null;
   const period = rules.normalisePeriod({ from: q.from, to: q.to });
   const { limit, offset } = page(q);
-  return repo.spendDocumentsPage(c, id, period.from, period.to, {
+  const docTypes = spendDocTypes({ ...SPEND_ACCESS_ALL, ...access });
+  if (!docTypes.length) return { rows: [], total: 0 };
+  const r = await repo.spendDocumentsPage(c, id, period.from, period.to, {
     lens: q.lens || null,
     dossierId: q.dossier_id || null,
     limit,
     offset,
+    docTypes,
   });
+  const fx = fxCache(c, await baseCurrency(c));
+  return { ...r, rows: await fx.documents(r.rows) };
 }
 
 /* ═══════════════════ COST EVOLUTION (PR2 workstream 2) ════════════════════ */
@@ -695,6 +839,9 @@ async function rateEvolution(c, id, q = {}) {
   const item = await repo.getItem(c, id);
   if (!item) return null;
   const timeline = rules.rateTimeline(await repo.rateHistory(c, id), q.as_of || null);
+  // A rate is in the company's base currency unless it names another
+  // (services audit X-06): never a hard-coded XAF.
+  const base = (await expenseRateService.baseCurrency(c)) || null;
   const groups = new Map();
   for (const r of timeline) {
     const key = [r.rate_provider_id || "", r.container_type_ref_id || ""].join("|");
@@ -707,7 +854,7 @@ async function rateEvolution(c, id, q = {}) {
         container_type_ref_id: r.container_type_ref_id || null,
         container_type_code: r.container_type_code || null,
         container_type_name: r.container_type_name || null,
-        currency: r.currency || item.currency || "XAF",
+        currency: r.currency || base || item.currency || null,
         points: [],
       });
     }
@@ -715,11 +862,14 @@ async function rateEvolution(c, id, q = {}) {
   }
   const series = [...groups.values()].map((g) => ({
     ...g,
-    current: g.points.find((p) => p.in_force) || null,
+    current: rules.currentPoint(g.points),
+    // The next rate set to start, so a screen can say "From 01/01/2027: X"
+    // rather than keep showing today's figure as if nothing were set (ER-05).
+    upcoming: rules.upcomingPoint(g.points, q.as_of || null),
     trend: rules.rateTrend(g.points),
   }));
   return {
-    item: { dictionary_item_id: item.dictionary_item_id, code: item.code, label_fr: item.label_fr, label_en: item.label_en, currency: item.currency || "XAF", provider_kind: item.provider_kind || null },
+    item: { dictionary_item_id: item.dictionary_item_id, code: item.code, label_fr: item.label_fr, label_en: item.label_en, currency: item.currency || base || null, provider_kind: item.provider_kind || null },
     series,
     // Overall movement across every point, for the headline pill.
     trend: rules.rateTrend(timeline),
@@ -745,9 +895,32 @@ async function supersedeRate(c, { id, data, actor }) {
   if (!item) return null;
   await c.query("BEGIN");
   try {
-    const { before, row } = await openRateSeries(c, item, data);
+    const { before, row, replaced } = await openRateSeries(c, item, data);
     await emitEvent(c, { eventTypeKey: events.RATE_SUPERSEDED, moduleKey: events.MODULE, entityRef: `dict:${item.code}`, actorUserId: actor.user_id || null });
-    await audit(c, { actorUserId: actor.user_id || null, action: events.RATE_SUPERSEDED, moduleKey: events.MODULE, entityRef: `dict:${item.code}`, before, after: row });
+    // A same-day correction is recorded as what it is, a replacement, with the
+    // figure it replaced (decision D1).
+    await audit(c, { actorUserId: actor.user_id || null, action: replaced ? erEvents.REPLACED : events.RATE_SUPERSEDED, moduleKey: replaced ? erEvents.MODULE : events.MODULE, entityRef: replaced ? `expense_rate:${row.expense_rate_id}` : `dict:${item.code}`, before, after: row });
+    await c.query("COMMIT");
+    return rateEvolution(c, id);
+  } catch (err) { await c.query("ROLLBACK"); throw err; }
+}
+
+/**
+ * Withdraw a rate that has not started yet (decision D1): it is deleted and the
+ * rate it closed is open again. A rate in force is never withdrawn. MOD-10
+ * edit, as every rate write.
+ */
+async function withdrawRate(c, { id, rateId, actor }) {
+  const item = await repo.getItem(c, id);
+  if (!item) return null;
+  const rate = await expenseRateRepo.get(c, rateId);
+  if (!rate || rate.dictionary_item_id !== item.dictionary_item_id) {
+    throw new AppError("NOT_FOUND", "Expense rate not found", 404);
+  }
+  await c.query("BEGIN");
+  try {
+    const { before, reopened } = await expenseRateService.withdrawCore(c, rate);
+    await audit(c, { actorUserId: actor.user_id || null, action: erEvents.WITHDRAWN, moduleKey: erEvents.MODULE, entityRef: `expense_rate:${rateId}`, before, after: reopened });
     await c.query("COMMIT");
     return rateEvolution(c, id);
   } catch (err) { await c.query("ROLLBACK"); throw err; }
@@ -771,20 +944,20 @@ async function applyRateToProviders(c, { id, data, actor }) {
   const item = await repo.getItem(c, id);
   if (!item) return null;
   const ids = [...new Set(data.rate_provider_ids || [])];
-  if (!ids.length) { const e = new Error("tick at least one carrier"); e.status = 422; throw e; }
+  if (!ids.length) throw new AppError("NO_CARRIER", "Tick at least one carrier.", 422);
   const { rows: providers } = await c.query(
     "SELECT rate_provider_id, name FROM rate_provider WHERE rate_provider_id = ANY($1::uuid[])",
     [ids],
   );
-  if (providers.length !== ids.length) { const e = new Error("one or more carriers were not found"); e.status = 404; throw e; }
+  if (providers.length !== ids.length) throw new AppError("NOT_FOUND", "One or more of those carriers were not found.", 404);
   const nameOf = new Map(providers.map((p) => [p.rate_provider_id, p.name]));
   await c.query("BEGIN");
   try {
     const written = [];
     for (const providerId of ids) {
       try {
-        const { before, row } = await openRateSeries(c, item, { ...data, rate_provider_id: providerId });
-        await audit(c, { actorUserId: actor.user_id || null, action: events.RATE_SUPERSEDED, moduleKey: events.MODULE, entityRef: `dict:${item.code}`, before, after: row });
+        const { before, row, replaced } = await openRateSeries(c, item, { ...data, rate_provider_id: providerId });
+        await audit(c, { actorUserId: actor.user_id || null, action: replaced ? erEvents.REPLACED : events.RATE_SUPERSEDED, moduleKey: replaced ? erEvents.MODULE : events.MODULE, entityRef: replaced ? `expense_rate:${row.expense_rate_id}` : `dict:${item.code}`, before, after: row });
         written.push(row);
       } catch (err) {
         if (err.status === 422) err.message = `${nameOf.get(providerId)}: ${err.message}`;
@@ -813,14 +986,19 @@ async function importContext(c) {
   const subcategories = await repo.listRefs(c, "SUBCATEGORY");
   const units = await repo.listRefs(c, "UNIT");
   const proofSources = await repo.listRefs(c, "PROOF_SOURCE");
+  const providerKinds = await repo.listRefs(c, "PROVIDER_KIND");
+  const refs = { SUBCATEGORY: subcategories, UNIT: units, PROOF_SOURCE: proofSources, PROVIDER_KIND: providerKinds };
+  const codes = (list) => new Set(list.map((r) => String(r.code).toUpperCase()));
   return {
-    accounts, taxCodes, serviceTypes,
-    refs: { SUBCATEGORY: subcategories, UNIT: units, PROOF_SOURCE: proofSources },
-    // The lookup shapes rules.validateImportRow wants.
+    accounts, taxCodes, serviceTypes, refs,
+    // The lookup shapes rules.validateImportRow wants. The company's own
+    // reference lists and the names already used are checked too (FD-12).
     lookups: {
       accounts: new Set(accounts.map((a) => String(a.code))),
       taxCodes: new Map(taxCodes.map((t) => [String(t.code), t.tax_code_id])),
       serviceTypes: new Map(serviceTypes.map((s) => [String(s.key), s.service_type_id])),
+      refs: { SUBCATEGORY: codes(subcategories), UNIT: codes(units), PROOF_SOURCE: codes(proofSources), PROVIDER_KIND: codes(providerKinds) },
+      existingLabels: await repo.existingLabels(c),
     },
   };
 }
@@ -830,7 +1008,7 @@ async function importContext(c) {
 async function importTemplate(c) {
   const [ctx, context] = await Promise.all([
     importContext(c),
-    resolveContext(c, { title: "Financial dictionary — import template" }),
+    resolveContext(c, { title: "Financial Dictionary Import Template" }),
   ]);
   return importer.buildTemplate({ accounts: ctx.accounts, taxCodes: ctx.taxCodes, serviceTypes: ctx.serviceTypes, refs: ctx.refs, context });
 }
@@ -860,7 +1038,7 @@ async function importValidate(c, { buffer, actor = {} }) {
     if (!row.data.needs_posting) continue;
     const sug = await postingEngine.suggest(
       c,
-      { label_fr: row.data.label_fr, label_en: row.data.label_en, category: row.data.category, direction: row.data.direction },
+      { label_fr: row.data.label_fr, label_en: row.data.label_en, category: row.data.category, direction: row.data.direction, is_billable: row.data.is_billable === true },
       { userId: actor.user_id || null, callBudget },
     );
     // An object-literal key, so the response-contract scan sees the field
@@ -888,7 +1066,12 @@ async function importValidate(c, { buffer, actor = {} }) {
     parsed: parsed.rows.length,
     valid,
     rejected,
-    summary: { total: parsed.rows.length, valid: valid.length, rejected: rejected.length, ai_suggested: needing },
+    summary: {
+      total: parsed.rows.length, valid: valid.length, rejected: rejected.length, ai_suggested: needing,
+      // Rows past the cap are counted for the preview to say so (FD-12), and
+      // the template's sample row, if left in, was skipped.
+      truncated: parsed.truncated || 0, max_rows: importer.MAX_ROWS, sample_skipped: parsed.sample_skipped || 0,
+    },
   };
 }
 
@@ -906,10 +1089,14 @@ async function importValidate(c, { buffer, actor = {} }) {
  * joins `rejected` with the database's own reason and the user re-uploads the
  * error file.
  */
-async function importCommit(c, { rows = [], actor }) {
+async function importCommit(c, { rows = [], actor, canPrice = true }) {
   const ctx = await importContext(c);
   const created = [];
   const rejected = [];
+  // A price is a rate (MOD-10). A reader without it still imports the lines,
+  // without their price, and is told how many (services audit FD-07); before,
+  // one priced row refused the whole batch.
+  let pricesDropped = 0;
   for (const entry of rows) {
     const rowNumber = entry.row || null;
     const check = rules.validateImportRow(entry.raw || entry.data || {}, { ...ctx.lookups, allowMissingPosting: true });
@@ -920,7 +1107,7 @@ async function importCommit(c, { rows = [], actor }) {
       // re-checked against the tenant's accounts like any typed one.
       const accepted = entry.accept_posting && Array.isArray(entry.accept_posting.rules) ? entry.accept_posting.rules : null;
       if (!accepted) {
-        rejected.push({ row: rowNumber, reasons: ["No OHADA mapping — accept the AI-suggested posting in the preview, or fill the accounts in the sheet"], raw: entry.raw || {} });
+        rejected.push({ row: rowNumber, reasons: ["No posting: accept the suggested posting in the preview, or fill the accounts in the sheet"], raw: entry.raw || {} });
         continue;
       }
       const bad = accepted.filter((r) => !ctx.lookups.accounts.has(String(r.debit_account)) || !ctx.lookups.accounts.has(String(r.credit_account)));
@@ -938,14 +1125,17 @@ async function importCommit(c, { rows = [], actor }) {
       data.posting_suggestion = entry.accept_posting.provenance || null;
     }
     delete data.needs_posting;
+    if (!canPrice && data.default_price !== undefined) { delete data.default_price; pricesDropped += 1; }
     try {
       const item = await create(c, { data, actor });
       created.push({ row: rowNumber, dictionary_item_id: item.dictionary_item_id, code: item.code, label_fr: item.label_fr });
+      // A second row with the same name in this commit is a duplicate too.
+      ctx.lookups.existingLabels.set(String(item.label_fr).toLowerCase(), item.code);
     } catch (err) {
       rejected.push({ row: rowNumber, reasons: [err.message || "could not be created"], raw: entry.raw || entry.data || {} });
     }
   }
-  const summary = { attempted: rows.length, created: created.length, rejected: rejected.length };
+  const summary = { attempted: rows.length, created: created.length, rejected: rejected.length, prices_dropped: pricesDropped };
   if (created.length) {
     // One event and one audit row for the BATCH, not per item — `create()` has
     // already emitted dictionary_item.created for each. A 400-row import that
@@ -959,7 +1149,7 @@ async function importCommit(c, { rows = [], actor }) {
 /** The rejected rows as an .xlsx the user fixes and re-uploads. Branded like
  *  the template it answers, so the fix-and-reupload loop stays one product. */
 async function importErrorFile(c, rejected) {
-  const context = await resolveContext(c, { title: "Financial dictionary — rejected rows" });
+  const context = await resolveContext(c, { title: "Financial Dictionary Rejected Rows" });
   return importer.buildErrorFile(rejected, context);
 }
 
@@ -974,14 +1164,14 @@ async function createRef(c, { data, actor }) {
 async function updateRef(c, { id, patch, actor }) {
   const before = await repo.getRef(c, id);
   if (!before) return null;
-  if (before.is_system && (patch.code || patch.kind)) { const e = new Error("a system reference's code/kind cannot be changed"); e.status = 422; throw e; }
+  if (before.is_system && (patch.code || patch.kind)) throw new AppError("REF_SYSTEM_LOCKED", "The code of a built-in value cannot be changed.", 422);
   // The create path refuses a container type with no TEU or no size (they are
   // read as numbers by the TEU totals and as the rate-card key respectively, and
   // both fail silently when absent). A patch must not be the way back in.
   if (before.kind === "CONTAINER_TYPE" && patch.extra !== undefined) {
     const teu = patch.extra?.teu;
-    if (typeof teu !== "number" || !(teu > 0)) { const e = new Error("TEU is required for a container type and must be greater than 0"); e.status = 422; throw e; }
-    if (!patch.extra?.size) { const e = new Error("size is required for a container type (the rate-lookup key)"); e.status = 422; throw e; }
+    if (typeof teu !== "number" || !(teu > 0)) throw new AppError("VALIDATION_ERROR", "A container type needs a TEU greater than 0.", 422);
+    if (!patch.extra?.size) throw new AppError("VALIDATION_ERROR", "A container type needs a size: its rates are looked up by it.", 422);
   }
   const row = await repo.updateRef(c, id, patch);
   await audit(c, { actorUserId: actor.user_id, action: "dictionary_ref.updated", moduleKey: events.MODULE, entityRef: `ref:${before.kind}:${before.code}`, before, after: row });
@@ -992,7 +1182,7 @@ module.exports = {
   listItems, listItemsPaged, searchItems, siblingsFor, unpairedLines, linkSibling, suggestPosting,
   latestReview, startReview, runReview, postingDifferences,
   get, dossier, listUsage, create, update,
-  spend, spendDocumentsPage, rateEvolution, supersedeRate, applyRateToProviders,
+  spend, spendDocumentsPage, spendAccessFor, rateEvolution, supersedeRate, applyRateToProviders, withdrawRate,
   importTemplate, importValidate, importCommit, importErrorFile,
   listRefs, createRef, updateRef,
 };

@@ -44,7 +44,7 @@
  * re-worded here, because the server knows which case it hit.
  */
 import * as React from "react";
-import { tr } from "@/lib/i18n";
+import { tr, tv } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
 import { Callout } from "@/components/ui/callout";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -142,7 +142,7 @@ export function MilestoneOwnersDialog({
         sort_order: 80,
       });
       setDraft(BLANK);
-      toast.success("Milestone owner added");
+      toast.success(tr("Milestone owner added"));
       after();
     } catch (e) {
       setError(errMsg(e));
@@ -167,12 +167,11 @@ export function MilestoneOwnersDialog({
   async function remove(row: api.MilestoneOwner) {
     if (
       !(await confirm({
-        title: `Delete the owner "${row.name}"?`,
-        body:
-          "Stages owned by it keep the code they were saved with, so the chain is not " +
-          "changed: but it stops being offered, and nothing can be assigned to it again. " +
-          "If it is already in use, deactivate it instead.",
-        confirmLabel: "Delete owner",
+        title: tv("Delete the owner {{name}}?", { name: row.name }),
+        body: tr(
+          "Stages owned by it keep the code they were saved with, so the chain is not changed: but it stops being offered, and nothing can be assigned to it again. If it is already in use, turn it off instead.",
+        ),
+        confirmLabel: tr("Delete Owner"),
         destructive: true,
       }))
     )
@@ -198,31 +197,29 @@ export function MilestoneOwnersDialog({
         open={open}
         onClose={onClose}
         size="lg"
-        title="Milestone owners"
-        description="The parties a stage can be waiting on. Pick one on every stage so a delay has somebody to be charged to."
+        title={tr("Milestone Owners")}
+        description={tr("The parties a stage can be waiting on. Pick one on every stage so a delay has somebody to be charged to.")}
         footer={
           <Button type="button" variant="outline" onClick={onClose}>
-            Close
+            {tr("Close")}
           </Button>
         }
       >
         <div className="space-y-4">
-          <Callout tone="info" title="The code is permanent">
-            Every stage and every completed milestone stores the <strong>code</strong>, and the
-            delay report groups on it — so it cannot be renamed later. The two names can be
-            rewritten whenever you like, in both languages.
+          <Callout tone="info" title={tr("The code is permanent")}>
+            {tr("Every stage and every completed milestone stores the code, and the delay report groups on it, so it cannot be renamed later. The two names can be rewritten whenever you like, in both languages.")}
           </Callout>
 
           {error && <ErrorState message={error} />}
 
           {res.loading ? (
-            <LoadingRow label="Loading milestone owners…" />
+            <LoadingRow label={tr("Loading milestone owners…")} />
           ) : res.error ? (
             <ErrorState message={res.error} />
           ) : rows.length === 0 ? (
             <EmptyState
-              title="No owners yet"
-              hint={mayCreate ? "Add the first one below." : undefined}
+              title={tr("No owners yet")}
+              hint={mayCreate ? tr("Add the first one below.") : undefined}
             />
           ) : (
             <div className="overflow-x-auto rounded-lg border">
@@ -230,9 +227,9 @@ export function MilestoneOwnersDialog({
                 <THead>
                   <TR>
                     <TH>{tr("Code")}</TH>
-                    <TH>Name (EN)</TH>
-                    <TH>Name (FR)</TH>
-                    <TH>Ours?</TH>
+                    <TH>{tr("Name (EN)")}</TH>
+                    <TH>{tr("Name (FR)")}</TH>
+                    <TH>{tr("Ours?")}</TH>
                     {(mayEdit || mayDelete) && <TH>{tr("Actions")}</TH>}
                   </TR>
                 </THead>
@@ -256,7 +253,7 @@ export function MilestoneOwnersDialog({
                               the key re-seeds the field once the server answers. */}
                           {mayEdit ? (
                             <Input
-                              aria-label={`${r.code} English name`}
+                              aria-label={tv("{{code}} English name", { code: r.code })}
                               disabled={rowBusy}
                               key={`${r.owner_id}-name-${r.name}`}
                               defaultValue={r.name}
@@ -272,7 +269,7 @@ export function MilestoneOwnersDialog({
                         <TD>
                           {mayEdit ? (
                             <Input
-                              aria-label={`${r.code} French name`}
+                              aria-label={tv("{{code}} French name", { code: r.code })}
                               disabled={rowBusy}
                               placeholder={r.name}
                               key={`${r.owner_id}-fr-${r.name_fr ?? ""}`}
@@ -291,8 +288,8 @@ export function MilestoneOwnersDialog({
                             checked={!!r.is_internal}
                             disabled={rowBusy || !mayEdit}
                             onCheckedChange={(v) => void patch(r, { is_internal: v })}
-                            label="Ours"
-                            hint="A delay here is charged to us, not to a third party."
+                            label={tr("Ours")}
+                            hint={tr("A delay here is charged to us, not to a third party.")}
                           />
                         </TD>
                         {(mayEdit || mayDelete) && (
@@ -306,7 +303,7 @@ export function MilestoneOwnersDialog({
                                     loading={rowBusy}
                                     onClick={() => void patch(r, { is_active: off })}
                                   >
-                                    {off ? "Turn on" : "Turn off"}
+                                    {off ? tr("Turn On") : tr("Turn Off")}
                                   </Button>
                                 )}
                                 {mayDelete && !r.is_system && (
@@ -333,12 +330,12 @@ export function MilestoneOwnersDialog({
 
           {mayCreate && (
             <div className="space-y-3 rounded-lg border border-border bg-muted/20 p-3">
-              <span className="text-sm font-medium text-foreground">Add an owner</span>
+              <span className="text-sm font-medium text-foreground">{tr("Add an Owner")}</span>
               <div className="grid gap-3 sm:grid-cols-2">
                 <Field
-                  label="Name (English)"
+                  label={tr("Name (English)")}
                   required
-                  about="What a person reads: e.g. Shipping line."
+                  about={tr("What a person reads, like Shipping line.")}
                 >
                   <Input
                     value={draft.name}
@@ -355,7 +352,7 @@ export function MilestoneOwnersDialog({
                     }}
                   />
                 </Field>
-                <Field label="Name (French)" about="Blank uses the English name.">
+                <Field label={tr("Name (French)")} about={tr("Blank uses the English name.")}>
                   <Input
                     value={draft.name_fr}
                     placeholder="Expert maritime"
@@ -365,12 +362,12 @@ export function MilestoneOwnersDialog({
                 <Field
                   label={tr("Code")}
                   required
-                  about="Stored on every stage, and permanent. Uppercase, digits and underscores."
+                  about={tr("Stored on every stage, and permanent. Uppercase, digits and underscores.")}
                   error={
                     draft.code && !codeOk
-                      ? "Uppercase letters, digits and underscores; 2 to 32 characters."
+                      ? tr("Uppercase letters, digits and underscores; 2 to 32 characters.")
                       : draft.code && !codeFree
-                        ? "That code is already in the registry."
+                        ? tr("That code is already in the registry.")
                         : undefined
                   }
                 >
@@ -382,7 +379,7 @@ export function MilestoneOwnersDialog({
                     }
                   />
                 </Field>
-                <Field label="What They Do" about="Optional: shown as the dropdown's hint.">
+                <Field label={tr("What They Do")} about={tr("Optional: shown as the dropdown's hint.")}>
                   <Input
                     value={draft.description}
                     placeholder="Draft survey and cargo condition reports."
@@ -393,12 +390,12 @@ export function MilestoneOwnersDialog({
               <Checkbox
                 checked={draft.is_internal}
                 onCheckedChange={(v) => setDraft((d) => ({ ...d, is_internal: v }))}
-                label="This is one of our own desks"
-                about="Tick it only for us. The delay report splits ours from everybody else's on this alone."
+                label={tr("This is one of our own desks")}
+                about={tr("Tick it only for us. The delay report splits ours from everybody else's on this alone.")}
               />
               <div className="flex justify-end">
                 <Button type="button" loading={busy === "new"} disabled={!canAdd} onClick={() => void add()}>
-                  Add owner
+                  {tr("Add Owner")}
                 </Button>
               </div>
             </div>

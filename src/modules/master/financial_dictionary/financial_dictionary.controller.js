@@ -2,6 +2,7 @@
 const service = require("./financial_dictionary.service");
 const { asyncHandler, AppError } = require("../../../utils/errors");
 const { readPermissions } = require("../../../middleware/rbac");
+const { canSeeFinancials } = require("../_shared/confidential");
 const { exportFilename } = require("../../../services/spreadsheet");
 const { sendPaged, sendListOrPage } = require("../../../shared/http/paged");
 const { enqueue } = require("../../../jobs/queue-producer");
@@ -32,7 +33,7 @@ function decodeUpload(file) {
   const m = /^data:([^;]*);base64,(.+)$/s.exec(s);
   const b64 = m ? m[2] : s;
   if (!/^[A-Za-z0-9+/\r\n]+={0,2}$/.test(b64.slice(0, 4096))) {
-    throw new AppError("BAD_FILE", "Expected a base64-encoded .xlsx workbook", 400);
+    throw new AppError("BAD_FILE", "That file could not be read. Upload the .xlsx workbook again.", 400);
   }
   const buffer = Buffer.from(b64, "base64");
   if (buffer.length === 0) throw new AppError("BAD_FILE", "The uploaded file is empty", 400);
@@ -78,6 +79,19 @@ const USAGE_GATE = {
   cash_requests: { module: "MOD-49", name: "Cash requests" },
   purchase_orders: { module: "MOD-60", name: "Purchase orders" },
 };
+/**
+ * What this reader may see of an item's spend (services audit FD-10, D5): the
+ * estimated lens from costings (MOD-46), the committed lens from purchase
+ * orders (MOD-60) and cash requests (MOD-49), the same gates as USAGE_GATE, and
+ * the ledger's actual only with finance visibility (MOD-09).
+ */
+async function spendAccess(req) {
+  const [costings, purchaseOrders, cashRequests] = await readPermissions(req, [
+    ["MOD-46", "view"], ["MOD-60", "view"], ["MOD-49", "view"],
+  ]);
+  return { costings, purchaseOrders, cashRequests, actual: await canSeeFinancials(req) };
+}
+
 const denied = (name) => new AppError(
   "PERMISSION_DENIED",
   `Listing these needs the ${name} permission. The count on the tile is all this screen can show you.`,
@@ -138,17 +152,17 @@ module.exports = {
     const r = await req.tenantDb((c) => service.linkSibling(c, {
       id: req.params.id, linkTo: req.body.link_to || null, standsAlone: req.body.stands_alone === true, actor: actor(req),
     }));
-    if (!r) throw new AppError("NOT_FOUND", "Dictionary item not found", 404);
+    if (!r) throw new AppError("NOT_FOUND", "That line is not in the dictionary.", 404);
     res.json({ data: r });
   }),
   get: asyncHandler(async (req, res) => {
     const r = await req.tenantDb((c) => service.get(c, req.params.id));
-    if (!r) throw new AppError("NOT_FOUND", "Dictionary item not found", 404);
+    if (!r) throw new AppError("NOT_FOUND", "That line is not in the dictionary.", 404);
     res.json({ data: r });
   }),
   dossier: asyncHandler(async (req, res) => {
     const r = await req.tenantDb((c) => service.dossier(c, req.params.id));
-    if (!r) throw new AppError("NOT_FOUND", "Dictionary item not found", 404);
+    if (!r) throw new AppError("NOT_FOUND", "That line is not in the dictionary.", 404);
     // Whether this viewer may change the line's price — the overview's pencil
     // is shown only when the rate endpoints would accept the save.
     const [editRates] = await readPermissions(req, [["MOD-10", "edit"]]);
@@ -167,7 +181,7 @@ module.exports = {
       if (!ok) throw denied(gate.name);
     }
     const r = await req.tenantDb((c) => service.listUsage(c, req.params.id, kind, req.query, { invoiceTypes }));
-    if (!r) throw new AppError("NOT_FOUND", "Dictionary item not found", 404);
+    if (!r) throw new AppError("NOT_FOUND", "That line is not in the dictionary.", 404);
     sendPaged(res, r);
   }),
   create: asyncHandler(async (req, res) => {
@@ -176,39 +190,48 @@ module.exports = {
   }),
   update: asyncHandler(async (req, res) => {
     const r = await req.tenantDb((c) => service.update(c, { id: req.params.id, patch: req.body, actor: actor(req) }));
-    if (!r) throw new AppError("NOT_FOUND", "Dictionary item not found", 404);
+    if (!r) throw new AppError("NOT_FOUND", "That line is not in the dictionary.", 404);
     res.json({ data: r });
   }),
 
   /* ── PR2: spend, cost evolution ─────────────────────────────────────────── */
   spend: asyncHandler(async (req, res) => {
+    const access = await spendAccess(req);
     const r = await req.tenantDb((c) => service.spend(c, req.params.id, {
       from: req.query.from, to: req.query.to,
       dossier_id: req.query.dossier_id || null,
       include_documents: req.query.include_documents !== "false",
-    }));
-    if (!r) throw new AppError("NOT_FOUND", "Dictionary item not found", 404);
+    }, access));
+    if (!r) throw new AppError("NOT_FOUND", "That line is not in the dictionary.", 404);
     res.json({ data: r });
   }),
   spendDocuments: asyncHandler(async (req, res) => {
-    const r = await req.tenantDb((c) => service.spendDocumentsPage(c, req.params.id, req.query));
-    if (!r) throw new AppError("NOT_FOUND", "Dictionary item not found", 404);
+    const access = await spendAccess(req);
+    const r = await req.tenantDb((c) => service.spendDocumentsPage(c, req.params.id, req.query, access));
+    if (!r) throw new AppError("NOT_FOUND", "That line is not in the dictionary.", 404);
     sendPaged(res, r);
   }),
   rateEvolution: asyncHandler(async (req, res) => {
     const r = await req.tenantDb((c) => service.rateEvolution(c, req.params.id, { as_of: req.query.as_of }));
-    if (!r) throw new AppError("NOT_FOUND", "Dictionary item not found", 404);
+    if (!r) throw new AppError("NOT_FOUND", "That line is not in the dictionary.", 404);
     res.json({ data: r });
   }),
   supersedeRate: asyncHandler(async (req, res) => {
     const r = await req.tenantDb((c) => service.supersedeRate(c, { id: req.params.id, data: req.body, actor: actor(req) }));
-    if (!r) throw new AppError("NOT_FOUND", "Dictionary item not found", 404);
+    if (!r) throw new AppError("NOT_FOUND", "That line is not in the dictionary.", 404);
     res.status(201).json({ data: r });
   }),
   applyRateToProviders: asyncHandler(async (req, res) => {
     const r = await req.tenantDb((c) => service.applyRateToProviders(c, { id: req.params.id, data: req.body, actor: actor(req) }));
-    if (!r) throw new AppError("NOT_FOUND", "Dictionary item not found", 404);
+    if (!r) throw new AppError("NOT_FOUND", "That line is not in the dictionary.", 404);
     res.status(201).json({ data: r });
+  }),
+  // Services audit D1: a rate that has not started is withdrawn; answers with
+  // the line's rate history, as a supersede does.
+  withdrawRate: asyncHandler(async (req, res) => {
+    const r = await req.tenantDb((c) => service.withdrawRate(c, { id: req.params.id, rateId: req.params.rateId, actor: actor(req) }));
+    if (!r) throw new AppError("NOT_FOUND", "That line is not in the dictionary.", 404);
+    res.json({ data: r });
   }),
 
   /* ── PR2: bulk Excel import ─────────────────────────────────────────────── */
@@ -226,8 +249,11 @@ module.exports = {
     res.json({ data: r });
   }),
   importCommit: asyncHandler(async (req, res) => {
-    if ((req.body.rows || []).some((row) => hasPrice(row && row.raw && row.raw.default_price))) await assertCanPrice(req);
-    const r = await req.tenantDb((c) => service.importCommit(c, { rows: req.body.rows, actor: actor(req) }));
+    // Priced rows from a reader without the rates grant are imported without
+    // their price (FD-07): the preview warned, and the summary counts them.
+    const priced = (req.body.rows || []).some((row) => hasPrice(row && row.raw && row.raw.default_price));
+    const [canPrice] = priced ? await readPermissions(req, [["MOD-10", "create"]]) : [true];
+    const r = await req.tenantDb((c) => service.importCommit(c, { rows: req.body.rows, actor: actor(req), canPrice }));
     res.status(201).json({ data: r });
   }),
   importErrors: asyncHandler(async (req, res) => {
@@ -242,7 +268,7 @@ module.exports = {
   // dictionary_ref registry (the seeded-but-editable dropdown values).
   listRefs: asyncHandler(async (req, res) => {
     const kind = String(req.query.kind || "").toUpperCase();
-    if (!kind) throw new AppError("VALIDATION_ERROR", "kind is required", 422);
+    if (!kind) throw new AppError("VALIDATION_ERROR", "Say which list to read.", 422);
     const includeInactive = req.query.include_inactive === "true";
     res.json({ data: await req.tenantDb((c) => service.listRefs(c, kind, includeInactive)) });
   }),

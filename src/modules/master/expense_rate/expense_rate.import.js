@@ -37,7 +37,7 @@ async function buildTemplate({ context = null, dictionaryItems = [], rateProvide
     sheets: [
       {
         name: SHEET_ITEMS,
-        title: "Expense rates",
+        title: "Expense Rates",
         columns: IMPORT_COLUMNS.map((c) => ({ header: c.header, key: c.key, width: c.width || 18 })),
         // Import template: rows arrive typed by the user; no sample row here —
         // the effective-dated rate card is self-explanatory and a stale sample
@@ -46,7 +46,7 @@ async function buildTemplate({ context = null, dictionaryItems = [], rateProvide
       },
     ],
     reference: [
-      { title: "Dictionary item", values: dictionaryItems.map((r) => [r.code || "", r.name_en || r.name_fr || ""]) },
+      { title: "Dictionary item", values: dictionaryItems.map((r) => [r.code || "", r.label_en || r.label_fr || ""]) },
       { title: "Rate provider", values: rateProviders.map((r) => [r.code || "", r.name || ""]) },
       { title: "Container type", values: containerTypes.map((r) => [r.code || "", r.name_en || r.name_fr || ""]) },
     ],
@@ -65,6 +65,8 @@ async function buildTemplate({ context = null, dictionaryItems = [], rateProvide
  */
 const HEADER_TO_KEY = new Map(IMPORT_COLUMNS.map((c) => [c.header.toLowerCase().trim(), c.key]));
 for (const c of IMPORT_COLUMNS) HEADER_TO_KEY.set(c.key.toLowerCase(), c.key);
+// A template downloaded before a header was renamed still parses.
+for (const c of IMPORT_COLUMNS) for (const a of c.aliases || []) HEADER_TO_KEY.set(a.toLowerCase().trim(), c.key);
 
 async function parseUploaded(buffer) {
   const rows = await parseUpload({ buffer });

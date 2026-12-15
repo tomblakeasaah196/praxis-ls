@@ -31,6 +31,7 @@
 "use strict";
 
 const axios = require("axios");
+const { dictionaryPosting } = require("@praxis/shared");
 const rules = require("./posting.rules");
 const cache = require("./cache.repo");
 const modelSvc = require("./model.service");
@@ -104,7 +105,13 @@ function ourRationale(answer, accounts) {
 
 /* ── The result shape ────────────────────────────────────────────────────── */
 
-function shape({ source, answer, ctx, model = null, entry = null, extra = {} }) {
+function shape({ source, answer: asked, ctx, model = null, entry = null, extra = {}, billable = false }) {
+  // A billable line is posted on an invoice through its Sale rule, and the
+  // form will not save one without it (services audit FD-01, D4), so the
+  // suggestion proposes it when the answer has none. The cache keeps the
+  // answer as given: whether a line is billed is the tenant's, not the label's.
+  const answer = dictionaryPosting.withSaleRule(asked, billable);
+  const addedSale = answer !== asked;
   const mapped = rules.mapToTenant(answer, ctx);
   return {
     source,
@@ -120,7 +127,7 @@ function shape({ source, answer, ctx, model = null, entry = null, extra = {} }) 
     confidence: mapped.confidence,
     // "Check this one" stays on a low-confidence posting until a person confirms it.
     check_needed: mapped.confidence === "low",
-    rationale: extra.rationale || ourRationale(answer, ctx.accounts),
+    rationale: [extra.rationale || ourRationale(answer, ctx.accounts), addedSale ? SALE_ADDED : ""].filter(Boolean).join(" "),
     sources: extra.sources || [],
     search_suggestion_html: extra.search_suggestion_html || null,
     matched_label: extra.matched_label || null,
@@ -130,6 +137,8 @@ function shape({ source, answer, ctx, model = null, entry = null, extra = {} }) 
     cost: extra.cost || { native: 0, currency: null, search: 0, note: "no model call" },
   };
 }
+
+const SALE_ADDED = "The line is billable, so a Sale rule is added: debit the client, credit the revenue (or 4731 for a débours).";
 
 function local(ctx, q, similar, reason) {
   const { answer, basis } = rules.localSuggestion({ category: q.category, direction: q.direction, similar });
@@ -141,6 +150,7 @@ function local(ctx, q, similar, reason) {
     source: "local",
     answer,
     ctx,
+    billable: q.is_billable === true,
     extra: {
       rationale: `${why} ${ourRationale(answer, ctx.accounts)}`,
       sources: basis.kind === "ohada_kb" ? [{ title: basis.ref, uri: null }] : [],
@@ -219,6 +229,9 @@ async function suggest(client, q, { userId = null, excludeId = null, allowCall =
     category: q.category,
     direction: q.direction || null,
   };
+  // Not part of the question (the cache key and the prompt never see it): it
+  // only decides whether the answer gets a Sale rule on the way out.
+  const billable = q.is_billable === true;
   const key = rules.cacheKey(query);
   const keyAny = rules.cacheKey({ ...query, direction: null });
   const normalised = rules.normaliseLabel(rules.questionLabel(query));
@@ -232,13 +245,14 @@ async function suggest(client, q, { userId = null, excludeId = null, allowCall =
       const hit = await cache.exact({ key, keyAny, direction: query.direction, model });
       if (hit) {
         await cache.touch(hit.cache_entry_id);
-        return shape({ source: "cache", answer: hit.answer, ctx, entry: hit, extra: { cost: { native: 0, currency: null, search: 0, note: "shared answer — no cost" } } });
+        return shape({ billable, source: "cache", answer: hit.answer, ctx, entry: hit, extra: { cost: { native: 0, currency: null, search: 0, note: "shared answer — no cost" } } });
       }
       const vector = await embeddings.embedOne(client, normalised);
       const nearHit = await cache.near({ vector, category: query.category, direction: query.direction, model, threshold: NEAR_THRESHOLD });
       if (nearHit) {
         await cache.touch(nearHit.cache_entry_id);
         return shape({
+          billable,
           source: "near_cache", answer: nearHit.answer, ctx, entry: nearHit,
           extra: {
             matched_label: nearHit.normalised_label,
@@ -257,16 +271,16 @@ async function suggest(client, q, { userId = null, excludeId = null, allowCall =
 
   // 3. The grounded call — gated, keyed, single-flight.
   if (!allowCall || (callBudget && callBudget.left <= 0)) {
-    return local(ctx, query, await similarOnce(), "the fresh-search allowance for this run is used up");
+    return local(ctx, { ...query, is_billable: billable }, await similarOnce(), "the fresh-search allowance for this run is used up");
   }
   const gate = await governance.canUseFeature(client, { userId, featureKey: FEATURE_KEY });
-  if (!gate.allowed) return local(ctx, query, await similarOnce(), gate.reason);
+  if (!gate.allowed) return local(ctx, { ...query, is_billable: billable }, await similarOnce(), gate.reason);
   const vendor = await resolveVendor(null, "gemini").catch(() => null);
-  if (!vendor || !vendor.api_key || !model) return local(ctx, query, await similarOnce(), "no Gemini key is configured on the platform");
+  if (!vendor || !vendor.api_key || !model) return local(ctx, { ...query, is_billable: billable }, await similarOnce(), "no Gemini key is configured on the platform");
 
   if (inflight.has(key)) {
     const peer = await inflight.get(key).catch(() => null);
-    if (peer && peer.answer) return shape({ source: "cache", answer: peer.answer, ctx, entry: peer.entry, extra: { cost: { native: 0, currency: null, search: 0, note: "shared answer — no cost" } } });
+    if (peer && peer.answer) return shape({ billable, source: "cache", answer: peer.answer, ctx, entry: peer.entry, extra: { cost: { native: 0, currency: null, search: 0, note: "shared answer — no cost" } } });
   }
 
   const run = (async () => {
@@ -325,9 +339,10 @@ async function suggest(client, q, { userId = null, excludeId = null, allowCall =
   try {
     const out = await run;
     if (out.fromPeer) {
-      return shape({ source: "cache", answer: out.answer, ctx, entry: out.entry, extra: { cost: { native: 0, currency: null, search: 0, note: "shared answer — no cost" } } });
+      return shape({ billable, source: "cache", answer: out.answer, ctx, entry: out.entry, extra: { cost: { native: 0, currency: null, search: 0, note: "shared answer — no cost" } } });
     }
     return shape({
+      billable,
       source: "search",
       answer: out.answer,
       ctx,
@@ -348,7 +363,7 @@ async function suggest(client, q, { userId = null, excludeId = null, allowCall =
         : err.code === "BLOCKED" ? "the web search refused the question"
           : "Google could not be reached";
     logger.warn({ err: err.message, code: err.code }, "dictionary posting: falling back to the local suggestion");
-    return local(ctx, query, await similarOnce(), reason);
+    return local(ctx, { ...query, is_billable: billable }, await similarOnce(), reason);
   } finally {
     inflight.delete(key);
   }

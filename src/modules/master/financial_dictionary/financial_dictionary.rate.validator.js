@@ -22,8 +22,13 @@ const schemas = {
   aiRateApplyAll: expenseRate.applyAll.extend({ dictionary_item_id: uuid }),
 };
 
+// Withdrawing a rate names it in the path, beside the line (D1).
+schemas.rateWithdraw = expenseRate.withdrawParams;
+schemas.aiRateWithdraw = expenseRate.aiWithdraw;
+
 module.exports = {
   rateSupersede: validate.body(schemas.rateSupersede),
   rateApplyAll: validate.body(schemas.rateApplyAll),
+  rateWithdraw: validate.params(schemas.rateWithdraw),
   schemas,
 };

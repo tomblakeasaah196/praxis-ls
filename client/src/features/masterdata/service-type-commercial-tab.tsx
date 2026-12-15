@@ -49,7 +49,7 @@
  */
 import { useCanOpenRoute } from "@/lib/route-access";
 import * as React from "react";
-import { tr } from "@/lib/i18n";
+import { tr, tv } from "@/lib/i18n";
 import { useNavigate } from "react-router-dom";
 import { Pill } from "@/components/ui/pill";
 import { InfoHint } from "@/components/ui/info-hint";
@@ -61,7 +61,8 @@ import { MiniTable, Th, Td } from "./mini-table";
 import { ResponsiveList, RecordCard } from "@/components/ui/responsive-list";
 import { useListPaged, useResource } from "@/lib/use-resource";
 import { useUrlTab } from "@/lib/use-url-tab";
-import { money, num, dateFmt } from "@/lib/format";
+import { money, num, dateFmt, enumLabel } from "@/lib/format";
+import { useBaseCurrency } from "@/lib/use-base-currency";
 import * as api from "@/lib/operations-api";
 
 /* ── Sub-tabs ─────────────────────────────────────────────────────────────── */
@@ -113,11 +114,15 @@ function FileCell({ ref_ }: { ref_?: string | null }) {
   );
 }
 
-/** A document number that opens its own record, falling back to a short id for
- *  a draft that has not been allocated one yet. */
-function DocCell({ href, number, id }: { href: string; number?: string | null; id: string }) {
-  return <DeepLink href={href}>{number || id.slice(0, 8)}</DeepLink>;
+/** A document number that opens its own record. A draft has not been given a
+ *  number yet, and says so: it used to show the first eight characters of its
+ *  database id (ST-13). */
+function DocCell({ href, number }: { href: string; number?: string | null; id: string }) {
+  return <DeepLink href={href}>{number || tr("Draft, no number yet")}</DeepLink>;
 }
+
+/** A document's status in words, not `ISSUED_LOCKED` (ST-13). */
+const docStatus = (v?: string | null) => (v ? tr(enumLabel(v)) : "—");
 
 const pct = (v: unknown) =>
   v === null || v === undefined || v === "" || !Number.isFinite(Number(v))
@@ -307,7 +312,7 @@ const SPECS: Record<api.CommercialBlock, BlockSpec<unknown>> = {
         </Td>
         <Td><FileCell ref_={r.dossier_ref} /></Td>
         <Td>{r.client_name || "—"}</Td>
-        <Td><Pill>{r.status}</Pill></Td>
+        <Td><Pill>{docStatus(r.status)}</Pill></Td>
         <Td>{dateFmt(r.valid_until)}</Td>
         <Td r>{pct(r.margin_percent)}</Td>
         <Td r>{money(r.total_ttc, r.currency)}</Td>
@@ -315,9 +320,9 @@ const SPECS: Record<api.CommercialBlock, BlockSpec<unknown>> = {
     ),
     card: (r) => (
       <RecordCard
-        title={r.doc_number || r.row_id.slice(0, 8)}
+        title={r.doc_number || tr("Draft, no number yet")}
         subtitle={r.client_name}
-        pills={<Pill>{r.status}</Pill>}
+        pills={<Pill>{docStatus(r.status)}</Pill>}
         meta={[
           [tr("File"), r.dossier_ref],
           [tr("Valid until"), dateFmt(r.valid_until)],
@@ -353,16 +358,16 @@ const SPECS: Record<api.CommercialBlock, BlockSpec<unknown>> = {
         </Td>
         <Td><FileCell ref_={r.dossier_ref} /></Td>
         <Td>{r.client_name || "—"}</Td>
-        <Td><Pill>{r.status}</Pill></Td>
+        <Td><Pill>{docStatus(r.status)}</Pill></Td>
         <Td>{dateFmt(r.payment_due_on)}</Td>
         <Td r>{money(r.total_ttc, r.currency)}</Td>
       </>
     ),
     card: (r) => (
       <RecordCard
-        title={r.doc_number || r.row_id.slice(0, 8)}
+        title={r.doc_number || tr("Draft, no number yet")}
         subtitle={r.client_name}
-        pills={<Pill>{r.status}</Pill>}
+        pills={<Pill>{docStatus(r.status)}</Pill>}
         meta={[
           [tr("File"), r.dossier_ref],
           [tr("Due"), dateFmt(r.payment_due_on)],
@@ -496,7 +501,7 @@ const SPECS: Record<api.CommercialBlock, BlockSpec<unknown>> = {
     ),
     card: (r) => (
       <RecordCard
-        title={r.dossier_ref || r.quotation_number || r.row_id.slice(0, 8)}
+        title={r.dossier_ref || r.quotation_number || tr("Draft, no number yet")}
         pills={
           r.flag ? (
             <Pill tone={r.flag === "RED" ? "bad" : r.flag === "YELLOW" ? "warn" : "ok"}>
@@ -542,7 +547,7 @@ const SPECS: Record<api.CommercialBlock, BlockSpec<unknown>> = {
         </Td>
         <Td><FileCell ref_={r.dossier_ref} /></Td>
         <Td>{r.client_name || "—"}</Td>
-        <Td><Pill>{r.status}</Pill></Td>
+        <Td><Pill>{docStatus(r.status)}</Pill></Td>
         <Td>{dateFmt(r.payment_due_on)}</Td>
         <Td r>{money(r.total_ttc, r.currency)}</Td>
         <Td r>{money(r.outstanding, r.currency)}</Td>
@@ -550,9 +555,9 @@ const SPECS: Record<api.CommercialBlock, BlockSpec<unknown>> = {
     ),
     card: (r) => (
       <RecordCard
-        title={r.doc_number || r.row_id.slice(0, 8)}
+        title={r.doc_number || tr("Draft, no number yet")}
         subtitle={r.client_name}
-        pills={<Pill>{r.status}</Pill>}
+        pills={<Pill>{docStatus(r.status)}</Pill>}
         meta={[
           [tr("File"), r.dossier_ref],
           [tr("Due"), dateFmt(r.payment_due_on)],
@@ -590,16 +595,16 @@ const SPECS: Record<api.CommercialBlock, BlockSpec<unknown>> = {
         </Td>
         <Td><FileCell ref_={r.dossier_ref} /></Td>
         <Td>{r.client_name || "—"}</Td>
-        <Td><Pill>{r.status}</Pill></Td>
+        <Td><Pill>{docStatus(r.status)}</Pill></Td>
         <Td>{dateFmt(r.created_at)}</Td>
         <Td r>{money(r.total_ttc, r.currency)}</Td>
       </>
     ),
     card: (r) => (
       <RecordCard
-        title={r.doc_number || r.row_id.slice(0, 8)}
+        title={r.doc_number || tr("Draft, no number yet")}
         subtitle={r.client_name}
-        pills={<Pill>{r.status}</Pill>}
+        pills={<Pill>{docStatus(r.status)}</Pill>}
         meta={[
           [tr("File"), r.dossier_ref],
           [tr("Created"), dateFmt(r.created_at)],
@@ -641,7 +646,7 @@ const SPECS: Record<api.CommercialBlock, BlockSpec<unknown>> = {
     ),
     card: (r) => (
       <RecordCard
-        title={r.invoice_number || r.invoice_id.slice(0, 8)}
+        title={r.invoice_number || tr("Draft, no number yet")}
         subtitle={r.client_name}
         meta={[
           [tr("File"), r.dossier_ref],
@@ -680,16 +685,16 @@ const SPECS: Record<api.CommercialBlock, BlockSpec<unknown>> = {
         </Td>
         <Td><FileCell ref_={r.dossier_ref} /></Td>
         <Td>{r.client_name || "—"}</Td>
-        <Td><Pill>{r.status}</Pill></Td>
+        <Td><Pill>{docStatus(r.status)}</Pill></Td>
         <Td r>{money(r.planned_total, r.currency)}</Td>
         <Td r>{money(r.planned_disbursement, r.currency)}</Td>
       </>
     ),
     card: (r) => (
       <RecordCard
-        title={r.doc_number || r.row_id.slice(0, 8)}
+        title={r.doc_number || tr("Draft, no number yet")}
         subtitle={r.client_name}
-        pills={<Pill>{r.status}</Pill>}
+        pills={<Pill>{docStatus(r.status)}</Pill>}
         meta={[
           [tr("File"), r.dossier_ref],
           [tr("Planned"), money(r.planned_total, r.currency)],
@@ -725,7 +730,7 @@ const SPECS: Record<api.CommercialBlock, BlockSpec<unknown>> = {
           <DocCell href={`/costing/cash-requests/${encodeURIComponent(r.row_id)}`} number={r.doc_number} id={r.row_id} />
         </Td>
         <Td><FileCell ref_={r.dossier_ref} /></Td>
-        <Td><Pill>{r.status}</Pill></Td>
+        <Td><Pill>{docStatus(r.status)}</Pill></Td>
         <Td r>{money(r.amount, r.currency)}</Td>
         <Td r>{money(r.disbursed, r.currency)}</Td>
         <Td r>{money(r.justified, r.currency)}</Td>
@@ -733,9 +738,9 @@ const SPECS: Record<api.CommercialBlock, BlockSpec<unknown>> = {
     ),
     card: (r) => (
       <RecordCard
-        title={r.doc_number || r.row_id.slice(0, 8)}
+        title={r.doc_number || tr("Draft, no number yet")}
         subtitle={r.dossier_ref}
-        pills={<Pill>{r.status}</Pill>}
+        pills={<Pill>{docStatus(r.status)}</Pill>}
         meta={[
           [tr("Requested"), money(r.amount, r.currency)],
           [tr("Disbursed"), money(r.disbursed, r.currency)],
@@ -772,7 +777,7 @@ const SPECS: Record<api.CommercialBlock, BlockSpec<unknown>> = {
         </Td>
         <Td><FileCell ref_={r.dossier_ref} /></Td>
         <Td>{r.supplier_name || "—"}</Td>
-        <Td><Pill>{r.status}</Pill></Td>
+        <Td><Pill>{docStatus(r.status)}</Pill></Td>
         <Td>{dateFmt(r.due_on)}</Td>
         <Td r>{money(r.wht_total, r.currency)}</Td>
         <Td r>{money(r.amount_ttc, r.currency)}</Td>
@@ -780,9 +785,9 @@ const SPECS: Record<api.CommercialBlock, BlockSpec<unknown>> = {
     ),
     card: (r) => (
       <RecordCard
-        title={r.doc_number || r.supplier_ref || r.row_id.slice(0, 8)}
+        title={r.doc_number || r.supplier_ref || tr("Draft, no number yet")}
         subtitle={r.supplier_name}
-        pills={<Pill>{r.status}</Pill>}
+        pills={<Pill>{docStatus(r.status)}</Pill>}
         meta={[
           [tr("File"), r.dossier_ref],
           [tr("Due"), dateFmt(r.due_on)],
@@ -808,7 +813,11 @@ const SPECS: Record<api.CommercialBlock, BlockSpec<unknown>> = {
  */
 function Strip({ c }: { c: api.ServiceTypeCommercial }) {
   const k = c.kpis;
-  const tile = (t: api.CommercialTile) => (t.allowed ? money(t.xaf ?? 0) : tr("Restricted"));
+  // The tiles are in the company's base currency (X-06): the server picks that
+  // row and names it. The hook is the fallback for an older response.
+  const fallback = useBaseCurrency();
+  const base = c.base_currency || fallback;
+  const tile = (t: api.CommercialTile) => (t.allowed ? money(t.xaf ?? 0, base) : tr("Restricted"));
 
   // Every currency named anywhere in the strip, so the breakdown has one row
   // per currency rather than one table per tile.
@@ -827,8 +836,9 @@ function Strip({ c }: { c: api.ServiceTypeCommercial }) {
         <InfoHint label={tr("About these figures")}>
           <div className="space-y-2">
             <p>
-              {tr(
-                "Each tile reads XAF only. Figures are never converted: the rate belongs to the costing that chose it.",
+              {tv(
+                "Each tile reads {{currency}} only. Figures are never converted: the rate belongs to the costing that chose it.",
+                { currency: base },
               )}
             </p>
             {currencies.length > 0 && (
@@ -858,7 +868,7 @@ function Strip({ c }: { c: api.ServiceTypeCommercial }) {
       </div>
 
       <KpiRow stack>
-        <KpiTile label={tr("Quoted (XAF)")} value={tile(k.quoted)} />
+        <KpiTile label={tv("Quoted ({{currency}})", { currency: base })} value={tile(k.quoted)} />
         <KpiTile
           label={tr("Win Rate")}
           value={
@@ -872,9 +882,9 @@ function Strip({ c }: { c: api.ServiceTypeCommercial }) {
             k.win_rate.percent !== null && k.win_rate.percent >= 50 ? "ok" : "accent"
           }
         />
-        <KpiTile label={tr("Planned Cost (XAF)")} value={tile(k.planned)} />
-        <KpiTile label={tr("Actual Cost (XAF)")} value={tile(k.actual)} />
-        <KpiTile label={tr("Billed Net (XAF)")} value={tile(k.billed_net)} />
+        <KpiTile label={tv("Planned Cost ({{currency}})", { currency: base })} value={tile(k.planned)} />
+        <KpiTile label={tv("Actual Cost ({{currency}})", { currency: base })} value={tile(k.actual)} />
+        <KpiTile label={tv("Billed Net ({{currency}})", { currency: base })} value={tile(k.billed_net)} />
         <KpiTile
           label={tr("Realised Margin")}
           value={

@@ -1346,6 +1346,45 @@ export type VatReviewRate = {
 export const listVatReview = () =>
   tenant<{ count: number; rates: VatReviewRate[] }>("/expense-rates/vat-review");
 
+/* Expense rates: the bulk Excel import (services audit D7). Template, then a
+ * staging read that writes nothing, then a partial commit through the same
+ * supersede as the grid. Gated on MOD-10 create. */
+export type RateImportRow = {
+  row?: number;
+  raw: Record<string, unknown>;
+  data?: Record<string, unknown>;
+  reasons?: string[];
+};
+export type RateImportValidateResult = {
+  sheet: string;
+  parsed: number;
+  valid: RateImportRow[];
+  rejected: RateImportRow[];
+  summary: { total: number; valid: number; rejected: number };
+};
+export type RateImportCommitResult = {
+  created: { row?: number; expense_rate_id: string; dictionary_item_id: string; rate: number | string }[];
+  rejected: RateImportRow[];
+  summary: { attempted: number; created: number; rejected: number };
+};
+export const downloadRateImportTemplate = () =>
+  tenantDownload("/expense-rates/import/template", "expense-rates-template.xlsx");
+export const validateRateImport = (
+  file: string,
+  filename?: string,
+  onProgress?: (percent: number) => void,
+) => {
+  const body = { file, filename };
+  return onProgress
+    ? tenantWithProgress<RateImportValidateResult>("/expense-rates/import/validate", body, onProgress)
+    : tenant<RateImportValidateResult>("/expense-rates/import/validate", { method: "POST", body });
+};
+export const commitRateImport = (rows: RateImportRow[]) =>
+  tenant<RateImportCommitResult>("/expense-rates/import/commit", {
+    method: "POST",
+    body: { rows: rows.map(({ row, raw }) => ({ row, raw })) },
+  });
+
 /* ── Financial dictionary(/financial-dictionary) ────────────────── */
 export type PostingContext = "sale" | "purchase" | "disbursement";
 export type PostingRule = {
@@ -1359,6 +1398,9 @@ export type PostingRule = {
   credit_label?: string | null;
   debit_class?: number | null;
   credit_class?: number | null;
+  /** The rule's tax code by name, on the 360 read (FD-15). */
+  tax_code?: string | null;
+  tax_rate_percent?: number | string | null;
 };
 export type Direction = "REVENUE" | "EXPENSE" | "DISBURSEMENT" | "ASSET";
 export type ApplicabilityMode =
@@ -1736,6 +1778,8 @@ export type SpendDocument = {
   dossier_ref?: string | null;
   amount: number | string;
   currency?: string | null;
+  /** The amount in the company's base currency; null when no rate converts it (D5). */
+  amount_base?: number | null;
   doc_date?: string | null;
   label?: string | null;
 };
@@ -1753,6 +1797,12 @@ export type DictSpend = {
   months: SpendMonth[];
   totals: SpendTotals;
   documents: SpendDocument[];
+  /** Every amount is in this currency, the company's base (D5). */
+  currency?: string;
+  /** Lenses this reader does not hold the modules for (D5). */
+  hidden?: SpendLens[];
+  /** Documents left out of the sums for want of a rate. */
+  unconverted?: { count: number; currencies: string[] };
 };
 export const dictSpend = (
   id: string,
@@ -1815,6 +1865,8 @@ export type RateSeries = {
   currency: string;
   points: RatePoint[];
   current: RatePoint | null;
+  /** The next rate set to start, when one is (services audit ER-05). */
+  upcoming?: RatePoint | null;
   trend: RateTrend;
 };
 export type DictRateEvolution = {
@@ -1851,6 +1903,14 @@ export const applyDictRateToProviders = (id: string, body: RateApplyAllInput) =>
   tenant<{ applied: number; evolution: DictRateEvolution }>(
     `/financial-dictionary/${id}/rates/apply-all`,
     { method: "POST", body },
+  );
+
+/** Withdraw a rate that has not started (services audit D1): the server
+ *  deletes it and re-opens the rate it closed. Refused for a rate in force. */
+export const withdrawDictRate = (id: string, rateId: string) =>
+  tenant<DictRateEvolution>(
+    `/financial-dictionary/${id}/rates/${rateId}`,
+    { method: "DELETE" },
   );
 
 /* ── Bulk Excel import ─────────────────────────────────────────────────────
@@ -1895,7 +1955,17 @@ export type ImportValidateResult = {
   parsed: number;
   valid: ImportStagingRow[];
   rejected: ImportRejectedRow[];
-  summary: { total: number; valid: number; rejected: number; ai_suggested?: number };
+  summary: {
+    total: number;
+    valid: number;
+    rejected: number;
+    ai_suggested?: number;
+    /** Rows past the cap, not read (FD-12). */
+    truncated?: number;
+    max_rows?: number;
+    /** The template's sample row, left in and skipped. */
+    sample_skipped?: number;
+  };
 };
 export type ImportCommitResult = {
   created: {
@@ -1905,7 +1975,9 @@ export type ImportCommitResult = {
     label_fr?: string;
   }[];
   rejected: ImportRejectedRow[];
-  summary: { attempted: number; created: number; rejected: number };
+  /** `prices_dropped`: rows imported without their price, for a reader
+   *  without Expense Rates (FD-07). */
+  summary: { attempted: number; created: number; rejected: number; prices_dropped?: number };
 };
 export const downloadDictImportTemplate = () =>
   tenantDownload(
