@@ -274,6 +274,16 @@ async function replaceTiers(c, id, tiers) {
 
 /* ── list with the new facets ──────────────────────────────────────────────── */
 async function listItems(c, q = {}) {
+  return (await listItemsPaged(c, q)).rows;
+}
+
+/**
+ * One page of the dictionary and the true number of matches (audit X-01). The
+ * rails on Financial Dictionary and Expense Rates read 50 lines by code and no
+ * more, and a new company starts with 215: every Expense and Revenue line could
+ * be reached only by typing. `total` is what lets a rail page.
+ */
+async function listItemsPaged(c, q = {}) {
   const { limit, offset } = page(q);
   const params = [limit, offset];
   const wh = [];
@@ -298,12 +308,13 @@ async function listItems(c, q = {}) {
   }
   const where = wh.length ? "WHERE " + wh.join(" AND ") : "";
   const { rows } = await c.query(
-    `SELECT di.*, ${STANDARD_RATE_COLUMNS}, ${CLIENT_HEADING_COLUMNS}
+    `SELECT di.*, ${STANDARD_RATE_COLUMNS}, ${CLIENT_HEADING_COLUMNS}, COUNT(*) OVER () AS full_count
        FROM dictionary_item di ${join} ${standardRateJoin("di")} ${clientHeadingJoin("di")}
        ${where} ORDER BY di.code LIMIT $1 OFFSET $2`,
     params,
   );
-  return rows;
+  const total = rows.length ? Number(rows[0].full_count) : 0;
+  return { rows: rows.map(({ full_count: _n, ...r }) => r), total };
 }
 
 /* ── usage across the system (counts now; money rollups are PR2) ────────────── */
@@ -664,7 +675,7 @@ const getRef = (c, id) => getById(c, "dictionary_ref", "ref_id", id);
 module.exports = {
   createItem, createRule, updateItem, getItem, getItemRow, nextCode,
   listRules, deleteRules, listTiers, replaceTiers,
-  listItems, searchItems, usageCounts, usageRows,
+  listItems, listItemsPaged, searchItems, usageCounts, usageRows,
   siblingsOfGroups, itemsWithGroup, unpairedLines, setSiblingGroup, dissolveSingleton,
   spendEstimated, spendCommitted, spendActual, spendDocuments, spendDocumentsPage,
   rateHistory, openRate, insertRate, expireRate,

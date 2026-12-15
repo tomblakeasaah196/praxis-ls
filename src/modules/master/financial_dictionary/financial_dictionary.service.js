@@ -30,6 +30,7 @@ const ITEM_COLS = [
 ];
 
 const listItems = (c, q) => repo.listItems(c, q);
+const listItemsPaged = (c, q) => repo.listItemsPaged(c, q);
 
 /** A sibling as a picker receives it: the hit shape plus its mode. */
 const asSibling = (r) => ({ ...r, mode: dictionarySibling.modeOf(r.direction) });
@@ -988,7 +989,7 @@ async function updateRef(c, { id, patch, actor }) {
 }
 
 module.exports = {
-  listItems, searchItems, siblingsFor, unpairedLines, linkSibling, suggestPosting,
+  listItems, listItemsPaged, searchItems, siblingsFor, unpairedLines, linkSibling, suggestPosting,
   latestReview, startReview, runReview, postingDifferences,
   get, dossier, listUsage, create, update,
   spend, spendDocumentsPage, rateEvolution, supersedeRate, applyRateToProviders,

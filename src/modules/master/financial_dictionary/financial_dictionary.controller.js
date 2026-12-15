@@ -3,7 +3,7 @@ const service = require("./financial_dictionary.service");
 const { asyncHandler, AppError } = require("../../../utils/errors");
 const { readPermissions } = require("../../../middleware/rbac");
 const { exportFilename } = require("../../../services/spreadsheet");
-const { sendPaged } = require("../../../shared/http/paged");
+const { sendPaged, sendListOrPage } = require("../../../shared/http/paged");
 const { enqueue } = require("../../../jobs/queue-producer");
 const actor = (req) => req.user || { user_id: null };
 const XLSX_MIME = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
@@ -93,7 +93,12 @@ async function usageInvoiceTypes(req) {
 }
 
 module.exports = {
-  list: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.listItems(c, req.query)) })),
+  // X-01: a rail that pages sends `limit` and reads X-Total-Count; a picker that
+  // sends none gets the bare rows it always did.
+  list: asyncHandler(async (req, res) => sendListOrPage(req, res, {
+    whole: () => req.tenantDb((c) => service.listItems(c, req.query)),
+    page: () => req.tenantDb((c) => service.listItemsPaged(c, req.query)),
+  })),
   // The shared finder (DictionaryFinder). Returns [] for a blank term rather
   // than the whole catalogue: a picker that dumps 176 rows before you type is
   // not a finder, and the caller already has `list` if it wants to browse.
