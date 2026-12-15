@@ -247,7 +247,7 @@ describe("the header and panels of a client's 360", () => {
     mount("Overview", { grants: VIEW_ONLY });
     expect(await screen.findByRole("heading", { name: "Kribi Freight SARL" })).toBeInTheDocument();
     // The panels still SAY what is going on...
-    expect(screen.getByText("Possible duplicates")).toBeInTheDocument();
+    expect(screen.getByText("Possible Duplicates")).toBeInTheDocument();
     expect(screen.getByText("Changes Waiting for Approval")).toBeInTheDocument();
     // ...and offer nothing to do about it.
     gone(/^Edit$/, /^Client Actions$/, /^Merge/, /^Approve$/, /^Reject$/);

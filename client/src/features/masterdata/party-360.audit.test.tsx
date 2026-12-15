@@ -11,8 +11,9 @@
  *   P-11  the scorecard prints only measured sub-scores; the saved terms
  *         (rating, payment methods, withholding, non-resident) are shown.
  *   P-13  a register capped at 25 rows says so.
+ *   P-12  chrome is Title Case; X-05 it is translated in the French build.
  */
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { screen, within, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
@@ -24,6 +25,7 @@ import {
 } from "@/test/screen-harness";
 import { ShellContext } from "@/app/layout/shell-context";
 import { EMPTY_SHELL_PREFS } from "@/lib/preferences";
+import { setLang } from "@/lib/i18n";
 
 const calls = vi.hoisted(() => ({
   writes: [] as { method: string; path: string; body?: unknown }[],
@@ -464,5 +466,32 @@ describe("P-11 scorecard and saved terms", () => {
     expect(within(card).getByText("4 / 5")).toBeInTheDocument();
     expect(within(card).getByText("5.5%")).toBeInTheDocument();
     expect(within(card).getByText("Yes")).toBeInTheDocument();
+  });
+});
+
+describe("P-12 and X-05: Title Case chrome, translated", () => {
+  afterEach(() => setLang("en"));
+
+  const WITH_QUOTES = { "MOD-03": ["view"], "MOD-20": ["view"] };
+
+  it("reads Title Case in English: KPI tiles and the Quote Requests tab", async () => {
+    mount("Overview", WITH_QUOTES);
+    expect(await screen.findByText("Credit Available")).toBeInTheDocument();
+    expect(screen.getByText("YTD Revenue")).toBeInTheDocument();
+    expect(screen.getAllByText("Quote Requests").length).toBeGreaterThan(0);
+    expect(screen.queryByText("Quote requests")).toBeNull();
+  });
+
+  it("reads French in the French build: KPI tiles and tabs", async () => {
+    setLang("fr");
+    mount("Overview", WITH_QUOTES);
+    expect(await screen.findByText("Crédit disponible")).toBeInTheDocument();
+    expect(
+      screen.getByText("Chiffre d'affaires de l'année"),
+    ).toBeInTheDocument();
+    expect(screen.getAllByText("Demandes de devis").length).toBeGreaterThan(
+      0,
+    );
+    expect(screen.queryByText("Credit Available")).toBeNull();
   });
 });
