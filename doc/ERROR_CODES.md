@@ -25,7 +25,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NOT_A_MEMBER` | `PERMISSION_DENIED` | 7× |
 | `NOT_YOURS` | `PERMISSION_DENIED` | 3× |
 
-## All codes (855)
+## All codes (856)
 
 | Code | Status | Raised | Alias of |
 |---|---|---|---|
@@ -107,7 +107,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `BAD_CREDENTIALS` | 401 | 1× | — |
 | `BAD_DATE` | 422 | 1× | — |
 | `BAD_DECISION` | 422 | 3× | — |
-| `BAD_DOC_TYPE` | 422 | 6× | — |
+| `BAD_DOC_TYPE` | 422 | 7× | — |
 | `BAD_FEE_ACCOUNT` | 422 | 1× | — |
 | `BAD_FILE` | 400, 422 | 26× | — |
 | `BAD_FILE_TYPE` | 422 | 15× | — |
@@ -250,7 +250,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `EMPLOYEE_INACTIVE` | 422 | 1× | — |
 | `EMPLOYEE_NOT_FOUND` | 404, 422 | 3× | `NOT_FOUND` |
 | `EMPLOYEE_REQUIRED` | 422 | 1× | — |
-| `EMPLOYEE_TERMINATED` | 409 | 1× | — |
+| `EMPLOYEE_TERMINATED` | 409 | 2× | — |
 | `EMPTY_ARTICLE` | 422 | 1× | — |
 | `EMPTY_AUDIO` | 422 | 4× | — |
 | `EMPTY_DRAFT` | 422 | 2× | — |
@@ -464,7 +464,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NOT_EDITABLE` | 400 | 1× | — |
 | `NOT_ELIGIBLE` | 403 | 4× | — |
 | `NOT_ENABLED` | 400 | 4× | — |
-| `NOT_FOUND` | 404, 422 | 884× | — |
+| `NOT_FOUND` | 404, 422 | 888× | — |
 | `NOT_GROUP_OWNER` | 403 | 1× | — |
 | `NOT_IN_TRASH` | 409 | 1× | — |
 | `NOT_LEAF` | 422 | 1× | — |
@@ -515,6 +515,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NO_EFFECTIVE_CODE` | 422 | 1× | — |
 | `NO_EFFECTIVE_TAX` | 422 | 1× | — |
 | `NO_EMPLOYEE` | 400, 422 | 12× | — |
+| `NO_EMPLOYEE_RECORD` | 404 | 1× | — |
 | `NO_ENTITY` | 422 | 1× | — |
 | `NO_ENTITY_REF` | 422 | 8× | — |
 | `NO_EXPENSE_ACCOUNT` | 422, 500 | 5× | — |
@@ -865,7 +866,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `USER_NOT_ACTIVE` | 422 | 1× | — |
 | `VACANCY_CLOSED` | — | 1× | — |
 | `VACANCY_HAS_APPLICANTS` | — | 1× | — |
-| `VALIDATION_ERROR` | 400, 422 | 365× | — |
+| `VALIDATION_ERROR` | 400, 422 | 369× | — |
 | `VALIDATOR_NOT_LINE_MANAGER` | — | 1× | — |
 | `VARIANCE_UNEXPLAINED` | 422 | 1× | — |
 | `VAULT_DOC_FOREIGN` | 422 | 1× | — |

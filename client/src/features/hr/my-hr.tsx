@@ -67,6 +67,8 @@ import { PagedView, SubTabs } from "./my-hr-paged";
 import { LeaveEvidenceField } from "./leave-evidence";
 import { useLeaveEvidence } from "./use-leave-evidence";
 import { PAGE_SIZE, useRefreshPaths, useView } from "./my-hr-paged-state";
+import { MyDocumentsTab } from "./my-documents";
+import { waitingOnMe } from "./my-documents-model";
 
 /* ── what the /mine endpoints return ──────────────────────────────────────── */
 
@@ -130,6 +132,7 @@ export const MY_HR_TABS = [
   "pay",
   "reviews",
   "contracts",
+  "documents",
   "discipline",
 ] as const;
 export type MyHrTab = (typeof MY_HR_TABS)[number];
@@ -141,6 +144,7 @@ const TAB_LABEL: Record<MyHrTab, string> = {
   pay: "Pay",
   reviews: "Reviews",
   contracts: "Contracts",
+  documents: "Documents",
   discipline: "Discipline",
 };
 
@@ -295,7 +299,10 @@ function useMyHr() {
    * page, and every button on it answered "No employee record on this account".
    */
   const me = useResource<{ linked?: boolean }>(() => tenant("/employees/mine"), []);
-  return { queries, sanctions, reviews, balances, payslips, advances, requests, contracts, me };
+  // Every paper on the record and every request HR made (My HR › Documents),
+  // read here so the tab's count and the Overview agree with the tab.
+  const papers = useResource(() => hrApi.myPapers(), []);
+  return { queries, sanctions, reviews, balances, payslips, advances, requests, contracts, me, papers };
 }
 type MyHrData = ReturnType<typeof useMyHr>;
 
@@ -533,23 +540,28 @@ function Overview({
   const toAnswer = (d.reviews.data || []).filter((r) => r.action);
   // An advance asked for and never signed goes nowhere: HR cannot see it yet.
   const toSign = d.requests.rows || [];
+  // A paper HR asked for, or sent back: it has to come from the person.
+  const toSend = (d.papers.data?.requests || []).filter(waitingOnMe);
   const balances = d.balances.data || [];
   const annual = balances.find((b) => b.code === "ANNUAL") || balances.find((b) => b.is_paid);
   const latest = (d.payslips.rows || [])[0];
   const owed = (d.advances.rows || []).reduce((t, a) => t + n(a.outstanding), 0);
   const k = attendance.data?.kpis;
-  const waitingLoaded = !d.queries.loading && !d.reviews.loading && !d.requests.loading;
+  const waitingLoaded = !d.queries.loading && !d.reviews.loading && !d.requests.loading && !d.papers.loading;
   /*
    * A read that failed is not "nothing is waiting on you", and a failed read
    * of the advances is not "0 owed" in green. Both used to be drawn exactly so,
    * which is the one answer that must never be a guess.
    */
   const reviewsError = reviewsOff ? null : d.reviews.error;
-  const waitingError = d.queries.error || reviewsError || d.requests.error;
+  // An account with no employee record has no papers: the page says so above.
+  const papersError = d.papers.errorCode === "NO_EMPLOYEE_RECORD" ? null : d.papers.error;
+  const waitingError = d.queries.error || reviewsError || d.requests.error || papersError;
   const retryWaiting = () => {
     if (d.queries.error) d.queries.reload();
     if (reviewsError) d.reviews.reload();
     if (d.requests.error) d.requests.reload();
+    if (papersError) d.papers.reload();
   };
   const figuresError = d.balances.error || d.payslips.error || d.advances.error || attendance.error;
   const retryFigures = () => {
@@ -564,7 +576,7 @@ function Overview({
       <Panel title={tr("Waiting on You")}>
         {waitingError ? (
           <LoadError message={waitingError} onRetry={retryWaiting} />
-        ) : openQueries.length === 0 && toAnswer.length === 0 && toSign.length === 0 ? (
+        ) : openQueries.length === 0 && toAnswer.length === 0 && toSign.length === 0 && toSend.length === 0 ? (
           <p className="text-sm text-muted-foreground">
             {waitingLoaded ? tr("Nothing is waiting on you.") : tr("Loading…")}
           </p>
@@ -611,6 +623,18 @@ function Overview({
                 </div>
                 <Button size="sm" onClick={() => onSign(r)}>
                   {tr("Sign")}
+                </Button>
+              </li>
+            ))}
+            {toSend.map((r) => (
+              <li key={r.request_id} className="flex flex-wrap items-center justify-between gap-3 py-3">
+                <div className="flex min-w-0 flex-wrap items-center gap-2">
+                  <Pill tone={r.status === "REJECTED" ? "bad" : "warn"}>{tr("Document")}</Pill>
+                  <span className="truncate text-sm font-medium text-foreground">{r.name}</span>
+                </div>
+                {/* @access:open opens the person's own Documents tab; sending their own papers takes no grant (employees.papers.self). */}
+                <Button size="sm" variant="outline" onClick={() => onTab("documents")}>
+                  {tr("Send")}
                 </Button>
               </li>
             ))}
@@ -1286,12 +1310,14 @@ export function MyHrPage() {
   const openQueries = (d.queries.data || []).filter((q) => q.status === "OPEN").length;
   const toAnswer = (d.reviews.data || []).filter((r) => r.action).length;
   const toSign = (d.requests.rows || []).length;
+  const toSend = (d.papers.data?.requests || []).filter(waitingOnMe).length;
   // A count on a tab only where it is something to DO, so a number always
   // means "go here".
   const count: Partial<Record<MyHrTab, number>> = {
     pay: toSign || undefined,
     reviews: toAnswer || undefined,
     discipline: openQueries || undefined,
+    documents: toSend || undefined,
   };
 
   return (
@@ -1300,7 +1326,7 @@ export function MyHrPage() {
         eyebrow={<HubCrumb area="My Workspace" to="/workspace" />}
         title={tr("My HR")}
         description={tr(
-          "Your attendance, leave, pay, reviews, contracts and disciplinary record. Only you and HR see this page.",
+          "Your attendance, leave, pay, reviews, contracts, documents and disciplinary record. Only you and HR see this page.",
         )}
       />
       <HubTabs />
@@ -1346,6 +1372,7 @@ export function MyHrPage() {
           <ReviewsTab d={d} />
         ))}
       {tab === "contracts" && <ContractsTab d={d} />}
+      {tab === "documents" && <MyDocumentsTab res={d.papers} canWrite={canWrite} />}
       {tab === "discipline" && <DisciplineTab d={d} onAnswer={setAnswering} />}
 
       {answering && (

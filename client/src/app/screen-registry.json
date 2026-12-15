@@ -4075,6 +4075,14 @@
       "record_types": []
     },
     {
+      "id": "my_hr_documents",
+      "source": "client/src/features/hr/my-hr.tsx",
+      "value": "documents",
+      "title": "My HR: Documents",
+      "title_fr": "Mon RH : documents",
+      "record_types": []
+    },
+    {
       "id": "my_hr_discipline",
       "source": "client/src/features/hr/my-hr.tsx",
       "value": "discipline",

@@ -241,11 +241,19 @@ const papersReview = z.object({
   issued_on: isoDay.optional().nullable(),
   expires_on: isoDay.optional().nullable(),
 }).strict();
+// My HR › Documents: what rides beside the file. Multipart fields are strings,
+// and an empty one means no value. The employee is the session's, never a field.
+const blank = (v) => (v === "" ? undefined : v);
+const papersSend = z.object({
+  request_id: z.preprocess(blank, z.string().guid().optional()),
+  document_type_id: z.preprocess(blank, z.string().guid().optional()),
+  expires_on: z.preprocess(blank, isoDay.optional().nullable()),
+}).strict();
 
 const schemas = {
   create, update, setActive, setStatus, updateMine, aiUpdate, aiSetActive,
   document: documentBody, allowance: allowanceBody, allowancePatch,
-  importUpload, importCommit, papersSettings, papersRequest, papersReview,
+  importUpload, importCommit, papersSettings, papersRequest, papersReview, papersSend,
 };
 const mw = (k) => (req, _res, next) => {
   const p = schemas[k].safeParse(req.body);
@@ -259,6 +267,7 @@ module.exports = {
   document: mw("document"), allowance: mw("allowance"), allowancePatch: mw("allowancePatch"),
   importUpload: mw("importUpload"), importCommit: mw("importCommit"),
   papersSettings: mw("papersSettings"), papersRequest: mw("papersRequest"), papersReview: mw("papersReview"),
+  papersSend: mw("papersSend"),
   schemas, PAPER_SCOPES, EMPLOYMENT_TYPES, CIVILITIES, GENDERS, MARITAL_STATUSES,
   PAYMENT_METHODS, EMPLOYEE_STATUSES, ALLOWANCE_KINDS, PERIODICITIES,
   NAME_CHANGE_STATUSES,

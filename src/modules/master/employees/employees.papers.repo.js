@@ -62,6 +62,27 @@ async function documents(client, employeeId) {
   return rows;
 }
 
+/**
+ * What My HR lists for the person themself: every paper on their record, and
+ * the ones they sent that HR sent back (off the file, but the reason is theirs
+ * to read). Newest first; a staff file is a few dozen rows at most.
+ */
+async function ownDocuments(client, employeeId) {
+  const { rows } = await client.query(
+    `SELECT ${DOC_COLS}, d.rejection_reason, t.name AS document_type_name,
+            (v.storage_path IS NOT NULL AND v.storage_path NOT LIKE 'pending://%') AS has_file, v.original_name
+       FROM employee_document d
+       LEFT JOIN party_document_type t ON t.document_type_id = d.document_type_id
+       LEFT JOIN document_vault v ON v.doc_id = d.vault_id
+      WHERE d.employee_id = $1
+        AND (d.is_active = true OR (d.source = 'EMPLOYEE' AND d.verification_status = 'REJECTED'))
+      ORDER BY d.created_at DESC
+      LIMIT 200`,
+    [employeeId],
+  );
+  return rows;
+}
+
 async function allDocuments(client) {
   const { rows } = await client.query(`SELECT ${DOC_COLS} FROM employee_document d WHERE d.is_active = true`);
   return rows;
@@ -230,7 +251,7 @@ async function stateCounts(client) {
 }
 
 module.exports = {
-  employeeTypes, setTypeRequirement, person, people, documents, allDocuments,
+  employeeTypes, setTypeRequirement, person, people, documents, ownDocuments, allDocuments,
   requests, allOpenRequests, request, requestForDocument, insertRequest, setRequest, bumpReminder,
   setPapersState, insertLink, linkByHash, latestLink, document, setDocument, setVaultReview, stateCounts,
 };

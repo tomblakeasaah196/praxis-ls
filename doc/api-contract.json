@@ -2,10 +2,10 @@
   "generated_by": "scripts/check-api-contract.js",
   "api_version": "v1",
   "modules_mounted": 141,
-  "route_count": 2148,
+  "route_count": 2152,
   "tiers": {
     "public": 99,
-    "self-scoped": 163,
+    "self-scoped": 167,
     "pick-list": 14,
     "gated": 1872
   },
@@ -2658,6 +2658,24 @@
       "tier": "gated"
     },
     "GET /api/tenant/employees/mine": {
+      "auth": true,
+      "rbac": false,
+      "validated": false,
+      "tier": "self-scoped"
+    },
+    "GET /api/tenant/employees/mine/papers": {
+      "auth": true,
+      "rbac": false,
+      "validated": false,
+      "tier": "self-scoped"
+    },
+    "GET /api/tenant/employees/mine/papers/:documentId/download": {
+      "auth": true,
+      "rbac": false,
+      "validated": false,
+      "tier": "self-scoped"
+    },
+    "GET /api/tenant/employees/mine/papers/:documentId/preview": {
       "auth": true,
       "rbac": false,
       "validated": false,
@@ -8969,6 +8987,12 @@
       "rbac": true,
       "validated": false,
       "tier": "gated"
+    },
+    "POST /api/tenant/employees/mine/papers": {
+      "auth": true,
+      "rbac": false,
+      "validated": false,
+      "tier": "self-scoped"
     },
     "POST /api/tenant/entities/": {
       "auth": true,
