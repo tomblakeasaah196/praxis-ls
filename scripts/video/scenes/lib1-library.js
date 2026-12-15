@@ -1,4 +1,5 @@
 "use strict";
+/* global window, performance, requestAnimationFrame */
 /**
  * Praxis LS, Library: La bibliothèque (doc/manual/library.md, Documents and Trash).
  *

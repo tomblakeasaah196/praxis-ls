@@ -211,7 +211,7 @@ describe("Upload Documents says what arrived (found filming the Library video, 1
   // The window closed the moment the server answered, so nobody ever read the list's "Upload complete"
   // and the only sign was a new row somewhere in the list.
   it("names one titled file, counts several, and says a new version is in", async () => {
-    const { arrivedMessage } = await import("./document-upload");
+    const { arrivedMessage } = await import("./document-upload-message");
     expect(arrivedMessage({ newVersion: false, count: 1, title: "Customs Brokerage Agreement 2027" }))
       .toBe("Customs Brokerage Agreement 2027 is in the Library.");
     expect(arrivedMessage({ newVersion: false, count: 3, title: "" })).toBe("3 documents are in the Library.");

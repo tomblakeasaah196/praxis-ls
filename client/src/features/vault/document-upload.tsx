@@ -14,11 +14,12 @@
  * Version takes one file and keeps everything else from the file it replaces.
  */
 import * as React from "react";
-import { tr, trc, tv } from "@/lib/i18n";
+import { tr, trc } from "@/lib/i18n";
 import { cell } from "@/lib/format";
 import { errMsg, useResource } from "@/lib/use-resource";
 import { useCan } from "@/lib/route-access";
 import { useUpload } from "@/lib/use-upload";
+import { arrivedMessage } from "./document-upload-message";
 import * as md from "@/lib/masterdata-api";
 import * as hr from "@/lib/hr-api";
 import {
@@ -92,17 +93,6 @@ const empty: UploadFiling = {
   tags: "",
   replacesId: null,
 };
-
-/**
- * What the toast says once every file is in: the file by its title when one file of the Library alone was
- * titled, otherwise how many. A record's paper is named by its type and number only once it is listed.
- */
-export function arrivedMessage({ newVersion, count, title }: { newVersion: boolean; count: number; title: string }): string {
-  if (newVersion) return tr("The new version is in the Library.");
-  if (count > 1) return tv("{{count}} documents are in the Library.", { count });
-  if (title) return tv("{{name}} is in the Library.", { name: title });
-  return tr("The document is in the Library.");
-}
 
 export function DocumentUploadDialog({
   open,
