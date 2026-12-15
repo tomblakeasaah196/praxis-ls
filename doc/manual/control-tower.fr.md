@@ -29,7 +29,7 @@ TEST ([LIVE et TEST](#gs-live-test)).
 | **Meeting View** (« Vue réunion ») | La tour en plein écran, pour une réunion ([Vue réunion](#ct-meeting-view)) |
 
 Une carte peut vous proposer d'ajouter une clé d'accès, un moyen plus rapide de vous connecter. Appuyez sur
-**Not now** pour la masquer, ou suivez-la ([Se connecter plus vite](#gs-quicker-ways)).
+**Dismiss** pour la masquer, ou suivez-la ([Se connecter plus vite](#gs-quicker-ways)).
 
 Sur un téléphone, le haut de l'écran est le même, et les filtres se replient sur une seule ligne en dessous.
 
@@ -49,7 +49,7 @@ affichent. Ils ne changent pas le nombre en haut de l'écran, qui compte toujour
 | **Transport Mode** | **All Modes**, **Air**, **Sea**, **Land**, **Rail**, ou **No Transport** pour un travail qui ne déplace rien, par exemple l'entreposage ou le dédouanement |
 | **Territory** (« Territoire ») | Un code de pays, par exemple `CM` |
 | **Service Type** | L'un des types de service de votre entreprise, ou **All Service Types** (« Tous les types de service ») |
-| **Date Field** | La date sur laquelle portent **From** (« De ») et **To** (« Vers ») : **Created Date**, **Updated Date**, **Planned Arrival** ou **Planned Delivery** |
+| **Date Field** | La date sur laquelle portent **From** (« De ») et **To** (« À ») : **Created Date**, **Updated Date**, **Planned Arrival** ou **Planned Delivery** |
 | **From** et **To** | La période, le jour en premier, par exemple `01/12/2026` |
 | **Layer** (« Couche ») | **Everything**, **On the Move** (les dossiers qui ont un trajet à tracer) ou **At a Facility** (un travail fait en un seul lieu) |
 | **Location** (« Localisation ») | **Any Location**, **Verified Only**, ou **Needs a Location** pour les dossiers dont le lieu n'est pas encore vérifié |

@@ -122,7 +122,7 @@ Un fichier joint à un message peut aussi être enregistré dans le Vault depuis
 | Sur la carte | Ce qu'elle montre |
 |---|---|
 | On leave until 20/12/2026 | Il est absent, en congé approuvé ou en mission, et la date de son retour. Le type de congé n'est jamais affiché |
-| **Work** (« Travail ») | Son service, son site, son **Manager**, son lieu de travail, **Local Time** (« Heure locale »), **Working Hours** (« Heures ouvrées ») et sa date d'arrivée, **Joined** (« Entrées ») |
+| **Work** (« Travail ») | Son service, son site, son **Manager**, son lieu de travail, **Local Time** (« Heure locale »), **Working Hours** (« Heures ouvrées ») et sa date d'arrivée, **Joined** (« Arrivée ») |
 | **Contact** | Son e-mail professionnel et ses téléphones. Appuyez sur l'un d'eux pour écrire ou appeler |
 | **Shared With You** (« Partagé avec vous ») | Les groupes dont vous faites tous deux partie, et les photos et fichiers que vous vous êtes envoyés. Appuyez sur l'un d'eux pour l'ouvrir |
 
@@ -136,7 +136,7 @@ Appuyez sur **Conversation Options** (« Options de la conversation ») en haut 
 
 | Choix | Qui l'a | Ce qu'il fait |
 |---|---|---|
-| **Pin** (« Épingle ») / **Unpin** (« Désépingler ») | Tout le monde | Garde la conversation en haut de votre liste, pour vous seul |
+| **Pin** (« Épingler ») / **Unpin** (« Désépingler ») | Tout le monde | Garde la conversation en haut de votre liste, pour vous seul |
 | **Mute** (« Muet ») / **Unmute** (« Réactiver le son ») | Tout le monde | Coupe ou rétablit ses notifications, pour vous seul. Les messages arrivent toujours |
 | **Rename Group** (« Renommer le groupe ») | Le créateur du groupe | Donne au groupe un nouveau **Group Name** (« Nom du groupe ») |
 | **Add People** (« Ajouter des personnes ») | Le créateur du groupe | Ajoute des collègues. Ils voient la conversation et ses messages précédents |
@@ -197,7 +197,7 @@ enregistrés quand les deux interlocuteurs l'acceptent, pour qu'un résumé puis
 4. À la fin, l'appel apparaît dans la conversation, par exemple **Outgoing voice call** (« Appel vocal
    sortant ») avec sa durée.
 
-Quand quelqu'un vous appelle, l'appel sonne avec **Answer** (« Réponse »), **Answer Without Recording**
+Quand quelqu'un vous appelle, l'appel sonne avec **Answer** (« Répondre »), **Answer Without Recording**
 (« Répondre sans enregistrer ») et **Decline** (« Refuser »). Si votre navigateur a bloqué le son, appuyez
 sur **Tap to Enable Ring Sound** (« Touchez pour activer la sonnerie »). **Call Settings** (« Paramètres des
 appels »), sur la page Calls, permet à votre appareil de sonner même quand Praxis n'est pas ouvert à l'écran.
@@ -210,7 +210,7 @@ Après un appel enregistré, l'appelant reçoit un résumé à relire : ce qui a
 actions de suivi. Rien n'arrive dans la conversation tant que l'appelant ne l'a pas envoyé.
 
 1. Dans la conversation, appuyez sur **Review & Send** (« Relire et envoyer ») dans **Call Summary: Review &
-   Send** (« Résumé d'appel: relire et envoyer »). Ou ouvrez l'appel dans
+   Send** (« Résumé d'appel : relire et envoyer »). Ou ouvrez l'appel dans
    [Smart Comms · Calls](/comms/calls). ![La fiche d'un appel, avec son résumé à relire](shot:sc-call-record)
 2. Lisez et corrigez le **Summary** (« Résumé »).
 3. Pour l'avoir dans l'autre langue, appuyez sur **English** (« Anglais ») ou **French** (« Français ») à côté
@@ -239,7 +239,7 @@ jour ») en envoie un nouveau.
 | **With** (« Avec ») | Le collègue. Appuyez sur son nom pour ouvrir la fiche de l'appel |
 | **When** (« Quand ») | Le jour et l'heure, par exemple `01 Dec 2026, 09:12` |
 | **Duration** (« Durée ») | La durée de l'appel, par exemple `4:12`. Vide pour un appel resté sans réponse |
-| **Outcome** (« Issue ») | **Ended** (« Terminé »), **Missed** (« Manqué »), **No answer** (« Personne ne répond »), **Declined** (« Refusé »), **Cancelled** (« Annulé »), **Busy** (« Occupé »), **Connection failed** (« Échec de la connexion ») ou **Ended at the time limit** (« Terminé à la limite de durée ») |
+| **Outcome** (« Résultat ») | **Ended** (« Terminé »), **Missed** (« Manqué »), **No answer** (« Personne ne répond »), **Declined** (« Refusé »), **Cancelled** (« Annulé »), **Busy** (« Occupé »), **Connection failed** (« Échec de la connexion ») ou **Ended at the time limit** (« Terminé à la limite de durée ») |
 | **Summary** (« Résumé ») | **Summary to Review** (« Résumé à relire »), à vous de l'envoyer ; **Summary Sent** (« Résumé envoyé »), **Update Available** (« Mise à jour disponible »), **Transcribing…** (« Transcription… »), **Not Recorded** (« Non enregistré ») ou **Transcript Failed** (« Transcription échouée ») |
 
 **Call Settings** (« Paramètres des appels ») ouvre les réglages de sonnerie de cet appareil.
@@ -313,7 +313,7 @@ Elle affiche les boîtes mail connectées dans [Email Setup](#sc-setup).
 1. Ouvrez [Smart Comms · Mail](/comms/mail) et appuyez sur **Compose** (« Rédiger »), ou sur **Reply**
    (« Répondre ») dans une conversation.
 2. Choisissez **Send From** quand vous pouvez envoyer depuis plusieurs boîtes mail.
-3. Remplissez **To** (« Vers »), l'objet et votre message. Votre signature est ajoutée pour vous.
+3. Remplissez **To** (« À »), l'objet et votre message. Votre signature est ajoutée pour vous.
 4. Joignez des fichiers si besoin.
 5. Envoyez. Pendant quelques secondes, vous pouvez encore annuler l'envoi ; ensuite, l'e-mail part.
 
