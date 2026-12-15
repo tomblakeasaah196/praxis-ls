@@ -89,12 +89,22 @@ describe("who manages a client's portal", () => {
     return layer.route.stack.map((s) => s.handle);
   };
 
+  // D8 (owner, 15/12/2026): whoever may edit Control · Portal Access (MOD-67
+  // edit) also adds, resends and removes a client's logins there. The rest of
+  // the client portal stays on its own grant.
   test.each([
     ["get", "/clients/:clientId/people", "view"],
     ["post", "/clients/:clientId/people", "create"],
     ["post", "/clients/:clientId/people/:id", "edit"],
     ["post", "/clients/:clientId/people/:id/invite", "edit"],
     ["post", "/clients/:clientId/people/:id/revoke", "edit"],
+  ])("%s %s needs the client portal's grant (%s) or Portal Access's edit, with the client portal switched on", (method, path, action) => {
+    const handles = layerOf(method, path);
+    expect(handles.map((h) => h.gate).filter(Boolean)).toEqual([[["MOD-29", action], ["MOD-67", "edit"]]]);
+    expect(handles.map((h) => h.feature).filter(Boolean)).toEqual(["portal.client"]);
+  });
+
+  test.each([
     ["get", "/clients/:clientId/onboarding", "view"],
     ["post", "/clients/:clientId/onboarding/:stepKey", "edit"],
     ["get", "/settings", "view"],

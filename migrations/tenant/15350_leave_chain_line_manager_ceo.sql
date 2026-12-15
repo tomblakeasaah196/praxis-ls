@@ -77,7 +77,8 @@ BEGIN
 
   INSERT INTO workflow_step (workflow_id, step_seq, step_kind, role_id, approver_kind)
   VALUES (v_wf, 1, 'APPROVE', NULL, 'LINE_MANAGER'),
-         (v_wf, 2, 'APPROVE', v_ceo, 'ROLE');
+         (v_wf, 2, 'APPROVE', v_ceo, 'ROLE')
+  ON CONFLICT DO NOTHING;
 
   -- Approvals still waiting on the old step reached nobody but the CEO; they
   -- are the CEO's now, by name as well as in fact.

@@ -172,7 +172,7 @@ export const AUTHORITY_LABEL: Record<string, string> = {
 export function authorityLabel(code: string, name?: string | null): string {
   if (AUTHORITY_LABEL[code]) return AUTHORITY_LABEL[code];
   // A company's own authority: its name, without any explanation after a dash.
-  return String(name || code).split(/\s+[–—-]\s+/)[0];
+  return String(name || code).split(/\s+[\u2013\u2014-]\s+/)[0];
 }
 
 /**
