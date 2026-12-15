@@ -7679,6 +7679,9 @@ export const en = {
     "Your company has one website, so there is nothing to sandbox here: saving changes the real website in both environments, and Publish decides what visitors see.": "Your company has one website, so there is nothing to sandbox here: saving changes the real website in both environments, and Publish decides what visitors see.",
     "Your text is kept and stops being shown. Visitors read the standard wording until you publish again.": "Your text is kept and stops being shown. Visitors read the standard wording until you publish again.",
     "Your wording is saved but visitors still read the standard version. Publish it to put it on the site.": "Your wording is saved but visitors still read the standard version. Publish it to put it on the site.",
+    "Opening Line": "Opening Line",
+    "Company Setting": "Company Setting",
+    "Words": "Words",
   },
   dataRoom: {
     staffDesc: "Document requests from external auditors — share vault documents in answer.",
@@ -15385,6 +15388,9 @@ export const fr: Dict = {
     "Your company has one website, so there is nothing to sandbox here: saving changes the real website in both environments, and Publish decides what visitors see.": "Votre société a un seul site web, il n'y a donc rien à isoler ici : enregistrer modifie le vrai site dans les deux environnements, et Publier décide de ce que voient les visiteurs.",
     "Your text is kept and stops being shown. Visitors read the standard wording until you publish again.": "Vos textes sont conservés et ne sont plus affichés. Les visiteurs lisent le texte standard jusqu'à la prochaine publication.",
     "Your wording is saved but visitors still read the standard version. Publish it to put it on the site.": "Vos textes sont enregistrés mais les visiteurs lisent encore la version standard. Publiez-les pour les mettre sur le site.",
+    "Opening Line": "Phrase d'introduction",
+    "Company Setting": "Réglage de l'entreprise",
+    "Words": "Textes",
   },
   dataRoom: {
     staffDesc: "Demandes de documents des auditeurs externes — partagez les documents du coffre en réponse.",

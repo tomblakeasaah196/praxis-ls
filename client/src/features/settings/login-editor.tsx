@@ -226,7 +226,7 @@ export function LoginEditor() {
       ) : (
         <div className="mt-4 grid items-start gap-5 lg:grid-cols-2">
           <SettingsCard
-            title={tr("Copy")}
+            title={tr("Words")}
             desc={tr("Headline and supporting line shown on the sign-in screen.")}
           >
             <div className="flex flex-col gap-4">

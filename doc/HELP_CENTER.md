@@ -856,7 +856,7 @@ verified, CI driven to green, merged. Add the chapter to the table below.
 | Vault & Compliance | | | | |
 | Governance & Security | | | | |
 | AI Control | | | | |
-| Settings & Admin | | | | |
+| Settings & Admin | `settings-admin.md` (Appearance, Login Screen, App & PWA, Website Pages, Document Numbering, Document Templates, Calls, Module Catalogue); audit and tracker `doc/SETTINGS_ADMIN_AUDIT_2026-12-15.*` | 11 pictures | to be filmed in its own chat after the chapter merges | 15/12/2026 |
 | Support & Feedback | `support-feedback.md` | 4 pictures | `mt2-support` (Part 2 of the Monitor videos, 4:08) | 09/12/2026 |
 
 ## 14 · Found while writing PR 0
@@ -1028,3 +1028,12 @@ And while building PR 1, found and not fixed there (each belongs to another PR o
   for the contents, the search and Ask too, not only the chapter and For This Screen, so a French
   reader's contents list, results and short answer come from the French guide (§5.4). The Help panel
   picture was retaken with the change.
+- 15/12/2026 · JBS Praxis with the Settings & Admin chat · `settings-admin.md` and its French, after an
+  audit of the eight tabs (`doc/SETTINGS_ADMIN_AUDIT_2026-12-15.md`, 105 findings, 13 decisions). Fixed
+  with it, each with a test: one look for TEST and LIVE (Appearance, Login Screen, App & PWA and the
+  website), Theme Mode as the company default, staff emails in the company's look, numbers led by each
+  company's Document Prefix so two companies never print the same one, a starting number set once
+  before a series issues, a module switched off hidden everywhere with a Status column in the
+  Catalogue, the website on its own grant (MOD-80) and rebuilt as one card per public page with a
+  Section picker on a phone, and three Settings labels whose French was another screen's meaning
+  (Lead, Copy, Company Default).

@@ -6,7 +6,7 @@ Closes API F-25. Derived from `doc/api-contract.json`, which `check-api-contract
 
 | | |
 |---|---|
-| Routes | 2152 |
+| Routes | 2156 |
 | Modules mounted | 141 |
 | API version | v1 |
 
@@ -43,7 +43,7 @@ What IS true and worth stating: 61 authenticated routes carry no `requirePermiss
 
 ## Routes
 
-All 2152 mounted routes, grouped by path prefix.
+All 2156 mounted routes, grouped by path prefix.
 
 ### `platform/ai-vendors`
 
@@ -525,6 +525,7 @@ All 2152 mounted routes, grouped by path prefix.
 | GET | `/api/tenant/branding/pwa` | — |
 | PUT | `/api/tenant/branding/pwa` | — |
 | POST | `/api/tenant/branding/pwa/icon` | — |
+| POST | `/api/tenant/branding/pwa/titlebar` | — |
 | POST | `/api/tenant/branding/site/hero` | — |
 
 ### `tenant/candidates`
@@ -614,6 +615,7 @@ All 2152 mounted routes, grouped by path prefix.
 | Method | Path | Body validated |
 |---|---|---|
 | GET | `/api/tenant/catalogue/modules` | — |
+| GET | `/api/tenant/catalogue/status` | — |
 
 ### `tenant/chart-of-accounts`
 
@@ -914,6 +916,7 @@ All 2152 mounted routes, grouped by path prefix.
 | POST | `/api/tenant/document-templates/:docType/generate` | — |
 | POST | `/api/tenant/document-templates/:docType/preview` | — |
 | GET | `/api/tenant/document-templates/:docType/records` | — |
+| POST | `/api/tenant/document-templates/:docType/studio-pdf` | — |
 
 ### `tenant/documents`
 
@@ -1683,6 +1686,7 @@ All 2152 mounted routes, grouped by path prefix.
 |---|---|---|
 | GET | `/api/tenant/numbering-schemes/:moduleKey` | — |
 | PUT | `/api/tenant/numbering-schemes/:moduleKey` | — |
+| PUT | `/api/tenant/numbering-schemes/:moduleKey/start` | — |
 
 ### `tenant/office-expenses`
 
@@ -2034,7 +2038,6 @@ All 2152 mounted routes, grouped by path prefix.
 | GET | `/api/tenant/public/site/legal` | — |
 | GET | `/api/tenant/public/site/media/:id` | — |
 | GET | `/api/tenant/public/site/media/:id/:variant` | — |
-| GET | `/api/tenant/public/site/pages` | — |
 | GET | `/api/tenant/public/site/pages/:key` | — |
 | GET | `/api/tenant/public/site/partners` | — |
 | GET | `/api/tenant/public/site/preview/entities` | — |
@@ -2439,6 +2442,7 @@ All 2152 mounted routes, grouped by path prefix.
 | GET | `/api/tenant/smartcomm/calls/:id/transcript` | — |
 | GET | `/api/tenant/smartcomm/calls/:id/turn` | — |
 | GET | `/api/tenant/smartcomm/calls/capabilities` | — |
+| GET | `/api/tenant/smartcomm/calls/company-settings` | — |
 | POST | `/api/tenant/smartcomm/calls/erase-user` | — |
 | GET | `/api/tenant/smartcomm/calls/processing` | — |
 | GET | `/api/tenant/smartcomm/calls/ringing` | — |

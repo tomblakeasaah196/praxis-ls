@@ -2453,8 +2453,8 @@
     },
     {
       "id": "settings_login",
-      "title": "Login Page",
-      "title_fr": "Page de connexion",
+      "title": "Login Screen",
+      "title_fr": "Écran de connexion",
       "route": "/settings/login",
       "area": "settings",
       "module_key": "MOD-70",

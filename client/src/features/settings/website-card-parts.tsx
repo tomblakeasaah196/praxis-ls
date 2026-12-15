@@ -167,7 +167,7 @@ export function HeroBand({
     <>
       <BiRow label={tr("Eyebrow")} value={value.kicker} onChange={set("kicker")} placeholder={placeholder?.kicker} maxLength={120} />
       <BiRow label={tr("Headline")} value={value.title} onChange={set("title")} placeholder={placeholder?.title} maxLength={200} />
-      <BiRow label={tr("Lead")} value={value.lead} onChange={set("lead")} placeholder={placeholder?.lead} maxLength={400} multiline />
+      <BiRow label={tr("Opening Line")} value={value.lead} onChange={set("lead")} placeholder={placeholder?.lead} maxLength={400} multiline />
       {withButton && (
         <LinkFields
           label={value.ctaLabel}
@@ -194,7 +194,7 @@ export function ClosingBand({
   return (
     <>
       <BiRow label={tr("Heading")} value={value.title} onChange={set("title")} placeholder={placeholder?.title} maxLength={200} />
-      <BiRow label={tr("Lead")} value={value.text} onChange={set("text")} placeholder={placeholder?.text} maxLength={400} multiline />
+      <BiRow label={tr("Opening Line")} value={value.text} onChange={set("text")} placeholder={placeholder?.text} maxLength={400} multiline />
       <LinkFields
         label={value.ctaLabel}
         href={value.href}

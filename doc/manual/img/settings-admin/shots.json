@@ -1,0 +1,73 @@
+{
+  "set-appearance": {
+    "spec": "7caff68a82b38bd9",
+    "source": "61b8fb40ebea3903",
+    "devices": [
+      "desktop",
+      "phone"
+    ]
+  },
+  "set-calls": {
+    "spec": "a60affa22ef83797",
+    "source": "19ec8adf4a00603f",
+    "devices": [
+      "desktop"
+    ]
+  },
+  "set-catalogue": {
+    "spec": "5cce575b14d6b72b",
+    "source": "908ce2a45dcff592",
+    "devices": [
+      "desktop"
+    ]
+  },
+  "set-login": {
+    "spec": "ed01e0da52800a94",
+    "source": "9146882cc70baf27",
+    "devices": [
+      "desktop"
+    ]
+  },
+  "set-numbering": {
+    "spec": "3f71814f3bbc6bae",
+    "source": "fa68586e55826bdc",
+    "devices": [
+      "desktop"
+    ]
+  },
+  "set-pwa": {
+    "spec": "acc12ebc03c44c77",
+    "source": "5da420c53c25e7b3",
+    "devices": [
+      "desktop"
+    ]
+  },
+  "set-templates": {
+    "spec": "57d86a3c46c177b1",
+    "source": "bbc36807ffe8303d",
+    "devices": [
+      "desktop"
+    ]
+  },
+  "set-website": {
+    "spec": "81016df51aedfa67",
+    "source": "981788f44bc6ed94",
+    "devices": [
+      "desktop"
+    ]
+  },
+  "set-website-page": {
+    "spec": "7e60d48524c23c9d",
+    "source": "df1eb73d9dd1a4f6",
+    "devices": [
+      "desktop"
+    ]
+  },
+  "set-website-phone": {
+    "spec": "394944c9e61d8343",
+    "source": "981788f44bc6ed94",
+    "devices": [
+      "phone"
+    ]
+  }
+}

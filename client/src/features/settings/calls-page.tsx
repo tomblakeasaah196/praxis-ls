@@ -387,7 +387,7 @@ export function CallsPage() {
         className="mb-4"
       >
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label={tr("Company Default")} about={tr("Applies to everyone who has not chosen for themselves.")}>
+          <Field label={tr("Company Setting")} about={tr("Applies to everyone who has not chosen for themselves.")}>
             <Checkbox
               checked={tenantSettings?.noiseSuppression ?? false}
               disabled={tenantLocked}

@@ -330,7 +330,7 @@ export function WebsiteInsightsPage() {
             <Button variant="outline" onClick={() => setImporting(true)}>
               {tr("Import")}
             </Button>
-            <Button onClick={() => setCreating(true)}>{tr("New article")}</Button>
+            <Button onClick={() => setCreating(true)}>{tr("New Article")}</Button>
           </div>
         )
       }
@@ -386,7 +386,7 @@ export function WebsiteInsightsPage() {
               /* @prose:keep Insights is already linked from the public site. */
               hint: "Insights is already in your site's navigation, so it is a live link.",
               action: can("edit") ? (
-                <Button onClick={() => setCreating(true)}>{tr("New article")}</Button>
+                <Button onClick={() => setCreating(true)}>{tr("New Article")}</Button>
               ) : undefined,
             }
       }

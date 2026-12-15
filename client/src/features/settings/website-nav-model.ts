@@ -3,14 +3,14 @@ import { tr } from "@/lib/i18n";
 export type WebsiteSection = { to: string; label: () => string };
 
 export const WEBSITE_SECTIONS: WebsiteSection[] = [
-  { to: "/settings/website", label: () => tr("Pages") },
-  { to: "/settings/website/about", label: () => tr("About") },
-  { to: "/settings/website/partners", label: () => tr("Proof") },
-  { to: "/settings/website/articles", label: () => tr("Insights") },
-  { to: "/settings/website/documents", label: () => tr("Documents") },
-  { to: "/settings/website/social", label: () => tr("Social") },
-  { to: "/settings/website/theme", label: () => tr("Theme") },
-  { to: "/settings/website/copy", label: () => tr("Wording") },
+  { to: "/settings/website", label: () => tr("Pages") }, // @access:open drawn only inside the website screens, which need MOD-80 already
+  { to: "/settings/website/about", label: () => tr("About") }, // @access:open drawn only inside the website screens, which need MOD-80 already
+  { to: "/settings/website/partners", label: () => tr("Proof") }, // @access:open drawn only inside the website screens, which need MOD-80 already
+  { to: "/settings/website/articles", label: () => tr("Insights") }, // @access:open drawn only inside the website screens, which need MOD-80 already
+  { to: "/settings/website/documents", label: () => tr("Documents") }, // @access:open drawn only inside the website screens, which need MOD-80 already
+  { to: "/settings/website/social", label: () => tr("Social") }, // @access:open drawn only inside the website screens, which need MOD-80 already
+  { to: "/settings/website/theme", label: () => tr("Theme") }, // @access:open drawn only inside the website screens, which need MOD-80 already
+  { to: "/settings/website/copy", label: () => tr("Wording") }, // @access:open drawn only inside the website screens, which need MOD-80 already
 ];
 
 /** The section a path belongs to: the longest section address it starts
