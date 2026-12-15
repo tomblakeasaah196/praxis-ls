@@ -1,5 +1,5 @@
 -- ============================================================================
--- SEED (per tenant schema): 909995 the approval chain for treasury account
+-- SEED (per tenant schema): 909915 the approval chain for treasury account
 -- changes (owner decision D2 of 15/12/2026,
 -- doc/MASTER_DATA_MONEY_AUDIT_2026-12-15.md).
 --
@@ -37,7 +37,7 @@ DECLARE
 BEGIN
   SELECT role_id INTO v_role FROM live.role WHERE code = 'CEO' LIMIT 1;
   IF v_role IS NULL THEN
-    RAISE WARNING '[909995] no CEO role yet: treasury chain not seeded';
+    RAISE WARNING '[909915] no CEO role yet: treasury chain not seeded';
     RETURN;
   END IF;
 
@@ -53,7 +53,7 @@ BEGIN
   INSERT INTO workflow_step (workflow_id, step_seq, step_kind, role_id)
   VALUES (v_wf, 1, 'APPROVE', v_role);
 EXCEPTION WHEN OTHERS THEN
-  RAISE WARNING '[909995] could not seed the treasury chain: %', SQLERRM;
+  RAISE WARNING '[909915] could not seed the treasury chain: %', SQLERRM;
 END $$;
 
 -- ============================================================================

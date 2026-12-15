@@ -55,6 +55,7 @@ const MATCH_TONE: Record<recon.MatchStatus, Tone> = {
  * reconciliation.rules.js §5, never "tier 1 · 92%". The rung says WHY it
  * matched; the percentage stays beside it.
  */
+// @prose:keep each rung is a reason read as a phrase beside the percentage, not a name
 const TIER_LABEL: Record<number, string> = {
   1: "Same reference",
   2: "Reference in the description",

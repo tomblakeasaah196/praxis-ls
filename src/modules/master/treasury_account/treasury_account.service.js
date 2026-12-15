@@ -41,7 +41,7 @@ const ref = (id) => "treasury_account:" + id;
 /**
  * D2 (owner, 15/12/2026): in LIVE, Verify, a bank identity change, Set Primary
  * and Deactivate are decided by the Treasury chain in Control · Approval
- * Chains (event `treasury_account.change_requested`, seed 909995), the same
+ * Chains (event `treasury_account.change_requested`, seed 909915), the same
  * engine group 1 built for clients and suppliers (`_shared/change-request`).
  * TEST applies them at once. The environment is the connection's schema when
  * the caller does not say, so an AI write in LIVE is governed too.

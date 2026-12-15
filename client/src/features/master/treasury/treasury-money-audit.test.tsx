@@ -464,6 +464,34 @@ describe("Treasury account form (TF-01, TF-03..TF-05, D8)", () => {
     await waitFor(() => expect(sent).toHaveLength(1));
     expect(sent[0].body.category_id).toBe("cat-bank");
   });
+
+  it("offers New Category in the form only to a role that may create one (check:access)", async () => {
+    const user = userEvent.setup();
+    const routes = {
+      "/treasury-accounts/t1/360": { ...dossierOf({}, { category_id: null, category_label: null }), category: null },
+      "/treasury-categories": [CATEGORY],
+      "/entities": [],
+    };
+    const first = renderScreen(as(["view", "edit"], <TreasuryDossier id="t1" />), { routes });
+    await user.click(await screen.findByRole("button", { name: /^edit$/i }));
+    const dialog = await screen.findByRole("dialog");
+    await within(dialog).findByLabelText(/^Category/);
+    expect(within(dialog).queryByRole("button", { name: "New Category" })).toBeNull();
+    first.unmount();
+
+    renderScreen(as(EDITOR, <TreasuryMasterPage />), {
+      routes: {
+        "/treasury-accounts": [],
+        "/treasury-accounts/summary": { total: 0, by_category: {}, uncategorised: 0 },
+        "/treasury-categories": [CATEGORY],
+        "/entities": [],
+        "/currencies": [{ code: "EUR", is_base: true, is_active: true }],
+      },
+    });
+    await user.click((await screen.findAllByRole("button", { name: "New Account" }))[0]);
+    const again = await screen.findByRole("dialog", { name: /New Treasury Account/ });
+    expect(within(again).getByRole("button", { name: "New Category" })).toBeInTheDocument();
+  });
 });
 
 /* ── signatories, categories, reconciliation ──────────────────────────────── */

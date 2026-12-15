@@ -53,7 +53,7 @@ const KIND_TONE: Record<string, Tone> = {
 };
 
 /** The account's kind in words (T-03). */
-export const KIND_LABEL: Record<string, string> = {
+const KIND_LABEL: Record<string, string> = {
   BANK: "Bank",
   CASH: "Cash",
   MOMO: "Mobile Money",

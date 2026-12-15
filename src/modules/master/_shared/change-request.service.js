@@ -48,7 +48,7 @@ const KIND = {
   corporate_entity: { table: "corporate_entity", pk: "entity_id", moduleKey: "MOD-01", noun: "Corporate Entity", url: (id) => `/master/corporate-entities/${id}` },
   // D2 (owner, 15/12/2026, money audit): Verify, bank identity, Set Primary
   // and Deactivate on a treasury account, decided by the Treasury chain
-  // (`treasury_account.change_requested`, seed 909995).
+  // (`treasury_account.change_requested`, seed 909915).
   treasury_account: { table: "treasury_account", pk: "treasury_account_id", moduleKey: "MOD-09", noun: "Treasury Account", url: (id) => `/master/treasury-accounts/${id}` },
 };
 

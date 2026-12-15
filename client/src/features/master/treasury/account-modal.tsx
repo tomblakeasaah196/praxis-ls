@@ -139,7 +139,9 @@ export function AccountModal({
   const base = useBaseCurrency();
   // "Mark as primary" is a second call, POST /:id/primary, which is `edit`:
   // a role that may only create an account is not offered a flag it cannot set.
-  const canMarkPrimary = useCan("MOD-09")("edit");
+  const canTreasury = useCan("MOD-09");
+  const canMarkPrimary = canTreasury("edit");
+  const canNewCategory = canTreasury("create");
   const { rows: entities } = useList("/entities");
   const [cats, setCats] = React.useState<api.TreasuryCategory[] | null>(null);
   React.useEffect(() => {
@@ -535,13 +537,15 @@ export function AccountModal({
                     >
                       {categoryOptions}
                     </Select>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => setNewCatOpen(true)}
-                    >
-                      {tr("New Category")}
-                    </Button>
+                    {canNewCategory && (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => setNewCatOpen(true)}
+                      >
+                        {tr("New Category")}
+                      </Button>
+                    )}
                   </div>
                 )}
               </Field>

@@ -88,6 +88,7 @@ const DOCUMENT_TYPE_LABEL: Record<string, string> = Object.fromEntries(
  * The audit ledger's action keys in words (TD-10). An action nobody has named
  * yet reads as its last part with the underscores gone, never as a code.
  */
+// @prose:keep timeline entries are sentences saying what happened, not names
 const ACTION_LABEL: Record<string, string> = {
   "treasury_account.created": "Account created",
   "treasury_account.updated": "Details changed",

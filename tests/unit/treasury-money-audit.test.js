@@ -7,7 +7,7 @@
  *   TF-04  refusals use the form's own labels, never a column name.
  *   D1     Deactivate on the primary names its successor, or none.
  *   D2     in LIVE, Verify, bank identity, Set Primary and Deactivate are
- *          decided by the Treasury chain (seed 909995); TEST applies at once;
+ *          decided by the Treasury chain (seed 909915); TEST applies at once;
  *          the approval names the account and the change, from and to.
  *   D8     a category is picked once, on an account that has none.
  *   TD-05  readiness asks only for what can be done.
@@ -255,8 +255,8 @@ describe("D2: in LIVE the Treasury chain decides", () => {
     expect(src).toMatch(/change-requests\/:crid\/reject"[^\n]*"view"/);
   });
 
-  it("seed 909995 adds the event and a CEO chain only where the company has none", () => {
-    const seed = read("migrations/seeds/909995_seed_treasury_change_chain.sql");
+  it("seed 909915 adds the event and a CEO chain only where the company has none", () => {
+    const seed = read("migrations/seeds/909915_seed_treasury_change_chain.sql");
     expect(seed).toContain("'treasury_account.change_requested', 'MOD-09'");
     expect(seed).toMatch(/ON CONFLICT[^;]*DO NOTHING/);
     expect(seed).toMatch(/NOT EXISTS|EXISTS \(SELECT 1 FROM workflow WHERE event_type_id = v_event\)/);
