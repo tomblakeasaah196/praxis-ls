@@ -231,6 +231,16 @@ describe("ER-14: labels, not codes", () => {
   });
 });
 
+describe("ER-18: Rate History opens the line's history", () => {
+  it("links to the dictionary line on its Cost & Evolution tab", async () => {
+    renderAs(undefined, { "/financial-dictionary/di1": line("di1", "#E001", "Quay Fees") }, "/master/expense-rates?focus=di1");
+    await heading(/quay fees/i);
+    const link = await screen.findByRole("link", { name: "Rate History" });
+    // It opened the line's Overview, where no rate is drawn.
+    expect(link.getAttribute("href")).toBe("/master/financial-dictionary?focus=di1&tab=Cost%20%26%20evolution");
+  });
+});
+
 describe("ER-05: a rate set for later shows in its cell", () => {
   it("draws the day it starts beside today's figure", async () => {
     renderAs(undefined, {

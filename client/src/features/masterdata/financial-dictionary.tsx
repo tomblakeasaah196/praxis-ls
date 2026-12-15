@@ -16,6 +16,7 @@ import { pageShell } from "@/lib/layout";
 import { IndexRow } from "@/components/ui/index-row";
 import { tr, tv } from "@/lib/i18n";
 import * as React from "react";
+import { useUrlTab } from "@/lib/use-url-tab";
 import { useRecordParam } from "@/app/layout/nav-trail-context";
 import { Button } from "@/components/ui/button";
 import { PageActionsMenu } from "@/components/page-actions-menu";
@@ -379,7 +380,9 @@ function DictDossier({
   const providers = useResource(() => api.listDictRefs("PROVIDER_KIND", true), []);
   const proofSources = useResource(() => api.listDictRefs("PROOF_SOURCE", true), []);
   const [confirm, confirmEl] = useConfirm();
-  const [tab, setTab] = React.useState<Tab>("Overview");
+  // In the URL, so a link can open a tab: Expense Rates' Rate History opens
+  // Cost & evolution, where the rates' history is drawn.
+  const [tab, setTab] = useUrlTab<Tab>(TABS, "Overview");
   const [busy, setBusy] = React.useState(false);
   const [err, setErr] = React.useState<string | null>(null);
   const [pricing, setPricing] = React.useState(false);

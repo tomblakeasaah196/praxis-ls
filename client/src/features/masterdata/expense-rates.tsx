@@ -809,7 +809,7 @@ function RateDossier({
           {/* The same history the dictionary's Cost & Evolution tab draws
               (ER-10): offered only to a reader who may open the dictionary. */}
           <AccessLink
-            to={`/master/financial-dictionary?focus=${encodeURIComponent(id)}`}
+            to={`/master/financial-dictionary?focus=${encodeURIComponent(id)}&tab=${encodeURIComponent("Cost & evolution")}`}
             className="text-sm text-primary-ink underline-offset-2 hover:underline"
           >
             {tr("Rate History")}
