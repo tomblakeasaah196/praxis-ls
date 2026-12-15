@@ -150,6 +150,11 @@ const CLEARABLE = [
   "email",
   "payment_terms_days",
   "credit_limit",
+  // D6: the form's Category, Industry, Website and Currency can be emptied.
+  "client_type_id",
+  "industry",
+  "website",
+  "default_currency",
 ];
 const clearable = Object.fromEntries(CLEARABLE.map((k) => [k, base[k].nullable()]));
 

@@ -40,7 +40,7 @@ async function replaceLines(client, id, lines) {
 async function createDraft(client, { entityId, supplierId = null, poId = null, grnId = null, dossierId = null, supplierRef = null, currency = "XAF", vatTotal = 0, whtTotal = 0, dueOn = null, lines = [], actor = {} }) {
   await client.query("BEGIN");
   try {
-    await assertSupplierUsable(client, supplierId, { required: true, lock: true });
+    await assertSupplierUsable(client, supplierId, { required: true, lock: true, notBlocked: true });
     const si = await repo.insertSI(client, { entity_id: entityId, supplier_id: supplierId, po_id: poId, grn_id: grnId, dossier_id: dossierId, supplier_ref: supplierRef, currency, vat_total: vatTotal, wht_total: whtTotal, due_on: dueOn, status: "DRAFT" });
     if (lines.length) await replaceLines(client, si.supplier_invoice_id, lines);
     await audit(client, { actorUserId: actor.user_id || null, action: events.CREATED, moduleKey: events.MODULE, entityRef: ref(si.supplier_invoice_id), after: si });

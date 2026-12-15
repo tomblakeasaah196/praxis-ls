@@ -45,3 +45,39 @@ export function withClears<T extends object>(
   }
   return out as T;
 }
+
+/** Equal as a person would read them: "" and null are both empty, "1000.00" is 1000. */
+function sameValue(a: unknown, b: unknown): boolean {
+  if (a === b || (a ?? "") === (b ?? "")) return true;
+  const num = (v: unknown) =>
+    (typeof v === "number" || (typeof v === "string" && v.trim() !== "")) && !Number.isNaN(Number(v));
+  return num(a) && num(b) && Number(a) === Number(b);
+}
+
+/**
+ * The PATCH body for an edit: only what changed, with `null` for an optional
+ * field the operator emptied while the row held a value (`withClears`).
+ *
+ * Audit F-04 (14/12/2026): Edit Client sent every field on every save, so in
+ * LIVE changing a phone number opened a Legal Name approval. Sending only what
+ * changed is half the fix; the server compares too.
+ *
+ * `before` is what the FORM started from, not the raw row. For a masked bank
+ * row the hidden numbers are not in it, so a box left blank there is "keep it",
+ * never "clear it", and the mask itself is never sent back as a number.
+ */
+export function editPatch(
+  values: Record<string, unknown>,
+  before: Record<string, unknown>,
+  clearable: readonly string[],
+): Record<string, unknown> {
+  const withNulls = withClears(values, before, clearable);
+  return Object.fromEntries(
+    Object.entries(withNulls).filter(
+      ([k, v]) =>
+        v !== undefined &&
+        !(typeof v === "string" && v.trim() === "") &&
+        !sameValue(v, before[k]),
+    ),
+  );
+}

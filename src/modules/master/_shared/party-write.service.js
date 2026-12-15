@@ -123,4 +123,24 @@ async function writeChildren(client, { kind, partyId, registrations, primary_con
   }
 }
 
-module.exports = { normalizeName, niuRccmMirror, applyNoNiu, validateRegistrations, writeChildren, CONTACT_COLS, ADDRESS_COLS, REG_COLS };
+/**
+ * A new client's or supplier's reference (F-12). From the corporate entity it
+ * belongs to, else from the company's own first active entity, so a party
+ * made without an entity still gets one: the header shows it and Merge asks
+ * for it. Null only when the company has no entity at all.
+ */
+async function allocateRef(client, { moduleKey, entityId = null }) {
+  const numbering = require("../../../services/documents/numbering.service");
+  let entity = entityId;
+  if (!entity) {
+    const { rows } = await client.query(
+      "SELECT entity_id FROM corporate_entity WHERE is_active IS NOT false ORDER BY is_group_parent DESC, created_at ASC LIMIT 1",
+    );
+    entity = rows[0] ? rows[0].entity_id : null;
+  }
+  if (!entity) return null;
+  const alloc = await numbering.allocate(client, { moduleKey, entityId: entity, date: new Date().toISOString().slice(0, 10) });
+  return alloc.number;
+}
+
+module.exports = { allocateRef, normalizeName, niuRccmMirror, applyNoNiu, validateRegistrations, writeChildren, CONTACT_COLS, ADDRESS_COLS, REG_COLS };

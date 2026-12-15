@@ -219,6 +219,12 @@ exports.beneficialOwnerUpdate = patchOf(beneficialOwnerShape);
 // A human applies a HARD_BLOCK with a reason; the reason is mandatory precisely
 // because this is the one block a rule can never issue.
 exports.blockReason = z.object({ reason: requiredText("A block reason") });
+// A decision on a pending master-data change from its record's Pending Approval
+// card (D1). A rejection says why; the approval engine refuses one without.
+exports.changeDecision = z.object({
+  note: z.string().trim().max(2000).optional(),
+  ceo_override: z.boolean().optional(),
+});
 
 // ── Dedupe check (PR3-C §5.1) ───────────────────────────────────────────────
 // The candidate a create form / 360 asks about. All optional — the more it
@@ -255,3 +261,20 @@ exports.CLONE_SECTIONS = cloneSection.options;
 // lists without re-typing them.
 exports.ROLE_TAGS = roleTag.options;
 exports.ADDRESS_TYPES = addressType.options;
+
+// ── Bulk import (D7, 14/12/2026) ────────────────────────────────────────────
+// The filled template, as the base64 data URL every importer uploads, and the
+// reviewer's choices on commit: a sheet row number → the id of the record on
+// file that row is, "new" (create it whatever it resembles) or "skip". Shared
+// so the import screen builds exactly the body the API accepts.
+exports.importUpload = z.object({
+  file: z.string().min(1),
+  filename: z.string().max(260).optional(),
+});
+exports.IMPORT_DECISIONS = ["new", "skip"];
+exports.importCommit = exports.importUpload.extend({
+  decisions: z
+    .record(z.string().regex(/^\d{1,5}$/), z.union([uuid, z.enum(["new", "skip"])]))
+    .refine((d) => Object.keys(d).length <= 5000, "Too many decisions")
+    .optional(),
+});

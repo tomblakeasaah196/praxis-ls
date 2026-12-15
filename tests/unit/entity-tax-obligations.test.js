@@ -547,6 +547,23 @@ describe("tax obligation generator (PR-05)", () => {
       expect(t.obligations[0].responsible_user_id).toBe("u-ada");
     });
 
+    it("refuses an obligation of another entity, named by the URL's entity (E-06)", async () => {
+      // The Filing Calendar posts to /entities/:id/tax-obligations/:obligationId.
+      // An id lifted from another entity's calendar must not be writable
+      // through this one's URL: it answers as if it did not exist.
+      const t = fakeTenant({ registrations: [VAT_CM] });
+      await tc.generateForEntity(CLIENT, "e1", { today: TODAY, backfill: 0, horizon: 0 });
+      const id = t.obligations[0].tax_calendar_id;
+      await expect(
+        tc.assign(CLIENT, id, { responsible_user_id: "u-bill", actor: {}, entityId: "e2" }),
+      ).rejects.toMatchObject({ code: "NOT_FOUND" });
+      await expect(
+        tc.setStatus(CLIENT, id, { status: "DONE", actor: {}, entityId: "e2" }),
+      ).rejects.toMatchObject({ code: "NOT_FOUND" });
+      expect(t.obligations[0].status).not.toBe("DONE");
+      expect((await tc.setStatus(CLIENT, id, { status: "DONE", actor: {}, entityId: "e1" })).status).toBe("DONE");
+    });
+
     it("refuses to assign an obligation that does not exist", async () => {
       fakeTenant({ registrations: [VAT_CM] });
       await expect(tc.assign(CLIENT, "nope", { responsible_user_id: "u-bill" })).rejects.toMatchObject({ code: "NOT_FOUND" });

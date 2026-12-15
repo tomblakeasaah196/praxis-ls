@@ -282,45 +282,68 @@ async function update(client, { id, patch = {}, actor = {} }) {
  * subsidiaries still point here — orphaning them would leave a group tree with a
  * dangling parent and no way to notice.
  */
-async function setStatus(client, { id, status, reason = null, actor = {} }) {
+async function setStatus(client, { id, status, reason = null, actor = {}, env = null }) {
   const before = await repo.get(client, id);
   if (!before) throw new AppError("NOT_FOUND", "Entity not found", 404);
-
   rules.assertTransition(before.registration_status, status);
   rules.assertReasonFor(status, reason);
-
-  if (["ARCHIVED", "DEACTIVATED"].includes(status)) {
-    const { subsidiaries } = await repo.usage(client, id);
-    if (subsidiaries > 0) {
-      throw new AppError(
-        "HAS_SUBSIDIARIES",
-        `This entity is still the parent of ${subsidiaries} other ${subsidiaries === 1 ? "entity" : "entities"}. Re-parent or archive them first.`,
-        409,
-      );
-    }
+  if ((before.registration_status || "ACTIVE") === status) return before;
+  await assertNoSubsidiaries(client, id, status);
+  // D1 (owner, 14/12/2026): in LIVE a status change is decided by the
+  // Corporate Entities approval chain (Control · Approval Chains). Checked
+  // first, so nobody waits on an approval that could never apply.
+  const changeRequest = require("../_shared/change-request.service");
+  if (changeRequest.isGoverned(await changeRequest.envOf(client, env))) {
+    return changeRequest.raise(client, {
+      kind: "corporate_entity", partyId: id, changeType: "STATUS",
+      payload: { registration_status: status, ...(reason ? { reason } : {}) }, reason, actor,
+    });
   }
+  return applyStatus(client, { id, status, reason, actor });
+}
 
+async function assertNoSubsidiaries(client, id, status) {
+  if (!["ARCHIVED", "DEACTIVATED"].includes(status)) return;
+  const { subsidiaries } = await repo.usage(client, id);
+  if (subsidiaries > 0) {
+    throw new AppError(
+      "HAS_SUBSIDIARIES",
+      `This entity is still the parent of ${subsidiaries} other ${subsidiaries === 1 ? "entity" : "entities"}. Re-parent or archive them first.`,
+      409,
+    );
+  }
+}
+
+/**
+ * Write a status move: directly in TEST, or when the chain approved it.
+ * `atomically`, so an approval's transaction holds it.
+ */
+async function applyStatus(client, { id, status, reason = null, actor = {} }) {
+  const before = await repo.get(client, id);
+  if (!before) throw new AppError("NOT_FOUND", "Entity not found", 404);
+  rules.assertTransition(before.registration_status, status);
+  rules.assertReasonFor(status, reason);
+  await assertNoSubsidiaries(client, id, status);
   // DATA 2.4. `status_changed_by` is REFERENCES app_user(user_id), and identity
   // is pinned to the LIVE schema while this write lands in whichever schema the
-  // request selected. Storing a perfectly valid live user id beside SANDBOX
-  // business data raises 23503 and takes the whole status change with it.
-  // `resolveActorId` degrades to NULL rather than losing the operation — the same
-  // guard emit.js applies to its own actor columns.
+  // request selected. `resolveActorId` degrades to NULL rather than losing the
+  // operation, the same guard emit.js applies to its own actor columns.
   const actorId = await resolveActorId(client, actor.user_id);
-
-  await client.query("BEGIN");
-  try {
+  const { atomically } = require("../../../shared/db/tx");
+  return atomically(client, async () => {
+    // A reason belongs to a move that needs one (E-18): typing one and then
+    // choosing Active must not overwrite the last deactivation's reason.
+    const needsReason = ["SUSPENDED", "DEACTIVATED", "ARCHIVED"].includes(status);
     const row = await repo.updateInternal(client, id, {
       registration_status: status,
       status_changed_by: actorId,
-      ...(reason !== null ? { deactivation_reason: reason } : {}),
+      ...(needsReason && reason !== null ? { deactivation_reason: reason } : {}),
     });
     const action = `entity.status.${status.toLowerCase()}`;
     await emitEvent(client, { eventTypeKey: events.STATUS_CHANGED, moduleKey: events.MODULE, entityRef: ref(id), actorUserId: actor.user_id || null, payload: { from: before.registration_status, to: status, reason } });
     await audit(client, { actorUserId: actor.user_id || null, action, moduleKey: events.MODULE, entityRef: ref(id), before, after: row });
-    await client.query("COMMIT");
     return row;
-  } catch (err) { await client.query("ROLLBACK"); throw err; }
+  });
 }
 
 /**
@@ -328,12 +351,12 @@ async function setStatus(client, { id, status, reason = null, actor = {} }) {
  * published route and the AI tool `set_entity_active` calls it; it now routes
  * through the ladder so both surfaces agree on what "inactive" means.
  */
-async function setActive(client, { id, active, reason = null, actor = {} }) {
+async function setActive(client, { id, active, reason = null, actor = {}, env = null }) {
   const before = await repo.get(client, id);
   if (!before) throw new AppError("NOT_FOUND", "Entity not found", 404);
   const target = active === true ? "ACTIVE" : "DEACTIVATED";
   if (before.registration_status === target) return before;
-  return setStatus(client, { id, status: target, reason: reason || (active ? null : "Deactivated"), actor });
+  return setStatus(client, { id, status: target, reason: reason || (active ? null : "Deactivated"), actor, env });
 }
 
 /** Set or clear the group-structure fields. */
@@ -624,6 +647,6 @@ const listPaged = (client, q) => repo.listPaged(client, q);
 const list = async (client, q) => (await repo.listPaged(client, q)).rows;
 
 module.exports = {
-  create, update, setStatus, setActive, setStructure, uploadLogo, capTable,
+  create, update, setStatus, applyStatus, setActive, setStructure, uploadLogo, capTable,
   letterhead, saveLetterhead, saveLetterheadLine, renewals, get, list, listPaged, setOpsReferencePrefix,
 };

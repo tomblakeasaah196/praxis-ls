@@ -403,6 +403,8 @@ export type WorkspaceApproval = {
   leave_employee?: string | null;
   leave_starts?: string | null;
   leave_ends?: string | null;
+  /** A master-data change's own words: "Client · Probe SARL · Status: Draft to Active". */
+  subject?: string | null;
   /** The record's own number ("FAC-2026-0012"), when its kind has one. */
   entity_label?: string | null;
   /** Set when the chain named this person for the step (a line manager). */

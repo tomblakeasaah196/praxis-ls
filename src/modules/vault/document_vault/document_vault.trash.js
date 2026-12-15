@@ -39,10 +39,17 @@ const { audit } = require("../../../shared/events/emit");
 /** How long a file stays in the Trash before the purge deletes it for good. */
 const TRASH_DAYS = 30;
 
-/** The two kinds of party document that can be removed to the Trash, and who may remove each. */
+/**
+ * The kinds of record document that can be removed to the Trash, and who may
+ * remove each. A corporate entity's administrative documents joined the two
+ * party kinds with audit row E-01 (14/12/2026): before, removing one on the
+ * entity 360 deleted it for good with its file. Entities have no compliance
+ * engine run (`compliance: false`), so nothing is re-read after one moves.
+ */
 const KINDS = Object.freeze({
-  client: { table: "client_document", parent: "client_master", parentPk: "client_id", moduleKey: "MOD-03" },
-  supplier: { table: "supplier_document", parent: "supplier_master", parentPk: "supplier_id", moduleKey: "MOD-04" },
+  client: { table: "client_document", parent: "client_master", parentPk: "client_id", moduleKey: "MOD-03", label: "client" },
+  supplier: { table: "supplier_document", parent: "supplier_master", parentPk: "supplier_id", moduleKey: "MOD-04", label: "supplier" },
+  entity: { table: "entity_document", parent: "corporate_entity", parentPk: "entity_id", moduleKey: "MOD-01", label: "corporate entity", compliance: false },
 });
 
 /** The module whose `delete` lets a person remove (and so restore) a document of this kind. */
@@ -174,14 +181,14 @@ async function restore(c, { id, actor = {}, mayRemove }) {
   if (payload.kind === "library") return restoreToLibrary(c, { id, actor, mayRemove });
   const spec = KINDS[payload.kind];
   if (!spec || !payload.row) {
-    throw new AppError("RESTORE_NOT_SUPPORTED", "This document was not removed from a client or a supplier, so there is no record to put it back on.", 422);
+    throw new AppError("RESTORE_NOT_SUPPORTED", "This document was not removed from a client, a supplier or a corporate entity, so there is no record to put it back on.", 422);
   }
   if (!(await mayRemove(payload.kind, id))) {
-    throw new AppError("FORBIDDEN", `Only someone who may remove ${payload.kind} documents can restore this one.`, 403);
+    throw new AppError("FORBIDDEN", `Only someone who may remove ${spec.label} documents can restore this one.`, 403);
   }
   const parent = await c.query(`SELECT 1 FROM ${spec.parent} WHERE ${spec.parentPk} = $1`, [payload.party_id]);
   if (!parent.rows.length) {
-    throw new AppError("PARTY_GONE", `The ${payload.kind} this document belonged to no longer exists, so it cannot be put back.`, 409);
+    throw new AppError("PARTY_GONE", `The ${spec.label} this document belonged to no longer exists, so it cannot be put back.`, 409);
   }
   await c.query("BEGIN");
   try {
@@ -240,6 +247,7 @@ async function restoreToLibrary(c, { id, actor = {}, mayRemove }) {
 
 /** Compliance read again after a document comes or goes (DOC-14). Best effort: the 360 reads it again on open. */
 async function recheckCompliance(c, kind, partyId) {
+  if (KINDS[kind] && KINDS[kind].compliance === false) return;
   try {
     // Required here, not at the top: the compliance service reaches the
     // master modules, which reach the vault, and a top-level require would

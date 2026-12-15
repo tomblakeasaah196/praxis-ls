@@ -57,12 +57,12 @@ describe("checkRequired", () => {
       partyConfig.checkRequired({ name: "Acme", niu: "P123" }, cfg),
     ).toEqual({ ok: true, missing: [] });
   });
-  it("ignores a required-but-hidden field (a form cannot fill it)", () => {
+  // D6 (14/12/2026) removed the Visible column: nothing read it but this
+  // check, so a row Settings showed as Required was silently not enforced.
+  // What the form cannot fill is now decided by FORM_FIELDS instead.
+  it("enforces what Settings shows, whatever the old Visible flag says", () => {
     const cfg = [{ field_key: "niu", is_required: true, is_visible: false }];
-    expect(partyConfig.checkRequired({}, cfg)).toEqual({
-      ok: true,
-      missing: [],
-    });
+    expect(partyConfig.checkRequired({}, cfg).missing).toEqual(["niu"]);
   });
   it("resolves a structural key against a nested collection", () => {
     const cfg = [
@@ -89,5 +89,43 @@ describe("effectiveConfig", () => {
   it("uses the tenant rows when present", () => {
     const rows = [{ field_key: "name", is_required: true, is_visible: true }];
     expect(partyConfig.effectiveConfig("CLIENT", rows)).toBe(rows);
+  });
+});
+
+// D6 / F-05 (14/12/2026): only what the New form fills is demanded at create,
+// the form's own shapes answer their keys, and a refusal names the field.
+describe("required fields the New form can fill (D6, F-05)", () => {
+  const row = (applies_to, field_key) => ({ applies_to, field_key, is_required: true });
+
+  it("never demands a field the form has no box for", () => {
+    const cfg = [row("CLIENT", "documents"), row("CLIENT", "bank_accounts"), row("CLIENT", "name")];
+    expect(partyConfig.checkRequired({ name: "Acme" }, cfg)).toEqual({ ok: true, missing: [] });
+  });
+
+  it("the primary contact, the primary address and the registration rows answer their keys", () => {
+    const cfg = [row("CLIENT", "contacts.billing"), row("CLIENT", "addresses.registered"), row("CLIENT", "niu"), row("CLIENT", "rccm")];
+    const data = {
+      primary_contact: { name: "Awa" },
+      primary_address: { city: "Douala" },
+      registrations: [{ kind: "NIU", number: "M0123" }, { kind: "RCCM", number: "" }],
+    };
+    expect(partyConfig.checkRequired(data, cfg).missing).toEqual(["rccm"]);
+  });
+
+  it("a supplier's payment methods answer Payment Method", () => {
+    expect(partyConfig.checkRequired({ payment_methods: ["BANK"] }, [row("SUPPLIER", "payment_method")]).ok).toBe(true);
+  });
+
+  it("names every key as a person would", () => {
+    expect(partyConfig.labelFor("contacts.billing")).toBe("Billing Contact");
+    expect(partyConfig.labelFor("relationship_manager_user_id")).toBe("Account Manager");
+    expect(partyConfig.labelFor("some_new_key")).toBe("Some New Key");
+    expect(partyConfig.labelFor("niu", "Taxpayer No.")).toBe("Taxpayer No.");
+  });
+
+  it("every form field has a label", () => {
+    for (const side of ["CLIENT", "SUPPLIER"]) {
+      for (const k of partyConfig.FORM_FIELDS[side]) expect(partyConfig.FIELD_LABELS[k]).toBeTruthy();
+    }
   });
 });

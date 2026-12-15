@@ -81,6 +81,7 @@ export function EmployeePicker({
   requireAccount = false,
   id = "employee-picker",
   source = "/employees",
+  hideLabel = false,
 }: {
   onPick: (employee: EmployeeHit) => void;
   /** Ids already chosen — filtered out of the results rather than greyed, so
@@ -99,6 +100,9 @@ export function EmployeePicker({
    * account manager picker's `/clients/account-manager-candidates`.
    */
   source?: string;
+  /** The label stays for a screen reader but is not drawn, when a heading
+   *  right above already names the field (audit F-10). */
+  hideLabel?: boolean;
 }) {
   const [open, setOpen] = React.useState(false);
   // The panel is portaled out of any Dialog, whose scroll lock would otherwise
@@ -133,7 +137,7 @@ export function EmployeePicker({
 
   return (
     <div className="flex flex-col gap-2">
-      <label className="micro" htmlFor={id}>
+      <label className={hideLabel ? "sr-only" : "micro"} htmlFor={id}>
         {label}
       </label>
 

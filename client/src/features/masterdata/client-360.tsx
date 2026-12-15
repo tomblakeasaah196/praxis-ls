@@ -7,7 +7,7 @@
  */
 import { pageShell } from "@/lib/layout";
 import { IndexRow } from "@/components/ui/index-row";
-import { tr } from "@/lib/i18n";
+import { tr, tv } from "@/lib/i18n";
 import * as React from "react";
 import { useRecordParam, useTrailTitle } from "@/app/layout/nav-trail-context";
 import { Button } from "@/components/ui/button";
@@ -22,8 +22,13 @@ import { useResource } from "@/lib/use-resource";
 import { enumLabel } from "@/lib/format";
 import * as api from "@/lib/masterdata-api";
 import { ClientForm } from "./clients";
+import { usePartyRegister, REGISTER_PAGE_SIZE } from "./party-register";
+import { PageSettingsButton } from "@/components/page-settings-button";
+import { Pagination } from "@/components/ui/pagination";
 import { PartyDossier } from "./party-360";
 import { MasterDataSettings } from "./master-data-settings";
+import { useImportPartiesItem } from "./import-parties-action";
+import { PageActionsMenu } from "@/components/page-actions-menu";
 import { Modal } from "@/components/ui/modal";
 import { tenant } from "@/lib/api-client";
 import { useCanUseModule, useCan } from "@/lib/route-access";
@@ -36,9 +41,10 @@ const shell = pageShell.wide;
 
 export function ClientsPage() {
   const can = useCan("MOD-03");
-  const clients = useResource(() => api.listClients(), []);
-  const [q, setQ] = React.useState("");
+  const clients = usePartyRegister<api.Client>("/clients", (c) => c.client_id);
+  const { q, setQ, search } = clients;
   const [editing, setEditing] = React.useState<api.Client | "new" | null>(null);
+  const [saves, setSaves] = React.useState(0);
   const [settings, setSettings] = React.useState(false);
   // What clients sent through their portal that is waiting for us — across
   // every client, so an upload never waits for someone to open the right
@@ -56,8 +62,9 @@ export function ClientsPage() {
   const reviewCount = toReview.data?.length ?? 0;
   // A tenant without the client portal answers FEATURE_DISABLED: no queue then.
   const showQueue = canClientPortal && !toReview.error;
+  const importItem = useImportPartiesItem("client");
 
-  const rows = React.useMemo(() => clients.data || [], [clients.data]);
+  const rows = clients.rows;
   /*
    * WHICH RECORD IS OPEN LIVES IN THE URL (`?focus=<id>`), not in state, so
    * that picking one from this list is a step the back and forward arrows can
@@ -72,10 +79,7 @@ export function ClientsPage() {
     openId,
     close,
     preselect,
-  } = useRecordParam(rows, (c) => c.client_id);
-  const filtered = q
-    ? rows.filter((c) => c.name.toLowerCase().includes(q.toLowerCase()))
-    : rows;
+  } = useRecordParam(clients.known, (c) => c.client_id);
   // The list opens on its first row. `preselect` writes the same param with
   // `replace`: the user did not navigate here, so it must not become a step
   // the back arrow can land on. A desktop only — on a phone the client opens
@@ -94,27 +98,24 @@ export function ClientsPage() {
         title={tr("Clients")}
         description="Customer master with a live 360: compliance, KYC, banks, terms and receivables."
         action={
-          <div className="flex flex-wrap items-center gap-2">
-            {showQueue ? (
-              <Button
-                variant="outline"
-                size="sm"
-                icon={null}
-                onClick={() => setQueueOpen(true)}
-                title={tr("Documents and answers clients sent through their portal")}
-              >
-                {tr("To review")}
-                {reviewCount > 0 ? <Pill tone="blue">{String(reviewCount)}</Pill> : null}
-              </Button>
-            ) : null}
-            <Button variant="ghost" size="sm" onClick={() => setSettings(true)}>
-              ⚙ {tr("Settings")}
-            </Button>
+          <div className="flex items-center gap-2">
             {can("create") && (
               <Button onClick={() => setEditing("new")}>
-                {tr("New client")}
+                {tr("New Client")}
               </Button>
             )}
+            <PageSettingsButton label={tr("Settings")} onClick={() => setSettings(true)} />
+            <PageActionsMenu
+              items={[
+                showQueue && {
+                  key: "review",
+                  label: tr("To Review"),
+                  count: reviewCount,
+                  onSelect: () => setQueueOpen(true),
+                },
+                importItem,
+              ]}
+            />
           </div>
         }
       />
@@ -136,17 +137,34 @@ export function ClientsPage() {
         >
           <div className="space-y-2">
             <Input
-              placeholder="Search client…"
+              type="search"
+              aria-label={tr("Search Clients")}
+              placeholder={tr("Name, reference, NIU or email")}
               value={q}
               onChange={(e) => setQ(e.target.value)}
             />
             <div className="space-y-1 rounded-lg border p-1 lg:max-h-[70vh] lg:overflow-auto">
               {clients.loading ? (
                 <LoadingRow label="Loading clients…" />
-              ) : filtered.length === 0 ? (
-                <div className="px-3 py-4 micro">No clients.</div>
+              ) : rows.length === 0 ? (
+                search ? (
+                  <div className="px-3 py-4 micro">
+                    {tv("No client matches “{{q}}”.", { q: search })}
+                  </div>
+                ) : (
+                  <EmptyState
+                    title={tr("No clients yet")}
+                    action={
+                      can("create") ? (
+                        <Button size="sm" onClick={() => setEditing("new")}>
+                          {tr("New Client")}
+                        </Button>
+                      ) : undefined
+                    }
+                  />
+                )
               ) : (
-                filtered.map((c) => {
+                rows.map((c) => {
                   // Bug #10: prefer the lifecycle ladder over the boolean.
                   const status = c.registration_status || (c.is_active ? "ACTIVE" : "DEACTIVATED");
                   const tone = status === "ACTIVE" ? "ok" : status === "PENDING_REVIEW" ? "blue" : "mute";
@@ -165,6 +183,12 @@ export function ClientsPage() {
                 })
               )}
             </div>
+            <Pagination
+              page={clients.page}
+              pageSize={REGISTER_PAGE_SIZE}
+              total={clients.total}
+              onPageChange={clients.setPage}
+            />
           </div>
           {selected ? (
             <PartyDossier
@@ -172,11 +196,12 @@ export function ClientsPage() {
               partyId={selected.client_id}
               onEdit={() => setEditing(selected)}
               onChanged={clients.reload}
+              version={saves}
             />
           ) : (
             <EmptyState
-              title="No client selected"
-              hint="Choose a client from the list."
+              title={clients.focusMissing ? tr("This client could not be found") : tr("No client selected")}
+              hint={clients.focusMissing ? undefined : tr("Choose a client from the list.")}
             />
           )}
         </SplitPane>
@@ -187,6 +212,8 @@ export function ClientsPage() {
           onClose={() => setEditing(null)}
           onSaved={(saved) => {
             clients.reload();
+            // The open 360 re-reads too: its header kept the old name (P-01).
+            setSaves((n) => n + 1);
             // A new client is the one the operator wants next: its papers
             // and Activate are on its 360. The reload that holds it is still
             // in flight, hence by id (OUT-6, live QA 08/12/2026).

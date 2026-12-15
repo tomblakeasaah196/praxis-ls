@@ -71,8 +71,9 @@ import { AuditPage } from "./governance/audit";
 import { NotificationsPage } from "./governance/notifications";
 import { ApprovalChainsPage } from "./governance/approval-chains";
 import { ApprovalsPage } from "./governance/approvals";
-import { ClientsPage as MasterClientsPage } from "./master/clients";
-import { SuppliersPage as MasterSuppliersPage } from "./master/suppliers";
+// X-04: the live registers, not the dead flat tables they replaced.
+import { ClientsPage as MasterClientsPage } from "./masterdata/client-360";
+import { SuppliersPage as MasterSuppliersPage } from "./masterdata/suppliers";
 import { CorporateEntitiesPage } from "./masterdata/corporate-entities";
 import { EntityDossierPage } from "./masterdata/entity-360";
 import { ExpenseRatesPage } from "./masterdata/expense-rates";
@@ -109,6 +110,41 @@ import { SupportPage } from "./support/support-page";
 import { HelpPage } from "./help/help-page";
 
 /* ── fixtures ─────────────────────────────────────────────────────────────── */
+
+/** A party 360 payload (X-04): the live Clients and Suppliers registers open
+ *  one beside the list. */
+function partyDossier(
+  party: Record<string, unknown>,
+  kpis: Record<string, unknown>,
+  extra: Record<string, unknown>,
+) {
+  return {
+    party: {
+      ref: "REF-001",
+      legal_name: party.name,
+      is_active: true,
+      country_code: "CM",
+      compliance_state: "OK",
+      registration_status: "ACTIVE",
+      verification_status: "VERIFIED",
+      hard_blocked_at: null,
+      ...party,
+    },
+    kpis,
+    compliance: { compliance_state: "OK", can_verify: false, flags: [] },
+    gl_parity: { flagged: false, mismatch: 0 },
+    contacts: [],
+    addresses: [],
+    banks: [],
+    documents: [],
+    registrations: [],
+    beneficial_owners: [],
+    aliases: [],
+    duplicate_candidates: [],
+    pending_changes: [],
+    ...extra,
+  };
+}
 
 const CLIENTS = [
   {
@@ -369,7 +405,17 @@ const LEAD_ROWS = [
 ];
 
 const QUOTATION_ID = "0f0e0d0c-0b0a-4908-8706-050403020100";
-const QUOTATION_SECTIONS = ["cover", "about_us", "needs", "solution", "scope", "pricing", "terms", "case_stories", "next_steps"].map((k) => ({
+const QUOTATION_SECTIONS = [
+  "cover",
+  "about_us",
+  "needs",
+  "solution",
+  "scope",
+  "pricing",
+  "terms",
+  "case_stories",
+  "next_steps",
+].map((k) => ({
   section_key: k,
   enabled: true,
   body_en: k === "solution" ? "Door to door, every week." : null,
@@ -398,9 +444,25 @@ const QUOTATION = {
   margin_percent: null,
   own_cost_total: null,
   valid_until: "2026-12-31",
-  lines: [{ quotation_line_id: "ql1", dictionary_item_id: null, label: "Road haulage", qty: 1, unit_price: 1_000_000, is_disbursement: false, tax_code_id: null }],
+  lines: [
+    {
+      quotation_line_id: "ql1",
+      dictionary_item_id: null,
+      label: "Road haulage",
+      qty: 1,
+      unit_price: 1_000_000,
+      is_disbursement: false,
+      tax_code_id: null,
+    },
+  ],
   sections: QUOTATION_SECTIONS,
-  quote_request: { quote_request_id: "r1", public_ref: "SQ-2026-0042", stage: "QUOTED", title: null, lead_id: "l1" },
+  quote_request: {
+    quote_request_id: "r1",
+    public_ref: "SQ-2026-0042",
+    stage: "QUOTED",
+    title: null,
+    lead_id: "l1",
+  },
   costing: null,
   workings: null,
   views: [],
@@ -414,7 +476,9 @@ const QUOTATION_TEMPLATES = [
     service_type_ids: [],
     is_default: true,
     active: true,
-    sections: Object.fromEntries(QUOTATION_SECTIONS.map((s) => [s.section_key, { enabled: true }])),
+    sections: Object.fromEntries(
+      QUOTATION_SECTIONS.map((s) => [s.section_key, { enabled: true }]),
+    ),
   },
 ];
 
@@ -431,12 +495,30 @@ const LEAD_DOSSIER = {
     owner_name: "Awa N.",
     created_at: "2026-07-01T09:00:00Z",
   },
-  next_step: { task_id: "t1", action: "Call back", due_at: "2026-07-03T08:00:00Z", overdue: true },
+  next_step: {
+    task_id: "t1",
+    action: "Call back",
+    due_at: "2026-07-03T08:00:00Z",
+    overdue: true,
+  },
   next_step_required: true,
   counts: { activity: 2, requests: 1, quotations: 0 },
   activity: [
-    { type: "activity", at: "2026-07-02T10:00:00Z", kind: "CALL", body: "Wants a rate to Bangui", author_name: "Awa N.", ref: { type: "lead_activity", id: "a1" } },
-    { type: "profile_share", at: "2026-07-02T11:00:00Z", kind: "OPENED", title: "Paul M.", ref: { type: "company_profile_share", id: "s1" } },
+    {
+      type: "activity",
+      at: "2026-07-02T10:00:00Z",
+      kind: "CALL",
+      body: "Wants a rate to Bangui",
+      author_name: "Awa N.",
+      ref: { type: "lead_activity", id: "a1" },
+    },
+    {
+      type: "profile_share",
+      at: "2026-07-02T11:00:00Z",
+      kind: "OPENED",
+      title: "Paul M.",
+      ref: { type: "company_profile_share", id: "s1" },
+    },
   ],
   requests: [
     {
@@ -598,7 +680,11 @@ const AREAS: Area[] = [
               status: "DRAFT",
             },
           ],
-          "/office-expenses/totals": { mtd: 185_000, ytd: 1_240_000, draft_count: 1 },
+          "/office-expenses/totals": {
+            mtd: 185_000,
+            ytd: 1_240_000,
+            draft_count: 1,
+          },
         },
         populatedProof: /Electricity — August/,
       },
@@ -714,7 +800,11 @@ const AREAS: Area[] = [
         path: `/sales/quotations/${QUOTATION_ID}`,
         pattern: "/sales/quotations/:quotationId",
         routes: {
-          [`/quotations/${QUOTATION_ID}/preview`]: { html: "<p>Preview</p>", language: "EN", output: "FULL" },
+          [`/quotations/${QUOTATION_ID}/preview`]: {
+            html: "<p>Preview</p>",
+            language: "EN",
+            output: "FULL",
+          },
           [`/quotations/${QUOTATION_ID}`]: QUOTATION,
           "/quotations/templates": QUOTATION_TEMPLATES,
           "/quotations/settings": { enabled: true, target_margin_percent: 20 },
@@ -773,7 +863,9 @@ const AREAS: Area[] = [
         render: () => (
           <main>
             <h1>Ops</h1>
-            <RoleHiddenFields role={{ role_id: "r1", name: "Ops", code: "OPS" }} />
+            <RoleHiddenFields
+              role={{ role_id: "r1", name: "Ops", code: "OPS" }}
+            />
           </main>
         ),
         routes: {
@@ -818,7 +910,13 @@ const AREAS: Area[] = [
         routes: {
           "/compliance/board": {
             total: 2,
-            counts: { all: 3, documents: 2, parties: 1, finance: 0, signatures: 0 },
+            counts: {
+              all: 3,
+              documents: 2,
+              parties: 1,
+              finance: 0,
+              signatures: 0,
+            },
             document_types: [
               {
                 document_type_id: "t1",
@@ -1053,8 +1151,19 @@ const AREAS: Area[] = [
               name: "Final invoice",
               is_active: true,
               steps: [
-                { workflow_step_id: "s1", step_seq: 1, step_kind: "APPROVE", approver_kind: "LINE_MANAGER" },
-                { workflow_step_id: "s2", step_seq: 2, step_kind: "APPROVE", approver_kind: "ROLE", role_id: "r1" },
+                {
+                  workflow_step_id: "s1",
+                  step_seq: 1,
+                  step_kind: "APPROVE",
+                  approver_kind: "LINE_MANAGER",
+                },
+                {
+                  workflow_step_id: "s2",
+                  step_seq: 2,
+                  step_kind: "APPROVE",
+                  approver_kind: "ROLE",
+                  role_id: "r1",
+                },
               ],
               step_count: 2,
               version_no: 2,
@@ -1100,12 +1209,68 @@ const AREAS: Area[] = [
       {
         name: "Clients",
         render: () => <MasterClientsPage />,
-        routes: { "/clients": CLIENTS, "/entities": ENTITIES },
+        // The live register opens the first client's 360 beside the list on
+        // a desktop, so the dossier is covered too (X-04).
+        routes: {
+          "/clients/c1/360": partyDossier(
+            { client_id: "c1", name: "Bolloré Logistics" },
+            {
+              outstanding: 0,
+              overdue: 0,
+              oldest_due_date: null,
+              credit_limit: 0,
+              credit_available: 0,
+              ytd_revenue: 0,
+              dossiers_in_progress: 0,
+              aging: {
+                current: 0,
+                d1_30: 0,
+                d31_60: 0,
+                d61_90: 0,
+                d90_plus: 0,
+              },
+            },
+            { dossiers: [], invoices: [], receipts: [], advances: [] },
+          ),
+          "/clients": CLIENTS,
+          "/entities": ENTITIES,
+        },
       },
       {
         name: "Suppliers",
         render: () => <MasterSuppliersPage />,
         routes: {
+          "/suppliers/s1/360": partyDossier(
+            { supplier_id: "s1", name: "Total Energies" },
+            {
+              payables: 0,
+              overdue_payables: 0,
+              oldest_due_date: null,
+              ytd_spend: 0,
+              open_purchase_orders: 0,
+              aging: {
+                current: 0,
+                d1_30: 0,
+                d31_60: 0,
+                d61_90: 0,
+                d90_plus: 0,
+              },
+            },
+            {
+              purchase_orders: [],
+              supplier_invoices: [],
+              scorecard: {
+                score_on_time: 80,
+                score_claims: 90,
+                score_disputes: 90,
+                score_responsiveness: 75,
+                score_safety: 85,
+                score_compliance: 100,
+                score_overall: 88,
+                estimated: ["score_claims", "score_safety"],
+              },
+            },
+          ),
           "/suppliers": [
             { supplier_id: "s1", name: "Total Energies", is_active: true },
           ],
@@ -1174,12 +1339,20 @@ const AREAS: Area[] = [
             public_summary_en: "Freight forwarder in Douala.",
             public_coverage: [{ country_code: "CM", label_en: "Cameroon" }],
             public_focus: [
-              { service_type_key: "sea_freight", mode: "sea", label_en: "Sea freight" },
+              {
+                service_type_key: "sea_freight",
+                mode: "sea",
+                label_en: "Sea freight",
+              },
             ],
             public_cover_vault_id: null,
           },
           "/site-settings/service-types": [
-            { key: "sea_freight", label: { fr: "Fret maritime", en: "Sea freight" }, mode: "sea" },
+            {
+              key: "sea_freight",
+              label: { fr: "Fret maritime", en: "Sea freight" },
+              mode: "sea",
+            },
           ],
         },
         populatedProof: /Public story/i,
@@ -1801,15 +1974,42 @@ const AREAS: Area[] = [
         name: "Calls",
         render: () => <CallsPage />,
         routes: {
-          "/settings/comms/call_recording": { value: { enabled: true, retention_days: 30 } },
-          "/settings/comms/call_noise_suppression": { value: { enabled: false } },
+          "/settings/comms/call_recording": {
+            value: { enabled: true, retention_days: 30 },
+          },
+          "/settings/comms/call_noise_suppression": {
+            value: { enabled: false },
+          },
           "/settings/comms/call_privacy": { value: { relay_only: false } },
-          "/me/preferences/calls": { doNotDisturb: false, quietHours: { from: "20:00", to: "07:00" }, hideLastSeen: true },
-          "/smartcomm/calls/capabilities": { calls: true, can_dial: true, recording: true, settings_admin: true },
+          "/me/preferences/calls": {
+            doNotDisturb: false,
+            quietHours: { from: "20:00", to: "07:00" },
+            hideLastSeen: true,
+          },
+          "/smartcomm/calls/capabilities": {
+            calls: true,
+            can_dial: true,
+            recording: true,
+            settings_admin: true,
+          },
           "/smartcomm/calls/processing": {
             recording_enabled: true,
-            transcription: [{ vendor: "groq", role: "first", name: "Groq", country: "United States" }],
-            summary: [{ vendor: "gemini", role: "first", name: "Google (Gemini)", country: "United States" }],
+            transcription: [
+              {
+                vendor: "groq",
+                role: "first",
+                name: "Groq",
+                country: "United States",
+              },
+            ],
+            summary: [
+              {
+                vendor: "gemini",
+                role: "first",
+                name: "Google (Gemini)",
+                country: "United States",
+              },
+            ],
             network: [],
           },
         },
@@ -1868,7 +2068,8 @@ const AREAS: Area[] = [
              the page around the iframe, not the card's own markup. */
           "/mail/signature/card": {
             kind: "card",
-            document: "<!doctype html><html><body><p>Amina Ndoumbe</p></body></html>",
+            document:
+              "<!doctype html><html><body><p>Amina Ndoumbe</p></body></html>",
             width: 650,
             height: 325,
             gaps: [],
@@ -1972,7 +2173,9 @@ const AREAS: Area[] = [
             },
             questions: 3,
             avg_cost_per_question_xaf: 12.5,
-            people: [{ user_id: "u1", name: "Awa", questions: 3, spent_xaf: 84000 }],
+            people: [
+              { user_id: "u1", name: "Awa", questions: 3, spent_xaf: 84000 },
+            ],
             recent: [
               {
                 key: "m1",
@@ -2293,12 +2496,28 @@ const AREAS: Area[] = [
               {
                 slug: "getting-started",
                 title: "Getting Started",
-                summary: "Your first day: signing in, finding your way, and where to look when you are stuck.",
+                summary:
+                  "Your first day: signing in, finding your way, and where to look when you are stuck.",
                 area: null,
                 order: 0,
                 sections: [
-                  { id: "gs-sign-in", title: "Sign In", screen: "/login", tasks: [{ id: "gs-sign-in-password", title: "Sign In With Your Password" }] },
-                  { id: "gs-search", title: "Search With ⌘K", screen: null, tasks: [] },
+                  {
+                    id: "gs-sign-in",
+                    title: "Sign In",
+                    screen: "/login",
+                    tasks: [
+                      {
+                        id: "gs-sign-in-password",
+                        title: "Sign In With Your Password",
+                      },
+                    ],
+                  },
+                  {
+                    id: "gs-search",
+                    title: "Search With ⌘K",
+                    screen: null,
+                    tasks: [],
+                  },
                 ],
               },
               {
@@ -2307,7 +2526,14 @@ const AREAS: Area[] = [
                 summary: "Invoices, receipts and the ledger.",
                 area: "finance",
                 order: null,
-                sections: [{ id: "finance-invoices", title: "Invoices", screen: "/finance/invoices", tasks: [] }],
+                sections: [
+                  {
+                    id: "finance-invoices",
+                    title: "Invoices",
+                    screen: "/finance/invoices",
+                    tasks: [],
+                  },
+                ],
               },
             ],
             videos: [],
@@ -2347,7 +2573,10 @@ describe.each(CASES)(
     it.runIf(has("loading"))(
       "loading state is clean and announced",
       async () => {
-        const { container } = renderScreen(renderCase(), { ...at, pending: true });
+        const { container } = renderScreen(renderCase(), {
+          ...at,
+          pending: true,
+        });
         // F10: skeletons carry role="status" so the wait is announced rather than
         // being a silent blank region.
         expect(
@@ -2390,19 +2619,20 @@ describe.each(CASES)(
     it.runIf(has("empty"))(
       "empty state is clean and is not the developer default",
       async () => {
-      const f: ScreenFixtures = {
-        routes: Object.fromEntries(
-          Object.keys(routes ?? {}).map((k) => [k, []]),
-        ),
-      };
-      const { container } = renderScreen(renderCase(), { ...at, ...f });
-      await waitFor(() =>
-        expect(container.querySelector('[aria-busy="true"]')).toBeFalsy(),
-      );
-      // F11: "No records returned." is the fallback nobody should be shipping.
-      expect(container.textContent).not.toMatch(/No records returned\./);
-      expect(await scan(container)).toHaveNoViolations();
-    });
+        const f: ScreenFixtures = {
+          routes: Object.fromEntries(
+            Object.keys(routes ?? {}).map((k) => [k, []]),
+          ),
+        };
+        const { container } = renderScreen(renderCase(), { ...at, ...f });
+        await waitFor(() =>
+          expect(container.querySelector('[aria-busy="true"]')).toBeFalsy(),
+        );
+        // F11: "No records returned." is the fallback nobody should be shipping.
+        expect(container.textContent).not.toMatch(/No records returned\./);
+        expect(await scan(container)).toHaveNoViolations();
+      },
+    );
 
     it("populated state is clean, with exactly one h1", async () => {
       const { container } = renderScreen(renderCase(), { ...at, routes });

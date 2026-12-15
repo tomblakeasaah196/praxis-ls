@@ -305,12 +305,21 @@ module.exports = {
   // omitting it returns the unfiltered administrative view.
   listApprovals: (client, q, viewer = null) => repo.listApprovals(client, q, viewer),
   actApproval: async (client, opts) => {
-    const result = await executor.act(client, opts);
-    if (result.completed && result.entityRef) {
-      result.dispatch = result.approved
-        ? await onApproved.dispatch(client, result.entityRef, opts.actor || {})
-        : await onApproved.dispatchReject(client, result.entityRef, opts.actor || {});
-    }
-    return result;
+    const run = async () => {
+      const result = await executor.act(client, opts);
+      if (result.completed && result.entityRef) {
+        result.dispatch = result.approved
+          ? await onApproved.dispatch(client, result.entityRef, opts.actor || {})
+          : await onApproved.dispatchReject(client, result.entityRef, opts.actor || {});
+      }
+      return result;
+    };
+    // A record whose handler is transaction-safe (on-approved isAtomic, the
+    // master-data changes of D1) is decided and applied together: a change
+    // that can no longer apply leaves its task waiting, not APPROVED with
+    // nothing applied. Every other handler keeps its own transactions.
+    const probe = await client.query("SELECT entity_ref FROM approval_task WHERE approval_task_id = $1", [opts.approvalTaskId]);
+    const ref = probe && probe.rows && probe.rows[0] ? probe.rows[0].entity_ref : null;
+    return ref && onApproved.isAtomic(ref) ? atomically(client, run) : run();
   },
 };

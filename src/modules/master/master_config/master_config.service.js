@@ -115,7 +115,7 @@ async function missingActivationFields(client, { appliesTo, kind, party = {} }) 
   const byKey = new Map(config.map((c) => [c.field_key, c]));
   return chk.missing.map((key) => ({
     field_key: key,
-    label: byKey.get(key)?.label_override || key,
+    label: partyConfig.labelFor(key, byKey.get(key)?.label_override),
   }));
 }
 
@@ -126,14 +126,17 @@ async function missingActivationFields(client, { appliesTo, kind, party = {} }) 
  */
 async function enforceRequired(client, appliesTo, data) {
   const a = normApplies(appliesTo);
-  const rows = await repo.loadConfig(client, a);
-  const chk = partyConfig.checkRequired(data || {}, partyConfig.effectiveConfig(a, rows));
+  const config = partyConfig.effectiveConfig(a, await repo.loadConfig(client, a));
+  const chk = partyConfig.checkRequired(data || {}, config);
   if (!chk.ok) {
+    // Named as the form names them (F-05), never "contacts.billing".
+    const byKey = new Map(config.map((c) => [c.field_key, c]));
+    const labels = chk.missing.map((k) => partyConfig.labelFor(k, byKey.get(k) && byKey.get(k).label_override));
     throw new AppError(
       "REQUIRED_FIELDS_MISSING",
-      `Missing required field(s): ${chk.missing.join(", ")}`,
+      `Still required: ${labels.join(", ")}.`,
       422,
-      chk.missing.reduce((acc, k) => ({ ...acc, [k]: ["required by tenant policy"] }), {}),
+      chk.missing.reduce((acc, k, i) => ({ ...acc, [k]: [`${labels[i]} is required.`] }), {}),
     );
   }
 }

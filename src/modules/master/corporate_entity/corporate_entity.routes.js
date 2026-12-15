@@ -4,7 +4,8 @@ const express = require("express");
 const { authMiddleware } = require("../../../middleware/auth");
 const { requirePermission } = require("../../../middleware/rbac");
 const { pickList } = require("../../../middleware/pick-list");
-const { mountEntityNested } = require("../_shared/nested");
+const { mountEntityNested, validate } = require("../_shared/nested");
+const { partyCommon } = require("@praxis/shared");
 const controller = require("./corporate_entity.controller");
 const validator = require("./corporate_entity.validator");
 
@@ -78,6 +79,10 @@ router.patch("/:id", requirePermission(MODULE, "edit"), validator.update, contro
 // kept for the published route and the AI tool, and now routes through it.
 router.post("/:id/status", requirePermission(MODULE, "edit"), validator.setStatus, controller.setStatus);
 router.post("/:id/active", requirePermission(MODULE, "edit"), validator.setActive, controller.setActive);
+// A status change waiting on the Corporate Entities chain (D1), decided from
+// the 360's Pending Approval card: the chain's step decides, as in Approvals.
+router.post("/:id/change-requests/:crid/approve", requirePermission(MODULE, "view"), validate(partyCommon.changeDecision), controller.approveChange);
+router.post("/:id/change-requests/:crid/reject", requirePermission(MODULE, "view"), validate(partyCommon.changeDecision), controller.rejectChange);
 // Group structure (parent, relationship, ownership, consolidation).
 router.post("/:id/structure", requirePermission(MODULE, "edit"), validator.setStructure, controller.setStructure);
 // The two characters that lead this entity's OPERATION-file references. Its own

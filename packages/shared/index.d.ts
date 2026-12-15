@@ -532,6 +532,15 @@ export declare namespace partyCommon {
   const blockReason: z.ZodObject<Record<string, z.ZodTypeAny>>;
   const ROLE_TAGS: readonly string[];
   const ADDRESS_TYPES: readonly string[];
+  /** The bulk import's upload body (D7): the filled template as a data URL. */
+  const importUpload: z.ZodObject<{ file: z.ZodString; filename: z.ZodOptional<z.ZodString> }>;
+  /** …plus the reviewer's choices: sheet row → a record id, "new" or "skip". */
+  const importCommit: z.ZodObject<{
+    file: z.ZodString;
+    filename: z.ZodOptional<z.ZodString>;
+    decisions: z.ZodOptional<z.ZodType<Record<string, string>>>;
+  }>;
+  const IMPORT_DECISIONS: readonly ["new", "skip"];
 }
 
 /**
@@ -593,6 +602,12 @@ export declare namespace entityCommon {
   const ESTABLISHMENT_KINDS: readonly string[];
   const RELATIONSHIP_TYPES: readonly string[];
   const LIFECYCLE_STATES: readonly string[];
+  /** Legal lifecycle moves from each state: the API refuses anything else. */
+  const LIFECYCLE_TRANSITIONS: Readonly<Record<string, readonly string[]>>;
+  /** Title Case label per lifecycle state. */
+  const LIFECYCLE_LABELS: Readonly<Record<string, string>>;
+  /** Target states a move into needs a written reason for. */
+  const LIFECYCLE_REASON_REQUIRED: readonly string[];
   const ACCOUNTING_FRAMEWORKS: readonly string[];
   const CONTACT_ROLE_TAGS: readonly string[];
 }
@@ -632,6 +647,11 @@ export declare namespace partyConfig {
     data: Record<string, unknown>,
     config: FieldConfig[],
   ): { ok: boolean; missing: string[] };
+  /** The fields the New Client / New Supplier forms fill (D6). */
+  const FORM_FIELDS: { CLIENT: string[]; SUPPLIER: string[] };
+  const FIELD_LABELS: Record<string, string>;
+  function isFormField(appliesTo: string, key: string): boolean;
+  function labelFor(key: string, override?: string | null): string;
 }
 
 /** A country as the reference module and the picker render it. */

@@ -3,6 +3,7 @@
 const {
   insertOne, getById, page, updateOne, splitTotal,
 } = require("../../../shared/db/query-helpers");
+const { identityPrefix } = require("../../../shared/db/identity-schema");
 
 /**
  * Columns a caller may write. Declared explicitly rather than inferred from the
@@ -180,9 +181,16 @@ async function ancestors(client, id) {
  */
 async function collections(client, id) {
   const people = await client.query(
-    `SELECT p.*, e.code AS holder_entity_code, e.legal_name AS holder_entity_name
+    `SELECT p.*, e.code AS holder_entity_code, e.legal_name AS holder_entity_name,
+            em.full_name AS employee_name, cm.name AS client_name, sm.name AS supplier_name
        FROM entity_person p
        LEFT JOIN corporate_entity e ON e.entity_id = p.holder_entity_id
+       -- The names behind the "Is also an employee / client / supplier" links
+       -- (audit E-07): the edit form's searched pickers show who is linked
+       -- without loading three whole registers to find one name.
+       LEFT JOIN employee em ON em.employee_id = p.employee_id
+       LEFT JOIN client_master cm ON cm.client_id = p.client_id
+       LEFT JOIN supplier_master sm ON sm.supplier_id = p.supplier_id
       WHERE p.entity_id = $1
       ORDER BY p.role, p.ownership_percent DESC NULLS LAST, p.full_name`,
     [id],
@@ -269,10 +277,16 @@ async function documentsAndTax(client, id) {
 
 /** The obligation calendar rows for this entity (0342's tax_calendar). */
 async function taxObligations(client, id, { limit = 24 } = {}) {
+  // `app_user` is identity data and lives in LIVE whatever schema this client
+  // is on; in TEST the sandbox copy is a mirror that may not hold the name.
+  const idp = await identityPrefix(client);
   const { rows } = await client.query(
-    `SELECT c.*, tr.tax_kind, tr.country_code, tr.tax_number
+    `SELECT c.*, tr.tax_kind, tr.country_code, tr.tax_number,
+            u.full_name AS responsible_name
        FROM tax_calendar c
        LEFT JOIN entity_tax_registration tr ON tr.tax_registration_id = c.tax_registration_id
+       -- Who files it (audit E-06): the Filing Calendar's Assign shows the name.
+       LEFT JOIN ${idp}app_user u ON u.user_id = c.responsible_user_id
       WHERE c.entity_id = $1
       ORDER BY c.status = 'PENDING' DESC, c.due_on
       LIMIT $2`,

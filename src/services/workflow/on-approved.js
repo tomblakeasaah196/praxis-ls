@@ -13,10 +13,26 @@
 
 const handlers = new Map();
 const rejectHandlers = new Map();
+/**
+ * Prefixes whose handlers are transaction-safe (they use `atomically`, never a
+ * raw BEGIN). For these, the decision and the handler commit together: a
+ * handler that refuses (a change that can no longer apply) leaves the task
+ * PENDING rather than APPROVED with nothing applied.
+ */
+const atomicPrefixes = new Set();
 
-/** Register `fn(client, { id, entityRef, actor })` for an entity_ref prefix. */
-function register(prefix, fn) {
+/**
+ * Register `fn(client, { id, entityRef, actor })` for an entity_ref prefix.
+ * `opts.atomic` declares the handler transaction-safe (see atomicPrefixes).
+ */
+function register(prefix, fn, opts = {}) {
   handlers.set(prefix, fn);
+  if (opts.atomic === true) atomicPrefixes.add(prefix);
+}
+
+/** May the decision on this entity_ref run in one transaction with its handler? */
+function isAtomic(entityRef) {
+  return atomicPrefixes.has(String(entityRef || "").split(":")[0]);
 }
 
 /** Register the REJECT counterpart — called when a chain completes as rejected,
@@ -48,4 +64,4 @@ async function dispatchReject(client, entityRef, actor = {}) {
   return { dispatched: true, result };
 }
 
-module.exports = { register, registerReject, dispatch, dispatchReject, handlerFor, _handlers: handlers };
+module.exports = { register, registerReject, dispatch, dispatchReject, handlerFor, isAtomic, _handlers: handlers };

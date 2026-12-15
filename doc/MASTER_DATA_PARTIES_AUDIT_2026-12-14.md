@@ -166,6 +166,31 @@ Owner: **FIX CHAT** (the separate fixes chat), **IMPORT CHAT** (D7), **CHAPTER C
 |---|---|---|---|---|---|---|---|
 | G-04 | INFO | There is no import (CSV or xlsx) for Clients, Suppliers or Corporate Entities, on either side. Only the Financial Dictionary has one. | `none` | Per Q7. | Code | D7 | IMPORT CHAT |
 
+## State at Finish (fixes chat, 15/12/2026)
+
+Every FIX CHAT row has a fix: 60 DONE, 3 DONE NO TEST (L-04, E-13, E-15), none PARTIAL or OPEN. The tracker carries the files, the test and the date of each.
+
+What changed, in short:
+
+- **D1.** A governed change to a client, a supplier or a corporate entity in LIVE opens an approval on the register's own chain (seed 90991: one CEO step, editable in Control · Approval Chains). TEST applies at once. The approval names the record and the change from and to; the requester is never offered Approve; the CEO's own item is logged as such.
+- **D2.** Activate refuses, in words, while anything on Required to Activate is missing, in TEST and in LIVE.
+- **D3.** The 360 header keeps Mail and Edit in view; the rest is behind Client Actions / Supplier Actions, destructive last and confirmed. Corporate Entities the same with Edit Details.
+- **D6, D8, X-01, X-04** as decided. The dead flat Clients and Suppliers tables are gone; the axe test now audits the live registers and found a heading-order skip, fixed.
+- **Found on the way:** 442 dictionary keys per side sat at the top level of the en and fr objects, after the mail section, where `tr()` never looks. Every French string added since the approvals work rendered English. They are in `strings` now, with a test that renders the 360 in French.
+
+Checked on a local filming copy (TEST and LIVE, desktop 1440 and phone 390) as Serge, Brice, Josiane and Patrick: Clients, Suppliers and Corporate Entities open for all four with no access refusal and no sideways scroll; write buttons appear only for the roles that hold them; Brice (read only) gets no actions menu. In LIVE, Josiane created a client, Activate refused with what is missing, a legal-name edit said Sent for approval and showed on the 360 card without Approve for her; Control · Approvals listed it by the client's name; Patrick approved it on the card and the header changed.
+
+Not verified, or left:
+
+- Client receivables still sum invoice amounts as recorded; P-03 fixed the supplier side only, as the row named.
+- Pickers that read `/clients` without paging (outside this register) still show the first 50.
+- Edit cannot clear an NIU on the server; it is removed on the Registrations tab.
+- Party document types open to either register's grant (MOD-03 or MOD-04).
+- The letterhead studio's Edit In still leaves by a full page load.
+- Verify on a party registration row is not offered (no party-side verify route).
+- The client-portal review queue answers FEATURE_DISABLED on a tenant without the portal; the Clients page hides it then, as designed.
+- Not checked in a real phone browser; the phone checks were a 390px viewport in Chromium.
+
 ## Left for the chapter chat
 
 - G-02 (D5): an invented Sales person in `scripts/video/cast.js`.

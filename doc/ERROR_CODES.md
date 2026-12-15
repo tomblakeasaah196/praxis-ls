@@ -25,7 +25,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NOT_A_MEMBER` | `PERMISSION_DENIED` | 7× |
 | `NOT_YOURS` | `PERMISSION_DENIED` | 3× |
 
-## All codes (847)
+## All codes (852)
 
 | Code | Status | Raised | Alias of |
 |---|---|---|---|
@@ -35,7 +35,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `ACCOUNT_MISMATCH` | 422 | 1× | — |
 | `ACCOUNT_NOT_CASH_CAPABLE` | 422 | 1× | — |
 | `ACCOUNT_NOT_POSTABLE` | 422 | 1× | — |
-| `ACTIVATION_REQUIREMENTS_MISSING` | 422 | 1× | — |
+| `ACTIVATION_REQUIREMENTS_MISSING` | 422 | 2× | — |
 | `ADVANCE_NOT_CLEARED` | 422 | 2× | — |
 | `ADVANCE_REQUEST_OPEN` | 409 | 1× | — |
 | `ADVANCE_REQUEST_STALE` | 409 | 1× | — |
@@ -49,7 +49,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `ALREADY_CLIENT` | 409 | 1× | — |
 | `ALREADY_CLOCKED_IN` | 409 | 3× | — |
 | `ALREADY_CLOSED` | 422 | 3× | — |
-| `ALREADY_DECIDED` | 409, 422 | 5× | — |
+| `ALREADY_DECIDED` | 409, 422 | 4× | — |
 | `ALREADY_DECLINED` | 409 | 1× | — |
 | `ALREADY_DELIVERED` | — | 1× | — |
 | `ALREADY_DISOWNED` | 409 | 2× | — |
@@ -86,7 +86,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `AUDITOR_ACCESS_ENDED` | — | 1× | — |
 | `AUDITOR_CHAT_LIMITED` | — | 1× | — |
 | `AUDITOR_CONVERSATION` | 422 | 1× | — |
-| `AUTH_REQUIRED` | 401 | 18× | — |
+| `AUTH_REQUIRED` | 401 | 19× | — |
 | `BACKUP_KEY_NOT_SET` | 503 | 2× | — |
 | `BAD_ACTION` | 422 | 4× | — |
 | `BAD_AMOUNT` | 422 | 16× | `INVALID_AMOUNT` |
@@ -99,6 +99,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `BAD_BASE` | 400 | 1× | — |
 | `BAD_CAP` | 422 | 1× | — |
 | `BAD_CATEGORY` | 422 | 1× | — |
+| `BAD_CHANGE` | 422 | 2× | — |
 | `BAD_CLOSE_REASON` | 500 | 1× | — |
 | `BAD_CODE` | 422 | 2× | — |
 | `BAD_CONTEXT` | 422 | 1× | — |
@@ -126,7 +127,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `BAD_ORIGINAL` | 422 | 1× | — |
 | `BAD_OTP_SUBJECT` | 422 | 1× | — |
 | `BAD_PARENT` | 422, 500 | 3× | — |
-| `BAD_PARTY_KIND` | 422 | 11× | — |
+| `BAD_PARTY_KIND` | 422 | 12× | — |
 | `BAD_PORTAL` | 422 | 1× | — |
 | `BAD_PRINCIPAL` | 422 | 2× | — |
 | `BAD_PROOF_METHOD` | 500 | 1× | — |
@@ -159,7 +160,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `BAD_TOKEN` | 500 | 1× | — |
 | `BAD_TOTALS` | 422 | 1× | — |
 | `BAD_TRAINING_MODE` | — | 1× | — |
-| `BAD_TRANSITION` | 422 | 3× | — |
+| `BAD_TRANSITION` | 409, 422 | 3× | — |
 | `BAD_VALUE` | 400, 422 | 14× | — |
 | `BAD_WINDOW` | 422 | 1× | — |
 | `BASE_CURRENCY` | 409, 422 | 2× | — |
@@ -180,6 +181,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `CATEGORY_LOCKED` | 422 | 2× | — |
 | `CEO_OVERRIDE_CONFIRM` | 409 | 1× | — |
 | `CEO_ROLE_FIXED` | 409 | 2× | — |
+| `CHANGE_ALREADY_PENDING` | 409 | 1× | — |
 | `CLASH_DETECTED` | 409 | 1× | — |
 | `CLASS_MISMATCH` | 422 | 1× | — |
 | `CLIENT_CLOSED_REQUEST` | 499 | 1× | — |
@@ -323,10 +325,10 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `IDEMPOTENCY_KEY_REUSED` | 422 | 1× | — |
 | `IMAGE_PROCESSING_FAILED` | 422 | 1× | — |
 | `IMAGE_TOO_LARGE` | 413 | 8× | — |
-| `IMPORT_EMPTY` | 422 | 1× | — |
-| `IMPORT_EMPTY_FILE` | 400 | 1× | — |
-| `IMPORT_ROW_INVALID` | 422 | 1× | — |
-| `IMPORT_TOO_LARGE` | 422 | 1× | — |
+| `IMPORT_EMPTY` | 422 | 2× | — |
+| `IMPORT_EMPTY_FILE` | 400 | 2× | — |
+| `IMPORT_ROW_INVALID` | 422 | 2× | — |
+| `IMPORT_TOO_LARGE` | 422 | 2× | — |
 | `IMPORT_UNREADABLE` | 422 | 2× | — |
 | `INACTIVE_SERVICE_TYPE` | 422 | 1× | — |
 | `INCOMPLETE` | — | 2× | — |
@@ -459,7 +461,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NOT_EDITABLE` | 400 | 1× | — |
 | `NOT_ELIGIBLE` | 403 | 4× | — |
 | `NOT_ENABLED` | 400 | 4× | — |
-| `NOT_FOUND` | 404, 422 | 875× | — |
+| `NOT_FOUND` | 404, 422 | 880× | — |
 | `NOT_GROUP_OWNER` | 403 | 1× | — |
 | `NOT_IN_TRASH` | 409 | 1× | — |
 | `NOT_LEAF` | 422 | 1× | — |
@@ -606,7 +608,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `PAYSLIP_NOT_ISSUED` | 422 | 1× | — |
 | `PERIOD_CLOSED` | 422 | 1× | — |
 | `PERIOD_NOT_OPEN` | 422 | 1× | — |
-| `PERMISSION_DENIED` | 403 | 15× | — |
+| `PERMISSION_DENIED` | 403 | 17× | — |
 | `PERSONAL_MAILBOX` | — | 1× | — |
 | `PERSONAL_ROLE` | 409 | 4× | — |
 | `PICK_LIST_SHAPE` | 500 | 2× | — |
@@ -787,6 +789,9 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `SUMMARY_DISCARDED` | 409 | 1× | — |
 | `SUMMARY_NOT_PENDING` | 409 | 1× | — |
 | `SUMMARY_NOT_PENDING_REVIEW` | 409 | 1× | — |
+| `SUPPLIER_BLOCKED` | 409 | 1× | — |
+| `SUPPLIER_HAS_HISTORY` | — | 1× | — |
+| `SUPPLIER_NOT_DRAFT` | 409 | 2× | — |
 | `SUPPLIER_NOT_VERIFIED` | — | 1× | — |
 | `SUPPLIER_REQUIRED` | 422 | 1× | — |
 | `SYSTEM_ACCOUNT` | 422 | 1× | — |

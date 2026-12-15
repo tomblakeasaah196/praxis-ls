@@ -19,7 +19,7 @@
  * wrong in the expensive direction.
  */
 import * as React from "react";
-import { tr } from "@/lib/i18n";
+import { tr, tv } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { DateField } from "@/components/ui/date-field";
@@ -33,6 +33,10 @@ import { Table, THead, TBody, TR, TH, TD } from "@/components/ui/table";
 import { errMsg, useResource } from "@/lib/use-resource";
 import { dateDmy } from "@/lib/format";
 import { tenant } from "@/lib/api-client";
+import { useToast } from "@/components/ui/toast";
+import { useConfirm } from "@/components/ui/use-confirm";
+import { ResponsiveList, RecordCard } from "@/components/ui/responsive-list";
+import { minutesOf } from "./entity-labels";
 
 type Day = { weekday: number; opens_at: string; closes_at: string };
 type Holiday = {
@@ -79,6 +83,8 @@ const resetCalendar = (entityId: string) =>
 /** "07:30:00" → "07:30" — a time column comes back with seconds. */
 const hhmm = (v: string) => String(v || "").slice(0, 5);
 
+const closesAfterOpening = (d: Day) => minutesOf(d.closes_at) > minutesOf(d.opens_at);
+
 export function WorkingCalendarTab({
   entityId,
   canEdit = false,
@@ -90,6 +96,8 @@ export function WorkingCalendarTab({
   canEdit?: boolean;
 }) {
   const loaded = useResource<Calendar>(() => getCalendar(entityId), [entityId]);
+  const toast = useToast();
+  const [confirm, confirmDialog] = useConfirm();
   const [draft, setDraft] = React.useState<Calendar | null>(null);
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
@@ -167,7 +175,7 @@ export function WorkingCalendarTab({
       c ? { ...c, holidays: c.holidays.filter((_, ix) => ix !== i) } : c,
     );
 
-  const invalidDay = draft.days.find((d) => !(d.closes_at > d.opens_at));
+  const invalidDay = draft.days.find((d) => !closesAfterOpening(d));
   const canSave =
     canEdit &&
     draft.days.length > 0 &&
@@ -192,6 +200,7 @@ export function WorkingCalendarTab({
           is_system: !!h.is_system,
         })),
       });
+      toast.success(tr("Working calendar saved."));
       loaded.reload();
     } catch (err) {
       setError(errMsg(err));
@@ -200,11 +209,26 @@ export function WorkingCalendarTab({
     }
   }
 
-  async function useDefault() {
+  /**
+   * E-10: this deletes the entity's own hours and holidays, and it went on
+   * the first click. Asked first, naming what goes.
+   */
+  async function followDefault() {
+    const ok = await confirm({
+      title: tr("Follow the tenant default?"),
+      body: tr(
+        "This entity's own opening hours and holidays are deleted, and it is scheduled against the tenant-wide calendar from now on.",
+      ),
+      confirmLabel: tr("Use Tenant Default"),
+      cancelLabel: tr("Keep Own Calendar"),
+      destructive: true,
+    });
+    if (!ok) return;
     setBusy(true);
     setError(null);
     try {
       await resetCalendar(entityId);
+      toast.success(tr("This entity now follows the tenant default."));
       loaded.reload();
     } catch (err) {
       setError(errMsg(err));
@@ -215,25 +239,72 @@ export function WorkingCalendarTab({
 
   const movable = draft.holidays.filter((h) => !h.is_recurring);
 
+  const holidayDate = (h: Holiday, i: number) => (
+    <>
+      <DateField
+        value={h.holiday_date}
+        onChange={(iso) => setHoliday(i, { holiday_date: iso })}
+        className="w-40"
+        aria-label={`Holiday ${i + 1} date`}
+        disabled={!canEdit}
+      />
+      {h.is_recurring && h.holiday_date && (
+        <span className="micro block">
+          every {dateDmy(h.holiday_date).slice(0, 5)}
+        </span>
+      )}
+    </>
+  );
+  const holidayName = (h: Holiday, i: number, lang: "fr" | "en") => (
+    <Input
+      value={lang === "fr" ? h.name_fr : h.name_en || ""}
+      onChange={(e) =>
+        setHoliday(i, lang === "fr" ? { name_fr: e.target.value } : { name_en: e.target.value })
+      }
+      aria-label={`Holiday ${i + 1} ${lang === "fr" ? "French" : "English"} name`}
+      disabled={!canEdit}
+    />
+  );
+  const holidayRepeats = (h: Holiday, i: number) => (
+    <Checkbox
+      checked={!!h.is_recurring}
+      disabled={!canEdit}
+      onCheckedChange={(v) => setHoliday(i, { is_recurring: v })}
+      label={h.is_recurring ? "Fixed date" : "Moves each year"}
+    />
+  );
+  const holidayRemove = (h: Holiday, i: number) =>
+    canEdit ? (
+      <button
+        type="button"
+        onClick={() => removeHoliday(i)}
+        aria-label={`Remove ${h.name_fr || `holiday ${i + 1}`}`}
+        className="px-2 text-muted-foreground hover:text-foreground"
+      >
+        ×
+      </button>
+    ) : null;
+
+
   return (
     <div className="space-y-4">
       {draft.inherited ? (
         <Callout tone="info" title="Following the tenant default">
           This entity has no calendar of its own, so the milestone engine
           schedules it against the tenant-wide hours below. Saving here gives it
-          its own — the default is left alone for everyone still following it.
+          its own. The default is left alone for everyone still following it.
         </Callout>
       ) : (
         <div className="flex flex-wrap items-center gap-2">
-          <Pill tone="ok">Own calendar</Pill>
+          <Pill tone="ok">{tr("Own Calendar")}</Pill>
           {canEdit && (
             <Button
               size="sm"
               variant="outline"
-              onClick={useDefault}
+              onClick={() => void followDefault()}
               loading={busy}
             >
-              Follow the tenant default instead
+              {tr("Follow the Tenant Default Instead")}
             </Button>
           )}
         </div>
@@ -263,10 +334,7 @@ export function WorkingCalendarTab({
       </div>
 
       <section className="space-y-2">
-        <h3 className="text-sm font-medium text-foreground">Opening hours</h3>
-        <p className="micro">
-          A day switched off is closed. Sunday is off by default.
-        </p>
+        <h3 className="text-sm font-medium text-foreground">{tr("Opening Hours")}</h3>
         <div className="space-y-1">
           {WEEKDAYS.map((label, weekday) => {
             const day = openOn(weekday);
@@ -283,27 +351,32 @@ export function WorkingCalendarTab({
                 />
                 {day ? (
                   <>
+                    {/* E-10: a time control rather than a free box, so
+                        "7h30" and "730" cannot be typed. A 24-hour HH:mm value
+                        is what the API stores whatever the control shows. */}
                     <Input
+                      type="time"
+                      step={300}
                       value={day.opens_at}
                       onChange={(e) =>
                         setHours(weekday, { opens_at: e.target.value })
                       }
-                      className="num w-24"
+                      className="num w-32"
                       aria-label={`${label} opening time`}
-                      placeholder="07:30"
                       disabled={!canEdit}
                     />
                     <Input
+                      type="time"
+                      step={300}
                       value={day.closes_at}
                       onChange={(e) =>
                         setHours(weekday, { closes_at: e.target.value })
                       }
-                      className="num w-24"
+                      className="num w-32"
                       aria-label={`${label} closing time`}
-                      placeholder="17:00"
                       disabled={!canEdit}
                     />
-                    {!(day.closes_at > day.opens_at) && (
+                    {!closesAfterOpening(day) && (
                       <span className="text-sm text-[rgb(var(--bad))]">
                         Closing must be after opening.
                       </span>
@@ -321,11 +394,11 @@ export function WorkingCalendarTab({
       <section className="space-y-2">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h3 className="text-sm font-medium text-foreground">
-            Public holidays
+            {tr("Public Holidays")}
           </h3>
           {canEdit && (
             <Button size="sm" variant="outline" onClick={addHoliday}>
-              Add a holiday
+              {tr("Add a Holiday")}
             </Button>
           )}
         </div>
@@ -336,8 +409,8 @@ export function WorkingCalendarTab({
               ? "One date moves"
               : `${movable.length} dates move`}{" "}
             with the lunar or Easter calendar and the Islamic ones are fixed
-            locally by moon sighting. The values shipped are published estimates
-            — a holiday the calendar believes in but the port does not is a due
+            locally by moon sighting. The values shipped are published estimates:
+            a holiday the calendar believes in but the port does not is a due
             date that is wrong in the expensive direction.
           </Callout>
         )}
@@ -348,79 +421,45 @@ export function WorkingCalendarTab({
             hint="Without them the engine will schedule work on 20 May."
           />
         ) : (
+          <ResponsiveList
+            items={draft.holidays}
+            renderItem={(h, i) => (
+              <RecordCard
+                title={h.name_fr || tv("Holiday {{n}}", { n: i + 1 })}
+                actions={holidayRemove(h, i)}
+              >
+                <div className="mt-2 space-y-2">
+                  {holidayDate(h, i)}
+                  {holidayName(h, i, "fr")}
+                  {holidayName(h, i, "en")}
+                  {holidayRepeats(h, i)}
+                </div>
+              </RecordCard>
+            )}
+          >
           <Table>
             <THead>
               <TR>
                 <TH>{tr("Date")}</TH>
-                <TH>Name (French)</TH>
-                <TH>Name (English)</TH>
-                <TH>Repeats yearly</TH>
+                <TH>{tr("Name (French)")}</TH>
+                <TH>{tr("Name (English)")}</TH>
+                <TH>{tr("Repeats Yearly")}</TH>
                 <TH />
               </TR>
             </THead>
             <TBody>
               {draft.holidays.map((h, i) => (
                 <TR key={h.working_calendar_holiday_id || i}>
-                  <TD>
-                    <DateField
-                      value={h.holiday_date}
-                      onChange={(iso) => setHoliday(i, { holiday_date: iso })}
-                      className="w-40"
-                      aria-label={`Holiday ${i + 1} date`}
-                      disabled={!canEdit}
-                    />
-                    {h.is_recurring && h.holiday_date && (
-                      <span className="micro block">
-                        every {dateDmy(h.holiday_date).slice(0, 5)}
-                      </span>
-                    )}
-                  </TD>
-                  <TD>
-                    <Input
-                      value={h.name_fr}
-                      onChange={(e) =>
-                        setHoliday(i, { name_fr: e.target.value })
-                      }
-                      aria-label={`Holiday ${i + 1} French name`}
-                      disabled={!canEdit}
-                    />
-                  </TD>
-                  <TD>
-                    <Input
-                      value={h.name_en || ""}
-                      onChange={(e) =>
-                        setHoliday(i, { name_en: e.target.value })
-                      }
-                      aria-label={`Holiday ${i + 1} English name`}
-                      disabled={!canEdit}
-                    />
-                  </TD>
-                  <TD>
-                    <Checkbox
-                      checked={!!h.is_recurring}
-                      disabled={!canEdit}
-                      onCheckedChange={(v) =>
-                        setHoliday(i, { is_recurring: v })
-                      }
-                      label={h.is_recurring ? "Fixed date" : "Moves each year"}
-                    />
-                  </TD>
-                  <TD>
-                    {canEdit && (
-                      <button
-                        type="button"
-                        onClick={() => removeHoliday(i)}
-                        aria-label={`Remove ${h.name_fr || `holiday ${i + 1}`}`}
-                        className="px-2 text-muted-foreground hover:text-foreground"
-                      >
-                        ×
-                      </button>
-                    )}
-                  </TD>
+                  <TD>{holidayDate(h, i)}</TD>
+                  <TD>{holidayName(h, i, "fr")}</TD>
+                  <TD>{holidayName(h, i, "en")}</TD>
+                  <TD>{holidayRepeats(h, i)}</TD>
+                  <TD>{holidayRemove(h, i)}</TD>
                 </TR>
               ))}
             </TBody>
           </Table>
+          </ResponsiveList>
         )}
       </section>
 
@@ -430,11 +469,12 @@ export function WorkingCalendarTab({
         <div className="flex justify-end gap-2">
           <Button onClick={save} loading={busy} disabled={!canSave}>
             {draft.inherited
-              ? "Give this entity its own calendar"
-              : "Save calendar"}
+              ? tr("Give This Entity Its Own Calendar")
+              : tr("Save Calendar")}
           </Button>
         </div>
       )}
+      {confirmDialog}
     </div>
   );
 }

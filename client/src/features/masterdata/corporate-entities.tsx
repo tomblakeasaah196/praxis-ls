@@ -76,6 +76,7 @@ import {
   type EntityFormValues,
 } from "./entity-form-fields";
 import { useCan } from "@/lib/route-access";
+import { FRAMEWORKS as SHARED_FRAMEWORKS, lifecycleLabel } from "./entity-labels";
 
 const LIFECYCLE_TONE: Record<string, Tone> = {
   DRAFT: "mute",
@@ -86,15 +87,8 @@ const LIFECYCLE_TONE: Record<string, Tone> = {
   ARCHIVED: "mute",
 };
 
-const FRAMEWORKS: { value: api.AccountingFramework; label: string }[] = [
-  { value: "OHADA", label: "OHADA (SYSCOHADA révisé)" },
-  { value: "IFRS", label: "IFRS" },
-  { value: "IFRS_SME", label: "IFRS for SMEs" },
-  { value: "US_GAAP", label: "US GAAP" },
-  { value: "FR_PCG", label: "France: Plan Comptable Général" },
-  { value: "UK_GAAP", label: "UK GAAP" },
-  { value: "LOCAL_OTHER", label: "Other local framework" },
-];
+/** One list, shared with the dossier's labels (./entity-labels). */
+const FRAMEWORKS = SHARED_FRAMEWORKS as { value: api.AccountingFramework; label: string }[];
 
 /** How an entity's document numbers restart. Null means "inherit the tenant default". */
 const NUMBERING_RESETS = ["NEVER", "ANNUAL", "MONTHLY"] as const;
@@ -424,12 +418,27 @@ function EntityForm({
           >
             You're offline, so this is saved on your device and will be sent
             automatically the moment the connection comes back. You can close
-            this — nothing will be lost.
+            this: nothing will be lost.
           </div>
         )}
 
         <Fieldset legend="Identity">
-          <Field label={tr("Code")} required about="Short unique key">
+          {/* E-13: the code cannot change once the entity exists, and that is
+              said on the label, not discovered by finding the box greyed. */}
+          <Field
+            label={
+              isNew ? (
+                tr("Code")
+              ) : (
+                <span className="inline-flex items-center gap-1.5">
+                  {tr("Code")} <Pill tone="mute">{tr("Permanent")}</Pill>
+                </span>
+              )
+            }
+            required
+            aboutLabel={tr("About Code")}
+            about="A short key that leads this entity's references. It cannot be changed once the entity is created."
+          >
             <Input
               value={v.code}
               onChange={(e) => set("code", e.target.value)}
@@ -506,7 +515,7 @@ function EntityForm({
               >
                 {["DRAFT", "PENDING_REVIEW", "ACTIVE"].map((s) => (
                   <option key={s} value={s}>
-                    {enumLabel(s)}
+                    {lifecycleLabel(s)}
                   </option>
                 ))}
               </Select>
@@ -776,7 +785,7 @@ function EntityForm({
               value={v.numbering_reset}
               onChange={(e) => set("numbering_reset", e.target.value)}
             >
-              <option value="">{tr("— tenant default —")}</option>
+              <option value="">{tr("Tenant Default")}</option>
               {NUMBERING_RESETS.map((n) => (
                 <option key={n} value={n}>
                   {enumLabel(n)}
@@ -820,7 +829,7 @@ function EntityForm({
                 set("default_tax_jurisdiction_id", e.target.value)
               }
             >
-              <option value="">{tr("— none —")}</option>
+              <option value="">{tr("None")}</option>
               {(jurisdictions || []).map((j) => (
                 <option key={j.jurisdiction_id} value={j.jurisdiction_id}>
                   {j.name}
@@ -837,7 +846,7 @@ function EntityForm({
               value={v.vat_registered}
               onChange={(e) => set("vat_registered", e.target.value)}
             >
-              <option value="">{tr("— not stated —")}</option>
+              <option value="">{tr("Not Stated")}</option>
               <option value="true">{tr("Yes")}</option>
               <option value="false">{tr("No")}</option>
             </Select>
@@ -858,7 +867,7 @@ function EntityForm({
               value={v.parent_entity_id || null}
               onChange={(id) => set("parent_entity_id", id ?? "")}
               excludeIds={row ? [row.entity_id] : []}
-              emptyLabel={tr("— none —")}
+              emptyLabel={tr("None")}
             />
           </Field>
           {v.parent_entity_id && (
@@ -867,7 +876,7 @@ function EntityForm({
                 value={v.relationship_type}
                 onChange={(e) => set("relationship_type", e.target.value)}
               >
-                <option value="">—</option>
+                <option value="">{tr("Not Stated")}</option>
                 {entityCommon.RELATIONSHIP_TYPES.filter(
                   (r) => r !== "HEADQUARTERS",
                 ).map((r) => (
@@ -937,6 +946,8 @@ export function CorporateEntitiesPage() {
   const { rows, error, loading, reload } = paged;
   const [params, setParams] = useSearchParams();
   const [selId, setSelId] = React.useState<string | null>(null);
+  // Bumped after the entity form saves, so the open dossier re-reads (E-02).
+  const [dossierVersion, setDossierVersion] = React.useState(0);
   /** The last row clicked, so the dossier survives paging away from it. */
   const [selRow, setSelRow] = React.useState<api.Entity | null>(null);
   const [editing, setEditing] = React.useState<api.Entity | "new" | null>(null);
@@ -1049,7 +1060,7 @@ export function CorporateEntitiesPage() {
         eyebrow={<HubCrumb area="Master Data" to="/master" />}
         title="Corporate Entities"
         description="The legal entities we bill and report from: registrations, shareholders, addresses and group structure, per entity."
-        action={can("create") && <Button onClick={() => setEditing("new")}>New entity</Button>}
+        action={can("create") && <Button onClick={() => setEditing("new")}>{tr("New Entity")}</Button>}
       />
       <HubTabs />
       {error ? (
@@ -1108,7 +1119,7 @@ export function CorporateEntitiesPage() {
                       {en.legal_name}
                     </span>
                     <Pill tone={LIFECYCLE_TONE[statusOf(en)] || "mute"}>
-                      {enumLabel(statusOf(en))}
+                      {lifecycleLabel(statusOf(en))}
                     </Pill>
                   </IndexRow>
                 ))
@@ -1126,6 +1137,7 @@ export function CorporateEntitiesPage() {
               entityId={selected.entity_id}
               onEdit={() => setEditing(selected)}
               onChanged={reload}
+              version={dossierVersion}
             />
           ) : (
             <EmptyState
@@ -1141,6 +1153,9 @@ export function CorporateEntitiesPage() {
           onClose={() => setEditing(null)}
           onSaved={(saved) => {
             reload();
+            // E-02: the dossier beside the list re-reads, so the header shows
+            // the name that was just saved rather than the one it opened with.
+            setDossierVersion((n) => n + 1);
             // A brand-new entity is selected straight away: the readiness
             // checklist on its dossier is what says what is still missing.
             if (saved?.entity_id) {

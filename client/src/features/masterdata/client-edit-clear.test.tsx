@@ -75,8 +75,28 @@ describe("Edit Client", () => {
     // Never held, so never sent: a column redacted for the role is not wiped.
     expect("credit_limit" in body && body.credit_limit === null).toBe(false);
     expect("rccm" in body && body.rccm === null).toBe(false);
-    // Kept values still go out as they were.
-    expect(body.payment_terms_days).toBe(30);
-    expect(body.phone).toBe("+237690000000");
+    // F-04 (14/12/2026): what did not change is not sent. In LIVE an
+    // unchanged legal name went out on every save and opened an approval.
+    expect("payment_terms_days" in body).toBe(false);
+    expect("phone" in body).toBe(false);
+    expect("legal_name" in body).toBe(false);
+    expect("is_active" in body).toBe(false);
+  });
+
+  it("a phone change sends the phone and nothing else (F-04)", async () => {
+    const user = userEvent.setup();
+    renderScreen(<ClientForm row={ROW} onClose={() => {}} onSaved={() => {}} />);
+    const phone = await screen.findByDisplayValue("+237690000000");
+    await user.clear(phone);
+    await user.type(phone, "+237677000000");
+    await user.click(screen.getByRole("button", { name: /save changes/i }));
+    await waitFor(() => expect(sent).toHaveLength(1));
+    expect(sent[0].body).toEqual({ phone: "+237677000000" });
+  });
+
+  it("has no Active tick: status belongs to Activate and Deactivate (F-03)", async () => {
+    renderScreen(<ClientForm row={ROW} onClose={() => {}} onSaved={() => {}} />);
+    await screen.findByDisplayValue("Acme");
+    expect(screen.queryByRole("checkbox", { name: /^Active$/ })).toBeNull();
   });
 });

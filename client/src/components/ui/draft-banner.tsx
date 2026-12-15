@@ -61,8 +61,8 @@ export function DraftBanner({
       </p>
       <div className="flex gap-2">
         {/* `type="button"` is load-bearing, not boilerplate. This banner renders
-            INSIDE the <form> it rescues, and `Button` sets no default type — so
-            without it a browser treats both as submit buttons and "Restore
+            INSIDE the <form> it rescues. `Button` defaults to type="button" since
+            F-02; it is written out anyway, because without it a browser treats both as submit buttons and "Restore
             them" would restore the values and immediately submit the form with
             the pre-restore ones. */}
         <Button type="button" size="sm" icon={null} onClick={onRestore}>

@@ -493,10 +493,11 @@ async function reachFor(identityClient, user, action = "view") {
 /**
  * What one person may REMOVE, for the Trash (DOC-15, owner answers 5 and 6,
  * 10/12/2026): `delete` on the client or supplier master removes that kind of
- * document and may restore it; `delete` on the vault (Full) deletes for good
+ * document and may restore it, and `delete` on Corporate Entities (MOD-01)
+ * does the same for an entity's documents (audit E-01); `delete` on the vault (Full) deletes for good
  * and sees the whole Trash. `modules` are the owner modules held with delete.
  */
-async function removableFor(identityClient, user, kinds = { "MOD-03": true, "MOD-04": true }) {
+async function removableFor(identityClient, user, kinds = { "MOD-03": true, "MOD-04": true, "MOD-01": true }) {
   if (!user) return { all: false, modules: [] };
   if (user.is_ceo === true) return { all: true, modules: Object.keys(kinds) };
   const holds = async (module) =>

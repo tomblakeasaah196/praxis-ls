@@ -370,6 +370,14 @@ const MasterDataPage = lazyNamed(
   () => import("@/features/masterdata/master-data-page"),
   "MasterDataPage",
 );
+const ImportClientsPage = lazyNamed(
+  () => import("@/features/masterdata/import-parties"),
+  "ImportClientsPage",
+);
+const ImportSuppliersPage = lazyNamed(
+  () => import("@/features/masterdata/import-parties"),
+  "ImportSuppliersPage",
+);
 const EntityDossierPage = lazyNamed(
   () => import("@/features/masterdata/entity-360"),
   "EntityDossierPage",
@@ -927,6 +935,10 @@ export function App() {
                 path="master/treasury-accounts/:id"
                 element={<TreasuryDossierPage />}
               />
+              {/* The Clients and Suppliers imports (D7): full routes, like the
+            employees' import, declared before the generic section route. */}
+              <Route path="master/clients/import" element={<ImportClientsPage />} />
+              <Route path="master/suppliers/import" element={<ImportSuppliersPage />} />
               <Route path="master/:section" element={<MasterDataPage />} />
               {/* Library: the document library (CFG-07). */}
               <Route path="library" element={<LibraryHub />} />

@@ -319,6 +319,40 @@
       "title_fr": "Fournisseurs"
     },
     {
+      "id": "master_clients_import",
+      "title": "Import Clients",
+      "route": "/master/clients/import",
+      "area": "master",
+      "module_key": "MOD-03",
+      "purpose": "Load a client list from the Excel template, with the company's corporate entities, categories, countries and document types in its pick lists. A preview matches each row to the clients on file with the form's duplicate check, fills only what a matched client leaves empty, and creates the rest as Draft. Nothing is saved until Load.",
+      "actions": [],
+      "title_fr": "Importer des clients",
+      "synonyms": [
+        "bulk import",
+        "upload clients",
+        "excel clients",
+        "import clients",
+        "import des clients"
+      ]
+    },
+    {
+      "id": "master_suppliers_import",
+      "title": "Import Suppliers",
+      "route": "/master/suppliers/import",
+      "area": "master",
+      "module_key": "MOD-04",
+      "purpose": "Load a supplier list from the Excel template, with documents and one bank account per row. A preview matches each row to the suppliers on file with the form's duplicate check, fills only what a matched supplier leaves empty, and creates the rest as Draft. Nothing is saved until Load.",
+      "actions": [],
+      "title_fr": "Importer des fournisseurs",
+      "synonyms": [
+        "bulk import",
+        "upload suppliers",
+        "excel suppliers",
+        "import vendors",
+        "import des fournisseurs"
+      ]
+    },
+    {
       "id": "master_corporate_entities",
       "title": "Corporate Entities",
       "route": "/master/corporate-entities",
@@ -3414,7 +3448,7 @@
       "record_types": [
         "corporate_entity"
       ],
-      "module_key": "MOD-09"
+      "module_key": "MOD-01"
     },
     {
       "id": "entity_360_letterhead",
@@ -3458,7 +3492,7 @@
       "record_types": [
         "corporate_entity"
       ],
-      "module_key": "MOD-29"
+      "module_key": "MOD-01"
     },
     {
       "id": "service_type_360_overview",
