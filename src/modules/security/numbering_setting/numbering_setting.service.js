@@ -37,7 +37,7 @@ function assertConfigurable(moduleKey) {
 }
 
 /** Has this doc_sequence row issued a number? (a start alone is not an issue) */
-const hasIssued = (row) => !!row && Number(row.seq) > (row.start_seq != null ? Number(row.start_seq) - 1 : 0);
+const hasIssued = (row) => !!row && Number(row.seq) > (row.start_seq !== null && row.start_seq !== undefined ? Number(row.start_seq) - 1 : 0);
 
 async function activeEntities(client) {
   const { rows } = await client.query(
@@ -82,7 +82,7 @@ async function get(client, moduleKey) {
         year: scheme.reset === "never" ? 0 : calendarYear,
         seq: next[scheme.reset],
       }),
-      start_seq: current && current.start_seq != null ? Number(current.start_seq) : null,
+      start_seq: current && current.start_seq !== null && current.start_seq !== undefined ? Number(current.start_seq) : null,
       issued_this_period: hasIssued(current),
       issued_ever: mine.some(hasIssued),
     });

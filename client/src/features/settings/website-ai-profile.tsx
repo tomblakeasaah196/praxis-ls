@@ -50,6 +50,7 @@ import { tr } from "@/lib/i18n";
 import { errMsg } from "@/lib/use-resource";
 import { siteSettings } from "@praxis/shared";
 import * as api from "@/lib/site-settings-api";
+import { suggestionsFrom } from "./website-ai-profile-model";
 
 type TextKey =
   | "summary"
@@ -62,7 +63,7 @@ type TextKey =
   | "contact"
   | "reviewed_on";
 type ListKey = "alternate_names" | "sectors" | "areas_served";
-type Key = TextKey | ListKey;
+export type Key = TextKey | ListKey;
 
 const TEXT_KEYS: TextKey[] = [
   "summary",
@@ -122,39 +123,25 @@ function normal(k: Key, v: string): string | null | string[] {
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
-/**
- * What About and Proof already say, per field. Each read is optional: a
- * reader who cannot open one simply gets no suggestion for its fields.
- */
-export function suggestionsFrom(
-  about: api.SiteAbout | null,
-  leaders: api.Leader[],
-  credentials: api.Credential[],
-): Partial<Record<Key, string>> {
-  const out: Partial<Record<Key, string>> = {};
-  const summary = (about?.summary_en || about?.summary_fr || "").trim();
-  if (summary) out.summary = summary;
-  if (about?.founded_year) out.founded = String(about.founded_year);
-  if (about?.headquarters?.trim()) out.offices = about.headquarters.trim();
-  const people = leaders
-    .filter((l) => l.is_active !== false && !l.entity_id)
-    .map((l) => [l.full_name, l.role_en || l.role_fr].filter(Boolean).join(", "));
-  if (people.length) out.leadership = people.join("\n");
-  const creds = credentials
-    .filter((c) => c.is_active !== false)
-    .map((c) => [c.name, c.issuer].filter(Boolean).join(", "));
-  if (creds.length) out.credentials = creds.join("\n");
-  return out;
-}
 
 function useSuggestions(): Partial<Record<Key, string>> {
   const [out, setOut] = React.useState<Partial<Record<Key, string>>>({});
   React.useEffect(() => {
     let alive = true;
     void Promise.all([
-      api.getAbout().catch(() => null),
-      api.listLeaders().catch(() => [] as api.Leader[]),
-      api.listCredentials().catch(() => [] as api.Credential[]),
+      // A read this reader may not open gives no suggestion for its fields.
+      api.getAbout().catch(() => {
+        /* @silent:parse — no About to suggest from */
+        return null;
+      }),
+      api.listLeaders().catch(() => {
+        /* @silent:parse — no leaders to suggest from */
+        return [] as api.Leader[];
+      }),
+      api.listCredentials().catch(() => {
+        /* @silent:parse — no credentials to suggest from */
+        return [] as api.Credential[];
+      }),
     ]).then(([about, leaders, creds]) => {
       if (alive) setOut(suggestionsFrom(about, leaders || [], creds || []));
     });

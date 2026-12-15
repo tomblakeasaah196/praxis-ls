@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { HERO_FIGURE_COUNT, WEBSITE_PAGES, isCardKey, isOwnedCopyKey, storesPage } from "./website-registry";
-import { sectionOf, WEBSITE_SECTIONS } from "./website-nav";
+import { sectionOf, WEBSITE_SECTIONS } from "./website-nav-model";
 
 /** The fixed structure of the website editor (D8, D10). */
 describe("the website pages", () => {

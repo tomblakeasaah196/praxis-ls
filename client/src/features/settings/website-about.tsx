@@ -46,21 +46,12 @@ import { languageName, useRequiredSiteLanguage, type SiteLang } from "@/lib/site
 import { WebsiteFrame, WebsiteNav } from "./website-nav";
 import { AssetSlotField } from "./website-assets";
 import { AboutSectionsEditor } from "./website-about-sections";
-import { PhotoSlots, altDraftsOf, saveChangedAlts, useSiteImageSlots, type AltDrafts } from "./website-images";
+import { PhotoSlots } from "./website-images";
+import { altDraftsOf, saveChangedAlts, useSiteImageSlots, type AltDrafts } from "./website-images-model";
 import { listEntities } from "@/lib/masterdata-api";
 import { useCan } from "@/lib/route-access";
+import { ABOUT_SLOTS } from "./website-registry";
 
-/** The About bands' photographs. Its hero is on the About page card. */
-export const ABOUT_SLOTS = [
-  "about-story",
-  "about-principles",
-  "about-office-1",
-  "about-office-2",
-  "about-office-3",
-  "about-sectors",
-  "about-standards",
-  "about-closing",
-];
 
 /**
  * A bilingual pair, the required half first. On an English-only site the

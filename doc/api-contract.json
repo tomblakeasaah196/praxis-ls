@@ -2,12 +2,12 @@
   "generated_by": "scripts/check-api-contract.js",
   "api_version": "v1",
   "modules_mounted": 141,
-  "route_count": 2152,
+  "route_count": 2156,
   "tiers": {
-    "public": 99,
-    "self-scoped": 167,
+    "public": 98,
+    "self-scoped": 168,
     "pick-list": 14,
-    "gated": 1872
+    "gated": 1876
   },
   "routes": {
     "DELETE /api/platform/escalation/rules/:id": {
@@ -1925,6 +1925,12 @@
       "tier": "gated"
     },
     "GET /api/tenant/catalogue/modules": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "GET /api/tenant/catalogue/status": {
       "auth": true,
       "rbac": true,
       "validated": false,
@@ -4927,12 +4933,6 @@
       "validated": false,
       "tier": "public"
     },
-    "GET /api/tenant/public/site/pages": {
-      "auth": false,
-      "rbac": false,
-      "validated": false,
-      "tier": "public"
-    },
     "GET /api/tenant/public/site/pages/:key": {
       "auth": false,
       "rbac": false,
@@ -5680,6 +5680,12 @@
       "tier": "gated"
     },
     "GET /api/tenant/smartcomm/calls/capabilities": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "GET /api/tenant/smartcomm/calls/company-settings": {
       "auth": true,
       "rbac": true,
       "validated": false,
@@ -8262,6 +8268,12 @@
       "validated": false,
       "tier": "gated"
     },
+    "POST /api/tenant/branding/pwa/titlebar": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
     "POST /api/tenant/branding/site/hero": {
       "auth": true,
       "rbac": true,
@@ -8887,6 +8899,12 @@
       "tier": "self-scoped"
     },
     "POST /api/tenant/document-templates/:docType/preview": {
+      "auth": true,
+      "rbac": false,
+      "validated": false,
+      "tier": "self-scoped"
+    },
+    "POST /api/tenant/document-templates/:docType/studio-pdf": {
       "auth": true,
       "rbac": false,
       "validated": false,
@@ -12739,6 +12757,12 @@
       "tier": "self-scoped"
     },
     "PUT /api/tenant/numbering-schemes/:moduleKey": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "PUT /api/tenant/numbering-schemes/:moduleKey/start": {
       "auth": true,
       "rbac": true,
       "validated": false,

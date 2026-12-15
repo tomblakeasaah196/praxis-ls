@@ -101,7 +101,7 @@ export function LandingPage() {
     fetchLogin()
       .then((cfg) => alive && setLogin(cfg))
       .catch(() => {
-        /* no login config / offline — fall back to hero + generic copy */
+        /* @silent:parse — no login config or offline: the hero and generic copy */
       });
     return () => {
       alive = false;

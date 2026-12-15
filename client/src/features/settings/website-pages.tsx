@@ -27,8 +27,8 @@ import { errMsg } from "@/lib/use-resource";
 import * as api from "@/lib/site-content-api";
 import { WebsiteFrame, WebsiteNav } from "./website-nav";
 import { SITE_CARDS, WEBSITE_PAGES, storesPage } from "./website-registry";
+import { cardPath } from "./website-registry";
 
-export const cardPath = (key: string) => `/settings/website/pages/${key}`;
 
 function Row({ to, label, pill }: { to: string; label: string; pill?: React.ReactNode }) {
   return (

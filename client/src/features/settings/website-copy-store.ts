@@ -23,7 +23,10 @@ export const EMPTY_COPY: CopyState = { catalogue: null, page: null, block: null,
 
 /** The wording row and its overrides, from a page list already fetched. */
 export async function loadCopy(pages: api.SitePage[]): Promise<CopyState> {
-  const raw = await api.fetchCopyCatalogue().catch(() => null);
+  const raw = await api.fetchCopyCatalogue().catch(() => {
+    /* @silent:parse — no catalogue reads as none, below */
+    return null;
+  });
   // Only a catalogue with its list of entries: anything else reads as none.
   const catalogue = raw && Array.isArray(raw.entries) ? raw : null;
   const page = pages.find((p) => p.key === api.COPY_PAGE_KEY) || null;

@@ -66,14 +66,14 @@ function fakeDb({ settings = {}, sequences = [] } = {}) {
         state.sequences.push(row);
         return { rows: [row] };
       }
-      const base = r.start_seq != null ? r.start_seq - 1 : 0;
+      const base = r.start_seq !== null && r.start_seq !== undefined ? r.start_seq - 1 : 0;
       if (Number(r.seq) !== base) return { rows: [] };
       r.seq = p[3];
       r.start_seq = p[4];
       return { rows: [r] };
     }
     if (/INSERT INTO immutable_ledger/.test(s)) {
-      state.audits.push({ action: p[4], before: p[7] == null ? null : JSON.parse(p[7]), after: p[8] == null ? null : JSON.parse(p[8]) });
+      state.audits.push({ action: p[4], before: (p[7] === null || p[7] === undefined) ? null : JSON.parse(p[7]), after: (p[8] === null || p[8] === undefined) ? null : JSON.parse(p[8]) });
       return { rows: [] };
     }
     return { rows: [] };

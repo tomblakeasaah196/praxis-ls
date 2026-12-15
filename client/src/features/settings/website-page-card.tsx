@@ -41,38 +41,16 @@ import { useCan, useCanOpenRoute } from "@/lib/route-access";
 import { fetchBranding } from "@/lib/branding";
 import * as api from "@/lib/site-content-api";
 import * as settings from "@/lib/site-settings-api";
-import { requiredMessage, useRequiredSiteLanguage, type SiteLang } from "@/lib/site-languages";
-import {
-  Band,
-  ClosingBand,
-  FiguresBand,
-  HeroBand,
-  ListBand,
-  SeoBand,
-  closingFrom,
-  closingProblem,
-  closingTo,
-  figuresFrom,
-  figuresProblem,
-  figuresTo,
-  hasBi,
-  heroFrom,
-  heroProblem,
-  heroTo,
-  listFrom,
-  listProblem,
-  listTo,
-  type Bi,
-  type ClosingDraft,
-  type FigureDraft,
-  type HeroDraft,
-  type ListDraft,
-  type SeoDraft,
-} from "./website-card-parts";
+import { useRequiredSiteLanguage } from "@/lib/site-languages";
+import { Band, ClosingBand, FiguresBand, HeroBand, ListBand, SeoBand } from "./website-card-parts";
+import { closingFrom, closingTo, figuresFrom, figuresTo, hasBi, heroFrom, heroTo, listFrom, listTo, type Bi, type ClosingDraft, type FigureDraft, type HeroDraft, type ListDraft, type SeoDraft } from "./website-card-model";
 import { EMPTY_COPY, effective, loadCopy, writeCopy, type CopyState } from "./website-copy-store";
-import { PhotoSlots, altDraftsOf, changedAlts, saveChangedAlts, useSiteImageSlots, type AltDrafts } from "./website-images";
-import { LanguagesField, SWITCH_DEFAULTS, SwitchToggles } from "./website-options";
-import { CAREERS_DEFAULTS, CareersBand, careersTo } from "./website-careers";
+import { PhotoSlots } from "./website-images";
+import { altDraftsOf, changedAlts, saveChangedAlts, useSiteImageSlots, type AltDrafts } from "./website-images-model";
+import { LanguagesField, SwitchToggles } from "./website-options";
+import { SWITCH_DEFAULTS } from "./website-options-model";
+import { CareersBand } from "./website-careers";
+import { CAREERS_DEFAULTS, careersTo } from "./website-careers-model";
 import { WebsiteFormsCard } from "./website-messages";
 import { SeoAiCard } from "./website-ai-profile";
 import { WebsiteFrame, WebsiteNav } from "./website-nav";
@@ -89,6 +67,7 @@ import {
   type WebsiteBand,
   type WebsitePageDef,
 } from "./website-registry";
+import { bandBlocks, cardProblem } from "./website-page-card-model";
 
 /* ── the frame every card sits in ─────────────────────────────────────────── */
 
@@ -163,26 +142,10 @@ const BAND_ORDER: Record<WebsiteBand, number> = {
   closing: 40,
 };
 
-/** The block each band reads, the way the public page finds it: the first of
- *  its type; on Partners the first and second list (a card grid or a list). */
-export function bandBlocks(blocks: api.SiteBlock[]): Partial<Record<WebsiteBand, api.SiteBlock>> {
-  const sorted = [...blocks].sort((a, b) => a.sort_order - b.sort_order);
-  const first = (type: string) => sorted.find((b) => b.type === type);
-  const lists = sorted.filter((b) => b.type === "card_grid" || b.type === "feature_list");
-  return {
-    hero: first("hero"),
-    figures: first("stat_counters"),
-    how: first("feature_list"),
-    closing: first("cta_band"),
-    lookingFor: first("feature_list"),
-    handle: lists[0],
-    nominate: lists[1],
-  };
-}
 
 /* ── the page card ─────────────────────────────────────────────────────────── */
 
-type Drafts = {
+export type Drafts = {
   hero: HeroDraft;
   figures: FigureDraft[];
   how: ListDraft;
@@ -257,30 +220,6 @@ function bandContent(band: WebsiteBand, d: Drafts, previous: api.SiteBlock | und
   }
 }
 
-/** The first thing wrong with the card, or null. */
-export function cardProblem(def: WebsitePageDef, d: Drafts, lang: SiteLang): string | null {
-  for (const band of def.bands) {
-    const p =
-      band === "hero"
-        ? heroProblem(d.hero, lang)
-        : band === "closing"
-          ? closingProblem(d.closing, lang)
-          : band === "figures"
-            ? figuresProblem(d.figures, lang)
-            : listProblem(d[band], lang);
-    if (p) return p;
-  }
-  if (def.key === "partners" && !listTo(d.handle) && listTo(d.nominate)) {
-    return tr("Fill in What We Handle first: the page reads the two lists in that order.");
-  }
-  if (def.seo) {
-    const other: SiteLang = lang === "fr" ? "en" : "fr";
-    for (const v of [d.seo.title, d.seo.description]) {
-      if (v[other].trim() && !v[lang].trim()) return requiredMessage(lang);
-    }
-  }
-  return null;
-}
 
 const META_FIELDS = ["meta_title_fr", "meta_title_en", "meta_description_fr", "meta_description_en"] as const;
 

@@ -139,7 +139,7 @@ export const fr = {
       list: "Postes ouverts",
       empty: "Aucun poste ouvert pour l’instant",
       emptyHint:
-        "Chaque poste que nous publions apparaît ici, et chacun se ferme à sa date : c’est donc la liste du jour, pas une page oubliée.",
+        "Chaque poste que nous publions apparaît ici, et chacun se ferme à sa date : c’est donc la liste du jour, pas une page oubliée.",
       quietCta: "Nous écrire",
       quietNote: "Un poste devrait exister chez nous ? Dites-le-nous.",
       openLead:
@@ -148,12 +148,12 @@ export const fr = {
       openFormTitle: "Envoyez-nous votre CV",
       openWanted: "Le type de poste que vous cherchez",
       openWantedHint:
-        "Une ligne suffit : un service, un type de marchandise, un rythme. C’est ce qui rend un CV retrouvable plus tard.",
+        "Une ligne suffit : un service, un type de marchandise, un rythme. C’est ce qui rend un CV retrouvable plus tard.",
       openSubmit: "Envoyer mon CV",
       openSentTitle: "Votre CV est enregistré.",
-      openSentCv: "Référence {{reference}} : CV bien reçu.",
+      openSentCv: "Référence {{reference}} : CV bien reçu.",
       openSentNoCv:
-        "Référence {{reference}} : aucun CV n’était joint, l’équipe n’a que ce que vous avez écrit.",
+        "Référence {{reference}} : aucun CV n’était joint, l’équipe n’a que ce que vous avez écrit.",
       openSentNote:
         "Aucun poste n’est rattaché, il n’y a donc pas de délai. Vous êtes dans le dossier que l’équipe consulte dès qu’un poste s’ouvre.",
       alertTitle: "Être prévenu du prochain",
@@ -206,9 +206,9 @@ export const fr = {
       submit: "Envoyer la candidature",
       sending: "Envoi…",
       sentTitle: "Votre candidature est arrivée.",
-      sentCv: "Référence {{reference}} : CV bien reçu.",
+      sentCv: "Référence {{reference}} : CV bien reçu.",
       sentNoCv:
-        "Référence {{reference}} : aucun CV n’était joint, l’équipe n’a que ce que vous avez écrit.",
+        "Référence {{reference}} : aucun CV n’était joint, l’équipe n’a que ce que vous avez écrit.",
       sentNote:
         "Gardez la référence : c’est elle qui permet de demander si le dossier est bien arrivé.",
       anotherRole: "Postuler à un autre poste",

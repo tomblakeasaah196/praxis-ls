@@ -1045,7 +1045,7 @@ export const fr = {
       title: "Le fret qui fait avancer votre entreprise",
       titleMain: "Le fret qui fait avancer",
       titleAccent: "votre entreprise",
-      sub: "Logistique maritime, aérienne et terrestre dans la région OHADA/CEMAC : une équipe, une plateforme, une visibilité totale.",
+      sub: "Logistique maritime, aérienne et terrestre dans la région OHADA/CEMAC : une équipe, une plateforme, une visibilité totale.",
       cta: "Demander un devis",
       cta2: "Suivre un envoi",
       contact: "Nous contacter",
@@ -1119,7 +1119,7 @@ export const fr = {
       sub: "Notes de cas publiées sur des opérations que nous avons menées.",
       more: "Lire le cas",
       empty:
-        "Nous publions ces notes au fil des opérations terminées. Rien à montrer pour l’instant : demandez-nous des références.",
+        "Nous publions ces notes au fil des opérations terminées. Rien à montrer pour l’instant : demandez-nous des références.",
       lanes: "Axes que nous opérons",
       lanesSub:
         "Dossiers terminés sur les 24 derniers mois, comptés depuis le registre des opérations.",
@@ -1141,7 +1141,7 @@ export const fr = {
       environment: "Environnement",
       social: "Social",
       governance: "Gouvernance",
-      figureAlt: "{{pillar}} : les engagements listés à côté de ce dessin, dessinés",
+      figureAlt: "{{pillar}} : les engagements listés à côté de ce dessin, dessinés",
     },
     quote: {
       title: "Demander un devis",
@@ -1151,7 +1151,7 @@ export const fr = {
       titleAccent: "votre expédition",
       whatHappens: "La suite",
       bandLead:
-        "Quatre étapes courtes : votre besoin, le trajet, la marchandise, et où envoyer la réponse. Comptez moins de deux minutes.",
+        "Quatre étapes courtes : votre besoin, le trajet, la marchandise, et où envoyer la réponse. Comptez moins de deux minutes.",
       bandCta: "Demander un devis",
       bandTrack: "Suivre un envoi",
       name: "Votre nom",
@@ -1169,7 +1169,7 @@ export const fr = {
       incotermPick: "Choisir un incoterm",
       cargo: "Description de la cargaison",
       cargoHint:
-        "Poids, volume, nombre de conteneurs, marchandise, matières dangereuses : tout ce dont le bureau a besoin pour chiffrer.",
+        "Poids, volume, nombre de conteneurs, marchandise, matières dangereuses : tout ce dont le bureau a besoin pour chiffrer.",
       stepsLabel: "Étapes du devis",
       stepNeed: "Votre besoin",
       stepRoute: "Trajet",
@@ -1428,7 +1428,7 @@ export const fr = {
     },
     crash: {
       title: "Cette page s’est arrêtée",
-      hint: "Rien de ce que vous nous avez envoyé n’est perdu : une demande déjà partie est en route vers le bureau. Recharger règle le problème la plupart du temps. Sinon, la page d’accueil mène aux mêmes formulaires.",
+      hint: "Rien de ce que vous nous avez envoyé n’est perdu : une demande déjà partie est en route vers le bureau. Recharger règle le problème la plupart du temps. Sinon, la page d’accueil mène aux mêmes formulaires.",
       reload: "Recharger la page",
       home: "Retour à l’accueil",
     },

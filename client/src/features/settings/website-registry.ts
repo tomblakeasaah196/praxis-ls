@@ -205,3 +205,19 @@ export const OWNED_COPY_KEYS: readonly string[] = [
 export function isOwnedCopyKey(key: string): boolean {
   return OWNED_COPY_KEYS.some((k) => (k.endsWith(".") ? key.startsWith(k) : key === k));
 }
+
+
+export const cardPath = (key: string) => `/settings/website/pages/${key}`;
+
+
+/** The About bands' photographs. Its hero is on the About page card. */
+export const ABOUT_SLOTS = [
+  "about-story",
+  "about-principles",
+  "about-office-1",
+  "about-office-2",
+  "about-office-3",
+  "about-sectors",
+  "about-standards",
+  "about-closing",
+];

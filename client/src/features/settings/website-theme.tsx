@@ -63,7 +63,8 @@ import { siteSettings } from "@praxis/shared";
 import { SITE_FONT_ROLES } from "@praxis/shared/design/site-fonts";
 import { WebsiteFrame, WebsiteNav } from "./website-nav";
 import { useCan } from "@/lib/route-access";
-import { SwitchToggles, SWITCH_DEFAULTS } from "./website-options";
+import { SwitchToggles } from "./website-options";
+import { SWITCH_DEFAULTS } from "./website-options-model";
 
 const ROLE_LABEL: Record<string, string> = {
   display: "Display",

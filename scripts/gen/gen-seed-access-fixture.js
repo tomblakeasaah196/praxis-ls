@@ -80,8 +80,8 @@ async function main() {
       };
     }
     fs.writeFileSync(out, `${JSON.stringify(fixture, null, 2)}\n`);
-    console.log(`seed-access fixture written: ${path.relative(ROOT, out)}`);
-    for (const code of ROLES) console.log(`  ${code}: ${fixture[code].modules.length} modules`);
+    console.warn(`seed-access fixture written: ${path.relative(ROOT, out)}`);
+    for (const code of ROLES) console.warn(`  ${code}: ${fixture[code].modules.length} modules`);
   } finally {
     await client.query("ROLLBACK").catch(() => {
       /* @silent:teardown — the transaction is already gone; the original error is the useful one. */
