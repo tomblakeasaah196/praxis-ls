@@ -28,6 +28,8 @@ The row under the ribbon starts with the area you are in, **Master Data**. Press
 Configure area. An area your company has not given you is not in that list. On a phone, press
 **Configure** in the bar at the bottom, then the area you want ([On a Phone](#gs-find-your-way-phone)).
 
+[Watch: Configure and Master Data](video:mdp1-clients-and-suppliers@00:36)
+
 ### Open Master Data {#md-open}
 
 1. Press **Configure** in the ribbon. Master Data opens on its overview of every section.
@@ -50,6 +52,8 @@ Master Data has nine sections. Each opens from the row under the ribbon, from
 | [Financial Dictionary](/master/financial-dictionary) | The cost and revenue lines quotations, costing sheets and invoices are written with | |
 | [Tax](/master/tax-jurisdictions) | Tax rates by country: VAT, withholding, corporate and payroll taxes, each dated from when it applies | [Updating Rates for a New Finance Law](#rates-where) |
 | [Service Types](/master/service-types) | The services you sell, their milestones, documents and commercial terms | |
+
+[Watch: Master Data's sections](video:mdp1-clients-and-suppliers@00:48)
 
 #### Related
 

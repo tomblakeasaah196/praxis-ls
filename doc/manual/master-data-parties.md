@@ -36,6 +36,8 @@ Who **approves** a change is not a role here. It is your company's approval chai
 [Control · Approval Chains](/control/approval-chains): the CEO, until your company changes it
 ([Changes That Wait for Approval](#mdp-approvals)).
 
+One step is the approver's own: **Verify** on a paper's row ([Add a Paper](#mdp-document-add)).
+
 ## Clients {#mdp-clients screen=/master/clients}
 
 Clients lists every company you bill, with the selected one's page beside the list.
@@ -64,6 +66,8 @@ list.
 3. Press the client in the list. Its page opens beside the list.
 
 You can also press ⌘K anywhere and type the client's name.
+
+[Watch: finding a client](video:mdp1-clients-and-suppliers@01:21)
 
 ### Add a Client {#mdp-client-new needs="MOD-03 create"}
 
@@ -101,6 +105,8 @@ shows a `*`.
 If a client with the same name, NIU or email is already on file, the form shows **Possible duplicates**
 with the records that look alike. Open the one that is the same company rather than adding it twice.
 **Continue anyway** hides the warning when it is a different company.
+
+[Watch: adding a client](video:mdp1-clients-and-suppliers@01:38)
 
 ### Change a Client's Details {#mdp-client-edit needs="MOD-03 edit"}
 
@@ -170,6 +176,9 @@ A tab or figure from an area your role cannot open is not drawn. A salesperson, 
 On **Contacts**, **Addresses**, **Banks**, **Registrations** and **Owners**, press **+ Add** to add a row.
 Each row has **Edit**, **Set as Primary** where it applies, and **Remove**, which asks first.
 
+[Watch: a client's page and its tabs](video:mdp1-clients-and-suppliers@02:40)
+[Watch: a client's page on a phone](video:mdp1-clients-and-suppliers@04:05)
+
 ### The Overview Tab {#mdp-overview}
 
 | Card | What it shows |
@@ -182,6 +191,8 @@ Each row has **Edit**, **Set as Primary** where it applies, and **Remove**, whic
 | **Possible Duplicates** | Other records that look like the same company, with **Merge** ([Merge a Duplicate](#mdp-merge)) |
 | **AVL Scorecard** | A supplier's score out of 100, overall and for compliance, fulfilment, claims, disputes, responsiveness and safety (suppliers only) |
 | **Supplier Terms** | A supplier's **Payment Methods**, **Rating**, **Withholding Rate** and **Non-Resident** (suppliers only) |
+
+[Watch: the Overview tab](video:mdp1-clients-and-suppliers@03:40)
 
 ### Assign an Account Manager {#mdp-account-manager needs="MOD-03 edit or MOD-64C edit"}
 
@@ -209,14 +220,21 @@ attestation of fiscal compliance and the others your company asks for.
 A paper counts towards activation only once its scan is on file and verified. You can record a paper
 first and attach the scan later.
 
+[Watch: papers and scans](video:mdp1-clients-and-suppliers@04:19)
+
 ### Add a Paper {#mdp-document-add needs="MOD-03 create or MOD-04 create"}
 
 1. Open the client or supplier and press **Documents**.
 2. Press **+ Add**.
-3. Pick the **Type**, and fill in its number, who issued it, when, and when it expires if it does.
-4. Attach the scan, a PDF or a clear photo, and save. The row reads **Scanned**.
+3. Pick the **Type**, and fill in when it was **Issued** and when it **Expires**, if it does. Its
+   **Number** is given when it is saved.
+4. Attach the scan, a PDF or a clear photo, under **Document File**, and press **Add Document**. The
+   row reads **Scanned**.
 5. Once you have checked the scan against the original, press **Verify** on its row. The row reads
    **Verified**.
+
+Verifying a paper is the approver's step: it takes the register's approve right, which a new company
+gives only to the CEO. Anyone who adds papers sees **Verify** only if their role holds it.
 
 Press **Remove** on a row to take a paper away. You are asked first, and its file goes to the
 [Library · Trash](/library/trash) for 30 days.
@@ -228,6 +246,9 @@ Press **Remove** on a row to take a paper away. You are asked first, and its fil
 | Attach a scan before verifying this document. | The paper has no scan yet | Attach the scan, then press **Verify** |
 | The attached scan is not ready yet. | The scan is still being stored | Wait a moment and press **Verify** again |
 | Scan attached: the document is now marked scanned. | The scan is on file | Press **Verify** once you have checked it |
+
+[Watch: adding a paper and its scan](video:mdp1-clients-and-suppliers@05:29)
+[Watch: verifying the papers](video:mdp1-clients-and-suppliers@06:13)
 
 ## Actions on a Client or Supplier {#mdp-lifecycle screen=/master/clients needs="MOD-03 edit or MOD-04 edit"}
 
@@ -250,6 +271,8 @@ Everything you do to a client or supplier other than editing it is in the ⋮ at
 
 The destructive ones, **Deactivate**, **Block** and **Discard Draft**, are at the bottom and ask first.
 
+[Watch: the Client Actions menu](video:mdp1-clients-and-suppliers@06:44)
+
 ### Activate a Client or Supplier {#mdp-activate needs="MOD-03 edit or MOD-04 edit"}
 
 1. Open the record. On **Overview**, read **Required to Activate**: each line is a paper or a field it
@@ -263,6 +286,9 @@ Business Licence / RCCM. Legal name not set.* Nothing changes until the list is 
 
 In TEST it is active at once. In LIVE it says **Sent for approval** and becomes active when your
 approver approves it.
+
+[Watch: Activate refuses and says what is missing](video:mdp1-clients-and-suppliers@04:58)
+[Watch: activating once the papers are verified](video:mdp1-clients-and-suppliers@06:28)
 
 ### Verify a Client or Supplier {#mdp-verify needs="MOD-03 edit or MOD-04 edit"}
 
@@ -280,12 +306,16 @@ Block a client or supplier you must stop working with now, such as a sanctions h
 
 To lift it, press the ⋮ and **Unblock**. Both wait for approval in LIVE.
 
+[Watch: blocking a client](video:mdp1-clients-and-suppliers@07:10)
+
 ### Deactivate {#mdp-deactivate needs="MOD-03 edit or MOD-04 edit"}
 
 1. Press the ⋮ and **Deactivate**.
 2. Read what it does: it can no longer be chosen on new files, quotations or invoices (or new purchase
    orders, for a supplier). What already exists stays.
 3. Press **Deactivate**. To use it again later, press **Activate**.
+
+[Watch: deactivating a client](video:mdp1-clients-and-suppliers@06:58)
 
 ### Discard a Draft {#mdp-discard needs="MOD-03 delete or MOD-04 delete"}
 
@@ -298,6 +328,8 @@ A draft added by mistake and never used can be deleted.
 
 A draft that already has files, quotations or invoices cannot be discarded: the menu offers **Deactivate
 Instead**.
+
+[Watch: discarding a draft](video:mdp1-clients-and-suppliers@07:24)
 
 ### Convert to the Other Register {#mdp-convert needs="MOD-03 create or MOD-04 create"}
 
@@ -367,6 +399,9 @@ You never approve your own change: the card says **You raised this, so someone e
 can decide their own with **Approve as CEO** or **Reject as CEO**, and that is recorded as such in the
 audit trail.
 
+[Watch: a change that waits in LIVE](video:mdp1-clients-and-suppliers@07:44)
+[Watch: where the approval chain is set](video:mdp1-clients-and-suppliers@08:38)
+
 ### Approve or Reject a Change {#mdp-approve}
 
 1. Open the record from the notification, or from [Control · Approvals](/control/approvals).
@@ -374,6 +409,8 @@ audit trail.
    raised it and why.
 3. Press **Approve**. Or press **Reject**, write the **Reason for Rejection** (the person who raised it
    reads it) and press **Reject Change**.
+
+[Watch: approving a change as the CEO](video:mdp1-clients-and-suppliers@08:07)
 
 #### Messages You May See
 
@@ -400,6 +437,8 @@ A supplier's page has **Overview**, **Documents**, **Contacts**, **Addresses**, 
 **Registrations**, **Owners** and **Financial**. Its figures are **Payables**, **Overdue**, **YTD
 Spend** and **Open POs**, and its **Overview** adds the **AVL Scorecard** and **Supplier Terms**.
 
+[Watch: Suppliers and a supplier's bank](video:mdp1-clients-and-suppliers@09:06)
+
 ### Add a Supplier {#mdp-supplier-new needs="MOD-04 create"}
 
 1. Open [Master Data · Suppliers](/master/suppliers).
@@ -417,6 +456,8 @@ Spend** and **Open POs**, and its **Overview** adds the **AVL Scorecard** and **
 
 4. Press **Create Supplier**. It is saved as a **Draft**: add its papers and its bank account on
    **Banks**, then activate it ([Activate a Client or Supplier](#mdp-activate)).
+
+[Watch: adding a supplier](video:mdp1-clients-and-suppliers@09:12)
 
 #### Messages You May See
 
@@ -452,12 +493,16 @@ against the records on file with the same duplicate check as the form.
    **To Pick** or **Problems**. Use **Show rows** to see one kind only.
 6. For each row **To Pick**, choose the record it is, or **A different one: create a new**, or leave the
    row out.
-7. Press **Load**. **Import Finished** says how many were created, filled, skipped and not loaded.
+7. Press **Load**, which names how many rows it will load, and confirm with **Load Clients** (or
+   **Load Suppliers**). **Import Finished** says how many were created, filled, skipped and not loaded.
 
 Rows with problems are not loaded. Fix them in the file and upload it again: rows already loaded then
 show as already on file.
 
 A role that can add but not change records cannot import, because an import also fills records on file.
+
+[Watch: importing a list of clients](video:mdp1-clients-and-suppliers@10:01)
+[Watch: What Happens and Load](video:mdp1-clients-and-suppliers@10:30)
 
 #### Messages You May See
 
@@ -514,6 +559,11 @@ Their details print on every invoice and document they issue.
 | **Working Calendar** | Its opening hours and public holidays, with **Add a Holiday** and **Give This Entity Its Own Calendar** |
 | **Public Story** | Whether your public website shows it, and what it says |
 
+[Watch: a company's page, its figures and tabs](video:mdp2-your-companies@00:25)
+[Watch: editing its details](video:mdp2-your-companies@01:39)
+[Watch: its letterhead](video:mdp2-your-companies@03:42)
+[Watch: its bank accounts, from Treasury](video:mdp2-your-companies@04:13)
+
 ### Add a Corporate Entity {#mdp-entity-new needs="MOD-01 create"}
 
 1. Open [Master Data · Corporate Entities](/master/corporate-entities).
@@ -523,7 +573,7 @@ Their details print on every invoice and document they issue.
    Office**, incorporation and capital, **Document Prefix**, **Accounting Framework**, **Default Currency**,
    **Payroll Country**, **VAT Registered** and its **Parent Entity** in your group.
 4. Pick the **Opening Status**: **Draft** to complete it later, **Pending Review** or **Active**.
-5. Press **Create entity**. Its page opens.
+5. Press **Create Entity**. Its page opens.
 
 ### Change an Entity's Status {#mdp-entity-status needs="MOD-01 edit"}
 
@@ -532,6 +582,8 @@ Their details print on every invoice and document they issue.
    marked **Permanent**.
 3. Write the **Reason**. It is recorded on the audit trail.
 4. Press **Update Status**. In LIVE it says **Sent for approval** and waits for your approver.
+
+[Watch: changing an entity's status](video:mdp2-your-companies@01:57)
 
 ### Its Filing Calendar {#mdp-filing}
 
@@ -548,6 +600,9 @@ from its tax registrations: a *VAT Return* each month, for example, due on the d
 | **Responsible** | The colleague who files it |
 | **Status** | **Pending**, **Done** or **Waived** |
 
+[Watch: a tax registration and its filing calendar](video:mdp2-your-companies@02:23)
+[Watch: the filing calendar on a phone](video:mdp2-your-companies@03:25)
+
 ### Keep the Filing Calendar {#mdp-filing-keep needs="MOD-01 edit"}
 
 1. Add the company's tax registration first: **Add Tax Registration** on **Tax & Jurisdiction**, with its
@@ -555,6 +610,8 @@ from its tax registrations: a *VAT Return* each month, for example, due on the d
 2. Press **Generate Now** to bring the calendar up to date at once. It also updates each night.
 3. On a row, press **Assign** to name who files it, **Mark Done** once it is filed, or **Waive** with the
    reason when it is not owed.
+
+[Watch: Assign, Mark Done and Waive](video:mdp2-your-companies@03:02)
 
 #### Messages You May See
 

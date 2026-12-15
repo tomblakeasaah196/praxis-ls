@@ -193,6 +193,35 @@ async function ensureSandboxData(log = console.warn) {
 }
 
 /**
+ * Who adds clients and suppliers, as a company created today starts (seed 909993, owner decision 10/12/2026):
+ * Sales adds and corrects clients, Finance adds suppliers. The seed runs only on an organisation with no login
+ * yet, so a filming copy provisioned before it kept the old split, and Arlette (Sales) had no **New Client**: the
+ * Master Data video and pictures show a new company's roles (master-data-parties.md, Who Can Do What). The seed's
+ * own statement is run without its guard, in both schemas, so the two cannot drift. JBS Praxis chose this over
+ * provisioning the filming tenant again (15/12/2026).
+ */
+/** Seed 909993's grant statement, without its "nobody has signed in yet" guard (§6.33). */
+function newCompanyGrantStatement() {
+  const sql = fs.readFileSync(path.join(__dirname, "..", "..", "migrations", "seeds", "909993_seed_client_supplier_defaults.sql"), "utf8");
+  const statement = /UPDATE permission p[\s\S]*?AND p\.module_key = v\.module_key/.exec(sql);
+  if (!statement) throw new Error("Seed 909993 no longer has the statement the ground runs: read it again.");
+  return statement[0];
+}
+
+async function newCompanyPartyGrants(log = console.warn) {
+  const statement = [newCompanyGrantStatement()];
+  for (const schema of ["live", "sandbox"]) {
+    const client = await tenantClient(SLUG, schema);
+    try {
+      const { rowCount } = await client.query(statement[0]);
+      if (rowCount) log(`grants: ${schema}, clients and suppliers as a new company starts (${rowCount} rows)`);
+    } finally {
+      await client.end();
+    }
+  }
+}
+
+/**
  * Master Data's parties, made complete enough to photograph (doc/manual/master-data-parties.md, audit G-03).
  * The sandbox seed gives each client and supplier a name and a NIU and nothing else, so every 360 read
  * "Documents Missing" and every tab was empty. This fills ONE of each the way a careful operator would:
@@ -209,6 +238,7 @@ async function ensureSandboxData(log = console.warn) {
  * idempotent: a record already filled is left as it is.
  */
 async function ensureMasterDataParties(log = console.warn) {
+  await newCompanyPartyGrants(log);
   const c = await tenantClient(SLUG, "sandbox");
   const vault = require("../../src/modules/vault/document_vault/document_vault.service");
   const sharp = require("sharp");
@@ -369,6 +399,66 @@ async function ensureMasterDataParties(log = console.warn) {
   } finally {
     await live.end();
   }
+}
+
+/** The clients the Master Data video adds on camera (Arlette's, and the import's), taken away before a take. */
+const MASTER_DATA_TAKE_CLIENTS = [
+  "Bonabéri Emballages SARL",
+  "Kribi Agro Export SARL", "Edéa Matériaux de Construction SA", "Garoua Textiles SARL", "Bafoussam Café Torréfaction SARL",
+];
+
+/**
+ * Put Master Data back as `ensureMasterDataParties` left it, so any shot of the Master Data videos can be filmed
+ * again on its own (doc/TRAINING_VIDEOS.md §6.32). A take adds a client and imports four, completes and activates
+ * the draft, fills the brewer's website, approves the LIVE credit limit, edits the company's headcount and assigns,
+ * files and waives its VAT returns. Clients go through the product's own discard (a draft with no history), so
+ * their papers, contacts and registrations go with them; the draft is then made again as the ground makes it.
+ */
+async function resetMasterDataTakes(log = () => {}) {
+  const clients = require("../../src/modules/master/client_master/client_master.service");
+  const c = await tenantClient(SLUG, "sandbox");
+  try {
+    const gone = (await c.query(
+      `SELECT client_id FROM client_master WHERE ref = 'SBX-CL-0007' OR name = ANY($1) OR legal_name = ANY($1)`,
+      [MASTER_DATA_TAKE_CLIENTS])).rows;
+    for (const { client_id: id } of gone) {
+      // An activated take is a draft again first: discard refuses anything else, by design.
+      await c.query("UPDATE client_master SET registration_status = 'DRAFT' WHERE client_id = $1", [id]);
+      await clients.discard(c, { id, actor: {} });
+    }
+    await c.query("UPDATE client_master SET website = NULL WHERE ref = 'SBX-CL-0001'");
+    const ent = (await c.query("SELECT entity_id FROM corporate_entity WHERE code = 'SBX'")).rows[0];
+    if (ent) {
+      await c.query("UPDATE corporate_entity SET headcount = 48 WHERE entity_id = $1", [ent.entity_id]);
+      await c.query(
+        `UPDATE tax_calendar SET status = 'PENDING', responsible_user_id = NULL, status_reason = NULL, status_changed_by = NULL, status_changed_at = NULL
+          WHERE entity_id = $1`, [ent.entity_id]);
+    }
+    if (gone.length) log(`master data: ${gone.length} clients from earlier takes discarded`);
+  } finally {
+    await c.end();
+  }
+  // LIVE: the credit limit change waits for the CEO again.
+  const live = await tenantClient(SLUG, "live");
+  try {
+    const cl = (await live.query("SELECT client_id FROM client_master WHERE legal_name = 'Société Anonyme des Brasseries du Cameroun'")).rows[0];
+    const raiser = (await live.query("SELECT user_id FROM app_user WHERE lower(email::text) = $1", [emailOf("josiane")])).rows[0];
+    if (cl && raiser) {
+      const waiting = (await live.query(
+        "SELECT 1 FROM party_change_request WHERE party_id = $1 AND change_type = 'CREDIT_LIMIT' AND status = 'PENDING'", [cl.client_id])).rows[0];
+      if (!waiting) {
+        await live.query("UPDATE client_master SET credit_limit = 50000000 WHERE client_id = $1", [cl.client_id]);
+        await require("../../src/modules/master/_shared/change-request.service").raise(live, {
+          kind: "client", partyId: cl.client_id, changeType: "CREDIT_LIMIT", payload: { credit_limit: 75000000 },
+          reason: "Volumes up for the 2027 brewing season", actor: { user_id: raiser.user_id },
+        });
+        log("LIVE data: the credit limit change waits for approval again");
+      }
+    }
+  } finally {
+    await live.end();
+  }
+  await ensureMasterDataParties(log);
 }
 
 /**
@@ -1700,4 +1790,4 @@ async function praxisAnswers(title, { body, status } = {}) {
   return ticket.ticket_id;
 }
 
-module.exports = { SLUG, ORIGIN, PASSWORD, guard, tenantClient, applyBranding, switchOnAssistant, ensureEntity, ensureCast, ensureSandboxData, ensureMasterDataParties, ensureWorkspaceData, ensureCommsData, resetCommsTakes, steady, ensureSupportData, praxisAnswers, SUPPORT_TICKETS, ensureMyHrData, resetMyHrTakes, forgetLeaveRequests, MY_HR_LEAVE_REASONS, lateDay, spokenDay, WORKSPACE_DAY, shiftDay, byDay, monthBefore, invite, ready, resetSecurity, setQuickPin, enableAuthenticator, codeFor, freshCode };
+module.exports = { SLUG, ORIGIN, PASSWORD, guard, tenantClient, applyBranding, switchOnAssistant, ensureEntity, ensureCast, ensureSandboxData, ensureMasterDataParties, resetMasterDataTakes, MASTER_DATA_TAKE_CLIENTS, newCompanyGrantStatement, ensureWorkspaceData, ensureCommsData, resetCommsTakes, steady, ensureSupportData, praxisAnswers, SUPPORT_TICKETS, ensureMyHrData, resetMyHrTakes, forgetLeaveRequests, MY_HR_LEAVE_REASONS, lateDay, spokenDay, WORKSPACE_DAY, shiftDay, byDay, monthBefore, invite, ready, resetSecurity, setQuickPin, enableAuthenticator, codeFor, freshCode };

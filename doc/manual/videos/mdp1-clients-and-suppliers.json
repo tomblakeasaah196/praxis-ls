@@ -1,0 +1,1010 @@
+{
+  "schema": 1,
+  "slug": "mdp1-clients-and-suppliers",
+  "title": {
+    "fr": "Master Data, partie 1 : vos clients et vos fournisseurs",
+    "en": "Master Data, Part 1: Clients and Suppliers"
+  },
+  "series": "Master Data",
+  "part": 1,
+  "parts": 2,
+  "voice": "fr",
+  "duration": 691.11,
+  "file": "Praxis-LS-09-Clients-Fournisseurs-FR-EN.mp4",
+  "captions": {
+    "en": "Praxis-LS-09-Clients-Fournisseurs-FR-EN.en.vtt",
+    "fr": "Praxis-LS-09-Clients-Fournisseurs-FR-EN.fr.vtt"
+  },
+  "poster": "Praxis-LS-09-Clients-Fournisseurs-FR-EN.jpg",
+  "routes": [
+    "/workspace",
+    "/master",
+    "/master/clients",
+    "/control/approval-chains",
+    "/master/suppliers",
+    "/master/clients/import"
+  ],
+  "chapters": [
+    {
+      "n": 1,
+      "title": {
+        "fr": "Bienvenue",
+        "en": "Welcome"
+      },
+      "start": 0,
+      "end": 36.28
+    },
+    {
+      "n": 2,
+      "title": {
+        "fr": "Configure et Master Data",
+        "en": "Configure and Master Data"
+      },
+      "start": 36.28,
+      "end": 81.02
+    },
+    {
+      "n": 3,
+      "title": {
+        "fr": "Trouver et ajouter un client",
+        "en": "Finding and adding a client"
+      },
+      "start": 81.02,
+      "end": 160.42
+    },
+    {
+      "n": 4,
+      "title": {
+        "fr": "La page d'un client",
+        "en": "A client's page"
+      },
+      "start": 160.42,
+      "end": 259.57
+    },
+    {
+      "n": 5,
+      "title": {
+        "fr": "Papiers et scans",
+        "en": "Papers and scans"
+      },
+      "start": 259.57,
+      "end": 298.11
+    },
+    {
+      "n": 6,
+      "title": {
+        "fr": "Compléter et activer un brouillon",
+        "en": "Completing and activating a draft"
+      },
+      "start": 298.11,
+      "end": 403.93
+    },
+    {
+      "n": 7,
+      "title": {
+        "fr": "Le menu des actions",
+        "en": "The actions menu"
+      },
+      "start": 403.93,
+      "end": 464.61
+    },
+    {
+      "n": 8,
+      "title": {
+        "fr": "Une modification en LIVE",
+        "en": "A change in LIVE"
+      },
+      "start": 464.61,
+      "end": 545.96
+    },
+    {
+      "n": 9,
+      "title": {
+        "fr": "Les fournisseurs et leur banque",
+        "en": "Suppliers and their bank"
+      },
+      "start": 545.96,
+      "end": 601.43
+    },
+    {
+      "n": 10,
+      "title": {
+        "fr": "Importer une liste",
+        "en": "Importing a list"
+      },
+      "start": 601.43,
+      "end": 668.99
+    },
+    {
+      "n": 11,
+      "title": {
+        "fr": "Pour conclure",
+        "en": "Wrapping up"
+      },
+      "start": 668.99,
+      "end": 691.11
+    }
+  ],
+  "cues": [
+    {
+      "start": 0.35,
+      "end": 5.15,
+      "chapter": 1,
+      "route": null,
+      "fr": "Bienvenue dans la première vidéo sur «Master Data» : vos clients et vos fournisseurs.",
+      "en": "Welcome to the first video about Master Data: your clients and your suppliers."
+    },
+    {
+      "start": 5.85,
+      "end": 10.63,
+      "chapter": 1,
+      "route": null,
+      "fr": "Chaque dossier, chaque devis, chaque facture et chaque bon de commande est écrit au nom de l'un d'eux.",
+      "en": "Every operations file, quotation, invoice and purchase order is written against one of them."
+    },
+    {
+      "start": 11.33,
+      "end": 17.19,
+      "chapter": 1,
+      "route": null,
+      "fr": "Nous verrons comment les trouver, les ajouter, les compléter, les activer, et comment importer une liste.",
+      "en": "We will see how to find them, add them, complete them, activate them, and how to import a list."
+    },
+    {
+      "start": 17.89,
+      "end": 21.96,
+      "chapter": 1,
+      "route": null,
+      "fr": "L'application reste en anglais, et les noms de boutons sont dits en anglais.",
+      "en": "The application stays in English, and button names are spoken in English."
+    },
+    {
+      "start": 22.66,
+      "end": 33.03,
+      "chapter": 1,
+      "route": null,
+      "fr": "Vous rencontrerez Josiane Ekambi, l'administratrice, Arlette Nkoulou, commerciale, Serge Ndzana, responsable financier, et Patrick Etoundi, le directeur général.",
+      "en": "You will meet Josiane Ekambi, the administrator, Arlette Nkoulou in sales, Serge Ndzana, the Finance Manager, and Patrick Etoundi, the Managing Director."
+    },
+    {
+      "start": 33.73,
+      "end": 35.83,
+      "chapter": 1,
+      "route": null,
+      "fr": "Les personnes et les données sont fictives.",
+      "en": "The people and data are fictional."
+    },
+    {
+      "start": 36.63,
+      "end": 43,
+      "chapter": 2,
+      "route": "/workspace",
+      "fr": "«Configure» est l'un des six groupes du ruban. Il réunit ce qui règle l'entreprise, plutôt que le travail du jour.",
+      "en": "Configure is one of the six groups of the ribbon. It holds what sets up the company, rather than the day's work."
+    },
+    {
+      "start": 43.71,
+      "end": 47.72,
+      "chapter": 2,
+      "route": "/master",
+      "fr": "Josiane appuie sur «Configure». «Master Data» s'ouvre.",
+      "en": "Josiane presses Configure. Master Data opens."
+    },
+    {
+      "start": 48.43,
+      "end": 53.7,
+      "chapter": 2,
+      "route": "/master",
+      "fr": "Le premier mot sous le ruban, «Master Data», est la zone où elle se trouve. Elle appuie dessus.",
+      "en": "The first word under the ribbon, Master Data, is the area she is in. She presses it."
+    },
+    {
+      "start": 54.4,
+      "end": 60.29,
+      "chapter": 2,
+      "route": "/master",
+      "fr": "Les autres zones de «Configure» sont là : «Library», «Control» et «Settings & Admin».",
+      "en": "Configure's other areas are here: Library, Control and Settings & Admin."
+    },
+    {
+      "start": 61,
+      "end": 69.32,
+      "chapter": 2,
+      "route": "/master",
+      "fr": "Puis viennent les neuf sections de «Master Data». Cette vidéo couvre les trois premières : «Clients», «Suppliers» et «Corporate Entities».",
+      "en": "Then come Master Data's nine sections. This video covers the first three: Clients, Suppliers and Corporate Entities."
+    },
+    {
+      "start": 70.03,
+      "end": 75.69,
+      "chapter": 2,
+      "route": "/master/clients",
+      "fr": "Elle ouvre «Clients». Au bout de la rangée, «Master Data Overview» ramène à la vue d'ensemble.",
+      "en": "She opens Clients. At the end of the row, “Master Data Overview” takes her back to the overview."
+    },
+    {
+      "start": 76.39,
+      "end": 80.57,
+      "chapter": 2,
+      "route": "/master/clients",
+      "fr": "Une section que votre rôle ne peut pas ouvrir n'apparaît pas dans la rangée.",
+      "en": "A section your role cannot open does not appear in the row."
+    },
+    {
+      "start": 81.38,
+      "end": 85.51,
+      "chapter": 3,
+      "route": "/master/clients",
+      "fr": "Arlette Nkoulou est commerciale. Elle cherche un client dans «Search Clients».",
+      "en": "Arlette Nkoulou works in sales. She looks for a client in “Search Clients”."
+    },
+    {
+      "start": 86.23,
+      "end": 92.44,
+      "chapter": 3,
+      "route": "/master/clients",
+      "fr": "La recherche lit le nom, la raison sociale, la référence, le NIU et l'email, parmi tous les clients.",
+      "en": "The search reads the name, the legal name, the reference, the NIU and the email, across every client."
+    },
+    {
+      "start": 93.14,
+      "end": 97.48,
+      "chapter": 3,
+      "route": "/master/clients",
+      "fr": "Elle peut aussi appuyer sur «Ctrl K», n'importe où, et taper le nom.",
+      "en": "She can also press “Ctrl K”, anywhere, and type the name."
+    },
+    {
+      "start": 98.18,
+      "end": 102.65,
+      "chapter": 3,
+      "route": "/master/clients",
+      "fr": "Une nouvelle société veut travailler avec vous. Arlette appuie sur «New Client».",
+      "en": "A new company wants to work with you. Arlette presses “New Client”."
+    },
+    {
+      "start": 103.36,
+      "end": 108.19,
+      "chapter": 3,
+      "route": "/master/clients",
+      "fr": "«Country» décide des numéros et des papiers demandés. Le Cameroun est déjà choisi.",
+      "en": "Country decides which numbers and papers are asked for. Cameroon is already chosen."
+    },
+    {
+      "start": 108.9,
+      "end": 113.22,
+      "chapter": 3,
+      "route": "/master/clients",
+      "fr": "Dans «Legal Name», le nom inscrit sur l'extrait du registre du commerce.",
+      "en": "In Legal Name, the name on the trade register extract."
+    },
+    {
+      "start": 113.92,
+      "end": 117.43,
+      "chapter": 3,
+      "route": "/master/clients",
+      "fr": "Dans «Category», le genre de client : ici, «Shipper».",
+      "en": "In Category, the kind of client: here, Shipper."
+    },
+    {
+      "start": 118.14,
+      "end": 123.26,
+      "chapter": 3,
+      "route": "/master/clients",
+      "fr": "Puis son numéro de contribuable, le NIU, et son numéro au registre du commerce.",
+      "en": "Then its taxpayer number, the NIU, and its trade register number."
+    },
+    {
+      "start": 123.96,
+      "end": 127.44,
+      "chapter": 3,
+      "route": "/master/clients",
+      "fr": "«Corporate Entity» : celle de vos sociétés qui le facturera.",
+      "en": "Corporate Entity: which of your companies will bill it."
+    },
+    {
+      "start": 128.14,
+      "end": 131.48,
+      "chapter": 3,
+      "route": "/master/clients",
+      "fr": "La personne à qui elle parle devient son contact principal.",
+      "en": "The person she deals with becomes its primary contact."
+    },
+    {
+      "start": 132.18,
+      "end": 138.45,
+      "chapter": 3,
+      "route": "/master/clients",
+      "fr": "Dans «Account Manager», elle se choisit elle-même : c'est elle qui sera prévenue la première quand le client écrit.",
+      "en": "In Account Manager, she picks herself: she is the first told when the client writes."
+    },
+    {
+      "start": 139.16,
+      "end": 143.02,
+      "chapter": 3,
+      "route": "/master/clients",
+      "fr": "Ses conditions : trente jours pour payer, dans «Payment Terms (Days)».",
+      "en": "Its terms: thirty days to pay, in “Payment Terms (Days)”."
+    },
+    {
+      "start": 143.72,
+      "end": 147.01,
+      "chapter": 3,
+      "route": "/master/clients",
+      "fr": "Et «Phone», le numéro de la société, qui est demandé.",
+      "en": "And Phone, the company's own number, which is needed."
+    },
+    {
+      "start": 147.72,
+      "end": 153.95,
+      "chapter": 3,
+      "route": "/master/clients",
+      "fr": "Elle appuie sur «Create Client». Le client est enregistré comme brouillon, «Draft», et sa page s'ouvre.",
+      "en": "She presses “Create Client”. The client is saved as a Draft, and its page opens."
+    },
+    {
+      "start": 154.66,
+      "end": 159.97,
+      "chapter": 3,
+      "route": "/master/clients",
+      "fr": "«Required to Activate» dit ce qui manque encore avant de pouvoir l'activer. Nous y reviendrons.",
+      "en": "Required to Activate says what it still needs before it can be activated. We will come back to it."
+    },
+    {
+      "start": 160.77,
+      "end": 165.53,
+      "chapter": 4,
+      "route": "/master/clients",
+      "fr": "Josiane ouvre «Brasseries du Cameroun». Sa page tient tout ce qui le concerne.",
+      "en": "Josiane opens Brasseries du Cameroun. Its page holds everything about it."
+    },
+    {
+      "start": 166.25,
+      "end": 174.33,
+      "chapter": 4,
+      "route": "/master/clients",
+      "fr": "Sous le nom, sa référence et son NIU. Puis trois pastilles : sa conformité, «OK», son statut, «Active», et «Verified».",
+      "en": "Under the name, its reference and NIU. Then three pills: its compliance, OK, its status, Active, and Verified."
+    },
+    {
+      "start": 175.03,
+      "end": 180.49,
+      "chapter": 4,
+      "route": "/master/clients",
+      "fr": "«Edit» ouvre sa fiche. Le menu à trois points, «Client Actions», tient tout le reste.",
+      "en": "Edit opens its details. The three-dot menu, Client Actions, holds everything else."
+    },
+    {
+      "start": 181.19,
+      "end": 188.6,
+      "chapter": 4,
+      "route": "/master/clients",
+      "fr": "Les chiffres : ce qu'il vous doit, «Outstanding», ce qui est en retard, le crédit qui reste, le chiffre de l'année et ses dossiers en cours.",
+      "en": "The figures: what it owes you, Outstanding, what is overdue, the credit left, the year's revenue and its files in progress."
+    },
+    {
+      "start": 189.31,
+      "end": 193.4,
+      "chapter": 4,
+      "route": "/master/clients",
+      "fr": "Dessous, ses onglets. Le chiffre à côté d'un onglet compte ce qu'il contient.",
+      "en": "Below, its tabs. The number beside a tab counts what it holds."
+    },
+    {
+      "start": 194.11,
+      "end": 200.05,
+      "chapter": 4,
+      "route": "/master/clients",
+      "fr": "«Contacts» : les personnes à qui vous parlez, avec «Message», «Email», «Call» et «WhatsApp».",
+      "en": "Contacts: the people you deal with, with Message, Email, Call and WhatsApp."
+    },
+    {
+      "start": 200.75,
+      "end": 207.82,
+      "chapter": 4,
+      "route": "/master/clients",
+      "fr": "«Addresses», «Banks», «Registrations» pour ses numéros d'impôt et de commerce, et «Owners» pour ses propriétaires.",
+      "en": "Addresses, Banks, Registrations for its tax and trade numbers, and Owners for its owners."
+    },
+    {
+      "start": 208.52,
+      "end": 212.85,
+      "chapter": 4,
+      "route": "/master/clients",
+      "fr": "«Operations» liste ses dossiers, et «Financial» ses factures.",
+      "en": "Operations lists its files, and Financial its invoices."
+    },
+    {
+      "start": 213.55,
+      "end": 219.91,
+      "chapter": 4,
+      "route": "/master/clients",
+      "fr": "Sur ces onglets, «+ Add» ajoute une ligne. Chaque ligne a «Edit», et «Remove», qui demande d'abord.",
+      "en": "On these tabs, “+ Add” adds a row. Each row has Edit, and Remove, which asks first."
+    },
+    {
+      "start": 220.61,
+      "end": 227.38,
+      "chapter": 4,
+      "route": "/master/clients",
+      "fr": "Retour sur «Overview» : «Account Manager», le collègue qui suit le client, avec «Change» et «Remove».",
+      "en": "Back on Overview: Account Manager, the colleague who looks after the client, with Change and Remove."
+    },
+    {
+      "start": 228.09,
+      "end": 232.97,
+      "chapter": 4,
+      "route": "/master/clients",
+      "fr": "«Also Notify» ajoute d'autres collègues. La phrase dessous dit qui est prévenu, et comment.",
+      "en": "Also Notify adds other colleagues. The sentence under it says who is told, and how."
+    },
+    {
+      "start": 233.69,
+      "end": 239.05,
+      "chapter": 4,
+      "route": "/master/clients",
+      "fr": "«Compliance» montre ce qui manque ou expire bientôt, et «Aging» ce qu'il doit, par ancienneté.",
+      "en": "Compliance shows what is missing or expires soon, and Aging what it owes, by age."
+    },
+    {
+      "start": 239.76,
+      "end": 244.62,
+      "chapter": 4,
+      "route": "/master/clients",
+      "fr": "Un onglet ou un chiffre d'une zone que votre rôle ne peut pas ouvrir n'est pas affiché.",
+      "en": "A tab or figure from an area your role cannot open is not shown."
+    },
+    {
+      "start": 245.43,
+      "end": 248.44,
+      "chapter": 4,
+      "route": "/master/clients",
+      "fr": "Sur son téléphone, la liste des clients remplit l'écran.",
+      "en": "On her phone, the list of clients fills the screen."
+    },
+    {
+      "start": 249.14,
+      "end": 254.84,
+      "chapter": 4,
+      "route": "/master/clients",
+      "fr": "Arlette touche «Brasseries du Cameroun». Sa page s'ouvre, avec les mêmes chiffres et les mêmes onglets.",
+      "en": "Arlette taps Brasseries du Cameroun. Its page opens, with the same figures and the same tabs."
+    },
+    {
+      "start": 255.54,
+      "end": 258.27,
+      "chapter": 4,
+      "route": "/master/clients",
+      "fr": "Elle fait défiler sa page, puis revient à la liste.",
+      "en": "She scrolls its page, then goes back to the list."
+    },
+    {
+      "start": 259.92,
+      "end": 268.24,
+      "chapter": 5,
+      "route": "/master/clients",
+      "fr": "«Documents» liste les papiers du client : son registre du commerce, son attestation de conformité fiscale, sa carte de contribuable.",
+      "en": "Documents lists the client's papers: its trade register extract, its attestation of fiscal compliance, its taxpayer card."
+    },
+    {
+      "start": 268.95,
+      "end": 273.81,
+      "chapter": 5,
+      "route": "/master/clients",
+      "fr": "Pour chacun : son type, son numéro, quand il expire, s'il est scanné, et s'il a été vérifié.",
+      "en": "For each: its type, its number, when it runs out, whether it is scanned, and whether it was checked."
+    },
+    {
+      "start": 274.52,
+      "end": 276.12,
+      "chapter": 5,
+      "route": "/master/clients",
+      "fr": "«View» ouvre le scan.",
+      "en": "View opens the scan."
+    },
+    {
+      "start": 277.28,
+      "end": 281.32,
+      "chapter": 5,
+      "route": "/master/clients",
+      "fr": "«Replace» met un nouveau scan à sa place, quand le papier est renouvelé.",
+      "en": "Replace puts a new scan in its place, when the paper is renewed."
+    },
+    {
+      "start": 282.03,
+      "end": 286.11,
+      "chapter": 5,
+      "route": "/master/clients",
+      "fr": "Un papier ne compte pour l'activation qu'une fois son scan joint et vérifié.",
+      "en": "A paper counts towards activation only once its scan is on file and verified."
+    },
+    {
+      "start": 286.81,
+      "end": 290.32,
+      "chapter": 5,
+      "route": "/master/clients",
+      "fr": "Une date d'expiration qui approche est signalée sur «Overview».",
+      "en": "An expiry date that approaches is flagged on Overview."
+    },
+    {
+      "start": 291.04,
+      "end": 297.66,
+      "chapter": 5,
+      "route": "/master/clients",
+      "fr": "«Remove» retire un papier, après confirmation. Son fichier reste trente jours dans la corbeille de «Library».",
+      "en": "Remove takes a paper away, after you confirm. Its file stays thirty days in Library's Trash."
+    },
+    {
+      "start": 298.47,
+      "end": 302.49,
+      "chapter": 6,
+      "route": "/master/clients",
+      "fr": "«Mbanga Fruits & Légumes» est encore un brouillon. Josiane l'ouvre.",
+      "en": "Mbanga Fruits & Légumes is still a Draft. Josiane opens it."
+    },
+    {
+      "start": 303.2,
+      "end": 311.4,
+      "chapter": 6,
+      "route": "/master/clients",
+      "fr": "«Required to Activate» liste ce qui manque : la raison sociale, l'attestation de conformité fiscale, et le registre du commerce.",
+      "en": "Required to Activate lists what is missing: the legal name, the attestation of fiscal compliance, and the trade register extract."
+    },
+    {
+      "start": 312.11,
+      "end": 316.03,
+      "chapter": 6,
+      "route": "/master/clients",
+      "fr": "Elle essaie quand même : menu «Client Actions», puis «Activate».",
+      "en": "She tries anyway: the Client Actions menu, then Activate."
+    },
+    {
+      "start": 316.73,
+      "end": 321.43,
+      "chapter": 6,
+      "route": "/master/clients",
+      "fr": "«Activate» refuse, et nomme en haut de la page chaque chose qui manque. Rien ne change.",
+      "en": "Activate refuses, and names at the top of the page each thing that is missing. Nothing changes."
+    },
+    {
+      "start": 322.14,
+      "end": 328.49,
+      "chapter": 6,
+      "route": "/master/clients",
+      "fr": "D'abord la raison sociale. Elle appuie sur «Edit», remplit «Legal Name», puis «Save Changes».",
+      "en": "First the legal name. She presses Edit, fills in Legal Name, then “Save Changes”."
+    },
+    {
+      "start": 329.19,
+      "end": 333.26,
+      "chapter": 6,
+      "route": "/master/clients",
+      "fr": "Puis les papiers. Sur «Documents», elle appuie sur «+ Add».",
+      "en": "Then the papers. On Documents, she presses “+ Add”."
+    },
+    {
+      "start": 333.97,
+      "end": 340.38,
+      "chapter": 6,
+      "route": "/master/clients",
+      "fr": "Dans «Type», le registre du commerce. Puis les dates : délivré le premier mars, il expire dans trois ans.",
+      "en": "In Type, the trade register extract. Then the dates: issued on the first of March, it runs out in three years."
+    },
+    {
+      "start": 341.09,
+      "end": 347.32,
+      "chapter": 6,
+      "route": "/master/clients",
+      "fr": "Le numéro du papier est attribué à l'enregistrement. Elle joint le scan, une photo nette ou un PDF.",
+      "en": "The paper's number is given when it is saved. She attaches the scan, a clear photo or a PDF."
+    },
+    {
+      "start": 348.03,
+      "end": 354.35,
+      "chapter": 6,
+      "route": "/master/clients",
+      "fr": "Elle appuie sur «Add Document». La barre monte jusqu'à cent pour cent, et la ligne indique que le scan est là.",
+      "en": "She presses “Add Document”. The bar climbs to a hundred percent, and the row shows the scan is on file."
+    },
+    {
+      "start": 355.06,
+      "end": 360.44,
+      "chapter": 6,
+      "route": "/master/clients",
+      "fr": "Elle ajoute de même l'attestation de conformité fiscale. Les deux lignes indiquent «Scanned».",
+      "en": "She adds the attestation of fiscal compliance the same way. Both rows read Scanned."
+    },
+    {
+      "start": 367.56,
+      "end": 372.8,
+      "chapter": 6,
+      "route": "/master/clients",
+      "fr": "Vérifier un papier revient à votre approbateur. Par défaut, c'est le directeur général.",
+      "en": "Verifying a paper is your approver's step. By default, it is the managing director."
+    },
+    {
+      "start": 373.61,
+      "end": 379.71,
+      "chapter": 6,
+      "route": "/master/clients",
+      "fr": "Patrick Etoundi, le directeur général, ouvre «Mbanga Fruits & Légumes», puis «Documents».",
+      "en": "Patrick Etoundi, the managing director, opens Mbanga Fruits & Légumes, then Documents."
+    },
+    {
+      "start": 380.42,
+      "end": 387.52,
+      "chapter": 6,
+      "route": "/master/clients",
+      "fr": "Il ouvre chaque scan avec «View» et le compare à l'original, puis appuie sur «Verify». La ligne passe à «Verified».",
+      "en": "He opens each scan with View and checks it against the original, then presses Verify. The row becomes Verified."
+    },
+    {
+      "start": 388.22,
+      "end": 391.95,
+      "chapter": 6,
+      "route": "/master/clients",
+      "fr": "Sur «Overview», «Required to Activate» a disparu.",
+      "en": "On Overview, Required to Activate is gone."
+    },
+    {
+      "start": 392.66,
+      "end": 397.08,
+      "chapter": 6,
+      "route": "/master/clients",
+      "fr": "Menu «Client Actions», «Activate». Cette fois, le client est actif.",
+      "en": "Client Actions, Activate. This time, the client is active."
+    },
+    {
+      "start": 397.79,
+      "end": 403.48,
+      "chapter": 6,
+      "route": "/master/clients",
+      "fr": "En «TEST», c'est immédiat. En «LIVE», l'activation attend l'accord de votre approbateur.",
+      "en": "In TEST, it is immediate. In LIVE, activating waits for your approver."
+    },
+    {
+      "start": 404.28,
+      "end": 410.73,
+      "chapter": 7,
+      "route": "/master/clients",
+      "fr": "Tout ce qu'on fait à un client, à part le modifier, est dans «Client Actions». Le menu n'offre que ce qui s'applique maintenant.",
+      "en": "Everything you do to a client, other than editing it, is in Client Actions. The menu offers only what applies now."
+    },
+    {
+      "start": 411.43,
+      "end": 418.04,
+      "chapter": 7,
+      "route": "/master/clients",
+      "fr": "Pour ce client actif : «Convert to Supplier», pour en faire aussi un fournisseur. Puis «Deactivate» et «Block».",
+      "en": "For this active client: Convert to Supplier, to make it a supplier too. Then Deactivate and Block."
+    },
+    {
+      "start": 418.75,
+      "end": 425.22,
+      "chapter": 7,
+      "route": "/master/clients",
+      "fr": "«Deactivate» l'empêche d'être choisi sur un nouveau travail. Ce qui existe reste, et «Activate» le rétablit.",
+      "en": "Deactivate stops it being chosen on new work. What exists stays, and Activate brings it back."
+    },
+    {
+      "start": 425.92,
+      "end": 430.22,
+      "chapter": 7,
+      "route": "/master/clients",
+      "fr": "Les actions qui détruisent demandent toujours d'abord. Elle appuie sur «Cancel».",
+      "en": "The destructive actions always ask first. She presses Cancel."
+    },
+    {
+      "start": 430.93,
+      "end": 437.34,
+      "chapter": 7,
+      "route": "/master/clients",
+      "fr": "«Block» arrête tout travail avec lui, avec une raison, par exemple une fraude. «Unblock» lève le blocage.",
+      "en": "Block stops all work with it, with a reason, a fraud for example. Unblock lifts the block."
+    },
+    {
+      "start": 438.06,
+      "end": 440.73,
+      "chapter": 7,
+      "route": "/master/clients",
+      "fr": "Elle ferme. Sur un brouillon, le menu est différent.",
+      "en": "She closes it. On a draft, the menu is different."
+    },
+    {
+      "start": 444.56,
+      "end": 449.54,
+      "chapter": 7,
+      "route": "/master/clients",
+      "fr": "«Activate», et en bas, «Discard Draft», qui supprime un brouillon jamais utilisé.",
+      "en": "Activate, and at the bottom, Discard Draft, which deletes a draft that was never used."
+    },
+    {
+      "start": 450.24,
+      "end": 456.92,
+      "chapter": 7,
+      "route": "/master/clients",
+      "fr": "Un brouillon qui a déjà des dossiers ou des factures ne peut pas être supprimé : le menu propose «Deactivate Instead».",
+      "en": "A draft that already has files or invoices cannot be deleted: the menu offers Deactivate Instead."
+    },
+    {
+      "start": 457.62,
+      "end": 464.15,
+      "chapter": 7,
+      "route": "/master/clients",
+      "fr": "Et quand une société a été saisie deux fois, «Possible Duplicates», sur «Overview», propose «Merge».",
+      "en": "And when a company was added twice, Possible Duplicates, on Overview, offers Merge."
+    },
+    {
+      "start": 464.96,
+      "end": 472.24,
+      "chapter": 8,
+      "route": "/master/clients",
+      "fr": "En «LIVE», une modification qui compte n'est pas faite par celui qui la demande. Elle attend l'approbateur de l'entreprise.",
+      "en": "In LIVE, a change that matters is not made by the person who asks for it. It waits for your company's approver."
+    },
+    {
+      "start": 472.96,
+      "end": 479.68,
+      "chapter": 8,
+      "route": "/master/clients",
+      "fr": "Le statut, la raison sociale, la limite de crédit, un compte bancaire, un numéro fiscal : tout cela attend.",
+      "en": "The status, the legal name, the credit limit, a bank account, a tax number: all of these wait."
+    },
+    {
+      "start": 480.38,
+      "end": 486.47,
+      "chapter": 8,
+      "route": "/master/clients",
+      "fr": "Josiane a demandé de passer la limite de crédit des Brasseries de cinquante à soixante-quinze millions.",
+      "en": "Josiane asked to raise the Brasseries' credit limit from fifty to seventy-five million."
+    },
+    {
+      "start": 487.19,
+      "end": 492.97,
+      "chapter": 8,
+      "route": "/master/clients",
+      "fr": "Patrick Etoundi, le directeur général, la voit en haut de la fiche : «Changes Waiting for Approval».",
+      "en": "Patrick Etoundi, the Managing Director, sees it at the top of the record: Changes Waiting for Approval."
+    },
+    {
+      "start": 493.68,
+      "end": 497.35,
+      "chapter": 8,
+      "route": "/master/clients",
+      "fr": "Ce qui change, de quoi à quoi, qui l'a demandé, qui décide, et pourquoi.",
+      "en": "What changes, from what to what, who raised it, who decides it, and why."
+    },
+    {
+      "start": 498.05,
+      "end": 503.5,
+      "chapter": 8,
+      "route": "/master/clients",
+      "fr": "Il appuie sur «Approve». La limite passe à soixante-quinze millions, et Josiane est prévenue.",
+      "en": "He presses Approve. The limit becomes seventy-five million, and Josiane is told."
+    },
+    {
+      "start": 504.2,
+      "end": 508.17,
+      "chapter": 8,
+      "route": "/master/clients",
+      "fr": "«Reject» demande la raison, que lit la personne qui a fait la demande.",
+      "en": "Reject asks for the reason, which the person who raised it reads."
+    },
+    {
+      "start": 508.88,
+      "end": 517.22,
+      "chapter": 8,
+      "route": "/master/clients",
+      "fr": "Personne n'approuve sa propre demande. Le directeur général peut décider la sienne, avec «Approve as CEO», et c'est noté comme tel.",
+      "en": "Nobody approves their own change. The CEO can decide his own, with “Approve as CEO”, and it is recorded as such."
+    },
+    {
+      "start": 518.02,
+      "end": 523.11,
+      "chapter": 8,
+      "route": "/control/approval-chains",
+      "fr": "Qui approuve, c'est la chaîne d'approbation du registre, dans «Control», «Approval Chains».",
+      "en": "Who approves is the register's approval chain, in Control, Approval Chains."
+    },
+    {
+      "start": 523.82,
+      "end": 532.93,
+      "chapter": 8,
+      "route": "/control/approval-chains",
+      "fr": "«Client change approval», «Supplier change approval» et «Corporate entity change approval» commencent chacune par une étape : le directeur général.",
+      "en": "Client change approval, Supplier change approval and Corporate entity change approval each start with one step: the CEO."
+    },
+    {
+      "start": 533.64,
+      "end": 539.82,
+      "chapter": 8,
+      "route": "/control/approval-chains",
+      "fr": "Votre entreprise peut la changer ici : le chef des opérations, la finance, plusieurs étapes à la suite.",
+      "en": "Your company can change it here: the head of operations, finance, several steps in turn."
+    },
+    {
+      "start": 540.53,
+      "end": 545.49,
+      "chapter": 8,
+      "route": "/control/approval-chains",
+      "fr": "L'approbateur voit aussi chaque demande dans «Control», «Approvals», au nom du client.",
+      "en": "The approver also sees each change in Control, Approvals, named after the client."
+    },
+    {
+      "start": 546.31,
+      "end": 552.19,
+      "chapter": 9,
+      "route": "/master/suppliers",
+      "fr": "Serge Ndzana, responsable financier, tient les fournisseurs. «Suppliers» marche comme «Clients».",
+      "en": "Serge Ndzana, the Finance Manager, keeps the suppliers. Suppliers works like Clients."
+    },
+    {
+      "start": 552.9,
+      "end": 558.13,
+      "chapter": 9,
+      "route": "/master/suppliers",
+      "fr": "«New Supplier» ajoute un fournisseur. Au-delà de ce qu'a un client, ce qu'il faut pour le payer.",
+      "en": "New Supplier adds a supplier. Beyond what a client has, what you need to pay it."
+    },
+    {
+      "start": 558.83,
+      "end": 566.21,
+      "chapter": 9,
+      "route": "/master/suppliers",
+      "fr": "«Payment Methods» : virement, chèque, espèces ou mobile money. Et le taux de retenue, sa note de un à cinq, et s'il est non-résident.",
+      "en": "Payment Methods: bank transfer, cheque, cash or mobile money. And the withholding rate, its rating from one to five, and whether it is non-resident."
+    },
+    {
+      "start": 566.92,
+      "end": 574.48,
+      "chapter": 9,
+      "route": "/master/suppliers",
+      "fr": "Il ouvre «Maersk Cameroun». En plus de «Verified», «AVL Approved» : il est sur votre liste de fournisseurs agréés.",
+      "en": "He opens Maersk Cameroun. Besides Verified, AVL Approved: it is on your approved vendor list."
+    },
+    {
+      "start": 575.19,
+      "end": 581.78,
+      "chapter": 9,
+      "route": "/master/suppliers",
+      "fr": "Ses chiffres : ce que vous lui devez, «Payables», ce qui est en retard, vos achats de l'année, et ses bons de commande ouverts.",
+      "en": "Its figures: what you owe it, Payables, what is overdue, the year's spend, and its open purchase orders."
+    },
+    {
+      "start": 582.48,
+      "end": 587.68,
+      "chapter": 9,
+      "route": "/master/suppliers",
+      "fr": "Sur «Overview», sa note «AVL Scorecard», et «Supplier Terms».",
+      "en": "On Overview, its AVL Scorecard, and Supplier Terms."
+    },
+    {
+      "start": 588.39,
+      "end": 593.93,
+      "chapter": 9,
+      "route": "/master/suppliers",
+      "fr": "«Banks» tient le compte sur lequel il est payé, avec la banque, le numéro, et s'il a été vérifié.",
+      "en": "Banks holds the account it is paid on, with the bank, the number, and whether it was checked."
+    },
+    {
+      "start": 594.63,
+      "end": 600.98,
+      "chapter": 9,
+      "route": "/master/suppliers",
+      "fr": "Chaque compte a son menu. En «LIVE», un nouveau compte ou un compte modifié attend l'approbation avant de servir.",
+      "en": "Each account has its menu. In LIVE, a new or changed account waits for approval before it is used."
+    },
+    {
+      "start": 601.78,
+      "end": 608.63,
+      "chapter": 10,
+      "route": "/master/clients/import",
+      "fr": "Pour ajouter beaucoup de clients d'un coup, Arlette remplit le modèle Excel. Le menu à côté de la roue dentée, puis «Import».",
+      "en": "To add many clients at once, Arlette fills in the Excel template. The menu beside the gear, then Import."
+    },
+    {
+      "start": 609.34,
+      "end": 617.58,
+      "chapter": 10,
+      "route": "/master/clients/import",
+      "fr": "«Download Template» donne le modèle : une feuille à remplir, et une feuille de référence avec vos sociétés, catégories, pays et types de papiers.",
+      "en": "Download Template gives the template: a sheet to fill, and a reference sheet with your companies, categories, countries and paper types."
+    },
+    {
+      "start": 618.29,
+      "end": 622.68,
+      "chapter": 10,
+      "route": "/master/clients/import",
+      "fr": "Une société par ligne, avec son contact principal et jusqu'à deux papiers.",
+      "en": "One company per row, with its primary contact and up to two papers."
+    },
+    {
+      "start": 623.39,
+      "end": 629.86,
+      "chapter": 10,
+      "route": "/master/clients/import",
+      "fr": "Elle a rempli cinq lignes. Elle choisit son fichier sous «Upload the Filled Template». Rien n'est encore enregistré.",
+      "en": "She has filled five rows. She chooses her file under “Upload the Filled Template”. Nothing is saved yet."
+    },
+    {
+      "start": 630.57,
+      "end": 636.45,
+      "chapter": 10,
+      "route": "/master/clients/import",
+      "fr": "«What Happens» dit ce que deviendra chaque ligne. Trois sociétés sont nouvelles : elles arriveront en brouillon.",
+      "en": "What Happens says what each row will become. Three companies are new: they will arrive as drafts."
+    },
+    {
+      "start": 637.15,
+      "end": 643.32,
+      "chapter": 10,
+      "route": "/master/clients/import",
+      "fr": "Les Brasseries sont déjà enregistrées : la ligne remplit seulement ce que la fiche laisse vide, ici le site web.",
+      "en": "The Brasseries are already on file: the row only fills what the record leaves empty, here the website."
+    },
+    {
+      "start": 644.02,
+      "end": 650.11,
+      "chapter": 10,
+      "route": "/master/clients/import",
+      "fr": "La dernière ligne a un problème : un numéro de téléphone à la place de l'email. Elle ne sera pas chargée.",
+      "en": "The last row has a problem: a phone number where the email goes. It will not be loaded."
+    },
+    {
+      "start": 650.82,
+      "end": 660.18,
+      "chapter": 10,
+      "route": "/master/clients/import",
+      "fr": "Elle appuie sur «Load 4 Rows», et confirme avec «Load Clients». «Import Finished» dit combien de clients ont été créés, complétés, ou laissés de côté.",
+      "en": "She presses “Load 4 Rows”, and confirms with “Load Clients”. Import Finished says how many clients were created, filled, or left out."
+    },
+    {
+      "start": 660.88,
+      "end": 668.53,
+      "chapter": 10,
+      "route": "/master/clients/import",
+      "fr": "Elle corrige la ligne fautive dans son fichier, et le charge de nouveau : les lignes déjà chargées apparaissent alors comme déjà enregistrées.",
+      "en": "She fixes the faulty row in her file, and loads it again: rows already loaded then show as already on file."
+    },
+    {
+      "start": 669.34,
+      "end": 671.34,
+      "chapter": 11,
+      "route": null,
+      "fr": "Voilà pour vos clients et vos fournisseurs.",
+      "en": "That wraps up your clients and your suppliers."
+    },
+    {
+      "start": 672.04,
+      "end": 676.56,
+      "chapter": 11,
+      "route": null,
+      "fr": "Un client naît en brouillon. Ses papiers, scannés et vérifiés, le rendent actif.",
+      "en": "A client starts as a draft. Its papers, scanned and verified, make it active."
+    },
+    {
+      "start": 677.26,
+      "end": 683.54,
+      "chapter": 11,
+      "route": null,
+      "fr": "En «LIVE», ce qui compte attend votre approbateur, que votre entreprise choisit dans «Approval Chains».",
+      "en": "In LIVE, what matters waits for your approver, whom your company chooses in Approval Chains."
+    },
+    {
+      "start": 684.24,
+      "end": 688.5,
+      "chapter": 11,
+      "route": null,
+      "fr": "La deuxième partie présente vos propres sociétés : «Corporate Entities».",
+      "en": "Part two covers your own companies: Corporate Entities."
+    },
+    {
+      "start": 689.2,
+      "end": 690.66,
+      "chapter": 11,
+      "route": null,
+      "fr": "Merci d'avoir regardé.",
+      "en": "Thank you for watching."
+    }
+  ]
+}

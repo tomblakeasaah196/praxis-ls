@@ -75,7 +75,7 @@ const entityLifecycleOf = (e: {
   e.registration_status || (e.is_active ? "ACTIVE" : "DEACTIVATED");
 
 const labelOf = (e: EntityOption): string =>
-  e.code ? `${e.code} — ${e.legal_name}` : e.legal_name;
+  e.code ? `${e.code} · ${e.legal_name}` : e.legal_name;
 
 /** How long typing stays quiet before it costs a request. */
 const SEARCH_DEBOUNCE_MS = 250;

@@ -828,7 +828,7 @@ verified, CI driven to green, merged. Add the chapter to the table below.
 | Finance | | | | |
 | Costing | | | | |
 | People & HR | | | | |
-| Master Data | `master-data.md` (the Configure introduction and the nine sections); group 1 of 3: `master-data-parties.md` (Clients, Suppliers, Corporate Entities). Group 2 (Treasury, Currencies, Tax) and group 3 (Service Types, Financial Dictionary, Expense Rates) have their own chats | 1 and 10 pictures | to come: group 1 is filmed in its own chat once the chapter has merged | 14/12/2026 |
+| Master Data | `master-data.md` (the Configure introduction and the nine sections); group 1 of 3: `master-data-parties.md` (Clients, Suppliers, Corporate Entities). Group 2 (Treasury, Currencies, Tax) and group 3 (Service Types, Financial Dictionary, Expense Rates) have their own chats | 1 and 10 pictures | group 1: `mdp1-clients-and-suppliers`, `mdp2-your-companies` (filmed 15/12/2026, 31 moments); groups 2 and 3 to come | 15/12/2026 |
 | Vault & Compliance | | | | |
 | Governance & Security | | | | |
 | AI Control | | | | |
@@ -984,3 +984,12 @@ And while building PR 1, found and not fixed there (each belongs to another PR o
   with verified scans, a draft client, the company's VAT registration, papers and bank), and fixes found
   while writing: acronyms in an entity's header pills and in the Filing Calendar, the Quote Requests
   heading, a portal-off line on a client's Documents tab, and the entity menu's name.
+- 15/12/2026 · JBS Praxis with the Master Data group 1 video chat · Group 1 filmed in two parts:
+  `mdp1-clients-and-suppliers` (Vos clients et vos fournisseurs, 11:31, 11 chapters) and
+  `mdp2-your-companies` (Vos sociétés, 4:47, 6 chapters), both manifests in `doc/manual/videos/` and 31
+  `video:` moments in the two Master Data chapters. Fixed while filming, each with a test: Edit Client and
+  Edit Supplier never sent a legal name the record did not yet store, so a draft could not be activated;
+  Activate's refusal stayed on the page after the record was fixed; the Corporate Entity picker's em dash;
+  **Create Entity** and **Save Changes** in Title Case. The chapter now says a paper's number is given on
+  save, that **Load** is confirmed with **Load Clients**, and that **Verify** on a paper is the approver's.
+  The ground gives the filming copy the new-company client and supplier grants (TRAINING_VIDEOS §6.33).

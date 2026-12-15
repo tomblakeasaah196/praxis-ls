@@ -184,3 +184,18 @@ describe("New Supplier", () => {
     });
   });
 });
+
+describe("Edit Supplier on a record with no legal name stored", () => {
+  // Filming 15/12/2026, as on Edit Client: the box showed the display name and the save compared
+  // against it, so the legal name was never sent and the draft could not be activated.
+  it("sends the legal name the box shows", async () => {
+    const user = userEvent.setup();
+    renderScreen(
+      <SupplierForm row={{ ...ROW, legal_name: null } as unknown as api.Supplier} onClose={() => {}} onSaved={() => {}} />,
+    );
+    await screen.findByDisplayValue("Total Energies SA", {}, SLOW);
+    await user.click(screen.getByRole("button", { name: /save changes/i }));
+    await waitFor(() => expect(writes()).toEqual(["PATCH /suppliers/s1"]), SLOW);
+    expect((sent[0].body as Record<string, unknown>).legal_name).toBe("Total Energies SA");
+  });
+});

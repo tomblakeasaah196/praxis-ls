@@ -143,6 +143,21 @@ describe("a two-step code typed on camera", () => {
   });
 });
 
+describe("the filming copy's client and supplier grants (§6.33)", () => {
+  const { newCompanyGrantStatement } = require("../../scripts/video/ground");
+
+  it("runs seed 909993's own statement, without its guard for a tenant nobody has used", () => {
+    const sql = newCompanyGrantStatement();
+    expect(sql).toMatch(/^UPDATE permission p/);
+    expect(sql).toMatch(/AND p\.module_key = v\.module_key$/);
+    // The copy is older than the seed and people sign in to it: the guard would skip it.
+    expect(sql).not.toMatch(/app_user/);
+    // Sales adds clients and Finance adds suppliers, as a new company starts.
+    expect(sql).toMatch(/SALES/);
+    expect(sql).toMatch(/FINANCE/);
+  });
+});
+
 describe("the workspace week, built around the filming day", () => {
   // ensureWorkspaceData was written for 01/12/2026, and its task dates went stale a week later: "Overdue"
   // everywhere and an empty Day. It now moves every date to the day it is told is today.
