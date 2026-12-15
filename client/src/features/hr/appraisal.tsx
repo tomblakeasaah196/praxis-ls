@@ -9,7 +9,7 @@
  * appraisal to pay link.
  */
 import { pageShell } from "@/lib/layout";
-import { tr } from "@/lib/i18n";
+import { tr, trc } from "@/lib/i18n";
 import * as React from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -251,7 +251,7 @@ function RoundsPanel({
               <div className="flex flex-wrap items-center gap-2">
                 <span className="text-sm font-semibold text-foreground">{c.name}</span>
                 <Pill tone={c.status === "RELEASED" ? "ok" : c.status === "CLOSED" ? "mute" : "warn"}>
-                  {tr(STAGE_LABEL[c.status])}
+                  {trc(STAGE_LABEL[c.status], "state")}
                 </Pill>
                 <span className="text-xs text-muted-foreground">
                   {dateFmt(c.starts_on)} – {dateFmt(c.ends_on)}

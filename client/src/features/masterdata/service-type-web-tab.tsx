@@ -9,7 +9,7 @@
  * stay live. See `doc/SERVICE_TYPE_WEB_PROFILE_ENGINEERING_GUIDE.md` §3.1.
  */
 import * as React from "react";
-import { tr } from "@/lib/i18n";
+import { tr, trc } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -1725,7 +1725,7 @@ export function ServiceTypeWebTab({
                     }
                   />
                 </Field>
-                <Field label={`${tr("Answer")} FR`}>
+                <Field label={`${trc("Answer", "noun")} FR`}>
                   <Textarea
                     value={row.answer_fr}
                     disabled={readOnly}
@@ -1740,7 +1740,7 @@ export function ServiceTypeWebTab({
                     }
                   />
                 </Field>
-                <Field label={`${tr("Answer")} EN`}>
+                <Field label={`${trc("Answer", "noun")} EN`}>
                   <Textarea
                     value={row.answer_en}
                     disabled={readOnly}

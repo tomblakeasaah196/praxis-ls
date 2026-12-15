@@ -19,7 +19,7 @@
  * against the summary does not lose one to reach the other.
  */
 import * as React from "react";
-import { tr, tv } from "@/lib/i18n";
+import { tr, trc, tv } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Modal, Select } from "@/components/ui/modal";
@@ -700,7 +700,7 @@ export function MyReviewCard({ review, onSaved }: { review: api.MyReview; onSave
           ) : shown ? (
             <Pill tone="warn">{tr("Needs Your Answer")}</Pill>
           ) : (
-            <Pill tone={open ? "warn" : "mute"}>{tr(MY_STAGE[review.cycle_status])}</Pill>
+            <Pill tone={open ? "warn" : "mute"}>{trc(MY_STAGE[review.cycle_status], "state")}</Pill>
           )}
         </div>
         {shown && review.overall_score != null && (

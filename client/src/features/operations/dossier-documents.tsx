@@ -20,7 +20,7 @@
  * than after; the server sniffs the actual bytes, which is the check that counts.
  */
 import * as React from "react";
-import { tr } from "@/lib/i18n";
+import { tr, trc } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
 import { Field, Select } from "@/components/ui/modal";
 import { Input } from "@/components/ui/input";
@@ -206,7 +206,7 @@ export function DossierDocuments({
             picked ? void docUpload.pick([picked]) : docUpload.reset()
           }
           accept={ACCEPT}
-          label={tr("File")}
+          label={trc("File", "upload")}
           hint="PDF, PNG or JPG: up to 5 MB."
           error={fileError}
         />

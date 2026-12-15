@@ -43,7 +43,7 @@ CNPS, CFC, FNE, CAC et la TVA sont des pourcentages.
 3. Appuyez sur **Amend rate** sur la ligne du taux. Depuis la paie, vous pouvez aussi appuyer sur **Rates**
    (« Taux »), puis sur **Update** (« Mettre à jour ») sur le taux : le même formulaire s'ouvre.
 4. Saisissez le nouveau taux dans **Rate %**.
-5. Réglez **Effective From** (« Effectif à partir du ») sur le jour où la loi s'applique, en général
+5. Réglez **Effective From** (« En vigueur à partir du ») sur le jour où la loi s'applique, en général
    `01/01/2027`.
 6. Saisissez l'article et l'année dans **Legal Reference**, par exemple `LF 2027 art. 12`.
 7. Appuyez sur **Amend rate**.
@@ -72,7 +72,7 @@ retenue par douzième chaque mois.
 
    Appuyez sur **+ Add band** pour une autre tranche. Appuyez sur ✕ pour en retirer une.
 4. Pour l'IRPP, modifiez les tranches et les pourcentages sous **Progressive scale (barème)**.
-5. Réglez **Effective From** (« Effectif à partir du ») et **Legal Reference**, puis appuyez sur
+5. Réglez **Effective From** (« En vigueur à partir du ») et **Legal Reference**, puis appuyez sur
    **Amend rate**.
 
 ### Ce qui se passe pour la paie {#rates-payroll needs="MOD-07 edit"}

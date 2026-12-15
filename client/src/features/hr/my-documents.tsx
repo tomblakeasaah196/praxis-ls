@@ -21,7 +21,7 @@
  * with a percentage until the server has it.
  */
 import * as React from "react";
-import { tr, tv } from "@/lib/i18n";
+import { tr, trc, tv } from "@/lib/i18n";
 import { errMsg } from "@/lib/use-resource";
 import { dateFmt } from "@/lib/format";
 import * as hrApi from "@/lib/hr-api";
@@ -300,7 +300,7 @@ export function SendPaperModal({
           </Field>
         )}
         <Field
-          label={tr("File")}
+          label={trc("File", "upload")}
           required
           about={tr("A clear photo or scan: PDF, image or Word file, up to 8 MB.")}
         >

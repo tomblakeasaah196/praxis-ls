@@ -166,7 +166,7 @@ contient.
 |---|---|
 | **Overview** (« Vue d'ensemble ») | Qui est prévenu à son sujet, sa conformité, sa balance âgée et, pour un fournisseur, sa fiche d'évaluation et ses conditions |
 | **Documents** | Ses documents, leurs scans et si chacun est vérifié ([Documents et scans](#mdp-documents)) |
-| **Contacts** | Les personnes avec qui vous traitez chez lui, avec **Message**, **Email** (« Courriel »), **Call** (« Appel ») et **WhatsApp** sur chacune |
+| **Contacts** | Les personnes avec qui vous traitez chez lui, avec **Message**, **Email** (« E-mail »), **Call** (« Appel ») et **WhatsApp** sur chacune |
 | **Addresses** (« Adresses ») | Ses adresses, la principale en premier |
 | **Banks** | Ses comptes bancaires et de mobile money. Un numéro de compte reste masqué jusqu'à ce qu'une personne de la finance l'affiche |
 | **Registrations** (« Enregistrements ») | Ses numéros fiscaux et de registre du commerce, une ligne par type et par pays : NIU, RCCM et autres |
@@ -225,7 +225,7 @@ carte de contribuable, son attestation de conformité fiscale et les autres que 
 | **Expires** (« Expire ») | Sa date d'expiration, s'il en a une. Il est signalé dans **Overview** (« Vue d'ensemble ») à l'approche de cette date |
 | **Scan** | Si un scan est enregistré |
 | **Verification** (« Vérification ») | Si quelqu'un a contrôlé le scan par rapport à l'original |
-| **File** (« Dossier ») | **View** (« Voir ») ouvre le scan ; **Replace** le remplace par un nouveau |
+| **File** (« Fichier ») | **View** (« Voir ») ouvre le scan ; **Replace** le remplace par un nouveau |
 
 Un document ne compte pour l'activation qu'une fois son scan enregistré et vérifié. Vous pouvez enregistrer
 un document d'abord et joindre le scan plus tard.
@@ -481,7 +481,7 @@ Spend** (« Dépenses de l'année ») et **Open POs** (« Bons de commande ouver
    | **Category** (« Catégorie ») | Le type de fournisseur, par exemple Shipping Line, Transporter ou Customs Broker. **+** ajoute une catégorie qui manque |
    | **Payment Methods** | La façon dont vous le payez : **Bank Transfer**, **Cheque** (« Chèque »), **Cash** (« Espèces »), **Mobile Money**, un ou plusieurs |
    | **Withholding Rate (%)** (« Taux de retenue (%) ») | La retenue à la source appliquée à ses factures, quand elle diffère de la règle de son pays de résidence |
-   | **Email** (« Courriel ») | L'adresse e-mail où sont envoyés les bons de commande |
+   | **Email** (« E-mail ») | L'adresse e-mail où sont envoyés les bons de commande |
    | **Rating** (« Évaluation ») | Votre évaluation, de 1 à 5 |
    | **Non-Resident for Withholding** (« Non-résident pour la retenue ») | Cochez-le pour un fournisseur imposé comme étranger |
 
@@ -524,12 +524,12 @@ ligne est comparée aux fiches existantes avec le même contrôle des doublons q
    jusqu'à deux documents (leur type et leur numéro ; le scan s'ajoute plus tard dans **Documents**). Une
    ligne de fournisseur peut aussi porter un compte bancaire.
 4. Sous **Upload the Filled Template**, déposez le fichier ou choisissez-le. Rien n'est encore enregistré.
-5. Lisez **What Happens** : chaque ligne avec son **Outcome** (« Issue »), **New** (« Nouveau »), **On File**
-   (« Au dossier ») (et les champs qu'elle remplit), **To Pick** ou **Problems**. Utilisez **Show rows** pour
+5. Lisez **What Happens** : chaque ligne avec son **Outcome** (« Résultat »), **New** (« Nouveau »), **On File**
+   (« Enregistré ») (et les champs qu'elle remplit), **To Pick** ou **Problems**. Utilisez **Show rows** pour
    n'afficher qu'un seul type.
 6. Pour chaque ligne **To Pick**, choisissez la fiche correspondante, ou **A different one: create a new**,
    ou laissez la ligne de côté.
-7. Appuyez sur **Load** (« Chargement »), qui indique combien de lignes seront chargées, et confirmez avec
+7. Appuyez sur **Load** (« Charger »), qui indique combien de lignes seront chargées, et confirmez avec
    **Load Clients** (ou **Load Suppliers**). **Import Finished** indique combien de fiches ont été créées,
    complétées, ignorées et non chargées.
 
@@ -655,7 +655,7 @@ indiqué par son immatriculation.
 2. Appuyez sur **Generate Now** (« Générer maintenant ») pour mettre le calendrier à jour immédiatement. Il se
    met aussi à jour chaque nuit.
 3. Sur une ligne, appuyez sur **Assign** (« Attribuer ») pour désigner qui la dépose, sur **Mark Done**
-   (« Marquer comme faite ») une fois qu'elle est déposée, ou sur **Waive** (« Annuler la retenue ») avec la
+   (« Marquer comme faite ») une fois qu'elle est déposée, ou sur **Waive** (« Dispenser ») avec la
    raison quand elle n'est pas due.
 
 [Vidéo : Assign, Mark Done et Waive](video:mdp2-your-companies@03:02)

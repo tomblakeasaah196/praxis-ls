@@ -34,7 +34,7 @@ appuyez sur **Monitor** dans la barre du bas, puis sur le domaine voulu
 2. Appuyez sur **My Workspace** (« Mon espace de travail ») dans la ligne en dessous. Il s'ouvre sur
    [Aujourd'hui](#ws-today).
 3. Appuyez sur un onglet pour changer de section : **Today**, **Tasks**, **Calendar**, **Analytics**,
-   **My HR** (« Mon RH »), **My Signature** (« Ma signature »), **Notifications**, **My Appearance**
+   **My HR** (« Mes RH »), **My Signature** (« Ma signature »), **Notifications**, **My Appearance**
    (« Mon apparence ») ou **My Security** (« Ma sécurité »). Sur un téléphone, les onglets sont en haut de
    la page : faites-les glisser sur le côté pour les voir tous.
 
@@ -998,13 +998,13 @@ Chart 1 of 7 nomme celui qui est à l'écran. Appuyez sur **Next** (« Suivant �
 - [My Workspace · Tasks](/workspace/tasks), où s'ouvre chaque chiffre
 - [Calendrier](#ws-calendar), pour les échéances jour par jour
 
-## Mon RH {#ws-my-hr screen=/workspace/my-hr}
+## Mes RH {#ws-my-hr screen=/workspace/my-hr}
 
 My HR rassemble tout ce que les RH détiennent sur vous : vos présences, vos congés, votre paie, vos
 évaluations, vos contrats, vos documents et votre dossier disciplinaire. La page s'ouvre sur **Overview**
 (« Vue d'ensemble »), qui montre d'abord ce qui vous attend, puis les chiffres que l'on vient consulter.
 Cette page n'est visible que par vous et par les RH. Vous pouvez aussi l'ouvrir depuis votre nom, en haut à droite,
-**My HR** (« Mon RH »).
+**My HR** (« Mes RH »).
 
 ![Votre vue d'ensemble RH](shot:ws-my-hr)
 
@@ -1035,8 +1035,8 @@ My HR sous le titre défilent sur le côté.
 
 1. Ouvrez [My Workspace · My HR](/workspace/my-hr).
 2. Sous **Waiting on You** (« En attente de vous »), trouvez l'élément. Chacun indique ce qu'il est :
-   - **Query** (« Requête ») : les RH vous demandent d'expliquer quelque chose. **Answer by** affiche la date
-     limite. Appuyez sur **Answer** (« Réponse ») : voir [Répondre à une demande d'explication](#ws-answer-query).
+   - **Query** (« Demande d'explication ») : les RH vous demandent d'expliquer quelque chose. **Answer by** affiche la date
+     limite. Appuyez sur **Answer** (« Répondre ») : voir [Répondre à une demande d'explication](#ws-answer-query).
    - **Review** (« Évaluation ») : une campagne d'évaluation a besoin de vous. Appuyez sur **Rate Yourself**
      (« Auto-évaluez-vous ») tant que la campagne est ouverte, ou sur **Respond** (« Répondre ») une fois les
      notes de votre responsable publiées. Les deux ouvrent [Évaluations](#ws-my-hr-reviews).
@@ -1078,7 +1078,7 @@ chose dans Live et dans Test : il n'y a qu'une seule pointeuse.
 
 | Élément | Ce qu'il affiche |
 |---|---|
-| **7 Days**, **This Month**, **This Quarter**, **This Year** (« Cette année »), **Custom** (« Personnalisé ») | La période affichée. Elle s'ouvre sur **This Month**, jusqu'à aujourd'hui. **Custom** affiche **From** (« De ») et **To** (« Vers ») pour régler vos propres dates |
+| **7 Days**, **This Month**, **This Quarter**, **This Year** (« Cette année »), **Custom** (« Personnalisé ») | La période affichée. Elle s'ouvre sur **This Month**, jusqu'à aujourd'hui. **Custom** affiche **From** (« De ») et **To** (« À ») pour régler vos propres dates |
 | **Download Excel** (« Télécharger en Excel ») | L'icône de téléchargement. Télécharge la période sous forme de fichier Excel |
 | **Attendance Rate** (« Taux de présence ») | La part des jours où vous étiez attendu et où vous êtes venu, avec le nombre de jours correspondant. Un congé approuvé ne compte pas contre vous, et aujourd'hui compte dès que vous avez pointé |
 | **Punctuality** (« Ponctualité ») | La part des jours où vous êtes venu et où vous êtes arrivé à l'heure, avec le nombre de jours correspondant |
@@ -1120,7 +1120,7 @@ Votre pointage d'entrée s'affiche dans ce tableau dès que vous le faites.
 2. Appuyez sur une période, par exemple **This Quarter**. Les chiffres, les carrés et le tableau passent à
    cette période.
 3. Pour vos propres dates, appuyez sur **Custom** (« Personnalisé »), puis réglez **From** (« De ») et **To**
-   (« Vers »).
+   (« À »).
 4. Pour garder une copie, appuyez sur **Download Excel** (« Télécharger en Excel »), l'icône de
    téléchargement. Le fichier se télécharge.
 
@@ -1158,7 +1158,7 @@ pour lequel vous n'avez aucun jour n'est pas affiché.
    |---|---|---|
    | **Type** | Le type de congé. Chaque type affiche les jours qui vous y restent | Oui, quand vous avez plus d'un type |
    | **From** (« De ») | Le premier jour de congé, `21/12/2026` | Oui |
-   | **To** (« Vers ») | Le dernier jour de congé, `24/12/2026` | Oui |
+   | **To** (« À ») | Le dernier jour de congé, `24/12/2026` | Oui |
    | **Reason** (« Motif ») | Quelques mots pour les RH | Non |
 
 4. Appuyez sur **Send Request** (« Envoyer la demande »). **Leave request sent to HR.** s'affiche, et la
@@ -1394,7 +1394,7 @@ vous y répondez.
 | Élément | Ce qu'il affiche |
 |---|---|
 | La campagne | Son nom, par exemple *Annual review 2026* |
-| L'étape | **Open** (« Ouvrir ») (notez-vous), **Scoring** (votre responsable note, vos notes sont verrouillées), **Released** (« Libéré ») ou **Closed** (« Clôturé »). Une fois publiée : **Needs Your Answer** (« Attend votre réponse ») tant que vous n'avez pas répondu, puis **Acknowledged** ou **Disputed**, et **Finalised** quand les RH la clôturent |
+| L'étape | **Open** (« Ouvert ») (notez-vous), **Scoring** (votre responsable note, vos notes sont verrouillées), **Released** (« Libéré ») ou **Closed** (« Clôturé »). Une fois publiée : **Needs Your Answer** (« Attend votre réponse ») tant que vous n'avez pas répondu, puis **Acknowledged** ou **Disputed**, et **Finalised** quand les RH la clôturent |
 | La note | Votre note globale et votre niveau, une fois publiés |
 | **Metric** (« Mesure ») | Chaque indicateur sur lequel vous êtes noté, avec sa **Target** (« Objectif ») |
 | **Weight** (« Poids ») | Le poids de l'indicateur dans la note globale |
@@ -1457,7 +1457,7 @@ Vous lisez chacun ici, et vous signez celui que les RH vous ont envoyé.
 | Le statut | **Draft** (« Brouillon »), **Issued** (« Émis ») (en attente de votre signature), **Signed** (« Signé »), **Ended** (« Terminé ») ou **Terminated** (« Résilié ») |
 | Les dates | Sa date de début et, s'il en a une, sa date de fin |
 | **Read and Sign** (« Lire et signer ») | Sur un contrat émis : l'ouvre pour le signer |
-| **Read** (« Lu ») | Ouvre tout autre contrat pour le lire |
+| **Read** (« Lire ») | Ouvre tout autre contrat pour le lire |
 
 **No contract on file yet.** (« Aucun contrat au dossier pour l'instant. ») s'affiche quand les RH n'en ont
 aucun pour vous.
@@ -1560,7 +1560,7 @@ Un document que les RH ne détiennent que sur papier n'a pas de bouton **Open** 
 
 ## Discipline {#ws-my-hr-discipline screen=/workspace/my-hr?tab=discipline}
 
-Discipline a deux vues : **Queries** (« Requêtes »), où les RH vous demandent d'expliquer quelque chose et où
+Discipline a deux vues : **Queries** (« Demandes d'explication »), où les RH vous demandent d'expliquer quelque chose et où
 vous répondez, et **Sanctions**, votre dossier disciplinaire. La page s'ouvre sur **Queries**. Un nombre à
 côté de **Queries** compte celles qui attendent votre réponse.
 
@@ -1571,7 +1571,7 @@ côté de **Queries** compte celles qui attendent votre réponse.
 | Le statut | **Awaiting You** (« En attente de vous »), **Answered** (« Répondu ») ou **Closed** (« Clôturé ») |
 | **Your Response** (« Votre réponse ») | Ce que vous avez répondu |
 | Les dates | Quand les RH ont posé la question et, tant qu'elle attend, la date limite pour répondre |
-| **Answer** (« Réponse ») | Ouvre le formulaire de réponse |
+| **Answer** (« Répondre ») | Ouvre le formulaire de réponse |
 
 **No query on file.** (« Aucune demande d'explication au dossier. ») s'affiche quand il n'y en a aucune.
 
@@ -1581,7 +1581,7 @@ côté de **Queries** compte celles qui attendent votre réponse.
 
 1. Ouvrez [My Workspace · My HR](/workspace/my-hr) et appuyez sur **Discipline**. La demande d'explication se
    trouve aussi sous **Waiting on You** (« En attente de vous »), dans Overview.
-2. Sur la demande d'explication, appuyez sur **Answer** (« Réponse »). **Answer the Query** (« Répondre à la
+2. Sur la demande d'explication, appuyez sur **Answer** (« Répondre »). **Answer the Query** (« Répondre à la
    demande d'explication ») s'ouvre, avec la question des RH.
 3. Tapez votre réponse dans **Your Response** (« Votre réponse »).
 4. Appuyez sur **Send Response** (« Envoyer la réponse »). **Response sent to HR.** s'affiche. La demande
@@ -1836,7 +1836,7 @@ l'autre. Le nombre à côté de **Inbox** est le nombre de notifications que vou
 | **Search** (« Rechercher ») | Trouve des mots dans le titre d'une notification, dans son message ou dans l'événement qu'elle concerne |
 | **Priority** (« Priorité ») | **All Priorities** (« Toutes les priorités »), **High** (« Haute ») ou **Normal** (« Normale ») |
 | **Category** (« Catégorie ») | **All Categories** (« Toutes les catégories »), ou un seul type : Security, Approvals, Mail & Messages, Client activity, Finance, Operations, Tasks, Sales & CRM, Compliance ou System |
-| **From** (« De ») et **To** (« Vers ») | Seulement les notifications arrivées entre ces deux jours, `01/12/2026` |
+| **From** (« De ») et **To** (« À ») | Seulement les notifications arrivées entre ces deux jours, `01/12/2026` |
 
 La liste :
 
@@ -1888,7 +1888,7 @@ texte simple quand il concerne un écran que votre accès n'inclut pas.
 2. Tapez quelques mots dans **Search** (« Rechercher »), par exemple un numéro de dossier ou le nom d'un
    client. La liste suit au fur et à mesure que vous tapez.
 3. Pour affiner encore, choisissez une **Priority** (« Priorité ») ou une **Category** (« Catégorie »), ou
-   réglez **From** (« De ») et **To** (« Vers »).
+   réglez **From** (« De ») et **To** (« À »).
 4. Appuyez sur **Clear Filters** (« Effacer les filtres ») quand **No matching notifications** (« Aucune
    notification correspondante ») s'affiche, ou appuyez sur **Total**, pour tout revoir.
 
@@ -1955,7 +1955,7 @@ est écrit. Elle vous suit sur chaque appareil où vous vous connectez, et ne ch
 
 | Carte | À quoi elle sert |
 |---|---|
-| **Text size** (« Taille du texte ») | Agrandit ou réduit ensemble le texte, les lignes et les boutons : **Small** (« Petit »), **Default** (« Défaut »), **Large** (« Grand ») ou **Largest** |
+| **Text size** (« Taille du texte ») | Agrandit ou réduit ensemble le texte, les lignes et les boutons : **Small** (« Petit »), **Default** (« Par défaut »), **Large** (« Grand ») ou **Largest** |
 | **Typography** | La **Display Font**, la **Body Font** et la **Mono Font** dans lesquelles vous lisez Praxis. Laissée sur la valeur par défaut, chacune suit la marque de votre entreprise |
 | **Preview** (« Aperçu ») | L'effet de vos choix, avant de les enregistrer |
 
