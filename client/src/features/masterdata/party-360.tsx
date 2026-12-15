@@ -2023,30 +2023,30 @@ export function PartyDossier({
   const merged = !!(p as { merged_into_id?: string | null }).merged_into_id;
   const status = p.registration_status || "DRAFT";
   const settled = mayEdit && !merged && !pendingTypes.has("STATUS");
-  const showVerify =
+  const mayVerify =
     mayEdit &&
     comp.can_verify &&
     p.verification_status !== "VERIFIED" &&
     !pendingTypes.has("VERIFY");
-  const showActivate =
+  const mayActivate =
     settled &&
     ["DRAFT", "PENDING_REVIEW", "SUSPENDED", "DEACTIVATED"].includes(status);
-  const showDeactivate =
+  const mayDeactivate =
     settled && ["ACTIVE", "SUSPENDED", "PENDING_REVIEW"].includes(status);
-  const showDeactivateInstead =
-    settled && discard.offer === "deactivate" && !showDeactivate;
-  const showBlock = mayEdit && !blocked && !pendingTypes.has("BLOCK");
-  const showUnblock = mayEdit && blocked && !pendingTypes.has("UNBLOCK");
-  const showBridge = linkedId
+  const mayDeactivateInstead =
+    settled && discard.offer === "deactivate" && !mayDeactivate;
+  const mayBlock = mayEdit && !blocked && !pendingTypes.has("BLOCK");
+  const mayUnblock = mayEdit && blocked && !pendingTypes.has("UNBLOCK");
+  const mayBridge = linkedId
     ? isClient
       ? canOpenSuppliers
       : canOpenClients
     : mayConvert;
-  const showCalm = showVerify || showActivate || showBridge || showUnblock;
+  const showCalm = mayVerify || mayActivate || mayBridge || mayUnblock;
   const showRisky =
-    showDeactivate ||
-    showDeactivateInstead ||
-    showBlock ||
+    mayDeactivate ||
+    mayDeactivateInstead ||
+    mayBlock ||
     discard.offer === "discard";
   const showDangerous = showCalm && showRisky;
   const hasMenu = showCalm || showRisky;
@@ -2286,7 +2286,7 @@ export function PartyDossier({
                   }
                   disabled={busy}
                 >
-                  {showVerify && (
+                  {mayVerify && (
                     <DropdownItem
                       onSelect={() =>
                         void act(
@@ -2298,12 +2298,12 @@ export function PartyDossier({
                       {tr("Verify")}
                     </DropdownItem>
                   )}
-                  {showActivate && (
+                  {mayActivate && (
                     <DropdownItem onSelect={() => void activate()}>
                       {tr("Activate")}
                     </DropdownItem>
                   )}
-                  {showBridge &&
+                  {mayBridge &&
                     (linkedId ? (
                       // The counterpart is the OTHER register: offered only to
                       // someone who can open it.
@@ -2323,7 +2323,7 @@ export function PartyDossier({
                           : tr("Convert to Client")}
                       </DropdownItem>
                     ))}
-                  {showUnblock && (
+                  {mayUnblock && (
                     <DropdownItem
                       onSelect={() =>
                         void act(
@@ -2336,7 +2336,7 @@ export function PartyDossier({
                     </DropdownItem>
                   )}
                   {showDangerous && <DropdownSeparator />}
-                  {showDeactivate && (
+                  {mayDeactivate && (
                     <DropdownItem
                       destructive
                       onSelect={() => void deactivate()}
@@ -2346,7 +2346,7 @@ export function PartyDossier({
                   )}
                   {discard.offer === "deactivate" &&
                     mayEdit &&
-                    !showDeactivate && (
+                    !mayDeactivate && (
                       <DropdownItem
                         destructive
                         onSelect={() => void deactivate(discard.history)}
@@ -2354,7 +2354,7 @@ export function PartyDossier({
                         {tr("Deactivate Instead")}
                       </DropdownItem>
                     )}
-                  {showBlock && (
+                  {mayBlock && (
                     <DropdownItem
                       destructive
                       onSelect={() => setBlocking(true)}
@@ -3470,7 +3470,7 @@ export function PartyDossier({
           }}
         />
       )}
-      {merging && (
+      {mayEdit && merging && (
         <MergeModal
           kind={kind}
           survivorId={partyId}
@@ -3483,7 +3483,7 @@ export function PartyDossier({
           }}
         />
       )}
-      {converting && (
+      {mayConvert && converting && (
         <ConvertModal
           kind={kind}
           partyId={partyId}
