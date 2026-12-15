@@ -37,6 +37,8 @@ import { useResource, useListPaged, errMsg, isFeatureDisabled } from "@/lib/use-
 import { useUrlTab } from "@/lib/use-url-tab";
 import { Pill, type Tone } from "@/components/ui/pill";
 import { Button } from "@/components/ui/button";
+import { Tooltip } from "@/components/ui/tooltip";
+import { DownloadIcon, SignatureIcon } from "@/components/ui/icons";
 import { Textarea } from "@/components/ui/textarea";
 import { Modal, Field, Select } from "@/components/ui/modal";
 import { DateField } from "@/components/ui/date-field";
@@ -638,7 +640,11 @@ function Overview({
         />
         <KpiTile
           label={tr("Attendance This Month")}
-          value={k && k.expected_days > 0 ? tv("{{d}} of {{of}} days", { d: k.attended_days, of: k.expected_days }) : "—"}
+          value={
+            k && k.owed_settled_days
+              ? tv("{{d}} of {{of}} days", { d: k.owed_attended_days ?? 0, of: k.owed_settled_days })
+              : "—"
+          }
           tone={k && k.absent_days > 0 ? "warn" : "info"}
           onClick={() => onTab("attendance")}
         />
@@ -964,24 +970,32 @@ function PayTab({
                   {p.acknowledged_at ? (
                     <Pill tone="ok">{tr("Receipt Confirmed")}</Pill>
                   ) : (p.status === "VALIDATED" || p.status === "DISBURSED") && (
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      loading={busy === `ack:${p.payroll_run_item_id}`}
-                      disabled={!!busy}
-                      onClick={() => void acknowledge(p)}
-                    >
-                      {tr("Confirm Receipt")}
-                    </Button>
+                    <Tooltip content={tr("Confirm Receipt")}>
+                      <Button
+                        size="icon"
+                        variant="outline"
+                        icon={null}
+                        aria-label={tr("Confirm Receipt")}
+                        loading={busy === `ack:${p.payroll_run_item_id}`}
+                        disabled={!!busy}
+                        onClick={() => void acknowledge(p)}
+                      >
+                        <SignatureIcon width={16} height={16} />
+                      </Button>
+                    </Tooltip>
                   )}
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    loading={busy === p.payroll_run_item_id}
-                    onClick={() => void download(p)}
-                  >
-                    {tr("Download PDF")}
-                  </Button>
+                  <Tooltip content={tr("Download PDF")}>
+                    <Button
+                      size="icon"
+                      variant="outline"
+                      icon={null}
+                      aria-label={tr("Download PDF")}
+                      loading={busy === p.payroll_run_item_id}
+                      onClick={() => void download(p)}
+                    >
+                      <DownloadIcon width={16} height={16} />
+                    </Button>
+                  </Tooltip>
                 </div>
               </div>
             ))

@@ -127,9 +127,17 @@ describe("KPI arithmetic", () => {
     expect(out.kpis.punctuality_pct).toBe(50);
   });
 
-  it("reads attendance separately, over expected days", () => {
+  it("reads attendance over owed days that are settled, so approved leave does not count against it", () => {
     expect(out.kpis.expected_days).toBe(6);
-    expect(out.kpis.attendance_pct).toBe(66.7);
+    // 4 worked of 5 settled owed days (Ada's absence is the miss). Bola's Monday of leave is owed by the
+    // calendar but is neither worked nor absent; it used to make this 4 of 6, 66.7%.
+    expect(out.kpis.attendance_pct).toBe(80);
+  });
+
+  it("does not read an owed day the nightly run has not settled as a miss", () => {
+    const unsettled = summarize({ from: MON, to: WED, days: [], employees: roster, expectedFor: monFri });
+    expect(unsettled.kpis.expected_days).toBe(6);
+    expect(unsettled.kpis.attendance_pct).toBeNull();
   });
 
   it("sums minutes late", () => {

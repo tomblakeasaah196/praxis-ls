@@ -20,7 +20,12 @@ const { canSeeRegistrations } = require("../../master/_shared/confidential");
  * the TEST chip on landed in the sandbox, LIVE still said "Clock in", and the
  * shift payroll pays on was never recorded. One person, one shift, one record,
  * whatever the rest of the screen is showing — so the employee's own clock
- * reads and writes LIVE, and the manager screens keep following the header.
+ * reads and writes LIVE.
+ *
+ * Since 15 Dec 2026 the manager screens do too: the router pins `req.tenantDb`
+ * to LIVE for every attendance route and refuses manager changes in TEST
+ * (attendance.env `oneClock`). `clockDb` stays explicit here so the clock does
+ * not depend on the router to be right.
  */
 const clockDb = (req, fn) => req.tenantDbIn("live", fn);
 

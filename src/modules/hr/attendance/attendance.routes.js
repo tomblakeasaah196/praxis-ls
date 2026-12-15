@@ -7,6 +7,7 @@ const { authMiddleware } = require("../../../middleware/auth");
 const { requirePermission } = require("../../../middleware/rbac");
 const controller = require("./attendance.controller");
 const validator = require("./attendance.validator");
+const { oneClock } = require("./attendance.env");
 
 const M = "MOD-14";
 const view = requirePermission(M, "view");
@@ -16,6 +17,8 @@ const del = requirePermission(M, "delete");
 
 const router = express.Router();
 router.use(authMiddleware);
+// One set of punches in Live and Test, and Test is read-only (attendance.env).
+router.use(oneClock);
 
 /* ── Self-service time clock: NO GRANT (owner's decision, 28 Nov 2026) ──────
  *

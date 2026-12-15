@@ -190,6 +190,8 @@ export type ClockReminder = {
   kind: "CLOCK_IN" | "CLOCK_OUT";
   /** When it fell due (their own start or end time), ISO. */
   due_at: string | null;
+  /** The workplace's IANA zone: `due_at` is printed on its clock, not the device's. */
+  timezone?: string | null;
   /** The "Still Working" choices, in minutes. Empty for a clock-in. */
   snooze_minutes: number[];
   snoozed_until: string | null;
@@ -424,7 +426,12 @@ export type AttendanceTotals = {
   unfenced_punches: number;
   /** On-time days over ATTENDED days. Absence is its own figure. */
   punctuality_pct: number | null;
-  /** Attended days over EXPECTED days. */
+  /** Owed days that are settled: attended or absent. Approved leave and a day
+   *  the nightly run has not reached are owed by the calendar but are neither. */
+  owed_settled_days?: number;
+  /** Of those, the days attended. */
+  owed_attended_days?: number;
+  /** `owed_attended_days` over `owed_settled_days`. */
   attendance_pct: number | null;
   absence_pct: number | null;
   /** Over punches a geofence could actually judge — a no-GPS punch is not

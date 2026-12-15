@@ -350,12 +350,16 @@ async function reminderFor(client, employeeId, { now = new Date() } = {}) {
     return {
       kind: "CLOCK_OUT",
       due_at: d.plan.clockOut.dueAt ? d.plan.clockOut.dueAt.toISOString() : null,
+      // The workplace's zone, so the window prints "your day ends at 17:00" on
+      // the workplace's clock, not the device's: a phone set to another zone
+      // read a start an hour off the one the log measures lateness against.
+      timezone: d.timeZone || null,
       snooze_minutes: SNOOZE_MINUTES,
       snoozed_until: null,
     };
   }
   if (d.plan.clockIn.window) {
-    return { kind: "CLOCK_IN", due_at: d.plan.clockIn.dueAt.toISOString(), snooze_minutes: [], snoozed_until: null };
+    return { kind: "CLOCK_IN", due_at: d.plan.clockIn.dueAt.toISOString(), timezone: d.timeZone || null, snooze_minutes: [], snoozed_until: null };
   }
   return null;
 }

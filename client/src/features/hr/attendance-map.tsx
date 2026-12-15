@@ -21,7 +21,7 @@
  * of the screen, and fetching the Control Tower for it cost a second request.
  */
 import * as React from "react";
-import { tr } from "@/lib/i18n";
+import { tr, tv } from "@/lib/i18n";
 import { Pill } from "@/components/ui/pill";
 import { EmptyState, ErrorState } from "@/components/ui/states";
 import { useResource, errMsg } from "@/lib/use-resource";
@@ -187,7 +187,11 @@ export function MyAttendanceMap({
     return (
       <EmptyState
         title={tr("Nothing to map")}
-        hint={tr("None of your clock-ins in this window carried a location.")}
+        hint={
+          noGps > 0
+            ? tv("{{n}} of your clock-in(s) in this window had no location.", { n: noGps })
+            : tr("None of your clock-ins in this window carried a location.")
+        }
       />
     );
   }
@@ -226,7 +230,11 @@ export function AttendanceMapTab({
     return (
       <EmptyState
         title={tr("Nothing to map")}
-        hint={tr("No clock-in in this window carried a location.")}
+        hint={
+          data?.no_gps_count
+            ? tv("{{n}} clock-in(s) in this window had no location.", { n: data.no_gps_count })
+            : tr("No clock-in in this window carried a location.")
+        }
       />
     );
   }

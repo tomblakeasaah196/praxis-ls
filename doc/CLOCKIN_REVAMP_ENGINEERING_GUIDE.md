@@ -30,7 +30,7 @@ This is the senior-engineer audit plus the locked product decisions from ten que
 - Self: `GET /open`, `GET /me` (linked + open shift), `POST /clock-in`, `POST /clock-out`, `POST /fix` (a reading that arrived after its punch, by `client_ref`), `GET /days/mine`, `PATCH /devices/:id/name`
 - Held punches (14403): `GET /review`, `POST /:id/review`
 - One shift a day (Oct 2026): `POST /undo-clock-out` (the employee, within 2 minutes), `POST /:id/reopen` (a manager, edit grant). A second clock-in on a day already clocked out is `409 SHIFT_DONE_TODAY`; "the day" is the clock-in's local date in the employee's entity timezone.
-- The clock's own endpoints (`/me`, `/clock-in`, `/clock-out`, `/fix`, `/undo-clock-out`, `/devices/:id/name`) always run in LIVE (`req.tenantDbIn("live")`), whatever `X-Praxis-Env` says; the manager screens follow the header.
+- The clock's own endpoints (`/me`, `/clock-in`, `/clock-out`, `/fix`, `/undo-clock-out`, `/devices/:id/name`) always run in LIVE (`req.tenantDbIn("live")`), whatever `X-Praxis-Env` says. Since 15 Dec 2026 every other attendance route does too (`attendance.env.js` `oneClock`, owner: "one clock-in, same results everywhere"), and in TEST the router is read-only: a manager write is refused with `409 ATTENDANCE_LIVE_ONLY`, and the screens hide those buttons (`client/src/features/hr/attendance-live.ts`).
 - HR: `GET /`, `GET /absence`, `GET /days`, `POST /days/:id/justify`, `POST /reconcile`
 - Devices: `GET|POST /devices`, `PATCH /devices/:id`
 - Worksites: `GET /place-search` (Geoapify, edit grant), `GET|POST /work-sites`, `PATCH /work-sites/:id`

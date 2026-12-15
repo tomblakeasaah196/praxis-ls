@@ -32,6 +32,8 @@ import { reportActionError } from "@/lib/action-error";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { usePrompt } from "@/components/ui/use-prompt";
 import { useCan } from "@/lib/route-access";
+import { attendanceReadOnly, useLiveOnly } from "./attendance-live";
+import { Callout } from "@/components/ui/callout";
 
 const shell = pageShell.wide;
 /* The LOCAL day: `toISOString()` is the UTC one, which in Douala between
@@ -78,7 +80,7 @@ const REVIEW_REASON_LABEL: Record<api.ReviewReason, string> = {
 export function HeldPunches() {
   const queue = useResource(() => api.reviewQueue(), []);
   // Approving or rejecting a held punch is `approve` on attendance (MOD-14).
-  const can = useCan("MOD-14");
+  const can = useLiveOnly(useCan("MOD-14"));
   const [busy, setBusy] = React.useState<string | null>(null);
   const [prompt, promptDialog] = usePrompt();
 
@@ -205,7 +207,7 @@ function AttendanceLog({ date }: { date: string }) {
   const log = useListPaged<api.AttendanceRow>("/attendance", { page, pageSize: PAGE_SIZE, date, q });
   const [confirm, confirmDialog] = useConfirm();
   // Reopening a closed shift is `edit` on attendance (MOD-14).
-  const can = useCan("MOD-14");
+  const can = useLiveOnly(useCan("MOD-14"));
   const [reopening, setReopening] = React.useState<string | null>(null);
 
   /*
@@ -672,7 +674,7 @@ function SiteForm({
 function Worksites() {
   const sites = useResource(() => api.listSites(), []);
   // Adding a worksite and switching one on or off are `edit` on attendance (MOD-14).
-  const can = useCan("MOD-14");
+  const can = useLiveOnly(useCan("MOD-14"));
   const [open, setOpen] = React.useState(false);
   const [busy, setBusy] = React.useState<string | null>(null);
   async function toggle(s: api.WorkSite) {
@@ -866,7 +868,7 @@ function EditableLabel({
 function Devices() {
   const devices = useResource(() => api.listDevices(), []);
   // Approving, blocking and renaming a device are `edit` on attendance (MOD-14).
-  const can = useCan("MOD-14");
+  const can = useLiveOnly(useCan("MOD-14"));
   const [busy, setBusy] = React.useState<string | null>(null);
   const [confirm, confirmDialog] = useConfirm();
 
@@ -1116,6 +1118,11 @@ export function AttendancePage() {
         description="Team clock-ins, lateness and absences. Employees clock in/out from the clock in the title bar (or the floating cluster on a phone)."
       />
       <HubTabs />{" "}
+      {attendanceReadOnly() && (
+        <Callout tone="info" title={tr("Attendance is the same in Live and Test")} className="mb-4">
+          {tr("Test is read-only here. Switch to Live to make changes.")}
+        </Callout>
+      )}
       <AttendanceCharges />
       <div className="chips mb-4">
         {VIEWS.map((v) => (

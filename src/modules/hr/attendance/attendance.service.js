@@ -531,7 +531,7 @@ async function reportScope(client, { from, to, employeeId = null, employeeIds = 
  * also draws the table under them: two round trips for one screen would be two
  * chances for the halves to disagree about the same window.
  */
-async function analyticsFor(client, { from, to, employeeId = null, employeeIds = null, department = null } = {}) {
+async function analyticsFor(client, { from, to, employeeId = null, employeeIds = null, department = null, now = new Date() } = {}) {
   const scope = await reportScope(client, { from, to, employeeId, employeeIds, department });
   const summary = analytics.summarize({
     from,
@@ -540,6 +540,10 @@ async function analyticsFor(client, { from, to, employeeId = null, employeeIds =
     punches: scope.punches,
     employees: scope.roster,
     expectedFor: scope.expectedFor,
+    // A running shift counts up to now (analytics `runningHours`), and the
+    // expected days stop at the workplace's today.
+    now,
+    today: rules.localDate(now, scope.policy.timeZone),
   });
   return {
     ...summary,
@@ -699,6 +703,30 @@ function emptyAnalytics(from, to) {
   };
 }
 
+/**
+ * Everyone expected on `day` who has not clocked in yet: active, no punch in
+ * the day's local window, not on approved leave. The provisional half of
+ * `absence`, used for a day still in progress and for one never reconciled.
+ */
+async function provisionalAbsence(client, day, tz) {
+  const { rows: provisional } = await client.query(
+    `SELECT e.employee_id, e.full_name, e.department
+       FROM employee e
+      WHERE e.is_active = true
+        AND NOT EXISTS (SELECT 1 FROM attendance_log al
+                         WHERE al.employee_id = e.employee_id
+                           AND al.clock_in_at >= ($1::timestamp AT TIME ZONE $2)
+                           AND al.clock_in_at <  (($1::date + 1)::timestamp AT TIME ZONE $2))
+        AND NOT EXISTS (SELECT 1 FROM leave_request lr
+                         WHERE lr.employee_id = e.employee_id
+                           AND lr.status IN ('APPROVED','TAKEN')
+                           AND lr.starts_on <= $1::date AND lr.ends_on >= $1::date)
+      ORDER BY e.full_name`,
+    [day, tz],
+  );
+  return { date: day, reconciled: false, count: provisional.length, absent: provisional };
+}
+
 async function listLogPage(client, q) {
   const policy = await attendancePolicy(client);
   const out = await repo.listPage(client, { ...q, timeZone: policy.timeZone });
@@ -747,9 +775,22 @@ module.exports = {
    * report a quiet, wrong zero, this says so — `reconciled: false` — and falls
    * back to the raw "no punch yet" list, labelled as provisional. A screen can
    * then tell the truth instead of implying the day is settled.
+   *
+   * ── TODAY IS NEVER SETTLED ───────────────────────────────────────────────
+   *
+   * "Any day row exists" used to stand for "the day was reconciled". Since a
+   * punch refreshes its own person's day (refreshDay, 10 Dec 2026), the first
+   * clock-in of the morning writes a row for TODAY, so the panel flipped to
+   * "Absent 0, Nobody was absent" and hid everyone who had not arrived. A day
+   * still in progress, or one ahead, is answered provisionally whatever rows it
+   * holds; only a day that has ENDED in the workplace's zone reads as settled.
+   * `now` is a parameter so a test can pin it.
    */
-  async absence(client, { date = null } = {}) {
-    const day = date || new Date().toISOString().slice(0, 10);
+  async absence(client, { date = null, now = new Date() } = {}) {
+    const tz = (await attendancePolicy(client)).timeZone;
+    const today = rules.localDate(now, tz);
+    const day = date || today;
+    if (today && day >= today) return provisionalAbsence(client, day, tz);
     const { rows } = await client.query(
       `SELECT d.employee_id, e.full_name, e.department, d.status, d.minutes_late,
               d.deduction_amount, d.justified
@@ -761,24 +802,7 @@ module.exports = {
     );
     const { rows: any } = await client.query("SELECT 1 FROM attendance_day WHERE work_date = $1 LIMIT 1", [day]);
     if (any[0]) return { date: day, reconciled: true, count: rows.length, absent: rows };
-
-    const tz = (await attendancePolicy(client)).timeZone;
-    const { rows: provisional } = await client.query(
-      `SELECT e.employee_id, e.full_name, e.department
-         FROM employee e
-        WHERE e.is_active = true
-          AND NOT EXISTS (SELECT 1 FROM attendance_log al
-                           WHERE al.employee_id = e.employee_id
-                             AND al.clock_in_at >= ($1::timestamp AT TIME ZONE $2)
-                             AND al.clock_in_at <  (($1::date + 1)::timestamp AT TIME ZONE $2))
-          AND NOT EXISTS (SELECT 1 FROM leave_request lr
-                           WHERE lr.employee_id = e.employee_id
-                             AND lr.status IN ('APPROVED','TAKEN')
-                             AND lr.starts_on <= $1::date AND lr.ends_on >= $1::date)
-        ORDER BY e.full_name`,
-      [day, tz],
-    );
-    return { date: day, reconciled: false, count: provisional.length, absent: provisional };
+    return provisionalAbsence(client, day, tz);
   },
 
 

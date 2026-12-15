@@ -25,7 +25,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NOT_A_MEMBER` | `PERMISSION_DENIED` | 7× |
 | `NOT_YOURS` | `PERMISSION_DENIED` | 3× |
 
-## All codes (852)
+## All codes (853)
 
 | Code | Status | Raised | Alias of |
 |---|---|---|---|
@@ -81,6 +81,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `ASSET_DISPOSED` | 422 | 1× | — |
 | `ASSIGNEE_UNAVAILABLE` | 422 | 1× | — |
 | `ATTACHMENT_TOO_LARGE` | — | 1× | — |
+| `ATTENDANCE_LIVE_ONLY` | — | 1× | — |
 | `ATTENDEE_ATTENDED` | 409 | 1× | — |
 | `AUDIO_TOO_LARGE` | 413 | 1× | — |
 | `AUDITOR_ACCESS_ENDED` | — | 1× | — |

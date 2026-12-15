@@ -313,6 +313,10 @@ describe("Still Working", () => {
     const dueIn = stubClient({ roster: [person()] });
     expect(await reminders.reminderFor(dueIn, "e1", { now: z("2026-12-10T07:30:00Z") }))
       .toMatchObject({ kind: "CLOCK_IN", snooze_minutes: [] });
+    // The workplace's zone travels with it, so the window prints the start on the workplace's clock.
+    const zoned = await reminders.reminderFor(stubClient({ roster: [person()] }), "e1", { now: z("2026-12-10T07:30:00Z") });
+    expect(typeof zoned.timezone).toBe("string");
+    expect(zoned.timezone.length).toBeGreaterThan(0);
     const quiet = stubClient({ roster: [person()] });
     expect(await reminders.reminderFor(quiet, "e1", { now: z("2026-12-10T05:00:00Z") })).toBeNull();
   });
