@@ -308,7 +308,7 @@ async function loadPage(def: WebsitePageDef): Promise<Loaded> {
   ]);
   return {
     row: tab?.page ?? row,
-    blocks: tab?.blocks ?? [],
+    blocks: Array.isArray(tab?.blocks) ? tab.blocks : [],
     metrics: meta?.metrics ?? [],
     copy,
     switches: { ...SWITCH_DEFAULTS, ...(sw || {}) },

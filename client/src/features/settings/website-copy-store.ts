@@ -23,11 +23,13 @@ export const EMPTY_COPY: CopyState = { catalogue: null, page: null, block: null,
 
 /** The wording row and its overrides, from a page list already fetched. */
 export async function loadCopy(pages: api.SitePage[]): Promise<CopyState> {
-  const catalogue = await api.fetchCopyCatalogue().catch(() => null);
+  const raw = await api.fetchCopyCatalogue().catch(() => null);
+  // Only a catalogue with its list of entries: anything else reads as none.
+  const catalogue = raw && Array.isArray(raw.entries) ? raw : null;
   const page = pages.find((p) => p.key === api.COPY_PAGE_KEY) || null;
   if (!page) return { catalogue, page: null, block: null, items: [] };
   const tab = await api.fetchSitePage(page.page_id);
-  const block = tab.blocks.find((b) => b.type === api.COPY_BLOCK_TYPE) || null;
+  const block = (Array.isArray(tab?.blocks) ? tab.blocks : []).find((b) => b.type === api.COPY_BLOCK_TYPE) || null;
   const items = Array.isArray(block?.content?.items)
     ? (block.content.items as api.CopyOverrideItem[]).filter((i) => i && i.key)
     : [];
@@ -44,7 +46,7 @@ export function override(state: CopyState, key: string, lang: SiteLang): string 
 export function effective(state: CopyState, key: string, lang: SiteLang): string {
   const own = override(state, key, lang);
   if (own) return own;
-  const entry = state.catalogue?.entries?.find((e) => e.key === key);
+  const entry = state.catalogue?.entries.find((e) => e.key === key);
   if (!entry) return "";
   return lang === "fr" ? entry.default_fr || entry.default_en : entry.default_en || entry.default_fr;
 }

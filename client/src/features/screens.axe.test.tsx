@@ -1879,12 +1879,12 @@ const AREAS: Area[] = [
         },
         /*
          * Both fixtures must be proven to have reached the screen: the
-         * partner row by its kind help text, the credential row by its
+         * partner row by its clearance field, the credential row by its
          * expired pill. Two lookaheads over one textContent, because a proof
          * that only covers one route lets the other silently miss.
          */
         populatedProof:
-          /(?=[\s\S]*We move cargo on these lines)(?=[\s\S]*Expired: not shown on the site)/,
+          /(?=[\s\S]*Who Cleared This Mark, and When)(?=[\s\S]*Expired: not shown on the site)/,
         /*
          * `rendersRows: false` because the `.border-dashed` marker the
          * populated test uses for "is an EmptyState showing?" is ALSO the

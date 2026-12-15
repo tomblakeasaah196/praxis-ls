@@ -2,7 +2,6 @@
  * Audit AP-05: the Alt Logo is the dark theme's logo, in the shell and on the
  * sign-in page. It was saved and then used by nothing in the app.
  */
-import * as React from "react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, act } from "@testing-library/react";
 

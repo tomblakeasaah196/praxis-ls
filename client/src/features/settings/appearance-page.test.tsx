@@ -4,7 +4,6 @@
  * (AP-04), Discard Changes (AP-06), a failed read that blocks Save (AP-07), the
  * slug never saved back as the name (AP-11), and "Same in Test and Live" (X-02).
  */
-import * as React from "react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
