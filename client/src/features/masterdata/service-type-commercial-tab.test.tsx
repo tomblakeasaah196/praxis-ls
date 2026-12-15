@@ -211,4 +211,29 @@ describe("ServiceTypeCommercialTab", () => {
     expect(screen.getAllByText("2,146,500 XAF").length).toBeGreaterThan(0);
     expect(screen.getAllByText("67%").length).toBeGreaterThan(0);
   });
+  // X-06: the strip reads the company's base currency, which the server names.
+  it("labels the tiles in the base currency the server names", async () => {
+    renderScreen(<ServiceTypeCommercialTab serviceTypeId={ST_ID} />, {
+      routes: {
+        ...ROUTES,
+        [`/service-types/${ST_ID}/commercial`]: { ...SUMMARY, base_currency: "XOF" },
+      },
+    });
+    expect(await screen.findByText("Quoted (XOF)")).toBeInTheDocument();
+    expect(screen.queryByText("Quoted (XAF)")).not.toBeInTheDocument();
+  });
+
+  // ST-13: a draft with no number says so, not a fragment of its id.
+  it("a draft without a number reads as one, not as a UUID fragment", async () => {
+    renderScreen(<ServiceTypeCommercialTab serviceTypeId={ST_ID} />, {
+      routes: {
+        ...ROUTES,
+        [`/service-types/${ST_ID}/commercial/quotations`]: [
+          { ...QUOTATION_ROWS[0], row_id: "8f2c1d9e-0000-4000-8000-000000000000", doc_number: null, status: "DRAFT" },
+        ],
+      },
+    });
+    expect(await screen.findByText("Draft, no number yet")).toBeInTheDocument();
+    expect(screen.queryByText(/8f2c1d9e/)).not.toBeInTheDocument();
+  });
 });

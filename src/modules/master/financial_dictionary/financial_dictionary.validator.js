@@ -1,14 +1,13 @@
 "use strict";
 const { z } = require("zod");
 const { AppError } = require("../../../utils/errors");
+const { dictionaryPosting } = require("@praxis/shared");
 
-const rule = z.object({
-  applies_context: z.enum(["sale", "purchase", "disbursement"]),
-  debit_account: z.string().nullish(),
-  credit_account: z.string().nullish(),
-  tax_code_id: z.string().guid().nullish(),
-  is_disbursement: z.boolean().optional(),
-});
+// A posting rule and the set of them are `@praxis/shared` dictionaryPosting:
+// the form, this API, the AI write and the import refuse the same things
+// (services audit FD-01, FD-02, FD-13). The rest of the line's shape below is
+// still local (client/scripts/check-schemas.mjs ALLOW_LOCAL_SCHEMA says why).
+const rule = dictionaryPosting.postingRule;
 
 const tier = z.object({
   service_type_id: z.string().guid(),
@@ -18,7 +17,7 @@ const tier = z.object({
 });
 
 // `code` is minted server-side from the direction — never accepted from the client.
-const create = z.object({
+const lineShape = z.object({
   label_fr: z.string().min(1),
   label_en: z.string().nullish(),
   description: z.string().nullish(),
@@ -35,7 +34,9 @@ const create = z.object({
   // against the CLIENT_HEADING registry by the service.
   client_heading_ref_id: z.string().guid().nullish(),
   shipping_line: z.string().nullish(),
-  provider_kind: z.enum(["SHIPPING_LINE", "CUSTOMS_AUTHORITY", "PORT_TERMINAL", "OTHER"]).nullish(),
+  // The company's own list (Dictionary Settings, PROVIDER_KIND), checked by
+  // the service: a kind added there is savable here (services audit FD-03).
+  provider_kind: z.string().trim().min(1).max(64).nullish(),
   proof_source: z.string().nullish(),
   requires_justification: z.boolean().optional(),
   receipt_requirement: z.enum(["ALWAYS_REQUIRED", "CONDITIONALLY_REQUIRED", "NOT_REQUIRED"]).optional(),
@@ -44,13 +45,16 @@ const create = z.object({
   // Storage), not by a flat rate card. Defaults to FLAT server-side.
   pricing_mode: z.enum(["FLAT", "FORMULA"]).optional(),
   is_active: z.boolean().optional(),
-  posting_rules: z.array(rule).min(1),
+  posting_rules: dictionaryPosting.postingRules,
   service_tiers: z.array(tier).optional(),
   // Where the posting came from when the AI suggested it (meeting 6, F3):
   // audit only — checked strictly against the shared package's
   // dictionaryPosting.provenance by the service, never stored on the line.
   posting_suggestion: z.record(z.string(), z.any()).nullish(),
 });
+// A billable line carries a Sale rule (D4). On an edit the service checks the
+// stored half when only one of the two is sent.
+const create = lineShape.superRefine(dictionaryPosting.refineBillableSale);
 
 // CONTAINER_TYPE and LOAD_MODE were seed-only kinds: the registry held them,
 // every consumer read them generically, and only this enum stood between a
@@ -209,9 +213,11 @@ const importErrors = z.object({
 // An item's price is its standard expense rate (14120), set through the rate
 // endpoints; an edit cannot carry one. Stripped rather than refused so an old
 // form that still sends the field does not fail the whole save.
-const update = create.omit({ default_price: true }).partial();
+const update = lineShape.omit({ default_price: true }).partial().superRefine(dictionaryPosting.refineBillableSale);
 // AI-facing: the item is in the URL for HTTP, in the payload for the copilot.
-const aiUpdate = update.extend({ dictionary_item_id: z.string().guid() });
+const aiUpdate = lineShape.omit({ default_price: true }).partial()
+  .extend({ dictionary_item_id: z.string().guid() })
+  .superRefine(dictionaryPosting.refineBillableSale);
 const schemas = {
   create, update, aiUpdate, refCreate, refUpdate,
   searchQuery, spendQuery, spendDocsQuery, usageQuery, importUpload, importCommit, importErrors,
@@ -233,9 +239,17 @@ const usage = (req, res, next) => {
   }
   return qmw("usageQuery")(req, res, next);
 };
+// The posting rules' own messages are product copy (a person reads them on the
+// form and in the AI's answer), so one of them is the refusal's message rather
+// than "Invalid body".
+const RULE_COPY = new Set(Object.values(dictionaryPosting.RULE_MESSAGES).filter((m) => typeof m === "string"));
+const ruleMessage = (error) => {
+  const hit = error.issues.find((i) => i.code === "custom" || RULE_COPY.has(i.message));
+  return hit ? hit.message : null;
+};
 const mw = (k) => (req, _res, next) => {
   const p = schemas[k].safeParse(req.body);
-  if (!p.success) return next(new AppError("VALIDATION_ERROR", "Invalid body", 422, p.error.flatten().fieldErrors));
+  if (!p.success) return next(new AppError("VALIDATION_ERROR", ruleMessage(p.error) || "Invalid body", 422, p.error.flatten().fieldErrors));
   req.body = p.data;
   return next();
 };

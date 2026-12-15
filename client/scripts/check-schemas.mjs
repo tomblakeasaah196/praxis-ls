@@ -211,6 +211,14 @@ const ALLOW_LOCAL_SCHEMA = {
     + "`@praxis/shared` quotation.familyOrder, the definition the quotation uses "
     + "for the same field. The rest of the costing shape (lines, VAT, the seal, "
     + "the unlock loop) has never been shared and is still declared here.",
+  "src/modules/master/financial_dictionary/financial_dictionary.validator.js":
+    "Partly migrated (services audit FD-01/FD-02/FD-13). A line's posting "
+    + "rules are `@praxis/shared` dictionaryPosting.postingRule / postingRules / "
+    + "refineBillableSale, the same checks the dictionary form runs before Save "
+    + "and the import runs per row. The rest of the line's shape, the registry, "
+    + "the import and the query strings have never been shared and are still "
+    + "declared here. Remove this entry when the dictionary line moves into "
+    + "packages/shared.",
   "src/modules/portal_auth/portal_auth.validator.js":
     "Partly migrated (meeting 6, PR 2). The portal's quote request and its "
     + "document upload are `@praxis/shared` quoteRequest.portalCreate / "

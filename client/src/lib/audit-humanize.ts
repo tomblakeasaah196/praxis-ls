@@ -588,6 +588,7 @@ const VERBS: Record<string, { past: string; kind: Kind }> = {
   renewed: { past: "renewed", kind: "update" },
   reopened: { past: "reopened", kind: "update" },
   repaid: { past: "repaid", kind: "money" },
+  replaced: { past: "replaced", kind: "update" },
   replied: { past: "replied to", kind: "send" },
   requested: { past: "requested", kind: "create" },
   rescheduled: { past: "rescheduled", kind: "update" },

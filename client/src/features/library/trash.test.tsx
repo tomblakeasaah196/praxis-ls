@@ -41,7 +41,7 @@ const ROWS = [
     doc_id: "v-2",
     name: "Tax Card NIU-9",
     belongs_to: "Supplier: Coastal Haulage",
-    trashed_at: removed,
+    trashed_at: new Date(Date.now() - 28 * 86400000 - 60000).toISOString(),
     trashed_by_name: "Ada Mbeki",
     trash_kind: "supplier",
     trash_days_left: 2,

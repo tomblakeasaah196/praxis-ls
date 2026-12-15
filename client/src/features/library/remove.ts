@@ -31,6 +31,27 @@ export function legalSentence(kind: LegalRecord | null | undefined): string | nu
   }
 }
 
+/**
+ * What else goes when a record's paper is removed: it leaves that record's
+ * Documents tab, and a client's or supplier's compliance is read again. Said
+ * here, before the commit, not discovered from the toast after (Library audit
+ * D-04). Restore puts it back on the record.
+ */
+export function recordSentence(kind: LibraryRow["remove_kind"]): string | null {
+  switch (kind) {
+    case "client":
+      return tr("It leaves the client's Documents tab too, and the client's compliance is checked again.");
+    case "supplier":
+      return tr("It leaves the supplier's Documents tab too, and the supplier's compliance is checked again.");
+    case "entity":
+      return tr("It leaves the corporate entity's Documents tab too.");
+    case "employee":
+      return tr("It leaves the employee's Documents tab too.");
+    default:
+      return null;
+  }
+}
+
 export type RemoveConfirm = {
   title: string;
   /** The body, one paragraph each: what it is, why the law keeps it, what happens next. */
@@ -40,7 +61,10 @@ export type RemoveConfirm = {
 };
 
 /** What the confirm reads of a row. */
-export type RemovableRow = Pick<LibraryRow, "doc_id" | "name" | "original_name" | "file_name" | "category" | "legal_record">;
+export type RemovableRow = Pick<
+  LibraryRow,
+  "doc_id" | "name" | "original_name" | "file_name" | "category" | "legal_record" | "remove_kind"
+>;
 
 /** The confirm for removing these rows: one, or several with how many are legal records. */
 export function removeConfirm(rows: RemovableRow[]): RemoveConfirm {
@@ -56,6 +80,7 @@ export function removeConfirm(rows: RemovableRow[]): RemoveConfirm {
       paragraphs: [
         rowName(r, tr("Document")),
         legalSentence(r.legal_record),
+        recordSentence(r.remove_kind),
         tr("It waits 30 days in the Trash, where it can be restored, then it is deleted for good."),
         fromMail ? tr("The email it came with keeps its attachment.") : null,
       ].filter((p): p is string => Boolean(p)),
@@ -76,9 +101,16 @@ export function removeConfirm(rows: RemovableRow[]): RemoveConfirm {
         ]
           .filter(Boolean)
           .join(" ");
+  const onRecords = rows.filter((r) => recordSentence(r.remove_kind)).length;
+  const recordLine =
+    onRecords === 0
+      ? null
+      : onRecords === 1
+        ? tr("1 of them belongs to a record and leaves its Documents tab too.")
+        : tv("{{n}} of them belong to a record and leave its Documents tab too.", { n: onRecords });
   return {
     title: tv("Move {{n}} documents to the Trash?", { n: rows.length }),
-    paragraphs: [legalLine, after, mailNote].filter((p): p is string => Boolean(p)),
+    paragraphs: [legalLine, recordLine, after, mailNote].filter((p): p is string => Boolean(p)),
     confirmLabel: tv("Remove {{n}}", { n: rows.length }),
     destructive: legal.length > 0,
   };

@@ -12,6 +12,7 @@ const schemas = {
   create: expenseRate.create,
   update: expenseRate.update,
   aiUpdate: expenseRate.aiUpdate,
+  aiWithdraw: expenseRate.aiWithdraw,
   resolveQuery: expenseRate.resolveQuery,
   vatBasisQuery: expenseRate.vatBasisQuery,
   importUpload: expenseRate.importUpload,

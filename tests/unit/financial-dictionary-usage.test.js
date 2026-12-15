@@ -44,6 +44,12 @@ jest.mock("../../src/middleware/rbac", () => {
   };
 });
 
+// Finance visibility (MOD-09 read) decides the Spend tab's ledger lens (D5).
+jest.mock("../../src/modules/master/_shared/confidential", () => ({
+  ...jest.requireActual("../../src/modules/master/_shared/confidential"),
+  canSeeFinancials: async (req) => String(req.headers["x-grants"] || "").split(",").includes("MOD-09:view"),
+}));
+
 const { router } = require("../../src/modules/master/financial_dictionary/financial_dictionary.routes");
 const repo = require("../../src/modules/master/financial_dictionary/financial_dictionary.repo");
 const rules = require("../../src/modules/master/financial_dictionary/financial_dictionary.rules");
@@ -62,6 +68,7 @@ function fakeClient() {
       if (/FROM dictionary_item WHERE/.test(sql)) {
         return { rows: params[0] === MISSING ? [] : [{ dictionary_item_id: ITEM }] };
       }
+      if (/FROM currency WHERE is_base/.test(sql)) return { rows: [{ code: "XAF" }] };
       if (/FROM expense_rate er/.test(sql)) {
         return {
           rows: [
@@ -229,22 +236,43 @@ describe("the list reads what the tile counts", () => {
 });
 
 describe("GET /:id/spend/documents — the rows behind the Spend tab's tiles", () => {
+  // Every module the Spend tab draws on: Costing, Purchase Orders, Cash
+  // Requests, and finance visibility for the ledger (services audit FD-10).
+  const ALL = "MOD-05:view,MOD-46:view,MOD-60:view,MOD-49:view,MOD-09:view";
+
   test("one lens, one page, the true total; the window is normalised as the tiles' is", async () => {
     const res = await request(app())
       .get(`/${ITEM}/spend/documents?from=2026-06-01&to=2026-01-01&lens=committed&limit=20&offset=20`)
-      .set("x-grants", "MOD-05:view");
+      .set("x-grants", ALL);
     expect(res.status).toBe(200);
     expect(res.headers["x-total-count"]).toBe("57");
     const q = usageQuery();
     // A reversed window collapses exactly as `spend` collapses it (rules.normalisePeriod).
     const p = rules.normalisePeriod({ from: "2026-06-01", to: "2026-01-01" });
-    expect(q.params).toEqual([ITEM, p.from, p.to, 20, null, "committed", 20]);
+    expect(q.params).toEqual([ITEM, p.from, p.to, 20, null, "committed", 20, ["costing", "purchase_order", "cash_request", "cost_entry"]]);
     expect(q.sql).toMatch(/lens = \$6::text/);
+    expect(q.sql).toMatch(/doc_type = ANY\(\$8::text\[\]\)/);
   });
 
   test("no lens is every lens — the Documents tile", async () => {
-    await request(app()).get(`/${ITEM}/spend/documents`).set("x-grants", "MOD-05:view");
+    const res = await request(app()).get(`/${ITEM}/spend/documents`).set("x-grants", ALL);
+    expect(res.status).toBe(200);
+    // Each row keeps its amount and gains it in the base currency.
+    expect(res.body.data[0]).toMatchObject({ currency: "XAF", amount_base: 0 });
     expect(usageQuery().params[5]).toBeNull();
+  });
+
+  test("a reader sees only the documents of the modules they hold (D5)", async () => {
+    await request(app()).get(`/${ITEM}/spend/documents`).set("x-grants", "MOD-05:view,MOD-49:view");
+    expect(usageQuery().params[7]).toEqual(["cash_request"]);
+  });
+
+  test("dictionary view alone lists no document at all, and reads none", async () => {
+    const res = await request(app()).get(`/${ITEM}/spend/documents`).set("x-grants", "MOD-05:view");
+    expect(res.status).toBe(200);
+    expect(res.body.data).toEqual([]);
+    expect(res.headers["x-total-count"]).toBe("0");
+    expect(queries.some((q) => /docs/.test(q.sql))).toBe(false);
   });
 
   test("a lens that does not exist is refused", async () => {

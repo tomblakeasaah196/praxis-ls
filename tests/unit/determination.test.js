@@ -116,6 +116,8 @@ describe("determination — resolve (DB wiring, mocked client)", () => {
       query: async (sql) => {
         if (/FROM posting_rule/.test(sql))
           return { rows: cfg.rule ? [cfg.rule] : [] };
+        if (/AS label FROM dictionary_item/.test(sql))
+          return { rows: cfg.item ? [cfg.item] : [] };
         if (/is_disbursement FROM dictionary_item/.test(sql))
           return { rows: [{ is_disbursement: !!cfg.itemDisbursement }] };
         if (/code, jurisdiction_id FROM tax_code/.test(sql))
@@ -164,6 +166,23 @@ describe("determination — resolve (DB wiring, mocked client)", () => {
         entryDate: "2026-02-01",
         lines: [{ dictionary_item_id: "x", amount: 1 }],
       }),
-    ).rejects.toThrow(/posting_rule/i);
+    ).rejects.toThrow(/has no Sale rule/);
+  });
+
+  // Services audit FD-01: the refusal used to read "No posting_rule for item
+  // <uuid> (sale)". It names the line as a person knows it, and says what to do.
+  it("names the line by its code and name, not its id", async () => {
+    const c = fakeClient({ rule: null, item: { code: "#E002", label: "Bank Charges" } });
+    const err = await resolve(c, {
+      context: "sale",
+      counterpartAccount: "4111",
+      entryDate: "2026-02-01",
+      lines: [{ dictionary_item_id: "x-uuid", amount: 1 }],
+    }).catch((e) => e);
+    expect(err.code).toBe("NO_POSTING_RULE");
+    expect(err.message).toBe(
+      "Line #E002 Bank Charges has no Sale rule, so it cannot be posted on this document. Add a Sale rule to it in the Financial Dictionary.",
+    );
+    expect(err.message).not.toContain("x-uuid");
   });
 });

@@ -96,7 +96,7 @@ d("dictionary posting — review and import (14343)", () => {
     const raw = { label_fr: label, category: "overhead", direction: "EXPENSE", applicability_mode: "ANY_OPERATIONS" };
     const refused = await service.importCommit(c, { rows: [{ row: 2, raw }], actor: { user_id: null } });
     expect(refused.created).toHaveLength(0);
-    expect(refused.rejected[0].reasons[0]).toMatch(/accept the AI-suggested posting/);
+    expect(refused.rejected[0].reasons[0]).toMatch(/accept the suggested posting/);
 
     const accepted = await service.importCommit(c, {
       rows: [{

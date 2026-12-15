@@ -1,0 +1,566 @@
+---
+title: Données de base · Vos services, coûts et tarifs
+summary: Les services que vous vendez et leurs chaînes de jalons, le dictionnaire de chaque montant facturé et de chaque coût avec sa comptabilisation OHADA, et les tarifs que lit le calcul des coûts par transporteur et par type de conteneur.
+---
+
+Trois registres décrivent ce que votre entreprise vend et ce que cela lui coûte. Les **Service Types**
+(« Types de service ») sont les services que vous vendez (fret maritime à l'import, dédouanement,
+entreposage) : chaque dossier d'opérations est ouvert sur l'un d'eux, et chacun porte la chaîne de jalons
+avec laquelle démarre un nouveau dossier. Le **Financial Dictionary** (« Dictionnaire financier ») réunit
+chaque montant que vous facturez et chaque coût que vous supportez, chacun avec les règles de
+comptabilisation OHADA qui disent comment il arrive au grand livre. **Expense Rates** (« Taux de frais »)
+contient ce qu'une ligne vous coûte, par transporteur et par type de conteneur : c'est ce que lit une fiche
+de coût.
+
+Les trois s'alimentent mutuellement : un type de service liste les lignes du dictionnaire avec lesquelles il
+est vendu, un devis et une fiche de coût choisissent leurs lignes dans le dictionnaire, et le calcul des
+coûts prend le prix de chaque ligne dans son tarif.
+
+## Qui peut faire quoi {#mds-access}
+
+Ce que vous pouvez faire sur ces écrans dépend de votre rôle. Voici les rôles avec lesquels démarre une
+nouvelle entreprise ; votre administrateur peut les modifier dans [Control · Roles](/control/roles).
+
+| Rôle | Types de service | Dictionnaire financier | Taux de frais |
+|---|---|---|---|
+| Super Admin | Voir, ajouter, modifier, archiver | Voir, ajouter, modifier, désactiver | Voir, définir, importer, tenir les transporteurs |
+| Accountant | Voir | Voir, ajouter, modifier, désactiver | Voir, définir, importer, tenir les transporteurs |
+| Finance | Voir | Voir, ajouter, modifier | Voir, définir, importer, tenir les transporteurs |
+| Operations | Voir, et publier une chaîne de jalons | Voir | Voir |
+| Sales, Management et les autres rôles | Voir | Voir | Voir |
+| CEO | Tout | Tout | Tout |
+
+Un bouton que vous ne pouvez pas utiliser n'est pas affiché. Une personne qui peut seulement consulter un
+registre voit la liste et chaque page, sans **New Service Type** (« Nouveau type de service »), **New Item**
+(« Nouvelle ligne »), **Edit** (« Modifier ») ni **Import** (« Importation »), et une cellule de tarif
+affiche son montant sans rien ouvrir.
+
+La chaîne de jalons d'un type de service appartient à Operations : publier une nouvelle version relève du
+droit sur les jalons, pas de celui sur les types de service, si bien qu'un responsable des opérations tient
+les chaînes sans modifier les services eux-mêmes.
+
+## Types de service {#mds-service-types screen=/master/service-types}
+
+Service Types liste les services que vous vendez, avec la page de celui qui est sélectionné à côté de la
+liste.
+
+![La liste Service Types et la page d'un service](shot:mds-service-types)
+
+| Élément | Ce qu'il montre |
+|---|---|
+| Le champ de recherche | Trouve un service par son nom ou par sa clé |
+| **Show archived** (« Afficher les archivés ») | Liste aussi les services archivés, marqués **Archived** (« Archivé ») |
+| La liste | Tous les services, par nom, avec leur clé et leur statut |
+| **New Service Type** (« Nouveau type de service ») | Ouvre le formulaire pour ajouter un service ([Ajouter un type de service](#mds-st-new)) |
+| La page | Le service sélectionné : son nom, sa clé, ses pastilles, la ligne de préparation, les chiffres et les onglets |
+
+Les pastilles à côté du nom indiquent si le service est **Active** (« Actif ») ou archivé, s'il s'agit d'un
+service **System** (« Système ») livré avec le produit, et son territoire, par exemple **International
+Import** (« Import international »).
+
+La ligne de préparation indique ce dont dispose un service : une chaîne de jalons active, au moins une ligne
+du dictionnaire, un premier dossier, une première facture définitive. Un service sans chaîne affiche
+**No milestone template** (« Aucun modèle de jalons ») à la place, avec **Publish First Template**
+(« Publier le premier modèle ») pour la personne qui peut en publier un. Une fois la chaîne en place, elle
+indique **Ready** (« Prêt ») et coche le reste au fur et à mesure.
+
+Les chiffres en dessous sont les dossiers du service (et combien sont encore en cours), sa chaîne de jalons,
+les lignes du dictionnaire avec lesquelles il est vendu, ses simulations de marge et ce qu'il a facturé,
+dans la devise de base de votre entreprise. Appuyez sur un chiffre pour ouvrir l'onglet correspondant.
+
+Une recherche amène la page sur le premier service trouvé. Un lien vers un service depuis un autre endroit,
+par exemple ⌘K, ouvre cet écran sur ce service. Sur un téléphone, la liste occupe tout l'écran : appuyez sur
+un service pour ouvrir sa page, puis sur retour pour revenir à la liste.
+
+### Ajouter un type de service {#mds-st-new needs="MOD-79 create"}
+
+1. Appuyez sur **New Service Type** (« Nouveau type de service »).
+2. Remplissez le formulaire :
+
+   | Champ | Ce qu'il faut saisir | Obligatoire |
+   |---|---|---|
+   | **Key** (« Clé ») | Le code du service en majuscules, par exemple `RAIL_TRANSIT`. Il ne peut pas être modifié plus tard | Oui |
+   | **Territory** (« Territoire ») | Où le service s'exerce : à l'import, à l'export, en local ou de bout en bout | Oui |
+   | **Name (FR)** (« Nom (FR) ») | Le nom en français, tel que les documents l'impriment | Oui |
+   | **Name (EN)** (« Nom (EN) ») | Le nom en anglais | Non |
+   | **Reference Code** (« Code de référence ») | Deux lettres ou chiffres repris dans les références des dossiers, par exemple `SM` | Non |
+   | **Quote Form Asks For** (« Le formulaire de devis demande ») | Ce que le formulaire de devis du site web demande à un visiteur pour ce service | Non |
+   | **Quote Form Card** (« Carte du formulaire de devis ») | Le texte de la carte du service sur le formulaire de devis | Non |
+   | **Incoterms Offered** (« Incoterms proposés ») | Les incoterms qu'un visiteur peut choisir pour ce service | Non |
+
+3. Appuyez sur **Save** (« Enregistrer »).
+
+Un nouveau service n'a encore ni chaîne de jalons ni lignes du dictionnaire : sa ligne de préparation
+indique donc **No milestone template** (« Aucun modèle de jalons »). Donnez-lui les deux avant l'ouverture
+du premier dossier ([Publier une chaîne de jalons](#mds-st-chain), [L'onglet Dictionary](#mds-st-dictionary)).
+
+### Modifier, archiver ou restaurer un type de service {#mds-st-edit needs="MOD-79 edit"}
+
+1. Sélectionnez le service dans la liste.
+2. Appuyez sur **Edit** (« Modifier »), modifiez ce qu'il faut et appuyez sur **Save** (« Enregistrer »). La
+   **Key** (« Clé ») ne peut pas être modifiée.
+3. {needs="MOD-79 delete"} Pour cesser d'utiliser un service, appuyez sur **Archive** (« Archiver »), lisez
+   ce que cela entraîne et appuyez sur **Archive Service Type** (« Archiver le type de service »).
+4. Pour réutiliser un service archivé, cochez **Show archived** (« Afficher les archivés »), sélectionnez-le
+   et appuyez sur **Restore** (« Restaurer »).
+
+> **Important:** Un service archivé est masqué dans toutes les listes de choix : aucun nouveau dossier,
+> aucune fiche de coût ni aucun devis ne peut l'utiliser, et sa page sur votre site web est mise hors
+> ligne. Les dossiers déjà ouverts le conservent.
+
+Un service **System** (« Système ») ne peut pas être archivé : il est livré avec le produit et d'autres
+écrans s'appuient sur lui. Vous pouvez quand même le renommer.
+
+#### Messages que vous pouvez voir
+
+| Message | Ce qu'il signifie | Que faire |
+|---|---|---|
+| Service type '<key>' already exists | Un autre service a déjà cette clé | Choisissez une autre clé |
+| A system service type cannot be archived | Le service est livré avec le produit | Renommez-le si le nom ne vous convient pas, ou cessez de le proposer dans vos devis |
+| Two characters, letters or digits, like SM | Le code de référence n'est pas composé de deux lettres ou chiffres | Saisissez-en deux, par exemple `SM` |
+| Service type not found | Le service a été supprimé pendant que la page était ouverte | Actualisez la page et sélectionnez-le de nouveau |
+
+## L'onglet Milestones {#mds-st-milestones screen=/master/service-types?tab=Milestones}
+
+L'onglet Milestones montre la chaîne d'étapes avec laquelle démarre chaque nouveau dossier de ce service :
+le code de chaque étape, ses noms en français et en anglais, son poids dans l'avancement du dossier, son
+responsable et le nombre de jours après l'ouverture du dossier au bout duquel elle est due.
+
+![La chaîne de jalons d'un service](shot:mds-st-milestones)
+
+| Élément | Ce qu'il montre |
+|---|---|
+| Les étapes | La chaîne de la version en vigueur, dans l'ordre |
+| **Publish New Version** (« Publier une nouvelle version ») | Ouvre l'éditeur de chaîne ([Publier une chaîne de jalons](#mds-st-chain)) |
+| **Scheduling Policy** (« Politique de planification ») | La façon dont les échéances sont calculées : jours calendaires ou ouvrés, et l'horizon |
+| **Open in Milestones** (« Ouvrir dans Jalons ») | Ouvre la même chaîne dans [Operations · Milestones](/operations/milestones) |
+
+Les noms d'une étape peuvent être corrigés sur place : appuyez sur le nom, saisissez le nouveau nom, puis
+appuyez sur `Enter`.
+
+### Publier une chaîne de jalons {#mds-st-chain needs="MOD-31 create"}
+
+1. Ouvrez l'onglet **Milestones** (« Jalons ») du service.
+2. Appuyez sur **Publish New Version** (« Publier une nouvelle version »). L'éditeur s'ouvre sur la chaîne
+   en vigueur.
+   ![L'éditeur de chaîne de jalons](shot:mds-st-chain)
+3. Modifiez les étapes : leurs noms, leur poids, leur responsable, leur ordre (les flèches), ou retirez-en
+   une avec **Remove** (« Supprimer »). Appuyez sur **Show details for** (« Afficher le détail de ») une
+   étape pour voir sa durée minimale, son segment et ce qui la fait avancer.
+4. Pour repartir de la chaîne livrée avec le produit, appuyez sur **Restore the Default** (« Restaurer la
+   chaîne par défaut ») et confirmez.
+5. Appuyez sur **Publish New Version**.
+
+Une chaîne compte entre 3 et 15 étapes, et les poids de chaque segment totalisent 100. Les dossiers déjà
+ouverts gardent les étapes qu'ils ont reçues ; la nouvelle version est celle avec laquelle démarre le
+prochain dossier. **Milestone Owners…** (« Responsables des jalons… ») tient la liste des responsables
+qu'une étape peut avoir, par exemple la douane ou la compagnie maritime.
+
+Si des dossiers de ce service ont été ouverts avant qu'il ait une chaîne, la page propose de leur donner
+celle-ci : appuyez sur le bouton qui se termine par **Open Files Without a Chain** (« dossiers ouverts sans
+chaîne »), qui les compte, et confirmez. Les dossiers terminés et annulés sont laissés tels quels, et un
+dossier qui a déjà une chaîne n'est pas modifié.
+
+#### Messages que vous pouvez voir
+
+| Message | Ce qu'il signifie | Que faire |
+|---|---|---|
+| A chain needs at least 3 stages. | La chaîne est trop courte | Ajoutez une étape |
+| A chain cannot have more than 15 stages. | La chaîne est trop longue | Retirez une étape |
+| The segment must be MAIN, INBOUND, STEADY or OUTBOUND | Le segment d'une étape n'est pas l'un des quatre | Choisissez un segment dans la liste |
+| Every stage needs a French name. | Une étape n'a pas de nom en français | Saisissez son nom en français |
+| This service type has no published milestone chain yet | Vous avez appuyé sur Apply avant qu'une chaîne soit publiée | Publiez d'abord une chaîne |
+
+## L'onglet Details {#mds-st-details screen=/master/service-types?tab=Details}
+
+L'onglet Details définit ce qu'enregistre un dossier de ce service.
+
+- **Equipment on the File** (« Équipement du dossier ») : si le service transporte des conteneurs
+  (**This service moves containers** (« Ce service transporte des conteneurs »)), et le niveau de détail
+  par conteneur : **Counts by type** (« Nombre par type »), ou **Counts by type, plus each container individually**
+  (« Nombre par type, et chaque conteneur individuellement »).
+- Les champs : chaque champ que demande un dossier de ce service, son libellé en français et en anglais, son
+  type, s'il est obligatoire et si le client le voit. Appuyez sur un libellé pour le corriger sur place.
+- **New Version from Live** (« Nouvelle version depuis celle en vigueur ») démarre une nouvelle version des
+  champs à partir de celle en vigueur, si bien qu'une modification ne touche jamais les dossiers déjà
+  ouverts.
+
+Un champ livré avec le service peut être retiré mais pas supprimé ; un champ que vous avez ajouté peut être
+supprimé tant qu'aucun dossier ne l'a utilisé. Les deux demandent d'abord confirmation.
+
+## L'onglet Dictionary {#mds-st-dictionary screen=/master/service-types?tab=Dictionary}
+
+L'onglet Dictionary liste les lignes du dictionnaire avec lesquelles ce service est vendu : ce sont les
+lignes qu'un devis ou une fiche de coût de ce service propose en premier.
+
+![Les lignes avec lesquelles un service est vendu](shot:mds-st-dictionary)
+
+| Colonne | Ce qu'elle montre |
+|---|---|
+| **Code** | Le code de la ligne. Appuyez dessus pour ouvrir la ligne dans le dictionnaire financier |
+| **Label** (« Libellé ») | Le nom de la ligne |
+| **Core** (« Essentiel ») | Coché pour une ligne que porte chaque devis de ce service ; décoché pour un supplément |
+| **Category** (« Catégorie »), **Shipping Line** (« Compagnie maritime »), **Default Price** (« Prix par défaut »), **Currency** (« Devise ») | La catégorie de la ligne, son transporteur, son tarif standard et sa devise |
+| **State** (« État ») | Si la ligne est active |
+
+{needs="MOD-79 edit"} Pour ajouter une ligne, cherchez-la sous **Add a Line to This Service** (« Ajouter une
+ligne à ce service ») et choisissez-la. Pour en retirer une, appuyez sur **Remove** (« Supprimer ») sur sa
+rangée et confirmez : la ligne reste dans le dictionnaire, seul ce service cesse de la proposer.
+
+Les lignes qui s'appliquent à toute opération sont listées sous le tableau, derrière **Also Applicable to
+Any Service** (« Applicable aussi à tout service »), et ne peuvent pas être retirées ici.
+
+## Les onglets Files, Commercial et Automation {#mds-st-files screen=/master/service-types?tab=Files}
+
+**Files** (« Dossiers ») liste les 25 dossiers d'opérations les plus récents de ce service : référence,
+client, statut, avancement des jalons, étape en cours, montant facturé et date d'ouverture. **See all in
+Operations →** (« Tout voir dans Opérations → ») ouvre [Operations · Files](/operations/files) filtré sur
+ce service. Une personne qui ne voit pas les chiffres financiers ne voit aucun montant facturé.
+
+**Commercial** rassemble l'argent autour du service, dans votre devise de base : ce qui a été proposé en
+devis, le taux de réussite, le coût prévu et le coût réel, ce qui a été facturé et la marge réalisée. En
+dessous, **Sell** (« Vente »), **Bill** (« Facturation ») et **Spend** (« Dépenses ») listent les devis,
+factures proforma, simulations de marge, frais supplémentaires et écarts de prix de ses dossiers, chacun
+ouvrant son propre écran.
+
+![Les chiffres commerciaux d'un service](shot:mds-st-commercial)
+
+**Automation** (« Automatisation ») indique ce qui se fait tout seul pour ce service : la chaîne que reçoit
+un nouveau dossier, ce que Praxis AI peut faire avec les types de service, et qui peut les modifier.
+
+**Assumptions** (« Hypothèses ») contient les hypothèses de planification montrées à un client à côté des
+dates prévisionnelles, en français et en anglais. **Website** (« Site web »), quand votre entreprise
+dispose du site web, contient la page publique du service.
+
+## Dictionnaire financier {#mds-dictionary screen=/master/financial-dictionary}
+
+Le dictionnaire financier liste chaque montant que vous facturez et chaque coût que vous supportez, avec la
+page de la ligne sélectionnée à côté de la liste. Chaque ligne de devis, de fiche de coût, de bon de
+commande, de demande de fonds et de facture en provient.
+
+![Le dictionnaire financier et la page d'une ligne](shot:mds-dictionary)
+
+| Élément | Ce qu'il montre |
+|---|---|
+| Le champ de recherche | Trouve une ligne par son code ou par son nom dans l'une ou l'autre langue. Il cherche parmi toutes les lignes, pas seulement celles qui sont affichées |
+| **All** (« Tous »), **Revenue** (« Chiffre d'affaires »), **Expense** (« Dépense »), **Disbursement** (« Débours »), **Asset** (« Immobilisation ») | N'affiche qu'un seul sens |
+| **Show Inactive** (« Afficher les inactives ») | Liste aussi les lignes désactivées, marquées **Inactive** (« Inactif ») |
+| La liste | Toutes les lignes, par code, avec leur sens. Au-delà d'une page de lignes, la pagination se trouve en bas |
+| **New Item** (« Nouvelle ligne ») | Ouvre le formulaire pour ajouter une ligne ([Ajouter une ligne au dictionnaire](#mds-dict-new)) |
+| La roue dentée | Ouvre **Dictionary Settings** (« Paramètres du dictionnaire ») ([Paramètres du dictionnaire](#mds-dict-settings)) |
+| Le ⋮ à côté de la roue dentée | Contient **Import** (« Importation ») ([Importer des lignes du dictionnaire](#mds-dict-import)) |
+
+Le code d'une ligne indique son sens : `#R` pour un produit, `#E` pour une dépense, `#D` pour un débours
+(payé pour le client et refacturé à l'identique) et `#A` pour un actif, par exemple un dépôt qui vous est
+rendu.
+
+La page de la ligne montre ses noms, ses pastilles (sens, **Active** (« Actif ») ou **Inactive**), combien
+de fiches de coût, demandes de fonds, factures, bons de commande et tarifs l'utilisent (appuyez sur l'un
+d'eux pour les ouvrir, si votre rôle le permet), et ses onglets :
+
+| Onglet | Ce qu'il montre |
+|---|---|
+| **Overview** (« Vue d'ensemble ») | Son identité et ses réglages commerciaux : tarif standard, rubrique client, unité, si elle est facturable, type de prestataire |
+| **Spend** (« Dépenses ») | Ce qui a été dépensé sur cette ligne au cours d'une période ([L'onglet Spend](#mds-dict-spend)) |
+| **Cost & Evolution** (« Coût et évolution ») | Ses tarifs dans le temps, par transporteur |
+| **OHADA Posting** (« Comptabilisation OHADA ») | Ses règles de comptabilisation ([Les règles de comptabilisation](#mds-dict-posting)) |
+| **Service Tiers** (« Services ») | Les services avec lesquels elle est vendue, et si elle est essentielle ou un supplément pour chacun |
+| **Compliance** (« Conformité ») | Le justificatif qu'exige un paiement sur cette ligne |
+
+Sur un téléphone, la liste occupe tout l'écran : appuyez sur une ligne pour ouvrir sa page, puis sur retour
+pour revenir à la liste.
+
+### Ajouter une ligne au dictionnaire {#mds-dict-new needs="MOD-05 create"}
+
+1. Appuyez sur **New Item** (« Nouvelle ligne »). Le formulaire a trois étapes : **Basics**, **Details**
+   (« Détails ») et **Review** (« Évaluation »).
+   ![Le formulaire de nouvelle ligne](shot:mds-dict-new)
+2. Choisissez sa **Direction** : **Revenue** (« Chiffre d'affaires »), **Expense** (« Dépense »),
+   **Disbursement** (« Débours ») ou **Asset** (« Immobilisation »). Le code en découle.
+3. Remplissez les informations de base :
+
+   | Champ | Ce qu'il faut saisir | Obligatoire |
+   |---|---|---|
+   | **Name (FR)** (« Nom (FR) ») | Le nom en français, tel qu'une facture l'imprime | Oui |
+   | **Name (EN)** (« Nom (EN) ») | Le nom en anglais | Non |
+   | **Category** (« Catégorie ») | Service, débours, frais généraux, actif ou autre | Oui |
+   | **Sub-Category** (« Sous-catégorie ») | Un regroupement plus fin, tiré de votre liste dans les paramètres du dictionnaire | Non |
+   | **Client Heading** (« Rubrique client ») | La rubrique sous laquelle elle est imprimée sur une facture | Non |
+   | **Applicability** (« Applicabilité ») | **Service-Scoped** (« Lié à des services ») (proposée avec ses services), **Any Operation** (« Toute opération »), ou **Overhead / Admin** (« Frais généraux / administration ») (jamais sur un dossier) | Oui |
+
+4. Définissez ses règles de comptabilisation sous **OHADA Posting** (« Comptabilisation OHADA »)
+   ([Les règles de comptabilisation](#mds-dict-posting)).
+5. Appuyez sur **Next** (« Suivant ») et remplissez les détails : son unité, si elle est **Billable**
+   (« Facturable »), si **Justification Required** (« Justification exigée »), son **Receipt Requirement**
+   (« Exigence de reçu »), et son **Standard Rate** (« Tarif standard ») si votre rôle peut définir des
+   tarifs.
+6. Appuyez sur **Next**, vérifiez la **Review** et appuyez sur **Create Item** (« Créer la ligne »).
+
+Une ligne que vous ne refacturez pas à un client (frais bancaires, fournitures de bureau, transport de votre
+propre personnel) n'est pas **Billable**. Une ligne facturable a besoin d'une règle Sale, sinon aucune
+facture ne peut la porter.
+
+### Modifier ou désactiver une ligne {#mds-dict-edit needs="MOD-05 edit"}
+
+1. Sélectionnez la ligne et appuyez sur **Edit** (« Modifier »).
+2. Modifiez ce qu'il faut et appuyez sur **Save Changes** (« Enregistrer les modifications »).
+3. {needs="MOD-05 delete"} Pour cesser d'utiliser une ligne, appuyez sur **Deactivate** (« Désactiver »),
+   lisez ce qui l'utilise encore et appuyez sur **Deactivate Line** (« Désactiver la ligne »).
+
+Changer la **Direction** d'une ligne lui donne un nouveau code, et demande d'abord confirmation : son ancien
+numéro est libéré. Une ligne désactivée n'est plus proposée sur les nouveaux documents ; les documents qui la
+portent déjà la conservent.
+
+#### Messages que vous pouvez voir
+
+| Message | Ce qu'il signifie | Que faire |
+|---|---|---|
+| A billable line needs a Sale rule, or no invoice can carry it. Add a Sale rule, or untick Billable. | La ligne est facturable et n'a pas de règle Sale | Appuyez sur **+ Rule** (« + Règle ») et ajoutez une règle Sale, ou décochez **Billable** (« Facturable ») |
+| Every posting rule needs a debit and a credit account. | Il manque un compte à une règle | Choisissez les deux comptes |
+| Add at least one posting rule. | La ligne n'a aucune règle | Appuyez sur **+ Rule** |
+| Account <code> cannot be posted to: it is a heading or is not in your chart of accounts. Pick an account under it. | Le compte est un compte de regroupement | Choisissez un compte en dessous |
+| That client heading is no longer in use. Pick another heading, or leave it empty. | La rubrique a été retirée dans les paramètres du dictionnaire | Choisissez une autre rubrique |
+| That provider kind is not in your list. Add it in Dictionary Settings first. | Ce type de prestataire ne fait pas partie des vôtres | Ajoutez-le dans **Dictionary Settings** (« Paramètres du dictionnaire ») › **Provider Kinds** (« Types de prestataire ») |
+| The line could not be given a code just now. Please save again. | Deux lignes ont été enregistrées au même moment | Appuyez de nouveau sur **Save Changes** |
+
+### Les règles de comptabilisation {#mds-dict-posting needs="MOD-05 edit"}
+
+Une règle de comptabilisation indique sur quels comptes une ligne est comptabilisée dans un contexte :
+**Sale** (« Vente ») (sur une facture au client), **Purchase** (« Achat ») (sur la facture d'un
+fournisseur) ou **Disbursement** (« Débours ») (payé pour le client et refacturé à l'identique). Une ligne
+a au plus une règle par contexte.
+
+![Les règles de comptabilisation d'une ligne](shot:mds-dict-posting)
+
+1. Dans le formulaire de la ligne, appuyez sur **+ Rule** (« + Règle »). Le prochain contexte libre est
+   choisi pour vous.
+2. Choisissez les comptes **Debit** (« Débit ») et **Credit** (« Crédit »). La liste montre la classe sur
+   laquelle un contexte comptabilise habituellement ; appuyez sur **browse all** pour tout autre compte.
+3. Choisissez son **Tax Code** (« Code de taxe ») quand la ligne porte de la TVA.
+4. Appuyez sur **Save Changes** (« Enregistrer les modifications »).
+
+Le formulaire propose des règles pour une nouvelle ligne à partir de son sens et de sa catégorie, et pour
+une ligne facturable il propose aussi la règle Sale. Vérifiez-les avant d'enregistrer. Une personne qui
+tient le dictionnaire sans le plan comptable choisit quand même ses comptes dans la liste ; **Create
+Account** n'est proposé qu'à la personne qui peut en ajouter un.
+
+> **Tip:** Une facture qui refuse une ligne la nomme : *Line #E002 Bank Charges has no Sale rule, so it
+> cannot be posted on this document.* Ouvrez cette ligne ici et ajoutez la règle.
+
+### L'onglet Spend {#mds-dict-spend}
+
+Spend montre ce qui a été dépensé sur une ligne au cours d'une période, dans votre devise de base : ce qui
+est **Estimated** (« Estimé ») sur les fiches de coût, ce qui est **Committed** (« Engagé ») sur les bons
+de commande et les demandes de fonds pas encore comptabilisés, et ce qui est **Actual** (« Réel ») dans le
+grand livre.
+
+1. Choisissez la période : **This month** (« Ce mois-ci »), **Quarter** (« Trimestre »), **12 months** ou
+   **Custom** (« Personnalisé »).
+2. Pour la restreindre à un dossier, cherchez-le dans **Operations file** (« Dossier d'opérations »).
+3. Appuyez sur un chiffre pour lister ses documents sous **Underlying Documents** (« Documents
+   sous-jacents »).
+
+Vous ne voyez que les documents des écrans que vous pouvez ouvrir : les fiches de coût avec Costing, les
+bons de commande avec Procurement, les demandes de fonds avec Cash Requests, les chiffres du grand livre
+avec la visibilité financière. Quand quelque chose est laissé de côté, l'onglet le signale. Un document dans
+une devise sans taux de change à sa date est exclu des totaux et compté à part.
+
+### Importer des lignes du dictionnaire {#mds-dict-import needs="MOD-05 create"}
+
+1. Appuyez sur le ⋮ à côté de la roue dentée, puis sur **Import** (« Importation »).
+2. Appuyez sur **1 · Download Template** (« 1 · Télécharger le modèle ») et remplissez-le, une ligne par
+   rangée.
+3. Appuyez sur **2 · Upload Filled Sheet** (« 2 · Importer la feuille remplie ») et choisissez le fichier.
+4. Vérifiez l'aperçu : chaque rangée est valide ou refusée, avec la raison. Un nom déjà présent dans le
+   dictionnaire est signalé, pour que la même feuille ne soit pas importée deux fois.
+5. Appuyez sur **3 · Commit** (« 3 · Valider »), qui compte les rangées valides. **Export Rejected Rows (.xlsx)** (« Exporter les lignes refusées (.xlsx) ») télécharge les rangées refusées pour que vous les corrigiez.
+
+Seules les 2 000 premières rangées d'une feuille sont lues. La rangée d'exemple du modèle est ignorée. Un
+prix figurant dans la feuille n'est importé que si votre rôle peut définir des tarifs ; sinon les lignes
+sont importées sans lui, et l'aperçu le signale.
+
+### Paramètres du dictionnaire {#mds-dict-settings needs="MOD-05 edit"}
+
+La roue dentée ouvre **Dictionary Settings** (« Paramètres du dictionnaire »), les listes dans lesquelles
+choisissent les formulaires du dictionnaire : **Sub-Categories** (« Sous-catégories »), **Units**
+(« Unités »), **Proof Sources** (« Sources de justificatif »), **Provider Kinds** (« Types de
+prestataire »), **Container Types** (« Types de conteneur »), **Load Modes** (« Modes de chargement »),
+**Document Types** (« Types de documents ») et **Client Headings** (« Rubriques client »). Ajoutez une
+valeur avec **+ Add new** (« + Ajouter ») ; une valeur livrée avec le produit peut être désactivée, mais son
+code ne peut pas être modifié.
+
+**Lines to Pair** (« Lignes à apparier ») relie les deux lignes d'un même service (celle facturée au client
+et votre propre coût), et **Posting Review** (« Revue des imputations ») liste les lignes dont les règles
+méritent un examen.
+
+## Taux de frais {#mds-rates screen=/master/expense-rates}
+
+Expense Rates contient ce que vous coûte chaque ligne du dictionnaire, par transporteur et par type de
+conteneur. Une fiche de coût le lit : pour une ligne, un transporteur et un type de conteneur, elle prend
+le tarif le plus récent en vigueur à la date de la fiche, et à défaut le tarif standard de la ligne.
+
+![La grille de tarifs d'une ligne](shot:mds-rates)
+
+| Élément | Ce qu'il montre |
+|---|---|
+| Le champ de recherche et les sens | Trouvent une ligne, comme dans le dictionnaire. La pagination de la liste se trouve en bas |
+| **Rate History** (« Historique des tarifs ») | Ouvre la ligne sur l'onglet **Cost & Evolution** (« Coût et évolution ») du dictionnaire |
+| **Standard Rate** (« Tarif standard ») | Le tarif appliqué quand aucun tarif de transporteur ne s'applique |
+| **Sea Carriers** (« Transporteurs maritimes »), **Air Carriers** (« Transporteurs aériens »), **Land** (« Route »), **Authorities** (« Autorités »), **Other** (« Autre ») | Une grille par type de transporteur : une rangée par transporteur, une colonne par type de conteneur pour une ligne qui varie selon le type de conteneur |
+| Une cellule | Le tarif en vigueur, ou **Set** (« Définir ») quand il n'y en a pas. Un tarif prévu pour plus tard s'affiche en dessous, par exemple *From 01 Jan 2027: 1,720,000* |
+| **Apply One Rate to All** (« Appliquer un tarif à tous ») | Définit un même tarif pour plusieurs transporteurs à la fois ([Appliquer un tarif à plusieurs transporteurs](#mds-rate-apply)) |
+| La roue dentée, **Carriers & Authorities** (« Transporteurs et autorités ») | Les transporteurs et les autorités que listent les grilles ([Les transporteurs et les autorités](#mds-carriers)) |
+| Le ⋮ | Contient **Import** (« Importation ») ([Importer des taux de frais](#mds-rate-import)) |
+
+Une ligne marquée **Varies by Container Type** (« Varie selon le type de conteneur ») a une colonne par type
+de conteneur, après **Any Type** (« Tout type »). Seuls les transporteurs actifs sont listés.
+
+### Définir un tarif {#mds-rate-set needs="MOD-10 edit"}
+
+Un tarif n'est jamais modifié une fois entré en vigueur : un nouveau tarif le clôt la veille, si bien que
+l'historique reste complet.
+
+1. Sélectionnez la ligne et ouvrez l'onglet du type de transporteur.
+2. Appuyez sur la cellule du transporteur et du type de conteneur. La boîte de dialogue affiche le
+   **Current Rate** (« Taux actuel »), et le **Next Rate** (« Prochain tarif ») s'il y en a un prévu pour
+   plus tard.
+   ![Définir un tarif](shot:mds-rate-set)
+3. Saisissez le **Rate** (« Taux »). Choisissez une autre devise avec **Other Currency** (« Autre
+   devise ») s'il ne s'agit pas de votre devise de base.
+4. Cochez **Price includes VAT** (« Prix TTC (TVA incluse) ») si le montant dont vous disposez inclut la
+   TVA : le tarif conservé est le montant hors TVA. Un débours n'a pas cette case, car un débours ne porte
+   aucune TVA de votre part.
+5. Choisissez **Effective From** (« En vigueur à partir du »), le jour où le tarif commence. En dessous, la
+   boîte de dialogue indique ce qu'il advient du tarif actuel.
+6. Ajoutez une **Note** si c'est utile, et appuyez sur **Save Rate** (« Enregistrer le tarif »).
+
+Enregistrer un tarif avec le même jour de début que le tarif actuel le remplace : cela corrige un tarif
+saisi le jour même. Un tarif prévu pour un jour ultérieur clôt le tarif actuel la veille.
+
+Pour annuler un tarif prévu pour plus tard, ouvrez sa cellule et appuyez sur **Withdraw Rate** (« Retirer
+le tarif »), puis confirmez. Le tarif actuel reste en vigueur après ce jour. Un tarif entré en vigueur ne
+peut pas être retiré : définissez-en un nouveau.
+
+#### Messages que vous pouvez voir
+
+| Message | Ce qu'il signifie | Que faire |
+|---|---|---|
+| A rate from <date> is already set here. Withdraw it first, or start this rate after that day. | Un tarif prévu pour plus tard bloque le vôtre | Retirez-le, ou faites commencer le vôtre après ce jour |
+| This rate has been in force since <date> and cannot be changed. Set a new rate from a later day. | Vous avez choisi le jour de début d'un tarif déjà en vigueur | Choisissez une date **Effective From** ultérieure |
+| This rate has been in force since <date>, so it cannot be withdrawn. Set a new rate instead. | Seul un tarif prévu pour plus tard peut être retiré | Définissez un nouveau tarif à partir du jour où il doit changer |
+| A débours is always entered HT: it carries no VAT of ours, so “Price includes VAT” does not apply to it. | La ligne est un débours | Décochez **Price includes VAT** |
+| No VAT rate is set up for this line, so a VAT-inclusive price cannot be converted. Enter the HT figure instead. | La ligne n'a pas de code de taxe | Saisissez le montant hors TVA, ou donnez un code de taxe à la ligne |
+| Set the company's base currency first, or name a currency for this rate. | Votre entreprise n'a pas encore de devise de base | Choisissez une devise avec **Other Currency** |
+| The rate cannot be negative. | Le tarif est inférieur à zéro | Saisissez zéro ou plus |
+
+### Appliquer un tarif à plusieurs transporteurs {#mds-rate-apply needs="MOD-10 edit"}
+
+1. Ouvrez l'onglet du type de transporteur et appuyez sur **Apply One Rate to All** (« Appliquer un tarif à
+   tous »).
+2. Choisissez le **Container Type** (« Type de conteneur »), saisissez le **Rate** (« Taux »), sa
+   **Currency** (« Devise ») et **Effective From** (« En vigueur à partir du »).
+3. Tous les transporteurs sont cochés : décochez ceux qui facturent autrement.
+4. Appuyez sur **Apply to** (« Appliquer à »), qui compte les transporteurs cochés.
+
+Le tarif actuel de chaque transporteur coché est clos la veille.
+
+| Message | Ce qu'il signifie | Que faire |
+|---|---|---|
+| Tick at least one carrier. | Aucun transporteur n'est coché | Cochez-en un ou plusieurs |
+
+### Les transporteurs et les autorités {#mds-carriers needs="MOD-10 view"}
+
+La roue dentée en haut d'Expense Rates ouvre **Carriers & Authorities** (« Transporteurs et autorités »),
+ceux pour qui un tarif peut être défini, par type : **Sea Carriers** (« Transporteurs maritimes »), **Air
+Carriers** (« Transporteurs aériens »), **Hauliers** (« Transporteurs routiers »), **Rail**
+(« Ferroviaire »), **Barge**, **Couriers** (« Messageries »), **Port Authorities** (« Autorités
+portuaires »), **Customs Authorities** (« Autorités douanières ») et **Other** (« Autre »).
+
+1. {needs="MOD-10 create"} Pour en ajouter un, ouvrez son type et appuyez sur **Add New** (« Ajouter »),
+   saisissez son code et son nom, et enregistrez.
+2. {needs="MOD-10 edit"} Pour cesser d'en utiliser un, appuyez sur **Deactivate** (« Désactiver ») sur sa
+   rangée et confirmez.
+
+> **Important:** Les nouvelles fiches de coût cessent d'utiliser les tarifs d'un transporteur désactivé.
+> Les fiches de coût déjà établies conservent leurs montants.
+
+| Message | Ce qu'il signifie | Que faire |
+|---|---|---|
+| The code <code> is already used by another carrier or authority of this kind. | Deux transporteurs d'un même type ne peuvent pas partager un code | Choisissez un autre code |
+| A seeded provider's code cannot be changed. Deactivate it and add a new one instead. | Le transporteur est livré avec le produit | Désactivez-le et ajoutez le vôtre |
+
+### Importer des taux de frais {#mds-rate-import needs="MOD-10 create"}
+
+1. Appuyez sur le ⋮, puis sur **Import** (« Importation »).
+2. Appuyez sur **Download Template** (« Télécharger le modèle ») et remplissez-le : un tarif par rangée,
+   avec le code de la ligne, le transporteur, le type de conteneur, le tarif, sa devise et sa date
+   **Effective from** au format `dd/mm/yyyy`.
+3. Appuyez sur **Upload Filled Sheet** (« Charger le fichier rempli ») et choisissez le fichier.
+4. Vérifiez l'aperçu : rangées **All** (« Tous »), **Valid** (« Valide ») ou **Rejected** (« Rejeté »),
+   chaque rangée refusée avec sa raison.
+5. Appuyez sur le bouton qui se termine par **Valid Rows** (« lignes valides »), qui les compte.
+
+Les rangées sont chargées de la plus ancienne à la plus récente, selon la même règle que la grille : chaque
+tarif clôt le précédent la veille de son début. Une rangée sans devise prend votre devise de base.
+
+#### Voir aussi
+
+- [Données de base · Clients, fournisseurs et entités juridiques](/master/clients)
+- [Operations · Milestones](/operations/milestones)
+
+```legend mds-service-types
+1: Ajoute un service
+2: Liste aussi les services archivés
+3: Modifie ses noms et ses réglages
+4: Ce dont le service a encore besoin
+```
+
+```legend mds-st-milestones
+1: Publie une nouvelle version de la chaîne
+2: La même chaîne dans Operations
+```
+
+```legend mds-st-chain
+1: Les responsables possibles d'une étape
+2: Retire une étape de la chaîne
+```
+
+```legend mds-st-dictionary
+1: Ouvre la ligne dans le dictionnaire
+2: Cesse de la proposer avec ce service
+```
+
+```legend mds-st-commercial
+1: Ses devis et ses factures proforma
+2: Ses simulations de marge, ses frais supplémentaires et ses écarts
+```
+
+```legend mds-dictionary
+1: Ajoute une ligne
+2: Liste aussi les lignes désactivées
+3: Modifie la ligne
+4: Cesse de la proposer sur les nouveaux documents
+```
+
+```legend mds-dict-new
+1: Le sens, dont découle le code
+2: Ajoute une règle de comptabilisation
+3: Les détails, puis la vérification
+```
+
+```legend mds-dict-posting
+1: Les règles de comptabilisation de la ligne
+```
+
+```legend mds-rates
+1: Ses tarifs dans le temps
+2: Un même tarif pour plusieurs transporteurs
+3: Le tarif en vigueur, et un tarif prévu pour plus tard
+4: Les transporteurs et les autorités pour qui un tarif peut être défini
+```
+
+```legend mds-rate-set
+1: Le nouveau tarif
+2: Le jour où il commence
+3: L'enregistre
+```

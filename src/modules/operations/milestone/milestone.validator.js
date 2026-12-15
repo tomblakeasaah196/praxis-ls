@@ -14,6 +14,8 @@ const { AppError } = require("../../../utils/errors");
  */
 const OWNER_CODE = z.string().regex(/^[A-Z][A-Z0-9_]{1,31}$/, "an owner code is uppercase letters, digits and underscores");
 const CADENCE = z.enum(["DAILY", "WEEKLY", "MONTHLY", "QUARTERLY", "ANNUAL"]);
+/** The chain segments (milestone.schedule): a normal chain is MAIN; open-ended services add INBOUND, STEADY and OUTBOUND. */
+const CHAIN_SEGMENTS = ["MAIN", "INBOUND", "STEADY", "OUTBOUND"];
 
 const stage = z.object({
   stage_seq: z.number().optional(),
@@ -36,7 +38,9 @@ const stage = z.object({
   is_clearance_start: z.boolean().optional(),
   is_clearance_end: z.boolean().optional(),
   is_optional: z.boolean().optional(),
-  chain_segment: z.string().max(32).optional(),
+  // One of the four the scheduler knows (ST-10). Free text let a typo ("MIAN")
+  // open a fifth segment that then had to total 100 on its own.
+  chain_segment: z.enum(CHAIN_SEGMENTS, { message: "The segment must be MAIN, INBOUND, STEADY or OUTBOUND" }).optional(),
   cadence: CADENCE.optional(),
   required_evidence_doc_type: z.string().max(64).optional(),
   auto_advance_on_event: z.string().max(120).optional(),
@@ -52,6 +56,11 @@ const publishTemplate = z.object({
   service_type_id: z.string().guid(),
   stages: z.array(stage).min(3, "a template needs at least 3 stages").max(15, "a template cannot exceed 15 stages"),
 });
+
+/** D6 (ST-05): one service type's open files without a chain. */
+const applyToOpenFiles = z.object({
+  service_type_id: z.string().guid(),
+}).strict();
 
 const instantiate = z.object({
   dossier_id: z.string().guid(),
@@ -141,11 +150,12 @@ const publicDetails = z.object({
 // AI-facing: the stage instance is in the URL for HTTP, in the payload for the copilot.
 const aiAdvance = advance.extend({ milestone_instance_id: z.string().guid() });
 const aiCommittedDate = committedDate.extend({ dossier_id: z.string().guid() });
-const schemas = { publishTemplate, instantiate, advance, aiAdvance, reopen, addStage, renameStage, recalculate, committedDate, aiCommittedDate, saveAssumptions, publicDetails };
+const schemas = { publishTemplate, instantiate, applyToOpenFiles, advance, aiAdvance, reopen, addStage, renameStage, recalculate, committedDate, aiCommittedDate, saveAssumptions, publicDetails };
 const mw = (k) => (req, _res, next) => { const p = schemas[k].safeParse(req.body); if (!p.success) return next(new AppError("VALIDATION_ERROR", "Invalid body", 422, p.error.flatten().fieldErrors)); req.body = p.data; return next(); };
 module.exports = {
   publishTemplate: mw("publishTemplate"),
   instantiate: mw("instantiate"),
+  applyToOpenFiles: mw("applyToOpenFiles"),
   advance: mw("advance"),
   reopen: mw("reopen"),
   addStage: mw("addStage"),
@@ -154,5 +164,5 @@ module.exports = {
   committedDate: mw("committedDate"),
   saveAssumptions: mw("saveAssumptions"),
   publicDetails: mw("publicDetails"),
-  schemas,
+  schemas, CHAIN_SEGMENTS,
 };

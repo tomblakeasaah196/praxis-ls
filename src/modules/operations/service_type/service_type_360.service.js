@@ -57,6 +57,7 @@ const EMPTY_STATS = {
   active_template_version: null,
   dictionary_items: 0,
   margin_simulations: 0,
+  files_without_chain: 0,
 };
 
 /**
@@ -68,6 +69,19 @@ const EMPTY_STATS = {
 function maskMoney(rollup, canSee) {
   if (canSee) return { ...rollup, masked: false };
   return { planned: [], billed: [], actual_total: 0, masked: true };
+}
+
+/**
+ * The per-file billed figure, masked by the same rule as the rollup (ST-06).
+ *
+ * The rollup was masked and the rows beside it were not, so the Files tab (and
+ * the AI read, which never sees finance) showed every file's Billed TTC to a
+ * reader the header told "restricted". Nulled rather than dropped so the row
+ * keeps one shape for every caller.
+ */
+function maskDossierRows(rows, canSee) {
+  if (canSee) return rows;
+  return (rows || []).map((r) => ({ ...r, billed_ttc: null, billed_currency: null, billed_mixed: null }));
 }
 
 /**
@@ -102,7 +116,7 @@ async function dossier(c, serviceTypeId, { canSeeFinancials: canSee = false } = 
     ? await detailRepo.fieldsOf(c, activeFieldSet.service_type_field_set_id)
     : [];
   const dictionary = await repo.dictionaryItemsFor(c, row.key);
-  const dossiers = await repo.dossiersFor(c, serviceTypeId, { limit: 25 });
+  const dossiers = maskDossierRows(await repo.dossiersFor(c, serviceTypeId, { limit: 25 }), canSee);
   const money = maskMoney(await repo.moneyRollup(c, serviceTypeId), canSee);
 
   const activeTemplate = templates.find((t) => t.is_active === true) || null;
@@ -148,4 +162,4 @@ async function dossier(c, serviceTypeId, { canSeeFinancials: canSee = false } = 
   };
 }
 
-module.exports = { dossier, canSeeFinancials };
+module.exports = { dossier, canSeeFinancials, maskDossierRows };

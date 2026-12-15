@@ -102,6 +102,10 @@ beforeEach(() => {
   vi.spyOn(apiClient, "tenantPaged").mockImplementation((async (
     path: string,
   ) => {
+    // The rail is paged too since X-01: it lists the one line under test.
+    if (path.startsWith("/financial-dictionary?")) {
+      return { data: [ITEM], total: 1, limit: 50, offset: 0, hasMore: false, meta: null };
+    }
     pagedPaths.push(path);
     if (refuse) {
       throw new apiClient.ApiError(

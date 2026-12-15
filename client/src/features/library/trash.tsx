@@ -33,6 +33,19 @@ import { useToast } from "@/components/ui/toast";
 
 const PAGE_SIZE = 25;
 
+/** How long a file stays in the Trash (document_vault.trash.js TRASH_DAYS). */
+const TRASH_DAYS = 30;
+
+/**
+ * Whole days before the nightly purge, counted from the Removed date beside it
+ * on the reader's own clock, so the two columns cannot disagree; the server's
+ * count is the fallback for a row with no date.
+ */
+export function daysLeft(r: Pick<LibraryRow, "trashed_at" | "trash_days_left">, now = Date.now()): number {
+  if (!r.trashed_at) return r.trash_days_left ?? 0;
+  return Math.max(0, TRASH_DAYS - Math.floor((now - new Date(r.trashed_at).getTime()) / 86400000));
+}
+
 export function TrashPage() {
   const [q, setQ] = React.useState("");
   const search = useDebounced(q, 300);
@@ -44,6 +57,8 @@ export function TrashPage() {
   const canSupplier = useCan("MOD-04")("delete");
   // A corporate entity's documents come here too (audit E-01).
   const canEntity = useCan("MOD-01")("delete");
+  // A staff paper comes here too, removed on its employee or in the Library (audit D6).
+  const canStaff = useCan("MOD-12")("delete");
   const canPurge = useCan("MOD-64")("delete");
 
   React.useEffect(() => setPage(0), [search]);
@@ -63,6 +78,8 @@ export function TrashPage() {
         ? canSupplier || canPurge
         : row.trash_kind === "entity"
           ? canEntity || canPurge
+          : row.trash_kind === "employee"
+          ? canStaff || canPurge
           : row.trash_kind === "library"
           ? canPurge
           : false;
@@ -113,7 +130,7 @@ export function TrashPage() {
       key: "days",
       label: tr("Days Left"),
       render: (r) => {
-        const left = r.trash_days_left ?? 0;
+        const left = daysLeft(r);
         return (
           <Pill tone={left <= 3 ? "bad" : left <= 7 ? "warn" : "mute"}>
             {left === 0 ? tr("Today") : tv("{{n}} days", { n: left })}
@@ -147,7 +164,7 @@ export function TrashPage() {
         eyebrow={<HubCrumb area="Library" to="/library" />}
         title={tr("Trash")}
         description={tr(
-          "Documents removed from a client or a supplier stay here for 30 days. Restore puts one back on its record; after 30 days it is deleted for good.",
+          "A removed document stays here for 30 days. Restore puts it back where it was; after 30 days it is deleted for good.",
         )}
       />
       <HubTabs />
