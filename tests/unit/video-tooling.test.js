@@ -339,6 +339,16 @@ describe("the Help Center pictures' ground", () => {
     const prepare = src.slice(src.indexOf("if (opts.prepare) {"));
     expect(prepare.slice(0, prepare.indexOf("\n  }\n"))).toMatch(/ground\.ensureMasterDataParties\(/);
   });
+
+  // The money pictures read treasury accounts in their categories, on ledger accounts entries can post to,
+  // with signatories, papers and a statement. The sandbox seed of a copy made before audit G-01 has none of
+  // it: every chip reads (0), Readiness asks for a category nobody can set, and the statement is empty.
+  it("grounds the Master Data money screens before any picture is taken", () => {
+    const src = fs.readFileSync(path.join(__dirname, "../../scripts/guide/shoot.js"), "utf8");
+    const prepare = src.slice(src.indexOf("if (opts.prepare) {"));
+    expect(prepare.slice(0, prepare.indexOf("\n  }\n"))).toMatch(/ground\.ensureMasterDataMoney\(/);
+    expect(typeof require("../../scripts/video/ground").ensureMasterDataMoney).toBe("function");
+  });
 });
 
 describe("the ground switches Praxis AI on", () => {
