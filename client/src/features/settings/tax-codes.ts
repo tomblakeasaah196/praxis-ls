@@ -4,6 +4,7 @@
  * Payroll page's Rates window (PAY-06), which shows the same codes.
  */
 import { num, todayISO } from "@/lib/format";
+import { tr, tv } from "@/lib/i18n";
 
 export const TAX_KINDS = ["VAT", "WHT", "INCOME", "PAYROLL", "OTHER"] as const;
 export type Kind = (typeof TAX_KINDS)[number];
@@ -51,11 +52,12 @@ export function rateLabel(c: Code | null): string {
   if (c.rate_percent != null) parts.push(`${num(c.rate_percent as number)}%`);
   const b = c.brackets as Record<string, unknown> | null;
   if (b && typeof b === "object") {
-    if (Array.isArray(b.annual_brackets)) parts.push("barème");
-    if (b.cap_xaf != null) parts.push(`cap ${num(b.cap_xaf as number)}`);
-    if (b.risk_classes) parts.push("risk classes");
+    // In the reader's language: "barème" printed in the English build and "cap" in the French one.
+    if (Array.isArray(b.annual_brackets)) parts.push(tr("progressive scale"));
+    if (b.cap_xaf != null) parts.push(tv("cap {{amount}}", { amount: num(b.cap_xaf as number) }));
+    if (b.risk_classes) parts.push(tr("risk classes"));
     if (Array.isArray(b.amount_bands))
-      parts.push(b.amount_period === "year" ? "amounts by band, per year" : "amounts by band, per month");
+      parts.push(tr(b.amount_period === "year" ? "amounts by band, per year" : "amounts by band, per month"));
   }
   return parts.join(" · ") || "—";
 }

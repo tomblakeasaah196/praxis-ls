@@ -297,6 +297,19 @@ describe("Treasury 360 actions (D1, D2, TD-01, TD-02, TD-04, A-04)", () => {
     expect(screen.getAllByText(/CEO/).length).toBeGreaterThan(0);
     expect(screen.queryByRole("button", { name: /^approve$/i })).toBeNull();
   });
+
+  // Seen in LIVE while writing the chapter: with Verify already waiting for the
+  // CEO, the header still offered Verify, which only raised the same request again.
+  it("does not offer Verify while a Verify waits for the chain (D2)", async () => {
+    const waiting = (change_type: string) => ({
+      change_request_id: "cr2", change_type, status: "PENDING", summary: "Verify", change: "Verify",
+      requested_by_name: "Serge Ndzana", requested_at: "2026-12-15T09:00:00Z", via_chain: true,
+      decider_role: "CEO", mine: false, chain_decides: true,
+    });
+    openDossier(dossierOf({ pending_changes: [waiting("VERIFY")] }, { is_verified: false }));
+    expect(await screen.findByText("Changes Waiting for Approval")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Verify" })).toBeNull();
+  });
 });
 
 describe("Treasury 360 words (TD-06..TD-10)", () => {

@@ -417,6 +417,10 @@ export function TreasuryDossier({
     onChanged?.();
   }
 
+  // A change already waiting for the Treasury chain is not offered again (LIVE, D2):
+  // the card below names it and who decides it.
+  const waiting = new Set((data.pending_changes || []).map((p) => p.change_type));
+
   return (
     <div className="space-y-4">
       {/* ── Header ─────────────────────────────────────────────────────── */}
@@ -458,7 +462,7 @@ export function TreasuryDossier({
           <Button size="sm" variant="outline" onClick={() => setEditOpen(true)}>
             {tr("Edit")}
           </Button>
-          {!a.is_verified && (
+          {!a.is_verified && !waiting.has("VERIFY") && (
             <>
               <Button
                 size="sm"
@@ -480,14 +484,14 @@ export function TreasuryDossier({
             </>
           )}
           <MoreMenu label={tr("Account Actions")} disabled={busy !== null}>
-            {!a.is_primary && a.is_active && (
+            {!a.is_primary && a.is_active && !waiting.has("SET_PRIMARY") && (
               <DropdownItem onSelect={() => void onSetPrimary()}>{tr("Set as Primary")}</DropdownItem>
             )}
             {a.is_verified && (
               <DropdownItem onSelect={() => void onUnverify()}>{tr("Mark Unverified")}</DropdownItem>
             )}
             {a.is_active ? (
-              <>
+              !waiting.has("DEACTIVATE") && <>
                 <DropdownSeparator />
                 <DropdownItem destructive onSelect={() => void onDeactivate()}>
                   {tr("Deactivate")}

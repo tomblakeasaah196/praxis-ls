@@ -534,6 +534,29 @@ async function ensureMasterDataMoney(log = console.warn) {
   } finally {
     await c.end();
   }
+  // LIVE: the company's bank account, its Verify waiting for the CEO on the Treasury chain (decision D2).
+  // Made through the product's own service, so the ledger account is minted and the request is a real one.
+  const live = await tenantClient(SLUG, "live");
+  try {
+    const treasury = require("../../src/modules/master/treasury_account/treasury_account.service");
+    const raiser = (await live.query("SELECT user_id FROM app_user WHERE lower(email::text) = $1", [emailOf("serge")])).rows[0];
+    const ent = (await live.query("SELECT entity_id FROM corporate_entity WHERE is_active ORDER BY created_at LIMIT 1")).rows[0];
+    const bankCat = (await live.query("SELECT treasury_category_id FROM treasury_category WHERE code = 'BANK'")).rows[0];
+    const had = (await live.query("SELECT 1 FROM treasury_account WHERE label = 'Société Générale Cameroun 521-1'")).rows[0];
+    if (!had && raiser && ent && bankCat) {
+      const actor = { user_id: raiser.user_id };
+      const acc = await treasury.create(live, {
+        entityId: ent.entity_id, categoryId: bankCat.treasury_category_id, actor,
+        label: "Société Générale Cameroun 521-1", currency: "XAF", bank_name: "Société Générale Cameroun",
+        branch: "Douala Joss", account_number: "10003 00200 05023456789 17", swift_bic: "SGCMCMCX",
+        holder_name: "Smart Logistics & Services Ltd", opening_balance: 0, opening_date: "2026-12-01",
+      });
+      await treasury.verify(live, { id: acc.treasury_account_id, actor, env: "live" });
+      log("LIVE data: a bank account whose Verify waits for the CEO");
+    }
+  } finally {
+    await live.end();
+  }
 }
 
 /** The clients the Master Data video adds on camera (Arlette's, and the import's), taken away before a take. */
