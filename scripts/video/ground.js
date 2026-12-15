@@ -200,10 +200,16 @@ async function ensureSandboxData(log = console.warn) {
  * own statement is run without its guard, in both schemas, so the two cannot drift. JBS Praxis chose this over
  * provisioning the filming tenant again (15/12/2026).
  */
-async function newCompanyPartyGrants(log = console.warn) {
+/** Seed 909993's grant statement, without its "nobody has signed in yet" guard (§6.33). */
+function newCompanyGrantStatement() {
   const sql = fs.readFileSync(path.join(__dirname, "..", "..", "migrations", "seeds", "909993_seed_client_supplier_defaults.sql"), "utf8");
   const statement = /UPDATE permission p[\s\S]*?AND p\.module_key = v\.module_key/.exec(sql);
   if (!statement) throw new Error("Seed 909993 no longer has the statement the ground runs: read it again.");
+  return statement[0];
+}
+
+async function newCompanyPartyGrants(log = console.warn) {
+  const statement = [newCompanyGrantStatement()];
   for (const schema of ["live", "sandbox"]) {
     const client = await tenantClient(SLUG, schema);
     try {
@@ -1784,4 +1790,4 @@ async function praxisAnswers(title, { body, status } = {}) {
   return ticket.ticket_id;
 }
 
-module.exports = { SLUG, ORIGIN, PASSWORD, guard, tenantClient, applyBranding, switchOnAssistant, ensureEntity, ensureCast, ensureSandboxData, ensureMasterDataParties, resetMasterDataTakes, MASTER_DATA_TAKE_CLIENTS, ensureWorkspaceData, ensureCommsData, resetCommsTakes, steady, ensureSupportData, praxisAnswers, SUPPORT_TICKETS, ensureMyHrData, resetMyHrTakes, forgetLeaveRequests, MY_HR_LEAVE_REASONS, lateDay, spokenDay, WORKSPACE_DAY, shiftDay, byDay, monthBefore, invite, ready, resetSecurity, setQuickPin, enableAuthenticator, codeFor, freshCode };
+module.exports = { SLUG, ORIGIN, PASSWORD, guard, tenantClient, applyBranding, switchOnAssistant, ensureEntity, ensureCast, ensureSandboxData, ensureMasterDataParties, resetMasterDataTakes, MASTER_DATA_TAKE_CLIENTS, newCompanyGrantStatement, ensureWorkspaceData, ensureCommsData, resetCommsTakes, steady, ensureSupportData, praxisAnswers, SUPPORT_TICKETS, ensureMyHrData, resetMyHrTakes, forgetLeaveRequests, MY_HR_LEAVE_REASONS, lateDay, spokenDay, WORKSPACE_DAY, shiftDay, byDay, monthBefore, invite, ready, resetSecurity, setQuickPin, enableAuthenticator, codeFor, freshCode };

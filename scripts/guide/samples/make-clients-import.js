@@ -63,6 +63,6 @@ const ROWS = [
   });
   const out = path.join(__dirname, "clients-import.xlsx");
   await book.xlsx.writeFile(out);
-  console.log(`wrote ${out}`);
+  process.stdout.write(`wrote ${out}\n`);
   process.exit(0);
 })().catch((e) => { console.error(e); process.exit(1); });
