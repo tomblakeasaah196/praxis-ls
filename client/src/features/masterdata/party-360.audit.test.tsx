@@ -11,6 +11,7 @@
  *   P-11  the scorecard prints only measured sub-scores; the saved terms
  *         (rating, payment methods, withholding, non-resident) are shown.
  *   P-13  a register capped at 25 rows says so.
+ *   P-07  a flag's severity reads as words.
  *   P-12  chrome is Title Case; X-05 it is translated in the French build.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
@@ -123,6 +124,7 @@ const CLIENT_360 = {
 function mount(
   tab: string,
   grants: Record<string, string[]> = { "MOD-03": ["create", "edit", "delete"] },
+  data: Record<string, unknown> = CLIENT_360,
 ) {
   return renderScreen(
     <ShellContext.Provider
@@ -147,7 +149,7 @@ function mount(
     </ShellContext.Provider>,
     {
       routes: {
-        "/clients/c1/360": CLIENT_360,
+        "/clients/c1/360": data,
         "/party-document-types": [
           { document_type_id: "dt1", code: "NIU", name: "Tax ID (NIU)" },
         ],
@@ -489,9 +491,30 @@ describe("P-12 and X-05: Title Case chrome, translated", () => {
     expect(
       screen.getByText("Chiffre d'affaires de l'année"),
     ).toBeInTheDocument();
-    expect(screen.getAllByText("Demandes de devis").length).toBeGreaterThan(
-      0,
-    );
+    expect(screen.getAllByText("Demandes de devis").length).toBeGreaterThan(0);
     expect(screen.queryByText("Credit Available")).toBeNull();
+  });
+});
+
+describe("P-07 a flag reads as words", () => {
+  it("names a severity, never its code", async () => {
+    mount("Overview", undefined, {
+      ...CLIENT_360,
+      compliance: {
+        compliance_state: "SOFT_BLOCK_RECOMMENDATION",
+        can_verify: false,
+        flags: [
+          {
+            flag_id: "f1",
+            rule_key: "kyc_expired",
+            severity: "SOFT_BLOCK_RECOMMENDATION",
+            message: "The trade register extract has expired",
+          },
+        ],
+      },
+    });
+    expect(await screen.findByText("Review Before Use")).toBeInTheDocument();
+    expect(screen.queryByText(/SOFT_BLOCK_RECOMMENDATION/)).toBeNull();
+    expect(screen.queryByText(/kyc_expired/)).toBeNull();
   });
 });
