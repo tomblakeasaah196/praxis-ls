@@ -46,6 +46,7 @@ module.exports = {
   setTeamRole: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.setTeamRole(c, { id: req.params.id, accessScope: req.body.access_scope, isClientAdmin: req.body.is_client_admin, actor: actor(req) })) })),
   revoke: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.revokeAccess(c, { id: req.params.id, actor: actor(req) })) })),
   check: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.checkAccess(c, { email: req.query.email, portal: req.query.portal })) })),
+  portals: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.portalsOn(c)) })),
   client: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.clientView(c, { clientId: clientId(req) })) })),
   clientChain: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.clientChain(c, { clientId: clientId(req), dossierId: req.params.dossierId })) })),
   clientDocuments: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.clientDocuments(c, { clientId: clientId(req) })) })),

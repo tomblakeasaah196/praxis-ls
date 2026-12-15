@@ -78,6 +78,12 @@ const TEMPLATES = [
   "mail.sla_policy.updated",
   "appraisal_review.acknowledged",
   "appraisal_review.disputed",
+  // The approval engine writes `approval.<decision>` for every decision
+  // (Control audit A-07, 15/12/2026).
+  "approval.approved",
+  "approval.validated",
+  "approval.rejected",
+  "approval.skipped",
   // The AI orchestrator writes `ai.action.<action key>` when a person
   // confirms an action the assistant proposed.
   "ai.action.create_invoice",

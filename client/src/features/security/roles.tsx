@@ -140,7 +140,9 @@ function RoleForm({
           checked={isLineManager}
           onCheckedChange={setIsLineManager}
           label={tr("Line Manager")}
-          about="People who hold this role can approve for the people who report to them."
+          about={tr(
+            "People who hold this role are offered as validators of a costing. An approval chain's Line Manager step does not use it: it asks the requester's own manager, from Reports To on their employee record, whatever role that manager holds.",
+          )}
         />
         {error && <ErrorState message={error} />}
         <div className="flex justify-end gap-2 pt-2">
@@ -263,6 +265,14 @@ function RolePage({
               </div>
             )}
           </div>
+          {/* Control audit R-02: a Super Admin can make a role but not set its
+              access (D3), so the page says who can, rather than leaving an
+              empty role with no way forward. */}
+          {!ceo && !can("approve") && (
+            <Callout tone="info" title={tr("Read Only")}>
+              {tr("Only the CEO, or a role allowed to approve on Users & Roles, changes what a role can do. You can give this role to people in Users.")}
+            </Callout>
+          )}
           {loadErr ? (
             <ErrorState message={loadErr} />
           ) : !rows ? (

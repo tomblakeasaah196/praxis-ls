@@ -439,3 +439,14 @@ describe("filming drops the clock reminder window (10/12/2026)", () => {
     expect(r.stdout.trim()).toBe("");
   });
 });
+
+describe("the Control chapter's ground (Control audit G-01)", () => {
+  // Portal Access was empty in both environments and Access Reviews had none: the Control pictures
+  // would have shown empty states. The prepare grounds an auditor and a review.
+  it("grounds Control's portal logins and an access review before any picture is taken", () => {
+    const src = fs.readFileSync(path.join(__dirname, "../../scripts/guide/shoot.js"), "utf8");
+    const prepare = src.slice(src.indexOf("if (opts.prepare) {"));
+    expect(prepare.slice(0, prepare.indexOf("\n  }\n"))).toMatch(/ground\.ensureControlData\(/);
+    expect(typeof require("../../scripts/video/ground").ensureControlData).toBe("function");
+  });
+});

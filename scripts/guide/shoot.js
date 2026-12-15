@@ -533,6 +533,8 @@ async function main() {
     await ground.ensureLibraryData(console.warn);
     // Praxis AI's conversations: real reads of the TEST data, the model's side scripted (scripts/video/ai-ground.js).
     if (work.some((w) => w.item.slug === "praxis-ai")) await require("../video/ai-ground").ensureAiConversations(console.warn);
+    // Control's Portal Access (an auditor) and an open access review (Control audit G-01).
+    await ground.ensureControlData(console.warn);
   }
   await ground.ready([...new Set(work.map((w) => w.spec.as).filter(Boolean))].map((u) => cast.emailOf(u)));
 

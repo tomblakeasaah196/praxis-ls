@@ -87,6 +87,8 @@ const schemas = {
   // AI-facing: user_id in the payload → list_users picker.
   aiUpdate: z.object({ user_id: z.string().guid(), full_name: z.string().optional(), username: z.string().optional().nullable(), email: z.string().trim().email().optional(), employee_id: z.string().guid().optional().nullable(), whatsapp_number: z.string().min(6).max(20).optional().nullable(), role_ids: z.array(z.string().guid()).optional() }),
   aiStatus: z.object({ user_id: z.string().guid(), status: z.enum(["ACTIVE", "SUSPENDED", "LOCKED"]) }),
+  // D6 (Control audit 15/12/2026): Remove and Restore, by id.
+  aiUserId: z.object({ user_id: z.string().guid() }),
 };
 
 // Self-service reset. Full strength policy (length/complexity + HIBP) is enforced

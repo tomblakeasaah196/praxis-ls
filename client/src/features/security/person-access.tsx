@@ -52,6 +52,7 @@ import { type Capability, type Role, type Session, type User, shell } from "./sh
 import { SessionHistory } from "./session-history";
 import { RoleChips } from "./role-chips";
 import { useSessionHistory } from "./use-session-history";
+import { authorityLabel } from "@/lib/rbac";
 
 function Chips<T>({
   items,
@@ -351,14 +352,14 @@ export function PersonPage({
           <Chips
             items={caps.rows || []}
             isOn={(c) => data.is_ceo || signing.has(c.capability_id)}
-            label={(c) => c.name || c.code}
+            label={(c) => tr(authorityLabel(c.code, c.name))}
             disabled={!can("approve") || self || data.is_ceo}
             onToggle={(c) => void toggleAuthority(c)}
           />
           {banded.length > 0 && (
             <p className="hint">
               {tr("Also, for some documents only")}:{" "}
-              {banded.map((c) => `${c.name} (${c.document_type})`).join(", ")}
+              {banded.map((c) => `${tr(authorityLabel(c.code, c.name))} (${c.document_type})`).join(", ")}
             </p>
           )}
         </section>

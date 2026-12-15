@@ -46,10 +46,9 @@ async function assertNoSelfAuthorityGrant(client, userId, capabilityIds) {
   const held = new Set(current.map((c) => String(c.capability_id)));
   const adding = requestedRestricted.filter((r) => !held.has(String(r.capability_id)));
   if (adding.length) {
-    const codes = adding.map((r) => r.code).join(", ");
     throw new AppError(
       "SELF_GRANT_FORBIDDEN",
-      `You cannot grant yourself the ${codes} authority — another administrator must (maker-checker).`,
+      "You cannot give yourself a signing authority. Another administrator must.",
       403,
     );
   }

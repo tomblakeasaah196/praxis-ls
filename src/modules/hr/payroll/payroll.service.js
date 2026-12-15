@@ -531,7 +531,12 @@ function periodEnd(periodCode) {
 }
 
 // A cleared approval chain advances the run SUBMITTED → APPROVED (BUILD_CONVENTIONS §2/§5).
-onApproved.register("payroll_run", (client, { id, actor }) => setStatus(client, { id, status: "APPROVED", actor: actor || {}, viaChain: true }));
+// Atomic (A-02): setStatus joins the approval's transaction through `atomically`.
+onApproved.register(
+  "payroll_run",
+  (client, { id, actor }) => setStatus(client, { id, status: "APPROVED", actor: actor || {}, viaChain: true }),
+  { atomic: true },
+);
 // A rejection sends it back to Computed, so HR corrects it and submits again
 // (APR-02, owner 10/12/2026). The reason stays on the approval task and the
 // run page shows it (`last_rejection` in get()).

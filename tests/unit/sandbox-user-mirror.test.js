@@ -183,6 +183,7 @@ describe("app_user.setStatus mirrors the new status into sandbox", () => {
       getUserSafe: jest.fn(async () => ({ user_id: USER, status: "ACTIVE" })),
       roleCodes: jest.fn(async () => []),
       setStatus: jest.fn(async () => ({ user_id: USER, status: "SUSPENDED" })),
+      killAllSessionsForUser: jest.fn(async () => []), // D2: Suspend ends every session
     }));
     jest.doMock("../../src/shared/cache/identity-cache", () => ({ invalidateUser: jest.fn(async () => undefined) }));
     jest.doMock("../../src/shared/events/emit", () => ({

@@ -84,15 +84,17 @@ export function ControlOverview() {
     <section className={pageShell.wide}>
       <PageHeader
         eyebrow={<HubCrumb area="Control" to="/control" />}
-        title="Overview"
-        description="Approvals waiting for a decision, compliance flags still open, the documents in the Library and what Praxis AI cost this month. Each figure opens the tab it counts."
+        title={tr("Overview")}
+        description={tr(
+          "Approvals waiting for a decision, compliance flags still open, the documents in the Library and what Praxis AI cost this month. Each figure opens the tab it counts.",
+        )}
       />
       <HubTabs />
 
       <KpiRow>
         {showApprovals && (
           <KpiTile
-            label="Approvals Waiting"
+            label={tr("Approvals Waiting")}
             value={shown(approvals.error, approvals.rows?.length)}
             tone={approvals.rows?.length ? "warn" : "accent"}
             onClick={() => navigate("/control/approvals")}
@@ -100,7 +102,7 @@ export function ControlOverview() {
         )}
         {showFlags && (
           <KpiTile
-            label="Open Compliance Flags"
+            label={tr("Open Compliance Flags")}
             value={shown(flags.error, openFlags)}
             tone={openFlags ? "bad" : "accent"}
             onClick={() => navigate("/control/compliance-flags")}
@@ -120,7 +122,7 @@ export function ControlOverview() {
         )}
         {showAi && (
           <KpiTile
-            label="AI Spend This Month"
+            label={tr("AI Spend This Month")}
             value={ai.error ? "-" : budget ? cfa(budget.spent_xaf) : "…"}
             hint={
               budget
@@ -138,7 +140,7 @@ export function ControlOverview() {
       {showDocs && (
         <Panel
           className="min-w-0"
-          title="Recent Documents"
+          title={tr("Recent Documents")}
           action={
             <Button size="sm" variant="outline" onClick={() => navigate("/library/documents")}>
               {tr("Open Library")}

@@ -42,7 +42,9 @@
         "get_user",
         "create_user",
         "update_user",
-        "set_user_status"
+        "set_user_status",
+        "remove_user",
+        "restore_user"
       ],
       "title_fr": "Utilisateurs",
       "synonyms": [

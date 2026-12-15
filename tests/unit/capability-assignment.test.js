@@ -199,7 +199,12 @@ describe("capability.service.setForUser — self-grant maker-checker", () => {
         capabilityIds: ["cap-appr"],
         actor: { user_id: USER },
       }),
-    ).rejects.toMatchObject({ code: "SELF_GRANT_FORBIDDEN", status: 403 });
+    ).rejects.toMatchObject({
+      code: "SELF_GRANT_FORBIDDEN",
+      status: 403,
+      // Control chapter U-08: said in words, with no code and no dash.
+      message: "You cannot give yourself a signing authority. Another administrator must.",
+    });
   });
 
   it("lets a user KEEP a restricted authority a different admin already granted them", async () => {

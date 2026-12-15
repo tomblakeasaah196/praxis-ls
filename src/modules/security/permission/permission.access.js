@@ -41,6 +41,7 @@ const { emitEvent, audit } = require("../../../shared/events/emit");
 const { logger } = require("../../../config/logger");
 const roleKpi = require("../role_kpi/role_kpi.service");
 const events = require("./permission.events");
+const guard = require("./grant-guard");
 
 /** The module keys a target names, checked against the catalogue. */
 async function resolveModules(target) {
@@ -178,6 +179,7 @@ async function setRoleLevel(client, { data, actor }) {
   const out = await inTransaction(client, async () => {
     const role = await loadRole(client, roleId);
     assertOrdinary(role);
+    await guard.assertMayGrant(client, actor, { roleId, rows: guard.rowsForLevel(modules, level) });
     const written = await writeLevel(client, roleId, modules, level);
     await record(client, actor, `role:${roleId}`, {
       role: role.name, level, family: data.family || null, all: Boolean(data.all), modules,
@@ -200,6 +202,7 @@ async function copyRoleAccess(client, { data, actor }) {
     const to = await loadRole(client, toId);
     assertOrdinary(from);
     assertOrdinary(to);
+    await guard.assertMayGrant(client, actor, { roleId: toId, rows: await guard.rowsOfRole(client, fromId) });
     const copied = await copyGrants(client, fromId, toId);
     await record(client, actor, `role:${toId}`, { role: to.name, copied_from: from.name, modules: copied });
     return { role_id: toId, copied_from: fromId, modules: copied };

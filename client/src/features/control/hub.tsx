@@ -18,9 +18,12 @@
  * /vault, /governance and /ai-control tab by tab.
  *
  * Each tab keeps the module that gated it before the merge, so a person who
- * holds only some of them sees only those tabs (TabbedHub asks route-access):
- * an approver opening Control sees Overview and Approvals and nothing an
- * administrator would. AI Control is dropped when AI is off for the tenant.
+ * holds only some of them sees only those tabs (TabbedHub asks route-access).
+ * Approvals is MOD-67 view (CEO, Management, Super Admin on a new company): an
+ * approver who holds `approve` only on their own module (a Finance head on
+ * payroll) does not see it, and decides in My Workspace, Awaiting Me, which
+ * lists the same items (Control audit A-05, 15/12/2026). AI Control is
+ * dropped when AI is off for the tenant.
  */
 import { Navigate, useParams } from "react-router-dom";
 import { TabbedHub } from "@/components/tabbed-hub";

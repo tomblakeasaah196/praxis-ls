@@ -450,6 +450,7 @@ describe("an administrator's reset", () => {
     jest.spyOn(repo, "getTotpSecret").mockResolvedValue({
       user_id: USER, email: "ama@example.com", is_2fa_enabled: true,
     });
+    jest.spyOn(repo, "roleCodes").mockResolvedValue([]); // not a CEO (D1)
     const disabled = jest.spyOn(repo, "setTotpEnabled").mockResolvedValue(undefined);
     const codes = jest.spyOn(repo, "deleteRecoveryCodes").mockResolvedValue(undefined);
     const revoke = jest.spyOn(knownDeviceRepo, "revokeMfaTrust").mockResolvedValue(undefined);
@@ -473,6 +474,7 @@ describe("an administrator's reset", () => {
   });
 
   test("is a no-op on an account that has no authenticator", async () => {
+    jest.spyOn(repo, "roleCodes").mockResolvedValue([]);
     jest.spyOn(repo, "getTotpSecret").mockResolvedValue({ user_id: USER, is_2fa_enabled: false });
     const disabled = jest.spyOn(repo, "setTotpEnabled").mockResolvedValue(undefined);
     const out = await service.resetMfaForUser({}, { id: USER, actor: { user_id: "admin" } });
