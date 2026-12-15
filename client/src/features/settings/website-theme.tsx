@@ -199,7 +199,10 @@ export function WebsiteThemePage() {
   const [busy, setBusy] = React.useState(false);
 
   const load = React.useCallback(() => {
-    Promise.all([api.getTheme(), api.getThemePreview(), api.getSwitches().catch(() => null)])
+    Promise.all([api.getTheme(), api.getThemePreview(), api.getSwitches().catch(() => {
+      /* @silent:parse PRESENTATION: the dark mode switch shows its default. doc/ERROR_HANDLING.md */
+      return null;
+    })])
       .then(([theme, p, sw]) => {
         setForm(theme);
         setPreview(p);

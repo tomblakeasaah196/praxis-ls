@@ -298,13 +298,22 @@ const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
 async function loadPage(def: WebsitePageDef): Promise<Loaded> {
   const pages = await api.listSitePages();
   const row = pages.find((p) => p.key === def.key) || null;
+  // The helpers around the page row: a refusal of one leaves its band on its
+  // defaults (no metrics, switches off, the shipped wording) rather than
+  // blanking the card.
+  const optional = <T,>(p: Promise<T>, fallback: T): Promise<T> =>
+    p.catch(() => {
+      /* @silent:parse PRESENTATION: the band keeps its defaults. doc/ERROR_HANDLING.md */
+      return fallback;
+    });
+  const none = Promise.resolve(null);
   const [tab, meta, sw, careers, copy, branding] = await Promise.all([
-    row ? api.fetchSitePage(row.page_id) : Promise.resolve(null),
-    def.bands.includes("figures") ? api.fetchSiteMeta().catch(() => null) : Promise.resolve(null),
-    def.switches.length ? settings.getSwitches().catch(() => null) : Promise.resolve(null),
-    def.key === "careers" ? settings.getCareers().catch(() => null) : Promise.resolve(null),
-    loadCopy(pages).catch(() => EMPTY_COPY),
-    def.key === "home" ? fetchBranding().catch(() => null) : Promise.resolve(null),
+    row ? api.fetchSitePage(row.page_id) : none,
+    def.bands.includes("figures") ? optional(api.fetchSiteMeta(), null) : none,
+    def.switches.length ? optional<settings.SiteSwitches | null>(settings.getSwitches(), null) : none,
+    def.key === "careers" ? optional<settings.SiteCareers | null>(settings.getCareers(), null) : none,
+    optional(loadCopy(pages), EMPTY_COPY),
+    def.key === "home" ? optional<{ siteHeroUrl?: string | null } | null>(fetchBranding(), null) : none,
   ]);
   return {
     row: tab?.page ?? row,
