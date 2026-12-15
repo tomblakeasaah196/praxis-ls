@@ -146,10 +146,10 @@ describe("Treasury 360 · movement drill-ins", () => {
   it("makes the four movement tiles buttons and leaves Balance and Opening inert", async () => {
     mount();
     for (const n of [
-      /^open debits \(posted\)$/i,
-      /^open credits \(posted\)$/i,
-      /^open this month \(net\)$/i,
-      /^open this year \(net\)$/i,
+      /^open debits posted$/i,
+      /^open credits posted$/i,
+      /^open net this month$/i,
+      /^open net this year$/i,
     ]) {
       expect(
         await screen.findByRole("button", { name: n }),
@@ -159,16 +159,16 @@ describe("Treasury 360 · movement drill-ins", () => {
       screen.queryByRole("button", { name: /^open balance$/i }),
     ).toBeNull();
     expect(
-      screen.queryByRole("button", { name: /^open opening$/i }),
+      screen.queryByRole("button", { name: /^open opening balance$/i }),
     ).toBeNull();
     expect(paths).toEqual([]);
   });
 
   it.each([
-    [/^open debits \(posted\)$/i, "side=debit&period=all"],
-    [/^open credits \(posted\)$/i, "side=credit&period=all"],
-    [/^open this month \(net\)$/i, "period=mtd"],
-    [/^open this year \(net\)$/i, "period=ytd"],
+    [/^open debits posted$/i, "side=debit&period=all"],
+    [/^open credits posted$/i, "side=credit&period=all"],
+    [/^open net this month$/i, "period=mtd"],
+    [/^open net this year$/i, "period=ytd"],
   ])("%s reads the lines with %s", async (tile, filter) => {
     mount();
     const user = userEvent.setup();
@@ -183,5 +183,16 @@ describe("Treasury 360 · movement drill-ins", () => {
     // The pager states the server's total, the lines the figure was added from.
     expect(within(dialog).getByText(/of 212/)).toBeInTheDocument();
     expect(within(dialog).getByText("SLAS-2026-0101")).toBeInTheDocument();
+  });
+
+  it("names the ledger account the lines sit on, and the way out in Title Case (TD-06, TD-11)", async () => {
+    mount();
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: /^open debits posted$/i }));
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByRole("heading", { name: /^Debits Posted · / })).toBeInTheDocument();
+    expect(within(dialog).queryByText(/Debits \(posted\)/)).toBeNull();
+    expect(within(dialog).getByRole("columnheader", { name: "Journal and Number" })).toBeInTheDocument();
+    expect(within(dialog).getAllByText(/Ledger account 521100\./).length).toBeGreaterThan(0);
   });
 });

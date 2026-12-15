@@ -50,6 +50,9 @@ const KINDS = Object.freeze({
   client: { table: "client_document", parent: "client_master", parentPk: "client_id", moduleKey: "MOD-03", label: "client" },
   supplier: { table: "supplier_document", parent: "supplier_master", parentPk: "supplier_id", moduleKey: "MOD-04", label: "supplier" },
   entity: { table: "entity_document", parent: "corporate_entity", parentPk: "entity_id", moduleKey: "MOD-01", label: "corporate entity", compliance: false },
+  // Audit TD-09 (15/12/2026): a treasury account's bank letter or RIB removed
+  // on its 360 went nowhere. It now waits in the Trash like an entity's.
+  treasury: { table: "treasury_account_document", parent: "treasury_account", parentPk: "treasury_account_id", moduleKey: "MOD-09", label: "treasury account", compliance: false },
 });
 
 /** The module whose `delete` lets a person remove (and so restore) a document of this kind. */

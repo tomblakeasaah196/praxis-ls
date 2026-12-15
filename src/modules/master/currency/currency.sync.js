@@ -49,13 +49,18 @@ const MESSAGES = {
   FAILED: "The sync did not finish. Try Sync Now again.",
 };
 
-/** The status each refusal answers with: a refused key is the tenant's to fix
- *  (4xx); a provider that cannot be reached is not (502). */
+/**
+ * The status each refusal answers with. All 4xx: the request reached us and we
+ * answered. NOT 502 for an unreachable provider, because the client reads a 502
+ * as "our own server is down" (api-client GATEWAY_DOWN) and would show the
+ * connection screen; 424 (failed dependency) says what happened. Not 429
+ * either, which the client may treat as its own rate limit.
+ */
 const STATUS = {
   FX_KEY_REFUSED: 422,
-  FX_PROVIDER_LIMIT: 429,
+  FX_PROVIDER_LIMIT: 422,
   FX_BASE_UNSUPPORTED: 422,
-  FX_PROVIDER_UNAVAILABLE: 502,
+  FX_PROVIDER_UNAVAILABLE: 424,
 };
 
 /** exchangerate-api `error-type`s that mean the key itself was refused. */
@@ -165,8 +170,8 @@ async function syncRates(client, { base, quotes } = {}) {
 }
 
 /**
- * The line a sync run records about the pairs it deliberately did not touch —
- * "EUR at fixed parity (BEAC) — not synced" — or null when there were none.
+ * The line a sync run records about the pairs it deliberately did not touch,
+ * "EUR (BEAC) at fixed parity: not synced", or null when there were none.
  * Stored as the run's `reason` so the freshness banner can say it.
  */
 function fixedNote(result) {

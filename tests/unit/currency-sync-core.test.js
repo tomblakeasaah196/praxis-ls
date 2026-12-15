@@ -77,7 +77,7 @@ describe("syncRates — provider success", () => {
     expect(out.fixed.map((f) => f.quote).sort()).toEqual(["EUR", "XOF"]);
     expect(out.fixed.find((f) => f.quote === "EUR")).toEqual({ quote: "EUR", rate: 1 / 655.957, authority: "BEAC" });
     expect(c.upserts.map((p) => p[1])).toEqual(["USD"]);
-    expect(sync.fixedNote(out)).toBe("EUR (BEAC), XOF (BEAC / BCEAO) at fixed parity — not synced");
+    expect(sync.fixedNote(out)).toBe("EUR (BEAC), XOF (BEAC / BCEAO) at fixed parity: not synced");
   });
 
   it("skips (no HTTP) when every quote is at a fixed parity, and says so", async () => {
@@ -96,20 +96,86 @@ describe("syncRates — provider success", () => {
   });
 });
 
-describe("syncRates — provider failure", () => {
-  it("throws on a non-200 without leaking the URL/key", async () => {
+describe("syncRates — provider failure (audit C-01: coded, plain, no secret names)", () => {
+  /** Nothing a tenant reads may name the secret, the setting or the env var. */
+  const ENGINEER = /integration_secret|fx_exchangerate|exchangerate_api_key|EXCHANGERATE_API_KEY|FX_API_KEY|HTTP \d|—/;
+
+  it("a provider fault is FX_PROVIDER_UNAVAILABLE, not a plain Error the handler turns into a 500", async () => {
     axios.get.mockResolvedValue({ status: 500, data: { "error-type": "server-error" } });
     const c = fakeClient();
-    await expect(sync.syncRates(c, {})).rejects.toThrow(/HTTP 500/);
-    await expect(sync.syncRates(c, {})).rejects.not.toThrow(/TESTKEY/);
+    const err = await sync.syncRates(c, {}).catch((e) => e);
+    expect(err.name).toBe("AppError");
+    expect(err.code).toBe("FX_PROVIDER_UNAVAILABLE");
+    expect(err.status).toBe(424);
+    expect(err.message).toBe("The exchange-rate provider could not be reached. Try again in a few minutes.");
+    expect(err.message).not.toMatch(/TESTKEY/);
     expect(c.upserts).toHaveLength(0); // nothing written on failure
   });
 
-  it("throws a helpful message on a 404 (unrecognised key) without the URL", async () => {
-    axios.get.mockResolvedValue({ status: 404, data: {} });
-    const c = fakeClient();
-    const err = await sync.syncRates(c, {}).catch((e) => e);
-    expect(err.message).toMatch(/404/);
+  it("a refused key (404, or invalid-key) is FX_KEY_REFUSED and says to check it under Settings", async () => {
+    for (const res of [{ status: 404, data: {} }, { status: 200, data: { result: "error", "error-type": "invalid-key" } }, { status: 403, data: {} }]) {
+      axios.get.mockResolvedValue(res);
+      const err = await sync.syncRates(fakeClient(), {}).catch((e) => e);
+      expect(err.code).toBe("FX_KEY_REFUSED");
+      expect(err.status).toBe(422);
+      expect(err.message).toBe("The exchange-rate provider refused the key. Check it under Settings.");
+      expect(err.message).not.toMatch(ENGINEER);
+      expect(err.message).not.toMatch(/TESTKEY/);
+    }
+  });
+
+  it("an unreachable provider (network error) is FX_PROVIDER_UNAVAILABLE", async () => {
+    axios.get.mockRejectedValue(Object.assign(new Error("connect ECONNREFUSED https://v6.exchangerate-api.com/v6/TESTKEY"), { code: "ECONNREFUSED" }));
+    const err = await sync.syncRates(fakeClient(), {}).catch((e) => e);
+    expect(err.code).toBe("FX_PROVIDER_UNAVAILABLE");
     expect(err.message).not.toMatch(/TESTKEY/);
+  });
+
+  it("a used-up key and an unsupported base say so in plain words", async () => {
+    axios.get.mockResolvedValue({ status: 200, data: { result: "error", "error-type": "quota-reached" } });
+    expect((await sync.syncRates(fakeClient(), {}).catch((e) => e)).code).toBe("FX_PROVIDER_LIMIT");
+    axios.get.mockResolvedValue({ status: 200, data: { result: "error", "error-type": "unsupported-code" } });
+    expect((await sync.syncRates(fakeClient(), {}).catch((e) => e)).code).toBe("FX_BASE_UNSUPPORTED");
+  });
+
+  it("every message a person may read is plain", () => {
+    for (const m of Object.values(sync.MESSAGES)) expect(m).not.toMatch(ENGINEER);
+  });
+
+  it("a skip with no key says so without naming the secret or the env var", async () => {
+    const settings = require("../../src/modules/security/setting/setting.service");
+    settings.readSecret.mockResolvedValueOnce(null);
+    const out = await sync.syncRates(fakeClient(), {});
+    expect(out.skipped).toBe(true);
+    expect(out.reason).toBe(sync.MESSAGES.NO_KEY);
+    expect(out.reason).not.toMatch(ENGINEER);
+  });
+});
+
+describe("publicReason: what the banner may print about a stored run (C-01)", () => {
+  it("maps the provider's own words, stored by older runs, onto a plain line", () => {
+    const raw =
+      "exchangerate-api: 404 — the API key in the request path was not recognised. Check integration_secret 'fx_exchangerate', the fx.exchangerate_api_key setting, or EXCHANGERATE_API_KEY (base was XAF).";
+    expect(sync.publicReason({ status: "error", reason: raw })).toBe(sync.MESSAGES.FX_KEY_REFUSED);
+    expect(sync.publicReason({ status: "error", reason: "exchangerate-api: HTTP 500 — server-error" })).toBe(sync.MESSAGES.FAILED);
+    expect(sync.publicReason({ status: "error", reason: "connection terminated unexpectedly" })).toBe(sync.MESSAGES.FAILED);
+  });
+
+  it("maps older skip reasons and keeps today's plain ones", () => {
+    expect(sync.publicReason({ status: "skipped", reason: "No exchangerate-api key configured (integration_secret 'fx_exchangerate', fx.exchangerate_api_key, EXCHANGERATE_API_KEY, or FX_API_KEY)." })).toBe(sync.MESSAGES.NO_KEY);
+    expect(sync.publicReason({ status: "skipped", reason: "no active quote currencies" })).toBe(sync.MESSAGES.NO_QUOTES);
+    expect(sync.publicReason({ status: "skipped", reason: "every active quote currency is at a fixed parity" })).toBe(sync.MESSAGES.ALL_FIXED);
+    expect(sync.publicReason({ status: "error", reason: sync.MESSAGES.FX_KEY_REFUSED })).toBe(sync.MESSAGES.FX_KEY_REFUSED);
+  });
+
+  it("keeps a successful run's fixed-parity note, without the dash older runs wrote", () => {
+    expect(sync.publicReason({ status: "ok", reason: "EUR (BEAC) at fixed parity — not synced" })).toBe("EUR (BEAC) at fixed parity: not synced");
+    expect(sync.publicReason({ status: "ok", reason: null })).toBeNull();
+  });
+
+  it("stores our own refusal on a failed run, and a generic line for anything else", () => {
+    const { AppError } = require("../../src/utils/errors");
+    expect(sync.storedFailure(new AppError("FX_KEY_REFUSED", sync.MESSAGES.FX_KEY_REFUSED, 422))).toBe(sync.MESSAGES.FX_KEY_REFUSED);
+    expect(sync.storedFailure(new Error("exchangerate-api: HTTP 500"))).toBe(sync.MESSAGES.FAILED);
   });
 });

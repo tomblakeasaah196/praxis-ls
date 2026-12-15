@@ -50,6 +50,9 @@ const ROLES: Record<string, NavAccess> = {
   "every second module": role(allModules.filter((_, i) => i % 2 === 0)),
   "every module": role(allModules),
   ceo: role([], { isCeo: true }),
+  // D4: Treasury view alone opens the pickers, not the Treasury page.
+  "sales with treasury pickers": role(["MOD-09", "MOD-29"], { actions: { "MOD-29": ["create"] } }),
+  "treasury keeper": role(["MOD-09"], { actions: { "MOD-09": ["edit"] } }),
 };
 
 /** Every address the product can be asked about, and a record under each. */

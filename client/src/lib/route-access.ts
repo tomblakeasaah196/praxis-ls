@@ -169,6 +169,24 @@ export function gatingModulesForPath(pathname: string): string[] {
   return mods;
 }
 
+/**
+ * Pages that need MORE than their module's `view` (owner decision D4 of
+ * 15/12/2026, audit A-03). Operations and Sales hold Treasury (MOD-09) `view`
+ * for the account pickers on other screens; that grant must not also open
+ * every account's balance, statement and bank papers. The Treasury page, an
+ * account's 360 and the Master Data tab open for MOD-09 `edit` or Journals
+ * (MOD-55) `view`, exactly as the server's `requireTreasuryReader`
+ * (src/modules/master/treasury_account/treasury_account.access.js) answers.
+ */
+const WIDER_READ: { prefix: string; also: (access: NavAccess) => boolean }[] = [
+  {
+    prefix: "/master/treasury-accounts",
+    also: (access) =>
+      canDo(access, "MOD-09", "edit") ||
+      access.modules.some((k) => String(k).toUpperCase() === "MOD-55"),
+  },
+];
+
 /** Case-insensitive: `modules` is upper-cased by the server, but a cached record
  *  or a test fixture may not be, and a casing mismatch here would hide half the
  *  app from someone who can see all of it. */
@@ -180,7 +198,10 @@ export function canOpenRoute(access: NavAccess, pathname: string): boolean {
   if (off.size && wanted.every((m) => off.has(m.toUpperCase()))) return false;
   if (access.isCeo) return true;
   const held = new Set(access.modules.map((k) => String(k).toUpperCase()));
-  return wanted.some((m) => held.has(m.toUpperCase()));
+  if (!wanted.some((m) => held.has(m.toUpperCase()))) return false;
+  const path = pathname.split("?")[0].split("#")[0].replace(/\/+$/, "");
+  const wider = WIDER_READ.find((w) => path === w.prefix || path.startsWith(w.prefix + "/"));
+  return wider ? wider.also(access) : true;
 }
 
 /**

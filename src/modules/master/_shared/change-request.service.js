@@ -46,6 +46,10 @@ const KIND = {
   client: { table: "client_master", pk: "client_id", moduleKey: "MOD-03", noun: "Client", url: (id) => `/master/clients?focus=${id}` },
   supplier: { table: "supplier_master", pk: "supplier_id", moduleKey: "MOD-04", noun: "Supplier", url: (id) => `/master/suppliers?focus=${id}` },
   corporate_entity: { table: "corporate_entity", pk: "entity_id", moduleKey: "MOD-01", noun: "Corporate Entity", url: (id) => `/master/corporate-entities/${id}` },
+  // D2 (owner, 15/12/2026, money audit): Verify, bank identity, Set Primary
+  // and Deactivate on a treasury account, decided by the Treasury chain
+  // (`treasury_account.change_requested`, seed 909995).
+  treasury_account: { table: "treasury_account", pk: "treasury_account_id", moduleKey: "MOD-09", noun: "Treasury Account", url: (id) => `/master/treasury-accounts/${id}` },
 };
 
 /** The register's approvable event (seed 90991). */
@@ -75,7 +79,26 @@ const CHANGE_LABEL = {
   VERIFY: "Verify",
   BLOCK: "Block",
   UNBLOCK: "Unblock",
+  // A treasury account's (D2).
+  TREASURY_IDENTITY: "Bank details change",
+  SET_PRIMARY: "Set as primary",
+  DEACTIVATE: "Deactivate",
 };
+
+/** Which change types each kind of record may raise. */
+const TREASURY_CHANGES = new Set(["VERIFY", "TREASURY_IDENTITY", "SET_PRIMARY", "DEACTIVATE"]);
+
+/** The treasury identity fields, by the labels the account form shows. */
+const IDENTITY_LABEL = {
+  bank_name: "Bank Name",
+  account_number: "Account Number",
+  iban: "IBAN",
+  swift_bic: "SWIFT / BIC",
+  momo_number: "MoMo Number",
+  momo_network: "MoMo Network",
+};
+/** Numbers a reader of the Approvals list should not read whole. */
+const MASKED = new Set(["account_number", "iban", "momo_number"]);
 
 const STATUS_LABEL = {
   DRAFT: "Draft", PENDING_REVIEW: "Pending Review", ACTIVE: "Active", SUSPENDED: "Suspended",
@@ -84,7 +107,7 @@ const STATUS_LABEL = {
 const statusLabel = (v) => STATUS_LABEL[String(v || "").toUpperCase()] || (v ? String(v) : "None");
 
 /** One request of each of these may wait on a record at a time. */
-const ONE_AT_A_TIME = new Set(["LEGAL_NAME", "CREDIT_LIMIT", "STATUS", "MERGE", "VERIFY", "BLOCK", "UNBLOCK"]);
+const ONE_AT_A_TIME = new Set(["LEGAL_NAME", "CREDIT_LIMIT", "STATUS", "MERGE", "VERIFY", "BLOCK", "UNBLOCK", "TREASURY_IDENTITY", "SET_PRIMARY", "DEACTIVATE"]);
 
 /** LIVE routes through the chain; TEST/sandbox applies directly. */
 const isGoverned = (env) => env === "live";
@@ -108,7 +131,7 @@ async function envOf(c, env) {
 /** Lower/trim/collapse, the same dedup key the write path stores (0513). */
 const normName = (v) => (String(v || "").toLowerCase().replace(/\s+/g, " ").trim() || null);
 
-const partyName = (row) => (row && (row.legal_name || row.name || row.trading_name)) || "Unnamed";
+const partyName = (row) => (row && (row.legal_name || row.name || row.trading_name || row.label)) || "Unnamed";
 
 const fmtAmount = (v) => {
   if (v === null || v === undefined || v === "") return "None";
@@ -155,6 +178,22 @@ function describe(changeType, payload = {}, previous = {}, extra = {}) {
       return "Unblock";
     case "VERIFY":
       return "Verify";
+    case "TREASURY_IDENTITY": {
+      const shown = (k, v) => {
+        if (v === null || v === undefined || v === "") return "None";
+        return MASKED.has(k) ? mask(v) || "None" : String(v);
+      };
+      const parts = Object.keys(p)
+        .filter((k) => IDENTITY_LABEL[k])
+        .map((k) => `${IDENTITY_LABEL[k]}: ${shown(k, was[k])} to ${shown(k, p[k])}`);
+      return parts.length ? parts.join("; ") : CHANGE_LABEL.TREASURY_IDENTITY;
+    }
+    case "SET_PRIMARY":
+      return `Primary account: ${was.primary_label || "None"} to this account`;
+    case "DEACTIVATE":
+      if (p.replacement_label) return `Deactivate, with ${p.replacement_label} as the new primary account`;
+      if (p.was_primary && p.force_clear_primary) return "Deactivate, leaving no primary account";
+      return "Deactivate";
     default:
       return CHANGE_LABEL[changeType] || "Change";
   }
@@ -179,6 +218,22 @@ async function approvalNeeded(c, kind) {
 
 /** The values a change replaces, read from the record or the child row. */
 async function previousFor(c, { kind, changeType, partyId, targetTable, targetId, payload }) {
+  if (kind === "treasury_account") {
+    const record = await loadRecord(c, kind, partyId);
+    if (changeType === "TREASURY_IDENTITY") {
+      const out = {};
+      for (const key of Object.keys(payload || {})) out[key] = record ? record[key] ?? null : null;
+      return out;
+    }
+    if (changeType === "SET_PRIMARY" && record) {
+      const { rows } = await c.query(
+        "SELECT label FROM treasury_account WHERE entity_id = $1 AND is_primary = true AND treasury_account_id <> $2 LIMIT 1",
+        [record.entity_id, partyId],
+      );
+      return { primary_label: rows[0] ? rows[0].label : null };
+    }
+    return {};
+  }
   if (["BANK_UPDATE", "TAX_REGISTRATION"].includes(changeType) && targetTable && targetId) {
     const pkCol = changeType === "BANK_UPDATE" ? "bank_account_id" : "registration_id";
     const { rows } = await c.query(`SELECT * FROM ${targetTable} WHERE ${pkCol} = $1`, [targetId]);
@@ -209,6 +264,12 @@ async function raise(c, { kind, partyId, changeType, targetTable = null, targetI
   // The table's CHECKs were dropped by 15270 (a new CHECK on an existing table
   // breaks provisioning), so this, the only writer, holds the list.
   if (!CHANGE_LABEL[changeType]) throw new AppError("BAD_CHANGE", `Unknown change type: ${changeType}`, 422);
+  const fits = kind === "treasury_account"
+    ? TREASURY_CHANGES.has(changeType)
+    : changeType === "VERIFY" || !TREASURY_CHANGES.has(changeType);
+  if (!fits) {
+    throw new AppError("BAD_CHANGE", `This change cannot be requested on a ${k.noun.toLowerCase()}.`, 422);
+  }
   if (!(await approvalNeeded(c, kind))) {
     return atomically(c, () => applyChange(c, {
       request: { party_kind: kind, party_id: partyId, change_type: changeType, target_table: targetTable, target_id: targetId, payload },
@@ -286,6 +347,9 @@ async function applyChange(c, { request, actor = {} }) {
   const payload = request.payload || {};
   const lifecycle = require("../party-lifecycle.service");
 
+  if (kind === "treasury_account") {
+    return require("../treasury_account/treasury_account.service").applyApprovedChange(c, { request, actor });
+  }
   if (kind === "corporate_entity") {
     if (request.change_type !== "STATUS") throw new AppError("BAD_CHANGE", "Only a status change is governed on a corporate entity", 422);
     const entities = require("../corporate_entity/corporate_entity.service");
@@ -670,7 +734,7 @@ function pickSensitiveMaster(patch) {
 }
 
 module.exports = {
-  KIND, BANK_COLS, REG_COLS, MASTER_SENSITIVE_COLS, SENSITIVE_MASTER, CHANGE_LABEL,
+  KIND, BANK_COLS, REG_COLS, MASTER_SENSITIVE_COLS, SENSITIVE_MASTER, CHANGE_LABEL, TREASURY_CHANGES,
   isGoverned, envOf, approvalNeeded, raise, open, applyChange, applyApproved, markRejected,
   approve, reject, pendingFor, pendingTask, splitSensitive, pickSensitiveMaster,
   registrationChanges, governMasterEdit, settleMasterEdit,

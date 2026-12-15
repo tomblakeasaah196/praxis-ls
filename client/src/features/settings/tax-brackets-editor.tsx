@@ -27,6 +27,7 @@ import { tr } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
 import { num } from "@/lib/format";
 import { Select } from "@/components/ui/modal";
+import { Checkbox } from "@/components/ui/checkbox";
 
 type ThresholdRow = { limit: string; rate: string };
 type RiskRow = { name: string; rate: string };
@@ -231,30 +232,30 @@ export function parseBrackets(value: unknown): BracketsState {
   return s;
 }
 
-/** Small labelled toggle header for each optional sub-editor. */
+/**
+ * Small labelled toggle header for each optional sub-editor. The Checkbox
+ * primitive, not a native input (audit TX-08), and the example behind its ⓘ
+ * rather than printed under it (rule five, audit A-06).
+ */
 function Toggle({
   on,
   onChange,
   title,
-  hint,
+  about,
 }: {
   on: boolean;
   onChange: (v: boolean) => void;
   title: string;
-  hint?: string;
+  /** The example, behind the ⓘ beside the label. */
+  about?: string;
 }) {
   return (
-    <div>
-      <label className="flex cursor-pointer items-center gap-2">
-        <input
-          type="checkbox"
-          checked={on}
-          onChange={(e) => onChange(e.target.checked)}
-        />
-        <span className="text-sm font-medium">{title}</span>
-      </label>
-      {hint && <p className="pl-6 micro text-muted-foreground">{hint}</p>}
-    </div>
+    <Checkbox
+      checked={on}
+      onCheckedChange={onChange}
+      label={title}
+      about={about}
+    />
   );
 }
 
@@ -324,7 +325,7 @@ export function BracketsEditor({
           on={state.scaleOn}
           onChange={(v) => set({ scaleOn: v })}
           title="Progressive scale (barème)"
-          hint="e.g. IRPP annual brackets: a rate per income band."
+          about="e.g. IRPP annual brackets: a rate per income band."
         />
         {state.scaleOn && (
           <div className="space-y-2 pl-6">
@@ -395,7 +396,7 @@ export function BracketsEditor({
                 on={state.deductionsOn}
                 onChange={(v) => set({ deductionsOn: v })}
                 title="Pre-tax deductions"
-                hint="Applied to the base before the scale (IRPP net-taxable)."
+                about="Applied to the base before the scale (IRPP net-taxable)."
               />
               {state.deductionsOn && (
                 <div className="mt-2 space-y-2 pl-6">
@@ -450,7 +451,7 @@ export function BracketsEditor({
           on={state.capOn}
           onChange={(v) => set({ capOn: v })}
           title="Contribution cap"
-          hint="Base is capped, e.g. CNPS ceiling 750,000 XAF/month."
+          about="Base is capped, e.g. CNPS ceiling 750,000 XAF/month."
         />
         {state.capOn && (
           <div className="flex items-center gap-2 pl-6">
@@ -475,7 +476,7 @@ export function BracketsEditor({
           on={state.riskOn}
           onChange={(v) => set({ riskOn: v })}
           title="Risk classes"
-          hint="A rate per class, e.g. work-injury office / ops / high."
+          about="A rate per class, e.g. work-injury office / ops / high."
         />
         {state.riskOn && (
           <div className="space-y-2 pl-6">

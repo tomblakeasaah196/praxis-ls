@@ -34,8 +34,30 @@ const rules = require("./treasury_account.rules");
 const { emitEvent, audit, resolveActorId } = require("../../../shared/events/emit");
 const { AppError } = require("../../../utils/errors");
 const { logger } = require("../../../config/logger");
+const { atomically } = require("../../../shared/db/tx");
 
 const ref = (id) => "treasury_account:" + id;
+
+/**
+ * D2 (owner, 15/12/2026): in LIVE, Verify, a bank identity change, Set Primary
+ * and Deactivate are decided by the Treasury chain in Control · Approval
+ * Chains (event `treasury_account.change_requested`, seed 909995), the same
+ * engine group 1 built for clients and suppliers (`_shared/change-request`).
+ * TEST applies them at once. The environment is the connection's schema when
+ * the caller does not say, so an AI write in LIVE is governed too.
+ */
+const CHANGE_KIND = "treasury_account";
+const changeRequests = () => require("../_shared/change-request.service");
+async function isGovernedHere(client, env) {
+  const cr = changeRequests();
+  return cr.isGoverned(await cr.envOf(client, env));
+}
+
+/** The bank identity a change to which waits for the chain in LIVE (D2). */
+const GOVERNED_IDENTITY = ["bank_name", "account_number", "iban", "swift_bic", "momo_number", "momo_network"];
+
+const blank = (v) => v === null || v === undefined || v === "";
+const same = (a, b) => (blank(a) && blank(b)) || String(a ?? "") === String(b ?? "");
 
 /** Fields a caller can pass on the create body — everything else the service
  *  computes (kind from category.legacy_kind, coa_code from the allocator,
@@ -135,11 +157,67 @@ const SENSITIVE_FIELDS = [
  * (PR-10 / A1) — the generic write path cannot reintroduce the six-primaries
  * defect the dedicated endpoints just fixed.
  */
-async function update(client, { id, patch = {}, actor = {} }) {
-  const before = await repo.get(client, id);
-  if (!before) throw new AppError("NOT_FOUND", "Treasury account not found", 404);
+async function update(client, { id, patch = {}, actor = {}, env = null }) {
+  return atomically(client, async () => {
+    const before = await repo.get(client, id);
+    if (!before) throw new AppError("NOT_FOUND", "Treasury account not found", 404);
+    const direct = { ...patch };
+    const identity = {};
+    if (await isGovernedHere(client, env)) {
+      // Only a value that CHANGES is governed: the form sends every field it
+      // shows, and an unchanged bank name must not open a request.
+      for (const k of GOVERNED_IDENTITY) {
+        if (direct[k] === undefined) continue;
+        if (!same(direct[k], before[k])) identity[k] = direct[k];
+        delete direct[k];
+      }
+    }
+    const row = await writeUpdate(client, { id, before, patch: direct, intended: patch, actor });
+    if (!Object.keys(identity).length) return row;
+    const r = await changeRequests().raise(client, {
+      kind: CHANGE_KIND, partyId: id, changeType: "TREASURY_IDENTITY", payload: identity, actor,
+    });
+    if (!r || !r.pending) return repo.getWithCategory(client, id);
+    return {
+      ...row,
+      pending_changes: [{ change_request_id: r.change_request_id, change_type: r.change_type, summary: r.summary }],
+    };
+  });
+}
 
-  const fields = {};
+/**
+ * D8 (owner, 15/12/2026): a category may be picked ONCE, on an account that
+ * has none (the TEST accounts, anything older than 0519). After that it is
+ * fixed: the category chose the ledger parent. The category must be of the
+ * account's own kind, so a bank account cannot become a cash float here.
+ */
+async function categoryFields(client, { before, patch, intended = patch }) {
+  if (patch.category_id === undefined || patch.category_id === null || patch.category_id === "") return {};
+  if (before.category_id) {
+    if (String(patch.category_id) === String(before.category_id)) return {};
+    throw new AppError("CATEGORY_FIXED", "The category of this account is fixed once it is set.", 422);
+  }
+  const category = await repo.getCategory(client, patch.category_id);
+  rules.assertCreate({
+    category,
+    custodianUserId: intended.custodian_user_id !== undefined ? intended.custodian_user_id : before.custodian_user_id,
+    momoNetwork: intended.momo_network !== undefined ? intended.momo_network : before.momo_network,
+  });
+  if (before.kind && category.legacy_kind && before.kind !== category.legacy_kind) {
+    throw new AppError(
+      "CATEGORY_KIND_MISMATCH",
+      "Pick a category of the same kind as this account (" + KIND_WORD[before.kind] + ").",
+      422,
+    );
+  }
+  return { category_id: category.treasury_category_id, kind: category.legacy_kind };
+}
+
+const KIND_WORD = { BANK: "Bank", CASH: "Cash", MOMO: "Mobile Money" };
+
+/** The direct write of an edit: TEST, the plain fields in LIVE, an approved change. */
+async function writeUpdate(client, { id, before, patch = {}, intended = patch, actor = {} }) {
+  const fields = await categoryFields(client, { before, patch, intended });
   for (const k of UPDATE_FIELDS) if (patch[k] !== undefined) fields[k] = patch[k];
   rules.assertMomoFeeAccount(fields.momo_fee_account);
 
@@ -149,7 +227,7 @@ async function update(client, { id, patch = {}, actor = {} }) {
     if (cat && cat.requires_custodian) {
       throw new AppError(
         "NO_CUSTODIAN",
-        "cannot clear the custodian on a " + cat.code + " account",
+        "A " + (cat.label || cat.code) + " account needs a Custodian, so it cannot be cleared.",
         422,
       );
     }
@@ -203,6 +281,8 @@ async function update(client, { id, patch = {}, actor = {} }) {
   await audit(client, {
     actorUserId: actor.user_id || null, action: events.UPDATED, moduleKey: events.MODULE,
     entityRef: ref(id), before, after: row,
+    // TF-01: why the opening balance was corrected, kept with the change.
+    ...(patch.opening_balance_reason ? { metadata: { opening_balance_reason: patch.opening_balance_reason } } : {}),
   });
 
   if (sensitiveChanged) {
@@ -219,45 +299,50 @@ async function update(client, { id, patch = {}, actor = {} }) {
   return repo.getWithCategory(client, id);
 }
 
-async function setActive(client, { id, active, forceClearPrimary = false, replacementAccountId = null, actor = {} }) {
+/**
+ * Audit #12: the primary account is not deactivated without saying what
+ * becomes of the primary flag: a replacement (an active account in the same
+ * category) or an explicit "none". Checked when a deactivation is ASKED for
+ * too (D2), so nobody waits on an approval that could never apply.
+ */
+async function assertPrimaryHandover(client, { before, active, forceClearPrimary, replacementAccountId }) {
+  if (active !== false || before.is_primary !== true) return null;
+  if (replacementAccountId) {
+    const rep = await repo.get(client, replacementAccountId);
+    if (!rep || !rep.is_active || rep.category_id !== before.category_id
+      || String(rep.treasury_account_id) === String(before.treasury_account_id)) {
+      throw new AppError("BAD_REPLACEMENT", "The new primary account must be another active account in the same category.", 422);
+    }
+    return rep;
+  }
+  if (forceClearPrimary === true) return null;
+  throw new AppError(
+    "PRIMARY_DEACTIVATION_BLOCKED",
+    "This is the primary account. Choose the account that becomes primary, or confirm that there will be none.",
+    422,
+  );
+}
+
+async function setActive(client, { id, active, forceClearPrimary = false, replacementAccountId = null, actor = {}, env = null }) {
   const before = await repo.get(client, id);
   if (!before) throw new AppError("NOT_FOUND", "Treasury account not found", 404);
+  if (active === false && before.is_active !== false && await isGovernedHere(client, env)) {
+    const rep = await assertPrimaryHandover(client, { before, active, forceClearPrimary, replacementAccountId });
+    return changeRequests().raise(client, {
+      kind: CHANGE_KIND, partyId: id, changeType: "DEACTIVATE",
+      payload: {
+        active: false,
+        force_clear_primary: forceClearPrimary === true,
+        replacement_account_id: rep ? rep.treasury_account_id : null,
+        replacement_label: rep ? rep.label : null,
+        was_primary: before.is_primary === true,
+      },
+      actor,
+    });
+  }
   await client.query("BEGIN");
   try {
-    // Audit #12: Prevent deactivation of primary account without replacement or explicit confirmation
-    if (active === false && before.is_primary === true) {
-      if (replacementAccountId) {
-        const rep = await repo.get(client, replacementAccountId);
-        if (!rep || !rep.is_active || rep.category_id !== before.category_id) {
-          throw new AppError("BAD_REPLACEMENT", "Replacement account must be an active account in the same category", 422);
-        }
-        // PR-10 / A1: entity-wide clearing — the replacement becomes THE
-        // primary, so no other account anywhere in the entity keeps a stale
-        // flag beside it.
-        await repo.clearPrimaryForEntity(client, {
-          entityId: rep.entity_id, exceptId: replacementAccountId,
-        });
-        await repo.update(client, replacementAccountId, { is_primary: true });
-      } else if (forceClearPrimary === true) {
-        await repo.update(client, id, { is_primary: false });
-      } else {
-        throw new AppError(
-          "PRIMARY_DEACTIVATION_BLOCKED",
-          "Cannot deactivate primary account without replacement or explicit confirmation",
-          422,
-        );
-      }
-    }
-
-    const row = await repo.update(client, id, { is_active: active === true });
-    // Follow-through on the CoA leaf so nobody can post to a deactivated
-    // account by hand-writing a journal.
-    if (before.coa_code) await repo.setLeafActive(client, before.coa_code, active === true);
-    await audit(client, {
-      actorUserId: actor.user_id || null,
-      action: active ? "treasury_account.activated" : "treasury_account.deactivated",
-      moduleKey: events.MODULE, entityRef: ref(id), after: row,
-    });
+    const out = await writeSetActive(client, { id, before, active, forceClearPrimary, replacementAccountId, actor });
     await client.query("COMMIT");
     // PR-10 / A1: a deliberate clear (forceClearPrimary) may leave the entity
     // with no primary — legal, but say so rather than let the letterhead's
@@ -265,11 +350,39 @@ async function setActive(client, { id, active, forceClearPrimary = false, replac
     if (active === false && before.is_primary === true && forceClearPrimary === true) {
       await warnIfNoPrimary(client, before.entity_id);
     }
-    return repo.getWithCategory(client, id);
+    return out;
   } catch (err) {
     await client.query("ROLLBACK");
     throw err;
   }
+}
+
+/** The write of Activate / Deactivate, inside the caller's transaction. */
+async function writeSetActive(client, { id, before = null, active, forceClearPrimary = false, replacementAccountId = null, actor = {} }) {
+  const was = before || await repo.get(client, id);
+  if (!was) throw new AppError("NOT_FOUND", "Treasury account not found", 404);
+  const rep = await assertPrimaryHandover(client, { before: was, active, forceClearPrimary, replacementAccountId });
+  if (rep) {
+    // PR-10 / A1: entity-wide clearing — the replacement becomes THE
+    // primary, so no other account anywhere in the entity keeps a stale
+    // flag beside it.
+    await repo.clearPrimaryForEntity(client, {
+      entityId: rep.entity_id, exceptId: rep.treasury_account_id,
+    });
+    await repo.update(client, rep.treasury_account_id, { is_primary: true });
+  } else if (active === false && was.is_primary === true) {
+    await repo.update(client, id, { is_primary: false });
+  }
+  const row = await repo.update(client, id, { is_active: active === true });
+  // Follow-through on the CoA leaf so nobody can post to a deactivated
+  // account by hand-writing a journal.
+  if (was.coa_code) await repo.setLeafActive(client, was.coa_code, active === true);
+  await audit(client, {
+    actorUserId: actor.user_id || null,
+    action: active ? "treasury_account.activated" : "treasury_account.deactivated",
+    moduleKey: events.MODULE, entityRef: ref(id), after: row,
+  });
+  return repo.getWithCategory(client, id);
 }
 
 /**
@@ -305,20 +418,24 @@ async function warnIfNoPrimary(client, entityId) {
  * could not say which account an invoice should be paid into), then flips this
  * one on. No-op if the row is already primary.
  */
-async function setPrimary(client, { id, actor = {} }) {
+async function setPrimary(client, { id, actor = {}, env = null }) {
   const row = await repo.get(client, id);
   if (!row) throw new AppError("NOT_FOUND", "Treasury account not found", 404);
-  if (!row.category_id) throw new AppError("NO_CATEGORY", "cannot set primary on a row without a category", 422);
+  if (!row.category_id) {
+    throw new AppError("NO_CATEGORY", "Pick a category for this account in Edit before making it the primary account.", 422);
+  }
+  if (row.is_active === false) {
+    throw new AppError("ACCOUNT_INACTIVE", "An inactive account cannot be the primary account. Activate it first.", 422);
+  }
+  if (await isGovernedHere(client, env)) {
+    if (row.is_primary === true) return repo.getWithCategory(client, id);
+    return changeRequests().raise(client, {
+      kind: CHANGE_KIND, partyId: id, changeType: "SET_PRIMARY", payload: { is_primary: true }, actor,
+    });
+  }
   await client.query("BEGIN");
   try {
-    await repo.clearPrimaryForEntity(client, {
-      entityId: row.entity_id, exceptId: id,
-    });
-    const next = await repo.update(client, id, { is_primary: true });
-    await audit(client, {
-      actorUserId: actor.user_id || null, action: "treasury_account.primary_set",
-      moduleKey: events.MODULE, entityRef: ref(id), after: next,
-    });
+    await writeSetPrimary(client, { row, actor });
     await client.query("COMMIT");
     return repo.getWithCategory(client, id);
   } catch (err) {
@@ -327,18 +444,47 @@ async function setPrimary(client, { id, actor = {} }) {
   }
 }
 
+/** The write of Set Primary, inside the caller's transaction. */
+async function writeSetPrimary(client, { row, actor = {} }) {
+  const id = row.treasury_account_id;
+  await repo.clearPrimaryForEntity(client, {
+    entityId: row.entity_id, exceptId: id,
+  });
+  const next = await repo.update(client, id, { is_primary: true });
+  await audit(client, {
+    actorUserId: actor.user_id || null, action: "treasury_account.primary_set",
+    moduleKey: events.MODULE, entityRef: ref(id), after: next,
+  });
+  return repo.getWithCategory(client, id);
+}
+
 /**
  * POST /:id/verify — stamps verified_by + verified_at. The two exist as a
  * pair (constraint chk_treasury_verified_stamped) so an account is either
  * cleanly verified or cleanly unverified.
+ *
+ * The prerequisites are checked when Verify is ASKED for, in LIVE too, so
+ * nobody approves an account that has no number (TD-02), and again when the
+ * approved change applies.
  */
-async function verify(client, { id, actor = {} }) {
+async function verify(client, { id, actor = {}, env = null }) {
   const row = await repo.getWithCategory(client, id);
   if (!row) throw new AppError("NOT_FOUND", "Treasury account not found", 404);
 
   // Audit #7: Enforce complete banking/MoMo/petty identity before verifying
   rules.assertVerificationPrerequisites(row);
 
+  if (await isGovernedHere(client, env)) {
+    if (row.is_verified === true) return row;
+    return changeRequests().raise(client, {
+      kind: CHANGE_KIND, partyId: id, changeType: "VERIFY", actor,
+    });
+  }
+  return writeVerify(client, { id, actor });
+}
+
+/** The write of Verify: TEST, or an approved request. */
+async function writeVerify(client, { id, actor = {} }) {
   // `verified_by` FKs to app_user(user_id) — LIVE only. Resolve through the
   // sandbox guard rather than storing a raw actor id; DATA 2.4.
   const verifiedBy = await resolveActorId(client, actor.user_id);
@@ -352,6 +498,46 @@ async function verify(client, { id, actor = {} }) {
     moduleKey: events.MODULE, entityRef: ref(id), after: next,
   });
   return repo.getWithCategory(client, id);
+}
+
+/**
+ * Apply a change the Treasury chain approved (D2). Called by
+ * `_shared/change-request.service` inside the approval's own transaction, so
+ * none of these open one. The checks run again: an account edited while the
+ * request waited is judged as it is now.
+ */
+async function applyApprovedChange(client, { request, actor = {} }) {
+  const id = request.party_id;
+  const payload = request.payload || {};
+  switch (request.change_type) {
+    case "VERIFY": {
+      const row = await repo.getWithCategory(client, id);
+      if (!row) throw new AppError("NOT_FOUND", "Treasury account not found", 404);
+      rules.assertVerificationPrerequisites(row);
+      return writeVerify(client, { id, actor });
+    }
+    case "TREASURY_IDENTITY": {
+      const before = await repo.get(client, id);
+      if (!before) throw new AppError("NOT_FOUND", "Treasury account not found", 404);
+      const patch = {};
+      for (const k of GOVERNED_IDENTITY) if (payload[k] !== undefined) patch[k] = payload[k];
+      return writeUpdate(client, { id, before, patch, actor });
+    }
+    case "SET_PRIMARY": {
+      const row = await repo.get(client, id);
+      if (!row) throw new AppError("NOT_FOUND", "Treasury account not found", 404);
+      return writeSetPrimary(client, { row, actor });
+    }
+    case "DEACTIVATE":
+      return writeSetActive(client, {
+        id, active: false,
+        forceClearPrimary: payload.force_clear_primary === true,
+        replacementAccountId: payload.replacement_account_id || null,
+        actor,
+      });
+    default:
+      throw new AppError("BAD_CHANGE", "This change cannot be made to a treasury account.", 422);
+  }
 }
 
 async function unverify(client, { id, actor = {} }) {
@@ -369,6 +555,7 @@ async function unverify(client, { id, actor = {} }) {
 
 const get  = (client, id) => repo.getWithCategory(client, id);
 const list = (client, q)  => repo.list(client, q);
+const summary = (client) => repo.summary(client);
 
 /** Reverse a validated journal entry on this treasury account (PR-06, Audit #5). */
 async function reverseEntry(client, { accountId, entryId, reason, actor = {} }) {
@@ -413,12 +600,22 @@ async function removeDocument(client, { accountId, documentId, actor = {} }) {
   if (!doc || doc.treasury_account_id !== accountId) {
     throw new AppError("NOT_FOUND", "Treasury document not found", 404);
   }
-  await repo.deleteDocument(client, documentId);
-  await audit(client, {
-    actorUserId: actor.user_id || null, action: "treasury_account.document_removed",
-    moduleKey: events.MODULE, entityRef: ref(accountId), before: doc,
+  // TD-09: a document with a file keeps it in the Library Trash for 30 days,
+  // with a snapshot of the record so Restore puts it back (the same path a
+  // corporate entity's document takes, audit E-01). Paper only: deleted.
+  const trash = require("../../vault/document_vault/document_vault.trash");
+  return atomically(client, async () => {
+    const trashed = doc.vault_id
+      ? await trash.moveToTrash(client, { kind: "treasury", partyId: accountId, row: doc, actor })
+      : null;
+    await repo.deleteDocument(client, documentId);
+    await audit(client, {
+      actorUserId: actor.user_id || null,
+      action: trashed ? "treasury_account.document_trashed" : "treasury_account.document_removed",
+      moduleKey: events.MODULE, entityRef: ref(accountId), before: doc,
+    });
+    return { deleted: true, trashed: Boolean(trashed), vault_id: trashed ? doc.vault_id : null };
   });
-  return { deleted: true };
 }
 
 /**
@@ -501,7 +698,7 @@ async function authorisationLetter(client, { accountId, actor = {}, signedBy = n
   const row = await repo.insertDocument(client, {
     treasury_account_id: accountId,
     document_type: "BANK_MANDATE",
-    title: `Signatory authorisation letter — ${today}`,
+    title: `Signatory authorisation letter, ${today.split("-").reverse().join("/")}`,
     vault_id: out && out.doc_id ? out.doc_id : null,
     file_name: `authorisation-${today}.pdf`,
     mime_type: "application/pdf",
@@ -531,6 +728,17 @@ async function verifyDocument(client, { accountId, documentId, actor = {} }) {
 }
 
 // ── Signatories (PR-03, Audit #3) ──
+
+/** TF-07: a mandate cannot end before it starts. */
+function assertSignatoryDates(from, to) {
+  const day = (v) => (v instanceof Date ? v.toISOString().slice(0, 10) : v ? String(v).slice(0, 10) : null);
+  const f = day(from);
+  const t = day(to);
+  if (f && t && t < f) {
+    throw new AppError("BAD_DATES", "Effective To cannot be before Effective From.", 422);
+  }
+}
+
 async function listSignatories(client, accountId) {
   return repo.listSignatories(client, accountId);
 }
@@ -538,6 +746,7 @@ async function listSignatories(client, accountId) {
 async function addSignatory(client, { accountId, actor = {}, ...body }) {
   const acc = await repo.get(client, accountId);
   if (!acc) throw new AppError("NOT_FOUND", "Treasury account not found", 404);
+  assertSignatoryDates(body.effective_from, body.effective_to);
   const createdBy = await resolveActorId(client, actor.user_id);
   const row = await repo.insertSignatory(client, {
     treasury_account_id: accountId,
@@ -556,6 +765,10 @@ async function updateSignatory(client, { accountId, signatoryId, patch = {}, act
   if (!sig || sig.treasury_account_id !== accountId) {
     throw new AppError("NOT_FOUND", "Signatory not found", 404);
   }
+  assertSignatoryDates(
+    patch.effective_from !== undefined ? patch.effective_from : sig.effective_from,
+    patch.effective_to !== undefined ? patch.effective_to : sig.effective_to,
+  );
   const next = await repo.updateSignatory(client, signatoryId, patch);
   await audit(client, {
     actorUserId: actor.user_id || null, action: "treasury_account.signatory_updated",
@@ -578,7 +791,9 @@ async function removeSignatory(client, { accountId, signatoryId, actor = {} }) {
 }
 
 module.exports = {
-  create, update, setActive, setPrimary, verify, unverify, get, list, reverseEntry,
+  create, update, setActive, setPrimary, verify, unverify, get, list, summary, reverseEntry,
+  applyApprovedChange, writeUpdate, writeSetActive, writeSetPrimary, writeVerify,
+  GOVERNED_IDENTITY, CHANGE_KIND,
   listDocuments, addDocument, removeDocument, verifyDocument, attachDocumentScan, authorisationLetter,
   listSignatories, addSignatory, updateSignatory, removeSignatory,
 };

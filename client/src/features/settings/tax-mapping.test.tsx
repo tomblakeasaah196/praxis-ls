@@ -16,7 +16,7 @@
  * easy to delete by accident and nothing else would notice.
  *
  * Plus the one-word change the tenant asked for twice (01:29:29): the OTHER
- * family reads "Autres taxes (Other taxes)", not "Autre".
+ * family reads "Other Taxes", not "Autre" (English first since decision D7).
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { screen, waitFor, within } from "@testing-library/react";
@@ -151,7 +151,7 @@ describe("the tax screen · the gap is named at the top (finding 3.1)", () => {
     // what the table under it shows; the half that survived the prose sweep is
     // the one a reader needs, that a rate is amended into a new version rather
     // than edited.
-    await screen.findByText(/Rates are versioned/i);
+    await screen.findByRole("button", { name: "About tax rates" });
     expect(screen.queryByText(/not fully mapped/i)).not.toBeInTheDocument();
   });
 
@@ -175,36 +175,36 @@ describe("the tax screen · where a code posts is a column (finding 3.1)", () =>
     // And the gap reads as a gap in the row itself, not only in the banner —
     // with the server's reason, so "no debit" and "that is a heading" are not
     // reported as the same thing.
-    expect(within(table).getByText("not mapped")).toBeInTheDocument();
-    expect(within(table).getByText("not a postable account")).toBeInTheDocument();
+    expect(within(table).getByText("Not Mapped")).toBeInTheDocument();
+    expect(within(table).getByText("Not a Postable Account")).toBeInTheDocument();
   });
 });
 
-describe("the tax screen · 'other taxes' (finding 3.5)", () => {
-  it("renames the family the tenant asked about, twice", async () => {
+describe("the tax screen · family names (finding 3.5, decision D7)", () => {
+  it("names OTHER the way the tenant asked, twice", async () => {
     view();
     await screen.findByText(/not fully mapped/i);
-    // "Why did you put it in French? … that put it other taxes. Yes. Put it
-    // other taxes." — and the bilingual shape the TVA tab already had.
-    // SectionTabs renders real buttons with aria-current, not role="tab"
-    // (section-tabs.tsx:9 — only one strip on a page may be a tablist).
-    expect(
-      screen.getByRole("button", { name: /Autres taxes \(Other taxes\)/i }),
-    ).toBeInTheDocument();
+    // "that put it other taxes. Yes. Put it other taxes." SectionTabs renders
+    // real buttons with aria-current, not role="tab" (section-tabs.tsx:9).
+    expect(screen.getByRole("button", { name: /^Other Taxes/ })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /^Autre$/ })).not.toBeInTheDocument();
   });
 
-  it("gives every other family the same French (English) shape", async () => {
+  it("reads English first with the acronym kept in the English build (D7)", async () => {
     view();
     await screen.findByText(/not fully mapped/i);
     for (const name of [
-      /TVA \(VAT\)/i,
-      /Retenue à la source \(Withholding\)/i,
-      /Impôt sociétés \(Corporate tax\)/i,
-      /Paie & social \(Payroll\)/i,
+      /^VAT \(TVA\)/,
+      /^Withholding/,
+      /^Corporate Tax \(IS\)/,
+      /^Payroll & Social/,
     ]) {
       expect(screen.getByRole("button", { name })).toBeInTheDocument();
     }
+    // No French family name is left in the English build.
+    expect(screen.queryByRole("button", { name: /Retenue|Impôt|Paie/ })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Open Withholding" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Open Payroll & Social" })).toBeInTheDocument();
   });
 });
 
@@ -212,7 +212,7 @@ describe("the tax screen · a new code cannot be half-mapped (decision D4)", () 
   it("blocks Save until both accounts are chosen, and says why", async () => {
     const user = userEvent.setup();
     view();
-    await user.click(await screen.findByRole("button", { name: "Add code" }));
+    await user.click(await screen.findByRole("button", { name: "Add Code" }));
     // The server refuses it too (rules.assertPostingAccounts); this is the
     // message arriving before the press rather than as a 422 after it.
     await waitFor(() =>

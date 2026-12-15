@@ -1,8 +1,17 @@
 "use strict";
 const service = require("./treasury_account.service");
+const access = require("./treasury_account.access");
 const { asyncHandler, AppError } = require("../../../utils/errors");
 const { sendPaged } = require("../../../shared/http/paged");
 const actor = (req) => req.user || { user_id: null };
+// D2: a decision on the Treasury chain from the 360's Pending Approval card,
+// through the same path a client's or an entity's takes.
+const decideChange = require("../_shared/actions").makeDecide("treasury_account");
+const { viewerOf } = require("../_shared/actions");
+
+/** A governed write that waits on the chain answers 202, not 200 (D2). */
+const statusOf = (data) =>
+  (data && (data.pending === true || (Array.isArray(data.pending_changes) && data.pending_changes.length > 0)) ? 202 : 200);
 
 // Explicit field lists. The zod validator already strips unknown keys, but
 // enumerating what we hand to the service is worth its lines for two reasons:
@@ -23,6 +32,8 @@ const CREATE_FIELDS = [
 const UPDATE_FIELDS = [
   ...CREATE_FIELDS,
   "opening_balance_reason",
+  // D8: picked once, on an account that has none; the service refuses a change.
+  "category_id",
 ];
 
 /** Copy an explicit allow-list of keys from src → out. Skips undefined so a
@@ -35,7 +46,14 @@ function pick(src, keys) {
 
 module.exports = {
   list: asyncHandler(async (req, res) => {
-    const rows = await req.tenantDb((c) => service.list(c, req.query));
+    let rows = await req.tenantDb((c) => service.list(c, req.query));
+    // D4: a reader who may not open the Treasury page (Operations, Sales)
+    // gets what a picker needs, never numbers or an opening balance.
+    if (!(await access.mayReadTreasury(req))) {
+      const cut = rows.map(access.forPicker);
+      for (const k of ["total", "limit", "offset"]) if (rows[k] !== undefined) cut[k] = rows[k];
+      rows = cut;
+    }
     if (rows && rows.total !== undefined) {
       res.set("X-Total-Count", String(rows.total));
       return res.json({
@@ -50,6 +68,10 @@ module.exports = {
       });
     }
     return res.json({ data: rows });
+  }),
+  // T-02: how many accounts in all and per category, for the chips.
+  summary: asyncHandler(async (req, res) => {
+    res.json({ data: await req.tenantDb((c) => service.summary(c)) });
   }),
   get: asyncHandler(async (req, res) => {
     const r = await req.tenantDb((c) => service.get(c, req.params.id));
@@ -69,34 +91,43 @@ module.exports = {
   }),
 
   update: asyncHandler(async (req, res) => {
-    res.json({ data: await req.tenantDb((c) => service.update(c, {
+    const data = await req.tenantDb((c) => service.update(c, {
       id: req.params.id,
       patch: pick(req.body, UPDATE_FIELDS),
       actor: actor(req),
-    })) });
+      env: req.env,
+    }));
+    res.status(statusOf(data)).json({ data });
   }),
 
   setActive: asyncHandler(async (req, res) => {
-    res.json({ data: await req.tenantDb((c) => service.setActive(c, {
+    const data = await req.tenantDb((c) => service.setActive(c, {
       id: req.params.id,
       active: req.body.active === true,
       forceClearPrimary: req.body.force_clear_primary === true,
       replacementAccountId: req.body.replacement_account_id || null,
       actor: actor(req),
-    })) });
+      env: req.env,
+    }));
+    res.status(statusOf(data)).json({ data });
   }),
 
   setPrimary: asyncHandler(async (req, res) => {
-    res.json({ data: await req.tenantDb((c) => service.setPrimary(c, {
-      id: req.params.id, actor: actor(req),
-    })) });
+    const data = await req.tenantDb((c) => service.setPrimary(c, {
+      id: req.params.id, actor: actor(req), env: req.env,
+    }));
+    res.status(statusOf(data)).json({ data });
   }),
 
   verify: asyncHandler(async (req, res) => {
-    res.json({ data: await req.tenantDb((c) => service.verify(c, {
-      id: req.params.id, actor: actor(req),
-    })) });
+    const data = await req.tenantDb((c) => service.verify(c, {
+      id: req.params.id, actor: actor(req), env: req.env,
+    }));
+    res.status(statusOf(data)).json({ data });
   }),
+
+  approveChange: asyncHandler(async (req, res) => res.json({ data: await decideChange(req, "approve") })),
+  rejectChange: asyncHandler(async (req, res) => res.json({ data: await decideChange(req, "reject") })),
 
   unverify: asyncHandler(async (req, res) => {
     res.json({ data: await req.tenantDb((c) => service.unverify(c, {
@@ -201,7 +232,7 @@ module.exports = {
   dossier: asyncHandler(async (req, res) => {
     const treasury360 = require("../treasury-360.service");
     const data = await req.tenantDb((c) => treasury360.load(c, {
-      id: req.params.id, actor: actor(req),
+      id: req.params.id, actor: actor(req), viewer: viewerOf(req),
     }));
     if (!data) throw new AppError("NOT_FOUND", "Treasury account not found", 404);
     res.json({ data });

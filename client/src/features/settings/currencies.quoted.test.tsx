@@ -93,11 +93,11 @@ describe("Currencies page — rates read foreign-first", () => {
     const user = userEvent.setup();
     renderScreen(<CurrenciesPage />, { routes });
     await user.click(await screen.findByText("Pound Sterling"));
-    await user.click(await screen.findByRole("button", { name: "Set rate" }));
+    await user.click(await screen.findByRole("button", { name: "Set Rate" }));
     const dialog = await screen.findByRole("dialog");
     await user.type(within(dialog).getByPlaceholderText("655.957"), "800");
     expect(within(dialog).getByText(/saved as 1 XAF = 0\.00125 GBP/)).toBeInTheDocument();
-    await user.click(within(dialog).getByRole("button", { name: "Save rate" }));
+    await user.click(within(dialog).getByRole("button", { name: "Save Rate" }));
     await waitFor(() => expect(posts.some((p) => p.path === "/currencies/rates")).toBe(true));
     const body = posts.find((p) => p.path === "/currencies/rates")!.init!.body as Record<string, unknown>;
     expect(body).toMatchObject({ base: "XAF", quote: "GBP", rate: 0.00125 });
@@ -109,9 +109,9 @@ describe("Currencies page — the fixed EUR parity (meeting 6, F1)", () => {
     const user = userEvent.setup();
     renderScreen(<CurrenciesPage />, { routes });
     await user.click(await screen.findByText("Euro"));
-    expect(await screen.findByText("Fixed parity (BEAC)")).toBeInTheDocument();
+    expect(await screen.findByText("Fixed Parity (BEAC)")).toBeInTheDocument();
     expect(screen.getAllByText("1 EUR = 655.957 XAF").length).toBeGreaterThan(0);
-    expect(screen.queryByRole("button", { name: "Set rate" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Set Rate" })).not.toBeInTheDocument();
     // The list marks it too.
     expect(screen.getAllByText("Fixed").length).toBeGreaterThan(0);
   });
@@ -123,9 +123,9 @@ describe("Currencies page — a manual rate stands until released (meeting 6, 3.
     renderScreen(<CurrenciesPage />, { routes });
     await user.click(await screen.findByText("Pound Sterling"));
     expect(await screen.findByText(/A manual rate stands: 1 GBP = 769\.231 XAF/)).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Follow the feed again" }));
+    await user.click(screen.getByRole("button", { name: "Follow the Feed Again" }));
     const dialog = await screen.findByRole("dialog");
-    await user.click(within(dialog).getByRole("button", { name: "Follow the feed again" }));
+    await user.click(within(dialog).getByRole("button", { name: "Follow the Feed Again" }));
     await waitFor(() => expect(posts.some((p) => p.path === "/currencies/rates/release")).toBe(true));
     const body = posts.find((p) => p.path === "/currencies/rates/release")!.init!.body as Record<string, unknown>;
     expect(body).toEqual({ base: "XAF", quote: "GBP" });

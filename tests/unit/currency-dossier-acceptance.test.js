@@ -26,6 +26,8 @@ const dossier = require("../../src/modules/master/currency/currency.dossier");
 const repo = require("../../src/modules/master/currency/currency.repo");
 
 afterEach(() => jest.restoreAllMocks());
+// Nothing posted unless a test says so (D3, base_locked).
+beforeEach(() => jest.spyOn(repo, "hasPostedEntries").mockResolvedValue(false));
 
 /** A promise plus its resolver, for gating concurrent reads. */
 function deferred() {
@@ -123,6 +125,8 @@ describe("dossier — contract assembly (audit #12)", () => {
     // Usage + total.
     expect(out.usage).toHaveLength(2);
     expect(out.usage_total).toBe(10);
+    // Nothing posted: Set as Base may be offered (D3).
+    expect(out.base_locked).toBe(false);
   });
 
   it("degrades to the base-currency shape — no rate pair, empty rate blocks", async () => {
@@ -153,5 +157,20 @@ describe("dossier — contract assembly (audit #12)", () => {
   it("throws NOT_FOUND for an unknown currency", async () => {
     jest.spyOn(repo, "getCurrency").mockResolvedValue(null);
     await expect(dossier.dossier({}, "ZZZ")).rejects.toMatchObject({ status: 404 });
+  });
+
+  it("locks the base once an entry is posted, for every currency but the base (D3)", async () => {
+    repo.hasPostedEntries.mockResolvedValue(true);
+    jest.spyOn(repo, "getCurrency").mockResolvedValue({ code: "EUR", is_base: false, is_active: true });
+    jest.spyOn(repo, "getBaseCode").mockResolvedValue("XAF");
+    jest.spyOn(repo, "rateHistory").mockResolvedValue({ rows: [], total: 0, limit: 50, offset: 0 });
+    jest.spyOn(repo, "lastSync").mockResolvedValue(null);
+    jest.spyOn(repo, "overrideLog").mockResolvedValue([]);
+    jest.spyOn(repo, "usageForCode").mockResolvedValue([]);
+    expect((await dossier.dossier({}, "EUR")).base_locked).toBe(true);
+
+    // With no base yet, naming the first one is not a change: never locked.
+    repo.getBaseCode.mockResolvedValue(null);
+    expect((await dossier.dossier({}, "EUR")).base_locked).toBe(false);
   });
 });

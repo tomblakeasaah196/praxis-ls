@@ -60,3 +60,83 @@ export function rateLabel(c: Code | null): string {
   return parts.join(" · ") || "—";
 }
 
+
+/* ── Applies To and Base Rule (audit TX-04, decision D6) ────────────────────
+ *
+ * Pick lists of the values the posting engine reads, with plain names. The
+ * values mirror src/modules/master/tax_jurisdiction/tax_jurisdiction.options.js,
+ * which the server validates against; tests/unit/tax-jurisdiction-audit.test.js
+ * pins that the two lists hold the same values. A value already stored that is
+ * not in the list is still shown, as its raw value, and stays selectable. */
+export type TaxOption = { value: string; label: string };
+
+export const APPLIES_TO_OPTIONS: readonly TaxOption[] = [
+  { value: "sales", label: "Sales" },
+  { value: "purchases", label: "Purchases" },
+  { value: "income", label: "Company Profit" },
+  { value: "salary", label: "Salaries" },
+  { value: "nonresident", label: "Non-Resident Suppliers" },
+];
+
+export const BASE_RULE_OPTIONS: readonly TaxOption[] = [
+  { value: "service_ht", label: "Services Before Tax" },
+  { value: "sale_ht", label: "Sales Before Tax" },
+  { value: "purchase_ht", label: "Purchases Before Tax" },
+  { value: "taxable_profit", label: "Taxable Profit" },
+  { value: "turnover", label: "Turnover" },
+  { value: "full_gross", label: "Gross Pay" },
+  { value: "gross", label: "Monthly Gross Pay" },
+  { value: "base_salary", label: "Base Salary" },
+  { value: "capped_750000", label: "Gross Pay to the CNPS Ceiling" },
+  { value: "taxable_salary", label: "Taxable Pay" },
+  { value: "net_taxable", label: "Net Taxable Pay" },
+  { value: "on_irpp", label: "IRPP Amount" },
+];
+
+/** The English name of a stored value, or the raw value when the list has none. */
+export function optionLabel(options: readonly TaxOption[], value: unknown): string {
+  if (value == null || value === "") return "";
+  const v = String(value);
+  return options.find((o) => o.value === v)?.label ?? v;
+}
+
+/** The list a picker offers: the known values, plus a stored one that is not. */
+export function optionsWith(options: readonly TaxOption[], stored: string): TaxOption[] {
+  if (!stored || options.some((o) => o.value === stored)) return [...options];
+  return [...options, { value: stored, label: stored }];
+}
+
+/**
+ * Today in Douala as an ISO day: Africa/Douala is UTC+1 all year, with no
+ * daylight saving. Withdraw is offered on a version that has not started by
+ * this day, which is the day the server decides it by
+ * (tax_jurisdiction.service.doualaToday), whatever zone the browser is in.
+ */
+export function doualaToday(now: number = Date.now()): string {
+  const d = new Date(now + 3600000);
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}`;
+}
+
+/** The ISO day after an ISO day. */
+export function dayAfter(isoDay: string): string {
+  const d = new Date(Date.parse(`${isoDay.slice(0, 10)}T00:00:00Z`) + 86400000);
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}`;
+}
+
+/**
+ * The earliest day an amendment may start (audit TX-01): the day after the
+ * version it will close, which is the open-ended one, as the server's
+ * `supersedeCode` closes the version with no end date. Without the versions
+ * (the Payroll page's Rates window passes only the current one), the current
+ * one. Null when there is nothing to order against.
+ */
+export function amendMinDate(
+  target: { current: Code | null; versions?: Code[] } | null | undefined,
+): string | null {
+  if (!target) return null;
+  const open = target.versions?.find((v) => !v.effective_to) ?? target.current;
+  const from = open?.effective_from ? String(open.effective_from).slice(0, 10) : "";
+  return from ? dayAfter(from) : null;
+}

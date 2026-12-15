@@ -234,3 +234,27 @@ describe("canOpenRoute", () => {
     expect(canOpenRoute(user(["mod-51"]), "/finance/invoices")).toBe(true);
   });
 });
+
+describe("D4: Treasury needs more than the pickers' view", () => {
+  const reader = (modules: string[], actions?: Record<string, string[]>) =>
+    ({ modules, groups: [], byGroup: {}, isCeo: false, version: "v", ...(actions ? { actions } : {}) }) as unknown as import("./nav-access").NavAccess;
+
+  it("view alone does not open the page, the 360 or the Master Data tab", () => {
+    const sales = reader(["MOD-09", "MOD-29"], { "MOD-29": ["create"] });
+    expect(canOpenRoute(sales, "/master/treasury-accounts")).toBe(false);
+    expect(canOpenRoute(sales, "/master/treasury-accounts/8f2c1a9e-0000-4000-8000-000000000001")).toBe(false);
+  });
+
+  it("edit on Treasury, or Journals view, opens it", () => {
+    expect(canOpenRoute(reader(["MOD-09"], { "MOD-09": ["edit"] }), "/master/treasury-accounts")).toBe(true);
+    expect(canOpenRoute(reader(["MOD-09", "MOD-55"], {}), "/master/treasury-accounts/x")).toBe(true);
+  });
+
+  it("a reader whose actions are unknown is offered it, as everywhere", () => {
+    expect(canOpenRoute(reader(["MOD-09"]), "/master/treasury-accounts")).toBe(true);
+  });
+
+  it("other Master Data pages are untouched", () => {
+    expect(canOpenRoute(reader(["MOD-09", "MOD-01"], {}), "/master/entities")).toBe(true);
+  });
+});

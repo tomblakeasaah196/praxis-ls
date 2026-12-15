@@ -174,11 +174,11 @@ describe("the rule that stops the thirteenth", () => {
 
   it("refuses a code with either side blank", () => {
     expect(() => assertPostingAccounts({ postsDebitAccount: "4452", postsCreditAccount: null }))
-      .toThrow(/debits AND/);
+      .toThrow(/debits and the account it credits/);
     expect(() => assertPostingAccounts({ postsDebitAccount: null, postsCreditAccount: "4432" }))
-      .toThrow(/debits AND/);
+      .toThrow(/debits and the account it credits/);
     expect(() => assertPostingAccounts({ postsDebitAccount: null, postsCreditAccount: null }))
-      .toThrow(/debits AND/);
+      .toThrow(/debits and the account it credits/);
   });
 
   it("names BOTH missing fields at once, so one fix round is enough", () => {
@@ -201,7 +201,7 @@ describe("the rule that stops the thirteenth", () => {
         { postsDebitAccount: "62", postsCreditAccount: "447" },
         new Set(["4111", "4432"]),
       ),
-    ).toThrow(/postable leaves/);
+    ).toThrow(/postable accounts of the chart of accounts/);
   });
 
   it("accepts a fully mapped code, and skips the leaf check with no list", () => {

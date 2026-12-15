@@ -29,6 +29,7 @@ const APPROVAL_SELECT = `
            WHEN 'client' THEN '/master/clients?focus=' || pcr.party_id::text
            WHEN 'supplier' THEN '/master/suppliers?focus=' || pcr.party_id::text
            WHEN 'corporate_entity' THEN '/master/corporate-entities/' || pcr.party_id::text
+           WHEN 'treasury_account' THEN '/master/treasury-accounts/' || pcr.party_id::text
          END) AS open_url,
          lr.kind       AS leave_kind,
          lr.starts_on  AS leave_starts,
@@ -70,7 +71,7 @@ const approvals = (c, { userId = null, roleIds = [], moduleKeys = [], grants = [
                    -- A master-data change is decided by the role its chain
                    -- names (D1): the role filter above already holds.
                    OR (at.workflow_id IS NOT NULL AND at.assigned_role_id = ANY($1::uuid[])
-                       AND at.module_key = ANY(ARRAY['MOD-01','MOD-03','MOD-04']::citext[]))
+                       AND at.module_key = ANY(ARRAY['MOD-01','MOD-03','MOD-04','MOD-09']::citext[]))
                    OR (at.decide_action IS NULL AND at.module_key = ANY($3::citext[]))
                    -- A decision taken with another grant (decisions.js): shown
                    -- to holders of that grant, "<module>:<action>".

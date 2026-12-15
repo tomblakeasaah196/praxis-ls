@@ -12,4 +12,6 @@ module.exports = {
   CODE_CREATED: "tax_code.created",
   CODE_UPDATED: "tax_code.updated",
   CODE_EXPIRED: "tax_code.expired",
+  // A version that had not started yet, removed (audit TX-03).
+  CODE_WITHDRAWN: "tax_code.withdrawn",
 };

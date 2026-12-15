@@ -89,14 +89,14 @@ beforeEach(() => {
 describe("Currencies page — C-PR-02 sync ops & rate history", () => {
   it("does not prefetch the unused /currencies/rates endpoint", async () => {
     renderScreen(<CurrenciesPage />, { routes: routes({ key_configured: true, scheduler_enabled: true, base: "XAF", last_run: null }) });
-    await screen.findByRole("heading", { name: /Currencies & FX/i });
+    await screen.findByRole("heading", { name: /^Currencies$/ });
     await waitFor(() => expect(gets.length).toBeGreaterThan(0));
     expect(gets.some((p) => p === "/currencies/rates" || p.startsWith("/currencies/rates?"))).toBe(false);
   });
 
   it("warns when no provider key is configured", async () => {
     renderScreen(<CurrenciesPage />, { routes: routes({ key_configured: false, scheduler_enabled: true, base: "XAF", last_run: null }) });
-    expect(await screen.findByText(/no provider key is configured/i)).toBeInTheDocument();
+    expect(await screen.findByText(/no provider key is set/i)).toBeInTheDocument();
   });
 
   it("warns when the nightly scheduler is disabled", async () => {
@@ -108,7 +108,9 @@ describe("Currencies page — C-PR-02 sync ops & rate history", () => {
         last_run: { base_code: "XAF", trigger: "manual", status: "ok", updated_count: 3, unsupported: [], reason: null, started_at: "2026-09-19T08:00:00.000Z", finished_at: "2026-09-19T08:00:05.000Z" },
       }),
     });
-    expect(await screen.findByText(/Nightly sync is disabled/i)).toBeInTheDocument();
+    // Plain words: no FX_SYNC_CRON (audit C-03).
+    expect(await screen.findByText(/Rates do not update by themselves each night/i)).toBeInTheDocument();
+    expect(screen.queryByText(/FX_SYNC_CRON/)).not.toBeInTheDocument();
   });
 
   it("surfaces the last sync error", async () => {
@@ -117,17 +119,18 @@ describe("Currencies page — C-PR-02 sync ops & rate history", () => {
         key_configured: true,
         scheduler_enabled: true,
         base: "XAF",
-        last_run: { base_code: "XAF", trigger: "cron", status: "error", updated_count: 0, unsupported: [], reason: "exchangerate-api: HTTP 500", started_at: "2026-09-19T00:00:00.000Z", finished_at: "2026-09-19T00:00:02.000Z" },
+        // The server sends the reason already plain (currency.sync publicReason).
+        last_run: { base_code: "XAF", trigger: "cron", status: "error", updated_count: 0, unsupported: [], reason: "The exchange-rate provider refused the key. Check it under Settings.", started_at: "2026-09-19T00:00:00.000Z", finished_at: "2026-09-19T00:00:02.000Z" },
       }),
     });
     expect(await screen.findByText(/Last sync failed/i)).toBeInTheDocument();
-    expect(await screen.findByText(/HTTP 500/i)).toBeInTheDocument();
+    expect(await screen.findByText(/refused the key\. Check it under Settings/i)).toBeInTheDocument();
   });
 
   it("shows who set a manual override in the rate-history table", async () => {
     const user = userEvent.setup();
     renderScreen(<CurrenciesPage />, { routes: routes({ key_configured: true, scheduler_enabled: true, base: "XAF", last_run: null }) });
-    await screen.findByRole("heading", { name: /Currencies & FX/i });
+    await screen.findByRole("heading", { name: /^Currencies$/ });
     await user.click(await screen.findByText("US Dollar"));
     // The override row names the actor.
     expect(await screen.findByText("Marie NGO")).toBeInTheDocument();
@@ -146,7 +149,7 @@ describe("Currencies page — C-PR-02 sync ops & rate history", () => {
       has_more: false,
     };
     renderScreen(<CurrenciesPage />, { routes: routes({ key_configured: true, scheduler_enabled: true, base: "XAF", last_run: null }) });
-    await screen.findByRole("heading", { name: /Currencies & FX/i });
+    await screen.findByRole("heading", { name: /^Currencies$/ });
     await user.click(await screen.findByText("US Dollar"));
     // First page: 2 rows, "Showing 2 of 4".
     expect(await screen.findByText(/Showing 2 of 4/i)).toBeInTheDocument();

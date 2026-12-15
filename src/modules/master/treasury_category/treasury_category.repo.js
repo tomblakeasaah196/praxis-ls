@@ -50,6 +50,20 @@ async function getCoa(client, code) {
 }
 
 /**
+ * The ledger accounts a category may hang its accounts under: class 5, not
+ * postable, active (TF-06). The new-category form offers these as a list
+ * rather than a code typed from memory.
+ */
+async function parents(client) {
+  const { rows } = await client.query(
+    "SELECT code, label_en, label_fr FROM chart_of_accounts " +
+    " WHERE class = 5 AND is_postable = false AND COALESCE(is_active, true) = true " +
+    " ORDER BY code",
+  );
+  return rows;
+}
+
+/**
  * Count treasury accounts that reference this category. Used by delete —
  * we refuse if the category is in use.
  */
@@ -68,4 +82,4 @@ async function del(client, id) {
   return rowCount > 0;
 }
 
-module.exports = { insert, get, update, list, getByCode, getCoa, countUsage, del };
+module.exports = { insert, get, update, list, getByCode, getCoa, countUsage, del, parents };

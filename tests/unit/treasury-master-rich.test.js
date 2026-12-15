@@ -90,7 +90,7 @@ describe("assertCreate — the shape the create service refuses", () => {
 
   test("refuses when category is missing", () => {
     expect(() => rules.assertCreate({ category: null })).toThrow(
-      /category_id is required/,
+      /Pick a category/,
     );
   });
 
@@ -102,7 +102,7 @@ describe("assertCreate — the shape the create service refuses", () => {
 
   test("refuses petty cash without a custodian — the whole point of the audit", () => {
     expect(() => rules.assertCreate({ category: pettyCat })).toThrow(
-      /needs a custodian/,
+      /Pick a Custodian/,
     );
   });
 
@@ -170,7 +170,7 @@ describe("category safety — freezing capability & coa_parent once accounts exi
 
     await expect(
       catService.update({}, { id: "cat-1", patch: { coa_parent_code: "571" } })
-    ).rejects.toThrow(/Cannot change CoA parent/);
+    ).rejects.toThrow(/Cannot change the parent ledger account/);
 
     catRepo.get.mockRestore();
     catRepo.countUsage.mockRestore();
@@ -190,7 +190,7 @@ describe("category safety — freezing capability & coa_parent once accounts exi
 
     await expect(
       catService.update({}, { id: "cat-1", patch: { requires_custodian: true } })
-    ).rejects.toThrow(/Cannot change capability flags/);
+    ).rejects.toThrow(/Cannot change the field groups/);
 
     catRepo.get.mockRestore();
     catRepo.countUsage.mockRestore();
@@ -216,7 +216,7 @@ describe("assertVerificationPrerequisites — Audit #7", () => {
         bank_name: null,
         account_number: "1234567890",
       }),
-    ).toThrow(/missing bank_name/);
+    ).toThrow(/Fill in Bank Name/);
   });
 
   test("passes for complete MoMo identity", () => {
@@ -236,7 +236,7 @@ describe("assertVerificationPrerequisites — Audit #7", () => {
         momo_number: "+237670000000",
         momo_network: null,
       }),
-    ).toThrow(/missing momo_network/);
+    ).toThrow(/Fill in MoMo Network/);
   });
 
   test("passes for complete petty cash", () => {
@@ -256,7 +256,7 @@ describe("assertVerificationPrerequisites — Audit #7", () => {
         custodian_user_id: null,
         float_limit: null,
       }),
-    ).toThrow(/missing custodian_user_id, float_limit/);
+    ).toThrow(/Fill in Custodian, Float Limit/);
   });
 });
 
@@ -270,7 +270,7 @@ describe("opening balance correction — Audit #13", () => {
   test("requires reason when correcting account with posted journals", () => {
     expect(() =>
       rules.assertOpeningBalanceCorrection({ hasJournals: true, reason: null }),
-    ).toThrow(/requires an explanation/);
+    ).toThrow(/needs a reason/);
     expect(
       rules.assertOpeningBalanceCorrection({
         hasJournals: true,
@@ -296,7 +296,7 @@ describe("primary account deactivation safety — Audit #12", () => {
 
     await expect(
       accService.setActive(mockClient, { id: "acc-1", active: false })
-    ).rejects.toThrow(/Cannot deactivate primary account/);
+    ).rejects.toThrow(/This is the primary account/);
 
     accRepo.get.mockRestore();
   });
@@ -396,7 +396,7 @@ describe("legacy shims — kept so the older tests and the older callers still p
   });
   test("assertMomo still requires a network for MoMo kinds", () => {
     expect(rules.assertMomo({ kind: "BANK" })).toBe(true);
-    expect(() => rules.assertMomo({ kind: "MOMO" })).toThrow(/network/);
+    expect(() => rules.assertMomo({ kind: "MOMO" })).toThrow(/Network/);
     expect(rules.assertMomo({ kind: "MOMO", momoNetwork: "MTN" })).toBe(true);
   });
 });

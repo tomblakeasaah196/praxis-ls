@@ -24,11 +24,12 @@
  *   arithmetic is spelled out instead.
  */
 import * as React from "react";
-import { tr } from "@/lib/i18n";
+import { tr, tv } from "@/lib/i18n";
 import { Pill, type Tone } from "@/components/ui/pill";
 import { Button } from "@/components/ui/button";
 import { FileDrop } from "@/components/ui/file-drop";
 import { Callout } from "@/components/ui/callout";
+import { InfoHint } from "@/components/ui/info-hint";
 import { EmptyState, ErrorState, LoadingRow } from "@/components/ui/states";
 import { errMsg } from "@/lib/use-resource";
 import { money, dateFmt, cell } from "@/lib/format";
@@ -49,6 +50,48 @@ const MATCH_TONE: Record<recon.MatchStatus, Tone> = {
   IGNORED: "mute",
 };
 
+/**
+ * How sure the matcher is, in words (TF-08): the tier ladder of
+ * reconciliation.rules.js §5, never "tier 1 · 92%". The rung says WHY it
+ * matched; the percentage stays beside it.
+ */
+const TIER_LABEL: Record<number, string> = {
+  1: "Same reference",
+  2: "Reference in the description",
+  3: "Same amount and date",
+  4: "Same amount, near date",
+  5: "Same amount, similar description",
+  6: "Amount within tolerance",
+};
+export function matchStrength(tier: number, confidence: number): string {
+  const why = TIER_LABEL[tier] ? tr(TIER_LABEL[tier]) : tr("Possible match");
+  return `${why} · ${tv("{{pct}}% sure", { pct: Math.round(confidence * 100) })}`;
+}
+
+/** A line's or a reconciliation's status in words, never the stored code. */
+const STATUS_WORDS: Record<string, string> = {
+  MATCHED: "Matched",
+  POSTED: "Posted",
+  PARTIAL: "Partly matched",
+  SUGGESTED: "Suggested",
+  UNMATCHED: "Unmatched",
+  IGNORED: "Set aside",
+  DRAFT: "Draft",
+  APPROVED_LOCKED: "Approved",
+  CANCELLED: "Cancelled",
+};
+const statusWords = (v: string) => tr(STATUS_WORDS[v] || "Draft");
+
+/** A section heading with its explanation behind the ⓘ (a sibling, never a child). */
+function Heading({ title, about }: { title: string; about?: string }) {
+  return (
+    <div className="flex items-center gap-1.5">
+      <h3 className="text-sm font-medium">{title}</h3>
+      {about && <InfoHint label={tv("About {{title}}", { title })}>{about}</InfoHint>}
+    </div>
+  );
+}
+
 /* ── the footing verdict, which decides whether an import may proceed ────── */
 
 function FootingBanner({ footing, currency }: { footing: recon.FootingResult; currency: string }) {
@@ -58,7 +101,7 @@ function FootingBanner({ footing, currency }: { footing: recon.FootingResult; cu
         <p className="micro text-muted-foreground">{footing.reason}</p>
         {footing.fees_included_in_balance === true && (
           <p className="micro text-muted-foreground">
-            {tr("This provider's balance already has each transaction's fee deducted — fees will be posted separately.")}
+            {tr("This provider's balance already has each fee deducted. Fees are posted separately.")}
           </p>
         )}
       </Callout>
@@ -79,19 +122,19 @@ function FootingBanner({ footing, currency }: { footing: recon.FootingResult; cu
           <div>
             <dt className="micro text-muted-foreground">{tr("Balances imply")}</dt>
             <dd className="text-sm tabular-nums">
-              {footing.expected === null ? "—" : money(footing.expected, currency)}
+              {footing.expected === null ? tr("Not stated") : money(footing.expected, currency)}
             </dd>
           </div>
           <div>
             <dt className="micro text-muted-foreground">{tr("Difference")}</dt>
             <dd className="text-sm tabular-nums text-bad">
-              {footing.difference === null ? "—" : money(footing.difference, currency)}
+              {footing.difference === null ? tr("Not stated") : money(footing.difference, currency)}
             </dd>
           </div>
         </dl>
         <p className="micro mt-2 text-muted-foreground">
           {footing.broke_at_row
-            ? tr("Start at the row named above — it is the likely mis-parse.")
+            ? tr("Start at the row named above: it is the likely misreading.")
             : tr("Usually a dropped row, a debit column read as a credit, or a thousands separator read as a decimal point. Check the column mapping and re-upload.")}
         </p>
       </Callout>
@@ -155,7 +198,7 @@ function MappingPane({
   return (
     <div className="space-y-4">
       <div className="rounded-lg border bg-muted/30 p-3">
-        <p className="text-sm font-medium">{tr("New statement layout")}</p>
+        <p className="text-sm font-medium">{tr("New Statement Layout")}</p>
         <p className="micro text-muted-foreground">{result.message}</p>
         {result.proposal.model_used && (
           <p className="micro mt-1 text-muted-foreground">
@@ -232,7 +275,7 @@ function MappingPane({
                     // mode. Mirrors NativeSelect in components/ui/modal.tsx.
                     className="w-full rounded-md border bg-background text-foreground px-2 py-1 text-sm [&>option]:bg-background [&>option]:text-foreground"
                   >
-                    <option value="">{tr("— not present —")}</option>
+                    <option value="">{tr("Not in this file")}</option>
                     {/* Ranked by plausibility rather than alphabetically: the
                         column the engine thinks is right sits at the top. */}
                     {(alternatives[f] ?? []).map((a) => (
@@ -244,7 +287,7 @@ function MappingPane({
                   </select>
                 </td>
                 <td className="px-3 py-1.5">
-                  {source[f] ? <Pill tone={source[f] === "model" ? "warn" : "mute"}>{source[f]}</Pill> : <span className="text-muted-foreground">—</span>}
+                  {source[f] ? <Pill tone={source[f] === "model" ? "warn" : "mute"}>{source[f] === "model" ? tr("Drafted by AI") : tr("From the file")}</Pill> : null}
                 </td>
               </tr>
             ))}
@@ -255,7 +298,7 @@ function MappingPane({
       {/* The preview is what makes a wrong map obvious: source values beside
           what the mapping turns them into. */}
       <div>
-        <p className="micro mb-1 text-muted-foreground">{tr("How the first rows will be read")}</p>
+        <p className="micro mb-1 text-muted-foreground">{tr("How the First Rows Will Be Read")}</p>
         <div className="overflow-x-auto rounded-lg border">
           <table className="w-full text-sm">
             <thead className="bg-muted/50">
@@ -274,7 +317,7 @@ function MappingPane({
                   <td className={`px-3 py-1.5 text-right tabular-nums ${num(r.amount) < 0 ? "text-bad" : ""}`}>
                     {money(num(r.amount), result.account.currency)}
                   </td>
-                  <td className="px-3 py-1.5 text-right tabular-nums">{num(r.fee) ? money(num(r.fee), result.account.currency) : "—"}</td>
+                  <td className="px-3 py-1.5 text-right tabular-nums">{num(r.fee) ? money(num(r.fee), result.account.currency) : ""}</td>
                   <td className="px-3 py-1.5">{cell(r.description as string)}</td>
                   <td className="px-3 py-1.5">{cell(r.external_ref as string)}</td>
                 </tr>
@@ -288,14 +331,14 @@ function MappingPane({
       <div className="flex gap-2">
         {canEdit && (
           <Button onClick={save} disabled={busy || !verification.ok}>
-            {busy ? tr("Saving…") : tr("Confirm mapping and continue")}
+            {busy ? tr("Saving…") : tr("Confirm Mapping and Continue")}
           </Button>
         )}
         <Button variant="outline" onClick={onCancel}>{tr("Cancel")}</Button>
+        <InfoHint label={tr("About confirming the mapping")}>
+          {tr("Confirmed once. Every future statement with this layout imports without asking; if the institution changes its export, you will be asked again rather than the file being read wrongly.")}
+        </InfoHint>
       </div>
-      <p className="micro text-muted-foreground">
-        {tr("Confirmed once. Every future statement with this layout imports without asking; if the institution changes its export, you will be asked again rather than the file being read wrongly.")}
-      </p>
     </div>
   );
 }
@@ -422,12 +465,12 @@ function MatchQueue({
                     {money(num(l.amount), l.currency || currency)}
                     {num(l.fee_amount) > 0 && (
                       <span className="micro block text-muted-foreground">
-                        {tr("fee")} {money(num(l.fee_amount), l.currency || currency)}
+                        {tv("Fee {{amount}}", { amount: money(num(l.fee_amount), l.currency || currency) })}
                       </span>
                     )}
                   </td>
                   <td className="px-3 py-1.5">
-                    <Pill tone={MATCH_TONE[l.match_status]}>{l.match_status.toLowerCase()}</Pill>
+                    <Pill tone={MATCH_TONE[l.match_status]}>{statusWords(l.match_status)}</Pill>
                   </td>
                   <td className="px-3 py-1.5 text-right">
                     {l.match_status !== "IGNORED" && !l.duplicate_of && (
@@ -447,9 +490,14 @@ function MatchQueue({
                     <td colSpan={5} className="px-3 py-2">
                       {matches.length === 0 ? (
                         <div className="flex flex-wrap items-center justify-between gap-3">
-                          <p className="micro text-muted-foreground">
-                            {tr("Nothing in the ledger explains this line. It is probably a bank charge, interest, or a receipt nobody recorded — post it, or set it aside.")}
-                          </p>
+                          <div className="flex items-center gap-1.5">
+                            <p className="micro text-muted-foreground">
+                              {tr("Nothing in the ledger explains this line. Post it, or set it aside.")}
+                            </p>
+                            <InfoHint label={tr("What an unexplained line usually is")}>
+                              {tr("Usually a bank charge, interest, or a receipt nobody recorded.")}
+                            </InfoHint>
+                          </div>
                           {canEdit && (
                           <div className="flex items-center gap-2">
                             {l.proposed_entry_id ? (
@@ -460,7 +508,7 @@ function MatchQueue({
                                 onClick={() => void act(() => recon.proposeEntry(l.statement_line_id))}
                                 disabled={busy}
                               >
-                                {tr("Propose draft entry")}
+                                {tr("Propose Draft Entry")}
                               </Button>
                             )}
                             <Button
@@ -469,7 +517,7 @@ function MatchQueue({
                               onClick={() => void act(() => recon.ignoreLine(l.statement_line_id, "set aside by the treasurer"))}
                               disabled={busy}
                             >
-                              {tr("Set aside")}
+                              {tr("Set Aside")}
                             </Button>
                           </div>
                           )}
@@ -479,10 +527,10 @@ function MatchQueue({
                           {matches.map((m) => (
                             <li key={m.match_id} className="flex flex-wrap items-center gap-2 rounded-md border bg-background p-2">
                               <Pill tone={m.status === "CONFIRMED" ? "ok" : "warn"}>
-                                {tr("tier")} {m.tier} · {Math.round(num(m.confidence) * 100)}%
+                                {matchStrength(m.tier, num(m.confidence))}
                               </Pill>
                               <span className="text-sm">
-                                {dateFmt(m.entry_date)} · {m.journal_code}-{m.entry_no} · {cell(m.description)}
+                                {dateFmt(m.entry_date)} · {m.journal_code} {m.entry_no} · {cell(m.description)}
                               </span>
                               <span className="tabular-nums text-sm">
                                 {money(num(m.debit) - num(m.credit), currency)}
@@ -596,10 +644,10 @@ function ReconciliationPane({
         )}
         {row && (
           <Button variant="outline" onClick={issue} disabled={busy}>
-            {tr("Issue document")}
+            {tr("Issue Document")}
           </Button>
         )}
-        {row && <Pill tone={row.status === "APPROVED_LOCKED" ? "ok" : "warn"}>{row.status.toLowerCase()}</Pill>}
+        {row && <Pill tone={row.status === "APPROVED_LOCKED" ? "ok" : "warn"}>{statusWords(row.status)}</Pill>}
       </div>
       )}
 
@@ -607,7 +655,7 @@ function ReconciliationPane({
         <Callout tone="ok" title={tr("Filed in the vault")}>
           {tr("État de rapprochement")} {issued}
           {row && row.status !== "APPROVED_LOCKED"
-            ? ` — ${tr("marked DRAFT, because the reconciliation is not approved yet.")}`
+            ? `. ${tr("It is marked Draft until the reconciliation is approved.")}`
             : ""}
         </Callout>
       )}
@@ -638,7 +686,7 @@ function ReconciliationPane({
           </dl>
           {gap !== 0 && (
             <p className="micro mt-3 text-muted-foreground">
-              {tr("A reconciliation cannot be approved while anything is unexplained. Match the remaining lines, or post the ones the ledger is missing.")}
+              {tr("Match or post the remaining lines before approving.")}
             </p>
           )}
           <p className="micro mt-2 text-muted-foreground">
@@ -660,7 +708,7 @@ function ReconciliationPane({
 /* ── the tab ─────────────────────────────────────────────────────────────── */
 
 export function ReconciliationTab({
-  accountId, entityId, currency, categoryCode, requiresCustodian, floatLimit,
+  accountId, entityId, currency, categoryCode, requiresCustodian, floatLimit, custodianUserId = null,
 }: {
   accountId: string;
   entityId: string;
@@ -670,6 +718,8 @@ export function ReconciliationTab({
   requiresCustodian: boolean;
   /** treasury_account.float_limit, for the count sheet's over-float warning. */
   floatLimit?: number | null;
+  /** The custodian, who cannot witness their own cash count (TF-02). */
+  custodianUserId?: string | null;
 }) {
   const [statements, setStatements] = React.useState<recon.BankStatement[] | null>(null);
   const [selected, setSelected] = React.useState<recon.BankStatement | null>(null);
@@ -753,7 +803,7 @@ export function ReconciliationTab({
   // Audit #10: separate bank-statement, cash-vault, petty-cash, and MoMo reconciliation modes
   const isCashCountMode = requiresCustodian || categoryCode === "CASH" || categoryCode === "PETTY_CASH";
   if (isCashCountMode) {
-    return <CashCountSheet accountId={accountId} currency={currency} floatLimit={floatLimit} />;
+    return <CashCountSheet accountId={accountId} currency={currency} floatLimit={floatLimit} custodianUserId={custodianUserId} />;
   }
 
   return (
@@ -762,10 +812,10 @@ export function ReconciliationTab({
       {canCreate && (
       <section className="space-y-3 rounded-xl border bg-card p-4">
         <div>
-          <h3 className="text-sm font-medium">{tr("Import a statement")}</h3>
-          <p className="micro text-muted-foreground">
-            {tr("CSV, Excel, PDF, camt.053 or MT940. The file is checked before anything is stored — nothing is imported until you accept the preview.")}
-          </p>
+          <Heading
+            title={tr("Import a Statement")}
+            about={tr("CSV, Excel, PDF, camt.053 or MT940. The file is checked first, and nothing is imported until you accept the preview.")}
+          />
         </div>
 
         <FileDrop
@@ -780,7 +830,7 @@ export function ReconciliationTab({
             if (f) void doPreview(f);
           }}
           accept={ACCEPT}
-          hint={tr("Drop the export from your bank or mobile-money portal")}
+          hint={tr("Drop the export from your bank or Mobile Money portal")}
           disabled={busy}
         />
 
@@ -822,7 +872,7 @@ export function ReconciliationTab({
             {preview.ocr && preview.ocr.used && (
               <Callout tone="warn" title={tr("These figures were read off a scan")}>
                 <p className="micro text-muted-foreground">
-                  {tr("This PDF had no text layer, so it was read by OCR — the numbers below are our reading of a picture, not an export the institution produced.")}{" "}
+                  {tr("This PDF had no text layer, so it was read by OCR. The numbers below are a reading of a picture, not an export from the institution.")}{" "}
                   {preview.ocr.pages_read}/{preview.ocr.pages} {tr("page(s) read.")}{" "}
                   {tr("Check them against the paper; the totals check below is the arithmetic backstop.")}
                 </p>
@@ -877,7 +927,7 @@ export function ReconciliationTab({
               </div>
             ) : preview.footing.foots === false ? (
               <p className="micro text-muted-foreground">
-                {tr("Fix the file or the column mapping and upload again — importing a statement that does not add up would reconcile your books against a mis-parse.")}
+                {tr("Fix the file or the column mapping and upload again. A statement that does not add up would reconcile your books against a misreading.")}
               </p>
             ) : (
               <Button onClick={doImport} disabled={busy}>
@@ -891,7 +941,7 @@ export function ReconciliationTab({
 
       {/* ── 2. history ────────────────────────────────────────────────────── */}
       <section className="space-y-3 rounded-xl border bg-card p-4">
-        <h3 className="text-sm font-medium">{tr("Statements")}</h3>
+        <Heading title={tr("Statements")} />
         {statements === null ? (
           <LoadingRow />
         ) : statements.length === 0 ? (
@@ -927,7 +977,7 @@ export function ReconciliationTab({
                       {s.ocr_used && <Pill tone="warn">{tr("OCR")}</Pill>}
                     </td>
                     <td className="px-3 py-1.5 text-right tabular-nums">{s.line_count}</td>
-                    <td className="px-3 py-1.5 text-right tabular-nums">{String(s.unmatched_count ?? "—")}</td>
+                    <td className="px-3 py-1.5 text-right tabular-nums">{s.unmatched_count === null || s.unmatched_count === undefined ? "" : String(s.unmatched_count)}</td>
                     <td className="px-3 py-1.5">
                       {/* Three states, not two: null means we could not check. */}
                       {s.foots === true ? <Pill tone="ok">{tr("yes")}</Pill>
@@ -946,25 +996,24 @@ export function ReconciliationTab({
       {/* ── 3. match ──────────────────────────────────────────────────────── */}
       {selected && (
         <section className="space-y-3 rounded-xl border bg-card p-4">
-          <div>
-            <h3 className="text-sm font-medium">{tr("Match against the ledger")}</h3>
-            <p className="micro text-muted-foreground">
-              {tr("Candidates are scored deterministically — only an exact reference hit is accepted automatically. Everything else waits for you.")}
-              {categoryCode && categoryCode.includes("MOMO") && ` ${tr("Mobile-money fees are allowed for when comparing amounts.")}`}
-            </p>
-          </div>
+          <Heading
+            title={tr("Match Against the Ledger")}
+            about={
+              categoryCode && categoryCode.includes("MOMO")
+                ? `${tr("Candidates are scored by fixed rules. Only an exact reference is accepted automatically; everything else waits for you.")} ${tr("Mobile Money fees are allowed for when comparing amounts.")}`
+                : tr("Candidates are scored by fixed rules. Only an exact reference is accepted automatically; everything else waits for you.")
+            }
+          />
           <MatchQueue statement={selected} currency={currency} onChanged={() => void load()} />
         </section>
       )}
 
       {/* ── 4. sign off ───────────────────────────────────────────────────── */}
       <section className="space-y-3 rounded-xl border bg-card p-4">
-        <div>
-          <h3 className="text-sm font-medium">{tr("État de rapprochement")}</h3>
-          <p className="micro text-muted-foreground">
-            {tr("The signed statement an auditor asks for. It cannot be approved while anything is unexplained.")}
-          </p>
-        </div>
+        <Heading
+          title={tr("État de rapprochement")}
+          about={tr("The signed statement an auditor asks for. It cannot be approved while anything is unexplained.")}
+        />
         <ReconciliationPane accountId={accountId} statement={selected} currency={currency} />
       </section>
     </div>
