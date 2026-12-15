@@ -1867,8 +1867,9 @@ async function praxisAnswers(title, { body, status } = {}) {
  *   TEST  one invited auditor whose access ends in 90 days: Portal Access was empty in both
  *         environments. No client login: the client portal is off on a new company (audit P-04), and
  *         the page says so rather than listing logins nobody can use.
- *   LIVE  one open access review, so Audit Log · Access Reviews is not empty. Reviews are kept with the
- *         people they review, in LIVE.
+ *   LIVE  one open access review, so Audit Log · Access Reviews is not empty (reviews are kept with the
+ *         people they review, in LIVE), and something waiting for the CEO on Approvals: with nothing
+ *         pending, the client's credit limit change is raised again as Master Data grounds it.
  * Invented people only, on example addresses. Idempotent: a second run adds nothing.
  */
 async function ensureControlData(log = console.warn) {
@@ -1888,7 +1889,10 @@ async function ensureControlData(log = console.warn) {
   }
 
   const l = await tenantClient(SLUG, "live");
+  let waiting = true;
   try {
+    // Approvals reads what waits in LIVE (pending approvals only exist there).
+    waiting = !!(await l.query("SELECT 1 FROM approval_task WHERE status = 'PENDING'")).rows[0];
     if (!(await l.query("SELECT 1 FROM access_review WHERE completed_at IS NULL")).rows[0]) {
       const ceo = (await l.query("SELECT user_id FROM app_user WHERE lower(email::text) = $1", [require("./cast").emailOf("patrick")])).rows[0];
       const reviews = require("../../src/modules/security/audit_ledger/audit_ledger.service");
@@ -1898,6 +1902,8 @@ async function ensureControlData(log = console.warn) {
   } finally {
     await l.end();
   }
+  // Nothing waiting: the client's credit limit change waits for the CEO again, as Master Data grounds it.
+  if (!waiting) await resetMasterDataTakes(log);
 }
 
 module.exports = { SLUG, ORIGIN, PASSWORD, guard, tenantClient, applyBranding, switchOnAssistant, ensureEntity, ensureCast, ensureSandboxData, ensureMasterDataParties, resetMasterDataTakes, MASTER_DATA_TAKE_CLIENTS, newCompanyGrantStatement, ensureWorkspaceData, ensureCommsData, resetCommsTakes, steady, ensureSupportData, praxisAnswers, SUPPORT_TICKETS, ensureMyHrData, ensureMyPapers, resetMyHrTakes, forgetLeaveRequests, MY_HR_LEAVE_REASONS, lateDay, spokenDay, WORKSPACE_DAY, shiftDay, byDay, monthBefore, invite, ready, resetSecurity, setQuickPin, enableAuthenticator, codeFor, freshCode, ensureControlData };
