@@ -1054,4 +1054,6 @@ And while building PR 1, found and not fixed there (each belongs to another PR o
   before a series issues, a module switched off hidden everywhere with a Status column in the
   Catalogue, the website on its own grant (MOD-80) and rebuilt as one card per public page with a
   Section picker on a phone, and three Settings labels whose French was another screen's meaning
-  (Lead, Copy, Company Default).
+  (Lead, Copy, Company Default). The Control and Library chapters were read against these fixes and
+  need no change: staff emails, a switched-off module and the website's picture grant are not on
+  their screens.
