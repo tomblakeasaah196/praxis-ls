@@ -182,6 +182,37 @@ async function signIn(page, origin, email, password) {
   await account.waitFor({ state: "visible", timeout: 5000 });
   await settle(page, 700);
   await clearOffers(page);
+  // Nothing in flight before the shot opens its own page: a session refresh the first page sent just after the
+  // sign-in, cut off by that load, rotated the token on the server while the browser kept the old one, and the
+  // next page's refresh then read as a stolen token and ended the session (doc/TRAINING_VIDEOS.md §6.37).
+  await quietApi(page);
+}
+
+/**
+ * Until no call to the API has been in flight for `still` ms (at most `max` ms). `waitForLoadState` cannot do it:
+ * once a page has been idle, it answers at once, whatever started since.
+ */
+async function quietApi(page, { still = 1500, max = 8000 } = {}) {
+  const open = new Set();
+  const api = (r) => new URL(r.url()).pathname.startsWith("/api/");
+  const on = (r) => { if (api(r)) open.add(r); };
+  const off = (r) => open.delete(r);
+  page.on("request", on);
+  page.on("requestfinished", off);
+  page.on("requestfailed", off);
+  try {
+    const until = now() + max / 1000;
+    let calm = now();
+    while (now() < until) {
+      if (open.size) calm = now();
+      else if (now() - calm >= still / 1000) break;
+      await sleep(0.1);
+    }
+  } finally {
+    page.off("request", on);
+    page.off("requestfinished", off);
+    page.off("requestfailed", off);
+  }
 }
 
 /**
@@ -333,4 +364,4 @@ async function film(plan, out, opts) {
   }
 }
 
-module.exports = { film, settle, clearOffers, named, GAP, LEAD, TAIL };
+module.exports = { film, settle, clearOffers, named, quietApi, GAP, LEAD, TAIL };

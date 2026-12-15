@@ -146,7 +146,8 @@ Under the preview:
    | **Expiry Date** | When it stops being valid, `31/12/2027`. The Library warns 60 days before | No |
    | **Tags** | Words to find it by, separated by commas | No |
 
-5. Press **Upload**. Each file shows **Upload complete** when it is in.
+5. Press **Upload**. Each file shows its progress. When every file is in, the window closes and a message
+   says what arrived.
 
 ### Upload a New Version {#lib-new-version needs="MOD-64 create"}
 
@@ -195,6 +196,8 @@ A staff paper removed on the employee's own record goes to the Trash in the same
 | File is empty | The file has no content | Choose the right file |
 | A newer version of this file exists. Replace that one. | Someone uploaded a version since you opened it | Open the newest version and press **Upload New Version** there |
 | Some files did not upload. Try again. | A file did not reach the server | Press **Upload** again |
+| Customs Brokerage Agreement 2027 is in the Library. | The file you titled is in | Nothing |
+| 3 documents are in the Library. | Every file you chose is in | Nothing |
 | No documents match | Nothing fits your search or filters | Press **Clear Filters** |
 
 ## Trash {#lib-trash screen=/library/trash needs="MOD-64 delete or MOD-03 delete or MOD-04 delete or MOD-01 delete or MOD-12 delete"}

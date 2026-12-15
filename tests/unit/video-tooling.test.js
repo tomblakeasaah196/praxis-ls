@@ -490,3 +490,28 @@ describe("a filming browser never reaches the deployed tenant (15/12/2026)", () 
     }
   });
 });
+
+describe("the Library's sample downloads are made once, on the newest version (15/12/2026)", () => {
+  // Checked before the version was chosen, a second run found Brice's download on version 2 and put it on
+  // version 1, so the Activity view filmed it twice.
+  it("chooses the newest version first, then checks it", () => {
+    const src = fs.readFileSync(path.join(__dirname, "../../scripts/video/ground.js"), "utf8");
+    const from = src.indexOf("async function ensureLibraryData(");
+    const body = src.slice(from, src.indexOf("\nasync function ", from + 1));
+    expect(body).toMatch(/WITH d AS \(SELECT dv\.doc_id FROM document_vault dv WHERE \$\{match\} AND dv\.trashed_at IS NULL ORDER BY dv\.version_no DESC LIMIT 1\)/);
+    expect(body).toMatch(/WHERE NOT EXISTS \(SELECT 1 FROM document_activity a WHERE a\.doc_id = d\.doc_id/);
+  });
+});
+
+describe("a shot opens its page only once the sign-in's calls are over (15/12/2026)", () => {
+  // The sign-in's first page refreshed the session a second later; the shot's own page load cut that call off,
+  // so the server had rotated the token and the browser had not, and the next refresh ended the session.
+  it("waits for the API to fall quiet at the end of the sign-in", () => {
+    const src = fs.readFileSync(path.join(__dirname, "../../scripts/video/film.js"), "utf8");
+    const signIn = src.slice(src.indexOf("async function signIn("), src.indexOf("async function quietApi("));
+    expect(signIn).toMatch(/await quietApi\(page\);\n\}/);
+    const quiet = src.slice(src.indexOf("async function quietApi("));
+    expect(quiet).toMatch(/page\.on\("request", on\)/);
+    expect(quiet).toMatch(/page\.on\("requestfailed", off\)/);
+  });
+});

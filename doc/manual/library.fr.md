@@ -152,7 +152,8 @@ Sous l'aperçu :
    | **Expiry Date** (« Date d’expiration ») | Quand il cesse d'être valable, par exemple `31/12/2027`. La bibliothèque prévient 60 jours avant | Non |
    | **Tags** (« Étiquettes ») | Des mots pour le retrouver, séparés par des virgules | Non |
 
-5. Appuyez sur **Upload** (« Importer »). Chaque fichier affiche **Upload complete** une fois arrivé.
+5. Appuyez sur **Upload** (« Importer »). Chaque fichier affiche sa progression. Quand tous sont arrivés, la
+   fenêtre se ferme et un message dit ce qui est arrivé.
 
 ### Téléverser une nouvelle version {#lib-new-version needs="MOD-64 create"}
 
@@ -203,6 +204,8 @@ Un document du personnel retiré sur la fiche même de l'employé va dans la cor
 | File is empty | Le fichier n'a pas de contenu | Choisissez le bon fichier |
 | A newer version of this file exists. Replace that one. | Quelqu'un a téléversé une version depuis que vous l'avez ouvert | Ouvrez la version la plus récente et appuyez sur **Upload New Version** (« Nouvelle version ») |
 | Some files did not upload. Try again. | Un fichier n'est pas arrivé au serveur | Appuyez à nouveau sur **Upload** (« Importer ») |
+| Customs Brokerage Agreement 2027 is in the Library. | Le fichier que vous avez titré est arrivé | Rien |
+| 3 documents are in the Library. | Tous les fichiers choisis sont arrivés | Rien |
 | No documents match | Rien ne correspond à votre recherche ou à vos filtres | Appuyez sur **Clear Filters** (« Effacer les filtres ») |
 
 ## Corbeille {#lib-trash screen=/library/trash needs="MOD-64 delete or MOD-03 delete or MOD-04 delete or MOD-01 delete or MOD-12 delete"}

@@ -1978,12 +1978,14 @@ async function ensureLibraryData(log = console.warn, { day = WORKSPACE_DAY } = {
     for (const [match, value, key, when] of downloads) {
       const u = reader[key];
       if (!u) continue;
+      // The newest version is chosen FIRST, then checked: checked first, a second run found the download on
+      // version 2 already and put it on version 1, so the Activity view listed it twice.
       await c.query(
-        `INSERT INTO document_activity (doc_id, user_id, action, created_at)
-         SELECT dv.doc_id, $2, 'DOWNLOADED', $3 FROM document_vault dv
-          WHERE ${match} AND dv.trashed_at IS NULL
-            AND NOT EXISTS (SELECT 1 FROM document_activity a WHERE a.doc_id = dv.doc_id AND a.user_id = $2 AND a.action = 'DOWNLOADED')
-          ORDER BY dv.version_no DESC LIMIT 1`, [value, u.user_id, when]);
+        `WITH d AS (SELECT dv.doc_id FROM document_vault dv WHERE ${match} AND dv.trashed_at IS NULL ORDER BY dv.version_no DESC LIMIT 1)
+         INSERT INTO document_activity (doc_id, user_id, action, created_at)
+         SELECT d.doc_id, $2, 'DOWNLOADED', $3 FROM d
+          WHERE NOT EXISTS (SELECT 1 FROM document_activity a WHERE a.doc_id = d.doc_id AND a.user_id = $2 AND a.action = 'DOWNLOADED')`,
+        [value, u.user_id, when]);
     }
   } finally {
     await c.end();

@@ -14,7 +14,7 @@
  * Version takes one file and keeps everything else from the file it replaces.
  */
 import * as React from "react";
-import { tr, trc } from "@/lib/i18n";
+import { tr, trc, tv } from "@/lib/i18n";
 import { cell } from "@/lib/format";
 import { errMsg, useResource } from "@/lib/use-resource";
 import { useCan } from "@/lib/route-access";
@@ -38,6 +38,7 @@ import { DateField } from "@/components/ui/date-field";
 import { Button } from "@/components/ui/button";
 import { ErrorState } from "@/components/ui/states";
 import { FilePicker, UploadList } from "@/components/ui/image-upload";
+import { useToast } from "@/components/ui/toast";
 import { SearchSelect, type Row } from "@/components/ui/search-select";
 import { EntityPicker } from "@/components/entity-picker";
 import { EmployeePicker } from "@/components/employee-picker";
@@ -92,6 +93,17 @@ const empty: UploadFiling = {
   replacesId: null,
 };
 
+/**
+ * What the toast says once every file is in: the file by its title when one file of the Library alone was
+ * titled, otherwise how many. A record's paper is named by its type and number only once it is listed.
+ */
+export function arrivedMessage({ newVersion, count, title }: { newVersion: boolean; count: number; title: string }): string {
+  if (newVersion) return tr("The new version is in the Library.");
+  if (count > 1) return tv("{{count}} documents are in the Library.", { count });
+  if (title) return tv("{{name}} is in the Library.", { name: title });
+  return tr("The document is in the Library.");
+}
+
 export function DocumentUploadDialog({
   open,
   replaces,
@@ -110,6 +122,7 @@ export function DocumentUploadDialog({
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const [prompt, promptDialog] = usePrompt();
+  const toast = useToast();
   const filingRef = React.useRef(filing);
   filingRef.current = filing;
   // How many files are chosen, read when each one is sent.
@@ -191,6 +204,9 @@ export function DocumentUploadDialog({
         setError(tr("Some files did not upload. Try again."));
         return;
       }
+      // The window closes the moment the server has answered, before anyone could read the list's
+      // "Upload complete": the message says what arrived (found filming the Library video, 15/12/2026).
+      toast.success(arrivedMessage({ newVersion, count: upload.items.length, title: library ? filing.title.trim() : "" }));
       onSaved();
       onClose();
     } catch (e) {

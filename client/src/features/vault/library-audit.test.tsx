@@ -206,3 +206,27 @@ describe("found while writing the chapter: the upload's Files read « Dossiers �
     expect(src.default).toContain('trc("Files", "upload")');
   });
 });
+
+describe("Upload Documents says what arrived (found filming the Library video, 15/12/2026)", () => {
+  // The window closed the moment the server answered, so nobody ever read the list's "Upload complete"
+  // and the only sign was a new row somewhere in the list.
+  it("names one titled file, counts several, and says a new version is in", async () => {
+    const { arrivedMessage } = await import("./document-upload");
+    expect(arrivedMessage({ newVersion: false, count: 1, title: "Customs Brokerage Agreement 2027" }))
+      .toBe("Customs Brokerage Agreement 2027 is in the Library.");
+    expect(arrivedMessage({ newVersion: false, count: 3, title: "" })).toBe("3 documents are in the Library.");
+    expect(arrivedMessage({ newVersion: false, count: 1, title: "" })).toBe("The document is in the Library.");
+    expect(arrivedMessage({ newVersion: true, count: 1, title: "" })).toBe("The new version is in the Library.");
+  });
+
+  it("is said once the upload has answered, before the window closes, in both languages", async () => {
+    const src = (await import("./document-upload.tsx?raw")).default;
+    const submit = src.slice(src.indexOf("async function submit()"));
+    expect(submit.indexOf("toast.success(arrivedMessage(")).toBeGreaterThan(submit.indexOf("await upload.start()"));
+    expect(submit.indexOf("toast.success(arrivedMessage(")).toBeLessThan(submit.indexOf("onClose();"));
+    const { fr } = await import("@/lib/i18n-dict");
+    const strings = (d: unknown) => (d as { strings: Record<string, string> }).strings;
+    expect(strings(fr)["{{name}} is in the Library."]).toBe("{{name}} est dans la bibliothèque.");
+    expect(strings(fr)["The new version is in the Library."]).toBe("La nouvelle version est dans la bibliothèque.");
+  });
+});

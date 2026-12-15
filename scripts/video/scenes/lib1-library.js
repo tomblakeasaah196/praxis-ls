@@ -225,9 +225,9 @@ module.exports = {
               await s.type(dlg(s).getByRole("textbox", { name: "Title", exact: true }), "Customs Brokerage Agreement 2027");
               await s.type(dlg(s).getByRole("textbox", { name: "Tags", exact: true }), "customs, contract");
             } },
-          { fr: "«Upload». «Upload complete» dit que le fichier est arrivé.",
-            en: "Upload. Upload complete says the file is in.",
-            do: async (s) => { await s.click(btn(s, "Upload", dlg(s))); await s.page.getByText("Upload complete").first().waitFor({ timeout: 15000 }).catch(() => null); await s.wait(0.6); } },
+          { fr: "«Upload». Chaque fichier montre sa progression. Quand tout est arrivé, la fenêtre se ferme et un message le dit.",
+            en: "Upload. Each file shows its progress. When everything is in, the window closes and a message says so.",
+            do: async (s) => { await s.click(btn(s, "Upload", dlg(s))); await soft(s, s.page.getByText("Customs Brokerage Agreement 2027 is in the Library.").first(), 8000); } },
           { fr: "Le voici en tête de la liste, dans «Operations».",
             en: "Here it is at the top of the list, under Operations.",
             do: async (s) => { await s.wait(1.2); await soft(s, row(s, "Customs Brokerage Agreement 2027"), 8000); } },
