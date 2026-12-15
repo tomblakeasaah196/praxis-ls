@@ -1,6 +1,6 @@
 # Master Data services audit, 15/12/2026
 
-The audit behind the Help Center chapter for Master Data, group 3 of 3: **Service Types, Financial Dictionary and Expense Rates** (`doc/HELP_CENTER.md` §13). 73 findings (15 high, 31 medium, 26 low, 1 for information; eleven of them, marked "Found while fixing" or "Found while checking", met during the fixes), met as a user would meet the screens: the lists, each record's page and its tabs, the forms, the rate grid, the settings and the import, as every role that opens them, on a computer and on a phone, in TEST and in LIVE, and followed to where each feeds: service types into operations files and quotations, the dictionary into costing sheets and invoices, expense rates into costing.
+The audit behind the Help Center chapter for Master Data, group 3 of 3: **Service Types, Financial Dictionary and Expense Rates** (`doc/HELP_CENTER.md` §13). 75 findings (15 high, 31 medium, 28 low, 1 for information; thirteen of them, marked "Found while fixing", "Found while checking" or "Found while writing", met during the fixes), met as a user would meet the screens: the lists, each record's page and its tabs, the forms, the rate grid, the settings and the import, as every role that opens them, on a computer and on a phone, in TEST and in LIVE, and followed to where each feeds: service types into operations files and quotations, the dictionary into costing sheets and invoices, expense rates into costing.
 
 The tracker is `doc/MASTER_DATA_SERVICES_AUDIT_TRACKER_2026-12-15.xlsx`. This file is its source and the record of the decisions. Group 1 (Clients, Suppliers, Corporate Entities) is `doc/MASTER_DATA_PARTIES_AUDIT_2026-12-14.md`; group 2 (Treasury, Currencies, Tax) is audited in its own chat.
 
@@ -91,6 +91,8 @@ Owner: **FIX** (this chat, before the chapter), **CHAPTER** (this chat, while wr
 | ST-23 | MED | Every dictionary line on a service type's Dictionary tab opened nothing: the link sent the line's code where the dictionary reads an id. Found while checking the fixes in the browser. | `service-type-dossier.tsx` `dictHref` | Send the id. | Seen |  | FIX |
 | ST-24 | MED | The Dictionary figure on a service type's page counted a denormalised column that names one service per line, so a line shared by several services counted for one of them: Sea Freight Import read 1 above a table of 95 lines, Air Freight Import 11 of 79. Found while checking the fixes in the browser. | `service_type.repo.js` `stats` | Count the tier join the tab lists. | Seen (data) |  | FIX |
 | ST-25 | LOW | The Commercial tab's column headers were in sentence case ("Billed net", "Valid until", "Total cost", "Shipping line" and five more), and its link read "Open Extra-charge Simulation" where Expense Rates says Extra Charges. Found while checking the fixes in the browser. | `service-type-commercial-tab.tsx` | Title Case, the French kept; one name for the simulation. | Seen |  | FIX |
+| ST-26 | LOW | A dictionary line's State on a service's Dictionary tab read "Disbursement" for a débours, the Category column's word one cell over, and "On" for every other line. Found while writing the chapter. | `service-type-dossier.tsx` `statePill` | Active or Inactive. | Seen |  | FIX |
+| ST-27 | LOW | The milestone chain's refusals reached the screen as written on the server, in lower case and with no stop ("a template needs at least 3 stages", "a stage needs a French label"). Found while writing the chapter. | `milestone.service.js` | Sentences. | Code |  | FIX |
 
 ### Financial Dictionary
 
@@ -148,3 +150,27 @@ Owner: **FIX** (this chat, before the chapter), **CHAPTER** (this chat, while wr
 |---|---|---|---|---|---|---|---|
 | G-01 | MED | TEST has 3 expense rates for 215 lines, so every carrier grid reads Set, Set, Set. No service type has a file whose chain is in progress with billing to show. | `scripts/tenant/seed-sandbox.sql; scripts/video/ground.js` | `ensureMasterDataServices`: rates for a handful of lines and carriers (one superseded, one scheduled), so the grid, Cost & Evolution and the costing feed have something to show. | Seen |  | CHAPTER |
 | G-02 | INFO | The cast covers the three screens: Josiane (Super Admin) edits service types, Brice (Operations) publishes a chain, Serge (Finance) keeps the dictionary and the rates, Arlette and Brice read. No one new is needed. | `scripts/video/cast.js` | None. | Seen |  | NONE |
+
+## State at Finish (15/12/2026)
+
+Every FIX row has a fix: 74 DONE, G-02 needs none. The tracker carries the files, the test and the date of each. Three fixes have no test of their own, and the tracker says so: the dictionary half of X-03, the navigation half of ER-15, and ST-25, which is wording.
+
+What changed, in short:
+
+- **D1.** One path for every rate write, `expense_rate.service.openSeries`. The same start day replaces a rate that has not started; a later rate in the series refuses the save until it is withdrawn; a started rate is never changed. Withdraw Rate takes back a rate set for later, after a confirmation, and is refused once it is in force.
+- **D2.** Costing no longer reads a deactivated carrier's rates. Deactivate asks first and says so.
+- **D3.** Seed 909995 renames the 37 dashed lines and the MSC carrier with parentheses, French in sentence case, only where the name is still the seeded one.
+- **D4.** A billable line needs a Sale rule in the shared schema (form, API, import). The 22 own-cost Expense lines and #A002 are no longer billable where unchanged; an invoice refusal names the line; the posting suggestion proposes the Sale rule, for the form and for Praxis AI.
+- **D5.** Spend lists only the documents of modules the reader holds, and totals in the base currency.
+- **D6.** After a first chain, a service with open files that have none offers Apply to the Open Files Without a Chain (POST /milestones/apply-to-open-files, and an AI write).
+- **D7.** The rates import is repaired and reached from Expense Rates › Import: template, preview, load.
+- **Found on the way:** the clearance flags dropped on every chain republish (ST-21), the dictionary links that opened nothing (ST-23), the Dictionary figure that counted one service per line (ST-24), the whole-list read capped at 50 (FD-21), and the Rate History link that did not open the history (ER-18).
+
+Checked on a local filming copy, in TEST, at 1440 wide, as Josiane, Brice and Serge: the three screens, each tab of a service and of a line, the rate grid, Set Rate (replace and schedule), the import dialogs and Carriers & Authorities. The pictures in `doc/manual/master-data-services.md` are those screens.
+
+Not verified, or left:
+
+- The D6 banner was not seen in TEST: every TEST file has a chain. It is covered by its tests.
+- Every seeded service type is System, so Archive was checked in tests, not on a seeded service.
+- The phone checks were a 390px viewport in Chromium, not a real phone.
+- The filming clock is 01/12/2026 while the server's is the real day, so a picture's "today" and a rate saved during filming can differ by days. The Spend tab is described in the chapter without a picture for that reason: the sample costings fall after the filming clock's day.
