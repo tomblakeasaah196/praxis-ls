@@ -953,7 +953,7 @@ check. Only you and HR see this page. You can also open it from your name at the
 | **Leave Left** | The days left of your annual leave. Press it to open [Leave](#ws-my-hr-leave) |
 | **Last Net Pay** | The net pay of your latest payslip, and its month. Press it to open [Pay](#ws-my-hr-pay) |
 | **Advance Owed** | What is still being taken back from your pay for an advance or another deduction. Press it to open [Pay](#ws-my-hr-pay) |
-| **Attendance This Month** | The days you came in out of the days expected this month, such as *18 of 20 days*. A dash until the month's first day has settled. Press it to open [Attendance](#ws-my-hr-attendance) |
+| **Attendance This Month** | The days you came in out of the days you were expected and that have settled this month, such as *18 of 20 days*. Approved leave does not count against it. A dash until the month's first day has settled. Press it to open [Attendance](#ws-my-hr-attendance) |
 | **Request Leave** | Asks HR for leave ([Request Leave](#ws-request-leave)) |
 | **Request an Advance** | Asks HR for a salary advance ([Request an Advance](#ws-request-advance)) |
 
@@ -1005,21 +1005,18 @@ account to your employee record, then open the page again.
 ## Attendance {#ws-my-hr-attendance screen=/workspace/my-hr?tab=attendance}
 
 Attendance shows the days you clocked in and out, as your company counts them: on time, late, absent, on
-leave. A day settles on its own overnight, so today appears tomorrow.
+leave. Today appears the moment you clock in, and it is the same in Live and Test: there is one clock.
 
 ![Your attendance over a quarter](shot:ws-my-hr-attendance)
 
 | Part | What it shows |
 |---|---|
 | **7 Days**, **This Month**, **This Quarter**, **This Year**, **Custom** | The window shown. It opens on **This Month**, to today. **Custom** shows **From** and **To** to set your own dates |
-| **CSV** and **Excel** | Download the window as a file |
-| **Punctuality** | The share of your working days you arrived on time, with how many days that is |
-| **Hours worked** | The hours between your clock-ins and clock-outs in the window |
-| **Late** | The days you arrived late, with the minutes in all |
-| **Absences** | The days you were expected and did not clock in, out of the days expected |
-| **On Site** | The share of your clock-ins made at your worksite, with how many carried no location |
-| **Days off** | Days of leave and public holidays in the window |
-| **Deducted** and **Waived** | Shown only when a late day or an absence cost you pay, or HR waived that cost |
+| **Download Excel** | The download icon. Downloads the window as an Excel file |
+| **Attendance Rate** | The share of the days you were expected that you came in, with how many days that is. Approved leave does not count against it, and today counts once you have clocked in |
+| **Punctuality** | The share of the days you came in that you arrived on time, with how many days that is |
+| **Absences** | The days you were expected and did not clock in |
+| **Late** | The days you arrived late, with the time late in all |
 | The coloured squares | One square a day, one column a week: green present, amber late, red absent, blue on leave, grey a holiday or a day you are not expected. A dashed square is a day not settled yet |
 | The table | One row a day, newest first. **Times in Douala time** says which clock the times are read on |
 | **Where you clocked in** | A map of your clock-ins in the window, when they carried a location |
@@ -1055,7 +1052,7 @@ Your clock-in shows in this table the moment you make it.
 1. Open [My Workspace · My HR](/workspace/my-hr) and press **Attendance**.
 2. Press a period, such as **This Quarter**. The figures, the squares and the table change to it.
 3. For dates of your own, press **Custom**, then set **From** and **To**.
-4. To keep a copy, press **CSV** or **Excel**. The file downloads.
+4. To keep a copy, press **Download Excel**, the download icon. The file downloads.
 
 [Watch: another period, and the downloads](video:ws2-your-hr@02:00)
 
@@ -1063,8 +1060,8 @@ Your clock-in shows in this table the moment you make it.
 
 | Message | What it means | What to do |
 |---|---|---|
-| No settled days in this window | Nothing has been counted yet for these days. On the first of the month, **This Month** is empty. | Press **7 Days** or **This Quarter**, or come back tomorrow. |
-| Nothing to map | None of your clock-ins in the window carried a location. | Nothing. Your clock-ins still count. |
+| No settled days in this window | Nothing has been counted yet for these days. A day appears the moment someone clocks in. | Press **7 Days** or **This Quarter**. |
+| Nothing to map | None of your clock-ins in the window carried a location. When some did not, it says how many. | Nothing. Your clock-ins still count. |
 | This window was cut short | There were more days than one report can hold. | Choose a shorter period. |
 
 ## Leave {#ws-my-hr-leave screen=/workspace/my-hr?tab=leave}
@@ -1169,9 +1166,9 @@ Pay has three views: **Payslips**, **Advance Requests** and **Advances and Deduc
 | The month | The month paid, such as *November 2026* |
 | The status | **Approved**, **Validated** or **Paid** |
 | **Gross** and **Net** | Your pay before and after deductions, such as *850,000 XAF* and *702,400 XAF* |
-| **Confirm Receipt** | Signs your payslip as received, once it is validated or paid |
+| **Confirm Receipt** (the signature icon) | Signs your payslip as received, once it is validated or paid |
 | **Receipt Confirmed** | You have already confirmed it |
-| **Download PDF** | Downloads the payslip |
+| **Download PDF** (the download icon) | Downloads the payslip |
 
 The list shows 25 payslips at a time. Press **Next** and **Previous** to move through them.
 
@@ -1181,7 +1178,7 @@ The list shows 25 payslips at a time. Press **Next** and **Previous** to move th
 
 1. Open [My Workspace · My HR](/workspace/my-hr) and press **Pay**.
 2. Find the month. Type in **Search**, or pick a year in **All Years**.
-3. Press **Download PDF** on its row. The PDF downloads.
+3. Press **Download PDF**, the download icon on its row. The PDF downloads.
 
 [Watch: downloading a payslip](video:ws2-your-hr@03:02)
 
@@ -1191,7 +1188,7 @@ Confirming receipt puts your saved signature in the employee's box of the paysli
 [My Signature](#ws-my-signature) first.
 
 1. Open [My Workspace · My HR](/workspace/my-hr) and press **Pay**.
-2. On the month, press **Confirm Receipt**.
+2. On the month, press **Confirm Receipt**, the signature icon.
 3. Confirm it's you: your fingerprint or face, or your password, or a code by email
    ([Confirm It's You](#ws-confirm-its-you)).
 4. **Receipt confirmed** shows, and the row shows **Receipt Confirmed**.
@@ -2411,8 +2408,8 @@ crop: viewport
 sources: client/src/features/hr/attendance-history.tsx, client/src/features/hr/attendance-period.ts, client/src/features/hr/attendance-zone-note.tsx
 marks:
   1: button "This Quarter" | The period shown
-  2: button "Excel" | Download it
-  3: text "Punctuality" | Your figures for the period
+  2: button "Download Excel" | Download it
+  3: text "Attendance Rate" | Your figures for the period
   4: text "Times in Douala time" | The clock the times are read on
   5: table | One row a day
 ```

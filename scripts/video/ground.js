@@ -770,19 +770,26 @@ async function ensureWorkspaceData(log = console.warn, { day = WORKSPACE_DAY } =
           [run.rows[0].payroll_run_id, brice.employee_id],
         );
       }
-      await client.query(
-        `INSERT INTO attendance_day (employee_id, work_date, status, expected_start_time, grace_minutes, first_clock_in_at, last_clock_out_at, minutes_late)
-         SELECT $1, d::date,
-                CASE WHEN extract(day FROM d) IN (6, 19) THEN 'LATE' ELSE 'PRESENT' END,
-                '08:00', 10,
-                (d::date + time '07:52' + CASE WHEN extract(day FROM d) IN (6, 19) THEN interval '34 minutes' ELSE interval '0' END) AT TIME ZONE 'Africa/Douala',
-                (d::date + time '17:10') AT TIME ZONE 'Africa/Douala',
-                CASE WHEN extract(day FROM d) IN (6, 19) THEN 26 ELSE 0 END
-           FROM generate_series(date_trunc('month', $2::date) - interval '1 month', date_trunc('month', $2::date) - interval '1 day', interval '1 day') d
-          WHERE extract(isodow FROM d) < 6
-         ON CONFLICT DO NOTHING`,
-        [brice.employee_id, day],
-      );
+      // Attendance is ONE clock, the same in Live and Test (attendance.env `oneClock`, 15 Dec 2026): every
+      // attendance screen reads LIVE, so the month is written there.
+      const live = await tenantClient(SLUG, "live");
+      try {
+        await live.query(
+          `INSERT INTO attendance_day (employee_id, work_date, status, expected_start_time, grace_minutes, first_clock_in_at, last_clock_out_at, minutes_late)
+           SELECT $1, d::date,
+                  CASE WHEN extract(day FROM d) IN (6, 19) THEN 'LATE' ELSE 'PRESENT' END,
+                  '08:00', 10,
+                  (d::date + time '07:52' + CASE WHEN extract(day FROM d) IN (6, 19) THEN interval '34 minutes' ELSE interval '0' END) AT TIME ZONE 'Africa/Douala',
+                  (d::date + time '17:10') AT TIME ZONE 'Africa/Douala',
+                  CASE WHEN extract(day FROM d) IN (6, 19) THEN 26 ELSE 0 END
+             FROM generate_series(date_trunc('month', $2::date) - interval '1 month', date_trunc('month', $2::date) - interval '1 day', interval '1 day') d
+            WHERE extract(isodow FROM d) < 6
+           ON CONFLICT DO NOTHING`,
+          [brice.employee_id, day],
+        );
+      } finally {
+        await live.end();
+      }
     }
   } finally {
     emailService.send = realSend;
@@ -846,58 +853,70 @@ async function ensureMyHrData(log = console.warn, { day = WORKSPACE_DAY } = {}) 
     const patrick = await who("patrick");
     if (!brice || !brice.employee_id) throw new Error(`${emailOf("brice")} is not in TEST with an employee record: run the prepare step first.`);
 
-    // His week, as the employee form records it: Monday to Friday, 08:00 to 17:00. Without one the company's
-    // calendar decides, and an empty TEST calendar counts Saturday as owed.
-    const week = require("@praxis/shared").workSchedule.defaultSchedule();
-    for (const d of week.days) Object.assign(d, { start: "08:00", end: "17:00" });
-    await client.query("UPDATE employee SET work_schedule = $2::jsonb WHERE employee_id = $1 AND work_schedule IS NULL", [brice.employee_id, JSON.stringify(week)]);
+    // Attendance is ONE clock, the same in Live and Test (attendance.env `oneClock`, 15 Dec 2026): every
+    // attendance screen reads LIVE, so his month, its punches and the port's geofence are written there.
+    // The employee is the same record in both (identity is shared, ensureCast makes it in LIVE).
+    const live = await tenantClient(SLUG, "live");
+    const liveEntity = (await live.query("SELECT entity_id FROM employee WHERE employee_id = $1", [brice.employee_id])).rows[0]?.entity_id;
+    if (!liveEntity) throw new Error(`${emailOf("brice")} has no employee record in LIVE: run the prepare step first.`);
+    try {
+      // His week, as the employee form records it: Monday to Friday, 08:00 to 17:00. Without one the company's
+      // calendar decides, and an empty TEST calendar counts Saturday as owed.
+      const week = require("@praxis/shared").workSchedule.defaultSchedule();
+      for (const d of week.days) Object.assign(d, { start: "08:00", end: "17:00" });
+      for (const c of [client, live]) {
+        await c.query("UPDATE employee SET work_schedule = $2::jsonb WHERE employee_id = $1 AND work_schedule IS NULL", [brice.employee_id, JSON.stringify(week)]);
+      }
 
-    // Attendance, this month to yesterday: present at 07:5x, gone at 17:10, late once (the query's day).
-    await client.query(
-      `INSERT INTO attendance_day (employee_id, work_date, status, expected_start_time, grace_minutes, first_clock_in_at, last_clock_out_at, minutes_late)
-       SELECT $1, d::date, 'PRESENT', '08:00', 10,
-              (d::date + time '07:48' + (extract(day FROM d)::int % 9) * interval '1 minute') AT TIME ZONE 'Africa/Douala',
-              (d::date + time '17:10') AT TIME ZONE 'Africa/Douala', 0
-         FROM generate_series(least(date_trunc('month', $2::date), $3::date), $2::date - 1, interval '1 day') d
-        WHERE extract(isodow FROM d) < 6
-       ON CONFLICT DO NOTHING`,
-      [brice.employee_id, day, late],
-    );
-    await client.query(
-      `UPDATE attendance_day SET status = 'LATE', minutes_late = 46,
-              first_clock_in_at = ($2::date + time '08:46') AT TIME ZONE 'Africa/Douala'
-        WHERE employee_id = $1 AND work_date = $2::date`,
-      [brice.employee_id, late],
-    );
-    // The clock-ins behind those days, at the port. Attendance counts a day as expected only from the first
-    // real clock-in of the company (attendance.calendar trackingStarts), so settled days with no punches left
-    // My HR's "Attendance This Month" a dash and every absence uncounted.
-    await client.query(
-      `INSERT INTO work_site (entity_id, name, latitude, longitude, radius_m, is_active)
-       SELECT $1, 'Douala Port', 4.0450, 9.6930, 600, true
-        WHERE NOT EXISTS (SELECT 1 FROM work_site WHERE entity_id = $1 AND name = 'Douala Port')`,
-      [brice.entity_id],
-    );
-    await client.query(
-      `INSERT INTO attendance_log (employee_id, clock_in_at, clock_out_at, latitude, longitude, accuracy_m, work_site_id,
-                                   distance_m, within_geofence, geo_label, out_latitude, out_longitude, out_within_geofence,
-                                   out_geo_label, location_source, received_at)
-       SELECT d.employee_id, d.first_clock_in_at, d.last_clock_out_at,
-              4.0450 + (extract(day FROM d.work_date)::int % 7) * 0.0002, 9.6930 + (extract(day FROM d.work_date)::int % 5) * 0.0002,
-              12, s.work_site_id, 40, true, 'Douala Port', 4.0452, 9.6931, true, 'Douala Port', 'gps', d.first_clock_in_at
-         FROM attendance_day d
-         JOIN work_site s ON s.entity_id = $2 AND s.name = 'Douala Port'
-        WHERE d.employee_id = $1 AND d.first_clock_in_at IS NOT NULL
-          AND NOT EXISTS (SELECT 1 FROM attendance_log l WHERE l.employee_id = d.employee_id AND l.clock_in_at = d.first_clock_in_at)`,
-      [brice.employee_id, brice.entity_id],
-    );
-    // Each day points at its punch, as the reconciler leaves it: the day's On Site pill is read through that link.
-    await client.query(
-      `UPDATE attendance_day d SET attendance_id = l.attendance_id
-         FROM attendance_log l
-        WHERE d.employee_id = $1 AND d.attendance_id IS NULL AND l.employee_id = d.employee_id AND l.clock_in_at = d.first_clock_in_at`,
-      [brice.employee_id],
-    );
+      // Attendance, this month to yesterday: present at 07:5x, gone at 17:10, late once (the query's day).
+      await live.query(
+        `INSERT INTO attendance_day (employee_id, work_date, status, expected_start_time, grace_minutes, first_clock_in_at, last_clock_out_at, minutes_late)
+         SELECT $1, d::date, 'PRESENT', '08:00', 10,
+                (d::date + time '07:48' + (extract(day FROM d)::int % 9) * interval '1 minute') AT TIME ZONE 'Africa/Douala',
+                (d::date + time '17:10') AT TIME ZONE 'Africa/Douala', 0
+           FROM generate_series(least(date_trunc('month', $2::date), $3::date), $2::date - 1, interval '1 day') d
+          WHERE extract(isodow FROM d) < 6
+         ON CONFLICT DO NOTHING`,
+        [brice.employee_id, day, late],
+      );
+      await live.query(
+        `UPDATE attendance_day SET status = 'LATE', minutes_late = 46,
+                first_clock_in_at = ($2::date + time '08:46') AT TIME ZONE 'Africa/Douala'
+          WHERE employee_id = $1 AND work_date = $2::date`,
+        [brice.employee_id, late],
+      );
+      // The clock-ins behind those days, at the port. Attendance counts a day as expected only from the first
+      // real clock-in of the company (attendance.calendar trackingStarts), so settled days with no punches left
+      // My HR's "Attendance This Month" a dash and every absence uncounted.
+      await live.query(
+        `INSERT INTO work_site (entity_id, name, latitude, longitude, radius_m, is_active)
+         SELECT $1, 'Douala Port', 4.0450, 9.6930, 600, true
+          WHERE NOT EXISTS (SELECT 1 FROM work_site WHERE entity_id = $1 AND name = 'Douala Port')`,
+        [liveEntity],
+      );
+      await live.query(
+        `INSERT INTO attendance_log (employee_id, clock_in_at, clock_out_at, latitude, longitude, accuracy_m, work_site_id,
+                                     distance_m, within_geofence, geo_label, out_latitude, out_longitude, out_within_geofence,
+                                     out_geo_label, location_source, received_at)
+         SELECT d.employee_id, d.first_clock_in_at, d.last_clock_out_at,
+                4.0450 + (extract(day FROM d.work_date)::int % 7) * 0.0002, 9.6930 + (extract(day FROM d.work_date)::int % 5) * 0.0002,
+                12, s.work_site_id, 40, true, 'Douala Port', 4.0452, 9.6931, true, 'Douala Port', 'gps', d.first_clock_in_at
+           FROM attendance_day d
+           JOIN work_site s ON s.entity_id = $2 AND s.name = 'Douala Port'
+          WHERE d.employee_id = $1 AND d.first_clock_in_at IS NOT NULL
+            AND NOT EXISTS (SELECT 1 FROM attendance_log l WHERE l.employee_id = d.employee_id AND l.clock_in_at = d.first_clock_in_at)`,
+        [brice.employee_id, liveEntity],
+      );
+      // Each day points at its punch, as the reconciler leaves it: the day's On Site pill is read through that link.
+      await live.query(
+        `UPDATE attendance_day d SET attendance_id = l.attendance_id
+           FROM attendance_log l
+          WHERE d.employee_id = $1 AND d.attendance_id IS NULL AND l.employee_id = d.employee_id AND l.clock_in_at = d.first_clock_in_at`,
+        [brice.employee_id],
+      );
+    } finally {
+      await live.end();
+    }
 
     // August's leave, taken, in the ledger the balance is read from. Before the early return below,
     // and idempotent: a copy grounded before this row existed has Brice's HR record already, and

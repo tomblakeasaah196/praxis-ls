@@ -67,6 +67,8 @@ const totals = (over: Partial<AttendanceTotals> = {}): AttendanceTotals => ({
   unfenced_punches: 0,
   punctuality_pct: 88.9,
   attendance_pct: 90,
+  owed_settled_days: 20,
+  owed_attended_days: 18,
   absence_pct: 5,
   on_site_pct: 88.2,
   ...over,
@@ -244,7 +246,7 @@ describe("download", () => {
     renderScreen(<AttendanceHistory scope="self" />);
     await waitFor(() => expect(myAttendanceAnalytics).toHaveBeenCalled());
 
-    await user.click(screen.getByRole("button", { name: "Excel" }));
+    await user.click(screen.getByRole("button", { name: "Download Excel" }));
     await waitFor(() => expect(downloadMyAttendanceExport).toHaveBeenCalled());
     expect(downloadAttendanceExport).not.toHaveBeenCalled();
     const [win, format] = downloadMyAttendanceExport.mock.calls[0];
@@ -252,20 +254,31 @@ describe("download", () => {
     expect(win).toEqual(myAttendanceAnalytics.mock.calls.at(-1)![0]);
   });
 
-  it("self CSV asks for csv", async () => {
-    const user = userEvent.setup();
+  it("offers one download, Excel, as an icon, and no CSV", async () => {
     renderScreen(<AttendanceHistory scope="self" />);
     await waitFor(() => expect(myAttendanceAnalytics).toHaveBeenCalled());
-    await user.click(screen.getByRole("button", { name: "CSV" }));
-    await waitFor(() => expect(downloadMyAttendanceExport).toHaveBeenCalled());
-    expect(downloadMyAttendanceExport.mock.calls[0][1]).toBe("csv");
+    expect(screen.getByRole("button", { name: "Download Excel" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "CSV" })).toBeNull();
+    // My HR has nothing to tuck away, so it has no ⋮.
+    expect(screen.queryByRole("button", { name: "More Actions" })).toBeNull();
+  });
+
+  it("puts Only Charged Days and Run a Day Again behind the ⋮", async () => {
+    const user = userEvent.setup();
+    renderScreen(<AttendanceHistory scope="hr" />);
+    await waitFor(() => expect(attendanceAnalytics).toHaveBeenCalled());
+    expect(screen.queryByRole("button", { name: "Run a Day Again" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Only Charged Days" })).toBeNull();
+    await user.click(screen.getByRole("button", { name: "More Actions" }));
+    expect(await screen.findByRole("menuitemcheckbox", { name: "Only Charged Days" })).toBeInTheDocument();
+    expect(screen.getByRole("menuitem", { name: "Run a Day Again" })).toBeInTheDocument();
   });
 
   it("hr hits the HR export, carrying the filters", async () => {
     const user = userEvent.setup();
     renderScreen(<AttendanceHistory scope="hr" employeeId="e1" />);
     await waitFor(() => expect(attendanceAnalytics).toHaveBeenCalled());
-    await user.click(screen.getByRole("button", { name: "Excel" }));
+    await user.click(screen.getByRole("button", { name: "Download Excel" }));
     await waitFor(() => expect(downloadAttendanceExport).toHaveBeenCalled());
     expect(downloadMyAttendanceExport).not.toHaveBeenCalled();
     expect(downloadAttendanceExport.mock.calls[0][0]).toMatchObject({ employee_id: "e1" });
@@ -275,12 +288,24 @@ describe("download", () => {
 /* ── KPIs and rows ─────────────────────────────────────────────────────── */
 
 describe("the report", () => {
-  it("shows the KPI row from the payload", async () => {
+  it("shows four cards: attendance rate, punctuality, absences and late", async () => {
     renderScreen(<AttendanceHistory scope="self" />);
-    expect(await screen.findByText("88.9%")).toBeInTheDocument(); // punctuality
-    expect(screen.getByText("144.5")).toBeInTheDocument(); // hours
+    expect(await screen.findByText("90%")).toBeInTheDocument(); // attendance rate
+    expect(screen.getByText("18/20 days")).toBeInTheDocument();
+    expect(screen.getByText("88.9%")).toBeInTheDocument(); // punctuality
     expect(screen.getByText("Absences")).toBeInTheDocument();
-    expect(screen.getByText("88.2%")).toBeInTheDocument(); // on-site
+    expect(screen.getAllByText("Late").length).toBeGreaterThan(0);
+    expect(screen.getByText("45 min")).toBeInTheDocument();
+    // Hours, on-site and days off moved to the compare table.
+    expect(screen.queryByText("144.5")).toBeNull();
+    expect(screen.queryByText("88.2%")).toBeNull();
+    expect(screen.queryByText("Days off")).toBeNull();
+  });
+
+  it("writes a long late total as hours and minutes", async () => {
+    myAttendanceAnalytics.mockResolvedValue(payload({ kpis: totals({ minutes_late: 4411 }) }));
+    renderScreen(<AttendanceHistory scope="self" />);
+    expect(await screen.findByText("73h 31m")).toBeInTheDocument();
   });
 
   it("renders an unmeasurable rate as an em dash, not as 0%", async () => {
@@ -396,23 +421,36 @@ describe("on a phone, the wide tables keep the row's name in view", () => {
     expect(table.querySelector("thead")).toHaveClass("sticky", "bg-secondary");
   });
 
-  it("freezes the employee's name in HR's compare table", async () => {
+  it("freezes the employee's name in HR's compare table, which opens in a dialog", async () => {
+    const user = userEvent.setup();
     attendanceAnalytics.mockResolvedValue(
       payload({
         byEmployee: [
-          { ...totals(), employee_id: "e1", employee_name: "Ada Mbarga", department: "Operations" },
-          { ...totals(), employee_id: "e2", employee_name: "Bola Njie", department: "Finance" },
+          { ...totals({ absent_days: 0 }), employee_id: "e1", employee_name: "Ada Mbarga", department: "Operations" },
+          { ...totals({ absent_days: 3 }), employee_id: "e2", employee_name: "Bola Njie", department: "Finance" },
         ],
       }),
     );
     renderScreen(<AttendanceHistory scope="hr" />);
-    await screen.findByText("Compare");
-    const compare = screen.getAllByRole("table").find((t) => within(t).queryByText("Bola Njie"))!;
+    // Not on the page: behind the Compare button.
+    await user.click(await screen.findByRole("button", { name: "Compare" }));
+    const dialog = await screen.findByRole("dialog");
+    const compare = within(dialog).getByRole("table");
     expect(compare.parentElement).toHaveClass("table-frozen", "overflow-x-auto");
-    expect(compare).toHaveClass("min-w-[40rem]");
-    const [head, row] = within(compare).getAllByRole("row");
+    const [head, first, second] = within(compare).getAllByRole("row");
     expect(within(head).getAllByRole("columnheader")[0]).toHaveTextContent("Employee");
-    expect(within(row).getAllByRole("cell")[0]).toHaveTextContent("Ada Mbarga");
+    // Most absences first.
+    expect(within(first).getAllByRole("cell")[0]).toHaveTextContent("Bola Njie");
+    expect(within(second).getAllByRole("cell")[0]).toHaveTextContent("Ada Mbarga");
+  });
+
+  it("draws no Compare button for a single person", async () => {
+    attendanceAnalytics.mockResolvedValue(
+      payload({ byEmployee: [{ ...totals(), employee_id: "e1", employee_name: "Ada Mbarga", department: "Operations" }] }),
+    );
+    renderScreen(<AttendanceHistory scope="hr" />);
+    await waitFor(() => expect(attendanceAnalytics).toHaveBeenCalled());
+    expect(screen.queryByRole("button", { name: "Compare" })).toBeNull();
   });
 });
 

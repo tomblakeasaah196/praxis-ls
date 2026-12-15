@@ -88,6 +88,20 @@ function hoursBetween(inAt, outAt) {
   return (b - a) / 3600000;
 }
 
+/**
+ * A shift still running counts its hours up to `now` (owner's decision, 15 Dec
+ * 2026), so today's Hours worked shows the day in progress instead of a zero
+ * until clock-out. Bounded: a shift open longer than this is a forgotten
+ * clock-out the automatic close has not reached, not sixteen-plus hours of
+ * work, and counting it would put a week of hours on one cell.
+ */
+const OPEN_SHIFT_MAX_HOURS = 16;
+function runningHours(inAt, now) {
+  if (!inAt || !now) return 0;
+  const h = hoursBetween(inAt, now);
+  return h > 0 && h <= OPEN_SHIFT_MAX_HOURS ? h : 0;
+}
+
 /** One accumulator — the same shape for the window, a department and a person,
  *  so the UI renders a rollup row and a compare row with one component. */
 function emptyTotals() {
@@ -107,6 +121,8 @@ function emptyTotals() {
     hours_worked: 0,
     deduction_total: 0,
     waived_total: 0,
+    owed_settled_days: 0,
+    owed_attended_days: 0,
     punches: 0,
     on_site_punches: 0,
     off_site_punches: 0,
@@ -177,7 +193,12 @@ function seal(t) {
     deduction_total: round2(t.deduction_total),
     waived_total: round2(t.waived_total),
     punctuality_pct: pct(t.present_days, t.attended_days),
-    attendance_pct: t.expected_days > 0 ? pct(t.attended_days, t.expected_days) : null,
+    // Over OWED days that are SETTLED (attended or absent), never over the
+    // calendar's whole count: a day of approved leave is owed by the calendar
+    // and is neither, and a day the nightly run has not reached yet has no
+    // answer. Counting either as "not attended" read 0% with 0 absences on a
+    // copy where the run had not been, and docked every leave day from the rate.
+    attendance_pct: t.expected_days > 0 ? pct(t.owed_attended_days, t.owed_settled_days) : null,
     absence_pct: t.expected_days > 0 ? pct(t.absent_days, t.expected_days) : null,
     on_site_pct: pct(t.on_site_punches, judged),
   };
@@ -228,12 +249,33 @@ const keyOf = (employeeId, isoDate) => `${employeeId}|${isoDate}`;
  *                                    makes a full month of absence visible.
  * @param {Function} [opts.expectedFor] `(employeeId, isoDate) => expected` from
  *                                    `attendance.calendar`. See the header.
+ * @param {string}   [opts.today]     The workplace's ISO today. Given, expected
+ *                                    days stop at it (see "expected so far").
+ * @param {Date}     [opts.now]       Counts a running shift up to this
+ *                                    instant. Omitted, a running shift counts 0.
  * @returns {{window, kpis, heatmap, byDepartment, byEmployee}}
  */
-function summarize({ from, to, days = [], punches = [], employees = [], expectedFor = null } = {}) {
+function summarize({ from, to, days = [], punches = [], employees = [], expectedFor = null, now = null, today = null } = {}) {
   const dates = eachDate(from, to);
   const roster = rosterOf(employees, days, punches);
   const knowsExpected = typeof expectedFor === "function";
+
+  /*
+   * EXPECTED SO FAR, NOT EXPECTED EVER (15 Dec 2026). With `today` given, a
+   * date after it is owed by nobody yet, and today itself is owed only by the
+   * people who have already turned up (a day row or a punch on it): everyone
+   * else's today is still running, so it is neither attended nor absent. The
+   * old count put the whole of today, and any later date in the window, into
+   * the denominator, so "17 absences of 40 expected" and the attendance rate
+   * read low all day, every day.
+   */
+  const inToday = new Set();
+  if (today) {
+    for (const d of days) if (String(d.work_date || "").slice(0, 10) === today) inToday.add(d.employee_id);
+    for (const p of punches) if (String(p.work_date || "").slice(0, 10) === today) inToday.add(p.employee_id);
+  }
+  const owedYet = (employeeId, iso) =>
+    !today || iso < today || (iso === today && inToday.has(employeeId));
 
   const total = emptyTotals();
   const byEmployee = new Map();
@@ -285,6 +327,7 @@ function summarize({ from, to, days = [], punches = [], employees = [], expected
           exp = null;
         }
         if (!exp || !exp.isWorkingDay || exp.isHoliday) continue;
+        if (!owedYet(r.employee_id, iso)) continue;
         expectedKeys.add(keyOf(r.employee_id, iso));
         expectedPerDate.set(iso, (expectedPerDate.get(iso) || 0) + 1);
         total.expected_days += 1;
@@ -341,8 +384,16 @@ function summarize({ from, to, days = [], punches = [], employees = [], expected
     addDay(total, day);
     addDay(emp, day);
     addDay(dept, day);
+    if (knowsExpected && expectedKeys.has(keyOf(day.employee_id, iso)) && (ATTENDED.has(status) || status === "ABSENT")) {
+      for (const b of [total, emp, dept]) {
+        b.owed_settled_days += 1;
+        if (ATTENDED.has(status)) b.owed_attended_days += 1;
+      }
+    }
 
-    const hours = hoursBetween(day.first_clock_in_at, day.last_clock_out_at);
+    const hours = day.last_clock_out_at
+      ? hoursBetween(day.first_clock_in_at, day.last_clock_out_at)
+      : runningHours(day.first_clock_in_at, now);
     total.hours_worked += hours;
     emp.hours_worked += hours;
     dept.hours_worked += hours;
@@ -376,7 +427,9 @@ function summarize({ from, to, days = [], punches = [], employees = [], expected
     // reconciler already folded the punch into the day; adding both would
     // double-count every completed shift in the window.
     if (punch.employee_id && dayCovered.has(keyOf(punch.employee_id, iso))) continue;
-    const hours = hoursBetween(punch.clock_in_at, punch.clock_out_at);
+    const hours = punch.clock_out_at
+      ? hoursBetween(punch.clock_in_at, punch.clock_out_at)
+      : runningHours(punch.clock_in_at, now);
     if (!hours) continue;
     total.hours_worked += hours;
     emp.hours_worked += hours;
@@ -407,6 +460,8 @@ module.exports = {
   summarize,
   eachDate,
   hoursBetween,
+  runningHours,
+  OPEN_SHIFT_MAX_HOURS,
   emptyTotals,
   seal,
   ATTENDED,

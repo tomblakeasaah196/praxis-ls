@@ -31,7 +31,12 @@ import * as React from "react";
 import { tr } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
 import { DateField } from "@/components/ui/date-field";
-import { Select } from "@/components/ui/modal";
+import { Modal, Select } from "@/components/ui/modal";
+import { Popover } from "@/components/ui/popover";
+import { Tooltip } from "@/components/ui/tooltip";
+import { Checkbox } from "@/components/ui/checkbox";
+import { DropdownMenu, DropdownCheckboxItem, DropdownItem } from "@/components/ui/dropdown-menu";
+import { ChevronIcon, DownloadIcon, MoreVerticalIcon } from "@/components/ui/icons";
 import { Pill, type Tone } from "@/components/ui/pill";
 import { KpiRow, KpiTile } from "@/components/ui/kpi-tile";
 import { Callout } from "@/components/ui/callout";
@@ -43,6 +48,7 @@ import { Pagination } from "@/components/ui/pagination";
 import { PAGE_SIZE } from "./my-hr-paged-state";
 import { money, dateFmt, dateDmy, enumLabel, timeFmt } from "@/lib/format";
 import { useCan } from "@/lib/route-access";
+import { useLiveOnly } from "./attendance-live";
 import { cn } from "@/lib/cn";
 import * as api from "@/lib/hr-api";
 import { SitePill } from "./attendance-site-pill";
@@ -133,53 +139,49 @@ export function PeriodChips({
 
 /* ── KPI strip ───────────────────────────────────────────────────────────── */
 
-/** The KPI row from the guide (§3.2), on the shared KpiRow/KpiTile — not a
- *  fork. Tones carry the reading: punctuality below 90% and any absence are
- *  the two a manager acts on. */
+/** Minutes as "1h 05m", so a late total of 4411 reads as the time it is. */
+function hoursMinutes(minutes: number): string {
+  const m = Math.max(0, Math.round(minutes));
+  if (m < 60) return `${m} ${tr("min")}`;
+  return `${Math.floor(m / 60)}h ${String(m % 60).padStart(2, "0")}m`;
+}
+
+/**
+ * FOUR CARDS (owner's decision, 15 Dec 2026). Six to eight tiles was a row
+ * nobody read: hours, on-site and days off are each a property of a PERSON and
+ * live in the compare table, where they can be read against a name. What a
+ * manager acts on is whether people came (attendance rate), whether they came
+ * on time (punctuality), and the two counts behind those (absences, late).
+ *
+ * Both rates are over days that are SETTLED: attendance is days worked out of
+ * owed days worked or missed (approved leave and a day not settled yet are
+ * neither), and today counts only for whoever has already turned up
+ * (attendance.analytics `owedYet`), so neither reads low while a day is running.
+ */
 function AttendanceKpis({ k }: { k: api.AttendanceTotals }) {
-  const punctualTone: KpiTone =
-    k.punctuality_pct === null ? "accent" : k.punctuality_pct >= 90 ? "ok" : k.punctuality_pct >= 75 ? "warn" : "bad";
+  const rateTone = (v: number | null): KpiTone =>
+    v === null ? "accent" : v >= 90 ? "ok" : v >= 75 ? "warn" : "bad";
   return (
     <KpiRow fit="content">
       <KpiTile
+        label={tr("Attendance Rate")}
+        value={<Pct value={k.attendance_pct} />}
+        hint={k.owed_settled_days ? `${k.owed_attended_days ?? 0}/${k.owed_settled_days} ${tr("days")}` : undefined}
+        tone={rateTone(k.attendance_pct)}
+      />
+      <KpiTile
         label={tr("Punctuality")}
         value={<Pct value={k.punctuality_pct} />}
-        hint={`${k.present_days}/${k.attended_days} ${tr("on time")}`}
-        tone={punctualTone}
+        hint={k.attended_days ? `${k.present_days}/${k.attended_days} ${tr("on time")}` : undefined}
+        tone={rateTone(k.punctuality_pct)}
       />
-      <KpiTile label={tr("Hours worked")} value={k.hours_worked} tone="accent" />
+      <KpiTile label={tr("Absences")} value={k.absent_days} tone={k.absent_days ? "bad" : "ok"} />
       <KpiTile
         label={tr("Late")}
         value={k.late_days}
-        hint={k.minutes_late ? `${k.minutes_late} ${tr("min")}` : undefined}
+        hint={k.minutes_late ? hoursMinutes(k.minutes_late) : undefined}
         tone={k.late_days ? "warn" : "ok"}
       />
-      <KpiTile
-        label={tr("Absences")}
-        value={k.absent_days}
-        hint={k.expected_days ? `${tr("of")} ${k.expected_days} ${tr("expected")}` : undefined}
-        tone={k.absent_days ? "bad" : "ok"}
-      />
-      <KpiTile
-        label={tr("On Site")}
-        value={<Pct value={k.on_site_pct} />}
-        /* A no-GPS punch is not counted as off-site — saying how many there
-           were is the honest way to show the figure's own coverage. */
-        hint={k.no_gps_punches ? `${k.no_gps_punches} ${tr("without location")}` : undefined}
-        tone={k.no_gps_punches ? "warn" : "accent"}
-      />
-      <KpiTile
-        label={tr("Days off")}
-        value={k.days_off}
-        hint={`${k.on_leave_days} ${tr("leave")} · ${k.holiday_days} ${tr("holiday")}`}
-        tone="info"
-      />
-      {k.deduction_total > 0 && (
-        <KpiTile label={tr("Deducted")} value={money(k.deduction_total)} tone="bad" />
-      )}
-      {k.waived_total > 0 && (
-        <KpiTile label={tr("Waived")} value={money(k.waived_total)} tone="info" />
-      )}
     </KpiRow>
   );
 }
@@ -422,44 +424,164 @@ function DayTable({
   );
 }
 
-/* ── Compare table (HR, several people) ──────────────────────────────────── */
+/* ── Compare (HR, several people), in a dialog ─────────────────────────── */
 
-function CompareTable({ rows }: { rows: api.AttendanceAnalytics["byEmployee"] }) {
+/** Worst first: most absences, then most late days, then the name. */
+function byConcern(a: api.AttendanceAnalytics["byEmployee"][number], b: api.AttendanceAnalytics["byEmployee"][number]) {
   return (
-    // Seven columns, like the day table: on a phone they scroll sideways with
-    // the person's name frozen at the left, so a figure keeps its owner.
-    <div className="lux-card table-frozen overflow-x-auto">
-      <table className="w-full min-w-[40rem] text-sm">
-        <thead className="bg-secondary">
-          <tr className="border-b text-left">
-            <th className="px-3 py-2 font-semibold uppercase text-muted-foreground">{tr("Employee")}</th>
-            <th className="px-3 py-2 font-semibold uppercase text-muted-foreground">{tr("Department")}</th>
-            <th className="px-3 py-2 text-right font-semibold uppercase text-muted-foreground">{tr("Punctuality")}</th>
-            <th className="px-3 py-2 text-right font-semibold uppercase text-muted-foreground">{tr("Late")}</th>
-            <th className="px-3 py-2 text-right font-semibold uppercase text-muted-foreground">{tr("Absences")}</th>
-            <th className="px-3 py-2 text-right font-semibold uppercase text-muted-foreground">{tr("Hours worked")}</th>
-            <th className="px-3 py-2 text-right font-semibold uppercase text-muted-foreground">{tr("Deduction")}</th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((r) => (
-            <tr key={r.employee_id} className="border-b last:border-0">
-              <td className="px-3 py-1.5 font-medium text-foreground">{r.employee_name || "—"}</td>
-              <td className="px-3 py-1.5 text-muted-foreground">{r.department || "—"}</td>
-              <td className="num px-3 py-1.5 text-right">
-                <Pct value={r.punctuality_pct} />
-              </td>
-              <td className="num px-3 py-1.5 text-right text-muted-foreground">{r.late_days}</td>
-              <td className="num px-3 py-1.5 text-right text-muted-foreground">{r.absent_days}</td>
-              <td className="num px-3 py-1.5 text-right text-muted-foreground">{r.hours_worked}</td>
-              <td className="num px-3 py-1.5 text-right text-muted-foreground">
-                {r.deduction_total > 0 ? money(r.deduction_total) : "—"}
-              </td>
-            </tr>
+    b.absent_days - a.absent_days ||
+    b.late_days - a.late_days ||
+    String(a.employee_name || "").localeCompare(String(b.employee_name || ""))
+  );
+}
+
+/**
+ * Every person in scope side by side. In a dialog rather than on the page
+ * (owner's decision, 15 Dec 2026): at a hundred people it was a hundred rows
+ * under the day table. Paged 25 at a time, and sorted so the people a manager
+ * has to talk to are on the first page.
+ */
+function CompareDialog({
+  rows,
+  open,
+  onClose,
+}: {
+  rows: api.AttendanceAnalytics["byEmployee"];
+  open: boolean;
+  onClose: () => void;
+}) {
+  const [page, setPage] = React.useState(0);
+  const sorted = React.useMemo(() => [...rows].sort(byConcern), [rows]);
+  React.useEffect(() => setPage(0), [rows]);
+  const shown = sorted.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE);
+  return (
+    <Modal open={open} onClose={onClose} title={tr("Compare Employees")} size="wide">
+      <div className="flex flex-col gap-2">
+        <div className="lux-card table-frozen overflow-x-auto">
+          <table className="w-full min-w-[44rem] text-sm">
+            <thead className="bg-secondary">
+              <tr className="border-b text-left">
+                <th className="px-3 py-2 font-semibold uppercase text-muted-foreground">{tr("Employee")}</th>
+                <th className="px-3 py-2 font-semibold uppercase text-muted-foreground">{tr("Department")}</th>
+                <th className="px-3 py-2 text-right font-semibold uppercase text-muted-foreground">{tr("Absences")}</th>
+                <th className="px-3 py-2 text-right font-semibold uppercase text-muted-foreground">{tr("Late")}</th>
+                <th className="px-3 py-2 text-right font-semibold uppercase text-muted-foreground">{tr("Attendance Rate")}</th>
+                <th className="px-3 py-2 text-right font-semibold uppercase text-muted-foreground">{tr("Punctuality")}</th>
+                <th className="px-3 py-2 text-right font-semibold uppercase text-muted-foreground">{tr("Hours worked")}</th>
+                <th className="px-3 py-2 text-right font-semibold uppercase text-muted-foreground">{tr("Deduction")}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {shown.map((r) => (
+                <tr key={r.employee_id} className="border-b last:border-0">
+                  <td className="px-3 py-1.5 font-medium text-foreground">{r.employee_name || "—"}</td>
+                  <td className="px-3 py-1.5 text-muted-foreground">{r.department || "—"}</td>
+                  <td className="num px-3 py-1.5 text-right text-muted-foreground">{r.absent_days}</td>
+                  <td className="num px-3 py-1.5 text-right text-muted-foreground">{r.late_days}</td>
+                  <td className="num px-3 py-1.5 text-right">
+                    <Pct value={r.attendance_pct} />
+                  </td>
+                  <td className="num px-3 py-1.5 text-right">
+                    <Pct value={r.punctuality_pct} />
+                  </td>
+                  <td className="num px-3 py-1.5 text-right text-muted-foreground">{r.hours_worked}</td>
+                  <td className="num px-3 py-1.5 text-right text-muted-foreground">
+                    {r.deduction_total > 0 ? money(r.deduction_total) : "—"}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <Pagination page={page} pageSize={PAGE_SIZE} total={sorted.length} onPageChange={setPage} />
+      </div>
+    </Modal>
+  );
+}
+
+/* ── Who is in the report (HR) ───────────────────────────────────────────── */
+
+/**
+ * One button that reads "All Employees" or "3 selected", and a search-and-tick
+ * panel behind it (owner's decision, 15 Dec 2026). It replaced a chip per
+ * person, which at a hundred staff was a wall above the report. The people are
+ * searched on the server, twenty at a time, and whoever is ticked stays at the
+ * top of the list whatever the search says.
+ */
+function EmployeePicker({
+  picked,
+  names,
+  department,
+  onToggle,
+  onClear,
+}: {
+  picked: string[];
+  names: Record<string, string>;
+  department: string;
+  onToggle: (id: string, name?: string | null) => void;
+  onClear: () => void;
+}) {
+  const [open, setOpen] = React.useState(false);
+  const [term, setTerm] = React.useState("");
+  const find = useDebounced(term.trim(), 250);
+  const roster = useList<api.Employee>(
+    open
+      ? `/employees?limit=20&active=true${find ? `&q=${encodeURIComponent(find)}` : ""}${department ? `&department=${encodeURIComponent(department)}` : ""}`
+      : null,
+  );
+  const others = (roster.rows || []).filter((e) => !picked.includes(e.employee_id));
+  const label = picked.length ? `${picked.length} ${tr("selected")}` : tr("All Employees");
+  return (
+    <Popover
+      open={open}
+      onOpenChange={setOpen}
+      align="start"
+      label={tr("Choose Employees")}
+      className="w-72 p-2"
+      trigger={
+        <Button variant="outline" icon={null} className="justify-between gap-2" aria-label={`${tr("Employees")}: ${label}`}>
+          <span>{label}</span>
+          <ChevronIcon width={14} height={14} aria-hidden />
+        </Button>
+      }
+    >
+      <div className="flex flex-col gap-2">
+        <Input
+          type="search"
+          aria-label={tr("Find an employee")}
+          placeholder={tr("Search")}
+          value={term}
+          onChange={(e) => setTerm(e.target.value)}
+        />
+        <div className="flex max-h-64 flex-col gap-1 overflow-y-auto px-1">
+          {picked.map((id) => (
+            <Checkbox
+              key={id}
+              checked
+              onCheckedChange={() => onToggle(id)}
+              label={names[id] || (roster.rows || []).find((e) => e.employee_id === id)?.full_name || "—"}
+            />
           ))}
-        </tbody>
-      </table>
-    </div>
+          {others.map((e) => (
+            <Checkbox
+              key={e.employee_id}
+              checked={false}
+              onCheckedChange={() => onToggle(e.employee_id, e.full_name)}
+              label={e.full_name || "—"}
+            />
+          ))}
+          {roster.loading && !roster.rows && <span className="micro">{tr("Loading…")}</span>}
+          {!roster.loading && !picked.length && !others.length && (
+            <span className="micro">{tr("No one matches that.")}</span>
+          )}
+        </div>
+        {picked.length > 0 && (
+          <Button size="sm" variant="ghost" icon={null} onClick={onClear}>
+            {tr("Clear")}
+          </Button>
+        )}
+      </div>
+    </Popover>
   );
 }
 
@@ -485,7 +607,7 @@ export function AttendanceHistory({
   const [correcting, setCorrecting] = React.useState<api.AttendanceDay | null>(null);
   const [rerunning, setRerunning] = React.useState(false);
   const [onlyCharged, setOnlyCharged] = React.useState(false);
-  const can = useCan("MOD-14");
+  const can = useLiveOnly(useCan("MOD-14"));
 
   const self = scope === "self";
   // The selectors only make sense when the scope is not already decided.
@@ -526,14 +648,8 @@ export function AttendanceHistory({
     [showFilters],
   );
   const departments = React.useMemo(() => (depts.data || []).map((d) => d.department), [depts.data]);
-  const [findTerm, setFindTerm] = React.useState("");
-  const find = useDebounced(findTerm.trim(), 250);
   const [names, setNames] = React.useState<Record<string, string>>({});
-  const roster = useList<api.Employee>(
-    showFilters
-      ? `/employees?limit=20&active=true${find ? `&q=${encodeURIComponent(find)}` : ""}${department ? `&department=${encodeURIComponent(department)}` : ""}`
-      : null,
-  );
+  const [comparing, setComparing] = React.useState(false);
   // A day-table page, held here: the report is one capped read, so its rows are
   // paged in the browser, 25 at a time, rather than in one long scrolling box.
   const [dayPage, setDayPage] = React.useState(0);
@@ -598,32 +714,44 @@ export function AttendanceHistory({
     if (name) setNames((prev) => ({ ...prev, [id]: name }));
   }
 
+  // One visible button, the download; everything else behind the ⋮ (owner's
+  // decision, 15 Dec 2026). Excel only: a CSV is the same rows with less in it.
+  const menuItems = !self;
+  const canCompare = showFilters && !!data && data.byEmployee.length > 1;
+
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <PeriodChips period={period} window={win} onPeriod={choosePeriod} onWindow={setWin} />
-        <div className="flex flex-wrap items-center gap-2">
-          {!self && (
-            <button
-              type="button"
-              className={cn("chip", onlyCharged && "on")}
-              aria-pressed={onlyCharged}
-              onClick={() => setOnlyCharged((v) => !v)}
+        <div className="flex items-center gap-2">
+          <Tooltip content={tr("Download Excel")}>
+            <Button
+              size="icon"
+              variant="outline"
+              icon={null}
+              aria-label={tr("Download Excel")}
+              loading={downloading === "xlsx"}
+              onClick={() => download("xlsx")}
             >
-              {tr("Only Charged Days")}
-            </button>
-          )}
-          {!self && can("edit") && (
-            <Button size="sm" variant="outline" onClick={() => setRerunning(true)}>
-              {tr("Run a Day Again")}
+              <DownloadIcon width={16} height={16} />
             </Button>
+          </Tooltip>
+          {menuItems && (
+            <DropdownMenu
+              trigger={
+                <Button size="icon" variant="outline" icon={null} aria-label={tr("More Actions")}>
+                  <MoreVerticalIcon width={16} height={16} />
+                </Button>
+              }
+            >
+              <DropdownCheckboxItem checked={onlyCharged} onCheckedChange={setOnlyCharged}>
+                {tr("Only Charged Days")}
+              </DropdownCheckboxItem>
+              {can("edit") && (
+                <DropdownItem onSelect={() => setRerunning(true)}>{tr("Run a Day Again")}</DropdownItem>
+              )}
+            </DropdownMenu>
           )}
-          <Button size="sm" variant="outline" loading={downloading === "csv"} onClick={() => download("csv")}>
-            {tr("CSV")}
-          </Button>
-          <Button size="sm" variant="outline" loading={downloading === "xlsx"} onClick={() => download("xlsx")}>
-            {tr("Excel")}
-          </Button>
         </div>
       </div>
 
@@ -644,51 +772,23 @@ export function AttendanceHistory({
               ))}
             </Select>
           </label>
-          <div className="flex min-w-0 flex-1 flex-col gap-1">
-            <span className="micro">
-              {tr("Compare employees")}
-              {picked.length ? ` · ${picked.length}` : ""}
-            </span>
-            {/* A chip per person rather than a multi-select box: the set is the
-                point of the screen, so what is in it has to be readable at a
-                glance rather than behind a dropdown. */}
-            <Input
-              type="search"
-              aria-label={tr("Find an employee")}
-              placeholder={tr("Search")}
-              value={findTerm}
-              onChange={(e) => setFindTerm(e.target.value)}
-              className="w-full sm:w-64"
+          <div className="flex flex-col gap-1">
+            <span className="micro">{tr("Employees")}</span>
+            <EmployeePicker
+              picked={picked}
+              names={names}
+              department={department}
+              onToggle={toggleEmployee}
+              onClear={() => setPicked([])}
             />
-            <div className="chips max-h-24 overflow-y-auto">
-              {/* Whoever is picked stays first, so the set is readable whatever
-                  the search box says now. */}
-              {picked.map((id) => (
-                <button
-                  key={id}
-                  type="button"
-                  className="chip on"
-                  aria-pressed
-                  onClick={() => toggleEmployee(id)}
-                >
-                  {names[id] || (roster.rows || []).find((e) => e.employee_id === id)?.full_name || "—"}
-                </button>
-              ))}
-              {(roster.rows || [])
-                .filter((e) => !picked.includes(e.employee_id))
-                .map((e) => (
-                  <button
-                    key={e.employee_id}
-                    type="button"
-                    className="chip"
-                    aria-pressed={false}
-                    onClick={() => toggleEmployee(e.employee_id, e.full_name)}
-                  >
-                    {e.full_name || "—"}
-                  </button>
-                ))}
-            </div>
           </div>
+          {canCompare && (
+            <Tooltip content={tr("See everyone in this report side by side, the most absences first.")}>
+              <Button variant="outline" icon={null} className="ml-auto" onClick={() => setComparing(true)}>
+                {tr("Compare")}
+              </Button>
+            </Tooltip>
+          )}
         </div>
       )}
 
@@ -711,7 +811,7 @@ export function AttendanceHistory({
           {days.length === 0 ? (
             <EmptyState
               title={onlyCharged ? tr("Nothing charged in this window") : tr("No settled days in this window")}
-              hint={tr("Days settle on their own every night, so today appears tomorrow.")}
+              hint={tr("A day appears here the moment someone clocks in.")}
             />
           ) : (
             <div className="flex flex-col gap-1">
@@ -744,13 +844,8 @@ export function AttendanceHistory({
             </div>
           )}
 
-          {/* The compare table only earns its space when there is something to
-              compare — one person's row beside their own KPIs is noise. */}
-          {!self && !employeeId && data.byEmployee.length > 1 && (
-            <div className="flex flex-col gap-2">
-              <p className="micro">{tr("Compare")}</p>
-              <CompareTable rows={data.byEmployee} />
-            </div>
+          {canCompare && (
+            <CompareDialog rows={data.byEmployee} open={comparing} onClose={() => setComparing(false)} />
           )}
         </>
       )}

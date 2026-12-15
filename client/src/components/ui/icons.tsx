@@ -141,6 +141,13 @@ export const PencilIcon = (p: P) => (
     <path d="M4 20h4L18.5 9.5a2.12 2.12 0 0 0-3-3L5 17v3Z" />
   </svg>
 );
+/** A pen over a signed line: "sign this", as on a payslip's Confirm Receipt. */
+export const SignatureIcon = (p: P) => (
+  <svg {...base(p)}>
+    <path d="M14 4.5a2.12 2.12 0 0 1 3 3L9 15.5H6v-3l8-8Z" />
+    <path d="M3 20c2-1.5 3.5-1.5 4.5 0s2.5 1.5 4 0 3-1.5 4.5 0 2.5 1 5 0" />
+  </svg>
+);
 /**
  * Overflow — three dots, horizontally.
  *

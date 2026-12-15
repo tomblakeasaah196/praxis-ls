@@ -17,6 +17,7 @@ import { AccessLink } from "@/components/ui/access-link";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { useResource } from "@/lib/use-resource";
 import { useCan } from "@/lib/route-access";
+import { useLiveOnly } from "./attendance-live";
 import { reportActionError } from "@/lib/action-error";
 import { tr } from "@/lib/i18n";
 import * as api from "@/lib/hr-api";
@@ -24,7 +25,7 @@ import * as api from "@/lib/hr-api";
 export function AttendanceCharges() {
   const state = useResource(() => api.attendanceCharges(), []);
   // The server guards the switch with `approve` on attendance (MOD-14).
-  const can = useCan("MOD-14");
+  const can = useLiveOnly(useCan("MOD-14"));
   const [confirm, confirmDialog] = useConfirm();
   const [busy, setBusy] = React.useState(false);
   const labelId = React.useId();

@@ -73,7 +73,7 @@ export function ClockReminderWindow({ clock }: { clock: ReminderClock }) {
   // Stepping aside: the clock's own questions come first.
   const open = !!kind && !clock.clockInOpen && !clock.confirming;
   if (!kind) return null;
-  const due = timeFmt(clock.reminder?.due_at ?? null);
+  const due = timeFmt(clock.reminder?.due_at ?? null, clock.reminder?.timezone ?? null);
   const isIn = kind === "CLOCK_IN";
 
   async function snooze(minutes: 30 | 60) {

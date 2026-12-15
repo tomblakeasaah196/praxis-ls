@@ -110,7 +110,7 @@ const ROUTES = {
     },
   ],
   "/contracts/mine": [],
-  "/attendance/analytics/mine": { kpis: { expected_days: 20, attended_days: 19, absent_days: 1 } },
+  "/attendance/analytics/mine": { kpis: { expected_days: 20, attended_days: 19, absent_days: 1, owed_settled_days: 20, owed_attended_days: 19 } },
 };
 
 function Where() {

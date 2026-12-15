@@ -288,6 +288,17 @@ describe("the ground on a copy grounded before", () => {
   });
 });
 
+describe("attendance is grounded in LIVE", () => {
+  // One clock (15 Dec 2026): every attendance screen reads LIVE whatever the chip says, so a month of
+  // attendance written to TEST is a month no picture or video can show.
+  it("writes every attendance row through a LIVE client", () => {
+    const src = fs.readFileSync(path.join(__dirname, "../../scripts/video/ground.js"), "utf8");
+    const writes = [...src.matchAll(/await (\w+)\.query\(\s*`(?:INSERT INTO|UPDATE) (attendance_day|attendance_log|work_site)\b/g)];
+    expect(writes.length).toBeGreaterThanOrEqual(5);
+    for (const [, who, table] of writes) expect(`${table} via ${who}`).toBe(`${table} via live`);
+  });
+});
+
 describe("the Help Center pictures' ground", () => {
   // The My HR pictures read Brice's HR record. Only the ws2 video's prepare made it, so a copy that had
   // never filmed that video could not take ws-my-hr-leave ("27.5 earned, 5 taken, 2026" not on screen).
