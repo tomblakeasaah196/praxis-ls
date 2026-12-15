@@ -28,7 +28,7 @@ function fakeClient(row) {
   const calls = [];
   return {
     calls,
-    async query(sql, params) {
+    async query(sql) {
       calls.push(String(sql));
       if (/FOR UPDATE/.test(sql)) return { rows: row ? [row] : [] };
       if (/DELETE FROM supplier_master/.test(sql)) return { rowCount: 1, rows: [] };
