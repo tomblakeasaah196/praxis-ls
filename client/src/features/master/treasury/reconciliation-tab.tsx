@@ -623,7 +623,7 @@ function ReconciliationPane({
       <div className="flex items-center gap-2">
         {canCreate && (
           <Button onClick={build} disabled={busy || !statement}>
-            {busy ? tr("Working…") : tr("Build reconciliation")}
+            {busy ? tr("Working…") : tr("Build Reconciliation")}
           </Button>
         )}
         {row && row.status !== "APPROVED_LOCKED" && canApprove && (
@@ -642,7 +642,7 @@ function ReconciliationPane({
 
       {issued && (
         <Callout tone="ok" title={tr("Filed in the vault")}>
-          {tr("État de rapprochement")} {issued}
+          {tr("Reconciliation Statement")} {issued}
           {row && row.status !== "APPROVED_LOCKED"
             ? `. ${tr("It is marked Draft until the reconciliation is approved.")}`
             : ""}
@@ -1000,7 +1000,7 @@ export function ReconciliationTab({
       {/* ── 4. sign off ───────────────────────────────────────────────────── */}
       <section className="space-y-3 rounded-xl border bg-card p-4">
         <Heading
-          title={tr("État de rapprochement")}
+          title={tr("Reconciliation Statement")}
           about={tr("The signed statement an auditor asks for. It cannot be approved while anything is unexplained.")}
         />
         <ReconciliationPane accountId={accountId} statement={selected} currency={currency} />
