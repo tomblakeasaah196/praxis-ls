@@ -1302,7 +1302,7 @@ function AgingCard({
   const compact = useIsCompact();
   return (
     <div className="rounded-xl border bg-card p-4">
-      <h4 className="mb-3 text-sm font-semibold text-foreground">{title}</h4>
+      <h3 className="mb-3 text-sm font-semibold text-foreground">{title}</h3>
       <div
         className={cn(
           "grid gap-2 text-center",
@@ -1449,9 +1449,9 @@ function ScorecardCard({ s }: { s: api.Scorecard }) {
   return (
     <div className="rounded-xl border bg-card p-4">
       <div className="mb-3 flex items-center justify-between">
-        <h4 className="text-sm font-semibold text-foreground">
+        <h3 className="text-sm font-semibold text-foreground">
           {tr("AVL Scorecard")}
-        </h4>
+        </h3>
         <div className="flex items-center gap-2">
           <span className="micro">{tr("Overall")}</span>
           <Pill tone={SCORE_TONE(s.score_overall)}>{num(s.score_overall)}</Pill>
@@ -1515,9 +1515,9 @@ function SupplierTermsCard({
   ];
   return (
     <div className="rounded-xl border bg-card p-4">
-      <h4 className="mb-3 text-sm font-semibold text-foreground">
+      <h3 className="mb-3 text-sm font-semibold text-foreground">
         {tr("Supplier Terms")}
-      </h4>
+      </h3>
       <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-sm">
         {rows.map(([k, v]) => (
           <React.Fragment key={k}>
@@ -2215,9 +2215,9 @@ export function PartyDossier({
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
-              <h3 className="truncate text-lg font-semibold text-foreground">
+              <h2 className="truncate text-lg font-semibold text-foreground">
                 {p.legal_name || p.name}
-              </h3>
+              </h2>
               {papersMissing ? (
                 // P-08: the pill only, with the list on hover; the list
                 // itself is in the Overview's Compliance card.
@@ -2536,9 +2536,9 @@ export function PartyDossier({
             <AccountManagerCard clientId={partyId} className="lg:col-span-2" />
           ) : null}
           <div className="rounded-xl border bg-card p-4">
-            <h4 className="mb-3 text-sm font-semibold text-foreground">
+            <h3 className="mb-3 text-sm font-semibold text-foreground">
               {tr("Compliance")}
-            </h4>
+            </h3>
             {(() => {
               // Onboarding gaps (missing required docs, pending scans) are the
               // checklist to activate a party, not a compliance failure — show
@@ -2620,9 +2620,9 @@ export function PartyDossier({
           )}
           {!isClient && (
             <div className="rounded-xl border bg-card p-4">
-              <h4 className="mb-3 text-sm font-semibold text-foreground">
+              <h3 className="mb-3 text-sm font-semibold text-foreground">
                 {tr("Payables")}
-              </h4>
+              </h3>
               <SvgBars
                 ariaLabel="Supplier payables"
                 fmt={money}
@@ -3185,9 +3185,9 @@ export function PartyDossier({
       {tab === "Operations" && (
         <div className="space-y-3">
           <div className="flex items-center justify-between">
-            <h4 className="text-sm font-semibold text-foreground">
+            <h3 className="text-sm font-semibold text-foreground">
               {tr("Operations Files")}
-            </h4>
+            </h3>
             <span className="micro">
               Operations files for this client: status, milestone progress and
               billed value.
@@ -3690,10 +3690,10 @@ function Section({
   return (
     <div className="space-y-3">
       <div className="flex items-center justify-between">
-        {/* Sibling of the <h4>, never a child: nested, the icon's aria-label
+        {/* Sibling of the <h3>, never a child: nested, the icon's aria-label
             joins the heading's accessible name. */}
         <div className="flex items-center gap-1.5">
-          <h4 className="text-sm font-semibold text-foreground">{title}</h4>
+          <h3 className="text-sm font-semibold text-foreground">{title}</h3>
           {about ? (
             <InfoHint label={tv("About {{section}}", { section: title })}>
               {about}
