@@ -28,6 +28,9 @@ const getAccess = asyncHandler(async (req, res) => res.json({ data: await req.id
 const setExtras = asyncHandler(async (req, res) => res.json({ data: await req.identityDb((c) => accessService.setExtras(c, { userId: req.params.id, data: req.body, actor: actor(req) })) }));
 const copyAccess = asyncHandler(async (req, res) => res.json({ data: await req.identityDb((c) => accessService.copyAccess(c, { userId: req.params.id, data: req.body, actor: actor(req) })) }));
 const setPassword = asyncHandler(async (req, res) => res.json({ data: await req.identityDb((c) => service.setPassword(c, { id: req.params.id, newPassword: req.body.new_password, actor: actor(req) })) }));
+// D6 (Control audit 15/12/2026): Remove deletes a person who never signed in, archives anyone else.
+const remove = asyncHandler(async (req, res) => res.json({ data: await req.identityDb((c) => service.removeUser(c, { id: req.params.id, actor: actor(req) })) }));
+const restore = asyncHandler(async (req, res) => res.json({ data: await req.identityDb((c) => service.restoreUser(c, { id: req.params.id, actor: actor(req) })) }));
 const setStatus = asyncHandler(async (req, res) => res.json({ data: await req.identityDb((c) => service.setStatus(c, { id: req.params.id, status: req.body.status, actor: actor(req) })) }));
 const getSignature = asyncHandler(async (req, res) => res.json({ data: await req.identityDb((c) => service.getSignature(c, req.params.id)) }));
 const setSignature = asyncHandler(async (req, res) => res.json({ data: await req.identityDb((c) => service.setSignature(c, { id: req.params.id, html: req.body.html, actor: actor(req) })) }));
@@ -258,7 +261,7 @@ const resetMfa = asyncHandler(async (req, res) => {
 
 module.exports = {
   resendInvite,
-  list, get, linkableEmployees, create, update, setPassword, setStatus, getSignature, setSignature,
+  list, get, linkableEmployees, create, update, setPassword, setStatus, remove, restore, getSignature, setSignature,
   getAccess, setExtras, copyAccess,
   pinStatus, pinSet, pinRemove, pinLogin, device,
   pinRegisterLegacy, pinDevicesLegacy, pinRevokeLegacy,

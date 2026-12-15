@@ -13,7 +13,7 @@
  * optional passes. Required fields all live in Basic by design.
  */
 import * as React from "react";
-import { tr } from "@/lib/i18n";
+import { tr, tv } from "@/lib/i18n";
 import { Modal, Field, Select } from "@/components/ui/modal";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -34,6 +34,21 @@ import { useAuth } from "@/app/auth/auth-context";
 import { PostingSuggestionPanel } from "./posting-suggestion";
 import { dictionaryPosting } from "@shared";
 import { withClears } from "@/lib/clear-on-edit";
+import { InfoHint } from "@/components/ui/info-hint";
+import { useConfirm } from "@/components/ui/use-confirm";
+import { useCan } from "@/lib/route-access";
+import { useBaseCurrency } from "@/lib/use-base-currency";
+import {
+  APPLICABILITY_LABEL,
+  DIRECTION_LABEL,
+  applicabilityLabel,
+  categoryLabel,
+  contextLabel,
+  directionLabel,
+  receiptLabel,
+  refLabel,
+  taxCodeLabel,
+} from "./financial-dictionary-labels";
 
 /**
  * What the edit may empty: the nullable optional text and picks. `currency`
@@ -60,10 +75,10 @@ type RuleRow = {
 type TierRow = { service_type_id: string; tier: api.Tier };
 
 const DIRECTIONS: { value: api.Direction; label: string; letter: string }[] = [
-  { value: "REVENUE", label: "Revenue", letter: "R" },
-  { value: "EXPENSE", label: "Expense", letter: "E" },
-  { value: "DISBURSEMENT", label: "Disbursement", letter: "D" },
-  { value: "ASSET", label: "Asset", letter: "A" },
+  { value: "REVENUE", label: DIRECTION_LABEL.REVENUE, letter: "R" },
+  { value: "EXPENSE", label: DIRECTION_LABEL.EXPENSE, letter: "E" },
+  { value: "DISBURSEMENT", label: DIRECTION_LABEL.DISBURSEMENT, letter: "D" },
+  { value: "ASSET", label: DIRECTION_LABEL.ASSET, letter: "A" },
 ];
 const CATEGORIES = [
   "service",
@@ -74,9 +89,9 @@ const CATEGORIES = [
 ] as const;
 const CONTEXTS: Ctx[] = ["sale", "purchase", "disbursement"];
 const APPLIC: { value: api.ApplicabilityMode; label: string }[] = [
-  { value: "SERVICE_SCOPED", label: "Service-scoped" },
-  { value: "ANY_OPERATIONS", label: "Any operation" },
-  { value: "NON_OPERATIONAL", label: "Overhead / admin" },
+  { value: "SERVICE_SCOPED", label: APPLICABILITY_LABEL.SERVICE_SCOPED },
+  { value: "ANY_OPERATIONS", label: APPLICABILITY_LABEL.ANY_OPERATIONS },
+  { value: "NON_OPERATIONAL", label: APPLICABILITY_LABEL.NON_OPERATIONAL },
 ];
 const RECEIPT: api.ReceiptRequirement[] = [
   "NOT_REQUIRED",
@@ -278,6 +293,9 @@ function AccountField({
     if (createRequest) setCreating(createRequest);
   }, [createRequest]);
   const toast = useToast();
+  // Creating an account is a Chart of Accounts write (MOD-06 create): offered
+  // only to a role the server would let do it (services audit FD-06).
+  const canMint = useCan("MOD-06")("create");
   return (
     <Field label={label}>
       <SearchSelect
@@ -297,10 +315,10 @@ function AccountField({
         // Only reachable when the search returned nothing — SearchSelect gates
         // the "Add …" action on an empty result, so this never competes with
         // picking an account that already exists.
-        onCreate={(t) => setCreating(t)}
-        createLabel={(t) => `Create account “${t}”`}
+        onCreate={canMint ? (t) => setCreating(t) : undefined}
+        createLabel={(t) => tv("Create Account “{{t}}”", { t })}
       />
-      {creating !== null && (
+      {creating !== null && canMint && (
         <NewAccountPanel
           term={creating}
           side={side}
@@ -308,7 +326,7 @@ function AccountField({
           onCreated={(code) => {
             setCreating(null);
             onChange(code);
-            toast.success(`Account ${code} created`);
+            toast.success(tv("Account {{code}} created", { code }));
           }}
         />
       )}
@@ -343,6 +361,13 @@ export function DictForm({
   const isNew = row === null;
   const toast = useToast();
   const { user } = useAuth();
+  const can = useCan("MOD-05");
+  const canMint = can("create", "MOD-06");
+  // A price on create opens the line's standard expense rate, which the server
+  // allows only with Expense Rates create (services audit FD-07).
+  const canPrice = can("create", "MOD-10");
+  const baseCurrency = useBaseCurrency();
+  const [confirm, confirmElement] = useConfirm();
   // Its own switch, not the assistant's (meeting 6, F7).
   const aiPosting = user?.ai_features?.dictionary_posting === true;
   const services = useResource(
@@ -351,7 +376,12 @@ export function DictForm({
   );
   const taxCodes = useResource(() => api.listSalesTaxCodes(), []);
   const subcats = useResource(() => api.listDictRefs("SUBCATEGORY"), []);
-  const headings = useResource(() => api.listDictRefs("CLIENT_HEADING"), []);
+  // Retired headings too, so a line still filed under one shows it as retired
+  // instead of pretending it has none (services audit FD-04).
+  const headings = useResource(
+    () => api.listDictRefs("CLIENT_HEADING", true),
+    [],
+  );
   const units = useResource(() => api.listDictRefs("UNIT"), []);
   const proofSources = useResource(() => api.listDictRefs("PROOF_SOURCE"), []);
   const providers = useResource(() => api.listDictRefs("PROVIDER_KIND"), []);
@@ -373,7 +403,7 @@ export function DictForm({
     client_heading_ref_id: row?.client_heading_ref_id ?? "",
     unit_of_measure: row?.unit_of_measure ?? "",
     default_price: row?.default_price != null ? String(row.default_price) : "",
-    currency: row?.currency ?? "XAF",
+    currency: row?.currency ?? "",
     provider_kind: row?.provider_kind ?? "",
     proof_source: row?.proof_source ?? "",
     pricing_mode: (row?.pricing_mode ?? "FLAT") as api.PricingMode,
@@ -453,7 +483,7 @@ export function DictForm({
         if (Array.isArray(d.tiers)) setTiers(d.tiers);
       }
     } catch {
-      /* ignore malformed draft */
+      /* @silent:parse — a malformed draft starts the form empty */
     }
   }, [isNew]);
   React.useEffect(() => {
@@ -462,7 +492,7 @@ export function DictForm({
       try {
         localStorage.setItem(DRAFT_KEY, JSON.stringify({ f, rules, tiers }));
       } catch {
-        /* quota */
+        /* @silent:storage — over quota, the draft is simply not kept */
       }
     }, 400);
     return () => clearTimeout(h);
@@ -471,17 +501,21 @@ export function DictForm({
     try {
       localStorage.removeItem(DRAFT_KEY);
     } catch {
-      /* ignore */
+      /* @silent:storage — nothing to clear */
     }
   };
 
   const setRule = (i: number, patch: Partial<RuleRow>) =>
     setRules((rs) => rs.map((r, j) => (j === i ? { ...r, ...patch } : r)));
+  // A new rule takes a context no rule has yet: two rules of one context are
+  // refused (services audit FD-02), so offering one would be a dead end.
   const addRule = () =>
     setRules((rs) => [
       ...rs,
       {
-        applies_context: "purchase",
+        applies_context:
+          CONTEXTS.find((c) => !rs.some((r) => r.applies_context === c)) ??
+          "purchase",
         debit_account: "",
         credit_account: "",
         tax_code_id: "",
@@ -532,6 +566,8 @@ export function DictForm({
         label_en: label_en || null,
         category: f.category,
         direction,
+        // A billable line is suggested its Sale rule too (decision D4).
+        is_billable: f.is_billable,
         fresh: fresh || undefined,
       });
       if (!question.success) return;
@@ -555,6 +591,7 @@ export function DictForm({
       f.label_en,
       f.category,
       f.direction,
+      f.is_billable,
       directionChosen,
       isNew,
       rulesBlank,
@@ -562,16 +599,23 @@ export function DictForm({
     ],
   );
 
+  // A billable line with no Sale rule cannot be saved (decision D4), so an
+  // edit in that state asks the AI for the posting even with its direction
+  // unchanged: "Use this posting" then fills what Save needs.
+  const needsSale =
+    f.is_billable && !dictionaryPosting.hasSaleRule(rules);
+
   React.useEffect(() => {
     if (!aiPosting) return;
     const label = f.label_en.trim() || f.label_fr.trim();
     if (label.length < 3 || !f.category) return;
-    if (!isNew && f.direction === row?.direction) return;
+    if (!isNew && f.direction === row?.direction && !needsSale) return;
     const key = [
       f.label_fr.trim().toLowerCase(),
       f.label_en.trim().toLowerCase(),
       f.category,
       directionChosen ? f.direction : "*",
+      f.is_billable ? "billable" : "",
     ].join("|");
     if (key === askedKey.current) return;
     const h = setTimeout(() => {
@@ -588,6 +632,8 @@ export function DictForm({
     directionChosen,
     isNew,
     row?.direction,
+    needsSale,
+    f.is_billable,
     ask,
   ]);
 
@@ -597,16 +643,29 @@ export function DictForm({
 
   const codeLetter =
     DIRECTIONS.find((d) => d.value === f.direction)?.letter ?? "X";
+  // A direction change on an edit gives the line the next free code of its
+  // new letter (services audit FD-09): shown, and confirmed on Save.
+  const recoded = !isNew && !!row && f.direction !== row.direction;
 
   // Validation — everything required lives in Basic.
   const scoped = f.applicability_mode === "SERVICE_SCOPED";
   const rulesComplete = rules.every((r) => r.debit_account && r.credit_account);
+  // The shared rules (packages/shared): one rule per context, and a Sale rule
+  // on a billable line. The empty-account case is the fields' own red state.
+  const postingProblems = dictionaryPosting
+    .postingProblems({ is_billable: f.is_billable, posting_rules: rules })
+    .filter(
+      (m) =>
+        m !== dictionaryPosting.RULE_MESSAGES.accounts &&
+        m !== dictionaryPosting.RULE_MESSAGES.none,
+    );
   const basicValid =
     !!f.label_fr &&
     !!f.category &&
     !!f.direction &&
     rules.length > 0 &&
     rulesComplete &&
+    postingProblems.length === 0 &&
     (!scoped || tiers.length > 0);
   const canSave = basicValid && !busy && !unconfirmed;
 
@@ -619,16 +678,23 @@ export function DictForm({
       direction: f.direction,
       applicability_mode: f.applicability_mode,
       subcategory: f.subcategory || undefined,
-      // null (not undefined) on an edit, so clearing the heading is saved.
-      client_heading_ref_id:
-        f.client_heading_ref_id || (isNew ? undefined : null),
+      // Sent only when it changed (services audit FD-04): a line filed under a
+      // heading that has since been retired still saves. null (not undefined)
+      // on an edit, so clearing the heading is saved.
+      client_heading_ref_id: isNew
+        ? f.client_heading_ref_id || undefined
+        : f.client_heading_ref_id === (row?.client_heading_ref_id ?? "")
+          ? undefined
+          : f.client_heading_ref_id || null,
       unit_of_measure: f.unit_of_measure || undefined,
       // A price is only ever sent on CREATE, where the server opens it as the
       // line's standard expense rate. After that the price lives on Expense
       // rates (and the overview's pencil), not on this form (14120).
       default_price:
-        !isNew || f.default_price === "" ? undefined : Number(f.default_price),
-      currency: f.currency || undefined,
+        !isNew || !canPrice || f.default_price === ""
+          ? undefined
+          : Number(f.default_price),
+      currency: f.currency || (isNew ? baseCurrency : undefined),
       provider_kind: f.provider_kind || undefined,
       proof_source: f.proof_source || undefined,
       pricing_mode: f.pricing_mode,
@@ -676,6 +742,23 @@ export function DictForm({
       setStep(1);
       return;
     }
+    if (
+      recoded &&
+      !(await confirm({
+        title: tr("Give this line a new code?"),
+        body: tv(
+          "Changing the direction to {{direction}} moves {{code}} to the next free #{{letter}} code.",
+          {
+            direction: directionLabel(f.direction),
+            code: row?.code ?? "",
+            letter: codeLetter,
+          },
+        ),
+        confirmLabel: tr("Change Direction"),
+        cancelLabel: tr("Keep the Code"),
+      }))
+    )
+      return;
     setBusy(true);
     setError(null);
     try {
@@ -688,7 +771,7 @@ export function DictForm({
           withClears(payload(), row, DICT_CLEARABLE),
         );
       clearDraft();
-      toast.success(isNew ? "Dictionary item created" : "Changes saved");
+      toast.success(isNew ? tr("Dictionary item created") : tr("Changes saved"));
       onSaved();
       onClose();
     } catch (err) {
@@ -706,6 +789,8 @@ export function DictForm({
   const taxRows = taxCodes.data?.codes || [];
   const taxDegraded = taxCodes.data?.degraded === true;
   const STEPS = ["Basics", "Details", "Review"];
+  // X-06: a new line is priced in the company's base currency, not XAF.
+  const currency = f.currency || baseCurrency;
 
   return (
     <Modal
@@ -715,8 +800,14 @@ export function DictForm({
         onClose();
       }}
       size="lg"
-      title={isNew ? "New Dictionary Item" : `Edit ${row?.code}`}
-      description="A priced line with its OHADA posting rules: the single source every quote, invoice and costing reads."
+      title={
+        isNew
+          ? tr("New Dictionary Item")
+          : tv("Edit {{code}}", { code: row?.code ?? "" })
+      }
+      description={tr(
+        "A priced line with its OHADA posting rules: the single source every quote, invoice and costing reads.",
+      )}
     >
       {/* Progress */}
       <div className="mb-4 flex items-center gap-2">
@@ -730,11 +821,19 @@ export function DictForm({
             <span className="grid h-4 w-4 place-items-center rounded-full border text-[10px]">
               {i + 1}
             </span>
-            {s}
+            {tr(s)}
           </button>
         ))}
         <span className="ml-auto num text-xs text-muted-foreground">
-          Code {isNew ? `#${codeLetter}•••` : row?.code}
+          {tr("Code")}{" "}
+          {isNew
+            ? `#${codeLetter}•••`
+            : recoded
+              ? tv("{{code}}, becomes #{{letter}}•••", {
+                  code: row?.code ?? "",
+                  letter: codeLetter,
+                })
+              : row?.code}
         </span>
       </div>
 
@@ -743,7 +842,7 @@ export function DictForm({
           <>
             <Field
               label={tr("Direction")}
-              about="Sets the code letter and prefilters the account picker."
+              about={tr("Sets the code letter and prefilters the account picker.")}
             >
               <Segmented
                 label={tr("Direction")}
@@ -754,19 +853,19 @@ export function DictForm({
                 }}
                 options={DIRECTIONS.map((d) => ({
                   value: d.value,
-                  label: d.label,
+                  label: tr(d.label),
                 }))}
               />
             </Field>
             <div className="grid gap-4 sm:grid-cols-2">
-              <Field label="Name (FR)" required>
+              <Field label={tr("Name (FR)")} required>
                 <Input
                   value={f.label_fr}
                   onChange={(e) => set({ label_fr: e.target.value })}
                   placeholder="Frais portuaires (THC)"
                 />
               </Field>
-              <Field label={tr("Name (EN)")} required>
+              <Field label={tr("Name (EN)")}>
                 <Input
                   value={f.label_en}
                   onChange={(e) => set({ label_en: e.target.value })}
@@ -780,12 +879,12 @@ export function DictForm({
                 >
                   {CATEGORIES.map((c) => (
                     <option key={c} value={c}>
-                      {c}
+                      {categoryLabel(c)}
                     </option>
                   ))}
                 </Select>
               </Field>
-              <Field label="Sub-category">
+              <Field label={tr("Sub-Category")}>
                 <Select
                   value={f.subcategory}
                   onChange={(e) => set({ subcategory: e.target.value })}
@@ -805,7 +904,7 @@ export function DictForm({
                 to another family on one document. */}
             <Field
               label={tr("Client Heading")}
-              hint={tr(
+              about={tr(
                 "What the client reads on a quotation or invoice. Lines under one heading print as one line; disbursements and our fees print separately.",
               )}
             >
@@ -814,23 +913,35 @@ export function DictForm({
                 onChange={(e) => set({ client_heading_ref_id: e.target.value })}
               >
                 <option value="">{tr("Other Charges (no heading)")}</option>
-                {(headings.data || []).map((r) => (
-                  <option key={r.ref_id} value={r.ref_id}>
-                    {r.name_en || r.name_fr}
-                  </option>
-                ))}
+                {(headings.data || [])
+                  .filter(
+                    (r) =>
+                      r.is_active !== false ||
+                      r.ref_id === row?.client_heading_ref_id,
+                  )
+                  .map((r) => (
+                    <option key={r.ref_id} value={r.ref_id}>
+                      {r.is_active === false
+                        ? tv("{{name}} (retired)", {
+                            name: r.name_en || r.name_fr,
+                          })
+                        : r.name_en || r.name_fr}
+                    </option>
+                  ))}
               </Select>
             </Field>
 
             <Field
-              label="Applicability"
-              about="Where this line surfaces. Overhead/admin lines never appear in a service pick-list."
+              label={tr("Applicability")}
+              about={tr(
+                "Where this line surfaces. Overhead / admin lines never appear in a service pick-list.",
+              )}
             >
               <Segmented
-                label="Applicability"
+                label={tr("Applicability")}
                 value={f.applicability_mode}
                 onChange={(v) => set({ applicability_mode: v })}
-                options={APPLIC}
+                options={APPLIC.map((a) => ({ ...a, label: tr(a.label) }))}
               />
             </Field>
             {scoped && (
@@ -844,21 +955,24 @@ export function DictForm({
             {/* OHADA mapping — mandatory, so it lives in Basics. */}
             <div className="rounded-lg border p-3">
               <div className="mb-2 flex items-center justify-between">
-                <div>
+                <div className="flex items-center gap-1">
                   <span className="text-sm font-semibold text-foreground">
-                    OHADA posting
+                    {tr("OHADA Posting")}
                   </span>
-                  <p className="micro">
-                    Every item maps to accounts before it can be saved.
-                  </p>
+                  <InfoHint label={tr("About OHADA Posting")}>
+                    {tr(
+                      "Every line maps to accounts before it can be saved: one rule per context, and a Sale rule when the line is billable.",
+                    )}
+                  </InfoHint>
                 </div>
                 <Button
                   type="button"
                   size="sm"
                   variant="outline"
                   onClick={addRule}
+                  disabled={rules.length >= CONTEXTS.length}
                 >
-                  + Rule
+                  {tr("+ Rule")}
                 </Button>
               </div>
               {aiPosting && (suggestion || suggesting || suggestError) && (
@@ -876,8 +990,10 @@ export function DictForm({
                       suggestion ? () => applySuggestion(suggestion) : undefined
                     }
                     onSearchAgain={() => void ask(true)}
-                    onMint={(code, i, side) =>
-                      setMintRequest({ i, side, code })
+                    onMint={
+                      canMint
+                        ? (code, i, side) => setMintRequest({ i, side, code })
+                        : undefined
                     }
                   />
                   {unconfirmed && (
@@ -894,12 +1010,15 @@ export function DictForm({
                   <div key={i} className="rounded-md border bg-muted/30 p-2">
                     <div className="mb-2 flex items-center justify-between gap-2">
                       <Segmented
-                        label="Context"
+                        label={tr("Context")}
                         value={r.applies_context}
                         onChange={(v) =>
                           setRule(i, { applies_context: v as Ctx })
                         }
-                        options={CONTEXTS.map((c) => ({ value: c, label: c }))}
+                        options={CONTEXTS.map((c) => ({
+                          value: c,
+                          label: contextLabel(c),
+                        }))}
                       />
                       <Button
                         type="button"
@@ -907,6 +1026,9 @@ export function DictForm({
                         variant="ghost"
                         disabled={rules.length === 1}
                         onClick={() => delRule(i)}
+                        aria-label={tv("Remove the {{context}} Rule", {
+                          context: contextLabel(r.applies_context),
+                        })}
                       >
                         ✕
                       </Button>
@@ -949,10 +1071,10 @@ export function DictForm({
                         )}
                       />
                       <Field
-                        label="Tax Code"
-                        hint={
+                        label={tr("Tax Code")}
+                        about={
                           r.is_disbursement
-                            ? "Disbursement lines carry no tax of ours."
+                            ? tr("Disbursement lines carry no tax of ours.")
                             : undefined
                         }
                       >
@@ -966,17 +1088,15 @@ export function DictForm({
                           <option value="">{tr("None")}</option>
                           {taxRows.map((t) => (
                             <option key={t.tax_code_id} value={t.tax_code_id}>
-                              {t.code}
-                              {t.rate_percent != null
-                                ? ` (${t.rate_percent}%)`
-                                : ""}
+                              {taxCodeLabel(t)}
                             </option>
                           ))}
                         </Select>
                         {taxDegraded && (
                           <p className="mt-1 text-[11px] text-[rgb(var(--warn))]">
-                            Some jurisdictions' tax codes couldn't load — the
-                            list above is partial.
+                            {tr(
+                              "Some jurisdictions' tax codes could not load, so this list is partial.",
+                            )}
                           </p>
                         )}
                       </Field>
@@ -991,7 +1111,7 @@ export function DictForm({
                           }
                           label={
                             <span className="text-xs">
-                              Disbursement (pass-through)
+                              {tr("Disbursement (pass-through)")}
                             </span>
                           }
                         />
@@ -1000,11 +1120,20 @@ export function DictForm({
                   </div>
                 ))}
               </div>
+              {postingProblems.length > 0 && (
+                <div className="mt-2 space-y-1" role="alert">
+                  {postingProblems.map((m) => (
+                    <p key={m} className="text-xs text-bad">
+                      {tr(m)}
+                    </p>
+                  ))}
+                </div>
+              )}
             </div>
 
             {/* Compliance controls — Basic per Q4. */}
             <div className="grid gap-4 sm:grid-cols-2">
-              <Field label="Receipt Requirement">
+              <Field label={tr("Receipt Requirement")}>
                 <Select
                   value={f.receipt_requirement}
                   onChange={(e) =>
@@ -1016,7 +1145,7 @@ export function DictForm({
                 >
                   {RECEIPT.map((r) => (
                     <option key={r} value={r}>
-                      {r.replace(/_/g, " ").toLowerCase()}
+                      {receiptLabel(r)}
                     </option>
                   ))}
                 </Select>
@@ -1026,7 +1155,9 @@ export function DictForm({
                   checked={f.requires_justification}
                   onCheckedChange={(v) => set({ requires_justification: !!v })}
                   label={
-                    <span className="text-sm">Justification required</span>
+                    <span className="text-sm">
+                      {tr("Justification Required")}
+                    </span>
                   }
                 />
                 <Checkbox
@@ -1046,25 +1177,27 @@ export function DictForm({
                 value={f.description}
                 onChange={(e) => set({ description: e.target.value })}
                 rows={2}
-                placeholder="Optional notes / definition."
+                placeholder={tr("Optional notes or definition")}
               />
             </Field>
             <Field
               label={tr("Pricing")}
-              about="Formula-priced items (Demurrage, Storage…) are calculated by the Extra Charges Simulation module from a tariff; the Expense Rates tab still keeps a reference rate for them."
+              about={tr(
+                "Formula-priced items (Demurrage, Storage…) are calculated by the Extra Charges Simulation module from a tariff; the Expense Rates tab still keeps a reference rate for them.",
+              )}
             >
               <Segmented
                 label={tr("Pricing")}
                 value={f.pricing_mode}
                 onChange={(v) => set({ pricing_mode: v as api.PricingMode })}
                 options={[
-                  { value: "FLAT", label: "Flat rate card" },
-                  { value: "FORMULA", label: "Formula (tariff-based)" },
+                  { value: "FLAT", label: tr("Flat Rate Card") },
+                  { value: "FORMULA", label: tr("Formula (Tariff-Based)") },
                 ]}
               />
             </Field>
             <div className="grid gap-4 sm:grid-cols-2">
-              <Field label="Unit of Measure">
+              <Field label={tr("Unit of Measure")}>
                 <Select
                   value={f.unit_of_measure}
                   onChange={(e) => set({ unit_of_measure: e.target.value })}
@@ -1077,10 +1210,10 @@ export function DictForm({
                   ))}
                 </Select>
               </Field>
-              {isNew ? (
+              {isNew && !canPrice ? null : isNew ? (
                 <Field
                   label={tr("Standard Rate")}
-                  hint={tr(
+                  about={tr(
                     "Optional. Saved as this line's standard expense rate from today. Leave it empty if the price is not known yet.",
                   )}
                 >
@@ -1096,15 +1229,15 @@ export function DictForm({
               ) : (
                 <Field
                   label={tr("Standard Rate")}
-                  hint={tr(
-                    "Changed from the pencil on the overview or from Expense rates, so the price has one home and a history.",
+                  about={tr(
+                    "Changed from the pencil on the overview or from Expense Rates, so the price has one home and a history.",
                   )}
                 >
                   <p className="flex min-h-9 items-center text-sm text-foreground">
                     {row?.default_price != null
                       ? money(
                           Number(row.default_price),
-                          row.default_price_currency || f.currency,
+                          row.default_price_currency || currency,
                         )
                       : tr("Not set")}
                   </p>
@@ -1112,15 +1245,17 @@ export function DictForm({
               )}
               <Field label={tr("Currency")}>
                 <CurrencySelect
-                  value={f.currency}
+                  value={currency}
                   onChange={(v) => set({ currency: v })}
                   allowEmpty={false}
                   aria-label={tr("Currency")}
                 />
               </Field>
               <Field
-                label="Provider Kind"
-                about="For rate items: shipping line, customs, port authority."
+                label={tr("Provider Kind")}
+                about={tr(
+                  "For rate items: shipping line, customs, port authority.",
+                )}
               >
                 <Select
                   value={f.provider_kind}
@@ -1134,7 +1269,7 @@ export function DictForm({
                   ))}
                 </Select>
               </Field>
-              <Field label="Proof Source">
+              <Field label={tr("Proof Source")}>
                 <Select
                   value={f.proof_source}
                   onChange={(e) => set({ proof_source: e.target.value })}
@@ -1156,9 +1291,9 @@ export function DictForm({
                 }
                 label={
                   <span className="text-sm">
-                    Show the upstream supplier VAT to the client{" "}
+                    {tr("Show the upstream supplier VAT to the client")}{" "}
                     <span className="text-muted-foreground">
-                      (pass-through, not retained by us)
+                      {tr("(pass-through, not retained by us)")}
                     </span>
                   </span>
                 }
@@ -1170,58 +1305,77 @@ export function DictForm({
         {step === 3 && (
           <div className="space-y-3 text-sm">
             <ReviewRow
-              k="Code"
-              v={isNew ? `#${codeLetter}••• (auto)` : row?.code}
+              k={tr("Code")}
+              v={
+                isNew
+                  ? `#${codeLetter}••• (${tr("auto")})`
+                  : recoded
+                    ? tv("{{code}}, becomes #{{letter}}•••", {
+                        code: row?.code ?? "",
+                        letter: codeLetter,
+                      })
+                    : row?.code
+              }
             />
             <ReviewRow
-              k="Name"
+              k={tr("Name")}
               v={`${f.label_fr}${f.label_en ? " · " + f.label_en : ""}`}
             />
             <ReviewRow
-              k="Direction / category"
+              k={tr("Direction / Category")}
               v={
                 <>
-                  <Pill tone="blue">{f.direction}</Pill>{" "}
+                  <Pill tone="blue">{directionLabel(f.direction)}</Pill>{" "}
                   <span className="text-muted-foreground">
-                    {f.category}
-                    {f.subcategory ? ` · ${f.subcategory}` : ""}
+                    {categoryLabel(f.category)}
+                    {f.subcategory
+                      ? ` · ${refLabel(subcats.data, f.subcategory)}`
+                      : ""}
                   </span>
                 </>
               }
             />
             <ReviewRow
-              k="Applicability"
+              k={tr("Applicability")}
               v={
-                f.applicability_mode.replace(/_/g, " ").toLowerCase() +
-                (scoped ? ` · ${tiers.length} service tier(s)` : "")
+                applicabilityLabel(f.applicability_mode) +
+                (scoped
+                  ? ` · ${tv("{{n}} service(s)", { n: tiers.length })}`
+                  : "")
               }
             />
             <ReviewRow
-              k="Posting rules"
+              k={tr("Posting Rules")}
               v={
                 <div className="space-y-0.5">
                   {rules.map((r, i) => (
                     <div key={i} className="num text-xs">
-                      {r.applies_context}: {r.debit_account || "—"} →{" "}
-                      {r.credit_account || "—"}
-                      {r.is_disbursement ? " · débours" : ""}
+                      {contextLabel(r.applies_context)}:{" "}
+                      {r.debit_account || "—"} → {r.credit_account || "—"}
+                      {r.is_disbursement ? ` · ${tr("Disbursement")}` : ""}
                     </div>
                   ))}
                 </div>
               }
             />
             <ReviewRow
-              k="Compliance"
-              v={`${f.receipt_requirement.replace(/_/g, " ").toLowerCase()}${f.requires_justification ? " · justification" : ""}${f.is_billable ? " · billable" : ""}`}
+              k={tr("Compliance")}
+              v={`${receiptLabel(f.receipt_requirement)}${f.requires_justification ? ` · ${tr("Justification Required")}` : ""}${f.is_billable ? ` · ${tr("Billable")}` : ""}`}
             />
-            {isNew && f.default_price ? (
+            {isNew && canPrice && f.default_price ? (
               <ReviewRow
-                k="Standard rate"
-                v={money(Number(f.default_price), f.currency)}
+                k={tr("Standard Rate")}
+                v={money(Number(f.default_price), currency)}
               />
             ) : null}
             {!basicValid && (
-              <ErrorState message="Some required fields are missing: go back to Basics." />
+              <ErrorState
+                message={
+                  postingProblems[0]
+                    ? tr(postingProblems[0])
+                    : tr("Some required fields are missing: go back to Basics.")
+                }
+              />
             )}
           </div>
         )}
@@ -1236,7 +1390,7 @@ export function DictForm({
               variant="ghost"
               onClick={() => setStep(step - 1)}
             >
-              ← Back
+              ← {tr("Back")}
             </Button>
           )}
         </div>
@@ -1249,7 +1403,7 @@ export function DictForm({
               onClose();
             }}
           >
-            Cancel
+            {tr("Cancel")}
           </Button>
           {step < 3 && (
             <Button
@@ -1257,7 +1411,7 @@ export function DictForm({
               variant="outline"
               onClick={() => setStep(step + 1)}
             >
-              Next →
+              {tr("Next")} →
             </Button>
           )}
           <Button
@@ -1266,10 +1420,11 @@ export function DictForm({
             disabled={!canSave}
             onClick={submit}
           >
-            {isNew ? "Create item" : "Save changes"}
+            {isNew ? tr("Create Item") : tr("Save Changes")}
           </Button>
         </div>
       </div>
+      {confirmElement}
     </Modal>
   );
 }
@@ -1306,19 +1461,19 @@ function ServiceTiersEditor({
   return (
     <div className="rounded-lg border p-3">
       <div className="mb-2 flex items-center justify-between">
-        <div>
+        <div className="flex items-center gap-1">
           <span className="text-sm font-semibold text-foreground">
-            {tr("Service types")}
+            {tr("Service Types")}
           </span>
           {/* One tick, not three tiers (meeting 5, 01:42:48 — setting up
               Basic/Advanced/Full on every line was the burden). A core line
               is offered ticked by Suggest charges; every other mapped line is
               offered under "More charges". */}
-          <p className="micro">
+          <InfoHint label={tr("About Service Types")}>
             {tr(
               "Tick Core when this line belongs on almost every file of that service. Suggest charges offers it ticked. Other services list it under More charges.",
             )}
-          </p>
+          </InfoHint>
         </div>
         <Button
           type="button"
@@ -1327,12 +1482,12 @@ function ServiceTiersEditor({
           onClick={add}
           disabled={rows.length >= services.length}
         >
-          + Service
+          {tr("+ Service")}
         </Button>
       </div>
       {rows.length === 0 ? (
-        <p className="micro">
-          Add at least one service for a service-scoped item.
+        <p className="text-xs text-bad">
+          {tr("Add at least one service for a service-scoped line.")}
         </p>
       ) : (
         <div className="space-y-2">
@@ -1368,7 +1523,7 @@ function ServiceTiersEditor({
                   <span className="text-sm">
                     {tr("Core")}
                     <span className="sr-only">
-                      {" — "}
+                      {": "}
                       {services.find(
                         (s) => s.service_type_id === r.service_type_id,
                       )?.name_en || ""}
@@ -1381,6 +1536,12 @@ function ServiceTiersEditor({
                 size="sm"
                 variant="ghost"
                 onClick={() => setRows((rs) => rs.filter((_, j) => j !== i))}
+                aria-label={tv("Remove {{service}}", {
+                  service:
+                    services.find(
+                      (s) => s.service_type_id === r.service_type_id,
+                    )?.name_en || tr("Service"),
+                })}
               >
                 ✕
               </Button>

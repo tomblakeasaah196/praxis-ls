@@ -169,7 +169,10 @@ module.exports = {
   list: asyncHandler(async (req, res) => {
     const reach = await req.identityDb(async (c) => {
       const r = await library.reachFor(c, req.user);
-      if (req.query.trash === "1" || req.query.trash === "true") r.removable = await library.removableFor(c, req.user);
+      // What this reader may remove: the Trash lists by it, and every list
+      // marks each row with it so Remove is offered only where it will work
+      // (Library audit X-03).
+      r.removable = await library.removableFor(c, req.user);
       return r;
     });
     sendPaged(res, await req.tenantDb((c) => service.listLibrary(c, reach, req.query)));

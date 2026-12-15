@@ -60,7 +60,11 @@ const ANSWERS = Object.freeze({
  * attempt that rescanned the run — quadratic on a pasted label (CodeQL
  * js/polynomial-redos). The space before the dash is left to baseLabel's trim.
  */
-const SUFFIX = /[—–-]\s*(client account|own cost|deposit|pour compte client|charge propre|d[ée]p[ôo]t)\s*$/i;
+//
+// Since services audit X-04 (owner decision D3) the seeded names carry the
+// mode in parentheses instead, "Gate-Pass Fee (Client Account)", so both
+// forms are read: a company that kept an old name, or typed one, still pairs.
+const SUFFIX = /(?:[—–-]\s*(?:client account|own cost|deposit|pour compte client|charge propre|d[ée]p[ôo]t)|\(\s*(?:client account|own cost|deposit|pour compte client|charge propre|d[ée]p[ôo]t)\s*\))\s*$/i;
 
 function modeOf(direction) {
   return MODE_BY_DIRECTION[String(direction || "").toUpperCase()] || null;

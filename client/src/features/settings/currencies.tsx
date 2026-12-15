@@ -16,7 +16,7 @@
 
 import { pageShell } from "@/lib/layout";
 import { IndexRow } from "@/components/ui/index-row";
-import { tr, tv, currentLocale } from "@/lib/i18n";
+import { tr, trc, tv, currentLocale } from "@/lib/i18n";
 import * as React from "react";
 import { useSearchParams } from "react-router-dom";
 import { errMsg, useList, useResource } from "@/lib/use-resource";
@@ -813,7 +813,7 @@ function SetRateForm({
             Cancel
           </Button>
           <Button onClick={submit} loading={busy} disabled={!canSubmit}>
-            {tr("Save Rate")}
+            {trc("Save Rate", "fx")}
           </Button>
         </>
       }
@@ -1370,7 +1370,7 @@ function CurrencyDossier({
                     variant="outline"
                     onClick={() => onSetRate(d.base as string, code)}
                   >
-                    {tr("Set Rate")}
+                    {trc("Set Rate", "fx")}
                   </Button>
                 </div>
               )}

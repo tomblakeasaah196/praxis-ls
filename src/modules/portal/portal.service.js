@@ -87,6 +87,16 @@ async function setTeamRole(client, { id, accessScope, isClientAdmin, actor = {} 
   await audit(client, { actorUserId: actor.user_id || null, action: "portal.team_role_changed", moduleKey: events.MODULE, entityRef: "portal_access:" + id, after: row });
   return row;
 }
+/**
+ * Which portals this company has switched on. The client portal is a feature
+ * (portal.client, off until the platform turns it on); the auditor portal is
+ * always there. A missing row reads as off, as the feature gate reads it.
+ */
+async function portalsOn(client) {
+  const { rows } = await client.query("SELECT state FROM feature_state WHERE feature_key = 'portal.client'");
+  return { client: !!(rows[0] && rows[0].state === "on"), auditor: true };
+}
+
 async function checkAccess(client, { email, portal }) {
   const grant = await repo.activeFor(client, String(email || "").toLowerCase(), portal);
   return { allowed: isGrantUsable(grant), grant: grant || null };
@@ -472,7 +482,7 @@ const clientReplyTicket = (client, { clientId, ticketId, body }) =>
   qTicket.reply(client, { ticketId, body, fromClient: true, clientId });
 
 module.exports = {
-  PORTALS, grantAccess, revokeAccess, listAccess, checkAccess, setTeamRole,
+  PORTALS, grantAccess, revokeAccess, listAccess, checkAccess, portalsOn, setTeamRole,
   clientView, clientChain, clientInvoice,
   clientTickets, clientRaiseTicket, clientTicketDetail, clientReplyTicket,
   clientDocuments, clientDocumentDownload,

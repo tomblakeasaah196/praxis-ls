@@ -23,6 +23,10 @@ router.post("/access/:id/revoke", requirePermission("MOD-67", "edit"), controlle
 // A client-team member's scope and admin flag (14150).
 router.post("/access/:id/team", requirePermission("MOD-67", "edit"), validator.team, controller.setTeamRole);
 router.get("/access/check", requirePermission("MOD-67", "view"), controller.check);
+// Which portals are switched on (Control audit P-04, 15/12/2026): the client
+// portal is off on a new company, and Portal Access offered Add Client Login,
+// which the client routes then refused as switched off.
+router.get("/access/portals", requirePermission("MOD-67", "view"), controller.portals);
 // An auditor's conversations in Smart Comms (SET-19), read only, for the people
 // who oversee auditors: Portal Access managers, and the CEO, who passes every
 // check. Owner answer: "Portal Access managers too". `edit`, not `view`: what

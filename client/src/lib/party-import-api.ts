@@ -1,5 +1,5 @@
 /**
- * Client and supplier bulk import (D7, 14/12/2026): template, preview, commit.
+ * Client and supplier bulk import, decision D7 of 14/12/2026: template, preview, commit.
  * The server is src/modules/master/_shared/party.import.*; the commit body is
  * the shared `partyCommon.importCommit` shape, so the screen sends exactly
  * what the API validates.

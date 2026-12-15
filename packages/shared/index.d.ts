@@ -1328,7 +1328,9 @@ export declare namespace expenseRate {
   };
   const create: import("zod").ZodType<Create>;
   const update: import("zod").ZodType<Update>;
-  const aiUpdate: import("zod").ZodType<Omit<Update, "note"> & { expense_rate_id: string }>;
+  const aiUpdate: import("zod").ZodType<{ expense_rate_id: string; note: string | null }>;
+  const withdrawParams: import("zod").ZodType<{ id: string; rateId: string }>;
+  const aiWithdraw: import("zod").ZodType<{ dictionary_item_id: string; expense_rate_id: string }>;
   const supersede: import("zod").ZodType<Supersede>;
   const applyAll: import("zod").ZodType<ApplyAll>;
   const resolveQuery: import("zod").ZodTypeAny;
@@ -1368,7 +1370,28 @@ export declare namespace dictionaryPosting {
     category: string;
     direction?: Direction | null;
     fresh?: boolean;
+    is_billable?: boolean;
   };
+  type RuleInput = {
+    applies_context: Context;
+    debit_account?: string | null;
+    credit_account?: string | null;
+    tax_code_id?: string | null;
+    is_disbursement?: boolean;
+  };
+  const CONTEXT_LABEL: Readonly<Record<Context, string>>;
+  const RULE_MESSAGES: {
+    readonly accounts: string;
+    readonly duplicate: (ctx: Context) => string;
+    readonly saleNeeded: string;
+    readonly none: string;
+  };
+  function ruleProblems(rules: RuleInput[]): string[];
+  function postingProblems(item: { is_billable?: boolean; posting_rules: RuleInput[] }): string[];
+  function hasSaleRule(rules: RuleInput[]): boolean;
+  function billableDefault(rules: RuleInput[]): boolean;
+  /** Adds the Sale rule a billable line needs to a suggestion that has none (D4). */
+  function withSaleRule<A extends { is_disbursement: boolean; postings: { context: Context; debit: string; credit: string }[] }>(answer: A, isBillable: boolean | undefined): A;
   type Provenance = {
     source: Source;
     model?: string | null;
@@ -1381,6 +1404,12 @@ export declare namespace dictionaryPosting {
   const answer: import("zod").ZodType<Answer>;
   const request: import("zod").ZodType<Request>;
   const provenance: import("zod").ZodType<Provenance>;
+  /** One posting rule as every writer sends it: both accounts named (FD-13). */
+  const postingRule: import("zod").ZodType<RuleInput>;
+  /** At least one rule, one per context (FD-02). */
+  const postingRules: import("zod").ZodType<RuleInput[]>;
+  /** A superRefine for a whole line: a billable line needs a Sale rule (FD-01). */
+  function refineBillableSale(v: { is_billable?: boolean; posting_rules?: RuleInput[] }, ctx: import("zod").RefinementCtx): void;
   function lowerConfidence(c: Confidence): Confidence;
 }
 

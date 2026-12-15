@@ -54,7 +54,7 @@ const view = () =>
 /** Open the Container types tab and reveal the add form. */
 async function openAddForm(user: ReturnType<typeof userEvent.setup>) {
   await user.click(
-    await screen.findByRole("button", { name: "Container types" }),
+    await screen.findByRole("button", { name: "Container Types" }),
   );
   await user.click(await screen.findByRole("button", { name: "+ Add new" }));
 }
@@ -80,9 +80,9 @@ describe("Dictionary settings · Container types", () => {
   it("offers the tab at all — the kind used to be seed-only", async () => {
     view();
     expect(
-      await screen.findByRole("button", { name: "Container types" }),
+      await screen.findByRole("button", { name: "Container Types" }),
     ).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Load modes" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Load Modes" })).toBeTruthy();
   });
 
   it("refuses a type with no TEU, with the message on the field", async () => {
@@ -199,7 +199,7 @@ describe("Dictionary settings · Container types", () => {
     ]);
     view();
     await user.click(
-      await screen.findByRole("button", { name: "Container types" }),
+      await screen.findByRole("button", { name: "Container Types" }),
     );
 
     expect(await screen.findByText(/2 TEU · 40HC · DRY/)).toBeTruthy();

@@ -19,12 +19,14 @@
  * invoice cites a field that no longer exists. Cloning costs one click.
  */
 import * as React from "react";
-import { tr } from "@/lib/i18n";
+import { tr, tv } from "@/lib/i18n";
+import { useConfirm } from "@/components/ui/use-confirm";
+import { ResponsiveList, RecordCard } from "@/components/ui/responsive-list";
+import { facetRoleLabel, fieldTypeLabel } from "./service-type-labels";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, Field } from "@/components/ui/modal";
 import { Pill } from "@/components/ui/pill";
-import { Callout } from "@/components/ui/callout";
 import { Checkbox } from "@/components/ui/checkbox";
 import { InfoHint } from "@/components/ui/info-hint";
 import { ErrorState, EmptyState } from "@/components/ui/states";
@@ -276,15 +278,57 @@ const FACET_ROLES: (api.FacetRole | "")[] = [
   "PERIOD_END",
 ];
 
-function FieldRow({
-  field,
-  editable,
-  onPatch,
-  onRemove,
-  onEditOptions,
-  busy,
-  showActions,
+/**
+ * A label typed in place and saved when the reader leaves the box or presses
+ * Enter (ST-04).
+ *
+ * The input used to be held by the server's value, so every keystroke sent a
+ * PATCH that disabled the input under the cursor, and clearing it to retype
+ * sent an empty label the server refuses. It holds its own draft now; Escape
+ * puts the saved value back, and a required label emptied and left goes back
+ * to what it was rather than being sent.
+ */
+function LabelInput({
+  value,
+  label,
+  required,
+  onSave,
 }: {
+  value: string;
+  label: string;
+  required?: boolean;
+  onSave: (next: string | null) => void;
+}) {
+  const [draft, setDraft] = React.useState(value);
+  React.useEffect(() => setDraft(value), [value]);
+  const commit = () => {
+    const next = draft.trim();
+    if (next === (value || "").trim()) return;
+    if (!next && required) {
+      setDraft(value);
+      return;
+    }
+    onSave(next || null);
+  };
+  return (
+    <Input
+      aria-label={label}
+      value={draft}
+      onChange={(e) => setDraft(e.target.value)}
+      onBlur={commit}
+      onKeyDown={(e) => {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          commit();
+        } else if (e.key === "Escape") {
+          setDraft(value);
+        }
+      }}
+    />
+  );
+}
+
+type FieldRowProps = {
   field: api.ServiceTypeField;
   editable: boolean;
   /** The Actions column exists only for a role that may edit the form. */
@@ -295,24 +339,35 @@ function FieldRow({
    *  regimes does this service offer?" is asked far more often than it changes. */
   onEditOptions: () => void;
   busy: boolean;
-}) {
-  return (
-    <TR className={field.is_active ? undefined : "opacity-50"}>
-      <TD className="num text-sm">{field.key}</TD>
-      <TD>
-        {editable ? (
-          <Input
-            aria-label={`Label for ${field.key}`}
-            value={field.label_en || field.label_fr}
-            onChange={(e) => onPatch({ label_en: e.target.value })}
-            disabled={busy}
-          />
-        ) : (
-          <span className="text-sm">{field.label_en || field.label_fr}</span>
-        )}
-      </TD>
-      <TD className="micro">
-        {field.data_type}
+};
+
+/**
+ * The cells of one field, built once and laid out twice: as a table row on a
+ * computer and as a card on a phone (ST-19), so the two cannot drift.
+ */
+function fieldCells({ field, editable, onPatch, onRemove, onEditOptions, busy }: FieldRowProps) {
+  const options = field.options_json || [];
+  return {
+    label: editable ? (
+      <div className="space-y-1">
+        <LabelInput
+          label={tv("English label for {{key}}", { key: field.key })}
+          value={field.label_en || ""}
+          onSave={(next) => onPatch({ label_en: next })}
+        />
+        <LabelInput
+          label={tv("French label for {{key}}", { key: field.key })}
+          value={field.label_fr || ""}
+          required
+          onSave={(next) => next && onPatch({ label_fr: next })}
+        />
+      </div>
+    ) : (
+      <span className="text-sm">{field.label_en || field.label_fr}</span>
+    ),
+    type: (
+      <span className="text-sm">
+        {fieldTypeLabel(field.data_type)}
         {/*
           The option list hangs off the TYPE, because that is what it belongs to and
           where somebody looks for it. The count is on the button so a form with an
@@ -327,69 +382,118 @@ function FieldRow({
             disabled={busy}
             onClick={onEditOptions}
           >
-            {(field.options_json || []).length} option
-            {(field.options_json || []).length === 1 ? "" : "s"}
-            {!(field.options_json || []).length && ": none yet"}
+            {options.length === 0
+              ? tr("No options yet")
+              : options.length === 1
+                ? tr("1 option")
+                : tv("{{count}} options", { count: options.length })}
           </Button>
         )}
-      </TD>
-      <TD>
-        {editable ? (
-          <Select
-            aria-label={`Meaning of ${field.key}`}
-            value={field.facet_role || ""}
-            onChange={(e) =>
-              onPatch({
-                facet_role: (e.target.value || null) as api.FacetRole | null,
-              })
-            }
-            disabled={busy}
-          >
-            {FACET_ROLES.map((r) => (
-              <option key={r || "none"} value={r}>
-                {r || "(not on the shared panel)"}
-              </option>
-            ))}
-          </Select>
-        ) : (
-          <span className="micro">{field.facet_role || "—"}</span>
-        )}
-      </TD>
-      <TD>
-        <Checkbox
-          checked={field.is_required}
-          disabled={!editable || busy}
-          onCheckedChange={(c: boolean) => onPatch({ is_required: c === true })}
-          label={<span className="sr-only">Required: {field.key}</span>}
-        />
-      </TD>
-      <TD>
-        <Checkbox
-          checked={field.is_client_visible}
-          disabled={!editable || busy}
-          onCheckedChange={(c: boolean) =>
-            onPatch({ is_client_visible: c === true })
-          }
-          label={<span className="sr-only">Client-visible: {field.key}</span>}
-        />
-      </TD>
-      <TD>
-        {field.is_system ? (
-          <Pill tone="mute">shipped</Pill>
-        ) : (
-          <Pill tone="blue">yours</Pill>
-        )}
-      </TD>
-      {showActions && (
-        <TD>
-          {editable && field.is_active && (
-            <Button size="sm" variant="ghost" onClick={onRemove} disabled={busy}>
-              {field.is_system ? "Retire" : "Delete"}
-            </Button>
-          )}
-        </TD>
-      )}
+      </span>
+    ),
+    role: editable ? (
+      <Select
+        aria-label={tv("Meaning of {{key}}", { key: field.key })}
+        value={field.facet_role || ""}
+        onChange={(e) =>
+          onPatch({
+            facet_role: (e.target.value || null) as api.FacetRole | null,
+          })
+        }
+        disabled={busy}
+      >
+        {FACET_ROLES.map((r) => (
+          <option key={r || "none"} value={r}>
+            {r ? facetRoleLabel(r) : tr("Not on the shared panel")}
+          </option>
+        ))}
+      </Select>
+    ) : (
+      <span className="text-sm">{field.facet_role ? facetRoleLabel(field.facet_role) : "—"}</span>
+    ),
+    required: (
+      <Checkbox
+        checked={field.is_required}
+        disabled={!editable || busy}
+        onCheckedChange={(c: boolean) => onPatch({ is_required: c === true })}
+        label={<span className="sr-only">{tv("Required: {{key}}", { key: field.key })}</span>}
+      />
+    ),
+    visible: (
+      <Checkbox
+        checked={field.is_client_visible}
+        disabled={!editable || busy}
+        onCheckedChange={(c: boolean) =>
+          onPatch({ is_client_visible: c === true })
+        }
+        label={<span className="sr-only">{tv("Client-visible: {{key}}", { key: field.key })}</span>}
+      />
+    ),
+    origin: field.is_system ? (
+      <Pill tone="mute">{tr("Shipped")}</Pill>
+    ) : (
+      <Pill tone="blue">{tr("Yours")}</Pill>
+    ),
+    action:
+      editable && field.is_active ? (
+        <Button size="sm" variant="ghost" onClick={onRemove} disabled={busy}>
+          {field.is_system ? tr("Retire") : tr("Delete")}
+        </Button>
+      ) : null,
+  };
+}
+
+function FieldRow(props: FieldRowProps) {
+  const { field, showActions } = props;
+  const c = fieldCells(props);
+  return (
+    <TR className={field.is_active ? undefined : "opacity-50"}>
+      <TD className="num text-sm">{field.key}</TD>
+      <TD>{c.label}</TD>
+      <TD>{c.type}</TD>
+      <TD>{c.role}</TD>
+      <TD>{c.required}</TD>
+      <TD>{c.visible}</TD>
+      <TD>{c.origin}</TD>
+      {showActions && <TD>{c.action}</TD>}
     </TR>
+  );
+}
+
+/** The same field as a card, for a phone (ST-19). */
+function FieldCard(props: FieldRowProps) {
+  const { field } = props;
+  const c = fieldCells(props);
+  return (
+    <RecordCard
+      className={field.is_active ? undefined : "opacity-50"}
+      title={<span className="num">{field.key}</span>}
+      subtitle={props.editable ? undefined : field.label_en || field.label_fr}
+      pills={c.origin}
+      actions={props.showActions ? c.action : undefined}
+    >
+      <div className="mt-2 space-y-2 text-sm">
+        {props.editable ? c.label : null}
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="micro">{tr("Type")}</span>
+          {c.type}
+        </div>
+        <div className="space-y-1">
+          <span className="micro">{tr("Means")}</span>
+          <div>{c.role}</div>
+        </div>
+        <div className="flex flex-wrap gap-4">
+          <span className="flex items-center gap-1.5">
+            {c.required}
+            <span aria-hidden>{tr("Required")}</span>
+          </span>
+          <span className="flex items-center gap-1.5">
+            {c.visible}
+            <span aria-hidden>{tr("Client Sees")}</span>
+          </span>
+        </div>
+      </div>
+    </RecordCard>
   );
 }
 
@@ -417,6 +521,7 @@ export function ServiceTypeFieldsTab({
   const [optionsFor, setOptionsFor] = React.useState<string | null>(null);
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
+  const [confirm, confirmDialog] = useConfirm();
 
   const live = (sets.data || []).find((s) => s.is_active) || null;
   const selectedId =
@@ -457,6 +562,56 @@ export function ServiceTypeFieldsTab({
     }
   }
 
+  /**
+   * Take a field off the draft, after saying what that does (ST-14). A shipped
+   * field is retired (kept, switched off); a field the company added is deleted
+   * from the draft. Neither touches the live version or a file already open.
+   */
+  async function removeField(f: api.ServiceTypeField, fieldSet: api.ServiceTypeFieldSet) {
+    const name = f.label_en || f.label_fr || f.key;
+    const ok = await confirm(
+      f.is_system
+        ? {
+            title: tv("Retire {{name}}?", { name }),
+            body: tv("Files created under version {{version}} once it is published will not ask for it. Values already recorded on files are kept, and the live version is not changed.", { version: fieldSet.version }),
+            confirmLabel: tr("Retire Field"),
+            destructive: true,
+          }
+        : {
+            title: tv("Delete {{name}}?", { name }),
+            body: tv("It is removed from draft version {{version}}. The live version and files already open are not changed.", { version: fieldSet.version }),
+            confirmLabel: tr("Delete Field"),
+            destructive: true,
+          },
+    );
+    if (!ok) return;
+    await run(() =>
+      api.removeFieldFromSet(
+        serviceTypeId,
+        fieldSet.service_type_field_set_id,
+        f.service_type_field_id,
+      ),
+    );
+  }
+
+  const rowProps = (f: api.ServiceTypeField, fieldSet: api.ServiceTypeFieldSet): FieldRowProps => ({
+    field: f,
+    editable,
+    showActions: mayEdit,
+    busy,
+    onPatch: (patch) =>
+      run(() =>
+        api.updateFieldInSet(
+          serviceTypeId,
+          fieldSet.service_type_field_set_id,
+          f.service_type_field_id,
+          patch,
+        ),
+      ),
+    onRemove: () => void removeField(f, fieldSet),
+    onEditOptions: () => setOptionsFor(f.service_type_field_id),
+  });
+
   if (sets.error) return <ErrorState message={sets.error} />;
   if (sets.loading) return <Skeleton className="h-48 w-full" />;
 
@@ -473,13 +628,13 @@ export function ServiceTypeFieldsTab({
       {!(sets.data || []).length ? (
         <EmptyState
           title={tr("No detail form yet")}
-          hint="Until a form is defined, files record only client, entity and carrier."
+          hint={tr("Until a form is defined, files record only client, entity and carrier.")}
         />
       ) : null}
 
       <div className="flex flex-wrap items-center gap-2">
         <Select
-          aria-label="Form version"
+          aria-label={tr("Form version")}
           value={selectedId || ""}
           onChange={(e) => setOpenId(e.target.value)}
           className="max-w-xs"
@@ -489,10 +644,14 @@ export function ServiceTypeFieldsTab({
               key={s.service_type_field_set_id}
               value={s.service_type_field_set_id}
             >
-              v{s.version}
-              {s.is_active ? " · live" : " · draft"} · {s.field_count ?? 0}{" "}
-              fields
-              {s.dossier_count ? ` · ${s.dossier_count} files` : ""}
+              {[
+                `v${s.version}`,
+                s.is_active ? tr("live") : tr("draft"),
+                tv("{{count}} fields", { count: s.field_count ?? 0 }),
+                s.dossier_count ? tv("{{count}} files", { count: s.dossier_count }) : null,
+              ]
+                .filter(Boolean)
+                .join(" · ")}
             </option>
           ))}
         </Select>
@@ -512,7 +671,7 @@ export function ServiceTypeFieldsTab({
               })
             }
           >
-            {live ? "New version from live" : "Create first version"}
+            {live ? tr("New Version from Live") : tr("Create First Version")}
           </Button>
         )}
 
@@ -529,18 +688,21 @@ export function ServiceTypeFieldsTab({
               )
             }
           >
-            Publish v{set.version}
+            {tv("Publish v{{version}}", { version: set.version })}
           </Button>
         )}
       </div>
 
+      {/* The live version's rule, said at the point it bites: a Read-only pill
+          beside the version picker, its reason behind the ⓘ (ST-17). The
+          Callout printed four sentences on every visit. */}
       {set?.is_active && (
-        <Callout tone="info" title={`v${set.version} is live and read-only`}>
-          Every new file of this service type is created against this version.
-          To change it, create a new version from it, edit that, and publish.
-          Files already open keep the version they were created under, so
-          nothing in flight is disturbed.
-        </Callout>
+        <span className="flex items-center gap-1.5">
+          <Pill tone="mute">{tv("v{{version}} Is Live and Read-Only", { version: set.version })}</Pill>
+          <InfoHint label={tr("About the live version")}>
+            {tr("Every new file of this service type is created against this version. To change it, create a new version from it, edit that, and publish. Files already open keep the version they were created under.")}
+          </InfoHint>
+        </span>
       )}
 
       {error && <ErrorState message={error} />}
@@ -549,56 +711,39 @@ export function ServiceTypeFieldsTab({
 
       {set && (
         <>
-          <Table>
-            <THead>
-              <TR>
-                <TH>{tr("Key")}</TH>
-                <TH>{tr("Label")}</TH>
-                <TH>{tr("Type")}</TH>
-                <TH>Means (shared panel)</TH>
-                <TH>{tr("Required")}</TH>
-                <TH>Client sees</TH>
-                <TH>{tr("Origin")}</TH>
-                {mayEdit && <TH>{tr("Actions")}</TH>}
-              </TR>
-            </THead>
-            <TBody>
-              {(set.fields || []).map((f) => (
-                <FieldRow
-                  key={f.service_type_field_id}
-                  field={f}
-                  editable={editable}
-                  showActions={mayEdit}
-                  busy={busy}
-                  onPatch={(patch) =>
-                    run(() =>
-                      api.updateFieldInSet(
-                        serviceTypeId,
-                        set.service_type_field_set_id,
-                        f.service_type_field_id,
-                        patch,
-                      ),
-                    )
-                  }
-                  onRemove={() =>
-                    run(() =>
-                      api.removeFieldFromSet(
-                        serviceTypeId,
-                        set.service_type_field_set_id,
-                        f.service_type_field_id,
-                      ),
-                    )
-                  }
-                  onEditOptions={() => setOptionsFor(f.service_type_field_id)}
-                />
-              ))}
-            </TBody>
-          </Table>
-
-          <p className="micro text-muted-foreground">
-            <strong>Means (shared panel)</strong> is how every document reads
-            the field.
-          </p>
+          <ResponsiveList
+            items={set.fields || []}
+            renderItem={(f) => <FieldCard {...rowProps(f, set)} />}
+          >
+            <Table>
+              <THead>
+                <TR>
+                  <TH>{tr("Key")}</TH>
+                  <TH>{tr("Label")}</TH>
+                  <TH>{tr("Type")}</TH>
+                  {/* Sibling ⓘ, never inside the heading: its label would join
+                      the column's name (ST-17, rule five). */}
+                  <TH>
+                    <span className="inline-flex items-center gap-1">
+                      {tr("Means")}
+                      <InfoHint label={tr("About what a field means")}>
+                        {tr("How every document reads the field, whatever this service calls it: a Bill of Lading and an air waybill are both the transport document number.")}
+                      </InfoHint>
+                    </span>
+                  </TH>
+                  <TH>{tr("Required")}</TH>
+                  <TH>{tr("Client Sees")}</TH>
+                  <TH>{tr("Origin")}</TH>
+                  {mayEdit && <TH>{tr("Actions")}</TH>}
+                </TR>
+              </THead>
+              <TBody>
+                {(set.fields || []).map((f) => (
+                  <FieldRow key={f.service_type_field_id} {...rowProps(f, set)} />
+                ))}
+              </TBody>
+            </Table>
+          </ResponsiveList>
 
           {editable && (
             <NewFieldForm
@@ -614,6 +759,8 @@ export function ServiceTypeFieldsTab({
               }
             />
           )}
+
+          {confirmDialog}
 
           {optionsField && (
             <FieldOptionsDialog
@@ -655,7 +802,10 @@ function NewFieldForm({
   busy: boolean;
 }) {
   const [key, setKey] = React.useState("");
+  // Both names, asked for (ST-11). One label used to be sent as BOTH, so a
+  // field added in English printed English on every French document.
   const [label, setLabel] = React.useState("");
+  const [labelFr, setLabelFr] = React.useState("");
   const [type, setType] = React.useState<api.FieldDataType>("TEXT");
   const [group, setGroup] = React.useState("DETAILS");
   const [role, setRole] = React.useState<api.FacetRole | "">("");
@@ -680,18 +830,18 @@ function NewFieldForm({
   const ok =
     /^[a-z][a-z0-9_]*$/.test(slug) &&
     slug.length >= 2 &&
-    label.trim().length > 0 &&
+    labelFr.trim().length > 0 &&
     optionsOk;
 
   return (
     <div className="space-y-3 rounded-md border border-border p-4">
-      <h4 className="text-sm font-medium text-foreground">Add a field</h4>
+      <h4 className="text-sm font-medium text-foreground">{tr("Add a Field")}</h4>
       <div className="grid gap-3 sm:grid-cols-12">
         <Field
           label={tr("Key")}
           required
           className="sm:col-span-3"
-          about="Permanent: values are stored under it."
+          about={tr("Permanent: values are stored under it.")}
         >
           <Input
             value={key}
@@ -699,39 +849,46 @@ function NewFieldForm({
             placeholder="booking_ref"
           />
         </Field>
-        <Field label={tr("Label")} required className="sm:col-span-3">
+        <Field label={tr("Label (EN)")} className="sm:col-span-3">
           <Input
             value={label}
             onChange={(e) => setLabel(e.target.value)}
             placeholder="Booking reference"
           />
         </Field>
-        <Field label={tr("Type")} className="sm:col-span-2">
+        <Field label={tr("Label (FR)")} required className="sm:col-span-3">
+          <Input
+            value={labelFr}
+            onChange={(e) => setLabelFr(e.target.value)}
+            placeholder="Référence de réservation"
+          />
+        </Field>
+        <Field label={tr("Type")} className="sm:col-span-3">
           <Select
             value={type}
             onChange={(e) => setType(e.target.value as api.FieldDataType)}
           >
             {DATA_TYPES.map((t) => (
               <option key={t} value={t}>
-                {t}
+                {fieldTypeLabel(t)}
               </option>
             ))}
           </Select>
         </Field>
-        <Field label={tr("Section")} className="sm:col-span-2">
+        <Field label={tr("Section")} className="sm:col-span-3">
           <Input
             value={group}
             onChange={(e) => setGroup(e.target.value.toUpperCase())}
           />
         </Field>
-        <Field label="Means" className="sm:col-span-2">
+        <Field label={tr("Means")} className="sm:col-span-3">
           <Select
             value={role}
             onChange={(e) => setRole(e.target.value as api.FacetRole | "")}
           >
             {FACET_ROLES.map((r) => (
               <option key={r || "none"} value={r}>
-                {r || "—"}
+                {r ? facetRoleLabel(r) : tr("Not on the shared panel")}
               </option>
             ))}
           </Select>
@@ -747,12 +904,14 @@ function NewFieldForm({
             onClick={() => setOptionsOpen(true)}
           >
             {options.length
-              ? `Edit ${options.length} option${options.length === 1 ? "" : "s"}`
-              : "Set the options"}
+              ? options.length === 1
+                ? tr("Edit 1 Option")
+                : tv("Edit {{count}} Options", { count: options.length })
+              : tr("Set the Options")}
           </Button>
           {!optionsOk && (
             <span className="micro text-muted-foreground">
-              A dropdown needs its options before it can be added.
+              {tr("A dropdown needs its options before it can be added.")}
             </span>
           )}
         </div>
@@ -764,8 +923,8 @@ function NewFieldForm({
         onClick={() => {
           onAdd({
             key: slug,
-            label_fr: label.trim(),
-            label_en: label.trim(),
+            label_fr: labelFr.trim(),
+            ...(label.trim() ? { label_en: label.trim() } : {}),
             data_type: type,
             group_code: group || "DETAILS",
             facet_role: (role || null) as api.FacetRole | null,
@@ -773,16 +932,16 @@ function NewFieldForm({
           });
           setKey("");
           setLabel("");
+          setLabelFr("");
           setRole("");
           setOptions([]);
         }}
       >
-        Add field
+        {tr("Add Field")}
       </Button>
       {key && !/^[a-z][a-z0-9_]*$/.test(slug) && (
         <p className="micro text-muted-foreground">
-          A key is snake_case and at least two characters: “{key}” becomes “
-          {slug || "…"}”.
+          {tv("A key is snake_case and at least two characters: “{{key}}” becomes “{{slug}}”.", { key, slug: slug || "…" })}
         </p>
       )}
 
@@ -791,7 +950,7 @@ function NewFieldForm({
           open
           editable
           fieldKey={slug || "new_field"}
-          fieldLabel={label.trim() || "new field"}
+          fieldLabel={label.trim() || labelFr.trim() || tr("new field")}
           options={options}
           onClose={() => setOptionsOpen(false)}
           onSave={(next) => {

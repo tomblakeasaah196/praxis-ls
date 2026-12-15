@@ -53,7 +53,23 @@ const KINDS = Object.freeze({
   // Audit TD-09 (15/12/2026): a treasury account's bank letter or RIB removed
   // on its 360 went nowhere. It now waits in the Trash like an entity's.
   treasury: { table: "treasury_account_document", parent: "treasury_account", parentPk: "treasury_account_id", moduleKey: "MOD-09", label: "treasury account", compliance: false },
+  /*
+   * A staff paper (Library audit S-01, owner decision D6, 15/12/2026). A staff
+   * file is evidence, so its row is never erased: `archive` keeps the row,
+   * deactivated, while its file waits in the Trash, and Restore reactivates
+   * it. Before, removing one on the employee's record archived it and left its
+   * file in the Library, while removing it in the Library sent it nowhere a
+   * person could restore it from.
+   */
+  employee: { table: "employee_document", parent: "employee", parentPk: "employee_id", moduleKey: "MOD-12", label: "employee", compliance: false, archive: true },
 });
+
+/** The record modules whose `delete` removes their own kind of document. */
+const REMOVE_MODULES = Object.freeze(Object.values(KINDS).map((k) => k.moduleKey));
+
+/** The kinds a person may remove, from the modules they hold `delete` on (`removableFor`). */
+const kindsFor = (may = {}) =>
+  may.all ? [...Object.keys(KINDS), "library"] : Object.keys(KINDS).filter((k) => (may.modules || []).includes(KINDS[k].moduleKey));
 
 /** The module whose `delete` lets a person remove (and so restore) a document of this kind. */
 const removeModuleOf = (kind) => (KINDS[kind] ? KINDS[kind].moduleKey : null);
@@ -103,10 +119,11 @@ async function trashed(c, id) {
   return doc;
 }
 
-/** The client or supplier record a file belongs to, if it is one of theirs. */
+/** The record a file belongs to (a client, a supplier, an entity, an employee), if it is one of theirs. */
 async function partyRecordOf(c, docId) {
   for (const [kind, spec] of Object.entries(KINDS)) {
-    const { rows } = await c.query(`SELECT * FROM ${spec.table} WHERE vault_id = $1 LIMIT 1`, [docId]);
+    const live = spec.archive ? " AND is_active" : "";
+    const { rows } = await c.query(`SELECT * FROM ${spec.table} WHERE vault_id = $1${live} LIMIT 1`, [docId]);
     if (rows[0]) return { kind, row: rows[0], partyId: rows[0][spec.parentPk] };
   }
   return null;
@@ -141,7 +158,7 @@ async function removeFromLibrary(c, { ids, actor = {}, allowed }) {
         if (party) {
           const spec = KINDS[kind];
           await moveToTrash(c, { kind, partyId: party.partyId, row: party.row, actor });
-          await c.query(`DELETE FROM ${spec.table} WHERE document_id = $1`, [party.row.document_id]);
+          await leaveRecord(c, spec, party.row.document_id);
           await audit(c, {
             actorUserId: actor.user_id || null, action: `${spec.table}.trashed`, moduleKey: spec.moduleKey,
             entityRef: `${spec.table}:${party.row.document_id}`, before: party.row,
@@ -173,6 +190,15 @@ async function removeFromLibrary(c, { ids, actor = {}, allowed }) {
   return out;
 }
 
+/** The record lets the paper go: deleted, or for a staff paper deactivated (it is evidence). */
+async function leaveRecord(c, spec, documentId) {
+  if (spec.archive) {
+    await c.query(`UPDATE ${spec.table} SET is_active = false, updated_at = now() WHERE document_id = $1`, [documentId]);
+  } else {
+    await c.query(`DELETE FROM ${spec.table} WHERE document_id = $1`, [documentId]);
+  }
+}
+
 /**
  * Put a document back where it was removed from. `mayRemove(kind, id)` answers
  * whether this person holds `delete` on that kind's module: Restore is for
@@ -184,7 +210,7 @@ async function restore(c, { id, actor = {}, mayRemove }) {
   if (payload.kind === "library") return restoreToLibrary(c, { id, actor, mayRemove });
   const spec = KINDS[payload.kind];
   if (!spec || !payload.row) {
-    throw new AppError("RESTORE_NOT_SUPPORTED", "This document was not removed from a client, a supplier or a corporate entity, so there is no record to put it back on.", 422);
+    throw new AppError("RESTORE_NOT_SUPPORTED", "This document was not removed from a client, a supplier, a corporate entity or an employee, so there is no record to put it back on.", 422);
   }
   if (!(await mayRemove(payload.kind, id))) {
     throw new AppError("FORBIDDEN", `Only someone who may remove ${spec.label} documents can restore this one.`, 403);
@@ -198,10 +224,14 @@ async function restore(c, { id, actor = {}, mayRemove }) {
     // The record exactly as it was removed: jsonb_populate_record maps the
     // snapshot onto the table's own columns, so a column added since is left
     // at its default instead of failing the restore.
-    const { rows } = await c.query(
-      `INSERT INTO ${spec.table} SELECT * FROM jsonb_populate_record(NULL::${spec.table}, $1::jsonb) RETURNING *`,
-      [JSON.stringify(payload.row)],
-    );
+    // A staff paper's row was kept, deactivated: it comes back as it was.
+    const { rows } = spec.archive
+      ? await c.query(`UPDATE ${spec.table} SET is_active = true, updated_at = now() WHERE document_id = $1 RETURNING *`, [payload.row.document_id])
+      : await c.query(
+        `INSERT INTO ${spec.table} SELECT * FROM jsonb_populate_record(NULL::${spec.table}, $1::jsonb) RETURNING *`,
+        [JSON.stringify(payload.row)],
+      );
+    if (!rows[0]) throw new AppError("PARTY_GONE", `The ${spec.label} record this document belonged to no longer exists, so it cannot be put back.`, 409);
     await c.query(
       "UPDATE document_vault SET trashed_at = NULL, trashed_by = NULL, trash_payload = NULL, updated_at = now() WHERE doc_id = $1",
       [id],
@@ -250,6 +280,11 @@ async function restoreToLibrary(c, { id, actor = {}, mayRemove }) {
 
 /** Compliance read again after a document comes or goes (DOC-14). Best effort: the 360 reads it again on open. */
 async function recheckCompliance(c, kind, partyId) {
+  if (kind === "employee") {
+    // A staff file's readiness (which papers are in), the employee's own engine.
+    await require("../../master/employees/employees.papers.service").syncQuietly(c, partyId);
+    return;
+  }
   if (KINDS[kind] && KINDS[kind].compliance === false) return;
   try {
     // Required here, not at the top: the compliance service reaches the
@@ -272,6 +307,12 @@ async function destroy(c, { id, actor = {} }) {
   const payload = doc.trash_payload || {};
   await c.query("BEGIN");
   try {
+    // A staff paper's row is kept as evidence (KINDS.employee): deleting its
+    // file for good leaves the row with no scan, as a paper-only record.
+    const spec = KINDS[payload.kind];
+    if (spec && spec.archive) {
+      await c.query(`UPDATE ${spec.table} SET vault_id = NULL WHERE vault_id = $1 AND NOT is_active`, [id]);
+    }
     // document_activity keeps its lines: its doc_id is a plain column, and
     // who opened a file stays history after the file is gone.
     await c.query("DELETE FROM document_vault WHERE doc_id = $1", [id]);
@@ -358,5 +399,5 @@ async function purgeExpired(c, { now = new Date(), limit = 500 } = {}) {
 }
 
 module.exports = {
-  TRASH_DAYS, KINDS, KEPT_IN_USE, REMOVE_MAX, removeModuleOf, moveToTrash, removeFromLibrary, restore, destroy, purgeExpired, recheckCompliance,
+  TRASH_DAYS, KINDS, REMOVE_MODULES, kindsFor, KEPT_IN_USE, REMOVE_MAX, removeModuleOf, leaveRecord, moveToTrash, removeFromLibrary, restore, destroy, purgeExpired, recheckCompliance,
 };

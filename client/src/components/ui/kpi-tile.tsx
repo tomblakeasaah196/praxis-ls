@@ -338,8 +338,13 @@ export function KpiRow({
   children,
   fit = "equal",
   stack = false,
+  phone = "grid",
 }: {
   children: React.ReactNode;
+  /** On a phone: `grid` (default), two tiles a row; `scroll`, ONE row that
+   *  scrolls sideways, for a strip of filters above a list, where five tiles
+   *  in a grid pushed the first row below the fold (Library audit D-06). */
+  phone?: "grid" | "scroll";
   /** `equal` (default) — every tile the same width. `content` — sized to what
    *  each tile holds, for strips mixing a long money figure with short counts. */
   fit?: "equal" | "content";
@@ -354,7 +359,9 @@ export function KpiRow({
   // The desktop classes are byte-for-byte what this row has always rendered, so
   // a screen that never sees a phone is unchanged.
   const shell = compact
-    ? "mb-4 grid grid-cols-2 gap-2"
+    ? phone === "scroll"
+      ? "-mx-1 mb-4 flex snap-x gap-2 overflow-x-auto px-1 pb-1 [&>*]:min-w-[8.5rem] [&>*]:flex-none [&>*]:snap-start"
+      : "mb-4 grid grid-cols-2 gap-2"
     : cn(
         // A ROW, unconditionally — never `flex-col`. The column form is what
         // turned `basis-[13rem]` into a 208px height (see the header), and the

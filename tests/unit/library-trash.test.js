@@ -213,7 +213,9 @@ describe("the Library list", () => {
     const [sql, params] = pageQuery(c);
     expect(sql).toContain("dv.trashed_at IS NOT NULL");
     expect(sql).toMatch(/ORDER BY[\s\S]*dv\.trashed_at DESC/);
-    expect(params).toEqual(expect.arrayContaining([["MOD-03"]]));
+    // By the kind it was removed as: Clients delete puts back client papers (Library audit D6).
+    expect(sql).toContain("(dv.trash_payload->>'kind') = ANY(");
+    expect(params).toEqual(expect.arrayContaining([["client"]]));
     // What was deleted for good but kept for an email is not in the Trash either.
     expect(sql).toContain("(dv.trash_payload->>'deleted_for_good_at') IS NULL");
   });

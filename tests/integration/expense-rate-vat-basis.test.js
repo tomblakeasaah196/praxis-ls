@@ -94,7 +94,7 @@ d("A rate says whether it includes VAT (14344)", () => {
     expect(totals.total_ttc).toBe(72700);
   });
 
-  test("the expense-rate API path stores the same, and editing the figure keeps its basis", async () => {
+  test("the expense-rate API path stores the same; a new figure is a new rate, never an edit", async () => {
     const line = await item(`Pr3 Vat Handling ${STAMP}`);
     const row = await rates().create(c, {
       dictionaryItemId: line.dictionary_item_id, rate: 11925, currency: "XAF",
@@ -103,15 +103,26 @@ d("A rate says whether it includes VAT (14344)", () => {
     expect(Number(row.rate)).toBe(10000);
     expect(Number(row.rate_ttc)).toBe(11925);
 
-    const edited = await rates().update(c, { id: row.expense_rate_id, patch: { rate: 23850 }, actor: { user_id: null } });
-    expect(Number(edited.rate)).toBe(20000);
-    expect(Number(edited.rate_ttc)).toBe(23850);
+    // Services audit ER-02: a rate's figure is superseded, never edited.
+    await expect(
+      rates().update(c, { id: row.expense_rate_id, patch: { rate: 23850 }, actor: { user_id: null } }),
+    ).rejects.toMatchObject({ code: "RATE_NOT_EDITABLE", status: 422 });
 
-    const off = await rates().update(c, { id: row.expense_rate_id, patch: { rate: 5000, price_includes_vat: false }, actor: { user_id: null } });
-    expect(Number(off.rate)).toBe(5000);
-    expect(off.price_includes_vat).toBe(false);
-    expect(off.rate_ttc).toBeNull();
-    expect(off.vat_rate_percent).toBeNull();
+    // A new figure from a later day goes through the one supersede path and
+    // keeps the basis it is typed with; the first rate closes the day before.
+    const next = await rates().create(c, {
+      dictionaryItemId: line.dictionary_item_id, rate: 23850, currency: "XAF",
+      effectiveFrom: "2026-02-01", priceIncludesVat: true, actor: { user_id: null },
+    });
+    expect(Number(next.rate)).toBe(20000);
+    expect(Number(next.rate_ttc)).toBe(23850);
+    const closed = await rates().get(c, row.expense_rate_id);
+    expect(String(closed.effective_to instanceof Date ? closed.effective_to.toISOString() : closed.effective_to).slice(0, 10)).toBe("2026-01-31");
+
+    // The note is the one thing that may change in place.
+    const noted = await rates().update(c, { id: next.expense_rate_id, patch: { note: "per BL" }, actor: { user_id: null } });
+    expect(noted.note).toBe("per BL");
+    expect(Number(noted.rate)).toBe(20000);
   });
 
   test("a débours is always HT: the flag is refused and the open rate is untouched", async () => {
@@ -147,8 +158,11 @@ d("A rate says whether it includes VAT (14344)", () => {
       dictionaryItemId: line.dictionary_item_id, rate: 72700, currency: "XAF",
       effectiveFrom: "2026-01-01", note: "Tarif 72 700 TTC (TVA incluse)", actor: { user_id: null },
     });
+    // A second line: two rates of one series cannot both be in force
+    // (services audit ER-02), so the plain rate is on its own line.
+    const other = await item(`Pr3 Vat Plain ${STAMP}`);
     const plain = await rates().create(c, {
-      dictionaryItemId: line.dictionary_item_id, rate: 1000, currency: "XAF",
+      dictionaryItemId: other.dictionary_item_id, rate: 1000, currency: "XAF",
       effectiveFrom: "2026-01-01", containerTypeRefId: null, rateProviderId: null,
       note: "HT, per BL", actor: { user_id: null },
     });

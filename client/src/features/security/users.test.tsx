@@ -29,6 +29,8 @@ import {
 } from "@/test/screen-harness";
 
 const posts: { path: string; init?: { method?: string; body?: unknown } }[] = [];
+/** What GET /users?archived=1 answers (the harness matches paths without their query). */
+const archivedRows: unknown[] = [];
 
 vi.mock("@/lib/api-client", async () => {
   const base = await apiClientMock();
@@ -36,6 +38,7 @@ vi.mock("@/lib/api-client", async () => {
     ...base,
     tenant: (path: string, init?: { method?: string; body?: unknown }) => {
       if (init?.method) posts.push({ path, init });
+      if (!init?.method && path.includes("archived=1")) return Promise.resolve(archivedRows);
       return base.tenant(path);
     },
   };
@@ -83,7 +86,7 @@ const dialog = () => within(screen.getByRole("dialog"));
 
 const openNew = async (u: ReturnType<typeof setup>) => {
   render();
-  await u.click(await screen.findByRole("button", { name: /New user/i }));
+  await u.click(await screen.findByRole("button", { name: /New User/i }));
   const d = dialog();
   await u.type(d.getByLabelText(/^Full Name/i), "Marie NGO");
   // By role, not by label: "Email them an invitation…" is a checkbox in the
@@ -231,7 +234,7 @@ describe("Edit User carries the roles", () => {
     const finance = await d.findByRole("button", { name: "Finance" });
     expect(finance).toHaveAttribute("aria-pressed", "true");
     await u.click(d.getByRole("button", { name: "Operations" }));
-    await u.click(d.getByRole("button", { name: /Save changes/i }));
+    await u.click(d.getByRole("button", { name: /Save Changes/i }));
     const patch = posts.find((p) => p.path === "/users/u-marie" && p.init?.method === "PATCH");
     expect(patch?.init?.body).toMatchObject({ role_ids: ["r-fin", "r-ops"] });
   });
@@ -240,7 +243,7 @@ describe("Edit User carries the roles", () => {
     const u = setup();
     const d = await openEdit(u, "Marie NGO");
     await d.findByRole("button", { name: "Finance" });
-    await u.click(d.getByRole("button", { name: /Save changes/i }));
+    await u.click(d.getByRole("button", { name: /Save Changes/i }));
     const patch = posts.find((p) => p.path === "/users/u-marie" && p.init?.method === "PATCH");
     expect(patch?.init?.body).not.toHaveProperty("role_ids");
   });
@@ -250,9 +253,52 @@ describe("Edit User carries the roles", () => {
     const d = await openEdit(u, "Le Patron");
     expect(await d.findByRole("button", { name: "CEO" })).toBeDisabled();
     expect(d.getByRole("button", { name: "Finance" })).toBeDisabled();
-    expect(d.getByText(/The CEO passes every check/i)).toBeInTheDocument();
-    await u.click(d.getByRole("button", { name: /Save changes/i }));
+    // D1 (Control audit, 15/12/2026): a non-CEO is told who may, and the
+    // email and status a CEO's account is taken over by are locked.
+    expect(d.getByText(/Only a CEO changes a CEO's email/i)).toBeInTheDocument();
+    expect(d.getByLabelText(/^Email/)).toBeDisabled();
+    await u.click(d.getByRole("button", { name: /Save Changes/i }));
     const patch = posts.find((p) => p.path === "/users/u-boss" && p.init?.method === "PATCH");
     expect(patch?.init?.body).not.toHaveProperty("role_ids");
+  });
+});
+
+/*
+ * D6 (owner, 15/12/2026, Control audit U-03): Remove. Behind the row's ⋮,
+ * confirmed with what it does to THIS person, then DELETE /users/:id; the
+ * server decides delete or archive. Archived people are listed under Archived.
+ */
+describe("Remove a user", () => {
+  const SIGNED_IN = { user_id: "u-marie", email: "marie@tenant.cm", full_name: "Marie NGO", status: "ACTIVE", last_login_at: "2026-12-01T09:00:00Z" };
+  const renderList = () =>
+    renderScreen(<UsersPage />, {
+      routes: {
+        "/users": [SIGNED_IN],
+        "/roles": [],
+        "/users/employees": STAFF,
+      },
+    });
+
+  it("says what happens to someone who has signed in, then removes them", async () => {
+    const u = setup();
+    renderList();
+    const row = (await screen.findAllByText("Marie NGO")).map((el) => el.closest("tr")).find(Boolean) as HTMLElement;
+    await u.click(within(row).getByRole("button", { name: "User Actions: Marie NGO" }));
+    await u.click(await screen.findByRole("menuitem", { name: "Remove User" }));
+    const confirm = await screen.findByRole("dialog", { name: /Remove Marie NGO/ });
+    expect(within(confirm).getByText(/signed out and archived/i)).toBeInTheDocument();
+    await u.click(within(confirm).getByRole("button", { name: "Remove User" }));
+    expect(posts.some((p) => p.path === "/users/u-marie" && p.init?.method === "DELETE")).toBe(true);
+  });
+
+  it("lists removed people under Archived, with Restore", async () => {
+    archivedRows.splice(0, archivedRows.length, { ...SIGNED_IN, user_id: "u-gone", full_name: "Paul Parti", status: "SUSPENDED", archived_at: "2026-12-10T09:00:00Z" });
+    const u = setup();
+    renderList();
+    await screen.findAllByText("Marie NGO");
+    await u.click(screen.getByRole("button", { name: "Archived" }));
+    const row = (await screen.findAllByText("Paul Parti")).map((el) => el.closest("tr")).find(Boolean) as HTMLElement;
+    await u.click(within(row).getByRole("button", { name: "Restore" }));
+    expect(posts.some((p) => p.path === "/users/u-gone/restore" && p.init?.method === "POST")).toBe(true);
   });
 });

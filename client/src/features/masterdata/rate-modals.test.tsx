@@ -7,7 +7,7 @@
  *     another — the currency is a statement, not a free box on every line.
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { screen } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import { apiClientMock, authContextMock, renderScreen } from "@/test/screen-harness";
@@ -17,10 +17,12 @@ vi.mock("@/app/auth/auth-context", async () => authContextMock());
 
 const applyAll = vi.fn();
 const supersede = vi.fn();
+const withdraw = vi.fn();
 vi.mock("@/lib/masterdata-api", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/masterdata-api")>()),
   applyDictRateToProviders: (...a: unknown[]) => applyAll(...a),
   supersedeDictRate: (...a: unknown[]) => supersede(...a),
+  withdrawDictRate: (...a: unknown[]) => withdraw(...a),
 }));
 
 import { ApplyToCarriersModal, SetRateModal } from "./rate-modals";
@@ -41,6 +43,7 @@ const CARRIERS = [carrier("p1", "Maersk"), carrier("p2", "MSC"), carrier("p3", "
 beforeEach(() => {
   applyAll.mockReset().mockResolvedValue({ applied: 2, evolution: {} });
   supersede.mockReset().mockResolvedValue({});
+  withdraw.mockReset().mockResolvedValue({});
 });
 
 describe("Apply one rate to all carriers", () => {
@@ -63,6 +66,8 @@ describe("Apply one rate to all carriers", () => {
 
     await user.click(screen.getByRole("checkbox", { name: "MSC" }));
     await user.type(screen.getByRole("spinbutton"), "72700");
+    // The consequence is printed by Effective From, not behind the ⓘ (ER-11).
+    expect(screen.getByText("Each ticked carrier's current rate closes the day before.")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: /apply to 2 carriers/i }));
 
     expect(applyAll).toHaveBeenCalledTimes(1);
@@ -218,5 +223,121 @@ describe("Price includes VAT (F4)", () => {
     expect(await screen.findByText("XAF")).toBeInTheDocument();
     await new Promise((r) => setTimeout(r, 50));
     expect(screen.queryByRole("checkbox", { name: "Price includes VAT" })).not.toBeInTheDocument();
+  });
+});
+
+/**
+ * Master Data services audit (15/12/2026), decision D1 and ER-05, ER-11:
+ * correcting a rate.
+ *
+ *   · saved on the start day of the rate in force, a rate replaces it, and the
+ *     dialog says so by Effective From; any later day says when the current
+ *     rate closes;
+ *   · a rate set for later is shown and can be withdrawn, after a confirmation;
+ *   · saving a rate for later says so in a toast, since the cell keeps today's
+ *     figure.
+ */
+describe("Correcting a rate (D1)", () => {
+  const today = () => {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  };
+  const point = (id: string, from: string, rate: number, inForce = true) => ({
+    expense_rate_id: id,
+    rate,
+    currency: "XAF",
+    effective_from: from,
+    in_force: inForce,
+    superseded: false,
+  });
+
+  it("says a same-day save replaces the current rate, and another day when it closes", async () => {
+    renderScreen(
+      <SetRateModal
+        itemId="i1"
+        providerLabel="Maersk"
+        providerId="p1"
+        containerTypeId={null}
+        containerTypeLabel={null}
+        current={point("r1", today(), 5000)}
+        onClose={() => {}}
+        onSaved={() => {}}
+      />,
+      { routes: { "/currencies": CURRENCIES } },
+    );
+    expect(await screen.findByText("Same start day: saving replaces the current rate.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^save rate$/i })).toBeInTheDocument();
+  });
+
+  it("names the day the current rate closes when the new one starts later", async () => {
+    renderScreen(
+      <SetRateModal
+        itemId="i1"
+        providerLabel="Maersk"
+        providerId="p1"
+        containerTypeId={null}
+        containerTypeLabel={null}
+        current={point("r1", "2026-01-01", 5000)}
+        onClose={() => {}}
+        onSaved={() => {}}
+      />,
+      { routes: { "/currencies": CURRENCIES } },
+    );
+    expect(await screen.findByText(/^The current rate closes on /)).toBeInTheDocument();
+  });
+
+  it("withdraws a rate set for later only after a confirmation", async () => {
+    const user = userEvent.setup();
+    const onSaved = vi.fn();
+    renderScreen(
+      <SetRateModal
+        itemId="i1"
+        providerLabel="Maersk"
+        providerId="p1"
+        containerTypeId={null}
+        containerTypeLabel={null}
+        current={point("r1", "2026-01-01", 5000)}
+        upcoming={point("r2", "2027-01-01", 6000, false)}
+        onClose={() => {}}
+        onSaved={onSaved}
+      />,
+      { routes: { "/currencies": CURRENCIES } },
+    );
+    await user.click(await screen.findByRole("button", { name: /^withdraw rate$/i }));
+    const dialog = await screen.findByRole("dialog", { name: /withdraw the rate from/i });
+    expect(within(dialog).getByText("It is deleted, and the current rate stays in force after that day.")).toBeInTheDocument();
+    await user.click(within(dialog).getByRole("button", { name: /cancel/i }));
+    expect(withdraw).not.toHaveBeenCalled();
+
+    await user.click(screen.getByRole("button", { name: /^withdraw rate$/i }));
+    const again = await screen.findByRole("dialog", { name: /withdraw the rate from/i });
+    await user.click(within(again).getByRole("button", { name: /^withdraw rate$/i }));
+    await waitFor(() => expect(withdraw).toHaveBeenCalledWith("i1", "r2"));
+    expect(onSaved).toHaveBeenCalled();
+  });
+
+  it("a rate saved for later is confirmed in a toast", async () => {
+    const user = userEvent.setup();
+    renderScreen(
+      <SetRateModal
+        itemId="i1"
+        providerLabel="Standard Rate"
+        providerId={null}
+        containerTypeId={null}
+        containerTypeLabel={null}
+        current={null}
+        onClose={() => {}}
+        onSaved={() => {}}
+      />,
+      { routes: { "/currencies": CURRENCIES } },
+    );
+    await user.type(screen.getByRole("spinbutton"), "20000");
+    const day = screen.getByRole("textbox", { name: /effective from/i });
+    await user.clear(day);
+    await user.type(day, "01/01/2099");
+    await user.tab();
+    await user.click(screen.getByRole("button", { name: /^save rate$/i }));
+    expect(supersede.mock.calls[0][1]).toMatchObject({ effective_from: "2099-01-01" });
+    expect(await screen.findByText(/^Rate set from /)).toBeInTheDocument();
   });
 });

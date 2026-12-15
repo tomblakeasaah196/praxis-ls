@@ -97,6 +97,20 @@ const CAST = Object.freeze({
     place_of_work: "Douala, Akwa",
     gender: "FEMALE", civility: "MS",
   },
+  // The accountant (Library chapter, 15/12/2026, decision D3): ACCOUNTANT holds delete on Suppliers and
+  // Corporate Entities but not on Clients or the Library, so her Trash holds only those papers. The Finance
+  // chapters film her next.
+  lydie: {
+    full_name: "Lydie Abena",
+    job_title: "Accountant",
+    department: "Finance",
+    roles: ["ACCOUNTANT"],
+    reports_to: "serge",
+    hired_on: "2022-09-05",
+    mobile: "+237 677 39 52 84",
+    place_of_work: "Douala, Akwa",
+    gender: "FEMALE", civility: "MS",
+  },
 });
 
 /** An email as the ground makes it: nadege.tchouameni@smartls.test (accents dropped). */

@@ -61,6 +61,9 @@ usersRouter.put("/:id/extras", requirePermission(MODULE, "approve"), accessValid
 usersRouter.post("/:id/copy-access", requirePermission(MODULE, "approve"), accessValidator.copy, controller.copyAccess);
 usersRouter.post("/:id/password", requirePermission(MODULE, "edit"), validator.password, controller.setPassword);
 usersRouter.post("/:id/status", requirePermission(MODULE, "edit"), validator.status, controller.setStatus);
+// D6 (owner, 15/12/2026): Remove is `delete`; Restore is `edit`, like reactivating.
+usersRouter.delete("/:id", requirePermission(MODULE, "delete"), controller.remove);
+usersRouter.post("/:id/restore", requirePermission(MODULE, "edit"), controller.restore);
 // Clear somebody else's authenticator — a lost phone with no recovery code
 // left (14401). `edit`, like setting a password directly: the same authority,
 // and like that route it hands the administrator no working credential. The

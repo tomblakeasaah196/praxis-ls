@@ -31,6 +31,10 @@ export type User = {
   last_login_at?: string | null;
   created_at?: string | null;
   role_ids?: string[];
+  /** Holds the CEO role (list rows): a non-CEO is not offered what only a CEO may do to one (D1). */
+  is_ceo?: boolean | null;
+  /** Removed after signing in at least once: archived, restorable (D6). */
+  archived_at?: string | null;
 };
 
 export type Role = {

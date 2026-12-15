@@ -297,6 +297,18 @@ function AreaSwitcher({
   );
 }
 
+/**
+ * The words on the link back to an area's landing page: "Finance Overview"
+ * where the area has an overview of its own; "All Documents" where it opens on
+ * one of its sections instead, as Library does (audit X-05, decision D5): an
+ * "Overview" link that opened a list nobody calls an overview read as broken.
+ */
+export function landingLabel(area: Pick<Area, "label" | "basePath" | "to" | "sections">): string {
+  const landing = area.to ?? area.basePath;
+  const section = area.sections.find((s) => sectionRoute(area as Area, s) === landing);
+  return section ? `All ${section.label}` : `${area.label} Overview`;
+}
+
 /** Row B's right cluster. Right-aligned, and never empty while you are inside
  *  an area — getting back to a hub's landing page previously meant finding the
  *  breadcrumb. */
@@ -332,7 +344,7 @@ function CommandCluster({
     <div className="flex flex-none items-center gap-1.5">
       {showLanding && (
         <Link to={landing} className="ribbon-item">
-          {area.area.label} Overview
+          {landingLabel(area.area)}
         </Link>
       )}
       {commands.map((c) => (

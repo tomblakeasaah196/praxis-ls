@@ -1996,4 +1996,233 @@ async function praxisAnswers(title, { body, status } = {}) {
   return ticket.ticket_id;
 }
 
-module.exports = { SLUG, ORIGIN, PASSWORD, guard, tenantClient, applyBranding, switchOnAssistant, ensureEntity, ensureCast, ensureSandboxData, ensureMasterDataParties, ensureMasterDataMoney, resetMasterDataTakes, MASTER_DATA_TAKE_CLIENTS, newCompanyGrantStatement, ensureWorkspaceData, ensureCommsData, resetCommsTakes, steady, ensureSupportData, praxisAnswers, SUPPORT_TICKETS, ensureMyHrData, ensureMyPapers, resetMyHrTakes, forgetLeaveRequests, MY_HR_LEAVE_REASONS, lateDay, spokenDay, WORKSPACE_DAY, shiftDay, byDay, monthBefore, invite, ready, resetSecurity, setQuickPin, enableAuthenticator, codeFor, freshCode };
+
+/**
+ * Master Data group 3, Your Services, Costs and Rates (doc/manual/master-data-services.md; services audit
+ * G-01). The sandbox seed leaves three Ocean Freight rates, all starting the day it ran, so the rate grid
+ * had no history to open, nothing scheduled and only one line priced. This adds, in TEST:
+ *
+ *   - Ocean Freight (#D081), CMA CGM, 20-foot: a rate from two months ago, superseded on the first of this
+ *     month, so Rate History shows a closed rate and the one in force.
+ *   - Ocean Freight, Maersk, 20-foot: a rate from the first of next month, so the grid shows "From …".
+ *   - Terminal Handling Charges (#D114): Maersk 20 and 40-foot and CMA CGM 20-foot, a second line priced.
+ *
+ * Through the service's own path (expense_rate.service.create), so each rate is written and audited as the
+ * grid writes it. Idempotent: a rate already there for a carrier, a container type and a start day is left.
+ */
+async function ensureMasterDataServices(log = console.warn) {
+  const c = await tenantClient(SLUG, "sandbox");
+  const rates = require("../../src/modules/master/expense_rate/expense_rate.service");
+  const first = (n) => `${monthBefore(new Date().toISOString().slice(0, 10), n)}-01`;
+  const plan = [
+    ["#D081", "CMA_CGM", "FT20", 1480000, first(2)],
+    ["#D081", "CMA_CGM", "FT20", 1560000, first(0)],
+    ["#D081", "MAERSK", "FT20", 1720000, first(-1)],
+    ["#D114", "MAERSK", "FT20", 145000, first(2)],
+    ["#D114", "MAERSK", "FT40", 230000, first(2)],
+    ["#D114", "CMA_CGM", "FT20", 150000, first(2)],
+  ];
+  try {
+    let added = 0;
+    for (const [code, carrier, container, rate, from] of plan) {
+      const ids = (await c.query(
+        `SELECT di.dictionary_item_id, rp.rate_provider_id, ct.ref_id
+           FROM dictionary_item di, rate_provider rp, dictionary_ref ct
+          WHERE di.code::text = $1 AND rp.code = $2 AND ct.kind = 'CONTAINER_TYPE' AND ct.code = $3`,
+        [code, carrier, container],
+      )).rows[0];
+      if (!ids) { log(`services: ${code} ${carrier} ${container} is not on this copy, skipped`); continue; }
+      const had = await c.query(
+        `SELECT 1 FROM expense_rate WHERE dictionary_item_id = $1 AND rate_provider_id = $2
+            AND container_type_ref_id = $3 AND effective_from = $4`,
+        [ids.dictionary_item_id, ids.rate_provider_id, ids.ref_id, from],
+      );
+      if (had.rows[0]) continue;
+      await rates.create(c, {
+        dictionaryItemId: ids.dictionary_item_id, rateProviderId: ids.rate_provider_id, containerTypeRefId: ids.ref_id,
+        rate, currency: "XAF", effectiveFrom: from, actor: {},
+      });
+      added += 1;
+    }
+    if (added) log(`services: ${added} expense rates, one superseded and one scheduled`);
+  } finally {
+    await c.end();
+  }
+}
+
+/**
+ * The Library chapter's sample (doc/LIBRARY_AUDIT_2026-12-15.md, G-01 and G-02). TEST had nothing the chapter
+ * must show: no file filed on the Library itself, no second version, nothing expiring, no operations file's
+ * document, nothing in the Trash. TEST only, idempotent: each file is looked for by its title first.
+ *
+ *   - G-01: the party and entity papers `ensureMasterDataParties` files are filed as `client:<id>`; the product
+ *     files them as `client_document:<document_id>`, which is what gives the Library their numbers. Put right
+ *     here, after the fact, so that function is left as the Master Data chats know it.
+ *   - Port Tariff 2027 (Operations), uploaded by Josiane, then a second version of it.
+ *   - Warehouse Insurance Certificate (Company), expiring 20 days after the pictures' day.
+ *   - A bill of lading on the first operations file, uploaded by Brice.
+ *   - In the Trash since four days before the pictures' day: a superseded tariff (the Library's own) and a
+ *     superseded business licence of the company (an entity paper), so Restore and Delete for Good have rows.
+ */
+async function ensureLibraryData(log = console.warn, { day = WORKSPACE_DAY } = {}) {
+  const c = await tenantClient(SLUG, "sandbox");
+  const vault = require("../../src/modules/vault/document_vault/document_vault.service");
+  try {
+    for (const [kind, table] of [["client", "client_document"], ["supplier", "supplier_document"], ["entity", "entity_document"]]) {
+      await c.query(
+        `UPDATE document_vault dv SET entity_ref = '${table}:' || x.document_id
+           FROM ${table} x WHERE x.vault_id = dv.doc_id AND dv.entity_ref LIKE '${kind}:%'`);
+    }
+    // Files the ground made on the day it ran read as added in the future beside the pictures' clock: they are
+    // put on the pictures' day, before the pictures' hour.
+    await c.query(
+      `UPDATE document_vault SET created_at = $1::date + time '08:30', updated_at = $1::date + time '08:30'
+        WHERE created_at > $1::date + 1 AND trashed_at IS NULL`, [day]);
+    const who = async (key) => (await c.query("SELECT user_id FROM app_user WHERE lower(email::text) = lower($1)", [emailOf(key)])).rows[0];
+    const josiane = await who("josiane");
+    const brice = await who("brice");
+    if (!josiane || !brice) throw new Error("the cast is not in TEST yet: run the prepare step first.");
+    const has = async (title) => (await c.query("SELECT doc_id FROM document_vault WHERE title = $1 ORDER BY version_no DESC LIMIT 1", [title])).rows[0];
+    const pdf = async (title, name) => ({ buffer: await samplePdf(title), mimetype: "application/pdf", originalname: name });
+    const file = async ({ title, name, actor, at, ...rest }) => {
+      const doc = await vault.createDocument(c, { file: await pdf(title, name), originalName: name, title, slug: SLUG, actor, ...rest });
+      await c.query("UPDATE document_vault SET created_at = $2, updated_at = $2 WHERE doc_id = $1", [doc.doc_id, at]);
+      return doc;
+    };
+    const at = (days, time) => `${plusDays(day, days)}T${time}:00+01:00`;
+
+    if (!(await has("Port Tariff 2027"))) {
+      log("TEST data: the Library's own files, a second version, an expiring certificate");
+      const v1 = await file({
+        title: "Port Tariff 2027", name: "port-tariff-2027.pdf", area: "operations", tags: ["tariff", "port"],
+        actor: { user_id: josiane.user_id }, at: at(-20, "09:10"),
+      });
+      await file({
+        title: "Port Tariff 2027", name: "port-tariff-2027-rev2.pdf", area: "operations", tags: ["tariff", "port"],
+        replacesDocId: v1.doc_id, versionNo: 2, actor: { user_id: josiane.user_id }, at: at(-6, "14:35"),
+      });
+      await file({
+        title: "Warehouse Insurance Certificate", name: "warehouse-insurance.pdf", area: "company", tags: ["insurance"],
+        expiresOn: plusDays(day, 20), actor: { user_id: josiane.user_id }, at: at(-30, "11:00"),
+      });
+    }
+    const ops = (await c.query("SELECT dossier_id, ref FROM dossier WHERE ref IS NOT NULL ORDER BY created_at LIMIT 1")).rows[0];
+    if (ops && !(await has("Bill of Lading MSKU 4471203"))) {
+      log("TEST data: a bill of lading on an operations file");
+      await file({
+        title: "Bill of Lading MSKU 4471203", name: "bl-msku-4471203.pdf", docType: "BILL_OF_LADING",
+        entityRef: `dossier:${ops.dossier_id}`, dossierId: ops.dossier_id, actor: { user_id: brice.user_id }, at: at(-2, "10:20"),
+      });
+    }
+    // The Trash, removed by Josiane four days before the pictures' day.
+    const trashed = `${plusDays(day, -4)}T16:40:00+01:00`;
+    if (!(await has("Port Tariff 2025"))) {
+      log("TEST data: the Trash (a superseded tariff and a superseded licence)");
+      const old = await file({
+        title: "Port Tariff 2025", name: "port-tariff-2025.pdf", area: "operations", actor: { user_id: josiane.user_id }, at: at(-400, "09:00"),
+      });
+      await c.query(
+        `UPDATE document_vault SET trashed_at = $2, trashed_by = $3, trash_payload = jsonb_build_object('kind', 'library', 'status', status)
+          WHERE doc_id = $1`, [old.doc_id, trashed, josiane.user_id]);
+      const ent = (await c.query("SELECT entity_id FROM corporate_entity WHERE code = 'SBX'")).rows[0];
+      const type = (await c.query("SELECT document_type_id FROM party_document_type WHERE code = 'BUSINESS_LICENSE'")).rows[0];
+      if (ent && type) {
+        const row = (await c.query(
+          `INSERT INTO entity_document (entity_id, document_type_id, title, document_number, issuing_authority, issued_on, expires_on,
+                                        country_code, scan_status, verification_status, verified_at)
+           VALUES ($1,$2,'Business Licence 2023','PAT/DLA/2023/0877','Mairie de Douala 1er','2023-01-15','2025-12-31','CM','VERIFIED','VERIFIED',now())
+           RETURNING *`, [ent.entity_id, type.document_type_id])).rows[0];
+        const doc = await file({
+          title: "Business Licence 2023", name: "business-licence-2023.pdf", docType: "ENTITY_DOCUMENT",
+          entityRef: `entity_document:${row.document_id}`, actor: { user_id: josiane.user_id }, at: at(-700, "09:00"),
+        });
+        await c.query("UPDATE entity_document SET vault_id = $2, content_hash = $3 WHERE document_id = $1", [row.document_id, doc.doc_id, doc.content_hash]);
+        // As Remove does it: the record lets the paper go, its file waits in the Trash with a snapshot of it.
+        await require("../../src/modules/vault/document_vault/document_vault.trash")
+          .moveToTrash(c, { kind: "entity", partyId: ent.entity_id, row: { ...row, vault_id: doc.doc_id }, actor: { user_id: josiane.user_id } });
+        await c.query("DELETE FROM entity_document WHERE document_id = $1", [row.document_id]);
+        await c.query("UPDATE document_vault SET trashed_at = $2 WHERE doc_id = $1", [doc.doc_id, trashed]);
+      }
+    }
+    // The activity log is written on the real clock, so every glance at the filming copy read "15 Dec" in a
+    // picture taken on the 1st. Lines after the pictures' day go; each file's upload (or new version) is put back
+    // on the day it was added, and a few downloads by the cast tell the story the Activity view is for.
+    await c.query("DELETE FROM document_activity WHERE created_at > $1::date + 1", [day]);
+    await c.query(
+      `INSERT INTO document_activity (doc_id, user_id, action, created_at)
+       SELECT dv.doc_id, dv.uploaded_by, CASE WHEN dv.replaces_doc_id IS NULL THEN 'UPLOADED' ELSE 'NEW_VERSION' END, dv.created_at
+         FROM document_vault dv
+        WHERE dv.trashed_at IS NULL AND dv.uploaded_by IS NOT NULL
+          AND NOT EXISTS (SELECT 1 FROM document_activity a WHERE a.doc_id = dv.doc_id AND a.action IN ('UPLOADED', 'NEW_VERSION'))`);
+    const reader = { brice, lydie: await who("lydie"), arlette: await who("arlette") };
+    // A file is named by its title, or a register paper by the number on its row.
+    const byTitle = "dv.title = $1";
+    const byPaper = "EXISTS (SELECT 1 FROM client_document x WHERE x.vault_id = dv.doc_id AND x.document_number = $1)";
+    const downloads = [
+      [byTitle, "Port Tariff 2027", "brice", at(-5, "09:20")],
+      [byPaper, "RC/DLA/1948/B/0012", "lydie", at(-3, "10:05")],
+      [byPaper, "M0100CL0001", "arlette", at(-2, "11:40")],
+      [byTitle, "Bill of Lading MSKU 4471203", "brice", at(-1, "15:12")],
+    ];
+    for (const [match, value, key, when] of downloads) {
+      const u = reader[key];
+      if (!u) continue;
+      await c.query(
+        `INSERT INTO document_activity (doc_id, user_id, action, created_at)
+         SELECT dv.doc_id, $2, 'DOWNLOADED', $3 FROM document_vault dv
+          WHERE ${match} AND dv.trashed_at IS NULL
+            AND NOT EXISTS (SELECT 1 FROM document_activity a WHERE a.doc_id = dv.doc_id AND a.user_id = $2 AND a.action = 'DOWNLOADED')
+          ORDER BY dv.version_no DESC LIMIT 1`, [value, u.user_id, when]);
+    }
+  } finally {
+    await c.end();
+  }
+}
+
+
+/**
+ * What Control's pictures read that no seed makes (Control audit G-01, 15/12/2026):
+ *   TEST  one invited auditor whose access ends in 90 days: Portal Access was empty in both
+ *         environments. No client login: the client portal is off on a new company (audit P-04), and
+ *         the page says so rather than listing logins nobody can use.
+ *   LIVE  one open access review, so Audit Log · Access Reviews is not empty (reviews are kept with the
+ *         people they review, in LIVE), and something waiting for the CEO on Approvals: with nothing
+ *         pending, the client's credit limit change is raised again as Master Data grounds it.
+ * Invented people only, on example addresses. Idempotent: a second run adds nothing.
+ */
+async function ensureControlData(log = console.warn) {
+  const t = await tenantClient(SLUG, "sandbox");
+  try {
+    const auditor = "c.nana@cabinet-audit.example";
+    if (!(await t.query("SELECT 1 FROM portal_access WHERE subject_email = $1 AND is_active", [auditor])).rows[0]) {
+      await t.query(
+        `INSERT INTO portal_access (portal, subject_email, starts_at, expires_at)
+         VALUES ('AUDITOR', $1, now() - interval '3 days', (now() + interval '90 days')::date)`,
+        [auditor],
+      );
+      log("control: an invited auditor, access ending in 90 days");
+    }
+  } finally {
+    await t.end();
+  }
+
+  const l = await tenantClient(SLUG, "live");
+  let waiting = true;
+  try {
+    // Approvals reads what waits in LIVE (pending approvals only exist there).
+    waiting = !!(await l.query("SELECT 1 FROM approval_task WHERE status = 'PENDING'")).rows[0];
+    if (!(await l.query("SELECT 1 FROM access_review WHERE completed_at IS NULL")).rows[0]) {
+      const ceo = (await l.query("SELECT user_id FROM app_user WHERE lower(email::text) = $1", [require("./cast").emailOf("patrick")])).rows[0];
+      const reviews = require("../../src/modules/security/audit_ledger/audit_ledger.service");
+      await reviews.createReview(l, { name: "Year-End Access Review 2026", actor: { user_id: ceo ? ceo.user_id : null } });
+      log("control: an open access review in LIVE");
+    }
+  } finally {
+    await l.end();
+  }
+  // Nothing waiting: the client's credit limit change waits for the CEO again, as Master Data grounds it.
+  if (!waiting) await resetMasterDataTakes(log);
+}
+
+
+module.exports = { SLUG, ORIGIN, PASSWORD, guard, tenantClient, applyBranding, switchOnAssistant, ensureEntity, ensureCast, ensureSandboxData, ensureMasterDataParties, ensureMasterDataMoney, resetMasterDataTakes, MASTER_DATA_TAKE_CLIENTS, newCompanyGrantStatement, ensureWorkspaceData, ensureCommsData, resetCommsTakes, steady, ensureSupportData, praxisAnswers, SUPPORT_TICKETS, ensureMyHrData, ensureMyPapers, resetMyHrTakes, forgetLeaveRequests, MY_HR_LEAVE_REASONS, lateDay, spokenDay, WORKSPACE_DAY, shiftDay, byDay, monthBefore, invite, ready, resetSecurity, setQuickPin, enableAuthenticator, codeFor, freshCode, ensureMasterDataServices, ensureLibraryData, ensureControlData };

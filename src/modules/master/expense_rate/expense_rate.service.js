@@ -17,9 +17,24 @@ const { resolveContext } = require("../../../services/spreadsheet");
 const { emitEvent, audit } = require("../../../shared/events/emit");
 const { AppError } = require("../../../utils/errors");
 const { expenseRate } = require("@praxis/shared");
+const currencyRepo = require("../currency/currency.repo");
 
 const ref = (id) => "expense_rate:" + id;
 const today = () => new Date().toISOString().slice(0, 10);
+const dayOf = (v) => (v instanceof Date ? v.toISOString().slice(0, 10) : String(v).slice(0, 10));
+/** The day before an ISO day: where a superseded rate's window closes. */
+const dayBefore = (iso) => new Date(Date.parse(dayOf(iso) + "T00:00:00Z") - 86400000).toISOString().slice(0, 10);
+/** A day as a PERSON reads it here, day-first, for a message on screen. */
+const dayFirst = (v) => {
+  const [y, m, d] = dayOf(v).split("-");
+  return d && m && y ? `${d}/${m}/${y}` : dayOf(v);
+};
+
+/** The company's base currency: what a rate is in unless someone says
+ *  otherwise (services audit X-06; never a hard-coded XAF). */
+async function baseCurrency(client) {
+  return currencyRepo.getBaseCode(client);
+}
 
 /** provider_kind is a denormalised cache of rate_provider.kind, kept only so
  *  a rate row still reads as "an authority fee" without a join in the hot
@@ -27,7 +42,7 @@ const today = () => new Date().toISOString().slice(0, 10);
 async function resolveProviderKind(client, rateProviderId) {
   if (!rateProviderId) return null;
   const p = await providerRepo.get(client, rateProviderId);
-  if (!p) throw new AppError("NOT_FOUND", "Rate provider not found", 404);
+  if (!p) throw new AppError("NOT_FOUND", "That carrier or authority was not found.", 404);
   return p.kind;
 }
 
@@ -71,7 +86,7 @@ async function applyVatBasis(client, { dictionaryItemId, figure, priceIncludesVa
   }
   const basis = await vatBasisFor(client, { dictionaryItemId, date });
   if (basis.is_disbursement) {
-    throw new AppError("DEBOURS_ALWAYS_HT", "A débours is always entered HT — it carries no VAT of ours, so “Price includes VAT” does not apply to it.", 422);
+    throw new AppError("DEBOURS_ALWAYS_HT", "A débours is always entered HT: it carries no VAT of ours, so “Price includes VAT” does not apply to it.", 422);
   }
   if (basis.vat_rate_percent === null) {
     throw new AppError("NO_VAT_RATE", "No VAT rate is set up for this line, so a VAT-inclusive price cannot be converted. Enter the HT figure instead.", 422);
@@ -85,56 +100,156 @@ async function applyVatBasis(client, { dictionaryItemId, figure, priceIncludesVa
   };
 }
 
-async function create(client, { dictionaryItemId, rateProviderId = null, containerTypeRefId = null, rate, currency = "XAF", effectiveFrom = null, effectiveTo = null, note = null, priceIncludesVat = false, actor = {} }) {
-  if (!(Number(rate) >= 0)) throw new AppError("BAD_RATE", "rate must be >= 0", 422);
-  const providerKind = await resolveProviderKind(client, rateProviderId);
-  const from = effectiveFrom || today();
-  const basis = await applyVatBasis(client, { dictionaryItemId, figure: rate, priceIncludesVat, date: from });
+/**
+ * THE ONE SUPERSEDE PATH (services audit ER-01, ER-02, decision D1). Every
+ * write that opens a rate goes through here, inside the caller's transaction:
+ * the Expense Rates grid and the dictionary's pencil (via
+ * financial_dictionary.openRateSeries), "apply to all carriers", POST
+ * /expense-rates, the import, and the AI. Nothing else writes a rate's window,
+ * so a series never holds two rates in force on one day.
+ *
+ *   - a rate of the series that starts AFTER the new one: refused, naming its
+ *     day. It has not started, so it can be withdrawn first;
+ *   - a rate that starts ON the new one's day: replaced in place (D1, the
+ *     correction of a rate typed wrong the day it starts), but only when that
+ *     day is today or later: a rate already in force on an earlier day priced
+ *     costings and is superseded, never edited;
+ *   - every rate that starts before and is still open on that day (open-ended,
+ *     or ending on or after it): closed the day before.
+ *
+ * Returns { before, row, replaced }: `before` is the rate closed or replaced.
+ */
+async function openSeries(client, dictionaryItemId, data) {
+  const key = {
+    rateProviderId: data.rate_provider_id || null,
+    containerTypeRefId: data.container_type_ref_id || null,
+  };
+  const providerKind = await resolveProviderKind(client, key.rateProviderId);
+  const from = data.effective_from ? dayOf(data.effective_from) : today();
+  if (data.effective_to && dayOf(data.effective_to) < from) {
+    throw new AppError("BAD_WINDOW", "A rate cannot end before it starts.", 422);
+  }
+  // "Price includes VAT" (meeting 6, F4): resolved before anything is closed,
+  // so a refusal (a débours, a line with no VAT rate) leaves the series as it was.
+  const basis = await applyVatBasis(client, { dictionaryItemId, figure: data.rate, priceIncludesVat: data.price_includes_vat === true, date: from });
+  const currency = data.currency || (await baseCurrency(client));
+  if (!currency) throw new AppError("NO_BASE_CURRENCY", "Set the company's base currency first, or name a currency for this rate.", 422);
+
+  const rows = await repo.seriesFrom(client, dictionaryItemId, key, from);
+  const later = rows.find((r) => dayOf(r.effective_from) > from);
+  if (later) {
+    throw new AppError(
+      "LATER_RATE_SET",
+      `A rate from ${dayFirst(later.effective_from)} is already set here. Withdraw it first, or start this rate after that day.`,
+      422,
+    );
+  }
+  const sameDay = rows.find((r) => dayOf(r.effective_from) === from);
+  if (sameDay) {
+    if (from < today()) {
+      throw new AppError(
+        "RATE_IN_FORCE",
+        `This rate has been in force since ${dayFirst(from)} and cannot be changed. Set a new rate from a later day.`,
+        422,
+      );
+    }
+    // A legacy overlap (two rates open on this day) is closed too.
+    for (const r of rows) if (dayOf(r.effective_from) < from) await repo.setWindowEnd(client, r.expense_rate_id, dayBefore(from));
+    const row = await repo.update(client, sameDay.expense_rate_id, {
+      provider_kind: providerKind,
+      ...basis,
+      currency,
+      effective_to: data.effective_to || null,
+      note: data.note || null,
+    });
+    return { before: sameDay, row, replaced: true };
+  }
+  const closing = rows.filter((r) => dayOf(r.effective_from) < from);
+  for (const r of closing) await repo.setWindowEnd(client, r.expense_rate_id, dayBefore(from));
   const row = await repo.insert(client, {
     dictionary_item_id: dictionaryItemId,
-    rate_provider_id: rateProviderId,
-    container_type_ref_id: containerTypeRefId,
+    rate_provider_id: key.rateProviderId,
+    container_type_ref_id: key.containerTypeRefId,
     provider_kind: providerKind,
+    ...basis,
     currency,
     effective_from: from,
-    effective_to: effectiveTo,
-    note,
-    ...basis,
+    effective_to: data.effective_to || null,
+    note: data.note || null,
   });
-  await audit(client, { actorUserId: actor.user_id || null, action: events.CREATED, moduleKey: events.MODULE, entityRef: ref(row.expense_rate_id), after: row });
-  return row;
+  return { before: closing[closing.length - 1] || null, row, replaced: false };
 }
 
+/**
+ * Withdraw a rate that has not started (decision D1): it is deleted and the
+ * rate it closed is open again, with the window it had before. A rate already
+ * in force priced costings and is never withdrawn: set a new one instead. In
+ * the caller's transaction. Returns { before, reopened }.
+ */
+async function withdrawCore(client, rate) {
+  if (!rate) throw new AppError("NOT_FOUND", "Expense rate not found", 404);
+  if (dayOf(rate.effective_from) <= today()) {
+    throw new AppError(
+      "RATE_STARTED",
+      `This rate has been in force since ${dayFirst(rate.effective_from)}, so it cannot be withdrawn. Set a new rate instead.`,
+      422,
+    );
+  }
+  const previous = await repo.closedBefore(client, rate, dayBefore(rate.effective_from));
+  await repo.remove(client, rate.expense_rate_id);
+  const reopened = previous ? await repo.setWindowEnd(client, previous.expense_rate_id, rate.effective_to || null) : null;
+  return { before: rate, reopened };
+}
+
+/** POST /expense-rates, the AI's create_expense_rate and every import row:
+ *  the same supersede as the grid, in a transaction of its own. */
+async function create(client, { dictionaryItemId, rateProviderId = null, containerTypeRefId = null, rate, currency = null, effectiveFrom = null, effectiveTo = null, note = null, priceIncludesVat = false, actor = {} }) {
+  if (!(Number(rate) >= 0)) throw new AppError("BAD_RATE", "The rate cannot be negative.", 422);
+  await client.query("BEGIN");
+  try {
+    const { before, row, replaced } = await openSeries(client, dictionaryItemId, {
+      rate_provider_id: rateProviderId,
+      container_type_ref_id: containerTypeRefId,
+      rate,
+      currency,
+      effective_from: effectiveFrom,
+      effective_to: effectiveTo,
+      note,
+      price_includes_vat: priceIncludesVat === true,
+    });
+    await audit(client, { actorUserId: actor.user_id || null, action: replaced ? events.REPLACED : events.CREATED, moduleKey: events.MODULE, entityRef: ref(row.expense_rate_id), before, after: row });
+    await client.query("COMMIT");
+    return row;
+  } catch (err) { await client.query("ROLLBACK"); throw err; }
+}
+
+/**
+ * A rate is superseded, never edited (services audit ER-02): its figure, its
+ * window and its scope are what costings priced from. What may change is the
+ * NOTE, which prices nothing. Anything else is refused with the way to do it.
+ */
 async function update(client, { id, patch = {}, actor = {} }) {
   const before = await repo.get(client, id);
   if (!before) throw new AppError("NOT_FOUND", "Expense rate not found", 404);
-  const fields = {};
-  for (const k of ["rate_provider_id", "container_type_ref_id", "currency", "effective_from", "effective_to", "note"]) if (patch[k] !== undefined) fields[k] = patch[k];
-  if (patch.rate_provider_id !== undefined) fields.provider_kind = await resolveProviderKind(client, patch.rate_provider_id);
-  // The figure and its VAT basis move together (F4). A new figure keeps the
-  // basis it had unless the patch says otherwise; turning the basis on or off
-  // without a new figure re-reads the one the person last typed.
-  if (patch.rate !== undefined || patch.price_includes_vat !== undefined) {
-    const includes = patch.price_includes_vat !== undefined ? patch.price_includes_vat === true : before.price_includes_vat === true;
-    const typed = before.price_includes_vat === true && before.rate_ttc !== null ? before.rate_ttc : before.rate;
-    Object.assign(fields, await applyVatBasis(client, {
-      dictionaryItemId: before.dictionary_item_id,
-      figure: patch.rate !== undefined ? patch.rate : Number(typed),
-      priceIncludesVat: includes,
-      date: fields.effective_from || before.effective_from,
-    }));
+  const other = Object.keys(patch).filter((k) => k !== "note" && patch[k] !== undefined);
+  if (other.length) {
+    throw new AppError("RATE_NOT_EDITABLE", "A rate is never edited. Set a new rate from a date instead: the one in force closes the day before.", 422);
   }
-  const row = await repo.update(client, id, fields);
+  if (patch.note === undefined) return before;
+  const row = await repo.update(client, id, { note: patch.note || null });
   await audit(client, { actorUserId: actor.user_id || null, action: events.UPDATED, moduleKey: events.MODULE, entityRef: ref(id), before, after: row });
   return row;
 }
 
+/** DELETE /expense-rates/:id: a withdrawal, the same as the grid's (D1). */
 async function remove(client, { id, actor = {} }) {
-  const before = await repo.get(client, id);
-  if (!before) throw new AppError("NOT_FOUND", "Expense rate not found", 404);
-  await repo.remove(client, id);
-  await audit(client, { actorUserId: actor.user_id || null, action: events.DELETED, moduleKey: events.MODULE, entityRef: ref(id), before });
-  return { deleted: true };
+  await client.query("BEGIN");
+  try {
+    const { before, reopened } = await withdrawCore(client, await repo.get(client, id));
+    await audit(client, { actorUserId: actor.user_id || null, action: events.WITHDRAWN, moduleKey: events.MODULE, entityRef: ref(id), before, after: reopened });
+    await client.query("COMMIT");
+    return { deleted: true, reopened: reopened ? reopened.expense_rate_id : null };
+  } catch (err) { await client.query("ROLLBACK"); throw err; }
 }
 
 /** Resolve the effective rate for an item at a date (used by simulators/costing). */
@@ -160,12 +275,12 @@ const list = (client, q) => repo.list(client, q);
 
 /** The registers the template's Reference sheet and the row resolution read. */
 async function importContext(client) {
-  const [dictionaryItems, rateProviders, containerTypes] = await Promise.all([
-    repo.listDictionaryItems(client),
-    repo.listProviders(client),
-    repo.listContainerTypes(client),
-  ]);
-  return { dictionaryItems, rateProviders, containerTypes };
+  // Sequential: one pinned client, and pg serialises the queries anyway.
+  const dictionaryItems = await repo.listDictionaryItems(client);
+  const rateProviders = await repo.listProviders(client);
+  const containerTypes = await repo.listContainerTypes(client);
+  const base = await baseCurrency(client);
+  return { dictionaryItems, rateProviders, containerTypes, baseCurrency: base };
 }
 
 /** The .xlsx a user downloads: the column contract + this tenant's real values.
@@ -174,7 +289,7 @@ async function importContext(client) {
 async function importTemplate(client) {
   const [ctx, context] = await Promise.all([
     importContext(client),
-    resolveContext(client, { title: "Expense rates — import template" }),
+    resolveContext(client, { title: "Expense Rates Import Template" }),
   ]);
   return importer.buildTemplate({ ...ctx, context });
 }
@@ -203,22 +318,40 @@ async function importValidate(client, { buffer }) {
  */
 async function importCommit(client, { rows = [], actor }) {
   const ctx = await importContext(client);
+  const lookups = rules.buildLookups(ctx);
   const created = [];
   const rejected = [];
+  const checked = [];
   for (const entry of rows) {
     const rowNumber = entry.row || null;
-    const check = rules.validateImportRow(entry.raw || {}, rules.buildLookups(ctx));
-    if (!check.valid) {
-      rejected.push({ row: rowNumber, reasons: check.reasons, raw: entry.raw || {} });
-      continue;
-    }
+    const check = rules.validateImportRow(entry.raw || {}, lookups, { baseCurrency: ctx.baseCurrency });
+    if (!check.valid) rejected.push({ row: rowNumber, reasons: check.reasons, raw: entry.raw || {} });
+    else checked.push({ rowNumber, data: check.data, raw: entry.raw || {} });
+  }
+  // Oldest first, so a sheet carrying a series' history (last year's rate and
+  // this year's) loads it in order through the same supersede as the grid
+  // (services audit ER-02): each row closes the one before it, and none
+  // overlaps. A sheet in any order gives the same result.
+  checked.sort((a, b) => (a.data.effective_from < b.data.effective_from ? -1 : a.data.effective_from > b.data.effective_from ? 1 : 0));
+  for (const { rowNumber, data, raw } of checked) {
     try {
-      const row = await create(client, { ...check.data, actor });
+      const row = await create(client, {
+        dictionaryItemId: data.dictionary_item_id,
+        rateProviderId: data.rate_provider_id,
+        containerTypeRefId: data.container_type_ref_id,
+        rate: data.rate,
+        currency: data.currency,
+        effectiveFrom: data.effective_from,
+        effectiveTo: data.effective_to,
+        note: data.note,
+        actor,
+      });
       created.push({ row: rowNumber, expense_rate_id: row.expense_rate_id, rate: row.rate, dictionary_item_id: row.dictionary_item_id });
     } catch (err) {
-      rejected.push({ row: rowNumber, reasons: [err.message || "could not be created"], raw: entry.raw || {} });
+      rejected.push({ row: rowNumber, reasons: [err.message || "This row could not be saved."], raw });
     }
   }
+  rejected.sort((a, b) => (a.row || 0) - (b.row || 0));
   const summary = { attempted: rows.length, created: created.length, rejected: rejected.length };
   if (created.length) {
     await emitEvent(client, { eventTypeKey: events.IMPORTED, moduleKey: events.MODULE, entityRef: "expense_rate:import", actorUserId: actor.user_id || null });
@@ -227,4 +360,4 @@ async function importCommit(client, { rows = [], actor }) {
   return { created, rejected, summary };
 }
 
-module.exports = { create, update, remove, resolve, get, list, importTemplate, importValidate, importCommit, vatBasisFor, applyVatBasis, vatReview };
+module.exports = { create, update, remove, resolve, get, list, importTemplate, importValidate, importCommit, vatBasisFor, applyVatBasis, vatReview, openSeries, withdrawCore, baseCurrency, dayBefore };

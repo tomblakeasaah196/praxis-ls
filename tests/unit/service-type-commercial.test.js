@@ -255,7 +255,7 @@ describe("commercial overview", () => {
       });
     try {
       const allowed = Object.fromEntries(repo.BLOCKS.map((b) => [b, b === "margin_sims"]));
-      const out = await service.overview({}, ID, { allowed, finance: false });
+      const out = await service.overview({ query: () => Promise.resolve({ rows: [] }) }, ID, { allowed, finance: false });
       expect(out.totals.margin_sims).toHaveLength(1);
       expect(out.totals.invoices).toBeNull();
       expect(out.actual_xaf).toBeNull();

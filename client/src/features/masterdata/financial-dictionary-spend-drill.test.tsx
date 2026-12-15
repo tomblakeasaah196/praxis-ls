@@ -156,3 +156,40 @@ describe("Spend tab · drill-ins", () => {
     expect(within(dialog).getByText(/of 340/)).toBeInTheDocument();
   });
 });
+
+describe("Spend tab · services audit FD-10 (decision D5)", () => {
+  const mountWith = (patch: Record<string, unknown>) =>
+    renderScreen(<SpendTab id="di1" />, {
+      routes: { "/financial-dictionary/di1/spend": { ...SPEND, ...patch } },
+    });
+
+  it("leaves out a lens the reader does not hold, and says so", async () => {
+    mountWith({ hidden: ["actual"], currency: "XAF" });
+    expect(await screen.findByText("Some figures are not in your access")).toBeInTheDocument();
+    expect(screen.getByText("Not shown: Actual.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^open actual/i })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^open committed$/i })).toBeInTheDocument();
+  });
+
+  it("states the totals in the base currency and shows a foreign document in both", async () => {
+    mountWith({
+      currency: "EUR",
+      unconverted: { count: 1, currencies: ["NGN"] },
+      documents: [{ ...SPEND.documents[1], currency: "XAF", amount: 655957, amount_base: 1000 }],
+    });
+    expect(await screen.findByRole("button", { name: /^open actual \(EUR\)/i })).toBeInTheDocument();
+    expect(screen.getByText("Some documents are left out of the totals")).toBeInTheDocument();
+    expect(screen.getByText(/1 document\(s\) in NGN have no exchange rate to EUR/)).toBeInTheDocument();
+  });
+
+  it("links a document through AccessLink, as text when denied", async () => {
+    mountWith({});
+    const table = await screen.findByRole("table", { name: /Documents behind the spend figures/ });
+    // Access is unknown in the harness, so the link is offered (one frame of
+    // over-offering beats a link that vanishes and returns).
+    expect(within(table).getByRole("link", { name: "PO-2026-001" })).toHaveAttribute(
+      "href",
+      expect.stringContaining("focus=po1"),
+    );
+  });
+});

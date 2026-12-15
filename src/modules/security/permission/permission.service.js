@@ -171,6 +171,7 @@ const { logger } = require("../../../config/logger");
 const identityCache = require("../../../shared/cache/identity-cache");
 const roleKpi = require("../role_kpi/role_kpi.service");
 const events = require("./permission.events");
+const guard = require("./grant-guard");
 
 const base = makeService({ repo, moduleKey: events.MODULE, entity: "permission", events, deleteMode: "hard"});
 
@@ -202,12 +203,17 @@ module.exports = {
   // why the paginated list() is unsafe there.
   listAll: (client) => repo.listAll(client),
   async create(client, args) {
+    await guard.assertMayGrant(client, args.actor, { roleId: args.data && args.data.role_id, rows: [args.data || {}] });
     const row = await base.create(client, args);
     await identityCache.invalidateGrants();
     if (isUnreadable(row)) await pruneRoleKpiBestEffort(client, row && row.role_id, "create");
     return row;
   },
   async update(client, args) {
+    const current = await repo.findById(client, args.id);
+    if (current) {
+      await guard.assertMayGrant(client, args.actor, { roleId: current.role_id, rows: [{ ...current, ...(args.patch || {}) }] });
+    }
     const row = await base.update(client, args);
     await identityCache.invalidateGrants();
     if (isUnreadable(row)) await pruneRoleKpiBestEffort(client, row && row.role_id, "update");
@@ -219,6 +225,7 @@ module.exports = {
     // answers without the payload. A `null` here just means the row was
     // already gone — there is nothing to prune and nothing to report.
     const before = await repo.findById(client, args.id);
+    if (before) await guard.assertMayGrant(client, args.actor, { roleId: before.role_id });
     const row = await base.archive(client, args);
     await identityCache.invalidateGrants();
     if (before) await pruneRoleKpiBestEffort(client, before.role_id, "archive");
@@ -236,6 +243,7 @@ module.exports = {
     if (owner[0] && owner[0].personal_user_id) {
       throw new AppError("PERSONAL_ROLE", "This is one person's own access. Change it on that person.", 409);
     }
+    await guard.assertMayGrant(client, actor, { roleId: data.role_id, rows: [data] });
     const row = await repo.upsertGrant(client, data);
     await identityCache.invalidateGrants();
     if (isUnreadable(row)) await pruneRoleKpiBestEffort(client, row && row.role_id, "upsertGrant");

@@ -111,21 +111,21 @@ describe("ServiceTypeDossier · tab state is URL state", () => {
     expect(lastSearch).toBe("");
 
     await user.click(screen.getByRole("button", { name: /^Automation$/ }));
-    expect(await screen.findByText("Auto-instantiation")).toBeInTheDocument();
+    expect(await screen.findByText("New Files")).toBeInTheDocument();
     expect(lastSearch).toBe("?tab=Automation");
 
     // The remount is the reload: a fresh tree at the URL the click produced
     // must land on Automation, not Overview.
     first.unmount();
     mount("/?tab=Automation");
-    expect(await screen.findByText("Auto-instantiation")).toBeInTheDocument();
+    expect(await screen.findByText("New Files")).toBeInTheDocument();
   });
 
   it("the reset-on-id-change effect does not wipe the param a deep link arrived with", async () => {
     // Mounting fresh IS the id "changing" from nothing — the effect must skip
     // that first render or every reload lands back on Overview.
     mount("/?tab=Automation");
-    expect(await screen.findByText("Auto-instantiation")).toBeInTheDocument();
+    expect(await screen.findByText("New Files")).toBeInTheDocument();
     expect(lastSearch).toBe("?tab=Automation");
   });
 

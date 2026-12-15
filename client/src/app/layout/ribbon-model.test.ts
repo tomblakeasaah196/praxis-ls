@@ -260,6 +260,11 @@ describe("locate", () => {
     expect(hit.area?.area.key).toBe("finance");
   });
 
+  it("places an area's base path even when it lands on a section (Library audit X-05)", () => {
+    expect(locate(families, "/library").area?.area.key).toBe("library");
+    expect(locate(families, "/library").family?.key).toBe("configure");
+  });
+
   it("prefers the longest match, not the first", () => {
     expect(locate(families, "/master/clients").area?.area.key).toBe("master");
   });

@@ -349,6 +349,32 @@ describe("the Help Center pictures' ground", () => {
     expect(prepare.slice(0, prepare.indexOf("\n  }\n"))).toMatch(/ground\.ensureMasterDataMoney\(/);
     expect(typeof require("../../scripts/video/ground").ensureMasterDataMoney).toBe("function");
   });
+
+  // The services chapter's rate grid reads a superseded rate (Rate History), a scheduled one ("From …") and a
+  // second priced line. The sandbox seed leaves three rates, all starting the day it ran (services audit G-01).
+  it("grounds the Master Data services rates before any picture is taken", () => {
+    const src = fs.readFileSync(path.join(__dirname, "../../scripts/guide/shoot.js"), "utf8");
+    const prepare = src.slice(src.indexOf("if (opts.prepare) {"));
+    expect(prepare.slice(0, prepare.indexOf("\n  }\n"))).toMatch(/ground\.ensureMasterDataServices\(/);
+    expect(typeof require("../../scripts/video/ground").ensureMasterDataServices).toBe("function");
+  });
+
+  // The Library pictures read files filed on the Library itself, a second version, an expiring certificate, an
+  // operations file's document and two documents in the Trash. None is in the sandbox seed, and the party papers
+  // the ground files must carry the product's own reference, or the Library shows them with no number.
+  it("grounds the Library before any picture is taken", () => {
+    const src = fs.readFileSync(path.join(__dirname, "../../scripts/guide/shoot.js"), "utf8");
+    const prepare = src.slice(src.indexOf("if (opts.prepare) {"));
+    expect(prepare.slice(0, prepare.indexOf("\n  }\n"))).toMatch(/ground\.ensureLibraryData\(/);
+    const ground = fs.readFileSync(path.join(__dirname, "../../scripts/video/ground.js"), "utf8");
+    const body = ground.slice(ground.indexOf("async function ensureLibraryData("));
+    expect(body).toMatch(/SET entity_ref = '\$\{table\}:' \|\| x\.document_id/);
+    // The activity log is written on the real clock: lines after the pictures' day go, and the
+    // Activity picture shows dated downloads by the cast instead of the filming copy's own glances.
+    expect(body).toMatch(/DELETE FROM document_activity WHERE created_at > \$1::date \+ 1/);
+    expect(body).toMatch(/'DOWNLOADED'/);
+    expect(typeof require("../../scripts/video/ground").ensureLibraryData).toBe("function");
+  });
 });
 
 describe("the ground switches Praxis AI on", () => {
@@ -421,5 +447,16 @@ describe("filming drops the clock reminder window (10/12/2026)", () => {
     // git grep exits 1 when nothing matches, which is the answer wanted here.
     expect(r.status).toBe(1);
     expect(r.stdout.trim()).toBe("");
+  });
+});
+
+describe("the Control chapter's ground (Control audit G-01)", () => {
+  // Portal Access was empty in both environments and Access Reviews had none: the Control pictures
+  // would have shown empty states. The prepare grounds an auditor and a review.
+  it("grounds Control's portal logins and an access review before any picture is taken", () => {
+    const src = fs.readFileSync(path.join(__dirname, "../../scripts/guide/shoot.js"), "utf8");
+    const prepare = src.slice(src.indexOf("if (opts.prepare) {"));
+    expect(prepare.slice(0, prepare.indexOf("\n  }\n"))).toMatch(/ground\.ensureControlData\(/);
+    expect(typeof require("../../scripts/video/ground").ensureControlData).toBe("function");
   });
 });

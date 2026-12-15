@@ -35,6 +35,7 @@ import { KpiRow, KpiTile } from "@/components/ui/kpi-tile";
 import { HubCrumb, HubTabs } from "@/components/tabbed-hub";
 import { Panel } from "@/components/ui/panel";
 import { Pill } from "@/components/ui/pill";
+import { Callout } from "@/components/ui/callout";
 import { RowActions } from "@/components/ui/row-actions";
 import { ChevronIcon, TrashIcon, PlusIcon } from "@/components/ui/icons";
 import { useConfirm } from "@/components/ui/use-confirm";
@@ -43,7 +44,7 @@ import { useResource, errMsg } from "@/lib/use-resource";
 import { money, num, dateTimeFmt } from "@/lib/format";
 import { cn } from "@/lib/cn";
 import * as wf from "@/lib/workflow-api";
-import { fetchRoles, type Role } from "@/lib/rbac";
+import { AUTHORITY_LABEL, fetchRoles, type Role } from "@/lib/rbac";
 import { fetchScopeTree, buildScopeTree, type ScopeTreeNode } from "@/lib/scope-api";
 import { useCan } from "@/lib/route-access";
 
@@ -153,9 +154,20 @@ export function ApprovalChainsPage() {
     const name = c.name || c.event_name || c.event_type_key;
     const ok = await confirm({
       title: tv("{{name}} needs no approval?", { name }),
-      body: c.is_active
-        ? tr("Its chain is turned off, so nothing new waits for a decision. Items already waiting keep their approvals. You can turn it back on later.")
-        : tr("Nothing will wait for a decision on it. You can change this later."),
+      body: (
+        <>
+          <p>
+            {c.is_active
+              ? tr("Its chain is turned off, so nothing new waits for a decision. Items already waiting keep their approvals. You can turn it back on later.")
+              : tr("Nothing will wait for a decision on it. You can change this later.")}
+          </p>
+          <p className="mt-2">
+            {tv("From now on, {{event}} goes through with nobody checking it. The Audit Log records that you switched it off.", {
+              event: c.event_name || c.event_type_key,
+            })}
+          </p>
+        </>
+      ),
       confirmLabel: tr("Needs No Approval"),
       cancelLabel: tr("Keep Approval"),
     });
@@ -225,7 +237,7 @@ export function ApprovalChainsPage() {
     },
     {
       key: "_a",
-      label: "",
+      label: tr("Approval"),
       render: (c) =>
         can("edit") ? (
           <RowActions>
@@ -318,6 +330,36 @@ export function ApprovalChainsPage() {
       )}
     </section>
   );
+}
+
+/* ── who can actually decide (owner decision D4, 15/12/2026) ─────────────── */
+
+/** The authority a step can require, in the words of the company. */
+const AUTHORITY = AUTHORITY_LABEL;
+
+/**
+ * Why nobody but the CEO could answer this step, or null when someone can.
+ * Whoever may edit chains keeps the last word: the screen warns, the save
+ * goes through, and the Audit Log line carries the same warning.
+ */
+export function stepProblem(
+  step: Pick<wf.StepDraft, "approver_kind" | "role_id" | "capability_code">,
+  chain: Pick<wf.ApprovalChain, "decider_role_ids" | "capabilities_held">,
+  names: Names,
+): string | null {
+  if (step.approver_kind === "LINE_MANAGER") return null;
+  const deciders = chain.decider_role_ids;
+  if (step.role_id && deciders && !deciders.includes(step.role_id)) {
+    return tv("{{role}} cannot decide this step: the role has no Approve on this register. Only the CEO could.", {
+      role: names.role(step.role_id) || tr("This role"),
+    });
+  }
+  if (step.capability_code && !(chain.capabilities_held || []).includes(step.capability_code)) {
+    return tv("Nobody holds the {{authority}} this step requires. Only the CEO could decide it.", {
+      authority: tr(AUTHORITY[step.capability_code] || step.capability_code),
+    });
+  }
+  return null;
 }
 
 /* ── the chain window ─────────────────────────────────────────────────────── */
@@ -413,6 +455,24 @@ function ChainWindow({
 
   async function save() {
     if (!chain.workflow_id) return;
+    const problems = stepsChanged
+      ? steps.map((st, i) => ({ n: i + 1, why: stepProblem(st, chain, names) })).filter((p) => p.why)
+      : [];
+    if (problems.length) {
+      const ok = await confirm({
+        title: tr("Save a chain only the CEO can finish?"),
+        body: (
+          <ul className="list-disc space-y-1 pl-5">
+            {problems.map((p) => (
+              <li key={p.n}>{tv("Step {{n}}: {{why}}", { n: p.n, why: p.why as string })}</li>
+            ))}
+          </ul>
+        ),
+        confirmLabel: tr("Save Anyway"),
+        cancelLabel: tr("Keep Editing"),
+      });
+      if (!ok) return;
+    }
     setBusy(true);
     setError(null);
     try {
@@ -506,6 +566,7 @@ function ChainWindow({
                     index={i}
                     count={steps.length}
                     names={names}
+                    problem={stepProblem(s, chain, names)}
                     canEdit={canEdit}
                     onChange={(p) => patch(s.key, p)}
                     onMove={(by) => move(i, by)}
@@ -551,6 +612,7 @@ function StepCard({
   index,
   count,
   names,
+  problem,
   canEdit,
   onChange,
   onMove,
@@ -560,12 +622,18 @@ function StepCard({
   index: number;
   count: number;
   names: ReturnType<typeof useNames>;
+  problem: string | null;
   canEdit: boolean;
   onChange: (p: Partial<Draft>) => void;
   onMove: (by: number) => void;
   onRemove: () => void;
 }) {
-  const hasConditions = !!(step.scope_id || step.min_amount_xaf != null || step.max_amount_xaf != null);
+  const hasConditions = !!(
+    step.scope_id ||
+    step.capability_code ||
+    step.min_amount_xaf != null ||
+    step.max_amount_xaf != null
+  );
   const [more, setMore] = React.useState(hasConditions);
   const approverValue = step.approver_kind === "LINE_MANAGER" ? LINE_MANAGER : step.role_id || "";
   const id = `step-${step.key}`;
@@ -657,6 +725,12 @@ function StepCard({
         )}
       </div>
 
+      {problem && (
+        <div className="mt-2 pl-10">
+          <Callout tone="warn">{problem}</Callout>
+        </div>
+      )}
+
       <div className="mt-2 pl-10">
         <button
           type="button"
@@ -670,12 +744,18 @@ function StepCard({
           {!more && hasConditions && (
             <span className="text-foreground">
               {": "}
-              {[names.scope(step.scope_id), bandOf(step)].filter(Boolean).join(", ")}
+              {[
+                names.scope(step.scope_id),
+                step.capability_code ? tr(AUTHORITY[step.capability_code] || step.capability_code) : null,
+                bandOf(step),
+              ]
+                .filter(Boolean)
+                .join(", ")}
             </span>
           )}
         </button>
         {more && (
-          <div id={`${id}-more`} className="mt-3 grid gap-3 sm:grid-cols-3">
+          <div id={`${id}-more`} className="mt-3 grid gap-3 sm:grid-cols-2">
             <Field
               label={tr("Part of the Company")}
               about={tr("Only people in this part of the company, or above it, decide this step. Left empty, it is company-wide.")}
@@ -691,6 +771,22 @@ function StepCard({
                     {`${"  ".repeat(sc.depth)}${sc.name}`}
                   </option>
                 ))}
+              </Select>
+            </Field>
+            <Field
+              label={tr("Authority Required")}
+              about={tr("Only people given this authority in Users decide this step. Left empty, the role alone decides.")}
+            >
+              <Select
+                value={step.capability_code || ""}
+                disabled={!canEdit}
+                onChange={(e) =>
+                  onChange({ capability_code: (e.target.value || null) as Draft["capability_code"] })
+                }
+              >
+                <option value="">{tr("None")}</option>
+                <option value="VALIDATOR">{tr("Validating Authority")}</option>
+                <option value="APPROVER">{tr("Signing Authority")}</option>
               </Select>
             </Field>
             <Field label={tr("From Amount (XAF)")} about={tr("The step applies only to items of at least this amount.")}>

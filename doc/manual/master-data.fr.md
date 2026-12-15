@@ -19,8 +19,8 @@ et gouvernée, plutôt que le travail quotidien d'un service. Master Data est le
 | Domaine | À quoi il sert |
 |---|---|
 | [Master Data](/master) (« Données de base ») | Les fiches que tous les autres écrans lisent : ce chapitre et ceux vers lesquels il renvoie |
-| [Library](/library) (« Bibliothèque ») | Tous les documents classés dans Praxis, au même endroit, et la corbeille où un fichier retiré attend 30 jours |
-| [Control](/control) (« Contrôle ») | Ce qui attend une décision, les circuits d'approbation qui la prennent, les alertes de conformité, les utilisateurs et les rôles, le journal d'audit et le contrôle de l'IA |
+| [Library](/library) (« Bibliothèque ») | Tous les documents classés dans Praxis, au même endroit, et la corbeille où un fichier retiré attend 30 jours ([Bibliothèque](#lib-access)) |
+| [Control](/control) (« Contrôle ») | Ce qui attend une décision, les circuits d'approbation qui la prennent, les alertes de conformité, les utilisateurs et les rôles, le journal d'audit et le contrôle de l'IA. Le chapitre : [Control](#ctl-access) |
 | [Settings & Admin](/settings) (« Paramètres & admin ») | L'apparence et le comportement de Praxis pour votre entreprise : apparence, écran de connexion, application, pages du site web, numérotation et modèles des documents, appels et catalogue des modules |
 
 La ligne sous le ruban commence par le domaine où vous êtes, **Master Data** (« Données de base »). Appuyez dessus pour passer à

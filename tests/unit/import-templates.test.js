@@ -16,6 +16,7 @@
 const ExcelJS = require("exceljs");
 const dict = require("../../src/modules/master/financial_dictionary/financial_dictionary.import");
 const { IMPORT_COLUMNS: DICT_COLUMNS, CATEGORIES } = require("../../src/modules/master/financial_dictionary/financial_dictionary.rules");
+const rules = require("../../src/modules/master/financial_dictionary/financial_dictionary.rules");
 const rates = require("../../src/modules/master/expense_rate/expense_rate.import");
 const { IMPORT_COLUMNS: RATE_COLUMNS } = require("../../src/modules/master/expense_rate/expense_rate.rules");
 const { neutralContext } = require("../../src/services/spreadsheet");
@@ -45,12 +46,43 @@ describe("financial dictionary template round-trip", () => {
     const parsed = await dict.parseUpload(buf);
     expect(parsed.sheet).toBe("Items");
     expect(parsed.columns.sort()).toEqual([...DICT_COLUMNS.map((c) => c.key)].sort());
-    // The sample row is data to the parser: it must arrive keyed by column KEY
-    // with its example values intact (that is how the user edits it).
+    // The sample row left in by mistake is skipped, not imported (FD-12).
+    expect(parsed.rows).toHaveLength(0);
+    expect(parsed.sample_skipped).toBe(1);
+    expect(parsed.truncated).toBe(0);
+  });
+
+  it("the sample row, once a person edits it, is a row the import accepts (FD-01)", async () => {
+    const buf = await dict.buildTemplate({ context: CONTEXT, accounts, taxCodes, serviceTypes, refs });
+    const wb = new ExcelJS.Workbook();
+    await wb.xlsx.load(buf);
+    const ws = wb.getWorksheet("Items");
+    const descCol = DICT_COLUMNS.findIndex((c) => c.key === "description") + 1;
+    ws.getCell(2, descCol).value = "Port charges for one container";
+    const parsed = await dict.parseUpload(await wb.xlsx.writeBuffer());
+    // It must arrive keyed by column KEY with its example values intact.
     expect(parsed.rows).toHaveLength(1);
     expect(parsed.rows[0].label_fr).toBe("Frais portuaires (THC)");
     expect(parsed.rows[0].currency).toBe("XAF");
     expect(parsed.rows[0].default_price).toBe(85000); // typed number, not "85000"
+    // Billable, so it carries the Sale rule an invoice needs, and it validates.
+    const res = rules.validateImportRow(parsed.rows[0], {
+      accounts: new Set(["4011", "4111", "4731"]),
+      refs: { SUBCATEGORY: new Set(["THC"]), UNIT: new Set(["CONTAINER_20"]), PROOF_SOURCE: new Set(["PORT_TERMINAL"]), PROVIDER_KIND: new Set(["PORT_TERMINAL"]) },
+    });
+    expect(res).toMatchObject({ valid: true, reasons: [] });
+    expect(res.data.is_billable).toBe(true);
+    expect(res.data.posting_rules.map((r) => r.applies_context).sort()).toEqual(["purchase", "sale"]);
+  });
+
+  it("counts the rows past the cap instead of dropping them silently (FD-12)", async () => {
+    const wb = new ExcelJS.Workbook();
+    const ws = wb.addWorksheet("Items");
+    ws.addRow(["Name (FR) *"]);
+    for (let i = 0; i < dict.MAX_ROWS + 3; i += 1) ws.addRow([`Ligne ${i}`]);
+    const parsed = await dict.parseUpload(await wb.xlsx.writeBuffer());
+    expect(parsed.rows).toHaveLength(dict.MAX_ROWS);
+    expect(parsed.truncated).toBe(3);
   });
 
   it("keeps the enum dropdowns on the right columns (validation is part of the contract)", async () => {
@@ -94,7 +126,7 @@ describe("expense-rate template round-trip", () => {
   const ctxData = {
     context: CONTEXT,
     dictionaryItems: [
-      { dictionary_item_id: "d-1", code: "OCEAN_FREIGHT", name_en: "Ocean freight", name_fr: "Fret maritime" },
+      { dictionary_item_id: "d-1", code: "OCEAN_FREIGHT", label_en: "Ocean freight", label_fr: "Fret maritime" },
     ],
     rateProviders: [{ rate_provider_id: "p-1", code: "MAERSK", name: "Maersk" }],
     containerTypes: [{ ref_id: "c-1", code: "40HC", name_en: "40' High Cube", name_fr: "40' HC" }],
