@@ -14,7 +14,7 @@
  *     and exclude the entity itself / its descendants.
  */
 import { describe, it, expect, vi, afterEach } from "vitest";
-import { screen, waitFor } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import {
@@ -473,6 +473,35 @@ describe("PR-09 · the client form's entity link", () => {
       screen.getByRole("combobox", { name: /corporate entity/i }),
     ).toHaveTextContent("ALPHA — Alpha Logistics SARL");
 
+    server.restore();
+  });
+});
+
+describe("Filming 15/12/2026 · the entity form names its action in Title Case", () => {
+  // The Master Data video says the form's button as the screen spells it. It read "Create entity" and
+  // "Save changes" where every other form of the area says "Create Client" and "Save Changes" (rule six).
+  it("offers Create Entity on a new entity and Save Changes on Edit Details", async () => {
+    const user = userEvent.setup();
+    const pages = serveEntityPages();
+    const server = serveEntitySearch([]);
+
+    renderScreen(<CorporateEntitiesPage />, {
+      routes: { "/entities/e1/360": ENTITY_360 },
+    });
+    await screen.findByText(/Entity 001 SARL/);
+
+    await user.click(screen.getByRole("button", { name: "New Entity" }));
+    const created = await screen.findByRole("dialog", { name: "New Corporate Entity" });
+    expect(within(created).getByRole("button", { name: "Create Entity" })).toBeTruthy();
+    expect(within(created).queryByRole("button", { name: "Create entity" })).toBeNull();
+    await user.click(within(created).getByRole("button", { name: "Cancel" }));
+
+    await user.click(await screen.findByText(/Entity 001 SARL/));
+    await user.click(await screen.findByRole("button", { name: "Edit Details" }));
+    const edited = await screen.findByRole("dialog", { name: "Edit Corporate Entity" });
+    expect(within(edited).getByRole("button", { name: "Save Changes" })).toBeTruthy();
+
+    pages.restore();
     server.restore();
   });
 });

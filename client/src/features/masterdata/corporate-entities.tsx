@@ -916,7 +916,7 @@ function EntityForm({
           busy={busy}
           disabled={!v.code || !v.legal_name || busy || queued}
           onCancel={onClose}
-          saveLabel={isNew ? "Create entity" : "Save changes"}
+          saveLabel={isNew ? "Create Entity" : "Save Changes"}
         />
       </form>
     </Modal>

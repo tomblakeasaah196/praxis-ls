@@ -213,8 +213,10 @@ first and attach the scan later.
 
 1. Open the client or supplier and press **Documents**.
 2. Press **+ Add**.
-3. Pick the **Type**, and fill in its number, who issued it, when, and when it expires if it does.
-4. Attach the scan, a PDF or a clear photo, and save. The row reads **Scanned**.
+3. Pick the **Type**, and fill in when it was **Issued** and when it **Expires**, if it does. Its
+   **Number** is given when it is saved.
+4. Attach the scan, a PDF or a clear photo, under **Document File**, and press **Add Document**. The
+   row reads **Scanned**.
 5. Once you have checked the scan against the original, press **Verify** on its row. The row reads
    **Verified**.
 
@@ -523,7 +525,7 @@ Their details print on every invoice and document they issue.
    Office**, incorporation and capital, **Document Prefix**, **Accounting Framework**, **Default Currency**,
    **Payroll Country**, **VAT Registered** and its **Parent Entity** in your group.
 4. Pick the **Opening Status**: **Draft** to complete it later, **Pending Review** or **Active**.
-5. Press **Create entity**. Its page opens.
+5. Press **Create Entity**. Its page opens.
 
 ### Change an Entity's Status {#mdp-entity-status needs="MOD-01 edit"}
 
