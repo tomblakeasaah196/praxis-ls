@@ -205,6 +205,30 @@ describe("ER-14: labels, not codes", () => {
     const heads = within(table).getAllByRole("columnheader").map((h) => h.textContent);
     expect(heads).toEqual(["Carrier", "Any Type", "20'"]);
   });
+
+  it("names a lower-case stored category too, as the data holds it", async () => {
+    // The seeded lines store "disbursement"; the upper-case fixture above hid
+    // that the header printed it as stored.
+    server.lines = [line("di1", "#D081", "Ocean Freight", { category: "disbursement", subcategory: "OCEAN_FREIGHT" })];
+    renderAs(undefined);
+    await heading(/ocean freight/i);
+    expect(screen.getByText("Disbursement · Ocean freight")).toBeInTheDocument();
+  });
+
+  it("names each rate cell by carrier and container type for a screen reader", async () => {
+    const user = userEvent.setup();
+    server.lines = [line("di1", "#E001", "Quay Fees", { varies_by_equipment: true })];
+    renderAs(["view", "create", "edit"], {
+      "/financial-dictionary/refs": [
+        { ref_id: "t20", kind: "CONTAINER_TYPE", code: "FT20", name_en: "20'", name_fr: "20'" },
+      ],
+    });
+    await heading(/quay fees/i);
+    expect(screen.getByRole("button", { name: "20': Set" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /^sea carriers$/i }));
+    expect(await screen.findByRole("button", { name: "Maersk, 20': Set" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Maersk, Any Type: Set" })).toBeInTheDocument();
+  });
 });
 
 describe("ER-05: a rate set for later shows in its cell", () => {

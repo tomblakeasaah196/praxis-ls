@@ -64,6 +64,7 @@ import { vatBasisLine } from "@/lib/vat-basis";
 import { shell } from "./shared";
 import { SetRateModal, ApplyToCarriersModal } from "./rate-modals";
 import { ExpenseRateImportModal } from "./expense-rates-import";
+import { categoryLabel } from "./financial-dictionary-labels";
 import { DICTIONARY_PAGE_SIZE, useDictionaryRegister } from "./dictionary-register";
 import { useCan, useCanOpenRoute } from "@/lib/route-access";
 
@@ -420,8 +421,12 @@ function QuickAddProvider({
 function RateCell({
   series,
   onClick,
+  where,
 }: {
   series?: api.RateSeries;
+  /** Which cell this is ("Maersk, 20'"), read before its figure: a screen
+   *  reader otherwise met a grid of buttons all named "Set". */
+  where: string;
   /** Omitted for a reader who may not set rates: the figure is then plain
    *  text, not a button that opens a dialog the server would refuse. */
   onClick?: () => void;
@@ -443,6 +448,7 @@ function RateCell({
       {...(onClick ? { type: "button" as const, onClick } : {})}
       className={`block w-full rounded-md px-2 py-1.5 text-right text-xs ${onClick ? "hover:bg-muted" : ""} ${cur ? "font-semibold text-foreground" : "text-muted-foreground"}`}
     >
+      <span className="sr-only">{`${where}: `}</span>
       {cur
         ? money(cur.rate, cur.currency || series?.currency)
         : nextLine
@@ -489,7 +495,7 @@ function DefaultRateGrid({
           </InfoHint>
         </div>
         <div className="w-32">
-          <RateCell series={series} onClick={onEdit && (() => onEdit(null))} />
+          <RateCell where={tr("Standard Rate")} series={series} onClick={onEdit && (() => onEdit(null))} />
         </div>
       </div>
     );
@@ -510,6 +516,7 @@ function DefaultRateGrid({
             <td className="px-3 py-1.5">{tr("Any Type")}</td>
             <td className="px-1 py-1">
               <RateCell
+                where={tr("Any Type")}
                 series={seriesMap.get(seriesKey(null, null))}
                 onClick={onEdit && (() => onEdit(null))}
               />
@@ -522,6 +529,7 @@ function DefaultRateGrid({
               </td>
               <td className="px-1 py-1">
                 <RateCell
+                  where={typeName(ct)}
                   series={seriesMap.get(seriesKey(null, ct.ref_id))}
                   onClick={onEdit && (() => onEdit(ct))}
                 />
@@ -592,6 +600,7 @@ function CarrierRateGrid({
                   </td>
                   <td className="w-40 px-1 py-1">
                     <RateCell
+                      where={p.name}
                       series={seriesMap.get(
                         seriesKey(p.rate_provider_id, null),
                       )}
@@ -634,6 +643,7 @@ function CarrierRateGrid({
                   </td>
                   <td className="min-w-[88px] px-1 py-1">
                     <RateCell
+                      where={`${p.name}, ${tr("Any Type")}`}
                       series={seriesMap.get(seriesKey(p.rate_provider_id, null))}
                       onClick={onEdit && (() => onEdit(p, null))}
                     />
@@ -641,6 +651,7 @@ function CarrierRateGrid({
                   {containerTypes.map((ct) => (
                     <td key={ct.ref_id} className="min-w-[88px] px-1 py-1">
                       <RateCell
+                        where={`${p.name}, ${typeName(ct)}`}
                         series={seriesMap.get(
                           seriesKey(p.rate_provider_id, ct.ref_id),
                         )}
@@ -754,9 +765,12 @@ function RateDossier({
       ? []
       : providers.filter((p) => TAB_KINDS[tab].includes(p.kind));
   const isFormula = item.pricing_mode === "FORMULA";
-  const facts = [item.category, item.subcategory]
-    .filter((v): v is string => !!v)
-    .map((v) => tr(enumLabel(v)));
+  // The reader's words, as the dictionary says them (FD-15): "Disbursement",
+  // not the stored "disbursement".
+  const facts = [
+    item.category ? categoryLabel(item.category) : null,
+    item.subcategory ? tr(enumLabel(item.subcategory)) : null,
+  ].filter((v): v is string => !!v);
   const editingSeries = editing
     ? seriesMap.get(
         seriesKey(
