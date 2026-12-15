@@ -526,6 +526,8 @@ async function main() {
     await ground.ensureCommsData(console.warn);
     // Support & Feedback's sample tickets, put back as seeded (a take may have added a reply or a rating).
     await ground.ensureSupportData(console.warn);
+    // Settings & Admin: the Website package on, as the tenant has it, so Website Pages has its cards.
+    await ground.ensureSettingsData(console.warn);
     // Praxis AI's conversations: real reads of the TEST data, the model's side scripted (scripts/video/ai-ground.js).
     if (work.some((w) => w.item.slug === "praxis-ai")) await require("../video/ai-ground").ensureAiConversations(console.warn);
   }
