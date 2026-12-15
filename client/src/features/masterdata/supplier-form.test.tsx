@@ -51,6 +51,8 @@ import type * as api from "@/lib/masterdata-api";
 
 /** The full suite runs in parallel; a form with three fetches can take a while. */
 const SLOW = { timeout: 12000 };
+/** Every write the form sent, by method and path, so a failure names it. */
+const writes = () => sent.map((w) => `${w.method} ${w.path}`);
 vi.setConfig({ testTimeout: 20000 });
 
 const ROW = {
@@ -90,7 +92,7 @@ describe("Edit Supplier", () => {
     await user.type(email, "pay@total.cm");
     await user.click(screen.getByRole("button", { name: /save changes/i }));
 
-    await waitFor(() => expect(sent).toHaveLength(1), SLOW);
+    await waitFor(() => expect(writes()).toEqual(["PATCH /suppliers/s1"]), SLOW);
     expect(sent[0].path).toBe("/suppliers/s1");
     expect(sent[0].body).toEqual({ email: "pay@total.cm" });
   });
@@ -107,7 +109,7 @@ describe("Edit Supplier", () => {
     renderScreen(<SupplierForm row={ROW} onClose={() => {}} onSaved={() => {}} />);
     await user.clear(await screen.findByDisplayValue("Fuel", {}, SLOW));
     await user.click(screen.getByRole("button", { name: /save changes/i }));
-    await waitFor(() => expect(sent).toHaveLength(1), SLOW);
+    await waitFor(() => expect(writes()).toEqual(["PATCH /suppliers/s1"]), SLOW);
     expect(sent[0].body).toEqual({ industry: null });
   });
 
@@ -135,7 +137,7 @@ describe("Edit Supplier", () => {
     await user.selectOptions(screen.getByRole("combobox", { name: "Mobile Money Network" }), "MTN");
     await user.type(screen.getByLabelText(/Mobile Money Number/), "+237670000000");
     await user.click(screen.getByRole("button", { name: /save changes/i }));
-    await waitFor(() => expect(sent).toHaveLength(1), SLOW);
+    await waitFor(() => expect(writes()).toEqual(["PATCH /suppliers/s1"]), SLOW);
     expect(sent[0].body).toEqual({
       momo_network: "MTN",
       momo_number: "+237670000000",
@@ -171,7 +173,7 @@ describe("New Supplier", () => {
     await user.type(screen.getByLabelText(/^Industry/), "Fuel");
     await user.type(screen.getByLabelText(/^Contact Name/), "Jean Fotso");
     await user.click(screen.getByRole("button", { name: /create supplier/i }));
-    await waitFor(() => expect(sent).toHaveLength(1), SLOW);
+    await waitFor(() => expect(writes()).toEqual(["POST /suppliers"]), SLOW);
     expect(sent[0].body).toMatchObject({
       name: "Kribi Fuel SARL",
       industry: "Fuel",
