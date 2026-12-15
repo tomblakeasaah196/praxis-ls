@@ -215,7 +215,7 @@ export function AccountManagerCard({
             <p className="micro">{tr("Also Notify")}</p>
             {mayEdit ? (
               <Button size="sm" variant="ghost" onClick={() => setAddingAlso((v) => !v)} disabled={busy}>
-                {tr("Add a person")}
+                {tr("Add a Person")}
               </Button>
             ) : null}
           </div>
@@ -356,7 +356,7 @@ export function ClientToldFields({ value, onChange }: { value: ToldPick; onChang
         ) : null}
         <EmployeePicker
           id="new-client-also-notify"
-          label={tr("Add a person")}
+          label={tr("Add a Person")}
           placeholder={tr("Search by name or job title…")}
           requireAccount
           source={CANDIDATES}
