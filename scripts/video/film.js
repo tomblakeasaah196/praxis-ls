@@ -14,7 +14,7 @@
  */
 const fs = require("node:fs");
 const path = require("node:path");
-const { launch } = require("./browser");
+const { launch, localArgs } = require("./browser");
 const { dropClockReminder } = require("./quiet-reminder");
 const { DESKTOP, PHONE } = require("./style");
 
@@ -145,13 +145,7 @@ function hands(page, { phone, origin }) {
  * tenant's own (smartls.praxisls.com), never localhost: Chromium sends that host to the local server.
  */
 async function browserFor(origin, port) {
-  const host = new URL(origin);
-  return launch({
-    args: [
-      `--host-resolver-rules=MAP ${host.hostname}:${host.port || 80} 127.0.0.1:${port}`,
-      `--unsafely-treat-insecure-origin-as-secure=${host.origin}`,
-    ],
-  });
+  return launch({ args: localArgs(origin, port) });
 }
 
 /** Answer what opens by itself over a first screen, as a person would before a demonstration. */

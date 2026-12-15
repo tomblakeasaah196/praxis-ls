@@ -461,3 +461,32 @@ describe("the Library video starts every take from the same Library (15/12/2026)
     for (const title of require("../../scripts/video/ground").LIBRARY_TAKE_TITLES) expect(src).toContain(title);
   });
 });
+
+describe("a filming browser never reaches the deployed tenant (15/12/2026)", () => {
+  // The origin is treated as secure, so Chromium upgrades the app's live socket to wss://, port 443. Only port
+  // 80 was mapped to this machine, so the socket went to the DEPLOYED tenant (through the proxy, on a cloud
+  // session), was refused, and the app refreshed its session on every retry until a refresh cut short by a page
+  // load ended it: the Library video lost Josiane's session on its third and fourth shots.
+  const { localArgs } = require("../../scripts/video/browser");
+
+  it("sends every port of the tenant's host to this machine", () => {
+    const args = localArgs("http://smartls.praxisls.com", 8080, {});
+    expect(args).toContain("--host-resolver-rules=MAP smartls.praxisls.com 127.0.0.1:8080");
+    expect(args.join(" ")).not.toMatch(/MAP smartls\.praxisls\.com:\d/);
+    expect(args.some((a) => a.startsWith("--proxy"))).toBe(false);
+  });
+
+  it("keeps the tenant's host off a machine's outbound proxy", () => {
+    const args = localArgs("http://smartls.praxisls.com", 8080, { HTTPS_PROXY: "http://127.0.0.1:3128" });
+    expect(args).toContain("--proxy-server=http://127.0.0.1:3128");
+    expect(args).toContain("--proxy-bypass-list=smartls.praxisls.com");
+  });
+
+  it("is the one rule for the videos and the Help Center's pictures", () => {
+    for (const file of ["../../scripts/video/film.js", "../../scripts/guide/shoot.js"]) {
+      const src = fs.readFileSync(path.join(__dirname, file), "utf8");
+      expect(src).toMatch(/localArgs\(/);
+      expect(src).not.toMatch(/host-resolver-rules/);
+    }
+  });
+});

@@ -534,14 +534,8 @@ async function main() {
   }
   await ground.ready([...new Set(work.map((w) => w.spec.as).filter(Boolean))].map((u) => cast.emailOf(u)));
 
-  const { launch } = require("../video/browser");
-  const host = new URL(ground.ORIGIN);
-  const browser = await launch({
-    args: [
-      `--host-resolver-rules=MAP ${host.hostname}:${host.port || 80} 127.0.0.1:${config.PORT}`,
-      `--unsafely-treat-insecure-origin-as-secure=${host.origin}`,
-    ],
-  });
+  const { launch, localArgs } = require("../video/browser");
+  const browser = await launch({ args: localArgs(ground.ORIGIN, config.PORT) });
   const ctx = { origin: ground.ORIGIN, password: ground.PASSWORD, emailOf: cast.emailOf, ground };
   let failed = 0;
   try {
