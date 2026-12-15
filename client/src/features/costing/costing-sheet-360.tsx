@@ -412,8 +412,8 @@ export function CostingSheet360({
         fx.fixed
           ? `${tr("Fixed parity")} (${fx.authority ?? ""})`
           : fx.as_of_date
-            ? `${tr("Currencies & FX")} · ${dateFmt(fx.as_of_date)}`
-            : tr("Currencies & FX"),
+            ? `${tr("Currencies")} · ${dateFmt(fx.as_of_date)}`
+            : tr("Currencies"),
       );
     } else {
       setRateText("");

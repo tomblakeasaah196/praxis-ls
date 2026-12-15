@@ -156,7 +156,7 @@ const JUMP: { to: string; label: string; Icon: (p: IP) => React.JSX.Element }[] 
 const TYPE_ORDER = [
   "client", "contact", "supplier", "supplier_contact", "lead", "quote_request", "quotation",
   "file", "transit_order", "delivery_note", "costing", "cash_request", "invoice", "proforma",
-  "credit_note", "receipt", "purchase_order", "supplier_invoice", "employee", "treasury_account",
+  "credit_note", "receipt", "purchase_order", "supplier_invoice", "employee", "treasury_account", "currency",
   "dictionary_item", "service_type", "corporate_entity", "document", "vehicle",
 ];
 const typeRank = (t: string) => {
