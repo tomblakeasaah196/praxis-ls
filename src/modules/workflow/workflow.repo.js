@@ -327,6 +327,7 @@ module.exports = {
       // shown to holders of that grant: "<module>:<action>".
       const grants = Array.isArray(viewer.grants) ? viewer.grants : [];
       params.push(grants);
+      const gk = params.length;
       // ...and one given to the viewer by name is theirs whatever their grants,
       // exactly as Awaiting Me has it: the two lists are the same work.
       const mine = me ? `at.assigned_user_id = $${me}::uuid OR ` : "";
@@ -339,7 +340,7 @@ module.exports = {
       wh.push(
         `(${mine}${byRole}at.module_key IS NULL
           OR (at.decide_action IS NULL AND at.module_key = ANY($${mk}::citext[]))
-          OR (at.decide_action IS NOT NULL AND (at.module_key::text || ':' || at.decide_action) = ANY($${params.length}::text[])))`,
+          OR (at.decide_action IS NOT NULL AND (at.module_key::text || ':' || at.decide_action) = ANY($${gk}::text[])))`,
       );
     }
     const where = wh.length ? `WHERE ${wh.join(" AND ")}` : "";
