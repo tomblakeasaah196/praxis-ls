@@ -6,7 +6,7 @@
 import { tenant } from "@/lib/api-client";
 
 export type FlagAction = "document" | "record";
-export type FlagArea = "documents" | "parties" | "finance" | "signatures";
+export type FlagArea = "documents" | "parties" | "staff" | "finance" | "signatures";
 
 export type BoardFlag = {
   flag_id: string;
@@ -76,7 +76,10 @@ export type BoardDocumentType = {
 export type Board = {
   cards: BoardCard[];
   total: number;
-  counts: Record<"all" | FlagArea, number>;
+  /** No `staff` count for a reader who cannot open Employees: their flags are hidden. */
+  counts: Partial<Record<"all" | FlagArea, number>>;
+  /** False when the reader cannot open Employees, so the Staff tab is not drawn. */
+  can_see_staff?: boolean;
   /** The party document types, for re-typing a received file and for what Approve must ask. */
   document_types: BoardDocumentType[];
 };
@@ -116,6 +119,12 @@ export const boardPath = (q: { area?: string; severity?: string; q?: string; off
   p.set("limit", String(q.limit ?? 20));
   p.set("offset", String(q.offset ?? 0));
   return `/compliance/board?${p.toString()}`;
+};
+
+/** What Run Checks went through: the batch rules, then everyone. */
+export type RunResult = {
+  flags: unknown[];
+  rechecked: { parties: number; party_failures: number; employees: number } | null;
 };
 
 export const getBoard = (q: Parameters<typeof boardPath>[0]) => tenant<Board>(boardPath(q));

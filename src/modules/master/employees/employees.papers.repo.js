@@ -229,7 +229,49 @@ async function stateCounts(client) {
   return Object.fromEntries(rows.map((r) => [r.state, r.n]));
 }
 
+/* ── Staff flags on Compliance Flags (entity_ref employee:<id>) ─────────── */
+
+const STAFF_RULES = "rule_key LIKE 'staff.%'";
+
+/** Live waivers on staff flags: one person's, or everybody's (entityRef null). */
+async function staffWaivers(client, entityRef = null) {
+  const { rows } = await client.query(
+    `SELECT entity_ref, rule_key, document_type_id FROM compliance_waiver
+      WHERE revoked_at IS NULL AND ${STAFF_RULES} AND ($1::text IS NULL OR entity_ref = $1)`,
+    [entityRef],
+  );
+  return rows;
+}
+
+/** Open staff flags: one person's, or everybody's (entityRef null). */
+async function openStaffFlags(client, entityRef = null) {
+  const { rows } = await client.query(
+    `SELECT flag_id, entity_ref, rule_key, document_type_id, severity, message FROM compliance_flag
+      WHERE resolved_at IS NULL AND ${STAFF_RULES} AND ($1::text IS NULL OR entity_ref = $1)`,
+    [entityRef],
+  );
+  return rows;
+}
+
+async function insertStaffFlag(client, entityRef, f) {
+  await client.query(
+    "INSERT INTO compliance_flag (rule_key, entity_ref, severity, message, document_type_id) VALUES ($1, $2, $3, $4, $5)",
+    [f.rule_key, entityRef, f.severity, f.message, f.document_type_id || null],
+  );
+}
+
+/** The days-left sentence moves every morning; the flag keeps its created_at. */
+async function updateStaffFlag(client, flagId, f) {
+  await client.query("UPDATE compliance_flag SET severity = $2, message = $3 WHERE flag_id = $1", [flagId, f.severity, f.message]);
+}
+
+async function resolveFlags(client, flagIds) {
+  if (!flagIds.length) return;
+  await client.query("UPDATE compliance_flag SET resolved_at = now() WHERE flag_id = ANY($1::uuid[])", [flagIds]);
+}
+
 module.exports = {
+  staffWaivers, openStaffFlags, insertStaffFlag, updateStaffFlag, resolveFlags,
   employeeTypes, setTypeRequirement, person, people, documents, allDocuments,
   requests, allOpenRequests, request, requestForDocument, insertRequest, setRequest, bumpReminder,
   setPapersState, insertLink, linkByHash, latestLink, document, setDocument, setVaultReview, stateCounts,

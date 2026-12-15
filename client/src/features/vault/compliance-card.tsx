@@ -67,6 +67,7 @@ const KIND_LABEL: Record<string, string> = {
   journal_line: "Journal Entry",
   cash_request_line: "Cash Request",
   signature_print_job: "Signature",
+  employee: "Employee",
 };
 
 /** A party's 360 opens from its list with `?focus=`; the tab rides along. */

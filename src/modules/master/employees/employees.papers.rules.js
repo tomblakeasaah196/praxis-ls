@@ -136,6 +136,82 @@ function rollUp(statuses = []) {
   return "COMPLETE";
 }
 
+/* ── Compliance flags: one per paper that needs somebody ──────────────────── */
+
+/**
+ * Which compliance_flag rule each status raises on Compliance Flags (Staff
+ * tab). One flag per paper, so one paper can be waived and the next kept.
+ * Severities are the board's own: an expired paper is RED, a paper waiting for
+ * HR's look is INFO, everything else WARN.
+ */
+const FLAG_RULES = {
+  MISSING: { rule_key: "staff.doc_missing", severity: "WARN" },
+  REQUESTED: { rule_key: "staff.doc_requested", severity: "WARN" },
+  REJECTED: { rule_key: "staff.doc_rejected", severity: "WARN" },
+  TO_CHECK: { rule_key: "staff.doc_to_check", severity: "INFO" },
+  EXPIRING: { rule_key: "staff.doc_expiring", severity: "WARN" },
+  EXPIRED: { rule_key: "staff.doc_expired", severity: "RED" },
+};
+const STATUS_OF_RULE = new Map(Object.entries(FLAG_RULES).map(([status, r]) => [r.rule_key, status]));
+
+const flagKey = (ruleKey, typeId) => `${ruleKey}::${typeId || ""}`;
+
+/** The (rule, type) pairs somebody waived on this person. */
+function waiverKeys(waivers = []) {
+  return new Set((waivers || []).filter((w) => w && w.rule_key).map((w) => flagKey(w.rule_key, w.document_type_id)));
+}
+
+/** A status whose flag is waived reads WAIVED and counts as done. */
+function waive(status, typeId, waived) {
+  const rule = FLAG_RULES[status];
+  return rule && waived.has(flagKey(rule.rule_key, typeId)) ? "WAIVED" : status;
+}
+
+/**
+ * The engine's sentence for a flag. The board reads the document's name from
+ * the flag's document_type_id; the sentence is what the Waived list and the
+ * audit show, and its shape is what labels.documentNameFrom parses.
+ */
+function flagMessage(status, name, expiresOn, today) {
+  switch (status) {
+    case "MISSING": return `Missing ${name}`;
+    case "REQUESTED": return `${name} requested`;
+    case "REJECTED": return `${name} sent back`;
+    case "TO_CHECK": return `${name} awaiting check`;
+    case "EXPIRED": return `${name} expired`;
+    case "EXPIRING": {
+      const left = daysUntil(expiresOn, today);
+      return `${name} expires in ${left === null ? EXPIRING_DAYS : left}d`;
+    }
+    default: return name;
+  }
+}
+
+/**
+ * The flags one evaluation raises: { rule_key, document_type_id, severity,
+ * message }. A must-have paper's own status, plus anything the employee sent
+ * outside the list that is waiting for HR. A person who has left raises none,
+ * so their open flags close.
+ */
+function flagsFor(result, { today } = {}) {
+  const day = dayIso(today) || new Date().toISOString().slice(0, 10);
+  const out = [];
+  const seen = new Set();
+  for (const it of (result && result.items) || []) {
+    const rule = FLAG_RULES[it.status];
+    if (!rule) continue;
+    seen.add(flagKey(rule.rule_key, it.document_type_id));
+    out.push({ ...rule, document_type_id: it.document_type_id, message: flagMessage(it.status, it.name, it.expires_on, day) });
+  }
+  for (const d of (result && result.to_check) || []) {
+    const key = flagKey(FLAG_RULES.TO_CHECK.rule_key, d.document_type_id);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push({ ...FLAG_RULES.TO_CHECK, document_type_id: d.document_type_id || null, message: flagMessage("TO_CHECK", d.name, null, day) });
+  }
+  return out;
+}
+
 /**
  * Evaluate one person.
  *
@@ -144,16 +220,20 @@ function rollUp(statuses = []) {
  * @param {object[]} p.types    EMPLOYEE document types (is_required, employee_scope, ...)
  * @param {object[]} p.documents the person's employee_document rows
  * @param {object[]} p.requests the person's employee_document_request rows
+ * @param {object[]} [p.waivers] live compliance_waiver rows on this person
+ *                              (rule_key, document_type_id): a paper whose flag
+ *                              somebody waived, with a reason, reads WAIVED
  * @param {string} [p.today]    YYYY-MM-DD, for tests
  * @returns {{ state: string|null, items: object[], to_check: object[], counts: object }}
  */
-function evaluate({ employee = {}, types = [], documents = [], requests = [], today } = {}) {
+function evaluate({ employee = {}, types = [], documents = [], requests = [], waivers = [], today } = {}) {
   const day = dayIso(today) || new Date().toISOString().slice(0, 10);
   // A person who has left is not chased for papers.
   if (upper(employee.status) === "TERMINATED") return { state: null, items: [], to_check: [], counts: {} };
 
   const held = heldDocs(documents);
   const open = openRequestsByType(requests);
+  const waived = waiverKeys(waivers);
   const items = requiredFor(types, employee).map((t) => {
     const doc = newest(held.filter((d) => d.document_type_id === t.document_type_id));
     const request = open.get(t.document_type_id) || null;
@@ -163,7 +243,7 @@ function evaluate({ employee = {}, types = [], documents = [], requests = [], to
       name: t.name,
       scope: upper(t.employee_scope) || "ALL",
       requires_expiry: t.requires_expiry === true,
-      status: paperStatus({ doc, request, today: day }),
+      status: waive(paperStatus({ doc, request, today: day }), t.document_type_id, waived),
       document_id: doc ? doc.document_id : null,
       expires_on: doc ? dayIso(doc.expires_on) : null,
       request_id: request ? request.request_id : null,
@@ -175,7 +255,7 @@ function evaluate({ employee = {}, types = [], documents = [], requests = [], to
   // Anything the employee sent and HR has not checked, must-have or not: a
   // paper HR asked for outside the list still needs somebody to look at it.
   const typeName = new Map((types || []).map((t) => [t.document_type_id, t.name]));
-  const toCheck = held.filter(awaitingCheck).map((d) => ({
+  const toCheck = held.filter(awaitingCheck).filter((d) => !waived.has(flagKey(FLAG_RULES.TO_CHECK.rule_key, d.document_type_id))).map((d) => ({
     document_id: d.document_id,
     document_type_id: d.document_type_id,
     name: typeName.get(d.document_type_id) || d.title || "Document",
@@ -209,4 +289,5 @@ module.exports = {
   EXPIRING_DAYS, SCOPES, OPEN_REQUEST,
   daysUntil, isForeign, scopeApplies, requiredFor, heldDocs, awaitingCheck,
   openRequestsByType, paperStatus, rollUp, evaluate, normaliseSettings,
+  FLAG_RULES, STATUS_OF_RULE, flagKey, flagsFor, flagMessage,
 };

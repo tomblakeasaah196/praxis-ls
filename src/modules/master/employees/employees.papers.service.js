@@ -58,15 +58,41 @@ const notFound = () => new AppError("NOT_FOUND", "Employee not found", 404);
 async function evaluateLoaded(client, person, types) {
   const documents = await repo.documents(client, person.employee_id);
   const requests = await repo.requests(client, person.employee_id, { openOnly: true });
-  return rules.evaluate({ employee: person, types, documents, requests });
+  const waivers = await repo.staffWaivers(client, ref(person.employee_id));
+  return rules.evaluate({ employee: person, types, documents, requests, waivers });
 }
 
-/** Evaluate one person and store their state. Returns the evaluation. */
+/**
+ * Make one person's open staff flags match the evaluation: close what no
+ * longer applies, raise what is new, and refresh the sentence of what stays
+ * (its created_at, "open since", is kept). Keyed by rule and document type,
+ * so "expires in 12d" becoming "expires in 11d" is the same flag.
+ */
+async function reconcileFlags(client, entityRef, desired, open) {
+  const want = new Map(desired.map((f) => [rules.flagKey(f.rule_key, f.document_type_id), f]));
+  const have = new Map();
+  const stale = [];
+  for (const o of open) {
+    const key = rules.flagKey(o.rule_key, o.document_type_id);
+    if (!want.has(key) || have.has(key)) stale.push(o.flag_id);
+    else have.set(key, o);
+  }
+  await repo.resolveFlags(client, stale);
+  for (const [key, f] of want) {
+    const o = have.get(key);
+    if (!o) await repo.insertStaffFlag(client, entityRef, f);
+    else if (o.message !== f.message || o.severity !== f.severity) await repo.updateStaffFlag(client, o.flag_id, f);
+  }
+}
+
+/** Evaluate one person, store their state and their flags. Returns the evaluation. */
 async function sync(client, employeeId) {
   const person = await repo.person(client, employeeId);
   if (!person) throw notFound();
   const result = await evaluateLoaded(client, person, await repo.employeeTypes(client));
   await repo.setPapersState(client, employeeId, result.state);
+  const entityRef = ref(employeeId);
+  await reconcileFlags(client, entityRef, rules.flagsFor(result), await repo.openStaffFlags(client, entityRef));
   return result;
 }
 
@@ -80,16 +106,25 @@ async function syncAll(client) {
   const persons = await repo.people(client);
   const docsBy = groupBy(await repo.allDocuments(client), "employee_id");
   const reqsBy = groupBy(await repo.allOpenRequests(client), "employee_id");
+  const waiversBy = groupBy(await repo.staffWaivers(client), "entity_ref");
+  const flagsBy = groupBy(await repo.openStaffFlags(client), "entity_ref");
   let changed = 0;
   for (const p of persons) {
+    const entityRef = ref(p.employee_id);
     const result = rules.evaluate({
       employee: p, types, documents: docsBy.get(p.employee_id) || [], requests: reqsBy.get(p.employee_id) || [],
+      waivers: waiversBy.get(entityRef) || [],
     });
     if (result.state !== p.papers_state) {
       await repo.setPapersState(client, p.employee_id, result.state);
       changed += 1;
     }
+    await reconcileFlags(client, entityRef, rules.flagsFor(result), flagsBy.get(entityRef) || []);
+    flagsBy.delete(entityRef);
   }
+  // Whoever is left has left the company (or the record is gone): their
+  // papers are nobody's business any more, so their flags close.
+  await repo.resolveFlags(client, [...flagsBy.values()].flat().map((f) => f.flag_id));
   return { people: persons.length, changed };
 }
 

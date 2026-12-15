@@ -1949,7 +1949,8 @@ export const removeEmployeeDocument = (id: string, documentId: string) =>
 /* Employee papers (15280): the must-have list, requests and checks */
 export type PapersState = "COMPLETE" | "MISSING" | "TO_CHECK" | "EXPIRING";
 export type PaperScope = "ALL" | "DRIVERS" | "FOREIGN";
-export type PaperStatus = "OK" | "EXPIRING" | "TO_CHECK" | "EXPIRED" | "REQUESTED" | "REJECTED" | "MISSING";
+/** WAIVED: somebody waived its flag on Compliance Flags, with a reason; it counts as done. */
+export type PaperStatus = "OK" | "EXPIRING" | "TO_CHECK" | "EXPIRED" | "REQUESTED" | "REJECTED" | "MISSING" | "WAIVED";
 export type PapersSettingRow = {
   document_type_id: string;
   code: string;

@@ -105,6 +105,15 @@ const scan = (client, ruleKey) => {
 };
 
 const insertFlag = (client, data) => insertOne(client, "compliance_flag", data);
+/** Every client or supplier still on the books, for the full recheck. */
+async function partyIds(client, kind) {
+  const sql = kind === "client"
+    ? "SELECT client_id::text AS id FROM client_master WHERE registration_status IS DISTINCT FROM 'ARCHIVED' ORDER BY client_id"
+    : "SELECT supplier_id::text AS id FROM supplier_master WHERE registration_status IS DISTINCT FROM 'ARCHIVED' ORDER BY supplier_id";
+  const { rows } = await client.query(sql);
+  return rows.map((r) => r.id);
+}
+
 async function clearOpenByRule(client, ruleKey) {
   await client.query("DELETE FROM compliance_flag WHERE rule_key = $1 AND resolved_at IS NULL", [ruleKey]);
 }
@@ -152,17 +161,21 @@ const RANK_SQL =
   "CASE severity WHEN 'HARD_BLOCK' THEN 6 WHEN 'RED' THEN 5 WHEN 'SOFT_BLOCK_RECOMMENDATION' THEN 4 " +
   "WHEN 'ESCALATED' THEN 3 WHEN 'WARN' THEN 2 ELSE 1 END";
 
-function boardWhere(params, { severity = null, ruleKeys = null, q = null } = {}) {
+function boardWhere(params, { severity = null, ruleKeys = null, hideRuleKeys = null, q = null } = {}) {
   const wh = ["f.resolved_at IS NULL"];
   if (severity) { params.push(severity); wh.push("f.severity = $" + params.length); }
   if (ruleKeys) { params.push(ruleKeys); wh.push("f.rule_key = ANY($" + params.length + "::text[])"); }
+  // Staff flags name an employee and their papers: hidden from a reader who
+  // cannot open Employees, server-side, so the counts agree with the cards.
+  if (hideRuleKeys && hideRuleKeys.length) { params.push(hideRuleKeys); wh.push("NOT (f.rule_key = ANY($" + params.length + "::text[]))"); }
   if (q) {
     params.push("%" + String(q).replace(/[\\%_]/g, (m) => "\\" + m) + "%");
     const n = "$" + params.length;
     wh.push(
       `(f.message ILIKE ${n}
         OR f.entity_ref IN (SELECT 'client:' || client_id FROM client_master WHERE name ILIKE ${n} OR legal_name ILIKE ${n})
-        OR f.entity_ref IN (SELECT 'supplier:' || supplier_id FROM supplier_master WHERE name ILIKE ${n} OR legal_name ILIKE ${n}))`,
+        OR f.entity_ref IN (SELECT 'supplier:' || supplier_id FROM supplier_master WHERE name ILIKE ${n} OR legal_name ILIKE ${n})
+        OR f.entity_ref IN (SELECT 'employee:' || employee_id FROM employee WHERE full_name ILIKE ${n} OR staff_no ILIKE ${n}))`,
     );
   }
   return "WHERE " + wh.join(" AND ");
@@ -246,6 +259,11 @@ async function describeRefs(client, entityRefs) {
   for (const r of await q("supplier", "SELECT supplier_id::text AS id, name, legal_name, ref FROM supplier_master WHERE supplier_id = ANY($1::uuid[])")) {
     put("supplier", r.id, { name: r.name || r.legal_name || r.ref, sub: r.ref || null, party_id: r.id, url: `/master/suppliers?focus=${r.id}` });
   }
+  // An employee's papers (15280): the card opens the Documents tab, where HR
+  // asks for the paper, accepts it or sends it back.
+  for (const r of await q("employee", "SELECT employee_id::text AS id, full_name, staff_no, job_title FROM employee WHERE employee_id = ANY($1::uuid[])")) {
+    put("employee", r.id, { name: r.full_name || r.staff_no || "Employee", sub: [r.staff_no, r.job_title].filter(Boolean).join(", ") || null, url: `/hr/employees?focus=${r.id}&tab=Documents` });
+  }
   for (const r of await q("cost_entry",
     `SELECT ce.cost_entry_id::text AS id, d.dossier_id::text AS dossier_id, d.ref, c.name AS client_name
        FROM cost_entry ce LEFT JOIN dossier_visible d ON d.dossier_id = ce.dossier_id
@@ -318,14 +336,14 @@ async function resolveCovered(client, { entityRef, ruleKey, documentTypeId = nul
   return rows.length;
 }
 
-async function listWaivers(client, { limit = 50, offset = 0 } = {}) {
+async function listWaivers(client, { limit = 50, offset = 0, hideStaff = false } = {}) {
   const { rows } = await client.query(
     `SELECT w.waiver_id, w.entity_ref, w.rule_key, w.document_type_id, w.reason, w.waived_at,
             t.name AS document_name, u.full_name AS waived_by_name, ${TOTAL_COL}
        FROM compliance_waiver w
        LEFT JOIN party_document_type t ON t.document_type_id = w.document_type_id
        LEFT JOIN app_user u ON u.user_id = w.waived_by
-      WHERE w.revoked_at IS NULL
+      WHERE w.revoked_at IS NULL${hideStaff ? " AND w.rule_key NOT LIKE 'staff.%'" : ""}
       ORDER BY w.waived_at DESC
       LIMIT $1 OFFSET $2`,
     [limit, offset],
@@ -351,6 +369,7 @@ async function liveWaiversByRule(client, ruleKey) {
 }
 
 module.exports = {
+  partyIds,
   scan, insertFlag, clearOpenByRule, listFlags, listFlagsPaged, resolveFlag,
   boardGroups, boardFlags, openCountsByRule, documentTypes, describeRefs,
   flagById, insertWaiver, resolveCovered, listWaivers, revokeWaiver, liveWaiversByRule,
