@@ -1,35 +1,35 @@
 {
   "mdp-client-actions": {
     "spec": "62f2c08b17a8a1aa",
-    "source": "bd2a7c7201198798",
+    "source": "9dcaa66715be5de9",
     "devices": [
       "desktop"
     ]
   },
   "mdp-client-documents": {
     "spec": "fafb4524558a1de4",
-    "source": "bd2a7c7201198798",
+    "source": "9dcaa66715be5de9",
     "devices": [
       "desktop"
     ]
   },
   "mdp-client-new": {
     "spec": "917ed944c024a2c7",
-    "source": "bd2a7c7201198798",
+    "source": "9dcaa66715be5de9",
     "devices": [
       "desktop"
     ]
   },
   "mdp-client-page": {
     "spec": "b5835c42c81a30f2",
-    "source": "bd2a7c7201198798",
+    "source": "9dcaa66715be5de9",
     "devices": [
       "desktop"
     ]
   },
   "mdp-clients": {
     "spec": "361f46bb9f308fff",
-    "source": "bd2a7c7201198798",
+    "source": "9dcaa66715be5de9",
     "devices": [
       "desktop"
     ]
@@ -50,21 +50,21 @@
   },
   "mdp-import": {
     "spec": "d561850f29949f1d",
-    "source": "10a069fbdc41ff02",
+    "source": "4594b83e57096f98",
     "devices": [
       "desktop"
     ]
   },
   "mdp-pending-change": {
     "spec": "a06fd633670afe52",
-    "source": "bd2a7c7201198798",
+    "source": "9dcaa66715be5de9",
     "devices": [
       "desktop"
     ]
   },
   "mdp-suppliers": {
     "spec": "b693957b915a8feb",
-    "source": "bfa8c4b53184bf40",
+    "source": "25a2dd4eca8a18b9",
     "devices": [
       "desktop"
     ]
