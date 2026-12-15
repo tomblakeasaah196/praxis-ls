@@ -1,0 +1,119 @@
+"use strict";
+/**
+ * Control audit 15/12/2026, decisions D1 and D2 (owner), on the service paths
+ * themselves rather than the guard alone: a guard nobody calls protects nothing.
+ *
+ *   D1  only a CEO changes a CEO's email, username or employee link, resets a
+ *       CEO's 2FA, changes a CEO's status or invites a CEO (audit S-01, S-02:
+ *       a Super Admin changed the CEO's email, then could send an invitation
+ *       to the new address); and the OLD address is told of any email change.
+ *   D2  Suspend and Lock end every session at once (audit S-03).
+ */
+const mockRepo = {
+  getUserSafe: jest.fn(),
+  roleCodes: jest.fn(),
+  roleIds: jest.fn(async () => []),
+  countActiveCeos: jest.fn(async () => 2),
+  setStatus: jest.fn(async (_c, id, status) => ({ user_id: id, status })),
+  killAllSessionsForUser: jest.fn(async () => ["s-1", "s-2"]),
+  updateUserFields: jest.fn(async () => undefined),
+  getTotpSecret: jest.fn(),
+  setTotpEnabled: jest.fn(),
+  deleteRecoveryCodes: jest.fn(),
+  invalidateUserResets: jest.fn(),
+  createResetToken: jest.fn(),
+};
+jest.mock("../../src/modules/security/app_user/app_user.repo", () => mockRepo);
+jest.mock("../../src/modules/security/app_user/known-device.repo", () => ({ revokeMfaTrust: jest.fn() }));
+jest.mock("../../src/shared/cache/identity-cache", () => ({
+  invalidateUser: jest.fn(async () => undefined),
+  invalidateGrants: jest.fn(async () => undefined),
+}));
+const mockRemoved = [];
+jest.mock("../../src/shared/cache/session-store", () => ({
+  removeSession: jest.fn(async (sid, uid) => { mockRemoved.push([sid, uid]); }),
+  indexSession: jest.fn(),
+}));
+jest.mock("../../src/shared/events/emit", () => ({
+  emitEvent: jest.fn(async () => undefined),
+  audit: jest.fn(async () => undefined),
+}));
+jest.mock("../../src/shared/db/sandbox-user-mirror", () => ({ mirrorUserBestEffort: jest.fn(async () => undefined) }));
+const mockMail = [];
+jest.mock("../../src/services/email.service", () => ({ send: jest.fn(async (_c, m) => { mockMail.push(m); }) }));
+
+const svc = require("../../src/modules/security/app_user/app_user.service");
+
+const ADMIN = { user_id: "u-admin", is_ceo: false, full_name: "Josiane Ekambi" };
+const CEO = { user_id: "u-boss", is_ceo: true };
+const people = {
+  "u-ceo": { user_id: "u-ceo", email: "patrick@co.test", full_name: "Patrick Etoundi", status: "ACTIVE", username: null, employee_id: null },
+  "u-marie": { user_id: "u-marie", email: "marie@co.test", full_name: "Marie Ngo", status: "ACTIVE", username: null, employee_id: null },
+};
+const client = { query: jest.fn(async () => ({ rows: [] })) };
+
+beforeEach(() => {
+  jest.clearAllMocks();
+  mockMail.length = 0;
+  mockRemoved.length = 0;
+  mockRepo.getUserSafe.mockImplementation(async (_c, id) => people[id] || null);
+  mockRepo.roleCodes.mockImplementation(async (_c, id) => (id === "u-ceo" ? ["CEO"] : ["FINANCE"]));
+  mockRepo.getTotpSecret.mockImplementation(async (_c, id) => ({ ...people[id], is_2fa_enabled: true }));
+});
+
+describe("D1: a CEO's account", () => {
+  test("a Super Admin cannot change a CEO's email, and nothing is written", async () => {
+    await expect(svc.updateUser(client, { id: "u-ceo", patch: { email: "evil@x.test" }, actor: ADMIN })).rejects.toMatchObject({
+      code: "PRIVILEGED_TARGET",
+    });
+    expect(mockRepo.updateUserFields).not.toHaveBeenCalled();
+    expect(client.query).toHaveBeenCalledWith("ROLLBACK");
+  });
+
+  test("the same form posting the CEO's unchanged email and a new name still saves", async () => {
+    await svc.updateUser(client, { id: "u-ceo", patch: { email: "PATRICK@co.test", full_name: "Patrick E." }, actor: ADMIN }).catch((e) => {
+      // getUser after commit is not mocked; only the guard matters here.
+      if (e.code === "PRIVILEGED_TARGET") throw e;
+    });
+    expect(mockRepo.updateUserFields).toHaveBeenCalled();
+  });
+
+  test("status, 2FA reset and invitation are refused on a CEO", async () => {
+    await expect(svc.setStatus(client, { id: "u-ceo", status: "SUSPENDED", actor: ADMIN })).rejects.toMatchObject({ code: "PRIVILEGED_TARGET" });
+    await expect(svc.resetMfaForUser(client, { id: "u-ceo", actor: ADMIN })).rejects.toMatchObject({ code: "PRIVILEGED_TARGET" });
+    await expect(svc.issueInvite(client, { userId: "u-ceo", actor: ADMIN })).rejects.toMatchObject({ code: "PRIVILEGED_TARGET" });
+    expect(mockRepo.setStatus).not.toHaveBeenCalled();
+    expect(mockRepo.setTotpEnabled).not.toHaveBeenCalled();
+    expect(mockRepo.createResetToken).not.toHaveBeenCalled();
+  });
+
+  test("a CEO may suspend another CEO", async () => {
+    await expect(svc.setStatus(client, { id: "u-ceo", status: "SUSPENDED", actor: CEO })).resolves.toMatchObject({ status: "SUSPENDED" });
+  });
+
+  test("the old address is told when an email changes", async () => {
+    await svc.tellOldAddress(client, { user: people["u-marie"], newEmail: "marie.ngo@co.test", actor: ADMIN });
+    expect(mockMail).toHaveLength(1);
+    expect(mockMail[0].to).toBe("marie@co.test");
+    expect(mockMail[0].text).toContain("marie.ngo@co.test");
+    expect(mockMail[0].text).toContain("Josiane Ekambi");
+  });
+
+  test("a mail failure does not undo the change", async () => {
+    require("../../src/services/email.service").send.mockRejectedValueOnce(new Error("smtp down"));
+    await expect(svc.tellOldAddress(client, { user: people["u-marie"], newEmail: "m@co.test", actor: ADMIN })).resolves.toBeUndefined();
+  });
+});
+
+describe("D2: Suspend and Lock end every session", () => {
+  test.each(["SUSPENDED", "LOCKED"])("%s kills the sessions and drops them from the store", async (status) => {
+    await svc.setStatus(client, { id: "u-marie", status, actor: ADMIN });
+    expect(mockRepo.killAllSessionsForUser).toHaveBeenCalledWith(client, "u-marie", "u-admin");
+    expect(mockRemoved).toEqual([["s-1", "u-marie"], ["s-2", "u-marie"]]);
+  });
+
+  test("reactivating does not touch sessions", async () => {
+    await svc.setStatus(client, { id: "u-marie", status: "ACTIVE", actor: ADMIN });
+    expect(mockRepo.killAllSessionsForUser).not.toHaveBeenCalled();
+  });
+});

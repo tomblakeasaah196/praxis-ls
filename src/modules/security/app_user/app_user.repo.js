@@ -360,6 +360,16 @@ async function roleNames(client, id) {
  * cannot grant 8f3a…". `roleNames` above looks the other way round — role names
  * FOR a user — and passing it an array of role ids silently matches nothing.
  */
+/** Code, name and owner of each role id: what a role change is checked against
+ *  (CEO is reserved to a CEO; a personal role is one person's own access). */
+async function rolesByIds(client, ids) {
+  if (!Array.isArray(ids) || ids.length === 0) return [];
+  const { rows } = await client.query(
+    "SELECT role_id, code, name, personal_user_id FROM role WHERE role_id = ANY($1::uuid[]) ORDER BY is_system DESC, name",
+    [ids],
+  );
+  return rows;
+}
 async function roleNamesByIds(client, ids) {
   if (!Array.isArray(ids) || ids.length === 0) return [];
   const { rows } = await client.query(
@@ -506,7 +516,7 @@ async function killOtherSessionsForUser(client, userId, keepSessionId, killedBy)
 module.exports = {
   ...crud,
   insertUser, getUserSafe, getUserWithHash, listUsersSafe, updateUserFields, setPasswordHash, setAvatar, employeeExists, listEmployeesLite, setStatus, setRoles, roleCodes, roleIds, countActiveCeos,
-  getSignature, upsertSignature, ceoRoleId, roleNames, roleNamesByIds,
+  getSignature, upsertSignature, ceoRoleId, roleNames, roleNamesByIds, rolesByIds,
   createResetToken, findResetByHash, markResetUsed, invalidateUserResets, killAllSessionsForUser, killOtherSessionsForUser,
   getQuickPin, quickPinStatus, hasQuickPin, upsertQuickPin, recordQuickPinFailure, recordQuickPinSuccess, deleteQuickPin,
   findByEmail,

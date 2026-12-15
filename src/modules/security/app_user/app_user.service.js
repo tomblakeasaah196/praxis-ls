@@ -700,6 +700,7 @@ async function setMfaFrequency(client, userId, frequency) {
 async function resetMfaForUser(client, { id, actor }) {
   const user = await repo.getTotpSecret(client, id);
   if (!user) throw new AppError("NOT_FOUND", "User not found", 404);
+  await assertMayTouchCeo(client, { id, actor, what: "reset the two-step sign-in of" });
   if (!user.is_2fa_enabled) return { is_2fa_enabled: false, reset: false };
 
   await repo.setTotpEnabled(client, id, false);
@@ -757,6 +758,14 @@ async function refresh(client, { refreshToken, idleSeconds }) {
   const session = await repo.getActiveSession(client, payload.sid);
   if (!session || session.killed_at || session.user_id !== payload.sub) {
     throw new AppError("SESSION_REVOKED", "Session no longer active", 401);
+  }
+  // D2: an account that is not Active cannot keep a session alive, whatever
+  // the session row says (one opened before the suspension, say).
+  const holder = await repo.getUserSafe(client, payload.sub);
+  if (!holder || holder.status !== "ACTIVE") {
+    await repo.killSession(client, payload.sid, payload.sub);
+    await sessionStore.removeSession(payload.sid, payload.sub);
+    throw new AppError("SESSION_REVOKED", "This account is not active", 401);
   }
 
   // Rotation reuse-detection: the presented refresh token must be the session's
@@ -1048,6 +1057,7 @@ function inviteEmailHtml({ name, link, orgName, hours }) {
 async function issueInvite(client, { userId, origin, actor = {} }) {
   const user = await repo.getUserSafe(client, userId);
   if (!user) throw new AppError("NOT_FOUND", "User not found", 404);
+  if (actor && actor.user_id) await assertMayTouchCeo(client, { id: userId, actor, what: "send an invitation to" });
   if (user.status !== "ACTIVE") {
     throw new AppError("USER_NOT_ACTIVE", "This account is suspended or locked — reactivate it before sending an invitation", 422);
   }
@@ -1478,17 +1488,44 @@ async function assertMayChangeRoles(client, { id, roleIds, actor }) {
     return;
   }
 
-  const actorRoleIds = (await repo.roleIds(client, actor.user_id)).map(String);
-  const held = new Set(actorRoleIds);
-  const granting = roleIds.map(String).filter((r) => !held.has(r));
-  if (granting.length === 0) return;
+  // D3 (owner, 15/12/2026): an administrator gives ANY role to someone else,
+  // except CEO, which only a CEO gives. Only the roles being ADDED are checked:
+  // before this the rule counted every role posted, so keeping Sales on a
+  // person while adding Finance was refused as "granting Sales" (audit U-01),
+  // and a Super Admin, who holds only Super Admin, could staff nobody (U-02).
+  // What a role can DO is changed elsewhere (permission routes, MOD-67
+  // approve), where grant-guard.js refuses more than the actor holds.
+  const currentIds = new Set((await repo.roleIds(client, id)).map(String));
+  const adding = [...new Set(roleIds.map(String))].filter((r) => !currentIds.has(r));
+  if (adding.length === 0) return;
+  const added = await repo.rolesByIds(client, adding);
+  const ceo = added.filter((r) => String(r.code).toUpperCase() === "CEO");
+  if (ceo.length) {
+    throw new AppError("PRIVILEGED_ROLE", "Only a CEO can give the CEO role.", 403);
+  }
+  // A personal role is one person's own extra access (14950). It is given
+  // through Extra Access, never as a role, and never to somebody else.
+  if (added.some((r) => r.personal_user_id)) {
+    throw new AppError("PERSONAL_ROLE", "This is one person's own access. Change it on that person.", 409);
+  }
+  if (added.length !== adding.length) {
+    throw new AppError("ROLE_NOT_FOUND", "One of these roles no longer exists. Reload and pick again.", 422);
+  }
+}
 
-  const names = await repo.roleNamesByIds(client, granting);
-  throw new AppError(
-    "ROLE_ESCALATION",
-    `You cannot grant ${names.length ? names.join(", ") : "a role"} because you do not hold ${names.length === 1 ? "it" : "them"}.`,
-    403,
-  );
+/**
+ * D1 (owner, 15/12/2026): only a CEO changes a CEO. A Super Admin could change
+ * the CEO's email (seen in the audit, S-01), then send an invitation or a
+ * password reset to the new address: a takeover around rule 3 below. The same
+ * rule now covers the email, the username, the employee link, the 2FA reset,
+ * the status and the invitation. `what` finishes the sentence.
+ */
+async function assertMayTouchCeo(client, { id, actor, what }) {
+  if (actor && actor.is_ceo) return;
+  const targetCodes = await repo.roleCodes(client, id);
+  if (targetCodes.map((c) => String(c).toUpperCase()).includes("CEO")) {
+    throw new AppError("PRIVILEGED_TARGET", `Only a CEO can ${what} a CEO.`, 403);
+  }
 }
 
 /** SEC H4, rule 3. */
@@ -1504,6 +1541,33 @@ async function assertMaySetPassword(client, { id, actor }) {
       "Only a CEO can set a CEO's password. Use the password-reset flow so the account holder chooses it.",
       403,
     );
+  }
+}
+
+/**
+ * D1 (owner, 15/12/2026): when anyone's sign-in email changes, the OLD address
+ * is told, so a change the person did not make is seen by the one person who
+ * can object. After the commit and best effort: the change is made and logged
+ * either way, and a mail server having a bad day must not undo it.
+ */
+async function tellOldAddress(client, { user, newEmail, actor = {} }) {
+  const firstName = user.full_name ? String(user.full_name).trim().split(/\s+/)[0] : "there";
+  const by = actor.display_name || actor.full_name || actor.email || "an administrator";
+  const text = `Hi ${firstName},\n\nThe email you sign in to Praxis with was changed to ${newEmail} by ${by}. From now on, sign-in links and password resets go to the new address.\n\nIf you did not expect this, tell your administrator straight away.`;
+  try {
+    await emailService.send(client, {
+      to: user.email,
+      subject: "Your sign-in email was changed",
+      html: systemMailHtml({ heading: "Your sign-in email was changed", lead: text.split("\n\n") }),
+      text,
+      purpose: "NOTIFICATIONS",
+      moduleKey: events.MODULE,
+      sendPoint: "auth.email_changed",
+    });
+  } catch (err) {
+    // The change stands and is in the Audit Log; the notice is the extra.
+    // (taxonomy: degraded-optional)
+    logger.warn({ err, user_id: user.user_id }, "[auth] could not tell the old address about an email change");
   }
 }
 
@@ -1525,6 +1589,10 @@ async function updateUser(client, { id, patch = {}, actor = {} }) {
       }
       fields.employee_id = patch.employee_id || null;
     }
+    const identityChanged = ["email", "username", "employee_id"].some(
+      (k) => fields[k] !== undefined && String(fields[k] ?? "") !== String(before[k] ?? ""),
+    );
+    if (identityChanged) await assertMayTouchCeo(client, { id, actor, what: "change the email, username or employee of" });
     if (Object.keys(fields).length) await repo.updateUserFields(client, id, fields);
     if (Array.isArray(patch.role_ids)) {
       // SEC H4: before the last-owner guard, which only ever looked at REMOVAL.
@@ -1548,6 +1616,9 @@ async function updateUser(client, { id, patch = {}, actor = {} }) {
     // Copies a user created before mirroring existed (whose first TEST write
     // would otherwise 23503) and keeps an existing sandbox row's name in step.
     await mirrorUserBestEffort(client, id);
+    if (fields.email !== undefined && before.email && fields.email !== String(before.email).toLowerCase()) {
+      await tellOldAddress(client, { user: before, newEmail: fields.email, actor });
+    }
     return getUser(client, id);
   } catch (err) { await client.query("ROLLBACK"); throw err; }
 }
@@ -1569,6 +1640,7 @@ async function setStatus(client, { id, status, actor = {} }) {
   if (!["ACTIVE", "SUSPENDED", "LOCKED"].includes(status)) throw new AppError("BAD_STATUS", "status must be ACTIVE/SUSPENDED/LOCKED", 422);
   const before = await repo.getUserSafe(client, id);
   if (!before) throw new AppError("NOT_FOUND", "User not found", 404);
+  await assertMayTouchCeo(client, { id, actor, what: "suspend, lock or reactivate" });
   if (status !== "ACTIVE" && before.status === "ACTIVE") {
     const codes = await repo.roleCodes(client, id);
     if (codes.includes("CEO") && (await repo.countActiveCeos(client)) <= 1) {
@@ -1576,6 +1648,13 @@ async function setStatus(client, { id, status, actor = {} }) {
     }
   }
   const row = await repo.setStatus(client, id, status);
+  // D2 (owner, 15/12/2026): Suspend and Lock end every session at once. Before
+  // this a suspended person's refresh still answered, and reactivating them
+  // brought the old session back (audit S-03).
+  if (status !== "ACTIVE") {
+    const killed = await repo.killAllSessionsForUser(client, id, actor.user_id || null);
+    await Promise.allSettled(killed.map((sid) => sessionStore.removeSession(sid, id)));
+  }
   await identityCache.invalidateUser(id);
   // Sandbox reads app_user.status too; a suspended user must not stay ACTIVE there.
   await mirrorUserBestEffort(client, id);
@@ -1778,6 +1857,8 @@ async function pinLogin(client, { email, pin, ip, userAgent, environment, device
 }
 
 module.exports = {
+  assertMayTouchCeo,
+  tellOldAddress,
   listUsers, getUser, listLinkableEmployees, createUser, updateUser, setPassword, setStatus,
   // Exported for tests: who may change whose roles (SEC H4, USR-01).
   assertMayChangeRoles,

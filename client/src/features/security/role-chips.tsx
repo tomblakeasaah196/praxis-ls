@@ -5,11 +5,13 @@
  * and the person's Access page, USR-01 of 10/12/2026), and all three draw this
  * component and save through the same `PATCH /users/:id { role_ids }`. That
  * route carries every rule about roles on the server: nobody changes their own
- * roles, nobody grants a role they do not hold, and the last CEO keeps the CEO
- * role (app_user.service `assertMayChangeRoles`). A second save path would be a
+ * roles, only a CEO gives the CEO role (D3 of the Control audit, 15/12/2026),
+ * and the last CEO keeps it (app_user.service `assertMayChangeRoles`). The CEO
+ * chip is not offered to anyone else, so the refusal is never met. A second save path would be a
  * second copy of those rules, and the one that drifts is the one nobody tests.
  */
 import type { Role } from "./shared";
+import { useShell } from "@/app/layout/shell-context";
 
 export function RoleChips({
   roles,
@@ -28,18 +30,22 @@ export function RoleChips({
   "aria-label"?: string;
   "aria-describedby"?: string;
 }) {
+  const { access } = useShell();
+  // Only a CEO gives the CEO role. Someone who already holds it keeps the chip
+  // in view (pressed, and locked by the caller), so nothing they hold vanishes.
+  const offered = roles.filter((r) => r.code !== "CEO" || access.isCeo || value.includes(r.role_id));
   const toggle = (roleId: string) =>
     onChange(value.includes(roleId) ? value.filter((x) => x !== roleId) : [...value, roleId]);
   return (
     <div {...group} role="group" className="flex flex-wrap gap-1.5 rounded-lg border p-2">
-      {roles.map((r) => {
+      {offered.map((r) => {
         const on = value.includes(r.role_id);
         return (
           <button
             key={r.role_id}
             type="button"
             aria-pressed={on}
-            disabled={disabled}
+            disabled={disabled || (r.code === "CEO" && !access.isCeo)}
             onClick={() => toggle(r.role_id)}
             className={`chip ${on ? "on" : ""}`}
           >
