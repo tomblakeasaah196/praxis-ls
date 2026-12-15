@@ -108,3 +108,20 @@ describe("upsertGrant — the PUT /permissions/grant wire contract", () => {
     expect(init.body.module_key).toBe("MOD-04");
   });
 });
+
+// Control audit U-07: a signing authority is shown in the company's words, never
+// with the stored explanation after a dash.
+describe("authorityLabel", () => {
+  it("names the four shipped authorities", async () => {
+    const { authorityLabel } = await import("./rbac");
+    expect(authorityLabel("APPROVER", "Approver — authorises the document")).toBe("Signing Authority");
+    expect(authorityLabel("VALIDATOR", "Validator — checks the document")).toBe("Validating Authority");
+    expect(authorityLabel("ISSUER", "Issuer — creates the document")).toBe("Authority to Issue");
+    expect(authorityLabel("LINE_MANAGER", "Line Manager — approves for own team")).toBe("Line Manager");
+  });
+  it("drops the explanation from a company's own authority", async () => {
+    const { authorityLabel } = await import("./rbac");
+    expect(authorityLabel("TREASURER", "Treasurer — releases payments")).toBe("Treasurer");
+    expect(authorityLabel("TREASURER", null)).toBe("TREASURER");
+  });
+});

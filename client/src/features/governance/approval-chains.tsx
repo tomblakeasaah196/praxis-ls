@@ -44,7 +44,7 @@ import { useResource, errMsg } from "@/lib/use-resource";
 import { money, num, dateTimeFmt } from "@/lib/format";
 import { cn } from "@/lib/cn";
 import * as wf from "@/lib/workflow-api";
-import { fetchRoles, type Role } from "@/lib/rbac";
+import { AUTHORITY_LABEL, fetchRoles, type Role } from "@/lib/rbac";
 import { fetchScopeTree, buildScopeTree, type ScopeTreeNode } from "@/lib/scope-api";
 import { useCan } from "@/lib/route-access";
 
@@ -335,10 +335,7 @@ export function ApprovalChainsPage() {
 /* ── who can actually decide (owner decision D4, 15/12/2026) ─────────────── */
 
 /** The authority a step can require, in the words of the company. */
-const AUTHORITY: Record<string, string> = {
-  VALIDATOR: "Validating Authority",
-  APPROVER: "Signing Authority",
-};
+const AUTHORITY = AUTHORITY_LABEL;
 
 /**
  * Why nobody but the CEO could answer this step, or null when someone can.

@@ -2,7 +2,9 @@
  * Audit Log (Control audit of 15/12/2026).
  *   L-01 the TEST log says that people and access are logged in LIVE;
  *   L-02 Security Events and the Restore Queue read in words, not keys, and the
- *        Restore Queue's rule is behind the ⓘ rather than printed.
+ *        Restore Queue's rule is behind the ⓘ rather than printed;
+ *   L-04 an access review names each person's roles and its decisions in words,
+ *        and says that a decision changes nobody's access (L-03 is the owner's).
  */
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { screen } from "@testing-library/react";
@@ -56,5 +58,34 @@ describe("Audit Log", () => {
     renderScreen(<AuditPage />, { path: "/control/audit", routes: ROUTES });
     await screen.findAllByText("Audit Log");
     expect(screen.queryByText("This is the TEST log.")).not.toBeInTheDocument();
+  });
+
+  it("names roles and decisions in a review, and says a decision is a record (L-04)", async () => {
+    const user = userEvent.setup();
+    const REVIEW = { review_id: "rv1", name: "Year-End Access Review 2026", created_by: "u1", created_at: "2026-12-15T09:00:00Z", completed_at: null };
+    renderScreen(<AuditPage />, {
+      path: "/control/audit",
+      routes: {
+        ...ROUTES,
+        "/audit/reviews/rv1": {
+          ...REVIEW,
+          entries: [
+            { entry_id: "e1", user_id: "u2", roles_snapshot: [{ role_id: "r-fin", code: "FINANCE" }], decision: null },
+            { entry_id: "e2", user_id: "u3", roles_snapshot: [{ role_id: "r-ops", code: "OPERATIONS" }], decision: "revoked" },
+          ],
+        },
+        "/audit/reviews": [REVIEW],
+        "/roles": [{ role_id: "r-fin", code: "FINANCE", name: "Finance / Treasury" }],
+      },
+    });
+    await user.click(await screen.findByRole("radio", { name: "Access Reviews" }));
+    await user.click((await screen.findAllByText("Year-End Access Review 2026"))[0]);
+    expect(await screen.findByText("Finance / Treasury")).toBeInTheDocument();
+    expect(screen.getByText("Operations")).toBeInTheDocument();
+    expect(screen.queryByText(/object Object/)).not.toBeInTheDocument();
+    expect(screen.getByText("Marked to Remove")).toBeInTheDocument();
+    expect(screen.queryByText("revoked")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Keep" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Complete Review" })).toBeInTheDocument();
   });
 });

@@ -10,7 +10,7 @@
  */
 
 import * as React from "react";
-import i18n, { tr, useLang } from "@/lib/i18n";
+import i18n, { tr, tv, useLang } from "@/lib/i18n";
 import { Segmented } from "@/components/ui/segmented";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -37,6 +37,7 @@ import { InfoHint } from "@/components/ui/info-hint";
 import { Callout } from "@/components/ui/callout";
 import { tokenStore } from "@/lib/token-store";
 import { useCan } from "@/lib/route-access";
+import { fetchRoles } from "@/lib/rbac";
 
 /** Resolve actor ids → names. A 403 on /users is normal for non-IAM roles. */
 function useActorNames() {
@@ -136,6 +137,28 @@ type SoftDelete = {
   restored_at?: string | null;
 };
 
+/** A review decision in words (Control audit L-04): never the stored code. */
+const DECISION_LABEL: Record<string, string> = {
+  approved: "Kept",
+  revoked: "Marked to Remove",
+  flagged: "Flagged",
+};
+/** The three buttons, in the order the reviewer reads them. */
+const DECISION_BUTTON: Array<[string, string]> = [
+  ["approved", "Keep"],
+  ["revoked", "Mark to Remove"],
+  ["flagged", "Flag"],
+];
+
+/** A role in a review's snapshot: `{ role_id, code }`, or a bare code from an older review. */
+function snapshotRoleName(r: unknown, names: Record<string, string>): string {
+  if (r && typeof r === "object") {
+    const o = r as { role_id?: string; code?: string };
+    return (o.role_id && names[o.role_id]) || enumLabel(String(o.code || ""));
+  }
+  return enumLabel(String(r));
+}
+
 const decisionTone = (d?: string | null): Tone =>
   d === "approved"
     ? "ok"
@@ -171,6 +194,11 @@ function ReviewDetail({
   const [error, setError] = React.useState<string | null>(null);
   const [note, setNote] = React.useState("");
   const done = !!detail.data?.completed_at;
+  const roleList = useResource(() => fetchRoles(), []);
+  const roleNames = React.useMemo(
+    () => Object.fromEntries((roleList.data || []).map((r) => [r.role_id, r.name])),
+    [roleList.data],
+  );
 
   async function decide(entryId: string, decision: string) {
     setBusy(entryId);
@@ -212,20 +240,15 @@ function ReviewDetail({
       onClose={onClose}
       size="xl"
       title={review.name}
-      description="Recertify each user's access. Decisions are recorded against the live identity schema, so a review always reflects real access."
+      description={tr("Keep, mark to remove or flag each person's access as it stood when the review opened. A decision is a record: it changes nobody's access. Remove a role in Users.")}
     >
       <div className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="text-sm text-muted-foreground">
-            <span className="num font-medium text-foreground">{decided}</span>{" "}
-            of{" "}
-            <span className="num font-medium text-foreground">
-              {entries.length}
-            </span>{" "}
-            decided
+            <span className="num">{tv("{{n}} of {{total}} decided", { n: num(decided), total: num(entries.length) })}</span>
             {done && (
               <Pill tone="ok" className="ml-2">
-                Completed {dateFmt(detail.data?.completed_at)}
+                {tv("Completed {{date}}", { date: dateFmt(detail.data?.completed_at) })}
               </Pill>
             )}
           </div>
@@ -236,19 +259,19 @@ function ReviewDetail({
               loading={busy === "__complete"}
               disabled={!entries.length || decided < entries.length}
             >
-              Complete review
+              {tr("Complete Review")}
             </Button>
           )}
         </div>
         {!done && decided < entries.length && (
           <Field
             label={tr("Note")}
-            about="Attached to the next decision you record, not to the ones already made."
+            about={tr("Attached to the next decision you record, not to the ones already made.")}
           >
             <Input
               value={note}
               onChange={(e) => setNote(e.target.value)}
-              placeholder="Reason for revoking / flagging"
+              placeholder={tr("Why, for Mark to Remove or Flag")}
             />
           </Field>
         )}
@@ -256,12 +279,12 @@ function ReviewDetail({
         {detail.error ? (
           <ErrorState message={detail.error} />
         ) : detail.loading ? (
-          <span className="micro">Loading entries…</span>
+          <span className="micro">{tr("Loading…")}</span>
         ) : (
           <div className="max-h-96 space-y-2 overflow-auto">
             {entries.map((e) => {
               const roles = Array.isArray(e.roles_snapshot)
-                ? (e.roles_snapshot as unknown[]).map(String)
+                ? (e.roles_snapshot as unknown[]).map((r) => snapshotRoleName(r, roleNames))
                 : [];
               return (
                 <div
@@ -273,17 +296,17 @@ function ReviewDetail({
                       {actorName[e.user_id] || shortId(e.user_id)}
                     </div>
                     <div className="micro">
-                      {roles.length ? roles.join(" · ") : "no roles"}
+                      {roles.length ? roles.join(" · ") : tr("No roles")}
                     </div>
                     {e.note && <div className="micro italic">{e.note}</div>}
                   </div>
                   {e.decision ? (
-                    <Pill tone={decisionTone(e.decision)}>{e.decision}</Pill>
+                    <Pill tone={decisionTone(e.decision)}>{tr(DECISION_LABEL[e.decision] || enumLabel(e.decision))}</Pill>
                   ) : done ? (
-                    <Pill tone="mute">undecided</Pill>
+                    <Pill tone="mute">{tr("Not Decided")}</Pill>
                   ) : (
                     <div className="flex gap-1.5">
-                      {["approved", "revoked", "flagged"].map((d) => (
+                      {DECISION_BUTTON.map(([d, label]) => (
                         <Button
                           key={d}
                           size="sm"
@@ -291,7 +314,7 @@ function ReviewDetail({
                           disabled={busy === e.entry_id}
                           onClick={() => decide(e.entry_id, d)}
                         >
-                          {d.charAt(0).toUpperCase() + d.slice(1)}
+                          {tr(label)}
                         </Button>
                       ))}
                     </div>
@@ -301,13 +324,13 @@ function ReviewDetail({
             })}
             {!entries.length && (
               /* @prose:keep the panel's empty state, and all it then shows. */
-              <span className="micro">This review has no entries.</span>
+              <span className="micro">{tr("Nobody was active when this review opened.")}</span>
             )}
           </div>
         )}
         <div className="flex justify-end pt-2">
           <Button variant="outline" onClick={onClose}>
-            Close
+            {tr("Close")}
           </Button>
         </div>
       </div>
@@ -343,15 +366,15 @@ function NewReviewForm({
     <Modal
       open
       onClose={onClose}
-      title="New Access Review"
-      description="Snapshots every user and their roles right now, then asks you to approve, revoke or flag each one."
+      title={tr("New Access Review")}
+      description={tr("Takes down every active person and their roles as they are now. You then keep, mark to remove or flag each one.")}
     >
       <form className="space-y-4" onSubmit={submit}>
         <Field label={tr("Name")} required>
           <Input
             value={name}
             onChange={(e) => setName(e.target.value)}
-            placeholder="Q3 2026 access recertification"
+            placeholder={tr("Year-End Access Review")}
           />
         </Field>
         {error && <ErrorState message={error} />}
@@ -362,10 +385,10 @@ function NewReviewForm({
             onClick={onClose}
             disabled={busy}
           >
-            Cancel
+            {tr("Cancel")}
           </Button>
           <Button type="submit" loading={busy} disabled={busy || !name}>
-            Start review
+            {tr("Start Review")}
           </Button>
         </div>
       </form>
@@ -544,7 +567,7 @@ export function AuditPage() {
         r.completed_at ? (
           <Pill tone="ok">{tr("Completed")}</Pill>
         ) : (
-          <Pill tone="warn">{tr("In progress")}</Pill>
+          <Pill tone="warn">{tr("In Progress")}</Pill>
         ),
     },
     {

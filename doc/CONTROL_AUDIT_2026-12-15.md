@@ -1,10 +1,10 @@
 # Control audit, 15/12/2026
 
-The audit behind the Help Center chapter for **Control** (Configure workflow, `/control`), which merged Vault & Compliance, Governance & Security and AI Control on 10/12/2026 (`doc/HELP_CENTER.md` §13). Nine tabs: Overview, Approvals, Approval Chains, Compliance Flags, Users, Roles, Portal Access, Audit Log and AI Control. 36 findings (5 high, 17 medium, 12 low, 2 for information).
+The audit behind the Help Center chapter for **Control** (Configure workflow, `/control`), which merged Vault & Compliance, Governance & Security and AI Control on 10/12/2026 (`doc/HELP_CENTER.md` §13). Nine tabs: Overview, Approvals, Approval Chains, Compliance Flags, Users, Roles, Portal Access, Audit Log and AI Control. 39 findings (5 high, 18 medium, 14 low, 2 for information).
 
 The tracker is `doc/CONTROL_AUDIT_TRACKER_2026-12-15.xlsx`. This file is its source and the record of the decisions. The findings were met as a user would meet the tabs, with most weight on five questions the owner named: who can grant what, and whether a role can raise its own access; whether every approval chain reaches its approver; inviting, suspending and removing a user; portal access for client contacts and auditors; and whether the audit log records what it claims to.
 
-**A security finding stays open until the owner decides it.** Every one was put to the owner on 15/12/2026 and is decided below (D1 to D8).
+**A security finding stays open until the owner decides it.** The audit's were put to the owner on 15/12/2026 and are decided below (D1 to D8); S-08, found later while writing the chapter, is open.
 
 ## How it was audited
 
@@ -57,7 +57,7 @@ Seventeen approvable events have no chain and are switched to Needs No Approval.
 
 ## Findings
 
-Owner: **THIS CHAT** (fixed here, with a test), **HR CHAT** (belongs to another area's chat), **NONE**. Every security row was decided on 15/12/2026 (D1 to D8); none is left with the owner.
+Owner: **THIS CHAT** (fixed here, with a test), **HR CHAT** (belongs to another area's chat), **NONE**. Every security row met in the audit was decided on 15/12/2026 (D1 to D8). S-08, found while writing the chapter, is open with the owner (**OWNER**).
 
 ### Across
 
@@ -76,6 +76,7 @@ Owner: **THIS CHAT** (fixed here, with a test), **HR CHAT** (belongs to another 
 | S-05 | MED | Whoever holds MOD-67 approve can change the access of a role they hold themselves, and give a role (or a person's extra access) levels they do not have. Today only the CEO holds approve, so nobody can use it; a company that gives approve to a Head of IT hands them a way to raise their own access. | `permission.routes.js, permission.service.js; app_user.access.js (assertNotSelf covers the person, not their roles)` | Refuse a grant change on a role the actor holds, and any level above the actor's own on that module, except for a CEO. | Code | D3 | THIS CHAT |
 | S-06 | MED | A Super Admin (MOD-67 edit) can switch any event to Needs No Approval (payroll, a purchase order) or rewrite a chain's steps to name their own role. Both are recorded in the Audit Log, but neither waits for the CEO. On Clients, Suppliers and Corporate Entities the chain's role decides by itself (D1), so the Super Admin then decides those changes. | `workflow.routes.js PATCH /event-types/:key/approval, PUT /workflows/:id/steps` | Reserve both to MOD-67 approve (the CEO by default), or send the change itself through the CEO. | Code | D4 | THIS CHAT |
 | S-07 | MED | Waiving a compliance flag needs only MOD-65 edit, held by Sales, Operations, HR, Fleet, Procurement and Warehouse, the people who create the client or supplier the flag is about. Finance and Management may only look. A waiver carries a reason and is logged. | `compliance_flag.routes.js /:id/waive, /received/:id/approve; seeds 9021` | Waive and Approve Received on MOD-65 approve (or Finance, Management), keep edit for Run Checks and requests. | Code | D7 | NONE |
+| S-08 | MED | An access review records a decision and nothing more. **Revoked** on a person (the button said "Revoked") leaves every role and extra access they had, and **Complete review** closes the review with nobody's access changed; the window said it "recertifies" access. The reviewer can also decide their own row. Found while writing the chapter. | `audit_ledger.service.js decideEntry; audit.tsx ReviewDetail` | Waits for the owner: should Mark to Remove take the roles away (and who may, given D3), and should a reviewer be kept off their own row? Meanwhile the window says what it does (L-04). | Code: `decideEntry` and `completeReview` write `access_review_entry` and `access_review` and the ledger, nothing else | **OPEN, for the owner** | OWNER |
 
 ### Users
 
@@ -87,6 +88,7 @@ Owner: **THIS CHAT** (fixed here, with a test), **HR CHAT** (belongs to another 
 | U-04 | MED | Resend Invitation when mail cannot be sent answers 500 "Something went wrong on our side", after the user's earlier links were already cancelled. Create User handles the same failure and says so. | `app_user.service.js issueInvite` | Send first, cancel the old links only once a new one is out; say the mail could not go. | Seen |  | THIS CHAT |
 | U-05 | LOW | New User's form says "The user signs in with this email and password" while it invites by default; "— No linked employee —" carries an em dash; "New user", "Create user", "Save changes", "Set password" are sentence case on chrome; Username is not translated; the form's Status list shows ACTIVE, SUSPENDED, LOCKED. | `client/src/features/security/users.tsx` | Words per the invite default; No Linked Employee; Title Case; tr(); Active, Suspended, Locked. | Seen |  | THIS CHAT |
 | U-06 | LOW | Every user row carries Invite, Password, (Reset MFA), Edit and Access, also on a phone. Invite stays offered to people who sign in every day, and a Super Admin is offered Password on the CEO's row, which the server then refuses. | `users.tsx row actions` | Edit and Access in view, the rest behind ⋮; Invite only for a user who has never signed in; no Password on a CEO's row for a non-CEO. | Seen |  | THIS CHAT |
+| U-07 | LOW | A person's Signing Authorities are shown by their stored names, "Approver — authorises the document" and three more, so an em dash and an explanation sit on the chips; the approval chains call two of the same authorities "Signing Authority" and "Validating Authority". Found while writing the chapter. | `person-access.tsx; seeds 9020` | One set of names in `lib/rbac.ts` (`authorityLabel`): Authority to Issue, Validating Authority, Signing Authority, Line Manager; a company's own authority loses what follows a dash. | Seen |  | THIS CHAT |
 
 ### Roles
 
@@ -125,6 +127,7 @@ Owner: **THIS CHAT** (fixed here, with a test), **HR CHAT** (belongs to another 
 |---|---|---|---|---|---|---|---|
 | L-01 | MED | In TEST the Log reads the TEST trail only, so user, role and access changes (which are always LIVE) never appear there, with nothing to say so. Portal grants are kept per environment and do appear. | `audit_ledger.controller.js list (req.tenantDb)` | Say on the TEST Log that people and access are in LIVE, or read them from LIVE. | Seen |  | THIS CHAT |
 | L-02 | LOW | Security Events show raw values (priority codes, MOD-67, entity refs); Restore Queue shows the raw record ref; "New review", "Request restore", "Restore requested", "Soft-deleted", "Ledger is empty" are sentence case on chrome; the Restore tab prints a paragraph on maker-checker. | `client/src/features/governance/audit.tsx` | Labels, Title Case, the paragraph behind the ⓘ. | Code |  | THIS CHAT |
+| L-04 | LOW | An access review's window printed each person's roles as "[object Object]", its decisions as the stored words ("approved", "revoked", "undecided"), its buttons and counts untranslated and in sentence case ("Complete review", "Start review", "of 7 decided"), and said it "recertifies" access, which it does not (S-08). Found while writing the chapter. | `client/src/features/governance/audit.tsx` | Roles by name; Keep, Mark to Remove and Flag, shown as Kept, Marked to Remove, Flagged; Title Case and French; the window says a decision is a record and changes nobody's access. | Seen |  | THIS CHAT |
 
 ### Compliance Flags, Overview, AI Control
 
