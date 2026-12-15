@@ -13,7 +13,7 @@ const path = require("path");
 
 const MIG = fs.readFileSync(path.join(__dirname, "../../migrations/tenant/15350_leave_chain_line_manager_ceo.sql"), "utf8");
 const SEEDS = path.join(__dirname, "../../migrations/seeds");
-const SEED = "909995_seed_leave_chain_line_manager.sql";
+const SEED = "909997_seed_leave_chain_line_manager.sql";
 const code = (sql) => sql.split("\n").filter((l) => !l.trim().startsWith("--")).join("\n");
 
 describe("leave chain default", () => {

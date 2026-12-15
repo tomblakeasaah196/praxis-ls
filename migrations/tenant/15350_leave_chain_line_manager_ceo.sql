@@ -23,7 +23,7 @@
 --
 -- A fresh provision runs the migrations before the seeds, when there are no
 -- roles and the chain's step has no role yet, so this does nothing there and
--- seed 909995 calls the same function after 90992 has finished the chains.
+-- seed 909997 calls the same function after 90992 has finished the chains.
 --
 -- TEST takes LIVE's Leave request chain (copy_live_approval_chains, 15130).
 -- ============================================================================
