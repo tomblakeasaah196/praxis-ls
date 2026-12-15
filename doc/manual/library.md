@@ -38,6 +38,8 @@ someone who may remove something.
 **Activity** (who opened, downloaded or uploaded what) is the vault administrators', the Super Admin and
 the CEO. Whoever uploaded a file also sees its own activity.
 
+[Watch: what the accountant sees in the Trash](video:lib1-library@04:17)
+
 ## Documents {#lib-documents screen=/library/documents}
 
 Documents lists the documents you may open, newest first, with the one you pick open beside the list.
@@ -64,6 +66,9 @@ you see.
 On a phone, the list fills the screen and the tiles are one row you swipe sideways. Press a document to
 open it, and press back to return to the list.
 
+[Watch: the Documents list](video:lib1-library@00:27)
+[Watch: the Library on a phone](video:lib1-library@04:31)
+
 ### Where Documents Come From {#lib-sources}
 
 You do not need to file a document twice. Whatever is filed on a record appears here by itself:
@@ -77,6 +82,8 @@ You do not need to file a document twice. Whatever is filed on a record appears 
 | Invoices, quotations, purchase orders, payslips and the other documents Praxis prints | Under their area, named by their number |
 | An email's attachment | In **Mail Attachments**, named by its file and the email's subject |
 | **Upload Documents**, here | Under the area you chose |
+
+[Watch: nothing is filed twice](video:lib1-library@01:03)
 
 ### Find a Document {#lib-find}
 
@@ -100,6 +107,8 @@ You do not need to file a document twice. Whatever is filed on a record appears 
 5. Press **Done**. **More Filters** then shows how many filters are on. Press **Clear Filters** to take
    them all off.
 
+[Watch: finding a document](video:lib1-library@01:11)
+
 ### Open a Document {#lib-open}
 
 1. In [Library · Documents](/library/documents), press a document. It opens beside the list, with a
@@ -120,6 +129,8 @@ Under the preview:
 | **Activity** | Who opened, downloaded or replaced it, for a vault administrator or the person who uploaded it |
 
 ![A document's versions](shot:lib-versions)
+
+[Watch: opening a document](video:lib1-library@01:19)
 
 ### Upload Documents {#lib-upload needs="MOD-64 create"}
 
@@ -149,6 +160,8 @@ Under the preview:
 5. Press **Upload**. Each file shows its progress. When every file is in, the window closes and a message
    says what arrived.
 
+[Watch: uploading a document](video:lib1-library@02:04)
+
 ### Upload a New Version {#lib-new-version needs="MOD-64 create"}
 
 1. Open the document.
@@ -157,6 +170,8 @@ Under the preview:
 
 The new file takes the old one's place in the list. The old one stays under **Versions**. An email's
 attachment and an archived document have no new version.
+
+[Watch: versions and a new version](video:lib1-library@01:44)
 
 ### Remove Documents {#lib-remove needs="MOD-64 delete or MOD-03 delete or MOD-04 delete or MOD-01 delete or MOD-12 delete"}
 
@@ -177,12 +192,16 @@ The confirmation says what else happens:
 
 A staff paper removed on the employee's own record goes to the Trash in the same way.
 
+[Watch: removing a document](video:lib1-library@02:46)
+
 ### The Activity View {#lib-activity needs="MOD-64 approve"}
 
 1. In [Library · Documents](/library/documents), press **Activity**.
 2. Press **Opened**, **Downloaded**, **Uploaded**, **New Version** or **Archived** to see only that, or
    **All**. ![The Activity view](shot:lib-activity)
 3. Press a line to open its document.
+
+[Watch: the Activity view](video:lib1-library@03:20)
 
 #### Messages You May See
 
@@ -218,6 +237,8 @@ companies' papers, nothing else.
 
 ![The Trash as an Accountant](shot:lib-trash-accountant)
 
+[Watch: the Trash](video:lib1-library@03:43)
+
 ### Restore a Document {#lib-restore}
 
 1. Open [Library · Trash](/library/trash).
@@ -225,6 +246,8 @@ companies' papers, nothing else.
 
 A record's paper goes back on its record exactly as it was: its number, its dates, its verification. A file
 of the Library alone goes back to the Library.
+
+[Watch: restoring a document](video:lib1-library@03:53)
 
 ### Delete a Document for Good {#lib-delete needs="MOD-64 delete"}
 
@@ -238,10 +261,14 @@ of the Library alone goes back to the Library.
 A file an email still carries, or a signature was made on, keeps its stored copy for that email or
 signature. It leaves the Trash and never returns to the Library.
 
+[Watch: deleting a document for good](video:lib1-library@04:00)
+
 ### After 30 Days {#lib-purge}
 
 Every night Praxis deletes for good what has been in the Trash for 30 days, in LIVE and in TEST. Nothing
 asks first. Restore a document before its **Days Left** run out.
+
+[Watch: the nightly purge](video:lib1-library@04:11)
 
 #### Messages You May See
 

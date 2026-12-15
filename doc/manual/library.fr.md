@@ -40,6 +40,8 @@ une personne qui peut retirer quelque chose.
 de la bibliothèque, au Super Admin et au CEO. Qui a téléversé un fichier voit aussi l'activité de ce
 fichier.
 
+[Vidéo : la corbeille de la comptable](video:lib1-library@04:17)
+
 ## Documents {#lib-documents screen=/library/documents}
 
 Documents liste les documents que vous pouvez ouvrir, du plus récent au plus ancien, avec celui que vous
@@ -67,6 +69,9 @@ de la liste que vous voyez.
 Sur un téléphone, la liste occupe tout l'écran et les tuiles forment une seule rangée que vous faites
 défiler sur le côté. Appuyez sur un document pour l'ouvrir, puis sur retour pour revenir à la liste.
 
+[Vidéo : la liste des documents](video:lib1-library@00:27)
+[Vidéo : la bibliothèque sur un téléphone](video:lib1-library@04:31)
+
 ### D'où viennent les documents {#lib-sources}
 
 Vous n'avez pas à classer un document deux fois. Ce qui est classé sur une fiche apparaît ici de
@@ -81,6 +86,8 @@ lui-même :
 | Les factures, devis, bons de commande, bulletins de paie et les autres documents que Praxis imprime | Sous leur domaine, nommés par leur numéro |
 | La pièce jointe d'un e-mail | Dans **Mail Attachments** (« Pièces jointes »), nommée par son fichier et l'objet de l'e-mail |
 | **Upload Documents** (« Téléverser des documents »), ici | Sous le domaine que vous avez choisi |
+
+[Vidéo : rien n'est classé deux fois](video:lib1-library@01:03)
 
 ### Trouver un document {#lib-find}
 
@@ -104,6 +111,8 @@ lui-même :
 5. Appuyez sur **Done** (« Terminé »). **More Filters** indique alors combien de filtres sont actifs.
    Appuyez sur **Clear Filters** (« Effacer les filtres ») pour les retirer tous.
 
+[Vidéo : trouver un document](video:lib1-library@01:11)
+
 ### Ouvrir un document {#lib-open}
 
 1. Dans [Library · Documents](/library/documents), appuyez sur un document. Il s'ouvre à côté de la
@@ -126,6 +135,8 @@ Sous l'aperçu :
 | **Activity** (« Activité ») | Qui l'a ouvert, téléchargé ou remplacé, pour un administrateur de la bibliothèque ou la personne qui l'a téléversé |
 
 ![Les versions d'un document](shot:lib-versions)
+
+[Vidéo : ouvrir un document](video:lib1-library@01:19)
 
 ### Téléverser des documents {#lib-upload needs="MOD-64 create"}
 
@@ -155,6 +166,8 @@ Sous l'aperçu :
 5. Appuyez sur **Upload** (« Importer »). Chaque fichier affiche sa progression. Quand tous sont arrivés, la
    fenêtre se ferme et un message dit ce qui est arrivé.
 
+[Vidéo : téléverser un document](video:lib1-library@02:04)
+
 ### Téléverser une nouvelle version {#lib-new-version needs="MOD-64 create"}
 
 1. Ouvrez le document.
@@ -163,6 +176,8 @@ Sous l'aperçu :
 
 Le nouveau fichier prend la place de l'ancien dans la liste. L'ancien reste sous **Versions**. La pièce
 jointe d'un e-mail et un document archivé n'ont pas de nouvelle version.
+
+[Vidéo : les versions et une nouvelle version](video:lib1-library@01:44)
 
 ### Retirer des documents {#lib-remove needs="MOD-64 delete or MOD-03 delete or MOD-04 delete or MOD-01 delete or MOD-12 delete"}
 
@@ -184,6 +199,8 @@ La confirmation indique ce qui se passe d'autre :
 
 Un document du personnel retiré sur la fiche même de l'employé va dans la corbeille de la même façon.
 
+[Vidéo : retirer un document](video:lib1-library@02:46)
+
 ### La vue Activité {#lib-activity needs="MOD-64 approve"}
 
 1. Dans [Library · Documents](/library/documents), appuyez sur **Activity** (« Activité »).
@@ -191,6 +208,8 @@ Un document du personnel retiré sur la fiche même de l'employé va dans la cor
    **New Version** (« Nouvelle version ») ou **Archived** (« Archivé ») pour ne voir que cela, ou sur
    **All** (« Tous »). ![La vue Activité](shot:lib-activity)
 3. Appuyez sur une ligne pour ouvrir son document.
+
+[Vidéo : la vue Activité](video:lib1-library@03:20)
 
 #### Messages que vous pouvez voir
 
@@ -227,6 +246,8 @@ fournisseurs et ceux de vos propres sociétés, rien d'autre.
 
 ![La corbeille vue par un comptable](shot:lib-trash-accountant)
 
+[Vidéo : la corbeille](video:lib1-library@03:43)
+
 ### Restaurer un document {#lib-restore}
 
 1. Ouvrez [Library · Trash](/library/trash).
@@ -234,6 +255,8 @@ fournisseurs et ceux de vos propres sociétés, rien d'autre.
 
 Le document d'une fiche retourne sur sa fiche exactement comme il était : son numéro, ses dates, sa
 vérification. Un fichier de la seule bibliothèque retourne dans la bibliothèque.
+
+[Vidéo : restaurer un document](video:lib1-library@03:53)
 
 ### Supprimer un document définitivement {#lib-delete needs="MOD-64 delete"}
 
@@ -248,11 +271,15 @@ vérification. Un fichier de la seule bibliothèque retourne dans la bibliothèq
 Un fichier qu'un e-mail porte encore, ou sur lequel une signature a été faite, garde sa copie stockée pour
 cet e-mail ou cette signature. Il quitte la corbeille et ne revient jamais dans la bibliothèque.
 
+[Vidéo : supprimer un document définitivement](video:lib1-library@04:00)
+
 ### Après 30 jours {#lib-purge}
 
 Chaque nuit, Praxis supprime définitivement ce qui est dans la corbeille depuis 30 jours, dans LIVE comme
 dans TEST. Rien ne le demande avant. Restaurez un document avant que ses **Days Left** (« Jours
 restants ») soient écoulés.
+
+[Vidéo : la suppression de chaque nuit](video:lib1-library@04:11)
 
 #### Messages que vous pouvez voir
 

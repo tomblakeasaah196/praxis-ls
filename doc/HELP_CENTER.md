@@ -853,7 +853,7 @@ verified, CI driven to green, merged. Add the chapter to the table below.
 | Costing | | | | |
 | People & HR | | | | |
 | Master Data | `master-data.md` (the Configure introduction and the nine sections); group 1 of 3: `master-data-parties.md` (Clients, Suppliers, Corporate Entities). Group 2 (Treasury, Currencies, Tax) and group 3 (Service Types, Financial Dictionary, Expense Rates) have their own chats | 1 and 10 pictures | group 1: `mdp1-clients-and-suppliers`, `mdp2-your-companies` (filmed 15/12/2026, 31 moments); groups 2 and 3 to come | 15/12/2026 |
-| Library (Vault & Compliance until 10/12/2026) | `library.md` (Documents and Trash), with `library.fr.md`; audit and tracker `doc/LIBRARY_AUDIT_2026-12-15.md` | 12 pictures | to come, in its own chat after the chapter merges | 15/12/2026 |
+| Library (Vault & Compliance until 10/12/2026) | `library.md` (Documents and Trash), with `library.fr.md`; audit and tracker `doc/LIBRARY_AUDIT_2026-12-15.md` | 12 pictures | `lib1-library` (5:11, 9 chapters), 14 moments | 15/12/2026 |
 | Governance & Security | | | | |
 | AI Control | | | | |
 | Settings & Admin | | | | |
@@ -1037,3 +1037,7 @@ And while building PR 1, found and not fixed there (each belongs to another PR o
   removed on the employee's record goes to the Trash like a client's. `ensureLibraryData` grounds the
   chapter's files, its Trash and its activity on the pictures' day, and the shot parser now reads a
   radiogroup as a role.
+- 15/12/2026 · JBS Praxis with the Library chat · the Library video, `lib1-library` (5:11, 9 chapters),
+  its manifest and 14 moments in `library.md` and its French. Filming fixed two things a person sees: an
+  upload now ends on a message naming what arrived, and **Delete for Good**'s confirmation names the
+  document in its body, not a title cut off half way. Five Library pictures were retaken with them.
