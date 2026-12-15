@@ -1986,7 +1986,7 @@ export type HelpChapter = {
   area: string | null;
   order: number | null;
   /** The language its words are in: "fr" where its French file is served (doc/HELP_CENTER.md §5.4). */
-  lang: "en" | "fr";
+  lang?: "en" | "fr";
   intro: HelpBlock[];
   sections: HelpSection[];
   moments: HelpMoment[];

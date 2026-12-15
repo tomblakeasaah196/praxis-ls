@@ -131,7 +131,7 @@ const chapter = z.object({
   order: z.number().int().nullable(),
   // The language its words are in: "fr" where its French file is served, so the
   // page can say so (the `lang` attribute) when a French reader gets English.
-  lang: z.enum(["en", "fr"]),
+  lang: z.enum(["en", "fr"]).optional(),
   intro: z.array(block),
   sections: z.array(section),
   // The video moments spoken on the chapter's screens, for the desktop's right rail (§3).

@@ -124,7 +124,7 @@ entreprise vous a donnés : un domaine que vous ne pouvez pas ouvrir n'est pas a
 |---|---|
 | Le ruban | Praxis regroupé par type de travail : **Monitor**, **Configure**, **Empower**, **Engage**, **Fulfil** et **Transact** |
 | La ligne en dessous | Ce que contient le flux de travail choisi : ses domaines, par exemple **Control Tower** (« Tour de contrôle ») et **My Workspace** (« Mon espace de travail ») sous **Monitor**, ou les pages d'un domaine, par exemple **Invoices** (« Factures ») sous **Finance** |
-| Le rail | À gauche : précédent et suivant, les domaines que vous gardez à portée de main, **Report a Problem** (« Signaler un problème »), **Search** (« Rechercher »), **Messages** et **Help** (« Aide »). Appuyez sur **Edit shortcuts** (« Modifier les raccourcis ») pour choisir ce qu'il contient |
+| Le rail | À gauche : précédent et suivant, les domaines que vous gardez à portée de main, **Report a Problem**, **Search** (« Rechercher »), **Messages** et **Help**. Appuyez sur **Edit shortcuts** (« Modifier les raccourcis ») pour choisir ce qu'il contient |
 | **Search** | Trouve n'importe quelle page, fiche ou action ([Rechercher avec ⌘K](#gs-search)) |
 | **Clock In** | Enregistre le début de votre journée de travail, si votre entreprise l'utilise |
 | **LIVE** et **TEST** | Les données sur lesquelles vous travaillez ([LIVE et TEST](#gs-live-test)) |
@@ -151,7 +151,7 @@ Sur un téléphone, les six flux de travail sont en bas de l'écran et **Search*
 1. Appuyez sur un flux de travail en bas, par exemple **Transact**. Ses domaines s'ouvrent par-dessus l'écran.
 2. Appuyez sur le domaine voulu.
 3. Appuyez sur **Quick actions**, le bouton rond au-dessus de la barre, pour **Clock In**, **Messages** et
-   **Help** (« Aide »). Faites-le glisser s'il cache quelque chose.
+   **Help**. Faites-le glisser s'il cache quelque chose.
 
 [Vidéo : l'espace de travail sur un téléphone](video:p1-first-steps@06:46)
 
@@ -265,7 +265,7 @@ vous lisez une étape et vous la faites en même temps.
 
 ### Ouvrir l'aide à côté d'un écran {#gs-open-help}
 
-1. Appuyez sur **Help** (« Aide ») dans le rail à gauche, ou sur `?` depuis n'importe quel écran (pas
+1. Appuyez sur **Help** dans le rail à gauche, ou sur `?` depuis n'importe quel écran (pas
    pendant que vous tapez dans un champ). Sur un téléphone, appuyez sur **Quick actions**, puis sur **Help**.
 2. **For This Screen** (« Pour cet écran ») montre le guide de l'écran où vous êtes et, sous **Video
    Moments** (« Moments des vidéos »), les moments des vidéos de formation filmés sur cet écran. Appuyez sur

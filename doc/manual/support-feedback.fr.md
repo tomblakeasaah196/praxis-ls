@@ -1,0 +1,198 @@
+---
+title: Support et retours
+summary: Signalez un problème à l'équipe Praxis depuis n'importe quel écran, suivez sa réponse, répondez et notez la résolution.
+---
+
+Support & Feedback est le moyen pour toute personne de votre entreprise de joindre l'équipe Praxis :
+quelque chose qui ne fonctionne pas, une question, ou une idée pour améliorer Praxis. Vous le signalez depuis
+l'écran où cela se produit, avec une image de ce que vous voyez, et l'équipe répond dans le ticket. Toute
+personne connectée peut signaler un problème, et chacun voit tous les tickets de l'entreprise, avec la
+personne qui les a ouverts.
+
+Signalez un problème dès que vous le rencontrez, depuis l'écran où il se produit. Plus tôt Praxis le sait,
+plus tôt il est corrigé.
+
+## Signaler un problème {#sf-report}
+
+**Report a Problem** (« Signaler un problème ») se trouve sur chaque écran :
+
+| Où | Comment |
+|---|---|
+| Le rail, à gauche | Appuyez sur **Report a Problem** |
+| Le menu de votre compte | Appuyez sur votre nom en haut à droite, puis sur **Report a Problem** |
+| L'aide | Appuyez sur **Report a Problem** en bas de l'aide, ou en haut du [Help Center](/help) |
+| Sur un téléphone | Appuyez sur votre photo en haut à droite, puis sur **Report a Problem**. L'aide, sous **Quick actions**, se termine aussi par ce bouton |
+| [Support & Feedback](/support) | Appuyez sur **Report a Problem** en haut de la page |
+
+[Vidéo : Report a Problem depuis le menu de votre compte et depuis l'aide](video:mt2-support@03:16)
+
+[Vidéo : Report a Problem sur un téléphone](video:mt2-support@03:31)
+
+### Envoyer un ticket {#sf-send}
+
+1. Sur l'écran où se trouve le problème, appuyez sur **Report a Problem** (« Signaler un problème »). La
+   fenêtre s'ouvre par-dessus cet écran.
+   ![Signaler un problème](shot:sf-report)
+2. Choisissez son **Type** :
+
+   | Type | À utiliser pour |
+   |---|---|
+   | **Support: I need help** | Une question, ou quelque chose que vous ne savez pas faire |
+   | **Bug: something's broken** | Quelque chose qui ne fonctionne pas comme il le devrait |
+   | **Feature: I'd like an improvement** | Une idée qui faciliterait votre travail |
+   | **Urgent: this is blocking us now** | Quelque chose qui bloque votre travail en ce moment |
+   | **Billing & Account** | Votre abonnement, vos factures Praxis, le compte de votre entreprise |
+   | **Security & Access** | La connexion, les mots de passe, qui peut voir quoi |
+   | **Data & Import** | Des données qui semblent fausses, ou un import qui échoue |
+   | **Communication & Notifications** | Les e-mails, le chat, les appels, les alertes |
+   | **Something Else** | Tout le reste |
+
+3. Saisissez un **Summary** (« Résumé ») : une ligne qui dit ce qui ne va pas, par exemple `Le PDF de la
+   proforma imprime une mauvaise date d'échéance`. Il faut au moins trois caractères.
+4. Dans **Details** (« Détails »), dites ce qui s'est passé, ce que vous attendiez, et la fiche concernée,
+   par exemple un numéro de dossier.
+5. Ajoutez des **Screenshots** : faites glisser des images sur le cadre, appuyez sur **Choose a file**, ou
+   copiez une image de votre écran et appuyez sur le bouton presse-papiers sous le cadre, **Paste an image**
+   (« Coller une image »), puis sur `Ctrl+V` quand il affiche **Press Ctrl+V now** (« Appuyez sur Ctrl+V
+   maintenant »). Jusqu'à 5 images, de 10 Mo chacune. Chacune affiche son pourcentage, puis **Upload
+   complete**.
+6. Appuyez sur **Send to Praxis**. **Ticket sent. Praxis answers in the ticket and in your notifications.**
+   (« Ticket envoyé. Praxis répond dans le ticket et dans vos notifications. ») s'affiche quelques secondes.
+   Appuyez sur **Open** (« Ouvrir ») dans ce message pour aller directement à votre ticket.
+
+L'écran où vous étiez, et la dernière erreur que Praxis y a rencontrée, sont envoyés avec le ticket : vous
+n'avez pas besoin d'expliquer où vous étiez.
+
+> **Tip:** Une capture d'écran évite une longue explication. Sous Windows, `Windows+Shift+S` copie une partie
+> de l'écran ; appuyez ensuite sur le bouton presse-papiers (**Paste an image**).
+
+#### Messages que vous pouvez voir
+
+| Message | Ce qu'il signifie | Que faire |
+|---|---|---|
+| Ticket sent. Praxis answers in the ticket and in your notifications. | Votre ticket est parvenu à l'équipe Praxis. | Rien. Appuyez sur **Open** pour le voir. |
+| That file is 12.4 MB. The limit here is 10.0 MB. | L'image est trop lourde. | Faites une capture plus petite, ou recadrez-la. |
+| That file type isn't accepted here: choose a file instead. | Seules les images peuvent être envoyées : PNG, JPEG, WebP ou GIF. | Envoyez plutôt une capture d'écran du document. |
+| No image on the clipboard. Copy one with Ctrl+C first, or choose a file. | Il n'y avait aucune image à coller. | Copiez d'abord une image de l'écran, puis appuyez à nouveau sur **Paste an image**. |
+| **Send to Praxis** cannot be pressed | Le résumé fait moins de trois caractères, ou une capture est encore en cours d'envoi. | Complétez le résumé, ou attendez **Upload complete**. |
+
+[Vidéo : envoyer un ticket avec une capture d'écran](video:mt2-support@00:30)
+
+## Les tickets de votre entreprise {#sf-tickets screen=/support}
+
+[Support & Feedback](/support) liste tous les tickets envoyés par votre entreprise, les plus récents
+d'abord, avec la personne qui les a ouverts. Ouvrez-le depuis **Monitor**, puis **Support & Feedback**
+(« Support & retours »).
+
+![La page Support & Feedback](shot:sf-list)
+
+| Colonne | Ce qu'elle montre |
+|---|---|
+| **Ticket** | Son résumé, avec les premiers mots de ses détails en dessous |
+| **Type** | Le type de ticket, par exemple **Bug** ou **Feature** |
+| **Status** | Où il en est ([Statuts](#sf-statuses)) |
+| **Raised By** | Qui l'a envoyé |
+| **Raised** | Le jour de l'envoi |
+| **Rating** | La note que votre entreprise a donnée à la résolution, en étoiles, ou **Rate the Fix** (« Noter la résolution ») une fois le ticket résolu |
+
+Les quatre chiffres au-dessus de la liste comptent les tickets : **Total Tickets** (« Total des tickets »),
+**Open** (tout ce qui n'est pas encore résolu ni refusé), **Resolved** (« Résolu ») et **Declined**
+(« Refusé »). Appuyez sur un chiffre pour n'afficher que ces tickets, et appuyez à nouveau dessus pour les
+afficher tous. **Search tickets** (« Rechercher un ticket ») trouve un ticket par son résumé, ses détails,
+son type ou la personne qui l'a ouvert.
+
+Les tickets sont les vrais tickets de votre entreprise, dans LIVE comme dans TEST.
+
+[Vidéo : les tickets de votre entreprise](video:mt2-support@01:28)
+
+### Statuts {#sf-statuses}
+
+| Statut | Ce qu'il signifie | Êtes-vous prévenu ? |
+|---|---|---|
+| **New** | Envoyé. L'équipe Praxis ne l'a pas encore ouvert | |
+| **Received** | L'équipe Praxis l'a lu et il est dans sa file d'attente | |
+| **In Progress** | L'équipe Praxis y travaille | Oui : "Praxis is working on your ticket" |
+| **Resolved** | Corrigé, ou une réponse a été donnée | Oui : "Your ticket is resolved" |
+| **Declined** | L'équipe Praxis ne le fera pas. La raison est dans le ticket | Oui : "Your ticket was declined" |
+
+La personne qui a ouvert le ticket est prévenue dans ses notifications ([Notifications](#gs-notifications)),
+et par e-mail ou sur son téléphone si elle l'a choisi. Chaque réponse de Praxis est annoncée de la même
+façon : "Praxis replied to your ticket". Appuyez sur la notification pour ouvrir le ticket.
+
+[Vidéo : Praxis vous répond](video:mt2-support@02:24)
+
+### Lire un ticket et y répondre {#sf-thread}
+
+1. Ouvrez [Support & Feedback](/support) et appuyez sur un ticket. Il s'ouvre par-dessus la liste.
+   ![Un ticket et ses réponses](shot:sf-thread)
+2. Lisez-le depuis le haut : le ticket tel qu'il a été envoyé, puis chaque réponse, de la plus ancienne à la
+   plus récente. Chaque message indique son auteur : **Praxis Team** (« Équipe Praxis »), **You** (« Vous »)
+   ou le nom du collègue, avec le jour et l'heure.
+3. Appuyez sur une capture d'écran pour la voir en taille réelle.
+4. Pour répondre, saisissez votre texte dans **Reply** (« Répondre »). Ajoutez des **Screenshots
+   (optional)** comme pour un nouveau ticket.
+5. Appuyez sur **Send Reply** (« Envoyer la réponse »). Votre réponse est ajoutée au ticket et l'équipe Praxis
+   la voit.
+
+**No replies yet. When the Praxis team answers, it appears here, and in your notifications.** s'affiche
+jusqu'à la première réponse.
+
+[Vidéo : lire un ticket et y répondre](video:mt2-support@01:58)
+
+### Noter la résolution {#sf-rate}
+
+Quand un ticket est **Resolved** ou **Declined**, dites à l'équipe Praxis comment il a été traité. Cela prend
+deux secondes et lui indique ce qu'elle doit améliorer.
+
+1. Appuyez sur **Rate the Fix** (« Noter la résolution »), sur la ligne du ticket ou en bas du ticket.
+2. **Rate This Resolution** (« Noter la résolution ») s'ouvre. Appuyez sur les étoiles, de une à cinq.
+   ![Noter la résolution](shot:sf-rate)
+3. Appuyez sur **Submit Rating** (« Envoyer la note »). Les étoiles s'affichent dans **Rating**.
+
+[Vidéo : noter la résolution](video:mt2-support@02:58)
+
+#### Messages que vous pouvez voir
+
+| Message | Ce qu'il signifie | Que faire |
+|---|---|---|
+| No tickets yet | Personne dans votre entreprise n'a encore envoyé de ticket. | Appuyez sur **Report a Problem** (« Signaler un problème ») pour envoyer le premier. |
+| No ticket matches that | Aucun ticket ne correspond au chiffre ou aux mots choisis. | Appuyez sur **Clear Filters** (« Effacer les filtres »). |
+| No replies yet. When the Praxis team answers, it appears here, and in your notifications. | L'équipe Praxis n'a pas encore répondu. | Rien. Vous serez prévenu quand elle répondra. |
+| Praxis replied to your ticket | Une notification : l'équipe Praxis a répondu. | Appuyez dessus pour lire la réponse. |
+| Praxis is working on your ticket | Une notification : le ticket est **In Progress**. | Rien. |
+| Your ticket is resolved | Une notification : il est corrigé ou une réponse a été donnée. | Vérifiez, puis appuyez sur **Rate the Fix**. |
+| Your ticket was declined | Une notification : Praxis ne le fera pas, et en donne la raison dans le ticket. | Lisez la raison. Répondez s'il manque quelque chose. |
+
+#### Voir aussi
+
+- [Aide](#gs-help)
+- [Notifications](#gs-notifications)
+- [La tour de contrôle](#ct-overview)
+
+```legend sf-report
+1: Le type de ticket
+2: Le résumé, en une ligne
+3: Ce qui s'est passé, et où
+4: Une image de ce que vous voyez
+5: Envoie le ticket
+```
+
+```legend sf-list
+1: Un nouveau ticket
+2: Seulement ce qui est encore ouvert
+3: Trouve un ticket
+4: Qui a envoyé le ticket
+5: Noter un ticket résolu
+```
+
+```legend sf-thread
+1: Une réponse de Praxis
+2: Votre propre message
+3: Votre réponse
+4: Envoie votre réponse
+```
+
+```legend sf-rate
+1: De une à cinq étoiles
+2: Enregistre la note
+```
