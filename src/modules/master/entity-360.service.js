@@ -79,7 +79,7 @@ const PERSONAL_FIELDS = ["date_of_birth", "id_type", "id_number", "email", "phon
  * WHY THE DOSSIER REPORTS THESE. The 360 page is one aggregation behind one
  * `view` route, but its controls are not one capability: status/child/
  * letterhead/calendar writes need `edit`, document & registration verification
- * needs `approve`, and the Public Story needs MOD-01 `edit` OR MOD-29 `edit`
+ * needs `approve`, and the Public Story needs MOD-01 `edit` OR MOD-80 `edit`
  * (Decision Q10). The server is authoritative either way — every route gates
  * itself — but the PR-01 defect is the UI offering controls that 403, so the
  * dossier tells the client which controls are honest to show. `can_see_governance`
@@ -96,7 +96,7 @@ async function capabilitiesFor(req) {
 
   const grants = await req.identityDb(async (c) => ({
     entity: await identityCache.getGrants(c, { role_ids: req.user.role_ids, module: "MOD-01" }),
-    site: await identityCache.getGrants(c, { role_ids: req.user.role_ids, module: "MOD-29" }),
+    site: await identityCache.getGrants(c, { role_ids: req.user.role_ids, module: "MOD-80" }),
   }));
 
   const entity = grants.entity;
@@ -105,7 +105,7 @@ async function capabilitiesFor(req) {
     view: entity.some((g) => g.can_read === true),
     edit: entity.some((g) => g.can_update === true),
     approve: entity.some((g) => g.can_approve === true),
-    // MOD-01 edit owns the Story (Q10); MOD-29 edit keeps writing it as today.
+    // MOD-01 edit owns the Story (Q10); the website's MOD-80 edit writes it too.
     public_story: entity.some((g) => g.can_update === true) || site.some((g) => g.can_update === true),
   };
 }

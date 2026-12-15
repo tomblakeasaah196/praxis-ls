@@ -382,25 +382,27 @@ async function provisionTenant(input) {
 }
 
 /**
- * Seed the tenant-facing brand name (setting appearance.display_name, both
- * schemas) from the provisioning display name, so a fresh tenant opens with a
- * sensible name on the app header / login / browser tab instead of the generic
- * fallback. ON CONFLICT DO NOTHING — the tenant's own Appearance edit always
- * wins and re-provisioning never clobbers it.
+ * Seed the tenant-facing brand name (setting appearance.display_name) from the
+ * provisioning display name, so a fresh tenant opens with a sensible name on the
+ * app header / login / browser tab instead of the generic fallback. ON CONFLICT
+ * DO NOTHING — the tenant's own Appearance edit always wins and re-provisioning
+ * never clobbers it.
+ *
+ * LIVE ONLY: Appearance is one look for both environments and is read from
+ * live (D2, 15/12/2026). A sandbox copy here was the first TEST copy that hid
+ * every later LIVE change from TEST (audit X-02).
  */
 async function seedDisplayName(slug, name) {
   if (!name) return;
   const cli = m.client(m.tenantDbName(slug), { superuser: true });
   await cli.connect();
   try {
-    for (const schema of ["live", "sandbox"]) {
-      await cli.query(
-        `INSERT INTO ${schema}.setting (section, key, value)
-         VALUES ('appearance', 'display_name', to_jsonb($1::text))
-         ON CONFLICT (section, key) DO NOTHING`,
-        [name],
-      );
-    }
+    await cli.query(
+      `INSERT INTO live.setting (section, key, value)
+       VALUES ('appearance', 'display_name', to_jsonb($1::text))
+       ON CONFLICT (section, key) DO NOTHING`,
+      [name],
+    );
   } finally {
     await cli.end();
   }

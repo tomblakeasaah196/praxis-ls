@@ -1,78 +1,124 @@
 /**
- * The website area's own sub-navigation.
+ * The website area's own navigation, and the frame every website screen sits in.
  *
- * ── WHY A LINK ROW AND NOT A `<Tabs>` ──────────────────────────────────────
+ * ── EIGHT SECTIONS (D8) ────────────────────────────────────────────────────
  *
- * `components/ui/tabs.tsx` says it plainly in its own header: tabs are sibling
- * views of ONE subject, and "if each tab is really a different screen with its
- * own URL, use routes". Pages and articles are different screens over different
- * tables with different permissions to come; a Radix tablist here would put
- * two routes behind one tab stop and break the back button for whichever one
- * lost. So these are links that look like a strip, with `aria-current` doing
- * the work `aria-selected` would have done.
+ * Pages, About, Proof, Insights, Documents, Social, Theme, Wording. Options,
+ * Careers and Photographs moved onto the page cards that own them, Messages
+ * became the Forms card on Contact and AI Profile the SEO and AI card; their
+ * old addresses redirect (app.tsx).
  *
- * It exists at all because the Settings ribbon deliberately holds only the
- * handful of editors an administrator opens repeatedly (see `layout/areas.ts`),
- * and the website screens are not among them. Without a strip here, somebody
- * editing the home page had no way to reach the articles except by going back
- * to the settings card grid and hunting for a second card.
+ * ── A SIDE LIST ON A DESKTOP, ONE PICKER ON A PHONE (D13) ─────────────────
+ *
+ * Thirteen links wrapping onto four rows were three navigation rows before any
+ * content on a phone (WP-09). Below `md` the sections are one Section select
+ * under the hub strip; from `md` up they are a side list beside the screen.
+ * Links rather than a `<Tabs>`: each section is its own screen with its own
+ * URL, so `aria-current` does the work `aria-selected` would have done.
+ *
+ * ── SAME IN TEST AND LIVE (D9) ─────────────────────────────────────────────
+ *
+ * The website is one LIVE copy: every editor here reads and writes it from
+ * TEST or LIVE alike, and Publish decides what visitors see. Said on every
+ * screen, in App & PWA's words, because the environment banner above would
+ * otherwise suggest that TEST is a sandbox here too.
  */
-import { NavLink } from "react-router-dom";
+import * as React from "react";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { cn } from "@/lib/cn";
 import { tr } from "@/lib/i18n";
 import { useCanOpenRoute } from "@/lib/route-access";
+import { Callout } from "@/components/ui/callout";
+import { Select } from "@/components/ui/modal";
+import { WEBSITE_SECTIONS, sectionOf } from "./website-nav-model";
 
-const ITEMS = [
-  { to: "/settings/website", label: () => tr("Pages"), end: true },
-  { to: "/settings/website/articles", label: () => tr("Insights"), end: false },
-  { to: "/settings/website/copy", label: () => tr("Wording"), end: false },
-  { to: "/settings/website/theme", label: () => tr("Theme"), end: false },
-  { to: "/settings/website/about", label: () => tr("About"), end: false },
-  { to: "/settings/website/photographs", label: () => tr("Photographs"), end: false },
-  { to: "/settings/website/partners", label: () => tr("Partners"), end: false },
-  { to: "/settings/website/documents", label: () => tr("Trust Documents"), end: false },
-  { to: "/settings/website/social", label: () => tr("Social"), end: false },
-  { to: "/settings/website/careers", label: () => tr("Careers"), end: false },
-  { to: "/settings/website/messages", label: () => tr("Messages"), end: false },
-  { to: "/settings/website/options", label: () => tr("Options"), end: false },
-  { to: "/settings/website/ai-profile", label: () => tr("AI Profile"), end: false },
-];
 
-export function WebsiteNav() {
+
+
+function useSections() {
   // Each section is its own registered screen: one the reader cannot open is
-  // not drawn (CLAUDE.md rule seven).
+  // not offered (CLAUDE.md rule seven).
   const canOpen = useCanOpenRoute();
+  return WEBSITE_SECTIONS.filter((s) => canOpen(s.to));
+}
+
+/** The desktop side list. Hidden below `md`, where `WebsiteNav` draws the picker. */
+export function WebsiteSideNav() {
+  const sections = useSections();
+  const { pathname } = useLocation();
+  const current = sectionOf(pathname);
   return (
-    /* `ListPage` renders this slot immediately after `PageHeader` with no gap of
-       its own, so the strip has to carry its own breathing room — without it the
-       tabs sit flush under the description and read as part of it. Margin below
-       as well: the rule under the strip belongs to the strip, not to the table
-       that follows. */
-    <nav
-      aria-label={tr("Website sections")}
-      className="mb-5 mt-6 border-b border-[var(--border)]"
-    >
-      <ul className="flex flex-wrap items-center gap-1">
-        {ITEMS.filter((i) => canOpen(i.to)).map((i) => (
-          <li key={i.to}>
-            <NavLink
-              to={i.to}
-              end={i.end}
-              className={({ isActive }) =>
-                cn(
-                  "inline-flex h-9 items-center rounded-t-[calc(var(--radius)-2px)] border-b-2 px-3 text-sm font-medium transition-colors",
-                  "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]",
-                  isActive
-                    ? "border-[var(--primary)] text-foreground"
-                    : "border-transparent text-muted-foreground hover:text-foreground",
-                )
-              }
+    <nav aria-label={tr("Website Sections")} className="hidden md:block">
+      <ul className="sticky top-4 flex flex-col gap-0.5">
+        {sections.map((s) => (
+          <li key={s.to}>
+            <Link
+              to={s.to}
+              aria-current={current === s.to ? "page" : undefined}
+              className={cn(
+                "flex h-9 items-center rounded-[calc(var(--radius)-2px)] border-l-2 px-3 text-sm font-medium transition-colors",
+                "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]",
+                current === s.to
+                  ? "border-[var(--primary)] bg-muted text-foreground"
+                  : "border-transparent text-muted-foreground hover:text-foreground",
+              )}
             >
-              {i.label()}
-            </NavLink>
+              {s.label()}
+            </Link>
           </li>
         ))}
       </ul>
     </nav>
+  );
+}
+
+/**
+ * What every website screen draws under its hub strip: the Section picker on
+ * a phone, and the Same in Test and Live notice everywhere.
+ */
+export function WebsiteNav() {
+  const sections = useSections();
+  const { pathname } = useLocation();
+  const nav = useNavigate();
+  const current = sectionOf(pathname);
+  const id = React.useId();
+  return (
+    <div className="mb-5 mt-4 flex flex-col gap-3">
+      <div className="flex flex-col gap-1.5 md:hidden">
+        <label htmlFor={id} className="text-sm font-medium text-foreground">
+          {tr("Section")}
+        </label>
+        <Select id={id} value={current} onChange={(e) => nav(e.target.value)}>
+          {sections.map((s) => (
+            <option key={s.to} value={s.to}>
+              {s.label()}
+            </option>
+          ))}
+        </Select>
+      </div>
+      <SameInTestAndLive />
+    </div>
+  );
+}
+
+export function SameInTestAndLive() {
+  return (
+    <Callout tone="info" title={tr("Same in Test and Live.")}>
+      {tr(
+        "Your company has one website, so there is nothing to sandbox here: saving changes the real website in both environments, and Publish decides what visitors see.",
+      )}
+    </Callout>
+  );
+}
+
+/** The two columns: the side list and the screen. A phone gets one column. */
+export function WebsiteFrame({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="mx-auto w-full max-w-wide md:grid md:grid-cols-[11rem_minmax(0,1fr)] md:gap-8">
+      <div className="hidden md:block md:pt-24">
+        <WebsiteSideNav />
+      </div>
+      <div className="min-w-0">{children}</div>
+    </div>
   );
 }

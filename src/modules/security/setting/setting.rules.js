@@ -84,12 +84,17 @@ function assertValue(section, key, value) {
       throw new AppError("BAD_VALUE", "website_messages." + key + " is not valid", 422, parsed.error.flatten().fieldErrors);
     }
   }
-  if (section === "numbering" && value && typeof value === "object" && !Array.isArray(value)) {
-    if (value.padding !== undefined && (typeof value.padding !== "number" || value.padding < 0 || value.padding > 12)) {
-      throw new AppError("BAD_SCHEME", "numbering.padding must be 0–12", 422);
-    }
-    if (value.reset !== undefined && !["never", "yearly", "monthly"].includes(value.reset)) {
-      throw new AppError("BAD_SCHEME", "numbering.reset must be never|yearly|monthly", 422);
+  // A numbering scheme is @praxis/shared's, the same one Settings › Document
+  // Numbering and its route use (audit DN-07): reset yearly or never, padding
+  // 1 to 10, and no prefix, which is each company's Document Prefix (D4).
+  // "monthly" used to pass here though nothing printed a month or restarted
+  // the counter monthly, so numbers repeated each year.
+  if (section === "numbering") {
+    const parsed = require("@praxis/shared").numbering.scheme.safeParse(value);
+    if (!parsed.success) {
+      const fields = parsed.error.flatten().fieldErrors;
+      const first = Object.values(fields)[0];
+      throw new AppError("BAD_SCHEME", "numbering." + key + ": " + ((first && first[0]) || "not a numbering scheme"), 422, fields);
     }
   }
 

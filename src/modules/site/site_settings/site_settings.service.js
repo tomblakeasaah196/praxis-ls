@@ -51,6 +51,8 @@ const {
 const { SOCIAL_IDS, isValidSocialUrl } = require("@praxis/shared/design/social");
 const { coverage, siteLanguages, siteSettings: siteSettingsShared } = require("@praxis/shared");
 const countries = require("@praxis/shared/data/countries");
+// The site's switches are the one live website's, also on a TEST Public Story.
+const { liveSiteSwitches } = require("../one-website");
 
 const ref = (kind, id) => `${kind}:${id}`;
 
@@ -349,7 +351,7 @@ async function updateCareers(client, { patch, actor = {} }) {
 
 /**
  * Languages offered and the optional sections. Read and written from the
- * WEBSITE permission (MOD-29), like every other control on the public site.
+ * WEBSITE permission (MOD-80), like every other control on the public site.
  *
  * The language check runs on the way IN to French-off, not on the way out:
  * turning French off is always allowed, because the public reads stop serving
@@ -482,7 +484,7 @@ async function getEntityStory(client, entityId) {
     ownerId: entityId,
     slot: "entity-cover",
   });
-  const site = await switches.load(client);
+  const site = await liveSiteSwitches(client);
   return {
     ...story,
     // Which half of each paragraph this tenant's site needs (website v2): the
@@ -598,7 +600,7 @@ function assertStoryLanguage(story, site) {
 async function updateEntityStory(client, { entityId, patch, actor = {} }) {
   const before = await repo.getEntityStory(client, entityId);
   if (!before) throw new AppError("NOT_FOUND", "Entity not found", 404);
-  assertStoryLanguage({ ...before, ...patch }, await switches.load(client));
+  assertStoryLanguage({ ...before, ...patch }, await liveSiteSwitches(client));
   let story = patch;
   if (Array.isArray(patch.public_focus)) {
     await assertFocusCatalogue(client, patch.public_focus);
@@ -622,7 +624,7 @@ async function updateEntityStory(client, { entityId, patch, actor = {} }) {
  * The service catalogue the Story tab's focus picker offers (Decision Q8):
  * every ACTIVE service type with its transport mode derived by the SAME
  * function the public payload derives it from. Authenticated and
- * permission-gated at the route (MOD-01 or MOD-29 view — the same callers who
+ * permission-gated at the route (MOD-01 or MOD-80 view — the same callers who
  * may read a story may read the list it classifies against); nothing here is
  * stranger-facing.
  */

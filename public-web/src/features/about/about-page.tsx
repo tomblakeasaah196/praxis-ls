@@ -168,12 +168,17 @@ export function AboutPage() {
     !proof.partners.some((x) => x.kind === "client" && x.logo_id);
   const standardsShown = Boolean(s.standards.text || policies.length);
   const hasMemberships = proof.partners.some((x) => x.kind === "network");
+  // The row under the hero is the certifications Proof publishes (D10): one
+  // place to write a credential, and an expired one drops off everywhere.
+  const credentialFacts = proof.credentials.slice(0, 4).map((c) =>
+    c.issuer ? { label: c.issuer, value: c.name } : { label: c.name, value: c.identifier || c.name },
+  );
 
   return (
     <PageShell overlayHeader label={t("site.about.title")} footer>
-      <AboutHero about={about} s={s} images={images} loaded={aboutLoaded} />
+      <AboutHero about={about} s={s} images={images} loaded={aboutLoaded} hasCredentials={credentialFacts.length > 0} />
 
-      {s.credentials.length ? <CredentialsRow items={s.credentials} /> : null}
+      {credentialFacts.length ? <CredentialsRow items={credentialFacts} /> : null}
 
       {s.story.paragraphs.length ? (
         <section className="band about-split">
@@ -381,11 +386,13 @@ function AboutHero({
   s,
   images,
   loaded,
+  hasCredentials,
 }: {
   about: PublicAbout;
   s: AboutSectionsView;
   images: SiteImages;
   loaded: boolean;
+  hasCredentials: boolean;
 }) {
   const { t } = useTranslation();
   /* Until the story read answers, the headline and lead are held back (their
@@ -428,7 +435,7 @@ function AboutHero({
           {t("site.brand.talkToUs")}
         </ButtonLink>
       </div>
-      {!s.credentials.length && (about.foundedYear || about.headquarters) ? (
+      {!hasCredentials && (about.foundedYear || about.headquarters) ? (
         <dl className="about-facts">
           {about.foundedYear ? (
             <div>

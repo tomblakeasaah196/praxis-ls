@@ -11,5 +11,8 @@ const router = express.Router();
 router.use(authMiddleware);
 router.get("/:moduleKey", requirePermission(MODULE, "view"), controller.get);
 router.put("/:moduleKey", requirePermission(MODULE, "edit"), validator.put, controller.put);
+// A series' starting number (D5): MOD-70 edit, which only Super Admin holds by
+// default, and only while the series has issued nothing this year.
+router.put("/:moduleKey/start", requirePermission(MODULE, "edit"), validator.start, controller.setStart);
 
 module.exports = { basePath: "/numbering-schemes", feature: null, router };

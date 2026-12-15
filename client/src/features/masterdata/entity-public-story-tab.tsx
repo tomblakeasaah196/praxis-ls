@@ -6,7 +6,7 @@
  * and the redaction tests have existed since PR 2. Only the tab was missing, so
  * the fields were reachable by curl and by nothing else.
  *
- * ── WHY THIS TAB IS BEHIND MOD-29 AND NOT MOD-01 ──────────────────────────
+ * ── WHY THIS TAB IS BEHIND MOD-80 AND NOT MOD-01 ──────────────────────────
  *
  * The columns live on `corporate_entity`, which is master data. What they ARE
  * is website copy. `site_settings.routes.js` puts the endpoint under the
@@ -79,7 +79,7 @@ export function EntityPublicStoryTab({
   entity: Entity;
   addresses?: { type?: string | null; line1?: string | null; line2?: string | null; city?: string | null; region?: string | null; postal_code?: string | null; country_code?: string | null; po_box?: string | null; is_primary?: boolean | null }[] | null;
   onSaved: () => void;
-  /** PR-01: the Public Story write gate — MOD-01 edit OR MOD-29 edit (Decision
+  /** PR-01: the Public Story write gate — MOD-01 edit OR MOD-80 edit (Decision
    *  Q10). Every control below disables without it; the facts panel and the
    *  preview stay visible either way. */
   canEdit?: boolean;

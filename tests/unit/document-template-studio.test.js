@@ -1,0 +1,230 @@
+"use strict";
+
+/**
+ * Settings & Admin audit, Document Templates (15/12/2026).
+ *
+ *   DT-01  a real record prints on ITS entity's letterhead, and the Studio's PDF
+ *          is never stored
+ *   DT-02  the Studio grant previews sample data; a real record needs the
+ *          owning module's grant
+ *   DT-03  documents with no entity column take it from the record's file,
+ *          account or people
+ *   DT-05  a timestamp prints the company-time-zone day
+ *   DT-07  an entity stores only what differs from the default
+ *   DT-09  sample data is watermarked SAMPLE and never vaulted
+ *   DT-11  report sheets type their columns and print the period day-first
+ *   DT-17  a currency missing from the master gets its ISO minor units
+ */
+
+jest.mock("../../src/services/storage.service", () => ({
+  put: jest.fn().mockResolvedValue({ key: "vault/x.pdf", public_url: "/media/vault/x.pdf", size: 10 }),
+  get: jest.fn().mockRejectedValue(new Error("no logo")),
+}));
+jest.mock("../../src/services/documents/document.service", () => ({
+  capture: jest.fn().mockResolvedValue({ doc_id: "doc-1" }),
+}));
+jest.mock("../../src/shared/cache/identity-cache", () => ({ getGrants: jest.fn() }));
+
+const identityCache = require("../../src/shared/cache/identity-cache");
+const pdf = require("../../src/services/pdf.service");
+const kit = require("../../src/services/documents/templates/kit");
+const registry = require("../../src/services/documents/templates/registry");
+const service = require("../../src/modules/documents/template/template.service");
+const router = require("../../src/modules/documents/template/template.routes").router;
+const controller = require("../../src/modules/documents/template/template.controller");
+
+const RECORD_ENTITY = "11111111-1111-4111-8111-111111111111";
+const PICKED_ENTITY = "22222222-2222-4222-8222-222222222222";
+
+/** A tenant client that answers the invoice head and records which entity was read. */
+function client({ invoiceEntity = RECORD_ENTITY } = {}) {
+  const entityReads = [];
+  return {
+    entityReads,
+    query: jest.fn(async (sql, params) => {
+      const q = String(sql);
+      if (/FROM invoice i\b/.test(q)) {
+        return { rows: [{ invoice_id: params[0], entity_id: invoiceEntity, doc_number: "FCT-2026-0042", issued_on: "2026-07-27", status: "POSTED", currency: "XAF", service_ht: 100, disbursement_total: 0, vat_total: 0, total_ttc: 100 }] };
+      }
+      if (/FROM corporate_entity WHERE entity_id = \$1/.test(q)) {
+        entityReads.push(params[0]);
+        return { rows: [{ entity_id: params[0], legal_name: params[0] === RECORD_ENTITY ? "Record Co" : "Picked Co" }] };
+      }
+      return { rows: [] };
+    }),
+  };
+}
+
+afterEach(() => jest.restoreAllMocks());
+
+describe("DT-01 / DT-09: whose letterhead, and what is stored", () => {
+  test("generate on a real record uses the record's entity over the one picked", async () => {
+    const c = client();
+    jest.spyOn(pdf, "renderAndStore").mockResolvedValue({ doc_id: "doc-1", content_hash: "a".repeat(64) });
+    await service.generate(c, { docType: "FINAL_INVOICE", recordId: "inv-1", entityId: PICKED_ENTITY, actor: {} });
+    expect(c.entityReads).toContain(RECORD_ENTITY);
+    expect(c.entityReads).not.toContain(PICKED_ENTITY);
+  });
+
+  test("the picked entity still applies to a record that names none", async () => {
+    const c = client({ invoiceEntity: null });
+    jest.spyOn(pdf, "renderAndStore").mockResolvedValue({ doc_id: "doc-1", content_hash: "a".repeat(64) });
+    await service.generate(c, { docType: "FINAL_INVOICE", recordId: "inv-1", entityId: PICKED_ENTITY, actor: {} });
+    expect(c.entityReads).toContain(PICKED_ENTITY);
+  });
+
+  test("a record that does not load is a 404, never a sample stored under its ref", async () => {
+    const c = { query: jest.fn(async () => ({ rows: [] })) };
+    const store = jest.spyOn(pdf, "renderAndStore");
+    await expect(service.generate(c, { docType: "FINAL_INVOICE", recordId: "nope", actor: {} })).rejects.toMatchObject({ status: 404 });
+    expect(store).not.toHaveBeenCalled();
+  });
+
+  test("sample data is never vaulted and is marked SAMPLE", async () => {
+    const store = jest.spyOn(pdf, "renderAndStore");
+    let html = "";
+    jest.spyOn(pdf, "renderHtml").mockImplementation(async (h) => { html = h; return Buffer.from("PDF"); });
+    const out = await service.generate(client(), { docType: "FINAL_INVOICE", actor: {} });
+    expect(store).not.toHaveBeenCalled();
+    expect(out.sample).toBe(true);
+    expect(html).toContain('<div class="wm"><span>SAMPLE</span></div>');
+  });
+
+  test("the Studio's PDF renders the preview and stores nothing, even for a real record", async () => {
+    const store = jest.spyOn(pdf, "renderAndStore");
+    jest.spyOn(pdf, "renderHtml").mockResolvedValue(Buffer.from("PDF"));
+    const c = client();
+    const out = await service.studioPdf(c, { docType: "FINAL_INVOICE", recordId: "inv-1", entityId: PICKED_ENTITY });
+    expect(store).not.toHaveBeenCalled();
+    expect(out.filename).toBe("FCT-2026-0042.pdf");
+    expect(c.entityReads).toContain(RECORD_ENTITY);
+  });
+
+  test("the preview names the entity it shows and why (DT-04)", async () => {
+    const real = await service.preview(client(), { docType: "FINAL_INVOICE", recordId: "inv-1", entityId: PICKED_ENTITY });
+    expect(real.entity).toMatchObject({ entity_id: RECORD_ENTITY, legal_name: "Record Co" });
+    expect(real.entity_source).toBe("record");
+    const sample = await service.preview(client(), { docType: "FINAL_INVOICE", entityId: PICKED_ENTITY });
+    expect(sample.entity_source).toBe("picked");
+  });
+});
+
+describe("DT-02: the Studio grant buys the sample, not real records", () => {
+  const gate = router.requireDocTypePermission;
+  const grantsFor = (held) => identityCache.getGrants.mockImplementation(async (_c, { module }) =>
+    (held[module] ? [{ can_read: true, can_update: held[module] === "edit" }] : []));
+  const req = (docType, body = {}) => ({
+    user: { user_id: "u", role_ids: ["r"] }, params: { docType }, body,
+    identityDb: (fn) => fn({}),
+  });
+  const run = async (mw, r) => new Promise((resolve) => {
+    Promise.resolve(mw(r, {}, (err) => resolve(err || null))).catch(resolve);
+  });
+
+  test("MOD-70 alone opens a payslip's preview, flagged as not owning", async () => {
+    grantsFor({ "MOD-70": "view" });
+    const r = req("PAYSLIP");
+    expect(await run(gate("view", { studio: true }), r)).toBeNull();
+    expect(r.docAccess).toEqual({ owning: false });
+  });
+
+  test("…but a real payslip in the body is refused", async () => {
+    grantsFor({ "MOD-70": "view" });
+    const r = req("PAYSLIP", { record_id: "11111111-1111-4111-8111-111111111111" });
+    await run(gate("view", { studio: true }), r);
+    expect(await run(router.requireRecordAccess, r)).toMatchObject({ status: 403 });
+  });
+
+  test("generate, send and compose need the owning module, never MOD-70", async () => {
+    grantsFor({ "MOD-70": "edit" });
+    expect(await run(gate("edit"), req("EMPLOYMENT_CONTRACT"))).toMatchObject({ status: 403 });
+  });
+
+  test("the owning module's grant opens real records", async () => {
+    grantsFor({ "MOD-17": "view" });
+    const r = req("PAYSLIP", { record_id: "11111111-1111-4111-8111-111111111111" });
+    expect(await run(gate("view", { studio: true }), r)).toBeNull();
+    expect(await run(router.requireRecordAccess, r)).toBeNull();
+  });
+
+  test("the record picker answers empty for a Studio-only caller", async () => {
+    const tenantDb = jest.fn();
+    const res = { json: jest.fn() };
+    await controller.records({ params: { docType: "PAYSLIP" }, docAccess: { owning: false }, tenantDb }, res, () => {});
+    expect(res.json).toHaveBeenCalledWith({ data: [] });
+    expect(tenantDb).not.toHaveBeenCalled();
+  });
+});
+
+describe("DT-03: an entity for documents with no entity column", () => {
+  const loaded = async (docType, row) => {
+    const c = { query: jest.fn(async (sql) => (/WHERE (\w+\.)?\w+_id = \$1/.test(String(sql)) && !/_line|_part|allocation a LEFT/.test(String(sql)) ? { rows: [row] } : { rows: [] })) };
+    return service.loadRecord(c, docType, "rec-1");
+  };
+  test.each([
+    ["REGIE_ADVANCE", { regie_advance_id: "rec-1", entity_id: RECORD_ENTITY, amount: 1 }],
+    ["PURCHASE_REQUEST", { pr_id: "rec-1", doc_entity_id: RECORD_ENTITY }],
+    ["PAYMENT_RECEIPT", { receipt_id: "rec-1", doc_entity_id: RECORD_ENTITY, amount: 1 }],
+    ["PROFORMA_ADVANCE", { advance_id: "rec-1", doc_entity_id: RECORD_ENTITY, amount: 1 }],
+    ["WORK_ORDER", { work_order_id: "rec-1", doc_entity_id: RECORD_ENTITY }],
+    ["GRN", { grn_inbound_id: "rec-1", doc_entity_id: RECORD_ENTITY }],
+    ["CYCLE_COUNT_SHEET", { cycle_count_id: "rec-1", doc_entity_id: RECORD_ENTITY }],
+    ["TRIP_SHEET", { fleet_dispatch_id: "rec-1", doc_entity_id: RECORD_ENTITY }],
+  ])("%s carries its entity", async (docType, row) => {
+    const rec = await loaded(docType, row);
+    expect(rec.entity_id).toBe(RECORD_ENTITY);
+  });
+});
+
+describe("DT-05: a timestamp prints the company-time-zone day", () => {
+  test("00:30 in Douala is that day, not the UTC day before", () => {
+    expect(kit.dateFmt(new Date("2026-07-26T23:30:00Z"))).toBe("27/07/2026");
+  });
+  test("a calendar date never moves", () => {
+    expect(kit.dateFmt("2026-07-26")).toBe("26/07/2026");
+    expect(kit.withTimeZone("America/New_York", () => kit.dateFmt("2026-07-26"))).toBe("26/07/2026");
+  });
+  test("the zone set for a build is the one read, and is restored after", () => {
+    const at = new Date("2026-07-27T02:00:00Z");
+    expect(kit.withTimeZone("America/New_York", () => kit.dateFmt(at))).toBe("26/07/2026");
+    expect(kit.dateFmt(at)).toBe("27/07/2026");
+  });
+});
+
+describe("DT-07: an entity stores only what differs", () => {
+  test("values equal to the default are dropped, nested groups key by key", () => {
+    const base = { accent: "#123456", paper: "A4", show: { notes: true, bank: true } };
+    const merged = { accent: "#123456", paper: "Letter", show: { notes: true, bank: false } };
+    expect(service.overrideOnly(merged, base)).toEqual({ paper: "Letter", show: { bank: false } });
+  });
+  test("an empty config is 'use the default'", () => {
+    expect(service.overrideOnly({}, { accent: "#123456" })).toEqual({});
+  });
+});
+
+describe("DT-11: report sheets", () => {
+  const body = (h) => h.replace(/<style>[\s\S]*?<\/style>/g, "");
+  test("a count prints as a count, the period day-first", () => {
+    const tpl = registry.get("receivables_reminders");
+    const html = body(tpl.build(tpl.sampleData, kit.mergeCfg({}, { language: "en" }), {}, null));
+    expect(html).toMatch(/>42</);
+    expect(html).not.toMatch(/42\s*XAF/);
+    expect(html).toContain("31/07/2026");
+    expect(html).not.toContain("2026-07-31");
+  });
+  test("a rate keeps its own text and an amount stays money", () => {
+    expect(registry.kindOf("taux", "38%")).toBe("text");
+    expect(registry.kindOf("commandes", 3)).toBe("count");
+    expect(registry.kindOf("montant", 3)).toBe("money");
+  });
+});
+
+describe("DT-17: amounts", () => {
+  test("XAF with no currency master prints no decimals", () => {
+    expect(kit.money(1614483.75, "XAF", {})).toMatch(/^1\s614\s484 XAF$/);
+  });
+  test("an English sheet uses a decimal point, a French one a comma", () => {
+    expect(kit.money(12.5, "EUR", { language: "en" })).toBe("12.50 EUR");
+    expect(kit.money(12.5, "EUR", { language: "fr" })).toBe("12,50 EUR");
+  });
+});

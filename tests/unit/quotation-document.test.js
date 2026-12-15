@@ -61,9 +61,10 @@ describe("Full Proposal and Commercial Extract print the same numbers", () => {
     const extract = html("EXTRACT", language);
     expect(figures(pricingBlock(full))).toEqual(figures(pricingBlock(extract)));
     expect(figures(pricingBlock(full)).length).toBeGreaterThanOrEqual(6);
-    // And they are the record's own figures, nothing recomputed.
-    expect(figures(full)).toContain("1614483,75XAF");
-    expect(figures(extract)).toContain("1614483,75XAF");
+    // And they are the record's own figures, nothing recomputed. XAF has no
+    // minor unit, so with no currency master the total prints whole (DT-17).
+    expect(figures(full)).toContain("1614484XAF");
+    expect(figures(extract)).toContain("1614484XAF");
   });
 
   test("the pricing rows are built once, from the record", () => {

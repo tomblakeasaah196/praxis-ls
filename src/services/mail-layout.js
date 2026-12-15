@@ -63,10 +63,50 @@ function esc(s) {
 const para = (text, { size = 16, color = C.body, after = 16 } = {}) =>
   `<p style="margin:0 0 ${after}px;font-family:${FONT};font-size:${size}px;line-height:1.6;color:${color}">${esc(text)}</p>`;
 
-function button({ href, label }) {
+/* ── the company's look (owner decision D7, audit X-01) ──────────────────── */
+
+const HEX = /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i;
+const rgbOf = (hex) => {
+  let h = String(hex).slice(1);
+  if (h.length === 3) h = h.replace(/./g, (c) => c + c);
+  const n = parseInt(h, 16);
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+};
+const lum = (hex) => {
+  const [r, g, b] = rgbOf(hex).map((c) => {
+    const x = c / 255;
+    return x <= 0.03928 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4);
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+};
+const ratio = (a, b) => {
+  const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p);
+  return (x + 0.05) / (y + 0.05);
+};
+
+/**
+ * `brand` is either a plain name (the old shape) or the company's look from
+ * services/mail-brand.js: { name, primary, onPrimary, logo }. The button label
+ * is the tenant's own foreground when it reads on the fill, else whichever of
+ * ink and white reads better: a navy primary with ink on it is unreadable.
+ */
+function look(brand) {
+  const b = brand && typeof brand === "object" ? brand : { name: brand };
+  const accent = HEX.test(String(b.primary || "")) ? b.primary : C.accent;
+  const own = HEX.test(String(b.onPrimary || "")) ? b.onPrimary : null;
+  const label = own && ratio(own, accent) >= 4.5 ? own : ratio(C.ink, accent) >= ratio("#ffffff", accent) ? C.ink : "#ffffff";
+  return {
+    name: String(b.name || "Praxis LS"),
+    accent,
+    label,
+    logo: typeof b.logo === "string" && /^https:\/\//.test(b.logo) ? b.logo : null,
+  };
+}
+
+function button({ href, label }, l = look(null)) {
   return `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:8px 0 28px">
-        <tr><td bgcolor="${C.accent}" style="background:${C.accent};border-radius:10px">
-          <a href="${esc(href)}" style="display:inline-block;padding:15px 34px;font-family:${FONT};font-size:16px;font-weight:700;line-height:1.2;color:${C.ink};text-decoration:none;border-radius:10px">${esc(label)}</a>
+        <tr><td bgcolor="${l.accent}" style="background:${l.accent};border-radius:10px">
+          <a href="${esc(href)}" style="display:inline-block;padding:15px 34px;font-family:${FONT};font-size:16px;font-weight:700;line-height:1.2;color:${l.label};text-decoration:none;border-radius:10px">${esc(label)}</a>
         </td></tr>
       </table>`;
 }
@@ -84,7 +124,9 @@ function linkFallback(href, intro) {
 
 /**
  * @param {object} o
- * @param {string} o.brand        who the mail is from, shown small above the card
+ * @param {string|{name:string,primary?:string|null,onPrimary?:string|null,logo?:string|null}} o.brand
+ *        who the mail is from: a name, or the company's look (services/mail-brand.js),
+ *        whose logo heads the mail and whose primary colours the rule and button
  * @param {string} o.heading
  * @param {string} [o.preheader]  the grey preview line an inbox shows beside the subject
  * @param {string[]} [o.lead]     paragraphs above the action
@@ -95,11 +137,15 @@ function linkFallback(href, intro) {
  * @param {string} [o.footer]     one line under the whole card
  */
 function systemMailHtml({ brand, heading, preheader = "", lead = [], code = "", action = null, linkIntro = "", notes = [], footer = "" }) {
+  const l = look(brand);
+  const head = l.logo
+    ? `<img src="${esc(l.logo)}" alt="${esc(l.name)}" height="32" style="display:block;height:32px;max-width:200px;border:0">`
+    : esc(l.name);
   const rows = [
     `<h1 style="margin:0 0 20px;font-family:${FONT};font-size:26px;line-height:1.25;font-weight:700;color:${C.ink}">${esc(heading)}</h1>`,
     ...lead.map((t, i) => para(t, { after: i === lead.length - 1 ? 24 : 16 })),
     code ? codeBox(code) : "",
-    action ? button(action) : "",
+    action ? button(action, l) : "",
     action && linkIntro ? linkFallback(action.href, linkIntro) : "",
   ].filter(Boolean);
 
@@ -129,8 +175,8 @@ function systemMailHtml({ brand, heading, preheader = "", lead = [], code = "", 
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:${C.page}">
   <tr><td align="center" class="sm-outer" style="padding:40px 16px">
     <table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:600px">
-      <tr><td style="padding:0 4px 14px;font-family:${FONT};font-size:12px;line-height:1.4;font-weight:700;letter-spacing:2px;text-transform:uppercase;color:${C.quiet}">${esc(brand)}</td></tr>
-      <tr><td class="sm-pad" style="background:${C.card};border:1px solid ${C.rule};border-top:4px solid ${C.accent};border-radius:12px;padding:40px 44px">
+      <tr><td style="padding:0 4px 14px;font-family:${FONT};font-size:12px;line-height:1.4;font-weight:700;letter-spacing:2px;text-transform:uppercase;color:${C.quiet}">${head}</td></tr>
+      <tr><td class="sm-pad" style="background:${C.card};border:1px solid ${C.rule};border-top:4px solid ${l.accent};border-radius:12px;padding:40px 44px">
       ${rows.join("\n      ")}
       ${small}
       </td></tr>
@@ -143,4 +189,4 @@ function systemMailHtml({ brand, heading, preheader = "", lead = [], code = "", 
 </html>`;
 }
 
-module.exports = { systemMailHtml, SIGNATURE_SLOT, esc };
+module.exports = { systemMailHtml, SIGNATURE_SLOT, esc, look };

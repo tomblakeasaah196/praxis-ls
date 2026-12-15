@@ -194,14 +194,30 @@ export function canOpenRoute(access: NavAccess, pathname: string): boolean {
   const wanted = gatingModulesForPath(pathname);
   if (wanted.length === 0) return true;
   // Switched off for the whole organisation: nobody opens it, the CEO included.
-  const off = new Set((access.off ?? []).map((k) => k.toUpperCase()));
-  if (off.size && wanted.every((m) => off.has(m.toUpperCase()))) return false;
+  if (isSwitchedOffPath(access, pathname)) return false;
   if (access.isCeo) return true;
   const held = new Set(access.modules.map((k) => String(k).toUpperCase()));
   if (!wanted.some((m) => held.has(m.toUpperCase()))) return false;
   const path = pathname.split("?")[0].split("#")[0].replace(/\/+$/, "");
   const wider = WIDER_READ.find((w) => path === w.prefix || path.startsWith(w.prefix + "/"));
   return wider ? wider.also(access) : true;
+}
+
+/** Is `moduleKey` switched off for the company (decision D3)? */
+export function isSwitchedOff(access: NavAccess, moduleKey: string): boolean {
+  const key = moduleKey.toUpperCase();
+  return (access.off ?? []).some((k) => String(k).toUpperCase() === key);
+}
+
+/**
+ * Is this address closed because the company has its module(s) switched off,
+ * rather than because the role lacks them? The gate shows a switched-off page
+ * for it instead of a request for access nobody can grant.
+ */
+export function isSwitchedOffPath(access: NavAccess, pathname: string): boolean {
+  if (!access.off?.length) return false;
+  const wanted = gatingModulesForPath(pathname);
+  return wanted.length > 0 && wanted.every((m) => isSwitchedOff(access, m));
 }
 
 /**
@@ -237,6 +253,7 @@ export function useCanOpenRoute(): (pathname: string) => boolean {
  * server refuses it either way: this is a courtesy, never the control.
  */
 export function canDo(access: NavAccess, moduleKey: string, action: GrantAction): boolean {
+  if (isSwitchedOff(access, moduleKey)) return false;
   if (access.isCeo) return true;
   if (!access.actions) return true;
   const held = access.actions[moduleKey.toUpperCase()];
@@ -305,7 +322,9 @@ export function useCanMove(
  */
 export function useCanUseModule(moduleKey: string): boolean {
   const { access, resolved } = useShell();
-  if (!resolved || access.isCeo) return true;
+  if (!resolved) return true;
+  if (isSwitchedOff(access, moduleKey)) return false;
+  if (access.isCeo) return true;
   return access.modules.some(
     (k) => String(k).toUpperCase() === moduleKey.toUpperCase(),
   );
@@ -320,8 +339,9 @@ export function useHoldsModule(): (moduleKey: string) => boolean {
   return React.useCallback(
     (moduleKey: string) =>
       !resolved ||
-      access.isCeo ||
-      access.modules.some((k) => String(k).toUpperCase() === moduleKey.toUpperCase()),
+      (!isSwitchedOff(access, moduleKey) &&
+        (access.isCeo ||
+          access.modules.some((k) => String(k).toUpperCase() === moduleKey.toUpperCase()))),
     [access, resolved],
   );
 }

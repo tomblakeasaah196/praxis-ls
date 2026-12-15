@@ -534,6 +534,8 @@ async function main() {
     // The Library's own files, a second version, an expiring certificate, an operations file's bill of lading,
     // two documents in the Trash, and the party papers filed as the product files them (Library chapter).
     await ground.ensureLibraryData(console.warn);
+    // Settings & Admin: the Website package on, as the tenant has it, so Website Pages has its cards.
+    await ground.ensureSettingsData(console.warn);
     // Praxis AI's conversations: real reads of the TEST data, the model's side scripted (scripts/video/ai-ground.js).
     if (work.some((w) => w.item.slug === "praxis-ai")) await require("../video/ai-ground").ensureAiConversations(console.warn);
     // Control's Portal Access (an auditor) and an open access review (Control audit G-01).

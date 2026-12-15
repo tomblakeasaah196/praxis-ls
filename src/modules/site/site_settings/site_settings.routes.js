@@ -2,7 +2,7 @@
 /**
  * Website settings — the administrator's surface.
  *
- * Gated on MOD-29, the key every part of the tenant's public face rides (see
+ * Gated on MOD-80, the key every part of the tenant's public face rides (see
  * site_settings.events). NOT feature-gated: like `site_content`, a tenant must
  * be able to prepare a website before the commercial `website` package is
  * switched on. The PUBLIC reads live in `site_public` and are gated there.
@@ -18,6 +18,7 @@ const service = require("./site_settings.service");
 const events = require("./site_settings.events");
 const v = require("./site_settings.validator");
 const media = require("./site_settings.media");
+const { oneWebsite, settingsFollowsEnv } = require("../one-website");
 
 const MODULE = events.MODULE;
 const router = express.Router();
@@ -25,6 +26,10 @@ const router = express.Router();
 // Editing a tenant's website is staff work. Nothing here is reachable without
 // an account; the stranger-facing reads are a different module.
 router.use(authMiddleware);
+// One website, edited in LIVE from TEST or LIVE (D9, one-website.js). The
+// entity Public Story and the two business-record media slots follow the
+// request's environment: their rows are not website rows.
+router.use(oneWebsite({ follows: settingsFollowsEnv }));
 
 const view = requirePermission(MODULE, "view");
 const edit = requirePermission(MODULE, "edit");
@@ -32,11 +37,11 @@ const edit = requirePermission(MODULE, "edit");
 /**
  * The website-media gate, differentiated by SLOT.
  *
- * Website media is MOD-29 work — partners, credentials, leader portraits. The
+ * Website media is MOD-80 work — partners, credentials, leader portraits. The
  * entity cover is the one slot on a MOD-01-owned row, and Decision Q10 says
  * MOD-01 edit owns the entity's Public Story — whose cover control is the
  * upload/replace/remove in `entity-public-story-tab.tsx`. So the `entity-cover`
- * slot also admits MOD-01 `edit`, while every other slot stays MOD-29 only.
+ * slot also admits MOD-01 `edit`, while every other slot stays MOD-80 only.
  *
  * The slot name is a shared-schema enum, so testing it here is safe — it is
  * never interpolated into a query.
@@ -53,7 +58,7 @@ function mediaSlotGate(slotFrom = (req) => (req.body && req.body.slot)) {
   // arrow would read as a route that lost its permission gate.
   return function mediaSlotCheck(req, _res, next) {
     if (slotFrom(req) === "entity-cover") {
-      return requireAnyPermission([["MOD-01", "edit"], ["MOD-29", "edit"]])(req, _res, next);
+      return requireAnyPermission([["MOD-01", "edit"], ["MOD-80", "edit"]])(req, _res, next);
     }
     /* 14720: a role's careers photograph is recruitment's (MOD-11), uploaded
        through `/vacancies/:id/cover`. The upload here cannot name it (the
@@ -289,13 +294,13 @@ router.put("/ai-profile", edit, v.aiProfile, asyncHandler(async (req, res) => {
  * re-deriving it: two derivations is how a ship on the tracking page ends up
  * orange on the About page.
  *
- * The gate is the STORY READ's gate (MOD-01 view OR MOD-29 view — Q10): the
+ * The gate is the STORY READ's gate (MOD-01 view OR MOD-80 view — Q10): the
  * two callers who may read a story are exactly the two who may read the list
  * it classifies against, and a MOD-01 editor who cannot see the catalogue
  * would be reduced to typing a key nobody ever showed them.
  */
 router.get("/service-types",
-  requireAnyPermission([["MOD-01", "view"], ["MOD-29", "view"]]),
+  requireAnyPermission([["MOD-01", "view"], ["MOD-80", "view"]]),
   asyncHandler(async (req, res) => {
     res.json({ data: await req.tenantDb((c) => service.serviceFocusCatalogue(c)) });
   }));
@@ -304,19 +309,19 @@ router.get("/service-types",
  * The columns live on `corporate_entity`, but what they are is website copy.
  *
  * Decision Q10: MOD-01 `edit` INCLUDES Public Story edit for this module. A
- * marketing administrator who writes the homepage (MOD-29) may still write an
+ * marketing administrator who writes the homepage (MOD-80) may still write an
  * entity's public paragraph, and the entity administrator (MOD-01) may now edit
  * the whole dossier — including the Story tab — without being refused by a
- * MOD-29-only gate. The two grants are equivalent in power for this route (the
+ * MOD-80-only gate. The two grants are equivalent in power for this route (the
  * write surface is "the entity's public paragraphs, coverage, focus, cover and
  * publish switch"), so the gate is an OR rather than a second grant.
  *
  * The READ stays wide (both modules may view their own surface under MOD-01
- * `view` / MOD-29 `view`), and keeps working server-side regardless of which
+ * `view` / MOD-80 `view`), and keeps working server-side regardless of which
  * module the caller holds.
  */
 router.get("/entities/:id/story",
-  requireAnyPermission([["MOD-01", "view"], ["MOD-29", "view"]]),
+  requireAnyPermission([["MOD-01", "view"], ["MOD-80", "view"]]),
   asyncHandler(async (req, res) => {
     const data = await req.tenantDb((c) => service.getEntityStory(c, req.params.id));
     if (!data) return res.status(404).json({ error: { code: "NOT_FOUND", message: "Entity not found" } });
@@ -324,7 +329,7 @@ router.get("/entities/:id/story",
   }));
 
 router.put("/entities/:id/story",
-  requireAnyPermission([["MOD-01", "edit"], ["MOD-29", "edit"]]),
+  requireAnyPermission([["MOD-01", "edit"], ["MOD-80", "edit"]]),
   v.entityStory,
   asyncHandler(async (req, res) => {
     const data = await req.tenantDb((c) => service.updateEntityStory(c, { entityId: req.params.id, patch: req.body, actor: req.user || {} }));

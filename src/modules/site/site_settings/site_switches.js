@@ -42,14 +42,17 @@ function shape(row) {
   return out;
 }
 
-async function loadRow(client) {
-  const { rows } = await client.query("SELECT * FROM site_switches LIMIT 1");
+async function loadRow(client, schema = null) {
+  // `schema` is a checked name (one-website.js), for reading the live site's
+  // switches from a TEST connection without moving its search_path.
+  const table = schema ? `${schema}.site_switches` : "site_switches";
+  const { rows } = await client.query(`SELECT * FROM ${table} LIMIT 1`);
   return rows[0] || null;
 }
 
 /** The switches, defaults filled in. */
-async function load(client) {
-  return shape(await loadRow(client));
+async function load(client, { schema = null } = {}) {
+  return shape(await loadRow(client, schema));
 }
 
 /**

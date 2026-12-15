@@ -22,6 +22,13 @@
  *     src/services/documents/templates        invoices, waybills, PDFs
  *     src/services/spreadsheet                xlsx and CSV exports
  *     src/**\/*.copy.js, site copy            marketing and portal text
+ *     packages/shared/data/site-copy.generated.js  the website's wording, as
+ *                                            the Wording editor lists it
+ *     migrations/seeds/*website*.sql         what the website seeds put on a
+ *                                            tenant's public pages (WP-03: the
+ *                                            Home seed carried em dashes and
+ *                                            nothing read it). SQL comments
+ *                                            are out of scope like any comment.
  *     doc/manual/*.md, doc/manual/**\/*.json  the Help Center's chapters and
  *                                            its videos' manifests (the
  *                                            writers' README is doc/, and out)
@@ -76,13 +83,25 @@ const GLOBS = [
   "platform-console/src/**/*.ts",
   "public-web/**/*.tsx",
   "public-web/**/*.ts",
+  // Both forms, for each. A git pathspec "dir/**" + "/*.js" needs a "/" after
+  // "dir/", so it matched no file directly in the folder: every template
+  // (registry.js, kit.js) and every export was outside this gate while the
+  // header said they were in it (DT-12).
+  "src/services/documents/templates/*.js",
   "src/services/documents/templates/**/*.js",
+  "src/services/spreadsheet/*.js",
   "src/services/spreadsheet/**/*.js",
   // The Help Center (doc/HELP_CENTER.md): what a tenant reads in Help is the
   // guide's chapters and the words of its videos.
   "doc/manual/*.md",
   "doc/manual/**/*.json",
+  // The website's wording and the seeds that write onto its pages (WP-03).
+  "packages/shared/data/site-copy.generated.js",
+  "migrations/seeds/*website*.sql",
 ];
+
+/** A website seed is SQL: every line outside a `--` comment is data. */
+const SEED = /^migrations\/seeds\/.*\.sql$/;
 
 /** A Help Center chapter is prose, not code: every line outside a fence is copy. */
 const CHAPTER = /^doc\/manual\/[^/]+\.md$/;
@@ -213,6 +232,14 @@ for (const f of files()) {
   const src = readIfPresent(join(repoRoot, f));
   if (src === null) continue;
   const lines = src.split("\n");
+  if (SEED.test(f)) {
+    lines.forEach((line, i) => {
+      if (/^\s*--/.test(line) || exempt(lines, i)) return;
+      const data = line.replace(/\s--\s.*$/, "");
+      if (EM.test(data)) (hits[f] ||= []).push({ line: i + 1, text: data.trim().slice(0, 90) });
+    });
+    continue;
+  }
   if (CHAPTER.test(f)) {
     let fence = false;
     lines.forEach((line, i) => {

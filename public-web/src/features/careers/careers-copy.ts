@@ -49,22 +49,21 @@ export const en = {
          is true here and is not true of most careers pages: a vacancy closes
          itself on its `closes_on` date, so the list cannot go stale. */
       emptyHint:
-        "Every role we publish appears here, and each closes itself on its date — so this is the current list, not one somebody forgot to take down.",
+        "Every role we publish appears here, and each closes itself on its date, so this is the current list, not one somebody forgot to take down.",
       quietCta: "Get in touch",
       quietNote: "Think we should be hiring for something? Tell us.",
-      openTitle: "Write to us anyway",
       openLead:
-        "The right person rarely turns up the day a job is posted. Send your CV — it goes on file with the people who hire, and that file is where they look first.",
+        "The right person rarely turns up the day a job is posted. Send your CV. It goes on file with the people who hire, and that file is where they look first.",
       openCta: "Send your CV",
       openFormTitle: "Send us your CV",
       openWanted: "The kind of work you are looking for",
       openWantedHint:
-        "A line is enough — a department, a kind of cargo, a shift. It is what makes a CV findable later.",
+        "A line is enough: a department, a kind of cargo, a shift. It is what makes a CV findable later.",
       openSubmit: "Send my CV",
       openSentTitle: "Your CV is on file.",
-      openSentCv: "Reference {{reference}} — CV received.",
+      openSentCv: "Reference {{reference}}: CV received.",
       openSentNoCv:
-        "Reference {{reference}} — no CV was attached, so the team only has what you typed.",
+        "Reference {{reference}}: no CV was attached, so the team only has what you typed.",
       openSentNote:
         "No vacancy is attached, so there is no deadline to wait on. You are in the file the team searches when one opens.",
       alertTitle: "Hear about the next one",
@@ -91,7 +90,6 @@ export const en = {
       cultureTitle: "Life here",
       cultureMore: "Read the post",
       apply: "Apply for this role",
-      seeOther: "See our other open roles",
       closeNote: "Applications close",
       lookingFor: "What we are looking for",
       back: "All roles",
@@ -118,18 +116,17 @@ export const en = {
       cv: "Your CV",
       cvHint: "PDF, Word, PNG or JPG, up to 8 MB.",
       fileTypeWord: "That file type is not accepted. Send a PDF, a Word document, a PNG or a JPEG.",
-      cvRequired: "This role asks for a CV.",
       optional: "optional",
       submit: "Send application",
       sending: "Sending…",
       sentTitle: "Your application is in.",
-      sentCv: "Reference {{reference}} — CV received.",
+      sentCv: "Reference {{reference}}: CV received.",
       sentNoCv:
-        "Reference {{reference}} — no CV was attached, so the team only has what you typed.",
+        "Reference {{reference}}: no CV was attached, so the team only has what you typed.",
       sentNote:
         "Keep the reference: it is how you ask whether anything landed.",
       anotherRole: "Apply to another role",
-      err: "We could not send that. Nothing was lost — check the fields marked below and try again.",
+      err: "We could not send that. Nothing was lost. Check the fields marked below and try again.",
       limited:
         "Too many attempts from this connection. Please try again in an hour.",
     } as const;
@@ -142,22 +139,21 @@ export const fr = {
       list: "Postes ouverts",
       empty: "Aucun poste ouvert pour l’instant",
       emptyHint:
-        "Chaque poste que nous publions apparaît ici, et chacun se ferme à sa date — c’est donc la liste du jour, pas une page oubliée.",
+        "Chaque poste que nous publions apparaît ici, et chacun se ferme à sa date : c’est donc la liste du jour, pas une page oubliée.",
       quietCta: "Nous écrire",
       quietNote: "Un poste devrait exister chez nous ? Dites-le-nous.",
-      openTitle: "Écrivez-nous quand même",
       openLead:
         "La bonne personne se présente rarement le jour de l’annonce. Envoyez votre CV : il rejoint le dossier des personnes qui recrutent, et c’est là qu’elles cherchent d’abord.",
       openCta: "Envoyer votre CV",
       openFormTitle: "Envoyez-nous votre CV",
       openWanted: "Le type de poste que vous cherchez",
       openWantedHint:
-        "Une ligne suffit — un service, un type de marchandise, un rythme. C’est ce qui rend un CV retrouvable plus tard.",
+        "Une ligne suffit : un service, un type de marchandise, un rythme. C’est ce qui rend un CV retrouvable plus tard.",
       openSubmit: "Envoyer mon CV",
       openSentTitle: "Votre CV est enregistré.",
-      openSentCv: "Référence {{reference}} — CV bien reçu.",
+      openSentCv: "Référence {{reference}} : CV bien reçu.",
       openSentNoCv:
-        "Référence {{reference}} — aucun CV n’était joint, l’équipe n’a que ce que vous avez écrit.",
+        "Référence {{reference}} : aucun CV n’était joint, l’équipe n’a que ce que vous avez écrit.",
       openSentNote:
         "Aucun poste n’est rattaché, il n’y a donc pas de délai. Vous êtes dans le dossier que l’équipe consulte dès qu’un poste s’ouvre.",
       alertTitle: "Être prévenu du prochain",
@@ -180,7 +176,6 @@ export const fr = {
       cultureTitle: "La vie ici",
       cultureMore: "Lire l’article",
       apply: "Postuler à ce poste",
-      seeOther: "Voir nos autres postes ouverts",
       closeNote: "Candidatures possibles jusqu’au",
       lookingFor: "Ce que nous cherchons",
       back: "Tous les postes",
@@ -207,18 +202,17 @@ export const fr = {
       cv: "Votre CV",
       cvHint: "PDF, Word, PNG ou JPG, 8 Mo maximum.",
       fileTypeWord: "Ce type de fichier n’est pas accepté. Envoyez un PDF, un document Word, un PNG ou un JPEG.",
-      cvRequired: "Ce poste exige un CV.",
       optional: "facultatif",
       submit: "Envoyer la candidature",
       sending: "Envoi…",
       sentTitle: "Votre candidature est arrivée.",
-      sentCv: "Référence {{reference}} — CV bien reçu.",
+      sentCv: "Référence {{reference}} : CV bien reçu.",
       sentNoCv:
-        "Référence {{reference}} — aucun CV n’était joint, l’équipe n’a que ce que vous avez écrit.",
+        "Référence {{reference}} : aucun CV n’était joint, l’équipe n’a que ce que vous avez écrit.",
       sentNote:
         "Gardez la référence : c’est elle qui permet de demander si le dossier est bien arrivé.",
       anotherRole: "Postuler à un autre poste",
-      err: "Nous n’avons pas pu envoyer. Rien n’est perdu — vérifiez les champs signalés ci-dessous et réessayez.",
+      err: "Nous n’avons pas pu envoyer. Rien n’est perdu. Vérifiez les champs signalés ci-dessous et réessayez.",
       limited:
         "Trop de tentatives depuis cette connexion. Réessayez dans une heure.",
     } as const;

@@ -100,8 +100,8 @@ const CATALOGUE = [
     zone: "header",
     label: { fr: "Forme et capital", en: "Legal form & capital" },
     hint: {
-      fr: "« SARL au capital de 10 000 000 XAF » — mention obligatoire dans une grande partie de l'UE.",
-      en: "\"SARL with share capital of 10,000,000 XAF\" — a mandatory mention across much of the EU.",
+      fr: "« SARL au capital de 10 000 000 XAF » : mention obligatoire dans une grande partie de l'UE.",
+      en: "\"SARL with share capital of 10,000,000 XAF\": a mandatory mention across much of the EU.",
     },
     // Overview → Incorporation: legal form and share capital are shown there
     // together, which is also the pair this block prints.
@@ -136,7 +136,7 @@ const CATALOGUE = [
     id: "po_box",
     zone: "header",
     label: { fr: "BP / Boîte postale", en: "PO Box" },
-    hint: { fr: "BP 5120 Douala — imprimée sur l'en-tête quand elle existe.", en: "PO Box 5120 Douala — printed on letterhead when present." },
+    hint: { fr: "BP 5120 Douala, imprimée sur l'en-tête quand elle existe.", en: "PO Box 5120 Douala, printed on letterhead when present." },
     source: { tab: "Contacts & addresses", field: "address_registered" },
     toggle: ["show_po_box", "show_postal_address"],
     derive: (b) => text(b.po_box_line),
@@ -145,7 +145,7 @@ const CATALOGUE = [
     id: "postal_address",
     zone: "header",
     label: { fr: "Adresse postale complète", en: "Postal address" },
-    hint: { fr: "Adresse + BP sur deux lignes — le bloc enveloppe.", en: "Address + PO Box on two lines — the envelope block." },
+    hint: { fr: "Adresse + BP sur deux lignes : le bloc enveloppe.", en: "Address + PO Box on two lines: the envelope block." },
     source: { tab: "Contacts & addresses", field: "address_registered" },
     toggle: ["show_postal_address", "show_registered_address"],
     derive: (b) => lines(b.entity.address_lines),
@@ -211,8 +211,8 @@ const CATALOGUE = [
     zone: "footer",
     label: { fr: "Identifiants fiscaux et commerciaux", en: "Tax & trade identifiers" },
     hint: {
-      fr: "NIU, RCCM, EORI — dérivés des immatriculations. La TVA vit sur l'enregistrement fiscal, pas ici.",
-      en: "NIU, RCCM, EORI — derived from the registrations. VAT lives on the tax registration, not here.",
+      fr: "NIU, RCCM, EORI : dérivés des immatriculations. La TVA vit sur l'enregistrement fiscal, pas ici.",
+      en: "NIU, RCCM, EORI: derived from the registrations. VAT lives on the tax registration, not here.",
     },
     source: { tab: "Identity & registrations", field: "registrations" },
     toggle: ["show_registrations"],
@@ -250,8 +250,8 @@ const CATALOGUE = [
     zone: "footer",
     label: { fr: "Établissement émetteur", en: "Issuing establishment" },
     hint: {
-      fr: "Le site qui émet — sa propre référence fiscale, là où la loi l'exige.",
-      en: "The issuing site — its own tax-office reference, where the law wants it.",
+      fr: "Le site qui émet, avec sa propre référence fiscale là où la loi l'exige.",
+      en: "The issuing site, with its own tax-office reference where the law wants it.",
     },
     source: { tab: "Structure", field: "establishments" },
     toggle: ["show_establishment"],

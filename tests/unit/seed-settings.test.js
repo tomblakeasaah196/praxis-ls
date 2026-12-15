@@ -11,6 +11,7 @@ const {
 } = require("../../src/modules/security/numbering_setting/numbering_setting.validator");
 const {
   formatNumber,
+  foldStored,
 } = require("../../src/services/documents/numbering.service");
 
 const sql = fs.readFileSync(
@@ -29,14 +30,21 @@ describe("seeded numbering schemes (9050)", () => {
     expect(keys).toEqual(["MOD-49", "MOD-50", "MOD-51", "MOD-55"]);
   });
 
+  /**
+   * The seed predates D4 (15/12/2026) and stores a `prefix`, which a scheme no
+   * longer has: each company's Document Prefix leads. Read the D4 way, the
+   * seeded prefix becomes the code, so the series keeps its shape behind the
+   * company's prefix (SLAS-INV-2026-00001).
+   */
   it.each(rows)(
-    "%s parses and passes the numbering-scheme validator",
+    "%s, read the D4 way, passes the numbering-scheme validator",
     (row) => {
-      const parsed = schemas.put.safeParse({ scheme: row.value });
+      const folded = foldStored(row.key, row.value);
+      const parsed = schemas.put.safeParse({ scheme: folded });
       expect(parsed.success).toBe(true);
-      const effective = { code: row.key.replace("MOD-", ""), ...row.value };
-      const sample = formatNumber(effective, { year: 2026, seq: 1 });
-      expect(sample).toMatch(/^[A-Z]+-\d{4}-\d{5}$/); // e.g. INV-2026-00001
+      const sample = formatNumber({ prefix: "SLAS", ...folded }, { year: 2026, seq: 1 });
+      expect(sample).toMatch(/^SLAS-[A-Z]+-\d{4}-\d{5}$/); // e.g. SLAS-INV-2026-00001
+      expect(folded.code).toBe(row.value.prefix);
     },
   );
 });

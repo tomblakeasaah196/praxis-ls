@@ -19,6 +19,8 @@ const salaryAdvanceAgreement = require("./salary-advance-agreement");
 const employmentContract = require("./employment-contract");
 
 const has = (v) => v !== undefined && v !== null;
+// The empty-value marker in a cell, not copy.
+const NONE = "—";
 
 /* ── shared column sets ──────────────────────────────────────────────────── */
 const LINE_COLS = [
@@ -118,7 +120,7 @@ const FREIGHT = { client_heading_code: "FREIGHT_CARRIER", client_heading_fr: "Fr
 const PORT = { client_heading_code: "PORT_TERMINAL", client_heading_fr: "Frais Portuaires et de Terminal", client_heading_en: "Port & Terminal Charges", client_heading_sort: 40 };
 const CUSTOMS = { client_heading_code: "CUSTOMS_FORMALITIES", client_heading_fr: "Formalités Douanières", client_heading_en: "Customs Formalities", client_heading_sort: 10 };
 const sampleLines = [
-  { label: "Transit maritime — conteneur 40'", qty: 2, unit: 450000, tax: 19.25, amount: 900000, ...FREIGHT },
+  { label: "Transit maritime, conteneur 40'", qty: 2, unit: 450000, tax: 19.25, amount: 900000, ...FREIGHT },
   { label: "Manutention portuaire", qty: 1, unit: 180000, tax: 19.25, amount: 180000, ...PORT },
   { label: "Débours douane (avance)", qty: 1, unit: 320000, tax: 0, amount: 320000, is_disbursement: true, ...CUSTOMS },
 ];
@@ -357,8 +359,8 @@ const TEMPLATES = {
      */
     email: {
       subject: {
-        fr: "Bon de livraison {number}[[ — dossier {dossier_ref}]]",
-        en: "Delivery note {number}[[ — file {dossier_ref}]]",
+        fr: "Bon de livraison {number}[[, dossier {dossier_ref}]]",
+        en: "Delivery note {number}[[, file {dossier_ref}]]",
       },
       body: {
         fr: "Bonjour,\n\n"
@@ -519,7 +521,7 @@ const TEMPLATES = {
       const positionBand = pos && pos.total > 1
         ? k.ruledBlock({ fr: "Avancement de la livraison", en: "Delivery progress" },
           `<div class="cols3">`
-          + `<div><span class="muted">${k.t({ fr: "Livraison", en: "Delivery" }, lang)}:</span> <b>${k.esc(pos.sequence || "—")}${pos.of_notes ? ` / ${k.esc(pos.of_notes)}` : ""}</b></div>`
+          + `<div><span class="muted">${k.t({ fr: "Livraison", en: "Delivery" }, lang)}:</span> <b>${k.esc(pos.sequence || NONE)}${pos.of_notes ? ` / ${k.esc(pos.of_notes)}` : ""}</b></div>`
           + `<div><span class="muted">${k.t({ fr: "Conteneurs livrés", en: "Containers delivered" }, lang)}:</span> <b>${k.esc(pos.delivered)} / ${k.esc(pos.total)}</b></div>`
           /*
            * IN TRANSIT IS ITS OWN FIGURE, and it is why "still to come" alone
@@ -584,7 +586,7 @@ const TEMPLATES = {
           const body = c
             ? c.container_type_code
               ? `<b>${k.esc(String(c.qty || 1))} × ${k.esc(c.container_type_code)}</b>`
-              : `<b>${k.esc(c.container_no || "—")}</b>${c.seal_no ? `<span class="muted"> / ${k.esc(c.seal_no)}</span>` : ""}`
+              : `<b>${k.esc(c.container_no || NONE)}</b>${c.seal_no ? `<span class="muted"> / ${k.esc(c.seal_no)}</span>` : ""}`
             : '<span style="color:#c3c9d2;">______________</span>';
           const again = c && c.redelivery_reason
             ? `<div class="muted" style="font-size:calc(6.4pt * var(--k));">↻ ${k.esc(c.redelivery_reason)}</div>`
@@ -727,8 +729,8 @@ const TEMPLATES = {
      */
     email: {
       subject: {
-        fr: "Ordre de transit {number}[[ — dossier {dossier_ref}]] — signature requise",
-        en: "Transit order {number}[[ — file {dossier_ref}]] — signature required",
+        fr: "Ordre de transit {number}[[, dossier {dossier_ref}]]: signature requise",
+        en: "Transit order {number}[[, file {dossier_ref}]]: signature required",
       },
       body: {
         fr: "Bonjour,\n\n"
@@ -912,7 +914,7 @@ const TEMPLATES = {
       const regimeRow = k.pairRow([
         k.ruledBlock({ fr: "Régime douanier sollicité", en: "Requested customs regime" }, `${regimes}${otherRegime}`, cfgFit, { wide: true }),
         k.ruledBlock({ fr: "Lieu de livraison", en: "Place of delivery" },
-          `<b>${k.esc(data.place_of_delivery || "—")}</b>`, cfgFit),
+          `<b>${k.esc(data.place_of_delivery || NONE)}</b>`, cfgFit),
       ]);
 
       /* ── Liability ──────────────────────────────────────────────────────
@@ -928,7 +930,7 @@ const TEMPLATES = {
       const liability = k.ruledBlock({ fr: "Assurance et avaries", en: "Insurance and damage" },
         `<div class="cols2"><div>`
         + `<div class="subh">${k.t({ fr: "Couverture d'assurance", en: "Insurance cover" }, lang)}</div>`
-        + k.clause(!insuredByUs, { fr: `NON couverte par ${co} — à la charge du client`, en: `NOT covered by ${co} — carried by the client` }, cfgFit)
+        + k.clause(!insuredByUs, { fr: `NON couverte par ${co}, à la charge du client`, en: `NOT covered by ${co}, carried by the client` }, cfgFit)
         + k.clause(insuredByUs, { fr: `Couverte par ${co}`, en: `Covered by ${co}` }, cfgFit)
         + `</div><div>`
         + `<div class="subh">${k.t({ fr: "En cas d'avaries, le constat d'expert", en: "In case of damage, the surveyor" }, lang)}</div>`
@@ -974,7 +976,7 @@ const TEMPLATES = {
       const strip = k.signStrip([
         {
           title: { fr: "Visa / cachet du client", en: "Client signature / stamp" },
-          hint: k.t({ fr: "Bon pour accord — signature et cachet", en: "Agreed — signature and company stamp" }, lang),
+          hint: k.t({ fr: "Bon pour accord : signature et cachet", en: "Agreed: signature and company stamp" }, lang),
           line: signedOn,
         },
         {
@@ -1275,13 +1277,13 @@ const TEMPLATES = {
         }, lang));
       }
       if (data.over_budget_reason) {
-        notes.push(`${k.t({ fr: "Dépassement de budget", en: "Over budget" }, lang)} — ${k.esc(data.over_budget_reason)}`);
+        notes.push(`${k.t({ fr: "Dépassement de budget", en: "Over budget" }, lang)}: ${k.esc(data.over_budget_reason)}`);
       }
       if (data.settlement_reason) {
-        notes.push(`${k.t({ fr: "Soldée partiellement", en: "Settled short" }, lang)} — ${k.esc(data.settlement_reason)}`);
+        notes.push(`${k.t({ fr: "Soldée partiellement", en: "Settled short" }, lang)}: ${k.esc(data.settlement_reason)}`);
       }
       if (data.rejection_reason) {
-        notes.push(`${k.t({ fr: "Motif du rejet", en: "Rejected because" }, lang)} — ${k.esc(data.rejection_reason)}`);
+        notes.push(`${k.t({ fr: "Motif du rejet", en: "Rejected because" }, lang)}: ${k.esc(data.rejection_reason)}`);
       }
       const remarksHtml = notes.length || data.remarks
         ? k.section({ fr: "Remarques", en: "Remarks" },
@@ -1349,7 +1351,7 @@ const TEMPLATES = {
    * amount rather than a line buried in a totals block.
    */
   CASH_PAYMENT_RECEIPT: {
-    docType: "CASH_PAYMENT_RECEIPT", title: { fr: "Reçu de décaissement", en: "Payment receipt" }, module: "costing/cash_request",
+    docType: "CASH_PAYMENT_RECEIPT", title: { fr: "Reçu de décaissement", en: "Cash payment receipt" }, module: "costing/cash_request",
     fields: ["instalment", "balance to run", "two seals", "approval date"],
     build: (data, cfg, entity, verify) => {
       const lang = cfg.language;
@@ -1423,7 +1425,7 @@ const TEMPLATES = {
       dossier_ref: "SBX-2026-0001", amount: 1000000, request_total: 2848000,
       paid_to_date: 1000000, balance: 1848000, amount_in_words: 1000000,
       method: "CASH", treasury_account: "Caisse principale", beneficiary: "DHL Global Forwarding",
-      memo: "Première tranche — droits de douane",
+      memo: "Première tranche, droits de douane",
       party: { name: "Jean Mballa", lines: ["SLAS-137", "Chef de quai"] },
       seals: [], currency: "XAF",
     },
@@ -1500,7 +1502,7 @@ const TEMPLATES = {
       exchange_rate: 1,
       seals: [],
       currency: "XAF",
-      remarks: "Carrier rate confirmed on 25/07 — valid for 14 days.",
+      remarks: "Carrier rate confirmed on 25/07, valid for 14 days.",
     },
   },
 
@@ -1617,8 +1619,8 @@ const TEMPLATES = {
       totals: { budget_ttc: 2810000, disbursed: 2810000, actual_ttc: 2722000, variance: 88000, returned: 88000, outstanding: 0 },
       grades: { execution: { key: "OVER_BUDGET", label: "Over budget", percent: 0.4 }, accountability: { key: "ACCOUNTED", label: "Fully accounted for", amount: 0 }, commercial: { key: "NO_QUOTE", label: "No accepted quotation", percent: null } },
       grade_sentences: [
-        "Did we execute to plan? Over budget — 12 000 past the allowance, reason on file.",
-        "Is the cash accounted for? Yes — everything not spent came back to the vault.",
+        "Did we execute to plan? Over budget: 12 000 past the allowance, reason on file.",
+        "Is the cash accounted for? Yes: everything not spent came back to the vault.",
         "Did the file make money? No accepted quotation on file, so the margin question does not arise.",
       ],
       prepared_by_name: "Jean Mballa", prepared_at: "2026-07-30",
@@ -1706,7 +1708,7 @@ const TEMPLATES = {
   },
 
   GRN: {
-    docType: "GRN", title: { fr: "Bon de réception", en: "Goods-received note" }, module: "wms/inbound", fields: ["QA sign-off"],
+    docType: "GRN", title: { fr: "Bon de réception entrepôt", en: "Warehouse goods receipt" }, module: "wms/inbound", fields: ["QA sign-off"],
     build: (d, cfg, entity, verify) => {
       const col = [{ key: "item", label: { fr: "Article", en: "Item" } }, { key: "ordered", label: { fr: "Commandé", en: "Ordered" }, num: true }, { key: "received", label: { fr: "Reçu", en: "Received" }, num: true }, { key: "condition", label: { fr: "État", en: "Condition" } }];
       const body = [
@@ -1753,7 +1755,7 @@ const TEMPLATES = {
       ].join("");
       return k.shell("GRN " + (d.number || ""), body, cfg);
     },
-    sampleData: { number: "SLAS-GRN-2026-0044", date: "2026-07-27", po_ref: "BC-2026-0031", supplier_invoice_ref: "INV-9921", supplier: "Établissements TENOR", supplier_lines: ["Douala, Cameroun", "NIU M042116033580Q"], lines: [{ item: "Ciment 50kg", ordered: "500", received: "500", condition: "Bon" }, { item: "Palettes bois", ordered: "24", received: "22", condition: "2 endommagées" }], note: "Réception partielle — 2 palettes manquantes à réclamer.", received_by_name: "Jean Mballa", received_by_title: "Chef de quai", currency: "XAF" },
+    sampleData: { number: "SLAS-GRN-2026-0044", date: "2026-07-27", po_ref: "BC-2026-0031", supplier_invoice_ref: "INV-9921", supplier: "Établissements TENOR", supplier_lines: ["Douala, Cameroun", "NIU M042116033580Q"], lines: [{ item: "Ciment 50kg", ordered: "500", received: "500", condition: "Bon" }, { item: "Palettes bois", ordered: "24", received: "22", condition: "2 endommagées" }], note: "Réception partielle : 2 palettes manquantes à réclamer.", received_by_name: "Jean Mballa", received_by_title: "Chef de quai", currency: "XAF" },
   },
 
   TRIP_SHEET: {
@@ -1871,11 +1873,11 @@ const TEMPLATES = {
       const body = [
         k.standardHead(entity, cfg, { title: { fr: "Lettre d'autorisation de signature", en: "Signatory authorisation letter" }, number: d.number, meta: [[{ fr: "Date", en: "Date" }, k.dateFmt(d.date)]] }),
         k.parties([{ label: { fr: "À l'attention de", en: "To" }, name: d.bank_name, lines: [d.branch].filter(Boolean) }], cfg),
-        k.section({ fr: "Compte", en: "Account" }, `<div class="box">${account || "—"}</div>`, cfg),
+        k.section({ fr: "Compte", en: "Account" }, `<div class="box">${account || NONE}</div>`, cfg),
         `<p style="margin:14px 2px">${text}</p>`,
         k.section({ fr: "Signataires habilités", en: "Authorised signatories" }, k.lineTable(col, rows, cfg), cfg),
         `<p style="margin:14px 2px">${lang === "fr" ? "Veuillez agréer, Madame, Monsieur, l'expression de nos salutations distinguées." : "Yours faithfully,"}</p>`,
-        k.signerBlock([{ label: { fr: "Pour la société — représentant légal", en: "For the company — legal representative" }, name: d.signed_by || "" }], cfg),
+        k.signerBlock([{ label: { fr: "Pour la société, représentant légal", en: "For the company, legal representative" }, name: d.signed_by || "" }], cfg),
         k.standardFoot(entity, cfg, verify),
       ].join("");
       return k.shell("Bank authorisation " + (d.account_number || ""), body, cfg);
@@ -1897,13 +1899,13 @@ const TEMPLATES = {
       const msgs = (d.messages || []).map((m) => `<div class="box" style="margin-bottom:6px"><div class="micro">${k.esc(m.at)} · ${k.esc(m.author)}</div><div>${k.esc(m.text)}</div></div>`).join("");
       const body = [
         k.standardHead(entity, cfg, { title: { fr: "Export certifié de conversation", en: "Certified conversation export" }, number: d.number, meta: [[{ fr: "Canal", en: "Channel" }, d.channel], [{ fr: "Période", en: "Period" }, d.period]] }),
-        k.section({ fr: "Chaîne de possession", en: "Chain of custody" }, `<div class="box">${k.t({ fr: "Empreinte", en: "Hash" }, cfg.language)}: ${k.esc(d.hash || "—")}</div>`, cfg),
-        k.section({ fr: "Messages", en: "Messages" }, msgs || `<div class="muted">—</div>`, cfg),
+        k.section({ fr: "Chaîne de possession", en: "Chain of custody" }, `<div class="box">${k.t({ fr: "Empreinte", en: "Hash" }, cfg.language)}: ${k.esc(d.hash || NONE)}</div>`, cfg),
+        k.section({ fr: "Messages", en: "Messages" }, msgs || `<div class="muted">${NONE}</div>`, cfg),
         k.standardFoot(entity, cfg, verify),
       ].join("");
       return k.shell("Certified export " + (d.number || ""), body, cfg);
     },
-    sampleData: { number: "EXP-2026-0003", channel: "WhatsApp — CIMENCAM", period: "2026-07", hash: "a1b2c3d4e5f6a7b8", messages: [{ at: "2026-07-20 10:12", author: "Agent", text: "Bonjour, votre conteneur est arrivé au port." }, { at: "2026-07-20 10:15", author: "Client", text: "Merci, quand pouvons-nous le récupérer ?" }], currency: "XAF" },
+    sampleData: { number: "EXP-2026-0003", channel: "WhatsApp, CIMENCAM", period: "2026-07", hash: "a1b2c3d4e5f6a7b8", messages: [{ at: "2026-07-20 10:12", author: "Agent", text: "Bonjour, votre conteneur est arrivé au port." }, { at: "2026-07-20 10:15", author: "Client", text: "Merci, quand pouvons-nous le récupérer ?" }], currency: "XAF" },
   },
 };
 
@@ -1916,38 +1918,77 @@ const TEMPLATES = {
 const humanize = (s) => String(s).replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
 const isNum = (v) => typeof v === "number";
 
-function arrayTable(arr, cfg) {
-  if (!Array.isArray(arr) || !arr.length) return `<div class="muted">—</div>`;
+/*
+ * A TYPED COLUMN, NOT EVERY NUMBER AS MONEY (DT-11). The generic report sheet
+ * printed `jours_retard: 42` as "42 XAF" and `commandes: 3` as "3 XAF". A key
+ * now says what it holds: a count or a number of days prints as a plain
+ * figure, a rate as it came, an ISO day as dd/mm/yyyy, and only what is left
+ * is an amount. A report can name its own columns in `types`, which wins.
+ */
+const COUNT_KEY = /(^|_)(count|nb|qty|quantity|commandes|orders|jours|days|jours_retard|days_overdue|lines|lignes|items|n)($|_)/i;
+const RATE_KEY = /(^|_)(taux|rate|pct|percent|ratio)($|_)/i;
+const ISO_DAY = /^\d{4}-\d{2}-\d{2}(?:T[\d:.]+(?:Z|[+-]\d{2}:?\d{2})?)?$/;
+function kindOf(key, value, types) {
+  if (types && types[key]) return types[key];
+  if (typeof value === "string" && ISO_DAY.test(value)) return "date";
+  if (!isNum(value)) return "text";
+  if (RATE_KEY.test(key)) return "rate";
+  if (COUNT_KEY.test(key)) return "count";
+  return "money";
+}
+function cellText(kind, value, cfg) {
+  if (value === undefined || value === null) return "";
+  if (kind === "money") return k.xaf(value, cfg);
+  if (kind === "count") return k.figure(value, "XAF", cfg);
+  if (kind === "rate") return `${value}%`;
+  if (kind === "date") return k.dateFmt(value);
+  return String(value);
+}
+
+function arrayTable(arr, cfg, types) {
+  if (!Array.isArray(arr) || !arr.length) return `<div class="muted">${NONE}</div>`;
   const keys = Object.keys(arr[0]);
-  const cols = keys.map((kk) => ({ key: kk, label: humanize(kk), num: isNum(arr[0][kk]) }));
-  const rows = arr.map((r) => { const o = {}; for (const kk of keys) o[kk] = isNum(r[kk]) ? k.xaf(r[kk], cfg) : String(r[kk] === undefined || r[kk] === null ? "" : r[kk]); return o; });
+  const kinds = Object.fromEntries(keys.map((kk) => [kk, kindOf(kk, arr[0][kk], types)]));
+  const cols = keys.map((kk) => ({ key: kk, label: humanize(kk), num: ["money", "count", "rate"].includes(kinds[kk]) }));
+  const rows = arr.map((r) => { const o = {}; for (const kk of keys) o[kk] = cellText(kinds[kk], r[kk], cfg); return o; });
   return k.lineTable(cols, rows, cfg);
 }
 function kvBox(pairs) {
   return `<table class="totals" style="width:360px;margin-left:0">${pairs.map((p) => `<tr><td class="muted">${k.esc(p[0])}</td><td class="num">${k.esc(p[1])}</td></tr>`).join("")}</table>`;
 }
-function autoBlocks(data, cfg) {
-  if (Array.isArray(data)) return arrayTable(data, cfg);
+function autoBlocks(data, cfg, types) {
+  if (Array.isArray(data)) return arrayTable(data, cfg, types);
   if (data && typeof data === "object") {
     const out = [];
     const scalars = [];
     for (const [key, val] of Object.entries(data)) {
       if (val === null || val === undefined || key === "period") continue;
-      if (Array.isArray(val)) out.push(k.section(humanize(key), arrayTable(val, cfg), cfg));
-      else if (typeof val === "object") out.push(k.section(humanize(key), autoBlocks(val, cfg), cfg));
-      else scalars.push([humanize(key), isNum(val) ? k.xaf(val, cfg) : String(val)]);
+      if (Array.isArray(val)) out.push(k.section(humanize(key), arrayTable(val, cfg, types), cfg));
+      else if (typeof val === "object") out.push(k.section(humanize(key), autoBlocks(val, cfg, types), cfg));
+      else scalars.push([humanize(key), cellText(kindOf(key, val, types), val, cfg)]);
     }
     if (scalars.length) out.unshift(kvBox(scalars));
     return out.join("");
   }
   return `<div class="box">${k.esc(String(data))}</div>`;
 }
-function reportBuild(title) {
+/**
+ * A report's period as a person reads it: an ISO day day-first, a range as
+ * "from to", and a period code ("2026-07") as written.
+ */
+function periodText(p) {
+  if (!p) return "";
+  const day = (v) => (typeof v === "string" && ISO_DAY.test(v) ? k.dateFmt(v) : String(v));
+  if (typeof p !== "object") return day(p);
+  if (p.period_code) return String(p.period_code);
+  if (p.from && p.to) return `${day(p.from)} - ${day(p.to)}`;
+  return day(p.from || p.as_of || "");
+}
+function reportBuild(title, types) {
   return (data, cfg, entity, verify) => {
-    const p = data && data.period;
-    const periodStr = p ? (typeof p === "object" ? (p.period_code || p.from || p.as_of || "") : p) : "";
+    const periodStr = periodText(data && data.period);
     const meta = [[{ fr: "Édité le", en: "Generated" }, k.dateFmt(new Date())], periodStr ? [{ fr: "Période", en: "Period" }, periodStr] : null].filter(Boolean);
-    const body = [k.standardHead(entity, cfg, { title: title, meta: meta }), autoBlocks(data, cfg), k.standardFoot(entity, cfg, verify)].join("");
+    const body = [k.standardHead(entity, cfg, { title: title, meta: meta }), autoBlocks(data, cfg, types), k.standardFoot(entity, cfg, verify)].join("");
     return k.shell(k.t(title, cfg.language), body, cfg);
   };
 }
@@ -1958,7 +1999,7 @@ const REPORT_SPECS = [
   ["balance_sheet", { fr: "Bilan", en: "Balance sheet" }, "vault/report", { period: { as_of: "2026-07-31" }, actif: [{ poste: "Immobilisations", montant: 12000000 }, { poste: "Créances clients", montant: 4600000 }, { poste: "Trésorerie", montant: 5200000 }], passif: [{ poste: "Capital", montant: 10000000 }, { poste: "Résultat", montant: 9100000 }, { poste: "Dettes fournisseurs", montant: 2700000 }] }],
   ["trial_balance", { fr: "Balance générale", en: "Trial balance" }, "vault/report", { period: { period_code: "2026-07" }, rows: [{ account: "411 Clients", debit: 4600000, credit: 0 }, { account: "401 Fournisseurs", debit: 0, credit: 2700000 }, { account: "70 Ventes", debit: 0, credit: 18500000 }], totals: { debit: 23100000, credit: 23100000 } }],
   ["cash_flow", { fr: "Flux de trésorerie (TAFIRE)", en: "Cash flow (TAFIRE)" }, "vault/report", { period: { period_code: "2026-07" }, exploitation: 7200000, investissement: -3000000, financement: 1000000, variation_tresorerie: 5200000 }],
-  ["receivables_ageing", { fr: "Balance âgée clients", en: "Receivables ageing" }, "vault/report", { period: { as_of: "2026-07-31" }, buckets: [{ tranche: "Courant", montant: 2100000 }, { tranche: "1–30 j", montant: 900000 }, { tranche: "31–60 j", montant: 600000 }, { tranche: "60+ j", montant: 1000000 }], total: 4600000 }],
+  ["receivables_ageing", { fr: "Balance âgée clients", en: "Receivables ageing" }, "vault/report", { period: { as_of: "2026-07-31" }, buckets: [{ tranche: "Courant", montant: 2100000 }, { tranche: "1-30 j", montant: 900000 }, { tranche: "31-60 j", montant: 600000 }, { tranche: "60+ j", montant: 1000000 }], total: 4600000 }],
   ["receivables_reminders", { fr: "Relances clients", en: "Dunning list" }, "vault/report", { period: { as_of: "2026-07-31" }, rows: [{ client: "CIMENCAM", facture: "FCT-2026-0001", jours_retard: 42, montant: 1607900 }] }],
   ["dossier_360", { fr: "Dossier 360°", en: "Operations file 360" }, "vault/report", { reference: "SBX-2026-0001", client: "CIMENCAM", statut: "En cours", marge: 620000, jalons: [{ jalon: "Arrivée navire", statut: "Fait" }, { jalon: "Dédouanement", statut: "En cours" }] }],
   ["cash_position", { fr: "Position de trésorerie", en: "Cash position" }, "vault/report", { period: { as_of: "2026-07-31" }, comptes: [{ compte: "Banque Afriland", solde: 4200000 }, { compte: "Mobile money", solde: 300000 }, { compte: "Caisse", solde: 700000 }], total: 5200000 }],
@@ -1983,8 +2024,12 @@ const TAX_SPECS = [
     totals: { gross: 1470000, cnps_base: 1370000, employee_pension: 57540, employer_pension: 57540, employer_family: 95900, employer_injury: 23975, total: 234955 },
   }],
 ];
+// Columns a key name cannot type on its own. The rest are typed by kindOf.
+const REPORT_TYPES = {
+  dossier_margin_portfolio: { taux: "text" },
+};
 for (const [docType, title, moduleHint, sampleData] of [...REPORT_SPECS, ...TAX_SPECS]) {
-  TEMPLATES[docType] = { docType, title, module: moduleHint, report: true, fields: ["branded statement"], build: reportBuild(title), sampleData };
+  TEMPLATES[docType] = { docType, title, module: moduleHint, report: true, fields: ["branded statement"], build: reportBuild(title, REPORT_TYPES[docType]), sampleData };
 }
 
 /* ── Bespoke statutory forms (faithful Cameroon structure; refine to pixel-exact
@@ -2001,11 +2046,11 @@ function vatReturnBuild(data, cfg, entity, verify) {
   const net = data.net !== undefined ? Number(data.net) : (data.net_a_payer !== undefined ? Number(data.net_a_payer) : collected - deductible);
   const due = data.vat_due !== undefined ? Number(data.vat_due) : firstNum(data.net_a_payer, Math.max(net, 0));
   const credit = data.vat_credit !== undefined ? Number(data.vat_credit) : Math.max(-net, 0);
-  const period = data.period && (data.period.period_code || data.period.from || "");
+  const period = periodText(data.period);
   const meta = [[{ fr: "Régime", en: "Regime" }, "Réel / Actual"], period ? [{ fr: "Période", en: "Period" }, period] : null, entity.niu ? [{ fr: "NIU", en: "Tax ID" }, entity.niu] : null].filter(Boolean);
   const body = [
     k.standardHead(entity, cfg, { title: { fr: "Déclaration de TVA", en: "VAT return" }, meta: meta }),
-    k.section({ fr: "Taux", en: "Rate" }, `<div class="box">TVA 19,25% — droit commun / standard rate</div>`, cfg),
+    k.section({ fr: "Taux", en: "Rate" }, `<div class="box">TVA 19,25% : droit commun / standard rate</div>`, cfg),
     k.section({ fr: "Liquidation", en: "Computation" }, formTable([
       [k.t({ fr: "TVA collectée (aval)", en: "Output VAT (collected)" }, cfg.language), collected],
       [k.t({ fr: "TVA déductible (amont)", en: "Input VAT (deductible)" }, cfg.language), deductible],
@@ -2038,8 +2083,8 @@ function cnpsBuild(data, cfg, entity, verify) {
     k.standardHead(entity, cfg, { title: { fr: "Déclaration CNPS (DIPE)", en: "CNPS declaration" }, meta: meta }),
     rows.length ? k.section({ fr: "Détail des cotisations", en: "Contributions detail" }, k.lineTable(cols, trows, cfg), cfg) : "",
     k.section({ fr: "Récapitulatif", en: "Summary" }, formTable([
-      [k.t({ fr: "Pension — part salariale (4,2%)", en: "Pension — employee (4.2%)" }, cfg.language), firstNum(totals.employee_pension, data.part_salariale)],
-      [k.t({ fr: "Pension — part patronale (4,2%)", en: "Pension — employer (4.2%)" }, cfg.language), firstNum(totals.employer_pension)],
+      [k.t({ fr: "Pension, part salariale (4,2%)", en: "Pension, employee (4.2%)" }, cfg.language), firstNum(totals.employee_pension, data.part_salariale)],
+      [k.t({ fr: "Pension, part patronale (4,2%)", en: "Pension, employer (4.2%)" }, cfg.language), firstNum(totals.employer_pension)],
       [k.t({ fr: "Prestations familiales (7%)", en: "Family benefits (7%)" }, cfg.language), firstNum(totals.employer_family)],
       [k.t({ fr: "Accidents du travail", en: "Work-injury" }, cfg.language), firstNum(totals.employer_injury)],
       [k.t({ fr: "TOTAL À VERSER", en: "TOTAL DUE" }, cfg.language), firstNum(totals.total, data.total_a_verser), true],
@@ -2055,7 +2100,7 @@ function dsfBuild(data, cfg, entity, verify) {
   const result = firstNum(data.resultat, data.result, data.net_result);
   const isRate = data.is_rate !== undefined ? Number(data.is_rate) : 33; // Cameroon IS 30% + 10% CAC.
   const is = data.impot_societes !== undefined ? Number(data.impot_societes) : Math.round(Math.max(result, 0) * isRate / 100);
-  const period = data.period && (data.period.period_code || data.period.as_of || "");
+  const period = periodText(data.period);
   const meta = [
     entity.legal_name ? [{ fr: "Contribuable", en: "Taxpayer" }, entity.legal_name] : null,
     entity.niu ? [{ fr: "NIU", en: "Tax ID" }, entity.niu] : null,
@@ -2067,27 +2112,27 @@ function dsfBuild(data, cfg, entity, verify) {
   const produits = data.produits || [], charges = data.charges || [], actif = data.actif || [], passif = data.passif || [];
   const sections = [
     k.standardHead(entity, cfg, { title: { fr: "Déclaration Statistique et Fiscale (DSF)", en: "Statistical & tax return (DSF)" }, meta: meta }),
-    k.section({ fr: "Cadre A — Identification", en: "Section A — Identification" }, `<div class="box">${k.t({ fr: "Régime du réel — Système comptable OHADA (SYSCOHADA révisé)", en: "Actual regime — OHADA accounting (revised SYSCOHADA)" }, cfg.language)}</div>`, cfg),
+    k.section({ fr: "Cadre A : Identification", en: "Section A: Identification" }, `<div class="box">${k.t({ fr: "Régime du réel, Système comptable OHADA (SYSCOHADA révisé)", en: "Actual regime, OHADA accounting (revised SYSCOHADA)" }, cfg.language)}</div>`, cfg),
   ];
   if (produits.length || charges.length) {
-    sections.push(k.section({ fr: "Cadre B — Compte de résultat", en: "Section B — Income statement" }, [
+    sections.push(k.section({ fr: "Cadre B : Compte de résultat", en: "Section B: Income statement" }, [
       produits.length ? k.lineTable(stmtCols({ fr: "Produits", en: "Income" }), mapStmt(produits), cfg) : "",
       charges.length ? k.lineTable(stmtCols({ fr: "Charges", en: "Expenses" }), mapStmt(charges), cfg) : "",
     ].join(""), cfg));
   }
   if (actif.length || passif.length) {
-    sections.push(k.section({ fr: "Cadre C — Bilan", en: "Section C — Balance sheet" }, [
+    sections.push(k.section({ fr: "Cadre C : Bilan", en: "Section C: Balance sheet" }, [
       actif.length ? k.lineTable(stmtCols({ fr: "Actif", en: "Assets" }), mapStmt(actif), cfg) : "",
       passif.length ? k.lineTable(stmtCols({ fr: "Passif", en: "Liabilities & equity" }), mapStmt(passif), cfg) : "",
     ].join(""), cfg));
   }
   sections.push(
-    k.section({ fr: "Cadre D — Détermination de l'impôt", en: "Section D — Tax computation" }, formTable([
+    k.section({ fr: "Cadre D : Détermination de l'impôt", en: "Section D: Tax computation" }, formTable([
       [k.t({ fr: "Chiffre d'affaires", en: "Turnover" }, cfg.language), ca],
       [k.t({ fr: "Résultat de l'exercice", en: "Result for the year" }, cfg.language), result],
       [`${k.t({ fr: "Impôt sur les sociétés", en: "Corporate income tax" }, cfg.language)} (${isRate}%)`, is, true],
     ], cfg), cfg),
-    `<p class="muted" style="margin-top:8px">${k.t({ fr: "Résumé structuré SYSCOHADA — à compléter sur la liasse officielle DGI.", en: "Structured SYSCOHADA summary — file on the official DGI liasse." }, cfg.language)}</p>`,
+    `<p class="muted" style="margin-top:8px">${k.t({ fr: "Résumé structuré SYSCOHADA, à compléter sur la liasse officielle DGI.", en: "Structured SYSCOHADA summary, to file on the official DGI liasse." }, cfg.language)}</p>`,
     k.standardFoot(entity, cfg, verify),
   );
   return k.shell("DSF", sections.join(""), cfg);
@@ -2143,7 +2188,7 @@ function certificateBuild(d, cfg, entity) {
     // 2. Every party, with the provenance of their address.
     k.section({ fr: "2. Les parties", en: "2. The parties" },
       d.parties.map((p) => `<div class="box" style="margin-bottom:8px">${rows([
-        [T("Ordre", "Order"), `${p.sequence_no} — ${p.party_kind}`],
+        [T("Ordre", "Order"), `${p.sequence_no}: ${p.party_kind}`],
         [T("Nom", "Name"), [p.full_name, p.party_role].filter(Boolean).join(" · ")],
         [T("Adresse", "Address"), p.email],
         [T("Origine de l'adresse", "Provenance of the address"), p.source_words],
@@ -2218,7 +2263,7 @@ function certificateBuild(d, cfg, entity) {
 
     `<p class="muted" style="margin-top:14px;font-size:9.5px">${k.esc(T(
       `Document généré le ${when(d.generated_at)}. Il est produit une seule fois et archivé ; une régénération produirait un fichier différent.`,
-      `Generated ${when(d.generated_at)}. Produced once and archived — a regenerated copy would be a different file.`,
+      `Generated ${when(d.generated_at)}. Produced once and archived: a regenerated copy would be a different file.`,
     ))}</p>`,
     // No verify block: see the header. `null` rather than an omitted argument
     // so a reader sees the decision rather than an oversight.
@@ -2360,4 +2405,4 @@ function emailCopy(docType, data = {}, { language = "fr", entity = {} } = {}) {
   };
 }
 
-module.exports = { TEMPLATES, list, get, emailCopy, fillCopy };
+module.exports = { TEMPLATES, list, get, emailCopy, fillCopy, periodText, kindOf };

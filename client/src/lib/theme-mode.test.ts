@@ -12,7 +12,7 @@
  * that they are always written together.
  */
 import { describe, it, expect, beforeEach, vi } from "vitest";
-import { setMode, initThemeMode, getMode, resolved } from "./theme-mode";
+import { setMode, initThemeMode, getMode, resolved, setCompanyMode, hasOwnMode } from "./theme-mode";
 
 /** The OS preference, controllable per test. `initThemeMode` also subscribes to
  *  it, so the stub has to carry real listeners rather than no-op stubs. */
@@ -91,5 +91,42 @@ describe("theme-mode — the class and color-scheme are one appearance", () => {
     expect(getMode()).toBe("light");
     expect(resolved()).toBe("light");
     expect(scheme()).toBe("light");
+  });
+});
+
+/** Owner decision D6 (audit AP-01): the company's Theme Mode is the default. */
+describe("theme-mode — the company default", () => {
+  beforeEach(() => {
+    localStorage.clear();
+    root().className = "";
+    root().removeAttribute("style");
+    vi.unstubAllGlobals();
+  });
+
+  it("paints the company's mode for someone who never chose", () => {
+    stubMatchMedia(false);
+    setCompanyMode("dark");
+    expect(hasOwnMode()).toBe(false);
+    expect(getMode()).toBe("dark");
+    expect(isDark()).toBe(true);
+    setCompanyMode("light");
+    expect(isDark()).toBe(false);
+  });
+
+  it("leaves a person's own choice alone, 'system' included", () => {
+    stubMatchMedia(false);
+    setMode("system");
+    setCompanyMode("dark");
+    expect(getMode()).toBe("system");
+    expect(isDark()).toBe(false);
+  });
+
+  it("follows the system again when the company has no mode", () => {
+    stubMatchMedia(true);
+    setCompanyMode("light");
+    expect(isDark()).toBe(false);
+    setCompanyMode(null);
+    expect(getMode()).toBe("system");
+    expect(isDark()).toBe(true);
   });
 });

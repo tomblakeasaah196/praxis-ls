@@ -20,6 +20,8 @@ import {
 import { loadFonts, DEFAULT_STACK, DEFAULT_MONO_STACK } from "@/lib/fonts";
 import { EMPTY_USER_APPEARANCE, applyTextSize, type UserAppearance } from "@/lib/preferences";
 import { onReconnect } from "@/lib/connection";
+import { setCompanyMode } from "@/lib/theme-mode";
+import { branding as brandingRules } from "@shared";
 import {
   readCachedBranding,
   writeCachedBranding,
@@ -27,7 +29,9 @@ import {
   writeCachedPwaConfig,
 } from "@/lib/appearance-cache";
 
-const DEFAULT_PRIMARY = import.meta.env.VITE_BRAND_PRIMARY || "#0f766e";
+/** ONE default primary (audit X-08): the editor showed orange, the shell and
+ *  preview painted teal, the installed app, documents and emails orange. */
+export const DEFAULT_PRIMARY = brandingRules.DEFAULT_PRIMARY;
 
 type Ctx = {
   branding: Branding;
@@ -37,6 +41,15 @@ type Ctx = {
   /** Applied on top of the tenant's fonts and repainted immediately. */
   setUserAppearance: (a: UserAppearance) => void;
   ready: boolean; // true once the public /branding fetch has resolved (or failed)
+  /**
+   * The last branding / PWA read FAILED, so what is painted is the cache or the
+   * defaults. An editor must not offer Save on top of that: it would write the
+   * defaults over the real look (audit AP-07, PW-03). Cleared by a good read.
+   */
+  brandingFailed: boolean;
+  pwaFailed: boolean;
+  /** Re-run both reads (an editor's "Try again"). */
+  reload: () => Promise<void>;
   /**
    * The tenant's installed-app design, already resolved against branding — what
    * the boot splash, the install banner and the offline/update prompts render.
@@ -145,6 +158,8 @@ export function BrandingProvider({ children }: { children: React.ReactNode }) {
     EMPTY_USER_APPEARANCE,
   );
   const [ready, setReady] = React.useState(false);
+  const [brandingFailed, setBrandingFailed] = React.useState(false);
+  const [pwaFailed, setPwaFailed] = React.useState(false);
 
   // Each setter repaints BOTH layers, so each needs the other's current value.
   // Refs rather than effect dependencies: a repaint must happen at the moment
@@ -166,11 +181,16 @@ export function BrandingProvider({ children }: { children: React.ReactNode }) {
   const loadAppearance = React.useCallback(() => {
     return Promise.allSettled([fetchBranding(), fetchPwaConfig()]).then(
       ([b, p]) => {
+        setBrandingFailed(b.status !== "fulfilled");
+        setPwaFailed(p.status !== "fulfilled");
         if (b.status === "fulfilled") {
           brandingRef.current = b.value;
           setState(b.value);
           paint(b.value, userRef.current);
           writeCachedBranding(b.value);
+          // The company's Theme Mode is the default for anyone who has not
+          // chosen their own (D6, audit AP-01).
+          setCompanyMode(b.value.theme);
         }
         if (p.status === "fulfilled" && p.value) {
           const cfg = { ...EMPTY_PWA_CONFIG, ...p.value };
@@ -209,7 +229,12 @@ export function BrandingProvider({ children }: { children: React.ReactNode }) {
     brandingRef.current = b;
     setState(b);
     paint(b, userRef.current);
+    writeCachedBranding(b);
+    setCompanyMode(b.theme);
+    setBrandingFailed(false);
   }, []);
+
+  const reload = React.useCallback(() => loadAppearance(), [loadAppearance]);
 
   const setUserAppearance = React.useCallback((a: UserAppearance) => {
     userRef.current = a;
@@ -219,6 +244,7 @@ export function BrandingProvider({ children }: { children: React.ReactNode }) {
 
   const setPwaConfig = React.useCallback((c: PwaConfig) => {
     setPwaState({ ...EMPTY_PWA_CONFIG, ...c });
+    setPwaFailed(false);
   }, []);
 
   // Resolved once per change rather than per consumer — the install banner, the
@@ -267,6 +293,9 @@ export function BrandingProvider({ children }: { children: React.ReactNode }) {
       userAppearance,
       setUserAppearance,
       ready,
+      brandingFailed,
+      pwaFailed,
+      reload,
       pwa,
       pwaConfig,
       setPwaConfig,
@@ -277,6 +306,9 @@ export function BrandingProvider({ children }: { children: React.ReactNode }) {
       userAppearance,
       setUserAppearance,
       ready,
+      brandingFailed,
+      pwaFailed,
+      reload,
       pwa,
       pwaConfig,
       setPwaConfig,

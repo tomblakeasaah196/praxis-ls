@@ -11,6 +11,9 @@
  * cannot drift: a field the editor can save is by construction a field the
  * renderer knows about.
  *
+ * Seven types since 15296 (D12): the nine the public site never drew were
+ * removed with their rows, so the editor offers nothing a visitor cannot see.
+ *
  * Two rules hold across every type:
  *
  *   1. NO MARKUP. Every string here reaches a public page. Tenant-editable HTML
@@ -119,16 +122,6 @@ const BLOCKS = {
     }).strict()),
   }).strict(),
 
-  logo_strip: z.object({
-    title: biOpt(120),
-    items: list(z.object({
-      // Alt text is required, not optional: a strip of unlabelled logos is
-      // unreadable to a screen reader and worthless to a crawler.
-      alt: z.string().trim().min(1).max(120),
-      image: z.string().guid(),
-    }).strict()),
-  }).strict(),
-
   feature_list: z.object({
     title: biOpt(TITLE_MAX),
     items: list(z.object({ icon, accent, title: bi(120), text: biOpt(TEXT_MAX) }).strict()),
@@ -150,77 +143,6 @@ const BLOCKS = {
       claim: biOpt(200),
       href: z.string().trim().max(500).nullable().optional(),
     }).strict()),
-  }).strict(),
-
-  text_image: z.object({
-    eyebrow: biOpt(80),
-    title: biOpt(TITLE_MAX),
-    body: bi(RICH_MAX),
-    image,
-    caption: biOpt(160),
-    image_side: z.enum(["LEFT", "RIGHT"]).optional(),
-  }).strict(),
-
-  two_column_values: z.object({
-    icon,
-    eyebrow: biOpt(80),
-    columns: z.array(z.object({ label: bi(80), body: bi(RICH_MAX) }).strict()).max(4),
-  }).strict(),
-
-  leader_message: z.object({
-    eyebrow: biOpt(80),
-    name: z.string().trim().min(1).max(120),
-    role: bi(120),
-    org: z.string().trim().max(160).nullable().optional(),
-    photo: image,
-    // Paragraphs, as an array — so the renderer never has to split on newlines
-    // and never has to accept markup to get more than one.
-    paragraphs: z.array(bi(RICH_MAX)).max(12),
-  }).strict(),
-
-  pillar_framework: z.object({
-    title: biOpt(TITLE_MAX),
-    subtitle: biOpt(TEXT_MAX),
-    items: list(z.object({
-      // The big letter — E / S / G, or whatever framework the tenant uses.
-      letter: z.string().trim().min(1).max(3),
-      title: bi(120),
-      body: biOpt(RICH_MAX),
-      bullets: z.array(bi(300)).max(ITEMS_MAX).optional(),
-    }).strict()),
-  }).strict(),
-
-  testimonials: z.object({
-    title: biOpt(TITLE_MAX),
-    items: list(z.object({
-      name: z.string().trim().min(1).max(120),
-      role: biOpt(200),
-      quote: bi(1200),
-      photo: image,
-    }).strict()),
-  }).strict(),
-
-  form_block: z.object({
-    title: biOpt(TITLE_MAX),
-    intro: biOpt(TEXT_MAX),
-    // Which public_intake form to render. The block never defines fields — the
-    // endpoint's Zod schema is the contract and this only chooses between them.
-    // PARTNERSHIP and NEWSLETTER went with their endpoints in the Sales lean
-    // revamp (doc/SALES_CRM_LEAN_REVAMP_GUIDE.md, D10); a partnership offer is
-    // a CONTACT enquiry of type PARTNERSHIP.
-    form: z.enum(["CONTACT", "QUOTE"]),
-  }).strict(),
-
-  contact_block: z.object({
-    title: biOpt(TITLE_MAX),
-    address: biOpt(300),
-    phone: z.string().trim().max(60).nullable().optional(),
-    whatsapp: z.string().trim().max(60).nullable().optional(),
-    email: z.string().trim().email().max(255).nullable().optional(),
-    // Coordinates, not an embed URL: the renderer decides how to draw a map,
-    // and a pasted iframe would be third-party markup on a public page.
-    lat: z.number().min(-90).max(90).nullable().optional(),
-    lng: z.number().min(-180).max(180).nullable().optional(),
   }).strict(),
 
   cta_band: z.object({
@@ -299,14 +221,6 @@ const BLOCKS = {
       .max(2000),
   }).strict(),
 
-  policies: z.object({
-    title: biOpt(TITLE_MAX),
-    items: list(z.object({
-      key: z.string().trim().min(1).max(60),
-      title: bi(160),
-      body: bi(RICH_MAX),
-    }).strict()),
-  }).strict(),
 };
 
 /**
@@ -325,7 +239,7 @@ function isHideableCopyKey(key) {
   return HIDEABLE_COPY_SEGMENTS.has(key.split(".").pop());
 }
 
-/** Every type the library defines. Must equal the CHECK in migration 12753. */
+/** Every type the library defines. Must equal the CHECK in migration 15296. */
 const BLOCK_TYPES = Object.keys(BLOCKS);
 
 /**

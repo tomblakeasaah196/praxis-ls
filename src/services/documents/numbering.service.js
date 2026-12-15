@@ -28,13 +28,29 @@
  * purchase orders, supplier invoices, tax filings. Those must stay gap-free per
  * entity and per year; randomising them would break reconciliation to fix a
  * problem they do not have (nobody outside the tenant sees them in sequence).
+ *
+ * ── WHAT A NUMBER IS MADE OF (audit D4, 15/12/2026) ──────────────────────────
+ *
+ * The company's Document Prefix (corporate_entity.doc_prefix) always leads:
+ * SLAS-INV-2026-0042. The tenant scheme sets Code, Padding, Reset and
+ * Separator, never the prefix. A stored scheme used to carry a `prefix` that
+ * replaced every company's own, so two companies issued INV-2026-0001 each
+ * (DN-03) and a padding-only save printed INV-INV-2026-00044 (DN-01). A stored
+ * prefix is now folded into the code (`foldStored`), so a series keeps the
+ * shape it had and gains its company's prefix in front.
+ *
+ * The year is the COMPANY's year, in its time zone (the entity's, else the
+ * tenant's hr.timezone, else Africa/Douala), not UTC's (DN-06).
  */
 "use strict";
 
 const { AppError } = require("../../utils/errors");
 const operationReference = require("./operation-reference");
+const shared = require("@praxis/shared").numbering;
+const { timezoneOf, isValidTimeZone } = require("../../modules/dashboard/workspace/workspace.time");
 
-const DEFAULTS = { prefix: "DOC", padding: 4, reset: "yearly", separator: "-" };
+const DEFAULTS = shared.DEFAULTS;
+const formatNumber = shared.formatNumber;
 
 /**
  * Readable per-module tokens, e.g. SLAS-**OPS**-2026-0001.
@@ -49,6 +65,11 @@ const DEFAULTS = { prefix: "DOC", padding: 4, reset: "yearly", separator: "-" };
  * Anything unmapped falls back to the numeric code, so a new module keeps working
  * and merely looks unfriendly until it's added here. A tenant can override the
  * token per module via `setting` section='numbering' (see schemeFor).
+ *
+ * Every token is distinct (tests/unit/numbering.test.js): with the company's
+ * prefix leading, the token is the only thing between two series. The three
+ * paper families all read "DOC" until 15/12/2026, so a client's and a
+ * supplier's paper could carry the same number from two counters.
  */
 const MODULE_TOKENS = {
   "MOD-29": "OPS", // operations file
@@ -57,9 +78,11 @@ const MODULE_TOKENS = {
   "MOD-27": "QTE", // quotation
   "MOD-50": "PRO", // proforma / advance
   "MOD-51": "INV", // final invoice
+  "MOD-51-CN": "CN", // credit note (its own series, MOD-51's grants)
   "MOD-52": "REC", // receipt
   "MOD-53": "DEB", // debt
   "MOD-55": "JE", //  journal entry
+  "MOD-09": "BR", //  bank reconciliation and cash count sheet
   "MOD-46": "CST", // costing
   "MOD-47": "CT", //  cost tracking
   "MOD-49": "CSH", // cash request / régie
@@ -76,14 +99,14 @@ const MODULE_TOKENS = {
   // An employee's salary advance agreement (14810). Its own counter, not
   // payroll's: a run is numbered by its period and never allocates here.
   "MOD-17-ADV": "AVS",
-  "MOD-01-DOC": "DOC", // corporate entity administrative document
+  "MOD-01-DOC": "EDOC", // corporate entity administrative document
   "MOD-03": "CL", //  client
   "MOD-20-INTAKE": "SQ", // quote-request intake register (F6). NOT "MOD-20":
   //                     the lead register and the intake register are two
   //                     document families and must not share one counter.
   "MOD-04": "SUP", // supplier
-  "MOD-03-DOC": "DOC", // client KYC document
-  "MOD-04-DOC": "DOC", // supplier KYC document
+  "MOD-03-DOC": "CDOC", // client KYC document
+  "MOD-04-DOC": "SDOC", // supplier KYC document
   // Financial statements (MOD-59) were previously token "PR" — a collision
   // with purchase requests, which are MOD-62 and had no token of their own, so
   // every purchase request numbered as "DOC-62-..." while statements read
@@ -92,64 +115,154 @@ const MODULE_TOKENS = {
   "MOD-59": "FS", // financial statements (trial balance / CR / bilan / TAFIRE)
 };
 
+/**
+ * The series a tenant may configure. The operation file is not one: its
+ * reference is random (operation-reference.js), so a scheme for it would
+ * change nothing (DN-10).
+ */
+const NOT_CONFIGURABLE = new Set(["MOD-29"]);
+
 // KYC documents can belong to a party that has not yet been linked to one of
-// the tenant's corporate entities. Give those records a useful default too;
-// `schemeFor()` still lets Settings override it per document family.
+// the tenant's corporate entities. With no company there is no Document
+// Prefix, so these lead instead of the generic "DOC".
 const MODULE_DEFAULT_SCHEMES = {
   "MOD-01-DOC": { prefix: "ENT" },
   "MOD-03-DOC": { prefix: "CLI" },
   "MOD-04-DOC": { prefix: "SUP" },
 };
 
-/** Pure formatter — tenant scheme + { year, seq } -> string. */
-function formatNumber(cfg, { year, seq }) {
-  const c = { ...DEFAULTS, ...cfg };
-  const parts = [];
-  if (c.prefix) parts.push(c.prefix);
-  if (c.code) parts.push(c.code);
-  if (c.reset === "yearly" && year) parts.push(String(year));
-  parts.push(String(seq).padStart(c.padding, "0"));
-  return parts.join(c.separator);
+const keyOf = (moduleKey) => String(moduleKey || "").trim().toUpperCase();
+
+/** The default code for a series: its token, else its bare module number. */
+function tokenFor(moduleKey) {
+  const k = keyOf(moduleKey);
+  return MODULE_TOKENS[k] || k.replace(/^MOD-/, "");
+}
+
+const isConfigurable = (moduleKey) => {
+  const k = keyOf(moduleKey);
+  return Object.prototype.hasOwnProperty.call(MODULE_TOKENS, k) && !NOT_CONFIGURABLE.has(k);
+};
+
+/**
+ * A stored tenant scheme, read the D4 way: { code?, padding?, reset?, separator? }.
+ *
+ * Schemes saved before D4 carry a `prefix`. It is folded into the code so the
+ * series keeps the shape it had, with the company's prefix now in front:
+ *   { prefix: "INV", code: "" }      (the 9050 seed)        -> code "INV"
+ *   { prefix: "INV" }                (DN-01, code dropped)  -> code "INV"
+ *   { prefix: "CLI", code: "DOC" }                          -> code "CLI-DOC"
+ *   { prefix: "DOC", code: "INV" }   (DN-02, the generic
+ *                                     fallback saved back)  -> code "INV"
+ */
+function foldStored(moduleKey, stored) {
+  if (!stored || typeof stored !== "object" || Array.isArray(stored)) return {};
+  const out = {};
+  for (const k of ["code", "padding", "reset", "separator"]) {
+    if (stored[k] !== undefined && stored[k] !== null) out[k] = stored[k];
+  }
+  if (typeof out.code === "string") out.code = out.code.trim();
+  const p = typeof stored.prefix === "string" ? stored.prefix.trim() : "";
+  if (p) {
+    const sep = typeof out.separator === "string" ? out.separator : DEFAULTS.separator;
+    const code = typeof out.code === "string" ? out.code : tokenFor(moduleKey);
+    if (!code) out.code = p;
+    else if (code.toUpperCase() === p.toUpperCase() || p.toUpperCase() === DEFAULTS.prefix) out.code = code;
+    else out.code = p + sep + code;
+  }
+  // monthly was never honoured (DN-07): the counter restarted yearly.
+  if (out.reset !== undefined && !shared.RESETS.includes(out.reset)) out.reset = "yearly";
+  return out;
+}
+
+/** The tenant's effective scheme for a series, without the prefix. */
+function tenantScheme(moduleKey, stored) {
+  return {
+    code: tokenFor(moduleKey),
+    padding: DEFAULTS.padding,
+    reset: DEFAULTS.reset,
+    separator: DEFAULTS.separator,
+    ...foldStored(moduleKey, stored),
+  };
+}
+
+/** What leads a number when there is no company (or it has no prefix). */
+function fallbackPrefix(moduleKey) {
+  const d = MODULE_DEFAULT_SCHEMES[keyOf(moduleKey)];
+  return (d && d.prefix) || DEFAULTS.prefix;
+}
+
+/** The company's prefix and time zone. Never fails allocation over a lookup. */
+async function entityInfo(client, entityId) {
+  if (!entityId) return { doc_prefix: null, timezone: null };
+  try {
+    const { rows } = await client.query(
+      "SELECT doc_prefix, timezone FROM corporate_entity WHERE entity_id = $1",
+      [entityId],
+    );
+    const r = rows[0] || {};
+    return {
+      doc_prefix: r.doc_prefix ? String(r.doc_prefix).trim() || null : null,
+      timezone: typeof r.timezone === "string" && isValidTimeZone(r.timezone) ? r.timezone.trim() : null,
+    };
+  } catch {
+    // Cosmetic lookups must not fail the transaction the number belongs to.
+    return { doc_prefix: null, timezone: null };
+  }
+}
+
+async function tenantZone(client) {
+  try {
+    return await timezoneOf(client);
+  } catch {
+    return "Africa/Douala";
+  }
+}
+
+/** YYYY-MM-DD of an instant in a time zone. */
+function dayIn(timeZone, at = new Date()) {
+  // @date-format:parts builds the ISO day the API stores; renders nothing.
+  const parts = new Intl.DateTimeFormat("en-GB", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(at);
+  const get = (t) => (parts.find((x) => x.type === t) || {}).value;
+  return `${get("year")}-${get("month")}-${get("day")}`;
 }
 
 /**
- * Read the numbering scheme for a module, merged over defaults.
- *
- * Precedence, weakest first: DEFAULTS → module token → **entity doc_prefix** →
- * tenant per-module setting. So a tenant override always wins, and the entity's
- * own prefix beats the generic "DOC".
- *
- * The entity prefix was previously IGNORED (fixed 2026-08-01):
- * `corporate_entity.doc_prefix` is captured on the entity form and defaults to
- * 'SLS', but nothing read it, so every document came out as `DOC-29-2026-0001`
- * instead of `SLAS-OPS-2026-0001`. Stored and never used — the same class of bug
- * as the favicon and the entity letterhead. `doc/BUILD_CONVENTIONS.md` §6 states
- * the intent: numbering is tenant-CRUD, "per-entity and/or per-year reset".
- *
- * entityId is optional so existing callers keep working; without it the prefix
- * simply falls back to DEFAULTS.
+ * Today in the company's time zone, as YYYY-MM-DD. Between 00:00 and 00:59 in
+ * Douala on 1 January, UTC is still in the old year (DN-06).
  */
-async function schemeFor(client, moduleKey, entityId = null) {
-  const code = MODULE_TOKENS[String(moduleKey).toUpperCase()] || String(moduleKey).replace(/^MOD-/i, "");
+async function companyToday(client, entityId = null, info = null) {
+  const e = info || (await entityInfo(client, entityId));
+  return dayIn(e.timezone || (await tenantZone(client)));
+}
 
-  let entityPrefix = null;
-  if (entityId) {
-    try {
-      const e = await client.query("SELECT doc_prefix FROM corporate_entity WHERE entity_id = $1", [entityId]);
-      entityPrefix = e.rows[0] && e.rows[0].doc_prefix ? String(e.rows[0].doc_prefix).trim() : null;
-    } catch {
-      // Never let numbering fail over a cosmetic prefix lookup — the number
-      // itself is what the transaction needs.
-      entityPrefix = null;
-    }
+/** The year a document dated `date` belongs to (company today when absent). */
+async function yearFor(client, date, entityId, info) {
+  if (date instanceof Date && !Number.isNaN(date.getTime())) {
+    const e = info || (await entityInfo(client, entityId));
+    return Number(dayIn(e.timezone || (await tenantZone(client)), date).slice(0, 4));
   }
+  const iso = date ? String(date).slice(0, 10) : await companyToday(client, entityId, info);
+  const y = Number(iso.slice(0, 4));
+  if (!Number.isInteger(y) || y < 1000) throw new AppError("BAD_DATE", "The document date is not a date", 422);
+  return y;
+}
 
+/**
+ * The numbering scheme for a series, as a number is printed with it:
+ * { prefix, code, padding, reset, separator }. The prefix is the company's
+ * Document Prefix; without a company, the family default or "DOC". The
+ * tenant setting decides everything else and can no longer replace the
+ * prefix (D4).
+ */
+async function schemeFor(client, moduleKey, entityId = null, info = null) {
+  const e = info || (await entityInfo(client, entityId));
   const { rows } = await client.query(
     "SELECT value FROM setting WHERE section = 'numbering' AND key = $1",
     [moduleKey],
   );
-  const override = rows[0] ? rows[0].value : {};
-  return { ...DEFAULTS, ...(MODULE_DEFAULT_SCHEMES[String(moduleKey).toUpperCase()] || {}), code, ...(entityPrefix ? { prefix: entityPrefix } : {}), ...override };
+  const stored = rows[0] ? rows[0].value : null;
+  return { prefix: e.doc_prefix || fallbackPrefix(moduleKey), ...tenantScheme(moduleKey, stored) };
 }
 
 /**
@@ -159,10 +272,9 @@ async function schemeFor(client, moduleKey, entityId = null) {
 async function allocate(client, { moduleKey, entityId, date }) {
   if (!moduleKey) throw new AppError("NO_MODULE", "moduleKey is required", 422);
   if (!entityId) throw new AppError("NO_ENTITY", "entityId is required for numbering", 422);
-  const cfg = await schemeFor(client, moduleKey, entityId);
-  const y = date
-    ? new Date(String(date).slice(0, 10) + "T00:00:00Z").getUTCFullYear()
-    : new Date().getUTCFullYear();
+  const info = await entityInfo(client, entityId);
+  const cfg = await schemeFor(client, moduleKey, entityId, info);
+  const y = await yearFor(client, date, entityId, info);
   const year = cfg.reset === "never" ? 0 : y;
 
   const { rows } = await client.query(
@@ -187,10 +299,9 @@ async function allocatePartyDocument(client, { moduleKey, partyKind, date }) {
   if (!["client", "supplier"].includes(String(partyKind).toLowerCase())) {
     throw new AppError("BAD_PARTY_KIND", "partyKind must be client or supplier", 422);
   }
-  const cfg = await schemeFor(client, moduleKey);
-  const y = date
-    ? new Date(String(date).slice(0, 10) + "T00:00:00Z").getUTCFullYear()
-    : new Date().getUTCFullYear();
+  const info = { doc_prefix: null, timezone: null };
+  const cfg = await schemeFor(client, moduleKey, null, info);
+  const y = await yearFor(client, date, null, info);
   const year = cfg.reset === "never" ? 0 : y;
   const kind = String(partyKind).toLowerCase();
   const { rows } = await client.query(
@@ -207,7 +318,17 @@ module.exports = {
   schemeFor,
   allocate,
   allocatePartyDocument,
+  companyToday,
+  dayIn,
+  entityInfo,
+  yearFor,
+  foldStored,
+  tenantScheme,
+  tokenFor,
+  isConfigurable,
+  fallbackPrefix,
   DEFAULTS,
+  MODULE_TOKENS,
   /**
    * The operation file's own allocator — a cryptographically random,
    * non-enumerable reference (`SL7Z3K9QW2M4XBSM`), NOT a `doc_sequence` number.

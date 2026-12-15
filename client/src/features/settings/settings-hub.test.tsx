@@ -52,9 +52,11 @@ vi.mock("./numbering", () => ({ NumberingPage: () => stub("Document Numbering") 
 vi.mock("./document-templates-page", () => ({ TemplateStudioPage: () => stub("Document Templates") }));
 vi.mock("./calls-page", () => ({ CallsPage: () => stub("Calls") }));
 vi.mock("./catalogue-page", () => ({ ModuleCataloguePage: () => stub("Module Catalogue") }));
+// The website package is OFF in every test here: Website Pages must not depend
+// on it (WS-03). The page itself says "The public site is off".
 vi.mock("@/lib/site-content-api", async () => {
   const actual = await vi.importActual<typeof import("@/lib/site-content-api")>("@/lib/site-content-api");
-  return { ...actual, useWebsiteEnabled: () => true };
+  return { ...actual, useWebsiteEnabled: () => false, loadSiteMeta: async () => ({ website_enabled: false }) };
 });
 
 function stub(title: string) {
@@ -199,6 +201,20 @@ describe("Settings & Admin is eight tabs, and offers only the ones you can open"
   it("is axe-clean", async () => {
     const { container } = mountHub(shell(["MOD-70"]));
     expect(await axe(container)).toHaveNoViolations();
+  });
+
+  it("keeps Website Pages with the website package off, and draws it at its own address (WS-03)", () => {
+    // It used to drop the tab, and /settings/website then drew the FIRST tab
+    // (Appearance, or Calls for a role without Settings) under that address.
+    mountHub(shell(["MOD-70", "MOD-80"]), "/settings/website");
+    expect(screen.getByRole("heading", { level: 1, name: "Website Pages" })).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: "Website Pages" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.queryByRole("heading", { level: 1, name: "Appearance" })).toBeNull();
+  });
+
+  it("offers Website Pages on the Website permission, not on Operations Files (D1, WS-01)", () => {
+    mountHub(shell(["MOD-70", "MOD-29"]));
+    expect(screen.queryByRole("tab", { name: "Website Pages" })).toBeNull();
   });
 });
 

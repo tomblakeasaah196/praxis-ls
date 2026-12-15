@@ -247,38 +247,50 @@ function leaves(node, prefix, out = new Map()) {
  * ugly label is strictly better than it not appearing at all.
  */
 const SECTION_LABELS = {
-  chrome: "Site chrome",
-  nav: "Header navigation",
+  chrome: "Site Chrome",
+  nav: "Header Navigation",
   footer: "Footer",
   // No page prefixes here: the `pages` list beside each section is computed
   // from the import graph and is the authority on where a section is read.
   // Half of these turned out to be shared — the footer reuses the hero's calls
   // to action, the how-it-works steps and the service names — so a label
   // saying "Home" would contradict the list printed next to it.
-  hero: "Hero and shared calls to action",
-  how: "How it works",
-  proof: "Proof and lanes",
-  portalBand: "Client portal band",
-  preview: "Shipment preview",
-  corridor: "Corridor set piece",
-  announce: "Announcements band",
-  services: "Services — band and cards",
-  servicesPage: "Services page",
-  about: "About page",
-  esg: "About — ESG pillars",
-  portfolioPage: "Our work (case notes)",
+  //
+  // ONE LABEL PER PAGE (WP-08). Sections that belong to the same page share a
+  // label, and the Wording screen shows one group per label, so "About page"
+  // and "About Page" stopped being two groups for one page. No dashes, no
+  // vendor name: these are read by the tenant.
+  hero: "Calls to Action",
+  how: "How It Works",
+  proof: "Proof and Lanes",
+  portalBand: "Client Portal Band",
+  preview: "Shipment Preview",
+  corridor: "Corridor Set Piece",
+  announce: "Announcements Band",
+  services: "Services",
+  servicesPage: "Services",
+  about: "About",
+  aboutPage: "About",
+  esg: "About",
+  partnersPage: "Partners",
+  trust: "Trust",
+  portfolioPage: "Our Work",
   insights: "Insights",
   careers: "Careers",
+  candidateDocs: "Careers",
   contact: "Contact",
-  quote: "Quote request",
-  track: "Tracking widget",
-  trackPage: "Tracking page",
+  message: "Message Button",
+  quote: "Quote Request",
+  quoteEngine: "Quote Request",
+  quoteSteps: "Quote Request",
+  track: "Tracking Widget",
+  trackPage: "Track",
   quotation: "Quotation",
-  profile: "Company profile",
-  notFound: "Page not found",
-  crash: "Error screen",
+  profile: "Company Profile",
+  notFound: "Page Not Found",
+  crash: "Error Screen",
   // The share cards: each page's title and sentence when its link is shared.
-  share: "Link previews",
+  share: "Link Previews",
 };
 
 /** `titleMain` → "Title main"; `sub` → "Sub". The label a tenant reads beside

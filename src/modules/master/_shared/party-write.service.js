@@ -139,7 +139,7 @@ async function allocateRef(client, { moduleKey, entityId = null }) {
     entity = rows[0] ? rows[0].entity_id : null;
   }
   if (!entity) return null;
-  const alloc = await numbering.allocate(client, { moduleKey, entityId: entity, date: new Date().toISOString().slice(0, 10) });
+  const alloc = await numbering.allocate(client, { moduleKey, entityId: entity, date: null });
   return alloc.number;
 }
 

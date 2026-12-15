@@ -46,6 +46,7 @@ const ST_B = "st-audit-2";
 const READER: Record<string, string[]> = {
   "MOD-79": ["view"],
   "MOD-29": ["view"],
+  "MOD-80": ["view"],
   "MOD-31": ["view"],
   "MOD-70": ["view"],
   "MOD-09": ["view"],
@@ -53,6 +54,7 @@ const READER: Record<string, string[]> = {
 const EDITOR: Record<string, string[]> = {
   "MOD-79": ["view", "create", "edit", "delete"],
   "MOD-29": ["view", "create", "edit", "delete"],
+  "MOD-80": ["view", "create", "edit", "delete"],
   "MOD-31": ["view", "create", "edit"],
   "MOD-70": ["view", "edit"],
   "MOD-09": ["view"],
@@ -390,6 +392,12 @@ describe("ST-07 · tabs are offered on their own grant", () => {
     mountDossier(READER, "Overview");
     expect(await screen.findByRole("button", { name: /^Assumptions$/ })).toBeInTheDocument();
     expect(await screen.findByRole("button", { name: /^Website$/ })).toBeInTheDocument();
+  });
+
+  it("Files (MOD-29) is not the website: the Website tab asks MOD-80 (D1)", async () => {
+    mountDossier({ "MOD-79": ["view"], "MOD-29": ["view", "create", "edit", "delete"] }, "Overview");
+    await screen.findByRole("heading", { name: "Sea freight" });
+    expect(screen.queryByRole("button", { name: /^Website$/ })).not.toBeInTheDocument();
   });
 
   it("a deep link to a tab the role cannot open lands on Overview", async () => {

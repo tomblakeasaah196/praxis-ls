@@ -166,8 +166,8 @@ const MODULE_NAMES = {
   "MOD-29": M(
     ["Operations: Files", "Opérations: Dossiers"],
     [
-      "Operations files and the public website pages.",
-      "Les dossiers d'opérations et les pages du site web public.",
+      "Operations files and the client portal.",
+      "Les dossiers d'opérations et le portail client.",
     ],
   ),
   "MOD-30": M(
@@ -287,6 +287,15 @@ const MODULE_NAMES = {
   "MOD-68": M(["Control: Sessions", "Contrôle: Sessions"], ["Who is signed in, and signing a session out.", "Qui est connecté, et déconnecter une session."]),
   "MOD-69": M(["Control: Audit Log", "Contrôle: Journal d'audit"], ["The record of who did what, which cannot be changed.", "L'historique de qui a fait quoi, qui ne peut pas être modifié."]),
   "MOD-70": M(["Settings & Admin", "Paramètres & admin"], ["The company's settings, appearance and integrations.", "Les paramètres, l'apparence et les intégrations de l'entreprise."]),
+  // Its own key since 15/12/2026 (D1, WS-01): the website rode MOD-29, so every
+  // Operations user could publish pages and the Super Admin could not.
+  "MOD-80": M(
+    ["Website", "Site web"],
+    [
+      "The public website: its pages, articles, theme, wording, documents and AI profile.",
+      "Le site web public: ses pages, articles, thème, textes, documents et profil IA.",
+    ],
+  ),
 };
 
 /** The five Smart Comms tabs, in the order the tab bar draws them. */

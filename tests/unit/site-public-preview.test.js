@@ -7,7 +7,7 @@
  *
  * The anonymous website reads are pinned to LIVE so an internet caller can
  * never open the rehearsal. The preview is the deliberate other half of that
- * rule: a signed-in operator with MOD-01 or MOD-29 view may read the
+ * rule: a signed-in operator with MOD-01 or MOD-80 view may read the
  * STRANGER-FACING payload built from the SANDBOX schema. Every safeguard the
  * audit named is asserted here against the REAL router — mounted and driven,
  * not inspected:
@@ -177,7 +177,7 @@ describe("the authenticated preview (Q9)", () => {
     expect(app.asked).toEqual(["sandbox"]);
   });
 
-  it("refuses a signed-in caller without MOD-01 or MOD-29 view", async () => {
+  it("refuses a signed-in caller without MOD-01 or MOD-80 view", async () => {
     grantNothing();
     const app = buildApp({ client: sandboxClient() });
     const res = await request(app)

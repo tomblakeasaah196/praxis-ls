@@ -21,7 +21,6 @@
  * it, and deletes anything named by neither. Two builds, not one, because the
  * tab on the old build is exactly who needs the old files.
  */
-/* eslint-disable no-restricted-globals */
 (function () {
   var CACHE = "praxis-assets";
   var LISTS = "/__praxis-warm/lists";

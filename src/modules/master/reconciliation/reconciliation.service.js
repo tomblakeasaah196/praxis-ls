@@ -36,6 +36,7 @@ const statements = require("../../../services/statements");
 const pdf = require("../../../services/pdf.service");
 const templates = require("../../../services/pdf.templates");
 const numbering = require("../../../services/documents/numbering.service");
+const { lockDocument } = require("../../../services/documents/lock-document");
 const { emitEvent, audit, resolveActorId } = require("../../../shared/events/emit");
 const { AppError } = require("../../../utils/errors");
 
@@ -1471,7 +1472,8 @@ async function renderReconciliationDocument(client, { reconciliationId, actor })
   await client.query("BEGIN");
   try {
     // Allocate once. A re-render reuses the number the document already carries.
-    let docNumber = row.doc_number;
+    // Locked first, so two renders at once cannot both allocate (DN-05).
+    let docNumber = (await lockDocument(client, "reconciliation", reconciliationId)).doc_number;
     if (!docNumber) {
       const allocated = await numbering.allocate(client, {
         moduleKey: events.MODULE, entityId: row.entity_id, date: row.period_end,
@@ -1558,12 +1560,21 @@ async function renderCashCountDocument(client, { cashCountId, actor }) {
 
   await client.query("BEGIN");
   try {
-    const allocated = await numbering.allocate(client, {
-      moduleKey: events.MODULE, entityId: row.entity_id, date: row.counted_on,
-    });
+    // DN-12: the sheet takes its number once and every later render reuses it.
+    // It used to take a new MOD-09 number on every render, by anyone who could
+    // view it, and keep none: gaps in the series bank reconciliations share.
+    const locked = await lockDocument(client, "cash_count", cashCountId);
+    let docNumber = locked.doc_number;
+    if (!docNumber) {
+      const allocated = await numbering.allocate(client, {
+        moduleKey: events.MODULE, entityId: row.entity_id, date: row.counted_on,
+      });
+      docNumber = allocated.number;
+      await repo.updateCashCount(client, cashCountId, { doc_number: docNumber });
+    }
 
     const html = templates.buildCashCountHtml({
-      doc_number: allocated.number,
+      doc_number: docNumber,
       entity: ent[0] ? ent[0].legal_name : "",
       account: account.label,
       counted_on: _d(row.counted_on),
@@ -1588,10 +1599,10 @@ async function renderCashCountDocument(client, { cashCountId, actor }) {
     await audit(client, {
       actorUserId: actor && actor.user_id ? actor.user_id : null, action: events.DOCUMENT_RENDERED,
       moduleKey: events.MODULE, entityRef: countRef(cashCountId),
-      metadata: { doc_number: allocated.number, difference: row.difference },
+      metadata: { doc_number: docNumber, difference: row.difference },
     });
     await client.query("COMMIT");
-    return { cash_count: row, document: stored, doc_number: allocated.number };
+    return { cash_count: { ...row, doc_number: docNumber }, document: stored, doc_number: docNumber };
   } catch (err) {
     await client.query("ROLLBACK");
     throw err;

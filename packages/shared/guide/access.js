@@ -109,6 +109,9 @@ function gatingModulesForPath(model, pathname) {
   return mods;
 }
 
+/** The modules switched off for the company, from navAccess's `off`. */
+const offSet = (access) => new Set(((access && access.off) || []).map((k) => String(k).toUpperCase()));
+
 /**
  * Pages that need more than their module's `view`: the client's `WIDER_READ`
  * (route-access.ts, owner decision D4 of 15/12/2026). Treasury opens for
@@ -127,11 +130,14 @@ const WIDER_READ = [
 ];
 
 /**
- * @param {{modules: string[], isCeo?: boolean}} access  `GET /permissions/mine`'s answer
+ * @param {{modules: string[], isCeo?: boolean, off?: string[]}} access  `GET /permissions/mine`'s answer
  */
 function canOpenRoute(access, pathname, model) {
   const wanted = gatingModulesForPath(model, pathname);
   if (wanted.length === 0) return true;
+  // Switched off for the company (decision D3): nobody opens it, the CEO included.
+  const off = offSet(access);
+  if (off.size && wanted.every((m) => off.has(String(m).toUpperCase()))) return false;
   if (access && access.isCeo === true) return true;
   const held = new Set(((access && access.modules) || []).map((k) => String(k).toUpperCase()));
   if (!wanted.some((m) => held.has(String(m).toUpperCase()))) return false;
@@ -152,8 +158,9 @@ function canOpenRoute(access, pathname, model) {
  */
 function canDo(access, module, action) {
   if (!access) return false;
-  if (access.isCeo === true) return true;
   const key = String(module).toUpperCase();
+  if (offSet(access).has(key)) return false;
+  if (access.isCeo === true) return true;
   if (action === "view") return (access.modules || []).some((k) => String(k).toUpperCase() === key);
   const held = access.actions ? access.actions[key] : null;
   return Array.isArray(held) && held.includes(action);

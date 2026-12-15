@@ -41,7 +41,6 @@
 import * as React from "react";
 import { pageShell } from "@/lib/layout";
 import { tr, tv } from "@/lib/i18n";
-import { tenant } from "@/lib/api-client";
 import { putSetting } from "@/lib/mail-api";
 import { errMsg } from "@/lib/use-resource";
 import { PageHeader } from "@/components/data-list";
@@ -52,6 +51,8 @@ import { Input } from "@/components/ui/input";
 import { Field } from "@/components/ui/modal";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Callout } from "@/components/ui/callout";
+import { InfoHint } from "@/components/ui/info-hint";
+import { useToast } from "@/components/ui/toast";
 import { SearchSelect, type Row } from "@/components/ui/search-select";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { ErrorState } from "@/components/ui/states";
@@ -64,6 +65,7 @@ import {
 import {
   eraseUserCallRecords,
   fetchCallCapabilities,
+  fetchCallCompanySettings,
   fetchCallProcessing,
   type CallCapabilities,
   type CallProcessing,
@@ -82,6 +84,11 @@ type TenantCallSettings = {
   /** comms.call_privacy (audit C13): every call through the TURN relay. */
   relayOnly: boolean;
 };
+
+/** The ⓘ beside a panel's title: what the panel is for, off the page (CA-04). */
+function PanelAbout({ title, children }: { title: string; children: string }) {
+  return <InfoHint label={tv("About {{title}}", { title })}>{children}</InfoHint>;
+}
 
 const NOISE_KEY = "call_noise_suppression";
 const RECORDING_KEY = "call_recording";
@@ -168,7 +175,7 @@ export function CallsPage() {
    *  to be able to see. */
   const [prefsError, setPrefsError] = React.useState<string | null>(null);
   const [busy, setBusy] = React.useState(false);
-  const [saved, setSaved] = React.useState<string | null>(null);
+  const toast = useToast();
   const [eraseUser, setEraseUser] = React.useState<{ id: string; name: string } | null>(null);
   const [erased, setErased] = React.useState<string | null>(null);
   const [confirm, confirmDialog] = useConfirm();
@@ -176,21 +183,10 @@ export function CallsPage() {
   React.useEffect(() => {
     let live = true;
     Promise.all([
-      // The tenant half comes through the ordinary settings store, so this
-      // screen reads exactly what the call service reads — one source of truth,
-      // no second copy to drift.
-      tenant<{ value?: unknown }>(`/settings/${SECTION}/${NOISE_KEY}`).catch((e) => {
-        setTenantError(errMsg(e));
-        return null;
-      }),
-      // Same treatment as the noise key: either half failing means the company
-      // defaults on this screen are not the company's, and that is said out
-      // loud rather than left to look like the real values.
-      tenant<{ value?: unknown }>(`/settings/${SECTION}/${RECORDING_KEY}`).catch((e) => {
-        setTenantError(errMsg(e));
-        return null;
-      }),
-      tenant<{ value?: unknown }>(`/settings/${SECTION}/${PRIVACY_KEY}`).catch((e) => {
+      // The company half, read under Calls rather than Settings (CA-01): the
+      // same three stored values the call service reads, for every role that
+      // may use calls. A failure is said out loud, never shown as defaults.
+      fetchCallCompanySettings().catch((e) => {
         setTenantError(errMsg(e));
         return null;
       }),
@@ -211,16 +207,20 @@ export function CallsPage() {
         return null;
       }),
     ])
-      .then(([noise, recording, privacy, mine, capabilities, disclosure]) => {
+      .then(([company, mine, capabilities, disclosure]) => {
         if (!live) return;
-        recordingRaw.current = asObject(recording?.value);
-        setTenantSettings({
-          noiseSuppression: readBool(noise?.value, false),
-          recordingEnabled: readBool(recording?.value, false),
-          retentionDays: readDays(recording?.value, 30),
-          transcriptDays: readTranscriptDays(recording?.value),
-          relayOnly: readRelayOnly(privacy?.value),
-        });
+        // No company values when the read failed: the controls stay empty and
+        // locked rather than presenting the shipped defaults as the company's.
+        if (company) {
+          recordingRaw.current = asObject(company.call_recording);
+          setTenantSettings({
+            noiseSuppression: readBool(company.call_noise_suppression, false),
+            recordingEnabled: readBool(company.call_recording, false),
+            retentionDays: readDays(company.call_recording, 30),
+            transcriptDays: readTranscriptDays(company.call_recording),
+            relayOnly: readRelayOnly(company.call_privacy),
+          });
+        }
         // A preference read that failed leaves this null AND raises the note
         // below, so the screen says which of the two happened rather than
         // pretending the person has no opinion.
@@ -262,7 +262,7 @@ export function CallsPage() {
       if (patch.recordingEnabled !== undefined) {
         setProcessing((p) => (p ? { ...p, recording_enabled: next.recordingEnabled } : p));
       }
-      setSaved(tr("Saved"));
+      toast.success(tr("Saved"));
     } catch (e) {
       setError(errMsg(e));
     } finally {
@@ -276,7 +276,7 @@ export function CallsPage() {
     try {
       const stored = await saveCallPrefs(patch);
       setPrefs(stored);
-      setSaved(tr("Saved"));
+      toast.success(tr("Saved"));
     } catch (e) {
       setError(errMsg(e));
     } finally {
@@ -321,7 +321,9 @@ export function CallsPage() {
 
   const mine = prefs?.noiseSuppression ?? null;
   const effective = mine === null ? (tenantSettings?.noiseSuppression ?? false) : mine;
-  const tenantLocked = busy || tenantSettings === null || !!tenantError || (caps !== null && !caps.settings_admin);
+  // Locked unless the capabilities read SAID this person administers settings:
+  // an unknown answer is not a yes (CA-03).
+  const tenantLocked = busy || tenantSettings === null || !!tenantError || caps === null || !caps.settings_admin;
   /**
    * Relay-only cannot be switched ON into a deployment with no relay: the
    * switch is honoured literally, so every call would simply fail to connect.
@@ -334,7 +336,7 @@ export function CallsPage() {
   return (
     <div className={pageShell.wide}>
       <PageHeader
-        eyebrow={<HubCrumb area="Settings" to="/settings" />}
+        eyebrow={<HubCrumb area={tr("Settings & Admin")} to="/settings" />}
         title={tr("Calls")}
         description={tr("Whether this device can ring, recording and privacy, and your own call preferences.")}
       />
@@ -346,19 +348,18 @@ export function CallsPage() {
         </div>
       )}
 
-      {/* F10: company settings are MOD-70's. Someone without it is told so
-          plainly, not shown the 403 the read came back with. */}
-      {caps && !caps.settings_admin ? (
+      {/* A failed company read comes first: the values are not on the screen
+          at all, so "shown for reference" would be untrue (CA-01). F10: company
+          settings are MOD-70's to change; someone without it is told so. */}
+      {tenantError ? (
+        <div className="mb-3">
+          <ErrorState message={`${tr("Company default")}: ${tenantError}`} />
+        </div>
+      ) : caps && !caps.settings_admin ? (
         <div className="mb-3">
           <Callout tone="info">
             {tr("Company call settings are shown for reference. Only a settings administrator can change them.")}
           </Callout>
-        </div>
-      ) : tenantError ? (
-        <div className="mb-3">
-          <ErrorState
-            message={`${tr("Company default")}: ${tenantError}`}
-          />
         </div>
       ) : null}
 
@@ -374,15 +375,19 @@ export function CallsPage() {
         </div>
       )}
 
-      <Panel title={tr("Yard Noise Filter")} className="mb-4">
-        <p className="text-sm text-muted-foreground">
-          {tr(
-            "Removes steady background noise (engines, forklifts, a loading bay) from what the other side hears. Every call already has the browser's baseline noise suppression; this is the stronger filter the corridor needs.",
-          )}
-        </p>
-
-        <div className="mt-4 grid gap-4 sm:grid-cols-2">
-          <Field label={tr("Company Default")} hint={tr("Applies to everyone who has not chosen for themselves.")}>
+      <Panel
+        title={tr("Yard Noise Filter")}
+        action={
+          <PanelAbout title={tr("Yard Noise Filter")}>
+            {tr(
+              "Removes steady background noise (engines, forklifts, a loading bay) from what the other side hears. Every call already has the browser's baseline noise suppression; this is the stronger filter the corridor needs.",
+            )}
+          </PanelAbout>
+        }
+        className="mb-4"
+      >
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field label={tr("Company Setting")} about={tr("Applies to everyone who has not chosen for themselves.")}>
             <Checkbox
               checked={tenantSettings?.noiseSuppression ?? false}
               disabled={tenantLocked}
@@ -393,7 +398,7 @@ export function CallsPage() {
 
           <Field
             label={tr("My Preference")}
-            hint={tr("Your choice follows you to every device and overrides the company default.")}
+            about={tr("Your choice follows you to every device and overrides the company default.")}
           >
             <div className="flex flex-wrap items-center gap-2">
               {[
@@ -424,7 +429,7 @@ export function CallsPage() {
         {/* Not shown when the personal half could not be read: "in force" is a
             claim about the person's setting, and the screen has just said it
             does not know it. */}
-        {prefs !== null && (
+        {prefs !== null && tenantSettings !== null && (
           <p className="mt-4 text-xs text-muted-foreground" aria-live="polite">
             {tr("In force for you now:")}{" "}
             <strong>{effective ? tr("filter on") : tr("filter off")}</strong>
@@ -432,22 +437,27 @@ export function CallsPage() {
         )}
       </Panel>
 
-      <Panel title={tr("Call Privacy")} className="mb-4">
-        <p className="text-sm text-muted-foreground">
-          {tr(
-            "A direct call lets each person's device learn the other's network address. Relay-only calls send the audio through your company's relay server instead, so no address is shared.",
-          )}
-        </p>
+      <Panel
+        title={tr("Call Privacy")}
+        action={
+          <PanelAbout title={tr("Call Privacy")}>
+            {tr(
+              "A direct call lets each person's device learn the other's network address. Relay-only calls send the audio through your company's relay server instead, so no address is shared.",
+            )}
+          </PanelAbout>
+        }
+        className="mb-4"
+      >
         {relayBlocked && (
-          <Callout tone="warn" title={tr("No call relay is configured")} className="mt-4">
+          <Callout tone="warn" title={tr("No call relay is configured")}>
             {tr(
               "This deployment has no relay server set up yet, so relay-only calls would not connect at all. An administrator has to configure the relay before this can be switched on.",
             )}
           </Callout>
         )}
-        <div className="mt-4">
+        <div className={relayBlocked ? "mt-4" : undefined}>
           <Field
-            label={tr("Relay-only Calls")}
+            label={tr("Relay-Only Calls")}
             /* @prose:keep without the relay, ticking this stops calls connecting. */
             hint={tr("Without the call relay set up, calls will not connect.")}
           >
@@ -461,13 +471,18 @@ export function CallsPage() {
         </div>
       </Panel>
 
-      <Panel title={tr("Call Recording")} className="mb-4">
-        <p className="text-sm text-muted-foreground">
-          {tr(
-            "When recording is on, each call's audio is transcribed and summarised for the conversation. Both people are told before they answer, and the person called can answer without recording.",
-          )}
-        </p>
-        <div className="mt-4 space-y-4">
+      <Panel
+        title={tr("Call Recording")}
+        action={
+          <PanelAbout title={tr("Call Recording")}>
+            {tr(
+              "When recording is on, each call's audio is transcribed and summarised for the conversation. Both people are told before they answer, and the person called can answer without recording.",
+            )}
+          </PanelAbout>
+        }
+        className="mb-4"
+      >
+        <div className="space-y-4">
           <Checkbox
             checked={tenantSettings?.recordingEnabled ?? false}
             disabled={tenantLocked}
@@ -479,7 +494,7 @@ export function CallsPage() {
           <div className="grid gap-4 sm:grid-cols-2">
             <Field
               label={tr("Keep Recordings for (Days)")}
-              about={tr("Audio is kept only long enough to transcribe and summarise it.")}
+              about={tr("A daily job deletes each call's audio this many days after the call, whether or not it was transcribed. Transcripts and summaries are kept on their own setting.")}
             >
               <Input
                 key={`audio-${tenantSettings?.retentionDays ?? 30}`}
@@ -493,13 +508,15 @@ export function CallsPage() {
                   const days = Number(e.target.value);
                   if (!Number.isFinite(days) || e.target.value === "") return;
                   const next = Math.min(Math.max(Math.trunc(days), 1), 365);
+                  // Show the value that will be kept, not the one typed (CA-03).
+                  e.target.value = String(next);
                   if (next !== tenantSettings?.retentionDays) void saveTenant({ retentionDays: next });
                 }}
               />
             </Field>
             <Field
               label={tr("Keep Transcripts for (Days)")}
-              hint={tv("Empty keeps them with the conversation. {{min}} to {{max}} days otherwise.", { min: TRANSCRIPT_MIN, max: TRANSCRIPT_MAX })}
+              about={tv("Empty keeps them with the conversation. {{min}} to {{max}} days otherwise.", { min: TRANSCRIPT_MIN, max: TRANSCRIPT_MAX })}
             >
               <Input
                 key={`text-${tenantSettings?.transcriptDays ?? "none"}`}
@@ -515,6 +532,7 @@ export function CallsPage() {
                     ? null
                     : Math.min(Math.max(Math.trunc(Number(text)), TRANSCRIPT_MIN), TRANSCRIPT_MAX);
                   if (next !== null && !Number.isFinite(next)) return;
+                  e.target.value = next === null ? "" : String(next);
                   if (next !== (tenantSettings?.transcriptDays ?? null)) void saveTenant({ transcriptDays: next });
                 }}
               />
@@ -555,7 +573,7 @@ export function CallsPage() {
               disabled={busy}
               onCheckedChange={(v) => void saveMine({ doNotDisturb: v })}
               label={tr("Do not disturb")}
-              hint={tr("Calls to you are refused and the caller is told you are not taking calls.")}
+              about={tr("Calls to you are refused and the caller is told you are not taking calls.")}
             />
             <div>
               <Checkbox
@@ -591,18 +609,22 @@ export function CallsPage() {
               disabled={busy}
               onCheckedChange={(v) => void saveMine({ hideLastSeen: v })}
               label={tr("Hide my last seen")}
-              hint={tr("Colleagues see whether you are online now, but not when you were last active.")}
+              about={tr("Colleagues see whether you are online now, but not when you were last active.")}
             />
           </div>
         )}
       </Panel>
 
       {caps?.settings_admin && (
-        <Panel title={tr("Erase a Person's Call Records")}>
-          <p className="text-sm text-muted-foreground">
-            {tr("For a data-protection request. The erasure is recorded in the audit log.")}
-          </p>
-          <div className="mt-4 flex flex-wrap items-end gap-3">
+        <Panel
+          title={tr("Erase a Person's Call Records")}
+          action={
+            <PanelAbout title={tr("Erase a Person's Call Records")}>
+              {tr("For a data-protection request. The erasure is recorded in the audit log.")}
+            </PanelAbout>
+          }
+        >
+          <div className="flex flex-wrap items-end gap-3">
             <Field label={tr("Person")} className="min-w-[16rem] flex-1">
               <SearchSelect
                 path="/users"
@@ -626,11 +648,6 @@ export function CallsPage() {
         </Panel>
       )}
 
-      {saved && (
-        <p className="mt-3 text-xs text-ok" role="status">
-          {saved}
-        </p>
-      )}
       {confirmDialog}
     </div>
   );

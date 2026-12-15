@@ -1,6 +1,7 @@
+import * as React from "react";
 import { useTranslation } from "react-i18next";
 import { getLang } from "@/lib/i18n";
-import { pickBilingual, proofCounters, statChips } from "@/lib/site-api";
+import { getPublicProof, pickBilingual, proofCounters, type PublicCredential } from "@/lib/site-api";
 import { useHomePage } from "@/lib/use-site-page";
 import { CountUp } from "@/components/ui/count-up";
 
@@ -21,8 +22,9 @@ import { CountUp } from "@/components/ui/count-up";
  * thing on a marketing page worth the most when true and costing the most when
  * not, and this is a white-label product: a "41,850 CBM managed" typed into
  * this file would be a claim on every tenant's public website that nobody at
- * that tenant ever made. So the strip renders `stat_counters` and `stat_chips`
- * blocks the tenant authored on their own home page, and the server has already
+ * that tenant ever made. So the strip renders the `stat_counters` block the
+ * tenant authored on their own home page and the certifications they publish
+ * in Proof (D10: one place to write a credential), and the server has already
  * replaced each figure with the live value where the block named a metric
  * (`site_content.metrics.js`) — which is the thing no web agency can sell them:
  * numbers that are true this morning rather than true on the day somebody typed
@@ -73,7 +75,15 @@ export function ProofStrip() {
   const figures = proofCounters(page);
   // Six is two rows of pills at the narrowest useful width; past that the row
   // stops being a glance and starts being a list.
-  const chips = statChips(page).slice(0, 6);
+  const [credentials, setCredentials] = React.useState<PublicCredential[]>([]);
+  React.useEffect(() => {
+    let alive = true;
+    void getPublicProof().then((p) => alive && setCredentials(p.credentials));
+    return () => {
+      alive = false;
+    };
+  }, []);
+  const chips = credentials.slice(0, 6);
 
   if (!figures.length && !chips.length) return null;
 
@@ -116,18 +126,14 @@ export function ProofStrip() {
           <ul
             className={`flex flex-wrap items-center gap-2 ${figures.length ? "mt-9 border-t border-[var(--hero-line)] pt-7" : ""}`}
           >
-            {chips.map((c, i) => {
-              const value = pickBilingual(c.value, lang);
-              const label = pickBilingual(c.label, lang);
-              return (
-                <li key={`${value}-${i}`} className="credential-pill">
-                  <span className="font-semibold">{value}</span>
-                  {label && label !== value ? (
-                    <span className="text-[var(--hero-muted)]">{label}</span>
-                  ) : null}
-                </li>
-              );
-            })}
+            {chips.map((c) => (
+              <li key={c.id} className="credential-pill">
+                <span className="font-semibold">{c.name}</span>
+                {c.issuer && c.issuer !== c.name ? (
+                  <span className="text-[var(--hero-muted)]">{c.issuer}</span>
+                ) : null}
+              </li>
+            ))}
           </ul>
         ) : null}
       </div>

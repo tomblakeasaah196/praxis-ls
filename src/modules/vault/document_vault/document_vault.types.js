@@ -172,12 +172,11 @@ const DOC_TYPES = {
    * uploaded the cover could not open it back unless they also administered the
    * workspace, and anyone holding Settings could read both.
    *
-   * Both are MOD-29 — insight and the service web profile share that key with
-   * `service_type` itself, which `service_type_web.events` states and
-   * `insight.events` matches.
+   * Both are MOD-80, the website's permission, which `service_type_web.events`
+   * and `insight.events` state.
    */
-  INSIGHT_MEDIA:         { label: "Insight article public image", module: "content/insight", moduleKey: "MOD-29" },
-  SERVICE_TYPE_MEDIA:    { label: "Service profile public image", module: "operations/service_type_web", moduleKey: "MOD-29" },
+  INSIGHT_MEDIA:         { label: "Insight article public image", module: "content/insight", moduleKey: "MOD-80" },
+  SERVICE_TYPE_MEDIA:    { label: "Service profile public image", module: "operations/service_type_web", moduleKey: "MOD-80" },
   /*
    * Master-data scans — the file behind a register entry, not a document this
    * system issues. There is no template for these three and there never will

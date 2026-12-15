@@ -21,10 +21,8 @@ import type { ServiceCard, ServiceProfile } from "@/lib/services-api";
  *     one missing prop away on every route.
  *   · The detail band is lit by THIS SERVICE'S mode, so the page a visitor
  *     lands on is recognisably the card they clicked.
- *   · The identity code is NOT painted in the mode colour on that band. It is
- *     11px type on carbon and `--mode-rail` measures 3.68:1 there — an AA
- *     failure on one service kind out of four, which is exactly the sort that
- *     survives a review of three screenshots.
+ *   · No code is printed beside the name (WP-07): a positional "SVC-CUS" read
+ *     as the tenant's own code, and did not match the service it sat on.
  */
 
 const CARD = (over: Partial<ServiceCard> = {}): ServiceCard => ({
@@ -161,6 +159,12 @@ describe("the services index entrance (§8.2)", () => {
     expect(card).not.toBeNull();
     expect(card.style.getPropertyValue("--cx")).not.toBe("");
   });
+
+  it("shows each service card by its name, with no internal code (WP-07)", async () => {
+    const { container } = await mountIndex();
+    expect(screen.getAllByText("Sea freight").length).toBeGreaterThan(0);
+    expect(container.textContent || "").not.toMatch(/SVC-/);
+  });
 });
 
 describe("the service detail entrance (§8.2)", () => {
@@ -187,18 +191,11 @@ describe("the service detail entrance (§8.2)", () => {
     expect(band.style.getPropertyValue("--mode")).toBe("var(--mode-sea)");
   });
 
-  it("never paints the identity code in the mode colour", async () => {
-    /*
-     * The measurement, not a preference: 11px type on carbon is held to 4.5:1
-     * and the four modes are 5.17 / 6.33 / 6.57 / 3.68. `--mode-rail` fails.
-     * The mode still lights the band, where it is a wash and not type — and
-     * `check:contrast` pins those four at the 3:1 non-text floor.
-     */
+  it("prints the service's name and no code beside it (WP-07)", async () => {
     const { container } = await mountDetail();
-    const code = container.querySelector("span.font-mono") as HTMLElement;
-    expect(code).not.toBeNull();
-    expect(code.className).toContain("--hero-foreground");
-    expect(code.getAttribute("style") || "").not.toContain("--mode");
+    const band = container.querySelector(".band-service") as HTMLElement;
+    expect(band.querySelector("span.font-mono")).toBeNull();
+    expect(band.textContent || "").not.toMatch(/SVC-/);
   });
 
   it("uses the tenant's cover as the band's ground, under the scrim", async () => {

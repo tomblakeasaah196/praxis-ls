@@ -63,6 +63,8 @@ const chips = (items: unknown[]) => ({
 
 let payload: unknown = null;
 let status = 200;
+/** What Proof publishes (`/public/site/partners`). */
+let proof: unknown = { partners: [], credentials: [] };
 
 const mount = async () => {
   const view = render(<ProofStrip />);
@@ -75,6 +77,7 @@ const mount = async () => {
 beforeEach(() => {
   status = 200;
   payload = null;
+  proof = { partners: [], credentials: [] };
   /* The home page is fetched ONCE per page load and shared — the hero, this
      strip, the how-it-works list and the quote band all override from the same
      row, and four private effects would be four requests for one page. The
@@ -93,16 +96,20 @@ beforeEach(() => {
   }));
   vi.stubGlobal(
     "fetch",
-    vi.fn(
-      async () =>
-        new Response(
-          JSON.stringify(
-            status === 200
-              ? { data: payload }
-              : { error: { code: "NOT_FOUND", message: "no" } },
+    vi.fn(async (url: string) =>
+      String(url).includes("/site/partners")
+        ? new Response(JSON.stringify({ data: proof }), {
+            status: 200,
+            headers: { "content-type": "application/json" },
+          })
+        : new Response(
+            JSON.stringify(
+              status === 200
+                ? { data: payload }
+                : { error: { code: "NOT_FOUND", message: "no" } },
+            ),
+            { status, headers: { "content-type": "application/json" } },
           ),
-          { status, headers: { "content-type": "application/json" } },
-        ),
     ),
   );
 });
@@ -154,16 +161,24 @@ describe("a tenant who has", () => {
   });
 
   it("shows credentials without any figures at all", async () => {
-    // The two blocks are independent: a tenant with memberships and no numbers
-    // still has something to say on the first screen.
-    payload = page([
-      chips([
-        { label: { fr: "Certification" }, value: { fr: "ISO 9001:2015" } },
-      ]),
-    ]);
+    // The figures and the credentials are independent: a tenant with
+    // certifications and no numbers still has something to say on the first
+    // screen. The credentials are Proof's (D10), not a block on the page.
+    payload = page([]);
+    proof = {
+      partners: [],
+      credentials: [{ id: "c1", name: "ISO 9001:2015", issuer: "Bureau Veritas", identifier: null }],
+    };
     await mount();
     expect(screen.getByText("ISO 9001:2015")).toBeInTheDocument();
-    expect(screen.getByText("Certification")).toBeInTheDocument();
+    expect(screen.getByText("Bureau Veritas")).toBeInTheDocument();
+  });
+
+  it("ignores a stat_chips block: the credentials are written once, in Proof", async () => {
+    payload = page([chips([{ label: { fr: "Certification" }, value: { fr: "Old chip" } }])]);
+    const { container } = await mount();
+    expect(screen.queryByText("Old chip")).toBeNull();
+    expect(container).toBeEmptyDOMElement();
   });
 
   it("leaves the hero's three alone, and draws only what is left", async () => {
