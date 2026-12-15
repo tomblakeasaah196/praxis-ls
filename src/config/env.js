@@ -621,6 +621,9 @@ const Schema = z.object({
   // asked for. 07:10, after the expiry reminders. Empty disables it; the status
   // still moves whenever somebody's papers change.
   EMPLOYEE_PAPERS_CRON: z.string().default("10 7 * * *"),
+  // The morning compliance run (Run Checks for every tenant, LIVE): the batch
+  // rules plus every client, supplier and employee rechecked. Empty disables it.
+  COMPLIANCE_CHECKS_CRON: z.string().default("20 7 * * *"),
   // The Library Trash purge (DOC-15): files 30 days in the Trash are deleted
   // for good. 03:20, when nobody is restoring anything. Empty disables it, and
   // the Trash then keeps files until someone deletes them by hand.

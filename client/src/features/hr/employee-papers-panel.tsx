@@ -40,6 +40,7 @@ const STATUS_LABEL: Record<api.PaperStatus, string> = {
   REQUESTED: "Requested",
   REJECTED: "Sent Back",
   MISSING: "Missing",
+  WAIVED: "Not Required",
 };
 const STATUS_TONE: Record<api.PaperStatus, Tone> = {
   OK: "ok",
@@ -49,6 +50,7 @@ const STATUS_TONE: Record<api.PaperStatus, Tone> = {
   REQUESTED: "mute",
   REJECTED: "orange",
   MISSING: "bad",
+  WAIVED: "mute",
 };
 /** A paper worth asking for again: not on file, lapsed or lapsing, and not already asked. */
 const ASKABLE = new Set<api.PaperStatus>(["MISSING", "EXPIRED", "EXPIRING"]);

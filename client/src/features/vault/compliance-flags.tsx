@@ -36,6 +36,7 @@ import {
   revokeWaiver,
   syncParty,
   type BoardCard,
+  type RunResult,
   type Waiver,
 } from "@/lib/compliance-api";
 import { ComplianceCard } from "./compliance-card";
@@ -62,6 +63,7 @@ const AREA_LABEL: Record<string, string> = {
   all: "All",
   documents: "Documents",
   parties: "Parties",
+  staff: "Staff",
   finance: "Finance",
   signatures: "Signatures",
 };
@@ -87,9 +89,14 @@ export function ComplianceFlagsPage() {
   async function runChecks() {
     setRunning(true);
     try {
-      const res = await tenant<{ summary?: unknown }>("/compliance/run", { method: "POST", body: {} });
-      const s = res && typeof res === "object" ? res.summary : null;
-      toast.success(typeof s === "string" ? s : tr("Checks finished."));
+      const res = await tenant<RunResult>("/compliance/run", { method: "POST", body: {} });
+      const r = res && res.rechecked;
+      if (!r) toast.success(tr("Checks finished."));
+      else if (r.party_failures) {
+        toast.error(tv("Checks finished, but {{n}} clients or suppliers could not be checked. Try again, or report it.", { n: r.party_failures }));
+      } else {
+        toast.success(tv("Checks finished: {{parties}} clients and suppliers, {{employees}} employees.", { parties: r.parties, employees: r.employees }));
+      }
       bump();
     } catch (e) {
       toast.error(errMsg(e));
@@ -188,6 +195,7 @@ function FlagsBoard({ nonce, onChanged }: { nonce: number; onChanged: () => void
         cards: board.data.cards ?? [],
         total: board.data.total ?? 0,
         counts: board.data.counts,
+        can_see_staff: board.data.can_see_staff,
         document_types: board.data.document_types ?? [],
       }
     : null;
@@ -216,7 +224,10 @@ function FlagsBoard({ nonce, onChanged }: { nonce: number; onChanged: () => void
           label="Filter by area"
           value={area}
           onChange={setArea}
-          options={(["all", "documents", "parties", "finance", "signatures"] as const).map((a) => ({
+          options={(["all", "documents", "parties", "staff", "finance", "signatures"] as const)
+            // The server leaves the Staff count out for a reader who cannot open Employees.
+            .filter((a) => a !== "staff" || data?.can_see_staff !== false)
+            .map((a) => ({
             value: a,
             label: tr(AREA_LABEL[a]),
             count: data?.counts?.[a],
