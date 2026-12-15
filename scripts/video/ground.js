@@ -1142,6 +1142,77 @@ async function forgetLeaveRequests(reasons) {
   }
 }
 
+/** A one-page PDF reading `title`, for a made-up scan: never a real document. */
+function samplePdf(title) {
+  const PDFDocument = require("pdfkit");
+  return new Promise((resolve, reject) => {
+    const doc = new PDFDocument({ size: "A4", margin: 72 });
+    const parts = [];
+    doc.on("data", (c) => parts.push(c));
+    doc.on("end", () => resolve(Buffer.concat(parts)));
+    doc.on("error", reject);
+    doc.fontSize(22).text(title).moveDown().fontSize(12).text("Sample document for the Help Center. Not a real paper.");
+    doc.end();
+  });
+}
+
+/**
+ * Brice's staff papers in TEST, so My HR › Documents has something true to show (doc/manual/my-workspace.md,
+ * Documents): his CV, filed and checked by HR when he was hired; a diploma he sent himself, waiting for HR's
+ * check; and HR's request for his ID card, with a note and a day to send it by. Through the product's own
+ * services (the request, what he sent); the HR filing as the 360's Add Document writes it. Nothing is mailed.
+ * Loaded once: a TEST where Brice has a papers request is left alone.
+ */
+async function ensureMyPapers(log = console.warn, { day = WORKSPACE_DAY } = {}) {
+  const emailService = require("../../src/services/email.service");
+  const client = await tenantClient(SLUG, "sandbox");
+  const realSend = emailService.send;
+  emailService.send = async () => ({ suppressed: true });
+  try {
+    const who = async (key) => (await client.query(
+      "SELECT u.user_id, u.email, u.employee_id FROM app_user u WHERE lower(u.email::text) = lower($1)",
+      [emailOf(key)],
+    )).rows[0];
+    const brice = await who("brice");
+    const patrick = await who("patrick");
+    if (!brice || !brice.employee_id) throw new Error(`${emailOf("brice")} is not in TEST with an employee record: run the prepare step first.`);
+    const asked = await client.query("SELECT 1 FROM employee_document_request WHERE employee_id = $1 LIMIT 1", [brice.employee_id]);
+    if (asked.rows[0]) return;
+    log("TEST data: Brice's staff papers (his CV, a diploma he sent, a request for his ID card)");
+    const typeId = async (code) => (await client.query("SELECT document_type_id FROM party_document_type WHERE code = $1 AND applies_to = 'EMPLOYEE'", [code])).rows[0]?.document_type_id;
+    const hr = { user_id: patrick.user_id };
+
+    const employees = require("../../src/modules/master/employees/employees.service");
+    const cv = await samplePdf("Curriculum vitae: Brice Mbarga");
+    const filed = await employees.addDocument(client, {
+      id: brice.employee_id, slug: SLUG, actor: hr,
+      body: { document_type_code: "EMP_CV", file_data_url: `data:application/pdf;base64,${cv.toString("base64")}`, file_name: "cv-brice-mbarga.pdf" },
+    });
+    await client.query("UPDATE employee_document SET verification_status = 'VERIFIED', created_at = '2021-06-14T09:00:00Z' WHERE document_id = $1", [filed.document_id]);
+
+    const self = require("../../src/modules/master/employees/employees.papers.self");
+    const diploma = await samplePdf("Diploma in Transport and Logistics");
+    await self.send(client, {
+      employeeId: brice.employee_id, slug: SLUG, actor: { user_id: brice.user_id },
+      body: { document_type_id: await typeId("EMP_DIPLOMA") },
+      file: { buffer: diploma, mimetype: "application/pdf", originalname: "diploma.pdf" },
+    });
+    // Sent the day before the filming day, not on the day the ground ran: the screen reads "Sent by you on".
+    await client.query(
+      "UPDATE employee_document SET created_at = ($2::date - 1) + time '16:20' WHERE employee_id = $1 AND source = 'EMPLOYEE' AND is_active",
+      [brice.employee_id, day],
+    );
+
+    await require("../../src/modules/master/employees/employees.papers.service").requestDocuments(client, {
+      employeeId: brice.employee_id, documentTypeIds: [await typeId("EMP_ID_CARD")],
+      note: "Your card on file expired in October. Please send the new one.", dueOn: plusDays(day, 14), actor: hr,
+    });
+  } finally {
+    emailService.send = realSend;
+    await client.end();
+  }
+}
+
 /**
  * Put back what a take of My Workspace part 2 changed for Brice, so the next take starts where the first did:
  * no signature and no name stamp (kept in LIVE, with the person), nothing signed, no proof window open, the query unanswered, no advance request
@@ -1790,4 +1861,4 @@ async function praxisAnswers(title, { body, status } = {}) {
   return ticket.ticket_id;
 }
 
-module.exports = { SLUG, ORIGIN, PASSWORD, guard, tenantClient, applyBranding, switchOnAssistant, ensureEntity, ensureCast, ensureSandboxData, ensureMasterDataParties, resetMasterDataTakes, MASTER_DATA_TAKE_CLIENTS, newCompanyGrantStatement, ensureWorkspaceData, ensureCommsData, resetCommsTakes, steady, ensureSupportData, praxisAnswers, SUPPORT_TICKETS, ensureMyHrData, resetMyHrTakes, forgetLeaveRequests, MY_HR_LEAVE_REASONS, lateDay, spokenDay, WORKSPACE_DAY, shiftDay, byDay, monthBefore, invite, ready, resetSecurity, setQuickPin, enableAuthenticator, codeFor, freshCode };
+module.exports = { SLUG, ORIGIN, PASSWORD, guard, tenantClient, applyBranding, switchOnAssistant, ensureEntity, ensureCast, ensureSandboxData, ensureMasterDataParties, resetMasterDataTakes, MASTER_DATA_TAKE_CLIENTS, newCompanyGrantStatement, ensureWorkspaceData, ensureCommsData, resetCommsTakes, steady, ensureSupportData, praxisAnswers, SUPPORT_TICKETS, ensureMyHrData, ensureMyPapers, resetMyHrTakes, forgetLeaveRequests, MY_HR_LEAVE_REASONS, lateDay, spokenDay, WORKSPACE_DAY, shiftDay, byDay, monthBefore, invite, ready, resetSecurity, setQuickPin, enableAuthenticator, codeFor, freshCode };

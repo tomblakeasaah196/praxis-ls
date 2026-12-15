@@ -130,7 +130,7 @@ function open(path = "/workspace/my-hr", routes: Record<string, RouteFixture> = 
 }
 
 describe("My HR", () => {
-  it("has the seven tabs, with a count only where there is something to do", async () => {
+  it("has the eight tabs, with a count only where there is something to do", async () => {
     open();
     const nav = screen.getByRole("navigation", { name: "My HR sections" });
     const names = () => within(nav).getAllByRole("button").map((t) => t.textContent);
@@ -141,12 +141,13 @@ describe("My HR", () => {
       "Pay",
       "Reviews",
       "Contracts",
+      "Documents",
       "Discipline",
     ]);
     expect(within(nav).getByRole("button", { name: "Overview" })).toHaveAttribute("aria-current", "page");
     await screen.findByText("Late arrival on 12/11");
     await screen.findByText(/Sign for your/);
-    expect(names()).toEqual(["Overview", "Attendance", "Leave", "Pay1", "Reviews1", "Contracts", "Discipline1"]);
+    expect(names()).toEqual(["Overview", "Attendance", "Leave", "Pay1", "Reviews1", "Contracts", "Documents", "Discipline1"]);
   });
 
   it("opens on what is waiting on the employee, then the four figures", async () => {
@@ -312,7 +313,11 @@ describe("an account with no employee record (audit item 51)", () => {
   });
 
   it("does not call a failed check unlinked", async () => {
-    open("/workspace/my-hr", { "/employees/mine": apiError(500, "The server did not answer.") });
+    open("/workspace/my-hr", {
+      "/employees/mine": apiError(500, "The server did not answer."),
+      // Its own read, under the same prefix: answered, so only the link check fails.
+      "/employees/mine/papers": { documents: [], requests: [], types: [] },
+    });
     await screen.findByText("Late arrival on 12/11");
     expect(screen.getByRole("button", { name: "Request Leave" })).toBeInTheDocument();
     expect(screen.queryByText(NOT_LINKED)).not.toBeInTheDocument();

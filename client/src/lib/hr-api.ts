@@ -2028,6 +2028,51 @@ export const reviewEmployeeDocument = (
   },
 ) => tenant<EmployeePapers>(`/employees/${id}/documents/${documentId}/review`, { method: "POST", body });
 
+/* My HR › Documents: the signed-in employee's own papers (employees.papers.self) */
+export type MyPaperStatus = "ACCEPTED" | "TO_CHECK" | "SENT_BACK" | "EXPIRING" | "EXPIRED";
+export type MyPaper = {
+  document_id: string;
+  name: string;
+  status: MyPaperStatus;
+  expires_on: string | null;
+  filed_on: string | null;
+  sent_by_me: boolean;
+  sent_back_reason: string | null;
+  has_file: boolean;
+  filename: string | null;
+};
+export type MyPaperRequest = {
+  request_id: string;
+  document_type_id: string;
+  name: string;
+  status: "OPEN" | "SUBMITTED" | "REJECTED" | "ACCEPTED" | "CANCELLED";
+  note: string | null;
+  due_on: string | null;
+  sent_back_reason: string | null;
+  asks_expiry: boolean;
+  document_id: string | null;
+  asked_on: string | null;
+};
+export type MyPapers = {
+  documents: MyPaper[];
+  requests: MyPaperRequest[];
+  types: { document_type_id: string; name: string; asks_expiry: boolean }[];
+};
+export const myPapers = () => tenant<MyPapers>("/employees/mine/papers");
+/** Send one paper: against a request, or unasked by its type. Answers the refreshed list. */
+export const sendMyPaper = (
+  file: File,
+  fields: { request_id?: string; document_type_id?: string; expires_on?: string | null },
+  ctx?: { onProgress?: (percent: number) => void; signal?: AbortSignal },
+) =>
+  uploadFile<MyPapers>("/tenant/employees/mine/papers", file, {
+    fields,
+    onProgress: ctx?.onProgress,
+    signal: ctx?.signal,
+  });
+/** Where the preview dialog reads one of MY files: my own record, no vault grant. */
+export const myPaperBase = (documentId: string) => `/api/tenant/employees/mine/papers/${documentId}`;
+
 /* Standing pay lines (12765) */
 export const employeeAllowances = (id: string) =>
   tenant<EmployeeAllowance[]>(`/employees/${id}/allowances`);

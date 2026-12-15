@@ -10,6 +10,13 @@ const { exportFilename } = require("../../../services/spreadsheet");
 const self = require("./employees.self");
 const orgchart = require("./employees.orgchart");
 const papers = require("./employees.papers.service");
+const myPapers = require("./employees.papers.self");
+const vault = require("../../vault/document_vault/document_vault.service");
+const vaultPreview = require("../../vault/document_vault/document_vault.preview");
+const notifications = require("../../notification/notification.service");
+const { categoryFor } = require("../../../shared/notifications/categories");
+const { readUpload } = require("../../../shared/http/upload.middleware");
+const { logger } = require("../../../config/logger");
 const { maskForUserVia, maskedKeysFor, maskedPropsFor } = require("../../../shared/rbac/field-mask");
 const { sendListOrPage } = require("../../../shared/http/paged");
 const { withDepartment } = require("../../../shared/rbac/department-scope");
@@ -220,8 +227,57 @@ module.exports = {
       employeeId: req.params.id, documentId: req.params.documentId, decision: req.body.decision,
       note: req.body.note || null, origin: originOf(req), actor: actor(req),
       fields: { document_number: req.body.document_number, issued_on: req.body.issued_on, expires_on: req.body.expires_on },
+    }, { notify: (n) => papersNotify(c, n) })),
+  })),
+
+  /* ── My HR › Documents: the caller's own papers (employees.papers.self) ── */
+  // No grant and no employee id in the path: the session's employee, always.
+  myPapers: asyncHandler(async (req, res) => res.json({
+    data: await req.tenantDb((c) => myPapers.mine(c, req.user && req.user.employee_id)),
+  })),
+  sendMyPaper: asyncHandler(async (req, res) => res.status(201).json({
+    data: await req.tenantDb((c) => myPapers.send(c, {
+      employeeId: req.user && req.user.employee_id, body: req.body || {}, file: req.file ? readUpload(req) : null,
+      slug: req.tenant && req.tenant.slug, actor: actor(req),
+      notify: (n) => papersNotify(c, n),
+      notifyMany: (n) => papersNotifyCheckers(c, n),
     })),
   })),
+  myPaperPreview: asyncHandler(async (req, res) => {
+    const { docId, doc } = await req.tenantDb(async (c) => {
+      const id = await myPapers.ownVaultId(c, { employeeId: req.user && req.user.employee_id, documentId: req.params.documentId });
+      return { docId: id, doc: await vaultPreview.loadDocument(c, id) };
+    });
+    if (!doc) throw new AppError("NOT_FOUND", "That document is not on your record", 404);
+    const out = await vaultPreview.previewDocument(doc, { slug: req.tenant && req.tenant.slug });
+    res.setHeader("X-Praxis-Preview", out.kind);
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    res.setHeader("Cache-Control", "private, no-store");
+    if (out.kind === "native" || out.kind === "pdf") {
+      const { fileMeta } = require("../../vault/document_vault/document_vault.controller");
+      const meta = fileMeta(doc);
+      const name = out.kind === "pdf" ? meta.filename.replace(/\.[A-Za-z0-9]{1,8}$/, ".pdf") : meta.filename;
+      res.setHeader("Content-Type", out.kind === "pdf" ? "application/pdf" : out.contentType);
+      res.setHeader("Content-Disposition", `inline; filename="${name}"`);
+      res.send(out.buffer);
+    } else {
+      res.json({ data: { kind: out.kind, html: out.html, truncated: out.truncated, reason: out.reason } });
+    }
+    await recordOwnAccess(req, docId, "OPENED");
+  }),
+  myPaperDownload: asyncHandler(async (req, res) => {
+    const { docId, doc, buffer } = await req.tenantDb(async (c) => {
+      const id = await myPapers.ownVaultId(c, { employeeId: req.user && req.user.employee_id, documentId: req.params.documentId });
+      return { docId: id, ...(await vault.fetchBytes(c, id)) };
+    });
+    const { fileMeta } = require("../../vault/document_vault/document_vault.controller");
+    const meta = fileMeta(doc);
+    res.setHeader("Content-Type", meta.contentType);
+    res.setHeader("Content-Disposition", `${req.query.as === "download" ? "attachment" : "inline"}; filename="${meta.filename}"`);
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    res.send(buffer);
+    await recordOwnAccess(req, docId, req.query.as === "download" ? "DOWNLOADED" : "OPENED");
+  }),
 
   /* ── Bulk import ───────────────────────────────────────────────────────── */
   // Departments are scopes, which live in the identity schema (0490), so they
@@ -252,6 +308,41 @@ module.exports = {
 };
 
 /** The host the request came in on, for a link when the tenant has no public site row. */
+/**
+ * Tell one person about a paper (received, sent back). Best effort: a notice
+ * that fails never fails the paper it is about.
+ */
+async function papersNotify(client, { userId, title, body, url, dedupeKey }) {
+  try {
+    await notifications.notify(client, {
+      userId, title, body, url, dedupeKey, entityRef: null,
+      eventTypeKey: "employee.document_received", category: categoryFor("employee.document_received"),
+    });
+  } catch (err) {
+    logger.warn({ err, userId }, "[employees] papers notice not delivered");
+  }
+}
+
+/** A paper nobody asked for: everyone who can check papers (MOD-02 edit) is told. */
+async function papersNotifyCheckers(client, { title, body, url, dedupeKey, exceptUserId = null }) {
+  try {
+    const notifRepo = require("../../notification/notification.repo");
+    const everyone = (await notifRepo.recipientsWithPermission(client, "MOD-02", "edit")).filter((u) => u !== exceptUserId);
+    for (const userId of everyone) await papersNotify(client, { userId, title, body, url, dedupeKey: `${dedupeKey}:${userId}` });
+  } catch (err) {
+    logger.warn({ err }, "[employees] papers checkers not told");
+  }
+}
+
+/** The vault's access log, written after the file went and never costing it. */
+async function recordOwnAccess(req, docId, action) {
+  try {
+    await req.tenantDb((c) => vault.recordAccess(c, { docId, userId: req.user && req.user.user_id, action }));
+  } catch (err) {
+    logger.warn({ err, doc_id: docId }, "[employees] own paper access not recorded");
+  }
+}
+
 const originOf = (req) => (req.get && req.get("host") ? `${req.protocol || "https"}://${req.get("host")}` : null);
 
 async function importDepartments(req) {

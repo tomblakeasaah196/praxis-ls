@@ -5,6 +5,7 @@ const { authMiddleware } = require("../../../middleware/auth");
 const { requirePermission } = require("../../../middleware/rbac");
 const controller = require("./employees.controller");
 const validator = require("./employees.validator");
+const { singleFile } = require("../../../shared/http/upload.middleware");
 
 const MODULE = "MOD-02";
 const router = express.Router();
@@ -21,6 +22,14 @@ router.get("/", requirePermission(MODULE, "view"), controller.list);
 // let them fix their own phone number.
 router.get("/mine", controller.mine);
 router.patch("/mine", validator.updateMine, controller.updateMine);
+// My HR › Documents (employees.papers.self): the caller's own papers, the
+// requests HR made of them, sending one, and opening a file of their own. No
+// grant, for the reason above; the employee is the session's, never a path's.
+// Before `/:id`, which would read "mine" as an employee id.
+router.get("/mine/papers", controller.myPapers);
+router.post("/mine/papers", singleFile("file"), validator.papersSend, controller.sendMyPaper);
+router.get("/mine/papers/:documentId/preview", controller.myPaperPreview);
+router.get("/mine/papers/:documentId/download", controller.myPaperDownload);
 
 router.get("/roster", requirePermission(MODULE, "view"), controller.roster);
 // The departments people belong to, for a filter. Before `/:id`, which would

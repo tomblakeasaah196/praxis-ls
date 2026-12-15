@@ -95,8 +95,8 @@ export async function openVaultDoc(id: string): Promise<void> {
  * be saved under a useful name instead of whatever the server inline header
  * says. Used wherever the button says "Download", e.g. the document viewer.
  */
-export async function downloadVaultDoc(id: string, filename: string): Promise<void> {
-  const blob = await fetchVaultDoc(id, "download");
+export async function downloadVaultDoc(id: string, filename: string, base?: string): Promise<void> {
+  const blob = await fetchVaultDoc(id, "download", base);
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
@@ -118,14 +118,24 @@ export async function downloadVaultDoc(id: string, filename: string): Promise<vo
  *             shown in a sandboxed frame, its layout approximate;
  *   download  nothing to show; `reason` says why.
  */
+/**
+ * Where a vaulted file is read from. The vault's own address by default, which
+ * takes the Documents grant (MOD-64). A screen whose reader is entitled to the
+ * file another way passes its own `base` that serves the same `/preview` and
+ * `/download` pair: My HR's Documents tab opens the employee's OWN papers
+ * through `/employees/mine/papers/:id`, which checks the paper is theirs and
+ * needs no vault grant.
+ */
+const vaultBase = (id: string) => `/api/tenant/documents/${id}`;
+
 export type VaultPreview =
   | { kind: "file"; blob: Blob; converted: boolean }
   | { kind: "html"; html: string; truncated: boolean }
   | { kind: "download"; reason: string };
 
-export async function fetchVaultPreview(id: string): Promise<VaultPreview> {
+export async function fetchVaultPreview(id: string, base?: string): Promise<VaultPreview> {
   const token = tokenStore.getAccess();
-  const res = await fetch(`/api/tenant/documents/${id}/preview`, {
+  const res = await fetch(`${base || vaultBase(id)}/preview`, {
     headers: {
       "X-Praxis-Env": tokenStore.getEnv(),
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
@@ -166,9 +176,13 @@ export async function fetchVaultPreview(id: string): Promise<VaultPreview> {
  * library's activity log what the person did: looked at it (every viewer) or
  * pressed Download.
  */
-export async function fetchVaultDoc(id: string, as: "open" | "download" = "open"): Promise<Blob> {
+export async function fetchVaultDoc(
+  id: string,
+  as: "open" | "download" = "open",
+  base?: string,
+): Promise<Blob> {
   const token = tokenStore.getAccess();
-  const res = await fetch(`/api/tenant/documents/${id}/download?as=${as}`, {
+  const res = await fetch(`${base || vaultBase(id)}/download?as=${as}`, {
     headers: {
       "X-Praxis-Env": tokenStore.getEnv(),
       ...(token ? { Authorization: `Bearer ${token}` } : {}),

@@ -519,6 +519,8 @@ async function main() {
     // leave in the ledger): the My HR pictures read it. Only the ws2 video's prepare made it before, so on a
     // fresh filming copy his balance read "0 taken" and ws-my-hr-leave could not be taken.
     await ground.ensureMyHrData(console.warn);
+    // His staff papers (a CV HR filed, a diploma he sent, HR's request for his ID card): My HR › Documents.
+    await ground.ensureMyPapers(console.warn);
     // A filming leaves replies, reactions and a sent summary behind; a picture shows the sample as seeded.
     await ground.resetCommsTakes(console.warn);
     await ground.ensureCommsData(console.warn);
