@@ -33,9 +33,10 @@ export type {
 export const helpHref = help.helpHref;
 export const momentHref = help.momentHref;
 
-export const getContents = (signal?: AbortSignal) => tenant<HelpContents>("/help", { signal });
+/** `lang`: the reader's own; chapters with a French file come back in French. */
+export const getContents = (lang: "en" | "fr", signal?: AbortSignal) => tenant<HelpContents>(`/help?lang=${lang}`, { signal });
 
-/** `lang`: the language the chapter's video moments are shown in, the reader's own. */
+/** `lang`: the reader's own, for the chapter's words (where it has its French) and its video moments. */
 export const getChapter = (slug: string, lang: "en" | "fr", signal?: AbortSignal) =>
   tenant<HelpChapter>(`/help/chapters/${encodeURIComponent(slug)}?lang=${lang}`, { signal });
 
@@ -50,13 +51,14 @@ const NONE: HelpSearchResults = { results: [], total: 0, offset: 0, limit: 0, mo
 
 export async function searchHelp(
   q: string,
-  opts: { offset?: number; limit?: number; prefix?: boolean; signal?: AbortSignal } = {},
+  opts: { offset?: number; limit?: number; prefix?: boolean; lang?: "en" | "fr"; signal?: AbortSignal } = {},
 ): Promise<HelpSearchResults> {
   const body = help.searchBody.safeParse({
     q,
     ...(opts.offset ? { offset: opts.offset } : {}),
     ...(opts.limit ? { limit: opts.limit } : {}),
     ...(opts.prefix ? { prefix: true } : {}),
+    ...(opts.lang ? { lang: opts.lang } : {}),
   });
   if (!body.success) return NONE;
   return tenant<HelpSearchResults>("/help/search", { method: "POST", body: body.data, signal: opts.signal });
@@ -67,8 +69,8 @@ export async function searchHelp(
  * give (AI off, the budget used up, a failed call, results that do not answer).
  * Null is not an error: the results stand alone.
  */
-export async function askHelp(q: string, signal?: AbortSignal): Promise<HelpAnswer> {
-  const body = help.answerBody.safeParse({ q });
+export async function askHelp(q: string, lang: "en" | "fr", signal?: AbortSignal): Promise<HelpAnswer> {
+  const body = help.answerBody.safeParse({ q, lang });
   if (!body.success) return { answer: null };
   return tenant<HelpAnswer>("/help/answer", { method: "POST", body: body.data, signal });
 }

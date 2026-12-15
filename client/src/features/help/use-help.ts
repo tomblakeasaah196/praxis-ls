@@ -54,12 +54,16 @@ function useLoad<T>(key: string | null, fetcher: (signal: AbortSignal) => Promis
   return { ...state, reload };
 }
 
-export function useHelpContents(): Load<HelpContents> {
-  return useLoad("contents", (signal) => getContents(signal));
-}
-
-/** The reader's own language, for a moment's line where nothing was searched. */
+/**
+ * The reader's own language: the guide is served in it where a chapter has its
+ * French (doc/HELP_CENTER.md §5.4), and a moment's line where nothing was searched.
+ */
 const readerLang = (): "en" | "fr" => (i18n.language?.startsWith("fr") ? "fr" : "en");
+
+export function useHelpContents(): Load<HelpContents> {
+  const lang = readerLang();
+  return useLoad(`contents:${lang}`, (signal) => getContents(lang, signal));
+}
 
 export function useHelpChapter(slug: string | null): Load<HelpChapter> {
   const lang = readerLang();
@@ -75,8 +79,9 @@ export function useForScreen(route: string | null): Load<HelpForScreen> {
 export function useHelpSearch(q: string, opts: { limit?: number } = {}) {
   const typed = useDebounced(q, 200);
   const ok = searchableHelp(typed.trim());
-  return useLoad<HelpSearchResults>(ok ? `search:${opts.limit || 10}:${typed}` : null, (signal) =>
-    searchHelp(typed, { prefix: true, limit: opts.limit, signal }),
+  const lang = readerLang();
+  return useLoad<HelpSearchResults>(ok ? `search:${lang}:${opts.limit || 10}:${typed}` : null, (signal) =>
+    searchHelp(typed, { prefix: true, limit: opts.limit, lang, signal }),
   );
 }
 
@@ -107,7 +112,7 @@ export function useHelpAnswer(q: string) {
     const c = new AbortController();
     ctl.current = c;
     setState({ asked: words, data: null, loading: true, failed: false });
-    askHelp(words, c.signal)
+    askHelp(words, readerLang(), c.signal)
       .then((data) => {
         if (!c.signal.aborted) setState({ asked: words, data, loading: false, failed: false });
       })

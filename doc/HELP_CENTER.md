@@ -295,10 +295,8 @@ French (decision 3, JBS Praxis 15/12/2026). How to write one is `doc/manual/READ
   commit message says `French-unchanged: <reason>`.
 
 The API serves a reader the guide of their language (`lang`: the chapter, For This Screen, the
-contents, the search and Ask all take it; the client sends it for the chapter and For This Screen, and
-for the rest once the Help screen's next picture retake carries that client change, since any edit to
-`client/src/features/help` stales the Help picture), each chapter in French where its French file is in
-step, in English otherwise. A French guide's words are stemmed as French. The meaning index stays English: a
+contents, the search and Ask all take it, and the client sends the reader's own for all five), each
+chapter in French where its French file is in step, in English otherwise. A French guide's words are stemmed as French. The meaning index stays English: a
 French chapter is in step with its English, so a passage has the same key in both. ⌘K, which does not
 say who reads in which language, searches both guides and carries each result's French title.
 Video cues are in both languages from the start (decision 6).
@@ -1026,3 +1024,7 @@ And while building PR 1, found and not fixed there (each belongs to another PR o
   and falls back to the English chapter; `check:guide` rule 10 holds a French file in step with its
   English. Getting Started was translated first and reviewed for tone and ease of use; the standard the
   review settled is `doc/manual/README.md` §8, and every other chapter follows it.
+- 15/12/2026 · JBS Praxis with the French chat · The Help panel and `/help` send the reader's language
+  for the contents, the search and Ask too, not only the chapter and For This Screen, so a French
+  reader's contents list, results and short answer come from the French guide (§5.4). The Help panel
+  picture was retaken with the change.
