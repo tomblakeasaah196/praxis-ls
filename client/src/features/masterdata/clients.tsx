@@ -233,7 +233,11 @@ export function ClientForm({
             const raw = form.getValues() as Record<string, unknown>;
             const changed = editPatch(
               { ...raw, name, ...(asksNiu ? { no_niu: noNiu } : {}) },
-              { ...initial, no_niu: !!row?.no_niu },
+              // The box opens on the display name when no legal name is stored, so the
+              // "before" is what is STORED: otherwise the name it shows is never sent,
+              // and "Legal name not set" cannot be cleared from this form (filming
+              // 15/12/2026).
+              { ...initial, legal_name: row?.legal_name ?? "", no_niu: !!row?.no_niu },
               CLIENT_CLEARABLE,
             );
             const patch: Record<string, unknown> = Object.fromEntries(

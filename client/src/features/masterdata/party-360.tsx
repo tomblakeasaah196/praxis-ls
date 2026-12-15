@@ -1946,6 +1946,13 @@ export function PartyDossier({
     )
       dossier.reload();
   });
+  // A refusal names what was wrong when it was refused. Once the record is read
+  // again (an edit saved, a paper added, a live refresh) it may no longer be
+  // true, and it stayed printed above the page saying "Legal name not set"
+  // after the name was saved (filming 15/12/2026).
+  React.useEffect(() => {
+    setError(null);
+  }, [dossier.data]);
   async function act(
     fn: () => Promise<unknown>,
     ok: string | ((result: unknown) => string),

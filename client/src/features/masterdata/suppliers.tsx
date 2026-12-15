@@ -266,7 +266,9 @@ export function SupplierForm({
         };
         const changed = editPatch(
           raw as Record<string, unknown>,
-          { ...initial, name: row?.name ?? "" },
+          // The "before" legal name is the stored one, as on Edit Client: the box opens on
+          // the display name when none is stored, and that name must then be sent.
+          { ...initial, name: row?.name ?? "", legal_name: row?.legal_name ?? "" },
           SUPPLIER_CLEARABLE.filter((k) => k !== "payment_methods"),
         );
         const patch: Record<string, unknown> = Object.fromEntries(

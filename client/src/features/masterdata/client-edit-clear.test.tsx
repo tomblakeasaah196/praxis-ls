@@ -100,3 +100,19 @@ describe("Edit Client", () => {
     expect(screen.queryByRole("checkbox", { name: /^Active$/ })).toBeNull();
   });
 });
+
+describe("Edit Client on a record with no legal name stored", () => {
+  // Filming 15/12/2026: a draft held only its display name. The form showed that name under Legal Name,
+  // and compared the save against the same borrowed value, so nothing was sent and Activate kept saying
+  // "Legal name not set" however often the operator saved.
+  it("sends the legal name the box shows, so Legal name not set can be cleared", async () => {
+    const user = userEvent.setup();
+    renderScreen(
+      <ClientForm row={{ ...ROW, legal_name: null } as unknown as api.Client} onClose={() => {}} onSaved={() => {}} />,
+    );
+    await screen.findByDisplayValue("Acme");
+    await user.click(screen.getByRole("button", { name: /save changes/i }));
+    await waitFor(() => expect(sent).toHaveLength(1));
+    expect((sent[0].body as Record<string, unknown>).legal_name).toBe("Acme Trading SARL");
+  });
+});

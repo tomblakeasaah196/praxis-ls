@@ -171,7 +171,7 @@ describe("EntityPicker · server-side search (PR-09)", () => {
     await waitFor(() =>
       expect(
         screen.getByRole("combobox", { name: "Parent entity" }),
-      ).toHaveTextContent("OMEGA — Omega Freight 205 SAS"),
+      ).toHaveTextContent("OMEGA · Omega Freight 205 SAS"),
     );
   });
 
@@ -225,7 +225,7 @@ describe("EntityPicker · the lifecycle rule (Decision Q6)", () => {
       name: "Parent entity",
     });
     await waitFor(() =>
-      expect(trigger).toHaveTextContent("GONE — Gone Bureau SARL"),
+      expect(trigger).toHaveTextContent("GONE · Gone Bureau SARL"),
     );
     expect(trigger).toHaveTextContent(/Deactivated — history/i);
 

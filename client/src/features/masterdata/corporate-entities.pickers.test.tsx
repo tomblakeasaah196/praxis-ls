@@ -471,7 +471,7 @@ describe("PR-09 · the client form's entity link", () => {
     await user.click(screen.getByRole("option", { name: /Alpha Logistics SARL/ }));
     expect(
       screen.getByRole("combobox", { name: /corporate entity/i }),
-    ).toHaveTextContent("ALPHA — Alpha Logistics SARL");
+    ).toHaveTextContent("ALPHA · Alpha Logistics SARL");
 
     server.restore();
   });

@@ -33,8 +33,8 @@ const scanOf = (name) => path.join(os.tmpdir(), `praxis-mdp1-${name}.png`);
 async function makeScans() {
   const sharp = require("sharp");
   const pages = {
-    rccm: ["REGISTRE DU COMMERCE ET DU CRÉDIT MOBILIER", "Mbanga Fruits & Légumes SARL", "RC/NKS/2021/B/0412"],
-    acf: ["ATTESTATION DE CONFORMITÉ FISCALE", "Mbanga Fruits & Légumes SARL", "ACF/DGI/2026/11907"],
+    rccm: ["REGISTRE DU COMMERCE ET DU CRÉDIT MOBILIER", "Mbanga Fruits &amp; Légumes SARL", "RC/NKS/2021/B/0412"],
+    acf: ["ATTESTATION DE CONFORMITÉ FISCALE", "Mbanga Fruits &amp; Légumes SARL", "ACF/DGI/2026/11907"],
   };
   for (const [name, [title, who, number]] of Object.entries(pages)) {
     if (fs.existsSync(scanOf(name))) continue;
@@ -369,15 +369,12 @@ module.exports = {
             } },
           { fr: "Le numéro du papier est attribué à l'enregistrement. Elle joint le scan, une photo nette ou un PDF.",
             en: "The paper's number is given when it is saved. She attaches the scan, a clear photo or a PDF.",
-            do: async (s) => { const d = dialog(s, "Add Document"); await soft(s, textbox(d, "Number")); await pickFile(s, d.getByRole("button", { name: "Document File", exact: true }), scanOf("rccm")); await s.wait(0.6); } },
+            do: async (s) => { const d = dialog(s, "Add Document"); await soft(s, textbox(d, "Number")); await pickFile(s, d.getByText("browse", { exact: true }), scanOf("rccm")); await s.wait(0.6); } },
           { fr: "Elle appuie sur «Add Document». La barre monte jusqu'à cent pour cent, et la ligne indique que le scan est là.",
             en: "She presses “Add Document”. The bar climbs to a hundred percent, and the row shows the scan is on file.",
             do: async (s) => { await s.click(btn(s, "Add Document", dialog(s, "Add Document"))); await s.wait(2.4); } },
-          { fr: "Elle compare le scan à l'original, puis appuie sur «Verify» sur la ligne.",
-            en: "She checks the scan against the original, then presses Verify on the row.",
-            do: async (s) => { await s.click(s.page.getByRole("button", { name: "Verify", exact: true }).first()); await s.wait(1.2); } },
-          { fr: "Elle fait de même pour l'attestation de conformité fiscale.",
-            en: "She does the same for the attestation of fiscal compliance.",
+          { fr: "Elle ajoute de même l'attestation de conformité fiscale. Les deux lignes indiquent «Scanned».",
+            en: "She adds the attestation of fiscal compliance the same way. Both rows read Scanned.",
             do: async (s) => {
               await s.click(btn(s, "+ Add"));
               await s.wait(0.6);
@@ -385,11 +382,34 @@ module.exports = {
               await d.getByRole("combobox", { name: "Type", exact: true }).selectOption({ label: "Attestation of Fiscal Compliance (Attestation de conformité fiscale)" });
               await s.type(textbox(d, "Issued"), "02/10/2026", { delay: 50 });
               await s.type(textbox(d, "Expires"), "31/03/2027", { delay: 50 });
-              await pickFile(s, d.getByRole("button", { name: "Document File", exact: true }), scanOf("acf"));
+              await pickFile(s, d.getByText("browse", { exact: true }), scanOf("acf"));
               await s.click(btn(s, "Add Document", d));
               await s.wait(2.2);
-              await s.click(s.page.getByRole("button", { name: "Verify", exact: true }).first());
-              await s.wait(1);
+              await soft(s, s.page.getByRole("columnheader", { name: "Verification" }).first());
+            } },
+          { fr: "Vérifier un papier revient à votre approbateur. Par défaut, c'est le directeur général.",
+            en: "Verifying a paper is your approver's step. By default, it is the managing director.",
+            do: (s) => soft(s, s.page.getByText("Pending", { exact: true }).first()) },
+        ],
+      },
+      {
+        // Verifying a paper asks the register's approve grant (nested.js), which no default role holds but
+        // the CEO, who passes every check (audit decision D2: Verify is the approver's confirmation). No
+        // ground: it carries on from the shot before, which leaves Mbanga with two scanned papers.
+        kind: "desktop", as: "patrick", start: "/master/clients", env: "sandbox",
+        lines: [
+          { fr: "Patrick Etoundi, le directeur général, ouvre «Mbanga Fruits & Légumes», puis «Documents».",
+            en: "Patrick Etoundi, the managing director, opens Mbanga Fruits & Légumes, then Documents.",
+            do: async (s) => { await s.wait(0.6); await s.click(row(s, "Mbanga Fruits")); await s.wait(1); await s.click(sectionTab(s, "Documents")); await s.wait(1); } },
+          { fr: "Il ouvre chaque scan avec «View» et le compare à l'original, puis appuie sur «Verify». La ligne passe à «Verified».",
+            en: "He opens each scan with View and checks it against the original, then presses Verify. The row becomes Verified.",
+            do: async (s) => {
+              for (const t of [/^Business Licence/, /^Attestation of Fiscal Compliance/]) {
+                const r = s.page.getByRole("row", { name: t }).first();
+                await soft(s, r.getByRole("button", { name: "View", exact: true }));
+                await s.click(r.getByRole("button", { name: "Verify", exact: true }));
+                await s.wait(1.2);
+              }
             } },
           { fr: "Sur «Overview», «Required to Activate» a disparu.",
             en: "On Overview, Required to Activate is gone.",
