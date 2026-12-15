@@ -498,9 +498,12 @@ export function TreasuryDossier({
                 {tr("Verify")}
               </Button>
               {verifyBlocked && (
-                <InfoHint label={tr("Why Verify is unavailable")} textId="treasury-verify-blocked">
-                  {verifyBlocked}
-                </InfoHint>
+                <>
+                  <span id="treasury-verify-blocked" className="sr-only">{verifyBlocked}</span>
+                  <InfoHint label={tr("Why Verify is unavailable")} textId="treasury-verify-blocked">
+                    {verifyBlocked}
+                  </InfoHint>
+                </>
               )}
             </>
           )}
@@ -910,9 +913,14 @@ export function TreasuryDossier({
                 {tr("Authorisation Letter")}
               </Button>
               {!(data.signatories || []).some((s) => s.is_active) && (
-                <InfoHint label={tr("Why the letter is unavailable")} textId="treasury-letter-blocked">
-                  {tr("The letter lists the active signatories. Add one first.")}
-                </InfoHint>
+                <>
+                  <span id="treasury-letter-blocked" className="sr-only">
+                    {tr("The letter lists the active signatories. Add one first.")}
+                  </span>
+                  <InfoHint label={tr("Why the letter is unavailable")} textId="treasury-letter-blocked">
+                    {tr("The letter lists the active signatories. Add one first.")}
+                  </InfoHint>
+                </>
               )}
               <Button
                 size="sm"

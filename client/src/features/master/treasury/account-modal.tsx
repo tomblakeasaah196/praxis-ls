@@ -517,16 +517,24 @@ export function AccountModal({
                 required
                 about={isEdit ? tr("Set once. After that it stays fixed.") : undefined}
               >
-                <div className="flex items-center gap-2">
+                {isEdit ? (
                   <Select
                     id="treasury-category"
                     value={categoryId}
                     onChange={(e) => setCategoryId(e.target.value)}
-                    className="flex-1"
                   >
                     {categoryOptions}
                   </Select>
-                  {!isEdit && (
+                ) : (
+                  <div className="flex items-center gap-2">
+                    <Select
+                      id="treasury-category"
+                      value={categoryId}
+                      onChange={(e) => setCategoryId(e.target.value)}
+                      className="flex-1"
+                    >
+                      {categoryOptions}
+                    </Select>
                     <Button
                       variant="outline"
                       size="sm"
@@ -534,8 +542,8 @@ export function AccountModal({
                     >
                       {tr("New Category")}
                     </Button>
-                  )}
-                </div>
+                  </div>
+                )}
               </Field>
             )}
             <Field label={tr("Currency")} htmlFor="treasury-currency">
