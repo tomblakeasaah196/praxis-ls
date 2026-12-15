@@ -111,8 +111,15 @@ export function NumberingEditor({
   const path = `/numbering-schemes/${encodeURIComponent(moduleKey)}`;
 
   function adopt(d: NumberingRead) {
-    setData(d);
-    setDraft({ ...d.scheme });
+    // A read with no companies (a server older than D5, or a test double) is a
+    // series with nothing to show per company, never a screen that throws.
+    const read: NumberingRead = {
+      ...d,
+      scheme: { ...(d?.scheme ?? {}) } as Scheme,
+      entities: Array.isArray(d?.entities) ? d.entities : [],
+    };
+    setData(read);
+    setDraft({ ...read.scheme });
   }
 
   React.useEffect(() => {

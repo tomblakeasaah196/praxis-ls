@@ -63,6 +63,13 @@ describe("NumberingEditor", () => {
     expect(screen.queryByText("MOD-51")).toBeNull();
   });
 
+  it("still draws the scheme when the read carries no companies (no crash on .map)", async () => {
+    tenant.mockImplementation(async () => ({ module_key: "MOD-51", scheme: READ.scheme, default_code: "INV" }));
+    render(<NumberingEditor moduleKey="MOD-51" label="Final Invoice" />);
+    expect(await screen.findByLabelText(/^Code/)).toHaveValue("INV");
+    expect(screen.queryByTestId("next-SLAS")).toBeNull();
+  });
+
   it("previews an edit with the server's counter", async () => {
     render(<NumberingEditor moduleKey="MOD-51" label="Final Invoice" />);
     const padding = await screen.findByLabelText(/^Padding/);
