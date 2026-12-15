@@ -127,9 +127,15 @@ export function periodLabel(code?: string | null): string {
   return s;
 }
 
+/** The obligations whose words carry an acronym: humanizing VAT_RETURN read "Vat return". */
+const OBLIGATION_LABEL: Record<string, string> = {
+  VAT_RETURN: "VAT Return",
+  IS_INSTALMENT: "Corporate Tax Instalment",
+};
+
 /** Obligation codes that are names already (DSF, DIPE) stay as they are. */
 export const obligationLabel = (o?: string | null): string =>
-  o && /^[A-Z]{2,5}$/.test(o) ? o : enumLabel(o);
+  (o && OBLIGATION_LABEL[o]) || (o && /^[A-Z]{2,5}$/.test(o) ? o : enumLabel(o));
 
 /* ── Addresses ─────────────────────────────────────────────────────────── */
 

@@ -232,6 +232,21 @@ describe("Client 360 · files the client sent", () => {
   });
 });
 
+describe("Client 360 · files the client sent, on a company without the portal", () => {
+  it("draws nothing rather than the feature's refusal", async () => {
+    const { container } = renderScreen(<ClientSentFiles clientId="c1" />, {
+      routes: {
+        "/portal/client-requests": {
+          __error: { code: "FEATURE_DISABLED", message: "This is switched off for your company.", status: 403 },
+        },
+      },
+    });
+    await new Promise((r) => setTimeout(r, 50));
+    expect(screen.queryByText("This is switched off for your company.")).toBeNull();
+    expect(container.textContent).toBe("");
+  });
+});
+
 describe("Client 360 · account manager card", () => {
   const card = (actions: Held | undefined) =>
     mount(<AccountManagerCard clientId="c1" />, actions);

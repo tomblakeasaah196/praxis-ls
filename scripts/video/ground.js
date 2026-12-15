@@ -193,6 +193,185 @@ async function ensureSandboxData(log = console.warn) {
 }
 
 /**
+ * Master Data's parties, made complete enough to photograph (doc/manual/master-data-parties.md, audit G-03).
+ * The sandbox seed gives each client and supplier a name and a NIU and nothing else, so every 360 read
+ * "Documents Missing" and every tab was empty. This fills ONE of each the way a careful operator would:
+ *
+ *   - Brasseries du Cameroun SA: legal name, a buyer to talk to, its address, its two registrations, the
+ *     three papers the corridor asks for (scanned and verified), and Arlette as its account manager.
+ *   - Maersk Cameroun: the same for a supplier, plus the bank account it is paid on.
+ *   - Mbanga Fruits & Légumes SARL, an invented client still in Draft with its papers missing, so the
+ *     chapter can show Activate refusing and naming what is missing (decision D2).
+ *   - Smart Logistics Sandbox SARL: its VAT registration and a primary bank account (Tax & Jurisdiction
+ *     and Banking & Treasury were empty).
+ *
+ * The real company names stay (decision D4); the people and the numbers on them are invented. TEST only,
+ * idempotent: a record already filled is left as it is.
+ */
+async function ensureMasterDataParties(log = console.warn) {
+  const c = await tenantClient(SLUG, "sandbox");
+  const vault = require("../../src/modules/vault/document_vault/document_vault.service");
+  const sharp = require("sharp");
+  // A plain page standing in for a scan: what a 360 lists is the record, never the picture.
+  const scan = async (title, number) => ({
+    buffer: await sharp(Buffer.from(
+      `<svg xmlns="http://www.w3.org/2000/svg" width="620" height="877"><rect width="100%" height="100%" fill="#fbfaf7"/>` +
+      `<text x="60" y="110" font-family="sans-serif" font-size="26" fill="#222">${title}</text>` +
+      `<text x="60" y="160" font-family="sans-serif" font-size="18" fill="#555">${number}</text></svg>`,
+    )).png().toBuffer(),
+    mimetype: "image/png",
+  });
+  const types = Object.fromEntries((await c.query("SELECT code, document_type_id, name FROM party_document_type")).rows.map((r) => [r.code, r]));
+  // A verified scan on file, through the vault's own upload so the hash is the stored master's.
+  async function paper(kind, partyId, code, number, issuedOn, expiresOn, authority) {
+    const table = `${kind}_document`;
+    const pk = `${kind}_id`;
+    const had = await c.query(`SELECT 1 FROM ${table} WHERE ${pk} = $1 AND document_type_id = $2`, [partyId, types[code].document_type_id]);
+    if (had.rows[0]) return;
+    const doc = await vault.createDocument(c, {
+      file: await scan(types[code].name, number),
+      entityRef: `${kind}:${partyId}`, docType: kind === "client" ? "CLIENT_DOCUMENT" : "SUPPLIER_DOCUMENT",
+      originalName: `${code.toLowerCase()}.png`, title: types[code].name, expiresOn,
+      ...(kind === "client" ? { clientId: partyId } : { supplierId: partyId }),
+      slug: SLUG, actor: {},
+    });
+    await c.query(
+      `INSERT INTO ${table} (${pk}, document_type_id, document_number, issuing_authority, issued_on, expires_on,
+                             vault_id, scan_status, verification_status, verified_at, content_hash)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,'VERIFIED','VERIFIED',now(),$8)`,
+      [partyId, types[code].document_type_id, number, authority, issuedOn, expiresOn, doc.doc_id, doc.content_hash],
+    );
+  }
+  try {
+    // ── The client ────────────────────────────────────────────────────────────
+    const cl = (await c.query("SELECT client_id, legal_name FROM client_master WHERE ref = 'SBX-CL-0001'")).rows[0];
+    if (cl && !cl.legal_name) {
+      await c.query(
+        `UPDATE client_master SET legal_name = 'Société Anonyme des Brasseries du Cameroun', trading_name = 'Brasseries du Cameroun',
+                rccm = 'RC/DLA/1948/B/0012', email = 'achats@brasseries-cm.example', phone = '+237 233 42 20 00',
+                address = 'Rue Prince Bell, Bassa', city = 'Douala', country_code = 'CM', industry = 'Brewing and beverages',
+                default_currency = 'XAF', preferred_language = 'fr', verification_status = 'VERIFIED', compliance_state = 'OK',
+                updated_at = now()
+          WHERE client_id = $1`, [cl.client_id]);
+      await c.query(`INSERT INTO client_contact (client_id, name, title, email, phone, role_tags, is_primary, language)
+                     VALUES ($1,'Hervé Kamga','Responsable Achats','h.kamga@brasseries-cm.example','+237 677 21 43 65','{BILLING,OPERATIONS}',true,'fr')`, [cl.client_id]);
+      await c.query(`INSERT INTO client_address (client_id, type, line1, line2, city, region, country_code, po_box, is_primary)
+                     VALUES ($1,'BILLING','Rue Prince Bell','Bassa, zone industrielle','Douala','Littoral','CM','BP 4036',true)`, [cl.client_id]);
+      await c.query(`INSERT INTO party_registration (client_id, country_code, kind, number, issuing_authority, issued_on, verified, verified_at)
+                     VALUES ($1,'CM','NIU','M0100CL0001','Direction Générale des Impôts','2003-05-12',true,now()),
+                            ($1,'CM','RCCM','RC/DLA/1948/B/0012','Greffe du Tribunal de Première Instance de Douala','1948-11-02',true,now())`, [cl.client_id]);
+      await paper("client", cl.client_id, "BUSINESS_LICENSE", "RC/DLA/1948/B/0012", "2025-07-01", "2028-06-30", "Greffe du Tribunal de Première Instance de Douala");
+      await paper("client", cl.client_id, "FISCAL_COMPLIANCE", "ACF/DGI/2026/08812", "2026-10-01", "2027-03-31", "Direction Générale des Impôts");
+      await paper("client", cl.client_id, "TAXPAYER_CARD", "M0100CL0001", "2003-05-12", null, "Direction Générale des Impôts");
+      log("parties: Brasseries du Cameroun SA, complete");
+    }
+    // ── A client still in Draft, its papers missing ───────────────────────────
+    const draft = (await c.query("SELECT 1 FROM client_master WHERE ref = 'SBX-CL-0007'")).rows[0];
+    if (!draft) {
+      const ent = (await c.query("SELECT entity_id FROM corporate_entity WHERE code = 'SBX'")).rows[0];
+      await c.query(
+        `INSERT INTO client_master (ref, entity_id, name, niu, payment_terms_days, credit_limit, registration_status, country_code, city, email, default_currency)
+         VALUES ('SBX-CL-0007',$1,'Mbanga Fruits & Légumes SARL','M0423MFL0007',30,5000000,'DRAFT','CM','Mbanga','contact@mbanga-fruits.example','XAF')`,
+        [ent.entity_id]);
+      log("parties: Mbanga Fruits & Légumes SARL, a draft");
+    }
+    // ── The supplier ──────────────────────────────────────────────────────────
+    const su = (await c.query("SELECT supplier_id, legal_name FROM supplier_master WHERE ref = 'SBX-SS-0001'")).rows[0];
+    if (su && !su.legal_name) {
+      await c.query(
+        `UPDATE supplier_master SET legal_name = 'Maersk Cameroun SA', trading_name = 'Maersk', niu = 'M0198MSK0001',
+                rccm = 'RC/DLA/1998/B/0331', email = 'cm.import@maersk-cm.example',
+                address = 'Boulevard de la Liberté, Akwa', city = 'Douala', country_code = 'CM', industry = 'Shipping line',
+                default_currency = 'XAF', verification_status = 'VERIFIED', avl_status = 'APPROVED', compliance_state = 'OK', updated_at = now()
+          WHERE supplier_id = $1`, [su.supplier_id]);
+      await c.query(`INSERT INTO supplier_contact (supplier_id, name, title, email, phone, is_primary, language)
+                     VALUES ($1,'Prisca Ewane','Customer Service Lead','p.ewane@maersk-cm.example','+237 699 87 65 43',true,'en')`, [su.supplier_id]);
+      await c.query(`INSERT INTO supplier_address (supplier_id, type, line1, line2, city, region, country_code, po_box, is_primary)
+                     VALUES ($1,'REGISTERED','Boulevard de la Liberté','Immeuble Victoria, 4e étage','Douala','Littoral','CM','BP 12755',true)`, [su.supplier_id]);
+      await c.query(`INSERT INTO supplier_bank_account (supplier_id, beneficiary_name, bank_name, branch, account_number, swift_bic, currency, is_primary, is_verified, verified_at)
+                     VALUES ($1,'Maersk Cameroun SA','Société Générale Cameroun','Douala Akwa','10003 00100 05012345678 41','SGCMCMCX','XAF',true,true,now())`, [su.supplier_id]);
+      await c.query(`INSERT INTO party_registration (supplier_id, country_code, kind, number, issuing_authority, issued_on, verified, verified_at)
+                     VALUES ($1,'CM','NIU','M0198MSK0001','Direction Générale des Impôts','1998-06-02',true,now()),
+                            ($1,'CM','RCCM','RC/DLA/1998/B/0331','Greffe du Tribunal de Première Instance de Douala','1998-05-20',true,now())`, [su.supplier_id]);
+      await paper("supplier", su.supplier_id, "BUSINESS_LICENSE", "RC/DLA/1998/B/0331", "2025-09-01", "2028-08-31", "Greffe du Tribunal de Première Instance de Douala");
+      await paper("supplier", su.supplier_id, "TAXPAYER_CARD", "M0198MSK0001", "1998-06-02", null, "Direction Générale des Impôts");
+      log("parties: Maersk Cameroun, complete");
+    }
+    // ── The company's tax registration and its primary bank account ──────────
+    const ent = (await c.query("SELECT entity_id FROM corporate_entity WHERE code = 'SBX'")).rows[0];
+    if (ent) {
+      const tax = (await c.query("SELECT 1 FROM entity_tax_registration WHERE entity_id = $1", [ent.entity_id])).rows[0];
+      if (!tax) {
+        const jur = (await c.query("SELECT jurisdiction_id FROM tax_jurisdiction WHERE country_code = 'CM' ORDER BY name LIMIT 1")).rows[0];
+        await c.query(
+          `INSERT INTO entity_tax_registration (entity_id, jurisdiction_id, country_code, tax_kind, tax_number, regime, filing_frequency,
+                                                filing_due_day, currency, is_withholding_agent, registered_on, is_primary)
+           VALUES ($1,$2,'CM','VAT','M0209SBX0001','Réel','MONTHLY',15,'XAF',true,'2019-03-20',true)`,
+          [ent.entity_id, jur ? jur.jurisdiction_id : null]);
+        log("parties: Smart Logistics Sandbox SARL, VAT registration");
+      }
+      // Its papers: articles with no expiry, and a tax clearance that runs out in the new year, so Renewals has
+      // something approaching on the pictures' day (01/12/2026, 40 days out).
+      const entPapers = [
+        ["ARTICLES", "Statuts de Smart Logistics Sandbox SARL", "STAT/2019/0314", "Notaire Maître Ekwalla, Douala", "2019-03-01", null],
+        ["TAX_CLEARANCE", "Attestation de non-redevance 2026", "ANR/DGI/2026/14402", "Direction Générale des Impôts", "2026-01-10", "2027-01-10"],
+      ];
+      for (const [code, title, number, authority, issuedOn, expiresOn] of entPapers) {
+        const had = await c.query("SELECT 1 FROM entity_document WHERE entity_id = $1 AND document_number = $2", [ent.entity_id, number]);
+        if (had.rows[0]) continue;
+        const doc = await vault.createDocument(c, {
+          file: await scan(title, number), entityRef: `entity:${ent.entity_id}`, docType: "ENTITY_DOCUMENT",
+          originalName: `${code.toLowerCase()}.png`, title, expiresOn, slug: SLUG, actor: {},
+        });
+        await c.query(
+          `INSERT INTO entity_document (entity_id, document_type_id, title, document_number, issuing_authority, issued_on, expires_on,
+                                        country_code, vault_id, scan_status, verification_status, verified_at, content_hash)
+           VALUES ($1,$2,$3,$4,$5,$6,$7,'CM',$8,'VERIFIED','VERIFIED',now(),$9)`,
+          [ent.entity_id, types[code].document_type_id, title, number, authority, issuedOn, expiresOn, doc.doc_id, doc.content_hash]);
+      }
+      // The filing calendar its VAT registration owes, as of the pictures' day (it is otherwise made overnight).
+      await require("../../src/modules/master/corporate_entity/corporate_entity.tax-calendar")
+        .generateForEntity(c, ent.entity_id, { today: WORKSPACE_DAY });
+      await c.query(
+        `UPDATE treasury_account SET bank_name = 'Afriland First Bank', branch = 'Douala Akwa',
+                account_number = '10005 00001 01234567801 52', swift_bic = 'CCEICMCX', holder_name = 'Smart Logistics Sandbox SARL'
+          WHERE entity_id = $1 AND kind = 'BANK' AND label = 'Afriland First Bank 521-1' AND bank_name IS NULL`,
+        [ent.entity_id]);
+      await c.query(
+        `UPDATE treasury_account SET is_primary = true, show_on_documents = true
+          WHERE entity_id = $1 AND kind = 'BANK' AND NOT EXISTS (SELECT 1 FROM treasury_account WHERE entity_id = $1 AND is_primary)
+            AND treasury_account_id = (SELECT treasury_account_id FROM treasury_account WHERE entity_id = $1 AND kind = 'BANK' ORDER BY created_at LIMIT 1)`,
+        [ent.entity_id]);
+    }
+  } finally {
+    await c.end();
+  }
+  // LIVE: one client whose credit limit change waits for the CEO, the register's default chain (D1).
+  // Only LIVE holds a change for approval; TEST applies it at once.
+  const live = await tenantClient(SLUG, "live");
+  try {
+    const raiser = (await live.query("SELECT user_id FROM app_user WHERE lower(email::text) = $1", [emailOf("josiane")])).rows[0];
+    const had = (await live.query("SELECT client_id FROM client_master WHERE legal_name = 'Société Anonyme des Brasseries du Cameroun'")).rows[0];
+    if (!had && raiser) {
+      const ref = await require("../../src/modules/master/_shared/party-write.service").allocateRef(live, { moduleKey: "MOD-03" });
+      const cl = (await live.query(
+        `INSERT INTO client_master (ref, name, legal_name, trading_name, niu, rccm, credit_limit, payment_terms_days, city, country_code,
+                                    default_currency, phone, registration_status, verification_status, compliance_state, is_active)
+         VALUES ($1, 'Brasseries du Cameroun SA', 'Société Anonyme des Brasseries du Cameroun', 'Brasseries du Cameroun', 'M0100CL0001',
+                 'RC/DLA/1948/B/0012', 50000000, 30, 'Douala', 'CM', 'XAF', '+237 233 42 20 00', 'ACTIVE', 'VERIFIED', 'OK', true)
+         RETURNING client_id`, [ref])).rows[0];
+      await require("../../src/modules/master/_shared/change-request.service").raise(live, {
+        kind: "client", partyId: cl.client_id, changeType: "CREDIT_LIMIT", payload: { credit_limit: 75000000 },
+        reason: "Volumes up for the 2027 brewing season", actor: { user_id: raiser.user_id },
+      });
+      log("LIVE data: a client credit limit change waiting for approval");
+    }
+  } finally {
+    await live.end();
+  }
+}
+
+/**
  * Issue a fresh invitation to one of the cast and keep the message the product would have mailed
  * (nothing leaves the machine). The invitation's link is single use and one live link at a time, so
  * a scene asks for it just before the shot that opens it (`reset` first puts a colleague who has a
@@ -1502,4 +1681,4 @@ async function praxisAnswers(title, { body, status } = {}) {
   return ticket.ticket_id;
 }
 
-module.exports = { SLUG, ORIGIN, PASSWORD, guard, tenantClient, applyBranding, switchOnAssistant, ensureEntity, ensureCast, ensureSandboxData, ensureWorkspaceData, ensureCommsData, resetCommsTakes, steady, ensureSupportData, praxisAnswers, SUPPORT_TICKETS, ensureMyHrData, resetMyHrTakes, forgetLeaveRequests, MY_HR_LEAVE_REASONS, lateDay, spokenDay, WORKSPACE_DAY, shiftDay, byDay, monthBefore, invite, ready, resetSecurity, setQuickPin, enableAuthenticator, codeFor, freshCode };
+module.exports = { SLUG, ORIGIN, PASSWORD, guard, tenantClient, applyBranding, switchOnAssistant, ensureEntity, ensureCast, ensureSandboxData, ensureMasterDataParties, ensureWorkspaceData, ensureCommsData, resetCommsTakes, steady, ensureSupportData, praxisAnswers, SUPPORT_TICKETS, ensureMyHrData, resetMyHrTakes, forgetLeaveRequests, MY_HR_LEAVE_REASONS, lateDay, spokenDay, WORKSPACE_DAY, shiftDay, byDay, monthBefore, invite, ready, resetSecurity, setQuickPin, enableAuthenticator, codeFor, freshCode };

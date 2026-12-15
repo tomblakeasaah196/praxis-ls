@@ -83,6 +83,20 @@ const CAST = Object.freeze({
     place_of_work: "Douala, Akwa",
     gender: "FEMALE", civility: "MS",
   },
+  // The salesperson (Master Data parties chapter, 15/12/2026): SALES is the one shipped role that may
+  // create a client but not a supplier, so the chapter shows both sides of that line on her. Sales & CRM
+  // films her next.
+  arlette: {
+    full_name: "Arlette Nkoulou",
+    job_title: "Business Development Executive",
+    department: "Sales",
+    roles: ["SALES"],
+    reports_to: "patrick",
+    hired_on: "2023-04-17",
+    mobile: "+237 696 34 58 21",
+    place_of_work: "Douala, Akwa",
+    gender: "FEMALE", civility: "MS",
+  },
 });
 
 /** An email as the ground makes it: nadege.tchouameni@smartls.test (accents dropped). */

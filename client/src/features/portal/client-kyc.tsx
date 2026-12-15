@@ -23,7 +23,7 @@ import * as React from "react";
 import { clientPortal } from "@shared";
 import { tr, tv } from "@/lib/i18n";
 import { tenant, tenantDownload } from "@/lib/api-client";
-import { errMsg, useList, useResource } from "@/lib/use-resource";
+import { errMsg, isFeatureDisabled, useList, useResource } from "@/lib/use-resource";
 import { dateFmt, todayISO } from "@/lib/format";
 import { Button } from "@/components/ui/button";
 import { Modal, Field } from "@/components/ui/modal";
@@ -56,7 +56,7 @@ const sentName = (r: StaffRequest) => r.title || r.doc_type_en || r.doc_type_fr 
 export function ClientSentFiles({ clientId, onChanged }: { clientId: string; onChanged?: () => void }) {
   // Accept and Send back are POST /portal/client-requests/:id/review: MOD-29 `edit`.
   const mayEdit = useCan("MOD-29")("edit");
-  const { rows, error, reload } = useList<StaffRequest>(`/portal/client-requests?client_id=${encodeURIComponent(clientId)}`);
+  const { rows, error, errorCode, reload } = useList<StaffRequest>(`/portal/client-requests?client_id=${encodeURIComponent(clientId)}`);
   const toast = useToast();
   const review = useReviewRequest(() => {
     reload();
@@ -72,6 +72,9 @@ export function ClientSentFiles({ clientId, onChanged }: { clientId: string; onC
     }
   }
 
+  // A company without the client portal has nothing a client could have sent: the Documents tab then
+  // shows its own list only, not "This is switched off for your company." under it.
+  if (isFeatureDisabled(errorCode)) return null;
   if (error) return <ErrorState message={error} />;
   if (!sent.length) return review.dialogs;
   return (

@@ -512,6 +512,8 @@ async function main() {
     await ground.applyBranding(console.warn);
     await ground.ensureCast({ log: console.warn });
     await ground.ensureSandboxData(console.warn);
+    // One complete client and supplier, a draft, the company's VAT registration and bank (Master Data parties).
+    await ground.ensureMasterDataParties(console.warn);
     await ground.ensureWorkspaceData(console.warn);
     // Brice's HR record (his month of attendance, the query, the review, the contracts, the advance, August's
     // leave in the ledger): the My HR pictures read it. Only the ws2 video's prepare made it before, so on a

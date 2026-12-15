@@ -358,3 +358,18 @@ describe("E-18 · the Overview letterhead is what the renderer prints", () => {
     expect(screen.getByText("RCCM RC/DLA/2020/B/1")).toBeInTheDocument();
   });
 });
+
+describe("E-09 · the header pills keep acronyms as written", () => {
+  it("reads SARL and OHADA, not Sarl and Ohada", async () => {
+    await open(
+      "Overview",
+      dossier(VIEW_ONLY, { legal_form: "SARL", accounting_framework: "OHADA" }),
+      { "MOD-01": [] },
+    );
+    const header = screen.getByRole("heading", { name: "SmartBox SARL" }).parentElement!;
+    expect(within(header).getByText("SARL")).toBeInTheDocument();
+    expect(within(header).queryByText("Sarl")).toBeNull();
+    expect(within(header).queryByText(/^Ohada$|^Syscohada$/)).toBeNull();
+    expect(within(header).getByText("Cameroon")).toBeInTheDocument();
+  });
+});

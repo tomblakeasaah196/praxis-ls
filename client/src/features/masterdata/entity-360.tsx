@@ -1919,10 +1919,22 @@ export function EntityDossier({
               <Pill tone={LIFECYCLE_TONE[status] || "mute"}>
                 {lifecycleLabel(status)}
               </Pill>
-              {e.legal_form && <Pill tone="mute">{e.legal_form}</Pill>}
-              {e.country_code && <Pill tone="mute">{countryName(e.country_code)}</Pill>}
+              {/* A <span> child keeps the words as written: a string child is humanized,
+                  which read SARL as "Sarl" and OHADA as "Ohada" (E-09). */}
+              {e.legal_form && (
+                <Pill tone="mute">
+                  <span>{e.legal_form}</span>
+                </Pill>
+              )}
+              {e.country_code && (
+                <Pill tone="mute">
+                  <span>{countryName(e.country_code)}</span>
+                </Pill>
+              )}
               {e.accounting_framework && (
-                <Pill tone="blue">{frameworkLabel(e.accounting_framework)}</Pill>
+                <Pill tone="blue">
+                  <span>{frameworkLabel(e.accounting_framework)}</span>
+                </Pill>
               )}
               {structure.is_group_parent && <Pill tone="ok">{tr("Group Parent")}</Pill>}
             </div>
@@ -1939,7 +1951,7 @@ export function EntityDossier({
               <Button size="sm" onClick={onEdit}>
                 {tr("Edit Details")}
               </Button>
-              <MoreMenu label={tr("Entity actions")}>
+              <MoreMenu label={tr("Entity Actions")}>
                 <DropdownItem onSelect={() => setStatusOpen(true)}>
                   {tr("Change Status")}
                 </DropdownItem>
