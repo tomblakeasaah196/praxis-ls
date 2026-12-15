@@ -430,3 +430,34 @@ describe("filming drops the clock reminder window (10/12/2026)", () => {
     expect(r.stdout.trim()).toBe("");
   });
 });
+
+describe("the Library video starts every take from the same Library (15/12/2026)", () => {
+  // Its takes upload a file, remove a supplier's paper, Restore one row of the Trash and Delete the other for good.
+  // A take that ran before the next must leave nothing behind, or the next shows an extra row, an empty Trash,
+  // or a Delete for Good that finds nothing.
+  it("deletes the uploads, puts back what was removed and makes the Trash again", () => {
+    const src = fs.readFileSync(path.join(__dirname, "../../scripts/video/ground.js"), "utf8");
+    const body = src.slice(src.indexOf("async function resetLibraryTakes("));
+    const end = body.indexOf("\n}\n");
+    const reset = body.slice(0, end);
+    expect(reset).toMatch(/DELETE FROM document_vault WHERE title = ANY\(\$1\)", \[LIBRARY_TAKE_TITLES\]/);
+    expect(reset).toMatch(/DELETE FROM entity_document WHERE document_number = 'PAT\/DLA\/2023\/0877'/);
+    expect(reset).toMatch(/trash\.restore\(c, \{ id, actor: \{\}, mayRemove: async \(\) => true \}\)/);
+    expect(reset).toMatch(/await ensureLibraryData\(log, \{ day \}\)/);
+    const g = require("../../scripts/video/ground");
+    expect(typeof g.resetLibraryTakes).toBe("function");
+    expect(g.LIBRARY_TAKE_TITLES).toContain("Customs Brokerage Agreement 2027");
+  });
+
+  it("is the ground of every filmed shot of the scene, and uploads a file the reset deletes", () => {
+    const scene = require("../../scripts/video/scenes/lib1-library");
+    const shots = scene.chapters.flatMap((c) => c.shots).filter((s) => s.kind !== "card");
+    expect(shots.length).toBeGreaterThan(0);
+    for (const shot of shots) {
+      expect(shot.env).toBe("sandbox");
+      expect(typeof shot.ground).toBe("function");
+    }
+    const src = fs.readFileSync(path.join(__dirname, "../../scripts/video/scenes/lib1-library.js"), "utf8");
+    for (const title of require("../../scripts/video/ground").LIBRARY_TAKE_TITLES) expect(src).toContain(title);
+  });
+});

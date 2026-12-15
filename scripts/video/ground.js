@@ -1990,4 +1990,36 @@ async function ensureLibraryData(log = console.warn, { day = WORKSPACE_DAY } = {
   }
 }
 
-module.exports = { SLUG, ORIGIN, PASSWORD, guard, tenantClient, applyBranding, switchOnAssistant, ensureEntity, ensureCast, ensureSandboxData, ensureMasterDataParties, resetMasterDataTakes, MASTER_DATA_TAKE_CLIENTS, newCompanyGrantStatement, ensureWorkspaceData, ensureCommsData, resetCommsTakes, steady, ensureSupportData, praxisAnswers, SUPPORT_TICKETS, ensureMyHrData, ensureMyPapers, resetMyHrTakes, forgetLeaveRequests, MY_HR_LEAVE_REASONS, lateDay, spokenDay, WORKSPACE_DAY, shiftDay, byDay, monthBefore, invite, ready, resetSecurity, setQuickPin, enableAuthenticator, codeFor, freshCode, ensureLibraryData };
+/** Files the Library video uploads on camera: `resetLibraryTakes` deletes them before every take. */
+const LIBRARY_TAKE_TITLES = ["Customs Brokerage Agreement 2027"];
+
+/**
+ * The Library video's takes write (doc/TRAINING_VIDEOS.md §6.15): an upload, a removal, a Restore and a Delete
+ * for Good. Every shot starts from the same Library: the uploaded file goes, whatever a take removed is put back
+ * where it was through the Trash's own Restore, the Trash's two rows are made again as `ensureLibraryData` makes
+ * them (wherever a take left them: restored, or deleted for good), and the activity is put back on its days.
+ */
+async function resetLibraryTakes(log = () => {}, { day = WORKSPACE_DAY } = {}) {
+  const trash = require("../../src/modules/vault/document_vault/document_vault.trash");
+  const c = await tenantClient(SLUG, "sandbox");
+  try {
+    await c.query("DELETE FROM document_vault WHERE title = ANY($1)", [LIBRARY_TAKE_TITLES]);
+    // The Trash's own two rows, as a take may have left them: back on the company, back in the Library, or gone.
+    await c.query("DELETE FROM entity_document WHERE document_number = 'PAT/DLA/2023/0877'");
+    await c.query(
+      `DELETE FROM document_vault WHERE title IN ('Port Tariff 2025', 'Business Licence 2023')
+          OR (trash_payload->'row'->>'document_number') = 'PAT/DLA/2023/0877'`);
+    // Anything else a take removed goes back where it was removed from.
+    const removed = (await c.query(
+      "SELECT doc_id FROM document_vault WHERE trashed_at IS NOT NULL AND (trash_payload->>'deleted_for_good_at') IS NULL")).rows;
+    for (const { doc_id: id } of removed) {
+      await trash.restore(c, { id, actor: {}, mayRemove: async () => true });
+    }
+    if (removed.length) log(`library: ${removed.length} removed in earlier takes put back`);
+  } finally {
+    await c.end();
+  }
+  await ensureLibraryData(log, { day });
+}
+
+module.exports = { SLUG, ORIGIN, PASSWORD, guard, tenantClient, applyBranding, switchOnAssistant, ensureEntity, ensureCast, ensureSandboxData, ensureMasterDataParties, resetMasterDataTakes, MASTER_DATA_TAKE_CLIENTS, newCompanyGrantStatement, ensureWorkspaceData, ensureCommsData, resetCommsTakes, steady, ensureSupportData, praxisAnswers, SUPPORT_TICKETS, ensureMyHrData, ensureMyPapers, resetMyHrTakes, forgetLeaveRequests, MY_HR_LEAVE_REASONS, lateDay, spokenDay, WORKSPACE_DAY, shiftDay, byDay, monthBefore, invite, ready, resetSecurity, setQuickPin, enableAuthenticator, codeFor, freshCode, ensureLibraryData, resetLibraryTakes, LIBRARY_TAKE_TITLES };
