@@ -281,7 +281,7 @@ describe("video moments and Ask", () => {
     act(() => openHelp());
     await screen.findByRole("button", { name: "Ask" });
     await userEvent.type(screen.getByRole("searchbox", { name: "Search Help" }), "how do I send an invoice{Enter}");
-    expect(api.askHelp).toHaveBeenCalledWith("how do I send an invoice", expect.anything());
+    expect(api.askHelp).toHaveBeenCalledWith("how do I send an invoice", "en", expect.anything());
     const card = await screen.findByRole("status", { name: "Answer" });
     expect(card).toHaveTextContent("Open Finance · Invoices and press New Invoice.");
     expect(screen.getByRole("link", { name: "Source 2" })).toHaveAttribute("href", "#help-answer-source-2");
