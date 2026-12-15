@@ -26,6 +26,9 @@ vi.mock("@/lib/api-client", async () => {
   return {
     ...base,
     tenant: async (path: string, opts?: { method?: string; body?: unknown }) => {
+      // The duplicate check is a read sent as POST, on a debounce: on a slow
+      // runner it fires while the test is still typing. It writes nothing.
+      if (path.endsWith("/dedupe-check")) return { candidates: [] };
       if (opts?.method === "PATCH" || opts?.method === "POST") {
         sent.push({ path, method: opts.method, body: opts.body });
         return opts.method === "PATCH" ? answer.patch : { supplier_id: "s9", name: "x" };
