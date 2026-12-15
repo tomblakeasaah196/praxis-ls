@@ -181,7 +181,7 @@ export function WebsitePartnersPage() {
     <WebsiteFrame>
       <div className="space-y-5">
         <PageHeader
-          eyebrow={<HubCrumb area="Settings" to="/settings" />}
+          eyebrow={<HubCrumb area={tr("Settings & Admin")} to="/settings" />}
           title={tr("Proof")}
           description={tr("Carriers, clients and memberships, and the certifications you publish.")}
           action={

@@ -269,7 +269,7 @@ export function WebsiteThemePage() {
     <WebsiteFrame>
     <div className="space-y-5">
       <PageHeader
-        eyebrow={<HubCrumb area="Settings" to="/settings" />}
+        eyebrow={<HubCrumb area={tr("Settings & Admin")} to="/settings" />}
         title={tr("Website Theme")}
         description={tr(
           "The colours and faces of your public site. Pick up to three brand colours; everything else is derived so it stays readable.",

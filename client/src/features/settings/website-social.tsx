@@ -233,7 +233,7 @@ export function WebsiteSocialPage() {
     <WebsiteFrame>
     <div className="space-y-5">
       <PageHeader
-        eyebrow={<HubCrumb area="Settings" to="/settings" />}
+        eyebrow={<HubCrumb area={tr("Settings & Admin")} to="/settings" />}
         title={tr("Social Links")}
         description={tr(
           "Paste a link and it appears in your website footer. Leave one blank and it does not.",

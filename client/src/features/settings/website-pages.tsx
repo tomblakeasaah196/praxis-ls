@@ -76,7 +76,7 @@ export function WebsitePagesPage() {
   return (
     <WebsiteFrame>
       <PageHeader
-        eyebrow={<HubCrumb area="Settings" to="/settings" />}
+        eyebrow={<HubCrumb area={tr("Settings & Admin")} to="/settings" />}
         title={tr("Website Pages")}
         description={tr(
           "Each page of your public site, with the words, photographs and switches that page shows. Open one to edit it.",

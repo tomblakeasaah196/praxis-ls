@@ -208,7 +208,7 @@ export function WebsiteAboutPage() {
     <WebsiteFrame>
       <div className="space-y-5">
         <PageHeader
-          eyebrow={<HubCrumb area="Settings" to="/settings" />}
+          eyebrow={<HubCrumb area={tr("Settings & Admin")} to="/settings" />}
           title={tr("About Your Company")}
           description={tr(
             "The story on your public About page. What each legal company does is edited in its own dossier.",

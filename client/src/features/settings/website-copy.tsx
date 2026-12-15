@@ -332,7 +332,7 @@ export function WebsiteCopyPage() {
     <WebsiteFrame>
     <div className="space-y-5">
       <PageHeader
-        eyebrow={<HubCrumb area="Settings" to="/settings" />}
+        eyebrow={<HubCrumb area={tr("Settings & Admin")} to="/settings" />}
         title={tr("Website Wording")}
         description={tr(
           "Every heading, label and sentence the site shows around your content that no page card edits. Leave a field blank to keep the standard wording, or hide an optional line.",

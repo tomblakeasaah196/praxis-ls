@@ -319,7 +319,7 @@ export function WebsiteInsightsPage() {
   return (
     <WebsiteFrame>
     <ListPage<api.InsightArticle>
-      eyebrow={<HubCrumb area="Settings" to="/settings" />}
+      eyebrow={<HubCrumb area={tr("Settings & Admin")} to="/settings" />}
       title={tr("Insights")}
       description="Articles on your public site: what they are called, whether they are live, and what is in them."
       width="wide"
