@@ -15,6 +15,10 @@ const {
   CONTRACT_REQUIREMENTS, REQUIRED_DOCUMENT_CODES, driverLicenceGap,
 } = require("./employees.rules");
 const vault = require("../../vault/document_vault/document_vault.service");
+// The papers status (15280) is recomputed after every change that can move it:
+// a document filed or removed, the driver flag, nationality or employer, the
+// lifecycle. Quietly: the morning run heals one that missed.
+const papers = require("./employees.papers.service");
 const { emitEvent, audit, resolveActorId } = require("../../../shared/events/emit");
 const { AppError } = require("../../../utils/errors");
 
@@ -125,6 +129,7 @@ async function create(client, { data, slug, actor = {} }) {
     await emitEvent(client, { eventTypeKey: events.CREATED, moduleKey: events.MODULE, entityRef: ref(row.employee_id), actorUserId: actor.user_id || null });
     await audit(client, { actorUserId: actor.user_id || null, action: events.CREATED, moduleKey: events.MODULE, entityRef: ref(row.employee_id), after: row });
     await client.query("COMMIT");
+    await papers.syncQuietly(client, row.employee_id);
     return row;
   } catch (err) { await client.query("ROLLBACK"); throw err; }
 }
@@ -155,6 +160,9 @@ async function update(client, { id, patch, actor = {} }) {
   const row = await repo.update(client, id, fields);
   await emitEvent(client, { eventTypeKey: events.UPDATED, moduleKey: events.MODULE, entityRef: ref(id), actorUserId: actor.user_id || null });
   await audit(client, { actorUserId: actor.user_id || null, action: events.UPDATED, moduleKey: events.MODULE, entityRef: ref(id), before, after: row });
+  if (["is_driver", "nationality", "entity_id", "status"].some((k) => fields[k] !== undefined)) {
+    await papers.syncQuietly(client, id);
+  }
   return row;
 }
 
@@ -275,6 +283,7 @@ async function addDocument(client, { id, body, slug, actor = {} }) {
   if (!employee) throw new AppError("NOT_FOUND", "Employee not found", 404);
   const row = await addDocumentRow(client, { employeeId: id, body, slug, actor });
   await audit(client, { actorUserId: actor.user_id || null, action: events.UPDATED, moduleKey: events.MODULE, entityRef: ref(id), after: { document_id: row.document_id, document_type_id: row.document_type_id } });
+  await papers.syncQuietly(client, id);
   return row;
 }
 
@@ -290,6 +299,7 @@ async function updateDocument(client, { id, documentId, patch, actor = {} }) {
   const fields = omit(patch, ["file_data_url", "file_name", "document_type_code"]);
   const row = await repo.updateDocument(client, documentId, blankToNull(fields));
   await audit(client, { actorUserId: actor.user_id || null, action: events.UPDATED, moduleKey: events.MODULE, entityRef: ref(id), before, after: row });
+  await papers.syncQuietly(client, id);
   return row;
 }
 
@@ -299,6 +309,7 @@ async function removeDocument(client, { id, documentId, actor = {} }) {
   if (!before || before.employee_id !== id) throw new AppError("NOT_FOUND", "Document not found", 404);
   const row = await repo.archiveDocument(client, documentId);
   await audit(client, { actorUserId: actor.user_id || null, action: events.UPDATED, moduleKey: events.MODULE, entityRef: ref(id), before, after: row });
+  await papers.syncQuietly(client, id);
   return row;
 }
 
@@ -445,6 +456,7 @@ async function setStatus(client, { id, status, terminated_on = null, termination
   const evt = status === "ACTIVE" ? events.REACTIVATED : status === "TERMINATED" ? events.ARCHIVED : events.DEACTIVATED;
   await emitEvent(client, { eventTypeKey: evt, moduleKey: events.MODULE, entityRef: ref(id), actorUserId: actor.user_id || null });
   await audit(client, { actorUserId: actor.user_id || null, action: evt, moduleKey: events.MODULE, entityRef: ref(id), before, after: row });
+  await papers.syncQuietly(client, id);
   return row;
 }
 

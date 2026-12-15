@@ -50,6 +50,11 @@ router.get("/org-chart/people/:employeeId", requirePermission(MODULE, "view"), c
 // reason as `/mine`.
 router.get("/document-types", requirePermission(MODULE, "view"), controller.documentTypes);
 router.get("/readiness-requirements", requirePermission(MODULE, "view"), controller.readinessRequirements);
+// Employee papers (15280): the must-have list behind the gear on the roster,
+// and how many people sit in each state. Before `/:id`, same reason as `/mine`.
+router.get("/papers/settings", requirePermission(MODULE, "view"), controller.papersSettings);
+router.put("/papers/settings", requirePermission(MODULE, "edit"), validator.papersSettings, controller.savePapersSettings);
+router.get("/papers/counts", requirePermission(MODULE, "view"), controller.papersCounts);
 router.get("/:id", requirePermission(MODULE, "view"), controller.get);
 router.get("/:id/references", requirePermission(MODULE, "view"), controller.references);
 // Reporting line (0493): direct reports, the whole team beneath someone, and the
@@ -64,6 +69,7 @@ router.get("/:id/readiness", requirePermission(MODULE, "view"), controller.readi
 router.get("/:id/account", requirePermission(MODULE, "view"), controller.account);
 // The staff file (12764) and the standing pay lines (12765).
 router.get("/:id/documents", requirePermission(MODULE, "view"), controller.documents);
+router.get("/:id/papers", requirePermission(MODULE, "view"), controller.papers);
 router.get("/:id/allowances", requirePermission(MODULE, "view"), controller.allowances);
 router.get("/:id/pay", requirePermission(MODULE, "view"), controller.pay);
 
@@ -77,6 +83,12 @@ router.post("/:id/status", requirePermission(MODULE, "edit"), validator.setStatu
 router.post("/:id/documents", requirePermission(MODULE, "edit"), validator.document, controller.addDocument);
 router.patch("/:id/documents/:documentId", requirePermission(MODULE, "edit"), validator.document, controller.updateDocument);
 router.delete("/:id/documents/:documentId", requirePermission(MODULE, "edit"), controller.removeDocument);
+// Asking a person for papers, and checking what they send (15280). All `edit`:
+// each one writes to the person's file or sends them an email.
+router.post("/:id/documents/:documentId/review", requirePermission(MODULE, "edit"), validator.papersReview, controller.reviewDocument);
+router.post("/:id/papers/requests", requirePermission(MODULE, "edit"), validator.papersRequest, controller.requestPapers);
+router.post("/:id/papers/requests/:requestId/cancel", requirePermission(MODULE, "edit"), controller.cancelPapersRequest);
+router.post("/:id/papers/link", requirePermission(MODULE, "edit"), controller.papersLink);
 
 router.post("/:id/allowances", requirePermission(MODULE, "edit"), validator.allowance, controller.addAllowance);
 router.patch("/:id/allowances/:allowanceId", requirePermission(MODULE, "edit"), validator.allowancePatch, controller.updateAllowance);

@@ -9,6 +9,7 @@ const { COLUMN } = require("./employees.import.rules");
 const { exportFilename } = require("../../../services/spreadsheet");
 const self = require("./employees.self");
 const orgchart = require("./employees.orgchart");
+const papers = require("./employees.papers.service");
 const { maskForUserVia, maskedKeysFor, maskedPropsFor } = require("../../../shared/rbac/field-mask");
 const { sendListOrPage } = require("../../../shared/http/paged");
 const { withDepartment } = require("../../../shared/rbac/department-scope");
@@ -193,6 +194,35 @@ module.exports = {
   readinessRequirements: asyncHandler(async (_req, res) => res.json({ data: service.readinessRequirements() })),
   account: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.account(c, req.params.id)) })),
 
+  /* ── Employee papers (15280) ───────────────────────────────────────────── */
+  // Names of papers and whether they are on file, never their contents: `view`
+  // reads them unmasked for the same reason readiness is unmasked.
+  papersSettings: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => papers.settings(c)) })),
+  savePapersSettings: asyncHandler(async (req, res) => res.json({
+    data: await req.tenantDb((c) => papers.saveSettings(c, { items: req.body.items, actor: actor(req) })),
+  })),
+  papersCounts: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => papers.stateCounts(c)) })),
+  papers: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => papers.papers(c, req.params.id)) })),
+  requestPapers: asyncHandler(async (req, res) => res.status(201).json({
+    data: await req.tenantDb((c) => papers.requestDocuments(c, {
+      employeeId: req.params.id, documentTypeIds: req.body.document_type_ids, note: req.body.note || null,
+      dueOn: req.body.due_on || null, origin: originOf(req), actor: actor(req),
+    })),
+  })),
+  papersLink: asyncHandler(async (req, res) => res.status(201).json({
+    data: await req.tenantDb((c) => papers.newLink(c, { employeeId: req.params.id, origin: originOf(req), actor: actor(req) })),
+  })),
+  cancelPapersRequest: asyncHandler(async (req, res) => res.json({
+    data: await req.tenantDb((c) => papers.cancelRequest(c, { employeeId: req.params.id, requestId: req.params.requestId, actor: actor(req) })),
+  })),
+  reviewDocument: asyncHandler(async (req, res) => res.json({
+    data: await req.tenantDb((c) => papers.reviewDocument(c, {
+      employeeId: req.params.id, documentId: req.params.documentId, decision: req.body.decision,
+      note: req.body.note || null, origin: originOf(req), actor: actor(req),
+      fields: { document_number: req.body.document_number, issued_on: req.body.issued_on, expires_on: req.body.expires_on },
+    })),
+  })),
+
   /* ── Bulk import ───────────────────────────────────────────────────────── */
   // Departments are scopes, which live in the identity schema (0490), so they
   // are read on req.identityDb here and handed to the service as a list.
@@ -220,6 +250,9 @@ module.exports = {
     res.json({ data });
   }),
 };
+
+/** The host the request came in on, for a link when the tenant has no public site row. */
+const originOf = (req) => (req.get && req.get("host") ? `${req.protocol || "https"}://${req.get("host")}` : null);
 
 async function importDepartments(req) {
   return req.identityDb(async (c) => (await c.query("SELECT scope_id, code, name FROM scope ORDER BY name")).rows);

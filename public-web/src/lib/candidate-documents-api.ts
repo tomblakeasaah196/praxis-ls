@@ -39,9 +39,19 @@ export function uploadItem(
   body: { data_url: string; filename: string },
   onProgress: (pct: number) => void,
 ): Promise<UploadReceipt> {
+  return uploadTo(`${base(token)}/items/${encodeURIComponent(itemId)}`, body, onProgress);
+}
+
+/** One file to one public upload path, with a real percentage. Shared by an
+ *  employee's papers link (staff-documents-api.ts), which posts the same shape. */
+export function uploadTo(
+  path: string,
+  body: { data_url: string; filename: string },
+  onProgress: (pct: number) => void,
+): Promise<UploadReceipt> {
   return new Promise<UploadReceipt>((resolve, reject) => {
     const xhr = new XMLHttpRequest();
-    xhr.open("POST", buildUrl(`${base(token)}/items/${encodeURIComponent(itemId)}`));
+    xhr.open("POST", buildUrl(path));
     xhr.setRequestHeader("Content-Type", "application/json");
     xhr.upload.onprogress = (e) => {
       if (e.lengthComputable) onProgress(Math.min(99, Math.round((e.loaded / e.total) * 100)));

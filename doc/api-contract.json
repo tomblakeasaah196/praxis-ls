@@ -2,12 +2,12 @@
   "generated_by": "scripts/check-api-contract.js",
   "api_version": "v1",
   "modules_mounted": 141,
-  "route_count": 2125,
+  "route_count": 2148,
   "tiers": {
-    "public": 97,
+    "public": 99,
     "self-scoped": 163,
     "pick-list": 14,
-    "gated": 1851
+    "gated": 1872
   },
   "routes": {
     "DELETE /api/platform/escalation/rules/:id": {
@@ -749,6 +749,12 @@
       "tier": "gated"
     },
     "DELETE /api/tenant/supplier-types/:id": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "DELETE /api/tenant/suppliers/:id": {
       "auth": true,
       "rbac": true,
       "validated": false,
@@ -1894,6 +1900,12 @@
       "validated": false,
       "tier": "public"
     },
+    "GET /api/tenant/careers/staff/:token": {
+      "auth": false,
+      "rbac": false,
+      "validated": false,
+      "tier": "public"
+    },
     "GET /api/tenant/cash-requests/": {
       "auth": true,
       "rbac": true,
@@ -2027,6 +2039,12 @@
       "tier": "gated"
     },
     "GET /api/tenant/clients/account-manager-candidates": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "GET /api/tenant/clients/import/template": {
       "auth": true,
       "rbac": true,
       "validated": false,
@@ -2579,6 +2597,12 @@
       "validated": false,
       "tier": "gated"
     },
+    "GET /api/tenant/employees/:id/papers": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
     "GET /api/tenant/employees/:id/pay": {
       "auth": true,
       "rbac": true,
@@ -2658,6 +2682,18 @@
       "tier": "gated"
     },
     "GET /api/tenant/employees/org-chart/presence": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "GET /api/tenant/employees/papers/counts": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "GET /api/tenant/employees/papers/settings": {
       "auth": true,
       "rbac": true,
       "validated": false,
@@ -4188,6 +4224,12 @@
       "rbac": false,
       "validated": false,
       "tier": "self-scoped"
+    },
+    "GET /api/tenant/payroll/rates": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
     },
     "GET /api/tenant/permissions/": {
       "auth": true,
@@ -5943,6 +5985,12 @@
       "validated": false,
       "tier": "gated"
     },
+    "GET /api/tenant/suppliers/:id/discard-check": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
     "GET /api/tenant/suppliers/:id/documents": {
       "auth": true,
       "rbac": true,
@@ -5950,6 +5998,12 @@
       "tier": "gated"
     },
     "GET /api/tenant/suppliers/:id/registrations": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "GET /api/tenant/suppliers/import/template": {
       "auth": true,
       "rbac": true,
       "validated": false,
@@ -8286,6 +8340,12 @@
       "validated": true,
       "tier": "public"
     },
+    "POST /api/tenant/careers/staff/:token/items/:requestId": {
+      "auth": false,
+      "rbac": false,
+      "validated": false,
+      "tier": "public"
+    },
     "POST /api/tenant/cash-requests/": {
       "auth": true,
       "rbac": true,
@@ -8449,6 +8509,18 @@
       "tier": "gated"
     },
     "POST /api/tenant/clients/dedupe-check": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "POST /api/tenant/clients/import/commit": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "POST /api/tenant/clients/import/preview": {
       "auth": true,
       "rbac": true,
       "validated": false,
@@ -8856,6 +8928,30 @@
       "validated": false,
       "tier": "gated"
     },
+    "POST /api/tenant/employees/:id/documents/:documentId/review": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "POST /api/tenant/employees/:id/papers/link": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "POST /api/tenant/employees/:id/papers/requests": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "POST /api/tenant/employees/:id/papers/requests/:requestId/cancel": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
     "POST /api/tenant/employees/:id/status": {
       "auth": true,
       "rbac": true,
@@ -8887,6 +8983,18 @@
       "tier": "gated"
     },
     "POST /api/tenant/entities/:id/addresses": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "POST /api/tenant/entities/:id/change-requests/:crid/approve": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "POST /api/tenant/entities/:id/change-requests/:crid/reject": {
       "auth": true,
       "rbac": true,
       "validated": false,
@@ -10020,6 +10128,12 @@
       "validated": false,
       "tier": "gated"
     },
+    "POST /api/tenant/my-signature/seals/:entityId/preview": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
     "POST /api/tenant/notifications/:id/read": {
       "auth": true,
       "rbac": false,
@@ -10171,6 +10285,12 @@
       "tier": "gated"
     },
     "POST /api/tenant/payroll/:id/payslips/send": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "POST /api/tenant/payroll/:id/post": {
       "auth": true,
       "rbac": true,
       "validated": false,
@@ -11802,6 +11922,18 @@
       "validated": false,
       "tier": "gated"
     },
+    "POST /api/tenant/suppliers/import/commit": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "POST /api/tenant/suppliers/import/preview": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
     "POST /api/tenant/support/attachments": {
       "auth": true,
       "rbac": false,
@@ -12433,6 +12565,12 @@
       "tier": "gated"
     },
     "PUT /api/tenant/document-templates/:docType/config": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "PUT /api/tenant/employees/papers/settings": {
       "auth": true,
       "rbac": true,
       "validated": false,

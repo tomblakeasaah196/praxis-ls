@@ -25,12 +25,12 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NOT_A_MEMBER` | `PERMISSION_DENIED` | 7× |
 | `NOT_YOURS` | `PERMISSION_DENIED` | 3× |
 
-## All codes (853)
+## All codes (855)
 
 | Code | Status | Raised | Alias of |
 |---|---|---|---|
 | `2FA_NOT_IMPLEMENTED` | 501 | 1× | — |
-| `ACCEPT_FIELDS_REQUIRED` | 422 | 2× | — |
+| `ACCEPT_FIELDS_REQUIRED` | 422 | 3× | — |
 | `ACCOUNT_MANAGER_INACTIVE` | 422 | 1× | — |
 | `ACCOUNT_MISMATCH` | 422 | 1× | — |
 | `ACCOUNT_NOT_CASH_CAPABLE` | 422 | 1× | — |
@@ -66,7 +66,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `ALREADY_QUOTED` | 409 | 1× | — |
 | `ALREADY_RECONCILED` | 409 | 1× | — |
 | `ALREADY_REPLACED` | 409 | 1× | — |
-| `ALREADY_REQUESTED` | 409 | 1× | — |
+| `ALREADY_REQUESTED` | 409 | 2× | — |
 | `ALREADY_RESTORED` | 409 | 2× | — |
 | `ALREADY_RETIRED` | 422 | 1× | — |
 | `ALREADY_REVERSED` | 409 | 1× | — |
@@ -106,8 +106,8 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `BAD_CONTEXT` | 422 | 1× | — |
 | `BAD_CREDENTIALS` | 401 | 1× | — |
 | `BAD_DATE` | 422 | 1× | — |
-| `BAD_DECISION` | 422 | 2× | — |
-| `BAD_DOC_TYPE` | 422 | 5× | — |
+| `BAD_DECISION` | 422 | 3× | — |
+| `BAD_DOC_TYPE` | 422 | 6× | — |
 | `BAD_FEE_ACCOUNT` | 422 | 1× | — |
 | `BAD_FILE` | 400, 422 | 26× | — |
 | `BAD_FILE_TYPE` | 422 | 15× | — |
@@ -250,6 +250,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `EMPLOYEE_INACTIVE` | 422 | 1× | — |
 | `EMPLOYEE_NOT_FOUND` | 404, 422 | 3× | `NOT_FOUND` |
 | `EMPLOYEE_REQUIRED` | 422 | 1× | — |
+| `EMPLOYEE_TERMINATED` | 409 | 1× | — |
 | `EMPTY_ARTICLE` | 422 | 1× | — |
 | `EMPTY_AUDIO` | 422 | 4× | — |
 | `EMPTY_DRAFT` | 422 | 2× | — |
@@ -430,12 +431,13 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NEXT_STEP_REQUIRED` | — | 1× | — |
 | `NOTHING_OUTSTANDING` | 409 | 1× | — |
 | `NOTHING_PUBLISHED` | 422 | 1× | — |
+| `NOTHING_REQUESTED` | 409 | 1× | — |
 | `NOTHING_TO_BILL` | 422 | 1× | — |
 | `NOTHING_TO_DISPATCH` | 409 | 1× | — |
 | `NOTHING_TO_DRAFT` | 422 | 1× | — |
 | `NOTHING_TO_POST` | 422 | 1× | — |
 | `NOTHING_TO_PUBLISH` | 422 | 1× | — |
-| `NOTHING_TO_REVIEW` | 409 | 1× | — |
+| `NOTHING_TO_REVIEW` | 409 | 2× | — |
 | `NOTHING_TO_SUMMARISE` | 422 | 1× | — |
 | `NOTHING_TO_UNDO` | 409 | 1× | — |
 | `NOT_ACTIVE` | 422 | 2× | — |
@@ -462,7 +464,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NOT_EDITABLE` | 400 | 1× | — |
 | `NOT_ELIGIBLE` | 403 | 4× | — |
 | `NOT_ENABLED` | 400 | 4× | — |
-| `NOT_FOUND` | 404, 422 | 880× | — |
+| `NOT_FOUND` | 404, 422 | 884× | — |
 | `NOT_GROUP_OWNER` | 403 | 1× | — |
 | `NOT_IN_TRASH` | 409 | 1× | — |
 | `NOT_LEAF` | 422 | 1× | — |
@@ -682,7 +684,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `QUOTE_REQUEST_NOT_FOUND` | 422 | 1× | — |
 | `QUOTE_REQUEST_OTHER_CLIENT` | 422 | 1× | — |
 | `RATE_LIMITED` | 429 | 1× | — |
-| `REASON_REQUIRED` | 422 | 12× | — |
+| `REASON_REQUIRED` | 422 | 13× | — |
 | `REAUTH_REQUIRED` | 403 | 2× | — |
 | `RECIPIENT_NOT_ALLOWED` | — | 1× | — |
 | `RECIPIENT_REJECTED` | 422 | 2× | — |
@@ -706,7 +708,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `REJECTION_REASON_REQUIRED` | 422 | 1× | — |
 | `RELATED_IS_SELF` | 422 | 1× | — |
 | `REPORTING_CYCLE` | 422 | 2× | — |
-| `REQUEST_CLOSED` | 409 | 4× | — |
+| `REQUEST_CLOSED` | 409 | 5× | — |
 | `REQUEST_SETTLED` | 409 | 3× | — |
 | `REQUIRED_FIELDS_MISSING` | — | 1× | — |
 | `RERUN_LIMIT` | 409 | 1× | — |
@@ -863,7 +865,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `USER_NOT_ACTIVE` | 422 | 1× | — |
 | `VACANCY_CLOSED` | — | 1× | — |
 | `VACANCY_HAS_APPLICANTS` | — | 1× | — |
-| `VALIDATION_ERROR` | 400, 422 | 363× | — |
+| `VALIDATION_ERROR` | 400, 422 | 365× | — |
 | `VALIDATOR_NOT_LINE_MANAGER` | — | 1× | — |
 | `VARIANCE_UNEXPLAINED` | 422 | 1× | — |
 | `VAULT_DOC_FOREIGN` | 422 | 1× | — |

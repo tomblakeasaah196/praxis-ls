@@ -60,7 +60,7 @@ async function update(client, id, fields) {
  * Filtered, paginated list.
  *
  * Filters: entity_id, scope_id/department, employment_type, is_driver, active,
- * status, has_account, q.
+ * status, papers, has_account, q.
  *
  * `has_account` is the provisioning queue: "who has been hired and still has no
  * way to sign in". That list is the whole reason the account join is here —
@@ -91,6 +91,13 @@ async function listPage(client, q = {}) {
   if (q.status) {
     const wanted = String(q.status).split(",").map((s) => s.trim().toUpperCase()).filter(Boolean);
     if (wanted.length) { params.push(wanted); wh.push("e.status = ANY($" + params.length + ")"); }
+  }
+  // Papers status (15280), comma-separated like `status`: "MISSING,TO_CHECK"
+  // is the list of people HR has something to do about.
+  if (q.papers) {
+    const wanted = String(q.papers).split(",").map((s) => s.trim().toUpperCase())
+      .filter((s) => ["COMPLETE", "MISSING", "TO_CHECK", "EXPIRING"].includes(s));
+    if (wanted.length) { params.push(wanted); wh.push("e.papers_state = ANY($" + params.length + ")"); }
   }
   // The matricule is what HR quotes on the phone, so it searches alongside the
   // name — a roster you can only search by spelling is a roster you scroll.

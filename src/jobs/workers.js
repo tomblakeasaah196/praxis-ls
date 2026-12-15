@@ -205,6 +205,8 @@ const PROCESSORS = [
   { name: "contract-lapse-scheduler", concurrency: 1, handler: require("./handlers/contract-lapse-scheduler") },
   { name: "document-expiry", concurrency: 1, handler: require("./handlers/document-expiry") },
   { name: "document-expiry-scheduler", concurrency: 1, handler: require("./handlers/document-expiry-scheduler") },
+  { name: "employee-papers", concurrency: 1, handler: require("./handlers/employee-papers") },
+  { name: "employee-papers-scheduler", concurrency: 1, handler: require("./handlers/employee-papers-scheduler") },
   { name: "library-trash-purge", concurrency: 1, handler: require("./handlers/library-trash-purge") },
   { name: "library-trash-purge-scheduler", concurrency: 1, handler: require("./handlers/library-trash-purge-scheduler") },
   // Tax obligation generation + reminders (MOD-01, PR-05, 13970). concurrency 1
@@ -869,6 +871,20 @@ async function scheduleRecurring() {
       removeOnFail: 50,
     });
     logger.info({ pattern: docExpiryCron, tz: config.FX_SYNC_TZ || "UTC" }, "document expiry scheduler registered");
+  }
+
+  // Employee papers (15280): each person's papers status and the reminders for
+  // papers HR asked for. 07:10 local, after the expiry reminders.
+  const papersCron = config.EMPLOYEE_PAPERS_CRON;
+  if (!papersCron) {
+    logger.info("employee papers scheduler disabled (EMPLOYEE_PAPERS_CRON empty)");
+  } else {
+    await enqueue("employee-papers-scheduler", "tick", {}, {
+      repeat: { pattern: papersCron, tz: config.FX_SYNC_TZ || "UTC" },
+      removeOnComplete: true,
+      removeOnFail: 50,
+    });
+    logger.info({ pattern: papersCron, tz: config.FX_SYNC_TZ || "UTC" }, "employee papers scheduler registered");
   }
 
   // The Library Trash (DOC-15): files removed 30 days ago are deleted for good,

@@ -103,7 +103,17 @@ const documentUpload = z.object({
   filename: z.string().trim().max(200).optional(),
 }).strict();
 
-const schemas = { apply, openApplication, alert, unsubscribe, documentUpload };
+// An employee sending a paper HR asked for (15280). The expiry and the number
+// are optional: HR completes them on accepting, and a phone is a poor place to
+// make somebody type a date they have to read off a card.
+const staffDocumentUpload = z.object({
+  data_url: z.string().min(1).max(12_000_000),
+  filename: z.string().trim().max(200).optional(),
+  expires_on: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().nullable(),
+  document_number: z.string().trim().max(80).optional().nullable(),
+}).strict();
+
+const schemas = { apply, openApplication, alert, unsubscribe, documentUpload, staffDocumentUpload };
 
 const mw = (k) => (req, _res, next) => {
   const p = schemas[k].safeParse(req.body);
@@ -125,5 +135,6 @@ module.exports = {
   alert: mw("alert"),
   unsubscribe: mw("unsubscribe"),
   documentUpload: mw("documentUpload"),
+  staffDocumentUpload: mw("staffDocumentUpload"),
   schemas,
 };

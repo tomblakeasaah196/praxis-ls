@@ -64,6 +64,8 @@ const PAGE_PATTERNS = [
   /^\/careers\/alerts\/unsubscribe\/[^/]+\/?$/,
   // A candidate's document upload link (14760).
   /^\/careers\/documents\/[^/]+\/?$/,
+  // An employee's papers link (15280).
+  /^\/careers\/staff\/[^/]+\/?$/,
   /^\/careers\/[^/]+\/?$/,
   /^\/quote\/?$/,
   /^\/contact\/?$/,

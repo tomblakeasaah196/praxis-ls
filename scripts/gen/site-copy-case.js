@@ -402,6 +402,8 @@ const CASES = {
     PROSE: [
       "hello", "introRole", "intro", "due", "formats", "sending", "allDone",
       "allDoneNote", "gone", "goneNote", "test",
+      // The same page for an employee's papers link (15280).
+      "staffIntroEmployer", "staffIntro", "sentBack", "staffAllDone", "staffAllDoneNote", "staffGoneNote",
     ],
   },
   "site.careers": {
