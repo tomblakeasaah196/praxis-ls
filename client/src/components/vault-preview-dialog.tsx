@@ -11,6 +11,8 @@ export type VaultPreviewDocument = {
   doc_id: string;
   title: string;
   filename?: string | null;
+  /** Read the file from here instead of the vault (see `vaultBase` in vault-file). */
+  base?: string;
 };
 
 const browserPreviewable = (type: string) =>
@@ -58,10 +60,13 @@ function downloadMessage(reason: string): string {
 export function VaultPreviewBody({
   docId,
   title,
+  base,
   className = "h-[70vh]",
 }: {
   docId: string;
   title: string;
+  /** Read the file from here instead of the vault. */
+  base?: string;
   /** Height of the shown file. */
   className?: string;
 }) {
@@ -71,7 +76,7 @@ export function VaultPreviewBody({
     let disposed = false;
     let objectUrl: string | null = null;
     setShown({ phase: "loading" });
-    fetchVaultPreview(docId)
+    fetchVaultPreview(docId, base)
       .then((p) => {
         if (disposed) return;
         if (p.kind === "html") return setShown({ phase: "html", html: p.html, truncated: p.truncated });
@@ -88,7 +93,7 @@ export function VaultPreviewBody({
       disposed = true;
       if (objectUrl) URL.revokeObjectURL(objectUrl);
     };
-  }, [docId]);
+  }, [docId, base]);
 
   return (
     <>
@@ -148,10 +153,10 @@ export function VaultPreviewDialog({
       size="wide"
     >
       <div className="space-y-3">
-        <VaultPreviewBody docId={document.doc_id} title={document.title} />
+        <VaultPreviewBody docId={document.doc_id} title={document.title} base={document.base} />
         <div className="flex justify-end gap-2">
           <Button type="button" variant="outline" onClick={onClose}>{tr("Close")}</Button>
-          <Button type="button" onClick={() => downloadVaultDoc(document.doc_id, filename)}>
+          <Button type="button" onClick={() => void downloadVaultDoc(document.doc_id, filename, document.base)}>
             {tr("Download")}
           </Button>
         </div>

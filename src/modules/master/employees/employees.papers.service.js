@@ -50,6 +50,9 @@ const CHECK_AFTER_DAYS = 2;
 const UPLOAD_MAX_BYTES = 8 * 1024 * 1024;
 const UPLOAD_TYPES = ["application/pdf", "image/png", "image/jpeg", "image/webp", preview.DOCX, preview.DOC];
 
+/** Where an employee with a login reads their papers: My HR, Documents. */
+const MY_DOCUMENTS_URL = "/workspace/my-hr?tab=documents";
+
 const hashToken = (token) => crypto.createHash("sha256").update(String(token)).digest("hex");
 const notFound = () => new AppError("NOT_FOUND", "Employee not found", 404);
 
@@ -340,11 +343,74 @@ async function reviewDocument(client, { employeeId, documentId, decision, note =
         link: link.url, kind: "rejected", actorUserId: actor.user_id || null,
       }, deps);
     }
+    // A person with a login is also told in the app, where My HR shows the
+    // reason beside the paper. It is the only word they get for a paper they
+    // sent unasked: with no request there is no link to email.
+    if (deps.notify) {
+      const person = await repo.person(client, employeeId);
+      if (person && person.account_user_id) {
+        await deps.notify({
+          userId: person.account_user_id,
+          title: "Document sent back",
+          body: `HR sent back your ${doc.document_type_name || "document"}: ${reason.slice(0, 300)}`,
+          url: MY_DOCUMENTS_URL,
+          dedupeKey: `employee-papers:sent-back:${documentId}`,
+        });
+      }
+    }
   } else {
     throw new AppError("BAD_DECISION", "decision must be ACCEPT or REJECT", 422);
   }
   await syncQuietly(client, employeeId);
   return papers(client, employeeId);
+}
+
+/* ── receiving a paper ───────────────────────────────────────────────────── */
+
+/**
+ * File one paper the person sent, from the link page or from My HR. Filed at
+ * once (decision 3), source EMPLOYEE, PENDING HR's check. With a request, the
+ * request becomes SUBMITTED, and sending again before HR has looked replaces
+ * the earlier file on the record (the earlier bytes stay in the vault).
+ * Without one (a paper nobody asked for, sent from My HR) it is simply filed.
+ *
+ * `upload` is `{ dataUrl }` (the link page's JSON) or `{ file }` (My HR's
+ * multipart, multer-shaped). The audit line is written here, so both doors
+ * record the same thing.
+ */
+async function receive(client, {
+  employeeId, request = null, documentTypeId, documentTypeCode = null, upload = {}, filename = null,
+  expiresOn = null, documentNumber = null, slug, actor = {},
+}) {
+  const doc = await atomically(client, async () => {
+    const stored = await vault.createDocument(client, {
+      dataUrl: upload.dataUrl, file: upload.file || null, docType: documentTypeCode || "EMPLOYEE_DOCUMENT",
+      entityRef: ref(employeeId), originalName: filename || null, maxBytes: UPLOAD_MAX_BYTES,
+      allowedTypes: UPLOAD_TYPES, sniff: true, status: "PENDING", slug, actor,
+    });
+    if (request && request.status === "SUBMITTED" && request.employee_document_id) {
+      await repo.setDocument(client, request.employee_document_id, { is_active: false, updated_at: new Date() });
+    }
+    const { rows } = await client.query(
+      `INSERT INTO employee_document (employee_id, document_type_id, vault_id, scan_status, verification_status,
+                                      source, expires_on, document_number)
+       VALUES ($1, $2, $3, 'SCANNED', 'PENDING', 'EMPLOYEE', $4, $5)
+       RETURNING document_id`,
+      [employeeId, documentTypeId, stored.doc_id, expiresOn || null, documentNumber ? String(documentNumber).trim().slice(0, 80) : null],
+    );
+    if (request) {
+      await repo.setRequest(client, request.request_id, {
+        status: "SUBMITTED", employee_document_id: rows[0].document_id, submitted_at: new Date(),
+        reminder_count: 0, last_reminded_at: new Date(),
+      });
+    }
+    return rows[0];
+  });
+  await audit(client, {
+    actorUserId: actor.user_id || null, action: "employee.document_received", moduleKey: MODULE, entityRef: ref(employeeId),
+    after: { request_id: request ? request.request_id : null, document_id: doc.document_id, document_type: documentTypeCode },
+  });
+  return doc;
 }
 
 /* ── the link page (no account) ──────────────────────────────────────────── */
@@ -390,32 +456,10 @@ async function publicUpload(client, { token, requestId, dataUrl, filename = null
   if (!found) return null;
   const r = await repo.request(client, requestId);
   if (!r || r.employee_id !== found.link.employee_id || !rules.OPEN_REQUEST.has(r.status)) return null;
-  const actor = { user_id: null, display_name: found.view.full_name };
-  const doc = await atomically(client, async () => {
-    const stored = await vault.createDocument(client, {
-      dataUrl, docType: r.document_type_code || "EMPLOYEE_DOCUMENT", entityRef: ref(r.employee_id),
-      originalName: filename || null, maxBytes: UPLOAD_MAX_BYTES, allowedTypes: UPLOAD_TYPES, sniff: true,
-      status: "PENDING", slug, actor,
-    });
-    if (r.status === "SUBMITTED" && r.employee_document_id) {
-      await repo.setDocument(client, r.employee_document_id, { is_active: false, updated_at: new Date() });
-    }
-    const { rows } = await client.query(
-      `INSERT INTO employee_document (employee_id, document_type_id, vault_id, scan_status, verification_status,
-                                      source, expires_on, document_number)
-       VALUES ($1, $2, $3, 'SCANNED', 'PENDING', 'EMPLOYEE', $4, $5)
-       RETURNING document_id`,
-      [r.employee_id, r.document_type_id, stored.doc_id, expiresOn || null, documentNumber ? String(documentNumber).trim().slice(0, 80) : null],
-    );
-    await repo.setRequest(client, requestId, {
-      status: "SUBMITTED", employee_document_id: rows[0].document_id, submitted_at: new Date(),
-      reminder_count: 0, last_reminded_at: new Date(),
-    });
-    return rows[0];
-  });
-  await audit(client, {
-    actorUserId: null, action: "employee.document_received", moduleKey: MODULE, entityRef: ref(r.employee_id),
-    after: { request_id: requestId, document_id: doc.document_id, document_type: r.document_type_code },
+  const doc = await receive(client, {
+    employeeId: r.employee_id, request: r, documentTypeId: r.document_type_id, documentTypeCode: r.document_type_code,
+    upload: { dataUrl }, filename, expiresOn, documentNumber, slug,
+    actor: { user_id: null, display_name: found.view.full_name },
   });
   await syncQuietly(client, r.employee_id);
   if (notify && r.created_by) {
@@ -552,5 +596,6 @@ const stateCounts = (client) => repo.stateCounts(client);
 module.exports = {
   LINK_DAYS, REMIND_EVERY_DAYS, MAX_REMINDERS, UPLOAD_MAX_BYTES, hashToken,
   sync, syncAll, syncQuietly, settings, saveSettings, papers, requestDocuments, newLink, cancelRequest,
-  reviewDocument, publicView, publicUpload, compose, sendAsk, morning, stateCounts,
+  reviewDocument, publicView, publicUpload, receive, compose, sendAsk, morning, stateCounts,
+  UPLOAD_TYPES, MY_DOCUMENTS_URL,
 };

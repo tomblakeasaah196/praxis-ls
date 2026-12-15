@@ -941,15 +941,15 @@ On a phone the section tabs sit at the top of the page, and the panels come one 
 
 ## My HR {#ws-my-hr screen=/workspace/my-hr}
 
-My HR is everything HR holds about you: your attendance, leave, pay, reviews, contracts and disciplinary
-record. It opens on **Overview**, which shows first what is waiting on you, then the figures people come to
+My HR is everything HR holds about you: your attendance, leave, pay, reviews, contracts, documents and
+disciplinary record. It opens on **Overview**, which shows first what is waiting on you, then the figures people come to
 check. Only you and HR see this page. You can also open it from your name at the top right, **My HR**.
 
 ![Your HR overview](shot:ws-my-hr)
 
 | Part | What it shows |
 |---|---|
-| **Waiting on You** | What you have to do: a query to answer, a review to rate or answer, an advance to sign. **Nothing is waiting on you.** when there is none |
+| **Waiting on You** | What you have to do: a query to answer, a review to rate or answer, an advance to sign, a document HR asked for. **Nothing is waiting on you.** when there is none |
 | **Leave Left** | The days left of your annual leave. Press it to open [Leave](#ws-my-hr-leave) |
 | **Last Net Pay** | The net pay of your latest payslip, and its month. Press it to open [Pay](#ws-my-hr-pay) |
 | **Advance Owed** | What is still being taken back from your pay for an advance or another deduction. Press it to open [Pay](#ws-my-hr-pay) |
@@ -958,8 +958,8 @@ check. Only you and HR see this page. You can also open it from your name at the
 | **Request an Advance** | Asks HR for a salary advance ([Request an Advance](#ws-request-advance)) |
 
 The row of tabs under the title holds **Overview**, **Attendance**, **Leave**, **Pay**, **Reviews**,
-**Contracts** and **Discipline**. A number beside **Pay**, **Reviews** or **Discipline** counts what is
-waiting on you there. **Reviews** is not shown when your company does not use performance reviews.
+**Contracts**, **Documents** and **Discipline**. A number beside **Pay**, **Reviews**, **Documents** or
+**Discipline** counts what is waiting on you there. **Reviews** is not shown when your company does not use performance reviews.
 
 On a phone, the My Workspace sections sit in a strip at the top of the page, and the My HR tabs under the
 title scroll sideways.
@@ -978,6 +978,8 @@ title scroll sideways.
      **Respond** once your manager's ratings are released. Both open [Reviews](#ws-my-hr-reviews).
    - **Advance**: an advance you asked for is not signed yet, so HR cannot see it. Press **Sign** and see
      [Request an Advance](#ws-request-advance).
+   - **Document**: HR has asked you for a document, or sent one back. Press **Send** to open
+     [Documents](#ws-my-hr-documents).
 3. When it is done, it leaves the list.
 
 [Watch: what is waiting on you](video:ws2-your-hr@00:41)
@@ -993,7 +995,7 @@ account to your employee record, then open the page again.
 
 | Message | What it means | What to do |
 |---|---|---|
-| Nothing is waiting on you. | You have no query, review or advance to deal with. | Nothing. |
+| Nothing is waiting on you. | You have no query, review, advance or document to deal with. | Nothing. |
 | Your account is not linked to an employee record. Ask HR to link it. | Your sign-in is not tied to an employee, so there is nothing of yours to show. | Ask HR to link it. |
 | An error, with **Retry** | Part of the page could not be loaded. It is not the same as nothing waiting. | Press **Retry**. If it keeps failing, check your connection. |
 
@@ -1388,6 +1390,71 @@ each one here, and sign the one HR has sent you.
 | Not open for signature | The contract is not waiting for your signature: it is a draft, ended, or signed. | Nothing. Ask HR if you expected to sign it. |
 | This contract already carries your signature. | You signed it already. | Nothing. |
 | No such contract for you | The contract is not yours, or was taken away. | Ask HR. |
+
+## Documents {#ws-my-hr-documents screen=/workspace/my-hr?tab=documents}
+
+Documents holds your staff papers: every document on your employee record, the ones HR filed and the ones
+you sent, and every document HR has asked you for. It is one list. What HR is waiting for comes first, then
+every paper on file, newest first.
+
+![Your documents and what HR asked for](shot:ws-my-hr-documents)
+
+| Part | What it shows |
+|---|---|
+| **Requested** | HR has asked you for this document. HR's note and the day to send it by show under it. Press **Send** |
+| **Sent Back** | HR could not accept what you sent. The reason shows under it. Press **Send Again** |
+| **To Check** | You sent it and HR has not checked it yet |
+| **Accepted** | On your record and checked |
+| **Expiring** | On your record, and it expires within 30 days. Send the new one when you have it |
+| **Expired** | Its expiry date has passed. Send the new one |
+| **No Longer Needed** | HR asked for it, then withdrew the request |
+| **Open** | Shows the file, with **Download** to keep a copy |
+| **Add Document** | Sends a document nobody asked for, such as a new diploma or a renewed ID card |
+
+A number beside **Documents** counts what HR is waiting for. A request also shows on the
+[Overview](#ws-my-hr) under **Waiting on You**, as **Document**. When HR sends something back, you are also
+told in your notifications.
+
+### Send a Document HR Asked For {#ws-send-document}
+
+1. Open [My Workspace · My HR](/workspace/my-hr) and press **Documents**.
+2. On the document marked **Requested** or **Sent Back**, press **Send** or **Send Again**.
+   **Send Document** opens. ![Sending a document HR asked for](shot:ws-send-document)
+3. If the document has an expiry date, such as an ID card or a driving licence, type it under
+   **Expiry Date**, as `31/05/2031`.
+4. Press **Choose the file** and pick a clear photo or scan: a PDF, a picture or a Word file, up to 8 MB.
+   A preview shows.
+5. Press **Send to HR**. The bar shows how much has gone. **Sent to HR. It is waiting for their check.**
+   shows, and the document shows **To Check**.
+
+HR accepts it or sends it back with a reason. Until HR has checked it, sending again replaces it.
+
+### Send a Document Nobody Asked For {#ws-add-document}
+
+1. Open [My Workspace · My HR](/workspace/my-hr) and press **Documents**.
+2. Press **Add Document**. **Add Document** opens.
+3. Under **Document**, choose which document it is.
+4. Follow steps 3 to 5 of [Send a Document HR Asked For](#ws-send-document).
+
+If HR has already asked you for that document, what you send answers their request.
+
+### Open a Document {#ws-open-document}
+
+1. Open [My Workspace · My HR](/workspace/my-hr) and press **Documents**.
+2. On the document, press **Open**. The file shows on the page.
+3. Press **Download** to keep a copy, or **Close**.
+
+A document HR holds only on paper has no **Open**: ask HR for a copy.
+
+#### Messages You May See
+
+| Message | What it means | What to do |
+|---|---|---|
+| No documents on your record yet. | HR has filed nothing for you and asked for nothing. | Nothing. Press **Add Document** to send one. |
+| This document has an expiry date. Enter it | The document expires, and HR needs its date. | Type the date under **Expiry Date**, then press **Send to HR**. |
+| That request is no longer open | HR withdrew the request or has already checked what you sent. | Open **Documents** again to see where it stands. |
+| That document is not on your record | The document was removed from your record. | Ask HR. |
+| Your account is not linked to an employee record. Ask HR to link it. | Your sign-in is not tied to an employee. | Ask HR to link it. |
 
 ## Discipline {#ws-my-hr-discipline screen=/workspace/my-hr?tab=discipline}
 
@@ -2395,6 +2462,32 @@ marks:
   4: button "Open Last Net Pay" | Your latest net pay
   5: button "Request Leave" | Ask HR for leave
   6: button "Request an Advance" | Ask HR for an advance
+```
+
+```shot ws-my-hr-documents
+open: /workspace/my-hr?tab=documents
+as: brice
+crop: viewport
+marks:
+  1: navigation "My HR sections" | Documents, with what HR is waiting for
+  2: button "Add Document" | Send a document nobody asked for
+  3: text "Requested" | What HR asked you for
+  4: button "Send" | Send it
+  5: text "To Check" | What you sent, waiting for HR
+  6: button "Open" >> nth=0 | Open the file
+```
+
+```shot ws-send-document
+open: /workspace/my-hr?tab=documents
+as: brice
+do:
+  - click: button "Send"
+  - wait: dialog "Send Document"
+crop: modal
+marks:
+  1: label "Expiry Date" | The day it expires
+  2: [role="dialog"] button:has-text("Choose the file") | A photo or scan of it
+  3: button "Send to HR" | Sends it to HR
 ```
 
 ```shot ws-my-hr-attendance
