@@ -1346,7 +1346,7 @@ export type VatReviewRate = {
 export const listVatReview = () =>
   tenant<{ count: number; rates: VatReviewRate[] }>("/expense-rates/vat-review");
 
-/* Expense rates: the bulk Excel import (services audit D7). Template, then a
+/* Expense rates: the bulk Excel import, services audit D7. Template, then a
  * staging read that writes nothing, then a partial commit through the same
  * supersede as the grid. Gated on MOD-10 create. */
 export type RateImportRow = {

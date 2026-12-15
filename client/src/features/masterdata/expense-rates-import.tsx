@@ -1,7 +1,7 @@
 /**
- * Expense Rates: the bulk Excel import (services audit D7, ER-03).
+ * Expense Rates: the bulk Excel import, services audit D7 and ER-03.
  *
- * Built like the Financial Dictionary's import (financial-dictionary-import.tsx)
+ * Built like the Financial Dictionary's import, financial-dictionary-import.tsx,
  * and in the same three steps:
  *
  *   1. DOWNLOAD a template carrying this company's dictionary lines, carriers
