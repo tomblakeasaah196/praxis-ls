@@ -850,8 +850,10 @@ function DictionaryTab({
   // Tiering, adding and removing a line are PUT/DELETE /service-types/:id/dictionary/:itemId:
   // MOD-79 edit (service_type.routes.js). A reader sees the tier, not the controls.
   const mayEdit = useCan("MOD-79")("edit");
-  const dictHref = (code: string) =>
-    `/master/financial-dictionary?focus=${encodeURIComponent(code)}`;
+  // ?focus takes the line's id (dictionary-register.ts). A code here opened
+  // nothing: the dictionary looked "#D081" up as an id and found no line.
+  const dictHref = (id: string) =>
+    `/master/financial-dictionary?focus=${encodeURIComponent(id)}`;
 
   const scopedEmpty = mayEdit
     ? tv(
@@ -942,7 +944,7 @@ function DictionaryTab({
     (showTier: boolean) => (d: api.ServiceTypeDictionaryItem) => (
       <tr key={d.dictionary_item_id}>
         <Td>
-          <DeepLink href={dictHref(d.code)}>{d.code}</DeepLink>
+          <DeepLink href={dictHref(d.dictionary_item_id)}>{d.code}</DeepLink>
         </Td>
         <Td>{d.label_en || d.label_fr}</Td>
         {showTier && (
@@ -982,7 +984,7 @@ function DictionaryTab({
   const renderCard =
     (showTier: boolean) => (d: api.ServiceTypeDictionaryItem) => (
       <RecordCard
-        title={<DeepLink href={dictHref(d.code)}>{d.code}</DeepLink>}
+        title={<DeepLink href={dictHref(d.dictionary_item_id)}>{d.code}</DeepLink>}
         subtitle={d.label_en || d.label_fr}
         pills={
           <>

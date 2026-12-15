@@ -1,6 +1,6 @@
 # Master Data services audit, 15/12/2026
 
-The audit behind the Help Center chapter for Master Data, group 3 of 3: **Service Types, Financial Dictionary and Expense Rates** (`doc/HELP_CENTER.md` §13). 68 findings (15 high, 29 medium, 23 low, 1 for information; six of them, marked "Found while fixing", met during the fixes), met as a user would meet the screens: the lists, each record's page and its tabs, the forms, the rate grid, the settings and the import, as every role that opens them, on a computer and on a phone, in TEST and in LIVE, and followed to where each feeds: service types into operations files and quotations, the dictionary into costing sheets and invoices, expense rates into costing.
+The audit behind the Help Center chapter for Master Data, group 3 of 3: **Service Types, Financial Dictionary and Expense Rates** (`doc/HELP_CENTER.md` §13). 69 findings (15 high, 30 medium, 23 low, 1 for information; seven of them, marked "Found while fixing" or "Found while checking", met during the fixes), met as a user would meet the screens: the lists, each record's page and its tabs, the forms, the rate grid, the settings and the import, as every role that opens them, on a computer and on a phone, in TEST and in LIVE, and followed to where each feeds: service types into operations files and quotations, the dictionary into costing sheets and invoices, expense rates into costing.
 
 The tracker is `doc/MASTER_DATA_SERVICES_AUDIT_TRACKER_2026-12-15.xlsx`. This file is its source and the record of the decisions. Group 1 (Clients, Suppliers, Corporate Entities) is `doc/MASTER_DATA_PARTIES_AUDIT_2026-12-14.md`; group 2 (Treasury, Currencies, Tax) is audited in its own chat.
 
@@ -88,6 +88,7 @@ Owner: **FIX** (this chat, before the chapter), **CHAPTER** (this chat, while wr
 | ST-20 | LOW | The AI read `list_service_type_commercial_block` skips the route's validator: an unknown block throws a plain 500 and `limit` is not capped. | `service_type.ai.js:143-148; service_type_commercial.repo.js:315` | Validate in the wrapper. | Code |  | FIX |
 | ST-21 | HIGH | The chain editor has no control for a stage's clearance start and end, and dropped both on every republish: the clearance clock (12754) then had no start on any chain edited here. Found while fixing ST-01. | `service-type-template-form.tsx` (Row, toRow, publish) | Carry the two flags through the editor. | Code |  | FIX |
 | ST-22 | LOW | Changing only a stage's English name did not count as a change from the shipped chain, so Restore the Default stayed disabled. Found while fixing ST-01. | `service-type-template-form.tsx` (changes count) | Count the English name. | Code |  | FIX |
+| ST-23 | MED | Every dictionary line on a service type's Dictionary tab opened nothing: the link sent the line's code where the dictionary reads an id. Found while checking the fixes in the browser. | `service-type-dossier.tsx` `dictHref` | Send the id. | Seen |  | FIX |
 
 ### Financial Dictionary
 

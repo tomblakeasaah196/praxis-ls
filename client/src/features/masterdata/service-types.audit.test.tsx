@@ -10,6 +10,7 @@ import * as React from "react";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { useLocation } from "react-router-dom";
 
 import {
   apiClientMock,
@@ -409,6 +410,32 @@ describe("ST-08 · links into other areas ask first, and the files link is this 
     mountDossier({ "MOD-79": ["view"] }, "Files");
     await screen.findByText("OF-2026-0001-SM");
     expect(screen.queryByRole("link", { name: /See all in Operations/ })).not.toBeInTheDocument();
+  });
+});
+
+describe("ST-23 · a dictionary line opens on the Financial Dictionary", () => {
+  it("goes by the line's id, which is what ?focus reads", async () => {
+    const user = userEvent.setup();
+    const Where = () => <output data-testid="where">{useLocation().pathname + useLocation().search}</output>;
+    renderScreen(
+      shell(
+        { ...READER, "MOD-05": ["view"] },
+        <>
+          <ServiceTypeDossier
+            serviceTypeId={ST_ID}
+            onEdit={() => {}}
+            onPublishTemplate={() => {}}
+            onEditPolicy={() => {}}
+          />
+          <Where />
+        </>,
+      ),
+      { routes: routes(), path: "/?tab=Dictionary" },
+    );
+    await user.click(await screen.findByRole("button", { name: "THC" }));
+    // The code ("THC", "#D081") was sent before: the dictionary looked it up
+    // as an id, found no line and opened nothing.
+    expect(screen.getByTestId("where")).toHaveTextContent("/master/financial-dictionary?focus=di-1");
   });
 });
 
