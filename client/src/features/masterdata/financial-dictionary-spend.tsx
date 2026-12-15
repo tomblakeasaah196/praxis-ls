@@ -24,7 +24,9 @@
  * <h3> under the dossier's <h2> (heading-order, WCAG 1.3.1).
  */
 import * as React from "react";
-import { tr } from "@/lib/i18n";
+import { tr, tv } from "@/lib/i18n";
+import { AccessLink } from "@/components/ui/access-link";
+import { InfoHint } from "@/components/ui/info-hint";
 import { Button } from "@/components/ui/button";
 import { DateField } from "@/components/ui/date-field";
 import { Pill } from "@/components/ui/pill";
@@ -111,14 +113,14 @@ function PeriodPicker({
       {preset === "custom" && (
         <>
           <DateField
-            aria-label="Period from"
+            aria-label={tr("Period From")}
             value={from}
             onChange={onFrom}
             className="w-40"
           />
-          <span className="micro">to</span>
+          <span className="micro">{tr("to")}</span>
           <DateField
-            aria-label="Period to"
+            aria-label={tr("Period To")}
             value={to}
             onChange={onTo}
             className="w-40"
@@ -127,7 +129,7 @@ function PeriodPicker({
       )}
       {preset !== "custom" && (
         <span className="micro">
-          {dateFmt(from)} — {dateFmt(to)}
+          {dateFmt(from)} {tr("to")} {dateFmt(to)}
         </span>
       )}
     </div>
@@ -313,15 +315,31 @@ const DOC_ROUTE = new Map<string, (d: api.SpendDocument) => string>([
 ]);
 const DOC_LABEL = new Map<string, string>([
   ["costing", "Costing"],
-  ["purchase_order", "Purchase order"],
-  ["cash_request", "Cash request"],
-  ["cost_entry", "Cost entry"],
+  ["purchase_order", "Purchase Order"],
+  ["cash_request", "Cash Request"],
+  ["cost_entry", "Cost Entry"],
 ]);
 /** Where a drill-in row points. An unknown type gets no link target, not a crash. */
 const docHref = (d: api.SpendDocument) =>
   DOC_ROUTE.get(String(d.doc_type))?.(d);
 const docLabel = (d: api.SpendDocument) =>
-  DOC_LABEL.get(String(d.doc_type)) ?? "Document";
+  tr(DOC_LABEL.get(String(d.doc_type)) ?? "Document");
+
+/** A document's amount in its own currency, and in the base when it differs
+ *  (services audit FD-10: the totals are in the base, so the rows say so). */
+function DocAmount({ doc, base }: { doc: api.SpendDocument; base: string }) {
+  const own = doc.currency || base;
+  return (
+    <>
+      {money(doc.amount, own)}
+      {own !== base && doc.amount_base != null ? (
+        <span className="block text-muted-foreground">
+          {money(doc.amount_base, base)}
+        </span>
+      ) : null}
+    </>
+  );
+}
 
 /** Pill tone for a document's lens — the same three the chart's legend uses. */
 const lensTone = (lens: api.SpendLens) =>
@@ -340,7 +358,7 @@ const SPEND_DRILL: Record<
   actual: {
     title: "Actual",
     description: "Ledger cost entries in this period: what was really posted.",
-    viewAll: { label: "View more in Cost tracking", href: "/costing/cost-tracking" },
+    viewAll: { label: "View More in Cost Tracking", href: "/costing/cost-tracking" },
   },
   committed: {
     title: "Committed",
@@ -350,7 +368,7 @@ const SPEND_DRILL: Record<
   estimated: {
     title: "Estimated",
     description: "Costing-sheet lines in this period: what was planned.",
-    viewAll: { label: "View more in Costing", href: COSTING_ROUTE },
+    viewAll: { label: "View More in Costing", href: COSTING_ROUTE },
   },
   all: {
     title: "Documents",
@@ -420,7 +438,7 @@ function SpendDocsDrill({
         {doc.status || doc.lens}
       </Pill>,
       <span key="a" className="num whitespace-nowrap">
-        {money(doc.amount, doc.currency || currency)}
+        <DocAmount doc={doc} base={currency} />
       </span>,
     ],
   }));
@@ -429,7 +447,7 @@ function SpendDocsDrill({
       open
       onClose={onClose}
       title={`${tr(spec.title)} · ${code}`}
-      description={`${spec.description} ${dateFmt(range.from)} to ${dateFmt(range.to)}.`}
+      description={`${tr(spec.description)} ${dateFmt(range.from)} ${tr("to")} ${dateFmt(range.to)}.`}
       headers={[
         { label: tr("Document") },
         { label: tr("Date") },
@@ -438,7 +456,7 @@ function SpendDocsDrill({
         { label: tr("Amount"), right: true },
       ]}
       rows={rows}
-      emptyLabel="No documents in this period."
+      emptyLabel={tr("No documents in this period.")}
       loading={list.loading}
       error={list.error}
       paging={{
@@ -447,7 +465,11 @@ function SpendDocsDrill({
         total: list.total,
         onPageChange: setPage,
       }}
-      viewAll={spec.viewAll}
+      viewAll={
+        spec.viewAll
+          ? { ...spec.viewAll, label: tr(spec.viewAll.label) }
+          : undefined
+      }
       size="wide"
     />
   );
@@ -486,7 +508,12 @@ export function SpendTab({ id }: { id: string }) {
     );
 
   const d = spend.data;
-  const cur = d.item.currency || "XAF";
+  // Every figure is in the company's base currency (services audit FD-10):
+  // the server converts each document before it adds them up.
+  const cur = d.currency || d.item.currency || "XAF";
+  const hidden = new Set(d.hidden ?? []);
+  const lensName = (l: api.SpendLens) =>
+    tr(l === "actual" ? "Actual" : l === "committed" ? "Committed" : "Estimated");
   const docs = lensFilter
     ? d.documents.filter((x) => x.lens === lensFilter)
     : d.documents;
@@ -528,25 +555,58 @@ export function SpendTab({ id }: { id: string }) {
       {/* Headline = actual. The other two tiles are context for it, which is why
           the variance is stated on the committed tile rather than as a fourth.
           Every tile opens the documents it was added up from (SpendDocsDrill). */}
+      {hidden.size > 0 && (
+        <Callout tone="info" title={tr("Some figures are not in your access")}>
+          {tv("Not shown: {{lenses}}.", {
+            lenses: [...hidden].map(lensName).join(", "),
+          })}
+        </Callout>
+      )}
+      {d.unconverted && d.unconverted.count > 0 && (
+        <Callout tone="warn" title={tr("Some documents are left out of the totals")}>
+          {tv(
+            "{{n}} document(s) in {{currencies}} have no exchange rate to {{base}} for their date.",
+            {
+              n: d.unconverted.count,
+              currencies: d.unconverted.currencies.join(", "),
+              base: cur,
+            },
+          )}
+        </Callout>
+      )}
       <KpiRow stack>
-        <KpiTile
-          label={`Actual (${cur})`}
-          value={money(d.totals.actual, cur)}
-          hint={`${num(d.totals.actual_count)} ledger entries`}
-          onClick={() => setDrill("actual")}
-        />
-        <KpiTile
-          label={tr("Committed")}
-          value={money(d.totals.committed, cur)}
-          hint={`${money(d.totals.variance_committed_actual, cur)} not yet posted`}
-          onClick={() => setDrill("committed")}
-        />
-        <KpiTile
-          label={tr("Estimated")}
-          value={money(d.totals.estimated, cur)}
-          hint={`${num(d.totals.estimated_count)} costing lines`}
-          onClick={() => setDrill("estimated")}
-        />
+        {!hidden.has("actual") && (
+          <KpiTile
+            label={tv("Actual ({{cur}})", { cur })}
+            value={money(d.totals.actual, cur)}
+            hint={tv("{{n}} ledger entries", { n: num(d.totals.actual_count) })}
+            onClick={() => setDrill("actual")}
+          />
+        )}
+        {!hidden.has("committed") && (
+          <KpiTile
+            label={tr("Committed")}
+            value={money(d.totals.committed, cur)}
+            hint={
+              hidden.has("actual")
+                ? undefined
+                : tv("{{amount}} not yet posted", {
+                    amount: money(d.totals.variance_committed_actual, cur),
+                  })
+            }
+            onClick={() => setDrill("committed")}
+          />
+        )}
+        {!hidden.has("estimated") && (
+          <KpiTile
+            label={tr("Estimated")}
+            value={money(d.totals.estimated, cur)}
+            hint={tv("{{n}} costing lines", {
+              n: num(d.totals.estimated_count),
+            })}
+            onClick={() => setDrill("estimated")}
+          />
+        )}
         {/* The three lenses' counts, not the list's length: the list below
             stops at the 100 newest, and this tile used to say 100 for a period
             with 340 documents in it. */}
@@ -557,7 +617,7 @@ export function SpendTab({ id }: { id: string }) {
               d.totals.committed_count +
               d.totals.estimated_count,
           )}
-          hint={`${dateFmt(d.period.from)} to ${dateFmt(d.period.to)}`}
+          hint={`${dateFmt(d.period.from)} ${tr("to")} ${dateFmt(d.period.to)}`}
           onClick={() => setDrill("all")}
         />
       </KpiRow>
@@ -575,33 +635,38 @@ export function SpendTab({ id }: { id: string }) {
 
       {nothing ? (
         <EmptyState
-          title="No spend in this period"
-          hint="Widen the period, or this line has not been costed, ordered or posted yet."
+          title={tr("No spend in this period")}
+          hint={tr(
+            "Widen the period, or this line has not been costed, ordered or posted yet.",
+          )}
         />
       ) : (
         <div className="rounded-xl border bg-card p-4">
           <h3 className="mb-3 text-sm font-semibold text-foreground">
-            By month
+            {tr("By Month")}
           </h3>
           <SpendChart months={d.months} currency={cur} />
           <div className="mt-3 max-h-56 overflow-auto">
             <table className="w-full text-sm">
               <caption className="sr-only">
-                Spend per month for {d.item.code}, in {cur}
+                {tv("Spend per month for {{code}}, in {{cur}}", {
+                  code: d.item.code,
+                  cur,
+                })}
               </caption>
               <thead>
                 <tr className="border-b bg-muted/50 text-left text-xs uppercase text-muted-foreground">
                   <th scope="col" className="px-3 py-2">
-                    Month
+                    {tr("Month")}
                   </th>
                   <th scope="col" className="px-3 py-2 text-right">
-                    Estimated
+                    {tr("Estimated")}
                   </th>
                   <th scope="col" className="px-3 py-2 text-right">
-                    Committed
+                    {tr("Committed")}
                   </th>
                   <th scope="col" className="px-3 py-2 text-right">
-                    Actual
+                    {tr("Actual")}
                   </th>
                 </tr>
               </thead>
@@ -638,44 +703,49 @@ export function SpendTab({ id }: { id: string }) {
       <div className="rounded-xl border bg-card p-4">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <h3 className="text-sm font-semibold text-foreground">
-            Underlying documents
+            {tr("Underlying Documents")}
           </h3>
           <Segmented
-            label="Lens filter"
+            label={tr("Lens Filter")}
             value={lensFilter}
             onChange={(v) => setLensFilter(v as "" | api.SpendLens)}
             options={[
-              { value: "", label: "All" },
-              ...LENSES.map((l) => ({ value: l.key, label: l.label })),
+              { value: "", label: tr("All") },
+              ...LENSES.filter((l) => !hidden.has(l.key)).map((l) => ({
+                value: l.key,
+                label: tr(l.label),
+              })),
             ]}
           />
         </div>
         {docs.length === 0 ? (
           <p className="micro">
-            No documents in this period{lensFilter ? " for this lens" : ""}.
+            {lensFilter
+              ? tr("No documents in this period for this lens.")
+              : tr("No documents in this period.")}
           </p>
         ) : (
           <div className="max-h-72 overflow-auto">
             <table className="w-full text-sm">
               <caption className="sr-only">
-                Documents behind the spend figures
+                {tr("Documents behind the spend figures")}
               </caption>
               <thead>
                 <tr className="border-b bg-muted/50 text-left text-xs uppercase text-muted-foreground">
                   <th scope="col" className="px-3 py-2">
-                    Date
+                    {tr("Date")}
                   </th>
                   <th scope="col" className="px-3 py-2">
-                    Document
+                    {tr("Document")}
                   </th>
                   <th scope="col" className="px-3 py-2">
-                    File
+                    {tr("File")}
                   </th>
                   <th scope="col" className="px-3 py-2">
-                    Status
+                    {tr("Status")}
                   </th>
                   <th scope="col" className="px-3 py-2 text-right">
-                    Amount
+                    {tr("Amount")}
                   </th>
                 </tr>
               </thead>
@@ -692,13 +762,16 @@ export function SpendTab({ id }: { id: string }) {
                         {/* Plain text when the type has no known route — an <a>
                           with no href is not a link, and announcing one to a
                           screen reader that goes nowhere is worse than a label. */}
+                        {/* A reader without the owning module reads the
+                            number as text (services audit FD-10). */}
                         {href ? (
-                          <a
-                            href={href}
+                          <AccessLink
+                            to={href}
+                            whenDenied="text"
                             className="font-medium text-primary-ink underline-offset-2 hover:underline"
                           >
                             {name}
-                          </a>
+                          </AccessLink>
                         ) : (
                           <span className="font-medium">{name}</span>
                         )}
@@ -725,7 +798,7 @@ export function SpendTab({ id }: { id: string }) {
                         </Pill>
                       </td>
                       <td className="px-3 py-1.5 num text-right text-xs">
-                        {money(doc.amount, doc.currency || cur)}
+                        <DocAmount doc={doc} base={cur} />
                       </td>
                     </tr>
                   );
@@ -852,15 +925,15 @@ export function CostEvolutionTab({ id }: { id: string }) {
 
   return (
     <div className="space-y-4">
-      <Callout tone="info" title="Rates are superseded, never edited">
-        Amending a rate expires the open row the day before the new one opens,
-        so the history stays continuous and a back-dated document still resolves
-        the rate that was really in force. This is the same discipline tax codes
-        use.
-      </Callout>
-
       <div className="flex flex-wrap items-center gap-3">
-        <span className="text-sm text-muted-foreground">Overall movement</span>
+        <span className="text-sm text-muted-foreground">
+          {tr("Overall Movement")}
+        </span>
+        <InfoHint label={tr("About rate history")}>
+          {tr(
+            "Rates are superseded, never edited. Amending a rate expires the open row the day before the new one opens, so the history stays continuous and a back-dated document still resolves the rate that was really in force.",
+          )}
+        </InfoHint>
         <TrendPill trend={d.trend} currency={d.item.currency} />
         <span className="micro">
           {d.trend.points} rate version{d.trend.points === 1 ? "" : "s"} across{" "}

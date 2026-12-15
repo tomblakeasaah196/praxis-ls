@@ -279,8 +279,11 @@ async function replaceTiers(c, id, tiers) {
 }
 
 /* ── list with the new facets ──────────────────────────────────────────────── */
+/** The whole list, as GET /financial-dictionary promises when no `limit` is
+ *  sent. It used to stop at page()'s 50, so a caller reading "every line" got
+ *  the Asset and Liability lines and none of the Expense or Revenue ones. */
 async function listItems(c, q = {}) {
-  return (await listItemsPaged(c, q)).rows;
+  return (await listItemsPaged(c, q, { whole: true })).rows;
 }
 
 /**
@@ -289,9 +292,10 @@ async function listItems(c, q = {}) {
  * more, and a new company starts with 215: every Expense and Revenue line could
  * be reached only by typing. `total` is what lets a rail page.
  */
-async function listItemsPaged(c, q = {}) {
+async function listItemsPaged(c, q = {}, { whole = false } = {}) {
   const { limit, offset } = page(q);
-  const params = [limit, offset];
+  // LIMIT NULL is no limit in Postgres: one query shape for both.
+  const params = whole ? [null, 0] : [limit, offset];
   const wh = [];
   if (q.include_inactive === "true" || q.include_inactive === true) { /* all */ } else { wh.push("di.is_active = true"); }
   if (q.category) { params.push(q.category); wh.push("di.category = $" + params.length); }

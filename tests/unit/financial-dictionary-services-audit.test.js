@@ -310,9 +310,14 @@ describe("GET /financial-dictionary pages when the rail sends limit (X-01)", () 
   });
 
   test("without limit, the bare list a picker reads, with no total header", async () => {
-    const res = await list({}, listClient());
+    const client = listClient();
+    const res = await list({}, client);
     expect(res.headers["x-total-count"]).toBeUndefined();
     expect(Array.isArray(res.body.data)).toBe(true);
+    // The WHOLE list: it used to stop at page()'s 50 of 215, so payroll's and
+    // any picker's "every line" had none of the Expense or Revenue lines.
+    const q = client.seen.find((s) => /FROM dictionary_item di/.test(s.sql));
+    expect(q.params.slice(0, 2)).toEqual([null, 0]);
   });
 });
 

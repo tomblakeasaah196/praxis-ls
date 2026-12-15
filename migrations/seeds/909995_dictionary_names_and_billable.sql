@@ -179,6 +179,18 @@ UPDATE dictionary_item di
    AND NOT EXISTS (SELECT 1 FROM posting_rule pr
                     WHERE pr.dictionary_item_id = di.dictionary_item_id AND pr.applies_context = 'sale');
 
+-- #A002 is a refundable deposit lodged with a carrier or port: an asset that
+-- comes back, never a charge re-billed to a client. Seeded billable with only
+-- a Purchase rule, so the same refusal waited for any invoice carrying it.
+UPDATE dictionary_item di
+   SET is_billable = false
+ WHERE di.code::text = '#A002'
+   AND di.direction = 'ASSET'
+   AND di.is_billable = true
+   AND di.label_en IN ('Permanent Deposit Fees (PDF) — Deposit', 'Permanent Deposit Fees (PDF) (Deposit)')
+   AND NOT EXISTS (SELECT 1 FROM posting_rule pr
+                    WHERE pr.dictionary_item_id = di.dictionary_item_id AND pr.applies_context = 'sale');
+
 -- ── 5. Pairing reads the new form too ─────────────────────────────────────
 -- dictionary_sibling_pair() (14342) pairs a NEW line with the service it
 -- belongs to by its name's suffix. After step 1 the seeded lines read
@@ -281,5 +293,7 @@ $fn$;
 --   -- UPDATE dictionary_item SET is_billable = true
 --   --  WHERE code::text IN ('#E002', ... the 22 codes of step 4) AND direction = 'EXPENSE'
 --   --    AND is_billable = false;
+--   -- UPDATE dictionary_item SET is_billable = true
+--   --  WHERE code::text = '#A002' AND direction = 'ASSET' AND is_billable = false;
 --   -- Re-run 14342's CREATE OR REPLACE FUNCTION dictionary_sibling_pair() for the old `sfx`.
 -- ============================================================================

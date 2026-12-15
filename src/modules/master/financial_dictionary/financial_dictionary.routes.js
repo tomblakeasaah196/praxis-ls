@@ -72,7 +72,9 @@ router.post("/:id/rates/apply-all", requirePermission(RATES_MODULE, "edit"), val
 // Withdraw a rate that has not started (services audit D1): the rate it closed
 // opens again. Refused for a rate already in force.
 router.delete("/:id/rates/:rateId", requirePermission(RATES_MODULE, "edit"), validateRate.rateWithdraw, c.withdrawRate);
-router.get("/:id", requirePermission(MODULE, "view"), c.get);
+// Expense Rates opens a line by id too (its ?focus off the rail's page), so a
+// role that keeps the rates without reading the dictionary still reaches it.
+router.get("/:id", requireAnyPermission([[MODULE, "view"], [RATES_MODULE, "view"]]), c.get);
 router.post("/", requirePermission(MODULE, "create"), v.create, c.create);
 router.patch("/:id", requirePermission(MODULE, "edit"), v.update, c.update);
 router.post("/:id/siblings", requirePermission(MODULE, "edit"), v.siblingLink, c.linkSibling);

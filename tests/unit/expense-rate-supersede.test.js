@@ -295,6 +295,8 @@ describe("ER-09 and D1: the rate routes", () => {
       };
       expect(gate("get", "/:id/rate-history")).toEqual([["MOD-05", "view"], ["MOD-10", "view"]]);
       expect(gate("delete", "/:id/rates/:rateId")).toEqual([["MOD-10", "edit"]]);
+      // The line itself, which Expense Rates fetches for a ?focus off the page.
+      expect(gate("get", "/:id")).toEqual([["MOD-05", "view"], ["MOD-10", "view"]]);
     });
   });
 });

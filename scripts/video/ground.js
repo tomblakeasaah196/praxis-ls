@@ -1861,4 +1861,58 @@ async function praxisAnswers(title, { body, status } = {}) {
   return ticket.ticket_id;
 }
 
-module.exports = { SLUG, ORIGIN, PASSWORD, guard, tenantClient, applyBranding, switchOnAssistant, ensureEntity, ensureCast, ensureSandboxData, ensureMasterDataParties, resetMasterDataTakes, MASTER_DATA_TAKE_CLIENTS, newCompanyGrantStatement, ensureWorkspaceData, ensureCommsData, resetCommsTakes, steady, ensureSupportData, praxisAnswers, SUPPORT_TICKETS, ensureMyHrData, ensureMyPapers, resetMyHrTakes, forgetLeaveRequests, MY_HR_LEAVE_REASONS, lateDay, spokenDay, WORKSPACE_DAY, shiftDay, byDay, monthBefore, invite, ready, resetSecurity, setQuickPin, enableAuthenticator, codeFor, freshCode };
+
+/**
+ * Master Data group 3, Your Services, Costs and Rates (doc/manual/master-data-services.md; services audit
+ * G-01). The sandbox seed leaves three Ocean Freight rates, all starting the day it ran, so the rate grid
+ * had no history to open, nothing scheduled and only one line priced. This adds, in TEST:
+ *
+ *   - Ocean Freight (#D081), CMA CGM, 20-foot: a rate from two months ago, superseded on the first of this
+ *     month, so Rate History shows a closed rate and the one in force.
+ *   - Ocean Freight, Maersk, 20-foot: a rate from the first of next month, so the grid shows "From …".
+ *   - Terminal Handling Charges (#D114): Maersk 20 and 40-foot and CMA CGM 20-foot, a second line priced.
+ *
+ * Through the service's own path (expense_rate.service.create), so each rate is written and audited as the
+ * grid writes it. Idempotent: a rate already there for a carrier, a container type and a start day is left.
+ */
+async function ensureMasterDataServices(log = console.warn) {
+  const c = await tenantClient(SLUG, "sandbox");
+  const rates = require("../../src/modules/master/expense_rate/expense_rate.service");
+  const first = (n) => `${monthBefore(new Date().toISOString().slice(0, 10), n)}-01`;
+  const plan = [
+    ["#D081", "CMA_CGM", "FT20", 1480000, first(2)],
+    ["#D081", "CMA_CGM", "FT20", 1560000, first(0)],
+    ["#D081", "MAERSK", "FT20", 1720000, first(-1)],
+    ["#D114", "MAERSK", "FT20", 145000, first(2)],
+    ["#D114", "MAERSK", "FT40", 230000, first(2)],
+    ["#D114", "CMA_CGM", "FT20", 150000, first(2)],
+  ];
+  try {
+    let added = 0;
+    for (const [code, carrier, container, rate, from] of plan) {
+      const ids = (await c.query(
+        `SELECT di.dictionary_item_id, rp.rate_provider_id, ct.ref_id
+           FROM dictionary_item di, rate_provider rp, dictionary_ref ct
+          WHERE di.code::text = $1 AND rp.code = $2 AND ct.kind = 'CONTAINER_TYPE' AND ct.code = $3`,
+        [code, carrier, container],
+      )).rows[0];
+      if (!ids) { log(`services: ${code} ${carrier} ${container} is not on this copy, skipped`); continue; }
+      const had = await c.query(
+        `SELECT 1 FROM expense_rate WHERE dictionary_item_id = $1 AND rate_provider_id = $2
+            AND container_type_ref_id = $3 AND effective_from = $4`,
+        [ids.dictionary_item_id, ids.rate_provider_id, ids.ref_id, from],
+      );
+      if (had.rows[0]) continue;
+      await rates.create(c, {
+        dictionaryItemId: ids.dictionary_item_id, rateProviderId: ids.rate_provider_id, containerTypeRefId: ids.ref_id,
+        rate, currency: "XAF", effectiveFrom: from, actor: {},
+      });
+      added += 1;
+    }
+    if (added) log(`services: ${added} expense rates, one superseded and one scheduled`);
+  } finally {
+    await c.end();
+  }
+}
+
+module.exports = { SLUG, ORIGIN, PASSWORD, guard, tenantClient, applyBranding, switchOnAssistant, ensureEntity, ensureCast, ensureSandboxData, ensureMasterDataParties, resetMasterDataTakes, MASTER_DATA_TAKE_CLIENTS, newCompanyGrantStatement, ensureWorkspaceData, ensureCommsData, resetCommsTakes, steady, ensureSupportData, praxisAnswers, SUPPORT_TICKETS, ensureMyHrData, ensureMyPapers, resetMyHrTakes, forgetLeaveRequests, MY_HR_LEAVE_REASONS, lateDay, spokenDay, WORKSPACE_DAY, shiftDay, byDay, monthBefore, invite, ready, resetSecurity, setQuickPin, enableAuthenticator, codeFor, freshCode, ensureMasterDataServices };
