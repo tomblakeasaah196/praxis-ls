@@ -186,3 +186,18 @@ describe("U-04: Resend Invitation when mail cannot go", () => {
     expect(mockRepo.invalidateUserResets).toHaveBeenCalledWith(client, "u-marie", { exceptResetId: "reset-new" });
   });
 });
+
+/**
+ * Control chapter (15/12/2026): what the Users screen says when it refuses is
+ * read by an administrator, so it carries no em dash (rule six of CLAUDE.md).
+ */
+describe("the account messages read without a dash", () => {
+  it("no refusal in app_user.service.js carries an em dash", () => {
+    const fs = require("fs");
+    const path = require("path");
+    const src = fs.readFileSync(path.join(__dirname, "../../src/modules/security/app_user/app_user.service.js"), "utf8");
+    const messages = [...src.matchAll(/new AppError\(\s*"[A-Z_]+",\s*("(?:[^"\\]|\\.)*"|`[^`]*`)/g)].map((m) => m[1]);
+    expect(messages.length).toBeGreaterThan(20);
+    expect(messages.filter((m) => m.includes("—"))).toEqual([]);
+  });
+});

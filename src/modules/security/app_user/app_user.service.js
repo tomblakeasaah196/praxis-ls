@@ -1060,7 +1060,7 @@ async function issueInvite(client, { userId, origin, actor = {} }) {
   if (!user) throw new AppError("NOT_FOUND", "User not found", 404);
   if (actor && actor.user_id) await assertMayTouchCeo(client, { id: userId, actor, what: "send an invitation to" });
   if (user.status !== "ACTIVE") {
-    throw new AppError("USER_NOT_ACTIVE", "This account is suspended or locked — reactivate it before sending an invitation", 422);
+    throw new AppError("USER_NOT_ACTIVE", "This account is suspended or locked. Make it Active before sending an invitation.", 422);
   }
   const token = crypto.randomBytes(32).toString("hex");
   const expiresAt = new Date(Date.now() + INVITE_TTL_MIN * 60 * 1000);
@@ -1379,7 +1379,7 @@ async function createUser(client, { data, actor = {}, tenantId = null, origin = 
   if (data.employee_id && !(await repo.employeeExists(client, data.employee_id))) {
     throw new AppError(
       "EMPLOYEE_NOT_FOUND",
-      "That employee record isn't in your live staff list — logins are always live, so a sandbox (Test mode) employee can't be linked to one. Switch to Live and try again, or create the login without a linked employee.",
+      "That employee record isn't in your LIVE staff list. Logins are always LIVE, so an employee from TEST can't be linked to one. Switch to LIVE and try again, or create the login without a linked employee.",
       422,
     );
   }
@@ -1606,7 +1606,7 @@ async function updateUser(client, { id, patch = {}, actor = {} }) {
     // validate the target exists and return a clear message instead of a 23503.
     if (patch.employee_id !== undefined && (patch.employee_id || null) !== (before.employee_id || null)) {
       if (patch.employee_id && !(await repo.employeeExists(client, patch.employee_id))) {
-        throw new AppError("EMPLOYEE_NOT_FOUND", "That employee record no longer exists — pick another or clear the link.", 422);
+        throw new AppError("EMPLOYEE_NOT_FOUND", "That employee record no longer exists. Pick another or clear the link.", 422);
       }
       fields.employee_id = patch.employee_id || null;
     }
