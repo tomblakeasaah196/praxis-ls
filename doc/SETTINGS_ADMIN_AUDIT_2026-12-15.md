@@ -193,7 +193,7 @@ Owner: **THIS CHAT** (fixed here before the chapter), **PRAXIS** (the platform c
 | # | Sev | Finding | Where | Fix | Evidence | Decision | Owner | Status |
 |---|---|---|---|---|---|---|---|---|
 | G-01 | MED | The website package is off on a fresh filming copy, so Website Pages cannot be pictured. | `platform plan features` | ensureSettingsData switches it on, as the tenant has it. | Seen |  | THIS CHAT | DONE |
-| G-02 | HIGH | On a phone, one run was signed out after four pages (refresh answered 401) and a second run was not; not reproduced. | `auth refresh` | None. | Seen |  | NONE | DONE |
+| G-02 | HIGH | Pictures and audit runs were signed out after one page (refresh answered 401, "Refresh token reuse detected"). Cause: the filming browser's clock filter re-fetched GET /attendance/me through Playwright, which ignores the browser's host mapping, so the request went to the DEPLOYED smartls.praxisls.com with the cast's token. The deployed site answered 401, the app refreshed twice at once, and the second refresh revoked the session. | `scripts/video/quiet-reminder.js dropClockReminder` | Fetch the read from this machine's API with the tenant's Host header. | Seen + code |  | THIS CHAT | DONE |
 
 ### Website Pages: content
 
