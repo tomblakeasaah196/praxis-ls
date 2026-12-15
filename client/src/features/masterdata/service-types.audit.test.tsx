@@ -439,6 +439,15 @@ describe("ST-23 · a dictionary line opens on the Financial Dictionary", () => {
   });
 });
 
+describe("ST-26 · a line's State says whether it is in use", () => {
+  it("reads Active or Inactive, never the category", async () => {
+    mountDossier(READER, "Dictionary");
+    const row = (await screen.findAllByText("THC"))[0].closest("tr")!;
+    const cells = row.querySelectorAll("td");
+    expect(cells[cells.length - 1].textContent).toMatch(/^(Active|Inactive)$/);
+  });
+});
+
 describe("ST-09 · the Automation tab", () => {
   it("names no AI tool, says nothing about operations files managing service types, and prints no dash", async () => {
     mountDossier(READER, "Automation");

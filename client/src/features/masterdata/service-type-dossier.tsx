@@ -916,13 +916,13 @@ function DictionaryTab({
     );
   };
 
+  // State is whether the line is in use (ST-26). It printed "Disbursement"
+  // for a débours, which is the Category column's word, and "On" otherwise.
   const statePill = (d: api.ServiceTypeDictionaryItem) =>
     d.is_active === false ? (
-      <Pill tone="mute">{tr("Off")}</Pill>
-    ) : d.is_disbursement ? (
-      <Pill tone="blue">{tr("Disbursement")}</Pill>
+      <Pill tone="mute">{tr("Inactive")}</Pill>
     ) : (
-      <Pill tone="ok">{tr("On")}</Pill>
+      <Pill tone="ok">{tr("Active")}</Pill>
     );
   const removeButton = (d: api.ServiceTypeDictionaryItem) =>
     mayEdit && (

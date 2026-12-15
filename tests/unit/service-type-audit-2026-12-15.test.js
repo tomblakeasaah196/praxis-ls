@@ -328,3 +328,17 @@ describe("X-06 · Commercial tiles read the company's base currency", () => {
     }
   });
 });
+
+// ST-27: the chain's refusals reach the person as written, so they are sentences.
+describe("ST-27 · a milestone chain refuses in sentences", () => {
+  test("every chain refusal starts with a capital and ends with a full stop", () => {
+    const src = require("fs").readFileSync(
+      require("path").join(__dirname, "../../src/modules/operations/milestone/milestone.service.js"),
+      "utf8",
+    );
+    const msgs = [...src.matchAll(/AppError\("(?:TOO_FEW_STAGES|TOO_MANY_STAGES)",\s*`([^`]*)`/g)].map((m) => m[1]);
+    msgs.push(/AppError\("VALIDATION_ERROR",\s*"([^"]*French[^"]*)"/.exec(src)[1]);
+    expect(msgs.length).toBe(4);
+    for (const m of msgs) expect(m).toMatch(/^[A-Z].*\.$/);
+  });
+});
