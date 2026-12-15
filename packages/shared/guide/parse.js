@@ -19,11 +19,20 @@
  *
  * Any para, note, bullet, step, row or picture may begin with `{needs="…"}`,
  * which narrows it to a grant (§4.4); `need` is the parsed form.
+ *
+ * A chapter's FRENCH file (`<chapter>.fr.md`, doc/HELP_CENTER.md §5.4) is read
+ * with `{ translation: true }`: its front matter is only a title and a summary,
+ * it specifies no picture (its pictures are the English chapter's), and it
+ * gives their captions in French in ```legend <id>``` blocks instead, one
+ * `n: caption` per mark (`chapter.legends`). translate.js joins it to its
+ * English chapter and checks the two are in step.
  */
 const { parseInline, SLUG_RE } = require("./inline");
 const { parseNeeds } = require("./needs");
 
 const FRONT_KEYS = new Set(["title", "area", "summary", "covers", "order"]);
+/** A French file's front matter: the rest is its English chapter's. */
+const TRANSLATION_FRONT_KEYS = new Set(["title", "summary"]);
 const SECTION_ATTRS = new Set(["screen", "needs"]);
 const TASK_ATTRS = new Set(["needs"]);
 const NOTE_LABELS = new Set(["Tip", "Important", "Note"]);
@@ -283,7 +292,23 @@ function parseBlocks(lines, ctx) {
       while (j < lines.length && !/^\s*```\s*$/.test(lines[j].text)) body.push(lines[j++]);
       if (j >= lines.length) ctx.problem("a fenced block is never closed", l.n);
       const shot = info.match(/^shot\s+(\S+)$/);
-      if (shot) {
+      const legend = info.match(/^legend\s+(\S+)$/);
+      if (legend) {
+        if (!ctx.legends) ctx.problem("a ```legend block belongs in a chapter's French file: an English chapter's captions are its ```shot marks", l.n);
+        else if (ctx.legends[legend[1]]) ctx.problem(`legend ${legend[1]} is given twice`, l.n);
+        else {
+          const marks = [];
+          for (const b of body) {
+            if (!b.text.trim()) continue;
+            const m = b.text.trim().match(/^(\d+):\s*(.+)$/);
+            if (!m) ctx.problem(`legend ${legend[1]}: "${b.text.trim()}" is not "n: caption"`, b.n);
+            else marks.push({ n: Number(m[1]), legend: m[2].trim(), line: b.n });
+          }
+          ctx.legends[legend[1]] = { id: legend[1], line: l.n, marks };
+        }
+      } else if (shot && ctx.legends) {
+        ctx.problem(`a French file specifies no picture: shot ${shot[1]} is the English chapter's. Give its captions in \`\`\`legend ${shot[1]}`, l.n);
+      } else if (shot) {
         if (!SLUG_RE.test(shot[1])) ctx.problem(`shot id "${shot[1]}" is lowercase letters, digits and dashes`, l.n);
         if (ctx.shots[shot[1]]) ctx.problem(`shot ${shot[1]} is specified twice`, l.n);
         ctx.shots[shot[1]] = parseShot(shot[1], body, l.n, ctx.problem);
@@ -430,7 +455,8 @@ function heading(text, allowed, ctx, line) {
 
 /**
  * @param {string} source  the chapter's Markdown
- * @param {{slug?: string}} [opts]  the file's name without `.md`
+ * @param {{slug?: string, translation?: boolean}} [opts]  the file's name without
+ *        `.md`; `translation` for a chapter's French file (see the top of this file)
  * @returns {{chapter: object, problems: {line: number, msg: string}[]}}
  */
 function parseChapter(source, opts = {}) {
@@ -449,7 +475,9 @@ function parseChapter(source, opts = {}) {
         if (!l.text.trim()) continue;
         const m = l.text.match(/^([a-z_]+):\s*(.*)$/);
         if (!m) { problem(`"${l.text}" is not "key: value"`, l.n); continue; }
-        if (!FRONT_KEYS.has(m[1])) problem(`unknown front matter key "${m[1]}"`, l.n);
+        if (opts.translation && FRONT_KEYS.has(m[1]) && !TRANSLATION_FRONT_KEYS.has(m[1])) {
+          problem(`a French file's front matter is its title and summary: ${m[1]} is the English chapter's`, l.n);
+        } else if (!FRONT_KEYS.has(m[1])) problem(`unknown front matter key "${m[1]}"`, l.n);
         front[m[1]] = m[2].trim();
       }
       body = all.slice(end + 1);
@@ -459,10 +487,10 @@ function parseChapter(source, opts = {}) {
   }
   if (!front.title) problem("front matter: title is required", 1);
   if (!front.summary) problem("front matter: summary is required", 1);
-  if (!front.area && front.order === undefined) problem("front matter: an area (an areas.ts key), or order for a chapter with none", 1);
+  if (!opts.translation && !front.area && front.order === undefined) problem("front matter: an area (an areas.ts key), or order for a chapter with none", 1);
   if (front.order !== undefined && !/^\d+$/.test(front.order)) problem("front matter: order is a whole number", 1);
 
-  const ctx = { problem, shots: {} };
+  const ctx = { problem, shots: {}, legends: opts.translation ? {} : null };
   const chapter = {
     slug: opts.slug || null,
     title: front.title || "",
@@ -474,6 +502,7 @@ function parseChapter(source, opts = {}) {
     sections: [],
     shots: ctx.shots,
   };
+  if (opts.translation) chapter.legends = ctx.legends;
 
   // Cut at ## and ### outside fences.
   const parts = [];

@@ -1,0 +1,587 @@
+---
+title: Smart Comms
+summary: Discutez et appelez vos collègues, lisez vos e-mails professionnels et répondez-y, répondez à vos clients, et configurez votre boîte mail et votre signature.
+---
+
+Smart Comms est l'endroit où votre entreprise communique : entre collègues dans **Chat** (« Discussions ») et
+**Calls** (« Appels »), avec l'extérieur dans **Mail** (« Messagerie »), et avec vos clients dans le **Client
+Inbox** (« Boîte de réception clients »). **Email Setup** (« Configuration e-mail ») connecte votre boîte mail
+et compose votre signature e-mail. Chacun voit les onglets que son rôle autorise : vous n'avez donc peut-être
+pas les cinq.
+
+Chat, Calls et Mail sont toujours vos vraies conversations, que le sélecteur en haut indique **LIVE** ou
+**TEST** : un collègue est le même collègue dans les deux. Le Client Inbox et Email Setup suivent le
+sélecteur : dans **TEST**, ils montrent les clients d'exemple et les paramètres de test.
+
+## Chat {#sc-chat screen=/comms}
+
+Chat est la messagerie interne de votre entreprise : une conversation directe avec un collègue, ou un groupe
+avec plusieurs. Vous pouvez envoyer du texte, des fichiers, des fiches de Praxis et des messages vocaux, et
+appeler un collègue depuis votre conversation directe avec lui.
+
+![Chat, avec vos conversations à gauche](shot:sc-chat)
+
+| Élément | Ce qu'il montre |
+|---|---|
+| Les onglets | **Chat** (« Discussions »), **Mail** (« Messagerie »), **Client Inbox** (« Boîte de réception clients »), **Calls** (« Appels ») et **Email Setup** (« Configuration e-mail ») : ceux que votre rôle peut ouvrir |
+| **Chats** (« Discussions ») | Vos conversations, les plus récentes d'abord. Le nombre à côté du titre compte celles qui ont des messages que vous n'avez pas lus |
+| **New** (« Nouveau ») | Démarre une conversation directe ou un groupe ([Démarrer une conversation](#sc-chat-new)) |
+| **Search conversations** (« Rechercher des conversations ») | Trouve une conversation par le nom d'une personne, le nom du groupe ou un mot de ses messages |
+| Une conversation | La personne ou le groupe, l'heure du dernier message, ses premiers mots, et le nombre de messages que vous n'avez pas lus. Une épingle marque une conversation que vous avez épinglée ; **Muted** (« En sourdine ») marque une conversation mise en sourdine. Un point devant le nom d'un collègue signifie qu'il est en ligne en ce moment |
+| **Missed voice call** (« Appel vocal manqué ») | Le dernier élément de cette conversation est un appel resté sans réponse. Un appel que vous avez passé affiche **Outgoing voice call** (« Appel vocal sortant ») avec sa durée, par exemple 4 min |
+
+Sur un téléphone, la liste occupe tout l'écran ; appuyer sur une conversation l'ouvre, et **Back to chats**
+(« Retour aux discussions ») ramène à la liste.
+
+[Vidéo : un tour de Chat](video:sc1-chat-and-calls@00:29)
+
+### Lire une conversation et y répondre {#sc-chat-read}
+
+1. Ouvrez [Smart Comms · Chat](/comms) et appuyez sur une conversation. Ses messages s'ouvrent à côté de la
+   liste, et ils sont marqués comme lus pour vous. ![Une conversation de groupe](shot:sc-chat-thread)
+2. Saisissez votre message dans **Write a message** et envoyez-le.
+3. Pour répondre à un message précis, pointez-le et appuyez sur **Reply to this message** (« Répondre à ce
+   message »). Votre réponse affiche au-dessus d'elle le message auquel elle répond, comme sur l'image.
+4. Pour réagir, pointez un message et appuyez sur l'un des six visages. Appuyez à nouveau dessus pour retirer
+   votre réaction.
+
+| Dans un message | Ce que cela signifie |
+|---|---|
+| L'heure, par exemple `09:41` | Le moment de l'envoi. Les jours sont séparés par **Today** (« Aujourd'hui »), **Yesterday** (« Hier ») ou la date, par exemple `29 Nov 2026` |
+| Une coche | Envoyé |
+| Deux coches | Distribué à tous les participants de la conversation |
+| Deux coches colorées, **Read** | Tout le monde l'a lu |
+| **(edited)** (« (modifié) ») | Il a été modifié après l'envoi |
+| **This message was deleted** (« Ce message a été supprimé ») | Son auteur l'a supprimé pour tout le monde |
+| **Not sent** (« Non envoyé ») avec **Retry** (« Réessayer ») | Il n'a pas quitté votre appareil. Appuyez sur **Retry** |
+
+Quand de nouveaux messages arrivent pendant que vous lisez des messages plus anciens, un bouton affiche
+**1 new message, jump to the latest** (« 1 nouveau message, aller au dernier ») ; appuyez dessus pour
+descendre en bas de la conversation.
+
+[Vidéo : répondre dans une conversation](video:sc1-chat-and-calls@01:04)
+
+### Envoyer un fichier, une fiche ou un message vocal {#sc-chat-attach needs="MOD-64T create"}
+
+1. Dans une conversation, appuyez sur **Add to Message** (« Ajouter au message »).
+2. Choisissez ce que vous ajoutez :
+
+   | Choix | Ce qu'il fait |
+   |---|---|
+   | **Attach File** (« Joindre un fichier ») | Un document ou une image de votre appareil. Une image affiche un aperçu avant l'envoi |
+   | **Attach Record** (« Joindre une fiche ») | Une carte pour une fiche de Praxis, par exemple une facture ou un dossier d'opérations. Tapez au moins deux caractères de son numéro, de sa référence ou de son client pour la chercher, puis appuyez dessus. La carte ouvre la fiche pour toute personne autorisée à la voir |
+   | **Insert Emoji** (« Insérer un émoji ») | Un émoji dans votre texte |
+
+3. Ajoutez du texte si vous le souhaitez, et envoyez.
+4. Pour un message vocal, appuyez sur **Record a voice note** (« Enregistrer un message vocal »), parlez, puis
+   envoyez-le. Un message vocal peut être transcrit pour pouvoir être lu.
+
+Tous les participants de la conversation peuvent ouvrir et télécharger ses fichiers. Une personne qui quitte
+la conversation ne peut plus les ouvrir.
+
+[Vidéo : un fichier, une fiche ou un message vocal](video:sc1-chat-and-calls@01:59)
+
+### Agir sur un message {#sc-chat-message}
+
+Pointez un message et appuyez sur **Message actions** (« Actions sur le message ») ; sur un téléphone,
+appuyez longuement sur le message :
+
+| Action | Ce qu'elle fait |
+|---|---|
+| **Reply** (« Répondre ») | Répond à ce message ([Lire une conversation et y répondre](#sc-chat-read)) |
+| **Forward** (« Transférer ») | L'envoie dans une autre conversation. Choisissez la conversation et appuyez sur **Forward** |
+| **Star** (« Marquer d'une étoile ») / **Remove Star** (« Retirer l'étoile ») | Le garde dans vos messages favoris, pour vous seul |
+| **Message Info** (« Infos du message ») | À qui il a été distribué, **Delivered To** (« Distribué à »), qui l'a lu, **Read By** (« Lu par »), et qui est encore **Waiting** (« En attente ») |
+| {needs="MOD-64T edit"} **Edit** (« Modifier ») | Modifie votre propre message. Il affiche alors **(edited)** (« (modifié) ») |
+| {needs="MOD-64T edit"} **Delete** (« Supprimer ») | Supprime votre propre message pour tout le monde, après confirmation avec **Delete Message** (« Supprimer le message ») |
+
+Un fichier joint à un message peut aussi être enregistré dans le Vault depuis son propre menu.
+
+[Vidéo : répondre à un message précis et réagir](video:sc1-chat-and-calls@01:32)
+
+### Démarrer une conversation {#sc-chat-new needs="MOD-64T create"}
+
+1. Ouvrez [Smart Comms · Chat](/comms) et appuyez sur **New** (« Nouveau »).
+2. Cherchez un collègue par son nom ou son poste, et appuyez sur son nom.
+3. Pour une conversation directe, appuyez sur **Start Chat** (« Démarrer la discussion »). Si vous en avez
+   déjà une avec cette personne, elle s'ouvre.
+4. Pour un groupe, ajoutez d'autres personnes, saisissez un **Group Name** (« Nom du groupe »), par exemple
+   Ops: Douala corridor, et appuyez sur **Start Group** (« Créer le groupe »). Vous en êtes le créateur.
+
+[Vidéo : démarrer une conversation](video:sc1-chat-and-calls@02:28)
+
+### Découvrir un collègue {#sc-chat-person}
+
+1. Appuyez sur la photo d'un collègue : à côté de sa conversation dans **Chats** (« Discussions »), en haut de
+   votre conversation avec lui, ou dans la liste des participants d'un groupe. Dans un groupe, vous pouvez
+   aussi appuyer sur le nom au-dessus de son message.
+2. Sa carte s'ouvre avec sa photo en grand, son poste, et l'indication qu'il est en ligne ou non.
+   ![La carte d'un collègue](shot:sc-chat-person)
+3. Pour lui écrire, appuyez sur **Message**. Votre conversation avec lui s'ouvre.
+
+| Sur la carte | Ce qu'elle montre |
+|---|---|
+| On leave until 20/12/2026 | Il est absent, en congé approuvé ou en mission, et la date de son retour. Le type de congé n'est jamais affiché |
+| **Work** (« Travail ») | Son service, son site, son **Manager**, son lieu de travail, **Local Time** (« Heure locale »), **Working Hours** (« Heures ouvrées ») et sa date d'arrivée, **Joined** (« Entrées ») |
+| **Contact** | Son e-mail professionnel et ses téléphones. Appuyez sur l'un d'eux pour écrire ou appeler |
+| **Shared With You** (« Partagé avec vous ») | Les groupes dont vous faites tous deux partie, et les photos et fichiers que vous vous êtes envoyés. Appuyez sur l'un d'eux pour l'ouvrir |
+
+Appuyez sur le nom du responsable pour voir sa carte ; **Back** (« Retour ») ramène à la première. Tout le
+monde voit la même carte : seules des informations professionnelles y figurent.
+
+### Gérer un groupe {#sc-chat-group}
+
+Appuyez sur **Conversation Options** (« Options de la conversation ») en haut à droite d'une conversation.
+![Le menu d'un groupe](shot:sc-chat-menu)
+
+| Choix | Qui l'a | Ce qu'il fait |
+|---|---|---|
+| **Pin** (« Épingle ») / **Unpin** (« Désépingler ») | Tout le monde | Garde la conversation en haut de votre liste, pour vous seul |
+| **Mute** (« Muet ») / **Unmute** (« Réactiver le son ») | Tout le monde | Coupe ou rétablit ses notifications, pour vous seul. Les messages arrivent toujours |
+| **Rename Group** (« Renommer le groupe ») | Le créateur du groupe | Donne au groupe un nouveau **Group Name** (« Nom du groupe ») |
+| **Add People** (« Ajouter des personnes ») | Le créateur du groupe | Ajoute des collègues. Ils voient la conversation et ses messages précédents |
+| **Remove People** (« Retirer des personnes ») | Le créateur du groupe | Retire quelqu'un. Il ne voit plus la conversation ni ses fichiers |
+| **Leave Group** (« Quitter le groupe ») | Tous les membres d'un groupe | Vous retire du groupe, après confirmation. Le groupe n'apparaît plus dans vos discussions |
+
+Une conversation directe n'a que **Pin** et **Mute** : elle n'a pas de nom et on ne peut pas la quitter.
+
+#### Une question d'un auditeur
+
+Un auditeur invité par votre entreprise peut vous poser une question en vous désignant par votre nom. Elle
+arrive sous la forme d'une conversation appelée (Auditor) suivie de son nom, et vous seul la voyez.
+Répondez-y comme à toute conversation : vous pouvez écrire, envoyer un fichier et enregistrer un message
+vocal. Les fiches, les appels et les positions ne peuvent pas être envoyés à un auditeur, et la
+conversation ne peut pas être quittée. Votre CEO et les personnes qui gèrent **Portal Access**
+(« Accès portail ») peuvent lire toutes les conversations d'un auditeur depuis la ligne de cet auditeur,
+avec **Read Conversations** (« Lire les conversations »). Quand l'accès de l'auditeur prend fin, la
+conversation reste dans votre liste, en lecture seule.
+
+#### Messages que vous pouvez voir
+
+| Message | Ce qu'il signifie | Que faire |
+|---|---|---|
+| No conversations yet | Vous n'avez encore discuté avec personne. | Appuyez sur **New** (« Nouveau »). |
+| No conversations match. | Rien ne correspond à votre recherche. | Modifiez ou effacez la recherche. |
+| No messages yet: say hello. | La conversation est nouvelle. | Écrivez le premier message. |
+| You can read this conversation but not write in it. | Votre rôle vous permet de lire Chat, mais pas d'envoyer des messages. | Adressez-vous à votre administrateur si vous devez écrire. |
+| Couldn't send that message. Your draft is still here. | Le message n'est pas parvenu à Praxis. | Vérifiez votre connexion et envoyez-le à nouveau. |
+| Couldn't save your edit. Your words are still here. | Votre modification n'est pas parvenue à Praxis. | Réessayez. |
+| Couldn't delete that message. | La suppression n'a pas abouti. | Réessayez. |
+| That file type isn't accepted here: choose a file instead. | Ce que vous avez collé ou déposé n'est pas un fichier que Chat accepte. | Utilisez **Attach File** (« Joindre un fichier »). |
+| Group renamed. | Le nouveau nom est enregistré. | Rien. |
+| You left the group. | Vous ne faites plus partie du groupe. | Rien. Demandez à son créateur de vous ajouter à nouveau si besoin. |
+| You are not in this conversation. | Vous en avez été retiré, ou vous l'avez quittée. | Demandez au créateur du groupe de vous ajouter. |
+| Muted: you will not be notified. | Les notifications de cette conversation sont coupées. | Appuyez sur **Unmute** pour les rétablir. |
+| This auditor's access has ended. The conversation is kept, read only. | L'auditeur ne peut plus se connecter. | Rien. Ce qui a été dit reste conservé. |
+
+
+[Vidéo : le menu du groupe](video:sc1-chat-and-calls@02:12)
+
+## Appels {#sc-calls screen=/comms/calls}
+
+Vous pouvez appeler un collègue par internet depuis votre conversation directe avec lui. Les appels sont
+enregistrés quand les deux interlocuteurs l'acceptent, pour qu'un résumé puisse être rédigé pour vous.
+**Calls** (« Appels ») liste tous les appels que vous avez passés ou reçus.
+
+### Appeler un collègue {#sc-calls-start needs="MOD-64V create"}
+
+1. Ouvrez votre conversation directe avec lui dans [Smart Comms · Chat](/comms).
+2. Appuyez sur **Start a voice call** (« Démarrer un appel vocal ») en haut. Son appareil sonne ; le vôtre
+   affiche **Calling…** (« Appel en cours… »).
+   ![Une conversation directe avec un appel et son résumé](shot:sc-chat-call)
+3. Pendant l'appel : **Mute** (« Muet ») ou **Unmute** (« Réactiver le son ») pour couper ou rétablir votre
+   micro, **Yard noise filter** (« Filtre de bruit de la cour ») pour atténuer un environnement bruyant,
+   **Minimise Call** (« Réduire l'appel ») pour continuer à utiliser Praxis, et **End Call** (« Terminer
+   l'appel ») pour raccrocher. Un appel se termine de lui-même au bout de 30 minutes ; **1 minute left**
+   (« 1 minute restante ») s'affiche avant.
+4. À la fin, l'appel apparaît dans la conversation, par exemple **Outgoing voice call** (« Appel vocal
+   sortant ») avec sa durée.
+
+Quand quelqu'un vous appelle, l'appel sonne avec **Answer** (« Réponse »), **Answer Without Recording**
+(« Répondre sans enregistrer ») et **Decline** (« Refuser »). Si votre navigateur a bloqué le son, appuyez
+sur **Tap to Enable Ring Sound** (« Touchez pour activer la sonnerie »). **Call Settings** (« Paramètres des
+appels »), sur la page Calls, permet à votre appareil de sonner même quand Praxis n'est pas ouvert à l'écran.
+
+[Vidéo : appeler un collègue](video:sc1-chat-and-calls@02:58)
+
+### Relire et envoyer un résumé d'appel {#sc-calls-summary}
+
+Après un appel enregistré, l'appelant reçoit un résumé à relire : ce qui a été dit, les points clés et les
+actions de suivi. Rien n'arrive dans la conversation tant que l'appelant ne l'a pas envoyé.
+
+1. Dans la conversation, appuyez sur **Review & Send** (« Relire et envoyer ») dans **Call Summary: Review &
+   Send** (« Résumé d'appel: relire et envoyer »). Ou ouvrez l'appel dans
+   [Smart Comms · Calls](/comms/calls). ![La fiche d'un appel, avec son résumé à relire](shot:sc-call-record)
+2. Lisez et corrigez le **Summary** (« Résumé »).
+3. Pour l'avoir dans l'autre langue, appuyez sur **English** (« Anglais ») ou **French** (« Français ») à côté
+   de **Rewrite in:** (« Réécrire en : »). Vos propres modifications sont remplacées, après confirmation avec
+   **Rewrite It** (« Le réécrire »).
+4. Vérifiez les **Key Points** (« Points clés »). Ils sont cités tels qu'ils ont été prononcés et ne sont
+   jamais traduits. Retirez ceux que vous ne voulez pas garder.
+5. Vérifiez les **Follow-Ups** (« Actions de suivi ») : pour chacune, qui s'en charge, **You** (« Vous ») ou
+   **Them** (« Votre interlocuteur »), et une échéance, saisie au format `dd/mm/yyyy`.
+6. Appuyez sur **Send to Conversation** (« Envoyer dans la conversation »). Le résumé est publié dans la
+   conversation, pour vous deux. **Discard** (« Écarter ») l'abandonne à la place, après confirmation avec
+   **Discard Summary** (« Abandonner le résumé »).
+
+**Show Transcript** (« Afficher la transcription ») affiche chaque mot de l'appel, côte à côte. Quand la
+transcription certifiée arrive après l'envoi d'un résumé, **Post Updated Summary** (« Publier le résumé mis à
+jour ») en envoie un nouveau.
+
+[Vidéo : relire et envoyer un résumé d'appel](video:sc1-chat-and-calls@03:13)
+
+### La liste des appels {#sc-calls-list}
+
+![Vos appels](shot:sc-calls)
+
+| Colonne | Ce qu'elle montre |
+|---|---|
+| **With** (« Avec ») | Le collègue. Appuyez sur son nom pour ouvrir la fiche de l'appel |
+| **When** (« Quand ») | Le jour et l'heure, par exemple `01 Dec 2026, 09:12` |
+| **Duration** (« Durée ») | La durée de l'appel, par exemple `4:12`. Vide pour un appel resté sans réponse |
+| **Outcome** (« Issue ») | **Ended** (« Terminé »), **Missed** (« Manqué »), **No answer** (« Personne ne répond »), **Declined** (« Refusé »), **Cancelled** (« Annulé »), **Busy** (« Occupé »), **Connection failed** (« Échec de la connexion ») ou **Ended at the time limit** (« Terminé à la limite de durée ») |
+| **Summary** (« Résumé ») | **Summary to Review** (« Résumé à relire »), à vous de l'envoyer ; **Summary Sent** (« Résumé envoyé »), **Update Available** (« Mise à jour disponible »), **Transcribing…** (« Transcription… »), **Not Recorded** (« Non enregistré ») ou **Transcript Failed** (« Transcription échouée ») |
+
+**Call Settings** (« Paramètres des appels ») ouvre les réglages de sonnerie de cet appareil.
+
+#### Messages que vous pouvez voir
+
+| Message | Ce qu'il signifie | Que faire |
+|---|---|---|
+| No calls yet | Vous n'avez passé ni reçu aucun appel. | Lancez-en un depuis une conversation directe. |
+| No answer | Personne n'a répondu dans la minute. | Réessayez plus tard, ou écrivez-lui. |
+| Call declined | Votre collègue a refusé l'appel. | Écrivez-lui. |
+| That person is already on a call | Sa ligne est occupée. | Réessayez plus tard. |
+| Could not connect the call | L'appel n'a pas pu être établi. | Vérifiez votre connexion et réessayez. |
+| The call was lost: the connection ended | La connexion internet a été coupée. | Rappelez. |
+| Answered on another device | Vous avez répondu sur un autre téléphone ou un autre ordinateur. | Rien. |
+| Their device looks offline: it may not ring until they open the app | Son téléphone ou son ordinateur n'a pas été vu récemment. | Patientez, ou écrivez-lui. |
+| This call was not recorded, so there is no summary. | Quelqu'un a répondu sans enregistrer. | Rien. |
+| The transcript could not be produced, so there is no summary. | L'enregistrement n'a pas pu être transcrit. | Rien : l'appel lui-même figure dans la liste. |
+| Summary sent to the conversation | Votre résumé est publié. | Rien. |
+| Could not send the summary. Try again. | Le résumé n'est pas parvenu à Praxis. | Appuyez à nouveau sur **Send to Conversation** (« Envoyer dans la conversation »). |
+
+
+[Vidéo : la liste des appels et la fiche d'un appel](video:sc1-chat-and-calls@03:56)
+
+## Messagerie {#sc-mail screen=/comms/mail}
+
+Mail est votre messagerie professionnelle dans Praxis : votre propre boîte mail et les boîtes d'équipe qui
+vous ont été confiées, chaque message étant rattaché au client ou au dossier d'opérations qu'il concerne.
+Elle affiche les boîtes mail connectées dans [Email Setup](#sc-setup).
+
+![La messagerie](shot:sc-mail)
+
+| Élément | Ce qu'il fait |
+|---|---|
+| **Compose** (« Rédiger ») | Rédige un nouvel e-mail ([Écrire un e-mail](#sc-mail-compose)) |
+| **Search mail** (« Rechercher dans le courrier ») | Trouve des e-mails par mots, par expéditeur ou par objet, par exemple `from:maersk has:attachment demurrage` |
+| **Mailbox** (« Boîte aux lettres ») | La boîte mail que vous lisez : la vôtre, ou une boîte d'équipe, par exemple operations@ |
+| Les dossiers | **Inbox** (« Boîte de réception »), **Notices** (« Avis »), **Drafts** (« Brouillons »), **Sent** (« Envoyé »), **Archive** (« Archiver »), **Spam** et **Trash** (« Corbeille »), tels que votre serveur de messagerie les a, avec le nombre d'e-mails non lus |
+| **Notices** | Les e-mails automatiques, par exemple les avis d'arrivée et les messages système, tenus à l'écart de votre **Inbox** |
+| **Filter** (« Filtrer ») | Affiche **All Mail** (« Tout le courrier »), ou seulement **Unread** (« Non lu »), **Starred** (« Favori ») ou **With Attachments** |
+| **Select all conversations** (« Tout sélectionner ») | Coche toutes les conversations de la page, pour agir sur elles en une seule fois |
+| Une conversation | Le nom de l'expéditeur, depuis combien de temps, l'objet, ses premiers mots, et une étoile. En gras : non lue |
+
+[Vidéo : choisir une boîte mail et ses dossiers](video:sc2-mail-and-setup@00:27)
+
+### Lire une conversation {#sc-mail-read}
+
+1. Ouvrez [Smart Comms · Mail](/comms/mail) et appuyez sur une conversation. Ses messages s'ouvrent à côté de
+   la liste.
+   ![Une conversation dans Mail](shot:sc-mail-thread)
+2. Une coche dans un bouclier, **Verified Sender** (« Expéditeur vérifié »), signifie que l'adresse de
+   l'expéditeur a été vérifiée. Les images d'un expéditeur non vérifié sont retenues jusqu'à ce que vous
+   appuyiez sur **Show Images** (« Afficher les images »).
+3. Les messages plus anciens d'une longue conversation sont repliés : appuyez sur **Show the earlier
+   messages** (« Afficher les messages précédents »).
+
+| Bouton | Ce qu'il fait |
+|---|---|
+| **Reply** (« Répondre ») | Répond à l'expéditeur. **More reply options** (« Autres options de réponse ») propose **Reply All** (« Répondre à tous ») et **Forward** (« Transférer ») |
+| **Archive** (« Archiver ») | La sort de la boîte **Inbox** (« Boîte de réception ») pour la ranger dans **Archive** |
+| **Mark Unread** (« Marquer comme non lu ») / **Mark Read** (« Marquer comme lu ») | La marque pour vous, sans rien changer pour vos collègues |
+| **Conversation actions** (« Actions sur la conversation ») | **Move to** (« Déplacer vers ») un dossier, **Move to Notices** (« Déplacer vers les avis ») ou **Not a notice: move to Inbox** (« Pas un avis : déplacer vers la boîte de réception »), **Link to a File or Client** (« Lier à un dossier ou à un client »), **Change the Linked Record** (« Changer l'enregistrement lié »), **Turn Into a Record** (« Transformer en enregistrement »), par exemple en tâche, et **Delete for ever** (« Supprimer définitivement ») dans **Trash** (« Corbeille ») |
+| **Message actions** (« Actions sur le message ») | Sur un seul message : **Message Source** (« Source du message ») et **Download Original** (« Télécharger l'original ») |
+
+**Summarise** (« Résumer ») n'apparaît que si votre administrateur a activé l'IA de Mail.
+
+[Vidéo : lire un e-mail et y répondre](video:sc2-mail-and-setup@00:39)
+
+### Écrire un e-mail {#sc-mail-compose needs="MOD-72 create"}
+
+1. Ouvrez [Smart Comms · Mail](/comms/mail) et appuyez sur **Compose** (« Rédiger »), ou sur **Reply**
+   (« Répondre ») dans une conversation.
+2. Choisissez **Send From** quand vous pouvez envoyer depuis plusieurs boîtes mail.
+3. Remplissez **To** (« Vers »), l'objet et votre message. Votre signature est ajoutée pour vous.
+4. Joignez des fichiers si besoin.
+5. Envoyez. Pendant quelques secondes, vous pouvez encore annuler l'envoi ; ensuite, l'e-mail part.
+
+[Vidéo : écrire un nouvel e-mail et chercher](video:sc2-mail-and-setup@01:39)
+
+### Agir sur plusieurs conversations {#sc-mail-bulk needs="MOD-72 edit"}
+
+1. Cochez les conversations, ou **Select all conversations** (« Tout sélectionner »).
+2. Choisissez quoi en faire, par exemple **Archive** (« Archiver »), **Mark Read** (« Marquer comme lu ») ou
+   un dossier.
+3. Dans **Spam** ou **Trash** (« Corbeille »), **Empty Spam** (« Vider les spams ») et **Empty Trash**
+   (« Vider la corbeille ») suppriment définitivement tout le contenu de ce dossier. La confirmation indique ce
+   qui sera supprimé avant toute suppression.
+
+#### Messages que vous pouvez voir
+
+| Message | Ce qu'il signifie | Que faire |
+|---|---|---|
+| Choose a conversation to read it. | Aucune conversation n'est ouverte. | Appuyez sur une conversation de la liste. |
+| Nothing here | Le dossier ou le filtre est vide. | Choisissez un autre dossier, ou effacez le filtre. |
+| No folders yet. They appear after the mailbox's first sync. | La boîte mail vient d'être connectée. | Patientez une minute. |
+| Some folders did not sync | Praxis n'a pas pu lire certains dossiers de votre serveur de messagerie. | Ouvrez [Email Setup](#sc-setup-mine) et appuyez sur **Sync Now** (« Synchroniser maintenant »). |
+| Images are held back: this sender could not be verified. | L'adresse n'a pas pu être vérifiée. | N'appuyez sur **Show Images** (« Afficher les images ») que si vous faites confiance à l'expéditeur. |
+| 1 conversation could not be updated: | L'une des conversations cochées n'a pas changé. | Réessayez pour celle-ci. |
+| The mail server no longer has the original of this message. | Il a été supprimé sur le serveur. | Rien : la copie dans Praxis reste lisible. |
+
+
+[Vidéo : archiver et déplacer une conversation](video:sc2-mail-and-setup@01:11)
+
+## Boîte de réception clients {#sc-client-inbox screen=/comms/clients}
+
+Le Client Inbox est l'endroit où arrivent les messages que vos clients envoient depuis leur portail, et où
+vous leur répondez. Chaque client a une conversation générale et une conversation par dossier d'opérations
+dont il a parlé.
+
+![Le Client Inbox](shot:sc-client-inbox)
+
+| Élément | Ce qu'il montre |
+|---|---|
+| **Show** (« Afficher ») | **Waiting** (« En attente ») : les clients qui ont écrit en dernier et attendent une réponse. **Mine** (« Les miens ») : les clients dont vous vous occupez et les dossiers dont vous êtes responsable. **All** (« Tous ») : toutes les conversations clients. Chacun affiche un compteur |
+| Un client | Le nom du client, depuis combien de temps, qui a écrit et ses premiers mots, et le nombre de messages que vous n'avez pas lus |
+
+Un client reste dans **Waiting** jusqu'à ce que quelqu'un lui réponde : ouvrir la conversation ne suffit pas.
+
+[Vidéo : le Client Inbox et ses onglets](video:sc2-mail-and-setup@01:47)
+
+### Répondre à un client {#sc-client-answer needs="MOD-64C edit"}
+
+1. Ouvrez [Smart Comms · Client Inbox](/comms/clients) et appuyez sur un client.
+   ![La conversation d'un client](shot:sc-client-conversation)
+2. Choisissez la conversation : **General** (« Général »), ou le dossier dont il a parlé, par exemple
+   `SBX-2026-0001`.
+3. Saisissez votre réponse dans **Reply to the client…** et envoyez-la. **Add to the Reply** (« Ajouter à la
+   réponse ») joint un fichier, et **Record a voice note** (« Enregistrer un message vocal ») enregistre un
+   message vocal.
+4. Votre réponse apparaît dans son portail, et le client sort de **Waiting** (« En attente »).
+
+**Conversation Info** (« Infos de la conversation ») montre le chargé de compte du client, **Account
+manager**, et les personnes prévenues de ses messages.
+
+#### Messages que vous pouvez voir
+
+| Message | Ce qu'il signifie | Que faire |
+|---|---|---|
+| Nothing waiting: every client has an answer | Aucun client n'attend de réponse. | Rien, ou appuyez sur **All** (« Tous »). |
+| No conversations | Aucun client n'a encore écrit. | Rien. |
+| No account manager | Personne ne s'occupe de ce client. | Demandez à votre administrateur d'en désigner un dans la fiche du client. |
+| Showing the most recent conversations. Older ones are on each client's Messages tab. | La liste ne montre que les conversations récentes. | Ouvrez la fiche du client pour voir les plus anciennes. |
+
+
+[Vidéo : répondre à un client](video:sc2-mail-and-setup@02:04)
+
+## Configuration e-mail {#sc-setup screen=/comms/setup}
+
+Email Setup connecte votre boîte mail, montre les boîtes d'équipe que vous pouvez traiter et compose votre
+signature e-mail. Un administrateur y gère aussi les boîtes mail de l'entreprise. Si votre rôle n'a pas
+Mail, Email Setup n'affiche que **My Signature** (« Ma signature »).
+
+[Vidéo : connecter votre boîte mail](video:sc2-mail-and-setup@02:46)
+
+### Connecter votre boîte mail {#sc-setup-mine needs="MOD-72 create"}
+
+![Votre boîte mail](shot:sc-setup)
+
+1. Ouvrez [Smart Comms · Email Setup](/comms/setup) et appuyez sur **Connect My Mailbox** (« Connecter ma
+   boîte mail »).
+2. Choisissez où se trouve la messagerie de votre entreprise : **Sign In with Microsoft** (« Se connecter
+   avec Microsoft ») pour Microsoft 365 ou Outlook, **Sign In with Zoho** (« Se connecter avec Zoho ») pour
+   Zoho Mail, ou **Use Your Own Mail Server** (« Utiliser votre propre serveur de messagerie ») pour cPanel,
+   un hébergeur ou un relais SMTP. Une option que votre entreprise n'a pas activée l'indique et ne peut pas
+   être choisie.
+3. Avec Microsoft ou Zoho, vous vous connectez chez eux : aucun mot de passe n'est saisi dans Praxis.
+4. Avec votre propre serveur de messagerie, saisissez **Your Work Email Address** (« Votre adresse e-mail
+   professionnelle »), puis indiquez comment elle est hébergée : **My company uses cPanel** (« Mon entreprise
+   utilise cPanel »), **Work it out for me** (« Trouvez-le pour moi ») ou **I will type the settings** (« Je
+   vais saisir les paramètres »).
+5. Vérifiez **Incoming Server (IMAP)** (« Serveur entrant (IMAP) ») et **Outgoing Server (SMTP)** (« Serveur
+   sortant (SMTP) »), saisissez votre **Password** (« Mot de passe ») et appuyez sur **Connect and Test**
+   (« Connecter et tester »). Vos e-mails commencent à apparaître dans Mail en une minute ou deux.
+
+Quand un serveur de messagerie refuse la connexion et en donne la raison, la fenêtre affiche cette raison et
+l'endroit où la corriger. Zoho refuse tant qu'IMAP n'est pas activé pour votre adresse, et refuse un compte
+nouveau ou réinitialisé tant que vous ne vous êtes pas connecté une fois à Zoho Mail dans un navigateur pour
+définir votre propre **Password**.
+
+Chaque boîte mail que vous avez connectée a **Mailbox actions** (« Actions sur la boîte mail ») : **Test**,
+**Sync Now** (« Synchroniser maintenant »), **Edit Settings** (« Modifier les paramètres »), **Make Default**
+(« Définir par défaut »), qui en fait la boîte depuis laquelle les e-mails partent, et **Disconnect**
+(« Déconnecter »). **Shared Mailboxes You Can Work** (« Boîtes partagées que vous pouvez traiter ») liste les
+boîtes d'équipe qui vous ont été confiées, avec ce que vous pouvez faire dans chacune : **Read only**
+(« Lecture seule »), **Can send** (« Peut envoyer ») ou **Manager**. Un responsable voit **People**
+(« Personnes »), pour ajouter ou retirer les personnes qui traitent la boîte.
+
+[Vidéo : les boîtes partagées que vous traitez](video:sc2-mail-and-setup@03:20)
+
+### Gérer les boîtes mail de l'entreprise {#sc-setup-company needs="MOD-72 approve"}
+
+1. Ouvrez [Smart Comms · Email Setup](/comms/setup) et appuyez sur **Company Mail** (« Courrier de
+   l'entreprise »).
+   ![Les boîtes mail de l'entreprise](shot:sc-setup-company)
+2. **Not Set Up Yet** (« Pas encore configurées ») propose les adresses d'équipe qu'une entreprise de
+   logistique utilise d'habitude, par exemple operations@ et billing@. Appuyez sur l'une d'elles, ou sur
+   **New Shared Mailbox** (« Nouvelle boîte aux lettres partagée »), pour la configurer avec son **Display
+   Name** (« Nom affiché »), son **Department** (« Département ») et ses paramètres de serveur, puis appuyez
+   sur **Create and Test** (« Créer et tester »).
+3. **Mailboxes** (« Boîtes aux lettres ») liste chaque boîte mail avec son **Status** (« Statut ») :
+   **Healthy** (« En bon état »), **Needs a Look** (« À vérifier ») ou **Not Working** (« Hors service »),
+   avec la raison, et le nombre de personnes qui la traitent, **People** (« Personnes »). **Mailbox actions**
+   (« Actions sur la boîte mail ») propose **Test**, **Sync Now** (« Synchroniser maintenant »), **Edit
+   Settings** (« Modifier les paramètres »), **Limits** (« Limites »), **Hand Over** (« Transférer ») et
+   **Retire** (« Retirer »).
+4. **Sending Addresses** (« Adresses d'envoi ») indique depuis quelle adresse chaque partie de Praxis envoie
+   ses e-mails, par exemple **Documents** ou **Operations** (« Opérations »). Appuyez sur **Change**
+   (« Modifier ») pour en choisir une autre.
+
+[Vidéo : les boîtes mail de l'entreprise](video:sc2-mail-and-setup@03:32)
+
+### Configurer votre signature {#sc-setup-signature}
+
+![Votre signature](shot:sc-signature)
+
+1. Ouvrez [Smart Comms · Email Setup](/comms/setup) et allez dans **My Signature** (« Ma signature »).
+2. **Your Details** (« Vos informations ») viennent des RH : votre nom et votre poste. Le nom est votre
+   **Signatory Name** si les RH l'ont renseigné, et sinon votre nom complet. Une modification faite par les
+   RH apparaît d'elle-même dans votre prochain e-mail.
+3. Sous **What You Can Set** (« Ce que vous pouvez régler »), saisissez votre **Desk Phone** (« Téléphone
+   fixe »), votre **Mobile** (« Portable ») et votre **WhatsApp**. Ils sont enregistrés dans votre fiche du
+   personnel.
+4. **Some details are missing** (« Certaines informations manquent ») liste ce qui manque à votre signature,
+   chaque élément avec un lien vers l'endroit où le renseigner.
+5. **Live Preview** (« Aperçu en direct ») montre la signature en **English** (« Anglais ») ou en **French**
+   (« Français »).
+6. Les e-mails envoyés depuis Praxis la portent déjà. Pour l'utiliser dans Outlook ou Gmail, appuyez sur
+   **Copy Signature** (« Copier la signature ») et collez-la dans leurs paramètres de signature, ou
+   téléchargez une image PNG de la carte dans l'une des trois tailles proposées.
+
+#### Messages que vous pouvez voir
+
+| Message | Ce qu'il signifie | Que faire |
+|---|---|---|
+| You have not connected your mailbox yet | Aucune de vos boîtes mail n'est dans Praxis. | [Connecter votre boîte mail](#sc-setup-mine). |
+| Not synced yet. | La boîte mail vient d'être connectée. | Patientez une minute, ou appuyez sur **Sync Now** (« Synchroniser maintenant »). |
+| Failing to connect: | Praxis n'arrive pas à joindre votre serveur de messagerie. La raison suit, par exemple un nom d'hôte ou un port incorrect. | Appuyez sur **Edit Settings** (« Modifier les paramètres ») et vérifiez-les, ou adressez-vous à votre administrateur. |
+| Paused: the mail server refused this mailbox's password, so automatic syncing has stopped. Enter the password again to resume. | Le mot de passe a été refusé. | Appuyez sur **Edit Settings** et saisissez à nouveau le mot de passe. |
+| Saved, but the test failed: | Les paramètres sont conservés, mais le test a échoué. | Lisez la raison, modifiez les paramètres et relancez **Test**. |
+| Nobody has been added yet. Only the owner can see this mailbox. | Personne ne traite encore cette boîte d'équipe. | Ajoutez des personnes avec **Add Someone** (« Ajouter une personne »). |
+
+
+#### Voir aussi
+
+- [Nouvelle tâche à partir d'un e-mail](#ws-task-from-mail) : une tâche créée à partir d'une conversation de Mail.
+- [Notifications](#ws-notifications) : là où un appel manqué ou un nouveau message est annoncé.
+- [Tâches](#ws-tasks) : là où cette tâche est traitée.
+
+[Vidéo : configurer votre signature](video:sc2-mail-and-setup@03:59)
+
+```legend sc-chat
+1: Les onglets de Smart Comms
+2: Démarre une conversation
+3: Trouve une conversation
+4: Un groupe épinglé avec des messages non lus
+5: Un appel resté sans réponse
+```
+
+```legend sc-chat-thread
+1: Le menu de la conversation
+2: Une réponse cite le message auquel elle répond
+3: Fichiers, fiches et émojis
+4: Votre message
+5: Un message vocal
+```
+
+```legend sc-chat-person
+1: Écrire à ce collègue
+2: Service, responsable, heure locale
+3: E-mail professionnel et téléphones
+```
+
+```legend sc-chat-menu
+1: Pour vous seul
+2: Le créateur du groupe
+3: Tout membre du groupe
+```
+
+```legend sc-chat-call
+1: Appelle ce collègue
+2: Le résumé qui vous attend
+3: Ouvre le résumé pour le relire
+```
+
+```legend sc-call-record
+1: Retour à la conversation
+2: Le sujet de l'appel
+3: Réécrit le résumé dans l'autre langue
+4: Cités tels qu'ils ont été prononcés
+5: Qui fait quoi, et pour quand
+```
+
+```legend sc-calls
+1: La sonnerie sur cet appareil
+2: Un résumé à envoyer
+3: Un appel resté sans réponse
+4: Ouvre la fiche de l'appel
+```
+
+```legend sc-mail
+1: Un nouvel e-mail
+2: La boîte mail que vous lisez
+3: Les e-mails automatiques, tenus à part
+4: Non lus, favoris, VIP ou avec un fichier
+5: Une conversation non lue
+```
+
+```legend sc-mail-thread
+1: Répond à l'expéditeur
+2: Reply All et Forward
+3: Sort la conversation de l'Inbox
+4: Déplacer, lier ou transformer en fiche
+5: L'adresse a été vérifiée
+```
+
+```legend sc-client-inbox
+1: Waiting, Mine ou All
+2: Un client qui attend une réponse
+```
+
+```legend sc-client-conversation
+1: Son chargé de compte
+2: General, ou un dossier
+3: Un fichier dans votre réponse
+4: Votre réponse
+```
+
+```legend sc-setup
+1: La vôtre, ou celles de l'entreprise
+2: Connecte votre boîte mail
+3: Les boîtes d'équipe qui vous sont confiées
+```
+
+```legend sc-setup-company
+1: Une adresse d'équipe
+2: Des adresses qui peuvent vous servir
+3: L'état de chaque boîte mail
+4: Qui envoie depuis quelle adresse
+```
+
+```legend sc-signature
+1: Vos informations, issues des RH
+2: Vos téléphones
+3: Son rendu
+```

@@ -35,7 +35,7 @@ const NOT_FOUND = () => new AppError("NOT_FOUND", "Help page not found", 404);
 
 module.exports = {
   contents: asyncHandler(async (req, res) => {
-    res.json({ data: service.contents(await readerOf(req), await aiOf(req)) });
+    res.json({ data: service.contents(await readerOf(req), await aiOf(req), req.helpQuery && req.helpQuery.lang) });
   }),
 
   chapter: asyncHandler(async (req, res) => {
@@ -62,7 +62,9 @@ module.exports = {
     const reader = await readerOf(req);
     const data =
       typeof req.tenantDb === "function"
-        ? await req.tenantDb((c) => answers.answer(req.helpAnswer.q, reader, { client: c, user: req.user, key: tenantKey(req) }))
+        ? await req.tenantDb((c) =>
+            answers.answer(req.helpAnswer.q, reader, { client: c, user: req.user, key: tenantKey(req), lang: req.helpAnswer.lang }),
+          )
         : { answer: null };
     res.json({ data });
   }),

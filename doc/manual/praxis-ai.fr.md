@@ -1,0 +1,305 @@
+---
+title: Praxis AI
+summary: Interrogez Praxis AI sur votre travail depuis n'importe quel écran, faites rédiger lettres et notes, et laissez-le préparer des modifications que vous vérifiez et confirmez.
+---
+
+Praxis AI répond aux questions sur le travail de votre entreprise à partir des fiches de Praxis : ce que les
+clients doivent, quels dossiers sont en retard, qui est en congé. Il peut rédiger une lettre ou une note pour
+vous, et préparer une modification, par exemple une demande d'achat, que vous vérifiez et confirmez. Il ne
+voit que ce que votre rôle vous permet d'ouvrir, et ne modifie jamais rien avant que vous appuyiez sur
+**Confirm**.
+
+Vous pouvez l'interroger depuis n'importe quel écran, dans un panneau qui s'ouvre à côté de votre travail,
+ou sur sa propre page, où vos conversations passées sont conservées. Praxis AI n'est disponible que si votre
+entreprise l'a activé et que votre rôle l'inclut.
+
+> **Important:** Praxis AI lit vos fiches pour répondre, et il peut quand même se tromper. Vérifiez un
+> chiffre sur son écran avant de vous y fier : chaque réponse indique d'où viennent ses chiffres, avec un
+> bouton pour les ouvrir.
+
+## Demander depuis n'importe quel écran {#ai-drawer needs="MOD-78 view"}
+
+Le panneau Praxis AI s'ouvre par-dessus l'écran sur lequel vous travaillez : vous pouvez poser une question
+à son sujet sans le quitter. Une nouvelle conversation commence à chaque ouverture. Vos conversations passées
+se trouvent sur la page [Praxis AI](/ai).
+
+![Le panneau Praxis AI, ouvert sur l'écran Finance](shot:ai-drawer)
+
+| Élément | Ce qu'il montre |
+|---|---|
+| **Viewing** | L'écran où vous êtes. Il est envoyé avec votre question : *ceci* et *ces* désignent alors ce que vous regardez. Appuyez sur la croix à côté pour poser la question sans lui |
+| Les suggestions | Des questions souvent posées sur ce type d'écran. Appuyez sur l'une d'elles pour la poser |
+| **Ask Praxis anything…** | Le champ où vous tapez votre question |
+| L'espace et le mode de réponse | Le domaine où Praxis cherche d'abord, ici **Finance**, et **Ask**, **Draft**, **Analyse** ou **Act** : voir [Choisir ce que fait Praxis](#ai-modes). Sur un téléphone, le mode est un seul bouton : appuyez dessus pour en changer |
+| **Open full page** | Emmène cette conversation sur la page [Praxis AI](/ai), où il y a plus de place |
+| **New Conversation** | Vide le panneau et recommence |
+
+### Ouvrir le panneau {#ai-drawer-open}
+
+1. Sur un ordinateur, appuyez sur **Praxis AI** dans la barre à gauche de l'écran.
+   Sur un téléphone, appuyez sur **Quick actions**, le bouton rond au-dessus de la barre, puis sur **Praxis AI**.
+2. Vous pouvez aussi appuyer sur `Ctrl` `K` (`⌘` `K` sur Mac) et taper votre question. Quand ce que vous
+   tapez est une question, **Ask Praxis AI about** (« Demander à Praxis AI ») vient en premier dans la liste :
+   appuyez sur `Enter`, et le panneau s'ouvre avec votre question déjà posée.
+
+Le panneau se ferme avec **Close** ou la touche `Esc`. Ouvrir l'aide le ferme, et inversement : un seul
+panneau est ouvert à la fois.
+
+[Vidéo : ouvrir le panneau](video:pa1-ask-from-any-screen@00:33)
+
+[Vidéo : demander depuis la recherche](video:pa1-ask-from-any-screen@02:19)
+
+### Poser une question {#ai-drawer-ask}
+
+1. Ouvrez le panneau sur l'écran qui concerne votre question.
+2. Tapez votre question dans **Ask Praxis anything…**, en anglais ou en français, et appuyez sur `Enter`.
+   `Shift` `Enter` passe à la ligne.
+3. Pendant que Praxis travaille, **Praxis is working…** montre ce qu'il lit. La réponse apparaît quand elle
+   est prête, en général en quelques secondes.
+4. Pour poursuivre, tapez à nouveau. Praxis se souvient de ce qui a été dit plus tôt dans la conversation.
+
+> **Tip:** Plus la question est précise, meilleure est la réponse. `Quelles factures de SODECOTON sont en
+> retard ?` donne une liste plus courte que `Qu'est-ce qui est en retard ?`.
+
+[Vidéo : poser une question](video:pa1-ask-from-any-screen@01:26)
+
+[Vidéo : Praxis AI sur un téléphone](video:pa1-ask-from-any-screen@02:46)
+
+## La page Praxis AI {#ai-page screen=/ai needs="MOD-78 view"}
+
+La page Praxis AI conserve toutes vos conversations avec Praxis, classées par espace, avec la place de lire
+une longue réponse, ses tableaux et ses brouillons côte à côte. Ouvrez-la depuis **Praxis AI**
+(« IA Praxis ») sous **Monitor** dans la navigation, ou avec **Open full page** dans le panneau.
+
+![La page Praxis AI, avec une conversation ouverte](shot:ai-page)
+
+| Élément | Ce qu'il montre |
+|---|---|
+| **New Conversation** | Commence une nouvelle conversation dans l'espace choisi |
+| **Search conversations** | Trouve une conversation par un mot de son titre |
+| **Spaces** | **All My Work**, puis un espace par domaine que votre rôle peut ouvrir, par exemple Finance ou Procurement. Un espace regroupe ses conversations et oriente Praxis d'abord vers les fiches de ce domaine |
+| **Conversations** | Vos conversations dans cet espace, les plus récentes en premier, sous **Pinned**, **Today**, **Yesterday**, **Previous 7 Days**, **Previous 30 Days** et **Older** |
+| **Archived** | Les conversations que vous avez rangées. Appuyez dessus pour les afficher |
+| La conversation | Vos questions à droite, les réponses de Praxis à gauche |
+| Le panneau des réponses | Ce qu'une réponse a produit : un brouillon, ses tableaux, une fiche et ses sources. Voir [Le panneau des réponses](#ai-panel) |
+
+Sur un téléphone, la liste des conversations est masquée jusqu'à ce que vous appuyiez sur le bouton de menu
+en haut à gauche, et le panneau des réponses s'ouvre par-dessus la conversation.
+
+[Vidéo : la page Praxis AI](video:pa2-the-praxis-ai-page@00:31)
+
+### Choisir ce que fait Praxis {#ai-modes}
+
+Sous le champ de question, le mode de réponse indique à Praxis le type de réponse voulu. Appuyez dessus pour
+le changer.
+
+| Mode | Ce que fait Praxis |
+|---|---|
+| **Ask** | Répond à partir de vos fiches, avec des chiffres, un graphique et un tableau quand ils sont utiles |
+| **Draft** | Rédige quelque chose pour vous : une lettre, une relance, une note. Un long brouillon s'ouvre dans le **Canvas** |
+| **Analyse** | Cherche des tendances, des comparaisons et des écarts dans les chiffres |
+| **Act** | Prépare une modification que vous vérifiez et confirmez. Voir [Confirmer une modification](#ai-confirm) |
+
+Praxis n'a pas besoin du bon mode pour répondre, mais le bon mode donne à la réponse la bonne forme.
+
+### Lire une réponse {#ai-read-answer}
+
+Une réponse qui s'appuie sur des chiffres s'ouvre sur son **Overview** : la réponse écrite, une rangée de
+chiffres clés, un graphique et des boutons pour ouvrir les écrans qu'elle a lus. Sa page **Table** contient
+les lignes qui sont derrière.
+
+![La page Overview d'une réponse](shot:ai-answer)
+
+| Dans une réponse | Ce que cela signifie |
+|---|---|
+| Les chiffres clés | Comptés par Praxis à partir des fiches lues, pas estimés |
+| Le graphique | Les mêmes chiffres en image. Pointez une partie du graphique pour lire sa valeur |
+| **Open Invoices** | Ouvre l'écran d'où viennent les chiffres. Praxis ne propose que les écrans que votre rôle peut ouvrir |
+| **Based on** | Les fiches et les rapports que la réponse a lus. Appuyez sur l'un d'eux pour l'ouvrir |
+| **Trace** | Au-dessus de la réponse : ce que Praxis a lu pour répondre. Appuyez dessus pour voir chaque étape, par exemple *Read final invoices: 3 records* |
+| Les questions suggérées | Deux ou trois questions pour la suite. Appuyez sur l'une d'elles pour la poser |
+
+![La page Table d'une réponse](shot:ai-answer-table)
+
+Sur la page **Table**, **Download Excel** télécharge le tableau avec toutes ses lignes, pas seulement celles
+affichées. Dans le panneau des réponses, **Excel** télécharge tous les tableaux de la réponse dans un seul
+classeur.
+
+Sous chaque réponse :
+
+| Bouton | Ce qu'il fait |
+|---|---|
+| **Copy** | Copie le texte de la réponse |
+| **Listen** | Lit la réponse à voix haute. Appuyez sur **Stop** pour arrêter |
+| **Good answer**, **Bad answer** | Indique à votre administrateur ce que vaut la réponse. Rien ne change dans la réponse |
+| **Ask again** | Pose à nouveau la même question, pour une nouvelle réponse |
+| **Open in canvas**, **Open the tables** | Ouvre le brouillon ou les tableaux dans le panneau des réponses, sur la page Praxis AI |
+
+[Vidéo : lire une réponse](video:pa2-the-praxis-ai-page@01:08)
+
+### Gérer vos conversations {#ai-manage}
+
+1. Sur la page [Praxis AI](/ai), pointez une conversation dans la liste et appuyez sur son menu.
+   ![Le menu d'une conversation](shot:ai-menu)
+2. Choisissez :
+
+   | Choix | Ce qu'il fait |
+   |---|---|
+   | **Pin to Top** | La garde sous **Pinned**, au-dessus des autres. **Unpin** la remet à sa place |
+   | **Rename** | Lui donne un titre de votre choix. Laissez le titre vide pour revenir à votre première question |
+   | **Archive** | La range sous **Archived**, hors de la liste. **Restore** la fait revenir |
+   | **Delete** | La retire de votre historique |
+
+Quand vous supprimez une conversation, **Also erase it permanently** détruit son contenu et toute
+modification que Praxis a préparée mais que vous n'avez jamais confirmée. Les modifications que vous avez
+confirmées sont conservées : elles sont la trace de ce qui a été fait.
+
+> **Important:** Une conversation effacée définitivement ne peut pas être récupérée, ni par vous ni par
+> votre administrateur.
+
+Vos conversations vous appartiennent : personne d'autre dans votre entreprise ne les voit dans sa liste.
+
+[Vidéo : gérer vos conversations](video:pa2-the-praxis-ai-page@01:37)
+
+## Le panneau des réponses {#ai-panel screen=/ai needs="MOD-78 view"}
+
+Sur la page Praxis AI, le panneau des réponses, à droite, garde ce qu'une réponse a produit, pour que vous le
+lisiez à côté de la conversation. Il a quatre onglets.
+
+| Onglet | Ce qu'il montre |
+|---|---|
+| **Canvas** | Une longue réponse, par exemple une lettre ou une note, comme un document à part entière |
+| **Table** | Les tableaux de la réponse, l'un sous l'autre |
+| **Record** | La fiche que vous avez ouverte depuis une réponse, et l'écran où elle se trouve, avec **Open** pour y aller |
+| **Sources** | Chaque fiche et chaque rapport que la conversation a lus, avec ce que c'est |
+
+Un onglet encore vide l'indique. **Close panel** masque le panneau ; **Open in canvas** ou
+**Open the tables** sous une réponse le fait revenir.
+
+### Rédiger un brouillon et le télécharger {#ai-draft}
+
+1. Choisissez **Draft** comme mode de réponse, et demandez ce qu'il vous faut, par exemple
+   `Rédigez une relance de paiement au client pour la facture SBX-INV-0001.`
+2. Praxis lit les fiches dont il a besoin et rédige le brouillon. Un long brouillon s'ouvre dans le **Canvas**.
+   ![Un brouillon dans le Canvas](shot:ai-canvas)
+3. Lisez-le. Pour le modifier, demandez-le dans la conversation : `Rendez-le plus court`, ou `Rédigez-le en anglais`.
+4. Appuyez sur **Copy** pour le coller dans un e-mail, ou appuyez sur **Download** et choisissez **Word** ou
+   **PDF**. Dans les deux cas, c'est un rapport aux couleurs de votre entreprise : votre en-tête, un titre,
+   un numéro de référence, la date, pour qui et par qui il a été préparé, et les numéros de page. Quand la
+   réponse montrait des fiches, elles sont imprimées en tableau avec leurs totaux, relus dans Praxis plutôt
+   que copiés depuis le texte.
+
+> **Note:** Le rapport est dans la langue de la réponse. Posez la question en français, et tout le rapport
+> est en français, libellés et formats des nombres compris. Un rapport créé dans TEST porte un léger
+> filigrane TEST sur chaque page.
+
+> **Tip:** Le brouillon utilise les chiffres que Praxis a lus. Vérifiez les montants et les dates dans la
+> fiche avant de l'envoyer.
+
+[Vidéo : rédiger un brouillon](video:pa2-the-praxis-ai-page@02:08)
+
+## Confirmer une modification {#ai-confirm screen=/ai needs="MOD-78 create or MOD-78 edit"}
+
+Praxis peut préparer une modification pour vous, par exemple une tâche, un événement d'agenda ou un brouillon
+de facture. Il ne fait jamais la modification lui-même : il remplit une carte que vous vérifiez, et rien
+n'est enregistré avant que vous appuyiez sur **Confirm**. La modification est faite en votre nom, avec vos
+permissions, et elle est enregistrée sous votre nom.
+
+1. Choisissez **Act** comme mode de réponse, et dites ce que vous voulez faire, par exemple
+   `Créez une tâche pour que j'appelle le client vendredi à 10:00 au sujet du solde de SBX-INV-0001.`
+2. Praxis répond par une carte, **Praxis wants to** suivi de la modification préparée, avec les valeurs
+   remplies. ![Une modification qui attend d'être confirmée](shot:ai-confirm)
+3. Vérifiez chaque valeur. Corrigez celles qui sont fausses, et remplissez celles que Praxis n'a pas pu
+   remplir : la carte compte les champs obligatoires restants, et indique **Ready** quand il n'y en a plus.
+   Une date se lit le jour en premier, comme partout dans Praxis. Un choix dans une liste est une liste
+   déroulante, où le choix de Praxis est déjà sélectionné. Pour choisir une personne, un client ou une autre
+   fiche, tapez quelques lettres de son nom et choisissez-la.
+   Quand vous quittez un champ, la carte le vérifie. Une valeur qui ne sera pas acceptée est signalée en
+   rouge sous son champ, la carte indique **Fix the marked fields**, et **Confirm** reste inactif tant
+   qu'elle n'est pas corrigée. Si Praxis a rempli une valeur qui ne sera pas acceptée, la carte la signale
+   dès son ouverture.
+4. Appuyez sur **Confirm**. La modification est enregistrée, et la carte l'indique.
+
+Pour une réunion, **Repeats** propose les mêmes choix que l'agenda. Si le lieu est déjà réservé à cette
+heure, la carte le signale : appuyez sur **Book it anyway** pour garder les deux, ou changez l'heure ou le
+lieu et appuyez à nouveau sur **Confirm**.
+
+Pour ne pas faire la modification, ne faites rien : une carte non confirmée ne change rien, et elle reste
+dans la conversation jusqu'à ce que vous la supprimiez.
+
+Praxis ne prépare qu'une modification que votre rôle peut faire. Quand votre rôle ne le permet pas, il le
+dit et ne prépare rien.
+
+[Vidéo : confirmer une modification](video:pa2-the-praxis-ai-page@02:47)
+
+#### Messages que vous pouvez voir
+
+| Message | Ce qu'il signifie | Que faire |
+|---|---|---|
+| Praxis AI is unavailable: it is switched off for your company | Votre entreprise n'a pas activé Praxis AI | Adressez-vous à votre administrateur |
+| Praxis AI is unavailable: this month's AI budget is used up | Votre entreprise a utilisé tout le budget Praxis AI prévu pour ce mois | Adressez-vous à votre administrateur, ou attendez le mois suivant |
+| Praxis AI is unavailable: the plan's AI spend limit for this month has been reached | L'abonnement de votre entreprise ne permet plus d'utiliser Praxis AI ce mois-ci | Adressez-vous à votre administrateur |
+| Praxis AI is unavailable: your plan's limits could not be checked just now | Praxis n'a pas pu vérifier votre abonnement | Réessayez dans une minute ; si cela se reproduit, prévenez votre administrateur |
+| Praxis AI could not make this change: … | La modification a été refusée, pour la raison indiquée | Corrigez la valeur indiquée, et appuyez à nouveau sur **Confirm** |
+| Some values need fixing. I have marked them on the card. | Une valeur a été refusée quand vous avez appuyé sur **Confirm** | Corrigez les champs signalés en rouge, et appuyez à nouveau sur **Confirm** |
+| … is already booked at … during this time | Un autre événement utilise ce lieu à cette heure | Appuyez sur **Book it anyway** pour garder les deux, ou changez l'heure ou le lieu |
+| Your role does not allow this. Ask your administrator if you need it. | Votre rôle n'inclut pas cette modification | Demandez à votre administrateur de l'ajouter à votre rôle |
+| Could not open that conversation. | La conversation a été supprimée, ou le lien n'est pas le vôtre | Choisissez-en une autre dans la liste |
+| Could not prepare the report. | Le rapport n'a pas pu être créé | Appuyez à nouveau sur **Download** ; si l'échec se répète, utilisez **Copy** |
+| Could not record your feedback. | Votre **Good answer** ou **Bad answer** n'a pas été enregistré | Appuyez à nouveau dessus |
+| The microphone is blocked for this site | Votre navigateur n'a pas autorisé Praxis à utiliser le micro | Autorisez le micro pour Praxis dans les paramètres du site de votre navigateur |
+
+#### Voir aussi
+
+- [Rechercher avec ⌘K](#gs-search) : interroger Praxis AI depuis le champ de recherche.
+- [Aide](#gs-help) : le panneau d'aide répond aux questions sur la façon de faire, à partir de ce guide.
+
+```legend ai-drawer
+1: L'écran sur lequel porte votre question
+2: Votre question
+3: L'espace
+4: Vers la page Praxis AI
+```
+
+```legend ai-page
+1: Une nouvelle conversation
+2: Trouve une conversation
+3: Un espace
+4: L'écran d'où viennent les chiffres
+5: Les questions suivantes
+6: Ce que la réponse a lu
+```
+
+```legend ai-answer
+1: Ce que Praxis a lu
+2: Des chiffres et un graphique
+3: Les lignes qui sont derrière
+4: Un chiffre compté à partir des fiches
+```
+
+```legend ai-answer-table
+1: Les lignes derrière la réponse
+2: Toutes les lignes du tableau
+3: Un statut, tel que les écrans l'affichent
+```
+
+```legend ai-menu
+1: Garde la conversation en haut
+2: Un titre de votre choix
+3: Hors de la liste
+4: Supprime la conversation
+```
+
+```legend ai-canvas
+1: Le brouillon
+2: Copie le brouillon
+3: Word ou PDF
+4: Masque le panneau
+```
+
+```legend ai-confirm
+1: La modification préparée par Praxis
+2: Une valeur remplie par Praxis : à vérifier
+3: Une date, le jour en premier
+4: Un choix, rempli lui aussi
+```

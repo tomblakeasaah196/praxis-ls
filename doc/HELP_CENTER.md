@@ -60,9 +60,11 @@ Asked in the planning chat, answered by JBS Praxis. Numbered so a build chat can
    release and checked by CI, the same for every tenant and filtered by each reader's grants. After
    launch, Settings · Help Center lets a tenant add its own articles and hide product sections, stored
    in the tenant database (§11).
-3. **English first.** The guide is written in English only until after launch. The translation across
-   the platform is not good enough yet, and French is worked on properly after launch. The format
-   reserves a French file per chapter (§5.4) so nothing is restructured then.
+3. **English first, French beside it.** Every chapter is written in English first. Re-opened by JBS
+   Praxis on 15/12/2026: French readers get the articles in French now, not after launch. Each chapter
+   gains `<chapter>.fr.md`, the same chapter in French words, and the names on the screen stay in English
+   as the pictures and the videos show them (§5.4). The standard every French file follows is
+   `doc/manual/README.md` §8.
 4. **Smart LS's look, never its name.** Pictures and videos are taken in the Smart LS brand
    (`scripts/video/brand/smartls/`), on TEST data with the invented cast, because it is real. Smart LS
    is a silent partner: they agree to their branding in the product's own help, and they do not want
@@ -275,11 +277,31 @@ Filtered on the server, before anything is sent (MyCity §6.3, adapted):
 
 ### 5.4 Language
 
-English only until after launch (decision 3). Every chapter is `<chapter>.md` and is English. When
-French starts, each chapter gains `<chapter>.fr.md` with the same slugs, steps and shot ids, and the
-gate will hold them in step; pictures will be retaken with the interface in French. Until then the
-API serves English to a French-reading user, and says so in nothing more than the chapter's language
-attribute. Video cues are in both languages from the start (decision 6).
+Every chapter is `<chapter>.md`, in English, and `<chapter>.fr.md` beside it is the same chapter in
+French (decision 3, JBS Praxis 15/12/2026). How to write one is `doc/manual/README.md` §8; in short:
+
+- **The words are French; the names on the screen are not.** A button, field, tab, screen or menu is
+  written in **bold** exactly as the English chapter writes it, because the pictures show the English
+  screens and the videos say the names in English. Where the French build shows that control under
+  another label, the label follows once in « », so a reader with **FR** on finds it too:
+  **Search Help** (« Rechercher dans l'aide »).
+- **The pictures are the English chapter's**, taken once and never retaken in French. A French file
+  specifies none; it gives each picture's captions in French in a ```` ```legend <shot> ```` block.
+- **In step, block by block.** The same sections and tasks with the same ids, screens and grants, the
+  same steps, bullets, notes, rows, pictures, links and video moments, in the same order, and the same
+  bold names in each section. `packages/shared/guide/translate.js` checks it; a French file out of step
+  is not served (the reader gets the English chapter) and fails `npm run check:guide` (rule 10).
+- **An English chapter does not change without its French** in the same PR, unless the PR body or a
+  commit message says `French-unchanged: <reason>`.
+
+The API serves a reader the guide of their language (`lang`: the chapter, For This Screen, the
+contents, the search and Ask all take it; the client sends it for the chapter and For This Screen, and
+for the rest once the Help screen's next picture retake carries that client change, since any edit to
+`client/src/features/help` stales the Help picture), each chapter in French where its French file is in
+step, in English otherwise. A French guide's words are stemmed as French. The meaning index stays English: a
+French chapter is in step with its English, so a passage has the same key in both. ⌘K, which does not
+say who reads in which language, searches both guides and carries each result's French title.
+Video cues are in both languages from the start (decision 6).
 
 ## 6 · Pictures
 
@@ -642,7 +664,11 @@ checks again before merging.
   9. **on a change**: a PR that changes a screen a chapter covers (its sections' feature folders, its
      `covers`, the code its pictures count) changes that chapter or retakes its pictures, or says
      `Help-unchanged: <reason>` in the PR body or a commit message. Until an area has a chapter, its
-     screens are not held to this.
+     screens are not held to this;
+  10. a chapter's French file (`<chapter>.fr.md`, §5.4) parses, has its English chapter, is in step
+     with it, gives every picture's captions in a `legend` block, and has no dash and no tenant name;
+     **on a change**, an English chapter does not change without its French, unless the PR body or a
+     commit message says `French-unchanged: <reason>`.
 - `doc/manual/getting-started.md`, written and pictured to the standard of §13, as the model chapter
   every area copies.
 - `check:dashes` covers `doc/manual/`; the deploy ships `doc/manual/`; `search:none` or a provider for
@@ -993,3 +1019,10 @@ And while building PR 1, found and not fixed there (each belongs to another PR o
   **Create Entity** and **Save Changes** in Title Case. The chapter now says a paper's number is given on
   save, that **Load** is confirmed with **Load Clients**, and that **Verify** on a paper is the approver's.
   The ground gives the filming copy the new-company client and supplier grants (TRAINING_VIDEOS §6.33).
+- 15/12/2026 · JBS Praxis with the French chat · Decision 3 re-opened: the articles are in French now,
+  not after launch. Each chapter gains `<chapter>.fr.md` (§5.4): French words, the names on the screen
+  in English as the pictures and videos show them, the French build's label in « » where it differs,
+  the pictures' captions in `legend` blocks. The engine serves each reader the guide of their language
+  and falls back to the English chapter; `check:guide` rule 10 holds a French file in step with its
+  English. Getting Started was translated first and reviewed for tone and ease of use; the standard the
+  review settled is `doc/manual/README.md` §8, and every other chapter follows it.
