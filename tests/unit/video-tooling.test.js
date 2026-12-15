@@ -296,6 +296,15 @@ describe("the Help Center pictures' ground", () => {
     const prepare = src.slice(src.indexOf("if (opts.prepare) {"));
     expect(prepare.slice(0, prepare.indexOf("\n  }\n"))).toMatch(/ground\.ensureMyHrData\(/);
   });
+
+  // The Master Data parties pictures read a complete client and supplier with verified scans, a draft,
+  // the company's VAT registration and filing calendar, and a LIVE change waiting for the CEO. None of
+  // it is in the sandbox seed, so a copy that skipped this ground shows empty tabs and no approval card.
+  it("grounds the Master Data parties before any picture is taken", () => {
+    const src = fs.readFileSync(path.join(__dirname, "../../scripts/guide/shoot.js"), "utf8");
+    const prepare = src.slice(src.indexOf("if (opts.prepare) {"));
+    expect(prepare.slice(0, prepare.indexOf("\n  }\n"))).toMatch(/ground\.ensureMasterDataParties\(/);
+  });
 });
 
 describe("the ground switches Praxis AI on", () => {

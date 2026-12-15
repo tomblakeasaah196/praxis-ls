@@ -1,0 +1,72 @@
+{
+  "mdp-client-actions": {
+    "spec": "62f2c08b17a8a1aa",
+    "source": "a30e82c19d825a04",
+    "devices": [
+      "desktop"
+    ]
+  },
+  "mdp-client-documents": {
+    "spec": "fafb4524558a1de4",
+    "source": "a30e82c19d825a04",
+    "devices": [
+      "desktop"
+    ]
+  },
+  "mdp-client-new": {
+    "spec": "917ed944c024a2c7",
+    "source": "a30e82c19d825a04",
+    "devices": [
+      "desktop"
+    ]
+  },
+  "mdp-client-page": {
+    "spec": "b5835c42c81a30f2",
+    "source": "a30e82c19d825a04",
+    "devices": [
+      "desktop"
+    ]
+  },
+  "mdp-clients": {
+    "spec": "361f46bb9f308fff",
+    "source": "a30e82c19d825a04",
+    "devices": [
+      "desktop"
+    ]
+  },
+  "mdp-entity": {
+    "spec": "bd8e31c46ec9d46a",
+    "source": "c9c297401f8abb36",
+    "devices": [
+      "desktop"
+    ]
+  },
+  "mdp-entity-filing": {
+    "spec": "4cf00ccf34c63e12",
+    "source": "c9c297401f8abb36",
+    "devices": [
+      "desktop"
+    ]
+  },
+  "mdp-import": {
+    "spec": "d561850f29949f1d",
+    "source": "bec3a6496b82182b",
+    "devices": [
+      "desktop"
+    ]
+  },
+  "mdp-pending-change": {
+    "spec": "a06fd633670afe52",
+    "source": "a30e82c19d825a04",
+    "devices": [
+      "desktop"
+    ]
+  },
+  "mdp-suppliers": {
+    "spec": "b693957b915a8feb",
+    "source": "6618ba21785e21b5",
+    "devices": [
+      "desktop"
+    ]
+  }
+}

@@ -1,0 +1,682 @@
+---
+title: Master Data · Clients, Suppliers and Corporate Entities
+area: master
+summary: Add and keep your clients, suppliers and your own companies: their papers, contacts, banks and terms, activating them, importing a list, and the changes that wait for approval.
+covers: client/src/features/masterdata/client-360.tsx, client/src/features/masterdata/suppliers.tsx, client/src/features/masterdata/clients.tsx, client/src/features/masterdata/party-360.tsx, client/src/features/masterdata/pending-changes-card.tsx, client/src/features/masterdata/corporate-entities.tsx, client/src/features/masterdata/entity-360.tsx, client/src/features/masterdata/entity-filing-calendar.tsx, client/src/features/masterdata/import-parties.tsx, src/modules/master/client_master, src/modules/master/supplier_master, src/modules/master/corporate_entity, src/modules/master/party-lifecycle.service.js, src/modules/master/_shared
+---
+
+Three registers sit at the start of Master Data: the companies you bill (**Clients**), the companies you
+buy from (**Suppliers**) and your own companies (**Corporate Entities**). Every operations file,
+quotation, invoice and purchase order is written against one of them. Sales and operations people add a
+client; finance and accounting add a supplier and keep the banks and terms; an administrator keeps your
+own companies.
+
+A client or a supplier starts as a **Draft** and becomes **Active** once its papers are in. In LIVE, the
+changes that matter (its status, its legal name, its credit limit, a bank account, a tax number) wait for
+someone to approve them. In TEST everything applies at once, so you can practise.
+
+## Who Can Do What {#mdp-access}
+
+What you can do on these screens depends on your role. These are the roles a new company starts with;
+your administrator can change them in [Control · Roles](/control/roles).
+
+| Role | Clients | Suppliers | Corporate Entities |
+|---|---|---|---|
+| Super Admin | See, add, change, discard | See, add, change, discard | See, add, change, remove |
+| Finance | See, change | See, add, change | See, add, change |
+| Accountant | See, change | See, add, change, discard | See, add, change, remove |
+| Sales | See, add, change | See | See |
+| Operations, Management and the other roles | See | See | See |
+| CEO | Everything | Everything | Everything |
+
+A button you cannot use is not drawn. Someone who can only see a register finds the list and every page,
+with no **New Client**, no **Edit** and no **Client Actions** menu.
+
+Who **approves** a change is not a role here. It is your company's approval chain for that register, in
+[Control · Approval Chains](/control/approval-chains): the CEO, until your company changes it
+([Changes That Wait for Approval](#mdp-approvals)).
+
+## Clients {#mdp-clients screen=/master/clients}
+
+Clients lists every company you bill, with the selected one's page beside the list.
+
+![The Clients list and a client's page](shot:mdp-clients)
+
+| Part | What it shows |
+|---|---|
+| The search box | Finds a client by name, legal name, trading name, reference, NIU or email. It searches every client, not only those shown |
+| The list | Every client, by name, with its status: Draft, Active, Suspended, Deactivated or Archived. More than a page of clients pages at the bottom |
+| **New Client** | Opens the form to add a client ([Add a Client](#mdp-client-new)) |
+| The gear | Opens **Master Data Settings** ([Master Data Settings](#mdp-settings)) |
+| The ⋮ beside the gear | Holds **Import** ([Import Clients or Suppliers](#mdp-import)) |
+| The page | The selected client's page ([A Client's or Supplier's Page](#mdp-party-360)) |
+
+A link to a client from anywhere else, such as ⌘K, a notification or an approval, opens this screen on
+that client, even when it is not on the page of the list you see.
+
+On a phone, the list fills the screen. Press a client to open its page, and press back to return to the
+list.
+
+### Find a Client {#mdp-client-find}
+
+1. Open [Master Data · Clients](/master/clients).
+2. Type part of the name, the reference such as `SBX-CL-0001`, the NIU or the email in the search box.
+3. Press the client in the list. Its page opens beside the list.
+
+You can also press ⌘K anywhere and type the client's name.
+
+### Add a Client {#mdp-client-new needs="MOD-03 create"}
+
+1. Open [Master Data · Clients](/master/clients).
+2. Press **New Client**. ![The New Client form](shot:mdp-client-new)
+3. Fill in the form:
+
+   | Field | What to enter | Needed |
+   |---|---|---|
+   | **Country** | Where the client is registered. It decides which registrations and papers it is asked for | Yes |
+   | **Legal Name** | The name on its trade register extract, such as *Société Anonyme des Brasseries du Cameroun* | Yes |
+   | **Trading Name** | The name it trades under, if different | No |
+   | **Category** | The kind of client, from your list, such as Shipper, Consignee, Business Partner or Both | No |
+   | **Industry**, **Website** | What it does, and its site | No |
+   | NIU (Taxpayer Number) | Its taxpayer number, such as `M0100CL0001`. Tick **No NIU** for a client that has none, such as a foreign company | Depends on your settings |
+   | RCCM (Trade Register) | Its trade register number | No |
+   | **Corporate Entity** | Which of your companies bills it. Only active companies are offered | No |
+   | **Contact Name**, **Contact Email**, **Contact Phone** | The person you deal with. They become its primary contact | No |
+   | **Address Line**, **City** | Its address. It becomes its primary address | No |
+   | **Account Manager** | The colleague who looks after it. They are told first when the client writes, sends a document or asks for a quote | No |
+   | **Also Notify** | Colleagues told too, with the account manager and the CEO. **Add a Person** adds one | No |
+   | **Payment Terms (Days)** | How many days it has to pay, such as `30` | No |
+   | Credit Limit | The most it may owe you, in your company's currency | No |
+   | **Currency** | The currency it is invoiced in when a document does not say | No |
+   | **Billing Email** | Where invoices and receipts are sent | No |
+   | **Phone** | The company's own number. A contact's number goes with the contact | Yes |
+   | **Withholding Agent** | Tick it if the client withholds tax on what it pays you | No |
+
+4. Press **Create Client**. The client is saved as a **Draft** and its page opens. Its **Required to
+   Activate** list says what it still needs ([Activate a Client or Supplier](#mdp-activate)).
+
+Your company can make more fields required in [Master Data Settings](#mdp-settings). A required field
+shows a `*`.
+
+If a client with the same name, NIU or email is already on file, the form shows **Possible duplicates**
+with the records that look alike. Open the one that is the same company rather than adding it twice.
+**Continue anyway** hides the warning when it is a different company.
+
+### Change a Client's Details {#mdp-client-edit needs="MOD-03 edit"}
+
+1. Open the client on [Master Data · Clients](/master/clients).
+2. Press **Edit** at the top of its page. The same form opens, filled in.
+3. Change what you need and press **Save Changes**.
+
+In TEST the change applies at once. In LIVE, a change to the legal name or the credit limit says **Sent
+for approval** and waits on the page until it is decided ([Changes That Wait for Approval](#mdp-approvals)).
+The rest applies at once.
+
+#### Messages You May See
+
+| Message | What it means | What to do |
+|---|---|---|
+| Client created | The client is saved as a draft | Add its papers, then activate it |
+| Sent for approval | The change waits for your company's approver (LIVE only) | Nothing: you are told when it is decided |
+| Not an email address. | An email field is not an address | Correct it |
+| Enter a whole number of days. | **Payment Terms (Days)** is not a whole number | Type a number such as `30` |
+| Cannot be negative. | An amount is below zero | Enter `0` or more |
+| Use a 3-letter currency code. | The currency is not a code such as `XAF` | Pick one from the list |
+
+#### Related
+
+- [A Client's or Supplier's Page](#mdp-party-360)
+- [Import Clients or Suppliers](#mdp-import)
+
+## A Client's or Supplier's Page {#mdp-party-360 screen=/master/clients}
+
+A client's page, and a supplier's, holds everything about it: its standing, its money, its papers and
+people, and what it is working on with you.
+
+![A client's page](shot:mdp-client-page)
+
+| Part | What it shows |
+|---|---|
+| The name | Its legal name, and its reference and NIU under it, such as *SBX-CL-0001 · NIU M0100CL0001* |
+| The compliance pill | **OK**, **Warn**, **Escalated**, **Onboarding** while a draft is being set up, or **Documents Missing** when an active record lacks a paper |
+| The status pill | Draft, Pending Review, Active, Suspended, Deactivated or Archived |
+| **Verified** | Someone has checked its papers against the originals ([Verify a Client or Supplier](#mdp-verify)) |
+| AVL Approved | A supplier on your approved vendor list (suppliers only) |
+| The envelope | Writes an email to it, when it has an email address |
+| **Edit** | Opens its details form |
+| The ⋮ (**Client Actions** or **Supplier Actions**) | Everything else you may do to it ([Actions on a Client or Supplier](#mdp-lifecycle)) |
+| The figures | A client's **Outstanding**, **Overdue**, **Credit Available**, **YTD Revenue** and **Files in Progress**. A supplier's **Payables**, **Overdue**, **YTD Spend** and **Open POs** |
+
+Under the figures are its tabs. A number beside a tab counts what it holds.
+
+| Tab | What it holds |
+|---|---|
+| **Overview** | Who is told about it, its compliance, its aging and, for a supplier, its scorecard and terms |
+| **Documents** | Its papers, their scans and whether each is verified ([Papers and Scans](#mdp-documents)) |
+| **Contacts** | The people you deal with there, with **Message**, **Email**, **Call** and **WhatsApp** on each |
+| **Addresses** | Its addresses, the primary one first |
+| **Banks** | Its bank and mobile money accounts. An account number shows hidden until a finance person reveals it |
+| **Registrations** | Its tax and trade numbers, one row per kind and country: NIU, RCCM and others |
+| **Owners** | Its beneficial owners |
+| **Operations** | Its operations files, with their status, milestone and value (clients only) |
+| **Quote Requests** | Every request for a quotation it has made (clients only) |
+| **Financial** | Its invoices, or for a supplier its bills, with their status, due date and total |
+| **Portal** | Who at the client may sign in to your client portal, what you asked them for and the payments they reported (clients only, when your company has the portal) |
+| **Messages** | What the client wrote from the portal (clients only) |
+
+A tab or figure from an area your role cannot open is not drawn. A salesperson, for example, sees no
+**Operations**, **Financial** or **Portal** tab and no **Files in Progress**.
+
+On **Contacts**, **Addresses**, **Banks**, **Registrations** and **Owners**, press **+ Add** to add a row.
+Each row has **Edit**, **Set as Primary** where it applies, and **Remove**, which asks first.
+
+### The Overview Tab {#mdp-overview}
+
+| Card | What it shows |
+|---|---|
+| **Account Manager** | The colleague who looks after the client, with **Assign**, or **Change** and **Remove** once someone is named. Until someone is, the client's messages go to your client inbox team |
+| **Also Notify** | Colleagues told too. **Add a Person** adds one |
+| Told about this client | Who is told when the client writes, sends a document or asks for a quote: in the app, by phone notification and by email |
+| **Compliance** | **Required to Activate**: what it still needs before it can be activated. Below it, compliance issues on an active record, such as a paper that expires soon. **No open flags.** when there is nothing |
+| **Aging** | What it owes you by age: **Current**, **1-30**, **31-60**, **61-90** and **90+** days. A supplier shows **Aging (Payables)**, what you owe it |
+| **Possible Duplicates** | Other records that look like the same company, with **Merge** ([Merge a Duplicate](#mdp-merge)) |
+| **AVL Scorecard** | A supplier's score out of 100, overall and for compliance, fulfilment, claims, disputes, responsiveness and safety (suppliers only) |
+| **Supplier Terms** | A supplier's **Payment Methods**, **Rating**, **Withholding Rate** and **Non-Resident** (suppliers only) |
+
+### Assign an Account Manager {#mdp-account-manager needs="MOD-03 edit or MOD-64C edit"}
+
+1. Open the client and stay on **Overview**.
+2. Press **Assign** on **Account Manager**, or **Change** if someone is named.
+3. Pick the colleague and save. They are told about the client from now on.
+4. To tell more people, press **Add a Person** under **Also Notify**.
+
+### Papers and Scans {#mdp-documents}
+
+**Documents** lists a client's or supplier's papers: its trade register extract, its taxpayer card, its
+attestation of fiscal compliance and the others your company asks for.
+
+![A client's papers](shot:mdp-client-documents)
+
+| Column | What it shows |
+|---|---|
+| **Type** | The kind of paper, such as *Business Licence / RCCM* |
+| **Number** | The number printed on it |
+| **Expires** | When it runs out, if it does. It is flagged on **Overview** as the day approaches |
+| **Scan** | Whether a scan is on file |
+| **Verification** | Whether someone checked the scan against the original |
+| **File** | **View** opens the scan; **Replace** puts a new one in its place |
+
+A paper counts towards activation only once its scan is on file and verified. You can record a paper
+first and attach the scan later.
+
+### Add a Paper {#mdp-document-add needs="MOD-03 create or MOD-04 create"}
+
+1. Open the client or supplier and press **Documents**.
+2. Press **+ Add**.
+3. Pick the **Type**, and fill in its number, who issued it, when, and when it expires if it does.
+4. Attach the scan, a PDF or a clear photo, and save. The row reads **Scanned**.
+5. Once you have checked the scan against the original, press **Verify** on its row. The row reads
+   **Verified**.
+
+Press **Remove** on a row to take a paper away. You are asked first, and its file goes to the
+[Library · Trash](/library/trash) for 30 days.
+
+#### Messages You May See
+
+| Message | What it means | What to do |
+|---|---|---|
+| Attach a scan before verifying this document. | The paper has no scan yet | Attach the scan, then press **Verify** |
+| The attached scan is not ready yet. | The scan is still being stored | Wait a moment and press **Verify** again |
+| Scan attached: the document is now marked scanned. | The scan is on file | Press **Verify** once you have checked it |
+
+## Actions on a Client or Supplier {#mdp-lifecycle screen=/master/clients needs="MOD-03 edit or MOD-04 edit"}
+
+Everything you do to a client or supplier other than editing it is in the ⋮ at the top of its page,
+**Client Actions** or **Supplier Actions**. It offers only what applies to this record now.
+
+![The Client Actions menu](shot:mdp-client-actions)
+
+| Action | What it does | Offered when |
+|---|---|---|
+| **Verify** | Records that its papers were checked against the originals | Every required paper has a verified scan, and it is not yet verified |
+| **Activate** | Makes it usable on files, quotations, invoices or purchase orders | It is a draft, pending review, suspended or deactivated |
+| **Convert to Supplier** or **Convert to Client** | Starts the same company in the other register | It has no counterpart yet, and you may add to the other register |
+| **View Supplier** or **View Client** | Opens its counterpart | It has one, and you can open that register |
+| **Unblock** | Lifts a block | It is blocked |
+| **Deactivate** | Stops it being chosen on new work. It can be activated again | It is active, suspended or pending review |
+| **Deactivate Instead** | Offered in place of discarding a draft that already has history | A draft with files, quotations or invoices |
+| **Block** | Stops all work with it, with a reason | It is not blocked |
+| **Discard Draft** | Deletes a draft that was never used | It is a draft with no history, and you may discard |
+
+The destructive ones, **Deactivate**, **Block** and **Discard Draft**, are at the bottom and ask first.
+
+### Activate a Client or Supplier {#mdp-activate needs="MOD-03 edit or MOD-04 edit"}
+
+1. Open the record. On **Overview**, read **Required to Activate**: each line is a paper or a field it
+   still needs, such as *Legal name not set* or *Missing Business Licence / RCCM*.
+2. Add what is missing: the legal name with **Edit**, each paper with its scan on **Documents**
+   ([Add a Paper](#mdp-document-add)).
+3. When **Required to Activate** is gone, press the ⋮ and **Activate**.
+
+If anything is still missing, Activate refuses and names it at the top of the page, for example *Missing
+Business Licence / RCCM. Legal name not set.* Nothing changes until the list is clear.
+
+In TEST it is active at once. In LIVE it says **Sent for approval** and becomes active when your
+approver approves it.
+
+### Verify a Client or Supplier {#mdp-verify needs="MOD-03 edit or MOD-04 edit"}
+
+1. Check each paper's scan against the original, and press **Verify** on each row on **Documents**.
+2. Press the ⋮ and **Verify**. The **Verified** pill appears beside the status. A supplier also becomes
+   AVL Approved.
+
+### Block or Unblock {#mdp-block needs="MOD-03 edit or MOD-04 edit"}
+
+Block a client or supplier you must stop working with now, such as a sanctions hit or a fraud.
+
+1. Press the ⋮ and **Block**.
+2. Write the reason. It shows at the top of the record to everyone, after **Blocked**.
+3. Press **Block**.
+
+To lift it, press the ⋮ and **Unblock**. Both wait for approval in LIVE.
+
+### Deactivate {#mdp-deactivate needs="MOD-03 edit or MOD-04 edit"}
+
+1. Press the ⋮ and **Deactivate**.
+2. Read what it does: it can no longer be chosen on new files, quotations or invoices (or new purchase
+   orders, for a supplier). What already exists stays.
+3. Press **Deactivate**. To use it again later, press **Activate**.
+
+### Discard a Draft {#mdp-discard needs="MOD-03 delete or MOD-04 delete"}
+
+A draft added by mistake and never used can be deleted.
+
+1. Press the ⋮ and **Discard Draft**.
+2. Read what goes with it: its contacts, addresses, registrations, documents and portal access. A full
+   copy is kept in the audit trail.
+3. Press **Discard Draft Client** (or **Discard Draft Supplier**).
+
+A draft that already has files, quotations or invoices cannot be discarded: the menu offers **Deactivate
+Instead**.
+
+### Convert to the Other Register {#mdp-convert needs="MOD-03 create or MOD-04 create"}
+
+A company you bill can also become one you buy from, and the other way round.
+
+1. Press the ⋮ and **Convert to Supplier** (or **Convert to Client**).
+2. Confirm. A draft starts in the other register with the same legal name and registrations, linked to
+   this one. Its banks, contacts and addresses start empty.
+3. Complete and activate the new draft there. **View Supplier** (or **View Client**) now opens it.
+
+### Merge a Duplicate {#mdp-merge needs="MOD-03 edit or MOD-04 edit"}
+
+When the same company was added twice, **Possible Duplicates** on **Overview** lists the other record.
+
+1. Open the record you want to keep.
+2. Press **Merge** on the duplicate in **Possible Duplicates**. **Merge Duplicate** opens, with the
+   **Survivor (Kept)** and the **Loser (Archived)**, and the records that will move across.
+3. Type the survivor's reference to confirm, such as `SBX-CL-0001`, and press **Merge**.
+
+Everything on the duplicate moves to the survivor, its names are kept as aliases, and it is archived,
+never deleted.
+
+> **Important:** A merge cannot be undone from the screen.
+
+#### Messages You May See
+
+| Message | What it means | What to do |
+|---|---|---|
+| Client activated, Supplier activated | It is active (TEST, or approved in LIVE) | Nothing |
+| Sent for approval | The action waits for your company's approver (LIVE only) | Nothing: you are told when it is decided |
+| Missing Business Licence / RCCM. Legal name not set. (for example) | Activate refused: these are still needed | Add each one, then press **Activate** again |
+| Cannot verify yet: every required document needs a verified scan on file. | A required paper has no verified scan | Attach and verify it on **Documents** |
+| This client is blocked. Unblock it before verifying it. | A blocked record cannot be verified | Press **Unblock** first |
+| A block reason is required. | **Block** needs a reason | Write why |
+| Only a draft client can be discarded. Deactivate instead. | It is no longer a draft | Press **Deactivate** |
+| This client already has 2 operations files. Deactivate instead. (for example) | It has history, so it cannot be deleted | Press **Deactivate Instead** |
+| A record cannot be merged into itself. | Survivor and duplicate are the same record | Pick the other record |
+| That record has already been merged. | The duplicate was merged before | Nothing to do |
+| Merge submitted for approval | The merge waits for your approver (LIVE only) | Nothing |
+| Records merged | The duplicate is merged and archived | Nothing |
+
+## Changes That Wait for Approval {#mdp-approvals screen=/master/clients}
+
+In LIVE, a change that matters is not made by the person who asks for it. It waits for your company's
+approver. In TEST nothing waits.
+
+| Waits for approval in LIVE | |
+|---|---|
+| Clients and suppliers | Activating, deactivating or any status change, the legal name, the credit limit, a bank account, a tax number, **Verify**, **Block** and **Unblock**, and **Merge** |
+| Corporate entities | A change of status |
+
+Who approves is your company's approval chain for that register: *Client change approval*, *Supplier
+change approval* and *Corporate entity change approval*, in
+[Control · Approval Chains](/control/approval-chains). Each starts with one step, the CEO. Your company
+can change it there: a head of operations, finance, several steps in turn.
+
+![A change waiting on a client's page](shot:mdp-pending-change)
+
+1. When you raise one of these changes, the screen says **Sent for approval**. The change shows at the top
+   of the record under **Changes Waiting for Approval**, with **Pending Approval**, what changes from and
+   to, who raised it, who decides it and the reason.
+2. Your approver is told. They see it on the record and in [Control · Approvals](/control/approvals),
+   named after the client, supplier or company.
+3. They press **Approve**, or **Reject** with the reason. The change applies, or not, and you are told.
+
+You never approve your own change: the card says **You raised this, so someone else decides it.** The CEO
+can decide their own with **Approve as CEO** or **Reject as CEO**, and that is recorded as such in the
+audit trail.
+
+### Approve or Reject a Change {#mdp-approve}
+
+1. Open the record from the notification, or from [Control · Approvals](/control/approvals).
+2. Read **Changes Waiting for Approval** at the top of the record: what changes, from what to what, who
+   raised it and why.
+3. Press **Approve**. Or press **Reject**, write the **Reason for Rejection** (the person who raised it
+   reads it) and press **Reject Change**.
+
+#### Messages You May See
+
+| Message | What it means | What to do |
+|---|---|---|
+| Change approved | It is applied | Nothing |
+| Change rejected | It is not applied; the person who raised it reads your reason | Nothing |
+| You raised this change, so someone else must approve it. | You tried to approve your own change | Leave it to your approver |
+| This change was already approved. (or rejected) | Someone decided it first | Nothing |
+
+#### Related
+
+- [Control · Approval Chains](/control/approval-chains)
+- [Read an Alert or an Approval](#ws-today-alerts)
+
+## Suppliers {#mdp-suppliers screen=/master/suppliers}
+
+Suppliers works like [Clients](#mdp-clients): the list, the search, the page beside it and the same
+actions. What differs is what a supplier needs for you to pay it.
+
+![The Suppliers list and a supplier's page](shot:mdp-suppliers)
+
+A supplier's page has **Overview**, **Documents**, **Contacts**, **Addresses**, **Banks**,
+**Registrations**, **Owners** and **Financial**. Its figures are **Payables**, **Overdue**, **YTD
+Spend** and **Open POs**, and its **Overview** adds the **AVL Scorecard** and **Supplier Terms**.
+
+### Add a Supplier {#mdp-supplier-new needs="MOD-04 create"}
+
+1. Open [Master Data · Suppliers](/master/suppliers).
+2. Press **New Supplier**.
+3. Fill in the form. **Country** and **Legal Name** are needed. Beyond what a client has:
+
+   | Field | What to enter |
+   |---|---|
+   | **Category** | The kind of supplier, such as Shipping Line, Transporter or Customs Broker. **+** adds a category that is missing |
+   | **Payment Methods** | How you pay it: **Bank Transfer**, **Cheque**, **Cash**, **Mobile Money**, one or several |
+   | **Withholding Rate (%)** | The tax withheld on its invoices, when it differs from the rule for where it is resident |
+   | **Email** | Where purchase orders are sent |
+   | **Rating** | Your rating of it, 1 to 5 |
+   | **Non-Resident for Withholding** | Tick it for a supplier taxed as foreign |
+
+4. Press **Create Supplier**. It is saved as a **Draft**: add its papers and its bank account on
+   **Banks**, then activate it ([Activate a Client or Supplier](#mdp-activate)).
+
+#### Messages You May See
+
+| Message | What it means | What to do |
+|---|---|---|
+| Rating is 1 to 5. | The rating is out of range | Pick 1 to 5 |
+| Enter a percentage between 0 and 100. | **Withholding Rate (%)** is out of range | Correct it |
+| Type the full number: a hidden value cannot be saved. | A bank number was left hidden while editing | Type the whole number |
+| Bank account added | The account is saved (TEST), or waits for approval (LIVE) | Nothing |
+
+## Import Clients or Suppliers {#mdp-import screen=/master/clients/import needs="MOD-03 create, MOD-03 edit"}
+
+To add many clients or suppliers at once, fill in the Excel template and load it. Each row is checked
+against the records on file with the same duplicate check as the form.
+
+![Importing clients from the template](shot:mdp-import)
+
+- A new company is added as a **Draft**, as if typed on the form.
+- A company already on file only gains the fields it leaves empty. Nothing recorded is changed.
+- A row that looks like a record on file, but not certainly, waits for you to pick which record it is.
+
+### Import a List {#mdp-import-run needs="MOD-03 create, MOD-03 edit"}
+
+1. Open [Master Data · Clients](/master/clients), press the ⋮ beside the gear and **Import**. For
+   suppliers, do the same on [Master Data · Suppliers](/master/suppliers).
+2. Press **Download Template**. The file has a sheet to fill (**Clients** or **Suppliers**) and a
+   reference sheet with your companies, categories, countries and document types.
+3. Fill one company per row from row 2. A row may carry its primary contact and up to two papers
+   (their type and number; the scan is added later on **Documents**). A supplier row may also carry one
+   bank account.
+4. Under **Upload the Filled Template**, drop the file or choose it. Nothing is saved yet.
+5. Read **What Happens**: each row with its **Outcome**, **New**, **On File** (and the fields it fills),
+   **To Pick** or **Problems**. Use **Show rows** to see one kind only.
+6. For each row **To Pick**, choose the record it is, or **A different one: create a new**, or leave the
+   row out.
+7. Press **Load**. **Import Finished** says how many were created, filled, skipped and not loaded.
+
+Rows with problems are not loaded. Fix them in the file and upload it again: rows already loaded then
+show as already on file.
+
+A role that can add but not change records cannot import, because an import also fills records on file.
+
+#### Messages You May See
+
+| Message | What it means | What to do |
+|---|---|---|
+| Upload the filled .xlsx template | The file is not the template, or is empty | Download the template and fill it |
+| No clients found. Fill the Clients sheet from row 2 and upload it again | The sheet has no rows | Fill from row 2 |
+| This file has 2500 rows. Split it into files of 2000 or fewer (for example) | Too many rows in one file | Split the file |
+| Some columns were not recognised | A header is not one of the template's | Use the template's headers; those cells were ignored |
+| Ask an administrator to add both to your role. | Importing needs both add and change on the register | Ask your administrator |
+
+## Master Data Settings {#mdp-settings screen=/master/clients needs="MOD-03 edit or MOD-04 edit"}
+
+The gear on Clients or Suppliers opens **Master Data Settings**: how your company wants clients and
+suppliers kept. Pick **Clients** or **Suppliers** at the top, then a tab.
+
+| Tab | What you set |
+|---|---|
+| **Required Fields** | For each field of the form, **Required** (it cannot be saved without it) and **Required to Activate** (it can be saved, but not activated without it). Press **Save Configuration** |
+| **Categories** | The categories offered on the form |
+| **Document Types** | The papers your company asks for, which apply to whom, and which are required to activate |
+| **Client Portal** | What your clients may do in the portal (clients only) |
+
+A paper or field marked required to activate appears on every draft's **Required to Activate** list.
+
+## Corporate Entities {#mdp-entities screen=/master/corporate-entities}
+
+Corporate Entities are your own companies: the legal entities that bill, buy, employ staff and report.
+Their details print on every invoice and document they issue.
+
+![A corporate entity's page](shot:mdp-entity)
+
+| Part | What it shows |
+|---|---|
+| The list | Each company by code and name, such as *SBX · Smart Logistics Sandbox SARL*, with its status |
+| **New Entity** | Opens the form to add one ([Add a Corporate Entity](#mdp-entity-new)) |
+| The header | Its legal name, status, legal form, country and accounting framework, its code and trading name |
+| **Edit Details** | Opens its details form |
+| The ⋮ (**Entity Actions**) | **Change Status**, **Edit Group Structure** and **Change Operation Reference Prefix** |
+| The figures | **Shareholders**, ownership recorded, **Employees**, **Subsidiaries** and **Journal Entries**. A figure opens what it counts, if you can open that area |
+
+| Tab | What it holds |
+|---|---|
+| **Overview** | Its profile, incorporation, the defaults other modules carry over (currency, payroll country, language, fiscal year, prefixes, VAT) and what its letterhead prints |
+| **Identity & Registrations** | Its tax and trade numbers, one row per country, with **Add Registration** |
+| **Documents** | Its statutes, tax clearances, licences and insurance, with **Add Document**. Tick documents to share them by email or download them together |
+| **Tax & Jurisdiction** | Its tax registrations and its **Filing Calendar** ([Its Filing Calendar](#mdp-filing)) |
+| **People & Shareholding** | Its shareholders, with **Add Shareholder**, and its directors, officers and signatories, with **Add Person** and **Add Role** |
+| **Contacts & Addresses** | Its addresses, the **Registered Office** first, and its departmental contacts, with **Add Address** and **Add Contact** |
+| **Structure** | Its place in your group: parent, ownership, consolidation, its subsidiaries and establishments, with **Edit Structure** and **Add Establishment** |
+| **Banking & Treasury** | Its accounts, read only. The primary one prints on its documents. **Open Treasury** manages them |
+| **Letterhead** | What its documents print at the top and bottom, in French and English, with **Save Wording and Brand** |
+| **Renewals** | What has expired or expires soon: **Expired**, **Due Now** and **Approaching** |
+| **Working Calendar** | Its opening hours and public holidays, with **Add a Holiday** and **Give This Entity Its Own Calendar** |
+| **Public Story** | Whether your public website shows it, and what it says |
+
+### Add a Corporate Entity {#mdp-entity-new needs="MOD-01 create"}
+
+1. Open [Master Data · Corporate Entities](/master/corporate-entities).
+2. Press **New Entity**.
+3. Fill in at least the **Code**, a short key that leads its references (it cannot be changed later),
+   and the **Legal Name**. The rest can follow: its country and **Legal Form**, contact, **Registered
+   Office**, incorporation and capital, **Document Prefix**, **Accounting Framework**, **Default Currency**,
+   **Payroll Country**, **VAT Registered** and its **Parent Entity** in your group.
+4. Pick the **Opening Status**: **Draft** to complete it later, **Pending Review** or **Active**.
+5. Press **Create entity**. Its page opens.
+
+### Change an Entity's Status {#mdp-entity-status needs="MOD-01 edit"}
+
+1. Open the entity, press the ⋮ and **Change Status**.
+2. Pick the **New Status**. Only the moves allowed from its current status are offered. **Archived** is
+   marked **Permanent**.
+3. Write the **Reason**. It is recorded on the audit trail.
+4. Press **Update Status**. In LIVE it says **Sent for approval** and waits for your approver.
+
+### Its Filing Calendar {#mdp-filing}
+
+The **Filing Calendar**, on **Tax & Jurisdiction**, lists the statutory filings the company owes, made
+from its tax registrations: a *VAT Return* each month, for example, due on the day its registration says.
+
+![An entity's tax registration and filing calendar](shot:mdp-entity-filing)
+
+| Column | What it shows |
+|---|---|
+| **Obligation** | What is owed and in which country |
+| **Period** | The month or quarter it covers |
+| **Due** | The day it must be filed |
+| **Responsible** | The colleague who files it |
+| **Status** | **Pending**, **Done** or **Waived** |
+
+### Keep the Filing Calendar {#mdp-filing-keep needs="MOD-01 edit"}
+
+1. Add the company's tax registration first: **Add Tax Registration** on **Tax & Jurisdiction**, with its
+   tax, number, regime and filing rhythm.
+2. Press **Generate Now** to bring the calendar up to date at once. It also updates each night.
+3. On a row, press **Assign** to name who files it, **Mark Done** once it is filed, or **Waive** with the
+   reason when it is not owed.
+
+#### Messages You May See
+
+| Message | What it means | What to do |
+|---|---|---|
+| Sent for approval | The status change waits for your approver (LIVE only) | Nothing |
+| Removed. | A row was removed after you confirmed | Nothing |
+
+#### Related
+
+- [Tax](/master/tax-jurisdictions)
+- [Updating Rates for a New Finance Law](#rates-where)
+
+```shot mdp-clients
+open: /master/clients
+as: arlette
+device: desktop
+marks:
+  1: searchbox "Search Clients" | Search every client
+  2: button "New Client" | Add a client
+  3: button "Client Actions" | Everything else you may do to it
+  4: button "Edit" | Change its details
+```
+
+```shot mdp-client-new
+open: /master/clients
+as: arlette
+device: desktop
+do:
+  - click: button "New Client"
+  - wait: dialog
+crop: modal
+marks:
+  1: textbox "Legal Name" | The name on its trade register extract
+  2: textbox "NIU (Taxpayer Number)" | Its taxpayer number, or No NIU
+```
+
+```shot mdp-client-page
+open: /master/clients
+as: josiane
+device: desktop
+marks:
+  1: button "Client Actions" | Activate, deactivate, block and the rest
+  2: nav[aria-label="Client sections"] button:has-text("Documents") | Its papers and scans
+  3: button "Change" | Its account manager
+```
+
+```shot mdp-client-documents
+open: /master/clients?tab=Documents
+as: josiane
+device: desktop
+marks:
+  1: button "+ Add" | Add a paper
+  2: text "ACF/DGI/2026/08812" | A paper, its scan and whether it was checked against the original
+```
+
+```shot mdp-client-actions
+open: /master/clients
+as: josiane
+device: desktop
+do:
+  - click: text "Mbanga Fruits & Légumes SARL"
+  - wait: 1500
+  - click: button "Client Actions"
+  - wait: menu
+marks:
+  1: menuitem "Activate" | Activate once Required to Activate is clear
+  2: menuitem "Discard Draft" | Delete a draft never used
+```
+
+```shot mdp-pending-change
+open: /master/clients
+as: patrick
+env: live
+device: desktop
+marks:
+  1: section[aria-labelledby="pending-approval-title"] | What waits for your approver, and who raised it
+  2: button "Approve" | Applies the change
+  3: button "Reject" | Refuses it, with the reason
+```
+
+```shot mdp-suppliers
+open: /master/suppliers
+as: serge
+device: desktop
+do:
+  - click: text "Maersk Cameroun"
+  - wait: 1500
+marks:
+  1: button "New Supplier" | Add a supplier
+  2: nav[aria-label="Supplier sections"] button:has-text("Banks") | How it is paid
+```
+
+```shot mdp-import
+open: /master/clients/import
+as: arlette
+device: desktop
+marks:
+  1: button "Download Template" | The Excel template
+  2: text "Upload the Filled Template" | Load the filled file
+```
+
+```shot mdp-entity
+open: /master/corporate-entities
+as: josiane
+device: desktop
+marks:
+  1: button "New Entity" | Add one of your companies
+  2: button "Edit Details" | Change its details
+  3: button "Entity Actions" | Change Status and the rest
+```
+
+```shot mdp-entity-filing
+open: /master/corporate-entities?tab=Tax+%26+jurisdiction
+as: josiane
+device: desktop
+do:
+  - scroll: button "Mark Done"
+crop: viewport
+marks:
+  1: button "Generate Now" | Bring the calendar up to date
+  2: button "Assign" | Name who files it
+  3: button "Mark Done" | Record that it was filed
+  4: button "Waive" | Not owed, with the reason
+```

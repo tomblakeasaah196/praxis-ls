@@ -146,3 +146,12 @@ describe("Filing Calendar · D8", () => {
     );
   });
 });
+
+describe("obligation names keep their acronyms", () => {
+  it("reads VAT Return, not Vat return; DSF stays DSF", async () => {
+    const { obligationLabel } = await import("./entity-labels");
+    expect(obligationLabel("VAT_RETURN")).toBe("VAT Return");
+    expect(obligationLabel("IS_INSTALMENT")).toBe("Corporate Tax Instalment");
+    expect(obligationLabel("DSF")).toBe("DSF");
+  });
+});

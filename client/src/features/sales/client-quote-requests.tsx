@@ -73,8 +73,8 @@ export function ClientQuoteRequestsTab({
     <div className="space-y-3">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h4 className="text-sm font-semibold text-foreground">{tr("Quote requests")}</h4>
-          <p className="micro">{tr("Every request for this client — from the desk, their portal, the website or an email.")}</p>
+          <h4 className="text-sm font-semibold text-foreground">{tr("Quote Requests")}</h4>
+          <p className="micro">{tr("Every request for this client: from the desk, their portal, the website or an email.")}</p>
         </div>
         {canCreate ? (
           <div className="flex flex-wrap items-end gap-2">

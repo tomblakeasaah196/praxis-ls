@@ -828,7 +828,7 @@ verified, CI driven to green, merged. Add the chapter to the table below.
 | Finance | | | | |
 | Costing | | | | |
 | People & HR | | | | |
-| Master Data | | | | |
+| Master Data | `master-data.md` (the Configure introduction and the nine sections); group 1 of 3: `master-data-parties.md` (Clients, Suppliers, Corporate Entities). Group 2 (Treasury, Currencies, Tax) and group 3 (Service Types, Financial Dictionary, Expense Rates) have their own chats | 1 and 10 pictures | to come: group 1 is filmed in its own chat once the chapter has merged | 14/12/2026 |
 | Vault & Compliance | | | | |
 | Governance & Security | | | | |
 | AI Control | | | | |
@@ -973,3 +973,14 @@ And while building PR 1, found and not fixed there (each belongs to another PR o
   opens them there, and the chapter says who is told and when (at once, a reminder after a day, the CEO
   after two). Getting Started's Notifications says an approval reaches the phone, or email without one.
   The My Workspace pictures were retaken; none changed beyond a pixel.
+- 15/12/2026 · JBS Praxis with the Master Data group 1 chat · Master Data is three chats, three chapters and
+  three videos. This one audited Clients, Suppliers and Corporate Entities
+  (`doc/MASTER_DATA_PARTIES_AUDIT_2026-12-14.md`), asked eight questions (D1 to D8: one approval chain per
+  register with a default CEO step, LIVE only; Activate refuses until complete; only Mail and Edit stay in
+  view; the real company names stay; a Sales cast member; a few fields added and Settings trimmed; an
+  import engine, built in its own chat; Filing Calendar actions), and the fixes and the import merged in
+  PR 858 and PR 859. The chapter PR adds `master-data.md` and `master-data-parties.md`, Arlette Nkoulou
+  (Sales) to the cast, `ensureMasterDataParties` to the pictures' prepare (a complete client and supplier
+  with verified scans, a draft client, the company's VAT registration, papers and bank), and fixes found
+  while writing: acronyms in an entity's header pills and in the Filing Calendar, the Quote Requests
+  heading, a portal-off line on a client's Documents tab, and the entity menu's name.
