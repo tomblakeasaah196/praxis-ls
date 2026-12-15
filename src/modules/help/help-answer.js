@@ -213,12 +213,13 @@ function within(ms, promise, fallback) {
 /**
  * @param {string} q
  * @param {object} reader  help.service.readerOf()
- * @param {{client: object, user: object, key?: string}} ctx  a tenant client, the signed-in person
+ * @param {{client: object, user: object, key?: string, lang?: "en"|"fr"}} ctx  a tenant
+ *        client, the signed-in person, and their language (the sources' titles are in it)
  */
-async function answer(q, reader, { client, user, key }) {
+async function answer(q, reader, { client, user, key, lang }) {
   const ai = await aiFor(client, key);
   if (!ai.ask) return { answer: null };
-  const found = await service.search({ q, limit: MAX_SOURCES }, reader, { meaning: ai.meaning, moments: 3 });
+  const found = await service.search({ q, limit: MAX_SOURCES, lang }, reader, { meaning: ai.meaning, moments: 3 });
   const sources = pickSources(found, reader);
   if (!sources.length) return { answer: null };
 

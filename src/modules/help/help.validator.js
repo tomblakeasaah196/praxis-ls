@@ -15,6 +15,7 @@ const check = (schema, from, into, message) => (req, _res, next) => {
 };
 
 module.exports = {
+  contents: check(shared.contentsQuery, "query", "helpQuery", "Invalid help address"),
   chapter: check(shared.chapterParams, "params", "helpParams", "Invalid help address"),
   chapterQuery: check(shared.chapterQuery, "query", "helpQuery", "Invalid help address"),
   image: check(shared.imageParams, "params", "helpParams", "Invalid help picture"),

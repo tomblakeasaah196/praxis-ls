@@ -26,7 +26,13 @@
  *   9. ON A CHANGE: a branch that changes code a chapter covers (its sections' feature folders, its
  *      `covers`, the code its pictures count) without touching that chapter or its pictures, unless the
  *      PR body or a commit message says `Help-unchanged: <reason>`. Until an area has a chapter,
- *      its screens are not held to this.
+ *      its screens are not held to this;
+ *  10. a chapter's French file (`<chapter>.fr.md`, doc/HELP_CENTER.md §5.4) that does not parse, has
+ *      no English chapter, or is not in step with its English: the same sections, tasks, steps,
+ *      bullets, notes, rows, pictures, links and grants in the same order, the same **bold** names
+ *      (the screen's, in English), and every picture's captions in a ```legend block; and ON A
+ *      CHANGE, an English chapter changed without its French, unless the PR body or a commit
+ *      message says `French-unchanged: <reason>`.
  *
  * Reads files and git only; no database, no browser.
  */
@@ -35,6 +41,7 @@ const path = require("node:path");
 const { execFileSync } = require("node:child_process");
 const { URLSearchParams } = require("node:url");
 const { parseChapter } = require("../packages/shared/guide/parse");
+const { translateChapter } = require("../packages/shared/guide/translate");
 const { parseAreas } = require("../packages/shared/guide/areas");
 const src = require("./guide/sources");
 
@@ -265,6 +272,7 @@ function branchChange() {
 }
 
 const HELP_UNCHANGED = /^\s*Help-unchanged:\s*\S.*$/m;
+const FRENCH_UNCHANGED = /^\s*French-unchanged:\s*\S.*$/m;
 
 /** Is `file` under one of `paths` (a folder or a file)? */
 const under = (file, paths) => paths.some((p) => file === p || file.startsWith(`${p.replace(/\/+$/, "")}/`));
@@ -293,7 +301,10 @@ function check(o = {}) {
   const cast = o.cast || castKeys();
   const videos = manifests(dir);
 
-  const files = fs.existsSync(dir) ? fs.readdirSync(dir).filter((f) => f.endsWith(".md") && f !== "README.md").sort() : [];
+  const all = fs.existsSync(dir) ? fs.readdirSync(dir).filter((f) => f.endsWith(".md") && f !== "README.md").sort() : [];
+  const FRENCH = /\.fr\.md$/;
+  const files = all.filter((f) => !FRENCH.test(f));
+  const frenchFiles = all.filter((f) => FRENCH.test(f));
   const chapters = [];
   for (const f of files) {
     const file = relOf(path.join(dir, f));
@@ -407,6 +418,28 @@ function check(o = {}) {
     });
   }
 
+  // 10 · French files: an English chapter each, in step with it, no dash, no tenant.
+  const french = [];
+  const bySlug = new Map(chapters.map((c) => [c.slug, c]));
+  for (const f of frenchFiles) {
+    const file = relOf(path.join(dir, f));
+    const slug = f.replace(FRENCH, "");
+    const text = read(path.join(dir, f));
+    const en = bySlug.get(slug);
+    if (!en) { say(file, 1, `a French file with no English chapter: ${slug}.md does not exist`); continue; }
+    french.push({ slug, file, en });
+    const enClean = !problems.some((p) => p.file === en.file);
+    if (!enClean) { say(file, 1, `checked once ${en.file} is clean: a French file is held in step with a clean English chapter`); continue; }
+    for (const p of translateChapter(en.chapter, text).problems) say(file, p.line, p.msg);
+    let fence = false;
+    text.split("\n").forEach((l, i) => {
+      if (/^\s*```/.test(l)) fence = !fence;
+      if (/[–—―]/.test(l)) say(file, i + 1, "an em or en dash: use a colon, a full stop or a comma");
+      else if (!fence && !/^\s*---+\s*$/.test(l) && /(?:\s--\s|\w--\w|^--\s)/.test(l)) say(file, i + 1, "a double dash: use a colon, a full stop or a comma");
+      for (const re of tenants) if (re.test(l)) { say(file, i + 1, "a tenant's name: the guide says \"your company\" (doc/HELP_CENTER.md §6.3)"); break; }
+    });
+  }
+
   // Pictures of a chapter that does not exist.
   const imgRoot = path.join(dir, "img");
   if (fs.existsSync(imgRoot)) {
@@ -425,6 +458,20 @@ function check(o = {}) {
 
   // 9 · on a change.
   const change = o.change === undefined ? branchChange() : o.change;
+  // 10 · on a change: an English chapter does not move without its French.
+  if (change && !FRENCH_UNCHANGED.test(change.messages || "")) {
+    for (const fr of french) {
+      if (change.changed.includes(fr.en.file) && !change.changed.includes(fr.file)) {
+        say(
+          fr.file, 1,
+          `this branch changes ${fr.en.file} and not its French: bring the French in step (doc/manual/README.md, French), ` +
+            "or put `French-unchanged: <reason>` in the PR body or a commit message",
+        );
+      }
+    }
+  } else if (change) {
+    notes.push(`rule 10: ${change.messages.match(FRENCH_UNCHANGED)[0].trim()}`);
+  }
   if (!change) {
     notes.push("rule 9 skipped: no base to compare with (set GUIDE_BASE, or fetch origin/main)");
   } else if (HELP_UNCHANGED.test(change.messages || "")) {
@@ -445,11 +492,11 @@ function check(o = {}) {
     }
   }
 
-  return { problems, notes, chapters: chapters.length };
+  return { problems, notes, chapters: chapters.length, french: french.length };
 }
 
 function main() {
-  const { problems, notes, chapters } = check();
+  const { problems, notes, chapters, french } = check();
   for (const n of notes) console.error(`check:guide: ${n}`);
   if (problems.length) {
     console.error(`\nThe guide does not follow the screens (${problems.length}):\n`);
@@ -457,9 +504,9 @@ function main() {
     console.error("\nThe format is doc/manual/README.md; the rules are doc/HELP_CENTER.md §12.1.\n");
     process.exit(1);
   }
-  console.error(`check:guide clean: ${chapters} chapter(s), every screen, link, grant, name, picture and moment checked.`);
+  console.error(`check:guide clean: ${chapters} chapter(s) and ${french} in French, every screen, link, grant, name, picture and moment checked.`);
 }
 
-module.exports = { check, shape, registered, routesOf, inlinesOf, picturesOf, lengthOf, HELP_UNCHANGED };
+module.exports = { check, shape, registered, routesOf, inlinesOf, picturesOf, lengthOf, HELP_UNCHANGED, FRENCH_UNCHANGED };
 
 if (require.main === module) main();

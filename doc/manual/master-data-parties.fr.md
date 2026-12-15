@@ -1,0 +1,730 @@
+---
+title: Données de base · Clients, fournisseurs et entités juridiques
+summary: Ajouter et tenir à jour vos clients, vos fournisseurs et vos propres sociétés : leurs documents, contacts, banques et conditions, leur activation, l'import d'une liste et les modifications soumises à approbation.
+---
+
+Trois registres ouvrent Master Data : les sociétés que vous facturez (**Clients**), celles auprès desquelles
+vous achetez (**Suppliers**, « Fournisseurs ») et vos propres sociétés (**Corporate Entities**, « Entités
+juridiques »). Chaque dossier d'opérations, devis, facture et bon de commande se rattache à l'une
+d'elles. Les commerciaux et les opérationnels ajoutent un client ; la finance et la comptabilité ajoutent un
+fournisseur et tiennent les banques et les conditions ; un administrateur tient vos propres sociétés.
+
+Un client ou un fournisseur commence en **Draft** et passe à **Active** une fois ses documents fournis. Dans
+LIVE, les modifications importantes (son statut, sa raison sociale, son plafond de crédit, un compte bancaire,
+un numéro fiscal) attendent qu'une personne les approuve. Dans TEST, tout s'applique aussitôt : vous pouvez
+vous entraîner.
+
+## Qui peut faire quoi {#mdp-access}
+
+Ce que vous pouvez faire sur ces écrans dépend de votre rôle. Voici les rôles avec lesquels démarre une
+nouvelle entreprise ; votre administrateur peut les modifier dans [Control · Roles](/control/roles).
+
+| Rôle | Clients | Fournisseurs | Entités juridiques |
+|---|---|---|---|
+| Super Admin | Voir, ajouter, modifier, supprimer un brouillon | Voir, ajouter, modifier, supprimer un brouillon | Voir, ajouter, modifier, retirer |
+| Finance | Voir, modifier | Voir, ajouter, modifier | Voir, ajouter, modifier |
+| Accountant | Voir, modifier | Voir, ajouter, modifier, supprimer un brouillon | Voir, ajouter, modifier, retirer |
+| Sales | Voir, ajouter, modifier | Voir | Voir |
+| Operations, Management et les autres rôles | Voir | Voir | Voir |
+| CEO | Tout | Tout | Tout |
+
+Un bouton que vous ne pouvez pas utiliser n'est pas affiché. Une personne qui peut seulement consulter un
+registre voit la liste et chaque page, sans **New Client** (« Nouveau client »), sans **Edit** (« Modifier »)
+et sans menu **Client Actions** (« Actions sur le client »).
+
+Qui approuve (**approves**) une modification ne dépend pas d'un rôle ici. C'est le circuit d'approbation de
+votre entreprise pour ce registre, dans [Control · Approval Chains](/control/approval-chains) : le CEO, tant
+que votre entreprise ne le change pas ([Les modifications soumises à approbation](#mdp-approvals)).
+
+Une étape revient à l'approbateur lui-même : **Verify** (« Vérifier ») sur la ligne d'un document
+([Ajouter un document](#mdp-document-add)).
+
+## Clients {#mdp-clients screen=/master/clients}
+
+Clients liste toutes les sociétés que vous facturez, avec la page de celle qui est sélectionnée à côté de la
+liste.
+
+![La liste Clients et la page d'un client](shot:mdp-clients)
+
+| Élément | Ce qu'il montre |
+|---|---|
+| Le champ de recherche | Trouve un client par son nom, sa raison sociale, son nom commercial, sa référence, son NIU ou son adresse e-mail. Il cherche parmi tous les clients, pas seulement ceux qui sont affichés |
+| La liste | Tous les clients, par nom, avec leur statut : Draft, Active, Suspended, Deactivated ou Archived. Au-delà d'une page de clients, la pagination se trouve en bas |
+| **New Client** (« Nouveau client ») | Ouvre le formulaire pour ajouter un client ([Ajouter un client](#mdp-client-new)) |
+| La roue dentée | Ouvre **Master Data Settings** (« Paramètres des données de référence ») ([Paramètres de Master Data](#mdp-settings)) |
+| Le ⋮ à côté de la roue dentée | Contient **Import** (« Importation ») ([Importer des clients ou des fournisseurs](#mdp-import)) |
+| La page | La page du client sélectionné ([La page d'un client ou d'un fournisseur](#mdp-party-360)) |
+
+Un lien vers un client depuis un autre endroit, par exemple ⌘K, une notification ou une approbation, ouvre cet
+écran sur ce client, même s'il ne figure pas sur la page de la liste que vous voyez.
+
+Sur un téléphone, la liste occupe tout l'écran. Appuyez sur un client pour ouvrir sa page, puis sur retour
+pour revenir à la liste.
+
+### Trouver un client {#mdp-client-find}
+
+1. Ouvrez [Master Data · Clients](/master/clients).
+2. Tapez dans le champ de recherche une partie du nom, la référence, par exemple `SBX-CL-0001`, le NIU ou
+   l'adresse e-mail.
+3. Appuyez sur le client dans la liste. Sa page s'ouvre à côté de la liste.
+
+Vous pouvez aussi utiliser ⌘K depuis n'importe où et taper le nom du client.
+
+[Vidéo : trouver un client](video:mdp1-clients-and-suppliers@01:21)
+
+### Ajouter un client {#mdp-client-new needs="MOD-03 create"}
+
+1. Ouvrez [Master Data · Clients](/master/clients).
+2. Appuyez sur **New Client** (« Nouveau client »). ![Le formulaire New Client](shot:mdp-client-new)
+3. Remplissez le formulaire :
+
+   | Champ | Ce qu'il faut saisir | Obligatoire |
+   |---|---|---|
+   | **Country** (« Pays ») | Le pays où le client est immatriculé. Il détermine les immatriculations et les documents qui lui sont demandés | Oui |
+   | **Legal Name** (« Raison sociale ») | Le nom inscrit sur son extrait du registre du commerce, par exemple *Société Anonyme des Brasseries du Cameroun* | Oui |
+   | **Trading Name** (« Nom commercial ») | Le nom sous lequel il exerce, s'il est différent | Non |
+   | **Category** (« Catégorie ») | Le type de client, choisi dans votre liste, par exemple Shipper, Consignee, Business Partner ou Both | Non |
+   | **Industry** (« Secteur d'activité »), **Website** (« Site web ») | Son activité et son site | Non |
+   | NIU (Taxpayer Number) | Son numéro de contribuable, par exemple `M0100CL0001`. Cochez **No NIU** (« Sans NIU ») pour un client qui n'en a pas, par exemple une société étrangère | Selon vos paramètres |
+   | RCCM (Trade Register) | Son numéro au registre du commerce | Non |
+   | **Corporate Entity** (« Entité ») | Celle de vos sociétés qui le facture. Seules les sociétés actives sont proposées | Non |
+   | **Contact Name** (« Nom du contact »), **Contact Email** (« E-mail du contact »), **Contact Phone** (« Téléphone du contact ») | La personne avec qui vous traitez. Elle devient son contact principal | Non |
+   | **Address Line** (« Ligne d'adresse »), **City** (« Ville ») | Son adresse. Elle devient son adresse principale | Non |
+   | **Account Manager** (« Chargé de compte ») | Le collègue qui s'en occupe. Il est prévenu en premier quand le client écrit, envoie un document ou demande un devis | Non |
+   | **Also Notify** (« Notifier aussi ») | Des collègues prévenus eux aussi, avec le chargé de compte et le CEO. **Add a Person** (« Ajouter une personne ») en ajoute un | Non |
+   | **Payment Terms (Days)** (« Délai de paiement (jours) ») | Le nombre de jours dont il dispose pour payer, par exemple `30` | Non |
+   | Credit Limit | Le montant maximal qu'il peut vous devoir, dans la devise de votre entreprise | Non |
+   | **Currency** (« Devise ») | La devise dans laquelle il est facturé quand un document ne la précise pas | Non |
+   | **Billing Email** (« E-mail de facturation ») | L'adresse e-mail où sont envoyés les factures et les reçus | Non |
+   | **Phone** (« Téléphone ») | Le numéro de la société elle-même. Le numéro d'un contact va avec ce contact | Oui |
+   | **Withholding Agent** (« Agent de retenue ») | Cochez-le si le client pratique une retenue à la source sur ce qu'il vous paie | Non |
+
+4. Appuyez sur **Create Client** (« Créer le client »). Le client est enregistré en **Draft** et sa page
+   s'ouvre. Sa liste **Required to Activate** (« Requis pour activer ») indique ce qui lui manque encore
+   ([Activer un client ou un fournisseur](#mdp-activate)).
+
+Votre entreprise peut rendre d'autres champs obligatoires dans [Master Data Settings](#mdp-settings). Un champ
+obligatoire affiche un `*`.
+
+Si un client avec le même nom, le même NIU ou la même adresse e-mail existe déjà, le formulaire affiche
+**Possible duplicates** avec les fiches qui se ressemblent. Ouvrez celle qui correspond à la même société
+plutôt que de l'ajouter deux fois. **Continue anyway** masque l'avertissement quand il s'agit d'une autre
+société.
+
+[Vidéo : ajouter un client](video:mdp1-clients-and-suppliers@01:38)
+
+### Modifier les informations d'un client {#mdp-client-edit needs="MOD-03 edit"}
+
+1. Ouvrez le client dans [Master Data · Clients](/master/clients).
+2. Appuyez sur **Edit** (« Modifier ») en haut de sa page. Le même formulaire s'ouvre, déjà rempli.
+3. Modifiez ce qu'il faut et appuyez sur **Save Changes** (« Enregistrer les modifications »).
+
+Dans TEST, la modification s'applique aussitôt. Dans LIVE, une modification de la raison sociale ou du
+plafond de crédit affiche **Sent for approval** (« Envoyé pour approbation ») et attend sur la page jusqu'à
+ce qu'elle soit tranchée ([Les modifications soumises à approbation](#mdp-approvals)). Le reste s'applique
+aussitôt.
+
+#### Messages que vous pouvez voir
+
+| Message | Ce qu'il signifie | Que faire |
+|---|---|---|
+| Client created | Le client est enregistré en brouillon | Ajoutez ses documents, puis activez-le |
+| Sent for approval | La modification attend l'approbateur de votre entreprise (LIVE seulement) | Rien : vous êtes prévenu quand elle est tranchée |
+| Not an email address. | Un champ d'e-mail ne contient pas une adresse | Corrigez-le |
+| Enter a whole number of days. | **Payment Terms (Days)** n'est pas un nombre entier | Saisissez un nombre, par exemple `30` |
+| Cannot be negative. | Un montant est inférieur à zéro | Saisissez `0` ou plus |
+| Use a 3-letter currency code. | La devise n'est pas un code, par exemple `XAF` | Choisissez-en une dans la liste |
+
+#### Voir aussi
+
+- [La page d'un client ou d'un fournisseur](#mdp-party-360)
+- [Importer des clients ou des fournisseurs](#mdp-import)
+
+## La page d'un client ou d'un fournisseur {#mdp-party-360 screen=/master/clients}
+
+La page d'un client, comme celle d'un fournisseur, rassemble tout ce qui le concerne : sa situation, son
+argent, ses documents et ses interlocuteurs, et ses affaires en cours avec vous.
+
+![La page d'un client](shot:mdp-client-page)
+
+| Élément | Ce qu'il montre |
+|---|---|
+| Le nom | Sa raison sociale, avec sa référence et son NIU en dessous, par exemple *SBX-CL-0001 · NIU M0100CL0001* |
+| La pastille de conformité | **OK**, **Warn**, **Escalated**, **Onboarding** pendant la mise en place d'un brouillon, ou **Documents Missing** (« Documents manquants ») quand il manque un document à une fiche active |
+| La pastille de statut | Draft, Pending Review, Active, Suspended, Deactivated ou Archived |
+| **Verified** (« Vérifié ») | Quelqu'un a contrôlé ses documents par rapport aux originaux ([Vérifier un client ou un fournisseur](#mdp-verify)) |
+| AVL Approved | Un fournisseur de votre liste de fournisseurs agréés (fournisseurs seulement) |
+| L'enveloppe | Rédige un e-mail à son intention, quand il a une adresse e-mail |
+| **Edit** (« Modifier ») | Ouvre le formulaire de ses informations |
+| Le ⋮ (**Client Actions** (« Actions sur le client ») ou **Supplier Actions** (« Actions sur le fournisseur »)) | Tout ce que vous pouvez faire d'autre sur cette fiche ([Les actions sur un client ou un fournisseur](#mdp-lifecycle)) |
+| Les chiffres | Pour un client : **Outstanding** (« Impayé »), **Overdue** (« En retard »), **Credit Available** (« Crédit disponible »), **YTD Revenue** (« Chiffre d'affaires de l'année ») et **Files in Progress** (« Dossiers en cours »). Pour un fournisseur : **Payables** (« Dettes fournisseurs »), **Overdue**, **YTD Spend** (« Dépenses de l'année ») et **Open POs** (« Bons de commande ouverts ») |
+
+Sous les chiffres se trouvent ses onglets. Un nombre à côté d'un onglet indique combien d'éléments il
+contient.
+
+| Onglet | Ce qu'il contient |
+|---|---|
+| **Overview** (« Vue d'ensemble ») | Qui est prévenu à son sujet, sa conformité, sa balance âgée et, pour un fournisseur, sa fiche d'évaluation et ses conditions |
+| **Documents** | Ses documents, leurs scans et si chacun est vérifié ([Documents et scans](#mdp-documents)) |
+| **Contacts** | Les personnes avec qui vous traitez chez lui, avec **Message**, **Email** (« Courriel »), **Call** (« Appel ») et **WhatsApp** sur chacune |
+| **Addresses** (« Adresses ») | Ses adresses, la principale en premier |
+| **Banks** | Ses comptes bancaires et de mobile money. Un numéro de compte reste masqué jusqu'à ce qu'une personne de la finance l'affiche |
+| **Registrations** (« Enregistrements ») | Ses numéros fiscaux et de registre du commerce, une ligne par type et par pays : NIU, RCCM et autres |
+| **Owners** | Ses bénéficiaires effectifs |
+| **Operations** (« Opérations ») | Ses dossiers d'opérations, avec leur statut, leur jalon et leur valeur (clients seulement) |
+| **Quote Requests** (« Demandes de devis ») | Toutes les demandes de devis qu'il a faites (clients seulement) |
+| **Financial** | Ses factures ou, pour un fournisseur, ses factures fournisseur, avec leur statut, leur échéance et leur total |
+| **Portal** (« Portail ») | Qui, chez le client, peut se connecter à votre portail client, ce que vous lui avez demandé et les paiements qu'il a signalés (clients seulement, quand votre entreprise dispose du portail) |
+| **Messages** | Ce que le client a écrit depuis le portail (clients seulement) |
+
+Un onglet ou un chiffre d'un domaine que votre rôle ne peut pas ouvrir n'est pas affiché. Un commercial, par
+exemple, ne voit ni l'onglet **Operations**, ni **Financial**, ni **Portal**, ni **Files in Progress**.
+
+Dans **Contacts**, **Addresses**, **Banks**, **Registrations** et **Owners**, appuyez sur **+ Add** pour
+ajouter une ligne. Chaque ligne propose **Edit**, **Set as Primary** (« Définir comme principal ») quand
+c'est pertinent, et **Remove** (« Supprimer »), qui demande d'abord confirmation.
+
+[Vidéo : la page d'un client et ses onglets](video:mdp1-clients-and-suppliers@02:40)
+[Vidéo : la page d'un client sur un téléphone](video:mdp1-clients-and-suppliers@04:05)
+
+### L'onglet Overview {#mdp-overview}
+
+| Carte | Ce qu'elle montre |
+|---|---|
+| **Account Manager** (« Chargé de compte ») | Le collègue qui s'occupe du client, avec **Assign** (« Attribuer »), ou **Change** (« Modifier ») et **Remove** (« Supprimer ») une fois quelqu'un désigné. Tant que personne ne l'est, les messages du client vont à l'équipe de votre boîte de réception clients |
+| **Also Notify** (« Notifier aussi ») | Des collègues prévenus eux aussi. **Add a Person** (« Ajouter une personne ») en ajoute un |
+| Told about this client | Qui est prévenu quand le client écrit, envoie un document ou demande un devis : dans l'application, par notification sur le téléphone et par e-mail |
+| **Compliance** (« Conformité ») | **Required to Activate** (« Requis pour activer ») : ce qui lui manque encore avant de pouvoir être activé. En dessous, les problèmes de conformité d'une fiche active, par exemple un document qui expire bientôt. **No open flags.** (« Aucune alerte ouverte. ») quand il n'y a rien |
+| **Aging** (« Balance âgée ») | Ce qu'il vous doit par ancienneté : **Current**, **1-30**, **31-60**, **61-90** et **90+** jours. Un fournisseur affiche **Aging (Payables)** (« Balance âgée (dettes fournisseur) »), ce que vous lui devez |
+| **Possible Duplicates** (« Doublons possibles ») | D'autres fiches qui semblent correspondre à la même société, avec **Merge** (« Fusionner ») ([Fusionner un doublon](#mdp-merge)) |
+| **AVL Scorecard** (« Fiche d'évaluation AVL ») | La note d'un fournisseur sur 100, globale et pour la conformité, l'exécution, les réclamations, les litiges, la réactivité et la sécurité (fournisseurs seulement) |
+| **Supplier Terms** (« Conditions fournisseur ») | Les **Payment Methods** (« Moyens de paiement »), **Rating** (« Évaluation »), **Withholding Rate** (« Taux de retenue ») et **Non-Resident** (« Non-résident ») d'un fournisseur (fournisseurs seulement) |
+
+[Vidéo : l'onglet Overview](video:mdp1-clients-and-suppliers@03:40)
+
+### Attribuer un chargé de compte {#mdp-account-manager needs="MOD-03 edit or MOD-64C edit"}
+
+1. Ouvrez le client et restez sur **Overview** (« Vue d'ensemble »).
+2. Appuyez sur **Assign** (« Attribuer ») dans **Account Manager** (« Chargé de compte »), ou sur **Change**
+   (« Modifier ») si quelqu'un est déjà désigné.
+3. Choisissez le collègue et enregistrez. Il est désormais prévenu au sujet du client.
+4. Pour prévenir d'autres personnes, appuyez sur **Add a Person** (« Ajouter une personne ») sous **Also
+   Notify** (« Notifier aussi »).
+
+### Documents et scans {#mdp-documents}
+
+**Documents** liste les documents d'un client ou d'un fournisseur : son extrait du registre du commerce, sa
+carte de contribuable, son attestation de conformité fiscale et les autres que votre entreprise demande.
+
+![Les documents d'un client](shot:mdp-client-documents)
+
+| Colonne | Ce qu'elle montre |
+|---|---|
+| **Type** | Le type de document, par exemple *Business Licence / RCCM* |
+| **Number** (« Numéro ») | Le numéro qui y est inscrit |
+| **Expires** (« Expire ») | Sa date d'expiration, s'il en a une. Il est signalé dans **Overview** (« Vue d'ensemble ») à l'approche de cette date |
+| **Scan** | Si un scan est enregistré |
+| **Verification** (« Vérification ») | Si quelqu'un a contrôlé le scan par rapport à l'original |
+| **File** (« Dossier ») | **View** (« Voir ») ouvre le scan ; **Replace** le remplace par un nouveau |
+
+Un document ne compte pour l'activation qu'une fois son scan enregistré et vérifié. Vous pouvez enregistrer
+un document d'abord et joindre le scan plus tard.
+
+[Vidéo : les documents et les scans](video:mdp1-clients-and-suppliers@04:19)
+
+### Ajouter un document {#mdp-document-add needs="MOD-03 create or MOD-04 create"}
+
+1. Ouvrez le client ou le fournisseur et appuyez sur **Documents**.
+2. Appuyez sur **+ Add**.
+3. Choisissez le **Type**, et indiquez quand il a été délivré, **Issued** (« Émis »), et quand il expire,
+   **Expires** (« Expire »), s'il expire. Son **Number** (« Numéro ») est attribué à l'enregistrement.
+4. Joignez le scan, un PDF ou une photo nette, sous **Document File**, et appuyez sur **Add Document**
+   (« Ajouter un document »). La ligne indique **Scanned**.
+5. Une fois le scan contrôlé par rapport à l'original, appuyez sur **Verify** (« Vérifier ») sur sa ligne. La
+   ligne indique **Verified** (« Vérifié »).
+
+Vérifier un document est l'étape de l'approbateur : elle exige le droit d'approuver du registre, qu'une
+nouvelle entreprise ne donne qu'au CEO. Une personne qui ajoute des documents ne voit **Verify** que si son
+rôle détient ce droit.
+
+Appuyez sur **Remove** (« Supprimer ») sur une ligne pour retirer un document. Une confirmation vous est
+demandée, et son fichier part dans [Library · Trash](/library/trash) pour 30 jours.
+
+#### Messages que vous pouvez voir
+
+| Message | Ce qu'il signifie | Que faire |
+|---|---|---|
+| Attach a scan before verifying this document. | Le document n'a pas encore de scan | Joignez le scan, puis appuyez sur **Verify** |
+| The attached scan is not ready yet. | Le scan est encore en cours d'enregistrement | Attendez un instant et appuyez de nouveau sur **Verify** |
+| Scan attached: the document is now marked scanned. | Le scan est enregistré | Appuyez sur **Verify** une fois que vous l'avez contrôlé |
+
+[Vidéo : ajouter un document et son scan](video:mdp1-clients-and-suppliers@05:29)
+[Vidéo : vérifier les documents](video:mdp1-clients-and-suppliers@06:13)
+
+## Les actions sur un client ou un fournisseur {#mdp-lifecycle screen=/master/clients needs="MOD-03 edit or MOD-04 edit"}
+
+Tout ce que vous faites sur un client ou un fournisseur, en dehors de la modification de ses informations, se
+trouve dans le ⋮ en haut de sa page, **Client Actions** (« Actions sur le client ») ou **Supplier Actions**
+(« Actions sur le fournisseur »). Il ne propose que ce qui s'applique à cette fiche à ce moment-là.
+
+![Le menu Client Actions](shot:mdp-client-actions)
+
+| Action | Ce qu'elle fait | Proposée quand |
+|---|---|---|
+| **Verify** (« Vérifier ») | Enregistre que ses documents ont été contrôlés par rapport aux originaux | Chaque document obligatoire a un scan vérifié, et la fiche n'est pas encore vérifiée |
+| **Activate** (« Activer ») | La rend utilisable sur les dossiers, les devis, les factures ou les bons de commande | Elle est en brouillon, en attente de revue, suspendue ou désactivée |
+| **Convert to Supplier** (« Convertir en fournisseur ») ou **Convert to Client** (« Convertir en client ») | Crée la même société dans l'autre registre | Elle n'a pas encore d'équivalent, et vous avez le droit d'ajouter des fiches dans l'autre registre |
+| **View Supplier** (« Voir le fournisseur ») ou **View Client** (« Voir le client ») | Ouvre son équivalent | Elle en a un, et vous pouvez ouvrir ce registre |
+| **Unblock** (« Débloquer ») | Lève un blocage | Elle est bloquée |
+| **Deactivate** (« Désactiver ») | Empêche de la choisir pour un nouveau travail. Elle peut être réactivée | Elle est active, suspendue ou en attente de revue |
+| **Deactivate Instead** (« Désactiver plutôt ») | Proposée à la place de la suppression d'un brouillon qui a déjà un historique | Un brouillon avec des dossiers, des devis ou des factures |
+| **Block** (« Bloquer ») | Arrête tout travail avec elle, avec une raison | Elle n'est pas bloquée |
+| **Discard Draft** (« Supprimer le brouillon ») | Supprime un brouillon qui n'a jamais servi | C'est un brouillon sans historique, et vous avez le droit de le supprimer |
+
+Les actions destructives, **Deactivate**, **Block** et **Discard Draft**, se trouvent en bas et demandent
+d'abord confirmation.
+
+[Vidéo : le menu Client Actions](video:mdp1-clients-and-suppliers@06:44)
+
+### Activer un client ou un fournisseur {#mdp-activate needs="MOD-03 edit or MOD-04 edit"}
+
+1. Ouvrez la fiche. Dans **Overview** (« Vue d'ensemble »), lisez **Required to Activate** (« Requis pour
+   activer ») : chaque ligne est un document ou un champ qui lui manque encore, par exemple *Legal name not
+   set* ou *Missing Business Licence / RCCM*.
+2. Ajoutez ce qui manque : la raison sociale avec **Edit** (« Modifier »), chaque document avec son scan dans
+   **Documents** ([Ajouter un document](#mdp-document-add)).
+3. Quand **Required to Activate** a disparu, appuyez sur le ⋮ puis sur **Activate** (« Activer »).
+
+S'il manque encore quelque chose, l'activation est refusée et ce qui manque est indiqué en haut de la page, par
+exemple *Missing Business Licence / RCCM. Legal name not set.* Rien ne change tant que la liste n'est pas vide.
+
+Dans TEST, la fiche est active aussitôt. Dans LIVE, l'écran affiche **Sent for approval** (« Envoyé pour
+approbation ») et la fiche devient active quand votre approbateur l'approuve.
+
+[Vidéo : l'activation refusée indique ce qui manque](video:mdp1-clients-and-suppliers@04:58)
+[Vidéo : activer une fois les documents vérifiés](video:mdp1-clients-and-suppliers@06:28)
+
+### Vérifier un client ou un fournisseur {#mdp-verify needs="MOD-03 edit or MOD-04 edit"}
+
+1. Contrôlez le scan de chaque document par rapport à l'original, et appuyez sur **Verify** (« Vérifier »)
+   sur chaque ligne de **Documents**.
+2. Appuyez sur le ⋮ puis sur **Verify**. La pastille **Verified** (« Vérifié ») apparaît à côté du statut. Un
+   fournisseur devient aussi AVL Approved.
+
+### Bloquer ou débloquer {#mdp-block needs="MOD-03 edit or MOD-04 edit"}
+
+Bloquez un client ou un fournisseur avec lequel vous devez cesser de travailler immédiatement, par exemple en
+cas de sanctions ou de fraude.
+
+1. Appuyez sur le ⋮ puis sur **Block** (« Bloquer »).
+2. Écrivez la raison. Elle s'affiche pour tout le monde en haut de la fiche, après **Blocked** (« Bloqué »).
+3. Appuyez sur **Block**.
+
+Pour lever le blocage, appuyez sur le ⋮ puis sur **Unblock** (« Débloquer »). Dans LIVE, les deux attendent
+une approbation.
+
+[Vidéo : bloquer un client](video:mdp1-clients-and-suppliers@07:10)
+
+### Désactiver {#mdp-deactivate needs="MOD-03 edit or MOD-04 edit"}
+
+1. Appuyez sur le ⋮ puis sur **Deactivate** (« Désactiver »).
+2. Lisez ce que cela fait : la fiche ne peut plus être choisie pour de nouveaux dossiers, devis ou factures
+   (ni pour de nouveaux bons de commande, pour un fournisseur). Ce qui existe déjà reste.
+3. Appuyez sur **Deactivate**. Pour l'utiliser de nouveau plus tard, appuyez sur **Activate** (« Activer »).
+
+[Vidéo : désactiver un client](video:mdp1-clients-and-suppliers@06:58)
+
+### Supprimer un brouillon {#mdp-discard needs="MOD-03 delete or MOD-04 delete"}
+
+Un brouillon ajouté par erreur et jamais utilisé peut être supprimé.
+
+1. Appuyez sur le ⋮ puis sur **Discard Draft** (« Supprimer le brouillon »).
+2. Lisez ce qui part avec lui : ses contacts, ses adresses, ses immatriculations, ses documents et ses accès
+   au portail. Une copie complète est conservée dans la piste d'audit.
+3. Appuyez sur **Discard Draft Client** (« Supprimer le brouillon de client ») ou sur **Discard Draft
+   Supplier** (« Supprimer le brouillon de fournisseur »).
+
+Un brouillon qui a déjà des dossiers, des devis ou des factures ne peut pas être supprimé : le menu propose
+**Deactivate Instead** (« Désactiver plutôt »).
+
+[Vidéo : supprimer un brouillon](video:mdp1-clients-and-suppliers@07:24)
+
+### Passer dans l'autre registre {#mdp-convert needs="MOD-03 create or MOD-04 create"}
+
+Une société que vous facturez peut aussi devenir une société auprès de laquelle vous achetez, et inversement.
+
+1. Appuyez sur le ⋮ puis sur **Convert to Supplier** (« Convertir en fournisseur ») ou sur **Convert to
+   Client** (« Convertir en client »).
+2. Confirmez. Un brouillon est créé dans l'autre registre avec la même raison sociale et les mêmes
+   immatriculations, lié à cette fiche. Ses banques, ses contacts et ses adresses sont vides au départ.
+3. Complétez et activez le nouveau brouillon dans ce registre. **View Supplier** (« Voir le fournisseur »)
+   ou **View Client** (« Voir le client ») l'ouvre désormais.
+
+### Fusionner un doublon {#mdp-merge needs="MOD-03 edit or MOD-04 edit"}
+
+Quand la même société a été ajoutée deux fois, **Possible Duplicates** (« Doublons possibles ») dans
+**Overview** (« Vue d'ensemble ») liste l'autre fiche.
+
+1. Ouvrez la fiche que vous voulez garder.
+2. Appuyez sur **Merge** (« Fusionner ») sur le doublon dans **Possible Duplicates**. **Merge Duplicate**
+   (« Fusionner le doublon ») s'ouvre, avec **Survivor (Kept)** (« Conservé ») et **Loser (Archived)**
+   (« Archivé »), et les éléments qui seront transférés.
+3. Saisissez la référence de la fiche conservée pour confirmer, par exemple `SBX-CL-0001`, et appuyez sur
+   **Merge**.
+
+Tout ce qui se trouve sur le doublon passe sur la fiche conservée, ses noms sont gardés comme alias, et il est
+archivé, jamais supprimé.
+
+> **Important:** Une fusion ne peut pas être annulée depuis l'écran.
+
+#### Messages que vous pouvez voir
+
+| Message | Ce qu'il signifie | Que faire |
+|---|---|---|
+| Client activated, Supplier activated | La fiche est active (dans TEST, ou après approbation dans LIVE) | Rien |
+| Sent for approval | L'action attend l'approbateur de votre entreprise (LIVE seulement) | Rien : vous êtes prévenu quand elle est tranchée |
+| Missing Business Licence / RCCM. Legal name not set. (for example) | L'activation est refusée : ces éléments manquent encore | Ajoutez chacun d'eux, puis appuyez de nouveau sur **Activate** |
+| Cannot verify yet: every required document needs a verified scan on file. | Un document obligatoire n'a pas de scan vérifié | Joignez-le et vérifiez-le dans **Documents** |
+| This client is blocked. Unblock it before verifying it. | Une fiche bloquée ne peut pas être vérifiée | Appuyez d'abord sur **Unblock** |
+| A block reason is required. | **Block** exige une raison | Écrivez pourquoi |
+| Only a draft client can be discarded. Deactivate instead. | La fiche n'est plus un brouillon | Appuyez sur **Deactivate** |
+| This client already has 2 operations files. Deactivate instead. (for example) | Elle a un historique, elle ne peut donc pas être supprimée | Appuyez sur **Deactivate Instead** |
+| A record cannot be merged into itself. | La fiche conservée et le doublon sont la même fiche | Choisissez l'autre fiche |
+| That record has already been merged. | Le doublon a déjà été fusionné | Rien à faire |
+| Merge submitted for approval | La fusion attend votre approbateur (LIVE seulement) | Rien |
+| Records merged | Le doublon est fusionné et archivé | Rien |
+
+## Les modifications soumises à approbation {#mdp-approvals screen=/master/clients}
+
+Dans LIVE, une modification importante n'est pas faite par la personne qui la demande. Elle attend
+l'approbateur de votre entreprise. Dans TEST, rien n'attend.
+
+| Soumis à approbation dans LIVE | |
+|---|---|
+| Clients et fournisseurs | L'activation, la désactivation ou tout changement de statut, la raison sociale, le plafond de crédit, un compte bancaire, un numéro fiscal, **Verify** (« Vérifier »), **Block** (« Bloquer ») et **Unblock** (« Débloquer »), et **Merge** (« Fusionner ») |
+| Entités juridiques | Un changement de statut |
+
+La personne qui approuve est fixée par le circuit d'approbation de votre entreprise pour ce registre : *Client change approval*,
+*Supplier change approval* et *Corporate entity change approval*, dans
+[Control · Approval Chains](/control/approval-chains). Chacun commence par une seule étape, le CEO. Votre
+entreprise peut le modifier à cet endroit : un responsable des opérations, la finance, plusieurs étapes
+successives.
+
+![Une modification en attente sur la page d'un client](shot:mdp-pending-change)
+
+1. Quand vous demandez l'une de ces modifications, l'écran affiche **Sent for approval** (« Envoyé pour
+   approbation »). La modification s'affiche en haut de la fiche sous **Changes Waiting for Approval**
+   (« Modifications en attente d'approbation »), avec **Pending Approval** (« En attente d'approbation »),
+   l'ancienne et la nouvelle valeur, qui l'a demandée, qui la tranche et la raison.
+2. Votre approbateur est prévenu. Il la voit sur la fiche et dans [Control · Approvals](/control/approvals),
+   sous le nom du client, du fournisseur ou de la société.
+3. Il appuie sur **Approve** (« Approuver »), ou sur **Reject** (« Rejeter ») avec la raison. La
+   modification s'applique ou non, et vous êtes prévenu.
+
+Vous n'approuvez jamais votre propre modification : la carte indique **You raised this, so someone else
+decides it.** (« Vous l'avez demandée : quelqu'un d'autre en décide. »). Le CEO peut trancher les siennes
+avec **Approve as CEO** (« Approuver en tant que DG ») ou **Reject as CEO** (« Rejeter en tant que DG »), et
+c'est enregistré comme tel dans la piste d'audit.
+
+[Vidéo : une modification qui attend dans LIVE](video:mdp1-clients-and-suppliers@07:44)
+[Vidéo : où le circuit d'approbation est défini](video:mdp1-clients-and-suppliers@08:38)
+
+### Approuver ou rejeter une modification {#mdp-approve}
+
+1. Ouvrez la fiche depuis la notification, ou depuis [Control · Approvals](/control/approvals).
+2. Lisez **Changes Waiting for Approval** (« Modifications en attente d'approbation ») en haut de la fiche :
+   ce qui change, de quelle valeur à quelle valeur, qui l'a demandé et pourquoi.
+3. Appuyez sur **Approve** (« Approuver »). Ou appuyez sur **Reject** (« Rejeter »), écrivez le **Reason for
+   Rejection** (« Motif du rejet ») (la personne qui a fait la demande le lit) et appuyez sur **Reject
+   Change** (« Rejeter la modification »).
+
+[Vidéo : approuver une modification en tant que CEO](video:mdp1-clients-and-suppliers@08:07)
+
+#### Messages que vous pouvez voir
+
+| Message | Ce qu'il signifie | Que faire |
+|---|---|---|
+| Change approved | Elle est appliquée | Rien |
+| Change rejected | Elle n'est pas appliquée ; la personne qui l'a demandée lit votre raison | Rien |
+| You raised this change, so someone else must approve it. | Vous avez essayé d'approuver votre propre modification | Laissez-la à votre approbateur |
+| This change was already approved. (or rejected) | Quelqu'un l'a tranchée avant vous | Rien |
+
+#### Voir aussi
+
+- [Control · Approval Chains](/control/approval-chains)
+- [Lire une alerte ou une approbation](#ws-today-alerts)
+
+## Fournisseurs {#mdp-suppliers screen=/master/suppliers}
+
+Suppliers fonctionne comme [Clients](#mdp-clients) : la liste, la recherche, la page à côté et les mêmes
+actions. Ce qui diffère, c'est ce dont un fournisseur a besoin pour que vous puissiez le payer.
+
+![La liste Suppliers et la page d'un fournisseur](shot:mdp-suppliers)
+
+La page d'un fournisseur comporte **Overview** (« Vue d'ensemble »), **Documents**, **Contacts**,
+**Addresses** (« Adresses »), **Banks**, **Registrations** (« Enregistrements »), **Owners** et
+**Financial**. Ses chiffres sont **Payables** (« Dettes fournisseurs »), **Overdue** (« En retard »), **YTD
+Spend** (« Dépenses de l'année ») et **Open POs** (« Bons de commande ouverts »), et son **Overview** ajoute
+**AVL Scorecard** (« Fiche d'évaluation AVL ») et **Supplier Terms** (« Conditions fournisseur »).
+
+[Vidéo : Suppliers et le compte bancaire d'un fournisseur](video:mdp1-clients-and-suppliers@09:06)
+
+### Ajouter un fournisseur {#mdp-supplier-new needs="MOD-04 create"}
+
+1. Ouvrez [Master Data · Suppliers](/master/suppliers).
+2. Appuyez sur **New Supplier** (« Nouveau fournisseur »).
+3. Remplissez le formulaire. **Country** (« Pays ») et **Legal Name** (« Raison sociale ») sont
+   obligatoires. En plus de ce que comporte un client :
+
+   | Champ | Ce qu'il faut saisir |
+   |---|---|
+   | **Category** (« Catégorie ») | Le type de fournisseur, par exemple Shipping Line, Transporter ou Customs Broker. **+** ajoute une catégorie qui manque |
+   | **Payment Methods** | La façon dont vous le payez : **Bank Transfer**, **Cheque** (« Chèque »), **Cash** (« Espèces »), **Mobile Money**, un ou plusieurs |
+   | **Withholding Rate (%)** (« Taux de retenue (%) ») | La retenue à la source appliquée à ses factures, quand elle diffère de la règle de son pays de résidence |
+   | **Email** (« Courriel ») | L'adresse e-mail où sont envoyés les bons de commande |
+   | **Rating** (« Évaluation ») | Votre évaluation, de 1 à 5 |
+   | **Non-Resident for Withholding** (« Non-résident pour la retenue ») | Cochez-le pour un fournisseur imposé comme étranger |
+
+4. Appuyez sur **Create Supplier** (« Créer le fournisseur »). Il est enregistré en **Draft** : ajoutez ses
+   documents et son compte bancaire dans **Banks**, puis activez-le
+   ([Activer un client ou un fournisseur](#mdp-activate)).
+
+[Vidéo : ajouter un fournisseur](video:mdp1-clients-and-suppliers@09:12)
+
+#### Messages que vous pouvez voir
+
+| Message | Ce qu'il signifie | Que faire |
+|---|---|---|
+| Rating is 1 to 5. | L'évaluation est hors limites | Choisissez entre 1 et 5 |
+| Enter a percentage between 0 and 100. | **Withholding Rate (%)** est hors limites | Corrigez-le |
+| Type the full number: a hidden value cannot be saved. | Un numéro bancaire est resté masqué pendant la modification | Saisissez le numéro complet |
+| Bank account added | Le compte est enregistré (dans TEST), ou attend une approbation (dans LIVE) | Rien |
+
+## Importer des clients ou des fournisseurs {#mdp-import screen=/master/clients/import needs="MOD-03 create, MOD-03 edit"}
+
+Pour ajouter de nombreux clients ou fournisseurs d'un coup, remplissez le modèle Excel et chargez-le. Chaque
+ligne est comparée aux fiches existantes avec le même contrôle des doublons que le formulaire.
+
+![Importer des clients à partir du modèle](shot:mdp-import)
+
+- Une nouvelle société est ajoutée en **Draft**, comme si elle avait été saisie dans le formulaire.
+- Une société déjà enregistrée reçoit seulement les champs qu'elle a laissés vides. Rien de ce qui est
+  enregistré n'est modifié.
+- Une ligne qui ressemble à une fiche existante, sans certitude, attend que vous choisissiez de quelle fiche
+  il s'agit.
+
+### Importer une liste {#mdp-import-run needs="MOD-03 create, MOD-03 edit"}
+
+1. Ouvrez [Master Data · Clients](/master/clients), appuyez sur le ⋮ à côté de la roue dentée puis sur
+   **Import** (« Importation »). Pour les fournisseurs, faites de même dans
+   [Master Data · Suppliers](/master/suppliers).
+2. Appuyez sur **Download Template**. Le fichier contient une feuille à remplir (**Clients** ou
+   **Suppliers**) et une feuille de référence avec vos sociétés, catégories, pays et types de document.
+3. Remplissez une société par ligne à partir de la ligne 2. Une ligne peut porter son contact principal et
+   jusqu'à deux documents (leur type et leur numéro ; le scan s'ajoute plus tard dans **Documents**). Une
+   ligne de fournisseur peut aussi porter un compte bancaire.
+4. Sous **Upload the Filled Template**, déposez le fichier ou choisissez-le. Rien n'est encore enregistré.
+5. Lisez **What Happens** : chaque ligne avec son **Outcome** (« Issue »), **New** (« Nouveau »), **On File**
+   (« Au dossier ») (et les champs qu'elle remplit), **To Pick** ou **Problems**. Utilisez **Show rows** pour
+   n'afficher qu'un seul type.
+6. Pour chaque ligne **To Pick**, choisissez la fiche correspondante, ou **A different one: create a new**,
+   ou laissez la ligne de côté.
+7. Appuyez sur **Load** (« Chargement »), qui indique combien de lignes seront chargées, et confirmez avec
+   **Load Clients** (ou **Load Suppliers**). **Import Finished** indique combien de fiches ont été créées,
+   complétées, ignorées et non chargées.
+
+Les lignes qui ont des problèmes ne sont pas chargées. Corrigez-les dans le fichier et chargez-le de nouveau :
+les lignes déjà chargées apparaissent alors comme déjà enregistrées.
+
+Un rôle qui peut ajouter des fiches sans pouvoir les modifier ne peut pas importer, car un import complète
+aussi des fiches existantes.
+
+[Vidéo : importer une liste de clients](video:mdp1-clients-and-suppliers@10:01)
+[Vidéo : What Happens et Load](video:mdp1-clients-and-suppliers@10:30)
+
+#### Messages que vous pouvez voir
+
+| Message | Ce qu'il signifie | Que faire |
+|---|---|---|
+| Upload the filled .xlsx template | Le fichier n'est pas le modèle, ou il est vide | Téléchargez le modèle et remplissez-le |
+| No clients found. Fill the Clients sheet from row 2 and upload it again | La feuille ne contient aucune ligne | Remplissez-la à partir de la ligne 2 |
+| This file has 2500 rows. Split it into files of 2000 or fewer (for example) | Trop de lignes dans un seul fichier | Divisez le fichier |
+| Some columns were not recognised | Un en-tête ne fait pas partie de ceux du modèle | Utilisez les en-têtes du modèle ; ces cellules ont été ignorées |
+| Ask an administrator to add both to your role. | L'import exige à la fois le droit d'ajouter et celui de modifier dans le registre | Adressez-vous à votre administrateur |
+
+## Paramètres de Master Data {#mdp-settings screen=/master/clients needs="MOD-03 edit or MOD-04 edit"}
+
+La roue dentée de Clients ou de Suppliers ouvre **Master Data Settings** (« Paramètres des données de
+référence ») : la façon dont votre entreprise veut que les clients et les fournisseurs soient tenus.
+Choisissez **Clients** ou **Suppliers** (« Fournisseurs ») en haut, puis un onglet.
+
+| Onglet | Ce que vous réglez |
+|---|---|
+| **Required Fields** | Pour chaque champ du formulaire, **Required** (« Obligatoire ») : la fiche ne peut pas être enregistrée sans lui, et **Required to Activate** (« Requis pour activer ») : elle peut être enregistrée, mais pas activée sans lui. Appuyez sur **Save Configuration** (« Enregistrer la configuration ») |
+| **Categories** (« Catégories ») | Les catégories proposées dans le formulaire |
+| **Document Types** | Les documents que votre entreprise demande, à qui chacun s'applique, et lesquels sont requis pour activer |
+| **Client Portal** | Ce que vos clients peuvent faire dans le portail (clients seulement) |
+
+Un document ou un champ marqué requis pour activer apparaît dans la liste **Required to Activate** de chaque
+brouillon.
+
+## Entités juridiques {#mdp-entities screen=/master/corporate-entities}
+
+Les entités juridiques, Corporate Entities, sont vos propres sociétés : les entités juridiques qui facturent,
+achètent, emploient du personnel et rendent compte. Leurs informations sont imprimées sur chaque facture et
+chaque document qu'elles émettent.
+
+![La page d'une entité juridique](shot:mdp-entity)
+
+| Élément | Ce qu'il montre |
+|---|---|
+| La liste | Chaque société par code et par nom, par exemple *SBX · Smart Logistics Sandbox SARL*, avec son statut |
+| **New Entity** (« Nouvelle entité ») | Ouvre le formulaire pour en ajouter une ([Ajouter une entité juridique](#mdp-entity-new)) |
+| L'en-tête | Sa raison sociale, son statut, sa forme juridique, son pays et son référentiel comptable, son code et son nom commercial |
+| **Edit Details** (« Modifier les détails ») | Ouvre le formulaire de ses informations |
+| Le ⋮ (**Entity Actions** (« Actions sur l'entité »)) | **Change Status** (« Changer le statut »), **Edit Group Structure** (« Modifier la structure du groupe ») et **Change Operation Reference Prefix** (« Changer le préfixe des références d'opération ») |
+| Les chiffres | **Shareholders** (« Actionnaires »), la part du capital enregistrée, **Employees** (« Employés »), **Subsidiaries** (« Filiales ») et **Journal Entries** (« Écritures comptables »). Un chiffre ouvre ce qu'il compte, si vous pouvez ouvrir ce domaine |
+
+| Onglet | Ce qu'il contient |
+|---|---|
+| **Overview** | Son profil, sa constitution, les valeurs par défaut que reprennent les autres modules (devise, pays de paie, langue, exercice, préfixes, TVA) et ce qu'imprime son papier à en-tête |
+| **Identity & Registrations** | Ses numéros fiscaux et de registre du commerce, une ligne par pays, avec **Add Registration** (« Ajouter une immatriculation ») |
+| **Documents** | Ses statuts, attestations fiscales, licences et assurances, avec **Add Document** (« Ajouter un document »). Cochez des documents pour les partager par e-mail ou les télécharger ensemble |
+| **Tax & Jurisdiction** | Ses immatriculations fiscales et son **Filing Calendar** ([Son calendrier des déclarations](#mdp-filing)) |
+| **People & Shareholding** | Ses actionnaires, avec **Add Shareholder** (« Ajouter un actionnaire »), et ses administrateurs, dirigeants et signataires, avec **Add Person** (« Ajouter une personne ») et **Add Role** (« Ajouter un rôle ») |
+| **Contacts & Addresses** | Ses adresses, le **Registered Office** en premier, et ses contacts par service, avec **Add Address** (« Ajouter une adresse ») et **Add Contact** (« Ajouter un contact ») |
+| **Structure** | Sa place dans votre groupe : société mère, participation, consolidation, ses filiales et ses établissements, avec **Edit Structure** (« Modifier la structure ») et **Add Establishment** (« Ajouter un établissement ») |
+| **Banking & Treasury** | Ses comptes, en lecture seule. Le compte principal est imprimé sur ses documents. **Open Treasury** (« Ouvrir la trésorerie ») permet de les gérer |
+| **Letterhead** | Ce que ses documents impriment en haut et en bas, en français et en anglais, avec **Save Wording and Brand** (« Enregistrer le texte et la marque ») |
+| **Renewals** | Ce qui a expiré ou expire bientôt : **Expired** (« Expiré »), **Due Now** (« À rendre maintenant ») et **Approaching** (« Proche ») |
+| **Working Calendar** | Ses horaires d'ouverture et ses jours fériés, avec **Add a Holiday** (« Ajouter un jour férié ») et **Give This Entity Its Own Calendar** (« Donner à cette entité son propre calendrier ») |
+| **Public Story** | Si votre site web public la présente, et ce qu'il en dit |
+
+[Vidéo : la page d'une société, ses chiffres et ses onglets](video:mdp2-your-companies@00:25)
+[Vidéo : modifier ses informations](video:mdp2-your-companies@01:39)
+[Vidéo : son papier à en-tête](video:mdp2-your-companies@03:42)
+[Vidéo : ses comptes bancaires, depuis Treasury](video:mdp2-your-companies@04:13)
+
+### Ajouter une entité juridique {#mdp-entity-new needs="MOD-01 create"}
+
+1. Ouvrez [Master Data · Corporate Entities](/master/corporate-entities).
+2. Appuyez sur **New Entity** (« Nouvelle entité »).
+3. Remplissez au moins le **Code**, une clé courte placée en tête de ses références (elle ne peut pas être modifiée
+   plus tard), et la **Legal Name** (« Raison sociale »). Le reste peut suivre : son pays et sa **Legal
+   Form**, son contact, son **Registered Office**, sa constitution et son capital, son **Document Prefix**
+   (« Préfixe de document »), son **Accounting Framework**, sa **Default Currency**, son **Payroll Country**,
+   **VAT Registered** et sa **Parent Entity** dans votre groupe.
+4. Choisissez l'**Opening Status** : **Draft** pour la compléter plus tard, **Pending Review** ou **Active**.
+5. Appuyez sur **Create Entity**. Sa page s'ouvre.
+
+### Changer le statut d'une entité {#mdp-entity-status needs="MOD-01 edit"}
+
+1. Ouvrez l'entité, appuyez sur le ⋮ puis sur **Change Status** (« Changer le statut »).
+2. Choisissez le **New Status** (« Nouveau statut »). Seuls les passages autorisés depuis son statut actuel
+   sont proposés. **Archived** est marqué **Permanent**.
+3. Écrivez le **Reason** (« Motif »). Il est enregistré dans la piste d'audit.
+4. Appuyez sur **Update Status** (« Mettre à jour le statut »). Dans LIVE, l'écran affiche **Sent for
+   approval** et le changement attend votre approbateur.
+
+[Vidéo : changer le statut d'une entité](video:mdp2-your-companies@01:57)
+
+### Son calendrier des déclarations {#mdp-filing}
+
+Le **Filing Calendar**, dans **Tax & Jurisdiction**, liste les déclarations obligatoires que doit la société,
+établies à partir de ses immatriculations fiscales : une *VAT Return* chaque mois, par exemple, due le jour
+indiqué par son immatriculation.
+
+![L'immatriculation fiscale d'une entité et son calendrier des déclarations](shot:mdp-entity-filing)
+
+| Colonne | Ce qu'elle montre |
+|---|---|
+| **Obligation** | Ce qui est dû et dans quel pays |
+| **Period** (« Période ») | Le mois ou le trimestre concerné |
+| **Due** (« Échéance ») | Le jour où elle doit être déposée |
+| **Responsible** (« Responsable ») | Le collègue qui la dépose |
+| **Status** (« Statut ») | **Pending**, **Done** ou **Waived** |
+
+[Vidéo : une immatriculation fiscale et son calendrier des déclarations](video:mdp2-your-companies@02:23)
+[Vidéo : le calendrier des déclarations sur un téléphone](video:mdp2-your-companies@03:25)
+
+### Tenir le calendrier des déclarations {#mdp-filing-keep needs="MOD-01 edit"}
+
+1. Ajoutez d'abord l'immatriculation fiscale de la société : **Add Tax Registration** (« Ajouter une
+   immatriculation fiscale ») dans **Tax & Jurisdiction**, avec son impôt, son numéro, son régime et sa
+   périodicité de déclaration.
+2. Appuyez sur **Generate Now** (« Générer maintenant ») pour mettre le calendrier à jour immédiatement. Il se
+   met aussi à jour chaque nuit.
+3. Sur une ligne, appuyez sur **Assign** (« Attribuer ») pour désigner qui la dépose, sur **Mark Done**
+   (« Marquer comme faite ») une fois qu'elle est déposée, ou sur **Waive** (« Annuler la retenue ») avec la
+   raison quand elle n'est pas due.
+
+[Vidéo : Assign, Mark Done et Waive](video:mdp2-your-companies@03:02)
+
+#### Messages que vous pouvez voir
+
+| Message | Ce qu'il signifie | Que faire |
+|---|---|---|
+| Sent for approval | Le changement de statut attend votre approbateur (LIVE seulement) | Rien |
+| Removed. | Une ligne a été retirée après votre confirmation | Rien |
+
+#### Voir aussi
+
+- [Tax](/master/tax-jurisdictions)
+- [Mettre à jour les taux après une nouvelle loi de finances](#rates-where)
+
+```legend mdp-clients
+1: Cherche parmi tous les clients
+2: Ajoute un client
+3: Tout ce que vous pouvez faire d'autre sur cette fiche
+4: Modifie ses informations
+```
+
+```legend mdp-client-new
+1: Le nom inscrit sur son extrait du registre du commerce
+2: Son numéro de contribuable, ou No NIU
+```
+
+```legend mdp-client-page
+1: Activer, désactiver, bloquer et le reste
+2: Ses documents et leurs scans
+3: Son chargé de compte
+```
+
+```legend mdp-client-documents
+1: Ajoute un document
+2: Un document, son scan et s'il a été contrôlé par rapport à l'original
+```
+
+```legend mdp-client-actions
+1: Active la fiche une fois Required to Activate vide
+2: Supprime un brouillon jamais utilisé
+```
+
+```legend mdp-pending-change
+1: Ce qui attend votre approbateur, et qui l'a demandé
+2: Applique la modification
+3: Refuse la modification, avec la raison
+```
+
+```legend mdp-suppliers
+1: Ajoute un fournisseur
+2: La façon dont il est payé
+```
+
+```legend mdp-import
+1: Le modèle Excel
+2: Charger le fichier rempli
+```
+
+```legend mdp-entity
+1: Ajoute l'une de vos sociétés
+2: Modifie ses informations
+3: Change Status et le reste
+```
+
+```legend mdp-entity-filing
+1: Met le calendrier à jour
+2: Désigne qui dépose la déclaration
+3: Enregistre que la déclaration a été déposée
+4: Indique qu'elle n'est pas due, avec la raison
+```

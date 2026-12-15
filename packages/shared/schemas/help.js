@@ -27,8 +27,17 @@ const slug = z.string().regex(SLUG_RE, "Not a help address.").max(80);
 
 const chapterParams = z.object({ slug }).strict();
 
-/** A chapter's own query: the language its video moments' lines are shown in, the reader's. */
-const chapterQuery = z.object({ lang: z.enum(["en", "fr"]).optional() }).strict();
+/**
+ * The reader's language: the guide is served in it where a chapter has its French
+ * file (doc/HELP_CENTER.md §5.4), and the video moments' lines are shown in it.
+ */
+const lang = z.enum(["en", "fr"]).optional();
+
+/** A chapter's own query: the reader's language. */
+const chapterQuery = z.object({ lang }).strict();
+
+/** The contents' query: the reader's language, for the chapters' titles and summaries. */
+const contentsQuery = z.object({ lang }).strict();
 
 const imageParams = z
   .object({ chapter: slug, file: z.string().regex(PICTURE_FILE_RE, "Not a help picture.").max(120) })
@@ -53,6 +62,8 @@ const searchBody = z
     limit: z.number().int().min(1).max(LIMITS.page).optional(),
     // The panel searches as the person types: the last word is a prefix.
     prefix: z.boolean().optional(),
+    // The reader's language: the guide searched, and the titles the results carry.
+    lang,
   })
   .strict();
 
@@ -60,6 +71,8 @@ const searchBody = z
 const answerBody = z
   .object({
     q: z.string().trim().min(2, "Type at least two letters.").max(LIMITS.q, "Shorten the question to 120 characters."),
+    // The reader's language: the guide the answer's sources are taken from.
+    lang,
   })
   .strict();
 
@@ -116,6 +129,9 @@ const chapter = z.object({
   summary: z.string(),
   area: z.string().nullable(),
   order: z.number().int().nullable(),
+  // The language its words are in: "fr" where its French file is served, so the
+  // page can say so (the `lang` attribute) when a French reader gets English.
+  lang: z.enum(["en", "fr"]).optional(),
   intro: z.array(block),
   sections: z.array(section),
   // The video moments spoken on the chapter's screens, for the desktop's right rail (§3).
@@ -250,6 +266,7 @@ exports.PICTURE_FILE_RE = PICTURE_FILE_RE;
 exports.LIMITS = LIMITS;
 exports.chapterParams = chapterParams;
 exports.chapterQuery = chapterQuery;
+exports.contentsQuery = contentsQuery;
 exports.imageParams = imageParams;
 exports.forScreenQuery = forScreenQuery;
 exports.searchBody = searchBody;

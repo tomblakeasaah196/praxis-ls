@@ -1985,6 +1985,8 @@ export type HelpChapter = {
   summary: string;
   area: string | null;
   order: number | null;
+  /** The language its words are in: "fr" where its French file is served (doc/HELP_CENTER.md §5.4). */
+  lang?: "en" | "fr";
   intro: HelpBlock[];
   sections: HelpSection[];
   moments: HelpMoment[];
@@ -2060,7 +2062,7 @@ export type HelpAnswer = {
   answer: { sentences: { text: string; cites: number[] }[]; sources: HelpAnswerSource[] } | null;
 };
 
-export type HelpSearchBody = { q: string; offset?: number; limit?: number; prefix?: boolean };
+export type HelpSearchBody = { q: string; offset?: number; limit?: number; prefix?: boolean; lang?: "en" | "fr" };
 
 export declare namespace help {
   const SLUG_RE: RegExp;
@@ -2070,8 +2072,10 @@ export declare namespace help {
   const imageParams: z.ZodType<{ chapter: string; file: string }, unknown>;
   const forScreenQuery: z.ZodType<{ route: string; lang?: "en" | "fr" }, unknown>;
   const chapterQuery: z.ZodType<{ lang?: "en" | "fr" }, unknown>;
+  /** GET /help: the reader's language, for the chapters' titles and summaries. */
+  const contentsQuery: z.ZodType<{ lang?: "en" | "fr" }, unknown>;
   /** POST /help/answer: the question travels in the body, never in an address. */
-  const answerBody: z.ZodType<{ q: string }, unknown>;
+  const answerBody: z.ZodType<{ q: string; lang?: "en" | "fr" }, unknown>;
   const moment: z.ZodType<HelpMoment, unknown>;
   const answer: z.ZodType<HelpAnswer, unknown>;
   const answerSource: z.ZodType<HelpAnswerSource, unknown>;

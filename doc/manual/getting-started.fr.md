@@ -1,0 +1,378 @@
+---
+title: Premiers pas
+summary: Votre première connexion, vous repérer, la recherche, LIVE et TEST, les notifications et ce centre d'aide.
+---
+
+Praxis est l'endroit où votre entreprise mène son travail : dossiers d'opérations, finance, personnel, flotte
+et le reste. Ce chapitre est votre premier jour : comment vous connecter, comment vous repérer et où regarder quand
+vous êtes bloqué. Tout fonctionne de la même façon sur un ordinateur et sur un téléphone ; quand ils
+diffèrent, les deux sont montrés. Les noms des boutons, des champs et des écrans sont en anglais et en
+gras, comme sur les images et dans les vidéos. Si Praxis en français affiche un autre nom, celui-ci suit
+entre guillemets : Search Help (« Rechercher dans l'aide »).
+
+## Votre invitation {#gs-invitation screen=/reset-password}
+
+Vous ne créez pas vous-même votre compte Praxis. Une personne de votre entreprise vous invite, et vous
+choisissez votre propre mot de passe.
+
+![La page où vous choisissez votre mot de passe](shot:gs-invitation)
+
+### Accepter votre invitation {#gs-accept-invitation}
+
+1. Ouvrez l'e-mail qui vous invite à activer votre compte et appuyez sur le bouton Set my password qu'il contient. Le
+   lien ne sert qu'une fois, et seulement tant qu'aucune invitation plus récente n'a été envoyée.
+2. Saisissez un mot de passe dans **New password**.
+3. Saisissez-le à nouveau dans **Confirm password**. La liste sous les deux champs coche chaque règle dès
+   qu'elle est respectée : au moins 8 caractères, une majuscule et une minuscule, un chiffre, un symbole, et
+   les deux champs identiques.
+4. Appuyez sur **Update password**. **Password updated** s'affiche une fois le mot de passe enregistré.
+5. Appuyez sur **Go to sign in**, puis [connectez-vous](#gs-sign-in) avec votre adresse e-mail et le mot de passe
+   choisi.
+
+#### Messages que vous pouvez voir
+
+| Message | Ce qu'il signifie | Que faire |
+|---|---|---|
+| This reset link is invalid or has expired. Request a new one from the sign-in screen. | Le lien a déjà servi, il est trop ancien, ou un lien plus récent a été envoyé. | Demandez à la personne qui vous a invité de le renvoyer, ou utilisez [Mot de passe oublié](#gs-forgotten-password). |
+| Passwords don't match. | Les deux champs ne correspondent pas. | Saisissez le même mot de passe dans les deux. |
+| This password has appeared in a known data breach. Please choose a different one. | Ce mot de passe figure sur une liste publique de mots de passe volés. | Choisissez-en un autre. |
+| Password must not contain the name part of your email address. | Le mot de passe contient votre nom tel qu'il apparaît dans votre adresse e-mail. | Choisissez-en un qui ne le contient pas. |
+
+[Vidéo : accepter votre invitation](video:p1-first-steps@00:38)
+
+## Se connecter {#gs-sign-in screen=/login}
+
+Ouvrez l'adresse Praxis de votre entreprise dans votre navigateur. Sur un téléphone, vous pouvez l'ajouter à
+votre écran d'accueil depuis le menu du navigateur : Praxis s'ouvre alors comme une application.
+
+![La fenêtre de connexion](shot:gs-sign-in)
+
+### Se connecter avec son mot de passe {#gs-sign-in-password}
+
+1. Appuyez sur **Enter workspace**.
+2. Saisissez votre **Email**.
+3. Saisissez votre **Password**. Appuyez sur **Show password** (l'œil) pour vérifier ce que vous avez tapé.
+4. Appuyez sur **Sign in**. Praxis s'ouvre sur votre écran d'accueil.
+
+> **Tip:** Praxis se souvient de vous sur cet appareil. La prochaine fois, il peut vous proposer un moyen
+> plus rapide de vous connecter : voir [Se connecter plus vite](#gs-quicker-ways).
+
+[Vidéo : se connecter](video:p1-first-steps@01:33)
+
+### Mot de passe oublié {#gs-forgotten-password}
+
+1. Dans la fenêtre de connexion, appuyez sur **Forgot password?**.
+2. Saisissez votre **Email** et appuyez sur **Send reset link**. ![Demander un lien de réinitialisation](shot:gs-forgotten-password)
+3. La fenêtre affiche **Check your inbox.** Si l'adresse correspond à un compte, un lien est en route. Il
+   expire au bout de 30 minutes. Regardez aussi dans vos courriers indésirables.
+4. Ouvrez l'e-mail, appuyez sur son bouton, et choisissez un nouveau mot de passe comme dans
+   [Accepter votre invitation](#gs-accept-invitation). Tous les appareils où vous étiez connecté sont
+   déconnectés.
+
+[Vidéo : un mot de passe oublié](video:p1-first-steps@02:12)
+
+### Vérification en deux étapes {#gs-two-step}
+
+Si la vérification en deux étapes est activée sur votre compte, Praxis vous demande un code après votre mot
+de passe.
+
+1. Connectez-vous avec votre adresse e-mail et votre mot de passe.
+2. **Two-step verification** s'ouvre. ![Le code de votre application d'authentification](shot:gs-two-step)
+3. Ouvrez l'application d'authentification sur votre téléphone et saisissez le code à six chiffres qu'elle
+   affiche pour Praxis.
+4. Appuyez sur **Verify**.
+
+> **Tip:** Pas de téléphone sous la main ? Appuyez sur **Lost your phone?** (« Téléphone perdu ? ») et
+> saisissez, dans **Recovery code**, l'un des codes de secours que vous avez gardés en activant la
+> vérification en deux étapes.
+
+#### Messages que vous pouvez voir
+
+| Message | Ce qu'il signifie | Que faire |
+|---|---|---|
+| That email or password doesn't match. Try again. | L'adresse e-mail ou le mot de passe est incorrect. | Vérifiez les deux. Si vous avez oublié le mot de passe, appuyez sur **Forgot password?**. |
+| That code isn't right. Check your authenticator and retry. | Le code est incorrect ou vient de changer. | Saisissez le code que l'application affiche maintenant. |
+| This account is suspended. Contact your administrator. | Votre entreprise a suspendu votre compte. | Adressez-vous à la personne qui gère les comptes dans votre entreprise. |
+| Too many attempts from this network. Wait a few minutes, then try again. | Plusieurs connexions ont échoué d'affilée depuis votre réseau. | Attendez quelques minutes avant de réessayer. |
+| Can't reach the server. Check your connection and try again. | Votre appareil n'est pas connecté. | Vérifiez votre connexion et réessayez. |
+
+[Vidéo : la vérification en deux étapes](video:p2-secure-sign-in@04:53)
+
+## Se connecter plus vite {#gs-quicker-ways}
+
+Une fois connecté avec votre mot de passe, vous pouvez ajouter des moyens plus rapides de vous connecter depuis
+[My Workspace · My Security](/workspace/my-security), que vous trouvez aussi sous votre nom, en haut à droite,
+dans **My security** :
+
+- **A passkey** (une clé d'accès) : votre empreinte digitale, votre visage ou le verrouillage d'écran de votre appareil, sur cet
+  appareil seulement.
+- **A Quick PIN** : un code court qui fonctionne sur tous vos appareils. Dans la fenêtre de connexion,
+  appuyez sur **Quick PIN** pour l'utiliser.
+
+Votre mot de passe fonctionne toujours, lui aussi.
+
+[Vidéo : la clé d'accès, le Quick PIN et l'écran verrouillé](video:p2-secure-sign-in@00:08)
+
+## Se repérer {#gs-find-your-way screen=/}
+
+Une fois connecté, chaque écran s'affiche dans le même cadre. Ce que vous y voyez dépend des accès que votre
+entreprise vous a donnés : un domaine que vous ne pouvez pas ouvrir n'est pas affiché.
+
+![Votre espace de travail sur un ordinateur](shot:gs-find-your-way)
+
+| Élément | À quoi il sert |
+|---|---|
+| Le ruban | Praxis regroupé par type de travail : **Monitor**, **Configure**, **Empower**, **Engage**, **Fulfil** et **Transact** |
+| La ligne en dessous | Ce que contient le flux de travail choisi : ses domaines, par exemple **Control Tower** (« Tour de contrôle ») et **My Workspace** (« Mon espace de travail ») sous **Monitor**, ou les pages d'un domaine, par exemple **Invoices** (« Factures ») sous **Finance** |
+| Le rail | À gauche : précédent et suivant, les domaines que vous gardez à portée de main, **Report a Problem**, **Search** (« Rechercher »), **Messages** et **Help**. Appuyez sur **Edit shortcuts** (« Modifier les raccourcis ») pour choisir ce qu'il contient |
+| **Search** | Trouve n'importe quelle page, fiche ou action ([Rechercher avec ⌘K](#gs-search)) |
+| **Clock In** | Enregistre le début de votre journée de travail, si votre entreprise l'utilise |
+| **LIVE** et **TEST** | Les données sur lesquelles vous travaillez ([LIVE et TEST](#gs-live-test)) |
+| **FR** | Affiche Praxis en français. Appuyez sur **EN** pour revenir à l'anglais |
+| **Notifications** | Ce qui s'est passé et vous concerne ([Notifications](#gs-notifications)) |
+| Votre nom | Votre compte : My security, **Report a Problem**, verrouiller l'écran et vous déconnecter |
+
+[Vidéo : un tour de l'espace de travail](video:p1-first-steps@04:38)
+
+### Ouvrir une page {#gs-open-page}
+
+1. Appuyez sur un flux de travail dans le ruban, par exemple **Transact**. Son premier domaine s'ouvre, par
+   exemple **Finance**.
+2. Dans la ligne sous le ruban, appuyez sur la page voulue, par exemple **Invoices** (« Factures »).
+3. Pour changer de domaine, appuyez sur le nom du domaine au début de cette ligne et choisissez-en un autre,
+   par exemple **Costing** (« Coûts »).
+
+### Sur un téléphone {#gs-find-your-way-phone}
+
+Sur un téléphone, les six flux de travail sont en bas de l'écran et **Search** (« Rechercher ») est en haut.
+
+![Votre espace de travail sur un téléphone](shot:gs-find-your-way-phone)
+
+1. Appuyez sur un flux de travail en bas, par exemple **Transact**. Ses domaines s'ouvrent par-dessus l'écran.
+2. Appuyez sur le domaine voulu.
+3. Appuyez sur **Quick actions**, le bouton rond au-dessus de la barre, pour **Clock In**, **Messages** et
+   **Help**. Faites-le glisser s'il cache quelque chose.
+
+[Vidéo : l'espace de travail sur un téléphone](video:p1-first-steps@06:46)
+
+## Rechercher avec ⌘K {#gs-search}
+
+La recherche trouve les pages, les onglets, les fiches (clients, dossiers, factures) et les actions, par
+exemple **New invoice**. Elle ne montre que ce que vous pouvez ouvrir.
+
+![Rechercher des factures](shot:gs-search)
+
+1. Appuyez sur **Search** (« Rechercher ») en haut, ou utilisez `⌘K` sur Mac (`Ctrl+K` sous Windows).
+2. Tapez quelques mots : le nom d'une page, le nom d'un client, un numéro de dossier. Les résultats sont
+   groupés : **Pages**, **Tabs**, fiches, **Help** (« Aide ») et **Actions**.
+3. Appuyez sur un résultat, ou déplacez-vous avec les touches fléchées et appuyez sur `Enter`. `Esc` ferme la
+   recherche.
+
+> **Tip:** Tapez `how to` ou `help` avant vos mots pour chercher dans ce guide. **Help** liste aussi les
+> moments des vidéos de formation qui montrent ce que vous cherchez : appuyez sur l'un d'eux pour lire la vidéo à partir de
+> cette seconde.
+
+[Vidéo : la recherche](video:p1-first-steps@04:46)
+
+## LIVE et TEST {#gs-live-test}
+
+**LIVE**, c'est le vrai travail de votre entreprise. **TEST** est une copie d'entraînement de votre espace,
+avec des données d'exemple : tout ce que vous faites dans TEST reste dans TEST. Servez-vous-en pour
+apprendre, ou pour essayer quelque chose avant de le faire pour de vrai.
+
+Le chat, les appels et les e-mails sont la seule exception : ce sont vos vrais échanges, dans LIVE comme dans TEST,
+parce que les personnes qui s'y trouvent sont réelles. Un message envoyé depuis TEST arrive bien chez votre
+collègue, et dans TEST la cloche sonne toujours pour un nouveau message ou un appel. Le travail
+d'entraînement fait dans TEST n'est jamais publié dans le chat.
+
+![Passer de LIVE à TEST](shot:gs-live-test)
+
+### Passer de LIVE à TEST et inversement {#gs-switch-live-test}
+
+1. En haut, appuyez sur **TEST** pour aller dans TEST, ou sur **LIVE** pour revenir. Sur un téléphone,
+   appuyez sur le badge LIVE ou TEST en haut.
+2. Une fenêtre vous demande de confirmer. Appuyez sur le bouton qui confirme le changement, ou sur **Stay in LIVE** pour
+   rester où vous êtes.
+3. Praxis se recharge dans l'autre environnement, sur la même page. Vous restez connecté.
+
+Dans TEST, une bannière en haut de l'écran indique **TEST MODE**. Appuyez sur **Switch to Live** dans cette
+bannière pour revenir.
+
+Si Praxis est ouvert dans plusieurs fenêtres, ou dans l'application installée en plus d'un onglet du
+navigateur, chaque fenêtre reste dans l'environnement qu'indique sa bannière. Quand vous basculez dans une
+fenêtre, les autres vous le signalent : rechargez une fenêtre pour qu'elle suive.
+
+> **Important:** Tout ce que vous n'avez pas enregistré est perdu quand vous basculez, car Praxis se
+> recharge. Enregistrez d'abord.
+
+[Vidéo : passer de LIVE à TEST](video:p1-first-steps@02:48)
+
+## Notifications {#gs-notifications screen=/workspace/notifications}
+
+Les notifications vous disent ce qui s'est passé et vous concerne : quelque chose à approuver, un dossier qui
+a avancé, une connexion depuis un nouvel appareil.
+
+![Vos dernières notifications](shot:gs-notifications)
+
+1. Appuyez sur **Notifications** (la cloche) en haut. Vos dernières notifications s'ouvrent.
+   **You're all caught up.** s'affiche quand il n'y a rien de nouveau.
+2. Appuyez sur une notification pour ouvrir ce qu'elle concerne.
+3. Appuyez sur **View all notifications** pour les voir toutes dans
+   [My Workspace · Notifications](/workspace/notifications).
+
+Une demande qui attend votre décision arrive aussi sur votre téléphone, même lorsque Praxis est fermé, dès que vous y
+autorisez les notifications. Sans appareil configuré, le même message arrive par e-mail. Si la demande attend
+toujours un jour plus tard, vous recevez un seul rappel. Quand une de vos demandes est tranchée, vous êtes
+prévenu de la même façon, avec la raison en cas de refus.
+
+## Verrouiller et se déconnecter {#gs-lock-sign-out}
+
+Verrouillez l'écran quand vous vous absentez : tout reste comme vous l'avez laissé. Déconnectez-vous en fin de
+journée, ou sur un ordinateur partagé.
+
+![Le menu de votre compte](shot:gs-account-menu)
+
+### Verrouiller l'écran {#gs-lock-screen}
+
+1. Appuyez sur votre nom en haut à droite.
+2. Appuyez sur **Lock screen**. **Session locked** s'affiche par-dessus l'écran. Rien derrière ne peut être vu
+   ni utilisé.
+   ![L'écran verrouillé](shot:gs-lock-screen)
+3. Pour revenir, saisissez votre **Password** et appuyez sur **Unlock**. Vous retrouvez votre travail là où
+   vous l'aviez laissé.
+
+Si quelqu'un d'autre a besoin de l'appareil, appuyez sur **Not you?** pour qu'il se connecte.
+
+[Vidéo : verrouiller l'écran](video:p2-secure-sign-in@03:09)
+
+### Se déconnecter {#gs-sign-out}
+
+1. Appuyez sur votre nom en haut à droite.
+2. Appuyez sur **Sign out**.
+3. **Sign out?** vous demande de confirmer. Appuyez sur **Sign out**.
+
+Cet appareil vous reconnaît toujours après la déconnexion, et une clé d'accès ajoutée y reste. Pour retirer
+une clé d'accès d'un appareil, supprimez-la dans [My Workspace · My Security](/workspace/my-security).
+
+[Vidéo : se déconnecter](video:p1-first-steps@08:15)
+
+## Aide {#gs-help screen=/help}
+
+L'aide, c'est ce guide. Elle s'ouvre à côté de l'écran où vous êtes, à la section qui concerne cet écran :
+vous lisez une étape et vous la faites en même temps.
+
+![L'aide à côté de l'écran](shot:gs-help)
+
+### Ouvrir l'aide à côté d'un écran {#gs-open-help}
+
+1. Appuyez sur **Help** dans le rail à gauche, ou sur `?` depuis n'importe quel écran (pas
+   pendant que vous tapez dans un champ). Sur un téléphone, appuyez sur **Quick actions**, puis sur **Help**.
+2. **For This Screen** (« Pour cet écran ») montre le guide de l'écran où vous êtes et, sous **Video
+   Moments** (« Moments des vidéos »), les moments des vidéos de formation filmés sur cet écran. Appuyez sur
+   un moment pour lire la vidéo à partir de cette seconde.
+3. Pour chercher autre chose, tapez dans **Search Help** (« Rechercher dans l'aide »). Les sections du guide
+   viennent d'abord, puis les **Video Moments**. La recherche comprend le sens d'une question posée avec vos
+   propres mots, pas seulement les mots exacts.
+4. Appuyez sur le nom d'un écran dans une étape pour ouvrir cet écran. Un bouton en bas de l'écran vous
+   ramène à l'étape que vous lisiez.
+5. Appuyez sur **Open Help Center** (« Ouvrir le centre d'aide ») pour le guide complet.
+6. Quand quelque chose ne fonctionne pas, appuyez sur **Report a Problem** (« Signaler un problème ») en bas
+   de l'aide pour prévenir l'équipe Praxis, avec une capture d'écran
+   ([Signaler un problème](#sf-report)).
+
+Quand Praxis AI est activé dans votre entreprise, **Ask** (« Demander ») se trouve à côté de **Search Help**.
+Tapez une question et appuyez sur **Ask**, ou sur `Enter` : la réponse, **Answer** (« Réponse »), tient en
+quelques phrases tirées du guide et des vidéos que vous pouvez ouvrir. Chaque phrase porte les numéros des
+sources sur lesquelles elle s'appuie, listées en dessous. Appuyez sur une source pour ouvrir l'étape ou le moment
+de la vidéo. Quand l'aide n'a pas de réponse courte, les résultats en dessous répondent quand même.
+
+L'aide reste ouverte pendant que vous travaillez sur un ordinateur. Appuyez sur `Esc` ou sur **Close Help**
+(« Fermer l'aide ») pour la fermer.
+
+[Vidéo : ouvrir l'aide](video:p1-first-steps@07:19)
+
+### Le centre d'aide {#gs-help-center}
+
+Le [Help Center](/help) (« Centre d'aide ») rassemble tous les chapitres : celui-ci d'abord, puis un guide par
+domaine. Chacun ne montre que les écrans que vous pouvez ouvrir, et ses étapes sont numérotées pour vous.
+
+1. Ouvrez le [Help Center](/help), ou appuyez sur **Open Help Center** dans l'aide.
+2. Tapez dans **Search Help**, ou appuyez sur un chapitre ou l'une de ses sections. **Ask** fonctionne ici
+   aussi.
+
+```legend gs-invitation
+1: Votre nouveau mot de passe
+2: Le même mot de passe, une seconde fois
+3: Les règles, chacune cochée dès qu'elle est respectée
+4: Enregistre le mot de passe
+```
+
+```legend gs-sign-in
+1: Votre adresse e-mail
+2: Votre mot de passe
+3: Vous connecte
+4: Si vous l'avez oublié
+5: Se connecter plutôt avec un Quick PIN
+```
+
+```legend gs-forgotten-password
+1: L'adresse e-mail avec laquelle vous vous connectez
+2: Vous envoie un lien pour choisir un nouveau mot de passe
+```
+
+```legend gs-two-step
+1: Le code à six chiffres de votre application
+2: Vérifie le code et vous connecte
+3: Utiliser plutôt un code de secours
+```
+
+```legend gs-find-your-way
+1: Le ruban : votre travail, par flux de travail
+2: Les domaines du flux de travail choisi
+3: Le rail
+4: La recherche
+5: LIVE et TEST
+6: Votre compte
+```
+
+```legend gs-find-your-way-phone
+1: La recherche
+2: Les six flux de travail
+3: Quick actions
+```
+
+```legend gs-search
+1: Ce que vous cherchez
+2: Les résultats, groupés par type
+3: Les sections de ce guide
+```
+
+```legend gs-live-test
+1: Recharge Praxis dans TEST
+2: Vous restez où vous êtes
+```
+
+```legend gs-notifications
+1: La cloche
+2: Toutes les notifications
+```
+
+```legend gs-account-menu
+1: Votre mot de passe, vos clés d'accès et votre Quick PIN
+2: Verrouille l'écran pendant votre absence
+3: Termine votre session sur cet appareil
+```
+
+```legend gs-lock-screen
+1: Votre mot de passe
+2: Vous ramène là où vous étiez
+3: Une autre personne se connecte
+```
+
+```legend gs-help
+1: Chercher dans tout le guide
+2: Une réponse courte, avec ses sources
+3: Le guide de l'écran où vous êtes
+4: Tous les chapitres
+5: Prévenir l'équipe Praxis
+```
