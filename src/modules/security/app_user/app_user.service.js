@@ -1064,9 +1064,11 @@ async function issueInvite(client, { userId, origin, actor = {} }) {
   }
   const token = crypto.randomBytes(32).toString("hex");
   const expiresAt = new Date(Date.now() + INVITE_TTL_MIN * 60 * 1000);
-  await repo.invalidateUserResets(client, userId); // one live link at a time
-  await repo.createResetToken(client, { userId, tokenHash: sha256(token), expiresAt, ip: null });
-  await audit(client, { actorUserId: actor.user_id || null, action: events.PASSWORD_RESET_REQUESTED, moduleKey: events.MODULE, entityRef: `app_user:${userId}` });
+  // The new link is made first and the earlier ones are cancelled only once
+  // the mail carrying it is out (Control audit U-04, 15/12/2026): cancelling
+  // first meant a mail failure left the person with no working link and the
+  // administrator with "Something went wrong on our side".
+  const resetId = await repo.createResetToken(client, { userId, tokenHash: sha256(token), expiresAt, ip: null });
 
   const base = origin || `https://app.${config.APP_BASE_DOMAIN}`;
   const link = `${base}/reset-password?token=${encodeURIComponent(token)}`;
@@ -1082,15 +1084,32 @@ async function issueInvite(client, { userId, origin, actor = {} }) {
   }
   const hours = Math.round(INVITE_TTL_MIN / 60);
   const text = `Hi ${firstName},\n\nAn account has been created for you on ${orgName}. Open the link below within ${hours} hours to choose your password (single use):\n\n${link}\n\nNot expecting this? Tell your administrator. The account cannot be used until a password is set.`;
-  await emailService.send(client, {
-    to: user.email,
-    subject: `Activate your ${orgName} account`,
-    html: inviteEmailHtml({ name: firstName, link, orgName, hours }),
-    text,
-    purpose: "NOTIFICATIONS",
-    moduleKey: events.MODULE,
-    sendPoint: "auth.password_reset",
-  });
+  try {
+    await emailService.send(client, {
+      to: user.email,
+      subject: `Activate your ${orgName} account`,
+      html: inviteEmailHtml({ name: firstName, link, orgName, hours }),
+      text,
+      purpose: "NOTIFICATIONS",
+      moduleKey: events.MODULE,
+      sendPoint: "auth.password_reset",
+    });
+  } catch (err) {
+    logger.error({ err, user_id: userId }, "[auth] invitation email failed to send");
+    try {
+      await repo.deleteResetToken(client, resetId);
+    } catch (cleanupErr) {
+      // The undelivered link expires on its own; the useful error is the mail's.
+      logger.warn({ err: cleanupErr }, "[auth] could not drop an undelivered invitation link"); // taxonomy: degraded-optional
+    }
+    throw new AppError(
+      "INVITE_NOT_SENT",
+      "The invitation email could not be sent. Any link sent before still works. Check the company's email settings and try again.",
+      502,
+    );
+  }
+  await repo.invalidateUserResets(client, userId, { exceptResetId: resetId }); // one live link at a time
+  await audit(client, { actorUserId: actor.user_id || null, action: events.PASSWORD_RESET_REQUESTED, moduleKey: events.MODULE, entityRef: `app_user:${userId}` });
   return { sent: true, email: user.email, expires_at: expiresAt.toISOString() };
 }
 

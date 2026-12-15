@@ -33,6 +33,9 @@ import { auditAction, auditRecordNoun, auditWho } from "@/lib/audit-action";
 import { RowActions } from "@/components/ui/row-actions";
 import { AuditDetailModal } from "@/components/audit/audit-detail-modal";
 import { shell, shortId } from "./shared";
+import { InfoHint } from "@/components/ui/info-hint";
+import { Callout } from "@/components/ui/callout";
+import { tokenStore } from "@/lib/token-store";
 import { useCan } from "@/lib/route-access";
 
 /** Resolve actor ids → names. A 403 on /users is normal for non-IAM roles. */
@@ -479,7 +482,7 @@ export function AuditPage() {
         <Pill
           tone={String(r.priority).toUpperCase() === "HIGH" ? "bad" : "mute"}
         >
-          {r.priority || "NORMAL"}
+          {tr(enumLabel(r.priority || "NORMAL"))}
         </Pill>
       ),
     },
@@ -492,12 +495,17 @@ export function AuditPage() {
         </span>
       ),
     },
-    { key: "module_key", label: "Module", render: (r) => r.module_key || "—" },
+    // Words, not keys (Control audit L-02): the module's name and the record's noun.
+    {
+      key: "module_key",
+      label: "Module",
+      render: (r) => (r.module_key ? moduleLabel(r.module_key, r.event_type_key || "", lang) : "-"),
+    },
     {
       key: "entity_ref",
-      label: "Entity",
+      label: "Record",
       render: (r) => (
-        <span className="num text-muted-foreground">{r.entity_ref || "—"}</span>
+        <span className="text-muted-foreground">{auditRecordNoun(r.entity_ref, lang) || "-"}</span>
       ),
     },
     {
@@ -556,7 +564,10 @@ export function AuditPage() {
       key: "entity_ref",
       label: "Record",
       render: (r) => (
-        <span className="num font-medium text-foreground">{r.entity_ref}</span>
+        <span className="font-medium text-foreground">
+          {auditRecordNoun(r.entity_ref, lang) || tr("Record")}
+          <span className="num ml-2 text-xs text-muted-foreground">{shortId(r.entity_ref.split(":").pop() || "")}</span>
+        </span>
       ),
     },
     {
@@ -574,9 +585,9 @@ export function AuditPage() {
       label: "State",
       render: (r) =>
         r.restore_requested_by ? (
-          <Pill tone="warn">Restore requested</Pill>
+          <Pill tone="warn">{tr("Restore Requested")}</Pill>
         ) : (
-          <Pill tone="mute">Soft-deleted</Pill>
+          <Pill tone="mute">{tr("Deleted")}</Pill>
         ),
     },
     {
@@ -599,7 +610,7 @@ export function AuditPage() {
                 softDeleteAction(r.soft_delete_id, "request-restore")
               }
             >
-              Request restore
+              {tr("Request Restore")}
             </Button>
           )}
           {mayRestore && (
@@ -633,7 +644,7 @@ export function AuditPage() {
         description="Append-only trail of every create, lock, post, reverse, permission change and AI action. Writes are blocked at the database, not just the API."
         action={
           tab === "reviews" && can("create") ? (
-            <Button onClick={() => setNewReview(true)}>New review</Button>
+            <Button onClick={() => setNewReview(true)}>{tr("New Review")}</Button>
           ) : undefined
         }
       />
@@ -659,6 +670,15 @@ export function AuditPage() {
 
       {tab === "ledger" && (
         <>
+          {/* Control audit L-01: TEST keeps its own trail, and people, roles,
+              access and portal logins are only ever changed in LIVE. */}
+          {tokenStore.getEnv() === "sandbox" && (
+            <div className="mb-3">
+              <Callout tone="info" title={tr("This is the TEST log.")}>
+                {tr("Users, roles, access and portal logins are always changed in LIVE, so their changes are in the LIVE log.")}
+              </Callout>
+            </div>
+          )}
           <div className="mb-3 flex flex-wrap items-end justify-end gap-2">
             <NativeSelect
               aria-label={tr("Period")}
@@ -691,7 +711,7 @@ export function AuditPage() {
               logQ.trim() || period !== "all"
                 ? { title: tr("Nothing in this period matches") }
                 : {
-                    title: "Ledger is empty",
+                    title: tr("Nothing logged yet"),
                     /* @prose:keep the Log tab's empty state, and all it then shows. */
                     hint: "Entries appear as documents are locked, posted or reversed.",
                   }
@@ -763,9 +783,12 @@ export function AuditPage() {
 
       {tab === "restores" && (
         <>
-          <div className="mb-4 rounded-xl border border-[rgb(var(--warn))]/40 bg-[rgb(var(--warn)/0.08)] px-4 py-3 text-sm">
-            Restore is maker-checker: the person who deleted a record cannot be
-            the one who restores it, and the database enforces that.
+          {/* Behind the ⓘ (Control audit L-02): a rule the reader meets when
+              they act, not a paragraph printed over the queue. */}
+          <div className="mb-3 flex justify-end">
+            <InfoHint label={tr("About the Restore Queue")}>
+              {tr("The person who deleted a record cannot be the one who restores it, and the database enforces that.")}
+            </InfoHint>
           </div>
           <DataList
             columns={restoreCols}

@@ -520,8 +520,15 @@ async function markResetUsed(client, resetId) {
 }
 /** Invalidate any outstanding reset tokens for a user (called before issuing a
  *  fresh one, so only the newest link works). */
-async function invalidateUserResets(client, userId) {
-  await client.query("UPDATE password_reset SET used_at = now() WHERE user_id = $1 AND used_at IS NULL", [userId]);
+async function invalidateUserResets(client, userId, { exceptResetId = null } = {}) {
+  await client.query(
+    "UPDATE password_reset SET used_at = now() WHERE user_id = $1 AND used_at IS NULL AND ($2::uuid IS NULL OR reset_id <> $2::uuid)",
+    [userId, exceptResetId],
+  );
+}
+/** Drop a link that was never delivered. */
+async function deleteResetToken(client, resetId) {
+  await client.query("DELETE FROM password_reset WHERE reset_id = $1", [resetId]);
 }
 /** Force-logout: kill every live session for a user, returning the killed ids
  *  so the caller can also drop them from the Redis session index. */
@@ -553,7 +560,8 @@ module.exports = {
   ...crud,
   insertUser, getUserSafe, getUserWithHash, listUsersSafe, updateUserFields, setPasswordHash, setAvatar, employeeExists, listEmployeesLite, setStatus, setRoles, roleCodes, roleIds, countActiveCeos,
   getSignature, upsertSignature, ceoRoleId, roleNames, roleNamesByIds, rolesByIds, setArchived, deleteUser,
-  createResetToken, findResetByHash, markResetUsed, invalidateUserResets, killAllSessionsForUser, killOtherSessionsForUser,
+  createResetToken, findResetByHash, markResetUsed, invalidateUserResets,
+  deleteResetToken, killAllSessionsForUser, killOtherSessionsForUser,
   getQuickPin, quickPinStatus, hasQuickPin, upsertQuickPin, recordQuickPinFailure, recordQuickPinSuccess, deleteQuickPin,
   findByEmail,
   recordLoginSuccess,

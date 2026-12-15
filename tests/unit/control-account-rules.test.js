@@ -21,7 +21,8 @@ const mockRepo = {
   setTotpEnabled: jest.fn(),
   deleteRecoveryCodes: jest.fn(),
   invalidateUserResets: jest.fn(),
-  createResetToken: jest.fn(),
+  createResetToken: jest.fn(async () => "reset-new"),
+  deleteResetToken: jest.fn(async () => undefined),
   deleteUser: jest.fn(async () => true),
   setArchived: jest.fn(async (_c, id, o) => ({ user_id: id, archived: o.archived })),
 };
@@ -160,5 +161,28 @@ describe("D6: Remove", () => {
     mockRepo.getUserSafe.mockResolvedValueOnce({ ...worked, archived_at: "2026-12-15T10:00:00Z" });
     await expect(svc.restoreUser(client, { id: "u-marie", actor: ADMIN })).resolves.toMatchObject({ archived: false });
     await expect(svc.restoreUser(client, { id: "u-marie", actor: ADMIN })).rejects.toMatchObject({ code: "NOT_ARCHIVED" });
+  });
+});
+
+/**
+ * Control audit U-04 (15/12/2026): Resend Invitation cancelled the earlier
+ * links before the mail went, so a mail failure left no working link and a
+ * bare 500. The new link is cancelled instead, and the reason is said.
+ */
+describe("U-04: Resend Invitation when mail cannot go", () => {
+  const emailService = require("../../src/services/email.service");
+
+  it("keeps the earlier link, drops the undelivered one, and says the mail could not go", async () => {
+    emailService.send.mockRejectedValueOnce(new Error("SMTP down"));
+    await expect(svc.issueInvite(client, { userId: "u-marie", actor: ADMIN }))
+      .rejects.toMatchObject({ code: "INVITE_NOT_SENT", status: 502 });
+    expect(mockRepo.invalidateUserResets).not.toHaveBeenCalled();
+    expect(mockRepo.deleteResetToken).toHaveBeenCalledWith(client, "reset-new");
+  });
+
+  it("cancels the earlier links only once the new one is out", async () => {
+    const out = await svc.issueInvite(client, { userId: "u-marie", actor: ADMIN });
+    expect(out.sent).toBe(true);
+    expect(mockRepo.invalidateUserResets).toHaveBeenCalledWith(client, "u-marie", { exceptResetId: "reset-new" });
   });
 });

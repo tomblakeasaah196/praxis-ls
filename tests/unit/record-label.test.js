@@ -88,6 +88,8 @@ describe("the registry matches the schema", () => {
       "lead", "contact_enquiry", "quotation", "client_request", "payment_proof", "costing",
       "cash_request", "dossier_reconciliation", "goods_received_note", "supplier_invoice",
       "payroll_run", "leave_allowance", "hr_contract", "hr_query", "incident", "asset",
+      // A client, supplier or own-company change on its chain (Control audit A-06).
+      "party_change",
     ];
     expect(emitted.filter((t) => !rl.REGISTRY[t])).toEqual([]);
   });
