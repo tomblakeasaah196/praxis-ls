@@ -1,7 +1,9 @@
 /**
  * SECURITY: A USER ROW'S WRITE BUTTONS FOLLOW MOD-67 `edit`.
  *
- * One real screen, end to end: Users. Invite, Password, Reset MFA and Edit post
+ * One real screen, end to end: Users. Edit is on the row; Send Invitation, Set
+ * Password and Reset Authenticator are behind the row's ⋮ (Control audit U-06).
+ * Invite, Password, Reset MFA and Edit post
  * to `/users/:id/invite`, `/users/:id/password`, `/users/:id/2fa/reset` and
  * `PATCH /users/:id`, each guarded by `requirePermission("MOD-67", "edit")`
  * (app_user.routes.js). Opening the list needs `view`. Until 08/12/2026 all
@@ -58,14 +60,14 @@ function open(access: Partial<NavAccess>, resolved = true) {
 
 const row = async () => (await screen.findAllByText("Awa Ndiaye"))[0];
 const has = (name: string) => screen.queryAllByRole("button", { name }).length > 0;
-const WRITES = ["Invite", "Password", "Reset MFA", "Edit"];
+const WRITES = ["Edit", "User Actions: Awa Ndiaye"];
 
 describe("Users: row writes follow MOD-67 edit", () => {
   it("DRAWS NONE of them for a role that can only read the list", async () => {
     open({ actions: {} });
     await row();
     for (const w of WRITES) expect(has(w), w).toBe(false);
-    expect(has("New user")).toBe(false);
+    expect(has("New User")).toBe(false);
     // Reading the person stays.
     expect(has("Access")).toBe(true);
   });
@@ -93,5 +95,30 @@ describe("Users: row writes follow MOD-67 edit", () => {
     open({ actions: {} }, false);
     await row();
     for (const w of WRITES) expect(has(w), w).toBe(true);
+  });
+});
+
+describe("Users: what only a CEO may do to a CEO (D1, Control audit 15/12/2026)", () => {
+  it("offers a non-CEO no Edit and no actions on a CEO's row", async () => {
+    renderScreen(
+      <ShellContext.Provider
+        value={{
+          access: { modules: ["MOD-67"], groups: [], byGroup: {}, isCeo: false, version: "v", actions: { "MOD-67": ["edit", "delete"] } } as unknown as NavAccess,
+          ready: true,
+          resolved: true,
+          prefs: EMPTY_SHELL_PREFS,
+          setPrefs: () => {},
+          grantNotice: null,
+          dismissGrantNotice: () => {},
+        }}
+      >
+        <UsersPage />
+      </ShellContext.Provider>,
+      { path: "/control/users", routes: { "/users": [{ ...USER, is_ceo: true }], "/roles": [] } },
+    );
+    await row();
+    expect(has("Edit")).toBe(false);
+    expect(has("User Actions: Awa Ndiaye")).toBe(false);
+    expect(has("Access")).toBe(true);
   });
 });

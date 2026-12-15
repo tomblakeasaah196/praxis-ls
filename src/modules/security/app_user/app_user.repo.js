@@ -214,7 +214,7 @@ async function deleteRecoveryCodes(client, userId) {
 
 
 // ── User administration (safe reads exclude secrets; role assignment) ──
-const SAFE_COLS = "user_id, username, email, full_name, whatsapp_number, is_2fa_enabled, employee_id, status, failed_logins, last_login_at, created_at, updated_at";
+const SAFE_COLS = "user_id, username, email, full_name, whatsapp_number, is_2fa_enabled, employee_id, status, failed_logins, last_login_at, created_at, updated_at, archived_at";
 
 async function insertUser(client, data) {
   const keys = Object.keys(data);
@@ -243,13 +243,49 @@ async function getUserWithHash(client, id) {
   );
   return rows[0] || null;
 }
-async function listUsersSafe(client, { limit = 50, offset = 0, status = null, q = null }) {
+async function listUsersSafe(client, { limit = 50, offset = 0, status = null, q = null, archived = false }) {
   const params = [limit, offset]; const wh = [];
+  // D6 (owner, 15/12/2026): a removed person who had signed in is archived,
+  // and the list shows them only when asked (the Archived filter).
+  wh.push(archived ? "archived_at IS NOT NULL" : "archived_at IS NULL");
   if (status) { params.push(status); wh.push("status = $" + params.length); }
   if (q) { params.push("%" + q + "%"); wh.push("(full_name ILIKE $" + params.length + " OR email ILIKE $" + params.length + ")"); }
-  const where = wh.length ? "WHERE " + wh.join(" AND ") : "";
-  const { rows } = await client.query("SELECT " + SAFE_COLS + " FROM app_user " + where + " ORDER BY created_at DESC LIMIT $1 OFFSET $2", params);
+  const where = "WHERE " + wh.join(" AND ");
+  // is_ceo: the Users screen does not offer a non-CEO what only a CEO may do
+  // to a CEO (D1), so each row says whether it is one.
+  const { rows } = await client.query(
+    "SELECT " + SAFE_COLS + ", EXISTS (SELECT 1 FROM user_role ur JOIN role r ON r.role_id = ur.role_id WHERE ur.user_id = app_user.user_id AND r.code = 'CEO') AS is_ceo FROM app_user " +
+      where + " ORDER BY created_at DESC LIMIT $1 OFFSET $2",
+    params,
+  );
   return rows;
+}
+/** D6: archive (signed out separately by the service), or bring back. */
+async function setArchived(client, id, { archived, by = null }) {
+  const { rows } = await client.query(
+    archived
+      ? "UPDATE app_user SET archived_at = now(), archived_by = $2, status = 'SUSPENDED', updated_at = now() WHERE user_id = $1 RETURNING " + SAFE_COLS
+      : "UPDATE app_user SET archived_at = NULL, archived_by = NULL, status = 'ACTIVE', updated_at = now() WHERE user_id = $1 RETURNING " + SAFE_COLS,
+    archived ? [id, by] : [id],
+  );
+  return rows[0] || null;
+}
+/**
+ * D6: delete a person who never signed in, with their own-access role. Throws
+ * the database's 23503 when anything still points at them; the service then
+ * archives instead. The caller holds the savepoint.
+ */
+async function deleteUser(client, id) {
+  await client.query("DELETE FROM permission WHERE role_id IN (SELECT role_id FROM role WHERE personal_user_id = $1)", [id]);
+  await client.query("DELETE FROM user_role WHERE user_id = $1", [id]);
+  await client.query("DELETE FROM role WHERE personal_user_id = $1", [id]);
+  const { rowCount } = await client.query("DELETE FROM app_user WHERE user_id = $1", [id]);
+  // The TEST copy of the same person (sandbox-user-mirror), if there is one.
+  await client.query("DELETE FROM sandbox.app_user WHERE user_id = $1", [id]).catch((err) => {
+    if (err && err.code === "42P01") return null; // no sandbox schema: nothing to remove
+    throw err;
+  });
+  return rowCount > 0;
 }
 async function updateUserFields(client, id, fields) {
   // PERF S19/S20: was a hand-rolled SET builder, which bypassed the
@@ -516,7 +552,7 @@ async function killOtherSessionsForUser(client, userId, keepSessionId, killedBy)
 module.exports = {
   ...crud,
   insertUser, getUserSafe, getUserWithHash, listUsersSafe, updateUserFields, setPasswordHash, setAvatar, employeeExists, listEmployeesLite, setStatus, setRoles, roleCodes, roleIds, countActiveCeos,
-  getSignature, upsertSignature, ceoRoleId, roleNames, roleNamesByIds, rolesByIds,
+  getSignature, upsertSignature, ceoRoleId, roleNames, roleNamesByIds, rolesByIds, setArchived, deleteUser,
   createResetToken, findResetByHash, markResetUsed, invalidateUserResets, killAllSessionsForUser, killOtherSessionsForUser,
   getQuickPin, quickPinStatus, hasQuickPin, upsertQuickPin, recordQuickPinFailure, recordQuickPinSuccess, deleteQuickPin,
   findByEmail,

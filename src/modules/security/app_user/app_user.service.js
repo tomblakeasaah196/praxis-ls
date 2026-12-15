@@ -37,6 +37,7 @@ const { logger } = require("../../../config/logger");
 const { AppError } = require("../../../utils/errors");
 const { emitEvent, audit } = require("../../../shared/events/emit");
 const { mirrorUserBestEffort } = require("../../../shared/db/sandbox-user-mirror");
+const { atomically } = require("../../../shared/db/tx");
 const identityCache = require("../../../shared/cache/identity-cache");
 const sessionStore = require("../../../shared/cache/session-store");
 const encryption = require("../../../services/encryption.service");
@@ -1256,7 +1257,8 @@ async function changeOwnPassword(client, { userId, currentPassword, newPassword,
 const ARGON = { type: argon2.argon2id };
 
 async function listUsers(client, q = {}) {
-  const rows = await repo.listUsersSafe(client, { limit: q.limit, offset: q.offset, status: q.status, q: q.q });
+  const archived = q.archived === true || q.archived === "1" || q.archived === "true";
+  const rows = await repo.listUsersSafe(client, { limit: q.limit, offset: q.offset, status: q.status, q: q.q, archived });
   return rows;
 }
 async function getUser(client, id) {
@@ -1663,6 +1665,82 @@ async function setStatus(client, { id, status, actor = {} }) {
   return row;
 }
 
+/**
+ * D6 (owner, 15/12/2026, audit U-03): Remove.
+ *
+ *   never signed in   deleted, with their roles and own access. If anything in
+ *                     the company already points at them (a record they were
+ *                     named on), they are archived instead, so nothing loses
+ *                     its name.
+ *   has signed in     archived: every session ended, the account suspended,
+ *                     hidden from the list and the pickers, and Restore brings
+ *                     them back. Their name stays on every record and in the
+ *                     Audit Log.
+ *
+ * Never yourself, never the last CEO, and a CEO only by a CEO (D1).
+ */
+async function removeUser(client, { id, actor = {} }) {
+  return atomically(client, () => removeUserInTx(client, { id, actor }));
+}
+async function removeUserInTx(client, { id, actor }) {
+  if (actor.user_id && String(actor.user_id) === String(id)) {
+    throw new AppError("SELF_REMOVE", "You cannot remove yourself. Ask another administrator.", 403);
+  }
+  const before = await repo.getUserSafe(client, id);
+  if (!before) throw new AppError("NOT_FOUND", "User not found", 404);
+  await assertMayTouchCeo(client, { id, actor, what: "remove" });
+  const codes = await repo.roleCodes(client, id);
+  if (codes.includes("CEO") && before.status === "ACTIVE" && (await repo.countActiveCeos(client)) <= 1) {
+    throw new AppError("LAST_CEO", "Cannot remove the last active CEO", 409);
+  }
+
+  if (!before.last_login_at) {
+    await client.query("SAVEPOINT remove_user");
+    try {
+      await repo.deleteUser(client, id);
+      await client.query("RELEASE SAVEPOINT remove_user");
+      await identityCache.invalidateUser(id);
+      await identityCache.invalidateGrants();
+      await audit(client, {
+        actorUserId: actor.user_id || null, action: "app_user.removed",
+        moduleKey: events.MODULE, entityRef: "app_user:" + id, before, isSensitive: true,
+      });
+      return { user_id: id, removed: "deleted" };
+    } catch (err) {
+      await client.query("ROLLBACK TO SAVEPOINT remove_user");
+      if (!err || err.code !== "23503") throw err;
+      // Something already names them: archive, so it keeps its name.
+    }
+  }
+
+  const killed = await repo.killAllSessionsForUser(client, id, actor.user_id || null);
+  await Promise.allSettled(killed.map((sid) => sessionStore.removeSession(sid, id)));
+  const row = await repo.setArchived(client, id, { archived: true, by: actor.user_id || null });
+  await identityCache.invalidateUser(id);
+  await mirrorUserBestEffort(client, id);
+  await audit(client, {
+    actorUserId: actor.user_id || null, action: "app_user.archived",
+    moduleKey: events.MODULE, entityRef: "app_user:" + id, before, after: row, isSensitive: true,
+  });
+  return { user_id: id, removed: "archived", user: row };
+}
+
+/** D6: Restore an archived person. They come back Active with what they held. */
+async function restoreUser(client, { id, actor = {} }) {
+  const before = await repo.getUserSafe(client, id);
+  if (!before) throw new AppError("NOT_FOUND", "User not found", 404);
+  if (!before.archived_at) throw new AppError("NOT_ARCHIVED", "This person has not been removed.", 409);
+  await assertMayTouchCeo(client, { id, actor, what: "restore" });
+  const row = await repo.setArchived(client, id, { archived: false });
+  await identityCache.invalidateUser(id);
+  await mirrorUserBestEffort(client, id);
+  await audit(client, {
+    actorUserId: actor.user_id || null, action: "app_user.restored",
+    moduleKey: events.MODULE, entityRef: "app_user:" + id, before, after: row,
+  });
+  return row;
+}
+
 // ── Per-user email signature (2.1) ──
 async function getSignature(client, userId) {
   const u = await repo.getUserSafe(client, userId);
@@ -1857,6 +1935,8 @@ async function pinLogin(client, { email, pin, ip, userAgent, environment, device
 }
 
 module.exports = {
+  removeUser,
+  restoreUser,
   assertMayTouchCeo,
   tellOldAddress,
   listUsers, getUser, listLinkableEmployees, createUser, updateUser, setPassword, setStatus,

@@ -22,6 +22,8 @@ const mockRepo = {
   deleteRecoveryCodes: jest.fn(),
   invalidateUserResets: jest.fn(),
   createResetToken: jest.fn(),
+  deleteUser: jest.fn(async () => true),
+  setArchived: jest.fn(async (_c, id, o) => ({ user_id: id, archived: o.archived })),
 };
 jest.mock("../../src/modules/security/app_user/app_user.repo", () => mockRepo);
 jest.mock("../../src/modules/security/app_user/known-device.repo", () => ({ revokeMfaTrust: jest.fn() }));
@@ -115,5 +117,48 @@ describe("D2: Suspend and Lock end every session", () => {
   test("reactivating does not touch sessions", async () => {
     await svc.setStatus(client, { id: "u-marie", status: "ACTIVE", actor: ADMIN });
     expect(mockRepo.killAllSessionsForUser).not.toHaveBeenCalled();
+  });
+});
+
+describe("D6: Remove", () => {
+  const never = { ...people["u-marie"], user_id: "u-new", last_login_at: null };
+  const worked = { ...people["u-marie"], last_login_at: "2026-12-01T09:00:00Z" };
+
+  test("deletes a person who never signed in", async () => {
+    mockRepo.getUserSafe.mockResolvedValueOnce(never);
+    await expect(svc.removeUser(client, { id: "u-new", actor: ADMIN })).resolves.toEqual({ user_id: "u-new", removed: "deleted" });
+    expect(mockRepo.deleteUser).toHaveBeenCalled();
+    expect(mockRepo.setArchived).not.toHaveBeenCalled();
+  });
+
+  test("archives them instead when a record already names them", async () => {
+    mockRepo.getUserSafe.mockResolvedValueOnce(never);
+    mockRepo.deleteUser.mockRejectedValueOnce(Object.assign(new Error("fk"), { code: "23503" }));
+    await expect(svc.removeUser(client, { id: "u-new", actor: ADMIN })).resolves.toMatchObject({ removed: "archived" });
+    expect(client.query).toHaveBeenCalledWith("ROLLBACK TO SAVEPOINT remove_user");
+  });
+
+  test("archives a person who has signed in, and signs them out", async () => {
+    mockRepo.getUserSafe.mockResolvedValueOnce(worked);
+    await expect(svc.removeUser(client, { id: "u-marie", actor: ADMIN })).resolves.toMatchObject({ removed: "archived" });
+    expect(mockRepo.deleteUser).not.toHaveBeenCalled();
+    expect(mockRepo.killAllSessionsForUser).toHaveBeenCalledWith(client, "u-marie", "u-admin");
+    expect(mockRepo.setArchived).toHaveBeenCalledWith(client, "u-marie", { archived: true, by: "u-admin" });
+  });
+
+  test("never yourself, never a CEO by a non-CEO", async () => {
+    await expect(svc.removeUser(client, { id: "u-admin", actor: ADMIN })).rejects.toMatchObject({ code: "SELF_REMOVE" });
+    await expect(svc.removeUser(client, { id: "u-ceo", actor: ADMIN })).rejects.toMatchObject({ code: "PRIVILEGED_TARGET" });
+  });
+
+  test("never the last active CEO", async () => {
+    mockRepo.countActiveCeos.mockResolvedValueOnce(1);
+    await expect(svc.removeUser(client, { id: "u-ceo", actor: CEO })).rejects.toMatchObject({ code: "LAST_CEO" });
+  });
+
+  test("Restore brings back only someone removed", async () => {
+    mockRepo.getUserSafe.mockResolvedValueOnce({ ...worked, archived_at: "2026-12-15T10:00:00Z" });
+    await expect(svc.restoreUser(client, { id: "u-marie", actor: ADMIN })).resolves.toMatchObject({ archived: false });
+    await expect(svc.restoreUser(client, { id: "u-marie", actor: ADMIN })).rejects.toMatchObject({ code: "NOT_ARCHIVED" });
   });
 });
