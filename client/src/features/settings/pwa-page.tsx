@@ -991,7 +991,7 @@ export function PwaPage() {
     <section className={pageShell.wide}>
       {leaveEl}
       <PageHeader
-        eyebrow={<HubCrumb area="Settings" to="/settings" />}
+        eyebrow={<HubCrumb area={tr("Settings & Admin")} to="/settings" />}
         title={tr("App & PWA")}
         description={tr("How your workspace looks once it's installed: the home-screen icon, the launch screen, and the prompts around installing and going offline.")}
         action={

@@ -221,7 +221,7 @@ export function AppearancePage() {
           padding so content scrolls cleanly underneath. */}
       <div className="sticky top-0 z-20 -mx-4 -mt-4 bg-background px-4 pt-4 md:-mx-6 md:-mt-6 md:px-6 md:pt-6">
         <PageHeader
-          eyebrow={<HubCrumb area="Settings" to="/settings" />}
+          eyebrow={<HubCrumb area={tr("Settings & Admin")} to="/settings" />}
           title={tr("Appearance")}
           description={tr("White-label the workspace: identity, colours, logos, type. Changes apply on save.")}
           action={

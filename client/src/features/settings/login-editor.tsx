@@ -156,7 +156,7 @@ export function LoginEditor() {
       {leaveEl}
       <div className="sticky top-0 z-20 -mx-4 -mt-4 bg-background px-4 pt-4 md:-mx-6 md:-mt-6 md:px-6 md:pt-6">
         <PageHeader
-          eyebrow={<HubCrumb area="Settings" to="/settings" />}
+          eyebrow={<HubCrumb area={tr("Settings & Admin")} to="/settings" />}
           title={tr("Login Screen")}
           description={tr("Configure the signed-out door: no code, no redeploy.")}
           action={

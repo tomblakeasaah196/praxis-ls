@@ -11,6 +11,8 @@
 "use strict";
 const service = require("./site_settings.service");
 const validator = require("./site_settings.validator");
+// One website (D9): the AI in TEST reads and writes the live site, as the screens do.
+const { inLiveWebsite } = require("../one-website");
 
 const MOD = "MOD-80";
 
@@ -21,7 +23,7 @@ module.exports = {
   reads: [
     {
       key: "get_site_ai_profile",
-      service: (c) => service.getAiProfile(c),
+      service: (c) => inLiveWebsite(c, (lc) => service.getAiProfile(lc)),
       permission: { module: MOD, action: "view" },
       describe: "The AI profile of the company's public website: the one-paragraph summary AI assistants read, the other names the company is searched by, founding year, offices, services, sectors, areas served, memberships and credentials, leadership, what the company does not do, contact, and the date it was last reviewed.",
     },
@@ -29,7 +31,7 @@ module.exports = {
   writes: [
     {
       key: "update_site_ai_profile",
-      service: (c, p, actor) => service.updateAiProfile(c, { patch: p, actor }),
+      service: (c, p, actor) => inLiveWebsite(c, (lc) => service.updateAiProfile(lc, { patch: p, actor })),
       schema: validator.schemas.aiProfile,
       permission: { module: MOD, action: "edit" },
       confirm: true,

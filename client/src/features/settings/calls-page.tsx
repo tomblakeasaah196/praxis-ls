@@ -336,7 +336,7 @@ export function CallsPage() {
   return (
     <div className={pageShell.wide}>
       <PageHeader
-        eyebrow={<HubCrumb area="Settings" to="/settings" />}
+        eyebrow={<HubCrumb area={tr("Settings & Admin")} to="/settings" />}
         title={tr("Calls")}
         description={tr("Whether this device can ring, recording and privacy, and your own call preferences.")}
       />

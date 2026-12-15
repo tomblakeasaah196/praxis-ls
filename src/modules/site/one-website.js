@@ -22,6 +22,9 @@
  * business records with a TEST copy of their own.
  */
 
+const registry = require("../../services/tenant/registry.service");
+const siteSwitches = require("./site_settings/site_switches");
+
 /**
  * Router middleware. Runs after auth, so `req.tenantDbIn` exists. Named so the
  * route-contract scripts read the stack entry as what it is.
@@ -54,4 +57,63 @@ function settingsFollowsEnv(req) {
   return false;
 }
 
-module.exports = { oneWebsite, settingsFollowsEnv, ENV_SLOTS };
+/** A schema name we are willing to put into SQL. */
+const SAFE_SCHEMA = /^[a-z_][a-z0-9_]*$/;
+
+const inSandbox = (client) => Boolean(client) && client[registry.ENV] === "sandbox";
+
+/** The tenant's live schema, from the registry (cached there for a minute). */
+async function liveSchemaOf(client) {
+  const meta = await registry.resolveById(registry.tenantIdOf(client));
+  const live = (meta && meta.live_schema) || "live";
+  if (!SAFE_SCHEMA.test(live)) throw new Error(`Unsafe live schema name: ${live}`);
+  return live;
+}
+
+/**
+ * Run `fn` on the LIVE website from a connection that may be pinned to TEST.
+ *
+ * For callers that are handed a client instead of a request: the Praxis AI
+ * manifests (the assistant holds one connection in the session's environment
+ * for a whole answer). Same rule as `oneWebsite`: the AI in TEST reads and
+ * writes the one site the screens show. The pin is put back afterwards; if the
+ * transaction was aborted the restore cannot run, and the rollback that
+ * follows puts the search_path back on its own (SET is transactional).
+ *
+ * Not for code that runs other queries on the same client concurrently: the
+ * switch is connection-wide while it lasts. The AI runs one tool at a time.
+ */
+async function inLiveWebsite(client, fn) {
+  if (!inSandbox(client)) return fn(client);
+  const live = await liveSchemaOf(client);
+  const { rows } = await client.query("SHOW search_path");
+  const prior = rows[0] && rows[0].search_path;
+  const priorSchema = client[registry.SCHEMA];
+  await client.query(`SET search_path = ${live}, public`);
+  client[registry.SCHEMA] = live;
+  client[registry.ENV] = "live";
+  try {
+    return await fn(client);
+  } finally {
+    client[registry.SCHEMA] = priorSchema;
+    client[registry.ENV] = "sandbox";
+    try {
+      if (prior) await client.query(`SET search_path = ${prior}`);
+    } catch {
+      /* @silent:teardown — the transaction is aborted; its rollback restores the search_path, and the original error is the useful one. */
+    }
+  }
+}
+
+/**
+ * The live website's switches from any connection, as one schema-qualified
+ * read. No search_path switch, so it is safe beside concurrent queries on the
+ * same client: a service type's web profile is a business record that stays in
+ * its environment, and the site's switches are the one live website's.
+ */
+async function liveSiteSwitches(client) {
+  if (!inSandbox(client)) return siteSwitches.load(client);
+  return siteSwitches.load(client, { schema: await liveSchemaOf(client) });
+}
+
+module.exports = { oneWebsite, settingsFollowsEnv, ENV_SLOTS, inLiveWebsite, liveSiteSwitches };

@@ -266,7 +266,7 @@ export function TemplateStudioPage() {
     <section className={shell}>
       {confirmDialog}
       <PageHeader
-        eyebrow={<HubCrumb area="Settings" to="/settings" />}
+        eyebrow={<HubCrumb area={tr("Settings & Admin")} to="/settings" />}
         title={tr("Document Templates")}
         description={tr("Beautify and live-preview every generated document, per corporate entity.")}
         action={

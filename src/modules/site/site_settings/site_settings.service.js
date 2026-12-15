@@ -51,6 +51,8 @@ const {
 const { SOCIAL_IDS, isValidSocialUrl } = require("@praxis/shared/design/social");
 const { coverage, siteLanguages, siteSettings: siteSettingsShared } = require("@praxis/shared");
 const countries = require("@praxis/shared/data/countries");
+// The site's switches are the one live website's, also on a TEST Public Story.
+const { liveSiteSwitches } = require("../one-website");
 
 const ref = (kind, id) => `${kind}:${id}`;
 
@@ -482,7 +484,7 @@ async function getEntityStory(client, entityId) {
     ownerId: entityId,
     slot: "entity-cover",
   });
-  const site = await switches.load(client);
+  const site = await liveSiteSwitches(client);
   return {
     ...story,
     // Which half of each paragraph this tenant's site needs (website v2): the
@@ -598,7 +600,7 @@ function assertStoryLanguage(story, site) {
 async function updateEntityStory(client, { entityId, patch, actor = {} }) {
   const before = await repo.getEntityStory(client, entityId);
   if (!before) throw new AppError("NOT_FOUND", "Entity not found", 404);
-  assertStoryLanguage({ ...before, ...patch }, await switches.load(client));
+  assertStoryLanguage({ ...before, ...patch }, await liveSiteSwitches(client));
   let story = patch;
   if (Array.isArray(patch.public_focus)) {
     await assertFocusCatalogue(client, patch.public_focus);
