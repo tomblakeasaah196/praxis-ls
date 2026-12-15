@@ -288,3 +288,35 @@ describe("the chain editor · audit of 15 Dec 2026", () => {
     );
   });
 });
+
+describe("the chain editor · the clearance clock survives a republish (audit 2026-12-15)", () => {
+  it("sends is_clearance_start and is_clearance_end back as they came", async () => {
+    const user = userEvent.setup();
+    const flagged = SHIPPED.map((s, i) => ({
+      ...s,
+      is_clearance_start: i === 1,
+      is_clearance_end: i === 2,
+    }));
+    render(
+      <QueryClientProvider
+        client={new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0, staleTime: 0 } } })}
+      >
+        <ToastProvider>
+          <TemplateForm svc={SVC} initial={flagged} onClose={() => {}} onSaved={() => {}} />
+        </ToastProvider>
+      </QueryClientProvider>,
+    );
+    const en = await screen.findByLabelText("Stage 1 label (English)");
+    await user.type(en, " and survey");
+    await user.click(screen.getByRole("button", { name: "Publish New Version" }));
+    await waitFor(() => expect(publishMilestoneTemplate).toHaveBeenCalled());
+    const body = publishMilestoneTemplate.mock.calls[0][0] as { stages: MilestoneStage[] };
+    // The editor shows no control for them, which is how they used to be dropped:
+    // the clearance clock then had no start on any chain edited here.
+    expect(body.stages.map((s) => [!!s.is_clearance_start, !!s.is_clearance_end])).toEqual([
+      [false, false],
+      [true, false],
+      [false, true],
+    ]);
+  });
+});

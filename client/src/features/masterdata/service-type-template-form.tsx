@@ -79,6 +79,10 @@ type Row = {
   cadence: string;
   required_evidence_doc_type: string;
   auto_advance_on_event: string;
+  /** Not edited here, but carried through a republish: the clearance clock
+   *  (12754) reads them, and dropping them stopped the clock on every edit. */
+  is_clearance_start: boolean;
+  is_clearance_end: boolean;
 };
 
 const BLANK: Row = {
@@ -96,6 +100,8 @@ const BLANK: Row = {
   cadence: "",
   required_evidence_doc_type: "",
   auto_advance_on_event: "",
+  is_clearance_start: false,
+  is_clearance_end: false,
 };
 
 /** Bounds mirror milestone.validator.js and the 0650 trigger. */
@@ -117,6 +123,8 @@ const toRow = (s: api.MilestoneStage): Row => ({
   cadence: s.cadence || "",
   required_evidence_doc_type: s.required_evidence_doc_type || "",
   auto_advance_on_event: s.auto_advance_on_event || "",
+  is_clearance_start: !!s.is_clearance_start,
+  is_clearance_end: !!s.is_clearance_end,
 });
 
 /** Weight totals per chain segment — the invariant publishing is gated on. */
@@ -170,6 +178,7 @@ function driftCount(rows: Row[], shipped: api.MilestoneStage[]) {
     }
     if (
       (s.label_fr || "") !== r.label_fr ||
+      (s.label_en || "") !== r.label_en ||
       String(s.weight ?? 0) !== r.weight ||
       String(s.min_duration_hours ?? 0) !== r.min_duration_hours ||
       (s.owner_tier || "INTERNAL") !== r.owner_tier ||
@@ -289,6 +298,8 @@ export function TemplateForm({
           required_evidence_doc_type:
             s.required_evidence_doc_type.trim() || undefined,
           auto_advance_on_event: s.auto_advance_on_event.trim() || undefined,
+          is_clearance_start: s.is_clearance_start,
+          is_clearance_end: s.is_clearance_end,
         })),
       });
       onSaved();

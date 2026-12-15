@@ -61,7 +61,7 @@ function IncotermsField({
 
   return (
     <Popover
-      label={tr("Incoterms offered")}
+      label={tr("Incoterms Offered")}
       align="start"
       className="w-[22rem] max-w-[calc(100vw-2rem)] p-3"
       trigger={

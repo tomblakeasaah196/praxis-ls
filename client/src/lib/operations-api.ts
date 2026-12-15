@@ -1353,6 +1353,8 @@ export type MilestoneStage = {
   is_target_lock?: boolean;
   is_client_visible?: boolean;
   is_optional?: boolean;
+  is_clearance_start?: boolean;
+  is_clearance_end?: boolean;
   chain_segment?: string | null;
   cadence?: Cadence | null;
   required_evidence_doc_type?: string | null;

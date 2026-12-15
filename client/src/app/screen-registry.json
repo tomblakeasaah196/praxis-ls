@@ -1473,7 +1473,8 @@
         "list_website_services",
         "preview_quote_route",
         "get_service_type_commercial",
-        "list_service_type_commercial_block"
+        "list_service_type_commercial_block",
+        "apply_chain_to_open_files"
       ],
       "title_fr": "Types de service"
     },
