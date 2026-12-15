@@ -18,7 +18,7 @@
  */
 import * as React from "react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { screen, waitFor } from "@testing-library/react";
+import { screen, within, waitFor } from "@testing-library/react";
 
 import {
   apiClientMock,
@@ -483,6 +483,27 @@ describe("Service type dossier · Website", () => {
     await screen.findByTestId("web-profile-editor");
     expect(button(/^Save$/)).not.toBeInTheDocument();
     expect(button(/^Publish$/)).not.toBeInTheDocument();
+  });
+
+  it("offers no Website tab to a role holding Files but not the website (ST-07 asks MOD-80, not MOD-29)", async () => {
+    const { "MOD-80": _website, ...noWebsite } = READER;
+    renderScreen(
+      shell(
+        { ...noWebsite, "MOD-29": ["view", "create", "edit", "delete"] },
+        <ServiceTypeDossier
+          serviceTypeId={ST_ID}
+          onEdit={() => {}}
+          onPublishTemplate={() => {}}
+          onEditPolicy={() => {}}
+        />,
+      ),
+      { routes, path: "/?tab=Overview" },
+    );
+    await screen.findByRole("heading", { name: "Sea freight" });
+    // SectionTabs draws real buttons (section-tabs.tsx), not role="tab".
+    expect(button(/^Overview$/)).toBeInTheDocument();
+    expect(button(/^Website$/)).not.toBeInTheDocument();
+    expect(screen.queryByTestId("web-profile-editor")).not.toBeInTheDocument();
   });
 
   it("draws them for an editor", async () => {

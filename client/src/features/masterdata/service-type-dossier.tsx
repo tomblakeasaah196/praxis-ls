@@ -1577,10 +1577,10 @@ export function ServiceTypeDossier({
   const mayEditWebsite = can("edit", "MOD-80");
   const mayPublishTemplate = can("create", "MOD-31");
   // Each tab on the grant its own reads ask (ST-07): the Website tab reads
-  // MOD-29 and Assumptions reads MOD-31, so offering either without its view
+  // MOD-80 and Assumptions reads MOD-31, so offering either without its view
   // opened a tab on a refusal.
   const holds = useHoldsModule();
-  const mayViewWebsite = holds("MOD-29");
+  const mayViewWebsite = holds("MOD-80");
   const mayViewAssumptions = holds("MOD-31");
   const base = useBaseCurrency();
   const [confirm, confirmDialog] = useConfirm();
