@@ -1861,4 +1861,103 @@ async function praxisAnswers(title, { body, status } = {}) {
   return ticket.ticket_id;
 }
 
-module.exports = { SLUG, ORIGIN, PASSWORD, guard, tenantClient, applyBranding, switchOnAssistant, ensureEntity, ensureCast, ensureSandboxData, ensureMasterDataParties, resetMasterDataTakes, MASTER_DATA_TAKE_CLIENTS, newCompanyGrantStatement, ensureWorkspaceData, ensureCommsData, resetCommsTakes, steady, ensureSupportData, praxisAnswers, SUPPORT_TICKETS, ensureMyHrData, ensureMyPapers, resetMyHrTakes, forgetLeaveRequests, MY_HR_LEAVE_REASONS, lateDay, spokenDay, WORKSPACE_DAY, shiftDay, byDay, monthBefore, invite, ready, resetSecurity, setQuickPin, enableAuthenticator, codeFor, freshCode };
+/**
+ * The Library chapter's sample (doc/LIBRARY_AUDIT_2026-12-15.md, G-01 and G-02). TEST had nothing the chapter
+ * must show: no file filed on the Library itself, no second version, nothing expiring, no operations file's
+ * document, nothing in the Trash. TEST only, idempotent: each file is looked for by its title first.
+ *
+ *   - G-01: the party and entity papers `ensureMasterDataParties` files are filed as `client:<id>`; the product
+ *     files them as `client_document:<document_id>`, which is what gives the Library their numbers. Put right
+ *     here, after the fact, so that function is left as the Master Data chats know it.
+ *   - Port Tariff 2027 (Operations), uploaded by Josiane, then a second version of it.
+ *   - Warehouse Insurance Certificate (Company), expiring 20 days after the pictures' day.
+ *   - A bill of lading on the first operations file, uploaded by Brice.
+ *   - In the Trash since four days before the pictures' day: a superseded tariff (the Library's own) and a
+ *     superseded business licence of the company (an entity paper), so Restore and Delete for Good have rows.
+ */
+async function ensureLibraryData(log = console.warn, { day = WORKSPACE_DAY } = {}) {
+  const c = await tenantClient(SLUG, "sandbox");
+  const vault = require("../../src/modules/vault/document_vault/document_vault.service");
+  try {
+    for (const [kind, table] of [["client", "client_document"], ["supplier", "supplier_document"], ["entity", "entity_document"]]) {
+      await c.query(
+        `UPDATE document_vault dv SET entity_ref = '${table}:' || x.document_id
+           FROM ${table} x WHERE x.vault_id = dv.doc_id AND dv.entity_ref LIKE '${kind}:%'`);
+    }
+    // Files the ground made on the day it ran read as added in the future beside the pictures' clock: they are
+    // put on the pictures' day, before the pictures' hour.
+    await c.query(
+      `UPDATE document_vault SET created_at = $1::date + time '08:30', updated_at = $1::date + time '08:30'
+        WHERE created_at > $1::date + 1 AND trashed_at IS NULL`, [day]);
+    const who = async (key) => (await c.query("SELECT user_id FROM app_user WHERE lower(email::text) = lower($1)", [emailOf(key)])).rows[0];
+    const josiane = await who("josiane");
+    const brice = await who("brice");
+    if (!josiane || !brice) throw new Error("the cast is not in TEST yet: run the prepare step first.");
+    const has = async (title) => (await c.query("SELECT doc_id FROM document_vault WHERE title = $1 ORDER BY version_no DESC LIMIT 1", [title])).rows[0];
+    const pdf = async (title, name) => ({ buffer: await samplePdf(title), mimetype: "application/pdf", originalname: name });
+    const file = async ({ title, name, actor, at, ...rest }) => {
+      const doc = await vault.createDocument(c, { file: await pdf(title, name), originalName: name, title, slug: SLUG, actor, ...rest });
+      await c.query("UPDATE document_vault SET created_at = $2, updated_at = $2 WHERE doc_id = $1", [doc.doc_id, at]);
+      return doc;
+    };
+    const at = (days, time) => `${plusDays(day, days)}T${time}:00+01:00`;
+
+    if (!(await has("Port Tariff 2027"))) {
+      log("TEST data: the Library's own files, a second version, an expiring certificate");
+      const v1 = await file({
+        title: "Port Tariff 2027", name: "port-tariff-2027.pdf", area: "operations", tags: ["tariff", "port"],
+        actor: { user_id: josiane.user_id }, at: at(-20, "09:10"),
+      });
+      await file({
+        title: "Port Tariff 2027", name: "port-tariff-2027-rev2.pdf", area: "operations", tags: ["tariff", "port"],
+        replacesDocId: v1.doc_id, versionNo: 2, actor: { user_id: josiane.user_id }, at: at(-6, "14:35"),
+      });
+      await file({
+        title: "Warehouse Insurance Certificate", name: "warehouse-insurance.pdf", area: "company", tags: ["insurance"],
+        expiresOn: plusDays(day, 20), actor: { user_id: josiane.user_id }, at: at(-30, "11:00"),
+      });
+    }
+    const ops = (await c.query("SELECT dossier_id, ref FROM dossier WHERE ref IS NOT NULL ORDER BY created_at LIMIT 1")).rows[0];
+    if (ops && !(await has("Bill of Lading MSKU 4471203"))) {
+      log("TEST data: a bill of lading on an operations file");
+      await file({
+        title: "Bill of Lading MSKU 4471203", name: "bl-msku-4471203.pdf", docType: "BILL_OF_LADING",
+        entityRef: `dossier:${ops.dossier_id}`, dossierId: ops.dossier_id, actor: { user_id: brice.user_id }, at: at(-2, "10:20"),
+      });
+    }
+    // The Trash, removed by Josiane four days before the pictures' day.
+    const trashed = `${plusDays(day, -4)}T16:40:00+01:00`;
+    if (!(await has("Port Tariff 2025"))) {
+      log("TEST data: the Trash (a superseded tariff and a superseded licence)");
+      const old = await file({
+        title: "Port Tariff 2025", name: "port-tariff-2025.pdf", area: "operations", actor: { user_id: josiane.user_id }, at: at(-400, "09:00"),
+      });
+      await c.query(
+        `UPDATE document_vault SET trashed_at = $2, trashed_by = $3, trash_payload = jsonb_build_object('kind', 'library', 'status', status)
+          WHERE doc_id = $1`, [old.doc_id, trashed, josiane.user_id]);
+      const ent = (await c.query("SELECT entity_id FROM corporate_entity WHERE code = 'SBX'")).rows[0];
+      const type = (await c.query("SELECT document_type_id FROM party_document_type WHERE code = 'BUSINESS_LICENSE'")).rows[0];
+      if (ent && type) {
+        const row = (await c.query(
+          `INSERT INTO entity_document (entity_id, document_type_id, title, document_number, issuing_authority, issued_on, expires_on,
+                                        country_code, scan_status, verification_status, verified_at)
+           VALUES ($1,$2,'Business Licence 2023','PAT/DLA/2023/0877','Mairie de Douala 1er','2023-01-15','2025-12-31','CM','VERIFIED','VERIFIED',now())
+           RETURNING *`, [ent.entity_id, type.document_type_id])).rows[0];
+        const doc = await file({
+          title: "Business Licence 2023", name: "business-licence-2023.pdf", docType: "ENTITY_DOCUMENT",
+          entityRef: `entity_document:${row.document_id}`, actor: { user_id: josiane.user_id }, at: at(-700, "09:00"),
+        });
+        await c.query("UPDATE entity_document SET vault_id = $2, content_hash = $3 WHERE document_id = $1", [row.document_id, doc.doc_id, doc.content_hash]);
+        // As Remove does it: the record lets the paper go, its file waits in the Trash with a snapshot of it.
+        await require("../../src/modules/vault/document_vault/document_vault.trash")
+          .moveToTrash(c, { kind: "entity", partyId: ent.entity_id, row: { ...row, vault_id: doc.doc_id }, actor: { user_id: josiane.user_id } });
+        await c.query("DELETE FROM entity_document WHERE document_id = $1", [row.document_id]);
+        await c.query("UPDATE document_vault SET trashed_at = $2 WHERE doc_id = $1", [doc.doc_id, trashed]);
+      }
+    }
+  } finally {
+    await c.end();
+  }
+}
+
+module.exports = { SLUG, ORIGIN, PASSWORD, guard, tenantClient, applyBranding, switchOnAssistant, ensureEntity, ensureCast, ensureSandboxData, ensureMasterDataParties, resetMasterDataTakes, MASTER_DATA_TAKE_CLIENTS, newCompanyGrantStatement, ensureWorkspaceData, ensureCommsData, resetCommsTakes, steady, ensureSupportData, praxisAnswers, SUPPORT_TICKETS, ensureMyHrData, ensureMyPapers, resetMyHrTakes, forgetLeaveRequests, MY_HR_LEAVE_REASONS, lateDay, spokenDay, WORKSPACE_DAY, shiftDay, byDay, monthBefore, invite, ready, resetSecurity, setQuickPin, enableAuthenticator, codeFor, freshCode, ensureLibraryData };

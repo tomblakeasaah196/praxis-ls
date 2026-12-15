@@ -258,6 +258,10 @@ export function locate(
     for (const area of family.areas) {
       const routes = [
         areaRoute(area.area),
+        // An area whose landing is one of its sections (Library opens on
+        // Documents) is still where its own base path is: /library without
+        // this placed nobody, and the ribbon fell back to another family.
+        ...(area.area.basePath ? [area.area.basePath] : []),
         ...area.sections.map((s) => sectionRoute(area.area, s)),
       ];
       for (const route of routes) {

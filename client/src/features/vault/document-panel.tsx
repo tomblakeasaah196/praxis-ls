@@ -41,6 +41,22 @@ export function ExpiryPill({ expires }: { expires: string | null | undefined }) 
 }
 
 /** Who opened, downloaded, uploaded or archived this file, 25 at a time. */
+/**
+ * Whether the panel shows a file's activity: the vault administrators (Library
+ * `approve`, which the CEO holds by bypass), and the uploader. The server
+ * answers the same question (document_vault.controller docActivity); asking
+ * anything wider drew a red "Only the vault administrators…" error under every
+ * file for the eight roles that hold Library `edit` (audit X-01, 15/12/2026).
+ */
+export function showsActivity(
+  canApprove: boolean,
+  userId: string | null | undefined,
+  row: Pick<LibraryRow, "uploaded_by">,
+): boolean {
+  if (canApprove) return true;
+  return Boolean(userId && row.uploaded_by && String(userId) === String(row.uploaded_by));
+}
+
 function DocumentActivity({ docId }: { docId: string }) {
   const [page, setPage] = React.useState(0);
   const lines = useListPaged<ActivityRow>(`/documents/${encodeURIComponent(docId)}/activity`, { page, pageSize: 25 });
@@ -266,9 +282,7 @@ export function DocumentPanel({
         </section>
       ) : null}
 
-      {/* The vault administrators, the CEO and the uploader; the server
-          answers the same question (document_vault.controller docActivity). */}
-      {can("edit") || (user && row.uploaded_by && user.user_id === row.uploaded_by) ? (
+      {showsActivity(can("approve"), user?.user_id, row) ? (
         <DocumentActivity docId={row.doc_id} />
       ) : null}
     </div>

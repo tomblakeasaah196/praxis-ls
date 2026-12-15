@@ -339,6 +339,19 @@ describe("the Help Center pictures' ground", () => {
     const prepare = src.slice(src.indexOf("if (opts.prepare) {"));
     expect(prepare.slice(0, prepare.indexOf("\n  }\n"))).toMatch(/ground\.ensureMasterDataParties\(/);
   });
+
+  // The Library pictures read files filed on the Library itself, a second version, an expiring certificate, an
+  // operations file's document and two documents in the Trash. None is in the sandbox seed, and the party papers
+  // the ground files must carry the product's own reference, or the Library shows them with no number.
+  it("grounds the Library before any picture is taken", () => {
+    const src = fs.readFileSync(path.join(__dirname, "../../scripts/guide/shoot.js"), "utf8");
+    const prepare = src.slice(src.indexOf("if (opts.prepare) {"));
+    expect(prepare.slice(0, prepare.indexOf("\n  }\n"))).toMatch(/ground\.ensureLibraryData\(/);
+    const ground = fs.readFileSync(path.join(__dirname, "../../scripts/video/ground.js"), "utf8");
+    const body = ground.slice(ground.indexOf("async function ensureLibraryData("));
+    expect(body).toMatch(/SET entity_ref = '\$\{table\}:' \|\| x\.document_id/);
+    expect(typeof require("../../scripts/video/ground").ensureLibraryData).toBe("function");
+  });
 });
 
 describe("the ground switches Praxis AI on", () => {

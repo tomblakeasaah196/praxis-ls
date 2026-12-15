@@ -27,6 +27,8 @@ import {
   ACTIVITY_LABEL,
   AREAS,
   removeDocuments,
+  removableRow,
+  REMOVE_MODULES,
   libraryTiles,
   libraryTypes,
   rowName,
@@ -337,12 +339,12 @@ function ActivityIndexRow({ a, selected, onOpen }: { a: ActivityRow; selected: b
 
 export function DocumentsPage() {
   const can = useCan("MOD-64");
-  const canClient = useCan("MOD-03");
-  const canSupplier = useCan("MOD-04");
-  // Remove (10/12/2026): delete on the vault, or on clients or suppliers for
-  // their documents. The server checks each document; this only decides
-  // whether the tick boxes are drawn.
-  const canRemove = can("delete") || canClient("delete") || canSupplier("delete");
+  // Remove (10/12/2026): delete on the vault, or on the record a paper belongs
+  // to (clients, suppliers, corporate entities, HR). The server marks each row
+  // it would let this reader remove (`removable`, Library audit X-03), so a
+  // tick box is drawn only where Remove will work; this is the fallback for a
+  // row that does not say.
+  const canRemove = REMOVE_MODULES.some((m) => can("delete", m));
   const toast = useToast();
   const reload = useRefresh();
   const [confirm, confirmDialog] = useConfirm();
@@ -495,14 +497,22 @@ export function DocumentsPage() {
       setError(errMsg(e));
     }
   };
-  const tickable = canRemove && !activity && view !== "recent";
-  const pageRows = rows ?? [];
+  const pageRows = (rows ?? []).filter((r) => removableRow(r, canRemove));
+  const tickable = pageRows.length > 0 && !activity && view !== "recent";
   const allTicked = pageRows.length > 0 && pageRows.every((r) => ticked.has(r.doc_id));
+
 
   const tile = (key: "all" | "this_month" | "pending" | "signed" | "expiring") => num(tiles.data?.[key] ?? 0);
   const monthOn = filters.from === firstOfMonth() && !filters.to;
   const more = filterCount(filters);
   const narrowed = !!search.trim() || !!area || more > 0;
+
+  // A search or filter that leaves nothing in the list closes the document it
+  // had open, instead of keeping it beside "No documents match" (Library audit
+  // D-05). Only when narrowed: a `?focus=` link may open a file on an empty view.
+  React.useEffect(() => {
+    if (narrowed && !activity && rows && rows.length === 0) setSelected(null);
+  }, [narrowed, activity, rows]);
   const openUpload = () => setUpload({ open: true, replaces: null });
 
   return (
@@ -544,7 +554,7 @@ export function DocumentsPage() {
 
       {view === "documents" && (
         <>
-          <KpiRow>
+          <KpiRow phone="scroll">
             <KpiTile label={tr("All")} value={tile("all")} tone={narrowed ? "accent" : "info"} onClick={clearAll} />
             <KpiTile
               label={tr("Added This Month")}
@@ -673,7 +683,7 @@ export function DocumentsPage() {
                         selected={!!selected && selected.doc_id === r.doc_id}
                         onOpen={() => setSelected(r)}
                         ticked={ticked.has(r.doc_id)}
-                        onTick={tickable ? (on) => tick(r, on) : undefined}
+                        onTick={tickable && removableRow(r, canRemove) ? (on) => tick(r, on) : undefined}
                       />
                     ))
                   )}
@@ -686,7 +696,7 @@ export function DocumentsPage() {
                 key={selected.doc_id}
                 row={selected}
                 onNewVersion={(row) => setUpload({ open: true, replaces: row })}
-                canRemove={canRemove}
+                canRemove={removableRow(selected, canRemove)}
                 onRemove={(row) => remove([row])}
                 onOpenVersion={(id) => {
                   if (id !== selected.doc_id) setPreview({ doc_id: id, title: rowName(selected, tr("Document")) });
