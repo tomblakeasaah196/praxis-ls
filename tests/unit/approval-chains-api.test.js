@@ -212,3 +212,23 @@ describe("who can decide a chain's steps (D4)", () => {
     expect(warnings).toEqual([]);
   });
 });
+
+/**
+ * Control chapter A-11 (15/12/2026): in TEST the step warning read TEST's own
+ * roles and grants, whose ids differ from LIVE's, so every step warned, the
+ * CEO's included. Identity is always LIVE, so both reads name `live.`.
+ */
+describe("who can decide is read from LIVE, in TEST too (A-11)", () => {
+  const realRepo = jest.requireActual("../../src/modules/workflow/workflow.repo");
+  it("reads roles, grants and authorities from the live schema", async () => {
+    const sql = [];
+    const client = { query: jest.fn(async (q) => { sql.push(q); return { rows: [] }; }) };
+    await realRepo.approvingRoles(client);
+    await realRepo.capabilitiesHeld(client);
+    const all = sql.join("\n");
+    expect(all).toMatch(/FROM live\.permission p JOIN live\.role r/);
+    expect(all).toMatch(/FROM live\.role WHERE code = 'CEO'/);
+    expect(all).toMatch(/FROM live\.user_capability/);
+    expect(all).not.toMatch(/FROM (permission|role|user_capability)\b/);
+  });
+});

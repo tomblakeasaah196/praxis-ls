@@ -137,7 +137,7 @@ type SoftDelete = {
   restored_at?: string | null;
 };
 
-/** A review decision in words (Control audit L-04): never the stored code. */
+/** A review decision in words (Control audit L-03): never the stored code. */
 const DECISION_LABEL: Record<string, string> = {
   approved: "Kept",
   revoked: "Marked to Remove",

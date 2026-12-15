@@ -140,13 +140,20 @@ module.exports = {
   },
 
   /** Who can decide a ROLE step: the CEO role(s), and per module the roles with `approve`. */
+  /**
+   * Roles, grants and authorities are identity, and identity is always LIVE:
+   * TEST's chains are copied from LIVE and name LIVE's role ids, so reading
+   * TEST's own copy of these tables warned that even the CEO could not decide
+   * (Control audit A-11, 15/12/2026). Read `live.` whichever schema the
+   * request is in, as smartcomm and the org chart already do.
+   */
   async approvingRoles(client) {
     const { rows } = await client.query(
       `SELECT p.module_key, p.role_id::text AS role_id
-         FROM permission p JOIN role r ON r.role_id = p.role_id
+         FROM live.permission p JOIN live.role r ON r.role_id = p.role_id
         WHERE p.can_approve AND r.personal_user_id IS NULL`,
     );
-    const ceo = await client.query(`SELECT role_id::text AS role_id FROM role WHERE code = 'CEO'`);
+    const ceo = await client.query(`SELECT role_id::text AS role_id FROM live.role WHERE code = 'CEO'`);
     const byModule = new Map();
     for (const r of rows) {
       if (!byModule.has(r.module_key)) byModule.set(r.module_key, []);
@@ -159,9 +166,9 @@ module.exports = {
   async capabilitiesHeld(client) {
     const { rows } = await client.query(
       `SELECT DISTINCT c.code
-         FROM user_capability uc
-         JOIN capability c ON c.capability_id = uc.capability_id
-         JOIN app_user u ON u.user_id = uc.user_id
+         FROM live.user_capability uc
+         JOIN live.capability c ON c.capability_id = uc.capability_id
+         JOIN live.app_user u ON u.user_id = uc.user_id
         WHERE u.status = 'ACTIVE'
         ORDER BY c.code`,
     );

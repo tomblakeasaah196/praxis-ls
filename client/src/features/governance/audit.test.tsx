@@ -3,8 +3,8 @@
  *   L-01 the TEST log says that people and access are logged in LIVE;
  *   L-02 Security Events and the Restore Queue read in words, not keys, and the
  *        Restore Queue's rule is behind the ⓘ rather than printed;
- *   L-04 an access review names each person's roles and its decisions in words,
- *        and says that a decision changes nobody's access (L-03 is the owner's).
+ *   L-03 an access review names each person's roles and its decisions in words,
+ *        and says that a decision changes nobody's access (S-08 is the owner's).
  */
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { screen } from "@testing-library/react";
@@ -60,7 +60,7 @@ describe("Audit Log", () => {
     expect(screen.queryByText("This is the TEST log.")).not.toBeInTheDocument();
   });
 
-  it("names roles and decisions in a review, and says a decision is a record (L-04)", async () => {
+  it("names roles and decisions in a review, and says a decision is a record (L-03)", async () => {
     const user = userEvent.setup();
     const REVIEW = { review_id: "rv1", name: "Year-End Access Review 2026", created_by: "u1", created_at: "2026-12-15T09:00:00Z", completed_at: null };
     renderScreen(<AuditPage />, {
