@@ -32,7 +32,7 @@ A button you cannot use is not drawn. Operations and Sales can choose a treasury
 for one, such as a receipt, but cannot open the Treasury screen, its balances, statements, signatories or
 papers.
 
-Who **approves** a change to a treasury account is not a role. It is your company's approval chain for
+Who approves a change to a treasury account is not a role. It is your company's approval chain for
 Treasury, in [Control · Approval Chains](/control/approval-chains): the CEO, until your company changes it
 ([Treasury Changes That Wait for Approval](#mdm-approvals)).
 
@@ -88,8 +88,8 @@ Tick **Make it the primary account of its category** to make it the account its 
 Things to know:
 
 - **Category** is marked **Permanent**. An account created without a category can be given one once, here.
-- Changing the **Opening Balance** of an account that already has entries asks for a **Reason for the
-  Change**, which is kept with the change.
+- Changing the **Opening Balance** of an account that already has entries asks for a
+  **Reason for the Change**, which is kept with the change.
 - Changing the bank, the account number, the IBAN, the SWIFT code or the Mobile Money number of a verified
   account marks it **Unverified** again: check the new details and verify it again.
 - In LIVE, a change to those bank details says **Sent for approval** and waits on the page until it is
@@ -101,8 +101,8 @@ The built-in categories cover most companies. Add one when you want a separate g
 in the books, such as a second Mobile Money operator.
 
 1. Press **New Category** on [Master Data · Treasury](/master/treasury-accounts).
-2. Give it a **Code** and a **Label**, choose its **Kind** (bank, cash or Mobile Money) and its **Heading
-   Account**, the heading in the books its accounts are created under, and tick what its accounts must
+2. Give it a **Code** and a **Label**, choose its **Kind** (bank, cash or Mobile Money) and its
+   **Heading Account**, the heading in the books its accounts are created under, and tick what its accounts must
    carry: bank details, Mobile Money details, or a custodian who answers for the cash.
 3. Press **Create Category**.
 
@@ -121,7 +121,7 @@ beside it: **Edit Category** or **Deactivate Category**. The built-in categories
 
 #### Related
 
-- [Clients, Suppliers and Corporate Entities](#mdp-entities)
+- [Corporate Entities](#mdp-entities)
 - [Control · Approval Chains](/control/approval-chains)
 
 ## A Treasury Account's Page {#mdm-account-page screen=/master/treasury-accounts needs="MOD-09 edit or MOD-55 view"}
@@ -166,8 +166,8 @@ the letter for the bank listing the active signatories, and files it under **Doc
 ### Documents {#mdm-documents needs="MOD-09 edit"}
 
 1. Open the account and press **Documents**, then **Attach Document**.
-2. Choose the **Document Type**, such as the RIB or the account letter, give its **Title**, **Document
-   Number**, **Issue Date** and **Expiry Date**, and choose the scan.
+2. Choose the **Document Type**, such as the RIB or the account letter, give its **Title**,
+   **Document Number**, **Issue Date** and **Expiry Date**, and choose the scan.
 3. Press **Attach Document**. A preview shows while it uploads, and the percentage until it is done.
 
 Press **Verify** on a row once you have checked the scan against the original. **Remove** asks first; the
@@ -218,8 +218,8 @@ An account that is primary names its successor first.
 2. Choose which active account of the same category becomes primary, or none.
 3. Press **Deactivate Account**.
 
-In TEST it applies at once. In LIVE, **Verify**, **Set as Primary** and **Deactivate** say **Sent for
-approval** and wait for your approver.
+In TEST it applies at once. In LIVE, **Verify**, **Set as Primary** and **Deactivate** say
+**Sent for approval** and wait for your approver.
 
 #### Messages You May See
 

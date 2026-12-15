@@ -1,7 +1,7 @@
 {
   "mdm-account-actions": {
     "spec": "66ee67a8f4f4913c",
-    "source": "5e8e2b306724d89e",
+    "source": "30ece7b3651b31da",
     "devices": [
       "desktop"
     ]
@@ -15,7 +15,7 @@
   },
   "mdm-account-page": {
     "spec": "9f6ed0e7ba2238a4",
-    "source": "5e8e2b306724d89e",
+    "source": "30ece7b3651b31da",
     "devices": [
       "desktop"
     ]
@@ -43,7 +43,7 @@
   },
   "mdm-signatories": {
     "spec": "6e9c3d49c4a48238",
-    "source": "5e8e2b306724d89e",
+    "source": "30ece7b3651b31da",
     "devices": [
       "desktop"
     ]
@@ -64,7 +64,7 @@
   },
   "mdm-treasury": {
     "spec": "c2939009d0ca0dcb",
-    "source": "5e8e2b306724d89e",
+    "source": "30ece7b3651b31da",
     "devices": [
       "desktop"
     ]
