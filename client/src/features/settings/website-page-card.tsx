@@ -37,7 +37,7 @@ import { ErrorState, LoadingRow } from "@/components/ui/states";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { tr } from "@/lib/i18n";
 import { errMsg } from "@/lib/use-resource";
-import { useCan } from "@/lib/route-access";
+import { useCan, useCanOpenRoute } from "@/lib/route-access";
 import { fetchBranding } from "@/lib/branding";
 import * as api from "@/lib/site-content-api";
 import * as settings from "@/lib/site-settings-api";
@@ -320,8 +320,9 @@ async function loadPage(def: WebsitePageDef): Promise<Loaded> {
 function PageCard({ def }: { def: WebsitePageDef }) {
   const can = useCan("MOD-80");
   const editable = can("edit");
-  // The Forms card is Settings configuration (MOD-70), not website content.
-  const canSettings = useCan("MOD-70");
+  // The Forms card is Settings configuration (MOD-70), not website content:
+  // offered to a reader who can open Settings, whose module guards its reads.
+  const canOpen = useCanOpenRoute();
   const lang = useRequiredSiteLanguage();
   const [confirm, confirmElement] = useConfirm();
   const [loaded, setLoaded] = React.useState<Loaded | null>(null);
@@ -656,7 +657,7 @@ function PageCard({ def }: { def: WebsitePageDef }) {
 
           {editable && <SaveFoot busy={busy} dirty={dirty} onSave={() => void save()} onDiscard={() => void load()} />}
 
-          {def.key === "contact" && canSettings("view") && (
+          {def.key === "contact" && canOpen("/settings/appearance") && (
             <div className="mt-8">
               <WebsiteFormsCard />
             </div>
