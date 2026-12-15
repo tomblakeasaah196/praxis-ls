@@ -31,7 +31,7 @@
  */
 import * as React from "react";
 import { pageShell } from "@/lib/layout";
-import { tr, tv } from "@/lib/i18n";
+import { tr, trc, tv } from "@/lib/i18n";
 import { ApiError, tenant, tenantDownload } from "@/lib/api-client";
 import { useResource, useListPaged, errMsg, isFeatureDisabled } from "@/lib/use-resource";
 import { useUrlTab } from "@/lib/use-url-tab";
@@ -1148,7 +1148,7 @@ function ContractsTab({ d }: { d: MyHrData }) {
                   variant={c.status === "ISSUED" ? "default" : "outline"}
                   onClick={() => setReading(c.hr_contract_id)}
                 >
-                  {c.status === "ISSUED" ? tr("Read and Sign") : tr("Read")}
+                  {c.status === "ISSUED" ? tr("Read and Sign") : trc("Read", "action")}
                 </Button>
               </div>
             </div>

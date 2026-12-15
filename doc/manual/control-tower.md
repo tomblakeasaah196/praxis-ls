@@ -29,7 +29,7 @@ TEST ([LIVE and TEST](#gs-live-test)).
 | **Invoices** | Opens [Finance · Invoices](/finance/invoices) |
 | **Meeting View** | The tower full screen, for a meeting ([Meeting View](#ct-meeting-view)) |
 
-A card may ask you to add a passkey, a quicker way to sign in. Press **Not now** to hide it, or follow it
+A card may ask you to add a passkey, a quicker way to sign in. Press **Dismiss** to hide it, or follow it
 ([Quicker Ways In](#gs-quicker-ways)).
 
 On a phone, the top of the screen is the same, and the filters fold into one line under it.

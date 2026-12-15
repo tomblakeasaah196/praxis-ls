@@ -13,7 +13,7 @@
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { LoadingRow } from "@/components/ui/states";
-import { tr, tv } from "@/lib/i18n";
+import { tr, trc, tv } from "@/lib/i18n";
 import type { HelpAnswer } from "./help-api";
 
 export function AskButton({ onAsk, busy, disabled }: { onAsk: () => void; busy: boolean; disabled: boolean }) {
@@ -51,7 +51,7 @@ export function AnswerCard({
   return (
     <section aria-labelledby="help-answer" className="space-y-3 rounded-lg border bg-card p-3" role="status">
       <h2 id="help-answer" className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-        {tr("Answer")}
+        {trc("Answer", "noun")}
       </h2>
       <p className="space-x-1 text-sm leading-relaxed">
         {answer.sentences.map((s, i) => (

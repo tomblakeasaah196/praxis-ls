@@ -17,7 +17,7 @@
  * 60 days out (the corporate-entity renewal ladder).
  */
 import * as React from "react";
-import { tr } from "@/lib/i18n";
+import { tr, trc } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
 import { Modal, Field, Select } from "@/components/ui/modal";
 import { Input } from "@/components/ui/input";
@@ -201,7 +201,7 @@ export function DocumentModal({
           </Field>
         </div>
 
-        <Field label={tr("File")} hint={tr("Optional — PDF or a photo, up to 25 MB.")}>
+        <Field label={trc("File", "upload")} hint={tr("Optional — PDF or a photo, up to 25 MB.")}>
           <div className="space-y-2">
             {!item && (
               <FilePicker

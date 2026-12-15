@@ -12,7 +12,7 @@
  */
 import { useCanOpenRoute } from "@/lib/route-access";
 import * as React from "react";
-import { tr, tv } from "@/lib/i18n";
+import { tr, trc, tv } from "@/lib/i18n";
 import { stageLabel } from "@/lib/stage-name";
 import { InfoHint } from "@/components/ui/info-hint";
 import { useNavigate } from "react-router-dom";
@@ -2706,7 +2706,7 @@ export function PartyDossier({
                   <Th>{tr("Expires")}</Th>
                   <Th>{tr("Scan")}</Th>
                   <Th>{tr("Verification")}</Th>
-                  {showFileColumn && <Th r>{tr("File")}</Th>}
+                  {showFileColumn && <Th r>{trc("File", "upload")}</Th>}
                 </>
               }
             >

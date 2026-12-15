@@ -14,7 +14,7 @@
  * Version takes one file and keeps everything else from the file it replaces.
  */
 import * as React from "react";
-import { tr } from "@/lib/i18n";
+import { tr, trc } from "@/lib/i18n";
 import { cell } from "@/lib/format";
 import { errMsg, useResource } from "@/lib/use-resource";
 import { useCan } from "@/lib/route-access";
@@ -224,7 +224,7 @@ export function DocumentUploadDialog({
     >
       <div className="space-y-4">
         {newVersion && replaces ? <p className="text-sm font-medium">{replaces.name}</p> : null}
-        <Field label={newVersion ? tr("File") : tr("Files")} required>
+        <Field label={newVersion ? trc("File", "upload") : tr("Files")} required>
           <FilePicker
             accept={ACCEPT}
             multiple={!newVersion}

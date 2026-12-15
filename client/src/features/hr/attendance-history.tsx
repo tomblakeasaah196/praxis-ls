@@ -28,7 +28,7 @@
  * a question the screen answers rather than raises.
  */
 import * as React from "react";
-import { tr } from "@/lib/i18n";
+import { tr, trc } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
 import { DateField } from "@/components/ui/date-field";
 import { Modal, Select } from "@/components/ui/modal";
@@ -361,7 +361,7 @@ function DayTable({
                           column of "Present" and "Absent". */}
                       <Pill tone={STATUS_TONE[d.status] || "mute"}>{d.status}</Pill>
                       {d.leave_type_name && <span className="micro normal-case">{d.leave_type_name}</span>}
-                      {d.justified && <Pill tone="mute">{tr("Waived")}</Pill>}
+                      {d.justified && <Pill tone="mute">{trc("Waived", "deduction")}</Pill>}
                       {d.corrected_status && (
                         <span title={d.correction_reason || undefined}>
                           <Pill tone="mute">{tr("Changed by HR")}</Pill>
@@ -409,7 +409,7 @@ function DayTable({
                           </Button>
                         ) : (
                           <Button size="sm" variant="outline" onClick={() => onWaive(d)}>
-                            {tr("Waive")}
+                            {trc("Waive", "deduction")}
                           </Button>
                         ))}
                     </td>
