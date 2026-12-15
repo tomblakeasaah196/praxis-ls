@@ -17,7 +17,6 @@
  * pipeline nobody told them about. Turning one on is a decision with a person
  * behind it.
  */
-import * as React from "react";
 import { Input } from "@/components/ui/input";
 import { Field, Toggle } from "@/components/settings/controls";
 import { useCan } from "@/lib/route-access";

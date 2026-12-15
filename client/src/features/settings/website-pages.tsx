@@ -98,7 +98,7 @@ export function WebsitePagesPage() {
 
       <div className="flex flex-col gap-5">
         <SettingsCard title={tr("Pages")}>
-          <ul className="divide-y divide-[var(--border)]">
+          <ul className="divide-y divide-[var(--border)]" aria-busy={!pages && !error ? true : undefined}>
             {WEBSITE_PAGES.map((def) => (
               <Row
                 key={def.key}

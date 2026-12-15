@@ -19,7 +19,6 @@
  * French sentence; the site simply stops serving them. So the choice is a
  * select with both outcomes named, and the consequence is printed.
  */
-import * as React from "react";
 import { Callout } from "@/components/ui/callout";
 import { Field, Select } from "@/components/ui/modal";
 import { Toggle } from "@/components/settings/controls";

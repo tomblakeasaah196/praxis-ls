@@ -89,7 +89,7 @@ import { CurrenciesPage } from "./settings/currencies";
 import { TaxJurisdictionsPage } from "./settings/tax-jurisdictions";
 import { WebsitePagesPage } from "./settings/website-pages";
 import { WebsitePartnersPage } from "./settings/website-partners";
-import { WebsitePageEditorPage } from "./settings/website-page-editor";
+import { WebsitePageCardPage } from "./settings/website-page-card";
 import * as aiControl from "./ai-control/pages";
 import * as costing from "./costing/pages";
 import * as reconciliation from "./costing/reconciliation";
@@ -1913,16 +1913,29 @@ const AREAS: Area[] = [
             },
           ],
         },
-        populatedProof: /Accueil/,
+        // The list is fixed (D8); the pill is what the fixture decides.
+        populatedProof: /HomePublished/,
       },
       {
-        name: "Website page editor",
-        render: () => <WebsitePageEditorPage />,
+        name: "Website page card",
+        render: () => <WebsitePageCardPage />,
         // Reads `useParams`, so it needs both halves — see ScreenCase.
-        path: "/settings/website/sp1",
-        pattern: "/settings/website/:pageId",
+        path: "/settings/website/pages/home",
+        pattern: "/settings/website/pages/:pageKey",
         routes: {
           "/site/meta": { website_enabled: true, metrics: [] },
+          "/site/pages": [
+            {
+              page_id: "sp1",
+              key: "home",
+              title_fr: "Accueil",
+              title_en: "Home",
+              slug_fr: null,
+              slug_en: null,
+              is_published: true,
+              sort_order: 10,
+            },
+          ],
           "/site/pages/sp1": {
             page: {
               page_id: "sp1",
@@ -1959,14 +1972,11 @@ const AREAS: Area[] = [
           },
         },
         /*
-          A BLOCK-level proof, not an item-level one, and the distinction is
-          worth stating because it will catch the next person: this screen is a
-          FORM, so the item's label, unit and figure live in input VALUES —
-          which `container.textContent` cannot see. `/CBM managed/` passes
-          nowhere and would look like the fixture never arrived. The toggle's
-          label is rendered per block, so it fires only if the blocks landed.
+          A form, so the figure's label lives in an input VALUE that
+          `textContent` cannot see. The item's number and its Hero pill are
+          drawn per figure, so they appear only if the block landed.
         */
-        populatedProof: /Shown on the page/,
+        populatedProof: /01Hero/,
       },
       {
         // Calls audit PR-6: the recording opt-in, both retentions, the named

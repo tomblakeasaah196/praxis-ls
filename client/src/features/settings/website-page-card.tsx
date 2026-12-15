@@ -35,7 +35,6 @@ import { Pill } from "@/components/ui/pill";
 import { SettingsCard } from "@/components/settings/controls";
 import { ErrorState, LoadingRow } from "@/components/ui/states";
 import { useConfirm } from "@/components/ui/use-confirm";
-import { KeepQueryRedirect } from "@/app/keep-query-redirect";
 import { tr } from "@/lib/i18n";
 import { errMsg } from "@/lib/use-resource";
 import { useCan } from "@/lib/route-access";
@@ -50,7 +49,6 @@ import {
   HeroBand,
   ListBand,
   SeoBand,
-  blankBi,
   closingFrom,
   closingProblem,
   closingTo,
@@ -484,9 +482,9 @@ function PageCard({ def }: { def: WebsitePageDef }) {
   });
   const keys = shareKeys(def.key);
 
-  const photos = (keys: string[]) => (
+  const photos = (list: string[]) => (
     <PhotoSlots
-      keys={keys}
+      keys={list}
       slots={images.slots}
       drafts={alts}
       onDrafts={(next) => {
@@ -521,7 +519,7 @@ function PageCard({ def }: { def: WebsitePageDef }) {
         <LoadingRow />
       ) : (
         <>
-          <SettingsCard title={def.label()}>
+          <SettingsCard title={tr("What This Page Shows")}>
             <div className="flex flex-col gap-5">
               {slotKeys.length > 0 && (
                 <Band title={tr("Photographs")}>{photos(def.slots)}</Band>
@@ -827,10 +825,7 @@ export function WebsitePageCardPage() {
  */
 export function WebsiteOldPageRedirect() {
   const { pageId = "" } = useParams();
-  return <KeepQueryRedirect to={isCardKey(pageId) ? `/settings/website/pages/${pageId}` : "/settings/website"} />;
+  return <Navigate replace to={isCardKey(pageId) ? `/settings/website/pages/${pageId}` : "/settings/website"} />;
 }
 
 export default WebsitePageCardPage;
-
-/** Test seam. */
-export const __forTests = { draftsFrom, blankBi };

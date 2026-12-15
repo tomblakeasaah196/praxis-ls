@@ -1,5 +1,5 @@
 /**
- * The website page editor cannot be typed past what the API accepts.
+ * A website page card cannot be typed past what the API accepts.
  *
  * Its Search Title and Search Description had no cap, so a long description
  * typed in full and was refused on Save (VALIDATION_ERROR:
@@ -13,7 +13,7 @@ import { SITE_PAGE_LIMITS } from "@/lib/site-content-api";
 
 const root = resolve(__dirname, "../../../..");
 const validator = readFileSync(resolve(root, "src/modules/site/site_content/site_content.validator.js"), "utf8");
-const editor = readFileSync(resolve(__dirname, "website-page-editor.tsx"), "utf8");
+const editor = readFileSync(resolve(__dirname, "website-card-parts.tsx"), "utf8");
 
 const apiLimit = (name: string) => {
   const m = new RegExp(`const ${name} = (\\d+);`).exec(validator);
@@ -26,10 +26,10 @@ describe("website page limits", () => {
     expect(SITE_PAGE_LIMITS[name]).toBe(apiLimit(name));
   });
 
+  // The page title is gone from the card (D8): the row's title is fixed.
   it.each([
-    ["Title", "TITLE_MAX"],
-    ["Search title", "META_TITLE_MAX"],
-    ["Search description", "META_DESCRIPTION_MAX"],
+    ["Search Title", "META_TITLE_MAX"],
+    ["Search Description", "META_DESCRIPTION_MAX"],
   ])("the %s field is capped", (label, name) => {
     const at = editor.indexOf(`label={tr("${label}")}`);
     expect(at).toBeGreaterThan(-1);
@@ -38,6 +38,6 @@ describe("website page limits", () => {
   });
 
   it("passes the cap through to the input", () => {
-    expect(editor).toMatch(/placeholder=\{half === "fr" \? placeholderFr : placeholderEn\}\s*maxLength=\{maxLength\}/);
+    expect(editor).toMatch(/placeholder=\{placeholder\?\.\[half\] \|\| undefined\}\s*maxLength=\{maxLength\}/);
   });
 });

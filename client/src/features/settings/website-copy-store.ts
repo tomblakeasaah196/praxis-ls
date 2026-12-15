@@ -44,7 +44,7 @@ export function override(state: CopyState, key: string, lang: SiteLang): string 
 export function effective(state: CopyState, key: string, lang: SiteLang): string {
   const own = override(state, key, lang);
   if (own) return own;
-  const entry = state.catalogue?.entries.find((e) => e.key === key);
+  const entry = state.catalogue?.entries?.find((e) => e.key === key);
   if (!entry) return "";
   return lang === "fr" ? entry.default_fr || entry.default_en : entry.default_en || entry.default_fr;
 }
