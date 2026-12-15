@@ -827,7 +827,7 @@ async function remindOpen(client, opts = {}) {
  */
 const MANUAL_STATUSES = ["PENDING", "DONE", "WAIVED"];
 
-async function setStatus(client, taxCalendarId, { status, reason = null, actor = {} }) {
+async function setStatus(client, taxCalendarId, { status, reason = null, actor = {}, entityId = null }) {
   const target = String(status || "").toUpperCase();
   if (!MANUAL_STATUSES.includes(target)) {
     throw new AppError(
@@ -844,7 +844,10 @@ async function setStatus(client, taxCalendarId, { status, reason = null, actor =
   }
 
   const row = await repo.obligationById(client, taxCalendarId);
-  if (!row) throw new AppError("NOT_FOUND", "Tax obligation not found", 404);
+  // The route is /entities/:id/tax-obligations/:obligationId, so an obligation
+  // of ANOTHER entity is not found here: the URL names the entity whose
+  // calendar the person was looking at, and the audit row is filed under it.
+  if (!row || (entityId && row.entity_id !== entityId)) throw new AppError("NOT_FOUND", "Tax obligation not found", 404);
 
   const actorUserId = await resolveActorId(client, actor.user_id);
   const after = await repo.setObligationStatus(client, taxCalendarId, {
@@ -887,9 +890,9 @@ async function setStatus(client, taxCalendarId, { status, reason = null, actor =
  * from the registration, this is the override — a filing can be delegated for
  * one quarter without re-assigning the whole registration.
  */
-async function assign(client, taxCalendarId, { responsible_user_id = null, actor = {} }) {
+async function assign(client, taxCalendarId, { responsible_user_id = null, actor = {}, entityId = null }) {
   const row = await repo.obligationById(client, taxCalendarId);
-  if (!row) throw new AppError("NOT_FOUND", "Tax obligation not found", 404);
+  if (!row || (entityId && row.entity_id !== entityId)) throw new AppError("NOT_FOUND", "Tax obligation not found", 404);
 
   // 13970 could not put a FOREIGN KEY on `responsible_user_id` — `tax_calendar`
   // pre-exists and the 13791 rule allows it plain columns only — so an unknown

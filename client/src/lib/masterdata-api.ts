@@ -107,6 +107,7 @@ export type PartyExtras = {
   website?: string | null;
   tax_residency_country?: string | null;
   default_currency?: string | null;
+  withholding_rate?: number | string | null;
   hard_block_reason?: string | null;
   hard_blocked_at?: string | null;
   category_name?: string | null;
@@ -546,6 +547,11 @@ export type TaxObligation = {
    */
   tax_number?: string | null;
   redacted?: boolean;
+  /** Who files it; the override of the registration's own Responsible. */
+  responsible_user_id?: string | null;
+  responsible_name?: string | null;
+  /** Why it was waived, when it was. */
+  status_reason?: string | null;
 };
 
 export type LetterheadConfig = {
@@ -862,6 +868,8 @@ export type Entity360 = {
   /** PR-01: the caller's MOD-01 view/edit/approve + public-story capabilities.
    *  Absent (null) for non-request reads such as the AI surface. */
   capabilities: EntityCapabilities | null;
+  /** A status change waiting on the Corporate Entities approval chain (D1). */
+  pending_changes?: PendingChange[];
 };
 
 export const listEntities = () => tenant<Entity[]>("/entities");
@@ -877,14 +885,34 @@ export const setEntityActive = (id: string, active: boolean) =>
 export const getEntity = (id: string) => tenant<Entity>(`/entities/${id}`);
 export const entityDossier = (id: string) =>
   tenant<Entity360>(`/entities/${id}/360`);
+/** Decide an entity's pending status change from its 360 (D1). */
+export const decideEntityChange = (
+  id: string,
+  changeRequestId: string,
+  action: "approve" | "reject",
+  body: ChangeDecision = {},
+) =>
+  tenant(`/entities/${id}/change-requests/${changeRequestId}/${action}`, {
+    method: "POST",
+    body,
+  });
+/**
+ * In LIVE a lifecycle change may need an approval: the server then answers 202
+ * with `{ pending: true, change_request_id, change_type: "STATUS" }` instead of
+ * the updated entity, and nothing has changed yet.
+ */
+export type EntityStatusResult =
+  | Entity
+  | { pending: true; change_request_id: string; change_type: "STATUS" };
 export const setEntityStatus = (
   id: string,
   status: EntityLifecycle,
   reason?: string,
 ) =>
-  tenant<Entity>(`/entities/${id}/status`, {
+  tenant<EntityStatusResult>(`/entities/${id}/status`, {
     method: "POST",
-    body: { status, reason },
+    // A reason only when one is given: an empty one is not a reason.
+    body: reason ? { status, reason } : { status },
   });
 export const setEntityStructure = (id: string, body: Record<string, unknown>) =>
   tenant<Entity>(`/entities/${id}/structure`, { method: "POST", body });
@@ -2367,12 +2395,29 @@ export type PendingChange = {
   change_type: string;
   target_table?: string | null;
   target_id?: string | null;
-  payload?: Record<string, unknown> | null;
   reason?: string | null;
   status: string;
   requested_by?: string | null;
+  requested_by_name?: string | null;
   requested_at?: string;
+  /** "Client · Probe SARL · Status: Draft to Active", as the Approvals list names it. */
+  summary?: string | null;
+  /** The change in words, from and to: "Status: Draft to Active". */
+  change?: string | null;
+  label?: string | null;
+  approval_task_id?: string | null;
+  /** Decided by the register's approval chain (D1); false: by the approve grant. */
+  via_chain?: boolean;
+  decider_role?: string | null;
+  decider_name?: string | null;
+  /** The reader raised it: never offered Approve (A-04), the CEO excepted. */
+  mine?: boolean;
+  can_override?: boolean;
+  /** The chain's current step is the reader's (role or named person). */
+  chain_decides?: boolean;
 };
+/** A decision from a 360's Pending Approval card. A rejection carries why. */
+export type ChangeDecision = { note?: string; ceo_override?: boolean };
 export type Scorecard = {
   score_on_time: number;
   score_claims: number;
@@ -2381,6 +2426,8 @@ export type Scorecard = {
   score_safety: number;
   score_compliance: number;
   score_overall: number;
+  /** P-11: sub-scores that are a fallback, not a measurement. */
+  estimated?: string[];
   last_evaluated_at?: string | null;
 };
 
@@ -2470,6 +2517,9 @@ export type Supplier360 = {
     doc_number?: string | null;
     amount_ttc?: number | null;
     wht_total?: number | null;
+    /** The bill's own currency; KPIs sum amount × fx_rate in the base (P-03). */
+    currency?: string | null;
+    fx_rate?: number | string | null;
     status?: string;
     due_on?: string | null;
   }[];
@@ -2489,7 +2539,11 @@ export type AgingInvoice = {
   id: string;
   doc_number?: string | null;
   due_on?: string | null;
+  /** In the base currency, so the bucket sums. */
   amount: number;
+  /** A supplier bill's own currency and amount, when it differs (P-03). */
+  currency?: string;
+  amount_doc?: number;
   bucket: AgingBucket;
   /** > 0 once the due date has passed; 0 otherwise. */
   days_overdue: number;
@@ -2579,17 +2633,21 @@ export const approveChange = (
   kind: PartyKind,
   id: string,
   changeRequestId: string,
+  body: ChangeDecision = {},
 ) =>
   tenant(`${base(kind)}/${id}/change-requests/${changeRequestId}/approve`, {
     method: "POST",
+    body,
   });
 export const rejectChange = (
   kind: PartyKind,
   id: string,
   changeRequestId: string,
+  body: ChangeDecision = {},
 ) =>
   tenant(`${base(kind)}/${id}/change-requests/${changeRequestId}/reject`, {
     method: "POST",
+    body,
   });
 
 /* ── Masked-bank reveal (PR3-C §3.5) — finance/CEO only; audited server-side ─── */
@@ -2635,6 +2693,18 @@ export type ClientDiscardCheck = {
   reason: "NOT_DRAFT" | "HAS_HISTORY" | null;
   history: { key: string; count: number; label: string }[];
 };
+/** A-06: the same check and discard on either register. */
+export type PartyDiscardCheck = Omit<ClientDiscardCheck, "client_id"> & {
+  client_id?: string;
+  supplier_id?: string;
+};
+export const partyDiscardCheck = (kind: PartyKind, id: string) =>
+  tenant<PartyDiscardCheck>(`/${kind === "client" ? "clients" : "suppliers"}/${id}/discard-check`);
+export const discardParty = (kind: PartyKind, id: string) =>
+  tenant<{ discarded: true; removed: Record<string, number> }>(
+    `/${kind === "client" ? "clients" : "suppliers"}/${id}`,
+    { method: "DELETE" },
+  );
 export const clientDiscardCheck = (id: string) =>
   tenant<ClientDiscardCheck>(`/clients/${id}/discard-check`);
 /** Delete a DRAFT client with no history and its own children, in one

@@ -1,10 +1,10 @@
 /**
- * Master data settings · "Required to activate" (14030).
+ * Master data settings · "Required to Activate" (14030).
  *
  * WHY THIS IS GUARDED. The app used to answer two different questions with one
  * flag, `party_document_type.is_required`: "does this tenant want the document on
  * file?" and "must it be on file before the party can be ACTIVATED?". The second
- * answer was what the 360's "Required to activate" checklist and the verification
+ * answer was what the 360's "Required to Activate" checklist and the verification
  * gate both read, so seeding BANK_RIB as required put "Missing Bank RIB" on every
  * brand-new client — a bank account nobody has invoiced yet.
  *
@@ -111,15 +111,29 @@ const clientFields = () => [
     sort_order: 10,
     label_override: "Name",
   },
+  // D6 (14/12/2026): Required is offered only for a field the New form has, so
+  // the "wanted on file, not an activation gate" row is the Phone now; the
+  // Bank RIB below shows the other half (no Required box at all).
   {
     applies_to: "CLIENT",
-    field_key: "bank_accounts",
-    field_group: "BANK",
+    field_key: "phone",
+    field_group: "CONTACT",
     is_required: true,
     required_for_activation: false,
     is_visible: true,
     is_custom: false,
     sort_order: 20,
+    label_override: "Phone",
+  },
+  {
+    applies_to: "CLIENT",
+    field_key: "bank_accounts",
+    field_group: "BANK",
+    is_required: false,
+    required_for_activation: false,
+    is_visible: true,
+    is_custom: false,
+    sort_order: 25,
     label_override: "Bank RIB",
   },
   {
@@ -190,22 +204,24 @@ describe("Master Data settings · Required to activate", () => {
   it("keeps `Required` and `Required to activate` as two independent columns", async () => {
     view();
 
-    await expectChecked("Bank RIB", "Required");
+    await expectChecked("Phone", "Required");
     // Wanted on file, NOT an activation requirement: the bug that put this row
     // on every fresh client's checklist.
-    await expectNotChecked("Bank RIB", "Required to activate");
+    await expectNotChecked("Phone", "Required to Activate");
 
     await expectNotChecked("NIU", "Required");
-    await expectChecked("NIU", "Required to activate");
+    await expectChecked("NIU", "Required to Activate");
+    // D6: the form has no bank box, so Required is not offered for it.
+    await waitFor(() => expect(within(rowOf("Bank RIB")).queryByRole("checkbox", { name: "Required" })).toBeNull());
   });
 
   it("saves the activation column without touching `Required`", async () => {
     const user = userEvent.setup();
     view();
 
-    await clickToggle(user, "Bank RIB", "Required to activate");
+    await clickToggle(user, "Phone", "Required to Activate");
     await user.click(
-      await screen.findByRole("button", { name: "Save configuration" }),
+      await screen.findByRole("button", { name: "Save Configuration" }),
     );
 
     await waitFor(() => expect(putMasterConfig).toHaveBeenCalledTimes(1));
@@ -215,7 +231,7 @@ describe("Master Data settings · Required to activate", () => {
       (rows as { field_key: string }[]).map((r) => [r.field_key, r]),
     );
     // Flipped on by the click …
-    expect(byKey.bank_accounts).toMatchObject({
+    expect(byKey.phone).toMatchObject({
       required_for_activation: true,
       is_required: true, // … and the create-time policy is untouched
     });
@@ -243,21 +259,21 @@ describe("Master Data settings · Required to activate", () => {
     );
     // The Suppliers row is an activation requirement while also being required —
     // one side must never inherit the other's answer.
-    await expectChecked("Bank RIB", "Required to activate");
+    await expectChecked("Bank RIB", "Required to Activate");
   });
 
   it("toggles the activation set per document type, immediately and with a toast", async () => {
     const user = userEvent.setup();
     view();
 
-    await user.click(await screen.findByRole("button", { name: "Document types" }));
+    await user.click(await screen.findByRole("button", { name: "Document Types" }));
 
     // The ACF is an activation requirement for everyone except a party
     // operating outside Cameroon — seeded on, and shown as such.
-    await expectChecked("FISCAL_COMPLIANCE", "Required to activate");
-    await expectNotChecked("BANK_RIB", "Required to activate");
+    await expectChecked("FISCAL_COMPLIANCE", "Required to Activate");
+    await expectNotChecked("BANK_RIB", "Required to Activate");
 
-    await clickToggle(user, "BANK_RIB", "Required to activate");
+    await clickToggle(user, "BANK_RIB", "Required to Activate");
 
     // A registry row is saved on click — there is no Save button in this table,
     // so a toggle that only lived in state would be lost on close.
@@ -267,7 +283,7 @@ describe("Master Data settings · Required to activate", () => {
       }),
     );
     expect(
-      await screen.findByText("BANK_RIB is now required to activate"),
+      await screen.findByText("Bank RIB is now required to activate"),
     ).toBeInTheDocument();
     await waitFor(() => expect(listDocumentTypes).toHaveBeenCalledTimes(2));
   });
@@ -282,7 +298,7 @@ describe("Master Data settings · Required to activate", () => {
     // and a checkbox here would promise a feature that does not exist.
     await waitFor(() =>
       expect(
-        screen.queryAllByRole("checkbox", { name: "Required to activate" }),
+        screen.queryAllByRole("checkbox", { name: "Required to Activate" }),
       ).toHaveLength(0),
     );
     expect(listClientTypes).toHaveBeenCalled();

@@ -132,7 +132,7 @@ describe("Letterhead studio · the 'Edit in X →' link", () => {
       screen.getByRole("button", { name: /Identifiants fiscaux/ }),
     );
     await user.click(
-      screen.getByRole("button", { name: /Edit in Identity & registrations/ }),
+      screen.getByRole("button", { name: /Edit in Identity & Registrations/ }),
     );
 
     expect(assign).toHaveBeenCalledTimes(1);

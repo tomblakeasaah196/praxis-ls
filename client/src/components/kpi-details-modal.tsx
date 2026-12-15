@@ -42,6 +42,7 @@ import { Button } from "@/components/ui/button";
 import { ErrorState, LoadingRow } from "@/components/ui/states";
 import { num } from "@/lib/format";
 import { useIsCompact } from "@/lib/use-media-query";
+import { useCanOpenRoute } from "@/lib/route-access";
 
 /** Table chrome, local to this dialog so the extraction carries no dependency
  *  back into the party dossier. */
@@ -94,7 +95,7 @@ export function KpiDetailsModal({
   title,
   description,
   headers,
-  rows,
+  rows: rawRows,
   emptyLabel,
   moreHint,
   loading,
@@ -126,6 +127,14 @@ export function KpiDetailsModal({
   size?: "xl" | "wide";
 }) {
   const navigate = useNavigate();
+  // Rule seven (audit P-04): a row links only into a screen this reader may
+  // open. The row stays, read-only; the link that would be refused goes.
+  const canOpen = useCanOpenRoute();
+  const pathOf = (href: string) => href.split(/[?#]/)[0];
+  const rows = React.useMemo(
+    () => rawRows.map((r) => (r.href && !canOpen(pathOf(r.href)) ? { ...r, href: undefined } : r)),
+    [rawRows, canOpen],
+  );
   const [localPage, setLocalPage] = React.useState(0);
   // Reset the page cursor whenever the row set changes underneath — otherwise a
   // filter that shortens the list would leave the modal stranded on page 3.
@@ -279,7 +288,7 @@ export function KpiDetailsModal({
       )}
       {/* Not on an error: a refusal is usually a missing grant on that very
           module, and a link into it would only be refused again. */}
-      {viewAll && !error && (
+      {viewAll && !error && canOpen(pathOf(viewAll.href)) && (
         <div className="mt-3 flex justify-end border-t pt-3">
           <Button
             size="sm"

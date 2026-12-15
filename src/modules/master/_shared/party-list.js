@@ -1,0 +1,58 @@
+/**
+ * The Clients and Suppliers lists, one page at a time (audit X-01, X-02, A-06).
+ *
+ * The lists used to load the 50 newest records and search those 50 in the
+ * browser by name, so client 51 could not be found and a ⌘K, notification or
+ * approval link to an older record opened on "No client selected". They now
+ * page from here, with the true total, and search the whole register.
+ *
+ *   q       name, legal name, trading name, reference, NIU, RCCM and email
+ *   order   name, then id: stable, so records created together (an import, the
+ *           TEST data) no longer swap places on every load (X-02)
+ *   merged  a merged duplicate (`merged_into_id` set) is history, not a record
+ *           to work on: left out unless `include_merged=true` (A-06). It stays
+ *           openable by id.
+ */
+"use strict";
+const { page, TOTAL_COL, splitTotal } = require("../../../shared/db/query-helpers");
+
+/** `%` and `_` typed in the box are characters, not wildcards. */
+const likeOf = (s) => `%${String(s).trim().replace(/[\\%_]/g, (m) => `\\${m}`)}%`;
+
+const SEARCHED = ["name", "legal_name", "trading_name", "ref", "niu", "rccm", "email"];
+
+function build(q = {}) {
+  const params = [];
+  const wh = [];
+  if (q.entity_id) { params.push(q.entity_id); wh.push(`entity_id = $${params.length}`); }
+  if (q.q && String(q.q).trim()) {
+    params.push(likeOf(q.q));
+    const n = params.length;
+    wh.push(`(${SEARCHED.map((col) => `${col} ILIKE $${n}`).join(" OR ")})`);
+  }
+  if (q.active !== undefined) { params.push(q.active === "true" || q.active === true); wh.push(`is_active = $${params.length}`); }
+  if (q.registration_status) { params.push(String(q.registration_status).toUpperCase()); wh.push(`registration_status = $${params.length}`); }
+  if (!(q.include_merged === "true" || q.include_merged === true)) wh.push("merged_into_id IS NULL");
+  return { params, where: wh.length ? `WHERE ${wh.join(" AND ")}` : "" };
+}
+
+/** One page and the total matching the filter. `table`/`pk` are constants from the repos. */
+async function listPaged(client, { table, pk }, q = {}) {
+  const { limit, offset } = page(q);
+  const { params, where } = build(q);
+  params.push(limit, offset);
+  const { rows } = await client.query(
+    `SELECT *, ${TOTAL_COL} FROM ${table} ${where}
+      ORDER BY lower(name) ASC, ${pk} ASC
+      LIMIT $${params.length - 1} OFFSET $${params.length}`,
+    params,
+  );
+  return splitTotal(rows);
+}
+
+/** Bare rows: the pickers' and the AI's contract, unchanged in shape. */
+async function list(client, spec, q = {}) {
+  return (await listPaged(client, spec, q)).rows;
+}
+
+module.exports = { listPaged, list, likeOf, SEARCHED };

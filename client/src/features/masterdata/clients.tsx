@@ -1,23 +1,38 @@
 /**
- * Master data — clients.
+ * New Client and Edit Client.
  *
- * Split out of `features/masterdata/pages.tsx` (682 lines) in Phase 4, audit F7.
+ * The register itself is `client-360.tsx`. The list page that lived here was
+ * imported only by tests and is gone (parties audit X-04, 14/12/2026).
+ *
+ * WHAT THE PARTIES AUDIT CHANGED (14/12/2026):
+ *
+ *  - F-01: an empty form says so at Legal Name, NIU, RCCM and Phone, not "Client
+ *    name is required. That isn't a field on this screen". `name` is derived
+ *    from the legal name, so its rule is said there (`errorAliases`), and the
+ *    company's own required fields are checked at each box before submit.
+ *  - F-03: no Active tick. It bypassed Activate and, in LIVE, the approval.
+ *    Status changes belong to the 360's Activate and Deactivate.
+ *  - F-04: Edit sends only what changed, and a change that waits on the
+ *    Clients approval chain says "Sent for approval", not "Client saved".
+ *  - D6: Category, Industry, Website and Currency.
+ *  - F-07, F-09, F-10: the reader's language for the registration labels, the
+ *    company's currency on Credit Limit, Title Case labels, Contact Phone, and
+ *    guidance behind the ⓘ.
  */
 
 import * as React from "react";
-import { tr } from "@/lib/i18n";
-import { Button } from "@/components/ui/button";
+import { tr, tv } from "@/lib/i18n";
 import { FormButtons } from "@/components/ui/form-buttons";
 import { Input } from "@/components/ui/input";
-import { Modal } from "@/components/ui/modal";
+import { Modal, Field, Select } from "@/components/ui/modal";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Form, FormField, FormError } from "@/components/ui/form";
 import { useZodForm } from "@/lib/use-zod-form";
 import { useToast } from "@/components/ui/toast";
 import { clientMaster } from "@shared";
 import { ClientToldFields, type ToldPick } from "@/features/portal/account-manager";
-import { PageHeader, DataList, type Column } from "@/components/data-list";
 import { SmartCountryPicker } from "@/components/smart-country-picker";
+import { CurrencySelect } from "@/components/currency-select";
 import {
   CountryRegistrationFields,
   useCountryRegistrations,
@@ -26,49 +41,19 @@ import {
 } from "./country-registration-fields";
 import { DedupeHint } from "./dedupe-hint";
 import { CLIENT_CLEARABLE, emptiedRegistrations } from "./clear-emptied";
-import { withClears } from "@/lib/clear-on-edit";
-import { KpiRow, KpiTile } from "@/components/ui/kpi-tile";
-import { Pill } from "@/components/ui/pill";
-import { useList } from "@/lib/use-resource";
-import { money, num, enumLabel } from "@/lib/format";
+import { editPatch } from "@/lib/clear-on-edit";
+import { useResource } from "@/lib/use-resource";
+import { useBaseCurrency } from "@/lib/use-base-currency";
 import { EntityPicker } from "@/components/entity-picker";
 import * as api from "@/lib/masterdata-api";
-import { shell } from "./shared";
-import { useCan } from "@/lib/route-access";
-
-const STATUS_TONE: Record<string, "ok" | "mute" | "blue" | "orange" | "warn"> = {
-  ACTIVE: "ok",
-  PENDING_REVIEW: "blue",
-  DRAFT: "mute",
-  SUSPENDED: "orange",
-  DEACTIVATED: "mute",
-  ARCHIVED: "mute",
-};
-
-/* ══════════════════════════════ Clients ═════════════════════════ */
+import { useRequiredFields, requiredMessage, missingRequired } from "./required-fields";
+import { sentForApproval } from "./pending-changes";
+import { FormSection } from "./form-section";
 
 /**
- * The client master form — on `<Form>` + `clientMaster` from `@praxis/shared`.
- *
- * The counterpart to the journal entry: that one showed where domain rules do
- * NOT belong in a schema, this is the ordinary case where everything does. It is
- * also the highest-traffic write form in the product — every dossier, invoice
- * and receipt starts from a client record.
- *
- * WHAT THE HAND-ROLLED VERSION GOT WRONG. Its gate was `disabled={!name}`, so
- * everything except a missing name reached the server:
- *
- *   - `email` was `<Input type="email">` inside a `noValidate` form, which means
- *     the browser check never ran. "billing@" submitted, and came back a 422
- *     with a message the form had no field to attach it to.
- *   - `payment_terms_days` was `Number(terms)`, so "45.5" became 45.5 and the
- *     API's `z.number().int()` refused it — after the round trip.
- *   - Fourteen `useState` calls and a hand-built payload object, which is where
- *     `credit_limit: credit === "" ? undefined : Number(credit)` lived: the
- *     empty-string handling the schema now owns.
- *
- * All three now fail at the field, before the request, with the message the API
- * would have produced — because it is the API's schema.
+ * The client master form, on `<Form>` + `clientMaster` from `@praxis/shared`,
+ * so a malformed email or a fractional payment term fails at its field with
+ * the API's own message, before the request.
  */
 export function ClientForm({
   row,
@@ -83,143 +68,199 @@ export function ClientForm({
 }) {
   const isNew = row === null;
   const toast = useToast();
+  const baseCurrency = useBaseCurrency();
+  const required = useRequiredFields("CLIENT");
+  const req = (key: string) => isNew && required.has(key);
+  const categories = useResource(() => api.listClientTypes(), []);
 
-  // `update` rather than `create` when editing: it is the schema that allows a
-  // partial name and carries `is_active`, which is exactly the difference.
-  const form = useZodForm(isNew ? clientMaster.create : clientMaster.update, {
-    defaultValues: {
+  // What the form starts from. On Edit it is also the "before" the PATCH is
+  // compared with, so only what changed is sent (F-04).
+  const initial = React.useMemo(
+    () => ({
       name: row?.name ?? "",
       legal_name: row?.legal_name ?? row?.name ?? "",
       trading_name: row?.trading_name ?? "",
+      client_type_id: row?.client_type_id ?? "",
+      industry: row?.industry ?? "",
+      website: row?.website ?? "",
       entity_id: row?.entity_id ?? "",
       email: row?.email ?? "",
       phone: row?.phone ?? "",
       country_code: row?.country_code ?? "CM",
+      default_currency: row?.default_currency ?? "",
       payment_terms_days:
         row?.payment_terms_days != null ? String(row.payment_terms_days) : "",
       credit_limit: row?.credit_limit != null ? String(row.credit_limit) : "",
       is_withholding_agent: row?.is_withholding_agent ?? false,
-      ...(isNew ? {} : { is_active: row?.is_active ?? true }),
-    },
+    }),
+    [row],
+  );
+  // `update` when editing: the schema that allows a partial name.
+  const form = useZodForm(isNew ? clientMaster.create : clientMaster.update, {
+    defaultValues: initial,
   });
 
-  // Country drives the dynamic registration IDs (§2.2). Registrations and the
-  // primary contact/address are local state, merged into the payload on submit —
-  // the service writes them as their own rows.
-
   /**
-   * `name` is the ONE field `clientMaster` hard-requires, and this form has no
-   * control for it — it collects the legal and trading names and derives `name`
-   * from them on submit (§2.1, below). But `handleSubmit` runs the schema BEFORE
-   * it calls `onSubmit`, so that derivation happened too late to matter: the
-   * schema rejected the empty `name`, submit never ran, and — `name` having no
-   * `<Field>` to render its message — the Save button silently did nothing.
-   *
-   * Deriving it here as well keeps the value the schema sees in step with the
-   * one the payload is built from.
+   * `name` is the ONE field `clientMaster` hard-requires, and the form derives
+   * it from the legal (or trading) name. Deriving it as they are typed keeps
+   * the value the schema checks in step with the one the payload sends.
    */
   const legalName = form.watch("legal_name");
   const tradingName = form.watch("trading_name");
   React.useEffect(() => {
     const derived = (legalName || "").trim() || (tradingName || "").trim();
-    form.setValue("name", derived, { shouldValidate: true });
+    form.setValue("name", derived, { shouldValidate: form.formState.isSubmitted });
   }, [legalName, tradingName, form]);
 
   const country = String(form.watch("country_code") ?? "");
-
   const reqs = useCountryRegistrations(country);
-  const [regs, setRegs] = React.useState<RegValues>(() => ({
-    NIU: row?.niu ?? "",
-    RCCM: row?.rccm ?? "",
-  }));
-  // "No NIU" (OUT-4a): a declared absence, sent as `no_niu`. Only meaningful
-  // where the country asks for an NIU at all.
+  const asksNiu = reqs.some((r) => r.kind === "NIU");
+  const initialRegs = React.useMemo<RegValues>(
+    () => ({ NIU: row?.niu ?? "", RCCM: row?.rccm ?? "" }),
+    [row],
+  );
+  const [regs, setRegs] = React.useState<RegValues>(initialRegs);
+  // "No NIU" (OUT-4a): a declared absence, sent as `no_niu`.
   const [noNiu, setNoNiu] = React.useState<boolean>(() => !!row?.no_niu);
-  const [contact, setContact] = React.useState({
-    name: "",
-    email: "",
-    phone: "",
-  });
+  const [contact, setContact] = React.useState({ name: "", email: "", phone: "" });
   const [address, setAddress] = React.useState({
     line1: row?.address ?? "",
     city: row?.city ?? "",
   });
-  // Who is told about the client, picked at creation (tenant review 29 Sep
-  // 2026, D7); edited afterwards on the Client 360's account-manager card.
+  // Who is told about the client (tenant review 29 Sep 2026, D7), picked at
+  // creation; edited afterwards on the Client 360's account-manager card.
   const [told, setTold] = React.useState<ToldPick>({ manager: null, also: [] });
+  /** Messages for the boxes that are not schema fields (F-01). */
+  const [local, setLocal] = React.useState<Record<string, string>>({});
+
+  const primaryContact = () =>
+    contact.name.trim()
+      ? {
+          name: contact.name.trim(),
+          email: contact.email.trim() || undefined,
+          phone: contact.phone.trim() || undefined,
+        }
+      : undefined;
+  const primaryAddress = () =>
+    address.line1.trim() || address.city.trim()
+      ? {
+          line1: address.line1.trim() || undefined,
+          city: address.city.trim() || undefined,
+          country_code: country || undefined,
+        }
+      : undefined;
+  const registrations = () =>
+    toRegistrationsPayload(reqs, asksNiu && noNiu ? { ...regs, NIU: "" } : regs, country);
+
+  /**
+   * The company's required fields (Settings · Required Fields), said at each
+   * box. New only: the server asks them only when a client is created.
+   * Returns false when something is missing.
+   */
+  function checkRequired(): boolean {
+    if (!isNew) return true;
+    const v = form.getValues() as Record<string, unknown>;
+    const missing = missingRequired("CLIENT", required, {
+      ...v,
+      no_niu: asksNiu && noNiu,
+      registrations: registrations(),
+      primary_contact: primaryContact(),
+      primary_address: primaryAddress(),
+      relationship_manager_user_id: told.manager?.account_user_id || undefined,
+    });
+    const next: Record<string, string> = {};
+    for (const key of missing) {
+      if (key === "name") continue; // said at Legal Name through the alias
+      if (key in v) {
+        form.setError(key as "phone", { type: "required", message: requiredMessage(key) });
+      } else {
+        next[key] = requiredMessage(key);
+      }
+    }
+    setLocal(next);
+    return missing.length === 0;
+  }
+
+  const requiredKinds = ["NIU", "RCCM"].filter((k) => req(k.toLowerCase()));
 
   return (
     <Modal
       open
       onClose={onClose}
-      title={isNew ? "New Client" : "Edit Client"}
+      title={isNew ? tr("New Client") : tr("Edit Client")}
       description="Customer master record: country, registrations, contact and terms."
     >
       <Form
         form={form}
         className="space-y-4"
+        errorAliases={{ name: { to: "legal_name", message: requiredMessage("legal_name") } }}
+        onInvalid={() => void checkRequired()}
         onSubmit={async (values) => {
-          const v = values as api.ClientInput & {
-            legal_name?: string;
-            trading_name?: string;
-          };
-          // Keep the legacy `name` column populated from the legal (or trading)
-          // name for every FK/report that reads it (§2.1).
-          const name =
-            (v.legal_name || "").trim() ||
-            (v.trading_name || "").trim() ||
-            v.name;
-          const primary_contact = contact.name.trim()
-            ? {
-                name: contact.name.trim(),
-                email: contact.email.trim() || undefined,
-                phone: contact.phone.trim() || undefined,
-              }
-            : undefined;
-          const primary_address =
-            address.line1.trim() || address.city.trim()
-              ? {
-                  line1: address.line1.trim() || undefined,
-                  city: address.city.trim() || undefined,
-                  country_code: country || undefined,
-                }
-              : undefined;
-          const asksNiu = reqs.some((r) => r.kind === "NIU");
-          const body: api.ClientInput = {
+          if (!checkRequired()) return;
+          const v = values as api.ClientInput & { legal_name?: string; trading_name?: string };
+          // The legacy `name` column follows the legal (or trading) name, for
+          // every FK and report that reads it (§2.1).
+          const name = (v.legal_name || "").trim() || (v.trading_name || "").trim() || v.name;
+          const body: Record<string, unknown> = {
             ...v,
             name,
-            registrations: toRegistrationsPayload(
-              reqs,
-              asksNiu && noNiu ? { ...regs, NIU: "" } : regs,
-              country,
-            ),
             ...(asksNiu ? { no_niu: noNiu } : {}),
-            ...(isNew ? { primary_contact, primary_address } : {}),
-            ...(isNew && told.manager?.account_user_id
-              ? { relationship_manager_user_id: told.manager.account_user_id }
-              : {}),
-            ...(isNew && told.also.length
-              ? { also_notify_user_ids: told.also.map((p) => p.account_user_id).filter((x): x is string => !!x) }
-              : {}),
           };
-          const saved = isNew
-            ? await api.createClient(body)
-            : // An emptied box is sent as null, or the PATCH would keep the
-              // old value (see clear-emptied.ts).
-              await api.updateClient(
-                row!.client_id,
-                withClears(body, row, [
-                  ...CLIENT_CLEARABLE,
-                  ...emptiedRegistrations(regs),
-                ]),
-              );
-          toast.success(isNew ? "Client created" : "Client saved");
+          let saved: api.Client;
+          if (isNew) {
+            saved = await api.createClient({
+              ...(body as api.ClientInput),
+              registrations: registrations(),
+              primary_contact: primaryContact(),
+              primary_address: primaryAddress(),
+              ...(told.manager?.account_user_id
+                ? { relationship_manager_user_id: told.manager.account_user_id }
+                : {}),
+              ...(told.also.length
+                ? {
+                    also_notify_user_ids: told.also
+                      .map((p) => p.account_user_id)
+                      .filter((x): x is string => !!x),
+                  }
+                : {}),
+            });
+            toast.success(tr("Client created"));
+          } else {
+            // Only what changed (F-04); an emptied box is sent as null. What
+            // changed is read on the RAW values, as typed, against what the
+            // form opened with: the parsed ones differ in shape ("" is parsed
+            // to 0 for an amount), and would send an untouched credit limit.
+            const raw = form.getValues() as Record<string, unknown>;
+            const changed = editPatch(
+              { ...raw, name, ...(asksNiu ? { no_niu: noNiu } : {}) },
+              { ...initial, no_niu: !!row?.no_niu },
+              CLIENT_CLEARABLE,
+            );
+            const patch: Record<string, unknown> = Object.fromEntries(
+              Object.entries(changed).map(([k, v]) => [k, v === null ? null : body[k]]),
+            );
+            const regsChanged = ["NIU", "RCCM"].some(
+              (k) => (regs[k] ?? "").trim() !== (initialRegs[k] ?? "").trim(),
+            );
+            if (regsChanged) {
+              patch.registrations = registrations();
+              for (const key of emptiedRegistrations(regs)) {
+                if ((initialRegs[key.toUpperCase()] ?? "").trim()) patch[key] = null;
+              }
+            }
+            if (Object.keys(patch).length === 0) {
+              onClose();
+              return;
+            }
+            saved = await api.updateClient(row!.client_id, patch as Partial<api.ClientInput>);
+            toast.success(sentForApproval(saved) ? tr("Sent for approval") : tr("Client saved"));
+          }
           onSaved(saved);
           onClose();
         }}
       >
         <div className="grid gap-4 sm:grid-cols-2">
-          {/* 1 · Identity — country first, it drives the registration IDs. */}
+          {/* Identity: country first, it decides the registration IDs. */}
           <FormField
             form={form}
             name="country_code"
@@ -237,36 +278,60 @@ export function ClientForm({
           </FormField>
           <FormField form={form} name="legal_name" label={tr("Legal Name")} required>
             {(field) => (
-              <Input
-                {...field}
-                value={String(field.value ?? "")}
-                placeholder="Acme SA"
-              />
+              <Input {...field} value={String(field.value ?? "")} placeholder="Acme SA" />
             )}
           </FormField>
-          <FormField form={form} name="trading_name" label="Trading / DBA Name">
+          <FormField form={form} name="trading_name" label={tr("Trading Name")} required={req("trading_name")}>
+            {(field) => (
+              <Input {...field} value={String(field.value ?? "")} placeholder="Acme" />
+            )}
+          </FormField>
+          <FormField form={form} name="client_type_id" label={tr("Category")} required={req("client_type_id")}>
+            {(field) => (
+              <Select {...field} value={String(field.value ?? "")}>
+                <option value="">{tr("None")}</option>
+                {(categories.data || [])
+                  .filter((c) => c.is_active !== false || c.client_type_id === field.value)
+                  .map((c) => (
+                    <option key={c.client_type_id} value={c.client_type_id}>
+                      {c.name}
+                    </option>
+                  ))}
+              </Select>
+            )}
+          </FormField>
+          <FormField form={form} name="industry" label={tr("Industry")} required={req("industry")}>
+            {(field) => (
+              <Input {...field} value={String(field.value ?? "")} placeholder={tr("Logistics")} />
+            )}
+          </FormField>
+          <FormField form={form} name="website" label={tr("Website")} required={req("website")}>
             {(field) => (
               <Input
                 {...field}
+                type="url"
                 value={String(field.value ?? "")}
-                placeholder="Acme"
+                placeholder="https://acme.cm"
               />
             )}
           </FormField>
 
-          {/* 2 · Country-driven tax / legal IDs. */}
-          <div className="sm:col-span-2 pt-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-            Tax &amp; legal registration
-          </div>
+          {/* Country-driven tax and legal IDs. */}
+          <FormSection>{tr("Tax and Legal Registration")}</FormSection>
           <CountryRegistrationFields
             country={country}
             values={regs}
-            onChange={setRegs}
+            onChange={(next) => {
+              setRegs(next);
+              setLocal((l) => ({ ...l, niu: "", rccm: "" }));
+            }}
             noNiu={noNiu}
             onNoNiuChange={setNoNiu}
+            errors={{ NIU: local.niu, RCCM: local.rccm }}
+            requiredKinds={isNew ? requiredKinds : undefined}
           />
 
-          {/* Non-blocking duplicate detection (§5.1) — advisory, dismissible. */}
+          {/* Non-blocking duplicate detection (§5.1): advisory, dismissible. */}
           <DedupeHint
             kind="client"
             legalName={String(form.watch("legal_name") ?? "")}
@@ -286,100 +351,97 @@ export function ClientForm({
             about="Which of our entities bills this client. Only active entities are offered for a new link; an existing link to a deactivated entity stays as history."
           >
             {(field) => (
-              /*
-               * PR-09: this was a `<Select>` over `ENTITY_LIST` (the whole
-               * tenant's entities, capped at 200 by `page()`, filtered in the
-               * browser) — entity 201 was unreachable, and the form fetched the
-               * full list just to open. The picker searches server-side and
-               * enforces the ACTIVE-only rule (Decision Q6).
-               */
+              // PR-09: a server-searched picker, ACTIVE entities only (Q6).
               <EntityPicker
-                label={tr("Corporate entity")}
+                label={tr("Corporate Entity")}
                 value={field.value ? String(field.value) : null}
                 onChange={(id) => field.onChange(id ?? "")}
-                placeholder={tr("— none —")}
+                placeholder={tr("None")}
               />
             )}
           </FormField>
 
-          {/* 3 · Primary contact + address (new-client only; edit adds more in the 360). */}
+          {/* Primary contact and address: New only; the 360 adds more. */}
           {isNew && (
             <>
-              <div className="sm:col-span-2 pt-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                Primary contact &amp; address
-              </div>
-              <label className="space-y-1.5">
-                <span className="block text-sm font-medium text-foreground">
-                  Contact name
-                </span>
+              <FormSection>{tr("Primary Contact and Address")}</FormSection>
+              <Field
+                label={tr("Contact Name")}
+                htmlFor="client-contact-name"
+                required={req("contacts.billing")}
+                error={local["contacts.billing"]}
+              >
                 <Input
+                  id="client-contact-name"
                   value={contact.name}
-                  onChange={(e) =>
-                    setContact({ ...contact, name: e.target.value })
-                  }
+                  onChange={(e) => setContact({ ...contact, name: e.target.value })}
                   placeholder="Awa Njoya"
                 />
-              </label>
-              <label className="space-y-1.5">
-                <span className="block text-sm font-medium text-foreground">
-                  Contact email
-                </span>
+              </Field>
+              <Field label={tr("Contact Email")} htmlFor="client-contact-email">
                 <Input
+                  id="client-contact-email"
                   type="email"
                   value={contact.email}
-                  onChange={(e) =>
-                    setContact({ ...contact, email: e.target.value })
-                  }
+                  onChange={(e) => setContact({ ...contact, email: e.target.value })}
                   placeholder="billing@client.cm"
                 />
-              </label>
-              <label className="space-y-1.5">
-                <span className="block text-sm font-medium text-foreground">
-                  Address line
-                </span>
+              </Field>
+              <Field label={tr("Contact Phone")} htmlFor="client-contact-phone">
                 <Input
+                  id="client-contact-phone"
+                  type="tel"
+                  value={contact.phone}
+                  onChange={(e) => setContact({ ...contact, phone: e.target.value })}
+                  placeholder="+237 6 99 00 00 00"
+                />
+              </Field>
+              <Field
+                label={tr("Address Line")}
+                htmlFor="client-address-line"
+                required={req("addresses.registered")}
+                error={local["addresses.registered"]}
+              >
+                <Input
+                  id="client-address-line"
                   value={address.line1}
-                  onChange={(e) =>
-                    setAddress({ ...address, line1: e.target.value })
-                  }
+                  onChange={(e) => setAddress({ ...address, line1: e.target.value })}
                   placeholder="Akwa"
                 />
-              </label>
-              <label className="space-y-1.5">
-                <span className="block text-sm font-medium text-foreground">
-                  City
-                </span>
+              </Field>
+              <Field label={tr("City")} htmlFor="client-address-city">
                 <Input
+                  id="client-address-city"
                   value={address.city}
-                  onChange={(e) =>
-                    setAddress({ ...address, city: e.target.value })
-                  }
+                  onChange={(e) => setAddress({ ...address, city: e.target.value })}
                   placeholder={tr("Douala")}
                 />
-              </label>
+              </Field>
             </>
           )}
 
-          {/* 3b · Who is told about this client (D7) — new-client only. */}
+          {/* Who is told about this client (D7): New only. */}
           {isNew && (
             <>
-              <div className="sm:col-span-2 pt-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                {tr("Who is told about this client")}
-              </div>
+              <FormSection>{tr("Who Is Told About This Client")}</FormSection>
               <div className="sm:col-span-2">
                 <ClientToldFields value={told} onChange={setTold} />
+                {local.relationship_manager_user_id && (
+                  <p role="alert" className="mt-1 micro text-bad">
+                    {local.relationship_manager_user_id}
+                  </p>
+                )}
               </div>
             </>
           )}
 
-          {/* 4 · Finance terms. */}
-          <div className="sm:col-span-2 pt-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-            Finance terms
-          </div>
+          {/* Finance terms. */}
+          <FormSection>{tr("Finance Terms")}</FormSection>
           <FormField
             form={form}
             name="payment_terms_days"
-            label="Payment Terms (Days)"
+            label={tr("Payment Terms (Days)")}
+            required={req("payment_terms_days")}
           >
             {(field) => (
               <Input
@@ -392,7 +454,12 @@ export function ClientForm({
               />
             )}
           </FormField>
-          <FormField form={form} name="credit_limit" label="Credit Limit (XAF)">
+          <FormField
+            form={form}
+            name="credit_limit"
+            label={tv("Credit Limit ({{currency}})", { currency: baseCurrency })}
+            required={req("credit_limit")}
+          >
             {(field) => (
               <Input
                 type="number"
@@ -406,9 +473,25 @@ export function ClientForm({
           </FormField>
           <FormField
             form={form}
+            name="default_currency"
+            label={tr("Currency")}
+            required={req("default_currency")}
+            about="The currency this client is invoiced in when a document does not say."
+          >
+            {(field) => (
+              <CurrencySelect
+                value={String(field.value ?? "")}
+                onChange={field.onChange}
+                placeholder={tr("None")}
+                aria-label={tr("Currency")}
+              />
+            )}
+          </FormField>
+          <FormField
+            form={form}
             name="email"
-            label="Billing Email"
-            hint="Used to send invoices & receipts"
+            label={tr("Billing Email")}
+            about="Where invoices and receipts are sent."
           >
             {(field) => (
               <Input
@@ -419,16 +502,13 @@ export function ClientForm({
               />
             )}
           </FormField>
-          {/* Review #26 — the COMPANY's phone, not a contact's. Required by
-              the seeded tenant policy (13900); the server's enforceRequired
-              answers 422 naming this field if it is skipped, so the asterisk
-              here is the same rule said earlier. */}
+          {/* Review #26: the COMPANY's phone, not a contact's. */}
           <FormField
             form={form}
             name="phone"
             label={tr("Phone")}
-            required
-            hint="The company's own number: contacts carry theirs separately"
+            required={req("phone")}
+            about="The company's own number. Contacts carry theirs separately."
           >
             {(field) => (
               <Input
@@ -439,156 +519,24 @@ export function ClientForm({
               />
             )}
           </FormField>
-          <FormField
-            form={form}
-            name="is_withholding_agent"
-            label="Withholding Agent"
-          >
+          <FormField form={form} name="is_withholding_agent" label={tr("Withholding Agent")}>
             {(field) => (
               <Checkbox
                 checked={!!field.value}
                 onCheckedChange={field.onChange}
-                label={<span className="sr-only">Withholding agent</span>}
+                label={<span className="sr-only">{tr("Withholding Agent")}</span>}
               />
             )}
           </FormField>
-          {!isNew && (
-            <FormField form={form} name="is_active" label={tr("Active")}>
-              {(field) => (
-                <Checkbox
-                  checked={field.value !== false}
-                  onCheckedChange={field.onChange}
-                  label={<span className="sr-only">{tr("Active")}</span>}
-                />
-              )}
-            </FormField>
-          )}
         </div>
         <FormError form={form} />
-        {/*
-          `disabled` is now only "already submitting". The old `!name` gate was
-          the form's entire opinion about validity; the schema has the rest, and
-          it reports at the field rather than by greying out Save with no
-          explanation of what is missing.
-        */}
         <FormButtons
           busy={form.formState.isSubmitting}
           disabled={form.formState.isSubmitting}
           onCancel={onClose}
-          saveLabel={isNew ? "Create client" : "Save changes"}
+          saveLabel={isNew ? tr("Create Client") : tr("Save Changes")}
         />
       </Form>
     </Modal>
   );
 }
-
-export function ClientsPage() {
-  const can = useCan("MOD-03");
-  const { rows, error, loading, reload } = useList<api.Client>("/clients");
-  const [editing, setEditing] = React.useState<api.Client | "new" | null>(null);
-  const clients = rows || [];
-  const totalCredit = clients.reduce(
-    (s, c) => s + (Number(c.credit_limit) || 0),
-    0,
-  );
-
-  const columns: Column<api.Client>[] = [
-    {
-      key: "name",
-      label: "Client",
-      render: (r) => (
-        <span className="font-medium text-foreground">{r.name}</span>
-      ),
-    },
-    { key: "niu", label: "NIU" },
-    {
-      key: "address",
-      label: "Registered Address",
-      render: (r) => {
-        const parts = [r.address, r.city].filter(Boolean).join(", ");
-        return parts || <span className="text-muted-foreground">—</span>;
-      },
-    },
-    {
-      key: "payment_terms_days",
-      label: "Terms",
-      render: (r) =>
-        r.payment_terms_days != null ? `${r.payment_terms_days} d` : "—",
-    },
-    {
-      key: "credit_limit",
-      label: "Credit Limit",
-      className: "num text-right",
-      render: (r) => money(r.credit_limit),
-    },
-    {
-      key: "is_withholding_agent",
-      label: "WHT",
-      render: (r) =>
-        r.is_withholding_agent ? (
-          <Pill tone="blue">{tr("Agent")}</Pill>
-        ) : (
-          <span className="text-muted-foreground">—</span>
-        ),
-    },
-    {
-      key: "registration_status",
-      label: "Status",
-      render: (r) => {
-        // Prefer the lifecycle ladder (DRAFT/PENDING_REVIEW/ACTIVE/…) over the
-        // legacy boolean when available (bug #10). `is_active` alone cannot
-        // tell a DRAFT from an ACTIVE record — both read true before the
-        // trg_client_sync_active migration lands.
-        const status = r.registration_status || (r.is_active ? "ACTIVE" : "DEACTIVATED");
-        return (
-          <Pill tone={STATUS_TONE[status] || "mute"}>
-            {enumLabel(status)}
-          </Pill>
-        );
-      },
-    },
-  ];
-
-  return (
-    <section className={shell}>
-      <PageHeader
-        title={tr("Clients")}
-        description="Customer master: terms, credit and withholding status."
-        action={can("create") && <Button onClick={() => setEditing("new")}>{tr("New client")}</Button>}
-      />
-      <KpiRow>
-        <KpiTile label={tr("Clients")} value={num(clients.length)} />
-        <KpiTile
-          label={tr("Active")}
-          value={num(clients.filter((c) => (c.registration_status || (c.is_active ? "ACTIVE" : "DEACTIVATED")) === "ACTIVE").length)}
-        />
-        <KpiTile
-          label="WHT agents"
-          value={num(clients.filter((c) => c.is_withholding_agent).length)}
-        />
-        <KpiTile label="Total credit" value={money(totalCredit)} />
-      </KpiRow>
-      <DataList
-        columns={columns}
-        rows={rows}
-        error={error}
-        loading={loading}
-        rowKey={(r) => r.client_id}
-        onRowClick={can("edit") ? (r) => setEditing(r) : undefined}
-        empty={{
-          title: "No clients yet",
-          hint: "Add your first customer to start quoting and invoicing.",
-        }}
-      />
-      {editing !== null && (
-        <ClientForm
-          row={editing === "new" ? null : editing}
-          onClose={() => setEditing(null)}
-          onSaved={() => reload()}
-        />
-      )}
-    </section>
-  );
-}
-
-/* ══════════════════════════════ Suppliers ═══════════════════════ */

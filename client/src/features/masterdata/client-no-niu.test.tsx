@@ -52,6 +52,9 @@ describe("New Client · No NIU", () => {
     expect(niu).toBeDisabled();
     expect(niu.value).toBe("");
 
+    // The seeded policy requires the company phone (13900); the form now says
+    // so at the box before it submits (F-01).
+    await user.type(screen.getByLabelText(/^Phone/), "+237690000000");
     await user.click(screen.getByRole("button", { name: /create client/i }));
     await waitFor(() => expect(sent).toHaveLength(1));
     const body = sent[0].body as {

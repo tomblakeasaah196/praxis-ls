@@ -32,7 +32,7 @@ export type LibraryRow = {
   /** In the Library Trash (DOC-15): when, by whom, from which kind of record, and the whole days left. */
   trashed_at?: string | null;
   trashed_by_name?: string | null;
-  trash_kind?: "client" | "supplier" | "library" | null;
+  trash_kind?: "client" | "supplier" | "entity" | "library" | null;
   /** A record the law asks to keep: the Remove confirm says so (10/12/2026). */
   legal_record?: "accounting" | "payroll" | "employment" | "signed" | null;
   trash_days_left?: number | null;

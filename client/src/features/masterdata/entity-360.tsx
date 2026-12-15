@@ -43,6 +43,10 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { KpiRow, KpiTile } from "@/components/ui/kpi-tile";
 import { EmptyState, ErrorState, LoadingRow } from "@/components/ui/states";
 import { useToast } from "@/components/ui/toast";
+import { useConfirm } from "@/components/ui/use-confirm";
+import { SearchSelect } from "@/components/ui/search-select";
+import { SmartCurrencyPicker } from "@/components/smart-currency-picker";
+import { useBaseCurrency } from "@/lib/use-base-currency";
 import { SmartCountryPicker } from "@/components/smart-country-picker";
 import { TimezonePicker } from "@/components/timezone-picker";
 import { RegimePicker } from "@/components/regime-picker";
@@ -62,6 +66,7 @@ import { NewMessageDialog } from "@/features/comms/inbox/composer/new-message";
 import { useCan, useCanOpenRoute, useCanUseModule } from "@/lib/route-access";
 import { WorkingCalendarTab } from "./working-calendar-tab";
 import { EntityPublicStoryTab } from "./entity-public-story-tab";
+import { FilingCalendar } from "./entity-filing-calendar";
 import { useResource, useList, errMsg } from "@/lib/use-resource";
 import { EntityPicker } from "@/components/entity-picker";
 import {
@@ -76,6 +81,21 @@ import { reportActionError } from "@/lib/action-error";
 import { pageShell } from "@/lib/layout";
 import { entityCommon } from "@shared";
 import * as api from "@/lib/masterdata-api";
+import {
+  ADDRESS_TYPE_LABEL,
+  ENTITY_TAB_LABEL,
+  addressTypeLabel,
+  allowedMoves,
+  countryName,
+  frameworkLabel,
+  isFinal,
+  lifecycleLabel,
+  needsReason,
+  regimeLabel,
+  taxKindLabel,
+  TAX_KIND_LABEL,
+  type Lifecycle,
+} from "./entity-labels";
 import {
   EntityKpiDrill,
   RenewalsDrill,
@@ -141,28 +161,12 @@ type Tab = (typeof TABS)[number];
  * Documents, Structure, Letterhead, Renewals.
  */
 /**
- * What each tab is CALLED on screen, as distinct from what it is VALUED at.
- *
- * Chrome is Title Case (CLAUDE.md, sixth frontend rule), but a tab's value is
- * the `?tab=` parameter and a deep-link target: `letterhead-deep-link.test.tsx`
- * links to `?tab=Banking %26 treasury` and must keep working. So the rename
- * happens here, at the point of display, exactly as SHORT_LABEL does it for the
- * phone, and the value is left alone.
- *
- * screen-registry.json already carries these Title Case names in its `title`
- * field. Until this map existed the two disagreed: the registry said
- * "Identity & Registrations" and the strip rendered "Identity & registrations".
+ * What each tab is CALLED on screen, as distinct from what it is VALUED at:
+ * `ENTITY_TAB_LABEL` in ./entity-labels, shared with the letterhead studio.
+ * Chrome is Title Case, but a tab's value is the `?tab=` parameter and a
+ * deep-link target (`letterhead-deep-link.test.tsx` links to
+ * `?tab=Banking %26 treasury`), so the rename happens at the point of display.
  */
-const TAB_LABEL: Partial<Record<Tab, string>> = {
-  "Identity & registrations": "Identity & Registrations",
-  "Tax & jurisdiction": "Tax & Jurisdiction",
-  "People & shareholding": "People & Shareholding",
-  "Contacts & addresses": "Contacts & Addresses",
-  "Banking & treasury": "Banking & Treasury",
-  "Working calendar": "Working Calendar",
-  "Public story": "Public Story",
-};
-
 const SHORT_LABEL: Partial<Record<Tab, string>> = {
   "Identity & registrations": "Identity",
   "Tax & jurisdiction": "Tax",
@@ -188,18 +192,28 @@ const SCAN_TONE: Record<string, Tone> = {
 
 /* ── Small building blocks ─────────────────────────────────────────────────── */
 
-function MiniTable({
+function MiniTable<T>({
   head,
   children,
   empty,
+  items,
+  card,
 }: {
   head: React.ReactNode;
   children: React.ReactNode;
   empty: boolean;
+  /**
+   * The same rows as cards on a phone (audit E-17). Seven columns of a
+   * registration do not fit 390px, and a sideways-scrolling table hides the
+   * Edit and Remove at its far edge, which is where a phone user never looks.
+   * Optional so a table with nothing to act on can stay a table.
+   */
+  items?: readonly T[];
+  card?: (item: T) => React.ReactNode;
 }) {
   if (empty)
     return <div className="px-3 py-6 text-center micro">{tr("Nothing here yet.")}</div>;
-  return (
+  const table = (
     <div className="overflow-x-auto rounded-lg border">
       <table className="w-full text-sm">
         <thead className="bg-muted/50 text-muted-foreground">
@@ -208,6 +222,12 @@ function MiniTable({
         <tbody className="divide-y divide-border">{children}</tbody>
       </table>
     </div>
+  );
+  if (!items || !card) return table;
+  return (
+    <ResponsiveList items={items} renderItem={(item) => card(item)}>
+      {table}
+    </ResponsiveList>
   );
 }
 const Th = ({ children, r }: { children?: React.ReactNode; r?: boolean }) => (
@@ -350,9 +370,27 @@ type FieldSpec = {
     | "multiselect"
     | "file"
     /** Server-searched corporate entity (EntityPicker) — an id, not free text. */
-    | "entity";
+    | "entity"
+    /** ISO currency code, through the Smart Currency Picker (audit E-15). */
+    | "currency"
+    /**
+     * A record in ANOTHER module, searched on the server (audit E-07). These
+     * were `<select>`s over the first 50 rows of `/employees`, `/clients` and
+     * `/suppliers`, fetched whole when the modal opened: the 51st employee
+     * could not be chosen, and a reader without that module saw an empty
+     * select with nothing to say why.
+     */
+    | "search";
   options?: { value: string; label: string }[];
   placeholder?: string;
+  /**
+   * What the field is for, rendered behind an ⓘ beside the label (audit E-16,
+   * guide §3.17). It used to print under every control as a `.micro` line, so
+   * the people modal carried nine paragraphs nobody read twice.
+   */
+  about?: string;
+  /** Printed under a FILE picker only: the formats it takes, which a person
+   *  needs before choosing a file rather than after. */
   hint?: string;
   /** Server-owned values such as system-generated document references. */
   systemGenerated?: boolean;
@@ -369,6 +407,18 @@ type FieldSpec = {
    * unticked "Active" for a record that is created active.
    */
   defaultValue?: unknown;
+  /** For `type: "search"`: where to search and what the result is called. */
+  search?: {
+    path: string;
+    /** The module whose `view` the search route asks for. */
+    module: string;
+    /** That module's name, for the note a reader without it sees. */
+    moduleName: string;
+    idKey: string;
+    labelKey: string;
+    /** The column on the edited row that already carries the linked name. */
+    nameKey: string;
+  };
 };
 
 /**
@@ -410,6 +460,69 @@ function MultiSelect({
   );
 }
 
+/**
+ * A link to a record in another module, searched on the server (audit E-07).
+ *
+ * Offered only to a reader who holds that module: the search route asks for
+ * its `view`, and a picker that answers every keystroke with a refusal is the
+ * empty select this replaced with a worse failure. A reader without it keeps
+ * the current link, read-only, and is told whose grant sets it.
+ */
+function LinkSearchField({
+  spec,
+  label,
+  value,
+  name,
+  onChange,
+}: {
+  spec: NonNullable<FieldSpec["search"]>;
+  label: string;
+  value: string;
+  name: string;
+  onChange: (id: string, name: string) => void;
+}) {
+  const holds = useCanUseModule(spec.module);
+  if (!holds) {
+    return (
+      <Input
+        value={name}
+        readOnly
+        disabled
+        aria-label={label}
+        placeholder={tv("Needs access to {{module}}", { module: spec.moduleName })}
+      />
+    );
+  }
+  return (
+    <div className="flex items-center gap-2">
+      <div className="min-w-0 flex-1">
+        <SearchSelect
+          path={spec.path}
+          label={label}
+          value={name}
+          placeholder={tr("Type to search")}
+          getKey={(r) => String(r[spec.idKey])}
+          getLabel={(r) => String(r[spec.labelKey] ?? "")}
+          onSelect={(r) =>
+            onChange(String(r[spec.idKey]), String(r[spec.labelKey] ?? ""))
+          }
+        />
+      </div>
+      {value ? (
+        <Button
+          type="button"
+          size="sm"
+          variant="ghost"
+          aria-label={tv("Clear {{field}}", { field: label })}
+          onClick={() => onChange("", "")}
+        >
+          {tr("Clear")}
+        </Button>
+      ) : null}
+    </div>
+  );
+}
+
 /** Generic "add / edit a nested item" modal — one implementation for every collection. */
 function ChildModal({
   title,
@@ -425,17 +538,26 @@ function ChildModal({
   fields: FieldSpec[];
   initial?: Record<string, unknown> | null;
   onClose: () => void;
-  onSubmit: (values: Record<string, unknown>) => Promise<void>;
+  /**
+   * Save the values. May resolve to the saved row: the modal then carries on
+   * as an EDIT of that row (audit E-11), so a second Save after a failed upload
+   * updates the document it already created instead of creating another.
+   */
+  onSubmit: (
+    values: Record<string, unknown>,
+    /** The row a create already made, once this dialog has become its edit. */
+    createdRow?: Record<string, unknown>,
+  ) => Promise<void | Record<string, unknown>>;
   uploadProgress?: number | null;
   uploadSuccess?: boolean;
   allowAddAnother?: boolean;
 }) {
-  const [values, setValues] = React.useState<Record<string, unknown>>(() => {
+  const seedFrom = (row: Record<string, unknown> | null | undefined) => {
     const seed: Record<string, unknown> = {};
     for (const f of fields) {
       // Only carry the editable keys across — sending back server-owned fields
       // (verified, created_at, the pk) would be rejected by the write allow-list.
-      if (initial && initial[f.key] !== null && initial[f.key] !== undefined) {
+      if (row && row[f.key] !== null && row[f.key] !== undefined) {
         /*
          * A date control renders ONLY `YYYY-MM-DD`. Seeded with anything else it
          * shows an empty box while this state still holds the original value, so
@@ -445,15 +567,34 @@ function ChildModal({
          * row nobody had touched. Normalising at the seed keeps what the control
          * shows and what Save sends the same thing.
          */
-        seed[f.key] =
-          f.type === "date" ? toDateInput(initial[f.key]) : initial[f.key];
-      } else if (!initial && f.systemGenerated) {
+        seed[f.key] = f.type === "date" ? toDateInput(row[f.key]) : row[f.key];
+      } else if (!row && f.systemGenerated) {
         seed[f.key] = "Assigned on save";
-      } else if (!initial && f.defaultValue !== undefined)
+      } else if (!row && f.defaultValue !== undefined)
         seed[f.key] = f.defaultValue;
     }
     return seed;
+  };
+  const [values, setValues] = React.useState<Record<string, unknown>>(() =>
+    seedFrom(initial),
+  );
+  // The display names of the searched links, kept beside the ids rather than
+  // in `values`, which is what the request body is built from.
+  const [linkNames, setLinkNames] = React.useState<Record<string, string>>(() => {
+    const names: Record<string, string> = {};
+    for (const f of fields)
+      if (f.type === "search" && f.search && initial)
+        names[f.key] = String(initial[f.search.nameKey] ?? "");
+    return names;
   });
+  /*
+   * The row this modal is editing. Starts as `initial` and becomes the created
+   * row after a create that resolved one (audit E-11): from then on the title,
+   * the "Save & Add Another" button and the next Save all treat it as an edit.
+   */
+  const [saved, setSaved] = React.useState<Record<string, unknown> | null>(
+    initial ?? null,
+  );
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const [fileError, setFileError] = React.useState<string | null>(null);
@@ -476,13 +617,15 @@ function ChildModal({
   }
 
   async function save(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
     const submitter = (e.nativeEvent as SubmitEvent)
       .submitter as HTMLButtonElement | null;
-    const keepOpen = allowAddAnother && submitter?.value === "add-another";
+    const keepOpen =
+      allowAddAnother && !saved && submitter?.value === "add-another";
     setBusy(true);
     setError(null);
     try {
-      await onSubmit(values);
+      await onSubmit(values, saved && !initial ? saved : undefined);
       if (keepOpen) {
         const next: Record<string, unknown> = {};
         for (const f of fields) {
@@ -490,12 +633,29 @@ function ChildModal({
           else if (f.defaultValue !== undefined) next[f.key] = f.defaultValue;
         }
         setValues(next);
+        setLinkNames({});
         setFileError(null);
         setError(null);
         return;
       }
       onClose();
     } catch (e) {
+      // The create may have landed before the step that failed (a document's
+      // scan upload): carry on as an edit of what was created.
+      const created =
+        e && typeof e === "object" && "savedRow" in e
+          ? ((e as { savedRow?: Record<string, unknown> }).savedRow ?? null)
+          : null;
+      if (created && !saved) {
+        setSaved(created);
+        setValues((v) => {
+          const next = { ...seedFrom(created) };
+          // Keep the picked file, so pressing Save again retries the upload.
+          for (const f of fields)
+            if (f.type === "file" && v[f.key] instanceof File) next[f.key] = v[f.key];
+          return next;
+        });
+      }
       setError(errMsg(e));
     } finally {
       setBusy(false);
@@ -505,9 +665,16 @@ function ChildModal({
   // Fields keep their declared order; the headings are inserted where a group
   // first appears, so a spec stays a flat list and reads top to bottom.
   const seenGroups = new Set<string>();
+  const shownTitle = saved && !initial ? title.replace(/^Add /, "Edit ") : title;
+  const groupHeading = (h: string | null) =>
+    h ? (
+      <h4 className="mt-1 border-b pb-1 text-sm font-semibold text-foreground sm:col-span-2">
+        {h}
+      </h4>
+    ) : null;
 
   return (
-    <Modal open onClose={onClose} title={title}>
+    <Modal open onClose={onClose} title={shownTitle}>
       <form onSubmit={save}>
         <div className="grid gap-3 sm:grid-cols-2">
           {fields.map((f) => {
@@ -518,18 +685,14 @@ function ChildModal({
               f.type === "textarea" ||
               f.type === "multiselect" ||
               f.type === "file";
-            const cls = `space-y-1 text-sm ${wide ? "sm:col-span-2" : ""} ${f.type === "checkbox" ? "flex items-center gap-2 space-y-0" : ""}`;
+            const span = wide ? "sm:col-span-2" : "";
 
             // File pickers bring their own label and span the width; render one
-            // before the generic <label> branch, like checkbox / multiselect.
+            // before the generic Field branch, like checkbox / multiselect.
             if (f.type === "file") {
               return (
                 <React.Fragment key={f.key}>
-                  {heading && (
-                    <h4 className="mt-1 border-b pb-1 text-sm font-semibold text-foreground sm:col-span-2">
-                      {heading}
-                    </h4>
-                  )}
+                  {groupHeading(heading)}
                   <div className="sm:col-span-2">
                     <FileDrop
                       label={f.label}
@@ -553,154 +716,171 @@ function ChildModal({
 
             /*
              * Checkboxes and multiselects bring their OWN labels, so neither may
-             * sit inside this grid's generic `<label>`.
+             * sit inside a generic `<label>`.
              *
              * `Checkbox` renders a `<label htmlFor>` internally. Nesting that in
              * another label is invalid, and the accessible name computed from the
              * pair is not the field's: `getByRole("checkbox", { name: "Active" })`
-             * could not find the control at all. It went unnoticed because the axe
-             * register never opens a modal and the only checkboxes here used to be
-             * two optional flags. `MultiSelect` is the same fault with a
-             * `<fieldset>`, where the outer label would additionally have toggled
-             * whichever box happened to be first.
+             * could not find the control at all. `MultiSelect` is the same fault
+             * with a `<fieldset>`, where the outer label would additionally have
+             * toggled whichever box happened to be first.
              */
             if (f.type === "checkbox" || f.type === "multiselect") {
               return (
                 <React.Fragment key={f.key}>
-                  {heading && (
-                    <h4 className="mt-1 border-b pb-1 text-sm font-semibold text-foreground sm:col-span-2">
-                      {heading}
-                    </h4>
-                  )}
-                  <div className={cls} data-field={f.key}>
+                  {groupHeading(heading)}
+                  <div
+                    className={`text-sm ${span} ${f.type === "checkbox" ? "flex items-center gap-2" : "space-y-1"}`}
+                    data-field={f.key}
+                  >
                     {f.type === "checkbox" ? (
                       <Checkbox
                         checked={!!values[f.key]}
                         onCheckedChange={(v) => set(f.key, v)}
                         label={f.label}
-                        hint={f.hint}
+                        about={f.about}
                       />
                     ) : (
-                      <>
-                        <MultiSelect
-                          label={f.label}
-                          value={
-                            Array.isArray(values[f.key])
-                              ? (values[f.key] as string[])
-                              : []
-                          }
-                          options={f.options || []}
-                          onChange={(next) => set(f.key, next)}
-                        />
-                        {f.hint && (
-                          <span className="micro text-muted-foreground">
-                            {f.hint}
-                          </span>
-                        )}
-                      </>
+                      /* The ⓘ is a SIBLING of the fieldset: inside the legend
+                         it would join the group's accessible name. */
+                      <div className="flex items-start gap-1.5">
+                        <div className="min-w-0 flex-1">
+                          <MultiSelect
+                            label={f.label}
+                            value={
+                              Array.isArray(values[f.key])
+                                ? (values[f.key] as string[])
+                                : []
+                            }
+                            options={f.options || []}
+                            onChange={(next) => set(f.key, next)}
+                          />
+                        </div>
+                        {f.about ? (
+                          <InfoHint label={tv("About {{section}}", { section: f.label })}>
+                            {f.about}
+                          </InfoHint>
+                        ) : null}
+                      </div>
                     )}
                   </div>
                 </React.Fragment>
               );
             }
 
+            /*
+             * `data-field`: every field in every collection modal is a deep-link
+             * target for free, keyed on the column name the server already uses
+             * (`?edit=addresses&row=…&field=po_box` focuses this input). The
+             * `about` text goes behind the Field's ⓘ, and the Field points the
+             * control at it with `aria-describedby`, so it is hidden from the
+             * screen and not from a screen reader.
+             */
+            const control =
+              f.type === "country" ? (
+                <SmartCountryPicker
+                  value={(values[f.key] as string) || ""}
+                  onChange={(c) => set(f.key, c)}
+                  label={f.label}
+                />
+              ) : f.type === "currency" ? (
+                <SmartCurrencyPicker
+                  value={(values[f.key] as string) || ""}
+                  onChange={(c) => set(f.key, c)}
+                  label={f.label}
+                />
+              ) : f.type === "search" && f.search ? (
+                <LinkSearchField
+                  spec={f.search}
+                  label={f.label}
+                  value={(values[f.key] as string) || ""}
+                  name={linkNames[f.key] ?? ""}
+                  onChange={(id, name) => {
+                    set(f.key, id);
+                    setLinkNames((n) => ({ ...n, [f.key]: name }));
+                  }}
+                />
+              ) : f.type === "entity" ? (
+                /*
+                 * PR-09: the corporate-shareholder link. The picker searches
+                 * server-side, offers only ACTIVE entities for a new link
+                 * (Decision Q6) and shows an existing inactive holder as
+                 * history with a replacement path.
+                 */
+                <EntityPicker
+                  label={f.label}
+                  value={(values[f.key] as string) || null}
+                  onChange={(id) => set(f.key, id ?? "")}
+                />
+              ) : f.type === "timezone" ? (
+                <TimezonePicker
+                  value={(values[f.key] as string) || ""}
+                  onChange={(timezone) => set(f.key, timezone)}
+                  label={f.label}
+                />
+              ) : f.type === "regime" ? (
+                <RegimePicker
+                  value={(values[f.key] as string) || ""}
+                  onChange={(v) => set(f.key, v || "")}
+                  label={f.label}
+                />
+              ) : f.type === "select" ? (
+                <Select
+                  value={(values[f.key] as string) || ""}
+                  onChange={(e) => set(f.key, e.target.value)}
+                >
+                  <option value="">{tr("None")}</option>
+                  {(f.options || []).map((o) => (
+                    <option key={o.value} value={o.value}>
+                      {o.label}
+                    </option>
+                  ))}
+                </Select>
+              ) : f.type === "textarea" ? (
+                <textarea
+                  className="min-h-20 w-full rounded-lg border bg-background px-3 py-2 text-sm"
+                  value={(values[f.key] as string) ?? ""}
+                  placeholder={f.placeholder}
+                  onChange={(e) => set(f.key, e.target.value)}
+                />
+              ) : f.type === "date" ? (
+                <DateField
+                  value={(values[f.key] as string) || ""}
+                  placeholder={f.placeholder}
+                  onChange={(iso) => set(f.key, iso)}
+                />
+              ) : (
+                <Input
+                  type={
+                    f.type === "number"
+                      ? "number"
+                      : f.type === "email"
+                        ? "email"
+                        : "text"
+                  }
+                  value={(values[f.key] as string) ?? ""}
+                  placeholder={f.placeholder}
+                  readOnly={f.systemGenerated}
+                  className={
+                    f.systemGenerated
+                      ? "bg-muted text-muted-foreground"
+                      : undefined
+                  }
+                  onChange={(e) => set(f.key, e.target.value)}
+                />
+              );
+
             return (
               <React.Fragment key={f.key}>
-                {heading && (
-                  <h4 className="mt-1 border-b pb-1 text-sm font-semibold text-foreground sm:col-span-2">
-                    {heading}
-                  </h4>
-                )}
-                {/* `data-field`: every field in every collection modal is a
-                    deep-link target for free, keyed on the column name the
-                    server already uses — `?edit=addresses&row=…&field=po_box`
-                    focuses this input. */}
-                <label className={cls} data-field={f.key}>
-                  <span className="font-medium text-foreground">{f.label}</span>
-                  {f.type === "country" ? (
-                    <SmartCountryPicker
-                      value={(values[f.key] as string) || ""}
-                      onChange={(c) => set(f.key, c)}
-                      label={f.label}
-                    />
-                  ) : f.type === "entity" ? (
-                    /*
-                     * PR-09: the corporate-shareholder link. This used to be a
-                     * `<select>` over the tenant-wide entity list the modal
-                     * fetched on open — capped at 200 by `page()` and filtered
-                     * in the browser, and one full-list request per modal. The
-                     * picker searches server-side, offers only ACTIVE entities
-                     * for a new link (Decision Q6) and shows an existing
-                     * inactive holder as history with a replacement path.
-                     */
-                    <EntityPicker
-                      label={f.label}
-                      value={(values[f.key] as string) || null}
-                      onChange={(id) => set(f.key, id ?? "")}
-                    />
-                  ) : f.type === "timezone" ? (
-                    <TimezonePicker
-                      value={(values[f.key] as string) || ""}
-                      onChange={(timezone) => set(f.key, timezone)}
-                      label={f.label}
-                    />
-                  ) : f.type === "regime" ? (
-                    <RegimePicker
-                      value={(values[f.key] as string) || ""}
-                      onChange={(v) => set(f.key, v || "")}
-                      label={f.label}
-                    />
-                  ) : f.type === "select" ? (
-                    <Select
-                      value={(values[f.key] as string) || ""}
-                      onChange={(e) => set(f.key, e.target.value)}
-                    >
-                      <option value="">{tr("None")}</option>
-                      {(f.options || []).map((o) => (
-                        <option key={o.value} value={o.value}>
-                          {o.label}
-                        </option>
-                      ))}
-                    </Select>
-                  ) : f.type === "textarea" ? (
-                    <textarea
-                      className="min-h-20 w-full rounded-lg border bg-background px-3 py-2 text-sm"
-                      value={(values[f.key] as string) ?? ""}
-                      placeholder={f.placeholder}
-                      onChange={(e) => set(f.key, e.target.value)}
-                    />
-                  ) : f.type === "date" ? (
-                    <DateField
-                      value={(values[f.key] as string) || ""}
-                      placeholder={f.placeholder}
-                      onChange={(iso) => set(f.key, iso)}
-                    />
-                  ) : (
-                    <Input
-                      type={
-                        f.type === "number"
-                          ? "number"
-                          : f.type === "email"
-                            ? "email"
-                            : "text"
-                      }
-                      value={(values[f.key] as string) ?? ""}
-                      placeholder={f.placeholder}
-                      readOnly={f.systemGenerated}
-                      className={
-                        f.systemGenerated
-                          ? "bg-muted text-muted-foreground"
-                          : undefined
-                      }
-                      onChange={(e) => set(f.key, e.target.value)}
-                    />
-                  )}
-                  {f.hint && (
-                    <span className="micro text-muted-foreground">
-                      {f.hint}
-                    </span>
-                  )}
-                </label>
+                {groupHeading(heading)}
+                <Field
+                  label={f.label}
+                  about={f.about}
+                  data-field={f.key}
+                  className={`text-sm ${span}`}
+                >
+                  {control}
+                </Field>
               </React.Fragment>
             );
           })}
@@ -711,7 +891,7 @@ function ChildModal({
           </div>
         )}
         <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
-          {allowAddAnother && (
+          {allowAddAnother && !saved && (
             <Button
               type="submit"
               variant="ghost"
@@ -719,15 +899,15 @@ function ChildModal({
               value="add-another"
               disabled={busy}
             >
-              Save & add another
+              {tr("Save & Add Another")}
             </Button>
           )}
           <div className="ml-auto flex justify-end gap-2">
             <Button type="button" variant="ghost" onClick={onClose}>
-              Cancel
+              {tr("Cancel")}
             </Button>
             <Button type="submit" loading={busy}>
-              Save
+              {tr("Save")}
             </Button>
           </div>
         </div>
@@ -798,25 +978,29 @@ const opts = (xs: readonly string[]) =>
  * rather than the modal pre-fetching the tenant-wide list.
  */
 type Lookups = {
-  employees: { employee_id: string; full_name?: string | null }[];
   users: {
     user_id: string;
     full_name?: string | null;
     email?: string | null;
   }[];
   jurisdictions: api.TaxJurisdiction[];
-  clients: { client_id: string; name: string }[];
-  suppliers: { supplier_id: string; name: string }[];
   establishments: api.EntityEstablishment[];
 };
 
 const EMPTY_LOOKUPS: Lookups = {
-  employees: [],
   users: [],
   jurisdictions: [],
-  clients: [],
-  suppliers: [],
   establishments: [],
+};
+
+/** The employee master, searched on the server (audit E-07). */
+const EMPLOYEE_SEARCH: NonNullable<FieldSpec["search"]> = {
+  path: "/employees",
+  module: "MOD-02",
+  moduleName: "Employees",
+  idKey: "employee_id",
+  labelKey: "full_name",
+  nameKey: "employee_name",
 };
 
 const nameOpts = <T,>(
@@ -834,7 +1018,7 @@ const nameOpts = <T,>(
  * (`withPersonRules`); the grouping is so a person does not have to discover
  * that by being rejected.
  */
-const personFields = (lk: Lookups): FieldSpec[] => [
+const personFields = (): FieldSpec[] => [
   {
     key: "role",
     label: "Role",
@@ -861,14 +1045,14 @@ const personFields = (lk: Lookups): FieldSpec[] => [
     label: "Also Acts As",
     type: "multiselect",
     options: opts(entityCommon.PERSON_ROLES),
-    hint: "One person can hold several roles. Tick the others here. The Role above stays their primary one.",
+    about: "One person can hold several roles. Tick the others here. The Role above stays their primary one.",
   },
   {
     key: "holder_type",
     label: "Holder Type",
     type: "select",
     options: opts(entityCommon.HOLDER_TYPES),
-    hint: "A shareholder can be a company.",
+    about: "A shareholder can be a company.",
   },
   { key: "full_name", label: "Full Name" },
   { key: "title", label: "Title", placeholder: "Directeur Général" },
@@ -879,7 +1063,7 @@ const personFields = (lk: Lookups): FieldSpec[] => [
     key: "date_of_birth",
     label: "Date of Birth",
     type: "date",
-    hint: "Natural persons only.",
+    about: "Natural persons only.",
     group: "Identity (AML/KYC)",
   },
   { key: "nationality", label: "Nationality", type: "country" },
@@ -887,30 +1071,41 @@ const personFields = (lk: Lookups): FieldSpec[] => [
     key: "country_of_residence",
     label: "Country of Residence",
     type: "country",
-    hint: "Drives which sanctions and tax-residency checks apply.",
+    about: "Drives which sanctions and tax-residency checks apply.",
   },
-  { key: "id_type", label: "ID Type", placeholder: "PASSPORT / CNI" },
+  {
+    key: "id_type",
+    label: "ID Type",
+    type: "select",
+    options: [
+      { value: "PASSPORT", label: "Passport" },
+      { value: "CNI", label: "National ID Card (CNI)" },
+      { value: "RESIDENCE_PERMIT", label: "Residence Permit" },
+      { value: "DRIVING_LICENCE", label: "Driving Licence" },
+      { value: "OTHER", label: "Other" },
+    ],
+  },
   { key: "id_number", label: "ID Number" },
   { key: "is_pep", label: "Politically Exposed", type: "checkbox" },
 
   {
     key: "company_registration_number",
     label: "Company Reg. Number",
-    hint: "Corporate holders only.",
-    group: "Corporate holder",
+    about: "Corporate holders only.",
+    group: "Corporate Holder",
   },
   { key: "company_country", label: "Company Country", type: "country" },
   {
     key: "holder_entity_id",
     label: "Held by One of Our Entities",
     type: "entity",
-    hint: "For an intra-group holding. The cap table shows this as a code beside the holder. Only active entities are offered for a new holding.",
+    about: "For an intra-group holding. The cap table shows this as a code beside the holder. Only active entities are offered for a new holding.",
   },
 
   {
     key: "share_class",
     label: "Share Class",
-    placeholder: "ORDINARY",
+    placeholder: "Ordinary",
     group: "Shareholding",
   },
   { key: "share_count", label: "Number of Shares", type: "number" },
@@ -924,60 +1119,62 @@ const personFields = (lk: Lookups): FieldSpec[] => [
     key: "voting_percent",
     label: "Voting %",
     type: "number",
-    hint: "Differs from ownership where a class carries extra votes.",
+    about: "Differs from ownership where a class carries extra votes.",
   },
 
   {
     key: "signature_limit_amount",
     label: "Signature Limit",
     type: "number",
-    hint: "The most this person may commit alone.",
-    group: "Authority and term",
+    about: "The most this person may commit alone.",
+    group: "Authority and Term",
   },
   {
     key: "signature_limit_currency",
     label: "Limit Currency",
-    placeholder: "XAF",
+    type: "currency",
   },
   { key: "effective_from", label: "Held / Appointed From", type: "date" },
   {
     key: "effective_to",
     label: "Until",
     type: "date",
-    hint: "Leave blank for a current holding or mandate.",
+    about: "Leave blank for a current holding or mandate.",
   },
 
   {
     key: "employee_id",
     label: "Is Also an Employee",
-    type: "select",
-    options: nameOpts(
-      lk.employees,
-      (e) => e.employee_id,
-      (e) => e.full_name || e.employee_id,
-    ),
-    group: "Also on file as",
+    type: "search",
+    search: EMPLOYEE_SEARCH,
+    group: "Also on File As",
   },
   {
     key: "client_id",
     label: "Is Also a Client",
-    type: "select",
-    options: nameOpts(
-      lk.clients,
-      (c) => c.client_id,
-      (c) => c.name,
-    ),
-    hint: "A director who is also a counterparty: a related-party disclosure.",
+    type: "search",
+    search: {
+      path: "/clients",
+      module: "MOD-03",
+      moduleName: "Clients",
+      idKey: "client_id",
+      labelKey: "name",
+      nameKey: "client_name",
+    },
+    about: "A director who is also a counterparty: a related-party disclosure.",
   },
   {
     key: "supplier_id",
     label: "Is Also a Supplier",
-    type: "select",
-    options: nameOpts(
-      lk.suppliers,
-      (s) => s.supplier_id,
-      (s) => s.name,
-    ),
+    type: "search",
+    search: {
+      path: "/suppliers",
+      module: "MOD-04",
+      moduleName: "Suppliers",
+      idKey: "supplier_id",
+      labelKey: "name",
+      nameKey: "supplier_name",
+    },
   },
   {
     key: "is_primary_contact",
@@ -989,7 +1186,7 @@ const personFields = (lk: Lookups): FieldSpec[] => [
     label: "Active",
     type: "checkbox",
     defaultValue: true,
-    hint: "Clear this to retire a mandate without deleting its history.",
+    about: "Clear this to retire a mandate without deleting its history.",
   },
   { key: "notes", label: "Notes", type: "textarea" },
 ];
@@ -1004,19 +1201,19 @@ const contactFields = (): FieldSpec[] => [
     label: "Departments",
     type: "multiselect",
     options: opts(entityCommon.CONTACT_ROLE_TAGS),
-    hint: 'What this contact is for. Nothing else made this section\'s "departmental contact points" real.',
+    about: 'What this contact is for. Nothing else made this section\'s "departmental contact points" real.',
   },
   {
     key: "language",
     label: "Language",
     placeholder: "fr",
-    hint: "Two-letter code: what to write to them in.",
+    about: "Two-letter code: what to write to them in.",
   },
   {
     key: "timezone",
     label: "Timezone",
     type: "timezone",
-    hint: "So a call is not scheduled at 3 a.m. their time.",
+    about: "So a call is not scheduled at 3 a.m. their time.",
   },
   { key: "is_primary", label: "Primary Contact", type: "checkbox" },
   { key: "is_active", label: "Active", type: "checkbox", defaultValue: true },
@@ -1027,8 +1224,11 @@ const addressFields = (): FieldSpec[] => [
     key: "type",
     label: "Type",
     type: "select",
-    options: opts(entityCommon.ADDRESS_TYPES),
-    hint: "REGISTERED is what the letterhead prints.",
+    options: entityCommon.ADDRESS_TYPES.map((t) => ({
+      value: t,
+      label: ADDRESS_TYPE_LABEL[t] ?? enumLabel(t),
+    })),
+    about: "The Registered Office is the address the letterhead prints.",
   },
   { key: "line1", label: "Address Line 1" },
   { key: "line2", label: "Address Line 2" },
@@ -1042,7 +1242,7 @@ const addressFields = (): FieldSpec[] => [
     key: "is_public",
     label: "Public on the Website",
     type: "checkbox",
-    hint: "Publishes this address on the public entity card beside the registered one: only with a public label.",
+    about: "Publishes this address on the public entity card beside the registered one: only with a public label.",
   },
   { key: "public_label_fr", label: "Public Label (FR)", placeholder: "Bureau opérationnel de Douala" },
   { key: "public_label_en", label: "Public Label (EN)", placeholder: "Douala operations desk" },
@@ -1051,7 +1251,7 @@ const addressFields = (): FieldSpec[] => [
     label: "Active",
     type: "checkbox",
     defaultValue: true,
-    hint: "An old office stays on file rather than being deleted.",
+    about: "An old office stays on file rather than being deleted.",
   },
 ];
 
@@ -1060,8 +1260,8 @@ const registrationFields = (): FieldSpec[] => [
   {
     key: "kind",
     label: "Type",
-    placeholder: "NIU / RCCM / VAT / EORI",
-    hint: "Whatever the jurisdiction issues.",
+    placeholder: "NIU, RCCM, VAT, EORI",
+    about: "The identifier's short name as the jurisdiction issues it, for example NIU or RCCM.",
   },
   { key: "number", label: "Number" },
   { key: "issuing_authority", label: "Issuing Authority" },
@@ -1072,7 +1272,7 @@ const registrationFields = (): FieldSpec[] => [
     key: "notes",
     label: "Notes",
     type: "textarea",
-    hint: "Where the original is filed, what the renewal needs.",
+    about: "Where the original is filed, what the renewal needs.",
   },
 ];
 
@@ -1081,7 +1281,7 @@ const taxRegistrationFields = (lk: Lookups): FieldSpec[] => [
     key: "country_code",
     label: "Country",
     type: "country",
-    hint: "Where this registration was issued.",
+    about: "Where this registration was issued.",
   },
   {
     key: "jurisdiction_id",
@@ -1092,24 +1292,19 @@ const taxRegistrationFields = (lk: Lookups): FieldSpec[] => [
       (j) => j.jurisdiction_id,
       (j) => `${j.name}${j.country_code ? ` (${j.country_code})` : ""}`,
     ),
-    hint: "Links this registration to its rate card. The table's jurisdiction column reads from it.",
+    about: "Links this registration to its rate card. The table's jurisdiction column reads from it.",
   },
   {
     key: "tax_kind",
     label: "Tax",
     type: "select",
-    options: opts([
-      "VAT",
-      "INCOME",
-      "WHT",
-      "PAYROLL",
-      "CUSTOMS",
-      "LOCAL",
-      "OTHER",
-    ]),
+    options: Object.entries(TAX_KIND_LABEL).map(([value, label]) => ({
+      value,
+      label,
+    })),
   },
   { key: "tax_number", label: "Tax Number", placeholder: "FR12345678901" },
-  { key: "regime", label: "Regime", type: "regime", hint: "Cameroon: REEL, SIMPLIFIE, LIBERATOIRE, FRANCHISE. Type to add custom." },
+  { key: "regime", label: "Regime", type: "regime", about: "Search by name or code. Type a new code to add a regime of your own." },
   {
     key: "filing_frequency",
     label: "Filing Frequency",
@@ -1120,15 +1315,15 @@ const taxRegistrationFields = (lk: Lookups): FieldSpec[] => [
     key: "filing_due_day",
     label: "Filing Due Day",
     type: "number",
-    hint: "Day of the month, 1 to 31. Needs a frequency to attach to.",
+    about: "Day of the month, 1 to 31. Needs a frequency to attach to.",
   },
-  { key: "currency", label: "Filing Currency", placeholder: "XAF" },
+  { key: "currency", label: "Filing Currency", type: "currency" },
   { key: "registered_on", label: "Registered On", type: "date" },
   {
     key: "deregistered_on",
     label: "Deregistered On",
     type: "date",
-    hint: "Leave blank while it is live.",
+    about: "Leave blank while it is live.",
   },
   {
     key: "filing_portal_url",
@@ -1144,7 +1339,7 @@ const taxRegistrationFields = (lk: Lookups): FieldSpec[] => [
       (u) => u.user_id,
       (u) => u.full_name || u.email || u.user_id,
     ),
-    hint: "Who chases this filing. Without a name, a missed deadline belongs to nobody.",
+    about: "Who chases this filing. Without a name, a missed deadline belongs to nobody.",
   },
   {
     key: "is_withholding_agent",
@@ -1161,7 +1356,7 @@ const taxRegistrationFields = (lk: Lookups): FieldSpec[] => [
   { key: "notes", label: "Notes", type: "textarea" },
 ];
 
-const establishmentFields = (lk: Lookups): FieldSpec[] => [
+const establishmentFields = (): FieldSpec[] => [
   { key: "name", label: "Name" },
   { key: "code", label: "Code" },
   {
@@ -1176,20 +1371,16 @@ const establishmentFields = (lk: Lookups): FieldSpec[] => [
   {
     key: "tax_office_ref",
     label: "Tax Office Reference",
-    hint: "SIRET, centre des impôts…",
+    about: "SIRET, centre des impôts…",
   },
   { key: "registration_ref", label: "Registration Reference" },
   { key: "customs_office", label: "Customs Office" },
   {
     key: "manager_employee_id",
     label: "Site Manager",
-    type: "select",
-    options: nameOpts(
-      lk.employees,
-      (e) => e.employee_id,
-      (e) => e.full_name || e.employee_id,
-    ),
-    hint: "Who runs it. A site with no named manager is a site nobody is answerable for.",
+    type: "search",
+    search: { ...EMPLOYEE_SEARCH, nameKey: "manager_name" },
+    about: "Who runs it. A site with no named manager is a site nobody is answerable for.",
   },
   { key: "opened_on", label: "Opened On", type: "date" },
   { key: "closed_on", label: "Closed On", type: "date" },
@@ -1198,7 +1389,7 @@ const establishmentFields = (lk: Lookups): FieldSpec[] => [
     label: "Active",
     type: "checkbox",
     defaultValue: true,
-    hint: "A closed site stays on file: old documents still reference it.",
+    about: "A closed site stays on file: old documents still reference it.",
   },
 ];
 
@@ -1220,35 +1411,23 @@ function useChildFields(
   establishments: api.EntityEstablishment[],
 ) {
   const needs = (...segs: api.EntityCollection[]) => segs.includes(seg);
-  const employees = useList<Lookups["employees"][number]>(
-    needs("people", "establishments") ? "/employees" : null,
-  );
   const users = useList<Lookups["users"][number]>(
     needs("tax-registrations") ? "/users" : null,
   );
   const jurisdictions = useList<api.TaxJurisdiction>(
     needs("tax-registrations") ? "/tax-jurisdictions" : null,
   );
-  const clients = useList<Lookups["clients"][number]>(
-    needs("people") ? "/clients" : null,
-  );
-  const suppliers = useList<Lookups["suppliers"][number]>(
-    needs("people") ? "/suppliers" : null,
-  );
 
   return React.useMemo(() => {
     const lk: Lookups = {
       ...EMPTY_LOOKUPS,
-      employees: employees.rows || [],
       users: users.rows || [],
       jurisdictions: jurisdictions.rows || [],
-      clients: clients.rows || [],
-      suppliers: suppliers.rows || [],
       establishments,
     };
     switch (seg) {
       case "people":
-        return personFields(lk);
+        return personFields();
       case "contacts":
         return contactFields();
       case "addresses":
@@ -1258,7 +1437,7 @@ function useChildFields(
       case "tax-registrations":
         return taxRegistrationFields(lk);
       case "establishments":
-        return establishmentFields(lk);
+        return establishmentFields();
       // Documents build their own list: it depends on the chosen document TYPE,
       // which has to be loaded before the modal can be assembled. See DocumentsTab.
       default:
@@ -1267,11 +1446,8 @@ function useChildFields(
   }, [
     seg,
     establishments,
-    employees.rows,
     users.rows,
     jurisdictions.rows,
-    clients.rows,
-    suppliers.rows,
   ]);
 }
 
@@ -1343,11 +1519,87 @@ const capabilitiesOf = (caps: api.EntityCapabilities | null | undefined): Dossie
   };
 };
 
+/**
+ * One thing a row offers. The table draws each as a ghost button; the phone
+ * card draws the first as a button and the rest behind a ⋮, with the
+ * destructive ones last and set apart, so a thumb aiming at Edit does not land
+ * on Remove.
+ */
+type RowAction = {
+  key: string;
+  label: string;
+  onSelect: () => void;
+  destructive?: boolean;
+  loading?: boolean;
+};
+type MaybeAction = RowAction | false | null | undefined;
+const presentActions = (a: MaybeAction[]) => a.filter(Boolean) as RowAction[];
+
+function RowActionButtons({ actions }: { actions: MaybeAction[] }) {
+  const list = presentActions(actions);
+  if (list.length === 0) return null;
+  return (
+    <div className="flex flex-wrap justify-end gap-2">
+      {list.map((a) => (
+        <Button
+          key={a.key}
+          size="sm"
+          variant="ghost"
+          loading={a.loading}
+          onClick={a.onSelect}
+        >
+          {a.label}
+        </Button>
+      ))}
+    </div>
+  );
+}
+
+function CardActions({ actions, label }: { actions: MaybeAction[]; label: string }) {
+  const list = presentActions(actions);
+  if (list.length === 0) return null;
+  const safe = list.filter((a) => !a.destructive);
+  const risky = list.filter((a) => a.destructive);
+  return (
+    <MoreMenu label={label}>
+      {safe.map((a) => (
+        <DropdownItem key={a.key} onSelect={a.onSelect}>
+          {a.label}
+        </DropdownItem>
+      ))}
+      {safe.length > 0 && risky.length > 0 ? <DropdownSeparator /> : null}
+      {risky.map((a) => (
+        <DropdownItem key={a.key} destructive onSelect={a.onSelect}>
+          {a.label}
+        </DropdownItem>
+      ))}
+    </MoreMenu>
+  );
+}
+
+/**
+ * What a Remove takes away, said at the point of commit (audit E-01). The
+ * dossier's Removes used to fire on the first click, and the one that mattered
+ * most, a document with its scan, took the file with it.
+ */
+const REMOVE_CONSEQUENCE: Record<api.EntityCollection, string> = {
+  registrations: "The number stops printing on this entity's documents.",
+  "tax-registrations":
+    "The number stops printing on its invoices, and no new filings are generated for it.",
+  people:
+    "Every role they hold on this entity goes with them, and the cap table is reconciled without their holding.",
+  addresses: "It stops being offered on this entity's documents.",
+  contacts: "They stop being offered as a contact point for this entity.",
+  establishments: "It stops being offered as one of this entity's sites.",
+  documents: "The record and its details are deleted.",
+};
+
 export function EntityDossier({
   entityId,
   onEdit,
   onChanged,
   titleAs: Title = "h2",
+  version = 0,
 }: {
   entityId: string;
   /** Opens the entity's edit form — owned by the host screen (the master–detail
@@ -1369,31 +1621,37 @@ export function EntityDossier({
    * with no h1 at all.
    */
   titleAs?: "h1" | "h2";
+  /**
+   * Bumped by the host after it saves the entity's own form, so the dossier
+   * beside it re-reads (audit E-02). The edit form is the HOST's, so without
+   * this the header kept the old name until the row was clicked again.
+   */
+  version?: number;
 }) {
   const navigate = useNavigate();
   const toast = useToast();
+  const [confirm, confirmDialog] = useConfirm();
+  const baseCurrency = useBaseCurrency();
   const d = useResource<api.Entity360>(
     () => api.entityDossier(entityId),
-    [entityId],
+    [entityId, version],
   );
   // `?tab=` / `?field=`. The route was always deep-linkable (see the comment on
   // it in app.tsx); the TAB was not, so a link that meant "the P.O. Box is
   // missing" landed on Overview with eleven tabs to guess from.
-  // Two tabs belong to other modules: Banking & treasury is Treasury's rows
-  // (MOD-09) and Public story the website's (MOD-29). A reader without the
-  // module does not get the tab; a link to it lands on Overview.
+  // Every tab is MOD-01's to read (audit E-04, E-18). Banking & treasury is
+  // Treasury's rows, but the /360 bundle carries them under MOD-01 view so the
+  // reader can see which account the payment block prints; only the way INTO
+  // Treasury asks for Treasury. The Public story is read and written under
+  // MOD-01 OR MOD-29 (decision Q10, site_settings.routes.js), so hiding the
+  // tab from a MOD-01 administrator hid something the server lets them edit.
   const canOpen = useCanOpenRoute();
   // Corporate Entities is MOD-01. The dossier's own `capabilities` answer view,
   // edit and approve; create and delete are asked here, because the nested
   // collections post (create) and delete (delete) under their own grants.
   const can = useCan("MOD-01");
   const canTreasury = canOpen("/master/treasury-accounts");
-  const canWebsite = useCanUseModule("MOD-29");
-  const tabs = TABS.filter(
-    (t) =>
-      (t !== "Banking & treasury" || canTreasury) &&
-      (t !== "Public story" || canWebsite),
-  );
+  const tabs: Tab[] = [...TABS];
   const [tab, setTab] = useUrlTab<Tab>(tabs, "Overview");
   // Which renewal tile's items are open, if any (RenewalsDrill).
   const [renewalDrill, setRenewalDrill] = React.useState<
@@ -1457,15 +1715,62 @@ export function EntityDossier({
     reload();
   }
 
-  async function removeChild(seg: api.EntityCollection, childId: string) {
+  /**
+   * Every Remove on the dossier comes through here, and asks first (E-01).
+   * `what` names the row in the question ("Remove RCCM RC/DLA/2019/B/1234?"),
+   * because "Remove this item?" on a table of six registrations is a question
+   * nobody can answer from the dialog alone. A document with a file goes to
+   * the Library Trash on the server, so it says so and can be restored.
+   */
+  async function removeChild(
+    seg: api.EntityCollection,
+    childId: string,
+    what: string,
+    opts: { trashed?: boolean } = {},
+  ) {
+    const ok = await confirm({
+      title: tv("Remove {{what}}?", { what }),
+      body: opts.trashed
+        ? tr("It goes to the Library Trash with its file, where it can be restored.")
+        : REMOVE_CONSEQUENCE[seg],
+      confirmLabel: opts.trashed ? tr("Move to Trash") : tr("Remove"),
+      cancelLabel: tr("Keep It"),
+      destructive: true,
+    });
+    if (!ok) return;
     try {
-      await api.deleteEntityChild(entityId, seg, childId);
-      toast.success("Removed.");
+      const res = (await api.deleteEntityChild(entityId, seg, childId)) as {
+        trashed?: boolean;
+      } | null;
+      toast.success(res?.trashed ? tr("Moved to the Trash.") : tr("Removed."));
       reload();
     } catch (e) {
       reportActionError(e);
     }
   }
+
+  const editAction = (
+    seg: api.EntityCollection,
+    title: string,
+    row: unknown,
+  ): MaybeAction =>
+    caps.edit && {
+      key: "edit",
+      label: tr("Edit"),
+      onSelect: () =>
+        setEditing({ seg, title, row: row as Record<string, unknown> }),
+    };
+  const removeAction = (
+    seg: api.EntityCollection,
+    id: string,
+    what: string,
+  ): MaybeAction =>
+    mayRemove && {
+      key: "remove",
+      label: tr("Remove"),
+      destructive: true,
+      onSelect: () => void removeChild(seg, id, what),
+    };
 
   async function setRegistrationVerified(
     registration: api.EntityRegistration,
@@ -1529,7 +1834,7 @@ export function EntityDossier({
       : null;
     setEditing({
       seg: "addresses",
-      title: found ? "Edit address" : "Add address",
+      title: found ? "Edit Address" : "Add Address",
       row: found
         ? (found as unknown as Record<string, unknown>)
         : { type: "REGISTERED" },
@@ -1574,7 +1879,9 @@ export function EntityDossier({
 
   const status =
     e.registration_status || (e.is_active ? "ACTIVE" : "DEACTIVATED");
-  const currency = e.default_currency || "XAF";
+  // The tenant's own currency, never a hard-coded XAF (E-15): a France
+  // subsidiary with no default set printed its share capital in francs CFA.
+  const currency = e.default_currency || baseCurrency;
   /*
    * The two tables are filtered on the person's WHOLE role set (13850), not on
    * the single `role` column: an owner who also runs the company belongs in the
@@ -1610,36 +1917,41 @@ export function EntityDossier({
                 {e.legal_name}
               </Title>
               <Pill tone={LIFECYCLE_TONE[status] || "mute"}>
-                {enumLabel(status)}
+                {lifecycleLabel(status)}
               </Pill>
               {e.legal_form && <Pill tone="mute">{e.legal_form}</Pill>}
-              {e.country_code && <Pill tone="mute">{e.country_code}</Pill>}
+              {e.country_code && <Pill tone="mute">{countryName(e.country_code)}</Pill>}
               {e.accounting_framework && (
-                <Pill tone="blue">{enumLabel(e.accounting_framework)}</Pill>
+                <Pill tone="blue">{frameworkLabel(e.accounting_framework)}</Pill>
               )}
-              {structure.is_group_parent && <Pill tone="ok">Group parent</Pill>}
+              {structure.is_group_parent && <Pill tone="ok">{tr("Group Parent")}</Pill>}
             </div>
             <p className="mt-1 micro">
               <span className="num font-medium text-foreground">{e.code}</span>
               {e.trading_name ? ` · ${e.trading_name}` : ""}
             </p>
           </div>
-          <div className="flex flex-wrap gap-2">
-            {caps.edit && (
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={() => setStatusOpen(true)}
-              >
-                Change status
-              </Button>
-            )}
-            {caps.edit && (
+          {/* D3: one visible action. Status, structure and the prefix are
+              occasional and two of them have consequences, so they wait behind
+              the ⋮ rather than competing with the edit everybody came for. */}
+          {caps.edit && (
+            <div className="flex flex-wrap items-center gap-2">
               <Button size="sm" onClick={onEdit}>
-                Edit details
+                {tr("Edit Details")}
               </Button>
-            )}
-          </div>
+              <MoreMenu label={tr("Entity actions")}>
+                <DropdownItem onSelect={() => setStatusOpen(true)}>
+                  {tr("Change Status")}
+                </DropdownItem>
+                <DropdownItem onSelect={() => setStructureOpen(true)}>
+                  {tr("Edit Group Structure")}
+                </DropdownItem>
+                <DropdownItem onSelect={() => setOpsPrefixOpen(true)}>
+                  {tr("Change Operation Reference Prefix")}
+                </DropdownItem>
+              </MoreMenu>
+            </div>
+          )}
         </div>
       </div>
 
@@ -1649,7 +1961,7 @@ export function EntityDossier({
         <Callout tone="warn" title="Not yet complete for statutory documents">
           <p className="text-muted-foreground">
             These are missing before this entity can print a compliant
-            letterhead. Nothing is blocked — you can trade and invoice
+            letterhead. Nothing is blocked: you can trade and invoice
             meanwhile.
           </p>
           <ul className="mt-2 flex flex-wrap gap-1.5">
@@ -1681,32 +1993,36 @@ export function EntityDossier({
 
       {/* Four of the five tiles open the records behind the number, the way the
           client and supplier 360s already work. "Ownership recorded" is a
-          figure, not a list, so it keeps its hint and stays inert. */}
+          figure, not a list, so it keeps its hint and stays inert.
+          E-08: Employees and Journal Entries are other modules' rows, so the
+          tile opens them only for a reader who may open that module; for
+          anyone else the number is still shown, as a number. Shareholders
+          needs the governance view the server redacts without. */}
       <KpiRow stack>
         <KpiTile
           label={tr("Shareholders")}
           value={num(gov ? shareholders.length : cap.holder_count)}
-          onClick={() => setDrill("shareholders")}
+          onClick={gov ? () => setDrill("shareholders") : undefined}
         />
         <KpiTile
-          label="Ownership recorded"
+          label={tr("Ownership Recorded")}
           value={`${num(cap.total_percent)}%`}
-          hint={cap.balanced ? "Balanced" : "Check the cap table"}
+          hint={cap.balanced ? tr("Balanced") : tr("Check the cap table")}
         />
         <KpiTile
           label={tr("Employees")}
           value={num(usage.employees)}
-          onClick={() => setDrill("employees")}
+          onClick={canOpen("/hr/employees") ? () => setDrill("employees") : undefined}
         />
         <KpiTile
-          label="Subsidiaries"
+          label={tr("Subsidiaries")}
           value={num(usage.subsidiaries)}
           onClick={() => setDrill("subsidiaries")}
         />
         <KpiTile
-          label="Journal entries"
+          label={tr("Journal Entries")}
           value={num(usage.journal_entries)}
-          onClick={() => setDrill("journal")}
+          onClick={canOpen("/finance/journals") ? () => setDrill("journal") : undefined}
         />
       </KpiRow>
 
@@ -1725,13 +2041,13 @@ export function EntityDossier({
         onChange={setTab}
         sticky
         className="mb-4"
-        tabs={tabs.map((t) => ({ value: t, label: TAB_LABEL[t] ?? t, shortLabel: SHORT_LABEL[t] }))}
+        tabs={tabs.map((t) => ({ value: t, label: ENTITY_TAB_LABEL[t] ?? t, shortLabel: SHORT_LABEL[t] }))}
       />
 
       {tab === "Overview" && (
         <div className="grid gap-4 lg:grid-cols-2">
           <Section
-            title="About"
+            title="Profile"
             field="contact"
             description="Shown on the entity picker and internal directories."
           >
@@ -1761,7 +2077,9 @@ export function EntityDossier({
                 {e.incorporation_date ? dateDmy(e.incorporation_date) : null}
               </Detail>
               <Detail label="Place">{e.incorporation_place}</Detail>
-              <Detail label={tr("Country")}>{e.incorporation_country}</Detail>
+              <Detail label={tr("Country")}>
+                {e.incorporation_country ? countryName(e.incorporation_country) : null}
+              </Detail>
               <Detail label="Share Capital">
                 {e.share_capital != null
                   ? money(e.share_capital, e.share_capital_currency || currency)
@@ -1788,11 +2106,13 @@ export function EntityDossier({
             <dl className="grid gap-3 sm:grid-cols-2 2xl:grid-cols-3">
               <Detail label="Accounting Framework">
                 {e.accounting_framework
-                  ? enumLabel(e.accounting_framework)
+                  ? frameworkLabel(e.accounting_framework)
                   : null}
               </Detail>
               <Detail label={tr("Default Currency")}>{e.default_currency}</Detail>
-              <Detail label={tr("Payroll Country")}>{e.payroll_country}</Detail>
+              <Detail label={tr("Payroll Country")}>
+                {e.payroll_country ? countryName(e.payroll_country) : null}
+              </Detail>
               <Detail label="Default Language">
                 {e.default_language === "fr"
                   ? "Français"
@@ -1806,7 +2126,7 @@ export function EntityDossier({
                       2000,
                       e.fiscal_year_start_month - 1,
                       1,
-                    ).toLocaleString("en", { month: "long" })
+                    ).toLocaleString("en-GB", { month: "long" })
                   : null}
               </Detail>
               <Detail label={tr("Document Prefix")}>{e.doc_prefix}</Detail>
@@ -1848,56 +2168,57 @@ export function EntityDossier({
 
           <Section
             title="Letterhead"
-            description="What a document header would print today."
+            description="What a document header prints today: the same lines the invoice renderer composes, so this summary cannot disagree with the paper."
           >
-            <div className="flex items-start gap-3">
-              {e.logo_light_ref ? (
-                <img
-                  src={e.logo_light_ref}
-                  alt=""
-                  className="h-12 w-auto rounded border bg-background object-contain p-1"
-                />
-              ) : (
-                <div className="flex h-12 w-24 items-center justify-center rounded border border-dashed micro text-muted-foreground">
-                  No logo
-                </div>
-              )}
-              <div className="min-w-0 text-sm">
-                <p className="font-medium text-foreground">
-                  {e.legal_name}
-                  {e.legal_form ? `, ${e.legal_form}` : ""}
-                </p>
-                {e.share_capital != null && (
-                  <p className="text-muted-foreground">
-                    Capital{" "}
-                    {money(
-                      e.share_capital,
-                      e.share_capital_currency || currency,
+            {/* E-18: this summary used to assemble its own header from the
+                entity row (the first address, the first four registrations),
+                which is not what the renderer prints once the Letterhead tab
+                has chosen blocks, a language or a registered office. It reads
+                the renderer's own preview now. */}
+            {(() => {
+              const lp = d.data.letterhead_preview;
+              const logo = lp?.header?.logo || e.logo_light_ref;
+              const lines = [
+                lp?.header?.company_line,
+                lp?.header?.address_line,
+                lp?.footer?.identifier_line,
+              ].filter(Boolean) as string[];
+              return (
+                <div className="flex items-start gap-3">
+                  {logo ? (
+                    <img
+                      src={logo}
+                      alt=""
+                      className="h-12 w-auto rounded border bg-background object-contain p-1"
+                    />
+                  ) : (
+                    <div className="flex h-12 w-24 items-center justify-center rounded border border-dashed micro text-muted-foreground">
+                      {tr("No logo")}
+                    </div>
+                  )}
+                  <div className="min-w-0 space-y-0.5 text-sm">
+                    {lines.length ? (
+                      lines.map((l, i) => (
+                        <p
+                          key={i}
+                          className={
+                            i === 0
+                              ? "font-medium text-foreground"
+                              : "text-muted-foreground"
+                          }
+                        >
+                          {l}
+                        </p>
+                      ))
+                    ) : (
+                      <p className="text-muted-foreground">
+                        {tr("Nothing prints yet.")}
+                      </p>
                     )}
-                  </p>
-                )}
-                <p className="text-muted-foreground">
-                  {(() => {
-                    const reg = addresses.find((a) => a.type === "REGISTERED") || addresses.find((a) => a.is_primary) || null;
-                    if (reg) {
-                      const parts = [reg.line1, reg.line2, reg.po_box ? `PO Box ${reg.po_box}` : null, [reg.postal_code, reg.city].filter(Boolean).join(" "), reg.region, reg.country_code].filter(Boolean);
-                      return parts.join(", ") || "No registered address";
-                    }
-                    return e.address || "No registered address";
-                  })()}
-                </p>
-                <p className="num text-muted-foreground">
-                  {registrations
-                    .filter((r) => r.number)
-                    .slice(0, 4)
-                    .map((r) => `${r.kind} ${r.number}`)
-                    .join(" · ") || "No registrations"}
-                </p>
-              </div>
-            </div>
-            <p className="micro text-muted-foreground">
-              The full designer arrives with the documents work.
-            </p>
+                  </div>
+                </div>
+              );
+            })()}
           </Section>
         </div>
       )}
@@ -1912,10 +2233,10 @@ export function EntityDossier({
               <Button
                 size="sm"
                 onClick={() =>
-                  setEditing({ seg: "registrations", title: "Add registration" })
+                  setEditing({ seg: "registrations", title: "Add Registration" })
                 }
               >
-                Add registration
+                {tr("Add Registration")}
               </Button>
             ) : undefined
           }
@@ -1923,96 +2244,105 @@ export function EntityDossier({
           {registrationVerifyError && (
             <ErrorState message={registrationVerifyError} />
           )}
-          <MiniTable
-            empty={registrations.length === 0}
-            head={
-              <>
-                <Th>{tr("Country")}</Th>
-                <Th>{tr("Type")}</Th>
-                <Th>{tr("Number")}</Th>
-                <Th>Authority</Th>
-                <Th>{tr("Issued")}</Th>
-                <Th>{tr("Expires")}</Th>
-                <Th>{tr("Verification")}</Th>
-                <Th><span className="sr-only">{tr("Actions")}</span></Th>
-              </>
-            }
-          >
-            {registrations.map((r) => (
-              <tr key={r.registration_id}>
-                <Td>{r.country_code || "—"}</Td>
-                <Td>
-                  <span className="font-medium text-foreground">{r.kind}</span>
-                  {r.is_primary ? (
-                    <>
-                      {" "}
-                      <Pill tone="ok">{tr("Primary")}</Pill>
-                    </>
-                  ) : null}
-                </Td>
-                <Td>
-                  <span className="num">{r.number || "—"}</span>
-                </Td>
-                <Td>{r.issuing_authority || "—"}</Td>
-                <Td>{r.issued_on ? dateDmy(r.issued_on) : "—"}</Td>
-                <Td>{r.expires_on ? dateDmy(r.expires_on) : "—"}</Td>
-                <Td>
-                  <Pill tone={r.verified ? "ok" : "warn"}>
-                    {r.verified ? tr("Verified") : tr("Not verified")}
-                  </Pill>
-                  {r.verified && r.verified_at ? (
-                    <div className="micro text-muted-foreground">
-                      {dateTimeFmt(r.verified_at)}
-                    </div>
-                  ) : null}
-                </Td>
-                <Td r>
-                  {(caps.approve || caps.edit) && (
-                  <div className="flex flex-wrap justify-end gap-2">
-                    {caps.approve && (
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        loading={registrationVerifyBusy === r.registration_id}
-                        onClick={() => void setRegistrationVerified(r, !r.verified)}
-                      >
-                        {r.verified ? "Unverify" : "Verify"}
-                      </Button>
-                    )}
-                    {caps.edit && (
+          {(() => {
+            const actionsFor = (r: api.EntityRegistration): MaybeAction[] => [
+              caps.approve && {
+                key: "verify",
+                label: r.verified ? tr("Unverify") : tr("Verify"),
+                loading: registrationVerifyBusy === r.registration_id,
+                onSelect: () => void setRegistrationVerified(r, !r.verified),
+              },
+              editAction("registrations", "Edit Registration", r),
+              caps.edit &&
+                removeAction(
+                  "registrations",
+                  r.registration_id,
+                  [r.kind, r.number].filter(Boolean).join(" "),
+                ),
+            ];
+            const verification = (r: api.EntityRegistration) => (
+              <Pill tone={r.verified ? "ok" : "warn"}>
+                {r.verified ? tr("Verified") : tr("Not verified")}
+              </Pill>
+            );
+            return (
+              <MiniTable
+                empty={registrations.length === 0}
+                items={registrations}
+                card={(r) => (
+                  <RecordCard
+                    title={
                       <>
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          onClick={() =>
-                            setEditing({
-                              seg: "registrations",
-                              title: "Edit registration",
-                              row: r as unknown as Record<string, unknown>,
-                            })
-                          }
-                        >
-                          Edit
-                        </Button>
-                        {mayRemove && (
-                          <Button
-                            size="sm"
-                            variant="ghost"
-                            onClick={() =>
-                              removeChild("registrations", r.registration_id)
-                            }
-                          >
-                            Remove
-                          </Button>
-                        )}
+                        {r.kind} <span className="num">{r.number || ""}</span>
                       </>
-                    )}
-                  </div>
-                  )}
-                </Td>
-              </tr>
-            ))}
-          </MiniTable>
+                    }
+                    subtitle={r.country_code ? countryName(r.country_code) : undefined}
+                    pills={
+                      <>
+                        {r.is_primary ? <Pill tone="ok">{tr("Primary")}</Pill> : null}
+                        {verification(r)}
+                      </>
+                    }
+                    meta={[
+                      [tr("Authority"), r.issuing_authority || "—"],
+                      [tr("Issued"), r.issued_on ? dateDmy(r.issued_on) : "—"],
+                      [tr("Expires"), r.expires_on ? dateDmy(r.expires_on) : "—"],
+                    ]}
+                    actions={
+                      <CardActions
+                        label={tr("Registration actions")}
+                        actions={actionsFor(r)}
+                      />
+                    }
+                  />
+                )}
+                head={
+                  <>
+                    <Th>{tr("Country")}</Th>
+                    <Th>{tr("Type")}</Th>
+                    <Th>{tr("Number")}</Th>
+                    <Th>{tr("Authority")}</Th>
+                    <Th>{tr("Issued")}</Th>
+                    <Th>{tr("Expires")}</Th>
+                    <Th>{tr("Verification")}</Th>
+                    <Th><span className="sr-only">{tr("Actions")}</span></Th>
+                  </>
+                }
+              >
+                {registrations.map((r) => (
+                  <tr key={r.registration_id}>
+                    <Td>{r.country_code ? countryName(r.country_code) : "—"}</Td>
+                    <Td>
+                      <span className="font-medium text-foreground">{r.kind}</span>
+                      {r.is_primary ? (
+                        <>
+                          {" "}
+                          <Pill tone="ok">{tr("Primary")}</Pill>
+                        </>
+                      ) : null}
+                    </Td>
+                    <Td>
+                      <span className="num">{r.number || "—"}</span>
+                    </Td>
+                    <Td>{r.issuing_authority || "—"}</Td>
+                    <Td>{r.issued_on ? dateDmy(r.issued_on) : "—"}</Td>
+                    <Td>{r.expires_on ? dateDmy(r.expires_on) : "—"}</Td>
+                    <Td>
+                      {verification(r)}
+                      {r.verified && r.verified_at ? (
+                        <div className="micro text-muted-foreground">
+                          {dateTimeFmt(r.verified_at)}
+                        </div>
+                      ) : null}
+                    </Td>
+                    <Td r>
+                      <RowActionButtons actions={actionsFor(r)} />
+                    </Td>
+                  </tr>
+                ))}
+              </MiniTable>
+            );
+          })()}
         </Section>
       )}
 
@@ -2022,13 +2352,15 @@ export function EntityDossier({
               reason for saying so: a column reading "—" for a number that is
               on file looks like missing data unless the page says otherwise. */}
           {!gov && (
-            <div className="rounded-lg border p-3">
+            <div className="flex items-center gap-1.5 rounded-lg border p-3">
               <p className="text-sm text-foreground">
-                Document references are hidden
+                {tr("Document references are hidden")}
               </p>
-              <p className="micro text-muted-foreground">
-                Numbers, authorities and scans need the entity-admin permission.
-              </p>
+              <InfoHint label={tr("About hidden references")}>
+                {tr(
+                  "Numbers, authorities and scans are shown to a role that may edit corporate entities.",
+                )}
+              </InfoHint>
             </div>
           )}
           <DocumentsTab
@@ -2036,7 +2368,12 @@ export function EntityDossier({
             entityCode={e.code}
             documents={d.data.documents}
             establishments={establishments}
-            onRemove={(id) => removeChild("documents", id)}
+            onRemove={(id) => {
+              const doc = d.data?.documents.find((x) => x.document_id === id);
+              void removeChild("documents", id, doc ? docLabel(doc) : tr("this document"), {
+                trashed: Boolean(doc?.vault_id),
+              });
+            }}
             onSaved={reload}
             canEdit={caps.edit}
             canApprove={caps.approve}
@@ -2057,7 +2394,7 @@ export function EntityDossier({
                     variant="outline"
                     onClick={() => navigate("/master/tax-jurisdictions")}
                   >
-                    Open Tax module →
+                    {tr("Open Tax Jurisdictions")}
                   </Button>
                 )}
                 {mayAdd && (
@@ -2066,181 +2403,157 @@ export function EntityDossier({
                     onClick={() =>
                       setEditing({
                         seg: "tax-registrations",
-                        title: "Add tax registration",
+                        title: "Add Tax Registration",
                         row: { country_code: e.country_code, tax_kind: "VAT" },
                       })
                     }
                   >
-                    Add registration
+                    {tr("Add Tax Registration")}
                   </Button>
                 )}
               </div>
             }
           >
-            <MiniTable
-              empty={d.data.tax_registrations.length === 0}
-              head={
+            {(() => {
+              const regs = d.data.tax_registrations;
+              const actionsFor = (t: api.EntityTaxRegistration): MaybeAction[] => [
+                editAction("tax-registrations", "Edit Tax Registration", t),
+                caps.edit &&
+                  removeAction(
+                    "tax-registrations",
+                    t.tax_registration_id,
+                    [taxKindLabel(t.tax_kind), t.tax_number].filter(Boolean).join(" "),
+                  ),
+              ];
+              const where = (t: api.EntityTaxRegistration) =>
+                [t.country_code ? countryName(t.country_code) : null, t.jurisdiction_name]
+                  .filter(Boolean)
+                  .join(" · ");
+              const filing = (t: api.EntityTaxRegistration) =>
+                [
+                  t.filing_frequency ? enumLabel(t.filing_frequency) : null,
+                  t.filing_due_day ? tv("day {{n}}", { n: t.filing_due_day }) : null,
+                ]
+                  .filter(Boolean)
+                  .join(" · ");
+              const flags = (t: api.EntityTaxRegistration) => (
                 <>
-                  <Th>{tr("Country")}</Th>
-                  <Th>{tr("Tax")}</Th>
-                  <Th>{tr("Number")}</Th>
-                  <Th>Regime</Th>
-                  <Th>Filing</Th>
-                  <Th>{tr("Status")}</Th>
-                  <Th><span className="sr-only">{tr("Actions")}</span></Th>
+                  {t.is_withholding_agent ? (
+                    <Pill tone="orange">{tr("Withholding Agent")}</Pill>
+                  ) : null}
+                  {t.reverse_charge_applies ? (
+                    <Pill tone="blue">{tr("Reverse Charge")}</Pill>
+                  ) : null}
                 </>
-              }
-            >
-              {d.data.tax_registrations.map((t) => (
-                <tr key={t.tax_registration_id}>
-                  <Td>
-                    {t.country_code}
-                    {t.jurisdiction_name ? (
-                      <span className="micro text-muted-foreground">
-                        {" "}
-                        · {t.jurisdiction_name}
-                      </span>
-                    ) : null}
-                  </Td>
-                  <Td>
-                    <span className="font-medium text-foreground">
-                      {t.tax_kind}
-                    </span>
-                    {t.is_withholding_agent ? (
-                      <>
-                        {" "}
-                        <Pill tone="orange">WHT agent</Pill>
-                      </>
-                    ) : null}
-                    {t.reverse_charge_applies ? (
-                      <>
-                        {" "}
-                        <Pill tone="blue">Reverse charge</Pill>
-                      </>
-                    ) : null}
-                  </Td>
-                  <Td>
-                    <span className="num">{t.tax_number || "—"}</span>
-                  </Td>
-                  <Td>{t.regime || "—"}</Td>
-                  <Td>
-                    {t.filing_frequency ? enumLabel(t.filing_frequency) : "—"}
-                    {t.filing_due_day ? (
-                      <span className="micro text-muted-foreground">
-                        {" "}
-                        · day {t.filing_due_day}
-                      </span>
-                    ) : null}
-                    {/* A filing rhythm with nobody's name against it is how a
-                        deadline passes with everyone assuming someone else had it. */}
-                    {t.responsible_name ? (
-                      <div className="micro text-muted-foreground">
-                        {t.responsible_name}
-                      </div>
-                    ) : null}
-                  </Td>
-                  <Td>
-                    {t.deregistered_on ? (
-                      <Pill tone="mute">
-                        Ended {dateDmy(t.deregistered_on)}
-                      </Pill>
-                    ) : (
-                      <Pill tone={t.is_active === false ? "mute" : "ok"}>
-                        {t.is_active === false ? "Inactive" : "Active"}
-                      </Pill>
-                    )}
-                  </Td>
-                  <Td r>
-                    {caps.edit && (
-                      <>
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          onClick={() =>
-                            setEditing({
-                              seg: "tax-registrations",
-                              title: "Edit tax registration",
-                              row: t as unknown as Record<string, unknown>,
-                            })
-                          }
-                        >
-                          Edit
-                        </Button>
-                        {mayRemove && (
-                          <Button
-                            size="sm"
-                            variant="ghost"
-                            onClick={() =>
-                              removeChild("tax-registrations", t.tax_registration_id)
-                            }
-                          >
-                            Remove
-                          </Button>
-                        )}
-                      </>
-                    )}
-                  </Td>
-                </tr>
-              ))}
-            </MiniTable>
+              );
+              const state = (t: api.EntityTaxRegistration) =>
+                t.deregistered_on ? (
+                  <Pill tone="mute">
+                    {tv("Ended {{date}}", { date: dateDmy(t.deregistered_on) })}
+                  </Pill>
+                ) : (
+                  <Pill tone={t.is_active === false ? "mute" : "ok"}>
+                    {t.is_active === false ? tr("Inactive") : tr("Active")}
+                  </Pill>
+                );
+              return (
+                <MiniTable
+                  empty={regs.length === 0}
+                  items={regs}
+                  card={(t) => (
+                    <RecordCard
+                      title={
+                        <>
+                          {taxKindLabel(t.tax_kind)}{" "}
+                          <span className="num">{t.tax_number || ""}</span>
+                        </>
+                      }
+                      subtitle={where(t) || undefined}
+                      pills={
+                        <>
+                          {state(t)}
+                          {flags(t)}
+                        </>
+                      }
+                      meta={[
+                        [tr("Regime"), t.regime ? regimeLabel(t.regime) : "—"],
+                        [tr("Filing"), filing(t) || "—"],
+                        [tr("Responsible"), t.responsible_name || "—"],
+                      ]}
+                      actions={
+                        <CardActions
+                          label={tr("Tax registration actions")}
+                          actions={actionsFor(t)}
+                        />
+                      }
+                    />
+                  )}
+                  head={
+                    <>
+                      <Th>{tr("Country")}</Th>
+                      <Th>{tr("Tax")}</Th>
+                      <Th>{tr("Number")}</Th>
+                      <Th>{tr("Regime")}</Th>
+                      <Th>{tr("Filing")}</Th>
+                      <Th>{tr("Status")}</Th>
+                      <Th><span className="sr-only">{tr("Actions")}</span></Th>
+                    </>
+                  }
+                >
+                  {regs.map((t) => (
+                    <tr key={t.tax_registration_id}>
+                      <Td>{where(t) || "—"}</Td>
+                      <Td>
+                        <span className="font-medium text-foreground">
+                          {taxKindLabel(t.tax_kind)}
+                        </span>{" "}
+                        {flags(t)}
+                      </Td>
+                      <Td>
+                        <span className="num">{t.tax_number || "—"}</span>
+                      </Td>
+                      <Td>{t.regime ? regimeLabel(t.regime) : "—"}</Td>
+                      <Td>
+                        {filing(t) || "—"}
+                        {/* A filing rhythm with nobody's name against it is how a
+                            deadline passes with everyone assuming someone else had it. */}
+                        {t.responsible_name ? (
+                          <div className="micro text-muted-foreground">
+                            {t.responsible_name}
+                          </div>
+                        ) : null}
+                      </Td>
+                      <Td>{state(t)}</Td>
+                      <Td r>
+                        <RowActionButtons actions={actionsFor(t)} />
+                      </Td>
+                    </tr>
+                  ))}
+                </MiniTable>
+              );
+            })()}
             {d.data.tax_registrations.length === 0 && (
               <Callout tone="info" title="No tax registrations yet">
                 This is what lets one group stay compliant in several countries
-                at once — a Cameroon entity filing TVA monthly and a France
+                at once: a Cameroon entity filing TVA monthly and a France
                 subsidiary filing under its own VAT number, each with its own
                 number on its own invoices.
               </Callout>
             )}
           </Section>
 
+          {/* D8: the calendar was a read-only table while the API offered
+              Generate, Done, Waive and Assign under MOD-01 edit. */}
           <Section
             title="Filing Calendar"
-            description="Upcoming statutory obligations for this entity, from the shared compliance calendar."
+            description="Statutory filings this entity owes, generated nightly from its tax registrations. Generate Now brings it up to date at once."
           >
-            <MiniTable
-              empty={d.data.tax_obligations.length === 0}
-              head={
-                <>
-                  <Th>Obligation</Th>
-                  <Th>{tr("Period")}</Th>
-                  <Th>{tr("Due")}</Th>
-                  <Th>{tr("Status")}</Th>
-                </>
-              }
-            >
-              {d.data.tax_obligations.map((o) => (
-                <tr key={o.tax_calendar_id}>
-                  <Td>
-                    <span className="font-medium text-foreground">
-                      {enumLabel(o.obligation)}
-                    </span>
-                    {o.country_code ? (
-                      <span className="micro text-muted-foreground">
-                        {" "}
-                        · {o.country_code}
-                      </span>
-                    ) : null}
-                  </Td>
-                  <Td>{o.period_code || "—"}</Td>
-                  <Td>{dateDmy(o.due_on)}</Td>
-                  <Td>
-                    <Pill
-                      tone={
-                        o.status === "DONE"
-                          ? "ok"
-                          : o.status === "LATE"
-                            ? "bad"
-                            : o.status === "PENDING"
-                              ? "warn"
-                              : "mute"
-                      }
-                    >
-                      {enumLabel(o.status)}
-                    </Pill>
-                  </Td>
-                </tr>
-              ))}
-            </MiniTable>
+            <FilingCalendar
+              entityId={entityId}
+              obligations={d.data.tax_obligations}
+              canEdit={caps.edit}
+              onChanged={reload}
+            />
           </Section>
         </div>
       )}
@@ -2292,7 +2605,7 @@ export function EntityDossier({
                   variant="ghost"
                   onClick={() => setRenewalAsOf("")}
                 >
-                  Today
+                  {tr("Today")}
                 </Button>
               )}
             </div>
@@ -2308,12 +2621,12 @@ export function EntityDossier({
               onClick={() => setRenewalDrill("EXPIRED")}
             />
             <KpiTile
-              label="Due now"
+              label={tr("Due Now")}
               value={num(renewalsView.counts.due)}
               onClick={() => setRenewalDrill("DUE")}
             />
             <KpiTile
-              label="Approaching"
+              label={tr("Approaching")}
               value={num(renewalsView.counts.approaching)}
               onClick={() => setRenewalDrill("APPROACHING")}
             />
@@ -2330,6 +2643,28 @@ export function EntityDossier({
           )}
           <MiniTable
             empty={renewalsView.items.length === 0}
+            items={renewalsView.items}
+            card={(i) => (
+              <RecordCard
+                title={i.label}
+                subtitle={enumLabel(i.kind)}
+                pills={
+                  <>
+                    <Pill tone={RENEWAL_TONE[i.state] || "mute"}>
+                      {enumLabel(i.state)}
+                    </Pill>
+                    {i.severity === "SOFT_BLOCK_RECOMMENDATION" && (
+                      <Pill tone="bad">{tr("Act Now")}</Pill>
+                    )}
+                  </>
+                }
+                meta={[
+                  [tr("Country"), i.country_code ? countryName(i.country_code) : "—"],
+                  [tr("Expires"), dateDmy(i.expires_on)],
+                  [tr("Days"), i.days_remaining != null ? num(i.days_remaining) : "—"],
+                ]}
+              />
+            )}
             head={
               <>
                 <Th>{tr("Item")}</Th>
@@ -2347,7 +2682,7 @@ export function EntityDossier({
                   <span className="font-medium text-foreground">{i.label}</span>
                 </Td>
                 <Td>{enumLabel(i.kind)}</Td>
-                <Td>{i.country_code || "—"}</Td>
+                <Td>{i.country_code ? countryName(i.country_code) : "—"}</Td>
                 <Td>{dateDmy(i.expires_on)}</Td>
                 <Td r>
                   {i.days_remaining != null ? num(i.days_remaining) : "—"}
@@ -2359,7 +2694,7 @@ export function EntityDossier({
                   {i.severity === "SOFT_BLOCK_RECOMMENDATION" && (
                     <>
                       {" "}
-                      <Pill tone="bad">Act now</Pill>
+                      <Pill tone="bad">{tr("Act Now")}</Pill>
                     </>
                   )}
                 </Td>
@@ -2378,13 +2713,15 @@ export function EntityDossier({
       {tab === "People & shareholding" && (
         <div className="space-y-4">
           {!gov && (
-            <div className="rounded-lg border p-3">
+            <div className="flex items-center gap-1.5 rounded-lg border p-3">
               <p className="text-sm text-foreground">
-                Ownership details are hidden
+                {tr("Ownership details are hidden")}
               </p>
-              <p className="micro text-muted-foreground">
-                Shareholdings and identity numbers need the entity-admin permission.
-              </p>
+              <InfoHint label={tr("About hidden ownership details")}>
+                {tr(
+                  "Shareholdings and identity numbers are shown to a role that may edit corporate entities.",
+                )}
+              </InfoHint>
             </div>
           )}
 
@@ -2396,28 +2733,33 @@ export function EntityDossier({
                 {/* GET /cap-table?as_of= has always existed and the assistant's
                     own tool passes a date; the screen only ever got today's
                     snapshot out of the /360 bundle. "Who held what when the
-                    accounts were signed" is the question this table is asked. */}
-                <div className="space-y-1 text-sm">
-                  <span
-                    id="cap-table-as-of-label"
-                    className="micro block text-muted-foreground"
-                  >
-                    {tr("As of")}
-                  </span>
-                  <DateField
-                    value={capAsOf}
-                    onChange={setCapAsOf}
-                    className="w-40"
-                    aria-labelledby="cap-table-as-of-label"
-                  />
-                </div>
-                {capAsOf && (
+                    accounts were signed" is the question this table is asked.
+                    E-05: only for a reader the server gives the holdings to
+                    (MOD-01 edit). Without it the dated table is redacted the
+                    same way, so the date answered nothing it could show. */}
+                {caps.edit && (
+                  <div className="space-y-1 text-sm">
+                    <span
+                      id="cap-table-as-of-label"
+                      className="micro block text-muted-foreground"
+                    >
+                      {tr("As of")}
+                    </span>
+                    <DateField
+                      value={capAsOf}
+                      onChange={setCapAsOf}
+                      className="w-40"
+                      aria-labelledby="cap-table-as-of-label"
+                    />
+                  </div>
+                )}
+                {caps.edit && capAsOf && (
                   <Button
                     size="sm"
                     variant="ghost"
                     onClick={() => setCapAsOf("")}
                   >
-                    Today
+                    {tr("Today")}
                   </Button>
                 )}
                 {mayAdd && (
@@ -2426,12 +2768,12 @@ export function EntityDossier({
                     onClick={() =>
                       setEditing({
                         seg: "people",
-                        title: "Add shareholder",
+                        title: "Add Shareholder",
                         row: { role: "SHAREHOLDER" },
                       })
                     }
                   >
-                    Add shareholder
+                    {tr("Add Shareholder")}
                   </Button>
                 )}
               </div>
@@ -2450,155 +2792,119 @@ export function EntityDossier({
                 ))}
               </ul>
             )}
-            <MiniTable
-              empty={shareholders.length === 0}
-              head={
+            {(() => {
+              // The quick route the request asked for: this shareholder also
+              // runs the company, so tick the second role here instead of
+              // retyping them as a separate person.
+              const actionsFor = (p: api.EntityPerson): MaybeAction[] => [
+                caps.edit && {
+                  key: "role",
+                  label: tr("Add Role"),
+                  onSelect: () =>
+                    setEditing({
+                      seg: "people",
+                      title: tv("Also Acts as: {{name}}", { name: p.full_name }),
+                      row: p as unknown as Record<string, unknown>,
+                    }),
+                },
+                editAction("people", "Edit Shareholder", p),
+                caps.edit && removeAction("people", p.person_id, p.full_name),
+              ];
+              const pillsFor = (p: api.EntityPerson, current: boolean) => (
                 <>
-                  <Th>Holder</Th>
-                  <Th>{tr("Class")}</Th>
-                  <Th r>Shares</Th>
-                  <Th r>Ownership</Th>
-                  <Th r>Voting</Th>
-                  <Th>Held from</Th>
-                  <Th><span className="sr-only">{tr("Actions")}</span></Th>
+                  {p.holder_type === "COMPANY" && <Pill tone="blue">{tr("Company")}</Pill>}
+                  {p.is_pep && <Pill tone="orange">{tr("PEP")}</Pill>}
+                  {p.holder_entity_code && <Pill tone="mute">{p.holder_entity_code}</Pill>}
+                  {p.is_active === false && <Pill tone="mute">{tr("Inactive")}</Pill>}
+                  {!current && <Pill tone="mute">{tr("Not Held on This Date")}</Pill>}
+                  {/* The other hats this holder wears (13850). Without these
+                      the row read as a shareholder who is not on the board,
+                      which is exactly the mistake the feature exists to stop. */}
+                  {rolesOf(p)
+                    .filter((r) => r !== "SHAREHOLDER")
+                    .map((r) => (
+                      <Pill key={r} tone={ROLE_TONE[r] || "mute"}>
+                        {enumLabel(r)}
+                      </Pill>
+                    ))}
                 </>
-              }
-            >
-              {shareholders.map((p) => {
-                // The totals count only holdings current on the reconciliation
-                // date. Rows outside that window stay visible — a transfer is
-                // history worth seeing — but are marked, so a table summing to
-                // less than its own footer has a visible reason.
-                const current = heldOn(p, capView.as_of);
-                return (
-                  <tr
-                    key={p.person_id}
-                    className={
-                      !current || p.is_active === false
-                        ? "opacity-60"
-                        : undefined
-                    }
-                  >
-                    <Td>
-                      <span className="font-medium text-foreground">
-                        {p.full_name}
-                      </span>
-                      {p.holder_type === "COMPANY" && (
-                        <>
-                          {" "}
-                          <Pill tone="blue">{tr("Company")}</Pill>
-                        </>
-                      )}
-                      {p.is_pep && (
-                        <>
-                          {" "}
-                          <Pill tone="orange">{tr("PEP")}</Pill>
-                        </>
-                      )}
-                      {p.holder_entity_code && (
-                        <>
-                          {" "}
-                          <Pill tone="mute">{p.holder_entity_code}</Pill>
-                        </>
-                      )}
-                      {p.is_active === false && (
-                        <>
-                          {" "}
-                          <Pill tone="mute">{tr("Inactive")}</Pill>
-                        </>
-                      )}
-                      {!current && (
-                        <>
-                          {" "}
-                          <Pill tone="mute">Not held on this date</Pill>
-                        </>
-                      )}
-                      {/* The other hats this holder wears (13850). Without these
-                          the row read as a shareholder who is not on the board,
-                          which is exactly the mistake the feature exists to
-                          stop. */}
-                      {rolesOf(p)
-                        .filter((r) => r !== "SHAREHOLDER")
-                        .map((r) => (
-                          <React.Fragment key={r}>
-                            {" "}
-                            <Pill tone={ROLE_TONE[r] || "mute"}>
-                              {enumLabel(r)}
-                            </Pill>
-                          </React.Fragment>
-                        ))}
-                    </Td>
-                    <Td>{p.share_class || "—"}</Td>
-                    <Td r>
-                      {p.share_count != null ? num(p.share_count) : "—"}
-                    </Td>
-                    <Td r>
-                      {p.ownership_percent != null
-                        ? `${num(p.ownership_percent)}%`
-                        : "—"}
-                    </Td>
-                    <Td r>
-                      {p.voting_percent != null
-                        ? `${num(p.voting_percent)}%`
-                        : "—"}
-                    </Td>
-                    <Td>
-                      {p.effective_from ? dateDmy(p.effective_from) : "—"}
-                      {p.effective_to ? (
-                        <span className="micro text-muted-foreground">
-                          {" "}
-                          → {dateDmy(p.effective_to)}
-                        </span>
-                      ) : null}
-                    </Td>
-                    <Td r>
-                      {/* The quick route the request asked for: this shareholder
-                          also runs the company, so tick the second role here
-                          instead of retyping them as a separate person. */}
-                      {caps.edit && (
-                        <>
-                          <Button
-                            size="sm"
-                            variant="ghost"
-                            onClick={() =>
-                              setEditing({
-                                seg: "people",
-                                title: `Also acts as: ${p.full_name}`,
-                                row: p as unknown as Record<string, unknown>,
-                              })
-                            }
-                          >
-                            Add role
-                          </Button>
-                          <Button
-                            size="sm"
-                            variant="ghost"
-                            onClick={() =>
-                              setEditing({
-                                seg: "people",
-                                title: "Edit shareholder",
-                                row: p as unknown as Record<string, unknown>,
-                              })
-                            }
-                          >
-                            Edit
-                          </Button>
-                          {mayRemove && (
-                            <Button
-                              size="sm"
-                              variant="ghost"
-                              onClick={() => removeChild("people", p.person_id)}
-                            >
-                              Remove
-                            </Button>
-                          )}
-                        </>
-                      )}
-                    </Td>
-                  </tr>
-                );
-              })}
-            </MiniTable>
+              );
+              const pct = (v?: number | string | null) => (v != null ? `${num(v)}%` : "—");
+              const held = (p: api.EntityPerson) =>
+                (p.effective_from ? dateDmy(p.effective_from) : "—") +
+                (p.effective_to ? ` → ${dateDmy(p.effective_to)}` : "");
+              return (
+                <MiniTable
+                  empty={shareholders.length === 0}
+                  items={shareholders}
+                  card={(p) => (
+                    <RecordCard
+                      className={
+                        !heldOn(p, capView.as_of) || p.is_active === false
+                          ? "opacity-60"
+                          : undefined
+                      }
+                      title={p.full_name}
+                      subtitle={p.share_class || undefined}
+                      pills={pillsFor(p, heldOn(p, capView.as_of))}
+                      meta={[
+                        [tr("Shares"), p.share_count != null ? num(p.share_count) : "—"],
+                        [tr("Ownership"), pct(p.ownership_percent)],
+                        [tr("Voting"), pct(p.voting_percent)],
+                        [tr("Held From"), held(p)],
+                      ]}
+                      actions={
+                        <CardActions label={tr("Shareholder actions")} actions={actionsFor(p)} />
+                      }
+                    />
+                  )}
+                  head={
+                    <>
+                      <Th>{tr("Holder")}</Th>
+                      <Th>{tr("Class")}</Th>
+                      <Th r>{tr("Shares")}</Th>
+                      <Th r>{tr("Ownership")}</Th>
+                      <Th r>{tr("Voting")}</Th>
+                      <Th>{tr("Held From")}</Th>
+                      <Th><span className="sr-only">{tr("Actions")}</span></Th>
+                    </>
+                  }
+                >
+                  {shareholders.map((p) => {
+                    // The totals count only holdings current on the reconciliation
+                    // date. Rows outside that window stay visible (a transfer is
+                    // history worth seeing) but are marked, so a table summing to
+                    // less than its own footer has a visible reason.
+                    const current = heldOn(p, capView.as_of);
+                    return (
+                      <tr
+                        key={p.person_id}
+                        className={
+                          !current || p.is_active === false ? "opacity-60" : undefined
+                        }
+                      >
+                        <Td>
+                          <span className="font-medium text-foreground">
+                            {p.full_name}
+                          </span>{" "}
+                          <span className="inline-flex flex-wrap gap-1 align-middle">
+                            {pillsFor(p, current)}
+                          </span>
+                        </Td>
+                        <Td>{p.share_class || "—"}</Td>
+                        <Td r>{p.share_count != null ? num(p.share_count) : "—"}</Td>
+                        <Td r>{pct(p.ownership_percent)}</Td>
+                        <Td r>{pct(p.voting_percent)}</Td>
+                        <Td>{held(p)}</Td>
+                        <Td r>
+                          <RowActionButtons actions={actionsFor(p)} />
+                        </Td>
+                      </tr>
+                    );
+                  })}
+                </MiniTable>
+              );
+            })()}
             {shareholders.length > 0 && (
               <p className="micro text-muted-foreground">
                 {num(capView.holder_count)} holder
@@ -2622,118 +2928,125 @@ export function EntityDossier({
                   onClick={() =>
                     setEditing({
                       seg: "people",
-                      title: "Add person",
+                      title: "Add Person",
                       row: { role: "DIRECTOR" },
                     })
                   }
                 >
-                  Add person
+                  {tr("Add Person")}
                 </Button>
               ) : undefined
             }
           >
-            <MiniTable
-              empty={officers.length === 0}
-              head={
-                <>
-                  <Th>{tr("Name")}</Th>
-                  <Th>{tr("Role")}</Th>
-                  <Th>{tr("Title")}</Th>
-                  <Th>Appointed</Th>
-                  <Th>Until</Th>
-                  <Th><span className="sr-only">{tr("Actions")}</span></Th>
-                </>
-              }
-            >
-              {officers.map((p) => (
-                <tr
-                  key={p.person_id}
-                  className={p.is_active === false ? "opacity-60" : undefined}
+            {(() => {
+              const actionsFor = (p: api.EntityPerson): MaybeAction[] => [
+                caps.edit && {
+                  key: "role",
+                  label: tr("Add Role"),
+                  onSelect: () =>
+                    setEditing({
+                      seg: "people",
+                      title: tv("Also Acts as: {{name}}", { name: p.full_name }),
+                      row: p as unknown as Record<string, unknown>,
+                    }),
+                },
+                editAction("people", "Edit Person", p),
+                caps.edit && removeAction("people", p.person_id, p.full_name),
+              ];
+              // EVERY role, not just the primary one (13850): a person filed as
+              // OFFICER who is also the legal representative has both facts
+              // recorded, and a single pill would hide the one that matters on
+              // a contract.
+              const roles = (p: api.EntityPerson) =>
+                rolesOf(p).map((r) => (
+                  <Pill key={r} tone={ROLE_TONE[r] || "mute"}>
+                    {enumLabel(r)}
+                  </Pill>
+                ));
+              // A signing limit is the whole point of an AUTHORISED_SIGNATORY
+              // row, and nothing rendered it before.
+              const limit = (p: api.EntityPerson) =>
+                p.signature_limit_amount != null
+                  ? tv("up to {{amount}}", {
+                      amount: money(
+                        p.signature_limit_amount,
+                        p.signature_limit_currency || currency,
+                      ),
+                    })
+                  : null;
+              return (
+                <MiniTable
+                  empty={officers.length === 0}
+                  items={officers}
+                  card={(p) => (
+                    <RecordCard
+                      className={p.is_active === false ? "opacity-60" : undefined}
+                      title={p.full_name}
+                      subtitle={p.title || undefined}
+                      pills={
+                        <>
+                          {roles(p)}
+                          {p.is_active === false && (
+                            <Pill tone="mute">{tr("Inactive")}</Pill>
+                          )}
+                        </>
+                      }
+                      meta={[
+                        [tr("Signing Limit"), limit(p) || "—"],
+                        [tr("Appointed"), p.effective_from ? dateDmy(p.effective_from) : "—"],
+                        [tr("Until"), p.effective_to ? dateDmy(p.effective_to) : "—"],
+                      ]}
+                      actions={
+                        <CardActions label={tr("Person actions")} actions={actionsFor(p)} />
+                      }
+                    />
+                  )}
+                  head={
+                    <>
+                      <Th>{tr("Name")}</Th>
+                      <Th>{tr("Role")}</Th>
+                      <Th>{tr("Title")}</Th>
+                      <Th>{tr("Appointed")}</Th>
+                      <Th>{tr("Until")}</Th>
+                      <Th><span className="sr-only">{tr("Actions")}</span></Th>
+                    </>
+                  }
                 >
-                  <Td>
-                    <span className="font-medium text-foreground">
-                      {p.full_name}
-                    </span>
-                    {p.is_active === false && (
-                      <>
-                        {" "}
-                        <Pill tone="mute">{tr("Inactive")}</Pill>
-                      </>
-                    )}
-                  </Td>
-                  <Td>
-                    {/* EVERY role, not just the primary one (13850): a person
-                        filed as OFFICER who is also the legal representative
-                        has both facts recorded, and a single pill would hide the
-                        one that matters on a contract. */}
-                    <span className="inline-flex flex-wrap gap-1">
-                      {rolesOf(p).map((r) => (
-                        <Pill key={r} tone={ROLE_TONE[r] || "mute"}>
-                          {enumLabel(r)}
-                        </Pill>
-                      ))}
-                    </span>
-                  </Td>
-                  <Td>
-                    {p.title || "—"}
-                    {/* A signing limit is the whole point of an AUTHORISED_SIGNATORY
-                        row, and nothing rendered it before. */}
-                    {p.signature_limit_amount != null && (
-                      <div className="micro text-muted-foreground">
-                        up to{" "}
-                        {money(
-                          p.signature_limit_amount,
-                          p.signature_limit_currency || currency,
+                  {officers.map((p) => (
+                    <tr
+                      key={p.person_id}
+                      className={p.is_active === false ? "opacity-60" : undefined}
+                    >
+                      <Td>
+                        <span className="font-medium text-foreground">
+                          {p.full_name}
+                        </span>
+                        {p.is_active === false && (
+                          <>
+                            {" "}
+                            <Pill tone="mute">{tr("Inactive")}</Pill>
+                          </>
                         )}
-                      </div>
-                    )}
-                  </Td>
-                  <Td>{p.effective_from ? dateDmy(p.effective_from) : "—"}</Td>
-                  <Td>{p.effective_to ? dateDmy(p.effective_to) : "—"}</Td>
-                  <Td r>
-                    {caps.edit && (
-                      <>
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          onClick={() =>
-                            setEditing({
-                              seg: "people",
-                              title: `Also acts as: ${p.full_name}`,
-                              row: p as unknown as Record<string, unknown>,
-                            })
-                          }
-                        >
-                          Add role
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          onClick={() =>
-                            setEditing({
-                              seg: "people",
-                              title: "Edit person",
-                              row: p as unknown as Record<string, unknown>,
-                            })
-                          }
-                        >
-                          Edit
-                        </Button>
-                        {mayRemove && (
-                          <Button
-                            size="sm"
-                            variant="ghost"
-                            onClick={() => removeChild("people", p.person_id)}
-                          >
-                            Remove
-                          </Button>
+                      </Td>
+                      <Td>
+                        <span className="inline-flex flex-wrap gap-1">{roles(p)}</span>
+                      </Td>
+                      <Td>
+                        {p.title || "—"}
+                        {limit(p) && (
+                          <div className="micro text-muted-foreground">{limit(p)}</div>
                         )}
-                      </>
-                    )}
-                  </Td>
-                </tr>
-              ))}
-            </MiniTable>
+                      </Td>
+                      <Td>{p.effective_from ? dateDmy(p.effective_from) : "—"}</Td>
+                      <Td>{p.effective_to ? dateDmy(p.effective_to) : "—"}</Td>
+                      <Td r>
+                        <RowActionButtons actions={actionsFor(p)} />
+                      </Td>
+                    </tr>
+                  ))}
+                </MiniTable>
+              );
+            })()}
           </Section>
         </div>
       )}
@@ -2743,7 +3056,7 @@ export function EntityDossier({
           <Section
             title="Addresses"
             field="address_registered"
-            description="REGISTERED is the statutory office the letterhead prints: often not where people actually work."
+            description="The Registered Office is the statutory address the letterhead prints: often not where people actually work."
             action={
               mayAdd ? (
                 <Button
@@ -2751,89 +3064,89 @@ export function EntityDossier({
                   onClick={() =>
                     setEditing({
                       seg: "addresses",
-                      title: "Add address",
+                      title: "Add Address",
                       row: { type: "REGISTERED" },
                     })
                   }
                 >
-                  Add address
+                  {tr("Add Address")}
                 </Button>
               ) : undefined
             }
           >
-            <MiniTable
-              empty={addresses.length === 0}
-              head={
+            {(() => {
+              const lineOf = (a: api.EntityAddress) =>
+                [a.line1, a.line2, a.po_box ? tv("PO Box {{box}}", { box: a.po_box }) : null]
+                  .filter(Boolean)
+                  .join(", ");
+              const cityOf = (a: api.EntityAddress) =>
+                [a.postal_code, a.city].filter(Boolean).join(" ");
+              const actionsFor = (a: api.EntityAddress): MaybeAction[] => [
+                editAction("addresses", "Edit Address", a),
+                caps.edit &&
+                  removeAction(
+                    "addresses",
+                    a.address_id,
+                    [addressTypeLabel(a.type), a.city].filter(Boolean).join(", "),
+                  ),
+              ];
+              const pills = (a: api.EntityAddress) => (
                 <>
-                  <Th>{tr("Type")}</Th>
-                  <Th>{tr("Address")}</Th>
-                  <Th>{tr("City")}</Th>
-                  <Th>{tr("Country")}</Th>
-                  <Th><span className="sr-only">{tr("Actions")}</span></Th>
+                  <Pill tone={a.type === "REGISTERED" ? "ok" : "mute"}>
+                    {addressTypeLabel(a.type)}
+                  </Pill>
+                  {a.is_active === false && <Pill tone="mute">{tr("Inactive")}</Pill>}
+                  {a.is_public && <Pill tone="blue">{tr("Public")}</Pill>}
                 </>
-              }
-            >
-              {addresses.map((a) => (
-                <tr
-                  key={a.address_id}
-                  className={a.is_active === false ? "opacity-60" : undefined}
+              );
+              return (
+                <MiniTable
+                  empty={addresses.length === 0}
+                  items={addresses}
+                  card={(a) => (
+                    <RecordCard
+                      className={a.is_active === false ? "opacity-60" : undefined}
+                      title={lineOf(a) || cityOf(a) || addressTypeLabel(a.type)}
+                      subtitle={
+                        [cityOf(a), a.country_code ? countryName(a.country_code) : null]
+                          .filter(Boolean)
+                          .join(", ") || undefined
+                      }
+                      pills={pills(a)}
+                      actions={
+                        <CardActions label={tr("Address actions")} actions={actionsFor(a)} />
+                      }
+                    />
+                  )}
+                  head={
+                    <>
+                      <Th>{tr("Type")}</Th>
+                      <Th>{tr("Address")}</Th>
+                      <Th>{tr("City")}</Th>
+                      <Th>{tr("Country")}</Th>
+                      <Th><span className="sr-only">{tr("Actions")}</span></Th>
+                    </>
+                  }
                 >
-                  <Td>
-                    <Pill tone={a.type === "REGISTERED" ? "ok" : "mute"}>
-                      {enumLabel(a.type)}
-                    </Pill>
-                    {a.is_active === false && (
-                      <>
-                        {" "}
-                        <Pill tone="mute">{tr("Inactive")}</Pill>
-                      </>
-                    )}
-                    {a.is_public && (
-                      <>
-                        {" "}
-                        <Pill tone="blue">{tr("Public")}</Pill>
-                      </>
-                    )}
-                  </Td>
-                  <Td>
-                    {[a.line1, a.line2, a.po_box].filter(Boolean).join(", ") ||
-                      "—"}
-                  </Td>
-                  <Td>
-                    {[a.postal_code, a.city].filter(Boolean).join(" ") || "—"}
-                  </Td>
-                  <Td>{a.country_code || "—"}</Td>
-                  <Td r>
-                    {caps.edit && (
-                      <>
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          onClick={() =>
-                            setEditing({
-                              seg: "addresses",
-                              title: "Edit address",
-                              row: a as unknown as Record<string, unknown>,
-                            })
-                          }
-                        >
-                          Edit
-                        </Button>
-                        {mayRemove && (
-                          <Button
-                            size="sm"
-                            variant="ghost"
-                            onClick={() => removeChild("addresses", a.address_id)}
-                          >
-                            Remove
-                          </Button>
-                        )}
-                      </>
-                    )}
-                  </Td>
-                </tr>
-              ))}
-            </MiniTable>
+                  {addresses.map((a) => (
+                    <tr
+                      key={a.address_id}
+                      className={a.is_active === false ? "opacity-60" : undefined}
+                    >
+                      <Td>
+                        <span className="inline-flex flex-wrap gap-1">{pills(a)}</span>
+                      </Td>
+                      <Td>{lineOf(a) || "—"}</Td>
+                      <Td>{cityOf(a) || "—"}</Td>
+                      <Td>{a.country_code ? countryName(a.country_code) : "—"}</Td>
+                      <Td r>
+                        <RowActionButtons actions={actionsFor(a)} />
+                      </Td>
+                    </tr>
+                  ))}
+                </MiniTable>
+              );
+            })()}
           </Section>
 
           <Section
@@ -2844,10 +3157,10 @@ export function EntityDossier({
                 <Button
                   size="sm"
                   onClick={() =>
-                    setEditing({ seg: "contacts", title: "Add contact" })
+                    setEditing({ seg: "contacts", title: "Add Contact" })
                   }
                 >
-                  Add contact
+                  {tr("Add Contact")}
                 </Button>
               ) : undefined
             }
@@ -2855,96 +3168,97 @@ export function EntityDossier({
             {/* The department pills are the point of this section: "the AP inbox,
                 the legal contact on a tender" is answered by role_tags, and
                 without them every row reads as an undifferentiated person. */}
-            <MiniTable
-              empty={contacts.length === 0}
-              head={
-                <>
-                  <Th>{tr("Name")}</Th>
-                  <Th>Departments</Th>
-                  <Th>{tr("Title")}</Th>
-                  <Th>{tr("Email")}</Th>
-                  <Th>{tr("Phone")}</Th>
-                  <Th><span className="sr-only">{tr("Actions")}</span></Th>
-                </>
-              }
-            >
-              {contacts.map((c) => (
-                <tr
-                  key={c.contact_id}
-                  className={c.is_active === false ? "opacity-60" : undefined}
+            {(() => {
+              const actionsFor = (c: api.EntityContact): MaybeAction[] => [
+                editAction("contacts", "Edit Contact", c),
+                caps.edit && removeAction("contacts", c.contact_id, c.name),
+              ];
+              const tags = (c: api.EntityContact) =>
+                (c.role_tags || []).map((t) => (
+                  <Pill key={t} tone="blue">
+                    {enumLabel(t)}
+                  </Pill>
+                ));
+              const phone = (c: api.EntityContact) =>
+                [c.phone, c.language ? c.language.toUpperCase() : null]
+                  .filter(Boolean)
+                  .join(" · ");
+              return (
+                <MiniTable
+                  empty={contacts.length === 0}
+                  items={contacts}
+                  card={(c) => (
+                    <RecordCard
+                      className={c.is_active === false ? "opacity-60" : undefined}
+                      title={c.name}
+                      subtitle={c.title || undefined}
+                      pills={
+                        <>
+                          {c.is_primary ? <Pill tone="ok">{tr("Primary")}</Pill> : null}
+                          {c.is_active === false ? (
+                            <Pill tone="mute">{tr("Inactive")}</Pill>
+                          ) : null}
+                          {tags(c)}
+                        </>
+                      }
+                      meta={[
+                        [tr("Email"), c.email || "—"],
+                        [tr("Phone"), phone(c) || "—"],
+                      ]}
+                      actions={
+                        <CardActions label={tr("Contact actions")} actions={actionsFor(c)} />
+                      }
+                    />
+                  )}
+                  head={
+                    <>
+                      <Th>{tr("Name")}</Th>
+                      <Th>{tr("Departments")}</Th>
+                      <Th>{tr("Title")}</Th>
+                      <Th>{tr("Email")}</Th>
+                      <Th>{tr("Phone")}</Th>
+                      <Th><span className="sr-only">{tr("Actions")}</span></Th>
+                    </>
+                  }
                 >
-                  <Td>
-                    <span className="font-medium text-foreground">
-                      {c.name}
-                    </span>
-                    {c.is_primary ? (
-                      <>
-                        {" "}
-                        <Pill tone="ok">{tr("Primary")}</Pill>
-                      </>
-                    ) : null}
-                    {c.is_active === false ? (
-                      <>
-                        {" "}
-                        <Pill tone="mute">{tr("Inactive")}</Pill>
-                      </>
-                    ) : null}
-                  </Td>
-                  <Td>
-                    {c.role_tags?.length ? (
-                      <span className="flex flex-wrap gap-1">
-                        {c.role_tags.map((t) => (
-                          <Pill key={t} tone="blue">
-                            {enumLabel(t)}
-                          </Pill>
-                        ))}
-                      </span>
-                    ) : (
-                      "—"
-                    )}
-                  </Td>
-                  <Td>{c.title || "—"}</Td>
-                  <Td>{c.email || "—"}</Td>
-                  <Td>
-                    {c.phone || "—"}
-                    {c.language ? (
-                      <span className="micro text-muted-foreground">
-                        {" "}
-                        · {c.language.toUpperCase()}
-                      </span>
-                    ) : null}
-                  </Td>
-                  <Td r>
-                    {caps.edit && (
-                      <>
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          onClick={() =>
-                            setEditing({
-                              seg: "contacts",
-                              title: "Edit contact",
-                              row: c as unknown as Record<string, unknown>,
-                            })
-                          }
-                        >
-                          Edit
-                        </Button>
-                        {mayRemove && (
-                          <Button
-                            size="sm"
-                            variant="ghost"
-                            onClick={() => removeChild("contacts", c.contact_id)}
-                          >
-                            Remove
-                          </Button>
+                  {contacts.map((c) => (
+                    <tr
+                      key={c.contact_id}
+                      className={c.is_active === false ? "opacity-60" : undefined}
+                    >
+                      <Td>
+                        <span className="font-medium text-foreground">{c.name}</span>
+                        {c.is_primary ? (
+                          <>
+                            {" "}
+                            <Pill tone="ok">{tr("Primary")}</Pill>
+                          </>
+                        ) : null}
+                        {c.is_active === false ? (
+                          <>
+                            {" "}
+                            <Pill tone="mute">{tr("Inactive")}</Pill>
+                          </>
+                        ) : null}
+                      </Td>
+                      <Td>
+                        {c.role_tags?.length ? (
+                          <span className="flex flex-wrap gap-1">{tags(c)}</span>
+                        ) : (
+                          "—"
                         )}
-                      </>
-                    )}
-                  </Td>
-                </tr>
-              ))}
-            </MiniTable>
+                      </Td>
+                      <Td>{c.title || "—"}</Td>
+                      <Td>{c.email || "—"}</Td>
+                      <Td>{phone(c) || "—"}</Td>
+                      <Td r>
+                        <RowActionButtons actions={actionsFor(c)} />
+                      </Td>
+                    </tr>
+                  ))}
+                </MiniTable>
+              );
+            })()}
           </Section>
         </div>
       )}
@@ -2957,7 +3271,7 @@ export function EntityDossier({
             action={
               caps.edit ? (
                 <Button size="sm" onClick={() => setStructureOpen(true)}>
-                  Edit structure
+                  {tr("Edit Structure")}
                 </Button>
               ) : undefined
             }
@@ -2969,7 +3283,7 @@ export function EntityDossier({
                     className="underline"
                     to={`/master/corporate-entities/${structure.ancestors[0].entity_id}`}
                   >
-                    {structure.ancestors[0].code} —{" "}
+                    {structure.ancestors[0].code} ·{" "}
                     {structure.ancestors[0].legal_name}
                   </AccessLink>
                 ) : null}
@@ -2985,10 +3299,10 @@ export function EntityDossier({
                   : null}
               </Detail>
               <Detail label="Consolidates into Parent">
-                {structure.consolidates ? "Yes" : "No"}
+                {structure.consolidates ? tr("Yes") : tr("No")}
               </Detail>
               <Detail label="Group Parent">
-                {structure.is_group_parent ? "Yes" : "No"}
+                {structure.is_group_parent ? tr("Yes") : tr("No")}
               </Detail>
             </dl>
             {structure.ancestors.length > 1 && (
@@ -3004,14 +3318,34 @@ export function EntityDossier({
           >
             <MiniTable
               empty={structure.children.length === 0}
+              items={structure.children}
+              card={(c) => (
+                <RecordCard
+                  title={
+                    <AccessLink
+                      whenDenied="text"
+                      className="underline"
+                      to={`/master/corporate-entities/${c.entity_id}`}
+                    >
+                      {c.code} · {c.legal_name}
+                    </AccessLink>
+                  }
+                  subtitle={c.country_code ? countryName(c.country_code) : undefined}
+                  meta={[
+                    [tr("Relationship"), c.relationship_type ? enumLabel(c.relationship_type) : "—"],
+                    [tr("Owned"), c.ownership_percent != null ? `${num(c.ownership_percent)}%` : "—"],
+                    [tr("Framework"), c.accounting_framework ? frameworkLabel(c.accounting_framework) : "—"],
+                  ]}
+                />
+              )}
               head={
                 <>
                   <Th>{tr("Code")}</Th>
-                  <Th>{tr("Legal name")}</Th>
+                  <Th>{tr("Legal Name")}</Th>
                   <Th>{tr("Country")}</Th>
-                  <Th>Relationship</Th>
-                  <Th r>Owned</Th>
-                  <Th>Framework</Th>
+                  <Th>{tr("Relationship")}</Th>
+                  <Th r>{tr("Owned")}</Th>
+                  <Th>{tr("Framework")}</Th>
                 </>
               }
             >
@@ -3026,7 +3360,7 @@ export function EntityDossier({
                     </AccessLink>
                   </Td>
                   <Td>{c.legal_name}</Td>
-                  <Td>{c.country_code || "—"}</Td>
+                  <Td>{c.country_code ? countryName(c.country_code) : "—"}</Td>
                   <Td>
                     {c.relationship_type ? enumLabel(c.relationship_type) : "—"}
                   </Td>
@@ -3037,7 +3371,7 @@ export function EntityDossier({
                   </Td>
                   <Td>
                     {c.accounting_framework
-                      ? enumLabel(c.accounting_framework)
+                      ? frameworkLabel(c.accounting_framework)
                       : "—"}
                   </Td>
                 </tr>
@@ -3056,254 +3390,213 @@ export function EntityDossier({
                   onClick={() =>
                     setEditing({
                       seg: "establishments",
-                      title: "Add establishment",
+                      title: "Add Establishment",
                     })
                   }
                 >
-                  Add establishment
+                  {tr("Add Establishment")}
                 </Button>
               ) : undefined
             }
           >
-            <MiniTable
-              empty={establishments.length === 0}
-              head={
-                <>
-                  <Th>{tr("Name")}</Th>
-                  <Th>{tr("Kind")}</Th>
-                  <Th>{tr("City")}</Th>
-                  <Th>{tr("Country")}</Th>
-                  <Th>{tr("Manager")}</Th>
-                  <Th>Tax office</Th>
-                  <Th><span className="sr-only">{tr("Actions")}</span></Th>
-                </>
-              }
-            >
-              {establishments.map((s) => (
-                <tr
-                  key={s.establishment_id}
-                  className={
-                    s.is_active === false || s.closed_on
-                      ? "opacity-60"
-                      : undefined
+            {(() => {
+              const actionsFor = (s: api.EntityEstablishment): MaybeAction[] => [
+                editAction("establishments", "Edit Establishment", s),
+                caps.edit && removeAction("establishments", s.establishment_id, s.name),
+              ];
+              const state = (s: api.EntityEstablishment) =>
+                s.closed_on ? (
+                  <Pill tone="mute">
+                    {tv("Closed {{date}}", { date: dateDmy(s.closed_on) })}
+                  </Pill>
+                ) : s.is_active === false ? (
+                  <Pill tone="mute">{tr("Inactive")}</Pill>
+                ) : null;
+              const dim = (s: api.EntityEstablishment) =>
+                s.is_active === false || s.closed_on ? "opacity-60" : undefined;
+              return (
+                <MiniTable
+                  empty={establishments.length === 0}
+                  items={establishments}
+                  card={(s) => (
+                    <RecordCard
+                      className={dim(s)}
+                      title={s.name}
+                      subtitle={
+                        [s.kind ? enumLabel(s.kind) : null, s.city, s.country_code ? countryName(s.country_code) : null]
+                          .filter(Boolean)
+                          .join(" · ") || undefined
+                      }
+                      pills={state(s)}
+                      meta={[
+                        [tr("Manager"), s.manager_name || "—"],
+                        [tr("Tax Office"), s.tax_office_ref || "—"],
+                      ]}
+                      actions={
+                        <CardActions label={tr("Establishment actions")} actions={actionsFor(s)} />
+                      }
+                    />
+                  )}
+                  head={
+                    <>
+                      <Th>{tr("Name")}</Th>
+                      <Th>{tr("Kind")}</Th>
+                      <Th>{tr("City")}</Th>
+                      <Th>{tr("Country")}</Th>
+                      <Th>{tr("Manager")}</Th>
+                      <Th>{tr("Tax Office")}</Th>
+                      <Th><span className="sr-only">{tr("Actions")}</span></Th>
+                    </>
                   }
                 >
-                  <Td>
-                    <span className="font-medium text-foreground">
-                      {s.name}
-                    </span>
-                    {s.closed_on ? (
-                      <>
-                        {" "}
-                        <Pill tone="mute">Closed {dateDmy(s.closed_on)}</Pill>
-                      </>
-                    ) : s.is_active === false ? (
-                      <>
-                        {" "}
-                        <Pill tone="mute">{tr("Inactive")}</Pill>
-                      </>
-                    ) : null}
-                  </Td>
-                  <Td>{s.kind ? enumLabel(s.kind) : "—"}</Td>
-                  <Td>{s.city || "—"}</Td>
-                  <Td>{s.country_code || "—"}</Td>
-                  <Td>{s.manager_name || "—"}</Td>
-                  <Td>
-                    <span className="num">{s.tax_office_ref || "—"}</span>
-                  </Td>
-                  <Td r>
-                    {caps.edit && (
-                      <>
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          onClick={() =>
-                            setEditing({
-                              seg: "establishments",
-                              title: "Edit establishment",
-                              row: s as unknown as Record<string, unknown>,
-                            })
-                          }
-                        >
-                          Edit
-                        </Button>
-                        {mayRemove && (
-                          <Button
-                            size="sm"
-                            variant="ghost"
-                            onClick={() =>
-                              removeChild("establishments", s.establishment_id)
-                            }
-                          >
-                            Remove
-                          </Button>
-                        )}
-                      </>
-                    )}
-                  </Td>
-                </tr>
-              ))}
-            </MiniTable>
+                  {establishments.map((s) => (
+                    <tr key={s.establishment_id} className={dim(s)}>
+                      <Td>
+                        <span className="font-medium text-foreground">{s.name}</span>{" "}
+                        {state(s)}
+                      </Td>
+                      <Td>{s.kind ? enumLabel(s.kind) : "—"}</Td>
+                      <Td>{s.city || "—"}</Td>
+                      <Td>{s.country_code ? countryName(s.country_code) : "—"}</Td>
+                      <Td>{s.manager_name || "—"}</Td>
+                      <Td>
+                        <span className="num">{s.tax_office_ref || "—"}</span>
+                      </Td>
+                      <Td r>
+                        <RowActionButtons actions={actionsFor(s)} />
+                      </Td>
+                    </tr>
+                  ))}
+                </MiniTable>
+              );
+            })()}
           </Section>
         </div>
       )}
 
-      {tab === "Banking & treasury" && (
-        <Section
-          title="Banking & Treasury"
-          field="treasury_accounts"
-          description="Read-only here. The primary account is the one this entity's documents print in their payment block; accounts themselves are owned by Treasury so the GL mapping and the invoice can never disagree."
-          action={
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() => navigate("/master/treasury-accounts")}
-            >
-              Open Treasury →
-            </Button>
-          }
-        >
-          {/*
-           * PR-10 / A5 + A1: ONE account, decided by the server's resolver
-           * (`treasury_primary`) — the same rule the letterhead payment block
-           * runs — printed in full: bank, number, holder. A tenant with six
-           * accounts gets one detailed row here and one payment line on the
-           * letterhead, never six of either. The other accounts stay
-           * discoverable through the count affordance below, without their
-           * identifiers being printed beside the primary's.
-           */}
-          {treasuryPrimary?.state === "account" && treasuryPrimary.account && (
-            <MiniTable
-              empty={false}
-              head={
-                <>
-                  <Th>{tr("Label")}</Th>
-                  <Th>{tr("Kind")}</Th>
-                  <Th>GL account</Th>
-                  <Th>{tr("Currency")}</Th>
-                  <Th>{tr("Status")}</Th>
-                  <Th>{tr("Bank name")}</Th>
-                  <Th>{tr("Account number")}</Th>
-                  <Th>{tr("Holder name")}</Th>
-                </>
-              }
-            >
-              <tr data-field="treasury_primary">
-                <Td>
-                  <span className="font-medium text-foreground">
-                    {treasuryPrimary.account.label}
-                  </span>{" "}
-                  <Pill tone="blue">{tr("Primary")}</Pill>
-                </Td>
-                <Td>
-                  {enumLabel(treasuryPrimary.account.kind)}
-                  {treasuryPrimary.account.momo_network
-                    ? ` · ${treasuryPrimary.account.momo_network}`
-                    : ""}
-                </Td>
-                <Td>
-                  <span className="num">{treasuryPrimary.account.coa_code}</span>
-                </Td>
-                <Td>{treasuryPrimary.account.currency || "—"}</Td>
-                <Td>
-                  <Pill
-                    tone={treasuryPrimary.account.is_active ? "ok" : "mute"}
-                  >
-                    {treasuryPrimary.account.is_active ? "Active" : "Inactive"}
-                  </Pill>
-                </Td>
-                <Td>{treasuryPrimary.account.bank_name || "—"}</Td>
-                <Td>
-                  <span className="num">
-                    {treasuryPrimary.account.account_number || "—"}
-                  </span>
-                </Td>
-                <Td>{treasuryPrimary.account.holder_name || "—"}</Td>
-              </tr>
-            </MiniTable>
-          )}
-          {/*
-           * The explicit empty states. "unset" — nobody picked a primary — and
-           * "ambiguous" — several accounts still carry the flag, the exact
-           * residue of the per-category clearing PR-10 fixed server-side. Both
-           * render NOTHING in the payment block, so the tab says so and points
-           * at the fix instead of guessing an account or printing them all.
-           */}
-          {treasuryPrimary && treasuryPrimary.state !== "account" && (
-            <Callout
-              tone="warn"
-              title="No primary account selected"
-            >
-              {treasuryPrimary.state === "ambiguous"
-                ? "Several accounts are flagged primary for this entity, so no payment block prints and no single account is shown here. Open Treasury and set one primary account: setting it clears the others."
-                : "This entity has no primary account, so its documents print no payment block. Open Treasury and set a primary account. It is the one the letterhead and this tab will show."}{" "}
-              <button
-                type="button"
-                className="underline"
-                onClick={() => navigate("/master/treasury-accounts")}
+      {tab === "Banking & treasury" && (() => {
+        // The tab is MOD-01's (the bundle carries these rows under MOD-01
+        // view); only the way INTO Treasury asks for Treasury (E-18), and it
+        // goes through the router rather than a full page load.
+        const openTreasury = canTreasury ? (
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => navigate("/master/treasury-accounts")}
+          >
+            {tr("Open Treasury")}
+          </Button>
+        ) : null;
+        const primary =
+          treasuryPrimary?.state === "account" ? treasuryPrimary.account : null;
+        const others = treasury.filter(
+          (t) => !(primary && primary.treasury_account_id === t.treasury_account_id),
+        ).length;
+        return (
+          <Section
+            title="Banking & Treasury"
+            field="treasury_accounts"
+            description="Read-only here. The primary account is the one this entity's documents print in their payment block; accounts themselves are owned by Treasury so the GL mapping and the invoice can never disagree."
+            action={openTreasury ?? undefined}
+          >
+            {/*
+             * PR-10 / A5 + A1: ONE account, decided by the server's resolver
+             * (`treasury_primary`), the same rule the letterhead payment block
+             * runs, printed in full: bank, number, holder. A tenant with six
+             * accounts gets one detailed row here and one payment line on the
+             * letterhead, never six of either.
+             */}
+            {primary && (
+              <MiniTable
+                empty={false}
+                items={[primary]}
+                card={(a) => (
+                  <RecordCard
+                    title={a.label}
+                    subtitle={[enumLabel(a.kind), a.momo_network].filter(Boolean).join(" · ")}
+                    pills={
+                      <>
+                        <Pill tone="blue">{tr("Primary")}</Pill>
+                        <Pill tone={a.is_active ? "ok" : "mute"}>
+                          {a.is_active ? tr("Active") : tr("Inactive")}
+                        </Pill>
+                      </>
+                    }
+                    meta={[
+                      [tr("Bank Name"), a.bank_name || "—"],
+                      [tr("Account Number"), a.account_number || "—"],
+                      [tr("Holder Name"), a.holder_name || "—"],
+                      [tr("GL Account"), a.coa_code || "—"],
+                      [tr("Currency"), a.currency || "—"],
+                    ]}
+                  />
+                )}
+                head={
+                  <>
+                    <Th>{tr("Label")}</Th>
+                    <Th>{tr("Kind")}</Th>
+                    <Th>{tr("GL Account")}</Th>
+                    <Th>{tr("Currency")}</Th>
+                    <Th>{tr("Status")}</Th>
+                    <Th>{tr("Bank Name")}</Th>
+                    <Th>{tr("Account Number")}</Th>
+                    <Th>{tr("Holder Name")}</Th>
+                  </>
+                }
               >
-                Open Treasury →
-              </button>
-            </Callout>
-          )}
-          {/* No bundle at all (an older API): the hint still renders rather
-              than an empty tab pretending everything is fine. */}
-          {!treasuryPrimary && (
-            <Callout tone="warn" title="No primary account selected">
-              Open Treasury and set a primary account — it is the one this
-              entity&apos;s payment block and this tab will show.{" "}
-              <button
-                type="button"
-                className="underline"
-                onClick={() => navigate("/master/treasury-accounts")}
-              >
-                Open Treasury →
-              </button>
-            </Callout>
-          )}
-          {/*
-           * The non-primary accounts stay discoverable without their
-           * identifiers being printed beside the primary's: a count and a way
-           * through. Treasury owns the rows (treasury_is_read_only).
-           */}
-          {treasury.filter(
-            (t) =>
-              !(
-                treasuryPrimary?.state === "account" &&
-                treasuryPrimary.account.treasury_account_id ===
-                  t.treasury_account_id
-              ),
-          ).length > 0 && (
-            <p className="micro text-muted-foreground">
-              {tr(
-                `${
-                  treasury.filter(
-                    (t) =>
-                      !(
-                        treasuryPrimary?.state === "account" &&
-                        treasuryPrimary.account.treasury_account_id ===
-                          t.treasury_account_id
-                      ),
-                  ).length
-                } other account(s) — open Treasury`,
-              )}{" "}
-              <button
-                type="button"
-                className="underline"
-                onClick={() => navigate("/master/treasury-accounts")}
-              >
-                {tr("Open Treasury →")}
-              </button>
-            </p>
-          )}
-          {treasury.length === 0 && (
-            <EmptyState
-              title="No treasury accounts for this entity"
-              hint="Add them in Treasury. They carry the GL mapping this entity's payments post to."
-            />
-          )}
-        </Section>
-      )}
+                <tr data-field="treasury_primary">
+                  <Td>
+                    <span className="font-medium text-foreground">{primary.label}</span>{" "}
+                    <Pill tone="blue">{tr("Primary")}</Pill>
+                  </Td>
+                  <Td>
+                    {enumLabel(primary.kind)}
+                    {primary.momo_network ? ` · ${primary.momo_network}` : ""}
+                  </Td>
+                  <Td>
+                    <span className="num">{primary.coa_code}</span>
+                  </Td>
+                  <Td>{primary.currency || "—"}</Td>
+                  <Td>
+                    <Pill tone={primary.is_active ? "ok" : "mute"}>
+                      {primary.is_active ? tr("Active") : tr("Inactive")}
+                    </Pill>
+                  </Td>
+                  <Td>{primary.bank_name || "—"}</Td>
+                  <Td>
+                    <span className="num">{primary.account_number || "—"}</span>
+                  </Td>
+                  <Td>{primary.holder_name || "—"}</Td>
+                </tr>
+              </MiniTable>
+            )}
+            {/*
+             * The explicit empty states. "unset" (nobody picked a primary) and
+             * "ambiguous" (several accounts still carry the flag). Both print
+             * NOTHING in the payment block, so the tab says so and points at the
+             * fix instead of guessing an account or printing them all.
+             */}
+            {!primary && (
+              <Callout tone="warn" title="No primary account selected">
+                {treasuryPrimary?.state === "ambiguous"
+                  ? "Several accounts are flagged primary for this entity, so no payment block prints and no single account is shown here. Set one primary account in Treasury: setting it clears the others."
+                  : "This entity has no primary account, so its documents print no payment block. Set a primary account in Treasury. It is the one the letterhead and this tab will show."}
+              </Callout>
+            )}
+            {others > 0 && (
+              <p className="micro text-muted-foreground">
+                {tv("{{n}} other accounts in Treasury", { n: others })}
+              </p>
+            )}
+            {treasury.length === 0 && (
+              <EmptyState
+                title="No treasury accounts for this entity"
+                hint="Add them in Treasury. They carry the GL mapping this entity's payments post to."
+              />
+            )}
+          </Section>
+        );
+      })()}
 
       {editing && (
         <EntityChildModal
@@ -3356,6 +3649,7 @@ export function EntityDossier({
           onSaved={reload}
         />
       )}
+      {confirmDialog}
     </div>
     </SectionHeadingLevel.Provider>
   );
@@ -3377,7 +3671,7 @@ export function EntityDossierPage() {
           to="/master/corporate-entities"
           className="text-muted-foreground hover:text-foreground"
         >
-          ← Corporate entities
+          ← {tr("Corporate Entities")}
         </AccessLink>
       </div>
       {/* No PageHeader here — the entity's own name is this page's h1. */}
@@ -3786,7 +4080,6 @@ function DocumentsTab({
         key: "document_number",
         label: "Reference Number",
         systemGenerated: true,
-        hint: "Generated automatically when the document is added.",
       },
       {
         key: "issuing_authority",
@@ -3802,39 +4095,40 @@ function DocumentsTab({
           value: s.establishment_id,
           label: s.name,
         })),
-        hint: "For a licence issued to one branch rather than the company as a whole.",
+        about: "For a licence issued to one branch rather than the company as a whole.",
       },
       { key: "issued_on", label: "Issued On", type: "date" },
       {
         key: "expires_on",
         label: "Expires On",
         type: "date",
-        hint: "Drives the renewals list.",
+        about: "Drives the renewals list.",
       },
       {
         key: "renewal_lead_days",
         label: "Warn This Many Days Ahead",
         type: "number",
-        hint: "Blank uses the document type's own lead time.",
+        about: "Blank uses the document type's own lead time.",
       },
       {
         key: "physical_ref",
         label: "Paper Original Filed At",
         placeholder: "Box A-12",
-        hint: "Only for paper originals: where the hard copy is filed.",
+        about: "Only for paper originals: where the hard copy is filed.",
       },
       {
         key: "scan_file",
         label: "Document File",
         type: "file",
-        hint: "PDF or image (PNG, JPEG, WebP), up to 25 MB. Optional: you can attach it from the row later.",
+        hint: "PDF, PNG, JPEG or WebP, up to 25 MB.",
+        about: "Optional: a document can be recorded paper-only and its file attached from the row later.",
       },
       {
         key: "is_active",
         label: "Active",
         type: "checkbox",
         defaultValue: true,
-        hint: "A superseded certificate stays on file rather than being deleted.",
+        about: "A superseded certificate stays on file rather than being deleted.",
       },
       { key: "notes", label: "Notes", type: "textarea" },
     ],
@@ -3861,6 +4155,7 @@ function DocumentsTab({
       // body before writing the record.
       const body = childBody(values, Boolean(id), ["scan_file", "document_number"]);
       let documentId = id;
+      let createdRow: api.EntityDocument | null = null;
       if (id) {
         await api.updateEntityChild(entityId, "documents", id, body);
       } else {
@@ -3881,6 +4176,7 @@ function DocumentsTab({
           throw new Error("The server did not return the new document's id.");
         }
         documentId = created.document_id;
+        createdRow = created;
       }
       if (scanFile instanceof File && documentId) {
         try {
@@ -3901,12 +4197,19 @@ function DocumentsTab({
           setUploadSuccess(true);
           await new Promise((resolve) => setTimeout(resolve, 450));
         } catch (uploadErr) {
-          // The record WAS created — re-throw so the modal surfaces the error,
-          // but do NOT pretend the attachment succeeded. The row stays so the
-          // operator can retry the attachment from the Scan control on the row
-          // instead of losing both record and file in one silent failure.
+          // The record WAS created: re-throw so the modal surfaces the error,
+          // but do NOT pretend the attachment succeeded. E-11: the error
+          // carries the created row, so the dialog becomes ITS edit and a
+          // second Save retries the upload on it rather than creating a twin.
           setUploadProgress(null);
           setUploadSuccess(false);
+          if (!id && createdRow) {
+            onSaved();
+            throw Object.assign(
+              uploadErr instanceof Error ? uploadErr : new Error(errMsg(uploadErr)),
+              { savedRow: createdRow as unknown as Record<string, unknown> },
+            );
+          }
           throw uploadErr;
         }
       }
@@ -3965,7 +4268,7 @@ function DocumentsTab({
       action={
         mayAddDoc && (
           <Button size="sm" onClick={() => setAdding("new")}>
-            Add document
+            {tr("Add Document")}
           </Button>
         )
       }
@@ -4150,7 +4453,7 @@ function DocumentsTab({
                       loading={verifyBusy === doc.document_id}
                       onClick={() => void verifyDocument(doc)}
                     >
-                      Verify
+                      {tr("Verify")}
                     </Button>
                   )}
                 {canEdit && (
@@ -4160,7 +4463,7 @@ function DocumentsTab({
                       variant="ghost"
                       onClick={() => setAdding(doc)}
                     >
-                      Edit
+                      {tr("Edit")}
                     </Button>
                     {mayRemoveDoc && (
                       <Button
@@ -4168,7 +4471,7 @@ function DocumentsTab({
                         variant="ghost"
                         onClick={() => onRemove(doc.document_id)}
                       >
-                        Remove
+                        {tr("Remove")}
                       </Button>
                     )}
                   </>
@@ -4198,8 +4501,15 @@ function DocumentsTab({
               : (adding as unknown as Record<string, unknown>)
           }
           onClose={() => setAdding(null)}
-          onSubmit={(values) =>
-            save(values, adding === "new" ? undefined : adding.document_id)
+          onSubmit={(values, createdRow) =>
+            save(
+              values,
+              createdRow
+                ? String(createdRow.document_id)
+                : adding === "new"
+                  ? undefined
+                  : adding.document_id,
+            )
           }
           uploadProgress={uploadProgress}
           uploadSuccess={uploadSuccess}
@@ -4273,6 +4583,7 @@ function LetterheadTab({
   canEdit?: boolean;
 }) {
   const toast = useToast();
+  const navigate = useNavigate();
   // `fresh`: the letterhead is composed from the addresses, registrations and
   // treasury accounts other tabs edit — a cached copy is the old PO box.
   // The way into Treasury (MOD-09) is offered only to someone who can open it.
@@ -4386,18 +4697,18 @@ function LetterheadTab({
           description="What cannot be derived: a strapline, payment terms, a jurisdiction clause. Per language, so a French document never falls back to English small print."
         >
           <p className="micro text-muted-foreground">
-            {tr("Editing")} {lang === "fr" ? tr("Français") : tr("English")} —{" "}
-            {tr("switch language on the page above.")}
+            {tr("Editing")} {lang === "fr" ? tr("Français") : tr("English")}.{" "}
+            {tr("Switch language on the page above.")}
           </p>
           {(["header_note", "footer_note", "legal_mentions"] as const).map(
             (base) => {
               const key = `${base}_${lang}`;
               const label =
                 base === "header_note"
-                  ? "Header note"
+                  ? tr("Header Note")
                   : base === "footer_note"
-                    ? "Footer note"
-                    : "Legal mentions";
+                    ? tr("Footer Note")
+                    : tr("Legal Mentions");
               return (
                 // Anchored per FIELD, not per panel: "the late-payment clause
                 // is missing" should ring the late-payment box, not the three
@@ -4449,8 +4760,8 @@ function LetterheadTab({
                 disabled={busy || !canEdit}
                 onChange={(ev) => patch({ paper_size: ev.target.value })}
               >
-                <option value="A4">A4 — 210 × 297 mm</option>
-                <option value="LETTER">US Letter — 216 × 279 mm</option>
+                <option value="A4">A4 (210 × 297 mm)</option>
+                <option value="LETTER">US Letter (216 × 279 mm)</option>
               </Select>
             </Field>
             <Field label="Logo Position">
@@ -4494,8 +4805,8 @@ function LetterheadTab({
               />
             </Field>
             <Field
-              label="Header Height (Mm)"
-              about="10 to 120. Blank uses the renderer's default."
+              label="Header Height"
+              about="In millimetres, 10 to 120. Blank uses the renderer's default."
             >
               <Input
                 type="number"
@@ -4515,8 +4826,8 @@ function LetterheadTab({
               />
             </Field>
             <Field
-              label="Footer Height (Mm)"
-              about="Reserve enough for the legal mentions, or they are clipped."
+              label="Footer Height"
+              about="In millimetres, 10 to 120. Reserve enough for the legal mentions, or they are clipped."
             >
               <Input
                 type="number"
@@ -4540,7 +4851,7 @@ function LetterheadTab({
           <div className="flex justify-end">
             {canEdit && (
               <Button loading={busy} disabled={!dirty || busy} onClick={saveText}>
-                Save wording and brand
+                {tr("Save Wording and Brand")}
               </Button>
             )}
           </div>
@@ -4568,15 +4879,16 @@ function LetterheadTab({
                   <button
                     type="button"
                     className="underline"
-                    onClick={() => window.location.assign("/master/treasury-accounts")}
+                    onClick={() => navigate("/master/treasury-accounts")}
                   >
-                    Open Treasury →
+                    {tr("Open Treasury")}
                   </button>
                 </>
               )}
             </Callout>
           )}
           <Select
+            aria-label={tr("Account the payment block prints")}
             value={remittance ?? ""}
             disabled={busy || !canEdit}
             onChange={(ev) =>
@@ -4596,9 +4908,9 @@ function LetterheadTab({
             <Button
               size="sm"
               variant="outline"
-              onClick={() => window.location.assign("/master/treasury-accounts")}
+              onClick={() => navigate("/master/treasury-accounts")}
             >
-              Manage accounts in Treasury →
+              {tr("Manage Accounts in Treasury")}
             </Button>
           )}
         </Section>
@@ -4679,7 +4991,9 @@ function StructureModal({
         // A relationship with no parent is meaningless; clear it together so the
         // pair can never disagree.
         relationship_type: parentId ? relationship || null : null,
-        ownership_percent: owned.trim() === "" ? null : Number(owned),
+        // E-18: with the parent cleared, the old percentage used to go on
+        // travelling, so a standalone company was saved as 60% owned by nobody.
+        ownership_percent: !parentId || owned.trim() === "" ? null : Number(owned),
         consolidates,
         is_group_parent: isGroupParent,
       });
@@ -4697,7 +5011,7 @@ function StructureModal({
     <Modal
       open
       onClose={onClose}
-      title="Group structure"
+      title={tr("Group Structure")}
       description="How this entity sits in the group. Changing it is recorded on the audit trail."
     >
       <div className="space-y-3">
@@ -4710,7 +5024,7 @@ function StructureModal({
             value={parentId || null}
             onChange={(id) => setParentId(id ?? "")}
             excludeIds={excludeIds}
-            emptyLabel={tr("— none —")}
+            emptyLabel={tr("None")}
           />
         </Field>
 
@@ -4721,7 +5035,7 @@ function StructureModal({
                 value={relationship}
                 onChange={(ev) => setRelationship(ev.target.value)}
               >
-                <option value="">—</option>
+                <option value="">{tr("Not Stated")}</option>
                 {entityCommon.RELATIONSHIP_TYPES.filter(
                   (r) => r !== "HEADQUARTERS",
                 ).map((r) => (
@@ -4771,10 +5085,10 @@ function StructureModal({
         {error && <ErrorState message={error} />}
         <div className="flex justify-end gap-2">
           <Button variant="ghost" onClick={onClose}>
-            Cancel
+            {tr("Cancel")}
           </Button>
           <Button loading={busy} disabled={busy} onClick={save}>
-            Save structure
+            {tr("Save Structure")}
           </Button>
         </div>
       </div>
@@ -4821,11 +5135,11 @@ function OpsReferencePrefixModal({ entityId, current, onClose, onSaved }: {
     <Modal
       open
       onClose={onClose}
-      title="Operation reference prefix"
+      title={tr("Operation Reference Prefix")}
       description="The two characters every operations file of this entity starts with. Fixed once a file has used it."
     >
       <div className="space-y-3">
-        <Field label="Prefix" about="Two characters, A. Z or 0 to 9. Unique across this tenant's entities.">
+        <Field label="Prefix" about="Two characters, letters A to Z or digits 0 to 9. Unique across this tenant's entities.">
           <Input
             value={prefix}
             onChange={(ev) => setPrefix(ev.target.value.toUpperCase().slice(0, 2))}
@@ -4836,14 +5150,14 @@ function OpsReferencePrefixModal({ entityId, current, onClose, onSaved }: {
         </Field>
         <p className="micro text-muted-foreground">
           A file would read <span className="font-mono">{(prefix || "SL")}7Z3K9QW2M4XBSM</span>. This is not the
-          invoice prefix — that is <span className="font-mono">{tr("Document prefix")}</span>, and it leads a different
+          invoice prefix: that is <span className="font-mono">{tr("Document Prefix")}</span>, and it leads a different
           set of numbers.
         </p>
         {error && <ErrorState message={error} />}
         <div className="flex justify-end gap-2">
           <Button variant="ghost" onClick={onClose}>{tr("Cancel")}</Button>
           <Button loading={busy} disabled={busy || prefix.length !== 2 || prefix === current} onClick={save}>
-            Save prefix
+            {tr("Save Prefix")}
           </Button>
         </div>
       </div>
@@ -4852,9 +5166,20 @@ function OpsReferencePrefixModal({ entityId, current, onClose, onSaved }: {
 }
 
 /**
- * Lifecycle change. The API owns the transition table — this offers every target
- * and lets a rejected move come back as a readable 409, rather than the client
- * keeping a second copy of the rules that can drift from the server's.
+ * Lifecycle change (audit E-03, front end).
+ *
+ * It offers only the moves the server allows from where the entity is: the
+ * table is `entityCommon.LIFECYCLE_TRANSITIONS`, the one the API enforces, so
+ * this is not a second copy that can drift. The modal used to offer every state
+ * and let a refused move come back as a 409 the reader had to decode.
+ *
+ * Archived is final, so it carries a Permanent pill and asks once more before
+ * it is sent. A reason is sent only for a move that needs one (E-18): a reason
+ * typed for Suspended, then a switch to Active, used to travel with the
+ * Active and land on the audit trail as the reason for reactivating.
+ *
+ * In LIVE the change may need an approval: the server answers `pending: true`
+ * and the toast says it was sent rather than claiming it is done.
  */
 function StatusModal({
   entity,
@@ -4868,22 +5193,43 @@ function StatusModal({
   onSaved: () => void;
 }) {
   const toast = useToast();
-  const current =
-    entity.registration_status || (entity.is_active ? "ACTIVE" : "DEACTIVATED");
-  const [status, setStatus] = React.useState<api.EntityLifecycle>(
-    current as api.EntityLifecycle,
-  );
+  const [confirm, confirmDialog] = useConfirm();
+  const current = (entity.registration_status ||
+    (entity.is_active ? "ACTIVE" : "DEACTIVATED")) as Lifecycle;
+  const moves = allowedMoves(current);
+  const [status, setStatus] = React.useState<Lifecycle | "">(moves[0] ?? "");
   const [reason, setReason] = React.useState("");
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
-  const needsReason = ["SUSPENDED", "DEACTIVATED", "ARCHIVED"].includes(status);
+  const reasonNeeded = status !== "" && needsReason(status);
 
   async function save() {
+    if (!status) return;
+    if (isFinal(status)) {
+      const ok = await confirm({
+        title: tv("Archive {{name}}?", { name: entity.legal_name }),
+        body: tr(
+          "Archived is final. The entity cannot be reactivated, and it stays only as history on the records that name it.",
+        ),
+        confirmLabel: tr("Archive Entity"),
+        cancelLabel: tr("Keep It"),
+        destructive: true,
+      });
+      if (!ok) return;
+    }
     setBusy(true);
     setError(null);
     try {
-      await api.setEntityStatus(entity.entity_id, status, reason || undefined);
-      toast.success("Status updated.");
+      const res = await api.setEntityStatus(
+        entity.entity_id,
+        status as api.EntityLifecycle,
+        reasonNeeded ? reason.trim() : undefined,
+      );
+      toast.success(
+        res && (res as { pending?: boolean }).pending
+          ? tr("Sent for Approval")
+          : tr("Status updated."),
+      );
       onSaved();
       onClose();
     } catch (e) {
@@ -4897,23 +5243,37 @@ function StatusModal({
     <Modal
       open
       onClose={onClose}
-      title="Change entity status"
-      description={`Currently ${enumLabel(current)}.`}
+      title={tr("Change Entity Status")}
+      description={tv("Currently {{status}}.", { status: lifecycleLabel(current) })}
     >
       <div className="space-y-3">
-        <Field label="New Status">
-          <Select
-            value={status}
-            onChange={(ev) => setStatus(ev.target.value as api.EntityLifecycle)}
-          >
-            {entityCommon.LIFECYCLE_STATES.map((s) => (
-              <option key={s} value={s}>
-                {enumLabel(s)}
-              </option>
-            ))}
-          </Select>
-        </Field>
-        {needsReason && (
+        {moves.length === 0 ? (
+          <Callout tone="info" title={tr("Archived is final")}>
+            {tr("An archived entity cannot move to another status.")}
+          </Callout>
+        ) : (
+          <Field label={tr("New Status")}>
+            <Select
+              value={status}
+              onChange={(ev) => setStatus(ev.target.value as Lifecycle)}
+            >
+              {moves.map((s) => (
+                <option key={s} value={s}>
+                  {lifecycleLabel(s)}
+                </option>
+              ))}
+            </Select>
+          </Field>
+        )}
+        {status !== "" && isFinal(status) && (
+          <div className="flex items-center gap-2">
+            <Pill tone="bad">{tr("Permanent")}</Pill>
+            <span className="text-sm text-muted-foreground">
+              {tr("Cannot be undone.")}
+            </span>
+          </div>
+        )}
+        {reasonNeeded && (
           <Field label={tr("Reason")} required about="Recorded on the audit trail.">
             <Input
               value={reason}
@@ -4923,29 +5283,31 @@ function StatusModal({
           </Field>
         )}
         {usage.subsidiaries > 0 &&
-          ["DEACTIVATED", "ARCHIVED"].includes(status) && (
+          (status === "DEACTIVATED" || status === "ARCHIVED") && (
             <Callout tone="warn">
-              This entity is the parent of {usage.subsidiaries} other{" "}
-              {usage.subsidiaries === 1 ? "entity" : "entities"}. Re-parent them
-              first.
+              {tv(
+                "This entity is the parent of {{n}} other entities. Re-parent them first.",
+                { n: usage.subsidiaries },
+              )}
             </Callout>
           )}
         {error && <ErrorState message={error} />}
         <div className="flex justify-end gap-2">
           <Button variant="ghost" onClick={onClose}>
-            Cancel
+            {tr("Cancel")}
           </Button>
-          <Button
-            loading={busy}
-            disabled={
-              busy || status === current || (needsReason && !reason.trim())
-            }
-            onClick={save}
-          >
-            Update status
-          </Button>
+          {moves.length > 0 && (
+            <Button
+              loading={busy}
+              disabled={busy || !status || (reasonNeeded && !reason.trim())}
+              onClick={() => void save()}
+            >
+              {tr("Update Status")}
+            </Button>
+          )}
         </div>
       </div>
+      {confirmDialog}
     </Modal>
   );
 }

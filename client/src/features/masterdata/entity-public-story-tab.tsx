@@ -50,6 +50,7 @@ import * as site from "@/lib/site-settings-api";
 import type { Entity } from "@/lib/masterdata-api";
 import { CountrySelect } from "@/components/country-select";
 import { coverage as coverageRule } from "@shared";
+import { countryName, letterheadAddress } from "./entity-labels";
 import { VaultPreviewDialog, type VaultPreviewDocument } from "@/components/vault-preview-dialog";
 
 /** One fact the system already holds. Read-only by design — see the header. */
@@ -232,16 +233,22 @@ export function EntityPublicStoryTab({
         <dl className="mt-3 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           <Fact label={tr("Legal name")} value={entity.legal_name} />
           <Fact label={tr("Trading name")} value={entity.trading_name} />
-          <Fact label={tr("Country")} value={entity.country_code} />
+          <Fact
+            label={tr("Country")}
+            value={entity.country_code ? countryName(entity.country_code) : null}
+          />
           <Fact
             label={tr("Registered address")}
             value={(() => {
-              if (entity.address) return entity.address;
-              const list = addresses || [];
-              const reg = list.find((a) => a.type === "REGISTERED") || list.find((a) => a.is_primary) || list[0] || null;
-              if (!reg) return null;
-              const parts = [reg.line1, reg.line2, reg.po_box ? `PO Box ${reg.po_box}` : null, [reg.postal_code, reg.city].filter(Boolean).join(" "), reg.region, reg.country_code].filter(Boolean);
-              return parts.join(", ") || null;
+              // E-18: the address ROWS first, the way the letterhead picks it
+              // (registered office, else primary). The legacy single-line
+              // `entity.address` is only the fallback for an entity that has
+              // none: preferring it showed an address the letterhead had
+              // stopped printing the day a registered office was added.
+              const reg = letterheadAddress(addresses || []);
+              if (!reg) return entity.address || null;
+              const parts = [reg.line1, reg.line2, reg.po_box ? `${tr("PO Box")} ${reg.po_box}` : null, [reg.postal_code, reg.city].filter(Boolean).join(" "), reg.region, reg.country_code ? countryName(reg.country_code) : null].filter(Boolean);
+              return parts.join(", ") || entity.address || null;
             })()}
           />
           <Fact
@@ -548,8 +555,8 @@ export function EntityPublicStoryTab({
                 {tr("It failed on")}{" "}
                 {d.cover_attachment.updated_at
                   ? dateDmy(d.cover_attachment.updated_at)
-                  : ""}{" "}
-                — {d.cover_attachment.last_error || tr("the server did not say why")}.{" "}
+                  : ""}
+                : {d.cover_attachment.last_error || tr("the server did not say why")}.{" "}
                 {d.cover_attachment.vault_doc_id
                   ? tr(
                       "The file reached storage but was never published, so the cover shown above is still the previous one. Try again: the stored copy is cleaned up automatically.",

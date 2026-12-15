@@ -24,12 +24,19 @@ const APPROVAL_SELECT = `
   SELECT at.*,
          COALESCE(w.name, at.decision_label) AS workflow_name,
          (at.workflow_id IS NULL) AS decided_on_record,
+         pcr.summary   AS subject,
+         COALESCE(at.open_url, CASE pcr.party_kind
+           WHEN 'client' THEN '/master/clients?focus=' || pcr.party_id::text
+           WHEN 'supplier' THEN '/master/suppliers?focus=' || pcr.party_id::text
+           WHEN 'corporate_entity' THEN '/master/corporate-entities/' || pcr.party_id::text
+         END) AS open_url,
          lr.kind       AS leave_kind,
          lr.starts_on  AS leave_starts,
          lr.ends_on    AS leave_ends,
          e.full_name   AS leave_employee
     FROM approval_task at
     LEFT JOIN workflow      w  ON w.workflow_id = at.workflow_id
+    LEFT JOIN party_change_request pcr ON at.entity_ref = 'party_change:' || pcr.change_request_id::text
     LEFT JOIN leave_request lr ON at.entity_ref = 'leave_allowance:' || lr.leave_request_id::text
     LEFT JOIN employee      e  ON e.employee_id = lr.employee_id`;
 
@@ -60,6 +67,10 @@ const approvals = (c, { userId = null, roleIds = [], moduleKeys = [], grants = [
           OR (at.assigned_user_id IS NULL
               AND (at.assigned_role_id IS NULL OR at.assigned_role_id = ANY($1::uuid[]))
               AND (at.module_key IS NULL
+                   -- A master-data change is decided by the role its chain
+                   -- names (D1): the role filter above already holds.
+                   OR (at.workflow_id IS NOT NULL AND at.assigned_role_id = ANY($1::uuid[])
+                       AND at.module_key = ANY(ARRAY['MOD-01','MOD-03','MOD-04']::citext[]))
                    OR (at.decide_action IS NULL AND at.module_key = ANY($3::citext[]))
                    -- A decision taken with another grant (decisions.js): shown
                    -- to holders of that grant, "<module>:<action>".

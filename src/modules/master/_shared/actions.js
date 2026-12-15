@@ -17,26 +17,98 @@ const { audit } = require("../../../shared/events/emit");
 const { asyncHandler, AppError } = require("../../../utils/errors");
 
 const actorOf = (req) => req.user || { user_id: null };
+
+/** The register's `approve` grant, for a decision with no chain behind it. */
+async function assertApproveGrant(req, moduleKey) {
+  if (req.user && req.user.is_ceo) return;
+  const identityCache = require("../../../shared/cache/identity-cache");
+  const grants = await req.identityDb((c) => identityCache.getGrants(c, { role_ids: (req.user && req.user.role_ids) || [], module: moduleKey }));
+  if (!grants.some((g) => g.can_approve === true)) {
+    throw new AppError("PERMISSION_DENIED", "This approval is for someone else to decide.", 403);
+  }
+}
 const opposite = (kind) => (kind === "client" ? "supplier" : "client");
 const MODULE_KEY = { client: "MOD-03", supplier: "MOD-04" };
 
+function makeDecide(kind) {
+  return async function decideChange(req, action) {
+    const actor = actorOf(req);
+    const crid = req.params.crid;
+    // The request must be this record's, whichever path decides it.
+    const task = await req.tenantDb(async (c) => {
+      const { rows } = await c.query("SELECT party_kind, party_id FROM party_change_request WHERE change_request_id = $1", [crid]);
+      if (!rows[0] || rows[0].party_kind !== kind || String(rows[0].party_id) !== String(req.params.id)) {
+        throw new AppError("NOT_FOUND", "Change request not found", 404);
+      }
+      return changeRequest.pendingTask(c, crid);
+    });
+    if (task && task.workflow_id) {
+      const { assertMayDecide } = require("../../workflow/approval-permission");
+      const { approvalActor } = require("../../workflow/workflow.controller");
+      const workflow = require("../../workflow/workflow.service");
+      await assertMayDecide(req, task.approval_task_id);
+      const decider = await approvalActor(req);
+      return req.tenantDb((c) => workflow.actApproval(c, {
+        approvalTaskId: task.approval_task_id, action, note: req.body && req.body.note,
+        ceoOverride: !!(req.body && req.body.ceo_override === true), actor: decider,
+      }));
+    }
+    await assertApproveGrant(req, (changeRequest.KIND[kind] || {}).moduleKey);
+    return req.tenantDb((c) => (action === "approve"
+      ? changeRequest.approve(c, { kind, partyId: req.params.id, changeRequestId: crid, actor })
+      : changeRequest.reject(c, { kind, partyId: req.params.id, changeRequestId: crid, note: req.body && req.body.note, actor })));
+  };
+}
+
+/** Who is reading, for the Pending Approval card's per-row answers. */
+const viewerOf = (req) => (req.user ? { user_id: req.user.user_id, role_ids: req.user.role_ids || [], is_ceo: req.user.is_ceo === true } : null);
+
 function build(kind) {
+  const decideChange = makeDecide(kind);
   const dossier = kind === "client" ? party360.clientDossier : party360.supplierDossier;
   return {
     dossier: asyncHandler(async (req, res) => {
       const canSee = await canSeeFinancials(req);
-      res.json({ data: await req.tenantDb((c) => dossier(c, { partyId: req.params.id, canSeeFinancials: canSee })) });
+      res.json({ data: await req.tenantDb((c) => dossier(c, { partyId: req.params.id, canSeeFinancials: canSee, viewer: viewerOf(req) })) });
     }),
     // Invoice-level aging drill-down for the 360's Aging cards (receivables for
     // a client, payables for a supplier) — ?bucket=current|d1_30|d31_60|d61_90|d90_plus.
     agingDetail: asyncHandler(async (req, res) =>
       res.json({ data: await req.tenantDb((c) => party360.agingDetail(c, { kind, partyId: req.params.id, bucket: req.query.bucket, asOf: req.query.as_of })) })),
-    block: asyncHandler(async (req, res) =>
-      res.json({ data: await req.tenantDb((c) => lifecycle.block(c, { kind, partyId: req.params.id, reason: req.body.reason, actor: actorOf(req) })) })),
-    unblock: asyncHandler(async (req, res) =>
-      res.json({ data: await req.tenantDb((c) => lifecycle.unblock(c, { kind, partyId: req.params.id, actor: actorOf(req) })) })),
-    verify: asyncHandler(async (req, res) =>
-      res.json({ data: await req.tenantDb((c) => lifecycle.verify(c, { kind, partyId: req.params.id, actor: actorOf(req) })) })),
+    // Block, Unblock and Verify (D1): anyone with the register's `edit` grant
+    // raises them; in LIVE the register's approval chain decides (202), in
+    // TEST they apply at once. The checks that would refuse the change run
+    // when it is RAISED too, so nobody waits on an approval that cannot apply.
+    block: asyncHandler(async (req, res) => {
+      const actor = actorOf(req);
+      const partyId = req.params.id;
+      if (changeRequest.isGoverned(req.env)) {
+        const data = await req.tenantDb((c) => changeRequest.raise(c, { kind, partyId, changeType: "BLOCK", payload: { reason: req.body.reason }, reason: req.body.reason, actor }));
+        return res.status(data && data.pending ? 202 : 200).json({ data });
+      }
+      return res.json({ data: await req.tenantDb((c) => lifecycle.block(c, { kind, partyId, reason: req.body.reason, actor })) });
+    }),
+    unblock: asyncHandler(async (req, res) => {
+      const actor = actorOf(req);
+      const partyId = req.params.id;
+      if (changeRequest.isGoverned(req.env)) {
+        const data = await req.tenantDb((c) => changeRequest.raise(c, { kind, partyId, changeType: "UNBLOCK", actor }));
+        return res.status(data && data.pending ? 202 : 200).json({ data });
+      }
+      return res.json({ data: await req.tenantDb((c) => lifecycle.unblock(c, { kind, partyId, actor })) });
+    }),
+    verify: asyncHandler(async (req, res) => {
+      const actor = actorOf(req);
+      const partyId = req.params.id;
+      if (changeRequest.isGoverned(req.env)) {
+        const data = await req.tenantDb(async (c) => {
+          await lifecycle.assertVerifiable(c, { kind, partyId });
+          return changeRequest.raise(c, { kind, partyId, changeType: "VERIFY", actor });
+        });
+        return res.status(data && data.pending ? 202 : 200).json({ data });
+      }
+      return res.json({ data: await req.tenantDb((c) => lifecycle.verify(c, { kind, partyId, actor })) });
+    }),
     // Converts FROM the opposite kind: /clients/convert-from-supplier/:id reads a
     // supplier id and returns a draft client (Hard Rule 2).
     convert: asyncHandler(async (req, res) =>
@@ -59,21 +131,24 @@ function build(kind) {
       const actor = actorOf(req);
       const { survivor_id: survivorId, loser_id: loserId } = req.body;
       if (changeRequest.isGoverned(req.env)) {
-        const data = await req.tenantDb((c) => changeRequest.open(c, {
-          kind, partyId: survivorId, changeType: "MERGE", payload: { survivor_id: survivorId, loser_id: loserId },
-          reason: `Merge ${loserId} into ${survivorId}`, actor,
-        }));
-        return res.status(202).json({ data });
+        const data = await req.tenantDb(async (c) => {
+          await merge.mergePreview(c, { kind, survivorId, loserId });
+          // The reason names both records (audit A-04), never two ids.
+          return changeRequest.raise(c, { kind, partyId: survivorId, changeType: "MERGE", payload: { survivor_id: survivorId, loser_id: loserId }, actor });
+        });
+        return res.status(data && data.pending ? 202 : 200).json({ data });
       }
       const data = await req.tenantDb((c) => merge.merge(c, { kind, survivorId, loserId, actor }));
       return res.json({ data });
     }),
 
-    // Sensitive-field / merge maker-checker decisions (§8) — a second authorizer.
-    approveChange: asyncHandler(async (req, res) =>
-      res.json({ data: await req.tenantDb((c) => changeRequest.approve(c, { kind, partyId: req.params.id, changeRequestId: req.params.crid, actor: actorOf(req) })) })),
-    rejectChange: asyncHandler(async (req, res) =>
-      res.json({ data: await req.tenantDb((c) => changeRequest.reject(c, { kind, partyId: req.params.id, changeRequestId: req.params.crid, actor: actorOf(req) })) })),
+    // A decision from the 360's Pending Approval card (D1). A request on the
+    // register's chain is decided THROUGH the chain, exactly as Control ·
+    // Approvals decides it: the step's role (or the approve grant), never the
+    // requester, the next step opened or the change applied. A request whose
+    // chain was deleted is decided on the record, with the approve grant.
+    approveChange: asyncHandler(async (req, res) => res.json({ data: await decideChange(req, "approve") })),
+    rejectChange: asyncHandler(async (req, res) => res.json({ data: await decideChange(req, "reject") })),
 
     // Masked-bank reveal (§3.5) — finance/CEO only; the reveal is audited on the
     // immutable ledger (who / when / which account) and returns the unmasked
@@ -101,4 +176,5 @@ function build(kind) {
   };
 }
 
-module.exports = { build, maskBank };
+module.exports = {
+  viewerOf, build, maskBank, assertApproveGrant, makeDecide };

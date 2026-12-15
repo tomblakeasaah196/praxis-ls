@@ -34,22 +34,29 @@ router.get("/:id/360", requirePermission(MODULE, "view"), controller.dossier);
 router.get("/:id/aging", requirePermission(MODULE, "view"), controller.agingDetail);
 router.post("/", requirePermission(MODULE, "create"), validator.create, controller.create);
 router.patch("/:id", requirePermission(MODULE, "edit"), validator.update, controller.update);
+// Discard a DRAFT supplier with no history (A-06), as a client draft is
+// discarded: the register's `delete` right; the check lets the screen say
+// "Deactivate instead" before asking to confirm.
+router.get("/:id/discard-check", requirePermission(MODULE, "delete"), controller.discardCheck);
+router.delete("/:id", requirePermission(MODULE, "delete"), controller.discard);
 
 // Manual hard block (reason required); verify doubles as AVL-approval and is the
 // digital-scan gate (Hard Rule 9).
-router.post("/:id/block", requirePermission(MODULE, "approve"), validate(partyCommon.blockReason), controller.block);
-router.post("/:id/unblock", requirePermission(MODULE, "approve"), controller.unblock);
-router.post("/:id/verify", requirePermission(MODULE, "approve"), controller.verify);
+router.post("/:id/block", requirePermission(MODULE, "edit"), validate(partyCommon.blockReason), controller.block);
+router.post("/:id/unblock", requirePermission(MODULE, "edit"), controller.unblock);
+router.post("/:id/verify", requirePermission(MODULE, "edit"), controller.verify);
 
-// Governed merge (§5.2) — CEO/Admin (`approve`). In LIVE it opens a maker-checker
+// Governed merge (§5.2): raised with `edit`; in LIVE the register's chain decides it
 // change request; in TEST/sandbox it merges directly. Preview is read-only.
 router.post("/:id/merge-preview", requirePermission(MODULE, "view"), validate(partyCommon.mergeRequest), controller.mergePreview);
-router.post("/:id/merge", requirePermission(MODULE, "approve"), validate(partyCommon.mergeRequest), controller.merge);
+router.post("/:id/merge", requirePermission(MODULE, "edit"), validate(partyCommon.mergeRequest), controller.merge);
 // Copy chosen sections from a converted party's linked origin (§6).
 router.post("/:id/copy-from-origin", requirePermission(MODULE, "edit"), validate(partyCommon.cloneFromOrigin), controller.cloneFromOrigin);
-// Sensitive-field / merge maker-checker decisions (§8) — a second authorizer.
-router.post("/:id/change-requests/:crid/approve", requirePermission(MODULE, "approve"), controller.approveChange);
-router.post("/:id/change-requests/:crid/reject", requirePermission(MODULE, "approve"), controller.rejectChange);
+// Decisions from the 360's Pending Approval card (D1). Who may decide is the
+// chain's step (its role, or the approve grant), checked in the handler on the
+// task itself, exactly as Control · Approvals checks it.
+router.post("/:id/change-requests/:crid/approve", requirePermission(MODULE, "view"), validate(partyCommon.changeDecision), controller.approveChange);
+router.post("/:id/change-requests/:crid/reject", requirePermission(MODULE, "view"), validate(partyCommon.changeDecision), controller.rejectChange);
 // Masked-bank reveal (§3.5) — finance/CEO enforced in the handler; audited.
 router.post("/:id/banks/:bankId/reveal", requirePermission(MODULE, "view"), controller.revealBank);
 

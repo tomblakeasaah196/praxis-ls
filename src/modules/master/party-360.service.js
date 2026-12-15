@@ -77,7 +77,10 @@ async function clientOpenInvoices(c, partyId) {
  *  whole — so its full amount_ttc is the outstanding balance. */
 async function supplierOpenInvoices(c, partyId) {
   const { rows } = await c.query(
-    `SELECT supplier_invoice_id AS id, doc_number, due_on, amount_ttc AS amount
+    // P-03: a bill is summed in the base currency (amount × its own posted
+    // fx_rate, 1 for a base-currency bill) and shown in its own.
+    `SELECT supplier_invoice_id AS id, doc_number, due_on, amount_ttc * fx_rate AS amount,
+            currency, amount_ttc AS amount_doc
        FROM supplier_invoice WHERE supplier_id = $1 AND status = 'POSTED_LOCKED'`,
     [partyId],
   );
@@ -93,6 +96,7 @@ function annotateAging(rows, asOf) {
       doc_number: r.doc_number || null,
       due_on: r.due_on || null,
       amount: Number(r.amount) || 0,
+      ...(r.currency ? { currency: String(r.currency).trim(), amount_doc: Number(r.amount_doc) || 0 } : {}),
       bucket: bucketOf(daysOver),
       days_overdue: daysOver !== null && daysOver > 0 ? daysOver : 0,
       days_until_due: daysOver !== null && daysOver < 0 ? -daysOver : null,
@@ -228,15 +232,15 @@ async function supplierKpis(c, partyId) {
   const payable = await one(
     c,
     `SELECT
-       COALESCE(SUM(amount_ttc) FILTER (WHERE status = 'POSTED_LOCKED'), 0) AS payables,
-       COALESCE(SUM(amount_ttc) FILTER (WHERE status = 'POSTED_LOCKED' AND due_on < CURRENT_DATE), 0) AS overdue,
+       COALESCE(SUM(amount_ttc * fx_rate) FILTER (WHERE status = 'POSTED_LOCKED'), 0) AS payables,
+       COALESCE(SUM(amount_ttc * fx_rate) FILTER (WHERE status = 'POSTED_LOCKED' AND due_on < CURRENT_DATE), 0) AS overdue,
        MIN(due_on) FILTER (WHERE status = 'POSTED_LOCKED' AND due_on < CURRENT_DATE) AS oldest_due
      FROM supplier_invoice WHERE supplier_id = $1`,
     [partyId],
   );
   const ytd = await one(
     c,
-    `SELECT COALESCE(SUM(amount_ttc), 0) AS v FROM supplier_invoice
+    `SELECT COALESCE(SUM(amount_ttc * fx_rate), 0) AS v FROM supplier_invoice
       WHERE supplier_id = $1 AND status = ANY($2)
         AND date_part('year', created_at) = date_part('year', CURRENT_DATE)`,
     [partyId, SUPPLIER_POSTED],
@@ -254,10 +258,17 @@ async function supplierKpis(c, partyId) {
 }
 
 /** GET /clients/:id/360 */
-async function clientDossier(c, { partyId, canSeeFinancials = false }) {
+async function clientDossier(c, { partyId, canSeeFinancials = false, viewer = null }) {
   const party = await one(
     c,
-    "SELECT cm.*, ct.name AS category_name FROM client_master cm LEFT JOIN client_type ct ON ct.client_type_id = cm.client_type_id WHERE cm.client_id = $1",
+    `SELECT cm.*, ct.name AS category_name,
+            -- P-10: the converted copy is the newer of a linked pair; only it
+            -- copies sections from its origin.
+            (s.supplier_id IS NOT NULL AND s.created_at <= cm.created_at) AS is_converted_copy
+       FROM client_master cm
+       LEFT JOIN client_type ct ON ct.client_type_id = cm.client_type_id
+       LEFT JOIN supplier_master s ON s.supplier_id = cm.linked_supplier_id
+      WHERE cm.client_id = $1`,
     [partyId],
   );
   if (!party.client_id) throw new AppError("NOT_FOUND", "Client not found", 404);
@@ -295,17 +306,22 @@ async function clientDossier(c, { partyId, canSeeFinancials = false }) {
   const [aliases, duplicate_candidates, pending_changes] = [
     await aliasesFor(c, "client", partyId),
     await duplicatesFor(c, "client", party, coll.registrations),
-    await changeRequest.pendingFor(c, { kind: "client", partyId }),
+    await changeRequest.pendingFor(c, { kind: "client", partyId, viewer }),
   ];
 
   return { party, kpis, compliance: comp, gl_parity: parity, ...coll, dossiers, invoices, receipts, advances, aliases, duplicate_candidates, pending_changes };
 }
 
 /** GET /suppliers/:id/360 */
-async function supplierDossier(c, { partyId, canSeeFinancials = false }) {
+async function supplierDossier(c, { partyId, canSeeFinancials = false, viewer = null }) {
   const party = await one(
     c,
-    "SELECT sm.*, st.name AS category_name FROM supplier_master sm LEFT JOIN supplier_type st ON st.supplier_type_id = sm.supplier_type_id WHERE sm.supplier_id = $1",
+    `SELECT sm.*, st.name AS category_name,
+            (cm.client_id IS NOT NULL AND cm.created_at <= sm.created_at) AS is_converted_copy
+       FROM supplier_master sm
+       LEFT JOIN supplier_type st ON st.supplier_type_id = sm.supplier_type_id
+       LEFT JOIN client_master cm ON cm.client_id = sm.linked_client_id
+      WHERE sm.supplier_id = $1`,
     [partyId],
   );
   if (!party.supplier_id) throw new AppError("NOT_FOUND", "Supplier not found", 404);
@@ -317,7 +333,7 @@ async function supplierDossier(c, { partyId, canSeeFinancials = false }) {
     await compliance.glParity(c, { kind: "supplier", partyId }),
   ];
   const purchase_orders = (await c.query("SELECT po_id, doc_number, total_ttc, status, created_at FROM purchase_order WHERE supplier_id = $1 ORDER BY created_at DESC LIMIT 25", [partyId])).rows;
-  const supplier_invoices = (await c.query("SELECT supplier_invoice_id, doc_number, amount_ttc, wht_total, status, due_on, created_at FROM supplier_invoice WHERE supplier_id = $1 ORDER BY created_at DESC LIMIT 25", [partyId])).rows;
+  const supplier_invoices = (await c.query("SELECT supplier_invoice_id, doc_number, amount_ttc, wht_total, currency, fx_rate, status, due_on, created_at FROM supplier_invoice WHERE supplier_id = $1 ORDER BY created_at DESC LIMIT 25", [partyId])).rows;
 
   // 360 richness (§3): AVL scorecard (computed on load), aliases, likely
   // duplicates, and any pending change requests.
@@ -325,7 +341,7 @@ async function supplierDossier(c, { partyId, canSeeFinancials = false }) {
     await supplierScorecard.evaluate(c, { supplierId: partyId }),
     await aliasesFor(c, "supplier", partyId),
     await duplicatesFor(c, "supplier", party, coll.registrations),
-    await changeRequest.pendingFor(c, { kind: "supplier", partyId }),
+    await changeRequest.pendingFor(c, { kind: "supplier", partyId, viewer }),
   ];
 
   return { party, kpis, compliance: comp, gl_parity: parity, ...coll, purchase_orders, supplier_invoices, scorecard, aliases, duplicate_candidates, pending_changes };

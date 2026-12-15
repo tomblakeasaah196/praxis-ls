@@ -19,7 +19,7 @@
  */
 import * as React from "react";
 import { describe, it, expect, vi } from "vitest";
-import { screen } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import {
@@ -264,6 +264,8 @@ describe("Corporate entities 360 · a View-only role is offered no write control
     await openTab("Overview", VIEW_ONLY, VIEW_GRANTS);
     expect(screen.queryByRole("button", { name: /change status/i })).toBeNull();
     expect(screen.queryByRole("button", { name: /edit details/i })).toBeNull();
+    // D3: nor the ⋮ that holds Change Status and the other occasional moves.
+    expect(screen.queryByRole("button", { name: /entity actions/i })).toBeNull();
     // The inline "Change" beside the operation reference prefix goes too.
     expect(screen.queryByRole("button", { name: /^change$/i })).toBeNull();
   });
@@ -291,11 +293,16 @@ describe("Corporate entities 360 · a View-only role is offered no write control
 describe("Corporate entities 360 · a role that holds create and edit sees what it saw before", () => {
   const GRANTS = { "MOD-01": ["create", "edit"], ...WITH_STORY };
 
-  it("header: Change Status and Edit Details", async () => {
+  it("header: Edit Details in view, Change Status behind the ⋮ (D3)", async () => {
+    const user = userEvent.setup();
     await openTab("Overview", EDITOR, GRANTS);
-    expect(screen.getByRole("button", { name: /change status/i })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /edit details/i })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /change status/i })).toBeNull();
     expect(screen.getByRole("button", { name: /^change$/i })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /entity actions/i }));
+    const menu = await screen.findByRole("menu");
+    expect(within(menu).getByRole("menuitem", { name: /change status/i })).toBeInTheDocument();
+    expect(within(menu).getByRole("menuitem", { name: /edit group structure/i })).toBeInTheDocument();
   });
 
   it("registrations: Add and Edit, but no Remove without the delete grant, and no Verify without approve", async () => {
@@ -339,7 +346,7 @@ describe("Corporate entities 360 · a role that holds create and edit sees what 
 
   it("tax registrations: Add and Edit", async () => {
     await openTab("Tax & jurisdiction", EDITOR, GRANTS);
-    expect(screen.getByRole("button", { name: /add registration/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /add tax registration/i })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /^edit$/i })).toBeInTheDocument();
   });
 

@@ -42,6 +42,8 @@ export function TrashPage() {
   const toast = useToast();
   const canClient = useCan("MOD-03")("delete");
   const canSupplier = useCan("MOD-04")("delete");
+  // A corporate entity's documents come here too (audit E-01).
+  const canEntity = useCan("MOD-01")("delete");
   const canPurge = useCan("MOD-64")("delete");
 
   React.useEffect(() => setPage(0), [search]);
@@ -59,7 +61,9 @@ export function TrashPage() {
       ? canClient || canPurge
       : row.trash_kind === "supplier"
         ? canSupplier || canPurge
-        : row.trash_kind === "library"
+        : row.trash_kind === "entity"
+          ? canEntity || canPurge
+          : row.trash_kind === "library"
           ? canPurge
           : false;
 

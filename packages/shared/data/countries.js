@@ -475,7 +475,7 @@ const OHADA_REQUIREMENTS = [
   {
     kind: "NIU",
     label_fr: "Numéro d'Identifiant Unique",
-    label_en: "Unique Taxpayer Number",
+    label_en: "NIU (Taxpayer Number)",
     regex: "^[A-Za-z0-9]{8,20}$",
     placeholder: "P0123456789A",
     required: true,
@@ -483,7 +483,7 @@ const OHADA_REQUIREMENTS = [
   {
     kind: "RCCM",
     label_fr: "Registre du Commerce et du Crédit Mobilier",
-    label_en: "Trade & Personal Property Credit Register",
+    label_en: "RCCM (Trade Register)",
     regex: "^[A-Za-z0-9/\\-]{6,30}$",
     placeholder: "RC/DLA/2020/B/1234",
     required: true,

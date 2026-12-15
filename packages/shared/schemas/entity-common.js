@@ -130,6 +130,38 @@ const LIFECYCLE_STATES = [
   "DEACTIVATED",
   "ARCHIVED",
 ];
+/**
+ * Which lifecycle moves are legal, from each state.
+ *
+ * ONE table for both halves (audit E-03): the API's `assertTransition` refuses
+ * anything not listed here, and the dossier's Change Status dialog offers only
+ * what is listed here, so the screen never offers a move the server refuses.
+ *
+ * ARCHIVED is terminal: an entity with ledger history can never be deleted, and
+ * "archived then quietly reactivated" is how a dormant company's books get mixed
+ * into a live period. DRAFT and PENDING_REVIEW can reach DEACTIVATED ("abandon
+ * this draft") so the legacy POST /entities/:id/active route, which maps false
+ * to DEACTIVATED from whatever state it finds, stays total.
+ */
+const LIFECYCLE_TRANSITIONS = Object.freeze({
+  DRAFT: ["PENDING_REVIEW", "ACTIVE", "DEACTIVATED", "ARCHIVED"],
+  PENDING_REVIEW: ["ACTIVE", "DRAFT", "DEACTIVATED", "ARCHIVED"],
+  ACTIVE: ["SUSPENDED", "DEACTIVATED"],
+  SUSPENDED: ["ACTIVE", "DEACTIVATED"],
+  DEACTIVATED: ["ACTIVE", "ARCHIVED"],
+  ARCHIVED: [],
+});
+/** What a person reads for each state: a status pill is chrome, so Title Case. */
+const LIFECYCLE_LABELS = Object.freeze({
+  DRAFT: "Draft",
+  PENDING_REVIEW: "Pending Review",
+  ACTIVE: "Active",
+  SUSPENDED: "Suspended",
+  DEACTIVATED: "Deactivated",
+  ARCHIVED: "Archived",
+});
+/** The states a move INTO needs a written reason for: the audit trail's whole point. */
+const LIFECYCLE_REASON_REQUIRED = Object.freeze(["SUSPENDED", "DEACTIVATED", "ARCHIVED"]);
 const ACCOUNTING_FRAMEWORKS = [
   "OHADA",
   "IFRS",
@@ -238,7 +270,7 @@ const withPersonRules = (schema) =>
       (v) => v.holder_type !== "COMPANY" || (!v.date_of_birth && !v.id_number),
       {
         message:
-          "A company holder has no date of birth or personal ID — use the registration number.",
+          "A company holder has no date of birth or personal ID: use the registration number.",
         path: ["holder_type"],
       },
     )
@@ -328,7 +360,7 @@ const withAddressRules = (schema) =>
       [v.public_label_fr, v.public_label_en].some((l) => l && String(l).trim()),
     {
       message:
-        "A public address needs the label visitors will read beside it — write it in at least one language.",
+        "A public address needs the label visitors will read beside it. Write it in at least one language.",
       path: ["public_label_fr"],
     },
   );
@@ -890,7 +922,7 @@ exports.opsReferencePrefix = z.object({
     .string()
     .trim()
     .toUpperCase()
-    .regex(/^[A-Z0-9]{2}$/, "Two characters, A-Z or 0-9 — e.g. SL"),
+    .regex(/^[A-Z0-9]{2}$/, "Two characters, letters A to Z or digits 0 to 9, for example SL."),
 });
 
 /*
@@ -1044,6 +1076,9 @@ exports.ADDRESS_TYPES = ADDRESS_TYPES;
 exports.ESTABLISHMENT_KINDS = ESTABLISHMENT_KINDS;
 exports.RELATIONSHIP_TYPES = RELATIONSHIP_TYPES;
 exports.LIFECYCLE_STATES = LIFECYCLE_STATES;
+exports.LIFECYCLE_TRANSITIONS = LIFECYCLE_TRANSITIONS;
+exports.LIFECYCLE_LABELS = LIFECYCLE_LABELS;
+exports.LIFECYCLE_REASON_REQUIRED = LIFECYCLE_REASON_REQUIRED;
 exports.ACCOUNTING_FRAMEWORKS = ACCOUNTING_FRAMEWORKS;
 exports.CONTACT_ROLE_TAGS = CONTACT_ROLE_TAGS;
 exports.TAX_KINDS = TAX_KINDS;

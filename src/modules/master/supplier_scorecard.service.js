@@ -41,10 +41,20 @@ function computeScores(i = {}) {
   const overall = clamp(
     on_time * 0.3 + compliance * 0.25 + disputes * 0.2 + responsiveness * 0.1 + claims * 0.1 + safety * 0.05,
   );
+  // P-11 (parties audit, 14/12/2026): which sub-scores are a fallback rather
+  // than a measurement. The 360 hides these instead of printing 90 and 85 as
+  // if they had been measured.
+  const estimated = [
+    ...(poDecided > 0 ? [] : ["score_on_time"]),
+    "score_claims",
+    ...(i.poTotal > 0 ? [] : ["score_disputes"]),
+    ...((i.activity || 0) > 0 ? [] : ["score_responsiveness"]),
+    "score_safety",
+  ];
   return {
     score_on_time: on_time, score_claims: claims, score_disputes: disputes,
     score_responsiveness: responsiveness, score_safety: safety, score_compliance: compliance,
-    score_overall: overall,
+    score_overall: overall, estimated,
   };
 }
 

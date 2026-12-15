@@ -67,9 +67,26 @@ describe("moveToTrash", () => {
     expect(c.query).not.toHaveBeenCalled();
   });
 
-  test("an entity document is not a kind the Trash takes", async () => {
+  test("a corporate entity's document goes to the Trash too (audit E-01)", async () => {
+    const c = fakeClient([
+      [/FROM app_user/, { rows: [] }],
+      [/UPDATE document_vault/, { rows: [{ doc_id: "v-9" }] }],
+    ]);
+    const row = { document_id: "d-9", entity_id: "e-1", vault_id: "v-9" };
+    expect(await trash.moveToTrash(c, { kind: "entity", partyId: "e-1", row })).toEqual({ doc_id: "v-9" });
+    const upd = c.calls.find((x) => /UPDATE document_vault/.test(x.sql));
+    expect(JSON.parse(upd.params[2])).toEqual({ kind: "entity", table: "entity_document", party_id: "e-1", row });
+    expect(trash.removeModuleOf("entity")).toBe("MOD-01");
+  });
+
+  test("an entity has no compliance run, so nothing is re-read after one moves", async () => {
+    await trash.recheckCompliance({}, "entity", "e-1");
+    expect(compliance.sync).not.toHaveBeenCalled();
+  });
+
+  test("a kind the Trash does not know takes nothing", async () => {
     const c = fakeClient([]);
-    expect(await trash.moveToTrash(c, { kind: "entity", partyId: "e-1", row: ROW })).toBeNull();
+    expect(await trash.moveToTrash(c, { kind: "treasury", partyId: "t-1", row: ROW })).toBeNull();
     expect(c.query).not.toHaveBeenCalled();
   });
 });

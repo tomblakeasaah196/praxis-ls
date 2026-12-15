@@ -51,6 +51,7 @@ import { useConfirm } from "@/components/ui/use-confirm";
 import { tr } from "@/lib/i18n";
 import * as api from "@/lib/masterdata-api";
 import { errMsg } from "@/lib/use-resource";
+import { addressTypeLabel, entityTabLabel } from "./entity-labels";
 import { layoutOf, moveBlock, nudge, patchBlock, type Layout, type Zone } from "./letterhead-layout";
 
 type Lang = "fr" | "en";
@@ -171,7 +172,7 @@ function CanvasBlock({
     if (block.empty) {
       return (
         <span className="micro italic" style={{ color: PRINT.muted }}>
-          {label} — {tr("nothing to print")}
+          {label}: {tr("nothing to print")}
         </span>
       );
     }
@@ -215,7 +216,7 @@ function CanvasBlock({
       role="button"
       tabIndex={0}
       aria-pressed={selected}
-      aria-label={`${label}${block.empty ? ` — ${tr("nothing to print")}` : ""}`}
+      aria-label={`${label}${block.empty ? `: ${tr("nothing to print")}` : ""}`}
       draggable={!readOnly}
       onDragStart={(e) => {
         e.dataTransfer.effectAllowed = "move";
@@ -460,8 +461,7 @@ function Inspector({
         <Button size="sm" variant="outline" onClick={onJump}>
           {block.source.tab === "Letterhead"
             ? tr("Go to this setting")
-            : `${tr("Edit in")} ${block.source.tab}`}{" "}
-          →
+            : `${tr("Edit in")} ${entityTabLabel(block.source.tab)}`}
         </Button>
       )}
 
@@ -479,8 +479,8 @@ function Inspector({
         // new capability every form in the product needs.
         <div data-field="logo">
           <Field
-            label={tr("Mark Height (Mm)")}
-            about={tr("4-60. It does not shrink with the page. The image itself is set on the entity's own form.")}
+            label={tr("Mark Height")}
+            about={tr("In millimetres, 4 to 60. It does not shrink with the page. The image itself is set on the entity's own form.")}
           >
             <Input
               type="number"
@@ -709,9 +709,10 @@ function AddressPanel({
   const describe = (id: string | null | undefined) => {
     const r = rows.find((a) => a.address_id === id);
     if (!r) return tr("none");
-    return `${tr(r.type === "MAILING" ? "Postal" : r.type === "REGISTERED" ? "Registered" : r.type)} — ${
-      r.po_box ? `${tr("PO Box")} ${r.po_box}` : r.line || "—"
-    }`;
+    // E-14: the type's label, never the raw code ("BRANCH"), and a colon
+    // where an em dash used to join the two halves (E-12).
+    const where = r.po_box ? `${tr("PO Box")} ${r.po_box}` : r.line || "";
+    return where ? `${addressTypeLabel(r.type)}: ${where}` : addressTypeLabel(r.type);
   };
   const option = (r: (typeof rows)[number]) => (
     <option key={r.address_id} value={r.address_id}>
@@ -994,7 +995,7 @@ export function LetterheadStudio({
           <p className="micro text-muted-foreground">
             {tr("Header")} {comp.height.header_mm}
             {tr("mm")} · {tr("Footer")} {comp.height.footer_mm}
-            {tr("mm")} · {cfg.paper_size}
+            {tr("mm")} · {cfg.paper_size === "LETTER" ? tr("US Letter") : "A4"}
           </p>
         </div>
 

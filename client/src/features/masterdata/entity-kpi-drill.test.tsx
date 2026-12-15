@@ -267,6 +267,30 @@ describe("Corporate entities · KPI drill-ins", () => {
     expect(within(row).getByText("Validated")).toBeInTheDocument();
   });
 
+  it("E-08: names an entry by its number, never by a slice of its id", async () => {
+    renderScreen(<EntityDossier entityId="e1" onEdit={() => {}} />, {
+      routes: routes({
+        "/journal-entries": [
+          { ...JOURNAL[0], source_doc_ref: null, entry_no: 42 },
+          {
+            ...JOURNAL[0],
+            entry_id: "6f1c2a9e-0000-4000-8000-000000000000",
+            source_doc_ref: null,
+            entry_no: null,
+            description: "Opening balance",
+          },
+        ],
+      }),
+    });
+    const user = userEvent.setup();
+    await user.click(
+      await screen.findByRole("button", { name: /^open journal entries$/i }),
+    );
+    expect(await screen.findByText("#42")).toBeInTheDocument();
+    const row = screen.getByText("Opening balance").closest("tr") as HTMLElement;
+    expect(within(row).queryByText(/6f1c2a9e/)).toBeNull();
+  });
+
   it("lists subsidiaries from the structure the dossier already holds", async () => {
     open();
     const user = userEvent.setup();

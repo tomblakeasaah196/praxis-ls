@@ -72,6 +72,36 @@ describe("entity lifecycle transitions", () => {
     }
     expect(() => rules.assertReasonFor("ACTIVE", "")).not.toThrow();
   });
+
+  it("names the statuses as a person reads them, never as raw enums (E-03)", () => {
+    let message = "";
+    try {
+      rules.assertTransition("ACTIVE", "ARCHIVED");
+    } catch (e) {
+      message = e.message;
+    }
+    expect(message).toBe(
+      "An entity cannot go from Active to Archived. From Active it can move to Suspended or Deactivated.",
+    );
+    expect(message).not.toMatch(/ACTIVE|ARCHIVED|SUSPENDED|DEACTIVATED/);
+    expect(message).not.toMatch(/\u2014/);
+    expect(() => rules.assertTransition("ARCHIVED", "ACTIVE")).toThrow(
+      "Archived is final.",
+    );
+    expect(() => rules.assertReasonFor("PENDING_REVIEW", "")).not.toThrow();
+    expect(() => rules.assertReasonFor("SUSPENDED", "")).toThrow(
+      "Give a reason for moving this entity to Suspended.",
+    );
+  });
+
+  it("reads its table from the shared schema the dialog offers from", () => {
+    const { entityCommon } = require("@praxis/shared");
+    expect(rules.TRANSITIONS).toBe(entityCommon.LIFECYCLE_TRANSITIONS);
+    for (const s of entityCommon.LIFECYCLE_STATES) {
+      expect(entityCommon.LIFECYCLE_LABELS[s]).toBeTruthy();
+      expect(Array.isArray(entityCommon.LIFECYCLE_TRANSITIONS[s])).toBe(true);
+    }
+  });
 });
 
 describe("group structure cycle guard", () => {

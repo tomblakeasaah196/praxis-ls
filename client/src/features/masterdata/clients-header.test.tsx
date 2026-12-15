@@ -70,7 +70,7 @@ describe("Clients header", () => {
 
     // The info button beside the title is not an action. The other three are.
     expect(buttons.filter((n) => n && !/about this page/i.test(n))).toEqual([
-      "New client",
+      "New Client",
       "Settings",
       "More Actions, 2 waiting",
     ]);
@@ -108,7 +108,7 @@ describe("Suppliers header", () => {
     const user = userEvent.setup();
     renderScreen(<SuppliersPage />, { routes, path: "/master/suppliers" });
 
-    expect(await screen.findByRole("button", { name: "New supplier" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "New Supplier" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Settings" })).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "More Actions" }));

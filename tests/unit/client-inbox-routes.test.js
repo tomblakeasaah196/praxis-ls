@@ -103,7 +103,9 @@ describe("a client's account manager", () => {
   });
 
   it("is chosen from a list gated like naming one, and reachable before /:id swallows it", () => {
-    expect(gateOn(clients, "get", "/account-manager-candidates")).toEqual([["MOD-03", "edit"], ["MOD-64C", "edit"]]);
+    // F-11 (parties audit, 14/12/2026): New Client offers the picker, so a
+    // role that may only create a client reads it too.
+    expect(gateOn(clients, "get", "/account-manager-candidates")).toEqual([["MOD-03", "create"], ["MOD-03", "edit"], ["MOD-64C", "edit"]]);
     const at = (path) => clients.stack.findIndex((l) => l.route && l.route.path === path && l.route.methods.get);
     expect(at("/account-manager-candidates")).toBeLessThan(at("/:id"));
   });

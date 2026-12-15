@@ -12,6 +12,7 @@ const compliance = require("./compliance/compliance.service");
 const { insertOne } = require("../../shared/db/query-helpers");
 const { audit, emitEvent, resolveActorId } = require("../../shared/events/emit");
 const { AppError } = require("../../utils/errors");
+const { atomically } = require("../../shared/db/tx");
 
 const KIND = {
   client: { table: "client_master", pk: "client_id", moduleKey: "MOD-03", link: "linked_supplier_id", verifyField: "verification_status" },
@@ -45,8 +46,9 @@ async function block(c, { kind, partyId, reason, actor = {} }) {
   const before = await loadParty(c, k, partyId);
   if (!before) throw new AppError("NOT_FOUND", `${kind} not found`, 404);
   const actorId = await resolveActorId(c, actor.user_id);
-  await c.query("BEGIN");
-  try {
+  // atomically, not a raw BEGIN: an approved Block runs inside the approval's
+  // own transaction (D1), where a second BEGIN would commit it early.
+  return atomically(c, async () => {
     const { rows: [row] } = await c.query(
       `UPDATE ${k.table}
           SET compliance_state = 'HARD_BLOCK', hard_blocked_by = $1, hard_blocked_at = now(),
@@ -56,16 +58,12 @@ async function block(c, { kind, partyId, reason, actor = {} }) {
     );
     await c.query(
       "INSERT INTO compliance_flag (rule_key, entity_ref, severity, message) VALUES ('party.hard_block', $1, 'HARD_BLOCK', $2)",
-      [`${kind}:${partyId}`, `Manually blocked: ${reason}`],
+      [`${kind}:${partyId}`, `Blocked by hand: ${reason}`],
     );
     await audit(c, { actorUserId: actor.user_id || null, action: `${kind}.blocked`, moduleKey: k.moduleKey, entityRef: `${kind}:${partyId}`, before, after: row });
     await emitEvent(c, { eventTypeKey: "party.hard_blocked", moduleKey: k.moduleKey, entityRef: `${kind}:${partyId}`, actorUserId: actor.user_id || null, priority: "HIGH", payload: { reason } });
-    await c.query("COMMIT");
     return row;
-  } catch (e) {
-    await c.query("ROLLBACK");
-    throw e;
-  }
+  });
 }
 
 /** Lift a manual hard block and recompute the real (rules-driven) state. */
@@ -73,8 +71,7 @@ async function unblock(c, { kind, partyId, actor = {} }) {
   const k = cfg(kind);
   const before = await loadParty(c, k, partyId);
   if (!before) throw new AppError("NOT_FOUND", `${kind} not found`, 404);
-  await c.query("BEGIN");
-  try {
+  await atomically(c, async () => {
     await c.query(
       `UPDATE ${k.table} SET hard_blocked_by = NULL, hard_blocked_at = NULL, hard_block_reason = NULL, updated_at = now() WHERE ${k.pk} = $1`,
       [partyId],
@@ -84,13 +81,43 @@ async function unblock(c, { kind, partyId, actor = {} }) {
       [`${kind}:${partyId}`],
     );
     await audit(c, { actorUserId: actor.user_id || null, action: `${kind}.unblocked`, moduleKey: k.moduleKey, entityRef: `${kind}:${partyId}`, before });
-    await c.query("COMMIT");
-  } catch (e) {
-    await c.query("ROLLBACK");
-    throw e;
-  }
+  });
   // hard_blocked_at is now null, so sync computes and stores the real state.
   return compliance.sync(c, { kind, partyId });
+}
+
+/** Refuse when a field the company marked "required to activate" is empty,
+ *  naming each by its label (never its key). */
+function assertNoMissingFields(kind, missingFields, verb) {
+  if (!missingFields.length) return;
+  const names = missingFields.map((f) => f.label).join(", ");
+  throw new AppError(
+    "ACTIVATION_REQUIREMENTS_MISSING",
+    `Cannot ${verb} this ${kind} yet. Still required: ${names}.`,
+    422,
+    missingFields.reduce((acc, f) => ({ ...acc, [f.field_key]: ["Required before activation"] }), {}),
+  );
+}
+
+/**
+ * D2 (owner, 14/12/2026): Activate refuses until every item on the 360's
+ * "Required to activate" list is in. The list is the engine's onboarding
+ * flags (missing documents, scans not yet on file, the legal name, and the
+ * fields the company marked required to activate), so the checklist a person
+ * reads and the refusal they get are the same evaluation, as Verify's is.
+ * Verify stays the approver's confirmation of the scans.
+ */
+async function assertActivatable(c, { kind, partyId }) {
+  const evalr = await compliance.evaluateParty(c, { kind, partyId });
+  const onboarding = (evalr.flags || []).filter((f) => f.onboarding);
+  if (!onboarding.length) return evalr;
+  const items = onboarding.map((f) => f.message || f.rule_key);
+  throw new AppError(
+    "ACTIVATION_REQUIREMENTS_MISSING",
+    `Cannot activate this ${kind} yet. Still required: ${items.join(", ")}.`,
+    422,
+    { registration_status: items },
+  );
 }
 
 /**
@@ -107,27 +134,24 @@ async function unblock(c, { kind, partyId, actor = {} }) {
  * merely wants on file raises an advisory flag and gates nothing — which is the
  * rule that stops a Bank RIB holding up a client nobody has billed yet.
  */
-async function verify(c, { kind, partyId, actor = {} }) {
-  const k = cfg(kind);
+/** Verify's checks alone, so LIVE refuses when the change is raised (D1). */
+async function assertVerifiable(c, { kind, partyId }) {
   const evalr = await compliance.evaluateParty(c, { kind, partyId });
-  if (evalr.party.hard_blocked_at) throw new AppError("HARD_BLOCKED", "Party is hard-blocked — unblock before verifying.", 409);
+  if (evalr.party.hard_blocked_at) throw new AppError("HARD_BLOCKED", `This ${kind} is blocked. Unblock it before verifying it.`, 409);
   if (!evalr.can_verify) {
     throw new AppError(
       "SCAN_REQUIRED",
-      "Cannot verify: every mandatory document needs a verified digital scan in the vault (Hard Rule 9).",
+      "Cannot verify yet: every required document needs a verified scan on file.",
       422,
     );
   }
-  const missingFields = evalr.missing_activation_fields || [];
-  if (missingFields.length) {
-    const names = missingFields.map((f) => f.label).join(", ");
-    throw new AppError(
-      "ACTIVATION_REQUIREMENTS_MISSING",
-      `Cannot activate: ${names} ${missingFields.length === 1 ? "is" : "are"} required before a ${kind} can be activated.`,
-      422,
-      missingFields.reduce((acc, f) => ({ ...acc, [f.field_key]: ["required before activation"] }), {}),
-    );
-  }
+  assertNoMissingFields(kind, evalr.missing_activation_fields || [], "verify");
+  return evalr;
+}
+
+async function verify(c, { kind, partyId, actor = {} }) {
+  const k = cfg(kind);
+  await assertVerifiable(c, { kind, partyId });
   const set = kind === "supplier"
     ? "verification_status = 'VERIFIED', avl_status = 'APPROVED'"
     : "verification_status = 'VERIFIED'";
@@ -311,4 +335,5 @@ async function onActivate(c, { kind, partyId }) {
   return compliance.sync(c, { kind, partyId });
 }
 
-module.exports = { block, unblock, verify, convert, cloneFromOrigin, onActivate };
+module.exports = {
+  assertActivatable, assertVerifiable, block, unblock, verify, convert, cloneFromOrigin, onActivate };

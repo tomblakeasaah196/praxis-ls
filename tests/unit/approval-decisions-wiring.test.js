@@ -21,7 +21,6 @@ const DECIDED_ON_THEIR_OWN_SCREEN = {
   "src/modules/hr/hr_sanction/hr_sanction.service.js": null,
   "src/modules/hr/leave_allowance/leave_allowance.service.js": null,
   "src/modules/hr/attendance/attendance.service.js": null,
-  "src/modules/master/_shared/change-request.service.js": null,
   "src/modules/master/reconciliation/reconciliation.service.js": null,
   "src/modules/commercial/margin_simulation/margin_simulation.service.js": null,
   "src/modules/costing/costing/costing.service.js": null,
@@ -46,6 +45,9 @@ const START_WITH_FALLBACK = [
   "src/modules/procurement/supplier_invoice/supplier_invoice.service.js",
   "src/modules/costing/cash_request/cash_request.service.js",
   "src/modules/hr/payroll/payroll.service.js",
+  // Master-data changes (D1, 14/12/2026): a chain per register; deleted, the
+  // 360's Approve decides and settles the fallback task.
+  "src/modules/master/_shared/change-request.service.js",
 ];
 
 describe("every decision taken on its own screen is on the Approvals list", () => {
@@ -62,6 +64,10 @@ describe("every decision taken on its own screen is on the Approvals list", () =
     expect(starts.length).toBeGreaterThan(0);
     // Every start in these files that leaves the record waiting carries one.
     expect(starts.some((s) => /fallback\s*:/.test(s.slice(0, 600)))).toBe(true);
+  });
+
+  test("a master-data change decided on its 360 closes its own fallback task", () => {
+    expect(read("src/modules/master/_shared/change-request.service.js")).toMatch(/decisions\(\)\.settle\(/);
   });
 
   test("the queue's own Approve refuses a decision that belongs to its record", () => {

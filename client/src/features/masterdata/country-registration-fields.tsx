@@ -13,7 +13,7 @@ import * as React from "react";
 import { countries, type RegistrationRequirement } from "@shared";
 import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";
-import { tr } from "@/lib/i18n";
+import i18n, { tr, tv } from "@/lib/i18n";
 import type { PartyRegistrationInput } from "@/lib/masterdata-api";
 
 export type RegValues = Record<string, string>;
@@ -61,14 +61,24 @@ export function CountryRegistrationFields({
   country,
   values,
   onChange,
-  lang = "fr",
+  lang,
   noNiu,
   onNoNiuChange,
+  errors,
+  requiredKinds,
 }: {
   country?: string | null;
   values: RegValues;
   onChange: (next: RegValues) => void;
+  /** Defaults to the reader's language (audit F-07: the English app showed
+   *  "Numéro d'Identifiant Unique"). */
   lang?: "fr" | "en";
+  /** A message per kind ("NIU is required."), shown at its own box (F-01). */
+  errors?: Record<string, string | undefined>;
+  /** The kinds this company requires (Settings · Required Fields). When
+   *  given, the asterisk follows it rather than the country's own list, so
+   *  the star and the refusal say the same thing. */
+  requiredKinds?: string[];
   /** "No NIU" (live QA 08/12/2026): a party with no taxpayer number says so
    *  with a tick instead of a made-up value. Offered only when the form passes
    *  a handler, and only beside an NIU field. Ticking empties and locks it. */
@@ -76,17 +86,18 @@ export function CountryRegistrationFields({
   onNoNiuChange?: (next: boolean) => void;
 }) {
   const reqs = useCountryRegistrations(country);
+  const reading = lang ?? (i18n.language?.startsWith("fr") ? "fr" : "en");
   if (!country) {
     return (
       <p className="sm:col-span-2 micro text-muted-foreground">
-        Select a country to see its required tax &amp; legal IDs.
+        {tr("Select a country to see its tax and legal IDs.")}
       </p>
     );
   }
   if (reqs.length === 0) {
     return (
       <p className="sm:col-span-2 micro text-muted-foreground">
-        None for this country. Add them on the Registrations tab.
+        {tr("None for this country. Add them on the Registrations tab.")}
       </p>
     );
   }
@@ -96,21 +107,25 @@ export function CountryRegistrationFields({
         const v = values[r.kind] ?? "";
         const declaredNone = r.kind === "NIU" && !!onNoNiuChange && !!noNiu;
         const invalid = !declaredNone && regInvalid(r, v);
+        const message = declaredNone ? undefined : errors?.[r.kind];
+        const isRequired = requiredKinds ? requiredKinds.includes(r.kind) : r.required;
+        const describedBy = message || invalid ? `reg-${r.kind}-error` : undefined;
         return (
           <div key={r.kind} className="space-y-1.5">
             <label
               htmlFor={`reg-${r.kind}`}
               className="block text-sm font-medium text-foreground"
             >
-              {lang === "fr" ? r.label_fr : r.label_en}
-              {r.required && !declaredNone && <span className="text-bad"> *</span>}
+              {reading === "fr" ? r.label_fr : r.label_en}
+              {isRequired && !declaredNone && <span className="text-bad"> *</span>}
             </label>
             <Input
               id={`reg-${r.kind}`}
               value={declaredNone ? "" : v}
               placeholder={declaredNone ? "" : r.placeholder}
               disabled={declaredNone}
-              aria-invalid={invalid || undefined}
+              aria-invalid={invalid || !!message || undefined}
+              aria-describedby={describedBy}
               onChange={(e) =>
                 onChange({ ...values, [r.kind]: e.target.value })
               }
@@ -125,8 +140,10 @@ export function CountryRegistrationFields({
                 label={tr("No NIU")}
               />
             ) : null}
-            {invalid && (
-              <p className="micro text-bad">Invalid {r.kind} format.</p>
+            {(message || invalid) && (
+              <p id={`reg-${r.kind}-error`} role="alert" className="micro text-bad">
+                {message || tv("This {{kind}} does not look right. Example: {{example}}", { kind: r.kind, example: r.placeholder })}
+              </p>
             )}
           </div>
         );
