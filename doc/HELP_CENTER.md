@@ -853,9 +853,7 @@ verified, CI driven to green, merged. Add the chapter to the table below.
 | Costing | | | | |
 | People & HR | | | | |
 | Master Data | `master-data.md` (the Configure introduction and the nine sections); group 1 of 3: `master-data-parties.md` (Clients, Suppliers, Corporate Entities). Group 2 (Treasury, Currencies, Tax) and group 3 (Service Types, Financial Dictionary, Expense Rates) have their own chats | 1 and 10 pictures | group 1: `mdp1-clients-and-suppliers`, `mdp2-your-companies` (filmed 15/12/2026, 31 moments); groups 2 and 3 to come | 15/12/2026 |
-| Vault & Compliance | | | | |
-| Governance & Security | | | | |
-| AI Control | | | | |
+| Control (Vault & Compliance, Governance & Security and AI Control, merged 10/12/2026) | `control.md` and `control.fr.md` (the nine tabs: Overview, Approvals, Approval Chains, Compliance Flags, Users, Roles, Portal Access, Audit Log, AI Control) | 15 pictures | to come, in its own chat | 15/12/2026 |
 | Settings & Admin | | | | |
 | Support & Feedback | `support-feedback.md` | 4 pictures | `mt2-support` (Part 2 of the Monitor videos, 4:08) | 09/12/2026 |
 
@@ -1028,3 +1026,13 @@ And while building PR 1, found and not fixed there (each belongs to another PR o
   for the contents, the search and Ask too, not only the chapter and For This Screen, so a French
   reader's contents list, results and short answer come from the French guide (§5.4). The Help panel
   picture was retaken with the change.
+- 15/12/2026 · JBS Praxis with the Control chat · Control written and pictured (`doc/manual/control.md`
+  and its French), covering the nine tabs from the administrator's side and linking to My Workspace,
+  Master Data and Praxis AI for deciding an approval. Audit and tracker in
+  `doc/CONTROL_AUDIT_2026-12-15.md` and its `.xlsx`, decisions D1 to D8 in it: only a CEO touches a
+  CEO's account and the old address is told of an email change; Suspend and Lock end every session; a
+  Super Admin gives any role but CEO and never beyond their own level; a chain a role cannot decide is
+  saved with a warning and logged; leave goes to the line manager, then the CEO; Remove deletes a user
+  who never signed in and archives anyone else; waivers stay as they are; Portal Access manages client
+  logins. S-08 (an access review changes nobody's access) is open with the owner. The ground leaves one
+  LIVE approval waiting for the pictures (`ensureControlData`).

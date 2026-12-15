@@ -4,7 +4,7 @@ The audit behind the Help Center chapter for **Control** (Configure workflow, `/
 
 The tracker is `doc/CONTROL_AUDIT_TRACKER_2026-12-15.xlsx`. This file is its source and the record of the decisions. The findings were met as a user would meet the tabs, with most weight on five questions the owner named: who can grant what, and whether a role can raise its own access; whether every approval chain reaches its approver; inviting, suspending and removing a user; portal access for client contacts and auditors; and whether the audit log records what it claims to.
 
-**A security finding stays open until the owner decides it.** The audit's were put to the owner on 15/12/2026 and are decided below (D1 to D8); S-08, found later while writing the chapter, is open.
+**A security finding stays open until the owner decides it.** The audit's were put to the owner on 15/12/2026 and are decided below (D1 to D8); S-08, found later while writing the chapter, is open with the owner.
 
 ## How it was audited
 
@@ -145,3 +145,28 @@ Owner: **THIS CHAT** (fixed here, with a test), **HR CHAT** (belongs to another 
 | # | Sev | Finding | Where | Fix | Evidence | Decision | Owner |
 |---|---|---|---|---|---|---|---|
 | G-01 | LOW | Portal Access is empty in LIVE and TEST, and the Audit Log's Security Events and Access Reviews are empty: the pictures would show empty states. | `scripts/video/ground.js` | `ensureControlData`: an invented client login and auditor, an access review. | Seen |  | THIS CHAT |
+
+## State at Finish (Control chat, 15/12/2026)
+
+36 DONE, 1 PARTIAL (A-02), 2 OPEN (S-08 with the owner, A-10 with the HR chat), 3 CLOSED by decision or as information (S-04, S-07, AI-02). Each DONE row has a test; the tracker gives the commit, the test and the date.
+
+What changed, in short:
+
+- **D1, D2.** Only a CEO changes a CEO's email, username, employee link, status, roles, 2FA or invitation; the old address is told of any email change. Suspend and Lock revoke every session, and an account that is not Active cannot refresh.
+- **D3.** A Super Admin gives any role but CEO, counted on the roles ADDED (U-01), never beyond their own level and never on a role they hold.
+- **D4.** A step nobody but the CEO could decide says so under it, the save asks first, and the Audit Log records the warning. In TEST the warning reads LIVE's roles (A-11).
+- **D5.** Leave goes to the requester's line manager, then the CEO (A-01).
+- **D6.** Remove deletes a user who never signed in and archives anyone else; Archived lists them and Restore brings them back with their roles.
+- **D8.** Portal Access adds, resends and removes client logins for whoever may edit it, and says when the client portal is off.
+- **A-02, A-07.** Leave and payroll approvals commit in one transaction with their change, and every decision in the engine writes one Audit Log line.
+- **Found while writing the chapter:** authority names and access review decisions printed codes (U-07, L-03), four refusals on Users carried an em dash (U-08), Hidden Fields took any typed field name and the server silently ignored the unknown ones (R-03).
+
+Checked on the filming copy as Patrick, Josiane, Nadège, Serge, Brice and Arlette, in TEST and in LIVE, desktop 1440 and phone 390, and in the 16 pictures of `doc/manual/control.md`.
+
+Not verified, or left:
+
+- **A-02, partly.** Six approval handlers in other areas (costing, cash request, final invoice, purchase order, supplier invoice, purchase request) still run their change outside the approval's transaction. They belong to their areas' chats.
+- **S-08, with the owner.** An access review records decisions only: Mark to Remove changes nobody's access, and a reviewer can decide their own row. The chapter says so plainly.
+- **A-10, with the HR chat.** A leave request with no days left is accepted and then refused at approval.
+- No client login is pictured: the client portal is off on the filming copy, as it is on a new company. Not worked around.
+- Not checked in a real phone browser; the phone checks were a 390px viewport in Chromium.
