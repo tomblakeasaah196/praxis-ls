@@ -323,7 +323,7 @@ describe("GET /financial-dictionary pages when the rail sends limit (X-01)", () 
 
 /* ── X-04: the renamed seeded lines still read as siblings ──────────────── */
 
-describe("the parenthesised names of seed 909995 are sibling suffixes (X-04)", () => {
+describe("the parenthesised names of seed 909996 are sibling suffixes (X-04)", () => {
   const { dictionarySibling } = require("@praxis/shared");
   test.each([
     ["Bank Caution (Client Account)", "Bank Caution"],

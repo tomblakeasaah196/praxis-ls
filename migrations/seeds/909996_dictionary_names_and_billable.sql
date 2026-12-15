@@ -1,5 +1,5 @@
 -- ============================================================================
--- SEED (per tenant schema): 909995 the seeded dictionary names without dashes,
+-- SEED (per tenant schema): 909996 the seeded dictionary names without dashes,
 -- and the own-cost lines that were seeded billable with no Sale rule.
 -- Services audit 15/12/2026: X-04 (decision D3) and FD-01 (decision D4).
 --
@@ -28,7 +28,7 @@
 --
 -- WHY A NEW SEED, NOT AN EDIT TO 9080 / 9082. Those have run on every tenant
 -- and check-migration-idempotency forbids changing them. A new tenant runs
--- every seed in order, so it runs this after 9080, 9082 and 90995 (909995
+-- every seed in order, so it runs this after 9080, 9082 and 90995 (909996
 -- sorts after 90995 and before 90999) and is given the new names too. Sibling
 -- groups are stored ids (14342), so renaming a line does not unpair it.
 --
@@ -200,7 +200,7 @@ CREATE OR REPLACE FUNCTION dictionary_sibling_pair() RETURNS integer
 LANGUAGE plpgsql AS $fn$
 DECLARE
   -- The suffixes 9082 wrote, either dash, either language, any case, and the
-  -- form 909995 renamed them to: "(Client Account)", "(pour compte client)".
+  -- form 909996 renamed them to: "(Client Account)", "(pour compte client)".
   -- No leading \s*: the space before the suffix is removed by trim() below.
   sfx constant text := '(?:[—–-]\s*(?:client account|own cost|deposit|pour compte client|charge propre|d[ée]p[ôo]t)|\(\s*(?:client account|own cost|deposit|pour compte client|charge propre|d[ée]p[ôo]t)\s*\))\s*$';
   g   record;
