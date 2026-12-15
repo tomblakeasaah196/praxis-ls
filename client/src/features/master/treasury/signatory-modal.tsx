@@ -18,11 +18,7 @@ import { useToast } from "@/components/ui/toast";
 import { errMsg } from "@/lib/use-resource";
 import { todayISO } from "@/lib/format";
 import * as api from "@/lib/treasury-api";
-
-/** Effective To before Effective From, both ISO days. */
-export function datesOutOfOrder(from: string, to: string): boolean {
-  return !!from && !!to && to < from;
-}
+import { datesOutOfOrder } from "./treasury-helpers";
 
 export function SignatoryModal({
   open,

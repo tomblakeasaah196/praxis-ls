@@ -163,7 +163,6 @@ export const accountSummary = () =>
  */
 export type MaybePending<T> = T & {
   pending?: boolean;
-  pending_change?: { change_request_id: string; change_type: string; summary: string } | null;
   pending_changes?: { change_request_id: string; change_type: string; summary: string }[];
 };
 

@@ -36,6 +36,7 @@ import { money, dateFmt, cell } from "@/lib/format";
 import * as recon from "@/lib/reconciliation-api";
 import { useCan } from "@/lib/route-access";
 import { CashCountSheet } from "./cash-count-sheet";
+import { matchStrength } from "./treasury-helpers";
 
 const ACCEPT = ".csv,.txt,.xlsx,.xlsm,.pdf,.xml,.sta,.mt940";
 const num = (v: unknown) => Number(v ?? 0);
@@ -55,19 +56,6 @@ const MATCH_TONE: Record<recon.MatchStatus, Tone> = {
  * reconciliation.rules.js §5, never "tier 1 · 92%". The rung says WHY it
  * matched; the percentage stays beside it.
  */
-// @prose:keep each rung is a reason read as a phrase beside the percentage, not a name
-const TIER_LABEL: Record<number, string> = {
-  1: "Same reference",
-  2: "Reference in the description",
-  3: "Same amount and date",
-  4: "Same amount, near date",
-  5: "Same amount, similar description",
-  6: "Amount within tolerance",
-};
-export function matchStrength(tier: number, confidence: number): string {
-  const why = TIER_LABEL[tier] ? tr(TIER_LABEL[tier]) : tr("Possible match");
-  return `${why} · ${tv("{{pct}}% sure", { pct: Math.round(confidence * 100) })}`;
-}
 
 /** A line's or a reconciliation's status in words, never the stored code. */
 const STATUS_WORDS: Record<string, string> = {

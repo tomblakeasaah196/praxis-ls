@@ -31,6 +31,7 @@ import { PendingChangesCard } from "@/features/masterdata/pending-changes-card";
 import { sentForApproval } from "@/features/masterdata/pending-changes";
 import { PrimaryHandoverModal, type Handover } from "./primary-handover-modal";
 import * as api from "@/lib/treasury-api";
+import { actionLabel } from "./treasury-helpers";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { usePrompt } from "@/components/ui/use-prompt";
 import { useToast } from "@/components/ui/toast";
@@ -88,36 +89,6 @@ const DOCUMENT_TYPE_LABEL: Record<string, string> = Object.fromEntries(
  * The audit ledger's action keys in words (TD-10). An action nobody has named
  * yet reads as its last part with the underscores gone, never as a code.
  */
-// @prose:keep timeline entries are sentences saying what happened, not names
-const ACTION_LABEL: Record<string, string> = {
-  "treasury_account.created": "Account created",
-  "treasury_account.updated": "Details changed",
-  "treasury_account.verified": "Verified",
-  "treasury_account.unverified": "Marked unverified",
-  "treasury_account.verification_invalidated": "Verification cleared by a bank detail change",
-  "treasury_account.primary_set": "Set as primary",
-  "treasury_account.activated": "Activated",
-  "treasury_account.deactivated": "Deactivated",
-  "treasury_account.archived": "Archived",
-  "treasury_account.document_added": "Document added",
-  "treasury_account.document_scan_attached": "File attached to a document",
-  "treasury_account.document_verified": "Document verified",
-  "treasury_account.document_removed": "Document removed",
-  "treasury_account.document_trashed": "Document moved to the Library Trash",
-  "treasury_account.signatory_added": "Signatory added",
-  "treasury_account.signatory_updated": "Signatory changed",
-  "treasury_account.signatory_removed": "Signatory removed",
-  "treasury_account.authorisation_letter_generated": "Authorisation letter generated",
-  "treasury_account.change_requested": "Change sent for approval",
-};
-
-export function actionLabel(action: string): string {
-  const known = ACTION_LABEL[action];
-  if (known) return tr(known);
-  const last = String(action || "").split(".").pop() || "";
-  const words = last.replace(/_/g, " ").trim();
-  return words ? words.charAt(0).toUpperCase() + words.slice(1) : tr("Change");
-}
 
 /** A journal line's status in words: `validated` is what the books call Posted (TD-07). */
 function lineStatus(status: string): string {

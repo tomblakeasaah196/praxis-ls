@@ -137,7 +137,7 @@ describe("X-03: each row says whether this reader may remove it", () => {
 
   test("HR delete counts for staff papers (D6)", () => {
     expect(trash.kindsFor({ all: false, modules: ["MOD-12"] })).toEqual(["employee"]);
-    expect(trash.REMOVE_MODULES).toEqual(["MOD-03", "MOD-04", "MOD-01", "MOD-12"]);
+    expect(trash.REMOVE_MODULES).toEqual(["MOD-03", "MOD-04", "MOD-01", "MOD-09", "MOD-12"]);
   });
 });
 

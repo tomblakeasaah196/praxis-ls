@@ -58,6 +58,7 @@ import { errMsg, useList, type Row } from "@/lib/use-resource";
 import { useToast } from "@/components/ui/toast";
 import { cell } from "@/lib/format";
 import * as api from "@/lib/treasury-api";
+import { missingFields } from "./treasury-helpers";
 import { useCan } from "@/lib/route-access";
 import { NewCategoryModal } from "./new-category-modal";
 
@@ -80,33 +81,6 @@ const dateStr = (v: string | null | undefined) =>
  *  wrong value in place, which is the exact bug the edit button exists to fix. */
 const orNull = (s: string) => (s.trim() === "" ? null : s.trim());
 
-/**
- * Why Create or Save is unavailable, in the form's own labels (TF-05), or null
- * when the form can be sent. Exported for its test.
- */
-export function missingFields(f: {
-  isEdit: boolean;
-  entityId: string;
-  categoryId: string;
-  label: string;
-  needCust: boolean;
-  custodian: string;
-  showMomo: boolean;
-  momoNetwork: string;
-  reasonRequired: boolean;
-  reason: string;
-}): string[] {
-  const out: string[] = [];
-  if (!f.isEdit && !f.entityId) out.push("Corporate Entity");
-  if (!f.isEdit && !f.categoryId) out.push("Category");
-  if (!f.label.trim()) out.push("Label");
-  if (f.needCust && !f.custodian) out.push("Custodian");
-  // TF-04: the server refuses a Mobile Money account with no network, so the
-  // form asks first instead of sending a save that comes back refused.
-  if (f.showMomo && !f.momoNetwork) out.push("MoMo Network");
-  if (f.reasonRequired && !f.reason.trim()) out.push("Reason for the Change");
-  return out;
-}
 
 const PERMANENT = () => (
   <Pill tone="mute" className="ml-1.5 align-middle">

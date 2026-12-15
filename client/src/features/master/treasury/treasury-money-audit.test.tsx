@@ -27,12 +27,11 @@ vi.mock("@/lib/api-client", async () => apiClientMock());
 vi.mock("@/app/auth/auth-context", async () => authContextMock());
 
 import * as apiClient from "@/lib/api-client";
-import { TreasuryDossier, actionLabel } from "./dossier";
+import { TreasuryDossier } from "./dossier";
+import { actionLabel, missingFields, datesOutOfOrder, matchStrength } from "./treasury-helpers";
 import { TreasuryMasterPage } from "./index";
-import { missingFields } from "./account-modal";
-import { SignatoryModal, datesOutOfOrder } from "./signatory-modal";
+import { SignatoryModal } from "./signatory-modal";
 import { NewCategoryModal } from "./new-category-modal";
-import { matchStrength } from "./reconciliation-tab";
 
 const EDITOR = ["view", "create", "edit", "approve"];
 
@@ -245,7 +244,7 @@ describe("Treasury 360 actions (D1, D2, TD-01, TD-02, TD-04, A-04)", () => {
 
   it("Verify is confirmed first, and in LIVE says it was sent for approval (TD-04, D2)", async () => {
     const user = userEvent.setup();
-    const { sent } = spyWrites(() => ({ pending: true, pending_change: { change_request_id: "cr1" } }));
+    const { sent } = spyWrites(() => ({ pending: true, pending_changes: [{ change_request_id: "cr1", change_type: "VERIFY", summary: "Verify" }] }));
     openDossier(dossierOf());
     await user.click(await screen.findByRole("button", { name: "Verify" }));
     const dialog = await screen.findByRole("alertdialog").catch(() => screen.findByRole("dialog"));

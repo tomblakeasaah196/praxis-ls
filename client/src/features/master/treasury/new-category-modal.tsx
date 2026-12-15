@@ -23,12 +23,9 @@ import { ErrorState } from "@/components/ui/states";
 import { useToast } from "@/components/ui/toast";
 import { errMsg } from "@/lib/use-resource";
 import * as api from "@/lib/treasury-api";
+import { codeOf } from "./treasury-helpers";
 
 type Kind = "BANK" | "CASH" | "MOMO";
-
-/** The code the server accepts: capitals, digits, underscores, a letter first. */
-export const codeOf = (typed: string) =>
-  typed.trim().toUpperCase().replace(/[\s-]+/g, "_").replace(/[^A-Z0-9_]/g, "");
 
 export function NewCategoryModal({
   open,
