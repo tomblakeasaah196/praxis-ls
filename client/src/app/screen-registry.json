@@ -389,6 +389,7 @@
         "list_rates_to_review_for_vat",
         "create_expense_rate",
         "update_expense_rate",
+        "withdraw_expense_rate",
         "list_rate_providers",
         "get_rate_provider",
         "create_rate_provider",
@@ -1472,7 +1473,8 @@
         "list_website_services",
         "preview_quote_route",
         "get_service_type_commercial",
-        "list_service_type_commercial_block"
+        "list_service_type_commercial_block",
+        "apply_chain_to_open_files"
       ],
       "title_fr": "Types de service"
     },
@@ -3618,6 +3620,69 @@
       "title_fr": "Site web",
       "record_types": [
         "service_type"
+      ]
+    },
+    {
+      "id": "dictionary_360_overview",
+      "source": "client/src/features/masterdata/financial-dictionary.tsx",
+      "value": "Overview",
+      "title": "Overview",
+      "title_fr": "Vue d'ensemble",
+      "record_types": [
+        "dictionary_item"
+      ]
+    },
+    {
+      "id": "dictionary_360_spend",
+      "source": "client/src/features/masterdata/financial-dictionary.tsx",
+      "value": "Spend",
+      "title": "Spend",
+      "title_fr": "Dépenses",
+      "record_types": [
+        "dictionary_item"
+      ],
+      "synonyms": ["spend", "dépenses", "consommation"]
+    },
+    {
+      "id": "dictionary_360_cost_evolution",
+      "source": "client/src/features/masterdata/financial-dictionary.tsx",
+      "value": "Cost & evolution",
+      "title": "Cost & Evolution",
+      "title_fr": "Coût et évolution",
+      "record_types": [
+        "dictionary_item"
+      ],
+      "synonyms": ["rate history", "historique des tarifs"]
+    },
+    {
+      "id": "dictionary_360_ohada_posting",
+      "source": "client/src/features/masterdata/financial-dictionary.tsx",
+      "value": "OHADA posting",
+      "title": "OHADA Posting",
+      "title_fr": "Imputation OHADA",
+      "record_types": [
+        "dictionary_item"
+      ],
+      "synonyms": ["posting rules", "imputation", "comptabilisation"]
+    },
+    {
+      "id": "dictionary_360_service_tiers",
+      "source": "client/src/features/masterdata/financial-dictionary.tsx",
+      "value": "Service tiers",
+      "title": "Service Tiers",
+      "title_fr": "Niveaux de service",
+      "record_types": [
+        "dictionary_item"
+      ]
+    },
+    {
+      "id": "dictionary_360_compliance",
+      "source": "client/src/features/masterdata/financial-dictionary.tsx",
+      "value": "Compliance",
+      "title": "Compliance",
+      "title_fr": "Conformité",
+      "record_types": [
+        "dictionary_item"
       ]
     },
     {

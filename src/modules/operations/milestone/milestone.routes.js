@@ -22,6 +22,9 @@ router.post("/templates/:templateId/activate", requirePermission(MODULE, "approv
  * the path is not read as a milestone-instance id. */
 router.patch("/templates/stages/:stageId", requirePermission(MODULE, "edit"), validator.renameStage, controller.renameStage);
 router.post("/instantiate", requirePermission(MODULE, "create"), validator.instantiate, controller.instantiate);
+// The same chain onto every open file of a service that has none (D6): the files
+// opened before the service had a chain. `create`, the grant that publishes one.
+router.post("/apply-to-open-files", requirePermission(MODULE, "create"), validator.applyToOpenFiles, controller.applyToOpenFiles);
 router.get("/dossier/:dossierId", requirePermission(MODULE, "view"), controller.byDossier);
 // Insert a stage into a LIVE chain (between two existing ones) and re-forecast
 // what follows — the "a problem arises before the next milestone" case.

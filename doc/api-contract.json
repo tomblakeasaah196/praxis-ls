@@ -2,12 +2,12 @@
   "generated_by": "scripts/check-api-contract.js",
   "api_version": "v1",
   "modules_mounted": 141,
-  "route_count": 2152,
+  "route_count": 2154,
   "tiers": {
     "public": 99,
     "self-scoped": 167,
-    "pick-list": 14,
-    "gated": 1872
+    "pick-list": 15,
+    "gated": 1873
   },
   "routes": {
     "DELETE /api/platform/escalation/rules/:id": {
@@ -365,6 +365,12 @@
       "tier": "gated"
     },
     "DELETE /api/tenant/field-visibility/:id": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "DELETE /api/tenant/financial-dictionary/:id/rates/:rateId": {
       "auth": true,
       "rbac": true,
       "validated": false,
@@ -1932,9 +1938,10 @@
     },
     "GET /api/tenant/chart-of-accounts/": {
       "auth": true,
-      "rbac": true,
+      "rbac": false,
       "validated": false,
-      "tier": "gated"
+      "tier": "pick-list",
+      "pick_list": true
     },
     "GET /api/tenant/chart-of-accounts/:code": {
       "auth": true,
@@ -10093,6 +10100,12 @@
       "tier": "gated"
     },
     "POST /api/tenant/milestones/:id/reopen": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "POST /api/tenant/milestones/apply-to-open-files": {
       "auth": true,
       "rbac": true,
       "validated": false,

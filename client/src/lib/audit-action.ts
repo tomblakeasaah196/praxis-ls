@@ -255,6 +255,7 @@ const VERB_FR: Record<string, string> = {
   expired: "Expiration",
   unverified: "Retrait de la vérification",
   superseded: "Remplacement",
+  replaced: "Remplacement",
   shared: "Partage",
   responded: "Réponse",
   resolved: "Résolution",

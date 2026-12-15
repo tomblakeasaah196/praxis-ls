@@ -45,6 +45,22 @@ async function listByDossier(client, dossierId) {
   );
   return rows;
 }
+/**
+ * Open and in-progress files of a service type with no milestone chain (D6,
+ * ST-05): the files opened before the service had one. `dossier_visible`, so a
+ * wizard draft is not offered a chain. Completed and cancelled files are history
+ * and are left alone.
+ */
+async function filesWithoutChain(client, serviceTypeId) {
+  const { rows } = await client.query(
+    "SELECT d.dossier_id, d.ref FROM dossier_visible d " +
+      "WHERE d.service_type_id = $1 AND d.status IN ('OPEN','IN_PROGRESS') " +
+      "AND NOT EXISTS (SELECT 1 FROM milestone_instance mi WHERE mi.dossier_id = d.dossier_id) " +
+      "ORDER BY d.created_at ASC",
+    [serviceTypeId],
+  );
+  return rows;
+}
 async function existingInstances(client, dossierId) {
   const { rows } = await client.query("SELECT COUNT(*)::int AS n FROM milestone_instance WHERE dossier_id = $1", [dossierId]);
   return rows[0].n;
@@ -402,7 +418,7 @@ module.exports = {
   commitmentContext, clientContacts, insertCommitmentChange, commitmentHistory, setPromisedDate,
   insertTemplate, insertStage, updateTemplate, nextVersion, activeTemplate, stages, deactivateOthers, getTemplate,
   stageWithTemplate, updateStage, renameOpenInstances,
-  insertInstance, getInstance, updateInstance, listByDossier, existingInstances, listTemplates,
+  insertInstance, getInstance, updateInstance, listByDossier, existingInstances, filesWithoutChain, listTemplates,
   scheduleContext, workingCalendar, assumptions, replaceAssumptions, logRebaseline, openInstances, seqBetween,
   attributionSummary, attributionByStage,
   systemDefaultStages,

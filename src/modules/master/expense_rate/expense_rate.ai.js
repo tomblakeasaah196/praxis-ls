@@ -1,6 +1,8 @@
 "use strict";
 const service = require("./expense_rate.service");
 const validator = require("./expense_rate.validator");
+// Read when called: the dictionary service requires this module's service.
+const dictionary = () => require("../financial_dictionary/financial_dictionary.service");
 module.exports = {
   entity: "expense_rate", module_key: "MOD-10", screens: [],
   reads: [
@@ -11,7 +13,13 @@ module.exports = {
     { key: "resolve_expense_rate", service: service.resolve, permission: { module: "MOD-10", action: "view" }, describe: "Resolve the effective rate for an item at a date, optionally scoped to a carrier/authority and container type." },
   ],
   writes: [
-    { key: "create_expense_rate", service: (c, p, actor) => service.create(c, { dictionaryItemId: p.dictionary_item_id, rateProviderId: p.rate_provider_id, containerTypeRefId: p.container_type_ref_id, rate: p.rate, currency: p.currency, effectiveFrom: p.effective_from, effectiveTo: p.effective_to, note: p.note, priceIncludesVat: p.price_includes_vat === true, actor }), schema: validator.schemas.create, permission: { module: "MOD-10", action: "create" }, confirm: true, describe: "Add an effective-dated expense rate, optionally scoped to a carrier/authority and container type. rate is HT unless price_includes_vat is true, in which case it is the TTC price and the HT is stored (TTC ÷ (1 + the line's VAT rate)); never on a débours." },
-    { key: "update_expense_rate", service: (c, p, actor) => (({ expense_rate_id, ...patch }) => service.update(c, { id: expense_rate_id, patch, actor }))(p), schema: validator.schemas.aiUpdate, permission: { module: "MOD-10", action: "edit" }, confirm: true, describe: "Edit an expense rate by id. price_includes_vat says whether rate (or the figure last typed) is TTC; the HT is then stored." },
+    // Through the ONE supersede path (services audit ER-02): the rate in force
+    // for the same scope closes the day before, and a rate saved again on its
+    // own start day replaces it.
+    { key: "create_expense_rate", service: (c, p, actor) => service.create(c, { dictionaryItemId: p.dictionary_item_id, rateProviderId: p.rate_provider_id, containerTypeRefId: p.container_type_ref_id, rate: p.rate, currency: p.currency, effectiveFrom: p.effective_from, effectiveTo: p.effective_to, note: p.note, priceIncludesVat: p.price_includes_vat === true, actor }), schema: validator.schemas.create, permission: { module: "MOD-10", action: "create" }, confirm: true, describe: "Add an effective-dated expense rate, optionally scoped to a carrier/authority and container type. The rate in force for the same scope closes the day before; one saved again on its own start day (today or later) replaces it; refused when a later rate is already set. Currency defaults to the company's base currency. rate is HT unless price_includes_vat is true, in which case it is the TTC price and the HT is stored (TTC ÷ (1 + the line's VAT rate)); never on a débours." },
+    // The NOTE only (ER-02): a rate is superseded, never edited.
+    { key: "update_expense_rate", service: (c, p, actor) => service.update(c, { id: p.expense_rate_id, patch: { note: p.note }, actor }), schema: validator.schemas.aiUpdate, permission: { module: "MOD-10", action: "edit" }, confirm: true, describe: "Change the note on an expense rate by id. Nothing else on a rate is edited: to change its figure, dates or scope, set a new rate from a date with set_dictionary_rate." },
+    // Decision D1: a rate that has not started can be withdrawn.
+    { key: "withdraw_expense_rate", service: (c, p, actor) => dictionary().withdrawRate(c, { id: p.dictionary_item_id, rateId: p.expense_rate_id, actor }), schema: validator.schemas.aiWithdraw, permission: { module: "MOD-10", action: "edit" }, confirm: true, describe: "Withdraw an expense rate that has not started yet (its effective_from is after today): it is deleted and the rate it closed is open again. A rate already in force is never withdrawn. Params: dictionary_item_id, expense_rate_id." },
   ],
 };

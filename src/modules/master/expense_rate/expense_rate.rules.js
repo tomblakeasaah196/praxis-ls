@@ -21,7 +21,11 @@ function within(row, date) {
  * 40ft rate from silently answering an MSC 20ft request.
  */
 function pickRate(rows, { date, rateProviderId = null, containerTypeRefId = null }) {
-  const eff = rows.filter((r) => within(r, date));
+  // A deactivated carrier's rates price nothing new (services audit D2, ER-04):
+  // costings already made stored their figure, a new one falls through to the
+  // next rung of the cascade. A row read without its provider's state (no
+  // `provider_is_active`) is not filtered, so an old caller keeps working.
+  const eff = rows.filter((r) => r.provider_is_active !== false && within(r, date));
   // "No rate on file" is a not-found condition, not bad input: the caller
   // (costing) catches it and falls back to a free-typed rate. A 422 here would
   // route through the validation reporter and surface as
@@ -49,8 +53,11 @@ const IMPORT_COLUMNS = [
   { key: "container_type", header: "Container type (code)", width: 18 },
   { key: "rate", header: "Rate", width: 12, required: true },
   { key: "currency", header: "Currency", width: 10 },
-  { key: "effective_from", header: "Effective from (YYYY-MM-DD)", width: 24, required: true },
-  { key: "effective_to", header: "Effective to (YYYY-MM-DD)", width: 22 },
+  // A date typed in Excel arrives as a date cell, and a person in this
+  // corridor types it day-first: both are accepted (toDay below), so the
+  // header names no format.
+  { key: "effective_from", header: "Effective from", width: 16, required: true, aliases: ["Effective from (YYYY-MM-DD)"] },
+  { key: "effective_to", header: "Effective to", width: 16, aliases: ["Effective to (YYYY-MM-DD)"] },
   { key: "note", header: "Note", width: 30 },
 ];
 
@@ -66,7 +73,7 @@ function buildLookups(ctx) {
   };
   const byItem = new Map();
   for (const r of ctx.dictionaryItems || []) {
-    for (const k of [r.name_en, r.name_fr, r.code]) {
+    for (const k of [r.label_en, r.label_fr, r.code]) {
       if (k) byItem.set(String(k).toLowerCase(), r);
     }
   }
@@ -77,44 +84,71 @@ function buildLookups(ctx) {
   };
 }
 
-const isoDate = (v) => /^\d{4}-\d{2}-\d{2}$/.test(String(v || "").trim());
+/**
+ * A cell as an ISO day, or null when it is not a date.
+ *
+ * Excel hands a date cell to the parser as a Date or as an ISO string with a
+ * time ("2026-09-01T00:00:00.000Z"); a person types "01/09/2026", day-first,
+ * which is how this corridor reads a date (CLAUDE.md, the second rule). All
+ * three are the same day. A month-first reading is never tried.
+ */
+function toDay(v) {
+  if (v instanceof Date) return Number.isNaN(v.getTime()) ? null : v.toISOString().slice(0, 10);
+  const s = String(v ?? "").trim();
+  let m = /^(\d{4})-(\d{2})-(\d{2})(?:[T ].*)?$/.exec(s);
+  let y; let mo; let d;
+  if (m) [, y, mo, d] = m;
+  else {
+    m = /^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})$/.exec(s);
+    if (!m) return null;
+    [, d, mo, y] = m;
+  }
+  const iso = `${y}-${String(mo).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+  const t = new Date(iso + "T00:00:00Z");
+  return !Number.isNaN(t.getTime()) && t.toISOString().slice(0, 10) === iso ? iso : null;
+}
 
 /**
  * Validate one raw row against the lookups. Returns { valid, reasons?, data? }.
  * `data` carries ONLY the WRITABLE columns, resolved to ids — never the raw
  * human text, which the insert allow-list would reject.
  */
-function validateImportRow(raw = {}, lookups) {
+function validateImportRow(raw = {}, lookups, { baseCurrency = null } = {}) {
   const reasons = [];
   const text = (v) => String(v ?? "").trim();
 
   const itemName = text(raw.dictionary_item);
   const item = itemName ? lookups.dictionaryItems.get(itemName.toLowerCase()) : null;
-  if (!itemName) reasons.push("dictionary item is required");
-  else if (!item) reasons.push(`unknown dictionary item "${itemName}"`);
+  if (!itemName) reasons.push("Dictionary item is required.");
+  else if (!item) reasons.push(`Unknown dictionary item "${itemName}".`);
 
   const providerName = text(raw.rate_provider);
   const provider = providerName ? lookups.providers.get(providerName.toLowerCase()) : null;
-  if (providerName && !provider) reasons.push(`unknown rate provider "${providerName}"`);
+  if (providerName && !provider) reasons.push(`Unknown rate provider "${providerName}".`);
 
   const typeName = text(raw.container_type);
   const container = typeName ? lookups.containerTypes.get(typeName.toLowerCase()) : null;
-  if (typeName && !container) reasons.push(`unknown container type "${typeName}"`);
+  if (typeName && !container) reasons.push(`Unknown container type "${typeName}".`);
 
   const rate = Number(raw.rate);
-  if (raw.rate === undefined || raw.rate === null || raw.rate === "") reasons.push("rate is required");
-  else if (!Number.isFinite(rate) || rate < 0) reasons.push("rate must be a non-negative number");
+  if (raw.rate === undefined || raw.rate === null || raw.rate === "") reasons.push("Rate is required.");
+  else if (!Number.isFinite(rate) || rate < 0) reasons.push("Rate must be a number, zero or more.");
 
-  const from = text(raw.effective_from);
-  if (!from) reasons.push("effective from is required");
-  else if (!isoDate(from)) reasons.push("effective from must be YYYY-MM-DD");
+  const fromText = text(raw.effective_from);
+  const from = raw.effective_from instanceof Date ? toDay(raw.effective_from) : fromText ? toDay(fromText) : null;
+  if (!fromText && !(raw.effective_from instanceof Date)) reasons.push("Effective from is required.");
+  else if (!from) reasons.push("Effective from is not a date: type it as dd/mm/yyyy.");
 
-  const to = text(raw.effective_to);
-  if (to && !isoDate(to)) reasons.push("effective to must be YYYY-MM-DD");
-  if (from && to && isoDate(from) && isoDate(to) && to < from) reasons.push("effective to is before effective from");
+  const toText = text(raw.effective_to);
+  const to = raw.effective_to instanceof Date ? toDay(raw.effective_to) : toText ? toDay(toText) : null;
+  if ((toText || raw.effective_to instanceof Date) && !to) reasons.push("Effective to is not a date: type it as dd/mm/yyyy.");
+  if (from && to && to < from) reasons.push("Effective to is before effective from.");
 
-  const currency = text(raw.currency) || "XAF";
-  if (!/^[A-Za-z]{3}$/.test(currency)) reasons.push("currency must be a 3-letter code");
+  // The company's base currency unless the row names another (services audit
+  // X-06): a company on XOF importing a rate card gets XOF, never XAF.
+  const currency = text(raw.currency) || baseCurrency || "";
+  if (!currency) reasons.push("Currency is required.");
+  else if (!/^[A-Za-z]{3}$/.test(currency)) reasons.push("Currency must be a 3-letter code.");
 
   if (reasons.length) return { valid: false, reasons };
 
@@ -140,11 +174,11 @@ function partitionImport(rows, ctx) {
   const rejected = [];
   rows.forEach((raw, i) => {
     const rowNo = i + 2; // header is row 1
-    const check = validateImportRow(raw, lookups);
+    const check = validateImportRow(raw, lookups, { baseCurrency: ctx.baseCurrency });
     if (check.valid) valid.push({ row: rowNo, data: check.data, raw });
     else rejected.push({ row: rowNo, reasons: check.reasons, raw });
   });
   return { valid, rejected };
 }
 
-module.exports = { pickRate, within, IMPORT_COLUMNS, buildLookups, validateImportRow, partitionImport };
+module.exports = { pickRate, within, IMPORT_COLUMNS, buildLookups, validateImportRow, partitionImport, toDay };

@@ -23,7 +23,14 @@
  * fetch-everything" pattern the audit's F8 is about, just moved client-side.
  */
 import * as React from "react";
-import { tr } from "@/lib/i18n";
+import { tr, tv } from "@/lib/i18n";
+import { InfoHint } from "@/components/ui/info-hint";
+import { useCan } from "@/lib/route-access";
+import {
+  categoryLabel,
+  contextLabel,
+  directionLabel,
+} from "./financial-dictionary-labels";
 import { Modal } from "@/components/ui/modal";
 import { Button } from "@/components/ui/button";
 import { Pill } from "@/components/ui/pill";
@@ -60,6 +67,19 @@ const SOURCE_LABEL: Record<string, string> = {
   near_cache: "shared answer (similar line)",
   local: "without a web search",
 };
+
+/** "Sale 4111 → 706": a sheet's posting in the reader's words (FD-15). */
+const RAW_CONTEXTS = ["sale", "purchase", "disbursement"] as const;
+function rawPosting(raw: Record<string, unknown>): string {
+  return (
+    RAW_CONTEXTS.filter((c) => raw[`${c}_debit`])
+      .map(
+        (c) =>
+          `${contextLabel(c)} ${String(raw[`${c}_debit`])} → ${String(raw[`${c}_credit`] || "?")}`,
+      )
+      .join(" · ") || "—"
+  );
+}
 
 const cell = (v: unknown) =>
   v === null || v === undefined || v === "" ? "—" : String(v);
@@ -102,6 +122,21 @@ export function DictImportModal({
   const acceptable = (result?.valid || []).filter(
     (v) => v.ai_posting && v.ai_posting.acceptable && v.row != null,
   );
+  // What Commit really sends (services audit FD-12): a row with its own
+  // posting, or one whose suggested posting a person accepted. A suggested row
+  // nobody accepted stays staged rather than being counted and then refused.
+  const isReady = (v: api.ImportValidateResult["valid"][number]) =>
+    !v.ai_posting || (v.row != null && accepted.has(v.row));
+  const ready = (result?.valid || []).filter(isReady);
+  // A price opens an expense rate (MOD-10 create). Without it the server
+  // imports the rows without their price, and the preview says so first.
+  const canPrice = useCan("MOD-05")("create", "MOD-10");
+  const priced = ready.filter(
+    (v) =>
+      v.raw.default_price !== undefined &&
+      v.raw.default_price !== null &&
+      v.raw.default_price !== "",
+  ).length;
   const toggleAccept = (row: number, on: boolean) =>
     setAccepted((prev) => {
       const next = new Set(prev);
@@ -196,12 +231,12 @@ export function DictImportModal({
   }
 
   async function commit() {
-    if (!result || result.valid.length === 0) return;
+    if (!result || ready.length === 0) return;
     setBusy("commit");
     setError(null);
     try {
       const out = await api.commitDictImport(
-        result.valid.map((v) => {
+        ready.map((v) => {
           const { ai_posting: ai, ...row } = v;
           if (!ai || v.row == null || !accepted.has(v.row)) return row;
           return {
@@ -235,9 +270,14 @@ export function DictImportModal({
       // The list behind the modal refreshes now, not on close — the requirement
       // is that imported rows appear instantly.
       onImported();
-      toast.success(
-        `${out.summary.created} item${out.summary.created === 1 ? "" : "s"} created`,
-      );
+      if (out.summary.created === 0)
+        toast.info(tr("Nothing was imported: every row was refused."));
+      else
+        toast.success(
+          tv("{{n}} item(s) created", { n: num(out.summary.created) }),
+        );
+      // Suggested rows nobody accepted were not sent: they stay staged.
+      const waiting = result.valid.filter((v) => !isReady(v));
       // Anything the server rejected at insert joins the staging table, so the
       // user can export the full rejection set in one file.
       if (out.rejected.length) {
@@ -245,11 +285,11 @@ export function DictImportModal({
           r
             ? {
                 ...r,
-                valid: [],
+                valid: waiting,
                 rejected: [...r.rejected, ...out.rejected],
                 summary: {
                   ...r.summary,
-                  valid: 0,
+                  valid: waiting.length,
                   rejected: r.rejected.length + out.rejected.length,
                 },
               }
@@ -257,7 +297,15 @@ export function DictImportModal({
         );
         setFilter("rejected");
       } else {
-        setResult((r) => (r ? { ...r, valid: [] } : r));
+        setResult((r) =>
+          r
+            ? {
+                ...r,
+                valid: waiting,
+                summary: { ...r.summary, valid: waiting.length },
+              }
+            : r,
+        );
       }
     } catch (err) {
       setError(errMsg(err));
@@ -289,8 +337,10 @@ export function DictImportModal({
         onClose();
       }}
       size="lg"
-      title="Import Dictionary Items"
-      description="Download the template, fill it in, upload it to review: then commit the valid rows."
+      title={tr("Import Dictionary Items")}
+      description={tr(
+        "Download the template, fill it in, upload it to review: then commit the valid rows.",
+      )}
     >
       <div className="space-y-4">
         {/* Step 1 + 2 */}
@@ -301,23 +351,25 @@ export function DictImportModal({
             loading={busy === "template"}
             onClick={downloadTemplate}
           >
-            1 · Download template
+            {tr("1 · Download Template")}
           </Button>
           <FilePicker
             variant="inline"
             accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-            label="Upload a filled dictionary template"
+            label={tr("Upload a filled dictionary template")}
             disabled={uploading}
             trigger={
               <span className="inline-flex h-9 items-center rounded-lg border px-3 text-sm no-underline">
-                {uploading ? "Uploading…" : "2 · Upload filled sheet"}
+                {uploading ? tr("Uploading…") : tr("2 · Upload Filled Sheet")}
               </span>
             }
             onPick={onFile}
           />
-          <p className="micro ml-auto">
-            Codes and dropdowns are on the template&apos;s Reference sheet.
-          </p>
+          <span className="ml-auto">
+            <InfoHint label={tr("About the template")}>
+              {tr("Codes and dropdowns are on the template's Reference sheet.")}
+            </InfoHint>
+          </span>
         </div>
 
         {uploadItem && uploadItem.state !== "idle" && (
@@ -335,20 +387,27 @@ export function DictImportModal({
           <>
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex flex-wrap items-center gap-2">
-                <Pill tone="mute">{num(result.summary.total)} rows read</Pill>
-                <Pill tone="ok">{num(result.summary.valid)} valid</Pill>
-                <Pill tone={result.summary.rejected ? "bad" : "mute"}>
-                  {num(result.summary.rejected)} rejected
+                <Pill tone="mute">
+                  {tv("{{n}} rows read", { n: num(result.summary.total) })}
                 </Pill>
+                <Pill tone="ok">
+                  {tv("{{n}} valid", { n: num(result.summary.valid) })}
+                </Pill>
+                <Pill tone={result.summary.rejected ? "bad" : "mute"}>
+                  {tv("{{n}} rejected", { n: num(result.summary.rejected) })}
+                </Pill>
+                {(result.summary.sample_skipped ?? 0) > 0 && (
+                  <Pill tone="mute">{tr("Example row skipped")}</Pill>
+                )}
               </div>
               <Segmented
-                label="Row filter"
+                label={tr("Row Filter")}
                 value={filter}
                 onChange={(v) => setFilter(v as Filter)}
                 options={[
-                  { value: "all", label: "All" },
-                  { value: "valid", label: "Valid" },
-                  { value: "rejected", label: "Rejected" },
+                  { value: "all", label: tr("All") },
+                  { value: "valid", label: tr("Valid") },
+                  { value: "rejected", label: tr("Rejected") },
                 ]}
               />
             </div>
@@ -380,11 +439,32 @@ export function DictImportModal({
                 )}
               </Callout>
             )}
+            {(result.summary.truncated ?? 0) > 0 && (
+              <Callout
+                tone="warn"
+                title={tv("Only the first {{max}} rows were read", {
+                  max: num(result.summary.max_rows ?? 0),
+                })}
+              >
+                {tv(
+                  "{{n}} more row(s) were left out. Import them from a second sheet.",
+                  { n: num(result.summary.truncated ?? 0) },
+                )}
+              </Callout>
+            )}
+            {priced > 0 && !canPrice && (
+              <Callout tone="warn" title={tr("Prices will not be imported")}>
+                {tv(
+                  "{{n}} row(s) carry a standard rate, which needs Expense Rates access. They are imported without it.",
+                  { n: num(priced) },
+                )}
+              </Callout>
+            )}
             {result.summary.rejected > 0 && (
-              <Callout tone="warn" title="Some rows cannot be imported">
-                The valid rows can still be committed — this import is partial
-                by design. Export the rejected rows, fix them in Excel and
-                upload the corrected file.
+              <Callout tone="warn" title={tr("Some rows cannot be imported")}>
+                {tr(
+                  "The valid rows can still be committed: this import is partial by design. Export the rejected rows, fix them in Excel and upload the corrected file.",
+                )}
               </Callout>
             )}
 
@@ -441,10 +521,14 @@ export function DictImportModal({
                           ) : null}
                         </td>
                         <td className="px-3 py-1.5 text-xs">
-                          {cell(r.raw.direction)}
+                          {r.raw.direction
+                            ? directionLabel(String(r.raw.direction).toUpperCase())
+                            : "—"}
                         </td>
                         <td className="px-3 py-1.5 text-xs">
-                          {cell(r.raw.category)}
+                          {r.raw.category
+                            ? categoryLabel(String(r.raw.category).toLowerCase())
+                            : "—"}
                         </td>
                         <td className="px-3 py-1.5 num text-xs">
                           {r.ai ? (
@@ -461,7 +545,7 @@ export function DictImportModal({
                                 {r.ai.rules
                                   .map(
                                     (x) =>
-                                      `${x.applies_context} ${x.debit_account ?? "?"}→${x.credit_account ?? "?"}`,
+                                      `${contextLabel(x.applies_context)} ${x.debit_account ?? "?"} → ${x.credit_account ?? "?"}`,
                                   )
                                   .join(" · ")}
                               </span>
@@ -515,25 +599,13 @@ export function DictImportModal({
                               ) : (
                                 <span className="block micro">
                                   {tr(
-                                    "An account it names is not in your chart: create the line from New item instead.",
+                                    "An account it names is not in your chart: create the line from New Item instead.",
                                   )}
                                 </span>
                               )}
                             </div>
                           ) : (
-                            [
-                              r.raw.sale_debit
-                                ? `sale ${r.raw.sale_debit}→${r.raw.sale_credit || "?"}`
-                                : "",
-                              r.raw.purchase_debit
-                                ? `purchase ${r.raw.purchase_debit}→${r.raw.purchase_credit || "?"}`
-                                : "",
-                              r.raw.disbursement_debit
-                                ? `disb ${r.raw.disbursement_debit}→${r.raw.disbursement_credit || "?"}`
-                                : "",
-                            ]
-                              .filter(Boolean)
-                              .join(" · ") || "—"
+                            rawPosting(r.raw)
                           )}
                         </td>
                         <td className="px-3 py-1.5">
@@ -572,14 +644,29 @@ export function DictImportModal({
 
         {committed && (
           <Callout
-            tone={committed.summary.rejected ? "warn" : "ok"}
-            title="Import Complete"
+            tone={
+              committed.summary.rejected || committed.summary.created === 0
+                ? "warn"
+                : "ok"
+            }
+            title={tr("Import Complete")}
           >
-            {num(committed.summary.created)} item
-            {committed.summary.created === 1 ? "" : "s"} created
             {committed.summary.rejected
-              ? `, ${num(committed.summary.rejected)} rejected. Export them below and re-upload once fixed.`
-              : "."}
+              ? tv(
+                  "{{n}} item(s) created, {{r}} rejected. Export them below and upload them again once fixed.",
+                  {
+                    n: num(committed.summary.created),
+                    r: num(committed.summary.rejected),
+                  },
+                )
+              : tv("{{n}} item(s) created.", {
+                  n: num(committed.summary.created),
+                })}
+            {(committed.summary.prices_dropped ?? 0) > 0
+              ? ` ${tv("{{n}} imported without their price.", {
+                  n: num(committed.summary.prices_dropped ?? 0),
+                })}`
+              : ""}
           </Callout>
         )}
       </div>
@@ -593,7 +680,7 @@ export function DictImportModal({
               loading={busy === "errors"}
               onClick={exportErrors}
             >
-              Export rejected rows (.xlsx)
+              {tr("Export Rejected Rows (.xlsx)")}
             </Button>
           )}
         </div>
@@ -606,16 +693,15 @@ export function DictImportModal({
               onClose();
             }}
           >
-            Close
+            {tr("Close")}
           </Button>
           <Button
             type="button"
             loading={busy === "commit"}
-            disabled={!result || result.valid.length === 0 || busy !== null}
+            disabled={!result || ready.length === 0 || busy !== null}
             onClick={commit}
           >
-            3 · Commit {result ? num(result.valid.length) : 0} valid row
-            {result && result.valid.length === 1 ? "" : "s"}
+            {tv("3 · Commit {{n}} Rows", { n: num(ready.length) })}
           </Button>
         </div>
       </div>

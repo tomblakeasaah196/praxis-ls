@@ -581,11 +581,16 @@ async function containerTypesOnFile(client, dossierId) {
  */
 async function ratesForItems(client, itemIds) {
   if (!itemIds || !itemIds.length) return new Map();
+  // A deactivated carrier's rates price no new costing (services audit D2):
+  // left out here, so the cascade falls through to the carrier-free rate. A
+  // costing already made stored its own unit_cost and is not re-read.
   const { rows } = await client.query(
-    `SELECT expense_rate_id, dictionary_item_id, rate_provider_id, container_type_ref_id,
-            rate, currency, effective_from, effective_to, note
-       FROM expense_rate
-      WHERE dictionary_item_id = ANY($1::uuid[])`,
+    `SELECT er.expense_rate_id, er.dictionary_item_id, er.rate_provider_id, er.container_type_ref_id,
+            er.rate, er.currency, er.effective_from, er.effective_to, er.note
+       FROM expense_rate er
+       LEFT JOIN rate_provider rp ON rp.rate_provider_id = er.rate_provider_id
+      WHERE er.dictionary_item_id = ANY($1::uuid[])
+        AND (er.rate_provider_id IS NULL OR rp.is_active IS NOT FALSE)`,
     [itemIds],
   );
   const byItem = new Map();

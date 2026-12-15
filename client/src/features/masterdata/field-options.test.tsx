@@ -190,7 +190,7 @@ describe("finding the option list", () => {
     renderTab(withSets({ fields: [field({ options_json: [] })] }));
     await screen.findByLabelText("Form version");
     expect(
-      await screen.findByRole("button", { name: /0 options: none yet/ }),
+      await screen.findByRole("button", { name: /No options yet/ }),
     ).toBeInTheDocument();
   });
 
@@ -480,15 +480,20 @@ describe("adding a new dropdown field", () => {
       screen.getByPlaceholderText("Booking reference"),
       "Packing type",
     );
+    // ST-11: the French label is asked for on its own, never copied from the English.
+    await user.type(
+      screen.getByPlaceholderText("Référence de réservation"),
+      "Type d'emballage",
+    );
     await user.selectOptions(screen.getByLabelText("Type"), "SELECT");
 
     // Blocked until the list exists — this is the 422 that had no way past it.
-    expect(screen.getByRole("button", { name: "Add field" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Add Field" })).toBeDisabled();
     expect(
       screen.getByText(/needs its options before it can be added/i),
     ).toBeInTheDocument();
 
-    await user.click(screen.getByRole("button", { name: /Set the options/ }));
+    await user.click(screen.getByRole("button", { name: /Set the Options/ }));
     const dialog = await screen.findByRole("dialog", {
       name: /Options: Packing type/,
     });
@@ -507,10 +512,10 @@ describe("adding a new dropdown field", () => {
 
     await waitFor(() =>
       expect(
-        screen.getByRole("button", { name: /Edit 1 option/ }),
+        screen.getByRole("button", { name: /Edit 1 Option/ }),
       ).toBeInTheDocument(),
     );
-    const add = screen.getByRole("button", { name: "Add field" });
+    const add = screen.getByRole("button", { name: "Add Field" });
     expect(add).toBeEnabled();
     await user.click(add);
 
@@ -536,12 +541,17 @@ describe("adding a new dropdown field", () => {
       screen.getByPlaceholderText("Booking reference"),
       "Booking reference",
     );
+    // ST-11: the French label is asked for on its own, never copied from the English.
+    await user.type(
+      screen.getByPlaceholderText("Référence de réservation"),
+      "Référence de réservation",
+    );
 
     expect(
-      screen.queryByRole("button", { name: /Set the options/ }),
+      screen.queryByRole("button", { name: /Set the Options/ }),
     ).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Add field" })).toBeEnabled();
-    await user.click(screen.getByRole("button", { name: "Add field" }));
+    expect(screen.getByRole("button", { name: "Add Field" })).toBeEnabled();
+    await user.click(screen.getByRole("button", { name: "Add Field" }));
     await waitFor(() => expect(addFieldToSet).toHaveBeenCalled());
     expect(addFieldToSet.mock.calls[0][2]).not.toHaveProperty("options_json");
   });

@@ -752,7 +752,11 @@ export type ServiceTypeDossierRow = {
   created_at?: string;
   client_id?: string | null;
   client_name?: string | null;
-  billed_ttc: number | string;
+  /** Null when finance is masked, and when the file is billed in more than one
+   *  currency (no single total exists then: `billed_mixed`). */
+  billed_ttc: number | string | null;
+  billed_currency?: string | null;
+  billed_mixed?: boolean | null;
   milestone_total: number;
   milestone_done: number;
   current_milestone?: string | null;
@@ -786,6 +790,8 @@ export type ServiceTypeDossier = {
     active_template_version: number | null;
     dictionary_items: number;
     margin_simulations: number;
+    /** Open and in-progress files with no milestone chain (D6). */
+    files_without_chain?: number;
   };
   readiness: {
     has_active_template: boolean;
@@ -883,6 +889,8 @@ export type ServiceTypeCommercial = {
   /** Per-currency subtotals, or null where the caller may not read the block. */
   totals: Record<CommercialBlock, CommercialTotal[] | null>;
   actual_xaf: number | null;
+  /** The currency every tile's `xaf` figure is in: the company's base (X-06). */
+  base_currency?: string;
   kpis: {
     quoted: CommercialTile;
     win_rate: {
@@ -1345,6 +1353,8 @@ export type MilestoneStage = {
   is_target_lock?: boolean;
   is_client_visible?: boolean;
   is_optional?: boolean;
+  is_clearance_start?: boolean;
+  is_clearance_end?: boolean;
   chain_segment?: string | null;
   cadence?: Cadence | null;
   required_evidence_doc_type?: string | null;
@@ -1663,6 +1673,22 @@ export const instantiateMilestones = (body: {
       service_type_id: body.serviceTypeId,
       ...(body.baseDate ? { base_date: body.baseDate } : {}),
     },
+  });
+
+/**
+ * Give a service type's active chain to its open and in-progress files that
+ * have none (D6): the files opened before the chain existed. MOD-31 create.
+ * One file per transaction on the server, so `failed` names any file that could
+ * not take it while the rest did.
+ */
+export const applyMilestonesToOpenFiles = (serviceTypeId: string) =>
+  tenant<{
+    applied: number;
+    version: number;
+    failed: { dossier_id: string; ref: string; message: string }[];
+  }>("/milestones/apply-to-open-files", {
+    method: "POST",
+    body: { service_type_id: serviceTypeId },
   });
 
 export type OverviewPerson = { user_id: string; name?: string | null } | null;

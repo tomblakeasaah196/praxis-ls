@@ -102,6 +102,31 @@ describe("never a dead end", () => {
   });
 });
 
+// Services audit FD-01 / D4: Save refuses a billable line with no Sale rule,
+// so "Use this posting" must fill one in.
+describe("a billable line is suggested a Sale rule", () => {
+  const withRevenue = () => ({
+    async query(sql) {
+      if (/FROM chart_of_accounts/.test(sql)) {
+        return { rows: ["6131", "4011", "4111", "7061"].map((code) => ({ code, is_postable: true })).concat([{ code: "706", is_postable: false }]) };
+      }
+      return { rows: [] };
+    },
+  });
+
+  it("an own cost marked billable: debit the client 4111, credit class 7 revenue (706 mapped to its leaf)", async () => {
+    const out = await engine.suggest(withRevenue(), { label_fr: "Frais bancaires", category: "overhead", direction: "EXPENSE", is_billable: true }, { callBudget: { left: 0 } });
+    const saleRule = out.rules.find((r) => r.applies_context === "sale");
+    expect(saleRule).toMatchObject({ debit_account: "4111", credit_account: "7061" });
+    expect(out.rationale).toMatch(/billable, so a Sale rule is added/);
+  });
+
+  it("not billable: no Sale rule is invented", async () => {
+    const out = await engine.suggest(withRevenue(), { label_fr: "Frais bancaires", category: "overhead", direction: "EXPENSE" }, { callBudget: { left: 0 } });
+    expect(out.rules.some((r) => r.applies_context === "sale")).toBe(false);
+  });
+});
+
 describe("the review changes nothing", () => {
   it("lists the differences between a line's posting and the suggestion", () => {
     const reasons = service.postingDifferences(

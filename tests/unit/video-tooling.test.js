@@ -340,6 +340,15 @@ describe("the Help Center pictures' ground", () => {
     expect(prepare.slice(0, prepare.indexOf("\n  }\n"))).toMatch(/ground\.ensureMasterDataParties\(/);
   });
 
+  // The services chapter's rate grid reads a superseded rate (Rate History), a scheduled one ("From …") and a
+  // second priced line. The sandbox seed leaves three rates, all starting the day it ran (services audit G-01).
+  it("grounds the Master Data services rates before any picture is taken", () => {
+    const src = fs.readFileSync(path.join(__dirname, "../../scripts/guide/shoot.js"), "utf8");
+    const prepare = src.slice(src.indexOf("if (opts.prepare) {"));
+    expect(prepare.slice(0, prepare.indexOf("\n  }\n"))).toMatch(/ground\.ensureMasterDataServices\(/);
+    expect(typeof require("../../scripts/video/ground").ensureMasterDataServices).toBe("function");
+  });
+
   // The Library pictures read files filed on the Library itself, a second version, an expiring certificate, an
   // operations file's document and two documents in the Trash. None is in the sandbox seed, and the party papers
   // the ground files must carry the product's own reference, or the Library shows them with no number.

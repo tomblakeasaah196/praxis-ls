@@ -38,6 +38,8 @@ const SHEET_ITEMS = "Items";
 const SHEET_REF = "Reference";
 const SHEET_REJECTED = "Rejected";
 const MAX_ROWS = 2000;
+/** The sample row's description: a row carrying it is the sample, never data. */
+const SAMPLE_DESCRIPTION = "Example row: delete before importing.";
 
 /** The template's column list: the IMPORT_COLUMNS contract, plus the enum
  *  dropdowns the rules define (a `bool` column is a Y/N list). Column keys,
@@ -67,12 +69,14 @@ async function buildTemplate({ context = null, accounts = [], taxCodes = [], ser
     sheets: [
       {
         name: SHEET_ITEMS,
-        title: "Financial dictionary — import template",
+        title: "Financial Dictionary Import Template",
         columns: templateColumns(),
         validateRows: MAX_ROWS,
         // One worked example, in the muted fill so it reads as a sample and not
         // data. Deleting it is a one-row delete; guessing the shape of 27
-        // columns is not.
+        // columns is not. It must be a row the import ACCEPTS (services audit
+        // FD-01): a billable débours with its purchase and its Sale rule. One
+        // left in by mistake is skipped by its description (SAMPLE_DESCRIPTION).
         sample: {
           label_fr: "Frais portuaires (THC)",
           label_en: "Port charges (THC)",
@@ -89,9 +93,11 @@ async function buildTemplate({ context = null, accounts = [], taxCodes = [], ser
           receipt_requirement: "ALWAYS_REQUIRED",
           requires_justification: "N",
           disbursement_vat_transparent: "Y",
-          description: "EXAMPLE ROW — delete before importing.",
-          purchase_debit: accounts[0] ? accounts[0].code : "6271",
+          description: SAMPLE_DESCRIPTION,
+          purchase_debit: "4731",
           purchase_credit: "4011",
+          sale_debit: "4111",
+          sale_credit: "4731",
         },
       },
     ],
@@ -106,6 +112,7 @@ async function buildTemplate({ context = null, accounts = [], taxCodes = [], ser
       { title: "Sub-category", values: (refs.SUBCATEGORY || []).map((r) => [r.code, r.name_en || r.name_fr]) },
       { title: "Unit", values: (refs.UNIT || []).map((r) => [r.code, r.name_en || r.name_fr]) },
       { title: "Proof source", values: (refs.PROOF_SOURCE || []).map((r) => [r.code, r.name_en || r.name_fr]) },
+      { title: "Provider kind", values: (refs.PROVIDER_KIND || []).map((r) => [r.code, r.name_en || r.name_fr]) },
     ],
     context,
   });
@@ -160,12 +167,16 @@ async function parseUpload(buffer) {
     if (key) colKey.set(col, key);
   });
   if (colKey.size === 0) {
-    throw new AppError("BAD_HEADERS", "No recognised column headers on the first row — download the template and keep its header row", 422);
+    throw new AppError("BAD_HEADERS", "No recognised column headers on the first row. Download the template and keep its header row", 422);
   }
 
   const rows = [];
+  // Rows past MAX_ROWS are counted, not dropped silently (services audit
+  // FD-12): the preview says how many were left for a second file.
+  let truncated = 0;
+  let sampleSkipped = 0;
   ws.eachRow((row, rowNumber) => {
-    if (rowNumber === 1 || rows.length >= MAX_ROWS) return;
+    if (rowNumber === 1) return;
     const obj = { __row: rowNumber };
     let any = false;
     for (const [col, key] of colKey) {
@@ -173,9 +184,12 @@ async function parseUpload(buffer) {
       obj[key] = v;
       if (String(v).trim() !== "") any = true;
     }
-    if (any) rows.push(obj);
+    if (!any) return;
+    if (String(obj.description || "").trim() === SAMPLE_DESCRIPTION) { sampleSkipped += 1; return; }
+    if (rows.length >= MAX_ROWS) { truncated += 1; return; }
+    rows.push(obj);
   });
-  return { rows, sheet: ws.name, columns: [...colKey.values()] };
+  return { rows, sheet: ws.name, columns: [...colKey.values()], truncated, sample_skipped: sampleSkipped };
 }
 
 /**
@@ -193,7 +207,7 @@ async function buildErrorFile(rejected = [], context = null) {
     sheets: [
       {
         name: SHEET_REJECTED,
-        title: "Financial dictionary — rejected rows",
+        title: "Financial Dictionary Rejected Rows",
         columns: [
           { header: "Sheet row", key: "__row", width: 10 },
           { header: "Why rejected", key: "__why", width: 60, wrap: true, emphasis: true },
@@ -211,4 +225,4 @@ async function buildErrorFile(rejected = [], context = null) {
   });
 }
 
-module.exports = { buildTemplate, parseUpload, buildErrorFile, SHEET_ITEMS, SHEET_REF, SHEET_REJECTED, MAX_ROWS };
+module.exports = { buildTemplate, parseUpload, buildErrorFile, SHEET_ITEMS, SHEET_REF, SHEET_REJECTED, MAX_ROWS, SAMPLE_DESCRIPTION };

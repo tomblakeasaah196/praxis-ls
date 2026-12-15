@@ -13,6 +13,12 @@
  * Both post to the rate endpoints, which are gated on Expense rates (MOD-10)
  * edit. A screen offers them only when the viewer holds that grant.
  *
+ * CORRECTING A RATE (services audit D1). Saved again on the start day of the
+ * rate in force (today or later), a rate replaces it; any other day closes it
+ * the day before. A rate set for later can be withdrawn here, after a
+ * confirmation. What saving will do is printed by Effective From, because a
+ * consequence is never behind the ⓘ (ER-11).
+ *
  * VAT BASIS (meeting 6, F4). "Price includes VAT" is off by default. On, the
  * figure typed is TTC and the server stores TTC ÷ (1 + the line's VAT rate) as
  * the rate — the preview here uses the same shared division — so a costing
@@ -24,7 +30,7 @@
  * rather than a free box that invites "CFA".
  */
 import * as React from "react";
-import { tr } from "@/lib/i18n";
+import { tr, tv } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
 import { Callout } from "@/components/ui/callout";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -33,6 +39,9 @@ import { FormButtons } from "@/components/ui/form-buttons";
 import { Input } from "@/components/ui/input";
 import { Modal, Field, Select } from "@/components/ui/modal";
 import { ErrorState } from "@/components/ui/states";
+import { InfoHint } from "@/components/ui/info-hint";
+import { useToast } from "@/components/ui/toast";
+import { useConfirm } from "@/components/ui/use-confirm";
 import { CurrencySelect } from "@/components/currency-select";
 import { useBaseCurrency } from "@/lib/use-base-currency";
 import { errMsg, useResource } from "@/lib/use-resource";
@@ -65,7 +74,7 @@ function RateCurrency({
           variant="ghost"
           onClick={() => setOther(true)}
         >
-          {tr("Other currency")}
+          {tr("Other Currency")}
         </Button>
       </div>
     );
@@ -122,9 +131,12 @@ function PriceIncludesVat({
   if (!b || b.is_disbursement) return null;
   if (!b.offered)
     return (
-      <p className="micro">
-        {tr("No VAT rate is set up for this line, so the rate is entered HT.")}
-      </p>
+      <div className="flex items-center gap-1 text-sm text-foreground sm:col-span-2">
+        {tr("Entered HT")}
+        <InfoHint label={tr("About VAT on this rate")}>
+          {tr("No VAT rate is set up for this line, so the rate is entered HT.")}
+        </InfoHint>
+      </div>
     );
   const ttc = Number(rate);
   const ht =
@@ -149,6 +161,11 @@ function PriceIncludesVat({
   );
 }
 
+/** The ISO day before `iso`: where a superseded rate closes. */
+const dayBefore = (iso: string) =>
+  new Date(Date.parse(iso + "T00:00:00Z") - 86400000).toISOString().slice(0, 10);
+const isoDay = (v?: string | null) => (v ? String(v).slice(0, 10) : "");
+
 export function SetRateModal({
   itemId,
   providerLabel,
@@ -156,6 +173,7 @@ export function SetRateModal({
   containerTypeId,
   containerTypeLabel,
   current,
+  upcoming = null,
   title,
   onClose,
   onSaved,
@@ -166,12 +184,16 @@ export function SetRateModal({
   containerTypeId: string | null;
   containerTypeLabel: string | null;
   current: api.RatePoint | null;
+  /** A rate of this series set to start later: shown, and withdrawable (D1). */
+  upcoming?: api.RatePoint | null;
   /** Overrides the default "Set Rate: <scope>" heading. */
   title?: string;
   onClose: () => void;
   onSaved: () => void;
 }) {
   const base = useBaseCurrency();
+  const toast = useToast();
+  const [confirm, confirmDialog] = useConfirm();
   // A VAT-inclusive series is re-entered the way it was typed: TTC, ticked.
   const wasTtc = current?.price_includes_vat === true && current.rate_ttc != null;
   const [rate, setRate] = React.useState(
@@ -201,6 +223,13 @@ export function SetRateModal({
         note: note || undefined,
         price_includes_vat: inclVat || undefined,
       });
+      // A rate set for later does not change today's figure, so say what
+      // happened rather than close on a cell that looks untouched (ER-05).
+      toast.success(
+        from > todayISO()
+          ? tv("Rate set from {{date}}", { date: dateFmt(from) })
+          : tr("Rate saved"),
+      );
       onSaved();
       onClose();
     } catch (err) {
@@ -210,20 +239,58 @@ export function SetRateModal({
     }
   }
 
+  async function withdraw() {
+    if (!upcoming) return;
+    const ok = await confirm({
+      title: tv("Withdraw the rate from {{date}}?", { date: dateFmt(upcoming.effective_from) }),
+      body: current
+        ? tr("It is deleted, and the current rate stays in force after that day.")
+        : tr("It is deleted, and nothing is set here until a new rate is saved."),
+      confirmLabel: tr("Withdraw Rate"),
+      destructive: true,
+    });
+    if (!ok) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await api.withdrawDictRate(itemId, upcoming.expense_rate_id);
+      toast.success(tr("Rate withdrawn"));
+      onSaved();
+      onClose();
+    } catch (err) {
+      setError(errMsg(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  // What saving does, printed beside the day it hinges on (D1, ER-11).
+  const currentFrom = isoDay(current?.effective_from);
+  const consequence = !current || !from
+    ? undefined
+    : from === currentFrom
+      ? tr("Same start day: saving replaces the current rate.")
+      : from > currentFrom
+        ? tv("The current rate closes on {{date}}.", { date: dateFmt(dayBefore(from)) })
+        : undefined;
+
   return (
     <Modal
       open
       onClose={onClose}
       title={
         title ||
-        `Set Rate: ${providerLabel}${containerTypeLabel ? " · " + containerTypeLabel : ""}`
+        `${tr("Set Rate")}: ${providerLabel}${containerTypeLabel ? " · " + containerTypeLabel : ""}`
       }
-      description="Rates are superseded, never edited in place: the prior rate expires the day before this one opens, so history stays intact."
+      description={tr(
+        "A rate is never edited once it has started: a new one closes it the day before, so the history stays whole.",
+      )}
     >
+      {confirmDialog}
       <form className="space-y-4" onSubmit={submit}>
         {current && (
-          <Callout tone="info" title={tr("Current rate")}>
-            {money(current.rate, current.currency || base)} since{" "}
+          <Callout tone="info" title={tr("Current Rate")}>
+            {money(current.rate, current.currency || base)} {tr("since")}{" "}
             {dateFmt(current.effective_from)}
             {wasTtc && (
               <span className="block micro num">
@@ -235,6 +302,28 @@ export function SetRateModal({
                 )}
               </span>
             )}
+          </Callout>
+        )}
+        {upcoming && (
+          <Callout
+            tone="info"
+            title={tr("Next Rate")}
+            action={
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                disabled={busy}
+                onClick={withdraw}
+              >
+                {tr("Withdraw Rate")}
+              </Button>
+            }
+          >
+            {tv("{{rate}} from {{date}}", {
+              rate: money(upcoming.rate, upcoming.currency || base),
+              date: dateFmt(upcoming.effective_from),
+            })}
           </Callout>
         )}
         <div className="grid gap-4 sm:grid-cols-2">
@@ -258,7 +347,12 @@ export function SetRateModal({
             checked={inclVat}
             onChange={setInclVat}
           />
-          <Field label={tr("Effective From")} required>
+          <Field
+            label={tr("Effective From")}
+            required
+            /* @prose:keep the consequence of saving on this day, printed by decision D1 (ER-11) */
+            hint={consequence}
+          >
             <DateField value={from} onChange={setFrom} />
           </Field>
           <Field label={tr("Note")}>
@@ -274,7 +368,7 @@ export function SetRateModal({
           busy={busy}
           disabled={rate === "" || !from || busy}
           onCancel={onClose}
-          saveLabel="Save rate"
+          saveLabel={tr("Save Rate")}
         />
       </form>
     </Modal>
@@ -355,8 +449,8 @@ export function ApplyToCarriersModal({
     <Modal
       open
       onClose={onClose}
-      title={`Apply one rate to ${kindLabel}`}
-      description="Every carrier below is ticked. Untick the ones that charge differently; each ticked carrier's current rate closes the day before this one starts."
+      title={`${tr("Apply One Rate to")} ${kindLabel}`}
+      description={tr("Every carrier below is ticked. Untick the ones that charge differently.")}
     >
       <form className="space-y-4" onSubmit={submit}>
         <div className="grid gap-4 sm:grid-cols-2">
@@ -391,7 +485,12 @@ export function ApplyToCarriersModal({
             checked={inclVat}
             onChange={setInclVat}
           />
-          <Field label={tr("Effective From")} required>
+          <Field
+            label={tr("Effective From")}
+            required
+            /* @prose:keep the consequence of applying, printed rather than behind the ⓘ (ER-11) */
+            hint={tr("Each ticked carrier's current rate closes the day before.")}
+          >
             <DateField value={from} onChange={setFrom} />
           </Field>
           <Field label={tr("Note")}>
@@ -443,7 +542,11 @@ export function ApplyToCarriersModal({
           busy={busy}
           disabled={rate === "" || !from || picked.size === 0 || (perBox && !typeId) || busy}
           onCancel={onClose}
-          saveLabel={`Apply to ${picked.size} carrier${picked.size === 1 ? "" : "s"}`}
+          saveLabel={
+            picked.size === 1
+              ? tr("Apply to 1 Carrier")
+              : tv("Apply to {{n}} Carriers", { n: picked.size })
+          }
         />
       </form>
     </Modal>
