@@ -217,3 +217,18 @@ describe("S-01 / D6: a staff paper goes to the Trash and comes back", () => {
     expect(moveToTrash).not.toHaveBeenCalled();
   });
 });
+
+describe("D-08: a type opened out from its code reads in Title Case", () => {
+  // initcap() capitalised every word, so an operations file's bill of lading read "Bill Of Lading".
+  test("small words stay lower, the first word does not", () => {
+    expect(library.titled("bill of lading")).toBe("Bill of Lading");
+    expect(library.titled("proof of address and identity")).toBe("Proof of Address and Identity");
+    expect(library.titled("a note")).toBe("A Note");
+  });
+  test("the SQL arm lowers the same words after initcap", () => {
+    const sql = library.titledSql("x");
+    expect(sql).toContain("initcap(x)");
+    expect(sql).toContain("' Of ', ' of '");
+    expect(sql).toContain("' And ', ' and '");
+  });
+});

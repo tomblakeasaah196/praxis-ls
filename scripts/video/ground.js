@@ -1955,6 +1955,36 @@ async function ensureLibraryData(log = console.warn, { day = WORKSPACE_DAY } = {
         await c.query("UPDATE document_vault SET trashed_at = $2 WHERE doc_id = $1", [doc.doc_id, trashed]);
       }
     }
+    // The activity log is written on the real clock, so every glance at the filming copy read "15 Dec" in a
+    // picture taken on the 1st. Lines after the pictures' day go; each file's upload (or new version) is put back
+    // on the day it was added, and a few downloads by the cast tell the story the Activity view is for.
+    await c.query("DELETE FROM document_activity WHERE created_at > $1::date + 1", [day]);
+    await c.query(
+      `INSERT INTO document_activity (doc_id, user_id, action, created_at)
+       SELECT dv.doc_id, dv.uploaded_by, CASE WHEN dv.replaces_doc_id IS NULL THEN 'UPLOADED' ELSE 'NEW_VERSION' END, dv.created_at
+         FROM document_vault dv
+        WHERE dv.trashed_at IS NULL AND dv.uploaded_by IS NOT NULL
+          AND NOT EXISTS (SELECT 1 FROM document_activity a WHERE a.doc_id = dv.doc_id AND a.action IN ('UPLOADED', 'NEW_VERSION'))`);
+    const reader = { brice, lydie: await who("lydie"), arlette: await who("arlette") };
+    // A file is named by its title, or a register paper by the number on its row.
+    const byTitle = "dv.title = $1";
+    const byPaper = "EXISTS (SELECT 1 FROM client_document x WHERE x.vault_id = dv.doc_id AND x.document_number = $1)";
+    const downloads = [
+      [byTitle, "Port Tariff 2027", "brice", at(-5, "09:20")],
+      [byPaper, "RC/DLA/1948/B/0012", "lydie", at(-3, "10:05")],
+      [byPaper, "M0100CL0001", "arlette", at(-2, "11:40")],
+      [byTitle, "Bill of Lading MSKU 4471203", "brice", at(-1, "15:12")],
+    ];
+    for (const [match, value, key, when] of downloads) {
+      const u = reader[key];
+      if (!u) continue;
+      await c.query(
+        `INSERT INTO document_activity (doc_id, user_id, action, created_at)
+         SELECT dv.doc_id, $2, 'DOWNLOADED', $3 FROM document_vault dv
+          WHERE ${match} AND dv.trashed_at IS NULL
+            AND NOT EXISTS (SELECT 1 FROM document_activity a WHERE a.doc_id = dv.doc_id AND a.user_id = $2 AND a.action = 'DOWNLOADED')
+          ORDER BY dv.version_no DESC LIMIT 1`, [value, u.user_id, when]);
+    }
   } finally {
     await c.end();
   }

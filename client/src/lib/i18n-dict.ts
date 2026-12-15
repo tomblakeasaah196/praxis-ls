@@ -7313,6 +7313,7 @@ export const en = {
     "It leaves the employee's Documents tab too.": "It leaves the employee's Documents tab too.",
     "1 of them belongs to a record and leaves its Documents tab too.": "1 of them belongs to a record and leaves its Documents tab too.",
     "{{n}} of them belong to a record and leave its Documents tab too.": "{{n}} of them belong to a record and leave its Documents tab too.",
+    "Files_upload": "Files",
   },
   dataRoom: {
     staffDesc: "Document requests from external auditors — share vault documents in answer.",
@@ -14653,6 +14654,7 @@ export const fr: Dict = {
     "It leaves the employee's Documents tab too.": "Il quitte aussi l'onglet Documents de l'employé.",
     "1 of them belongs to a record and leaves its Documents tab too.": "L'un d'eux appartient à une fiche et quitte aussi son onglet Documents.",
     "{{n}} of them belong to a record and leave its Documents tab too.": "{{n}} d'entre eux appartiennent à une fiche et quittent aussi son onglet Documents.",
+    "Files_upload": "Fichiers",
   },
   dataRoom: {
     staffDesc: "Demandes de documents des auditeurs externes — partagez les documents du coffre en réponse.",

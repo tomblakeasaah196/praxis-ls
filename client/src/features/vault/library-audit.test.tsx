@@ -195,3 +195,14 @@ describe("the Trash counts its days from the Removed date beside them", () => {
     expect(daysLeft({ trashed_at: null, trash_days_left: 5 })).toBe(5);
   });
 });
+
+describe("found while writing the chapter: the upload's Files read « Dossiers » in French", () => {
+  it("has its own key, so the Operations tab keeps « Dossiers » and the upload says « Fichiers »", async () => {
+    const { en, fr } = await import("@/lib/i18n-dict");
+    const strings = (d: unknown) => (d as { strings: Record<string, string> }).strings;
+    expect(strings(en)["Files_upload"]).toBe("Files");
+    expect(strings(fr)["Files_upload"]).toBe("Fichiers");
+    const src = await import("./document-upload.tsx?raw");
+    expect(src.default).toContain('trc("Files", "upload")');
+  });
+});

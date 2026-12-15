@@ -215,7 +215,17 @@ const quote = (s) => `'${String(s).replace(/'/g, "''")}'`;
 const arr = (values) => (values.length ? `ARRAY[${values.map(quote).join(", ")}]::text[]` : "ARRAY[]::text[]");
 
 /** "Final invoice" → "Final Invoice": a type's name is chrome, Title Case. */
-const titled = (label) => String(label).replace(/(^|[\s/(-])([a-zà-ÿ])/g, (_m, a, b) => a + b.toUpperCase());
+const capitalised = (label) => String(label).replace(/(^|[\s/(-])([a-zà-ÿ])/g, (_m, a, b) => a + b.toUpperCase());
+
+/** The small words Title Case leaves lower, as the chrome does ("Delete for Good", "Bill of Lading"). */
+const SMALL_WORDS = ["of", "and", "or", "for", "to", "the", "a", "an", "in", "on", "at", "by"];
+const titled = (label) =>
+  capitalised(label).replace(/(\s)([A-Z][a-z]*)(?=\s)/g, (m, sp, w) => (SMALL_WORDS.includes(w.toLowerCase()) ? sp + w.toLowerCase() : m));
+/** The same in SQL, for a code opened out at read time: initcap capitalises every word. */
+const titledSql = (expr) => SMALL_WORDS.reduce((acc, w) => {
+  const up = w[0].toUpperCase() + w.slice(1);
+  return `replace(${acc}, ' ${up} ', ' ${w} ')`;
+}, `initcap(${expr})`);
 
 /** The record each prefix resolves to, with `same:` followed. */
 function recordOf(prefix) {
@@ -299,11 +309,11 @@ function typeLabelSql() {
   return `CASE ${byType.join(" ")}
     WHEN dv.doc_type LIKE 'EMP\\_%' OR dv.doc_type = 'EMPLOYEE_DOCUMENT' THEN COALESCE(${paperTypeSql("employee_document")},
       (SELECT pdt.name FROM party_document_type pdt WHERE pdt.code = dv.doc_type LIMIT 1),
-      initcap(replace(regexp_replace(dv.doc_type, '^EMP_', ''), '_', ' ')))
+      ${titledSql("replace(regexp_replace(dv.doc_type, '^EMP_', ''), '_', ' ')")})
     WHEN dv.doc_type = 'CV' THEN 'CV'
     WHEN dv.doc_type_ref_id IS NOT NULL THEN (SELECT dr.name_en FROM dictionary_ref dr WHERE dr.ref_id = dv.doc_type_ref_id)
     WHEN r.p = ANY(${arr(MAIL_PREFIXES)}) THEN 'Mail Attachment'
-    WHEN NULLIF(dv.doc_type, '') IS NOT NULL THEN initcap(replace(dv.doc_type, '_', ' '))
+    WHEN NULLIF(dv.doc_type, '') IS NOT NULL THEN ${titledSql("replace(dv.doc_type, '_', ' ')")}
     ELSE 'Document' END`;
 }
 
@@ -590,6 +600,6 @@ function recordUrl(row) {
 module.exports = {
   recordUrl,
   REF_JOIN, RECORDS, PERSONAL_TYPES, MAIL_PREFIXES, OTHER_TYPES, OTHER_PREFIXES, AREAS, AREA_KEYS, ADMIN_MODULE,
-  columns, readable, reachFor, ownOnly, moduleKeys, areaOf, areaModules, titled, recordOf,
+  columns, readable, reachFor, ownOnly, moduleKeys, areaOf, areaModules, titled, titledSql, recordOf,
   FORMATS, SIGNED, CURRENT, removableFor, legalRecord,
 };

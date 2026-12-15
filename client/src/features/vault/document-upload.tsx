@@ -224,7 +224,7 @@ export function DocumentUploadDialog({
     >
       <div className="space-y-4">
         {newVersion && replaces ? <p className="text-sm font-medium">{replaces.name}</p> : null}
-        <Field label={newVersion ? trc("File", "upload") : tr("Files")} required>
+        <Field label={newVersion ? trc("File", "upload") : trc("Files", "upload")} required>
           <FilePicker
             accept={ACCEPT}
             multiple={!newVersion}

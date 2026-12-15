@@ -350,6 +350,10 @@ describe("the Help Center pictures' ground", () => {
     const ground = fs.readFileSync(path.join(__dirname, "../../scripts/video/ground.js"), "utf8");
     const body = ground.slice(ground.indexOf("async function ensureLibraryData("));
     expect(body).toMatch(/SET entity_ref = '\$\{table\}:' \|\| x\.document_id/);
+    // The activity log is written on the real clock: lines after the pictures' day go, and the
+    // Activity picture shows dated downloads by the cast instead of the filming copy's own glances.
+    expect(body).toMatch(/DELETE FROM document_activity WHERE created_at > \$1::date \+ 1/);
+    expect(body).toMatch(/'DOWNLOADED'/);
     expect(typeof require("../../scripts/video/ground").ensureLibraryData).toBe("function");
   });
 });
