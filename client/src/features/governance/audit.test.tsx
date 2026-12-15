@@ -86,6 +86,8 @@ describe("Audit Log", () => {
     expect(screen.getByText("Marked to Remove")).toBeInTheDocument();
     expect(screen.queryByText("revoked")).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Keep" })).toBeInTheDocument();
+    // No check mark on Mark to Remove: it would read as already done.
+    expect(screen.getByRole("button", { name: "Mark to Remove" }).querySelector("svg")).toBeNull();
     expect(screen.getByRole("button", { name: "Complete Review" })).toBeInTheDocument();
   });
 });

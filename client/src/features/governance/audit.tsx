@@ -313,6 +313,9 @@ function ReviewDetail({
                           variant="outline"
                           disabled={busy === e.entry_id}
                           onClick={() => decide(e.entry_id, d)}
+                          // Three choices of one weight: "Mark" would infer a
+                          // check mark, which reads as already done.
+                          icon={null}
                         >
                           {tr(label)}
                         </Button>
