@@ -3007,7 +3007,7 @@ button.chat-mention:focus-visible {
   outline: 2px solid var(--ring);
   outline-offset: 1px;
 }
-.chat-mention--me {
+.chat-mention-me {
   color: var(--primary-foreground);
   background-color: var(--primary);
 }

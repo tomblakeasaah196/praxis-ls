@@ -48,7 +48,7 @@ function MentionChip({
   // bubble's border already says so, and in the writer's own message it never
   // named them at all.
   const me = !!ctx.meId && !mention.all && mention.user_ids.includes(ctx.meId);
-  const className = cn("chat-mention", me && "chat-mention--me");
+  const className = cn("chat-mention", me && "chat-mention-me");
   const marker = mention.all ? "all" : mention.user_ids.join(" ");
   // A person's chip opens their card, as their name over a bubble does. Not
   // their own (the reader knows who they are) and not @all (nobody to open).
