@@ -247,6 +247,11 @@ const CandidatePage = lazyNamed(
   () => import("@/features/hr/candidate-page"),
   "CandidatePage",
 );
+// Empower › Leave › the settings button: company defaults and personal allowances.
+const LeaveSettingsPage = lazyNamed(
+  () => import("@/features/hr/leave-settings"),
+  "LeaveSettingsPage",
+);
 // Employee bulk import: the template, the preview of every change, the load.
 const ImportEmployeesPage = lazyNamed(
   () => import("@/features/hr/import-employees"),
@@ -655,6 +660,7 @@ export function App() {
               <Route path="hr/candidates/:applicantId" element={<CandidatePage />} />
               <Route path="hr/training/sessions/:trainingId" element={<TrainingSessionPage />} />
               <Route path="hr/employees/import" element={<ImportEmployeesPage />} />
+              <Route path="hr/leave/settings" element={<LeaveSettingsPage />} />
               <Route path="hr/payroll/runs/:runId" element={<PayrollRunPage />} />
               {/* Advances became the Deductions tab of Payroll (14790). */}
               <Route

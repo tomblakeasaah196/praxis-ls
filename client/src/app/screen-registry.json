@@ -852,6 +852,24 @@
       "title_fr": "Congés et indemnités"
     },
     {
+      "id": "hr_leave_settings",
+      "title": "Leave Settings",
+      "route": "/hr/leave/settings",
+      "area": "hr",
+      "module_key": "MOD-15",
+      "purpose": "How many days each leave type gives: the company default per type (annual leave a month, the others a year), and personal allowances for one person, from a date, with the reason. Annual leave can be taken from the first anniversary of service; unused days lapse on 31 December.",
+      "actions": [],
+      "title_fr": "Paramètres des congés",
+      "synonyms": [
+        "leave days",
+        "leave entitlement",
+        "annual leave days",
+        "seniority leave",
+        "jours de congé",
+        "droits à congé"
+      ]
+    },
+    {
       "id": "hr_training_session",
       "title": "Training Session",
       "route": "/hr/training/sessions/:trainingId",

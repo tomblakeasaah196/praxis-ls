@@ -75,6 +75,7 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 import { PeopleViews } from "./section-view-switch";
 import { PageSettingsButton } from "@/components/page-settings-button";
 import { EmployeePapersSettingsDialog } from "./employee-papers-settings";
+import { PersonalAllowances } from "./leave-settings";
 import { EmployeePapersPanel } from "./employee-papers-panel";
 import { PAPERS_STATE_LABEL, PAPERS_STATE_TONE } from "./employee-papers-model";
 
@@ -2243,6 +2244,7 @@ function EmployeeDetail({
           ))}
         </MiniTable>
       )}
+      {tab === "Leave" && <PersonalAllowances employeeId={eid} />}
       {tab === "Leave" && (
         <MiniTable
           empty={lRows.length === 0}

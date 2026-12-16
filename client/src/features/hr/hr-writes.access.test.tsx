@@ -117,6 +117,18 @@ async function buttonsSeen() {
 }
 
 describe("Leave queue: each write follows its own grant", () => {
+  it("draws the Leave Settings gear for `edit` only (15450)", async () => {
+    open({ actions: { "MOD-15": ["approve", "create"] } });
+    await rowOf("Ada Mbarga");
+    expect(screen.queryByRole("button", { name: "Leave Settings" })).not.toBeInTheDocument();
+  });
+
+  it("draws the Leave Settings gear for `edit`", async () => {
+    open({ actions: { "MOD-15": ["edit"] } });
+    await rowOf("Ada Mbarga");
+    expect(screen.getByRole("button", { name: "Leave Settings" })).toBeInTheDocument();
+  });
+
   it("DRAWS NONE OF THEM for a role that can only read the queue", async () => {
     open({ actions: {} });
     const b = await buttonsSeen();

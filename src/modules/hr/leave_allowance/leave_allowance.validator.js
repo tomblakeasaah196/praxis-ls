@@ -77,6 +77,19 @@ const adjust = z.object({
   period_year: z.number().int().min(2000).max(2200).optional(),
 });
 
+/**
+ * One person's own allowance of one leave type (15450). `days` is in the
+ * type's unit: a month for annual leave, a year for one granted on 1 January.
+ * The reason is what the HR record shows beside it, so it must say something.
+ */
+const override = z.object({
+  employee_id: z.string().guid("Choose who this is for."),
+  leave_type_id: z.string().guid("Choose a leave type."),
+  days: z.number({ invalid_type_error: "Enter a number of days." }).nonnegative("Enter 0 or more days.").max(366, "That is more than a year."),
+  effective_from: d,
+  reason: z.string().trim().min(3, "Say why, in a few words.").max(500),
+});
+
 /** Self-service create — same rules as `create`, but the employee is the
  *  caller (forced in the service), so the body must not name one. */
 const mineCreate = create.omit({ employee_id: true });
@@ -89,7 +102,7 @@ const leaveTypeUpdate = leaveType.partial().omit({ code: true });
 // AI-facing: the record id travels IN the payload — the copilot has no route param.
 const aiUpdate = update.extend({ leave_request_id: z.string().guid() });
 const aiDecision = decision.extend({ leave_request_id: z.string().guid() });
-const schemas = { create, mineCreate, update, evidence, decision, cancel, leaveType, leaveTypeUpdate, holiday, adjust, aiUpdate, aiDecision };
+const schemas = { create, mineCreate, update, evidence, decision, cancel, leaveType, leaveTypeUpdate, holiday, adjust, override, aiUpdate, aiDecision };
 
 const mw = (k) => (req, _res, next) => {
   const p = schemas[k].safeParse(req.body);
@@ -109,5 +122,6 @@ module.exports = {
   leaveTypeUpdate: mw("leaveTypeUpdate"),
   holiday: mw("holiday"),
   adjust: mw("adjust"),
+  override: mw("override"),
   schemas,
 };

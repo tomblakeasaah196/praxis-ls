@@ -241,14 +241,80 @@ module.exports = {
     return rows;
   },
 
-  /** Active employees for the accrual job, with the date service started. */
+  /** Active employees for the accrual job, with the date service started and
+   *  the gender that decides maternity and paternity allowances. */
   async accrualRoster(client) {
     const { rows } = await client.query(
-      `SELECT employee_id, full_name, hired_on
+      `SELECT employee_id, full_name, hired_on, gender
          FROM employee
         WHERE is_active
         ORDER BY employee_id`,
     );
     return rows;
+  },
+
+  /** What the leave rules need to know about one person. */
+  async employeeFacts(client, employeeId) {
+    const { rows } = await client.query(
+      "SELECT employee_id, full_name, hired_on, gender, is_active FROM employee WHERE employee_id = $1",
+      [employeeId],
+    );
+    return rows[0] || null;
+  },
+
+  /* ── Personal allowances (15450) ────────────────────────────────────────── */
+
+  /** Every personal allowance, or one person's, with who and what it is for. */
+  async listOverrides(client, { employeeId = null } = {}) {
+    const params = [];
+    let where = "";
+    if (employeeId) { params.push(employeeId); where = "WHERE o.employee_id = $1"; }
+    const { rows } = await client.query(
+      `SELECT o.*, e.full_name AS employee_name, lt.code AS leave_type_code, lt.name AS leave_type_name,
+              lt.accrual_days_per_month AS type_accrual_days_per_month,
+              lt.max_days_per_year AS type_max_days_per_year,
+              u.full_name AS updated_by_name
+         FROM leave_entitlement_override o
+         JOIN employee e ON e.employee_id = o.employee_id
+         JOIN leave_type lt ON lt.leave_type_id = o.leave_type_id
+         LEFT JOIN app_user u ON u.user_id = coalesce(o.updated_by, o.created_by)
+         ${where}
+        ORDER BY e.full_name, lt.name`,
+      params,
+    );
+    return rows;
+  },
+
+  async findOverride(client, { employeeId, leaveTypeId }) {
+    const { rows } = await client.query(
+      "SELECT * FROM leave_entitlement_override WHERE employee_id = $1 AND leave_type_id = $2",
+      [employeeId, leaveTypeId],
+    );
+    return rows[0] || null;
+  },
+
+  async findOverrideById(client, id) {
+    const { rows } = await client.query("SELECT * FROM leave_entitlement_override WHERE override_id = $1", [id]);
+    return rows[0] || null;
+  },
+
+  /** One allowance per person and type: setting it again replaces it. */
+  async upsertOverride(client, o) {
+    const { rows } = await client.query(
+      `INSERT INTO leave_entitlement_override (employee_id, leave_type_id, days, effective_from, reason, created_by, updated_by)
+       VALUES ($1,$2,$3,$4,$5,$6,$6)
+       ON CONFLICT (employee_id, leave_type_id) DO UPDATE
+          SET days = EXCLUDED.days, effective_from = EXCLUDED.effective_from, reason = EXCLUDED.reason,
+              updated_by = EXCLUDED.updated_by, updated_at = now()
+       RETURNING *`,
+      [o.employee_id, o.leave_type_id, o.days, o.effective_from, o.reason, o.actor_id ?? null],
+    );
+    return rows[0];
+  },
+
+  async deleteOverride(client, id) {
+    const { rows } = await client.query(
+      "DELETE FROM leave_entitlement_override WHERE override_id = $1 RETURNING *", [id]);
+    return rows[0] || null;
   },
 };

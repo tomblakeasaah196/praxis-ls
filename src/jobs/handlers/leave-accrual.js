@@ -26,9 +26,10 @@
  * first of the month, because crediting a full month's entitlement for eleven
  * days of it is a gift the employer did not make.
  *
- * Types with no `accrual_days_per_month` are skipped entirely: sick and
- * maternity leave are granted per event against a ceiling, not banked, and
- * showing an employee "12.5 sick days saved up" would misrepresent both.
+ * Types with no `accrual_days_per_month` are not banked month by month: sick
+ * and maternity leave get their whole yearly allowance once, on 1 January or
+ * on the hire date in the first year (owner, 16 Dec 2026). Before 15450 they
+ * got nothing, so every sick-leave approval was refused for "0 days".
  *
  * Job data: { tenantMeta, env }.
  */
@@ -36,24 +37,31 @@
 const registry = require("../../services/tenant/registry.service");
 const repo = require("../../modules/hr/leave_allowance/leave_allowance.repo");
 const { accrueEmployee } = require("../../modules/hr/leave_allowance/leave.accrual");
+const rules = require("../../modules/hr/leave_allowance/leave.rules");
 const { logger } = require("../../config/logger");
 
-/** Accrue for one already-open tenant connection. Exported for tests. */
+/** Accrue for one already-open tenant connection. Exported for tests.
+ *  Every type with an allowance is visited (15450): monthly types earn, yearly
+ *  ones are granted once, personal allowances are topped up, and last year's
+ *  unused annual leave lapses. Personal allowances are read once, not per
+ *  person and type. */
 async function accrueOn(client, { today = new Date() } = {}) {
   const upto = today.toISOString().slice(0, 10);
   const year = today.getUTCFullYear();
 
-  const types = (await repo.listTypes(client)).filter(
-    (t) => Number(t.accrual_days_per_month) > 0,
-  );
+  const types = (await repo.listTypes(client)).filter((t) => rules.grantKind(t) !== "none");
   if (!types.length) return { employees: 0, posted: 0, types: 0 };
 
   const roster = await repo.accrualRoster(client);
+  const own = new Map(
+    (await repo.listOverrides(client)).map((o) => [`${o.employee_id}:${o.leave_type_id}`, o]),
+  );
   let posted = 0;
 
   for (const emp of roster) {
     for (const type of types) {
-      posted += await accrueEmployee(client, { emp, type, upto, year });
+      const override = own.get(`${emp.employee_id}:${type.leave_type_id}`) || null;
+      posted += await accrueEmployee(client, { emp, type, upto, year, override });
     }
   }
 

@@ -1078,6 +1078,16 @@ took this year, such as *27.5 earned, 5 taken, 2026*, and on the right the days 
 cancelled leave are counted as returned. A balance of zero or less is in red. A type you have no days in is
 not shown.
 
+How you get your days:
+
+- *Annual leave* is earned every month you work, from your first month, and you can take it from the
+  first anniversary of your start date (Labour Code, article 92). Days you have not taken on 31 December
+  lapse.
+- *Sick leave*, *Maternity leave*, *Paternity leave*, *Compassionate leave*, *Family events leave* and
+  the other types give their days for the year on 1 January, or on your start date in your first year.
+- HR may give you your own number of days of a type, for example extra annual leave for seniority. It
+  counts from the date HR sets, and the days since that date this year are added at once.
+
 [Watch: your leave balance](video:ws2-your-hr@02:08)
 
 ### Request Leave {#ws-request-leave}
@@ -1113,6 +1123,7 @@ needs no document.
 | The leave ends before it starts. | **To** is before **From**. | Change one of the dates. |
 | Overlaps leave already requested from 21/12/2026 to 24/12/2026. | You already asked for, or were given, leave on some of these days. | Change the dates, or withdraw the other request first ([Withdraw or Cancel Leave](#ws-cancel-leave)). |
 | Only 22.5 days of annual leave are left for 2026. | You asked for more days than you have left of that type. | Ask for fewer days, or choose another type. |
+| Annual leave can be taken from 14/01/2027, one year after starting on 14/01/2026. | You are in your first year of service. Your days are still earned every month. | Choose dates from that day, or ask for another type of leave. |
 | A message saying the dates hold only weekends and public holidays | Every day you chose is a weekend or a holiday. | Check the dates. |
 | No employee record on this account | Your account is not linked to an employee. | Ask HR to link it. |
 
