@@ -1,0 +1,539 @@
+{
+  "schema": 1,
+  "slug": "mds1-services-costs-rates",
+  "title": {
+    "fr": "Master Data, partie 4 : vos services, coûts et tarifs",
+    "en": "Master Data, Part 4: Your Services, Costs and Rates"
+  },
+  "series": "Master Data",
+  "part": 4,
+  "parts": 4,
+  "voice": "fr",
+  "duration": 363.45,
+  "file": "Praxis-LS-12-Services-Couts-Tarifs-FR-EN.mp4",
+  "captions": {
+    "en": "Praxis-LS-12-Services-Couts-Tarifs-FR-EN.en.vtt",
+    "fr": "Praxis-LS-12-Services-Couts-Tarifs-FR-EN.fr.vtt"
+  },
+  "poster": "Praxis-LS-12-Services-Couts-Tarifs-FR-EN.jpg",
+  "routes": [
+    "/master/service-types",
+    "/master/financial-dictionary",
+    "/master/expense-rates"
+  ],
+  "chapters": [
+    {
+      "n": 1,
+      "title": {
+        "fr": "Bienvenue",
+        "en": "Welcome"
+      },
+      "start": 0,
+      "end": 31.27
+    },
+    {
+      "n": 2,
+      "title": {
+        "fr": "Vos types de service",
+        "en": "Your service types"
+      },
+      "start": 31.27,
+      "end": 78.35
+    },
+    {
+      "n": 3,
+      "title": {
+        "fr": "La chaîne de jalons",
+        "en": "The milestone chain"
+      },
+      "start": 78.35,
+      "end": 119.36
+    },
+    {
+      "n": 4,
+      "title": {
+        "fr": "Les lignes et l'argent d'un service",
+        "en": "A service's lines and money"
+      },
+      "start": 119.36,
+      "end": 158.36
+    },
+    {
+      "n": 5,
+      "title": {
+        "fr": "Le dictionnaire financier",
+        "en": "The financial dictionary"
+      },
+      "start": 158.36,
+      "end": 218.08
+    },
+    {
+      "n": 6,
+      "title": {
+        "fr": "Les tarifs",
+        "en": "Expense rates"
+      },
+      "start": 218.08,
+      "end": 344.6
+    },
+    {
+      "n": 7,
+      "title": {
+        "fr": "Pour conclure",
+        "en": "Wrapping up"
+      },
+      "start": 344.6,
+      "end": 363.45
+    }
+  ],
+  "cues": [
+    {
+      "start": 0.35,
+      "end": 6.47,
+      "chapter": 1,
+      "route": null,
+      "fr": "Bienvenue dans cette vidéo sur «Master Data» : ce que vous vendez, ce que cela vous coûte, et à quel tarif.",
+      "en": "Welcome to this video about Master Data: what you sell, what it costs you, and at what rate."
+    },
+    {
+      "start": 7.17,
+      "end": 16.03,
+      "chapter": 1,
+      "route": null,
+      "fr": "Trois écrans : «Service Types», «Financial Dictionary» et «Expense Rates». Les dossiers, les cotations, les fiches de coût et les factures en partent.",
+      "en": "Three screens: Service Types, Financial Dictionary and Expense Rates. Files, quotations, costing sheets and invoices start from them."
+    },
+    {
+      "start": 16.73,
+      "end": 20.8,
+      "chapter": 1,
+      "route": null,
+      "fr": "L'application reste en anglais, et les noms de boutons sont dits en anglais.",
+      "en": "The application stays in English, and button names are spoken in English."
+    },
+    {
+      "start": 21.5,
+      "end": 30.82,
+      "chapter": 1,
+      "route": null,
+      "fr": "Nous suivons Josiane Ekambi, l'administratrice, Brice Mbarga, aux opérations, et Serge Ndzana, aux finances. Les personnes et les données sont fictives.",
+      "en": "We follow Josiane Ekambi, the administrator, Brice Mbarga, in operations, and Serge Ndzana, in finance. The people and data are fictional."
+    },
+    {
+      "start": 31.62,
+      "end": 36.97,
+      "chapter": 2,
+      "route": "/master/service-types",
+      "fr": "«Service Types» liste les services que vous vendez, avec la page du service choisi à côté.",
+      "en": "Service Types lists the services you sell, with the selected service's page beside it."
+    },
+    {
+      "start": 37.67,
+      "end": 42.63,
+      "chapter": 2,
+      "route": "/master/service-types",
+      "fr": "Josiane cherche le fret maritime à l'import. La page passe au premier service trouvé.",
+      "en": "Josiane searches for sea freight import. The page moves to the first service found."
+    },
+    {
+      "start": 43.33,
+      "end": 49.21,
+      "chapter": 2,
+      "route": "/master/service-types",
+      "fr": "À côté du nom : actif ou archivé, «System» pour un service livré avec le produit, et son territoire.",
+      "en": "Beside the name: active or archived, System for a service that shipped with the product, and its territory."
+    },
+    {
+      "start": 49.91,
+      "end": 59.09,
+      "chapter": 2,
+      "route": "/master/service-types",
+      "fr": "La ligne de préparation dit ce que le service a déjà : une chaîne de jalons, des lignes du dictionnaire, un premier dossier, une première facture. Ici, «Ready».",
+      "en": "The readiness line says what the service already has: a milestone chain, dictionary lines, a first file, a first invoice. Here, Ready."
+    },
+    {
+      "start": 59.79,
+      "end": 66.24,
+      "chapter": 2,
+      "route": "/master/service-types",
+      "fr": "Les chiffres en dessous ouvrent chacun l'onglet qui les explique : ses dossiers, sa chaîne, ses lignes, ce qu'il a facturé.",
+      "en": "Each figure under it opens the tab that explains it: its files, its chain, its lines, what it has billed."
+    },
+    {
+      "start": 66.94,
+      "end": 71.65,
+      "chapter": 2,
+      "route": "/master/service-types",
+      "fr": "«New Service Type» en ajoute un. Sa clé, en capitales, ne change plus ensuite.",
+      "en": "New Service Type adds one. Its key, in capitals, cannot change later."
+    },
+    {
+      "start": 72.35,
+      "end": 77.9,
+      "chapter": 2,
+      "route": "/master/service-types",
+      "fr": "«Edit» change ses noms et ses réglages. Un service «System» se renomme, mais ne s'archive pas.",
+      "en": "Edit changes its names and settings. A System service can be renamed, but not archived."
+    },
+    {
+      "start": 78.7,
+      "end": 84.53,
+      "chapter": 3,
+      "route": "/master/service-types",
+      "fr": "La chaîne de jalons appartient aux opérations. Brice ouvre le même service, onglet «Milestones».",
+      "en": "The milestone chain belongs to operations. Brice opens the same service, on the Milestones tab."
+    },
+    {
+      "start": 85.23,
+      "end": 90.7,
+      "chapter": 3,
+      "route": "/master/service-types",
+      "fr": "Chaque étape : son code, ses noms, son poids dans l'avancement du dossier, son responsable, et son délai.",
+      "en": "Each stage: its code, its names, its weight in the file's progress, its owner, and when it is due."
+    },
+    {
+      "start": 91.4,
+      "end": 96.01,
+      "chapter": 3,
+      "route": "/master/service-types",
+      "fr": "Il appuie sur «Publish New Version». L'éditeur s'ouvre sur la chaîne en vigueur.",
+      "en": "He presses “Publish New Version”. The editor opens on the live chain."
+    },
+    {
+      "start": 96.71,
+      "end": 104.76,
+      "chapter": 3,
+      "route": "/master/service-types",
+      "fr": "On y change les noms, les poids, le responsable, l'ordre avec les flèches, ou on retire une étape. Une chaîne a de trois à quinze étapes.",
+      "en": "You change the names, the weights, the owner, the order with the arrows, or remove a stage. A chain has three to fifteen stages."
+    },
+    {
+      "start": 105.45,
+      "end": 111.37,
+      "chapter": 3,
+      "route": "/master/service-types",
+      "fr": "«Milestone Owners…» tient la liste des responsables possibles, comme la douane ou la compagnie maritime.",
+      "en": "Milestone Owners… keeps the list of possible owners, such as customs or the shipping line."
+    },
+    {
+      "start": 112.07,
+      "end": 118.9,
+      "chapter": 3,
+      "route": "/master/service-types",
+      "fr": "Les dossiers déjà ouverts gardent leurs étapes : la nouvelle version vaut pour le dossier suivant. Brice referme sans publier.",
+      "en": "Files already open keep their stages: the new version applies to the next file. Brice closes without publishing."
+    },
+    {
+      "start": 119.71,
+      "end": 127.11,
+      "chapter": 4,
+      "route": "/master/service-types",
+      "fr": "L'onglet «Dictionary» liste les lignes avec lesquelles ce service se vend. Une cotation ou une fiche de coût les propose en premier.",
+      "en": "The Dictionary tab lists the lines this service is sold with. A quotation or a costing sheet offers them first."
+    },
+    {
+      "start": 127.8,
+      "end": 133.28,
+      "chapter": 4,
+      "route": "/master/service-types",
+      "fr": "«Core» est coché pour une ligne que chaque cotation porte. Un code ouvre la ligne dans le dictionnaire.",
+      "en": "Core is ticked for a line every quotation carries. A code opens the line in the dictionary."
+    },
+    {
+      "start": 133.98,
+      "end": 138.45,
+      "chapter": 4,
+      "route": "/master/service-types",
+      "fr": "«Remove» retire une ligne de ce service seulement : elle reste dans le dictionnaire.",
+      "en": "Remove takes a line off this service only: it stays in the dictionary."
+    },
+    {
+      "start": 139.15,
+      "end": 146.54,
+      "chapter": 4,
+      "route": "/master/service-types",
+      "fr": "L'onglet «Commercial» rassemble l'argent autour du service : le coté, le taux de réussite, le coût, le facturé et la marge.",
+      "en": "The Commercial tab gathers the money around the service: what was quoted, the win rate, the cost, what was billed and the margin."
+    },
+    {
+      "start": 147.24,
+      "end": 153.93,
+      "chapter": 4,
+      "route": "/master/service-types",
+      "fr": "En dessous, «Sell», «Bill» et «Spend» listent les documents de ses dossiers, chacun ouvrant son propre écran.",
+      "en": "Under it, Sell, Bill and Spend list the documents of its files, each opening its own screen."
+    },
+    {
+      "start": 154.63,
+      "end": 157.91,
+      "chapter": 4,
+      "route": "/master/service-types",
+      "fr": "Et «Files» liste ses derniers dossiers d'opérations.",
+      "en": "And Files lists its most recent operations files."
+    },
+    {
+      "start": 158.71,
+      "end": 167.73,
+      "chapter": 5,
+      "route": "/master/financial-dictionary",
+      "fr": "Le «Financial Dictionary» liste chaque frais et chaque coût que vous traitez. Chaque ligne de cotation, de fiche de coût, de bon de commande et de facture en vient.",
+      "en": "The Financial Dictionary lists every charge and cost you deal in. Every quotation, costing sheet, purchase order and invoice line comes from it."
+    },
+    {
+      "start": 168.43,
+      "end": 176.93,
+      "chapter": 5,
+      "route": "/master/financial-dictionary",
+      "fr": "Le code dit le sens : «R» pour un revenu, «E» pour une charge, «D» pour un débours payé pour le client, «A» pour un actif comme une caution.",
+      "en": "The code says the direction: R for revenue, E for an expense, D for a disbursement paid for the client, A for an asset such as a deposit."
+    },
+    {
+      "start": 177.63,
+      "end": 182.67,
+      "chapter": 5,
+      "route": "/master/financial-dictionary",
+      "fr": "Serge cherche les frais bancaires. La recherche lit toutes les lignes, pas seulement celles affichées.",
+      "en": "Serge searches for bank charges. The search reads every line, not only those shown."
+    },
+    {
+      "start": 183.37,
+      "end": 188.6,
+      "chapter": 5,
+      "route": "/master/financial-dictionary",
+      "fr": "C'est une charge propre à la société : elle n'est pas refacturée, donc «Billable» est à non.",
+      "en": "It is the company's own cost: it is not re-billed, so Billable is No."
+    },
+    {
+      "start": 189.29,
+      "end": 195.58,
+      "chapter": 5,
+      "route": "/master/financial-dictionary",
+      "fr": "L'onglet «OHADA Posting» dit sur quels comptes elle se passe, selon le contexte : vente, achat ou débours.",
+      "en": "The OHADA Posting tab says which accounts it posts to, by context: sale, purchase or disbursement."
+    },
+    {
+      "start": 196.28,
+      "end": 201.48,
+      "chapter": 5,
+      "route": "/master/financial-dictionary",
+      "fr": "«New Item» ouvre le formulaire en trois étapes. Le sens d'abord : le code le suit.",
+      "en": "New Item opens the three-step form. The direction first: the code follows it."
+    },
+    {
+      "start": 202.18,
+      "end": 206.53,
+      "chapter": 5,
+      "route": "/master/financial-dictionary",
+      "fr": "Puis le nom en français, tel que la facture l'imprime, et son champ d'application.",
+      "en": "Then the French name, as the invoice prints it, and where it applies."
+    },
+    {
+      "start": 207.23,
+      "end": 215.22,
+      "chapter": 5,
+      "route": "/master/financial-dictionary",
+      "fr": "«+ Rule» ajoute une règle de passation. Une ligne refacturable doit avoir une règle de vente, sinon aucune facture ne peut la porter.",
+      "en": "+ Rule adds a posting rule. A billable line needs a Sale rule, or no invoice can carry it."
+    },
+    {
+      "start": 215.92,
+      "end": 217.63,
+      "chapter": 5,
+      "route": "/master/financial-dictionary",
+      "fr": "Serge referme sans enregistrer.",
+      "en": "Serge closes without saving."
+    },
+    {
+      "start": 218.43,
+      "end": 225.05,
+      "chapter": 6,
+      "route": "/master/expense-rates",
+      "fr": "«Expense Rates» tient ce que chaque ligne vous coûte, par transporteur et par type de conteneur. La fiche de coût le lit.",
+      "en": "Expense Rates holds what each line costs you, by carrier and container type. The costing sheet reads it."
+    },
+    {
+      "start": 225.75,
+      "end": 232.37,
+      "chapter": 6,
+      "route": "/master/expense-rates",
+      "fr": "Serge cherche le fret maritime, et ouvre «Sea Carriers» : une ligne par compagnie, une colonne par type de conteneur.",
+      "en": "Serge searches for ocean freight, and opens Sea Carriers: a row per shipping line, a column per container type."
+    },
+    {
+      "start": 233.07,
+      "end": 239.62,
+      "chapter": 6,
+      "route": "/master/expense-rates",
+      "fr": "Une case donne le tarif en vigueur. Chez Maersk, un tarif est déjà prévu pour plus tard : il s'affiche en dessous.",
+      "en": "A cell gives the rate in force. At Maersk, a rate is already set for later: it shows underneath."
+    },
+    {
+      "start": 240.32,
+      "end": 245.1,
+      "chapter": 6,
+      "route": "/master/expense-rates",
+      "fr": "CMA CGM augmente le vingt pieds au premier février. Serge touche la case.",
+      "en": "CMA CGM is raising the twenty-foot rate on the first of February. Serge clicks the cell."
+    },
+    {
+      "start": 245.8,
+      "end": 251.1,
+      "chapter": 6,
+      "route": "/master/expense-rates",
+      "fr": "La fenêtre montre le tarif en cours. Il tape le nouveau tarif : un million six cent mille.",
+      "en": "The window shows the current rate. He types the new rate: one million six hundred thousand."
+    },
+    {
+      "start": 251.8,
+      "end": 258.47,
+      "chapter": 6,
+      "route": "/master/expense-rates",
+      "fr": "Dans «Effective From», le premier février. En dessous, la fenêtre dit que le tarif en cours se ferme la veille.",
+      "en": "In Effective From, the first of February. Under it, the window says the current rate closes the day before."
+    },
+    {
+      "start": 259.17,
+      "end": 264.88,
+      "chapter": 6,
+      "route": "/master/expense-rates",
+      "fr": "Il appuie sur «Save Rate». La case garde le tarif en vigueur, et montre le nouveau en dessous.",
+      "en": "He presses “Save Rate”. The cell keeps the rate in force, and shows the new one underneath."
+    },
+    {
+      "start": 265.58,
+      "end": 274.24,
+      "chapter": 6,
+      "route": "/master/expense-rates",
+      "fr": "Un tarif qui a commencé ne se modifie jamais : un nouveau le ferme. Le même jour, enregistrer à nouveau le remplace, pour corriger une faute de frappe.",
+      "en": "A rate that has started is never edited: a new one closes it. On the same day, saving again replaces it, to correct a typo."
+    },
+    {
+      "start": 275.04,
+      "end": 281.87,
+      "chapter": 6,
+      "route": "/master/expense-rates",
+      "fr": "La compagnie revient sur sa hausse. Serge rouvre la case : la fenêtre montre aussi le tarif prévu, «Next Rate».",
+      "en": "The shipping line goes back on its increase. Serge reopens the cell: the window also shows the rate set for later, Next Rate."
+    },
+    {
+      "start": 283.81,
+      "end": 290,
+      "chapter": 6,
+      "route": "/master/expense-rates",
+      "fr": "Il appuie sur «Withdraw Rate». Praxis demande d'abord, et dit que le tarif en cours reste en vigueur.",
+      "en": "He presses “Withdraw Rate”. Praxis asks first, and says the current rate stays in force."
+    },
+    {
+      "start": 290.7,
+      "end": 294.37,
+      "chapter": 6,
+      "route": "/master/expense-rates",
+      "fr": "Il confirme. Seul un tarif prévu pour plus tard se retire.",
+      "en": "He confirms. Only a rate set for later can be withdrawn."
+    },
+    {
+      "start": 295.46,
+      "end": 299.62,
+      "chapter": 6,
+      "route": "/master/expense-rates",
+      "fr": "«Apply One Rate to All» pose un même tarif chez plusieurs compagnies d'un coup.",
+      "en": "Apply One Rate to All sets one rate for several shipping lines at once."
+    },
+    {
+      "start": 300.32,
+      "end": 304.23,
+      "chapter": 6,
+      "route": "/master/expense-rates",
+      "fr": "«Rate History» ouvre l'historique de la ligne, compagnie par compagnie.",
+      "en": "Rate History opens the line's history, shipping line by shipping line."
+    },
+    {
+      "start": 304.93,
+      "end": 314.35,
+      "chapter": 6,
+      "route": "/master/expense-rates",
+      "fr": "La roue dentée, «Carriers & Authorities», tient les transporteurs et les autorités. Une compagnie désactivée n'est plus utilisée par les nouvelles fiches de coût.",
+      "en": "The gear, Carriers & Authorities, holds the carriers and authorities. A deactivated shipping line is no longer used by new costing sheets."
+    },
+    {
+      "start": 315.15,
+      "end": 319.73,
+      "chapter": 6,
+      "route": "/master/financial-dictionary",
+      "fr": "Sur son téléphone, la liste occupe l'écran. Serge cherche le fret maritime.",
+      "en": "On his phone, the list fills the screen. Serge searches for ocean freight."
+    },
+    {
+      "start": 320.43,
+      "end": 324.94,
+      "chapter": 6,
+      "route": "/master/financial-dictionary",
+      "fr": "Il touche la ligne : sa page s'ouvre, avec ses noms, son sens et ce qui l'utilise.",
+      "en": "He taps the line: its page opens, with its names, its direction and what uses it."
+    },
+    {
+      "start": 325.64,
+      "end": 333.74,
+      "chapter": 6,
+      "route": "/master/financial-dictionary",
+      "fr": "Le chiffre «Rates» compte ses tarifs. Serge le touche : la liste s'ouvre, chaque tarif avec sa compagnie, son conteneur et ses dates.",
+      "en": "The Rates figure counts its rates. Serge taps it: the list opens, each rate with its shipping line, its container and its dates."
+    },
+    {
+      "start": 334.44,
+      "end": 340.77,
+      "chapter": 6,
+      "route": "/master/financial-dictionary",
+      "fr": "«In force» pour un tarif en vigueur, «Scheduled» pour un tarif prévu, comme celui de Maersk au premier janvier.",
+      "en": "In force for a rate in use, Scheduled for a rate set for later, like Maersk's on the first of January."
+    },
+    {
+      "start": 341.47,
+      "end": 344.15,
+      "chapter": 6,
+      "route": "/master/financial-dictionary",
+      "fr": "Il referme, et le retour le ramène à la liste.",
+      "en": "He closes it, and Back takes him to the list."
+    },
+    {
+      "start": 344.95,
+      "end": 347.56,
+      "chapter": 7,
+      "route": null,
+      "fr": "Voilà pour vos services, vos coûts et vos tarifs.",
+      "en": "That wraps up your services, costs and rates."
+    },
+    {
+      "start": 348.26,
+      "end": 351.71,
+      "chapter": 7,
+      "route": null,
+      "fr": "Un service donne aux dossiers leur chaîne de jalons et leurs lignes.",
+      "en": "A service gives files their milestone chain and their lines."
+    },
+    {
+      "start": 352.41,
+      "end": 356.14,
+      "chapter": 7,
+      "route": null,
+      "fr": "Le dictionnaire dit comment chaque ligne se facture et se comptabilise.",
+      "en": "The dictionary says how each line is billed and posted."
+    },
+    {
+      "start": 356.84,
+      "end": 360.84,
+      "chapter": 7,
+      "route": null,
+      "fr": "Et les tarifs disent à la fiche de coût ce que chaque compagnie vous fait payer.",
+      "en": "And the rates tell the costing sheet what each carrier charges you."
+    },
+    {
+      "start": 361.54,
+      "end": 363,
+      "chapter": 7,
+      "route": null,
+      "fr": "Merci d'avoir regardé.",
+      "en": "Thank you for watching."
+    }
+  ]
+}

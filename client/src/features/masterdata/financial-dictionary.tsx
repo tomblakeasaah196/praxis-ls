@@ -471,7 +471,10 @@ function DictDossier({
               <Pill tone={it.is_active ? "ok" : "mute"}>
                 {it.is_active ? tr("Active") : tr("Inactive")}
               </Pill>
-              {it.is_disbursement && (
+              {/* A débours flag on a line that is not already a #D line: the
+                  direction pill says it for those, and a phone showed the
+                  word twice in a row (found filming the services video). */}
+              {it.is_disbursement && it.direction !== "DISBURSEMENT" && (
                 <Pill tone="blue">{tr("Disbursement")}</Pill>
               )}
             </div>

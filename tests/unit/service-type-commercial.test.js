@@ -212,6 +212,23 @@ describe("commercial KPIs", () => {
     expect(k.margin.percent).toBeCloseTo(45.02, 1);
   });
 
+  // Found filming the services video (16/12/2026): Sea Freight Import read -305.1%. One file still in
+  // progress had its 88.5M freight and customs costs in the ledger and nothing billed; another was billed
+  // 21.8M with no cost. The margin set every file's cost against the billed one's invoice.
+  test("realised margin counts the cost of the billed files only", () => {
+    const k = service.kpis({ ...SUMMARY, actual_xaf: 88500000 + 700000, actual_billed_xaf: 700000 }, ALL);
+    expect(k.margin.percent).toBeCloseTo(45.02, 1);
+    // The Actual Cost tile is still the whole ledger of the service.
+    expect(k.actual.xaf).toBe(89200000);
+  });
+
+  test("the summary reads the billed files' ledger beside the whole ledger", () => {
+    expect(repo.SUMMARY_SQL).toMatch(/actual_billed AS \(/);
+    expect(repo.SUMMARY_SQL).toMatch(/'actual_billed_xaf', \(SELECT actual_billed_xaf FROM actual_billed\)/);
+    const cte = repo.SUMMARY_SQL.slice(repo.SUMMARY_SQL.indexOf("actual_billed AS ("));
+    expect(cte.slice(0, cte.indexOf("\n  )"))).toMatch(/i\.type = 'FINAL' AND i\.status IN \('POSTED_LOCKED'/);
+  });
+
   test("nothing billed reports a null margin, not 0%", () => {
     const k = service.kpis({ ...SUMMARY, invoices: [], credit_notes: [] }, ALL);
     expect(k.margin.percent).toBeNull();
