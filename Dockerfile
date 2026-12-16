@@ -1,4 +1,8 @@
-FROM node:20-alpine AS base
+# The image every stage starts from. A local build pulls it from Docker Hub.
+# CI passes the very same image, pinned by digest, from this repository's GHCR
+# copy (scripts/ci/base-images.sh reads this default and keeps that copy).
+ARG NODE_IMAGE=node:20-alpine
+FROM ${NODE_IMAGE} AS base
 # chromium + shared libs/fonts: PDF rendering (invoices, reports, payslips) goes
 # through src/services/pdf.service.js (playwright-core) from both the API process
 # (runtime) and the BullMQ worker (report-processor.js), so both stages need a

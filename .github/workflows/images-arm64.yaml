@@ -69,16 +69,29 @@ jobs:
           ref: ${{ env.SHA }}
           persist-credentials: false
 
+      - name: Base images from this repository's GHCR
+        # BuildKit and node:20-alpine from this repository's GHCR, pinned by
+        # digest, as CI's docker-build does: Docker Hub and its public mirror
+        # both rate-limit GitHub's runners (scripts/ci/base-images.sh).
+        id: base
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          printf '%s' "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          if [ -f scripts/ci/base-images.sh ]; then
+            bash scripts/ci/base-images.sh ensure
+          else
+            # A commit from before 17/12/2026, rebuilt by hand: its Dockerfile
+            # names node:20-alpine itself and ignores NODE_IMAGE.
+            echo "node=node:20-alpine" >>"$GITHUB_OUTPUT"
+            echo "buildkit=mirror.gcr.io/moby/buildkit:buildx-stable-1" >>"$GITHUB_OUTPUT"
+          fi
+
       - uses: docker/setup-buildx-action@v3
-        # Docker Hub refuses anonymous pulls from GitHub's shared runner
-        # addresses when they are rate-limited (16/12/2026: every PR failed
-        # here in seconds). So BuildKit itself comes from mirror.gcr.io,
-        # Google's public cache of Docker Hub, and the Dockerfile's base
-        # (node:20-alpine) is fetched through the same cache: the Dockerfile
-        # is unchanged, the image is the same by digest, and BuildKit falls
-        # back to Docker Hub only if the cache cannot serve it.
         with:
-          driver-opts: image=mirror.gcr.io/moby/buildkit:buildx-stable-1
+          driver-opts: image=${{ steps.base.outputs.buildkit }}
+          # Only for a docker.io image the GHCR copy does not cover.
           buildkitd-config-inline: |
             [registry."docker.io"]
               mirrors = ["mirror.gcr.io"]
@@ -87,7 +100,10 @@ jobs:
         id: meta
         run: echo "time=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_OUTPUT"
 
+      # Each build is tried twice, 30 s apart, as in CI's docker-build.
       - name: Build the arm64 runtime image
+        id: runtime
+        continue-on-error: true
         uses: docker/build-push-action@v6
         with:
           context: .
@@ -99,11 +115,15 @@ jobs:
           build-args: |
             BUILD_SHA=${{ env.SHA }}
             BUILD_TIME=${{ steps.meta.outputs.time }}
+            NODE_IMAGE=${{ steps.base.outputs.node }}
           labels: org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
           cache-from: type=gha,scope=runtime-arm64
           cache-to: type=gha,scope=runtime-arm64,mode=max
 
       - name: Build the arm64 worker image
+        id: worker
+        if: steps.runtime.outcome == 'success'
+        continue-on-error: true
         uses: docker/build-push-action@v6
         with:
           context: .
@@ -115,6 +135,49 @@ jobs:
           build-args: |
             BUILD_SHA=${{ env.SHA }}
             BUILD_TIME=${{ steps.meta.outputs.time }}
+            NODE_IMAGE=${{ steps.base.outputs.node }}
+          labels: org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+          cache-from: |
+            type=gha,scope=runtime-arm64
+            type=gha,scope=worker-arm64
+          cache-to: type=gha,scope=worker-arm64,mode=max
+
+      - name: Wait before building again
+        if: steps.worker.outcome != 'success'
+        run: sleep 30
+
+      - name: Build the arm64 runtime image (second try)
+        if: steps.runtime.outcome != 'success'
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          target: runtime
+          load: true
+          push: false
+          provenance: false
+          tags: praxis-ls:arm64
+          build-args: |
+            BUILD_SHA=${{ env.SHA }}
+            BUILD_TIME=${{ steps.meta.outputs.time }}
+            NODE_IMAGE=${{ steps.base.outputs.node }}
+          labels: org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+          cache-from: type=gha,scope=runtime-arm64
+          cache-to: type=gha,scope=runtime-arm64,mode=max
+
+      - name: Build the arm64 worker image (second try)
+        if: steps.worker.outcome != 'success'
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          target: worker
+          load: true
+          push: false
+          provenance: false
+          tags: praxis-ls-worker:arm64
+          build-args: |
+            BUILD_SHA=${{ env.SHA }}
+            BUILD_TIME=${{ steps.meta.outputs.time }}
+            NODE_IMAGE=${{ steps.base.outputs.node }}
           labels: org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
           cache-from: |
             type=gha,scope=runtime-arm64
