@@ -1,4 +1,5 @@
 import { reportClientError } from "./error-reporting";
+import { reloadIntoNewestBuild } from "./pwa-update";
 
 /**
  * Recover from a stale build's chunk references.
@@ -113,7 +114,9 @@ export function withChunkReload<T>(load: () => Promise<T>): () => Promise<T> {
       // reload is the whole cure. What IS a fault, a reload that did not help,
       // is reported above as ChunkLoadFailed.
       console.info(`[chunk-reload] a newer version is live: reloading (${message.slice(0, 120)})`);
-      window.location.reload();
+      // Onto the NEWEST build, not the same old shell (owner's choice,
+      // 16/12/2026: reload to the new version). See reloadIntoNewestBuild.
+      reloadIntoNewestBuild();
       // Never settles: the page is going away. Resolving or rejecting here would
       // let React render either the screen or the error boundary in the moments
       // before navigation, which flashes content the user should not see.

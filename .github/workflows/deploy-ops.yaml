@@ -100,9 +100,19 @@ jobs:
         # by SHA in a public repository), whose install-all.sh would then run
         # as root on the ops server. Only commits main already contains are
         # built, before any package is installed.
+        #
+        # The repository is private since 15/12/2026, so the fetch must sign in.
+        # checkout's `persist-credentials: false` (kept: install-all.sh must not
+        # find a token in .git/config) leaves it anonymous, and every deploy
+        # after the switch failed here with "could not read Username". The
+        # run's own read-only token is handed to this one command only.
+        env:
+          GH_READ_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          git fetch --no-tags origin +refs/heads/main:refs/remotes/origin/main
+          auth="$(printf 'x-access-token:%s' "$GH_READ_TOKEN" | base64 -w0)"
+          git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $auth" \
+            fetch --no-tags origin +refs/heads/main:refs/remotes/origin/main
           head="$(git rev-parse HEAD)"
           if ! git merge-base --is-ancestor "$head" origin/main; then
             echo "::error::$head is not on main. Only reviewed commits on main are deployed to the ops server."
