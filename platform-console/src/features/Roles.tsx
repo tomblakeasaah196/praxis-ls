@@ -29,7 +29,7 @@ export function Roles() {
   };
 
   if (roles.loading || caps.loading) return <Loading />;
-  if (roles.error) return <Empty>Couldn’t load roles — {roles.error.message}</Empty>;
+  if (roles.error) return <Empty>Couldn’t load roles: {roles.error.message}</Empty>;
 
   return (
     <>
@@ -89,7 +89,7 @@ export function Roles() {
           title={`Delete role '${del.code}'?`}
           danger
           confirmLabel="Delete"
-          body={del.user_count > 0 ? <>This role has {del.user_count} user(s) — reassign them first.</> : <>The role and its permissions will be removed.</>}
+          body={del.user_count > 0 ? <>This role has {del.user_count} user(s). Reassign them first.</> : <>The role and its permissions will be removed.</>}
           onClose={() => setDel(null)}
           onConfirm={() => platform.deleteRole(del.role_id).then(() => { toast("Role deleted"); setDel(null); roles.reload(); }).catch(fail)}
         />
@@ -123,7 +123,7 @@ function RoleForm({ caps, onClose, onSaved }: { caps: string[]; onClose: () => v
       footer={<><Button variant="ghost" onClick={onClose} disabled={busy}>Cancel</Button><Button variant="primary" onClick={submit} loading={busy} disabled={!code || !name}>Create</Button></>}
     >
       <div className="stack" style={{ gap: 13 }}>
-        <Field label="Code" hint="e.g. SUPPORT_LEAD — uppercased automatically"><input value={code} onChange={(e) => setCode(e.target.value)} /></Field>
+        <Field label="Code" hint="e.g. SUPPORT_LEAD, uppercased automatically"><input value={code} onChange={(e) => setCode(e.target.value)} /></Field>
         <Field label="Name"><input value={name} onChange={(e) => setName(e.target.value)} /></Field>
         <div>
           <div className="f" style={{ marginBottom: 6 }}>Capabilities</div>

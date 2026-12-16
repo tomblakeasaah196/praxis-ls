@@ -110,7 +110,7 @@ export function OpsCommsCalls() {
 
       <div className="banner info" style={{ marginBottom: 12 }}>
         Aggregated nightly from each tenant's own database
-        {fleet?.last_computed_at ? ` — last computed ${fmtDateTime(fleet.last_computed_at)}` : ""}.
+        {fleet?.last_computed_at ? `, last computed ${fmtDateTime(fleet.last_computed_at)}` : ""}.
         A call that was never answered is counted as an answer outcome, not a failure: the
         ring column is where "did it reach them" is answered.
       </div>
@@ -173,7 +173,7 @@ export function OpsCommsCalls() {
             }} />
             <div className="muted" style={{ fontSize: 12, marginTop: 8 }}>
               The split is built from the callee's own acknowledgement of the ring, so it says
-              which channel a device actually got — not which channel the server sent to.
+              which channel a device actually got, not which channel the server sent to.
               Push is the last tier: a healthy fleet shows it low, a fleet with closed apps
               shows it carrying the load.
             </div>
@@ -203,7 +203,7 @@ export function OpsCommsCalls() {
                 </tbody>
               </table>
               <div className="muted" style={{ fontSize: 12, marginTop: 8 }}>
-                Answered calls only — a ring that timed out is counted in Started, not here.
+                Answered calls only: a ring that timed out is counted in Started, not here.
                 A rising <strong>Audio path failed</strong> across tenants usually means no TURN
                 relay is configured, so calls between mobile networks cannot connect. A rising
                 <strong> Both devices lost connection</strong> is a network or socket problem

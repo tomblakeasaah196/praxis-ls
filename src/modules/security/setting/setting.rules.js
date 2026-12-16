@@ -40,7 +40,7 @@ function assertValue(section, key, value) {
     try {
       new Intl.DateTimeFormat("en-GB", { timeZone: zoned });
     } catch {
-      throw new AppError("BAD_TIMEZONE", "hr.timezone must be an IANA timezone name, e.g. Africa/Douala — '" + zoned + "' is not one this server recognises", 422);
+      throw new AppError("BAD_TIMEZONE", "hr.timezone must be an IANA timezone name, e.g. Africa/Douala. '" + zoned + "' is not one this server recognises", 422);
     }
     return true;
   }

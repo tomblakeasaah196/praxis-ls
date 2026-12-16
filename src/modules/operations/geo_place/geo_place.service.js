@@ -421,7 +421,7 @@ async function createManual(client, {
   if (!row) {
     throw new AppError(
       "PLACE_NAME_TAKEN",
-      "A different place is already saved under that name. Give this one a more specific name — including the town usually does it.",
+      "A different place is already saved under that name. Give this one a more specific name. Including the town usually does it.",
       409,
     );
   }

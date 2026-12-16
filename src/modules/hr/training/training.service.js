@@ -254,7 +254,7 @@ async function dictateAudio(audioDataUrl) {
   const parsed = parseDataUrl(audioDataUrl);
   if (!parsed) throw new AppError("BAD_AUDIO", "Expected a base64 audio data URL", 400);
   if (!parsed.buffer.length)
-    throw new AppError("EMPTY_AUDIO", "Nothing was recorded — hold the mic a little longer", 422);
+    throw new AppError("EMPTY_AUDIO", "Nothing was recorded. Hold the mic a little longer", 422);
 
   let text = "";
   try {
@@ -266,7 +266,7 @@ async function dictateAudio(audioDataUrl) {
     throw new AppError(
       "TRANSCRIPTION_UNAVAILABLE",
       /not configured/i.test(err.message || "")
-        ? "Voice capture isn't set up on this workspace — ask your administrator to configure transcription."
+        ? "Voice capture isn't set up on this workspace. Ask your administrator to configure transcription."
         : "Couldn't transcribe that clip. Try again.",
       502,
     );

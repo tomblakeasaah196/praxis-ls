@@ -360,7 +360,7 @@ async function assertUsable(buffer, slot, spec) {
   if (spec.transparent && stats && stats.isOpaque) {
     throw new AppError(
       "VALIDATION_ERROR",
-      "This mark needs a transparent background — every pixel in that file is opaque, so it would render as a white rectangle on the dark band. Export it as a PNG with transparency at twice the display size.",
+      "This mark needs a transparent background: every pixel in that file is opaque, so it would render as a white rectangle on the dark band. Export it as a PNG with transparency at twice the display size.",
       422,
       { data_url: ["Needs a transparent background (PNG with an alpha channel)."] },
     );
@@ -462,7 +462,7 @@ async function upload(client, { slot, ownerId, dataUrl, originalName, provenance
   if (spec.evidence && provenance === "generated") {
     throw new AppError(
       "VALIDATION_ERROR",
-      "A generated image cannot go in this slot. It sits beside a named person or a named company, so a visitor reads it as a photograph of your own operation — see the website guide §1.3. Atmosphere bands accept generated imagery; this does not.",
+      "A generated image cannot go in this slot. It sits beside a named person or a named company, so a visitor reads it as a photograph of your own operation. See the website guide §1.3. Atmosphere bands accept generated imagery; this does not.",
       422,
       { provenance: ["Generated imagery is not permitted in this slot."] },
     );

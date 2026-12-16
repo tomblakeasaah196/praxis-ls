@@ -459,7 +459,7 @@ async function runMatcher(client, { statementId, actor, options = {} }) {
   if (statement.status === "PARSED" && statement.foots === false) {
     throw new AppError(
       "STATEMENT_DOES_NOT_FOOT",
-      "This statement does not add up — its declared balances disagree with the sum of its lines. Matching it would reconcile against a mis-parse. Re-import it or correct the column mapping first.",
+      "This statement does not add up: its declared balances disagree with the sum of its lines. Matching it would reconcile against a mis-parse. Re-import it or correct the column mapping first.",
       409,
       { footing_difference: statement.footing_difference },
     );
@@ -804,7 +804,7 @@ async function buildReconciliation(client, { treasuryAccountId, statementId, per
   const from = periodStart || (statement && statement.period_start);
   const to = periodEnd || (statement && statement.period_end);
   if (!from || !to) {
-    throw new AppError("VALIDATION_ERROR", "A period is required — pass period_start and period_end, or a statement that declares them", 422);
+    throw new AppError("VALIDATION_ERROR", "A period is required: pass period_start and period_end, or a statement that declares them", 422);
   }
 
   const ledgerBalance = await repo.ledgerBalanceAsAt(client, { accountCode: account.coa_code, asAt: to });
@@ -1548,7 +1548,7 @@ async function renderCashCountDocument(client, { cashCountId, actor }) {
   if (row.status === "DRAFT") {
     throw new AppError(
       "COUNT_NOT_ATTESTED",
-      "A count sheet can only be issued once the custodian has attested it — a draft tally is not a proces-verbal.",
+      "A count sheet can only be issued once the custodian has attested it: a draft tally is not a proces-verbal.",
       409,
     );
   }

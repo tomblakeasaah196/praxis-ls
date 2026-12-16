@@ -52,7 +52,7 @@ function disbursementState(requested, paid) {
   if (out > req) {
     throw new AppError(
       "OVER_DISBURSED",
-      `Payments total ${out} against a request of ${req} — ${round2(out - req)} more than was approved`,
+      `Payments total ${out} against a request of ${req}: ${round2(out - req)} more than was approved`,
       422,
     );
   }

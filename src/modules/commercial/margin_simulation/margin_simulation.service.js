@@ -48,7 +48,7 @@ async function assertCurrency(client, code) {
   if (want === "XAF") return want;
   const { rows } = await client.query("SELECT 1 FROM currency WHERE code = $1", [want]);
   if (!rows.length) {
-    throw new AppError("UNKNOWN_CURRENCY", `Currency "${want}" is not in the currency catalogue — add it in Master Data → Currencies first`, 422);
+    throw new AppError("UNKNOWN_CURRENCY", `Currency "${want}" is not in the currency catalogue. Add it in Master Data → Currencies first`, 422);
   }
   return want;
 }

@@ -130,7 +130,7 @@ async function sendInvite(req, { email, fullName }) {
     // An older grant with no login and no name: nothing was sent, and the fix
     // is theirs to make, so say which — not "try again", which never works.
     if (err && err.code === "NAME_REQUIRED") {
-      throw new AppError("NAME_REQUIRED", "Add their name before sending the invitation — open Edit.", 422);
+      throw new AppError("NAME_REQUIRED", "Add their name before sending the invitation. Open Edit.", 422);
     }
     logger.error({ err, email }, "[portal] staff invite failed — the grant stands, the row offers Resend");
     return { sent: false, emailed: false };

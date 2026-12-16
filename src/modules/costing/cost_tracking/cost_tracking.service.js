@@ -260,7 +260,7 @@ async function allocateAdvance(client, { advanceId, dictionaryItemId, amount, no
   if (round2(already + want) > round2(Number(adv.amount))) {
     throw new AppError(
       "OVER_ALLOCATED",
-      `Allocating ${want} would earmark ${round2(already + want)} of a ${round2(Number(adv.amount))} advance — reduce the amount or another allocation first`,
+      `Allocating ${want} would earmark ${round2(already + want)} of a ${round2(Number(adv.amount))} advance. Reduce the amount or another allocation first`,
       422,
     );
   }

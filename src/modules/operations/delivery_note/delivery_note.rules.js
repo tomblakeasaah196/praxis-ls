@@ -111,7 +111,7 @@ function assertCanDeliver({ receivedByName }) {
   if (!receivedByName || !String(receivedByName).trim()) {
     throw new AppError(
       "NO_RECIPIENT",
-      "Record who received the goods — a delivery note without a name is not proof of anything.",
+      "Record who received the goods: a delivery note without a name is not proof of anything.",
       422,
       { received_by_name: ["required to confirm a delivery"] },
     );

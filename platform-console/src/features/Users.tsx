@@ -31,7 +31,7 @@ export function Users() {
         desc="Operators with access to this console. Roles come from the permission matrix."
         actions={writable ? <Button variant="primary" onClick={() => setForm("new")}>+ New user</Button> : undefined}
       />
-      {loading ? <Loading /> : error ? <Empty>Couldn’t load users — {error.message}</Empty> : (
+      {loading ? <Loading /> : error ? <Empty>Couldn’t load users: {error.message}</Empty> : (
         <div className="tbl-wrap">
           <table>
             <thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Status</th><th>Last login</th><th></th></tr></thead>

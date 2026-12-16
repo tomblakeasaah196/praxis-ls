@@ -161,7 +161,7 @@ module.exports = {
       if (frozen.length) {
         throw new AppError(
           "CONTRACT_TEXT_FROZEN",
-          `The wording of a ${before.status.toLowerCase()} contract cannot be changed — supersede it with a renewal`,
+          `The wording of a ${before.status.toLowerCase()} contract cannot be changed. Supersede it with a renewal`,
           422,
           { body_md: ["This is what the parties signed. Raise a renewal to change it."] },
         );
@@ -253,7 +253,7 @@ module.exports = {
       throw new AppError("INVALID_TRANSITION", "A draft contract has no agreed term to renew", 422);
     }
     if (!before.employee_id) {
-      throw new AppError("VALIDATION_ERROR", "This contract has no employee on it — raise a new contract instead", 422);
+      throw new AppError("VALIDATION_ERROR", "This contract has no employee on it. Raise a new contract instead", 422);
     }
     await employeeService.assertActive(client, before.employee_id);
 

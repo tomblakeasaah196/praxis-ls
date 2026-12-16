@@ -593,7 +593,7 @@ function canonical(docType, doc, version = 1) {
   if (typeof builder !== "function") {
     throw new AppError(
       "NO_CANONICAL_PAYLOAD",
-      `'${docType}' has no canonical signature payload. Register one in services/signatures/canonical.js — see doc/SIGNATURE_ENGINEERING_GUIDE.md §3.6.`,
+      `'${docType}' has no canonical signature payload. Register one in services/signatures/canonical.js. See doc/SIGNATURE_ENGINEERING_GUIDE.md §3.6.`,
       422,
       { doc_type: docType, signable: SIGNABLE },
     );

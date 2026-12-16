@@ -100,7 +100,7 @@ async function removeEngagement(client, { id, actor = {} }) {
   if (!eng) throw new AppError("NOT_FOUND", "Debt engagement not found", 404);
   const totals = await repo.repaidTotals(client, id);
   if (totals.principal > 0 || totals.interest > 0) {
-    throw new AppError("HAS_ACTIVITY", "Cannot delete an engagement with recorded repayments — settle it instead", 409);
+    throw new AppError("HAS_ACTIVITY", "Cannot delete an engagement with recorded repayments. Settle it instead", 409);
   }
   await client.query("BEGIN");
   try {

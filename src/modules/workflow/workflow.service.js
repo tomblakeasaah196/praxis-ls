@@ -235,7 +235,7 @@ module.exports = {
     if (!et.is_approvable) {
       throw new AppError(
         "NOT_APPROVABLE",
-        `Event type '${et.key}' is not approvable — a workflow can only bind to an approvable event`,
+        `Event type '${et.key}' is not approvable: a workflow can only bind to an approvable event`,
         400,
       );
     }

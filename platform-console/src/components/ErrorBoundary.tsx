@@ -61,8 +61,8 @@ export class ErrorBoundary extends React.Component<Props, State> {
           {this.props.name ? `${this.props.name} couldn't be displayed` : "Something went wrong on this screen"}
         </h2>
         <p style={{ marginTop: 8, opacity: 0.85, fontSize: 14 }}>
-          The rest of the console is still working. Try again, and if it keeps happening tell support what you were doing
-          — the details have been reported.
+          The rest of the console is still working. Try again, and if it keeps happening tell support what you were doing.
+          The details have been reported.
         </p>
         <p style={{ marginTop: 12, fontFamily: "monospace", fontSize: 12, opacity: 0.75, wordBreak: "break-word" }}>
           {this.state.error.message}

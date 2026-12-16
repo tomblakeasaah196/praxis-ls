@@ -216,7 +216,7 @@ function normaliseHost(input) {
   const host = String(input || "").trim().toLowerCase().replace(/\.$/, "");
   if (!host) throw new AppError("BAD_HOST", "A hostname is required.", 400);
   if (/[/\\:?#\s]/.test(host)) {
-    throw new AppError("BAD_HOST", "Enter a hostname on its own — no scheme, port or path.", 400);
+    throw new AppError("BAD_HOST", "Enter a hostname on its own: no scheme, port or path.", 400);
   }
   if (!/^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/.test(host)) {
     throw new AppError("BAD_HOST", `'${host}' is not a valid hostname.`, 400);

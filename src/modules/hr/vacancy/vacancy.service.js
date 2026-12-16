@@ -222,7 +222,7 @@ module.exports = {
     // screen, because the pool search spans vacancies and a stale tab is the
     // normal way somebody arrives at this with a role that shut yesterday.
     if (vacancy.status === "CLOSED") {
-      throw new AppError("VACANCY_CLOSED", "This vacancy is closed — reopen it, or choose another role.", 422);
+      throw new AppError("VACANCY_CLOSED", "This vacancy is closed. Reopen it, or choose another role.", 422);
     }
     if (!applicantId && !talentPoolId) {
       throw new AppError("VALIDATION_ERROR", "An applicant_id or a talent_pool_id is required", 422);
@@ -431,7 +431,7 @@ module.exports = {
     const parsed = parseDataUrl(dataUrl);
     if (!parsed) throw new AppError("BAD_AUDIO", "Expected a base64 audio data URL", 400);
     const audio = parsed.buffer;
-    if (!audio.length) throw new AppError("EMPTY_AUDIO", "Nothing was recorded — try holding the button a little longer", 422);
+    if (!audio.length) throw new AppError("EMPTY_AUDIO", "Nothing was recorded. Try holding the button a little longer", 422);
     try {
       const { text } = await transcription.transcribe({ audio, mimeType: parsed.mimeType });
       return { text: String(text || "").trim() };
@@ -442,7 +442,7 @@ module.exports = {
       throw new AppError(
         "TRANSCRIPTION_UNAVAILABLE",
         /not configured/i.test(err.message || "")
-          ? "Voice input isn't set up on this workspace — type your answer, or ask your administrator to configure it."
+          ? "Voice input isn't set up on this workspace. Type your answer, or ask your administrator to configure it."
           : "Couldn't transcribe that recording. Try again, or type your answer.",
         502,
       );
@@ -522,7 +522,7 @@ module.exports = {
     if (!result) {
       throw new AppError(
         "SCORING_UNAVAILABLE",
-        "The AI didn't return a usable assessment. The previous score has been kept — try again shortly.",
+        "The AI didn't return a usable assessment. The previous score has been kept. Try again shortly.",
         502,
       );
     }

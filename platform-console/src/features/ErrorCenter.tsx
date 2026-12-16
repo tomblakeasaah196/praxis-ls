@@ -233,7 +233,7 @@ export function ErrorCenter() {
     try {
       const s = await errorsApi.share(row.id);
       await navigator.clipboard.writeText(s.plain);
-      toast("Copied — ready to paste into an LLM");
+      toast("Copied, ready to paste into an LLM");
     } catch {
       toast("Copy failed");
     }
@@ -262,7 +262,7 @@ export function ErrorCenter() {
         blocks.push(s.plain);
       }
       await navigator.clipboard.writeText(
-        `${ids.length} errors from Praxis LS — ${new Date().toISOString()}\n\n${blocks.join("\n\n──────────\n\n")}`,
+        `${ids.length} errors from Praxis LS: ${new Date().toISOString()}\n\n${blocks.join("\n\n──────────\n\n")}`,
       );
       toast(`${ids.length} error${ids.length === 1 ? "" : "s"} copied`);
       setSelected(new Set());
@@ -321,7 +321,7 @@ export function ErrorCenter() {
     <>
       <PageHeader
         title="Faults"
-        desc="Real-time errors across every organisation and the platform itself — detect, diagnose, explain, share."
+        desc="Real-time errors across every organisation and the platform itself: detect, diagnose, explain, share."
         actions={
           <div className="row" style={{ gap: 8 }}>
             <ConnectionBadge mode={mode} lastEventAt={lastEventAt} />
@@ -426,11 +426,11 @@ export function ErrorCenter() {
       {loading ? (
         <Loading />
       ) : loadError ? (
-        <Empty>Couldn’t load errors — {loadError}</Empty>
+        <Empty>Couldn’t load errors: {loadError}</Empty>
       ) : rows.length === 0 ? (
         <Empty>
           No errors match these filters
-          {status === "active" ? " — nothing is currently broken." : "."}
+          {status === "active" ? ". Nothing is currently broken." : "."}
         </Empty>
       ) : (
         <>
@@ -579,7 +579,7 @@ function ActivityChart({ trends }: { trends: Trends }) {
             return (
               <div
                 key={p.bucket}
-                title={`${fmtDateTime(p.bucket)} — ${p.occurrences} occurrence(s), ${p.fatal} fatal`}
+                title={`${fmtDateTime(p.bucket)}: ${p.occurrences} occurrence(s), ${p.fatal} fatal`}
                 style={{
                   flex: 1,
                   height: h,

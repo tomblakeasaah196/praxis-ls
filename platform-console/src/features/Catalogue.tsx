@@ -8,7 +8,7 @@ export function Catalogue() {
   const [tab, setTab] = useState<"modules" | "features">("modules");
   return (
     <>
-      <PageHeader title="Catalogue" desc="The shippable module & feature catalogue — the source of truth for what can be toggled per organisation." />
+      <PageHeader title="Catalogue" desc="The shippable module & feature catalogue: the source of truth for what can be toggled per organisation." />
       <div className="banner info">
         Reference only. Each organisation switches features on or off in its own&nbsp;<b>Features</b>&nbsp;tab; this is the master list.
       </div>
@@ -25,7 +25,7 @@ function ModulesTable() {
   const { data, loading, error } = useAsync<ModuleRow[]>(() => platform.modules() as Promise<ModuleRow[]>);
   const rows = data || [];
   if (loading) return <Loading />;
-  if (error) return <Empty>Couldn’t load modules — {error.message}</Empty>;
+  if (error) return <Empty>Couldn’t load modules: {error.message}</Empty>;
   if (!rows.length) return <Empty>Nothing in the catalogue.</Empty>;
   return (
     <div className="tbl-wrap">
@@ -50,7 +50,7 @@ function FeaturesTable() {
   const { data, loading, error } = useAsync<CatalogueFeature[]>(() => platform.catalogueFeatures() as Promise<CatalogueFeature[]>);
   const rows = data || [];
   if (loading) return <Loading />;
-  if (error) return <Empty>Couldn’t load features — {error.message}</Empty>;
+  if (error) return <Empty>Couldn’t load features: {error.message}</Empty>;
   if (!rows.length) return <Empty>Nothing in the catalogue.</Empty>;
   return (
     <div className="tbl-wrap">

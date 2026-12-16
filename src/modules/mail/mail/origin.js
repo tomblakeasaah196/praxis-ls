@@ -89,12 +89,17 @@ function headerValue(headers, name) {
  * message can later be traced to the feature that produced it, which is what
  * makes "why did the client get this?" answerable.
  */
+// Only what is read back goes on the wire. The tenant's slug and the mailbox
+// id were stamped too, read by nothing, and shown to every recipient who opens
+// the headers: internal names have no business on a client's copy. Both are
+// still accepted, so no caller changes, and `parseOrigin` still reads them
+// from mail sent before this. The user id stays: it is how a message synced
+// back from the Sent folder is credited to the person who sent it.
+// eslint-disable-next-line no-unused-vars
 function buildOriginHeaders({ tenantSlug = null, userId = null, sendPoint = null, connectionId = null } = {}) {
   const h = { [H_ORIGIN]: ORIGIN_VALUE };
-  if (tenantSlug) h[H_TENANT] = String(tenantSlug);
   if (userId) h[H_USER] = String(userId);
   if (sendPoint) h[H_SEND_POINT] = String(sendPoint);
-  if (connectionId) h[H_CONNECTION] = String(connectionId);
   return h;
 }
 

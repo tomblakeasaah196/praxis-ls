@@ -281,7 +281,7 @@ async function clearClockOut(client, before, { actor = {}, eventKey }) {
 
 async function resolveEmployee(client, employeeId, actor) {
   const id = employeeId || (actor && actor.user_id ? await repo.employeeIdForUser(client, actor.user_id) : null);
-  if (!id) throw new AppError("NO_EMPLOYEE", "No employee is linked to your user — ask HR to link your profile", 422);
+  if (!id) throw new AppError("NO_EMPLOYEE", "No employee is linked to your user. Ask HR to link your profile", 422);
   return id;
 }
 
@@ -962,7 +962,7 @@ module.exports = {
       if (clientRef && open.client_ref === clientRef) {
         return { ...open, device_new: false, location_status: locationStatus(open) };
       }
-      throw new AppError("ALREADY_CLOCKED_IN", "You already have an open shift — clock out first", 409);
+      throw new AppError("ALREADY_CLOCKED_IN", "You already have an open shift. Clock out first", 409);
     }
 
     const receivedAt = new Date();

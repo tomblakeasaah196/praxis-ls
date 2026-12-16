@@ -48,7 +48,7 @@ async function assertStepRefs(req, body = {}) {
   if (missing.length) {
     throw new AppError(
       "UNKNOWN_STEP_REFERENCE",
-      `Unknown ${missing.join(" and ")} — pick from the list rather than sending an id directly.`,
+      `Unknown ${missing.join(" and ")}: pick from the list rather than sending an id directly.`,
       422,
     );
   }

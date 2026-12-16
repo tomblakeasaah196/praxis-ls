@@ -108,7 +108,7 @@ async function assertPricedSource(client, { invoice, dossierId, lines, override 
   const reason = override && String(override.reason || "").trim();
   const overriding = Boolean(reason);
   if (overriding && reason.length < 10) {
-    throw new AppError("OVERRIDE_REASON_REQUIRED", "Billing off-quotation needs a written reason of at least 10 characters — it is shown to whoever approves the invoice", 422);
+    throw new AppError("OVERRIDE_REASON_REQUIRED", "Billing off-quotation needs a written reason of at least 10 characters: it is shown to whoever approves the invoice", 422);
   }
 
   if (!quotation) {

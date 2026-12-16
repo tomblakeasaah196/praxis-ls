@@ -50,7 +50,7 @@ export function ErrorCenterSettings() {
   const addRule = async () => {
     try {
       await errorsApi.createRule({
-        name: newScope ? `New rule — ${newScope}` : "New escalation rule",
+        name: newScope ? `New rule: ${newScope}` : "New escalation rule",
         // Scope is fixed at creation. The API and schema have always supported
         // tenant_id; only this form did not, so every rule anyone could make was
         // platform-wide — which meant a noisy tenant paged on behalf of all of them.
@@ -95,7 +95,7 @@ export function ErrorCenterSettings() {
       />
 
       {err ? (
-        <Empty>Couldn’t load rules — {err}</Empty>
+        <Empty>Couldn’t load rules: {err}</Empty>
       ) : !rules ? (
         <Loading />
       ) : rules.length === 0 ? (
@@ -345,7 +345,7 @@ function RuleEditor({ rule, editable, onChanged }: { rule: EscalationRule; edita
             <label className="f">
               Right now this rule would notify on {preview.length} error group{preview.length === 1 ? "" : "s"}
               {draft.escalation_delay_minutes > 0 && preview.length > 0
-                ? ` — after a ${draft.escalation_delay_minutes} min delay, and only if still matching`
+                ? `, after a ${draft.escalation_delay_minutes} min delay, and only if still matching`
                 : ""}
             </label>
             {preview.length === 0 ? (

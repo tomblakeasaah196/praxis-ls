@@ -129,7 +129,7 @@ function assertPartitions(kpi) {
   if (sum !== kpi.TOTAL) {
     throw new AppError(
       "KPI_NOT_PARTITIONED",
-      `KPI tiles sum to ${sum} but TOTAL is ${kpi.TOTAL} — a status value belongs to no tile`,
+      `KPI tiles sum to ${sum} but TOTAL is ${kpi.TOTAL}: a status value belongs to no tile`,
       500,
     );
   }

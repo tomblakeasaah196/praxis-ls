@@ -73,7 +73,7 @@ const mw = (k) => (req, _res, next) => {
  *  route picks a handler, and with the same vocabulary as the body schemas. */
 const sectionParam = (req, _res, next) => {
   const p = sectionKey.safeParse(req.params.sectionKey);
-  if (!p.success) return next(new AppError("VALIDATION_ERROR", `Unknown discovery section — expected one of ${SECTION_KEYS.join(", ")}`, 422));
+  if (!p.success) return next(new AppError("VALIDATION_ERROR", `Unknown discovery section: expected one of ${SECTION_KEYS.join(", ")}`, 422));
   return next();
 };
 

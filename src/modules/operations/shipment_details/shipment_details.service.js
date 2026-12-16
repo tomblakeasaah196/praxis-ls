@@ -208,7 +208,7 @@ function partition(fields, values, { existingDetails = {}, enforceRequired = fal
         // `field.key` comes from a service_type_field ROW, not from the
         // request, so keying the detail map by it is safe and keeps the form
         // able to show the error against the control it belongs to.
-        { [field.key]: ["retired — it can no longer be written"] },
+        { [field.key]: ["retired: it can no longer be written"] },
       );
     }
     const clean = coerce(field, incoming[field.key]);
@@ -400,7 +400,7 @@ async function applyValues(client, { serviceTypeId, fieldSetId = null, values, e
     if (values && Object.keys(values).length) {
       throw new AppError(
         "NO_FIELD_SET",
-        "This service type has no shipment-detail form yet — define one under Service types → Details.",
+        "This service type has no shipment-detail form yet. Define one under Service types → Details.",
         422,
       );
     }
