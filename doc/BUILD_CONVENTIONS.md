@@ -297,3 +297,42 @@ doc/              # PRD, OHADA knowledge base, architecture and frontend guides
 Node 20 (`.nvmrc`), npm. Backend lint and tests run from the repo root; each
 frontend app has its own toolchain and is linted, tested and built separately in
 CI.
+
+### 8.5 Where the checks run: this PC, a worktree, a cloud session
+
+The push check (`.githooks/pre-push`, `scripts/ci/pre-push.js`) is turned on by
+`npm ci` or `npm install` at the repository root: the `prepare` script sets
+`core.hooksPath` to `.githooks`. Nothing is set up per machine. It does nothing
+in GitHub Actions, in a Docker build or outside a git checkout, and it leaves
+alone a `core.hooksPath` somebody else set (it says so).
+
+It runs on Windows and Linux alike. It picks the gates from the files the
+branch changes against `origin/main` (`scripts/ci/areas.js`, the mapping CI
+uses too), and runs fast forms of the slow ones. A gate that cannot run where
+you are, because an app's packages are not installed there or a worktree uses
+another checkout's `@praxis/shared`, is SKIPPED with one line saying why and
+what makes it run. It is never failed for that and never skipped silently, and
+CI still runs it on the pull request. The checks that need Postgres, Docker or a
+browser are not in the hook at all: they stay with CI, and `npm run ci` lists
+them as not run.
+
+**A git worktree on Windows.** Run `node scripts/ci/link-worktree.js` once. It
+links the main checkout's packages one by one, with `@praxis/shared` pointing at
+the worktree's own copy (one link to the whole folder brings the main
+checkout's, which the server's boot check refuses).
+
+**A claude.ai/code cloud session.** The environment's setup script must install
+the root and each app, so the hook is there and every gate can run. Paste this
+into the environment's setup script (it runs from the repository folder):
+
+```bash
+npm ci --no-audit --no-fund
+npm ci --no-audit --no-fund --prefix client
+npm ci --no-audit --no-fund --prefix platform-console
+npm ci --no-audit --no-fund --prefix public-web
+git fetch --quiet --no-tags origin main
+```
+
+The first line also turns the push check on. The last gives the hook `main` to
+compare with; without it the hook fetches `main` itself on the first push. If
+the environment's network access is limited, it must allow the npm registry.

@@ -28,6 +28,16 @@
  * For emergencies only (a production fix while a gate is itself broken). CI
  * still runs every check on the pull request, so it skips the wait, not the
  * gate.
+ *
+ * ── ANYWHERE THE REPOSITORY IS INSTALLED ───────────────────────────────────
+ *
+ * Windows on the owner's PC and Linux in a claude.ai/code cloud session alike:
+ * `npm ci` installs it (the `prepare` script), nothing per machine. A gate
+ * that cannot run in a given place (an app whose packages are not installed
+ * there, a worktree linked to another checkout's packages) is SKIPPED with a
+ * one-line notice saying why and how to make it run: never failed, never
+ * silent. CI still runs it on the pull request. None of the hook's gates
+ * needs Postgres, Docker or a browser; those stay with CI.
  */
 "use strict";
 
@@ -68,13 +78,20 @@ function pushedShas() {
     .map(([ref, sha]) => ({ ref, sha }));
 }
 
-/** Files the pushed commits change against main. */
+/**
+ * Files the pushed commits change against main. A checkout that never fetched
+ * main (a fresh cloud clone) fetches it once. A shallow clone with no common
+ * ancestor compares the two trees instead, which can only list MORE files
+ * (main's own newer changes too), so it checks more, never less.
+ */
 function changedFiles(sha) {
-  const base = tryGit("rev-parse", "--verify", "--quiet", "origin/main") ? "origin/main" : null;
-  if (!base) return null;
-  const mergeBase = tryGit("merge-base", base, sha);
-  if (!mergeBase) return null;
-  return git("diff", "--name-only", "--no-renames", mergeBase, sha).split(/\r?\n/).filter(Boolean);
+  const hasMain = () => tryGit("rev-parse", "--verify", "--quiet", "origin/main");
+  if (!hasMain()) tryGit("fetch", "--quiet", "--no-tags", "origin", "main:refs/remotes/origin/main");
+  if (!hasMain()) return null;
+  const mergeBase = tryGit("merge-base", "origin/main", sha);
+  const from = mergeBase || "origin/main";
+  if (!mergeBase) console.warn("pre-push: no common ancestor with origin/main (a shallow clone?), so this compares the two trees.");
+  return git("diff", "--name-only", "--no-renames", from, sha).split(/\r?\n/).filter(Boolean);
 }
 
 const touches = (gate, areas) =>
@@ -90,16 +107,13 @@ function forHook(gate, ctx) {
   return gate;
 }
 
-/** The app folders whose node_modules a list of gates needs. */
-function appsNeeded(gates) {
-  const apps = new Set([""]);
-  for (const g of gates) {
-    const joined = g.cmd.join(" ");
-    for (const app of ["client", "platform-console", "public-web"]) {
-      if (joined.includes(`--prefix ${app}`) || joined.includes(`${path.sep}${app}${path.sep}node_modules`)) apps.add(app);
-    }
+/** The app folder whose node_modules a gate needs ("" is the repo root). */
+function appOf(gate) {
+  const joined = gate.cmd.join(" ");
+  for (const app of ["client", "platform-console", "public-web"]) {
+    if (joined.includes(`--prefix ${app}`) || joined.includes(`${path.sep}${app}${path.sep}node_modules`)) return app;
   }
-  return [...apps];
+  return "";
 }
 
 function main() {
@@ -125,29 +139,30 @@ function main() {
   const list = [...files];
   const areas = areasFor(list);
   const ctx = { files: list, areas };
-  const gates = GATES.filter((g) => touches(g, areas))
+  const wanted = GATES.filter((g) => touches(g, areas))
     .map((g) => forHook(g, ctx))
     .filter(Boolean);
 
-  const problems = env.installProblems(appsNeeded(gates));
-  if (gates.some((g) => g.name === "Test (jest)") && env.sharedResolvesElsewhere()) {
-    problems.push({
-      app: "",
-      problem: "@praxis/shared is the main checkout's, not this worktree's: run node scripts/ci/link-worktree.js",
-    });
-  }
-  if (problems.length) {
-    console.warn(
-      "\npre-push: cannot check this push, because the installed packages do not match package.json:\n" +
-        problems.map((p) => `  ${p.app || "(repo root)"}: ${p.problem}\n`).join("") +
-        "Install them (npm install, with --prefix <folder> for an app). In a worktree whose\n" +
-        "node_modules is a link to the main checkout, install in the main checkout.\n" +
-        "Then push again. In an emergency only: git push --no-verify\n",
-    );
-    return 1;
-  }
+  // What cannot run HERE is skipped, each with one line saying why and how to
+  // make it run. CI runs it on the pull request either way.
+  const problems = new Map(env.installProblems(["", ...new Set(wanted.map(appOf))]).map((p) => [p.app, p.problem]));
+  const skipped = [];
+  const gates = wanted.filter((g) => {
+    const app = appOf(g);
+    if (problems.has(app)) {
+      const fix = app ? `npm ci --prefix ${app}` : "npm ci";
+      skipped.push(`${g.name}: ${app || "the repo root"}'s packages are ${problems.get(app)}; ${fix} makes it run here`);
+      return false;
+    }
+    if (g.name === "Test (jest)" && env.sharedResolvesElsewhere()) {
+      skipped.push(`${g.name}: @praxis/shared is another checkout's; node scripts/ci/link-worktree.js makes it run here`);
+      return false;
+    }
+    return true;
+  });
 
   const dirty = tryGit("status", "--porcelain", "--untracked-files=no");
+  for (const s of skipped) console.warn(`pre-push: SKIPPED ${s} (CI still checks it).`);
   console.warn(
     `\npre-push: ${list.length} file(s) changed against origin/main; areas: ${[...areas].sort().join(", ")}.` +
       `\nRunning ${gates.length} check(s). The rest (images, databases, full test suites) stay with CI.` +

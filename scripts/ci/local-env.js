@@ -70,7 +70,7 @@ function installProblems(apps) {
   for (const app of apps) {
     const dir = path.join(ROOT, app);
     if (!fs.existsSync(path.join(dir, "node_modules"))) {
-      out.push({ app, problem: "no node_modules" });
+      out.push({ app, problem: "not installed" });
       continue;
     }
     let pkg;
