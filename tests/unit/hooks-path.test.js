@@ -12,9 +12,15 @@ const os = require("os");
 const path = require("path");
 const { ensure, inspect } = require("../../scripts/ci/hooks-path");
 
+// The suite also runs INSIDE the pre-push hook, where git exports GIT_DIR and
+// friends pointing at the real repository. Left in, they win over `cwd`, and
+// `git init` here once rewrote the real repository's core.bare to true.
+// Every git call drops them, and beforeEach checks it is in its own repository.
+const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith("GIT_")));
 const git = (cwd, ...args) =>
   execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.com", ...args], {
     cwd,
+    env,
     encoding: "utf8",
     stdio: ["ignore", "pipe", "pipe"],
   }).trim();
@@ -44,6 +50,8 @@ beforeEach(() => {
   wt = path.join(dir, "wt");
   fs.mkdirSync(main);
   git(main, "init", "-q", "-b", "main");
+  const own = fs.realpathSync.native(path.resolve(main, git(main, "rev-parse", "--git-dir")));
+  if (!own.startsWith(dir)) throw new Error(`refusing to go on: git is using ${own}, not a repository under ${dir}`);
   fs.writeFileSync(path.join(main, "a.txt"), "a\n");
   git(main, "add", ".");
   git(main, "commit", "-q", "-m", "old: before the hook");

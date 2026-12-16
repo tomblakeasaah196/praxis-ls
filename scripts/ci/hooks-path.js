@@ -29,8 +29,12 @@ const path = require("path");
 
 const HOOKS = ".githooks";
 
+// Inside a hook git exports GIT_DIR, GIT_INDEX_FILE and friends, which would
+// override `cwd`. Drop them so the folder asked about is the one inspected.
+const cleanEnv = () => Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith("GIT_")));
+
 function git(cwd, args) {
-  return execFileSync("git", args, { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
+  return execFileSync("git", args, { cwd, env: cleanEnv(), encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
 }
 
 function tryGit(cwd, args) {
