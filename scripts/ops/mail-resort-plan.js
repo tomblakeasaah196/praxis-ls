@@ -1,13 +1,18 @@
 #!/usr/bin/env node
 /**
- * What the one-time re-sort of stored mail WILL do, without doing it (MBX-03).
+ * The one-time re-sort of stored mail into Outlook-rule conversations (MBX-03):
+ * what it WILL do, and, with --apply, doing it.
  *
- * The re-sort itself runs inside the mail sync, once per mailbox, the first
- * time a mailbox syncs after 15410 (mail.service.js `resortConversations`;
- * owner's yes, 16 Dec 2026). This script reads the same rows, runs the same
- * plan (threading.js `planResort`) and prints its counts, inside a READ ONLY
- * transaction: nothing is written. Use it to see the counts before a deploy,
- * or to explain one conversation.
+ * In TEST the mail sync re-sorts each mailbox by itself, once, after 15420
+ * (mail.service.js `resortConversations`). LIVE is never re-sorted by a
+ * deploy: a person runs this with --apply, and only after the owner has typed
+ * his yes at that time (lead's brief, 16 Dec 2026).
+ *
+ * Without --apply it reads the same rows, runs the same plan (threading.js
+ * `planResort`) and prints its counts inside a READ ONLY transaction: nothing
+ * is written. With --apply each mailbox is re-sorted in its own transaction
+ * by `resortConversations`, exactly as the sync does in TEST, and its counts
+ * before and after are kept on the mailbox (`rethread_pass`).
  *
  * Only mailboxes without server-side conversations are re-sorted (IMAP);
  * Microsoft and Google mailboxes are listed as skipped.
@@ -17,6 +22,8 @@
  *   node scripts/ops/mail-resort-plan.js --slug=<tenant> [--env=live|test]
  *   node scripts/ops/mail-resort-plan.js --slug=<tenant> --thread=<id prefix>
  *       also prints where each message of that conversation would go
+ *   node scripts/ops/mail-resort-plan.js --slug=<tenant> --env=live --apply
+ *       does it (the owner's yes first)
  */
 
 "use strict";
@@ -60,6 +67,7 @@ async function main() {
   const slug = arg("slug");
   const env = arg("env", "live");
   const threadPrefix = arg("thread");
+  const apply = process.argv.includes("--apply");
   if (!slug) {
     console.error("usage: mail-resort-plan.js --slug=<tenant> [--env=live|test] [--thread=<id prefix>]");
     process.exit(2);
@@ -70,7 +78,22 @@ async function main() {
     console.error(`mail-resort-plan: tenant "${slug}" is not in the registry`);
     process.exit(2);
   }
-  out(`READ ONLY: ${slug} (${env}). Nothing is written.`);
+  if (apply) {
+    const mail = require("../../src/modules/mail/mail/mail.service");
+    out(`APPLYING: ${slug} (${env}). Each mailbox is re-sorted in its own transaction.`);
+    await registry.withTenantConnection(meta, env, async (client) => {
+      const { rows } = await client.query(
+        `SELECT * FROM email_connection WHERE status <> 'ARCHIVED' AND provider = 'imap_smtp' ORDER BY created_at`,
+      );
+      for (const conn of rows) {
+        const id = String(conn.email_connection_id).slice(0, 8);
+        const r = await mail.resortConversations(client, conn);
+        out(r ? `${id}  ${JSON.stringify(r)}` : `${id}  already re-sorted ${conn.rethread_pass && conn.rethread_pass.at}`);
+      }
+    });
+    process.exit(0);
+  }
+  out(`READ ONLY: ${slug} (${env}). Nothing is written. Add --apply to do it.`);
   await registry.withTenantConnection(meta, env, async (client) => {
     await client.query("BEGIN READ ONLY").catch(() => { /* @silent:expected already inside a pinned transaction */ });
     try {

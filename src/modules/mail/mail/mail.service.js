@@ -1271,7 +1271,13 @@ async function syncConnection(client, id, ctx = {}) {
   // Mail stored before the Outlook rule, re-sorted once (MBX-03). Before the
   // new mail is read, so it threads against the corrected conversations. Like
   // the pass above, never what fails a sync: it runs again on the next one.
-  if (!capabilities.serverThreads) {
+  //
+  // TEST ONLY. LIVE mail is re-sorted by a person, after the owner's yes at
+  // the time, with `scripts/ops/mail-resort-plan.js --apply` (lead's brief,
+  // 16 Dec 2026): a deploy must never rearrange the tenant's real mail by
+  // itself. An unknown environment is treated as LIVE.
+  const env = ctx.env || require("../../../config/request-context").getEnv();
+  if (!capabilities.serverThreads && env === "sandbox") {
     try {
       await resortConversations(client, conn);
     } catch (err) {

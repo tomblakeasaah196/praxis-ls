@@ -835,6 +835,16 @@ describe("Outlook mail joins its conversation", () => {
     expect(threads.upsertThread).toHaveBeenCalledWith(DB, expect.objectContaining({ thread_key: "c:<a>" }));
   });
 
+  test("stored mail is re-sorted by the sync in TEST, never in LIVE (MBX-03)", async () => {
+    ImapSmtpProvider.mockImplementation(() => followingAdapter({ locateMessage: undefined }));
+    mockFetchSince.mockResolvedValue({ messages: [], nextCursor: {} });
+    await service.syncConnection(DB, "conn-1", { env: "live" });
+    await service.syncConnection(DB, "conn-1", {});
+    expect(threads.resortSnapshot).not.toHaveBeenCalled();
+    await service.syncConnection(DB, "conn-1", { env: "sandbox" });
+    expect(threads.resortSnapshot).toHaveBeenCalledTimes(1);
+  });
+
   test("a reply joins the stored message it answers when the subject is the same", async () => {
     ImapSmtpProvider.mockImplementation(() => followingAdapter({ locateMessage: undefined }));
     threads.conversationCandidates.mockResolvedValueOnce([
