@@ -125,7 +125,7 @@ async function listChannelsForUser(client, userId, q = {}) {
   const params = [userId, limit, offset];
   const filters = channelListFilters(q, params);
   const { rows } = await client.query(
-    "SELECT g.*, m.is_pinned, m.is_muted, m.last_read_at, " +
+    "SELECT g.*, m.is_pinned, m.last_read_at, " +
       "  (SELECT COUNT(*)::int FROM comms_message x WHERE x.group_id = g.group_id AND x.deleted_at IS NULL " +
       "     AND (m.last_read_at IS NULL OR x.created_at > m.last_read_at) " +
       // An auditor's message has no sender_user_id (SET-19): `<> $1` is NULL for
@@ -209,9 +209,10 @@ async function getChannelEnriched(client, id, viewerId = null) {
   const mine = viewerId ? await findMember(client, id, viewerId) : null;
   const own = {
     is_pinned: !!(mine && mine.is_pinned),
-    is_muted: !!(mine && mine.is_muted),
     my_role: mine ? mine.member_role : null,
     can_manage: !!mine && g.kind !== "DIRECT" && isManager(g, mine),
+    // Making and unmaking admins is the owner's alone (owner, 16 Dec 2026).
+    can_manage_admins: !!mine && g.kind !== "DIRECT" && isOwner(g, mine),
     // What was new when the reader opened it: the thread's jump-to-mention
     // reads it for a conversation reached by a link, not from the list.
     last_read_at: mine ? mine.last_read_at : null,
@@ -221,18 +222,35 @@ async function getChannelEnriched(client, id, viewerId = null) {
     const { rows } = await client.query("SELECT " + AUDITOR_SQL + " FROM comms_group g WHERE g.group_id = $1", [id]);
     if (rows[0]) auditor = rows[0];
   }
-  return { ...g, member_count: members, message_count: messages, last_message: last, ...partner, ...own, ...auditor };
+  // Group Info's "Created by X on 16/12/2026": the creator by name, kept when
+  // they have since left the group.
+  let creator = { created_by_name: null };
+  if (g.created_by) {
+    const { rows } = await client.query("SELECT full_name FROM app_user WHERE user_id = $1", [g.created_by]);
+    if (rows[0]) creator = { created_by_name: rows[0].full_name || null };
+  }
+  return { ...g, member_count: members, message_count: messages, last_message: last, ...partner, ...own, ...auditor, ...creator };
 }
 /**
- * Who may rename a group and change who is in it: the person who made it
- * (owner decision, 09/12/2026). `created_by` names them; `member_role` OWNER is
- * the same fact for a group whose creator could not be recorded (a group the
- * system opened on someone's behalf adds that person as OWNER).
+ * The group's owner: the person who made it (owner decision, 09/12/2026).
+ * `created_by` names them; `member_role` OWNER is the same fact for a group
+ * whose creator could not be recorded (a group the system opened on someone's
+ * behalf adds that person as OWNER), and for the member the group was handed
+ * to when its owner left (`handOverOwner`).
  */
-function isManager(group, member) {
+function isOwner(group, member) {
   if (!group || !member) return false;
   if (group.created_by && group.created_by === member.user_id) return true;
   return member.member_role === "OWNER";
+}
+/**
+ * Who may change a group (its photo, name and description, and who is in it):
+ * the owner and the admins they made (owner decision, 16 Dec 2026, which
+ * widened the creator-only rule of 09/12/2026).
+ */
+function isManager(group, member) {
+  if (!group || !member) return false;
+  return isOwner(group, member) || member.member_role === "ADMIN";
 }
 async function findDirectChannel(client, userA, userB) {
   const { rows } = await client.query(
@@ -278,7 +296,147 @@ async function removeMember(client, groupId, userId) {
 }
 async function listMembers(client, groupId) {
   return (await client.query(
-    "SELECT m.*, u.full_name, u.email, u.avatar_ref FROM comms_member m JOIN app_user u ON u.user_id = m.user_id WHERE m.group_id = $1 ORDER BY m.member_role, u.full_name", [groupId])).rows;
+    "SELECT m.*, u.full_name, u.email, u.avatar_ref, u.last_seen_at AS user_last_seen_at, " +
+      "(g.created_by IS NOT NULL AND g.created_by = m.user_id) AS is_creator " +
+      "FROM comms_member m JOIN app_user u ON u.user_id = m.user_id JOIN comms_group g ON g.group_id = m.group_id " +
+      "WHERE m.group_id = $1 " +
+      // The owner, then the admins, then everyone else, each by name: the order
+      // Group Info lists them in.
+      "ORDER BY CASE WHEN g.created_by = m.user_id OR m.member_role = 'OWNER' THEN 0 " +
+      "WHEN m.member_role = 'ADMIN' THEN 1 ELSE 2 END, u.full_name", [groupId])).rows;
+}
+async function setMemberRole(client, groupId, userId, memberRole) {
+  const { rows } = await client.query(
+    "UPDATE comms_member SET member_role = $3 WHERE group_id = $1 AND user_id = $2 RETURNING *", [groupId, userId, memberRole]);
+  return rows[0] || null;
+}
+/**
+ * Who takes a group over when its owner leaves it: the longest-standing admin,
+ * else the longest-standing member. Null when nobody is left.
+ */
+async function successorFor(client, groupId) {
+  const { rows } = await client.query(
+    "SELECT user_id FROM comms_member WHERE group_id = $1 " +
+      "ORDER BY CASE WHEN member_role = 'ADMIN' THEN 0 ELSE 1 END, joined_at, user_id LIMIT 1", [groupId]);
+  return rows[0] ? rows[0].user_id : null;
+}
+
+// ── Group change lines (15400) ──
+const GROUP_EVENT_KINDS = new Set([
+  "CREATED", "MEMBER_ADDED", "MEMBER_REMOVED", "MEMBER_LEFT", "ADMIN_GRANTED", "ADMIN_REVOKED",
+  "OWNER_HANDED", "RENAMED", "DESCRIPTION_CHANGED", "PHOTO_CHANGED", "PHOTO_REMOVED",
+]);
+async function insertGroupEvent(client, { groupId, kind, actorUserId = null, subjectUserId = null, detail = null }) {
+  if (!GROUP_EVENT_KINDS.has(kind)) throw new Error("Unknown group event kind: " + kind);
+  const { rows } = await client.query(
+    "INSERT INTO comms_group_event (group_id, kind, actor_user_id, subject_user_id, detail) VALUES ($1,$2,$3,$4,$5) RETURNING *",
+    [groupId, kind, actorUserId, subjectUserId, detail ? JSON.stringify(detail) : null]);
+  return rows[0];
+}
+/** One event with the names the line reads ("Tom added Joel"). */
+const GROUP_EVENT_SQL =
+  "SELECT e.event_id, e.group_id, e.kind, e.actor_user_id, e.subject_user_id, e.detail, e.created_at, " +
+  "a.full_name AS actor_name, s.full_name AS subject_name " +
+  "FROM comms_group_event e " +
+  "LEFT JOIN app_user a ON a.user_id = e.actor_user_id " +
+  "LEFT JOIN app_user s ON s.user_id = e.subject_user_id ";
+async function getGroupEvent(client, eventId) {
+  return (await client.query(GROUP_EVENT_SQL + "WHERE e.event_id = $1", [eventId])).rows[0] || null;
+}
+/** The change lines of the window a thread page covers, the same window as its calls. */
+async function listGroupEventsForThread(client, groupId, { since = null, until = null, limit = 200 } = {}) {
+  const params = [groupId, limit];
+  let where = "e.group_id = $1";
+  if (since) { params.push(since); where += " AND e.created_at >= $" + params.length; }
+  if (until) { params.push(until); where += " AND e.created_at < $" + params.length; }
+  return (await client.query(
+    GROUP_EVENT_SQL + "WHERE " + where + " ORDER BY e.created_at DESC LIMIT $2", params)).rows.reverse();
+}
+
+/**
+ * The photos and files of one conversation, newest first, each with the
+ * message it came in so the screen can open that message (owner, 16 Dec 2026:
+ * "clicking an image does not link to the exact message").
+ *
+ * `kind` PHOTOS is image media; FILES is a document (a Vault file), the same
+ * split the person card has always counted. Paged on the message's time and
+ * id, the order the thread uses.
+ */
+async function listSharedMedia(client, groupId, { kind = "PHOTOS", limit = 60, beforeId = null } = {}) {
+  const n = Math.min(Math.max(Number(limit) || 60, 1), 200);
+  const params = [groupId, n + 1];
+  const which = kind === "FILES" ? "(a.media_id IS NULL AND a.vault_id IS NOT NULL)" : "md.kind = 'IMAGE'";
+  let where = "msg.group_id = $1 AND msg.deleted_at IS NULL AND " + which;
+  if (beforeId) {
+    params.push(beforeId);
+    where += " AND (msg.created_at, msg.message_id) < (SELECT c.created_at, c.message_id FROM comms_message c " +
+      "WHERE c.message_id = $3 AND c.group_id = $1)";
+  }
+  const { rows } = await client.query(
+    "SELECT msg.message_id, msg.created_at, msg.sender_user_id, u.full_name AS sender_name, " +
+      "a.media_id, a.vault_id, md.kind AS media_kind, md.width, md.height, " +
+      "COALESCE(a.filename, md.original_name) AS filename, COALESCE(a.content_type, md.content_type) AS content_type, " +
+      "COALESCE(a.size_bytes, md.size_bytes) AS size_bytes " +
+      "FROM comms_attachment a " +
+      "JOIN comms_message msg ON msg.message_id = a.message_id " +
+      "LEFT JOIN comms_media md ON md.media_id = a.media_id " +
+      "LEFT JOIN app_user u ON u.user_id = msg.sender_user_id " +
+      "WHERE " + where + " ORDER BY msg.created_at DESC, msg.message_id DESC LIMIT $2", params);
+  return { items: rows.slice(0, n), hasMore: rows.length > n };
+}
+async function countSharedMedia(client, groupId) {
+  const { rows } = await client.query(
+    "SELECT count(*) FILTER (WHERE md.kind = 'IMAGE')::int AS photos, " +
+      "count(*) FILTER (WHERE a.media_id IS NULL AND a.vault_id IS NOT NULL)::int AS files " +
+      "FROM comms_attachment a JOIN comms_message msg ON msg.message_id = a.message_id " +
+      "LEFT JOIN comms_media md ON md.media_id = a.media_id " +
+      "WHERE msg.group_id = $1 AND msg.deleted_at IS NULL", [groupId]);
+  return { photos: (rows[0] && rows[0].photos) || 0, files: (rows[0] && rows[0].files) || 0 };
+}
+
+/**
+ * What a reply quotes, for the messages it quotes. The thread draws the quote
+ * from this when the quoted message is older than the pages the reader holds,
+ * and a tap on it opens that message (owner, 16 Dec 2026).
+ */
+async function replyPreviews(client, groupId, messageIds) {
+  const ids = [...new Set((messageIds || []).filter(Boolean))];
+  if (!ids.length) return new Map();
+  const { rows } = await client.query(
+    "SELECT m.message_id, left(m.body, 280) AS body, m.deleted_at, m.sender_user_id, u.full_name AS sender_name, " +
+      "(SELECT md.kind FROM comms_attachment a LEFT JOIN comms_media md ON md.media_id = a.media_id " +
+      "  WHERE a.message_id = m.message_id ORDER BY a.created_at, a.attachment_id LIMIT 1) AS attachment_kind, " +
+      "EXISTS (SELECT 1 FROM comms_attachment a WHERE a.message_id = m.message_id) AS has_attachment " +
+      "FROM comms_message m LEFT JOIN app_user u ON u.user_id = m.sender_user_id " +
+      "WHERE m.group_id = $1 AND m.message_id = ANY($2::uuid[])", [groupId, ids]);
+  return new Map(rows.map((r) => [r.message_id, {
+    message_id: r.message_id,
+    body: r.deleted_at ? null : r.body,
+    deleted: !!r.deleted_at,
+    sender_user_id: r.sender_user_id,
+    sender_name: r.sender_name || null,
+    has_attachment: !!r.has_attachment,
+    attachment_kind: r.attachment_kind || null,
+  }]));
+}
+
+/**
+ * How many messages lie from `throughId` (inclusive) up to `cursorId`
+ * (exclusive), or to the newest when there is no cursor. What an older page
+ * must hold to reach a message the reader asked to open.
+ */
+async function countMessagesThrough(client, groupId, throughId, cursorId = null) {
+  const params = [groupId, throughId];
+  let upper = "";
+  if (cursorId) {
+    params.push(cursorId);
+    upper = " AND (m.created_at, m.message_id) < (SELECT c.created_at, c.message_id FROM comms_message c WHERE c.message_id = $3 AND c.group_id = $1)";
+  }
+  const { rows } = await client.query(
+    "SELECT count(*)::int AS n FROM comms_message m WHERE m.group_id = $1 " +
+      "AND (m.created_at, m.message_id) >= (SELECT t.created_at, t.message_id FROM comms_message t WHERE t.message_id = $2 AND t.group_id = $1)" +
+      upper, params);
+  return (rows[0] && rows[0].n) || 0;
 }
 async function findMember(client, groupId, userId) {
   return (await client.query("SELECT * FROM comms_member WHERE group_id = $1 AND user_id = $2", [groupId, userId])).rows[0] || null;
@@ -296,12 +454,12 @@ const insertMessage = (client, data) => insertOne(client, "comms_message", data)
 const getMessage = (client, id) => getById(client, "comms_message", "message_id", id);
 
 /** G22 — the user_ids of every member of a group except `excludeUserId`. */
-async function memberUserIds(client, groupId, excludeUserId, { unmutedOnly = false } = {}) {
-  // `unmutedOnly` is for the notification (audit K4): a member who muted the
-  // conversation still receives its messages, and is not told about each one.
+async function memberUserIds(client, groupId, excludeUserId) {
+  // Everyone is told, always: there is no Mute (owner decision, 16 Dec 2026,
+  // "it is very important that everyone gets the notifications"). The
+  // `comms_member.is_muted` column is left in place and read by nothing.
   const { rows } = await client.query(
-    "SELECT user_id FROM comms_member WHERE group_id = $1 AND user_id <> $2" +
-      (unmutedOnly ? " AND is_muted IS NOT TRUE" : ""),
+    "SELECT user_id FROM comms_member WHERE group_id = $1 AND user_id <> $2",
     [groupId, excludeUserId],
   );
   return rows.map((r) => r.user_id);
@@ -349,8 +507,10 @@ async function setDelivery(client, id, delivery) {
  * One row past the limit is read to say whether an older page exists, so the
  * thread never offers to load a page that turns out to be empty.
  */
-async function listMessagesPage(client, groupId, { limit = 50, before = null, beforeId = null } = {}) {
-  const n = Math.min(Math.max(Number(limit) || 50, 1), 200);
+async function listMessagesPage(client, groupId, { limit = 50, before = null, beforeId = null, max = 200 } = {}) {
+  // `max` is raised only by a page that must reach one message (service
+  // `thread`, `through_id`); every other read stays at 200.
+  const n = Math.min(Math.max(Number(limit) || 50, 1), Math.max(200, Number(max) || 200));
   const params = [groupId, n + 1];
   let where = "group_id = $1";
   if (beforeId) {
@@ -808,6 +968,9 @@ async function chatFileFor(client, vaultId, userId) {
 module.exports = {
   insertChannel, getChannel, getChannelEnriched, listChannelsForUser, findDirectChannel, findCustomerThread, findDossierChannel, updateChannel,
   addMember, removeMember, listMembers, findMember, setMemberFlag, touchPresence,
+  setMemberRole, successorFor, isOwner,
+  insertGroupEvent, getGroupEvent, listGroupEventsForThread,
+  listSharedMedia, countSharedMedia, replyPreviews, countMessagesThrough,
   insertMessage, getMessage, editMessage, softDeleteMessage, setDelivery, listMessages, listMessagesPage,
   toggleReaction, listReactions, toggleStar, listStarredForUser, searchMessages,
   markChannelRead, unreadCountForUser,

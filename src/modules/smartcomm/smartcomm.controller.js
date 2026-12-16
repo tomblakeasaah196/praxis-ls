@@ -58,13 +58,22 @@ module.exports = {
   createChannel: C((c, req) => service.createChannel(c, { data: req.body, actor: actor(req) })),
   getChannel: A((c, req) => service.getChannel(c, { id: req.params.id, actor: actor(req) })),
   archive: A((c, req) => service.setArchived(c, { id: req.params.id, archived: req.body.archived === true, actor: actor(req) })),
-  rename: A((c, req) => service.renameChannel(c, { id: req.params.id, name: req.body.name, actor: actor(req) })),
+  // Group Info's name and description; the menu's Rename sends the name alone.
+  rename: A((c, req) => service.updateGroupInfo(c, { id: req.params.id, name: req.body.name, description: req.body.description, actor: actor(req) })),
+  setMemberRole: A((c, req) => service.setMemberRole(c, { groupId: req.params.id, userId: req.params.userId, memberRole: req.body.member_role, actor: actor(req) })),
+  setPhoto: asyncHandler(async (req, res) => {
+    const file = readUpload(req);
+    if (!file) throw new AppError("NO_FILE", "No file in this upload", 400);
+    const data = await commsDb(req, (c) => service.setGroupPhoto(c, { groupId: req.params.id, file, slug: req.tenant.slug, actor: actor(req) }));
+    res.json({ data });
+  }),
+  removePhoto: A((c, req) => service.removeGroupPhoto(c, { groupId: req.params.id, actor: actor(req) })),
+  sharedMedia: A((c, req) => service.sharedMedia(c, { groupId: req.params.id, kind: req.query.kind, limit: req.query.limit, beforeId: req.query.before_id, actor: actor(req) })),
   leave: A((c, req) => service.leaveChannel(c, { groupId: req.params.id, actor: actor(req) })),
   members: A((c, req) => service.listMembers(c, { groupId: req.params.id, actor: req.user })),
   addMember: C((c, req) => service.addMember(c, { groupId: req.params.id, userId: req.body.user_id, memberRole: req.body.member_role, actor: actor(req) })),
   removeMember: A((c, req) => service.removeMember(c, { groupId: req.params.id, userId: req.params.userId, actor: actor(req) })),
   pin: A((c, req) => service.setPinned(c, { groupId: req.params.id, pinned: req.body.pinned === true, actor: actor(req) })),
-  mute: A((c, req) => service.setMuted(c, { groupId: req.params.id, muted: req.body.muted === true, actor: actor(req) })),
   /**
    * The thread, and the link cards for the page that was just read.
    *
@@ -80,7 +89,7 @@ module.exports = {
     const allow = await erpAllow(req);
     const data = await commsDb(req, (c) => service.thread(c, {
       groupId: req.params.id, actor: actor(req), limit: req.query.limit, before: req.query.before,
-      beforeId: req.query.before_id, erpAllow: allow,
+      beforeId: req.query.before_id, throughId: req.query.through_id, erpAllow: allow,
       tenantMeta: req.tenant, env: COMMS_ENV,
       // The thread is live; the records its cards name are business data, so
       // they are looked up in the environment the READER is in. A nested

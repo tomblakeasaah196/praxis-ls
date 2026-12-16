@@ -25,7 +25,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NOT_A_MEMBER` | `PERMISSION_DENIED` | 7× |
 | `NOT_YOURS` | `PERMISSION_DENIED` | 3× |
 
-## All codes (884)
+## All codes (887)
 
 | Code | Status | Raised | Alias of |
 |---|---|---|---|
@@ -309,6 +309,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `GOOGLE_BAD_CLIENT` | 502 | 1× | — |
 | `GOOGLE_GRANT_EXPIRED` | 401 | 1× | — |
 | `GOOGLE_REDIRECT_MISMATCH` | 502 | 1× | — |
+| `GROUP_OWNER` | 422 | 2× | — |
 | `GUARDRAIL_BLOCKED` | 422 | 1× | — |
 | `GUARDRAIL_REASON_TOO_SHORT` | 422 | 1× | — |
 | `HARD_BLOCKED` | 409 | 1× | — |
@@ -338,7 +339,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `IDEMPOTENCY_KEY_INVALID` | 400 | 1× | — |
 | `IDEMPOTENCY_KEY_REUSED` | 422 | 1× | — |
 | `IMAGE_PROCESSING_FAILED` | 422 | 1× | — |
-| `IMAGE_TOO_LARGE` | 413 | 9× | — |
+| `IMAGE_TOO_LARGE` | 413 | 10× | — |
 | `IMPORT_EMPTY` | 422 | 2× | — |
 | `IMPORT_EMPTY_FILE` | 400 | 2× | — |
 | `IMPORT_ROW_INVALID` | 422 | 2× | — |
@@ -357,7 +358,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `INVALID_CODE` | — | 1× | — |
 | `INVALID_CREDENTIALS` | 401 | 3× | — |
 | `INVALID_CURRENT_PASSWORD` | 403 | 4× | — |
-| `INVALID_CURSOR` | 400 | 2× | — |
+| `INVALID_CURSOR` | 400 | 3× | — |
 | `INVALID_DATE` | 422 | 1× | — |
 | `INVALID_DAYS` | 422 | 1× | — |
 | `INVALID_FIELD` | — | 1× | — |
@@ -427,6 +428,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `MEMBER_IS_SELF` | 422 | 1× | — |
 | `MEMBER_TAKEN` | 422 | 1× | — |
 | `MERGE_SAME_RECORD` | 422 | 1× | — |
+| `MESSAGE_NOT_FOUND` | 404 | 1× | — |
 | `METHOD_FIELDS_REQUIRED` | — | 1× | — |
 | `METHOD_NOT_ALLOWED` | — | 1× | — |
 | `METHOD_REQUIRED` | — | 1× | — |
@@ -478,8 +480,9 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NOT_EDITABLE` | 400 | 1× | — |
 | `NOT_ELIGIBLE` | 403 | 4× | — |
 | `NOT_ENABLED` | 400 | 4× | — |
-| `NOT_FOUND` | 404, 422 | 903× | — |
-| `NOT_GROUP_OWNER` | 403 | 1× | — |
+| `NOT_FOUND` | 404, 422 | 904× | — |
+| `NOT_GROUP_ADMIN` | 403 | 1× | — |
+| `NOT_GROUP_OWNER` | 403 | 2× | — |
 | `NOT_IN_TRASH` | 409 | 1× | — |
 | `NOT_LEAF` | 422 | 1× | — |
 | `NOT_LINKED` | 422 | 1× | — |
@@ -537,7 +540,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NO_ENTITY_REF` | 422 | 7× | — |
 | `NO_EXPENSE_ACCOUNT` | 422, 500 | 5× | — |
 | `NO_FIELD_SET` | 422 | 1× | — |
-| `NO_FILE` | 400 | 3× | — |
+| `NO_FILE` | 400 | 5× | — |
 | `NO_FINGERPRINT` | 422 | 1× | — |
 | `NO_FX_RATE` | 422 | 1× | — |
 | `NO_ITEMS` | 422 | 2× | — |
@@ -887,13 +890,13 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `UNKNOWN_STEP_REFERENCE` | 422 | 1× | — |
 | `UNKNOWN_TREASURY_ACCOUNT` | 404 | 1× | — |
 | `UNSUPPORTED_FORMAT` | 422 | 2× | — |
-| `UNSUPPORTED_IMAGE` | 400, 415 | 10× | — |
+| `UNSUPPORTED_IMAGE` | 400, 415 | 11× | — |
 | `UNVERIFIED_PLACE` | — | 1× | — |
 | `USER_INACTIVE` | 401 | 5× | — |
 | `USER_NOT_ACTIVE` | 422 | 1× | — |
 | `VACANCY_CLOSED` | — | 1× | — |
 | `VACANCY_HAS_APPLICANTS` | — | 1× | — |
-| `VALIDATION_ERROR` | 400, 422 | 372× | — |
+| `VALIDATION_ERROR` | 400, 422 | 373× | — |
 | `VALIDATOR_NOT_LINE_MANAGER` | — | 1× | — |
 | `VARIANCE_UNEXPLAINED` | 422 | 1× | — |
 | `VAULT_DOC_FOREIGN` | 422 | 1× | — |

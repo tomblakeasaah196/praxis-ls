@@ -184,12 +184,12 @@ async function sharedWith(client, viewerId, subjectId) {
   let fileCount = 0;
   if (directId) {
     const recent = await client.query(
-        `SELECT md.media_id, md.width, md.height
+        `SELECT md.media_id, md.width, md.height, msg.message_id
            FROM comms_attachment a
            JOIN comms_message msg ON msg.message_id = a.message_id
            JOIN comms_media md ON md.media_id = a.media_id
           WHERE msg.group_id = $1 AND msg.deleted_at IS NULL AND md.kind = 'IMAGE'
-          ORDER BY msg.created_at DESC
+          ORDER BY msg.created_at DESC, msg.message_id DESC
           LIMIT ${SHARED_PHOTOS}`,
         [directId],
     );
@@ -202,7 +202,9 @@ async function sharedWith(client, viewerId, subjectId) {
           WHERE msg.group_id = $1 AND msg.deleted_at IS NULL`,
         [directId],
     );
-    photos = recent.rows.map((r) => ({ media_id: r.media_id, width: r.width || null, height: r.height || null }));
+    // Each photo with the message it came in: a tap opens it and then that
+    // message in the chat (owner, 16 Dec 2026).
+    photos = recent.rows.map((r) => ({ media_id: r.media_id, message_id: r.message_id, width: r.width || null, height: r.height || null }));
     photoCount = (counts.rows[0] && counts.rows[0].photos) || 0;
     fileCount = (counts.rows[0] && counts.rows[0].files) || 0;
   }

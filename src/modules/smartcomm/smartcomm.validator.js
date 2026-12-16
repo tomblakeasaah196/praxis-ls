@@ -53,9 +53,10 @@ const schemas = {
   // misspelled key silently means FALSE — POST /channels/:id/pin with
   // {"pined": true} quietly UNPINS. .strict() plus a required boolean turns
   // that into a 422.
-  flag: z.object({ archived: z.boolean().optional(), pinned: z.boolean().optional(), muted: z.boolean().optional() })
+  // No `muted`: there is no Mute (owner decision, 16 Dec 2026).
+  flag: z.object({ archived: z.boolean().optional(), pinned: z.boolean().optional() })
     .strict()
-    .refine((o) => Object.keys(o).length === 1, "send exactly one of archived, pinned, muted"),
+    .refine((o) => Object.keys(o).length === 1, "send exactly one of archived, pinned"),
   // The "Test" button on the shared SMTP login checks the generic transport, so
   // it sends no body. purpose is optional here (the service defaults it to
   // NOTIFICATIONS in verifyTransport) — requiring it 422'd every connectivity
@@ -68,7 +69,12 @@ const schemas = {
   channel: z.object({ name: z.string().min(1), kind: z.enum(["DEPARTMENT", "PROJECT", "DOSSIER", "DIRECT", "CLIENT"]).optional(), dossier_id: z.string().guid().optional().nullable(), client_id: z.string().guid().optional().nullable(), topic: z.string().optional(), member_ids: z.array(z.string().guid()).optional() }),
   member: z.object({ user_id: z.string().guid(), member_role: z.enum(["OWNER", "ADMIN", "MEMBER"]).optional() }),
   // Renaming a group (audit K4): the name only.
-  rename: z.object({ name: z.string().trim().min(1, "Give the group a name.").max(120) }).strict(),
+  // Group Info: the name, the description, or both (the menu's Rename sends the name).
+  rename: z.object({
+    name: z.string().trim().min(1, "Give the group a name.").max(120).optional(),
+    description: z.string().trim().max(500, "Keep the description under 500 characters.").nullable().optional(),
+  }).strict().refine((b) => b.name !== undefined || b.description !== undefined, { message: "Nothing to change." }),
+  memberRole: z.object({ member_role: z.enum(["ADMIN", "MEMBER"]) }).strict(),
   message: z.object({ body: z.string().optional(), media_vault_id: z.string().guid().optional().nullable(), reply_to: z.string().guid().optional().nullable(), attachments: z.array(postedAttachment).optional(), client_ref: z.string().guid().optional().nullable() }),
   scheduled: z.object({ request_id: z.string().guid(), body: z.string().max(10000).default(""), attachments: z.array(scheduledAttachment).max(20).default([]), reply_to: z.string().guid().nullable().optional(), send_at: z.string().datetime({ offset: true }), timezone: z.string().min(1).max(100) }).strict(),
   reschedule: z.object({ send_at: z.string().datetime({ offset: true }), timezone: z.string().min(1).max(100) }).strict(),
@@ -246,4 +252,4 @@ const schemas = {
   callSummaryRegenerate: z.object({ language: z.enum(["en", "fr"]) }).strict(),
 };
 const mw = (k) => (req, _res, next) => { const p = schemas[k].safeParse(req.body); if (!p.success) return next(new AppError("VALIDATION_ERROR", "Some of the details are not valid.", 422, p.error.flatten().fieldErrors)); req.body = p.data; return next(); };
-module.exports = { transcribe: mw("transcribe"), callRecording: mw("callRecording"), callRecordingComplete: mw("callRecordingComplete"), callSummarySend: mw("callSummarySend"), callSummaryRegenerate: mw("callSummaryRegenerate"), linkPreview: mw("linkPreview"), scheduled: mw("scheduled"), reschedule: mw("reschedule"), mediaUpload: mw("mediaUpload"), promote: mw("promote"), channel: mw("channel"), member: mw("member"), rename: mw("rename"), message: mw("message"), editMessage: mw("editMessage"), react: mw("react"), draft: mw("draft"), quickReply: mw("quickReply"), flag: mw("flag"), emailTest: mw("emailTest"), emailDnsCheck: mw("emailDnsCheck"), emailTestSend: mw("emailTestSend"), quickReplyPatch: mw("quickReplyPatch"), whatsappConfig: mw("whatsappConfig"), emailConfig: mw("emailConfig"), callCreate: mw("callCreate"), callHangup: mw("callHangup"), callFailed: mw("callFailed"), callAccept: mw("callAccept"), callEraseUser: mw("callEraseUser"), callTestRing: mw("callTestRing"), diagStart: mw("diagStart"), diagSignal: mw("diagSignal"), diagRing: mw("diagRing"), diagStep: mw("diagStep"), diagPart: mw("diagPart"), schemas };
+module.exports = { transcribe: mw("transcribe"), callRecording: mw("callRecording"), callRecordingComplete: mw("callRecordingComplete"), callSummarySend: mw("callSummarySend"), callSummaryRegenerate: mw("callSummaryRegenerate"), linkPreview: mw("linkPreview"), scheduled: mw("scheduled"), reschedule: mw("reschedule"), mediaUpload: mw("mediaUpload"), promote: mw("promote"), channel: mw("channel"), member: mw("member"), memberRole: mw("memberRole"), rename: mw("rename"), message: mw("message"), editMessage: mw("editMessage"), react: mw("react"), draft: mw("draft"), quickReply: mw("quickReply"), flag: mw("flag"), emailTest: mw("emailTest"), emailDnsCheck: mw("emailDnsCheck"), emailTestSend: mw("emailTestSend"), quickReplyPatch: mw("quickReplyPatch"), whatsappConfig: mw("whatsappConfig"), emailConfig: mw("emailConfig"), callCreate: mw("callCreate"), callHangup: mw("callHangup"), callFailed: mw("callFailed"), callAccept: mw("callAccept"), callEraseUser: mw("callEraseUser"), callTestRing: mw("callTestRing"), diagStart: mw("diagStart"), diagSignal: mw("diagSignal"), diagRing: mw("diagRing"), diagStep: mw("diagStep"), diagPart: mw("diagPart"), schemas };
