@@ -222,7 +222,7 @@ async function listThreads(client, userId, q = {}) {
               ORDER BY m11.received_at DESC LIMIT 1) AS last_from_name,
             -- WHO WROTE LAST (MBX-02, owner decision 16 Dec 2026): the row names
             -- the writer of the newest message, as Outlook does. Our side is
-            -- "You" when the reader sent it (from Praxis, or from their own
+            -- "You" when the reader sent it (in Praxis, or with their own
             -- mailbox anywhere else), otherwise the colleague who sent it.
             last.last_direction, last.last_sender_name,
             (last.last_direction = 'OUT' AND (last.last_origin_user_id = $1

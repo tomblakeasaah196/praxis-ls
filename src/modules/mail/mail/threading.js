@@ -248,7 +248,7 @@ function headerValue(headers, name) {
   else {
     for (const k of Object.keys(headers)) if (k.toLowerCase() === key) { v = headers[k]; break; }
   }
-  if (v == null) return null;
+  if (v === null || v === undefined) return null;
   if (typeof v === "object" && v.value !== undefined) v = v.value;
   const out = String(Array.isArray(v) ? v[0] : v).trim();
   return out || null;
