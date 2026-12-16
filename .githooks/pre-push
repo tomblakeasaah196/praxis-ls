@@ -1,0 +1,4 @@
+#!/bin/sh
+# Praxis LS: the checks this push needs, run before it reaches GitHub.
+# What and why: scripts/ci/pre-push.js. Emergencies only: git push --no-verify
+exec node "$(git rev-parse --show-toplevel)/scripts/ci/pre-push.js" "$@"

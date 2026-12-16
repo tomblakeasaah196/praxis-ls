@@ -1112,3 +1112,45 @@ And while building PR 1, found and not fixed there (each belongs to another PR o
   homepage figure's Live Figure offered the metric's stored key instead of its name, and Document
   Templates' margin box had no name of its own. Four pictures
   were retaken.
+
+## 16 · Why the guide is a gate
+
+Moved here from the root `CLAUDE.md` on 16 Dec 2026, word for word, when that file became a one-screen checklist. The checklist keeps one line per rule and points here for the reasons.
+
+### 16.1 The eighth rule: the Help Center follows the screens
+
+**A screen a Help Center chapter covers does not change without its chapter.
+Read `doc/HELP_CENTER.md` before touching the Help Center, a chapter in
+`doc/manual/` or a help video.**
+
+The Help Center is the product's own guide: chapters in `doc/manual/` with
+pictures of the real screens, training videos whose every line is tied to the
+screen it was spoken over, and a search (the Help panel, `/help`, ⌘K, Praxis AI)
+that answers "how do I…" with the section AND the exact video moment. Each
+reader receives only what they may open, filtered on the server down to the
+step. Decisions of 07/12/2026 are in its §2 and are not re-opened in a build.
+
+Enforced by `npm run check:guide` from the repo ROOT, in `npm run ci` and CI.
+A picture is retaken with `npm run guide:shots` on a local filming copy. It fails a chapter whose route, section link,
+grant, picture or video moment does not exist, a **bold** name not found in
+`client/src`, a stale picture, a tenant's name or an em dash in the text, and a
+PR that changes a covered screen without touching its chapter or retaking its
+pictures. The one escape is `Help-unchanged: <reason>` in the PR body or a
+commit message, for a change nothing a person sees moved.
+
+- **Renaming a button renames it in the chapter.** The guide names every
+  control exactly as the screen does, so a retitle (rule six) and its chapter
+  move in the same PR.
+- **The text never names a tenant.** Pictures and videos are taken in the
+  Smart LS look on TEST data with the invented cast; the words say "your
+  company". Nothing in `doc/manual/` is used outside the signed-in product.
+- **English first, French beside it.** A chapter is written in English, and
+  `<chapter>.fr.md` is the same chapter in French: French words, the names on
+  the screen in **bold English** as the pictures show them, the French build's
+  label in « » where it differs. The gate holds the two in step block by block,
+  and an English chapter does not change without its French (`French-unchanged:
+  <reason>` is the escape). How to write one: `doc/manual/README.md` §8.
+- **An area's chapter is written in its own chat**, which audits the area,
+  asks JBS Praxis four to eight questions, fixes what it found, then writes
+  (`doc/HELP_CENTER.md` §13, start prompts in §12.4). `doc/manual/README.md`
+  is how to write one.

@@ -34,6 +34,7 @@
     "ci:fast": "node scripts/ci-local.js --fast",
     "ci:backend": "node scripts/ci-local.js --backend",
     "ci:frontend": "node scripts/ci-local.js --frontend",
+    "ci:push": "node scripts/ci/pre-push.js",
     "db:migrate:platform": "node scripts/db/migrate-platform.js",
     "db:provision": "node scripts/db/provision-tenant.js",
     "db:sandbox:wipe": "node scripts/db/sandbox-wipe.js",
@@ -69,7 +70,8 @@
     "ops:status": "node scripts/db/ops-status.js",
     "ops:sweep": "node scripts/db/ops-status.js --sweep",
     "ops:uptime": "node scripts/db/ops-status.js --availability",
-    "ops:alert-test": "node scripts/db/ops-status.js --alert-test"
+    "ops:alert-test": "node scripts/db/ops-status.js --alert-test",
+    "prepare": "node -e \"require('fs').existsSync('scripts/ci/install-hooks.js')&&require('./scripts/ci/install-hooks.js')\""
   },
   "dependencies": {
     "@anthropic-ai/sdk": "1.14.0",

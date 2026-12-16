@@ -188,3 +188,112 @@ moduleKey })` resolves, DB-first with env fallback:
 
 Explicit `from`/`replyTo` always win. When nothing resolves, the send refuses
 rather than leaking through a generic mailbox.
+
+## 8. Before you push, and the conventions worth knowing
+
+Moved here from the root `CLAUDE.md` on 16 Dec 2026, word for word, when that file became a one-screen checklist. The checklist keeps one line per rule and points here for the reasons.
+
+### 8.1 What this repository is
+
+
+Praxis LS is a **white-label, multi-tenant** logistics and OHADA-accounting ERP.
+"White-label" is not a marketing word here — it is the property most of the
+frontend rules exist to protect. Every colour, every font and every dialog a
+tenant sees is supposed to be *theirs*.
+
+### 8.2 Before you push: `npm run ci`
+
+**Not `npm run lint && npx jest`.** That is two of the thirty-odd gates CI runs,
+and passing them is not evidence about the other twenty-eight.
+
+```
+npm run ci               # every gate that needs no infrastructure, full report
+npm run ci --fast        # stop at the first failure
+npm run ci --backend     # or --frontend, when you only touched one side
+node scripts/ci-local.js --list      # what it runs, and each gate's own command
+```
+
+It runs the gates in CI's own order and reports **all** the failures rather than
+the first, so five unrelated breakages cost one run instead of five pushes. Read
+`scripts/ci-local.js` — its header states exactly what it SKIPS (a live
+Postgres, PgBouncer, the Docker build, the Playwright layout gate), so a green
+run here is "the gates that need no infrastructure pass" and not a promise.
+
+Two classes of gate are the ones people actually get caught by, because neither
+is a test and neither fails while you are working on the thing that breaks it:
+
+- **Generated artefacts drift.** `doc/API_REFERENCE.md` and `doc/ERROR_CODES.md`
+  are generated from the code, and `generate-api-docs.js --check` fails when
+  they are stale. Adding one `throw new AppError(...)` changes a count in a
+  table and reddens `build-test`. The fix is never to edit the file — run
+  `node scripts/generate-api-docs.js` and commit what it writes.
+- **Cross-cutting gates fire from a file you did not open.** `check:schemas`
+  treats any `*.validator.js` that imports `@praxis/shared` as a migrated
+  adapter, so ADDING that import to a validator that still declares its own
+  shape turns a green file red — the failure is in a file you only added one
+  line to. Put the rule in `packages/shared`, or add an `ALLOW_LOCAL_SCHEMA`
+  entry in `client/scripts/check-schemas.mjs` with the reason (partly-migrated
+  validators are what the hatch is for).
+
+And the older trap, which `npm run ci` also covers: CI's `build-test` runs
+`npx jest` across the **entire** backend. A change to a **shared** function — a
+service like `foldDetails`, a repo helper, a validator — breaks a suite you did
+not name in a targeted `jest <file>` run, so a subset pass reads as green while
+CI is not. Running one file is never a substitute for the suite.
+
+### 8.3 Conventions worth knowing
+
+- **Validation comes from `packages/shared`**, so the API and the form agree. Do
+  not re-declare a validator on one side.
+- **Colour comes from tokens**, never from raw Tailwind palette classes. Accent
+  *text* is `text-primary-ink`; `text-primary` is a fill.
+- **Silent catches carry a taxonomy marker** — see `doc/ERROR_HANDLING.md`.
+- **RBAC action is `edit`**, not `update` — the backend spells it that way.
+- **Wire every module to the AI.** When you add a module, or change a module's
+  reads/writes or their validators, update its `<module>.ai.js` manifest so
+  Praxis AI can see and act on it — the assistant's tool catalogue is derived
+  *only* from those manifests (`src/services/ai/action-registrar.js` →
+  `ai_action_catalogue`). A module with no manifest is invisible to the AI, and
+  a manifest that drifts from its service (wrong payload shape, a write that no
+  longer passes the actor) advertises a capability the runtime cannot honour.
+  See `doc/AI_ARCHITECTURE.md` §2 and the pre-PR checklist in
+  `doc/BUILD_CONVENTIONS.md`. A module that genuinely has no AI surface carries
+  an explicit `// ai:none` opt-out. (Full analysis + the coverage gate that will
+  enforce this: `doc/PRAXIS_AI_AUDIT.md`.)
+- **An AI write follows the write contract.** A manifest `write` runs as
+  `service(client, payload, actor)` — an inline wrapper that maps the AI's
+  snake_case payload to the service's real argument shape *and forwards the full
+  actor*: `(c, p, actor) => service.create(c, { data: p, actor })` (or the
+  camelCase mapping a service needs). A bare `service.create` reference is not
+  allowed for a write — the flat payload lands in the wrong parameter and the
+  actor is dropped (audit C1–C3). `tests/unit/ai-write-contract.test.js` enforces
+  this and ratchets `src/services/ai/write-contract-baseline.json` (the backlog of
+  pre-contract writes) downward only — migrate a write, then delete its key from
+  that file. Reads are unaffected.
+- PR titles must start with a Conventional Commits prefix; CI gates on it
+  because the changelog is written from the title.
+- **Turn on auto-merge the moment a PR is open.** Squash, so GitHub merges it
+  once the required checks are green:
+  `gh pr merge <n> --auto --squash`, or in a cloud session, where `gh pr` is
+  refused, `gh api -X PUT repos/tomblakeasaah196/praxis-ls/pulls/<n>/ccr/auto_merge -f merge_method=squash`.
+  Nothing else turns it on. It is per PR, not a repository rule: PRs opened
+  from one account had it switched on by hand each time, and a PR opened from
+  another account (#780) sat green and unmerged. **Not a workflow:** a merge
+  made with Actions' own `GITHUB_TOKEN` does not trigger the push to `main`,
+  so CI on `main`, and the deploy that waits on it, would silently not run.
+
+### 8.4 Repository shape
+
+```
+src               # Node/Express backend (CommonJS)
+client            # Tenant ERP — React 18 + Vite + TS (PWA)
+platform-console  # Praxis-side admin console — React + Vite + TS
+public-web        # Stranger-facing: marketing site + external portal
+packages/shared   # Zod schemas shared by API and frontends — one definition each
+migrations        # SQL, numbered; see the CI gates on numbering and reversibility
+doc/              # PRD, OHADA knowledge base, architecture and frontend guides
+```
+
+Node 20 (`.nvmrc`), npm. Backend lint and tests run from the repo root; each
+frontend app has its own toolchain and is linted, tested and built separately in
+CI.
