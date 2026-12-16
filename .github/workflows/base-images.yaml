@@ -1,0 +1,54 @@
+# The images our image builds start from, copied into this repository's GHCR.
+#
+# CI's docker-build and Images (arm64) build FROM node:20-alpine and run
+# BuildKit (moby/buildkit). Both live on Docker Hub, and on 16/12/2026 Docker
+# Hub, then its public mirror mirror.gcr.io, rate-limited GitHub's shared
+# runners: every PR's docker-build failed in seconds. Those jobs now take both
+# images from ghcr.io/<owner>/praxis-ls-base, pinned by digest, signed in with
+# their own GITHUB_TOKEN. No account or secret of ours is involved.
+#
+# This workflow keeps the copies fresh: weekly, so a security fix in
+# node:20-alpine reaches our builds within a week; when the Dockerfile or the
+# copy script changes on main; and by hand (Actions, Base images, Run
+# workflow). A build that finds no copy makes one itself, so nothing waits on
+# this. scripts/ci/base-images.sh says what is copied and how it is checked.
+name: Base images
+
+on:
+  schedule:
+    - cron: "17 3 * * 1" # Mondays 03:17 UTC, before the working day in Douala
+  push:
+    branches: [main]
+    paths:
+      - Dockerfile
+      - scripts/ci/base-images.sh
+      - .github/workflows/base-images.yaml
+  workflow_dispatch:
+
+concurrency:
+  group: base-images
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Copy node and BuildKit into GHCR
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          printf '%s' "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          bash scripts/ci/base-images.sh refresh
+          docker logout ghcr.io
