@@ -165,7 +165,8 @@ async function myFeed(client, userId, cap) {
 // past the limit says whether there is more without a count over the table.
 //
 // `q` matches the action, the record reference, the module code, the person's
-// name as it was when they acted and their role. `moduleKeys` are the codes
+// name as it was when they acted and their role; `entityRefs` and `actorIds`
+// are the records and people whose NAME matched, resolved by the controller. `moduleKeys` are the codes
 // whose NAME matched in either language, resolved by the controller, so
 // "Coffre" finds MOD-64 rows without the ledger storing a name.
 const LOG_COLUMNS =
@@ -174,7 +175,7 @@ const LOG_COLUMNS =
 
 const escapeLike = (s) => s.replace(/[\\%_]/g, (ch) => "\\" + ch);
 
-async function searchLog(client, { q, from, to, before, limit, moduleKeys = [] } = {}) {
+async function searchLog(client, { q, from, to, before, limit, moduleKeys = [], entityRefs = [], actorIds = [] } = {}) {
   const params = [];
   const where = [];
   const add = (v) => {
@@ -195,6 +196,10 @@ async function searchLog(client, { q, from, to, before, limit, moduleKeys = [] }
       `actor_role ILIKE ${like}`,
     ];
     if (moduleKeys.length) ors.push(`upper(module_key::text) = ANY(${add(moduleKeys)}::text[])`);
+    // The record and the person by NAME, resolved by the controller
+    // (entity-label.js refsNamed): the ledger holds their ids, not their names.
+    if (entityRefs.length) ors.push(`entity_ref = ANY(${add(entityRefs)}::text[])`);
+    if (actorIds.length) ors.push(`actor_user_id::text = ANY(${add(actorIds)}::text[])`);
     where.push(`(${ors.join(" OR ")})`);
   }
   const cap = add(limit + 1);

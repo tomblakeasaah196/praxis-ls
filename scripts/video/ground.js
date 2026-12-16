@@ -481,9 +481,9 @@ async function ensureMasterDataMoney(log = console.warn) {
       await c.query(
         `UPDATE treasury_account SET iban = 'CM21 10005 00001 01234567801 52', opening_balance = 18500000,
                 opening_date = '2026-01-01', statement_day = 31, is_verified = true, verified_at = now(), updated_at = now(),
-                -- chk_treasury_verified_stamped: a verified account names who verified it.
+                -- Verified needs a verifier (chk_treasury_verified_stamped): Serge, who runs Finance.
                 verified_by = (SELECT user_id FROM app_user WHERE lower(email::text) = $2)
-          WHERE treasury_account_id = $1`, [bank.treasury_account_id, emailOf("patrick")]);
+          WHERE treasury_account_id = $1`, [bank.treasury_account_id, emailOf("serge")]);
       log("money: Afriland First Bank 521-1, verified with its opening balance");
     }
     if (bank && !(await c.query("SELECT 1 FROM treasury_account_signatory WHERE treasury_account_id = $1", [bank.treasury_account_id])).rows[0]) {
@@ -571,6 +571,10 @@ async function ensureMasterDataMoney(log = console.warn) {
     // The last sync is the night's, and it worked: a failed run left by a filming
     // copy with no provider key is not what the company sees.
     await c.query("DELETE FROM fx_sync_run WHERE status = 'error' OR started_at > '2026-12-01 01:00+01'");
+    // The video brings the feed up to its own day (resetMasterDataMoneyTakes); the pictures' clock is the 1st.
+    await c.query("DELETE FROM fx_rate_daily WHERE base_code = 'XAF' AND source = 'exchangerate-api' AND as_of_date > '2026-12-01'");
+    // ...and a rate the video set by hand (and released) is no part of the pictures' day either.
+    await c.query("DELETE FROM fx_rate_daily WHERE source = 'manual'");
     await c.query(
       `INSERT INTO fx_sync_run (base_code, trigger, status, updated_count, reason, started_at, finished_at)
        SELECT 'XAF', 'cron', 'ok', 3, 'EUR (BEAC) at fixed parity: not synced', '2026-12-01 00:00:04+01', '2026-12-01 00:00:06+01'
@@ -665,6 +669,67 @@ async function resetMasterDataTakes(log = () => {}) {
     await live.end();
   }
   await ensureMasterDataParties(log);
+}
+
+/**
+ * Put Treasury and Currencies back as `ensureMasterDataMoney` left them, so any shot of the Master Data video on
+ * money can be filmed again on its own (doc/TRAINING_VIDEOS.md §6.32). A take verifies MTN Mobile Money in TEST,
+ * sets a manual dollar rate and releases it, and in LIVE the CEO approves the Verify waiting on the Société
+ * Générale account: the wallet is unverified again, manual rates go, and the LIVE Verify is raised again by Serge
+ * through the product's own service. A video is filmed on its own day, not on the pictures' 01/12/2026 (§6.25), so
+ * the nightly feed is brought up to today, or the screen says the rates may be out of date.
+ */
+async function resetMasterDataMoneyTakes(log = () => {}) {
+  const c = await tenantClient(SLUG, "sandbox");
+  try {
+    await c.query(
+      `UPDATE treasury_account SET is_verified = false, verified_by = NULL, verified_at = NULL, updated_at = now()
+        WHERE label = 'MTN Mobile Money' AND is_verified`);
+    await c.query("DELETE FROM fx_rate_daily WHERE source = 'manual'");
+    const FEED = { USD: 1 / 603.4, CNY: 1 / 84.6, NGN: 2.61 };
+    const today = (await c.query("SELECT (now() AT TIME ZONE 'Africa/Douala')::date::text AS d")).rows[0].d;
+    const days = (await c.query(
+      "SELECT d::date::text AS d FROM generate_series('2026-12-02'::date, $1::date, interval '1 day') d", [today])).rows.map((r) => r.d);
+    for (const [i, day] of days.entries()) {
+      const drift = 1 + (((i + 3) % 5) - 2) * 0.0015;
+      for (const [quote, rate] of Object.entries(FEED)) {
+        await c.query(
+          `INSERT INTO fx_rate_daily (base_code, quote_code, rate, as_of_date, source, is_override, fetched_at)
+           SELECT 'XAF', $1, $2, $3::date, 'exchangerate-api', false, ($3::date + time '00:00') AT TIME ZONE 'Africa/Douala'
+            WHERE NOT EXISTS (SELECT 1 FROM fx_rate_daily WHERE base_code = 'XAF' AND quote_code = $1 AND as_of_date = $3::date)`,
+          [quote, (rate * drift).toFixed(10), day]);
+      }
+    }
+    await c.query("DELETE FROM fx_sync_run WHERE status = 'error'");
+    await c.query(
+      `INSERT INTO fx_sync_run (base_code, trigger, status, updated_count, reason, started_at, finished_at)
+       SELECT 'XAF', 'cron', 'ok', 3, 'EUR (BEAC) at fixed parity: not synced',
+              ($1::date + time '00:00:04') AT TIME ZONE 'Africa/Douala', ($1::date + time '00:00:06') AT TIME ZONE 'Africa/Douala'
+        WHERE NOT EXISTS (SELECT 1 FROM fx_sync_run WHERE started_at >= ($1::date + time '00:00') AT TIME ZONE 'Africa/Douala')`,
+      [today]);
+  } finally {
+    await c.end();
+  }
+  const live = await tenantClient(SLUG, "live");
+  try {
+    const acc = (await live.query("SELECT treasury_account_id, is_verified FROM treasury_account WHERE label = 'Société Générale Cameroun 521-1'")).rows[0];
+    const raiser = (await live.query("SELECT user_id FROM app_user WHERE lower(email::text) = $1", [emailOf("serge")])).rows[0];
+    if (acc && raiser) {
+      const waiting = (await live.query(
+        "SELECT 1 FROM party_change_request WHERE party_kind = 'treasury_account' AND party_id = $1 AND status = 'PENDING'",
+        [acc.treasury_account_id])).rows[0];
+      if (!waiting) {
+        await live.query(
+          "UPDATE treasury_account SET is_verified = false, verified_by = NULL, verified_at = NULL WHERE treasury_account_id = $1",
+          [acc.treasury_account_id]);
+        await require("../../src/modules/master/treasury_account/treasury_account.service")
+          .verify(live, { id: acc.treasury_account_id, actor: { user_id: raiser.user_id }, env: "live" });
+        log("LIVE data: the Société Générale Verify waits for the CEO again");
+      }
+    }
+  } finally {
+    await live.end();
+  }
 }
 
 /**
@@ -2238,12 +2303,14 @@ async function ensureLibraryData(log = console.warn, { day = WORKSPACE_DAY } = {
     for (const [match, value, key, when] of downloads) {
       const u = reader[key];
       if (!u) continue;
+      // The newest version is chosen FIRST, then checked: checked first, a second run found the download on
+      // version 2 already and put it on version 1, so the Activity view listed it twice.
       await c.query(
-        `INSERT INTO document_activity (doc_id, user_id, action, created_at)
-         SELECT dv.doc_id, $2, 'DOWNLOADED', $3 FROM document_vault dv
-          WHERE ${match} AND dv.trashed_at IS NULL
-            AND NOT EXISTS (SELECT 1 FROM document_activity a WHERE a.doc_id = dv.doc_id AND a.user_id = $2 AND a.action = 'DOWNLOADED')
-          ORDER BY dv.version_no DESC LIMIT 1`, [value, u.user_id, when]);
+        `WITH d AS (SELECT dv.doc_id FROM document_vault dv WHERE ${match} AND dv.trashed_at IS NULL ORDER BY dv.version_no DESC LIMIT 1)
+         INSERT INTO document_activity (doc_id, user_id, action, created_at)
+         SELECT d.doc_id, $2, 'DOWNLOADED', $3 FROM d
+          WHERE NOT EXISTS (SELECT 1 FROM document_activity a WHERE a.doc_id = d.doc_id AND a.user_id = $2 AND a.action = 'DOWNLOADED')`,
+        [value, u.user_id, when]);
     }
   } finally {
     await c.end();
@@ -2295,6 +2362,281 @@ async function ensureControlData(log = console.warn) {
   if (!waiting) await resetMasterDataTakes(log);
 }
 
+/** Files the Library video uploads on camera: `resetLibraryTakes` deletes them before every take. */
+const LIBRARY_TAKE_TITLES = ["Customs Brokerage Agreement 2027"];
+
+/**
+ * The Library video's takes write (doc/TRAINING_VIDEOS.md §6.15): an upload, a removal, a Restore and a Delete
+ * for Good. Every shot starts from the same Library: the uploaded file goes, whatever a take removed is put back
+ * where it was through the Trash's own Restore, the Trash's two rows are made again as `ensureLibraryData` makes
+ * them (wherever a take left them: restored, or deleted for good), and the activity is put back on its days.
+ */
+async function resetLibraryTakes(log = () => {}, { day = WORKSPACE_DAY } = {}) {
+  const trash = require("../../src/modules/vault/document_vault/document_vault.trash");
+  const c = await tenantClient(SLUG, "sandbox");
+  try {
+    await c.query("DELETE FROM document_vault WHERE title = ANY($1)", [LIBRARY_TAKE_TITLES]);
+    // The Trash's own two rows, as a take may have left them: back on the company, back in the Library, or gone.
+    await c.query("DELETE FROM entity_document WHERE document_number = 'PAT/DLA/2023/0877'");
+    await c.query(
+      `DELETE FROM document_vault WHERE title IN ('Port Tariff 2025', 'Business Licence 2023')
+          OR (trash_payload->'row'->>'document_number') = 'PAT/DLA/2023/0877'`);
+    // Anything else a take removed goes back where it was removed from.
+    const removed = (await c.query(
+      "SELECT doc_id FROM document_vault WHERE trashed_at IS NOT NULL AND (trash_payload->>'deleted_for_good_at') IS NULL")).rows;
+    for (const { doc_id: id } of removed) {
+      await trash.restore(c, { id, actor: {}, mayRemove: async () => true });
+    }
+    if (removed.length) log(`library: ${removed.length} removed in earlier takes put back`);
+  } finally {
+    await c.end();
+  }
+  await ensureLibraryData(log, { day });
+}
+
+/**
+ * What the Control videos (ctl1, ctl2) need beyond the pictures' ground, and what every take must find again.
+ * The people here are never filmed AS, so they are not in cast.js: they are records the cast meets.
+ *
+ *   CONTROL_TAKES.newUser   typed in on camera by Josiane, removed on camera (never signed in, so deleted).
+ *   CONTROL_TAKES.former    a warehouse supervisor who left in October: he signed in, so Remove archived him,
+ *                           and the video restores him. Grounded archived, put back archived after a take.
+ *   CONTROL_TAKES.auditor   added on camera on Portal Access (TEST), removed again.
+ *   CONTROL_TAKES.role      made on camera by Josiane (Super Admin), given its access by Patrick (CEO).
+ *   CONTROL_TAKES.chainNote the reason Josiane gives on the payroll chain; the reset finds the version by it.
+ */
+const CONTROL_TAKES = Object.freeze({
+  newUser: { full_name: "Amina Ndoumbe", email: "amina.ndoumbe@smartls.test" },
+  former: { full_name: "Rodrigue Essomba", email: "rodrigue.essomba@smartls.test", role: "WAREHOUSE" },
+  auditor: { name: "Estelle Mballa", email: "e.mballa@cabinet-audit.example" },
+  role: "Customs Declarant",
+  chainNote: "Finance checks before the CEO",
+  budgetXaf: 250000,
+});
+
+/**
+ * The questions Praxis AI was asked this month at the company, as AI Control lists them (LIVE: one ledger for
+ * TEST and LIVE). Each is a conversation with the question in it and the calls it cost, on a day of the month
+ * before `day`. Costs in XAF, as the ledger keeps them.
+ */
+const CONTROL_AI_QUESTIONS = [
+  ["serge", -13, "09:12", "What do our clients owe us, oldest first?", 3, 640],
+  ["patrick", -12, "08:05", "How many operations files are open, by status?", 2, 410],
+  ["brice", -11, "10:40", "Which containers are still waiting for customs release?", 3, 520],
+  ["serge", -9, "15:22", "Which supplier invoices fall due this week?", 2, 380],
+  ["nadege", -8, "11:03", "Which files have been blocked for more than three days?", 3, 590],
+  ["arlette", -7, "14:18", "Draft a follow-up to the Brasseries quotation", 4, 870],
+  ["patrick", -6, "07:55", "What did we bill in November compared with October?", 3, 720],
+  ["serge", -4, "09:48", "Show the cash position by bank account", 2, 450],
+  ["brice", -3, "16:05", "Summarise the delays on this week's imports", 3, 610],
+  ["serge", -1, "10:30", "Which clients are over their credit limit?", 2, 430],
+];
+
+/**
+ * The ground the Control videos stand on, on top of `ensureControlData` (the pictures'). Idempotent.
+ *   LIVE  the cast have signed in before (Last Sign-in reads a working week, and Remove archives rather than
+ *         deletes them); a former colleague, archived; a month of Praxis AI questions.
+ *   TEST  Brice's staff papers (`ensureMyPapers`) and the compliance checks run once, so Compliance Flags has
+ *         cards before Run Checks is pressed on camera.
+ */
+async function ensureControlVideoData(log = console.warn, { day = new Date().toISOString().slice(0, 10) } = {}) {
+  await ensureControlData(log);
+  const live = await tenantClient(SLUG, "live");
+  try {
+    const at = (days, time) => `${plusDays(day, days)}T${time}:00+01:00`;
+    // Signed in over the last days, each at a time of their own; never later than this morning.
+    const seen = { patrick: [-1, "08:02"], josiane: [-1, "07:48"], serge: [-1, "08:15"], brice: [-2, "07:31"],
+      carine: [-1, "07:40"], nadege: [-3, "08:20"], arlette: [-2, "09:05"], lydie: [-4, "08:44"] };
+    for (const [key, [d, t]] of Object.entries(seen)) {
+      await live.query(
+        "UPDATE app_user SET last_login_at = $2 WHERE lower(email::text) = $1 AND (last_login_at IS NULL OR last_login_at < $2)",
+        [emailOf(key), at(d, t)]);
+    }
+    const ceo = (await live.query("SELECT user_id FROM app_user WHERE lower(email::text) = $1", [emailOf("patrick")])).rows[0];
+    const f = CONTROL_TAKES.former;
+    if (!(await live.query("SELECT 1 FROM app_user WHERE lower(email::text) = $1", [f.email])).rows[0]) {
+      const appUser = require("../../src/modules/security/app_user/app_user.service");
+      const role = (await live.query("SELECT role_id FROM role WHERE code = $1", [f.role])).rows[0];
+      const made = await appUser.createUser(live, {
+        data: { email: f.email, full_name: f.full_name, role_ids: role ? [role.role_id] : [], password: `${PASSWORD}-${Date.now()}` },
+        actor: {}, tenantId: null, origin: ORIGIN,
+      });
+      await live.query(
+        `UPDATE app_user SET last_login_at = '2026-10-30T17:10:00+01:00', archived_at = '2026-10-31T10:00:00+01:00',
+                             archived_by = $2, status = 'SUSPENDED' WHERE user_id = $1`,
+        [made.user_id, ceo ? ceo.user_id : null]);
+      log(`control: ${f.full_name}, a former colleague, archived`);
+    }
+    if (!(await live.query("SELECT 1 FROM ai_conversation WHERE title = $1", [CONTROL_AI_QUESTIONS[0][3]])).rows[0]) {
+      const { randomUUID } = require("node:crypto");
+      for (const [key, d, t, question, calls, cost] of CONTROL_AI_QUESTIONS) {
+        const u = (await live.query("SELECT user_id FROM app_user WHERE lower(email::text) = $1", [emailOf(key)])).rows[0];
+        if (!u) continue;
+        const asked = at(d, t);
+        const conv = (await live.query(
+          "INSERT INTO ai_conversation (user_id, title, created_at) VALUES ($1,$2,$3) RETURNING conversation_id",
+          [u.user_id, question, asked])).rows[0];
+        // The calls come first; the exchange is saved once the model has answered (governance.repo TURNS_SQL).
+        await live.query(
+          `INSERT INTO ai_message (conversation_id, role, content, created_at)
+           VALUES ($1,'user',$2,$3::timestamptz + interval '8 seconds'), ($1,'assistant','(answered)',$3::timestamptz + interval '9 seconds')`,
+          [conv.conversation_id, question, asked]);
+        const turn = randomUUID();
+        for (let i = 0; i < calls; i += 1) {
+          const share = i === calls - 1 ? cost - Math.floor(cost / calls) * (calls - 1) : Math.floor(cost / calls);
+          await live.query(
+            `INSERT INTO ai_usage_ledger (user_id, feature_key, conversation_id, provider, call_type, input_tokens, output_tokens,
+                                          total_tokens, cost_xaf, occurred_at, turn_id)
+             VALUES ($1,'assistant',$2,'anthropic','chat',$3::int,$4::int,$3::int + $4::int,$5,$6::timestamptz + make_interval(secs => $7::int),$8)`,
+            [u.user_id, conv.conversation_id, 2400 + 300 * i, 380 + 40 * i, share, asked, i * 2, turn]);
+        }
+      }
+      log(`control: ${CONTROL_AI_QUESTIONS.length} Praxis AI questions this month`);
+    }
+  } finally {
+    await live.end();
+  }
+  await ensureMyPapers(log);
+  // The takes first: Master Data's reset deletes the clients its takes added, and the checks then run on
+  // what is left (a gone client's flags close at the run, compliance_flag.repo closeGoneParties).
+  await resetControlTakes(log);
+  const t = await tenantClient(SLUG, "sandbox");
+  try {
+    await require("../../src/modules/vault/compliance_flag/compliance_flag.service").run(t, { actor: {} });
+  } finally {
+    await t.end();
+  }
+}
+
+/**
+ * Put back everything a Control take writes, so any shot can be filmed again on its own (TRAINING_VIDEOS §6.32).
+ * The Audit Log keeps every take's lines: it cannot be changed, which is what it is for.
+ */
+async function resetControlTakes(log = () => {}) {
+  const appUser = require("../../src/modules/security/app_user/app_user.service");
+  const live = await tenantClient(SLUG, "live");
+  try {
+    const one = async (sql, args) => (await live.query(sql, args)).rows[0];
+    // Users: the new colleague gone (she never signed in), Carine active, the former colleague archived again.
+    const amina = await one("SELECT user_id FROM app_user WHERE lower(email::text) = $1", [CONTROL_TAKES.newUser.email]);
+    if (amina) { await appUser.removeUser(live, { id: amina.user_id, actor: {} }).catch(() => null); log("control: the new user from a take, removed"); }
+    await live.query("UPDATE app_user SET status = 'ACTIVE' WHERE lower(email::text) = ANY($1) AND archived_at IS NULL",
+      [Object.keys(CAST).map(emailOf)]);
+    await live.query(
+      `UPDATE app_user SET archived_at = '2026-10-31T10:00:00+01:00', status = 'SUSPENDED'
+        WHERE lower(email::text) = $1 AND archived_at IS NULL`, [CONTROL_TAKES.former.email]);
+    // Nadège's own access, as she started: her roles, no extra access, no signing authority.
+    const nadege = await one("SELECT user_id FROM app_user WHERE lower(email::text) = $1", [emailOf("nadege")]);
+    if (nadege) {
+      await live.query("DELETE FROM user_capability WHERE user_id = $1", [nadege.user_id]);
+      await live.query("DELETE FROM permission WHERE role_id IN (SELECT role_id FROM role WHERE personal_user_id = $1)", [nadege.user_id]);
+      const roles = (await live.query("SELECT role_id FROM role WHERE code = ANY($1)", [CAST.nadege.roles])).rows.map((r) => r.role_id);
+      await live.query(
+        `DELETE FROM user_role WHERE user_id = $1 AND NOT (role_id = ANY($2))
+            AND role_id NOT IN (SELECT role_id FROM role WHERE personal_user_id = $1)`, [nadege.user_id, roles]);
+    }
+    // The open access review, undecided again.
+    await live.query(
+      `UPDATE access_review_entry SET decision = NULL, note = NULL, decided_by = NULL, decided_at = NULL
+        WHERE review_id IN (SELECT review_id FROM access_review WHERE completed_at IS NULL)`);
+    // AI Control: no budget, as a new company has none.
+    await live.query("UPDATE ai_budget_period SET is_active = false WHERE is_active");
+  } finally {
+    await live.end();
+  }
+  for (const env of ["live", "sandbox"]) {
+    const c = await tenantClient(SLUG, env);
+    try {
+      // The role a take made, with its access.
+      const role = (await c.query("SELECT role_id FROM role WHERE name = $1", [CONTROL_TAKES.role])).rows;
+      for (const { role_id: id } of role) {
+        await c.query("DELETE FROM permission WHERE role_id = $1", [id]);
+        await c.query("DELETE FROM user_role WHERE role_id = $1", [id]);
+        await c.query("DELETE FROM field_visibility WHERE role_id = $1", [id]).catch(() => null);
+        await c.query("DELETE FROM role WHERE role_id = $1", [id]);
+      }
+      // The payroll chain, as it was before the take's version: its steps from the snapshot before, the later
+      // versions gone.
+      const v = (await c.query(
+        `SELECT wv.workflow_id, wv.version_no FROM workflow_version wv WHERE wv.change_note = $1 ORDER BY wv.version_no LIMIT 1`,
+        [CONTROL_TAKES.chainNote])).rows[0];
+      if (v) {
+        const before = (await c.query("SELECT snapshot FROM workflow_version WHERE workflow_id = $1 AND version_no < $2 ORDER BY version_no DESC LIMIT 1",
+          [v.workflow_id, v.version_no])).rows[0];
+        if (before) {
+          await c.query("DELETE FROM workflow_step ws WHERE workflow_id = $1 AND NOT EXISTS (SELECT 1 FROM approval_task a WHERE a.workflow_step_id = ws.workflow_step_id)", [v.workflow_id]);
+          for (const st of before.snapshot.steps || []) {
+            await c.query(
+              `INSERT INTO workflow_step (workflow_id, step_seq, step_kind, approver_kind, role_id, scope_id, capability_code, min_amount_xaf, max_amount_xaf)
+               VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
+              [v.workflow_id, st.step_seq, st.step_kind, st.approver_kind, st.role_id, st.scope_id, st.capability_code, st.min_amount_xaf, st.max_amount_xaf]);
+          }
+          await c.query("UPDATE workflow SET name = $2, is_active = $3 WHERE workflow_id = $1", [v.workflow_id, before.snapshot.name, before.snapshot.is_active]);
+        }
+        await c.query("DELETE FROM workflow_version WHERE workflow_id = $1 AND version_no >= $2", [v.workflow_id, v.version_no]);
+        log(`control: the payroll chain put back (${env})`);
+      }
+      if (env === "sandbox") {
+        // Portal Access: the auditor a take added. Compliance: every waiver a take gave, gone.
+        await c.query("DELETE FROM portal_access WHERE subject_email = $1", [CONTROL_TAKES.auditor.email]);
+        const waived = (await c.query("DELETE FROM compliance_waiver RETURNING waiver_id")).rowCount;
+        if (waived) {
+          await require("../../src/modules/vault/compliance_flag/compliance_flag.service").run(c, { actor: {} });
+          log("control: waivers from a take withdrawn, checks run again");
+        }
+      }
+    } finally {
+      await c.end();
+    }
+  }
+  // Approvals: the client's credit limit change waits for the CEO again.
+  await resetMasterDataTakes(log);
+  // That discards and remakes the draft client, so TEST's checks run once more: Compliance Flags opens on
+  // the draft by its name, as a take finds it, rather than waiting for Run Checks to list it.
+  const t = await tenantClient(SLUG, "sandbox");
+  try {
+    await require("../../src/modules/vault/compliance_flag/compliance_flag.service").run(t, { actor: {} });
+  } finally {
+    await t.end();
+  }
+}
+
+/**
+ * Master Data group 3's video sets a CMA CGM rate for a later day on Ocean Freight (#D081) and withdraws it in the
+ * same take. A take stopped between the two leaves the scheduled rate, so every shot that writes calls this first:
+ * any CMA CGM 20-foot rate on #D081 starting after today is withdrawn through the product's own rule, which reopens
+ * the rate before it. TEST only.
+ */
+async function resetMasterDataServicesTakes(log = console.warn, { later: setLater = null } = {}) {
+  const c = await tenantClient(SLUG, "sandbox");
+  const rates = require("../../src/modules/master/expense_rate/expense_rate.service");
+  try {
+    const later = (await c.query(
+      `SELECT er.* FROM expense_rate er
+         JOIN dictionary_item di ON di.dictionary_item_id = er.dictionary_item_id
+         JOIN rate_provider rp ON rp.rate_provider_id = er.rate_provider_id
+         JOIN dictionary_ref ct ON ct.ref_id = er.container_type_ref_id
+        WHERE di.code::text = '#D081' AND rp.code = 'CMA_CGM' AND ct.code = 'FT20' AND er.effective_from > CURRENT_DATE
+        ORDER BY er.effective_from DESC`,
+    )).rows;
+    for (const rate of later) await rates.withdrawCore(c, rate);
+    if (later.length) log(`services: ${later.length} CMA CGM rate(s) set by a take withdrawn`);
+    // A take that withdraws a rate needs one set for later to withdraw: `{ later: { rate, from } }`.
+    if (setLater) {
+      const scope = (await c.query(
+        `SELECT di.dictionary_item_id, rp.rate_provider_id, ct.ref_id
+           FROM dictionary_item di, rate_provider rp, dictionary_ref ct
+          WHERE di.code::text = '#D081' AND rp.code = 'CMA_CGM' AND ct.kind = 'CONTAINER_TYPE' AND ct.code = 'FT20'`,
+      )).rows[0];
+      await rates.create(c, {
+        dictionaryItemId: scope.dictionary_item_id, rateProviderId: scope.rate_provider_id, containerTypeRefId: scope.ref_id,
+        rate: setLater.rate, currency: "XAF", effectiveFrom: setLater.from, actor: {},
+      });
+    }
+  } finally {
+    await c.end();
+  }
+}
 
 /**
  * Settings & Admin (scenes/set1-settings-admin.js): what a take writes is a starting number for the main
@@ -2316,4 +2658,4 @@ async function resetSettingsTakes(log = console.warn) {
   }
 }
 
-module.exports = { SLUG, ORIGIN, PASSWORD, guard, tenantClient, applyBranding, switchOnAssistant, ensureSettingsData, ensureEntity, ensureCast, ensureSandboxData, ensureMasterDataParties, ensureMasterDataMoney, resetMasterDataTakes, MASTER_DATA_TAKE_CLIENTS, newCompanyGrantStatement, ensureWorkspaceData, ensureCommsData, resetCommsTakes, steady, ensureSupportData, praxisAnswers, SUPPORT_TICKETS, ensureMyHrData, ensureMyPapers, resetMyHrTakes, forgetLeaveRequests, MY_HR_LEAVE_REASONS, lateDay, spokenDay, WORKSPACE_DAY, shiftDay, byDay, monthBefore, invite, ready, resetSecurity, setQuickPin, enableAuthenticator, codeFor, freshCode, ensureMasterDataServices, ensureLibraryData, ensureControlData, resetSettingsTakes };
+module.exports = { SLUG, ORIGIN, PASSWORD, guard, tenantClient, applyBranding, switchOnAssistant, ensureSettingsData, ensureEntity, ensureCast, ensureSandboxData, ensureMasterDataParties, ensureMasterDataMoney, resetMasterDataMoneyTakes, resetMasterDataTakes, MASTER_DATA_TAKE_CLIENTS, newCompanyGrantStatement, ensureWorkspaceData, ensureCommsData, resetCommsTakes, steady, ensureSupportData, praxisAnswers, SUPPORT_TICKETS, ensureMyHrData, ensureMyPapers, resetMyHrTakes, forgetLeaveRequests, MY_HR_LEAVE_REASONS, lateDay, spokenDay, WORKSPACE_DAY, shiftDay, byDay, monthBefore, invite, ready, resetSecurity, setQuickPin, enableAuthenticator, codeFor, freshCode, ensureMasterDataServices, ensureLibraryData, ensureControlData, ensureControlVideoData, resetControlTakes, CONTROL_TAKES, CONTROL_AI_QUESTIONS, resetLibraryTakes, LIBRARY_TAKE_TITLES, resetMasterDataServicesTakes, resetSettingsTakes };

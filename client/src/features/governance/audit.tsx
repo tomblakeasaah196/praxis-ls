@@ -109,6 +109,8 @@ type SecurityEvent = {
   priority?: string | null;
   payload?: unknown;
   created_at?: string | null;
+  /** Resolved by GET /audit/events, as the Log's are: the record by its name. */
+  entity_label?: string | null;
 };
 type ReviewEntry = {
   entry_id: string;
@@ -517,7 +519,10 @@ export function AuditPage() {
       label: "Event",
       render: (r) => (
         <span className="font-medium text-foreground">
-          {r.event_type_key ? enumLabel(r.event_type_key) : "—"}
+          {/* Words, as the Log says them: it read "role.changed" (16/12/2026). */}
+          {r.event_type_key
+            ? auditAction({ action: r.event_type_key, entity_ref: r.entity_ref }, lang)
+            : "—"}
         </span>
       ),
     },
@@ -531,7 +536,9 @@ export function AuditPage() {
       key: "entity_ref",
       label: "Record",
       render: (r) => (
-        <span className="text-muted-foreground">{auditRecordNoun(r.entity_ref, lang) || "-"}</span>
+        <span className="text-muted-foreground">
+          {r.entity_label || auditRecordNoun(r.entity_ref, lang) || "-"}
+        </span>
       ),
     },
     {
@@ -656,7 +663,10 @@ export function AuditPage() {
   ];
 
   const eventRows = (events.rows || []).filter((r) =>
-    hit(`${r.event_type_key} ${r.entity_ref || ""} ${r.module_key || ""}`),
+    hit(
+      `${r.event_type_key} ${auditAction({ action: r.event_type_key, entity_ref: r.entity_ref }, lang)} ` +
+        `${r.entity_label || ""} ${r.entity_ref || ""} ${r.module_key || ""} ${actor(r.actor_user_id)}`,
+    ),
   );
   const highEvents = (events.rows || []).filter(
     (r) => String(r.priority).toUpperCase() === "HIGH",

@@ -260,6 +260,12 @@ describe("ER-05: a rate set for later shows in its cell", () => {
     await heading(/quay fees/i);
     // dateFmt is the product's day-first display ("01 Jan 2027").
     expect(screen.getByText(/From 01 Jan 2027: 6\D?000/)).toBeInTheDocument();
+    // Found filming the services video: in a narrow 20' column the figure and the day broke over four lines
+    // ("1,720,000" / "XAF", "Jan" / "2027"). Their spaces do not break; the sentence still wraps between them.
+    const next = screen.getByText(/^From 01\sJan\s2027/, { normalizer: (t) => t });
+    expect(next.textContent).toMatch(/01\u00a0Jan\u00a02027/);
+    expect(next.textContent).toMatch(/000\u00a0XAF$/);
+    expect(next.textContent).toMatch(/^From 01/);
   });
 });
 

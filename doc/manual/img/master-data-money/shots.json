@@ -22,14 +22,14 @@
   },
   "mdm-currencies": {
     "spec": "1868b3cbac6c11d9",
-    "source": "2ed31abad6c01649",
+    "source": "f9bbff93c0bebaa4",
     "devices": [
       "desktop"
     ]
   },
   "mdm-currency-rates": {
     "spec": "2e0c5d0c905088af",
-    "source": "2ed31abad6c01649",
+    "source": "f9bbff93c0bebaa4",
     "devices": [
       "desktop"
     ]

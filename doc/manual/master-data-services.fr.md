@@ -72,6 +72,8 @@ Une recherche amène la page sur le premier service trouvé. Un lien vers un ser
 par exemple ⌘K, ouvre cet écran sur ce service. Sur un téléphone, la liste occupe tout l'écran : appuyez sur
 un service pour ouvrir sa page, puis sur retour pour revenir à la liste.
 
+[Vidéo : la liste Service Types et la page d'un service](video:mds1-services-costs-rates@00:31)
+
 ### Ajouter un type de service {#mds-st-new needs="MOD-79 create"}
 
 1. Appuyez sur **New Service Type** (« Nouveau type de service »).
@@ -171,6 +173,9 @@ dossier qui a déjà une chaîne n'est pas modifié.
 | Every stage needs a French name. | Une étape n'a pas de nom en français | Saisissez son nom en français |
 | This service type has no published milestone chain yet | Vous avez appuyé sur Apply avant qu'une chaîne soit publiée | Publiez d'abord une chaîne |
 
+[Vidéo : la chaîne de jalons d'un service](video:mds1-services-costs-rates@01:18)
+[Vidéo : l'éditeur de chaîne de jalons](video:mds1-services-costs-rates@01:31)
+
 ## L'onglet Details {#mds-st-details screen=/master/service-types?tab=Details}
 
 L'onglet Details définit ce qu'enregistre un dossier de ce service.
@@ -210,6 +215,8 @@ rangée et confirmez : la ligne reste dans le dictionnaire, seul ce service cess
 Les lignes qui s'appliquent à toute opération sont listées sous le tableau, derrière **Also Applicable to
 Any Service** (« Applicable aussi à tout service »), et ne peuvent pas être retirées ici.
 
+[Vidéo : les lignes avec lesquelles un service est vendu](video:mds1-services-costs-rates@01:59)
+
 ## Les onglets Files, Commercial et Automation {#mds-st-files screen=/master/service-types?tab=Files}
 
 **Files** (« Dossiers ») liste les 25 dossiers d'opérations les plus récents de ce service : référence,
@@ -231,6 +238,8 @@ un nouveau dossier, ce que Praxis AI peut faire avec les types de service, et qu
 **Assumptions** (« Hypothèses ») contient les hypothèses de planification montrées à un client à côté des
 dates prévisionnelles, en français et en anglais. **Website** (« Site web »), quand votre entreprise
 dispose du site web, contient la page publique du service.
+
+[Vidéo : les chiffres commerciaux d'un service](video:mds1-services-costs-rates@02:19)
 
 ## Dictionnaire financier {#mds-dictionary screen=/master/financial-dictionary}
 
@@ -270,6 +279,9 @@ d'eux pour les ouvrir, si votre rôle le permet), et ses onglets :
 Sur un téléphone, la liste occupe tout l'écran : appuyez sur une ligne pour ouvrir sa page, puis sur retour
 pour revenir à la liste.
 
+[Vidéo : le dictionnaire financier et la page d'une ligne](video:mds1-services-costs-rates@02:38)
+[Vidéo : la page d'une ligne sur un téléphone](video:mds1-services-costs-rates@05:15)
+
 ### Ajouter une ligne au dictionnaire {#mds-dict-new needs="MOD-05 create"}
 
 1. Appuyez sur **New Item** (« Nouvelle ligne »). Le formulaire a trois étapes : **Basics**, **Details**
@@ -299,6 +311,8 @@ pour revenir à la liste.
 Une ligne que vous ne refacturez pas à un client (frais bancaires, fournitures de bureau, transport de votre
 propre personnel) n'est pas **Billable**. Une ligne facturable a besoin d'une règle Sale, sinon aucune
 facture ne peut la porter.
+
+[Vidéo : le formulaire de nouvelle ligne](video:mds1-services-costs-rates@03:16)
 
 ### Modifier ou désactiver une ligne {#mds-dict-edit needs="MOD-05 edit"}
 
@@ -346,6 +360,8 @@ Account** n'est proposé qu'à la personne qui peut en ajouter un.
 
 > **Tip:** Une facture qui refuse une ligne la nomme : *Line #E002 Bank Charges has no Sale rule, so it
 > cannot be posted on this document.* Ouvrez cette ligne ici et ajoutez la règle.
+
+[Vidéo : les règles de comptabilisation d'une ligne](video:mds1-services-costs-rates@03:09)
 
 ### L'onglet Spend {#mds-dict-spend}
 
@@ -415,6 +431,8 @@ le tarif le plus récent en vigueur à la date de la fiche, et à défaut le tar
 Une ligne marquée **Varies by Container Type** (« Varie selon le type de conteneur ») a une colonne par type
 de conteneur, après **Any Type** (« Tout type »). Seuls les transporteurs actifs sont listés.
 
+[Vidéo : la grille de tarifs d'une ligne](video:mds1-services-costs-rates@03:38)
+
 ### Définir un tarif {#mds-rate-set needs="MOD-10 edit"}
 
 Un tarif n'est jamais modifié une fois entré en vigueur : un nouveau tarif le clôt la veille, si bien que
@@ -453,6 +471,9 @@ peut pas être retiré : définissez-en un nouveau.
 | Set the company's base currency first, or name a currency for this rate. | Votre entreprise n'a pas encore de devise de base | Choisissez une devise avec **Other Currency** |
 | The rate cannot be negative. | Le tarif est inférieur à zéro | Saisissez zéro ou plus |
 
+[Vidéo : définir un tarif pour plus tard](video:mds1-services-costs-rates@04:00)
+[Vidéo : retirer un tarif prévu pour plus tard](video:mds1-services-costs-rates@04:35)
+
 ### Appliquer un tarif à plusieurs transporteurs {#mds-rate-apply needs="MOD-10 edit"}
 
 1. Ouvrez l'onglet du type de transporteur et appuyez sur **Apply One Rate to All** (« Appliquer un tarif à
@@ -488,6 +509,8 @@ portuaires »), **Customs Authorities** (« Autorités douanières ») et **Othe
 |---|---|---|
 | The code <code> is already used by another carrier or authority of this kind. | Deux transporteurs d'un même type ne peuvent pas partager un code | Choisissez un autre code |
 | A seeded provider's code cannot be changed. Deactivate it and add a new one instead. | Le transporteur est livré avec le produit | Désactivez-le et ajoutez le vôtre |
+
+[Vidéo : les transporteurs et les autorités](video:mds1-services-costs-rates@05:04)
 
 ### Importer des taux de frais {#mds-rate-import needs="MOD-10 create"}
 

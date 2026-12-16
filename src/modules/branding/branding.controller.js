@@ -51,7 +51,9 @@ module.exports = {
   // Appearance form leaves the field empty instead of saving the slug back as
   // the Display Name (audit AP-11).
   get: asyncHandler(async (req, res) => {
-    const b = await liveDb(req)((c) => service.getBranding(c));
+    // Bounded: a slow database answers an error in seconds rather than holding
+    // a connection for minutes (fault c49b6351, see getBrandingWithin).
+    const b = await liveDb(req)((c) => service.getBrandingWithin(c));
     res.json({ data: { ...b, name: b.name || req.tenant.slug, nameIsSet: Boolean(b.name) } });
   }),
 

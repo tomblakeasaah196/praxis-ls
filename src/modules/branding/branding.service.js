@@ -13,6 +13,7 @@ const { AppError } = require("../../utils/errors");
 const storage = require("../../services/storage.service");
 const imagePipeline = require("../../services/image-pipeline.service");
 const repo = require("./branding.repo");
+const { atomically } = require("../../shared/db/tx");
 const { branding: brandingSchemas } = require("@praxis/shared");
 
 const LOGO_EXT = {
@@ -73,6 +74,43 @@ async function getBranding(client) {
     out[field] = map[key] ?? null;
   }
   return out;
+}
+
+/**
+ * How long the PUBLIC read may wait for the database. The sign-in page and
+ * every boot ask for the look, and the screen already paints from the copy it
+ * saved last time when this fails (client lib/appearance-cache.ts), so giving
+ * up costs the person nothing they can see.
+ *
+ * Fault c49b6351 (14/12/2026): this read held one of the company's ten
+ * connections for over two minutes. It is one small query, so that was the
+ * query waiting, behind a lock or on a stalled database, with no limit at all.
+ * Owner's decision 16/12/2026: give up after 5 seconds, and record it.
+ */
+const PUBLIC_READ_TIMEOUT_MS = 5_000;
+
+/**
+ * `getBranding` with the time limit above, for the public GET. Transaction-
+ * local (`set_config(..., true)`), so the limit ends with this read and never
+ * reaches whatever uses the connection next.
+ */
+async function getBrandingWithin(client, ms = PUBLIC_READ_TIMEOUT_MS) {
+  try {
+    return await atomically(client, async () => {
+      await client.query("SELECT set_config('statement_timeout', $1, true)", [String(ms)]);
+      return getBranding(client);
+    });
+  } catch (err) {
+    // 57014: Postgres cancelled the statement at the limit.
+    if (err && err.code === "57014") {
+      throw new AppError(
+        "BRANDING_READ_SLOW",
+        `The company's look could not be read within ${Math.round(ms / 1000)} seconds: the database was busy. Try again in a moment.`,
+        500,
+      );
+    }
+    throw err;
+  }
 }
 
 /**
@@ -447,6 +485,8 @@ async function uploadTitlebarImage({ dataUrl, slug }) {
 module.exports = {
   uploadTitlebarImage,
   getBranding,
+  getBrandingWithin,
+  PUBLIC_READ_TIMEOUT_MS,
   setBranding,
   uploadLogo,
   getLogin,

@@ -103,8 +103,16 @@ export function TrashPage() {
 
   async function deleteForGood(row: LibraryRow) {
     const agreed = await confirm({
-      title: tv("Delete {{name}} for good?", { name: row.name }),
-      body: tr("The file and its record in the Library are deleted now. It cannot be restored afterwards."),
+      // A short question, and the document named in the body as Remove names it: a long name in the title
+      // was cut to "Delete Business Licence / RCCM PA..." and lost both the document and "for good"
+      // (found filming the Library video, 15/12/2026).
+      title: tr("Delete this document for good?"),
+      body: (
+        <div className="space-y-2">
+          <p>{row.name}</p>
+          <p>{tr("The file and its record in the Library are deleted now. It cannot be restored afterwards.")}</p>
+        </div>
+      ),
       confirmLabel: tr("Delete for Good"),
       destructive: true,
     });

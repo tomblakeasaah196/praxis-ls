@@ -26,6 +26,23 @@ const EVENTS = [
     entity_ref: "app_user:0b6f1c1e-1111-4222-8333-944455556666",
     created_at: "2026-12-15T09:00:00Z",
   },
+  {
+    security_event_id: "e2",
+    event_type_key: "role.changed",
+    priority: "HIGH",
+    module_key: "MOD-67",
+    entity_ref: "iam_role:1b6f1c1e-1111-4222-8333-944455556666",
+    entity_label: "Customs Declarant",
+    created_at: "2026-12-16T09:00:00Z",
+  },
+  {
+    security_event_id: "e3",
+    event_type_key: "role.changed",
+    priority: "HIGH",
+    module_key: "MOD-67",
+    entity_ref: "user_capability:2b6f1c1e-1111-4222-8333-944455556666",
+    created_at: "2026-12-16T09:05:00Z",
+  },
 ];
 const ROUTES = { "/audit/events": EVENTS, "/audit/soft-deletes": [], "/audit/reviews": [], "/audit": [] };
 
@@ -39,6 +56,20 @@ describe("Audit Log", () => {
     expect((await screen.findAllByText("High")).length).toBeGreaterThan(0);
     expect(screen.queryByText("MOD-67")).not.toBeInTheDocument();
     expect(screen.queryByText(/app_user:0b6f1c1e/)).not.toBeInTheDocument();
+  });
+
+  // Found filming Control (16/12/2026): the Event column read "role.changed"
+  // and the Record column "Iam role" and "User capability".
+  it("says a security event in words, and names its record", async () => {
+    const user = userEvent.setup();
+    renderScreen(<AuditPage />, { path: "/control/audit", routes: ROUTES });
+    await user.click(await screen.findByRole("radio", { name: "Security Events" }));
+    expect((await screen.findAllByText("Changed a role")).length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Customs Declarant").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Person's access").length).toBeGreaterThan(0);
+    expect(screen.queryByText("role.changed")).not.toBeInTheDocument();
+    expect(screen.queryByText("Iam role")).not.toBeInTheDocument();
+    expect(screen.queryByText("User capability")).not.toBeInTheDocument();
   });
 
   it("keeps the Restore Queue's rule behind the ⓘ (L-02)", async () => {

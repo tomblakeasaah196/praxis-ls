@@ -49,11 +49,37 @@ let socketFailures = 0;
 let socketReported = false;
 /** When the current run of failures began; reset when the socket connects. */
 let failingSince: number | null = null;
+/** When the last failure of the current run happened. */
+let lastFailureAt: number | null = null;
+
+/**
+ * The longest a page that is RUNNING can go between two failed attempts:
+ * socket.io's connect timeout (20 s) plus its longest retry delay (5 s, up to
+ * half again with its jitter), with room to spare. A longer gap means the page
+ * was not running in between: a phone with its screen off, a frozen tab, a
+ * laptop asleep.
+ *
+ * Fault 40de9b7f came back twice with only 3 attempts in the report. Retries
+ * are 1 to 5 s apart, so 3 attempts span 30 s only when the device slept
+ * between them, and the outage clock (REAL_OUTAGE_MS) was counting the sleep.
+ * A gap like that starts a new run instead: time asleep is not an outage.
+ */
+const AWAKE_GAP_MS = 45_000;
+
+/** Forget the current run: the next failure starts a new one. */
+function restartRun(): void {
+  socketFailures = 0;
+  failingSince = null;
+  lastFailureAt = null;
+}
 
 function noteConnectError(err: Error & { description?: unknown; type?: string; data?: unknown }): void {
   if (typeof navigator !== "undefined" && navigator.onLine === false) return;
+  const now = Date.now();
+  if (lastFailureAt !== null && now - lastFailureAt > AWAKE_GAP_MS) restartRun();
+  lastFailureAt = now;
   socketFailures += 1;
-  if (failingSince === null) failingSince = Date.now();
+  if (failingSince === null) failingSince = now;
   if (socketReported || socketFailures < SOCKET_FAILURES_BEFORE_REPORT) return;
   // Three quick failures are what an update going live looks like: the server
   // restarts and socket.io's retries land on it while it is down (fault
@@ -82,6 +108,18 @@ function noteConnectError(err: Error & { description?: unknown; type?: string; d
     },
   });
 }
+/**
+ * Coming back into view starts a new run as well. A phone hides the page
+ * before it sleeps and shows it when it wakes, so this catches the sleep even
+ * when the gap rule above cannot tell (a sleep shorter than AWAKE_GAP_MS).
+ * What happened while nobody was looking is not what the person saw.
+ */
+if (typeof document !== "undefined") {
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") restartRun();
+  });
+}
+
 /** 2 s, 4 s, 8 s … capped at a minute: a server that keeps refusing is not
  *  hammered, and one that was only mid-deploy is back within seconds. */
 const retryDelay = (n: number) => Math.min(60_000, 2_000 * 2 ** Math.min(n, 5));
@@ -116,8 +154,7 @@ export function getCommsSocket(opts?: { url?: string; host?: string }): Socket {
     });
     s.on("connect", () => {
       authRetries = 0;
-      socketFailures = 0;
-      failingSince = null;
+      restartRun();
     });
     s.on("connect_error", (err: Error) => {
       if (!AUTH_ERRORS.has(err?.message)) noteConnectError(err);
@@ -139,8 +176,7 @@ export function getCommsSocket(opts?: { url?: string; host?: string }): Socket {
 export function disconnectCommsSocket() {
   clearTimeout(authRetryTimer);
   authRetries = 0;
-  socketFailures = 0;
-  failingSince = null;
+  restartRun();
   if (socket) {
     socket.disconnect();
     socket = null;

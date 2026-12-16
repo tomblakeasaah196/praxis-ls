@@ -358,6 +358,35 @@ describe("the Help Center pictures' ground", () => {
     expect(money).toMatch(/INSERT INTO fx_sync_run/);
     // The Verify waiting in LIVE is dated before the pictures' clock, not on the day of filming.
     expect(money).toMatch(/UPDATE party_change_request SET requested_at = '2026-11-30/);
+    // The video brings the feed up to its own day; the pictures' feed stops on their clock, the 1st.
+    expect(money).toMatch(/DELETE FROM fx_rate_daily WHERE base_code = 'XAF' AND source = 'exchangerate-api' AND as_of_date > '2026-12-01'/);
+    expect(money).toMatch(/DELETE FROM fx_rate_daily WHERE source = 'manual'/);
+    // A verified account names who verified it (chk_treasury_verified_stamped, migration 0520): without
+    // verified_by the ground stopped every picture of Master Data on a copy that has the constraint.
+    expect(money).toMatch(/is_verified = true[\s\S]*verified_by = \(SELECT user_id FROM app_user/);
+  });
+
+  // The money video verifies the wallet, sets and releases a dollar rate, and has the CEO approve the LIVE
+  // Verify, so every shot puts those back first (§6.32). It is filmed on its own day, not the pictures' 1st,
+  // so the feed must reach today or Currencies says the rates may be out of date (§6.25).
+  it("puts the Master Data money takes back before each shot", () => {
+    const scene = require("../../scripts/video/scenes/mdm1-treasury-currencies-tax");
+    const shots = scene.chapters.flatMap((c) => c.shots).filter((s) => s.kind !== "card");
+    expect(shots.length).toBeGreaterThan(0);
+    for (const shot of shots) expect(typeof shot.ground).toBe("function");
+    expect(scene.help).toMatchObject({ series: "Master Data", part: 3, parts: 4 });
+    const ground = fs.readFileSync(path.join(__dirname, "../../scripts/video/ground.js"), "utf8");
+    const body = ground.slice(ground.indexOf("async function resetMasterDataMoneyTakes("));
+    const reset = body.slice(0, body.indexOf("\n}\n"));
+    expect(reset).toMatch(/UPDATE treasury_account SET is_verified = false/);
+    expect(reset).toMatch(/DELETE FROM fx_rate_daily WHERE source = 'manual'/);
+    expect(reset).toMatch(/generate_series\('2026-12-02'::date, \$1::date/);
+    expect(reset).toMatch(/\.verify\(live, /);
+    // The rest of the series counts this part.
+    for (const id of ["mdp1-clients-and-suppliers", "mdp2-your-companies"]) {
+      expect(require(`../../scripts/video/scenes/${id}`).help.parts).toBe(4);
+      expect(JSON.parse(fs.readFileSync(path.join(__dirname, `../../doc/manual/videos/${id}.json`), "utf8")).parts).toBe(4);
+    }
   });
 
   // The services chapter's rate grid reads a superseded rate (Rate History), a scheduled one ("From …") and a
@@ -367,6 +396,25 @@ describe("the Help Center pictures' ground", () => {
     const prepare = src.slice(src.indexOf("if (opts.prepare) {"));
     expect(prepare.slice(0, prepare.indexOf("\n  }\n"))).toMatch(/ground\.ensureMasterDataServices\(/);
     expect(typeof require("../../scripts/video/ground").ensureMasterDataServices).toBe("function");
+  });
+
+  // The services video sets CMA CGM's 20' rate for later in one take and withdraws it in the next. Every take
+  // starts from the grid the chapter shows, so the reset withdraws what a take left, and the withdrawing take
+  // is given its rate to withdraw rather than relying on the take before it having run.
+  it("starts every take of the services video from the same rate grid", () => {
+    const scene = require("../../scripts/video/scenes/mds1-services-costs-rates");
+    const src = fs.readFileSync(path.join(__dirname, "../../scripts/video/scenes/mds1-services-costs-rates.js"), "utf8");
+    expect(src).toMatch(/ground\.ensureMasterDataServices\(/);
+    expect(src).toMatch(/ground\.resetMasterDataServicesTakes\(/);
+    const desktop = scene.chapters.flatMap((c) => c.shots).filter((s) => s.kind !== "card");
+    for (const shot of desktop) expect(typeof shot.ground).toBe("function");
+    const ground = fs.readFileSync(path.join(__dirname, "../../scripts/video/ground.js"), "utf8");
+    const body = ground.slice(ground.indexOf("async function resetMasterDataServicesTakes("));
+    const reset = body.slice(0, body.indexOf("\n}\n"));
+    expect(reset).toMatch(/effective_from > CURRENT_DATE/);
+    expect(reset).toMatch(/rates\.withdrawCore\(/);
+    expect(reset).toMatch(/if \(setLater\)/);
+    expect(typeof require("../../scripts/video/ground").resetMasterDataServicesTakes).toBe("function");
   });
 
   // The Library pictures read files filed on the Library itself, a second version, an expiring certificate, an
@@ -498,6 +546,91 @@ describe("the Control chapter's ground (Control audit G-01)", () => {
   });
 });
 
+describe("the Library video starts every take from the same Library (15/12/2026)", () => {
+  // Its takes upload a file, remove a supplier's paper, Restore one row of the Trash and Delete the other for good.
+  // A take that ran before the next must leave nothing behind, or the next shows an extra row, an empty Trash,
+  // or a Delete for Good that finds nothing.
+  it("deletes the uploads, puts back what was removed and makes the Trash again", () => {
+    const src = fs.readFileSync(path.join(__dirname, "../../scripts/video/ground.js"), "utf8");
+    const body = src.slice(src.indexOf("async function resetLibraryTakes("));
+    const end = body.indexOf("\n}\n");
+    const reset = body.slice(0, end);
+    expect(reset).toMatch(/DELETE FROM document_vault WHERE title = ANY\(\$1\)", \[LIBRARY_TAKE_TITLES\]/);
+    expect(reset).toMatch(/DELETE FROM entity_document WHERE document_number = 'PAT\/DLA\/2023\/0877'/);
+    expect(reset).toMatch(/trash\.restore\(c, \{ id, actor: \{\}, mayRemove: async \(\) => true \}\)/);
+    expect(reset).toMatch(/await ensureLibraryData\(log, \{ day \}\)/);
+    const g = require("../../scripts/video/ground");
+    expect(typeof g.resetLibraryTakes).toBe("function");
+    expect(g.LIBRARY_TAKE_TITLES).toContain("Customs Brokerage Agreement 2027");
+  });
+
+  it("is the ground of every filmed shot of the scene, and uploads a file the reset deletes", () => {
+    const scene = require("../../scripts/video/scenes/lib1-library");
+    const shots = scene.chapters.flatMap((c) => c.shots).filter((s) => s.kind !== "card");
+    expect(shots.length).toBeGreaterThan(0);
+    for (const shot of shots) {
+      expect(shot.env).toBe("sandbox");
+      expect(typeof shot.ground).toBe("function");
+    }
+    const src = fs.readFileSync(path.join(__dirname, "../../scripts/video/scenes/lib1-library.js"), "utf8");
+    for (const title of require("../../scripts/video/ground").LIBRARY_TAKE_TITLES) expect(src).toContain(title);
+  });
+});
+
+describe("a filming browser never reaches the deployed tenant (15/12/2026)", () => {
+  // The origin is treated as secure, so Chromium upgrades the app's live socket to wss://, port 443. Only port
+  // 80 was mapped to this machine, so the socket went to the DEPLOYED tenant (through the proxy, on a cloud
+  // session), was refused, and the app refreshed its session on every retry until a refresh cut short by a page
+  // load ended it: the Library video lost Josiane's session on its third and fourth shots.
+  const { localArgs } = require("../../scripts/video/browser");
+
+  it("sends every port of the tenant's host to this machine", () => {
+    const args = localArgs("http://smartls.praxisls.com", 8080, {});
+    expect(args).toContain("--host-resolver-rules=MAP smartls.praxisls.com 127.0.0.1:8080");
+    expect(args.join(" ")).not.toMatch(/MAP smartls\.praxisls\.com:\d/);
+    expect(args.some((a) => a.startsWith("--proxy"))).toBe(false);
+  });
+
+  it("keeps the tenant's host off a machine's outbound proxy", () => {
+    const args = localArgs("http://smartls.praxisls.com", 8080, { HTTPS_PROXY: "http://127.0.0.1:3128" });
+    expect(args).toContain("--proxy-server=http://127.0.0.1:3128");
+    expect(args).toContain("--proxy-bypass-list=smartls.praxisls.com");
+  });
+
+  it("is the one rule for the videos and the Help Center's pictures", () => {
+    for (const file of ["../../scripts/video/film.js", "../../scripts/guide/shoot.js"]) {
+      const src = fs.readFileSync(path.join(__dirname, file), "utf8");
+      expect(src).toMatch(/localArgs\(/);
+      expect(src).not.toMatch(/host-resolver-rules/);
+    }
+  });
+});
+
+describe("the Library's sample downloads are made once, on the newest version (15/12/2026)", () => {
+  // Checked before the version was chosen, a second run found Brice's download on version 2 and put it on
+  // version 1, so the Activity view filmed it twice.
+  it("chooses the newest version first, then checks it", () => {
+    const src = fs.readFileSync(path.join(__dirname, "../../scripts/video/ground.js"), "utf8");
+    const from = src.indexOf("async function ensureLibraryData(");
+    const body = src.slice(from, src.indexOf("\nasync function ", from + 1));
+    expect(body).toMatch(/WITH d AS \(SELECT dv\.doc_id FROM document_vault dv WHERE \$\{match\} AND dv\.trashed_at IS NULL ORDER BY dv\.version_no DESC LIMIT 1\)/);
+    expect(body).toMatch(/WHERE NOT EXISTS \(SELECT 1 FROM document_activity a WHERE a\.doc_id = d\.doc_id/);
+  });
+});
+
+describe("a shot opens its page only once the sign-in's calls are over (15/12/2026)", () => {
+  // The sign-in's first page refreshed the session a second later; the shot's own page load cut that call off,
+  // so the server had rotated the token and the browser had not, and the next refresh ended the session.
+  it("waits for the API to fall quiet at the end of the sign-in", () => {
+    const src = fs.readFileSync(path.join(__dirname, "../../scripts/video/film.js"), "utf8");
+    const signIn = src.slice(src.indexOf("async function signIn("), src.indexOf("async function quietApi("));
+    expect(signIn).toMatch(/await quietApi\(page\);\n\}/);
+    const quiet = src.slice(src.indexOf("async function quietApi("));
+    expect(quiet).toMatch(/page\.on\("request", on\)/);
+    expect(quiet).toMatch(/page\.on\("requestfailed", off\)/);
+  });
+});
+
 describe("the Settings & Admin video's ground", () => {
   const ground = fs.readFileSync(path.join(__dirname, "../../scripts/video/ground.js"), "utf8");
   const scene = fs.readFileSync(path.join(__dirname, "../../scripts/video/scenes/set1-settings-admin.js"), "utf8");
@@ -513,13 +646,5 @@ describe("the Settings & Admin video's ground", () => {
     expect(fn).toMatch(/d\.seq = d\.start_seq - 1/);
     expect(fn).toMatch(/module_key = 'MOD-51'/);
     expect(scene).toMatch(/ground\.resetSettingsTakes\(/);
-  });
-
-  // chk_treasury_verified_stamped (migration 0520): a verified account names who verified it.
-  // The money ground set is_verified with no verified_by, and every later prepare stopped there.
-  it("names who verified the sample bank account", () => {
-    const at = ground.indexOf("is_verified = true, verified_at = now()");
-    expect(at).toBeGreaterThan(-1);
-    expect(ground.slice(at, at + 400)).toMatch(/verified_by = \(SELECT user_id FROM app_user/);
   });
 });

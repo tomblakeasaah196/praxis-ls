@@ -58,6 +58,7 @@
  *  that needs attention has to look like one. */
 import * as React from "react";
 import { cn } from "@/lib/cn";
+import { phoneValueSize } from "./kpi-value-size";
 import { useIsCompact } from "@/lib/use-media-query";
 import { ChevronIcon } from "@/components/ui/icons";
 
@@ -173,7 +174,7 @@ export function KpiTile({
         <span
           className={cn(
             "num min-w-0 truncate font-semibold leading-none",
-            compact ? "text-[17px]" : "text-[18px]",
+            compact ? phoneValueSize(valueTitle) : "text-[18px]",
           )}
           title={valueTitle}
         >

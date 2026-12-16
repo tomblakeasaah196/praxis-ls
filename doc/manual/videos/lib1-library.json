@@ -1,0 +1,514 @@
+{
+  "schema": 1,
+  "slug": "lib1-library",
+  "title": {
+    "fr": "La bibliothèque",
+    "en": "The Library"
+  },
+  "series": "Library",
+  "voice": "fr",
+  "duration": 310.6,
+  "file": "Praxis-LS-11-Bibliotheque-FR-EN.mp4",
+  "captions": {
+    "en": "Praxis-LS-11-Bibliotheque-FR-EN.en.vtt",
+    "fr": "Praxis-LS-11-Bibliotheque-FR-EN.fr.vtt"
+  },
+  "poster": "Praxis-LS-11-Bibliotheque-FR-EN.jpg",
+  "routes": [
+    "/library/documents",
+    "/library/trash"
+  ],
+  "chapters": [
+    {
+      "n": 1,
+      "title": {
+        "fr": "Bienvenue",
+        "en": "Welcome"
+      },
+      "start": 0,
+      "end": 27.47
+    },
+    {
+      "n": 2,
+      "title": {
+        "fr": "La liste des documents",
+        "en": "The Documents list"
+      },
+      "start": 27.47,
+      "end": 71.26
+    },
+    {
+      "n": 3,
+      "title": {
+        "fr": "Trouver et ouvrir un document",
+        "en": "Finding and opening a document"
+      },
+      "start": 71.26,
+      "end": 123.68
+    },
+    {
+      "n": 4,
+      "title": {
+        "fr": "Déposer des documents",
+        "en": "Uploading documents"
+      },
+      "start": 123.68,
+      "end": 166.37
+    },
+    {
+      "n": 5,
+      "title": {
+        "fr": "Retirer un document",
+        "en": "Removing a document"
+      },
+      "start": 166.37,
+      "end": 200.38
+    },
+    {
+      "n": 6,
+      "title": {
+        "fr": "L'activité",
+        "en": "The Activity view"
+      },
+      "start": 200.38,
+      "end": 223.21
+    },
+    {
+      "n": 7,
+      "title": {
+        "fr": "La corbeille",
+        "en": "The Trash"
+      },
+      "start": 223.21,
+      "end": 271.55
+    },
+    {
+      "n": 8,
+      "title": {
+        "fr": "Sur téléphone",
+        "en": "On the phone"
+      },
+      "start": 271.55,
+      "end": 291.1
+    },
+    {
+      "n": 9,
+      "title": {
+        "fr": "Pour conclure",
+        "en": "Wrapping up"
+      },
+      "start": 291.1,
+      "end": 310.6
+    }
+  ],
+  "cues": [
+    {
+      "start": 0.35,
+      "end": 6.49,
+      "chapter": 1,
+      "route": null,
+      "fr": "Bienvenue dans la vidéo sur la bibliothèque, «Library» : tous les documents classés dans Praxis, au même endroit.",
+      "en": "Welcome to the video about the Library: every document filed in Praxis, in one place."
+    },
+    {
+      "start": 7.19,
+      "end": 13.46,
+      "chapter": 1,
+      "route": null,
+      "fr": "Nous verrons comment trouver un document, l'ouvrir, en déposer un, le retirer, et le récupérer dans la corbeille.",
+      "en": "We will see how to find a document, open it, upload one, remove it, and get it back from the Trash."
+    },
+    {
+      "start": 14.16,
+      "end": 18.23,
+      "chapter": 1,
+      "route": null,
+      "fr": "L'application reste en anglais, et les noms de boutons sont dits en anglais.",
+      "en": "The application stays in English, and button names are spoken in English."
+    },
+    {
+      "start": 18.93,
+      "end": 27.02,
+      "chapter": 1,
+      "route": null,
+      "fr": "Nous suivons Josiane Ekambi, l'administratrice, puis un instant Lydie Abena, la comptable. Les personnes et les données sont fictives.",
+      "en": "We follow Josiane Ekambi, the administrator, then briefly Lydie Abena, the accountant. The people and data are fictional."
+    },
+    {
+      "start": 27.82,
+      "end": 35.24,
+      "chapter": 2,
+      "route": "/library/documents",
+      "fr": "«Documents» liste les documents que vous pouvez ouvrir, du plus récent au plus ancien. Celui que vous choisissez s'ouvre à côté.",
+      "en": "Documents lists the documents you may open, newest first. The one you pick opens beside the list."
+    },
+    {
+      "start": 35.94,
+      "end": 41.61,
+      "chapter": 2,
+      "route": "/library/documents",
+      "fr": "Chacun y figure une seule fois, sous le nom de sa fiche : son type, son numéro, et à qui il appartient.",
+      "en": "Each one is listed once, under the name of its record: its type, its number, and who it belongs to."
+    },
+    {
+      "start": 42.31,
+      "end": 47.98,
+      "chapter": 2,
+      "route": "/library/documents",
+      "fr": "Ce que vous voyez suit vos autres accès : une fiche de paie suit la paie, le papier d'un client suit les clients.",
+      "en": "What you see follows your other access: a payslip follows Payroll, a client's paper follows Clients."
+    },
+    {
+      "start": 48.68,
+      "end": 53.32,
+      "chapter": 2,
+      "route": "/library/documents",
+      "fr": "Les tuiles comptent les documents. «Expiring Soon» ne garde que ceux qui expirent bientôt.",
+      "en": "The tiles count the documents. Expiring Soon keeps only the ones expiring soon."
+    },
+    {
+      "start": 54.02,
+      "end": 55.89,
+      "chapter": 2,
+      "route": "/library/documents",
+      "fr": "«All» enlève tous les filtres.",
+      "en": "All clears every filter."
+    },
+    {
+      "start": 56.59,
+      "end": 62.4,
+      "chapter": 2,
+      "route": "/library/documents",
+      "fr": "Les zones rangent chaque document dans une partie de l'activité. «HR» garde les papiers du personnel.",
+      "en": "The areas place each document in a part of the business. HR keeps the staff papers."
+    },
+    {
+      "start": 63.1,
+      "end": 70.81,
+      "chapter": 2,
+      "route": "/library/documents",
+      "fr": "Rien n'est classé deux fois : ce qui est déposé sur une fiche, un client, une société, un dossier d'opérations, apparaît ici tout seul.",
+      "en": "Nothing is filed twice: what is filed on a record, a client, a company, an operations file, appears here by itself."
+    },
+    {
+      "start": 71.61,
+      "end": 78.36,
+      "chapter": 3,
+      "route": "/library/documents",
+      "fr": "Josiane cherche une licence par son numéro. La recherche lit aussi le nom du document et le client ou le fournisseur.",
+      "en": "Josiane looks for a licence by its number. Search also reads the document's name and the client or supplier."
+    },
+    {
+      "start": 79.06,
+      "end": 83.13,
+      "chapter": 3,
+      "route": "/library/documents",
+      "fr": "Un numéro exact ouvre le document tout de suite, avec son aperçu.",
+      "en": "An exact number opens the document at once, with its preview."
+    },
+    {
+      "start": 83.83,
+      "end": 89.65,
+      "chapter": 3,
+      "route": "/library/documents",
+      "fr": "«Download» l'enregistre sous le nom que montre la liste. «Open Record» ouvre la fiche du client.",
+      "en": "Download saves it under the name the list shows. Open Record opens the client's record."
+    },
+    {
+      "start": 90.35,
+      "end": 95.17,
+      "chapter": 3,
+      "route": "/library/documents",
+      "fr": "Sous l'aperçu : à quoi il appartient, son numéro, son fichier, et sa date d'expiration.",
+      "en": "Under the preview: what it belongs to, its number, its file, and its expiry date."
+    },
+    {
+      "start": 95.87,
+      "end": 103.59,
+      "chapter": 3,
+      "route": "/library/documents",
+      "fr": "Pour l'administratrice, «Activity» dit qui l'a ouvert ou téléchargé. Lydie, la comptable, l'a téléchargé il y a quelques jours.",
+      "en": "For the administrator, Activity says who opened or downloaded it. Lydie, the accountant, downloaded it a few days ago."
+    },
+    {
+      "start": 104.29,
+      "end": 109.94,
+      "chapter": 3,
+      "route": "/library/documents",
+      "fr": "Un document peut avoir plusieurs versions. Josiane ouvre le tarif du port pour 2027.",
+      "en": "A document can have several versions. Josiane opens the port tariff for 2027."
+    },
+    {
+      "start": 110.64,
+      "end": 115.47,
+      "chapter": 3,
+      "route": "/library/documents",
+      "fr": "«Versions» les liste, la plus récente d'abord. Un clic sur une ancienne la montre.",
+      "en": "Versions lists them, newest first. A click on an older one shows it."
+    },
+    {
+      "start": 116.17,
+      "end": 123.23,
+      "chapter": 3,
+      "route": "/library/documents",
+      "fr": "«Upload New Version» en dépose une nouvelle. Elle prend la place de l'ancienne dans la liste, et l'ancienne reste dans les versions.",
+      "en": "Upload New Version adds a new one. It takes the old one's place in the list, and the old one stays under Versions."
+    },
+    {
+      "start": 124.03,
+      "end": 126.61,
+      "chapter": 4,
+      "route": "/library/documents",
+      "fr": "«Upload Documents» classe de nouveaux fichiers.",
+      "en": "Upload Documents files new documents."
+    },
+    {
+      "start": 127.31,
+      "end": 135.7,
+      "chapter": 4,
+      "route": "/library/documents",
+      "fr": "Sous «Files», Josiane choisit un fichier : un contrat avec un commissionnaire en douane. Chaque fichier montre un aperçu et sa progression.",
+      "en": "Under Files, Josiane chooses a file: a contract with a customs broker. Each file shows a preview and its progress."
+    },
+    {
+      "start": 136.4,
+      "end": 144.08,
+      "chapter": 4,
+      "route": "/library/documents",
+      "fr": "«Belongs To» dit à quoi il appartient. «No Record» le classe dans la bibliothèque seule. Une fiche le classe aussi dans ses papiers.",
+      "en": "Belongs To says what it belongs to. No Record files it on the Library alone. A record files it among its papers too."
+    },
+    {
+      "start": 144.78,
+      "end": 149.88,
+      "chapter": 4,
+      "route": "/library/documents",
+      "fr": "Pour un fichier de la bibliothèque seule, il faut une zone. Josiane choisit «Operations».",
+      "en": "A file of the Library alone needs an area. Josiane chooses Operations."
+    },
+    {
+      "start": 150.58,
+      "end": 153.19,
+      "chapter": 4,
+      "route": "/library/documents",
+      "fr": "Puis un titre, et des mots-clés pour le retrouver.",
+      "en": "Then a title, and tags to find it by."
+    },
+    {
+      "start": 155.85,
+      "end": 162.29,
+      "chapter": 4,
+      "route": "/library/documents",
+      "fr": "«Upload». Chaque fichier montre sa progression. Quand tout est arrivé, la fenêtre se ferme et un message le dit.",
+      "en": "Upload. Each file shows its progress. When everything is in, the window closes and a message says so."
+    },
+    {
+      "start": 162.99,
+      "end": 165.92,
+      "chapter": 4,
+      "route": "/library/documents",
+      "fr": "Le voici en tête de la liste, dans «Operations».",
+      "en": "Here it is at the top of the list, under Operations."
+    },
+    {
+      "start": 166.72,
+      "end": 171.89,
+      "chapter": 5,
+      "route": "/library/documents",
+      "fr": "Le fournisseur Maersk a une nouvelle carte de contribuable. Josiane coche l'ancienne.",
+      "en": "The supplier Maersk has a new taxpayer card. Josiane ticks the old one."
+    },
+    {
+      "start": 172.59,
+      "end": 177.69,
+      "chapter": 5,
+      "route": "/library/documents",
+      "fr": "Seuls les documents que vous pouvez retirer ont une case. «Remove» dit combien sont cochés.",
+      "en": "Only the documents you may remove have a tick box. Remove says how many are ticked."
+    },
+    {
+      "start": 178.39,
+      "end": 185.84,
+      "chapter": 5,
+      "route": "/library/documents",
+      "fr": "La confirmation dit ce qui suit : le papier quitte aussi l'onglet «Documents» du fournisseur, et sa conformité est vérifiée à nouveau.",
+      "en": "The confirmation says what follows: the paper leaves the supplier's Documents tab too, and its compliance is checked again."
+    },
+    {
+      "start": 186.54,
+      "end": 191.26,
+      "chapter": 5,
+      "route": "/library/documents",
+      "fr": "Il attend trente jours dans la corbeille, où il peut être restauré. Josiane confirme.",
+      "en": "It waits thirty days in the Trash, where it can be restored. Josiane confirms."
+    },
+    {
+      "start": 191.96,
+      "end": 199.93,
+      "chapter": 5,
+      "route": "/library/documents",
+      "fr": "Un document de comptabilité, de paie ou signé est signalé comme pièce légale, que la loi demande de garder. Vous pouvez quand même le retirer.",
+      "en": "An accounting, payroll or signed document is flagged as a legal record, which the law asks you to keep. You may still remove it."
+    },
+    {
+      "start": 200.73,
+      "end": 209.61,
+      "chapter": 6,
+      "route": "/library/documents",
+      "fr": "«Activity» montre qui a ouvert, téléchargé ou déposé quoi. Elle est réservée aux administrateurs du coffre : le «Super Admin» et le «CEO».",
+      "en": "Activity shows who opened, downloaded or uploaded what. It is for the vault administrators: the Super Admin and the CEO."
+    },
+    {
+      "start": 210.31,
+      "end": 215.45,
+      "chapter": 6,
+      "route": "/library/documents",
+      "fr": "«Downloaded» ne garde que les téléchargements : Brice, Lydie et Arlette ces derniers jours.",
+      "en": "Downloaded keeps only the downloads: Brice, Lydie and Arlette in the last few days."
+    },
+    {
+      "start": 216.15,
+      "end": 217.61,
+      "chapter": 6,
+      "route": "/library/documents",
+      "fr": "Une ligne ouvre son document.",
+      "en": "A line opens its document."
+    },
+    {
+      "start": 219.12,
+      "end": 222.76,
+      "chapter": 6,
+      "route": "/library/documents",
+      "fr": "Celui qui a déposé un fichier voit aussi sa propre activité.",
+      "en": "Whoever uploaded a file also sees its own activity."
+    },
+    {
+      "start": 223.56,
+      "end": 226.83,
+      "chapter": 7,
+      "route": "/library/trash",
+      "fr": "«Trash» garde ce qui a été retiré, pendant trente jours.",
+      "en": "Trash keeps what was removed, for thirty days."
+    },
+    {
+      "start": 227.53,
+      "end": 232.58,
+      "chapter": 7,
+      "route": "/library/trash",
+      "fr": "Chaque ligne dit d'où le document a été retiré, par qui, quand, et combien de jours il lui reste.",
+      "en": "Each row says where the document was removed from, by whom, when, and how many days it has left."
+    },
+    {
+      "start": 233.28,
+      "end": 239.81,
+      "chapter": 7,
+      "route": "/library/trash",
+      "fr": "«Restore» le remet exactement où il était. Josiane remet le tarif 2025 dans la bibliothèque.",
+      "en": "Restore puts it back exactly where it was. Josiane puts the 2025 tariff back in the Library."
+    },
+    {
+      "start": 240.51,
+      "end": 246.6,
+      "chapter": 7,
+      "route": "/library/trash",
+      "fr": "«Delete for Good» le supprime tout de suite. La confirmation le dit : il ne pourra plus être restauré.",
+      "en": "Delete for Good deletes it at once. The confirmation says so: it can no longer be restored."
+    },
+    {
+      "start": 247.3,
+      "end": 250.96,
+      "chapter": 7,
+      "route": "/library/trash",
+      "fr": "La licence de 2023 ne sert plus. Josiane confirme.",
+      "en": "The 2023 licence is no longer needed. Josiane confirms."
+    },
+    {
+      "start": 251.66,
+      "end": 257.04,
+      "chapter": 7,
+      "route": "/library/trash",
+      "fr": "Chaque nuit, Praxis supprime pour de bon ce qui est dans la corbeille depuis trente jours, sans rien demander.",
+      "en": "Every night, Praxis deletes for good what has been in the Trash for thirty days, without asking."
+    },
+    {
+      "start": 257.84,
+      "end": 264.74,
+      "chapter": 7,
+      "route": "/library/trash",
+      "fr": "Lydie Abena, la comptable, ne voit dans la corbeille que ce qu'elle peut retirer : les papiers des fournisseurs et de vos sociétés.",
+      "en": "Lydie Abena, the accountant, sees in the Trash only what she may remove: the papers of suppliers and of your companies."
+    },
+    {
+      "start": 265.44,
+      "end": 271.1,
+      "chapter": 7,
+      "route": "/library/trash",
+      "fr": "Le tarif retiré de la bibliothèque n'y est pas, et «Delete for Good» reste à l'administratrice.",
+      "en": "The tariff removed from the Library is not there, and Delete for Good stays with the administrator."
+    },
+    {
+      "start": 271.91,
+      "end": 277.09,
+      "chapter": 8,
+      "route": "/library/documents",
+      "fr": "Sur un téléphone, la liste remplit l'écran. Les tuiles forment une rangée que l'on fait glisser.",
+      "en": "On a phone, the list fills the screen. The tiles are one row you swipe sideways."
+    },
+    {
+      "start": 277.79,
+      "end": 282.26,
+      "chapter": 8,
+      "route": "/library/documents",
+      "fr": "Josiane touche le certificat d'assurance de l'entrepôt, qui expire bientôt.",
+      "en": "Josiane taps the warehouse insurance certificate, which expires soon."
+    },
+    {
+      "start": 282.96,
+      "end": 288.06,
+      "chapter": 8,
+      "route": "/library/documents",
+      "fr": "Il s'ouvre en plein écran, avec son aperçu, «Download» et «Upload New Version».",
+      "en": "It opens full screen, with its preview, Download and Upload New Version."
+    },
+    {
+      "start": 288.76,
+      "end": 290.65,
+      "chapter": 8,
+      "route": "/library/documents",
+      "fr": "«Close» la ramène à la liste.",
+      "en": "Close takes her back to the list."
+    },
+    {
+      "start": 291.45,
+      "end": 293.04,
+      "chapter": 9,
+      "route": null,
+      "fr": "Voilà pour la bibliothèque.",
+      "en": "That wraps up the Library."
+    },
+    {
+      "start": 293.74,
+      "end": 300.46,
+      "chapter": 9,
+      "route": null,
+      "fr": "Vous savez trouver un document, l'ouvrir, en déposer un, le retirer, et le récupérer dans la corbeille dans les trente jours.",
+      "en": "You know how to find a document, open it, upload one, remove it, and get it back from the Trash within thirty days."
+    },
+    {
+      "start": 301.16,
+      "end": 305.68,
+      "chapter": 9,
+      "route": null,
+      "fr": "Ce qui est déposé sur une fiche y apparaît tout seul : inutile de le classer deux fois.",
+      "en": "What is filed on a record appears there by itself: no need to file it twice."
+    },
+    {
+      "start": 306.38,
+      "end": 310.15,
+      "chapter": 9,
+      "route": null,
+      "fr": "La suite, c'est le travail de tous les jours. Merci d'avoir regardé.",
+      "en": "Next comes the everyday work. Thank you for watching."
+    }
+  ]
+}

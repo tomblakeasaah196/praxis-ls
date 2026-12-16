@@ -455,6 +455,17 @@ const SUMMARY_SQL = `
     SELECT COALESCE(${netAmountSql("ce")}, 0) AS actual_xaf
       FROM cost_entry ce JOIN dossier_visible d ON d.dossier_id = ce.dossier_id
      WHERE d.service_type_id = $1
+  ),
+  -- The same ledger, on the files that have been billed (a final invoice that
+  -- counts). The realised margin sets what was billed against what THOSE files
+  -- cost: against every file's cost, one file still at sea with its freight
+  -- paid and nothing billed turned a service's margin to -305%.
+  actual_billed AS (
+    SELECT COALESCE(${netAmountSql("ce")}, 0) AS actual_billed_xaf
+      FROM cost_entry ce JOIN dossier_visible d ON d.dossier_id = ce.dossier_id
+     WHERE d.service_type_id = $1
+       AND EXISTS (SELECT 1 FROM invoice i WHERE i.dossier_id = d.dossier_id
+                      AND i.type = 'FINAL' AND i.status IN ${LOCKED})
   )
   SELECT json_build_object(
     'quotations',        COALESCE((SELECT json_agg(t ORDER BY t.currency) FROM quotations t), '[]'::json),
@@ -468,21 +479,23 @@ const SUMMARY_SQL = `
     'costings',          COALESCE((SELECT json_agg(t ORDER BY t.currency) FROM planned t), '[]'::json),
     'cash_requests',     COALESCE((SELECT json_agg(t ORDER BY t.currency) FROM cash_requests t), '[]'::json),
     'supplier_invoices', COALESCE((SELECT json_agg(t ORDER BY t.currency) FROM supplier_invoices t), '[]'::json),
-    'actual_xaf',        (SELECT actual_xaf FROM actual)
+    'actual_xaf',        (SELECT actual_xaf FROM actual),
+    'actual_billed_xaf', (SELECT actual_billed_xaf FROM actual_billed)
   ) AS summary`;
 
 /**
  * Per-currency totals for all eleven blocks plus the ledger actual.
  *
  * @returns {Promise<object>} keyed by block name; every value is an array
- *                            except `actual_xaf`, which is a number.
+ *                            except `actual_xaf` and `actual_billed_xaf`,
+ *                            which are numbers.
  */
 async function summary(client, serviceTypeId) {
   const { rows } = await client.query(SUMMARY_SQL, [serviceTypeId]);
   const s = (rows[0] && rows[0].summary) || {};
   // Belt and braces for a tenant whose tables are empty enough that a CTE
   // returns no row at all: the UI contract is "every key present".
-  const out = { actual_xaf: Number(s.actual_xaf || 0) };
+  const out = { actual_xaf: Number(s.actual_xaf || 0), actual_billed_xaf: Number(s.actual_billed_xaf || 0) };
   for (const b of BLOCKS) out[b] = Array.isArray(s[b]) ? s[b] : [];
   return out;
 }

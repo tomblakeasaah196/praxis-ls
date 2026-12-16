@@ -136,12 +136,18 @@ function UserForm({
   const inSandbox = tokenStore.getEnv() !== "live";
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
+  // The account exists but its invitation did not go (filmed 16/12/2026): the
+  // window stays open so the notice is read, and Create User is gone, because a
+  // second press would try to create the same person again.
+  const [createdUnsent, setCreatedUnsent] = React.useState(false);
 
   // The list endpoint omits role_ids; the detail endpoint carries them. Current
   // capabilities come from a separate endpoint (identity data, own writer).
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
+    // Enter in a field must not create the same person a second time.
+    if (createdUnsent) return;
     setBusy(true);
     setError(null);
     try {
@@ -192,11 +198,12 @@ function UserForm({
         if (invite && created?.invitation && created.invitation.sent === false) {
           setError(
             created.invitation.error ||
-              "The account was created, but the invitation email could not be sent. Use Resend invitation.",
+              "The account was created, but the invitation email could not be sent. Send it again with Send Invitation, in the menu on their row.",
           );
           // The account EXISTS, so the list has to refresh — but the dialog
           // stays open, because closing it would take the only notice that the
           // invitation never went out off the screen with it.
+          setCreatedUnsent(true);
           onSaved();
           return;
         }
@@ -256,7 +263,9 @@ function UserForm({
               value={username}
               disabled={ceoLocked}
               onChange={(e) => setUsername(e.target.value)}
-              placeholder="andoumbe"
+              // An example only for a new account: on Edit, an empty username
+              // showed "andoumbe" under Serge Ndzana's name, read as his.
+              placeholder={editing ? undefined : "andoumbe"}
             />
           </Field>
           <Field label={tr("Status")}>
@@ -381,6 +390,12 @@ function UserForm({
         )}
         {error && <ErrorState message={error} />}
         <div className="flex justify-end gap-2 pt-2">
+          {createdUnsent ? (
+            <Button type="button" onClick={onClose}>
+              {tr("Close")}
+            </Button>
+          ) : (
+          <>
           <Button
             type="button"
             variant="outline"
@@ -407,6 +422,8 @@ function UserForm({
           >
             {editing ? tr("Save Changes") : tr("Create User")}
           </Button>
+          </>
+          )}
         </div>
       </form>
     </Modal>
@@ -688,7 +705,15 @@ export function UsersPage() {
     {
       key: "status",
       label: "Status",
-      render: (r) => <Pill tone={statusTone(r.status)}>{r.status || "—"}</Pill>,
+      // Removing someone who had signed in suspends and archives them; on
+      // Archived their status read "Suspended", which is how it is stored,
+      // not what happened to them (filmed 16/12/2026).
+      render: (r) =>
+        r.archived_at ? (
+          <Pill tone="mute">{tr("Archived")}</Pill>
+        ) : (
+          <Pill tone={statusTone(r.status)}>{r.status || "—"}</Pill>
+        ),
     },
     {
       key: "is_2fa_enabled",
