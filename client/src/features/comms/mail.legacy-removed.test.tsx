@@ -25,7 +25,10 @@ const SRC_ROOT = path.resolve(here, "..", "..");
 
 /** The replacement composer files — the ONLY place the names may survive. */
 const COMPOSER_DIR = path.join("features", "comms", "inbox", "composer");
-const SHIM_PATH = path.join("inbox/composer/compose-icon-button");
+// A plain string, not path.join: it is matched against an IMPORT line, which
+// always uses "/". path.join made it "inbox\\composer\\..." on Windows, so the
+// shim's own import read as a legacy use there.
+const SHIM_PATH = "inbox/composer/compose-icon-button";
 
 const LEGACY_TOKENS = [
   "ComposeModal",

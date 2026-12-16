@@ -1,7 +1,7 @@
 import { describe, expect, it, vi, beforeEach, afterEach } from "vitest";
 import { act, renderHook } from "@testing-library/react";
 import { readdirSync, readFileSync } from "node:fs";
-import { join, relative } from "node:path";
+import { join, relative, sep } from "node:path";
 import {
   useScrollScrub,
   usePointerLight,
@@ -254,7 +254,9 @@ describe("every scroll-scrub finishes while its content is on screen", () => {
         const re = /useScrollScrub<[^>]*>\(([^)]*)\)/g;
         let m: RegExpExecArray | null;
         while ((m = re.exec(text))) {
-          out.push({ file: relative(SRC, full), options: m[1].trim() });
+          // Forward slashes on every platform, as ALLOW_EDGE spells its keys:
+          // on Windows `relative` gives backslashes and no key ever matched.
+          out.push({ file: relative(SRC, full).split(sep).join("/"), options: m[1].trim() });
         }
       }
     };

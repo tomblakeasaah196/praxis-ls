@@ -46,7 +46,7 @@
 
 const { spawnSync } = require("child_process");
 const env = require("./ci/local-env");
-const { testsReading } = require("./ci/areas");
+const { testsReading, docsTests } = require("./ci/areas");
 
 const ROOT = env.ROOT;
 const argv = process.argv.slice(2);
@@ -91,8 +91,11 @@ function hookJest({ files, areas }) {
   if (areas.has("client")) read.push("client");
   if (areas.has("console")) read.push("platform-console");
   if (areas.has("public-web")) read.push("public-web");
-  if (areas.has("help") || areas.has("prose")) read.push("doc");
-  const readers = testsReading(ROOT, read);
+  if (areas.has("help")) read.push("doc");
+  // A prose change runs what CI's build-test runs for one: the tests that
+  // read doc/ or a root .md (scripts/ci/areas.js docsTests).
+  const prose = areas.has("prose") || areas.has("client-guide");
+  const readers = [...new Set([...testsReading(ROOT, read), ...(prose ? docsTests(ROOT) : [])])];
   if (!js.length && !readers.length) return null;
   const args = ["--passWithNoTests"];
   if (js.length) args.push("--findRelatedTests", ...js);
@@ -117,7 +120,7 @@ const GATES = [
   { group: "backend", name: "Env template matches the schema", cmd: node("scripts/check-env-template.js"), areas: "any" },
   { group: "backend", name: "Workbook is not stale", cmd: npm("run", "check:workbook"), areas: "any" },
   { group: "backend", name: "Font gate", cmd: npm("run", "check:fonts"), areas: "any" },
-  { group: "backend", name: "Test (jest)", cmd: env.jest(), areas: [...BACKEND, "client", "console", "public-web", "help"], hook: hookJest },
+  { group: "backend", name: "Test (jest)", cmd: env.jest(), areas: [...BACKEND, "client", "console", "public-web", "help", "prose", "client-guide"], hook: hookJest },
   { group: "backend", name: "Migration numbering", cmd: node("scripts/db/check-migration-numbers.js"), areas: "any" },
   { group: "backend", name: "Actor FK guard", cmd: node("scripts/check-actor-fk-guard.js"), areas: "any" },
   { group: "backend", name: "No hardcoded FX literals", cmd: node("scripts/check-currency-literals.js"), areas: "any" },
