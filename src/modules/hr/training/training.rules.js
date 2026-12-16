@@ -77,7 +77,7 @@ const toDate = (v) => (nil(v) ? null : isDate(v) ? v : isDate(new Date(v)) ? new
 
 function assertMode(mode) {
   if (!MODES.includes(mode)) {
-    throw new AppError("BAD_TRAINING_MODE", `Unknown mode "${String(mode).slice(0, 40)}" — expected one of ${MODES.join(", ")}`, 422);
+    throw new AppError("BAD_TRAINING_MODE", `Unknown mode "${String(mode).slice(0, 40)}": expected one of ${MODES.join(", ")}`, 422);
   }
   return mode;
 }

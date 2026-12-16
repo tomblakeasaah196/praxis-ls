@@ -131,7 +131,7 @@ async function killAllMine(client, actor) {
 async function archive() {
   throw new AppError(
     "METHOD_NOT_ALLOWED",
-    "Sessions aren't deleted — revoke it with POST /sessions/:id/kill, which ends the session everywhere.",
+    "Sessions aren't deleted. Revoke it with POST /sessions/:id/kill, which ends the session everywhere.",
     405,
   );
 }

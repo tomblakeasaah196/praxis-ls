@@ -50,7 +50,7 @@ async function assertNoReportingCycle(client, employeeId, managerId) {
     const mgr = await repo.getBare(client, managerId);
     throw new AppError(
       "REPORTING_CYCLE",
-      `${mgr && mgr.full_name ? mgr.full_name : "That person"} already reports to this employee, directly or through someone else — the line would loop`,
+      `${mgr && mgr.full_name ? mgr.full_name : "That person"} already reports to this employee, directly or through someone else, so the line would loop`,
       422,
     );
   }

@@ -168,7 +168,7 @@ function ProvisionModal({ onClose, onDone }: { onClose: () => void; onDone: (slu
       }
     >
       <div className="stack" style={{ gap: 13 }}>
-        <Field label="Slug" hint="lowercase letters/digits/underscore, starts with a letter — becomes the schema & subdomain.">
+        <Field label="Slug" hint="lowercase letters/digits/underscore, starts with a letter; becomes the schema & subdomain.">
           <input placeholder="acme" value={slug} onChange={(e) => setSlug(e.target.value)} />
         </Field>
         <Field label="Display name">

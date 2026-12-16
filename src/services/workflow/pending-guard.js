@@ -46,7 +46,7 @@ async function assertNoPendingChain(client, entityRef, { viaChain = false, what 
   if (rows.length) {
     throw new AppError(
       "APPROVAL_PENDING",
-      `This ${what} is in an approval chain — decide it from Approvals rather than approving it directly`,
+      `This ${what} is in an approval chain: decide it from Approvals rather than approving it directly`,
       422,
     );
   }

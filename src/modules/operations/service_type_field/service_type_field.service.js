@@ -137,7 +137,7 @@ async function publish(client, { serviceTypeId, fieldSetId, actor = {} }) {
   if (!fields.length) {
     throw new AppError(
       "EMPTY_SET",
-      "A version with no active fields cannot be published — a file created against it would ask for nothing.",
+      "A version with no active fields cannot be published: a file created against it would ask for nothing.",
       422,
     );
   }
@@ -186,7 +186,7 @@ async function assertBindable(client, fieldSetId, { column_name }, excludeFieldI
   if (rows[0]) {
     throw new AppError(
       "COLUMN_TAKEN",
-      `"${rows[0].key}" already stores into ${column_name} on this version — two fields cannot share one column.`,
+      `"${rows[0].key}" already stores into ${column_name} on this version: two fields cannot share one column.`,
       422,
       { column_name: [`already used by "${rows[0].key}"`] },
     );
@@ -231,7 +231,7 @@ async function updateField(client, { serviceTypeId, fieldSetId, fieldId, patch, 
   if (patch.key !== undefined && patch.key !== before.key) {
     throw new AppError(
       "KEY_IMMUTABLE",
-      "A field's key cannot be changed — values are stored under it. Add a new field and retire this one.",
+      "A field's key cannot be changed: values are stored under it. Add a new field and retire this one.",
       422,
       { key: ["immutable"] },
     );

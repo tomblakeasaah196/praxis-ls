@@ -93,6 +93,10 @@ router.post("/:id/draft", requirePermission(M, "edit"), validator.draft, control
 /* The Company's signature (14830). `approve`: signing binds the company, the
  * same grant the SIGNED transition is gated on. */
 router.post("/:id/sign", requirePermission(M, "approve"), validator.sign, controller.signForCompany);
+/* The person signs from a link in their email, with no account needed
+ * (EMP-04). `edit`: HR sends it from the contract without Signature Requests
+ * rights; the company has signed by then (the service refuses otherwise). */
+router.post("/:id/send-to-sign", requirePermission(M, "edit"), validator.sendToSign, controller.sendToSign);
 /* The renewal chain, the employee's other contracts and the signatures, in one
  * read. `view` — it is the page's own furniture. */
 router.get("/:id/dossier", requirePermission(M, "view"), controller.dossier);

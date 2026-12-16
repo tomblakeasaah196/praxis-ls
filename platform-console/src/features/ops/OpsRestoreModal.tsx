@@ -72,10 +72,10 @@ export function RestoreDatabaseModal({
 
   if (result) {
     return (
-      <Modal title={<span>Recovery started — <span className="mono">{slug}</span></span>} onClose={onClose} maxWidth={620}>
+      <Modal title={<span>Recovery started: <span className="mono">{slug}</span></span>} onClose={onClose} maxWidth={620}>
         <div className="banner ok" style={{ marginBottom: 12 }}>
           The live database has <strong>not</strong> been touched. The dump is being restored into a
-          new database: <span className="mono">{result.into}</span>. Watch the Restore drills panel —
+          new database: <span className="mono">{result.into}</span>. Watch the Restore drills panel:
           the result and its integrity probes land there when it finishes.
         </div>
         <div className="f" style={{ marginBottom: 4 }}>Still to do, by hand</div>
@@ -100,7 +100,7 @@ export function RestoreDatabaseModal({
     >
       <div className="banner warn" style={{ marginBottom: 12 }}>
         This is a <strong>real recovery</strong>, not a drill. Use it when this tenant&rsquo;s data is
-        lost or corrupted — not when the tenant is merely unreachable.
+        lost or corrupted, not when the tenant is merely unreachable.
       </div>
 
       <div className="dim" style={{ fontSize: 13.5 }}>
@@ -112,8 +112,8 @@ export function RestoreDatabaseModal({
         <p>
           <strong>It is step 2 of 8.</strong> After it finishes someone still has to park the tenant,
           re-point the registry at the new database, re-issue its credentials and refresh the pooler,
-          run any migrations the backup predates, restore documents, and verify by downloading one —
-          incident runbook §4.3a. Nothing the tenant sees changes until that is done.
+          run any migrations the backup predates, restore documents, and verify by downloading one
+          (incident runbook §4.3a). Nothing the tenant sees changes until that is done.
         </p>
         <p>
           <strong>Everything written after the backup is gone</strong> once you do cut over. Check the
@@ -124,7 +124,7 @@ export function RestoreDatabaseModal({
 
       <label className="stack" style={{ gap: 4, marginTop: 10 }}>
         <span className="f" style={{ fontSize: 12.5 }}>
-          Recover to an earlier point <span className="muted">(optional — leave blank for the latest dump)</span>
+          Recover to an earlier point <span className="muted">(optional: leave blank for the latest dump)</span>
         </span>
         <DateTimeField value={at} onChange={setAt} aria-label="Recover to an earlier point" />
         <span className="muted" style={{ fontSize: 12 }}>
@@ -179,7 +179,7 @@ export function RestoreObjectsModal({
 
   return (
     <Modal
-      title={<span>Restore documents — <span className="mono">{slug}</span></span>}
+      title={<span>Restore documents: <span className="mono">{slug}</span></span>}
       onClose={onClose}
       maxWidth={620}
       footer={
@@ -209,7 +209,7 @@ export function RestoreObjectsModal({
           <div className="dim" style={{ fontSize: 13.5 }}>
             <p style={{ marginTop: 0 }}>
               Puts back documents that are <strong>missing</strong> from primary storage. A file that
-              is still there is left alone — the live copy is never older than the backup, so
+              is still there is left alone. The live copy is never older than the backup, so
               replacing it could only lose work. Every file is checked against the fingerprint the
               database recorded before it is written.
             </p>
@@ -223,11 +223,11 @@ export function RestoreObjectsModal({
 
           {preview && (
             <div style={{ marginTop: 14 }}>
-              <div className="f" style={{ marginBottom: 6 }}>Rehearsal result — nothing was written</div>
+              <div className="f" style={{ marginBottom: 6 }}>Rehearsal result: nothing was written</div>
               <dl className="kv">
                 <dt>Documents on record</dt><dd>{preview.considered}</dd>
                 <dt>Would be restored</dt><dd><strong>{preview.restored}</strong> ({fmtBytes(preview.bytes)})</dd>
-                <dt>Already present</dt><dd className="muted">{preview.skipped} — left untouched</dd>
+                <dt>Already present</dt><dd className="muted">{preview.skipped}, left untouched</dd>
                 <dt>Unrecoverable</dt>
                 <dd>
                   {unrecoverable === 0
@@ -240,7 +240,7 @@ export function RestoreObjectsModal({
                   {preview.missing_offsite.length} document{preview.missing_offsite.length === 1 ? " is" : "s are"} in
                   neither primary storage nor the offsite copy
                   {preview.mismatched.length > 0 && `, and ${preview.mismatched.length} offsite ${preview.mismatched.length === 1 ? "copy does" : "copies do"} not match the fingerprint on record`}.
-                  Restoring will not bring those back — the rest will still be written.
+                  Restoring will not bring those back. The rest will still be written.
                 </div>
               )}
               {preview.restored === 0 && unrecoverable === 0 && (

@@ -167,7 +167,7 @@ export function ErrorDetailDrawer({
           {loading ? (
             <Loading />
           ) : err || !row ? (
-            <div className="empty">Couldn’t load this error — {err}</div>
+            <div className="empty">Couldn’t load this error: {err}</div>
           ) : (
             <>
               <div>
@@ -188,7 +188,7 @@ export function ErrorDetailDrawer({
               </div>
 
               <Section title="Location">
-                <Row label="Primary" value={`${row.file_path || "—"}${row.line_number ? `:${row.line_number}` : ""}`} mono />
+                <Row label="Primary" value={`${row.file_path || "none"}${row.line_number ? `:${row.line_number}` : ""}`} mono />
                 <Row label="Module" value={row.module || "—"} />
                 <Row label="Route" value={row.route || "—"} mono />
                 <Row label="Scope" value={row.tenant_slug ? `Organisation · ${row.tenant_slug}` : "Platform-wide"} />
@@ -419,7 +419,7 @@ function OccurrenceStrip({ points, level }: { points: TrendPoint[] | null; level
           return (
             <div
               key={p.bucket}
-              title={`${fmtDateDmy(p.bucket)} — ${p.occurrences} occurrence${p.occurrences === 1 ? "" : "s"}`}
+              title={`${fmtDateDmy(p.bucket)}: ${p.occurrences} occurrence${p.occurrences === 1 ? "" : "s"}`}
               style={{
                 flex: 1,
                 height: h,
@@ -455,11 +455,11 @@ function downloadTrace(row: ErrorDetail) {
     "",
     `Level:       ${row.level}`,
     `Origin:      ${row.origin}`,
-    `Module:      ${row.module || "—"}`,
-    `Route:       ${row.route || "—"}`,
-    `Location:    ${row.file_path || "—"}${row.line_number ? `:${row.line_number}` : ""}`,
+    `Module:      ${row.module || "none"}`,
+    `Route:       ${row.route || "none"}`,
+    `Location:    ${row.file_path || "none"}${row.line_number ? `:${row.line_number}` : ""}`,
     `Scope:       ${row.tenant_slug || "platform-wide"}`,
-    `Release:     ${row.release || "—"}  Env: ${row.env || "—"}`,
+    `Release:     ${row.release || "none"}  Env: ${row.env || "none"}`,
     `Occurrences: ${row.occurrence_count}`,
     `First seen:  ${row.first_seen}`,
     `Last seen:   ${row.last_seen}`,

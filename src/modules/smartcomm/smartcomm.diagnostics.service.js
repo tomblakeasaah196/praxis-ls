@@ -572,7 +572,7 @@ function diagKey({ slug, runId, index, ext }) {
 async function uploadPart(liveClient, { runId, actor, index, file, slug, meta }) {
   const run = ownRun(await repo.getRun(liveClient, runId), actor);
   const i = Number(index);
-  if (!Number.isInteger(i) || i < 1 || i > PARTS) throw new AppError("VALIDATION_ERROR", `part_index must be 1–${PARTS}`, 422);
+  if (!Number.isInteger(i) || i < 1 || i > PARTS) throw new AppError("VALIDATION_ERROR", `part_index must be 1 to ${PARTS}`, 422);
   if (!file || !file.buffer || !file.buffer.length) throw new AppError("VALIDATION_ERROR", "The part is empty", 422);
   if (file.buffer.length > pipeline.MAX_PART_BYTES) throw new AppError("PAYLOAD_TOO_LARGE", "The part is too large", 413);
   const sniff = pipeline.sniffContainer(file.buffer);

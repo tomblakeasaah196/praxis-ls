@@ -49,7 +49,7 @@ export function AiVendorsSection() {
           </div>
         )}
       </div>
-      {loading ? <Loading /> : error ? <Empty>Couldn’t load AI providers — {error.message}</Empty> : (
+      {loading ? <Loading /> : error ? <Empty>Couldn’t load AI providers: {error.message}</Empty> : (
         <div style={{ display: "grid", gap: 16 }}>
           {rows.map((v) => <VendorCard key={v.vendor} v={v} onSaved={reload} />)}
           {rows.length === 0 && <Empty>No AI providers configured.</Empty>}
@@ -201,7 +201,7 @@ export function GeminiModelStatus({ refreshKey = 0 }: { refreshKey?: number }) {
   if (check.status === "missing") {
     return (
       <span role="alert">
-        <Pill tone="bad">Model {check.model} does not exist at Google — set a current model</Pill>
+        <Pill tone="bad">Model {check.model} does not exist at Google. Set a current model</Pill>
       </span>
     );
   }

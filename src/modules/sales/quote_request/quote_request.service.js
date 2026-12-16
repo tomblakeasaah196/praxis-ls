@@ -116,7 +116,7 @@ async function resolveEntityId(client, { data = {} }) {
   if (fallback) return fallback;
   throw new AppError(
     "ENTITY_REQUIRED",
-    "This tenant has more than one corporate entity — say which one the request belongs to",
+    "This tenant has more than one corporate entity: say which one the request belongs to",
     422,
     { entity_id: ["required when the tenant has several corporate entities"] },
   );
@@ -225,7 +225,7 @@ async function linkDocuments(client, { quoteRequestId, docs, fromRef, clientId =
   if (fromRef === repo.STAGED_REF) {
     const mine = await repo.stagedDocuments(client, { clientId, docIds: ids });
     if (mine.length !== ids.length) {
-      throw new AppError("DOCUMENT_NOT_YOURS", "One of the documents is no longer waiting to be sent — add it again", 422, {
+      throw new AppError("DOCUMENT_NOT_YOURS", "One of the documents is no longer waiting to be sent. Add it again", 422, {
         documents: ["not an uploaded document of yours"],
       });
     }
@@ -530,7 +530,7 @@ async function fileFromChat(client, { id, chatAttachmentId, documentKind = null,
     throw new AppError("LOCKED", "Cannot add attachments to a " + before.stage.toLowerCase() + " request", 422);
   }
   if (!before.client_id) {
-    throw new AppError("NOT_LINKED", "Tie this request to the client first — only their own files can be filed on it", 422, {
+    throw new AppError("NOT_LINKED", "Tie this request to the client first: only their own files can be filed on it", 422, {
       client_id: ["the request is not tied to a client"],
     });
   }

@@ -53,7 +53,7 @@ const AUDIO_MIME = ["audio/webm", "audio/ogg", "audio/mp4", "audio/mpeg", "audio
 
 function assertSection(key) {
   if (!SECTION_KEYS.includes(key)) {
-    throw new AppError("BAD_SECTION", `Unknown discovery section "${String(key).slice(0, 40)}" — expected one of ${SECTION_KEYS.join(", ")}`, 422);
+    throw new AppError("BAD_SECTION", `Unknown discovery section "${String(key).slice(0, 40)}": expected one of ${SECTION_KEYS.join(", ")}`, 422);
   }
   return key;
 }

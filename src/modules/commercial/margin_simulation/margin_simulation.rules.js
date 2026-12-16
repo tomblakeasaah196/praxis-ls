@@ -234,7 +234,7 @@ function priceCostingLines(lines = [], { targetMarginPercent = 0, vatRatePercent
     workings.push(line);
   }
   if (!billed.length) {
-    throw new AppError("NOTHING_TO_BILL", "Every line on this costing is our own cost — there is nothing to bill the client", 422);
+    throw new AppError("NOTHING_TO_BILL", "Every line on this costing is our own cost, so there is nothing to bill the client", 422);
   }
   const totals = computeMargin(workings, { vatRatePercent });
   return {

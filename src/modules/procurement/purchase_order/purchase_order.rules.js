@@ -46,7 +46,7 @@ function poPayState(current, requested, paid) {
   const req = round2(Number(requested || 0));
   const out = round2(Number(paid || 0));
   if (out > req) {
-    throw new AppError("OVER_PAID", `Payments total ${out} against a PO of ${req} — ${round2(out - req)} more than it owes`, 422);
+    throw new AppError("OVER_PAID", `Payments total ${out} against a PO of ${req}: ${round2(out - req)} more than it owes`, 422);
   }
   if (out <= 0) return current;
   const full = out >= req;

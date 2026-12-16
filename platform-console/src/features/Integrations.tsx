@@ -23,7 +23,7 @@ export function Integrations() {
   return (
     <>
       <PageHeader title="Integrations" desc="Deploy-wide credentials shared by all organisations. Secrets are stored encrypted and never shown after saving." />
-      {loading ? <Loading /> : error ? <Empty>Couldn’t load integrations — {error.message}</Empty> : (
+      {loading ? <Loading /> : error ? <Empty>Couldn’t load integrations: {error.message}</Empty> : (
         <div className="grid" style={{ display: "grid", gap: 16 }}>
           <S3Card row={byKey["storage.s3"]} onSaved={reload} />
           <GeoapifyCard row={byKey["geocoding.geoapify"]} onSaved={reload} />
@@ -578,7 +578,7 @@ function TurnCard() {
 
   if (loading) return <Card title="Call relay (TURN)"><Loading /></Card>;
   if (error || !data || !form) {
-    return <Card title="Call relay (TURN)"><Empty>Couldn’t load the relay configuration — {error?.message}</Empty></Card>;
+    return <Card title="Call relay (TURN)"><Empty>Couldn’t load the relay configuration: {error?.message}</Empty></Card>;
   }
 
   const host = data.host_owned;
@@ -620,7 +620,7 @@ function TurnCard() {
           <p className="muted" style={{ fontSize: 12, marginTop: 0 }}>
             The API signs each call’s credential with it and the relay verifies the signature.
             Rotating mints a new one and keeps the old one accepted for about 35 minutes, so no
-            call in progress loses its relay — and nothing restarts.
+            call in progress loses its relay, and nothing restarts.
           </p>
           <div className="row" style={{ gap: 10, alignItems: "center", flexWrap: "wrap" }}>
             {data.secret.secret_set
@@ -636,7 +636,7 @@ function TurnCard() {
         </>
       ) : (
         <p className="muted" style={{ fontSize: 12, marginTop: 0 }}>
-          {host.secret_set ? "Set on the host" : "Not set"} — and owned there. The relay holds a
+          {host.secret_set ? "Set on the host" : "Not set"}, and owned there. The relay holds a
           static copy it reads at start, so this cannot be rotated from the console. To change
           that, give the relay its Redis user and set <code>TURN_SECRET_SOURCE=vault</code>
           (doc/TURN_PRODUCTION_SETUP.md).
@@ -645,7 +645,7 @@ function TurnCard() {
 
       <h3 style={{ fontSize: 13, marginTop: 20, marginBottom: 4 }}>Set on the host</h3>
       <p className="muted" style={{ fontSize: 12, marginTop: 0 }}>
-        coturn reads these when it starts, so they cannot be changed from here — they are
+        coturn reads these when it starts, so they cannot be changed from here. They are
         listeners, identity and the shared secret. Change them in <code>.env</code> on the
         relay host (<code>scripts/turn-setup.sh</code>), then press Test above.
       </p>
@@ -709,14 +709,14 @@ function VapidCard({ row, onSaved }: { row?: PlatformSetting; onSaved: () => voi
         <p className="muted" style={{ fontSize: 11, marginTop: 8 }}>
           <strong>Regenerating replaces the identity every registered device subscribed with.</strong>{" "}
           Push stops reaching every user on this deployment until each of their devices
-          re-registers, which happens automatically the next time they open the app —
+          re-registers, which happens automatically the next time they open the app,
           so a phone nobody opens stays silent. Only regenerate if the private key
           has been exposed.
         </p>
       ) : (
         <p className="muted" style={{ fontSize: 11, marginTop: 8 }}>
           Generate once. Without a keypair, no notification can reach a closed app on
-          any tenant — the delivery path degrades quietly rather than erroring.
+          any tenant. The delivery path degrades quietly rather than erroring.
         </p>
       )}
     </Card>
@@ -786,7 +786,7 @@ function MicrosoftGraphCard({ row, onSaved }: { row?: PlatformSetting; onSaved: 
         <Field label="Client secret" hint={<SecretHint row={row} label="Client secret" />}>
           <input className="in" type="password" value={f.secret} onChange={set("secret")} placeholder="••••••••" />
         </Field>
-        <Field label="Directory (tenant) ID" hint="The app's own directory. Required for the Test button — the multi-tenant endpoints cannot verify an app's credentials.">
+        <Field label="Directory (tenant) ID" hint="The app's own directory. Required for the Test button: the multi-tenant endpoints cannot verify an app's credentials.">
           <input className="in" value={f.directory_id} onChange={set("directory_id")} placeholder="00000000-0000-0000-0000-000000000000" />
         </Field>
         <Field label="Secret expires on" hint="From Certificates & secrets. Recorded so it is visible before it lapses, not after.">
@@ -809,7 +809,7 @@ function MicrosoftGraphCard({ row, onSaved }: { row?: PlatformSetting; onSaved: 
         <summary style={{ cursor: "pointer", color: "var(--ink)", fontWeight: 600 }}>What the Test proves, and what it cannot</summary>
         <div style={{ marginTop: 6, padding: "10px 12px", borderRadius: 8, border: "1px solid var(--line)", background: "var(--panel-2)", lineHeight: 1.55 }}>
           The Test asks Entra for a token using the client ID and secret against the Directory ID.
-          A pass means the app exists and the secret is current — the two things that silently
+          A pass means the app exists and the secret is current: the two things that silently
           break. It does <strong>not</strong> prove the redirect URI is registered (Entra only
           checks that during a real sign-in, and a mismatch shows as
           <code> AADSTS50011</code>), nor that a customer&rsquo;s own administrator has consented
@@ -927,7 +927,7 @@ function MailFallbackCard({ row, onSaved }: { row?: PlatformSetting; onSaved: ()
       <p className="muted" style={{ fontSize: 12, marginBottom: 12 }}>
         Praxis-owned sender for system emails (OTP, invites, invoices, notifications) when a tenant
         hasn’t configured their own mail. Tenants who don’t point their DNS at us fall back here so
-        nothing fails. This is the second email config — separate from each user’s mailbox
+        nothing fails. This is the second email config, separate from each user’s mailbox
         (email_connection).
       </p>
       <div className="cols2">
@@ -949,12 +949,12 @@ function MailFallbackCard({ row, onSaved }: { row?: PlatformSetting; onSaved: ()
       <details style={{ marginTop: 10, fontSize: 12, color: "var(--ink-2)" }}>
         <summary style={{ cursor: "pointer", color: "var(--ink)", fontWeight: 600 }}>Why would the Test fail? (sender-verify guide)</summary>
         <div style={{ marginTop: 6, padding: "10px 12px", borderRadius: 8, border: "1px solid var(--line)", background: "var(--panel-2)", lineHeight: 1.55 }}>
-          “550 Sender verify failed” means the server checked the From address and found no real mailbox behind it — a
+          “550 Sender verify failed” means the server checked the From address and found no real mailbox behind it: a
           DNS/mailbox setup problem, not a Praxis bug:
           <ol style={{ margin: "6px 0 0", paddingLeft: 18, display: "grid", gap: 3 }}>
             <li>The From address must be a real mailbox on its domain with valid MX, SPF and DKIM records.</li>
             <li>The From address must match the authenticated SMTP account (or be a real alias of it).</li>
-            <li>On cPanel/Exim hosts, allow authenticated senders to use any From address — or send from the account’s own address.</li>
+            <li>On cPanel/Exim hosts, allow authenticated senders to use any From address, or send from the account’s own address.</li>
             <li>On a relay (SendGrid/SES/Postmark), verify the From domain as a sender identity first.</li>
           </ol>
         </div>

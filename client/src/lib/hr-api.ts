@@ -2401,6 +2401,21 @@ export const previewContract = (id: string, body: ContractDraftState, signal?: A
     signal,
   });
 
+/** Who the signing link went to, and until when (EMP-04). */
+export type ContractSendResult = {
+  request_id: string;
+  sent_to: string;
+  full_name: string;
+  expires_at: string | null;
+};
+
+/** Email the person a link to sign, no account needed. Sending again replaces the earlier link. */
+export const sendContractToSign = (id: string, message?: string | null) =>
+  tenant<ContractSendResult>(`/contracts/${id}/send-to-sign`, {
+    method: "POST",
+    body: { message: message || null },
+  });
+
 /** The Company signs (AGREED): the signatory's own signature and the company seal. */
 export const signContractForCompany = (id: string, proof: unknown) =>
   tenant<{ signature: ContractSignature; contract: Contract }>(`/contracts/${id}/sign`, {

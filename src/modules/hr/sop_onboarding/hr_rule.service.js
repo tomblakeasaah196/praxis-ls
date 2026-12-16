@@ -129,7 +129,7 @@ async function archive(client, { id, actor = {} }) {
     // A seeded rule may be deactivated but not deleted: `attendance_day` rows
     // point at it, and losing it turns every charge it made into an unexplained
     // number.
-    throw new AppError("PROTECTED", `${before.name} is a built-in rule — deactivate it instead of deleting it`, 422);
+    throw new AppError("PROTECTED", `${before.name} is a built-in rule. Deactivate it instead of deleting it`, 422);
   }
   await client.query("UPDATE hr_rule SET is_active = false, updated_at = now() WHERE hr_rule_id = $1", [id]);
   await audit(client, { actorUserId: actor.user_id || null, action: "hr_rule.deactivated", moduleKey: MODULE, entityRef: ref(id), before });

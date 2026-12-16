@@ -55,7 +55,7 @@ export function OpsUsage() {
   const measure = () => {
     setBusy(true);
     ops.measureUsage()
-      .then(() => toast("Metering started — figures refresh when it finishes"))
+      .then(() => toast("Metering started: figures refresh when it finishes"))
       .catch(fail)
       .finally(() => setBusy(false));
   };
@@ -83,7 +83,7 @@ export function OpsUsage() {
       {usage.loading ? (
         <Loading />
       ) : usage.error ? (
-        <Empty>Couldn’t load usage — {usage.error.message}</Empty>
+        <Empty>Couldn’t load usage: {usage.error.message}</Empty>
       ) : (
         <>
           <div className="toolbar">
@@ -96,7 +96,7 @@ export function OpsUsage() {
           {unmetered.length > 0 && (
             <div className="banner info" style={{ marginBottom: 12 }}>
               Not yet measured: {unmetered.map((m) => m.label).join(", ")}. A limit can be set, but nothing
-              reports usage against it yet, so it will always read zero — it is shown so that is visible
+              reports usage against it yet, so it will always read zero. It is shown so that is visible
               rather than mistaken for a tenant using nothing.
             </div>
           )}
@@ -112,7 +112,7 @@ export function OpsUsage() {
                 >
                   {t.metrics.length === 0 ? (
                     <div className="muted" style={{ fontSize: 12.5 }}>
-                      Nothing measured yet — run “Measure now”, or wait for the hourly sweep.
+                      Nothing measured yet. Run “Measure now”, or wait for the hourly sweep.
                     </div>
                   ) : (
                     <div className="tbl-wrap">
@@ -220,7 +220,7 @@ function PlanLimitsModal({
                   <tr key={e.metric}>
                     <td>{metrics.find((m) => m.metric === e.metric)?.label || e.metric}</td>
                     <td>{Number(e.limit_value).toLocaleString()}</td>
-                    <td>{e.hard ? <Pill tone="bad">hard — blocks</Pill> : <Pill tone="mute">soft — warns</Pill>}</td>
+                    <td>{e.hard ? <Pill tone="bad">hard: blocks</Pill> : <Pill tone="mute">soft: warns</Pill>}</td>
                     <td style={{ textAlign: "right" }}>
                       <Button size="sm" variant="ghost" onClick={() => remove(e.metric)}>Remove</Button>
                     </td>
@@ -232,7 +232,7 @@ function PlanLimitsModal({
         )}
 
         <div className="grid2">
-          <Field label="Metric" hint={spec && !spec.metered ? "No meter reports this yet — usage will read zero." : undefined}>
+          <Field label="Metric" hint={spec && !spec.metered ? "No meter reports this yet, so usage will read zero." : undefined}>
             <select value={metric} onChange={(e) => setMetric(e.target.value)}>
               {metrics.map((m) => (
                 <option key={m.metric} value={m.metric}>{m.label}{m.metered ? "" : " (not measured yet)"}</option>
@@ -248,13 +248,13 @@ function PlanLimitsModal({
           label="Enforcement"
           hint={
             hard
-              ? "Hard: the action is blocked with a clear 'limit reached' error. Use only where going over is genuinely not allowed — a mistyped limit locks a paying organisation out."
+              ? "Hard: the action is blocked with a clear 'limit reached' error. Use only where going over is genuinely not allowed: a mistyped limit locks a paying organisation out."
               : "Soft: the organisation goes over and is warned. Nothing is blocked."
           }
         >
           <select value={hard ? "hard" : "soft"} onChange={(e) => setHard(e.target.value === "hard")}>
-            <option value="soft">Soft — warn only</option>
-            <option value="hard">Hard — block the action</option>
+            <option value="soft">Soft: warn only</option>
+            <option value="hard">Hard: block the action</option>
           </select>
         </Field>
 

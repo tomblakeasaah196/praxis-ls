@@ -50,7 +50,7 @@ export function OpsMaintenance() {
     <>
       <PageHeader
         title="Maintenance"
-        desc="Announced windows and scoped read-only periods — the only ops action organisation users can see."
+        desc="Announced windows and scoped read-only periods: the only ops action organisation users can see."
         actions={canMaintain() ? <Button variant="primary" onClick={() => setCreating(true)}>Schedule window</Button> : undefined}
       />
 
@@ -63,7 +63,7 @@ export function OpsMaintenance() {
       {windows.loading ? (
         <Loading />
       ) : windows.error ? (
-        <Empty>Couldn’t load maintenance windows — {windows.error.message}</Empty>
+        <Empty>Couldn’t load maintenance windows: {windows.error.message}</Empty>
       ) : rows.length === 0 ? (
         <Empty>
           {includePast ? "No maintenance windows have ever been scheduled." : "Nothing scheduled. Organisations see no banner."}
@@ -197,7 +197,7 @@ function ScheduleModal({ tenants, onClose, onDone }: { tenants: TenantListRow[];
       <div className="stack" style={{ gap: 12 }}>
         <Field label="Scope" hint="Leave as the whole fleet for a platform-wide deploy or migration.">
           <select value={tenantSlug} onChange={(e) => setTenantSlug(e.target.value)}>
-            <option value="">Whole fleet — every organisation</option>
+            <option value="">Whole fleet: every organisation</option>
             {tenants.map((t) => (
               <option key={t.slug} value={t.slug}>{t.slug}</option>
             ))}
@@ -224,13 +224,13 @@ function ScheduleModal({ tenants, onClose, onDone }: { tenants: TenantListRow[];
           label="Mode"
           hint={
             mode === "READ_ONLY"
-              ? "Read-only parks organisation writes for the whole window. This is a deliberate, scoped outage — use it only when writes would actually be unsafe."
+              ? "Read-only parks organisation writes for the whole window. This is a deliberate, scoped outage. Use it only when writes would actually be unsafe."
               : "Announce shows a banner and changes nothing else."
           }
         >
           <select value={mode} onChange={(e) => setMode(e.target.value as "ANNOUNCE" | "READ_ONLY")}>
-            <option value="ANNOUNCE">Announce — banner only</option>
-            <option value="READ_ONLY">Read-only — park writes</option>
+            <option value="ANNOUNCE">Announce: banner only</option>
+            <option value="READ_ONLY">Read-only: park writes</option>
           </select>
         </Field>
 
@@ -238,12 +238,12 @@ function ScheduleModal({ tenants, onClose, onDone }: { tenants: TenantListRow[];
           label="Advance notice"
           hint={
             noticeHours === 0
-              ? "No warning — the banner appears the moment the window opens. Honest for an emergency, but users get no chance to finish what they were doing."
+              ? "No warning: the banner appears the moment the window opens. Honest for an emergency, but users get no chance to finish what they were doing."
               : `Organisation users see the banner ${noticeHours}h before it starts.`
           }
         >
           <select value={noticeHours} onChange={(e) => setNoticeHours(Number(e.target.value))}>
-            <option value={0}>None — banner appears when it starts</option>
+            <option value={0}>None: banner appears when it starts</option>
             <option value={1}>1 hour before</option>
             <option value={4}>4 hours before</option>
             <option value={24}>24 hours before</option>

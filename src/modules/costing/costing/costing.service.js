@@ -586,7 +586,7 @@ async function setStatus(client, { id, to, actor = {}, viaChain = false, proof =
   // named to validate it — a queue with no owner. Submitting for validation
   // now requires the validator to be picked first.
   if (to === "SUBMIT_VALIDATION" && !before.validator_id) {
-    throw new AppError("NO_VALIDATOR", "Pick a validator before submitting for validation — a submission with nobody named goes to no one's queue", 422);
+    throw new AppError("NO_VALIDATOR", "Pick a validator before submitting for validation: a submission with nobody named goes to no one's queue", 422);
   }
   // Approving/rejecting directly while a chain is live would skip it (W4).
   if (to === "APPROVE" || to === "REJECT") {
@@ -1049,7 +1049,7 @@ async function nudge(client, { id, actor = {} }) {
   if (!stage) {
     throw new AppError(
       "NOT_PENDING",
-      `Costing ${costing.doc_number || ""} is ${costing.status} — there is nobody waiting to act on it.`.trim(),
+      `Costing ${costing.doc_number || ""} is ${costing.status}. There is nobody waiting to act on it.`.trim(),
       422,
       { status: costing.status },
     );
@@ -1060,7 +1060,7 @@ async function nudge(client, { id, actor = {} }) {
   if (used >= NUDGE_DAILY_LIMIT) {
     throw new AppError(
       "NUDGE_QUOTA_EXHAUSTED",
-      `This costing has already been chased ${used} times today. The limit is ${NUDGE_DAILY_LIMIT} a day — it resets tomorrow.`,
+      `This costing has already been chased ${used} times today. The limit is ${NUDGE_DAILY_LIMIT} a day. It resets tomorrow.`,
       429,
       { nudges_used: used, nudges_remaining: 0, nudge_limit: NUDGE_DAILY_LIMIT },
     );

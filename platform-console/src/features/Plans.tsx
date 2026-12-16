@@ -25,7 +25,7 @@ export function Plans() {
         desc="Subscription plans + the features each includes."
         actions={writable ? <Button variant="primary" onClick={() => setCreating(true)}>+ New plan</Button> : undefined}
       />
-      {loading ? <Loading /> : error ? <Empty>Couldn’t load plans — {error.message}</Empty> : rows.length === 0 ? (
+      {loading ? <Loading /> : error ? <Empty>Couldn’t load plans: {error.message}</Empty> : rows.length === 0 ? (
         <Empty>No plans defined.</Empty>
       ) : (
         <div className="tbl-wrap">

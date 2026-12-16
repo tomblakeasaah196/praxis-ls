@@ -57,7 +57,7 @@ async function restore(client, { id, actor }) {
   if (row.deleted_by && row.deleted_by === actor.user_id) {
     throw new AppError(
       "FORBIDDEN",
-      "The person who deleted a record cannot restore it themselves — needs a second admin",
+      "The person who deleted a record cannot restore it themselves. A second admin must do it",
       403,
     );
   }
@@ -67,7 +67,7 @@ async function restore(client, { id, actor }) {
   if (!meta) {
     throw new AppError(
       "RESTORE_NOT_SUPPORTED",
-      `No known table for entity "${entity}" — can't restore automatically`,
+      `No known table for entity "${entity}": can't restore automatically`,
       422,
     );
   }

@@ -108,7 +108,7 @@ export function OpsBackups() {
       {status.loading ? (
         <Loading />
       ) : status.error ? (
-        <Empty>Couldn’t load backup status — {status.error.message}</Empty>
+        <Empty>Couldn’t load backup status: {status.error.message}</Empty>
       ) : (
         <>
           <div className="stats" style={{ marginBottom: 16 }}>
@@ -227,7 +227,7 @@ export function OpsBackups() {
                               writes to a live tenant should not be the easy click. */}
                           {canRestore() && (
                             <Button size="sm" variant="ghost" onClick={() => setRestoreDb(t.slug)}
-                              title="Real recovery — restores this organisation's dump into a NEW database. The live database is not touched.">
+                              title="Real recovery: restores this organisation's dump into a NEW database. The live database is not touched.">
                               Restore…
                             </Button>
                           )}

@@ -543,7 +543,7 @@ async function guard(
     throw new AppError(
       "ENTITLEMENT_CHECK_UNAVAILABLE",
       "Plan limits cannot be verified right now, so this action was not completed. " +
-        "This is a platform-side fault, not a problem with your account — please retry shortly.",
+        "This is a platform-side fault, not a problem with your account. Please retry shortly.",
       // 503, not 402: nothing is known about the tenant's plan position. Telling
       // a tenant they are over a limit that was never read would be a lie, and
       // one they might pay to resolve.
