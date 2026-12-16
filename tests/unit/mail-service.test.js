@@ -848,9 +848,9 @@ describe("Outlook mail joins its conversation", () => {
   test("a reply joins the stored message it answers when the subject is the same", async () => {
     ImapSmtpProvider.mockImplementation(() => followingAdapter({ locateMessage: undefined }));
     threads.conversationCandidates.mockResolvedValueOnce([
-      { email_thread_id: "thr-dhl", message_id_header: "<root>", subject: "Shipment 42", received_at: "2026-12-01" },
+      { email_thread_id: "thr-carrier", message_id_header: "<root>", subject: "Shipment 42", received_at: "2026-12-01" },
     ]);
-    threads.threadInConnection.mockResolvedValueOnce({ email_thread_id: "thr-dhl", thread_key: "<root>" });
+    threads.threadInConnection.mockResolvedValueOnce({ email_thread_id: "thr-carrier", thread_key: "<root>" });
     mockFetchSince.mockResolvedValue({
       messages: [inbound({ externalMessageId: "<r1>", inReplyTo: "<root>", references: ["<root>"], subject: "RE: Shipment 42" })],
       nextCursor: {},
@@ -936,17 +936,17 @@ describe("a reply is recorded in the conversation it was written in", () => {
   });
 
   test("a reply whose subject was changed starts a new conversation (MBX-01)", async () => {
-    threads.threadInConnection.mockResolvedValueOnce({ email_thread_id: "thr-dhl", subject: "AWB 123 DHL" });
+    threads.threadInConnection.mockResolvedValueOnce({ email_thread_id: "thr-carrier", subject: "AWB 123 Import" });
     threads.upsertThread.mockResolvedValueOnce({ email_thread_id: "thr-new", message_count: 0 });
     threads.insertMessage.mockResolvedValueOnce(null);
     await service.recordOutbound(DB, CONN, {
-      externalMessageId: "<quote@co.cm>", messageIdHeader: "<quote@co.cm>", threadId: "thr-dhl",
-      inReplyTo: "<dhl-3@dhl.com>", references: ["<dhl-1@dhl.com>", "<dhl-3@dhl.com>"],
-      to: ["supplier@wood.cm"], subject: "DEMANDE DEVIS // CHARPENTE",
+      externalMessageId: "<quote@forwarder.test>", messageIdHeader: "<quote@forwarder.test>", threadId: "thr-carrier",
+      inReplyTo: "<car-3@carrier.test>", references: ["<car-1@carrier.test>", "<car-3@carrier.test>"],
+      to: ["supplier@supplier.test"], subject: "Quote request // timber roofing",
     });
-    expect(threads.upsertThread).toHaveBeenCalledWith(DB, expect.objectContaining({ thread_key: "c:<quote@co.cm>" }));
+    expect(threads.upsertThread).toHaveBeenCalledWith(DB, expect.objectContaining({ thread_key: "c:<quote@forwarder.test>" }));
     expect(threads.insertMessage).toHaveBeenCalledWith(DB, expect.objectContaining({
-      email_thread_id: "thr-new", in_reply_to: "<dhl-3@dhl.com>",
+      email_thread_id: "thr-new", in_reply_to: "<car-3@carrier.test>",
     }));
   });
 

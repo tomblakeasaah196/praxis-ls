@@ -2,13 +2,12 @@
  * MBX-01, MBX-03, MBX-04: mail conversations follow the Outlook rule (owner
  * decision, 16 Dec 2026). A conversation is a reply chain with one subject.
  *
- * The two failures seen on LIVE are rebuilt here with made-up addresses and
- * subjects of the same shape:
+ * The two failures this rule fixes, as invented examples:
  *
  *   MERGED  A quote request to a new supplier was written by replying inside
- *           an old DHL chain, with a new subject and new people. It kept the
- *           DHL References, so the supplier's answer joined the DHL thread.
- *   SPLIT   One DHL conversation sat in two threads because Outlook trimmed
+ *           an old carrier chain, with a new subject and new people. It kept
+ *           the carrier's References, so the supplier's answer joined that thread.
+ *   SPLIT   One long conversation sat in two threads because Outlook trimmed
  *           the long References list and its root fell off.
  */
 "use strict";
@@ -33,14 +32,14 @@ const arriving = (r) => ({
   inReplyTo: r.in_reply_to, references: r.references_header, subject: r.subject,
 });
 
-/* ── The DHL chain both cases start from ─────────────────────────────────── */
+/* ── The carrier chain both cases start from ─────────────────────────────────── */
 
-function dhlChain(thread = "thr-dhl", n = 6) {
-  const rows = [row("dhl-1", thread, "AWB 4417 Import Douala")];
+function carrierChain(thread = "thr-carrier", n = 6) {
+  const rows = [row("car-1", thread, "AWB 4417 Import Douala")];
   for (let i = 2; i <= n; i += 1) {
     const refs = rows.map((r) => r.message_id_header.slice(1, -1).replace("@mail.test", ""));
-    rows.push(row(`dhl-${i}`, thread, i % 2 ? "RE: AWB 4417 Import Douala" : "RE: RE: AWB 4417 Import Douala",
-      { inReplyTo: `dhl-${i - 1}`, refs }));
+    rows.push(row(`car-${i}`, thread, i % 2 ? "RE: AWB 4417 Import Douala" : "RE: RE: AWB 4417 Import Douala",
+      { inReplyTo: `car-${i - 1}`, refs }));
   }
   return rows;
 }
@@ -57,50 +56,50 @@ describe("subjectKey: what counts as the same subject", () => {
   });
 
   test("anything else the person changed is a different subject", () => {
-    expect(t.sameSubject("RE: AWB 4417 Import Douala", "DEMANDE DEVIS // CHARPENTE BOIS")).toBe(false);
+    expect(t.sameSubject("RE: AWB 4417 Import Douala", "Quote request // timber roofing")).toBe(false);
     expect(t.sameSubject("AWB 4417", "AWB 4418")).toBe(false);
   });
 });
 
-describe("LIVE case MERGED: a new subject written inside an old chain is a new conversation", () => {
-  const chain = dhlChain();
-  const quote = row("quote-1", "thr-quote", "DEMANDE DEVIS // CHARPENTE BOIS",
-    { inReplyTo: "dhl-6", refs: ["dhl-1", "dhl-4", "dhl-5", "dhl-6"] });
-  const answer = row("supplier-1", "?", "RE: DEMANDE DEVIS // CHARPENTE BOIS",
-    { inReplyTo: "quote-1", refs: ["dhl-1", "dhl-4", "dhl-5", "dhl-6", "quote-1"] });
+describe("case MERGED: a new subject written inside an old chain is a new conversation", () => {
+  const chain = carrierChain();
+  const quote = row("quote-1", "thr-quote", "Quote request // timber roofing",
+    { inReplyTo: "car-6", refs: ["car-1", "car-4", "car-5", "car-6"] });
+  const answer = row("supplier-1", "?", "RE: Quote request // timber roofing",
+    { inReplyTo: "quote-1", refs: ["car-1", "car-4", "car-5", "car-6", "quote-1"] });
 
-  test("the staff member's quote request does not join the DHL conversation", () => {
+  test("the staff member's quote request does not join the carrier's conversation", () => {
     expect(t.pickConversation(arriving(quote), chain)).toBeNull();
   });
 
-  test("the supplier's answer joins the quote request, not DHL", () => {
+  test("the supplier's answer joins the quote request, not carrier", () => {
     expect(t.pickConversation(arriving(answer), [...chain, quote])).toBe("thr-quote");
   });
 
-  test("the supplier's answer stays out of DHL even when the quote request was never stored", () => {
-    // Sent from a phone, say, before Sent was synced: its only stored relatives are DHL's.
+  test("the supplier's answer stays out of carrier even when the quote request was never stored", () => {
+    // Sent from a phone, say, before Sent was synced: its only stored relatives are the carrier's.
     expect(t.pickConversation(arriving(answer), chain)).toBeNull();
   });
 
-  test("the next DHL reply still joins DHL", () => {
-    const next = row("dhl-7", "?", "RE: AWB 4417 Import Douala", { inReplyTo: "dhl-6", refs: ["dhl-1", "dhl-6"] });
-    expect(t.pickConversation(arriving(next), [...chain, quote])).toBe("thr-dhl");
+  test("the next carrier reply still joins carrier", () => {
+    const next = row("car-7", "?", "RE: AWB 4417 Import Douala", { inReplyTo: "car-6", refs: ["car-1", "car-6"] });
+    expect(t.pickConversation(arriving(next), [...chain, quote])).toBe("thr-carrier");
   });
 });
 
-describe("LIVE case SPLIT: a trimmed References list still finds its conversation", () => {
-  const chain = dhlChain("thr-dhl", 12);
+describe("case SPLIT: a trimmed References list still finds its conversation", () => {
+  const chain = carrierChain("thr-carrier", 12);
 
   test("Outlook dropped the root; the parent is still found by In-Reply-To", () => {
-    const trimmed = row("dhl-13", "?", "RE: AWB 4417 Import Douala", { inReplyTo: "dhl-12", refs: ["dhl-10", "dhl-11", "dhl-12"] });
+    const trimmed = row("car-13", "?", "RE: AWB 4417 Import Douala", { inReplyTo: "car-12", refs: ["car-10", "car-11", "car-12"] });
     // The old rule keyed on References[0], a different root: a second thread.
     expect(t.threadKeyFor(arriving(trimmed))).not.toBe(t.threadKeyFor(arriving(chain[1])));
-    expect(t.pickConversation(arriving(trimmed), chain)).toBe("thr-dhl");
+    expect(t.pickConversation(arriving(trimmed), chain)).toBe("thr-carrier");
   });
 
   test("with no In-Reply-To either, the nearest stored reference is enough", () => {
-    const trimmed = row("dhl-13", "?", "RE: AWB 4417 Import Douala", { refs: ["dhl-11", "dhl-12"] });
-    expect(t.pickConversation(arriving(trimmed), chain)).toBe("thr-dhl");
+    const trimmed = row("car-13", "?", "RE: AWB 4417 Import Douala", { refs: ["car-11", "car-12"] });
+    expect(t.pickConversation(arriving(trimmed), chain)).toBe("thr-carrier");
   });
 });
 
@@ -143,30 +142,30 @@ describe("pickConversation: the rest of the ladder", () => {
 });
 
 describe("groupConversations and planResort: re-sorting the mail already stored (MBX-03)", () => {
-  /** Both LIVE cases in one mailbox, as they were stored under the old rule. */
+  /** Both cases in one mailbox, as they were stored under the old rule. */
   function mailbox() {
-    const dhl = dhlChain("thr-A", 8);
-    // The trimmed half of the DHL exchange, keyed on another root: thread B.
-    const dhlLater = [
-      row("dhl-9", "thr-B", "RE: AWB 4417 Import Douala", { inReplyTo: "dhl-8", refs: ["dhl-6", "dhl-7", "dhl-8"] }),
-      row("dhl-10", "thr-B", "RE: AWB 4417 Import Douala", { inReplyTo: "dhl-9", refs: ["dhl-6", "dhl-7", "dhl-8", "dhl-9"] }),
+    const carrier = carrierChain("thr-A", 8);
+    // The trimmed half of the carrier exchange, keyed on another root: thread B.
+    const carrierLater = [
+      row("car-9", "thr-B", "RE: AWB 4417 Import Douala", { inReplyTo: "car-8", refs: ["car-6", "car-7", "car-8"] }),
+      row("car-10", "thr-B", "RE: AWB 4417 Import Douala", { inReplyTo: "car-9", refs: ["car-6", "car-7", "car-8", "car-9"] }),
     ];
     // The quote request and its answers, wrongly sitting in thread B too.
     const quote = [
-      row("quote-1", "thr-B", "DEMANDE DEVIS // CHARPENTE BOIS", { inReplyTo: "dhl-10", refs: ["dhl-6", "dhl-9", "dhl-10"] }),
-      row("supplier-1", "thr-B", "RE: DEMANDE DEVIS // CHARPENTE BOIS", { inReplyTo: "quote-1", refs: ["dhl-6", "dhl-10", "quote-1"] }),
-      row("quote-2", "thr-B", "RE: DEMANDE DEVIS // CHARPENTE BOIS", { inReplyTo: "supplier-1", refs: ["dhl-6", "quote-1", "supplier-1"] }),
+      row("quote-1", "thr-B", "Quote request // timber roofing", { inReplyTo: "car-10", refs: ["car-6", "car-9", "car-10"] }),
+      row("supplier-1", "thr-B", "RE: Quote request // timber roofing", { inReplyTo: "quote-1", refs: ["car-6", "car-10", "quote-1"] }),
+      row("quote-2", "thr-B", "RE: Quote request // timber roofing", { inReplyTo: "supplier-1", refs: ["car-6", "quote-1", "supplier-1"] }),
     ];
     const other = [row("solo", "thr-C", "Welcome pack")];
-    return [...dhl, ...dhlLater, ...quote, ...other];
+    return [...carrier, ...carrierLater, ...quote, ...other];
   }
   const threads = (over = {}) => new Map(["thr-A", "thr-B", "thr-C"].map((id) => [id, { worked: false, visibility: "TEAM", ...(over[id] || {}) }]));
   const ids = (list) => list.map((x) => x.replace("m-", ""));
 
-  test("three conversations: DHL whole, the quote on its own, the rest untouched", () => {
+  test("three conversations: carrier whole, the quote on its own, the rest untouched", () => {
     const groups = t.groupConversations(mailbox()).map(ids);
     expect(groups).toHaveLength(3);
-    expect(groups[0]).toEqual(["dhl-1", "dhl-2", "dhl-3", "dhl-4", "dhl-5", "dhl-6", "dhl-7", "dhl-8", "dhl-9", "dhl-10"]);
+    expect(groups[0]).toEqual(["car-1", "car-2", "car-3", "car-4", "car-5", "car-6", "car-7", "car-8", "car-9", "car-10"]);
     expect(groups[1]).toEqual(["quote-1", "supplier-1", "quote-2"]);
     expect(groups[2]).toEqual(["solo"]);
   });
@@ -174,8 +173,8 @@ describe("groupConversations and planResort: re-sorting the mail already stored 
   test("nobody worked on either: B empties into A and the quote starts clean", () => {
     const plan = t.planResort(mailbox(), threads());
     const to = Object.fromEntries(plan.moves.map((m) => [m.message.replace("m-", ""), m.to]));
-    expect(to["dhl-9"]).toBe("thr-A");
-    expect(to["dhl-10"]).toBe("thr-A");
+    expect(to["car-9"]).toBe("thr-A");
+    expect(to["car-10"]).toBe("thr-A");
     expect(to["quote-1"]).toBe("new:0");
     expect(plan.created).toEqual([{ ref: "new:0", source: "thr-B", messages: ["m-quote-1", "m-supplier-1", "m-quote-2"] }]);
     expect(plan.emptied).toEqual(["thr-B"]);
@@ -183,7 +182,7 @@ describe("groupConversations and planResort: re-sorting the mail already stored 
     expect(plan.kept).toBe(0);
   });
 
-  test("B was worked on (say, linked to a record): B becomes DHL's home, A empties into it, the quote still leaves", () => {
+  test("B was worked on (say, linked to a record): B becomes the carrier's home, A empties into it, the quote still leaves", () => {
     const plan = t.planResort(mailbox(), threads({ "thr-B": { worked: true } }));
     expect(plan.moves.filter((m) => m.from === "thr-A").every((m) => m.to === "thr-B")).toBe(true);
     expect(plan.moves.filter((m) => m.from === "thr-B" && m.to === "thr-A")).toHaveLength(0);
@@ -194,7 +193,7 @@ describe("groupConversations and planResort: re-sorting the mail already stored 
 
   test("both were worked on: they stay side by side, nothing chooses between two links", () => {
     const plan = t.planResort(mailbox(), threads({ "thr-A": { worked: true }, "thr-B": { worked: true } }));
-    expect(plan.moves.some((m) => /dhl/.test(m.message))).toBe(false);
+    expect(plan.moves.some((m) => /carrier/.test(m.message))).toBe(false);
     expect(plan.created[0].messages).toHaveLength(3);
     expect(plan.emptied).toEqual([]);
   });
@@ -256,23 +255,23 @@ describe("Thread-Index (MS-OXOMSG 2.2.1.3)", () => {
 
 describe("outgoingThreadHeaders: mail Praxis sends files where Praxis files it (MBX-04)", () => {
   const outlookParent = {
-    message_id_header: "<dhl-6@mail.test>", references_header: ["<dhl-1@mail.test>", "<dhl-5@mail.test>"],
+    message_id_header: "<car-6@mail.test>", references_header: ["<car-1@mail.test>", "<car-5@mail.test>"],
     subject: "RE: AWB 4417 Import Douala",
     thread_index: t.newThreadIndex(new Date("2026-12-01T09:00:00Z"), Buffer.alloc(16, 9)),
   };
 
   test("a reply continues the parent's chain and its Outlook conversation", () => {
     const h = t.outgoingThreadHeaders({ parent: outlookParent, subject: "RE: AWB 4417 Import Douala" });
-    expect(h.inReplyTo).toBe("<dhl-6@mail.test>");
-    expect(h.references).toEqual(["<dhl-1@mail.test>", "<dhl-5@mail.test>", "<dhl-6@mail.test>"]);
+    expect(h.inReplyTo).toBe("<car-6@mail.test>");
+    expect(h.references).toEqual(["<car-1@mail.test>", "<car-5@mail.test>", "<car-6@mail.test>"]);
     expect(h.threadTopic).toBe("AWB 4417 Import Douala");
     expect(t.parseThreadIndex(h.threadIndex).guid).toBe(t.parseThreadIndex(outlookParent.thread_index).guid);
     expect(t.parseThreadIndex(h.threadIndex).replies).toBe(1);
   });
 
   test("a changed subject is a new Outlook conversation on the recipient's side too", () => {
-    const h = t.outgoingThreadHeaders({ parent: outlookParent, subject: "DEMANDE DEVIS // CHARPENTE BOIS" });
-    expect(h.threadTopic).toBe("DEMANDE DEVIS // CHARPENTE BOIS");
+    const h = t.outgoingThreadHeaders({ parent: outlookParent, subject: "Quote request // timber roofing" });
+    expect(h.threadTopic).toBe("Quote request // timber roofing");
     expect(t.parseThreadIndex(h.threadIndex).guid).not.toBe(t.parseThreadIndex(outlookParent.thread_index).guid);
     expect(t.parseThreadIndex(h.threadIndex).replies).toBe(0);
   });
@@ -280,7 +279,7 @@ describe("outgoingThreadHeaders: mail Praxis sends files where Praxis files it (
   test("a reply to mail with no Thread-Index sends none, so Outlook relies on References", () => {
     const h = t.outgoingThreadHeaders({ parent: { ...outlookParent, thread_index: null }, subject: "RE: AWB 4417 Import Douala" });
     expect(h.threadIndex).toBeNull();
-    expect(h.inReplyTo).toBe("<dhl-6@mail.test>");
+    expect(h.inReplyTo).toBe("<car-6@mail.test>");
   });
 
   test("a new message starts its own conversation", () => {
@@ -295,6 +294,6 @@ describe("outgoingThreadHeaders: mail Praxis sends files where Praxis files it (
     const h = t.outgoingThreadHeaders({ parent: { ...outlookParent, references_header: refs }, subject: outlookParent.subject });
     expect(h.references).toHaveLength(20);
     expect(h.references[0]).toBe("<r0@mail.test>");
-    expect(h.references[19]).toBe("<dhl-6@mail.test>");
+    expect(h.references[19]).toBe("<car-6@mail.test>");
   });
 });

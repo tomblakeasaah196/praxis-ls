@@ -121,12 +121,12 @@ describe("the conversation list", () => {
   describe("names who wrote last (MBX-02)", () => {
     it("the other side, when they wrote last", () => {
       render(<ListHarness threads={[thread({
-        participants: ["billing@co.cm", "client@maersk.cm", "ops@maersk.cm", "agent@dhl.com"],
+        participants: ["billing@co.cm", "client@shipper.test", "ops@shipper.test", "agent@carrier.test"],
         last_direction: "IN", last_sender_name: "Estelle Ngo Bikai",
       })]} />);
       const name = screen.getByText("Estelle Ngo Bikai", { selector: "span" });
       // Everyone else in it is one hover away.
-      expect(name).toHaveAttribute("title", "client@maersk.cm, ops@maersk.cm, agent@dhl.com");
+      expect(name).toHaveAttribute("title", "client@shipper.test, ops@shipper.test, agent@carrier.test");
     });
 
     it("You, when the reader wrote last", () => {

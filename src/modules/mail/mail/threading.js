@@ -11,14 +11,14 @@
  *
  * Subject alone never joins anything. Two people who both write "Re: Invoice"
  * are having two conversations. And a reply chain alone is not enough either:
- * on LIVE (7 Dec 2026) a quote request to a new supplier was written by
- * replying inside an old DHL chain with a new subject and new people, and the
- * supplier's answer landed in the DHL conversation.
+ * for example, a quote request to a new supplier written as a reply inside an
+ * old carrier chain, with a new subject and new people, would put the
+ * supplier's answer in the carrier's conversation.
  *
  * The link is found by looking at the messages already stored, not by a key
  * computed from the message alone. The old key was References[0], the root of
- * the chain, and Outlook trims a long References list: one DHL exchange was
- * split in two the day its root fell off. Looking up the parent (In-Reply-To
+ * the chain, and Outlook trims a long References list: a long exchange
+ * splits in two the day its root falls off. Looking up the parent (In-Reply-To
  * first, then References from the nearest back) survives trimming.
  *
  *   `pickConversation` decides for one arriving message, given the stored
@@ -343,7 +343,7 @@ function conversationKeyFor(m) {
  * when both answer, with the same subject, a message this mailbox never stored,
  * or carry one Thread-Index GUID with the same subject. A stored message whose
  * subject differs links nothing: that is what keeps a quote request written
- * inside a DHL chain out of the DHL conversation.
+ * inside a carrier chain out of the carrier's conversation.
  *
  * Row: email_message_id, message_id_header, external_message_id, in_reply_to,
  * references_header, subject, thread_index_guid, received_at.
