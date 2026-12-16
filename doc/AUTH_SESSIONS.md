@@ -119,6 +119,26 @@ previous jti for ~30s) or a cross-tab lock via `navigator.locks`. The grace
 window is the more robust of the two because it covers races the client cannot
 see.
 
+**Both halves now exist.** The cross-tab lock landed first (below, "Trap 2 is
+closed on the client"). The grace window landed on 15/12/2026 (migration
+15370), after a race the lock cannot see: the server rotated and answered, the
+answer was lost to a page load, and the retry presented the token just rotated
+away. It ended a session mid-take while filming the Library video.
+
+- `user_session` keeps `previous_refresh_jti` and `refresh_rotated_at`.
+- `app_user.service.refreshTokenState` reads the presented token as `current`,
+  `grace` (the token the session was rotated FROM, at most
+  `REFRESH_GRACE_SECONDS` = 30 ago, the same as the platform console's
+  `REFRESH_GRACE_MS`) or `reused` (anything else, which still revokes the
+  session).
+- A `grace` caller gets the session's CURRENT refresh token, re-signed. Nothing
+  rotates, so retrying cannot keep the window open, and a token two rotations
+  old is reuse even inside it.
+- The rotation is a compare-and-set (`repo.rotateRefreshJti` updates only while
+  the session still holds the token presented). Of two refreshes that pass the
+  checks together, the loser is answered with where the winner went, or
+  refused without ending the session the winner just renewed.
+
 ---
 
 ## Trap 3 — FIXED 2026-08-02: the app never recovered from a failed refresh
@@ -220,6 +240,8 @@ officer who walks away from an open tab does not leave a working session behind.
 **Trap 2 is closed on the client**: `tryRefresh` takes a Web Lock
 (`praxis-auth-refresh`) and reads the refresh token INSIDE it, so tabs refresh
 one after another, each with the current token.
+The server's half, for an answer lost on the way back, is the grace window in
+Trap 2.
 
 **Rate limits count failures only** (`skipSuccessfulRequests`) on login, TOTP,
 PIN, refresh and passkey verify. They are per IP and an office is one IP: with
