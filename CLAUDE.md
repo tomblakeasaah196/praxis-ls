@@ -2,6 +2,11 @@
 
 Praxis LS is a white-label, multi-tenant logistics and OHADA-accounting ERP: every colour, font and dialog a tenant sees is theirs. Each line below names the gate that enforces it; the reasons are in the doc in brackets. `git push` runs the gates for what you changed (1 to 3 minutes); `npm run ci` runs them all. Emergencies only: `git push --no-verify`, and CI still checks the PR.
 
+**Where you work** (Windows PC or a claude.ai/code cloud session, the same rules)
+- `npm ci` turns the push check on; a check that cannot run where you are is skipped with a one-line notice, and CI still runs it · [BUILD_CONVENTIONS §8.5]
+- A cloud environment's setup script installs the root and each app (paste-in in BUILD_CONVENTIONS §8.5)
+- A worktree under `.claude/worktrees/`: `node scripts/ci/link-worktree.js` links its packages, with its own `@praxis/shared`
+
 **Every change**
 - PR title is `type(scope): what changed` (feat fix chore docs refactor perf test build ci revert) · build-test
 - Open the PR, then `gh pr merge <n> --auto --squash` at once · [BUILD_CONVENTIONS §8.3]
