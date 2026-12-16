@@ -269,6 +269,9 @@ export type Entity = {
   legal_form_source?: "GLEIF_ISO_20275" | "OHADA" | null;
   legal_form_jurisdiction?: string | null;
   country_code?: string | null;
+  /** Retired by migration 15440: never sent now. The address lives on the
+   * entity's Addresses; this stays only for a screen's empty fallback. */
+  address?: string | null;
   description?: string | null;
   industry?: string | null;
   website?: string | null;

@@ -240,12 +240,15 @@ export function EntityPublicStoryTab({
           <Fact
             label={tr("Registered address")}
             value={(() => {
-              // E-18: the address rows, the way the letterhead picks them
-              // (registered office, else primary).
+              // E-18: the address ROWS first, the way the letterhead picks it
+              // (registered office, else primary). The legacy single-line
+              // `entity.address` is only the fallback for an entity that has
+              // none: preferring it showed an address the letterhead had
+              // stopped printing the day a registered office was added.
               const reg = letterheadAddress(addresses || []);
-              if (!reg) return null;
+              if (!reg) return entity.address || null;
               const parts = [reg.line1, reg.line2, reg.po_box ? `${tr("PO Box")} ${reg.po_box}` : null, [reg.postal_code, reg.city].filter(Boolean).join(" "), reg.region, reg.country_code ? countryName(reg.country_code) : null].filter(Boolean);
-              return parts.join(", ") || null;
+              return parts.join(", ") || entity.address || null;
             })()}
           />
           <Fact
