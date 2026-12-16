@@ -267,11 +267,6 @@ const LETTERHEAD_STUDIO =
  * licence to skip it. Anything not listed and not in a form fails the build.
  */
 const WRITTEN_ELSEWHERE = {
-  // Superseded by the dossier's collections. Both writers for one fact is how
-  // an entity ends up with a registered address in two places that disagree.
-  niu: "legacy single-value column — the registrations collection replaced it",
-  rccm: "legacy single-value column — the registrations collection replaced it",
-  address: "legacy free-text column — the addresses collection replaced it",
   bank_block:
     "legacy jsonb — treasury accounts replaced it (letterhead falls back to it for old data only)",
   // Written by their own endpoints rather than the PATCH body.

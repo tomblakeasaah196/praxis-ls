@@ -141,14 +141,13 @@ BEGIN
   -- than warning about numbers we made up.
   -- --------------------------------------------------------------------------
   INSERT INTO corporate_entity (
-      code, legal_name, trading_name, niu, rccm, address, doc_prefix, default_language,
+      code, legal_name, trading_name, doc_prefix, default_language,
       legal_form, incorporation_date, incorporation_country, incorporation_place,
       share_capital, share_capital_currency, share_capital_paid_up,
       country_code, default_currency, accounting_framework, fiscal_year_start_month,
       email, phone, website, industry, description, headcount, timezone,
       vat_registered, registration_status)
-    VALUES ('SBX','Smart Logistics Sandbox SARL','Smart Logistics','M0209SBX0001','RC/DLA/2019/B/1234',
-            'Bonabéri, Douala, Cameroun','SBX','fr',
+    VALUES ('SBX','Smart Logistics Sandbox SARL','Smart Logistics','SBX','fr',
             'SARL','2019-03-14','CM','Douala',
             10000000, 'XAF', 10000000,
             'CM','XAF','OHADA',1,
@@ -157,14 +156,13 @@ BEGIN
             48,'Africa/Douala', true, 'ACTIVE')
     RETURNING entity_id INTO v_ent1;
   INSERT INTO corporate_entity (
-      code, legal_name, trading_name, niu, rccm, address, doc_prefix, default_language,
+      code, legal_name, trading_name, doc_prefix, default_language,
       legal_form, incorporation_date, incorporation_country, incorporation_place,
       share_capital, share_capital_currency, share_capital_paid_up,
       country_code, default_currency, accounting_framework, fiscal_year_start_month,
       email, phone, website, industry, description, headcount, timezone,
       vat_registered, registration_status)
-    VALUES ('SBX2','Smart Freight Yaoundé SARL','Smart Freight','M0209SBX0002','RC/YAO/2021/B/5678',
-            'Centre-ville, Yaoundé, Cameroun','SBY','fr',
+    VALUES ('SBX2','Smart Freight Yaoundé SARL','Smart Freight','SBY','fr',
             'SARL','2021-07-02','CM','Yaoundé',
             5000000, 'XAF', 5000000,
             'CM','XAF','OHADA',1,

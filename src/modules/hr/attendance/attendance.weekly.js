@@ -56,6 +56,7 @@
  * again on Tuesday (or a manual backfill) must not reopen it and ask again.
  */
 "use strict";
+const { dayFirst } = require("./attendance.text");
 
 const { logger } = require("../../../config/logger");
 const calendar = require("./attendance.calendar");
@@ -122,18 +123,20 @@ function isMonday(isoDate) {
  * cleared", and the answer would be that we agreed and just did not say so.
  */
 function composeWeekly({ weekStart, weekEnd, lateDays = [], totalMinutes = 0, waivedCount = 0 }) {
-  const dates = lateDays.map((d) => d.work_date);
+  const dates = lateDays.map((d) => dayFirst(d.work_date));
   const n = dates.length;
-  const subject = `Weekly lateness: ${weekStart} to ${weekEnd}`;
+  const from = dayFirst(weekStart);
+  const to = dayFirst(weekEnd);
+  const subject = `Weekly lateness, ${from} to ${to}`;
   const head =
     `You clocked in late on ${n} of your expected working day(s) in the week of ` +
-    `${weekStart} to ${weekEnd}, for a total of ${totalMinutes} minute(s).`;
+    `${from} to ${to}, for a total of ${totalMinutes} minute(s).`;
   const list = `\n\nThe day(s): ${dates.join(", ")}.`;
   const waived = waivedCount > 0
     ? `\n\n${waivedCount} further late day(s) that week were waived and are not counted here.`
     : "";
   const ask =
-    "\n\nThis is a summary of the week, not a charge for any one morning — each of " +
+    "\n\nThis is a summary of the week, not a charge for any one morning. Each of " +
     "those days was settled on its own. Please explain the pattern, and say what " +
     "would change it.";
   return { subject, body: `${head}${list}${waived}${ask}` };

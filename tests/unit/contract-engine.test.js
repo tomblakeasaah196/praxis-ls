@@ -89,9 +89,12 @@ function ctxOf(row, extra = {}) {
       rccm: "RC/DLA/2021/B/2060",
       niu: "M042116033580Q",
       address: "Avenue Douala Manga Bell, Douala",
+      // From Registrations (kind CNPS) and the registered office (EMP-03).
+      cnps: "123-4567890-A",
+      registered_city: "Douala",
     },
     representative: { full_name: "Paul ESSOMBA", title: "Managing Director" },
-    config: { employer_cnps: "123-4567890-A", signing_place: "Douala", collective_agreement: null, weekly_hours: null, leave_days_per_month: null },
+    config: { collective_agreement: null, weekly_hours: null, leave_days_per_month: null },
     amended: null,
     entityId: "e-1",
     today: "2026-12-03",
@@ -223,7 +226,8 @@ describe("where a value comes from", () => {
     const values = fields.resolve(ctxOf(rowOf("EMPLOYMENT", "en")), "en");
     expect(values.employee_name).toMatchObject({ text: "Ada MBARGA", source: "employee" });
     expect(values.company_name).toMatchObject({ text: "SMART LOGISTICS AND SERVICES LTD", source: "company" });
-    expect(values.company_cnps).toMatchObject({ text: "123-4567890-A", source: "settings" });
+    expect(values.company_cnps).toMatchObject({ text: "123-4567890-A", source: "company" });
+    expect(values.signing_place).toMatchObject({ text: "Douala", source: "company" });
     expect(values.weekly_hours.source).toBe("default");
   });
 
@@ -476,3 +480,25 @@ describe("the page it prints on", () => {
     }
   });
 });
+
+describe("company facts per entity (EMP-02, EMP-03)", () => {
+  it("names where a missing company fact is entered", () => {
+    const row = rowOf("EMPLOYMENT", "en");
+    const bare = ctxOf(row, { entity: { entity_id: "e-1", legal_name: "Example SARL", legal_form: "SARL" } });
+    const { review } = engine.compose(bare, row);
+    const byField = Object.fromEntries(review.filter((r) => r.fix).map((r) => [r.field, r.fix]));
+    expect(byField.company_cnps).toEqual({ entity_id: "e-1", tab: "Identity & registrations" });
+    expect(review.find((r) => r.code === "no_employer_cnps").message).toMatch(/Registrations/);
+    expect(review.find((r) => r.code === "no_employer_cnps").message).not.toMatch(/Configure/);
+  });
+
+  it("reads each entity's own collective agreement, else the company-wide one saved before", () => {
+    const value = { en: "Old agreement", fr: "Ancienne convention", by_entity: { "e-2": { en: "Commerce agreement", fr: "Convention du commerce" } } };
+    expect(engine.agreementFor(value, "e-2")).toEqual({ en: "Commerce agreement", fr: "Convention du commerce" });
+    expect(engine.agreementFor(value, "e-1")).toEqual({ en: "Old agreement", fr: "Ancienne convention" });
+    expect(engine.agreementFor({ by_entity: {} }, "e-1")).toBeNull();
+    expect(engine.agreementFor(null, "e-1")).toBeNull();
+    expect(engine.tenantConfig({ collective_agreement: value }, "e-2").collective_agreement.en).toBe("Commerce agreement");
+  });
+});
+
