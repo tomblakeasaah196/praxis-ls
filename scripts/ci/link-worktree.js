@@ -108,6 +108,9 @@ function main() {
     `Linked ${made} package(s) from ${mainRoot}; @praxis/shared is this worktree's own.` +
       (apps.length ? ` Linked ${apps.join(", ")}.` : ""),
   );
+  // A new worktree is where a wrong per-worktree core.hooksPath shows up first.
+  const hooks = require("./hooks-path").ensure(ROOT);
+  if (hooks) console.warn(hooks);
   return 0;
 }
 
