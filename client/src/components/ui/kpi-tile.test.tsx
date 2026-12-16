@@ -19,7 +19,8 @@ import { describe, it, expect, vi, afterEach } from "vitest";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
-import { KpiRow, KpiTile, phoneValueSize } from "./kpi-tile";
+import { KpiRow, KpiTile } from "./kpi-tile";
+import { phoneValueSize } from "./kpi-value-size";
 
 function stubCompact() {
   vi.stubGlobal(

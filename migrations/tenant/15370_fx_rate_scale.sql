@@ -16,6 +16,7 @@
 -- No view or index reads the column, and its CHECK (rate > 0) is unaffected.
 -- ============================================================================
 
+-- DESTRUCTIVE: nothing is lost. A wider scale holds every stored rate exactly; the cost is a rewrite of fx_rate_daily, one row per pair a day.
 ALTER TABLE fx_rate_daily ALTER COLUMN rate TYPE numeric(28,16);
 
 -- DOWN
