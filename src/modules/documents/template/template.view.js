@@ -77,20 +77,47 @@ const PERSON_REASONS = new Set(["READ_APPROVED", "ACKNOWLEDGED", "ACCEPTED"]);
 const isPerson = (s) => PERSON_REASONS.has(s.sign_reason) || s.party === "EXTERNAL";
 
 /**
+ * A contract signed on paper: HR marks it Signed and types who signed and when
+ * (`hr_contract.signed_on`, `signed_by_name`, `countersigned_by_name`). No
+ * signature row exists for those, so without this the panel read "Not yet" on
+ * both sides of a contract whose status says Signed.
+ */
+async function paperSigning(client, recordId) {
+  const { rows } = await client.query(
+    `SELECT signed_on, signed_by_name, countersigned_by_name
+       FROM hr_contract WHERE hr_contract_id = $1`,
+    [recordId],
+  );
+  return rows[0] || null;
+}
+
+/**
  * The contract's signing position, for Send for Signature (EMP-04): it can go
  * once the contract is issued and the company has signed, and not after the
- * person has. The same reading `hr_contract.sign.state` makes.
+ * person has. The same reading `hr_contract.sign.state` makes. Each side is its
+ * electronic signature when there is one, else what was recorded on paper; a
+ * Signed contract with nothing recorded still reads as signed, never "Not yet".
  */
-function contractSigning(status, sigs, recipient) {
+function contractSigning(status, sigs, recipient, paper = null) {
   const person = sigs.find(isPerson) || null;
   const company = sigs.find((s) => s !== person && !isPerson(s)) || null;
-  const at = (s) => (s ? { name: s.signer_name || null, at: s.signed_at } : null);
+  const p = paper || {};
+  const side = (s, paperName) => {
+    if (s) return { name: s.signer_name || null, at: s.signed_at, paper: false };
+    if (paperName || status === "SIGNED") return { name: paperName || null, at: p.signed_on || null, paper: true };
+    return null;
+  };
   let blocked = null;
   if (status !== "ISSUED") blocked = status === "SIGNED" ? "SIGNED" : "NOT_ISSUED";
-  else if (person) blocked = "SIGNED";
+  else if (person || p.signed_by_name) blocked = "SIGNED";
   else if (!company) blocked = "COMPANY_FIRST";
   else if (!recipient) blocked = "NO_EMAIL";
-  return { company: at(company), person: at(person), email: recipient || null, blocked };
+  return {
+    company: side(company, p.countersigned_by_name),
+    person: side(person, p.signed_by_name),
+    email: recipient || null,
+    blocked,
+  };
 }
 
 async function summary(client, { docType, recordId, language = null }) {
@@ -124,11 +151,21 @@ async function summary(client, { docType, recordId, language = null }) {
          resolves it again on the server and says plainly when there is none. */
       logger.warn({ err: err && err.message, doc_type: docType }, "[documents] view without the signer's address");
     }
-    signing = contractSigning(data.status, sigs, recipient);
+    signing = contractSigning(data.status, sigs, recipient, await paperSigning(client, recordId));
+  }
+
+  // A side signed on paper, with a date, is part of the story too.
+  const paperRows = [];
+  if (signing) {
+    for (const s of ["company", "person"]) {
+      const v = signing[s];
+      if (v && v.paper && v.at) paperRows.push({ at: v.at, kind: "signed", who: v.name, side: s, paper: true });
+    }
   }
 
   const linkEmails = new Set(links.map((l) => String(l.email || "").toLowerCase()));
   const history = [
+    ...paperRows,
     ...sigs.map((s) => ({ at: s.signed_at, kind: "signed", who: s.signer_name || null, side: isPerson(s) ? "person" : "company" })),
     ...links.map((l) => ({ at: l.sent_at, kind: "sign_link", who: l.full_name || l.email, status: l.status })),
     ...sends

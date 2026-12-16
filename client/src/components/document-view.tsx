@@ -162,14 +162,42 @@ function factValue(f: api.DocFact): string {
   }
 }
 
+/**
+ * The page heading is chrome, so English is Title Case ("Transit Order"); the
+ * template titles are sentence case because they also head the printed page.
+ * French is never retitled.
+ */
+const SMALL_WORDS = new Set(["a", "an", "and", "by", "for", "in", "of", "on", "or", "the", "to"]);
+function titleCaseEn(s: string): string {
+  return s
+    .split(" ")
+    .map((w, i) => (i > 0 && SMALL_WORDS.has(w) ? w : w.charAt(0).toUpperCase() + w.slice(1)))
+    .join(" ");
+}
+
 /** One line of history, as a sentence. */
 function historyText(h: api.DocHistoryItem): string {
   const who = h.who || tr("someone");
+  if (h.kind === "signed" && h.paper) {
+    return (h.side === "company" ? tr("Signed on paper for the company by {name}") : tr("Signed on paper by {name}")).replace("{name}", who);
+  }
   if (h.kind === "signed") {
     return (h.side === "company" ? tr("Signed for the company by {name}") : tr("Signed by {name}")).replace("{name}", who);
   }
   if (h.kind === "sign_link") return tr("Signing link sent to {name}").replace("{name}", who);
   return tr("Emailed to {name}").replace("{name}", who);
+}
+
+/** One side of the Signatures box: who and when, and "On paper" when HR recorded it by hand. */
+function SideValue({ side }: { side: api.DocSide | null }) {
+  if (!side) return <>{tr("Not yet")}</>;
+  const main = [side.name || tr("Signed"), side.at ? dateFmt(side.at) : null].filter(Boolean).join(", ");
+  return (
+    <>
+      {main}
+      {side.paper && <span className="block text-xs text-muted-foreground">{tr("On paper")}</span>}
+    </>
+  );
 }
 
 /** Why Send for Signature cannot go yet, in a sentence that names the way forward. */
@@ -232,6 +260,8 @@ export function DocumentPage() {
   const [lang, setLang] = React.useState<api.DocLang | null>(null);
   const [info, setInfo] = React.useState<api.DocView | null>(null);
   const [infoError, setInfoError] = React.useState<string | null>(null);
+  // The record is gone, or the link is wrong: one plain message, not two boxes.
+  const [missing, setMissing] = React.useState(false);
   const [pdf, setPdf] = React.useState<Blob | null>(null);
   const [pdfError, setPdfError] = React.useState<string | null>(null);
   const [busy, setBusy] = React.useState<string | null>(null);
@@ -242,10 +272,15 @@ export function DocumentPage() {
   React.useEffect(() => {
     let live = true;
     setInfoError(null);
+    setMissing(false);
     api
       .getDocumentView(docType, id, lang)
       .then((r) => live && setInfo(r))
-      .catch((e) => live && setInfoError(errMsg(e)));
+      .catch((e: unknown) => {
+        if (!live) return;
+        if ((e as { status?: number } | null)?.status === 404) setMissing(true);
+        else setInfoError(errMsg(e));
+      });
     return () => {
       live = false;
     };
@@ -272,7 +307,7 @@ export function DocumentPage() {
   const canSign = isContract && contracts("edit") && !!info?.signing && info.signing.blocked !== "SIGNED";
 
   const fr = currentLocale().startsWith("fr");
-  const typeName = info ? (fr ? info.title.fr : info.title.en) || info.title.en || "" : sp.get("title") || "";
+  const typeName = info ? (fr ? info.title.fr || info.title.en : titleCaseEn(info.title.en || "")) || "" : sp.get("title") || "";
   const heading = info ? [typeName, info.number].filter(Boolean).join(" ") : sp.get("title") || tr("Document");
   const recordRoute = RECORD_ROUTE[docType]?.(id);
 
@@ -359,6 +394,21 @@ export function DocumentPage() {
       : l === "en"
         ? tr("The attached document and this note are in English.")
         : tr("The attached document and this note are in both languages.");
+
+  if (missing) {
+    return (
+      <section className="w-full animate-fade-in">
+        <ErrorState
+          message={tr("This document no longer exists, or the link to it is wrong.")}
+          action={
+            <Button variant="outline" size="sm" icon={<ArrowLeftIcon width={16} height={16} />} onClick={() => navigate(-1)}>
+              {tr("Back")}
+            </Button>
+          }
+        />
+      </section>
+    );
+  }
 
   return (
     <section className="w-full animate-fade-in">
@@ -476,11 +526,11 @@ export function DocumentPage() {
               <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-2 text-sm">
                 <dt className="text-muted-foreground">{tr("Company")}</dt>
                 <dd className="text-right">
-                  {info.signing.company ? `${info.signing.company.name || tr("Signed")}, ${dateFmt(info.signing.company.at)}` : tr("Not yet")}
+                  <SideValue side={info.signing.company} />
                 </dd>
                 <dt className="text-muted-foreground">{tr("Employee")}</dt>
                 <dd className="text-right">
-                  {info.signing.person ? `${info.signing.person.name || tr("Signed")}, ${dateFmt(info.signing.person.at)}` : tr("Not yet")}
+                  <SideValue side={info.signing.person} />
                 </dd>
                 {info.signing.email && !info.signing.person && (
                   <>

@@ -132,6 +132,28 @@ describe("Send for Signature on the View page (EMP-04 rules)", () => {
     expect(view.contractSigning("ISSUED", [company, person], "a@example.com").blocked).toBe("SIGNED");
     expect(view.contractSigning("SIGNED", [company, person], "a@example.com").blocked).toBe("SIGNED");
   });
+  test("signed on paper: both sides read as signed, with the names HR typed", () => {
+    const paper = { signed_on: "2021-06-10", signed_by_name: "Awa Nkemelu", countersigned_by_name: "A. Director" };
+    const s = view.contractSigning("SIGNED", [], "a@example.com", paper);
+    expect(s.person).toEqual({ name: "Awa Nkemelu", at: "2021-06-10", paper: true });
+    expect(s.company).toEqual({ name: "A. Director", at: "2021-06-10", paper: true });
+    expect(s.blocked).toBe("SIGNED");
+  });
+  test("marked Signed with nothing recorded is still signed, never 'Not yet'", () => {
+    const s = view.contractSigning("SIGNED", [], null, { signed_on: null, signed_by_name: null, countersigned_by_name: null });
+    expect(s.person).toEqual({ name: null, at: null, paper: true });
+    expect(s.company).toEqual({ name: null, at: null, paper: true });
+  });
+  test("an electronic signature wins over a paper record of the same side", () => {
+    const s = view.contractSigning("SIGNED", [company], null, { signed_on: "2021-06-10", signed_by_name: "Awa Nkemelu", countersigned_by_name: "B. Other" });
+    expect(s.company).toMatchObject({ name: "A. Director", paper: false });
+    expect(s.person).toMatchObject({ name: "Awa Nkemelu", paper: true });
+  });
+  test("an issued contract with no paper names is not signed by anyone", () => {
+    const s = view.contractSigning("ISSUED", [], "a@example.com", { signed_on: null, signed_by_name: null, countersigned_by_name: null });
+    expect(s.person).toBeNull();
+    expect(s.company).toBeNull();
+  });
 });
 
 describe("the history beside the page", () => {

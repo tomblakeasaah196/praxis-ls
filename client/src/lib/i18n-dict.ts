@@ -2667,6 +2667,10 @@ export const en = {
     "Download": "Download",
     "Send the contract to sign?": "Send the contract to sign?",
     // The document View page (16/12/2026).
+    "Signed on paper for the company by {name}": "Signed on paper for the company by {name}",
+    "Signed on paper by {name}": "Signed on paper by {name}",
+    "On paper": "On paper",
+    "This document no longer exists, or the link to it is wrong.": "This document no longer exists, or the link to it is wrong.",
     "{from} to {to}": "{from} to {to}",
     "Signed for the company by {name}": "Signed for the company by {name}",
     "Signed by {name}": "Signed by {name}",
@@ -11699,6 +11703,10 @@ export const fr: Dict = {
     "Download": "Télécharger",
     "Send the contract to sign?": "Envoyer le contrat à signer ?",
     // The document View page (16/12/2026).
+    "Signed on paper for the company by {name}": "Signé sur papier pour la société par {name}",
+    "Signed on paper by {name}": "Signé sur papier par {name}",
+    "On paper": "Sur papier",
+    "This document no longer exists, or the link to it is wrong.": "Ce document n'existe plus, ou le lien est erroné.",
     "{from} to {to}": "du {from} au {to}",
     "Signed for the company by {name}": "Signé pour la société par {name}",
     "Signed by {name}": "Signé par {name}",

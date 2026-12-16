@@ -23,13 +23,18 @@ export type DocHistoryItem = {
   kind: "signed" | "sign_link" | "emailed";
   who: string | null;
   side?: "person" | "company";
+  /** Signed on paper and recorded by HR, not signed in Praxis. */
+  paper?: boolean;
   status?: string;
   subject?: string | null;
 };
 
+/** One side's signature: in Praxis, or on paper as HR recorded it (name and date may be missing). */
+export type DocSide = { name: string | null; at: string | null; paper: boolean };
+
 export type DocSigning = {
-  company: { name: string | null; at: string } | null;
-  person: { name: string | null; at: string } | null;
+  company: DocSide | null;
+  person: DocSide | null;
   email: string | null;
   /** Why Send for Signature cannot go yet; null when it can. */
   blocked: null | "NOT_ISSUED" | "COMPANY_FIRST" | "NO_EMAIL" | "SIGNED";

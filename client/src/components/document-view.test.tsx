@@ -128,6 +128,39 @@ describe("DocumentPage shows the real document", () => {
     expect(within(details).getByText(/^04 Jan\.? 2027$/)).toBeInTheDocument();
     expect(screen.queryByText(/Employee —/)).toBeNull();
   });
+
+  it("a contract signed on paper reads as signed on both sides, never 'Not yet'", async () => {
+    getView.mockResolvedValue({
+      ...CONTRACT,
+      status: "SIGNED",
+      signing: {
+        company: { name: "A. Director", at: "2021-06-10", paper: true },
+        person: { name: "Awa Nkemelu", at: "2021-06-10", paper: true },
+        email: "awa@example.com",
+        blocked: "SIGNED",
+      },
+      history: [{ at: "2021-06-10", kind: "signed", who: "Awa Nkemelu", side: "person", paper: true }],
+    });
+    pdfOf(1);
+    open("EMPLOYMENT_CONTRACT");
+    const details = await screen.findByRole("complementary", { name: "Document Details" });
+    expect(within(details).getByText("A. Director, 10 Jun 2021")).toBeInTheDocument();
+    expect(within(details).getAllByText("On paper")).toHaveLength(2);
+    expect(within(details).queryByText("Not yet")).toBeNull();
+    expect(within(details).getByText("Signed on paper by Awa Nkemelu")).toBeInTheDocument();
+    // Signed already: no signing link to point at.
+    expect(within(details).queryByText("Link Goes To")).toBeNull();
+  });
+
+  it("a record that no longer exists gets one plain message and a way back", async () => {
+    getView.mockRejectedValue(Object.assign(new Error("No FINAL_INVOICE abc"), { status: 404 }));
+    getPdf.mockRejectedValue(Object.assign(new Error("No FINAL_INVOICE abc"), { status: 404 }));
+    open("FINAL_INVOICE");
+    expect(await screen.findByText("This document no longer exists, or the link to it is wrong.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Back" })).toBeInTheDocument();
+    expect(screen.queryByText(/No FINAL_INVOICE/)).toBeNull();
+    expect(screen.queryByRole("button", { name: "Send" })).toBeNull();
+  });
 });
 
 describe("Send", () => {
@@ -146,7 +179,7 @@ describe("Send", () => {
     getView.mockResolvedValue({
       ...CONTRACT,
       status: "ISSUED",
-      signing: { company: { name: "A. Director", at: "2026-12-16T10:00:00Z" }, person: null, email: "awa@example.com", blocked: null },
+      signing: { company: { name: "A. Director", at: "2026-12-16T10:00:00Z", paper: false }, person: null, email: "awa@example.com", blocked: null },
     });
     pdfOf(1);
     sendToSign.mockResolvedValue({ request_id: "r1", sent_to: "awa@example.com", full_name: "Awa Nkemelu", expires_at: null });
