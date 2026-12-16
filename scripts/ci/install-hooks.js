@@ -10,45 +10,17 @@
  * check has to be there as well. Nothing per machine is needed: the cloud
  * environment's setup script runs `npm ci`, and that runs this.
  *
- * A hooks folder somebody else configured (core.hooksPath set to anything
- * but .githooks) is left alone, with one line saying so.
- *
- * The setting is a RELATIVE path, which git resolves against the root of the
- * working tree a hook runs in. So every worktree uses its own branch's
- * .githooks/, and a branch older than the hook simply has none.
+ * What counts as "pointed at the right place", and what is corrected or left
+ * alone, is scripts/ci/hooks-path.js, shared with `npm run ci`, link-worktree.js
+ * and the push check run by hand.
  */
 "use strict";
 
-const { execFileSync } = require("child_process");
 const path = require("path");
 
-function install() {
-  if (process.env.GITHUB_ACTIONS) return;
-  const root = path.resolve(__dirname, "../..");
-  const inside = execFileSync("git", ["rev-parse", "--is-inside-work-tree"], {
-    cwd: root,
-    encoding: "utf8",
-    stdio: ["ignore", "pipe", "ignore"],
-  }).trim();
-  if (inside !== "true") return;
-  const current = (() => {
-    try {
-      return execFileSync("git", ["config", "--get", "core.hooksPath"], { cwd: root, encoding: "utf8" }).trim();
-    } catch {
-      return "";
-    }
-  })();
-  if (current === ".githooks") return;
-  if (current) {
-    console.warn(`git hooks: core.hooksPath is already "${current}", so the pre-push check was not turned on. To use it: git config core.hooksPath .githooks`);
-    return;
-  }
-  execFileSync("git", ["config", "core.hooksPath", ".githooks"], { cwd: root });
-  console.warn("git hooks: pre-push checks are on (.githooks/). Emergencies only: git push --no-verify");
-}
-
 try {
-  install();
+  const said = require("./hooks-path").ensure(path.resolve(__dirname, "../.."));
+  if (said) console.warn(said);
 } catch {
-  // No git, or not a checkout: nothing to install.
+  // No git, or not a checkout: nothing to install, and an install never fails for it.
 }

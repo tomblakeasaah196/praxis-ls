@@ -118,6 +118,8 @@ function appOf(gate) {
 
 function main() {
   const started = Date.now();
+  const hooks = require("./hooks-path").ensure(ROOT);
+  if (hooks) console.warn(hooks);
   const head = git("rev-parse", "HEAD");
   const files = new Set();
   for (const { ref, sha } of pushedShas()) {
