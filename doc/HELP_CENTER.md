@@ -852,7 +852,7 @@ verified, CI driven to green, merged. Add the chapter to the table below.
 | Finance | | | | |
 | Costing | | | | |
 | People & HR | | | | |
-| Master Data | `master-data.md` (the Configure introduction and the nine sections), and one chapter per group: `master-data-parties.md` (Clients, Suppliers, Corporate Entities), `master-data-money.md` (Treasury, Currencies, Tax; amending a tax rate stays in `finance-law-rates.md`) and `master-data-services.md` (Service Types, Financial Dictionary, Expense Rates) | 1, 10, 11 and 10 pictures | group 1: `mdp1-clients-and-suppliers`, `mdp2-your-companies` (filmed 15/12/2026, 31 moments); group 2 to come in its own chat; group 3 being filmed | 15/12/2026 |
+| Master Data | `master-data.md` (the Configure introduction and the nine sections), and one chapter per group: `master-data-parties.md` (Clients, Suppliers, Corporate Entities), `master-data-money.md` (Treasury, Currencies, Tax; amending a tax rate stays in `finance-law-rates.md`) and `master-data-services.md` (Service Types, Financial Dictionary, Expense Rates) | 1, 10, 11 and 10 pictures | group 1: `mdp1-clients-and-suppliers`, `mdp2-your-companies` (filmed 15/12/2026, 31 moments); group 2 to come in its own chat; group 3: `mds1-services-costs-rates` (filmed 16/12/2026, 13 moments) | 16/12/2026 |
 | Library (Vault & Compliance until 10/12/2026) | `library.md` (Documents and Trash), with `library.fr.md`; audit and tracker `doc/LIBRARY_AUDIT_2026-12-15.md` | 12 pictures | `lib1-library` (5:11, 9 chapters), 14 moments | 15/12/2026 |
 | Control (Governance & Security and AI Control, merged with part of Vault & Compliance 10/12/2026) | `control.md` and `control.fr.md` (the nine tabs: Overview, Approvals, Approval Chains, Compliance Flags, Users, Roles, Portal Access, Audit Log, AI Control) | 15 pictures | `ctl1-people-and-access` (Part 1, 8:06), `ctl2-decisions-and-the-record` (Part 2, 7:35), filmed 16/12/2026, 29 moments | 16/12/2026 |
 | Settings & Admin | `settings-admin.md` (Appearance, Login Screen, App & PWA, Website Pages, Document Numbering, Document Templates, Calls, Module Catalogue); audit and tracker `doc/SETTINGS_ADMIN_AUDIT_2026-12-15.*` | 11 pictures | to be filmed in its own chat after the chapter merges | 15/12/2026 |
@@ -1096,3 +1096,13 @@ And while building PR 1, found and not fixed there (each belongs to another PR o
   role"); Compliance Flags kept the flags of an archived, deleted or discarded party under a bare
   reference. The chapter now says Approvals lists the requests you may decide, every one for the CEO,
   and that **Start From** on a new role is the CEO's. Five pictures were retaken.
+- 16/12/2026 · JBS Praxis with the Master Data group 3 chat · Group 3 filmed as Master Data part 4,
+  **Vos services, coûts et tarifs** (`mds1-services-costs-rates`, 6:03, 7 chapters): Service Types and a
+  service's page (Josiane), its milestone chain (Brice), its lines and money, the Financial Dictionary and its
+  posting rules (Serge), and Expense Rates, where a CMA CGM rate is set for later and withdrawn again, with the
+  dictionary and a line's rates on Serge's phone. Manifest in `doc/manual/videos/`, 13 `video:` moments in
+  `master-data-services.md` and its French. Numbered part 4 of 4 so group 2's video sorts before it. Fixed while
+  filming, each with a test: a service's **Realised Margin** counted the cost of files not yet billed (-305%),
+  a #D line's header said "Disbursement" twice, and a rate cell broke a figure and a day over five lines; and
+  in the ground, `ensureMasterDataMoney` marked a bank account verified without who verified it, which stopped
+  the Master Data pictures on a copy with that check.

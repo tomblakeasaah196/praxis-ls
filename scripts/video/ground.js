@@ -2536,4 +2536,41 @@ async function resetControlTakes(log = () => {}) {
   }
 }
 
-module.exports = { SLUG, ORIGIN, PASSWORD, guard, tenantClient, applyBranding, switchOnAssistant, ensureSettingsData, ensureEntity, ensureCast, ensureSandboxData, ensureMasterDataParties, ensureMasterDataMoney, resetMasterDataTakes, MASTER_DATA_TAKE_CLIENTS, newCompanyGrantStatement, ensureWorkspaceData, ensureCommsData, resetCommsTakes, steady, ensureSupportData, praxisAnswers, SUPPORT_TICKETS, ensureMyHrData, ensureMyPapers, resetMyHrTakes, forgetLeaveRequests, MY_HR_LEAVE_REASONS, lateDay, spokenDay, WORKSPACE_DAY, shiftDay, byDay, monthBefore, invite, ready, resetSecurity, setQuickPin, enableAuthenticator, codeFor, freshCode, ensureMasterDataServices, ensureLibraryData, ensureControlData, ensureControlVideoData, resetControlTakes, CONTROL_TAKES, CONTROL_AI_QUESTIONS, resetLibraryTakes, LIBRARY_TAKE_TITLES };
+/**
+ * Master Data group 3's video sets a CMA CGM rate for a later day on Ocean Freight (#D081) and withdraws it in the
+ * same take. A take stopped between the two leaves the scheduled rate, so every shot that writes calls this first:
+ * any CMA CGM 20-foot rate on #D081 starting after today is withdrawn through the product's own rule, which reopens
+ * the rate before it. TEST only.
+ */
+async function resetMasterDataServicesTakes(log = console.warn, { later: setLater = null } = {}) {
+  const c = await tenantClient(SLUG, "sandbox");
+  const rates = require("../../src/modules/master/expense_rate/expense_rate.service");
+  try {
+    const later = (await c.query(
+      `SELECT er.* FROM expense_rate er
+         JOIN dictionary_item di ON di.dictionary_item_id = er.dictionary_item_id
+         JOIN rate_provider rp ON rp.rate_provider_id = er.rate_provider_id
+         JOIN dictionary_ref ct ON ct.ref_id = er.container_type_ref_id
+        WHERE di.code::text = '#D081' AND rp.code = 'CMA_CGM' AND ct.code = 'FT20' AND er.effective_from > CURRENT_DATE
+        ORDER BY er.effective_from DESC`,
+    )).rows;
+    for (const rate of later) await rates.withdrawCore(c, rate);
+    if (later.length) log(`services: ${later.length} CMA CGM rate(s) set by a take withdrawn`);
+    // A take that withdraws a rate needs one set for later to withdraw: `{ later: { rate, from } }`.
+    if (setLater) {
+      const scope = (await c.query(
+        `SELECT di.dictionary_item_id, rp.rate_provider_id, ct.ref_id
+           FROM dictionary_item di, rate_provider rp, dictionary_ref ct
+          WHERE di.code::text = '#D081' AND rp.code = 'CMA_CGM' AND ct.kind = 'CONTAINER_TYPE' AND ct.code = 'FT20'`,
+      )).rows[0];
+      await rates.create(c, {
+        dictionaryItemId: scope.dictionary_item_id, rateProviderId: scope.rate_provider_id, containerTypeRefId: scope.ref_id,
+        rate: setLater.rate, currency: "XAF", effectiveFrom: setLater.from, actor: {},
+      });
+    }
+  } finally {
+    await c.end();
+  }
+}
+
+module.exports = { SLUG, ORIGIN, PASSWORD, guard, tenantClient, applyBranding, switchOnAssistant, ensureSettingsData, ensureEntity, ensureCast, ensureSandboxData, ensureMasterDataParties, ensureMasterDataMoney, resetMasterDataTakes, MASTER_DATA_TAKE_CLIENTS, newCompanyGrantStatement, ensureWorkspaceData, ensureCommsData, resetCommsTakes, steady, ensureSupportData, praxisAnswers, SUPPORT_TICKETS, ensureMyHrData, ensureMyPapers, resetMyHrTakes, forgetLeaveRequests, MY_HR_LEAVE_REASONS, lateDay, spokenDay, WORKSPACE_DAY, shiftDay, byDay, monthBefore, invite, ready, resetSecurity, setQuickPin, enableAuthenticator, codeFor, freshCode, ensureMasterDataServices, ensureLibraryData, ensureControlData, ensureControlVideoData, resetControlTakes, CONTROL_TAKES, CONTROL_AI_QUESTIONS, resetLibraryTakes, LIBRARY_TAKE_TITLES, resetMasterDataServicesTakes };
