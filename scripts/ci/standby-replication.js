@@ -74,15 +74,24 @@ async function waitInStep(dbs, { minutes = 15, quiet = false } = {}) {
     let allGood = true;
     for (const db of dbs) {
       const s = await agent.measure(db);
-      if (s.subscribed && s.tablesReady === s.tablesTotal) {
+      // New tables are picked up only once the copy has replayed everything
+      // the main server did: the heartbeat measure() just wrote has come
+      // through, and the main server runs nothing else meanwhile. Picked up
+      // while the replay was still running the last migrations, the agent
+      // raced it: a table it had listed was dropped by a later migration
+      // before its guard went on ("relation sandbox.qes_envelope does not
+      // exist"), or the two took the same tables' locks in opposite orders
+      // ("deadlock detected"). That failed about one run in eighteen, on main
+      // too (15 and 16 Dec 2026). The agent now survives both (one table per
+      // transaction, a dropped table skipped), but this test waits on the
+      // condition rather than counting on that, so it has no timing in it.
+      if (!s.caughtUp) allGood = false;
+      if (s.subscribed && s.tablesReady === s.tablesTotal && s.caughtUp) {
         const gaps = await agent.pickUpNewTables(db);
-        // A table published on main and not yet on the copy is one whose
-        // CREATE is still on its way down the stream: step 3 ends with the
-        // sandbox pass, so the last table it creates is checked milliseconds
-        // after it was made. That is "not caught up yet", like lag, and only
-        // a failure if it is still missing when the step's time runs out.
-        // (Thrown at once, it failed PRs on whichever table came last, and
-        // passed main only when the stream happened to be quick.)
+        // A table published on main and not on the copy, once the stream has
+        // caught up, can still be one made by a change that waits among the
+        // deferred ones (applied below). So it is a failure only if it is still
+        // missing when the step's time runs out.
         if (gaps.absent.length) {
           allGood = false;
           absent.push(`${db}: ${gaps.absent.join(", ")}`);

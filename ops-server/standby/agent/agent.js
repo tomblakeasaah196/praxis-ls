@@ -459,9 +459,15 @@ async function addGuards(cli) {
   const { rows } = await cli.query(objects.UNGUARDED_TABLES_SQL);
   if (!rows.length) return 0;
   // One round trip for all of them: over the tunnel, four statements a table
-  // for 840 tables took minutes.
-  const all = rows.flatMap((r) => objects.guardSql(r.rel));
-  await cli.query(`BEGIN; SET LOCAL praxis.no_capture = 'on'; ${all.join("; ")}; COMMIT;`);
+  // for 840 tables took minutes. A transaction per table, and a table the
+  // replay dropped meanwhile skipped (objects.guardsSql says why).
+  try {
+    await cli.query(objects.guardsSql(rows.map((r) => r.rel)));
+  } catch (err) {
+    // The rest of the batch was abandoned with the failed table's transaction.
+    await cli.query("ROLLBACK").catch(() => {}); // @silent:teardown the error below is the one to report
+    throw err;
+  }
   return rows.length;
 }
 
@@ -583,7 +589,7 @@ async function buildCopy(db, { source = CFG.mainDb, target = CFG.localDb, subNam
 
 /** What one copy looks like now (no writes, except the heartbeat on the source). */
 async function measure(db, { source = CFG.mainDb, target = CFG.localDb, subName = plan.subName(db) } = {}) {
-  const out = { db, exists: false, subscribed: false, running: false, tablesTotal: 0, tablesReady: 0, lagSeconds: null, lagBytes: null, deferred: 0, error: null };
+  const out = { db, exists: false, subscribed: false, running: false, tablesTotal: 0, tablesReady: 0, lagSeconds: null, lagBytes: null, caughtUp: false, deferred: 0, error: null };
   const present = await withDb(target, "postgres", async (cli) => (await cli.query("SELECT 1 FROM pg_database WHERE datname = $1", [db])).rows.length > 0);
   if (!present) return out;
   out.exists = true;
@@ -622,6 +628,9 @@ async function measure(db, { source = CFG.mainDb, target = CFG.localDb, subName 
     for (;;) {
       const r = (await cli.query("SELECT beat_at, clock_timestamp() AS now FROM praxis_standby.beat WHERE id = 1")).rows[0];
       if (r && r.beat_at >= wrote) {
+        // Everything the source committed before this beat has now been
+        // applied here, schema changes included.
+        out.caughtUp = true;
         out.lagSeconds = Math.max(0, (Date.now() - wrote.getTime()) / 1000);
         return;
       }
@@ -657,12 +666,25 @@ async function pickUpNewTables(db, { source = CFG.mainDb, target = CFG.localDb, 
     // compare in one form.
     const norm = (t) => (t.includes(".") ? t : `public.${t}`);
     const gaps = plan.tableGaps(published.map(norm), subscribed.map(norm), local.map(norm));
-    if (gaps.toAdd.length) {
+    // REFRESH looks up every published table on the copy and fails outright
+    // ("relation ... does not exist") while one has not arrived yet: a table
+    // absent here is still on its way down the stream, so wait for it.
+    if (gaps.toAdd.length && !gaps.absent.length) {
       await addGuards(cli);
-      await cli.query("BEGIN");
-      await cli.query("SET LOCAL session_replication_role = replica");
-      for (const t of gaps.toAdd) await cli.query(`DELETE FROM ${t}`);
-      await cli.query("COMMIT");
+      // Each table cleared in a transaction of its own, for the reasons
+      // objects.guardsSql gives: a table the replay has dropped since it was
+      // listed has nothing to clear, and one lock at a time never deadlocks.
+      for (const t of gaps.toAdd) {
+        await cli.query("BEGIN");
+        try {
+          await cli.query("SET LOCAL session_replication_role = replica");
+          await cli.query(`DELETE FROM ${t}`);
+          await cli.query("COMMIT");
+        } catch (err) {
+          await cli.query("ROLLBACK");
+          if (err.code !== "42P01") throw err; // undefined_table: dropped by the replay, nothing to clear
+        }
+      }
       await cli.query(`ALTER SUBSCRIPTION ${ident(subName)} REFRESH PUBLICATION WITH (copy_data = true)`);
       log("new tables picked up", { db, tables: gaps.toAdd });
     }
