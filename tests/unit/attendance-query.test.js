@@ -34,7 +34,7 @@ describe("what the employee is asked at the punch", () => {
     const q = composeQuery({
       rule: LATENESS, workDate: "2026-08-18", minutesLate: 90, expectedStart: "08:00", deduction: 0,
     });
-    expect(q.subject).toBe("Lateness deduction — 2026-08-18");
+    expect(q.subject).toBe("Lateness deduction, 18/08/2026");
     expect(q.body).toContain("90 minute(s) after your 08:00 start");
     expect(q.body).toContain("Please explain.");
   });
@@ -100,7 +100,7 @@ describe("absence", () => {
     // There is no punch. A body that says "you clocked in null minutes after
     // your null start" is what the shared writer exists to prevent.
     const q = composeQuery({ rule: ABSENCE, workDate: "2026-08-18", absent: true, deduction: 15000, settled: true });
-    expect(q.body).toContain("recorded absent on 2026-08-18");
+    expect(q.body).toContain("recorded absent on 18/08/2026");
     expect(q.body).not.toMatch(/clocked in/);
     expect(q.body).toContain("no approved leave");
   });
