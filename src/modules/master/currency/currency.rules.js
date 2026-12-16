@@ -116,7 +116,7 @@ function convert(amount, rateRow) {
  *
  * Precision: division can produce long decimals, so we round to 8 dp, keeping the
  * pure math and the persisted value identical for tests. The column itself has held
- * 16 places since migration 15370 (a rate typed by hand reads back as typed); a
+ * 16 places since migration 15380 (a rate typed by hand reads back as typed); a
  * rebase, made once before anything is posted, still writes 8.
  */
 function round8(n) {

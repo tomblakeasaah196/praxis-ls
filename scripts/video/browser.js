@@ -31,4 +31,27 @@ function launch(options = {}) {
   return playwright().chromium.launch({ executablePath: chromiumPath(), ...options });
 }
 
-module.exports = { playwright, launch, chromiumPath };
+/**
+ * The flags that point a filming browser at THIS machine while every address reads as the tenant's own
+ * (`origin`, e.g. http://smartls.praxisls.com), for the videos and the Help Center's pictures alike.
+ *
+ * EVERY PORT of the tenant's host, not only the page's. The origin is treated as secure (passkeys, the
+ * clipboard and Web Locks need a secure context), so Chromium upgrades the app's live socket from ws:// to
+ * wss://, port 443. Mapping only port 80 sent that socket out through the network to the DEPLOYED tenant,
+ * which refused this copy's token (INVALID_TOKEN); the app then refreshed its session on every retry, and a
+ * refresh cut short by the shot's first page load presented a rotated token and ended the session
+ * (doc/TRAINING_VIDEOS.md §7, 15/12/2026). Mapped here, the socket stays on this machine and simply fails.
+ */
+function localArgs(origin, port, env = process.env) {
+  const host = new URL(origin);
+  // A machine whose outbound traffic goes through a proxy (a cloud session's HTTPS_PROXY) sends wss:// to
+  // the proxy, which resolves the name itself, past the rule above: the tenant's host bypasses it.
+  const proxy = env.HTTPS_PROXY || env.https_proxy;
+  return [
+    `--host-resolver-rules=MAP ${host.hostname} 127.0.0.1:${port}`,
+    `--unsafely-treat-insecure-origin-as-secure=${host.origin}`,
+    ...(proxy ? [`--proxy-server=${proxy}`, `--proxy-bypass-list=${host.hostname}`] : []),
+  ];
+}
+
+module.exports = { playwright, launch, chromiumPath, localArgs };

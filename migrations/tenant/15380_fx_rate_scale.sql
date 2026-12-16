@@ -1,5 +1,5 @@
 -- ============================================================================
--- TENANT DB: 15370 an exchange rate keeps the figure that was typed.
+-- TENANT DB: 15380 an exchange rate keeps the figure that was typed.
 --
 -- Found filming the Master Data video on money (16/12/2026, doc/TRAINING_VIDEOS.md
 -- §7). Rates are stored base-first ("1 XAF = r USD") and read foreign-first

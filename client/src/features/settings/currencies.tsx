@@ -205,7 +205,7 @@ function fmtSig(n: number) {
 
 /** The inverse of `quoted`, rounded to the column's numeric(28,16) scale so
  *  the form can show what will actually be saved. At eight places (the column
- *  before migration 15370) 1 / 615 kept six digits and read back as 614.999. */
+ *  before migration 15380) 1 / 615 kept six digits and read back as 614.999. */
 function storedFromQuoted(v: number): number {
   return v > 0 ? Number((1 / v).toFixed(16)) : NaN;
 }

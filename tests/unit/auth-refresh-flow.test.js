@@ -49,11 +49,15 @@ const jwt = require("jsonwebtoken");
 // orchestration-outbox.test.js.
 
 let mockSession = null; // the row getActiveSession returns
+// Set to make the next rotateRefreshJti lose the race: another refresh of the
+// same session rotated it first, to this state (see "two refreshes at once").
+let mockRaceTo = null;
 let mockHolderStatus = "ACTIVE"; // the account's status, D2
 const mockCalls = {
   killSession: [],
   touchSession: [],
   setRefreshJti: [],
+  rotateRefreshJti: [],
   removeSession: [],
   invalidateUser: [],
   events: [],
@@ -75,6 +79,21 @@ jest.mock("../../src/modules/security/app_user/app_user.repo", () => ({
     // present the OLD token on a second call and get real reuse detection,
     // rather than a hand-asserted approximation of it.
     if (mockSession) mockSession.refresh_jti = jti;
+  },
+  // The compare-and-set rotation refresh() uses (migration 15370), reflected
+  // back the way the UPDATE writes it: the token rotated from, and "just now".
+  rotateRefreshJti: async (client, sid, fromJti, toJti) => {
+    mockCalls.rotateRefreshJti.push({ sid, fromJti, toJti });
+    if (mockRaceTo) {
+      Object.assign(mockSession, mockRaceTo);
+      mockRaceTo = null;
+      return false;
+    }
+    if (!mockSession || (mockSession.refresh_jti || null) !== (fromJti || null)) return false;
+    mockSession.previous_refresh_jti = mockSession.refresh_jti;
+    mockSession.refresh_jti = toJti;
+    mockSession.rotated_seconds_ago = 0;
+    return true;
   },
   roleNames: async () => [],
 }));
@@ -173,6 +192,7 @@ describe("refresh() end to end (TC-Q2)", () => {
   beforeEach(() => {
     mockSession = liveSession();
     mockHolderStatus = "ACTIVE";
+    mockRaceTo = null;
     for (const k of Object.keys(mockCalls)) mockCalls[k].length = 0;
   });
 
@@ -273,10 +293,12 @@ describe("refresh() end to end (TC-Q2)", () => {
       const token = makeRefreshToken({ jti: "jti-1" });
       const out = await svc.refresh(client, { refreshToken: token });
 
-      expect(mockCalls.setRefreshJti).toHaveLength(1);
-      const stamped = mockCalls.setRefreshJti[0];
+      expect(mockCalls.rotateRefreshJti).toHaveLength(1);
+      const stamped = { sid: mockCalls.rotateRefreshJti[0].sid, jti: mockCalls.rotateRefreshJti[0].toJti };
       expect(stamped.sid).toBe(SID);
       expect(stamped.jti).not.toBe("jti-1");
+      // Rotated FROM the token presented, so a concurrent rotation loses.
+      expect(mockCalls.rotateRefreshJti[0].fromJti).toBe("jti-1");
 
       // The returned token must be the one that was stamped — if these drift,
       // the client stores a token the server will treat as reuse on next use.
@@ -294,6 +316,8 @@ describe("refresh() end to end (TC-Q2)", () => {
       const original = makeRefreshToken({ jti: "jti-1" });
       await svc.refresh(client, { refreshToken: original });
       expect(mockCalls.killSession).toHaveLength(0);
+      // ...presented once the grace window for a lost answer has passed.
+      mockSession.rotated_seconds_ago = svc.REFRESH_GRACE_SECONDS + 1;
 
       const err = await expectRejection(
         svc.refresh(client, { refreshToken: original }),
@@ -327,7 +351,7 @@ describe("refresh() end to end (TC-Q2)", () => {
         svc.refresh(client, { refreshToken: stale }),
         "SESSION_REVOKED",
       );
-      expect(mockCalls.setRefreshJti).toHaveLength(0);
+      expect(mockCalls.rotateRefreshJti).toHaveLength(0);
       expect(mockCalls.touchSession).toHaveLength(0);
     });
 
@@ -341,8 +365,78 @@ describe("refresh() end to end (TC-Q2)", () => {
       });
       expect(out.access_token).toBeTruthy();
       expect(mockCalls.killSession).toHaveLength(0);
-      expect(mockCalls.setRefreshJti).toHaveLength(1);
-      expect(mockCalls.setRefreshJti[0].jti).toBeTruthy();
+      expect(mockCalls.rotateRefreshJti).toHaveLength(1);
+      expect(mockCalls.rotateRefreshJti[0].toJti).toBeTruthy();
+    });
+  });
+
+  describe("the grace window on a lost answer (doc/AUTH_SESSIONS.md, Trap 2)", () => {
+    // The answer to a refresh can be lost after the server rotated: a page load
+    // cancels the request, a phone drops its connection. The retry presents the
+    // token just rotated away. Met filming the Library video on 15/12/2026,
+    // where it ended the session mid-take.
+    const jtiOf = (out) => jwt.verify(out.refresh_token, config.JWT_REFRESH_SECRET).jti;
+
+    it("answers a retry with the token just rotated away, with the session's current token", async () => {
+      const original = makeRefreshToken({ jti: "jti-1" });
+      const lost = await svc.refresh(client, { refreshToken: original });
+      const current = jtiOf(lost);
+
+      const retry = await svc.refresh(client, { refreshToken: original });
+      expect(jtiOf(retry)).toBe(current);
+      expect(retry.access_token).toBeTruthy();
+      expect(mockCalls.killSession).toHaveLength(0);
+      // Not rotated again: a retry cannot slide the window forward.
+      expect(mockCalls.rotateRefreshJti).toHaveLength(1);
+      expect(mockSession.refresh_jti).toBe(current);
+    });
+
+    it("keeps answering retries inside the window, and the re-issued token renews normally", async () => {
+      const original = makeRefreshToken({ jti: "jti-1" });
+      const current = jtiOf(await svc.refresh(client, { refreshToken: original }));
+      mockSession.rotated_seconds_ago = svc.REFRESH_GRACE_SECONDS;
+      const again = await svc.refresh(client, { refreshToken: original });
+      expect(jtiOf(again)).toBe(current);
+
+      const next = await svc.refresh(client, { refreshToken: again.refresh_token });
+      expect(jtiOf(next)).not.toBe(current);
+      expect(mockCalls.rotateRefreshJti).toHaveLength(2);
+      expect(mockCalls.killSession).toHaveLength(0);
+    });
+
+    it("still applies the session's own rules inside the window", async () => {
+      const original = makeRefreshToken({ jti: "jti-1" });
+      await svc.refresh(client, { refreshToken: original });
+      mockSession.killed_at = new Date().toISOString();
+      await expectRejection(svc.refresh(client, { refreshToken: original }), "SESSION_REVOKED");
+    });
+
+    it("revokes on a token older than the one the session was rotated from, even inside the window", async () => {
+      const first = makeRefreshToken({ jti: "jti-1" });
+      const second = await svc.refresh(client, { refreshToken: first });
+      await svc.refresh(client, { refreshToken: second.refresh_token });
+      expect(mockSession.rotated_seconds_ago).toBe(0);
+
+      const err = await expectRejection(svc.refresh(client, { refreshToken: first }), "SESSION_REVOKED");
+      expect(err.message).toMatch(/reuse/i);
+      expect(mockCalls.killSession).toHaveLength(1);
+    });
+
+    it("two refreshes at once: the one that loses the rotation gets where it went", async () => {
+      // Both read jti-1 as current; the other one rotated it to jti-2 first.
+      mockRaceTo = { refresh_jti: "jti-2", previous_refresh_jti: "jti-1", rotated_seconds_ago: 0 };
+      const out = await svc.refresh(client, { refreshToken: makeRefreshToken({ jti: "jti-1" }) });
+      expect(jtiOf(out)).toBe("jti-2");
+      expect(mockCalls.killSession).toHaveLength(0);
+    });
+
+    it("refuses, without ending the session, when the race left it somewhere this token cannot follow", async () => {
+      mockRaceTo = { refresh_jti: "jti-3", previous_refresh_jti: "jti-2", rotated_seconds_ago: 0 };
+      await expectRejection(
+        svc.refresh(client, { refreshToken: makeRefreshToken({ jti: "jti-1" }) }),
+        "SESSION_REVOKED",
+      );
+      expect(mockCalls.killSession).toHaveLength(0);
     });
   });
 
@@ -469,7 +563,7 @@ describe("refresh() end to end (TC-Q2)", () => {
       expect(err.message).toMatch(/8 hours/);
       expect(mockCalls.killSession).toHaveLength(1);
       expect(mockCalls.removeSession).toHaveLength(1);
-      expect(mockCalls.setRefreshJti).toHaveLength(0);
+      expect(mockCalls.rotateRefreshJti).toHaveLength(0);
       const logout = mockCalls.events.filter((e) => e.eventTypeKey === "auth.logged_out");
       expect(logout[0].payload).toMatchObject({ reason: "session_max_age" });
     });
@@ -596,7 +690,7 @@ describe("refresh() end to end (TC-Q2)", () => {
         token = out.refresh_token;
       }
       expect(mockCalls.killSession).toHaveLength(0);
-      expect(mockCalls.setRefreshJti).toHaveLength(3);
+      expect(mockCalls.rotateRefreshJti).toHaveLength(3);
     });
   });
 });
