@@ -478,6 +478,63 @@ export function applyPendingUpdate(): void {
     .catch(() => reload());
 }
 
+/** How long a stale-chunk recovery waits for the newest build before reloading anyway. */
+const NEWEST_BUILD_BACKSTOP_MS = 8000;
+
+/**
+ * Reload onto the NEWEST build, for a tab that asked for code an update has
+ * since replaced (chunk-reload.ts).
+ *
+ * A plain reload is not enough, and that is what "A screen's code would not
+ * load, even after a reload" was (22 times in the week to 16/12/2026): the tab
+ * is controlled by the service worker of the build it opened with, and that
+ * worker answers the reload with the SAME old shell, naming the same files
+ * that are gone. So this first asks the server for the newest worker, lets it
+ * finish installing, tells it to take over, and reloads once it has, or after
+ * a short backstop, so a wedged worker never leaves the person waiting.
+ */
+export function reloadIntoNewestBuild(): void {
+  let reloaded = false;
+  const reload = () => {
+    if (reloaded) return;
+    reloaded = true;
+    window.location.reload();
+  };
+  const sw = navigator.serviceWorker;
+  if (!sw) {
+    reload();
+    return;
+  }
+  window.setTimeout(reload, NEWEST_BUILD_BACKSTOP_MS);
+  sw.addEventListener("controllerchange", reload, { once: true });
+
+  const handOver = (reg: ServiceWorkerRegistration) => {
+    const next = reg.waiting || reg.installing;
+    // Nothing newer than what runs: the running worker already holds the
+    // newest shell, so a plain reload lands on it.
+    if (!next) return reload();
+    const step = () => {
+      if (next.state === "installed") next.postMessage({ type: "SKIP_WAITING" });
+      else if (next.state === "activating" || next.state === "activated") reload();
+      else if (next.state === "redundant") reload();
+    };
+    next.addEventListener?.("statechange", step);
+    step();
+  };
+
+  sw.getRegistration()
+    .then((reg) => {
+      if (!reg) return reload();
+      // Ask for the newest worker first; if the check itself fails (offline),
+      // hand over whatever is already waiting.
+      return reg.update().then(
+        () => handOver(reg),
+        () => handOver(reg),
+      );
+    })
+    .catch(() => reload());
+}
+
 /** Test seam: drop the module's state between cases. Not used by the app. */
 export function __resetPwaUpdate(): void {
   updateReady = false;
