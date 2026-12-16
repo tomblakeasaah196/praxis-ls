@@ -476,6 +476,7 @@ const NOUN_FR: Record<string, string> = {
   purchase_request: "une demande d'achat",
   role: "un rôle",
   iam_role: "un rôle",
+  user_capability: "un accès",
   permission: "un droit",
   app_user: "un utilisateur",
   user: "un utilisateur",

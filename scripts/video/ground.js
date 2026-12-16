@@ -480,8 +480,10 @@ async function ensureMasterDataMoney(log = console.warn) {
     if (bank && !bank.opening_date) {
       await c.query(
         `UPDATE treasury_account SET iban = 'CM21 10005 00001 01234567801 52', opening_balance = 18500000,
-                opening_date = '2026-01-01', statement_day = 31, is_verified = true, verified_at = now(), updated_at = now()
-          WHERE treasury_account_id = $1`, [bank.treasury_account_id]);
+                opening_date = '2026-01-01', statement_day = 31, is_verified = true, verified_at = now(), updated_at = now(),
+                -- Verified needs a verifier (chk_treasury_verified_stamped): Serge, who runs Finance.
+                verified_by = (SELECT user_id FROM app_user WHERE lower(email::text) = $2)
+          WHERE treasury_account_id = $1`, [bank.treasury_account_id, emailOf("serge")]);
       log("money: Afriland First Bank 521-1, verified with its opening balance");
     }
     if (bank && !(await c.query("SELECT 1 FROM treasury_account_signatory WHERE treasury_account_id = $1", [bank.treasury_account_id])).rows[0]) {
@@ -2294,4 +2296,212 @@ async function ensureControlData(log = console.warn) {
 }
 
 
-module.exports = { SLUG, ORIGIN, PASSWORD, guard, tenantClient, applyBranding, switchOnAssistant, ensureSettingsData, ensureEntity, ensureCast, ensureSandboxData, ensureMasterDataParties, ensureMasterDataMoney, resetMasterDataTakes, MASTER_DATA_TAKE_CLIENTS, newCompanyGrantStatement, ensureWorkspaceData, ensureCommsData, resetCommsTakes, steady, ensureSupportData, praxisAnswers, SUPPORT_TICKETS, ensureMyHrData, ensureMyPapers, resetMyHrTakes, forgetLeaveRequests, MY_HR_LEAVE_REASONS, lateDay, spokenDay, WORKSPACE_DAY, shiftDay, byDay, monthBefore, invite, ready, resetSecurity, setQuickPin, enableAuthenticator, codeFor, freshCode, ensureMasterDataServices, ensureLibraryData, ensureControlData };
+/**
+ * What the Control videos (ctl1, ctl2) need beyond the pictures' ground, and what every take must find again.
+ * The people here are never filmed AS, so they are not in cast.js: they are records the cast meets.
+ *
+ *   CONTROL_TAKES.newUser   typed in on camera by Josiane, removed on camera (never signed in, so deleted).
+ *   CONTROL_TAKES.former    a warehouse supervisor who left in October: he signed in, so Remove archived him,
+ *                           and the video restores him. Grounded archived, put back archived after a take.
+ *   CONTROL_TAKES.auditor   added on camera on Portal Access (TEST), removed again.
+ *   CONTROL_TAKES.role      made on camera by Josiane (Super Admin), given its access by Patrick (CEO).
+ *   CONTROL_TAKES.chainNote the reason Josiane gives on the payroll chain; the reset finds the version by it.
+ */
+const CONTROL_TAKES = Object.freeze({
+  newUser: { full_name: "Amina Ndoumbe", email: "amina.ndoumbe@smartls.test" },
+  former: { full_name: "Rodrigue Essomba", email: "rodrigue.essomba@smartls.test", role: "WAREHOUSE" },
+  auditor: { name: "Estelle Mballa", email: "e.mballa@cabinet-audit.example" },
+  role: "Customs Declarant",
+  chainNote: "Finance checks before the CEO",
+  budgetXaf: 250000,
+});
+
+/**
+ * The questions Praxis AI was asked this month at the company, as AI Control lists them (LIVE: one ledger for
+ * TEST and LIVE). Each is a conversation with the question in it and the calls it cost, on a day of the month
+ * before `day`. Costs in XAF, as the ledger keeps them.
+ */
+const CONTROL_AI_QUESTIONS = [
+  ["serge", -13, "09:12", "What do our clients owe us, oldest first?", 3, 640],
+  ["patrick", -12, "08:05", "How many operations files are open, by status?", 2, 410],
+  ["brice", -11, "10:40", "Which containers are still waiting for customs release?", 3, 520],
+  ["serge", -9, "15:22", "Which supplier invoices fall due this week?", 2, 380],
+  ["nadege", -8, "11:03", "Which files have been blocked for more than three days?", 3, 590],
+  ["arlette", -7, "14:18", "Draft a follow-up to the Brasseries quotation", 4, 870],
+  ["patrick", -6, "07:55", "What did we bill in November compared with October?", 3, 720],
+  ["serge", -4, "09:48", "Show the cash position by bank account", 2, 450],
+  ["brice", -3, "16:05", "Summarise the delays on this week's imports", 3, 610],
+  ["serge", -1, "10:30", "Which clients are over their credit limit?", 2, 430],
+];
+
+/**
+ * The ground the Control videos stand on, on top of `ensureControlData` (the pictures'). Idempotent.
+ *   LIVE  the cast have signed in before (Last Sign-in reads a working week, and Remove archives rather than
+ *         deletes them); a former colleague, archived; a month of Praxis AI questions.
+ *   TEST  Brice's staff papers (`ensureMyPapers`) and the compliance checks run once, so Compliance Flags has
+ *         cards before Run Checks is pressed on camera.
+ */
+async function ensureControlVideoData(log = console.warn, { day = new Date().toISOString().slice(0, 10) } = {}) {
+  await ensureControlData(log);
+  const live = await tenantClient(SLUG, "live");
+  try {
+    const at = (days, time) => `${plusDays(day, days)}T${time}:00+01:00`;
+    // Signed in over the last days, each at a time of their own; never later than this morning.
+    const seen = { patrick: [-1, "08:02"], josiane: [-1, "07:48"], serge: [-1, "08:15"], brice: [-2, "07:31"],
+      carine: [-1, "07:40"], nadege: [-3, "08:20"], arlette: [-2, "09:05"], lydie: [-4, "08:44"] };
+    for (const [key, [d, t]] of Object.entries(seen)) {
+      await live.query(
+        "UPDATE app_user SET last_login_at = $2 WHERE lower(email::text) = $1 AND (last_login_at IS NULL OR last_login_at < $2)",
+        [emailOf(key), at(d, t)]);
+    }
+    const ceo = (await live.query("SELECT user_id FROM app_user WHERE lower(email::text) = $1", [emailOf("patrick")])).rows[0];
+    const f = CONTROL_TAKES.former;
+    if (!(await live.query("SELECT 1 FROM app_user WHERE lower(email::text) = $1", [f.email])).rows[0]) {
+      const appUser = require("../../src/modules/security/app_user/app_user.service");
+      const role = (await live.query("SELECT role_id FROM role WHERE code = $1", [f.role])).rows[0];
+      const made = await appUser.createUser(live, {
+        data: { email: f.email, full_name: f.full_name, role_ids: role ? [role.role_id] : [], password: `${PASSWORD}-${Date.now()}` },
+        actor: {}, tenantId: null, origin: ORIGIN,
+      });
+      await live.query(
+        `UPDATE app_user SET last_login_at = '2026-10-30T17:10:00+01:00', archived_at = '2026-10-31T10:00:00+01:00',
+                             archived_by = $2, status = 'SUSPENDED' WHERE user_id = $1`,
+        [made.user_id, ceo ? ceo.user_id : null]);
+      log(`control: ${f.full_name}, a former colleague, archived`);
+    }
+    if (!(await live.query("SELECT 1 FROM ai_conversation WHERE title = $1", [CONTROL_AI_QUESTIONS[0][3]])).rows[0]) {
+      const { randomUUID } = require("node:crypto");
+      for (const [key, d, t, question, calls, cost] of CONTROL_AI_QUESTIONS) {
+        const u = (await live.query("SELECT user_id FROM app_user WHERE lower(email::text) = $1", [emailOf(key)])).rows[0];
+        if (!u) continue;
+        const asked = at(d, t);
+        const conv = (await live.query(
+          "INSERT INTO ai_conversation (user_id, title, created_at) VALUES ($1,$2,$3) RETURNING conversation_id",
+          [u.user_id, question, asked])).rows[0];
+        // The calls come first; the exchange is saved once the model has answered (governance.repo TURNS_SQL).
+        await live.query(
+          `INSERT INTO ai_message (conversation_id, role, content, created_at)
+           VALUES ($1,'user',$2,$3::timestamptz + interval '8 seconds'), ($1,'assistant','(answered)',$3::timestamptz + interval '9 seconds')`,
+          [conv.conversation_id, question, asked]);
+        const turn = randomUUID();
+        for (let i = 0; i < calls; i += 1) {
+          const share = i === calls - 1 ? cost - Math.floor(cost / calls) * (calls - 1) : Math.floor(cost / calls);
+          await live.query(
+            `INSERT INTO ai_usage_ledger (user_id, feature_key, conversation_id, provider, call_type, input_tokens, output_tokens,
+                                          total_tokens, cost_xaf, occurred_at, turn_id)
+             VALUES ($1,'assistant',$2,'anthropic','chat',$3::int,$4::int,$3::int + $4::int,$5,$6::timestamptz + make_interval(secs => $7::int),$8)`,
+            [u.user_id, conv.conversation_id, 2400 + 300 * i, 380 + 40 * i, share, asked, i * 2, turn]);
+        }
+      }
+      log(`control: ${CONTROL_AI_QUESTIONS.length} Praxis AI questions this month`);
+    }
+  } finally {
+    await live.end();
+  }
+  await ensureMyPapers(log);
+  // The takes first: Master Data's reset deletes the clients its takes added, and the checks then run on
+  // what is left (a gone client's flags close at the run, compliance_flag.repo closeGoneParties).
+  await resetControlTakes(log);
+  const t = await tenantClient(SLUG, "sandbox");
+  try {
+    await require("../../src/modules/vault/compliance_flag/compliance_flag.service").run(t, { actor: {} });
+  } finally {
+    await t.end();
+  }
+}
+
+/**
+ * Put back everything a Control take writes, so any shot can be filmed again on its own (TRAINING_VIDEOS §6.32).
+ * The Audit Log keeps every take's lines: it cannot be changed, which is what it is for.
+ */
+async function resetControlTakes(log = () => {}) {
+  const appUser = require("../../src/modules/security/app_user/app_user.service");
+  const live = await tenantClient(SLUG, "live");
+  try {
+    const one = async (sql, args) => (await live.query(sql, args)).rows[0];
+    // Users: the new colleague gone (she never signed in), Carine active, the former colleague archived again.
+    const amina = await one("SELECT user_id FROM app_user WHERE lower(email::text) = $1", [CONTROL_TAKES.newUser.email]);
+    if (amina) { await appUser.removeUser(live, { id: amina.user_id, actor: {} }).catch(() => null); log("control: the new user from a take, removed"); }
+    await live.query("UPDATE app_user SET status = 'ACTIVE' WHERE lower(email::text) = ANY($1) AND archived_at IS NULL",
+      [Object.keys(CAST).map(emailOf)]);
+    await live.query(
+      `UPDATE app_user SET archived_at = '2026-10-31T10:00:00+01:00', status = 'SUSPENDED'
+        WHERE lower(email::text) = $1 AND archived_at IS NULL`, [CONTROL_TAKES.former.email]);
+    // Nadège's own access, as she started: her roles, no extra access, no signing authority.
+    const nadege = await one("SELECT user_id FROM app_user WHERE lower(email::text) = $1", [emailOf("nadege")]);
+    if (nadege) {
+      await live.query("DELETE FROM user_capability WHERE user_id = $1", [nadege.user_id]);
+      await live.query("DELETE FROM permission WHERE role_id IN (SELECT role_id FROM role WHERE personal_user_id = $1)", [nadege.user_id]);
+      const roles = (await live.query("SELECT role_id FROM role WHERE code = ANY($1)", [CAST.nadege.roles])).rows.map((r) => r.role_id);
+      await live.query(
+        `DELETE FROM user_role WHERE user_id = $1 AND NOT (role_id = ANY($2))
+            AND role_id NOT IN (SELECT role_id FROM role WHERE personal_user_id = $1)`, [nadege.user_id, roles]);
+    }
+    // The open access review, undecided again.
+    await live.query(
+      `UPDATE access_review_entry SET decision = NULL, note = NULL, decided_by = NULL, decided_at = NULL
+        WHERE review_id IN (SELECT review_id FROM access_review WHERE completed_at IS NULL)`);
+    // AI Control: no budget, as a new company has none.
+    await live.query("UPDATE ai_budget_period SET is_active = false WHERE is_active");
+  } finally {
+    await live.end();
+  }
+  for (const env of ["live", "sandbox"]) {
+    const c = await tenantClient(SLUG, env);
+    try {
+      // The role a take made, with its access.
+      const role = (await c.query("SELECT role_id FROM role WHERE name = $1", [CONTROL_TAKES.role])).rows;
+      for (const { role_id: id } of role) {
+        await c.query("DELETE FROM permission WHERE role_id = $1", [id]);
+        await c.query("DELETE FROM user_role WHERE role_id = $1", [id]);
+        await c.query("DELETE FROM field_visibility WHERE role_id = $1", [id]).catch(() => null);
+        await c.query("DELETE FROM role WHERE role_id = $1", [id]);
+      }
+      // The payroll chain, as it was before the take's version: its steps from the snapshot before, the later
+      // versions gone.
+      const v = (await c.query(
+        `SELECT wv.workflow_id, wv.version_no FROM workflow_version wv WHERE wv.change_note = $1 ORDER BY wv.version_no LIMIT 1`,
+        [CONTROL_TAKES.chainNote])).rows[0];
+      if (v) {
+        const before = (await c.query("SELECT snapshot FROM workflow_version WHERE workflow_id = $1 AND version_no < $2 ORDER BY version_no DESC LIMIT 1",
+          [v.workflow_id, v.version_no])).rows[0];
+        if (before) {
+          await c.query("DELETE FROM workflow_step ws WHERE workflow_id = $1 AND NOT EXISTS (SELECT 1 FROM approval_task a WHERE a.workflow_step_id = ws.workflow_step_id)", [v.workflow_id]);
+          for (const st of before.snapshot.steps || []) {
+            await c.query(
+              `INSERT INTO workflow_step (workflow_id, step_seq, step_kind, approver_kind, role_id, scope_id, capability_code, min_amount_xaf, max_amount_xaf)
+               VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
+              [v.workflow_id, st.step_seq, st.step_kind, st.approver_kind, st.role_id, st.scope_id, st.capability_code, st.min_amount_xaf, st.max_amount_xaf]);
+          }
+          await c.query("UPDATE workflow SET name = $2, is_active = $3 WHERE workflow_id = $1", [v.workflow_id, before.snapshot.name, before.snapshot.is_active]);
+        }
+        await c.query("DELETE FROM workflow_version WHERE workflow_id = $1 AND version_no >= $2", [v.workflow_id, v.version_no]);
+        log(`control: the payroll chain put back (${env})`);
+      }
+      if (env === "sandbox") {
+        // Portal Access: the auditor a take added. Compliance: every waiver a take gave, gone.
+        await c.query("DELETE FROM portal_access WHERE subject_email = $1", [CONTROL_TAKES.auditor.email]);
+        const waived = (await c.query("DELETE FROM compliance_waiver RETURNING waiver_id")).rowCount;
+        if (waived) {
+          await require("../../src/modules/vault/compliance_flag/compliance_flag.service").run(c, { actor: {} });
+          log("control: waivers from a take withdrawn, checks run again");
+        }
+      }
+    } finally {
+      await c.end();
+    }
+  }
+  // Approvals: the client's credit limit change waits for the CEO again.
+  await resetMasterDataTakes(log);
+  // That discards and remakes the draft client, so TEST's checks run once more: Compliance Flags opens on
+  // the draft by its name, as a take finds it, rather than waiting for Run Checks to list it.
+  const t = await tenantClient(SLUG, "sandbox");
+  try {
+    await require("../../src/modules/vault/compliance_flag/compliance_flag.service").run(t, { actor: {} });
+  } finally {
+    await t.end();
+  }
+}
+
+
+module.exports = { SLUG, ORIGIN, PASSWORD, guard, tenantClient, applyBranding, switchOnAssistant, ensureSettingsData, ensureEntity, ensureCast, ensureSandboxData, ensureMasterDataParties, ensureMasterDataMoney, resetMasterDataTakes, MASTER_DATA_TAKE_CLIENTS, newCompanyGrantStatement, ensureWorkspaceData, ensureCommsData, resetCommsTakes, steady, ensureSupportData, praxisAnswers, SUPPORT_TICKETS, ensureMyHrData, ensureMyPapers, resetMyHrTakes, forgetLeaveRequests, MY_HR_LEAVE_REASONS, lateDay, spokenDay, WORKSPACE_DAY, shiftDay, byDay, monthBefore, invite, ready, resetSecurity, setQuickPin, enableAuthenticator, codeFor, freshCode, ensureMasterDataServices, ensureLibraryData, ensureControlData, ensureControlVideoData, resetControlTakes, CONTROL_TAKES, CONTROL_AI_QUESTIONS };

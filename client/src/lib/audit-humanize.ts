@@ -794,6 +794,10 @@ const NOUN_ARTICLE: Record<string, string> = {
   calendar_event: "a calendar event",
   client_request: "a client request",
   client_message: "a client message",
+  // Control's security events (16/12/2026): the Record column read "Iam role"
+  // and "User capability".
+  iam_role: "a role",
+  user_capability: "a person's access",
 };
 
 /** "document_vault" → "Document", for a Record column with no record name: the noun without its article. */
