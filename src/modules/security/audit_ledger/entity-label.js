@@ -48,6 +48,10 @@ const ENTITY_LABEL = {
   iam_role: { schema: "identity", table: "role", pk: "role_id", column: "name" },
   role: { schema: "identity", table: "role", pk: "role_id", column: "name" },
   workflow: { schema: "tenant", table: "workflow", pk: "workflow_id", column: "name" },
+  // A person's extra access and signing authorities are written against
+  // `user_capability:<their user_id>` (permission.service), so the row names
+  // the person whose access changed, not "User capability".
+  user_capability: { schema: "identity", table: "app_user", pk: "user_id", column: "full_name" },
 };
 
 function parseRef(entityRef) {
@@ -156,4 +160,70 @@ async function labelsFor(req, entityRefs) {
   return out;
 }
 
-module.exports = { ENTITY_LABEL, resolveEntityLabel, labelsFor };
+/** Run `sql` inside a savepoint, so a table this schema lacks fails alone and returns no rows. */
+async function guarded(c, sql, params) {
+  let saved = false;
+  try {
+    await c.query("SAVEPOINT praxis_audit_named");
+    saved = true;
+  } catch {
+    /* @silent:parse autocommit: a failed lookup aborts nothing and needs no guard */
+  }
+  try {
+    const res = await c.query(sql, params);
+    if (saved) await c.query("RELEASE SAVEPOINT praxis_audit_named");
+    return res.rows;
+  } catch {
+    if (saved) {
+      try {
+        await c.query("ROLLBACK TO SAVEPOINT praxis_audit_named");
+      } catch {
+        /* @silent:teardown the connection is already unusable; the original error is the useful one */
+      }
+    }
+    return [];
+  }
+}
+
+/**
+ * The other half of `labelsFor`: what the Audit Log's search matches by NAME.
+ *
+ * The ledger stores `entity_ref` (`app_user:<uuid>`) and, since migration
+ * 0510, the actor's name as a snapshot that most writers leave empty. So a
+ * search for "Nadège" matched neither the changes made to her access nor,
+ * mostly, what she did herself: the screen showed both names, resolved after
+ * the search, and the search could not see them. Found filming Control
+ * (16/12/2026), whose chapter's own example is a person's name.
+ *
+ * Returns `{ refs, userIds }`: every `type:id` in this file's map whose name
+ * contains `term` (each prefix that points at the matching table), and the
+ * ids of the people so named, for `actor_user_id`. At most `cap` per table.
+ * Never throws: a name is an enrichment of the search, not a condition of it.
+ */
+async function refsNamed(req, term, cap = 200) {
+  const t = String(term || "").trim();
+  const out = { refs: [], userIds: [] };
+  if (t.length < 2) return out;
+  const like = `%${t.replace(/[\\%_]/g, (ch) => "\\" + ch)}%`;
+  const tables = new Map();
+  for (const [type, meta] of Object.entries(ENTITY_LABEL)) {
+    const key = `${meta.schema}|${meta.table}|${meta.pk}|${meta.column}`;
+    if (!tables.has(key)) tables.set(key, { meta, types: [] });
+    tables.get(key).types.push(type);
+  }
+  for (const { meta, types } of tables.values()) {
+    const db = meta.schema === "identity" ? req.identityDb : req.tenantDb;
+    // `table`, `pk` and `column` are constants of this file; the term is a parameter.
+    const rows = await db((c) =>
+      guarded(c, `SELECT ${meta.pk}::text AS id FROM ${meta.table} WHERE ${meta.column}::text ILIKE $1 LIMIT ${Number(cap)}`, [like]),
+    ).catch(() => []);
+    for (const { id } of rows) {
+      for (const type of types) out.refs.push(`${type}:${id}`);
+      if (meta.table === "app_user") out.userIds.push(id);
+    }
+  }
+  out.userIds = [...new Set(out.userIds)];
+  return out;
+}
+
+module.exports = { ENTITY_LABEL, resolveEntityLabel, labelsFor, refsNamed };

@@ -1,0 +1,681 @@
+{
+  "schema": 1,
+  "slug": "ctl2-decisions-and-the-record",
+  "title": {
+    "fr": "Control, partie 2 : les décisions et le registre",
+    "en": "Control, Part 2: Decisions and the Record"
+  },
+  "series": "Control",
+  "part": 2,
+  "parts": 2,
+  "voice": "fr",
+  "duration": 455.35,
+  "file": "Praxis-LS-12-Decisions-Registre-FR-EN.mp4",
+  "captions": {
+    "en": "Praxis-LS-12-Decisions-Registre-FR-EN.en.vtt",
+    "fr": "Praxis-LS-12-Decisions-Registre-FR-EN.fr.vtt"
+  },
+  "poster": "Praxis-LS-12-Decisions-Registre-FR-EN.jpg",
+  "routes": [
+    "/control/overview",
+    "/control/approvals",
+    "/control/approval-chains",
+    "/control/compliance-flags",
+    "/control/audit",
+    "/control/ai"
+  ],
+  "chapters": [
+    {
+      "n": 1,
+      "title": {
+        "fr": "Bienvenue",
+        "en": "Welcome"
+      },
+      "start": 0,
+      "end": 28.19
+    },
+    {
+      "n": 2,
+      "title": {
+        "fr": "Vue d'ensemble et approbations",
+        "en": "Overview and approvals"
+      },
+      "start": 28.19,
+      "end": 99.41
+    },
+    {
+      "n": 3,
+      "title": {
+        "fr": "Les circuits d'approbation",
+        "en": "Approval chains"
+      },
+      "start": 99.41,
+      "end": 143.32
+    },
+    {
+      "n": 4,
+      "title": {
+        "fr": "Modifier un circuit",
+        "en": "Changing a chain"
+      },
+      "start": 143.32,
+      "end": 212.88
+    },
+    {
+      "n": 5,
+      "title": {
+        "fr": "Sans approbation",
+        "en": "With no approval"
+      },
+      "start": 212.88,
+      "end": 237.66
+    },
+    {
+      "n": 6,
+      "title": {
+        "fr": "Les alertes de conformité",
+        "en": "Compliance flags"
+      },
+      "start": 237.66,
+      "end": 297.05
+    },
+    {
+      "n": 7,
+      "title": {
+        "fr": "Le journal d'audit",
+        "en": "The Audit Log"
+      },
+      "start": 297.05,
+      "end": 340.22
+    },
+    {
+      "n": 8,
+      "title": {
+        "fr": "La revue des accès",
+        "en": "The access review"
+      },
+      "start": 340.22,
+      "end": 392.36
+    },
+    {
+      "n": 9,
+      "title": {
+        "fr": "Le coût de Praxis AI",
+        "en": "What Praxis AI costs"
+      },
+      "start": 392.36,
+      "end": 437.24
+    },
+    {
+      "n": 10,
+      "title": {
+        "fr": "Pour conclure",
+        "en": "Wrapping up"
+      },
+      "start": 437.24,
+      "end": 455.35
+    }
+  ],
+  "cues": [
+    {
+      "start": 0.35,
+      "end": 5.91,
+      "chapter": 1,
+      "route": null,
+      "fr": "Bienvenue dans la deuxième vidéo sur «Control» : les décisions, et le registre de tout ce qui est fait.",
+      "en": "Welcome to the second video about Control: decisions, and the record of everything done."
+    },
+    {
+      "start": 6.61,
+      "end": 13.57,
+      "chapter": 1,
+      "route": null,
+      "fr": "Nous verrons les approbations et leurs circuits, les alertes de conformité, le journal d'audit, et ce que coûte Praxis AI.",
+      "en": "We will see approvals and their chains, compliance flags, the Audit Log, and what Praxis AI costs."
+    },
+    {
+      "start": 14.27,
+      "end": 18.34,
+      "chapter": 1,
+      "route": null,
+      "fr": "L'application reste en anglais, et les noms de boutons sont dits en anglais.",
+      "en": "The application stays in English, and button names are spoken in English."
+    },
+    {
+      "start": 19.04,
+      "end": 24.94,
+      "chapter": 1,
+      "route": null,
+      "fr": "Vous retrouverez Patrick Etoundi, le directeur général, et Josiane Ekambi, l'administratrice.",
+      "en": "You will meet Patrick Etoundi, the managing director, and Josiane Ekambi, the administrator, again."
+    },
+    {
+      "start": 25.64,
+      "end": 27.74,
+      "chapter": 1,
+      "route": null,
+      "fr": "Les personnes et les données sont fictives.",
+      "en": "The people and data are fictional."
+    },
+    {
+      "start": 28.54,
+      "end": 33.39,
+      "chapter": 2,
+      "route": "/control/overview",
+      "fr": "«Overview» compte ce qui demande de l'attention. Chaque chiffre ouvre l'onglet qu'il compte.",
+      "en": "Overview counts what wants attention. Each figure opens the tab it counts."
+    },
+    {
+      "start": 34.09,
+      "end": 39.11,
+      "chapter": 2,
+      "route": "/control/approvals",
+      "fr": "Chacun voit les chiffres de ce qu'il peut ouvrir. Patrick appuie sur «Approvals Waiting».",
+      "en": "Everyone sees the figures for what they can open. Patrick presses Approvals Waiting."
+    },
+    {
+      "start": 39.81,
+      "end": 47.67,
+      "chapter": 2,
+      "route": "/control/approvals",
+      "fr": "«Approvals» liste les demandes qu'il peut décider. Le directeur général peut toutes les décider ; les autres voient celles de leurs étapes.",
+      "en": "Approvals lists the requests he may decide. The CEO may decide them all; others see those of their steps."
+    },
+    {
+      "start": 48.37,
+      "end": 54.28,
+      "chapter": 2,
+      "route": "/control/approvals",
+      "fr": "Josiane a demandé de porter la limite de crédit d'un client de cinquante à soixante-quinze millions.",
+      "en": "Josiane asked to raise a client's credit limit from fifty to seventy-five million."
+    },
+    {
+      "start": 54.98,
+      "end": 60.09,
+      "chapter": 2,
+      "route": "/control/approvals",
+      "fr": "La ligne donne le circuit, l'étape atteinte, qui a demandé, le montant, et depuis quand elle attend.",
+      "en": "The row gives the chain, the step it has reached, who asked, the amount, and since when it has waited."
+    },
+    {
+      "start": 60.79,
+      "end": 66.69,
+      "chapter": 2,
+      "route": "/control/approvals",
+      "fr": "«Reject» demande une raison, que le demandeur lira. Patrick n'en a pas : il appuie sur «Cancel».",
+      "en": "Reject asks for a reason, which the requester reads. Patrick has none: he presses Cancel."
+    },
+    {
+      "start": 68.72,
+      "end": 75.09,
+      "chapter": 2,
+      "route": "/control/approvals",
+      "fr": "Personne ne décide sa propre demande. Le directeur général le peut, et Praxis l'enregistre comme telle.",
+      "en": "Nobody decides their own request. The CEO may, and Praxis records it as such."
+    },
+    {
+      "start": 75.79,
+      "end": 82.19,
+      "chapter": 2,
+      "route": "/control/approvals",
+      "fr": "Une demande faite dans «TEST» s'applique aussitôt et n'attend jamais : les approbations n'existent que dans «LIVE».",
+      "en": "A request made in TEST applies at once and never waits: approvals exist only in LIVE."
+    },
+    {
+      "start": 82.99,
+      "end": 88.61,
+      "chapter": 2,
+      "route": "/control/approvals",
+      "fr": "Entre deux rendez-vous, Patrick ouvre les approbations sur son téléphone. La demande est une carte.",
+      "en": "Between two meetings, Patrick opens approvals on his phone. The request is a card."
+    },
+    {
+      "start": 89.31,
+      "end": 92.03,
+      "chapter": 2,
+      "route": "/control/approvals",
+      "fr": "Il lit la limite demandée, puis touche «Approve».",
+      "en": "He reads the limit asked for, then taps Approve."
+    },
+    {
+      "start": 93.35,
+      "end": 98.96,
+      "chapter": 2,
+      "route": "/control/approvals",
+      "fr": "La liste est vide : «Nothing awaiting you». La décision est dans le journal d'audit, avec son nom.",
+      "en": "The list is empty: Nothing awaiting you. The decision is in the Audit Log, with his name."
+    },
+    {
+      "start": 99.76,
+      "end": 108.57,
+      "chapter": 3,
+      "route": "/control/approval-chains",
+      "fr": "Un circuit d'approbation dit qui décide d'un type de demande, étape par étape. Chaque ligne est un événement : un congé, une paie, un bon de commande.",
+      "en": "An approval chain says who decides a kind of request, step by step. Each line is an event: a leave, a payroll, a purchase order."
+    },
+    {
+      "start": 109.27,
+      "end": 115.63,
+      "chapter": 3,
+      "route": "/control/approval-chains",
+      "fr": "«Steps» montre qui décide, dans l'ordre. Une nouvelle entreprise envoie presque tout au directeur général.",
+      "en": "Steps shows who decides, in order. A new company sends almost everything to the managing director."
+    },
+    {
+      "start": 116.34,
+      "end": 121.95,
+      "chapter": 3,
+      "route": "/control/approval-chains",
+      "fr": "Josiane ouvre «Leave request» : le responsable du demandeur, puis le directeur général.",
+      "en": "Josiane opens Leave request: the requester's line manager, then the managing director."
+    },
+    {
+      "start": 122.65,
+      "end": 130.03,
+      "chapter": 3,
+      "route": "/control/approval-chains",
+      "fr": "Chaque étape dit «Who Decides» et «Decision» : «Approve», ou «Validate» pour une vérification avant l'approbation.",
+      "en": "Each step says Who Decides and Decision: Approve, or Validate for a check before the approval."
+    },
+    {
+      "start": 130.73,
+      "end": 136.93,
+      "chapter": 3,
+      "route": "/control/approval-chains",
+      "fr": "«More Conditions» limite une étape à une agence, à une autorité de signature, ou à une tranche de montants.",
+      "en": "More Conditions limits a step to a branch, a signing authority, or a range of amounts."
+    },
+    {
+      "start": 137.63,
+      "end": 142.87,
+      "chapter": 3,
+      "route": "/control/approval-chains",
+      "fr": "«Chain On», à côté du nom, met le circuit en pause. Josiane ferme sans rien changer.",
+      "en": "Chain On, beside the name, pauses the chain. Josiane closes without changing anything."
+    },
+    {
+      "start": 143.67,
+      "end": 150.02,
+      "chapter": 4,
+      "route": "/control/approval-chains",
+      "fr": "La direction veut que la finance vérifie chaque paie avant le directeur général. Josiane ouvre «Payroll run».",
+      "en": "Management wants Finance to check every payroll before the managing director. Josiane opens Payroll run."
+    },
+    {
+      "start": 150.73,
+      "end": 156.35,
+      "chapter": 4,
+      "route": "/control/approval-chains",
+      "fr": "Elle appuie sur «Add Step», et choisit «Finance / Treasury» dans «Who Decides».",
+      "en": "She presses “Add Step”, and picks Finance / Treasury in Who Decides."
+    },
+    {
+      "start": 157.05,
+      "end": 164.24,
+      "chapter": 4,
+      "route": "/control/approval-chains",
+      "fr": "Un encadré prévient : ce rôle n'a pas «Approve» sur ce registre. Seul le directeur général pourrait décider cette étape.",
+      "en": "A box warns: this role has no Approve on this register. Only the managing director could decide this step."
+    },
+    {
+      "start": 164.94,
+      "end": 168.76,
+      "chapter": 4,
+      "route": "/control/approval-chains",
+      "fr": "Elle la monte en premier avec la flèche, avant le directeur général.",
+      "en": "She moves it first with the arrow, before the managing director."
+    },
+    {
+      "start": 169.46,
+      "end": 175.06,
+      "chapter": 4,
+      "route": "/control/approval-chains",
+      "fr": "Sous «What Changed», elle dit pourquoi, en quelques mots. Cela restera dans l'historique du circuit.",
+      "en": "Under What Changed, she says why, in a few words. It stays in the chain's history."
+    },
+    {
+      "start": 175.76,
+      "end": 182.91,
+      "chapter": 4,
+      "route": "/control/approval-chains",
+      "fr": "Elle appuie sur «Save Changes». Praxis demande : enregistrer un circuit que seul le directeur général peut terminer ?",
+      "en": "She presses “Save Changes”. Praxis asks: save a chain only the CEO can finish?"
+    },
+    {
+      "start": 183.61,
+      "end": 189.4,
+      "chapter": 4,
+      "route": "/control/approval-chains",
+      "fr": "Elle appuie sur «Save Anyway». Le journal d'audit garde l'avertissement avec le changement.",
+      "en": "She presses “Save Anyway”. The Audit Log keeps the warning with the change."
+    },
+    {
+      "start": 190.1,
+      "end": 196.77,
+      "chapter": 4,
+      "route": "/control/approval-chains",
+      "fr": "Pour que l'étape fonctionne, le directeur général donnera «Approve» sur les paies au rôle «Finance / Treasury».",
+      "en": "To make the step work, the managing director will give Finance / Treasury Approve on payroll."
+    },
+    {
+      "start": 197.47,
+      "end": 203.26,
+      "chapter": 4,
+      "route": "/control/approval-chains",
+      "fr": "Les demandes déjà en attente finissent sur leurs anciennes étapes. Le changement vaut pour la suivante.",
+      "en": "Requests already waiting finish on their old steps. The change applies to the next one."
+    },
+    {
+      "start": 203.96,
+      "end": 210.39,
+      "chapter": 4,
+      "route": "/control/approval-chains",
+      "fr": "«History» garde chaque version : qui l'a enregistrée, quand, pourquoi, et ses étapes. «Current» est celle en vigueur.",
+      "en": "History keeps every version: who saved it, when, why, and its steps. Current is the one in force."
+    },
+    {
+      "start": 213.23,
+      "end": 218.44,
+      "chapter": 5,
+      "route": "/control/approval-chains",
+      "fr": "«Needs No Approval», sur une ligne, laisse passer l'événement sans que personne ne le vérifie.",
+      "en": "Needs No Approval, on a row, lets the event through with nobody checking it."
+    },
+    {
+      "start": 219.16,
+      "end": 224.65,
+      "chapter": 5,
+      "route": "/control/approval-chains",
+      "fr": "La fenêtre dit ce que cela veut dire. Les demandes déjà en attente gardent leurs approbations.",
+      "en": "The window says what it means. Requests already waiting keep their approvals."
+    },
+    {
+      "start": 225.35,
+      "end": 228.54,
+      "chapter": 5,
+      "route": "/control/approval-chains",
+      "fr": "Josiane n'en veut pas : elle appuie sur «Keep Approval».",
+      "en": "Josiane does not want that: she presses “Keep Approval”."
+    },
+    {
+      "start": 229.64,
+      "end": 237.2,
+      "chapter": 5,
+      "route": "/control/approval-chains",
+      "fr": "En bas, «No Approval Needed» liste les événements qui passent sans vérification. «Needs Approval» en remet un sous contrôle.",
+      "en": "At the bottom, No Approval Needed lists the events that go through unchecked. Needs Approval brings one back under control."
+    },
+    {
+      "start": 238.01,
+      "end": 246.55,
+      "chapter": 6,
+      "route": "/control/compliance-flags",
+      "fr": "«Compliance Flags» montre ce que les contrôles ont trouvé : un papier manquant, une licence expirée. Une carte par client, fournisseur ou personne.",
+      "en": "Compliance Flags shows what the checks found: a missing paper, an expired licence. One card per client, supplier or person."
+    },
+    {
+      "start": 247.25,
+      "end": 252.87,
+      "chapter": 6,
+      "route": "/control/compliance-flags",
+      "fr": "Les filtres trient par sujet, et par gravité, de «Hard Block» à «Info». Les pires passent en premier.",
+      "en": "The filters sort by subject, and by severity, from Hard Block to Info. The worst come first."
+    },
+    {
+      "start": 253.57,
+      "end": 257.73,
+      "chapter": 6,
+      "route": "/control/compliance-flags",
+      "fr": "«Run Checks» relance tous les contrôles. Ils tournent aussi seuls chaque nuit.",
+      "en": "Run Checks runs every check again. They also run by themselves every night."
+    },
+    {
+      "start": 258.43,
+      "end": 266.35,
+      "chapter": 6,
+      "route": "/control/compliance-flags",
+      "fr": "Sur une carte, chaque problème a son action : «Upload» le papier, «Request Documents» par courriel, ou «Open» la fiche.",
+      "en": "On a card, each problem has its action: Upload the paper, Request Documents by email, or Open the record."
+    },
+    {
+      "start": 267.05,
+      "end": 272,
+      "chapter": 6,
+      "route": "/control/compliance-flags",
+      "fr": "Josiane choisit «Staff». Brice Mbarga n'a pas de permis de travail enregistré.",
+      "en": "Josiane picks Staff. Brice Mbarga has no work permit on file."
+    },
+    {
+      "start": 272.7,
+      "end": 276.96,
+      "chapter": 6,
+      "route": "/control/compliance-flags",
+      "fr": "Brice est camerounais : la règle ne s'applique pas. Menu de la ligne, puis «Waive».",
+      "en": "Brice is Cameroonian: the rule does not apply. The row's menu, then Waive."
+    },
+    {
+      "start": 277.66,
+      "end": 280.36,
+      "chapter": 6,
+      "route": "/control/compliance-flags",
+      "fr": "Elle dit pourquoi, et appuie sur «Waive Flag».",
+      "en": "She says why, and presses “Waive Flag”."
+    },
+    {
+      "start": 285.67,
+      "end": 291.71,
+      "chapter": 6,
+      "route": "/control/compliance-flags",
+      "fr": "L'alerte passe dans «Waived», avec sa raison et son nom. «Revoke» la ramènerait au prochain contrôle.",
+      "en": "The flag moves to Waived, with her reason and her name. Revoke would bring it back at the next check."
+    },
+    {
+      "start": 292.41,
+      "end": 296.6,
+      "chapter": 6,
+      "route": "/control/compliance-flags",
+      "fr": "«Rules» liste chaque règle que les contrôles appliquent, avec sa gravité.",
+      "en": "Rules lists every rule the checks run, with its severity."
+    },
+    {
+      "start": 297.41,
+      "end": 305.54,
+      "chapter": 7,
+      "route": "/control/audit",
+      "fr": "Le journal d'audit est le registre de ce qui a été fait dans Praxis, par qui et quand. Personne ne peut le modifier, même le directeur général.",
+      "en": "The Audit Log is the record of what was done in Praxis, by whom and when. Nobody can change it, not even the managing director."
+    },
+    {
+      "start": 306.24,
+      "end": 311.88,
+      "chapter": 7,
+      "route": "/control/audit",
+      "fr": "Il s'ouvre sur les trente derniers jours. On peut choisir aujourd'hui, sept, quatre-vingt-dix jours, ou tout.",
+      "en": "It opens on the last thirty days. You can pick today, seven or ninety days, or everything."
+    },
+    {
+      "start": 312.58,
+      "end": 317.72,
+      "chapter": 7,
+      "route": "/control/audit",
+      "fr": "La recherche trouve une personne, une action, une fiche ou un module. Patrick tape «Nadège».",
+      "en": "The search finds a person, an action, a record or a module. Patrick types Nadège."
+    },
+    {
+      "start": 318.42,
+      "end": 324.31,
+      "chapter": 7,
+      "route": "/control/audit",
+      "fr": "Ce qu'il a changé dans ses accès est là. Il appuie sur une ligne : qui, quand, et ce qui a changé, avant et après.",
+      "en": "What he changed in her access is there. He presses a row: who, when, and what changed, before and after."
+    },
+    {
+      "start": 325.01,
+      "end": 331.82,
+      "chapter": 7,
+      "route": "/control/audit",
+      "fr": "«Security Events» réunit les connexions, les refus et les changements d'accès, avec «High» pour ce qui mérite un regard.",
+      "en": "Security Events brings together sign-ins, refusals and changes to access, with High for what needs a look."
+    },
+    {
+      "start": 332.53,
+      "end": 339.77,
+      "chapter": 7,
+      "route": "/control/audit",
+      "fr": "Dans «TEST», le journal montre ce qui a été fait dans «TEST». Les personnes et les accès sont toujours dans celui de «LIVE».",
+      "en": "In TEST, the log shows what was done in TEST. People and access are always in the LIVE log."
+    },
+    {
+      "start": 340.57,
+      "end": 348.1,
+      "chapter": 8,
+      "route": "/control/audit",
+      "fr": "Une ou deux fois par an, on vérifie qui a quels rôles, et on garde la trace de cette vérification. Patrick ouvre «Access Reviews».",
+      "en": "Once or twice a year, you check who has which roles, and keep a record that you did. Patrick opens Access Reviews."
+    },
+    {
+      "start": 348.8,
+      "end": 354.43,
+      "chapter": 8,
+      "route": "/control/audit",
+      "fr": "«New Review» photographie chaque personne active et ses rôles. Celle de fin d'année est ouverte.",
+      "en": "New Review takes down every active person and their roles. The year-end one is open."
+    },
+    {
+      "start": 355.13,
+      "end": 360.74,
+      "chapter": 8,
+      "route": "/control/audit",
+      "fr": "Pour chacun : «Keep», «Mark to Remove» ou «Flag». Arlette et Nadège gardent leurs rôles.",
+      "en": "For each person: Keep, Mark to Remove or Flag. Arlette and Nadège keep their roles."
+    },
+    {
+      "start": 362.87,
+      "end": 368.3,
+      "chapter": 8,
+      "route": "/control/audit",
+      "fr": "Lydie Abena est passée à la paie. Patrick écrit une note, puis appuie sur «Mark to Remove».",
+      "en": "Lydie Abena has moved to payroll. Patrick writes a note, then presses “Mark to Remove”."
+    },
+    {
+      "start": 369.8,
+      "end": 374.27,
+      "chapter": 8,
+      "route": "/control/audit",
+      "fr": "Attention : une revue est un registre. Marquer quelqu'un ne change pas ses accès.",
+      "en": "Careful: a review is a record. Marking someone does not change their access."
+    },
+    {
+      "start": 374.97,
+      "end": 379.35,
+      "chapter": 8,
+      "route": "/control/audit",
+      "fr": "Pour retirer le rôle de Lydie, on va dans «Users», sur sa page d'accès.",
+      "en": "To take Lydie's role away, go to Users, to her access page."
+    },
+    {
+      "start": 380.05,
+      "end": 383.52,
+      "chapter": 8,
+      "route": "/control/audit",
+      "fr": "Quand tout le monde est décidé, «Complete Review» clôt la revue.",
+      "en": "When everyone is decided, Complete Review closes the review."
+    },
+    {
+      "start": 384.22,
+      "end": 391.91,
+      "chapter": 8,
+      "route": "/control/audit",
+      "fr": "«Restore Queue» garde les fiches supprimées, au cas où. Celui qui a supprimé une fiche ne peut pas la restaurer : quelqu'un d'autre approuve.",
+      "en": "Restore Queue keeps deleted records, in case. The person who deleted a record cannot restore it: someone else approves."
+    },
+    {
+      "start": 392.71,
+      "end": 400.98,
+      "chapter": 9,
+      "route": "/control/ai",
+      "fr": "«AI Control» montre ce que Praxis AI a coûté ce mois-ci, «TEST» et «LIVE» ensemble, et combien de questions ont été posées.",
+      "en": "AI Control shows what Praxis AI cost this month, TEST and LIVE together, and how many questions were asked."
+    },
+    {
+      "start": 401.68,
+      "end": 407.67,
+      "chapter": 9,
+      "route": "/control/ai",
+      "fr": "«Spend per Person» dit qui l'utilise, et «Latest Questions» les dernières questions et leur coût.",
+      "en": "Spend per Person says who uses it, and Latest Questions the last questions and what each cost."
+    },
+    {
+      "start": 408.37,
+      "end": 411.59,
+      "chapter": 9,
+      "route": "/control/ai",
+      "fr": "Aucun budget n'est fixé. Patrick appuie sur «Settings».",
+      "en": "No budget is set. Patrick presses Settings."
+    },
+    {
+      "start": 412.29,
+      "end": 418.22,
+      "chapter": 9,
+      "route": "/control/ai",
+      "fr": "Dans «Monthly Budget (CFA)», il tape deux cent cinquante mille, et appuie sur «Save Budget».",
+      "en": "In Monthly Budget (CFA), he types two hundred and fifty thousand, and presses “Save Budget”."
+    },
+    {
+      "start": 419.27,
+      "end": 424.2,
+      "chapter": 9,
+      "route": "/control/ai",
+      "fr": "«AI Features», dans la même fenêtre, active ou coupe les suggestions de Praxis AI.",
+      "en": "AI Features, in the same window, switches Praxis AI's suggestions on or off."
+    },
+    {
+      "start": 424.9,
+      "end": 432.54,
+      "chapter": 9,
+      "route": "/control/ai",
+      "fr": "À quatre-vingts pour cent, l'écran et les administrateurs sont prévenus. À cent pour cent, Praxis AI s'arrête pour tous jusqu'au premier du mois.",
+      "en": "At eighty percent, the screen and your administrators are warned. At a hundred percent, Praxis AI stops for everyone until the first of the month."
+    },
+    {
+      "start": 433.24,
+      "end": 436.79,
+      "chapter": 9,
+      "route": "/control/ai",
+      "fr": "Qui peut utiliser Praxis AI se règle dans chaque rôle, pas ici.",
+      "en": "Who may use Praxis AI is set in each role, not here."
+    },
+    {
+      "start": 437.59,
+      "end": 439.73,
+      "chapter": 10,
+      "route": null,
+      "fr": "Voilà pour les décisions et le registre.",
+      "en": "That wraps up decisions and the record."
+    },
+    {
+      "start": 440.43,
+      "end": 447.15,
+      "chapter": 10,
+      "route": null,
+      "fr": "Un circuit dit qui décide ; une alerte dit ce qui manque ; le journal d'audit garde la trace de tout, et ne s'efface pas.",
+      "en": "A chain says who decides; a flag says what is missing; the Audit Log keeps a record of everything, and is never erased."
+    },
+    {
+      "start": 447.85,
+      "end": 452.74,
+      "chapter": 10,
+      "route": null,
+      "fr": "La première partie présente les utilisateurs, les rôles et les personnes extérieures.",
+      "en": "Part one covers users, roles and people from outside."
+    },
+    {
+      "start": 453.44,
+      "end": 454.9,
+      "chapter": 10,
+      "route": null,
+      "fr": "Merci d'avoir regardé.",
+      "en": "Thank you for watching."
+    }
+  ]
+}

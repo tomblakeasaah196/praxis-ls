@@ -4,7 +4,7 @@
 const { asyncHandler, AppError } = require("../../../utils/errors");
 const { makeController } = require("../../../shared/crud/resource");
 const service = require("./audit_ledger.service");
-const { resolveEntityLabel, labelsFor } = require("./entity-label");
+const { resolveEntityLabel, labelsFor, refsNamed } = require("./entity-label");
 const { moduleNames } = require("@praxis/shared");
 
 // Base CRUD + soft-delete restore stay ENV-scoped: soft_delete rows and the
@@ -79,8 +79,14 @@ const list = asyncHandler(async (req, res) => {
   const before = /^\d{1,18}$/.test(String(req.query.before || "")) ? req.query.before : null;
   const q = String(req.query.q || "").slice(0, 120);
 
+  const named = q.trim() ? await refsNamed(req, q) : { refs: [], userIds: [] };
   const { rows, hasMore } = await req.tenantDb((c) =>
-    service.searchLog(c, { q, from, to, before, limit, moduleKeys: moduleKeysNamed(q) }),
+    service.searchLog(c, {
+      q, from, to, before, limit,
+      moduleKeys: moduleKeysNamed(q),
+      entityRefs: named.refs,
+      actorIds: named.userIds,
+    }),
   );
 
   const unnamed = [...new Set(rows.filter((r) => !r.actor_name_snapshot && r.actor_user_id).map((r) => r.actor_user_id))];
@@ -135,7 +141,14 @@ const decideEntry = asyncHandler(async (req, res) => res.json({ data: await req.
 // Security-events read (4.2) — auth + RBAC now emit their event_log rows via the
 // live client (identity is env-independent), so security-critical events live in
 // the live schema. Read them from there, else TEST shows an empty security log.
-const listSecurityEvents = asyncHandler(async (req, res) => res.json({ data: await req.identityDb((c) => service.listSecurityEvents(c, req.query)) }));
+// Each event carries `entity_label`, as the Log's rows do: its Record column
+// read "Iam role" and "User capability" where it could name the role and the
+// person (found filming Control, 16/12/2026).
+const listSecurityEvents = asyncHandler(async (req, res) => {
+  const rows = await req.identityDb((c) => service.listSecurityEvents(c, req.query));
+  const labels = await labelsFor(req, (rows || []).map((r) => r.entity_ref));
+  res.json({ data: (rows || []).map((r) => ({ ...r, entity_label: labels.get(r.entity_ref)?.label || null })) });
+});
 
 // GET /audit/my-feed — the Control Tower's "Recent activity" data source.
 // Ungated at the router; hard-scoped here to actor_user_id = req.user.user_id

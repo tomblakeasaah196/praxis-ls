@@ -84,6 +84,9 @@ async function removeAll(c, supplierId) {
     "UPDATE document_vault SET status = 'ARCHIVED', supplier_id = NULL, entity_ref = COALESCE(entity_ref, 'supplier:' || $1::text) WHERE supplier_id = $1",
     [supplierId],
   );
+  // Its open compliance flags close with it: left open, Compliance Flags listed them under a bare
+  // "supplier:<uuid>" with Upload buttons for a party that no longer exists (filming Control, 16/12/2026).
+  await c.query("UPDATE compliance_flag SET resolved_at = now() WHERE entity_ref = 'supplier:' || $1::text AND resolved_at IS NULL", [supplierId]);
   const { rowCount } = await c.query("DELETE FROM supplier_master WHERE supplier_id = $1 AND registration_status = 'DRAFT'", [supplierId]);
   return rowCount;
 }

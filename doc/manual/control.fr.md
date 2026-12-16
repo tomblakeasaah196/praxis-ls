@@ -37,7 +37,7 @@ Overview compte ce qui demande votre attention, et chaque chiffre ouvre l'onglet
 
 | Élément | Ce qu'il montre |
 |---|---|
-| **Approvals Waiting** (« Approbations en attente ») | Les demandes qui attendent une décision, toutes, pas seulement les vôtres ([Approbations](#ctl-approvals)) |
+| **Approvals Waiting** (« Approbations en attente ») | Les demandes qui attendent une décision que vous pouvez prendre ([Approbations](#ctl-approvals)) |
 | **Open Compliance Flags** (« Alertes de conformité ouvertes ») | Les problèmes trouvés par les contrôles de conformité et que personne n'a traités ([Alertes de conformité](#ctl-flags)) |
 | **Documents** | Les documents de votre Library, et combien sont arrivés ce mois-ci |
 | **AI Spend This Month** (« Dépense IA ce mois-ci ») | Ce que Praxis AI a coûté ce mois-ci, et le budget auquel il s'arrête ([AI Control](#ctl-ai)) |
@@ -46,10 +46,13 @@ Overview compte ce qui demande votre attention, et chaque chiffre ouvre l'onglet
 Vous voyez les chiffres de ce que vous pouvez ouvrir : une personne qui ne peut pas ouvrir Approvals n'a pas
 **Approvals Waiting**.
 
+[Vidéo : ce que compte la vue d'ensemble](video:ctl2-decisions-and-the-record@00:28)
+
 ## Approbations {#ctl-approvals screen=/control/approvals}
 
-Approvals liste toutes les demandes qui attendent une décision dans votre entreprise, dans LIVE. Une demande
-faite dans TEST s'applique aussitôt et n'attend jamais.
+Approvals liste les demandes qui attendent une décision que vous pouvez prendre, dans LIVE : celles dont
+vous pouvez décider l'étape, et toutes pour le CEO. Une demande faite dans TEST s'applique
+aussitôt et n'attend jamais.
 
 La décision est expliquée là où vous la rencontrez : depuis **Awaiting Me** sur votre journée
 ([Lire une alerte ou une approbation](#ws-today-alerts)), sur un client ou un fournisseur
@@ -82,6 +85,10 @@ Personne ne décide sa propre demande. Le CEO le peut, et Praxis l'enregistre co
 propre demande.
 
 Chaque décision figure dans l'[Audit Log](#ctl-audit) : qui a décidé, à quelle étape, et le motif d'un rejet.
+
+[Vidéo : décider d'une demande](video:ctl2-decisions-and-the-record@00:39)
+
+[Vidéo : approuver sur un téléphone](video:ctl2-decisions-and-the-record@01:22)
 
 #### Messages You May See
 
@@ -126,6 +133,8 @@ Une nouvelle entreprise démarre avec ces circuits :
 
 Les autres événements ne demandent aucune approbation tant que votre entreprise n'en configure pas.
 
+[Vidéo : lire un circuit](video:ctl2-decisions-and-the-record@01:39)
+
 ### Modifier un circuit {#ctl-chain-edit needs="MOD-67 edit"}
 
 1. Ouvrez [Control · Approval Chains](/control/approval-chains) et appuyez sur le circuit. Sa fenêtre s'ouvre
@@ -163,6 +172,8 @@ demande ([Donner un accès à quelqu'un](#ctl-user-access)).
 **Chain On** (« Circuit activé »), à côté du nom, met un circuit en pause : rien de nouveau n'y attend tant
 qu'il n'est pas réactivé.
 
+[Vidéo : ajouter une étape à un circuit](video:ctl2-decisions-and-the-record@02:23)
+
 ### Désactiver ou réactiver l'approbation {#ctl-chain-none needs="MOD-67 edit"}
 
 1. Sur la ligne de l'événement, appuyez sur **Needs No Approval** (« Aucune approbation »).
@@ -176,11 +187,15 @@ Pour le contrôler à nouveau, appuyez sur **Needs Approval** (« Demande une ap
 relisiez avant de l'activer. Un événement sans circuit a **Set Up Chain** (« Configurer le circuit »), qui en
 crée un sans étape.
 
+[Vidéo : désactiver l'approbation, ou la garder](video:ctl2-decisions-and-the-record@03:33)
+
 ### Lire l'historique d'un circuit {#ctl-chain-history}
 
 1. Ouvrez le circuit.
 2. Appuyez sur **History** (« Historique »). Chaque version indique qui l'a enregistrée, quand, ce qui a
    changé et les étapes qu'elle avait. **Current** (« Actuelle ») est celle qui s'applique.
+
+[Vidéo : l'historique d'un circuit](video:ctl2-decisions-and-the-record@03:23)
 
 #### Messages You May See
 
@@ -214,6 +229,8 @@ fournisseur ou personne, la plus grave en premier.
 Les gravités, de la pire à la plus légère : **Hard Block** (« Blocage ferme »), **Escalated** (« Escaladé »),
 **Red** (« Rouge »), **Soft Block** (« Blocage conseillé »), **Warning** (« Avertissement »), **Info**.
 
+[Vidéo : ce que les contrôles ont trouvé](video:ctl2-decisions-and-the-record@03:58)
+
 ### Traiter une alerte {#ctl-flag-act needs="MOD-65 edit"}
 
 1. Ouvrez [Control · Compliance Flags](/control/compliance-flags).
@@ -227,6 +244,8 @@ Les gravités, de la pire à la plus légère : **Hard Block** (« Blocage ferme
 3. L'alerte se ferme au contrôle suivant une fois le problème réglé. Appuyez sur **Run Checks** pour contrôler
    maintenant.
 
+[Vidéo : l'action de chaque problème](video:ctl2-decisions-and-the-record@04:18)
+
 ### Dispenser une alerte {#ctl-flag-waive needs="MOD-65 edit"}
 
 Quand une règle ne s'applique pas, par exemple une attestation fiscale dont un client est exempté :
@@ -236,6 +255,8 @@ Quand une règle ne s'applique pas, par exemple une attestation fiscale dont un 
 
 L'alerte passe dans **Waived**, avec votre motif et votre nom, et l'Audit Log l'enregistre. Dans **Waived**,
 **Revoke** (« Révoquer ») la fait revenir au contrôle suivant si le problème est toujours là.
+
+[Vidéo : dispenser une alerte](video:ctl2-decisions-and-the-record@04:27)
 
 #### Messages You May See
 
@@ -265,6 +286,8 @@ Users liste toutes les personnes qui se connectent à Praxis dans votre entrepri
 
 Les connexions sont toujours dans LIVE. TEST et LIVE partagent les mêmes personnes.
 
+[Vidéo : la liste des utilisateurs](video:ctl1-people-and-access@00:29)
+
 ### Ajouter un utilisateur {#ctl-user-new needs="MOD-67 create"}
 
 1. Ouvrez [Control · Users](/control/users) et appuyez sur **New User** (« Nouvel utilisateur »).
@@ -285,6 +308,8 @@ Les connexions sont toujours dans LIVE. TEST et LIVE partagent les mêmes person
 4. Appuyez sur **Create User** (« Créer l'utilisateur »).
 
 Un rôle ajoute un accès. Une personne sans rôle se connecte à My Workspace et à rien d'autre.
+
+[Vidéo : ajouter une collègue](video:ctl1-people-and-access@01:27)
 
 ### Donner un accès à quelqu'un {#ctl-user-access}
 
@@ -310,6 +335,10 @@ vous avez. Demandez à un autre administrateur.
 
 La page du CEO indique **Always Full Access** (« Accès complet, toujours ») : le CEO passe tous les contrôles.
 
+[Vidéo : donner des accès à une personne](video:ctl1-people-and-access@03:19)
+
+[Vidéo : les accès sur un téléphone](video:ctl1-people-and-access@04:45)
+
 ### Suspendre ou verrouiller une personne {#ctl-user-suspend needs="MOD-67 edit"}
 
 1. Appuyez sur **Edit** (« Modifier ») sur sa ligne.
@@ -319,6 +348,8 @@ La page du CEO indique **Always Full Access** (« Accès complet, toujours ») :
 La personne est déconnectée partout à la fois, et ne peut plus se connecter tant que son statut n'est pas de
 nouveau **Active** (« Actif »). Tout ce qu'elle a fait garde son nom. Locked est ce que Praxis fait tout seul
 après trop de mots de passe incorrects ; vous pouvez aussi le choisir vous-même.
+
+[Vidéo : suspendre une personne](video:ctl1-people-and-access@02:19)
 
 ### Envoyer une invitation ou définir un mot de passe {#ctl-user-invite needs="MOD-67 edit"}
 
@@ -330,6 +361,8 @@ après trop de mots de passe incorrects ; vous pouvez aussi le choisir vous-mêm
 - **Reset Authenticator** (« Réinitialiser l'authentificateur »), quand elle a perdu le téléphone qui
   porte son application d'authentification : elle se connecte avec son seul mot de passe jusqu'à ce qu'elle
   en configure une nouvelle.
+
+[Vidéo : renvoyer l'invitation](video:ctl1-people-and-access@02:12)
 
 ### Retirer un utilisateur {#ctl-user-remove needs="MOD-67 delete"}
 
@@ -345,6 +378,8 @@ Pour faire revenir une personne archivée, appuyez sur **Archived** (« Archivé
 
 Vous ne pouvez pas vous retirer vous-même, ni retirer le dernier CEO.
 
+[Vidéo : retirer un utilisateur](video:ctl1-people-and-access@02:45)
+
 ### Le compte d'un CEO {#ctl-user-ceo}
 
 Seul un CEO modifie l'e-mail, le nom d'utilisateur, la fiche d'employé, le statut, les rôles ou le mot de
@@ -352,6 +387,8 @@ passe d'un CEO, réinitialise son authentificateur ou lui envoie une invitation.
 CEO avec **Access** (« Accès ») seulement.
 
 Quand l'e-mail d'une personne change, Praxis écrit aussi à l'ancienne adresse, pour qu'elle le sache.
+
+[Vidéo : le compte du directeur général](video:ctl1-people-and-access@07:19)
 
 #### Messages You May See
 
@@ -382,16 +419,20 @@ tout accès en plus donné à elle seule.
 | **Origin** (« Origine ») | **Starter** (« De départ »), un rôle avec lequel démarre une nouvelle entreprise, ou **Yours** (« Le vôtre »), un rôle créé par votre entreprise |
 | **Open** (« Ouvrir ») | Sa page : ce qu'il peut faire, les champs qu'il ne voit pas et son bandeau de la Control Tower |
 
+[Vidéo : la liste des rôles](video:ctl1-people-and-access@04:59)
+
 ### Créer un rôle {#ctl-role-new needs="MOD-67 create"}
 
 1. Ouvrez [Control · Roles](/control/roles) et appuyez sur **New Role** (« Nouveau rôle »).
 2. Donnez-lui un **Name** (« Nom ») et une **Description**.
-3. Sous **Start From** (« Partir de »), choisissez un rôle dont il copie ce qu'il peut faire, ou
+3. {needs="MOD-67 approve"} Sous **Start From** (« Partir de »), choisissez un rôle dont il copie ce qu'il peut faire, ou
    **An empty role** (« Un rôle vide »).
 4. Cochez **Line Manager** si les personnes qui ont ce rôle sont proposées comme valideurs d'un coût de
    revient. L'étape responsable hiérarchique d'un circuit d'approbation ne l'utilise pas : elle demande le
    propre responsable du demandeur.
 5. Appuyez sur **Create Role** (« Créer le rôle »).
+
+[Vidéo : créer un rôle](video:ctl1-people-and-access@05:11)
 
 ### Modifier ce qu'un rôle peut faire {#ctl-role-access needs="MOD-67 approve"}
 
@@ -418,6 +459,8 @@ personnes qui ont ce rôle.
 Une personne qui ne peut pas modifier ce que font les rôles voit **Read Only** (« Lecture seule ») au-dessus
 des niveaux : elle peut toujours donner le rôle à des personnes dans Users. Le rôle CEO indique
 **Always Full Access** (« Accès complet, toujours ») et ne peut pas être limité.
+
+[Vidéo : copier les accès d'un rôle](video:ctl1-people-and-access@05:45)
 
 #### Messages You May See
 
@@ -448,6 +491,8 @@ Quand le portail client de votre entreprise n'est pas activé, l'écran indique 
 (« Le portail client est désactivé. ») : personne ne peut ajouter un accès client tant que Praxis ne l'a pas
 activé. Les auditeurs ne sont pas concernés.
 
+[Vidéo : les personnes extérieures](video:ctl1-people-and-access@06:29)
+
 ### Ajouter un auditeur {#ctl-portal-auditor needs="MOD-67 edit"}
 
 1. Ouvrez [Control · Portal Access](/control/portal-access) et appuyez sur **Add Auditor** (« Ajouter un
@@ -458,6 +503,8 @@ activé. Les auditeurs ne sont pas concernés.
 
 Jusqu'à ce jour, il lit tout votre Audit Log et peut poser une question à n'importe quel membre du personnel
 dans Smart Comms. **Read Conversations** (« Lire les conversations ») montre ce qu'il a demandé.
+
+[Vidéo : ajouter un auditeur](video:ctl1-people-and-access@06:44)
 
 ### Ajouter un accès client {#ctl-portal-client needs="MOD-67 edit or MOD-29 create"}
 
@@ -500,6 +547,8 @@ Dans TEST, **Log** montre ce qui a été fait dans TEST. Les personnes, les rôl
 toujours dans LIVE, ils sont donc dans le journal de LIVE ; l'écran indique **This is the TEST log.**
 (« Ceci est le journal de TEST. »).
 
+[Vidéo : ce que garde le journal d'audit](video:ctl2-decisions-and-the-record@04:57)
+
 ### Retrouver ce qui s'est passé {#ctl-audit-find}
 
 1. Ouvrez [Control · Audit Log](/control/audit).
@@ -508,6 +557,8 @@ toujours dans LIVE, ils sont donc dans le journal de LIVE ; l'écran indique **T
    (« Tout »).
 3. Tapez dans la recherche une personne, une action, une fiche ou un module, par exemple `Brice`.
 4. Appuyez sur une ligne pour voir qui l'a fait, quand, et ce que cela a changé.
+
+[Vidéo : retrouver ce qui s'est passé](video:ctl2-decisions-and-the-record@05:12)
 
 ### Mener une revue des accès {#ctl-audit-review needs="MOD-69 create"}
 
@@ -524,12 +575,16 @@ Une ou deux fois par an, regardez qui a quels rôles, et gardez la trace de cett
 > **Important:** Une revue est une trace. Marquer une personne à retirer ne change pas son accès : retirez le
 > rôle dans [Users](#ctl-user-access).
 
+[Vidéo : une revue des accès](video:ctl2-decisions-and-the-record@05:40)
+
 ### Restaurer une fiche supprimée {#ctl-audit-restore needs="MOD-69 edit"}
 
 1. Dans **Restore Queue**, trouvez la fiche et appuyez sur **Request Restore** (« Demander la
    restauration »).
 2. Une autre personne l'approuve : la personne qui a supprimé une fiche ne peut pas être celle qui la
    restaure.
+
+[Vidéo : la file de restauration](video:ctl2-decisions-and-the-record@06:24)
 
 #### Messages You May See
 
@@ -558,6 +613,8 @@ monde jusqu'au 1er du mois suivant ou jusqu'à ce que le budget soit relevé.
 Qui peut utiliser Praxis AI est une ligne de chaque rôle ([Modifier ce qu'un rôle peut faire](#ctl-role-access)),
 pas un réglage d'ici.
 
+[Vidéo : ce qu'a coûté Praxis AI](video:ctl2-decisions-and-the-record@06:32)
+
 ### Fixer le budget mensuel {#ctl-ai-budget needs="MOD-70 approve"}
 
 1. Ouvrez [Control · AI Control](/control/ai) et appuyez sur **Settings** (« Paramètres »).
@@ -568,6 +625,8 @@ pas un réglage d'ici.
 Un budget inférieur à ce qui est déjà dépensé arrête Praxis AI aussitôt : **Stop Praxis AI for this month?**
 le demande d'abord, et **Set Budget and Stop** (« Fixer le budget et arrêter ») confirme. **AI Features**,
 dans la même fenêtre, active ou désactive les suggestions de Praxis AI.
+
+[Vidéo : fixer le budget mensuel](video:ctl2-decisions-and-the-record@06:48)
 
 #### Messages You May See
 

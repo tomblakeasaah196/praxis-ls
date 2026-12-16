@@ -58,6 +58,7 @@ export function Dialog({
   titleIcon,
   accent,
   dismissible = true,
+  wrapTitle = false,
 }: {
   open: boolean;
   onClose: () => void;
@@ -88,6 +89,13 @@ export function Dialog({
    * does not. The close button and Cancel still work, so there is never a trap.
    */
   dismissible?: boolean;
+  /**
+   * The title wraps onto a second line instead of ending in "…". A form's
+   * title is a name and can be cut; a confirmation's title is the QUESTION,
+   * and "Replace this role's access with a cop…" asks nothing. ConfirmDialog
+   * sets it.
+   */
+  wrapTitle?: boolean;
 }) {
   // `wide` (1152px) is for dialogs whose body is a WIDE TABLE rather than a
   // form. At `xl` (768px) a seven-column register scrolls horizontally inside a
@@ -199,7 +207,12 @@ export function Dialog({
                   dialog announces as "New Client About New Client" (and every
                   getByRole("dialog", { name }) in the suite stops matching). */}
               <div className="flex min-w-0 items-center gap-1.5">
-                <RadixDialog.Title className="truncate text-h2 tracking-tight">
+                <RadixDialog.Title
+                  className={cn(
+                    "text-h2 tracking-tight",
+                    wrapTitle ? "break-words [text-wrap:balance]" : "truncate",
+                  )}
+                >
                   {title}
                 </RadixDialog.Title>
                 {description ? (
@@ -326,6 +339,7 @@ export function ConfirmDialog({
       onClose={onClose}
       title={title}
       dismissible={dismissible}
+      wrapTitle
       titleIcon={
         destructive ? (
           <span

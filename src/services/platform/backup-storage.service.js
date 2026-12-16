@@ -263,7 +263,7 @@ async function s3Client(c) {
 }
 
 const s3 = {
-  async putStream(readable, key, c) {
+  async putStream(readable, key, c, opts = {}) {
     let Upload;
     try {
       ({ Upload } = require("@aws-sdk/lib-storage"));
@@ -282,13 +282,25 @@ const s3 = {
     // `Upload` (multipart) rather than PutObjectCommand: PutObject needs a known
     // content length, and a dump stream has none until it ends. Multipart also
     // means a large dump is not held in memory.
+    //
+    // `leavePartsOnError`: on a failed part, lib-storage otherwise sends
+    // AbortMultipartUpload, and the bucket's lock rules REFUSE that ("The
+    // object is locked by the bucket policy"). The refusal is then the error
+    // thrown, so the real cause (a part that timed out) was never seen, twice
+    // (09/12 and 16/12/2026, both left as unfinished uploads in the bucket).
+    // Unfinished parts are cleared by the bucket's own 7-day abort rule.
+    //
+    // The sha256 goes on the object as metadata, so a later run can tell from
+    // a HEAD alone whether what the bucket holds under this key is ours.
     const up = new Upload({
       client,
+      leavePartsOnError: true,
       params: {
         Bucket: c.s3.bucket,
         Key: safe,
         Body: tap,
         ContentType: "application/octet-stream",
+        ...(opts.sha256 ? { Metadata: { sha256: String(opts.sha256) } } : {}),
       },
     });
     await up.done();
@@ -354,6 +366,28 @@ const s3 = {
       return { bytes: Number(head.ContentLength), modified: head.LastModified };
     } catch {
       return null;
+    }
+  },
+
+  /** `stat`, except that only "not there" reads as null. Anything else (no
+   *  route, a refused credential) throws, so a caller deciding whether to
+   *  upload never mistakes "could not ask" for "absent". */
+  async head(key, c) {
+    const { HeadObjectCommand } = require("@aws-sdk/client-s3");
+    const client = await s3Client(c);
+    try {
+      const head = await client.send(
+        new HeadObjectCommand({ Bucket: c.s3.bucket, Key: assertSafeKey(key) }),
+      );
+      return {
+        bytes: Number(head.ContentLength),
+        modified: head.LastModified,
+        sha256: (head.Metadata && head.Metadata.sha256) || null,
+      };
+    } catch (err) {
+      const status = err && err.$metadata && err.$metadata.httpStatusCode;
+      if (status === 404 || (err && (err.name === "NotFound" || err.name === "NoSuchKey"))) return null;
+      throw err;
     }
   },
 
@@ -570,10 +604,17 @@ const cloud = {
       endpoint: c.s3.endpoint || null,
     };
   },
-  async putStream(readable, key) {
+  async putStream(readable, key, opts = {}) {
     const c = await cfg();
     if (!cloudConfigured(c)) throw new Error("no cloud backup bucket is set up (Integrations → Backup storage)");
-    return s3.putStream(readable, key, c);
+    return s3.putStream(readable, key, c, opts);
+  },
+  /** What the bucket holds under `key`, or null when nothing. Throws when
+   *  the bucket cannot be asked. */
+  async head(key) {
+    const c = await cfg();
+    if (!cloudConfigured(c)) throw new Error("no cloud backup bucket is set up");
+    return s3.head(key, c);
   },
   async openStream(key) {
     const c = await cfg();

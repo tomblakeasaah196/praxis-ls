@@ -23,6 +23,8 @@ paper (how a line is spoken, how a subtitle splits, the cast, that a scene is wh
 | Master Data, part 1: Vos clients et vos fournisseurs (Configure and Master Data's sections, finding and adding a client, a client's page and its tabs, papers and scans, a draft activated, the Client Actions menu, a LIVE change and its approval chain, suppliers and their bank, an import) | `mdp1-clients-and-suppliers.js` | Filmed 15/12/2026, 11:31, 11 chapters; manifest in `doc/manual/videos/`, moments in Master Data's two chapters; for JBS Praxis to upload in Help Videos (§5) |
 | Master Data, part 2: Vos sociétés (Corporate Entities: the header, figures and tabs, Edit Details and Change Status, a tax registration and its Filing Calendar, Letterhead and Banking & Treasury) | `mdp2-your-companies.js` | Filmed 15/12/2026, 4:47, 6 chapters; manifest in `doc/manual/videos/`, moments in Master Data's parties chapter; for JBS Praxis to upload in Help Videos (§5) |
 | Library: La bibliothèque (Documents: the tiles and areas, search, opening a file, its versions and activity, Upload Documents, removing a supplier's old paper, the Activity view; Trash: Restore, Delete for Good, the nightly purge, an Accountant's Trash; phone) | `lib1-library.js` | Filmed 15/12/2026, 5:11, 9 chapters; manifest in `doc/manual/videos/`, 14 moments in the Library chapter; for JBS Praxis to upload in Help Videos (§5) |
+| Control, part 1: Les personnes et leurs accès (Users and their filters, a new colleague and her invitation, Suspend, Remove and Archived, a person's access and Signing Authorities, the same on a phone, Roles, a new role and Copy access from, Portal Access and an auditor, a CEO's account) | `ctl1-people-and-access.js` | Filmed 16/12/2026, 8:06, 9 chapters; manifest in `doc/manual/videos/`, moments in Control's chapter; for JBS Praxis to upload in Help Videos (§5) |
+| Control, part 2: Les décisions et le registre (Overview, Approvals and a decision on a phone, Approval Chains, a step added and its history, Needs No Approval, Compliance Flags and a waiver, the Audit Log, its search and Security Events, an access review, AI Control and its budget) | `ctl2-decisions-and-the-record.js` | Filmed 16/12/2026, 7:35, 10 chapters; manifest in `doc/manual/videos/`, moments in Control's chapter; for JBS Praxis to upload in Help Videos (§5) |
 | Master Data, part 4: Vos services, coûts et tarifs (Service Types and a service's page, its milestone chain, its lines and money; the Financial Dictionary, its codes and posting rules; Expense Rates, a rate set for later and withdrawn; the dictionary and a line's rates on a phone) | `mds1-services-costs-rates.js` | Filmed 16/12/2026, 6:03, 7 chapters; manifest in `doc/manual/videos/`, 13 moments in Master Data's services chapter; for JBS Praxis to upload in Help Videos (§5). Part 3 is group 2's, to come |
 
 ---
@@ -364,13 +366,25 @@ the words say "your company"). `tests/unit/video-tooling.test.js` refuses a line
     deployed tenant: it refuses the copy's token, the shell refreshes again and again, and the session is closed for
     reuse. `browser.localArgs` maps every port of the tenant's host to this machine and keeps it off the proxy;
     `film.js` and `scripts/guide/shoot.js` both launch with it.
-39. **A figure that opens a sheet on a phone.** On a phone, a dictionary line's **Rates** figure opens a sheet of its
+39. **A filming copy has no mail server.** Every invitation sent on camera (**Create User**, **Send Invitation**,
+    **Add Auditor**) then fails, and the screen shows the failure instead of the step. Start
+    `node scripts/video/mail-sink.js` and point the copy's `.env` at it (`SMTP_HOST=127.0.0.1`, `SMTP_PORT=2525`,
+    `SMTP_USER` and `SMTP_PASS` empty), then restart the API: it accepts every message and writes it to a folder,
+    and nothing leaves the machine. It listens on 587 too, which a tenant's own mail settings can still name.
+40. **The Approvals queue lists what its reader may decide** (decision W12). The administrator's is empty while a
+    request waits for the CEO, and so is her **Approvals Waiting** on Overview. Film the queue as the CEO.
+41. **A Control take writes in LIVE.** People, roles, access and chains are LIVE (mirrored to TEST), so
+    `resetControlTakes` puts back every one of them before each shot: the new colleague, the role, the auditor,
+    Nadège's extra access and authority, the payroll chain from the version before the take's, the review's
+    decisions, the AI budget and the flags' waivers. The Audit Log keeps every take's lines, as it must: film
+    part 1 before part 2, whose search finds what part 1 changed.
+42. **A figure that opens a sheet on a phone.** On a phone, a dictionary line's **Rates** figure opens a sheet of its
     rates (**In force**, **Scheduled**) rather than going to Expense Rates as on the desktop. Film what the phone does;
     the take waited fifteen seconds for **Sea Carriers** on a screen that was never opened.
-40. **One chat's ground can stop another's pictures.** `guide:shots` runs every area's ground first, so a check a
+43. **One chat's ground can stop another's pictures.** `guide:shots` runs every area's ground first, so a check a
     filming copy has and another chat's copy did not stops the lot: `ensureMasterDataMoney` set a bank account
     verified with no `verified_by`, refused by `chk_treasury_verified_stamped`. Fix it in place and pin it.
-41. **A take that withdraws needs something to withdraw.** The Withdraw shot is given its rate by its own ground
+44. **A take that withdraws needs something to withdraw.** The Withdraw shot is given its rate by its own ground
     (`resetMasterDataServicesTakes(log, { later })`) rather than relying on the shot before it, so it can be filmed
     again alone.
 
@@ -427,6 +441,16 @@ Each is fixed on the video's branch, in the screen's own code, and listed here.
 | 15/12/2026 | `scripts/video/browser.js` | A take signed out half way: the live socket left on port 443, which the host rule did not map, went through the cloud's proxy to the deployed tenant and set off a run of refreshes (§6.38) | Fixed the same day: `localArgs`, used by `film.js` and `shoot.js`; `video-tooling.test.js` |
 | 15/12/2026 | `scripts/video/film.js` | Lydie's Trash filmed the sign-in page: the shot's first page cut off the sign-in's own refresh, and the retry was read as a reused token (§6.37) | Fixed the same day: `signIn` waits for the API to be quiet (`quietApi`); `video-tooling.test.js` |
 | 15/12/2026 | `scripts/video/ground.js` | **Activity**'s **Downloaded** listed Brice's download of the port tariff twice: `ensureLibraryData` wrote it on version 1, then again on version 2 once a new version was added | Fixed the same day: once, on the newest version; `video-tooling.test.js` |
+| 16/12/2026 | Control, Users, New User | When the account was created but the invitation could not be sent, the window stayed open on **Create User**: pressing it again tried to create the same person a second time. The message also named a "Resend invitation" that is not on the row | Fixed the same day: the window offers only **Close** once the account exists, and the message names **Send Invitation**, in the row's menu (`users.tsx`, `app_user.service.js`); `users.invite-unsent.test.tsx` |
+| 16/12/2026 | Control, Users, Edit User | **Username** showed "andoumbe", the New User example, under someone else's name when they had none | Fixed the same day: the example is the new user's only (`users.tsx`); `users.invite-unsent.test.tsx` |
+| 16/12/2026 | Control, Users, Archived | A former colleague's **Status** read **Suspended** on the Archived list | Fixed the same day: an archived person reads **Archived** (`users.tsx`); `users.test.tsx` |
+| 16/12/2026 | Every confirmation window | The question was cut off like a form's title: "Replace this role's access with a cop…", "Corporate entity change approval needs …" | Fixed the same day: a confirmation's title wraps (`Dialog` `wrapTitle`, set by `ConfirmDialog`); `use-confirm.test.tsx` |
+| 16/12/2026 | Control, Audit Log, the search | Searching "Nadège" found nothing, though the log showed her name beside three changes to her access: the search read the stored references and a name snapshot most writers leave empty, while the names on screen were looked up afterwards | Fixed the same day: the search also matches the person who acted and the record by name (`entity-label.js` `refsNamed`, `audit_ledger.repo.js`); `audit-log-list.test.js` |
+| 16/12/2026 | Control, Audit Log, Security Events | The Event column read "role.changed" and the Record column "Iam role" and "User capability" | Fixed the same day: the event in the Log's words and the record by its name, a person's access named after the person (`audit.tsx`, `audit_ledger.controller.js`, `audit-humanize.ts`); `audit.test.tsx` |
+| 16/12/2026 | Control, Compliance Flags | Cards titled "client:45666b96-…" with nothing to open: Run Checks rechecks only the clients and suppliers on the books, so the flags of one archived or deleted were never closed | Fixed the same day: the run closes them (`compliance_flag.repo.js` `closeGoneParties`); `compliance-gone-parties.test.js`, `compliance-staff-flags.test.js` |
+| 16/12/2026 | `scripts/video/ground.js` | The checks ran before Master Data's reset deleted its takes' clients, so their flags were left behind | Fixed the same day: `ensureControlVideoData` resets the takes, then runs the checks |
+| 16/12/2026 | Master Data, **Discard Draft** (a client or a supplier) | The discarded party's open compliance flags stayed open, so Compliance Flags listed them under a bare "client:1a03…" with **Upload** buttons for a party that no longer existed, until somebody pressed **Run Checks** | Fixed the same day: a discard closes the party's open flags in its own transaction (`client_master.discard.repo.js`, `supplier_master.discard.repo.js`); `party-discard-closes-flags.test.js` |
+| 16/12/2026 | `scripts/video/ground.js` | Every take of Control remakes Master Data's draft client, whose flags then waited for **Run Checks**; and `ensureMasterDataMoney` marked the bank account verified with no verifier, which `chk_treasury_verified_stamped` refuses, so `npm run guide:shots` stopped before its first picture | Fixed the same day: `resetControlTakes` runs TEST's checks once more after the reset, and the account is verified by Serge |
 | 16/12/2026 | Service Types, a service's **Commercial** tab | Sea Freight Import read a **Realised Margin** of -305.1%: one file still in progress had 88.5M of freight and customs in the ledger and nothing billed, another was billed 21.8M, and the margin set every file's cost against that one invoice | Fixed the same day: the margin counts the ledger of the billed files only (`actual_billed` in `service_type_commercial.repo.js`); **Actual Cost** is still the whole ledger; `service-type-commercial.test.js` |
 | 16/12/2026 | Financial Dictionary, a #D line's page | The header read "Disbursement · Active · Disbursement": the direction pill, then the débours flag every #D line carries | Fixed the same day: the flag is drawn only on a line of another direction (`financial-dictionary.tsx`); `financial-dictionary-header.test.tsx` |
 | 16/12/2026 | Expense Rates, the rate grid | In the 20' column a rate and the day of the next one broke over five lines ("1,720,000" over "XAF", "Jan" over "2027") | Fixed the same day: a figure and a day keep their spaces (`expense-rates.tsx`); `expense-rates.test.tsx` |
@@ -580,6 +604,37 @@ and a poster; 14 moments in `library.md` and its French.
 Two defects in the product were fixed on the branch (§7: no word when an upload finished, a cut-off confirmation
 title), each with a test, and three in the tooling, two of which signed a take out; §6.37 and §6.38 are new. The
 two fixes touched the Library's screens, so five of the chapter's pictures were retaken and looked at.
+**16/12/2026 · Control** (`ctl1-people-and-access.js`, `ctl2-decisions-and-the-record.js`), on a local filming copy,
+after the area's audit (`doc/CONTROL_AUDIT_2026-12-15.md`) and its chapter (#873). The shape was decided by JBS Praxis;
+no question round. `ground.ensureControlVideoData` stands on `ensureControlData` (the LIVE approval waiting for the CEO,
+last sign-ins, Rodrigue Essomba archived, a month of Praxis AI questions) and `resetControlTakes` puts every take back
+(Amina gone, Carine active, Nadège's extra access, the new role, the payroll chain from its previous version, the review's
+decisions, the AI budget, the auditor, the waivers), so a shot can be filmed again on its own (§6.41). The invitations
+go to a local mail sink (`scripts/video/mail-sink.js`, §6.39).
+
+Part 1, **Les personnes et leurs accès**: Users and its filters (Josiane); **New User** for Amina Ndoumbe with
+**Warehouse (WMS)** and **Create User**; Carine **Suspended**, Amina removed (**Remove User**), Rodrigue on **Archived**
+with **Restore**; Patrick giving Nadège **View** on Transact in **Extra Access** and **Validating Authority**; Josiane on
+Brice's page and her own (**This Is You**), and Lydie's access on Josiane's phone; Roles, **New Role** Customs
+Declarant (**Read Only** for her), then Patrick's **Copy access from** Operations; Portal Access in TEST, **Add Auditor**
+for Estelle Mballa and **Send Invitation**, with no client login (the portal is off on a new company); a CEO's account.
+75 lines (1,182 French words), 10 filmed shots and two cards, 8 minutes 6 seconds, 9 chapters, 20 MB.
+
+Part 2, **Les décisions et le registre**: Overview and Approvals as Patrick (§6.40), **Reject** cancelled, then
+**Approve** on his phone; Approval Chains, Leave request read, Payroll run given a Finance / Treasury step before the
+CEO (**Add Step**, the warning, **What Changed**, **Save Changes**, **Save Anyway**, **History**); **Needs No Approval**
+and **Keep Approval**; Compliance Flags in TEST, **Run Checks**, Brice's work permit waived and **Revoke**; the Audit
+Log searched for Nadège, a row, **Security Events**; the year-end access review (**Keep**, a note, **Mark to Remove**),
+said plainly to be a record that changes nobody's access (S-08 is open with JBS Praxis), **Restore Queue**; AI Control
+and a 250,000 CFA **Monthly Budget**. 70 lines (1,119 words), 9 filmed shots and two cards, 7 minutes 35 seconds,
+10 chapters, 19 MB. Both -16.3 and -16.2 LUFS, 1920 × 1080, each with its manifest, two VTT files and a poster; 29
+moments in `control.md` and `control.fr.md`.
+
+Eight defects in the product were fixed on the branch (§7: New User after an unsent invitation, the Edit placeholder,
+Archived read as Suspended, confirmation titles cut off, the Audit Log search by name, Security Events in words,
+Compliance Flags of gone parties, and a discarded party's flags), each with a test, and three in the ground; §6.39 to
+§6.41 are new. The chapter was corrected where the screen differs: Approvals lists what you may decide, and a new
+role's **Start From** is the CEO's. Five of its pictures were retaken.
 
 **16/12/2026 · Master Data, group 3: Service Types, Financial Dictionary and Expense Rates**
 (`mds1-services-costs-rates.js`), on the same local copy, after the area's audit (decisions D1 to D7 in
@@ -593,8 +648,8 @@ Posting**, and the **New Item** form with **+ Rule**; on Expense Rates he sets C
 `ground.ensureMasterDataServices` sets the rates the chapter shows and `resetMasterDataServicesTakes` withdraws what a
 take left. 56 lines (about 930 French words), 7 filmed shots and two cards, 6 minutes 3 seconds, 7 chapters, 16 MB,
 -16.3 LUFS, 1920 × 1080, with its manifest, two VTT files and a poster; 13 moments in `master-data-services.md` and its
-French. Three defects in the product were fixed on the branch (§7), each with a test, and one in the ground; §6.39 to
-§6.41 are new. The five pictures whose screens changed were retaken.
+French. Three defects in the product were fixed on the branch (§7), each with a test, and one in the ground; §6.42 to
+§6.44 are new. The five pictures whose screens changed were retaken.
 
 - [x] Plan, build the tooling, write, film and check part 1.
 - [x] Part 2 (safer sign-in), the same day.
@@ -617,6 +672,7 @@ French. Three defects in the product were fixed on the branch (§7), each with a
 - [x] 09/12/2026 · Monitor, parts 1 and 2 (`mt1-control-tower.js`, `mt2-support.js`), with their manifests and the two chapters' `video:` moments.
 - [x] 15/12/2026 · Master Data, group 1, parts 1 and 2 (`mdp1-clients-and-suppliers.js`, `mdp2-your-companies.js`), with their manifests and the two chapters' `video:` moments.
 - [x] 15/12/2026 · Library (`lib1-library.js`), with its manifest and the chapter's `video:` moments.
+- [x] 16/12/2026 · Control, parts 1 and 2 (`ctl1-people-and-access.js`, `ctl2-decisions-and-the-record.js`), with their manifests and the chapter's `video:` moments.
 - [x] 16/12/2026 · Master Data, group 3, part 4 (`mds1-services-costs-rates.js`), with its manifest and the services chapter's `video:` moments.
 - [ ] What follows is JBS Praxis's to choose (the day-to-day modules). The closing card says "le travail de tous les jours"
       and promises no particular video.
