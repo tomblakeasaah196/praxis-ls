@@ -631,7 +631,11 @@ jobs:
         # stock image does not ship it — the job failed at the FIRST platform
         # migration with `extension "vector" is not available`, so it had never
         # actually exercised anything.
-        image: pgvector/pgvector:pg16
+        # Pulled through mirror.gcr.io, Google's public cache of Docker Hub:
+        # anonymous pulls from GitHub's shared runner addresses hit Docker
+        # Hub's rate limit (16/12/2026, every PR failed in seconds). Same image,
+        # same digest; we need no account or secret for it.
+        image: mirror.gcr.io/pgvector/pgvector:pg16
         env:
           POSTGRES_USER: praxis-admin
           POSTGRES_PASSWORD: ci-only-not-a-secret
@@ -885,7 +889,7 @@ jobs:
             -v "$PWD/docker/pgbouncer/pgbouncer.ini.template:/etc/pgbouncer/pgbouncer.ini.template:ro" \
             -v "$PWD/docker/pgbouncer/docker-entrypoint.sh:/praxis-entrypoint.sh:ro" \
             --entrypoint /bin/sh \
-            edoburu/pgbouncer:v1.23.1-p2 /praxis-entrypoint.sh
+            mirror.gcr.io/edoburu/pgbouncer:v1.23.1-p2 /praxis-entrypoint.sh
 
           for i in $(seq 1 30); do
             if pg_isready -h 127.0.0.1 -p 6432 -U pgbouncer >/dev/null 2>&1; then
@@ -1076,15 +1080,16 @@ jobs:
         # by name on a network of their own. Both with production's connection
         # count (300): the sandbox reset is one transaction over every table of
         # a schema, and the lock table grows with max_connections, so the stock
-        # 100 runs out where production does not.
+        # 100 runs out where production does not. The image comes through
+        # mirror.gcr.io for the reason the migrations job gives.
         run: |
           docker network create standby
           docker run -d --name main-db --network standby -p 5432:5432 \
             -e POSTGRES_USER=praxis-admin -e POSTGRES_PASSWORD=ci-only-not-a-secret -e POSTGRES_DB=praxis_platform \
-            pgvector/pgvector:pg16 postgres -c max_connections=300 -c wal_level=logical -c max_replication_slots=20 -c max_wal_senders=20
+            mirror.gcr.io/pgvector/pgvector:pg16 postgres -c max_connections=300 -c wal_level=logical -c max_replication_slots=20 -c max_wal_senders=20
           docker run -d --name copy-db --network standby -p 5433:5432 \
             -e POSTGRES_USER=praxis-admin -e POSTGRES_PASSWORD=ci-only-not-a-secret \
-            pgvector/pgvector:pg16 postgres -c max_connections=300 -c max_locks_per_transaction=128 -c wal_level=logical -c max_logical_replication_workers=16 \
+            mirror.gcr.io/pgvector/pgvector:pg16 postgres -c max_connections=300 -c max_locks_per_transaction=128 -c wal_level=logical -c max_logical_replication_workers=16 \
             -c max_worker_processes=24 -c max_sync_workers_per_subscription=4
           for i in $(seq 1 60); do
             docker exec main-db pg_isready -U praxis-admin -q && docker exec copy-db pg_isready -U praxis-admin -q && break
@@ -1695,6 +1700,18 @@ jobs:
           persist-credentials: false
 
       - uses: docker/setup-buildx-action@v3
+        # Docker Hub refuses anonymous pulls from GitHub's shared runner
+        # addresses when they are rate-limited (16/12/2026: every PR failed
+        # here in seconds). So BuildKit itself comes from mirror.gcr.io,
+        # Google's public cache of Docker Hub, and the Dockerfile's base
+        # (node:20-alpine) is fetched through the same cache: the Dockerfile
+        # is unchanged, the image is the same by digest, and BuildKit falls
+        # back to Docker Hub only if the cache cannot serve it.
+        with:
+          driver-opts: image=mirror.gcr.io/moby/buildkit:buildx-stable-1
+          buildkitd-config-inline: |
+            [registry."docker.io"]
+              mirrors = ["mirror.gcr.io"]
 
       - name: Build identity
         id: meta
