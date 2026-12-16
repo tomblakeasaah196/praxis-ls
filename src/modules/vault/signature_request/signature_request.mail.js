@@ -41,6 +41,23 @@ const shell = (bodyHtml) => `<!doctype html><html><body style="margin:0;backgrou
   <div style="max-width:560px;margin:0 auto;padding:28px 24px">${bodyHtml}</div>
 </body></html>`;
 
+/**
+ * The document as a person says it: the template's own bilingual title, never
+ * the raw code. A dispatched request carries no label of its own, so an email
+ * that read `request.doc_type` asked a new hire to sign "EMPLOYMENT_CONTRACT".
+ */
+function labelOf(request, lang) {
+  if (request.doc_type_label) return request.doc_type_label;
+  try {
+    const tpl = require("../../../services/documents/templates/registry").get(request.doc_type);
+    if (tpl && tpl.title) return lang === "en" ? tpl.title.en : tpl.title.fr;
+  } catch {
+    /* @silent:parse — an unregistered doc type has no title; the humanised
+       code below is a better answer than failing the email. */
+  }
+  return String(request.doc_type || "").toLowerCase().replace(/_/g, " ").replace(/^./, (m) => m.toUpperCase());
+}
+
 const button = (href, label) =>
   `<p style="margin:24px 0"><a href="${esc(href)}" style="display:inline-block;padding:12px 22px;background:#101e34;color:#fff;text-decoration:none;border-radius:8px;font-weight:600">${esc(label)}</a></p>`;
 
@@ -54,21 +71,21 @@ const button = (href, label) =>
 function signingLinkEmail({ party, request, url, tenantName, language }) {
   const lang = language === "en" ? "en" : "fr";
   const subject = t({
-    fr: `Signature demandée — ${request.doc_type_label || request.doc_type}`,
-    en: `Signature requested — ${request.doc_type_label || request.doc_type}`,
+    fr: `Signature demandée : ${labelOf(request, lang)}`,
+    en: `Signature requested: ${labelOf(request, lang)}`,
   }, lang);
 
   const lines = t({
     fr: [
       `Bonjour ${party.full_name},`,
-      `${tenantName} vous demande de signer un document (${request.doc_type_label || request.doc_type}).`,
+      `${tenantName} vous demande de signer un document (${labelOf(request, lang)}).`,
       request.message ? `Message de l'expéditeur : « ${request.message} »` : "",
       "Ce lien vous est personnel : toute personne qui l'ouvre peut signer en votre nom. Ne le transférez pas.",
       request.expires_at ? `Il expire le ${new Date(request.expires_at).toLocaleDateString("fr-FR")}.` : "",
     ],
     en: [
       `Hello ${party.full_name},`,
-      `${tenantName} has asked you to sign a document (${request.doc_type_label || request.doc_type}).`,
+      `${tenantName} has asked you to sign a document (${labelOf(request, lang)}).`,
       request.message ? `Message from the sender: “${request.message}”` : "",
       "This link is personal to you: anyone who opens it can sign in your name. Please do not forward it.",
       request.expires_at ? `It expires on ${new Date(request.expires_at).toLocaleDateString("en-GB")}.` : "",
@@ -90,10 +107,10 @@ function signingLinkEmail({ party, request, url, tenantName, language }) {
  */
 function otpEmail({ party, request, code, tenantName, language }) {
   const lang = language === "en" ? "en" : "fr";
-  const doc = request.doc_type_label || request.doc_type;
+  const doc = labelOf(request, lang);
   const subject = t({
-    fr: `Votre code de signature — ${doc}`,
-    en: `Your signing code — ${doc}`,
+    fr: `Votre code de signature : ${doc}`,
+    en: `Your signing code: ${doc}`,
   }, lang);
 
   const lead = t({
@@ -138,10 +155,10 @@ function send(client, { to, subject, html, text, entityRef, documentVaultId = nu
  */
 function reminderEmail({ party, request, url, tenantName, language, nudge }) {
   const lang = language === "en" ? "en" : "fr";
-  const doc = request.doc_type_label || request.doc_type;
+  const doc = labelOf(request, lang);
   const subject = t({
-    fr: `Rappel — signature en attente (${doc})`,
-    en: `Reminder — a signature is still outstanding (${doc})`,
+    fr: `Rappel : signature en attente (${doc})`,
+    en: `Reminder: a signature is still outstanding (${doc})`,
   }, lang);
 
   const lines = t({
@@ -155,7 +172,7 @@ function reminderEmail({ party, request, url, tenantName, language, nudge }) {
     en: [
       `Hello ${party.full_name},`,
       `${tenantName} is still waiting for your signature on “${doc}”.`,
-      "This message contains a NEW link — the one you were sent earlier no longer works.",
+      "This message contains a NEW link: the one you were sent earlier no longer works.",
       nudge >= 2 ? "This is our last reminder." : "",
       request.expires_at ? `The request expires on ${new Date(request.expires_at).toLocaleDateString("en-GB")}.` : "",
     ],

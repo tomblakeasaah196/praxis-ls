@@ -29,9 +29,20 @@
  * Issue freezes the values (the engine), so what is signed is exactly what
  * was issued and the signature's content hash cannot go stale from an address
  * corrected on the employee file the next day.
+ *
+ * ── FILED ON THE EMPLOYEE (EMP-04) ─────────────────────────────────────────
+ *
+ * Once both have signed, the signed PDF is stored as the contract's signed
+ * copy, filed in the employee's Documents as their signed employment
+ * contract, and emailed to the person. A new hire who signed from a link has
+ * no account yet: the email is the only copy they hold until HR provisions
+ * one. Best-effort against the signature, like the certificate: the contract
+ * is signed either way, and a copy that could not be made is made again from
+ * the contract page (Open PDF) or uploaded by hand.
  */
 "use strict";
 const { AppError } = require("../../../utils/errors");
+const { logger } = require("../../../config/logger");
 const repo = require("./hr_contract.repo");
 
 const DOC_TYPE = "EMPLOYMENT_CONTRACT";
@@ -62,7 +73,85 @@ async function completeIfBoth(client, id, actor) {
   const s = await state(client, id);
   if (!s.company || !s.person) return row;
   const service = require("./hr_contract.service");
-  return service.setStatus(client, { id, status: "SIGNED", actor });
+  const signed = await service.setStatus(client, { id, status: "SIGNED", actor });
+  const { isolated } = require("../payroll/payslip.seal");
+  try {
+    await isolated(client, () => fileSigned(client, id, { actor }));
+  } catch (err) {
+    logger.error({ err, hr_contract_id: id },
+      "contract signed, but its signed copy could not be filed on the employee; open the PDF from the contract and upload it");
+  }
+  return signed;
+}
+
+/** The words of the email that carries the signed copy, in the contract's language. */
+function signedCopyEmail({ name, company, language }) {
+  const en = language === "en";
+  const subject = en ? "Your signed employment contract" : "Votre contrat de travail signé";
+  const lines = en
+    ? [`Hello ${name},`, `Here is your employment contract with ${company}, signed by both parties.`, "Keep it with your papers. It is also filed in your HR documents."]
+    : [`Bonjour ${name},`, `Voici votre contrat de travail avec ${company}, signé par les deux parties.`, "Conservez-le avec vos papiers. Il est aussi classé dans vos documents RH."];
+  const esc = (v) => String(v).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  const html = lines.map((l) => `<p style="margin:0 0 12px;font-size:14px;line-height:1.55">${esc(l)}</p>`).join("");
+  return { subject, html, text: lines.join("\n\n") };
+}
+
+/**
+ * The signed contract, on the record: the contract's signed copy, a document
+ * on the employee's file, and an email to the person with the PDF attached.
+ * Each happens once: a copy already on file is not filed twice.
+ */
+async function fileSigned(client, id, { actor = {}, origin = null } = {}) {
+  const row = await repo.findById(client, id);
+  if (!row || row.status !== "SIGNED" || !row.employee_id) return null;
+  const templateSvc = require("../../documents/template/template.service");
+  const vault = require("../../vault/document_vault/document_vault.service");
+  const out = await templateSvc.generate(client, { docType: DOC_TYPE, recordId: id, actor, origin });
+  await client.query(
+    "UPDATE hr_contract SET pdf_vault_id = $2 WHERE hr_contract_id = $1 AND pdf_vault_id IS NULL",
+    [id, out.doc_id],
+  );
+  const { rows: filed } = await client.query(
+    `INSERT INTO employee_document (employee_id, document_type_id, vault_id, title, scan_status,
+                                    verification_status, source, verified_at, content_hash)
+     SELECT $1, t.document_type_id, $2, $3, 'SCANNED', 'VERIFIED', 'HR', now(), $4
+       FROM party_document_type t
+      WHERE t.code = 'EMP_SIGNED_CONTRACT'
+        AND NOT EXISTS (SELECT 1 FROM employee_document d
+                         WHERE d.employee_id = $1 AND d.is_active
+                           AND d.title = $3 AND d.document_type_id = t.document_type_id)
+     RETURNING document_id`,
+    [row.employee_id, out.doc_id, row.doc_number || out.filename, out.content_hash || null],
+  );
+  if (!filed.length) return { doc_id: out.doc_id, filed: false, emailed: false };
+
+  const { rows: people } = await client.query(
+    `SELECT e.full_name, COALESCE(e.email, e.personal_email) AS email, ce.legal_name, ce.entity_id
+       FROM employee e
+       LEFT JOIN corporate_entity ce ON ce.entity_id = coalesce($2::uuid, e.entity_id)
+      WHERE e.employee_id = $1`,
+    [row.employee_id, row.entity_id || null],
+  );
+  const person = people[0];
+  if (!person || !person.email) return { doc_id: out.doc_id, filed: true, emailed: false };
+  const { buffer } = await vault.fetchBytes(client, out.doc_id);
+  const language = String(row.language || "fr").startsWith("en") ? "en" : "fr";
+  const mail = signedCopyEmail({ name: person.full_name, company: person.legal_name || "", language });
+  await require("../../../services/email.service").send(client, {
+    to: person.email,
+    subject: mail.subject,
+    html: mail.html,
+    text: mail.text,
+    attachments: [{ filename: out.filename, content: buffer, contentType: "application/pdf" }],
+    purpose: "DOCUMENTS",
+    moduleKey: "MOD-12",
+    sendPoint: "hr_contract.signed_copy",
+    entityId: person.entity_id || null,
+    entityRef: refOf(id),
+    documentVaultId: out.doc_id,
+    language,
+  });
+  return { doc_id: out.doc_id, filed: true, emailed: true };
 }
 
 function assertIssued(row) {
@@ -137,4 +226,4 @@ function present(r) {
   };
 }
 
-module.exports = { signForCompany, signAsPerson, state, completeIfBoth, refOf, DOC_TYPE, COMPANY, PERSON, PERSON_REASONS };
+module.exports = { signForCompany, signAsPerson, state, completeIfBoth, fileSigned, signedCopyEmail, refOf, DOC_TYPE, COMPANY, PERSON, PERSON_REASONS };

@@ -39,6 +39,9 @@ const dispatcher = (req, client) => async ({ party, request, token, language }) 
 };
 
 module.exports = {
+  /** Also used by a contract sending itself to sign (hr_contract.controller). */
+  dispatcher,
+
   list: asyncHandler(async (req, res) => {
     const { entity_ref: entityRef, status } = req.validatedQuery;
     res.json({ data: await req.tenantDb((c) => service.list(c, { entityRef, status })) });

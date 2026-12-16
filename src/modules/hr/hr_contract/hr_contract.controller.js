@@ -104,6 +104,32 @@ module.exports = {
   }),
 
   /** The Company signs (AGREED), with the signatory's own marks and the seal. */
+  /**
+   * Email the person a link to sign (EMP-04). In one transaction, like the
+   * signature request's own dispatch: if the email cannot be sent, nothing is
+   * left half-sent and pressing again works.
+   */
+  sendToSign: asyncHandler(async (req, res) => {
+    const { dispatcher } = require("../../vault/signature_request/signature_request.controller");
+    const sending = require("./hr_contract.send");
+    const data = await req.tenantDb(async (c) => {
+      await c.query("BEGIN");
+      try {
+        const out = await sending.sendToSign(c, {
+          id: req.params.id, actor: actorOf(req), message: req.body.message || null,
+          sendEmail: dispatcher(req, c), language: (req.body && req.body.lang) || "fr",
+        });
+        await c.query("COMMIT");
+        return out;
+      } catch (err) {
+        await c.query("ROLLBACK");
+        throw err;
+      }
+    });
+    if (!data) throw new AppError("NOT_FOUND", "Contract not found", 404);
+    res.status(201).json({ data });
+  }),
+
   signForCompany: asyncHandler(async (req, res) => {
     const proof = await signingProof.fromRequest(req);
     const marks = await req.identityDb((c) => mySignature.forSigning(c, req.user.user_id));

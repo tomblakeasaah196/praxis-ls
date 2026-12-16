@@ -127,6 +127,11 @@ const sign = z.object({
   mark_image_b64: z.string().max(600000).optional(),
 });
 
+/** Sending the contract to the person to sign by email (EMP-04): an optional note for the email. */
+const sendToSign = z.object({
+  message: z.string().trim().max(500).optional().nullable(),
+});
+
 /** A renewal (10708). Only the two dates a caller may override — everything
  *  else is carried from the contract being renewed, by design: a renewal
  *  continues what was agreed, it does not re-negotiate it. */
@@ -157,7 +162,7 @@ const update = create.partial().extend(clearableTerms);
 // AI-facing: the record id travels IN the payload — the copilot has no route param.
 const aiUpdate = update.extend({ hr_contract_id: z.string().guid() });
 const aiStatus = status.extend({ hr_contract_id: z.string().guid() });
-const schemas = { create, update, status, draft, renew, preview, template, templatePreview, config, sign, aiUpdate, aiStatus };
+const schemas = { create, update, status, draft, renew, preview, template, templatePreview, config, sign, sendToSign, aiUpdate, aiStatus };
 
 const mw = (k) => (req, _res, next) => {
   const p = schemas[k].safeParse(req.body);
@@ -169,5 +174,6 @@ const mw = (k) => (req, _res, next) => {
 module.exports = {
   create: mw("create"), update: mw("update"), status: mw("status"), draft: mw("draft"), renew: mw("renew"),
   preview: mw("preview"), template: mw("template"), templatePreview: mw("templatePreview"), config: mw("config"), sign: mw("sign"),
+  sendToSign: mw("sendToSign"),
   schemas,
 };
