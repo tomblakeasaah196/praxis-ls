@@ -96,8 +96,57 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  # WHAT THIS CHANGE TOUCHES (16 Dec 2026). Until then every push ran all
+  # eleven jobs, about 50 job-minutes, so a README edit built three images and
+  # ran 3,000 client tests. This job reads the PR's files and says which jobs
+  # have anything to check; the mapping is scripts/ci/areas.js, the SAME one the
+  # pre-push hook on a developer's PC uses, so the two cannot disagree.
+  #
+  # The rules that keep it safe, all in that file:
+  #   - push to main, and a manual run, run EVERYTHING: Deploy waits on main.
+  #   - a file the mapping does not know runs everything.
+  #   - if the file list cannot be read, everything runs. The script never
+  #     fails this job, and every job below also runs when this job did not
+  #     succeed (`!cancelled()` with a `!= 'false'` test, so a missing output
+  #     means run). A skipped required check reads as passed, so a broken
+  #     `changes` job must never be able to skip one.
+  #   - a job with nothing to check is SKIPPED, which the `main` ruleset counts
+  #     as passed. A matrix job cannot be skipped that way, because a skipped
+  #     matrix job reports one check under an unexpanded name and the ruleset
+  #     waits for "frontend (client)" forever; those have a stand-in job below
+  #     that reports the same check name and passes.
+  changes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      build_jest: ${{ steps.areas.outputs.build_jest }}
+      migrations: ${{ steps.areas.outputs.migrations }}
+      standby: ${{ steps.areas.outputs.standby }}
+      docker: ${{ steps.areas.outputs.docker }}
+      client_test: ${{ steps.areas.outputs.client_test }}
+      frontend_run: ${{ steps.areas.outputs.frontend_run }}
+      frontend_skip: ${{ steps.areas.outputs.frontend_skip }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: scripts/ci
+      - name: Which jobs this change needs
+        id: areas
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: node scripts/ci/areas.js --github
+
   build-test:
     runs-on: ubuntu-latest
+    # Always runs: it holds the PR-title check and the cross-cutting file gates
+    # (dates, dashes, search, the guide), which read every area. Only jest is
+    # sized to the change, below.
+    needs: changes
+    if: ${{ !cancelled() }}
     steps:
       - uses: actions/checkout@v4
 
@@ -272,6 +321,8 @@ jobs:
 
       - name: Runner image
         id: runner-image
+        # Only when jest runs in full (the change touched more than prose).
+        if: ${{ needs.changes.outputs.build_jest != 'docs' && needs.changes.outputs.build_jest != 'none' }}
         # ImageOS and ImageVersion are runner environment variables, which the
         # `env` expression context does not see, so read them here.
         run: echo "version=${ImageOS:-unknown}-${ImageVersion:-unknown}" >> "$GITHUB_OUTPUT"
@@ -279,6 +330,7 @@ jobs:
       - name: Cached ffmpeg packages
         # Keyed by the runner image, so the libraries match. A new image (about
         # weekly) means one cold install, then warm again.
+        if: ${{ needs.changes.outputs.build_jest != 'docs' && needs.changes.outputs.build_jest != 'none' }}
         uses: actions/cache@v4
         with:
           path: ~/.cache/ffmpeg-debs
@@ -294,9 +346,14 @@ jobs:
         # hung apt mirror held a main run here for 36 minutes on 3 Dec 2026).
         # A warm run installs the cached packages and never touches apt.
         timeout-minutes: 6
+        if: ${{ needs.changes.outputs.build_jest != 'docs' && needs.changes.outputs.build_jest != 'none' }}
         run: bash scripts/ci/install-ffmpeg.sh "$HOME/.cache/ffmpeg-debs"
 
       - name: Test
+        # The full suite whenever the change touched anything but prose (a
+        # missing output also means full). Backend tests read client, Help
+        # Center and public-web files, so a frontend change runs them too.
+        if: ${{ needs.changes.outputs.build_jest != 'docs' && needs.changes.outputs.build_jest != 'none' }}
         # TC-CI3 — coverage is MEASURED here, and the summary is printed.
         #
         # The Test step was `npx jest --runInBand`: no coverage, no threshold, no
@@ -316,11 +373,21 @@ jobs:
         # share one Postgres.
         run: npx jest --coverage --coverageReporters=text-summary --coverageReporters=lcov
 
+      - name: Test (the tests that read documentation)
+        # A change of prose only (doc/ outside the Help Center, a root .md):
+        # nothing jest imports changed, so only the tests that READ documents
+        # run. scripts/ci/areas.js finds them by what each test file says.
+        if: ${{ needs.changes.outputs.build_jest == 'docs' }}
+        run: |
+          mapfile -t tests < <(node scripts/ci/areas.js --docs-tests)
+          echo "${#tests[@]} test file(s) read documentation"
+          if [ "${#tests[@]}" -gt 0 ]; then npx jest "${tests[@]}"; fi
+
       - name: Upload coverage report
         # Keeps the lcov where a human (or a future badge/diff tool) can reach it.
         # `always()` because a coverage-threshold failure is exactly when you want
         # to look at the report.
-        if: always()
+        if: ${{ always() && needs.changes.outputs.build_jest != 'docs' && needs.changes.outputs.build_jest != 'none' }}
         uses: actions/upload-artifact@v4
         with:
           name: coverage-backend
@@ -614,6 +681,9 @@ jobs:
   # ---------------------------------------------------------------------------
   migrations:
     runs-on: ubuntu-latest
+    # Backend, backend tests and migrations only (scripts/ci/areas.js).
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.migrations != 'false' }}
     services:
       postgres:
         # pgvector, not stock postgres:16. platform/0040_ai_knowledge.sql does
@@ -1032,6 +1102,9 @@ jobs:
   # without a primary key, fails here, not on the night the copy is needed.
   standby-replication:
     runs-on: ubuntu-latest
+    # Migrations, the migrator and the standby agent only (scripts/ci/areas.js).
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.standby != 'false' }}
     env:
       NODE_ENV: test
       LOG_LEVEL: warn
@@ -1278,10 +1351,14 @@ jobs:
     # that step while the gate itself never ran. Move the pin only together with
     # the Playwright version that supports the newer image.
     runs-on: ubuntu-24.04
+    # Only the apps this change touched; the others report through
+    # `frontend-not-needed` below, under the same check name.
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.frontend_run != '[]' }}
     strategy:
       fail-fast: false
       matrix:
-        app: [client, platform-console, public-web]
+        app: ${{ fromJSON(needs.changes.outputs.frontend_run || '["client","platform-console","public-web"]') }}
     steps:
       - uses: actions/checkout@v4
 
@@ -1585,28 +1662,59 @@ jobs:
   client-test:
     name: client-test (${{ matrix.shard }}/${{ strategy.job-total }})
     runs-on: ubuntu-24.04
+    # NOT skipped at job level when the client did not change: a skipped matrix
+    # job reports one check with an unexpanded name, and the ruleset would wait
+    # for "client-test (1/3)" forever. Every step is skipped instead, so the
+    # three checks still report, green, in a few seconds.
+    needs: changes
+    if: ${{ !cancelled() }}
     strategy:
       fail-fast: false
       matrix:
         shard: [1, 2, 3]
     steps:
+      - name: Nothing to test
+        if: ${{ !(needs.changes.outputs.client_test != 'false') }}
+        run: echo "This change touched nothing in client/, so its tests did not need to run (scripts/ci/areas.js)."
+
       - uses: actions/checkout@v4
+        if: ${{ needs.changes.outputs.client_test != 'false' }}
 
       - name: Use Node 20
+        if: ${{ needs.changes.outputs.client_test != 'false' }}
         uses: actions/setup-node@v4
         with:
           node-version: 20
 
       - name: Install dependencies
+        if: ${{ needs.changes.outputs.client_test != 'false' }}
         run: npm ci --no-audit --no-fund --prefix client
 
       - name: Install root dependencies (for packages/shared)
         # Same reason as in the `frontend` job: the shared Zod schemas resolve
         # `zod` from the repo root.
+        if: ${{ needs.changes.outputs.client_test != 'false' }}
         run: npm ci --no-audit --no-fund
 
       - name: Test (shard ${{ matrix.shard }} of ${{ strategy.job-total }})
+        if: ${{ needs.changes.outputs.client_test != 'false' }}
         run: npm run test --prefix client -- --shard=${{ matrix.shard }}/${{ strategy.job-total }}
+
+  # The stand-in for a frontend app this change did not touch. It reports the
+  # SAME check name the `frontend` job would ("frontend (public-web)"), so the
+  # `main` ruleset sees every one of its required checks, and passes. It runs
+  # only when `changes` succeeded: if that job failed, `frontend_run` is empty
+  # and the real job runs every app instead.
+  frontend-not-needed:
+    name: frontend (${{ matrix.app }})
+    runs-on: ubuntu-latest
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.result == 'success' && needs.changes.outputs.frontend_skip != '[]' && needs.changes.outputs.frontend_skip != '' }}
+    strategy:
+      matrix:
+        app: ${{ fromJSON(needs.changes.outputs.frontend_skip) }}
+    steps:
+      - run: echo "This change touched nothing ${{ matrix.app }} builds or checks, so its checks did not need to run (scripts/ci/areas.js)."
 
   # THE PRODUCTION IMAGES ARE BUILT HERE (4 Dec 2026).
   #
@@ -1632,6 +1740,9 @@ jobs:
   # loaded into the runner's Docker and pushed from there, not a second build.
   docker-build:
     runs-on: ubuntu-latest
+    # Anything that ships in an image; not prose, not backend tests alone.
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.docker != 'false' }}
     permissions:
       contents: read
       packages: write
