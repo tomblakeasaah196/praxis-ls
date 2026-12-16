@@ -80,14 +80,9 @@ const SYNONYMS = Object.freeze([
   { key: "help", words: ["help", "aide", "how to", "how do i", "how can i", "comment faire", "guide", "manual", "manuel", "tutorial", "tutoriel", "mode d'emploi"] },
 ]);
 
-const FOLD_FROM = "àáâãäåāăąçćĉċčďđèéêëēĕėęěĝğġģĥħìíîïĩīĭįıĵķĺļľŀłñńņňòóôõöøōŏőœŕŗřśŝşšţťŧùúûüũūŭůűųŵýÿŷźżžæ";
-const FOLD_TO = "aaaaaaaaacccccddeeeeeeeeegggghhiiiiiiiiijklllllnnnnoooooooooorrrsssstttuuuuuuuuuuwyyyzzza";
-const FOLD = new Map([...FOLD_FROM].map((ch, i) => [ch, FOLD_TO[i]]));
-const fold = (s) => {
-  let out = "";
-  for (const ch of String(s == null ? "" : s).toLowerCase()) out += FOLD.get(ch) || ch;
-  return out.replace(/[’']/g, "'").replace(/\s+/g, " ").trim();
-};
+// Folding lives in ../text/fold.js, with no zod, so a list filter can fold
+// without loading this schema (the platform console has no zod).
+const { fold, FOLD_FROM, FOLD_TO } = require("../text/fold");
 
 const BY_WORD = new Map();
 for (const g of SYNONYMS) for (const w of g.words) BY_WORD.set(fold(w), g.key);

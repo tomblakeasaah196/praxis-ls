@@ -23,6 +23,12 @@ export type LibraryVideo = {
   parts: number | null;
   duration: number;
   chapters: VideoChapter[];
+  /**
+   * The modules it sits in (areas.ts keys, or "start" for Getting Started), from
+   * the chapters that link to it, cut to the modules this reader can open
+   * (doc/HELP_CENTER.md §7.5).
+   */
+  modules: string[];
   poster: string;
 };
 
@@ -40,7 +46,9 @@ export type PlayerVideo = {
   media: { video: string; captions: Bilingual; poster: string; expires_in: number };
 };
 
-export const fetchLibrary = () => tenant<LibraryVideo[]>("/help/videos");
+/** The server sends a list; anything else (an older build, a stub) reads as no videos. */
+export const fetchLibrary = () =>
+  tenant<LibraryVideo[]>("/help/videos").then((v) => (Array.isArray(v) ? v : []));
 export const fetchVideo = (slug: string) => tenant<PlayerVideo>(`/help/videos/${encodeURIComponent(slug)}`);
 
 /** `?t=` as seconds: "134", "02:14" and "1:02:14" all work; anything else is the start. */

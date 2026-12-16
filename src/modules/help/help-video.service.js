@@ -27,6 +27,14 @@ const manifests = require("./help-video.manifests");
 const files = require("./help-video.files");
 const access = require("./help-access");
 const tickets = require("./help-video.tickets");
+const folders = require("@praxis/shared/guide/folders");
+const catalogueRepo = require("../catalogue/catalogue.repo");
+
+/**
+ * Each video's modules (folders.js): read from the guide, which help.service loads. Required when
+ * asked, not at the top, because help.service requires this file.
+ */
+const modulesBySlug = () => require("./help.service").videoModules();
 
 const KIND_NAMES = Object.keys(files.KINDS);
 /** Unfinished pieces are removed after a day (§7.1). */
@@ -101,6 +109,8 @@ function summary(m, row) {
     audience: m ? m.audience || null : null,
     routes: m ? m.routes : [],
     chapters: m ? m.chapters.length : 0,
+    // The chapters' names, which the console's search looks through (decision 35).
+    chapter_titles: m ? m.chapters.map((c) => c.title) : [],
     cues: m ? m.cues.length : 0,
     files: m ? { video: m.file, captions_en: m.captions.en, captions_fr: m.captions.fr, poster: m.poster } : null,
     state: stateOf(m, row),
@@ -110,6 +120,24 @@ function summary(m, row) {
       : null,
     published_at: row ? row.published_at : null,
   };
+}
+
+/**
+ * Every folder the console shows (doc/HELP_CENTER.md §7.5): Getting Started, then each family of the
+ * top bar in catalogue order with every module the whole catalogue places in it, empty ones included
+ * (decision 34: the console shows what is left to film), each with its videos' slugs.
+ */
+async function folderTree() {
+  const everyModule = folders.catalogueAccess(await catalogueRepo.listModules());
+  return folders.folderTree({ modulesBySlug: modulesBySlug(), model: accessModel(), access: everyModule });
+}
+
+const accessModel = () => access.routeModel();
+
+/** The console's folders: the tree, and where each shipped video sits in it. */
+async function consoleFolders() {
+  const tree = await folderTree();
+  return tree.map((f) => ({ key: f.key, label: f.label, modules: f.modules.map((m) => ({ key: m.key, label: m.label, slugs: m.slugs })) }));
 }
 
 /** Start a new revision of a slug: the four files are uploaded against it. */
@@ -359,7 +387,21 @@ async function readable(readerAccess) {
   return out;
 }
 
-/** The reader's library: their videos, with a poster address each. */
+/**
+ * A video's modules as this reader may see them: `start` (Getting Started), and each area whose
+ * landing they can open. The client files the areas under the families of the reader's own top bar,
+ * so a module they cannot open is never a folder for them (rule seven, §7.5).
+ */
+function readerModules(readerAccess, slug) {
+  const byKey = new Map(accessModel().areas.map((a) => [a.key, a]));
+  return (modulesBySlug().get(slug) || []).filter((key) => {
+    if (key === folders.START) return true;
+    const area = byKey.get(key);
+    return Boolean(area) && access.canOpen(readerAccess, area.to || area.basePath || "/");
+  });
+}
+
+/** The reader's library: their videos, with a poster address each and the modules they sit in. */
 async function library(readerAccess, userId) {
   return (await readable(readerAccess)).map(({ m, row }) => ({
     slug: m.slug,
@@ -369,6 +411,7 @@ async function library(readerAccess, userId) {
     parts: m.parts || null,
     duration: m.duration,
     chapters: m.chapters.map((c) => ({ n: c.n, title: c.title, start: c.start })),
+    modules: readerModules(readerAccess, m.slug),
     poster: mediaUrls(m.slug, row.current.revision_id, "reader", userId).poster,
   }));
 }
@@ -417,6 +460,8 @@ async function ticketPart(ticket, slug, part) {
 module.exports = {
   stateOf,
   list,
+  consoleFolders,
+  readerModules,
   startRevision,
   startUpload,
   putPiece,

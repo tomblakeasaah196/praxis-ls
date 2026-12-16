@@ -112,6 +112,14 @@ jest.mock("../../src/modules/security/permission/permission.service", () => ({
   navAccess: async (_c, user) => ({ modules: (user.user_id === "finance" ? ["MOD-51"] : []), isCeo: false }),
 }));
 
+/* ── the module catalogue the console's folders are placed with (platform DB, not in the unit run) ── */
+jest.mock("../../src/modules/catalogue/catalogue.repo", () => ({
+  listModules: async () => {
+    const seed = require("../../client/src/app/layout/seed-access.fixture.json").CEO;
+    return seed.groups.flatMap((g) => seed.byGroup[g].map((m) => ({ module_key: m, group_key: g, name: m })));
+  },
+}));
+
 const repo = require("../../src/modules/help/help-video.repo");
 const storage = require("../../src/services/storage.service");
 const files = require("../../src/modules/help/help-video.files");
@@ -504,5 +512,81 @@ describe("a help video's life", () => {
     repo.__db.revisions.get(rev.revision_id).created_at = new Date(Date.now() - 25 * 3600e3);
     expect(await service.purge()).toEqual({ uploads: 1, revisions: 1 });
     expect(repo.__db.uploads.size).toBe(0);
+  });
+});
+
+describe("the videos in folders (doc/HELP_CENTER.md §7.5)", () => {
+  it("files a video in the module its lines are filmed on when no chapter links it, and sends a reader only the modules they can open", async () => {
+    ship(manifest("intro"), manifest("fin-1-journals", { audience: null, routes: ["/finance/invoices"] }));
+    const a = app();
+    for (const slug of ["intro", "fin-1-journals"]) {
+      const { finish } = await uploadAll(a, slug);
+      await finish().expect(200);
+      await request(a).patch(`/api/platform/help-videos/${slug}`).send({ state: "published" }).expect(200);
+    }
+    const fin = (await request(a).get("/api/tenant/help/videos").set("x-test-user", "finance").expect(200)).body.data;
+    // Filmed on "/": the Control Tower, which this Finance reader cannot open. They keep the video (its
+    // audience is everyone) but not that folder: a module they cannot open is never a folder (rule seven).
+    expect(gate.canOpen({ modules: ["MOD-51"], isCeo: false }, "/")).toBe(false);
+    expect(fin.map((v) => [v.slug, v.modules])).toEqual([["fin-1-journals", ["finance"]], ["intro", []]]);
+    const ops = (await request(a).get("/api/tenant/help/videos").set("x-test-user", "ops").expect(200)).body.data;
+    expect(ops.map((v) => [v.slug, v.modules])).toEqual([["intro", []]]);
+    // The CEO's reader opens the Control Tower, so the folder is theirs.
+    expect(service.readerModules({ modules: [], isCeo: true }, "intro")).toEqual(["tower"]);
+  });
+
+  it("shows the console every family and module, empty ones included, and where each video sits", async () => {
+    ship(manifest("intro"), manifest("fin-1-journals", { audience: null, routes: ["/finance/invoices"] }));
+    const a = app();
+    const tree = (await request(a).get("/api/platform/help-videos/folders").expect(200)).body.data;
+    expect(tree[0]).toEqual({ key: "start", label: "Getting Started", modules: [{ key: "start", label: "Getting Started", slugs: [] }] });
+    const families = tree.map((f) => f.label);
+    expect(families).toEqual(expect.arrayContaining(["Monitor", "Configure", "Empower", "Engage", "Fulfil", "Transact"]));
+    const monitor = tree.find((f) => f.key === "monitor");
+    expect(monitor.modules.find((m) => m.key === "tower")).toEqual({ key: "tower", label: "Control Tower", slugs: ["intro"] });
+    const transact = tree.find((f) => f.key === "transact");
+    expect(transact.modules.find((m) => m.key === "finance").slugs).toEqual(["fin-1-journals"]);
+    // An empty module is still a folder here (decision 34).
+    expect(tree.find((f) => f.key === "fulfill").modules.every((m) => m.slugs.length === 0)).toBe(true);
+    const list = (await request(a).get("/api/platform/help-videos").expect(200)).body.data;
+    expect(list.find((r) => r.slug === "intro").chapter_titles).toEqual([{ fr: "Un", en: "One" }]);
+  });
+
+  it("keeps the folders to staff who may read Help Videos", async () => {
+    await request(app({ caps: [] })).get("/api/platform/help-videos/folders").expect(403);
+  });
+});
+
+describe("folders from the chapters (packages/shared/guide/folders.js)", () => {
+  const folders = require("@praxis/shared/guide/folders");
+  const { parseChapter } = require("@praxis/shared/guide/parse");
+  const { parseManifest } = require("@praxis/shared/guide/manifest");
+  const ROOT = path.resolve(__dirname, "../..");
+  const read = (f) => fs.readFileSync(path.join(ROOT, f), "utf8");
+
+  it("files every committed video in the modules of the chapters that link it, a multi-module video in each", () => {
+    const dir = path.join(ROOT, "doc/manual");
+    const chapters = fs.readdirSync(dir).filter((f) => /^[a-z0-9-]+\.md$/.test(f) && f !== "README.md")
+      .map((f) => parseChapter(read(`doc/manual/${f}`), { slug: f.slice(0, -3) }).chapter);
+    const shipped = fs.readdirSync(path.join(dir, "videos")).map((f) => parseManifest(read(`doc/manual/videos/${f}`)).manifest);
+    const mods = folders.videoModules({ chapters, manifests: shipped, model: gate.routeModel() });
+    expect(mods.get("mt1-control-tower")).toEqual(["tower"]);
+    expect(mods.get("mt2-support")).toEqual(["support"]);
+    // Filmed on Finance, about Praxis AI: the chapter decides, not the screen.
+    expect(mods.get("pa1-ask-from-any-screen")).toEqual(["ai"]);
+    expect(mods.get("p1-first-steps")).toEqual(["start"]);
+    expect(mods.get("p2-secure-sign-in")).toEqual(["start", "workspace"]);
+    for (const m of shipped) expect(mods.get(m.slug).length).toBeGreaterThan(0);
+  });
+
+  it("finds a video link anywhere in a chapter, once", () => {
+    const { chapter } = parseChapter("---\ntitle: T\narea: tower\n---\n\n## A {#a screen=/}\n\n1. Do it. [Watch](video:mt1-control-tower@00:05)\n\n[Again](video:mt1-control-tower@00:09)\n", { slug: "t" });
+    expect(folders.videoLinksOf(chapter)).toEqual(["mt1-control-tower"]);
+  });
+
+  it("files a video of title cards only, with no chapter, in Getting Started", () => {
+    const model = gate.routeModel();
+    const m = { slug: "cards", cues: [{ route: null }] };
+    expect(folders.videoModules({ chapters: [], manifests: [m], model }).get("cards")).toEqual(["start"]);
   });
 });

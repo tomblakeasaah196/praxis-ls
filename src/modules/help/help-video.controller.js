@@ -121,6 +121,7 @@ const ticketMedia = asyncHandler(async (req, res) => {
 const actor = (req) => req.platformUser;
 
 const staffList = asyncHandler(async (_req, res) => res.json({ data: await service.list() }));
+const staffFolders = asyncHandler(async (_req, res) => res.json({ data: await service.consoleFolders() }));
 const staffStartRevision = asyncHandler(async (req, res) => res.status(201).json({ data: await service.startRevision(req.params.slug, actor(req)) }));
 const staffStartUpload = asyncHandler(async (req, res) =>
   res.status(201).json({ data: await service.startUpload(req.params.slug, req.params.revisionId, req.body, actor(req)) }));
@@ -141,6 +142,7 @@ module.exports = {
   readerMedia,
   ticketMedia,
   staffList,
+  staffFolders,
   staffStartRevision,
   staffStartUpload,
   staffPiece,

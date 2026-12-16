@@ -7,7 +7,7 @@
 | Decided | 07/12/2026, with JBS Praxis, in the planning chat (§2) |
 | Launch | First tenant live 15/12/2026. The engine (PRs 1 to 3) is what must be ready; chapters follow area by area |
 | Reads with | `doc/manual/README.md` (how to write a chapter), `doc/TRAINING_VIDEOS.md` (how to film a video), `doc/AI_KNOWLEDGE.md` (the global corpus), `doc/FRONTEND_GUIDE.md` |
-| Screens | `/help` (Help Center), `/help/videos/:slug` (player), the Help panel (every screen), platform console · Help Videos, `/settings/help-center` (after launch) |
+| Screens | `/help` (Help Center), `/help/videos` (the videos in folders, `?family=&module=`), `/help/videos/:slug` (player), the Help panel (every screen), platform console · Help Videos (in the same folders), `/settings/help-center` (after launch) |
 
 **Read this whole file before you touch the Help Center, a chapter or a help video.** It is the
 convention every chat follows. Its decisions (§2) are not re-opened in a build chat; if a build finds
@@ -154,6 +154,20 @@ Asked in PR 3 (search, moments and Praxis AI), answered by JBS Praxis on 07/12/2
     left with the answer and the moments beside them. A phone is unchanged.
 31. **A picture stays above its step and grows on a computer**, up to its own pixels, and opens in a
     dialog nearly the width of the screen. A phone is unchanged.
+
+Asked on 16/12/2026 (the videos in folders, §7.5), answered by JBS Praxis:
+
+32. **A video that explains several modules is in each module's folder.** It is uploaded once; nothing
+    is copied.
+33. **The folders are worked out, never set by hand.** A video's modules are the areas of the chapters
+    that link to it; nothing is set at upload and nothing on LIVE changes.
+34. **An empty folder is hidden in the app and shown in the console**, marked No Videos Yet, so what is
+    left to film is in view.
+35. **The app's videos open on the family folders, Getting Started first**, with a **Search Videos** box
+    on both sides that finds a module or a video in folders not opened.
+36. **The search looks through family and module names, video titles (French and English) and chapter
+    names**, with the access editor's forgiving match (case, accents and a small slip forgiven).
+37. **Results are one list in place of the folders**: modules first, then videos, each with its place.
 
 ## 3 · Where help lives in the shell
 
@@ -471,6 +485,38 @@ search, the panel, ⌘K and Praxis AI also ask whether the video is published (a
 dropped at once when the console publishes, unpublishes or removes one); a platform database that does
 not answer means no moments, never an error.
 
+### 7.5 Folders
+
+Built 16/12/2026 (decisions 32 to 37). Readers and Praxis staff see the videos in folders that read as the
+app's top bar: **Getting Started**, then each family (Monitor, Configure, Empower, Engage, Fulfil,
+Transact), then its modules (Control Tower, Support & Feedback, ...), then the videos.
+
+- **A video's modules come from the chapters that link to it** (`packages/shared/guide/folders.js`,
+  `videoModules`): every `video:<slug>@mm:ss` in a chapter files the video under that chapter's `area:`.
+  A chapter with no area (Getting Started) files it under Getting Started. A video several chapters link
+  is in each of their modules (decision 32). A video no chapter links yet falls back to the area most of
+  its lines are filmed on, never to every area it passes: Praxis AI part 1 is filmed on Finance and is a
+  Praxis AI video because `praxis-ai.md` links it. So a new video lands in its folder when its chapter
+  links its moments, with nothing to set (decision 33).
+- **A module's family is the top bar's.** For a reader, the server sends each video's `modules` (areas.ts
+  keys, plus `start`), cut to the areas whose landing they can open, and the client files them under the
+  families of the reader's own `buildRibbon`, so a module they cannot open is never a folder (rule seven)
+  and an empty folder is not drawn (decision 34). A video they may watch whose every module is closed to
+  them stays out of the folders and is still reached from Help's search and the chapters' moments. The
+  console places each area with the same vote over the whole catalogue (`familyOfArea`,
+  `catalogueAccess`), as a CEO's ribbon would, and `client/src/features/help/video-folders.test.tsx`
+  holds the two to the same answer for three real roles.
+- **The app**: `/help` shows the folders under **Videos** with **Search Videos**; a folder opens
+  `/help/videos?family=<key>&module=<key>` (Getting Started opens straight onto its videos), with a trail
+  back. **The console**: Help Videos shows every family and module, an empty one marked No Videos Yet,
+  then a module's table of files (upload, publish, preview, remove as before), and a Not In This Release
+  folder when files of a slug the release no longer ships are stored.
+- **Search Videos** (`client/src/lib/fuzzy-match.ts`, one copy in `packages/shared/text/fuzzy-match.js`;
+  the console's copy is held to it by `platform-console/src/lib/fuzzy-match.test.ts`) looks through every
+  folder, open or not: family and module names, each video's titles in both languages, its series and its
+  chapters' names. Modules first, then videos with their places (decisions 36, 37). It does not search the
+  spoken lines: that is Help's own search (§8).
+
 ## 8 · Search and the answer
 
 ### 8.1 Passages and cues
@@ -560,11 +606,12 @@ The guide and the manifests are files: parsed once at boot, kept in memory with 
 | `GET /api/tenant/help/images/:chapter/:file` | signed in | A picture, only if a kept part shows it on that device | 1 |
 | `POST /api/tenant/help/search` | signed in | Sections, tasks and moments, a page at a time, the words in the body | 1 (words), 3 (meaning, moments) |
 | `POST /api/tenant/help/answer` | signed in, AI on and in budget | The cited answer (§8.4), `{ answer: null }` when there is none | 3 |
-| `GET /api/tenant/help/videos` | signed in | The reader's library: published videos they may see, a poster address each | 2 |
+| `GET /api/tenant/help/videos` | signed in | The reader's library: published videos they may see, a poster address each, and the modules each sits in that they can open (§7.5) | 2 (modules: 16/12/2026) |
 | `GET /api/tenant/help/videos/:slug` | signed in, gated (404) | Manifest as the reader may see it (chapters, transcript, a line's screen only if theirs) and the ticketed media addresses | 2 |
 | `GET /api/tenant/help/videos/:slug/stream`, `/captions/:lang`, `/poster` | signed in, gated (403) | Ranged bytes, with the Bearer token | 2 |
 | `GET /api/help-media/:slug/:part?ticket=` | a ticket | Ranged bytes for a `<video>`, `<track>` or `<img>`; `part` is `video`, `captions-en`, `captions-fr` or `poster` | 2 |
-| `GET /api/platform/help-videos`, `GET …/:slug/preview` | `help.read` | The shipped manifests with their state; a preview with staff tickets | 2 |
+| `GET /api/platform/help-videos`, `GET …/:slug/preview` | `help.read` | The shipped manifests with their state and chapters' names; a preview with staff tickets | 2 |
+| `GET /api/platform/help-videos/folders` | `help.read` | Every folder, empty ones included, with its videos' slugs (§7.5) | 16/12/2026 |
 | `POST …/:slug/revisions`, `POST …/:slug/revisions/:revisionId/uploads`, `PUT …/:slug/uploads/:uploadId/pieces/:n`, `POST …/:slug/uploads/:uploadId/finish`, `POST …/:slug/revisions/:revisionId/finish` | `help.write` | Open a revision, open one file, send a piece (octet-stream), check the file, make the revision current | 2 |
 | `PATCH /api/platform/help-videos/:slug` (`{ state }`), `DELETE …/:slug` | `help.write` | Publish, unpublish, remove every file | 2 |
 
@@ -1112,6 +1159,13 @@ And while building PR 1, found and not fixed there (each belongs to another PR o
   homepage figure's Live Figure offered the metric's stored key instead of its name, and Document
   Templates' margin box had no name of its own. Four pictures
   were retaken.
+
+- 16/12/2026 · JBS Praxis with the help-video-folders chat · Decisions 32 to 37: the videos in folders,
+  in the app and in the console (§7.5). Worked out from the chapters' `video:` links, so the 18 videos
+  already made sort themselves and nothing on LIVE changes; a video in each module it explains; Search
+  Videos on both sides, with the access editor's forgiving match moved to `@praxis/shared`. Getting
+  Started's Help Center section names the folders and the search; `gs-help` retaken (it counts every file
+  of `client/src/features/help`, though it shows the panel).
 
 ## 16 · Why the guide is a gate
 
