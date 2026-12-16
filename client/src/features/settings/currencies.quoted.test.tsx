@@ -102,6 +102,21 @@ describe("Currencies page — rates read foreign-first", () => {
     const body = posts.find((p) => p.path === "/currencies/rates")!.init!.body as Record<string, unknown>;
     expect(body).toMatchObject({ base: "XAF", quote: "GBP", rate: 0.00125 });
   });
+
+  it("stores enough of the inverse that a rate in the hundreds reads back as typed", async () => {
+    // Filming, 16/12/2026: 615 was stored as 0.00162602 (eight places) and read back as 614.999.
+    const user = userEvent.setup();
+    renderScreen(<CurrenciesPage />, { routes });
+    await user.click(await screen.findByText("Pound Sterling"));
+    await user.click(await screen.findByRole("button", { name: "Set Rate" }));
+    const dialog = await screen.findByRole("dialog");
+    await user.type(within(dialog).getByPlaceholderText("655.957"), "615");
+    await user.click(within(dialog).getByRole("button", { name: "Save Rate" }));
+    await waitFor(() => expect(posts.some((p) => p.path === "/currencies/rates")).toBe(true));
+    const rate = (posts.find((p) => p.path === "/currencies/rates")!.init!.body as { rate: number }).rate;
+    expect(Number((1 / rate).toPrecision(12))).toBe(615);
+    expect(Number((1 / Number(rate.toFixed(8))).toPrecision(6))).not.toBe(615);
+  });
 });
 
 describe("Currencies page — the fixed EUR parity (meeting 6, F1)", () => {

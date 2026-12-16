@@ -571,6 +571,10 @@ async function ensureMasterDataMoney(log = console.warn) {
     // The last sync is the night's, and it worked: a failed run left by a filming
     // copy with no provider key is not what the company sees.
     await c.query("DELETE FROM fx_sync_run WHERE status = 'error' OR started_at > '2026-12-01 01:00+01'");
+    // The video brings the feed up to its own day (resetMasterDataMoneyTakes); the pictures' clock is the 1st.
+    await c.query("DELETE FROM fx_rate_daily WHERE base_code = 'XAF' AND source = 'exchangerate-api' AND as_of_date > '2026-12-01'");
+    // ...and a rate the video set by hand (and released) is no part of the pictures' day either.
+    await c.query("DELETE FROM fx_rate_daily WHERE source = 'manual'");
     await c.query(
       `INSERT INTO fx_sync_run (base_code, trigger, status, updated_count, reason, started_at, finished_at)
        SELECT 'XAF', 'cron', 'ok', 3, 'EUR (BEAC) at fixed parity: not synced', '2026-12-01 00:00:04+01', '2026-12-01 00:00:06+01'
@@ -665,6 +669,67 @@ async function resetMasterDataTakes(log = () => {}) {
     await live.end();
   }
   await ensureMasterDataParties(log);
+}
+
+/**
+ * Put Treasury and Currencies back as `ensureMasterDataMoney` left them, so any shot of the Master Data video on
+ * money can be filmed again on its own (doc/TRAINING_VIDEOS.md §6.32). A take verifies MTN Mobile Money in TEST,
+ * sets a manual dollar rate and releases it, and in LIVE the CEO approves the Verify waiting on the Société
+ * Générale account: the wallet is unverified again, manual rates go, and the LIVE Verify is raised again by Serge
+ * through the product's own service. A video is filmed on its own day, not on the pictures' 01/12/2026 (§6.25), so
+ * the nightly feed is brought up to today, or the screen says the rates may be out of date.
+ */
+async function resetMasterDataMoneyTakes(log = () => {}) {
+  const c = await tenantClient(SLUG, "sandbox");
+  try {
+    await c.query(
+      `UPDATE treasury_account SET is_verified = false, verified_by = NULL, verified_at = NULL, updated_at = now()
+        WHERE label = 'MTN Mobile Money' AND is_verified`);
+    await c.query("DELETE FROM fx_rate_daily WHERE source = 'manual'");
+    const FEED = { USD: 1 / 603.4, CNY: 1 / 84.6, NGN: 2.61 };
+    const today = (await c.query("SELECT (now() AT TIME ZONE 'Africa/Douala')::date::text AS d")).rows[0].d;
+    const days = (await c.query(
+      "SELECT d::date::text AS d FROM generate_series('2026-12-02'::date, $1::date, interval '1 day') d", [today])).rows.map((r) => r.d);
+    for (const [i, day] of days.entries()) {
+      const drift = 1 + (((i + 3) % 5) - 2) * 0.0015;
+      for (const [quote, rate] of Object.entries(FEED)) {
+        await c.query(
+          `INSERT INTO fx_rate_daily (base_code, quote_code, rate, as_of_date, source, is_override, fetched_at)
+           SELECT 'XAF', $1, $2, $3::date, 'exchangerate-api', false, ($3::date + time '00:00') AT TIME ZONE 'Africa/Douala'
+            WHERE NOT EXISTS (SELECT 1 FROM fx_rate_daily WHERE base_code = 'XAF' AND quote_code = $1 AND as_of_date = $3::date)`,
+          [quote, (rate * drift).toFixed(10), day]);
+      }
+    }
+    await c.query("DELETE FROM fx_sync_run WHERE status = 'error'");
+    await c.query(
+      `INSERT INTO fx_sync_run (base_code, trigger, status, updated_count, reason, started_at, finished_at)
+       SELECT 'XAF', 'cron', 'ok', 3, 'EUR (BEAC) at fixed parity: not synced',
+              ($1::date + time '00:00:04') AT TIME ZONE 'Africa/Douala', ($1::date + time '00:00:06') AT TIME ZONE 'Africa/Douala'
+        WHERE NOT EXISTS (SELECT 1 FROM fx_sync_run WHERE started_at >= ($1::date + time '00:00') AT TIME ZONE 'Africa/Douala')`,
+      [today]);
+  } finally {
+    await c.end();
+  }
+  const live = await tenantClient(SLUG, "live");
+  try {
+    const acc = (await live.query("SELECT treasury_account_id, is_verified FROM treasury_account WHERE label = 'Société Générale Cameroun 521-1'")).rows[0];
+    const raiser = (await live.query("SELECT user_id FROM app_user WHERE lower(email::text) = $1", [emailOf("serge")])).rows[0];
+    if (acc && raiser) {
+      const waiting = (await live.query(
+        "SELECT 1 FROM party_change_request WHERE party_kind = 'treasury_account' AND party_id = $1 AND status = 'PENDING'",
+        [acc.treasury_account_id])).rows[0];
+      if (!waiting) {
+        await live.query(
+          "UPDATE treasury_account SET is_verified = false, verified_by = NULL, verified_at = NULL WHERE treasury_account_id = $1",
+          [acc.treasury_account_id]);
+        await require("../../src/modules/master/treasury_account/treasury_account.service")
+          .verify(live, { id: acc.treasury_account_id, actor: { user_id: raiser.user_id }, env: "live" });
+        log("LIVE data: the Société Générale Verify waits for the CEO again");
+      }
+    }
+  } finally {
+    await live.end();
+  }
 }
 
 /**
@@ -2573,4 +2638,4 @@ async function resetMasterDataServicesTakes(log = console.warn, { later: setLate
   }
 }
 
-module.exports = { SLUG, ORIGIN, PASSWORD, guard, tenantClient, applyBranding, switchOnAssistant, ensureSettingsData, ensureEntity, ensureCast, ensureSandboxData, ensureMasterDataParties, ensureMasterDataMoney, resetMasterDataTakes, MASTER_DATA_TAKE_CLIENTS, newCompanyGrantStatement, ensureWorkspaceData, ensureCommsData, resetCommsTakes, steady, ensureSupportData, praxisAnswers, SUPPORT_TICKETS, ensureMyHrData, ensureMyPapers, resetMyHrTakes, forgetLeaveRequests, MY_HR_LEAVE_REASONS, lateDay, spokenDay, WORKSPACE_DAY, shiftDay, byDay, monthBefore, invite, ready, resetSecurity, setQuickPin, enableAuthenticator, codeFor, freshCode, ensureMasterDataServices, ensureLibraryData, ensureControlData, ensureControlVideoData, resetControlTakes, CONTROL_TAKES, CONTROL_AI_QUESTIONS, resetLibraryTakes, LIBRARY_TAKE_TITLES, resetMasterDataServicesTakes };
+module.exports = { SLUG, ORIGIN, PASSWORD, guard, tenantClient, applyBranding, switchOnAssistant, ensureSettingsData, ensureEntity, ensureCast, ensureSandboxData, ensureMasterDataParties, ensureMasterDataMoney, resetMasterDataMoneyTakes, resetMasterDataTakes, MASTER_DATA_TAKE_CLIENTS, newCompanyGrantStatement, ensureWorkspaceData, ensureCommsData, resetCommsTakes, steady, ensureSupportData, praxisAnswers, SUPPORT_TICKETS, ensureMyHrData, ensureMyPapers, resetMyHrTakes, forgetLeaveRequests, MY_HR_LEAVE_REASONS, lateDay, spokenDay, WORKSPACE_DAY, shiftDay, byDay, monthBefore, invite, ready, resetSecurity, setQuickPin, enableAuthenticator, codeFor, freshCode, ensureMasterDataServices, ensureLibraryData, ensureControlData, ensureControlVideoData, resetControlTakes, CONTROL_TAKES, CONTROL_AI_QUESTIONS, resetLibraryTakes, LIBRARY_TAKE_TITLES, resetMasterDataServicesTakes };

@@ -56,6 +56,9 @@ A link to an account from anywhere else, such as ⌘K or an approval, opens this
 On a phone, the list fills the screen. Press an account to open its page, and press back to return to the
 list. ![Treasury on a phone](shot:mdm-treasury-phone)
 
+[Watch: the Treasury list](video:mdm1-treasury-currencies-tax@00:25)
+[Watch: Treasury on a phone](video:mdm1-treasury-currencies-tax@01:37)
+
 ### Add an Account {#mdm-account-new needs="MOD-09 create"}
 
 1. Open [Master Data · Treasury](/master/treasury-accounts).
@@ -78,6 +81,8 @@ list. ![Treasury on a phone](shot:mdm-treasury-phone)
    While something needed is missing, the button stays unavailable and the form names what is missing.
 
 Tick **Make it the primary account of its category** to make it the account its category defaults to.
+
+[Watch: the New Account form](video:mdm1-treasury-currencies-tax@01:50)
 
 ### Change an Account's Details {#mdm-account-edit needs="MOD-09 edit"}
 
@@ -149,6 +154,8 @@ Its sections:
 | **Documents** | The bank's papers: the RIB, the mandate, the account letter ([Documents](#mdm-documents)) |
 | **Timeline** | Every change to the account, who made it and when |
 
+[Watch: an account's page and its figures](video:mdm1-treasury-currencies-tax@00:52)
+
 ### Signatories {#mdm-signatories needs="MOD-09 edit"}
 
 ![An account's signatories](shot:mdm-signatories)
@@ -163,6 +170,8 @@ Its sections:
 **Edit** on a row changes it, and **Remove** takes it off after asking. **Authorisation Letter** prepares
 the letter for the bank listing the active signatories, and files it under **Documents**.
 
+[Watch: an account's signatories](video:mdm1-treasury-currencies-tax@01:12)
+
 ### Documents {#mdm-documents needs="MOD-09 edit"}
 
 1. Open the account and press **Documents**, then **Attach Document**.
@@ -172,6 +181,8 @@ the letter for the bank listing the active signatories, and files it under **Doc
 
 Press **Verify** on a row once you have checked the scan against the original. **Remove** asks first; the
 file then waits in the [Library's Trash](/library/trash), where it can be restored.
+
+[Watch: an account's papers](video:mdm1-treasury-currencies-tax@01:27)
 
 ### Reconciliation and Cash Counts {#mdm-reconciliation needs="MOD-09 edit"}
 
@@ -201,6 +212,8 @@ first.
 | **Activate** | Offers it in pickers again and lets its account in the books take entries | It is inactive |
 | **Deactivate** | Takes it out of the pickers; its account in the books takes no new entries. Its history stays | It is active |
 
+[Watch: the Account Actions menu](video:mdm1-treasury-currencies-tax@02:40)
+
 ### Verify an Account {#mdm-verify needs="MOD-09 edit"}
 
 1. Check the details on **Overview** against the bank's letter or RIB.
@@ -209,6 +222,8 @@ first.
 **Verify** is unavailable while a detail it needs is missing: a bank account needs its bank, its account
 number, and its IBAN or SWIFT code; a wallet its network and number; petty cash its custodian and float
 limit. The ⓘ beside it says which, and **Edit** fills it in.
+
+[Watch: verifying a wallet](video:mdm1-treasury-currencies-tax@02:22)
 
 ### Deactivate the Primary Account {#mdm-deactivate needs="MOD-09 edit"}
 
@@ -220,6 +235,8 @@ An account that is primary names its successor first.
 
 In TEST it applies at once. In LIVE, **Verify**, **Set as Primary** and **Deactivate** say
 **Sent for approval** and wait for your approver.
+
+[Watch: deactivating the primary account](video:mdm1-treasury-currencies-tax@02:55)
 
 #### Messages You May See
 
@@ -256,6 +273,8 @@ can change it there.
 You never approve your own change. This works as it does for clients and suppliers
 ([Changes That Wait for Approval](#mdp-approvals)).
 
+[Watch: a Verify approved in LIVE](video:mdm1-treasury-currencies-tax@03:12)
+
 ## Currencies {#mdm-currencies screen=/master/currencies needs="MOD-08 view"}
 
 Currencies lists the currencies your company uses, with the selected one's page beside the list. One of
@@ -273,6 +292,8 @@ exchange rate against it.
 | The page | Its format, the countries that use it, its **Rate History**, where it is used, and its sync and overrides |
 
 A link to a currency from ⌘K opens this screen on it.
+
+[Watch: the Currencies list and the sync](video:mdm1-treasury-currencies-tax@03:52)
 
 ### Add a Currency {#mdm-currency-add needs="MOD-08 edit"}
 
@@ -303,6 +324,8 @@ To use a rate of your own, for example the rate your bank gave you:
 
 **Follow the Feed Again** releases your rate, and the next sync takes over. The euro's rate against the
 CFA franc is **Fixed Parity**, set by treaty: it is never synced and cannot be set by hand.
+
+[Watch: setting a rate by hand and releasing it](video:mdm1-treasury-currencies-tax@04:14)
 
 ### Set the Base Currency {#mdm-base needs="MOD-08 edit"}
 
@@ -345,6 +368,8 @@ A rate is never typed over. A new rate is a new version from the day it applies,
 keeps the old one. How to enter one for a new Finance Law, and what happens to payroll, is
 [Updating Rates for a New Finance Law](#rates-enter).
 
+[Watch: the Tax screen and its families](video:mdm1-treasury-currencies-tax@04:56)
+
 ### Add a Tax Code {#mdm-tax-code needs="MOD-07 create"}
 
 Add a code for a tax your company did not collect before, such as a new levy.
@@ -366,6 +391,8 @@ Add a code for a tax your company did not collect before, such as a new levy.
    | **Recoverable** | Tick it for input VAT the company can claim back |
 
 3. Press **Add Code**.
+
+[Watch: the Add Tax Code form](video:mdm1-treasury-currencies-tax@05:28)
 
 ### Add or Change a Jurisdiction {#mdm-jurisdiction needs="MOD-07 create"}
 

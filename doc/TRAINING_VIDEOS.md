@@ -25,6 +25,7 @@ paper (how a line is spoken, how a subtitle splits, the cast, that a scene is wh
 | Library: La bibliothèque (Documents: the tiles and areas, search, opening a file, its versions and activity, Upload Documents, removing a supplier's old paper, the Activity view; Trash: Restore, Delete for Good, the nightly purge, an Accountant's Trash; phone) | `lib1-library.js` | Filmed 15/12/2026, 5:11, 9 chapters; manifest in `doc/manual/videos/`, 14 moments in the Library chapter; for JBS Praxis to upload in Help Videos (§5) |
 | Control, part 1: Les personnes et leurs accès (Users and their filters, a new colleague and her invitation, Suspend, Remove and Archived, a person's access and Signing Authorities, the same on a phone, Roles, a new role and Copy access from, Portal Access and an auditor, a CEO's account) | `ctl1-people-and-access.js` | Filmed 16/12/2026, 8:06, 9 chapters; manifest in `doc/manual/videos/`, moments in Control's chapter; for JBS Praxis to upload in Help Videos (§5) |
 | Control, part 2: Les décisions et le registre (Overview, Approvals and a decision on a phone, Approval Chains, a step added and its history, Needs No Approval, Compliance Flags and a waiver, the Audit Log, its search and Security Events, an access review, AI Control and its budget) | `ctl2-decisions-and-the-record.js` | Filmed 16/12/2026, 7:35, 10 chapters; manifest in `doc/manual/videos/`, moments in Control's chapter; for JBS Praxis to upload in Help Videos (§5) |
+| Master Data, part 3: Trésorerie, devises et taxes (Treasury: the list, an account's page, signatories and papers, the New Account form, Verify and Account Actions, a Verify approved in LIVE; Currencies: the sync, a rate set by hand and released; Tax: the families and Add Tax Code; phone) | `mdm1-treasury-currencies-tax.js` | Filmed 16/12/2026, 6:10, 8 chapters; manifest in `doc/manual/videos/`, 14 moments in Master Data's money chapter; for JBS Praxis to upload in Help Videos (§5) |
 | Master Data, part 4: Vos services, coûts et tarifs (Service Types and a service's page, its milestone chain, its lines and money; the Financial Dictionary, its codes and posting rules; Expense Rates, a rate set for later and withdrawn; the dictionary and a line's rates on a phone) | `mds1-services-costs-rates.js` | Filmed 16/12/2026, 6:03, 7 chapters; manifest in `doc/manual/videos/`, 13 moments in Master Data's services chapter; for JBS Praxis to upload in Help Videos (§5). Part 3 is group 2's, to come |
 
 ---
@@ -387,6 +388,16 @@ the words say "your company"). `tests/unit/video-tooling.test.js` refuses a line
 44. **A take that withdraws needs something to withdraw.** The Withdraw shot is given its rate by its own ground
     (`resetMasterDataServicesTakes(log, { later })`) rather than relying on the shot before it, so it can be filmed
     again alone.
+45. **A chip can share an account's name.** Treasury's category chip "MTN Mobile Money (1)" starts with the same words as
+    the wallet's row, and comes first, so a name that matches from the start opened the chip and the shot waited for
+    a **Verify** that never came. Match what only the row carries: its Verified or Unverified pill.
+46. **A save can put the page back at its top.** Currencies reloads the currency after **Save Rate** and **Follow the
+    Feed Again**, so what the next line points at (**Manual Rate Stands**) is off screen. `bring` it back after the
+    save, not before.
+47. **A take outlives the shot.** A rate the video set and released stays in the history, dated the day of filming,
+    and a picture retaken afterwards showed it on a page whose clock is the 1st. The pictures' ground takes away what
+    the video's takes leave (`ensureMasterDataMoney` clears manual rates and the feed after 01/12/2026), and the
+    video's reset (`resetMasterDataMoneyTakes`) puts them back for its own day.
 
 ## 7 · Bugs found while filming
 
@@ -455,6 +466,9 @@ Each is fixed on the video's branch, in the screen's own code, and listed here.
 | 16/12/2026 | Financial Dictionary, a #D line's page | The header read "Disbursement · Active · Disbursement": the direction pill, then the débours flag every #D line carries | Fixed the same day: the flag is drawn only on a line of another direction (`financial-dictionary.tsx`); `financial-dictionary-header.test.tsx` |
 | 16/12/2026 | Expense Rates, the rate grid | In the 20' column a rate and the day of the next one broke over five lines ("1,720,000" over "XAF", "Jan" over "2027") | Fixed the same day: a figure and a day keep their spaces (`expense-rates.tsx`); `expense-rates.test.tsx` |
 | 16/12/2026 | `scripts/video/ground.js` | `guide:shots` stopped before any picture with "violates check constraint chk_treasury_verified_stamped": `ensureMasterDataMoney` marked the Afriland account verified without saying who verified it | Fixed the same day: Serge verifies it (`verified_by`); `video-tooling.test.js` |
+| 16/12/2026 | Currencies, **Set FX Rate** | Serge typed 615 for the dollar and the screen read it back as 1 USD = 614.999 XAF, in **Rate in Force**, the history and every amount converted with it: a rate is stored base-first (1 XAF = 0.00162602 USD), and eight decimal places keep only six digits of a rate that small | Fixed the same day: the column keeps sixteen places (migration `15380_fx_rate_scale.sql`) and the form sends them (`currencies.tsx`); `currencies.quoted.test.tsx` |
+| 16/12/2026 | A treasury account's page, on a phone | The figures were cut: "16,700,000 ..." and "4,200,000 X..." beside a tile's chevron, so the reader lost the digits the tile is for | Fixed the same day: on a phone a long figure steps down a size before anything is cut (`kpi-tile.tsx`, every KPI strip); `kpi-tile.test.tsx` |
+| 16/12/2026 | `scripts/video/ground.js` | Currencies said "Rates may be out of date" on the day of filming: the pictures' feed stops on their clock, the 1st | Fixed the same day: `resetMasterDataMoneyTakes` brings the feed and the night's sync up to the day of filming, and the pictures' ground takes them away again; `video-tooling.test.js` |
 
 ## 8 · Where the work stands
 
@@ -651,6 +665,30 @@ take left. 56 lines (about 930 French words), 7 filmed shots and two cards, 6 mi
 French. Three defects in the product were fixed on the branch (§7), each with a test, and one in the ground; §6.42 to
 §6.44 are new. The five pictures whose screens changed were retaken.
 
+**16/12/2026 · Master Data, group 2: Treasury, Currencies and Tax** (`mdm1-treasury-currencies-tax.js`), on the same
+copy the day after its chapter merged (#876). One video, **Trésorerie, devises et taxes**, part 3 of the series, so
+parts 1 and 2 now say "of 4", with group 3's part 4 (their scenes and manifests; the uploaded copies keep "of 2" until
+their manifests are uploaded again). Serge Ndzana, the Finance Manager, throughout; Patrick Etoundi for the LIVE approval, which is the
+Treasury chain's (audit decision D2). `ground.ensureMasterDataMoney` gives TEST its three accounts, the signatories,
+papers, entries and a week of the rate feed, and LIVE the Société Générale account whose **Verify** Serge raised;
+`resetMasterDataMoneyTakes` puts every take back (the wallet unverified, manual rates gone, the LIVE **Verify** raised
+again) and brings the feed up to the day of filming.
+
+Treasury (the chips, search, **Primary** and **Verified**, an account's figures, **Statement**, **Signatories**,
+**Add Signatory**, **Authorisation Letter**, **Documents**) and the same on Serge's phone; **New Account** (the
+category deciding the fields, **Create Account** greyed out with what is missing, cancelled); the MTN wallet's
+**Readiness**, **Verify** and **Verify Account**, **Account Actions** (**Set as Primary**, **Mark Unverified**,
+**Deactivate**) and the primary account's **Deactivate** with **New Primary Account**, kept with **Keep It Active**;
+in LIVE, **Changes Waiting for Approval** and **Approve**; Currencies (**Base**, **Fixed**, the sync line, **Sync
+Now**, **Rate in Force**, a dollar rate of 615 with **Set Rate** and **Save Rate**, **Manual Rate Stands**, **Follow
+the Feed Again** confirmed, **Add Currency**); Tax (the families, **Posts (Debit → Credit)**, **Amend Rate**, **Add
+Code** and its pick lists, both accounts needed). 63 lines (951 French words), 7 filmed shots and two cards, 6
+minutes 10 seconds, 1920 × 1080, -16.3 LUFS, 8 chapters, 17 MB, with its manifest, two VTT files and a poster; 14
+moments in `master-data-money.md`. Two defects in the product were fixed on the branch (§7: a rate typed by hand read
+back one digit off, and a phone's figures cut short), each with a test, and one in the ground; §6.45 to §6.47 are
+new. The fixes touched Currencies and every KPI strip, so two Currencies pictures and three My Workspace pictures
+were retaken.
+
 - [x] Plan, build the tooling, write, film and check part 1.
 - [x] Part 2 (safer sign-in), the same day.
 - [x] 07/12/2026 · Help Center PR 2: the tooling writes the manifest, VTT captions and a poster; both
@@ -673,6 +711,7 @@ French. Three defects in the product were fixed on the branch (§7), each with a
 - [x] 15/12/2026 · Master Data, group 1, parts 1 and 2 (`mdp1-clients-and-suppliers.js`, `mdp2-your-companies.js`), with their manifests and the two chapters' `video:` moments.
 - [x] 15/12/2026 · Library (`lib1-library.js`), with its manifest and the chapter's `video:` moments.
 - [x] 16/12/2026 · Control, parts 1 and 2 (`ctl1-people-and-access.js`, `ctl2-decisions-and-the-record.js`), with their manifests and the chapter's `video:` moments.
+- [x] 16/12/2026 · Master Data, group 2, part 3 (`mdm1-treasury-currencies-tax.js`), with its manifest and the money chapter's `video:` moments.
 - [x] 16/12/2026 · Master Data, group 3, part 4 (`mds1-services-costs-rates.js`), with its manifest and the services chapter's `video:` moments.
 - [ ] What follows is JBS Praxis's to choose (the day-to-day modules). The closing card says "le travail de tous les jours"
       and promises no particular video.
