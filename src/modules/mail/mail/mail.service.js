@@ -991,6 +991,30 @@ async function ingestMessage(client, conn, m, {
  * the Outlook rule: a reply chain with one subject. No match is a new
  * conversation, keyed on this message.
  */
+/** What imapflow says when the mail server dropped the line mid-read. */
+const DROPPED_LINE = /unexpected close|connection not available|already logged out|socket (?:closed|timeout)|econnreset|epipe/i;
+
+/**
+ * One folder's read, tried a second time when the line dropped (MBX-06).
+ *
+ * Each IMAP folder is read on its own sign-in, so a sync opens six in a row,
+ * and Zoho now and then drops one of them: the last folder read, Trash, showed
+ * "Unexpected close" under "Some folders did not sync" until the next run. A
+ * read changes nothing on the server, so one retry after a short pause is safe;
+ * a second drop is a real failure and is recorded as before.
+ */
+async function fetchFolder(adapter, folder, ctx = {}) {
+  try {
+    return await adapter.fetchSince(folder.sync_cursor, folder.provider_path);
+  } catch (err) {
+    const said = `${(err && err.message) || ""} ${(err && err.code) || ""}`;
+    if (!DROPPED_LINE.test(said)) throw err;
+    const wait = ctx.dropRetryMs === undefined ? 2000 : ctx.dropRetryMs;
+    await new Promise((r) => { setTimeout(r, wait); });
+    return adapter.fetchSince(folder.sync_cursor, folder.provider_path);
+  }
+}
+
 async function conversationKeyFor(client, conn, m, capabilities = {}, threadIndex = null) {
   if (capabilities.serverThreads && m.providerThreadId) return threading.threadKeyFor(m, capabilities);
   const guid = threadIndex ? threadIndex.guid : null;
@@ -1318,7 +1342,7 @@ async function syncConnection(client, id, ctx = {}) {
       // Per-folder cursor. UIDVALIDITY is a per-mailbox value in IMAP, so one
       // cursor shared across folders makes a renumber in Spam look like a
       // renumber in Inbox — see folders.js and migration 10732.
-      const { messages, nextCursor, removed: left = [] } = await adapter.fetchSince(folder.sync_cursor, folder.provider_path);
+      const { messages, nextCursor, removed: left = [] } = await fetchFolder(adapter, folder, ctx);
       fetched += messages.length;
       removed.push(...left);
       // Still on its first read, which on Microsoft and Google now spans many

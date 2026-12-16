@@ -860,6 +860,22 @@ describe("Outlook mail joins its conversation", () => {
     expect(threads.upsertThread).toHaveBeenCalledWith(DB, expect.objectContaining({ thread_key: "<root>" }));
   });
 
+  test("a folder whose line dropped is read again once, and no error is shown (MBX-06)", async () => {
+    ImapSmtpProvider.mockImplementation(() => followingAdapter({ locateMessage: undefined }));
+    mockFetchSince
+      .mockRejectedValueOnce(new Error("Unexpected close"))
+      .mockResolvedValue({ messages: [], nextCursor: {} });
+    await service.syncConnection(DB, "conn-1", { dropRetryMs: 0 });
+    expect(threads.setFolderError).not.toHaveBeenCalled();
+  });
+
+  test("a second drop is still recorded on the folder", async () => {
+    ImapSmtpProvider.mockImplementation(() => followingAdapter({ locateMessage: undefined }));
+    mockFetchSince.mockRejectedValue(new Error("Unexpected close"));
+    await service.syncConnection(DB, "conn-1", { dropRetryMs: 0 });
+    expect(threads.setFolderError).toHaveBeenCalled();
+  });
+
   test("the server's copy of a send corrects the Message-ID Praxis recorded (MBX-05)", async () => {
     ImapSmtpProvider.mockImplementation(() => followingAdapter({ locateMessage: undefined }));
     threads.findMessageByExternal.mockResolvedValueOnce({
