@@ -58,23 +58,34 @@ const SHEET = {
   amendment: null,
 };
 
-const PREVIEW = {
-  html: "<p></p>",
-  sample: false,
-  data: {
-    number: ID,
-    date: "2026-09-21",
-    status: "DRAFT",
-    party: { name: "Dangote Cement Cameroon", lines: [] },
-    lines: [],
-    totals: { total_ttc: 0 },
-    currency: "XAF",
-  },
+/** The document page's side panel (GET /document-templates/COSTING/:id/view). */
+const VIEW = {
+  doc_type: "COSTING",
+  record_id: ID,
+  ref: `costing:${ID}`,
+  title: { en: "Costing sheet", fr: "Cotation" },
+  number: null,
+  status: "DRAFT",
   language: "en",
-  title: { en: "Costing sheet" },
-  entity: { legal_name: "JBS Praxis SA" },
-  report: false,
+  language_fixed: false,
+  party: "Dangote Cement Cameroon",
+  facts: [{ key: "client", value: "Dangote Cement Cameroon", kind: "text" }],
+  filename: "Costing, Dangote Cement Cameroon.pdf",
+  signed_copy_id: null,
+  module_key: "MOD-41",
+  signing: null,
+  history: [],
 };
+
+/** The page itself (GET .../pdf): one blank A4 page, a real PDF. */
+const PDF = [
+  "%PDF-1.4",
+  "1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj",
+  "2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj",
+  "3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 595 842]>>endobj",
+  "trailer<</Root 1 0 R>>",
+  "%%EOF",
+].join("\n");
 
 /** Registered AFTER `fakeApi`: Playwright runs the last-registered route first. */
 async function openCosting(page: Page) {
@@ -110,11 +121,13 @@ async function openCosting(page: Page) {
     });
   });
   await page.route("**/api/tenant/document-templates/**", (route) =>
-    route.fulfill({
-      status: 200,
-      contentType: "application/json",
-      body: JSON.stringify(PREVIEW),
-    }),
+    new URL(route.request().url()).pathname.endsWith("/pdf")
+      ? route.fulfill({ status: 200, contentType: "application/pdf", body: PDF })
+      : route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify({ data: VIEW }),
+        }),
   );
   await page.goto("/costing/costing", { waitUntil: "domcontentloaded" });
   // Below `sm` the register is cards; the table copy is in the DOM, hidden.
@@ -129,7 +142,7 @@ const navLog = (page: Page) =>
 async function backAndSettle(page: Page, how: "gesture" | "button") {
   const before = (await navLog(page)).length;
   if (how === "gesture") await page.goBack();
-  else await page.getByRole("button", { name: "← Back" }).click();
+  else await page.getByRole("button", { name: "Back", exact: true }).click();
   // The loop runs at ~45 navigations a second; 1.5s of quiet is conclusive.
   await page.waitForTimeout(1500);
   return (await navLog(page)).slice(before);
@@ -148,7 +161,7 @@ test.describe("a costing on a phone", () => {
     }) => {
       await openCosting(page);
       await page.getByRole("button", { name: "Print / preview" }).click();
-      await expect(page.getByRole("button", { name: "← Back" })).toBeVisible();
+      await expect(page.getByRole("button", { name: "Back", exact: true })).toBeVisible();
 
       expect(await backAndSettle(page, how)).toEqual([
         `pop /costing/costing?focus=${ID}`,
@@ -172,7 +185,7 @@ test.describe("a costing on a phone", () => {
     expect((await saved).postDataJSON()).toMatchObject({
       remarks: "Priced the ocean leg.",
     });
-    await expect(page.getByRole("button", { name: "← Back" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Back", exact: true })).toBeVisible();
 
     expect(await backAndSettle(page, "gesture")).toEqual([
       `pop /costing/costing?focus=${ID}`,
