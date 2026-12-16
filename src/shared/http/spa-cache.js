@@ -64,4 +64,29 @@ function setSpaCacheHeaders(res, filePath) {
   }
 }
 
-module.exports = { setSpaCacheHeaders, REVALIDATE_ALWAYS };
+/*
+ * A BUILD FILE THAT IS NOT THERE IS A 404, NEVER THE SHELL (16/12/2026).
+ *
+ * A deploy replaces every hashed file under assets/. A tab opened before it
+ * still asks for the old names, and the SPA fallback answered those with
+ * index.html, `200 text/html`, under a `.js` name, for an hour at the CDN.
+ * The browser then reports a script that "failed to fetch", and the app's own
+ * recovery could not tell a stale tab from a broken build: "A screen's code
+ * would not load, even after a reload" was raised 22 times in a week. A plain
+ * 404 that nothing keeps is the honest answer. A page route never looks like
+ * this: it is not under /assets/ and has no script or style extension.
+ */
+const BUILD_FILE = /^\/assets\/|\.(?:m?js|css|map)$/i;
+
+function isBuildFile(reqPath) {
+  return BUILD_FILE.test(String(reqPath || ""));
+}
+
+function sendMissingBuildFile(res) {
+  res.setHeader("Cache-Control", "no-store");
+  res.setHeader("CDN-Cache-Control", CDN_NO_STORE);
+  res.setHeader("Cloudflare-CDN-Cache-Control", CDN_NO_STORE);
+  res.status(404).type("text/plain").send("Not found: this file belongs to an earlier version of the app.");
+}
+
+module.exports = { setSpaCacheHeaders, REVALIDATE_ALWAYS, isBuildFile, sendMissingBuildFile };

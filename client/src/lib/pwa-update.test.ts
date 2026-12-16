@@ -16,6 +16,7 @@ import {
   checkForUpdate,
   dismissUpdate,
   isUpdateReady,
+  reloadIntoNewestBuild,
   reportStagedBuild,
   startUpdateWatch,
   watchRegistration,
@@ -382,6 +383,81 @@ describe("applyPendingUpdate — a click reloads at once", () => {
     parked.to("activating");
     await vi.advanceTimersByTimeAsync(2_000);
 
+    expect(reload).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("reloadIntoNewestBuild: a stale screen lands on the new version", () => {
+  // "A screen's code would not load, even after a reload" (22 in a week to
+  // 16/12/2026): the old service worker answered the reload with the old
+  // shell. The reload must wait for the newest worker to take over.
+  let reload: ReturnType<typeof vi.fn>;
+  beforeEach(() => {
+    reload = vi.fn();
+    Object.defineProperty(window, "location", {
+      value: { ...window.location, reload },
+      configurable: true,
+      writable: true,
+    });
+  });
+
+  it("asks for the newest build, lets it finish, hands over, then reloads once", async () => {
+    vi.useFakeTimers();
+    const reg = liveRegistration();
+    const fresh = new FakeWorker("installing");
+    reg.update = vi.fn(() => {
+      reg.installing = fresh;
+      return Promise.resolve(reg);
+    });
+    installNavigator(reg);
+
+    reloadIntoNewestBuild();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(reg.update).toHaveBeenCalledTimes(1);
+    expect(reload).not.toHaveBeenCalled();
+
+    fresh.to("installed");
+    expect(fresh.postMessage).toHaveBeenCalledWith({ type: "SKIP_WAITING" });
+    expect(reload).not.toHaveBeenCalled();
+
+    fresh.to("activated");
+    expect(reload).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(reload).toHaveBeenCalledTimes(1);
+  });
+
+  it("with nothing newer than what runs, reloads straight away", async () => {
+    vi.useFakeTimers();
+    installNavigator(liveRegistration());
+
+    reloadIntoNewestBuild();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(reload).toHaveBeenCalledTimes(1);
+  });
+
+  it("a check that fails still hands over a build already parked", async () => {
+    vi.useFakeTimers();
+    const reg = liveRegistration();
+    const parked = new FakeWorker("installed");
+    reg.waiting = parked;
+    reg.update = vi.fn(() => Promise.reject(new Error("offline")));
+    installNavigator(reg);
+
+    reloadIntoNewestBuild();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(parked.postMessage).toHaveBeenCalledWith({ type: "SKIP_WAITING" });
+  });
+
+  it("a worker that never takes over still ends in a reload", async () => {
+    vi.useFakeTimers();
+    const reg = liveRegistration();
+    reg.waiting = new FakeWorker("installed");
+    installNavigator(reg);
+
+    reloadIntoNewestBuild();
+    await vi.advanceTimersByTimeAsync(7_999);
+    expect(reload).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
     expect(reload).toHaveBeenCalledTimes(1);
   });
 });
