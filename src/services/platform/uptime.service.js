@@ -45,6 +45,24 @@ const runtimeConfig = require("./runtime-config.service");
 // it somewhere it can be changed casually would silently redefine every
 // historical percentage.
 
+/**
+ * The path the CONSOLE host is probed at: its root, never the API health path.
+ *
+ * INCIDENT 2026-12-16: from 3 Dec the console host has been served by the ops
+ * server, which holds the console's files and no API. It answers every /api/*
+ * with 410 CONSOLE_OUTDATED, the message for a console installed before the
+ * move (ops-server/edge/conf/Caddyfile). The probe asked the console host for
+ * the tenant path, /api/health/ready, so from then on every sample read 410 and
+ * DOWN while the console was up. The API behind the console is the one the
+ * tenant hosts are probed on, so those samples already measure it; what this
+ * sample alone can say is whether the console itself loads. The root answers
+ * 200 only when the console's index.html is in place, wherever it is served
+ * (the ops server's Caddy, or src/server.js on a deployment that still serves
+ * it from the API). Not a vault setting: there is one right answer, and the
+ * tenant path is exactly the wrong one.
+ */
+const CONSOLE_PROBE_PATH = "/";
+
 /** Every host worth probing: each tenant's primary subdomain, plus the platform host. */
 async function probeTargets() {
   const { rows } = await platformDb.query(
@@ -79,7 +97,7 @@ async function probeTargets() {
     .trim()
     .toLowerCase();
   if (platformHost && !targets.some((t) => t.host === platformHost)) {
-    targets.push({ host: platformHost, tenant_id: null, slug: null });
+    targets.push({ host: platformHost, tenant_id: null, slug: null, path: CONSOLE_PROBE_PATH });
   }
   return targets;
 }
@@ -91,7 +109,9 @@ async function probeTargets() {
 async function probeHost(target, tuning = null) {
   const t = tuning || (await runtimeConfig.opsTuning());
   const timeoutMs = Number(t.uptimeProbeTimeoutMs);
-  const url = `${t.uptimeProbeScheme}://${target.host}${t.uptimeProbePath}`;
+  // A target may name its own path (the console host does); every other host
+  // is probed on the tuned API path.
+  const url = `${t.uptimeProbeScheme}://${target.host}${target.path || t.uptimeProbePath}`;
   const started = Date.now();
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
@@ -250,4 +270,4 @@ async function purge({ days = 90 } = {}) {
   return { deleted: rowCount };
 }
 
-module.exports = { probeTargets, probeHost, probeAll, availability, incidents, purge };
+module.exports = { probeTargets, probeHost, probeAll, availability, incidents, purge, CONSOLE_PROBE_PATH };
