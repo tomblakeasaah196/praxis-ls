@@ -362,11 +362,11 @@ async function assertProviderEnabled(client, provider) {
   if (!(await providerEnabled(client, provider))) {
     throw new AppError(
       "PROVIDER_NOT_ENABLED",
-      "Microsoft 365 and Google mailboxes are not switched on for this tenant yet — they connect over "
+      "Microsoft 365 and Google mailboxes are not switched on for this tenant yet. They connect over "
         + "OAuth, which an administrator enables. Microsoft and Google no longer accept a password on "
         + "IMAP or SMTP, so there is no interim setting that would work for one of those mailboxes. A "
         + "mailbox on your company's own mail server can still be connected with its IMAP/SMTP settings "
-        + "— if that server runs cPanel, the setup wizard fills them in for you.",
+        + "(if that server runs cPanel, the setup wizard fills them in for you).",
       403,
     );
   }
@@ -418,7 +418,7 @@ async function assertPasswordAuthPossible({ email_address, provider }) {
   throw new AppError(
     "MAILBOX_OAUTH_REQUIRED",
     `This address is hosted on ${oauthOnly.label}, which cannot be connected with a password. `
-      + `${oauthOnly.detail} It has to be connected by signing in to ${oauthOnly.label} instead — ask an `
+      + `${oauthOnly.detail} It has to be connected by signing in to ${oauthOnly.label} instead: ask an `
       + "administrator to switch on Microsoft 365 and Google mailboxes for this tenant.",
     422,
     { hosted_provider: hosted.key, detected_from: hosted.source },
@@ -855,6 +855,12 @@ async function ingestMessage(client, conn, m, {
     const stored = await threadRepo.findMessageByExternal(client, conn.email_connection_id, m.externalMessageId);
     if (stored) {
       if (movesFollow) await followServer(client, conn, stored, m, { folder, providerPath });
+      // The server's copy of something Praxis sent names the Message-ID it
+      // really went under. Gmail replaces ours, and a reply to it names
+      // Gmail's: recorded wrong, the reply opened a new conversation (MBX-05).
+      if (stored.direction === "OUT" && m.messageIdHeader && stored.message_id_header !== m.messageIdHeader) {
+        await threadRepo.setSentMessageId(client, stored.email_message_id, m.messageIdHeader);
+      }
       return null;
     }
   }
@@ -985,6 +991,30 @@ async function ingestMessage(client, conn, m, {
  * the Outlook rule: a reply chain with one subject. No match is a new
  * conversation, keyed on this message.
  */
+/** What imapflow says when the mail server dropped the line mid-read. */
+const DROPPED_LINE = /unexpected close|connection not available|already logged out|socket (?:closed|timeout)|econnreset|epipe/i;
+
+/**
+ * One folder's read, tried a second time when the line dropped (MBX-06).
+ *
+ * Each IMAP folder is read on its own sign-in, so a sync opens six in a row,
+ * and Zoho now and then drops one of them: the last folder read, Trash, showed
+ * "Unexpected close" under "Some folders did not sync" until the next run. A
+ * read changes nothing on the server, so one retry after a short pause is safe;
+ * a second drop is a real failure and is recorded as before.
+ */
+async function fetchFolder(adapter, folder, ctx = {}) {
+  try {
+    return await adapter.fetchSince(folder.sync_cursor, folder.provider_path);
+  } catch (err) {
+    const said = `${(err && err.message) || ""} ${(err && err.code) || ""}`;
+    if (!DROPPED_LINE.test(said)) throw err;
+    const wait = ctx.dropRetryMs === undefined ? 2000 : ctx.dropRetryMs;
+    await new Promise((r) => { setTimeout(r, wait); });
+    return adapter.fetchSince(folder.sync_cursor, folder.provider_path);
+  }
+}
+
 async function conversationKeyFor(client, conn, m, capabilities = {}, threadIndex = null) {
   if (capabilities.serverThreads && m.providerThreadId) return threading.threadKeyFor(m, capabilities);
   const guid = threadIndex ? threadIndex.guid : null;
@@ -1312,7 +1342,7 @@ async function syncConnection(client, id, ctx = {}) {
       // Per-folder cursor. UIDVALIDITY is a per-mailbox value in IMAP, so one
       // cursor shared across folders makes a renumber in Spam look like a
       // renumber in Inbox — see folders.js and migration 10732.
-      const { messages, nextCursor, removed: left = [] } = await adapter.fetchSince(folder.sync_cursor, folder.provider_path);
+      const { messages, nextCursor, removed: left = [] } = await fetchFolder(adapter, folder, ctx);
       fetched += messages.length;
       removed.push(...left);
       // Still on its first read, which on Microsoft and Google now spans many
@@ -1678,7 +1708,7 @@ const SEND_ERROR_WORDING = {
     "SENDER_NOT_AUTHORIZED",
     `Your mailbox ${addr} isn't an authorised sender on its own mail server, so the server refused the message`
       + (raw ? ` (${raw})` : "")
-      + `. This is the mailbox's SMTP setup — not Praxis. The "From" address must be a real mailbox on that server and usually has to match the login you connected with. Open Comms → Mailbox → Edit on this mailbox to fix the address, login or password, then Test.`,
+      + `. This is the mailbox's SMTP setup, not Praxis. The "From" address must be a real mailbox on that server and usually has to match the login you connected with. Open Comms → Mailbox → Edit on this mailbox to fix the address, login or password, then Test.`,
     mapped.status,
     mapped.details,
   ),
@@ -1705,7 +1735,7 @@ const SEND_ERROR_WORDING = {
 
   SMTP_SEND_REJECTED: (addr, raw, mapped) => new AppError(
     "SMTP_SEND_REJECTED",
-    `${addr}'s mail server rejected the message outright${raw ? `: ${raw}` : ""}. It will not be retried — a 5xx refusal means the server has decided. Usually the message is too large, or the recipient's mailbox is full.`,
+    `${addr}'s mail server rejected the message outright${raw ? `: ${raw}` : ""}. It will not be retried: a 5xx refusal means the server has decided. Usually the message is too large, or the recipient's mailbox is full.`,
     mapped.status,
     mapped.details,
   ),
@@ -1881,7 +1911,7 @@ async function send(client, input = {}) {
   await afterSend(client, conn, prep);
   await recordOutbound(client, conn, {
     ...res, to, subject, html, text,
-    messageIdHeader: prep.messageId, sentVia: origin.SENT_VIA.PRAXIS,
+    messageIdHeader: (res && res.messageIdHeader) || prep.messageId, sentVia: origin.SENT_VIA.PRAXIS,
     originUserId: actor.user_id || null, originSendPoint: prep.sendPoint || "user.compose",
   });
   await emitEvent(client, {
@@ -1922,7 +1952,7 @@ async function reply(client, input = {}) {
     ...res, to: original.from_address, subject, html, text,
     threadId: original.email_thread_id || null,
     inReplyTo: th.inReplyTo, references: th.references, threadIndex: th.threadIndex,
-    messageIdHeader: prep.messageId, sentVia: origin.SENT_VIA.PRAXIS,
+    messageIdHeader: (res && res.messageIdHeader) || prep.messageId, sentVia: origin.SENT_VIA.PRAXIS,
     originUserId: actor.user_id || null, originSendPoint: prep.sendPoint || "user.compose",
   });
   await emitEvent(client, {
@@ -2092,11 +2122,11 @@ function assertRedirectUriIsCallback(provider, redirectUri, callbackPath) {
     "OAUTH_REDIRECT_MISCONFIGURED",
     `The sign-in return address configured for ${provider} is "${redirectUri}", which does not end in `
       + `"${callbackPath}". A provider sends people back to that address AFTER they have signed in, and `
-      + "only the callback endpoint can receive them — every other route requires a session the return "
+      + "only the callback endpoint can receive them. Every other route requires a session the return "
       + "visit does not carry, so the sign-in would fail at the last step with an authorisation error. "
       + "Correct it in Platform Console → Integrations (or the deployment's redirect-URI environment "
       + "variable, which is used when that field is blank), and register the SAME address with the "
-      + "provider. Leaving both blank is also valid — the address is then derived correctly on its own.",
+      + "provider. Leaving both blank is also valid: the address is then derived correctly on its own.",
     500,
     { provider, redirect_uri: String(redirectUri), expected_suffix: callbackPath },
   );

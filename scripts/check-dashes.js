@@ -32,6 +32,12 @@
  *     doc/manual/*.md, doc/manual/**\/*.json  the Help Center's chapters and
  *                                            its videos' manifests (the
  *                                            writers' README is doc/, and out)
+ *     src/modules/mail/signature/signature.{html,card}.js
+ *                                            the signature every recipient
+ *                                            reads, picture text included
+ *     new AppError(...) in src/              an error's message is the toast a
+ *                                            tenant reads (MBX-06: "It will not
+ *                                            be retried — a 5xx" reached one)
  *
  * WHAT IS NOT A DASH VIOLATION, mechanically exempted because a literal ban on
  * "--" would not survive first contact with this repo:
@@ -98,7 +104,15 @@ const GLOBS = [
   // The website's wording and the seeds that write onto its pages (WP-03).
   "packages/shared/data/site-copy.generated.js",
   "migrations/seeds/*website*.sql",
+  // The signature a recipient reads, and the text of its picture (MBX-06).
+  "src/modules/mail/signature/signature.html.js",
+  "src/modules/mail/signature/signature.card.js",
 ];
+
+/* Server code is not copy, but an error's message is: the API returns it and
+   the screen shows it as the toast (MBX-06). Only what an AppError is built
+   with is read; everything else in src/ stays out of scope like a comment. */
+const SERVER = ["src/*.js", "src/**/*.js"];
 
 /** A website seed is SQL: every line outside a `--` comment is data. */
 const SEED = /^migrations\/seeds\/.*\.sql$/;
@@ -179,7 +193,10 @@ function literals(line) {
    * (lead check of #841, 10/12/2026). Take the text BETWEEN the expressions
    * and read each piece the same way. */
   else if (/[\u2013\u2014\u2015]/.test(line) && /\{[^{}]*\}/.test(line) && !line.includes("//")) {
-    for (const piece of line.split(/\{[^{}]*\}/)) {
+    /* Tags split the text too: `<span>🛠</span> How to fix this — {title}`
+       holds its dash between a closing tag and an expression, and read whole
+       the piece carried the tag and was skipped (MBX-06). */
+    for (const piece of line.split(/\{[^{}]*\}|<[^<>]*>/)) {
       if (
         /[\u2013\u2014\u2015]/.test(piece) &&
         !/[<>{}"'`=]/.test(piece) &&
@@ -225,90 +242,157 @@ function emptyValueGlyph(text) {
   );
 }
 
-const hits = {};
-for (const f of files()) {
-  /* A tracked file deleted in the working tree (a PR mid-way through removing
-     a screen) has no copy left to read; `git ls-files` still names it. */
-  const src = readIfPresent(join(repoRoot, f));
-  if (src === null) continue;
-  const lines = src.split("\n");
-  if (SEED.test(f)) {
-    lines.forEach((line, i) => {
-      if (/^\s*--/.test(line) || exempt(lines, i)) return;
-      const data = line.replace(/\s--\s.*$/, "");
-      if (EM.test(data)) (hits[f] ||= []).push({ line: i + 1, text: data.trim().slice(0, 90) });
-    });
-    continue;
-  }
-  if (CHAPTER.test(f)) {
-    let fence = false;
-    lines.forEach((line, i) => {
-      if (/^\s*```/.test(line)) fence = !fence;
-      if (fence || exempt(lines, i) || /^\s*---+\s*$/.test(line)) return;
-      if (EM.test(line) || DOUBLE.test(line)) (hits[f] ||= []).push({ line: i + 1, text: line.trim().slice(0, 90) });
-    });
-    continue;
-  }
-  /* Whether this line is inside a /* ... *\/ block.
-   *
-   * Comments are out of scope by decision, and the old test for one was
-   * "the line starts with //, * or /*". The comments in this repository are
-   * prose paragraphs that do not re-prefix every line, so their middle lines
-   * looked exactly like wrapped JSX text and the widened reader below started
-   * reporting them. Tracking the state is the only way to tell a sentence in a
-   * comment from a sentence on the screen. */
-  let inBlockComment = false;
-  lines.forEach((line, i) => {
-    const wasInComment = inBlockComment;
-    const opens = (line.match(/\/\*/g) || []).length;
-    const closes = (line.match(/\*\//g) || []).length;
-    if (opens > closes) inBlockComment = true;
-    else if (closes > opens) inBlockComment = false;
-    if (wasInComment || inBlockComment) return;
-    if (exempt(lines, i) || mechanical(line)) return;
-    for (const lit of literals(line)) {
-      if (emptyValueGlyph(lit)) continue;
-      if (EM.test(lit) || DOUBLE.test(lit)) {
-        (hits[f] ||= []).push({ line: i + 1, text: lit.slice(0, 90) });
+/**
+ * The messages AppErrors are built with, as [line, text] pairs. The call is
+ * followed to its closing bracket, strings and template holes included, so a
+ * message on the line after `new AppError(` is read too.
+ */
+function appErrorMessages(raw) {
+  /* Comments blanked first, newlines kept so line numbers hold: a comment
+     that names `new AppError("X"` is not a call. */
+  const src = raw
+    .replace(/\/\*[\s\S]*?\*\//g, (c) => c.replace(/[^\n]/g, " "))
+    .replace(/^\s*\/\/.*$/gm, (c) => " ".repeat(c.length));
+  const out = [];
+  const re = /new AppError\(/g;
+  let m;
+  while ((m = re.exec(src))) {
+    let depth = 1;
+    let quote = null;
+    let j = m.index + m[0].length;
+    for (; j < src.length && depth > 0; j++) {
+      const c = src[j];
+      if (quote) {
+        if (c === "\\") j++;
+        else if (c === quote) quote = null;
+        continue;
+      }
+      if (c === '"' || c === "'" || c === "`") quote = c;
+      else if (c === "(") depth++;
+      else if (c === ")") depth--;
+    }
+    const call = src.slice(m.index, j);
+    const line = src.slice(0, m.index).split("\n").length;
+    const lit = /(["'`])((?:(?!\1)[^\\]|\\.)*)\1/g;
+    let l;
+    while ((l = lit.exec(call))) {
+      if (!emptyValueGlyph(l[2]) && (EM.test(l[2]) || DOUBLE.test(l[2]))) {
+        out.push({ line, text: l[2].slice(0, 90) });
         break;
       }
     }
-  });
+  }
+  return out;
 }
 
-const counts = Object.fromEntries(
-  Object.entries(hits).map(([f, v]) => [f, v.length]),
-);
+function main() {
+  const hits = {};
+  for (const f of files()) {
+    /* A tracked file deleted in the working tree (a PR mid-way through removing
+       a screen) has no copy left to read; `git ls-files` still names it. */
+    const src = readIfPresent(join(repoRoot, f));
+    if (src === null) continue;
+    const lines = src.split("\n");
+    if (SEED.test(f)) {
+      lines.forEach((line, i) => {
+        if (/^\s*--/.test(line) || exempt(lines, i)) return;
+        const data = line.replace(/\s--\s.*$/, "");
+        if (EM.test(data)) (hits[f] ||= []).push({ line: i + 1, text: data.trim().slice(0, 90) });
+      });
+      continue;
+    }
+    if (CHAPTER.test(f)) {
+      let fence = false;
+      lines.forEach((line, i) => {
+        if (/^\s*```/.test(line)) fence = !fence;
+        if (fence || exempt(lines, i) || /^\s*---+\s*$/.test(line)) return;
+        if (EM.test(line) || DOUBLE.test(line)) (hits[f] ||= []).push({ line: i + 1, text: line.trim().slice(0, 90) });
+      });
+      continue;
+    }
+    /* Whether this line is inside a /* ... *\/ block.
+     *
+     * Comments are out of scope by decision, and the old test for one was
+     * "the line starts with //, * or /*". The comments in this repository are
+     * prose paragraphs that do not re-prefix every line, so their middle lines
+     * looked exactly like wrapped JSX text and the widened reader below started
+     * reporting them. Tracking the state is the only way to tell a sentence in a
+     * comment from a sentence on the screen. */
+    let inBlockComment = false;
+    lines.forEach((line, i) => {
+      const wasInComment = inBlockComment;
+      const opens = (line.match(/\/\*/g) || []).length;
+      const closes = (line.match(/\*\//g) || []).length;
+      if (opens > closes) inBlockComment = true;
+      else if (closes > opens) inBlockComment = false;
+      if (wasInComment || inBlockComment) return;
+      if (exempt(lines, i) || mechanical(line)) return;
+      for (const lit of literals(line)) {
+        /* A bare dash JOINING parts is not the empty-value glyph: it writes a
+           sentence ("Name — Role — Company" was a signature picture's text,
+           MBX-06). */
+        if (emptyValueGlyph(lit) && !/\.join\(\s*(["'`])\s*[\u2013\u2014\u2015]\s*\1\s*\)/.test(line)) continue;
+        if (EM.test(lit) || DOUBLE.test(lit)) {
+          (hits[f] ||= []).push({ line: i + 1, text: lit.slice(0, 90) });
+          break;
+        }
+      }
+    });
+  }
 
-if (UPDATE) {
-  writeFileSync(BASELINE, `${JSON.stringify(counts, null, 2)}\n`);
-  const total = Object.values(counts).reduce((a, b) => a + b, 0);
-  console.error(`dash-baseline.json written: ${total} dashes in tenant-readable copy across ${Object.keys(counts).length} files.`);
-  process.exit(0);
-}
 
-const baselineSrc = readIfPresent(BASELINE);
-const baseline = baselineSrc === null ? {} : JSON.parse(baselineSrc);
-
-/* The ratchet: a file may always lose dashes and may never gain them. A file
-   with none today may never acquire one. */
-const fails = [];
-for (const [f, n] of Object.entries(counts)) {
-  const allowed = baseline[f] ?? 0;
-  if (n > allowed) fails.push({ f, n, allowed });
-}
-
-if (fails.length) {
-  console.error(`\nEm dashes (or " -- ") in copy a tenant reads:\n`);
-  for (const { f, n, allowed } of fails) {
-    console.error(`  ${f}: ${n} (allowed ${allowed})`);
-    for (const h of hits[f].slice(0, 3)) {
-      console.error(`      L${h.line}  ${h.text}`);
+  {
+    const copy = new Set(files());
+    const server = execFileSync("git", ["ls-files", ...SERVER], { cwd: repoRoot, encoding: "utf8", maxBuffer: 32 * 1024 * 1024 });
+    for (const f of new Set(server.split("\n").filter(Boolean))) {
+      if (SKIP.test(f) || copy.has(f)) continue;
+      const src = readIfPresent(join(repoRoot, f));
+      if (src === null || !src.includes("new AppError(")) continue;
+      const lines = src.split("\n");
+      for (const h of appErrorMessages(src)) {
+        if (exempt(lines, h.line - 1)) continue;
+        (hits[f] ||= []).push(h);
+      }
     }
   }
-  console.error(`\nUse a colon, a full stop or a comma. If none fits, the sentence is two sentences.`);
-  console.error(`Exempt a genuine data dash with @dash:keep <reason>.\n`);
-  process.exit(1);
+
+  const counts = Object.fromEntries(
+    Object.entries(hits).map(([f, v]) => [f, v.length]),
+  );
+
+  if (UPDATE) {
+    writeFileSync(BASELINE, `${JSON.stringify(counts, null, 2)}\n`);
+    const total = Object.values(counts).reduce((a, b) => a + b, 0);
+    console.error(`dash-baseline.json written: ${total} dashes in tenant-readable copy across ${Object.keys(counts).length} files.`);
+    process.exit(0);
+  }
+
+  const baselineSrc = readIfPresent(BASELINE);
+  const baseline = baselineSrc === null ? {} : JSON.parse(baselineSrc);
+
+  /* The ratchet: a file may always lose dashes and may never gain them. A file
+     with none today may never acquire one. */
+  const fails = [];
+  for (const [f, n] of Object.entries(counts)) {
+    const allowed = baseline[f] ?? 0;
+    if (n > allowed) fails.push({ f, n, allowed });
+  }
+
+  if (fails.length) {
+    console.error(`\nEm dashes (or " -- ") in copy a tenant reads:\n`);
+    for (const { f, n, allowed } of fails) {
+      console.error(`  ${f}: ${n} (allowed ${allowed})`);
+      for (const h of hits[f].slice(0, 3)) {
+        console.error(`      L${h.line}  ${h.text}`);
+      }
+    }
+    console.error(`\nUse a colon, a full stop or a comma. If none fits, the sentence is two sentences.`);
+    console.error(`Exempt a genuine data dash with @dash:keep <reason>.\n`);
+    process.exit(1);
+  }
+  const total = Object.values(counts).reduce((a, b) => a + b, 0);
+  console.error(`check:dashes clean: ${total} remaining in tenant-readable copy, none added.`);
 }
-const total = Object.values(counts).reduce((a, b) => a + b, 0);
-console.error(`check:dashes clean: ${total} remaining in tenant-readable copy, none added.`);
+
+module.exports = { literals, appErrorMessages, emptyValueGlyph };
+if (require.main === module) main();

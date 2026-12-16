@@ -292,7 +292,34 @@ class GmailProvider {
     const body = { raw };
     if (msg.threadId) body.threadId = msg.threadId;
     const r = await this._req("POST", "/messages/send", { data: body });
-    return { externalMessageId: r.data.id, threadKey: r.data.threadId };
+    return {
+      externalMessageId: r.data.id, threadKey: r.data.threadId,
+      messageIdHeader: await this._sentMessageId(r.data.id),
+    };
+  }
+
+  /**
+   * The Message-ID Gmail actually sent (MBX-05).
+   *
+   * Gmail replaces the Message-ID a raw message carries with its own
+   * (`<...@mail.gmail.com>`), and that is the id a recipient's reply names in
+   * In-Reply-To. Praxis recorded the one it had written, so the reply found no
+   * parent and opened a new conversation. Read back after the send; null when
+   * the read fails, and the Sent copy the next sync brings corrects it then.
+   */
+  async _sentMessageId(id) {
+    if (!id) return null;
+    try {
+      const meta = await this._req("GET", `/messages/${id}`, {
+        params: { format: "metadata", metadataHeaders: ["Message-ID"] },
+      });
+      const headers = (meta.data && meta.data.payload && meta.data.payload.headers) || [];
+      const f = headers.find((x) => String(x.name).toLowerCase() === "message-id");
+      return f && f.value ? String(f.value).trim() : null;
+    } catch {
+      /* @silent:degraded-optional the send went; the Sent copy's sync records the id */
+      return null;
+    }
   }
 
   /** Reply in-thread: fetch the original's RFC Message-ID + threadId, then send a

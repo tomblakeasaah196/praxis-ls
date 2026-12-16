@@ -250,8 +250,9 @@ const STATUS: Record<api.OutboxEntry["status"], { tone: Tone; label: string; why
  * The server only ever returns HELD / QUEUED / SENDING / FAILED — a SENT row
  * has become a message in the thread list and does not belong in two places.
  */
-export function OutboxList() {
-  const outbox = useResource(() => api.listOutbox(), []);
+export function OutboxList({ connectionId }: { connectionId?: string } = {}) {
+  /* The open mailbox's own unsent mail, not every mailbox's (MBX-06). */
+  const outbox = useResource(() => api.listOutbox(connectionId), [connectionId]);
   const [busy, setBusy] = React.useState<string | null>(null);
   const [note, setNote] = React.useState<string | null>(null);
   // MOD-72: sending again is `create` (POST /mail/send/:id/retry), cancelling

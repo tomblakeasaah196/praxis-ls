@@ -434,7 +434,7 @@ describe("the card and the email fallback agree", () => {
     const m = model();
     m.card_png_url = "https://smartls.praxisls.com/media/x.png";
     const email = htmlMod.render(m);
-    expect(email).toMatch(/<img [^>]*alt="Line Audrey HAPPY — Care Business Partner — Smart LS"/);
+    expect(email).toMatch(/<img [^>]*alt="Line Audrey HAPPY, Care Business Partner, Smart LS"/);
   });
 
   /** No PNG yet (a first send, or a screenshot that failed) must still send a

@@ -528,10 +528,22 @@ const setMessageLocation = (client, messageId, { providerPath = null, externalMe
 /** The stored copy of a provider message, if there is one. */
 const findMessageByExternal = (client, connectionId, externalMessageId) =>
   client.query(
-    `SELECT email_message_id, email_thread_id, folder, provider_folder, direction
+    `SELECT email_message_id, email_thread_id, folder, provider_folder, direction, message_id_header
        FROM email_message WHERE email_connection_id = $1 AND external_message_id = $2`,
     [connectionId, externalMessageId],
   ).then((r) => r.rows[0] || null);
+
+/**
+ * Correct the Message-ID recorded for something Praxis sent (MBX-05): the one
+ * the provider sent under, which a reply names. Only ever for our own mail.
+ */
+const setSentMessageId = (client, messageId, messageIdHeader) =>
+  client.query(
+    `UPDATE email_message SET message_id_header = $2
+      WHERE email_message_id = $1 AND direction = 'OUT'
+        AND message_id_header IS DISTINCT FROM $2`,
+    [messageId, messageIdHeader],
+  ).then((r) => r.rowCount);
 
 /**
  * Put a stored message where the mail server now says it is.
@@ -1336,7 +1348,7 @@ module.exports = {
   insertMessage, getMessage, moveThread,
   setThreadRead, setThreadStarred, seedStateForMembers,
   listFolders, defaultConnectionFor, streamUnread, upsertFolder, foldersByPath, ensureCanonicalFolder, syncableFolders, setFolderCursor, setFolderError,
-  markReadForOwner, messagesForServer, setMessageLocation, findMessageByExternal, relocateMessage,
+  markReadForOwner, messagesForServer, setMessageLocation, findMessageByExternal, setSentMessageId, relocateMessage,
   adoptLocalSend, adoptLegacyCopy, translateExternalIds, externalIdsFor, deleteThreadIfEmpty,
   threadInConnection, joinConversation,
   conversationCandidates, replyParent, resortSnapshot, applyResort, countConversations,
