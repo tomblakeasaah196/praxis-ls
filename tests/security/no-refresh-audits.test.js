@@ -36,6 +36,10 @@ jest.mock("../../src/modules/security/app_user/app_user.repo", () => ({
   setRefreshJti: async (_c, sid, jti) => {
     if (mockSession) mockSession.refresh_jti = jti;
   },
+  rotateRefreshJti: async (_c, sid, fromJti, jti) => {
+    if (mockSession) mockSession.refresh_jti = jti;
+    return true;
+  },
   roleNames: async () => [],
   // D2: refresh asks whether the account is still Active.
   getUserSafe: async (_c, id) => ({ user_id: id, status: "ACTIVE" }),
