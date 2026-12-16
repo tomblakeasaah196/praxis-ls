@@ -8,7 +8,7 @@ Praxis LS is a white-label, multi-tenant logistics and OHADA-accounting ERP: eve
 - A worktree under `.claude/worktrees/`: `node scripts/ci/link-worktree.js` links its packages, with its own `@praxis/shared`
 
 **Every change**
-- PR title is `type(scope): what changed` (feat fix chore docs refactor perf test build ci revert) · build-test
+- PR title is `type(scope): what changed` (feat fix chore docs refactor perf test build ci revert) · `PR title`
 - Open the PR, then `gh pr merge <n> --auto --squash` at once · [BUILD_CONVENTIONS §8.3]
 - No em dash or double dash in anything a tenant reads, templates and exports included · `check:dashes` · [FRONTEND_GUIDE §3.18]
 - Dates a person reads are day-first; ISO stays on the wire · `check:dates` · [FRONTEND_GUIDE §3.12]

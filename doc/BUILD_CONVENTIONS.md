@@ -270,8 +270,9 @@ CI is not. Running one file is never a substitute for the suite.
   this and ratchets `src/services/ai/write-contract-baseline.json` (the backlog of
   pre-contract writes) downward only — migrate a write, then delete its key from
   that file. Reads are unaffected.
-- PR titles must start with a Conventional Commits prefix; CI gates on it
-  because the changelog is written from the title.
+- PR titles must start with a Conventional Commits prefix, because the changelog is
+  written from the title. The `PR title` check (`.github/workflows/pr-title.yaml`)
+  gates on it and runs again by itself when the title is edited.
 - **Turn on auto-merge the moment a PR is open.** Squash, so GitHub merges it
   once the required checks are green:
   `gh pr merge <n> --auto --squash`, or in a cloud session, where `gh pr` is
