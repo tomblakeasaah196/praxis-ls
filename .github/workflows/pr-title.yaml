@@ -1,0 +1,52 @@
+name: PR title
+
+# The PR title becomes the squash-merge commit message, so it is the changelog
+# line (TC-R4). This check asks for a Conventional Commits prefix:
+#   type(scope): what changed
+#
+# WHY ITS OWN WORKFLOW (16 Dec 2026). The title is the one input to a check
+# that can change without a commit, so the check must re-run on `edited`. It
+# used to be two steps inside CI's build-test, which forced `edited` onto the
+# whole of CI: every description edit re-ran all eleven jobs and cancelled the
+# run already in progress. Here, an edit re-runs only this job, which takes
+# seconds and needs no checkout. CI no longer listens to `edited` at all.
+#
+# It runs on every edit, not only on title edits, on purpose. A skipped job
+# counts as passing for a required check, so skipping description edits would
+# let a description edit turn a failed title check green.
+#
+# "PR title" (this job's name) is a required check in the `main` ruleset. Keep
+# the name, or change the ruleset in the same breath.
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, edited, reopened, synchronize]
+
+# Only the newest title matters, so a newer run replaces an older one. The
+# group is this workflow's own: it can never cancel a CI or Deploy run.
+concurrency:
+  group: pr-title-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+permissions: {}
+
+jobs:
+  pr-title:
+    name: PR title
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: PR title is usable as a changelog line
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+        run: |
+          set -u
+          if printf '%s' "$PR_TITLE" | grep -Eq '^(feat|fix|chore|docs|refactor|perf|test|build|ci|revert)(\([a-z0-9 ._/-]+\))?!?: .{6,}'; then
+            echo "PR title OK: $PR_TITLE"
+            exit 0
+          fi
+          echo "::error::PR title is not usable as a changelog entry: \"$PR_TITLE\""
+          echo "::error::Use  type(scope): what changed  , for example \"fix(ledger): reject unbalanced entries at the database\""
+          echo "::error::Types: feat fix chore docs refactor perf test build ci revert"
+          echo "::error::Edit the title on the PR page; this check runs again by itself."
+          exit 1

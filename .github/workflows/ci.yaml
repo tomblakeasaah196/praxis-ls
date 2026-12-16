@@ -9,25 +9,11 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
-    # `edited` is here because this workflow GATES ON THE PR TITLE (the
-    # changelog-format check in build-test), and the title is the one input to
-    # CI that can change without a commit.
-    #
-    # Without it the gate had no way to clear. The default types are
-    # opened/synchronize/reopened, so correcting a rejected title fired no
-    # event and left the red run standing — and re-running the failed job does
-    # not help either, because a re-run replays the ORIGINAL event payload and
-    # therefore re-reads the OLD title. The only route left was an empty commit
-    # to make `synchronize` fire: inventing history to satisfy a check about
-    # prose, which is the same anti-pattern `workflow_dispatch` above was added
-    # to remove.
-    #
-    # THE COST, stated plainly: `edited` also fires on a description edit, so a
-    # PR whose body is being polished re-runs the full suite including the image
-    # build. That is accepted as the cheaper of the two — a spare run costs
-    # runner minutes, an ungateable check costs a junk commit in the history of
-    # every PR that ever gets its title wrong.
-    types: [opened, synchronize, reopened, edited]
+    # No `edited` (16 Dec 2026). The PR-title check, the one input that changes
+    # without a commit, moved to its own workflow, pr-title.yaml, which listens
+    # to `edited` and takes seconds. Before that, `edited` lived here, so every
+    # description edit re-ran all eleven jobs and cancelled the run in progress.
+    types: [opened, synchronize, reopened]
   # MANUAL KICK — added 2026-08-06, during the GitHub Actions incident of that
   # afternoon (githubstatus.com): *"Webhook triggers remain throttled to support
   # recovery. Many push and pull request events are not yet triggering new
@@ -91,6 +77,8 @@ on:
 # PR #703, the in-progress main run for b361b485 was cancelled: its Deploy was
 # skipped and that commit silently did not ship. A PR run must never be able
 # to share main's group, whatever ref GitHub gives a closed PR's event.
+# CI no longer runs on `edited` (16 Dec 2026), but grouping by number costs
+# nothing and keeps the guarantee whatever event a PR fires.
 concurrency:
   group: ${{ github.event_name == 'pull_request' && format('ci-pr-{0}', github.event.pull_request.number) || format('ci-{0}', github.ref) }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
@@ -142,34 +130,13 @@ jobs:
 
   build-test:
     runs-on: ubuntu-latest
-    # Always runs: it holds the PR-title check and the cross-cutting file gates
+    # Always runs: it holds the cross-cutting file gates
     # (dates, dashes, search, the guide), which read every area. Only jest is
     # sized to the change, below.
     needs: changes
     if: ${{ !cancelled() }}
     steps:
       - uses: actions/checkout@v4
-
-      - name: PR title is usable as a changelog line
-        # Runs FIRST, before install/lint/tests, so a bad title fails in ~2s
-        # while the author still has the tab open — buried at the end of a
-        # ~50s job the message arrives after context has moved on, which is
-        # how every PR that trips this needs a second push to re-run steps
-        # that were already green. The full-throated rationale is on the
-        # second copy of this step, below, kept as a belt-and-braces guard.
-        if: github.event_name == 'pull_request'
-        env:
-          PR_TITLE: ${{ github.event.pull_request.title }}
-        run: |
-          set -u
-          if printf '%s' "$PR_TITLE" | grep -Eq '^(feat|fix|chore|docs|refactor|perf|test|build|ci|revert)(\([a-z0-9 ._/-]+\))?!?: .{6,}'; then
-            echo "PR title OK: $PR_TITLE"
-            exit 0
-          fi
-          echo "::error::PR title is not usable as a changelog entry: \"$PR_TITLE\""
-          echo "::error::Use  type(scope): what changed  — e.g. \"fix(ledger): reject unbalanced entries at the database\""
-          echo "::error::Types: feat fix chore docs refactor perf test build ci revert"
-          exit 1
 
       - name: Use Node 20
         uses: actions/setup-node@v4
@@ -249,33 +216,6 @@ jobs:
         # lint + type-check + unit/integration tests"; the PRD and the pipeline
         # still disagree on type-check, and the PRD is the thing that should move.
         run: npm run lint
-
-      - name: PR title is usable as a changelog line
-        # TC-R4. Most commits use conventional prefixes, so the raw material is
-        # there — but the MERGE commits, which are the integration points a
-        # changelog is built from, carry the least information: "Lots of
-        # changes", "a lot", "audit portan and opportunities board list".
-        #
-        # A squash-merge takes its message from the PR TITLE, so gating the title
-        # is what actually fixes the history. PRs only — a push to main has no
-        # title to check, and CI1's branch protection is what stops those.
-        #
-        # Deliberately permissive on scope and wording; it only requires a type
-        # prefix, which is the difference between a generated changelog and a
-        # manual archaeology session.
-        if: github.event_name == 'pull_request'
-        env:
-          PR_TITLE: ${{ github.event.pull_request.title }}
-        run: |
-          set -u
-          if printf '%s' "$PR_TITLE" | grep -Eq '^(feat|fix|chore|docs|refactor|perf|test|build|ci|revert)(\([a-z0-9 ._/-]+\))?!?: .{6,}'; then
-            echo "PR title OK: $PR_TITLE"
-            exit 0
-          fi
-          echo "::error::PR title is not usable as a changelog entry: \"$PR_TITLE\""
-          echo "::error::Use  type(scope): what changed  — e.g. \"fix(ledger): reject unbalanced entries at the database\""
-          echo "::error::Types: feat fix chore docs refactor perf test build ci revert"
-          exit 1
 
       - name: Env template matches the schema
         # TC-E1. Nothing anywhere compared `.env.example` to what `env.js`
