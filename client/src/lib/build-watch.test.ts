@@ -53,6 +53,12 @@ describe("askToWarm", () => {
     expect(postMessage).toHaveBeenCalledWith({ type: "PRAXIS_WARM" });
   });
 
+  it("names the build this page runs, so the device keeps its screens after later deploys", () => {
+    const postMessage = vi.fn();
+    expect(askToWarm(nav({ postMessage }), "/assets/index-AbC123.js")).toBe(true);
+    expect(postMessage).toHaveBeenCalledWith({ type: "PRAXIS_WARM", build: "/assets/index-AbC123.js" });
+  });
+
   it("does not ask when the person has turned on data saving, or nothing controls the page", () => {
     const postMessage = vi.fn();
     expect(askToWarm(nav({ postMessage }, true))).toBe(false);

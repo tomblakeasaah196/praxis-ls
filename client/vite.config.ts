@@ -4,7 +4,7 @@ import { VitePWA } from "vite-plugin-pwa";
 import path from "node:path";
 import fs from "node:fs";
 import { isOwnAsset, isOwnFont, isOwnImage } from "./config/sw-routes";
-import { splitPrecache, type ManifestEntry } from "./config/precache";
+import { splitPrecache, entryScript, buildListPath, type ManifestEntry } from "./config/precache";
 import {
   sharedAlias,
   SHARED_COMMONJS_INCLUDE,
@@ -183,6 +183,10 @@ export default defineConfig({
             const html = fs.readFileSync(path.join(dist, "index.html"), "utf8");
             const { precache, later } = splitPrecache(entries, html);
             fs.writeFileSync(path.join(dist, "asset-list.json"), JSON.stringify(later));
+            // The same list under this build's own name, which a tab still on
+            // this build asks for after later deploys (config/precache.ts).
+            const entry = entryScript(html);
+            if (entry) fs.writeFileSync(path.join(dist, buildListPath(entry).slice(1)), JSON.stringify(later));
             return { manifest: precache, warnings: [] };
           },
         ],
