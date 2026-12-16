@@ -1,28 +1,41 @@
 /**
  * Help Videos: the training videos this release ships, and their files
- * (doc/HELP_CENTER.md §7.4).
+ * (doc/HELP_CENTER.md §7.4, §7.5).
  *
- * The list is the release's manifests (doc/manual/videos/*.json), each with
- * the state of its files here. A video is four files, uploaded together as one
- * revision: the MP4, English and French captions and the poster. They go up in
- * pieces through the console's copy of the upload engine, each counted to 100%
- * and checked by the server (type, size, the MP4's length against the
- * manifest) before the revision becomes current. A published video that gets
- * new files stays published: its readers get the new ones once all four pass
- * (decision of 07/12/2026).
+ * In FOLDERS, as the tenant app's top bar reads (owner, 16/12/2026): Getting
+ * Started, then each family (Monitor, Configure, ...), then its modules (Control
+ * Tower, Support & Feedback, ...), then the module's videos with their files.
+ * Every family and module shows here, an empty one marked No Videos Yet, so what
+ * is left to film is in view; the app shows only folders with something to
+ * watch. A video's folders are worked out from the Help Center chapters that
+ * link to it, so nothing is set here, and one that explains several modules is
+ * in each. **Search Videos** looks through every folder, open or not, with the
+ * app's forgiving match (lib/fuzzy-match.ts): folder names, titles, chapters.
+ *
+ * The folder open is the address's `?family=` and `?module=`, so Back works.
+ *
+ * A video is four files, uploaded together as one revision: the MP4, English and
+ * French captions and the poster. They go up in pieces through the console's
+ * copy of the upload engine, each counted to 100% and checked by the server
+ * (type, size, the MP4's length against the manifest) before the revision
+ * becomes current. A published video that gets new files stays published: its
+ * readers get the new ones once all four pass (decision of 07/12/2026).
  */
 import { useCallback, useRef, useState } from "react";
-import { Eye, Trash2, Upload } from "lucide-react";
+import { Link, useSearchParams } from "react-router-dom";
+import { Eye, Folder, Search, Trash2, Upload } from "lucide-react";
 import {
   can,
   helpMediaUrl,
   helpVideos,
   type HelpPreview,
   type HelpVideoFileKind,
+  type HelpVideoFolder,
   type HelpVideoRow,
 } from "@/lib/api";
 import { useAsync } from "@/lib/useAsync";
 import { fmtDate } from "@/lib/format";
+import { fuzzyMatches } from "@/lib/fuzzy-match";
 import { useUpload, type UploadItem } from "@/lib/use-upload";
 import { KINDS, KIND_LABEL, LIMIT, MB, STATE_LABEL, clock, kindOf } from "@/lib/help-videos";
 import { Button, ConfirmModal, Empty, Loading, Modal, PageHeader, Pill } from "@/components/ui";
@@ -30,8 +43,188 @@ import { ActionMenu, Callout, type MenuItem } from "@/components/blocks";
 import { FilePicker, UploadList, compressImage } from "@/components/ui/file-upload";
 import { useToast } from "@/components/Toast";
 
+/** The folder that holds files of a slug the release no longer ships, so they can still be removed. */
+const ORPHANS = "not-in-this-release";
+const START = "start";
+
+type Place = { family: HelpVideoFolder; module: HelpVideoFolder["modules"][number] };
+
+/** "Monitor · Control Tower", or "Getting Started" for the folder that holds its videos directly. */
+const placeLine = (p: Place) => (p.family.key === START || p.family.key === ORPHANS ? p.family.label : `${p.family.label} · ${p.module.label}`);
+
+/** Where a folder opens. */
+function folderLink(family?: string, module?: string): string {
+  if (!family) return "/help-videos";
+  const q = new URLSearchParams({ family });
+  if (module && module !== family) q.set("module", module);
+  return `/help-videos?${q.toString()}`;
+}
+
+const countOf = (n: number) => (n === 0 ? "No Videos Yet" : `${n} ${n === 1 ? "Video" : "Videos"}`);
+
+/** The release's folders, plus Not In This Release when files of a slug it no longer ships are stored. */
+function withOrphans(folders: HelpVideoFolder[], rows: HelpVideoRow[]): HelpVideoFolder[] {
+  const orphans = rows.filter((r) => r.state === "orphan").map((r) => r.slug);
+  if (!orphans.length) return folders;
+  return [...folders, { key: ORPHANS, label: "Not In This Release", modules: [{ key: ORPHANS, label: "Not In This Release", slugs: orphans }] }];
+}
+
+const flat = (f: HelpVideoFolder) => f.key === START || f.key === ORPHANS;
+const videosIn = (f: HelpVideoFolder) => new Set(f.modules.flatMap((m) => m.slugs)).size;
+
+function placesOf(folders: HelpVideoFolder[], slug: string): Place[] {
+  const out: Place[] = [];
+  for (const family of folders) for (const module of family.modules) if (module.slugs.includes(slug)) out.push({ family, module });
+  return out;
+}
+
 export function HelpVideos() {
   const list = useAsync<HelpVideoRow[]>(() => helpVideos.list());
+  const tree = useAsync<HelpVideoFolder[]>(() => helpVideos.folders());
+  const [params] = useSearchParams();
+  const [query, setQuery] = useState("");
+
+  if ((list.loading && !list.data) || (tree.loading && !tree.data)) return <Loading />;
+  if (list.error) return <Empty title="Could not load the videos">{list.error.message}</Empty>;
+  if (tree.error) return <Empty title="Could not load the folders">{tree.error.message}</Empty>;
+  const rows = list.data || [];
+  const folders = withOrphans(tree.data || [], rows);
+  const bySlug = new Map(rows.map((r) => [r.slug, r]));
+
+  const family = folders.find((f) => f.key === params.get("family"));
+  const module = family ? (flat(family) ? family.modules[0] : family.modules.find((m) => m.key === params.get("module"))) : undefined;
+  const typed = query.trim().length > 0;
+
+  let body;
+  if (!rows.length) {
+    body = <Empty title="This release ships no videos">A video appears here once its manifest is in doc/manual/videos.</Empty>;
+  } else if (typed) {
+    const modules: Place[] = [];
+    for (const f of folders) for (const m of f.modules) if (fuzzyMatches(query, flat(f) ? [f.label] : [f.label, m.label])) modules.push({ family: f, module: m });
+    const videos = rows.filter((r) => {
+      const places = placesOf(folders, r.slug);
+      return fuzzyMatches(query, [
+        r.title?.en,
+        r.title?.fr,
+        r.slug,
+        r.series,
+        ...(r.chapter_titles || []).flatMap((c) => [c.en, c.fr]),
+        ...places.flatMap((p) => [p.family.label, p.module.label]),
+      ]);
+    });
+    body =
+      !modules.length && !videos.length ? (
+        <Empty title="No video matches this search." action={<Button onClick={() => setQuery("")}>Clear Search</Button>} />
+      ) : (
+        <div className="stack" style={{ gap: 16 }}>
+          {modules.length > 0 && (
+            <section className="stack" style={{ gap: 8 }} aria-label="Modules">
+              <h3 style={{ margin: 0 }}>Modules</h3>
+              <div className="tbl-wrap">
+                <table>
+                  <tbody>
+                    {modules.map((p) => (
+                      <tr key={`${p.family.key}/${p.module.key}`}>
+                        <td>
+                          <Link to={folderLink(p.family.key, flat(p.family) ? undefined : p.module.key)} style={{ fontWeight: 600 }}>
+                            {placeLine(p)}
+                          </Link>
+                        </td>
+                        <td className="dim" style={{ textAlign: "right" }}>{countOf(p.module.slugs.length)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          )}
+          {videos.length > 0 && (
+            <section className="stack" style={{ gap: 8 }} aria-label="Videos">
+              <h3 style={{ margin: 0 }}>Videos</h3>
+              <VideoTable rows={videos} reload={list.reload} folderOf={(slug) => placesOf(folders, slug).map(placeLine).join(", ")} />
+            </section>
+          )}
+        </div>
+      );
+  } else if (module) {
+    const shown = module.slugs.map((s) => bySlug.get(s)).filter((r): r is HelpVideoRow => !!r);
+    body = shown.length ? (
+      <VideoTable rows={shown} reload={list.reload} />
+    ) : (
+      <Empty title="No Videos Yet">A video lands in this folder once a Help Center chapter about the module links to it.</Empty>
+    );
+  } else {
+    const tiles = family
+      ? family.modules.map((m) => ({ key: m.key, label: m.label, count: m.slugs.length, to: folderLink(family.key, m.key) }))
+      : folders.map((f) => ({ key: f.key, label: f.label, count: videosIn(f), to: folderLink(f.key) }));
+    body = (
+      <ul aria-label={family ? "Modules" : "Folders"} style={{ listStyle: "none", margin: 0, padding: 0, display: "grid", gap: 12, gridTemplateColumns: "repeat(auto-fill, minmax(220px, 1fr))" }}>
+        {tiles.map((t) => (
+          <li key={t.key}>
+            <Link to={t.to} className="card" style={{ display: "flex", alignItems: "center", gap: 12, padding: 14, textDecoration: "none", color: "inherit", opacity: t.count ? 1 : 0.7 }}>
+              <Folder size={22} aria-hidden="true" />
+              <span>
+                <span style={{ display: "block", fontWeight: 600 }}>{t.label}</span>
+                <span className="muted" style={{ fontSize: 12 }}>{countOf(t.count)}</span>
+              </span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    );
+  }
+
+  return (
+    <>
+      <PageHeader
+        title="Help Videos"
+        desc="The training videos this release ships, in the folders of the app's top bar. Each takes four files: the MP4, its English and French captions and its poster, made by scripts/video. A video's folders come from the Help Center chapters that link to it. A reader sees a video once it is published and they may open one of its screens."
+      />
+      <div className="toolbar" style={{ justifyContent: "space-between" }}>
+        <Trail family={family} module={family && !flat(family) ? module : undefined} />
+        <div className="searchbox">
+          <Search size={18} aria-hidden="true" />
+          <input
+            type="search"
+            aria-label="Search Videos"
+            placeholder="Search Videos"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Escape" && query) {
+                e.preventDefault();
+                setQuery("");
+              }
+            }}
+          />
+        </div>
+      </div>
+      {body}
+    </>
+  );
+}
+
+/** Help Videos › Monitor › Control Tower: each step but the last opens its folder. */
+function Trail({ family, module }: { family?: HelpVideoFolder; module?: { key: string; label: string } }) {
+  const steps: { label: string; to?: string }[] = [{ label: "All Folders", to: family ? folderLink() : undefined }];
+  if (family) steps.push({ label: family.label, to: module ? folderLink(family.key) : undefined });
+  if (family && module) steps.push({ label: module.label });
+  return (
+    <nav aria-label="Folders">
+      <ol className="row" style={{ listStyle: "none", margin: 0, padding: 0, gap: 6, flexWrap: "wrap" }}>
+        {steps.map((s, i) => (
+          <li key={`${i}-${s.label}`} className="row" style={{ gap: 6 }}>
+            {i > 0 && <span aria-hidden="true" className="muted">›</span>}
+            {s.to ? <Link to={s.to}>{s.label}</Link> : <span aria-current="page" style={{ fontWeight: 600 }}>{s.label}</span>}
+          </li>
+        ))}
+      </ol>
+    </nav>
+  );
+}
+
+/** A module's videos (or a search's): each with its state, its files and what can be done to it. */
+function VideoTable({ rows, reload, folderOf }: { rows: HelpVideoRow[]; reload: () => void; folderOf?: (slug: string) => string }) {
   const { toast, fail } = useToast();
   const writable = can("help.write");
   const [uploading, setUploading] = useState<HelpVideoRow | null>(null);
@@ -44,7 +237,7 @@ export function HelpVideos() {
     try {
       await helpVideos.setState(row.slug, state);
       toast(state === "published" ? "Published. Readers see it now." : "Unpublished. Readers no longer see it.");
-      list.reload();
+      reload();
     } catch (e) {
       fail(e);
     } finally {
@@ -52,79 +245,69 @@ export function HelpVideos() {
     }
   };
 
-  if (list.loading && !list.data) return <Loading />;
-  if (list.error) return <Empty title="Could not load the videos">{list.error.message}</Empty>;
-  const rows = list.data || [];
-
   return (
     <>
-      <PageHeader
-        title="Help Videos"
-        desc="The training videos this release ships. Each takes four files: the MP4, its English and French captions and its poster, made by scripts/video. A reader sees a video once it is published and they may open one of its screens."
-      />
-      {!rows.length ? (
-        <Empty title="This release ships no videos">A video appears here once its manifest is in doc/manual/videos.</Empty>
-      ) : (
-        <div className="tbl-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th>Video</th>
-                <th>Series</th>
-                <th>Length</th>
-                <th>State</th>
-                <th>Uploaded</th>
-                <th aria-label="Actions" />
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((row) => {
-                const st = STATE_LABEL[row.state];
-                const items: MenuItem[] = [];
-                if (row.file) items.push({ label: "Preview", icon: Eye, onSelect: () => setPreviewing(row) });
-                if (writable && row.state !== "orphan") items.push({ label: row.file ? "Replace Files" : "Upload Files", icon: Upload, onSelect: () => setUploading(row) });
-                if (writable && (row.file || row.state === "orphan")) {
-                  items.push({ kind: "separator" }, { label: "Remove", icon: Trash2, danger: true, onSelect: () => setRemoving(row) });
-                }
-                return (
-                  <tr key={row.slug}>
-                    <td>
-                      <div style={{ fontWeight: 600 }}>{row.title ? row.title.en : row.slug}</div>
-                      <div className="muted mono" style={{ fontSize: 12 }}>{row.slug}</div>
-                    </td>
-                    <td className="dim">{row.series ? `${row.series}${row.part ? `, Part ${row.part} of ${row.parts}` : ""}` : ""}</td>
-                    <td className="mono">{clock(row.duration)}</td>
-                    <td>
-                      <Pill tone={st.tone}>{st.label}</Pill>
-                    </td>
-                    <td className="dim">{row.file ? fmtDate(row.file.uploaded_at) : ""}</td>
-                    <td>
-                      <div className="row" style={{ justifyContent: "flex-end", gap: 6 }}>
-                        {writable && row.state === "draft" && (
-                          <Button size="sm" variant="primary" loading={busy === row.slug} onClick={() => setState(row, "published")}>
-                            Publish
-                          </Button>
-                        )}
-                        {writable && (row.state === "published" || (row.state === "stale" && !!row.published_at)) && (
-                          <Button size="sm" loading={busy === row.slug} onClick={() => setState(row, "draft")}>
-                            Unpublish
-                          </Button>
-                        )}
-                        {writable && row.state === "none" && (
-                          <Button size="sm" variant="primary" onClick={() => setUploading(row)}>
-                            Upload Files
-                          </Button>
-                        )}
-                        {items.length > 0 && <ActionMenu label="More" items={items} />}
-                      </div>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-      )}
+      <div className="tbl-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Video</th>
+              {folderOf && <th>Folder</th>}
+              <th>Series</th>
+              <th>Length</th>
+              <th>State</th>
+              <th>Uploaded</th>
+              <th aria-label="Actions" />
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((row) => {
+              const st = STATE_LABEL[row.state];
+              const items: MenuItem[] = [];
+              if (row.file) items.push({ label: "Preview", icon: Eye, onSelect: () => setPreviewing(row) });
+              if (writable && row.state !== "orphan") items.push({ label: row.file ? "Replace Files" : "Upload Files", icon: Upload, onSelect: () => setUploading(row) });
+              if (writable && (row.file || row.state === "orphan")) {
+                items.push({ kind: "separator" }, { label: "Remove", icon: Trash2, danger: true, onSelect: () => setRemoving(row) });
+              }
+              return (
+                <tr key={row.slug}>
+                  <td>
+                    <div style={{ fontWeight: 600 }}>{row.title ? row.title.en : row.slug}</div>
+                    <div className="muted mono" style={{ fontSize: 12 }}>{row.slug}</div>
+                  </td>
+                  {folderOf && <td className="dim">{folderOf(row.slug)}</td>}
+                  <td className="dim">{row.series ? `${row.series}${row.part ? `, Part ${row.part} of ${row.parts}` : ""}` : ""}</td>
+                  <td className="mono">{clock(row.duration)}</td>
+                  <td>
+                    <Pill tone={st.tone}>{st.label}</Pill>
+                  </td>
+                  <td className="dim">{row.file ? fmtDate(row.file.uploaded_at) : ""}</td>
+                  <td>
+                    <div className="row" style={{ justifyContent: "flex-end", gap: 6 }}>
+                      {writable && row.state === "draft" && (
+                        <Button size="sm" variant="primary" loading={busy === row.slug} onClick={() => setState(row, "published")}>
+                          Publish
+                        </Button>
+                      )}
+                      {writable && (row.state === "published" || (row.state === "stale" && !!row.published_at)) && (
+                        <Button size="sm" loading={busy === row.slug} onClick={() => setState(row, "draft")}>
+                          Unpublish
+                        </Button>
+                      )}
+                      {writable && row.state === "none" && (
+                        <Button size="sm" variant="primary" onClick={() => setUploading(row)}>
+                          Upload Files
+                        </Button>
+                      )}
+                      {items.length > 0 && <ActionMenu label="More" items={items} />}
+                    </div>
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
 
       {uploading && (
         <UploadFiles
@@ -132,7 +315,7 @@ export function HelpVideos() {
           onClose={() => setUploading(null)}
           onDone={() => {
             setUploading(null);
-            list.reload();
+            reload();
           }}
         />
       )}
@@ -147,7 +330,7 @@ export function HelpVideos() {
             try {
               await helpVideos.remove(removing.slug);
               toast("Video files removed.");
-              list.reload();
+              reload();
             } catch (e) {
               fail(e);
             }

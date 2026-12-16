@@ -34,6 +34,9 @@ const write = requireCap("help.write");
 // A piece is raw bytes: the JSON parser above passes an octet-stream body by untouched.
 const rawPiece = express.raw({ type: "application/octet-stream", limit: PIECE_BYTES + 1024 });
 platformRouter.get("/", read, c.staffList);
+// The folders, empty ones included (doc/HELP_CENTER.md §7.5). A slug is lowercase words and dashes, and
+// no GET answers a bare slug here, so "folders" names no video.
+platformRouter.get("/folders", read, c.staffFolders);
 platformRouter.get("/:slug/preview", read, v.slugParams, c.staffPreview);
 platformRouter.post("/:slug/revisions", write, v.slugParams, c.staffStartRevision);
 platformRouter.post("/:slug/revisions/:revisionId/uploads", write, v.revisionParams, v.startUpload, c.staffStartUpload);

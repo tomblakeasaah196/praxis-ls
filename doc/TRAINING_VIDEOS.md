@@ -242,6 +242,11 @@ Publish it there. That is what lets a person ask Praxis AI "how do I…" and be 
 it. Uploading a slug again replaces the video in place: same link, new files, and a published video stays
 published. The server's image carries the manifests because `.dockerignore` keeps `doc/manual/videos/*.json`.
 
+**Its folder follows its chapter.** The Help Center lists a video in the folder of each module whose
+chapter links one of its moments (`doc/HELP_CENTER.md` §7.5): add the `video:` links to the area's chapter in
+the same PR and the video lands in that module's folder, in the app and in the console's Help Videos, with
+nothing to set at upload. A video no chapter links falls back to the area most of its lines are filmed on.
+
 **No partner name in a scene.** A scene's lines become the manifest, which the Help Center searches and
 prints, and `doc/HELP_CENTER.md` §6.3 keeps the partner's name out of every word of it (the look is theirs,
 the words say "your company"). `tests/unit/video-tooling.test.js` refuses a line that names it.

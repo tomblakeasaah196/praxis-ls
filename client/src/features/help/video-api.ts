@@ -23,6 +23,12 @@ export type LibraryVideo = {
   parts: number | null;
   duration: number;
   chapters: VideoChapter[];
+  /**
+   * The modules it sits in (areas.ts keys, or "start" for Getting Started), from
+   * the chapters that link to it, cut to the modules this reader can open
+   * (doc/HELP_CENTER.md §7.5).
+   */
+  modules: string[];
   poster: string;
 };
 

@@ -170,6 +170,7 @@ exports.OWN_ACCOUNT = OWN_ACCOUNT;
 exports.RECORD_GRANTED = RECORD_GRANTED;
 exports.buildRouteModel = buildRouteModel;
 exports.moduleForPath = moduleForPath;
+exports.areaForPath = areaForPath;
 exports.gatingModulesForPath = gatingModulesForPath;
 exports.canOpenRoute = canOpenRoute;
 exports.canDo = canDo;
