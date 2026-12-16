@@ -145,8 +145,11 @@ async function cardLogo(dataUri) {
  *       prints as typed with the surname in capitals instead of all in
  *       capitals. A person with no signatory name has the same inputs as
  *       before and a different picture, so the cache must not survive this.
+ *   7 — the picture's alt text joins name, role and company with commas.
+ *       The alt lives in the cached HTML and is not an input either, so a send
+ *       after that change still carried the old text from the cache (MBX-06).
  */
-const RENDERER_VERSION = 6;
+const RENDERER_VERSION = 7;
 
 function inputsFor(person, entity, profile, template, mailbox, language, identity, system, branding, team = null) {
   return {
