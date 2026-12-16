@@ -18,7 +18,7 @@
  */
 const ground = require("../ground");
 const { emailOf } = require("../cast");
-const { soft, bring, dialog } = require("../helpers");
+const { soft, bring } = require("../helpers");
 
 const PEOPLE = ["josiane", "patrick"].map(emailOf);
 const fresh = () => ground.resetControlTakes(() => {});

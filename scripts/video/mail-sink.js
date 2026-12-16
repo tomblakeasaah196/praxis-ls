@@ -53,5 +53,5 @@ function session(socket) {
 }
 
 for (const port of [2525, 587]) {
-  net.createServer(session).listen(port, "127.0.0.1", () => console.log(`mail sink on 127.0.0.1:${port}, writing to ${DIR}`));
+  net.createServer(session).listen(port, "127.0.0.1", () => console.warn(`mail sink on 127.0.0.1:${port}, writing to ${DIR}`));
 }
