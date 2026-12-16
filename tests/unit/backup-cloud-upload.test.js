@@ -9,10 +9,10 @@
 
 const { Readable } = require("stream");
 
-const uploads = [];
+const mockUploads = [];
 jest.mock("@aws-sdk/lib-storage", () => ({
   Upload: jest.fn().mockImplementation((opts) => {
-    uploads.push(opts);
+    mockUploads.push(opts);
     return {
       done: async () => {
         // Drain, so the counter sees the bytes.
@@ -22,7 +22,7 @@ jest.mock("@aws-sdk/lib-storage", () => ({
   }),
 }));
 
-const sent = [];
+const mockSent = [];
 jest.mock("@aws-sdk/client-s3", () => {
   class Cmd {
     constructor(input) {
@@ -35,7 +35,7 @@ jest.mock("@aws-sdk/client-s3", () => {
     HeadObjectCommand,
     S3Client: jest.fn().mockImplementation(() => ({
       send: jest.fn(async (cmd) => {
-        sent.push(cmd);
+        mockSent.push(cmd);
         if (cmd.input.Key === "missing/key.age") {
           throw Object.assign(new Error("NotFound"), { name: "NotFound", $metadata: { httpStatusCode: 404 } });
         }
@@ -57,20 +57,20 @@ jest.mock("../../src/services/platform/runtime-config.service", () => ({
 const store = require("../../src/services/platform/backup-storage.service");
 
 beforeEach(() => {
-  uploads.length = 0;
-  sent.length = 0;
+  mockUploads.length = 0;
+  mockSent.length = 0;
 });
 
 test("a failed piece leaves the upload for the bucket's own clean-up rather than cancelling into the lock", async () => {
   await store.cloud.putStream(Readable.from([Buffer.from("hello")]), "sets/daily/x/a.age", { sha256: "abc" });
-  expect(uploads).toHaveLength(1);
-  expect(uploads[0].leavePartsOnError).toBe(true);
-  expect(uploads[0].params.Metadata).toEqual({ sha256: "abc" });
+  expect(mockUploads).toHaveLength(1);
+  expect(mockUploads[0].leavePartsOnError).toBe(true);
+  expect(mockUploads[0].params.Metadata).toEqual({ sha256: "abc" });
 });
 
 test("no fingerprint given, no metadata sent", async () => {
   await store.cloud.putStream(Readable.from([Buffer.from("hello")]), "sets/daily/x/b.age");
-  expect(uploads[0].params.Metadata).toBeUndefined();
+  expect(mockUploads[0].params.Metadata).toBeUndefined();
 });
 
 test("head reads the fingerprint, says null only for a missing key, and throws when it cannot ask", async () => {
