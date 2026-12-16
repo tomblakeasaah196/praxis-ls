@@ -362,11 +362,11 @@ async function assertProviderEnabled(client, provider) {
   if (!(await providerEnabled(client, provider))) {
     throw new AppError(
       "PROVIDER_NOT_ENABLED",
-      "Microsoft 365 and Google mailboxes are not switched on for this tenant yet — they connect over "
+      "Microsoft 365 and Google mailboxes are not switched on for this tenant yet. They connect over "
         + "OAuth, which an administrator enables. Microsoft and Google no longer accept a password on "
         + "IMAP or SMTP, so there is no interim setting that would work for one of those mailboxes. A "
         + "mailbox on your company's own mail server can still be connected with its IMAP/SMTP settings "
-        + "— if that server runs cPanel, the setup wizard fills them in for you.",
+        + "(if that server runs cPanel, the setup wizard fills them in for you).",
       403,
     );
   }
@@ -418,7 +418,7 @@ async function assertPasswordAuthPossible({ email_address, provider }) {
   throw new AppError(
     "MAILBOX_OAUTH_REQUIRED",
     `This address is hosted on ${oauthOnly.label}, which cannot be connected with a password. `
-      + `${oauthOnly.detail} It has to be connected by signing in to ${oauthOnly.label} instead — ask an `
+      + `${oauthOnly.detail} It has to be connected by signing in to ${oauthOnly.label} instead: ask an `
       + "administrator to switch on Microsoft 365 and Google mailboxes for this tenant.",
     422,
     { hosted_provider: hosted.key, detected_from: hosted.source },
@@ -1684,7 +1684,7 @@ const SEND_ERROR_WORDING = {
     "SENDER_NOT_AUTHORIZED",
     `Your mailbox ${addr} isn't an authorised sender on its own mail server, so the server refused the message`
       + (raw ? ` (${raw})` : "")
-      + `. This is the mailbox's SMTP setup — not Praxis. The "From" address must be a real mailbox on that server and usually has to match the login you connected with. Open Comms → Mailbox → Edit on this mailbox to fix the address, login or password, then Test.`,
+      + `. This is the mailbox's SMTP setup, not Praxis. The "From" address must be a real mailbox on that server and usually has to match the login you connected with. Open Comms → Mailbox → Edit on this mailbox to fix the address, login or password, then Test.`,
     mapped.status,
     mapped.details,
   ),
@@ -1711,7 +1711,7 @@ const SEND_ERROR_WORDING = {
 
   SMTP_SEND_REJECTED: (addr, raw, mapped) => new AppError(
     "SMTP_SEND_REJECTED",
-    `${addr}'s mail server rejected the message outright${raw ? `: ${raw}` : ""}. It will not be retried — a 5xx refusal means the server has decided. Usually the message is too large, or the recipient's mailbox is full.`,
+    `${addr}'s mail server rejected the message outright${raw ? `: ${raw}` : ""}. It will not be retried: a 5xx refusal means the server has decided. Usually the message is too large, or the recipient's mailbox is full.`,
     mapped.status,
     mapped.details,
   ),
@@ -2098,11 +2098,11 @@ function assertRedirectUriIsCallback(provider, redirectUri, callbackPath) {
     "OAUTH_REDIRECT_MISCONFIGURED",
     `The sign-in return address configured for ${provider} is "${redirectUri}", which does not end in `
       + `"${callbackPath}". A provider sends people back to that address AFTER they have signed in, and `
-      + "only the callback endpoint can receive them — every other route requires a session the return "
+      + "only the callback endpoint can receive them. Every other route requires a session the return "
       + "visit does not carry, so the sign-in would fail at the last step with an authorisation error. "
       + "Correct it in Platform Console → Integrations (or the deployment's redirect-URI environment "
       + "variable, which is used when that field is blank), and register the SAME address with the "
-      + "provider. Leaving both blank is also valid — the address is then derived correctly on its own.",
+      + "provider. Leaving both blank is also valid: the address is then derived correctly on its own.",
     500,
     { provider, redirect_uri: String(redirectUri), expected_suffix: callbackPath },
   );

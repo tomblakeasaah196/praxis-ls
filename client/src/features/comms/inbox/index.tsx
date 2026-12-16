@@ -165,9 +165,12 @@ export function InboxPage() {
     () => (connectionId ? api.listFolders(connectionId) : Promise.resolve(null)),
     [connectionId],
   );
-  /* What is still waiting to go, for the rail's Outbox count. Re-read with the
-   * rest after a send, which is when it changes. */
-  const outbox = useResource(() => api.listOutbox(), []);
+  /* What is still waiting to go from THIS mailbox, for the rail's Outbox
+   * count. Re-read with the rest after a send, which is when it changes. */
+  const outbox = useResource(
+    () => (connectionId ? api.listOutbox(connectionId) : Promise.resolve([])),
+    [connectionId],
+  );
   const outboxWaiting = (outbox.data || []).filter((o) => PENDING_OUT.has(o.status)).length;
 
   /* The Filter control narrows the folder that is OPEN: its flag is sent WITH
@@ -575,7 +578,7 @@ export function InboxPage() {
           )}
           {sel.pending === "OUTBOX" && (
             <div className="min-h-0 overflow-y-auto rounded-xl border border-border lg:flex-1">
-              <OutboxList />
+              <OutboxList connectionId={connectionId} />
             </div>
           )}
 

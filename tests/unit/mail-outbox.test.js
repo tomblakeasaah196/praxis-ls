@@ -555,6 +555,20 @@ describe("retry — the verb a failed row was missing", () => {
   });
 });
 
+/* ── The Outbox list ─────────────────────────────────────────────────────── */
+
+describe("each mailbox's Outbox lists its own (MBX-06)", () => {
+  test("the mailbox asked for is passed down", async () => {
+    repo.listQueued.mockResolvedValueOnce([]);
+    await outbox.listQueued({}, { user_id: "u1" }, { connection_id: "0f8fad5b-d9cb-469f-a165-70867728950e" });
+    expect(repo.listQueued).toHaveBeenCalledWith({}, "u1", expect.objectContaining({ connectionId: "0f8fad5b-d9cb-469f-a165-70867728950e" }));
+  });
+
+  test("an id that is not a mailbox id is refused, not sent to the database", () => {
+    expect(() => outbox.listQueued({}, { user_id: "u1" }, { connection_id: "nope" })).toThrow(/mailbox id/);
+  });
+});
+
 /* ── The flusher ──────────────────────────────────────────────────────────── */
 
 describe("flushing", () => {

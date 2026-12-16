@@ -232,13 +232,32 @@ const getQueued = (client, userId, id) =>
     [id, userId],
   ).then((r) => r.rows[0] || null);
 
-const listQueued = (client, userId, { limit = 20 } = {}) =>
+/**
+ * A person's unsent mail, for one mailbox when `connectionId` is given: each
+ * mailbox's Outbox lists its own (MBX-06). A retired mailbox's mail is never
+ * listed: archiving cancels it (`cancelForMailbox`).
+ */
+const listQueued = (client, userId, { limit = 20, connectionId = null } = {}) =>
   client.query(
     `SELECT ${QUEUE_COLS} FROM email_send_queue
       WHERE user_id = $1 AND status IN ('HELD','QUEUED','SENDING','FAILED')
+        AND ($3::uuid IS NULL OR email_connection_id = $3)
+        AND email_connection_id NOT IN (SELECT email_connection_id FROM email_connection WHERE status = 'ARCHIVED')
       ORDER BY created_at DESC LIMIT $2`,
-    [userId, Math.min(Math.max(Number(limit) || 20, 1), 100)],
+    [userId, Math.min(Math.max(Number(limit) || 20, 1), 100), connectionId || null],
   ).then((r) => r.rows);
+
+/**
+ * A retired mailbox sends nothing more: its unsent mail is cancelled, and the
+ * count goes in the archive's audit record. Sending is not attempted first:
+ * archiving is a decision that the mailbox is no longer used.
+ */
+const cancelForMailbox = (client, connectionId) =>
+  client.query(
+    `UPDATE email_send_queue SET status = 'CANCELLED', updated_at = now()
+      WHERE email_connection_id = $1 AND status IN ('HELD','QUEUED','FAILED')`,
+    [connectionId],
+  ).then((r) => r.rowCount);
 
 /**
  * UNDO. The whole race lives in this one statement.
@@ -303,6 +322,7 @@ const claimDue = (client, { limit = 20 } = {}) =>
       WHERE q.email_send_queue_id IN (
         SELECT email_send_queue_id FROM email_send_queue
          WHERE status IN ('HELD','QUEUED') AND release_at <= now()
+           AND email_connection_id NOT IN (SELECT email_connection_id FROM email_connection WHERE status = 'ARCHIVED')
          ORDER BY release_at
          FOR UPDATE SKIP LOCKED
          LIMIT $1)
@@ -362,6 +382,6 @@ const requeueStalled = (client, { stalledMinutes = 10, maxAttempts = 3 } = {}) =
 module.exports = {
   getDraft, listDrafts, upsertDraft, deleteDraft,
   addAttachment, listDraftAttachments, draftAttachmentBytes, removeDraftAttachment, attachToMessage,
-  enqueue, getQueued, listQueued, cancel, retry, claimDue, markSent, markAttemptFailed, requeueStalled,
+  enqueue, getQueued, listQueued, cancelForMailbox, cancel, retry, claimDue, markSent, markAttemptFailed, requeueStalled,
   byId: (client, id) => getById(client, "email_send_queue", "email_send_queue_id", id),
 };

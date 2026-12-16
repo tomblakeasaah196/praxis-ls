@@ -28,6 +28,7 @@
 
 const repo = require("./mailbox.repo");
 const mailRepo = require("./mail.repo");
+const outboxRepo = require("./outbox.repo");
 const access = require("./access");
 const limits = require("./limits");
 const { teamVisibility } = require("../triage/visibility");
@@ -180,7 +181,9 @@ async function classify(client, connectionId, { kind, catalogueKey = null, entit
 
 /**
  * Retire a mailbox. Sync stops and it disappears from the workspace; every live
- * grant is withdrawn; the mail is untouched.
+ * grant is withdrawn; the mail is untouched. Its unsent mail is cancelled: a
+ * retired mailbox sends nothing more, and its queue showed in every other
+ * mailbox's Outbox (MBX-06).
  */
 async function archive(client, id, actor = {}) {
   const conn = await repo.getConnection(client, id);
@@ -194,11 +197,12 @@ async function archive(client, id, actor = {}) {
   const members = await repo.listMembers(client, id);
   const revokedBy = await resolveActorId(client, actor.user_id);
   for (const m of members) await repo.revokeMember(client, id, m.user_id, revokedBy);
+  const unsentCancelled = await outboxRepo.cancelForMailbox(client, id);
 
   await repo.recordAccessAudit(client, {
     email_connection_id: id, action: "MAILBOX_ARCHIVED",
     subject_user_id: conn.owner_user_id || null, actor_user_id: actor.user_id || null,
-    detail: { address: conn.email_address, revoked_grants: members.length },
+    detail: { address: conn.email_address, revoked_grants: members.length, unsent_cancelled: unsentCancelled },
   });
   await emitEvent(client, {
     eventTypeKey: "mailbox.archived", moduleKey: MODULE, entityRef: ref(id),

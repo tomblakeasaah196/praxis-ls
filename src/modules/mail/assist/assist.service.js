@@ -494,7 +494,7 @@ async function compose(client, input = {}, user = null) {
       fence: null,
       protected_terms_restored: [],
       needs_review: false,
-      note: "Give it something to work from — a subject line, a sentence of your own, or a note in “What should it say?”.",
+      note: "Give it something to work from: a subject line, a sentence of your own, or a note in “What should it say?”.",
     };
   }
 
@@ -866,7 +866,7 @@ async function transcribe(client, { audioDataUrl } = {}, user = null) {
   const parsed = parseDataUrl(audioDataUrl);
   if (!parsed) throw new AppError("BAD_AUDIO", "Expected a base64 audio data URL.", 422);
   if (!parsed.buffer.length) {
-    throw new AppError("EMPTY_AUDIO", "Nothing was recorded — hold the button while you speak.", 422);
+    throw new AppError("EMPTY_AUDIO", "Nothing was recorded. Hold the button while you speak.", 422);
   }
   if (!/^audio\//.test(parsed.mimeType)) {
     throw new AppError("BAD_AUDIO", `Expected audio, got ${parsed.mimeType || "an unlabelled file"}.`, 422);
@@ -888,7 +888,7 @@ async function transcribe(client, { audioDataUrl } = {}, user = null) {
     throw new AppError(
       "TRANSCRIPTION_UNAVAILABLE",
       /not configured/i.test((err && err.message) || "")
-        ? "Voice input is not set up on this workspace — type your message, or ask an administrator to configure it."
+        ? "Voice input is not set up on this workspace. Type your message, or ask an administrator to configure it."
         : "That recording could not be transcribed. Try again, or type your message.",
       502,
     );

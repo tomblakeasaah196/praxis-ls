@@ -510,7 +510,16 @@ async function cancel(client, actor, id) {
   return { email_send_queue_id: id, status: "CANCELLED" };
 }
 
-const listQueued = (client, actor, q = {}) => repo.listQueued(client, actor.user_id, q);
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** The Outbox: one mailbox's unsent mail when `connection_id` names it (MBX-06). */
+function listQueued(client, actor, q = {}) {
+  const connectionId = q.connection_id ? String(q.connection_id) : null;
+  if (connectionId && !UUID.test(connectionId)) {
+    throw new AppError("VALIDATION_ERROR", "connection_id is not a mailbox id", 400);
+  }
+  return repo.listQueued(client, actor.user_id, { limit: q.limit, connectionId });
+}
 
 /**
  * SEND IT AGAIN — the verb the outbox was missing.

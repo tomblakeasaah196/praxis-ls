@@ -58,11 +58,11 @@ function explain(source, detail = {}) {
     case SOURCE.TENANT_BINDING:
       return `Bound to ${detail.address}.`;
     case SOURCE.LEGACY_SECTION:
-      return `Not bound directly — using the "${detail.purpose}" section sender, ${detail.address}.`;
+      return `Not bound directly: using the "${detail.purpose}" section sender, ${detail.address}.`;
     case SOURCE.LEGACY_PURPOSE:
-      return `Not bound directly — using the sender whose purpose is "${detail.purpose}", ${detail.address}.`;
+      return `Not bound directly: using the sender whose purpose is "${detail.purpose}", ${detail.address}.`;
     default:
-      return "No sender configured — this falls back to the tenant's shared SMTP, then to the Praxis system sender.";
+      return "No sender configured: this falls back to the tenant's shared SMTP, then to the Praxis system sender.";
   }
 }
 
@@ -156,7 +156,7 @@ async function bind(client, { sendPointKey, entityId = null, identityId = null, 
     throw new AppError("VALIDATION_ERROR", "Choose a sender identity or a connected mailbox to send from.", 422);
   }
   if (identityId && connectionId) {
-    throw new AppError("VALIDATION_ERROR", "A send point sends from one place — choose either a sender identity or a mailbox, not both.", 422);
+    throw new AppError("VALIDATION_ERROR", "A send point sends from one place: choose either a sender identity or a mailbox, not both.", 422);
   }
   // A retired mailbox cannot send — `outbox.validateSend` refuses it with
   // MAILBOX_ARCHIVED — so binding a send point to one only moves the failure

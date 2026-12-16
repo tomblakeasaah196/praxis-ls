@@ -1299,7 +1299,9 @@ export const retrySend = (queueId: string) =>
     attempts: number;
   }>(`/mail/send/${queueId}/retry`, { method: "POST" });
 
-export const listOutbox = () => tenant<OutboxEntry[]>("/mail/outbox");
+/** One mailbox's unsent mail: each mailbox's Outbox lists its own (MBX-06). */
+export const listOutbox = (connectionId?: string) =>
+  tenant<OutboxEntry[]>(`/mail/outbox${qs({ connection_id: connectionId })}`);
 
 /* Slash commands */
 export const listCommands = (lang?: string) =>

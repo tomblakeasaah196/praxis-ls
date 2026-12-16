@@ -31,3 +31,30 @@ describe("check:dashes reads what a tenant reads", () => {
     expect(covered.has(file)).toBe(true);
   });
 });
+
+/*
+ * MBX-06: three dashes a tenant read while the gate reported clean. One sat
+ * between a closing tag and an expression on a JSX line, one in a server
+ * error's message (the API returns it, the screen shows it as the toast), and
+ * one was a bare " — " joining a signature picture's text.
+ */
+describe("check:dashes reads what it missed (MBX-06)", () => {
+  const gate = require("../../scripts/check-dashes.js");
+
+  test("JSX text between a closing tag and an expression", () => {
+    expect(gate.literals("  <span aria-hidden>🛠</span> How to fix this — {guide.title}")).toEqual(["How to fix this —"]);
+  });
+
+  test("an AppError's message, on the line after the call opens", () => {
+    const src = "throw new AppError(\n  \"SMTP_REJECTED\",\n  `It will not be retried — a 5xx refusal`,\n  422,\n);";
+    expect(gate.appErrorMessages(src)).toEqual([{ line: 1, text: "It will not be retried — a 5xx refusal" }]);
+  });
+
+  test("a comment that names an AppError is not one", () => {
+    expect(gate.appErrorMessages("/* scans for `new AppError(\"X\", \"a — b\")` */\nconst x = 1;")).toEqual([]);
+  });
+
+  test("the signature renderers are in scope", () => {
+    expect(covered.has("src/modules/mail/signature/signature.html.js")).toBe(true);
+  });
+});
