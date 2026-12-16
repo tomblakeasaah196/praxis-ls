@@ -81,7 +81,7 @@ async function waitInStep(dbs, { minutes = 15, quiet = false } = {}) {
       // raced it: a table it had listed was dropped by a later migration
       // before its guard went on ("relation sandbox.qes_envelope does not
       // exist"), or the two took the same tables' locks in opposite orders
-      // ("deadlock detected"). That failed about one run in sixteen, on main
+      // ("deadlock detected"). That failed about one run in eighteen, on main
       // too (15 and 16 Dec 2026). The agent now survives both (one table per
       // transaction, a dropped table skipped), but this test waits on the
       // condition rather than counting on that, so it has no timing in it.
