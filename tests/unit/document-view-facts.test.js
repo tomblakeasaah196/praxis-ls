@@ -61,6 +61,10 @@ describe("the file a document is saved and sent as", () => {
     expect(facts.fileName("PURCHASE_ORDER", { number: "BC/2026:7", party: { name: "A*B \"C\"" } }, "en"))
       .toBe("Purchase order BC 2026 7, A B C.pdf");
   });
+  test("a tab or line break in a name becomes a plain space", () => {
+    expect(facts.fileName("PURCHASE_ORDER", { number: "BC-1", party: { name: "Line one\nLine\ttwo" } }, "en"))
+      .toBe("Purchase order BC-1, Line one Line two.pdf");
+  });
 });
 
 describe("the facts beside the page", () => {

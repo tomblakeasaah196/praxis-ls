@@ -93,9 +93,10 @@ function fileName(docType, d = {}, language = "en", { fallbackTitle = null } = {
   const number = docNumber(d);
   const who = partyName(docType, d);
   const base = `${word}${number ? ` ${number}` : ""}${who ? `, ${who}` : ""}`;
-  const clean = base
-    // Characters no file system keeps, and control characters.
-    .replace(/[\\/:*?"<>|\u0000-\u001f]+/g, " ")
+  const clean = Array.from(base, (c) => (c.charCodeAt(0) < 32 ? " " : c))
+    .join("")
+    // Characters no file system keeps (control characters went just above).
+    .replace(/[\\/:*?"<>|]+/g, " ")
     .replace(/\s{2,}/g, " ")
     .trim()
     .slice(0, 150)
