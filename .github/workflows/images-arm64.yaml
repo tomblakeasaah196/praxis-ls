@@ -70,6 +70,18 @@ jobs:
           persist-credentials: false
 
       - uses: docker/setup-buildx-action@v3
+        # Docker Hub refuses anonymous pulls from GitHub's shared runner
+        # addresses when they are rate-limited (16/12/2026: every PR failed
+        # here in seconds). So BuildKit itself comes from mirror.gcr.io,
+        # Google's public cache of Docker Hub, and the Dockerfile's base
+        # (node:20-alpine) is fetched through the same cache: the Dockerfile
+        # is unchanged, the image is the same by digest, and BuildKit falls
+        # back to Docker Hub only if the cache cannot serve it.
+        with:
+          driver-opts: image=mirror.gcr.io/moby/buildkit:buildx-stable-1
+          buildkitd-config-inline: |
+            [registry."docker.io"]
+              mirrors = ["mirror.gcr.io"]
 
       - name: Build identity
         id: meta
