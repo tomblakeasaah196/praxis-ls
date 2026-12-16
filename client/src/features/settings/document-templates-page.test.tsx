@@ -98,6 +98,12 @@ describe("the Document Templates screen", () => {
     expect(screen.queryByText(/Logo Align/i)).toBeNull();
   });
 
+  it("names the Margin box, which read as its value (\"16\") to a screen reader", async () => {
+    mount();
+    await loaded();
+    expect(screen.getByRole("spinbutton", { name: "Margin (mm)" })).toBeInTheDocument();
+  });
+
   it("downloads the preview from the studio route and never vaults it", async () => {
     mount();
     await loaded();

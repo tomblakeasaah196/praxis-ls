@@ -1,0 +1,748 @@
+{
+  "schema": 1,
+  "slug": "set1-settings-admin",
+  "title": {
+    "fr": "Paramètres et administration : votre entreprise, à son image",
+    "en": "Settings & Admin: Your Company, Your Way"
+  },
+  "series": "Settings & Admin",
+  "part": 1,
+  "parts": 1,
+  "voice": "fr",
+  "duration": 465.57,
+  "file": "Praxis-LS-12-Parametres-Administration-FR-EN.mp4",
+  "captions": {
+    "en": "Praxis-LS-12-Parametres-Administration-FR-EN.en.vtt",
+    "fr": "Praxis-LS-12-Parametres-Administration-FR-EN.fr.vtt"
+  },
+  "poster": "Praxis-LS-12-Parametres-Administration-FR-EN.jpg",
+  "routes": [
+    "/settings/appearance",
+    "/settings",
+    "/settings/login",
+    "/settings/pwa",
+    "/settings/website",
+    "/settings/website/partners",
+    "/settings/numbering",
+    "/settings/document-templates",
+    "/settings/calls",
+    "/settings/catalogue"
+  ],
+  "chapters": [
+    {
+      "n": 1,
+      "title": {
+        "fr": "Bienvenue",
+        "en": "Welcome"
+      },
+      "start": 0,
+      "end": 31.58
+    },
+    {
+      "n": 2,
+      "title": {
+        "fr": "Les onglets, et qui les voit",
+        "en": "The tabs, and who sees them"
+      },
+      "start": 31.58,
+      "end": 86.17
+    },
+    {
+      "n": 3,
+      "title": {
+        "fr": "L'apparence et la page de connexion",
+        "en": "Appearance and the sign-in page"
+      },
+      "start": 86.17,
+      "end": 143.37
+    },
+    {
+      "n": 4,
+      "title": {
+        "fr": "L'application installée",
+        "en": "The installed app"
+      },
+      "start": 143.37,
+      "end": 182.58
+    },
+    {
+      "n": 5,
+      "title": {
+        "fr": "Le site public",
+        "en": "The public website"
+      },
+      "start": 182.58,
+      "end": 270.61
+    },
+    {
+      "n": 6,
+      "title": {
+        "fr": "La numérotation des documents",
+        "en": "Document numbering"
+      },
+      "start": 270.61,
+      "end": 348.51
+    },
+    {
+      "n": 7,
+      "title": {
+        "fr": "L'impression des documents",
+        "en": "How documents print"
+      },
+      "start": 348.51,
+      "end": 393.88
+    },
+    {
+      "n": 8,
+      "title": {
+        "fr": "Les appels et le catalogue",
+        "en": "Calls and the catalogue"
+      },
+      "start": 393.88,
+      "end": 445.22
+    },
+    {
+      "n": 9,
+      "title": {
+        "fr": "Pour conclure",
+        "en": "Wrapping up"
+      },
+      "start": 445.22,
+      "end": 465.57
+    }
+  ],
+  "cues": [
+    {
+      "start": 0.35,
+      "end": 5.22,
+      "chapter": 1,
+      "route": null,
+      "fr": "Bienvenue dans la vidéo sur «Settings & Admin», les paramètres de votre entreprise.",
+      "en": "Welcome to the video about Settings & Admin, your company's settings."
+    },
+    {
+      "start": 5.92,
+      "end": 13.19,
+      "chapter": 1,
+      "route": null,
+      "fr": "C'est ici que Praxis prend les couleurs de votre entreprise : ses écrans, sa page de connexion, son application et son site.",
+      "en": "This is where Praxis takes on your company's look: its screens, its sign-in page, its app and its website."
+    },
+    {
+      "start": 13.89,
+      "end": 18.14,
+      "chapter": 1,
+      "route": null,
+      "fr": "C'est aussi ici que se règlent la numérotation et l'impression de vos documents.",
+      "en": "It is also where the numbering and the printing of your documents are set."
+    },
+    {
+      "start": 18.84,
+      "end": 22.91,
+      "chapter": 1,
+      "route": null,
+      "fr": "L'application reste en anglais, et les noms de boutons sont dits en anglais.",
+      "en": "The application stays in English, and button names are spoken in English."
+    },
+    {
+      "start": 23.61,
+      "end": 31.13,
+      "chapter": 1,
+      "route": null,
+      "fr": "Nous suivons Josiane Ekambi, l'administratrice, et Brice Mbarga, des opérations. Les personnes et les données sont fictives.",
+      "en": "We follow Josiane Ekambi, the administrator, and Brice Mbarga, from Operations. The people and data are fictional."
+    },
+    {
+      "start": 31.93,
+      "end": 37.61,
+      "chapter": 2,
+      "route": "/settings/appearance",
+      "fr": "On ouvre «Settings & Admin» depuis le ruban : «Configure», puis «Settings & Admin».",
+      "en": "Settings & Admin opens from the ribbon: Configure, then Settings & Admin."
+    },
+    {
+      "start": 38.42,
+      "end": 45.33,
+      "chapter": 2,
+      "route": "/settings/appearance",
+      "fr": "Ses huit onglets, dans l'ordre : «Appearance», «Login Screen», «App & PWA» et «Website Pages».",
+      "en": "Its eight tabs, in order: Appearance, Login Screen, App & PWA and Website Pages."
+    },
+    {
+      "start": 46.03,
+      "end": 51.87,
+      "chapter": 2,
+      "route": "/settings/appearance",
+      "fr": "Puis «Document Numbering», «Document Templates», «Calls» et «Module Catalogue».",
+      "en": "Then Document Numbering, Document Templates, Calls and Module Catalogue."
+    },
+    {
+      "start": 52.57,
+      "end": 56.08,
+      "chapter": 2,
+      "route": "/settings/appearance",
+      "fr": "Josiane est «Super Admin» : elle voit tout, et peut tout changer.",
+      "en": "Josiane is a Super Admin: she sees everything, and can change it all."
+    },
+    {
+      "start": 56.78,
+      "end": 63.37,
+      "chapter": 2,
+      "route": "/settings/appearance",
+      "fr": "Attention : l'apparence, la page de connexion, l'application et le site sont les mêmes en «TEST» et en «LIVE».",
+      "en": "Note: the look, the sign-in page, the app and the website are the same in TEST and in LIVE."
+    },
+    {
+      "start": 64.07,
+      "end": 69.52,
+      "chapter": 2,
+      "route": "/settings/appearance",
+      "fr": "Chacun de ces écrans le dit en haut : «Same in Test and Live». Un enregistrement change le vrai.",
+      "en": "Each of these screens says so at the top: Same in Test and Live. A save changes the real one."
+    },
+    {
+      "start": 70.31,
+      "end": 74.83,
+      "chapter": 2,
+      "route": "/settings",
+      "fr": "Brice, des opérations, ouvre «Settings & Admin». Il n'y voit que «Calls».",
+      "en": "Brice, from Operations, opens Settings & Admin. All he sees there is Calls."
+    },
+    {
+      "start": 75.53,
+      "end": 81.91,
+      "chapter": 2,
+      "route": "/settings",
+      "fr": "Les réglages d'appel de l'entreprise lui sont montrés pour information. Seul un administrateur les change.",
+      "en": "The company's call settings are shown to him for reference. Only an administrator changes them."
+    },
+    {
+      "start": 82.61,
+      "end": 85.72,
+      "chapter": 2,
+      "route": "/settings",
+      "fr": "Un bouton que votre rôle ne permet pas n'est pas affiché.",
+      "en": "A button your role does not allow is not shown."
+    },
+    {
+      "start": 86.52,
+      "end": 89.79,
+      "chapter": 3,
+      "route": "/settings/appearance",
+      "fr": "«Appearance», c'est l'image de votre entreprise dans Praxis.",
+      "en": "Appearance is your company's look in Praxis."
+    },
+    {
+      "start": 90.49,
+      "end": 94.81,
+      "chapter": 3,
+      "route": "/settings/appearance",
+      "fr": "«Display Name» est le nom affiché partout, et sur la page de connexion.",
+      "en": "Display Name is the name shown everywhere, and on the sign-in page."
+    },
+    {
+      "start": 95.51,
+      "end": 99.92,
+      "chapter": 3,
+      "route": "/settings/appearance",
+      "fr": "«Theme Mode», clair ou sombre, est l'affichage de ceux qui n'ont pas choisi le leur.",
+      "en": "Theme Mode, light or dark, is the look for anyone who has not chosen their own."
+    },
+    {
+      "start": 100.62,
+      "end": 105.99,
+      "chapter": 3,
+      "route": "/settings/appearance",
+      "fr": "«Colours» : les couleurs de la marque, chacune en code hexadécimal, ou choisie dans la pastille.",
+      "en": "Colours: the brand colours, each as a hex code, or picked from the swatch."
+    },
+    {
+      "start": 106.69,
+      "end": 109.69,
+      "chapter": 3,
+      "route": "/settings/appearance",
+      "fr": "Puis les logos, les polices, et un aperçu de l'ensemble.",
+      "en": "Then the logos, the fonts, and a preview of it all."
+    },
+    {
+      "start": 110.4,
+      "end": 117.79,
+      "chapter": 3,
+      "route": "/settings/appearance",
+      "fr": "«Save Changes» l'enregistre. L'image atteint chaque écran, la page de connexion, l'application, les documents et les emails.",
+      "en": "Save Changes saves it. The look reaches every screen, the sign-in page, the app, the documents and the emails."
+    },
+    {
+      "start": 118.49,
+      "end": 124.79,
+      "chapter": 3,
+      "route": "/settings/appearance",
+      "fr": "Un document déjà émis garde l'image avec laquelle il a été imprimé. Josiane ne change rien aujourd'hui.",
+      "en": "A document already issued keeps the look it was printed with. Josiane changes nothing today."
+    },
+    {
+      "start": 125.49,
+      "end": 128.69,
+      "chapter": 3,
+      "route": "/settings/appearance",
+      "fr": "«Login Screen» règle la page avant la connexion.",
+      "en": "Login Screen sets the page people see before they sign in."
+    },
+    {
+      "start": 129.39,
+      "end": 136.45,
+      "chapter": 3,
+      "route": "/settings/login",
+      "fr": "Ses mots, «Headline» et «Subtext». Sa mise en page, «Centered» ou «Split», à côté de votre photo.",
+      "en": "Its words, Headline and Subtext. Its layout, Centered or Split, beside your picture."
+    },
+    {
+      "start": 137.15,
+      "end": 142.92,
+      "chapter": 3,
+      "route": "/settings/login",
+      "fr": "«Background Image» est cette photo, et «Show Logo» met votre logo au-dessus du formulaire.",
+      "en": "Background Image is that picture, and Show Logo puts your logo above the form."
+    },
+    {
+      "start": 143.73,
+      "end": 149.12,
+      "chapter": 4,
+      "route": "/settings/pwa",
+      "fr": "«App & PWA», c'est Praxis une fois installé sur un téléphone ou un ordinateur.",
+      "en": "App & PWA is Praxis once it is installed on a phone or a computer."
+    },
+    {
+      "start": 149.81,
+      "end": 155.67,
+      "chapter": 4,
+      "route": "/settings/pwa",
+      "fr": "Sur «Icon», l'image de l'icône, et son cadrage : «Zoom» et «Safe-Zone Padding».",
+      "en": "On Icon, the icon's picture, and its framing: Zoom and Safe-Zone Padding."
+    },
+    {
+      "start": 156.37,
+      "end": 163.61,
+      "chapter": 4,
+      "route": "/settings/pwa",
+      "fr": "Les aperçus montrent l'icône comme chaque téléphone la découpe. «Show the Maskable Safe Zone» dessine la partie toujours gardée.",
+      "en": "The previews show the icon as each phone crops it. Show the Maskable Safe Zone draws the part always kept."
+    },
+    {
+      "start": 164.31,
+      "end": 167.5,
+      "chapter": 4,
+      "route": "/settings/pwa",
+      "fr": "«Identity» donne son nom, et le nom court sous l'icône.",
+      "en": "Identity gives its name, and the short name under the icon."
+    },
+    {
+      "start": 168.2,
+      "end": 175.07,
+      "chapter": 4,
+      "route": "/settings/pwa",
+      "fr": "«Splash» règle l'écran de lancement, «Install» l'invitation à installer, et «Offline» les messages hors connexion.",
+      "en": "Splash sets the launch screen, Install the prompt to install, and Offline the messages when offline."
+    },
+    {
+      "start": 175.77,
+      "end": 182.13,
+      "chapter": 4,
+      "route": "/settings/pwa",
+      "fr": "Un téléphone qui a déjà l'application prend la nouvelle icône à sa prochaine mise à jour, parfois le lendemain.",
+      "en": "A phone that already has the app picks up the new icon at its next update, sometimes the next day."
+    },
+    {
+      "start": 182.93,
+      "end": 187.4,
+      "chapter": 5,
+      "route": "/settings/website",
+      "fr": "«Website Pages», c'est le site public de votre entreprise, page par page.",
+      "en": "Website Pages is your company's public website, page by page."
+    },
+    {
+      "start": 188.1,
+      "end": 194.63,
+      "chapter": 5,
+      "route": "/settings/website",
+      "fr": "Chaque page dit «Draft» ou «Published». Une page en brouillon s'affiche quand même, avec le texte standard.",
+      "en": "Each page says Draft or Published. A draft page still shows, with the standard wording."
+    },
+    {
+      "start": 195.33,
+      "end": 199.64,
+      "chapter": 5,
+      "route": "/settings/website",
+      "fr": "Josiane ouvre «Home». Sa carte ne tient que ce que la page montre.",
+      "en": "Josiane opens Home. Its card holds only what that page shows."
+    },
+    {
+      "start": 200.34,
+      "end": 205.64,
+      "chapter": 5,
+      "route": "/settings/website",
+      "fr": "«Photographs» : la photo de la page, d'où elle vient, et sa description pour ceux qui ne la voient pas.",
+      "en": "Photographs: the page's photograph, where it came from, and its description for people who cannot see it."
+    },
+    {
+      "start": 206.34,
+      "end": 211.45,
+      "chapter": 5,
+      "route": "/settings/website",
+      "fr": "Le bandeau, «Hero» : le surtitre, le titre, la phrase d'introduction et le bouton.",
+      "en": "The Hero: the eyebrow, the headline, the opening line and the button."
+    },
+    {
+      "start": 212.15,
+      "end": 217.74,
+      "chapter": 5,
+      "route": "/settings/website",
+      "fr": "«Figures» : les chiffres de l'accueil. Chacun peut suivre un chiffre en direct, comme les dossiers terminés.",
+      "en": "Figures: the homepage figures. Each can follow a live figure, such as files completed."
+    },
+    {
+      "start": 218.44,
+      "end": 223.58,
+      "chapter": 5,
+      "route": "/settings/website",
+      "fr": "En bas, «Search and Sharing» : ce que montrent les moteurs de recherche et les liens partagés.",
+      "en": "At the bottom, Search and Sharing: what search engines and shared links show."
+    },
+    {
+      "start": 224.28,
+      "end": 228.79,
+      "chapter": 5,
+      "route": "/settings/website",
+      "fr": "«Save» enregistre la carte. «Discard Changes» la remet comme elle était.",
+      "en": "Save saves the card. Discard Changes puts it back as it was."
+    },
+    {
+      "start": 229.49,
+      "end": 233.45,
+      "chapter": 5,
+      "route": "/settings/website",
+      "fr": "Pour mettre vos mots en ligne : «Publish». Praxis demande de confirmer.",
+      "en": "To put your words online: Publish. Praxis asks you to confirm."
+    },
+    {
+      "start": 234.15,
+      "end": 238.59,
+      "chapter": 5,
+      "route": "/settings/website",
+      "fr": "«Publish Page» publie. Aujourd'hui, Josiane annule : le site reste tel quel.",
+      "en": "Publish Page publishes. Today, Josiane cancels: the website stays as it is."
+    },
+    {
+      "start": 239.29,
+      "end": 246.78,
+      "chapter": 5,
+      "route": "/settings/website",
+      "fr": "À gauche, ce que plusieurs pages partagent : «About», «Proof», «Insights», «Documents», «Social», «Theme» et «Wording».",
+      "en": "On the left, what several pages share: About, Proof, Insights, Documents, Social, Theme and Wording."
+    },
+    {
+      "start": 247.48,
+      "end": 253.41,
+      "chapter": 5,
+      "route": "/settings/website/partners",
+      "fr": "Chaque information se modifie à un seul endroit. Les certifications, par exemple, sont dans «Proof».",
+      "en": "Each fact is edited in one place. The certifications, for example, are in Proof."
+    },
+    {
+      "start": 254.21,
+      "end": 258.65,
+      "chapter": 5,
+      "route": "/settings/website",
+      "fr": "Sur son téléphone, les rubriques du site tiennent dans une seule liste, «Section».",
+      "en": "On her phone, the website's sections fit in one list, Section."
+    },
+    {
+      "start": 259.35,
+      "end": 261.68,
+      "chapter": 5,
+      "route": "/settings/website",
+      "fr": "Dessous, les pages, chacune avec son état.",
+      "en": "Below it, the pages, each with its state."
+    },
+    {
+      "start": 262.38,
+      "end": 267.19,
+      "chapter": 5,
+      "route": "/settings/website",
+      "fr": "Elle touche «Home». Sa carte s'ouvre en plein écran, avec «Publish» en haut.",
+      "en": "She taps Home. Its card opens full screen, with Publish at the top."
+    },
+    {
+      "start": 267.89,
+      "end": 270.16,
+      "chapter": 5,
+      "route": "/settings/website",
+      "fr": "Elle descend : les mêmes parties, l'une sous l'autre.",
+      "en": "She scrolls down: the same parts, one under the other."
+    },
+    {
+      "start": 270.96,
+      "end": 275.22,
+      "chapter": 6,
+      "route": "/settings/numbering",
+      "fr": "«Document Numbering» décide comment se lit le numéro de chaque document.",
+      "en": "Document Numbering decides how each document's number reads."
+    },
+    {
+      "start": 275.92,
+      "end": 279.8,
+      "chapter": 6,
+      "route": "/settings/numbering",
+      "fr": "Josiane choisit «Final Invoice», la facture définitive.",
+      "en": "Josiane picks Final Invoice."
+    },
+    {
+      "start": 280.5,
+      "end": 284.94,
+      "chapter": 6,
+      "route": "/settings/numbering",
+      "fr": "Un numéro, c'est le préfixe de la société, puis le code, l'année et le compteur.",
+      "en": "A number is the company's prefix, then the code, the year and the counter."
+    },
+    {
+      "start": 285.64,
+      "end": 291.92,
+      "chapter": 6,
+      "route": "/settings/numbering",
+      "fr": "«Code», «Padding» pour le nombre de chiffres, «Reset» pour repartir de un chaque année, et «Separator».",
+      "en": "Code, Padding for the number of digits, Reset to start again from one each year, and Separator."
+    },
+    {
+      "start": 292.62,
+      "end": 298.08,
+      "chapter": 6,
+      "route": "/settings/numbering",
+      "fr": "Chacune de vos sociétés compte à part. Deux sociétés du groupe n'impriment jamais le même numéro.",
+      "en": "Each of your companies counts on its own. Two companies in the group never print the same number."
+    },
+    {
+      "start": 298.77,
+      "end": 304.25,
+      "chapter": 6,
+      "route": "/settings/numbering",
+      "fr": "Praxis ne répète jamais un numéro et n'en saute jamais. Il est donné à l'émission, jamais au brouillon.",
+      "en": "Praxis never repeats a number and never skips one. It is given when a document is issued, never as a draft."
+    },
+    {
+      "start": 304.95,
+      "end": 311.52,
+      "chapter": 6,
+      "route": "/settings/numbering",
+      "fr": "La société passe à Praxis en cours d'année. Sa dernière facture papier portait le numéro trois cent onze.",
+      "en": "The company moves to Praxis part way through the year. Its last paper invoice was number three hundred and eleven."
+    },
+    {
+      "start": 312.22,
+      "end": 318.8,
+      "chapter": 6,
+      "route": "/settings/numbering",
+      "fr": "Sur la ligne de la société principale, au préfixe «SLS», Josiane appuie sur «Set Starting Number».",
+      "en": "On the main company's row, prefix SLS, Josiane presses Set Starting Number."
+    },
+    {
+      "start": 319.5,
+      "end": 322.54,
+      "chapter": 6,
+      "route": "/settings/numbering",
+      "fr": "Elle tape trois cent douze, et appuie sur «Continue».",
+      "en": "She types three hundred and twelve, and presses Continue."
+    },
+    {
+      "start": 326.01,
+      "end": 331,
+      "chapter": 6,
+      "route": "/settings/numbering",
+      "fr": "Praxis montre le prochain numéro en entier. Elle confirme avec «Set Starting Number».",
+      "en": "Praxis shows the next number in full. She confirms with Set Starting Number."
+    },
+    {
+      "start": 331.7,
+      "end": 334.63,
+      "chapter": 6,
+      "route": "/settings/numbering",
+      "fr": "La ligne dit maintenant «Starts at 312».",
+      "en": "The row now says Starts at 312."
+    },
+    {
+      "start": 335.33,
+      "end": 342.39,
+      "chapter": 6,
+      "route": "/settings/numbering",
+      "fr": "Ce point de départ se change jusqu'au premier document de l'année. Ensuite, il est fixé, et chaque changement va au journal d'audit.",
+      "en": "This starting point can change until the year's first document. Then it is fixed, and each change goes to the audit log."
+    },
+    {
+      "start": 343.09,
+      "end": 348.06,
+      "chapter": 6,
+      "route": "/settings/numbering",
+      "fr": "Ici, en «TEST», les compteurs sont à part : on peut s'entraîner sans toucher «LIVE».",
+      "en": "Here, in TEST, the counters are separate: you can practise without touching LIVE."
+    },
+    {
+      "start": 348.86,
+      "end": 354.68,
+      "chapter": 7,
+      "route": "/settings/document-templates",
+      "fr": "«Document Templates» donne l'allure de chaque document imprimé : factures, reçus, bulletins, contrats.",
+      "en": "Document Templates gives every printed document its look: invoices, receipts, payslips, contracts."
+    },
+    {
+      "start": 355.38,
+      "end": 361.22,
+      "chapter": 7,
+      "route": "/settings/document-templates",
+      "fr": "«Entity» : toutes les sociétés à la fois, ou une seule. Son en-tête et sa banque s'impriment sur l'aperçu.",
+      "en": "Entity: every company at once, or just one. Its letterhead and bank print on the preview."
+    },
+    {
+      "start": 361.92,
+      "end": 367.9,
+      "chapter": 7,
+      "route": "/settings/document-templates",
+      "fr": "À droite, l'aperçu suit chaque changement. Les dates s'impriment le jour d'abord, comme vingt-sept, zéro sept.",
+      "en": "The preview follows each change. Dates print day first, such as twenty-seven, zero seven."
+    },
+    {
+      "start": 368.6,
+      "end": 373.57,
+      "chapter": 7,
+      "route": "/settings/document-templates",
+      "fr": "Les réglages : la couleur d'accent, la langue du document, le papier, la marge et le logo.",
+      "en": "The settings: the accent colour, the document's language, the paper, the margin and the logo."
+    },
+    {
+      "start": 374.27,
+      "end": 380.72,
+      "chapter": 7,
+      "route": "/settings/document-templates",
+      "fr": "Les parties à imprimer, de «Notes» à «Verify QR Line», et les textes du pied de page et des conditions.",
+      "en": "The parts to print, from Notes to Verify QR Line, and the footer and terms texts."
+    },
+    {
+      "start": 381.42,
+      "end": 386.75,
+      "chapter": 7,
+      "route": "/settings/document-templates",
+      "fr": "«Generate PDF» télécharge l'aperçu, pour le vérifier sur papier. Il ne garde rien.",
+      "en": "Generate PDF downloads the preview, to check it on paper. It keeps nothing."
+    },
+    {
+      "start": 387.44,
+      "end": 393.43,
+      "chapter": 7,
+      "route": "/settings/document-templates",
+      "fr": "«Save» enregistre. Pour une société réglée à part, «Use the Default» la remet sur le réglage commun.",
+      "en": "Save saves. For a company set on its own, Use the Default puts it back on the common setting."
+    },
+    {
+      "start": 394.23,
+      "end": 399.59,
+      "chapter": 8,
+      "route": "/settings/calls",
+      "fr": "«Calls» est l'onglet de tout le monde : vos préférences d'appel, et les réglages de l'entreprise.",
+      "en": "Calls is everyone's tab: your call preferences, and the company's settings."
+    },
+    {
+      "start": 400.29,
+      "end": 406.87,
+      "chapter": 8,
+      "route": "/settings/calls",
+      "fr": "«Yard Noise Filter» retire le bruit d'un parc ou d'un quai. «My Preference» : suivre l'entreprise, toujours, ou jamais.",
+      "en": "Yard Noise Filter removes the noise of a yard or a quay. My Preference: follow the company, always, or never."
+    },
+    {
+      "start": 407.57,
+      "end": 414.77,
+      "chapter": 8,
+      "route": "/settings/calls",
+      "fr": "Plus bas, l'enregistrement des appels, puis «My Call Preferences» : ne pas déranger, heures calmes, masquer sa dernière connexion.",
+      "en": "Further down, call recording, then My Call Preferences: do not disturb, quiet hours, hide your last seen."
+    },
+    {
+      "start": 415.47,
+      "end": 419.05,
+      "chapter": 8,
+      "route": "/settings/calls",
+      "fr": "Chaque choix s'enregistre tout de suite et vous suit sur chaque appareil.",
+      "en": "Each choice is saved at once and follows you to every device."
+    },
+    {
+      "start": 419.75,
+      "end": 425.47,
+      "chapter": 8,
+      "route": "/settings/catalogue",
+      "fr": "Enfin, «Module Catalogue» : chaque module de Praxis, et s'il est actif pour votre entreprise.",
+      "en": "Finally, Module Catalogue: every Praxis module, and whether it is on for your company."
+    },
+    {
+      "start": 426.17,
+      "end": 431.57,
+      "chapter": 8,
+      "route": "/settings/catalogue",
+      "fr": "Les compteurs, «Modules», «On» et «Off». Puis les groupes du ruban, et une recherche.",
+      "en": "The counts, Modules, On and Off. Then the ribbon's groups, and a search."
+    },
+    {
+      "start": 432.27,
+      "end": 440.06,
+      "chapter": 8,
+      "route": "/settings/catalogue",
+      "fr": "Seul Praxis active ou coupe un module. Un module coupé disparaît partout : le ruban, les liens, la recherche, Praxis AI et l'aide.",
+      "en": "Only Praxis switches a module on or off. A module that is off disappears everywhere: the ribbon, links, search, Praxis AI and Help."
+    },
+    {
+      "start": 440.76,
+      "end": 444.77,
+      "chapter": 8,
+      "route": "/settings/catalogue",
+      "fr": "Qui ouvre un module actif, c'est son rôle qui le décide, dans «Roles».",
+      "en": "Who opens a module that is on is decided by their role, in Roles."
+    },
+    {
+      "start": 445.57,
+      "end": 447.79,
+      "chapter": 9,
+      "route": null,
+      "fr": "Voilà pour «Settings & Admin».",
+      "en": "That wraps up Settings & Admin."
+    },
+    {
+      "start": 448.49,
+      "end": 454.87,
+      "chapter": 9,
+      "route": null,
+      "fr": "Une seule image pour votre entreprise, la même en «TEST» et en «LIVE», sur chaque écran et chaque document.",
+      "en": "One look for your company, the same in TEST and LIVE, on every screen and every document."
+    },
+    {
+      "start": 455.57,
+      "end": 458.77,
+      "chapter": 9,
+      "route": null,
+      "fr": "Des numéros qui ne se répètent jamais, propres à chaque société.",
+      "en": "Numbers that never repeat, each company's own."
+    },
+    {
+      "start": 459.47,
+      "end": 462.96,
+      "chapter": 9,
+      "route": null,
+      "fr": "Le centre d'aide, «Help», reprend chaque onglet pas à pas.",
+      "en": "The Help Center, Help, takes each tab step by step."
+    },
+    {
+      "start": 463.66,
+      "end": 465.12,
+      "chapter": 9,
+      "route": null,
+      "fr": "Merci d'avoir regardé.",
+      "en": "Thank you for watching."
+    }
+  ]
+}

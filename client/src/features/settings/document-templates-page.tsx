@@ -414,7 +414,10 @@ export function TemplateStudioPage() {
                 </Field>
                 <Field label={tr("Margin")}>
                   <div className="flex items-center gap-1">
+                    {/* The input sits in a row with its unit, so Field names the row, not the
+                        input, and a screen reader read the box as its value ("16"). */}
                     <Input
+                      aria-label={tr("Margin (mm)")}
                       type="number"
                       inputMode="numeric"
                       min={MARGIN_MIN}

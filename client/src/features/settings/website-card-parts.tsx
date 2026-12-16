@@ -26,7 +26,7 @@ import { tr } from "@/lib/i18n";
 import * as api from "@/lib/site-content-api";
 import { useCan } from "@/lib/route-access";
 import { languageName, requiredMessage, useRequiredSiteLanguage, type SiteLang } from "@/lib/site-languages";
-import { HERO_FIGURE_COUNT } from "./website-registry";
+import { HERO_FIGURE_COUNT, liveFigureLabel } from "./website-registry";
 
 /* ── shapes ───────────────────────────────────────────────────────────────── */
 
@@ -288,7 +288,7 @@ export function FiguresBand({
                 <option value="">{tr("Not bound: use the number")}</option>
                 {metrics.map((m) => (
                   <option key={m.key} value={m.key}>
-                    {m.key}
+                    {tr(liveFigureLabel(m.key))}
                   </option>
                 ))}
               </Select>

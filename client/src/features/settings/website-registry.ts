@@ -163,6 +163,24 @@ export const SITE_SLOTS = ["notfound-hero"];
  */
 export const HERO_FIGURE_COUNT = 3;
 
+/**
+ * What a live figure is called on the page card's **Live Figure** list. The server
+ * names its metrics by key (`site_content.metrics.js`); a key is never shown to a
+ * person, so an unknown one reads as "Live figure" rather than as code.
+ */
+export const LIVE_FIGURE_LABEL: Record<string, string> = {
+  "dossiers.completed_count": "Files Completed",
+  "clients.served_count": "Clients Served",
+  "dossiers.volume_cbm_total": "Volume Handled (m³)",
+  "dossiers.tonnage_total": "Tonnage Handled",
+  "operations.avg_clearance_hours": "Average Clearance Time (Hours)",
+  "coverage.countries_count": "Countries Covered",
+  "company.years_active": "Years in Business",
+  "services.published_count": "Services Published",
+};
+
+export const liveFigureLabel = (key: string): string => LIVE_FIGURE_LABEL[key] ?? "Live Figure";
+
 /** The pages whose search title and sentence the share card reads. */
 const SHARE_STEMS: WebsitePageKey[] = WEBSITE_PAGES.filter((p) => p.seo).map((p) => p.key);
 

@@ -37,6 +37,8 @@ website to a marketing colleague without the rest of Settings.
 > in either changes the real look, the real sign-in page, the real app and the real website. Each of these
 > screens says **Same in Test and Live.** at the top.
 
+[Watch: the tabs, and who sees them](video:set1-settings-admin@00:31)
+
 ## Appearance {#set-appearance screen=/settings/appearance}
 
 Appearance is your company's look in Praxis: its name, colours, logos and fonts. It reaches every screen,
@@ -76,6 +78,8 @@ new logo and colour; a document already issued keeps the look it was printed wit
 | The saved look did not load. | The screen could not read your company's look | Reload the page |
 | Leave without saving? | You are leaving with changes not saved | Press **Keep Editing**, then **Save Changes** |
 
+[Watch: Appearance](video:set1-settings-admin@01:26)
+
 ## Login Screen {#set-login screen=/settings/login}
 
 Login Screen is the page your people see before they sign in. It wears your logo and colours from
@@ -97,6 +101,8 @@ Appearance; here you choose its words and its picture.
 2. Type the **Headline** and the **Subtext**.
 3. Choose **Centered** or **Split**, and load a **Background Image** if you want one.
 4. Press **Save Changes**. Open the sign-in page in a private window to see it.
+
+[Watch: the sign-in page](video:set1-settings-admin@02:05)
 
 ## App & PWA {#set-pwa screen=/settings/pwa}
 
@@ -132,6 +138,8 @@ can take a day.
 | The source image isn't square | The picture is wider or taller than it is high | Load a square picture, or accept the empty space on two sides |
 | Smaller than 512px | The picture is too small for the install prompt | Load a picture of at least 512 by 512 pixels |
 | The saved app design did not load. | The screen could not read the app's design | Reload the page |
+
+[Watch: the installed app](video:set1-settings-admin@02:23)
 
 ## Website Pages {#set-website screen=/settings/website}
 
@@ -170,6 +178,8 @@ and published, but nothing serves them until Praxis switches the website on for 
 
 A field left empty shows the standard wording, written faintly inside it.
 
+[Watch: changing a page](video:set1-settings-admin@03:02)
+
 ### Publish a Page {#set-website-publish needs="MOD-80 edit"}
 
 1. Open the page's card on [Settings & Admin · Website Pages](/settings/website).
@@ -178,6 +188,8 @@ A field left empty shows the standard wording, written faintly inside it.
 
 To go back to the standard wording, press **Unpublish** and confirm with **Unpublish Page**. Your words
 are kept for when you publish again.
+
+[Watch: publishing a page](video:set1-settings-admin@03:49)
 
 ### What Several Pages Share {#set-website-sections needs="MOD-80 view"}
 
@@ -202,6 +214,9 @@ pages that show them pick them from there.
 | Take this page's words down? | You pressed **Unpublish** | Press **Unpublish Page**, or cancel |
 | The public site is off | Your company does not have the website yet | Ask Praxis to switch it on |
 | Leave without saving? | You are leaving a card with changes not saved | Press **Keep Editing**, then **Save** |
+
+[Watch: what several pages share](video:set1-settings-admin@03:59)
+[Watch: the website on a phone](video:set1-settings-admin@04:14)
 
 ## Document Numbering {#set-numbering screen=/settings/numbering}
 
@@ -239,6 +254,8 @@ and LIVE each keep their own counters, so you can practise in TEST.
 
 Numbers already issued keep theirs. A new **Reset** keeps its own counter, so it starts again from 1.
 
+[Watch: how numbers read](video:set1-settings-admin@04:30)
+
 ### Continue a Series Started Elsewhere {#set-numbering-start needs="MOD-70 edit"}
 
 When your company moves to Praxis part way through a year, its invoices can carry on from the last number
@@ -261,6 +278,8 @@ it issued before.
 | Use punctuation, like - or /. | The separator is a letter or a digit | Type a punctuation mark, or leave it empty |
 | Enter a whole number from 1. | The starting number is not a whole number | Type `1` or more |
 | This series has already issued a number this year, so its starting number can no longer change. | The series has started | Nothing: the counter carries on from the last number |
+
+[Watch: continuing a series](video:set1-settings-admin@05:04)
 
 ## Document Templates {#set-templates screen=/settings/document-templates}
 
@@ -307,6 +326,8 @@ default again.
 | This entity now follows the default | That company prints with the default | Nothing |
 | Discard unsaved changes? | You changed the document or company with edits not saved | Press **Discard Changes**, or cancel and **Save** |
 
+[Watch: shaping a document](video:set1-settings-admin@05:48)
+
 ## Calls {#set-calls screen=/settings/calls}
 
 Calls is everyone's tab: your own call preferences, and your company's call settings. Only a settings
@@ -330,6 +351,8 @@ administrator can change the company's; everyone else sees them for reference.
 3. Under **My Call Preferences**, tick **Do not disturb**, **Quiet hours** or **Hide my last seen**.
 
 Each change is saved at once and follows you to every device.
+
+[Watch: your call preferences](video:set1-settings-admin@06:34)
 
 ### Erase a Person's Call Records {#set-calls-erase needs="MOD-70 edit"}
 
@@ -359,6 +382,8 @@ Tower, Praxis AI and the Help Center. Its address opens a page saying it is swit
 
 Whether a person can open a module that is on is decided by their role, in
 [Control · Roles](/control/roles).
+
+[Watch: the Module Catalogue](video:set1-settings-admin@06:59)
 
 #### Related
 

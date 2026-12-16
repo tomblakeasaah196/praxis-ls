@@ -40,6 +40,8 @@ le site à un collègue du marketing sans lui donner le reste des paramètres.
 > application et le vrai site. Chacun de ces écrans affiche **Same in Test and Live.** (« Identique en Test
 > et en Live. ») en haut.
 
+[Vidéo : les onglets, et qui les voit](video:set1-settings-admin@00:31)
+
 ## Appearance {#set-appearance screen=/settings/appearance}
 
 Appearance est l'apparence de votre entreprise dans Praxis : son nom, ses couleurs, ses logos et ses
@@ -83,6 +85,8 @@ documents imprimés à partir de ce moment portent le nouveau logo et la nouvell
 | The saved look did not load. | L'écran n'a pas pu lire l'apparence de votre entreprise | Rechargez la page |
 | Leave without saving? | Vous quittez l'écran avec des modifications non enregistrées | Appuyez sur **Keep Editing** (« Continuer à modifier »), puis sur **Save Changes** |
 
+[Vidéo : Appearance](video:set1-settings-admin@01:26)
+
 ## Login Screen {#set-login screen=/settings/login}
 
 Login Screen est la page que vos collaborateurs voient avant de se connecter. Elle porte votre logo et vos
@@ -106,6 +110,8 @@ couleurs définis dans Appearance ; ici, vous choisissez ses textes et son image
    (« Image d'arrière-plan ») si vous le souhaitez.
 4. Appuyez sur **Save Changes** (« Enregistrer les modifications »). Ouvrez la page de connexion dans une
    fenêtre privée pour la voir.
+
+[Vidéo : la page de connexion](video:set1-settings-admin@02:05)
 
 ## App & PWA {#set-pwa screen=/settings/pwa}
 
@@ -143,6 +149,8 @@ de l'application, ce qui peut prendre une journée.
 | The source image isn't square | L'image est plus large que haute, ou plus haute que large | Chargez une image carrée, ou acceptez l'espace vide sur deux côtés |
 | Smaller than 512px | L'image est trop petite pour l'invitation à installer | Chargez une image d'au moins 512 pixels sur 512 |
 | The saved app design did not load. | L'écran n'a pas pu lire l'apparence de l'application | Rechargez la page |
+
+[Vidéo : l'application installée](video:set1-settings-admin@02:23)
 
 ## Website Pages {#set-website screen=/settings/website}
 
@@ -188,6 +196,8 @@ votre entreprise.
 
 Un champ laissé vide affiche le texte standard, écrit en clair à l'intérieur.
 
+[Vidéo : modifier une page](video:set1-settings-admin@03:02)
+
 ### Publier une page {#set-website-publish needs="MOD-80 edit"}
 
 1. Ouvrez la fiche de la page dans [Settings & Admin · Website Pages](/settings/website).
@@ -197,6 +207,8 @@ Un champ laissé vide affiche le texte standard, écrit en clair à l'intérieur
 
 Pour revenir au texte standard, appuyez sur **Unpublish** (« Dépublier ») et confirmez avec **Unpublish
 Page** (« Dépublier la page »). Vos textes sont conservés pour la prochaine publication.
+
+[Vidéo : publier une page](video:set1-settings-admin@03:49)
 
 ### Ce que plusieurs pages partagent {#set-website-sections needs="MOD-80 view"}
 
@@ -221,6 +233,9 @@ Chaque information se modifie à un seul endroit. Les références, par exemple,
 | Take this page's words down? | Vous avez appuyé sur **Unpublish** | Appuyez sur **Unpublish Page**, ou annulez |
 | The public site is off | Votre entreprise ne dispose pas encore du site web | Demandez à Praxis de l'activer |
 | Leave without saving? | Vous quittez une fiche avec des modifications non enregistrées | Appuyez sur **Keep Editing** (« Continuer à modifier »), puis sur **Save** |
+
+[Vidéo : ce que plusieurs pages partagent](video:set1-settings-admin@03:59)
+[Vidéo : le site sur téléphone](video:set1-settings-admin@04:14)
 
 ## Document Numbering {#set-numbering screen=/settings/numbering}
 
@@ -259,6 +274,8 @@ change ensuite. TEST et LIVE ont chacun leurs propres compteurs : vous pouvez vo
 
 Les numéros déjà émis gardent le leur. Un nouveau **Reset** a son propre compteur : il repart donc de 1.
 
+[Vidéo : la forme des numéros](video:set1-settings-admin@04:30)
+
 ### Poursuivre une série commencée ailleurs {#set-numbering-start needs="MOD-70 edit"}
 
 Quand votre entreprise passe à Praxis en cours d'année, ses factures peuvent reprendre à partir du dernier
@@ -284,6 +301,8 @@ numéro émis auparavant.
 | Use punctuation, like - or /. | Le séparateur est une lettre ou un chiffre | Saisissez un signe de ponctuation, ou laissez-le vide |
 | Enter a whole number from 1. | Le numéro de départ n'est pas un nombre entier | Saisissez `1` ou plus |
 | This series has already issued a number this year, so its starting number can no longer change. | La série a commencé | Rien : le compteur reprend à partir du dernier numéro |
+
+[Vidéo : poursuivre une série](video:set1-settings-admin@05:04)
 
 ## Document Templates {#set-templates screen=/settings/document-templates}
 
@@ -333,6 +352,8 @@ elle s'imprime de nouveau avec le défaut.
 | This entity now follows the default | Cette société s'imprime avec le défaut | Rien |
 | Discard unsaved changes? | Vous avez changé de document ou de société avec des modifications non enregistrées | Appuyez sur **Discard Changes** (« Abandonner les modifications »), ou annulez puis appuyez sur **Save** |
 
+[Vidéo : mettre un document en forme](video:set1-settings-admin@05:48)
+
 ## Calls {#set-calls screen=/settings/calls}
 
 Calls est l'onglet de tout le monde : vos propres préférences d'appel, et les réglages d'appel de votre
@@ -360,6 +381,8 @@ entreprise. Seul un administrateur des paramètres peut modifier ceux de l'entre
    connexion »).
 
 Chaque modification est enregistrée aussitôt et vous suit sur tous vos appareils.
+
+[Vidéo : vos préférences d'appel](video:set1-settings-admin@06:34)
 
 ### Effacer les données d'appel d'une personne {#set-calls-erase needs="MOD-70 edit"}
 
@@ -391,6 +414,8 @@ entreprise.
 
 Le fait qu'une personne puisse ouvrir un module activé dépend de son rôle, dans
 [Control · Roles](/control/roles).
+
+[Vidéo : le Module Catalogue](video:set1-settings-admin@06:59)
 
 #### Voir aussi
 

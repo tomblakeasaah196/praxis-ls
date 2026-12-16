@@ -22,6 +22,7 @@ paper (how a line is spoken, how a subtitle splits, the cast, that a scene is wh
 | Monitor, part 2: Signaler un problème (Report a Problem, the tickets, Praxis's answer, Rate the Fix, phone) | `mt2-support.js` | Filmed 09/12/2026, 4:08, 9 chapters; manifest in `doc/manual/videos/`, moments in Support & Feedback's chapter; for JBS Praxis to upload in Help Videos (§5) |
 | Master Data, part 1: Vos clients et vos fournisseurs (Configure and Master Data's sections, finding and adding a client, a client's page and its tabs, papers and scans, a draft activated, the Client Actions menu, a LIVE change and its approval chain, suppliers and their bank, an import) | `mdp1-clients-and-suppliers.js` | Filmed 15/12/2026, 11:31, 11 chapters; manifest in `doc/manual/videos/`, moments in Master Data's two chapters; for JBS Praxis to upload in Help Videos (§5) |
 | Master Data, part 2: Vos sociétés (Corporate Entities: the header, figures and tabs, Edit Details and Change Status, a tax registration and its Filing Calendar, Letterhead and Banking & Treasury) | `mdp2-your-companies.js` | Filmed 15/12/2026, 4:47, 6 chapters; manifest in `doc/manual/videos/`, moments in Master Data's parties chapter; for JBS Praxis to upload in Help Videos (§5) |
+| Settings & Admin: Paramètres et administration (the eight tabs and who sees them, Appearance and Login Screen, App & PWA, Website Pages on desktop and phone, Document Numbering and a starting number, Document Templates, Calls, Module Catalogue) | `set1-settings-admin.js` | Filmed 16/12/2026, 7:46, 9 chapters; manifest in `doc/manual/videos/`, 13 moments in Settings & Admin's chapter; for JBS Praxis to upload in Help Videos (§5) |
 
 ---
 
@@ -398,6 +399,9 @@ Each is fixed on the video's branch, in the screen's own code, and listed here.
 | 15/12/2026 | **Corporate Entity** picker (New Client, a nested entity's parent) | Each company read its code and name joined by an em dash, in copy a tenant reads | Fixed the same day: "SBX · Smart Logistics Sandbox SARL", as the entity list writes it (`entity-picker.tsx`); `entity-picker.test.tsx`, `corporate-entities.pickers.test.tsx` |
 | 15/12/2026 | New Corporate Entity, Edit Corporate Entity | The form's button read **Create entity** and **Save changes**, where every other form of the area says **Create Client** and **Save Changes** | Fixed the same day: **Create Entity**, **Save Changes** (`corporate-entities.tsx`), and the chapter's step; `corporate-entities.pickers.test.tsx` |
 | 15/12/2026 | `scripts/video/ground.js` | Arlette (Sales) could not add a client on the filming copy: the copy predates seed `909993`'s new-company defaults (§6.33) | Fixed the same day: `newCompanyPartyGrants` applies the seed's statements to both schemas from `ensureMasterDataParties`; `video-tooling.test.js` |
+| 16/12/2026 | Website Pages, a homepage figure's **Live Figure** | The list offered the metric's stored key (`dossiers.completed_count`, `dossiers.volume_cbm_total`) instead of a name | Fixed the same day: each live figure reads in words, **Files Completed**, **Volume Handled (m³)** (`website-registry.ts`, `website-card-parts.tsx`); `website-live-figures.test.tsx` |
+| 16/12/2026 | Document Templates, **Margin** | The margin box had no name of its own, so a screen reader and the filming tooling read it as its value, "16" | Fixed the same day: the box is named **Margin (mm)** (`document-templates-page.tsx`); `document-templates-page.test.tsx` |
+| 16/12/2026 | `scripts/video/ground.js` | Every prepare stopped in the money ground: migration 0520's `chk_treasury_verified_stamped` refuses a verified account with no verifier, and the sample bank account named none | Fixed the same day: Patrick verified it (`verified_by`); `video-tooling.test.js` |
 
 ## 8 · Where the work stands
 
@@ -530,6 +534,21 @@ the entity picker, the entity form's sentence-case buttons), each with a test, a
 are new. The chapter was corrected where the screen differs: a paper's **Number** is given on save and it has no
 issuer field, **Load** is confirmed with **Load Clients**, and **Verify** on a paper is the approver's.
 
+**16/12/2026 · Settings & Admin** (`set1-settings-admin.js`), on a fresh local copy with its own dependencies, after
+the area's audit (decisions D1 to D13 in `doc/SETTINGS_ADMIN_AUDIT_2026-12-15.md`) and its chapter (#874).
+`resetSettingsTakes` undoes the starting number a take set, so the numbering shot can be filmed again on its own.
+One part, **Paramètres et administration**: the eight tabs (Josiane) and Brice's single **Calls** tab; Appearance,
+Login Screen and App & PWA, each **Same in Test and Live**, with nothing saved; **Website Pages**: **Home**'s card,
+**Photographs**, the hero, **Figures** and their **Live Figure**, **Search and Sharing**, **Publish** asked and
+cancelled, **Proof**, then the same on Josiane's phone with its **Section** list; **Document Numbering**: **Final
+Invoice**, each company's next number, and **Set Starting Number** at 312 for the main company, in TEST; **Document
+Templates** (**Entity**, the day-first preview, **Generate PDF**); **Calls**; **Module Catalogue** and its **Status**.
+79 lines (1,125 French words), 8 filmed shots and two cards, 7 minutes 46 seconds, 9 chapters, 20 MB, -16.2 LUFS,
+1920 × 1080, with its manifest, two VTT files and a poster; 13 moments in `settings-admin.md` and its French.
+
+Two defects in the product were fixed on the branch (§7: a live figure offered by its stored key, an unnamed margin
+box), each with a test, and one in the ground (a verified bank account with no verifier, refused since migration 0520).
+
 - [x] Plan, build the tooling, write, film and check part 1.
 - [x] Part 2 (safer sign-in), the same day.
 - [x] 07/12/2026 · Help Center PR 2: the tooling writes the manifest, VTT captions and a poster; both
@@ -550,6 +569,7 @@ issuer field, **Load** is confirmed with **Load Clients**, and **Verify** on a p
 - [x] 09/12/2026 · Smart Comms, parts 1 and 2 (`sc1-chat-and-calls.js`, `sc2-mail-and-setup.js`), with their manifests and the chapter's `video:` moments.
 - [x] 09/12/2026 · Monitor, parts 1 and 2 (`mt1-control-tower.js`, `mt2-support.js`), with their manifests and the two chapters' `video:` moments.
 - [x] 15/12/2026 · Master Data, group 1, parts 1 and 2 (`mdp1-clients-and-suppliers.js`, `mdp2-your-companies.js`), with their manifests and the two chapters' `video:` moments.
+- [x] 16/12/2026 · Settings & Admin (`set1-settings-admin.js`), with its manifest and the chapter's `video:` moments.
 - [ ] What follows is JBS Praxis's to choose (the day-to-day modules). The closing card says "le travail de tous les jours"
       and promises no particular video.
 - [ ] A per-tenant switch that turns TEST off, and on for a period (the owner's follow-up).
