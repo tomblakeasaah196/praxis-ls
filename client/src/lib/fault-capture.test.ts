@@ -133,6 +133,7 @@ describe("whose fault is it", () => {
 
 describe("an HTML page where JSON was expected", () => {
   it("becomes BAD_RESPONSE with the real status, still a network error, and is recorded", async () => {
+    vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });
     fetchMock.mockResolvedValue(response(502, html502, "text/html"));
     const err = await failure(tenant("/clients"));
     expect(err).toBeInstanceOf(ApiError);
@@ -140,8 +141,42 @@ describe("an HTML page where JSON was expected", () => {
     expect(err.status).toBe(502);
     expect(err.message).not.toMatch(/Unexpected token/);
     expect(isNetworkError(err)).toBe(true);
+    // Recorded in the unreachable spell, the ONE report for an outage, and
+    // not as a fault of its own (owner's decision 16/12/2026, faults dbb44dfe
+    // and 00507861: two requests caught by an update going live were filed
+    // as two faults, past the 30 s rule).
+    expect(getConnection().status).toBe("unreachable");
+    expect(await sent()).toHaveLength(0);
+    // A gateway page every few seconds for longer than a real outage: one report.
+    for (let i = 0; i < 7; i++) {
+      vi.setSystemTime(Date.now() + 5_000);
+      await failure(tenant("/clients"));
+    }
+    fetchMock.mockResolvedValue(response(200, JSON.stringify({ data: [] })));
+    await tenant("/clients");
     const out = await sent();
-    expect(out.some((r) => r.detail?.code === BAD_RESPONSE && r.severity === "notice")).toBe(true);
+    expect(out).toHaveLength(1);
+    expect(out[0]).toMatchObject({ kind: "unreachable", message: "Server unreachable: gateway answered 502" });
+    expect(out[0].detail.failed_requests).toBe(8);
+  });
+
+  it("is not a fault of its own when an update going live answers two screens at once", async () => {
+    // Faults dbb44dfe and 00507861 (14/12/2026): Cloudflare's 502 page for
+    // two requests in the same second, gone a moment later.
+    vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });
+    const cloudflare502 = '<!DOCTYPE html>\n<!--[if lt IE 7]> <html class="no-js ie6 oldie" lang="en-US"> <![endif]-->';
+    fetchMock.mockResolvedValue(response(502, cloudflare502, "text/html"));
+    await failure(tenant("/smartcomm/channels?limit=50"));
+    await failure(tenant("/attendance/me?device=5f215bc4931d441695a5010c65be0fa6"));
+    vi.setSystemTime(Date.now() + 4_000);
+    fetchMock.mockResolvedValue(response(200, JSON.stringify({ data: [] })));
+    await tenant("/smartcomm/channels?limit=50");
+    expect(await sent()).toHaveLength(0);
+    // The rule still holds for a gateway status with a readable body, and an
+    // unreadable answer from a server that is up is still our fault.
+    expect(faultSeverity(new ApiError(BAD_RESPONSE, "?", 502))).toBeNull();
+    expect(faultSeverity(new ApiError(BAD_RESPONSE, "?", 521))).toBeNull();
+    expect(faultSeverity(new ApiError(BAD_RESPONSE, "?", 200))).toBe("error");
   });
 
   it("from a server that is up (a 200 with HTML) is an error-level fault naming the call", async () => {

@@ -90,11 +90,16 @@ export function faultSeverity(e: unknown): ReportSeverity | null {
   if (isAbort(e)) return null;
   if (e instanceof ApiError) {
     if (NEVER_A_FAULT.has(e.code)) return null;
+    // A gateway status means we never reached the app: the unreachable spell
+    // reports that once, on recovery, and only when it lasted as long as a
+    // real outage (lib/connection.ts). Asked BEFORE the unreadable answer
+    // below, because a gateway's error page IS an unreadable answer: asked
+    // after, every request caught by an update going live was filed as its
+    // own fault (faults dbb44dfe and 00507861, 14/12/2026, one Cloudflare 502
+    // page each), whatever the 30 s rule said.
+    if (isNetworkError(e)) return null;
     if (e.code === BAD_RESPONSE) return "error";
     if (e.code === TIMEOUT) return "warning";
-    // A gateway status means we never reached the app: the unreachable spell
-    // reports that once, on recovery (lib/connection.ts).
-    if (isNetworkError(e)) return null;
     // The server answered 5xx, so it has recorded its own fault already. The
     // browser's half (which screen) is kept at `notice`, which never emails.
     if (e.status >= 500) return "notice";

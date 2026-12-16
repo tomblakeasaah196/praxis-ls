@@ -65,6 +65,51 @@ describe("the live connection failing to connect", () => {
     expect(reportMock).toHaveBeenCalledWith(expect.objectContaining({ kind: "socket", name: "SocketConnectError" }));
   });
 
+  /**
+   * Fault 40de9b7f (came back 11/12 and 14/12/2026): "Live connection could not
+   * connect: websocket error" after only 3 attempts. socket.io retries every 1
+   * to 5 s, so 3 attempts cannot span 30 s of a page that is awake: the phone
+   * slept (or the tab was frozen) between them, and the outage clock kept
+   * running through the sleep. Time the page was not running is not an outage.
+   */
+  it("does not count time the device was asleep between two attempts", async () => {
+    const { getCommsSocket } = await import("./comms-socket");
+    getCommsSocket();
+
+    const wsError = () => Object.assign(new Error("websocket error"), { type: "TransportError" });
+    fire("connect_error", wsError());
+    // The screen goes off for ten minutes; nothing runs on the page.
+    vi.setSystemTime(Date.now() + 10 * 60_000);
+    // It wakes, and its first two attempts land before the network is back.
+    fire("connect_error", wsError());
+    vi.setSystemTime(Date.now() + 2_000);
+    fire("connect_error", wsError());
+    expect(reportMock).not.toHaveBeenCalled();
+
+    // A real outage after waking is still reported: retries a few seconds
+    // apart for longer than half a minute.
+    for (let i = 0; i < 8; i++) {
+      vi.setSystemTime(Date.now() + 5_000);
+      fire("connect_error", wsError());
+    }
+    expect(reportMock).toHaveBeenCalledTimes(1);
+    expect(reportMock).toHaveBeenCalledWith(expect.objectContaining({ name: "SocketConnectError" }));
+  });
+
+  it("starts the clock again when the app comes back into view", async () => {
+    const { getCommsSocket } = await import("./comms-socket");
+    getCommsSocket();
+    fire("connect_error", timeout());
+    vi.setSystemTime(Date.now() + 25_000);
+    // Hidden and shown again: whatever ran while hidden is not what the person saw.
+    Object.defineProperty(document, "visibilityState", { value: "visible", configurable: true });
+    document.dispatchEvent(new Event("visibilitychange"));
+    vi.setSystemTime(Date.now() + 6_000);
+    fire("connect_error", timeout());
+    fire("connect_error", timeout());
+    expect(reportMock).not.toHaveBeenCalled();
+  });
+
   it("starts the clock again after a sign-out, so an old run of failures is not counted", async () => {
     const { getCommsSocket, disconnectCommsSocket } = await import("./comms-socket");
     getCommsSocket();

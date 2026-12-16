@@ -25,7 +25,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NOT_A_MEMBER` | `PERMISSION_DENIED` | 7× |
 | `NOT_YOURS` | `PERMISSION_DENIED` | 3× |
 
-## All codes (883)
+## All codes (884)
 
 | Code | Status | Raised | Alias of |
 |---|---|---|---|
@@ -172,6 +172,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `BASE_CURRENCY_CORRUPT` | — | 1× | — |
 | `BASE_CURRENCY_LOCKED` | 409 | 1× | — |
 | `BEFORE_BOOKS` | — | 1× | — |
+| `BRANDING_READ_SLOW` | 500 | 1× | — |
 | `BREACHED_PASSWORD` | 422 | 1× | — |
 | `BUDGET_EXHAUSTED` | 422 | 1× | — |
 | `BUNDLE_TOO_LARGE` | 413 | 1× | — |
