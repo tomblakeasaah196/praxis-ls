@@ -44,13 +44,18 @@ export function onBuildAnnounced(
   return true;
 }
 
-/** Ask the service worker to fetch the rest of this build (public/sw-warm.js). */
-export function askToWarm(nav: Navigator = navigator): boolean {
+/**
+ * Ask the service worker to fetch the rest of this build (public/sw-warm.js).
+ * It names the build this page RUNS, so the device keeps that build's screens
+ * even after later deploys, for offline use (owner 16/12/2026: 7 days after a
+ * tab on it last asked).
+ */
+export function askToWarm(nav: Navigator = navigator, build: string | null = runningBuild()): boolean {
   const sw = nav.serviceWorker;
   if (!sw || !sw.controller) return false;
   // A person who asked their browser to save data gets screens on demand only.
   const conn = (nav as Navigator & { connection?: { saveData?: boolean } }).connection;
   if (conn?.saveData) return false;
-  sw.controller.postMessage({ type: "PRAXIS_WARM" });
+  sw.controller.postMessage(build ? { type: "PRAXIS_WARM", build } : { type: "PRAXIS_WARM" });
   return true;
 }
