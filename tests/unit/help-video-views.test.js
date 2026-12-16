@@ -104,7 +104,7 @@ describe("the SQL", () => {
   const repo = read("src/modules/help/help-video-views.repo.js");
 
   it("never lets the seconds watched run ahead of the time since the view opened", () => {
-    expect(repo).toMatch(/LEAST\(GREATEST\(watched_seconds, \$4::int\), CEIL\(EXTRACT\(EPOCH FROM now\(\) - opened_at\)\)::int \+ 5\)/);
+    expect(repo).toMatch(/LEAST\(GREATEST\(watched_seconds, \$4::int\), CEIL\(date_part\('epoch', now\(\) - opened_at\)\)::int \+ 5\)/);
   });
 
   it("finishes at 90% only with half the video played, and never unfinishes", () => {

@@ -26,7 +26,7 @@ async function progress(client, { viewId, slug, userId, watched, furthest, ended
   const { rows } = await client.query(
     `WITH next AS (
        SELECT view_id,
-              LEAST(GREATEST(watched_seconds, $4::int), CEIL(EXTRACT(EPOCH FROM now() - opened_at))::int + 5) AS watched,
+              LEAST(GREATEST(watched_seconds, $4::int), CEIL(date_part('epoch', now() - opened_at))::int + 5) AS watched,
               GREATEST(furthest_seconds, LEAST($5::int, duration_seconds)) AS furthest,
               duration_seconds AS duration,
               finished
