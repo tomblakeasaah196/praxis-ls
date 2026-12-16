@@ -42,7 +42,7 @@ Overview counts what wants attention, and each figure opens the tab it counts.
 
 | Part | What it shows |
 |---|---|
-| **Approvals Waiting** | Requests waiting for a decision, all of them, not only yours ([Approvals](#ctl-approvals)) |
+| **Approvals Waiting** | Requests waiting for a decision you may take ([Approvals](#ctl-approvals)) |
 | **Open Compliance Flags** | Problems the compliance checks found and nobody has dealt with ([Compliance Flags](#ctl-flags)) |
 | **Documents** | The documents in your Library, and how many arrived this month |
 | **AI Spend This Month** | What Praxis AI cost this month, and the budget it stops at ([AI Control](#ctl-ai)) |
@@ -51,10 +51,12 @@ Overview counts what wants attention, and each figure opens the tab it counts.
 You see the figures for what you can open: someone who cannot open Approvals has no **Approvals
 Waiting**.
 
+[Watch: what Overview counts](video:ctl2-decisions-and-the-record@00:28)
+
 ## Approvals {#ctl-approvals screen=/control/approvals}
 
-Approvals lists every request waiting for a decision at your company, in LIVE. A request in TEST
-applies at once and never waits.
+Approvals lists the requests waiting for a decision you may take, in LIVE: those whose step you may
+decide, and every one for the CEO. A request in TEST applies at once and never waits.
 
 Deciding one is explained where you meet it: from **Awaiting Me** on your day
 ([Read an Alert or an Approval](#ws-today-alerts)), on a client or supplier
@@ -87,6 +89,10 @@ item.
 
 Every decision is in the [Audit Log](#ctl-audit): who decided, which step, and the reason for a
 rejection.
+
+[Watch: deciding a request](video:ctl2-decisions-and-the-record@00:39)
+
+[Watch: approving on a phone](video:ctl2-decisions-and-the-record@01:22)
 
 #### Messages You May See
 
@@ -131,6 +137,8 @@ A new company starts with these chains:
 
 The other events need no approval until your company sets one up.
 
+[Watch: reading a chain](video:ctl2-decisions-and-the-record@01:39)
+
 ### Change a Chain {#ctl-chain-edit needs="MOD-67 edit"}
 
 1. Open [Control · Approval Chains](/control/approval-chains) and press the chain. Its window opens on
@@ -164,6 +172,8 @@ authority the step asks for ([Give Someone Access](#ctl-user-access)).
 
 **Chain On**, beside the name, pauses a chain: nothing new waits on it until it is switched on again.
 
+[Watch: adding a step to a chain](video:ctl2-decisions-and-the-record@02:23)
+
 ### Turn Approval Off or On {#ctl-chain-none needs="MOD-67 edit"}
 
 1. On the event's row, press **Needs No Approval**.
@@ -176,11 +186,15 @@ To check it again, press **Needs Approval** on its row under **No Approval Neede
 switched off, so you can look at it before you switch it on. An event with no chain yet has **Set Up
 Chain**, which starts one with no steps.
 
+[Watch: turning approval off, or keeping it](video:ctl2-decisions-and-the-record@03:33)
+
 ### Read a Chain's History {#ctl-chain-history}
 
 1. Open the chain.
 2. Press **History**. Each version shows who saved it, when, what changed and the steps it had.
    **Current** is the one in force.
+
+[Watch: a chain's history](video:ctl2-decisions-and-the-record@03:23)
 
 #### Messages You May See
 
@@ -214,6 +228,8 @@ worst first.
 The severities, worst first: **Hard Block**, **Escalated**, **Red**, **Soft Block**, **Warning**,
 **Info**.
 
+[Watch: what the checks found](video:ctl2-decisions-and-the-record@03:58)
+
 ### Deal With a Flag {#ctl-flag-act needs="MOD-65 edit"}
 
 1. Open [Control · Compliance Flags](/control/compliance-flags).
@@ -225,6 +241,8 @@ The severities, worst first: **Hard Block**, **Escalated**, **Red**, **Soft Bloc
    - **Open Record**, for anything else, such as a date to correct.
 3. The flag closes at the next check once the problem is gone. Press **Run Checks** to check now.
 
+[Watch: the action on each problem](video:ctl2-decisions-and-the-record@04:18)
+
 ### Waive a Flag {#ctl-flag-waive needs="MOD-65 edit"}
 
 When a rule does not apply, such as a tax certificate a client is exempt from:
@@ -234,6 +252,8 @@ When a rule does not apply, such as a tax certificate a client is exempt from:
 
 The flag moves to **Waived**, with your reason and your name, and the Audit Log records it. On
 **Waived**, **Revoke** brings it back at the next check if the problem is still there.
+
+[Watch: waiving a flag](video:ctl2-decisions-and-the-record@04:27)
 
 #### Messages You May See
 
@@ -263,6 +283,8 @@ Users lists everyone who signs in to Praxis at your company.
 
 Logins are always LIVE. TEST and LIVE share the same people.
 
+[Watch: the list of users](video:ctl1-people-and-access@00:29)
+
 ### Add a User {#ctl-user-new needs="MOD-67 create"}
 
 1. Open [Control · Users](/control/users) and press **New User**.
@@ -283,6 +305,8 @@ Logins are always LIVE. TEST and LIVE share the same people.
 4. Press **Create User**.
 
 A role adds access. Someone with no role signs in to My Workspace and nothing else.
+
+[Watch: adding a colleague](video:ctl1-people-and-access@01:27)
 
 ### Give Someone Access {#ctl-user-access}
 
@@ -305,6 +329,10 @@ Ask another administrator.
 
 The CEO's page says **Always Full Access**: the CEO passes every check.
 
+[Watch: giving someone access](video:ctl1-people-and-access@03:19)
+
+[Watch: access on a phone](video:ctl1-people-and-access@04:45)
+
 ### Suspend or Lock Someone {#ctl-user-suspend needs="MOD-67 edit"}
 
 1. Press **Edit** on their row.
@@ -313,6 +341,8 @@ The CEO's page says **Always Full Access**: the CEO passes every check.
 They are signed out everywhere at once, and cannot sign in until their status is **Active** again.
 Everything they did keeps their name. Locked is what Praxis does by itself after too many wrong
 passwords; you may also set it yourself.
+
+[Watch: suspending someone](video:ctl1-people-and-access@02:19)
 
 ### Send an Invitation or Set a Password {#ctl-user-invite needs="MOD-67 edit"}
 
@@ -323,6 +353,8 @@ passwords; you may also set it yourself.
   but them knows it.
 - **Reset Authenticator**, when they lost the phone with their authenticator app: they sign in with their
   password alone until they set a new one up.
+
+[Watch: sending the invitation again](video:ctl1-people-and-access@02:12)
 
 ### Remove a User {#ctl-user-remove needs="MOD-67 delete"}
 
@@ -337,12 +369,16 @@ the roles they had.
 
 You cannot remove yourself, or the last CEO.
 
+[Watch: removing a user](video:ctl1-people-and-access@02:45)
+
 ### A CEO's Account {#ctl-user-ceo}
 
 Only a CEO changes a CEO's email, username, employee record, status, roles or password, resets their
 authenticator, or sends them an invitation. Anyone else sees the CEO's row with **Access** alone.
 
 When anyone's email changes, Praxis also writes to the old address, so the person knows.
+
+[Watch: the managing director's account](video:ctl1-people-and-access@07:19)
 
 #### Messages You May See
 
@@ -373,14 +409,18 @@ extra access given to them alone.
 | **Origin** | **Starter**, one a new company starts with, or **Yours**, one your company made |
 | **Open** | Its page: what it may do, the fields it does not see and its Control Tower band |
 
+[Watch: the list of roles](video:ctl1-people-and-access@04:59)
+
 ### Make a Role {#ctl-role-new needs="MOD-67 create"}
 
 1. Open [Control · Roles](/control/roles) and press **New Role**.
 2. Give it a **Name** and a **Description**.
-3. Under **Start From**, pick a role to copy what it may do, or **An empty role**.
+3. {needs="MOD-67 approve"} Under **Start From**, pick a role to copy what it may do, or **An empty role**.
 4. Tick **Line Manager** if people with this role are offered as validators of a costing. An approval
    chain's line manager step does not use it: it asks the requester's own manager.
 5. Press **Create Role**.
+
+[Watch: making a role](video:ctl1-people-and-access@05:11)
 
 ### Change What a Role Can Do {#ctl-role-access needs="MOD-67 approve"}
 
@@ -404,6 +444,8 @@ the top of their Control Tower.
 
 Someone who may not change what roles can do sees **Read Only** over the levels: they can still give
 the role to people in Users. The CEO role says **Always Full Access** and cannot be limited.
+
+[Watch: copying a role's access](video:ctl1-people-and-access@05:45)
 
 #### Messages You May See
 
@@ -433,6 +475,8 @@ client portal, and auditors, to your Audit Log.
 When your company's client portal is not switched on, the screen says **The client portal is off.**:
 nobody can add a client login until Praxis switches it on. Auditors are not affected.
 
+[Watch: people from outside](video:ctl1-people-and-access@06:29)
+
 ### Add an Auditor {#ctl-portal-auditor needs="MOD-67 edit"}
 
 1. Open [Control · Portal Access](/control/portal-access) and press **Add Auditor**.
@@ -442,6 +486,8 @@ nobody can add a client login until Praxis switches it on. Auditors are not affe
 
 Until that day, they read your whole Audit Log and may ask any member of staff a question in Smart
 Comms. **Read Conversations** shows what they asked.
+
+[Watch: adding an auditor](video:ctl1-people-and-access@06:44)
 
 ### Add a Client Login {#ctl-portal-client needs="MOD-67 edit or MOD-29 create"}
 
@@ -481,12 +527,16 @@ something Praxis AI did. Nobody can change it or delete from it, not even the CE
 In TEST, **Log** shows what was done in TEST. People, roles and access are always changed in LIVE, so
 they are in the LIVE log; the screen says **This is the TEST log.**
 
+[Watch: what the Audit Log keeps](video:ctl2-decisions-and-the-record@04:57)
+
 ### Find What Happened {#ctl-audit-find}
 
 1. Open [Control · Audit Log](/control/audit).
 2. Pick a period: **Today**, **Last 7 Days**, **Last 30 Days**, **Last 90 Days** or **Everything**.
 3. Type a person, an action, a record or a module in the search, such as `Brice`.
 4. Press a row to see who did it, when, and what it changed.
+
+[Watch: finding what happened](video:ctl2-decisions-and-the-record@05:12)
 
 ### Run an Access Review {#ctl-audit-review needs="MOD-69 create"}
 
@@ -501,10 +551,14 @@ Once or twice a year, look at who has which roles, and record that you checked.
 > **Important:** A review is a record. Marking someone to remove does not change their access: remove the
 > role in [Users](#ctl-user-access).
 
+[Watch: an access review](video:ctl2-decisions-and-the-record@05:40)
+
 ### Restore a Deleted Record {#ctl-audit-restore needs="MOD-69 edit"}
 
 1. On **Restore Queue**, find the record and press **Request Restore**.
 2. Someone else approves it: the person who deleted a record cannot be the one who restores it.
+
+[Watch: the Restore Queue](video:ctl2-decisions-and-the-record@06:24)
 
 #### Messages You May See
 
@@ -533,6 +587,8 @@ everyone until the 1st of next month or until the budget is raised.
 Who may use Praxis AI is a line in each role ([Change What a Role Can Do](#ctl-role-access)), not
 here.
 
+[Watch: what Praxis AI cost](video:ctl2-decisions-and-the-record@06:32)
+
 ### Set the Monthly Budget {#ctl-ai-budget needs="MOD-70 approve"}
 
 1. Open [Control · AI Control](/control/ai) and press **Settings**.
@@ -543,6 +599,8 @@ here.
 A budget lower than what is already spent stops Praxis AI at once: **Stop Praxis AI for this month?**
 asks first, and **Set Budget and Stop** confirms. **AI Features**, in the same window, switches
 Praxis AI's suggestions on or off.
+
+[Watch: setting the monthly budget](video:ctl2-decisions-and-the-record@06:48)
 
 #### Messages You May See
 

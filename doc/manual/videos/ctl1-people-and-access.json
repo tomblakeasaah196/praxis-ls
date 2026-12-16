@@ -1,0 +1,709 @@
+{
+  "schema": 1,
+  "slug": "ctl1-people-and-access",
+  "title": {
+    "fr": "Control, partie 1 : les personnes et leurs accès",
+    "en": "Control, Part 1: People and Access"
+  },
+  "series": "Control",
+  "part": 1,
+  "parts": 2,
+  "voice": "fr",
+  "duration": 485.77,
+  "file": "Praxis-LS-11-Personnes-Acces-FR-EN.mp4",
+  "captions": {
+    "en": "Praxis-LS-11-Personnes-Acces-FR-EN.en.vtt",
+    "fr": "Praxis-LS-11-Personnes-Acces-FR-EN.fr.vtt"
+  },
+  "poster": "Praxis-LS-11-Personnes-Acces-FR-EN.jpg",
+  "routes": [
+    "/control/users",
+    "/control/roles",
+    "/control/portal-access"
+  ],
+  "chapters": [
+    {
+      "n": 1,
+      "title": {
+        "fr": "Bienvenue",
+        "en": "Welcome"
+      },
+      "start": 0,
+      "end": 29.4
+    },
+    {
+      "n": 2,
+      "title": {
+        "fr": "La liste des utilisateurs",
+        "en": "The list of users"
+      },
+      "start": 29.4,
+      "end": 87.3
+    },
+    {
+      "n": 3,
+      "title": {
+        "fr": "Ajouter une collègue",
+        "en": "Adding a colleague"
+      },
+      "start": 87.3,
+      "end": 139.46
+    },
+    {
+      "n": 4,
+      "title": {
+        "fr": "Suspendre, retirer, restaurer",
+        "en": "Suspending, removing, restoring"
+      },
+      "start": 139.46,
+      "end": 199.1
+    },
+    {
+      "n": 5,
+      "title": {
+        "fr": "Donner des accès à une personne",
+        "en": "Giving someone access"
+      },
+      "start": 199.1,
+      "end": 299.41
+    },
+    {
+      "n": 6,
+      "title": {
+        "fr": "Les rôles",
+        "en": "Roles"
+      },
+      "start": 299.41,
+      "end": 388.67
+    },
+    {
+      "n": 7,
+      "title": {
+        "fr": "Les personnes extérieures",
+        "en": "People from outside"
+      },
+      "start": 388.67,
+      "end": 439.4
+    },
+    {
+      "n": 8,
+      "title": {
+        "fr": "Le compte du directeur général",
+        "en": "The managing director's account"
+      },
+      "start": 439.4,
+      "end": 465.83
+    },
+    {
+      "n": 9,
+      "title": {
+        "fr": "Pour conclure",
+        "en": "Wrapping up"
+      },
+      "start": 465.83,
+      "end": 485.77
+    }
+  ],
+  "cues": [
+    {
+      "start": 0.35,
+      "end": 6.79,
+      "chapter": 1,
+      "route": null,
+      "fr": "Bienvenue dans la première vidéo sur «Control» : les personnes qui travaillent dans Praxis, et ce que chacune peut faire.",
+      "en": "Welcome to the first video about Control: the people who work in Praxis, and what each of them may do."
+    },
+    {
+      "start": 7.49,
+      "end": 14.63,
+      "chapter": 1,
+      "route": null,
+      "fr": "Nous verrons les utilisateurs, les rôles, les personnes extérieures qui se connectent, et le compte du directeur général.",
+      "en": "We will see users, roles, the people from outside who sign in, and the managing director's account."
+    },
+    {
+      "start": 15.33,
+      "end": 19.4,
+      "chapter": 1,
+      "route": null,
+      "fr": "L'application reste en anglais, et les noms de boutons sont dits en anglais.",
+      "en": "The application stays in English, and button names are spoken in English."
+    },
+    {
+      "start": 20.1,
+      "end": 26.15,
+      "chapter": 1,
+      "route": null,
+      "fr": "Vous rencontrerez Josiane Ekambi, l'administratrice, et Patrick Etoundi, le directeur général.",
+      "en": "You will meet Josiane Ekambi, the administrator, and Patrick Etoundi, the managing director."
+    },
+    {
+      "start": 26.85,
+      "end": 28.95,
+      "chapter": 1,
+      "route": null,
+      "fr": "Les personnes et les données sont fictives.",
+      "en": "The people and data are fictional."
+    },
+    {
+      "start": 29.75,
+      "end": 36.61,
+      "chapter": 2,
+      "route": "/control/users",
+      "fr": "«Control» se trouve dans «Configure». Ses onglets vont du quotidien à l'occasionnel. Josiane ouvre «Users».",
+      "en": "Control is under Configure. Its tabs run from the daily to the occasional. Josiane opens Users."
+    },
+    {
+      "start": 37.31,
+      "end": 46.16,
+      "chapter": 2,
+      "route": "/control/users",
+      "fr": "La plupart des gens ne voient ici que «Overview» et «Compliance Flags». Le reste est pour l'administrateur, la direction et le directeur général.",
+      "en": "Most people only see Overview and Compliance Flags here. The rest is for the administrator, management and the managing director."
+    },
+    {
+      "start": 46.87,
+      "end": 54.71,
+      "chapter": 2,
+      "route": "/control/users",
+      "fr": "En haut : combien de personnes, combien peuvent se connecter, combien ne le peuvent pas, et combien utilisent une application d'authentification.",
+      "en": "At the top: how many people, how many can sign in, how many cannot, and how many use an authenticator app."
+    },
+    {
+      "start": 55.41,
+      "end": 61.02,
+      "chapter": 2,
+      "route": "/control/users",
+      "fr": "Les filtres trient par statut. «Archived» réunit les personnes retirées après avoir travaillé ici.",
+      "en": "The filters sort by status. Archived holds the people removed after they had worked here."
+    },
+    {
+      "start": 61.72,
+      "end": 66.88,
+      "chapter": 2,
+      "route": "/control/users",
+      "fr": "Chaque ligne donne le statut, l'authentification en deux étapes, et la dernière connexion.",
+      "en": "Each row gives the status, two-step sign-in, and the last sign-in."
+    },
+    {
+      "start": 67.58,
+      "end": 72.42,
+      "chapter": 2,
+      "route": "/control/users",
+      "fr": "«Edit» change le nom, l'adresse, le statut. «Access» ouvre la page de ses accès.",
+      "en": "Edit changes the name, the address, the status. Access opens the page of their access."
+    },
+    {
+      "start": 73.12,
+      "end": 80.68,
+      "chapter": 2,
+      "route": "/control/users",
+      "fr": "Le menu à trois points envoie une invitation, fixe un mot de passe, réinitialise l'authentification, ou retire la personne.",
+      "en": "The three-dot menu sends an invitation, sets a password, resets the authenticator, or removes the person."
+    },
+    {
+      "start": 81.38,
+      "end": 86.85,
+      "chapter": 2,
+      "route": "/control/users",
+      "fr": "Les connexions sont toujours dans «LIVE» : «TEST» et «LIVE» partagent les mêmes personnes.",
+      "en": "Sign-ins are always in LIVE: TEST and LIVE share the same people."
+    },
+    {
+      "start": 87.65,
+      "end": 91.72,
+      "chapter": 3,
+      "route": "/control/users",
+      "fr": "Amina Ndoumbe arrive au magasin. Josiane appuie sur «New User».",
+      "en": "Amina Ndoumbe is joining the warehouse. Josiane presses “New User”."
+    },
+    {
+      "start": 92.42,
+      "end": 97.35,
+      "chapter": 3,
+      "route": "/control/users",
+      "fr": "Elle tape son nom complet, puis son adresse de travail. Amina se connectera avec.",
+      "en": "She types her full name, then her work address. Amina will sign in with it."
+    },
+    {
+      "start": 101.21,
+      "end": 106.86,
+      "chapter": 3,
+      "route": "/control/users",
+      "fr": "«Employee» relie le compte à sa fiche du personnel, quand elle existe. Le statut est «Active».",
+      "en": "Employee links the account to her staff record, when there is one. The status is Active."
+    },
+    {
+      "start": 107.56,
+      "end": 115.21,
+      "chapter": 3,
+      "route": "/control/users",
+      "fr": "Sous «Roles», elle appuie sur «Warehouse (WMS)». Un rôle ajoute des accès ; sans rôle, on n'ouvre que «My Workspace».",
+      "en": "Under Roles, she presses Warehouse (WMS). A role adds access; with no role, a person opens My Workspace alone."
+    },
+    {
+      "start": 115.92,
+      "end": 122.5,
+      "chapter": 3,
+      "route": "/control/users",
+      "fr": "L'invitation reste cochée : Amina reçoit un lien valable soixante-douze heures, et choisit elle-même son mot de passe.",
+      "en": "The invitation stays ticked: Amina gets a link good for seventy-two hours, and chooses her own password."
+    },
+    {
+      "start": 123.2,
+      "end": 127.32,
+      "chapter": 3,
+      "route": "/control/users",
+      "fr": "Personne d'autre ne le connaît jamais. Josiane appuie sur «Create User».",
+      "en": "Nobody else ever knows it. Josiane presses “Create User”."
+    },
+    {
+      "start": 128.14,
+      "end": 131.52,
+      "chapter": 3,
+      "route": "/control/users",
+      "fr": "Amina est dans la liste, active, sans connexion pour l'instant.",
+      "en": "Amina is on the list, active, with no sign-in yet."
+    },
+    {
+      "start": 132.22,
+      "end": 139.01,
+      "chapter": 3,
+      "route": "/control/users",
+      "fr": "Si son lien expire, «Send Invitation», dans le menu de sa ligne, en envoie un nouveau. L'ancien cesse de fonctionner.",
+      "en": "If her link runs out, Send Invitation, in her row's menu, sends a new one. The old one stops working."
+    },
+    {
+      "start": 139.81,
+      "end": 144.7,
+      "chapter": 4,
+      "route": "/control/users",
+      "fr": "Carine Fokou part trois mois en congé. Josiane appuie sur «Edit» sur sa ligne.",
+      "en": "Carine Fokou is away for three months. Josiane presses Edit on her row."
+    },
+    {
+      "start": 145.4,
+      "end": 150.65,
+      "chapter": 4,
+      "route": "/control/users",
+      "fr": "Dans «Status», elle choisit «Suspended», puis appuie sur «Save Changes».",
+      "en": "In Status, she picks Suspended, then presses “Save Changes”."
+    },
+    {
+      "start": 151.75,
+      "end": 157.22,
+      "chapter": 4,
+      "route": "/control/users",
+      "fr": "Carine est déconnectée partout à la fois, et ne peut plus se connecter. Ce qu'elle a fait garde son nom.",
+      "en": "Carine is signed out everywhere at once, and cannot sign in. What she did keeps her name."
+    },
+    {
+      "start": 157.91,
+      "end": 164.61,
+      "chapter": 4,
+      "route": "/control/users",
+      "fr": "«Locked», c'est ce que fait Praxis seul après trop de mauvais mots de passe. On le remet à «Active» de la même façon.",
+      "en": "Locked is what Praxis does by itself after too many wrong passwords. Set it back to Active the same way."
+    },
+    {
+      "start": 165.32,
+      "end": 169.83,
+      "chapter": 4,
+      "route": "/control/users",
+      "fr": "Amina, elle, ne viendra finalement pas. Menu de sa ligne, puis «Remove User».",
+      "en": "Amina, as it turns out, is not coming. Her row's menu, then “Remove User”."
+    },
+    {
+      "start": 170.53,
+      "end": 175.98,
+      "chapter": 4,
+      "route": "/control/users",
+      "fr": "La fenêtre dit ce qui va se passer : Amina ne s'est jamais connectée, donc son compte est supprimé.",
+      "en": "The window says what will happen: Amina never signed in, so her account is deleted."
+    },
+    {
+      "start": 176.68,
+      "end": 179.38,
+      "chapter": 4,
+      "route": "/control/users",
+      "fr": "Josiane confirme avec «Remove User».",
+      "en": "Josiane confirms with “Remove User”."
+    },
+    {
+      "start": 180.08,
+      "end": 187.06,
+      "chapter": 4,
+      "route": "/control/users",
+      "fr": "Quelqu'un qui s'est déjà connecté est archivé, pas supprimé : il disparaît des listes, et son nom reste sur tout ce qu'il a fait.",
+      "en": "Someone who has signed in before is archived, not deleted: gone from lists, with their name kept on all they did."
+    },
+    {
+      "start": 187.76,
+      "end": 193.4,
+      "chapter": 4,
+      "route": "/control/users",
+      "fr": "Rodrigue Essomba a quitté l'entreprise en octobre. «Restore» le ramènerait, avec les rôles qu'il avait.",
+      "en": "Rodrigue Essomba left the company in October. Restore would bring him back, with the roles he had."
+    },
+    {
+      "start": 194.1,
+      "end": 198.65,
+      "chapter": 4,
+      "route": "/control/users",
+      "fr": "On ne peut ni se retirer soi-même, ni retirer le dernier directeur général.",
+      "en": "Nobody can remove themselves, or the last CEO."
+    },
+    {
+      "start": 199.45,
+      "end": 206.15,
+      "chapter": 5,
+      "route": "/control/users",
+      "fr": "Patrick Etoundi, le directeur général, ouvre les accès de Nadège Tchouameni, la responsable des opérations.",
+      "en": "Patrick Etoundi, the managing director, opens the access of Nadège Tchouameni, the Operations Manager."
+    },
+    {
+      "start": 206.85,
+      "end": 214.79,
+      "chapter": 5,
+      "route": "/control/users",
+      "fr": "«Roles» : on appuie sur un rôle pour le donner ou le retirer, puis sur «Save Roles». Nadège a «Management» et «Operations».",
+      "en": "Roles: press a role to give it or take it away, then “Save Roles”. Nadège has Management and Operations."
+    },
+    {
+      "start": 215.49,
+      "end": 220.92,
+      "chapter": 5,
+      "route": "/control/users",
+      "fr": "«Extra Access» donne à elle seule plus que ses rôles : une famille d'écrans, ou un écran, à un niveau.",
+      "en": "Extra Access gives her alone more than her roles do: a family of screens, or one screen, at a level."
+    },
+    {
+      "start": 221.62,
+      "end": 226.95,
+      "chapter": 5,
+      "route": "/control/users",
+      "fr": "Elle doit suivre la facturation de ses dossiers. Dans «Transact», Patrick choisit «View».",
+      "en": "She needs to follow her files' billing. In Transact, Patrick picks View."
+    },
+    {
+      "start": 227.65,
+      "end": 231.76,
+      "chapter": 5,
+      "route": "/control/users",
+      "fr": "C'est enregistré aussitôt. «Modules» descend au niveau de chaque écran.",
+      "en": "It is saved at once. Modules goes down to each screen."
+    },
+    {
+      "start": 232.46,
+      "end": 237.48,
+      "chapter": 5,
+      "route": "/control/users",
+      "fr": "«Copy access from» lui donnerait exactement les rôles et les accès de quelqu'un d'autre.",
+      "en": "Copy access from would give her exactly someone else's roles and access."
+    },
+    {
+      "start": 238.18,
+      "end": 246.19,
+      "chapter": 5,
+      "route": "/control/users",
+      "fr": "Sous «Signing Authorities», Patrick appuie sur «Validating Authority» : une étape d'un circuit d'approbation peut la demander.",
+      "en": "Under Signing Authorities, Patrick presses Validating Authority: an approval chain's step can ask for it."
+    },
+    {
+      "start": 246.89,
+      "end": 252.96,
+      "chapter": 5,
+      "route": "/control/users",
+      "fr": "«Branch Access» limite les dossiers qu'elle voit à des agences ou des services. Sans rien coché, elle voit tout.",
+      "en": "Branch Access limits the records she sees to branches or departments. With nothing pressed, she sees everything."
+    },
+    {
+      "start": 253.66,
+      "end": 257.68,
+      "chapter": 5,
+      "route": "/control/users",
+      "fr": "«Sessions» montre où elle est connectée. «Sign Out» en termine une.",
+      "en": "Sessions shows where she is signed in. Sign Out ends one."
+    },
+    {
+      "start": 258.48,
+      "end": 262.79,
+      "chapter": 5,
+      "route": "/control/users",
+      "fr": "Josiane ouvre aussi les accès de Brice Mbarga. Elle peut changer ses rôles.",
+      "en": "Josiane opens Brice Mbarga's access too. She can change his roles."
+    },
+    {
+      "start": 263.49,
+      "end": 270.79,
+      "chapter": 5,
+      "route": "/control/users",
+      "fr": "Mais «Extra Access» et «Signing Authorities» restent au directeur général, sauf s'il les confie à un autre rôle.",
+      "en": "But Extra Access and Signing Authorities stay with the managing director, unless he gives them to another role."
+    },
+    {
+      "start": 271.49,
+      "end": 278.23,
+      "chapter": 5,
+      "route": "/control/users",
+      "fr": "Trois choses ne sont jamais permises : changer ses propres accès, donner plus que ce qu'on a, et changer un rôle qu'on détient.",
+      "en": "Three things are never allowed: changing your own access, giving more than you hold, and changing a role you hold."
+    },
+    {
+      "start": 278.93,
+      "end": 284.55,
+      "chapter": 5,
+      "route": "/control/users",
+      "fr": "Sur sa propre page, Josiane lit «This Is You». Il faut demander à un autre administrateur.",
+      "en": "On her own page, Josiane reads This Is You. Another administrator has to do it."
+    },
+    {
+      "start": 285.35,
+      "end": 289.25,
+      "chapter": 5,
+      "route": "/control/users",
+      "fr": "Sur son téléphone, chaque personne est une carte, avec les mêmes boutons.",
+      "en": "On her phone, each person is a card, with the same buttons."
+    },
+    {
+      "start": 289.94,
+      "end": 294.52,
+      "chapter": 5,
+      "route": "/control/users",
+      "fr": "Josiane fait défiler la liste, puis touche «Access» sur la carte de Lydie Abena.",
+      "en": "Josiane scrolls the list, then taps Access on Lydie Abena's card."
+    },
+    {
+      "start": 295.22,
+      "end": 298.96,
+      "chapter": 5,
+      "route": "/control/users",
+      "fr": "Ses rôles, ses accès et ses sessions tiennent sur l'écran, l'un sous l'autre.",
+      "en": "Her roles, her access and her sessions fit on the screen, one under the other."
+    },
+    {
+      "start": 299.77,
+      "end": 304.35,
+      "chapter": 6,
+      "route": "/control/roles",
+      "fr": "Un rôle, c'est un métier, et ce qu'il peut faire dans Praxis. «Roles» les liste.",
+      "en": "A role is a kind of job, and what it may do in Praxis. Roles lists them."
+    },
+    {
+      "start": 305.05,
+      "end": 311.07,
+      "chapter": 6,
+      "route": "/control/roles",
+      "fr": "«Origin» dit «Starter» pour un rôle de départ, ou «Yours» pour un rôle créé par votre entreprise.",
+      "en": "Origin says Starter for a role a new company starts with, or Yours for one your company made."
+    },
+    {
+      "start": 311.77,
+      "end": 317.13,
+      "chapter": 6,
+      "route": "/control/roles",
+      "fr": "L'entreprise prend en charge ses déclarations en douane. Josiane appuie sur «New Role».",
+      "en": "The company is taking its customs declarations in house. Josiane presses “New Role”."
+    },
+    {
+      "start": 317.83,
+      "end": 321.61,
+      "chapter": 6,
+      "route": "/control/roles",
+      "fr": "Elle lui donne un nom, «Customs Declarant», et une description.",
+      "en": "She gives it a name, Customs Declarant, and a description."
+    },
+    {
+      "start": 325.13,
+      "end": 332,
+      "chapter": 6,
+      "route": "/control/roles",
+      "fr": "«Line Manager» se coche quand ce rôle valide les coûts de revient. Elle le laisse décoché, et appuie sur «Create Role».",
+      "en": "Line Manager is ticked when this role validates costings. She leaves it clear, and presses “Create Role”."
+    },
+    {
+      "start": 332.7,
+      "end": 341.02,
+      "chapter": 6,
+      "route": "/control/roles",
+      "fr": "La page du rôle s'ouvre. Josiane lit «Read Only» : sur une nouvelle entreprise, seul le directeur général change ce qu'un rôle peut faire.",
+      "en": "The role's page opens. Josiane reads Read Only: on a new company, only the managing director changes what a role may do."
+    },
+    {
+      "start": 341.72,
+      "end": 345.06,
+      "chapter": 6,
+      "route": "/control/roles",
+      "fr": "Elle peut quand même donner ce rôle aux personnes, dans «Users».",
+      "en": "She can still give this role to people, in Users."
+    },
+    {
+      "start": 345.86,
+      "end": 349.44,
+      "chapter": 6,
+      "route": "/control/roles",
+      "fr": "Patrick ouvre «Customs Declarant» avec «Open».",
+      "en": "Patrick opens Customs Declarant with Open."
+    },
+    {
+      "start": 350.14,
+      "end": 358.79,
+      "chapter": 6,
+      "route": "/control/roles",
+      "fr": "Un déclarant fait le même travail que les opérations sur les dossiers. Dans «Copy access from», Patrick choisit «Operations», puis «Copy».",
+      "en": "A declarant does the same work as operations on the files. In Copy access from, Patrick picks Operations, then Copy."
+    },
+    {
+      "start": 359.49,
+      "end": 366.32,
+      "chapter": 6,
+      "route": "/control/roles",
+      "fr": "La fenêtre prévient : tout ce que peut faire ce rôle devient identique à «Operations». Il appuie sur «Copy Access».",
+      "en": "The window warns: everything this role may do becomes the same as Operations. He presses “Copy Access”."
+    },
+    {
+      "start": 367.02,
+      "end": 375.63,
+      "chapter": 6,
+      "route": "/control/roles",
+      "fr": "Chaque famille a un niveau : «No Access», «View», «Work», «Approve» ou «Full». «Custom» veut dire que les actions ont été réglées une à une.",
+      "en": "Each family has a level: No Access, View, Work, Approve or Full. Custom means the actions were set one by one."
+    },
+    {
+      "start": 376.33,
+      "end": 379.31,
+      "chapter": 6,
+      "route": "/control/roles",
+      "fr": "Le changement s'applique aussitôt à tous ceux qui ont ce rôle.",
+      "en": "The change applies at once to everyone who holds the role."
+    },
+    {
+      "start": 380.01,
+      "end": 388.22,
+      "chapter": 6,
+      "route": "/control/roles",
+      "fr": "«Hidden Fields» cache un champ à ce rôle, un salaire par exemple. «Control Tower Band» choisit les chiffres en haut de sa tour de contrôle.",
+      "en": "Hidden Fields hides a field from the role, such as a salary. Control Tower Band chooses the figures at the top of its Control Tower."
+    },
+    {
+      "start": 389.02,
+      "end": 395.6,
+      "chapter": 7,
+      "route": "/control/portal-access",
+      "fr": "«Portal Access» liste les personnes extérieures qui se connectent : les contacts de vos clients, et les auditeurs.",
+      "en": "Portal Access lists the people from outside who sign in: your clients' contacts, and auditors."
+    },
+    {
+      "start": 396.3,
+      "end": 403.96,
+      "chapter": 7,
+      "route": "/control/portal-access",
+      "fr": "Ici, le portail client n'est pas activé, et l'écran le dit. Les connexions clients attendent que Praxis l'active ; les auditeurs, non.",
+      "en": "Here the client portal is not switched on, and the screen says so. Client logins wait for Praxis to switch it on; auditors do not."
+    },
+    {
+      "start": 404.66,
+      "end": 409.76,
+      "chapter": 7,
+      "route": "/control/portal-access",
+      "fr": "Le cabinet d'audit envoie une deuxième auditrice. Josiane appuie sur «Add Auditor».",
+      "en": "The audit firm is sending a second auditor. Josiane presses “Add Auditor”."
+    },
+    {
+      "start": 410.46,
+      "end": 412.74,
+      "chapter": 7,
+      "route": "/control/portal-access",
+      "fr": "Son adresse, puis son nom : Estelle Mballa.",
+      "en": "Her address, then her name: Estelle Mballa."
+    },
+    {
+      "start": 417,
+      "end": 424.52,
+      "chapter": 7,
+      "route": "/control/portal-access",
+      "fr": "«Last Day of Access» est obligatoire : l'accès d'un auditeur se termine toujours. Josiane appuie sur «Send Invitation».",
+      "en": "Last Day of Access is required: an auditor's access always ends. Josiane presses “Send Invitation”."
+    },
+    {
+      "start": 425.22,
+      "end": 431.7,
+      "chapter": 7,
+      "route": "/control/portal-access",
+      "fr": "Jusqu'à ce jour, Estelle lit tout le journal d'audit, et peut poser une question à n'importe quel membre du personnel.",
+      "en": "Until that day, Estelle reads the whole Audit Log, and may ask any member of staff a question."
+    },
+    {
+      "start": 432.4,
+      "end": 438.95,
+      "chapter": 7,
+      "route": "/control/portal-access",
+      "fr": "«Resend Invitation» renvoie le lien. Le menu de sa ligne montre ses conversations, ou lui retire l'accès.",
+      "en": "Resend Invitation sends the link again. Her row's menu shows her conversations, or removes her access."
+    },
+    {
+      "start": 439.76,
+      "end": 444.91,
+      "chapter": 8,
+      "route": "/control/users",
+      "fr": "Sur la ligne de Patrick, Josiane ne voit que «Access» : pas d'«Edit», pas de menu.",
+      "en": "On Patrick's row, Josiane sees Access alone: no Edit, no menu."
+    },
+    {
+      "start": 445.6,
+      "end": 451.94,
+      "chapter": 8,
+      "route": "/control/users",
+      "fr": "Seul un directeur général change l'adresse, le statut, les rôles ou le mot de passe d'un directeur général.",
+      "en": "Only a CEO changes a CEO's email, status, roles or password."
+    },
+    {
+      "start": 452.64,
+      "end": 460.02,
+      "chapter": 8,
+      "route": "/control/users",
+      "fr": "Sa page dit «Always Full Access» : le directeur général passe tous les contrôles, et ses accès ne peuvent pas être limités.",
+      "en": "His page says Always Full Access: the CEO passes every check, and his access cannot be limited."
+    },
+    {
+      "start": 460.72,
+      "end": 465.38,
+      "chapter": 8,
+      "route": "/control/users",
+      "fr": "Quand l'adresse de quelqu'un change, Praxis écrit aussi à l'ancienne, pour qu'il le sache.",
+      "en": "When anyone's email changes, Praxis also writes to the old address, so they know."
+    },
+    {
+      "start": 466.18,
+      "end": 468.1,
+      "chapter": 9,
+      "route": null,
+      "fr": "Voilà pour les personnes et leurs accès.",
+      "en": "That wraps up people and their access."
+    },
+    {
+      "start": 468.8,
+      "end": 474.69,
+      "chapter": 9,
+      "route": null,
+      "fr": "Un rôle par métier, des accès en plus seulement quand il le faut, et un compte archivé plutôt que supprimé.",
+      "en": "One role per job, extra access only when it is needed, and an account archived rather than deleted."
+    },
+    {
+      "start": 475.39,
+      "end": 483.16,
+      "chapter": 9,
+      "route": null,
+      "fr": "La deuxième partie présente les approbations, leurs circuits, les alertes de conformité, le journal d'audit et le coût de Praxis AI.",
+      "en": "Part two covers approvals, their chains, compliance flags, the Audit Log and what Praxis AI costs."
+    },
+    {
+      "start": 483.86,
+      "end": 485.32,
+      "chapter": 9,
+      "route": null,
+      "fr": "Merci d'avoir regardé.",
+      "en": "Thank you for watching."
+    }
+  ]
+}

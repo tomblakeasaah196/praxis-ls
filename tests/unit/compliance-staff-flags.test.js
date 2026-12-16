@@ -142,6 +142,7 @@ describe("Run Checks rechecks everyone", () => {
     flagRepo.scan.mockResolvedValue([]);
     flagRepo.liveWaiversByRule.mockResolvedValue([]);
     flagRepo.partyIds.mockImplementation(async (_c, kind) => (kind === "client" ? ["c-1", "c-2"] : ["s-1"]));
+    flagRepo.closeGoneParties.mockResolvedValue(4);
     papersRepo.employeeTypes.mockResolvedValue(TYPES);
     papersRepo.people.mockResolvedValue([DRIVER]);
     papersRepo.allDocuments.mockResolvedValue([]);
@@ -158,7 +159,9 @@ describe("Run Checks rechecks everyone", () => {
     const client = fakeClient();
     const out = await flags.run(client, {});
     expect(partyCompliance.sync).toHaveBeenCalledTimes(3);
-    expect(out.rechecked).toEqual({ parties: 2, party_failures: 1, employees: 1 });
+    // An archived or deleted party's flags close: nothing else ever rechecks it (16/12/2026).
+    expect(flagRepo.closeGoneParties).toHaveBeenCalledTimes(1);
+    expect(out.rechecked).toEqual({ parties: 2, party_failures: 1, parties_gone: 4, employees: 1 });
     const sql = client.query.mock.calls.map((c) => c[0]);
     expect(sql).toContain("ROLLBACK TO SAVEPOINT party_recheck");
     expect(sql[sql.length - 1]).toBe("COMMIT");

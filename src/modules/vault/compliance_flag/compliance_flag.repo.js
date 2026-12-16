@@ -114,6 +114,28 @@ async function partyIds(client, kind) {
   return rows.map((r) => r.id);
 }
 
+/**
+ * Close the open flags of a client or supplier that is archived or no longer
+ * exists. The full recheck syncs only the parties still on the books, so
+ * nothing else ever closed them: an archived client's missing papers stayed on
+ * Compliance Flags for good, and a deleted one's under its raw reference
+ * ("client:45666b96-…"), with nothing to open. Found filming Control,
+ * 16/12/2026. Returns how many closed.
+ */
+async function closeGoneParties(client) {
+  const { rowCount } = await client.query(
+    `UPDATE compliance_flag f SET resolved_at = now()
+      WHERE f.resolved_at IS NULL
+        AND ((f.entity_ref LIKE 'client:%' AND NOT EXISTS (
+               SELECT 1 FROM client_master c WHERE 'client:' || c.client_id = f.entity_ref
+                  AND c.registration_status IS DISTINCT FROM 'ARCHIVED'))
+          OR (f.entity_ref LIKE 'supplier:%' AND NOT EXISTS (
+               SELECT 1 FROM supplier_master s WHERE 'supplier:' || s.supplier_id = f.entity_ref
+                  AND s.registration_status IS DISTINCT FROM 'ARCHIVED')))`,
+  );
+  return rowCount || 0;
+}
+
 async function clearOpenByRule(client, ruleKey) {
   await client.query("DELETE FROM compliance_flag WHERE rule_key = $1 AND resolved_at IS NULL", [ruleKey]);
 }
@@ -370,7 +392,7 @@ async function liveWaiversByRule(client, ruleKey) {
 
 module.exports = {
   partyIds,
-  scan, insertFlag, clearOpenByRule, listFlags, listFlagsPaged, resolveFlag,
+  scan, insertFlag, clearOpenByRule, closeGoneParties, listFlags, listFlagsPaged, resolveFlag,
   boardGroups, boardFlags, openCountsByRule, documentTypes, describeRefs,
   flagById, insertWaiver, resolveCovered, listWaivers, revokeWaiver, liveWaiversByRule,
 };

@@ -1473,7 +1473,7 @@ async function createUser(client, { data, actor = {}, tenantId = null, origin = 
         created.invitation = await issueInvite(client, { userId: user.user_id, origin, actor });
       } catch (err) {
         logger.error({ err, user_id: user.user_id }, "[auth] invitation email failed to send");
-        created.invitation = { sent: false, error: "The account was created, but the invitation email could not be sent. Use Resend invitation." };
+        created.invitation = { sent: false, error: "The account was created, but the invitation email could not be sent. Send it again with Send Invitation, in the menu on their row." };
       }
     }
     return created;

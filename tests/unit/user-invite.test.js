@@ -192,7 +192,7 @@ describe("creating a login by invitation", () => {
     });
     expect(out.user_id).toBe("u-9");
     expect(out.invitation.sent).toBe(false);
-    expect(out.invitation.error).toMatch(/Resend invitation/);
+    expect(out.invitation.error).toMatch(/Send Invitation, in the menu on their row/);
   });
 });
 

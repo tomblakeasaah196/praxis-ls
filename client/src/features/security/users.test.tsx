@@ -298,6 +298,9 @@ describe("Remove a user", () => {
     await screen.findAllByText("Marie NGO");
     await u.click(screen.getByRole("button", { name: "Archived" }));
     const row = (await screen.findAllByText("Paul Parti")).map((el) => el.closest("tr")).find(Boolean) as HTMLElement;
+    // Their status says what happened to them, not how it is stored (filmed 16/12/2026).
+    expect(within(row).getByText("Archived")).toBeInTheDocument();
+    expect(within(row).queryByText(/Suspended/i)).not.toBeInTheDocument();
     await u.click(within(row).getByRole("button", { name: "Restore" }));
     expect(posts.some((p) => p.path === "/users/u-gone/restore" && p.init?.method === "POST")).toBe(true);
   });

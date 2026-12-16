@@ -50,6 +50,8 @@ async function recheckParties(client) {
       }
     }
   }
+  // A party off the books is not rechecked, so its flags are closed here.
+  out.parties_gone = (await repo.closeGoneParties(client)) || 0;
   return out;
 }
 

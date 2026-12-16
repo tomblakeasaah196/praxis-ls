@@ -854,7 +854,7 @@ verified, CI driven to green, merged. Add the chapter to the table below.
 | People & HR | | | | |
 | Master Data | `master-data.md` (the Configure introduction and the nine sections), and one chapter per group: `master-data-parties.md` (Clients, Suppliers, Corporate Entities), `master-data-money.md` (Treasury, Currencies, Tax; amending a tax rate stays in `finance-law-rates.md`) and `master-data-services.md` (Service Types, Financial Dictionary, Expense Rates) | 1, 10, 11 and 10 pictures | group 1: `mdp1-clients-and-suppliers`, `mdp2-your-companies` (filmed 15/12/2026, 31 moments); group 2 to come in its own chat; group 3 being filmed | 15/12/2026 |
 | Library (Vault & Compliance until 10/12/2026) | `library.md` (Documents and Trash), with `library.fr.md`; audit and tracker `doc/LIBRARY_AUDIT_2026-12-15.md` | 12 pictures | `lib1-library` (5:11, 9 chapters), 14 moments | 15/12/2026 |
-| Control (Governance & Security and AI Control, merged with part of Vault & Compliance 10/12/2026) | `control.md` and `control.fr.md` (the nine tabs: Overview, Approvals, Approval Chains, Compliance Flags, Users, Roles, Portal Access, Audit Log, AI Control) | 15 pictures | to come, in its own chat | 15/12/2026 |
+| Control (Governance & Security and AI Control, merged with part of Vault & Compliance 10/12/2026) | `control.md` and `control.fr.md` (the nine tabs: Overview, Approvals, Approval Chains, Compliance Flags, Users, Roles, Portal Access, Audit Log, AI Control) | 15 pictures | `ctl1-people-and-access` (Part 1, 8:06), `ctl2-decisions-and-the-record` (Part 2, 7:35), filmed 16/12/2026, 29 moments | 16/12/2026 |
 | Settings & Admin | `settings-admin.md` (Appearance, Login Screen, App & PWA, Website Pages, Document Numbering, Document Templates, Calls, Module Catalogue); audit and tracker `doc/SETTINGS_ADMIN_AUDIT_2026-12-15.*` | 11 pictures | to be filmed in its own chat after the chapter merges | 15/12/2026 |
 | Support & Feedback | `support-feedback.md` | 4 pictures | `mt2-support` (Part 2 of the Monitor videos, 4:08) | 09/12/2026 |
 
@@ -1083,3 +1083,16 @@ And while building PR 1, found and not fixed there (each belongs to another PR o
   its manifest and 14 moments in `library.md` and its French. Filming fixed two things a person sees: an
   upload now ends on a message naming what arrived, and **Delete for Good**'s confirmation names the
   document in its body, not a title cut off half way. Five Library pictures were retaken with them.
+- 16/12/2026 · JBS Praxis with the Control video chat · Control filmed in two parts, following the
+  chapter: `ctl1-people-and-access` (Les personnes et leurs accès, 8:06, 9 chapters: Users, Roles,
+  Portal Access, a CEO's account) and `ctl2-decisions-and-the-record` (Les décisions et le registre,
+  7:35, 10 chapters: Approvals, Approval Chains, Compliance Flags, Audit Log, AI Control), both
+  manifests in `doc/manual/videos/` and 29 `video:` moments in `control.md` and `control.fr.md`. The
+  access review is shown as a record that changes nobody's access (S-08 stays open); no client login
+  is filmed, the client portal being off on a new company. Fixed while filming, each with a test: New
+  User offered **Create User** again after an unsent invitation; Edit User showed the New User example
+  as a username; an archived person read Suspended; a confirmation's question was cut off; the Audit
+  Log search did not find a person by name, and Security Events printed keys ("role.changed", "Iam
+  role"); Compliance Flags kept the flags of an archived, deleted or discarded party under a bare
+  reference. The chapter now says Approvals lists the requests you may decide, every one for the CEO,
+  and that **Start From** on a new role is the CEO's. Five pictures were retaken.

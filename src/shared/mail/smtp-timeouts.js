@@ -19,7 +19,7 @@
  * With these, an unreachable server is a named error in seconds
  * ("Connection timeout"), which every caller already knows how to report: the
  * invitation path answers "The account was created, but the invitation email
- * could not be sent. Use Resend invitation.", and the send log records FAILED
+ * could not be sent. Send it again with Send Invitation...", and the send log records FAILED
  * with the reason.
  *
  * ── THE NUMBERS ─────────────────────────────────────────────────────────────
