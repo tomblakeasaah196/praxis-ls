@@ -19,7 +19,7 @@ const { identityPrefix } = require("../../../shared/db/identity-schema");
 const WRITABLE = [
   // identity
   "legal_name", "trading_name", "legal_form", "legal_form_code", "legal_form_source",
-  "legal_form_jurisdiction", "niu", "rccm", "country_code", "address",
+  "legal_form_jurisdiction", "country_code",
   "incorporation_date", "incorporation_country", "incorporation_place", "dissolution_date",
   "share_capital", "share_capital_currency", "share_capital_paid_up",
   "description", "industry", "website", "email", "phone", "headcount", "timezone",

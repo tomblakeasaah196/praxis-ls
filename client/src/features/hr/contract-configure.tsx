@@ -28,6 +28,7 @@ import { useCan } from "@/lib/route-access";
 import { Button } from "@/components/ui/button";
 import { Callout } from "@/components/ui/callout";
 import { Input } from "@/components/ui/input";
+import { InfoHint } from "@/components/ui/info-hint";
 import { Field, Select } from "@/components/ui/modal";
 import { Panel } from "@/components/ui/panel";
 import { Pill } from "@/components/ui/pill";
@@ -296,9 +297,7 @@ function Wording({ mayChange }: { mayChange: boolean }) {
 /* ── the defaults ──────────────────────────────────────────────────────────*/
 
 const EMPTY: api.ContractConfig = {
-  collective_agreement: { en: "", fr: "" },
-  signing_place: { en: "", fr: "" },
-  employer_cnps: "",
+  entities: [],
   weekly_hours: null,
   leave_days_per_month: null,
 };
@@ -312,16 +311,19 @@ function Defaults({ mayChange }: { mayChange: boolean }) {
 
   React.useEffect(() => {
     if (!res.data) return;
-    setF({
-      ...EMPTY,
-      ...res.data,
-      collective_agreement: { ...EMPTY.collective_agreement, ...(res.data.collective_agreement || {}) },
-      signing_place: { ...EMPTY.signing_place, ...(res.data.signing_place || {}) },
-    });
+    setF({ ...EMPTY, ...res.data, entities: res.data.entities || [] });
   }, [res.data]);
 
-  const pair = (k: "collective_agreement" | "signing_place", lang: Lang, v: string) =>
-    setF((s) => ({ ...s, [k]: { ...s[k], [lang]: v } }));
+  const agreement = (entityId: string, lang: Lang, v: string) =>
+    setF((s) => ({
+      ...s,
+      entities: s.entities.map((e) =>
+        e.entity_id === entityId
+          ? { ...e, collective_agreement: { ...e.collective_agreement, [lang]: v } }
+          : e,
+      ),
+    }));
+  const several = f.entities.length > 1;
   const num = (v: string) => (v === "" ? null : Number(v));
 
   async function save(e: React.FormEvent) {
@@ -344,60 +346,46 @@ function Defaults({ mayChange }: { mayChange: boolean }) {
 
   return (
     <form onSubmit={save} className="max-w-3xl space-y-4">
-      <Panel title={tr("Collective Agreement")}>
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Field label={tr("In English")}>
-            <Input
-              value={f.collective_agreement.en}
-              disabled={!mayChange}
-              maxLength={300}
-              placeholder="National Collective Agreement for Commerce"
-              onChange={(e) => pair("collective_agreement", "en", e.target.value)}
-            />
-          </Field>
-          <Field label={tr("In French")}>
-            <Input
-              value={f.collective_agreement.fr}
-              disabled={!mayChange}
-              maxLength={300}
-              placeholder="Convention collective nationale du commerce"
-              onChange={(e) => pair("collective_agreement", "fr", e.target.value)}
-            />
-          </Field>
-        </div>
-      </Panel>
-      <Panel title={tr("Place of Signature")}>
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Field label={tr("In English")}>
-            <Input
-              value={f.signing_place.en}
-              disabled={!mayChange}
-              maxLength={300}
-              placeholder="Douala"
-              onChange={(e) => pair("signing_place", "en", e.target.value)}
-            />
-          </Field>
-          <Field label={tr("In French")}>
-            <Input
-              value={f.signing_place.fr}
-              disabled={!mayChange}
-              maxLength={300}
-              placeholder="Douala"
-              onChange={(e) => pair("signing_place", "fr", e.target.value)}
-            />
-          </Field>
+      <Panel
+        title={
+          <span className="flex items-center gap-2">
+            {tr("Collective Agreement")}
+            <InfoHint label={tr("About the company facts a contract reads")}>
+              {tr("Each company's contracts name its own collective agreement. The employer CNPS number and the place of signature come from the company itself: its Registrations (type CNPS) and the town of its registered office.")}
+            </InfoHint>
+          </span>
+        }
+      >
+        <div className="space-y-4">
+          {f.entities.map((e) => (
+            <div key={e.entity_id} className="space-y-2">
+              {several && <div className="text-sm font-medium">{e.legal_name}</div>}
+              <div className="grid gap-4 sm:grid-cols-2">
+                <Field label={tr("In English")}>
+                  <Input
+                    value={e.collective_agreement.en}
+                    disabled={!mayChange}
+                    maxLength={300}
+                    placeholder="National Collective Agreement for Commerce"
+                    onChange={(ev) => agreement(e.entity_id, "en", ev.target.value)}
+                  />
+                </Field>
+                <Field label={tr("In French")}>
+                  <Input
+                    value={e.collective_agreement.fr}
+                    disabled={!mayChange}
+                    maxLength={300}
+                    placeholder="Convention collective nationale du commerce"
+                    onChange={(ev) => agreement(e.entity_id, "fr", ev.target.value)}
+                  />
+                </Field>
+              </div>
+            </div>
+          ))}
         </div>
       </Panel>
       <Panel title={tr("Employment Terms")}>
-        <div className="grid gap-4 sm:grid-cols-3">
-          <Field label={tr("Employer CNPS Number")}>
-            <Input
-              value={f.employer_cnps}
-              disabled={!mayChange}
-              maxLength={40}
-              onChange={(e) => setF((s) => ({ ...s, employer_cnps: e.target.value }))}
-            />
-          </Field>
+        <div className="grid gap-4 sm:grid-cols-2">
           <Field label={tr("Hours per Week")}>
             <Input
               type="number"

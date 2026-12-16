@@ -26,21 +26,44 @@ const { AppError } = require("../../../utils/errors");
 /** The settings section the tenant's contract defaults live in. */
 const SETTINGS_SECTION = "hr_contract";
 
-/** The keys of that section the Configure page edits, and nothing else. */
-const CONFIG_KEYS = ["collective_agreement", "employer", "terms", "signing_place"];
+/**
+ * The keys of that section the Configure page edits, and nothing else.
+ *
+ * The employer's CNPS number and the place of signature are no longer here
+ * (EMP-03): one company-wide value is wrong for a group whose entities are in
+ * two countries. CNPS is a registration of the entity (kind CNPS) and the
+ * place of signature is its registered office's town; contracts read both per
+ * entity (`entity-facts.js`).
+ */
+const CONFIG_KEYS = ["collective_agreement", "terms"];
 
-/** The tenant's defaults, every one optional. Never throws on a malformed row. */
-function tenantConfig(section = {}) {
+const hasText = (p) => Boolean(p && (typeof p === "string" ? p.trim() : (String(p.en || "").trim() || String(p.fr || "").trim())));
+
+/**
+ * The collective agreement that governs ONE entity's contracts.
+ *
+ * Stored as `{ by_entity: { <entity_id>: { en, fr } } }`. A value saved
+ * before EMP-03 was one `{ en, fr }` pair for the whole company; it still
+ * answers for an entity that has none of its own, so nothing printed changes
+ * until HR sets each entity.
+ */
+function agreementFor(value, entityId) {
+  if (!value) return null;
+  if (typeof value === "string") return value;
+  const own = value.by_entity && entityId ? value.by_entity[String(entityId)] : null;
+  if (hasText(own)) return own;
+  return hasText(value) && (value.en !== undefined || value.fr !== undefined) ? { en: value.en || "", fr: value.fr || "" } : null;
+}
+
+/** The tenant's defaults for one entity, every one optional. Never throws on a malformed row. */
+function tenantConfig(section = {}, entityId = null) {
   const s = section || {};
   const terms = (s.terms && typeof s.terms === "object") ? s.terms : {};
-  const employer = (s.employer && typeof s.employer === "object") ? s.employer : {};
   const positive = (v) => (Number(v) > 0 ? Number(v) : null);
   return {
-    collective_agreement: s.collective_agreement || null,
-    employer_cnps: employer.cnps_number || null,
+    collective_agreement: agreementFor(s.collective_agreement, entityId),
     weekly_hours: positive(terms.weekly_hours),
     leave_days_per_month: positive(terms.leave_days_per_month),
-    signing_place: s.signing_place || null,
   };
 }
 
@@ -56,7 +79,7 @@ async function contextFor(client, row) {
   const entityId = row.entity_id || employee.entity_id || null;
   const entity = (await repo.entityFacts(client, entityId)) || {};
   const representative = await repo.representative(client, entity.entity_id || entityId);
-  const tenantDefaults = tenantConfig(await getSection(client, SETTINGS_SECTION));
+  const tenantDefaults = tenantConfig(await getSection(client, SETTINGS_SECTION), entity.entity_id || entityId);
   const amended = row.amends_contract_id ? await repo.findById(client, row.amends_contract_id) : null;
   return {
     contract: row,
@@ -139,8 +162,30 @@ function compose(ctx, row, { mode = "final" } = {}) {
   const lang = langOf(row, ctx.entity && ctx.entity.default_language === "fr" ? "fr" : "en");
   const { clauses, acceptance, legacy } = wording(row);
   const doc = lib.compose({ kind, lang, ctx: { ...ctx, contract: row }, clauses, acceptance, mode });
-  const review = lib.review(doc, { clauses, kind });
+  const review = withFixes(lib.review(doc, { clauses, kind }), ctx.entityId || (ctx.entity && ctx.entity.entity_id));
   return { doc, review, clauses, acceptance, legacy, kind, lang };
+}
+
+/**
+ * Where a missing company fact is entered (EMP-02). A contract no longer
+ * keeps its own copy of the company's numbers, so "RCCM is empty" has to say
+ * where the RCCM goes: the entity's tab, named as its `?tab=` value.
+ */
+const FIX_TAB = {
+  company_rccm: "Identity & registrations",
+  company_niu: "Identity & registrations",
+  company_cnps: "Identity & registrations",
+  company_address: "Contacts & addresses",
+  signing_place: "Contacts & addresses",
+  representative_name: "People & shareholding",
+  representative_title: "People & shareholding",
+};
+
+function withFixes(review, entityId) {
+  if (!entityId) return review;
+  return review.map((r) => (r.field && FIX_TAB[r.field]
+    ? { ...r, fix: { entity_id: String(entityId), tab: FIX_TAB[r.field] } }
+    : r));
 }
 
 /** One field as inline HTML, for the closing line and the letter's date. */
@@ -455,7 +500,7 @@ async function templatePreviewData(client, { kind, language, clauses, acceptance
   const lang = language === "fr" ? "fr" : "en";
   const entity = (await repo.entityFacts(client, null)) || {};
   const representative = await repo.representative(client, entity.entity_id);
-  const tenantDefaults = tenantConfig(await getSection(client, SETTINGS_SECTION));
+  const tenantDefaults = tenantConfig(await getSection(client, SETTINGS_SECTION), entity.entity_id);
   const row = sampleRow(kind, lang, { clauses: lib.clean(clauses) || null, acceptance });
   const ctx = {
     contract: row,
@@ -537,17 +582,26 @@ async function saveTemplate(client, { kind, language, clauses, acceptance, actor
 
 /* ── the tenant's defaults ──────────────────────────────────────────────── */
 
+/** The active entities a contract can be with, for the per-entity agreement. */
+async function activeEntities(client) {
+  const { rows } = await client.query(
+    "SELECT entity_id, legal_name FROM corporate_entity WHERE is_active ORDER BY created_at",
+  );
+  return rows;
+}
+
 async function config(client) {
   const section = await getSection(client, SETTINGS_SECTION);
   const c = tenantConfig(section);
+  const asPair = (v) => (v && typeof v === "object" ? { en: v.en || "", fr: v.fr || "" } : { en: v || "", fr: v || "" });
   return {
-    collective_agreement: typeof c.collective_agreement === "object" && c.collective_agreement
-      ? { en: c.collective_agreement.en || "", fr: c.collective_agreement.fr || "" }
-      : { en: c.collective_agreement || "", fr: c.collective_agreement || "" },
-    signing_place: typeof c.signing_place === "object" && c.signing_place
-      ? { en: c.signing_place.en || "", fr: c.signing_place.fr || "" }
-      : { en: c.signing_place || "", fr: c.signing_place || "" },
-    employer_cnps: c.employer_cnps || "",
+    // One agreement per entity (EMP-03). An entity with none of its own shows
+    // the company-wide value saved before, so a save keeps what prints today.
+    entities: (await activeEntities(client)).map((e) => ({
+      entity_id: e.entity_id,
+      legal_name: e.legal_name,
+      collective_agreement: asPair(agreementFor(section && section.collective_agreement, e.entity_id)),
+    })),
     weekly_hours: c.weekly_hours,
     leave_days_per_month: c.leave_days_per_month,
   };
@@ -556,10 +610,13 @@ async function config(client) {
 async function saveConfig(client, input, actor) {
   const blank = (v) => (v === null || v === undefined ? "" : String(v).trim());
   const pair = (p) => ({ en: blank(p && p.en), fr: blank(p && p.fr) });
+  const known = new Set((await activeEntities(client)).map((e) => String(e.entity_id)));
+  const byEntity = {};
+  for (const row of Array.isArray(input.entities) ? input.entities : []) {
+    if (row && known.has(String(row.entity_id))) byEntity[String(row.entity_id)] = pair(row.collective_agreement);
+  }
   const writes = [
-    ["collective_agreement", pair(input.collective_agreement)],
-    ["signing_place", pair(input.signing_place)],
-    ["employer", { cnps_number: blank(input.employer_cnps) || null }],
+    ["collective_agreement", { by_entity: byEntity }],
     ["terms", {
       weekly_hours: Number(input.weekly_hours) > 0 ? Number(input.weekly_hours) : null,
       leave_days_per_month: Number(input.leave_days_per_month) > 0 ? Number(input.leave_days_per_month) : null,
@@ -575,6 +632,7 @@ async function saveConfig(client, input, actor) {
 module.exports = {
   SETTINGS_SECTION,
   tenantConfig,
+  agreementFor,
   contextFor,
   wording,
   seedFor,

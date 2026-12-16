@@ -155,7 +155,7 @@ const publishedDocuments = async (client) =>
 async function legalEntities(client) {
   const { rows } = await client.query(
     `SELECT entity_id, code, legal_name, trading_name, legal_form, country_code,
-            address, email, phone, website, share_capital, share_capital_currency
+            email, phone, website, share_capital, share_capital_currency
        FROM corporate_entity
       WHERE public_enabled = true
         AND registration_status = 'ACTIVE'

@@ -255,11 +255,11 @@ const FIELDS = [
   { key: "company_rccm", group: "company", type: "text", label: L("Trade Register (RCCM)", "RCCM"), from: (c) => c.entity.rccm },
   { key: "company_niu", group: "company", type: "text", label: L("Taxpayer Number (NIU)", "NIU"), from: (c) => c.entity.niu },
   { key: "company_address", group: "company", type: "text", label: L("Registered Office", "Siège social"), from: (c) => c.entity.address },
-  { key: "company_cnps", group: "company", type: "text", label: L("Employer CNPS Number", "N° employeur CNPS"), from: (c) => c.config.employer_cnps },
+  { key: "company_cnps", group: "company", type: "text", label: L("Employer CNPS Number", "N° employeur CNPS"), from: (c) => c.entity.cnps },
   { key: "representative_name", group: "company", type: "text", label: L("Signing For the Company", "Signataire pour la société"), from: (c) => c.representative && c.representative.full_name },
   { key: "representative_title", group: "company", type: "text", label: L("Signatory's Title", "Qualité du signataire"), from: (c) => c.representative && c.representative.title, fallback: (lang) => (lang === "fr" ? "Représentant légal" : "Legal Representative") },
   { key: "collective_agreement", group: "company", type: "text", label: L("Collective Agreement", "Convention collective"), from: (c, lang) => perLang(c.config.collective_agreement, lang), fallback: (lang) => (lang === "fr" ? "la convention collective applicable" : "the applicable collective agreement") },
-  { key: "signing_place", group: "company", type: "text", label: L("Place of Signature", "Lieu de signature"), from: (c, lang) => perLang(c.config.signing_place, lang) },
+  { key: "signing_place", group: "company", type: "text", label: L("Place of Signature", "Lieu de signature"), from: (c) => c.entity.registered_city },
 
   /* the employee */
   { key: "employee_name", group: "employee", type: "text", label: L("Full Name", "Nom complet"), from: (c) => c.employee.full_name },
@@ -414,7 +414,7 @@ function columnValue(field, contract) {
 }
 
 /** Where a field's value lives when it was not typed on the contract. */
-const SETTINGS_KEYS = new Set(["company_cnps", "collective_agreement", "signing_place", "weekly_hours", "leave_days_per_month"]);
+const SETTINGS_KEYS = new Set(["collective_agreement", "weekly_hours", "leave_days_per_month"]);
 function homeOf(f) {
   if (SETTINGS_KEYS.has(f.key)) return "settings";
   if (f.group === "company") return "company";

@@ -858,7 +858,7 @@ async function publicEntities(client) {
  */
 async function entitiesPayload(client) {
   const { rows } = await client.query(
-    `SELECT entity_id, code, legal_name, trading_name, country_code, address,
+    `SELECT entity_id, code, legal_name, trading_name, country_code,
             phone, email,
             public_summary_fr, public_summary_en, public_coverage, public_focus,
             public_cover_vault_id

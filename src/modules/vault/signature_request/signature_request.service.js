@@ -610,9 +610,10 @@ async function generateCertificate(client, { id, origin = null, language = "fr" 
 /** The tenant's own legal block, for §6.7 item 7. */
 async function entityForCertificate(client) {
   const { rows } = await client.query(
-    "SELECT legal_name, rccm, niu, address FROM corporate_entity ORDER BY created_at LIMIT 1",
+    "SELECT entity_id, legal_name FROM corporate_entity ORDER BY created_at LIMIT 1",
   );
-  return rows[0] || null;
+  // EMP-08: RCCM, NIU and the registered office from their one home.
+  return require("../../master/entity-facts").withFacts(client, rows[0] || null);
 }
 
 // ───────────────────────────────────────────────────────────────────────────

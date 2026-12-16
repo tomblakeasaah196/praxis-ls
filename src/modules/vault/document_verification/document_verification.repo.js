@@ -28,10 +28,15 @@
  */
 async function legalBlock(client) {
   const { rows } = await client.query(
-    "SELECT legal_name, trading_name, rccm, niu, address, country_code "
+    "SELECT entity_id, legal_name, trading_name, country_code "
       + "FROM corporate_entity ORDER BY created_at LIMIT 1",
   );
-  return rows[0] || null;
+  if (!rows[0]) return null;
+  // RCCM, NIU and the registered office live on the company's Registrations
+  // and Addresses (migration 15440 retired the old columns).
+  const { entity_id: entityId, ...block } = rows[0];
+  const facts = await require("../../master/entity-facts").withFacts(client, { entity_id: entityId });
+  return { ...block, rccm: facts.rccm || null, niu: facts.niu || null, address: facts.address || null };
 }
 
 /**
