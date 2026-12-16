@@ -26,6 +26,7 @@
  * a waterfall, accumulation against a budget over time.
  */
 import * as React from "react";
+import { withChunkReload } from "@/lib/chunk-reload";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tooltip } from "@/components/ui/tooltip";
 import { cn } from "@/lib/cn";
@@ -283,17 +284,17 @@ function TrackLegend({ tone, label }: { tone: SeriesTone; label: string }) {
  * until one of these actually mounts, no d3 package is parsed (checked by
  * `npm run check:bundle` after a build).
  */
-const ImplBars = React.lazy(() =>
-  import("./chart-impl").then((m) => ({ default: m.SeriesBarsChart })),
+const ImplBars = React.lazy(
+  withChunkReload(() => import("./chart-impl").then((m) => ({ default: m.SeriesBarsChart }))),
 );
-const ImplWaterfall = React.lazy(() =>
-  import("./chart-impl").then((m) => ({ default: m.WaterfallChart })),
+const ImplWaterfall = React.lazy(
+  withChunkReload(() => import("./chart-impl").then((m) => ({ default: m.WaterfallChart }))),
 );
-const ImplTrend = React.lazy(() =>
-  import("./chart-impl").then((m) => ({ default: m.TrendChart })),
+const ImplTrend = React.lazy(
+  withChunkReload(() => import("./chart-impl").then((m) => ({ default: m.TrendChart }))),
 );
-const ImplAnswer = React.lazy(() =>
-  import("./chart-impl").then((m) => ({ default: m.AnswerChartImpl })),
+const ImplAnswer = React.lazy(
+  withChunkReload(() => import("./chart-impl").then((m) => ({ default: m.AnswerChartImpl }))),
 );
 
 /* — Grouped bars — one cluster per label, one bar per series (spend by line).
