@@ -8,7 +8,8 @@ import { MemoryRouter } from "react-router-dom";
 import type { Editor } from "@tiptap/react";
 import { Composer } from "./composer";
 import { MessageText } from "./message-text";
-import { JumpToMention, MentionProvider, mentionOptions, type MentionPerson } from "./mentions";
+import { JumpToMention, MentionProvider, type MentionPerson } from "./mentions";
+import { mentionOptions } from "./mention-model";
 
 vi.mock("@/lib/use-upload", () => ({
   useUpload: () => ({ busy: false, items: [], pick: vi.fn(), reset: vi.fn(), remove: vi.fn(), retry: vi.fn() }),

@@ -40,13 +40,8 @@ import { VoiceRecorder, type Recording } from "./voice-recorder";
 import { ErpCardView } from "./erp-card";
 import { ComposerActions } from "./composer-actions";
 import { MessageEditor, type MentionQuery, type MentionWiring } from "./message-editor";
-import {
-  MentionPicker,
-  mentionOptions,
-  mentionOptionText,
-  type MentionOption,
-  type MentionPerson,
-} from "./mentions";
+import { MentionPicker } from "./mentions";
+import { mentionOptions, mentionOptionText, type MentionOption, type MentionPerson } from "./mention-model";
 import { LinkPreviewStrip } from "./link-card";
 
 /** What the composer hands the thread when the thread owns the send. */

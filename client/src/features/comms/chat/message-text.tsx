@@ -5,7 +5,7 @@ import { useCanOpenRoute } from "@/lib/route-access";
 import { linkDetect } from "@praxis/shared";
 import { tr } from "@/lib/i18n";
 import { parseMessage } from "./message-format";
-import { renderMentions, useMentionContext } from "./mentions";
+import { MentionText } from "./mention-text";
 
 /**
  * The words of a message, with the links in them made real.
@@ -146,9 +146,6 @@ function renderText(text: string, mine: boolean): React.ReactNode {
 }
 
 export function MessageText({ body, mine = false }: { body: string; mine?: boolean }) {
-  // The conversation's members, when the thread provides them: a name after
-  // an @ becomes a chip, and the words between chips are scanned for links.
-  const mentions = useMentionContext();
   const render = (node: JSONContent, key: number): React.ReactNode => {
     const children = node.content?.map(render);
     if (node.type === "orderedList")
@@ -170,9 +167,11 @@ export function MessageText({ body, mine = false }: { body: string; mine?: boole
           {node.content?.map((child, ci) =>
             child.type === "text" ? (
               <span key={ci}>
-                {renderMentions(child.text || "", mentions, (piece, k) => (
-                  <React.Fragment key={k}>{renderText(piece, mine)}</React.Fragment>
-                ))}
+                {/* A member's name after an @ becomes a chip; the words between are scanned for links. */}
+                <MentionText
+                  text={child.text || ""}
+                  plain={(piece, k) => <React.Fragment key={k}>{renderText(piece, mine)}</React.Fragment>}
+                />
               </span>
             ) : (
               render(child, ci)

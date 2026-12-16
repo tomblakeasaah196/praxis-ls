@@ -18,78 +18,15 @@
  * member (owner decision); it does not break anyone's mute, a name does.
  */
 import * as React from "react";
-import { mentionDetect } from "@praxis/shared";
 import { tr, tv } from "@/lib/i18n";
 import { cn } from "@/lib/cn";
+import { MentionContext, type MentionContextValue, type MentionOption } from "./mention-model";
 
-export type MentionPerson = {
-  user_id: string;
-  name: string;
-  avatar_ref?: string | null;
-};
-
-/** One row of the picker: a person, or `@all`. */
-export type MentionOption =
-  | { kind: "person"; person: MentionPerson }
-  | { kind: "all" };
-
-/** What the bubbles of one conversation need to draw a mention. */
-export type MentionContextValue = {
-  /** The conversation's members, the reader included. */
-  people: MentionPerson[];
-  meId?: string | null;
-  /** A name chip opens that person's card. */
-  onOpenPerson?: (person: MentionPerson) => void;
-};
-
-const MentionContext = React.createContext<MentionContextValue>({ people: [] });
+export type { MentionContextValue, MentionOption, MentionPerson } from "./mention-model";
 
 export function MentionProvider({ value, children }: { value: MentionContextValue; children: React.ReactNode }) {
   return <MentionContext.Provider value={value}>{children}</MentionContext.Provider>;
 }
-
-export function useMentionContext(): MentionContextValue {
-  return React.useContext(MentionContext);
-}
-
-/** Case and accents ignored: "timothee" finds "Timothée". */
-const fold = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
-
-/** The longest picker list: more than this and the reader should type more. */
-export const MAX_OPTIONS = 6;
-
-/**
- * The picker's rows for what has been typed after `@`. A person matches when
- * their name, or any word of it from there on, starts with the query, so "mass"
- * finds Timothee Massomba and "timothee m" still finds him. A query ending in a
- * space that no name continues ("Timothee Massomba ") matches nobody, which is
- * what closes the picker once a name has been chosen.
- */
-export function mentionOptions(
-  people: ReadonlyArray<MentionPerson>,
-  query: string,
-  { allowAll = true, limit = MAX_OPTIONS }: { allowAll?: boolean; limit?: number } = {},
-): MentionOption[] {
-  const q = fold(query);
-  const starts = (name: string) => {
-    const n = fold(name);
-    if (n.startsWith(q)) return 0;
-    for (let i = 1; i < n.length; i++) {
-      if (n[i - 1] === " " && n.slice(i).startsWith(q)) return 1;
-    }
-    return -1;
-  };
-  const ranked = people
-    .map((person) => ({ person, rank: starts(person.name) }))
-    .filter((x) => x.rank >= 0)
-    .sort((a, b) => a.rank - b.rank || a.person.name.localeCompare(b.person.name));
-  const out: MentionOption[] = ranked.map(({ person }) => ({ kind: "person" as const, person }));
-  if (allowAll && mentionDetect.ALL.startsWith(q)) out.push({ kind: "all" });
-  return out.slice(0, limit);
-}
-
-export const mentionOptionText = (o: MentionOption) =>
-  o.kind === "all" ? `@${mentionDetect.ALL}` : `@${o.person.name}`;
 
 const initialsOf = (name: string) =>
   name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]?.toUpperCase() || "").join("") || "?";
@@ -170,71 +107,6 @@ export function MentionPicker({
         );
       })}
     </ul>
-  );
-}
-
-/**
- * Split one run of text into plain pieces and name chips. `plain` renders the
- * pieces between mentions (the link detector runs on those), so a mention is
- * never read inside a URL and a URL never swallows a mention.
- */
-export function renderMentions(
-  text: string,
-  ctx: MentionContextValue,
-  plain: (piece: string, key: string) => React.ReactNode,
-): React.ReactNode {
-  const found = ctx.people.length ? mentionDetect.findMentions(text, ctx.people) : [];
-  if (!found.length) return plain(text, "t");
-  const byId = new Map(ctx.people.map((p) => [p.user_id, p]));
-  const out: React.ReactNode[] = [];
-  let cursor = 0;
-  found.forEach((m, i) => {
-    if (m.start > cursor) out.push(plain(text.slice(cursor, m.start), `p${i}`));
-    out.push(<MentionChip key={`m${i}`} mention={m} ctx={ctx} person={byId.get(m.user_ids[0]) || null} />);
-    cursor = m.end;
-  });
-  if (cursor < text.length) out.push(plain(text.slice(cursor), "end"));
-  return out;
-}
-
-function MentionChip({
-  mention,
-  ctx,
-  person,
-}: {
-  mention: ReturnType<typeof mentionDetect.findMentions>[number];
-  ctx: MentionContextValue;
-  person: MentionPerson | null;
-}) {
-  // The solid accent means "your NAME". `@all` reaches the reader too, but the
-  // bubble's border already says so, and in the writer's own message it never
-  // named them at all.
-  const me = !!ctx.meId && !mention.all && mention.user_ids.includes(ctx.meId);
-  const className = cn("chat-mention", me && "chat-mention--me");
-  const marker = mention.all ? "all" : mention.user_ids.join(" ");
-  // A person's chip opens their card, as their name over a bubble does. Not
-  // their own (the reader knows who they are) and not @all (nobody to open).
-  if (person && ctx.onOpenPerson && person.user_id !== ctx.meId) {
-    const open = ctx.onOpenPerson;
-    return (
-      <button
-        type="button"
-        data-mention={marker}
-        data-mention-me={me ? "true" : undefined}
-        className={className}
-        onClick={(e) => {
-          e.stopPropagation();
-          open(person);
-        }}
-      >
-        {mention.raw}
-      </button>
-    );
-  }
-  return (
-    <span data-mention={marker} data-mention-me={me ? "true" : undefined} className={className}>
-      {mention.raw}
-    </span>
   );
 }
 

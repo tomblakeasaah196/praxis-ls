@@ -7,7 +7,7 @@ import StarterKit from "@tiptap/starter-kit";
 import Placeholder from "@tiptap/extension-placeholder";
 import { tr } from "@/lib/i18n";
 import { parseMessage, serializeMessage } from "./message-format";
-import type { MentionPerson } from "./mentions";
+import type { MentionPerson } from "./mention-model";
 
 /** The name being typed after `@`, as editor positions: what a pick replaces. */
 export type MentionQuery = { from: number; to: number; query: string };
