@@ -52,6 +52,7 @@ export function FilePreview({
   loadPreview,
   filename,
   title,
+  openLabel,
   className,
 }: {
   /** The tenant API path that streams the bytes. */
@@ -61,6 +62,8 @@ export function FilePreview({
   filename: string;
   /** What a screen reader announces for the preview. */
   title: string;
+  /** The Open button's words when the PDF preview stalls ("Open the CV"). */
+  openLabel?: string;
   className?: string;
 }) {
   const [state, setState] = React.useState<
@@ -130,7 +133,7 @@ export function FilePreview({
       {state.phase === "error" && <ErrorState message={state.message} />}
       {state.phase === "pdf" && (
         <div className="rounded-lg border bg-muted/30 p-2">
-          <PdfPreview file={state.file} full />
+          <PdfPreview file={state.file} full openLabel={openLabel || tr("Open the File")} />
         </div>
       )}
       {state.phase === "image" && (

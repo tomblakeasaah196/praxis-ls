@@ -11,6 +11,16 @@
 import * as React from "react";
 import { loadPdfjs } from "@/lib/pdfjs";
 import { cn } from "@/lib/cn";
+import { tr } from "@/lib/i18n";
+
+/**
+ * How long "Rendering preview…" may show before it gives way to Open and
+ * Download (REC-02). A CV sat on that line for good when pdf.js never
+ * answered: a worker the network dropped, a file it chokes on. Eight seconds
+ * is past any honest render on a phone and short enough that nobody has given
+ * up on the page.
+ */
+const PREVIEW_STALL_MS = 8000;
 
 type PdfDocument = {
   numPages: number;
@@ -41,17 +51,23 @@ function readAsArrayBuffer(file: File): Promise<ArrayBuffer> {
 export function PdfPreview({
   file,
   full = false,
+  openLabel,
+  stallMs = PREVIEW_STALL_MS,
 }: {
   file: File;
   /** Taller page + pager, used inside the expand modal. */
   full?: boolean;
+  /** The Open button's words when the preview stalls or fails ("Open the CV"). */
+  openLabel?: string;
+  /** Test seam: how long a render may take before Open and Download show. */
+  stallMs?: number;
 }) {
   const canvasRef = React.useRef<HTMLCanvasElement>(null);
   const [page, setPage] = React.useState(1);
   const [pageCount, setPageCount] = React.useState(0);
-  const [status, setStatus] = React.useState<"loading" | "ready" | "error">(
-    "loading",
-  );
+  const [status, setStatus] = React.useState<
+    "loading" | "ready" | "error" | "stalled"
+  >("loading");
   const [error, setError] = React.useState<string | null>(null);
 
   React.useEffect(() => {
@@ -128,8 +144,15 @@ export function PdfPreview({
     }
 
     void draw();
+    // A render that never settles must not hold the page on "Rendering
+    // preview…" for good. The render keeps going: if it lands late, the page
+    // shows it.
+    const stall = window.setTimeout(() => {
+      if (live) setStatus((s) => (s === "loading" ? "stalled" : s));
+    }, stallMs);
     return () => {
       live = false;
+      window.clearTimeout(stall);
       try {
         renderTask?.cancel();
       } catch {
@@ -137,13 +160,45 @@ export function PdfPreview({
       }
       void pdf?.destroy();
     };
-  }, [file, full, page]);
+  }, [file, full, page, stallMs]);
 
   function openTab() {
     const url = URL.createObjectURL(file);
     window.open(url, "_blank", "noopener");
     setTimeout(() => URL.revokeObjectURL(url), 60_000);
   }
+
+  function download() {
+    const url = URL.createObjectURL(file);
+    const a = document.createElement("a");
+    a.href = url;
+    const name = file.name || "document";
+    a.download = /\.pdf$/i.test(name) ? name : `${name}.pdf`;
+    a.rel = "noopener";
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 60_000);
+  }
+
+  const fallback = (
+    <div className="flex flex-wrap items-center justify-center gap-3">
+      <button
+        type="button"
+        className="text-sm text-primary-ink underline"
+        onClick={openTab}
+      >
+        {openLabel || tr("Open in a New Tab")}
+      </button>
+      <button
+        type="button"
+        className="text-sm text-primary-ink underline"
+        onClick={download}
+      >
+        {tr("Download")}
+      </button>
+    </div>
+  );
 
   return (
     <div className="flex w-full flex-col items-center gap-2">
@@ -168,7 +223,20 @@ export function PdfPreview({
             full ? "h-[70vh]" : "h-28",
           )}
         >
-          Rendering preview…
+          {tr("Rendering preview…")}
+        </div>
+      )}
+      {status === "stalled" && (
+        <div
+          className={cn(
+            "flex w-full flex-col items-center justify-center gap-2 rounded-md border px-3 text-center",
+            full ? "h-[40vh]" : "h-28",
+          )}
+        >
+          <p className="text-sm text-muted-foreground">
+            {tr("The preview is taking too long.")}
+          </p>
+          {fallback}
         </div>
       )}
       {status === "error" && (
@@ -180,16 +248,10 @@ export function PdfPreview({
         >
           <p className="text-sm text-muted-foreground">
             {error && /password|encrypted/i.test(error)
-              ? "This PDF is password-protected, so it cannot be previewed here."
-              : "Could not render this PDF in the page."}
+              ? tr("This PDF is password-protected, so it cannot be previewed here.")
+              : tr("Could not render this PDF in the page.")}
           </p>
-          <button
-            type="button"
-            className="text-sm text-primary-ink underline"
-            onClick={openTab}
-          >
-            Open in a new tab
-          </button>
+          {fallback}
         </div>
       )}
       {status === "ready" && pageCount > 1 && (

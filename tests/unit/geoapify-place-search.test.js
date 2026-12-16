@@ -329,3 +329,27 @@ describe("the API key never reaches a log", () => {
     warn.mockRestore();
   });
 });
+
+describe("placeLine: a clock-in's place reads as street and city (ATT-04)", () => {
+  test("street and city, without the business in front or the country", () => {
+    expect(geoapify.placeLine({
+      name: "Chez Ami", street: "Rue des Palmiers", city: "Douala", country: "Cameroon",
+      formatted: "Chez Ami, Rue des Palmiers, Douala, Cameroon",
+    })).toBe("Rue des Palmiers, Douala");
+  });
+
+  test("the district stands in for a street with no name", () => {
+    expect(geoapify.placeLine({ suburb: "Bonabéri", city: "Douala", formatted: "Bonabéri, Douala, Cameroon" }))
+      .toBe("Bonabéri, Douala");
+  });
+
+  test("falls back to the whole line when the geocoder names neither", () => {
+    expect(geoapify.placeLine({ formatted: "Kribi, Cameroon" })).toBe("Kribi, Cameroon");
+    expect(geoapify.placeLine(null)).toBeNull();
+  });
+
+  test("reverse geocoding stores the short form", async () => {
+    axios.get.mockResolvedValue({ data: { results: [{ street: "Rue des Palmiers", city: "Douala", formatted: "Chez Ami, Rue des Palmiers, Douala, Cameroon" }] } });
+    await expect(geoapify.reverseGeocode(4.05, 9.7)).resolves.toBe("Rue des Palmiers, Douala");
+  });
+});
