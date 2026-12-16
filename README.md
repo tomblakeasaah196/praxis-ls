@@ -87,8 +87,7 @@ Detail: `doc/DB_ARCHITECTURE.md`.
 
 ## 5. Working on this repository
 
-Start with **`CLAUDE.md`**: the working rules, including the frontend rules
-the build enforces. Before you push, run every gate CI runs:
+Before you push, read the one-screen checklist in **`CLAUDE.md`**: `git push` runs the gates for what you changed, and this runs every gate CI runs:
 
 ```
 npm run ci

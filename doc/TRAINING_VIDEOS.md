@@ -716,3 +716,25 @@ were retaken.
 - [ ] What follows is JBS Praxis's to choose (the day-to-day modules). The closing card says "le travail de tous les jours"
       and promises no particular video.
 - [ ] A per-tenant switch that turns TEST off, and on for a period (the owner's follow-up).
+
+## 9 · The short version
+
+Moved here from the root `CLAUDE.md` on 16 Dec 2026, word for word, when that file became a one-screen checklist. The checklist keeps one line per rule and points here for the reasons.
+
+Asked for a training or introduction video ("make the finance video", "make the warehouse video")? **Read `doc/TRAINING_VIDEOS.md` in full first.** It holds the pattern every video follows,
+the tooling in `scripts/video/`, the invented cast, how to stand up a throwaway filming copy, the
+pitfalls met and where the work stands. The short version:
+
+- **French narration, English subtitles, and the application stays in English.** The voice says every
+  button and menu name in English (between « » in a line's `fr`), exactly as the screen reads it.
+- **Never film a deployed site or a real tenant**, and never put a real person on screen: the cast is
+  invented (`scripts/video/cast.js`). `scripts/video/ground.js` refuses anything but a development
+  database on this machine.
+- **The tenant's look is its real, published one** (`scripts/video/brand/<tenant>/`), applied through the
+  product's own branding service. Tour screens in TEST, where the sample data is; LIVE of a tenant that
+  has not gone live is empty.
+- **Bugs found while filming are fixed in the same PR** and listed in §7 of that file, with a test.
+- No em dash anywhere in a scene (`tests/unit/video-tooling.test.js` pins it), as everywhere a tenant reads.
+- **A video is also help.** Its manifest (every line, its time, the screen on screen) is committed in
+  `doc/manual/videos/` and the files are uploaded in the platform console's Help Videos, so the Help
+  Center and Praxis AI can send a person to the exact second (`doc/HELP_CENTER.md` §7).
