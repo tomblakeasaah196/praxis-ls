@@ -361,6 +361,9 @@ describe("the Help Center pictures' ground", () => {
     // The video brings the feed up to its own day; the pictures' feed stops on their clock, the 1st.
     expect(money).toMatch(/DELETE FROM fx_rate_daily WHERE base_code = 'XAF' AND source = 'exchangerate-api' AND as_of_date > '2026-12-01'/);
     expect(money).toMatch(/DELETE FROM fx_rate_daily WHERE source = 'manual'/);
+    // A verified account names who verified it (chk_treasury_verified_stamped, migration 0520): without
+    // verified_by the ground stopped every picture of Master Data on a copy that has the constraint.
+    expect(money).toMatch(/is_verified = true[\s\S]*verified_by = \(SELECT user_id FROM app_user/);
   });
 
   // The money video verifies the wallet, sets and releases a dollar rate, and has the CEO approve the LIVE
@@ -371,7 +374,7 @@ describe("the Help Center pictures' ground", () => {
     const shots = scene.chapters.flatMap((c) => c.shots).filter((s) => s.kind !== "card");
     expect(shots.length).toBeGreaterThan(0);
     for (const shot of shots) expect(typeof shot.ground).toBe("function");
-    expect(scene.help).toMatchObject({ series: "Master Data", part: 3, parts: 3 });
+    expect(scene.help).toMatchObject({ series: "Master Data", part: 3, parts: 4 });
     const ground = fs.readFileSync(path.join(__dirname, "../../scripts/video/ground.js"), "utf8");
     const body = ground.slice(ground.indexOf("async function resetMasterDataMoneyTakes("));
     const reset = body.slice(0, body.indexOf("\n}\n"));
@@ -381,8 +384,8 @@ describe("the Help Center pictures' ground", () => {
     expect(reset).toMatch(/\.verify\(live, /);
     // The rest of the series counts this part.
     for (const id of ["mdp1-clients-and-suppliers", "mdp2-your-companies"]) {
-      expect(require(`../../scripts/video/scenes/${id}`).help.parts).toBe(3);
-      expect(JSON.parse(fs.readFileSync(path.join(__dirname, `../../doc/manual/videos/${id}.json`), "utf8")).parts).toBe(3);
+      expect(require(`../../scripts/video/scenes/${id}`).help.parts).toBe(4);
+      expect(JSON.parse(fs.readFileSync(path.join(__dirname, `../../doc/manual/videos/${id}.json`), "utf8")).parts).toBe(4);
     }
   });
 
@@ -393,6 +396,25 @@ describe("the Help Center pictures' ground", () => {
     const prepare = src.slice(src.indexOf("if (opts.prepare) {"));
     expect(prepare.slice(0, prepare.indexOf("\n  }\n"))).toMatch(/ground\.ensureMasterDataServices\(/);
     expect(typeof require("../../scripts/video/ground").ensureMasterDataServices).toBe("function");
+  });
+
+  // The services video sets CMA CGM's 20' rate for later in one take and withdraws it in the next. Every take
+  // starts from the grid the chapter shows, so the reset withdraws what a take left, and the withdrawing take
+  // is given its rate to withdraw rather than relying on the take before it having run.
+  it("starts every take of the services video from the same rate grid", () => {
+    const scene = require("../../scripts/video/scenes/mds1-services-costs-rates");
+    const src = fs.readFileSync(path.join(__dirname, "../../scripts/video/scenes/mds1-services-costs-rates.js"), "utf8");
+    expect(src).toMatch(/ground\.ensureMasterDataServices\(/);
+    expect(src).toMatch(/ground\.resetMasterDataServicesTakes\(/);
+    const desktop = scene.chapters.flatMap((c) => c.shots).filter((s) => s.kind !== "card");
+    for (const shot of desktop) expect(typeof shot.ground).toBe("function");
+    const ground = fs.readFileSync(path.join(__dirname, "../../scripts/video/ground.js"), "utf8");
+    const body = ground.slice(ground.indexOf("async function resetMasterDataServicesTakes("));
+    const reset = body.slice(0, body.indexOf("\n}\n"));
+    expect(reset).toMatch(/effective_from > CURRENT_DATE/);
+    expect(reset).toMatch(/rates\.withdrawCore\(/);
+    expect(reset).toMatch(/if \(setLater\)/);
+    expect(typeof require("../../scripts/video/ground").resetMasterDataServicesTakes).toBe("function");
   });
 
   // The Library pictures read files filed on the Library itself, a second version, an expiring certificate, an

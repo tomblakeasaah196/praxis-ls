@@ -67,6 +67,8 @@ A search moves the page to the first service it finds. A link to a service from 
 ⌘K, opens this screen on it. On a phone, the list fills the screen: press a service to open its page, and
 press back to return to the list.
 
+[Watch: the Service Types list and a service's page](video:mds1-services-costs-rates@00:31)
+
 ### Add a Service Type {#mds-st-new needs="MOD-79 create"}
 
 1. Press **New Service Type**.
@@ -158,6 +160,9 @@ alone, and a file that already has a chain is not touched.
 | Every stage needs a French name. | A stage has no French name | Type its French name |
 | This service type has no published milestone chain yet | You pressed Apply before any chain was published | Publish a chain first |
 
+[Watch: a service's milestone chain](video:mds1-services-costs-rates@01:18)
+[Watch: the milestone chain editor](video:mds1-services-costs-rates@01:31)
+
 ## The Details Tab {#mds-st-details screen=/master/service-types?tab=Details}
 
 The Details tab sets what a file of this service records.
@@ -195,6 +200,8 @@ offering it.
 Lines that apply to any operation are listed under the table, behind **Also Applicable to Any Service**, and
 cannot be removed here.
 
+[Watch: the lines a service is sold with](video:mds1-services-costs-rates@01:59)
+
 ## The Files, Commercial and Automation Tabs {#mds-st-files screen=/master/service-types?tab=Files}
 
 **Files** lists the 25 most recent operations files of this service: reference, client, status, milestone
@@ -214,6 +221,8 @@ AI may do with service types, and who may change them.
 
 **Assumptions** holds the scheduling assumptions shown to a client beside the forecast dates, in French and
 English. **Website**, where your company has the website, holds the service's public page.
+
+[Watch: a service's commercial figures](video:mds1-services-costs-rates@02:19)
 
 ## Financial Dictionary {#mds-dictionary screen=/master/financial-dictionary}
 
@@ -250,6 +259,9 @@ tabs:
 
 On a phone, the list fills the screen: press a line to open its page, and press back to return to it.
 
+[Watch: the Financial Dictionary and a line's page](video:mds1-services-costs-rates@02:38)
+[Watch: a line's page on a phone](video:mds1-services-costs-rates@05:15)
+
 ### Add a Dictionary Line {#mds-dict-new needs="MOD-05 create"}
 
 1. Press **New Item**. The form has three steps: **Basics**, **Details** and **Review**.
@@ -274,6 +286,8 @@ On a phone, the list fills the screen: press a line to open its page, and press 
 
 A line you do not re-bill to a client (bank charges, office supplies, your own staff transport) is not
 **Billable**. A billable line needs a Sale rule, or no invoice can carry it.
+
+[Watch: the new line form](video:mds1-services-costs-rates@03:16)
 
 ### Change or Deactivate a Line {#mds-dict-edit needs="MOD-05 edit"}
 
@@ -317,6 +331,8 @@ of accounts still picks accounts from the list; **Create Account** is offered on
 
 > **Tip:** An invoice that refuses a line names it: "Line #E002 Bank Charges has no Sale rule, so it cannot
 > be posted on this document." Open that line here and add the rule.
+
+[Watch: a line's posting rules](video:mds1-services-costs-rates@03:09)
 
 ### The Spend Tab {#mds-dict-spend}
 
@@ -378,6 +394,8 @@ day, and falls back to the line's standard rate.
 A line marked **Varies by Container Type** has a column per container type, after **Any Type**. Only the
 carriers that are active are listed.
 
+[Watch: the rate grid of a line](video:mds1-services-costs-rates@03:38)
+
 ### Set a Rate {#mds-rate-set needs="MOD-10 edit"}
 
 A rate is never edited once it has started: a new one closes it the day before, so the history stays
@@ -412,6 +430,9 @@ rate stays in force after that day. A rate that has started cannot be withdrawn:
 | Set the company's base currency first, or name a currency for this rate. | Your company has no base currency yet | Pick a currency with **Other Currency** |
 | The rate cannot be negative. | The rate is below zero | Enter zero or more |
 
+[Watch: setting a rate for later](video:mds1-services-costs-rates@04:00)
+[Watch: withdrawing a rate set for later](video:mds1-services-costs-rates@04:35)
+
 ### Apply One Rate to Many Carriers {#mds-rate-apply needs="MOD-10 edit"}
 
 1. Open the tab of the carriers' kind and press **Apply One Rate to All**.
@@ -441,6 +462,8 @@ The gear at the top of Expense Rates opens **Carriers & Authorities**, who a rat
 |---|---|---|
 | The code <code> is already used by another carrier or authority of this kind. | Two carriers of a kind cannot share a code | Choose another code |
 | A seeded provider's code cannot be changed. Deactivate it and add a new one instead. | The carrier shipped with the product | Deactivate it and add your own |
+
+[Watch: carriers and authorities](video:mds1-services-costs-rates@05:04)
 
 ### Import Expense Rates {#mds-rate-import needs="MOD-10 create"}
 

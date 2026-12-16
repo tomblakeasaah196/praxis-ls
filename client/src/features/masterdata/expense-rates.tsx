@@ -418,6 +418,9 @@ function QuickAddProvider({
 
 /* ══════════════════════════════ Rate grids ═════════════════════════════ */
 
+/** Spaces that do not break, so a rate or a day stays on one line of a cell. */
+const unbroken = (t: string) => t.replace(/ /g, "\u00a0");
+
 function RateCell({
   series,
   onClick,
@@ -436,10 +439,13 @@ function RateCell({
   // A rate set for later is drawn too, so a cell never looks untouched after
   // one is saved (services audit ER-05).
   const next = series?.upcoming;
+  // A figure and a day never break across lines: a 20' column is narrow, and
+  // "1,720,000" over "XAF" and "Jan" over "2027" read as four separate things
+  // (found filming the services video). The sentence may still wrap between them.
   const nextLine = next
     ? tv("From {{date}}: {{rate}}", {
-        date: dateFmt(next.effective_from),
-        rate: money(next.rate, next.currency || series?.currency),
+        date: unbroken(dateFmt(next.effective_from)),
+        rate: unbroken(money(next.rate, next.currency || series?.currency)),
       })
     : null;
   const Tag = onClick ? "button" : "span";
@@ -450,7 +456,7 @@ function RateCell({
     >
       <span className="sr-only">{`${where}: `}</span>
       {cur
-        ? money(cur.rate, cur.currency || series?.currency)
+        ? unbroken(money(cur.rate, cur.currency || series?.currency))
         : nextLine
           ? null
           : onClick

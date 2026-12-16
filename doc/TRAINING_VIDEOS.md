@@ -26,6 +26,7 @@ paper (how a line is spoken, how a subtitle splits, the cast, that a scene is wh
 | Control, part 1: Les personnes et leurs accès (Users and their filters, a new colleague and her invitation, Suspend, Remove and Archived, a person's access and Signing Authorities, the same on a phone, Roles, a new role and Copy access from, Portal Access and an auditor, a CEO's account) | `ctl1-people-and-access.js` | Filmed 16/12/2026, 8:06, 9 chapters; manifest in `doc/manual/videos/`, moments in Control's chapter; for JBS Praxis to upload in Help Videos (§5) |
 | Control, part 2: Les décisions et le registre (Overview, Approvals and a decision on a phone, Approval Chains, a step added and its history, Needs No Approval, Compliance Flags and a waiver, the Audit Log, its search and Security Events, an access review, AI Control and its budget) | `ctl2-decisions-and-the-record.js` | Filmed 16/12/2026, 7:35, 10 chapters; manifest in `doc/manual/videos/`, moments in Control's chapter; for JBS Praxis to upload in Help Videos (§5) |
 | Master Data, part 3: Trésorerie, devises et taxes (Treasury: the list, an account's page, signatories and papers, the New Account form, Verify and Account Actions, a Verify approved in LIVE; Currencies: the sync, a rate set by hand and released; Tax: the families and Add Tax Code; phone) | `mdm1-treasury-currencies-tax.js` | Filmed 16/12/2026, 6:10, 8 chapters; manifest in `doc/manual/videos/`, 14 moments in Master Data's money chapter; for JBS Praxis to upload in Help Videos (§5) |
+| Master Data, part 4: Vos services, coûts et tarifs (Service Types and a service's page, its milestone chain, its lines and money; the Financial Dictionary, its codes and posting rules; Expense Rates, a rate set for later and withdrawn; the dictionary and a line's rates on a phone) | `mds1-services-costs-rates.js` | Filmed 16/12/2026, 6:03, 7 chapters; manifest in `doc/manual/videos/`, 13 moments in Master Data's services chapter; for JBS Praxis to upload in Help Videos (§5). Part 3 is group 2's, to come |
 
 ---
 
@@ -378,13 +379,22 @@ the words say "your company"). `tests/unit/video-tooling.test.js` refuses a line
     Nadège's extra access and authority, the payroll chain from the version before the take's, the review's
     decisions, the AI budget and the flags' waivers. The Audit Log keeps every take's lines, as it must: film
     part 1 before part 2, whose search finds what part 1 changed.
-42. **A chip can share an account's name.** Treasury's category chip "MTN Mobile Money (1)" starts with the same words as
+42. **A figure that opens a sheet on a phone.** On a phone, a dictionary line's **Rates** figure opens a sheet of its
+    rates (**In force**, **Scheduled**) rather than going to Expense Rates as on the desktop. Film what the phone does;
+    the take waited fifteen seconds for **Sea Carriers** on a screen that was never opened.
+43. **One chat's ground can stop another's pictures.** `guide:shots` runs every area's ground first, so a check a
+    filming copy has and another chat's copy did not stops the lot: `ensureMasterDataMoney` set a bank account
+    verified with no `verified_by`, refused by `chk_treasury_verified_stamped`. Fix it in place and pin it.
+44. **A take that withdraws needs something to withdraw.** The Withdraw shot is given its rate by its own ground
+    (`resetMasterDataServicesTakes(log, { later })`) rather than relying on the shot before it, so it can be filmed
+    again alone.
+45. **A chip can share an account's name.** Treasury's category chip "MTN Mobile Money (1)" starts with the same words as
     the wallet's row, and comes first, so a name that matches from the start opened the chip and the shot waited for
     a **Verify** that never came. Match what only the row carries: its Verified or Unverified pill.
-43. **A save can put the page back at its top.** Currencies reloads the currency after **Save Rate** and **Follow the
+46. **A save can put the page back at its top.** Currencies reloads the currency after **Save Rate** and **Follow the
     Feed Again**, so what the next line points at (**Manual Rate Stands**) is off screen. `bring` it back after the
     save, not before.
-44. **A take outlives the shot.** A rate the video set and released stays in the history, dated the day of filming,
+47. **A take outlives the shot.** A rate the video set and released stays in the history, dated the day of filming,
     and a picture retaken afterwards showed it on a page whose clock is the 1st. The pictures' ground takes away what
     the video's takes leave (`ensureMasterDataMoney` clears manual rates and the feed after 01/12/2026), and the
     video's reset (`resetMasterDataMoneyTakes`) puts them back for its own day.
@@ -452,6 +462,10 @@ Each is fixed on the video's branch, in the screen's own code, and listed here.
 | 16/12/2026 | `scripts/video/ground.js` | The checks ran before Master Data's reset deleted its takes' clients, so their flags were left behind | Fixed the same day: `ensureControlVideoData` resets the takes, then runs the checks |
 | 16/12/2026 | Master Data, **Discard Draft** (a client or a supplier) | The discarded party's open compliance flags stayed open, so Compliance Flags listed them under a bare "client:1a03…" with **Upload** buttons for a party that no longer existed, until somebody pressed **Run Checks** | Fixed the same day: a discard closes the party's open flags in its own transaction (`client_master.discard.repo.js`, `supplier_master.discard.repo.js`); `party-discard-closes-flags.test.js` |
 | 16/12/2026 | `scripts/video/ground.js` | Every take of Control remakes Master Data's draft client, whose flags then waited for **Run Checks**; and `ensureMasterDataMoney` marked the bank account verified with no verifier, which `chk_treasury_verified_stamped` refuses, so `npm run guide:shots` stopped before its first picture | Fixed the same day: `resetControlTakes` runs TEST's checks once more after the reset, and the account is verified by Serge |
+| 16/12/2026 | Service Types, a service's **Commercial** tab | Sea Freight Import read a **Realised Margin** of -305.1%: one file still in progress had 88.5M of freight and customs in the ledger and nothing billed, another was billed 21.8M, and the margin set every file's cost against that one invoice | Fixed the same day: the margin counts the ledger of the billed files only (`actual_billed` in `service_type_commercial.repo.js`); **Actual Cost** is still the whole ledger; `service-type-commercial.test.js` |
+| 16/12/2026 | Financial Dictionary, a #D line's page | The header read "Disbursement · Active · Disbursement": the direction pill, then the débours flag every #D line carries | Fixed the same day: the flag is drawn only on a line of another direction (`financial-dictionary.tsx`); `financial-dictionary-header.test.tsx` |
+| 16/12/2026 | Expense Rates, the rate grid | In the 20' column a rate and the day of the next one broke over five lines ("1,720,000" over "XAF", "Jan" over "2027") | Fixed the same day: a figure and a day keep their spaces (`expense-rates.tsx`); `expense-rates.test.tsx` |
+| 16/12/2026 | `scripts/video/ground.js` | `guide:shots` stopped before any picture with "violates check constraint chk_treasury_verified_stamped": `ensureMasterDataMoney` marked the Afriland account verified without saying who verified it | Fixed the same day: Serge verifies it (`verified_by`); `video-tooling.test.js` |
 | 16/12/2026 | Currencies, **Set FX Rate** | Serge typed 615 for the dollar and the screen read it back as 1 USD = 614.999 XAF, in **Rate in Force**, the history and every amount converted with it: a rate is stored base-first (1 XAF = 0.00162602 USD), and eight decimal places keep only six digits of a rate that small | Fixed the same day: the column keeps sixteen places (migration `15380_fx_rate_scale.sql`) and the form sends them (`currencies.tsx`); `currencies.quoted.test.tsx` |
 | 16/12/2026 | A treasury account's page, on a phone | The figures were cut: "16,700,000 ..." and "4,200,000 X..." beside a tile's chevron, so the reader lost the digits the tile is for | Fixed the same day: on a phone a long figure steps down a size before anything is cut (`kpi-tile.tsx`, every KPI strip); `kpi-tile.test.tsx` |
 | 16/12/2026 | `scripts/video/ground.js` | Currencies said "Rates may be out of date" on the day of filming: the pictures' feed stops on their clock, the 1st | Fixed the same day: `resetMasterDataMoneyTakes` brings the feed and the night's sync up to the day of filming, and the pictures' ground takes them away again; `video-tooling.test.js` |
@@ -636,10 +650,25 @@ Compliance Flags of gone parties, and a discarded party's flags), each with a te
 §6.41 are new. The chapter was corrected where the screen differs: Approvals lists what you may decide, and a new
 role's **Start From** is the CEO's. Five of its pictures were retaken.
 
+**16/12/2026 · Master Data, group 3: Service Types, Financial Dictionary and Expense Rates**
+(`mds1-services-costs-rates.js`), on the same local copy, after the area's audit (decisions D1 to D7 in
+`doc/MASTER_DATA_SERVICES_AUDIT_2026-12-15.md`) and its chapter (#872, #877). Josiane finds Sea Freight Import and
+reads its pills, readiness line and figures; Brice opens its **Milestones** and the chain editor (**Publish New
+Version**, **Milestone Owners…**, closed unpublished); Josiane walks the **Dictionary**, **Commercial** (**Sell**,
+**Bill**, **Spend**) and **Files** tabs; Serge reads the directions, finds Bank Charges (not **Billable**), its **OHADA
+Posting**, and the **New Item** form with **+ Rule**; on Expense Rates he sets CMA CGM's 20' at 1,600,000 from
+01/02/2027 (**Save Rate**), then withdraws it (**Withdraw Rate**, confirmed), and points at **Apply One Rate to All**,
+**Rate History** and **Carriers & Authorities**; on his phone, the dictionary and a line's **Rates** sheet.
+`ground.ensureMasterDataServices` sets the rates the chapter shows and `resetMasterDataServicesTakes` withdraws what a
+take left. 56 lines (about 930 French words), 7 filmed shots and two cards, 6 minutes 3 seconds, 7 chapters, 16 MB,
+-16.3 LUFS, 1920 × 1080, with its manifest, two VTT files and a poster; 13 moments in `master-data-services.md` and its
+French. Three defects in the product were fixed on the branch (§7), each with a test, and one in the ground; §6.42 to
+§6.44 are new. The five pictures whose screens changed were retaken.
+
 **16/12/2026 · Master Data, group 2: Treasury, Currencies and Tax** (`mdm1-treasury-currencies-tax.js`), on the same
 copy the day after its chapter merged (#876). One video, **Trésorerie, devises et taxes**, part 3 of the series, so
-parts 1 and 2 now say "of 3" (their scenes and manifests; the uploaded copies keep "of 2" until their manifests are
-uploaded again). Serge Ndzana, the Finance Manager, throughout; Patrick Etoundi for the LIVE approval, which is the
+parts 1 and 2 now say "of 4", with group 3's part 4 (their scenes and manifests; the uploaded copies keep "of 2" until
+their manifests are uploaded again). Serge Ndzana, the Finance Manager, throughout; Patrick Etoundi for the LIVE approval, which is the
 Treasury chain's (audit decision D2). `ground.ensureMasterDataMoney` gives TEST its three accounts, the signatories,
 papers, entries and a week of the rate feed, and LIVE the Société Générale account whose **Verify** Serge raised;
 `resetMasterDataMoneyTakes` puts every take back (the wallet unverified, manual rates gone, the LIVE **Verify** raised
@@ -656,7 +685,7 @@ the Feed Again** confirmed, **Add Currency**); Tax (the families, **Posts (Debit
 Code** and its pick lists, both accounts needed). 63 lines (951 French words), 7 filmed shots and two cards, 6
 minutes 10 seconds, 1920 × 1080, -16.3 LUFS, 8 chapters, 17 MB, with its manifest, two VTT files and a poster; 14
 moments in `master-data-money.md`. Two defects in the product were fixed on the branch (§7: a rate typed by hand read
-back one digit off, and a phone's figures cut short), each with a test, and one in the ground; §6.42 to §6.44 are
+back one digit off, and a phone's figures cut short), each with a test, and one in the ground; §6.45 to §6.47 are
 new. The fixes touched Currencies and every KPI strip, so two Currencies pictures and three My Workspace pictures
 were retaken.
 
@@ -683,6 +712,7 @@ were retaken.
 - [x] 15/12/2026 · Library (`lib1-library.js`), with its manifest and the chapter's `video:` moments.
 - [x] 16/12/2026 · Control, parts 1 and 2 (`ctl1-people-and-access.js`, `ctl2-decisions-and-the-record.js`), with their manifests and the chapter's `video:` moments.
 - [x] 16/12/2026 · Master Data, group 2, part 3 (`mdm1-treasury-currencies-tax.js`), with its manifest and the money chapter's `video:` moments.
+- [x] 16/12/2026 · Master Data, group 3, part 4 (`mds1-services-costs-rates.js`), with its manifest and the services chapter's `video:` moments.
 - [ ] What follows is JBS Praxis's to choose (the day-to-day modules). The closing card says "le travail de tous les jours"
       and promises no particular video.
 - [ ] A per-tenant switch that turns TEST off, and on for a period (the owner's follow-up).

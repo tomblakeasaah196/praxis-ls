@@ -35,7 +35,7 @@ module.exports = {
   id: "mdm1-treasury-currencies-tax",
   file: "Praxis-LS-11-Tresorerie-Devises-Taxes-FR-EN",
   meta: { title: "Praxis LS · Master Data, partie 3 : trésorerie, devises et taxes / Master Data, Part 3: Treasury, Currencies and Tax", artist: "JBS Praxis" },
-  help: { title: { fr: "Master Data, partie 3 : trésorerie, devises et taxes", en: "Master Data, Part 3: Treasury, Currencies and Tax" }, series: "Master Data", part: 3, parts: 3 },
+  help: { title: { fr: "Master Data, partie 3 : trésorerie, devises et taxes", en: "Master Data, Part 3: Treasury, Currencies and Tax" }, series: "Master Data", part: 3, parts: 4 },
   opening: {
     eyebrow: "Formation Praxis LS · Master Data · Partie 3",
     title: "Trésorerie, devises et taxes",

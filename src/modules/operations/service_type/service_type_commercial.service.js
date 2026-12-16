@@ -180,6 +180,9 @@ function kpis(summary, allowed, base = "XAF") {
   const net = can("invoices") ? netBilled(summary.invoices, can("credit_notes") ? summary.credit_notes : []) : [];
   const netXaf = xafOf(net, "net_ttc", base);
   const actualXaf = Number(summary.actual_xaf || 0);
+  // What the BILLED files cost: the margin is theirs, so a file not billed yet
+  // does not count its costs against another file's invoice.
+  const billedCostXaf = Number(summary.actual_billed_xaf ?? summary.actual_xaf ?? 0);
   const canMargin = can("invoices") && can("costings");
 
   return {
@@ -216,9 +219,9 @@ function kpis(summary, allowed, base = "XAF") {
     margin: {
       allowed: canMargin,
       // Realised, not planned: what was billed net of credit notes, against
-      // what the ledger says it cost. Null when nothing has been billed, which
-      // is not a margin of zero.
-      percent: canMargin && netXaf > 0 ? ((netXaf - actualXaf) * 100) / netXaf : null,
+      // what the ledger says the billed files cost. Null when nothing has been
+      // billed, which is not a margin of zero.
+      percent: canMargin && netXaf > 0 ? ((netXaf - billedCostXaf) * 100) / netXaf : null,
     },
   };
 }
