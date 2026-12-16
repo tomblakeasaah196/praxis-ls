@@ -855,6 +855,12 @@ async function ingestMessage(client, conn, m, {
     const stored = await threadRepo.findMessageByExternal(client, conn.email_connection_id, m.externalMessageId);
     if (stored) {
       if (movesFollow) await followServer(client, conn, stored, m, { folder, providerPath });
+      // The server's copy of something Praxis sent names the Message-ID it
+      // really went under. Gmail replaces ours, and a reply to it names
+      // Gmail's: recorded wrong, the reply opened a new conversation (MBX-05).
+      if (stored.direction === "OUT" && m.messageIdHeader && stored.message_id_header !== m.messageIdHeader) {
+        await threadRepo.setSentMessageId(client, stored.email_message_id, m.messageIdHeader);
+      }
       return null;
     }
   }
@@ -1881,7 +1887,7 @@ async function send(client, input = {}) {
   await afterSend(client, conn, prep);
   await recordOutbound(client, conn, {
     ...res, to, subject, html, text,
-    messageIdHeader: prep.messageId, sentVia: origin.SENT_VIA.PRAXIS,
+    messageIdHeader: (res && res.messageIdHeader) || prep.messageId, sentVia: origin.SENT_VIA.PRAXIS,
     originUserId: actor.user_id || null, originSendPoint: prep.sendPoint || "user.compose",
   });
   await emitEvent(client, {
@@ -1922,7 +1928,7 @@ async function reply(client, input = {}) {
     ...res, to: original.from_address, subject, html, text,
     threadId: original.email_thread_id || null,
     inReplyTo: th.inReplyTo, references: th.references, threadIndex: th.threadIndex,
-    messageIdHeader: prep.messageId, sentVia: origin.SENT_VIA.PRAXIS,
+    messageIdHeader: (res && res.messageIdHeader) || prep.messageId, sentVia: origin.SENT_VIA.PRAXIS,
     originUserId: actor.user_id || null, originSendPoint: prep.sendPoint || "user.compose",
   });
   await emitEvent(client, {

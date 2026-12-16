@@ -143,9 +143,14 @@ class MicrosoftGraphProvider {
   /** Create a draft (so we capture id + conversationId), then send it. */
   async sendEmail(msg) {
     const created = await this._req("POST", "/me/messages", { data: this._draftBody(msg) });
-    const { id, conversationId } = created.data;
+    const { id, conversationId, internetMessageId } = created.data;
     await this._req("POST", `/me/messages/${id}/send`);
-    return { externalMessageId: id, threadKey: conversationId, providerThreadId: conversationId || null };
+    // Exchange assigns the Message-ID on the draft and keeps it on send: the id
+    // a recipient's reply names in In-Reply-To (MBX-05).
+    return {
+      externalMessageId: id, threadKey: conversationId, providerThreadId: conversationId || null,
+      messageIdHeader: internetMessageId || null,
+    };
   }
 
   /** Reply in-thread: Graph createReply → draft, patch our body, send. */
@@ -159,6 +164,7 @@ class MicrosoftGraphProvider {
     return {
       externalMessageId: id, threadKey: draft.data.conversationId,
       providerThreadId: draft.data.conversationId || null,
+      messageIdHeader: draft.data.internetMessageId || null,
     };
   }
 

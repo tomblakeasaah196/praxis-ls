@@ -567,6 +567,15 @@ describe("flushing", () => {
     expect(res).toMatchObject({ status: "SENT", message_id: "msg-1" });
   });
 
+  test("the Message-ID the provider sent under is the one recorded (MBX-05)", async () => {
+    mockSendEmail.mockResolvedValueOnce({ externalMessageId: "g-1", messageIdHeader: "<CAgmail-1@mail.gmail.test>" });
+    const d = deps();
+    await outbox.flushOne({}, queued(), d);
+    expect(d.recordOutbound).toHaveBeenCalledWith({}, expect.anything(), expect.objectContaining({
+      messageIdHeader: "<CAgmail-1@mail.gmail.test>",
+    }));
+  });
+
   test("sandbox rows use the sink without resolving or touching a live transport", async () => {
     const d = deps();
     const res = await outbox.flushOne({}, queued({ payload: { ...queued().payload, testMode: true } }), d);

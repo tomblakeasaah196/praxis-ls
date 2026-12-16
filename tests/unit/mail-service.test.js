@@ -120,6 +120,7 @@ jest.mock("../../src/modules/mail/mail/thread.repo", () => ({
   // 14420: the engine looks a message up before it stores it, adopts the row
   // Praxis wrote when it sent one, and follows a message the server moved.
   findMessageByExternal: jest.fn(async () => null),
+  setSentMessageId: jest.fn(async () => 1),
   adoptLocalSend: jest.fn(async () => null),
   adoptLegacyCopy: jest.fn(async () => null),
   deleteThreadIfEmpty: jest.fn(async () => ({})),
@@ -859,6 +860,29 @@ describe("Outlook mail joins its conversation", () => {
     expect(threads.upsertThread).toHaveBeenCalledWith(DB, expect.objectContaining({ thread_key: "<root>" }));
   });
 
+  test("the server's copy of a send corrects the Message-ID Praxis recorded (MBX-05)", async () => {
+    ImapSmtpProvider.mockImplementation(() => followingAdapter({ locateMessage: undefined }));
+    threads.findMessageByExternal.mockResolvedValueOnce({
+      email_message_id: "m-sent", folder: "SENT", provider_folder: "SENT", direction: "OUT", message_id_header: "<ours@client.test>",
+    });
+    mockFetchSince.mockResolvedValue({
+      messages: [inbound({ externalMessageId: "g-1", direction: "OUT", messageIdHeader: "<CAgmail-1@mail.gmail.test>" })],
+      nextCursor: {},
+    });
+    await service.syncConnection(DB, "conn-1", {});
+    expect(threads.setSentMessageId).toHaveBeenCalledWith(DB, "m-sent", "<CAgmail-1@mail.gmail.test>");
+  });
+
+  test("a received message already stored is never renamed", async () => {
+    ImapSmtpProvider.mockImplementation(() => followingAdapter({ locateMessage: undefined }));
+    threads.findMessageByExternal.mockResolvedValueOnce({
+      email_message_id: "m-in", folder: "INBOX", provider_folder: "INBOX", direction: "IN", message_id_header: "<a@client.test>",
+    });
+    mockFetchSince.mockResolvedValue({ messages: [inbound({ externalMessageId: "x-1", messageIdHeader: "<b@client.test>" })], nextCursor: {} });
+    await service.syncConnection(DB, "conn-1", {});
+    expect(threads.setSentMessageId).not.toHaveBeenCalled();
+  });
+
   test("attachments are downloaded for a new message and never for one already stored", async () => {
     const loadNew = jest.fn(async () => [{ filename: "f.pdf", content_type: "application/pdf", content: Buffer.from("x") }]);
     const loadOld = jest.fn(async () => []);
@@ -948,6 +972,16 @@ describe("a reply is recorded in the conversation it was written in", () => {
     expect(threads.insertMessage).toHaveBeenCalledWith(DB, expect.objectContaining({
       email_thread_id: "thr-new", in_reply_to: "<car-3@carrier.test>",
     }));
+  });
+
+  test("a send records the Message-ID the provider sent under, not the one Praxis wrote (MBX-05)", async () => {
+    // Gmail replaces Praxis's Message-ID with its own; the provider's is what
+    // a reply names, so it is the one recorded.
+    threads.insertMessage.mockResolvedValueOnce(null);
+    await service.recordOutbound(DB, CONN, {
+      externalMessageId: "g-1", messageIdHeader: "<CAgmail-1@mail.gmail.test>", to: ["a@client.test"], subject: "Hello",
+    });
+    expect(threads.insertMessage).toHaveBeenCalledWith(DB, expect.objectContaining({ message_id_header: "<CAgmail-1@mail.gmail.test>" }));
   });
 
   test("without one, a provider conversation is the key", async () => {
