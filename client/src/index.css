@@ -2984,6 +2984,38 @@
   color: var(--muted-foreground);
 }
 
+/* ── @mentions ────────────────────────────────────────────────────────────
+ * A name chip in a bubble and in the composer while it is typed: the accent
+ * as ink on a faint wash of itself. The reader's OWN name is the solid accent,
+ * so "this one is for me" is visible without reading. A bubble that names the
+ * reader carries the accent on its border. */
+.chat-mention {
+  border-radius: 6px;
+  padding: 0 0.2em;
+  font: inherit;
+  font-weight: 600;
+  color: var(--primary-ink);
+  background-color: color-mix(in srgb, var(--primary) 12%, transparent);
+}
+button.chat-mention {
+  cursor: pointer;
+}
+button.chat-mention:hover {
+  text-decoration: underline;
+}
+button.chat-mention:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 1px;
+}
+.chat-mention-me {
+  color: var(--primary-foreground);
+  background-color: var(--primary);
+}
+.msg-bubble.msg-mentions-me {
+  border-color: color-mix(in srgb, var(--primary) 60%, transparent);
+  box-shadow: var(--chat-shadow), 0 0 0 1px color-mix(in srgb, var(--primary) 35%, transparent);
+}
+
 /* ── stylised voice player ────────────────────────────────────────────────
  * An inset panel with a gradient play control and a gradient-filled waveform. */
 .voice-wave {

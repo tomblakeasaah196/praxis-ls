@@ -1,9 +1,11 @@
+import * as React from "react";
 import type { JSONContent } from "@tiptap/react";
 import { AccessLink } from "@/components/ui/access-link";
 import { useCanOpenRoute } from "@/lib/route-access";
 import { linkDetect } from "@praxis/shared";
 import { tr } from "@/lib/i18n";
 import { parseMessage } from "./message-format";
+import { MentionText } from "./mention-text";
 
 /**
  * The words of a message, with the links in them made real.
@@ -164,7 +166,13 @@ export function MessageText({ body, mine = false }: { body: string; mine?: boole
         <p key={key} className="min-h-[1em] whitespace-pre-wrap">
           {node.content?.map((child, ci) =>
             child.type === "text" ? (
-              <span key={ci}>{renderText(child.text || "", mine)}</span>
+              <span key={ci}>
+                {/* A member's name after an @ becomes a chip; the words between are scanned for links. */}
+                <MentionText
+                  text={child.text || ""}
+                  plain={(piece, k) => <React.Fragment key={k}>{renderText(piece, mine)}</React.Fragment>}
+                />
+              </span>
             ) : (
               render(child, ci)
             ),

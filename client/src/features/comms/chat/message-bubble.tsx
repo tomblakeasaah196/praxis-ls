@@ -168,6 +168,9 @@ export function MessageBubble({
   pending?: { state: "SENDING" | "FAILED"; reason?: string; onRetry: () => void; onDiscard: () => void } | null;
 }) {
   const toast = useToast();
+  // A message that names the reader (@them or @all) is marked, so it is found
+  // when scrolling back through a busy group. Never one's own.
+  const mentionsMe = !mine && !pending && !message.deleted_at && message.mentions_me === true;
   const [confirm, confirmElement] = useConfirm();
   // MOD-64T: replying and forwarding post a message (`create`); changing or
   // deleting one, even your own, is `edit`. Star and react are `view`.
@@ -302,6 +305,9 @@ export function MessageBubble({
        * whether it is hidden or simply empty.
        */
       data-revealed={revealed ? "true" : undefined}
+      // Where the thread's jump-to-mention lands, and what it counts.
+      data-message-id={pending ? undefined : message.message_id}
+      data-mentions-me={mentionsMe ? "true" : undefined}
       // `animate-rise-in` is a 0.2s soft slide+fade, once, on mount. The list is
       // keyed by message_id, so a poll that returns the same messages does not
       // remount them and only a genuinely NEW message animates in. Reduced-motion
@@ -405,6 +411,7 @@ export function MessageBubble({
               : mine
                 ? "msg-bubble msg-bubble--mine px-3.5 py-2.5"
                 : "msg-bubble msg-bubble--theirs px-3.5 py-2.5",
+            mentionsMe && "msg-mentions-me",
           )}
         >
           {!mine && !deleted && senderName && (

@@ -27,6 +27,8 @@ vi.mock("@/lib/comms-socket", () => ({
   getCommsSocket: () => ({ connected: false, on: vi.fn(), off: vi.fn(), emit: vi.fn() }),
 }));
 vi.mock("@/lib/smartcomm-api", () => ({
+  // The group's members, for @mentions: none in these fixtures.
+  listMembers: () => [],
   listChannels: () => [{ group_id: "one", name: "Operations", kind: "GROUP", unread: 0 }],
   listColleagues: () => [],
   getChannel: () => ({ group_id: "one", name: "Operations", kind: "GROUP" }),

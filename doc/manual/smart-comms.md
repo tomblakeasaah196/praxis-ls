@@ -58,6 +58,27 @@ latest**; press it to go to the bottom.
 
 [Watch: answering a conversation](video:sc1-chat-and-calls@01:04)
 
+### Mention Someone in a Group {#sc-chat-mention needs="MOD-64T create"}
+
+In a group, you can name a colleague so the message reaches them even in a busy conversation.
+
+1. In **Write a message**, type `@`. A list of the group's members opens above the box, titled
+   **Mention Someone**. ![The group's members, above the box](shot:sc-chat-mention)
+2. Keep typing the start of a name to narrow the list, or move through it with the arrow keys.
+3. Press **Enter** or **Tab**, or press the person, to write their name. It shows in the accent colour.
+4. Choose **@all**, **Everyone in this conversation**, to name every member at once. Then send.
+
+| What happens | For whom |
+|---|---|
+| A notification that names you and the group | The person you named, even if they muted the group |
+| The same notification for **@all** | Every member who has not muted the group |
+| **@** beside the conversation, read as **You were mentioned** | Anyone named in a message they have not read yet |
+| A bubble with a coloured edge, and your own name filled in the accent colour | Anyone named, when they read the conversation |
+| **1 mention of you, jump to it** | Anyone named whose mention is above what is on screen. Press it to go to the message |
+
+Only members of the conversation can be named. Pressing a name in a message opens that colleague's
+card. If you edit a message to add a name, only the person you added is told.
+
 ### Send a File, a Record or a Voice Note {#sc-chat-attach needs="MOD-64T create"}
 
 1. In a conversation, press **Add to Message**.
@@ -467,6 +488,21 @@ marks:
   3: button "Add to Message" | Files, records and emoji
   4: textbox "Write a message" | Your message
   5: button "Record a voice note" | A voice note
+```
+
+```shot sc-chat-mention
+open: /comms
+as: brice
+device: desktop
+do:
+  - click: text "Kribi Imports"
+  - wait: textbox "Write a message"
+  - fill: textbox "Write a message" = Can you confirm the BL, @
+  - wait: [data-mention-picker]
+crop: viewport
+marks:
+  1: [data-mention-picker] | The members you can name
+  2: textbox "Write a message" | Type @ to open the list
 ```
 
 ```shot sc-chat-person

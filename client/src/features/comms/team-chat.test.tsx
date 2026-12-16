@@ -9,6 +9,8 @@ const fixture = vi.hoisted(() => ({
   /** What `GET /channels/:id` answers. `undefined` = the same record as the list. */
   detail: undefined as unknown,
   colleagues: [] as { user_id: string; full_name: string; email: string }[],
+  /** The open group's members, for @mentions. */
+  members: [] as { user_id: string; full_name: string }[],
   created: [] as unknown[],
   messages: [{ message_id: "m1", body: "Hello" }],
   /**
@@ -60,6 +62,8 @@ vi.mock("@/lib/comms-socket", () => ({
   }),
 }));
 vi.mock("@/lib/smartcomm-api", () => ({
+  // The group's members, for @mentions: none in these fixtures.
+  listMembers: () => fixture.members,
   listChannels: (opts: { q?: string; after?: string | null } = {}) => {
     fixture.listReads.push(opts);
     return opts.q || opts.after ? fixture.listFor(opts) : [fixture.channel, ...fixture.more];
@@ -142,6 +146,7 @@ beforeEach(async () => {
   localStorage.clear();
   fixture.channel = { group_id: "one", name: "Operations", kind: "DIRECT", unread: 0 };
   fixture.colleagues = [];
+  fixture.members = [];
   fixture.detail = undefined;
   fixture.created = [];
   fixture.messages = [{ message_id: "m1", body: "Hello" }];
@@ -813,5 +818,44 @@ describe("more conversations", () => {
     expect(fixture.listReads.some((r) => r.q === "timothee")).toBe(true);
     // The conversation that does not match is not drawn.
     expect(screen.queryByText("Operations")).not.toBeInTheDocument();
+  });
+});
+
+/*
+ * @mentions (16 Dec 2026). The list marks a conversation holding an unread
+ * message that names the reader, and the thread offers a jump to a mention
+ * that was unread when it opened, gone once it has been reached. The chips
+ * and the bubble's highlight are chat/mentions.test.tsx.
+ */
+describe("@mentions on the chat page", () => {
+  const group = { group_id: "one", name: "HQ - Cameroon", kind: "PROJECT", member_count: 3 };
+
+  it("marks a conversation with an unread mention of the reader, and only that one", () => {
+    fixture.channel = { ...group, unread: 2, mention_unread: true };
+    fixture.more = [{ group_id: "two", name: "Ops taskforce", kind: "PROJECT", unread: 4 }];
+    render(<MemoryRouter initialEntries={["/comms"]}><TeamChatPage /></MemoryRouter>);
+    expect(screen.getAllByRole("img", { name: "You were mentioned" })).toHaveLength(1);
+  });
+
+  it("offers a jump to a mention that was unread when the conversation opened", async () => {
+    fixture.channel = { ...group, unread: 1, last_read_at: "2026-12-16T08:00:00Z" };
+    fixture.members = [{ user_id: "me", full_name: "JBS Praxis" }, { user_id: "tim", full_name: "Timothee Massomba" }];
+    fixture.messages = [
+      { message_id: "m0", body: "@JBS Praxis yesterday's", sender_user_id: "tim", created_at: "2026-12-15T09:00:00Z", mentions_me: true },
+      { message_id: "m1", body: "@JBS Praxis look", sender_user_id: "tim", created_at: "2026-12-16T09:00:00Z", mentions_me: true },
+      { message_id: "m2", body: "Hello", sender_user_id: "tim", created_at: "2026-12-16T09:01:00Z" },
+    ] as unknown as typeof fixture.messages;
+    render(chat());
+    // One: the mention read yesterday is not offered again.
+    const jump = await screen.findByRole("button", { name: "1 mention of you, jump to it" });
+    fireEvent.click(jump);
+    await waitFor(() => expect(screen.queryByRole("button", { name: /mention of you/ })).not.toBeInTheDocument());
+  });
+
+  it("offers nothing in a conversation that does not name the reader", async () => {
+    fixture.channel = { ...group, unread: 1, last_read_at: null };
+    render(chat());
+    await screen.findByText("Message composer");
+    expect(screen.queryByRole("button", { name: /mention of you/ })).not.toBeInTheDocument();
   });
 });

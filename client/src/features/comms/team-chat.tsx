@@ -78,6 +78,7 @@ import { PersonAvatarButton, PersonCardDialog, type PersonTarget } from "./perso
 import { ForwardDialog } from "./chat/forward-dialog";
 import { MessageInfoDialog } from "./chat/message-info";
 import { CallLine, DayDivider, JumpToLatest } from "./chat/thread-aids";
+import { JumpToMention, MentionProvider, type MentionContextValue, type MentionPerson } from "./chat/mentions";
 import {
   CALL_EVENTS,
   buildTimeline,
@@ -440,6 +441,20 @@ function ChannelRow({
             {callLabel && <PhoneIcon width={11} height={11} className="shrink-0" aria-hidden />}
             <span className="truncate">{preview}</span>
           </span>
+          {/* Somebody named the reader in what is unread here. Always the
+              accent, even in a muted chat: the mention is the part of a muted
+              conversation that is still for them. */}
+          {unread > 0 && c.mention_unread && (
+            <span
+              role="img"
+              aria-label={tr("You were mentioned")}
+              title={tr("You were mentioned")}
+              data-mark="mentioned"
+              className="chat-unread-dot grid h-[18px] w-[18px] shrink-0 place-items-center rounded-full text-[10px] font-bold text-primary-foreground"
+            >
+              @
+            </span>
+          )}
           {unread > 0 && (
             <span
               className={cn(
@@ -1115,6 +1130,37 @@ function Thread({
   const [infoFor, setInfoFor] = React.useState<api.CommMessage | null>(null);
   /** The sender whose name was tapped: their person card. */
   const [personFor, setPersonFor] = React.useState<PersonTarget | null>(null);
+
+  /* ── @MENTIONS (16 Dec 2026) ───────────────────────────────────────────────
+   * Who `@` can name here: the members, fetched once per conversation and
+   * again when who is in it changes. Not in a direct conversation, where the
+   * only other person is already the one being written to. */
+  const kind = ch.data?.kind || null;
+  const memberCount = ch.data?.member_count ?? null;
+  const members = useResource(
+    () => (kind && kind !== "DIRECT" ? api.listMembers(channelId) : Promise.resolve([] as api.ChannelMember[])),
+    [channelId, kind, memberCount],
+  );
+  const mentionPeople = React.useMemo<MentionPerson[]>(
+    () =>
+      (Array.isArray(members.data) ? members.data : [])
+        .filter((m) => !!m.full_name)
+        .map((m) => ({ user_id: m.user_id, name: m.full_name as string, avatar_ref: m.avatar_ref ?? null })),
+    [members.data],
+  );
+  const composerPeople = React.useMemo(
+    () => mentionPeople.filter((p) => p.user_id !== meId),
+    [mentionPeople, meId],
+  );
+  const mentionCtx = React.useMemo<MentionContextValue>(
+    () => ({
+      people: mentionPeople,
+      meId,
+      onOpenPerson: (p) =>
+        setPersonFor({ userId: p.user_id, initial: { full_name: p.name, avatar_ref: p.avatar_ref ?? null } }),
+    }),
+    [mentionPeople, meId],
+  );
   /** One card per distinct URL in this page, from the tenant's own preview cache. */
   const linkPreviews = view.links;
 
@@ -1266,6 +1312,76 @@ function Thread({
   );
   const latestPinned = React.useRef(latest.pinned);
   latestPinned.current = latest.pinned;
+
+  /**
+   * JUMP TO MY MENTION. The messages that name the reader and were not yet
+   * read when the conversation opened, plus any that arrive while it is open,
+   * less the ones the reader has since had on screen. The read watermark is
+   * taken ONCE, at open: opening the thread marks it read straight away, and
+   * a mention three screens up is still unread to the person who has not
+   * scrolled to it.
+   */
+  const [openedReadAt, setOpenedReadAt] = React.useState<string | null | undefined>(undefined);
+  const watermark = fromList ? fromList.last_read_at ?? null : detail.data?.kind ? detail.data.last_read_at ?? null : undefined;
+  React.useEffect(() => {
+    if (openedReadAt === undefined && watermark !== undefined) setOpenedReadAt(watermark);
+  }, [openedReadAt, watermark]);
+  const [mentionSeen, setMentionSeen] = React.useState<ReadonlySet<string>>(() => new Set());
+  const unreadMentions = React.useMemo(() => {
+    if (openedReadAt === undefined) return [];
+    const after = openedReadAt ? Date.parse(openedReadAt) : null;
+    return msgs.filter(
+      (m) =>
+        m.mentions_me === true &&
+        !m.deleted_at &&
+        m.sender_user_id !== meId &&
+        !mentionSeen.has(m.message_id) &&
+        (after === null || Date.parse(m.created_at || "") > after),
+    );
+  }, [msgs, openedReadAt, mentionSeen, meId]);
+  const markMentionSeen = React.useCallback((ids: string[]) => {
+    if (!ids.length) return;
+    setMentionSeen((prev) => {
+      if (ids.every((id) => prev.has(id))) return prev;
+      const next = new Set(prev);
+      for (const id of ids) next.add(id);
+      return next;
+    });
+  }, []);
+  // On screen counts as seen: a mention the reader scrolled past is not
+  // offered again.
+  const unreadMentionKey = unreadMentions.map((m) => m.message_id).join(",");
+  React.useEffect(() => {
+    const root = scrollerRef.current;
+    if (!root || !unreadMentionKey || typeof IntersectionObserver === "undefined") return undefined;
+    const io = new IntersectionObserver(
+      (entries) =>
+        markMentionSeen(
+          entries
+            .filter((e) => e.isIntersecting)
+            .map((e) => (e.target as HTMLElement).dataset.messageId || "")
+            .filter(Boolean),
+        ),
+      { root, threshold: 0.6 },
+    );
+    for (const id of unreadMentionKey.split(",")) {
+      const el = root.querySelector(`[data-message-id="${CSS.escape(id)}"]`);
+      if (el) io.observe(el);
+    }
+    return () => io.disconnect();
+  }, [unreadMentionKey, markMentionSeen]);
+  const jumpToMention = React.useCallback(() => {
+    const root = scrollerRef.current;
+    const first = unreadMentions[0];
+    if (!root || !first) return;
+    const el = root.querySelector(`[data-message-id="${CSS.escape(first.message_id)}"]`);
+    if (el) {
+      // Only this pane moves (see the follow effect above): a third of the way
+      // down, so the message before it is on screen too.
+      root.scrollTop += el.getBoundingClientRect().top - root.getBoundingClientRect().top - root.clientHeight / 3;
+    }
+    markMentionSeen([first.message_id]);
+  }, [unreadMentions, markMentionSeen]);
 
   /**
    * READ MEANS SEEN (owner decision, 8 Dec 2026). The sender's ticks turn the
@@ -1482,7 +1598,9 @@ function Thread({
               )}
             </div>
           )}
-          {/* One wrapper the tracker can watch grow (a photo filling in). */}
+          {/* One wrapper the tracker can watch grow (a photo filling in). The
+              members ride along so a name after @ is drawn as a chip. */}
+          <MentionProvider value={mentionCtx}>
           <div ref={contentRef} className="space-y-2.5">
             {timeline.map((item, i) => (
               <React.Fragment key={item.key}>
@@ -1545,6 +1663,7 @@ function Thread({
               </React.Fragment>
             ))}
           </div>
+          </MentionProvider>
           </>
         ) : (
           <div className="flex h-full items-center justify-center micro">
@@ -1553,6 +1672,11 @@ function Thread({
           </div>
         )}
       </div>
+      <JumpToMention
+        count={unreadMentions.length}
+        stacked={!latest.atBottom && timeline.length > 0}
+        onJump={jumpToMention}
+      />
       <JumpToLatest
         show={!latest.atBottom && timeline.length > 0}
         unseen={latest.unseen}
@@ -1590,6 +1714,8 @@ function Thread({
         </div>
       ) : can("create") && (
       <Composer
+        mentionPeople={composerPeople}
+        allowMentionAll={!!kind && kind !== "DIRECT"}
         noRecords={ch.data?.kind === "AUDITOR"}
         channelId={channelId}
         editingMessage={editingMessage}
