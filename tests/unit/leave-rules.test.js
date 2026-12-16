@@ -205,7 +205,7 @@ describe("words a refusal prints", () => {
   });
 });
 
-describe("leave settings rules (15430)", () => {
+describe("leave settings rules (15440)", () => {
   it("finds the first anniversary of service, rolling 29 February to 1 March", () => {
     expect(rules.firstAnniversary("2026-01-14")).toBe("2027-01-14");
     expect(rules.firstAnniversary(new Date(Date.UTC(2024, 1, 29)))).toBe("2025-03-01");

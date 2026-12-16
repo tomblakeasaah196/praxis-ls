@@ -203,7 +203,7 @@ module.exports = {
     if (!before) return null;
     const row = await repo.updateType(client, id, patch);
     await audit(client, { actorUserId: actor.user_id || null, action: "leave_type.updated", moduleKey: events.MODULE, entityRef: `leave_type:${id}`, before, after: row });
-    // A changed yearly allowance reaches this year's balances now (15430). A
+    // A changed yearly allowance reaches this year's balances now (15440). A
     // monthly rate applies from the next month credited: a month already
     // earned is never re-priced.
     const moved = ["accrual_days_per_month", "max_days_per_year", "is_active"].some(
@@ -214,7 +214,7 @@ module.exports = {
     return row;
   },
 
-  /* ── Personal allowances (15430) ────────────────────────────────────────── */
+  /* ── Personal allowances (15440) ────────────────────────────────────────── */
 
   listOverrides: (client, q = {}) => repo.listOverrides(client, { employeeId: q.employee_id || null }),
 
@@ -275,7 +275,7 @@ module.exports = {
   async balances(client, { employeeId, year = null }) {
     const y = year || new Date().getUTCFullYear();
     const emp = await repo.employeeFacts(client, employeeId);
-    // Maternity is a mother's and paternity a father's (15430): a type this
+    // Maternity is a mother's and paternity a father's (15440): a type this
     // person cannot take is not a balance to show them.
     const types = (await repo.listTypes(client)).filter((t) => rules.appliesTo(t, emp && emp.gender));
     const entries = await repo.ledgerFor(client, { employeeId, year: y });
@@ -645,7 +645,7 @@ async function chargeEntitlement(client, request, actor) {
   await assertServiceYear(client, type, request.employee_id, request.starts_on);
 
   // Unpaid leave has no set number of days, so nothing to run out of. Before
-  // 15430 its balance was always 0 and every approval was refused.
+  // 15440 its balance was always 0 and every approval was refused.
   if (!type.allow_negative && rules.grantKind(type) !== "none") {
     const bal = await balance(client, { employeeId: request.employee_id, leaveTypeId: type.leave_type_id, year });
     if (bal.balance < days) {

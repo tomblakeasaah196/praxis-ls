@@ -28,7 +28,7 @@
  *
  * Types with no `accrual_days_per_month` are not banked month by month: sick
  * and maternity leave get their whole yearly allowance once, on 1 January or
- * on the hire date in the first year (owner, 16 Dec 2026). Before 15430 they
+ * on the hire date in the first year (owner, 16 Dec 2026). Before 15440 they
  * got nothing, so every sick-leave approval was refused for "0 days".
  *
  * Job data: { tenantMeta, env }.
@@ -41,7 +41,7 @@ const rules = require("../../modules/hr/leave_allowance/leave.rules");
 const { logger } = require("../../config/logger");
 
 /** Accrue for one already-open tenant connection. Exported for tests.
- *  Every type with an allowance is visited (15430): monthly types earn, yearly
+ *  Every type with an allowance is visited (15440): monthly types earn, yearly
  *  ones are granted once, personal allowances are topped up, and last year's
  *  unused annual leave lapses. Personal allowances are read once, not per
  *  person and type. */

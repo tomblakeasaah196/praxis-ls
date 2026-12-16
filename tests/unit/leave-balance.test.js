@@ -331,7 +331,7 @@ describe("raising a request", () => {
  * Annual leave waits for the first year of service (Labour Code art. 92; owner,
  * 16 Dec 2026, no exceptions). Days accrue from the start; taking them waits.
  */
-describe("the first year of service (15430)", () => {
+describe("the first year of service (15440)", () => {
   const facts = (hired_on) => jest.spyOn(repo, "employeeFacts").mockResolvedValue({ employee_id: "e1", hired_on, gender: null, is_active: true });
 
   it("refuses annual leave that starts before the first anniversary, saying from when, day-first", async () => {
@@ -374,7 +374,7 @@ describe("the first year of service (15430)", () => {
   });
 });
 
-describe("unpaid leave (15430)", () => {
+describe("unpaid leave (15440)", () => {
   it("is approved without a balance: it has no set number of days", async () => {
     // Its balance was always 0, so every approval used to be refused.
     const UNPAID = { ...ANNUAL, leave_type_id: "type-unpaid", code: "UNPAID", name: "Unpaid leave", accrual_days_per_month: null, max_days_per_year: null };

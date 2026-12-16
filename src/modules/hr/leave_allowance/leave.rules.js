@@ -173,7 +173,7 @@ function balanceFrom(entries = []) {
       case "TAKEN": out.taken += -days; break;
       case "RETURNED": out.returned += days; break;
       // An ADJUSTMENT that names a month is a personal-allowance or
-      // changed-default top-up the accrual job posted (15430): it is earned
+      // changed-default top-up the accrual job posted (15440): it is earned
       // entitlement, so it counts as accrued, toward the cap and on screen.
       // A hand adjustment never names a month.
       case "ADJUSTMENT":

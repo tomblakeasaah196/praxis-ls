@@ -7567,7 +7567,7 @@ export const en = {
     "The first person told when the client writes, sends a document or asks for a quote.": "The first person told when the client writes, sends a document or asks for a quote.",
     "About also notify": "About also notify",
     "Told too, with the account manager and the CEO.": "Told too, with the account manager and the CEO.",
-    // Leave Settings (15430): company defaults, personal allowances, the first year.
+    // Leave Settings (15440): company defaults, personal allowances, the first year.
     "Leave Settings": "Leave Settings",
     "Leave Types": "Leave Types",
     "Leave Type": "Leave Type",
@@ -16546,7 +16546,7 @@ export const fr: Dict = {
     "The first person told when the client writes, sends a document or asks for a quote.": "La première personne prévenue quand le client écrit, envoie un document ou demande une cotation.",
     "About also notify": "À propos de notifier aussi",
     "Told too, with the account manager and the CEO.": "Prévenus aussi, avec le gestionnaire de compte et le DG.",
-    // Leave Settings (15430): company defaults, personal allowances, the first year.
+    // Leave Settings (15440): company defaults, personal allowances, the first year.
     "Leave Settings": "Paramètres des congés",
     "Leave Types": "Types de congé",
     "Leave Type": "Type de congé",

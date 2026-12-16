@@ -1,5 +1,5 @@
 /**
- * Empower › Leave › the settings button: Leave Settings (15430, owner
+ * Empower › Leave › the settings button: Leave Settings (15440, owner
  * decisions of 16 Dec 2026).
  *
  * Two things on one page, and nothing else:

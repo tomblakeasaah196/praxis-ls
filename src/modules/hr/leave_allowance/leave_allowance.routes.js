@@ -47,7 +47,7 @@ router.get("/types", requirePermission(M, "view"), controller.listTypes);
 router.post("/types", requirePermission(M, "edit"), validator.leaveType, controller.createType);
 router.patch("/types/:id", requirePermission(M, "edit"), validator.leaveTypeUpdate, controller.updateType);
 
-// Personal allowances (15430): `edit`, like the leave types beside them in
+// Personal allowances (15440): `edit`, like the leave types beside them in
 // Leave Settings. Reading them is `view`: the balance they explain is.
 router.get("/overrides", requirePermission(M, "view"), controller.listOverrides);
 router.put("/overrides", requirePermission(M, "edit"), validator.override, controller.setOverride);

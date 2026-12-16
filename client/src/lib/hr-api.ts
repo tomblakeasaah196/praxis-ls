@@ -1607,7 +1607,7 @@ export const updateLeaveType = (
   >,
 ) => tenant<LeaveType>(`/leave/types/${id}`, { method: "PATCH", body: patch });
 
-/** One person's own allowance of one leave type (15430). `days` is a month's
+/** One person's own allowance of one leave type (15440). `days` is a month's
  *  worth for a type earned monthly, a year's for one granted on 1 January. */
 export type LeaveOverride = {
   override_id: string;

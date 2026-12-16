@@ -1,5 +1,5 @@
 -- ============================================================================
--- TENANT: 15430 leave settings: personal allowances, the law's missing leave
+-- TENANT: 15440 leave settings: personal allowances, the law's missing leave
 -- types, and use it or lose it (MOD-15).
 --
 -- ── DEPENDENCIES ─────────────────────────────────────────────────────────────
@@ -60,7 +60,7 @@ CREATE INDEX IF NOT EXISTS idx_leave_override_type
   ON leave_entitlement_override (leave_type_id);
 
 COMMENT ON TABLE leave_entitlement_override IS
-  'One person''s own allowance of one leave type, from a date, with the reason (15430). days = per month for a type that accrues monthly, per year for one granted on 1 January. The accrual job tops up the months it covers.';
+  'One person''s own allowance of one leave type, from a date, with the reason (15440). days = per month for a type that accrues monthly, per year for one granted on 1 January. The accrual job tops up the months it covers.';
 
 -- The law's three missing types. Defaults the company edits in Leave Settings.
 -- Maternity extension and education leave count calendar and working days as
