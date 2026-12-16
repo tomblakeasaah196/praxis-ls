@@ -72,6 +72,7 @@ function CvColumn({ candidate }: { candidate: api.Candidate }) {
       loadPreview={loadPreview}
       filename={`CV ${candidate.full_name}`}
       title={tv("{{name}}'s CV", { name: candidate.full_name })}
+      openLabel={tr("Open the CV")}
     />
   );
 }

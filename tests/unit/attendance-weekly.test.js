@@ -135,11 +135,13 @@ describe("what the employee is asked", () => {
       lateDays: [{ work_date: "2026-08-10" }, { work_date: "2026-08-12" }],
       totalMinutes: 65,
     });
-    expect(q.subject).toBe("Weekly lateness: 2026-08-10 to 2026-08-16");
+    expect(q.subject).toBe("Weekly lateness, 10/08/2026 to 16/08/2026");
     expect(q.body).toContain("late on 2 of your expected working day(s)");
     expect(q.body).toContain("total of 65 minute(s)");
-    expect(q.body).toContain("2026-08-10, 2026-08-12");
+    expect(q.body).toContain("10/08/2026, 12/08/2026");
     expect(q.body).toContain("explain the pattern");
+    // DIS-01: day-first, and no em dash or arrow in what the person reads.
+    expect(`${q.subject}${q.body}`).not.toMatch(/[\u2014\u2192]|\d{4}-\d{2}-\d{2}/);
   });
 
   it("says it is not a second charge for the same mornings", () => {
@@ -180,9 +182,9 @@ describe("runWeekly", () => {
     await weekly.runWeekly(client, { today: MONDAY_AFTER });
     const ada = client.inserts.find((i) => i.params[0] === ADA);
     // subject, body, severity, due days, issued_by, work_date, source, minutes
-    expect(ada.params[1]).toBe("Weekly lateness: 2026-08-10 to 2026-08-16");
+    expect(ada.params[1]).toBe("Weekly lateness, 10/08/2026 to 16/08/2026");
     expect(ada.params[2]).toContain("late on 3 of your expected working day(s)");
-    expect(ada.params[2]).toContain("2026-08-10, 2026-08-12, 2026-08-13");
+    expect(ada.params[2]).toContain("10/08/2026, 12/08/2026, 13/08/2026");
     expect(ada.params[8]).toBe(80); // 25 + 40 + 15
   });
 
@@ -250,7 +252,7 @@ describe("runWeekly", () => {
     const client = clientFor({ lateDays: [lateRow(ADA, "2026-08-15", 30)] });
     const out = await weekly.runWeekly(client, { today: MONDAY_AFTER });
     expect(out.queries).toBe(1);
-    expect(client.inserts[0].params[2]).toContain("2026-08-15");
+    expect(client.inserts[0].params[2]).toContain("15/08/2026");
   });
 
   it("drops a holiday even when the day carries a LATE row", async () => {
