@@ -48,10 +48,10 @@ Master Data has nine sections. Each opens from the row under the ribbon, from
 | [Corporate Entities](/master/corporate-entities) | Your own companies: the legal entities that bill, buy, employ and report, with their registrations, shareholders, tax, letterhead and calendar | [Corporate Entities](#mdp-entities) |
 | [Treasury](/master/treasury-accounts) | Your bank, cash and mobile money accounts, their signatories and reconciliation | [Treasury](#mdm-treasury) |
 | [Currencies](/master/currencies) | The currencies you trade in and their exchange rates | [Currencies](#mdm-currencies) |
-| [Expense Rates](/master/expense-rates) | The rates your providers charge, such as port, shipping line and transport tariffs | |
-| [Financial Dictionary](/master/financial-dictionary) | The cost and revenue lines quotations, costing sheets and invoices are written with | |
+| [Expense Rates](/master/expense-rates) | The rates your providers charge, such as port, shipping line and transport tariffs | [Expense Rates](#mds-rates) |
+| [Financial Dictionary](/master/financial-dictionary) | The cost and revenue lines quotations, costing sheets and invoices are written with | [Financial Dictionary](#mds-dictionary) |
 | [Tax](/master/tax-jurisdictions) | Tax rates by country: VAT, withholding, corporate and payroll taxes, each dated from when it applies | [Tax](#mdm-tax), [Updating Rates for a New Finance Law](#rates-where) |
-| [Service Types](/master/service-types) | The services you sell, their milestones, documents and commercial terms | |
+| [Service Types](/master/service-types) | The services you sell, their milestones, documents and commercial terms | [Service Types](#mds-service-types) |
 
 [Watch: Master Data's sections](video:mdp1-clients-and-suppliers@00:48)
 

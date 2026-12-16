@@ -852,7 +852,7 @@ verified, CI driven to green, merged. Add the chapter to the table below.
 | Finance | | | | |
 | Costing | | | | |
 | People & HR | | | | |
-| Master Data | `master-data.md` (the Configure introduction and the nine sections), and one chapter per group: `master-data-parties.md` (Clients, Suppliers, Corporate Entities), `master-data-money.md` (Treasury, Currencies, Tax; amending a tax rate stays in `finance-law-rates.md`) and `master-data-services.md` (Service Types, Financial Dictionary, Expense Rates) | 1, 10, 11 and 10 pictures | group 1: `mdp1-clients-and-suppliers`, `mdp2-your-companies` (filmed 15/12/2026, 31 moments); groups 2 and 3 to come, each in its own chat after its chapter merges | 15/12/2026 |
+| Master Data | `master-data.md` (the Configure introduction and the nine sections), and one chapter per group: `master-data-parties.md` (Clients, Suppliers, Corporate Entities), `master-data-money.md` (Treasury, Currencies, Tax; amending a tax rate stays in `finance-law-rates.md`) and `master-data-services.md` (Service Types, Financial Dictionary, Expense Rates) | 1, 10, 11 and 10 pictures | group 1: `mdp1-clients-and-suppliers`, `mdp2-your-companies` (filmed 15/12/2026, 31 moments); group 2 to come in its own chat; group 3 being filmed | 15/12/2026 |
 | Library (Vault & Compliance until 10/12/2026) | `library.md` (Documents and Trash), with `library.fr.md`; audit and tracker `doc/LIBRARY_AUDIT_2026-12-15.md` | 12 pictures | to come, in its own chat after the chapter merges | 15/12/2026 |
 | Control (Governance & Security and AI Control, merged with part of Vault & Compliance 10/12/2026) | `control.md` and `control.fr.md` (the nine tabs: Overview, Approvals, Approval Chains, Compliance Flags, Users, Roles, Portal Access, Audit Log, AI Control) | 15 pictures | to come, in its own chat | 15/12/2026 |
 | Settings & Admin | `settings-admin.md` (Appearance, Login Screen, App & PWA, Website Pages, Document Numbering, Document Templates, Calls, Module Catalogue); audit and tracker `doc/SETTINGS_ADMIN_AUDIT_2026-12-15.*` | 11 pictures | to be filmed in its own chat after the chapter merges | 15/12/2026 |
@@ -1069,3 +1069,13 @@ And while building PR 1, found and not fixed there (each belongs to another PR o
   set once on an account that has none, and a company's own categories can be edited and retired.
   `ensureMasterDataMoney` grounds the pictures: categories, signatories, papers and a month of entries in
   TEST, a week of exchange rates and a night's sync that worked, and one Verify waiting in LIVE.
+- 15/12/2026 · JBS Praxis with the Master Data group 3 chat · `master-data-services.md` and its French
+  (Service Types, Financial Dictionary, Expense Rates), merged in #872. Audit and tracker in
+  `doc/MASTER_DATA_SERVICES_AUDIT_2026-12-15.md` and its `.xlsx`, 75 findings, decisions D1 to D7 in it: a rate
+  saved again on its start day replaces it until it starts, a rate set for later can be withdrawn, and a
+  started rate is never changed; costing stops reading a deactivated carrier's rates; the seeded dictionary
+  names lose their dashes (seed 909996) and French is kept as typed; a billable line needs a Sale rule and the
+  seeded own-cost lines are no longer billable, with Praxis AI proposing the Sale rule; Spend lists only the
+  documents a reader may open; a first milestone chain can be applied to open files that had none; the rates
+  import works and is reached from Expense Rates. `ensureMasterDataServices` grounds the rate grid: a replaced
+  rate, a scheduled one and a second priced line. The Chapter column of `master-data.md` points at it.
