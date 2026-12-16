@@ -82,7 +82,7 @@ jest.mock("../../src/modules/mail/mail/thread.repo", () => ({
   insertMessage: jest.fn(async () => ({ email_message_id: "msg-1" })),
   seedStateForMembers: jest.fn(async () => 0),
   setThreadRead: jest.fn(async () => 0),
-  // 15410: the Outlook rule looks up related stored mail, and the one-time
+  // 15420: the Outlook rule looks up related stored mail, and the one-time
   // re-sort reads and rewrites a mailbox. Nothing stored here: no relatives.
   conversationCandidates: jest.fn(async () => []),
   resortSnapshot: jest.fn(async () => ({ messages: [], threads: new Map() })),

@@ -130,7 +130,7 @@ jest.mock("../../src/modules/mail/mail/thread.repo", () => ({
   translateExternalIds: jest.fn(async () => 0),
   joinConversation: jest.fn(async () => ({ joined: true })),
   threadInConnection: jest.fn(async () => null),
-  // 15410: the Outlook rule looks up related stored mail, and the one-time
+  // 15420: the Outlook rule looks up related stored mail, and the one-time
   // re-sort reads and rewrites a mailbox. Nothing stored here: no relatives.
   conversationCandidates: jest.fn(async () => []),
   resortSnapshot: jest.fn(async () => ({ messages: [], threads: new Map() })),
@@ -257,7 +257,7 @@ test("a reply into an existing conversation is announced as a REPLY, not as a ne
     nextCursor: null,
   });
   threads.upsertThread.mockResolvedValue({ email_thread_id: "thr-1", message_count: 2 });
-  // The message it answers is stored, under the same subject (15410).
+  // The message it answers is stored, under the same subject (15420).
   threads.conversationCandidates.mockResolvedValueOnce([
     { email_thread_id: "thr-1", message_id_header: "<a>", subject: "A", received_at: "2026-12-01" },
   ]);
@@ -831,7 +831,7 @@ describe("Outlook mail joins its conversation", () => {
     ImapSmtpProvider.mockImplementation(() => followingAdapter({ locateMessage: undefined }));
     mockFetchSince.mockResolvedValue({ messages: [inbound({ providerThreadId: "ignored" })], nextCursor: {} });
     await service.syncConnection(DB, "conn-1", {});
-    // Nothing related is stored, so it starts its own conversation (15410).
+    // Nothing related is stored, so it starts its own conversation (15420).
     expect(threads.upsertThread).toHaveBeenCalledWith(DB, expect.objectContaining({ thread_key: "c:<a>" }));
   });
 

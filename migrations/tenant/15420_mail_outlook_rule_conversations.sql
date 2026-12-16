@@ -1,5 +1,5 @@
 -- ============================================================================
--- TENANT: 15410 Mail conversations follow the Outlook rule (MBX-01, MBX-03).
+-- TENANT: 15420 Mail conversations follow the Outlook rule (MBX-01, MBX-03).
 --
 -- ── DEPENDENCIES ─────────────────────────────────────────────────────────────
 -- 10731  email_thread, email_message
@@ -23,8 +23,9 @@
 -- email_connection.rethread_pass
 --   The one-time re-sort of the mail stored before the rule (MBX-03), for one
 --   mailbox: NULL not run, then {"done": true, "at": ..., counts}. The counts
---   are the record of what it changed. The owner said yes to running it on
---   LIVE on 16 Dec 2026.
+--   are the record of what it changed. The sync runs it by itself on TEST
+--   only; on LIVE a person runs scripts/ops/mail-resort-plan.js --apply after
+--   a preview and the owner's yes at that time.
 --
 -- email_rethread_move
 --   One row per message the re-sort moved: from which conversation to which.
@@ -33,7 +34,7 @@
 --   gone, and that is exactly the row worth having.
 --
 -- Additive only: nothing is dropped or rewritten here; the re-sort is done by
--- the sync engine (mail.service.js `resortConversations`).
+-- mail.service.js `resortConversations` (by the sync on TEST, by the script on LIVE).
 -- ============================================================================
 
 ALTER TABLE email_message ADD COLUMN IF NOT EXISTS thread_index text;
