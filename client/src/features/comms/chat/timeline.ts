@@ -9,6 +9,7 @@ import type {
   Channel,
   CommAttachment,
   CommMessage,
+  GroupEvent,
   PostedAttachment,
 } from "@/lib/smartcomm-api";
 import type { QueuedSend } from "./composer";
@@ -108,10 +109,12 @@ export function pendingAsMessage(p: PendingSend, meId: string, groupId: string):
 export type TimelineItem =
   | { kind: "message"; key: string; at: string | null; message: CommMessage }
   | { kind: "call"; key: string; at: string; call: ChatCall }
+  | { kind: "event"; key: string; at: string; event: GroupEvent }
   | { kind: "pending"; key: string; at: string; pending: PendingSend };
 
 /**
- * Messages and calls in the order they happened, then whatever is still
+ * Messages, calls and a group's change lines in the order they happened, then
+ * whatever is still
  * sending, at the bottom where the reader put it.
  *
  * A pending send the server has already stored (its `client_ref` is on a
@@ -122,21 +125,22 @@ export function buildTimeline(
   messages: CommMessage[],
   calls: ChatCall[],
   pending: PendingSend[],
+  events: GroupEvent[] = [],
 ): TimelineItem[] {
   const out: TimelineItem[] = [];
+  // Calls and change lines are both "things that happened between messages":
+  // one sorted list of them, slotted in before the first message after each.
+  type Between = Extract<TimelineItem, { kind: "call" | "event" }>;
+  const between: Between[] = [
+    ...calls.map((c): Between => ({ kind: "call", key: `call:${c.call_id}`, at: c.started_at, call: c })),
+    ...events.map((e): Between => ({ kind: "event", key: `event:${e.event_id}`, at: e.created_at, event: e })),
+  ].sort((a, b) => at(a.at) - at(b.at));
   let ci = 0;
-  const sortedCalls = [...calls].sort((a, b) => at(a.started_at) - at(b.started_at));
   for (const m of messages) {
-    while (ci < sortedCalls.length && at(sortedCalls[ci].started_at) <= at(m.created_at)) {
-      const c = sortedCalls[ci++];
-      out.push({ kind: "call", key: `call:${c.call_id}`, at: c.started_at, call: c });
-    }
+    while (ci < between.length && at(between[ci].at) <= at(m.created_at)) out.push(between[ci++]);
     out.push({ kind: "message", key: m.message_id, at: m.created_at || null, message: m });
   }
-  for (; ci < sortedCalls.length; ci++) {
-    const c = sortedCalls[ci];
-    out.push({ kind: "call", key: `call:${c.call_id}`, at: c.started_at, call: c });
-  }
+  for (; ci < between.length; ci++) out.push(between[ci]);
   const stored = new Set(messages.map((m) => m.client_ref).filter(Boolean));
   for (const p of pending) {
     if (stored.has(p.client_ref)) continue;

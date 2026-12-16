@@ -1,13 +1,12 @@
 /**
  * The conversation menu (Chat audit K4, 09/12/2026).
  *
- * Anyone in a conversation may pin, mute and leave it; only the person who
- * made a group, holding Chat `edit`, is offered Rename, Add People and Remove
- * People. The server checks the creator too: this is about not offering what
- * will be refused. Leaving asks first, in our dialog, and names what is lost.
+ * Anyone in a conversation may open its info, pin it and leave it (a group).
+ * Renaming and who is in it moved into Group Info (16/12/2026, group-info.test.tsx),
+ * and there is no Mute. Leaving asks first, in our dialog, and names what is lost.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { ConversationMenu } from "./conversation-menu";
 import type { Channel } from "@/lib/smartcomm-api";
@@ -30,7 +29,6 @@ vi.mock("@/components/ui/toast", () => ({
 }));
 vi.mock("@/lib/smartcomm-api", () => ({
   pinChannel: vi.fn(async () => ({})),
-  muteChannel: vi.fn(async () => ({})),
   leaveChannel: vi.fn(async () => ({ left: true })),
   renameChannel: vi.fn(async () => ({})),
   listMembers: vi.fn(async () => []),
@@ -43,16 +41,19 @@ import * as api from "@/lib/smartcomm-api";
 import { ApiError } from "@/lib/api-client";
 
 const group = (over: Partial<Channel> = {}) =>
-  ({ group_id: "g1", name: "Douala corridor", kind: "DEPARTMENT", is_pinned: false, is_muted: false, can_manage: true, ...over }) as Channel;
+  ({ group_id: "g1", name: "Douala corridor", kind: "DEPARTMENT", is_pinned: false, can_manage: true, ...over }) as Channel;
 
-async function open(channel: Channel, handlers: { onChanged?: () => void; onLeft?: () => void } = {}) {
+async function open(
+  channel: Channel,
+  handlers: { onChanged?: () => void; onLeft?: () => void; onOpenInfo?: () => void } = {},
+) {
   const user = userEvent.setup();
   render(
     <ConversationMenu
       channel={channel}
-      meId="me"
       onChanged={handlers.onChanged ?? (() => undefined)}
       onLeft={handlers.onLeft ?? (() => undefined)}
+      onOpenInfo={"onOpenInfo" in handlers ? handlers.onOpenInfo : () => undefined}
     />,
   );
   await user.click(screen.getByRole("button", { name: "Conversation Options" }));
@@ -69,36 +70,42 @@ beforeEach(() => {
 afterEach(() => vi.clearAllMocks());
 
 describe("the conversation menu", () => {
-  it("offers the creator everything, in Title Case", async () => {
+  it("offers a group's info, the pin and leaving, in Title Case, and no Mute", async () => {
     await open(group());
-    expect(await items()).toEqual(["Pin", "Mute", "Rename Group", "Add People", "Remove People", "Leave Group"]);
+    expect(await items()).toEqual(["Group Info", "Pin", "Leave Group"]);
   });
 
-  it("offers an auditor's conversation only pin and mute: it cannot be left or shared (SET-19)", async () => {
+  it("opens Group Info from the menu", async () => {
+    const onOpenInfo = vi.fn();
+    const user = await open(group(), { onOpenInfo });
+    await user.click(screen.getByRole("menuitem", { name: "Group Info" }));
+    expect(onOpenInfo).toHaveBeenCalled();
+  });
+
+  it("offers an auditor's conversation only the pin: it has no info, cannot be left or shared (SET-19)", async () => {
     await open(group({ kind: "AUDITOR", name: "(Auditor) Awa Fotso", can_manage: true }));
-    expect(await items()).toEqual(["Pin", "Mute"]);
+    expect(await items()).toEqual(["Pin"]);
   });
 
-  it("offers someone else in the group only their own marks and leaving", async () => {
+  it("offers someone who cannot change the group the same: changes live in Group Info", async () => {
     await open(group({ can_manage: false }));
-    expect(await items()).toEqual(["Pin", "Mute", "Leave Group"]);
+    expect(await items()).toEqual(["Group Info", "Pin", "Leave Group"]);
   });
 
-  it("offers the creator no changes without Chat edit", async () => {
-    fx.grants = new Set(["view", "create"]);
-    await open(group());
-    expect(await items()).toEqual(["Pin", "Mute", "Leave Group"]);
-  });
-
-  it("a direct conversation cannot be renamed, managed or left", async () => {
+  it("a direct conversation offers Contact Info and the pin, and cannot be left", async () => {
     await open(group({ kind: "DIRECT", can_manage: false }));
-    expect(await items()).toEqual(["Pin", "Mute"]);
+    expect(await items()).toEqual(["Contact Info", "Pin"]);
   });
 
-  it("says Unpin and Unmute when they are on, and the marks are real calls", async () => {
+  it("with nothing to open, there is no info item", async () => {
+    await open(group(), { onOpenInfo: undefined });
+    expect(await items()).toEqual(["Pin", "Leave Group"]);
+  });
+
+  it("says Unpin when it is on, and the mark is a real call", async () => {
     const onChanged = vi.fn();
-    const user = await open(group({ is_pinned: true, is_muted: true }), { onChanged });
-    expect(await items()).toEqual(expect.arrayContaining(["Unpin", "Unmute"]));
+    const user = await open(group({ is_pinned: true }), { onChanged });
+    expect(await items()).toEqual(expect.arrayContaining(["Unpin"]));
     await user.click(screen.getByRole("menuitem", { name: "Unpin" }));
     await waitFor(() => expect(api.pinChannel).toHaveBeenCalledWith("g1", false));
     expect(fx.toasts).toEqual(["Unpinned."]);
@@ -129,14 +136,9 @@ describe("the conversation menu", () => {
   });
 
   it("a refusal is shown in the server's own words", async () => {
-    vi.mocked(api.renameChannel).mockRejectedValueOnce(new ApiError("NOT_GROUP_OWNER", "Only the person who made this group can change it.", 403));
+    vi.mocked(api.pinChannel).mockRejectedValueOnce(new ApiError("NOT_A_MEMBER", "You are not in this conversation.", 403));
     const user = await open(group());
-    await user.click(screen.getByRole("menuitem", { name: "Rename Group" }));
-    const field = within(await screen.findByRole("dialog")).getByRole("textbox");
-    await user.clear(field);
-    await user.type(field, "Douala ops");
-    await user.click(within(screen.getByRole("dialog")).getAllByRole("button", { name: "Rename" })[0]);
-    await waitFor(() => expect(api.renameChannel).toHaveBeenCalledWith("g1", "Douala ops"));
-    expect(fx.errors).toEqual(["Only the person who made this group can change it."]);
+    await user.click(screen.getByRole("menuitem", { name: "Pin" }));
+    await waitFor(() => expect(fx.errors).toEqual(["You are not in this conversation."]));
   });
 });

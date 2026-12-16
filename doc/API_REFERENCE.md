@@ -6,7 +6,7 @@ Closes API F-25. Derived from `doc/api-contract.json`, which `check-api-contract
 
 | | |
 |---|---|
-| Routes | 2161 |
+| Routes | 2171 |
 | Modules mounted | 141 |
 | API version | v1 |
 
@@ -43,7 +43,7 @@ What IS true and worth stating: 61 authenticated routes carry no `requirePermiss
 
 ## Routes
 
-All 2161 mounted routes, grouped by path prefix.
+All 2171 mounted routes, grouped by path prefix.
 
 ### `platform/ai-vendors`
 
@@ -137,6 +137,7 @@ All 2161 mounted routes, grouped by path prefix.
 | POST | `/api/platform/help-videos/:slug/revisions/:revisionId/uploads` | — |
 | POST | `/api/platform/help-videos/:slug/uploads/:uploadId/finish` | — |
 | PUT | `/api/platform/help-videos/:slug/uploads/:uploadId/pieces/:n` | — |
+| GET | `/api/platform/help-videos/folders` | — |
 
 ### `platform/me`
 
@@ -2464,13 +2465,17 @@ All 2161 mounted routes, grouped by path prefix.
 | GET | `/api/tenant/smartcomm/channels/:id/members` | — |
 | POST | `/api/tenant/smartcomm/channels/:id/members` | — |
 | DELETE | `/api/tenant/smartcomm/channels/:id/members/:userId` | — |
+| PUT | `/api/tenant/smartcomm/channels/:id/members/:userId/role` | — |
 | GET | `/api/tenant/smartcomm/channels/:id/messages` | — |
 | POST | `/api/tenant/smartcomm/channels/:id/messages` | — |
-| POST | `/api/tenant/smartcomm/channels/:id/mute` | — |
+| POST | `/api/tenant/smartcomm/channels/:id/mute` | yes |
+| DELETE | `/api/tenant/smartcomm/channels/:id/photo` | — |
+| POST | `/api/tenant/smartcomm/channels/:id/photo` | — |
 | POST | `/api/tenant/smartcomm/channels/:id/pin` | — |
 | POST | `/api/tenant/smartcomm/channels/:id/read` | — |
 | GET | `/api/tenant/smartcomm/channels/:id/scheduled` | — |
 | POST | `/api/tenant/smartcomm/channels/:id/scheduled` | — |
+| GET | `/api/tenant/smartcomm/channels/:id/shared` | — |
 | GET | `/api/tenant/smartcomm/colleagues` | — |
 | GET | `/api/tenant/smartcomm/config` | — |
 | PUT | `/api/tenant/smartcomm/config/email` | — |
@@ -2692,6 +2697,7 @@ All 2161 mounted routes, grouped by path prefix.
 | POST | `/api/tenant/tax-jurisdictions/:id/active` | — |
 | GET | `/api/tenant/tax-jurisdictions/:id/codes` | — |
 | POST | `/api/tenant/tax-jurisdictions/:id/codes` | — |
+| DELETE | `/api/tenant/tax-jurisdictions/:id/codes/:codeId` | — |
 | POST | `/api/tenant/tax-jurisdictions/:id/codes/supersede` | — |
 | GET | `/api/tenant/tax-jurisdictions/:id/effective` | — |
 | GET | `/api/tenant/tax-jurisdictions/unmapped` | — |
@@ -2758,6 +2764,8 @@ All 2161 mounted routes, grouped by path prefix.
 | GET | `/api/tenant/treasury-accounts/:id/360` | — |
 | POST | `/api/tenant/treasury-accounts/:id/active` | — |
 | POST | `/api/tenant/treasury-accounts/:id/authorisation-letter` | — |
+| POST | `/api/tenant/treasury-accounts/:id/change-requests/:crid/approve` | — |
+| POST | `/api/tenant/treasury-accounts/:id/change-requests/:crid/reject` | — |
 | GET | `/api/tenant/treasury-accounts/:id/documents` | — |
 | POST | `/api/tenant/treasury-accounts/:id/documents` | — |
 | DELETE | `/api/tenant/treasury-accounts/:id/documents/:docId` | — |
@@ -2772,6 +2780,7 @@ All 2161 mounted routes, grouped by path prefix.
 | PATCH | `/api/tenant/treasury-accounts/:id/signatories/:sigId` | — |
 | POST | `/api/tenant/treasury-accounts/:id/unverify` | — |
 | POST | `/api/tenant/treasury-accounts/:id/verify` | — |
+| GET | `/api/tenant/treasury-accounts/summary` | — |
 
 ### `tenant/treasury-categories`
 
@@ -2783,6 +2792,7 @@ All 2161 mounted routes, grouped by path prefix.
 | GET | `/api/tenant/treasury-categories/:id` | — |
 | PATCH | `/api/tenant/treasury-categories/:id` | — |
 | POST | `/api/tenant/treasury-categories/:id/active` | — |
+| GET | `/api/tenant/treasury-categories/parents` | — |
 
 ### `tenant/users`
 

@@ -3,35 +3,29 @@
  * 09/12/2026).
  *
  * Nothing about a conversation could be changed once it was made: no rename,
- * no adding or removing people, no leaving, and the pin and mute marks on a
- * list row could never appear because nothing set them. Now:
+ * no adding or removing people, no leaving, and the pin mark on a list row
+ * could never appear because nothing set it. Now:
  *
- *   anyone          Pin / Unpin, Mute / Unmute, and Leave Group (a group)
- *   who made it     Rename Group, Add People, Remove People
+ *   anyone          Group Info or Contact Info, Pin / Unpin, Leave Group (a group)
  *
- * The second line is the SERVER's rule (smartcomm.service `assertManager`);
- * `channel.can_manage` is the server saying so in advance, so this menu and the
- * route cannot disagree. Every write also asks for its grant (rule seven): pin,
- * mute and leave are `view` on MOD-64T, the three changes are `edit`.
+ * Renaming, the photo, the description and who is in it moved into Group Info
+ * (chat/group-info.tsx, 16 Dec 2026), which holds the server's rule for who
+ * may change them. There is no Mute (owner decision, 16 Dec 2026).
  *
- * Leave and Remove ask first, through `useConfirm`, and are destructive: once
- * out, a person no longer sees the conversation and cannot come back alone.
+ * Leave asks first, through `useConfirm`, and is destructive: once out, a
+ * person no longer sees the conversation and cannot come back alone.
  */
 import * as React from "react";
 import { tr, tv } from "@/lib/i18n";
 import { DropdownMenu, DropdownItem, DropdownSeparator } from "@/components/ui/dropdown-menu";
 import { Dialog } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import { ErrorState, Spinner } from "@/components/ui/states";
+import { ErrorState } from "@/components/ui/states";
 import { useConfirm } from "@/components/ui/use-confirm";
-import { usePrompt } from "@/components/ui/use-prompt";
 import { useToast } from "@/components/ui/toast";
-import { useCan } from "@/lib/route-access";
 import { useResource, errMsg } from "@/lib/use-resource";
 import * as api from "@/lib/smartcomm-api";
 import { PeoplePicker } from "./people-picker";
-import { Avatar } from "@/components/ui/avatar";
-import { PersonAvatarButton } from "../person-card";
 
 function MoreIcon() {
   return (
@@ -44,7 +38,7 @@ function MoreIcon() {
 }
 
 /** Add People: the New Conversation picker, without the people already here. */
-function AddPeopleDialog({
+export function AddPeopleDialog({
   channel,
   onClose,
   onAdded,
@@ -108,122 +102,25 @@ function AddPeopleDialog({
   );
 }
 
-/** Remove People: who is here, each with Remove, for the person who made it. */
-function RemovePeopleDialog({
-  channel,
-  meId,
-  onClose,
-  onRemoved,
-}: {
-  channel: api.Channel;
-  meId: string;
-  onClose: () => void;
-  onRemoved: () => void;
-}) {
-  const toast = useToast();
-  const [confirm, confirmElement] = useConfirm();
-  const can = useCan("MOD-64T");
-  const members = useResource(() => api.listMembers(channel.group_id), [channel.group_id]);
-  const [busyId, setBusyId] = React.useState<string | null>(null);
-  const others = (members.data || []).filter((m) => m.user_id !== meId);
-  async function remove(person: api.ChannelMember) {
-    const name = person.full_name || person.email || tr("This person");
-    const ok = await confirm({
-      title: tv("Remove {{name}} from the group?", { name }),
-      body: tr("They will no longer see this conversation or its files."),
-      confirmLabel: tr("Remove"),
-      destructive: true,
-    });
-    if (!ok) return;
-    setBusyId(person.user_id);
-    try {
-      await api.removeMember(channel.group_id, person.user_id);
-      toast.success(tr("Removed from the group."));
-      members.reload();
-      onRemoved();
-    } catch (e) {
-      toast.error(errMsg(e));
-    } finally {
-      setBusyId(null);
-    }
-  }
-  return (
-    <Dialog
-      open
-      onClose={onClose}
-      title={tr("Remove People")}
-      size="md"
-      footer={<Button variant="ghost" icon={null} onClick={onClose}>{tr("Close")}</Button>}
-    >
-      {members.loading && !members.data ? (
-        <p role="status" className="flex items-center justify-center gap-2 p-3 text-sm text-muted-foreground">
-          <Spinner className="h-3.5 w-3.5" />
-          {tr("Loading people…")}
-        </p>
-      ) : members.error ? (
-        <ErrorState message={members.error} />
-      ) : !others.length ? (
-        <p className="p-3 text-center text-sm text-muted-foreground">{tr("No one else is in this group.")}</p>
-      ) : (
-        <ul className="divide-y divide-border rounded-lg border border-border">
-          {others.map((m) => (
-            <li key={m.user_id} className="flex items-center gap-2 px-3 py-2 text-sm">
-              {/* The person: their avatar and name open their card. */}
-              <PersonAvatarButton
-                target={{ userId: m.user_id, initial: { full_name: m.full_name || m.email || "", avatar_ref: m.avatar_ref ?? null } }}
-                label={m.full_name || m.email || ""}
-                className="flex min-w-0 flex-1 items-center gap-2 rounded-md text-left hover:underline"
-              >
-                <Avatar name={m.full_name || m.email || ""} src={m.avatar_ref} size="sm" />
-                <span className="min-w-0 truncate">{m.full_name || m.email}</span>
-              </PersonAvatarButton>
-              {/* Removing someone is Chat edit on the route, and the server also
-                  requires the person who made the group. */}
-              {can("edit") && (
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  icon={null}
-                  loading={busyId === m.user_id}
-                  disabled={!!busyId}
-                  onClick={() => void remove(m)}
-                >
-                  {tr("Remove")}
-                </Button>
-              )}
-            </li>
-          ))}
-        </ul>
-      )}
-      {confirmElement}
-    </Dialog>
-  );
-}
-
 export function ConversationMenu({
   channel,
-  meId,
   onChanged,
   onLeft,
+  onOpenInfo,
 }: {
   channel: api.Channel;
-  meId: string;
   /** Something about the conversation changed: re-read it and the list. */
   onChanged: () => void;
   /** The reader is no longer in it: close it. */
   onLeft: () => void;
+  /** Open Group Info (a group) or the other person's card (a direct conversation). */
+  onOpenInfo?: () => void;
 }) {
   const toast = useToast();
-  const can = useCan("MOD-64T");
   const [confirm, confirmElement] = useConfirm();
-  const [prompt, promptElement] = usePrompt();
-  const [dialog, setDialog] = React.useState<"add" | "remove" | null>(null);
   // An auditor's conversation is neither: its one member is the person the
   // auditor asked, who cannot leave it or bring anybody in (SET-19).
   const group = channel.kind !== "DIRECT" && channel.kind !== "AUDITOR";
-  /** The person who made the group (the server checks that too). Chat `edit`
-   *  is asked inline below, where the gate and the reader can both see it. */
-  const creator = group && channel.can_manage === true;
   const id = channel.group_id;
 
   async function run(work: () => Promise<unknown>, done: string) {
@@ -234,17 +131,6 @@ export function ConversationMenu({
     } catch (e) {
       toast.error(errMsg(e));
     }
-  }
-  async function rename() {
-    const name = await prompt({
-      title: tr("Rename Group"),
-      label: tr("Group Name"),
-      defaultValue: channel.name || "",
-      confirmLabel: tr("Rename"),
-      validate: (v) => (v.trim() ? null : tr("Give the group a name.")),
-    });
-    if (name === null || name.trim() === (channel.name || "")) return;
-    await run(() => api.renameChannel(id, name.trim()), tr("Group renamed."));
   }
   async function leave() {
     const ok = await confirm({
@@ -277,7 +163,12 @@ export function ConversationMenu({
           </button>
         }
       >
-        {/* @access:open pin and mute are the reader's own marks: POST /channels/:id/pin and /mute need only Chat view. */}
+        {onOpenInfo && channel.kind !== "AUDITOR" && (
+          <DropdownItem onSelect={onOpenInfo}>
+            {channel.kind === "DIRECT" ? tr("Contact Info") : tr("Group Info")}
+          </DropdownItem>
+        )}
+        {/* @access:open the pin is the reader's own mark: POST /channels/:id/pin needs only Chat view. */}
         <DropdownItem
           onSelect={() =>
             void run(
@@ -288,24 +179,6 @@ export function ConversationMenu({
         >
           {channel.is_pinned ? tr("Unpin") : tr("Pin")}
         </DropdownItem>
-        <DropdownItem
-          onSelect={() =>
-            void run(
-              () => api.muteChannel(id, !channel.is_muted),
-              channel.is_muted ? tr("Notifications are on again.") : tr("Muted: you will not be notified."),
-            )
-          }
-        >
-          {channel.is_muted ? tr("Unmute") : tr("Mute")}
-        </DropdownItem>
-        {can("edit") && creator && (
-          <>
-            <DropdownSeparator />
-            <DropdownItem onSelect={() => void rename()}>{tr("Rename Group")}</DropdownItem>
-            <DropdownItem onSelect={() => setDialog("add")}>{tr("Add People")}</DropdownItem>
-            <DropdownItem onSelect={() => setDialog("remove")}>{tr("Remove People")}</DropdownItem>
-          </>
-        )}
         {group && (
           <>
             <DropdownSeparator />
@@ -316,12 +189,7 @@ export function ConversationMenu({
           </>
         )}
       </DropdownMenu>
-      {dialog === "add" && <AddPeopleDialog channel={channel} onClose={() => setDialog(null)} onAdded={onChanged} />}
-      {dialog === "remove" && (
-        <RemovePeopleDialog channel={channel} meId={meId} onClose={() => setDialog(null)} onRemoved={onChanged} />
-      )}
       {confirmElement}
-      {promptElement}
     </>
   );
 }

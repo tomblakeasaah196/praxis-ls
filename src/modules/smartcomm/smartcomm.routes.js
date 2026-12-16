@@ -15,6 +15,7 @@
 const express = require("express");
 const { authMiddleware } = require("../../middleware/auth");
 const { requirePermission } = require("../../middleware/rbac");
+const { deprecate } = require("../../middleware/api-version");
 const c = require("./smartcomm.controller");
 const v = require("./smartcomm.validator");
 const { singleFile } = require("../../shared/http/upload.middleware");
@@ -68,10 +69,10 @@ router.delete("/quick-replies/:id", create, c.deleteQuickReply);
  *   `edit`   — changes something OTHER PEOPLE see: channel membership, the
  *              archived flag, another message's content or existence.
  *   `view`   — changes only the CALLER'S OWN relationship to a channel: their
- *              pin, their mute, their read marker, their draft, their star,
+ *              pin, their read marker, their draft, their star,
  *              their reaction. These are per-user rows keyed on the caller and
  *              are meaningless to anyone else, so requiring a write grant to
- *              mute a channel you can already read would be the opposite
+ *              pin a channel you can already read would be the opposite
  *              mistake. They keep `view`, now deliberately and in writing.
  *
  * Membership remains the real authorisation in every case — `assertMember` in
@@ -84,21 +85,36 @@ const edit = requirePermission(M, "edit");
 router.get("/channels", view, c.listChannels);
 router.post("/channels", create, v.channel, c.createChannel);
 router.get("/channels/:id", view, c.getChannel);
-// Changing a group is `edit` AND, in the service, being the person who made it
-// (owner decision, 09/12/2026): rename, archive, add or remove people.
+// Changing a group is `edit` AND, in the service, being its owner or one of the
+// admins they made (owner decisions, 09/12/2026 and 16/12/2026): the name,
+// description and photo, archiving it, adding and removing people. Making and
+// unmaking admins is the owner's alone, also held in the service.
 router.patch("/channels/:id", edit, v.rename, c.rename);
 router.post("/channels/:id/archive", edit, v.flag, c.archive);
+router.post("/channels/:id/photo", edit, singleFile("file"), c.setPhoto);
+router.delete("/channels/:id/photo", edit, c.removePhoto);
 router.get("/channels/:id/members", view, c.members);
 router.post("/channels/:id/members", edit, v.member, c.addMember);
+router.put("/channels/:id/members/:userId/role", edit, v.memberRole, c.setMemberRole);
 router.delete("/channels/:id/members/:userId", edit, c.removeMember);
-// Leaving is `view`, like the pin and the mute below: it ends only the
+// The photos and files of a conversation, each with its message (Group Info,
+// the person card, and their "see all" grid).
+router.get("/channels/:id/shared", view, c.sharedMedia);
+// Leaving is `view`, like the pin below: it ends only the
 // caller's OWN place in the group, and anyone may leave (owner decision,
 // 09/12/2026). Asking for a write grant would keep a read-only role in a group
 // it wants out of.
 router.post("/channels/:id/leave", view, c.leave);
 // Own-preference writes: per-user rows keyed on the caller. See the note above.
 router.post("/channels/:id/pin", view, v.flag, c.pin);
-router.post("/channels/:id/mute", view, v.flag, c.mute);
+// Mute is gone (16/12/2026): everyone is told of every message. An app opened
+// before the update may still send it, so for one window it answers that
+// nothing is muted instead of a 404, and the headers say it is going.
+const muteSunset = deprecate({
+  sunset: "2027-03-31",
+  reason: "Chat no longer has Mute: everyone is told of every message.",
+});
+router.post("/channels/:id/mute", muteSunset, view, c.muteRetired);
 router.post("/channels/:id/read", view, c.markRead);
 router.get("/channels/:id/draft", view, c.getDraft);
 router.put("/channels/:id/draft", view, v.draft, c.saveDraft);

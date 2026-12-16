@@ -154,6 +154,9 @@ export type CommMessage = {
   first_media_kind?: MediaKind | null;
   media_vault_id?: string | null;
   reply_to_message_id?: string | null;
+  /** What this reply quotes, on the thread read: drawn when the quoted message
+   *  is older than the pages held, and a tap opens it (16 Dec 2026). */
+  reply_to?: ReplyPreview | null;
   edited_at?: string | null;
   deleted_at?: string | null;
   /**
@@ -183,6 +186,42 @@ export type CommMessage = {
   link_urls?: string[];
   /** This message names the reader, by name or through @all. */
   mentions_me?: boolean;
+};
+
+/** The message a reply quotes, as the thread read carries it. */
+export type ReplyPreview = {
+  message_id: string;
+  body: string | null;
+  deleted: boolean;
+  sender_user_id?: string | null;
+  sender_name?: string | null;
+  has_attachment: boolean;
+  attachment_kind?: MediaKind | null;
+};
+
+/** One change to a group, drawn as a grey line in its thread (15400). */
+export type GroupEventKind =
+  | "CREATED"
+  | "MEMBER_ADDED"
+  | "MEMBER_REMOVED"
+  | "MEMBER_LEFT"
+  | "ADMIN_GRANTED"
+  | "ADMIN_REVOKED"
+  | "OWNER_HANDED"
+  | "RENAMED"
+  | "DESCRIPTION_CHANGED"
+  | "PHOTO_CHANGED"
+  | "PHOTO_REMOVED";
+export type GroupEvent = {
+  event_id: string;
+  group_id: string;
+  kind: GroupEventKind;
+  actor_user_id?: string | null;
+  subject_user_id?: string | null;
+  actor_name?: string | null;
+  subject_name?: string | null;
+  detail?: { name?: string; from?: string; cleared?: boolean } | null;
+  created_at: string;
 };
 
 /** A call, as the chat list and the thread need it: who rang whom, and how it ended. */
@@ -216,7 +255,6 @@ export type Channel = {
   dossier_id?: string | null;
   created_at?: string | null;
   is_pinned?: boolean;
-  is_muted?: boolean;
   unread?: number;
   member_count?: number;
   last_message?: CommMessage | null;
@@ -249,7 +287,16 @@ export type Channel = {
    *  (the person who made it), by the rule the writes enforce. */
   my_role?: "OWNER" | "ADMIN" | "MEMBER" | null;
   can_manage?: boolean;
+  /** Making and unmaking admins: the group's owner alone (16 Dec 2026). */
+  can_manage_admins?: boolean;
   created_by?: string | null;
+  updated_at?: string | null;
+  /** The creator by name, for Group Info's "Created by". */
+  created_by_name?: string | null;
+  /** The group's description (stored as `topic`). */
+  topic?: string | null;
+  /** The group photo, a /media URL. Null draws initials. */
+  avatar_ref?: string | null;
   /** An auditor's conversation (kind AUDITOR, SET-19): true once the auditor's
    *  access has ended, which makes it read only. Null for any other kind. */
   auditor_ended?: boolean | null;
@@ -264,6 +311,8 @@ export type ChannelMember = {
   email?: string | null;
   avatar_ref?: string | null;
   member_role?: "OWNER" | "ADMIN" | "MEMBER" | null;
+  /** The person who made the group (its owner, whatever the role column says). */
+  is_creator?: boolean;
 };
 
 export type Colleague = {
@@ -391,15 +440,22 @@ export type ThreadPage = {
   pending_call_summaries?: PendingCallSummary[];
   /** The calls inside this page, oldest first, for the thread's call lines. */
   calls?: ChatCall[];
+  /** The group's change lines inside this page, oldest first (15400). */
+  events?: GroupEvent[];
 };
 /**
  * A page of the conversation: the latest, or with `beforeId` the page just
- * older than that message (the oldest one the reader holds).
+ * older than that message (the oldest one the reader holds). With `throughId`
+ * the page reaches back to that message, however far, in one read: how the
+ * thread opens a message it does not hold yet (16 Dec 2026).
  */
-export const getThread = (id: string, opts: { beforeId?: string | null } = {}) =>
-  tenant<ThreadPage>(
-    `/smartcomm/channels/${id}/messages${opts.beforeId ? `?before_id=${encodeURIComponent(opts.beforeId)}` : ""}`,
-  );
+export const getThread = (id: string, opts: { beforeId?: string | null; throughId?: string | null } = {}) => {
+  const p = new URLSearchParams();
+  if (opts.beforeId) p.set("before_id", opts.beforeId);
+  if (opts.throughId) p.set("through_id", opts.throughId);
+  const qs = p.toString();
+  return tenant<ThreadPage>(`/smartcomm/channels/${id}/messages${qs ? `?${qs}` : ""}`);
+};
 export const postMessage = (
   id: string,
   body: string,
@@ -621,7 +677,7 @@ export type PersonCard = {
     groups: { group_id: string; name: string }[];
     group_count: number;
     direct_group_id: string | null;
-    photos: { media_id: string; width: number | null; height: number | null }[];
+    photos: { media_id: string; message_id?: string | null; width: number | null; height: number | null }[];
     photo_count: number;
     file_count: number;
   } | null;
@@ -639,14 +695,13 @@ export const listColleagues = (opts: { q?: string; offset?: number; limit?: numb
   return tenant<Colleague[]>(`/smartcomm/colleagues${qs ? `?${qs}` : ""}`);
 };
 
-/* ── The conversation menu (audit K4) ─────────────────────────────────────
- * Pin and mute are the reader's own. Leave is anyone's, in a group. Rename,
- * add and remove are for the person who made the group, which the server
- * checks; `Channel.can_manage` says so in advance. */
+/* ── The conversation menu (audit K4) and Group Info (16 Dec 2026) ───────────
+ * Pin is the reader's own; there is no Mute. Leave is anyone's, in a group.
+ * The photo, name, description and who is in it are for the group's owner and
+ * its admins, which the server checks; `Channel.can_manage` says so in advance.
+ * Making admins is the owner's alone (`Channel.can_manage_admins`). */
 export const pinChannel = (id: string, pinned: boolean) =>
   tenant(`/smartcomm/channels/${id}/pin`, { method: "POST", body: { pinned } });
-export const muteChannel = (id: string, muted: boolean) =>
-  tenant(`/smartcomm/channels/${id}/mute`, { method: "POST", body: { muted } });
 export const leaveChannel = (id: string) =>
   tenant<{ left: boolean }>(`/smartcomm/channels/${id}/leave`, { method: "POST" });
 export const renameChannel = (id: string, name: string) =>
@@ -657,6 +712,48 @@ export const addMember = (id: string, userId: string) =>
   tenant(`/smartcomm/channels/${id}/members`, { method: "POST", body: { user_id: userId } });
 export const removeMember = (id: string, userId: string) =>
   tenant<{ removed: boolean }>(`/smartcomm/channels/${id}/members/${userId}`, { method: "DELETE" });
+export const setMemberRole = (id: string, userId: string, role: "ADMIN" | "MEMBER") =>
+  tenant(`/smartcomm/channels/${id}/members/${userId}/role`, { method: "PUT", body: { member_role: role } });
+export const updateGroupInfo = (id: string, fields: { name?: string; description?: string | null }) =>
+  tenant<Channel>(`/smartcomm/channels/${id}`, { method: "PATCH", body: fields });
+export const setGroupPhoto = (id: string, file: File, onProgress?: (percent: number) => void, signal?: AbortSignal) =>
+  uploadFile<{ group_id: string; avatar_ref: string }>(`/tenant/smartcomm/channels/${id}/photo`, file, {
+    field: "file",
+    onProgress,
+    signal,
+  });
+export const removeGroupPhoto = (id: string) =>
+  tenant<{ group_id: string; avatar_ref: null }>(`/smartcomm/channels/${id}/photo`, { method: "DELETE" });
+
+/** One photo or file of a conversation, with the message it came in. */
+export type SharedItem = {
+  message_id: string;
+  created_at: string;
+  sender_user_id?: string | null;
+  sender_name?: string | null;
+  media_id?: string | null;
+  vault_id?: string | null;
+  media_kind?: MediaKind | null;
+  width?: number | null;
+  height?: number | null;
+  filename?: string | null;
+  content_type?: string | null;
+  size_bytes?: number | null;
+};
+export type SharedPage = {
+  group_id: string;
+  kind: "PHOTOS" | "FILES";
+  items: SharedItem[];
+  has_more: boolean;
+  /** On the first page only. */
+  counts: { photos: number; files: number } | null;
+};
+export const listShared = (id: string, kind: "PHOTOS" | "FILES", opts: { beforeId?: string | null; limit?: number } = {}) => {
+  const p = new URLSearchParams({ kind });
+  if (opts.beforeId) p.set("before_id", opts.beforeId);
+  if (opts.limit) p.set("limit", String(opts.limit));
+  return tenant<SharedPage>(`/smartcomm/channels/${id}/shared?${p.toString()}`);
+};
 
 /* Personal, tenant-scoped snippets. */
 export type QuickPhrase = { quick_reply_id: string; label: string; body: string };

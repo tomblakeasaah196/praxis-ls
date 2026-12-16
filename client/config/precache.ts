@@ -49,3 +49,26 @@ export function splitPrecache(
   }
   return { precache, later };
 }
+
+/**
+ * EACH BUILD'S OWN LIST (16/12/2026, owner: keep a version's screens 7 days).
+ *
+ * `asset-list.json` names the files of whatever build the server runs NOW.
+ * The warm used to read only that, and kept the server's two newest lists, so
+ * a tab two deploys behind (several deploys a day) had its own screens deleted
+ * from the device, and could not open them offline. So every build also
+ * writes its list under its own name, beside its entry script:
+ * `/assets/index-AbC123.js` → `/assets/index-AbC123.files.json`. Under
+ * `assets/`, the server keeps it for 7 days after a deploy like any other
+ * build file (src/shared/http/asset-archive.js), and a tab asks for the list
+ * of the build it is running (lib/build-watch.ts, public/sw-warm.js).
+ */
+export function entryScript(indexHtml: string): string | null {
+  const m = /<script\b[^>]*\btype\s*=\s*["']module["'][^>]*\bsrc\s*=\s*["']\/?(assets\/[^"'?#]+\.js)["']/i.exec(indexHtml);
+  return m ? m[1] : null;
+}
+
+/** Where a build's own list is served, from its entry script's path. */
+export function buildListPath(entry: string): string {
+  return "/" + entry.replace(/^\//, "").replace(/\.js$/, ".files.json");
+}

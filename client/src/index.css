@@ -3016,6 +3016,18 @@ button.chat-mention:focus-visible {
   box-shadow: var(--chat-shadow), 0 0 0 1px color-mix(in srgb, var(--primary) 35%, transparent);
 }
 
+/* The message a shared photo, a reply's quote or a notification just opened
+ * (16 Dec 2026): a ring in the tenant's accent, so the eye finds it among its
+ * neighbours. The ring holds for as long as the thread marks the message
+ * (FLASH_MS in chat/jump-to-message.ts) and only its arrival and departure
+ * move, inside the motion budget; reduced motion drops even that. */
+[data-message-bubble] .msg-bubble {
+  transition: box-shadow 200ms ease-out;
+}
+[data-message-bubble][data-flash="true"] .msg-bubble {
+  box-shadow: var(--chat-shadow), 0 0 0 3px color-mix(in srgb, var(--primary) 55%, transparent);
+}
+
 /* ── stylised voice player ────────────────────────────────────────────────
  * An inset panel with a gradient play control and a gradient-filled waveform. */
 .voice-wave {

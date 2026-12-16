@@ -18,11 +18,10 @@
 const mockMentions = new Map(); // message_id → rows
 const mockMembers = [
   { user_id: "u-tim", name: "Timothee Massomba" }, // the writer
-  { user_id: "u-anne", name: "Anne" }, // muted the group
+  { user_id: "u-anne", name: "Anne" }, // once muted the group: there is no Mute now (16/12/2026)
   { user_id: "u-am", name: "Anne Marie" },
   { user_id: "u-joel", name: "Joel Efala" },
 ];
-const mockMuted = new Set(["u-anne"]);
 
 jest.mock("../../src/modules/smartcomm/smartcomm.repo", () => ({
   findMember: jest.fn(async () => ({ user_id: "u-tim", group_id: "g-1" })),
@@ -32,8 +31,7 @@ jest.mock("../../src/modules/smartcomm/smartcomm.repo", () => ({
   getChannel: jest.fn(async () => ({ group_id: "g-1", kind: "PROJECT", name: "HQ - Cameroon" })),
   addAttachment: jest.fn(async () => ({})),
   updateChannel: jest.fn(async () => ({})),
-  memberUserIds: jest.fn(async (_c, _g, exclude, { unmutedOnly = false } = {}) =>
-    mockMembers.map((m) => m.user_id).filter((u) => u !== exclude && (!unmutedOnly || !mockMuted.has(u)))),
+  memberUserIds: jest.fn(async (_c, _g, exclude) => mockMembers.map((m) => m.user_id).filter((u) => u !== exclude)),
   mentionPeople: jest.fn(async () => mockMembers),
   replaceMentions: jest.fn(async (_c, { messageId, rows }) => { mockMentions.set(messageId, rows); }),
   listMentions: jest.fn(async (_c, messageId) => mockMentions.get(messageId) || []),
@@ -76,7 +74,7 @@ describe("posting a message that names someone", () => {
     expect(mockMentions.get("m-1")).toEqual([{ user_id: "u-anne", via_all: false }]);
   });
 
-  it("tells the person named even though they muted the group, and tells the rest the usual way", async () => {
+  it("tells the person named by name, and tells the rest the usual way", async () => {
     await post("@Anne can you check the BL?");
     expect(calls()).toEqual([
       { users: ["u-anne"], title: "Timothee Massomba mentioned you in HQ - Cameroon", key: "comms.mentioned", tag: "comms-mention:g-1" },
@@ -92,23 +90,24 @@ describe("posting a message that names someone", () => {
     expect(calls()[0]).toMatchObject({ users: ["u-am"], key: "comms.mentioned" });
   });
 
-  it("@all names everyone but does not pierce a mute", async () => {
+  it("@all names everyone, and tells everyone (there is no Mute)", async () => {
     await post("@all the vessel is in");
     expect(mockMentions.get("m-1")).toEqual([
       { user_id: "u-anne", via_all: true },
       { user_id: "u-am", via_all: true },
       { user_id: "u-joel", via_all: true },
     ]);
-    // Anne muted the group: she gets the @ in her list, not a buzz.
     expect(calls()).toEqual([
-      { users: ["u-am", "u-joel"], title: "Timothee Massomba mentioned everyone in HQ - Cameroon", key: "comms.mentioned", tag: "comms-mention:g-1" },
+      { users: ["u-am", "u-anne", "u-joel"], title: "Timothee Massomba mentioned everyone in HQ - Cameroon", key: "comms.mentioned", tag: "comms-mention:g-1" },
     ]);
   });
 
-  it("a name AND @all: the named muted person is still told by name", async () => {
+  it("a name AND @all: the person named is told by name, once", async () => {
     await post("@Anne @all");
     const named = calls().find((c) => c.title.includes("mentioned you"));
     expect(named.users).toEqual(["u-anne"]);
+    const everyone = calls().find((c) => c.title.includes("mentioned everyone"));
+    expect(everyone.users).toEqual(["u-am", "u-joel"]);
   });
 
   it("a message with no @ costs no mention query at all", async () => {
@@ -116,7 +115,7 @@ describe("posting a message that names someone", () => {
     expect(repo.mentionPeople).not.toHaveBeenCalled();
     expect(repo.replaceMentions).not.toHaveBeenCalled();
     expect(calls()).toEqual([
-      { users: ["u-am", "u-joel"], title: "Timothee Massomba", key: "comms.message_posted", tag: "comms:g-1" },
+      { users: ["u-am", "u-anne", "u-joel"], title: "Timothee Massomba", key: "comms.message_posted", tag: "comms:g-1" },
     ]);
   });
 

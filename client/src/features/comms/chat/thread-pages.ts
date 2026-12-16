@@ -1,4 +1,4 @@
-import type { ChatCall, CommMessage, ThreadLinks, ThreadPage } from "@/lib/smartcomm-api";
+import type { ChatCall, CommMessage, GroupEvent, ThreadLinks, ThreadPage } from "@/lib/smartcomm-api";
 
 /**
  * Older pages of a conversation, held beside the latest one.
@@ -35,6 +35,9 @@ import type { ChatCall, CommMessage, ThreadLinks, ThreadPage } from "@/lib/smart
 export type ThreadHistory = {
   messages: CommMessage[];
   calls: ChatCall[];
+  /** The group's change lines on the held pages (15400). Absent on a history
+   *  built before they existed, so every read below treats it as optional. */
+  events?: GroupEvent[];
   /** The link cards of the held pages, by URL (each page brings its own). */
   links: ThreadLinks;
   /** An older page than the oldest held exists. */
@@ -75,11 +78,19 @@ export function mergeCalls(...lists: (ChatCall[] | null | undefined)[]): ChatCal
   return [...byId.values()].sort((a, b) => time(a.started_at) - time(b.started_at));
 }
 
+/** Every change line in the lists, once, a later list's copy winning, by time. */
+export function mergeEvents(...lists: (GroupEvent[] | null | undefined)[]): GroupEvent[] {
+  const byId = new Map<string, GroupEvent>();
+  for (const list of lists) for (const e of list || []) byId.set(e.event_id, e);
+  return [...byId.values()].sort((a, b) => time(a.created_at) - time(b.created_at));
+}
+
 /** An older page has arrived: it joins the history, and says if there is another. */
 export function addOlderPage(history: ThreadHistory | null, page: ThreadPage): ThreadHistory {
   return {
     messages: joinMessages(page.messages, history?.messages, "older"),
     calls: mergeCalls(history?.calls, page.calls),
+    events: mergeEvents(history?.events, page.events),
     links: { ...history?.links, ...page.links },
     hasMore: !!page.has_more,
   };
@@ -106,6 +117,7 @@ export function absorbLatest(
     ...history,
     messages: held,
     calls: mergeCalls(history.calls, previous?.calls),
+    events: mergeEvents(history.events, previous?.events),
     links: { ...history.links, ...previous?.links },
   };
 }
@@ -117,6 +129,7 @@ export function threadView(history: ThreadHistory | null, latest: ThreadPage | n
     return {
       messages: latest?.messages || [],
       calls: latest?.calls || [],
+      events: latest?.events || [],
       links: latest?.links || undefined,
       hasMore: !!latest?.has_more,
     };
@@ -124,6 +137,7 @@ export function threadView(history: ThreadHistory | null, latest: ThreadPage | n
   return {
     messages: joinMessages(history.messages, latest?.messages, "newer"),
     calls: mergeCalls(history.calls, latest?.calls),
+    events: mergeEvents(history.events, latest?.events),
     links: { ...history.links, ...latest?.links },
     hasMore: history.hasMore,
   };
@@ -147,6 +161,7 @@ export function refreshHeld(history: ThreadHistory | null, page: ThreadPage): Th
     // does not hold (the latest page's), and those are not its to add.
     messages: history.messages.map((m) => fresh.get(m.message_id) || m),
     calls: mergeCalls(history.calls, page.calls),
+    events: mergeEvents(history.events, page.events),
     links: { ...history.links, ...page.links },
   };
 }
