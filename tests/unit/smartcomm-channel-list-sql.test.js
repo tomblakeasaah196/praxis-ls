@@ -123,3 +123,18 @@ test("a group channel has no partner, and neither does a read with nobody lookin
   expect(blind.partner_name).toBeNull();
   expect(c.seen.some((q) => /LEFT JOIN LATERAL/.test(q.sql))).toBe(false);
 });
+
+/*
+ * @mentions (16 Dec 2026): a row carries `mention_unread` when an unread
+ * message there names the reader, against the SAME watermark `unread` uses, so
+ * reading the conversation clears the @ and the count together. A deleted
+ * message names nobody.
+ */
+test("the channel list marks an unread mention of the reader", async () => {
+  let sql = "";
+  await repo.listChannelsForUser({ query: async (s) => { sql = s; return { rows: [] }; } }, "u1", {});
+  const flag = sql.slice(sql.indexOf("EXISTS (SELECT 1 FROM comms_message_mention"), sql.indexOf("AS mention_unread"));
+  expect(flag).toMatch(/mm\.user_id = \$1 AND mm\.group_id = g\.group_id/);
+  expect(flag).toMatch(/x\.deleted_at IS NULL/);
+  expect(flag).toMatch(/m\.last_read_at IS NULL OR x\.created_at > m\.last_read_at/);
+});

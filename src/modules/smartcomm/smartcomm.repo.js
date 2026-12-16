@@ -132,6 +132,12 @@ async function listChannelsForUser(client, userId, q = {}) {
       // it, and it would never count as unread.
       "     AND (x.sender_user_id <> $1 OR x.sender_portal_access_id IS NOT NULL)) " +
       "   + " + MISSED_CALLS_SQL + " AS unread, " +
+      // An unread message that names the reader (@them or @all): the list's @
+      // marker. Read against the same watermark as `unread`, so reading the
+      // conversation clears both together.
+      "  EXISTS (SELECT 1 FROM comms_message_mention mm JOIN comms_message x ON x.message_id = mm.message_id " +
+      "     WHERE mm.user_id = $1 AND mm.group_id = g.group_id AND x.deleted_at IS NULL " +
+      "       AND (m.last_read_at IS NULL OR x.created_at > m.last_read_at)) AS mention_unread, " +
       "  " + MISSED_CALLS_SQL + " AS missed_calls, " +
       "  " + PARTNER_SQL + ", " +
       "  " + ACTIVITY_SQL + " AS last_activity_at, " +
@@ -206,6 +212,9 @@ async function getChannelEnriched(client, id, viewerId = null) {
     is_muted: !!(mine && mine.is_muted),
     my_role: mine ? mine.member_role : null,
     can_manage: !!mine && g.kind !== "DIRECT" && isManager(g, mine),
+    // What was new when the reader opened it: the thread's jump-to-mention
+    // reads it for a conversation reached by a link, not from the list.
+    last_read_at: mine ? mine.last_read_at : null,
   };
   let auditor = { auditor_ended: null, auditor_until: null };
   if (g.kind === "AUDITOR") {
@@ -522,6 +531,38 @@ async function unreadCountForUser(client, userId) {
       "WHERE m.user_id = $1 GROUP BY g.group_id, m.last_read_at", [userId])).rows;
 }
 
+// ── Mentions ──
+/**
+ * The people a message's @ can name: the conversation's members, by the name
+ * the picker shows. `name` is what `mentionDetect` reads.
+ */
+async function mentionPeople(client, groupId) {
+  return (await client.query(
+    "SELECT m.user_id, u.full_name AS name FROM comms_member m JOIN app_user u ON u.user_id = m.user_id WHERE m.group_id = $1",
+    [groupId])).rows;
+}
+/** Who a message names, replacing whatever it named before (an edit). */
+async function replaceMentions(client, { messageId, groupId, rows }) {
+  await client.query("DELETE FROM comms_message_mention WHERE message_id = $1", [messageId]);
+  if (!rows.length) return;
+  await client.query(
+    "INSERT INTO comms_message_mention (message_id, group_id, user_id, via_all) " +
+      "SELECT $1, $2, u.user_id, u.via_all FROM unnest($3::uuid[], $4::boolean[]) AS u(user_id, via_all) " +
+      "ON CONFLICT DO NOTHING",
+    [messageId, groupId, rows.map((r) => r.user_id), rows.map((r) => !!r.via_all)]);
+}
+async function listMentions(client, messageId) {
+  return (await client.query(
+    "SELECT user_id, via_all FROM comms_message_mention WHERE message_id = $1", [messageId])).rows;
+}
+/** Which of these messages name `userId`: the bubble's highlight. */
+async function mentionsOfUser(client, messageIds, userId) {
+  if (!messageIds.length || !userId) return [];
+  return (await client.query(
+    "SELECT message_id FROM comms_message_mention WHERE message_id = ANY($1::uuid[]) AND user_id = $2",
+    [messageIds, userId])).rows.map((r) => r.message_id);
+}
+
 // ── Attachments ──
 const addAttachment = (client, data) => insertOne(client, "comms_attachment", data);
 async function listAttachments(client, messageId) {
@@ -770,6 +811,7 @@ module.exports = {
   insertMessage, getMessage, editMessage, softDeleteMessage, setDelivery, listMessages, listMessagesPage,
   toggleReaction, listReactions, toggleStar, listStarredForUser, searchMessages,
   markChannelRead, unreadCountForUser,
+  mentionPeople, replaceMentions, listMentions, mentionsOfUser,
   markDelivered, receiptMembers, messageReceipts, findMessageByClientRef, listCallsForThread,
   addAttachment, listAttachments, listAttachmentsForMessages,
   listReactionsForMessages, listStarsForMessages,

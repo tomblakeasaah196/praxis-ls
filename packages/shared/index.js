@@ -28,6 +28,7 @@ const ledger = require("./rules/ledger");
 const marks = require("./rules/marks");
 const entityRoute = require("./rules/entity-route");
 const linkDetect = require("./rules/link-detect");
+const mentionDetect = require("./rules/mention-detect");
 const notificationInterrupt = require("./rules/notification-interrupt");
 const notificationEmailDefault = require("./rules/notification-email-default");
 const workSchedule = require("./rules/work-schedule");
@@ -120,6 +121,10 @@ exports.entityRoute = entityRoute;
 // spend a fetch on and what to store, and the client decides what is clickable —
 // two copies disagree and the visible failure is a message with nothing to click.
 exports.linkDetect = linkDetect;
+// Who a chat message names with an @. Shared because the API decides who is
+// notified (a mention breaks mute) and the bubble decides what is drawn as a
+// name chip; two copies would chip a name nobody was told about.
+exports.mentionDetect = mentionDetect;
 // Which notifications may interrupt — sound, hold the banner, vibrate.
 // Shared because the API stamps it onto the push payload, the socket
 // listener uses it to decide whether to make a noise, and the Preferences

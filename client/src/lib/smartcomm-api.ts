@@ -181,6 +181,8 @@ export type CommMessage = {
    * resolved per read against the reader.
    */
   link_urls?: string[];
+  /** This message names the reader, by name or through @all. */
+  mentions_me?: boolean;
 };
 
 /** A call, as the chat list and the thread need it: who rang whom, and how it ended. */
@@ -225,6 +227,10 @@ export type Channel = {
   last_activity_at?: string | null;
   /** Calls to the reader that nobody answered since they last read; also in `unread`. */
   missed_calls?: number;
+  /** An unread message here names the reader: the list's @ marker. */
+  mention_unread?: boolean;
+  /** The reader's read watermark: what was new when the thread opened. */
+  last_read_at?: string | null;
   /** The other member's user id — DIRECT channels only. The dial target key. */
   partner_user_id?: string | null;
   /** The other member's name — DIRECT channels only. What the conversation is

@@ -61,6 +61,31 @@ descendre en bas de la conversation.
 
 [Vidéo : répondre dans une conversation](video:sc1-chat-and-calls@01:04)
 
+### Mentionner quelqu'un dans un groupe {#sc-chat-mention needs="MOD-64T create"}
+
+Dans un groupe, vous pouvez nommer un collègue pour que le message lui parvienne même dans une conversation
+animée.
+
+1. Dans **Write a message** (« Écrire un message »), tapez `@`. La liste des membres du groupe s'ouvre
+   au-dessus de la zone de saisie, avec pour titre **Mention Someone** (« Mentionner quelqu'un »).
+   ![Les membres du groupe, au-dessus de la zone de saisie](shot:sc-chat-mention)
+2. Continuez à taper le début d'un nom pour réduire la liste, ou parcourez-la avec les flèches.
+3. Appuyez sur **Enter** (Entrée) ou **Tab** (Tabulation), ou appuyez sur la personne, pour écrire son nom.
+   Il s'affiche dans la couleur d'accent.
+4. Choisissez **@all**, **Everyone in this conversation** (« Tout le monde dans cette conversation »), pour
+   nommer tous les membres à la fois. Puis envoyez.
+
+| Ce qui se passe | Pour qui |
+|---|---|
+| Une notification qui vous nomme et nomme le groupe | La personne que vous avez nommée, même si elle a mis le groupe en sourdine |
+| La même notification pour **@all** | Chaque membre qui n'a pas mis le groupe en sourdine |
+| **@** à côté de la conversation, lu **You were mentioned** (« Nouvelle mention ») | Toute personne nommée dans un message qu'elle n'a pas encore lu |
+| Une bulle au bord coloré, et votre propre nom sur fond de la couleur d'accent | Toute personne nommée, quand elle lit la conversation |
+| **1 mention of you, jump to it** (« 1 mention de vous, y aller ») | Toute personne nommée dont la mention se trouve plus haut que ce qui est affiché. Appuyez dessus pour aller au message |
+
+Seuls les membres de la conversation peuvent être nommés. Appuyer sur un nom dans un message ouvre la fiche
+de ce collègue. Si vous modifiez un message pour y ajouter un nom, seule la personne ajoutée est prévenue.
+
 ### Envoyer un fichier, une fiche ou un message vocal {#sc-chat-attach needs="MOD-64T create"}
 
 1. Dans une conversation, appuyez sur **Add to Message** (« Ajouter au message »).
@@ -504,6 +529,11 @@ boîtes d'équipe qui vous ont été confiées, avec ce que vous pouvez faire da
 3: Fichiers, fiches et émojis
 4: Votre message
 5: Un message vocal
+```
+
+```legend sc-chat-mention
+1: Les membres que vous pouvez nommer
+2: Tapez @ pour ouvrir la liste
 ```
 
 ```legend sc-chat-person

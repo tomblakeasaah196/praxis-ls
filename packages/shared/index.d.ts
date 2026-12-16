@@ -974,6 +974,40 @@ export declare namespace linkDetect {
 }
 
 /**
+ * Who a chat message names with an @, and where. Shared because the API
+ * decides who is notified and the bubble decides what is drawn as a name chip.
+ * See rules/mention-detect.js.
+ */
+export type MentionPerson = { user_id: string; name?: string | null; full_name?: string | null };
+export type DetectedMention = {
+  start: number;
+  end: number;
+  /** Exactly what was typed, the `@` included. */
+  raw: string;
+  /** `@all`: every member but the writer. */
+  all: boolean;
+  /** The people named; empty for `@all`. Two members who share a name are both here. */
+  user_ids: string[];
+};
+
+export declare namespace mentionDetect {
+  const ALL: string;
+  const MAX_QUERY: number;
+  function findMentions(
+    text: string | null | undefined,
+    people: ReadonlyArray<MentionPerson>,
+    opts?: { allowAll?: boolean },
+  ): DetectedMention[];
+  function mentionTargets(
+    text: string | null | undefined,
+    people: ReadonlyArray<MentionPerson>,
+    opts?: { allowAll?: boolean },
+  ): { all: boolean; user_ids: string[] };
+  /** The name being typed at the cursor, for the composer's picker. */
+  function activeQuery(beforeCursor: string | null | undefined): { start: number; query: string } | null;
+}
+
+/**
  * Quick PIN — the length, and why a PIN is refused. Shared because the API
  * refuses a weak PIN at registration and the My security screen says so as the
  * user types. See rules/quick-pin.js.

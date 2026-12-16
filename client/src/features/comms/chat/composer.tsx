@@ -39,7 +39,14 @@ import type {
 import { VoiceRecorder, type Recording } from "./voice-recorder";
 import { ErpCardView } from "./erp-card";
 import { ComposerActions } from "./composer-actions";
-import { MessageEditor } from "./message-editor";
+import { MessageEditor, type MentionQuery, type MentionWiring } from "./message-editor";
+import {
+  MentionPicker,
+  mentionOptions,
+  mentionOptionText,
+  type MentionOption,
+  type MentionPerson,
+} from "./mentions";
 import { LinkPreviewStrip } from "./link-card";
 
 /** What the composer hands the thread when the thread owns the send. */
@@ -78,8 +85,15 @@ export function Composer({
   onBusyChange,
   onQueue,
   noRecords = false,
+  mentionPeople,
+  allowMentionAll = false,
 }: {
   channelId: string;
+  /** Who `@` can name: the conversation's members, the writer left out. None
+   *  (a direct conversation) and `@` is just a character. */
+  mentionPeople?: MentionPerson[];
+  /** `@all` in the picker: a group, not a two-person conversation. */
+  allowMentionAll?: boolean;
   /** No record cards: an auditor's conversation takes words, files and voice
    *  notes only, and the server refuses the rest (SET-19). */
   noRecords?: boolean;
@@ -152,6 +166,78 @@ export function Composer({
   const draftWrites = React.useRef<Promise<unknown>>(Promise.resolve());
   const [draftReady, setDraftReady] = React.useState(false);
   const [pasteMessage, setPasteMessage] = React.useState<string | null>(null);
+
+  /* ── @MENTIONS ────────────────────────────────────────────────────────────
+   * The editor reports the name being typed after `@`; the list of who it
+   * could be is worked out here and shown above the box. Esc closes it for
+   * THAT `@` only: typing another one opens it again. */
+  const people = React.useMemo(() => mentionPeople || [], [mentionPeople]);
+  const peopleRef = React.useRef<MentionPerson[]>(people);
+  peopleRef.current = people;
+  const [mentionQuery, setMentionQuery] = React.useState<MentionQuery | null>(null);
+  const [mentionActive, setMentionActive] = React.useState(0);
+  const [mentionClosedAt, setMentionClosedAt] = React.useState<number | null>(null);
+  const mentionList = React.useMemo<MentionOption[]>(
+    () =>
+      mentionQuery && people.length
+        ? mentionOptions(people, mentionQuery.query, { allowAll: allowMentionAll })
+        : [],
+    [mentionQuery, people, allowMentionAll],
+  );
+  const pickerOpen = mentionList.length > 0 && mentionClosedAt !== mentionQuery?.from;
+  const pickerId = React.useId().replace(/:/g, "") + "-mentions";
+  React.useEffect(() => {
+    setMentionActive(0);
+  }, [mentionQuery?.from, mentionQuery?.query]);
+  function onMentionQuery(next: MentionQuery | null) {
+    setMentionQuery((prev) =>
+      prev && next && prev.from === next.from && prev.to === next.to && prev.query === next.query ? prev : next,
+    );
+    if (!next) setMentionClosedAt(null);
+  }
+  function pickMention(option: MentionOption) {
+    const q = mentionQuery;
+    const editor = editorRef.current;
+    if (!q || !editor) return;
+    untouched.current = false;
+    editor
+      .chain()
+      .focus()
+      .insertContentAt({ from: q.from, to: q.to }, { type: "text", text: `${mentionOptionText(option)} ` })
+      .run();
+    setMentionQuery(null);
+  }
+  function onMentionKey(event: KeyboardEvent): boolean {
+    if (!pickerOpen || !mentionQuery) return false;
+    if (event.key === "ArrowDown") {
+      setMentionActive((i) => (i + 1) % mentionList.length);
+      return true;
+    }
+    if (event.key === "ArrowUp") {
+      setMentionActive((i) => (i - 1 + mentionList.length) % mentionList.length);
+      return true;
+    }
+    if ((event.key === "Enter" && !event.shiftKey) || event.key === "Tab") {
+      pickMention(mentionList[Math.min(mentionActive, mentionList.length - 1)]);
+      return true;
+    }
+    if (event.key === "Escape") {
+      setMentionClosedAt(mentionQuery.from);
+      return true;
+    }
+    return false;
+  }
+  const peopleVersion = React.useMemo(() => people.map((p) => `${p.user_id}:${p.name}`).join("|"), [people]);
+  const mention: MentionWiring | undefined = people.length
+    ? {
+        people: peopleRef,
+        version: peopleVersion,
+        onQuery: onMentionQuery,
+        onKey: onMentionKey,
+        listboxId: pickerOpen ? pickerId : null,
+        activeId: pickerOpen ? `${pickerId}-${mentionActive}` : null,
+      }
+    : undefined;
 
   const upload = useUpload<UploadedAttachment>({
     profile: "photo",
@@ -498,6 +584,16 @@ export function Composer({
         </div>
       )}
 
+      {pickerOpen && (
+        <MentionPicker
+          id={pickerId}
+          options={mentionList}
+          active={Math.min(mentionActive, mentionList.length - 1)}
+          onPick={pickMention}
+          onHover={setMentionActive}
+        />
+      )}
+
       <div className="flex items-end gap-2 px-2 py-2">
         <ComposerActions
           disabled={busy || !!editingMessage}
@@ -564,6 +660,7 @@ export function Composer({
             onCancel={editingMessage ? cancelEdit : undefined}
             disabled={busy}
             editorRef={editorRef}
+            mention={mention}
           />
         </div>
         {editingMessage ||

@@ -28,6 +28,7 @@ const { AppError } = require("../../utils/errors");
 const realtime = require("../../realtime");
 const requestContext = require("../../config/request-context");
 const { COMMS_ENV, assertNotSandbox } = require("./smartcomm.env");
+const { mentionDetect } = require("@praxis/shared");
 
 const gref = (id) => "comms_group:" + id;
 
@@ -335,6 +336,7 @@ async function writeMessage(client, { groupId, body = null, mediaVaultId = null,
   const row = { group_id: groupId, sender_user_id: actor.user_id || null, body, media_vault_id: mediaVaultId, reply_to_message_id: replyTo };
   if (clientRef) row.client_ref = clientRef;
   const m = await repo.insertMessage(client, row);
+  await recordMentions(client, { messageId: m.message_id, groupId, body, senderId: actor.user_id || null });
   for (const a of attachments || []) {
     /// eslint-disable-next-line no-await-in-loop
     await repo.addAttachment(client, attachmentRow(m.message_id, a));
@@ -342,6 +344,123 @@ async function writeMessage(client, { groupId, body = null, mediaVaultId = null,
   await repo.updateChannel(client, groupId, {}); // bump updated_at (a touch; see the repo)
   await emitEvent(client, { eventTypeKey: events.MESSAGE_POSTED, moduleKey: events.MODULE, entityRef: "comms_message:" + m.message_id, actorUserId: actor.user_id || null });
   return m;
+}
+
+/**
+ * Who `body` names with an @, written as rows (`@all` expanded to every member
+ * but the writer). Inside the caller's transaction, so a message and the
+ * mentions it carries land together.
+ *
+ * `replace` is an edit: what the message named before is dropped even when the
+ * new words name nobody. A new message with no `@` in it costs no query at all.
+ */
+async function recordMentions(client, { messageId, groupId, body, senderId, replace = false }) {
+  if (!body || !String(body).includes("@")) {
+    if (replace) await repo.replaceMentions(client, { messageId, groupId, rows: [] });
+    return [];
+  }
+  const people = await repo.mentionPeople(client, groupId);
+  const named = mentionDetect.mentionTargets(body, people);
+  const direct = new Set(named.user_ids.filter((id) => id !== senderId));
+  const rows = [...direct].map((user_id) => ({ user_id, via_all: false }));
+  if (named.all) {
+    for (const p of people) {
+      if (p.user_id !== senderId && !direct.has(p.user_id)) rows.push({ user_id: p.user_id, via_all: true });
+    }
+  }
+  if (rows.length || replace) await repo.replaceMentions(client, { messageId, groupId, rows });
+  return rows;
+}
+
+/**
+ * The notification a chat message raises, in the shape both kinds share: the
+ * plain "new message" one and the "mentioned you" one differ in headline, key,
+ * push tag and priority, and in nothing a recipient's device does with them.
+ */
+function messageNotification({ groupId, m, body, attachments, title, eventTypeKey, pushTag, priority = "NORMAL" }) {
+  return {
+    eventTypeKey,
+    priority,
+    title: String(title).slice(0, 90),
+    // A lock screen that says "Sent an attachment" for a voice note tells
+    // the reader nothing about whether to pick up the phone. Naming the
+    // format costs nothing and is the difference between acting now and
+    // opening the app to find out.
+    body: body ? String(body).slice(0, 500) : attachmentSummary(attachments),
+    entityRef: "comms_message:" + m.message_id,
+    category: "comms",
+    // Straight into the channel the message was posted in. `?channel=`
+    // is the param the chat page already reads (features/comms/team-chat.tsx),
+    // so no client change is needed to make this land.
+    url: `/comms?channel=${groupId}`,
+    // Collapse per CHANNEL: a fast back-and-forth in one channel becomes
+    // one notification showing the latest message, while a message in a
+    // different channel stays its own. `renotify` keeps the replacement
+    // audible rather than silently swapping the text.
+    pushTag,
+    renotify: true,
+    // Somebody in the company is talking to this person right now.
+    urgency: "high",
+    // Same reliability promise mail has made since it was written: a
+    // notification that reaches NO device must reach the person some
+    // other way. Chat was the one conversational channel without it, so
+    // a colleague messaging someone with no registered device produced
+    // an in-app row they would see whenever they next happened to open
+    // the app — which, for the channel people use when they need an
+    // answer now, is indistinguishable from not being told.
+    //
+    // It is not an email per message. `deliverOutbound` sends it only
+    // when push reached ZERO devices, and two carve-outs there already
+    // hold: nothing is sent to someone who SILENCED this category (that
+    // would route around an opt-out they made on purpose), and nothing
+    // is sent when the deploy has no VAPID keypair at all (an operations
+    // problem an email per notification would bury while flooding every
+    // inbox).
+    //
+    // What it does not bound is VOLUME for a recipient who has push
+    // available and has simply never opted a device in: `pushTag`
+    // collapses a fast exchange into one BANNER, but the email leg has
+    // no equivalent, so twenty messages in one channel are twenty
+    // emails. Mail lives with the same shape and its volume is bounded
+    // by real mail arriving; chat's is not. If that bites, the fix is a
+    // per-(user, channel) cooldown on the fallback leg rather than
+    // removing it — see the note on this in doc/PUSH_NOTIFICATIONS.md.
+    emailFallback: true,
+    pushData: { kind: "comms", group_id: groupId, message_id: m.message_id },
+  };
+}
+
+/**
+ * Tell the people a message names (owner decisions, 16 Dec 2026).
+ *
+ * Named one by one, a person is told EVEN IF THEY MUTED the conversation: mute
+ * silences the chatter, and a message addressed to you by name is not chatter.
+ * Reached only through `@all`, a muted member is not: any member may write
+ * `@all`, so letting it pierce mute would let any member undo everybody's mute.
+ * They still get the @ in the list and the highlight on the bubble.
+ *
+ * The headline names the writer and the conversation, which is what decides
+ * whether to pick up the phone; the push tag is its own, so a mention is never
+ * collapsed into, and replaced by, the next plain message in the same chat.
+ *
+ * Returns the people told, so the caller does not tell them twice.
+ */
+async function notifyMentioned(client, { groupId, rows, m, body, attachments, actor = {} }) {
+  if (!rows.length) return new Set();
+  const named = rows.filter((r) => !r.via_all).map((r) => r.user_id);
+  const viaAll = rows.filter((r) => r.via_all).map((r) => r.user_id);
+  const unmuted = viaAll.length
+    ? new Set(await repo.memberUserIds(client, groupId, actor.user_id || null, { unmutedOnly: true }))
+    : new Set();
+  const everyone = viaAll.filter((u) => unmuted.has(u));
+  const group = await repo.getChannel(client, groupId);
+  const who = (actor && (actor.display_name || actor.email)) || "Someone";
+  const where = group && group.kind !== "DIRECT" && group.name ? ` in ${group.name}` : "";
+  const notifier = require("../notification/notification.service");
+  const base = { groupId, m, body, attachments, eventTypeKey: "comms.mentioned", pushTag: `comms-mention:${groupId}`, priority: "HIGH" };
+  if (named.length) await notifier.notifyMany(client, named, messageNotification({ ...base, title: `${who} mentioned you${where}` }));
+  if (everyone.length) await notifier.notifyMany(client, everyone, messageNotification({ ...base, title: `${who} mentioned everyone${where}` }));
+  return new Set([...named, ...everyone]);
 }
 
 /** After the commit: link previews, the realtime broadcast and the members'
@@ -382,7 +501,14 @@ async function announceMessage(client, { groupId, body = null, attachments = [],
     const others = notifyMembers
       ? await repo.memberUserIds(client, groupId, actor.user_id || null, { unmutedOnly: true })
       : [];
-    if (others.length) {
+    // The people this message names are told that, once, in place of the
+    // plain "new message" (one logical event, one notification).
+    const mentioned = notifyMembers && body && String(body).includes("@")
+      ? await repo.listMentions(client, m.message_id)
+      : [];
+    const told = await notifyMentioned(client, { groupId, rows: mentioned, m, body, attachments, actor });
+    const plain = others.filter((u) => !told.has(u));
+    if (plain.length) {
       // `../notification/…`, NOT `../../`. This file sits at
       // src/modules/smartcomm/ — one level shallower than every OTHER
       // notification caller (src/modules/<area>/<sub>/), which is where the
@@ -395,7 +521,8 @@ async function announceMessage(client, { groupId, body = null, attachments = [],
       // The catch is right to be there (a notify failure must not fail the
       // message) and is exactly what hid this: a require error and a push
       // service being briefly unreachable are indistinguishable to it.
-      await require("../notification/notification.service").notifyMany(client, others, {
+      await require("../notification/notification.service").notifyMany(client, plain, messageNotification({
+        groupId, m, body, attachments,
         eventTypeKey: "comms.message_posted",
         // The SENDER is the headline and the message is the body — the shape
         // every messaging app uses, and the one that reads correctly on a
@@ -406,57 +533,9 @@ async function announceMessage(client, { groupId, body = null, attachments = [],
         // Falling back to the message text keeps this no worse than what it
         // replaced for a caller that passes neither — a system-posted card,
         // say, which has no human sender to name.
-        title: String(
-          (actor && (actor.display_name || actor.email))
-          || body
-          || "New message in Smart Comms",
-        ).slice(0, 90),
-        // A lock screen that says "Sent an attachment" for a voice note tells
-        // the reader nothing about whether to pick up the phone. Naming the
-        // format costs nothing and is the difference between acting now and
-        // opening the app to find out.
-        body: body ? String(body).slice(0, 500) : attachmentSummary(attachments),
-        entityRef: "comms_message:" + m.message_id,
-        category: "comms",
-        // Straight into the channel the message was posted in. `?channel=`
-        // is the param the chat page already reads (features/comms/team-chat.tsx),
-        // so no client change is needed to make this land.
-        url: `/comms?channel=${groupId}`,
-        // Collapse per CHANNEL: a fast back-and-forth in one channel becomes
-        // one notification showing the latest message, while a message in a
-        // different channel stays its own. `renotify` keeps the replacement
-        // audible rather than silently swapping the text.
+        title: (actor && (actor.display_name || actor.email)) || body || "New message in Smart Comms",
         pushTag: `comms:${groupId}`,
-        renotify: true,
-        // Somebody in the company is talking to this person right now.
-        urgency: "high",
-        // Same reliability promise mail has made since it was written: a
-        // notification that reaches NO device must reach the person some
-        // other way. Chat was the one conversational channel without it, so
-        // a colleague messaging someone with no registered device produced
-        // an in-app row they would see whenever they next happened to open
-        // the app — which, for the channel people use when they need an
-        // answer now, is indistinguishable from not being told.
-        //
-        // It is not an email per message. `deliverOutbound` sends it only
-        // when push reached ZERO devices, and two carve-outs there already
-        // hold: nothing is sent to someone who SILENCED this category (that
-        // would route around an opt-out they made on purpose), and nothing
-        // is sent when the deploy has no VAPID keypair at all (an operations
-        // problem an email per notification would bury while flooding every
-        // inbox).
-        //
-        // What it does not bound is VOLUME for a recipient who has push
-        // available and has simply never opted a device in: `pushTag`
-        // collapses a fast exchange into one BANNER, but the email leg has
-        // no equivalent, so twenty messages in one channel are twenty
-        // emails. Mail lives with the same shape and its volume is bounded
-        // by real mail arriving; chat's is not. If that bites, the fix is a
-        // per-(user, channel) cooldown on the fallback leg rather than
-        // removing it — see the note on this in doc/PUSH_NOTIFICATIONS.md.
-        emailFallback: true,
-        pushData: { kind: "comms", group_id: groupId, message_id: m.message_id },
-      });
+      }));
     }
   } catch (err) {
     // Notify is best-effort: never mask the message that succeeded. But it
@@ -487,9 +566,32 @@ async function editMessage(client, { messageId, body, actor }) {
   await assertMember(client, m.group_id, actor.user_id);
   if (m.deleted_at) throw new AppError("NOT_FOUND", "Message was deleted", 404);
   await auditorRules(client, m.group_id, []);
-  const updated = await repo.editMessage(client, messageId, body);
-  if (!updated) throw new AppError("NOT_FOUND", "Message was deleted", 404);
+  const before = await repo.listMentions(client, messageId);
+  let updated;
+  let rows;
+  await client.query("BEGIN");
+  try {
+    updated = await repo.editMessage(client, messageId, body);
+    if (!updated) throw new AppError("NOT_FOUND", "Message was deleted", 404);
+    rows = await recordMentions(client, { messageId, groupId: m.group_id, body, senderId: actor.user_id, replace: true });
+    await client.query("COMMIT");
+  } catch (err) {
+    await client.query("ROLLBACK");
+    throw err;
+  }
   rtPublish(m.group_id, "comms:message_edited", { group_id: m.group_id, message: updated });
+  // An edit that ADDS a name tells that person, as a message naming them
+  // would have; nobody already named is told again for a corrected typo.
+  const had = new Set(before.map((r) => r.user_id));
+  const added = rows.filter((r) => !had.has(r.user_id));
+  if (added.length) {
+    try {
+      await notifyMentioned(client, { groupId: m.group_id, rows: added, m: updated, body, attachments: [], actor });
+    } catch (err) {
+      logger.warn({ err, group_id: m.group_id }, "[comms] mention notifications failed");
+      require("../../shared/observability/capture").captureIfOurs(err, { route: "comms/notify" });
+    }
+  }
   return updated;
 }
 async function deleteMessage(client, { messageId, actor }) {
@@ -546,11 +648,13 @@ async function thread(client, { groupId, actor, limit, before, beforeId, erpAllo
   const { messages } = page;
   const ids = messages.map((m) => m.message_id);
 
-  const [attachments, reactions, starred] = await Promise.all([
+  const [attachments, reactions, starred, mentioned] = await Promise.all([
     repo.listAttachmentsForMessages(client, ids),
     repo.listReactionsForMessages(client, ids),
     repo.listStarsForMessages(client, ids, actor.user_id),
+    repo.mentionsOfUser(client, ids, actor.user_id),
   ]);
+  const mentionSet = new Set(mentioned);
 
   // Resolve every ERP reference on the page against the reader, once per
   // distinct record rather than once per bubble — the same invoice quoted
@@ -655,6 +759,9 @@ async function thread(client, { groupId, actor, limit, before, beforeId, erpAllo
       attachments: byMessage.get(m.message_id)?.attachments || [],
       reactions: byMessage.get(m.message_id)?.reactions || [],
       starred_by_me: starSet.has(m.message_id),
+      // This message names the reader (@them or @all): the bubble's highlight
+      // and the thread's jump-to-mention. Deleted words name nobody.
+      mentions_me: !m.deleted_at && mentionSet.has(m.message_id),
       // The URLs in this bubble, in reading order. The CARD is not here: it lives
       // once in `links.by_url`, because a link quoted nine times in one thread is
       // nine references to one preview and not nine copies of a description.
