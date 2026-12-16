@@ -162,6 +162,23 @@ async function resolveKey() {
   return _key;
 }
 
+/**
+ * A place as a person reads it on a clock-in: street and city (ATT-04).
+ *
+ * The geocoder's `formatted` line leads with whatever business stands at the
+ * spot and ends with the country ("Hotel X, Rue Y, Douala, Cameroon"), which
+ * read on the Attendance page as if the hotel were the workplace. The street
+ * (else the district) and the town are what a manager checks. `formatted`
+ * stays the fallback when the geocoder names neither.
+ */
+function placeLine(r) {
+  if (!r) return null;
+  const street = r.street || r.suburb || r.district || null;
+  const city = r.city || r.town || r.village || r.county || null;
+  const line = [street, city].filter(Boolean).join(", ");
+  return line || r.formatted || null;
+}
+
 async function reverseGeocode(lat, lng) {
   const apiKey = await resolveKey();
   if (!apiKey) return null;
@@ -179,13 +196,9 @@ async function reverseGeocode(lat, lng) {
       params: { lat: latNum, lon: lngNum, format: "json", limit: 1, apiKey },
       timeout: TIMEOUT_MS,
     });
-    return (
-      // format=json shape …
-      data?.results?.[0]?.formatted ||
-      // … and the default GeoJSON shape, in case the format param is dropped.
-      data?.features?.[0]?.properties?.formatted ||
-      null
-    );
+    // format=json shape, and the default GeoJSON shape in case the format
+    // param is dropped.
+    return placeLine(data?.results?.[0] || data?.features?.[0]?.properties || null);
   } catch (err) {
     logger.warn({ provider: describeError(err) }, "[geoapify] reverse geocode failed");
     return null;
@@ -364,6 +377,7 @@ module.exports = {
   hasKey,
   fetchTile,
   reverseGeocode,
+  placeLine,
   forwardGeocode,
   searchPlaces,
   resetCache,

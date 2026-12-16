@@ -101,7 +101,24 @@ describe("PdfPreview", () => {
     render(<PdfPreview file={file} />);
 
     expect(await screen.findByText(/password-protected/i)).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Open in a new tab" }));
+    await user.click(screen.getByRole("button", { name: "Open in a New Tab" }));
+    expect(open).toHaveBeenCalledWith("blob:pdf", "_blank", "noopener");
+  });
+
+  it("turns a preview stuck on rendering into Open and Download (REC-02)", async () => {
+    // pdf.js never answers: a worker the network dropped.
+    loadPdfjs.mockReturnValue(new Promise(() => {}));
+    const open = vi.fn();
+    vi.stubGlobal("open", open);
+
+    const user = userEvent.setup();
+    render(<PdfPreview file={file} full openLabel="Open the CV" stallMs={30} />);
+
+    expect(screen.getByText("Rendering preview…")).toBeInTheDocument();
+    expect(await screen.findByText("The preview is taking too long.")).toBeInTheDocument();
+    expect(screen.queryByText("Rendering preview…")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Download" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Open the CV" }));
     expect(open).toHaveBeenCalledWith("blob:pdf", "_blank", "noopener");
   });
 });

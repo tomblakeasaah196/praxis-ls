@@ -37,6 +37,7 @@ import { currentLocale } from "@/lib/i18n";
 import { isGated } from "./shared";
 import { SignatureCardGrid, type SignatureMenu } from "./signature-cards";
 import { STATUS_LABEL, statusTone, look } from "./signature-vocab";
+import { sendHint } from "./send-hint";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Callout } from "@/components/ui/callout";
 import { AccessLink } from "@/components/ui/access-link";
@@ -807,11 +808,7 @@ export function SendForSignatureModal({
                 rows={2}
                 value={message}
                 onChange={(e) => setMessage(e.target.value)}
-                placeholder={
-                  fr
-                    ? "Merci de signer l'ordre de transit ci-joint."
-                    : "Please sign the attached transit order."
-                }
+                placeholder={sendHint(docType, fr)}
               />
             </Field>
 

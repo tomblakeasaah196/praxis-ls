@@ -33,6 +33,7 @@
  * batch job ran would discard a reply and ask them again for no reason.
  */
 "use strict";
+const { dayFirst } = require("./attendance.text");
 const { logger } = require("../../../config/logger");
 
 /**
@@ -47,10 +48,11 @@ const { logger } = require("../../../config/logger");
  * of having asked early.
  */
 function composeQuery({ rule, workDate, minutesLate = null, expectedStart = null, deduction = 0, absent = false, settled = false }) {
-  const subject = `${rule.name} — ${workDate}`;
+  const day = dayFirst(workDate);
+  const subject = `${rule.name}, ${day}`;
   const what = absent
-    ? `You were recorded absent on ${workDate}, with no approved leave.`
-    : `You clocked in ${minutesLate} minute(s) after your ${expectedStart || "expected"} start on ${workDate}.`;
+    ? `You were recorded absent on ${day}, with no approved leave.`
+    : `You clocked in ${minutesLate} minute(s) after your ${expectedStart || "expected"} start on ${day}.`;
 
   let cost = "";
   if (Number(deduction) > 0) {

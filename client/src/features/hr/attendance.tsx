@@ -33,6 +33,7 @@ import { useConfirm } from "@/components/ui/use-confirm";
 import { usePrompt } from "@/components/ui/use-prompt";
 import { useCan } from "@/lib/route-access";
 import { attendanceReadOnly, useLiveOnly } from "./attendance-live";
+import { placeLine } from "./attendance-place";
 import { Callout } from "@/components/ui/callout";
 
 const shell = pageShell.wide;
@@ -115,7 +116,7 @@ export function HeldPunches() {
     {
       key: "emp",
       label: "Employee",
-      render: (r) => <span className="font-medium text-foreground">{r.employee_name || "—"}</span>,
+      render: (r) => <span className="font-medium text-foreground">{r.employee_name || ""}</span>,
     },
     {
       key: "in",
@@ -143,9 +144,7 @@ export function HeldPunches() {
       label: "Where",
       render: (r) => (
         <span className="text-muted-foreground">
-          {r.geo_label || "—"}
-          {metres(r.distance_m) ? ` · ${metres(r.distance_m)}` : ""}
-          {r.device_label ? ` · ${r.device_label}` : ""}
+          {[placeLine(r.geo_label), metres(r.distance_m), r.device_label].filter(Boolean).join(" · ")}
         </span>
       ),
     },
@@ -240,7 +239,7 @@ function AttendanceLog({ date }: { date: string }) {
       label: "Employee",
       render: (r) => (
         <span className="font-medium text-foreground">
-          {r.employee_name || "—"}
+          {r.employee_name || ""}
         </span>
       ),
     },
@@ -309,17 +308,14 @@ function AttendanceLog({ date }: { date: string }) {
           // "nothing presented" below — without this the register lists a
           // device the log row denies, and the two panels contradict.
           <Pill tone="mute">Recorded</Pill>
-        ) : (
-          <span className="micro">—</span>
-        ),
+        ) : null,
     },
     {
       key: "where",
       label: "Where",
       render: (r) => (
         <span className="text-muted-foreground">
-          {r.geo_label || "—"}
-          {metres(r.distance_m) ? ` · ${metres(r.distance_m)}` : ""}
+          {[placeLine(r.geo_label), metres(r.distance_m)].filter(Boolean).join(" · ")}
         </span>
       ),
     },
@@ -421,7 +417,7 @@ function AbsencePanel({ date }: { date: string }) {
               className="flex items-center justify-between px-4 py-2 text-sm"
             >
               <span className="text-foreground">{e.full_name}</span>
-              <span className="micro">{e.department || "—"}</span>
+              <span className="micro">{e.department || ""}</span>
             </li>
           ))}
         </ul>
@@ -900,7 +896,7 @@ function Devices() {
       label: "Employee",
       render: (d) => (
         <span className="font-medium text-foreground">
-          {d.employee_name || "—"}
+          {d.employee_name || ""}
         </span>
       ),
     },
@@ -956,7 +952,7 @@ function Devices() {
           </span>
           {d.last_geo_label && (
             <span className="block micro normal-case text-muted-foreground">
-              {d.last_geo_label}
+              {placeLine(d.last_geo_label)}
             </span>
           )}
         </span>
@@ -979,9 +975,7 @@ function Devices() {
           <Pill tone="warn">Not Asked</Pill>
         ) : d.location_permission === "unsupported" ? (
           <Pill tone="mute">No GPS</Pill>
-        ) : (
-          <span className="micro">—</span>
-        ),
+        ) : null,
     },
     {
       key: "status",
@@ -1028,19 +1022,13 @@ function Devices() {
   return (
     <div>
       {confirmDialog}
-      <div className="mb-2">
+      <div className="mb-2 flex items-center gap-2">
         <h2 className="text-sm font-semibold text-muted-foreground">
-          Registered devices
+          {tr("Registered Devices")}
         </h2>
-        <p className="micro normal-case text-muted-foreground">
-          Each device an employee clocks in from. Click a name to rename it.
-          Under
-          <span className="font-medium text-foreground">
-            {" "}
-            hr.device_policy
-          </span>{" "}
-          block, an unapproved device&rsquo;s punches wait for approval.
-        </p>
+        <InfoHint label={tr("About registered devices")}>
+          {tr("Each phone or computer someone clocks in from. Click a name to rename it. Approve a device you recognise and block one you do not; when only approved devices are allowed, a clock-in from a new device waits here for approval.")}
+        </InfoHint>
       </div>
       <DataList
         columns={cols}
