@@ -19,7 +19,7 @@ import { describe, it, expect, vi, afterEach } from "vitest";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
-import { KpiRow, KpiTile } from "./kpi-tile";
+import { KpiRow, KpiTile, phoneValueSize } from "./kpi-tile";
 
 function stubCompact() {
   vi.stubGlobal(
@@ -64,6 +64,24 @@ describe("KpiRow · the phone layout", () => {
     expect(screen.getByText("30,000,000.00 XAF")).toBeInTheDocument();
     expect(screen.getByText("Outstanding")).toBeInTheDocument();
     expect(screen.getByText("Overdue")).toBeInTheDocument();
+  });
+
+  it("steps a long amount down a size rather than cutting its digits off", () => {
+    // Filming the Treasury 360 on a phone: "16,700,000 XAF" beside a chevron read
+    // "16,700,000 ..." at 17px, and "4,200,000 XAF" read "4,200,000 X...".
+    stubCompact();
+    render(
+      <KpiRow stack>
+        <KpiTile label="Debits Posted" value="16,700,000 XAF" onClick={() => {}} />
+        <KpiTile label="Unreconciled" value="0" />
+      </KpiRow>,
+    );
+    expect(screen.getByTitle("16,700,000 XAF").className).toContain("text-[14px]");
+    expect(screen.getByTitle("16,700,000 XAF").className).not.toContain("text-[17px]");
+    expect(screen.getByTitle("0").className).toContain("text-[17px]");
+    expect(phoneValueSize("518,500 XAF")).toBe("text-[17px]");
+    expect(phoneValueSize("30,000,000.00 XAF")).toBe("text-[12px]");
+    expect(phoneValueSize(undefined)).toBe("text-[17px]");
   });
 
   it("shows a chevron only on a tile that actually drills in", () => {

@@ -358,6 +358,32 @@ describe("the Help Center pictures' ground", () => {
     expect(money).toMatch(/INSERT INTO fx_sync_run/);
     // The Verify waiting in LIVE is dated before the pictures' clock, not on the day of filming.
     expect(money).toMatch(/UPDATE party_change_request SET requested_at = '2026-11-30/);
+    // The video brings the feed up to its own day; the pictures' feed stops on their clock, the 1st.
+    expect(money).toMatch(/DELETE FROM fx_rate_daily WHERE base_code = 'XAF' AND source = 'exchangerate-api' AND as_of_date > '2026-12-01'/);
+    expect(money).toMatch(/DELETE FROM fx_rate_daily WHERE source = 'manual'/);
+  });
+
+  // The money video verifies the wallet, sets and releases a dollar rate, and has the CEO approve the LIVE
+  // Verify, so every shot puts those back first (§6.32). It is filmed on its own day, not the pictures' 1st,
+  // so the feed must reach today or Currencies says the rates may be out of date (§6.25).
+  it("puts the Master Data money takes back before each shot", () => {
+    const scene = require("../../scripts/video/scenes/mdm1-treasury-currencies-tax");
+    const shots = scene.chapters.flatMap((c) => c.shots).filter((s) => s.kind !== "card");
+    expect(shots.length).toBeGreaterThan(0);
+    for (const shot of shots) expect(typeof shot.ground).toBe("function");
+    expect(scene.help).toMatchObject({ series: "Master Data", part: 3, parts: 3 });
+    const ground = fs.readFileSync(path.join(__dirname, "../../scripts/video/ground.js"), "utf8");
+    const body = ground.slice(ground.indexOf("async function resetMasterDataMoneyTakes("));
+    const reset = body.slice(0, body.indexOf("\n}\n"));
+    expect(reset).toMatch(/UPDATE treasury_account SET is_verified = false/);
+    expect(reset).toMatch(/DELETE FROM fx_rate_daily WHERE source = 'manual'/);
+    expect(reset).toMatch(/generate_series\('2026-12-02'::date, \$1::date/);
+    expect(reset).toMatch(/\.verify\(live, /);
+    // The rest of the series counts this part.
+    for (const id of ["mdp1-clients-and-suppliers", "mdp2-your-companies"]) {
+      expect(require(`../../scripts/video/scenes/${id}`).help.parts).toBe(3);
+      expect(JSON.parse(fs.readFileSync(path.join(__dirname, `../../doc/manual/videos/${id}.json`), "utf8")).parts).toBe(3);
+    }
   });
 
   // The services chapter's rate grid reads a superseded rate (Rate History), a scheduled one ("From …") and a

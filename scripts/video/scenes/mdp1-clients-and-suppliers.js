@@ -73,7 +73,7 @@ module.exports = {
   id: "mdp1-clients-and-suppliers",
   file: "Praxis-LS-09-Clients-Fournisseurs-FR-EN",
   meta: { title: "Praxis LS · Master Data, partie 1 : vos clients et vos fournisseurs / Master Data, Part 1: Clients and Suppliers", artist: "JBS Praxis" },
-  help: { title: { fr: "Master Data, partie 1 : vos clients et vos fournisseurs", en: "Master Data, Part 1: Clients and Suppliers" }, series: "Master Data", part: 1, parts: 2 },
+  help: { title: { fr: "Master Data, partie 1 : vos clients et vos fournisseurs", en: "Master Data, Part 1: Clients and Suppliers" }, series: "Master Data", part: 1, parts: 3 },
   opening: {
     eyebrow: "Formation Praxis LS · Master Data · Partie 1",
     title: "Vos clients et vos fournisseurs",

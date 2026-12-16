@@ -22,6 +22,7 @@ paper (how a line is spoken, how a subtitle splits, the cast, that a scene is wh
 | Monitor, part 2: Signaler un problème (Report a Problem, the tickets, Praxis's answer, Rate the Fix, phone) | `mt2-support.js` | Filmed 09/12/2026, 4:08, 9 chapters; manifest in `doc/manual/videos/`, moments in Support & Feedback's chapter; for JBS Praxis to upload in Help Videos (§5) |
 | Master Data, part 1: Vos clients et vos fournisseurs (Configure and Master Data's sections, finding and adding a client, a client's page and its tabs, papers and scans, a draft activated, the Client Actions menu, a LIVE change and its approval chain, suppliers and their bank, an import) | `mdp1-clients-and-suppliers.js` | Filmed 15/12/2026, 11:31, 11 chapters; manifest in `doc/manual/videos/`, moments in Master Data's two chapters; for JBS Praxis to upload in Help Videos (§5) |
 | Master Data, part 2: Vos sociétés (Corporate Entities: the header, figures and tabs, Edit Details and Change Status, a tax registration and its Filing Calendar, Letterhead and Banking & Treasury) | `mdp2-your-companies.js` | Filmed 15/12/2026, 4:47, 6 chapters; manifest in `doc/manual/videos/`, moments in Master Data's parties chapter; for JBS Praxis to upload in Help Videos (§5) |
+| Master Data, part 3: Trésorerie, devises et taxes (Treasury: the list, an account's page, signatories and papers, the New Account form, Verify and Account Actions, a Verify approved in LIVE; Currencies: the sync, a rate set by hand and released; Tax: the families and Add Tax Code; phone) | `mdm1-treasury-currencies-tax.js` | Filmed 16/12/2026, 6:10, 8 chapters; manifest in `doc/manual/videos/`, 14 moments in Master Data's money chapter; for JBS Praxis to upload in Help Videos (§5) |
 
 ---
 
@@ -349,6 +350,16 @@ the words say "your company"). `tests/unit/video-tooling.test.js` refuses a line
 36. **`MSYS_NO_PATHCONV=1` reaches further than the route.** Git Bash needs it so `/master/clients` is not turned into
     a Windows path, but exported, it also stops `/c/Users/...` being converted for the next `node` command, which
     then cannot find its script. Set it on the `make.js` call only.
+37. **A chip can share an account's name.** Treasury's category chip "MTN Mobile Money (1)" starts with the same words as
+    the wallet's row, and comes first, so a name that matches from the start opened the chip and the shot waited for
+    a **Verify** that never came. Match what only the row carries: its Verified or Unverified pill.
+38. **A save can put the page back at its top.** Currencies reloads the currency after **Save Rate** and **Follow the
+    Feed Again**, so what the next line points at (**Manual Rate Stands**) is off screen. `bring` it back after the
+    save, not before.
+39. **A take outlives the shot.** A rate the video set and released stays in the history, dated the day of filming,
+    and a picture retaken afterwards showed it on a page whose clock is the 1st. The pictures' ground takes away what
+    the video's takes leave (`ensureMasterDataMoney` clears manual rates and the feed after 01/12/2026), and the
+    video's reset (`resetMasterDataMoneyTakes`) puts them back for its own day.
 
 ## 7 · Bugs found while filming
 
@@ -398,6 +409,9 @@ Each is fixed on the video's branch, in the screen's own code, and listed here.
 | 15/12/2026 | **Corporate Entity** picker (New Client, a nested entity's parent) | Each company read its code and name joined by an em dash, in copy a tenant reads | Fixed the same day: "SBX · Smart Logistics Sandbox SARL", as the entity list writes it (`entity-picker.tsx`); `entity-picker.test.tsx`, `corporate-entities.pickers.test.tsx` |
 | 15/12/2026 | New Corporate Entity, Edit Corporate Entity | The form's button read **Create entity** and **Save changes**, where every other form of the area says **Create Client** and **Save Changes** | Fixed the same day: **Create Entity**, **Save Changes** (`corporate-entities.tsx`), and the chapter's step; `corporate-entities.pickers.test.tsx` |
 | 15/12/2026 | `scripts/video/ground.js` | Arlette (Sales) could not add a client on the filming copy: the copy predates seed `909993`'s new-company defaults (§6.33) | Fixed the same day: `newCompanyPartyGrants` applies the seed's statements to both schemas from `ensureMasterDataParties`; `video-tooling.test.js` |
+| 16/12/2026 | Currencies, **Set FX Rate** | Serge typed 615 for the dollar and the screen read it back as 1 USD = 614.999 XAF, in **Rate in Force**, the history and every amount converted with it: a rate is stored base-first (1 XAF = 0.00162602 USD), and eight decimal places keep only six digits of a rate that small | Fixed the same day: the column keeps sixteen places (migration `15370_fx_rate_scale.sql`) and the form sends them (`currencies.tsx`); `currencies.quoted.test.tsx` |
+| 16/12/2026 | A treasury account's page, on a phone | The figures were cut: "16,700,000 ..." and "4,200,000 X..." beside a tile's chevron, so the reader lost the digits the tile is for | Fixed the same day: on a phone a long figure steps down a size before anything is cut (`kpi-tile.tsx`, every KPI strip); `kpi-tile.test.tsx` |
+| 16/12/2026 | `scripts/video/ground.js` | Currencies said "Rates may be out of date" on the day of filming: the pictures' feed stops on their clock, the 1st | Fixed the same day: `resetMasterDataMoneyTakes` brings the feed and the night's sync up to the day of filming, and the pictures' ground takes them away again; `video-tooling.test.js` |
 
 ## 8 · Where the work stands
 
@@ -530,6 +544,30 @@ the entity picker, the entity form's sentence-case buttons), each with a test, a
 are new. The chapter was corrected where the screen differs: a paper's **Number** is given on save and it has no
 issuer field, **Load** is confirmed with **Load Clients**, and **Verify** on a paper is the approver's.
 
+**16/12/2026 · Master Data, group 2: Treasury, Currencies and Tax** (`mdm1-treasury-currencies-tax.js`), on the same
+copy the day after its chapter merged (#876). One video, **Trésorerie, devises et taxes**, part 3 of the series, so
+parts 1 and 2 now say "of 3" (their scenes and manifests; the uploaded copies keep "of 2" until their manifests are
+uploaded again). Serge Ndzana, the Finance Manager, throughout; Patrick Etoundi for the LIVE approval, which is the
+Treasury chain's (audit decision D2). `ground.ensureMasterDataMoney` gives TEST its three accounts, the signatories,
+papers, entries and a week of the rate feed, and LIVE the Société Générale account whose **Verify** Serge raised;
+`resetMasterDataMoneyTakes` puts every take back (the wallet unverified, manual rates gone, the LIVE **Verify** raised
+again) and brings the feed up to the day of filming.
+
+Treasury (the chips, search, **Primary** and **Verified**, an account's figures, **Statement**, **Signatories**,
+**Add Signatory**, **Authorisation Letter**, **Documents**) and the same on Serge's phone; **New Account** (the
+category deciding the fields, **Create Account** greyed out with what is missing, cancelled); the MTN wallet's
+**Readiness**, **Verify** and **Verify Account**, **Account Actions** (**Set as Primary**, **Mark Unverified**,
+**Deactivate**) and the primary account's **Deactivate** with **New Primary Account**, kept with **Keep It Active**;
+in LIVE, **Changes Waiting for Approval** and **Approve**; Currencies (**Base**, **Fixed**, the sync line, **Sync
+Now**, **Rate in Force**, a dollar rate of 615 with **Set Rate** and **Save Rate**, **Manual Rate Stands**, **Follow
+the Feed Again** confirmed, **Add Currency**); Tax (the families, **Posts (Debit → Credit)**, **Amend Rate**, **Add
+Code** and its pick lists, both accounts needed). 63 lines (951 French words), 7 filmed shots and two cards, 6
+minutes 10 seconds, 1920 × 1080, -16.3 LUFS, 8 chapters, 17 MB, with its manifest, two VTT files and a poster; 14
+moments in `master-data-money.md`. Two defects in the product were fixed on the branch (§7: a rate typed by hand read
+back one digit off, and a phone's figures cut short), each with a test, and one in the ground; §6.37 to §6.39 are
+new. The fixes touched Currencies and every KPI strip, so two Currencies pictures and three My Workspace pictures
+were retaken.
+
 - [x] Plan, build the tooling, write, film and check part 1.
 - [x] Part 2 (safer sign-in), the same day.
 - [x] 07/12/2026 · Help Center PR 2: the tooling writes the manifest, VTT captions and a poster; both
@@ -550,6 +588,7 @@ issuer field, **Load** is confirmed with **Load Clients**, and **Verify** on a p
 - [x] 09/12/2026 · Smart Comms, parts 1 and 2 (`sc1-chat-and-calls.js`, `sc2-mail-and-setup.js`), with their manifests and the chapter's `video:` moments.
 - [x] 09/12/2026 · Monitor, parts 1 and 2 (`mt1-control-tower.js`, `mt2-support.js`), with their manifests and the two chapters' `video:` moments.
 - [x] 15/12/2026 · Master Data, group 1, parts 1 and 2 (`mdp1-clients-and-suppliers.js`, `mdp2-your-companies.js`), with their manifests and the two chapters' `video:` moments.
+- [x] 16/12/2026 · Master Data, group 2, part 3 (`mdm1-treasury-currencies-tax.js`), with its manifest and the money chapter's `video:` moments.
 - [ ] What follows is JBS Praxis's to choose (the day-to-day modules). The closing card says "le travail de tous les jours"
       and promises no particular video.
 - [ ] A per-tenant switch that turns TEST off, and on for a period (the owner's follow-up).

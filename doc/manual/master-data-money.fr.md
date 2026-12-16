@@ -59,6 +59,9 @@ compte.
 Sur un téléphone, la liste occupe tout l'écran. Appuyez sur un compte pour ouvrir sa page, puis revenez en
 arrière pour retrouver la liste. ![Treasury sur un téléphone](shot:mdm-treasury-phone)
 
+[Vidéo : la liste de la trésorerie](video:mdm1-treasury-currencies-tax@00:25)
+[Vidéo : la trésorerie sur un téléphone](video:mdm1-treasury-currencies-tax@01:37)
+
 ### Ajouter un compte {#mdm-account-new needs="MOD-09 create"}
 
 1. Ouvrez [Master Data · Treasury](/master/treasury-accounts).
@@ -83,6 +86,8 @@ arrière pour retrouver la liste. ![Treasury sur un téléphone](shot:mdm-treasu
 
 Cochez **Make it the primary account of its category** (« En faire le compte principal de sa catégorie »)
 pour en faire le compte par défaut de sa catégorie.
+
+[Vidéo : le formulaire d'un nouveau compte](video:mdm1-treasury-currencies-tax@01:50)
 
 ### Modifier les informations d'un compte {#mdm-account-edit needs="MOD-09 edit"}
 
@@ -160,6 +165,8 @@ Ses sections :
 | **Documents** | Les pièces de la banque : le RIB, le mandat, la lettre d'ouverture ([Les documents](#mdm-documents)) |
 | **Timeline** (« Chronologie ») | Chaque modification du compte, qui l'a faite et quand |
 
+[Vidéo : la page d'un compte et ses chiffres](video:mdm1-treasury-currencies-tax@00:52)
+
 ### Les signataires {#mdm-signatories needs="MOD-09 edit"}
 
 ![Les signataires d'un compte](shot:mdm-signatories)
@@ -178,6 +185,8 @@ Ses sections :
 **Authorisation Letter** (« Lettre d'habilitation ») prépare la lettre pour la banque qui liste les
 signataires actifs, et la range dans **Documents**.
 
+[Vidéo : les signataires d'un compte](video:mdm1-treasury-currencies-tax@01:12)
+
 ### Les documents {#mdm-documents needs="MOD-09 edit"}
 
 1. Ouvrez le compte et appuyez sur **Documents**, puis sur **Attach Document** (« Joindre un document »).
@@ -189,6 +198,8 @@ signataires actifs, et la range dans **Documents**.
 Appuyez sur **Verify** (« Vérifier ») sur une ligne une fois le scan contrôlé par rapport à l'original.
 **Remove** (« Supprimer ») demande d'abord confirmation ; le fichier attend ensuite dans la
 [Corbeille de la bibliothèque](/library/trash), d'où il peut être restauré.
+
+[Vidéo : les papiers d'un compte](video:mdm1-treasury-currencies-tax@01:27)
 
 ### Rapprochements et comptages de caisse {#mdm-reconciliation needs="MOD-09 edit"}
 
@@ -221,6 +232,8 @@ propose que ce qui s'applique au compte à ce moment-là, et chaque action deman
 | **Activate** (« Activer ») | Le propose de nouveau dans les listes et permet de nouveau des écritures sur son compte comptable | Il est inactif |
 | **Deactivate** (« Désactiver ») | Le retire des listes ; son compte comptable ne reçoit plus d'écritures. Son historique reste | Il est actif |
 
+[Vidéo : le menu Account Actions](video:mdm1-treasury-currencies-tax@02:40)
+
 ### Vérifier un compte {#mdm-verify needs="MOD-09 edit"}
 
 1. Contrôlez les informations de **Overview** (« Vue d'ensemble ») par rapport au courrier de la banque ou
@@ -232,6 +245,8 @@ sa banque, de son numéro de compte, et de son IBAN ou de son code SWIFT ; un po
 de son numéro ; une caisse de menues dépenses, de son dépositaire et de son montant maximum. Le ⓘ à côté dit
 laquelle, et **Edit** (« Modifier ») permet de la saisir.
 
+[Vidéo : vérifier un portefeuille](video:mdm1-treasury-currencies-tax@02:22)
+
 ### Désactiver le compte principal {#mdm-deactivate needs="MOD-09 edit"}
 
 Un compte principal désigne d'abord son successeur.
@@ -242,6 +257,8 @@ Un compte principal désigne d'abord son successeur.
 
 Dans TEST, cela s'applique aussitôt. Dans LIVE, **Verify**, **Set as Primary** et **Deactivate** affichent
 **Sent for approval** (« Envoyé pour approbation ») et attendent votre approbateur.
+
+[Vidéo : désactiver le compte principal](video:mdm1-treasury-currencies-tax@02:55)
 
 #### Messages que vous pouvez voir
 
@@ -280,6 +297,8 @@ peut le modifier à cet endroit.
 Vous n'approuvez jamais votre propre modification. Cela fonctionne comme pour les clients et les fournisseurs
 ([Les modifications soumises à approbation](#mdp-approvals)).
 
+[Vidéo : une vérification approuvée en LIVE](video:mdm1-treasury-currencies-tax@03:12)
+
 ## Devises {#mdm-currencies screen=/master/currencies needs="MOD-08 view"}
 
 Currencies liste les devises qu'utilise votre entreprise, avec la page de la devise choisie à côté de la
@@ -297,6 +316,8 @@ devise, et chaque autre devise a un taux de change par rapport à elle.
 | La page | Son format, les pays qui l'utilisent, son **Rate History** (« Historique des tarifs »), où elle est utilisée, sa synchronisation et ses taux saisis à la main |
 
 Un lien vers une devise depuis ⌘K ouvre cet écran sur elle.
+
+[Vidéo : la liste des devises et la synchronisation](video:mdm1-treasury-currencies-tax@03:52)
 
 ### Ajouter une devise {#mdm-currency-add needs="MOD-08 edit"}
 
@@ -332,6 +353,8 @@ Pour utiliser votre propre taux, par exemple celui que votre banque vous a donn�
 **Follow the Feed Again** (« Revenir au flux quotidien ») libère votre taux, et la synchronisation suivante
 reprend la main. Le taux de l'euro par rapport au franc CFA est une **Fixed Parity** (« Parité fixe »), fixée
 par traité : il n'est jamais synchronisé et ne peut pas être saisi à la main.
+
+[Vidéo : saisir un taux à la main puis le libérer](video:mdm1-treasury-currencies-tax@04:14)
 
 ### Définir la devise de base {#mdm-base needs="MOD-08 edit"}
 
@@ -377,6 +400,8 @@ Un taux ne s'écrase jamais. Un nouveau taux est une nouvelle version à partir 
 chaque jour précédent garde l'ancien. Comment en saisir un pour une nouvelle loi de finances, et ce qui
 arrive à la paie, est expliqué dans [Mettre à jour les taux pour une nouvelle loi de finances](#rates-enter).
 
+[Vidéo : l'écran Tax et ses familles](video:mdm1-treasury-currencies-tax@04:56)
+
 ### Ajouter un code de taxe {#mdm-tax-code needs="MOD-07 create"}
 
 Ajoutez un code pour une taxe que votre entreprise ne collectait pas jusque-là, par exemple une nouvelle
@@ -399,6 +424,8 @@ redevance.
    | **Recoverable** (« Récupérable ») | Cochez-le pour une TVA déductible que l'entreprise peut récupérer |
 
 3. Appuyez sur **Add Code**.
+
+[Vidéo : le formulaire Add Tax Code](video:mdm1-treasury-currencies-tax@05:28)
 
 ### Ajouter ou modifier une juridiction {#mdm-jurisdiction needs="MOD-07 create"}
 

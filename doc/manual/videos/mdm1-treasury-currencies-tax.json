@@ -1,0 +1,604 @@
+{
+  "schema": 1,
+  "slug": "mdm1-treasury-currencies-tax",
+  "title": {
+    "fr": "Master Data, partie 3 : trésorerie, devises et taxes",
+    "en": "Master Data, Part 3: Treasury, Currencies and Tax"
+  },
+  "series": "Master Data",
+  "part": 3,
+  "parts": 3,
+  "voice": "fr",
+  "duration": 370.4,
+  "file": "Praxis-LS-11-Tresorerie-Devises-Taxes-FR-EN.mp4",
+  "captions": {
+    "en": "Praxis-LS-11-Tresorerie-Devises-Taxes-FR-EN.en.vtt",
+    "fr": "Praxis-LS-11-Tresorerie-Devises-Taxes-FR-EN.fr.vtt"
+  },
+  "poster": "Praxis-LS-11-Tresorerie-Devises-Taxes-FR-EN.jpg",
+  "routes": [
+    "/master/treasury-accounts",
+    "/master/currencies",
+    "/master/tax-jurisdictions"
+  ],
+  "chapters": [
+    {
+      "n": 1,
+      "title": {
+        "fr": "Bienvenue",
+        "en": "Welcome"
+      },
+      "start": 0,
+      "end": 25.33
+    },
+    {
+      "n": 2,
+      "title": {
+        "fr": "La trésorerie",
+        "en": "Treasury"
+      },
+      "start": 25.33,
+      "end": 109.92
+    },
+    {
+      "n": 3,
+      "title": {
+        "fr": "Ajouter un compte",
+        "en": "Adding an account"
+      },
+      "start": 109.92,
+      "end": 141.76
+    },
+    {
+      "n": 4,
+      "title": {
+        "fr": "Vérifier et les actions",
+        "en": "Verify and the actions"
+      },
+      "start": 141.76,
+      "end": 192.52
+    },
+    {
+      "n": 5,
+      "title": {
+        "fr": "Une vérification en LIVE",
+        "en": "A Verify in LIVE"
+      },
+      "start": 192.52,
+      "end": 231.94
+    },
+    {
+      "n": 6,
+      "title": {
+        "fr": "Les devises",
+        "en": "Currencies"
+      },
+      "start": 231.94,
+      "end": 296.28
+    },
+    {
+      "n": 7,
+      "title": {
+        "fr": "La fiscalité",
+        "en": "Tax"
+      },
+      "start": 296.28,
+      "end": 347.87
+    },
+    {
+      "n": 8,
+      "title": {
+        "fr": "Pour conclure",
+        "en": "Wrapping up"
+      },
+      "start": 347.87,
+      "end": 370.4
+    }
+  ],
+  "cues": [
+    {
+      "start": 0.35,
+      "end": 5.29,
+      "chapter": 1,
+      "route": null,
+      "fr": "Bienvenue dans la troisième vidéo sur «Master Data» : l'argent de votre société.",
+      "en": "Welcome to the third video about Master Data: your company's money."
+    },
+    {
+      "start": 5.99,
+      "end": 13.98,
+      "chapter": 1,
+      "route": null,
+      "fr": "«Treasury» tient vos comptes en banque, vos caisses et vos portefeuilles Mobile Money. «Currencies», vos devises et leurs taux. «Tax», vos taxes.",
+      "en": "Treasury holds your bank accounts, cash boxes and Mobile Money wallets. Currencies, your currencies and their rates. Tax, your taxes."
+    },
+    {
+      "start": 14.68,
+      "end": 18.75,
+      "chapter": 1,
+      "route": null,
+      "fr": "L'application reste en anglais, et les noms de boutons sont dits en anglais.",
+      "en": "The application stays in English, and button names are spoken in English."
+    },
+    {
+      "start": 19.45,
+      "end": 24.88,
+      "chapter": 1,
+      "route": null,
+      "fr": "Nous suivons Serge Ndzana, le directeur financier. Les personnes et les données sont fictives.",
+      "en": "We follow Serge Ndzana, the Finance Manager. The people and data are fictional."
+    },
+    {
+      "start": 25.68,
+      "end": 31.16,
+      "chapter": 2,
+      "route": "/master/treasury-accounts",
+      "fr": "«Treasury» liste chaque compte de la société : la banque, la caisse, et le portefeuille MTN.",
+      "en": "Treasury lists every account the company has: the bank, the cash box, and the MTN wallet."
+    },
+    {
+      "start": 31.86,
+      "end": 36.67,
+      "chapter": 2,
+      "route": "/master/treasury-accounts",
+      "fr": "En haut, une pastille par catégorie, avec son nombre de comptes. Elle filtre la liste.",
+      "en": "At the top, one chip per category, with how many accounts it holds. It filters the list."
+    },
+    {
+      "start": 37.37,
+      "end": 42.6,
+      "chapter": 2,
+      "route": "/master/treasury-accounts",
+      "fr": "La recherche trouve un compte par son nom, sa banque, son IBAN ou son numéro Mobile Money.",
+      "en": "Search finds an account by its label, its bank, its IBAN or its Mobile Money number."
+    },
+    {
+      "start": 43.3,
+      "end": 51.54,
+      "chapter": 2,
+      "route": "/master/treasury-accounts",
+      "fr": "«Primary» marque le compte que sa catégorie propose d'abord. «Verified» dit que ses coordonnées ont été vérifiées sur la lettre de la banque.",
+      "en": "Primary marks the account its category offers first. Verified says its details were checked against the bank's letter."
+    },
+    {
+      "start": 52.24,
+      "end": 59.28,
+      "chapter": 2,
+      "route": "/master/treasury-accounts",
+      "fr": "À droite, la page du compte. Afriland, le compte principal, a son propre compte en comptabilité : cinq deux un un.",
+      "en": "On the right, the account's page. Afriland, the primary account, has its own account in the books: 5211."
+    },
+    {
+      "start": 59.98,
+      "end": 65.02,
+      "chapter": 2,
+      "route": "/master/treasury-accounts",
+      "fr": "Les chiffres viennent de ces écritures : le solde, les débits et les crédits, le mois et l'année.",
+      "en": "The figures come from those entries: the balance, the debits and credits, the month and the year."
+    },
+    {
+      "start": 65.72,
+      "end": 67.93,
+      "chapter": 2,
+      "route": "/master/treasury-accounts",
+      "fr": "Chaque chiffre s'ouvre sur les lignes qui le font.",
+      "en": "Each figure opens the lines behind it."
+    },
+    {
+      "start": 68.63,
+      "end": 72.05,
+      "chapter": 2,
+      "route": "/master/treasury-accounts",
+      "fr": "«Statement» donne les dernières écritures passées sur le compte.",
+      "en": "Statement gives the latest entries posted to the account."
+    },
+    {
+      "start": 72.75,
+      "end": 78.65,
+      "chapter": 2,
+      "route": "/master/treasury-accounts",
+      "fr": "«Signatories» : qui peut signer, avec sa règle et sa limite. Serge signe à deux, jusqu'à cinq millions.",
+      "en": "Signatories: who may sign, with their rule and their limit. Serge signs jointly, up to five million."
+    },
+    {
+      "start": 79.35,
+      "end": 86.41,
+      "chapter": 2,
+      "route": "/master/treasury-accounts",
+      "fr": "«Add Signatory» en ajoute un. «Authorisation Letter» prépare la lettre pour la banque, avec les signataires actifs.",
+      "en": "Add Signatory adds one. Authorisation Letter prepares the letter for the bank, listing the active signatories."
+    },
+    {
+      "start": 87.11,
+      "end": 92.74,
+      "chapter": 2,
+      "route": "/master/treasury-accounts",
+      "fr": "«Documents» garde les papiers de la banque : le RIB, la lettre de confirmation du compte.",
+      "en": "Documents keeps the bank's papers: the RIB, the account confirmation letter."
+    },
+    {
+      "start": 93.44,
+      "end": 97.07,
+      "chapter": 2,
+      "route": "/master/treasury-accounts",
+      "fr": "«Verify» sur une ligne, une fois le scan comparé à l'original.",
+      "en": "Verify on a row, once the scan has been checked against the original."
+    },
+    {
+      "start": 97.87,
+      "end": 101.73,
+      "chapter": 2,
+      "route": "/master/treasury-accounts",
+      "fr": "Sur son téléphone, la liste prend tout l'écran. Serge touche Afriland.",
+      "en": "On his phone, the list fills the screen. Serge taps Afriland."
+    },
+    {
+      "start": 102.43,
+      "end": 105.57,
+      "chapter": 2,
+      "route": "/master/treasury-accounts",
+      "fr": "La page du compte s'ouvre, avec ses chiffres, deux par ligne.",
+      "en": "The account's page opens, with its figures, two to a row."
+    },
+    {
+      "start": 106.27,
+      "end": 109.25,
+      "chapter": 2,
+      "route": "/master/treasury-accounts",
+      "fr": "Il descend jusqu'à ses onglets, puis revient à la liste.",
+      "en": "He goes down to its tabs, then back to the list."
+    },
+    {
+      "start": 110.27,
+      "end": 112.47,
+      "chapter": 3,
+      "route": "/master/treasury-accounts",
+      "fr": "«New Account» ouvre le formulaire.",
+      "en": "New Account opens the form."
+    },
+    {
+      "start": 113.34,
+      "end": 116.92,
+      "chapter": 3,
+      "route": "/master/treasury-accounts",
+      "fr": "La société, la catégorie, le nom et la devise sont demandés.",
+      "en": "The company, the category, the label and the currency are needed."
+    },
+    {
+      "start": 117.62,
+      "end": 124.2,
+      "chapter": 3,
+      "route": "/master/treasury-accounts",
+      "fr": "La catégorie décide de ce que le formulaire demande. Pour «Orange Money», il demande le réseau et le numéro.",
+      "en": "The category decides what the form asks for. For Orange Money, it asks for the network and the number."
+    },
+    {
+      "start": 124.9,
+      "end": 129.3,
+      "chapter": 3,
+      "route": "/master/treasury-accounts",
+      "fr": "Elle ne se change plus ensuite : c'est elle qui place le compte dans la comptabilité.",
+      "en": "It cannot change later: it is what places the account in the books."
+    },
+    {
+      "start": 130,
+      "end": 135.08,
+      "chapter": 3,
+      "route": "/master/treasury-accounts",
+      "fr": "Tant qu'il manque quelque chose, «Create Account» reste grisé, et le formulaire dit quoi.",
+      "en": "While something is missing, “Create Account” stays greyed out, and the form says what."
+    },
+    {
+      "start": 135.78,
+      "end": 141.31,
+      "chapter": 3,
+      "route": "/master/treasury-accounts",
+      "fr": "Une fois créé, le compte a son propre compte en comptabilité, sous la bonne rubrique. Serge annule.",
+      "en": "Once created, the account has its own account in the books, under the right heading. Serge cancels."
+    },
+    {
+      "start": 142.11,
+      "end": 146.81,
+      "chapter": 4,
+      "route": "/master/treasury-accounts",
+      "fr": "Le portefeuille MTN n'est pas encore vérifié. «Readiness» dit ce qui manque.",
+      "en": "The MTN wallet is not verified yet. Readiness says what is missing."
+    },
+    {
+      "start": 147.51,
+      "end": 152.57,
+      "chapter": 4,
+      "route": "/master/treasury-accounts",
+      "fr": "Serge compare le numéro avec le contrat de l'opérateur, puis appuie sur «Verify».",
+      "en": "Serge checks the number against the operator's contract, then presses Verify."
+    },
+    {
+      "start": 153.27,
+      "end": 159.39,
+      "chapter": 4,
+      "route": "/master/treasury-accounts",
+      "fr": "Il confirme avec «Verify Account». En «TEST», c'est immédiat : le compte passe à «Verified».",
+      "en": "He confirms with “Verify Account”. In TEST, it is immediate: the account becomes Verified."
+    },
+    {
+      "start": 160.09,
+      "end": 165.56,
+      "chapter": 4,
+      "route": "/master/treasury-accounts",
+      "fr": "Le reste est dans le menu «Account Actions». Il n'offre que ce qui s'applique à ce compte maintenant.",
+      "en": "The rest is in the Account Actions menu. It offers only what applies to this account now."
+    },
+    {
+      "start": 166.26,
+      "end": 174.59,
+      "chapter": 4,
+      "route": "/master/treasury-accounts",
+      "fr": "«Set as Primary» en fait le compte proposé d'abord. «Mark Unverified» retire la vérification. «Deactivate» le retire des listes.",
+      "en": "Set as Primary makes it the account offered first. Mark Unverified withdraws the check. Deactivate takes it out of the lists."
+    },
+    {
+      "start": 175.29,
+      "end": 181.24,
+      "chapter": 4,
+      "route": "/master/treasury-accounts",
+      "fr": "Un compte principal nomme d'abord celui qui le remplace. Serge ouvre «Deactivate» sur Afriland.",
+      "en": "A primary account names its successor first. Serge opens Deactivate on Afriland."
+    },
+    {
+      "start": 183.03,
+      "end": 189.22,
+      "chapter": 4,
+      "route": "/master/treasury-accounts",
+      "fr": "«New Primary Account» : le compte de la même catégorie qui prend la suite, ou aucun. Son historique reste.",
+      "en": "New Primary Account: the account of the same category that takes over, or none. Its history stays."
+    },
+    {
+      "start": 189.92,
+      "end": 192.08,
+      "chapter": 4,
+      "route": "/master/treasury-accounts",
+      "fr": "Il appuie sur «Keep It Active».",
+      "en": "He presses “Keep It Active”."
+    },
+    {
+      "start": 192.88,
+      "end": 202.35,
+      "chapter": 5,
+      "route": "/master/treasury-accounts",
+      "fr": "En «LIVE», «Verify», «Set as Primary» et «Deactivate» attendent l'approbateur de la société. Une nouvelle banque ou un nouveau numéro de compte aussi.",
+      "en": "In LIVE, Verify, Set as Primary and Deactivate wait for the company's approver. So does a new bank or a new account number."
+    },
+    {
+      "start": 203.05,
+      "end": 209.77,
+      "chapter": 5,
+      "route": "/master/treasury-accounts",
+      "fr": "Serge a demandé à vérifier le compte Société Générale. Patrick Etoundi, le directeur général, l'ouvre.",
+      "en": "Serge asked to verify the Société Générale account. Patrick Etoundi, the Managing Director, opens it."
+    },
+    {
+      "start": 210.47,
+      "end": 214.82,
+      "chapter": 5,
+      "route": "/master/treasury-accounts",
+      "fr": "En haut, «Changes Waiting for Approval» : quoi, qui l'a demandé, et qui décide.",
+      "en": "At the top, Changes Waiting for Approval: what, who raised it, and who decides."
+    },
+    {
+      "start": 215.51,
+      "end": 218.39,
+      "chapter": 5,
+      "route": "/master/treasury-accounts",
+      "fr": "Tant qu'elle attend, «Verify» n'est plus proposé.",
+      "en": "While it waits, Verify is not offered again."
+    },
+    {
+      "start": 219.09,
+      "end": 223.9,
+      "chapter": 5,
+      "route": "/master/treasury-accounts",
+      "fr": "Il appuie sur «Approve». Le compte passe à «Verified», et Serge est prévenu.",
+      "en": "He presses Approve. The account becomes Verified, and Serge is told."
+    },
+    {
+      "start": 224.6,
+      "end": 231.49,
+      "chapter": 5,
+      "route": "/master/treasury-accounts",
+      "fr": "«Reject» demande la raison. Qui approuve se règle dans «Approval Chains», et personne n'approuve sa propre demande.",
+      "en": "Reject asks for the reason. Who approves is set in Approval Chains, and nobody approves their own change."
+    },
+    {
+      "start": 232.29,
+      "end": 239.79,
+      "chapter": 6,
+      "route": "/master/currencies",
+      "fr": "«Currencies» liste les devises de la société. Le franc CFA est la devise de base : toute la comptabilité est tenue en francs.",
+      "en": "Currencies lists the company's currencies. The CFA franc is the base currency: the books are all kept in francs."
+    },
+    {
+      "start": 240.49,
+      "end": 245.67,
+      "chapter": 6,
+      "route": "/master/currencies",
+      "fr": "L'euro est marqué «Fixed» : sa parité est fixée par traité, et ne se synchronise jamais.",
+      "en": "The euro is marked Fixed: its parity is set by treaty, and is never synced."
+    },
+    {
+      "start": 246.37,
+      "end": 253.95,
+      "chapter": 6,
+      "route": "/master/currencies",
+      "fr": "Chaque nuit, les taux du jour arrivent du fournisseur. La ligne du haut dit la dernière synchronisation, et «Sync Now» la refait tout de suite.",
+      "en": "Each night, the day's rates come in from the provider. The top line gives the last sync, and Sync Now runs it at once."
+    },
+    {
+      "start": 254.65,
+      "end": 260.51,
+      "chapter": 6,
+      "route": "/master/currencies",
+      "fr": "Serge est sur le dollar. Plus bas, «Rate in Force» : le taux qu'un document daté d'aujourd'hui utilise.",
+      "en": "Serge is on the dollar. Further down, Rate in Force: the rate a document dated today uses."
+    },
+    {
+      "start": 261.21,
+      "end": 264.33,
+      "chapter": 6,
+      "route": "/master/currencies",
+      "fr": "Et dessous, l'historique, jour par jour, avec sa source.",
+      "en": "And below, the history, day by day, with its source."
+    },
+    {
+      "start": 265.03,
+      "end": 269.49,
+      "chapter": 6,
+      "route": "/master/currencies",
+      "fr": "Sa banque lui donne six cent quinze francs pour un dollar. Il appuie sur «Set Rate».",
+      "en": "His bank gives him six hundred and fifteen francs to the dollar. He presses Set Rate."
+    },
+    {
+      "start": 270.19,
+      "end": 272.9,
+      "chapter": 6,
+      "route": "/master/currencies",
+      "fr": "Il saisit le taux comme la banque le donne, et la date.",
+      "en": "He enters the rate as the bank quotes it, and the date."
+    },
+    {
+      "start": 275.32,
+      "end": 281.26,
+      "chapter": 6,
+      "route": "/master/currencies",
+      "fr": "Il appuie sur «Save Rate». «Manual Rate Stands» : la synchronisation de la nuit ne l'écrase pas.",
+      "en": "He presses “Save Rate”. Manual Rate Stands: the nightly sync does not overwrite it."
+    },
+    {
+      "start": 281.96,
+      "end": 288.15,
+      "chapter": 6,
+      "route": "/master/currencies",
+      "fr": "«Follow the Feed Again» libère son taux, après confirmation. La prochaine synchronisation reprend la main.",
+      "en": "Follow the Feed Again releases his rate, once confirmed. The next sync takes over again."
+    },
+    {
+      "start": 288.85,
+      "end": 295.83,
+      "chapter": 6,
+      "route": "/master/currencies",
+      "fr": "Un document garde toujours le dernier taux à sa propre date. «Add Currency» ajoute une devise depuis la liste mondiale.",
+      "en": "A document always uses the latest rate on or before its own date. Add Currency adds a currency from the world list."
+    },
+    {
+      "start": 296.63,
+      "end": 301.58,
+      "chapter": 7,
+      "route": "/master/tax-jurisdictions",
+      "fr": "«Tax» tient vos juridictions fiscales, en général une par pays. Ici, le Cameroun.",
+      "en": "Tax holds your tax jurisdictions, usually one per country. Here, Cameroon."
+    },
+    {
+      "start": 302.28,
+      "end": 308.72,
+      "chapter": 7,
+      "route": "/master/tax-jurisdictions",
+      "fr": "Ses codes sont rangés par famille : la TVA, les retenues, l'impôt sur les sociétés, la paie et les autres taxes.",
+      "en": "Its codes are grouped in families: VAT, withholding, corporate tax, payroll and other taxes."
+    },
+    {
+      "start": 309.42,
+      "end": 314.07,
+      "chapter": 7,
+      "route": "/master/tax-jurisdictions",
+      "fr": "Pour chacun : son taux en vigueur, ce sur quoi il porte, et les deux comptes où il s'écrit.",
+      "en": "For each: its current rate, what it applies to, and the two accounts it posts to."
+    },
+    {
+      "start": 314.77,
+      "end": 319.59,
+      "chapter": 7,
+      "route": "/master/tax-jurisdictions",
+      "fr": "Chaque facture, chaque achat et chaque bulletin de paie passe sa taxe avec l'un de ces codes.",
+      "en": "Every invoice, purchase and payslip posts its tax with one of these codes."
+    },
+    {
+      "start": 320.29,
+      "end": 327.87,
+      "chapter": 7,
+      "route": "/master/tax-jurisdictions",
+      "fr": "Un taux ne s'écrase jamais. Pour une nouvelle loi de finances, «Amend Rate» crée une nouvelle version, à partir du jour où elle s'applique.",
+      "en": "A rate is never typed over. For a new Finance Law, Amend Rate makes a new version, from the day it applies."
+    },
+    {
+      "start": 328.57,
+      "end": 330.7,
+      "chapter": 7,
+      "route": "/master/tax-jurisdictions",
+      "fr": "Pour une taxe nouvelle, «Add Code».",
+      "en": "For a new tax, Add Code."
+    },
+    {
+      "start": 331.4,
+      "end": 335.79,
+      "chapter": 7,
+      "route": "/master/tax-jurisdictions",
+      "fr": "Le code, la famille, le taux, puis ce sur quoi il porte, choisi dans une liste.",
+      "en": "The code, the family, the rate, then what it applies to, chosen from a list."
+    },
+    {
+      "start": 336.49,
+      "end": 342.46,
+      "chapter": 7,
+      "route": "/master/tax-jurisdictions",
+      "fr": "Les deux comptes, au débit et au crédit, sont tous deux demandés : un code d'un seul côté ne passe nulle part.",
+      "en": "Both accounts, debit and credit, are needed: a code mapped on one side only posts nowhere."
+    },
+    {
+      "start": 343.16,
+      "end": 347.42,
+      "chapter": 7,
+      "route": "/master/tax-jurisdictions",
+      "fr": "Serge annule. Le guide sur les nouvelles lois de finances explique le reste.",
+      "en": "Serge cancels. The guide on new Finance Laws explains the rest."
+    },
+    {
+      "start": 348.22,
+      "end": 350.26,
+      "chapter": 8,
+      "route": null,
+      "fr": "Voilà pour l'argent de votre société.",
+      "en": "That wraps up your company's money."
+    },
+    {
+      "start": 350.96,
+      "end": 356.94,
+      "chapter": 8,
+      "route": null,
+      "fr": "Chaque compte de trésorerie a son compte en comptabilité, et ses changements qui comptent attendent un approbateur.",
+      "en": "Each treasury account has its account in the books, and the changes that matter on it wait for an approver."
+    },
+    {
+      "start": 357.64,
+      "end": 362.87,
+      "chapter": 8,
+      "route": null,
+      "fr": "Un taux saisi à la main tient jusqu'à ce qu'on le libère, et un taux de taxe ne s'écrase jamais.",
+      "en": "A rate set by hand stands until it is released, and a tax rate is never typed over."
+    },
+    {
+      "start": 363.57,
+      "end": 367.79,
+      "chapter": 8,
+      "route": null,
+      "fr": "Les deux premières parties présentent vos clients, vos fournisseurs et vos sociétés.",
+      "en": "Parts one and two cover your clients, your suppliers and your companies."
+    },
+    {
+      "start": 368.49,
+      "end": 369.95,
+      "chapter": 8,
+      "route": null,
+      "fr": "Merci d'avoir regardé.",
+      "en": "Thank you for watching."
+    }
+  ]
+}

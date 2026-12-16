@@ -173,7 +173,7 @@ export function KpiTile({
         <span
           className={cn(
             "num min-w-0 truncate font-semibold leading-none",
-            compact ? "text-[17px]" : "text-[18px]",
+            compact ? phoneValueSize(valueTitle) : "text-[18px]",
           )}
           title={valueTitle}
         >
@@ -334,6 +334,21 @@ export function KpiTile({
  * label needed. List screens stay inline, where the strip is chrome above a
  * table and the figures are short counts.
  */
+/**
+ * The size of a figure on a phone tile. A tile there is about 150px wide, and a
+ * full-precision amount with its currency ("16,700,000 XAF", fourteen
+ * characters) does not fit at 17px beside a drill-in chevron: the Treasury 360
+ * showed "16,700,000 ..." and "4,200,000 X...", so the reader lost the very
+ * digits the tile exists for. A long figure steps down a size instead, and the
+ * ellipsis stays only as the last resort for one longer still.
+ */
+export function phoneValueSize(value: string | undefined): string {
+  const n = value ? value.length : 0;
+  if (n >= 17) return "text-[12px]";
+  if (n >= 12) return "text-[14px]";
+  return "text-[17px]";
+}
+
 export function KpiRow({
   children,
   fit = "equal",

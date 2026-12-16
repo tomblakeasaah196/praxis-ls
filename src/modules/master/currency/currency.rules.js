@@ -114,9 +114,10 @@ function convert(amount, rateRow) {
  * `pairs` are NEW→quote rows to write and `missing` is true when OLD→NEW is
  * unknown (the caller refuses the rebase — there is no meaningful anchor).
  *
- * Precision: division can produce long decimals; fx_rate_daily is numeric(18,8),
- * so we round to 8 dp here to match what the column would store, keeping the
- * pure math and the persisted value identical for tests.
+ * Precision: division can produce long decimals, so we round to 8 dp, keeping the
+ * pure math and the persisted value identical for tests. The column itself has held
+ * 16 places since migration 15370 (a rate typed by hand reads back as typed); a
+ * rebase, made once before anything is posted, still writes 8.
  */
 function round8(n) {
   return Math.round(Number(n) * 1e8) / 1e8;

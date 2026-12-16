@@ -30,7 +30,7 @@ module.exports = {
   id: "mdp2-your-companies",
   file: "Praxis-LS-10-Vos-Societes-FR-EN",
   meta: { title: "Praxis LS · Master Data, partie 2 : vos sociétés / Master Data, Part 2: Your Companies", artist: "JBS Praxis" },
-  help: { title: { fr: "Master Data, partie 2 : vos sociétés", en: "Master Data, Part 2: Your Companies" }, series: "Master Data", part: 2, parts: 2 },
+  help: { title: { fr: "Master Data, partie 2 : vos sociétés", en: "Master Data, Part 2: Your Companies" }, series: "Master Data", part: 2, parts: 3 },
   opening: {
     eyebrow: "Formation Praxis LS · Master Data · Partie 2",
     title: "Vos sociétés",

@@ -102,7 +102,7 @@
   },
   "ws-my-hr": {
     "spec": "68ed0301da302115",
-    "source": "433da59ad0880458",
+    "source": "98fc22347080c594",
     "devices": [
       "desktop"
     ]
@@ -164,14 +164,14 @@
   },
   "ws-notifications": {
     "spec": "62125b32e4cce23c",
-    "source": "bfed705e5d79a423",
+    "source": "71288b740f229c52",
     "devices": [
       "desktop"
     ]
   },
   "ws-notifications-phone": {
     "spec": "4dafd0f988f384ab",
-    "source": "37c938cae0c8cb9d",
+    "source": "1e97bacef0054286",
     "devices": [
       "phone"
     ]
