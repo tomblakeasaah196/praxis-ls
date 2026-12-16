@@ -168,6 +168,7 @@ export const HERO_FIGURE_COUNT = 3;
  * names its metrics by key (`site_content.metrics.js`); a key is never shown to a
  * person, so an unknown one reads as "Live figure" rather than as code.
  */
+// @prose:keep "m³" in Volume Handled is a unit symbol, not a word to capitalise
 export const LIVE_FIGURE_LABEL: Record<string, string> = {
   "dossiers.completed_count": "Files Completed",
   "clients.served_count": "Clients Served",
