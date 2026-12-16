@@ -27,6 +27,7 @@ paper (how a line is spoken, how a subtitle splits, the cast, that a scene is wh
 | Control, part 2: Les décisions et le registre (Overview, Approvals and a decision on a phone, Approval Chains, a step added and its history, Needs No Approval, Compliance Flags and a waiver, the Audit Log, its search and Security Events, an access review, AI Control and its budget) | `ctl2-decisions-and-the-record.js` | Filmed 16/12/2026, 7:35, 10 chapters; manifest in `doc/manual/videos/`, moments in Control's chapter; for JBS Praxis to upload in Help Videos (§5) |
 | Master Data, part 3: Trésorerie, devises et taxes (Treasury: the list, an account's page, signatories and papers, the New Account form, Verify and Account Actions, a Verify approved in LIVE; Currencies: the sync, a rate set by hand and released; Tax: the families and Add Tax Code; phone) | `mdm1-treasury-currencies-tax.js` | Filmed 16/12/2026, 6:10, 8 chapters; manifest in `doc/manual/videos/`, 14 moments in Master Data's money chapter; for JBS Praxis to upload in Help Videos (§5) |
 | Master Data, part 4: Vos services, coûts et tarifs (Service Types and a service's page, its milestone chain, its lines and money; the Financial Dictionary, its codes and posting rules; Expense Rates, a rate set for later and withdrawn; the dictionary and a line's rates on a phone) | `mds1-services-costs-rates.js` | Filmed 16/12/2026, 6:03, 7 chapters; manifest in `doc/manual/videos/`, 13 moments in Master Data's services chapter; for JBS Praxis to upload in Help Videos (§5). Part 3 is group 2's, to come |
+| Settings & Admin: Paramètres et administration (the eight tabs and who sees them, Appearance and Login Screen, App & PWA, Website Pages on desktop and phone, Document Numbering and a starting number, Document Templates, Calls, Module Catalogue) | `set1-settings-admin.js` | Filmed 16/12/2026, 7:46, 9 chapters; manifest in `doc/manual/videos/`, 13 moments in Settings & Admin's chapter; for JBS Praxis to upload in Help Videos (§5) |
 
 ---
 
@@ -469,6 +470,8 @@ Each is fixed on the video's branch, in the screen's own code, and listed here.
 | 16/12/2026 | Currencies, **Set FX Rate** | Serge typed 615 for the dollar and the screen read it back as 1 USD = 614.999 XAF, in **Rate in Force**, the history and every amount converted with it: a rate is stored base-first (1 XAF = 0.00162602 USD), and eight decimal places keep only six digits of a rate that small | Fixed the same day: the column keeps sixteen places (migration `15380_fx_rate_scale.sql`) and the form sends them (`currencies.tsx`); `currencies.quoted.test.tsx` |
 | 16/12/2026 | A treasury account's page, on a phone | The figures were cut: "16,700,000 ..." and "4,200,000 X..." beside a tile's chevron, so the reader lost the digits the tile is for | Fixed the same day: on a phone a long figure steps down a size before anything is cut (`kpi-tile.tsx`, every KPI strip); `kpi-tile.test.tsx` |
 | 16/12/2026 | `scripts/video/ground.js` | Currencies said "Rates may be out of date" on the day of filming: the pictures' feed stops on their clock, the 1st | Fixed the same day: `resetMasterDataMoneyTakes` brings the feed and the night's sync up to the day of filming, and the pictures' ground takes them away again; `video-tooling.test.js` |
+| 16/12/2026 | Website Pages, a homepage figure's **Live Figure** | The list offered the metric's stored key (`dossiers.completed_count`, `dossiers.volume_cbm_total`) instead of a name | Fixed the same day: each live figure reads in words, **Files Completed**, **Volume Handled (m³)** (`website-registry.ts`, `website-card-parts.tsx`); `website-live-figures.test.tsx` |
+| 16/12/2026 | Document Templates, **Margin** | The margin box had no name of its own, so a screen reader and the filming tooling read it as its value, "16" | Fixed the same day: the box is named **Margin (mm)** (`document-templates-page.tsx`); `document-templates-page.test.tsx` |
 
 ## 8 · Where the work stands
 
@@ -688,6 +691,20 @@ moments in `master-data-money.md`. Two defects in the product were fixed on the 
 back one digit off, and a phone's figures cut short), each with a test, and one in the ground; §6.45 to §6.47 are
 new. The fixes touched Currencies and every KPI strip, so two Currencies pictures and three My Workspace pictures
 were retaken.
+**16/12/2026 · Settings & Admin** (`set1-settings-admin.js`), on a fresh local copy with its own dependencies, after
+the area's audit (decisions D1 to D13 in `doc/SETTINGS_ADMIN_AUDIT_2026-12-15.md`) and its chapter (#874).
+`resetSettingsTakes` undoes the starting number a take set, so the numbering shot can be filmed again on its own.
+One part, **Paramètres et administration**: the eight tabs (Josiane) and Brice's single **Calls** tab; Appearance,
+Login Screen and App & PWA, each **Same in Test and Live**, with nothing saved; **Website Pages**: **Home**'s card,
+**Photographs**, the hero, **Figures** and their **Live Figure**, **Search and Sharing**, **Publish** asked and
+cancelled, **Proof**, then the same on Josiane's phone with its **Section** list; **Document Numbering**: **Final
+Invoice**, each company's next number, and **Set Starting Number** at 312 for the main company, in TEST; **Document
+Templates** (**Entity**, the day-first preview, **Generate PDF**); **Calls**; **Module Catalogue** and its **Status**.
+79 lines (1,125 French words), 8 filmed shots and two cards, 7 minutes 46 seconds, 9 chapters, 20 MB, -16.2 LUFS,
+1920 × 1080, with its manifest, two VTT files and a poster; 13 moments in `settings-admin.md` and its French.
+
+Two defects in the product were fixed on the branch (§7: a live figure offered by its stored key, an unnamed margin
+box), each with a test.
 
 - [x] Plan, build the tooling, write, film and check part 1.
 - [x] Part 2 (safer sign-in), the same day.
@@ -713,6 +730,7 @@ were retaken.
 - [x] 16/12/2026 · Control, parts 1 and 2 (`ctl1-people-and-access.js`, `ctl2-decisions-and-the-record.js`), with their manifests and the chapter's `video:` moments.
 - [x] 16/12/2026 · Master Data, group 2, part 3 (`mdm1-treasury-currencies-tax.js`), with its manifest and the money chapter's `video:` moments.
 - [x] 16/12/2026 · Master Data, group 3, part 4 (`mds1-services-costs-rates.js`), with its manifest and the services chapter's `video:` moments.
+- [x] 16/12/2026 · Settings & Admin (`set1-settings-admin.js`), with its manifest and the chapter's `video:` moments.
 - [ ] What follows is JBS Praxis's to choose (the day-to-day modules). The closing card says "le travail de tous les jours"
       and promises no particular video.
 - [ ] A per-tenant switch that turns TEST off, and on for a period (the owner's follow-up).

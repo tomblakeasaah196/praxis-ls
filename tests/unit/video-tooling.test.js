@@ -630,3 +630,21 @@ describe("a shot opens its page only once the sign-in's calls are over (15/12/20
     expect(quiet).toMatch(/page\.on\("requestfailed", off\)/);
   });
 });
+
+describe("the Settings & Admin video's ground", () => {
+  const ground = fs.readFileSync(path.join(__dirname, "../../scripts/video/ground.js"), "utf8");
+  const scene = fs.readFileSync(path.join(__dirname, "../../scripts/video/scenes/set1-settings-admin.js"), "utf8");
+
+  // The numbering chapter sets SLS's Final Invoice series to start at 312 in TEST. A starting number
+  // can be set only while the series has issued nothing, so a second take would find the button gone
+  // unless the take is undone first.
+  it("undoes the starting number a take set, and only one nothing was issued from", () => {
+    expect(typeof require("../../scripts/video/ground").resetSettingsTakes).toBe("function");
+    const body = ground.slice(ground.indexOf("async function resetSettingsTakes("));
+    const fn = body.slice(0, body.indexOf("\n}\n"));
+    expect(fn).toMatch(/tenantClient\(SLUG, "sandbox"\)/);
+    expect(fn).toMatch(/d\.seq = d\.start_seq - 1/);
+    expect(fn).toMatch(/module_key = 'MOD-51'/);
+    expect(scene).toMatch(/ground\.resetSettingsTakes\(/);
+  });
+});

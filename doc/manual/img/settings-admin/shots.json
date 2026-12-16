@@ -44,28 +44,28 @@
   },
   "set-templates": {
     "spec": "57d86a3c46c177b1",
-    "source": "bbc36807ffe8303d",
+    "source": "1482802b2c57628a",
     "devices": [
       "desktop"
     ]
   },
   "set-website": {
     "spec": "81016df51aedfa67",
-    "source": "981788f44bc6ed94",
+    "source": "75e036c922d9db5c",
     "devices": [
       "desktop"
     ]
   },
   "set-website-page": {
     "spec": "7e60d48524c23c9d",
-    "source": "df1eb73d9dd1a4f6",
+    "source": "54e9620f6b227789",
     "devices": [
       "desktop"
     ]
   },
   "set-website-phone": {
     "spec": "394944c9e61d8343",
-    "source": "981788f44bc6ed94",
+    "source": "75e036c922d9db5c",
     "devices": [
       "phone"
     ]
