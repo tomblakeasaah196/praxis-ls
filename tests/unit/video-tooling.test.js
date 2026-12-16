@@ -497,3 +497,88 @@ describe("the Control chapter's ground (Control audit G-01)", () => {
     expect(typeof require("../../scripts/video/ground").ensureControlData).toBe("function");
   });
 });
+
+describe("the Library video starts every take from the same Library (15/12/2026)", () => {
+  // Its takes upload a file, remove a supplier's paper, Restore one row of the Trash and Delete the other for good.
+  // A take that ran before the next must leave nothing behind, or the next shows an extra row, an empty Trash,
+  // or a Delete for Good that finds nothing.
+  it("deletes the uploads, puts back what was removed and makes the Trash again", () => {
+    const src = fs.readFileSync(path.join(__dirname, "../../scripts/video/ground.js"), "utf8");
+    const body = src.slice(src.indexOf("async function resetLibraryTakes("));
+    const end = body.indexOf("\n}\n");
+    const reset = body.slice(0, end);
+    expect(reset).toMatch(/DELETE FROM document_vault WHERE title = ANY\(\$1\)", \[LIBRARY_TAKE_TITLES\]/);
+    expect(reset).toMatch(/DELETE FROM entity_document WHERE document_number = 'PAT\/DLA\/2023\/0877'/);
+    expect(reset).toMatch(/trash\.restore\(c, \{ id, actor: \{\}, mayRemove: async \(\) => true \}\)/);
+    expect(reset).toMatch(/await ensureLibraryData\(log, \{ day \}\)/);
+    const g = require("../../scripts/video/ground");
+    expect(typeof g.resetLibraryTakes).toBe("function");
+    expect(g.LIBRARY_TAKE_TITLES).toContain("Customs Brokerage Agreement 2027");
+  });
+
+  it("is the ground of every filmed shot of the scene, and uploads a file the reset deletes", () => {
+    const scene = require("../../scripts/video/scenes/lib1-library");
+    const shots = scene.chapters.flatMap((c) => c.shots).filter((s) => s.kind !== "card");
+    expect(shots.length).toBeGreaterThan(0);
+    for (const shot of shots) {
+      expect(shot.env).toBe("sandbox");
+      expect(typeof shot.ground).toBe("function");
+    }
+    const src = fs.readFileSync(path.join(__dirname, "../../scripts/video/scenes/lib1-library.js"), "utf8");
+    for (const title of require("../../scripts/video/ground").LIBRARY_TAKE_TITLES) expect(src).toContain(title);
+  });
+});
+
+describe("a filming browser never reaches the deployed tenant (15/12/2026)", () => {
+  // The origin is treated as secure, so Chromium upgrades the app's live socket to wss://, port 443. Only port
+  // 80 was mapped to this machine, so the socket went to the DEPLOYED tenant (through the proxy, on a cloud
+  // session), was refused, and the app refreshed its session on every retry until a refresh cut short by a page
+  // load ended it: the Library video lost Josiane's session on its third and fourth shots.
+  const { localArgs } = require("../../scripts/video/browser");
+
+  it("sends every port of the tenant's host to this machine", () => {
+    const args = localArgs("http://smartls.praxisls.com", 8080, {});
+    expect(args).toContain("--host-resolver-rules=MAP smartls.praxisls.com 127.0.0.1:8080");
+    expect(args.join(" ")).not.toMatch(/MAP smartls\.praxisls\.com:\d/);
+    expect(args.some((a) => a.startsWith("--proxy"))).toBe(false);
+  });
+
+  it("keeps the tenant's host off a machine's outbound proxy", () => {
+    const args = localArgs("http://smartls.praxisls.com", 8080, { HTTPS_PROXY: "http://127.0.0.1:3128" });
+    expect(args).toContain("--proxy-server=http://127.0.0.1:3128");
+    expect(args).toContain("--proxy-bypass-list=smartls.praxisls.com");
+  });
+
+  it("is the one rule for the videos and the Help Center's pictures", () => {
+    for (const file of ["../../scripts/video/film.js", "../../scripts/guide/shoot.js"]) {
+      const src = fs.readFileSync(path.join(__dirname, file), "utf8");
+      expect(src).toMatch(/localArgs\(/);
+      expect(src).not.toMatch(/host-resolver-rules/);
+    }
+  });
+});
+
+describe("the Library's sample downloads are made once, on the newest version (15/12/2026)", () => {
+  // Checked before the version was chosen, a second run found Brice's download on version 2 and put it on
+  // version 1, so the Activity view filmed it twice.
+  it("chooses the newest version first, then checks it", () => {
+    const src = fs.readFileSync(path.join(__dirname, "../../scripts/video/ground.js"), "utf8");
+    const from = src.indexOf("async function ensureLibraryData(");
+    const body = src.slice(from, src.indexOf("\nasync function ", from + 1));
+    expect(body).toMatch(/WITH d AS \(SELECT dv\.doc_id FROM document_vault dv WHERE \$\{match\} AND dv\.trashed_at IS NULL ORDER BY dv\.version_no DESC LIMIT 1\)/);
+    expect(body).toMatch(/WHERE NOT EXISTS \(SELECT 1 FROM document_activity a WHERE a\.doc_id = d\.doc_id/);
+  });
+});
+
+describe("a shot opens its page only once the sign-in's calls are over (15/12/2026)", () => {
+  // The sign-in's first page refreshed the session a second later; the shot's own page load cut that call off,
+  // so the server had rotated the token and the browser had not, and the next refresh ended the session.
+  it("waits for the API to fall quiet at the end of the sign-in", () => {
+    const src = fs.readFileSync(path.join(__dirname, "../../scripts/video/film.js"), "utf8");
+    const signIn = src.slice(src.indexOf("async function signIn("), src.indexOf("async function quietApi("));
+    expect(signIn).toMatch(/await quietApi\(page\);\n\}/);
+    const quiet = src.slice(src.indexOf("async function quietApi("));
+    expect(quiet).toMatch(/page\.on\("request", on\)/);
+    expect(quiet).toMatch(/page\.on\("requestfailed", off\)/);
+  });
+});

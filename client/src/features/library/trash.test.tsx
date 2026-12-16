@@ -80,7 +80,10 @@ describe("Library Trash", () => {
     await screen.findAllByText("Trade Register RC-123");
     const user = userEvent.setup();
     await user.click(within(rowOf("Trade Register RC-123") as HTMLElement).getByRole("button", { name: "Delete for Good" }));
-    const dialog = await screen.findByRole("dialog", { name: "Delete Trade Register RC-123 for good?" });
+    const dialog = await screen.findByRole("dialog", { name: "Delete this document for good?" });
     expect(within(dialog).getByRole("button", { name: "Delete for Good" })).toBeTruthy();
+    // Named in the body, whole: a long name in the title was cut short with the question it asked
+    // (found filming the Library video, 15/12/2026).
+    expect(within(dialog).getByText("Trade Register RC-123")).toBeTruthy();
   });
 });
