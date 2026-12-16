@@ -123,6 +123,16 @@ module.exports = {
     res.json({ data: row });
   }),
 
+  listOverrides: asyncHandler(async (req, res) =>
+    res.json({ data: await req.tenantDb((c) => service.listOverrides(c, req.query)) })),
+  setOverride: asyncHandler(async (req, res) =>
+    res.json({ data: await req.tenantDb((c) => service.setOverride(c, { data: req.body, actor: actor(req) })) })),
+  removeOverride: asyncHandler(async (req, res) => {
+    const row = await req.tenantDb((c) => service.removeOverride(c, { id: req.params.id, actor: actor(req) }));
+    if (!row) throw new AppError("NOT_FOUND", "Personal allowance not found", 404);
+    res.json({ data: row });
+  }),
+
   listHolidays: asyncHandler(async (req, res) =>
     res.json({ data: await req.tenantDb((c) => service.listHolidays(c, req.query)) })),
   addHoliday: asyncHandler(async (req, res) =>

@@ -15,7 +15,7 @@
  *  nothing — the same authority as approving the leave that spends it, and a
  *  strictly larger one than editing a request.
  *
- *  LEAVE TYPES and HOLIDAYS are `edit`: they change what every future request
+ *  LEAVE TYPES, PERSONAL ALLOWANCES and HOLIDAYS are `edit`: they change what every future request
  *  is measured against, which is a change to the process rather than to one
  *  record. Literal paths are declared BEFORE `/:id` or `/types` is read as a
  *  request id and refused by the uuid guard.
@@ -46,6 +46,12 @@ router.post("/mine/:id/cancel", validator.cancel, controller.cancelMine);
 router.get("/types", requirePermission(M, "view"), controller.listTypes);
 router.post("/types", requirePermission(M, "edit"), validator.leaveType, controller.createType);
 router.patch("/types/:id", requirePermission(M, "edit"), validator.leaveTypeUpdate, controller.updateType);
+
+// Personal allowances (15430): `edit`, like the leave types beside them in
+// Leave Settings. Reading them is `view`: the balance they explain is.
+router.get("/overrides", requirePermission(M, "view"), controller.listOverrides);
+router.put("/overrides", requirePermission(M, "edit"), validator.override, controller.setOverride);
+router.delete("/overrides/:id", requirePermission(M, "edit"), controller.removeOverride);
 
 router.get("/holidays", requirePermission(M, "view"), controller.listHolidays);
 router.post("/holidays", requirePermission(M, "edit"), validator.holiday, controller.addHoliday);

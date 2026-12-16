@@ -1146,6 +1146,18 @@ acquis et pris cette année, par exemple *27.5 earned, 5 taken, 2026*, et à dro
 jours rendus par un congé annulé sont comptés comme restitués. Un solde nul ou négatif est en rouge. Un type
 pour lequel vous n'avez aucun jour n'est pas affiché.
 
+Comment vous obtenez vos jours :
+
+- Le congé annuel (*Annual leave*) s'acquiert chaque mois travaillé, dès le premier mois, et peut être pris à partir du
+  premier anniversaire de votre date d'embauche (Code du travail, article 92). Les jours non pris au 31
+  décembre sont perdus.
+- *Sick leave*, *Maternity leave*, *Paternity leave*, *Compassionate leave*, *Family events leave* et
+  les autres types donnent leurs jours de l'année au 1er janvier, ou à votre date d'embauche la première
+  année.
+- Les RH peuvent vous accorder votre propre nombre de jours pour un type, par exemple des jours de congé
+  annuel en plus pour l'ancienneté. Il compte à partir de la date fixée par les RH, et les jours écoulés
+  depuis cette date cette année sont ajoutés tout de suite.
+
 [Vidéo : votre solde de congés](video:ws2-your-hr@02:08)
 
 ### Demander un congé {#ws-request-leave}
@@ -1183,6 +1195,7 @@ aucun document.
 | The leave ends before it starts. | **To** est avant **From**. | Changez l'une des deux dates. |
 | Overlaps leave already requested from 21/12/2026 to 24/12/2026. | Vous avez déjà demandé, ou obtenu, un congé sur certains de ces jours. | Changez les dates, ou retirez d'abord l'autre demande ([Retirer ou annuler un congé](#ws-cancel-leave)). |
 | Only 22.5 days of annual leave are left for 2026. | Vous avez demandé plus de jours qu'il ne vous en reste pour ce type. | Demandez moins de jours, ou choisissez un autre type. |
+| Annual leave can be taken from 14/01/2027, one year after starting on 14/01/2026. | Vous êtes dans votre première année de service. Vos jours continuent de s'acquérir chaque mois. | Choisissez des dates à partir de ce jour, ou demandez un autre type de congé. |
 | Un message indiquant que les dates ne contiennent que des week-ends et des jours fériés | Chaque jour choisi est un week-end ou un jour férié. | Vérifiez les dates. |
 | No employee record on this account | Votre compte n'est lié à aucun employé. | Demandez aux RH de le lier. |
 

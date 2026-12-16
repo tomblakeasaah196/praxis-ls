@@ -20,7 +20,7 @@
  * missions) consume no entitlement and are not asked about at all.
  */
 import { pageShell } from "@/lib/layout";
-import { tr } from "@/lib/i18n";
+import { tr, tv } from "@/lib/i18n";
 import * as React from "react";
 import { Button } from "@/components/ui/button";
 import { DateField } from "@/components/ui/date-field";
@@ -41,6 +41,8 @@ import { money, dateFmt } from "@/lib/format";
 import { cn } from "@/lib/cn";
 import * as api from "@/lib/hr-api";
 import { useCan } from "@/lib/route-access";
+import { useNavigate } from "react-router-dom";
+import { PageSettingsButton } from "@/components/page-settings-button";
 import { LeaveEvidenceField } from "./leave-evidence";
 import { useLeaveEvidence } from "./use-leave-evidence";
 
@@ -137,7 +139,14 @@ function BalanceHint({
       <span className={cn("num font-semibold", b.balance <= 0 ? "text-destructive" : "text-foreground")}>
         {days(b.balance)}
       </span>{" "}
-      available for {b.period_year} — {days(b.accrued + b.carried)} earned, {days(b.taken)} taken.
+      available for {b.period_year}: {days(b.accrued + b.carried)} earned, {days(b.taken)} taken.
+      {/* Annual leave waits for the first anniversary of service (15430):
+          said before the dates are typed, not only in the refusal after. */}
+      {b.available_from && b.available_from > new Date().toISOString().slice(0, 10) && (
+        <span className="block font-medium text-foreground">
+          {tv("Annual leave can be taken from {{date}}.", { date: dateFmt(b.available_from) })}
+        </span>
+      )}
     </p>
   );
 }
@@ -345,6 +354,7 @@ function NewRequestForm({
 
 export function LeavePage() {
   const can = useCan("MOD-15");
+  const navigate = useNavigate();
   const [pendingOnly, setPendingOnly] = React.useState(true);
   /* A page at a time, searched on the server. The list used to be the newest
      fifty, silently. Advances have had their own tab since 0698 and appeared
@@ -563,7 +573,18 @@ export function LeavePage() {
         eyebrow={<HubCrumb area="Human Capital" to="/hr" />}
         title="Leave & Allowances"
         description="Approve or reject leave, salary-advance and mission requests."
-        action={can("create") && <Button onClick={() => setCreating(true)}>{tr("New request")}</Button>}
+        action={
+          (can("edit") || can("create")) && (
+            <div className="flex flex-wrap gap-2">
+              {/* Leave Settings changes what every balance is measured against:
+                  `edit` on MOD-15, the grant its writes take (15430). */}
+              {can("edit") && (
+                <PageSettingsButton label={tr("Leave Settings")} onClick={() => navigate("/hr/leave/settings")} />
+              )}
+              {can("create") && <Button onClick={() => setCreating(true)}>{tr("New request")}</Button>}
+            </div>
+          )
+        }
       />
       <HubTabs />{" "}
       <div className="mb-4 inline-flex rounded-lg border p-0.5 text-sm">

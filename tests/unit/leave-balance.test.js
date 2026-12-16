@@ -326,3 +326,63 @@ describe("raising a request", () => {
       .rejects.toMatchObject({ code: "VALIDATION_ERROR" });
   });
 });
+
+/**
+ * Annual leave waits for the first year of service (Labour Code art. 92; owner,
+ * 16 Dec 2026, no exceptions). Days accrue from the start; taking them waits.
+ */
+describe("the first year of service (15430)", () => {
+  const facts = (hired_on) => jest.spyOn(repo, "employeeFacts").mockResolvedValue({ employee_id: "e1", hired_on, gender: null, is_active: true });
+
+  it("refuses annual leave that starts before the first anniversary, saying from when, day-first", async () => {
+    facts("2026-01-14");
+    const err = await service.create(db, {
+      data: { employee_id: "e1", kind: "leave", starts_on: "2026-08-03", ends_on: "2026-08-07" }, actor: {},
+    }).catch((e) => e);
+
+    expect(err).toMatchObject({ code: "LEAVE_FIRST_YEAR", status: 422 });
+    expect(err.message).toBe("Annual leave can be taken from 14/01/2027, one year after starting on 14/01/2026.");
+    expect(err.details.starts_on[0]).toMatch(/^Annual leave can be taken from 14\/01\/2027\./);
+  });
+
+  it("takes annual leave from the anniversary itself", async () => {
+    facts("2025-08-03");
+    jest.spyOn(repo, "create").mockImplementation(async (_c, data) => ({ ...data, leave_request_id: "new-1" }));
+    await expect(service.create(db, {
+      data: { employee_id: "e1", kind: "leave", starts_on: "2026-08-03", ends_on: "2026-08-07" }, actor: {},
+    })).resolves.toMatchObject({ days: 5 });
+  });
+
+  it("holds the rule at approval too", async () => {
+    facts("2026-06-01");
+    jest.spyOn(repo, "findById").mockResolvedValue(REQUEST);
+    const posted = withLedger([{ kind: "ACCRUAL", days: 9 }]);
+    await expect(service.decide(db, { id: "req-1", status: "APPROVED", actor: { user_id: "u1" } }))
+      .rejects.toMatchObject({ code: "LEAVE_FIRST_YEAR" });
+    expect(posted).toHaveLength(0);
+  });
+
+  it("never holds back another type of leave", async () => {
+    facts("2026-06-01");
+    const SICK = { ...ANNUAL, leave_type_id: "type-sick", code: "SICK", name: "Sick leave", accrual_days_per_month: null, max_days_per_year: 30 };
+    repo.findType.mockResolvedValue(SICK);
+    jest.spyOn(repo, "findById").mockResolvedValue({ ...REQUEST, leave_type_id: "type-sick" });
+    const posted = withLedger([{ kind: "ACCRUAL", days: 30 }]);
+    await expect(service.decide(db, { id: "req-1", status: "APPROVED", actor: { user_id: "u1" } }))
+      .resolves.toMatchObject({ status: "APPROVED" });
+    expect(posted[0]).toMatchObject({ kind: "TAKEN", days: -5 });
+  });
+});
+
+describe("unpaid leave (15430)", () => {
+  it("is approved without a balance: it has no set number of days", async () => {
+    // Its balance was always 0, so every approval used to be refused.
+    const UNPAID = { ...ANNUAL, leave_type_id: "type-unpaid", code: "UNPAID", name: "Unpaid leave", accrual_days_per_month: null, max_days_per_year: null };
+    repo.findType.mockResolvedValue(UNPAID);
+    jest.spyOn(repo, "findById").mockResolvedValue({ ...REQUEST, leave_type_id: "type-unpaid" });
+    const posted = withLedger([]);
+    await expect(service.decide(db, { id: "req-1", status: "APPROVED", actor: { user_id: "u1" } }))
+      .resolves.toMatchObject({ status: "APPROVED" });
+    expect(posted[0]).toMatchObject({ kind: "TAKEN", days: -5 });
+  });
+});

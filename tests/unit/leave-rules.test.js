@@ -204,3 +204,35 @@ describe("words a refusal prints", () => {
     expect(rules.dayCount(0)).toBe("0 days");
   });
 });
+
+describe("leave settings rules (15430)", () => {
+  it("finds the first anniversary of service, rolling 29 February to 1 March", () => {
+    expect(rules.firstAnniversary("2026-01-14")).toBe("2027-01-14");
+    expect(rules.firstAnniversary(new Date(Date.UTC(2024, 1, 29)))).toBe("2025-03-01");
+    expect(rules.firstAnniversary(null)).toBeNull();
+  });
+
+  it("gives maternity to mothers, paternity to fathers, and both when unknown", () => {
+    expect(rules.appliesTo({ code: "MATERNITY" }, "MALE")).toBe(false);
+    expect(rules.appliesTo({ code: "MATERNITY_EXTENSION" }, "FEMALE")).toBe(true);
+    expect(rules.appliesTo({ code: "PATERNITY" }, "FEMALE")).toBe(false);
+    expect(rules.appliesTo({ code: "PATERNITY" }, null)).toBe(true);
+    expect(rules.appliesTo({ code: "MATERNITY" }, "UNSPECIFIED")).toBe(true);
+    expect(rules.appliesTo({ code: "SICK" }, "MALE")).toBe(true);
+  });
+
+  it("tells monthly, yearly and unlimited types apart", () => {
+    expect(rules.grantKind({ accrual_days_per_month: "1.500", max_days_per_year: null })).toBe("monthly");
+    expect(rules.grantKind({ accrual_days_per_month: null, max_days_per_year: "30.0" })).toBe("yearly");
+    expect(rules.grantKind({ accrual_days_per_month: null, max_days_per_year: null })).toBe("none");
+  });
+
+  it("counts a top-up month as earned, and a hand adjustment as an adjustment", () => {
+    const b = rules.balanceFrom([
+      { kind: "ACCRUAL", days: 1.5, period_month: 3 },
+      { kind: "ADJUSTMENT", days: 0.5, period_month: 3 },
+      { kind: "ADJUSTMENT", days: -1, period_month: null },
+    ]);
+    expect(b).toMatchObject({ accrued: 2, adjustments: -1, balance: 1 });
+  });
+});

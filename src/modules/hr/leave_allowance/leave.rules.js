@@ -172,7 +172,14 @@ function balanceFrom(entries = []) {
       case "CARRYOVER": out.carried += days; break;
       case "TAKEN": out.taken += -days; break;
       case "RETURNED": out.returned += days; break;
-      case "ADJUSTMENT": out.adjustments += days; break;
+      // An ADJUSTMENT that names a month is a personal-allowance or
+      // changed-default top-up the accrual job posted (15430): it is earned
+      // entitlement, so it counts as accrued, toward the cap and on screen.
+      // A hand adjustment never names a month.
+      case "ADJUSTMENT":
+        if (e.period_month !== null && e.period_month !== undefined) out.accrued += days;
+        else out.adjustments += days;
+        break;
       case "FORFEIT": out.forfeited += -days; break;
       default: break;
     }
@@ -210,8 +217,90 @@ function accrualMonths({ hired_on, upto, year } = {}) {
   return months;
 }
 
+/**
+ * The first anniversary of service, as an ISO date, or null without a hire
+ * date. Annual leave can be taken from this day (Labour Code art. 92; owner,
+ * 16 Dec 2026): days accrue from the start, but taking them waits a year. A
+ * 29 February start rolls to 1 March, which is what Date.UTC does.
+ */
+function firstAnniversary(hired_on) {
+  const p = parseDate(hired_on);
+  if (!p) return null;
+  return iso(new Date(Date.UTC(p.y + 1, p.m - 1, p.d)));
+}
+
+/**
+ * Is this leave type one this person can take at all? Maternity leave and its
+ * extension are a mother's; paternity leave is a father's. Unknown or
+ * unspecified gender gets both rather than neither: a missing field on the
+ * employee file must not take entitlement away.
+ */
+const MOTHERS = new Set(["MATERNITY", "MATERNITY_EXTENSION"]);
+const FATHERS = new Set(["PATERNITY"]);
+function appliesTo(type, gender) {
+  const code = String((type && type.code) || "").toUpperCase();
+  const g = String(gender || "").toUpperCase();
+  if (MOTHERS.has(code)) return g !== "MALE";
+  if (FATHERS.has(code)) return g !== "FEMALE";
+  return true;
+}
+
+/**
+ * How a leave type grants its days:
+ *   "monthly": earned per month of service (annual leave, 1.5 a month);
+ *   "yearly":  the whole allowance on 1 January, or on the hire date in the
+ *              first year (sick, maternity, compassionate: owner, 16 Dec 2026);
+ *   "none":    no allowance at all (unpaid leave): never balance-checked.
+ */
+function grantKind(type) {
+  if (Number(type && type.accrual_days_per_month) > 0) return "monthly";
+  if (type && type.max_days_per_year !== null && type.max_days_per_year !== undefined) return "yearly";
+  return "none";
+}
+
+/**
+ * Does a personal allowance cover this month? A monthly type's month counts at
+ * the personal rate when it STARTS on or after the allowance's date; a yearly
+ * type's allowance covers every year that has not ended by that date.
+ */
+function overrideCovers(override, { kind, year, month }) {
+  if (!override) return false;
+  const from = parseDate(override.effective_from);
+  if (!from) return false;
+  const fromIso = iso(toUtc(from));
+  if (kind === "yearly") return fromIso <= `${year}-12-31`;
+  return fromIso <= `${year}-${String(month).padStart(2, "0")}-01`;
+}
+
+/**
+ * What a month SHOULD hold, against what the ledger holds for it, for the
+ * accrual job's top-up. `base` is the month's ACCRUAL line (0 when none),
+ * `topped` the top-ups already posted for it.
+ *
+ *   - covered by a personal allowance: the personal figure;
+ *   - a yearly type otherwise: the company's current allowance, so raising
+ *     sick leave from 30 to 40 days in June reaches this year's balances;
+ *   - a monthly type otherwise: the month as it was posted. A month earned at
+ *     1.5 is never re-priced because the company default changed later.
+ *
+ * Returns the signed difference to post (0 = nothing to do).
+ */
+function topUpFor({ kind, override, defaultDays, base, topped, year, month }) {
+  let target;
+  if (overrideCovers(override, { kind, year, month })) target = Number(override.days);
+  else if (kind === "yearly") target = Number(defaultDays) || 0;
+  else target = base;
+  const diff = Math.round((target - base - topped) * 100) / 100;
+  return Math.abs(diff) < 0.01 ? 0 : diff;
+}
+
 module.exports = {
   DEFAULT_WEEKEND,
+  firstAnniversary,
+  appliesTo,
+  grantKind,
+  overrideCovers,
+  topUpFor,
   parseDate,
   dayFirst,
   dayCount,

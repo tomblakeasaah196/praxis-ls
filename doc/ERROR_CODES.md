@@ -25,7 +25,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NOT_A_MEMBER` | `PERMISSION_DENIED` | 7× |
 | `NOT_YOURS` | `PERMISSION_DENIED` | 3× |
 
-## All codes (887)
+## All codes (888)
 
 | Code | Status | Raised | Alias of |
 |---|---|---|---|
@@ -402,6 +402,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `LEAD_EXISTS` | 409 | 1× | — |
 | `LEAD_MERGED` | 409 | 1× | — |
 | `LEAD_NOT_FOUND` | 422 | 2× | — |
+| `LEAVE_FIRST_YEAR` | — | 1× | — |
 | `LEAVE_OVERLAP` | 409 | 2× | — |
 | `LEDGER_LINE_ALREADY_MATCHED` | 409 | 2× | — |
 | `LIMIT_REACHED` | 422 | 1× | — |
@@ -480,7 +481,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NOT_EDITABLE` | 400 | 1× | — |
 | `NOT_ELIGIBLE` | 403 | 4× | — |
 | `NOT_ENABLED` | 400 | 4× | — |
-| `NOT_FOUND` | 404, 422 | 904× | — |
+| `NOT_FOUND` | 404, 422 | 906× | — |
 | `NOT_GROUP_ADMIN` | 403 | 1× | — |
 | `NOT_GROUP_OWNER` | 403 | 2× | — |
 | `NOT_IN_TRASH` | 409 | 1× | — |
@@ -896,7 +897,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `USER_NOT_ACTIVE` | 422 | 1× | — |
 | `VACANCY_CLOSED` | — | 1× | — |
 | `VACANCY_HAS_APPLICANTS` | — | 1× | — |
-| `VALIDATION_ERROR` | 400, 422 | 373× | — |
+| `VALIDATION_ERROR` | 400, 422 | 375× | — |
 | `VALIDATOR_NOT_LINE_MANAGER` | — | 1× | — |
 | `VARIANCE_UNEXPLAINED` | 422 | 1× | — |
 | `VAULT_DOC_FOREIGN` | 422 | 1× | — |

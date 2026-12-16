@@ -1501,6 +1501,9 @@ export type LeaveBalance = {
   allow_negative: boolean;
   requires_document: boolean;
   max_days_per_year?: number | string | null;
+  /** Annual leave can be taken from this ISO date, the first anniversary of
+   *  service (art. 92). Null for every other type. */
+  available_from?: string | null;
   period_year: number;
   accrued: number;
   carried: number;
@@ -1589,6 +1592,49 @@ export const cancelMyLeave = (id: string, note: string) =>
   tenant<LeaveRequest>(`/leave/mine/${id}/cancel`, { method: "POST", body: { note } });
 
 export const leaveTypes = () => tenant<LeaveType[]>("/leave/types");
+/** Leave Settings: change a type's company default (MOD-15 edit). */
+export const updateLeaveType = (
+  id: string,
+  patch: Partial<
+    Pick<
+      LeaveType,
+      "name" | "is_paid" | "requires_document" | "is_active"
+    > & {
+      accrual_days_per_month: number | null;
+      max_days_per_year: number | null;
+      max_carryover_days: number;
+    }
+  >,
+) => tenant<LeaveType>(`/leave/types/${id}`, { method: "PATCH", body: patch });
+
+/** One person's own allowance of one leave type (15430). `days` is a month's
+ *  worth for a type earned monthly, a year's for one granted on 1 January. */
+export type LeaveOverride = {
+  override_id: string;
+  employee_id: string;
+  employee_name?: string | null;
+  leave_type_id: string;
+  leave_type_code?: string | null;
+  leave_type_name?: string | null;
+  type_accrual_days_per_month?: number | string | null;
+  type_max_days_per_year?: number | string | null;
+  days: number | string;
+  effective_from: string;
+  reason: string;
+  updated_by_name?: string | null;
+  updated_at?: string | null;
+};
+export const leaveOverrides = (employeeId?: string) =>
+  tenant<LeaveOverride[]>("/leave/overrides" + qs({ employee_id: employeeId }));
+export const setLeaveOverride = (body: {
+  employee_id: string;
+  leave_type_id: string;
+  days: number;
+  effective_from: string;
+  reason: string;
+}) => tenant<LeaveOverride>("/leave/overrides", { method: "PUT", body });
+export const removeLeaveOverride = (id: string) =>
+  tenant<LeaveOverride>(`/leave/overrides/${id}`, { method: "DELETE" });
 export const publicHolidays = () => tenant<PublicHoliday[]>("/leave/holidays");
 export const leaveBalances = (employeeId: string, year?: number) =>
   tenant<LeaveBalance[]>(`/leave/balances/${employeeId}` + qs({ year: year ? String(year) : undefined }));

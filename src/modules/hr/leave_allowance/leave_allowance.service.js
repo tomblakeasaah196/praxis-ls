@@ -125,6 +125,59 @@ async function balance(client, { employeeId, leaveTypeId, year }) {
   return rules.balanceFrom(entries);
 }
 
+const todayIso = () => new Date().toISOString().slice(0, 10);
+
+/**
+ * Annual leave waits for the first year of service (Labour Code art. 92;
+ * owner, 16 Dec 2026, no exceptions). Days accrue from the first month; this
+ * only refuses leave that STARTS before the first anniversary, and says from
+ * when it can be taken. Other leave types are never held back.
+ */
+async function assertServiceYear(client, type, employeeId, startsOn) {
+  if (!type || String(type.code).toUpperCase() !== "ANNUAL") return;
+  const emp = await repo.employeeFacts(client, employeeId);
+  const from = emp && rules.firstAnniversary(emp.hired_on);
+  const start = rules.parseDate(startsOn);
+  if (!from || !start) return;
+  const startIso = `${start.y}-${String(start.m).padStart(2, "0")}-${String(start.d).padStart(2, "0")}`;
+  if (startIso >= from) return;
+  const when = rules.dayFirst(from);
+  throw new AppError(
+    "LEAVE_FIRST_YEAR",
+    `Annual leave can be taken from ${when}, one year after starting on ${rules.dayFirst(emp.hired_on)}.`,
+    422,
+    { starts_on: [`Annual leave can be taken from ${when}. Days are still earned every month until then.`] },
+  );
+}
+
+/** Run accrual now for some people and types, so a settings change shows in
+ *  the balance at once rather than after the nightly job. */
+async function accrueNow(client, { employees, types }) {
+  const { accrueEmployee } = require("./leave.accrual");
+  const upto = todayIso();
+  const year = Number(upto.slice(0, 4));
+  for (const emp of employees) {
+    for (const type of types) await accrueEmployee(client, { emp, type, upto, year });
+  }
+}
+
+/** Who a personal allowance may be set on, and of what type: the person must
+ *  exist and be active, the type must have an allowance to change. */
+async function overrideTarget(client, { employeeId, leaveTypeId }) {
+  const emp = await repo.employeeFacts(client, employeeId);
+  if (!emp || !emp.is_active) {
+    throw new AppError("VALIDATION_ERROR", "Choose an active employee", 422, { employee_id: ["Choose an active employee."] });
+  }
+  const type = await repo.findType(client, leaveTypeId);
+  if (!type) throw new AppError("NOT_FOUND", "Leave type not found", 404);
+  if (rules.grantKind(type) === "none") {
+    throw new AppError("VALIDATION_ERROR", `${type.name} has no allowance to change`, 422, {
+      leave_type_id: [`${type.name} has no set number of days. Choose another type.`],
+    });
+  }
+  return { emp, type };
+}
+
 module.exports = {
   ...base,
 
@@ -150,7 +203,53 @@ module.exports = {
     if (!before) return null;
     const row = await repo.updateType(client, id, patch);
     await audit(client, { actorUserId: actor.user_id || null, action: "leave_type.updated", moduleKey: events.MODULE, entityRef: `leave_type:${id}`, before, after: row });
+    // A changed yearly allowance reaches this year's balances now (15430). A
+    // monthly rate applies from the next month credited: a month already
+    // earned is never re-priced.
+    const moved = ["accrual_days_per_month", "max_days_per_year", "is_active"].some(
+      (k) => patch[k] !== undefined && String(patch[k]) !== String(before[k]));
+    if (row && row.is_active && moved) {
+      await accrueNow(client, { employees: await repo.accrualRoster(client), types: [row] });
+    }
     return row;
+  },
+
+  /* ── Personal allowances (15430) ────────────────────────────────────────── */
+
+  listOverrides: (client, q = {}) => repo.listOverrides(client, { employeeId: q.employee_id || null }),
+
+  /**
+   * Give one person their own allowance of one leave type, from a date, with a
+   * reason (owner, 16 Dec 2026). Setting it again replaces it. A date in the
+   * past tops up the months since (this year), at once.
+   */
+  async setOverride(client, { data, actor = {} }) {
+    const { emp, type } = await overrideTarget(client, { employeeId: data.employee_id, leaveTypeId: data.leave_type_id });
+    const before = await repo.findOverride(client, { employeeId: emp.employee_id, leaveTypeId: type.leave_type_id });
+    const row = await repo.upsertOverride(client, {
+      employee_id: emp.employee_id,
+      leave_type_id: type.leave_type_id,
+      days: data.days,
+      effective_from: data.effective_from,
+      reason: String(data.reason).trim(),
+      actor_id: await resolveActorId(client, actor.user_id),
+    });
+    await audit(client, { actorUserId: actor.user_id || null, action: "leave_override.set", moduleKey: events.MODULE, entityRef: `employee:${emp.employee_id}`, before, after: row });
+    await accrueNow(client, { employees: [emp], types: [type] });
+    return row;
+  },
+
+  /** Back to the company default. The months it topped up this year go back
+   *  too, so a mistaken allowance leaves nothing behind. */
+  async removeOverride(client, { id, actor = {} }) {
+    const before = await repo.findOverrideById(client, id);
+    if (!before) return null;
+    await repo.deleteOverride(client, id);
+    await audit(client, { actorUserId: actor.user_id || null, action: "leave_override.removed", moduleKey: events.MODULE, entityRef: `employee:${before.employee_id}`, before });
+    const emp = await repo.employeeFacts(client, before.employee_id);
+    const type = await repo.findType(client, before.leave_type_id);
+    if (emp && emp.is_active && type) await accrueNow(client, { employees: [emp], types: [type] });
+    return before;
   },
 
   async addHoliday(client, { data, actor = {} }) {
@@ -175,8 +274,12 @@ module.exports = {
    */
   async balances(client, { employeeId, year = null }) {
     const y = year || new Date().getUTCFullYear();
-    const types = await repo.listTypes(client);
+    const emp = await repo.employeeFacts(client, employeeId);
+    // Maternity is a mother's and paternity a father's (15430): a type this
+    // person cannot take is not a balance to show them.
+    const types = (await repo.listTypes(client)).filter((t) => rules.appliesTo(t, emp && emp.gender));
     const entries = await repo.ledgerFor(client, { employeeId, year: y });
+    const anniversary = emp ? rules.firstAnniversary(emp.hired_on) : null;
     return types.map((t) => {
       const mine = entries.filter((e) => e.leave_type_id === t.leave_type_id);
       return {
@@ -187,6 +290,9 @@ module.exports = {
         allow_negative: t.allow_negative,
         requires_document: t.requires_document,
         max_days_per_year: t.max_days_per_year,
+        // Annual leave can be taken from this date (art. 92). Null for every
+        // other type, and when the hire date is unknown.
+        available_from: String(t.code).toUpperCase() === "ANNUAL" ? anniversary : null,
         period_year: y,
         ...rules.balanceFrom(mine),
       };
@@ -292,6 +398,7 @@ module.exports = {
       });
     }
     if (data.document_vault_id) await assertEmployeeDocument(client, data.document_vault_id, data.employee_id);
+    await assertServiceYear(client, type, data.employee_id, data.starts_on);
 
     const days = await priceRequest(client, data, type);
 
@@ -335,6 +442,7 @@ module.exports = {
 
     const merged = { ...before, ...patch };
     const type = await repo.findType(client, merged.leave_type_id);
+    await assertServiceYear(client, type, merged.employee_id, merged.starts_on);
     const days = await priceRequest(client, merged, type);
 
     const existing = await repo.overlappingRequests(client, { employeeId: merged.employee_id, exceptId: id });
@@ -532,8 +640,13 @@ async function chargeEntitlement(client, request, actor) {
     throw new AppError("VALIDATION_ERROR", "This request has no day count. Reopen it and save it again.", 422);
   }
   const year = yearOf(request.starts_on);
+  // Re-checked at approval: a request raised before the rule existed, or by a
+  // path that skipped create(), is held to it too.
+  await assertServiceYear(client, type, request.employee_id, request.starts_on);
 
-  if (!type.allow_negative) {
+  // Unpaid leave has no set number of days, so nothing to run out of. Before
+  // 15430 its balance was always 0 and every approval was refused.
+  if (!type.allow_negative && rules.grantKind(type) !== "none") {
     const bal = await balance(client, { employeeId: request.employee_id, leaveTypeId: type.leave_type_id, year });
     if (bal.balance < days) {
       throw new AppError(
