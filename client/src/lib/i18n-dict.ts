@@ -5887,6 +5887,7 @@ export const en = {
     "Not on the Map": "Not on the Map",
     // Monitor Help Center chat (09/12/2026): Support & Feedback and the Control Tower.
     "Report a Problem": "Report a Problem",
+    "Watch Videos": "Watch Videos",
     "Ticket sent. Praxis answers in the ticket and in your notifications.": "Ticket sent. Praxis answers in the ticket and in your notifications.",
     "Rate This Resolution": "Rate This Resolution",
     "Submit Rating": "Submit Rating",
@@ -14725,6 +14726,7 @@ export const fr: Dict = {
     "Not on the Map": "Hors de la carte",
     // Monitor Help Center chat (09/12/2026): Support & Feedback and the Control Tower.
     "Report a Problem": "Signaler un problème",
+    "Watch Videos": "Regarder les vidéos",
     "Ticket sent. Praxis answers in the ticket and in your notifications.": "Ticket envoyé. Praxis répond dans le ticket et dans vos notifications.",
     "Rate This Resolution": "Noter la résolution",
     "Submit Rating": "Envoyer la note",

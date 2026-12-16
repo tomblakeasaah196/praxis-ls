@@ -299,7 +299,8 @@ domaine. Chacun ne montre que les écrans que vous pouvez ouvrir, et ses étapes
 1. Ouvrez le [Help Center](/help), ou appuyez sur **Open Help Center** dans l'aide.
 2. Tapez dans **Search Help**, ou appuyez sur un chapitre ou l'une de ses sections. **Ask** fonctionne ici
    aussi.
-3. Sous **Videos** (« Vidéos »), les vidéos de formation sont rangées en dossiers, comme dans la barre du
+3. Appuyez sur **Watch Videos** (« Regarder les vidéos »), en haut à côté de **Report a Problem**, pour
+   ouvrir toutes les vidéos de formation d'un coup. Plus bas, sous **Videos** (« Vidéos »), les vidéos de formation sont rangées en dossiers, comme dans la barre du
    haut : **Getting Started** (« Premiers pas ») d'abord, puis chaque famille (Monitor, Configure et les
    autres), puis ses modules. Appuyez sur un dossier pour l'ouvrir. Une vidéo qui explique plusieurs modules
    se trouve dans chacun d'eux, et vous ne voyez que les dossiers des modules que vous pouvez ouvrir.

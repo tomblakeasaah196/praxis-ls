@@ -11,7 +11,7 @@
  * what a reload sends to the server, and nothing typed into Help is kept (§8.5).
  */
 import * as React from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { PageContainer } from "@/components/layout/page-container";
 import { PageHeader } from "@/components/data-list";
 import { openRaiseTicket } from "@/features/support/raise-ticket-bus";
@@ -97,6 +97,7 @@ function HomeView({
   contents: HelpContents;
   missing: boolean;
 }) {
+  const navigate = useNavigate();
   const [q, setQ] = React.useState("");
   const search = useHelpSearch(q, { limit: 20 });
   const answer = useHelpAnswer(q);
@@ -114,10 +115,17 @@ function HomeView({
           "Step-by-step guides to the screens you can open. Press ? on any screen to open Help beside it.",
         )}
         action={
-          // @access:open reporting a problem to Praxis needs a session and no grant (support.routes.js is ungated).
-          <Button variant="outline" onClick={() => openRaiseTicket()}>
-            {tr("Report a Problem")}
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            {/* The way into the training videos, in the tenant's accent so it stands
+                apart from the outlined report button beside it. */}
+            <Button onClick={() => navigate("/help/videos")}>
+              {tr("Watch Videos")}
+            </Button>
+            {/* @access:open reporting a problem to Praxis needs a session and no grant (support.routes.js is ungated). */}
+            <Button variant="outline" onClick={() => openRaiseTicket()}>
+              {tr("Report a Problem")}
+            </Button>
+          </div>
         }
       />
 
