@@ -56,7 +56,6 @@ function fakeServer(files: Record<string, unknown>) {
 function loadWorker(cachesApi: unknown, fetchFn: unknown) {
   let listener: ((e: unknown) => void) | null = null;
   const self = { addEventListener: (type: string, fn: (e: unknown) => void) => { if (type === "message") listener = fn; } };
-  // eslint-disable-next-line @typescript-eslint/no-implied-eval
   new Function("self", "caches", "fetch", SOURCE)(self, cachesApi, fetchFn);
   return async (build?: string) => {
     let done: Promise<unknown> = Promise.resolve();
