@@ -401,8 +401,12 @@ function readerModules(readerAccess, slug) {
   });
 }
 
-/** The reader's library: their videos, with a poster address each and the modules they sit in. */
-async function library(readerAccess, userId) {
+/**
+ * The reader's library: their videos, with a poster address each and the modules they sit in. `seen`
+ * is this reader's own mark per slug ("opened" or "finished", help-video-views.js); a video not in it
+ * carries `seen: null`.
+ */
+async function library(readerAccess, userId, seen = new Map()) {
   return (await readable(readerAccess)).map(({ m, row }) => ({
     slug: m.slug,
     title: m.title,
@@ -413,8 +417,35 @@ async function library(readerAccess, userId) {
     chapters: m.chapters.map((c) => ({ n: c.n, title: c.title, start: c.start })),
     modules: readerModules(readerAccess, m.slug),
     poster: mediaUrls(m.slug, row.current.revision_id, "reader", userId).poster,
+    seen: seen.get(m.slug) || null,
   }));
 }
+
+/**
+ * The manifest of a published video this reader may watch, or the same 404 as a missing one (§7.4).
+ * What the player's view record is checked against.
+ */
+async function watchable(readerAccess, slug) {
+  const m = manifests.get(slug);
+  if (!m) throw notFound();
+  const row = await repo.getVideo(slug);
+  if (stateOf(m, row) !== "published" || !visible(m, readerAccess)) throw notFound();
+  return m;
+}
+
+/**
+ * The manifest of a published video, whoever asks: the Viewers list (MOD-81) reports on a video the
+ * company's people can watch, which need not be one the person reading the report can open.
+ */
+async function publishedVideo(slug) {
+  const m = manifests.get(slug);
+  if (!m) throw notFound();
+  if (stateOf(m, await repo.getVideo(slug)) !== "published") throw notFound();
+  return m;
+}
+
+/** May a person with this navigation access watch this manifest's video? */
+const mayWatch = (m, readerAccess) => visible(m, readerAccess);
 
 /** One video for the player. A video the reader may not see is the same 404 as a missing one (§7.4). */
 async function readerVideo(readerAccess, slug, userId) {
@@ -472,6 +503,9 @@ module.exports = {
   preview,
   purge,
   library,
+  watchable,
+  publishedVideo,
+  mayWatch,
   readerVideo,
   readerPart,
   ticketPart,

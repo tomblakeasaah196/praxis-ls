@@ -15,6 +15,11 @@
  * in each language. They start OFF: the video already prints its English line
  * in the bar along its bottom (TRAINING_VIDEOS.md), and a reader who turns
  * them on keeps that choice for the next video (savedCaptions).
+ *
+ * Each opening is recorded (use-watch-record.ts): the seconds the video
+ * actually plays, how far it gets, whether it ends. A reader holding MOD-81
+ * view gets a **Viewers** button listing who watched it (video-viewers.tsx),
+ * and the ⓘ by the title tells every reader that their company can see this.
  */
 import * as React from "react";
 import { useParams, useSearchParams } from "react-router-dom";
@@ -29,6 +34,9 @@ import { Button } from "@/components/ui/button";
 import { AccessLink } from "@/components/ui/access-link";
 import { EmptyState, ErrorState, LoadingRow } from "@/components/ui/states";
 import { useToast } from "@/components/ui/toast";
+import { useCanUseModule } from "@/lib/route-access";
+import { useWatchRecord } from "./use-watch-record";
+import { VideoViewersDialog } from "./video-viewers";
 import {
   applyCaptions,
   cueIndexAt,
@@ -87,6 +95,11 @@ function Player({ video }: { video: PlayerVideo }) {
   const start = React.useRef(now);
   const spoken = cueIndexAt(video.cues, now);
   const chapterNow = video.chapters.find((c) => now >= c.start && now < c.end) || null;
+  // Who watched (help-video-views.service.js): this opening is recorded for the
+  // Viewers list, and MOD-81 view offers that list.
+  const record = useWatchRecord(ref, video.slug);
+  const mayList = useCanUseModule("MOD-81");
+  const [viewersOpen, setViewersOpen] = React.useState(false);
 
   // Seek once to ?t= when the browser knows the file's length; never again, so
   // a reader who scrubs is not pulled back.
@@ -149,12 +162,23 @@ function Player({ video }: { video: PlayerVideo }) {
       <PageHeader
         eyebrow={<HubCrumb area={tr("Help")} to="/help" />}
         title={video.title[lang]}
+        description={tr("Your company can see who watched its training videos, and for how long.")}
         action={
-          <Button variant="outline" size="sm" onClick={copyMoment} icon={null}>
-            {tr("Copy Link at This Moment")}
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            {mayList && (
+              <Button variant="outline" size="sm" onClick={() => setViewersOpen(true)} icon={null}>
+                {tr("Viewers")}
+              </Button>
+            )}
+            <Button variant="outline" size="sm" onClick={copyMoment} icon={null}>
+              {tr("Copy Link at This Moment")}
+            </Button>
+          </div>
         }
       />
+      {mayList && (
+        <VideoViewersDialog slug={video.slug} lang={lang} open={viewersOpen} onClose={() => setViewersOpen(false)} />
+      )}
       {series && <div className="eyebrow -mt-2 mb-3">{series}</div>}
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
@@ -167,8 +191,14 @@ function Player({ video }: { video: PlayerVideo }) {
             poster={video.media.poster}
             src={video.media.video}
             onLoadedMetadata={onLoaded}
-            onTimeUpdate={(e) => setNow(e.currentTarget.currentTime)}
+            onTimeUpdate={(e) => {
+              setNow(e.currentTarget.currentTime);
+              record.onTimeUpdate();
+            }}
+            onSeeking={record.onSeeking}
             onSeeked={(e) => setNow(e.currentTarget.currentTime)}
+            onPause={record.onPause}
+            onEnded={record.onEnded}
             className="aspect-video w-full rounded-lg border bg-foreground"
             aria-label={video.title[lang]}
           >

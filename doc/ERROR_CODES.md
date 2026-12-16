@@ -327,7 +327,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `HELP_UPLOAD_FINISHED` | 409 | 1× | — |
 | `HELP_UPLOAD_NOT_FOUND` | 404 | 1× | — |
 | `HELP_VIDEO_FORBIDDEN` | 403 | 1× | — |
-| `HELP_VIDEO_NOT_FOUND` | 404 | 3× | — |
+| `HELP_VIDEO_NOT_FOUND` | 404 | 4× | — |
 | `HELP_VIDEO_NOT_SHIPPED` | 404 | 1× | — |
 | `HELP_VIDEO_NO_FILE` | 404, 409 | 2× | — |
 | `HELP_VIDEO_STALE` | 409 | 1× | — |

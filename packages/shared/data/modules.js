@@ -296,6 +296,13 @@ const MODULE_NAMES = {
       "Le site web public: ses pages, articles, thème, textes, documents et profil IA.",
     ],
   ),
+  "MOD-81": M(
+    ["Help Center: Video Viewers", "Centre d'aide: Spectateurs des vidéos"],
+    [
+      "See who opened each training video, how many times, how long they watched it and who has not opened it yet.",
+      "Voir qui a ouvert chaque vidéo de formation, combien de fois, combien de temps il l'a regardée et qui ne l'a pas encore ouverte.",
+    ],
+  ),
 };
 
 /** The five Smart Comms tabs, in the order the tab bar draws them. */

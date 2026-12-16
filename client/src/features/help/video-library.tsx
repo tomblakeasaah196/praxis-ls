@@ -27,6 +27,7 @@ import { PageHeader } from "@/components/data-list";
 import { HubCrumb } from "@/components/tabbed-hub";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Pill } from "@/components/ui/pill";
 import { EmptyState, ErrorState, LoadingRow } from "@/components/ui/states";
 import {
   fetchLibrary,
@@ -68,6 +69,13 @@ function VideoCard({ v, lang }: { v: LibraryVideo; lang: Lang }) {
           <span className="absolute bottom-2 right-2 rounded bg-background/90 px-1.5 py-0.5 text-xs font-medium tabular-nums">
             {formatMoment(v.duration)}
           </span>
+          {v.seen && (
+            <span className="absolute left-2 top-2">
+              <Pill tone={v.seen === "finished" ? "ok" : "blue"}>
+                <>{v.seen === "finished" ? tr("Finished") : tr("Watched")}</>
+              </Pill>
+            </span>
+          )}
         </div>
         <div className="space-y-1 p-3">
           {series && <div className="eyebrow">{series}</div>}

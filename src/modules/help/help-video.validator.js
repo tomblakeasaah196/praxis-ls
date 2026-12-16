@@ -28,6 +28,17 @@ const startUpload = body(
   }).strict(),
 );
 
+const viewParams = params(z.object({ slug, viewId: uuid }).strict());
+
+/** What the player has counted for one opening so far: seconds played, furthest point, ended. */
+const viewProgress = body(
+  z.object({
+    watched: z.number().min(0).max(24 * 3600),
+    furthest: z.number().min(0).max(24 * 3600),
+    ended: z.boolean().optional(),
+  }).strict(),
+);
+
 const setState = body(z.object({ state: z.enum(["draft", "published"]) }).strict());
 
 /** A piece arrives as raw bytes, at most one piece long. */
@@ -44,6 +55,8 @@ module.exports = {
   uploadParams,
   pieceParams,
   ticketParams,
+  viewParams,
+  viewProgress,
   startUpload,
   setState,
   pieceBody,
