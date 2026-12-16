@@ -44,6 +44,17 @@ function ConfirmHarness({
 }
 
 describe("useConfirm", () => {
+  // Found filming Control (16/12/2026): the title truncated like a form's,
+  // so a role page asked "Replace this role's access with a cop…". The title
+  // of a confirmation is the question; it wraps instead.
+  it("wraps the question rather than cutting it off", async () => {
+    render(<ConfirmHarness onResult={vi.fn()} />);
+    await userEvent.click(screen.getByRole("button", { name: "Delete" }));
+    const dialog = await screen.findByRole("dialog");
+    const title = within(dialog).getByText("Delete this conversation for ever?");
+    expect(title).not.toHaveClass("truncate");
+  });
+
   it("shows nothing until asked", () => {
     render(<ConfirmHarness onResult={vi.fn()} />);
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();

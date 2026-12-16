@@ -150,6 +150,9 @@ async function removeAll(c, clientId, inviteIds) {
     "UPDATE document_vault SET status = 'ARCHIVED', client_id = NULL, entity_ref = COALESCE(entity_ref, 'client:' || $1::text) WHERE client_id = $1",
     [clientId],
   );
+  // Its open compliance flags close with it: left open, Compliance Flags listed them under a bare
+  // "client:<uuid>" with Upload buttons for a party that no longer exists (filming Control, 16/12/2026).
+  await c.query("UPDATE compliance_flag SET resolved_at = now() WHERE entity_ref = 'client:' || $1::text AND resolved_at IS NULL", [clientId]);
   const { rowCount } = await c.query("DELETE FROM client_master WHERE client_id = $1 AND registration_status = 'DRAFT'", [clientId]);
   return rowCount;
 }

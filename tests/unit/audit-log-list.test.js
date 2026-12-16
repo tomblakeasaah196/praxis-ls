@@ -3,7 +3,7 @@
 // server, Load More by keyset, and names instead of UUIDs.
 
 const repo = require("../../src/modules/security/audit_ledger/audit_ledger.repo");
-const { labelsFor } = require("../../src/modules/security/audit_ledger/entity-label");
+const { labelsFor, refsNamed } = require("../../src/modules/security/audit_ledger/entity-label");
 
 function fakeClient(rows) {
   const calls = [];
@@ -48,6 +48,21 @@ describe("audit log search", () => {
     expect(sql).not.toContain("50%");
   });
 
+  test("the records and people named by the search are parameters too", async () => {
+    const client = fakeClient([]);
+    await repo.searchLog(client, {
+      q: "Nadège",
+      limit: 50,
+      entityRefs: ["app_user:u-1", "user_capability:u-1"],
+      actorIds: ["u-1"],
+    });
+    const { sql, params } = client.calls[0];
+    expect(sql).toContain("entity_ref = ANY($2::text[])");
+    expect(sql).toContain("actor_user_id::text = ANY($3::text[])");
+    expect(params[1]).toEqual(["app_user:u-1", "user_capability:u-1"]);
+    expect(params[2]).toEqual(["u-1"]);
+  });
+
   test("no search, no WHERE", async () => {
     const client = fakeClient([]);
     await repo.searchLog(client, { limit: 50 });
@@ -86,5 +101,50 @@ describe("audit log names", () => {
     const out = await labelsFor(req, [`employee:${ID_A}`]);
     expect(out.size).toBe(0);
     expect(tenant.calls.some((c) => c.sql.startsWith("ROLLBACK TO SAVEPOINT"))).toBe(true);
+  });
+});
+
+// Found filming Control (16/12/2026): the ledger holds ids, and the actor's
+// name snapshot is mostly empty, so searching "Nadège" found neither what was
+// done to her access nor what she did. The search now matches names.
+describe("audit log search by name", () => {
+  const NADEGE = "33333333-3333-4333-8333-333333333333";
+  const CLIENT = "44444444-4444-4444-8444-444444444444";
+
+  function dbs() {
+    const identity = fakeClient((sql, p) => (/FROM app_user/.test(sql) && /Nad/.test(p[0]) ? [{ id: NADEGE }] : []));
+    const tenant = fakeClient((sql, p) => (/FROM client_master/.test(sql) && /Brass/.test(p[0]) ? [{ id: CLIENT }] : []));
+    return { identity, tenant, req: { identityDb: (fn) => fn(identity), tenantDb: (fn) => fn(tenant) } };
+  }
+
+  test("a person: every ref that points at them, and their id as the one who acted", async () => {
+    const { req, identity } = dbs();
+    const out = await refsNamed(req, "Nadège");
+    expect(out.refs).toEqual(expect.arrayContaining([`app_user:${NADEGE}`, `user_capability:${NADEGE}`]));
+    expect(out.userIds).toEqual([NADEGE]);
+    const select = identity.calls.find((c) => /FROM app_user/.test(c.sql));
+    expect(select.params).toEqual(["%Nadège%"]);
+    // One query per table, however many prefixes point at it.
+    expect(identity.calls.filter((c) => /FROM app_user/.test(c.sql))).toHaveLength(1);
+  });
+
+  test("a client: both prefixes its writers use", async () => {
+    const { req } = dbs();
+    const out = await refsNamed(req, "Brasseries");
+    expect(out.refs).toEqual(expect.arrayContaining([`client:${CLIENT}`, `client_master:${CLIENT}`]));
+    expect(out.userIds).toEqual([]);
+  });
+
+  test("one letter asks nothing, and a missing table does not throw", async () => {
+    const { req, identity, tenant } = dbs();
+    expect(await refsNamed(req, "N")).toEqual({ refs: [], userIds: [] });
+    expect(identity.calls.length + tenant.calls.length).toBe(0);
+    const broken = fakeClient([]);
+    broken.query = async (sql) => {
+      if (sql.startsWith("SELECT")) throw new Error("relation does not exist");
+      return { rows: [] };
+    };
+    const out = await refsNamed({ identityDb: (fn) => fn(broken), tenantDb: (fn) => fn(broken) }, "Serge");
+    expect(out).toEqual({ refs: [], userIds: [] });
   });
 });
