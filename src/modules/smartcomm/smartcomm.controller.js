@@ -73,6 +73,8 @@ module.exports = {
   members: A((c, req) => service.listMembers(c, { groupId: req.params.id, actor: req.user })),
   addMember: C((c, req) => service.addMember(c, { groupId: req.params.id, userId: req.body.user_id, memberRole: req.body.member_role, actor: actor(req) })),
   removeMember: A((c, req) => service.removeMember(c, { groupId: req.params.id, userId: req.params.userId, actor: actor(req) })),
+  /** The retired Mute (routes: muteSunset): nothing is muted, whatever was asked. */
+  muteRetired: (_req, res) => res.json({ data: { muted: false } }),
   pin: A((c, req) => service.setPinned(c, { groupId: req.params.id, pinned: req.body.pinned === true, actor: actor(req) })),
   /**
    * The thread, and the link cards for the page that was just read.

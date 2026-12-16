@@ -15,6 +15,7 @@
 const express = require("express");
 const { authMiddleware } = require("../../middleware/auth");
 const { requirePermission } = require("../../middleware/rbac");
+const { deprecate } = require("../../middleware/api-version");
 const c = require("./smartcomm.controller");
 const v = require("./smartcomm.validator");
 const { singleFile } = require("../../shared/http/upload.middleware");
@@ -106,6 +107,14 @@ router.get("/channels/:id/shared", view, c.sharedMedia);
 router.post("/channels/:id/leave", view, c.leave);
 // Own-preference writes: per-user rows keyed on the caller. See the note above.
 router.post("/channels/:id/pin", view, v.flag, c.pin);
+// Mute is gone (16/12/2026): everyone is told of every message. An app opened
+// before the update may still send it, so for one window it answers that
+// nothing is muted instead of a 404, and the headers say it is going.
+const muteSunset = deprecate({
+  sunset: "2027-03-31",
+  reason: "Chat no longer has Mute: everyone is told of every message.",
+});
+router.post("/channels/:id/mute", muteSunset, view, c.muteRetired);
 router.post("/channels/:id/read", view, c.markRead);
 router.get("/channels/:id/draft", view, c.getDraft);
 router.put("/channels/:id/draft", view, v.draft, c.saveDraft);

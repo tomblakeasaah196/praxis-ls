@@ -2,12 +2,12 @@
   "generated_by": "scripts/check-api-contract.js",
   "api_version": "v1",
   "modules_mounted": 141,
-  "route_count": 2161,
+  "route_count": 2171,
   "tiers": {
     "public": 98,
     "self-scoped": 168,
     "pick-list": 15,
-    "gated": 1880
+    "gated": 1890
   },
   "routes": {
     "DELETE /api/platform/escalation/rules/:id": {
@@ -712,6 +712,12 @@
       "validated": false,
       "tier": "gated"
     },
+    "DELETE /api/tenant/smartcomm/channels/:id/photo": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
     "DELETE /api/tenant/smartcomm/messages/:messageId": {
       "auth": true,
       "rbac": true,
@@ -803,6 +809,12 @@
       "tier": "gated"
     },
     "DELETE /api/tenant/talent-pool/:id": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "DELETE /api/tenant/tax-jurisdictions/:id/codes/:codeId": {
       "auth": true,
       "rbac": true,
       "validated": false,
@@ -1073,6 +1085,12 @@
       "tier": "gated"
     },
     "GET /api/platform/help-videos/:slug/preview": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "GET /api/platform/help-videos/folders": {
       "auth": true,
       "rbac": true,
       "validated": false,
@@ -5758,6 +5776,12 @@
       "validated": false,
       "tier": "gated"
     },
+    "GET /api/tenant/smartcomm/channels/:id/shared": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
     "GET /api/tenant/smartcomm/colleagues": {
       "auth": true,
       "rbac": true,
@@ -6276,6 +6300,12 @@
       "validated": false,
       "tier": "gated"
     },
+    "GET /api/tenant/treasury-accounts/summary": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
     "GET /api/tenant/treasury-categories/": {
       "auth": true,
       "rbac": true,
@@ -6283,6 +6313,12 @@
       "tier": "gated"
     },
     "GET /api/tenant/treasury-categories/:id": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "GET /api/tenant/treasury-categories/parents": {
       "auth": true,
       "rbac": true,
       "validated": false,
@@ -11650,6 +11686,12 @@
     "POST /api/tenant/smartcomm/channels/:id/mute": {
       "auth": true,
       "rbac": true,
+      "validated": true,
+      "tier": "gated"
+    },
+    "POST /api/tenant/smartcomm/channels/:id/photo": {
+      "auth": true,
+      "rbac": true,
       "validated": false,
       "tier": "gated"
     },
@@ -12176,6 +12218,18 @@
       "tier": "gated"
     },
     "POST /api/tenant/treasury-accounts/:id/authorisation-letter": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "POST /api/tenant/treasury-accounts/:id/change-requests/:crid/approve": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "POST /api/tenant/treasury-accounts/:id/change-requests/:crid/reject": {
       "auth": true,
       "rbac": true,
       "validated": false,
@@ -12950,6 +13004,12 @@
       "tier": "gated"
     },
     "PUT /api/tenant/smartcomm/channels/:id/draft": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "PUT /api/tenant/smartcomm/channels/:id/members/:userId/role": {
       "auth": true,
       "rbac": true,
       "validated": false,
