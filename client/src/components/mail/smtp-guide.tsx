@@ -43,7 +43,7 @@ export function SmtpErrorGuide({
       )}
     >
       <summary className="flex cursor-pointer select-none items-center gap-2 px-2.5 py-2 font-medium text-foreground">
-        <span aria-hidden>🛠</span> How to fix this — {guide.title}
+        <span aria-hidden>🛠</span> How to fix this: {guide.title}
         <span
           className={cn(
             "ml-auto text-muted-foreground transition-transform",

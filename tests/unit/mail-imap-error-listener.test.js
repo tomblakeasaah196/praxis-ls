@@ -101,6 +101,13 @@ describe("imapflow late errors", () => {
     expect(isImapAuthFailure(refused)).toBe(true);
   });
 
+  test("a line that dropped during sign-in is not a wrong password either (MBX-06)", () => {
+    const { isImapAuthFailure, describeImapFailure } = require("../../src/modules/mail/mail/smtp-error.map");
+    const dropped = Object.assign(new Error("Connection not available"), { authenticationFailed: true });
+    expect(isImapAuthFailure(dropped)).toBe(false);
+    expect(describeImapFailure(dropped, null).message).not.toMatch(/rejected this mailbox's sign-in/);
+  });
+
   test("every client the adapter builds listens for errors", () => {
     const imap = provider()._imapClient();
     expect(imap.listenerCount("error")).toBeGreaterThanOrEqual(1);

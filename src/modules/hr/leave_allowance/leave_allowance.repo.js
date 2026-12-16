@@ -262,7 +262,7 @@ module.exports = {
     return rows[0] || null;
   },
 
-  /* ── Personal allowances (15440) ────────────────────────────────────────── */
+  /* ── Personal allowances (15450) ────────────────────────────────────────── */
 
   /** Every personal allowance, or one person's, with who and what it is for. */
   async listOverrides(client, { employeeId = null } = {}) {

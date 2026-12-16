@@ -555,6 +555,20 @@ describe("retry — the verb a failed row was missing", () => {
   });
 });
 
+/* ── The Outbox list ─────────────────────────────────────────────────────── */
+
+describe("each mailbox's Outbox lists its own (MBX-06)", () => {
+  test("the mailbox asked for is passed down", async () => {
+    repo.listQueued.mockResolvedValueOnce([]);
+    await outbox.listQueued({}, { user_id: "u1" }, { connection_id: "0f8fad5b-d9cb-469f-a165-70867728950e" });
+    expect(repo.listQueued).toHaveBeenCalledWith({}, "u1", expect.objectContaining({ connectionId: "0f8fad5b-d9cb-469f-a165-70867728950e" }));
+  });
+
+  test("an id that is not a mailbox id is refused, not sent to the database", () => {
+    expect(() => outbox.listQueued({}, { user_id: "u1" }, { connection_id: "nope" })).toThrow(/mailbox id/);
+  });
+});
+
 /* ── The flusher ──────────────────────────────────────────────────────────── */
 
 describe("flushing", () => {
@@ -565,6 +579,15 @@ describe("flushing", () => {
     expect(d.recordOutbound).toHaveBeenCalled();
     expect(repo.markSent).toHaveBeenCalledWith({}, "q-1", "msg-1");
     expect(res).toMatchObject({ status: "SENT", message_id: "msg-1" });
+  });
+
+  test("the Message-ID the provider sent under is the one recorded (MBX-05)", async () => {
+    mockSendEmail.mockResolvedValueOnce({ externalMessageId: "g-1", messageIdHeader: "<CAgmail-1@mail.gmail.test>" });
+    const d = deps();
+    await outbox.flushOne({}, queued(), d);
+    expect(d.recordOutbound).toHaveBeenCalledWith({}, expect.anything(), expect.objectContaining({
+      messageIdHeader: "<CAgmail-1@mail.gmail.test>",
+    }));
   });
 
   test("sandbox rows use the sink without resolving or touching a live transport", async () => {

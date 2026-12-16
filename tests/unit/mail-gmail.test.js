@@ -299,6 +299,24 @@ test("a send carries the engine's Message-ID and stamp", async () => {
   expect(raw).toMatch(/X-Praxis-Origin: 1/);
 });
 
+test("a send hands back the Message-ID Gmail sent under, which a reply will name (MBX-05)", async () => {
+  axios
+    .mockResolvedValueOnce({ data: { id: "s1", threadId: "t1" } })
+    .mockResolvedValueOnce({ data: { id: "s1", payload: { headers: [{ name: "Message-Id", value: "<CAgmail-1@mail.gmail.test>" }] } } });
+  const res = await provider().sendEmail({ to: "a@b.test", subject: "x", bodyText: "y", messageId: "<praxis-1@b.test>" });
+  expect(axios.mock.calls[1][0].url).toContain("/messages/s1");
+  expect(axios.mock.calls[1][0].params).toEqual({ format: "metadata", metadataHeaders: ["Message-ID"] });
+  expect(res).toEqual({ externalMessageId: "s1", threadKey: "t1", messageIdHeader: "<CAgmail-1@mail.gmail.test>" });
+});
+
+test("a send whose read-back fails is still a send", async () => {
+  axios
+    .mockResolvedValueOnce({ data: { id: "s1", threadId: "t1" } })
+    .mockRejectedValueOnce(Object.assign(new Error("boom"), { response: { status: 500, data: {} } }));
+  const res = await provider().sendEmail({ to: "a@b.test", subject: "x", bodyText: "y" });
+  expect(res).toEqual({ externalMessageId: "s1", threadKey: "t1", messageIdHeader: null });
+});
+
 test("an inline image with a Content-ID and no filename is kept, and marked inline", async () => {
   // Requiring a filename dropped exactly these parts, so the cid: in the HTML
   // pointed at nothing that was ever stored.

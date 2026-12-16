@@ -42,7 +42,7 @@ const SICK = {
 };
 
 /** Stands in for the ledger, including the partial unique index that makes a
- *  re-run a no-op, and the personal allowances (15440). */
+ *  re-run a no-op, and the personal allowances (15450). */
 function fakeLedger({ types = [ANNUAL, SICK], roster, seed = [], overrides = [] } = {}) {
   const rows = [...seed];
   jest.spyOn(repo, "listTypes").mockResolvedValue(types);
@@ -103,7 +103,7 @@ describe("leave accrual", () => {
   });
 
   it("grants a yearly type its whole allowance once, on 1 January", async () => {
-    // Owner, 16 Dec 2026. Before 15440 sick leave got nothing at all, so every
+    // Owner, 16 Dec 2026. Before 15450 sick leave got nothing at all, so every
     // approval was refused for "0 days available".
     const rows = fakeLedger({ roster: ONE });
     await accrueOn({}, { today: TODAY });
@@ -183,7 +183,7 @@ describe("leave accrual", () => {
   });
 });
 
-describe("personal allowances (15440)", () => {
+describe("personal allowances (15450)", () => {
   afterEach(() => jest.restoreAllMocks());
 
   const own = (patch) => ({
@@ -270,7 +270,7 @@ describe("personal allowances (15440)", () => {
   });
 });
 
-describe("use it or lose it (15440)", () => {
+describe("use it or lose it (15450)", () => {
   afterEach(() => jest.restoreAllMocks());
 
   const JAN = new Date("2027-01-01T03:00:00Z");

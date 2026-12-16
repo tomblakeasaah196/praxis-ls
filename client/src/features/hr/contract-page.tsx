@@ -209,6 +209,14 @@ function ReviewStrip({
             ) : (
               <span>{w.message}</span>
             )}
+            {w.fix && (
+              <AccessLink
+                to={`/master/corporate-entities/${w.fix.entity_id}?tab=${encodeURIComponent(w.fix.tab)}`}
+                className="shrink-0 text-primary-ink underline"
+              >
+                {tr("Add It on the Company")}
+              </AccessLink>
+            )}
           </li>
         ))}
       </ul>

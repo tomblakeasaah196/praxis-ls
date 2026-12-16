@@ -78,7 +78,7 @@ const adjust = z.object({
 });
 
 /**
- * One person's own allowance of one leave type (15440). `days` is in the
+ * One person's own allowance of one leave type (15450). `days` is in the
  * type's unit: a month for annual leave, a year for one granted on 1 January.
  * The reason is what the HR record shows beside it, so it must say something.
  */

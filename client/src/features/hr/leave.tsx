@@ -140,7 +140,7 @@ function BalanceHint({
         {days(b.balance)}
       </span>{" "}
       available for {b.period_year}: {days(b.accrued + b.carried)} earned, {days(b.taken)} taken.
-      {/* Annual leave waits for the first anniversary of service (15440):
+      {/* Annual leave waits for the first anniversary of service (15450):
           said before the dates are typed, not only in the refusal after. */}
       {b.available_from && b.available_from > new Date().toISOString().slice(0, 10) && (
         <span className="block font-medium text-foreground">
@@ -577,7 +577,7 @@ export function LeavePage() {
           (can("edit") || can("create")) && (
             <div className="flex flex-wrap gap-2">
               {/* Leave Settings changes what every balance is measured against:
-                  `edit` on MOD-15, the grant its writes take (15440). */}
+                  `edit` on MOD-15, the grant its writes take (15450). */}
               {can("edit") && (
                 <PageSettingsButton label={tr("Leave Settings")} onClick={() => navigate("/hr/leave/settings")} />
               )}

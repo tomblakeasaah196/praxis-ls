@@ -5,7 +5,7 @@
  * composes, rather than in the job, so a module never has to require a job
  * handler.
  *
- * ── WHAT ONE RUN DOES (15440, owner decisions of 16 Dec 2026) ─────────────
+ * ── WHAT ONE RUN DOES (15450, owner decisions of 16 Dec 2026) ─────────────
  *
  *   1. CREDITS. A monthly type (annual leave) earns its rate for each month
  *      served this year; a yearly type (sick, maternity, compassionate) gets

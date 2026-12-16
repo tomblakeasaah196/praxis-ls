@@ -120,7 +120,7 @@ function cardHtml({ width, p, c, co, model }) {
   // full signature (including motto and contact details) in the HTML source.
   // When no image exists, the full styled text block below is used instead.
   const [resolvedName, resolvedTitle] = textContent(model).split("\n");
-  const alt = [resolvedName, resolvedTitle, co.legal_name].filter(Boolean).join(" — ") || "Email signature";
+  const alt = [resolvedName, resolvedTitle, co.legal_name].filter(Boolean).join(", ") || "Email signature";
 
   const image = src
     ? `<tr><td style="padding:0 0 14px 0"><img src="${esc(src)}" alt="${esc(alt)}" width="${width}" style="display:block;width:${width}px;max-width:100%;height:auto;border:0;outline:none;text-decoration:none" /></td></tr>`
@@ -146,6 +146,7 @@ function cardHtml({ width, p, c, co, model }) {
     // text block to the image above it without repeating anything.
     p.job_title
       && `<div style="font-family:${CARD_FONT};font-size:12px;color:#475569;line-height:18px;padding-top:1px">`
+        // @dash:keep a drawn mark in the card's colour, not punctuation in a sentence
         + `<span style="color:${warm};font-weight:bold">—</span>&nbsp; ${esc(p.job_title)}</div>`,
     co.legal_name
       && `<div style="font-family:${CARD_FONT};font-size:12px;color:#334155;line-height:18px;padding-top:6px">${esc(co.legal_name)}</div>`,

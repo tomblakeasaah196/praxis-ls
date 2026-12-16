@@ -214,7 +214,8 @@ async function loadEntity(client, entityId) {
     : await client.query(
       `${ENTITY_SELECT} WHERE ce.is_active IS DISTINCT FROM false ORDER BY ce.created_at LIMIT 1`,
     );
-  const entity = decorateEntity(rows[0] || null);
+  // EMP-08: the legal line's RCCM and NIU come from Registrations.
+  const entity = decorateEntity(await require("../../master/entity-facts").withFacts(client, rows[0] || null));
   if (entity) {
     // Only the rows somebody ticked for the signature. None ticked is the
     // ordinary case, and the card then shows the canonical address above,

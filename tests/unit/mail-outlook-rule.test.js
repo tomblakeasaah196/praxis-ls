@@ -87,6 +87,23 @@ describe("case MERGED: a new subject written inside an old chain is a new conver
   });
 });
 
+describe("a reply to mail sent from a Google mailbox (MBX-05)", () => {
+  // Praxis wrote one Message-ID; Gmail sent the message under its own, and
+  // that is the id the customer's reply names. With the provider's id
+  // recorded on the sent row, the reply finds its parent.
+  const sent = row("gmail-assigned-1", "thr-sent", "Delivery slot for Friday");
+  const reply = row("cust-1", "?", "Re: Delivery slot for Friday", { inReplyTo: "gmail-assigned-1", refs: ["gmail-assigned-1"] });
+
+  test("joins the conversation it answers", () => {
+    expect(t.pickConversation(arriving(reply), [sent])).toBe("thr-sent");
+  });
+
+  test("with only the id Praxis wrote on record, it found nothing (the fault)", () => {
+    const recordedOurs = row("praxis-written-1", "thr-sent", "Delivery slot for Friday");
+    expect(t.pickConversation(arriving(reply), [recordedOurs])).toBeNull();
+  });
+});
+
 describe("case SPLIT: a trimmed References list still finds its conversation", () => {
   const chain = carrierChain("thr-carrier", 12);
 

@@ -179,8 +179,13 @@ function isSmtpError(err) {
  * sentence ends by ruling the password out, because that is what an operator
  * retypes first. Without `where` the text is left exactly as imapflow gave it.
  */
-/** imapflow's words when the server closed the connection before sign-in. */
-const ALREADY_LOGGED_OUT = /^\s*already logged out\s*$/i;
+/**
+ * imapflow's words when the line dropped before sign-in finished. "Connection
+ * not available" carries the same AuthenticationFailure flag, so a healthy
+ * mailbox was told its sign-in was refused when the server had only hung up
+ * (MBX-06).
+ */
+const ALREADY_LOGGED_OUT = /^\s*(?:already logged out|connection not available)\s*$/i;
 
 const IMAP_AUTH_SNIFF = /authenticationfailed|invalid credentials|login failed|\[auth\]|authentication failed/i;
 

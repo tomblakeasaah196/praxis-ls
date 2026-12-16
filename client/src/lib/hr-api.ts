@@ -1607,7 +1607,7 @@ export const updateLeaveType = (
   >,
 ) => tenant<LeaveType>(`/leave/types/${id}`, { method: "PATCH", body: patch });
 
-/** One person's own allowance of one leave type (15440). `days` is a month's
+/** One person's own allowance of one leave type (15450). `days` is a month's
  *  worth for a type earned monthly, a year's for one granted on 1 January. */
 export type LeaveOverride = {
   override_id: string;
@@ -2222,6 +2222,8 @@ export type ContractWarning = {
   message: string;
   level?: "error" | "warning" | "info";
   field?: string | null;
+  /** A company fact the contract reads from its entity: where it is entered. */
+  fix?: { entity_id: string; tab: string } | null;
 };
 
 /** A contract whose term or probation runs out soon — the question nothing
@@ -2448,10 +2450,14 @@ export const previewContractTemplate = (
   });
 
 /** The company's contract defaults: what a field falls back to. */
-export type ContractConfig = {
+/** One entity's collective agreement (EMP-03): each entity is governed by its own. */
+export type ContractEntityConfig = {
+  entity_id: string;
+  legal_name: string;
   collective_agreement: { en: string; fr: string };
-  signing_place: { en: string; fr: string };
-  employer_cnps: string;
+};
+export type ContractConfig = {
+  entities: ContractEntityConfig[];
   weekly_hours: number | null;
   leave_days_per_month: number | null;
 };

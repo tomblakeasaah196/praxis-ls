@@ -158,7 +158,7 @@ function classifyProviderError({ error, description, httpStatus } = {}) {
   if (e === "invalid_grant") {
     return new AppError(
       "GOOGLE_GRANT_EXPIRED",
-      `Google no longer accepts this sign-in — sign in again to reconnect the mailbox${short ? ` (${short})` : ""}`,
+      `Google no longer accepts this sign-in. Sign in again to reconnect the mailbox${short ? ` (${short})` : ""}`,
       401,
     );
   }

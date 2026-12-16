@@ -457,10 +457,9 @@ const masterShape = {
     .optional()
     .nullable(),
   legal_form_jurisdiction: nullableLegalFormJurisdiction,
-  niu: nullableText,
-  rccm: nullableText,
+  // NIU, RCCM and the address are written on the Registrations and Addresses
+  // collections; the single-value columns were retired by migration 15440.
   country_code: countryCode,
-  address: nullableText,
   description: nullableText,
   industry: nullableText,
   website: nullableText,

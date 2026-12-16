@@ -285,13 +285,12 @@ function letterheadSource(entity, { addresses, registrations, config = null }) {
   const composed = registered
     ? [registered.line1, registered.line2, registered.po_box ? `PO Box ${registered.po_box}` : null, [registered.postal_code, registered.city].filter(Boolean).join(" "),
        registered.region, registered.country_code].filter((s) => s && String(s).trim()).join(", ")
-    : entity.address || null;
+    : null;
 
   const poBox = postal && postal.po_box ? String(postal.po_box).trim() : null;
 
-  // Registrations win over the legacy niu/rccm columns when present — 0515
-  // backfilled those columns into rows, so a divergence means someone edited the
-  // row, which is the newer intent.
+  // NIU and RCCM live only on the Registrations rows (migration 15440 retired
+  // the single-value columns).
   const byKind = {};
   for (const r of registrations) if (r.number) byKind[String(r.kind).toUpperCase()] = r.number;
 
@@ -309,10 +308,10 @@ function letterheadSource(entity, { addresses, registrations, config = null }) {
           [registered.line1, registered.line2].filter(Boolean).join(", ") || null,
           [registered.po_box ? `PO Box ${registered.po_box}` : null, [registered.postal_code, registered.city].filter(Boolean).join(" "), registered.region, registered.country_code].filter(Boolean).join(", ") || null,
         ].filter(Boolean)
-      : entity.address ? String(entity.address).split(/\r?\n/).map((l) => l.trim()).filter(Boolean) : [],
+      : [],
     country_code: entity.country_code,
-    niu: byKind.NIU || entity.niu || null,
-    rccm: byKind.RCCM || entity.rccm || null,
+    niu: byKind.NIU || null,
+    rccm: byKind.RCCM || null,
     vat_number: byKind.VAT || null,
     eori: byKind.EORI || null,
     other_registrations: registrations

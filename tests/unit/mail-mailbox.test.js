@@ -63,9 +63,13 @@ jest.mock("../../src/modules/mail/mail/mailbox.repo", () => ({
 jest.mock("../../src/modules/mail/mail/mail.repo", () => ({
   ensureDefaultConnection: jest.fn(async () => {}),
 }));
+jest.mock("../../src/modules/mail/mail/outbox.repo", () => ({
+  cancelForMailbox: jest.fn(async () => 0),
+}));
 
 const repo = require("../../src/modules/mail/mail/mailbox.repo");
 const mailRepo = require("../../src/modules/mail/mail/mail.repo");
+const outboxRepo = require("../../src/modules/mail/mail/outbox.repo");
 const mailbox = require("../../src/modules/mail/mail/mailbox.service");
 
 const C = {};
@@ -211,6 +215,17 @@ describe("archive", () => {
       C,
       expect.objectContaining({ eventTypeKey: "mailbox.archived" }),
     );
+  });
+
+  test("a retired mailbox's unsent mail is cancelled and counted in the audit (MBX-06)", async () => {
+    repo.getConnection.mockResolvedValue({ ...PERSONAL, kind: "SHARED" });
+    repo.listMembers.mockResolvedValue([]);
+    outboxRepo.cancelForMailbox.mockResolvedValueOnce(3);
+    await mailbox.archive(C, "c1", { user_id: "admin" });
+    expect(outboxRepo.cancelForMailbox).toHaveBeenCalledWith(C, "c1");
+    expect(repo.recordAccessAudit).toHaveBeenCalledWith(C, expect.objectContaining({
+      action: "MAILBOX_ARCHIVED", detail: expect.objectContaining({ unsent_cancelled: 3 }),
+    }));
   });
 
   test("archiving twice is a no-op", async () => {

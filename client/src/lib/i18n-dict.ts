@@ -1295,6 +1295,9 @@ export const en = {
     "The sentence the person confirms above their signature.": "The sentence the person confirms above their signature.",
     "Contract defaults saved.": "Contract defaults saved.",
     "Collective Agreement": "Collective Agreement",
+    "About the company facts a contract reads": "About the company facts a contract reads",
+    "Add It on the Company": "Add It on the Company",
+    "Each company's contracts name its own collective agreement. The employer CNPS number and the place of signature come from the company itself: its Registrations (type CNPS) and the town of its registered office.": "Each company's contracts name its own collective agreement. The employer CNPS number and the place of signature come from the company itself: its Registrations (type CNPS) and the town of its registered office.",
     "Place of Signature": "Place of Signature",
     "Employment Terms": "Employment Terms",
     "Employer CNPS Number": "Employer CNPS Number",
@@ -7567,7 +7570,7 @@ export const en = {
     "The first person told when the client writes, sends a document or asks for a quote.": "The first person told when the client writes, sends a document or asks for a quote.",
     "About also notify": "About also notify",
     "Told too, with the account manager and the CEO.": "Told too, with the account manager and the CEO.",
-    // Leave Settings (15440): company defaults, personal allowances, the first year.
+    // Leave Settings (15450): company defaults, personal allowances, the first year.
     "Leave Settings": "Leave Settings",
     "Leave Types": "Leave Types",
     "Leave Type": "Leave Type",
@@ -10285,6 +10288,9 @@ export const fr: Dict = {
     "The sentence the person confirms above their signature.": "La phrase que la personne confirme au-dessus de sa signature.",
     "Contract defaults saved.": "Valeurs par défaut des contrats enregistrées.",
     "Collective Agreement": "Convention collective",
+    "About the company facts a contract reads": "À propos des informations de la société reprises au contrat",
+    "Add It on the Company": "L'ajouter sur la société",
+    "Each company's contracts name its own collective agreement. The employer CNPS number and the place of signature come from the company itself: its Registrations (type CNPS) and the town of its registered office.": "Les contrats de chaque société citent sa propre convention collective. Le numéro CNPS employeur et le lieu de signature viennent de la société elle-même : ses Enregistrements (type CNPS) et la ville de son siège social.",
     "Place of Signature": "Lieu de signature",
     "Employment Terms": "Conditions d'emploi",
     "Employer CNPS Number": "N° employeur CNPS",
@@ -16546,7 +16552,7 @@ export const fr: Dict = {
     "The first person told when the client writes, sends a document or asks for a quote.": "La première personne prévenue quand le client écrit, envoie un document ou demande une cotation.",
     "About also notify": "À propos de notifier aussi",
     "Told too, with the account manager and the CEO.": "Prévenus aussi, avec le gestionnaire de compte et le DG.",
-    // Leave Settings (15440): company defaults, personal allowances, the first year.
+    // Leave Settings (15450): company defaults, personal allowances, the first year.
     "Leave Settings": "Paramètres des congés",
     "Leave Types": "Types de congé",
     "Leave Type": "Type de congé",

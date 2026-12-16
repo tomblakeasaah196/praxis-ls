@@ -272,14 +272,14 @@ test("fetchSince hydrates file attachments when hasAttachments is set", async ()
 test("createReply: createReply → patch body → send, returns new id + conversation", async () => {
   axios
     .mockResolvedValueOnce({
-      data: { id: "draft-1", conversationId: "conv-1" },
+      data: { id: "draft-1", conversationId: "conv-1", internetMessageId: "<ex-2@mail.test>" },
     }) // createReply
     .mockResolvedValueOnce({ data: {} }) // PATCH body
     .mockResolvedValueOnce({ data: {} }); // send
 
   const res = await provider().createReply("orig-id", { bodyText: "thanks" });
 
-  expect(res).toEqual({ externalMessageId: "draft-1", threadKey: "conv-1", providerThreadId: "conv-1" });
+  expect(res).toEqual({ externalMessageId: "draft-1", threadKey: "conv-1", providerThreadId: "conv-1", messageIdHeader: "<ex-2@mail.test>" });
   expect(axios).toHaveBeenNthCalledWith(
     1,
     expect.objectContaining({
@@ -346,7 +346,13 @@ test("listConversationIds reads ids and conversations only, a thousand to a page
 test("a send hands back its conversation, so the Sent row joins it", async () => {
   axios.mockResolvedValueOnce({ data: { id: "d1", conversationId: "conv-7" } }).mockResolvedValueOnce({ data: {} });
   expect(await provider().sendEmail({ to: "a@b.cm", subject: "x", bodyText: "y" }))
-    .toEqual({ externalMessageId: "d1", threadKey: "conv-7", providerThreadId: "conv-7" });
+    .toEqual({ externalMessageId: "d1", threadKey: "conv-7", providerThreadId: "conv-7", messageIdHeader: null });
+});
+
+test("a send hands back the Message-ID Exchange gave the draft, which a reply will name (MBX-05)", async () => {
+  axios.mockResolvedValueOnce({ data: { id: "d1", conversationId: "conv-7", internetMessageId: "<ex-1@mail.test>" } })
+    .mockResolvedValueOnce({ data: {} });
+  expect((await provider().sendEmail({ to: "a@b.test", subject: "x", bodyText: "y" })).messageIdHeader).toBe("<ex-1@mail.test>");
 });
 
 test("getMessage, which repair on open uses, still brings its attachments at once", async () => {
