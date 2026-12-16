@@ -69,7 +69,7 @@ export function ShareErrorModal({ errorId, onClose }: { errorId: string; onClose
   return (
     <Modal title="Share error" onClose={onClose} maxWidth={620}>
       {err ? (
-        <div className="empty">Couldn’t build share payload — {err}</div>
+        <div className="empty">Couldn’t build share payload: {err}</div>
       ) : !targets ? (
         <Loading />
       ) : (
@@ -100,7 +100,7 @@ export function ShareErrorModal({ errorId, onClose }: { errorId: string; onClose
             <div className="bd" style={{ padding: 12 }}>
               <div style={{ fontWeight: 600, fontSize: 13, marginBottom: 2 }}>In-House Notification</div>
               <div className="muted" style={{ fontSize: 11.5, marginBottom: 10 }}>
-                Send to a platform team member — appears in their bell, and stays there until read
+                Send to a platform team member. It appears in their bell and stays there until read
               </div>
               <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
                 <select value={toUser} onChange={(e) => setToUser(e.target.value)}>

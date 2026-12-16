@@ -83,7 +83,7 @@ async function set(c, { clientId, userId = null, actor = {} }) {
     if (!person || person.status !== "ACTIVE") {
       throw new AppError(
         "ACCOUNT_MANAGER_INACTIVE",
-        "Choose someone with an active login — client messages could not reach anyone else.",
+        "Choose someone with an active login: client messages could not reach anyone else.",
         422,
       );
     }
@@ -202,7 +202,7 @@ async function setAlsoNotify(c, { clientId, userIds = [], actor = {} }) {
     if (rows.length !== next.length) {
       throw new AppError(
         "ALSO_NOTIFY_INACTIVE",
-        "Choose people with an active login — anyone else could not be told about this client.",
+        "Choose people with an active login: anyone else could not be told about this client.",
         422,
       );
     }

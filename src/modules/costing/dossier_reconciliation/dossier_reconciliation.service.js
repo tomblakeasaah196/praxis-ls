@@ -205,7 +205,7 @@ async function ensureOpen(client, { dossierId, actor = {} }) {
   if (!costing || costing.status !== "APPROVED_LOCKED") {
     throw new AppError(
       "NO_APPROVED_COSTING",
-      "This file has no approved costing, so there is no budget to reconcile against. Approve the costing first — owner decision Q11: no spend on an operations file without one.",
+      "This file has no approved costing, so there is no budget to reconcile against. Approve the costing first. Owner decision Q11: no spend on an operations file without one.",
       422,
       { dossier_id: dossierId, costing_id: costing ? costing.costing_id : null, costing_status: costing ? costing.status : null },
     );
@@ -219,7 +219,7 @@ async function ensureOpen(client, { dossierId, actor = {} }) {
   // Belt and braces. `open` inserts ON CONFLICT DO NOTHING and falls back to a
   // SELECT, so the only way here is a row that was deleted between the two —
   // and every caller downstream reads `.status` off this.
-  if (!opened) throw new AppError("CONFLICT", "The reconciliation could not be opened — try again", 409);
+  if (!opened) throw new AppError("CONFLICT", "The reconciliation could not be opened. Try again", 409);
   return opened;
 }
 
@@ -390,7 +390,7 @@ async function mapUnaccounted(client, { dossierId, costEntryId, costingLineId, a
     throw new AppError(
       "BAD_STATE",
       header.status === "SETTLED"
-        ? "This reconciliation is settled. It re-opens on its own when the costing changes or more cash goes out — map the spend once it is back on Operations' desk."
+        ? "This reconciliation is settled. It re-opens on its own when the costing changes or more cash goes out. Map the spend once it is back on Operations' desk."
         : "This reconciliation is with Finance. Ask them to send it back before mapping spend onto it.",
       422,
       { status: header.status },
@@ -516,7 +516,7 @@ async function submit(client, { dossierId, note = null, actor = {}, ip = null })
   if (sheet.unaccounted.length) {
     throw new AppError(
       "UNACCOUNTED_SPEND",
-      `${sheet.unaccounted.length} cost(s) posted on this file are not on its approved costing — map each one to a budget line, or add it to the costing and re-approve.`,
+      `${sheet.unaccounted.length} cost(s) posted on this file are not on its approved costing. Map each one to a budget line, or add it to the costing and re-approve.`,
       422,
       { unaccounted: sheet.unaccounted },
     );
@@ -558,7 +558,7 @@ async function submit(client, { dossierId, note = null, actor = {}, ip = null })
  *  for the cash request. */
 async function reject(client, { dossierId, reason, actor = {}, ip = null }) {
   const text = String(reason || "").trim();
-  if (text.length < 3) throw new AppError("REASON_REQUIRED", "Say what is wrong with the figures — the preparer gets this verbatim", 422);
+  if (text.length < 3) throw new AppError("REASON_REQUIRED", "Say what is wrong with the figures: the preparer gets this verbatim", 422);
   const header = await repo.forDossier(client, dossierId);
   if (!header) throw new AppError("NOT_FOUND", "Reconciliation not found", 404);
   if (header.status !== "SUBMITTED") throw new AppError("BAD_STATE", `Cannot send back a ${header.status} reconciliation`, 422);
@@ -671,7 +671,7 @@ async function settle(client, { dossierId, returned = {}, actor = {}, ip = null 
       if (Math.abs(deltaHt) < 0.005) continue; // no-op: the ledger already agrees
 
       if (!spentOn) {
-        throw new AppError("SPENT_ON_REQUIRED", `Line "${l.label}" needs a spent date — say when the money left`, 422, { costing_line_id: l.costing_line_id, label: l.label });
+        throw new AppError("SPENT_ON_REQUIRED", `Line "${l.label}" needs a spent date: say when the money left`, 422, { costing_line_id: l.costing_line_id, label: l.label });
       }
 
       // Check the period BEFORE posting: offer the user a concrete alternative
@@ -839,7 +839,7 @@ async function settle(client, { dossierId, returned = {}, actor = {}, ip = null 
         if (receiptShort < -0.005 || returnShort < -0.005) {
           throw new AppError(
             "REGIE_OVER_RETIRED",
-            `Settling this file lower would leave régie advance ${adv.cash_request_ref || adv.regie_advance_id} over-retired: it already holds ${rules.round2(Number(adv.justified_amount))} justified and ${rules.round2(Number(adv.returned_amount))} returned, but the sheet now accounts for only ${rules.round2(receiptTarget)} spent and ${rules.round2(returnTarget)} returned against it. A régie retirement cannot be un-posted automatically — query the advance and adjust it before settling the file lower.`,
+            `Settling this file lower would leave régie advance ${adv.cash_request_ref || adv.regie_advance_id} over-retired: it already holds ${rules.round2(Number(adv.justified_amount))} justified and ${rules.round2(Number(adv.returned_amount))} returned, but the sheet now accounts for only ${rules.round2(receiptTarget)} spent and ${rules.round2(returnTarget)} returned against it. A régie retirement cannot be un-posted automatically. Query the advance and adjust it before settling the file lower.`,
             422,
             {
               regie_advance_id: adv.regie_advance_id,
@@ -1024,7 +1024,7 @@ async function invoiceGateFor(client, { dossierId, actor = {}, once = true }) {
   if (setting && setting.block_final_invoice === true) {
     throw new AppError(
       "RECONCILIATION_UNSETTLED",
-      `This file's reconciliation is ${status === "SUBMITTED" ? "submitted and awaiting settlement" : "still open"} — settle it before issuing the final invoice, or switch off block_final_invoice in Settings → Finance.`,
+      `This file's reconciliation is ${status === "SUBMITTED" ? "submitted and awaiting settlement" : "still open"}. Settle it before issuing the final invoice, or switch off block_final_invoice in Settings → Finance.`,
       422,
       { status, setting: "finance.reconciliation.block_final_invoice" },
     );

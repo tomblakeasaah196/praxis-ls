@@ -448,7 +448,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NOTHING_OUTSTANDING` | 409 | 1× | — |
 | `NOTHING_PUBLISHED` | 422 | 1× | — |
 | `NOTHING_REQUESTED` | 409 | 1× | — |
-| `NOTHING_TO_BILL` | 422 | 1× | — |
+| `NOTHING_TO_BILL` | — | 1× | — |
 | `NOTHING_TO_DISPATCH` | 409 | 1× | — |
 | `NOTHING_TO_DRAFT` | 422 | 1× | — |
 | `NOTHING_TO_POST` | 422 | 1× | — |

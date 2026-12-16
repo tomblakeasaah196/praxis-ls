@@ -288,7 +288,7 @@ async function publish(client, { serviceTypeId, actor = {} }) {
       throw new AppError("INACTIVE_SERVICE_TYPE", "Inactive service types cannot be published", 422);
     }
     if (!profile) {
-      throw new AppError("NOT_FOUND", "Web profile not found — create one before publishing", 404);
+      throw new AppError("NOT_FOUND", "Web profile not found. Create one before publishing", 404);
     }
     // cover_allowed is a server-side allowlist truth, not the FE checkbox.
     const enriched = { ...profile, cover_allowed: await isCoverAllowed(client, profile.cover_vault_id, serviceTypeId) };
@@ -374,7 +374,7 @@ async function uploadMedia(client, { serviceTypeId, role, dataUrl, originalName,
         // is no row to bind the doc to, and allowing it would orphan a
         // vault document. 404 NOT_FOUND is the right code: the resource
         // (the profile) the caller wants to act on does not exist.
-        throw new AppError("NOT_FOUND", "Web profile not found — create one before uploading media", 404);
+        throw new AppError("NOT_FOUND", "Web profile not found. Create one before uploading media", 404);
       }
       if (profile.is_published) {
         throw new AppError("LOCKED", "Unpublish before changing web profile media", 422);
@@ -684,7 +684,7 @@ async function replaceFaq(client, { serviceTypeId, rows, actor = {} }) {
   }
   return atomically(client, async () => {
     const profile = await repo.lockProfile(client, serviceTypeId);
-    if (!profile) throw new AppError("NOT_FOUND", "Web profile not found — create one before adding FAQ", 404);
+    if (!profile) throw new AppError("NOT_FOUND", "Web profile not found. Create one before adding FAQ", 404);
     const list = await repo.replaceFaq(client, serviceTypeId, rows);
     await audit(client, {
       actorUserId: actor.user_id || null,
@@ -722,7 +722,7 @@ async function replaceRelated(client, { serviceTypeId, relatedIds, actor = {} })
   }
   return atomically(client, async () => {
     const profile = await repo.lockProfile(client, serviceTypeId);
-    if (!profile) throw new AppError("NOT_FOUND", "Web profile not found — create one before adding related services", 404);
+    if (!profile) throw new AppError("NOT_FOUND", "Web profile not found. Create one before adding related services", 404);
     // Related is a metadata tweak, not a slug/media change — stays live
     // while published. Same reasoning as copy edits.
     const list = await repo.replaceRelated(client, serviceTypeId, relatedIds);

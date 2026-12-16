@@ -108,7 +108,7 @@ async function post(client, { id, entryDate, paidVia = "BANK", creditCoa = null,
 async function remove(client, { id, actor = {} }) {
   const row = await repo.get(client, id);
   if (!row) throw new AppError("NOT_FOUND", "Office expense not found", 404);
-  if (row.status !== "DRAFT") throw new AppError("ALREADY_POSTED", "A posted expense cannot be deleted — reverse its journal entry instead", 409);
+  if (row.status !== "DRAFT") throw new AppError("ALREADY_POSTED", "A posted expense cannot be deleted. Reverse its journal entry instead", 409);
   await client.query("BEGIN");
   try {
     await repo.remove(client, id);

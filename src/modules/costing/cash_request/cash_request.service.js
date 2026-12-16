@@ -184,7 +184,7 @@ async function applySpend(client, id, lines) {
   if (lines.length > existing.length) {
     throw new AppError(
       "LINE_COUNT_MISMATCH",
-      `This request has ${existing.length} line(s); the justification carries ${lines.length}. Justification records what was spent against the lines that were approved — it cannot add new ones.`,
+      `This request has ${existing.length} line(s); the justification carries ${lines.length}. Justification records what was spent against the lines that were approved. It cannot add new ones.`,
       422,
     );
   }
@@ -627,7 +627,7 @@ async function importCostingLines(client, { id, actor = {} }) {
   if (!ledger.can_fund) {
     throw new AppError(
       "COSTING_NOT_APPROVED",
-      `Costing ${ledger.doc_number || ""} is ${ledger.status} — only an approved costing can fund a cash request. Approve it, or request an unlock to amend it first.`.trim(),
+      `Costing ${ledger.doc_number || ""} is ${ledger.status}. Only an approved costing can fund a cash request. Approve it, or request an unlock to amend it first.`.trim(),
       403,
       { costing_id: ledger.costing_id, doc_number: ledger.doc_number, status: ledger.status },
     );
@@ -695,7 +695,7 @@ async function assertFundable(client, cr, { stage, overBudgetReason = null } = {
   if (!ledger.can_fund) {
     throw new AppError(
       "COSTING_NOT_APPROVED",
-      `Costing ${ledger.doc_number || ""} is ${ledger.status} — no cash can be raised against this file until its budget is approved.`.trim(),
+      `Costing ${ledger.doc_number || ""} is ${ledger.status}. No cash can be raised against this file until its budget is approved.`.trim(),
       403, where,
     );
   }
@@ -709,7 +709,7 @@ async function assertFundable(client, cr, { stage, overBudgetReason = null } = {
   if (unbudgeted.length) {
     throw new AppError(
       "EVERY_LINE_NEEDS_BUDGET",
-      `${unbudgeted.length} line(s) are not drawn from the costing. Every spend on an operations file goes through its budget — import the line from costing ${ledger.doc_number || ""}, or request an unlock and add it to the sheet first.`.trim(),
+      `${unbudgeted.length} line(s) are not drawn from the costing. Every spend on an operations file goes through its budget. Import the line from costing ${ledger.doc_number || ""}, or request an unlock and add it to the sheet first.`.trim(),
       422,
       { ...where, lines: unbudgeted.map((l) => ({ cash_request_line_id: l.cash_request_line_id, label: l.label })) },
     );
@@ -722,14 +722,14 @@ async function assertFundable(client, cr, { stage, overBudgetReason = null } = {
     if (stage === "APPROVE") {
       throw new AppError(
         "OVER_BUDGET",
-        `This request claims more than costing ${ledger.doc_number || ""} has left on ${breaches.length} line(s). Request an unlock, amend the budget, and approve it — then this can be approved.`.trim(),
+        `This request claims more than costing ${ledger.doc_number || ""} has left on ${breaches.length} line(s). Request an unlock, amend the budget, and approve it. Then this can be approved.`.trim(),
         422, { ...where, breaches },
       );
     }
     if (!String(overBudgetReason || "").trim()) {
       throw new AppError(
         "OVER_BUDGET_REASON_REQUIRED",
-        `This request claims more than costing ${ledger.doc_number || ""} has left on ${breaches.length} line(s). Say why, and ask for the costing to be unlocked and amended — it cannot be approved until it is.`.trim(),
+        `This request claims more than costing ${ledger.doc_number || ""} has left on ${breaches.length} line(s). Say why, and ask for the costing to be unlocked and amended. It cannot be approved until it is.`.trim(),
         422, { ...where, breaches },
       );
     }
@@ -751,7 +751,7 @@ async function transition(client, { id, to, entityId = null, date = null, reason
   // is the one thing the requester actually needs. The legacy recorded who and
   // when; recording WHY is what makes the reopen below worth having.
   if (to === "REJECTED" && !String(reason || "").trim()) {
-    throw new AppError("REJECTION_REASON_REQUIRED", "Say why this request is being rejected — the requester needs to know what to fix", 422);
+    throw new AppError("REJECTION_REASON_REQUIRED", "Say why this request is being rejected: the requester needs to know what to fix", 422);
   }
   // 12771 — the budget gates. Before BEGIN, so a refusal never opens and rolls
   // back a transaction, and re-checked at APPROVE against the ledger as it
@@ -1125,7 +1125,7 @@ async function justify(client, { id, lines = [], entityId = null, entryDate = nu
         if (open > 0 && !pol.allowPartialJustification) {
           throw new AppError(
             "ADVANCE_NOT_CLEARED",
-            `${Math.round(open * 100) / 100} of this advance is still open — record the unspent cash returned (or a write-off) before justifying the request`,
+            `${Math.round(open * 100) / 100} of this advance is still open. Record the unspent cash returned (or a write-off) before justifying the request`,
             422,
           );
         }
@@ -1148,7 +1148,7 @@ async function justify(client, { id, lines = [], entityId = null, entryDate = nu
         if (open > 0.005) {
           throw new AppError(
             "ADVANCE_NOT_CLEARED",
-            `This request draws on a régie advance for an operations file; the reconciliation settles it. ${Math.round(open * 100) / 100} is still outstanding — record it on the file's Budget Reconciliation.`,
+            `This request draws on a régie advance for an operations file; the reconciliation settles it. ${Math.round(open * 100) / 100} is still outstanding. Record it on the file's Budget Reconciliation.`,
             422,
           );
         }
@@ -1187,7 +1187,7 @@ async function justify(client, { id, lines = [], entityId = null, entryDate = nu
  */
 async function closeBalance(client, { id, reason = null, actor = {} }) {
   if (!String(reason || "").trim()) {
-    throw new AppError("REASON_REQUIRED", "Say why the balance of this request is not being paid — it releases budget back to the file", 422);
+    throw new AppError("REASON_REQUIRED", "Say why the balance of this request is not being paid: it releases budget back to the file", 422);
   }
   const peek = await repo.getCR(client, id);
   if (!peek) throw new AppError("NOT_FOUND", "Cash request not found", 404);

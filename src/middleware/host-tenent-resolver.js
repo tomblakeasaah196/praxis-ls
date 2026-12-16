@@ -159,7 +159,7 @@ async function applyTenant(req, res, next, meta, label) {
           new AppError(
             "MAINTENANCE_READ_ONLY",
             w && w.title
-              ? `${w.title} — changes are paused until maintenance finishes.`
+              ? `${w.title}: changes are paused until maintenance finishes.`
               : "Changes are paused while maintenance is in progress.",
             423,
             // Details let a client show a real countdown rather than the

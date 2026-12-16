@@ -113,7 +113,7 @@ function payState(totalTtc, paid) {
   const ttc = round2(Number(totalTtc || 0));
   const out = round2(Number(paid || 0));
   if (out > ttc) {
-    throw new AppError("OVER_PAID", `Payments total ${out} against an invoice of ${ttc} — ${round2(out - ttc)} more than it owes`, 422);
+    throw new AppError("OVER_PAID", `Payments total ${out} against an invoice of ${ttc}: ${round2(out - ttc)} more than it owes`, 422);
   }
   if (out <= 0) return "POSTED_LOCKED";
   return out >= ttc ? "PAID" : "POSTED_LOCKED";

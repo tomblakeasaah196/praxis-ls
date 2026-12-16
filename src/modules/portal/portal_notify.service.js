@@ -834,7 +834,7 @@ async function emailTeamMessage(c, { messageId, recipients = [], requestKey, act
   if (refused.length) {
     throw new AppError(
       "RECIPIENT_NOT_ALLOWED",
-      `${refused.join(", ")} cannot receive this conversation — only the client's portal users who can see it.`,
+      `${refused.join(", ")} cannot receive this conversation. Only the client's portal users who can see it can receive it.`,
       422,
       { recipients: refused },
     );

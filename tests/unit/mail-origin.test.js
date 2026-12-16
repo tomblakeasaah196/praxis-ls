@@ -17,7 +17,7 @@ describe("buildOriginHeaders", () => {
     });
   });
 
-  test("carries tenant, user, send point and connection", () => {
+  test("carries user and send point, and keeps the tenant and mailbox ids off the wire", () => {
     const h = origin.buildOriginHeaders({
       tenantSlug: "smartls",
       userId: "11111111-1111-1111-1111-111111111111",
@@ -25,12 +25,10 @@ describe("buildOriginHeaders", () => {
       connectionId: "22222222-2222-2222-2222-222222222222",
     });
     expect(h["X-Praxis-Origin"]).toBe("praxis-ls");
-    expect(h["X-Praxis-Tenant"]).toBe("smartls");
+    expect(h["X-Praxis-Tenant"]).toBeUndefined();
     expect(h["X-Praxis-User"]).toBe("11111111-1111-1111-1111-111111111111");
     expect(h["X-Praxis-Send-Point"]).toBe("invoice.issued");
-    expect(h["X-Praxis-Connection"]).toBe(
-      "22222222-2222-2222-2222-222222222222",
-    );
+    expect(h["X-Praxis-Connection"]).toBeUndefined();
   });
 });
 

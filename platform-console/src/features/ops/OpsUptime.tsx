@@ -39,7 +39,7 @@ export function OpsUptime() {
   const probe = () => {
     setBusy(true);
     ops.probeNow()
-      .then((r) => { toast(`Probed ${r.probed} host${r.probed === 1 ? "" : "s"} — ${r.down} down`); avail.reload(); incidents.reload(); })
+      .then((r) => { toast(`Probed ${r.probed} host${r.probed === 1 ? "" : "s"}: ${r.down} down`); avail.reload(); incidents.reload(); })
       .catch(fail)
       .finally(() => setBusy(false));
   };
@@ -72,10 +72,10 @@ export function OpsUptime() {
       {avail.loading ? (
         <Loading />
       ) : avail.error ? (
-        <Empty>Couldn’t load availability — {avail.error.message}</Empty>
+        <Empty>Couldn’t load availability: {avail.error.message}</Empty>
       ) : rows.length === 0 ? (
         <Empty>
-          No samples recorded. Start the uptime probe — until it runs, every host on this page is unmonitored,
+          No samples recorded. Start the uptime probe. Until it runs, every host on this page is unmonitored,
           which is not the same as healthy.
         </Empty>
       ) : (

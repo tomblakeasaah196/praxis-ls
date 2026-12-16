@@ -204,7 +204,7 @@ async function clientZip(c, { clientId, invoiceId, invoicePdf }) {
     const { buffer } = await vault.fetchBytes(c, it.doc_id);
     total += buffer.length;
     if (total > MAX_BUNDLE_BYTES) {
-      throw new AppError("BUNDLE_TOO_LARGE", "These documents are too large to download together — download them one by one", 413);
+      throw new AppError("BUNDLE_TOO_LARGE", "These documents are too large to download together. Download them one by one", 413);
     }
     const label = it.label && it.label !== nameOf(it) ? it.label : null;
     entries.push({ name: entryName(entries.length + 1, [label, nameOf(it)], extOf(it)), data: buffer });

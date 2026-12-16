@@ -314,7 +314,7 @@ function HistoryModal({ tenant, onClose }: { tenant: TenantHealth; onClose: () =
       </div>
 
       {loading ? <Loading /> : error ? (
-        <div className="muted">Couldn’t load history — {error.message}</div>
+        <div className="muted">Couldn’t load history: {error.message}</div>
       ) : rows.length === 0 ? (
         <div className="muted" style={{ fontSize: 13 }}>No samples in this window.</div>
       ) : (

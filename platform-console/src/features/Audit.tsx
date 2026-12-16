@@ -25,7 +25,7 @@ export function Audit() {
       {loading ? (
         <Loading />
       ) : error ? (
-        <Empty>Couldn’t load the audit trail — {error.message}</Empty>
+        <Empty>Couldn’t load the audit trail: {error.message}</Empty>
       ) : rows.length === 0 ? (
         <Empty>No platform actions recorded yet.</Empty>
       ) : (

@@ -413,8 +413,8 @@ function DomainsCard({ slug, t, onSaved }: { slug: string; t: TDetail; onSaved: 
       .then(() => {
         toast(
           surface === "public"
-            ? `${h} added — it serves the public site, not the workspace`
-            : `${h} added — it serves the workspace`,
+            ? `${h} added: it serves the public site, not the workspace`
+            : `${h} added: it serves the workspace`,
         );
         setHost("");
         onSaved();
@@ -474,7 +474,7 @@ function DomainsCard({ slug, t, onSaved }: { slug: string; t: TDetail; onSaved: 
                           ? "Set PUBLIC_INGRESS_IP so this can be checked"
                           : d.state === "proxied"
                           ? `proxied by Cloudflare · found ${d.resolved.join(", ")}`
-                          : `expected ${d.expected || "—"} · found ${d.resolved.join(", ") || "nothing"}`;
+                          : `expected ${d.expected || "nothing"} · found ${d.resolved.join(", ") || "nothing"}`;
                       return <span title={title}><Pill tone={p.tone}>{p.label}</Pill></span>;
                     })()}
                   </td>
@@ -497,7 +497,7 @@ function DomainsCard({ slug, t, onSaved }: { slug: string; t: TDetail; onSaved: 
                         (/settings, /login, every section) and /portal, which
                         invitation emails point at and which never moves. */}
                     {isPublic ? (
-                      <span className="mono muted" title="This host serves the site at its root — the prefix applies to workspace hosts only.">
+                      <span className="mono muted" title="This host serves the site at its root. The prefix applies to workspace hosts only.">
                         /
                       </span>
                     ) : (
@@ -575,7 +575,7 @@ function DomainsCard({ slug, t, onSaved }: { slug: string; t: TDetail; onSaved: 
         </dd>
         <dt>Still needed</dt>
         <dd className="muted">
-          DNS pointing at this server, and a TLS certificate for the domain — the
+          DNS pointing at this server, and a TLS certificate for the domain: the
           wildcard does not cover it.
         </dd>
       </dl>
@@ -613,10 +613,10 @@ function SandboxCard({ slug, t, onSaved }: { slug: string; t: TDetail; onSaved: 
     // 0 is the default and means "never" — wipes are manual. Anything above 0
     // hands a destructive job back to the cron, so it is worth typing on purpose.
     const n = parseInt(days, 10);
-    if (isNaN(n) || n < 0 || n > 365) { toast("Enter 0 (never) or 1–365 days", "bad"); return; }
+    if (isNaN(n) || n < 0 || n > 365) { toast("Enter 0 (never) or 1 to 365 days", "bad"); return; }
     setBusy(true);
     platform.setSandbox(slug, n)
-      .then(() => { toast(n === 0 ? "Auto-wipe off — wipes are manual" : "Sandbox auto-wipe → every " + n + " days"); onSaved(); })
+      .then(() => { toast(n === 0 ? "Auto-wipe off: wipes are manual" : "Sandbox auto-wipe → every " + n + " days"); onSaved(); })
       .catch(fail).finally(() => setBusy(false));
   };
   const auto = Number(t.sandbox_wipe_days ?? 0) > 0;

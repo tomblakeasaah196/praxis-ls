@@ -172,7 +172,7 @@ function assertCanLodge(to) {
   if (!to.signature_vault_id) {
     throw new AppError(
       "NO_SIGNED_COPY",
-      "Attach the client-signed copy before recording the declaration — the signature is the authorisation to declare.",
+      "Attach the client-signed copy before recording the declaration: the signature is the authorisation to declare.",
       422,
     );
   }

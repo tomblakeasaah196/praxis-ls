@@ -250,7 +250,7 @@ async function respond(client, { id, body, subject = null, attachmentDocIds = []
   if (!before.email) {
     throw new AppError(
       "NO_REPLY_ADDRESS",
-      "This enquiry carries no email address — record the outcome in the notes and close it instead",
+      "This enquiry carries no email address. Record the outcome in the notes and close it instead",
       422,
       { email: ["the enquiry was submitted without one"] },
     );

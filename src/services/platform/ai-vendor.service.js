@@ -121,7 +121,7 @@ async function setChatPrimary({ vendor, actorId = null }) {
   if (!CHAT_VENDORS.includes(vendor)) {
     throw new AppError(
       "VALIDATION_ERROR",
-      `"${vendor}" cannot be the primary chat provider — it does not answer chat calls. Choose one of: ${CHAT_VENDORS.join(", ")}.`,
+      `"${vendor}" cannot be the primary chat provider: it does not answer chat calls. Choose one of: ${CHAT_VENDORS.join(", ")}.`,
       422,
     );
   }
@@ -140,7 +140,7 @@ async function setChatPrimary({ vendor, actorId = null }) {
     );
     if (!rows[0]) {
       await cli.query("ROLLBACK");
-      throw new AppError("NOT_FOUND", `AI provider "${vendor}" is not configured — save its endpoint and key first.`, 404);
+      throw new AppError("NOT_FOUND", `AI provider "${vendor}" is not configured. Save its endpoint and key first.`, 404);
     }
     await cli.query(
       "INSERT INTO platform.platform_audit (actor_id, tenant_id, action, entity_ref, payload) VALUES ($1,NULL,$2,$3,$4)",

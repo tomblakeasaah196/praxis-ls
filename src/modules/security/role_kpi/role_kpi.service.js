@@ -83,7 +83,7 @@ async function put(client, { roleId, config, actor }) {
   if (defaultIds.length > MAX_BAND_TILES) {
     throw new AppError(
       "TOO_MANY_TILES",
-      `A band is four tiles — the layout promise. Got ${defaultIds.length}.`,
+      `A band is four tiles: the layout promise. Got ${defaultIds.length}.`,
       422,
     );
   }
@@ -102,7 +102,7 @@ async function put(client, { roleId, config, actor }) {
   if (hiddenIds.length) {
     throw new AppError(
       "KPI_NOT_LIVE",
-      `Not available yet — the picker will offer these when their tiles ship: ${hiddenIds.join(", ")}.`,
+      `Not available yet. The picker will offer these when their tiles ship: ${hiddenIds.join(", ")}.`,
       422,
     );
   }
@@ -121,7 +121,7 @@ async function put(client, { roleId, config, actor }) {
       const needs = [...new Set(strays.map((id) => `${id} → ${BY_ID.get(id).module} (can_read)`))];
       throw new AppError(
         "KPI_NOT_READABLE",
-        `This role cannot read the modules behind: ${needs.join(", ")}. Grant the module read access on the Permission matrix first — the matrix is decided before the band, never after.`,
+        `This role cannot read the modules behind: ${needs.join(", ")}. Grant the module read access on the Permission matrix first. The matrix is decided before the band, never after.`,
         422,
       );
     }

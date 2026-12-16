@@ -252,7 +252,7 @@ function appErrorMessages(raw) {
      that names `new AppError("X"` is not a call. */
   const src = raw
     .replace(/\/\*[\s\S]*?\*\//g, (c) => c.replace(/[^\n]/g, " "))
-    .replace(/^\s*\/\/.*$/gm, (c) => " ".repeat(c.length));
+    .replace(/^[ \t]*\/\/.*$/gm, (c) => " ".repeat(c.length));
   const out = [];
   const re = /new AppError\(/g;
   let m;

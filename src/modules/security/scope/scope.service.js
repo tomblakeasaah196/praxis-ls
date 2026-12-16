@@ -52,7 +52,7 @@ async function assertNoCycle(client, scopeId, parentScopeId) {
   if (rows.length) {
     throw new AppError(
       "SCOPE_CYCLE",
-      "That parent sits beneath this scope — it would make the organigramme loop",
+      "That parent sits beneath this scope: it would make the organigramme loop",
       422,
     );
   }

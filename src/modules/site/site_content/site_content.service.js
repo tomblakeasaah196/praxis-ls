@@ -455,7 +455,7 @@ async function updatePage(client, { pageId, patch, actor = {} }) {
   // other hat.
   if (patch.key && patch.key !== before.key && (reserved(patch.key) || reserved(before.key))) {
     throw new AppError("KEY_RESERVED", `The key "${reserved(patch.key) ? patch.key : before.key}" is reserved`, 422, {
-      key: ["reserved — this row is managed by Settings › Website › Wording"],
+      key: ["reserved: this row is managed by Settings › Website › Wording"],
     });
   }
   return atomically(client, async () => {

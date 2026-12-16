@@ -29,7 +29,7 @@ export function CallsPipeline() {
       {loading ? (
         <Loading />
       ) : error ? (
-        <Empty>Couldn’t load the call check — {error.message}</Empty>
+        <Empty>Couldn’t load the call check: {error.message}</Empty>
       ) : !latest ? (
         <Empty>
           The daily call check has not run yet. It runs once a day at a daytime hour
@@ -82,7 +82,7 @@ export function CallsPipeline() {
                 {data.history.map((h) => (
                   <span
                     key={h.run_id}
-                    title={`${fmtDateTime(h.started_at)} — ${h.status === "PASSED" ? "passed" : `failed: ${h.failed.join(", ") || "organisation checks"}`}`}
+                    title={`${fmtDateTime(h.started_at)}: ${h.status === "PASSED" ? "passed" : `failed: ${h.failed.join(", ") || "organisation checks"}`}`}
                   >
                     <Pill tone={h.status === "PASSED" ? "ok" : "bad"}>{h.status === "PASSED" ? "✓" : "✗"}</Pill>
                   </span>

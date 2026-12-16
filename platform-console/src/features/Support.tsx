@@ -67,7 +67,7 @@ export function Support() {
       {loading ? (
         <Loading />
       ) : error ? (
-        <Empty>Couldn’t load tickets — {error.message}</Empty>
+        <Empty>Couldn’t load tickets: {error.message}</Empty>
       ) : (
         <>
           <div className="toolbar">
@@ -213,7 +213,7 @@ function TicketModal({ ticket, onClose, onChanged }: { ticket: SupportTicket; on
         attachment_ids: readyImgs.map((r) => r.result!.attachment_id),
       })
       .then(async () => {
-        toast(internal ? "Internal note added" : "Reply sent — the organisation is being notified");
+        toast(internal ? "Internal note added" : "Reply sent. The organisation is being notified");
         setReplyBody("");
         setInternal(false);
         setReplyImgs([]);
@@ -269,7 +269,7 @@ function TicketModal({ ticket, onClose, onChanged }: { ticket: SupportTicket; on
         <div>
           <div className="f" style={{ marginBottom: 4 }}>Thread</div>
           {(t.replies || []).length === 0 ? (
-            <div className="muted" style={{ fontSize: 12 }}>No replies yet — the answer the organisation is waiting for goes below.</div>
+            <div className="muted" style={{ fontSize: 12 }}>No replies yet. The answer the organisation is waiting for goes below.</div>
           ) : (
             <div className="stack" style={{ gap: 8 }}>
               {t.replies!.map((r) => (
@@ -282,7 +282,7 @@ function TicketModal({ ticket, onClose, onChanged }: { ticket: SupportTicket; on
                   </div>
                   {r.is_internal && (
                     <div style={{ marginTop: 6 }}>
-                      <Pill tone="warn">internal — not shown to the organisation</Pill>
+                      <Pill tone="warn">internal: not shown to the organisation</Pill>
                     </div>
                   )}
                   <div style={{ fontSize: 13, whiteSpace: "pre-wrap", marginTop: 6 }}>{r.body}</div>
@@ -296,7 +296,7 @@ function TicketModal({ ticket, onClose, onChanged }: { ticket: SupportTicket; on
             <div className="stack" style={{ gap: 8, marginTop: 10 }}>
               <textarea
                 rows={3}
-                placeholder="The answer, in the organisation's language — steps and button names in bold. Markdown is rendered on their side."
+                placeholder="The answer, in the organisation's language, with steps and button names in bold. Markdown is rendered on their side."
                 value={replyBody}
                 onChange={(e) => setReplyBody(e.target.value)}
                 style={{
@@ -342,7 +342,7 @@ function TicketModal({ ticket, onClose, onChanged }: { ticket: SupportTicket; on
             </div>
           ) : (
             <div className="muted" style={{ fontSize: 12, marginTop: 10 }}>
-              Read-only — this role has support.read, not support.write.
+              Read-only: this role has support.read, not support.write.
             </div>
           )}
         </div>
@@ -379,7 +379,7 @@ function TenantTelemetry({ ticketId }: { ticketId: string }) {
 
   if (loading) return <div className="muted" style={{ fontSize: 12 }}>Loading organisation telemetry…</div>;
   if (error || !data) {
-    return <div className="muted" style={{ fontSize: 12 }}>Tenant telemetry unavailable{error ? ` — ${error.message}` : ""}.</div>;
+    return <div className="muted" style={{ fontSize: 12 }}>Tenant telemetry unavailable{error ? `: ${error.message}` : ""}.</div>;
   }
 
   const h = data.health;
@@ -441,7 +441,7 @@ function TenantTelemetry({ ticketId }: { ticketId: string }) {
             <>
               <dt>Restore proven</dt>
               <dd>
-                {data.last_drill.ok ? "yes" : "NO — last drill failed"} · {fmtDateTime(data.last_drill.ran_at)}
+                {data.last_drill.ok ? "yes" : "NO, last drill failed"} · {fmtDateTime(data.last_drill.ran_at)}
                 {data.last_drill.rto_seconds != null && ` · ${Math.round(data.last_drill.rto_seconds / 60)}m`}
               </dd>
             </>

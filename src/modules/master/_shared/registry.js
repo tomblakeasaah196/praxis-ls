@@ -91,7 +91,7 @@ function build({ table, pk, moduleKey, label, writable, orderBy = "code" }) {
         return { deleted: true, id };
       } catch (e) {
         await c.query("ROLLBACK");
-        if (e.code === "23503") throw new AppError("REFERENCED", `${label} is in use — deactivate it instead of deleting.`, 409);
+        if (e.code === "23503") throw new AppError("REFERENCED", `${label} is in use. Deactivate it instead of deleting.`, 409);
         throw e;
       }
     },

@@ -32,7 +32,7 @@ module.exports = {
         if (p.pricing_override) {
           throw new AppError(
             "OVERRIDE_NOT_VIA_AI",
-            "Billing off-quotation cannot be done through the assistant — it needs an approver on the invoice screen. Correct the lines to match the accepted quotation, or ask an approver to override it there.",
+            "Billing off-quotation cannot be done through the assistant. It needs an approver on the invoice screen. Correct the lines to match the accepted quotation, or ask an approver to override it there.",
             403,
           );
         }

@@ -874,7 +874,7 @@ async function reviewRequest(c, { requestId, decision, note = null, document = n
     if (missing.length) {
       throw new AppError(
         "ACCEPT_FIELDS_REQUIRED",
-        `${(fileAs && fileAs.name) || "This document"} is filed with its ${missing.map((k) => FIELD_WORDS[k]).join(" and ")} — add ${missing.length > 1 ? "them" : "it"} to accept`,
+        `${(fileAs && fileAs.name) || "This document"} is filed with its ${missing.map((k) => FIELD_WORDS[k]).join(" and ")}. Add ${missing.length > 1 ? "them" : "it"} to accept`,
         422,
         Object.fromEntries(missing.map((k) => [`document.${k}`, ["Required for this document type"]])),
       );

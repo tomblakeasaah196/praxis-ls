@@ -48,7 +48,7 @@ async function remove(client, { code, actor = {} }) {
   if (!before) throw new AppError("NOT_FOUND", "account not found", 404);
   if (before.is_system) throw new AppError("SYSTEM_ACCOUNT", "statutory accounts cannot be deleted (deactivate instead)", 422);
   const ref = await repo.referencedBy(client, code);
-  if (ref) throw new AppError("REFERENCED", "account " + code + " is referenced by " + ref + " — deactivate instead of delete", 409);
+  if (ref) throw new AppError("REFERENCED", "account " + code + " is referenced by " + ref + ". Deactivate instead of delete", 409);
   await client.query("BEGIN");
   try {
     await repo.remove(client, code);

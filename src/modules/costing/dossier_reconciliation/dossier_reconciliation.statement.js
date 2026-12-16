@@ -345,7 +345,7 @@ async function sendStatement(client, { dossierId, actor, ip, note, target = "cha
     throw new AppError("COMMS_LIVE_ONLY", "In TEST, a statement is not sent to chat. Chat is real in both modes", 409);
   }
   const header = await repo.forDossier(client, dossierId);
-  if (!header) throw new AppError("NOT_FOUND", "No reconciliation exists for this file yet — open the sheet to create one", 404);
+  if (!header) throw new AppError("NOT_FOUND", "No reconciliation exists for this file yet. Open the sheet to create one", 404);
   const dossierHead = await repo.dossierHeader(client, dossierId);
 
   // Render — reuses the settled render when one is on the record, mints
