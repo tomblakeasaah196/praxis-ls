@@ -58,9 +58,14 @@ function shoot(slug, text) {
 const run = (over = {}) =>
   check({ dir, change: { changed: [], messages: "" }, cast: new Set(["brice", "serge", "patrick"]), ...over });
 const msgs = (r) => r.problems.map((p) => p.msg).join("\n");
+// A changed file as git reports it: relative to the repo, forward slashes, on
+// every platform (path.relative gives backslashes on Windows).
+const asGit = (abs) => path.relative(src.ROOT, abs).split(path.sep).join("/");
 
 beforeEach(() => {
-  dir = fs.mkdtempSync(path.join(os.tmpdir(), "guide-gate-"));
+  // realpath.native: on Windows os.tmpdir() can be an 8.3 short name
+  // (C:\Users\TOM-BL~1\...), which the gate's own paths never use.
+  dir = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), "guide-gate-")));
   write("README.md", "# How to write a chapter, with an em dash — which is fine here\n");
   write("operations.md", GOOD);
   shoot("operations", GOOD);
@@ -202,8 +207,8 @@ describe("check:guide", () => {
     });
 
     it("passes when the chapter or its pictures moved with it", () => {
-      expect(run({ change: { changed: [...changed, path.relative(src.ROOT, path.join(dir, "operations.md"))], messages: "" } }).problems).toEqual([]);
-      expect(run({ change: { changed: [...changed, path.relative(src.ROOT, src.pictureFile("operations", "ops-files", "desktop", dir))], messages: "" } }).problems).toEqual([]);
+      expect(run({ change: { changed: [...changed, asGit(path.join(dir, "operations.md"))], messages: "" } }).problems).toEqual([]);
+      expect(run({ change: { changed: [...changed, asGit(src.pictureFile("operations", "ops-files", "desktop", dir))], messages: "" } }).problems).toEqual([]);
     });
 
     it("passes with Help-unchanged and a reason, and ignores tests", () => {

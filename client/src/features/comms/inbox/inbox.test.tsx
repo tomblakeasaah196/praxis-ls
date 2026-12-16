@@ -484,14 +484,17 @@ describe("the conversation view", () => {
     const spy = vi.spyOn(Element.prototype, "scrollIntoView");
     renderView(<ThreadView thread={detail()} {...props} folder="INBOX" />);
     await userEvent.click(screen.getByRole("button", { name: "Reply" }));
-    const composer = await screen.findByLabelText("Subject");
+    // The composer is React.lazy (thread-view.tsx). Its first load transforms
+    // a large module tree, which on a Windows PC takes longer than the 1 s
+    // default wait; the assertions below are unchanged.
+    const composer = await screen.findByLabelText("Subject", undefined, { timeout: 10_000 });
     const scroller = screen.getAllByRole("article")[0].closest(".overflow-y-auto");
     expect(scroller).not.toBeNull();
     expect(scroller!.contains(composer)).toBe(true);
     expect(composer.closest("footer")).toBeNull();
     expect(spy).toHaveBeenCalled();
     spy.mockRestore();
-  });
+  }, 20_000);
 
   it("does not offer a move to the folder already being read", async () => {
     // The same rule ThreadList's BULK list applies: moving a conversation to
