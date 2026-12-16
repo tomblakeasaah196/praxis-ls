@@ -19,6 +19,7 @@ import { cell } from "@/lib/format";
 import { errMsg, useResource } from "@/lib/use-resource";
 import { useCan } from "@/lib/route-access";
 import { useUpload } from "@/lib/use-upload";
+import { arrivedMessage } from "./document-upload-message";
 import * as md from "@/lib/masterdata-api";
 import * as hr from "@/lib/hr-api";
 import {
@@ -38,6 +39,7 @@ import { DateField } from "@/components/ui/date-field";
 import { Button } from "@/components/ui/button";
 import { ErrorState } from "@/components/ui/states";
 import { FilePicker, UploadList } from "@/components/ui/image-upload";
+import { useToast } from "@/components/ui/toast";
 import { SearchSelect, type Row } from "@/components/ui/search-select";
 import { EntityPicker } from "@/components/entity-picker";
 import { EmployeePicker } from "@/components/employee-picker";
@@ -110,6 +112,7 @@ export function DocumentUploadDialog({
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const [prompt, promptDialog] = usePrompt();
+  const toast = useToast();
   const filingRef = React.useRef(filing);
   filingRef.current = filing;
   // How many files are chosen, read when each one is sent.
@@ -191,6 +194,9 @@ export function DocumentUploadDialog({
         setError(tr("Some files did not upload. Try again."));
         return;
       }
+      // The window closes the moment the server has answered, before anyone could read the list's
+      // "Upload complete": the message says what arrived (found filming the Library video, 15/12/2026).
+      toast.success(arrivedMessage({ newVersion, count: upload.items.length, title: library ? filing.title.trim() : "" }));
       onSaved();
       onClose();
     } catch (e) {

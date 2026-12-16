@@ -654,7 +654,7 @@ async function copyPendingToCloud() {
       ORDER BY s.set_id`,
   );
   const { rows: chunks } = await platformDb.query(
-    `SELECT d.chunk_id, d.path, d.bytes
+    `SELECT d.chunk_id, d.path, d.bytes, d.sha256
        FROM platform.backup_document_chunk d
       WHERE d.removed_local_at IS NULL
         AND NOT EXISTS (SELECT 1 FROM platform.backup_copy c
@@ -668,14 +668,7 @@ async function copyPendingToCloud() {
   const upload = async (itemId, files) => {
     try {
       let bytes = 0;
-      for (const f of files) {
-        const src = fsSync.createReadStream(await store.localFile(f.path));
-        const put = await store.cloud.putStream(src, f.path);
-        if (f.sha256 && put.checksum !== f.sha256) {
-          throw new Error(`${f.path}: the cloud copy's checksum does not match the local file`);
-        }
-        bytes += put.bytes;
-      }
+      for (const f of files) bytes += await copyFileToCloud(f);
       await recordCopy(itemId, "cloud", "OK", { bytes });
       copied++;
     } catch (err) {
@@ -687,8 +680,77 @@ async function copyPendingToCloud() {
   };
 
   for (const s of sets) await upload(s.set_id, s.files || []);
-  for (const c of chunks) await upload(c.chunk_id, [{ path: c.path, sha256: null }]);
+  for (const c of chunks) await upload(c.chunk_id, [{ path: c.path, sha256: c.sha256 || null, bytes: c.bytes }]);
   return { configured: true, copied, failed, errors };
+}
+
+/** Attempts per file, and the wait before the 2nd and 3rd (a test seam). */
+const CLOUD_ATTEMPTS = 3;
+const cloudRetry = { delayMs: 20_000 };
+
+/**
+ * Put one local file in the bucket, and return its size once the bucket
+ * holds it.
+ *
+ * The bucket's lock rules refuse to overwrite a key, so an upload must never
+ * be sent blind: an attempt that LANDED but whose answer was lost (a timeout,
+ * a dropped connection) leaves the key taken, and every later upload of it is
+ * refused, for 90 days on a daily set and for ever on a document chunk. So the
+ * bucket is asked first, and again after any failed attempt. When it already
+ * holds the key, the copy counts only if it is provably this file
+ * (`sameAsOurs`); a different file under our name is raised, never accepted.
+ */
+async function copyFileToCloud(f) {
+  const there = await store.cloud.head(f.path);
+  if (there) return sameAsOurs(f, there);
+
+  let lastErr = null;
+  for (let attempt = 1; attempt <= CLOUD_ATTEMPTS; attempt++) {
+    try {
+      const src = fsSync.createReadStream(await store.localFile(f.path));
+      const put = await store.cloud.putStream(src, f.path, { sha256: f.sha256 || null });
+      if (f.sha256 && put.checksum !== f.sha256) {
+        throw new Error(`${f.path}: the cloud copy's checksum does not match the local file`);
+      }
+      return put.bytes;
+    } catch (err) {
+      lastErr = err;
+      logger.warn({ err, key: f.path, attempt }, "cloud backup upload attempt failed");
+      const landed = await store.cloud.head(f.path).catch(() => null);
+      if (landed) return sameAsOurs(f, landed);
+      if (attempt < CLOUD_ATTEMPTS) await new Promise((r) => setTimeout(r, cloudRetry.delayMs * attempt));
+    }
+  }
+  throw lastErr;
+}
+
+/**
+ * Whether the object the bucket already holds under `f.path` is our file:
+ * the same size, and the same sha256, read from the object's metadata when
+ * it carries one, otherwise by reading the object back and hashing it. Returns
+ * its size when it is; throws, naming both, when it is not.
+ */
+async function sameAsOurs(f, there) {
+  const localPath = await store.localFile(f.path);
+  const ourBytes = f.bytes !== null && f.bytes !== undefined ? Number(f.bytes) : (await fs.stat(localPath)).size;
+  if (Number(there.bytes) !== ourBytes) {
+    throw new Error(
+      `${f.path}: the bucket already holds a different file under this name (${there.bytes} bytes, ours ${ourBytes}), and its lock keeps it`,
+    );
+  }
+  const ourSha = f.sha256 || (await sha256Of(fsSync.createReadStream(localPath)));
+  const theirSha = there.sha256 || (await sha256Of(await store.cloud.openStream(f.path)));
+  if (theirSha !== ourSha) {
+    throw new Error(`${f.path}: the bucket already holds a different file under this name (same size, different contents), and its lock keeps it`);
+  }
+  logger.info({ key: f.path }, "the bucket already held this file, and it is ours");
+  return ourBytes;
+}
+
+async function sha256Of(readable) {
+  const hash = crypto.createHash("sha256");
+  for await (const chunk of readable) hash.update(chunk);
+  return hash.digest("hex");
 }
 
 /* ── making a set ────────────────────────────────────────────────────────── */
@@ -1015,10 +1077,18 @@ async function makeSet({ at = new Date(), tenants = null } = {}) {
 async function pruneLocal({ now = new Date() } = {}) {
   const root = await store.localRoot();
   const removed = [];
+  // "Held elsewhere" means held by the CLOUD when a bucket is set up. Holding
+  // it on the ops server alone was enough before, and that is how a document
+  // chunk the cloud refused on 09/12/2026 left this disk an hour later with no
+  // way to reach the bucket again. Only after a week (the age guards below) may
+  // something the cloud still lacks go, so a long bucket outage cannot fill
+  // the disk.
+  const cloudOn = await store.cloud.configured().catch(() => false);
+  const places = cloudOn ? "('cloud')" : "('ops','cloud')";
   const { rows: sets } = await platformDb.query(
     `SELECT s.set_id, s.tier, s.status,
             EXISTS (SELECT 1 FROM platform.backup_copy c
-                     WHERE c.item_id = s.set_id AND c.place IN ('ops','cloud') AND c.status = 'OK') AS elsewhere
+                     WHERE c.item_id = s.set_id AND c.place IN ${places} AND c.status = 'OK') AS elsewhere
        FROM platform.backup_set s
       WHERE s.removed_local_at IS NULL AND s.status <> 'RUNNING'`,
   );
@@ -1042,8 +1112,11 @@ async function pruneLocal({ now = new Date() } = {}) {
     `SELECT d.chunk_id, d.path
        FROM platform.backup_document_chunk d
       WHERE d.removed_local_at IS NULL
-        AND EXISTS (SELECT 1 FROM platform.backup_copy c
-                     WHERE c.item_id = d.chunk_id AND c.place IN ('ops','cloud') AND c.status = 'OK')`,
+        AND (EXISTS (SELECT 1 FROM platform.backup_copy c
+                      WHERE c.item_id = d.chunk_id AND c.place IN ${places} AND c.status = 'OK')
+             OR (d.created_at < now() - interval '7 days'
+                 AND EXISTS (SELECT 1 FROM platform.backup_copy c
+                              WHERE c.item_id = d.chunk_id AND c.place = 'ops' AND c.status = 'OK')))`,
   );
   for (const c of chunks) {
     await fs.rm(await store.localFile(c.path), { force: true });
@@ -1142,7 +1215,44 @@ async function runCycle(opts = {}) {
   }
 }
 
+/**
+ * A document chunk the cloud refused, which this server has since let go of,
+ * can never reach the bucket: the only copies left are on the ops server and
+ * in Google Drive, and nothing here can read those. Its documents are taken
+ * off the "copied" list so this cycle's set copies the ones still in the vault
+ * again, into a new chunk that does reach the bucket, and the refused copy is
+ * no longer counted as lost. Run before the set is made, so the same cycle
+ * picks them up. The old chunk stays where it is held.
+ */
+async function recopyCloudStranded() {
+  if (!(await store.cloud.configured().catch(() => false))) return { chunks: [], documents: 0 };
+  const { rows } = await platformDb.query(
+    `SELECT k.chunk_id
+       FROM platform.backup_document_chunk k
+      WHERE k.removed_local_at IS NOT NULL
+        AND EXISTS (SELECT 1 FROM platform.backup_copy c
+                     WHERE c.item_id = k.chunk_id AND c.place = 'cloud' AND c.status = 'FAILED')
+        AND NOT EXISTS (SELECT 1 FROM platform.backup_copy c
+                         WHERE c.item_id = k.chunk_id AND c.place = 'cloud' AND c.status = 'OK')`,
+  );
+  let documents = 0;
+  for (const { chunk_id } of rows) {
+    const { rowCount } = await platformDb.query("DELETE FROM platform.backup_document WHERE chunk_id = $1", [chunk_id]);
+    documents += rowCount || 0;
+    await platformDb.query(
+      "DELETE FROM platform.backup_copy WHERE item_id = $1 AND place = 'cloud' AND status = 'FAILED'",
+      [chunk_id],
+    );
+  }
+  const chunks = rows.map((r) => r.chunk_id);
+  if (chunks.length) {
+    logger.warn({ chunks, documents }, "document chunks the cloud never received are copied again in this set");
+  }
+  return { chunks, documents };
+}
+
 async function cycleBody(opts) {
+  await recopyCloudStranded().catch((err) => logger.error({ err }, "could not queue the cloud's missing document chunks again"));
   const set = await makeSet(opts);
   let cloud = { configured: false };
   try {
@@ -1232,5 +1342,5 @@ module.exports = {
   recordCopy,
   tenantDatabases,
   // exported for tests
-  _internal: { pickChanged, walkDocuments, dumpDatabase, encryptChildToFile },
+  _internal: { pickChanged, walkDocuments, dumpDatabase, encryptChildToFile, copyFileToCloud, cloudRetry, recopyCloudStranded },
 };

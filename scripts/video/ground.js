@@ -2238,12 +2238,14 @@ async function ensureLibraryData(log = console.warn, { day = WORKSPACE_DAY } = {
     for (const [match, value, key, when] of downloads) {
       const u = reader[key];
       if (!u) continue;
+      // The newest version is chosen FIRST, then checked: checked first, a second run found the download on
+      // version 2 already and put it on version 1, so the Activity view listed it twice.
       await c.query(
-        `INSERT INTO document_activity (doc_id, user_id, action, created_at)
-         SELECT dv.doc_id, $2, 'DOWNLOADED', $3 FROM document_vault dv
-          WHERE ${match} AND dv.trashed_at IS NULL
-            AND NOT EXISTS (SELECT 1 FROM document_activity a WHERE a.doc_id = dv.doc_id AND a.user_id = $2 AND a.action = 'DOWNLOADED')
-          ORDER BY dv.version_no DESC LIMIT 1`, [value, u.user_id, when]);
+        `WITH d AS (SELECT dv.doc_id FROM document_vault dv WHERE ${match} AND dv.trashed_at IS NULL ORDER BY dv.version_no DESC LIMIT 1)
+         INSERT INTO document_activity (doc_id, user_id, action, created_at)
+         SELECT d.doc_id, $2, 'DOWNLOADED', $3 FROM d
+          WHERE NOT EXISTS (SELECT 1 FROM document_activity a WHERE a.doc_id = d.doc_id AND a.user_id = $2 AND a.action = 'DOWNLOADED')`,
+        [value, u.user_id, when]);
     }
   } finally {
     await c.end();
@@ -2295,6 +2297,37 @@ async function ensureControlData(log = console.warn) {
   if (!waiting) await resetMasterDataTakes(log);
 }
 
+/** Files the Library video uploads on camera: `resetLibraryTakes` deletes them before every take. */
+const LIBRARY_TAKE_TITLES = ["Customs Brokerage Agreement 2027"];
+
+/**
+ * The Library video's takes write (doc/TRAINING_VIDEOS.md §6.15): an upload, a removal, a Restore and a Delete
+ * for Good. Every shot starts from the same Library: the uploaded file goes, whatever a take removed is put back
+ * where it was through the Trash's own Restore, the Trash's two rows are made again as `ensureLibraryData` makes
+ * them (wherever a take left them: restored, or deleted for good), and the activity is put back on its days.
+ */
+async function resetLibraryTakes(log = () => {}, { day = WORKSPACE_DAY } = {}) {
+  const trash = require("../../src/modules/vault/document_vault/document_vault.trash");
+  const c = await tenantClient(SLUG, "sandbox");
+  try {
+    await c.query("DELETE FROM document_vault WHERE title = ANY($1)", [LIBRARY_TAKE_TITLES]);
+    // The Trash's own two rows, as a take may have left them: back on the company, back in the Library, or gone.
+    await c.query("DELETE FROM entity_document WHERE document_number = 'PAT/DLA/2023/0877'");
+    await c.query(
+      `DELETE FROM document_vault WHERE title IN ('Port Tariff 2025', 'Business Licence 2023')
+          OR (trash_payload->'row'->>'document_number') = 'PAT/DLA/2023/0877'`);
+    // Anything else a take removed goes back where it was removed from.
+    const removed = (await c.query(
+      "SELECT doc_id FROM document_vault WHERE trashed_at IS NOT NULL AND (trash_payload->>'deleted_for_good_at') IS NULL")).rows;
+    for (const { doc_id: id } of removed) {
+      await trash.restore(c, { id, actor: {}, mayRemove: async () => true });
+    }
+    if (removed.length) log(`library: ${removed.length} removed in earlier takes put back`);
+  } finally {
+    await c.end();
+  }
+  await ensureLibraryData(log, { day });
+}
 
 /**
  * What the Control videos (ctl1, ctl2) need beyond the pictures' ground, and what every take must find again.
@@ -2503,5 +2536,4 @@ async function resetControlTakes(log = () => {}) {
   }
 }
 
-
-module.exports = { SLUG, ORIGIN, PASSWORD, guard, tenantClient, applyBranding, switchOnAssistant, ensureSettingsData, ensureEntity, ensureCast, ensureSandboxData, ensureMasterDataParties, ensureMasterDataMoney, resetMasterDataTakes, MASTER_DATA_TAKE_CLIENTS, newCompanyGrantStatement, ensureWorkspaceData, ensureCommsData, resetCommsTakes, steady, ensureSupportData, praxisAnswers, SUPPORT_TICKETS, ensureMyHrData, ensureMyPapers, resetMyHrTakes, forgetLeaveRequests, MY_HR_LEAVE_REASONS, lateDay, spokenDay, WORKSPACE_DAY, shiftDay, byDay, monthBefore, invite, ready, resetSecurity, setQuickPin, enableAuthenticator, codeFor, freshCode, ensureMasterDataServices, ensureLibraryData, ensureControlData, ensureControlVideoData, resetControlTakes, CONTROL_TAKES, CONTROL_AI_QUESTIONS };
+module.exports = { SLUG, ORIGIN, PASSWORD, guard, tenantClient, applyBranding, switchOnAssistant, ensureSettingsData, ensureEntity, ensureCast, ensureSandboxData, ensureMasterDataParties, ensureMasterDataMoney, resetMasterDataTakes, MASTER_DATA_TAKE_CLIENTS, newCompanyGrantStatement, ensureWorkspaceData, ensureCommsData, resetCommsTakes, steady, ensureSupportData, praxisAnswers, SUPPORT_TICKETS, ensureMyHrData, ensureMyPapers, resetMyHrTakes, forgetLeaveRequests, MY_HR_LEAVE_REASONS, lateDay, spokenDay, WORKSPACE_DAY, shiftDay, byDay, monthBefore, invite, ready, resetSecurity, setQuickPin, enableAuthenticator, codeFor, freshCode, ensureMasterDataServices, ensureLibraryData, ensureControlData, ensureControlVideoData, resetControlTakes, CONTROL_TAKES, CONTROL_AI_QUESTIONS, resetLibraryTakes, LIBRARY_TAKE_TITLES };

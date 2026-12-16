@@ -52,7 +52,7 @@ const publicWebPaths = require("./shared/http/public-web-paths");
 const { resolveHostSurface } = require("./shared/http/host-surface");
 const { seoRoutes, INDEXNOW_KEY_PATH, SITE_ICON_PATHS } = require("./shared/http/seo-routes");
 const inlineScriptHashes = require("./shared/http/inline-script-hashes");
-const { setSpaCacheHeaders } = require("./shared/http/spa-cache");
+const { setSpaCacheHeaders, isBuildFile, sendMissingBuildFile } = require("./shared/http/spa-cache");
 
 const { errorHandler, notFoundHandler } = require("./middleware/error-handler");
 
@@ -626,7 +626,9 @@ function buildApp() {
     app.use((req, res, next) => {
       if (!onConsoleHost(req)) return next();                 // tenant host → not here
       if (req.path.startsWith("/api") || req.path.startsWith("/media")) return next();
-      consoleStatic(req, res, () => res.sendFile(path.join(consoleDir, "index.html")));
+      consoleStatic(req, res, () =>
+        isBuildFile(req.path) ? sendMissingBuildFile(res) : res.sendFile(path.join(consoleDir, "index.html")),
+      );
     });
     logger.info({ consoleHost }, "serving platform console at admin host root");
   }
@@ -706,7 +708,9 @@ function buildApp() {
     });
     const serveApp = (req, res) =>
       publicCsp(req, res, () =>
-        publicWebStatic(req, res, () => sendHtml(req, res, () => sendShell(req, res))));
+        publicWebStatic(req, res, () =>
+          isBuildFile(req.path) ? sendMissingBuildFile(res) : sendHtml(req, res, () => sendShell(req, res)),
+        ));
     const isPublicSurface = (req) => req.hostSurface === "public";
 
     // robots.txt and sitemap.xml, per host. Ahead of the mounts, so they
@@ -835,6 +839,7 @@ function buildApp() {
     app.get("*", (req, res, next) => {
       if (notThisApp(req)) return next();
       if (req.path.startsWith("/api") || req.path.startsWith("/media")) return next();
+      if (isBuildFile(req.path)) return sendMissingBuildFile(res);
       res.sendFile(path.join(clientDist, "index.html"));
     });
     logger.info({ clientDist }, "serving built SPA (single-origin)");

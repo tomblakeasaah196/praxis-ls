@@ -72,3 +72,44 @@ describe("setSpaCacheHeaders", () => {
     ]);
   });
 });
+
+describe("a build file that is not there (16/12/2026)", () => {
+  // The fallback used to answer an old build's script with index.html, 200
+  // text/html, kept an hour at the CDN; a tab open across a deploy could then
+  // not tell "stale" from "broken". Same order of handlers as server.js.
+  const { isBuildFile, sendMissingBuildFile } = require("../../src/shared/http/spa-cache");
+  let spa;
+  beforeAll(() => {
+    spa = express();
+    spa.use(express.static(dir, { index: false, maxAge: "1h", setHeaders: setSpaCacheHeaders }));
+    spa.get("*", (req, res) => {
+      if (isBuildFile(req.path)) return sendMissingBuildFile(res);
+      res.sendFile(path.join(dir, "index.html"));
+    });
+  });
+
+  test("an old script is a 404 nothing keeps, not the shell", async () => {
+    const res = await request(spa).get("/assets/index-0ld0ld00.js");
+    expect(res.status).toBe(404);
+    expect(res.headers["content-type"]).toMatch(/text\/plain/);
+    expect(res.headers["cache-control"]).toBe("no-store");
+    expect(res.headers["cloudflare-cdn-cache-control"]).toBe("no-store");
+  });
+
+  test("a file the build has is still served", async () => {
+    const res = await request(spa).get("/assets/index-4e9e9954.js");
+    expect(res.status).toBe(200);
+  });
+
+  test("a page route still gets the shell", async () => {
+    for (const p of ["/master/clients", "/login", "/help/getting-started"]) {
+      const res = await request(spa).get(p);
+      expect(res.status).toBe(200);
+      expect(isBuildFile(p)).toBe(false);
+    }
+  });
+
+  test("scripts, styles and maps anywhere are build files", () => {
+    for (const p of ["/assets/x.png", "/portal/assets/a.css", "/x.mjs", "/a.js.map"]) expect(isBuildFile(p)).toBe(true);
+  });
+});
