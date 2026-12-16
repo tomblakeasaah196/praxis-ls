@@ -165,11 +165,15 @@ const files = execSync(
   // no gate: it is quoted as evidence.
   //
   // `check-schemas.mjs` already enumerates this way. This is that fix, here.
-  `git ls-files --cached --others --exclude-standard ${SEARCH_DIRS.join(" ")} | grep -E '\\.(css|ts|tsx|js|jsx|mjs|html|json|sql)$'`,
+  //
+  // The extension filter is done here in JS, not with `| grep`: Windows runs
+  // execSync through cmd.exe, where `grep` and single quotes do not exist, so
+  // the gate could not run on the machine the team develops on.
+  `git ls-files --cached --others --exclude-standard ${SEARCH_DIRS.join(" ")}`,
   { cwd: ROOT, encoding: "utf8" },
 )
-  .split("\n")
-  .filter(Boolean)
+  .split(/\r?\n/)
+  .filter((f) => /\.(css|ts|tsx|js|jsx|mjs|html|json|sql)$/.test(f))
   // This file lists font names on purpose, and the library test asserts on the
   // proprietary names it must NOT contain.
   .filter((f) => !f.endsWith("scripts/check-fonts.mjs") && !f.endsWith("client/src/lib/fonts.test.ts"));
