@@ -1,13 +1,13 @@
 /**
  * The About page's sections (14660, doc/smartls-website/ENGINEERING_GUIDE.md
- * PR 4): the credentials row, the story, the principles' heading, the leader's
+ * PR 4): the hero eyebrow, the story, the principles' heading, the leader's
  * message, the offices, the sectors, the standards and the closing band, in the
  * order the page draws them.
  *
  * ── ONE LANGUAGE UNLESS THE SITE OFFERS TWO ───────────────────────────────
  *
  * An English-only site shows the English inputs alone. When the tenant offers
- * French (Settings › Website › Options) each line gains its French twin. The
+ * French (Website › Pages › Site Options) each line gains its French twin. The
  * API refuses a line missing the site's required language, so the screen never
  * has to guess which half matters.
  *
@@ -15,6 +15,9 @@
  *
  * A section with nothing in it is not drawn on the page. That is the empty
  * state, and it is why nothing here is marked required.
+ *
+ * The hero's credentials row is not here any more: it is the credentials
+ * shown in Proof (D10), so a certification is written once.
  */
 import * as React from "react";
 import { Button } from "@/components/ui/button";
@@ -104,8 +107,8 @@ function Rows<T>({
   onChange: (next: T[]) => void;
   render: (item: T, set: (next: T) => void, index: number) => React.ReactNode;
 }) {
-  // The story saves through PUT /site-settings/about, `edit` on MOD-29.
-  const can = useCan("MOD-29");
+  // The story saves through PUT /site-settings/about, `edit` on the website module.
+  const can = useCan("MOD-80");
   return (
     <div className="space-y-3">
       {items.map((item, i) => (
@@ -146,7 +149,7 @@ export function AboutSectionsEditor({
 
   return (
     <LangContext.Provider value={french}>
-      <SettingsCard title={tr("Hero and Credentials")}>
+      <SettingsCard title={tr("Hero")}>
         <div className="space-y-4">
           <BiField
             label={tr("Eyebrow")}
@@ -155,24 +158,6 @@ export function AboutSectionsEditor({
             max={60}
             onChange={(v) => put("hero_eyebrow", v)}
           />
-          <Field
-            label={tr("Credentials Row")}
-            about={tr("Up to six facts a visitor can check, each a label over a value: Established, 2021, Douala. No counters: a number nobody can verify reads as a claim.")}
-          >
-            <Rows
-              items={s.credentials ?? []}
-              max={6}
-              addLabel={tr("Add Fact")}
-              blank={() => ({ label: { en: "" }, value: { en: "" } })}
-              onChange={(v) => put("credentials", v)}
-              render={(item, set) => (
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <BiField label={tr("Label")} value={item.label} max={60} onChange={(label) => set({ ...item, label })} />
-                  <BiField label={tr("Value")} value={item.value} max={120} onChange={(value) => set({ ...item, value })} />
-                </div>
-              )}
-            />
-          </Field>
         </div>
       </SettingsCard>
 

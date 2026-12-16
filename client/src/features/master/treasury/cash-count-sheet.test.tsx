@@ -78,7 +78,7 @@ describe("Treasury · petty-cash count sheet", () => {
     expect(screen.queryByRole("button", { name: /^attest$/i })).not.toBeInTheDocument();
   });
 
-  it("renders currency-specific denominations for EUR and shows witness input", async () => {
+  it("renders currency-specific denominations for EUR and asks for the witness by name (TF-02)", async () => {
     renderScreen(
       <CashCountSheet accountId="t2" currency="EUR" floatLimit={null} />,
       { routes: { "/reconciliation/cash-counts": [] } },
@@ -86,7 +86,38 @@ describe("Treasury · petty-cash count sheet", () => {
     expect(await screen.findByLabelText(/quantity of 500$/i)).toBeInTheDocument();
     expect(screen.getByLabelText(/quantity of 200$/i)).toBeInTheDocument();
     expect(screen.getByLabelText(/quantity of 20$/i)).toBeInTheDocument();
-    expect(screen.getByPlaceholderText(/User UUID of count witness/i)).toBeInTheDocument();
+    // A person picker, never a database id typed by hand.
+    expect(screen.queryByPlaceholderText(/uuid/i)).toBeNull();
+    expect(screen.queryByText(/user id/i)).toBeNull();
+    expect(screen.getByRole("button", { name: /^witness$/i })).toHaveTextContent(/search people/i);
+  });
+
+  it("never offers the custodian as the witness of their own count (TF-02)", async () => {
+    const user = userEvent.setup();
+    renderScreen(
+      <CashCountSheet accountId="t1" currency="XAF" floatLimit={null} custodianUserId="u-cust" />,
+      {
+        routes: {
+          "/reconciliation/cash-counts": [],
+          "/users": [
+            { user_id: "u-cust", full_name: "Paul Custodian" },
+            { user_id: "u-wit", full_name: "Awa Witness" },
+          ],
+        },
+      },
+    );
+    await user.click(await screen.findByRole("button", { name: /^witness$/i }));
+    await user.type(await screen.findByRole("combobox", { name: /^witness$/i }), "a");
+    expect(await screen.findByText("Awa Witness")).toBeInTheDocument();
+    expect(screen.queryByText("Paul Custodian")).toBeNull();
+  });
+
+  it("carries no dash in what it prints (A-06)", async () => {
+    const user = userEvent.setup();
+    const { container } = render([], 100000);
+    await user.type(await screen.findByLabelText(/quantity of 10000/i), "14");
+    await screen.findByText(/over the float limit/i);
+    expect(container.textContent || "").not.toMatch(/[\u2013\u2014]/);
   });
 
   it("offers cancel action for draft count to allow same-day recount", async () => {

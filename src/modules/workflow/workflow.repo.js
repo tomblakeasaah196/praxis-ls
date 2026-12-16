@@ -129,6 +129,52 @@ module.exports = {
     return rows;
   },
 
+  /** The module of the event a chain runs on. */
+  async moduleOfWorkflow(client, workflowId) {
+    const { rows } = await client.query(
+      `SELECT et.module_key FROM workflow w JOIN event_type et ON et.event_type_id = w.event_type_id
+        WHERE w.workflow_id = $1`,
+      [workflowId],
+    );
+    return rows[0] ? rows[0].module_key : null;
+  },
+
+  /** Who can decide a ROLE step: the CEO role(s), and per module the roles with `approve`. */
+  /**
+   * Roles, grants and authorities are identity, and identity is always LIVE:
+   * TEST's chains are copied from LIVE and name LIVE's role ids, so reading
+   * TEST's own copy of these tables warned that even the CEO could not decide
+   * (Control audit A-11, 15/12/2026). Read `live.` whichever schema the
+   * request is in, as smartcomm and the org chart already do.
+   */
+  async approvingRoles(client) {
+    const { rows } = await client.query(
+      `SELECT p.module_key, p.role_id::text AS role_id
+         FROM live.permission p JOIN live.role r ON r.role_id = p.role_id
+        WHERE p.can_approve AND r.personal_user_id IS NULL`,
+    );
+    const ceo = await client.query(`SELECT role_id::text AS role_id FROM live.role WHERE code = 'CEO'`);
+    const byModule = new Map();
+    for (const r of rows) {
+      if (!byModule.has(r.module_key)) byModule.set(r.module_key, []);
+      byModule.get(r.module_key).push(r.role_id);
+    }
+    return { ceo: ceo.rows.map((r) => r.role_id), byModule };
+  },
+
+  /** The authorities (VALIDATOR, APPROVER) at least one active person holds. */
+  async capabilitiesHeld(client) {
+    const { rows } = await client.query(
+      `SELECT DISTINCT c.code
+         FROM live.user_capability uc
+         JOIN live.capability c ON c.capability_id = uc.capability_id
+         JOIN live.app_user u ON u.user_id = uc.user_id
+        WHERE u.status = 'ACTIVE'
+        ORDER BY c.code`,
+    );
+    return rows.map((r) => r.code);
+  },
+
   async setApprovalNeeded(client, key, needed) {
     const { rows } = await client.query(
       `UPDATE event_type SET approval_needed = $2 WHERE key = $1 AND is_approvable RETURNING *`,
@@ -365,6 +411,7 @@ module.exports = {
                 WHEN 'client' THEN '/master/clients?focus=' || pcr.party_id::text
                 WHEN 'supplier' THEN '/master/suppliers?focus=' || pcr.party_id::text
                 WHEN 'corporate_entity' THEN '/master/corporate-entities/' || pcr.party_id::text
+                WHEN 'treasury_account' THEN '/master/treasury-accounts/' || pcr.party_id::text
               END) AS open_url,
               lr.kind       AS leave_kind,
               lr.starts_on  AS leave_starts,

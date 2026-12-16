@@ -154,7 +154,7 @@ async function releaseOverride(client, { base, quote, actor = {} }) {
   if (fixed) throw new AppError("FIXED_PARITY", fixedParityMessage(fixed), 422);
   const released = await repo.releaseOverrides(client, { base: b, quote: q, userId: actor.user_id || null });
   if (!released.length) {
-    throw new AppError("NO_STANDING_OVERRIDE", `No manual ${b}→${q} rate is standing — the pair already follows the feed.`, 409);
+    throw new AppError("NO_STANDING_OVERRIDE", `No manual ${b}→${q} rate is standing: the pair already follows the daily feed.`, 409);
   }
   const ref = "fx:" + b + "-" + q;
   await emitEvent(client, { eventTypeKey: events.RATE_RELEASED, moduleKey: events.MODULE, entityRef: ref, actorUserId: actor.user_id || null });
@@ -200,9 +200,11 @@ async function syncNow(client, actor = {}, { trigger = "manual" } = {}) {
     return result;
   } catch (e) {
     // Record the failure before rethrowing so the run log shows WHY, not just
-    // that a run started and vanished. The message is provider/HTTP text from
-    // syncRates (never the URL — the API key is a path segment).
-    await repo.finishSyncRun(client, runId, { status: "error", reason: e && e.message ? String(e.message).slice(0, 500) : "sync failed" });
+    // that a run started and vanished. The row keeps the plain sentence the
+    // tenant may read (audit C-01): our own coded refusal, or a generic line
+    // when something unexpected failed. The raw error goes to the server log
+    // through the error handler, never into the row the banner prints.
+    await repo.finishSyncRun(client, runId, { status: "error", reason: sync.storedFailure(e) });
     throw e;
   }
 }
@@ -242,9 +244,26 @@ async function syncStatus(client) {
     key_configured: !!key,
     scheduler_enabled: !!require("../../../config/env").config.FX_SYNC_CRON,
     base,
-    last_run: last,
+    // The reason as a person may read it: an older row can hold the provider's
+    // own words, which name secrets and environment variables (audit C-01).
+    last_run: last ? { ...last, reason: sync.publicReason(last) } : null,
   };
 }
+
+/** How many business records use a currency (the 360's "Usage" total). */
+async function usageTotal(client, code) {
+  const usage = await repo.usageForCode(client, code);
+  return usage.reduce((sum, u) => sum + u.count, 0);
+}
+
+const inUse = (rates = false) =>
+  new AppError(
+    "CURRENCY_IN_USE",
+    rates
+      ? "This currency has rate history, so it cannot be deleted. Deactivate it instead: it leaves new transactions and keeps its history."
+      : "This currency is used by existing records, so it cannot be deleted. Deactivate it instead: it leaves new transactions and keeps its history.",
+    409,
+  );
 
 async function addCurrency(client, { code, name, symbol, decimals, actor = {} }) {
   const row = await repo.insertCurrency(client, { code, name, symbol, decimals });
@@ -259,6 +278,12 @@ async function editCurrency(client, code, patch, actor = {}) {
   // The base must always be active — deactivating it would leave FX with no anchor.
   if (patch.is_active === false && existing.is_base) {
     throw new AppError("BASE_CURRENCY", "The base currency cannot be deactivated. Set another base first.", 422);
+  }
+  // Decimals say how every stored amount in this currency is read. Once a
+  // record uses the currency they are fixed (audit C-06): 1,250 with 0
+  // decimals is not 12.50 with 2.
+  if (patch.decimals !== undefined && Number(patch.decimals) !== Number(existing.decimals) && (await usageTotal(client, code)) > 0) {
+    throw new AppError("CURRENCY_DECIMALS_LOCKED", "The decimals cannot change once the currency is used: every stored amount is read with them.", 409);
   }
   const row = await repo.updateCurrency(client, code, patch);
   await emitEvent(client, { eventTypeKey: events.CURRENCY_UPDATED, moduleKey: events.MODULE, entityRef: "currency:" + code, actorUserId: actor.user_id || null });
@@ -294,6 +319,14 @@ async function setBase(client, code, actor = {}) {
   if (existing.is_base) return { base: code, changed: [], rebased: [], skipped: "already-base" };
 
   const oldBase = await repo.getBaseCode(client);
+  // D3 (15/12/2026): the base can change only before the first posted entry.
+  // Every posted amount is read in the base, so changing it afterwards would
+  // reinterpret the books. The screen stops offering Set as Base once this is
+  // true (dossier.base_locked); this is the refusal behind it. Naming the very
+  // first base, when none is set, is not a change and stays allowed.
+  if (oldBase && (await repo.hasPostedEntries(client))) {
+    throw new AppError("BASE_CURRENCY_LOCKED", "The base currency cannot change once journal entries are posted.", 409);
+  }
   const asOf = today();
 
   return atomically(client, async () => {
@@ -337,19 +370,18 @@ async function removeCurrency(client, code, actor = {}) {
   const existing = await repo.getCurrency(client, code);
   if (!existing) throw new AppError("NOT_FOUND", "Currency not found", 404);
   if (existing.is_base) throw new AppError("BASE_CURRENCY", "The base currency cannot be deleted. Set another base first.", 409);
+  // Asked first rather than left to the foreign key (audit C-05): the screen
+  // hides Delete on a currency in use, and this is the same rule.
+  if ((await usageTotal(client, code)) > 0) throw inUse();
   try {
     await repo.deleteCurrency(client, code);
   } catch (e) {
     // 23503 = FK violation: something still references this currency. Deleting it
     // would orphan real financial records, so refuse and point to deactivation,
     // which hides it from new transactions while keeping its history intact.
-    if (e && e.code === "23503") {
-      throw new AppError(
-        "CURRENCY_IN_USE",
-        "This currency is used by existing records and cannot be deleted. Deactivate it instead to remove it from new transactions while keeping its history.",
-        409,
-      );
-    }
+    // A currency with rate history is held by fx_rate_daily, which the usage
+    // count leaves out on purpose (a rate is FX plumbing, not business use).
+    if (e && e.code === "23503") throw inUse(/fx_rate/.test(String(e.table || e.constraint || "")));
     throw e;
   }
   await emitEvent(client, { eventTypeKey: events.CURRENCY_REMOVED, moduleKey: events.MODULE, entityRef: "currency:" + code, actorUserId: actor.user_id || null });

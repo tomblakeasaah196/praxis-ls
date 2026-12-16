@@ -49,8 +49,8 @@ describe("vault doc types — master-data scans", () => {
    * fails this rather than widening a permission in silence.
    */
   it("gates public-site media on the module that owns the page", () => {
-    expect(moduleKeyForDocType("INSIGHT_MEDIA")).toBe("MOD-29");
-    expect(moduleKeyForDocType("SERVICE_TYPE_MEDIA")).toBe("MOD-29");
+    expect(moduleKeyForDocType("INSIGHT_MEDIA")).toBe("MOD-80");
+    expect(moduleKeyForDocType("SERVICE_TYPE_MEDIA")).toBe("MOD-80");
     expect(moduleKeyForDocType("SUCCESS_STORY_MEDIA")).toBe("MOD-26");
   });
 

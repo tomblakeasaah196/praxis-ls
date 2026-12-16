@@ -26,7 +26,10 @@ jest.mock("../../src/middleware/rbac", () => {
         ? next()
         : next(new AppError("PERMISSION_DENIED", `No permission for ${mod}.${action}`, 403)),
     requireCapability: () => (_req, _res, next) => next(),
-    readPermissions: async (_req, specs) => specs.map(() => false),
+    // D4: the wider Treasury read (Treasury edit OR Journals view), from the
+    // same header the gate above reads.
+    readPermissions: async (req, specs) =>
+      specs.map(([mod, action]) => String(req.headers["x-grants"] || "").split(",").includes(`${mod}:${action}`)),
   };
 });
 
@@ -70,8 +73,8 @@ beforeEach(() => {
 });
 afterEach(() => jest.restoreAllMocks());
 
-const get = (qs, id = ACC) =>
-  request(app()).get(`/treasury-accounts/${id}/lines${qs}`).set("x-grants", "MOD-09:view");
+const get = (qs, id = ACC, grants = "MOD-09:view,MOD-55:view") =>
+  request(app()).get(`/treasury-accounts/${id}/lines${qs}`).set("x-grants", grants);
 
 describe("GET /treasury-accounts/:id/lines", () => {
   test("a page of lines, with the true total on X-Total-Count", async () => {
@@ -134,5 +137,42 @@ describe("GET /treasury-accounts/:id/lines", () => {
   test("needs the treasury view grant, like the 360 itself", async () => {
     const res = await request(app()).get(`/treasury-accounts/${ACC}/lines`).set("x-grants", "MOD-05:view");
     expect(res.status).toBe(403);
+  });
+});
+
+/*
+ * D4 (owner, 15/12/2026, audit A-03): Operations and Sales hold Treasury view
+ * for the account pickers. The lines behind the balance need Treasury edit or
+ * Journals view on top, and the refusal says so in words.
+ */
+describe("who reads a treasury account's lines (D4)", () => {
+  test("Treasury view alone is refused, in words", async () => {
+    const res = await get("", ACC, "MOD-09:view");
+    expect(res.status).toBe(403);
+    expect(res.body.error.message).toMatch(/people who keep the books/);
+    expect(res.body.error.message).not.toMatch(/MOD-/);
+    expect(queries).toHaveLength(0);
+  });
+
+  test("Treasury edit or Journals view on top of view opens them", async () => {
+    expect((await get("", ACC, "MOD-09:view,MOD-09:edit")).status).toBe(200);
+    expect((await get("", ACC, "MOD-09:view,MOD-55:view")).status).toBe(200);
+  });
+
+  test("the list a picker reads stays on view, cut to what a picker needs", async () => {
+    jest.spyOn(accRepo, "list").mockImplementation(async () => {
+      const rows = [{
+        treasury_account_id: ACC, label: "Afriland 521-1", kind: "BANK", currency: "XAF",
+        account_number: "10005-0001", iban: "CM21 0001", opening_balance: "5000000", docs_expiring: 1,
+      }];
+      rows.total = 1; rows.limit = 50; rows.offset = 0;
+      return rows;
+    });
+    const narrow = await request(app()).get("/treasury-accounts").set("x-grants", "MOD-09:view");
+    expect(narrow.status).toBe(200);
+    expect(narrow.body.data[0]).toEqual({ treasury_account_id: ACC, label: "Afriland 521-1", kind: "BANK", currency: "XAF" });
+    expect(narrow.body.pagination.total).toBe(1);
+    const wide = await request(app()).get("/treasury-accounts").set("x-grants", "MOD-09:view,MOD-55:view");
+    expect(wide.body.data[0].account_number).toBe("10005-0001");
   });
 });

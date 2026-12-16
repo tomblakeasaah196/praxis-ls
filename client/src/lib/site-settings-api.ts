@@ -1,6 +1,6 @@
 /**
  * Website settings — `GET/PUT/POST/PATCH/DELETE /site-settings/*`, gated
- * server-side by MOD-29 view/edit.
+ * server-side by MOD-80 view/edit.
  *
  * ── THE PALETTE IS DERIVED SERVER-SIDE, AND THE PREVIEW READS THAT ─────────
  *

@@ -50,6 +50,12 @@ const ROLES: Record<string, NavAccess> = {
   "every second module": role(allModules.filter((_, i) => i % 2 === 0)),
   "every module": role(allModules),
   ceo: role([], { isCeo: true }),
+  // D4: Treasury view alone opens the pickers, not the Treasury page.
+  "sales with treasury pickers": role(["MOD-09", "MOD-29"], { actions: { "MOD-29": ["create"] } }),
+  "treasury keeper": role(["MOD-09"], { actions: { "MOD-09": ["edit"] } }),
+  // Decision D3: a module switched off for the company closes for everyone.
+  "ceo, fleet switched off": role([], { isCeo: true, off: ["MOD-39", "MOD-40", "MOD-42", "MOD-43", "MOD-44", "MOD-45"] }),
+  "every module, operations switched off": role(allModules, { off: ["MOD-29", "MOD-31"] }),
 };
 
 /** Every address the product can be asked about, and a record under each. */
@@ -111,6 +117,8 @@ describe("the server twin and the client agree", () => {
       role(["MOD-51"], { actions: {} }),
       role(["mod-51"], { actions: { "MOD-51": ["approve"] } }),
       role([], { isCeo: true, actions: {} }),
+      role([], { isCeo: true, actions: {}, off: ["MOD-51"] }),
+      role(["MOD-51"], { actions: { "MOD-51": ["create"] }, off: ["mod-51"] }),
     ];
     for (const access of readers) {
       for (const action of ["create", "edit", "delete", "approve", "export"] as const) {

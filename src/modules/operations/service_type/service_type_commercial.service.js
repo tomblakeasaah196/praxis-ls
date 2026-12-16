@@ -41,12 +41,13 @@
  */
 const repo = require("./service_type_commercial.repo");
 const serviceTypeRepo = require("./service_type.repo");
+const currencyRepo = require("../../master/currency/currency.repo");
 const { readPermissions } = require("../../../middleware/rbac");
 const { canSeeFinancials } = require("../../master/_shared/confidential");
 
 /**
  * Block → the module whose `view` grant opens it, and the name to put in the
- * refusal. `null` means ungated beyond MOD-29 `view` on the service type
+ * refusal. `null` means ungated beyond `view` on the service type
  * itself (see the header: margin sims, for continuity).
  */
 const BLOCK_GATE = {
@@ -104,9 +105,16 @@ async function access(req) {
 
 /* ── Arithmetic for the KPI strip ─────────────────────────────────────────── */
 
-/** Sum a column across a per-currency array, for the XAF row only. */
-function xafOf(rows, column) {
-  const row = (rows || []).find((r) => r.currency === "XAF");
+/**
+ * A column of a per-currency array, for the company's BASE currency row only.
+ *
+ * Named `xaf` from when the base was always XAF. It is the base now (X-06): a
+ * company on XOF read "0" on every tile because the XAF row it looked for did
+ * not exist. The tile keys keep the `xaf` name so the response shape is stable;
+ * `base_currency` on the overview says which currency they are in.
+ */
+function xafOf(rows, column, base = "XAF") {
+  const row = (rows || []).find((r) => r.currency === base);
   return row ? Number(row[column] || 0) : 0;
 }
 
@@ -160,7 +168,7 @@ function netBilled(billed, credits) {
  * and mean opposite things, which is the mistake `money.masked` was added to
  * stop the first time.
  */
-function kpis(summary, allowed) {
+function kpis(summary, allowed, base = "XAF") {
   const can = (block) => allowed[block] === true;
 
   // Win rate is a ratio of COUNTS, so it is the one figure that may legitimately
@@ -170,14 +178,14 @@ function kpis(summary, allowed) {
   const decided = countOf(quotes, "decided");
 
   const net = can("invoices") ? netBilled(summary.invoices, can("credit_notes") ? summary.credit_notes : []) : [];
-  const netXaf = xafOf(net, "net_ttc");
+  const netXaf = xafOf(net, "net_ttc", base);
   const actualXaf = Number(summary.actual_xaf || 0);
   const canMargin = can("invoices") && can("costings");
 
   return {
     quoted: {
       allowed: can("quotations"),
-      xaf: can("quotations") ? xafOf(summary.quotations, "total_ttc") : null,
+      xaf: can("quotations") ? xafOf(summary.quotations, "total_ttc", base) : null,
       count: can("quotations") ? countOf(summary.quotations, "doc_count") : null,
       by_currency: can("quotations") ? summary.quotations : [],
     },
@@ -190,7 +198,7 @@ function kpis(summary, allowed) {
     },
     planned: {
       allowed: can("costings"),
-      xaf: can("costings") ? xafOf(summary.costings, "planned_total") : null,
+      xaf: can("costings") ? xafOf(summary.costings, "planned_total", base) : null,
       by_currency: can("costings") ? summary.costings : [],
     },
     actual: {
@@ -227,6 +235,7 @@ async function overview(c, serviceTypeId, { allowed, finance }) {
   // sibling 360 service has the same note and the same reason.
   if (!(await serviceTypeRepo.findById(c, serviceTypeId))) return null;
   const summary = await repo.summary(c, serviceTypeId);
+  const base = (await currencyRepo.getBaseCode(c)) || "XAF";
   const totals = {};
   for (const block of repo.BLOCKS) totals[block] = allowed[block] ? summary[block] : null;
   return {
@@ -238,7 +247,9 @@ async function overview(c, serviceTypeId, { allowed, finance }) {
     })),
     totals,
     actual_xaf: allowed.costings ? Number(summary.actual_xaf || 0) : null,
-    kpis: kpis(summary, allowed),
+    kpis: kpis(summary, allowed, base),
+    // The currency every tile's figure is in: the company's base (X-06).
+    base_currency: base,
     // Kept for the UI's one-line explanation of why a tile is blank. Not a
     // gate in itself — `allowed` above already is.
     finance_visibility: finance === true,

@@ -19,16 +19,16 @@ const COUNTRY = z.string().length(2).regex(/^[A-Za-z]{2}$/, "must be a 2-letter 
 const schemas = {
   create: z.object({
     kind: KIND,
-    code: z.string().min(1).max(64),
-    name: z.string().min(1),
-    carrier_code: z.string().max(20).nullish(),
+    code: z.string().min(1, "Type a code.").max(64, "A code has at most 64 characters."),
+    name: z.string().min(1, "Type a name."),
+    carrier_code: z.string().max(20, "A carrier code has at most 20 characters.").nullish(),
     country_code: COUNTRY,
     sort_order: z.number().int().optional(),
     is_active: z.boolean().optional(),
   }),
   update: z.object({
-    name: z.string().min(1).optional(),
-    carrier_code: z.string().max(20).nullish(),
+    name: z.string().min(1, "Type a name.").optional(),
+    carrier_code: z.string().max(20, "A carrier code has at most 20 characters.").nullish(),
     country_code: COUNTRY,
     sort_order: z.number().int().optional(),
     is_active: z.boolean().optional(),
@@ -40,7 +40,9 @@ schemas.aiUpdate = schemas.update.extend({ rate_provider_id: z.string().guid() }
 
 const mw = (k) => (req, _res, next) => {
   const p = schemas[k].safeParse(req.body);
-  if (!p.success) return next(new AppError("VALIDATION_ERROR", "Invalid body", 422, p.error.flatten().fieldErrors));
+  // The first problem in plain words (services audit ER-14: a carrier code of
+  // 21 characters read "Invalid body"); every field's messages still ride along.
+  if (!p.success) return next(new AppError("VALIDATION_ERROR", p.error.issues[0]?.message || "Invalid body", 422, p.error.flatten().fieldErrors));
   req.body = p.data;
   return next();
 };

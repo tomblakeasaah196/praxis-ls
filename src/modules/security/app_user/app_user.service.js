@@ -37,11 +37,13 @@ const { logger } = require("../../../config/logger");
 const { AppError } = require("../../../utils/errors");
 const { emitEvent, audit } = require("../../../shared/events/emit");
 const { mirrorUserBestEffort } = require("../../../shared/db/sandbox-user-mirror");
+const { atomically } = require("../../../shared/db/tx");
 const identityCache = require("../../../shared/cache/identity-cache");
 const sessionStore = require("../../../shared/cache/session-store");
 const encryption = require("../../../services/encryption.service");
 const emailService = require("../../../services/email.service");
 const { systemMailHtml } = require("../../../services/mail-layout");
+const { mailBrand } = require("../../../services/mail-brand");
 const storage = require("../../../services/storage.service");
 const imagePipeline = require("../../../services/image-pipeline.service");
 const qr = require("../../../services/signatures/qr");
@@ -700,6 +702,7 @@ async function setMfaFrequency(client, userId, frequency) {
 async function resetMfaForUser(client, { id, actor }) {
   const user = await repo.getTotpSecret(client, id);
   if (!user) throw new AppError("NOT_FOUND", "User not found", 404);
+  await assertMayTouchCeo(client, { id, actor, what: "reset the two-step sign-in of" });
   if (!user.is_2fa_enabled) return { is_2fa_enabled: false, reset: false };
 
   await repo.setTotpEnabled(client, id, false);
@@ -757,6 +760,14 @@ async function refresh(client, { refreshToken, idleSeconds }) {
   const session = await repo.getActiveSession(client, payload.sid);
   if (!session || session.killed_at || session.user_id !== payload.sub) {
     throw new AppError("SESSION_REVOKED", "Session no longer active", 401);
+  }
+  // D2: an account that is not Active cannot keep a session alive, whatever
+  // the session row says (one opened before the suspension, say).
+  const holder = await repo.getUserSafe(client, payload.sub);
+  if (!holder || holder.status !== "ACTIVE") {
+    await repo.killSession(client, payload.sid, payload.sub);
+    await sessionStore.removeSession(payload.sid, payload.sub);
+    throw new AppError("SESSION_REVOKED", "This account is not active", 401);
   }
 
   // Rotation reuse-detection: the presented refresh token must be the session's
@@ -971,14 +982,18 @@ async function logout(client, { actor, sessionId }) {
 // ── Self-service password reset (email one-time link) ──
 const sha256 = (s) => crypto.createHash("sha256").update(String(s)).digest("hex");
 
-/** Branded HTML for the reset email, in the shared system-mail frame. */
-function resetEmailHtml({ name, link }) {
+/**
+ * Branded HTML for the reset email, in the shared system-mail frame. `brand` is
+ * the company's look (services/mail-brand.js): its Display Name, logo and
+ * primary, the way portal emails already wear it (D7, audit X-01).
+ */
+function resetEmailHtml({ name, link, brand = { name: "Praxis LS" } }) {
   return systemMailHtml({
-    brand: "Praxis LS",
+    brand,
     heading: "Reset your password",
     preheader: `This link expires in ${RESET_TTL_MIN} minutes and works once.`,
     lead: [
-      `Hi ${name}, we received a request to reset your Praxis LS password. Choose the button below to set a new one.`,
+      `Hi ${name}, we received a request to reset your ${brand.name} password. Choose the button below to set a new one.`,
       `This link expires in ${RESET_TTL_MIN} minutes and can be used once.`,
     ],
     action: { href: link, label: "Reset password" },
@@ -991,11 +1006,12 @@ async function sendResetEmail(client, { to, name, token, origin }) {
   const base = origin || `https://app.${config.APP_BASE_DOMAIN}`;
   const link = `${base}/reset-password?token=${encodeURIComponent(token)}`;
   const firstName = name ? String(name).trim().split(/\s+/)[0] : "there";
-  const text = `Hi ${firstName},\n\nWe received a request to reset your Praxis LS password. Open the link below within ${RESET_TTL_MIN} minutes to choose a new one (single use):\n\n${link}\n\nIf you didn't request this, ignore this email. Your password won't change.`;
+  const brand = await mailBrand(client, { origin: base });
+  const text = `Hi ${firstName},\n\nWe received a request to reset your ${brand.name} password. Open the link below within ${RESET_TTL_MIN} minutes to choose a new one (single use):\n\n${link}\n\nIf you didn't request this, ignore this email. Your password won't change.`;
   await emailService.send(client, {
     to,
-    subject: "Reset your Praxis LS password",
-    html: resetEmailHtml({ name: firstName, link }),
+    subject: `Reset your ${brand.name} password`,
+    html: resetEmailHtml({ name: firstName, link, brand }),
     text,
     purpose: "NOTIFICATIONS",
     moduleKey: events.MODULE,
@@ -1017,9 +1033,9 @@ async function sendResetEmail(client, { to, name, token, origin }) {
  * news, and it has to carry who the account is for and what it is for — a person
  * who was not expecting it should be able to tell whether it is real.
  */
-function inviteEmailHtml({ name, link, orgName, hours }) {
+function inviteEmailHtml({ name, link, orgName, hours, brand = null }) {
   return systemMailHtml({
-    brand: orgName,
+    brand: brand || orgName,
     heading: `Your ${orgName} account is ready`,
     preheader: `Choose a password to activate it. The link works once and expires in ${hours} hours.`,
     lead: [
@@ -1048,38 +1064,54 @@ function inviteEmailHtml({ name, link, orgName, hours }) {
 async function issueInvite(client, { userId, origin, actor = {} }) {
   const user = await repo.getUserSafe(client, userId);
   if (!user) throw new AppError("NOT_FOUND", "User not found", 404);
+  if (actor && actor.user_id) await assertMayTouchCeo(client, { id: userId, actor, what: "send an invitation to" });
   if (user.status !== "ACTIVE") {
-    throw new AppError("USER_NOT_ACTIVE", "This account is suspended or locked — reactivate it before sending an invitation", 422);
+    throw new AppError("USER_NOT_ACTIVE", "This account is suspended or locked. Make it Active before sending an invitation.", 422);
   }
   const token = crypto.randomBytes(32).toString("hex");
   const expiresAt = new Date(Date.now() + INVITE_TTL_MIN * 60 * 1000);
-  await repo.invalidateUserResets(client, userId); // one live link at a time
-  await repo.createResetToken(client, { userId, tokenHash: sha256(token), expiresAt, ip: null });
-  await audit(client, { actorUserId: actor.user_id || null, action: events.PASSWORD_RESET_REQUESTED, moduleKey: events.MODULE, entityRef: `app_user:${userId}` });
+  // The new link is made first and the earlier ones are cancelled only once
+  // the mail carrying it is out (Control audit U-04, 15/12/2026): cancelling
+  // first meant a mail failure left the person with no working link and the
+  // administrator with "Something went wrong on our side".
+  const resetId = await repo.createResetToken(client, { userId, tokenHash: sha256(token), expiresAt, ip: null });
 
   const base = origin || `https://app.${config.APP_BASE_DOMAIN}`;
   const link = `${base}/reset-password?token=${encodeURIComponent(token)}`;
   const firstName = user.full_name ? String(user.full_name).trim().split(/\s+/)[0] : "there";
-  let orgName = "Praxis LS";
-  try {
-    const { rows } = await client.query("SELECT legal_name FROM corporate_entity WHERE is_active = true ORDER BY created_at ASC LIMIT 1");
-    if (rows[0] && rows[0].legal_name) orgName = rows[0].legal_name;
-  } catch (err) {
-    // White-labelling the subject line is a nicety; failing the invitation over
-    // it is not. Fall back to the product name. (taxonomy: degraded-optional)
-    logger.warn({ err }, "[auth] could not resolve entity name for invitation");
-  }
+  // The company's Display Name, logo and colour (D7, audit X-01). It used to be
+  // the first entity's LEGAL name, which is not what staff call the company.
+  // mailBrand never throws and falls back to the product name.
+  const brand = await mailBrand(client, { origin: base });
+  const orgName = brand.name;
   const hours = Math.round(INVITE_TTL_MIN / 60);
   const text = `Hi ${firstName},\n\nAn account has been created for you on ${orgName}. Open the link below within ${hours} hours to choose your password (single use):\n\n${link}\n\nNot expecting this? Tell your administrator. The account cannot be used until a password is set.`;
-  await emailService.send(client, {
-    to: user.email,
-    subject: `Activate your ${orgName} account`,
-    html: inviteEmailHtml({ name: firstName, link, orgName, hours }),
-    text,
-    purpose: "NOTIFICATIONS",
-    moduleKey: events.MODULE,
-    sendPoint: "auth.password_reset",
-  });
+  try {
+    await emailService.send(client, {
+      to: user.email,
+      subject: `Activate your ${orgName} account`,
+      html: inviteEmailHtml({ name: firstName, link, orgName, hours, brand }),
+      text,
+      purpose: "NOTIFICATIONS",
+      moduleKey: events.MODULE,
+      sendPoint: "auth.password_reset",
+    });
+  } catch (err) {
+    logger.error({ err, user_id: userId }, "[auth] invitation email failed to send");
+    try {
+      await repo.deleteResetToken(client, resetId);
+    } catch (cleanupErr) {
+      // The undelivered link expires on its own; the useful error is the mail's.
+      logger.warn({ err: cleanupErr }, "[auth] could not drop an undelivered invitation link"); // taxonomy: degraded-optional
+    }
+    throw new AppError(
+      "INVITE_NOT_SENT",
+      "The invitation email could not be sent. Any link sent before still works. Check the company's email settings and try again.",
+      502,
+    );
+  }
+  await repo.invalidateUserResets(client, userId, { exceptResetId: resetId }); // one live link at a time
+  await audit(client, { actorUserId: actor.user_id || null, action: events.PASSWORD_RESET_REQUESTED, moduleKey: events.MODULE, entityRef: `app_user:${userId}` });
   return { sent: true, email: user.email, expires_at: expiresAt.toISOString() };
 }
 
@@ -1246,7 +1278,8 @@ async function changeOwnPassword(client, { userId, currentPassword, newPassword,
 const ARGON = { type: argon2.argon2id };
 
 async function listUsers(client, q = {}) {
-  const rows = await repo.listUsersSafe(client, { limit: q.limit, offset: q.offset, status: q.status, q: q.q });
+  const archived = q.archived === true || q.archived === "1" || q.archived === "true";
+  const rows = await repo.listUsersSafe(client, { limit: q.limit, offset: q.offset, status: q.status, q: q.q, archived });
   return rows;
 }
 async function getUser(client, id) {
@@ -1348,7 +1381,7 @@ async function createUser(client, { data, actor = {}, tenantId = null, origin = 
   if (data.employee_id && !(await repo.employeeExists(client, data.employee_id))) {
     throw new AppError(
       "EMPLOYEE_NOT_FOUND",
-      "That employee record isn't in your live staff list — logins are always live, so a sandbox (Test mode) employee can't be linked to one. Switch to Live and try again, or create the login without a linked employee.",
+      "That employee record isn't in your LIVE staff list. Logins are always LIVE, so an employee from TEST can't be linked to one. Switch to LIVE and try again, or create the login without a linked employee.",
       422,
     );
   }
@@ -1478,17 +1511,44 @@ async function assertMayChangeRoles(client, { id, roleIds, actor }) {
     return;
   }
 
-  const actorRoleIds = (await repo.roleIds(client, actor.user_id)).map(String);
-  const held = new Set(actorRoleIds);
-  const granting = roleIds.map(String).filter((r) => !held.has(r));
-  if (granting.length === 0) return;
+  // D3 (owner, 15/12/2026): an administrator gives ANY role to someone else,
+  // except CEO, which only a CEO gives. Only the roles being ADDED are checked:
+  // before this the rule counted every role posted, so keeping Sales on a
+  // person while adding Finance was refused as "granting Sales" (audit U-01),
+  // and a Super Admin, who holds only Super Admin, could staff nobody (U-02).
+  // What a role can DO is changed elsewhere (permission routes, MOD-67
+  // approve), where grant-guard.js refuses more than the actor holds.
+  const currentIds = new Set((await repo.roleIds(client, id)).map(String));
+  const adding = [...new Set(roleIds.map(String))].filter((r) => !currentIds.has(r));
+  if (adding.length === 0) return;
+  const added = await repo.rolesByIds(client, adding);
+  const ceo = added.filter((r) => String(r.code).toUpperCase() === "CEO");
+  if (ceo.length) {
+    throw new AppError("PRIVILEGED_ROLE", "Only a CEO can give the CEO role.", 403);
+  }
+  // A personal role is one person's own extra access (14950). It is given
+  // through Extra Access, never as a role, and never to somebody else.
+  if (added.some((r) => r.personal_user_id)) {
+    throw new AppError("PERSONAL_ROLE", "This is one person's own access. Change it on that person.", 409);
+  }
+  if (added.length !== adding.length) {
+    throw new AppError("ROLE_NOT_FOUND", "One of these roles no longer exists. Reload and pick again.", 422);
+  }
+}
 
-  const names = await repo.roleNamesByIds(client, granting);
-  throw new AppError(
-    "ROLE_ESCALATION",
-    `You cannot grant ${names.length ? names.join(", ") : "a role"} because you do not hold ${names.length === 1 ? "it" : "them"}.`,
-    403,
-  );
+/**
+ * D1 (owner, 15/12/2026): only a CEO changes a CEO. A Super Admin could change
+ * the CEO's email (seen in the audit, S-01), then send an invitation or a
+ * password reset to the new address: a takeover around rule 3 below. The same
+ * rule now covers the email, the username, the employee link, the 2FA reset,
+ * the status and the invitation. `what` finishes the sentence.
+ */
+async function assertMayTouchCeo(client, { id, actor, what }) {
+  if (actor && actor.is_ceo) return;
+  const targetCodes = await repo.roleCodes(client, id);
+  if (targetCodes.map((c) => String(c).toUpperCase()).includes("CEO")) {
+    throw new AppError("PRIVILEGED_TARGET", `Only a CEO can ${what} a CEO.`, 403);
+  }
 }
 
 /** SEC H4, rule 3. */
@@ -1507,6 +1567,33 @@ async function assertMaySetPassword(client, { id, actor }) {
   }
 }
 
+/**
+ * D1 (owner, 15/12/2026): when anyone's sign-in email changes, the OLD address
+ * is told, so a change the person did not make is seen by the one person who
+ * can object. After the commit and best effort: the change is made and logged
+ * either way, and a mail server having a bad day must not undo it.
+ */
+async function tellOldAddress(client, { user, newEmail, actor = {} }) {
+  const firstName = user.full_name ? String(user.full_name).trim().split(/\s+/)[0] : "there";
+  const by = actor.display_name || actor.full_name || actor.email || "an administrator";
+  const text = `Hi ${firstName},\n\nThe email you sign in to Praxis with was changed to ${newEmail} by ${by}. From now on, sign-in links and password resets go to the new address.\n\nIf you did not expect this, tell your administrator straight away.`;
+  try {
+    await emailService.send(client, {
+      to: user.email,
+      subject: "Your sign-in email was changed",
+      html: systemMailHtml({ heading: "Your sign-in email was changed", lead: text.split("\n\n") }),
+      text,
+      purpose: "NOTIFICATIONS",
+      moduleKey: events.MODULE,
+      sendPoint: "auth.email_changed",
+    });
+  } catch (err) {
+    // The change stands and is in the Audit Log; the notice is the extra.
+    // (taxonomy: degraded-optional)
+    logger.warn({ err, user_id: user.user_id }, "[auth] could not tell the old address about an email change");
+  }
+}
+
 async function updateUser(client, { id, patch = {}, actor = {} }) {
   const before = await repo.getUserSafe(client, id);
   if (!before) throw new AppError("NOT_FOUND", "User not found", 404);
@@ -1521,10 +1608,14 @@ async function updateUser(client, { id, patch = {}, actor = {} }) {
     // validate the target exists and return a clear message instead of a 23503.
     if (patch.employee_id !== undefined && (patch.employee_id || null) !== (before.employee_id || null)) {
       if (patch.employee_id && !(await repo.employeeExists(client, patch.employee_id))) {
-        throw new AppError("EMPLOYEE_NOT_FOUND", "That employee record no longer exists — pick another or clear the link.", 422);
+        throw new AppError("EMPLOYEE_NOT_FOUND", "That employee record no longer exists. Pick another or clear the link.", 422);
       }
       fields.employee_id = patch.employee_id || null;
     }
+    const identityChanged = ["email", "username", "employee_id"].some(
+      (k) => fields[k] !== undefined && String(fields[k] ?? "") !== String(before[k] ?? ""),
+    );
+    if (identityChanged) await assertMayTouchCeo(client, { id, actor, what: "change the email, username or employee of" });
     if (Object.keys(fields).length) await repo.updateUserFields(client, id, fields);
     if (Array.isArray(patch.role_ids)) {
       // SEC H4: before the last-owner guard, which only ever looked at REMOVAL.
@@ -1548,6 +1639,9 @@ async function updateUser(client, { id, patch = {}, actor = {} }) {
     // Copies a user created before mirroring existed (whose first TEST write
     // would otherwise 23503) and keeps an existing sandbox row's name in step.
     await mirrorUserBestEffort(client, id);
+    if (fields.email !== undefined && before.email && fields.email !== String(before.email).toLowerCase()) {
+      await tellOldAddress(client, { user: before, newEmail: fields.email, actor });
+    }
     return getUser(client, id);
   } catch (err) { await client.query("ROLLBACK"); throw err; }
 }
@@ -1569,6 +1663,7 @@ async function setStatus(client, { id, status, actor = {} }) {
   if (!["ACTIVE", "SUSPENDED", "LOCKED"].includes(status)) throw new AppError("BAD_STATUS", "status must be ACTIVE/SUSPENDED/LOCKED", 422);
   const before = await repo.getUserSafe(client, id);
   if (!before) throw new AppError("NOT_FOUND", "User not found", 404);
+  await assertMayTouchCeo(client, { id, actor, what: "suspend, lock or reactivate" });
   if (status !== "ACTIVE" && before.status === "ACTIVE") {
     const codes = await repo.roleCodes(client, id);
     if (codes.includes("CEO") && (await repo.countActiveCeos(client)) <= 1) {
@@ -1576,11 +1671,94 @@ async function setStatus(client, { id, status, actor = {} }) {
     }
   }
   const row = await repo.setStatus(client, id, status);
+  // D2 (owner, 15/12/2026): Suspend and Lock end every session at once. Before
+  // this a suspended person's refresh still answered, and reactivating them
+  // brought the old session back (audit S-03).
+  if (status !== "ACTIVE") {
+    const killed = await repo.killAllSessionsForUser(client, id, actor.user_id || null);
+    await Promise.allSettled(killed.map((sid) => sessionStore.removeSession(sid, id)));
+  }
   await identityCache.invalidateUser(id);
   // Sandbox reads app_user.status too; a suspended user must not stay ACTIVE there.
   await mirrorUserBestEffort(client, id);
   await emitEvent(client, { eventTypeKey: events.UPDATED, moduleKey: events.MODULE, entityRef: "app_user:" + id, actorUserId: actor.user_id || null });
   await audit(client, { actorUserId: actor.user_id || null, action: "app_user.status." + status.toLowerCase(), moduleKey: events.MODULE, entityRef: "app_user:" + id, before, after: row });
+  return row;
+}
+
+/**
+ * D6 (owner, 15/12/2026, audit U-03): Remove.
+ *
+ *   never signed in   deleted, with their roles and own access. If anything in
+ *                     the company already points at them (a record they were
+ *                     named on), they are archived instead, so nothing loses
+ *                     its name.
+ *   has signed in     archived: every session ended, the account suspended,
+ *                     hidden from the list and the pickers, and Restore brings
+ *                     them back. Their name stays on every record and in the
+ *                     Audit Log.
+ *
+ * Never yourself, never the last CEO, and a CEO only by a CEO (D1).
+ */
+async function removeUser(client, { id, actor = {} }) {
+  return atomically(client, () => removeUserInTx(client, { id, actor }));
+}
+async function removeUserInTx(client, { id, actor }) {
+  if (actor.user_id && String(actor.user_id) === String(id)) {
+    throw new AppError("SELF_REMOVE", "You cannot remove yourself. Ask another administrator.", 403);
+  }
+  const before = await repo.getUserSafe(client, id);
+  if (!before) throw new AppError("NOT_FOUND", "User not found", 404);
+  await assertMayTouchCeo(client, { id, actor, what: "remove" });
+  const codes = await repo.roleCodes(client, id);
+  if (codes.includes("CEO") && before.status === "ACTIVE" && (await repo.countActiveCeos(client)) <= 1) {
+    throw new AppError("LAST_CEO", "Cannot remove the last active CEO", 409);
+  }
+
+  if (!before.last_login_at) {
+    await client.query("SAVEPOINT remove_user");
+    try {
+      await repo.deleteUser(client, id);
+      await client.query("RELEASE SAVEPOINT remove_user");
+      await identityCache.invalidateUser(id);
+      await identityCache.invalidateGrants();
+      await audit(client, {
+        actorUserId: actor.user_id || null, action: "app_user.removed",
+        moduleKey: events.MODULE, entityRef: "app_user:" + id, before, isSensitive: true,
+      });
+      return { user_id: id, removed: "deleted" };
+    } catch (err) {
+      await client.query("ROLLBACK TO SAVEPOINT remove_user");
+      if (!err || err.code !== "23503") throw err;
+      // Something already names them: archive, so it keeps its name.
+    }
+  }
+
+  const killed = await repo.killAllSessionsForUser(client, id, actor.user_id || null);
+  await Promise.allSettled(killed.map((sid) => sessionStore.removeSession(sid, id)));
+  const row = await repo.setArchived(client, id, { archived: true, by: actor.user_id || null });
+  await identityCache.invalidateUser(id);
+  await mirrorUserBestEffort(client, id);
+  await audit(client, {
+    actorUserId: actor.user_id || null, action: "app_user.archived",
+    moduleKey: events.MODULE, entityRef: "app_user:" + id, before, after: row, isSensitive: true,
+  });
+  return { user_id: id, removed: "archived", user: row };
+}
+
+/** D6: Restore an archived person. They come back Active with what they held. */
+async function restoreUser(client, { id, actor = {} }) {
+  const before = await repo.getUserSafe(client, id);
+  if (!before) throw new AppError("NOT_FOUND", "User not found", 404);
+  if (!before.archived_at) throw new AppError("NOT_ARCHIVED", "This person has not been removed.", 409);
+  await assertMayTouchCeo(client, { id, actor, what: "restore" });
+  const row = await repo.setArchived(client, id, { archived: false });
+  await identityCache.invalidateUser(id);
+  await mirrorUserBestEffort(client, id);
+  await audit(client, {
+    actorUserId: actor.user_id || null, action: "app_user.restored",
+    moduleKey: events.MODULE, entityRef: "app_user:" + id, before, after: row,
+  });
   return row;
 }
 
@@ -1778,6 +1956,10 @@ async function pinLogin(client, { email, pin, ip, userAgent, environment, device
 }
 
 module.exports = {
+  removeUser,
+  restoreUser,
+  assertMayTouchCeo,
+  tellOldAddress,
   listUsers, getUser, listLinkableEmployees, createUser, updateUser, setPassword, setStatus,
   // Exported for tests: who may change whose roles (SEC H4, USR-01).
   assertMayChangeRoles,

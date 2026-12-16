@@ -43,6 +43,8 @@ const schemas = {
     ...Object.fromEntries(Object.entries(richFields).map(([k, v]) => [k, v.optional()])),
     label: richFields.label.optional(),
     opening_balance_reason: z.string().max(500).optional().nullable(),
+    // D8: picked once on an account that has none (the service enforces it).
+    category_id: z.string().guid().optional(),
   }),
   setActive: z.object({
     active: z.boolean(),
@@ -56,7 +58,13 @@ const schemas = {
     ...Object.fromEntries(Object.entries(richFields).map(([k, v]) => [k, v.optional()])),
     label: richFields.label.optional(),
   }),
-  aiSetActive: z.object({ treasury_account_id: z.string().guid(), active: z.boolean() }),
+  aiSetActive: z.object({
+    treasury_account_id: z.string().guid(),
+    active: z.boolean(),
+    // D1: deactivating the primary names its successor, or confirms none.
+    force_clear_primary: z.boolean().optional(),
+    replacement_account_id: z.string().guid().optional().nullable(),
+  }),
 
   createDocument: z.object({
     document_type: z.enum(["BANK_RIB", "BANK_MANDATE", "KYC_DOCUMENT", "SIGNATURE_CARD", "ACCOUNT_LETTER", "OTHER"]),

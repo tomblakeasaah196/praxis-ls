@@ -281,7 +281,7 @@ async function issue(client, { before, entityId = null, actor = {} }) {
   if (!before.doc_number) {
     const eid = entityId || before.entity_id;
     if (!eid) throw new AppError("ENTITY_REQUIRED", "entity_id required to number the quotation", 422);
-    const { number } = await numbering.allocate(client, { moduleKey: events.MODULE, entityId: eid, date: new Date().toISOString().slice(0, 10) });
+    const { number } = await numbering.allocate(client, { moduleKey: events.MODULE, entityId: eid, date: null });
     fields.doc_number = number;
     if (!before.entity_id) fields.entity_id = eid;
   }

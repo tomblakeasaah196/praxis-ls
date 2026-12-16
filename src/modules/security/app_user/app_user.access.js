@@ -32,6 +32,7 @@ const { AppError } = require("../../../utils/errors");
 const catalogueRepo = require("../../catalogue/catalogue.repo");
 const identityCache = require("../../../shared/cache/identity-cache");
 const grants = require("../permission/permission.access");
+const guard = require("../permission/grant-guard");
 const repo = require("./app_user.repo");
 const service = require("./app_user.service");
 
@@ -158,6 +159,8 @@ async function setExtras(client, { userId, data, actor }) {
     throw new AppError("CEO_ROLE_FIXED", "The CEO already has full access to everything.", 409);
   }
   const modules = await grants.resolveModules(data);
+  // D3: no person is given more than the actor holds on a module.
+  await guard.assertMayGrant(client, actor, { rows: guard.rowsForLevel(modules, data.level) });
   const out = await grants.inTransaction(client, async () => {
     // "No Access" on someone with no extras yet has nothing to take away, and
     // must not leave an empty role behind it.
@@ -185,6 +188,11 @@ async function copyAccess(client, { userId, data, actor }) {
   }
   const user = await loadUser(client, userId);
   const from = await loadUser(client, fromUserId);
+
+  // D3: the other person's extras are checked BEFORE anything is written, so a
+  // refusal leaves this person exactly as they were.
+  const theirExtras = await personalRoleId(client, fromUserId);
+  if (theirExtras) await guard.assertMayGrant(client, actor, { rows: await guard.rowsOfRole(client, theirExtras) });
 
   // Roles through the one door every role change goes through, so SEC H4's
   // rules (you cannot grant a role you do not hold) and the last-CEO guard

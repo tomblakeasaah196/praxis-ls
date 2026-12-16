@@ -23,7 +23,7 @@ async function create(client, {
   rules.assertCoaParent(parent);
 
   const existing = await repo.getByCode(client, normalised);
-  if (existing) throw new AppError("DUPLICATE_CODE", "a category with code " + normalised + " already exists", 409);
+  if (existing) throw new AppError("DUPLICATE_CODE", "A category with the code " + normalised + " already exists.", 409);
 
   await client.query("BEGIN");
   try {
@@ -75,7 +75,7 @@ async function update(client, { id, patch = {}, actor = {} }) {
   if (flagChanged) {
     const usage = await repo.countUsage(client, id);
     if (usage > 0) {
-      throw new AppError("CATEGORY_LOCKED", "Cannot change capability flags of a category with " + usage + " existing account(s)", 422);
+      throw new AppError("CATEGORY_LOCKED", "Cannot change the field groups of a category with " + usage + " existing account(s).", 422);
     }
   }
 
@@ -91,7 +91,7 @@ async function update(client, { id, patch = {}, actor = {} }) {
     // Audit #33: Prevent category-parent changes once accounts exist
     const usage = await repo.countUsage(client, id);
     if (usage > 0) {
-      throw new AppError("CATEGORY_LOCKED", "Cannot change CoA parent of a category with " + usage + " existing account(s)", 422);
+      throw new AppError("CATEGORY_LOCKED", "Cannot change the parent ledger account of a category with " + usage + " existing account(s).", 422);
     }
     const parent = await repo.getCoa(client, patch.coa_parent_code);
     rules.assertCoaParent(parent);
@@ -120,9 +120,9 @@ async function setActive(client, { id, active, actor = {} }) {
 async function remove(client, { id, actor = {} }) {
   const before = await repo.get(client, id);
   if (!before) throw new AppError("NOT_FOUND", "Treasury category not found", 404);
-  if (before.is_system) throw new AppError("SYSTEM_CATEGORY", "system categories cannot be deleted", 422);
+  if (before.is_system) throw new AppError("SYSTEM_CATEGORY", "Built-in categories cannot be deleted.", 422);
   const usage = await repo.countUsage(client, id);
-  if (usage > 0) throw new AppError("IN_USE", "category is used by " + usage + " treasury account(s); deactivate instead", 409);
+  if (usage > 0) throw new AppError("IN_USE", "This category is used by " + usage + " treasury account(s). Deactivate it instead.", 409);
   const ok = await repo.del(client, id);
   if (!ok) throw new AppError("NOT_FOUND", "Treasury category not found", 404);
   await audit(client, {
@@ -134,5 +134,6 @@ async function remove(client, { id, actor = {} }) {
 
 const get  = (client, id) => repo.get(client, id);
 const list = (client, q)  => repo.list(client, q);
+const parents = (client) => repo.parents(client);
 
-module.exports = { create, update, setActive, remove, get, list };
+module.exports = { create, update, setActive, remove, get, list, parents };

@@ -11,13 +11,12 @@
  * so nobody who could OPEN a service type yesterday is refused today.
  *
  * The Website tab of a service type (its public page, pillars and quote
- * routing) stays on MOD-29, as WEBSITE below: that is the website's own
- * permission (insights, pages), held by the people who run the site, and
- * moving it would take the site away from them.
+ * routing) is WEBSITE below: the website's own permission, MOD-80 since
+ * 15/12/2026 (D1), held by the people who run the site.
  */
 module.exports = {
   MODULE: "MOD-79",
-  WEBSITE: "MOD-29",
+  WEBSITE: "MOD-80",
   CREATED: "service_type.created",
   UPDATED: "service_type.updated",
   ARCHIVED: "service_type.archived",

@@ -272,7 +272,6 @@ export function ServicesIndexPage() {
                             icon={identity.icon}
                             mode={identity.mode}
                             accent={s.accent}
-                            code={identity.code}
                             /* The closing proof line (12755). It is deliberately
                                NOT `highlights[0]` — the migration rejects that
                                positional convention — so it renders as the
@@ -595,28 +594,6 @@ export function ServiceDetailPage() {
               make for them. */}
           <div className="flex flex-wrap items-center gap-3">
             <BadgePill onDark>{t("site.services.eyebrow")}</BadgePill>
-            {identity ? (
-              /*
-               * THE CODE IS NOT PAINTED IN THE MODE COLOUR HERE, AND THAT IS A
-               * MEASUREMENT RATHER THAN A PREFERENCE.
-               *
-               * On a light card the mode colour is the identity and it reads
-               * fine. On this plate it is 11px type on carbon, held to 4.5:1,
-               * and the four modes measure 5.17 / 6.33 / 6.57 / **3.68** —
-               * `--mode-rail` fails in the light theme. Painting the code by
-               * mode would therefore ship an AA failure on exactly one of the
-               * four service kinds, which is the sort of defect that survives
-               * review because three of the four screenshots look right.
-               *
-               * The mode still carries the band: it is the light in
-               * `.band-service`'s gradient, where it is a wash and not type.
-               * The four mode-on-hero pairs are pinned in `check:contrast` at
-               * the 3:1 non-text floor so that stays true.
-               */
-              <span className="font-mono text-[11px] font-semibold tracking-tight text-[var(--hero-foreground)]">
-                {identity.code}
-              </span>
-            ) : null}
           </div>
           <SectionHead
             className="mt-4"
@@ -836,7 +813,6 @@ export function ServiceDetailPage() {
                     className="h-full"
                     icon={relId ? relId.icon : BoxIcon}
                     mode={relId ? relId.mode : undefined}
-                    code={relId ? relId.code : undefined}
                     title={pickText(r, "name", lang) || ""}
                     to={p(`/services/${encodeURIComponent(pickSlug(r, lang))}`)}
                     linkLabel={t("site.services.more")}

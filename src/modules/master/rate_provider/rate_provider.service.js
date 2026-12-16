@@ -21,7 +21,7 @@ async function create(client, { data, actor = {} }) {
     return row;
   } catch (e) {
     await client.query("ROLLBACK");
-    if (e.code === "23505") throw new AppError("EXISTS", `A ${data.kind} provider with code "${data.code}" already exists`, 409);
+    if (e.code === "23505") throw new AppError("EXISTS", `The code ${String(data.code).toUpperCase()} is already used by another carrier or authority of this kind.`, 409);
     throw e;
   }
 }
@@ -29,7 +29,7 @@ async function create(client, { data, actor = {} }) {
 async function update(client, { id, patch, actor = {} }) {
   const before = await repo.get(client, id);
   if (!before) throw new AppError("NOT_FOUND", "Rate provider not found", 404);
-  if (before.is_system && patch.code) throw new AppError("SYSTEM_TYPE", "A seeded provider's code cannot be changed — deactivate it and add a new one instead.", 422);
+  if (before.is_system && patch.code) throw new AppError("SYSTEM_TYPE", "A seeded provider's code cannot be changed. Deactivate it and add a new one instead.", 422);
   const row = await repo.update(client, id, patch);
   await audit(client, { actorUserId: actor.user_id || null, action: events.UPDATED, moduleKey: events.MODULE, entityRef: ref(id), before, after: row });
   return row;

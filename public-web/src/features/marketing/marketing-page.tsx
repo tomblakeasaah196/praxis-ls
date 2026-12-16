@@ -365,7 +365,6 @@ function ServicesBand() {
                 icon={identity.icon}
                 mode={identity.mode}
                 accent={s.accent}
-                code={identity.code}
                 footer={
                   s.claim ? (
                     <p

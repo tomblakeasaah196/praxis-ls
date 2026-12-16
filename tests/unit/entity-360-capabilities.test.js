@@ -6,14 +6,14 @@
  * The dossier is one aggregation behind one `view` route, but its controls are
  * not one capability: status/child/letterhead/calendar writes need `edit`,
  * document & registration verification needs `approve`, and the Public Story
- * needs MOD-01 `edit` OR MOD-29 `edit` (Decision Q10). `capabilitiesFor(req)`
+ * needs MOD-01 `edit` OR MOD-80 `edit` (Decision Q10). `capabilitiesFor(req)`
  * is the answer the UI reads so it never offers a control that will 403.
  *
  * These tests pin the shape and the Q10 rule:
  *   view        = MOD-01 can_read
  *   edit        = MOD-01 can_update
  *   approve     = MOD-01 can_approve
- *   public_story= MOD-01 can_update OR MOD-29 can_update
+ *   public_story= MOD-01 can_update OR MOD-80 can_update
  */
 
 let MOCK_GRANTS_BY_MODULE = {};
@@ -76,14 +76,14 @@ describe("entity-360 capabilitiesFor (PR-01)", () => {
   });
 
   it("gives a website editor public_story without MOD-01 edit (Decision Q10)", async () => {
-    MOCK_GRANTS_BY_MODULE = { "MOD-29": [{ can_update: true }] };
+    MOCK_GRANTS_BY_MODULE = { "MOD-80": [{ can_update: true }] };
     const caps = await capabilitiesFor(makeReq(WEBEDITOR));
     expect(caps.public_story).toBe(true);
     expect(caps.edit).toBe(false);
   });
 
-  it("does not give a MOD-29 READER anything on an entity dossier", async () => {
-    MOCK_GRANTS_BY_MODULE = { "MOD-29": [{ can_read: true }] };
+  it("does not give a MOD-80 READER anything on an entity dossier", async () => {
+    MOCK_GRANTS_BY_MODULE = { "MOD-80": [{ can_read: true }] };
     expect(await capabilitiesFor(makeReq(WEBEDITOR))).toEqual({
       view: false,
       edit: false,

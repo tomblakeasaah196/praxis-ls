@@ -976,9 +976,9 @@ describe("PWA config is live-only, in both directions", () => {
     expect(r.body.data.ok).toBe(true);
   });
 
-  it("leaves APPEARANCE env-scoped — this change is scoped to the PWA section", async () => {
-    // The sandbox override exists for a real reason there (try a palette against
-    // test data), and narrowing that was not the intent.
+  it("writes APPEARANCE to live too: one look for TEST and LIVE (D2, 15/12/2026)", async () => {
+    // Appearance had a sandbox override until the owner decided it is one look
+    // for both environments, as App & PWA already was (audit X-02).
     jest.doMock("../../src/modules/branding/branding.service", () => ({
       setBranding: (c) => Promise.resolve({ __to: c.__env }),
     }));
@@ -986,7 +986,7 @@ describe("PWA config is live-only, in both directions", () => {
     const { req, seen } = testModeReq({ primary: "#123456" });
     const r = res();
     await c.put(req, r, () => {});
-    expect(seen).toEqual(["sandbox"]);
+    expect(seen).toEqual(["live"]);
   });
 });
 

@@ -120,6 +120,15 @@ const PICK_LISTS = Object.freeze({
     // TEU and size, a document type's visibility flags): configuration.
     shape: ["ref_id", "kind", "code", "name_fr", "name_en", "extra", "sort_order", "is_system", "is_active"],
   },
+  accounts: {
+    module: "MOD-06",
+    routes: ["GET /chart-of-accounts"],
+    // The Financial Dictionary's posting section picks a debit and a credit
+    // account (services audit FD-06): a role that edits the dictionary without
+    // Chart of Accounts got an empty picker. The code, the names, the class
+    // and whether it can be posted to; balances and settings stay on MOD-06.
+    shape: ["code", "label_fr", "label_en", "class", "parent_code", "is_postable", "is_active"],
+  },
   "tax-jurisdictions": {
     module: "MOD-07",
     routes: ["GET /tax-jurisdictions"],

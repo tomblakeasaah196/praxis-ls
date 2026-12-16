@@ -1,10 +1,11 @@
 /**
  * Tax jurisdiction 360 → the count tiles open the codes they count.
  *
- * Pinned: Tax codes / Retenues / Paie & social are buttons; each lists one row
- * per CODE (a code with two dated versions is one row, as the tile counts it)
- * with the version in force; Retenues lists only withholding codes; TVA
- * standard and IS are rates and stay inert.
+ * Pinned: Tax Codes / Withholding / Payroll & Social are buttons; each lists
+ * one row per CODE (a code with two dated versions is one row, as the tile
+ * counts it) with the version in force; Withholding lists only withholding
+ * codes; VAT Standard and Corporate Tax (IS) are rates and stay inert. The
+ * tiles are English first since decision D7 (audit TX-10).
  */
 import { describe, it, expect, vi } from "vitest";
 import { screen, within } from "@testing-library/react";
@@ -98,16 +99,18 @@ describe("Tax jurisdiction 360 · drill-ins", () => {
     expect(tva).not.toHaveTextContent("17.5%");
 
     expect(
-      screen.queryByRole("button", { name: /^open tva standard$/i }),
+      screen.queryByRole("button", { name: /^open vat standard$/i }),
     ).toBeNull();
-    expect(screen.queryByRole("button", { name: /^open is$/i })).toBeNull();
+    expect(
+      screen.queryByRole("button", { name: /^open corporate tax \(is\)$/i }),
+    ).toBeNull();
   });
 
-  it("Retenues lists only the withholding codes", async () => {
+  it("Withholding lists only the withholding codes", async () => {
     renderScreen(<TaxJurisdictionsPage />, { routes: ROUTES });
     const user = userEvent.setup();
     await user.click(
-      await screen.findByRole("button", { name: /^open retenues$/i }),
+      await screen.findByRole("button", { name: /^open withholding$/i }),
     );
     const dialog = await screen.findByRole("dialog");
     expect(within(dialog).getByText("WHT_SERV")).toBeInTheDocument();

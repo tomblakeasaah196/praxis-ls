@@ -1,5 +1,7 @@
 /**
- * Settings › Website › Messages (SmartLS website v2, PR 2).
+ * The Forms card on the Contact page card (SmartLS website v2, PR 2; D8).
+ * It was the Messages section; it is configuration rather than content, so
+ * it sits beside the form it serves.
  *
  * Where a website visitor's message goes, which mailbox sends it, and the bot
  * check in front of the forms. Three cards, each saved on its own:
@@ -23,7 +25,6 @@
  */
 import * as React from "react";
 import { websiteMessages } from "@shared";
-import { PageHeader } from "@/components/data-list";
 import { Button } from "@/components/ui/button";
 import { Callout } from "@/components/ui/callout";
 import { Input } from "@/components/ui/input";
@@ -32,9 +33,8 @@ import { SettingsCard, Field } from "@/components/settings/controls";
 import { ErrorState } from "@/components/ui/states";
 import { tr } from "@/lib/i18n";
 import { errMsg } from "@/lib/use-resource";
-import { ApiError, tenant } from "@/lib/api-client";
+import { tenant } from "@/lib/api-client";
 import { useCan } from "@/lib/route-access";
-import { WebsiteNav } from "./website-nav";
 
 type Delivery = {
   inbox: string;
@@ -47,26 +47,14 @@ type Delivery = {
 
 const EMPTY: Delivery = { inbox: "", from_address: "", from_name: "", smtp_host: "", smtp_port: "", smtp_user: "" };
 
-/** One setting's value, or null when it has never been saved. */
-async function readSetting<T>(key: string): Promise<T | null> {
-  try {
-    const row = await tenant<{ value: T }>(`/settings/website_messages/${key}`);
-    return row ? row.value : null;
-  } catch (e) {
-    if (e instanceof ApiError && e.status === 404) return null;
-    throw e;
-  }
-}
-
-/** Whether an integration secret has been saved. Never its value. */
-async function secretSaved(key: string): Promise<boolean> {
-  try {
-    await tenant(`/settings/integration_secret/${key}`);
-    return true;
-  } catch (e) {
-    if (e instanceof ApiError && e.status === 404) return false;
-    throw e;
-  }
+/**
+ * Every value in a settings section, by key. The section read answers an
+ * empty list for nothing saved yet, where the per-key read answered 404 four
+ * times on a first visit (WP-10).
+ */
+async function readSection(section: string): Promise<Record<string, unknown>> {
+  const rows = await tenant<{ key: string; value: unknown }[]>(`/settings/${section}`);
+  return Object.fromEntries((Array.isArray(rows) ? rows : []).map((r) => [r.key, r.value]));
 }
 
 const saveSecret = (key: string, provider: string, label: string, secret: string) =>
@@ -77,7 +65,7 @@ const saveSecret = (key: string, provider: string, label: string, secret: string
 
 const str = (v: unknown) => (v === null || v === undefined ? "" : String(v));
 
-export function WebsiteMessagesPage() {
+export function WebsiteFormsCard() {
   const can = useCan("MOD-70");
   const [form, setForm] = React.useState<Delivery>(EMPTY);
   const [password, setPassword] = React.useState("");
@@ -94,12 +82,14 @@ export function WebsiteMessagesPage() {
     setBusy("load");
     setError(null);
     try {
-      const [d, t, pw, sk] = await Promise.all([
-        readSetting<Record<string, unknown>>("delivery"),
-        readSetting<Record<string, unknown>>("turnstile"),
-        secretSaved("website_smtp_pass"),
-        secretSaved("turnstile_secret"),
+      const [messages, secrets] = await Promise.all([
+        readSection("website_messages"),
+        readSection("integration_secret"),
       ]);
+      const d = (messages.delivery ?? null) as Record<string, unknown> | null;
+      const t = (messages.turnstile ?? null) as Record<string, unknown> | null;
+      const pw = "website_smtp_pass" in secrets;
+      const sk = "turnstile_secret" in secrets;
       setForm({
         inbox: str(d?.inbox),
         from_address: str(d?.from_address),
@@ -209,14 +199,9 @@ export function WebsiteMessagesPage() {
 
   return (
     <>
-      <PageHeader
-        title={tr("Website Messages")}
-        description={tr(
-          "Where the website's messages are emailed, which mailbox sends them, and the spam check in front of the forms. Enter these in the live environment: the website reads live.",
-        )}
-      />
-      <WebsiteNav />
-
+      <div className="mb-3 mt-2 flex items-center gap-2">
+        <h2 className="font-display text-lg tracking-tight">{tr("Forms")}</h2>
+      </div>
       {error && <ErrorState message={error} />}
       {notice && (
         <Callout tone={notice.tone === "ok" ? "ok" : "bad"} className="mb-4">

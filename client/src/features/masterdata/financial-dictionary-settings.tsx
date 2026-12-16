@@ -20,21 +20,21 @@ import { DictionaryFinder } from "@/components/dictionary-finder";
 import { useCan } from "@/lib/route-access";
 
 const KINDS: { kind: api.DictRefKind; label: string }[] = [
-  { kind: "SUBCATEGORY", label: "Sub-categories" },
+  { kind: "SUBCATEGORY", label: "Sub-Categories" },
   { kind: "UNIT", label: "Units" },
-  { kind: "PROOF_SOURCE", label: "Proof sources" },
-  { kind: "PROVIDER_KIND", label: "Provider kinds" },
+  { kind: "PROOF_SOURCE", label: "Proof Sources" },
+  { kind: "PROVIDER_KIND", label: "Provider Kinds" },
   // Seed-only until the API enum was opened. A carrier introducing a 50' box
   // used to mean a code change; it is now the same three fields as any other
   // registry value, plus the equipment facts below.
-  { kind: "CONTAINER_TYPE", label: "Container types" },
-  { kind: "LOAD_MODE", label: "Load modes" },
+  { kind: "CONTAINER_TYPE", label: "Container Types" },
+  { kind: "LOAD_MODE", label: "Load Modes" },
   // The types a person picks when attaching a file (0669). Also addable inline
   // from the upload picker itself — this tab is for retiring and renaming.
-  { kind: "DOCUMENT_TYPE", label: "Document types" },
+  { kind: "DOCUMENT_TYPE", label: "Document Types" },
   // 14130 — the families a quotation and an invoice print lines under
   // ("Customs Formalities"). Each dictionary line picks its default one.
-  { kind: "CLIENT_HEADING", label: "Client headings" },
+  { kind: "CLIENT_HEADING", label: "Client Headings" },
 ];
 
 /** Seeded families, so a first container type on a fresh tenant still has a
@@ -716,23 +716,23 @@ export function FinancialDictionarySettings({
     <Modal
       open
       onClose={onClose}
-      title="Dictionary settings"
-      description="Seeded-but-editable values behind every dropdown."
+      title={tr("Dictionary Settings")}
+      description={tr("Seeded but editable values behind every dropdown.")}
     >
       <SectionTabs
-        label="Dictionary kinds"
+        label={tr("Dictionary Kinds")}
         value={kind}
         onChange={setKind}
         className="mb-4"
         tabs={[
           ...KINDS.map((k) => ({
             value: k.kind as SettingsTab,
-            label: k.label,
+            label: tr(k.label),
           })),
-          { value: "PAIRING" as SettingsTab, label: tr("Lines to pair") },
+          { value: "PAIRING" as SettingsTab, label: tr("Lines to Pair") },
           {
             value: "POSTING_REVIEW" as SettingsTab,
-            label: tr("Posting review"),
+            label: tr("Posting Review"),
           },
         ]}
       />

@@ -29,7 +29,10 @@
     "clients_caption": "Inside site_about.sections, a jsonb blob (14660) shaped by @praxis/shared siteBrand.aboutSections: the About sections editor's own keys, stored and sent as written, never a column.",
     "belongs_kind": "Filter state, not a response field: the Documents library's More Filters (vault/documents.tsx) holds the record kind, id and picked name, and sends them as the list's belongs_kind/belongs_id query parameters.",
     "belongs_id": "Filter state, not a response field: the Documents library's More Filters (vault/documents.tsx) holds the record kind, id and picked name, and sends them as the list's belongs_kind/belongs_id query parameters.",
-    "belongs_label": "Filter state, not a response field: the Documents library's More Filters (vault/documents.tsx) holds the record kind, id and picked name, and sends them as the list's belongs_kind/belongs_id query parameters."
+    "belongs_label": "Filter state, not a response field: the Documents library's More Filters (vault/documents.tsx) holds the record kind, id and picked name, and sends them as the list's belongs_kind/belongs_id query parameters.",
+    "decider_role_ids": "Computed by workflow.service listChains onto each chain row (the roles that may decide a ROLE step on its event), not a column the schema knows.",
+    "capabilities_held": "Computed by workflow.service listChains onto each chain row (the authorities at least one active person holds), not a column the schema knows.",
+    "setting_key": "CONFIG_MISSING's contract (doc/ERROR_HANDLING.md class G), read by ConfigMissingCallout from an error's fields. No route throws it since pdf.service's dead renderDocType was removed (Settings & Admin audit DT-16, 15/12/2026); the callout stays for the next prerequisite that does."
   },
   "tables": [
     "ageing",
@@ -146,6 +149,9 @@
     "withholding_rate",
     "belongs_kind",
     "belongs_id",
-    "belongs_label"
+    "belongs_label",
+    "decider_role_ids",
+    "capabilities_held",
+    "setting_key"
   ]
 }

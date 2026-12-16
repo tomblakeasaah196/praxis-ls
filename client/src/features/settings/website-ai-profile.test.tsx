@@ -4,12 +4,12 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 
 /**
- * Settings › Website › AI Profile.
+ * Settings › Website Pages › SEO and AI.
  *
  * Pinned: the screen shows the row it loaded, a save sends ONLY what the
  * operator changed (the AI manifest writes the same row, so a full-form PUT
  * would put back whatever the assistant changed since the screen loaded), and a
- * reader without MOD-29 `edit` is offered no save at all.
+ * reader without the website's `edit` is offered no save at all.
  */
 
 type Row = Record<string, unknown>;
@@ -61,7 +61,7 @@ vi.mock("@/lib/route-access", async () => {
   };
 });
 
-import { WebsiteAiProfilePage } from "./website-ai-profile";
+import { SeoAiCard } from "./website-ai-profile";
 
 beforeEach(() => {
   existing = { ...ROW };
@@ -72,7 +72,7 @@ beforeEach(() => {
 const mount = () =>
   render(
     <MemoryRouter>
-      <WebsiteAiProfilePage />
+      <SeoAiCard />
     </MemoryRouter>,
   );
 

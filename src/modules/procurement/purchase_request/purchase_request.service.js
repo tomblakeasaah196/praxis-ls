@@ -48,7 +48,7 @@ async function transition(client, { id, to, entityId = null, date = null, actor 
   try {
     let updated = await repo.setStatus(client, id, to);
     if (to === "SUBMITTED" && !pr.doc_number && entityId) {
-      const { number } = await numbering.allocate(client, { moduleKey: events.MODULE, entityId, date: date || new Date().toISOString().slice(0, 10) });
+      const { number } = await numbering.allocate(client, { moduleKey: events.MODULE, entityId, date: date || null });
       updated = await repo.setDocNumber(client, id, number);
       await documents.capture(client, { entityRef: ref(id), docType: "PURCHASE_REQUEST", status: "PENDING" });
     }

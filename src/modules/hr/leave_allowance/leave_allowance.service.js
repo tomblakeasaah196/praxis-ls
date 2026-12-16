@@ -562,5 +562,13 @@ async function chargeEntitlement(client, request, actor) {
 // rejected), move the request to its terminal state — so the central Approvals
 // inbox and the HR leave queue stay in lockstep (single source of truth).
 const onApproved = require("../../../services/workflow/on-approved");
-onApproved.register("leave_allowance", (client, { id, actor }) => module.exports.decide(client, { id, status: "APPROVED", actor: actor || {}, viaChain: true }));
+// Atomic (Control audit A-02, 15/12/2026): `decide` opens no transaction of its
+// own, so the approval and the leave commit together. A leave that can no
+// longer be granted (not enough days left) leaves the task waiting with the
+// reason, instead of an approval on a request that stayed Requested.
+onApproved.register(
+  "leave_allowance",
+  (client, { id, actor }) => module.exports.decide(client, { id, status: "APPROVED", actor: actor || {}, viaChain: true }),
+  { atomic: true },
+);
 onApproved.registerReject("leave_allowance", (client, { id, actor }) => module.exports.decide(client, { id, status: "REJECTED", actor: actor || {}, viaChain: true }));

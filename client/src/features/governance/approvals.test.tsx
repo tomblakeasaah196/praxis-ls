@@ -107,3 +107,23 @@ describe("Approvals: deciding", () => {
     expect(asked).toBe(1);
   });
 });
+
+/** Control audit A-08 (15/12/2026): a leave's dates read as words, day first. */
+describe("Approvals: a leave request's dates", () => {
+  it("reads from one day to the other, with no dash", async () => {
+    tenant.mockImplementation(async () => [
+      {
+        approval_task_id: "t9",
+        entity_ref: "leave_allowance:l9",
+        status: "PENDING",
+        step_kind: "APPROVE",
+        leave_employee: "Brice Ekwalla",
+        leave_kind: "leave",
+        leave_starts: "2027-01-04",
+        leave_ends: "2027-01-08",
+      },
+    ]);
+    view("/approvals");
+    expect((await screen.findAllByText(/^04 Jan 2027 to 08 Jan 2027$/)).length).toBeGreaterThan(0);
+  });
+});

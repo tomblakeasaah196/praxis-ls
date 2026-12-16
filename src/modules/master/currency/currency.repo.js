@@ -151,6 +151,23 @@ async function deleteCurrency(client, code) {
   return rows[0] || null;
 }
 
+/**
+ * Whether anything has been POSTED in this environment: one validated journal
+ * entry with a line is enough. D3 (15/12/2026): the base currency may change
+ * only before that, because every posted amount is read in it. The connection
+ * is already pinned to LIVE or TEST, so a TEST posting does not lock LIVE.
+ */
+async function hasPostedEntries(client) {
+  const { rows } = await client.query(
+    `SELECT EXISTS (
+       SELECT 1 FROM journal_entry e
+        WHERE e.status = 'validated'
+          AND EXISTS (SELECT 1 FROM journal_line l WHERE l.entry_id = e.entry_id)
+     ) AS posted`,
+  );
+  return !!(rows[0] && rows[0].posted);
+}
+
 /* ── Usage (which currency is most used, and where) ───────────────────────── */
 
 const TABLE_LABELS = {
@@ -452,6 +469,7 @@ module.exports = {
   updateCurrency,
   setBase,
   deleteCurrency,
+  hasPostedEntries,
   usageCounts,
   usageForCode,
   ratesForPair,

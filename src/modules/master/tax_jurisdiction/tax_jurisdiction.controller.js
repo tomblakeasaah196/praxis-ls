@@ -33,6 +33,8 @@ module.exports = {
       actor: actor(req),
     })) });
   }),
+  // Withdraw a version that has not started yet (audit TX-03).
+  withdraw: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.withdrawVersion(c, { jurisdictionId: req.params.id, taxCodeId: req.params.codeId, actor: actor(req) })) })),
   /* The half-mapped codes, for the screen's banner and the go-live check
      (meeting 7, 01:25:15). Declared before `/:id` would swallow it. */
   unmapped: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.unmappedCodes(c, req.query.jurisdiction_id || null)) })),

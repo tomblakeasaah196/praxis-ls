@@ -266,7 +266,7 @@ export function AiControlPage() {
             </Callout>
           )}
           {b.cap_xaf === null && (
-            <Callout tone="info" title={tr("No monthly budget is set")}>
+            <Callout tone="info" title={tr("No monthly budget is set.")}>
               {tr("Praxis AI has no spending limit. Set one in Settings.")}
             </Callout>
           )}
@@ -379,7 +379,7 @@ function AiSettingsBody({ onSaved }: { onSaved: () => void }) {
       const ok = await confirm({
         title: tr("Remove the monthly AI budget?"),
         body: tr("Praxis AI will have no spending limit until a budget is set again. Nobody is warned at 80%."),
-        confirmLabel: tr("Remove budget"),
+        confirmLabel: tr("Remove Budget"),
         destructive: true,
       });
       if (!ok) return;
@@ -387,7 +387,7 @@ function AiSettingsBody({ onSaved }: { onSaved: () => void }) {
       const ok = await confirm({
         title: tr("Stop Praxis AI for this month?"),
         body: `${cfa(spent)} ${tr("is already spent this month, so a budget of")} ${cfa(parsed)} ${tr("stops Praxis AI for everyone now, until next month or until the budget is raised.")}`,
-        confirmLabel: tr("Set budget and stop"),
+        confirmLabel: tr("Set Budget and Stop"),
         destructive: true,
       });
       if (!ok) return;

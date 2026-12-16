@@ -170,6 +170,28 @@ async function callSettings(client) {
   return defaults;
 }
 
+/**
+ * The company's call settings AS STORED, for Settings → Calls (CA-01).
+ *
+ * The page read them from `/settings/comms/...`, which is MOD-70's, so every
+ * role without Settings view (Finance, Sales, Operations) got three 403s and
+ * the shipped defaults presented as the company's: filter off, recording off,
+ * 30 days, with "In force for you now" worked out from them. This is a read
+ * under Calls itself, of the same three values the call service reads.
+ *
+ * NOT fail-open, unlike `callSettings`: a failure here is reported, because
+ * showing the defaults as the company's is exactly the defect.
+ */
+async function companySettings(client) {
+  const { rows } = await client.query(
+    "SELECT key, value FROM setting WHERE section = 'comms' AND key = ANY($1)",
+    [["call_recording", "call_noise_suppression", "call_privacy"]],
+  );
+  const out = { call_recording: null, call_noise_suppression: null, call_privacy: null };
+  for (const row of rows) if (row.key in out) out[row.key] = row.value ?? null;
+  return out;
+}
+
 async function assertMember(client, groupId, userId) {
   const m = await require("./smartcomm.repo").findMember(client, groupId, userId);
   if (!m) throw new AppError("NOT_A_MEMBER", "You are not in this conversation.", 403);
@@ -1202,6 +1224,7 @@ module.exports = {
   // PR-3.
   callSettings,
   settingsFor,
+  companySettings,
   ackRing,
   ringPush,
   ringCancel,

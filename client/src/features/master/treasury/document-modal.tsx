@@ -32,7 +32,8 @@ import * as api from "@/lib/treasury-api";
 
 type DocType = api.TreasuryDocument["document_type"];
 
-const TYPES: { value: DocType; label: string }[] = [
+/** The document types in words; the 360 reads the same list (TD-09). */
+export const DOCUMENT_TYPES: { value: DocType; label: string }[] = [
   { value: "BANK_RIB", label: "Bank RIB / Attestation" },
   { value: "BANK_MANDATE", label: "Bank Mandate" },
   { value: "KYC_DOCUMENT", label: "KYC / Identity Document" },
@@ -154,7 +155,7 @@ export function DocumentModal({
       open={open}
       onClose={onClose}
       title={tr("Attach Treasury Document")}
-      description={tr("Bank RIB, mandate, KYC or signature card — with the scan, if you have it.")}
+      description={tr("The bank's RIB, a mandate, an identity paper or a signature card, with its scan if you have it.")}
     >
       <div className="space-y-4">
         <div className="grid gap-4 sm:grid-cols-2">
@@ -165,11 +166,11 @@ export function DocumentModal({
               onChange={(e) => {
                 const v = e.target.value as DocType;
                 setDocType(v);
-                const hit = TYPES.find((t) => t.value === v);
+                const hit = DOCUMENT_TYPES.find((t) => t.value === v);
                 if (hit && v !== "OTHER") setTitle(tr(hit.label));
               }}
             >
-              {TYPES.map((t) => (
+              {DOCUMENT_TYPES.map((t) => (
                 <option key={t.value} value={t.value}>
                   {tr(t.label)}
                 </option>
@@ -201,7 +202,7 @@ export function DocumentModal({
           </Field>
         </div>
 
-        <Field label={trc("File", "upload")} hint={tr("Optional — PDF or a photo, up to 25 MB.")}>
+        <Field label={trc("File", "upload")} hint={tr("Optional. PDF or a photo, up to 25 MB.")}>
           <div className="space-y-2">
             {!item && (
               <FilePicker

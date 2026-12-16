@@ -23,7 +23,8 @@ const events = require("./service_type_web.events");
 const repo = require("./service_type_web.repo");
 const { siteLanguages, quoteEngine } = require("@praxis/shared");
 const websiteService = require("./website-service");
-const siteSwitches = require("../../site/site_settings/site_switches");
+// The site's switches are the one live website's (D9), read from TEST too.
+const { liveSiteSwitches } = require("../../site/one-website");
 const indexNow = require("../../../shared/http/indexnow");
 
 /**
@@ -33,7 +34,7 @@ const indexNow = require("../../../shared/http/indexnow");
  * profile, its FAQ and its pillar names agree with the rest of the site.
  */
 async function assertLanguage(client, row, bases, { mustHave = [], prefix = "" } = {}) {
-  const site = await siteSwitches.load(client);
+  const site = await liveSiteSwitches(client);
   const gaps = siteLanguages.pairGaps(row, bases, site, { mustHave });
   if (gaps.length) {
     throw new AppError(
@@ -169,7 +170,7 @@ async function getTab(client, serviceTypeId) {
     profile: profile || null,
     faq,
     related,
-    readiness: computeReadiness({ profile: effective, serviceType, site: await siteSwitches.load(client) }),
+    readiness: computeReadiness({ profile: effective, serviceType, site: await liveSiteSwitches(client) }),
     // The website service (14640): the other types it quotes for, its own
     // routing rules beside the generic ones, and what the engine warns about.
     ...(await websiteSection(client, serviceType)),
@@ -291,7 +292,7 @@ async function publish(client, { serviceTypeId, actor = {} }) {
     }
     // cover_allowed is a server-side allowlist truth, not the FE checkbox.
     const enriched = { ...profile, cover_allowed: await isCoverAllowed(client, profile.cover_vault_id, serviceTypeId) };
-    const readiness = computeReadiness({ profile: enriched, serviceType, site: await siteSwitches.load(client) });
+    const readiness = computeReadiness({ profile: enriched, serviceType, site: await liveSiteSwitches(client) });
     if (!readiness.publishable) {
       throw new AppError(
         "INCOMPLETE_PROFILE",

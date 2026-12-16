@@ -852,11 +852,10 @@ verified, CI driven to green, merged. Add the chapter to the table below.
 | Finance | | | | |
 | Costing | | | | |
 | People & HR | | | | |
-| Master Data | `master-data.md` (the Configure introduction and the nine sections); group 1 of 3: `master-data-parties.md` (Clients, Suppliers, Corporate Entities). Group 2 (Treasury, Currencies, Tax) and group 3 (Service Types, Financial Dictionary, Expense Rates) have their own chats | 1 and 10 pictures | group 1: `mdp1-clients-and-suppliers`, `mdp2-your-companies` (filmed 15/12/2026, 31 moments); groups 2 and 3 to come | 15/12/2026 |
+| Master Data | `master-data.md` (the Configure introduction and the nine sections), and one chapter per group: `master-data-parties.md` (Clients, Suppliers, Corporate Entities), `master-data-money.md` (Treasury, Currencies, Tax; amending a tax rate stays in `finance-law-rates.md`) and `master-data-services.md` (Service Types, Financial Dictionary, Expense Rates) | 1, 10, 11 and 10 pictures | group 1: `mdp1-clients-and-suppliers`, `mdp2-your-companies` (filmed 15/12/2026, 31 moments); groups 2 and 3 to come, each in its own chat after its chapter merges | 15/12/2026 |
 | Library (Vault & Compliance until 10/12/2026) | `library.md` (Documents and Trash), with `library.fr.md`; audit and tracker `doc/LIBRARY_AUDIT_2026-12-15.md` | 12 pictures | `lib1-library` (5:11, 9 chapters), 14 moments | 15/12/2026 |
-| Governance & Security | | | | |
-| AI Control | | | | |
-| Settings & Admin | | | | |
+| Control (Governance & Security and AI Control, merged with part of Vault & Compliance 10/12/2026) | `control.md` and `control.fr.md` (the nine tabs: Overview, Approvals, Approval Chains, Compliance Flags, Users, Roles, Portal Access, Audit Log, AI Control) | 15 pictures | to come, in its own chat | 15/12/2026 |
+| Settings & Admin | `settings-admin.md` (Appearance, Login Screen, App & PWA, Website Pages, Document Numbering, Document Templates, Calls, Module Catalogue); audit and tracker `doc/SETTINGS_ADMIN_AUDIT_2026-12-15.*` | 11 pictures | to be filmed in its own chat after the chapter merges | 15/12/2026 |
 | Support & Feedback | `support-feedback.md` | 4 pictures | `mt2-support` (Part 2 of the Monitor videos, 4:08) | 09/12/2026 |
 
 ## 14 · Found while writing PR 0
@@ -1037,6 +1036,39 @@ And while building PR 1, found and not fixed there (each belongs to another PR o
   removed on the employee's record goes to the Trash like a client's. `ensureLibraryData` grounds the
   chapter's files, its Trash and its activity on the pictures' day, and the shot parser now reads a
   radiogroup as a role.
+- 15/12/2026 · JBS Praxis with the Control chat · Control written and pictured (`doc/manual/control.md`
+  and its French), covering the nine tabs from the administrator's side and linking to My Workspace,
+  Master Data and Praxis AI for deciding an approval. Audit and tracker in
+  `doc/CONTROL_AUDIT_2026-12-15.md` and its `.xlsx`, decisions D1 to D8 in it: only a CEO touches a
+  CEO's account and the old address is told of an email change; Suspend and Lock end every session; a
+  Super Admin gives any role but CEO and never beyond their own level; a chain a role cannot decide is
+  saved with a warning and logged; leave goes to the line manager, then the CEO; Remove deletes a user
+  who never signed in and archives anyone else; waivers stay as they are; Portal Access manages client
+  logins. S-08 (an access review changes nobody's access) is open with the owner. The ground leaves one
+  LIVE approval waiting for the pictures (`ensureControlData`).
+- 15/12/2026 · JBS Praxis with the Settings & Admin chat · `settings-admin.md` and its French, after an
+  audit of the eight tabs (`doc/SETTINGS_ADMIN_AUDIT_2026-12-15.md`, 108 findings, 13 decisions). Fixed
+  with it, each with a test: one look for TEST and LIVE (Appearance, Login Screen, App & PWA and the
+  website), Theme Mode as the company default, staff emails in the company's look, numbers led by each
+  company's Document Prefix so two companies never print the same one, a starting number set once
+  before a series issues, a module switched off hidden everywhere with a Status column in the
+  Catalogue, the website on its own grant (MOD-80) and rebuilt as one card per public page with a
+  Section picker on a phone, and three Settings labels whose French was another screen's meaning
+  (Lead, Copy, Company Default). The Control and Library chapters were read against these fixes and
+  need no change: staff emails, a switched-off module and the website's picture grant are not on
+  their screens.
+- 15/12/2026 · JBS Praxis with the Master Data group 2 chat · `master-data-money.md` and its French
+  (Treasury, Currencies, Tax), linking to `finance-law-rates.md` for amending and withdrawing a rate. Audit
+  and tracker in `doc/MASTER_DATA_MONEY_AUDIT_2026-12-15.md` and its `.xlsx`, decisions D1 to D8 in it: a
+  treasury account's page keeps Edit and Verify in view and the rest behind Account Actions, and deactivating
+  the primary asks for its successor; Verify, Set as Primary, Deactivate and a change to the bank details
+  wait in LIVE on a Treasury approval chain (the CEO by default); the base currency is locked once anything is
+  posted; balances, statements and bank papers open to treasury editors and to readers of the journals, and
+  everyone else only picks an account on a form; a jurisdiction with tax codes cannot be deactivated; Applies
+  To and Base Rule are pick lists; the tax families read in English with their acronym kept; a category is
+  set once on an account that has none, and a company's own categories can be edited and retired.
+  `ensureMasterDataMoney` grounds the pictures: categories, signatories, papers and a month of entries in
+  TEST, a week of exchange rates and a night's sync that worked, and one Verify waiting in LIVE.
 - 15/12/2026 · JBS Praxis with the Library chat · the Library video, `lib1-library` (5:11, 9 chapters),
   its manifest and 14 moments in `library.md` and its French. Filming fixed two things a person sees: an
   upload now ends on a message naming what arrived, and **Delete for Good**'s confirmation names the

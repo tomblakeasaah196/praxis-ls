@@ -20,6 +20,7 @@ import { Modal, Field, Select } from "@/components/ui/modal";
 import { errMsg } from "@/lib/use-resource";
 import { cardLabel, incotermLabel } from "@/lib/quote-request-api";
 import * as api from "@/lib/operations-api";
+import { territoryLabel } from "./service-type-labels";
 
 /**
  * The quote form's card and the Incoterms a service offers (meeting 6, PR 2,
@@ -60,7 +61,7 @@ function IncotermsField({
 
   return (
     <Popover
-      label={tr("Incoterms offered")}
+      label={tr("Incoterms Offered")}
       align="start"
       className="w-[22rem] max-w-[calc(100vw-2rem)] p-3"
       trigger={
@@ -271,7 +272,7 @@ export function ServiceTypeForm({
               <option value="">{tr("None")}</option>
               {api.TERRITORIES.map((t) => (
                 <option key={t} value={t}>
-                  {t.replace(/_/g, " ").toLowerCase()}
+                  {territoryLabel(t)}
                 </option>
               ))}
             </Select>
@@ -314,7 +315,7 @@ export function ServiceTypeForm({
               setTerms(t);
             }}
           />
-          <Field label="Name (FR)" required>
+          <Field label={tr("Name (FR)")} required>
             <Input
               value={f.name_fr}
               onChange={(e) => set("name_fr", e.target.value)}
@@ -362,14 +363,14 @@ export function ServiceTypeForm({
         {error && <p className="text-sm text-[rgb(var(--bad))]">{error}</p>}
         <div className="flex justify-end gap-2">
           <Button type="button" variant="outline" onClick={onClose}>
-            Cancel
+            {tr("Cancel")}
           </Button>
           <Button
             type="submit"
             loading={busy}
             disabled={busy || !f.name_fr || (isNew && !f.key)}
           >
-            {isNew ? "Create" : "Save"}
+            {isNew ? tr("Create") : tr("Save")}
           </Button>
         </div>
       </form>

@@ -2,12 +2,12 @@
   "generated_by": "scripts/check-api-contract.js",
   "api_version": "v1",
   "modules_mounted": 141,
-  "route_count": 2152,
+  "route_count": 2161,
   "tiers": {
-    "public": 99,
-    "self-scoped": 167,
-    "pick-list": 14,
-    "gated": 1872
+    "public": 98,
+    "self-scoped": 168,
+    "pick-list": 15,
+    "gated": 1880
   },
   "routes": {
     "DELETE /api/platform/escalation/rules/:id": {
@@ -365,6 +365,12 @@
       "tier": "gated"
     },
     "DELETE /api/tenant/field-visibility/:id": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "DELETE /api/tenant/financial-dictionary/:id/rates/:rateId": {
       "auth": true,
       "rbac": true,
       "validated": false,
@@ -827,6 +833,12 @@
       "tier": "gated"
     },
     "DELETE /api/tenant/treasury-categories/:id": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "DELETE /api/tenant/users/:id": {
       "auth": true,
       "rbac": true,
       "validated": false,
@@ -1930,11 +1942,18 @@
       "validated": false,
       "tier": "gated"
     },
-    "GET /api/tenant/chart-of-accounts/": {
+    "GET /api/tenant/catalogue/status": {
       "auth": true,
       "rbac": true,
       "validated": false,
       "tier": "gated"
+    },
+    "GET /api/tenant/chart-of-accounts/": {
+      "auth": true,
+      "rbac": false,
+      "validated": false,
+      "tier": "pick-list",
+      "pick_list": true
     },
     "GET /api/tenant/chart-of-accounts/:code": {
       "auth": true,
@@ -4681,6 +4700,12 @@
       "validated": false,
       "tier": "gated"
     },
+    "GET /api/tenant/portals/access/portals": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
     "GET /api/tenant/portals/client": {
       "auth": true,
       "rbac": true,
@@ -4922,12 +4947,6 @@
       "tier": "public"
     },
     "GET /api/tenant/public/site/media/:id/:variant": {
-      "auth": false,
-      "rbac": false,
-      "validated": false,
-      "tier": "public"
-    },
-    "GET /api/tenant/public/site/pages": {
       "auth": false,
       "rbac": false,
       "validated": false,
@@ -5680,6 +5699,12 @@
       "tier": "gated"
     },
     "GET /api/tenant/smartcomm/calls/capabilities": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "GET /api/tenant/smartcomm/calls/company-settings": {
       "auth": true,
       "rbac": true,
       "validated": false,
@@ -8262,6 +8287,12 @@
       "validated": false,
       "tier": "gated"
     },
+    "POST /api/tenant/branding/pwa/titlebar": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
     "POST /api/tenant/branding/site/hero": {
       "auth": true,
       "rbac": true,
@@ -8887,6 +8918,12 @@
       "tier": "self-scoped"
     },
     "POST /api/tenant/document-templates/:docType/preview": {
+      "auth": true,
+      "rbac": false,
+      "validated": false,
+      "tier": "self-scoped"
+    },
+    "POST /api/tenant/document-templates/:docType/studio-pdf": {
       "auth": true,
       "rbac": false,
       "validated": false,
@@ -10093,6 +10130,12 @@
       "tier": "gated"
     },
     "POST /api/tenant/milestones/:id/reopen": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "POST /api/tenant/milestones/apply-to-open-files": {
       "auth": true,
       "rbac": true,
       "validated": false,
@@ -12228,6 +12271,12 @@
       "validated": false,
       "tier": "gated"
     },
+    "POST /api/tenant/users/:id/restore": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
     "POST /api/tenant/users/:id/status": {
       "auth": true,
       "rbac": true,
@@ -12739,6 +12788,12 @@
       "tier": "self-scoped"
     },
     "PUT /api/tenant/numbering-schemes/:moduleKey": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "PUT /api/tenant/numbering-schemes/:moduleKey/start": {
       "auth": true,
       "rbac": true,
       "validated": false,

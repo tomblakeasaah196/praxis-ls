@@ -25,5 +25,8 @@ router.post("/:id/codes", requirePermission(MODULE, "create"), validator.addCode
 // Amend a rate (Finance-Law change): atomic expire-current + open-new. Edits an
 // existing window, so it takes the "edit" grant rather than plain "create".
 router.post("/:id/codes/supersede", requirePermission(MODULE, "edit"), validator.supersede, controller.supersede);
+// Withdraw a version not yet in force, reopening the one before it (TX-03).
+// It rewrites the series as Amend does, so it takes the same "edit" grant.
+router.delete("/:id/codes/:codeId", requirePermission(MODULE, "edit"), controller.withdraw);
 
 module.exports = { basePath: "/tax-jurisdictions", feature: null, router };

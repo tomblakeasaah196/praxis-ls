@@ -28,10 +28,28 @@ function withoutReminder(body) {
   return body;
 }
 
+/**
+ * Where the read is fetched from: THIS machine's API, never the address the
+ * browser shows. The filming browser maps the tenant's hostname to 127.0.0.1
+ * with --host-resolver-rules, but `route.fetch()` goes through Playwright's own
+ * HTTP client, which does not see that rule: it resolved smartls.praxisls.com
+ * on the internet and sent the cast's token to the DEPLOYED site (15/12/2026,
+ * Settings & Admin audit G-02). The deployed site answered 401, the app
+ * refreshed, two refreshes raced, and the person was signed out after one page.
+ * The Host header keeps the tenant the browser asked for.
+ */
+function localTarget(url, port) {
+  const u = new URL(url);
+  return { url: `http://127.0.0.1:${port}${u.pathname}${u.search}`, host: u.host };
+}
+
 /** Install the filter on a Playwright browser context, before its first page opens. */
-async function dropClockReminder(context) {
+async function dropClockReminder(context, { port } = {}) {
+  const apiPort = port || require("../../src/config/env").config.PORT;
   await context.route(CLOCK_STATE_ROUTE, async (route) => {
-    const res = await route.fetch();
+    const req = route.request();
+    const target = localTarget(req.url(), apiPort);
+    const res = await route.fetch({ url: target.url, headers: { ...req.headers(), host: target.host } });
     let body;
     try {
       body = await res.json();
@@ -43,4 +61,4 @@ async function dropClockReminder(context) {
   });
 }
 
-module.exports = { CLOCK_STATE_ROUTE, withoutReminder, dropClockReminder };
+module.exports = { CLOCK_STATE_ROUTE, withoutReminder, dropClockReminder, localTarget };

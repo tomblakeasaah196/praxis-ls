@@ -62,10 +62,9 @@ const LEAVE_KIND: Record<string, string> = {
 function entityLabel(r: ApprovalTask): { title: string; sub?: string } {
   if (r.leave_employee) {
     const kind = LEAVE_KIND[r.leave_kind || "leave"] || "Leave";
-    const dates = [r.leave_starts, r.leave_ends]
-      .filter(Boolean)
-      .map((d) => dateFmt(d))
-      .join(" – ");
+    // "from 03/07/2026 to 05/07/2026": words, never a dash (Control audit A-08).
+    const [from, to] = [r.leave_starts, r.leave_ends].filter(Boolean).map((d) => dateFmt(d));
+    const dates = from && to ? tv("{{from}} to {{to}}", { from, to }) : from;
     return { title: `${kind} · ${r.leave_employee}`, sub: dates || undefined };
   }
   // A master-data change names the record and the change (audit A-05).
@@ -111,7 +110,7 @@ export function ApprovalsPage() {
   const columns: Column<ApprovalTask>[] = [
     {
       key: "entity_ref",
-      label: "Item",
+      label: tr("Item"),
       render: (r) => {
         const { title, sub } = entityLabel(r);
         // The item's name opens the record being approved, for whoever may
@@ -135,14 +134,14 @@ export function ApprovalsPage() {
     },
     {
       key: "workflow",
-      label: "Approval Chain",
+      label: tr("Approval Chain"),
       render: (r) => (
         <span className="text-muted-foreground">{r.workflow_name || ""}</span>
       ),
     },
     {
       key: "stage",
-      label: "Stage",
+      label: tr("Stage"),
       render: (r) =>
         r.decided_on_record ? (
           <Pill tone="blue">{tr("On Its Screen")}</Pill>
@@ -162,7 +161,7 @@ export function ApprovalsPage() {
     },
     {
       key: "raised_by",
-      label: "Raised By",
+      label: tr("Raised By"),
       render: (r) =>
         r.raised_by_me ? (
           <Pill tone="warn">{tr("You")}</Pill>
@@ -172,11 +171,11 @@ export function ApprovalsPage() {
     },
     {
       key: "amount",
-      label: "Amount · XAF",
+      label: tr("Amount · XAF"),
       className: "num text-right",
       render: (r) => money(r.amount_xaf),
     },
-    { key: "created", label: "Waiting Since", render: (r) => dateFmt(r.created_at) },
+    { key: "created", label: tr("Waiting Since"), render: (r) => dateFmt(r.created_at) },
     {
       key: "_a",
       label: "",
@@ -210,7 +209,7 @@ export function ApprovalsPage() {
                 loading={busy === id + "validate"}
                 onClick={() => act(r, "validate")}
               >
-                Validate
+                {tr("Validate")}
               </Button>
             )}
             <Button
@@ -218,7 +217,7 @@ export function ApprovalsPage() {
               loading={busy === id + "approve"}
               onClick={() => act(r, "approve")}
             >
-              Approve
+              {tr("Approve")}
             </Button>
             <Button
               size="sm"
@@ -226,7 +225,7 @@ export function ApprovalsPage() {
               loading={busy === id + "reject"}
               onClick={() => act(r, "reject")}
             >
-              Reject
+              {tr("Reject")}
             </Button>
           </RowActions>
         );
@@ -240,17 +239,19 @@ export function ApprovalsPage() {
       <PageHeader
         eyebrow={<HubCrumb area="Control" to="/control" />}
         title={tr("Approvals")}
-        description="Everything waiting on your decision: approval chains, decided here, and requests decided on their own screen, which Open takes you to."
+        description={tr(
+          "Everything waiting on your decision: approval chains, decided here, and requests decided on their own screen, which Open takes you to.",
+        )}
       />
       <HubTabs />
       <KpiRow>
         <KpiTile label={tr("Pending")} value={num(list.length)} />
         <KpiTile
-          label="To Validate"
+          label={tr("To Validate")}
           value={num(list.filter((r) => r.step_kind === "VALIDATE").length)}
         />
         <KpiTile
-          label="To Approve"
+          label={tr("To Approve")}
           value={num(list.filter((r) => r.step_kind === "APPROVE" || r.decided_on_record).length)}
         />
       </KpiRow>
@@ -267,8 +268,7 @@ export function ApprovalsPage() {
         rowKey={(r) => idOf(r)}
         highlightRowKey={focusId}
         empty={{
-          title: "Nothing awaiting you",
-          hint: "Items needing your validation or approval land here.",
+          title: tr("Nothing awaiting you"),
         }}
       />
     </section>

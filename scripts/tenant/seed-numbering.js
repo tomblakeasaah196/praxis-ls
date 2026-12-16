@@ -2,9 +2,8 @@
 /**
  * Seed a tenant's document-numbering schemes (setting section='numbering',
  * key=<module_key>) so issued documents render human numbers with a meaningful
- * prefix — INV-2026-0001, PO-2026-0007 — instead of the generic fallback the
- * numbering service uses when no scheme is configured (DOC-<mod>-<year>-nnnn,
- * see services/documents/numbering.service.js DEFAULTS + schemeFor()).
+ * code behind the company's Document Prefix: SLAS-INV-2026-0001,
+ * SLAS-PO-2026-0007 (see services/documents/numbering.service.js schemeFor()).
  *
  *   node scripts/tenant/seed-numbering.js --slug=smartls            # SANDBOX only
  *   node scripts/tenant/seed-numbering.js --slug=smartls --live     # + live schema
@@ -14,10 +13,11 @@
  * tenant already customised. Idempotent: by default only keys NOT already set
  * are written (a tenant's own schemes are never clobbered); --force overwrites.
  *
- * Each scheme sets code:"" on purpose — schemeFor() defaults `code` to the raw
- * module number, and formatNumber() emits prefix→code→year→seq; leaving code
- * non-empty would yield "INV-51-2026-0001". Empty code → "INV-2026-0001".
- * padding/reset are shape-checked by security/setting/setting.rules.js.
+ * A scheme sets the CODE, never a prefix (audit D4, 15/12/2026): the company's
+ * Document Prefix always leads. This script used to store prefix:"INV" with
+ * code:"", which replaced every company's prefix (DN-02, DN-03) and, after a
+ * padding-only save dropped the empty code, printed INV-INV-2026-00044
+ * (DN-01). The shape is @praxis/shared's numbering.scheme.
  */
 "use strict";
 
@@ -40,25 +40,25 @@ const schemas = args.live === true || args.all === true ? ["sandbox", "live"] : 
 
 // module_key → scheme. Defaults below fill in the rest (yearly reset, pad 4, "-").
 // Keys mirror the moduleKey each issuer passes to numbering.allocate().
-const DEFAULTS = { code: "", padding: 4, reset: "yearly", separator: "-" };
+const DEFAULTS = { padding: 4, reset: "yearly", separator: "-" };
+// The operation file (MOD-29) is not here: its reference is random (DN-10).
 const SCHEMES = {
-  "MOD-29":    { prefix: "DOS",  label: "Dossier / operations file" },
-  "MOD-30":    { prefix: "TO",   label: "Transit order" },
-  "MOD-32":    { prefix: "DN",   label: "Delivery note" },
-  "MOD-27":    { prefix: "QUO",  label: "Quotation" },
-  "MOD-50":    { prefix: "PRF",  label: "Proforma / customer advance" },
-  "MOD-51":    { prefix: "INV",  label: "Final invoice" },
-  "MOD-51-CN": { prefix: "CN",   label: "Credit note (own sequence, shares MOD-51 perms)" },
-  "MOD-52":    { prefix: "RCT",  label: "Payment receipt" },
-  "MOD-60":    { prefix: "PO",   label: "Purchase order" },
-  "MOD-62":    { prefix: "PR",   label: "Purchase request" },
-  "MOD-61":    { prefix: "SINV", label: "Supplier invoice" },
-  "MOD-49":    { prefix: "CASH", label: "Cash request + régie advance (shared MOD-49 sequence)" },
-  "MOD-04":    { prefix: "SUP",  reset: "never", label: "Supplier code" },
-  "MOD-03":    { prefix: "CLI",  reset: "never", label: "Client code" },
-  "MOD-01-DOC": { code: "DOC", label: "Corporate entity document" },
-  "MOD-03-DOC": { prefix: "CLI", code: "DOC", label: "Client KYC document" },
-  "MOD-04-DOC": { prefix: "SUP", code: "DOC", label: "Supplier KYC document" },
+  "MOD-30":    { code: "TO",   label: "Transit order" },
+  "MOD-32":    { code: "DN",   label: "Delivery note" },
+  "MOD-27":    { code: "QUO",  label: "Quotation" },
+  "MOD-50":    { code: "PRF",  label: "Proforma / customer advance" },
+  "MOD-51":    { code: "INV",  label: "Final invoice" },
+  "MOD-51-CN": { code: "CN",   label: "Credit note (own sequence, shares MOD-51 perms)" },
+  "MOD-52":    { code: "RCT",  label: "Payment receipt" },
+  "MOD-60":    { code: "PO",   label: "Purchase order" },
+  "MOD-62":    { code: "PR",   label: "Purchase request" },
+  "MOD-61":    { code: "SINV", label: "Supplier invoice" },
+  "MOD-49":    { code: "CASH", label: "Cash request + régie advance (shared MOD-49 sequence)" },
+  "MOD-04":    { code: "SUP",  reset: "never", label: "Supplier code" },
+  "MOD-03":    { code: "CLI",  reset: "never", label: "Client code" },
+  "MOD-01-DOC": { code: "EDOC", label: "Corporate entity document" },
+  "MOD-03-DOC": { code: "CDOC", label: "Client KYC document" },
+  "MOD-04-DOC": { code: "SDOC", label: "Supplier KYC document" },
 };
 
 (async () => {

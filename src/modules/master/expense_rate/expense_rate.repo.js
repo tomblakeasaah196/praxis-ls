@@ -16,6 +16,7 @@ const get = (client, id) => getById(client, "expense_rate", "expense_rate_id", i
 // caller gets display-ready names without a second round trip.
 const SELECT = `
   SELECT er.*, rp.kind AS provider_kind_resolved, rp.name AS provider_name,
+         rp.is_active AS provider_is_active,
          ct.code AS container_type_code, COALESCE(ct.name_en, ct.name_fr) AS container_type_name
     FROM expense_rate er
     LEFT JOIN rate_provider rp ON rp.rate_provider_id = er.rate_provider_id
@@ -46,9 +47,12 @@ async function list(client, q = {}) {
 // sheet and the validate/commit resolution. All rows are small registers; a
 // per-row lookup would be 400 queries, these are one each. ────────────────
 
+// The dictionary's names are label_en / label_fr (services audit ER-03: this
+// read name_en / name_fr, which do not exist, so the template, the check and
+// the load all failed).
 async function listDictionaryItems(c) {
   const { rows } = await c.query(
-    "SELECT dictionary_item_id, code, name_en, name_fr FROM dictionary_item WHERE is_active ORDER BY name_en, name_fr",
+    "SELECT dictionary_item_id, code, label_en, label_fr FROM dictionary_item WHERE is_active ORDER BY code",
   );
   return rows;
 }
@@ -137,4 +141,45 @@ async function vatNoteCandidates(c) {
   return rows;
 }
 
-module.exports = { insert, get, forItem, update, remove, list, listDictionaryItems, listProviders, listContainerTypes, lineVat, vatNoteCandidates };
+/* ── THE ONE SUPERSEDE PATH (services audit ER-01, ER-02) ───────────────────
+ * A series is one dictionary line + one carrier (or none) + one container type
+ * (or none). These are the reads and writes expense_rate.service.openSeries
+ * and withdraw use, and nothing else writes a rate's window. */
+
+/** Every rate of a series whose window has not closed before `from`: the rows
+ *  a new rate from `from` would overlap. Oldest first, locked for the caller's
+ *  transaction. */
+async function seriesFrom(c, dictionaryItemId, { rateProviderId = null, containerTypeRefId = null }, from) {
+  const { rows } = await c.query(
+    `SELECT * FROM expense_rate
+      WHERE dictionary_item_id = $1
+        AND rate_provider_id IS NOT DISTINCT FROM $2
+        AND container_type_ref_id IS NOT DISTINCT FROM $3
+        AND (effective_to IS NULL OR effective_to >= $4::date)
+      ORDER BY effective_from ASC, created_at ASC
+      FOR UPDATE`,
+    [dictionaryItemId, rateProviderId, containerTypeRefId, from],
+  );
+  return rows;
+}
+
+/** The rate of the same series that a supersede closed the day before `rate`
+ *  opened: the one a withdrawal re-opens. */
+async function closedBefore(c, rate, dayBefore) {
+  const { rows } = await c.query(
+    `SELECT * FROM expense_rate
+      WHERE dictionary_item_id = $1
+        AND rate_provider_id IS NOT DISTINCT FROM $2
+        AND container_type_ref_id IS NOT DISTINCT FROM $3
+        AND effective_to = $4::date
+        AND expense_rate_id <> $5
+      ORDER BY effective_from DESC LIMIT 1`,
+    [rate.dictionary_item_id, rate.rate_provider_id, rate.container_type_ref_id, dayBefore, rate.expense_rate_id],
+  );
+  return rows[0] || null;
+}
+
+const setWindowEnd = (c, id, effectiveTo) =>
+  updateOne(c, "expense_rate", "expense_rate_id", id, { effective_to: effectiveTo }, "*", WRITABLE);
+
+module.exports = { insert, get, forItem, update, remove, list, listDictionaryItems, seriesFrom, closedBefore, setWindowEnd, listProviders, listContainerTypes, lineVat, vatNoteCandidates };

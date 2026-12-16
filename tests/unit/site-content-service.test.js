@@ -129,13 +129,8 @@ describe("the public read", () => {
     expect(out.key).toBe("home");
   });
 
-  it("lists only published pages in the nav", async () => {
-    repo.listPages.mockResolvedValue([
-      page({ key: "home", is_published: true }),
-      page({ page_id: "p2", key: "draft", is_published: false }),
-    ]);
-    const out = await service.listPublicPages(client);
-    expect(out.map((p) => p.key)).toEqual(["home"]);
+  it("has no published-page list any more (WP-06: nothing read it)", () => {
+    expect(service.listPublicPages).toBeUndefined();
   });
 });
 

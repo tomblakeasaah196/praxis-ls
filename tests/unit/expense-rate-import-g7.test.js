@@ -13,8 +13,10 @@ const rules = require("../../src/modules/master/expense_rate/expense_rate.rules"
 
 const ctx = {
   dictionaryItems: [
-    { dictionary_item_id: "d-1", code: "OCEAN_FREIGHT", name_en: "Ocean freight", name_fr: "Fret maritime" },
-    { dictionary_item_id: "d-2", code: "CUSTOMS", name_en: "Customs clearance", name_fr: "Dédouanement" },
+    // The dictionary's columns are label_en / label_fr (services audit ER-03:
+    // this fixture used name_en / name_fr, the same wrong columns the repo read).
+    { dictionary_item_id: "d-1", code: "OCEAN_FREIGHT", label_en: "Ocean freight", label_fr: "Fret maritime" },
+    { dictionary_item_id: "d-2", code: "CUSTOMS", label_en: "Customs clearance", label_fr: "Dédouanement" },
   ],
   rateProviders: [
     { rate_provider_id: "p-1", code: "MAERSK", name: "Maersk" },
@@ -24,14 +26,16 @@ const ctx = {
     { ref_id: "c-1", code: "20GP", name_en: "20' General Purpose", name_fr: "20' Standard" },
     { ref_id: "c-2", code: "40HC", name_en: "40' High Cube", name_fr: "40' High Cube" },
   ],
+  baseCurrency: "XAF",
 };
 
 describe("G7 — validateImportRow", () => {
   const lookups = rules.buildLookups(ctx);
+  const validateImportRow = (raw, l) => rules.validateImportRow(raw, l, { baseCurrency: ctx.baseCurrency });
 
   it("resolves names/codes to ids and normalises currency", () => {
-    const out = rules.validateImportRow({
-      dictionary_item: "ocean freight", // name_en, case-insensitive
+    const out = validateImportRow({
+      dictionary_item: "ocean freight", // label_en, case-insensitive
       rate_provider: "MAERSK",          // code
       container_type: "40HC",           // code
       rate: "1250.5",
@@ -54,7 +58,7 @@ describe("G7 — validateImportRow", () => {
   });
 
   it("allows a blank provider/container (item default rate)", () => {
-    const out = rules.validateImportRow({
+    const out = validateImportRow({
       dictionary_item: "CUSTOMS",
       rate: 50000,
       effective_from: "2026-01-01",
@@ -63,11 +67,12 @@ describe("G7 — validateImportRow", () => {
     expect(out.data.rate_provider_id).toBeNull();
     expect(out.data.container_type_ref_id).toBeNull();
     expect(out.data.effective_to).toBeNull();
+    // No currency on the row: the company's base currency (X-06).
     expect(out.data.currency).toBe("XAF");
   });
 
   it("rejects an unknown dictionary item, provider, container, bad rate, bad dates", () => {
-    const out = rules.validateImportRow({
+    const out = validateImportRow({
       dictionary_item: "no-such-item",
       rate_provider: "nope",
       container_type: "ZZZ",
@@ -76,15 +81,15 @@ describe("G7 — validateImportRow", () => {
       effective_to: "2026-01-01",
     }, lookups);
     expect(out.valid).toBe(false);
-    expect(out.reasons.join(" | ")).toMatch(/unknown dictionary item/);
-    expect(out.reasons.join(" | ")).toMatch(/unknown rate provider/);
-    expect(out.reasons.join(" | ")).toMatch(/unknown container type/);
-    expect(out.reasons.join(" | ")).toMatch(/non-negative/);
-    expect(out.reasons.join(" | ")).toMatch(/YYYY-MM-DD/);
+    expect(out.reasons.join(" | ")).toMatch(/Unknown dictionary item/);
+    expect(out.reasons.join(" | ")).toMatch(/Unknown rate provider/);
+    expect(out.reasons.join(" | ")).toMatch(/Unknown container type/);
+    expect(out.reasons.join(" | ")).toMatch(/zero or more/);
+    expect(out.reasons.join(" | ")).toMatch(/not a date/);
   });
 
   it("rejects effective_to before effective_from", () => {
-    const out = rules.validateImportRow({
+    const out = validateImportRow({
       dictionary_item: "CUSTOMS",
       rate: 10,
       effective_from: "2026-06-01",
@@ -106,6 +111,6 @@ describe("G7 — partitionImport (staging)", () => {
     expect(valid[0].data.dictionary_item_id).toBe("d-1");
     expect(rejected).toHaveLength(1);
     expect(rejected[0].row).toBe(3);
-    expect(rejected[0].reasons[0]).toMatch(/unknown dictionary item/);
+    expect(rejected[0].reasons[0]).toMatch(/Unknown dictionary item/);
   });
 });

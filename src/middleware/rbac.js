@@ -91,7 +91,9 @@ function requirePermission(moduleKey, action) {
     throw new Error(`requirePermission: invalid action "${action}"`);
   }
 
-  return async function rbacCheck(req, _res, next) {
+  // Named on the function so the feature switch can tell which modules a
+  // router serves (shared/http/feature-modules.js, decision D3).
+  const rbacCheck = async function rbacCheck(req, _res, next) {
     if (!req.user) {
       throw new AppError("AUTH_REQUIRED", "Authentication required", 401);
     }
@@ -155,6 +157,8 @@ function requirePermission(moduleKey, action) {
     req.permission_scope = req.scope_ids ? "scoped" : "all";
     return next();
   };
+  rbacCheck.moduleKey = moduleKey;
+  return rbacCheck;
 }
 
 /**
@@ -251,7 +255,7 @@ function requireCeo() {
  * `requirePermission` answers "may this request proceed?" for ONE grant.
  * Some routes are legitimately shared between two modules — an entity's
  * Public Story is website copy on a master-data row — and must admit the
- * website editor (MOD-29) OR the entities editor (MOD-01) without inventing
+ * website editor (MOD-80) OR the entities editor (MOD-01) without inventing
  * one grant that neither role holds. This is that gate, reusing the same
  * ACTION_COLUMN map and the same grant cache, so a grant change here flips
  * the answer exactly as fast as everywhere else.
@@ -286,7 +290,7 @@ function requireAnyPermission(specs = []) {
     }
   }
 
-  return async function anyPermissionCheck(req, _res, next) {
+  const anyPermissionCheck = async function anyPermissionCheck(req, _res, next) {
     if (!req.user) {
       throw new AppError("AUTH_REQUIRED", "Authentication required", 401);
     }
@@ -332,6 +336,8 @@ function requireAnyPermission(specs = []) {
     req.permission_scope = req.scope_ids ? "scoped" : "all";
     return next();
   };
+  anyPermissionCheck.moduleKeys = specs.map(([moduleKey]) => moduleKey);
+  return anyPermissionCheck;
 }
 
 async function readPermissions(req, specs = []) {

@@ -86,7 +86,7 @@ describe("moveToTrash", () => {
 
   test("a kind the Trash does not know takes nothing", async () => {
     const c = fakeClient([]);
-    expect(await trash.moveToTrash(c, { kind: "treasury", partyId: "t-1", row: ROW })).toBeNull();
+    expect(await trash.moveToTrash(c, { kind: "no_such_kind", partyId: "t-1", row: ROW })).toBeNull();
     expect(c.query).not.toHaveBeenCalled();
   });
 });

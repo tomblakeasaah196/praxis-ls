@@ -90,13 +90,15 @@ describe("service.syncNow — sync-run recording (audit #6)", () => {
     expect(reason).toMatch(/No exchangerate-api key/);
   });
 
-  it("records status 'error' with the message and rethrows on a provider failure", async () => {
+  it("records status 'error' with the plain reason and rethrows on a provider failure (C-01)", async () => {
     sync.syncRates.mockRejectedValue(new Error("exchangerate-api: HTTP 500"));
+    // The row stores what a person may read, never the raw error.
+    sync.storedFailure.mockReturnValue("The sync did not finish. Try Sync Now again.");
     const c = fakeClient();
     await expect(service.syncNow(c, {})).rejects.toThrow(/HTTP 500/);
     const [, status, , , reason] = c.runUpdates[0];
     expect(status).toBe("error");
-    expect(reason).toMatch(/HTTP 500/);
+    expect(reason).toBe("The sync did not finish. Try Sync Now again.");
   });
 
   it("marks the run with the trigger passed (manual vs cron)", async () => {

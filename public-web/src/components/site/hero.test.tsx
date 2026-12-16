@@ -5,6 +5,7 @@ import { render, screen, cleanup, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { Hero, HERO_SCRIMS, SCRIM_FLOOR, BEAM_PEAK } from "./hero";
 import { RouteCanvas } from "./route-canvas";
+import { __resetSiteImages } from "@/lib/site-images";
 
 /** The stylesheet, read the way `check-motion.mjs` reads it: the numbers that
  *  bind this band live in CSS, and a test that cannot see them is a test that
@@ -242,6 +243,42 @@ describe("the hero", () => {
     );
     expect(accent).toBeTruthy();
     expect(accent?.className).toContain("hero-word-light-accent");
+  });
+});
+
+describe("the hero photograph (WP-11)", () => {
+  beforeEach(() => {
+    setMotion(false);
+    __resetSiteImages();
+  });
+  afterEach(() => {
+    cleanup();
+    vi.unstubAllGlobals();
+    __resetSiteImages();
+  });
+
+  it("draws the home-hero slot with the description written for it", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) =>
+        new Response(
+          JSON.stringify({
+            data: String(url).includes("/site/images")
+              ? { "home-hero": { id: "v1", variants: null, alt: { en: "Our yard at dawn", fr: null } } }
+              : null,
+          }),
+          { status: 200, headers: { "content-type": "application/json" } },
+        ),
+      ),
+    );
+    render(
+      <MemoryRouter>
+        <Hero />
+      </MemoryRouter>,
+    );
+    const img = await screen.findByAltText("Our yard at dawn");
+    expect(img.getAttribute("src")).toContain("v1");
+    expect(img.getAttribute("aria-hidden")).toBeNull();
   });
 });
 

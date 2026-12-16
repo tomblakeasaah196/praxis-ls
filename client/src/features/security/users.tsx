@@ -26,6 +26,9 @@ import { type EmployeeOption } from "@/lib/employee-search";
 import { PasswordRules } from "@/components/password-rules";
 import { passwordMeetsPolicy } from "@/lib/password-policy";
 import { RowActions } from "@/components/ui/row-actions";
+import { MoreMenu } from "@/components/ui/more-menu";
+import { DropdownItem, DropdownSeparator } from "@/components/ui/dropdown-menu";
+import { useShell } from "@/app/layout/shell-context";
 import { useConfirm } from "@/components/ui/use-confirm";
 import {
   type User,
@@ -102,6 +105,10 @@ function UserForm({
   // would mean nothing, and taking the role away is the one change that can
   // strand a company. Your own roles are someone else's to change.
   const targetIsCeo = editing && (heldRoleIds || []).some((id) => ceoRoleIds.has(id));
+  // D1 (Control audit, 15/12/2026): only a CEO changes a CEO's email, username,
+  // employee link or status. The server refuses it; the form does not offer it.
+  const { access: shellAccess } = useShell();
+  const ceoLocked = targetIsCeo && !shellAccess.isCeo;
   const rolesLocked = self || targetIsCeo;
   React.useEffect(() => {
     if (!editing || !user) return;
@@ -218,7 +225,9 @@ function UserForm({
       description={
         editing
           ? "Who this person is and their roles. Extra access, branches and signing authorities are on their page."
-          : "The user signs in with this email and password. Roles decide what they can reach."
+          : invite
+            ? "They get an email to choose their own password. Roles decide what they can reach."
+            : "They sign in with this email and the password you set. Roles decide what they can reach."
       }
     >
       <form className="space-y-4" onSubmit={submit}>
@@ -234,22 +243,24 @@ function UserForm({
             <Input
               type="email"
               value={email}
+              disabled={ceoLocked}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="amina@tenant.cm"
             />
           </Field>
           <Field
-            label="Username"
+            label={tr("Username")}
             about="Email is the sign-in identifier, not this."
           >
             <Input
               value={username}
+              disabled={ceoLocked}
               onChange={(e) => setUsername(e.target.value)}
               placeholder="andoumbe"
             />
           </Field>
           <Field label={tr("Status")}>
-            <Select value={status} onChange={(e) => setStatus(e.target.value)}>
+            <Select value={status} disabled={ceoLocked} onChange={(e) => setStatus(e.target.value)}>
               <option value="ACTIVE">{tr("Active")}</option>
               <option value="SUSPENDED">{tr("Suspended")}</option>
               <option value="LOCKED">{tr("Locked")}</option>
@@ -267,7 +278,7 @@ function UserForm({
               id="user-employee-link"
               value={employeeId}
               label={tr("Linked employee")}
-              emptyLabel="— No linked employee —"
+              emptyLabel={tr("No Linked Employee")}
               searchPlaceholder="Search name, matricule or email…"
               employees={employees.rows || []}
               loading={employees.loading}
@@ -361,9 +372,11 @@ function UserForm({
         </Field>
         {rolesLocked && (
           <Callout tone="info">
-            {targetIsCeo
-              ? tr("The CEO passes every check, so their roles are not changed here.")
-              : tr("Nobody can change their own roles. Ask another administrator.")}
+            {ceoLocked
+              ? tr("Only a CEO changes a CEO's email, username, employee link, status or roles.")
+              : targetIsCeo
+                ? tr("The CEO passes every check, so their roles are not changed here.")
+                : tr("Nobody can change their own roles. Ask another administrator.")}
           </Callout>
         )}
         {error && <ErrorState message={error} />}
@@ -392,7 +405,7 @@ function UserForm({
               (!editing && !invite && !passwordMeetsPolicy(password))
             }
           >
-            {editing ? "Save changes" : "Create user"}
+            {editing ? tr("Save Changes") : tr("Create User")}
           </Button>
         </div>
       </form>
@@ -479,7 +492,7 @@ function PasswordForm({ user, onClose }: { user: User; onClose: () => void }) {
               loading={busy}
               disabled={!passwordMeetsPolicy(pw) || busy}
             >
-              Set password
+              {tr("Set Password")}
             </Button>
           </div>
         </form>
@@ -492,9 +505,14 @@ export function UsersPage() {
   const can = useCan("MOD-67");
   const { rows, error, loading, reload } = useList<User>("/users");
   const [confirmReset, resetDialog] = useConfirm();
+  const { access: shellAccess } = useShell();
+  const { user: me } = useAuth();
   const rolesQ = useList<Role>("/roles");
   const [q, setQ] = React.useState("");
   const [filter, setFilter] = React.useState<string>("ALL");
+  // D6: people removed after signing in are archived, and listed only here.
+  const archivedView = filter === "ARCHIVED";
+  const archivedQ = useList<User>(archivedView ? "/users?archived=1" : null);
   const [form, setForm] = React.useState<{
     user: User | null;
     seed?: ProvisionSeed | null;
@@ -596,6 +614,44 @@ export function UsersPage() {
     }
   }
 
+  /**
+   * Remove (owner decision D6, 15/12/2026). Someone who never signed in is
+   * deleted; anyone else is archived and can be restored. What it destroys is
+   * said here, at the point of commit, not on the page.
+   */
+  async function removeUser(u: User) {
+    const name = u.full_name || u.email;
+    const ok = await confirmReset({
+      title: `${tr("Remove")} ${name}?`,
+      body: u.last_login_at
+        ? `${name} ${tr("is signed out and archived: hidden from lists and pickers, with their name kept on everything they did. Restore brings them back from Archived.")}`
+        : `${name} ${tr("has never signed in, so the account is deleted.")}`,
+      confirmLabel: tr("Remove User"),
+      destructive: true,
+    });
+    if (!ok) return;
+    setNotice(null);
+    try {
+      const out = await tenant<{ removed: "deleted" | "archived" }>(`/users/${u.user_id}`, { method: "DELETE" });
+      setNotice(out.removed === "deleted" ? `${name} ${tr("was deleted.")}` : `${name} ${tr("was archived.")}`);
+      reload();
+    } catch (err) {
+      setNotice(errMsg(err));
+    }
+  }
+
+  async function restoreUser(u: User) {
+    setNotice(null);
+    try {
+      await tenant(`/users/${u.user_id}/restore`, { method: "POST", body: {} });
+      setNotice(`${u.full_name || u.email} ${tr("is back, with the roles they had.")}`);
+      archivedQ.reload();
+      reload();
+    } catch (err) {
+      setNotice(errMsg(err));
+    }
+  }
+
   const all = React.useMemo(() => rows || [], [rows]);
   // One person's page (4 Dec 2026): `?user=<id>`, so it can be linked to
   // and Back returns to the list.
@@ -607,8 +663,8 @@ export function UsersPage() {
       else p.delete("user");
       return p;
     });
-  const list = all.filter((u) => {
-    if (filter !== "ALL" && String(u.status || "").toUpperCase() !== filter)
+  const list = (archivedView ? archivedQ.rows || [] : all).filter((u) => {
+    if (!archivedView && filter !== "ALL" && String(u.status || "").toUpperCase() !== filter)
       return false;
     const hay = `${u.full_name} ${u.email} ${u.username || ""}`.toLowerCase();
     return !q.trim() || hay.includes(q.trim().toLowerCase());
@@ -654,42 +710,48 @@ export function UsersPage() {
       label: "",
       render: (r) => (
         <RowActions>
-          {/* Invite, Password, Reset MFA and Edit are all `edit` on MOD-67
-              (app_user.routes.js). Access opens the person to read. */}
-          {can("edit") && (
+          {/* Edit and Access stay on the row; the rest is behind ⋮ (audit U-06).
+              Invite, Password, Reset Authenticator and Edit are `edit` on
+              MOD-67, Remove is `delete` (app_user.routes.js). On a CEO's row a
+              non-CEO is offered none of what only a CEO may do (D1). */}
+          {archivedView ? (
+            can("edit") && !(r.is_ceo && !shellAccess.isCeo) && (
+              <Button size="sm" variant="outline" onClick={() => void restoreUser(r)}>
+                {tr("Restore")}
+              </Button>
+            )
+          ) : (
             <>
-              {/* Safer than handing out a password: they set their own, and the
-                  administrator never sees it. Shown for everybody, because an
-                  expired invitation and a forgotten password are the same errand. */}
-              <Button
-                size="sm"
-                variant="outline"
-                loading={inviting === r.user_id}
-                disabled={Boolean(inviting)}
-                onClick={() => resendInvite(r)}
-              >
-                Invite
-              </Button>
-              <Button size="sm" variant="outline" onClick={() => setPwTarget(r)}>
-                Password
-              </Button>
-              {r.is_2fa_enabled && (
-                <Button size="sm" variant="outline" onClick={() => void resetMfa(r)}>
-                  Reset MFA
+              {can("edit") && !(r.is_ceo && !shellAccess.isCeo) && (
+                <Button size="sm" variant="outline" onClick={() => setForm({ user: r })}>
+                  {tr("Edit")}
                 </Button>
               )}
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={() => setForm({ user: r })}
-              >
-                Edit
+              <Button size="sm" variant="outline" onClick={() => openUser(r.user_id)}>
+                {tr("Access")}
               </Button>
+              {can("edit") && !(r.is_ceo && !shellAccess.isCeo) && (
+                <MoreMenu label={`${tr("User Actions")}: ${r.full_name || r.email}`} disabled={Boolean(inviting)}>
+                  {/* Safer than handing out a password: they set their own,
+                      and an expired invitation and a forgotten password are
+                      the same errand, so it is offered to everyone. */}
+                  <DropdownItem onSelect={() => void resendInvite(r)}>{tr("Send Invitation")}</DropdownItem>
+                  <DropdownItem onSelect={() => setPwTarget(r)}>{tr("Set Password")}</DropdownItem>
+                  {r.is_2fa_enabled && (
+                    <DropdownItem onSelect={() => void resetMfa(r)}>{tr("Reset Authenticator")}</DropdownItem>
+                  )}
+                  {can("delete") && me?.user_id !== r.user_id && (
+                    <>
+                      <DropdownSeparator />
+                      <DropdownItem destructive onSelect={() => void removeUser(r)}>
+                        {tr("Remove User")}
+                      </DropdownItem>
+                    </>
+                  )}
+                </MoreMenu>
+              )}
             </>
           )}
-          <Button size="sm" variant="outline" onClick={() => openUser(r.user_id)}>
-            {tr("Access")}
-          </Button>
         </RowActions>
       ),
     },
@@ -719,7 +781,7 @@ export function UsersPage() {
         title={tr("Users")}
         description="Tenant user accounts. Open a person to see and change everything they can do."
         action={
-          can("create") && <Button onClick={() => setForm({ user: null })}>New user</Button>
+          can("create") && <Button onClick={() => setForm({ user: null })}>{tr("New User")}</Button>
         }
       />
       <HubTabs />
@@ -750,7 +812,7 @@ export function UsersPage() {
       </KpiRow>
       <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap gap-1.5">
-          {["ALL", "ACTIVE", "SUSPENDED", "LOCKED"].map((k) => (
+          {["ALL", "ACTIVE", "SUSPENDED", "LOCKED", "ARCHIVED"].map((k) => (
             <button
               key={k}
               onClick={() => setFilter(k)}
@@ -760,7 +822,7 @@ export function UsersPage() {
                   : "rounded-full border border-border px-3.5 py-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
               }
             >
-              {k === "ALL" ? "All" : k.charAt(0) + k.slice(1).toLowerCase()}
+              {tr(k === "ALL" ? "All" : k.charAt(0) + k.slice(1).toLowerCase())}
             </button>
           ))}
         </div>
@@ -773,15 +835,16 @@ export function UsersPage() {
       </div>
       <DataList
         columns={columns}
-        rows={loading ? null : list}
-        error={error}
-        loading={loading}
+        rows={(archivedView ? archivedQ.loading : loading) ? null : list}
+        error={archivedView ? archivedQ.error : error}
+        loading={archivedView ? archivedQ.loading : loading}
         rowKey={(r) => r.user_id}
         onRowClick={(r) => openUser(r.user_id)}
-        empty={{
-          title: "No users",
-          hint: "Create the first user, or widen the filter.",
-        }}
+        empty={
+          archivedView
+            ? { title: tr("Nobody has been removed") }
+            : { title: tr("No users"), hint: tr("Create the first user, or widen the filter.") }
+        }
       />
       {form && (
         <UserForm

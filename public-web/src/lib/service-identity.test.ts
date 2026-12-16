@@ -11,13 +11,14 @@ import {
  * already been got wrong once.
  */
 describe("the service identity palette", () => {
-  it("gives the first four cards four distinct colours, glyphs and codes", () => {
+  it("gives the first four cards four distinct colours and glyphs", () => {
     // The acceptance line for the whole item: four cards, four colours. A table
     // that repeated a mode at position two would still typecheck and would
     // still look deliberate to whoever wrote it.
     const four = [0, 1, 2, 3].map(serviceIdentity);
     expect(new Set(four.map((i) => i.mode)).size).toBe(4);
-    expect(new Set(four.map((i) => i.code)).size).toBe(4);
+    // No code (WP-07): a positional one read as the tenant's own, and a wrong one.
+    for (const i of four) expect("code" in i).toBe(false);
     expect(new Set(four.map((i) => i.icon)).size).toBe(4);
   });
 

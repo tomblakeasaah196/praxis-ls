@@ -206,7 +206,7 @@ function CostingForm({
         <div className="grid gap-4 sm:grid-cols-2">
           <Field
             label={tr("Currency")}
-            hint={tr("The rate to XAF is taken from Currencies & FX.")}
+            hint={tr("The rate to XAF is taken from Currencies.")}
           >
             <Select
               value={currency}

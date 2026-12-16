@@ -43,27 +43,15 @@ async function requiredLanguage(client) {
 /* ── photograph slots ───────────────────────────────────────────────────────*/
 
 /**
- * Every slot an editor can fill: the registry, then one per active service
- * family, each with whatever the database holds for it. A slot nobody has
- * touched is listed with no image, so the screen can offer it.
+ * Every slot an editor can fill, each with whatever the database holds for it.
+ * A slot nobody has touched is listed with no image, so the screen can offer
+ * it. The per-family slots (`family-<group>`) went on 15/12/2026 (D12, WP-06):
+ * nothing on the public site ever drew them.
  */
 async function listImages(client) {
   const rows = await repo.listImages(client);
   const byKey = new Map(rows.map((r) => [r.slot_key, r]));
-  const { rows: families } = await client.query(
-    `SELECT key, name_en, name_fr FROM service_type_web_group WHERE is_active = true ORDER BY sort_order, key`,
-  );
-  const slots = [
-    ...Object.entries(siteBrand.SITE_IMAGE_SLOTS).map(([key, spec]) => ({ key, ...spec })),
-    ...families
-      .map((f) => ({
-        key: `family-${String(f.key).toLowerCase()}`,
-        page: "services",
-        label: `Service Family: ${f.name_en || f.name_fr}`,
-        aspect: "16:9",
-      }))
-      .filter((s) => siteBrand.isImageSlot(s.key)),
-  ];
+  const slots = Object.entries(siteBrand.SITE_IMAGE_SLOTS).map(([key, spec]) => ({ key, ...spec }));
   return slots.map((s) => {
     const r = byKey.get(s.key);
     return {
@@ -544,9 +532,9 @@ async function draftPrivacy(client, { actor = {} }) {
     title_en: drafted.en.title,
     body_en: drafted.en.body,
     summary_en: drafted.en.summary,
-    title_de: drafted.de.title,
-    body_de: drafted.de.body,
-    summary_de: drafted.de.summary,
+    title_fr: drafted.fr.title,
+    body_fr: drafted.fr.body,
+    summary_fr: drafted.fr.summary,
     version_label: existing && existing.version_label ? existing.version_label : "1.0",
   };
   return existing

@@ -39,8 +39,9 @@
 import * as React from "react";
 import { Navigate, useLocation } from "react-router-dom";
 import { PageSkeleton } from "@/components/ui/skeleton";
-import { canOpenRoute, gatingModulesForPath } from "@/lib/route-access";
+import { canOpenRoute, gatingModulesForPath, isSwitchedOffPath } from "@/lib/route-access";
 import { NoAccessPage } from "@/features/access/no-access-page";
+import { SwitchedOffPage } from "@/features/access/switched-off-page";
 import { useShell } from "./shell-context";
 
 export function RouteAccessGate({
@@ -65,6 +66,9 @@ export function RouteAccessGate({
   // one place this cannot loop, because the mark is not carried across and a
   // refusal there would be a real one.
   if (restored && pathname !== "/") return <Navigate to="/" replace />;
+  // Switched off for the company (decision D3): nobody can grant it, so the
+  // page says so instead of offering a request for access.
+  if (isSwitchedOffPath(access, pathname)) return <SwitchedOffPage moduleKey={wanted[0]} />;
   // `canOpenRoute` only ever refuses once it has found at least one real module
   // key, so `wanted[0]` is present here — this is narrowing rather than a
   // fallback for a missing value. It is the module the page NAMES; for a hub

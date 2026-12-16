@@ -18,6 +18,7 @@ const journalEntry = require("../journal_entry/journal_entry.service");
 const determination = require("../../../services/accounting/determination");
 const { applyAdvances } = require("../../../services/accounting/invoicing.rules");
 const numbering = require("../../../services/documents/numbering.service");
+const { lockDocument, lockForPost } = require("../../../services/documents/lock-document");
 const documents = require("../../../services/documents/document.service");
 const executor = require("../../../services/workflow/executor");
 const onApproved = require("../../../services/workflow/on-approved");
@@ -258,6 +259,8 @@ async function submit(client, { invoiceId, entryDate, sourceDocRef, actor = {}, 
 
   await client.query("BEGIN");
   try {
+    // DN-05: a second submit of the same draft waits here, then is refused.
+    await lockForPost(client, "invoice", invoiceId, ["DRAFT"], "This invoice has already been submitted.");
     await repo.updateInvoice(client, invoiceId, { status: "SUBMITTED_FOR_APPROVAL" });
     const determined = await determination.resolve(client, { context: "sale", counterpartAccount: "4111", entryDate, lines: econLines });
     const started = await executor.start(client, { eventTypeKey: events.ISSUED, entityRef: ref(invoiceId), amountXaf: determined.totals.total, actorUserId: actor.user_id || null });
@@ -271,6 +274,11 @@ async function submit(client, { invoiceId, entryDate, sourceDocRef, actor = {}, 
 
 /** Post to GL + number + capture. Assumes an OPEN transaction. */
 async function postCore(client, { invoice, econLines, entryDate, sourceDocRef, actor = {}, ip = null }) {
+  // DN-05: never number an invoice twice, whichever path posts it.
+  const current = await lockDocument(client, "invoice", invoice.invoice_id);
+  if (current.status === "POSTED_LOCKED" || current.doc_number) {
+    throw new AppError("ALREADY_POSTED", "This invoice has already been posted as " + (current.doc_number || "a numbered invoice") + ".", 409);
+  }
   const determined = await determination.resolve(client, { context: "sale", counterpartAccount: "4111", entryDate, lines: econLines });
   const saleEntry = await journalEntry.buildAndInsert(client, {
     journalCode: "VT", entityId: invoice.entity_id, entryDate,
@@ -322,10 +330,14 @@ async function postApproved(client, opts) {
 }
 
 async function postApprovedCore(client, { id, actor = {} }) {
-  const invoice = await repo.getInvoice(client, id);
-  if (!invoice || invoice.status === "POSTED_LOCKED") return null;
+  const exists = await repo.getInvoice(client, id);
+  if (!exists) return null;
+  // DN-05: lock before the check, so a second approval waits and finds it posted.
+  const invoice = await lockDocument(client, "invoice", id);
+  if (invoice.status === "POSTED_LOCKED" || invoice.doc_number) return null;
   const lineRows = await repo.listLines(client, id);
-  const entryDate = new Date().toISOString().slice(0, 10);
+  // DN-06: the company's day, which is also the journal date.
+  const entryDate = await numbering.companyToday(client, invoice.entity_id);
   return postCore(client, { invoice, econLines: econLinesFrom(lineRows, invoice.dossier_id), entryDate, sourceDocRef: "approval:" + id, actor });
 }
 

@@ -81,6 +81,13 @@ describe("Document Numbering lists every numbered document", () => {
     for (const k of ["MOD-01-DOC", "MOD-03-DOC", "MOD-04-DOC"]) expect(listed.has(k)).toBe(true);
   });
 
+  test("the page lists only series the server lets a tenant configure (DN-10)", () => {
+    const { isConfigurable } = require("../../src/services/documents/numbering.service");
+    expect([...listed].filter((k) => !isConfigurable(k))).toEqual([]);
+    // Operation files take a random reference: a scheme for them changed nothing.
+    expect(listed.has("MOD-29")).toBe(false);
+  });
+
   test("Costing is first", () => {
     expect([...PAGE.matchAll(/key:\s*"([^"]+)"/g)][0][1]).toBe("MOD-46");
   });
@@ -91,13 +98,13 @@ describe("Document Numbering lists every numbered document", () => {
       query: async (sql, params) => {
         if (/FROM corporate_entity/.test(sql)) return { rows: [{ doc_prefix: "ENT" }] };
         if (/FROM setting/i.test(sql)) {
-          return { rows: params.includes("MOD-46") ? [{ value: { prefix: "ACME", code: "BUD", padding: 3, separator: "/" } }] : [] };
+          return { rows: params.includes("MOD-46") ? [{ value: { code: "BUD", padding: 3, separator: "/" } }] : [] };
         }
         if (/INSERT INTO doc_sequence/.test(sql)) return { rows: [{ seq: 7 }] };
         return { rows: [] };
       },
     };
     const { number } = await allocate(client, { moduleKey: "MOD-46", entityId: "e-1", date: "2026-12-10" });
-    expect(number).toBe("ACME/BUD/2026/007");
+    expect(number).toBe("ENT/BUD/2026/007");
   });
 });

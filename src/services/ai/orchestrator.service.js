@@ -17,6 +17,7 @@ const { buildFieldMeta } = require("./action-fields");
 const { logger } = require("../../config/logger");
 const health = require("./health.service");
 const actionAuthz = require("./action-authz");
+const featureModules = require("../../shared/http/feature-modules");
 const { buildSources, buildTrace } = require("./answer-sources");
 const { config } = require("../../config/env");
 const { TurnData, labelOf } = require("./datasets");
@@ -432,14 +433,20 @@ const history_ = {
   },
 };
 
-// Actions the AI may propose come from ai_action_catalogue (ai_enabled=true).
+// Actions the AI may propose come from ai_action_catalogue (ai_enabled=true),
+// less those of a module switched off for the company (decision D3): the
+// assistant calls services directly, past the routes' feature gate, so the
+// switch is applied here and again at execution (action-authz).
 async function loadTools(client) {
   const { rows } = await client.query(
     `SELECT action_key, title, description, payload_schema, is_write,
             required_permission, requires_confirmation
        FROM ai_action_catalogue WHERE ai_enabled = true`,
   );
-  return rows;
+  const off = await featureModules.offModuleKeys(client);
+  if (!off.length) return rows;
+  const moduleOf = (t) => String(t.required_permission || "").split(":")[0].trim().toUpperCase();
+  return rows.filter((t) => !off.includes(moduleOf(t)));
 }
 
 /** How many distinct executed-action patterns to inject (after de-duplication). */
@@ -1594,6 +1601,7 @@ async function turnContext({ client, user, registry, tools, maskedKeys, allowWri
   const keys = await resolveMaskedKeys(client, user, maskedKeys);
   const data = new TurnData({ hiddenKeys: hiddenPropsFor(keys) });
   const grants = new Map();
+  let offKeys = null;
   return {
     client,
     user,
@@ -1606,6 +1614,15 @@ async function turnContext({ client, user, registry, tools, maskedKeys, allowWri
     // May this person open screens of `moduleKey`? The same grant a screen's
     // route asks for (view). Memoised per turn: navigation asks it per screen.
     canOpen: async (moduleKey) => {
+      if (offKeys === null) {
+        try {
+          offKeys = await featureModules.offModuleKeys(client);
+        } catch (err) {
+          logger.warn({ err }, "[ai] company feature switch unreadable: no screen is offered");
+          return false;
+        }
+      }
+      if (offKeys.includes(String(moduleKey).toUpperCase())) return false;
       if (user && user.is_ceo) return true;
       if (!grants.has(moduleKey)) {
         let ok = false;

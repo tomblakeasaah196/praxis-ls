@@ -153,12 +153,12 @@ async function assertOwnersExist(client, stages = []) {
 /** Publish a NEW active version of a template for a service_type (supersedes older). */
 async function publishTemplate(client, { serviceTypeId, stages, actor = {} }) {
   if (!Array.isArray(stages) || stages.length < MIN_STAGES) {
-    throw new AppError("TOO_FEW_STAGES", `a template needs at least ${MIN_STAGES} stages`, 422);
+    throw new AppError("TOO_FEW_STAGES", `A chain needs at least ${MIN_STAGES} stages.`, 422);
   }
   // The DB trigger caps this too (0650), but failing here names the rule to the
   // user instead of surfacing a check_violation from a trigger.
   if (stages.length > MAX_STAGES) {
-    throw new AppError("TOO_MANY_STAGES", `a template cannot exceed ${MAX_STAGES} stages`, 422);
+    throw new AppError("TOO_MANY_STAGES", `A chain cannot have more than ${MAX_STAGES} stages.`, 422);
   }
   // Before the transaction: a bad owner code is the caller's mistake, and
   // naming it costs nothing. Inside, it would roll back a half-written chain.
@@ -324,6 +324,39 @@ async function instantiate(client, { dossierId, serviceTypeId, baseDate, actor =
     await client.query("COMMIT");
     return out;
   } catch (err) { await client.query("ROLLBACK"); throw err; }
+}
+
+/**
+ * Give the service's active chain to its open files that have none (D6, ST-05).
+ *
+ * Files opened before a service had a chain never got one: instantiation runs
+ * when a file is created, and nothing ran it again once the chain existed. This
+ * is the "Apply to N open files without a chain" that publishing the first chain
+ * offers. Open and in-progress files only; completed and cancelled ones are left
+ * alone, and a file that already has a chain is never touched.
+ *
+ * One file per transaction (`instantiate` owns its own): a failure on one file
+ * does not undo the others, and is reported by reference rather than swallowed.
+ * Each chain is scheduled from the day its file was opened, as it would have
+ * been had the chain existed then.
+ */
+async function applyToOpenFiles(client, { serviceTypeId, actor = {} }) {
+  const tpl = await repo.activeTemplate(client, serviceTypeId);
+  if (!tpl) throw new AppError("NO_TEMPLATE", "This service type has no published milestone chain yet", 422);
+  const files = await repo.filesWithoutChain(client, serviceTypeId);
+  let applied = 0;
+  const failed = [];
+  for (const f of files) {
+    try {
+      await instantiate(client, { dossierId: f.dossier_id, serviceTypeId, actor });
+      applied += 1;
+    } catch (err) {
+      // Raced by another request that gave the file its chain first: nothing to do.
+      if (err && err.code === "ALREADY_INSTANTIATED") continue;
+      failed.push({ dossier_id: f.dossier_id, ref: f.ref, message: (err && err.message) || "Could not apply the chain" });
+    }
+  }
+  return { applied, failed, version: tpl.version };
 }
 
 /* ── Re-baselining ──────────────────────────────────────────────────────── */
@@ -512,7 +545,7 @@ async function reopen(client, { instanceId, reason, actor = {} }) {
 async function addStage(client, { dossierId, afterSeq, code, label, labelEn = null, weight = 0, minDurationHours = 0, ownerTier = null, isClientVisible = true, actor = {} }) {
   await assertOwnersExist(client, [{ owner_tier: ownerTier }]);
   const count = await repo.existingInstances(client, dossierId);
-  if (count >= MAX_STAGES) throw new AppError("TOO_MANY_STAGES", `a chain cannot exceed ${MAX_STAGES} stages`, 422);
+  if (count >= MAX_STAGES) throw new AppError("TOO_MANY_STAGES", `A chain cannot have more than ${MAX_STAGES} stages.`, 422);
   const seq = await repo.seqBetween(client, dossierId, Number(afterSeq || 0));
   const row = await repo.insertInstance(client, {
     dossier_id: dossierId, stage_seq: seq, code, label, label_en: labelEn,
@@ -551,7 +584,7 @@ async function renameStage(client, { stageId, labelFr, labelEn, actor = {} }) {
   if (labelFr !== undefined) fields.label_fr = String(labelFr).trim();
   if (labelEn !== undefined) fields.label_en = labelEn === null ? null : String(labelEn).trim() || null;
   if (fields.label_fr === "") {
-    throw new AppError("VALIDATION_ERROR", "a stage needs a French label", 422, { label_fr: ["required"] });
+    throw new AppError("VALIDATION_ERROR", "Every stage needs a French name.", 422, { label_fr: ["required"] });
   }
 
   return atomically(client, async () => {
@@ -842,7 +875,7 @@ async function changeCommittedDate(client, { dossierId, date, reason, source = "
 }
 
 module.exports = {
-  publishTemplate, activateTemplate, instantiate, advance, reopen, addStage, renameStage, recalculate, updatePublicDetails,
+  publishTemplate, activateTemplate, instantiate, applyToOpenFiles, advance, reopen, addStage, renameStage, recalculate, updatePublicDetails,
   commitment, changeCommittedDate, moveCommitment,
   getTemplate, listTemplates, listByDossier, listAssumptions, listSystemDefault, saveAssumptions, attribution,
   resolveTarget, resolveCalendar, resolvePolicy,

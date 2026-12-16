@@ -1,5 +1,5 @@
 /**
- * Settings — Currencies & FX.
+ * Master Data · Currencies.
  *
  * A currency command centre modelled on the client / entity 360: a searchable
  * list on the left (base, most-used and active state at a glance), a rich
@@ -7,7 +7,7 @@
  * catalogue (searchable by country too — "Holland" finds EUR), edited,
  * activated/deactivated, deleted (FK-safe), and any one can be made the base.
  * Live rates sync from exchangerate-api.com on demand ("Sync now") and nightly;
- * the API key lives behind a ⚙ Settings modal. Manual overrides stay as-of dated
+ * the API key lives behind the page's Settings button. Manual overrides stay as-of dated
  * and STAND over every later feed row until someone releases them ("Follow the
  * feed again", meeting 6). XAF/XOF ↔ EUR is a fixed parity (655.957,
  * BEAC/BCEAO, @shared currencies.fixedParity): shown with a badge, never synced,
@@ -16,8 +16,9 @@
 
 import { pageShell } from "@/lib/layout";
 import { IndexRow } from "@/components/ui/index-row";
-import { tr } from "@/lib/i18n";
+import { tr, trc, tv, currentLocale } from "@/lib/i18n";
 import * as React from "react";
+import { useSearchParams } from "react-router-dom";
 import { errMsg, useList, useResource } from "@/lib/use-resource";
 import { tenant } from "@/lib/api-client";
 import { currencies as ccyLib } from "@shared";
@@ -36,6 +37,9 @@ import { PageHeader } from "@/components/data-list";
 import { HubCrumb, HubTabs } from "@/components/tabbed-hub";
 import { Input } from "@/components/ui/input";
 import { Modal, Field, Select, ConfirmDialog } from "@/components/ui/modal";
+import { InfoHint } from "@/components/ui/info-hint";
+import { useToast } from "@/components/ui/toast";
+import { PageSettingsButton } from "@/components/page-settings-button";
 import { smartCell, num, dateTimeFmt, dateFmt, todayISO } from "@/lib/format";
 import { useCan } from "@/lib/route-access";
 
@@ -105,6 +109,9 @@ type Dossier = {
   overrides: Rate[];
   usage: UsageRow[];
   usage_total: number;
+  /** D3: true once a journal entry is posted. Set as Base is then gone, and
+   *  the server refuses it (BASE_CURRENCY_LOCKED). */
+  base_locked?: boolean;
 };
 type SyncResult = {
   skipped?: boolean;
@@ -143,9 +150,13 @@ type RateHistoryPage = {
 
 /* ── Small helpers ────────────────────────────────────────────────────────── */
 
+/*
+ * Numbers follow the app's one locale rule (lib/i18n currentLocale, the same
+ * one money() and num() use), never a hard-coded "en-US" (audit C-07).
+ */
 const SAMPLE = 1234567.89;
 const fmtSample = (decimals: number) =>
-  SAMPLE.toLocaleString("en-US", {
+  SAMPLE.toLocaleString(currentLocale(), {
     minimumFractionDigits: decimals,
     maximumFractionDigits: decimals,
   });
@@ -157,7 +168,7 @@ const rateNum = (r: Rate | null | undefined) =>
 function fmtRate(v: number | string) {
   const n = Number(v);
   return Number.isFinite(n)
-    ? n.toLocaleString("en-US", {
+    ? n.toLocaleString(currentLocale(), {
         minimumFractionDigits: 0,
         maximumFractionDigits: 8,
       })
@@ -188,7 +199,7 @@ function fmtQuoted(v: number | string) {
 
 function fmtSig(n: number) {
   return Number.isFinite(n)
-    ? n.toLocaleString("en-US", { maximumSignificantDigits: 6 })
+    ? n.toLocaleString(currentLocale(), { maximumSignificantDigits: 6 })
     : "—";
 }
 
@@ -271,7 +282,7 @@ function Sparkline({
         height={h}
         viewBox={`0 0 ${w} ${h}`}
         role="img"
-        aria-label={`Rate trend for ${base}→${quote}, ${points.length} points from ${first.date} to ${last.date}`}
+        aria-label={`Rate trend for ${base}→${quote}, ${points.length} points from ${dateFmt(first.date)} to ${dateFmt(last.date)}`}
         className="overflow-visible"
         onMouseMove={(e) => setActive(nearest(e))}
         onMouseLeave={() => setActive(null)}
@@ -313,7 +324,7 @@ function Sparkline({
               r={2}
               tabIndex={0}
               role="button"
-              aria-label={`${p.date}: 1 ${quote} = ${fmtSig(p.value)} ${base}${p.override ? " (manual override)" : ""}`}
+              aria-label={`${dateFmt(p.date)}: 1 ${quote} = ${fmtSig(p.value)} ${base}${p.override ? " (manual override)" : ""}`}
               className="cursor-pointer fill-primary outline-none focus-visible:ring-2 focus-visible:ring-ring"
               onFocus={() => setActive(i)}
               onBlur={() => setActive((a) => (a === i ? null : a))}
@@ -330,8 +341,8 @@ function Sparkline({
       </svg>
       {/* Endpoint date labels so the axis is readable without hovering. */}
       <div className="mt-0.5 flex justify-between text-[10px] text-muted-foreground">
-        <span>{first.date}</span>
-        <span>{last.date}</span>
+        <span>{dateFmt(first.date)}</span>
+        <span>{dateFmt(last.date)}</span>
       </div>
       {/* Live tooltip: exact date + rate for the focused/hovered point.
           Single line, clipped — a wrapping tooltip used to reflow the panel. */}
@@ -341,7 +352,7 @@ function Sparkline({
       >
         {cur ? (
           <span className="num whitespace-nowrap">
-            {cur.date}: 1 {quote} = {fmtSig(cur.value)} {base}
+            {dateFmt(cur.date)}: 1 {quote} = {fmtSig(cur.value)} {base}
             {cur.override ? " · manual" : cur.source ? ` · ${cur.source}` : ""}
           </span>
         ) : (
@@ -541,8 +552,8 @@ function AddCurrencyModal({
     <Modal
       open={open}
       onClose={onClose}
-      title="Add Currency"
-      description="Search the ISO-4217 library. By currency or by country ('Holland' finds EUR). Details prefill from the catalogue and stay editable."
+      title={tr("Add Currency")}
+      description="Search the ISO-4217 library by currency or by country ('Holland' finds EUR). Details prefill from the catalogue and stay editable."
       size="lg"
       footer={
         <>
@@ -550,7 +561,7 @@ function AddCurrencyModal({
             Cancel
           </Button>
           <Button onClick={submit} loading={busy} disabled={!canSubmit}>
-            Add currency
+            {tr("Add Currency")}
           </Button>
         </>
       }
@@ -558,7 +569,7 @@ function AddCurrencyModal({
       <div className="space-y-4">
         <Field
           label={tr("Currency")}
-          hint="Type a currency code/name, or a country to look it up."
+          about={tr("Type a currency code or name, or a country to look it up.")}
           required
         >
           <SmartCurrencyPicker
@@ -581,7 +592,7 @@ function AddCurrencyModal({
             </Field>
             <Field
               label={tr("Decimals")}
-              hint="Minor units (0 for XAF/JPY, 2 for most, 3 for Gulf dinars)."
+              about={tr("Minor units: 0 for XAF and JPY, 2 for most, 3 for the Gulf dinars.")}
             >
               <Input
                 type="number"
@@ -610,12 +621,15 @@ function AddCurrencyModal({
 
 function EditCurrencyModal({
   row,
+  inUse = false,
   onClose,
   onSaved,
 }: {
   row: Currency | null;
+  /** Used by a record: its decimals are fixed (audit C-06, the API refuses too). */
+  inUse?: boolean;
   onClose: () => void;
-  onSaved: () => void;
+  onSaved: (code: string) => void;
 }) {
   const open = !!row;
   const [name, setName] = React.useState("");
@@ -637,15 +651,18 @@ function EditCurrencyModal({
     setBusy(true);
     setError(null);
     try {
+      // Decimals travel only when they changed, and never on a currency in
+      // use: the server refuses that (CURRENCY_DECIMALS_LOCKED).
+      const changedDecimals = !inUse && Number(decimals) !== Number(row.decimals);
       await tenant(`/currencies/${row.code}`, {
         method: "PATCH",
         body: {
           name: name.trim(),
           symbol: symbol || null,
-          decimals: Number(decimals),
+          ...(changedDecimals ? { decimals: Number(decimals) } : {}),
         },
       });
-      onSaved();
+      onSaved(row.code);
       onClose();
     } catch (e) {
       setError(errMsg(e));
@@ -682,13 +699,29 @@ function EditCurrencyModal({
         <Field label={tr("Symbol")}>
           <Input value={symbol} onChange={(e) => setSymbol(e.target.value)} />
         </Field>
-        <Field label={tr("Decimals")}>
+        <Field
+          label={
+            inUse ? (
+              <>
+                {tr("Decimals")} <Pill tone="mute">{tr("Permanent")}</Pill>
+              </>
+            ) : (
+              tr("Decimals")
+            )
+          }
+          about={
+            inUse
+              ? tr("Records already use this currency, and every stored amount is read with these decimals.")
+              : undefined
+          }
+        >
           <Input
             type="number"
             min="0"
             max="6"
             className="num"
             value={decimals}
+            disabled={inUse}
             onChange={(e) => setDecimals(Number(e.target.value))}
           />
         </Field>
@@ -720,7 +753,7 @@ function SetRateForm({
 }: {
   open: boolean;
   onClose: () => void;
-  onSaved: () => void;
+  onSaved: (pair: { base: string; quote: string }) => void;
   codes: string[];
   initialBase?: string;
   initialQuote?: string;
@@ -759,7 +792,7 @@ function SetRateForm({
         method: "POST",
         body: { base, quote, rate: stored, as_of_date: asOf },
       });
-      onSaved();
+      onSaved({ base, quote });
       onClose();
     } catch (e) {
       setError(errMsg(e));
@@ -772,7 +805,7 @@ function SetRateForm({
     <Modal
       open={open}
       onClose={onClose}
-      title="Set FX Rate"
+      title={tr("Set FX Rate")}
       description="Record a manual rate for a currency pair (as-of dated). It stands over the daily feed until a newer rate replaces it or you choose “Follow the feed again”."
       footer={
         <>
@@ -780,7 +813,7 @@ function SetRateForm({
             Cancel
           </Button>
           <Button onClick={submit} loading={busy} disabled={!canSubmit}>
-            Save rate
+            {trc("Save Rate", "fx")}
           </Button>
         </>
       }
@@ -797,11 +830,11 @@ function SetRateForm({
           </Select>
         </Field>
         <Field
-          label="Quote"
+          label={tr("Quote")}
           required
           error={
             base && quote && base === quote
-              ? "Base and quote must differ"
+              ? tr("Base and quote must differ")
               : fixed
                 ? `${tr("Fixed parity")} (${fixed.authority}): 1 ${quote} = ${fmtSig(fixed.rate)} ${base}. ${tr("It cannot be set by hand.")}`
                 : undefined
@@ -825,7 +858,7 @@ function SetRateForm({
           }
           error={
             tooLarge
-              ? "Too large to store: set this pair the other way round"
+              ? tr("Too large to store: set this pair the other way round")
               : undefined
           }
           required
@@ -856,7 +889,7 @@ function SetRateForm({
   );
 }
 
-/* ── Automatic FX sync key — now behind a ⚙ Settings modal ─────────────────── */
+/* ── Automatic FX sync key, behind the page's Settings button ─────────────── */
 
 function FxSettingsModal({
   open,
@@ -899,7 +932,7 @@ function FxSettingsModal({
       });
       setSecret("");
       reload();
-      setMsg({ ok: true, text: "Saved." });
+      setMsg({ ok: true, text: tr("Key saved.") });
     } catch (e) {
       setMsg({ ok: false, text: errMsg(e) });
     } finally {
@@ -916,7 +949,7 @@ function FxSettingsModal({
       );
       setMsg({
         ok: r.ok === true,
-        text: r.ok ? "Connected." : r.error || "Test failed.",
+        text: r.ok ? tr("Connected.") : tr("The provider did not accept this key."),
       });
     } catch (e) {
       setMsg({ ok: false, text: errMsg(e) });
@@ -929,11 +962,11 @@ function FxSettingsModal({
     <Modal
       open={open}
       onClose={onClose}
-      title="Automatic FX Sync"
-      description="Daily rates from exchangerate-api.com. The key is encrypted. Only the last 4 characters are ever shown."
+      title={tr("Automatic FX Sync")}
+      description="Daily rates from exchangerate-api.com, against every active currency, every night. The key is encrypted. Only the last 4 characters are ever shown."
       headerRight={
         <Pill tone={isSet ? "ok" : "mute"}>
-          {isSet ? `key set · …${last4}` : "no key"}
+          <span>{isSet ? `${tr("Key Set")} …${last4}` : tr("No Key")}</span>
         </Pill>
       }
       footer={
@@ -965,7 +998,7 @@ function FxSettingsModal({
             type="password"
             value={secret}
             onChange={(e) => setSecret(e.target.value)}
-            placeholder={isSet ? "•••••• (unchanged)" : "paste key…"}
+            placeholder={isSet ? `•••••• (${tr("unchanged")})` : tr("Paste the key")}
           />
         </Field>
         {msg && (
@@ -973,9 +1006,6 @@ function FxSettingsModal({
             {msg.text}
           </div>
         )}
-        <p className="text-xs text-muted-foreground">
-          Rates sync every night, against every active currency.
-        </p>
       </div>
     </Modal>
   );
@@ -986,16 +1016,20 @@ function FxSettingsModal({
 function CurrencyDossier({
   code,
   onChanged,
+  onDeleted,
   onEdit,
   onSetRate,
   allCodes,
   syncTick = 0,
 }: {
   code: string;
-  /** Changes after every sync or edit on the page — the panel re-reads. */
+  /** Changes after every sync or edit on the page: the panel re-reads. */
   syncTick?: number;
   onChanged: () => void;
-  onEdit: (c: Currency) => void;
+  /** The currency is gone: the page lets go of it BEFORE re-reading, so the
+   *  deleted code's 360 is not asked for again (audit C-05: two 404s). */
+  onDeleted: (code: string) => void;
+  onEdit: (c: Currency, inUse: boolean) => void;
   onSetRate: (base: string, quote: string) => void;
   allCodes: string[];
 }) {
@@ -1015,7 +1049,7 @@ function CurrencyDossier({
   >(null);
   const [busy, setBusy] = React.useState(false);
   const [actionErr, setActionErr] = React.useState<string | null>(null);
-  const [actionNote, setActionNote] = React.useState<string | null>(null);
+  const toast = useToast();
   // Rate-history "load more" appends pages fetched under the Gate-0 contract on
   // top of the first page the dossier already embedded. Reset when the currency
   // changes, or a stale page from the previous currency would show.
@@ -1040,14 +1074,15 @@ function CurrencyDossier({
   ) {
     setBusy(true);
     setActionErr(null);
-    setActionNote(null);
     try {
+      // Every action names what happened (audit A-04): the page used to just
+      // redraw.
       if (kind === "release") {
         await tenant("/currencies/rates/release", {
           method: "POST",
           body: { base: d?.base, quote: code },
         });
-        setActionNote(
+        toast.success(
           tr("The manual rate is released: the daily feed applies from today."),
         );
       } else if (kind === "base") {
@@ -1057,17 +1092,28 @@ function CurrencyDossier({
           rebased?: { quote: string; rate: number }[];
         }>("/currencies/base", { method: "POST", body: { code } });
         const n = r.rebased?.length ?? 0;
-        if (n > 0)
-          setActionNote(
-            `${code} is now the base. ${n} ${n === 1 ? "rate was" : "rates were"} rebased from ${r.previous_base ?? "the old base"}. Dated history is unchanged.`,
-          );
-      } else if (kind === "delete")
+        toast.success(
+          n > 0
+            ? tv("{{code}} is now the base currency. {{n}} rates were converted.", { code, n })
+            : tv("{{code}} is now the base currency", { code }),
+        );
+      } else if (kind === "delete") {
         await tenant(`/currencies/${code}`, { method: "DELETE" });
-      else
+        setConfirm(null);
+        toast.success(tv("{{code}} deleted", { code }));
+        onDeleted(code);
+        return;
+      } else {
         await tenant(`/currencies/${code}`, {
           method: "PATCH",
           body: { is_active: kind === "activate" },
         });
+        toast.success(
+          kind === "activate"
+            ? tv("{{code}} activated", { code })
+            : tv("{{code}} deactivated", { code }),
+        );
+      }
       setConfirm(null);
       reloadAll();
     } catch (e) {
@@ -1133,6 +1179,13 @@ function CurrencyDossier({
   const latest = d.working_rate ?? d.latest_rate;
   const fixed = d.fixed_parity ?? null;
   const standing = d.standing_override ?? null;
+  // In use by any record: Delete is not offered (Deactivate is) and the
+  // decimals are fixed (audit C-05, C-06). The API refuses both too.
+  const inUse = (d.usage_total ?? 0) > 0;
+  // D3: Set as Base only before the first posted entry.
+  const baseLocked = d.base_locked === true;
+  const offerBase = mayEdit && !c.is_base && !baseLocked;
+  const offerDelete = mayDelete && !c.is_base && !inUse;
 
   return (
     <div className="space-y-4">
@@ -1148,27 +1201,27 @@ function CurrencyDossier({
                 <span className="num text-lg font-semibold">{c.code}</span>
                 {c.is_base && <Pill tone="blue">{tr("Base")}</Pill>}
                 <Pill tone={c.is_active ? "ok" : "mute"}>
-                  {c.is_active ? "Active" : "Off"}
+                  {c.is_active ? tr("Active") : tr("Inactive")}
                 </Pill>
-                {c.most_used && <Pill tone="orange">Most used</Pill>}
+                {c.most_used && <Pill tone="orange">{tr("Most Used")}</Pill>}
               </div>
               <p className="text-sm text-muted-foreground">{c.name}</p>
             </div>
           </div>
-          {(mayEdit || (mayDelete && !c.is_base)) && (
+          {(mayEdit || offerDelete) && (
             <div className="flex flex-wrap gap-2">
-              {mayEdit && !c.is_base && (
+              {offerBase && (
                 <Button
                   size="sm"
                   variant="outline"
                   onClick={() => setConfirm("base")}
                 >
-                  Set as base
+                  {tr("Set as Base")}
                 </Button>
               )}
               {mayEdit && (
-                <Button size="sm" variant="outline" onClick={() => onEdit(c)}>
-                  Edit
+                <Button size="sm" variant="outline" onClick={() => onEdit(c, inUse)}>
+                  {tr("Edit")}
                 </Button>
               )}
               {mayEdit &&
@@ -1179,7 +1232,7 @@ function CurrencyDossier({
                     variant="outline"
                     onClick={() => setConfirm("deactivate")}
                   >
-                    Deactivate
+                    {tr("Deactivate")}
                   </Button>
                 ) : (
                   <Button
@@ -1187,53 +1240,42 @@ function CurrencyDossier({
                     variant="outline"
                     onClick={() => setConfirm("activate")}
                   >
-                    Activate
+                    {tr("Activate")}
                   </Button>
                 ))}
-              {mayDelete && !c.is_base && (
+              {offerDelete && (
                 <Button
                   size="sm"
                   variant="ghost"
                   onClick={() => setConfirm("delete")}
                 >
-                  Delete
+                  {tr("Delete")}
                 </Button>
               )}
             </div>
           )}
         </div>
+        {mayEdit && !c.is_base && baseLocked && (
+          /* D3: the action is gone, and the page says why in one line. */
+          <p className="mt-2 text-xs text-muted-foreground">
+            {tr("The base currency cannot change once entries are posted.")}
+          </p>
+        )}
         {actionErr && (
           <div className="mt-3">
             <ErrorState message={actionErr} />
           </div>
         )}
-        {actionNote && (
-          <Callout
-            tone="ok"
-            className="mt-3"
-            action={
-              <button
-                type="button"
-                className="text-sm underline"
-                onClick={() => setActionNote(null)}
-              >
-                Dismiss
-              </button>
-            }
-          >
-            {actionNote}
-          </Callout>
-        )}
       </div>
 
       {/* Overview & format */}
-      <SectionCard title="Overview & Format">
+      <SectionCard title={tr("Overview & Format")}>
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <Stat label={tr("Symbol")} value={symbol || "—"} />
           <Stat label={tr("Decimals")} value={String(decimals)} />
-          <Stat label="ISO Numeric" value={cat?.numeric ?? "—"} />
+          <Stat label={tr("ISO Numeric")} value={cat?.numeric ?? "—"} />
           <Stat
-            label="Amount Preview"
+            label={tr("Amount Preview")}
             value={`${symbol ? symbol + " " : ""}${fmtSample(decimals)}`}
             mono
           />
@@ -1244,7 +1286,7 @@ function CurrencyDossier({
             value={c.created_at ? dateFmt(c.created_at) : "—"}
           />
           <Stat
-            label="Last Changed"
+            label={tr("Last Changed")}
             value={c.updated_at ? dateTimeFmt(c.updated_at) : "—"}
           />
         </div>
@@ -1253,7 +1295,7 @@ function CurrencyDossier({
 
       {/* Rate history & trend */}
       <SectionCard
-        title={`Rate History vs ${d.base ?? "base"}`}
+        title={`${tr("Rate History vs")} ${d.base ?? tr("Base")}`}
         right={
           points.length >= 2 && d.base ? (
             <Sparkline
@@ -1285,7 +1327,7 @@ function CurrencyDossier({
             <div className="mb-3 flex flex-wrap items-baseline gap-x-6 gap-y-1">
               <div>
                 <div className="text-xs text-muted-foreground">
-                  {tr("Rate in force")}
+                  {tr("Rate in Force")}
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="num text-lg font-semibold">
@@ -1296,25 +1338,27 @@ function CurrencyDossier({
                         : "—"}
                   </span>
                   {fixed && (
-                    <Pill tone="blue">
-                      {tr("Fixed parity")} ({fixed.authority})
-                    </Pill>
+                    <>
+                      <Pill tone="blue">
+                        {tr("Fixed Parity")} ({fixed.authority})
+                      </Pill>
+                      {/* A sibling of the pill, never inside it (rule five). */}
+                      <InfoHint label={tr("About the fixed parity")}>
+                        {tr(
+                          "Set by treaty: the daily feed never updates it and it cannot be set by hand.",
+                        )}
+                      </InfoHint>
+                    </>
                   )}
-                  {standing && <Pill tone="warn">{tr("Manual rate stands")}</Pill>}
+                  {standing && <Pill tone="warn">{tr("Manual Rate Stands")}</Pill>}
                 </div>
               </div>
-              {fixed ? (
-                <div className="text-xs text-muted-foreground">
-                  {tr(
-                    "Set by treaty: the daily feed never updates it and it cannot be set by hand.",
-                  )}
-                </div>
-              ) : (
+              {fixed ? null : (
                 latest && (
                   <div className="text-xs text-muted-foreground">
                     {smartCell(latest.source)} · {dateFmt(latest.as_of_date)}
                     {latest.fetched_at
-                      ? ` · fetched ${dateTimeFmt(latest.fetched_at)}`
+                      ? ` · ${tr("fetched")} ${dateTimeFmt(latest.fetched_at)}`
                       : ""}
                   </div>
                 )
@@ -1326,7 +1370,7 @@ function CurrencyDossier({
                     variant="outline"
                     onClick={() => onSetRate(d.base as string, code)}
                   >
-                    Set rate
+                    {trc("Set Rate", "fx")}
                   </Button>
                 </div>
               )}
@@ -1342,7 +1386,7 @@ function CurrencyDossier({
                       variant="outline"
                       onClick={() => setConfirm("release")}
                     >
-                      {tr("Follow the feed again")}
+                      {tr("Follow the Feed Again")}
                     </Button>
                   )
                 }
@@ -1351,17 +1395,20 @@ function CurrencyDossier({
               </Callout>
             )}
             {fixed && history.length > 0 && (
-              <p className="mb-2 text-xs text-muted-foreground">
-                {tr(
-                  "Past feed figures for this pair are kept below for the record; none of them is used.",
-                )}
-              </p>
+              <div className="mb-2 flex items-center gap-1 text-xs text-muted-foreground">
+                <span>{tr("Past Feed Figures")}</span>
+                <InfoHint label={tr("About past feed figures")}>
+                  {tr(
+                    "Past feed figures for this pair are kept below for the record; none of them is used.",
+                  )}
+                </InfoHint>
+              </div>
             )}
             {history.length === 0 ? (
               fixed ? null : (
                 <EmptyState
-                  title="No rates yet"
-                  hint="Use “Sync now” or set a manual rate."
+                  title={tr("No rates yet")}
+                  hint={mayEdit ? tr("Use Sync Now, or set a rate by hand.") : undefined}
                 />
               )
             ) : (
@@ -1370,14 +1417,14 @@ function CurrencyDossier({
                   <Table>
                     <THead>
                       <TR>
-                        <TH>{tr("As of")}</TH>
+                        <TH>{tr("As Of")}</TH>
                         <TH className="text-right">
                           {tr("Rate")} ({d.base} per 1 {code})
                         </TH>
                         <TH>{tr("Source")}</TH>
-                        <TH>Override</TH>
-                        <TH>Set by</TH>
-                        <TH>Fetched</TH>
+                        <TH>{tr("Override")}</TH>
+                        <TH>{tr("Set By")}</TH>
+                        <TH>{tr("Fetched")}</TH>
                       </TR>
                     </THead>
                     <TBody ref={historyRef}>
@@ -1391,7 +1438,7 @@ function CurrencyDossier({
                               : undefined
                           }
                         >
-                          <TD className="text-sm">{r.as_of_date}</TD>
+                          <TD className="text-sm">{dateFmt(r.as_of_date)}</TD>
                           <TD className="num text-right text-sm">
                             {fmtQuoted(r.rate)}
                           </TD>
@@ -1399,7 +1446,7 @@ function CurrencyDossier({
                           <TD className="text-sm">
                             {r.is_override ? (
                               <Pill tone={r.released_at ? "mute" : "warn"}>
-                                {r.released_at ? tr("released") : "manual"}
+                                {r.released_at ? tr("Released") : tr("Manual")}
                               </Pill>
                             ) : (
                               "—"
@@ -1407,7 +1454,7 @@ function CurrencyDossier({
                           </TD>
                           <TD className="text-sm text-muted-foreground">
                             {r.is_override
-                              ? r.set_by_name || "Unknown"
+                              ? r.set_by_name || tr("Unknown")
                               : "—"}
                           </TD>
                           <TD className="text-sm text-muted-foreground">
@@ -1420,7 +1467,7 @@ function CurrencyDossier({
                 </div>
                 <div className="flex items-center justify-between text-xs text-muted-foreground">
                   <span>
-                    Showing {history.length} of {historyTotal}
+                    {tv("Showing {{n}} of {{total}}", { n: history.length, total: historyTotal })}
                   </span>
                   {hasMoreHistory && d.base && (
                     <Button
@@ -1429,7 +1476,7 @@ function CurrencyDossier({
                       loading={loadingMore}
                       onClick={() => loadMoreHistory(d.base as string)}
                     >
-                      Load more
+                      {tr("Load More")}
                     </Button>
                   )}
                 </div>
@@ -1441,16 +1488,16 @@ function CurrencyDossier({
 
       {/* Usage across the system */}
       <SectionCard
-        title="Usage Across the System"
+        title={tr("Usage Across the System")}
         right={
           <Pill tone={d.usage_total > 0 ? "blue" : "mute"}>
-            {num(d.usage_total)} records
+            <span>{tv("{{n}} records", { n: num(d.usage_total) })}</span>
           </Pill>
         }
       >
         {d.usage.length === 0 ? (
           <p className="text-sm text-muted-foreground">
-            Not referenced by any records yet.
+            {tr("Not used by any record yet.")}
           </p>
         ) : (
           <div className="grid gap-2 sm:grid-cols-2">
@@ -1468,10 +1515,10 @@ function CurrencyDossier({
       </SectionCard>
 
       {/* Sync & audit */}
-      <SectionCard title="Sync & Audit">
+      <SectionCard title={tr("Sync & Audit")}>
         <div className="grid gap-4 sm:grid-cols-2">
           <div>
-            <div className="text-xs text-muted-foreground">Last live sync</div>
+            <div className="text-xs text-muted-foreground">{tr("Last Live Sync")}</div>
             {d.last_sync ? (
               <div className="text-sm">
                 <span className="num font-medium">
@@ -1481,24 +1528,24 @@ function CurrencyDossier({
                 <div className="text-xs text-muted-foreground">
                   {d.last_sync.fetched_at
                     ? dateTimeFmt(d.last_sync.fetched_at)
-                    : d.last_sync.as_of_date}
+                    : dateFmt(d.last_sync.as_of_date)}
                 </div>
               </div>
             ) : (
               <div className="text-sm text-muted-foreground">
                 {c.is_base
-                  ? "Base currency: nothing to sync."
-                  : "Never synced."}
+                  ? tr("Base currency: nothing to sync.")
+                  : tr("Never synced.")}
               </div>
             )}
           </div>
           <div>
             <div className="text-xs text-muted-foreground">
-              Manual overrides
+              {tr("Manual Overrides")}
             </div>
             {!d.overrides || d.overrides.length === 0 ? (
               <div className="text-sm text-muted-foreground">
-                No manual overrides.
+                {tr("No manual overrides.")}
               </div>
             ) : (
               <ul className="space-y-1 text-sm">
@@ -1511,7 +1558,7 @@ function CurrencyDossier({
                       1 {code} = {fmtQuoted(o.rate)} {d.base}
                     </span>
                     <span className="text-xs text-muted-foreground">
-                      {o.as_of_date}
+                      {dateFmt(o.as_of_date)}
                       {o.set_by_name ? ` · ${o.set_by_name}` : ""}
                       {o.fetched_at ? ` · ${dateTimeFmt(o.fetched_at)}` : ""}
                     </span>
@@ -1523,25 +1570,27 @@ function CurrencyDossier({
         </div>
       </SectionCard>
 
+      {/* D3: destructive, and it names the outcome. Offered only before the
+          first posted entry; after that the server refuses it too. */}
       <ConfirmDialog
         open={confirm === "base"}
         onClose={() => setConfirm(null)}
         onConfirm={() => run("base")}
         busy={busy}
-        title={`Make ${code} the base currency?`}
+        destructive
+        title={tv("Make {{code}} the base currency?", { code })}
         body={
           <>
-            New transactions and FX rates will be quoted against <b>{code}</b>.
-            The current working rates are <b>rebased</b> onto {code} in one step
-            (each pair is converted through the existing{" "}
-            {d.base ?? "base"}→{code} rate), so quotes stay correct immediately.
-            Dated rate history is preserved as-is and posted transactions keep
-            the rate they were stamped with. Nothing historical is
-            reinterpreted. This needs a current {d.base ?? "base"}→{code} rate;
-            if none exists, sync or set it first.
+            {tv(
+              "Every amount and rate will be read in {{code}}. Current rates are converted through the {{base}} to {{code}} rate, and dated history is kept.",
+              { code, base: d.base ?? tr("Base") },
+            )}{" "}
+            <b>
+              {tr("Once an entry is posted, the base currency cannot change again.")}
+            </b>
           </>
         }
-        confirmLabel="Set as base"
+        confirmLabel={tr("Set as Base")}
       />
       <ConfirmDialog
         open={confirm === "release"}
@@ -1556,35 +1605,27 @@ function CurrencyDossier({
             )}
           </>
         }
-        confirmLabel={tr("Follow the feed again")}
+        confirmLabel={tr("Follow the Feed Again")}
       />
       <ConfirmDialog
         open={confirm === "deactivate"}
         onClose={() => setConfirm(null)}
         onConfirm={() => run("deactivate")}
         busy={busy}
-        title={`Deactivate ${code}?`}
-        body={
-          <>
-            It will be hidden from new transactions and pickers. Existing
-            records keep it, and you can reactivate it anytime.
-          </>
-        }
-        confirmLabel="Deactivate"
+        title={tv("Deactivate {{code}}?", { code })}
+        body={tr(
+          "It leaves new transactions and pickers. Existing records keep it, and you can activate it again at any time.",
+        )}
+        confirmLabel={tr("Deactivate")}
       />
       <ConfirmDialog
         open={confirm === "activate"}
         onClose={() => setConfirm(null)}
         onConfirm={() => run("activate")}
         busy={busy}
-        title={`Activate ${code}?`}
-        body={
-          <>
-            It will be available again for new transactions and in currency
-            pickers.
-          </>
-        }
-        confirmLabel="Activate"
+        title={tv("Activate {{code}}?", { code })}
+        body={tr("It is offered again in new transactions and currency pickers.")}
+        confirmLabel={tr("Activate")}
       />
       <ConfirmDialog
         open={confirm === "delete"}
@@ -1592,15 +1633,14 @@ function CurrencyDossier({
         onConfirm={() => run("delete")}
         busy={busy}
         destructive
-        title={`Delete ${code}?`}
+        title={tv("Delete {{code}}?", { code })}
         body={
           <>
-            This removes the currency entirely. If it is used by any record,
-            deletion is blocked. Deactivate it instead to keep the history.{" "}
-            {allCodes.length <= 1 && "This is the only currency."}
+            {tr("No record uses this currency. It is removed from the list for good.")}{" "}
+            {allCodes.length <= 1 && tr("This is the only currency.")}
           </>
         }
-        confirmLabel="Delete"
+        confirmLabel={tr("Delete Currency")}
       />
     </div>
   );
@@ -1628,42 +1668,71 @@ function Stat({
 /** Rates older than this (no successful run since) read as "stale". */
 const STALE_HOURS = 36;
 
-function SyncStatusBanner({ status }: { status: SyncStatus | null }) {
+function SyncStatusBanner({
+  status,
+  canSync,
+  canSettings,
+}: {
+  status: SyncStatus | null;
+  /** Holds MOD-08 edit, so Sync Now is on the page. */
+  canSync: boolean;
+  /** Holds the Settings grant, so the Settings button is on the page. */
+  canSettings: boolean;
+}) {
   if (!status) return null;
   const run = status.last_run;
   const lastAt = run?.finished_at || run?.started_at || null;
   const ageMs = lastAt ? Date.now() - new Date(lastAt).getTime() : null;
   const stale = ageMs != null && ageMs > STALE_HOURS * 3600_000;
 
-  // No key configured — the sync cannot run at all. Most actionable state first.
+  // Plain words only (audit C-03): no setting, variable or secret name, and a
+  // pointer only to a control this reader actually has. The run's reason is
+  // already the plain line the server allows to be shown (publicReason).
+
+  // No key configured: the sync cannot run at all. Most actionable state first.
   if (!status.key_configured) {
     return (
       <Callout tone="warn" className="mb-3">
-        Automatic FX sync is off: no provider key is configured. Add one under ⚙
-        Settings, or keep setting rates manually.
+        {canSettings
+          ? tr("Automatic rates are off: no provider key is set. Add one in Settings, or set rates by hand.")
+          : tr("Automatic rates are off: no provider key is set. Rates can still be set by hand.")}
       </Callout>
     );
   }
 
   const okRun = run && (run.status === "ok" || run.status === "partial");
-  const tone = run && run.status === "error" ? "bad" : stale || !status.scheduler_enabled ? "warn" : "ok";
   const bits: string[] = [];
   if (!status.scheduler_enabled)
-    bits.push("Nightly sync is disabled (FX_SYNC_CRON empty): use “Sync now”.");
+    bits.push(
+      canSync
+        ? tr("Rates do not update by themselves each night: use Sync Now.")
+        : tr("Rates do not update by themselves each night."),
+    );
   if (run) {
     if (run.status === "error")
-      bits.push(`Last sync failed${lastAt ? ` ${dateTimeFmt(lastAt)}` : ""}${run.reason ? `: ${run.reason}` : "."}`);
+      bits.push(
+        `${tr("Last sync failed")}${lastAt ? ` ${dateTimeFmt(lastAt)}` : ""}${run.reason ? `: ${run.reason}` : "."}`,
+      );
     else if (run.status === "skipped")
-      bits.push(`Last run was skipped${run.reason ? `: ${run.reason}` : "."}`);
+      bits.push(`${tr("Last sync was skipped")}${run.reason ? `: ${run.reason}` : "."}`);
     else if (okRun)
       bits.push(
-        `Last synced ${lastAt ? dateTimeFmt(lastAt) : "recently"} (${run.updated_count} ${run.updated_count === 1 ? "rate" : "rates"}${run.trigger === "cron" ? ", nightly" : ""})${run.unsupported?.length ? ` · no rate for ${run.unsupported.join(", ")}` : ""}${run.reason ? ` · ${run.reason}` : ""}.`,
+        `${tr("Last synced")} ${lastAt ? dateTimeFmt(lastAt) : tr("recently")} (${run.updated_count} ${run.updated_count === 1 ? tr("rate") : tr("rates")}${run.trigger === "cron" ? `, ${tr("nightly")}` : ""})${run.unsupported?.length ? ` · ${tr("no rate for")} ${run.unsupported.join(", ")}` : ""}${run.reason ? ` · ${run.reason}` : ""}.`,
       );
-    if (stale && okRun) bits.push("Rates may be stale.");
+    if (stale && okRun) bits.push(tr("Rates may be out of date."));
   } else {
-    bits.push("No sync has run yet: use “Sync now” to pull live rates.");
+    bits.push(tr("No sync has run yet."));
   }
   if (bits.length === 0) return null;
+  // "Not yet" is neither a success nor a fault: neutral (audit C-03).
+  const tone =
+    run && run.status === "error"
+      ? "bad"
+      : stale || !status.scheduler_enabled || run?.status === "skipped"
+        ? "warn"
+        : run
+          ? "ok"
+          : "info";
   return (
     <Callout tone={tone} className="mb-3">
       {bits.join(" ")}
@@ -1677,6 +1746,7 @@ export function CurrenciesPage() {
   const can = useCan("MOD-08");
   const mayEdit = can("edit");
   const mayEditSettings = can("edit", "MOD-70");
+  const toast = useToast();
   const cur = useList<Currency>("/currencies?all=1&usage=1");
   // Sync-status drives the freshness banner (audit #6). The old unused
   // `/currencies/rates` prefetch (audit #10) was removed — the page never
@@ -1685,11 +1755,43 @@ export function CurrenciesPage() {
   // handed React Query `undefined` ("data is undefined", faults of 09/12/2026),
   // so this banner never loaded.
   const status = useResource<SyncStatus | null>(() => tenant<SyncStatus>("/currencies/sync-status"), []);
-  const [selId, setSelId] = React.useState<string | null>(null);
+  /*
+   * A DEEP LINK OPENS A CURRENCY (audit C-09): `?open=EUR`, which is what a ⌘K
+   * result (currency.search.js) and a link from elsewhere carry. A pick in the
+   * list writes it back (replace, not push), so a reload or a shared link
+   * lands on the same currency. The automatic first pick on a desktop does not
+   * write it: opening the page must not rewrite its address.
+   */
+  const [params, setParams] = useSearchParams();
+  const openParam = (params.get("open") || "").trim().toUpperCase() || null;
+  const [selId, setSelIdState] = React.useState<string | null>(openParam);
+  React.useEffect(() => {
+    if (openParam) setSelIdState(openParam);
+  }, [openParam]);
+  const writeOpen = React.useCallback(
+    (code: string | null) =>
+      setParams(
+        (prev) => {
+          const next = new URLSearchParams(prev);
+          if (code) next.set("open", code);
+          else next.delete("open");
+          return next;
+        },
+        { replace: true },
+      ),
+    [setParams],
+  );
+  const pick = React.useCallback(
+    (code: string | null) => {
+      setSelIdState(code);
+      writeOpen(code);
+    },
+    [writeOpen],
+  );
   const [q, setQ] = React.useState("");
   const [addOpen, setAddOpen] = React.useState(false);
   const [settingsOpen, setSettingsOpen] = React.useState(false);
-  const [editing, setEditing] = React.useState<Currency | null>(null);
+  const [editing, setEditing] = React.useState<{ row: Currency; inUse: boolean } | null>(null);
   const [rateForm, setRateForm] = React.useState<{
     base?: string;
     quote?: string;
@@ -1732,13 +1834,16 @@ export function CurrenciesPage() {
   // currency that leaves the list hands its pane to the first one. On a phone
   // the currency is a full-screen sheet over the list (SplitPane onClose):
   // nothing opens unasked, and a currency that disappears closes its sheet
-  // rather than swapping a different one in under the reader.
+  // rather than swapping a different one in under the reader. A `?open=` that
+  // names no currency on the list is let go of the same way.
   React.useEffect(() => {
     const desktop = isDesktopNow();
-    if (!selId && rows.length && desktop) setSelId(rows[0].code);
-    if (selId && rows.length && !rows.some((r) => r.code === selId))
-      setSelId(desktop ? (rows[0]?.code ?? null) : null);
-  }, [rows, selId]);
+    if (!selId && rows.length && desktop) setSelIdState(rows[0].code);
+    if (selId && rows.length && !rows.some((r) => r.code === selId)) {
+      setSelIdState(desktop ? (rows[0]?.code ?? null) : null);
+      if (openParam === selId) writeOpen(null);
+    }
+  }, [rows, selId, openParam, writeOpen]);
 
   const openCurrency = rows.find((r) => r.code === selId) ?? null;
 
@@ -1760,29 +1865,33 @@ export function CurrenciesPage() {
       // Strict `=== true`: the server's `skipped` is a sentinel boolean, not
       // the per-quote list. Loose truthiness once mis-read a successful run's
       // (unrelated) empty-array field as a skip and permanently rendered
-      // "Sync skipped — no API key configured." over green syncs.
+      // a "Sync skipped" note over green syncs. The reason is the server's
+      // plain line (currency.sync MESSAGES), never a setting or variable name.
       if (r.skipped === true)
         setSyncMsg({
           ok: false,
-          text: r.reason || "Sync skipped: no API key configured.",
+          text: r.reason || tr("The sync was skipped."),
         });
       else {
         const n = r.updated?.length ?? 0;
         const missing = r.unsupported?.length ?? 0;
         const tail = missing
-          ? ` (no rate from provider for ${r.unsupported!.join(", ")})`
+          ? ` (${tr("no rate from the provider for")} ${r.unsupported!.join(", ")})`
           : "";
         const fixedTail = r.fixed?.length
           ? ` ${r.fixed.map((f) => `${f.quote} (${f.authority})`).join(", ")} ${tr("at fixed parity: not synced.")}`
           : "";
         setSyncMsg({
           ok: true,
-          text: `Synced ${n} ${n === 1 ? "rate" : "rates"} for ${r.base} from ${r.source ?? "exchangerate-api"}${r.fetched_at ? ` at ${dateTimeFmt(r.fetched_at)}` : ""}${tail}.${fixedTail}`,
+          text: `${tv("Synced {{n}} rates for {{base}}", { n, base: r.base ?? "" })}${r.fetched_at ? ` ${tr("at")} ${dateTimeFmt(r.fetched_at)}` : ""}${tail}.${fixedTail}`,
         });
       }
       reloadAll();
     } catch (e) {
+      // A coded refusal (FX_KEY_REFUSED, FX_PROVIDER_UNAVAILABLE…) carries its
+      // own plain sentence (audit C-01).
       setSyncMsg({ ok: false, text: errMsg(e) });
+      status.reload();
     } finally {
       setSyncing(false);
     }
@@ -1791,22 +1900,12 @@ export function CurrenciesPage() {
   return (
     <section className={pageShell.wide}>
       <PageHeader
-        eyebrow={<HubCrumb area="Settings" to="/settings" />}
-        title="Currencies & FX"
-        description="Add currencies from the world library, set your base, sync live rates, and open a 360 on any one. A manual rate stands until you release it; the CFA franc ↔ euro parity is fixed."
+        eyebrow={<HubCrumb area="Master Data" to="/master" />}
+        title={tr("Currencies")}
+        description="Add currencies from the world library, set your base, sync live rates, and open a 360 on any one. A manual rate stands until you release it; the CFA franc and euro parity is fixed."
         action={
           (mayEdit || mayEditSettings) && (
             <div className="flex flex-wrap items-center gap-2">
-              {/* The provider key is a Settings hub value: PUT and Test are MOD-70 edit. */}
-              {mayEditSettings && (
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => setSettingsOpen(true)}
-                >
-                  ⚙ Settings
-                </Button>
-              )}
               {mayEdit && (
                 <Button
                   variant="outline"
@@ -1815,17 +1914,21 @@ export function CurrenciesPage() {
                   onClick={syncNow}
                   disabled={activeCodes.length < 2}
                 >
-                  Sync now
+                  {tr("Sync Now")}
                 </Button>
               )}
-              {can("edit") && <Button onClick={() => setAddOpen(true)}>Add currency</Button>}
+              {can("edit") && <Button onClick={() => setAddOpen(true)}>{tr("Add Currency")}</Button>}
+              {/* The provider key is a Settings hub value: PUT and Test are MOD-70 edit. */}
+              {mayEditSettings && (
+                <PageSettingsButton label={tr("Settings")} onClick={() => setSettingsOpen(true)} />
+              )}
             </div>
           )
         }
       />
       <HubTabs />
 
-      <SyncStatusBanner status={status.data ?? null} />
+      <SyncStatusBanner status={status.data ?? null} canSync={mayEdit} canSettings={mayEditSettings} />
 
       {syncMsg && (
         <Callout
@@ -1837,7 +1940,7 @@ export function CurrenciesPage() {
               className="text-sm underline"
               onClick={() => setSyncMsg(null)}
             >
-              Dismiss
+              {tr("Dismiss")}
             </button>
           }
         >
@@ -1851,8 +1954,8 @@ export function CurrenciesPage() {
         <SkeletonTable />
       ) : rows.length === 0 ? (
         <EmptyState
-          title="No currencies yet"
-          hint="Add your first currency from the world library."
+          title={tr("No currencies yet")}
+          hint={mayEdit ? tr("Add your first currency from the world library.") : undefined}
         />
       ) : (
         <SplitPane
@@ -1863,26 +1966,28 @@ export function CurrenciesPage() {
           max={520}
           activeKind={tr("Currency")}
           active={!!selId}
-          onClose={() => setSelId(null)}
+          onClose={() => pick(null)}
           sheetTitle={openCurrency ? `${openCurrency.code} · ${openCurrency.name}` : selId}
         >
           <div className="space-y-2">
             <Input
-              placeholder="Search currency…"
+              type="search"
+              aria-label={tr("Search Currencies")}
+              placeholder={tr("Code or name")}
               value={q}
               onChange={(e) => setQ(e.target.value)}
             />
             <div className="space-y-1 rounded-lg border p-1 lg:max-h-[72vh] lg:overflow-auto">
               {filtered.length === 0 ? (
                 <div className="px-3 py-4 text-sm text-muted-foreground">
-                  No match.
+                  {tv("No currency matches “{{q}}”.", { q: q.trim() })}
                 </div>
               ) : (
                 filtered.map((c) => (
                   <IndexRow
                     key={c.code}
                     selected={c.code === selId}
-                    onClick={() => setSelId(c.code)}
+                    onClick={() => pick(c.code)}
                     className="items-center gap-2"
                   >
                     <span aria-hidden className="w-5 text-center">
@@ -1892,6 +1997,7 @@ export function CurrenciesPage() {
                     <span className="min-w-0 flex-1 truncate text-muted-foreground">
                       {c.name}
                     </span>
+                    {/* One pill vocabulary with the 360 (audit C-08). */}
                     {c.is_base && <Pill tone="blue">{tr("Base")}</Pill>}
                     {!c.is_base &&
                       baseCode &&
@@ -1899,9 +2005,9 @@ export function CurrenciesPage() {
                         <Pill tone="blue">{tr("Fixed")}</Pill>
                       )}
                     {c.most_used && !c.is_base && (
-                      <Pill tone="orange">Top</Pill>
+                      <Pill tone="orange">{tr("Most Used")}</Pill>
                     )}
-                    {!c.is_active && <Pill tone="mute">{tr("Off")}</Pill>}
+                    {!c.is_active && <Pill tone="mute">{tr("Inactive")}</Pill>}
                   </IndexRow>
                 ))
               )}
@@ -1913,13 +2019,20 @@ export function CurrenciesPage() {
               syncTick={syncTick}
               allCodes={codes}
               onChanged={reloadAll}
-              onEdit={(c) => setEditing(c)}
+              onDeleted={() => {
+                // Let go first, then re-read the list: the deleted code's 360
+                // is never asked for again (audit C-05).
+                pick(null);
+                cur.reload();
+                status.reload();
+              }}
+              onEdit={(c, inUse) => setEditing({ row: c, inUse })}
               onSetRate={(base, quote) => setRateForm({ base, quote })}
             />
           ) : (
             <EmptyState
-              title="No currency selected"
-              hint="Choose a currency from the list."
+              title={tr("No currency selected")}
+              hint={tr("Choose a currency from the list.")}
             />
           )}
         </SplitPane>
@@ -1930,7 +2043,8 @@ export function CurrenciesPage() {
         onClose={() => setAddOpen(false)}
         existing={codes}
         onSaved={(code) => {
-          setSelId(code);
+          toast.success(tv("{{code}} added", { code }));
+          pick(code);
           reloadAll();
           /*
            * Meeting 5 (21 Sep 2026): CAD was added, "Sync now" was pressed, and
@@ -1944,18 +2058,27 @@ export function CurrenciesPage() {
         }}
       />
       <EditCurrencyModal
-        row={editing}
+        row={editing?.row ?? null}
+        inUse={editing?.inUse ?? false}
         onClose={() => setEditing(null)}
-        onSaved={reloadAll}
+        onSaved={(code) => {
+          toast.success(tv("{{code}} saved", { code }));
+          reloadAll();
+        }}
       />
-      <FxSettingsModal
-        open={settingsOpen}
-        onClose={() => setSettingsOpen(false)}
-      />
+      {/* Mounted only when open, and only for a reader who may use it: it
+          reads the integration secrets, which Finance may not, and was
+          answering 403 on every visit (audit C-02). */}
+      {settingsOpen && mayEditSettings && (
+        <FxSettingsModal open onClose={() => setSettingsOpen(false)} />
+      )}
       <SetRateForm
         open={!!rateForm}
         onClose={() => setRateForm(null)}
-        onSaved={reloadAll}
+        onSaved={({ quote }) => {
+          toast.success(tv("Rate saved for {{code}}", { code: quote }));
+          reloadAll();
+        }}
         codes={codes}
         initialBase={rateForm?.base}
         initialQuote={rateForm?.quote}

@@ -156,7 +156,7 @@ describe("the chain editor · both names on the row (finding 3.2)", () => {
     const en = await screen.findByLabelText("Stage 1 label (English)");
     await user.clear(en);
     await user.type(en, "Feasibility study");
-    await user.click(screen.getByRole("button", { name: "Publish new version" }));
+    await user.click(screen.getByRole("button", { name: "Publish New Version" }));
     await waitFor(() => expect(publishMilestoneTemplate).toHaveBeenCalled());
     const body = publishMilestoneTemplate.mock.calls[0][0] as {
       stages: MilestoneStage[];
@@ -207,7 +207,7 @@ describe("the chain editor · owners come from the registry (finding 3.4)", () =
     await user.click(await screen.findByRole("button", { name: /Milestone owners/i }));
     // The dialog, not a navigation away from a half-edited chain.
     expect(await screen.findByText(/The code is permanent/i)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Add owner" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Add Owner" })).toBeInTheDocument();
     await waitFor(() => expect(listAllMilestoneOwners).toHaveBeenCalled());
   });
 });
@@ -250,5 +250,73 @@ describe("the chain editor · a weight in days (finding 3.9)", () => {
     // An invented number is worse than none.
     expect(screen.queryByText(/^≈/)).not.toBeInTheDocument();
     expect(screen.queryByText(/over .* days/i)).not.toBeInTheDocument();
+  });
+});
+
+describe("the chain editor · audit of 15 Dec 2026", () => {
+  it("ST-10: the segment is a choice of the four, by name, not free text", async () => {
+    const user = userEvent.setup();
+    view();
+    await user.click(
+      await screen.findByRole("button", { name: /Show details for FEASIBILITY/i }),
+    );
+    const seg = screen.getByLabelText(/^Segment/i);
+    expect(seg.tagName).toBe("SELECT");
+    const names = within(seg).getAllByRole("option").map((o) => o.textContent);
+    expect(names).toEqual(["Main", "Inbound", "Steady (Cadence)", "Outbound"]);
+    expect(seg).toHaveValue("MAIN");
+  });
+
+  it("ST-14: Restore the Default asks before replacing the edits, and Keep leaves them", async () => {
+    const user = userEvent.setup();
+    view();
+    const en = await screen.findByLabelText("Stage 1 label (French)");
+    await user.clear(en);
+    await user.type(en, "Edited");
+    await user.click(screen.getByRole("button", { name: "Restore the Default" }));
+    const dialog = await screen.findByRole("dialog", { name: "Restore the shipped chain?" });
+    await user.click(within(dialog).getByRole("button", { name: "Keep My Changes" }));
+    expect(screen.getByLabelText("Stage 1 label (French)")).toHaveValue("Edited");
+
+    await user.click(screen.getByRole("button", { name: "Restore the Default" }));
+    const again = await screen.findByRole("dialog", { name: "Restore the shipped chain?" });
+    await user.click(within(again).getByRole("button", { name: "Restore the Default" }));
+    await waitFor(() =>
+      expect(screen.getByLabelText("Stage 1 label (French)")).toHaveValue(
+        "Étude de faisabilité et reconnaissance",
+      ),
+    );
+  });
+});
+
+describe("the chain editor · the clearance clock survives a republish (audit 2026-12-15)", () => {
+  it("sends is_clearance_start and is_clearance_end back as they came", async () => {
+    const user = userEvent.setup();
+    const flagged = SHIPPED.map((s, i) => ({
+      ...s,
+      is_clearance_start: i === 1,
+      is_clearance_end: i === 2,
+    }));
+    render(
+      <QueryClientProvider
+        client={new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0, staleTime: 0 } } })}
+      >
+        <ToastProvider>
+          <TemplateForm svc={SVC} initial={flagged} onClose={() => {}} onSaved={() => {}} />
+        </ToastProvider>
+      </QueryClientProvider>,
+    );
+    const en = await screen.findByLabelText("Stage 1 label (English)");
+    await user.type(en, " and survey");
+    await user.click(screen.getByRole("button", { name: "Publish New Version" }));
+    await waitFor(() => expect(publishMilestoneTemplate).toHaveBeenCalled());
+    const body = publishMilestoneTemplate.mock.calls[0][0] as { stages: MilestoneStage[] };
+    // The editor shows no control for them, which is how they used to be dropped:
+    // the clearance clock then had no start on any chain edited here.
+    expect(body.stages.map((s) => [!!s.is_clearance_start, !!s.is_clearance_end])).toEqual([
+      [false, false],
+      [true, false],
+      [false, true],
+    ]);
   });
 });

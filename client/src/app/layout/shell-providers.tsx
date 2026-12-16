@@ -296,9 +296,13 @@ export function ShellProvider({ children }: { children: React.ReactNode }) {
   // The company's assistant switch withdraws Praxis AI from everything the shell
   // offers (owner, 09/12/2026): with it off, the Monitor row, the phone's sheet and
   // ⌘K stopped offering a page that sent the reader home without a word.
+  //
+  // The company's off modules (decision D3) arrive from the API already left
+  // out of `modules`; applying them here too keeps a cached answer from an older
+  // build honest.
   const aiOn = user?.ai_enabled === true;
   const offered = React.useMemo(
-    () => (aiOn ? access : withSwitchedOff(access, [AI_MODULE])),
+    () => withSwitchedOff(access, [...(access.off ?? []), ...(aiOn ? [] : [AI_MODULE])]),
     [access, aiOn],
   );
 

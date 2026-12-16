@@ -19,14 +19,16 @@
  * pages were removed (owner, 10/12/2026). Each old address redirects in app.tsx.
  *
  * Each tab keeps the module that gated its page, so TabbedHub shows a reader
- * only the tabs they may open. Website Pages also needs the website package:
- * the screen stays reachable by its address for whoever is preparing a site
- * before buying it, but the tab goes when the package is known to be off.
+ * only the tabs they may open. Website Pages is MOD-80 Website (D1).
+ *
+ * Website Pages stays when the website package is off (WS-03, owner's answer):
+ * the page says "The public site is off" and a site can still be prepared
+ * before it is bought. Dropping the tab instead left /settings/website with
+ * no tab of its own, and TabbedHub drew the first tab (Appearance, or Calls
+ * for a role without Settings) under the Website Pages address.
  */
 import { TabbedHub } from "@/components/tabbed-hub";
 import { hubTabs } from "@/app/layout/areas";
-import { useCanOpenRoute } from "@/lib/route-access";
-import { useWebsiteEnabled } from "@/lib/site-content-api";
 import { AppearancePage } from "./appearance-page";
 import { LoginEditor } from "./login-editor";
 import { PwaPage } from "./pwa-page";
@@ -46,20 +48,9 @@ const TABS = hubTabs("/settings", {
   calls: CallsPage,
   catalogue: ModuleCataloguePage,
 });
-const WITHOUT_WEBSITE = TABS.filter((t) => t.key !== "website");
 
 export function SettingsHub() {
-  const canOpen = useCanOpenRoute();
-  // `null` is unknown and keeps the tab: a tab that vanishes after the bar has
-  // painted is worse than one frame of over-offering (route-access.ts).
-  const websiteOn = useWebsiteEnabled(canOpen("/settings/website"));
-  return (
-    <TabbedHub
-      eyebrow="Settings & Admin"
-      basePath="/settings"
-      tabs={websiteOn === false ? WITHOUT_WEBSITE : TABS}
-    />
-  );
+  return <TabbedHub eyebrow="Settings & Admin" basePath="/settings" tabs={TABS} />;
 }
 
 export default SettingsHub;

@@ -776,7 +776,7 @@ async function transition(client, { id, to, entityId = null, date = null, reason
   try {
     const fields = { status: to };
     if (to === "SUBMITTED" && !cr.doc_number && entityId) {
-      const { number } = await numbering.allocate(client, { moduleKey: events.MODULE, entityId, date: date || new Date().toISOString().slice(0, 10) });
+      const { number } = await numbering.allocate(client, { moduleKey: events.MODULE, entityId, date: date || null });
       fields.doc_number = number;
     }
     if (to === "VALIDATED") {

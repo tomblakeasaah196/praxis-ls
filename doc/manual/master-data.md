@@ -21,8 +21,8 @@ rather than the daily work of one department. Master Data is the first of them.
 |---|---|
 | [Master Data](/master) | The records every other screen reads from: this chapter and the ones it links to |
 | [Library](/library) | Every document filed in Praxis, in one place, and the Trash where a removed file waits 30 days ([Library](#lib-access)) |
-| [Control](/control) | What waits on a decision, the approval chains that decide it, compliance flags, users and roles, the audit log and AI control |
-| [Settings & Admin](/settings) | How Praxis looks and behaves for your company: appearance, the login screen, the app, website pages, document numbering and templates, calls and the module catalogue |
+| [Control](/control) | What waits on a decision, the approval chains that decide it, compliance flags, users and roles, the audit log and AI control. The chapter: [Control](#ctl-access) |
+| [Settings & Admin](/settings) | How Praxis looks and behaves for your company: appearance, the login screen, the app, website pages, document numbering and templates, calls and the module catalogue. The chapter: [Settings & Admin](#set-access) |
 
 The row under the ribbon starts with the area you are in, **Master Data**. Press it to switch to another
 Configure area. An area your company has not given you is not in that list. On a phone, press
@@ -46,11 +46,11 @@ Master Data has nine sections. Each opens from the row under the ribbon, from
 | [Clients](/master/clients) | The companies you bill: their legal name, registrations, papers, contacts, terms and who looks after them | [Clients](#mdp-clients) |
 | [Suppliers](/master/suppliers) | The companies you buy from: the same, plus how they are paid, withholding and their supplier scorecard | [Suppliers](#mdp-suppliers) |
 | [Corporate Entities](/master/corporate-entities) | Your own companies: the legal entities that bill, buy, employ and report, with their registrations, shareholders, tax, letterhead and calendar | [Corporate Entities](#mdp-entities) |
-| [Treasury](/master/treasury-accounts) | Your bank, cash and mobile money accounts, their signatories and reconciliation | |
-| [Currencies](/master/currencies) | The currencies you trade in and their exchange rates | |
+| [Treasury](/master/treasury-accounts) | Your bank, cash and mobile money accounts, their signatories and reconciliation | [Treasury](#mdm-treasury) |
+| [Currencies](/master/currencies) | The currencies you trade in and their exchange rates | [Currencies](#mdm-currencies) |
 | [Expense Rates](/master/expense-rates) | The rates your providers charge, such as port, shipping line and transport tariffs | |
 | [Financial Dictionary](/master/financial-dictionary) | The cost and revenue lines quotations, costing sheets and invoices are written with | |
-| [Tax](/master/tax-jurisdictions) | Tax rates by country: VAT, withholding, corporate and payroll taxes, each dated from when it applies | [Updating Rates for a New Finance Law](#rates-where) |
+| [Tax](/master/tax-jurisdictions) | Tax rates by country: VAT, withholding, corporate and payroll taxes, each dated from when it applies | [Tax](#mdm-tax), [Updating Rates for a New Finance Law](#rates-where) |
 | [Service Types](/master/service-types) | The services you sell, their milestones, documents and commercial terms | |
 
 [Watch: Master Data's sections](video:mdp1-clients-and-suppliers@00:48)

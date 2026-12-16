@@ -11,7 +11,7 @@
 const repo = require("./tax_jurisdiction.repo");
 const { atomically } = require("../../../shared/db/tx");
 const events = require("./tax_jurisdiction.events");
-const { assertRate, assertEffectiveWindow, assertPostingAccounts, assertAmountBands, pickEffective } = require("./tax_jurisdiction.rules");
+const { assertRate, assertEffectiveWindow, assertPostingAccounts, assertAmountBands, pickEffective, assertOption, assertStartsAfter, dmy, shiftDay } = require("./tax_jurisdiction.rules");
 const { emitEvent, audit } = require("../../../shared/events/emit");
 const { AppError } = require("../../../utils/errors");
 
@@ -45,7 +45,11 @@ async function setActive(client, { id, active, actor = {} }) {
   if (!before) throw new AppError("NOT_FOUND", "Jurisdiction not found", 404);
   if (!active) {
     const n = await repo.codeCount(client, id);
-    if (n > 0) throw new AppError("IN_USE", "Cannot deactivate a jurisdiction that still has " + n + " tax code(s)", 409);
+    // Decision D5: the screen offers Deactivate only on a jurisdiction with no
+    // tax codes. This is the same rule for a caller that is not the screen.
+    if (n > 0) {
+      throw new AppError("IN_USE", `This jurisdiction has ${n} tax ${n === 1 ? "code" : "codes"}, so it stays active.`, 409);
+    }
   }
   const row = await repo.updateJur(client, id, { is_active: active === true });
   await emitEvent(client, { eventTypeKey: events.JURISDICTION_DEACTIVATED, moduleKey: events.MODULE, entityRef: jref(id), actorUserId: actor.user_id || null });
@@ -80,10 +84,13 @@ async function addCode(client, args) {
 
 const iso = (d) => (d instanceof Date ? d.toISOString().slice(0, 10) : String(d).slice(0, 10));
 
-async function insertCode(client, { jurisdictionId, code, kind, ratePercent = null, baseRule = null, appliesTo = null, recoverable = null, postsDebitAccount = null, postsCreditAccount = null, brackets = null, effectiveFrom = null, effectiveTo = null, legalReference = null, actor = {} }) {
+async function insertCode(client, { jurisdictionId, code, kind, ratePercent = null, baseRule = null, appliesTo = null, recoverable = null, postsDebitAccount = null, postsCreditAccount = null, brackets = null, effectiveFrom = null, effectiveTo = null, legalReference = null, keepValues = null, actor = {} }) {
   const jur = await repo.getJur(client, jurisdictionId);
   if (!jur) throw new AppError("NOT_FOUND", "Jurisdiction not found", 404);
   assertRate({ kind, ratePercent, brackets });
+  // D6: from the pick lists, or a value an earlier version already holds.
+  assertOption("applies_to", appliesTo, keepValues);
+  assertOption("base_rule", baseRule, keepValues);
   assertAmountBands(brackets);
   assertEffectiveWindow({ effectiveFrom, effectiveTo });
   // Meeting 7, 01:25:15 — "every account is actually mapped to their account".
@@ -127,21 +134,98 @@ async function supersedeCode(client, { jurisdictionId, code, effectiveFrom, newR
     const rows = await repo.codesByKey(client, jurisdictionId, code);
     const current = rows.find((r) => !r.effective_to);
     if (current) {
-      const dayBefore = new Date(Date.parse(effectiveFrom) - 86400000).toISOString().slice(0, 10);
+      // TX-01: refused before anything is written, in words that name the
+      // earliest day allowed. The form's date picker has the same minimum.
+      assertStartsAfter({ currentFrom: current.effective_from ? iso(current.effective_from) : null, effectiveFrom });
+      const dayBefore = shiftDay(effectiveFrom, -1);
       await repo.updateCode(client, current.tax_code_id, { effective_to: dayBefore });
       await emitEvent(client, { eventTypeKey: events.CODE_EXPIRED, moduleKey: events.MODULE, entityRef: cref(current.tax_code_id), actorUserId: actor.user_id || null });
     }
     // Nested: joins this transaction rather than opening its own.
-    const row = await insertCode(client, { jurisdictionId, code, effectiveFrom, ...newRow, actor });
+    // A stored Applies To or Base Rule that predates the lists may be carried
+    // forward by the amendment unchanged (D6).
+    const keepValues = new Set(rows.flatMap((r) => [r.applies_to, r.base_rule]).filter(Boolean));
+    const row = await insertCode(client, { jurisdictionId, code, effectiveFrom, ...newRow, keepValues, actor });
     const recompute = await recomputePayroll(client, { kind: row.kind, effectiveFrom: iso(row.effective_from), actor });
     return recompute ? { ...row, payroll_recompute: recompute } : row;
+  });
+}
+
+/**
+ * Today in Douala, as an ISO day. Africa/Douala is UTC+1 all year (no daylight
+ * saving), so the offset is fixed; the server's own clock zone must not decide
+ * whether a version has started.
+ */
+const doualaToday = (now = Date.now()) => new Date(now + 3600000).toISOString().slice(0, 10);
+
+/**
+ * Withdraw a version that has not started yet (audit TX-03).
+ *
+ * A future version keyed by mistake used to have one way out: another Amend
+ * on top of it. Withdraw deletes it and reopens the version before it, so the
+ * series reads as if the mistake had never been entered: the previous version
+ * runs open-ended again, or up to the day before the next one if a later
+ * version exists. Only a version the previous one was closed FOR is reopened
+ * (its end is the day before this one starts); a series with a deliberate gap
+ * keeps it.
+ *
+ * A version in force today or in the past is history and is refused: it may
+ * already have been posted at, and the way to change it is Amend Rate.
+ */
+async function withdrawVersion(client, { jurisdictionId, taxCodeId, actor = {}, today = doualaToday() }) {
+  return atomically(client, async () => {
+    const row = await repo.getCode(client, taxCodeId);
+    if (!row || String(row.jurisdiction_id) !== String(jurisdictionId)) {
+      throw new AppError("NOT_FOUND", "That version of the tax code was not found.", 404);
+    }
+    const from = iso(row.effective_from);
+    if (from <= today) {
+      throw new AppError(
+        "VERSION_STARTED",
+        `This version has been in force since ${dmy(from)}, so it cannot be withdrawn. Use Amend Rate to change it.`,
+        409,
+      );
+    }
+    const rows = await repo.codesByKey(client, jurisdictionId, row.code);
+    const others = rows.filter((r) => String(r.tax_code_id) !== String(row.tax_code_id));
+    const earlier = others.filter((r) => iso(r.effective_from) < from)
+      .sort((a, b) => (iso(a.effective_from) < iso(b.effective_from) ? 1 : -1));
+    const later = others.filter((r) => iso(r.effective_from) > from)
+      .sort((a, b) => (iso(a.effective_from) > iso(b.effective_from) ? 1 : -1));
+    const previous = earlier[0] || null;
+    const next = later[0] || null;
+
+    try {
+      await repo.deleteCode(client, row.tax_code_id);
+    } catch (err) {
+      if (err && err.code === "23503") {
+        throw new AppError("IN_USE", "A document already uses this version, so it cannot be withdrawn.", 409);
+      }
+      throw err;
+    }
+
+    let reopened = null;
+    if (previous && previous.effective_to && iso(previous.effective_to) === shiftDay(from, -1)) {
+      const effectiveTo = next ? shiftDay(iso(next.effective_from), -1) : null;
+      reopened = await repo.updateCode(client, previous.tax_code_id, { effective_to: effectiveTo });
+      await emitEvent(client, { eventTypeKey: events.CODE_UPDATED, moduleKey: events.MODULE, entityRef: cref(previous.tax_code_id), actorUserId: actor.user_id || null });
+      await audit(client, { actorUserId: actor.user_id || null, action: events.CODE_UPDATED, moduleKey: events.MODULE, entityRef: cref(previous.tax_code_id), before: previous, after: reopened });
+    }
+    await emitEvent(client, { eventTypeKey: events.CODE_WITHDRAWN, moduleKey: events.MODULE, entityRef: cref(row.tax_code_id), actorUserId: actor.user_id || null });
+    await audit(client, { actorUserId: actor.user_id || null, action: events.CODE_WITHDRAWN, moduleKey: events.MODULE, entityRef: cref(row.tax_code_id), before: row, after: null });
+
+    // A PAYROLL version withdrawn may have been computed into a run already
+    // (PAY-06): recompute what it reached, as adding it did.
+    const recompute = await recomputePayroll(client, { kind: row.kind, effectiveFrom: from, actor });
+    const out = { withdrawn: row, reopened };
+    return recompute ? { ...out, payroll_recompute: recompute } : out;
   });
 }
 
 /** Read the tax code effective at a date (mirrors determination.effectiveTax). */
 async function effectiveCode(client, { jurisdictionId, code, date = null }) {
   const rows = await repo.codesByKey(client, jurisdictionId, code);
-  if (rows.length === 0) throw new AppError("NOT_FOUND", "No tax code " + code + " in this jurisdiction", 404);
+  if (rows.length === 0) throw new AppError("NOT_FOUND", "This jurisdiction has no tax code " + code + ".", 404);
   return pickEffective(rows, date || new Date().toISOString().slice(0, 10));
 }
 
@@ -166,4 +250,4 @@ const unmappedCodes = (client, jurisdictionId = null) => repo.unmappedCodes(clie
 const list = (client, q) => repo.listJur(client, q);
 const listCodes = (client, jurisdictionId) => repo.listCodes(client, jurisdictionId);
 
-module.exports = { createJurisdiction, updateJurisdiction, setActive, addCode, supersedeCode, effectiveCode, get, list, listCodes, unmappedCodes };
+module.exports = { createJurisdiction, updateJurisdiction, setActive, addCode, supersedeCode, withdrawVersion, doualaToday, effectiveCode, get, list, listCodes, unmappedCodes };

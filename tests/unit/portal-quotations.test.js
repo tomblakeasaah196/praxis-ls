@@ -159,8 +159,8 @@ describe("cards and the offer page", () => {
     const out = await service.get(client, { clientId: "c1", quotationId: ID });
     expect(out.quotation.lines.map((l) => [l.label, l.amount])).toEqual([
       ["Transport", 200000],
-      ["Customs Formalities — Disbursements", 450000],
-      ["Customs Formalities — Service Fee", 250000],
+      ["Customs Formalities: Disbursements", 450000],
+      ["Customs Formalities: Service Fee", 250000],
     ]);
     expect(out.quotation).toMatchObject({ incoterm: "CIF", payment_terms_days: 30, totals: { ht: 900000, vat: 86625, ttc: 986625 } });
     expect(out.signing).toMatchObject({ available: true });

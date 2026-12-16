@@ -514,6 +514,11 @@ async function main() {
     await ground.ensureSandboxData(console.warn);
     // One complete client and supplier, a draft, the company's VAT registration and bank (Master Data parties).
     await ground.ensureMasterDataParties(console.warn);
+    // Treasury accounts in their categories on postable ledger accounts, the primary bank complete with its
+    // signatories, papers and a month of entries, a wallet left to verify (Master Data money, audit G-01).
+    await ground.ensureMasterDataMoney(console.warn);
+    // Expense rates with a history and a scheduled rate, on two lines (Master Data services, audit G-01).
+    await ground.ensureMasterDataServices(console.warn);
     await ground.ensureWorkspaceData(console.warn);
     // Brice's HR record (his month of attendance, the query, the review, the contracts, the advance, August's
     // leave in the ledger): the My HR pictures read it. Only the ws2 video's prepare made it before, so on a
@@ -529,8 +534,12 @@ async function main() {
     // The Library's own files, a second version, an expiring certificate, an operations file's bill of lading,
     // two documents in the Trash, and the party papers filed as the product files them (Library chapter).
     await ground.ensureLibraryData(console.warn);
+    // Settings & Admin: the Website package on, as the tenant has it, so Website Pages has its cards.
+    await ground.ensureSettingsData(console.warn);
     // Praxis AI's conversations: real reads of the TEST data, the model's side scripted (scripts/video/ai-ground.js).
     if (work.some((w) => w.item.slug === "praxis-ai")) await require("../video/ai-ground").ensureAiConversations(console.warn);
+    // Control's Portal Access (an auditor) and an open access review (Control audit G-01).
+    await ground.ensureControlData(console.warn);
   }
   await ground.ready([...new Set(work.map((w) => w.spec.as).filter(Boolean))].map((u) => cast.emailOf(u)));
 

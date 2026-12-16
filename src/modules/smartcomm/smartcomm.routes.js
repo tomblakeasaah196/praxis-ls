@@ -269,6 +269,11 @@ router.get("/calls/processing", callView, callsOn, c.callProcessing);
 // recording on, settings admin. Not behind `callsOn`: its answer IS whether
 // calls are on, so the phone icon never renders into a 403.
 router.get("/calls/capabilities", callView, c.callCapabilities);
+// CA-01: the company's call settings, readable by everyone who may use calls.
+// Settings → Calls read them through `/settings`, which is MOD-70's, so most
+// roles saw the shipped defaults presented as their company's. Writes stay on
+// `/settings` under MOD-70 edit.
+router.get("/calls/company-settings", callView, c.callCompanySettings);
 // PR-6 (audit G3): a settings admin erases one person's call records.
 router.post("/calls/erase-user", requirePermission("MOD-70", "edit"), v.callEraseUser, c.eraseUserCallRecords);
 router.post("/calls/:id/accept", callView, callsOn, v.callAccept, c.acceptCall);

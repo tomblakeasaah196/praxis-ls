@@ -28,7 +28,8 @@ const WRITABLE = [
   "logo_light_ref", "logo_dark_ref", "bank_block",
   // downstream defaults
   "default_currency", "default_tax_jurisdiction_id", "payroll_country",
-  "numbering_reset", "vat_registered",
+  // numbering_reset is retired (audit DN-11): stored, never read.
+  "vat_registered",
   // group structure
   "parent_entity_id", "relationship_type", "ownership_percent", "consolidates", "is_group_parent",
 ];

@@ -14,9 +14,9 @@ tient les taux, en général le comptable.
 
 ## Où se trouvent les taux {#rates-where needs="MOD-07 view or MOD-17 view"}
 
-Tous les taux se trouvent sur un seul écran, [Master Data · Tax Jurisdictions](/master/tax-jurisdictions),
+Tous les taux se trouvent sur un seul écran, [Master Data · Tax](/master/tax-jurisdictions),
 regroupés par familles : TVA, retenues, impôt sur les sociétés, paie et autres impôts. La famille de la paie,
-**Paie & social (Payroll)**, contient CNPS, CFC, FNE, CAC, IRPP, RAV et TDL. La paie les y lit pour le mois
+**Payroll & Social** (« Paie & social »), contient CNPS, CFC, FNE, CAC, IRPP, RAV et TDL. La paie les y lit pour le mois
 qu'elle calcule.
 
 Vous pouvez aussi voir les taux de paie depuis [Human Capital · Payroll](/hr/payroll) : appuyez sur
@@ -38,18 +38,23 @@ seule ») et n'a pas de bouton **Update** (« Mettre à jour »).
 
 CNPS, CFC, FNE, CAC et la TVA sont des pourcentages.
 
-1. Ouvrez [Master Data · Tax Jurisdictions](/master/tax-jurisdictions) et choisissez votre pays.
-2. Ouvrez la famille, par exemple **Paie & social (Payroll)**.
-3. Appuyez sur **Amend rate** sur la ligne du taux. Depuis la paie, vous pouvez aussi appuyer sur **Rates**
+1. Ouvrez [Master Data · Tax](/master/tax-jurisdictions) et choisissez votre pays.
+2. Ouvrez la famille, par exemple **Payroll & Social** (« Paie & social »).
+3. Appuyez sur **Amend Rate** (« Modifier le taux ») sur la ligne du taux. Depuis la paie, vous pouvez aussi appuyer sur **Rates**
    (« Taux »), puis sur **Update** (« Mettre à jour ») sur le taux : le même formulaire s'ouvre.
-4. Saisissez le nouveau taux dans **Rate %**.
+4. Saisissez le nouveau taux dans **Rate %** (« Taux % »).
 5. Réglez **Effective From** (« En vigueur à partir du ») sur le jour où la loi s'applique, en général
    `01/01/2027`.
-6. Saisissez l'article et l'année dans **Legal Reference**, par exemple `LF 2027 art. 12`.
-7. Appuyez sur **Amend rate**.
+6. Saisissez l'article et l'année dans **Legal Reference** (« Référence légale »), par exemple `LF 2027 art. 12`.
+7. Appuyez sur **Amend Rate**.
 
 L'ancienne version se termine désormais la veille, et la nouvelle commence ce jour-là. Rien de ce qui précède
-ne change.
+ne change. **Effective From** doit être postérieur au jour où la dernière version a commencé : le formulaire
+propose ce jour au plus tôt.
+
+Si la nouvelle version a une mauvaise date et n'a pas encore commencé, appuyez sur **History** (« Historique »)
+sur le taux, puis sur **Withdraw** (« Retirer ») sur cette version. La version précédente continue de
+s'appliquer comme si rien n'avait été saisi.
 
 ### Modifier un barème ou une table de montants {#rates-bands needs="MOD-07 edit"}
 
@@ -57,9 +62,10 @@ L'IRPP est un barème de pourcentages par tranche de revenu. La RAV et la TDL so
 tranche de salaire : la RAV selon le brut mensuel, par mois ; la TDL selon le salaire de base mensuel, par an,
 retenue par douzième chaque mois.
 
-1. Appuyez sur **Amend rate** sur IRPP, RAV ou TDL (ou sur **Update** (« Mettre à jour ») depuis la fenêtre
+1. Appuyez sur **Amend Rate** (« Modifier le taux ») sur IRPP, RAV ou TDL (ou sur **Update** (« Mettre à jour ») depuis la fenêtre
    **Rates** (« Taux ») de la paie).
-2. Appuyez sur **Scales, caps & risk classes (IRPP / CNPS)** si le détail n'est pas affiché.
+2. Appuyez sur **Scales, Caps & Risk Classes (IRPP / CNPS)** (« Barèmes, plafonds et classes de risque
+   (IRPP / CNPS) ») si le détail n'est pas affiché.
 3. Pour la RAV ou la TDL, sous **Fixed amounts by band** :
 
    | Champ | Ce qu'il faut saisir |
@@ -72,8 +78,8 @@ retenue par douzième chaque mois.
 
    Appuyez sur **+ Add band** pour une autre tranche. Appuyez sur ✕ pour en retirer une.
 4. Pour l'IRPP, modifiez les tranches et les pourcentages sous **Progressive scale (barème)**.
-5. Réglez **Effective From** (« En vigueur à partir du ») et **Legal Reference**, puis appuyez sur
-   **Amend rate**.
+5. Réglez **Effective From** (« En vigueur à partir du ») et **Legal Reference** (« Référence légale »),
+   puis appuyez sur **Amend Rate**.
 
 ### Ce qui se passe pour la paie {#rates-payroll needs="MOD-07 edit"}
 
@@ -95,6 +101,7 @@ jusqu'à ce que vous le recalculiez depuis son traitement de paie.
 | Each band's upper limit must be higher than the one before it. | Deux limites sont égales ou dans le désordre | Corrigez les limites |
 | Every band needs an amount of 0 or more. | Une tranche n'a pas de montant | Saisissez `0` pour une tranche où rien n'est dû |
 | Both accounts are required | Le compte de débit ou de crédit est vide | Laissez les comptes tels qu'ils étaient : les retenues de paie sont débitées au 422 |
+| The new rate must start after 01/01/2027, the start of the latest version. The earliest date allowed is 02/01/2027. | **Effective From** est antérieur ou égal au jour où commence la dernière version | Choisissez un jour plus tardif, ou retirez d'abord la dernière version si sa date est fausse |
 
 #### Voir aussi
 

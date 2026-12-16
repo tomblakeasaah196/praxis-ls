@@ -53,6 +53,7 @@ import { slug as suggestSlug, isValidSlug } from "@/lib/slug";
 import { tr } from "@/lib/i18n";
 import * as api from "@/lib/insights-api";
 import { useCan } from "@/lib/route-access";
+import { SameInTestAndLive } from "./website-nav";
 
 const IMAGE_ACCEPT = "image/png,image/jpeg,image/webp";
 const IMAGE_MAX_BYTES = 10 * 1024 * 1024;
@@ -128,8 +129,8 @@ export function WebsiteInsightEditorPage() {
   const { articleId = "" } = useParams();
   const nav = useNavigate();
   // Every write on an article (save, pin, cover, byline photo, gallery) is
-  // `edit` on MOD-29 (insight.routes.js). A reader opens it to read.
-  const can = useCan("MOD-29");
+  // `edit` on the website module (insight.routes.js). A reader opens it to read.
+  const can = useCan("MOD-80");
   const editable = can("edit");
   const { data, error, loading, reload } = useResource(
     () => api.fetchInsight(articleId),
@@ -415,6 +416,9 @@ export function WebsiteInsightEditorPage() {
           </div>
         }
       />
+      <div className="mb-5">
+        <SameInTestAndLive />
+      </div>
 
       {published && (
         /* A published article is live while it is being edited, and a save goes

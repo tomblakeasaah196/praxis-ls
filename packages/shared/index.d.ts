@@ -1328,7 +1328,9 @@ export declare namespace expenseRate {
   };
   const create: import("zod").ZodType<Create>;
   const update: import("zod").ZodType<Update>;
-  const aiUpdate: import("zod").ZodType<Omit<Update, "note"> & { expense_rate_id: string }>;
+  const aiUpdate: import("zod").ZodType<{ expense_rate_id: string; note: string | null }>;
+  const withdrawParams: import("zod").ZodType<{ id: string; rateId: string }>;
+  const aiWithdraw: import("zod").ZodType<{ dictionary_item_id: string; expense_rate_id: string }>;
   const supersede: import("zod").ZodType<Supersede>;
   const applyAll: import("zod").ZodType<ApplyAll>;
   const resolveQuery: import("zod").ZodTypeAny;
@@ -1368,7 +1370,28 @@ export declare namespace dictionaryPosting {
     category: string;
     direction?: Direction | null;
     fresh?: boolean;
+    is_billable?: boolean;
   };
+  type RuleInput = {
+    applies_context: Context;
+    debit_account?: string | null;
+    credit_account?: string | null;
+    tax_code_id?: string | null;
+    is_disbursement?: boolean;
+  };
+  const CONTEXT_LABEL: Readonly<Record<Context, string>>;
+  const RULE_MESSAGES: {
+    readonly accounts: string;
+    readonly duplicate: (ctx: Context) => string;
+    readonly saleNeeded: string;
+    readonly none: string;
+  };
+  function ruleProblems(rules: RuleInput[]): string[];
+  function postingProblems(item: { is_billable?: boolean; posting_rules: RuleInput[] }): string[];
+  function hasSaleRule(rules: RuleInput[]): boolean;
+  function billableDefault(rules: RuleInput[]): boolean;
+  /** Adds the Sale rule a billable line needs to a suggestion that has none (D4). */
+  function withSaleRule<A extends { is_disbursement: boolean; postings: { context: Context; debit: string; credit: string }[] }>(answer: A, isBillable: boolean | undefined): A;
   type Provenance = {
     source: Source;
     model?: string | null;
@@ -1381,6 +1404,12 @@ export declare namespace dictionaryPosting {
   const answer: import("zod").ZodType<Answer>;
   const request: import("zod").ZodType<Request>;
   const provenance: import("zod").ZodType<Provenance>;
+  /** One posting rule as every writer sends it: both accounts named (FD-13). */
+  const postingRule: import("zod").ZodType<RuleInput>;
+  /** At least one rule, one per context (FD-02). */
+  const postingRules: import("zod").ZodType<RuleInput[]>;
+  /** A superRefine for a whole line: a billable line needs a Sale rule (FD-01). */
+  function refineBillableSale(v: { is_billable?: boolean; posting_rules?: RuleInput[] }, ctx: import("zod").RefinementCtx): void;
   function lowerConfidence(c: Confidence): Confidence;
 }
 
@@ -2095,7 +2124,7 @@ export declare namespace help {
 }
 
 /** `GET /permissions/mine`'s answer, as much of it as the route rules read. */
-export type RouteAccessReader = { modules: string[]; actions?: Record<string, string[]>; isCeo?: boolean };
+export type RouteAccessReader = { modules: string[]; actions?: Record<string, string[]>; isCeo?: boolean; off?: string[] };
 
 export declare namespace routeAccess {
   /** The signed-in person's own account pages: a session is enough. */
@@ -2112,4 +2141,44 @@ export declare namespace routeAccess {
   function canOpenRoute(access: RouteAccessReader, pathname: string, model: RouteModel): boolean;
   function canDo(access: RouteAccessReader, module: string, action: string): boolean;
   function parseAreas(source: string): unknown[];
+}
+
+/** Appearance and Login Screen payloads (schemas/branding.js, audit AP-02). */
+export declare namespace branding {
+  const DEFAULT_PRIMARY: string;
+  const LOGIN_LAYOUT_DEFAULT: "centered" | "split";
+  const COLOUR_FIELDS: string[];
+  const COLOUR_MESSAGE: string;
+  const LENGTH_MESSAGE: string;
+  const UPLOAD_TYPES: string[];
+  const UPLOAD_ACCEPT: string;
+  const UPLOAD_FIELDS: ("logo" | "logoAlt" | "favicon")[];
+  const colour: z.ZodTypeAny;
+  const length: z.ZodTypeAny;
+  const appearance: z.ZodTypeAny;
+  const login: z.ZodTypeAny;
+  const upload: z.ZodTypeAny;
+  function colourError(value: unknown): string | null;
+  function lengthError(value: unknown): string | null;
+  function isColour(value: unknown): boolean;
+}
+
+/** Document Numbering (schemas/numbering.js, audit DN-01..DN-16, D4, D5). */
+export declare namespace numbering {
+  type Reset = "yearly" | "never";
+  type Scheme = { code?: string; padding?: number; reset?: Reset; separator?: string };
+  type FormatScheme = Scheme & { prefix?: string | null };
+  const RESETS: ReadonlyArray<Reset>;
+  const CODE_MAX: number;
+  const SEPARATOR_MAX: number;
+  const PADDING_MIN: number;
+  const PADDING_MAX: number;
+  const START_MAX: number;
+  const PREFIX_MESSAGE: string;
+  const DEFAULTS: { prefix: string; padding: number; reset: Reset; separator: string };
+  const scheme: z.ZodTypeAny;
+  const put: z.ZodTypeAny;
+  const aiPut: z.ZodTypeAny;
+  const start: z.ZodTypeAny;
+  function formatNumber(cfg: FormatScheme, at: { year: number; seq: number }): string;
 }

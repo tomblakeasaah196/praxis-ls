@@ -64,11 +64,12 @@ const NEW_USER = {
   status: "ACTIVE",
 };
 
-/** Answers the entity-name lookup the invitation uses to brand its subject. */
+/** Answers the Appearance read the invitation brands itself from: the company's
+ *  Display Name, not the entity's legal name (D7, 15/12/2026). */
 const fakeClient = () => ({
-  query: jest.fn().mockImplementation(async (sql) =>
-    /FROM corporate_entity/i.test(sql)
-      ? { rows: [{ legal_name: "SMART LOGISTICS & SERVICES LIMITED" }] }
+  query: jest.fn().mockImplementation(async (sql, params = []) =>
+    /FROM live\.setting WHERE section = \$1/i.test(sql) && params[0] === "appearance"
+      ? { rows: [{ key: "display_name", value: "Smart LS" }] }
       : { rows: [] },
   ),
 });
@@ -158,9 +159,9 @@ describe("creating a login by invitation", () => {
     });
     const mail = emailService.send.mock.calls[0][1];
     expect(mail.html).toMatch(/https:\/\/smartls\.praxisls\.com\/reset-password\?token=/);
-    // Branded with the tenant's own name — an invitation from "Praxis LS" to
-    // somebody who has never heard of Praxis LS reads as phishing.
-    expect(mail.subject).toMatch(/SMART LOGISTICS & SERVICES LIMITED/);
+    // Branded with the company's Display Name: an invitation from "Praxis LS"
+    // to somebody who has never heard of Praxis LS reads as phishing.
+    expect(mail.subject).toBe("Activate your Smart LS account");
   });
 
   test("only a HASH of the token is stored", async () => {
@@ -223,7 +224,11 @@ describe("re-sending an invitation", () => {
     // One live link at a time: an expired invitation people keep clicking is
     // worse than none, and two valid links are two ways in.
     await svc.issueInvite(fakeClient(), { userId: "u-9" });
-    expect(repo.invalidateUserResets).toHaveBeenCalledWith(expect.anything(), "u-9");
+    // Every OTHER link: the one just sent is spared, and the old ones go only
+    // once the email has left (a failed send keeps the old link working).
+    expect(repo.invalidateUserResets).toHaveBeenCalledWith(
+      expect.anything(), "u-9", { exceptResetId: expect.any(String) },
+    );
     expect(emailService.send).toHaveBeenCalledTimes(1);
   });
 

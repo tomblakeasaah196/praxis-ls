@@ -22,6 +22,7 @@ const { AppError } = require("../../../utils/errors");
 const repo = require("./iam_role.repo");
 const events = require("./iam_role.events");
 const grants = require("../permission/permission.access");
+const guard = require("../permission/grant-guard");
 
 const base = makeService({ repo, moduleKey: events.MODULE, entity: "iam_role", events, deleteMode: "hard"});
 
@@ -37,6 +38,8 @@ async function create(client, { data, actor }) {
   // `approve` on top of `create` when the body carries from_role_id.
   const source = await grants.loadRole(client, fromRoleId);
   grants.assertOrdinary(source);
+  // D3: Start From copies the source's ticks onto the new role.
+  await guard.assertMayGrant(client, actor, { rows: await guard.rowsOfRole(client, fromRoleId) });
   const r = await grants.inTransaction(client, async () => {
     const row = await base.create(client, { data: { ...fields, code }, actor });
     const copied = await grants.copyGrants(client, fromRoleId, row.role_id);

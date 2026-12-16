@@ -12,12 +12,15 @@ import {
 import type { IconComponent } from "@/components/ui/icon-tile";
 
 /**
- * One identity per service card: a glyph, a freight-mode colour, and a code.
+ * One identity per service card: a glyph and a freight-mode colour.
+ *
+ * There is no code (D12, WP-07, 15/12/2026). A positional "SVC-CUS" drawn on a
+ * card named "Sea Freight Export" read as the tenant's own code, and a wrong one.
  *
  * ── WHY THIS IS ONE TABLE AND NOT THREE DECISIONS ─────────────────────────
  *
- * The services grid needs a glyph (§7.3), a `--mode-*` colour (P1-1) and a mono
- * service code (P1-2), and all three have to agree — a card whose panel is green
+ * The services grid needs a glyph (§7.3) and a `--mode-*` colour (P1-1), and
+ * the two have to agree — a card whose panel is green
  * and whose tile is blue is not one card, it is two half-designed ones. Keeping
  * them in one row of one table is what makes "recognisable by colour before it
  * is read" true on the home page, the services index and the service page at the
@@ -65,22 +68,13 @@ export type FreightMode = "sea" | "air" | "road" | "rail";
 export type ServiceIdentity = {
   icon: IconComponent;
   mode: FreightMode;
-  /**
-   * The code drawn on the card's panel, in the mono face.
-   *
-   * It is a POSITION code, not a lookup of the tenant's own service codes —
-   * which exist in the ERP and are none of this app's business. It says "this
-   * is a service line, and it is that one", which is what the panel needs and
-   * all it can honestly claim.
-   */
-  code: string;
 };
 
 const IDENTITIES: readonly ServiceIdentity[] = [
-  { icon: ShipIcon, mode: "sea", code: "SVC-SEA" },
-  { icon: DocumentIcon, mode: "air", code: "SVC-CUS" },
-  { icon: WarehouseIcon, mode: "road", code: "SVC-WHS" },
-  { icon: TruckIcon, mode: "rail", code: "SVC-HTL" },
+  { icon: ShipIcon, mode: "sea" },
+  { icon: DocumentIcon, mode: "air" },
+  { icon: WarehouseIcon, mode: "road" },
+  { icon: TruckIcon, mode: "rail" },
 ] as const;
 
 /** How many distinct identities exist before the cycle repeats. The home page
@@ -120,7 +114,7 @@ export const modeColor = (mode: FreightMode): string => `rgb(var(--mode-${mode})
  *   track page reads it correctly on the services grid. This is the path below.
  *
  *   POSITIONAL. Nothing classified it, so `serviceIdentity(index)` deals a
- *   colour, a glyph and a code off a fixed table by ORDER. The colour then means
+ *   colour and a glyph off a fixed table by ORDER. The colour then means
  *   nothing except "not the same as its neighbour" — which is a real job on a
  *   grid of eleven services, and a dishonest one anywhere a reader might take it
  *   for a fact. `services-page.tsx` indexes across the whole page for exactly

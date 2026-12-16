@@ -142,7 +142,7 @@ describe("setting a role's level", () => {
   it("writes every module of a family in one transaction, with one audit row", async () => {
     const client = fakeClient([[/FROM role WHERE role_id/, roleRow()]]);
     const out = await grants.setRoleLevel(client, {
-      data: { role_id: ROLE, level: "work", family: "transact" }, actor: { user_id: "u1" },
+      data: { role_id: ROLE, level: "work", family: "transact" }, actor: { user_id: "u1", is_ceo: true },
     });
     expect(out.modules).toBe(2);
     const sql = client.calls.map((c) => c.sql);

@@ -227,19 +227,24 @@ describe("Treasury list · write buttons follow MOD-09", () => {
 /* ── The 360 ──────────────────────────────────────────────────────────────── */
 
 describe("Treasury 360 · header and tabs follow MOD-09", () => {
-  it("a view-only role has no Edit, Set primary, Verify or Deactivate", async () => {
+  it("a view-only role has no Edit, Verify or Account Actions", async () => {
     dossier(VIEWER);
     await screen.findByRole("heading", { name: /Afriland First Bank 521-1/ });
-    for (const name of [/^edit$/i, /set primary/i, /^verify$/i, /un-verify/i, /deactivate/i, /^activate$/i])
+    for (const name of [/^edit$/i, /set as primary/i, /^verify$/i, /unverified/i, /deactivate/i, /^activate$/i, /account actions/i])
       expect(btn(name)).toBeNull();
   });
 
-  it("a role that holds `edit` keeps every header control", async () => {
+  it("a role that holds `edit` keeps Edit and Verify in view and the rest behind Account Actions (D1)", async () => {
+    const user = userEvent.setup();
     dossier(EDITOR);
     expect(await screen.findByRole("button", { name: /^edit$/i })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /set primary/i })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /^verify$/i })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /deactivate/i })).toBeInTheDocument();
+    // Set as Primary and Deactivate are no longer header buttons.
+    expect(btn(/set as primary/i)).toBeNull();
+    expect(btn(/^deactivate$/i)).toBeNull();
+    await user.click(screen.getByRole("button", { name: /account actions/i }));
+    const items = (await screen.findAllByRole("menuitem")).map((i) => i.textContent);
+    expect(items).toEqual(["Set as Primary", "Deactivate"]);
   });
 
   it("Reverse is `approve`: edit alone does not see it, approve does", async () => {

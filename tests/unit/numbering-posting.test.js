@@ -1,0 +1,160 @@
+"use strict";
+/**
+ * Legal numbers never repeat or skip (Settings & Admin audit, 15/12/2026).
+ *
+ *   DN-04  a receipt and a proforma advance keep the number they take;
+ *   DN-05  a second post of the same draft cannot take a second number;
+ *   DN-12  a cash count sheet takes its number once, however often rendered.
+ *
+ * The client below answers the row lock (FOR UPDATE) with the row as the
+ * winning post left it, which is what Postgres hands the losing post once the
+ * winner commits.
+ */
+
+const { lockForPost, lockDocument } = require("../../src/services/documents/lock-document");
+const numbering = require("../../src/services/documents/numbering.service");
+
+function fakeClient(answer = () => null) {
+  const calls = [];
+  return {
+    calls,
+    query: jest.fn(async (sql, params) => {
+      calls.push(String(sql));
+      const a = answer(String(sql), params);
+      return a || { rows: [] };
+    }),
+  };
+}
+
+afterEach(() => jest.restoreAllMocks());
+
+describe("lock-document", () => {
+  test("locks the row FOR UPDATE and returns what it reads", async () => {
+    const c = fakeClient((sql) => (/FOR UPDATE/.test(sql) ? { rows: [{ invoice_id: "i1", status: "DRAFT" }] } : null));
+    const row = await lockForPost(c, "invoice", "i1", ["DRAFT"]);
+    expect(row.status).toBe("DRAFT");
+    expect(c.calls[0]).toMatch(/SELECT \* FROM invoice WHERE invoice_id = \$1 FOR UPDATE/);
+  });
+
+  test("refuses a row another post already moved on", async () => {
+    const c = fakeClient(() => ({ rows: [{ status: "POSTED_LOCKED" }] }));
+    await expect(lockForPost(c, "payment_receipt", "r1", ["DRAFT"])).rejects.toMatchObject({ code: "ALREADY_POSTED", status: 409 });
+  });
+
+  test("names only known tables", async () => {
+    await expect(lockDocument(fakeClient(), "invoice; DROP TABLE x", "1")).rejects.toThrow(/unknown table/);
+  });
+});
+
+describe("DN-05: a second post of the same draft takes no number", () => {
+  test("credit note", async () => {
+    const service = require("../../src/modules/finance/credit_note/credit_note.service");
+    const repo = require("../../src/modules/finance/credit_note/credit_note.repo");
+    jest.spyOn(repo, "getInvoice").mockResolvedValue({ invoice_id: "cn1", type: "CREDIT_NOTE", status: "DRAFT", entity_id: "e1" });
+    jest.spyOn(repo, "listLines").mockResolvedValue([{ label: "x", qty: 1, unit_price: 100 }]);
+    const allocate = jest.spyOn(numbering, "allocate");
+    const c = fakeClient((sql) => (/FOR UPDATE/.test(sql) ? { rows: [{ status: "POSTED_LOCKED" }] } : null));
+    await expect(service.post(c, { creditNoteId: "cn1", entryDate: "2026-12-15" })).rejects.toMatchObject({ code: "ALREADY_POSTED" });
+    expect(allocate).not.toHaveBeenCalled();
+    expect(c.calls).toContain("ROLLBACK");
+    // The lock is inside the transaction, or it locks nothing.
+    expect(c.calls.indexOf("BEGIN")).toBeLessThan(c.calls.findIndex((s) => /FOR UPDATE/.test(s)));
+  });
+
+  test("payment receipt", async () => {
+    const service = require("../../src/modules/finance/smart_receivables/smart_receivables.service");
+    const repo = require("../../src/modules/finance/smart_receivables/smart_receivables.repo");
+    jest.spyOn(repo, "getReceipt").mockResolvedValue({ receipt_id: "r1", status: "DRAFT", amount: 100, method: "CASH" });
+    const allocate = jest.spyOn(numbering, "allocate");
+    const c = fakeClient((sql) => (/FOR UPDATE/.test(sql) && /payment_receipt/.test(sql) ? { rows: [{ status: "POSTED_LOCKED" }] } : null));
+    await expect(service.post(c, { receiptId: "r1", entityId: "e1", entryDate: "2026-12-15" })).rejects.toMatchObject({ code: "ALREADY_POSTED" });
+    expect(allocate).not.toHaveBeenCalled();
+    expect(c.calls).toContain("ROLLBACK");
+  });
+
+  test("final invoice: an approval that arrives second posts nothing", async () => {
+    const service = require("../../src/modules/finance/final_invoice/final_invoice.service");
+    const repo = require("../../src/modules/finance/final_invoice/final_invoice.repo");
+    jest.spyOn(repo, "getInvoice").mockResolvedValue({ invoice_id: "i1", status: "SUBMITTED_FOR_APPROVAL", entity_id: "e1" });
+    const allocate = jest.spyOn(numbering, "allocate");
+    const c = fakeClient((sql) => (/FOR UPDATE/.test(sql) ? { rows: [{ invoice_id: "i1", status: "POSTED_LOCKED", doc_number: "SLAS-INV-2026-0044" }] } : null));
+    await expect(service.postApproved(c, { id: "i1" })).resolves.toBeNull();
+    expect(allocate).not.toHaveBeenCalled();
+  });
+
+  test("final invoice: a second submit of the same draft is refused", async () => {
+    const service = require("../../src/modules/finance/final_invoice/final_invoice.service");
+    const repo = require("../../src/modules/finance/final_invoice/final_invoice.repo");
+    jest.spyOn(repo, "getInvoice").mockResolvedValue({ invoice_id: "i1", status: "DRAFT", entity_id: "e1" });
+    jest.spyOn(repo, "listLines").mockResolvedValue([{ label: "x", qty: 1, unit_price: 100 }]);
+    const update = jest.spyOn(repo, "updateInvoice");
+    const c = fakeClient((sql) => (/FOR UPDATE/.test(sql) ? { rows: [{ invoice_id: "i1", status: "SUBMITTED_FOR_APPROVAL" }] } : null));
+    await expect(service.submit(c, { invoiceId: "i1", entryDate: "2026-12-15" })).rejects.toMatchObject({ code: "ALREADY_POSTED" });
+    expect(update).not.toHaveBeenCalled();
+  });
+});
+
+describe("DN-04: receipts and advances keep their number", () => {
+  test("a proforma advance is inserted with the number it took", async () => {
+    const service = require("../../src/modules/finance/proforma/proforma.service");
+    const repo = require("../../src/modules/finance/proforma/proforma.repo");
+    const journalEntry = require("../../src/modules/finance/journal_entry/journal_entry.service");
+    const documents = require("../../src/services/documents/document.service");
+    const accounts = require("../../src/shared/config/finance-accounts");
+    jest.spyOn(accounts, "accountFor").mockResolvedValue("4191");
+    jest.spyOn(journalEntry, "buildAndInsert").mockResolvedValue({ entry: { entry_id: "je1" } });
+    jest.spyOn(numbering, "allocate").mockResolvedValue({ number: "SLAS-PRO-2026-00012", seq: 12, year: 2026 });
+    jest.spyOn(documents, "capture").mockResolvedValue({});
+    const insert = jest.spyOn(repo, "insertAdvance").mockImplementation(async (_c, data) => ({ advance_id: "a1", ...data }));
+    const c = fakeClient();
+    const out = await service.recordPayment(c, { entityId: "e1", amount: 500, entryDate: "2026-12-15", sourceDocRef: "x" });
+    expect(insert.mock.calls[0][1].doc_number).toBe("SLAS-PRO-2026-00012");
+    expect(out.advance.doc_number).toBe("SLAS-PRO-2026-00012");
+  });
+
+  test("the receipt's posting update carries its number", () => {
+    const src = require("fs").readFileSync(require.resolve("../../src/modules/finance/smart_receivables/smart_receivables.service.js"), "utf8");
+    expect(src).toMatch(/updateReceipt\(client, receiptId, \{ status: "POSTED_LOCKED", entry_id: entry\.entry_id, doc_number: number \}\)/);
+  });
+
+  test("the migration adds the columns with unique indexes", () => {
+    const sql = require("fs").readFileSync(require.resolve("../../migrations/tenant/15310_numbering_stored_numbers.sql"), "utf8");
+    for (const t of ["payment_receipt", "advance", "cash_count"]) {
+      expect(sql).toMatch(new RegExp(`ALTER TABLE ${t} ADD COLUMN IF NOT EXISTS doc_number text`));
+      expect(sql).toMatch(new RegExp(`CREATE UNIQUE INDEX IF NOT EXISTS uq_${t}_doc_number\\s+ON ${t} \\(doc_number\\) WHERE doc_number IS NOT NULL`));
+    }
+    expect(sql).toMatch(/ALTER TABLE doc_sequence ADD COLUMN IF NOT EXISTS start_seq integer/);
+  });
+});
+
+describe("DN-12: a cash count sheet takes one number", () => {
+  function setup(stored) {
+    const service = require("../../src/modules/master/reconciliation/reconciliation.service");
+    const repo = require("../../src/modules/master/reconciliation/reconciliation.repo");
+    const templates = require("../../src/services/pdf.templates");
+    const pdf = require("../../src/services/pdf.service");
+    const row = { cash_count_id: "cc1", status: "ATTESTED", entity_id: "e1", treasury_account_id: "t1", counted_on: "2026-12-15", denominations: [] };
+    jest.spyOn(repo, "getCashCount").mockResolvedValue(row);
+    jest.spyOn(repo, "accountContext").mockResolvedValue({ treasury_account_id: "t1", label: "Petty cash" });
+    const update = jest.spyOn(repo, "updateCashCount").mockImplementation(async (_c, _id, patch) => {
+      stored.doc_number = patch.doc_number;
+      return { ...row, ...patch };
+    });
+    jest.spyOn(templates, "buildCashCountHtml").mockReturnValue("<html></html>");
+    jest.spyOn(pdf, "renderAndStore").mockResolvedValue({ doc_id: "d1", content_hash: "h" });
+    const allocate = jest.spyOn(numbering, "allocate").mockResolvedValue({ number: "SLAS-BR-2026-0007", seq: 7, year: 2026 });
+    const c = fakeClient((sql) => (/FROM cash_count WHERE cash_count_id = \$1 FOR UPDATE/.test(sql) ? { rows: [{ ...row, doc_number: stored.doc_number || null }] } : null));
+    return { service, c, allocate, update };
+  }
+
+  test("the first render numbers and stores it; the next reuses it", async () => {
+    const stored = {};
+    const { service, c, allocate, update } = setup(stored);
+    const first = await service.renderCashCountDocument(c, { cashCountId: "cc1", actor: { user_id: "u1" } });
+    const second = await service.renderCashCountDocument(c, { cashCountId: "cc1", actor: { user_id: "u2" } });
+    expect(first.doc_number).toBe("SLAS-BR-2026-0007");
+    expect(second.doc_number).toBe("SLAS-BR-2026-0007");
+    expect(allocate).toHaveBeenCalledTimes(1);
+    expect(update).toHaveBeenCalledTimes(1);
+  });
+});

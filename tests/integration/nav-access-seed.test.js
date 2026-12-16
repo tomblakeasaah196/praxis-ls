@@ -75,6 +75,11 @@ d("the shell's access answer holds every module the database grants", () => {
     if (pool) await pool.end();
   });
 
+  const offKeys = async () =>
+    new Set(
+      (await require("../../src/shared/http/feature-modules").offModuleKeys(c)).map((k) => String(k).toUpperCase()),
+    );
+
   const answerFor = (role) =>
     service().navAccess(c, { user_id: "nav-access-seed", role_ids: [role.role_id], is_ceo: role.code === "CEO" });
 
@@ -85,6 +90,8 @@ d("the shell's access answer holds every module the database grants", () => {
 
   test("for every seeded role, every module it may read is in modules, and none is left out of byGroup", async () => {
     const missing = [];
+    // Switched off for the company: hidden from every role (decision D3).
+    const off = await offKeys();
     for (const role of roles) {
       const { rows } = await c.query(
         "SELECT DISTINCT upper(module_key::text) AS k FROM permission WHERE role_id = $1 AND can_read",
@@ -92,7 +99,7 @@ d("the shell's access answer holds every module the database grants", () => {
       );
       const answer = await answerFor(role);
       const held = new Set(answer.modules.map((k) => String(k).toUpperCase()));
-      for (const { k } of rows) if (!held.has(k)) missing.push(`${role.code}: ${k}`);
+      for (const { k } of rows) if (!held.has(k) && !off.has(k)) missing.push(`${role.code}: ${k}`);
     }
     expect(missing).toEqual([]);
   });
@@ -101,7 +108,13 @@ d("the shell's access answer holds every module the database grants", () => {
     const ceo = roles.find((r) => r.code === "CEO");
     const answer = await answerFor(ceo);
     const catalogue = await require("../../src/modules/catalogue/catalogue.repo").listModules();
-    expect(answer.modules.length).toBe(catalogue.length);
+    // A module switched off for the company is hidden from everyone, the CEO
+    // included (decision D3, Settings & Admin audit), so "the whole catalogue"
+    // means every module that is on.
+    const off = await offKeys();
+    const on = catalogue.filter((m) => !off.has(String(m.module_key).toUpperCase()));
+    expect(answer.modules.length).toBe(on.length);
+    for (const k of off) expect(answer.modules).not.toContain(k);
     expect(answer.modules).toContain("MOD-00A");
     expect(answer.groups.length).toBeGreaterThan(0);
   });

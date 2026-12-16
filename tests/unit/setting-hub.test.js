@@ -51,7 +51,7 @@ describe("Settings hub validation (MOD-70)", () => {
   test("validates numbering scheme shape", () => {
     expect(
       assertValue("numbering", "MOD-51", {
-        prefix: "INV",
+        code: "INV",
         padding: 5,
         reset: "yearly",
       }),
@@ -60,6 +60,14 @@ describe("Settings hub validation (MOD-70)", () => {
     expect(() =>
       assertValue("numbering", "MOD-51", { reset: "daily" }),
     ).toThrow();
+    // DN-07: one schema for every way in. "monthly" printed no month and the
+    // counter restarted yearly; padding is 1 to 10 as on the screen.
+    expect(() => assertValue("numbering", "MOD-51", { reset: "monthly" })).toThrow(/every year or never/);
+    expect(() => assertValue("numbering", "MOD-51", { padding: 0 })).toThrow();
+    expect(() => assertValue("numbering", "MOD-51", { padding: 11 })).toThrow();
+    // D4: the prefix is each company's Document Prefix.
+    expect(() => assertValue("numbering", "MOD-51", { prefix: "INV" })).toThrow(/Document Prefix/);
+    expect(assertValue("numbering", "MOD-51", { code: "", separator: "" })).toBe(true);
   });
   test("known sections advertised", () => {
     expect(KNOWN_SECTIONS).toEqual(

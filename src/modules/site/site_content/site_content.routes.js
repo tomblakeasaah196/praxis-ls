@@ -1,7 +1,7 @@
 /**
  * Website content — the editor's surface.
  *
- * Gated on MOD-29 like the rest of the website admin (see site_content.events).
+ * Gated on MOD-80 like the rest of the website admin (see site_content.events).
  * The PUBLIC read is a separate module, `site_public`, mounted at
  * /public/site and gated on the `website` feature; this one is not, because an
  * editor must be able to prepare a site before the package is switched on.
@@ -15,6 +15,7 @@ const { asyncHandler } = require("../../../utils/errors");
 const service = require("./site_content.service");
 const events = require("./site_content.events");
 const v = require("./site_content.validator");
+const { oneWebsite } = require("../one-website");
 
 const MODULE = events.MODULE;
 const router = express.Router();
@@ -22,6 +23,8 @@ const router = express.Router();
 // Editing a tenant's website is staff work. The PUBLIC read is a separate
 // module; nothing here is reachable without an account.
 router.use(authMiddleware);
+// One website, edited in LIVE from TEST or LIVE (D9, one-website.js).
+router.use(oneWebsite());
 
 // What the editor needs to draw its own controls: the commercial flag (shown,
 // never enforced here) and the metric keys a stat may bind to. See

@@ -197,21 +197,29 @@ describe("the privacy policy's first draft", () => {
     },
   ];
 
-  test("names every company in both languages and states the transfer basis", () => {
+  test("names every company in English and French, with no German draft (WS-06)", () => {
     const d = privacy.draft(legal);
-    for (const lang of ["en", "de"]) {
+    for (const lang of ["en", "fr"]) {
       expect(d[lang].body).toContain("Smart Logistics and Services Ltd");
       expect(d[lang].body).toContain("Rheingoldstraße 103");
-      expect(d[lang].body).toMatch(/49/);
     }
     expect(d.en.title).toBe("Privacy Policy");
-    expect(d.de.title).toBe("Datenschutzerklärung");
-    expect(d.de.body).toContain("Vertreten durch: Vanessa Mezakeu");
+    expect(d.fr.title).toBe("Politique de confidentialité");
+    expect(d.fr.body).toContain("Représentée par: Vanessa Mezakeu");
+    expect(d.de).toBeUndefined();
+  });
+
+  test("names no one country's statute, and keeps the OHADA retention (WS-06)", () => {
+    const d = privacy.draft(legal);
+    for (const lang of ["en", "fr"]) {
+      expect(d[lang].body).not.toMatch(/GDPR|DSGVO|RGPD|HGB|Commercial Code|Fiscal Code|section 257|§|federal state|German\b/i);
+      expect(d[lang].body).toMatch(/OHADA/);
+    }
   });
 
   test("contains no em dash and no double dash", () => {
     const d = privacy.draft(legal);
-    for (const lang of ["en", "de"]) {
+    for (const lang of ["en", "fr"]) {
       expect(d[lang].body).not.toMatch(/—|--/);
       expect(d[lang].summary).not.toMatch(/—|--/);
     }
@@ -219,9 +227,9 @@ describe("the privacy policy's first draft", () => {
 });
 
 describe("photograph slots", () => {
-  test("registry keys and family keys are slots; anything else is not", () => {
+  test("registry keys are slots; anything else is not, the old family-<group> slots included (WP-06)", () => {
     expect(siteBrand.isImageSlot("about-hero")).toBe(true);
-    expect(siteBrand.isImageSlot("family-international-freight")).toBe(true);
+    expect(siteBrand.isImageSlot("family-international-freight")).toBe(false);
     expect(siteBrand.isImageSlot("../etc/passwd")).toBe(false);
     expect(siteBrand.isImageSlot("about-hero; drop")).toBe(false);
   });

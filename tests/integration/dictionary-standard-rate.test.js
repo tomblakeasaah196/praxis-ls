@@ -55,7 +55,8 @@ d("Financial dictionary: standard rate, re-lettered codes, apply to carriers", (
     });
     made.push(item);
     expect(item.label_en).toBe("Price Trial Charge");
-    expect(item.label_fr).toBe("Frais Essai Prix");
+    // French is kept as typed, never title-cased (CLAUDE.md rule six; services audit X-04).
+    expect(item.label_fr).toBe("frais essai prix");
     expect(Number(item.default_price)).toBe(1500);
 
     const raw = await one("SELECT default_price FROM dictionary_item WHERE dictionary_item_id = $1", [item.dictionary_item_id]);

@@ -340,6 +340,35 @@ describe("the Help Center pictures' ground", () => {
     expect(prepare.slice(0, prepare.indexOf("\n  }\n"))).toMatch(/ground\.ensureMasterDataParties\(/);
   });
 
+  // The money pictures read treasury accounts in their categories, on ledger accounts entries can post to,
+  // with signatories, papers and a statement. The sandbox seed of a copy made before audit G-01 has none of
+  // it: every chip reads (0), Readiness asks for a category nobody can set, and the statement is empty.
+  it("grounds the Master Data money screens before any picture is taken", () => {
+    const src = fs.readFileSync(path.join(__dirname, "../../scripts/guide/shoot.js"), "utf8");
+    const prepare = src.slice(src.indexOf("if (opts.prepare) {"));
+    expect(prepare.slice(0, prepare.indexOf("\n  }\n"))).toMatch(/ground\.ensureMasterDataMoney\(/);
+    expect(typeof require("../../scripts/video/ground").ensureMasterDataMoney).toBe("function");
+    // Currencies reads a week of the feed and a night's sync that worked: a filming copy has no provider
+    // key, and its failed run must not be the company's last sync in a picture.
+    const ground = fs.readFileSync(path.join(__dirname, "../../scripts/video/ground.js"), "utf8");
+    const body = ground.slice(ground.indexOf("async function ensureMasterDataMoney("));
+    const money = body.slice(0, body.indexOf("\n}\n"));
+    expect(money).toMatch(/INSERT INTO fx_rate_daily/);
+    expect(money).toMatch(/DELETE FROM fx_sync_run WHERE status = 'error'/);
+    expect(money).toMatch(/INSERT INTO fx_sync_run/);
+    // The Verify waiting in LIVE is dated before the pictures' clock, not on the day of filming.
+    expect(money).toMatch(/UPDATE party_change_request SET requested_at = '2026-11-30/);
+  });
+
+  // The services chapter's rate grid reads a superseded rate (Rate History), a scheduled one ("From …") and a
+  // second priced line. The sandbox seed leaves three rates, all starting the day it ran (services audit G-01).
+  it("grounds the Master Data services rates before any picture is taken", () => {
+    const src = fs.readFileSync(path.join(__dirname, "../../scripts/guide/shoot.js"), "utf8");
+    const prepare = src.slice(src.indexOf("if (opts.prepare) {"));
+    expect(prepare.slice(0, prepare.indexOf("\n  }\n"))).toMatch(/ground\.ensureMasterDataServices\(/);
+    expect(typeof require("../../scripts/video/ground").ensureMasterDataServices).toBe("function");
+  });
+
   // The Library pictures read files filed on the Library itself, a second version, an expiring certificate, an
   // operations file's document and two documents in the Trash. None is in the sandbox seed, and the party papers
   // the ground files must carry the product's own reference, or the Library shows them with no number.
@@ -355,6 +384,15 @@ describe("the Help Center pictures' ground", () => {
     expect(body).toMatch(/DELETE FROM document_activity WHERE created_at > \$1::date \+ 1/);
     expect(body).toMatch(/'DOWNLOADED'/);
     expect(typeof require("../../scripts/video/ground").ensureLibraryData).toBe("function");
+  });
+
+  // Settings & Admin (G-01): with the Website package off, Website Pages shows only "The public site is
+  // off", so the cards, Proof and Wording could not be pictured on a fresh copy.
+  it("switches the Website package on before any picture is taken", () => {
+    const src = fs.readFileSync(path.join(__dirname, "../../scripts/guide/shoot.js"), "utf8");
+    const prepare = src.slice(src.indexOf("if (opts.prepare) {"));
+    expect(prepare.slice(0, prepare.indexOf("\n  }\n"))).toMatch(/ground\.ensureSettingsData\(/);
+    expect(typeof require("../../scripts/video/ground").ensureSettingsData).toBe("function");
   });
 });
 
@@ -395,17 +433,35 @@ describe("filming drops the clock reminder window (10/12/2026)", () => {
   it("answers the filming browser's read with no reminder, and passes a non-JSON answer through", async () => {
     let handler = null;
     const context = { route: async (pattern, fn) => { expect(pattern).toBe(CLOCK_STATE_ROUTE); handler = fn; } };
-    await dropClockReminder(context);
+    await dropClockReminder(context, { port: 8080 });
     expect(typeof handler).toBe("function");
 
+    const request = () => ({ url: () => "http://smartls.praxisls.com/api/tenant/attendance/me?device=abc", headers: () => ({ authorization: "Bearer t" }) });
     const sent = [];
+    const fetched = [];
     const res = { json: async () => ({ data: { linked: true, reminder: due() } }) };
-    await handler({ fetch: async () => res, fulfill: async (o) => sent.push(o) });
+    await handler({ request, fetch: async (o) => { fetched.push(o); return res; }, fulfill: async (o) => sent.push(o) });
     expect(sent[0]).toEqual({ response: res, json: { data: { linked: true, reminder: null } } });
 
     const html = { json: async () => { throw new SyntaxError("not json"); } };
-    await handler({ fetch: async () => html, fulfill: async (o) => sent.push(o) });
+    await handler({ request, fetch: async () => html, fulfill: async (o) => sent.push(o) });
     expect(sent[1]).toEqual({ response: html });
+  });
+
+  it("fetches the read from this machine's API, never the deployed host (G-02, 15/12/2026)", async () => {
+    // route.fetch() does not see the browser's --host-resolver-rules: without
+    // this it sent the cast's token to the real site, whose 401 signed the
+    // person out after one page.
+    let handler = null;
+    await dropClockReminder({ route: async (_p, fn) => { handler = fn; } }, { port: 8080 });
+    const fetched = [];
+    await handler({
+      request: () => ({ url: () => "http://smartls.praxisls.com/api/tenant/attendance/me?device=abc", headers: () => ({ authorization: "Bearer t" }) }),
+      fetch: async (o) => { fetched.push(o); return { json: async () => ({}) }; },
+      fulfill: async () => {},
+    });
+    expect(fetched[0].url).toBe("http://127.0.0.1:8080/api/tenant/attendance/me?device=abc");
+    expect(fetched[0].headers).toEqual({ authorization: "Bearer t", host: "smartls.praxisls.com" });
   });
 
   it("is installed by both the Help pictures and the training videos, before their first page", () => {
@@ -428,6 +484,17 @@ describe("filming drops the clock reminder window (10/12/2026)", () => {
     // git grep exits 1 when nothing matches, which is the answer wanted here.
     expect(r.status).toBe(1);
     expect(r.stdout.trim()).toBe("");
+  });
+});
+
+describe("the Control chapter's ground (Control audit G-01)", () => {
+  // Portal Access was empty in both environments and Access Reviews had none: the Control pictures
+  // would have shown empty states. The prepare grounds an auditor and a review.
+  it("grounds Control's portal logins and an access review before any picture is taken", () => {
+    const src = fs.readFileSync(path.join(__dirname, "../../scripts/guide/shoot.js"), "utf8");
+    const prepare = src.slice(src.indexOf("if (opts.prepare) {"));
+    expect(prepare.slice(0, prepare.indexOf("\n  }\n"))).toMatch(/ground\.ensureControlData\(/);
+    expect(typeof require("../../scripts/video/ground").ensureControlData).toBe("function");
   });
 });
 

@@ -12,6 +12,8 @@ module.exports = {
     res.json({ data: row });
   }),
   instantiate: asyncHandler(async (req, res) => res.status(201).json({ data: await req.tenantDb((c) => service.instantiate(c, { dossierId: req.body.dossier_id, serviceTypeId: req.body.service_type_id, baseDate: req.body.base_date, actor: actor(req) })) })),
+  /* D6 (ST-05): the service's active chain onto its open files that have none. */
+  applyToOpenFiles: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.applyToOpenFiles(c, { serviceTypeId: req.body.service_type_id, actor: actor(req) })) })),
   byDossier: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.listByDossier(c, req.params.dossierId)) })),
   advance: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.advance(c, { instanceId: req.params.id, to: req.body.to, evidenceVaultId: req.body.evidence_vault_id, causeReasonCode: req.body.cause_reason_code, causeNote: req.body.cause_note, actor: actor(req) })) })),
   updatePublicDetails: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.updatePublicDetails(c, { instanceId: req.params.id, details: req.body, actor: actor(req) })) })),

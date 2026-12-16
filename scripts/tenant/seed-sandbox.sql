@@ -342,13 +342,23 @@ BEGIN
     JOIN rate_provider  rp ON rp.kind = 'SHIPPING_LINE'  AND rp.code = v.provider_code
     JOIN dictionary_ref ct ON ct.kind = 'CONTAINER_TYPE' AND ct.code = v.container_code;
 
-  -- Treasury accounts
-  INSERT INTO treasury_account (entity_id,kind,label,coa_code,currency)
-    VALUES (v_ent1,'BANK','Afriland First Bank 521-1','5211','XAF') RETURNING treasury_account_id INTO v_tr_bank;
-  INSERT INTO treasury_account (entity_id,kind,label,coa_code,currency)
-    VALUES (v_ent1,'CASH','Caisse siège Douala','571','XAF') RETURNING treasury_account_id INTO v_tr_cash;
-  INSERT INTO treasury_account (entity_id,kind,label,coa_code,momo_network,momo_fee_account,currency)
-    VALUES (v_ent1,'MOMO','MTN Mobile Money','5381','MTN','631','XAF') RETURNING treasury_account_id INTO v_tr_momo;
+  -- Treasury accounts, each in its category and on a ledger account entries can post to. 571 and 5381 are
+  -- headings (not postable), so the cash box and the wallet get a leaf of their own, minted as the product
+  -- mints one (6 digits under the category's parent). Without a category every chip read (0) and the 360
+  -- asked for a category nobody could set (audit 15/12/2026, G-01).
+  INSERT INTO chart_of_accounts (code,parent_code,label_fr,label_en,class,normal_balance,is_postable,requires_analytic,entity_id,is_system,is_active)
+    VALUES ('571101','571','Caisse siège Douala','Caisse siège Douala',5,'D',true,false,v_ent1,false,true),
+           ('538110','5381','MTN Mobile Money','MTN Mobile Money',5,'D',true,false,v_ent1,false,true)
+    ON CONFLICT (code) DO NOTHING;
+  INSERT INTO treasury_account (entity_id,kind,category_id,label,coa_code,currency)
+    VALUES (v_ent1,'BANK',(SELECT treasury_category_id FROM treasury_category WHERE code='BANK'),'Afriland First Bank 521-1','5211','XAF')
+    RETURNING treasury_account_id INTO v_tr_bank;
+  INSERT INTO treasury_account (entity_id,kind,category_id,label,coa_code,currency)
+    VALUES (v_ent1,'CASH',(SELECT treasury_category_id FROM treasury_category WHERE code='CASH'),'Caisse siège Douala','571101','XAF')
+    RETURNING treasury_account_id INTO v_tr_cash;
+  INSERT INTO treasury_account (entity_id,kind,category_id,label,coa_code,momo_network,momo_fee_account,currency)
+    VALUES (v_ent1,'MOMO',(SELECT treasury_category_id FROM treasury_category WHERE code='MTN_MOMO'),'MTN Mobile Money','538110','MTN','631','XAF')
+    RETURNING treasury_account_id INTO v_tr_momo;
 
   -- Accounting journals (VT/AC/BQ/PAIE/OD) + an OPEN period per entity — required
   -- before anything can post to the ledger (journal_entry.buildAndInsert looks both

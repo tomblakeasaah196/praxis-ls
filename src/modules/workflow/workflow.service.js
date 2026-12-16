@@ -17,12 +17,37 @@ const executor = require("../../services/workflow/executor");
 const onApproved = require("../../services/workflow/on-approved");
 const { atomically } = require("../../shared/db/tx");
 const { logger } = require("../../config/logger");
+const { ROLE_DECIDES } = require("./approval-permission");
 
 /** Who changed a chain, for its history. */
 const by = (actor = {}) => ({
   changedBy: actor.user_id || null,
   changedByName: actor.full_name || actor.display_name || actor.email || null,
 });
+
+/**
+ * The steps of a chain that only the CEO could answer (owner decision D4,
+ * 15/12/2026): a role step whose role has no `approve` on the event's module
+ * (outside ROLE_DECIDES), or a step requiring an authority no active person
+ * holds. Returned in words so the Audit Log line reads without a lookup.
+ */
+async function undecidableSteps(client, workflowId, steps) {
+  const moduleKey = await repo.moduleOfWorkflow(client, workflowId);
+  const deciders = await repo.approvingRoles(client);
+  const held = await repo.capabilitiesHeld(client);
+  const can = new Set([...deciders.ceo, ...(deciders.byModule.get(String(moduleKey)) || [])]);
+  const out = [];
+  for (const st of steps) {
+    if (st.approver_kind === "LINE_MANAGER") continue;
+    if (st.role_id && !ROLE_DECIDES.has(String(moduleKey)) && !can.has(String(st.role_id))) {
+      out.push({ step_seq: st.step_seq, role_id: st.role_id, reason: "role has no approve on " + moduleKey });
+    }
+    if (st.capability_code && !held.includes(st.capability_code)) {
+      out.push({ step_seq: st.step_seq, capability_code: st.capability_code, reason: "nobody holds " + st.capability_code });
+    }
+  }
+  return out;
+}
 
 /**
  * TEST runs the chains LIVE runs (WF-07). A change saved in LIVE is copied to
@@ -50,6 +75,7 @@ async function record(client, { key, ref, actor, before = null, after = null }) 
 }
 
 module.exports = {
+  undecidableSteps,
   // ---- event_type registration ----
   listEventTypes: (client, q) => repo.listEventTypes(client, q),
 
@@ -81,8 +107,33 @@ module.exports = {
     return workflow;
   },
 
-  /** Every approvable event with its chain: the Approval Chains screen. */
-  approvalChains: (client) => repo.approvalChains(client),
+  /**
+   * Every approvable event with its chain: the Approval Chains screen.
+   *
+   * Each chain also says who can actually decide it (owner decision D4,
+   * 15/12/2026: whoever may edit chains keeps editing them, and the screen
+   * warns, in words, before a step is saved that nobody can answer):
+   *   decider_role_ids  the roles that decide a ROLE step on this event: the
+   *                     CEO and every role with `approve` on the event's
+   *                     module; null when the step's own role decides
+   *                     (ROLE_DECIDES), so every role does;
+   *   capabilities_held the authorities (VALIDATOR, APPROVER) at least one
+   *                     person holds, since a step that requires one nobody
+   *                     holds waits for the CEO.
+   * A line manager step always has its decider, so it needs neither.
+   */
+  async approvalChains(client) {
+    const chains = await repo.approvalChains(client);
+    const deciders = await repo.approvingRoles(client);
+    const held = await repo.capabilitiesHeld(client);
+    for (const c of chains) {
+      c.decider_role_ids = ROLE_DECIDES.has(String(c.module_key))
+        ? null
+        : [...new Set([...deciders.ceo, ...(deciders.byModule.get(String(c.module_key)) || [])])];
+      c.capabilities_held = held;
+    }
+    return chains;
+  },
 
   /** The saved versions of one chain, newest first (WF-08). */
   listVersions: (client, workflowId) => repo.listVersions(client, workflowId),
@@ -165,11 +216,14 @@ module.exports = {
           : await repo.addStep(client, { ...data, workflow_id: workflowId }));
       }
       const version = await repo.writeVersion(client, workflowId, { note, ...by(actor) });
+      // D4: saved all the same, and the record says which steps nobody can answer.
+      const warnings = await undecidableSteps(client, workflowId, written);
       await record(client, {
         key: events.STEPS_SAVED, ref: `workflow:${workflowId}`, actor,
-        before: { steps: current }, after: { steps: written, version_no: version && version.version_no },
+        before: { steps: current },
+        after: { steps: written, version_no: version && version.version_no, ...(warnings.length ? { warnings } : {}) },
       });
-      return { ...workflow, steps: written, version };
+      return { ...workflow, steps: written, version, warnings };
     });
     await mirrorToTest(client, workflowId);
     return out;

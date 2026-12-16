@@ -14,8 +14,14 @@
  *
  * A LINE HAS NO PAGE OF ITS OWN, so a row is a fact, not a link; the way out is
  * the Journals screen, where postings are searched and reversed.
+ *
+ * TD-11 (15/12/2026): Journals cannot be opened filtered to one ledger account
+ * yet (its list and GET /journal-entries take no account filter), so the
+ * dialog names the ledger account the lines sit on, and "View in Journals" is
+ * offered only to a reader who may open Journals (KpiDetailsModal asks).
  */
 import * as React from "react";
+import { tr, tv } from "@/lib/i18n";
 import { useListPaged } from "@/lib/use-resource";
 import { cell, dateFmt, money } from "@/lib/format";
 import * as api from "@/lib/treasury-api";
@@ -40,33 +46,33 @@ const SPEC: Record<
   }
 > = {
   debits: {
-    title: "Debits (posted)",
+    title: "Debits Posted",
     side: "debit",
     period: "all",
     description:
-      "Every validated posting that debited this account, newest first.",
+      "Every posted line that debited this account, newest first.",
     empty: "Nothing has been debited to this account yet.",
   },
   credits: {
-    title: "Credits (posted)",
+    title: "Credits Posted",
     side: "credit",
     period: "all",
     description:
-      "Every validated posting that credited this account, newest first.",
+      "Every posted line that credited this account, newest first.",
     empty: "Nothing has been credited to this account yet.",
   },
   mtd: {
-    title: "This month",
+    title: "Net This Month",
     period: "mtd",
     description:
-      "Validated postings on this account since the 1st of the month, both sides.",
+      "Posted lines on this account since the 1st of the month, both sides.",
     empty: "Nothing has been posted to this account this month.",
   },
   ytd: {
-    title: "This Year",
+    title: "Net This Year",
     period: "ytd",
     description:
-      "Validated postings on this account since 1 January, both sides.",
+      "Posted lines on this account since 1 January, both sides.",
     empty: "Nothing has been posted to this account this year.",
   },
 };
@@ -83,11 +89,14 @@ export function TreasuryKpiDrill({
   kind,
   accountId,
   accountLabel,
+  coaCode,
   onClose,
 }: {
   kind: TreasuryKpiKind;
   accountId: string;
   accountLabel: string;
+  /** The ledger account the lines sit on, named so Journals can be searched by it. */
+  coaCode?: string | null;
   onClose: () => void;
 }) {
   const spec = SPEC[kind];
@@ -108,7 +117,7 @@ export function TreasuryKpiDrill({
         {dateFmt(l.entry_date)}
       </span>,
       <span key="j" className="num whitespace-nowrap">
-        {l.journal_code} · {l.entry_no}
+        {l.journal_code} {l.entry_no}
       </span>,
       <span key="desc">
         {cell(l.description)}
@@ -119,7 +128,7 @@ export function TreasuryKpiDrill({
         ) : null}
       </span>,
       <span key="f" className="num whitespace-nowrap">
-        {l.dossier_ref || "—"}
+        {l.dossier_ref || ""}
       </span>,
       side(l.debit, l.currency),
       side(l.credit, l.currency),
@@ -129,18 +138,22 @@ export function TreasuryKpiDrill({
     <KpiDetailsModal
       open
       onClose={onClose}
-      title={`${spec.title} · ${accountLabel}`}
-      description={spec.description}
+      title={`${tr(spec.title)} · ${accountLabel}`}
+      description={
+        coaCode
+          ? `${tr(spec.description)} ${tv("Ledger account {{code}}.", { code: coaCode })}`
+          : tr(spec.description)
+      }
       headers={[
-        { label: "Date" },
-        { label: "Journal · No" },
-        { label: "Description" },
-        { label: "File" },
-        { label: "Debit", right: true },
-        { label: "Credit", right: true },
+        { label: tr("Date") },
+        { label: tr("Journal and Number") },
+        { label: tr("Description") },
+        { label: tr("File") },
+        { label: tr("Debit"), right: true },
+        { label: tr("Credit"), right: true },
       ]}
       rows={rows}
-      emptyLabel={spec.empty}
+      emptyLabel={tr(spec.empty)}
       loading={list.loading}
       error={list.error}
       paging={{
@@ -149,7 +162,7 @@ export function TreasuryKpiDrill({
         total: list.total,
         onPageChange: setPage,
       }}
-      viewAll={{ label: "View more in Journals", href: JOURNALS_ROUTE }}
+      viewAll={{ label: tr("View in Journals"), href: JOURNALS_ROUTE }}
       size="wide"
     />
   );

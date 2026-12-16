@@ -154,3 +154,38 @@ export const upsertGrant = (g: Grant) =>
       can_test: g.can_test,
     },
   });
+
+/**
+ * A signing authority (a `capability` row) in the company's words. The stored
+ * names carry an explanation after a dash ("Approver — authorises the
+ * document"), which a tenant must never read (rule six, Control audit U-07),
+ * and the approval chains already called two of them by these names.
+ * Translate at the point of display: `tr(authorityLabel(code, name))`.
+ */
+export const AUTHORITY_LABEL: Record<string, string> = {
+  ISSUER: "Authority to Issue",
+  VALIDATOR: "Validating Authority",
+  APPROVER: "Signing Authority",
+  LINE_MANAGER: "Line Manager",
+};
+
+export function authorityLabel(code: string, name?: string | null): string {
+  if (AUTHORITY_LABEL[code]) return AUTHORITY_LABEL[code];
+  // A company's own authority: its name, without any explanation after a dash.
+  return String(name || code).split(/\s+[\u2013\u2014-]\s+/)[0];
+}
+
+/**
+ * The fields the server masks (`FIELD_MAP` in src/shared/rbac/field-mask.js),
+ * by name (Control audit R-03, 15/12/2026). It was free text over a list
+ * that offered two keys nothing masks, so a role could be told a margin was
+ * hidden while it was not; the server now refuses any other key too.
+ */
+export const FIELD_LABEL: Record<string, string> = {
+  "employee.salary": "Salary",
+  "employee.personal": "Staff Personal Details",
+  "dossier.margin": "Operations File Margin",
+  "supplier.cost_rate": "Supplier Cost Rates",
+  "gl.account": "Ledger Accounts",
+};
+
