@@ -422,6 +422,28 @@ function guardSql(rel) {
   ];
 }
 
+/**
+ * Guards for many tables in one round trip, each table in a transaction of
+ * its own. The agent adds them while the stream may still be replaying
+ * migrations onto the copy (its loop during a deploy), and two things then
+ * happen between listing the unguarded tables and guarding them:
+ *
+ *   - the replay drops one (a later migration removes it). There is nothing
+ *     left to guard, so that table's "does not exist" is skipped, and only
+ *     that error, only for that table;
+ *   - the replay's transaction locks tables in the migration's order. One
+ *     transaction for every table held each lock it took while it waited for
+ *     the next, and deadlocked with the replay. A transaction per table holds
+ *     at most one table's lock while it waits: it can wait, never deadlock.
+ *
+ * Both stopped the standby-replication CI job at random (Dec 2026).
+ */
+function guardsSql(rels) {
+  return rels
+    .map((rel) => `BEGIN; SET LOCAL praxis.no_capture = 'on'; DO $guard$ BEGIN ${guardSql(rel).join("; ")}; EXCEPTION WHEN undefined_table THEN NULL; END $guard$; COMMIT;`)
+    .join("\n");
+}
+
 module.exports = {
   SCHEMA,
   PUBLICATION,
@@ -432,4 +454,5 @@ module.exports = {
   readGrantSql,
   UNGUARDED_TABLES_SQL,
   guardSql,
+  guardsSql,
 };
