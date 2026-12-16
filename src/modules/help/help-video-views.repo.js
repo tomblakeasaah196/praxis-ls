@@ -1,6 +1,6 @@
 "use strict";
 /**
- * SQL for who watched a training video (tenant migration 15400). Every function takes the LIVE
+ * SQL for who watched a training video (tenant migration 15410). Every function takes the LIVE
  * identity client (req.identityDb): views are about people, and stay the same whichever environment
  * the reader has switched to.
  */

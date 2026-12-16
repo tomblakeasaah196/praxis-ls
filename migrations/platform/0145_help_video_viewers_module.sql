@@ -12,7 +12,7 @@
 --
 -- CATALOGUE FIRST, THEN GATE. A key absent from platform.module_catalogue has
 -- grants for nobody and never appears in the permission matrix. The tenant
--- half (Super Admin reads, the CEO bypasses RBAC) is tenant migration 15400 plus
+-- half (Super Admin reads, the CEO bypasses RBAC) is tenant migration 15410 plus
 -- seed 9099991 for organisations created after it.
 --
 -- group_key `monitor`, beside Support & Feedback and Praxis AI: Help sits under
@@ -39,6 +39,6 @@ ON CONFLICT (module_key) DO UPDATE
 --
 -- DOWN
 -- Leaving the row is inert; deleting it is not. Tenant permission rows key on
--- the module, so revoke them first (tenant 15400 DOWN), then:
+-- the module, so revoke them first (tenant 15410 DOWN), then:
 --   DELETE FROM platform.module_catalogue WHERE module_key = 'MOD-81';
 -- ============================================================================

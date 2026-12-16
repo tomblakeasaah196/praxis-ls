@@ -1,5 +1,5 @@
 -- ============================================================================
--- TENANT: 15400 who watched a training video, and for how long (MOD-81).
+-- TENANT: 15410 who watched a training video, and for how long (MOD-81).
 --
 -- ── DEPENDENCIES ─────────────────────────────────────────────────────────────
 -- 0110   permission, role
@@ -53,7 +53,7 @@ CREATE INDEX IF NOT EXISTS idx_help_video_view_user
   ON help_video_view (user_id, slug);
 
 COMMENT ON TABLE help_video_view IS
-  'One row per time a person opened a Help Center training video: seconds actually played, furthest point, finished at 90%. Read by the Viewers list (MOD-81) and the library''s Watched mark (15400).';
+  'One row per time a person opened a Help Center training video: seconds actually played, furthest point, finished at 90%. Read by the Viewers list (MOD-81) and the library''s Watched mark (15410).';
 
 INSERT INTO permission (role_id, module_key, can_create, can_read, can_update, can_delete, can_approve)
 SELECT r.role_id, 'MOD-81', false, true, false, false, false

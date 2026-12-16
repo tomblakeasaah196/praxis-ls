@@ -1,7 +1,7 @@
 "use strict";
 
 /**
- * Who watched a training video (owner request, 16 Dec 2026; tenant migration 15400, MOD-81).
+ * Who watched a training video (owner request, 16 Dec 2026; tenant migration 15410, MOD-81).
  *
  * Pins: recording is every reader's own and only on a video they may watch; a progress update on a
  * view that is not theirs is a 404; the Viewers list sits behind MOD-81 view; "not watched yet" holds
@@ -127,7 +127,7 @@ describe("the MOD-81 grant", () => {
     const { moduleText } = require("../../packages/shared/data/modules");
     expect(moduleText("MOD-81").name).toBe("Help Center: Video Viewers");
     expect(read("migrations/platform/0145_help_video_viewers_module.sql")).toMatch(/\('MOD-81', 'monitor'/);
-    for (const rel of ["migrations/tenant/15400_help_video_view.sql", "migrations/seeds/9099991_seed_help_video_viewers_permission.sql"]) {
+    for (const rel of ["migrations/tenant/15410_help_video_view.sql", "migrations/seeds/9099991_seed_help_video_viewers_permission.sql"]) {
       const sql = read(rel).split("-- DOWN")[0];
       expect(sql).toMatch(/'MOD-81', false, true, false, false, false/);
       expect(sql).toMatch(/WHERE r\.code = 'SUPER_ADMIN'/);

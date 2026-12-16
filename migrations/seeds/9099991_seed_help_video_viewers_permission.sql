@@ -1,10 +1,10 @@
 -- ============================================================================
 -- SEED (per tenant schema): 9099991 Help Center: Video Viewers (MOD-81) for
--- organisations created after tenant migration 15400. Owner request,
+-- organisations created after tenant migration 15410. Owner request,
 -- 16 Dec 2026.
 --
--- The same grant as 15400, for the organisations that migration cannot reach:
--- on a FRESH tenant every tenant migration runs before the seeds, so 15400's
+-- The same grant as 15410, for the organisations that migration cannot reach:
+-- on a FRESH tenant every tenant migration runs before the seeds, so 15410's
 -- `SELECT FROM role` finds no roles and grants nothing. This runs after 9020
 -- has created them.
 --
@@ -12,7 +12,7 @@
 --   CEO            no row: the CEO bypasses RBAC
 --   every other    nothing, until the company grants it
 --
--- On an existing tenant it runs once, after 15400, and changes nothing:
+-- On an existing tenant it runs once, after 15410, and changes nothing:
 -- ON CONFLICT DO NOTHING never widens a row the tenant has already narrowed.
 -- ============================================================================
 
@@ -23,5 +23,5 @@ SELECT r.role_id, 'MOD-81', false, true, false, false, false
 ON CONFLICT (role_id, module_key) DO NOTHING;
 
 -- DOWN
---   Shared with 15400; undo both together:
+--   Shared with 15410; undo both together:
 --   DELETE FROM permission WHERE module_key = 'MOD-81';
