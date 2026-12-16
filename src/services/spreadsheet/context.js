@@ -131,9 +131,10 @@ async function resolveContext(client, opts = {}) {
   // Branding first: an unconfigured tenant simply yields all-null tokens,
   // which the neutral default fills in — no error path for "no theme yet".
   const brand = await branding.getBranding(client);
-  const entity = opts.entityId
+  // RCCM, NIU and the address come from Registrations and Addresses.
+  const entity = await require("../../modules/master/entity-facts").withFacts(client, opts.entityId
     ? await entityRepo.get(client, opts.entityId)
-    : await entityRepo.first(client);
+    : await entityRepo.first(client));
 
   const [currencyRows, baseCode] = await Promise.all([
     currencyService.listCurrencies(client),

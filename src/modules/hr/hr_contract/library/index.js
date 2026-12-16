@@ -349,7 +349,7 @@ function review(doc, { clauses = [], kind } = {}) {
     if (has("weekly_hours") && Number(v.weekly_hours.raw) > 40) {
       add("warning", "hours_above_statutory", `${v.weekly_hours.text} hours a week is above the statutory 40. The excess is overtime.`, "weekly_hours");
     }
-    if (!has("company_cnps")) add("warning", "no_employer_cnps", "No employer CNPS number. Add it in Configure.", "company_cnps");
+    if (!has("company_cnps")) add("warning", "no_employer_cnps", "No employer CNPS number. Add it to the company's Registrations, as type CNPS.", "company_cnps");
     if (!has("id_number")) add("warning", "no_identity", "No identity document for the employee. The parties block will print without it.", "id_number");
     if (!has("professional_category")) add("warning", "no_category", "No classification. Notice and leave are both read off it.", "professional_category");
     const nc = clauses.find((c) => c.key === "non_compete" && c.enabled !== false);

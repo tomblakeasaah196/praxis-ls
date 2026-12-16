@@ -110,9 +110,10 @@ const templatePreview = template.extend({ clauses });
 /* The tenant's contract defaults, edited on the same page. */
 const pair = z.object({ en: z.string().max(300).optional(), fr: z.string().max(300).optional() });
 const config = z.object({
-  collective_agreement: pair.optional(),
-  signing_place: pair.optional(),
-  employer_cnps: z.string().max(40).optional(),
+  entities: z.array(z.object({
+    entity_id: z.string().uuid(),
+    collective_agreement: pair.optional(),
+  })).max(50).optional(),
   weekly_hours: z.number().positive().max(60).nullable().optional(),
   leave_days_per_month: z.number().positive().max(5).nullable().optional(),
 });

@@ -128,6 +128,10 @@ async function resolveEntity(client, entityId, { language = "en" } = {}) {
       client.query("SELECT * FROM entity_tax_registration WHERE entity_id = $1", [entity.entity_id])
         .then((r) => r.rows).catch(() => []),
     ]);
+    // EMP-08: the numbers and registered office every template prints as
+    // `entity.niu`, `.rccm`, `.address` come from Registrations and Addresses,
+    // their one home, never the retired columns.
+    Object.assign(entity, require("../../master/entity-facts").printedFacts(registrations, addresses));
     entity.identifiers = letterhead.identifiers(entity, registrations, taxRegistrations);
     /*
      * THE LETTERHEAD ROW, AND WHY IT IS FETCHED HERE.

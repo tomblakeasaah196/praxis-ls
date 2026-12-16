@@ -59,9 +59,6 @@ jest.mock("../../src/modules/master/corporate_entity/corporate_entity.repo", () 
     default_language: "en",
     email: "info@slas.cm",
     country_code: "CM",
-    niu: "P012345678901X",
-    rccm: "RCCM/CM/DLA/2021/B/9999",
-    address: "123 Rue de la Gare, Douala",
     bank_block: {
       bank_name: "Afriland First Bank",
       account_number: "10005000123456789012",
@@ -72,6 +69,7 @@ jest.mock("../../src/modules/master/corporate_entity/corporate_entity.repo", () 
   const registrations = [
     { registration_id: "r1", entity_id: "e1", kind: "NIU", number: "P012345678901X", country_code: "CM", is_primary: true, expires_on: soon(30) },
     { registration_id: "r2", entity_id: "e1", kind: "VAT", number: "FR40123456789", country_code: "FR", is_primary: false, expires_on: soon(45) },
+    { registration_id: "r3", entity_id: "e1", kind: "RCCM", number: "RCCM/CM/DLA/2021/B/9999", country_code: "CM", is_primary: false, expires_on: null },
   ];
   const taxRegistrations = [
     {
@@ -231,10 +229,10 @@ describe("GET /entities/:id/360 — serialized tax boundary", () => {
     expect(data.registrations.find((r) => r.kind === "NIU").number).toBe(SECRETS.niu);
     expect(data.tax_registrations[0].tax_number).toBe(SECRETS.vat);
     expect(data.tax_obligations[0].tax_number).toBe(SECRETS.vat);
-    // So does the entity row's legacy spelling...
-    expect(data.entity.niu).toBe(SECRETS.niu);
-    expect(data.entity.rccm).toBe(SECRETS.rccm);
-    // ...the letterhead source and its rendered preview...
+    // The entity row no longer carries them (migration 15440)...
+    expect(data.entity.niu).toBeUndefined();
+    expect(data.entity.rccm).toBeUndefined();
+    // ...the letterhead source and its rendered preview do...
     expect(data.letterhead_source.niu).toBe(SECRETS.niu);
     expect(data.letterhead_source.rccm).toBe(SECRETS.rccm);
     expect(data.letterhead_source.vat_number).toBe(SECRETS.vat);
@@ -508,6 +506,18 @@ describe("exports — the branded cover follows the same boundary", () => {
         const text = String(sql);
         if (text.includes("FROM setting")) return { rows: [], rowCount: 0 };
         if (text.includes("FROM corporate_entity")) return { rows: entity ? [entity] : [], rowCount: entity ? 1 : 0 };
+        // NIU and RCCM live on the Registrations rows since migration 15440.
+        if (text.includes("FROM entity_registration")) {
+          const rows = [
+            { entity_id: "e1", kind: "RCCM", number: SECRETS.rccm, is_primary: true },
+            { entity_id: "e1", kind: "NIU", number: SECRETS.niu, is_primary: true },
+          ];
+          return { rows, rowCount: rows.length };
+        }
+        if (text.includes("FROM entity_address")) {
+          const rows = [{ entity_id: "e1", type: "REGISTERED", line1: "123 Rue de la Gare", city: "Douala", country_code: "CM", is_primary: true, is_active: true }];
+          return { rows, rowCount: rows.length };
+        }
         return { rows: [], rowCount: 0 };
       },
     };
@@ -516,9 +526,6 @@ describe("exports — the branded cover follows the same boundary", () => {
   const entityRow = {
     entity_id: "e1",
     legal_name: "Smart Logistics and Services Ltd",
-    rccm: SECRETS.rccm,
-    niu: SECRETS.niu,
-    address: "123 Rue de la Gare, Douala",
     default_language: "en",
     timezone: "Africa/Douala",
   };

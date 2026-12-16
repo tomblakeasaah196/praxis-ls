@@ -31,11 +31,6 @@ module.exports = {
               -- employer name, and a two-letter code is what that line has
               -- always shown.
               ce.legal_name AS entity_name, ce.country_code AS entity_country,
-              -- The employer's registrations, for the parties clause. The
-              -- letterhead already prints them at the top of the page; the
-              -- clause states them inside the agreement, which is where a
-              -- labour inspector reads them from.
-              ce.address AS entity_address, ce.rccm AS entity_rccm, ce.niu AS entity_niu,
               ce.default_language AS entity_language,
               v.title AS vacancy_title
          FROM hr_contract hc
@@ -254,35 +249,56 @@ module.exports = {
     return rows[0] || null;
   },
 
-  /** The corporate entity, as the parties block introduces it. */
+  /**
+   * The corporate entity, as the parties block introduces it.
+   *
+   * Its numbers, CNPS and registered office come from Registrations and
+   * Addresses (EMP-02, EMP-03): the entity's one home for them. The old
+   * `rccm`/`niu`/`address` columns were empty on LIVE while both tabs were
+   * filled, so contracts asked for numbers the tenant had already entered.
+   */
   async entityFacts(client, entityId) {
     const { rows } = entityId
       ? await client.query(
-        `SELECT entity_id, legal_name, legal_form, rccm, niu, address, country_code, default_language
+        `SELECT entity_id, legal_name, legal_form, country_code, default_language
            FROM corporate_entity WHERE entity_id = $1`,
         [entityId],
       )
       : await client.query(
-        `SELECT entity_id, legal_name, legal_form, rccm, niu, address, country_code, default_language
+        `SELECT entity_id, legal_name, legal_form, country_code, default_language
            FROM corporate_entity WHERE is_active ORDER BY created_at LIMIT 1`,
       );
-    return rows[0] || null;
+    return require("../../master/entity-facts").withFacts(client, rows[0] || null);
   },
 
   /**
    * Who signs for the company: the current legal representative, else a
-   * current director. "Current" is effective_to unset; an appointment that
-   * ended last year is not who signs today's contracts.
+   * current director, else an authorised signatory (owner decision Q26,
+   * 16/12/2026). EVERY role a person holds counts, the main one and the tags:
+   * a Directeur General recorded as a Shareholder with Director and Authorised
+   * Signatory among their tags is the signer, and was never found while only
+   * the main role was read. "Current" is effective_to unset; an appointment
+   * that ended last year is not who signs today's contracts.
    */
   async representative(client, entityId) {
     if (!entityId) return null;
     const { rows } = await client.query(
-      `SELECT full_name, title, role
-         FROM entity_person
-        WHERE entity_id = $1 AND is_active AND holder_type = 'PERSON'
-          AND role IN ('LEGAL_REPRESENTATIVE', 'DIRECTOR')
-          AND (effective_to IS NULL OR effective_to >= CURRENT_DATE)
-        ORDER BY CASE role WHEN 'LEGAL_REPRESENTATIVE' THEN 0 ELSE 1 END, effective_from DESC NULLS LAST, created_at
+      `WITH held AS (
+         SELECT p.full_name, p.title, p.role, p.effective_from, p.created_at,
+                array_append(COALESCE(p.role_tags, '{}'::text[]), p.role) AS roles
+           FROM entity_person p
+          WHERE p.entity_id = $1 AND p.is_active AND p.holder_type = 'PERSON'
+            AND (p.effective_to IS NULL OR p.effective_to >= CURRENT_DATE)
+       )
+       SELECT full_name, title, role,
+              CASE WHEN 'LEGAL_REPRESENTATIVE' = ANY(roles) THEN 'LEGAL_REPRESENTATIVE'
+                   WHEN 'DIRECTOR' = ANY(roles) THEN 'DIRECTOR'
+                   ELSE 'AUTHORISED_SIGNATORY' END AS signs_as
+         FROM held
+        WHERE roles && ARRAY['LEGAL_REPRESENTATIVE', 'DIRECTOR', 'AUTHORISED_SIGNATORY']::text[]
+        ORDER BY CASE WHEN 'LEGAL_REPRESENTATIVE' = ANY(roles) THEN 0
+                      WHEN 'DIRECTOR' = ANY(roles) THEN 1 ELSE 2 END,
+                 effective_from DESC NULLS LAST, created_at
         LIMIT 1`,
       [entityId],
     );

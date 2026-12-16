@@ -268,10 +268,7 @@ export type Entity = {
   legal_form_code?: string | null;
   legal_form_source?: "GLEIF_ISO_20275" | "OHADA" | null;
   legal_form_jurisdiction?: string | null;
-  niu?: string | null;
-  rccm?: string | null;
   country_code?: string | null;
-  address?: string | null;
   description?: string | null;
   industry?: string | null;
   website?: string | null;

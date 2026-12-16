@@ -198,6 +198,9 @@ function identifiers(entity, registrations = []) {
   const add = (kind, number) => {
     const k = String(kind || "").toUpperCase();
     if (!k || !number || seen.has(k)) return;
+    // An employer's social-security number (EMP-03) is a registration the
+    // contracts read, not a trade-register line every letterhead prints.
+    if (k.replace(/[^A-Z]/g, "").endsWith("CNPS")) return;
     seen.add(k);
     out.push({ kind: k, number: String(number).trim() });
   };
