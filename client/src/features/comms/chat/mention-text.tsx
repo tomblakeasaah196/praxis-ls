@@ -12,6 +12,11 @@ import { useMentionContext, type MentionContextValue, type MentionPerson } from 
  * members from `MentionProvider`. `plain` renders the pieces between mentions
  * (the link detector runs on those), so a mention is never read inside a URL
  * and a URL never swallows a mention.
+ *
+ * Every piece is an element, never a bare text node (`plain` draws its words
+ * in spans, and a chip's name is the only child of its own element), so a page
+ * translator that swaps text for its own nodes cannot crash the bubble when a
+ * name turns into a chip. See "NO BARE TEXT" in `message-text.tsx`.
  */
 export function MentionText({
   text,

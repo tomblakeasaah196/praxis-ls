@@ -44,6 +44,13 @@ type Props = {
   fallback?: React.ReactNode;
   /** Hook for error reporting. Called with the error and the component stack. */
   onError?: (error: Error, info: React.ErrorInfo) => void;
+  /**
+   * Whether the crash is reported as fatal (the default). Pass `false` for a
+   * boundary around one small part, such as a single chat message: the screen
+   * stays up, so it is an open fault, not a fatal one, and it does not turn the
+   * platform's health to Degraded.
+   */
+  fatal?: boolean;
 };
 
 type State = { error: Error | null };
@@ -75,7 +82,7 @@ export class ErrorBoundary extends React.Component<Props, State> {
       name: error.name,
       stack: error.stack,
       componentStack: info.componentStack ?? undefined,
-      fatal: true,
+      fatal: this.props.fatal ?? true,
       release: import.meta.env.VITE_BUILD_SHA,
     });
     this.props.onError?.(error, info);

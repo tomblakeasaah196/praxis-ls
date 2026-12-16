@@ -75,6 +75,7 @@ import { dial, useCall } from "./call/call-session";
 import { PinnedCallSummary } from "./call/pinned-call-summary";
 import { Composer, type QueuedSend } from "./chat/composer";
 import { MessageBubble } from "./chat/message-bubble";
+import { MessageGuard } from "./chat/message-guard";
 import { PersonAvatarButton, PersonCardDialog, type PersonTarget } from "./person-card";
 import { ForwardDialog } from "./chat/forward-dialog";
 import { MessageInfoDialog } from "./chat/message-info";
@@ -1668,6 +1669,9 @@ function Thread({
                 ) : item.kind === "event" ? (
                   <GroupEventLine event={item.event} meId={meId || null} time={timeShort(item.event.created_at)} />
                 ) : item.kind === "pending" ? (
+                  // Each message behind its own boundary: one that cannot be
+                  // drawn becomes a short note, not a crashed screen.
+                  <MessageGuard resetKey={`pending:${item.pending.client_ref}`} mine>
                   <MessageBubble
                     message={pendingAsMessage(item.pending, meId, channelId)}
                     mine
@@ -1685,7 +1689,12 @@ function Thread({
                         setPending((list) => list.filter((x) => x.client_ref !== item.pending.client_ref)),
                     }}
                   />
+                  </MessageGuard>
                 ) : (
+                  <MessageGuard
+                    resetKey={`${item.message.message_id}:${item.message.edited_at || ""}`}
+                    mine={!!meId && item.message.sender_user_id === meId}
+                  >
                   <MessageBubble
                     message={item.message}
                     mine={!!meId && item.message.sender_user_id === meId}
@@ -1719,6 +1728,7 @@ function Thread({
                     }
                     onReacted={() => setRevealedId(null)}
                   />
+                  </MessageGuard>
                 )}
               </React.Fragment>
             ))}
