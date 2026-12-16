@@ -1730,6 +1730,7 @@ export const en = {
     "Search pages, clients, files, quotations, invoices…": "Search pages, clients, files, quotations, invoices…",
     "Searching records…": "Searching records…",
     "Records could not be searched just now — pages and actions still answer.": "Records could not be searched just now — pages and actions still answer.",
+    "Some records may be missing: the search took too long. Try again in a moment.": "Some records may be missing: the search took too long. Try again in a moment.",
     "No {{record}} matches “{{q}}”.": "No {{record}} matches “{{q}}”.",
     "Type to find the {{record}} to open.": "Type to find the {{record}} to open.",
     "Nothing matches “{{q}}”.": "Nothing matches “{{q}}”.",
@@ -5959,6 +5960,7 @@ export const en = {
     "Not on the Map": "Not on the Map",
     // Monitor Help Center chat (09/12/2026): Support & Feedback and the Control Tower.
     "Report a Problem": "Report a Problem",
+    "Watch Videos": "Watch Videos",
     "Ticket sent. Praxis answers in the ticket and in your notifications.": "Ticket sent. Praxis answers in the ticket and in your notifications.",
     "Rate This Resolution": "Rate This Resolution",
     "Submit Rating": "Submit Rating",
@@ -10647,6 +10649,7 @@ export const fr: Dict = {
     "Search pages, clients, files, quotations, invoices…": "Rechercher pages, clients, dossiers, devis, factures…",
     "Searching records…": "Recherche des enregistrements…",
     "Records could not be searched just now — pages and actions still answer.": "Les enregistrements n’ont pas pu être recherchés — les pages et les actions répondent toujours.",
+    "Some records may be missing: the search took too long. Try again in a moment.": "Certains enregistrements peuvent manquer : la recherche a pris trop de temps. Réessayez dans un instant.",
     "No {{record}} matches “{{q}}”.": "Aucun {{record}} ne correspond à « {{q}} ».",
     "Type to find the {{record}} to open.": "Tapez pour trouver le {{record}} à ouvrir.",
     "Nothing matches “{{q}}”.": "Rien ne correspond à « {{q}} ».",
@@ -14869,6 +14872,7 @@ export const fr: Dict = {
     "Not on the Map": "Hors de la carte",
     // Monitor Help Center chat (09/12/2026): Support & Feedback and the Control Tower.
     "Report a Problem": "Signaler un problème",
+    "Watch Videos": "Regarder les vidéos",
     "Ticket sent. Praxis answers in the ticket and in your notifications.": "Ticket envoyé. Praxis répond dans le ticket et dans vos notifications.",
     "Rate This Resolution": "Noter la résolution",
     "Submit Rating": "Envoyer la note",

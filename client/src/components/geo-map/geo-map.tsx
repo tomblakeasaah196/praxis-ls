@@ -20,6 +20,7 @@
  * permission, so two callers cannot apply different rules to one picture.
  */
 import * as React from "react";
+import { withChunkReload } from "@/lib/chunk-reload";
 import { tr } from "@/lib/i18n";
 
 export type GeoTone = "ok" | "bad" | "warn" | "mute";
@@ -51,7 +52,7 @@ export type GeoMapProps = {
   label: string;
 };
 
-const GeoMapView = React.lazy(() => import("./geo-map-view"));
+const GeoMapView = React.lazy(withChunkReload(() => import("./geo-map-view")));
 
 export function GeoMap(props: GeoMapProps) {
   return (

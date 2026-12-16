@@ -193,30 +193,32 @@ function rememberSearch(q: string) {
 /* ── the server's half: debounced, cancelled when the term moves on ───────── */
 
 function useRecordSearch(q: string, types: string[] | null, enabled: boolean) {
-  const [state, setState] = React.useState<{ q: string; groups: RecordGroup[]; loading: boolean; failed: boolean }>({
+  const [state, setState] = React.useState<{ q: string; groups: RecordGroup[]; loading: boolean; failed: boolean; partial: boolean }>({
     q: "",
     groups: [],
     loading: false,
     failed: false,
+    partial: false,
   });
   const typesKey = types ? types.join(",") : "";
   React.useEffect(() => {
     const term = q.trim();
     if (!enabled || !searchable(term)) {
-      setState({ q: term, groups: [], loading: false, failed: false });
+      setState({ q: term, groups: [], loading: false, failed: false, partial: false });
       return;
     }
     const ctl = new AbortController();
-    setState((s) => ({ ...s, loading: true, failed: false }));
+    setState((s) => ({ ...s, loading: true, failed: false, partial: false }));
     const id = window.setTimeout(() => {
       searchRecords(term, { types: typesKey ? typesKey.split(",") : undefined, limit: typesKey ? 10 : 5, signal: ctl.signal })
         .then((answer) => {
-          if (!ctl.signal.aborted) setState({ q: term, groups: answer.groups || [], loading: false, failed: false });
+          if (!ctl.signal.aborted)
+            setState({ q: term, groups: answer.groups || [], loading: false, failed: false, partial: answer.partial === true });
         })
         .catch(() => {
           // Not silent: the palette says records could not be searched, and
           // pages, tabs and actions still answer.
-          if (!ctl.signal.aborted) setState({ q: term, groups: [], loading: false, failed: true });
+          if (!ctl.signal.aborted) setState({ q: term, groups: [], loading: false, failed: true, partial: false });
         });
     }, 180);
     return () => {
@@ -492,6 +494,13 @@ export function CommandPalette({ open, groups, onClose }: { open: boolean; group
           {records.failed && q ? (
             <p className="px-3 pb-1 pt-2 text-xs text-muted-foreground" role="status">
               {tr("Records could not be searched just now — pages and actions still answer.")}
+            </p>
+          ) : null}
+          {records.partial && q && !searching ? (
+            // The server stopped at its time budget (fault 4e7beff5) and sent
+            // what it had found by then: shown, with this said.
+            <p className="px-3 pb-1 pt-2 text-xs text-muted-foreground" role="status">
+              {tr("Some records may be missing: the search took too long. Try again in a moment.")}
             </p>
           ) : null}
           {pendingTab && !rows.length && !searching ? (

@@ -22,6 +22,7 @@
  * where" and hands the composer a decided `connectionId`.
  */
 import * as React from "react";
+import { withChunkReload } from "@/lib/chunk-reload";
 import { Dialog } from "@/components/ui/dialog";
 import { Field, Select } from "@/components/ui/modal";
 import { ErrorState, LoadingRow } from "@/components/ui/states";
@@ -92,8 +93,11 @@ export function SyncWarning({ mailbox, onRetried }: { mailbox: api.Mailbox; onRe
 /* TipTap and ProseMirror are ~150 kB gzipped. A document page that nobody
    emails should not pay for them — same reasoning as thread-view's lazy
    import, and the reason this wrapper is not in the same chunk. */
-const Composer = React.lazy(() =>
-  import("./index").then((m) => ({ default: m.Composer })),
+// Fault 9315b139: through withChunkReload, as every screen is, so an editor
+// file an update replaced reloads onto the new version instead of breaking
+// the window.
+const Composer = React.lazy(
+  withChunkReload(() => import("./index").then((m) => ({ default: m.Composer }))),
 );
 
 export function NewMessageDialog({

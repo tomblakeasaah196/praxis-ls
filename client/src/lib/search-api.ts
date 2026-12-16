@@ -33,7 +33,9 @@ export type RecordGroup = {
   route: string;
   items: RecordHit[];
 };
-export type SearchAnswer = { q: string; hint: string | null; groups: RecordGroup[] };
+/** `partial`: the server stopped at its time budget and sent what it had found
+ *  by then (fault 4e7beff5); the palette says some records may be missing. */
+export type SearchAnswer = { q: string; hint: string | null; groups: RecordGroup[]; partial?: boolean };
 
 const EMPTY: SearchAnswer = { q: "", hint: null, groups: [] };
 

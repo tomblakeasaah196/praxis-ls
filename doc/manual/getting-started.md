@@ -276,7 +276,8 @@ only the screens you can open, and its steps are numbered for you.
 
 1. Open [Help Center](/help), or press **Open Help Center** in Help.
 2. Type in **Search Help**, or press a chapter or one of its sections. **Ask** works here too.
-3. Under **Videos**, the training videos sit in folders, as the top bar does: **Getting Started** first, then
+3. Press **Watch Videos**, at the top beside **Report a Problem**, to open every training video at once.
+   Under **Videos**, lower down, the training videos sit in folders, as the top bar does: **Getting Started** first, then
    each family (Monitor, Configure and the others), then its modules. Press a folder to open it. A video that
    explains several modules is in each of them, and you see only the folders of the modules you can open.
 4. To find a video without opening folders, type in **Search Videos**: a module, a video's title or the name

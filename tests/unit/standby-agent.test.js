@@ -214,6 +214,22 @@ describe("standby objects: the safety properties of the SQL", () => {
     ]);
   });
 
+  test("guards go on one table per transaction, and a table dropped meanwhile is skipped", () => {
+    // Added while the stream may still replay migrations: one transaction for
+    // every table deadlocked with the replay, and a table a later migration
+    // dropped failed the whole batch (standby-replication CI, Dec 2026).
+    const batch = objects.guardsSql(["live.a", 'sandbox."user"']).split("\n");
+    expect(batch).toHaveLength(2);
+    for (const [i, rel] of [[0, "live.a"], [1, 'sandbox."user"']]) {
+      expect(batch[i]).toMatch(/^BEGIN; SET LOCAL praxis\.no_capture = 'on'; DO \$guard\$ BEGIN /);
+      expect(batch[i]).toContain(objects.guardSql(rel).join("; "));
+      // Only "does not exist" is skipped; any other error still stops it.
+      expect(batch[i]).toMatch(/EXCEPTION WHEN undefined_table THEN NULL; END \$guard\$; COMMIT;$/);
+      expect(batch[i]).not.toMatch(/WHEN OTHERS/);
+    }
+    expect(objects.guardsSql([])).toBe("");
+  });
+
   test("a table left without a primary key is given a full replica identity, on both sides", () => {
     // Otherwise the publication refuses UPDATE and DELETE on it, on the MAIN
     // server (10771 makes such a table for a moment; a sandbox reset replays it).

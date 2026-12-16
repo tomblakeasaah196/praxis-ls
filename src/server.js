@@ -53,6 +53,7 @@ const { resolveHostSurface } = require("./shared/http/host-surface");
 const { seoRoutes, INDEXNOW_KEY_PATH, SITE_ICON_PATHS } = require("./shared/http/seo-routes");
 const inlineScriptHashes = require("./shared/http/inline-script-hashes");
 const { setSpaCacheHeaders, isBuildFile, sendMissingBuildFile } = require("./shared/http/spa-cache");
+const { archiveBuildAssets, sendArchivedAsset } = require("./shared/http/asset-archive");
 
 const { errorHandler, notFoundHandler } = require("./middleware/error-handler");
 
@@ -836,12 +837,20 @@ function buildApp() {
     // tenant that domain resolves to.
     const notThisApp = (req) => onConsoleHost(req) || req.hostSurface === "public";
     app.use((req, res, next) => (notThisApp(req) ? next() : clientStatic(req, res, next)));
+    const archiveDir = path.resolve(config.CLIENT_ASSET_ARCHIVE_PATH);
     app.get("*", (req, res, next) => {
       if (notThisApp(req)) return next();
       if (req.path.startsWith("/api") || req.path.startsWith("/media")) return next();
-      if (isBuildFile(req.path)) return sendMissingBuildFile(res);
+      // An earlier version's screen file, for a tab opened before a deploy:
+      // from the archive if we still keep it, a 404 if not (asset-archive.js).
+      if (isBuildFile(req.path)) return sendArchivedAsset(archiveDir, req, res, () => sendMissingBuildFile(res));
       res.sendFile(path.join(clientDist, "index.html"));
     });
+    // In the background: the app answers at once, and a failure costs only the
+    // copies, never the boot. Logged, not reported: nothing a person did.
+    archiveBuildAssets({ distAssets: path.join(clientDist, "assets"), archiveDir })
+      .then((r) => logger.info({ archiveDir, ...r }, "earlier versions' screen files kept"))
+      .catch((err) => logger.warn({ err, archiveDir }, "could not keep this version's screen files for later tabs"));
     logger.info({ clientDist }, "serving built SPA (single-origin)");
   }
 
