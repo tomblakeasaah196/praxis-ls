@@ -13,6 +13,7 @@
  */
 const express = require("express");
 const { requireCap } = require("../../middleware/platform-auth");
+const { requirePermission } = require("../../middleware/rbac");
 const c = require("./help-video.controller");
 const v = require("./help-video.validator");
 const { PIECE_BYTES } = require("./help-video.files");
@@ -24,6 +25,10 @@ videos.get("/:slug", v.slugParams, c.video);
 videos.get("/:slug/stream", v.slugParams, c.readerMedia("video"));
 videos.get("/:slug/captions/:lang", v.readerPartParams, c.readerMedia("captions"));
 videos.get("/:slug/poster", v.slugParams, c.readerMedia("poster"));
+// Who watched (help-video-views.service.js). Recording is every reader's own; the list is MOD-81.
+videos.post("/:slug/views", v.slugParams, c.openView);
+videos.patch("/:slug/views/:viewId", v.viewParams, v.viewProgress, c.viewProgress);
+videos.get("/:slug/viewers", requirePermission("MOD-81", "view"), v.slugParams, c.viewers);
 const router = express.Router();
 router.use("/videos", videos);
 

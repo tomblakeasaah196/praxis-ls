@@ -284,6 +284,20 @@ only the screens you can open, and its steps are numbered for you.
    of one of its chapters, in English or in French. A small typing slip is forgiven. Modules come first, then
    videos, each with the folder it is in. Press `Esc` to clear the search.
 
+A video you opened shows **Watched** on its card, and one you played to the end shows **Finished**. Your
+company can see who watched its training videos, and for how long: the ⓘ beside a video's title says so.
+
+### See Who Watched a Video {#gs-video-viewers needs="MOD-81 view"}
+
+1. Open a training video, then press **Viewers**, beside **Copy Link at This Moment**.
+2. **Watched** lists each person who opened it, the most recent first: how many times they opened it,
+   when they last watched, the time they actually played it, and how far into the video they got.
+   **Finished** marks the people who played it to the end.
+3. Press **Not Watched Yet** for the people who can watch this video and have never opened it.
+
+Only time the video is playing counts: a video left paused, or in a tab in the background, adds nothing.
+Skipping to the end does not count as finishing it.
+
 ```shot gs-invitation
 open: /reset-password
 ground: invite nadege

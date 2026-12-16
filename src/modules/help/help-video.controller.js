@@ -5,7 +5,9 @@
  * Help videos over HTTP (doc/HELP_CENTER.md §7, §9). Three audiences:
  *
  *   readers   GET /api/tenant/help/videos, /:slug (the player's manifest), and /:slug/stream,
- *             /captions/:lang, /poster with their own sign-in (the gate answers 403);
+ *             /captions/:lang, /poster with their own sign-in (the gate answers 403); POST
+ *             /:slug/views and PATCH /:slug/views/:viewId record what they watch, and GET
+ *             /:slug/viewers (MOD-81 view) lists who watched it;
  *   anyone holding a ticket   GET /api/help-media/:slug/:part?ticket= (what the <video> element
  *             loads: it cannot send a header), host-independent so the console's preview uses it too;
  *   Praxis staff   /api/platform/help-videos/… (list, upload in pieces, publish, remove, preview).
@@ -19,6 +21,7 @@ const { logger } = require("../../config/logger");
 const storage = require("../../services/storage.service");
 const service = require("./help-video.service");
 const permission = require("../security/permission/permission.service");
+const views = require("./help-video-views.service");
 
 /** At most this much per 206: a seek fetches a slice, not the rest of a 100 MB file. */
 const SLICE = 8 * 1024 * 1024;
@@ -89,8 +92,35 @@ const PARTS = { "captions/en": "captions-en", "captions/fr": "captions-fr" };
 
 /* ── readers ── */
 
+/** This reader's Watched and Finished marks. The library without them is still the library. */
+async function readerMarks(req) {
+  try {
+    return await req.identityDb((c) => views.marksFor(c, req.user.user_id));
+  } catch (err) {
+    // taxonomy: degraded-optional: the cards show no mark, and the videos still play.
+    logger.warn({ err }, "[help-video] watched marks unreadable");
+    return new Map();
+  }
+}
+
 const library = asyncHandler(async (req, res) => {
-  res.json({ data: await service.library(await readerAccess(req), req.user.user_id) });
+  const [access, marks] = await Promise.all([readerAccess(req), readerMarks(req)]);
+  res.json({ data: await service.library(access, req.user.user_id, marks) });
+});
+
+/* ── who watched (help-video-views.service.js) ── */
+
+const openView = asyncHandler(async (req, res) => {
+  const access = await readerAccess(req);
+  res.status(201).json({ data: await req.identityDb((c) => views.open(c, access, req.params.slug, req.user.user_id)) });
+});
+
+const viewProgress = asyncHandler(async (req, res) => {
+  res.json({ data: await req.identityDb((c) => views.progress(c, req.params.slug, req.params.viewId, req.user.user_id, req.body)) });
+});
+
+const viewers = asyncHandler(async (req, res) => {
+  res.json({ data: await req.identityDb((c) => views.viewers(c, req.params.slug, (person) => permission.navAccess(c, person))) });
 });
 
 const video = asyncHandler(async (req, res) => {
@@ -139,6 +169,9 @@ module.exports = {
   sendPart,
   library,
   video,
+  openView,
+  viewProgress,
+  viewers,
   readerMedia,
   ticketMedia,
   staffList,

@@ -309,6 +309,23 @@ domaine. Chacun ne montre que les écrans que vous pouvez ouvrir, et ses étapes
    faute de frappe est pardonnée. Les modules viennent d'abord, puis les vidéos, chacune avec le dossier où
    elle se trouve. Appuyez sur `Esc` pour effacer la recherche.
 
+Une vidéo que vous avez ouverte porte **Watched** (« Vue ») sur sa carte, et une vidéo regardée jusqu'au bout
+porte **Finished** (« Terminée »). Votre entreprise peut voir qui a regardé ses vidéos de formation, et pendant
+combien de temps : le ⓘ à côté du titre d'une vidéo le dit.
+
+### Voir qui a regardé une vidéo {#gs-video-viewers needs="MOD-81 view"}
+
+1. Ouvrez une vidéo de formation, puis appuyez sur **Viewers** (« Spectateurs »), à côté de **Copy Link at
+   This Moment**.
+2. **Watched** liste chaque personne qui l'a ouverte, la plus récente d'abord : combien de fois elle l'a
+   ouverte, quand elle l'a regardée pour la dernière fois, le temps de lecture réel et jusqu'où elle est allée
+   dans la vidéo. **Finished** marque les personnes qui l'ont regardée jusqu'au bout.
+3. Appuyez sur **Not Watched Yet** (« Pas encore vue ») pour les personnes qui peuvent regarder cette vidéo et
+   ne l'ont jamais ouverte.
+
+Seul le temps de lecture compte : une vidéo laissée en pause, ou dans un onglet en arrière-plan, n'ajoute
+rien. Sauter à la fin ne compte pas comme l'avoir terminée.
+
 ```legend gs-invitation
 1: Votre nouveau mot de passe
 2: Le même mot de passe, une seconde fois

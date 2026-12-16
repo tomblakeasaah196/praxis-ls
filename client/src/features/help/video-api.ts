@@ -30,6 +30,8 @@ export type LibraryVideo = {
    */
   modules: string[];
   poster: string;
+  /** This reader's own mark: they opened it, or played it to the end. Null when never opened. */
+  seen?: "opened" | "finished" | null;
 };
 
 /** One video for the player. Every address carries a ticket of a few hours. */
@@ -50,6 +52,89 @@ export type PlayerVideo = {
 export const fetchLibrary = () =>
   tenant<LibraryVideo[]>("/help/videos").then((v) => (Array.isArray(v) ? v : []));
 export const fetchVideo = (slug: string) => tenant<PlayerVideo>(`/help/videos/${encodeURIComponent(slug)}`);
+
+/* ── who watched (help-video-views.service.js) ── */
+
+/** What the player has counted for one opening so far. */
+export type ViewProgress = { watched: number; furthest: number; ended?: boolean };
+
+export const openView = (slug: string) =>
+  tenant<{ view_id: string }>(`/help/videos/${encodeURIComponent(slug)}/views`, { method: "POST" });
+
+/** `keepalive` lets the last update leave while the page closes. */
+export const sendProgress = (slug: string, viewId: string, p: ViewProgress, keepalive = false) =>
+  tenant(`/help/videos/${encodeURIComponent(slug)}/views/${encodeURIComponent(viewId)}`, {
+    method: "PATCH",
+    body: p,
+    keepalive,
+  });
+
+export type VideoViewer = {
+  user_id: string;
+  name: string;
+  avatar_ref: string | null;
+  opens: number;
+  watched_seconds: number;
+  furthest_seconds: number;
+  finished: boolean;
+  first_opened_at: string;
+  last_seen_at: string;
+};
+export type VideoViewers = {
+  slug: string;
+  title: Bilingual;
+  duration: number;
+  viewers: VideoViewer[];
+  not_watched: { user_id: string; name: string; avatar_ref: string | null }[];
+};
+
+export const fetchViewers = (slug: string) =>
+  tenant<VideoViewers>(`/help/videos/${encodeURIComponent(slug)}/viewers`);
+
+/**
+ * Counts the seconds a video actually PLAYS, for its view record. Fed every
+ * `timeupdate`: a step forward of at most `MAX_STEP` seconds while the video
+ * plays in a visible tab is watching; anything else (a seek, a pause, a tab in
+ * the background, the first event after one) only moves the clock it measures
+ * from. `furthest` grows only by watching, so skipping to the end is not
+ * reaching it.
+ */
+export class WatchCounter {
+  static MAX_STEP = 2;
+  watched = 0;
+  furthest = 0;
+  private last: number | null = null;
+
+  tick(position: number, playing: boolean): void {
+    const prev = this.last;
+    this.last = position;
+    if (!playing || prev == null) return;
+    const step = position - prev;
+    if (step <= 0 || step > WatchCounter.MAX_STEP) return;
+    this.watched += step;
+    if (position > this.furthest) this.furthest = position;
+  }
+
+  /** A seek or a pause: the next tick starts a new run. */
+  reset(): void {
+    this.last = null;
+  }
+
+  snapshot(): ViewProgress {
+    return { watched: Math.round(this.watched), furthest: Math.round(this.furthest) };
+  }
+}
+
+/** "1 h 05 min", "4 min 07 s", "35 s": time watched, as a person reads it. */
+export function watchedFmt(seconds: number): string {
+  const s = Math.max(0, Math.round(seconds));
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  const r = s % 60;
+  if (h) return `${h} h ${String(m).padStart(2, "0")} min`;
+  if (m) return `${m} min ${String(r).padStart(2, "0")} s`;
+  return `${r} s`;
+}
 
 /** `?t=` as seconds: "134", "02:14" and "1:02:14" all work; anything else is the start. */
 export function momentFromQuery(t: string | null, duration: number): number {
