@@ -6,9 +6,11 @@
  * settings store under section "document_template", key "<docType>:<entity|default>".
  */
 "use strict";
+const crypto = require("crypto");
 const { clientHeadingJoin, CLIENT_HEADING_COLUMNS } = require("../../master/financial_dictionary/client-heading.sql");
 const settings = require("../../security/setting/setting.service");
 const registry = require("../../../services/documents/templates/registry");
+const documentFacts = require("../../../services/documents/templates/document-facts");
 const kit = require("../../../services/documents/templates/kit");
 const pdf = require("../../../services/pdf.service");
 const brandLogo = require("../../../services/brand-logo.service");
@@ -2175,6 +2177,20 @@ async function preview(client, { docType, entityId, recordId, config, origin = n
 }
 
 /**
+ * The language a record's document comes out in for this request: the same
+ * chain `preview` and `generate` resolve (the record's own language for a
+ * contract, the operator's pick, the reader's, the Studio's, the entity's).
+ * The View page names the file and fills the email in this language.
+ */
+async function documentLanguage(client, docType, rec, language = null) {
+  const data = (rec && rec.data) || {};
+  const { cfg } = await resolveCfg(client, docType, (rec && rec.entity_id) || null, null, {
+    language, recordLanguage: recordLanguageFor(docType, data), readerLanguage: readerLanguageFor(docType, data),
+  });
+  return cfg.language;
+}
+
+/**
  * Render a real, immutable, vaulted PDF for a record.
  *
  * ── The ordering that makes verification possible ──────────────────────────
@@ -2223,16 +2239,49 @@ async function generate(client, { docType, entityId, recordId, actor, origin = n
    * default: it would replace the signed master as the deduction's evidence
    * and as the artifact the signature attests to.
    */
-  if (!store) return { buffer: await pdf.renderHtml(html), language: cfg.language, filename: pdfFileName(docType, data), sample: !rec };
+  const filename = pdfFileName(docType, data, cfg.language);
+  if (!store) {
+    const buffer = await renderCached(html);
+    return { buffer, size: buffer.length, language: cfg.language, filename, sample: !rec };
+  }
   const out = await pdf.renderAndStore(client, { html, key, entityRef, docType, actor });
   await recordArtifact(client, signatures, out);
   // The name to save it under (DOC-11: Settings › Document Templates downloads
   // what it generated), the same one the composer attaches it as.
-  return { ...out, filename: pdfFileName(docType, data) };
+  return { ...out, language: cfg.language, filename };
 }
 
-/** `INV-2026-0042.pdf`; the document type for sample data with no number. */
-const pdfFileName = (docType, data) => `${String((data && data.number) || docType).replace(/[^\w.-]+/g, "-")}.pdf`;
+/**
+ * The name a person saves or receives the file under: type, number, who, in
+ * the document's language ("Invoice FAC-2026-0042, Client SA.pdf",
+ * "Contrat, Jean Mballa.pdf"). It used to be the number, or the doc type code
+ * when there was none, so a draft contract went out as EMPLOYMENT_CONTRACT.pdf
+ * (owner, 16/12/2026). See templates/document-facts.js.
+ */
+const pdfFileName = (docType, data, language = "en") => {
+  const tpl = registry.get(docType);
+  return documentFacts.fileName(docType, data, language, { fallbackTitle: tpl && tpl.title });
+};
+
+/**
+ * The View page shows the PDF itself, and a reader flips FR/EN, goes Back and
+ * comes again. Each of those would launch Chromium for bytes it printed a
+ * minute ago. Keyed on the HTML, so a changed record, seal or language is a new
+ * key and can never be served stale: identical HTML prints identical bytes.
+ * Small and short-lived on purpose; it saves repeat renders, it is not storage.
+ */
+const RENDER_CACHE_MAX = 16;
+const RENDER_CACHE_MS = 10 * 60 * 1000;
+const renderCache = new Map();
+async function renderCached(html) {
+  const key = crypto.createHash("sha256").update(html).digest("hex");
+  const hit = renderCache.get(key);
+  if (hit && Date.now() - hit.at < RENDER_CACHE_MS) return hit.buffer;
+  const buffer = await pdf.renderHtml(html);
+  renderCache.set(key, { buffer, at: Date.now() });
+  while (renderCache.size > RENDER_CACHE_MAX) renderCache.delete(renderCache.keys().next().value);
+  return buffer;
+}
 
 /**
  * The Studio's Generate PDF: the preview, as a file, kept nowhere.
@@ -2246,7 +2295,7 @@ const pdfFileName = (docType, data) => `${String((data && data.number) || docTyp
  */
 async function studioPdf(client, { docType, entityId = null, recordId = null, config = null, origin = null, language = null, env = "live" }) {
   const shown = await preview(client, { docType, entityId, recordId, config, origin, language, env, sampleMark: true });
-  return { buffer: await pdf.renderHtml(shown.html), filename: pdfFileName(docType, recordId ? shown.data : { number: `${docType}-SAMPLE` }), sample: shown.sample };
+  return { buffer: await pdf.renderHtml(shown.html), filename: pdfFileName(docType, recordId ? shown.data : { number: `${docType}-SAMPLE` }, shown.language), sample: shown.sample };
 }
 
 /**
@@ -2433,7 +2482,10 @@ async function composePrefill(client, { docType, recordId, entityId = null, acto
     record_id: recordId,
     language: cfg.language,
     vault_id: artifact.doc_id,
-    filename: pdfFileName(docType, data),
+    filename: artifact.filename,
+    // The real size, so the composer's chip does not read "0.0 MB" for a file
+    // the vault row never measured (it has no size column).
+    size: artifact.size || null,
     to,
     subject: copy.subject,
     body: copy.body,
@@ -2492,6 +2544,9 @@ module.exports = {
   // STABLE ref so a re-render re-ups the same row instead of cloning the
   // vault, and it composes the same kit itself. Same seam, chosen ref.
   resolveCfg,
+  // The View page (template.view.js): the language a record prints in, and the
+  // name its file goes by.
+  documentLanguage, pdfFileName,
   // Exported for document_signature.service, which needs the SAME record shape
   // the templates render from — hashing anything else would attest to a
   // projection of the document rather than the document (guide §3.6).

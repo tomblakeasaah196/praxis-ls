@@ -25,7 +25,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NOT_A_MEMBER` | `PERMISSION_DENIED` | 7× |
 | `NOT_YOURS` | `PERMISSION_DENIED` | 3× |
 
-## All codes (890)
+## All codes (891)
 
 | Code | Status | Raised | Alias of |
 |---|---|---|---|
@@ -468,6 +468,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NOT_A_DOCUMENT` | 422 | 1× | — |
 | `NOT_A_DRAFT` | 422 | 1× | — |
 | `NOT_A_MEMBER` | 403 | 7× | `PERMISSION_DENIED` |
+| `NOT_A_RECORD` | — | 1× | — |
 | `NOT_A_VOICE_NOTE` | 422 | 1× | — |
 | `NOT_BINDABLE` | 409 | 1× | — |
 | `NOT_CALLER` | 403 | 1× | — |
@@ -482,7 +483,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NOT_EDITABLE` | 400 | 1× | — |
 | `NOT_ELIGIBLE` | 403 | 4× | — |
 | `NOT_ENABLED` | 400 | 4× | — |
-| `NOT_FOUND` | 404, 422 | 907× | — |
+| `NOT_FOUND` | 404, 422 | 908× | — |
 | `NOT_GROUP_ADMIN` | 403 | 1× | — |
 | `NOT_GROUP_OWNER` | 403 | 2× | — |
 | `NOT_IN_TRASH` | 409 | 1× | — |
@@ -870,7 +871,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `UNKNOWN_CURRENCY` | 422 | 2× | — |
 | `UNKNOWN_DECLINE_REASON` | 422 | 2× | — |
 | `UNKNOWN_DEPARTMENT` | 422 | 1× | — |
-| `UNKNOWN_DOC` | 404 | 7× | — |
+| `UNKNOWN_DOC` | 404 | 8× | — |
 | `UNKNOWN_DOCUMENT_TYPE` | 422 | 1× | — |
 | `UNKNOWN_DOC_TYPE` | 422 | 2× | — |
 | `UNKNOWN_EMPLOYEE` | — | 1× | — |
@@ -899,7 +900,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `USER_NOT_ACTIVE` | 422 | 1× | — |
 | `VACANCY_CLOSED` | — | 1× | — |
 | `VACANCY_HAS_APPLICANTS` | — | 1× | — |
-| `VALIDATION_ERROR` | 400, 422 | 376× | — |
+| `VALIDATION_ERROR` | 400, 422 | 378× | — |
 | `VALIDATOR_NOT_LINE_MANAGER` | — | 1× | — |
 | `VARIANCE_UNEXPLAINED` | 422 | 1× | — |
 | `VAULT_DOC_FOREIGN` | 422 | 1× | — |

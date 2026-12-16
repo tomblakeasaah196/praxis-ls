@@ -1,6 +1,8 @@
 "use strict";
 const { asyncHandler, AppError } = require("../../../utils/errors");
 const service = require("./template.service");
+const view = require("./template.view");
+const { logger } = require("../../../config/logger");
 const { contentDisposition } = require("../../../shared/http/content-disposition");
 const actor = (req) => req.user || { user_id: null };
 
@@ -50,6 +52,40 @@ module.exports = {
    */
   composePrefill: asyncHandler(async (req, res) =>
     res.json({ data: await req.tenantDb((c) => service.composePrefill(c, { docType: req.params.docType, recordId: req.params.id, entityId: req.body.entity_id || null, actor: actor(req), origin: origin(req), language: req.body.language || null })) })),
+  /**
+   * What the View page shows beside the document. The history's mail rows are
+   * identity data and are read on that connection, through the reader's own
+   * mailbox visibility; a failure there costs those rows, not the page.
+   */
+  view: asyncHandler(async (req, res) => {
+    const { docType, id } = req.params;
+    const language = (req.viewQuery && req.viewQuery.language) || null;
+    const data = await req.tenantDb((c) => view.summary(c, { docType, recordId: id, language }));
+    let mail = [];
+    try {
+      const userId = req.user && req.user.user_id;
+      if (userId) mail = await req.identityDb((c) => view.mailHistory(c, { ref: data.ref, userId }));
+    } catch (err) {
+      /* @silent:storage the history is a convenience beside the document; a
+         reader whose mail cannot be read still gets the page and its file. */
+      logger.warn({ err: err && err.message, doc_type: docType }, "[documents] view history without mail");
+    }
+    res.json({ data: { ...data, history: view.sortHistory([...data.history, ...mail]) } });
+  }),
+  /**
+   * The document as it prints, for the View page to show page by page. The
+   * same render as Download, kept nowhere: viewing a record must not replace
+   * its stored copy or the hash its signatures attest to.
+   */
+  pdf: asyncHandler(async (req, res) => {
+    const { docType, id } = req.params;
+    const language = (req.viewQuery && req.viewQuery.language) || null;
+    const out = await req.tenantDb((c) => service.generate(c, { docType, recordId: id, actor: actor(req), origin: origin(req), language, env: req.env, store: false }));
+    res.set("Content-Type", "application/pdf");
+    res.set("Content-Disposition", contentDisposition(out.filename, { fallback: "document.pdf", inline: true }));
+    res.set("Cache-Control", "private, no-store");
+    res.send(out.buffer);
+  }),
   send: asyncHandler(async (req, res) =>
     res.json({ data: await req.tenantDb((c) => service.send(c, { docType: req.params.docType, recordId: req.params.id, entityId: req.body.entity_id || null, to: req.body.to, subject: req.body.subject, actor: actor(req), origin: origin(req), language: req.body.language || null })) })),
 };

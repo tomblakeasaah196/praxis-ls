@@ -96,7 +96,7 @@ describe("DT-01 / DT-09: whose letterhead, and what is stored", () => {
     const c = client();
     const out = await service.studioPdf(c, { docType: "FINAL_INVOICE", recordId: "inv-1", entityId: PICKED_ENTITY });
     expect(store).not.toHaveBeenCalled();
-    expect(out.filename).toBe("FCT-2026-0042.pdf");
+    expect(out.filename).toMatch(/^(Invoice|Facture) FCT-2026-0042(, .+)?\.pdf$/);
     expect(c.entityReads).toContain(RECORD_ENTITY);
   });
 

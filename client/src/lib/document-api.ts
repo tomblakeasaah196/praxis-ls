@@ -1,0 +1,63 @@
+/**
+ * The document View page's two reads (`/document-templates/:docType/:id/...`).
+ *
+ *   view  what goes beside the document: status, facts, the file name, who
+ *         has signed, and its history. Facts arrive as stable keys and raw
+ *         values; the page labels and formats them (day-first dates).
+ *   pdf   the document as it prints, the same render as Download, kept
+ *         nowhere on the server.
+ */
+import { tenant, tenantBlob } from "@/lib/api-client";
+
+export type DocLang = "fr" | "en";
+
+export type DocFact = {
+  key: string;
+  value: unknown;
+  kind: "text" | "date" | "money" | "percent" | "enum" | "km" | "range";
+  currency?: string;
+};
+
+export type DocHistoryItem = {
+  at: string | null;
+  kind: "signed" | "sign_link" | "emailed";
+  who: string | null;
+  side?: "person" | "company";
+  status?: string;
+  subject?: string | null;
+};
+
+export type DocSigning = {
+  company: { name: string | null; at: string } | null;
+  person: { name: string | null; at: string } | null;
+  email: string | null;
+  /** Why Send for Signature cannot go yet; null when it can. */
+  blocked: null | "NOT_ISSUED" | "COMPANY_FIRST" | "NO_EMAIL" | "SIGNED";
+};
+
+export type DocView = {
+  doc_type: string;
+  record_id: string;
+  ref: string;
+  title: { fr?: string; en?: string };
+  number: string | null;
+  status: string | null;
+  language: string;
+  /** A contract prints in the language it was drafted in, whatever is picked. */
+  language_fixed: boolean;
+  party: string | null;
+  facts: DocFact[];
+  filename: string;
+  signed_copy_id: string | null;
+  module_key: string;
+  signing: DocSigning | null;
+  history: DocHistoryItem[];
+};
+
+const q = (lang: DocLang | null) => (lang ? `?language=${lang}` : "");
+
+export const getDocumentView = (docType: string, id: string, lang: DocLang | null) =>
+  tenant<DocView>(`/document-templates/${encodeURIComponent(docType)}/${encodeURIComponent(id)}/view${q(lang)}`);
+
+export const fetchDocumentPdf = (docType: string, id: string, lang: DocLang | null, signal?: AbortSignal) =>
+  tenantBlob(`/document-templates/${encodeURIComponent(docType)}/${encodeURIComponent(id)}/pdf${q(lang)}`, signal);

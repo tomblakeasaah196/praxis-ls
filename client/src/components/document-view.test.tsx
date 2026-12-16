@@ -1,242 +1,196 @@
 /**
- * DocumentPage — pins the NATIVE rendering contract.
+ * DocumentPage: the record's REAL document, page by page, with a slim panel.
  *
- * The document page must stay in the app theme (the white print sheet does not
- * blend with the dark UI — the paper is what Download PDF produces), and the
- * operations documents must show their REAL fields, not the generic card body:
- * a delivery note is containers + reservations + who signed; a transit order
- * is vessel/BL/ports + regime + insurance + a document checklist.
- *
- * Each test asserts the bespoke blocks render AND that the white-sheet iframe
- * does not — the two halves of the same requirement.
+ * The page used to redraw documents as cards from the preview's data, and the
+ * redraw drifted: on 16/12/2026 a 25-clause contract showed every clause empty
+ * and "Employee —" while its PDF was complete. It now shows the PDF itself
+ * (the same render as Download), so these tests pin the parts that are still
+ * the page's own: the pages are the PDF's, the panel reads the server's facts,
+ * Send carries a human file name and wording with no dash, and a contract goes
+ * for signature instead of as an attachment.
  */
 import { describe, expect, it, vi, beforeEach } from "vitest";
-import { screen } from "@testing-library/react";
-import {
-  apiClientMock,
-  authContextMock,
-  renderScreen,
-  fixtures,
-} from "@/test/screen-harness";
-import { DocumentPage } from "./document-view";
+import { screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { apiClientMock, authContextMock, renderScreen, fixtures } from "@/test/screen-harness";
+import type { DocView } from "@/lib/document-api";
+
+const { getView, getPdf, sendToSign, loadPdfjs } = vi.hoisted(() => ({
+  getView: vi.fn(),
+  getPdf: vi.fn(),
+  sendToSign: vi.fn(),
+  loadPdfjs: vi.fn(),
+}));
 
 vi.mock("@/lib/api-client", async () => apiClientMock());
 vi.mock("@/app/auth/auth-context", async () => authContextMock());
+vi.mock("@/lib/document-api", () => ({
+  getDocumentView: (...a: unknown[]) => getView(...a),
+  fetchDocumentPdf: (...a: unknown[]) => getPdf(...a),
+}));
+vi.mock("@/lib/hr-api", () => ({ sendContractToSign: (...a: unknown[]) => sendToSign(...a) }));
+vi.mock("@/lib/pdfjs", () => ({ loadPdfjs: () => loadPdfjs(), resetPdfjsLoader: vi.fn() }));
+// The composer is its own world; what this page owes it is the prefill.
+vi.mock("@/features/comms/inbox/composer/new-message", () => ({
+  NewMessageDialog: (p: { subject: string; languageNote: string; vaultAttachments: { filename: string }[] }) => (
+    <div data-testid="composer">
+      <span data-testid="subject">{p.subject}</span>
+      <span data-testid="file">{p.vaultAttachments[0]?.filename}</span>
+      <span data-testid="note">{p.languageNote}</span>
+    </div>
+  ),
+}));
 
-const PREVIEW = "/document-templates";
+import { DocumentPage } from "./document-view";
 
-function dnPreview(over: Record<string, unknown> = {}) {
-  return {
-    html: "<html><body>the white sheet — never shown in-app</body></html>",
-    sample: false,
-    data: {
-      number: "DN-2026-0052",
-      date: "2026-07-27T10:00:00.000Z",
-      delivery_date: "2026-07-28",
-      dossier_ref: "SBX-2026-0001",
-      status: "ISSUED",
-      party: {
-        name: "CIMENCAM SA",
-        lines: ["Zone Industrielle, Douala", "+237 6 99 00 11 22"],
-      },
-      lines: [{ label: "Palettes ciment", qty: 24 }],
-      containers: [
-        { container_no: "TCLU1234567", seal_no: "SL889231" },
-        { container_no: "MSKU7654321", seal_no: null },
-      ],
-      reservations: "Carton 3 crushed; contents intact.",
-      received_by_name: "Jean Mballa",
-      received_at: "2026-07-28T12:00:00.000Z",
-      issued_by_name: "A. Njoya",
-      currency: "XAF",
-      ...over,
-    },
-    title: { fr: "Bon de livraison", en: "Delivery note" },
-    entity: { legal_name: "Smart Logistics SA", niu: "P012345678" },
-    suggested_to: null,
-    report: false,
-  };
-}
+const page = { getViewport: ({ scale }: { scale: number }) => ({ width: 595 * scale, height: 842 * scale }), render: () => ({ promise: Promise.resolve(), cancel: vi.fn() }) };
 
-function toPreview(over: Record<string, unknown> = {}) {
-  return {
-    html: "<html><body>the white sheet — never shown in-app</body></html>",
-    sample: false,
-    data: {
-      number: "OT-2026-0001",
-      date: "2026-07-27T10:00:00.000Z",
-      status: "ISSUED",
-      direction: "IMPORT",
-      client: "CIMENCAM SA",
-      dossier_ref: "SBX-2026-0001",
-      conveyance: "CMA CGM IVORY COAST",
-      transport_ref: "CMDU123456789",
-      origin: "Shanghai",
-      destination: "Douala",
-      arrival_date: "2026-08-10",
-      departure_date: "2026-08-14",
-      place_of_delivery: "Warehouse 3, Bonabéri",
-      lines: [
-        {
-          marks: "SLS/001",
-          packages: "24",
-          label: "Palettes ciment",
-          weight: "24000",
-          value: "12,000,000 CNY",
-        },
-      ],
-      declared_value_text: "12,000,000 CNY",
-      declared_value_xaf_text: "987,654,321 XAF",
-      regimes: [
-        { code: "IM4", on: true },
-        { code: "IM7", on: false },
-      ],
-      customs_regime_other: null,
-      insurance_type: "CLIENT",
-      surveyor_party: "COMPANY",
-      documents: [
-        { code: "BL", label: "Bill of lading / Connaissement", on: true },
-        { code: "PACKING", label: "Packing list / Liste de colisage", on: false },
-      ],
-      instructions: "Call ahead at the gate.",
-      currency: "CNY",
-      ...over,
-    },
-    title: { fr: "Ordre de transit", en: "Transit order" },
-    entity: { legal_name: "Smart Logistics SA", niu: "P012345678" },
-    suggested_to: null,
-    report: false,
-  };
-}
-
-const renderDoc = (docType: string, preview: unknown) =>
-  renderScreen(<DocumentPage />, {
-    path: `/documents/${docType}/abc`,
-    pattern: "/documents/:docType/:id",
-    routes: { [`${PREVIEW}/${docType}/preview`]: preview },
+function pdfOf(pages: number) {
+  loadPdfjs.mockResolvedValue({
+    getDocument: () => ({ promise: Promise.resolve({ numPages: pages, getPage: async () => page, destroy: vi.fn() }) }),
   });
+  getPdf.mockResolvedValue(new Blob([new Uint8Array([0x25, 0x50, 0x44, 0x46])], { type: "application/pdf" }));
+}
 
-/** The white sheet must never appear in-app for a record. */
-const expectNoPaper = () =>
-  expect(screen.queryByTitle("document")).toBeNull();
+const CONTRACT: DocView = {
+  doc_type: "EMPLOYMENT_CONTRACT",
+  record_id: "abc",
+  ref: "employment_contract:abc",
+  title: { en: "Employment Contract", fr: "Contrat de travail" },
+  number: null,
+  status: "DRAFT",
+  language: "fr",
+  language_fixed: true,
+  party: "Awa Nkemelu",
+  facts: [
+    { key: "employee", value: "Awa Nkemelu", kind: "text" },
+    { key: "role", value: "Agent de transit", kind: "text" },
+    { key: "starts", value: "2027-01-04", kind: "date" },
+    { key: "salary", value: 350000, kind: "money", currency: "XAF" },
+  ],
+  filename: "Contrat, Awa Nkemelu.pdf",
+  signed_copy_id: null,
+  module_key: "MOD-12",
+  signing: { company: null, person: null, email: "awa@example.com", blocked: "NOT_ISSUED" },
+  history: [],
+};
+
+const INVOICE: DocView = {
+  ...CONTRACT,
+  doc_type: "FINAL_INVOICE",
+  ref: "final_invoice:abc",
+  title: { en: "Invoice", fr: "Facture" },
+  number: "FAC-2026-0042",
+  status: "ISSUED",
+  language: "en",
+  language_fixed: false,
+  party: "Example Client SA",
+  facts: [
+    { key: "client", value: "Example Client SA", kind: "text" },
+    { key: "due", value: "2027-01-31", kind: "date" },
+    { key: "total", value: 1607900, kind: "money", currency: "XAF" },
+  ],
+  filename: "Invoice FAC-2026-0042, Example Client SA.pdf",
+  module_key: "MOD-51",
+  signing: null,
+  history: [{ at: "2026-12-16T09:00:00Z", kind: "emailed", who: "ap@example.com" }],
+};
+
+const open = (docType: string, routes: Record<string, unknown> = {}) =>
+  renderScreen(<DocumentPage />, { path: `/documents/${docType}/abc`, pattern: "/documents/:docType/:id", routes } as never);
 
 beforeEach(() => {
   fixtures.current = {};
+  getView.mockReset();
+  getPdf.mockReset();
+  sendToSign.mockReset();
+  HTMLCanvasElement.prototype.getContext = vi.fn(() => ({})) as unknown as typeof HTMLCanvasElement.prototype.getContext;
 });
 
-describe("DocumentPage — delivery note", () => {
-  it("renders the note's real fields natively, not the white sheet", async () => {
-    renderDoc("DELIVERY_NOTE", dnPreview());
-    expect(
-      await screen.findByText("DN-2026-0052"),
-    ).toBeInTheDocument();
-    // Parties.
-    expect(screen.getByText("Smart Logistics SA")).toBeInTheDocument();
-    expect(screen.getByText("CIMENCAM SA")).toBeInTheDocument();
-    // Delivery details.
-    expect(screen.getByText("Delivery date")).toBeInTheDocument();
-    expect(screen.getByText("SBX-2026-0001")).toBeInTheDocument();
-    expect(screen.getByText("A. Njoya")).toBeInTheDocument();
-    // Containers — the part the generic view had no vocabulary for.
-    expect(screen.getByText("TCLU1234567")).toBeInTheDocument();
-    expect(screen.getByText(/seal SL889231/)).toBeInTheDocument();
-    expect(screen.getByText("MSKU7654321")).toBeInTheDocument();
-    // Cargo lines.
-    expect(screen.getByText("Palettes ciment")).toBeInTheDocument();
-    // Reservations and the named handover.
-    expect(
-      screen.getByText("Carton 3 crushed; contents intact."),
-    ).toBeInTheDocument();
-    expect(screen.getByText("Jean Mballa")).toBeInTheDocument();
-    expectNoPaper();
+describe("DocumentPage shows the real document", () => {
+  it("draws the PDF's own pages, with the page count, and no redrawn cards", async () => {
+    getView.mockResolvedValue(CONTRACT);
+    pdfOf(3);
+    const { container } = open("EMPLOYMENT_CONTRACT");
+    expect(await screen.findByText("Page 1 of 3")).toBeInTheDocument();
+    await waitFor(() => expect(container.querySelectorAll("[data-pdf-page]")).toHaveLength(3));
+    expect(getPdf).toHaveBeenCalledWith("EMPLOYMENT_CONTRACT", "abc", null, expect.anything());
   });
 
-  it("omits the received-by card on a note nobody has signed yet", async () => {
-    renderDoc(
-      "DELIVERY_NOTE",
-      dnPreview({
-        status: "DRAFT",
-        received_by_name: null,
-        received_at: null,
-      }),
-    );
-    await screen.findByText("DN-2026-0052");
-    expect(screen.queryByText("Received by")).toBeNull();
+  it("names the employee and the contract's facts beside it (the 16/12 drift)", async () => {
+    getView.mockResolvedValue(CONTRACT);
+    pdfOf(1);
+    open("EMPLOYMENT_CONTRACT");
+    const details = await screen.findByRole("complementary", { name: "Document Details" });
+    expect(within(details).getAllByText("Awa Nkemelu").length).toBeGreaterThan(0);
+    expect(within(details).getByText("Agent de transit")).toBeInTheDocument();
+    // Day-first, as every date a person reads.
+    expect(within(details).getByText(/^04 Jan\.? 2027$/)).toBeInTheDocument();
+    expect(screen.queryByText(/Employee —/)).toBeNull();
   });
 });
 
-describe("DocumentPage — transit order", () => {
-  it("renders the shipment facts, cargo, regime and checklist natively", async () => {
-    renderDoc("TRANSIT_ORDER", toPreview());
-    expect(await screen.findByText("OT-2026-0001")).toBeInTheDocument();
-    // Shipment facts.
-    expect(screen.getByText("CMA CGM IVORY COAST")).toBeInTheDocument();
-    expect(screen.getByText("CMDU123456789")).toBeInTheDocument();
-    expect(screen.getByText("Shanghai")).toBeInTheDocument();
-    expect(screen.getByText("Warehouse 3, Bonabéri")).toBeInTheDocument();
-    // Direction renders humanized (the app convention — Pill/StatusPill).
-    expect(screen.getByText("Import")).toBeInTheDocument();
-    // Cargo + declared value (the declared value echoes the line value).
-    expect(screen.getByText("SLS/001")).toBeInTheDocument();
-    expect(
-      screen.getAllByText("12,000,000 CNY").length,
-    ).toBeGreaterThan(0);
-    expect(screen.getByText("987,654,321 XAF")).toBeInTheDocument();
-    // Regime tick-row.
-    expect(screen.getByText(/✓ IM4/)).toBeInTheDocument();
-    expect(screen.getByText("IM7")).toBeInTheDocument();
-    // Insurance / surveyor elections.
-    expect(
-      screen.getByText("Insurance carried by the client"),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByText("Damage surveyor appointed by us"),
-    ).toBeInTheDocument();
-    // Attached-document checklist.
-    expect(
-      screen.getByText("Bill of lading / Connaissement"),
-    ).toBeInTheDocument();
-    expect(screen.getByText("Call ahead at the gate.")).toBeInTheDocument();
-    expectNoPaper();
+describe("Send", () => {
+  it("a contract goes for signature, never as a plain email, and says why it cannot go yet", async () => {
+    getView.mockResolvedValue(CONTRACT);
+    pdfOf(1);
+    open("EMPLOYMENT_CONTRACT");
+    const sign = await screen.findByRole("button", { name: "Send for Signature" });
+    expect(sign).toBeDisabled();
+    expect(screen.queryByRole("button", { name: "Send" })).toBeNull();
+    // A contract prints in its own language: no FR/EN picker to mislead.
+    expect(screen.queryByRole("group", { name: "Document Language" })).toBeNull();
   });
-});
 
-describe("DocumentPage — other doc types", () => {
-  it("keeps the generic native view for non-operations documents", async () => {
-    renderDoc("FINAL_INVOICE", {
-      html: "<html><body>paper</body></html>",
-      sample: false,
-      data: {
-        number: "FCT-2026-0001",
-        date: "2026-07-27",
-        status: "PAID",
-        party: { name: "CIMENCAM SA", lines: ["Douala"] },
-        lines: [{ label: "Transit maritime", qty: 2, unit: 450000, amount: 900000 }],
-        totals: { service_ht: 900000, vat_total: 173250, total_ttc: 1073250 },
-        currency: "XAF",
-      },
-      title: { fr: "Facture", en: "Invoice" },
-      entity: { legal_name: "Smart Logistics SA" },
-      suggested_to: null,
-      report: false,
+  it("an issued contract the company has signed is sent through the EMP-04 flow", async () => {
+    getView.mockResolvedValue({
+      ...CONTRACT,
+      status: "ISSUED",
+      signing: { company: { name: "A. Director", at: "2026-12-16T10:00:00Z" }, person: null, email: "awa@example.com", blocked: null },
     });
-    expect(await screen.findByText("FCT-2026-0001")).toBeInTheDocument();
-    expect(screen.getByText("From")).toBeInTheDocument();
-    expect(screen.getByText("CIMENCAM SA")).toBeInTheDocument();
-    expect(screen.getByText("Items")).toBeInTheDocument();
-    expectNoPaper();
+    pdfOf(1);
+    sendToSign.mockResolvedValue({ request_id: "r1", sent_to: "awa@example.com", full_name: "Awa Nkemelu", expires_at: null });
+    const user = userEvent.setup();
+    open("EMPLOYMENT_CONTRACT");
+    const sign = await screen.findByRole("button", { name: "Send for Signature" });
+    await waitFor(() => expect(sign).toBeEnabled());
+    await user.click(sign);
+    await user.click(await screen.findByRole("button", { name: "Send" }));
+    await waitFor(() => expect(sendToSign).toHaveBeenCalledWith("abc"));
   });
 
-  it("shows the paper preview for reports (no record shape)", async () => {
-    renderDoc("income_statement", {
-      html: "<html><body>statement</body></html>",
-      sample: true,
-      data: null,
-      title: { fr: "Compte De Résultat", en: "Income statement" },
-      entity: { legal_name: "Smart Logistics SA" },
-      suggested_to: null,
-      report: true,
-    });
-    expect(await screen.findByTitle("document")).toBeInTheDocument();
+  it("an invoice opens the composer with a human file name and no dash in its note", async () => {
+    getView.mockResolvedValue(INVOICE);
+    pdfOf(1);
+    const routes = {
+        "/document-templates/FINAL_INVOICE/abc/compose": {
+          doc_type: "FINAL_INVOICE",
+          record_id: "abc",
+          language: "en",
+          vault_id: "v1",
+          filename: "Invoice FAC-2026-0042, Example Client SA.pdf",
+          size: 48211,
+          to: "ap@example.com",
+          subject: "Invoice FAC-2026-0042",
+          body: "Hello,",
+          counterparty: null,
+        },
+    };
+    const user = userEvent.setup();
+    open("FINAL_INVOICE", routes);
+    await user.click(await screen.findByRole("button", { name: "Send" }));
+    const composer = await screen.findByTestId("composer");
+    expect(within(composer).getByTestId("file")).toHaveTextContent("Invoice FAC-2026-0042, Example Client SA.pdf");
+    expect(within(composer).getByTestId("subject")).toHaveTextContent("Invoice FAC-2026-0042");
+    expect(within(composer).getByTestId("note").textContent).not.toMatch(/—|–|--/);
+    expect(screen.queryByText("EMPLOYMENT_CONTRACT.pdf")).toBeNull();
+  });
+
+  it("shows the document's history in sentences", async () => {
+    getView.mockResolvedValue(INVOICE);
+    pdfOf(1);
+    open("FINAL_INVOICE");
+    expect(await screen.findByText("Emailed to ap@example.com")).toBeInTheDocument();
+    expect(screen.getByText(/^16 Dec\.? 2026$/)).toBeInTheDocument();
   });
 });
