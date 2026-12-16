@@ -55,8 +55,8 @@ describe("check:dashes reads what it missed (MBX-06)", () => {
   });
 
   test("a line comment after blank lines keeps the line count, so @dash:keep lands on its line", () => {
-    const src = "const a = 1;\n\n\n  // a note\nthrow new AppError(\"X\", \"a — b\");\n";
-    expect(gate.appErrorMessages(src)).toEqual([{ line: 5, text: "a — b" }]);
+    const code = "const a = 1;\n\n\n  // a note\nthrow new AppError(\"X\", \"a — b\");\n";
+    expect(gate.appErrorMessages(code)).toEqual([{ line: 5, text: "a — b" }]);
   });
 
   test("the signature renderers are in scope", () => {
