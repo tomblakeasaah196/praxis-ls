@@ -60,7 +60,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { useToast } from "@/components/ui/toast";
 import { useSigningProof } from "@/components/signing/use-signing-proof";
-import { SendForSignatureModal, SignatureChainOnRecord } from "@/features/vault/sign-document";
+import { SignatureChainOnRecord } from "@/features/vault/sign-document";
 import { ContractPreview } from "./contract-preview";
 import { ClauseList } from "./contract-clauses";
 import { FieldsPanel } from "./contract-fields";
@@ -231,6 +231,11 @@ export function ContractPage() {
   const dossier = useResource(() => api.contractDossier(contractId), [contractId]);
   const w = ws.data;
   const c = w?.contract;
+  /* EMP-04: whether the person can sign in yet, for the Invite to Praxis link. */
+  const person = useResource(
+    () => (c?.status === "SIGNED" && c.employee_id ? api.getEmployee(c.employee_id) : Promise.resolve(null)),
+    [c?.status, c?.employee_id],
+  );
 
   /* The editor's own state, seeded from the workspace and then owned here. */
   const [typed, setTyped] = React.useState<Record<string, unknown>>({});
@@ -258,7 +263,6 @@ export function ContractPage() {
   const [saveError, setSaveError] = React.useState<string | null>(null);
   const [busy, setBusy] = React.useState<string | null>(null);
   const [error, setError] = React.useState<string | null>(null);
-  const [sending, setSending] = React.useState(false);
   const [requestsKey, setRequestsKey] = React.useState(0);
 
   /* Seeded once per contract, and again only after a step that changed the
@@ -515,6 +519,27 @@ export function ContractPage() {
     });
   }
 
+  /* EMP-04: the person signs from a link in their email, no account needed.
+   * The company has signed first, so the contract is complete the moment they
+   * sign. Sending again voids the earlier link. */
+  async function sendToSign() {
+    const ok = await confirm({
+      title: tr("Send the contract to sign?"),
+      body: tr(
+        "They get a link by email to read and sign it, with a code sent to the same address. No account is needed. The link lasts 7 days, and sending again replaces it.",
+      ),
+      confirmLabel: tr("Send"),
+      cancelLabel: tr("Cancel"),
+    });
+    if (!ok) return;
+    await run("send", async () => {
+      const r = await api.sendContractToSign(contractId);
+      setRequestsKey((k) => k + 1);
+      setTab("signing");
+      toast.success(tr("Sent to {email}.").replace("{email}", r.sent_to));
+    });
+  }
+
   async function signForCompany() {
     const proof = await confirmSign({ entityRef: api.contractSignRef(contractId), docType: DOC_TYPE });
     if (!proof) return;
@@ -594,6 +619,7 @@ export function ContractPage() {
 
   const signatures = dossier.data?.signatures || [];
   const live = signatures.filter((s) => !s.revoked_at);
+  const noAccount = Boolean(c?.status === "SIGNED" && person.data && !person.data.account_user_id);
   const companySigned = live.some((s) => s.sign_reason === "AGREED");
   const personSigned = live.some((s) => PERSON_REASONS.has(s.sign_reason || "") || s.party === "EXTERNAL");
   const status = c?.status || "DRAFT";
@@ -669,8 +695,16 @@ export function ContractPage() {
               {tr("Issue Contract")}
             </Button>
           )}
-          {status === "ISSUED" && can("edit") && (
-            <Button size="sm" variant="outline" icon={null} onClick={() => setSending(true)}>
+          {status === "ISSUED" && can("edit") && !personSigned && (
+            <Button
+              size="sm"
+              variant="outline"
+              icon={null}
+              loading={busy === "send"}
+              disabled={!companySigned || !!busy}
+              title={companySigned ? undefined : tr("Sign for the company first.")}
+              onClick={() => void sendToSign()}
+            >
               {tr("Send for Signature")}
             </Button>
           )}
@@ -826,6 +860,17 @@ export function ContractPage() {
                             </Pill>
                           </div>
                         )}
+                        {noAccount && c?.employee_id && (
+                          <div className="mt-3 flex flex-wrap items-center gap-2 text-sm">
+                            <Pill tone="mute">{tr("No Praxis Account Yet")}</Pill>
+                            <AccessLink
+                              to={`/control/users?provision=${c.employee_id}`}
+                              className="font-medium text-primary-ink underline"
+                            >
+                              {tr("Invite to Praxis")}
+                            </AccessLink>
+                          </div>
+                        )}
                       </Panel>
                       {status !== "DRAFT" && (
                         <SignatureChainOnRecord
@@ -883,19 +928,6 @@ export function ContractPage() {
         </div>
       </div>
 
-      {sending && (
-        <SendForSignatureModal
-          open
-          entityRef={api.contractSignRef(contractId)}
-          docType={DOC_TYPE}
-          onClose={() => setSending(false)}
-          onSent={() => {
-            setSending(false);
-            setRequestsKey((k) => k + 1);
-            setTab("signing");
-          }}
-        />
-      )}
       {confirmUi}
       {signUi}
     </section>

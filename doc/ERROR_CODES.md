@@ -25,7 +25,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NOT_A_MEMBER` | `PERMISSION_DENIED` | 7× |
 | `NOT_YOURS` | `PERMISSION_DENIED` | 3× |
 
-## All codes (887)
+## All codes (889)
 
 | Code | Status | Raised | Alias of |
 |---|---|---|---|
@@ -76,7 +76,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `ALREADY_REVOKED` | 409, 422 | 3× | — |
 | `ALREADY_SENT` | 409 | 2× | — |
 | `ALREADY_SETTLED` | 409 | 3× | — |
-| `ALREADY_SIGNED` | 409 | 4× | — |
+| `ALREADY_SIGNED` | 409 | 5× | — |
 | `ALSO_NOTIFY_INACTIVE` | 422 | 1× | — |
 | `APPROVAL_PENDING` | 422 | 1× | — |
 | `ARCHIVED_RETENTION` | 409 | 1× | — |
@@ -207,12 +207,13 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `CODE_TAKEN` | 409 | 2× | — |
 | `COLUMN_TAKEN` | 422 | 1× | — |
 | `COMMS_LIVE_ONLY` | — | 2× | — |
+| `COMPANY_SIGNS_FIRST` | — | 1× | — |
 | `COMPLIANCE_BLOCKED` | 409 | 4× | — |
 | `CONFLICT` | 409 | 3× | — |
 | `CONTAINERS_DISABLED` | 422 | 1× | — |
 | `CONTRACT_INCOMPLETE` | 422 | 1× | — |
 | `CONTRACT_NOT_ISSUED` | 422 | 1× | — |
-| `CONTRACT_NOT_OPEN` | 422 | 1× | — |
+| `CONTRACT_NOT_OPEN` | 422 | 2× | — |
 | `CONTRACT_TEXT_FROZEN` | 422 | 3× | — |
 | `COSTING_EXISTS` | — | 1× | — |
 | `COSTING_NOT_APPROVED` | 403 | 2× | — |
@@ -480,7 +481,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NOT_EDITABLE` | 400 | 1× | — |
 | `NOT_ELIGIBLE` | 403 | 4× | — |
 | `NOT_ENABLED` | 400 | 4× | — |
-| `NOT_FOUND` | 404, 422 | 904× | — |
+| `NOT_FOUND` | 404, 422 | 905× | — |
 | `NOT_GROUP_ADMIN` | 403 | 1× | — |
 | `NOT_GROUP_OWNER` | 403 | 2× | — |
 | `NOT_IN_TRASH` | 409 | 1× | — |
@@ -534,6 +535,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NO_DOSSIER` | 422 | 2× | — |
 | `NO_EFFECTIVE_CODE` | 422 | 1× | — |
 | `NO_EFFECTIVE_TAX` | 422 | 1× | — |
+| `NO_EMAIL_ON_FILE` | — | 1× | — |
 | `NO_EMPLOYEE` | 400, 422 | 12× | — |
 | `NO_EMPLOYEE_RECORD` | 404 | 1× | — |
 | `NO_ENTITY` | 422 | 1× | — |
