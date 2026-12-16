@@ -83,30 +83,37 @@ function Star({
 }
 
 /**
- * Who the conversation is with — everyone except our own mailbox.
+ * Who the conversation is with: everyone except our own mailbox. Shown on
+ * hover over the row's name, so "who is in this" is one glance away.
  *
- * Showing the mailbox's own address in its own thread list is noise: the user
- * knows which mailbox they are reading. When we are genuinely the only
- * participant (a note to self, a bounce), fall back to showing it rather than
- * rendering an empty cell that looks like a bug.
+ * `Array.isArray`, not `|| []`. A non-array truthy value (exactly what an
+ * uncast citext[] column sent) passes `|| []` and then throws on `.filter`,
+ * and that one throw took down the whole Mailbox screen. The API layer
+ * normalises this now; the guard stays because a row renderer should never be
+ * the thing that costs somebody their workspace.
  */
-function counterparties(t: Thread): string {
+function counterparties(t: Thread): string[] {
   const mine = String(t.mailbox_address || "").toLowerCase();
-  // `Array.isArray`, not `|| []`. A non-array truthy value — which is exactly
-  // what an uncast citext[] column sent — passes `|| []` and then throws on
-  // `.filter`, and that one throw took down the whole Mailbox screen. The API
-  // layer normalises this now; the guard stays because a row renderer should
-  // never be the thing that costs somebody their workspace.
   const all = Array.isArray(t.participants) ? t.participants : [];
   const others = all.filter((p) => p !== mine);
-  const list = others.length ? others : all;
-  // One person on the other side, and their mail carried a name: show the name.
-  if (others.length <= 1 && t.last_from_name) return t.last_from_name;
-  if (!list.length) return t.last_from || "";
-  const names = list.map((a) => a.split("@")[0]);
-  return names.length <= 2
-    ? names.join(", ")
-    : `${names.slice(0, 2).join(", ")} +${names.length - 2}`;
+  return others.length ? others : all;
+}
+
+/**
+ * WHO WROTE LAST, by name (MBX-02, owner decision 16 Dec 2026), as Outlook's
+ * row does. The row used to list the people in the conversation and a time,
+ * so "2 days ago" never said whether the client was waiting on us or we on
+ * them. "You" when the reader sent the newest message; a colleague by their
+ * name; the other side by the name their mail carried, else their address.
+ */
+function lastWriter(t: Thread): string {
+  if (t.last_sender_is_me) return tr("You");
+  const name = String(t.last_sender_name || "").trim();
+  if (name) return name;
+  if (t.last_direction === undefined && t.last_from_name) return t.last_from_name;
+  const address = String(t.last_from || "");
+  if (address) return address.split("@")[0];
+  return counterparties(t)[0] || "";
 }
 
 /**
@@ -323,8 +330,9 @@ export function ThreadRow({
                   ? "font-semibold text-foreground"
                   : "text-muted-foreground",
               )}
+              title={counterparties(thread).join(", ") || undefined}
             >
-              {counterparties(thread)}
+              {lastWriter(thread)}
             </span>
             <span className="flex shrink-0 items-center gap-1.5">
               <RowMarks thread={thread} />

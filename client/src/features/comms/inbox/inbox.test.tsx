@@ -118,6 +118,28 @@ describe("the conversation list", () => {
     expect(screen.queryByText("client", { selector: "span" })).not.toBeInTheDocument();
   });
 
+  describe("names who wrote last (MBX-02)", () => {
+    it("the other side, when they wrote last", () => {
+      render(<ListHarness threads={[thread({
+        participants: ["billing@co.cm", "client@shipper.test", "ops@shipper.test", "agent@carrier.test"],
+        last_direction: "IN", last_sender_name: "Estelle Ngo Bikai",
+      })]} />);
+      const name = screen.getByText("Estelle Ngo Bikai", { selector: "span" });
+      // Everyone else in it is one hover away.
+      expect(name).toHaveAttribute("title", "client@shipper.test, ops@shipper.test, agent@carrier.test");
+    });
+
+    it("You, when the reader wrote last", () => {
+      render(<ListHarness threads={[thread({ last_direction: "OUT", last_sender_is_me: true, last_sender_name: "Marie Ekane" })]} />);
+      expect(screen.getByText("You", { selector: "span" })).toBeInTheDocument();
+    });
+
+    it("the colleague, when someone else on our side wrote last", () => {
+      render(<ListHarness threads={[thread({ last_direction: "OUT", last_sender_is_me: false, last_sender_name: "Paul Mbida" })]} />);
+      expect(screen.getByText("Paul Mbida", { selector: "span" })).toBeInTheDocument();
+    });
+  });
+
   it("falls back to the participant list when we are the only party", () => {
     render(
       <ListHarness
@@ -478,9 +500,9 @@ describe("the conversation view", () => {
     // From `lg` up the page does not scroll, and the composer used to be a
     // `shrink-0` footer under the message list. Taller than a laptop's reading
     // pane, it took the whole pane, clipped Send off the bottom and left
-    // nothing that could scroll (30 Nov 2026). It now sits at the end of the
-    // list, under the same scrollbar as the messages, and opening it scrolls
-    // to it.
+    // nothing that could scroll (30 Nov 2026). It now sits inside the list,
+    // under the same scrollbar as the messages, ABOVE the newest email since
+    // the newest is on top (16 Dec 2026), and opening it scrolls to it.
     const spy = vi.spyOn(Element.prototype, "scrollIntoView");
     renderView(<ThreadView thread={detail()} {...props} folder="INBOX" />);
     await userEvent.click(screen.getByRole("button", { name: "Reply" }));
@@ -492,6 +514,8 @@ describe("the conversation view", () => {
     expect(scroller).not.toBeNull();
     expect(scroller!.contains(composer)).toBe(true);
     expect(composer.closest("footer")).toBeNull();
+    const newest = screen.getAllByRole("article")[0];
+    expect(composer.compareDocumentPosition(newest) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(spy).toHaveBeenCalled();
     spy.mockRestore();
   }, 20_000);
@@ -508,22 +532,31 @@ describe("the conversation view", () => {
     ).toBeInTheDocument();
   });
 
-  it("opens the newest message and leaves the history collapsed", () => {
+  it("puts the newest message on top, open, and leaves the history collapsed (MBX-02)", () => {
     renderView(<ThreadView thread={detail()} {...props} />);
-    expect(screen.getByText("The latest reply.")).toBeInTheDocument();
-    // The first message's body is not rendered — only its preview, inside the
-    // collapsed header.
-    //
-    // Scoped to the message ARTICLE rather than the document: the work rail's
-    // accordion sections are also collapsed buttons, and a bare
-    // `getByRole("button", { expanded: false })` now matches several. Scoping
-    // is the fix rather than a `getAllBy`[0] — this test is about the first
-    // MESSAGE, and an index into a flat list would silently start asserting
-    // about a rail section the day the order changes.
-    const first = within(screen.getAllByRole("article")[0]).getByRole("button", {
-      expanded: false,
-    });
-    expect(within(first).getByText("The first message.")).toBeInTheDocument();
+    // Scoped to the message ARTICLES rather than the document: other
+    // collapsed buttons on the pane would otherwise match too.
+    const [newest, oldest] = screen.getAllByRole("article");
+    expect(within(newest).getByText("The latest reply.")).toBeInTheDocument();
+    expect(within(newest).getByRole("button", { expanded: true })).toBeInTheDocument();
+    // The first message's body is not rendered, only its preview inside the
+    // collapsed header, at the bottom.
+    const folded = within(oldest).getByRole("button", { expanded: false });
+    expect(within(folded).getByText("The first message.")).toBeInTheDocument();
+  });
+
+  it("opens every new email that arrived together, not only the newest", () => {
+    const d = detail();
+    d.messages = [
+      { ...d.messages[0], email_message_id: "m0", body_text: "Read long ago.", body_preview: "Read long ago.", is_read: true },
+      { ...d.messages[0], email_message_id: "m1", body_text: "New one.", body_preview: "New one.", is_read: false },
+      { ...d.messages[0], email_message_id: "m2", body_text: "Newer one.", body_preview: "Newer one.", is_read: false },
+    ];
+    renderView(<ThreadView thread={d} {...props} />);
+    const [a, b, c] = screen.getAllByRole("article");
+    expect(within(a).getByRole("button", { expanded: true })).toBeInTheDocument();
+    expect(within(b).getByRole("button", { expanded: true })).toBeInTheDocument();
+    expect(within(c).getByRole("button", { expanded: false })).toBeInTheDocument();
   });
 
   it("SAYS WHERE A REPLY WAS ACTUALLY SENT FROM", () => {

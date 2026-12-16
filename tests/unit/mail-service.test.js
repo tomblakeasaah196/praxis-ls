@@ -130,6 +130,12 @@ jest.mock("../../src/modules/mail/mail/thread.repo", () => ({
   translateExternalIds: jest.fn(async () => 0),
   joinConversation: jest.fn(async () => ({ joined: true })),
   threadInConnection: jest.fn(async () => null),
+  // 15420: the Outlook rule looks up related stored mail, and the one-time
+  // re-sort reads and rewrites a mailbox. Nothing stored here: no relatives.
+  conversationCandidates: jest.fn(async () => []),
+  resortSnapshot: jest.fn(async () => ({ messages: [], threads: new Map() })),
+  applyResort: jest.fn(async () => ({ moved: 0, created: 0, removed: 0 })),
+  countConversations: jest.fn(async () => ({ threads: 0, messages: 0 })),
   getMessage: jest.fn(),
   listThreads: jest.fn(async () => []),
   timelineByEntity: jest.fn(async () => []),
@@ -251,6 +257,11 @@ test("a reply into an existing conversation is announced as a REPLY, not as a ne
     nextCursor: null,
   });
   threads.upsertThread.mockResolvedValue({ email_thread_id: "thr-1", message_count: 2 });
+  // The message it answers is stored, under the same subject (15420).
+  threads.conversationCandidates.mockResolvedValueOnce([
+    { email_thread_id: "thr-1", message_id_header: "<a>", subject: "A", received_at: "2026-12-01" },
+  ]);
+  threads.threadInConnection.mockResolvedValueOnce({ email_thread_id: "thr-1", thread_key: "<a>" });
 
   await service.syncConnection(DB, "conn-1", {});
 
@@ -270,7 +281,7 @@ test("a reply into an existing conversation is announced as a REPLY, not as a ne
    */
   expect(kinds).toContain("email.thread.replied");
   expect(kinds).not.toContain("email.thread.created");
-  // Threaded onto the conversation the References header names, not onto itself.
+  // Threaded onto the conversation of the message it answers, not onto itself.
   expect(threads.upsertThread).toHaveBeenCalledWith(DB, expect.objectContaining({ thread_key: "<a>" }));
 });
 
@@ -816,11 +827,36 @@ describe("Outlook mail joins its conversation", () => {
     expect(threads.upsertThread).toHaveBeenCalledWith(DB, expect.objectContaining({ thread_key: "provider:AAQk-conv" }));
   });
 
-  test("an adapter without server threads keeps header threading", async () => {
+  test("an adapter without server threads threads by the Outlook rule", async () => {
     ImapSmtpProvider.mockImplementation(() => followingAdapter({ locateMessage: undefined }));
     mockFetchSince.mockResolvedValue({ messages: [inbound({ providerThreadId: "ignored" })], nextCursor: {} });
     await service.syncConnection(DB, "conn-1", {});
-    expect(threads.upsertThread).toHaveBeenCalledWith(DB, expect.objectContaining({ thread_key: "<a>" }));
+    // Nothing related is stored, so it starts its own conversation (15420).
+    expect(threads.upsertThread).toHaveBeenCalledWith(DB, expect.objectContaining({ thread_key: "c:<a>" }));
+  });
+
+  test("stored mail is re-sorted by the sync in TEST, never in LIVE (MBX-03)", async () => {
+    ImapSmtpProvider.mockImplementation(() => followingAdapter({ locateMessage: undefined }));
+    mockFetchSince.mockResolvedValue({ messages: [], nextCursor: {} });
+    await service.syncConnection(DB, "conn-1", { env: "live" });
+    await service.syncConnection(DB, "conn-1", {});
+    expect(threads.resortSnapshot).not.toHaveBeenCalled();
+    await service.syncConnection(DB, "conn-1", { env: "sandbox" });
+    expect(threads.resortSnapshot).toHaveBeenCalledTimes(1);
+  });
+
+  test("a reply joins the stored message it answers when the subject is the same", async () => {
+    ImapSmtpProvider.mockImplementation(() => followingAdapter({ locateMessage: undefined }));
+    threads.conversationCandidates.mockResolvedValueOnce([
+      { email_thread_id: "thr-carrier", message_id_header: "<root>", subject: "Shipment 42", received_at: "2026-12-01" },
+    ]);
+    threads.threadInConnection.mockResolvedValueOnce({ email_thread_id: "thr-carrier", thread_key: "<root>" });
+    mockFetchSince.mockResolvedValue({
+      messages: [inbound({ externalMessageId: "<r1>", inReplyTo: "<root>", references: ["<root>"], subject: "RE: Shipment 42" })],
+      nextCursor: {},
+    });
+    await service.syncConnection(DB, "conn-1", {});
+    expect(threads.upsertThread).toHaveBeenCalledWith(DB, expect.objectContaining({ thread_key: "<root>" }));
   });
 
   test("attachments are downloaded for a new message and never for one already stored", async () => {
@@ -889,7 +925,7 @@ describe("Outlook mail joins its conversation", () => {
 
 describe("a reply is recorded in the conversation it was written in", () => {
   test("the thread it came from wins over a computed key", async () => {
-    threads.threadInConnection.mockResolvedValueOnce({ email_thread_id: "thr-written" });
+    threads.threadInConnection.mockResolvedValueOnce({ email_thread_id: "thr-written", subject: "x" });
     threads.insertMessage.mockResolvedValueOnce(null);
     await service.recordOutbound(DB, CONN, {
       externalMessageId: "out-1", providerThreadId: "conv-9", threadId: "thr-written", to: ["a@b.cm"], subject: "Re: x",
@@ -897,6 +933,21 @@ describe("a reply is recorded in the conversation it was written in", () => {
     expect(threads.threadInConnection).toHaveBeenCalledWith(DB, "thr-written", "conn-1");
     expect(threads.upsertThread).not.toHaveBeenCalled();
     expect(threads.insertMessage).toHaveBeenCalledWith(DB, expect.objectContaining({ email_thread_id: "thr-written" }));
+  });
+
+  test("a reply whose subject was changed starts a new conversation (MBX-01)", async () => {
+    threads.threadInConnection.mockResolvedValueOnce({ email_thread_id: "thr-carrier", subject: "AWB 123 Import" });
+    threads.upsertThread.mockResolvedValueOnce({ email_thread_id: "thr-new", message_count: 0 });
+    threads.insertMessage.mockResolvedValueOnce(null);
+    await service.recordOutbound(DB, CONN, {
+      externalMessageId: "<quote@forwarder.test>", messageIdHeader: "<quote@forwarder.test>", threadId: "thr-carrier",
+      inReplyTo: "<car-3@carrier.test>", references: ["<car-1@carrier.test>", "<car-3@carrier.test>"],
+      to: ["supplier@supplier.test"], subject: "Quote request // timber roofing",
+    });
+    expect(threads.upsertThread).toHaveBeenCalledWith(DB, expect.objectContaining({ thread_key: "c:<quote@forwarder.test>" }));
+    expect(threads.insertMessage).toHaveBeenCalledWith(DB, expect.objectContaining({
+      email_thread_id: "thr-new", in_reply_to: "<car-3@carrier.test>",
+    }));
   });
 
   test("without one, a provider conversation is the key", async () => {

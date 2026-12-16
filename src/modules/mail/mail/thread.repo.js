@@ -220,9 +220,23 @@ async function listThreads(client, userId, q = {}) {
             (SELECT m11.from_name FROM email_message m11
               WHERE m11.email_thread_id = t.email_thread_id AND m11.direction = 'IN' AND m11.from_name IS NOT NULL
               ORDER BY m11.received_at DESC LIMIT 1) AS last_from_name,
+            -- WHO WROTE LAST (MBX-02, owner decision 16 Dec 2026): the row names
+            -- the writer of the newest message, as Outlook does. Our side is
+            -- "You" when the reader sent it (in Praxis, or with their own
+            -- mailbox anywhere else), otherwise the colleague who sent it.
+            last.last_direction, last.last_sender_name,
+            (last.last_direction = 'OUT' AND (last.last_origin_user_id = $1
+              OR (last.last_origin_user_id IS NULL AND c.kind = 'PERSONAL' AND c.owner_user_id = $1))) AS last_sender_is_me,
             ${TRIAGE_COLUMNS.trim()}
        FROM email_thread t
        JOIN email_connection c ON c.email_connection_id = t.email_connection_id
+       LEFT JOIN LATERAL (
+         SELECT ml.direction AS last_direction, ml.origin_user_id AS last_origin_user_id,
+                COALESCE(NULLIF(btrim(ml.from_name), ''), ul.full_name) AS last_sender_name
+           FROM email_message ml
+           LEFT JOIN app_user ul ON ul.user_id = ml.origin_user_id
+          WHERE ml.email_thread_id = t.email_thread_id
+          ORDER BY ml.received_at DESC LIMIT 1) last ON true
        ${TRIAGE_JOINS.trim()}
       WHERE ${where.join(" AND ")}
       ORDER BY t.is_vip DESC, t.last_message_at DESC
@@ -378,8 +392,8 @@ const insertMessage = (client, row) =>
         direction, folder, provider_folder, from_address, from_name, to_address, cc_address,
         subject, body_html, body_text, body_preview, in_reply_to, references_header,
         size_bytes, has_attachment, sent_via, origin_user_id, origin_send_point, received_at,
-        body_html_original, body_policy)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26)
+        body_html_original, body_policy, thread_index, thread_index_guid)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28)
      ON CONFLICT (email_connection_id, external_message_id) WHERE external_message_id IS NOT NULL DO NOTHING
      RETURNING email_message_id, email_thread_id, received_at`,
     [row.email_thread_id, row.email_connection_id, row.email_identity_id || null,
@@ -393,7 +407,8 @@ const insertMessage = (client, row) =>
      row.size_bytes || null, row.has_attachment === true,
      row.sent_via || null, row.origin_user_id || null, row.origin_send_point || null,
      row.received_at || new Date(),
-     row.body_html_original || null, Number.isInteger(row.body_policy) ? row.body_policy : null],
+     row.body_html_original || null, Number.isInteger(row.body_policy) ? row.body_policy : null,
+     row.thread_index || null, row.thread_index_guid || null],
   ).then((r) => r.rows[0] || null);
 
 const getMessage = (client, userId, id) =>
@@ -727,6 +742,158 @@ async function joinConversation(client, connectionId, { externalMessageId, threa
     return { joined: true, moved: true, into: home.email_thread_id };
   });
 }
+
+/* ── The Outlook rule (MBX-01, MBX-03) ────────────────────────────────────── */
+
+/**
+ * The stored messages of one mailbox related to an arriving one, for
+ * `threading.pickConversation`: the messages it answers, the stored replies to
+ * it or to the same messages, and its Thread-Index kin. `ids` is
+ * `threading.lookupIds`. Newest first and capped: a conversation of thousands
+ * is still answered by its latest few hundred.
+ */
+const conversationCandidates = (client, connectionId, ids = [], threadIndexGuid = null) => {
+  if (!ids.length && !threadIndexGuid) return Promise.resolve([]);
+  return client.query(
+    `SELECT m.email_thread_id, m.message_id_header, m.external_message_id, m.in_reply_to,
+            m.references_header, m.subject, m.thread_index_guid, m.thread_index, m.received_at
+       FROM email_message m
+      WHERE m.email_connection_id = $1
+        AND (m.message_id_header = ANY($2::text[]) OR m.external_message_id = ANY($2::text[])
+             OR m.in_reply_to = ANY($2::text[]) OR m.references_header && $2::text[]
+             OR ($3::text IS NOT NULL AND m.thread_index_guid = $3::text))
+      ORDER BY m.received_at DESC
+      LIMIT 300`,
+    [connectionId, ids, threadIndexGuid],
+  ).then((r) => r.rows);
+};
+
+/** The stored message a reply answers, for the headers Praxis writes (MBX-04). */
+const replyParent = (client, connectionId, messageId) =>
+  client.query(
+    `SELECT email_message_id, email_thread_id, message_id_header, external_message_id,
+            references_header, subject, thread_index
+       FROM email_message WHERE email_message_id = $1 AND email_connection_id = $2`,
+    [messageId, connectionId],
+  ).then((r) => r.rows[0] || null);
+
+/** Everything the re-sort reads for one mailbox: no bodies. */
+async function resortSnapshot(client, connectionId) {
+  const { rows: messages } = await client.query(
+    `SELECT email_message_id, email_thread_id, message_id_header, external_message_id, in_reply_to,
+            references_header, subject, thread_index_guid, received_at
+       FROM email_message WHERE email_connection_id = $1
+      ORDER BY received_at, email_message_id`,
+    [connectionId],
+  );
+  const { rows: threads } = await client.query(
+    `SELECT t.email_thread_id, t.visibility, NOT ${plainThread()} AS worked
+       FROM email_thread t WHERE t.email_connection_id = $1`,
+    [connectionId],
+  );
+  return {
+    messages,
+    threads: new Map(threads.map((t) => [t.email_thread_id, { worked: t.worked === true, visibility: t.visibility }])),
+  };
+}
+
+/**
+ * Carry out `threading.planResort` for one mailbox, in one transaction.
+ *
+ * A conversation it starts copies its source's stream, VIP flag, visibility
+ * and shares (who may see the mail is not "work", and nobody loses sight of a
+ * message by it moving), and nothing else: no record link, label, note or
+ * assignee (owner decision, 16 Dec 2026). A share on a message's old
+ * conversation is added to the one it moves to, for the same reason. Every
+ * move is written to email_rethread_move. Conversations it empties go; the
+ * plan only empties ones nobody worked on. Every conversation it touched is
+ * recounted, its people recomputed and its subject taken from its first
+ * message again, and its AI summary (a cache of the old contents) dropped.
+ */
+async function applyResort(client, connectionId, plan) {
+  if (!plan.moves.length) return { moved: 0, created: 0, removed: 0 };
+  return atomically(client, async () => {
+    const ids = new Map();
+    for (const c of plan.created) {
+      const { rows } = await client.query(
+        `INSERT INTO email_thread
+           (email_connection_id, thread_key, subject, participants, message_count, has_attachment,
+            stream, stream_reason, is_vip, first_message_at, last_message_at, visibility)
+         SELECT s.email_connection_id, 'c:' || COALESCE(m.message_id_header, m.external_message_id, m.email_message_id::text) || ':' || gen_random_uuid(),
+                s.subject, '{}', 0, false, s.stream, s.stream_reason, s.is_vip, m.received_at, m.received_at, s.visibility
+           FROM email_thread s, email_message m
+          WHERE s.email_thread_id = $1 AND m.email_message_id = $2
+         RETURNING email_thread_id`,
+        [c.source, c.messages[0]],
+      );
+      ids.set(c.ref, rows[0].email_thread_id);
+    }
+    const to = (ref) => ids.get(ref) || ref;
+    const messageIds = plan.moves.map((mv) => mv.message);
+    const fromIds = plan.moves.map((mv) => mv.from);
+    const toIds = plan.moves.map((mv) => to(mv.to));
+    await client.query(
+      `UPDATE email_message m SET email_thread_id = x.to_id
+         FROM unnest($2::uuid[], $3::uuid[]) AS x(msg_id, to_id)
+        WHERE m.email_message_id = x.msg_id AND m.email_connection_id = $1`,
+      [connectionId, messageIds, toIds],
+    );
+    await client.query(
+      `INSERT INTO email_rethread_move (email_connection_id, email_message_id, from_thread_id, to_thread_id)
+       SELECT $1, x.msg_id, x.from_id, x.to_id FROM unnest($2::uuid[], $3::uuid[], $4::uuid[]) AS x(msg_id, from_id, to_id)`,
+      [connectionId, messageIds, fromIds, toIds],
+    );
+    await client.query(
+      `INSERT INTO email_thread_share (email_thread_id, user_id, granted_by, granted_at)
+       SELECT DISTINCT ON (x.to_id, sh.user_id) x.to_id, sh.user_id, sh.granted_by, sh.granted_at
+         FROM unnest($1::uuid[], $2::uuid[]) AS x(from_id, to_id)
+         JOIN email_thread_share sh ON sh.email_thread_id = x.from_id
+       ON CONFLICT DO NOTHING`,
+      [fromIds, toIds],
+    );
+    const touched = [...new Set([...fromIds, ...toIds])];
+    await client.query("DELETE FROM email_thread_summary WHERE email_thread_id = ANY($1::uuid[])", [touched]);
+    await client.query(
+      `UPDATE email_thread t
+          SET message_count = agg.n, has_attachment = agg.att,
+              first_message_at = agg.first, last_message_at = agg.last,
+              participants = agg.people, subject = COALESCE(agg.subject, t.subject), updated_at = now()
+         FROM (SELECT m.email_thread_id, count(*)::int AS n, bool_or(m.has_attachment) AS att,
+                      min(m.received_at) AS first, max(m.received_at) AS last,
+                      (array_agg(m.subject ORDER BY m.received_at, m.email_message_id))[1] AS subject,
+                      ARRAY(SELECT DISTINCT lower(a)::citext FROM email_message p,
+                                   unnest(ARRAY[p.from_address::text] || p.to_address::text[] || p.cc_address::text[]) AS a
+                             WHERE p.email_thread_id = m.email_thread_id AND a <> '' ORDER BY 1) AS people
+                 FROM email_message m WHERE m.email_thread_id = ANY($1::uuid[])
+                GROUP BY m.email_thread_id) agg
+        WHERE t.email_thread_id = agg.email_thread_id`,
+      [touched],
+    );
+    // The subject is shown without its `RE:`, as everywhere else.
+    const { rows: subjects } = await client.query(
+      "SELECT email_thread_id, subject FROM email_thread WHERE email_thread_id = ANY($1::uuid[])",
+      [touched],
+    );
+    const { baseSubject } = require("./threading");
+    for (const r of subjects) {
+      const clean = baseSubject(r.subject) || null;
+      if (clean !== r.subject) await client.query("UPDATE email_thread SET subject = $2 WHERE email_thread_id = $1", [r.email_thread_id, clean]);
+    }
+    let removed = 0;
+    for (const t of plan.emptied) {
+      const r = await deleteThreadIfEmpty(client, t);
+      removed += (r && r.rowCount) || 0;
+    }
+    return { moved: plan.moves.length, created: plan.created.length, removed };
+  });
+}
+
+const countConversations = (client, connectionId) =>
+  client.query(
+    `SELECT (SELECT count(*) FROM email_thread WHERE email_connection_id = $1)::int AS threads,
+            (SELECT count(*) FROM email_message WHERE email_connection_id = $1)::int AS messages`,
+    [connectionId],
+  ).then((r) => r.rows[0] || { threads: 0, messages: 0 });
 
 /** A thread the dedup left empty: created for a message that turned out to be stored already. */
 const deleteThreadIfEmpty = (client, threadId) =>
@@ -1172,6 +1339,7 @@ module.exports = {
   markReadForOwner, messagesForServer, setMessageLocation, findMessageByExternal, relocateMessage,
   adoptLocalSend, adoptLegacyCopy, translateExternalIds, externalIdsFor, deleteThreadIfEmpty,
   threadInConnection, joinConversation,
+  conversationCandidates, replyParent, resortSnapshot, applyResort, countConversations,
   streamRules, knownParty, timelineByEntity,
   headIfVisible, messageIfVisible, attachmentIfVisible, filterVisibleThreadIds,
   archivedMessageIds, deleteThreadMessages, messagesInFolder,
