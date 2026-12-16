@@ -309,7 +309,7 @@ message tied to the client or operations file it is about. It shows the mailboxe
 | **Notices** | Automatic mail, such as arrival notices and system messages, kept out of your **Inbox** |
 | **Filter** | Shows **All Mail**, or only **Unread**, **Starred** or **With Attachments** |
 | **Select all conversations** | Ticks every conversation on the page, to act on them together |
-| A conversation | The sender's name, how long ago, the subject, its first words, and a star. Bold is unread |
+| A conversation | Who wrote last (**You** when it was you), how long ago, the subject, its first words, and a star. Point at the name to see everyone in it. Bold is unread |
 
 [Watch: choosing a mailbox and its folders](video:sc2-mail-and-setup@00:27)
 
@@ -319,7 +319,10 @@ message tied to the client or operations file it is about. It shows the mailboxe
    ![A conversation in Mail](shot:sc-mail-thread)
 2. A tick in a shield, **Verified Sender**, means the sender's address checked out. An unverified sender's
    pictures are held back until you press **Show Images**.
-3. Older messages of a long conversation are folded: press **Show the earlier messages**.
+3. The newest email is on top and open. Older ones are folded underneath, one line each: press one to
+   open it.
+4. A reply whose subject was changed is a new conversation, as in Outlook. Mail about a new subject
+   written inside an old exchange gets its own place in the list, and so do the answers to it.
 
 | Button | What it does |
 |---|---|
@@ -337,7 +340,9 @@ message tied to the client or operations file it is about. It shows the mailboxe
 
 1. Open [Smart Comms · Mail](/comms/mail) and press **Compose**, or **Reply** in a conversation.
 2. Choose **Send From** when you can send from more than one mailbox.
-3. Fill in **To**, the subject and your message. Your signature is added for you.
+3. Fill in **To**, the subject and your message. Your signature is added for you. In a reply, keep
+   the subject to stay in the conversation; a new subject starts a new one, for you and for the
+   people you write to.
 4. Attach files if you need to.
 5. Send. For a few seconds you can still undo it; after that it leaves.
 

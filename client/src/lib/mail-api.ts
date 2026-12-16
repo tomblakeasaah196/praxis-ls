@@ -851,6 +851,10 @@ export type Thread = {
   last_from?: string | null;
   /** The display name on the latest incoming message, when it carried one. */
   last_from_name?: string | null;
+  /** Who wrote the newest message (MBX-02): which side, their name, and whether it was the reader. */
+  last_direction?: "IN" | "OUT" | null;
+  last_sender_name?: string | null;
+  last_sender_is_me?: boolean | null;
 
   /* ── PR-5 · How the thread is being WORKED ────────────────────────────────
    *

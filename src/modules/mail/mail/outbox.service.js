@@ -40,6 +40,7 @@ const mailbox = require("./mailbox.service");
 const access = require("./access");
 const compose = require("./compose");
 const origin = require("./origin");
+const threading = require("./threading");
 const schedule = require("./schedule");
 const presend = require("./presend");
 const events = require("./mail.events");
@@ -394,6 +395,20 @@ async function send(client, actor, input = {}) {
     connectionId: conn.email_connection_id,
   });
 
+  // The headers that file it in the right conversation in the recipient's
+  // Outlook or Gmail (MBX-04). The composer sends which message it answers;
+  // In-Reply-To and References are worked out from that message here, as
+  // every mail client does, and Outlook's Thread-Topic and Thread-Index ride
+  // with them. Before this a reply from the composer left with none of them.
+  const parent = input.reply_to_message_id
+    ? await threadRepo.replyParent(client, conn.email_connection_id, input.reply_to_message_id)
+    : null;
+  const th = threading.outgoingThreadHeaders({ parent: parent || null, subject: input.subject || "" });
+  const inReplyTo = input.in_reply_to || th.inReplyTo || null;
+  const references = input.in_reply_to ? (input.references || []) : (th.references.length ? th.references : (input.references || []));
+  if (th.threadTopic) headers["Thread-Topic"] = th.threadTopic;
+  if (th.threadIndex) headers["Thread-Index"] = th.threadIndex;
+
   // Scheduling (§9.3) and undo-send are the same mechanism with different
   // delays, so exactly ONE of them decides `release_at`. If both computed it, a
   // message scheduled for Tuesday would also be "undoable" for twenty seconds
@@ -422,8 +437,9 @@ async function send(client, actor, input = {}) {
       text,
       messageId,
       headers,
-      inReplyTo: input.in_reply_to || null,
-      references: input.references || [],
+      inReplyTo,
+      references,
+      threadIndex: th.threadIndex || null,
       replyToMessageId: input.reply_to_message_id || null,
       sendPoint: input.sendPoint || "user.compose",
       attachmentIds: attachments.map((a) => a.email_attachment_id),
@@ -708,9 +724,10 @@ async function flushOne(client, row, deps = {}) {
       text: p.testMode
         ? `TEST MODE: No message was delivered to these recipients. This is a sandbox sink record.\n\n${p.text || ""}`
         : p.text,
-      references: p.references, inReplyTo: p.inReplyTo,
-      // The conversation it was written in, for a reply (see recordOutbound).
-      threadId: row.email_thread_id || null,
+      references: p.references, inReplyTo: p.inReplyTo, threadIndex: p.threadIndex || null,
+      // The conversation it was written in, for a reply (see recordOutbound),
+      // and the subject the person wrote, which decides whether it stays there.
+      threadId: row.email_thread_id || null, threadSubject: p.subject || "",
       messageIdHeader: p.messageId, sentVia: origin.SENT_VIA.PRAXIS,
       originUserId: row.user_id || null, originSendPoint: p.sendPoint || "user.compose",
     });

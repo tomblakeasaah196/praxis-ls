@@ -1,12 +1,12 @@
 /**
- * One conversation, opened: every message in order, oldest first.
+ * One conversation, opened: every message, newest on top (MBX-02).
  *
- * ── OLDEST FIRST, AND THE LAST ONE EXPANDED ─────────────────────────────────
+ * ── NEWEST ON TOP, THE REST FOLDED ──────────────────────────────────────────
  *
- * A conversation is read the way it happened. Collapsing everything but the
- * latest message is the convention every mail client settled on for the same
- * reason: the thing you came for is almost always the newest thing, and the
- * history is context you want available rather than in your way.
+ * Outlook's default, and the owner's choice (16 Dec 2026): the thing you came
+ * for is almost always the newest email, so it is first and open, and the
+ * history is one-line summaries under it, available rather than in your way.
+ * It used to be oldest first, which opened a long conversation at its start.
  *
  * ── THE ORIGIN TAG IS SHOWN, NOT HIDDEN ─────────────────────────────────────
  *
@@ -605,6 +605,9 @@ function emlName(subject?: string | null): string {
   return `${base || "message"}.eml`;
 }
 
+/** At most this many unread emails open together when a conversation opens. */
+const OPEN_UNREAD_MAX = 3;
+
 function MessageBlock({
   message,
   defaultOpen,
@@ -837,11 +840,11 @@ export function ThreadView({
   const [replying, setReplying] = React.useState<null | "REPLY" | "REPLY_ALL" | "FORWARD">(null);
   React.useEffect(() => { setReplying(null); }, [thread?.email_thread_id]);
 
-  /* Opening Reply brings the composer into view. It lives at the END of the
-   * scrolling correspondence (see the note where it renders), so on a long
-   * thread it starts below the fold. Its wrapper exists before the lazy
-   * composer resolves, and growing downward does not move its top, so one
-   * scroll on open is enough. */
+  /* Opening Reply brings the composer into view. It lives at the top of the
+   * scrolling correspondence (see the note where it renders), and a reader
+   * who scrolled down to an older email would not see it open. Its wrapper
+   * exists before the lazy composer resolves, and growing downward does not
+   * move its top, so one scroll on open is enough. */
   const composerRef = React.useRef<HTMLDivElement>(null);
   const reducedMotion = usePrefersReducedMotion();
   React.useEffect(() => {
@@ -910,6 +913,16 @@ export function ThreadView({
 
   const messages = thread.messages || [];
   const lastIndex = messages.length - 1;
+  /* NEWEST ON TOP (MBX-02, owner decision 16 Dec 2026), Outlook's default. A
+   * long conversation used to open at its oldest email, and the one that
+   * mattered was forty scrolls down. The newest is open; so is the run of
+   * unread mail above the last one the reader opened, up to a few, so two
+   * replies that came in together are both read. Everything older is a
+   * one-line summary that opens on a click. `messages` stays in date order:
+   * who a reply goes to and what it quotes are read from it. */
+  const newestFirst = [...messages].reverse();
+  const unreadRun = newestFirst.findIndex((m) => m.is_read);
+  const opened = Math.max(1, Math.min(OPEN_UNREAD_MAX, unreadRun === -1 ? newestFirst.length : unreadRun));
 
   // Who a reply goes to: the last INBOUND sender, not simply the last message.
   // Replying to your own last message would address the mail to yourself.
@@ -1148,29 +1161,18 @@ export function ThreadView({
             onClose={() => setSummarising(false)}
           />
         )}
-        {messages.map((m, i) => (
-          <MessageBlock
-            key={m.email_message_id}
-            message={m}
-            defaultOpen={i === lastIndex}
-            repairedHtml={repaired[m.email_message_id]}
-            palette={palette}
-            trustedSenders={trustedSenders}
-            onTrust={onTrust}
-            // A `mailto:` opens the composer, which is `create`. A reader
-            // without it is not offered a composer they cannot send from (M12).
-            onMailto={can("create") ? setMailto : undefined}
-            onRepaired={onRepaired}
-          />
-        ))}
-        {/* THE COMPOSER SCROLLS WITH THE CONVERSATION (30 Nov 2026). It was a
+        {/* THE COMPOSER SITS ABOVE THE NEWEST EMAIL (16 Dec 2026), where the
+            reader already is, as Outlook places it with newest on top. Before
+            that it sat at the end of the list, under the newest email.
+
+            THE COMPOSER SCROLLS WITH THE CONVERSATION (30 Nov 2026). It was a
             `shrink-0` footer under this list. From `lg` up the page itself does
             not scroll (see inbox/index.tsx), and a reply composer is taller
             than a laptop's reading pane: the editor alone is 14.4rem. So the
             footer took the whole pane, the correspondence shrank to a sliver,
             Send was clipped off the bottom and nothing anywhere could scroll.
-            At the end of the list, as Gmail places it, the one scrollbar
-            reaches every part of it at any window height. Loaded lazily:
+            Inside the list, the one scrollbar reaches every part of it at any
+            window height. Loaded lazily:
             TipTap and ProseMirror are ~150 kB gzipped and most of the time
             somebody is reading, not writing (see vite.config.ts). */}
         {replying && can("create") && (
@@ -1203,6 +1205,21 @@ export function ThreadView({
             </React.Suspense>
           </div>
         )}
+        {newestFirst.map((m, i) => (
+          <MessageBlock
+            key={m.email_message_id}
+            message={m}
+            defaultOpen={i < opened}
+            repairedHtml={repaired[m.email_message_id]}
+            palette={palette}
+            trustedSenders={trustedSenders}
+            onTrust={onTrust}
+            // A `mailto:` opens the composer, which is `create`. A reader
+            // without it is not offered a composer they cannot send from (M12).
+            onMailto={can("create") ? setMailto : undefined}
+            onRepaired={onRepaired}
+          />
+        ))}
       </div>
 
       {linking && (

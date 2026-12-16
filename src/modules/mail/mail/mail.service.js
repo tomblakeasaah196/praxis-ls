@@ -885,12 +885,14 @@ async function ingestMessage(client, conn, m, {
     direction, headers: m.headers, messageIdHeader: m.messageIdHeader || m.externalMessageId || null,
   });
 
-  // The conversation this belongs to. Provider thread ids are trusted only when
-  // the ADAPTER says it really has them. This read `conn.capabilities`, which is
-  // the database row and has no such method, so it was always {} and Outlook's
-  // conversation id was never used: every Outlook message was a thread of one.
-  const threadKey = threading.threadKeyFor(
-    { ...m, messageIdHeader: originFields.message_id_header }, capabilities,
+  // The conversation this belongs to: the Outlook rule (threading.js). Provider
+  // thread ids are trusted only when the ADAPTER says it really has them. This
+  // read `conn.capabilities`, which is the database row and has no such
+  // method, so it was always {} and Outlook's conversation id was never used:
+  // every Outlook message was a thread of one.
+  const threadIndex = threading.parseThreadIndex(threading.headerValue(m.headers, "thread-index"));
+  const threadKey = await conversationKeyFor(
+    client, conn, { ...m, messageIdHeader: originFields.message_id_header }, capabilities, threadIndex,
   ) || m.externalMessageId;
 
   // Classify once, on the first message of a conversation. A known party always
@@ -934,6 +936,8 @@ async function ingestMessage(client, conn, m, {
     body_text: m.bodyText,
     in_reply_to: m.inReplyTo,
     references_header: threading.normaliseReferences(m.references),
+    thread_index: threadIndex ? threadIndex.value : null,
+    thread_index_guid: threadIndex ? threadIndex.guid : null,
     size_bytes: m.sizeBytes || null,
     has_attachment: Boolean((m.attachments || []).length),
     sent_via: originFields.sent_via,
@@ -970,6 +974,53 @@ async function ingestMessage(client, conn, m, {
   // test passed a complete fixture straight to the hook, which is why it never
   // saw what the sync loop was actually passing.
   return { ...fields, ...row, thread_id: existing.email_thread_id, is_new_thread: existing.message_count === 0 };
+}
+
+/**
+ * The key of the conversation a message joins (MBX-01).
+ *
+ * A provider with its own conversations (Microsoft Graph, Gmail) is believed:
+ * both already split on a changed subject. Otherwise the stored messages
+ * related to this one are looked up and `threading.pickConversation` applies
+ * the Outlook rule: a reply chain with one subject. No match is a new
+ * conversation, keyed on this message.
+ */
+async function conversationKeyFor(client, conn, m, capabilities = {}, threadIndex = null) {
+  if (capabilities.serverThreads && m.providerThreadId) return threading.threadKeyFor(m, capabilities);
+  const guid = threadIndex ? threadIndex.guid : null;
+  const candidates = await threadRepo.conversationCandidates(client, conn.email_connection_id, threading.lookupIds(m), guid);
+  const threadId = threading.pickConversation(m, candidates || [], { threadIndexGuid: guid });
+  if (threadId) {
+    const home = await threadRepo.threadInConnection(client, threadId, conn.email_connection_id);
+    if (home && home.thread_key) return home.thread_key;
+  }
+  return threading.conversationKeyFor(m);
+}
+
+/**
+ * Re-sort the mail stored before the Outlook rule into its conversations, once
+ * per mailbox (MBX-03, owner's yes 16 Dec 2026). `threading.planResort` says
+ * what moves; `threadRepo.applyResort` does it in one transaction. The counts
+ * before and after are kept on the mailbox (`rethread_pass`) and logged, and
+ * every move is in email_rethread_move. Only for a mailbox without server-side
+ * conversations: Microsoft and Google already group by their own rule.
+ */
+async function resortConversations(client, conn) {
+  if (conn.rethread_pass && conn.rethread_pass.done) return null;
+  const id = conn.email_connection_id;
+  const before = await threadRepo.countConversations(client, id);
+  const snapshot = await threadRepo.resortSnapshot(client, id);
+  const plan = threading.planResort(snapshot.messages, snapshot.threads);
+  const applied = await threadRepo.applyResort(client, id, plan);
+  const after = await threadRepo.countConversations(client, id);
+  const record = {
+    done: true, at: new Date().toISOString(), before, after,
+    conversations_found: plan.groups, moved: applied.moved, started: applied.created,
+    removed: applied.removed, kept: plan.kept,
+  };
+  await repo.updateConnection(client, id, { rethread_pass: record });
+  logger.info({ connection: id, ...record }, "[mail] conversations re-sorted by the Outlook rule");
+  return record;
 }
 
 /** Folders whose mail this mailbox sent or is writing. */
@@ -1217,7 +1268,17 @@ async function syncConnection(client, id, ctx = {}) {
   } catch (err) {
     logger.warn({ err, connection: conn.email_connection_id }, "[mail] conversation pass paused");
   }
-  const movesFollow = typeof adapter.locateMessage === "function";
+  // Mail stored before the Outlook rule, re-sorted once (MBX-03). Before the
+  // new mail is read, so it threads against the corrected conversations. Like
+  // the pass above, never what fails a sync: it runs again on the next one.
+  if (!capabilities.serverThreads) {
+    try {
+      await resortConversations(client, conn);
+    } catch (err) {
+      logger.warn({ err, connection: conn.email_connection_id }, "[mail] conversation re-sort paused");
+    }
+  }
+    const movesFollow = typeof adapter.locateMessage === "function";
   // Only a provider whose ids used to be the mutable kind can hold a copy
   // stored under one (see `adoptLegacyCopy`).
   const legacyIds = typeof adapter.translateIds === "function";
@@ -1834,6 +1895,10 @@ async function reply(client, input = {}) {
   if (!original) throw new AppError("NOT_FOUND", "message not found", 404);
   const subject = /^re:/i.test(original.subject || "") ? original.subject : `Re: ${original.subject || ""}`.trim();
   const prep = await prepareSend(client, conn, { actor, sendPoint, slug, to: original.from_address, subject });
+  // Outlook's own headers, so the reply files under the same conversation in
+  // the recipient's Outlook (MBX-04).
+  const th = threading.outgoingThreadHeaders({ parent: original, subject });
+  const headers = { ...prep.headers, ...outlookHeaders(th) };
   const adapter = await resolveAdapter(client, conn);
   let res;
   try {
@@ -1841,7 +1906,7 @@ async function reply(client, input = {}) {
       to: original.from_address, subject, bodyHtml: html, bodyText: text,
       references: original.references_header || [],
       inReplyTo: original.message_id_header || original.external_message_id,
-      messageId: prep.messageId, headers: prep.headers,
+      messageId: prep.messageId, headers,
     });
   } catch (err) {
     throw explainSendError(err, conn);
@@ -1850,6 +1915,7 @@ async function reply(client, input = {}) {
   await recordOutbound(client, conn, {
     ...res, to: original.from_address, subject, html, text,
     threadId: original.email_thread_id || null,
+    inReplyTo: th.inReplyTo, references: th.references, threadIndex: th.threadIndex,
     messageIdHeader: prep.messageId, sentVia: origin.SENT_VIA.PRAXIS,
     originUserId: actor.user_id || null, originSendPoint: prep.sendPoint || "user.compose",
   });
@@ -1861,27 +1927,41 @@ async function reply(client, input = {}) {
   return res;
 }
 
+/** Thread-Topic and Thread-Index as headers, for the ones `outgoingThreadHeaders` produced. */
+function outlookHeaders(th) {
+  const out = {};
+  if (th && th.threadTopic) out["Thread-Topic"] = th.threadTopic;
+  if (th && th.threadIndex) out["Thread-Index"] = th.threadIndex;
+  return out;
+}
+
 async function recordOutbound(client, conn, m) {
   // A sent message is a message like any other: it joins (or starts) a thread and
   // lands in SENT. Recording it here rather than waiting for the Sent-folder sync
   // means it appears immediately, and the dedup index absorbs the copy the sync
   // brings back a minute later.
   const to = Array.isArray(m.to) ? m.to : String(m.to || "").split(/[,;]\s*/).filter(Boolean);
-  const threadKey = threading.threadKeyFor({
-    providerThreadId: m.providerThreadId,
-    references: m.references, inReplyTo: m.inReplyTo,
-    messageIdHeader: m.messageIdHeader || m.externalMessageId,
-  }, { serverThreads: Boolean(m.providerThreadId) }) || m.threadKey || m.externalMessageId;
+  // The subject the person wrote: a sandbox send prefixes the stored one.
+  const ruleSubject = m.threadSubject !== undefined ? m.threadSubject : m.subject;
+  const threadIndex = threading.parseThreadIndex(m.threadIndex);
 
-  // A reply belongs in the conversation it was written in. Computing the key
-  // again usually lands there, but not when that conversation was keyed some
-  // other way (an Outlook thread kept apart by the 14430 pass because it is
-  // linked to a record): the reply would open a second thread beside the one
-  // the person was looking at.
+  // A reply belongs in the conversation it was written in, while its subject
+  // is that conversation's. Computing the key again usually lands there, but
+  // not when that conversation was keyed some other way (an Outlook thread
+  // kept apart by the 14430 pass because it is linked to a record): the reply
+  // would open a second thread beside the one the person was looking at. A
+  // CHANGED subject is a new conversation, here as in the recipient's Outlook
+  // (MBX-01): the Outlook rule decides, as for mail that arrives.
   const written = m.threadId
     ? await threadRepo.threadInConnection(client, m.threadId, conn.email_connection_id)
     : null;
-  const thread = written || await threadRepo.upsertThread(client, {
+  const stays = written && threading.sameSubject(written.subject, ruleSubject) ? written : null;
+  const threadKey = stays ? null : (await conversationKeyFor(client, conn, {
+    providerThreadId: m.providerThreadId,
+    references: m.references, inReplyTo: m.inReplyTo, subject: ruleSubject,
+    messageIdHeader: m.messageIdHeader || m.externalMessageId, externalMessageId: m.externalMessageId,
+  }, { serverThreads: Boolean(m.providerThreadId) }, threadIndex)) || m.threadKey || m.externalMessageId;
+  const thread = stays || await threadRepo.upsertThread(client, {
     email_connection_id: conn.email_connection_id,
     thread_key: threadKey,
     subject: threading.baseSubject(m.subject),
@@ -1911,6 +1991,12 @@ async function recordOutbound(client, conn, m) {
     sent_via: m.sentVia || null,
     origin_user_id: m.originUserId || null,
     origin_send_point: m.originSendPoint || null,
+    // What a reply to this is looked up by, and what Praxis's next reply
+    // continues (MBX-04).
+    in_reply_to: m.inReplyTo || null,
+    references_header: threading.normaliseReferences(m.references),
+    thread_index: threadIndex ? threadIndex.value : null,
+    thread_index_guid: threadIndex ? threadIndex.guid : null,
     received_at: new Date(),
   };
   const row = await threadRepo.insertMessage(client, fields);
@@ -2419,6 +2505,8 @@ module.exports = {
   // importing this module — outbox.service must stay loadable, and testable,
   // without dragging in every provider adapter.
   resolveAdapter, recordOutbound, explainSendError,
+  // The one-time re-sort (MBX-03), for its test and the read-only plan script.
+  resortConversations,
   // Exported for its test: the third refused sign-in reaches Faults as the
   // organisation's own setting (tests/unit/tell-tenant.test.js).
   syncFailed,

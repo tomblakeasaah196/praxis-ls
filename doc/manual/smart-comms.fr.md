@@ -335,7 +335,7 @@ Elle affiche les boîtes mail connectées dans [Email Setup](#sc-setup).
 | **Notices** | Les e-mails automatiques, par exemple les avis d'arrivée et les messages système, tenus à l'écart de votre **Inbox** |
 | **Filter** (« Filtrer ») | Affiche **All Mail** (« Tout le courrier »), ou seulement **Unread** (« Non lu »), **Starred** (« Favori ») ou **With Attachments** |
 | **Select all conversations** (« Tout sélectionner ») | Coche toutes les conversations de la page, pour agir sur elles en une seule fois |
-| Une conversation | Le nom de l'expéditeur, depuis combien de temps, l'objet, ses premiers mots, et une étoile. En gras : non lue |
+| Une conversation | Qui a écrit en dernier (**You**, « Vous », quand c'est vous), depuis combien de temps, l'objet, ses premiers mots, et une étoile. Pointez le nom pour voir tous les participants. En gras : non lue |
 
 [Vidéo : choisir une boîte mail et ses dossiers](video:sc2-mail-and-setup@00:27)
 
@@ -347,8 +347,11 @@ Elle affiche les boîtes mail connectées dans [Email Setup](#sc-setup).
 2. Une coche dans un bouclier, **Verified Sender** (« Expéditeur vérifié »), signifie que l'adresse de
    l'expéditeur a été vérifiée. Les images d'un expéditeur non vérifié sont retenues jusqu'à ce que vous
    appuyiez sur **Show Images** (« Afficher les images »).
-3. Les messages plus anciens d'une longue conversation sont repliés : appuyez sur **Show the earlier
-   messages** (« Afficher les messages précédents »).
+3. L'e-mail le plus récent est en haut et ouvert. Les plus anciens sont repliés en dessous, une ligne
+   chacun : appuyez sur l'un d'eux pour l'ouvrir.
+4. Une réponse dont l'objet a été changé devient une nouvelle conversation, comme dans Outlook. Un
+   e-mail sur un nouveau sujet écrit dans un ancien échange a sa propre place dans la liste, et ses
+   réponses aussi.
 
 | Bouton | Ce qu'il fait |
 |---|---|
@@ -367,7 +370,9 @@ Elle affiche les boîtes mail connectées dans [Email Setup](#sc-setup).
 1. Ouvrez [Smart Comms · Mail](/comms/mail) et appuyez sur **Compose** (« Rédiger »), ou sur **Reply**
    (« Répondre ») dans une conversation.
 2. Choisissez **Send From** quand vous pouvez envoyer depuis plusieurs boîtes mail.
-3. Remplissez **To** (« À »), l'objet et votre message. Votre signature est ajoutée pour vous.
+3. Remplissez **To** (« À »), l'objet et votre message. Votre signature est ajoutée pour vous. Dans
+   une réponse, gardez l'objet pour rester dans la conversation ; un nouvel objet en ouvre une
+   nouvelle, pour vous et pour vos destinataires.
 4. Joignez des fichiers si besoin.
 5. Envoyez. Pendant quelques secondes, vous pouvez encore annuler l'envoi ; ensuite, l'e-mail part.
 
