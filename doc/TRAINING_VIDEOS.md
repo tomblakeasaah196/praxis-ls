@@ -22,6 +22,7 @@ paper (how a line is spoken, how a subtitle splits, the cast, that a scene is wh
 | Monitor, part 2: Signaler un problème (Report a Problem, the tickets, Praxis's answer, Rate the Fix, phone) | `mt2-support.js` | Filmed 09/12/2026, 4:08, 9 chapters; manifest in `doc/manual/videos/`, moments in Support & Feedback's chapter; for JBS Praxis to upload in Help Videos (§5) |
 | Master Data, part 1: Vos clients et vos fournisseurs (Configure and Master Data's sections, finding and adding a client, a client's page and its tabs, papers and scans, a draft activated, the Client Actions menu, a LIVE change and its approval chain, suppliers and their bank, an import) | `mdp1-clients-and-suppliers.js` | Filmed 15/12/2026, 11:31, 11 chapters; manifest in `doc/manual/videos/`, moments in Master Data's two chapters; for JBS Praxis to upload in Help Videos (§5) |
 | Master Data, part 2: Vos sociétés (Corporate Entities: the header, figures and tabs, Edit Details and Change Status, a tax registration and its Filing Calendar, Letterhead and Banking & Treasury) | `mdp2-your-companies.js` | Filmed 15/12/2026, 4:47, 6 chapters; manifest in `doc/manual/videos/`, moments in Master Data's parties chapter; for JBS Praxis to upload in Help Videos (§5) |
+| Library: La bibliothèque (Documents: the tiles and areas, search, opening a file, its versions and activity, Upload Documents, removing a supplier's old paper, the Activity view; Trash: Restore, Delete for Good, the nightly purge, an Accountant's Trash; phone) | `lib1-library.js` | Filmed 15/12/2026, 5:11, 9 chapters; manifest in `doc/manual/videos/`, 14 moments in the Library chapter; for JBS Praxis to upload in Help Videos (§5) |
 | Master Data, part 4: Vos services, coûts et tarifs (Service Types and a service's page, its milestone chain, its lines and money; the Financial Dictionary, its codes and posting rules; Expense Rates, a rate set for later and withdrawn; the dictionary and a line's rates on a phone) | `mds1-services-costs-rates.js` | Filmed 16/12/2026, 6:03, 7 chapters; manifest in `doc/manual/videos/`, 13 moments in Master Data's services chapter; for JBS Praxis to upload in Help Videos (§5). Part 3 is group 2's, to come |
 
 ---
@@ -119,6 +120,7 @@ Add people in `cast.js`, never in a scene, so the next video meets the same coll
 | `brice` | Brice Mbarga | Import Operations Lead | OPERATIONS |
 | `carine` | Carine Fokou | Export Operations Lead | OPERATIONS |
 | `serge` | Serge Ndzana | Finance Manager | FINANCE |
+| `lydie` | Lydie Abena | Accountant | ACCOUNTANT |
 
 Nadège is the newest colleague (hired 02/11/2026): she is invited, not given a password, so a video can
 show her accepting the invitation. Everyone else has the filming password (`VIDEO_PASSWORD`, default in
@@ -350,13 +352,25 @@ the words say "your company"). `tests/unit/video-tooling.test.js` refuses a line
 36. **`MSYS_NO_PATHCONV=1` reaches further than the route.** Git Bash needs it so `/master/clients` is not turned into
     a Windows path, but exported, it also stops `/c/Users/...` being converted for the next `node` command, which
     then cannot find its script. Set it on the `make.js` call only.
-37. **A figure that opens a sheet on a phone.** On a phone, a dictionary line's **Rates** figure opens a sheet of its
+37. **A sign-in's refresh cut off by the first page.** The shell refreshes its session as soon as it has signed in.
+    When the shot's first `page.goto` lands while that refresh is in the air, the browser drops the answer, the next
+    page retries with the token the server has already rotated, and the server reads that as a stolen token and
+    closes the session: the take films the sign-in page. `signIn` now waits until no `/api/` request has been in
+    flight for a moment (`film.quietApi`). `waitForLoadState("networkidle")` is no help: it returns at once once
+    it has been reached.
+38. **The tenant's host has more than one port.** The page talks to the server on 8080, but its live socket is
+    upgraded to `wss://` on 443, because the filming browser treats the tenant's origin as secure. A host rule that
+    maps only 8080 sends the socket to the real address, and in a cloud session through the proxy, which reaches the
+    deployed tenant: it refuses the copy's token, the shell refreshes again and again, and the session is closed for
+    reuse. `browser.localArgs` maps every port of the tenant's host to this machine and keeps it off the proxy;
+    `film.js` and `scripts/guide/shoot.js` both launch with it.
+39. **A figure that opens a sheet on a phone.** On a phone, a dictionary line's **Rates** figure opens a sheet of its
     rates (**In force**, **Scheduled**) rather than going to Expense Rates as on the desktop. Film what the phone does;
     the take waited fifteen seconds for **Sea Carriers** on a screen that was never opened.
-38. **One chat's ground can stop another's pictures.** `guide:shots` runs every area's ground first, so a check a
+40. **One chat's ground can stop another's pictures.** `guide:shots` runs every area's ground first, so a check a
     filming copy has and another chat's copy did not stops the lot: `ensureMasterDataMoney` set a bank account
     verified with no `verified_by`, refused by `chk_treasury_verified_stamped`. Fix it in place and pin it.
-39. **A take that withdraws needs something to withdraw.** The Withdraw shot is given its rate by its own ground
+41. **A take that withdraws needs something to withdraw.** The Withdraw shot is given its rate by its own ground
     (`resetMasterDataServicesTakes(log, { later })`) rather than relying on the shot before it, so it can be filmed
     again alone.
 
@@ -408,6 +422,11 @@ Each is fixed on the video's branch, in the screen's own code, and listed here.
 | 15/12/2026 | **Corporate Entity** picker (New Client, a nested entity's parent) | Each company read its code and name joined by an em dash, in copy a tenant reads | Fixed the same day: "SBX · Smart Logistics Sandbox SARL", as the entity list writes it (`entity-picker.tsx`); `entity-picker.test.tsx`, `corporate-entities.pickers.test.tsx` |
 | 15/12/2026 | New Corporate Entity, Edit Corporate Entity | The form's button read **Create entity** and **Save changes**, where every other form of the area says **Create Client** and **Save Changes** | Fixed the same day: **Create Entity**, **Save Changes** (`corporate-entities.tsx`), and the chapter's step; `corporate-entities.pickers.test.tsx` |
 | 15/12/2026 | `scripts/video/ground.js` | Arlette (Sales) could not add a client on the filming copy: the copy predates seed `909993`'s new-company defaults (§6.33) | Fixed the same day: `newCompanyPartyGrants` applies the seed's statements to both schemas from `ensureMasterDataParties`; `video-tooling.test.js` |
+| 15/12/2026 | Library, **Upload Documents** | When every file was in, the window closed at once and nothing said so: the progress ending in *Upload complete* was never seen, and the operator had to find the file in the list to know it had arrived | Fixed the same day: a message says what arrived, "Customs Brokerage Agreement 2027 is in the Library." or "3 documents are in the Library." (`arrivedMessage`, `document-upload.tsx`), and the chapter's step; `library-audit.test.tsx` |
+| 15/12/2026 | Library, Trash, **Delete for Good** | The confirmation's title carried the document's whole name and was cut off in the middle of it | Fixed the same day: "Delete this document for good?", with the name in the body (`trash.tsx`); `trash.test.tsx` |
+| 15/12/2026 | `scripts/video/browser.js` | A take signed out half way: the live socket left on port 443, which the host rule did not map, went through the cloud's proxy to the deployed tenant and set off a run of refreshes (§6.38) | Fixed the same day: `localArgs`, used by `film.js` and `shoot.js`; `video-tooling.test.js` |
+| 15/12/2026 | `scripts/video/film.js` | Lydie's Trash filmed the sign-in page: the shot's first page cut off the sign-in's own refresh, and the retry was read as a reused token (§6.37) | Fixed the same day: `signIn` waits for the API to be quiet (`quietApi`); `video-tooling.test.js` |
+| 15/12/2026 | `scripts/video/ground.js` | **Activity**'s **Downloaded** listed Brice's download of the port tariff twice: `ensureLibraryData` wrote it on version 1, then again on version 2 once a new version was added | Fixed the same day: once, on the newest version; `video-tooling.test.js` |
 | 16/12/2026 | Service Types, a service's **Commercial** tab | Sea Freight Import read a **Realised Margin** of -305.1%: one file still in progress had 88.5M of freight and customs in the ledger and nothing billed, another was billed 21.8M, and the margin set every file's cost against that one invoice | Fixed the same day: the margin counts the ledger of the billed files only (`actual_billed` in `service_type_commercial.repo.js`); **Actual Cost** is still the whole ledger; `service-type-commercial.test.js` |
 | 16/12/2026 | Financial Dictionary, a #D line's page | The header read "Disbursement · Active · Disbursement": the direction pill, then the débours flag every #D line carries | Fixed the same day: the flag is drawn only on a line of another direction (`financial-dictionary.tsx`); `financial-dictionary-header.test.tsx` |
 | 16/12/2026 | Expense Rates, the rate grid | In the 20' column a rate and the day of the next one broke over five lines ("1,720,000" over "XAF", "Jan" over "2027") | Fixed the same day: a figure and a day keep their spaces (`expense-rates.tsx`); `expense-rates.test.tsx` |
@@ -544,6 +563,24 @@ the entity picker, the entity form's sentence-case buttons), each with a test, a
 are new. The chapter was corrected where the screen differs: a paper's **Number** is given on save and it has no
 issuer field, **Load** is confirmed with **Load Clients**, and **Verify** on a paper is the approver's.
 
+**15/12/2026 · Library: La bibliothèque** (`lib1-library.js`), on the same local copy as Master Data, after the
+area's audit, its fixes and its chapter (#871). The shape followed the chapter; no question round. Josiane Ekambi
+throughout, Lydie Abena (the Accountant added for the chapter) for one Trash shot. Documents: the tiles and the
+areas, a licence found by its number, **Download** and **Open Record**, the file's details and **Activity**, the
+port tariff's **Versions** and **Upload New Version**; **Upload Documents** with a contract made for the take
+(**No Record**, **Area** Operations, a title and tags, **Upload** and its message); Maersk's old taxpayer card ticked
+and removed, with its confirmation; the **Activity** view and **Downloaded**. Trash: **Days Left**, **Restore** on
+the 2025 tariff, **Delete for Good** on the 2023 licence, the nightly purge, and Lydie's Trash, which holds only
+what she may remove. On the phone: the tiles swiped sideways, a document opened full screen, **Close**.
+`ground.resetLibraryTakes` undoes every take (the uploaded contract, the removed paper, the restored and deleted
+ones) and grounds the data again, so a shot can be filmed on its own. 51 lines (799 French words), 8 filmed shots
+and two cards, 5 minutes 11 seconds, 9 chapters, 13 MB, -16.3 LUFS, 1920 × 1080, with its manifest, two VTT files
+and a poster; 14 moments in `library.md` and its French.
+
+Two defects in the product were fixed on the branch (§7: no word when an upload finished, a cut-off confirmation
+title), each with a test, and three in the tooling, two of which signed a take out; §6.37 and §6.38 are new. The
+two fixes touched the Library's screens, so five of the chapter's pictures were retaken and looked at.
+
 **16/12/2026 · Master Data, group 3: Service Types, Financial Dictionary and Expense Rates**
 (`mds1-services-costs-rates.js`), on the same local copy, after the area's audit (decisions D1 to D7 in
 `doc/MASTER_DATA_SERVICES_AUDIT_2026-12-15.md`) and its chapter (#872, #877). Josiane finds Sea Freight Import and
@@ -556,8 +593,8 @@ Posting**, and the **New Item** form with **+ Rule**; on Expense Rates he sets C
 `ground.ensureMasterDataServices` sets the rates the chapter shows and `resetMasterDataServicesTakes` withdraws what a
 take left. 56 lines (about 930 French words), 7 filmed shots and two cards, 6 minutes 3 seconds, 7 chapters, 16 MB,
 -16.3 LUFS, 1920 × 1080, with its manifest, two VTT files and a poster; 13 moments in `master-data-services.md` and its
-French. Three defects in the product were fixed on the branch (§7), each with a test, and one in the ground; §6.37 to
-§6.39 are new. The five pictures whose screens changed were retaken.
+French. Three defects in the product were fixed on the branch (§7), each with a test, and one in the ground; §6.39 to
+§6.41 are new. The five pictures whose screens changed were retaken.
 
 - [x] Plan, build the tooling, write, film and check part 1.
 - [x] Part 2 (safer sign-in), the same day.
@@ -579,6 +616,7 @@ French. Three defects in the product were fixed on the branch (§7), each with a
 - [x] 09/12/2026 · Smart Comms, parts 1 and 2 (`sc1-chat-and-calls.js`, `sc2-mail-and-setup.js`), with their manifests and the chapter's `video:` moments.
 - [x] 09/12/2026 · Monitor, parts 1 and 2 (`mt1-control-tower.js`, `mt2-support.js`), with their manifests and the two chapters' `video:` moments.
 - [x] 15/12/2026 · Master Data, group 1, parts 1 and 2 (`mdp1-clients-and-suppliers.js`, `mdp2-your-companies.js`), with their manifests and the two chapters' `video:` moments.
+- [x] 15/12/2026 · Library (`lib1-library.js`), with its manifest and the chapter's `video:` moments.
 - [x] 16/12/2026 · Master Data, group 3, part 4 (`mds1-services-costs-rates.js`), with its manifest and the services chapter's `video:` moments.
 - [ ] What follows is JBS Praxis's to choose (the day-to-day modules). The closing card says "le travail de tous les jours"
       and promises no particular video.
