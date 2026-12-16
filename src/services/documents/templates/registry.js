@@ -17,7 +17,7 @@ const quotationDocument = require("./quotation-document");
 const payslipDocument = require("./payslip");
 const salaryAdvanceAgreement = require("./salary-advance-agreement");
 const employmentContract = require("./employment-contract");
-const facts = require("./document-facts");
+const documentFacts = require("./document-facts");
 
 const has = (v) => v !== undefined && v !== null;
 // The empty-value marker in a cell, not copy.
@@ -2390,7 +2390,7 @@ const EMAIL_TOKENS = (data = {}, entity = {}, language = "fr") => {
     period: monthText(data.period_code, language) || (data.period_from && data.period_to ? `${k.dateFmt(data.period_from)} ${language === "fr" ? "au" : "to"} ${k.dateFmt(data.period_to)}` : ""),
     // Whoever the document is addressed to, by the same reading the file name
     // and the View page use: a contract's `party` is a label, not a name.
-    party_name: facts.partyName(null, data) || "",
+    party_name: documentFacts.partyName(null, data) || "",
     entity_name: entity.legal_name || "",
   };
 };
