@@ -42,6 +42,18 @@ import { MentionText } from "./mention-text";
  * `javascript:`, `data:` and `file:` are refused at the tokenizer, so there is no
  * path from a message body to a `href` that executes. No `dangerouslySetInnerHTML`
  * appears in this feature, and adding one would need a very good day.
+ *
+ * ── NO BARE TEXT, SO A PAGE TRANSLATOR CANNOT CRASH THE CHAT ──────────────
+ *
+ * Every run of words is drawn inside its own `<span>`, never as a bare text
+ * node beside other children. A browser's page translator (Edge, Chrome)
+ * swaps the text nodes it translates for `<font>` elements of its own. React
+ * still holds the old text nodes, and the next time it removes or moves one
+ * (the members arrive and a name becomes an @ chip, an edit lands) it calls
+ * `removeChild` on a node that is no longer there, and the whole Smart Comms
+ * screen came down with it (SmartLS, Edge, 16 Dec 2026). A translator changes
+ * what is INSIDE an element and leaves the element where it is, so React only
+ * ever adds and removes elements here, and those are still in place.
  */
 
 type DetectedLink = ReturnType<typeof linkDetect.extractLinks>[number];
@@ -130,18 +142,19 @@ function AppLink({ link, mine }: { link: DetectedLink; mine: boolean }) {
 /** One text node, with its links turned into elements. */
 function renderText(text: string, mine: boolean): React.ReactNode {
   const found = linkDetect.extractLinks(text);
-  if (!found.length) return text;
+  // Words always in an element of their own: see "NO BARE TEXT" above.
+  if (!found.length) return <span>{text}</span>;
   const out: React.ReactNode[] = [];
   let cursor = 0;
   found.forEach((link, i) => {
-    if (link.start > cursor) out.push(text.slice(cursor, link.start));
+    if (link.start > cursor) out.push(<span key={`w${cursor}`}>{text.slice(cursor, link.start)}</span>);
     const key = `${link.start}-${i}`;
     if (link.kind === "app") out.push(<AppLink key={key} link={link} mine={mine} />);
     else if (link.kind === "mail") out.push(<MailLink key={key} link={link} mine={mine} />);
     else out.push(<ExternalLink key={key} link={link} mine={mine} />);
     cursor = link.end;
   });
-  if (cursor < text.length) out.push(text.slice(cursor));
+  if (cursor < text.length) out.push(<span key={`w${cursor}`}>{text.slice(cursor)}</span>);
   return out;
 }
 
@@ -179,7 +192,7 @@ export function MessageText({ body, mine = false }: { body: string; mine?: boole
           )}
         </p>
       );
-    return node.text || null;
+    return node.text ? <span key={key}>{node.text}</span> : null;
   };
   return (
     <div className="break-words [overflow-wrap:anywhere]">
