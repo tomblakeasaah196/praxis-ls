@@ -411,6 +411,7 @@ module.exports = {
                 WHEN 'client' THEN '/master/clients?focus=' || pcr.party_id::text
                 WHEN 'supplier' THEN '/master/suppliers?focus=' || pcr.party_id::text
                 WHEN 'corporate_entity' THEN '/master/corporate-entities/' || pcr.party_id::text
+                WHEN 'treasury_account' THEN '/master/treasury-accounts/' || pcr.party_id::text
               END) AS open_url,
               lr.kind       AS leave_kind,
               lr.starts_on  AS leave_starts,

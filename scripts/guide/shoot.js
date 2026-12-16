@@ -514,6 +514,9 @@ async function main() {
     await ground.ensureSandboxData(console.warn);
     // One complete client and supplier, a draft, the company's VAT registration and bank (Master Data parties).
     await ground.ensureMasterDataParties(console.warn);
+    // Treasury accounts in their categories on postable ledger accounts, the primary bank complete with its
+    // signatories, papers and a month of entries, a wallet left to verify (Master Data money, audit G-01).
+    await ground.ensureMasterDataMoney(console.warn);
     // Expense rates with a history and a scheduled rate, on two lines (Master Data services, audit G-01).
     await ground.ensureMasterDataServices(console.warn);
     await ground.ensureWorkspaceData(console.warn);

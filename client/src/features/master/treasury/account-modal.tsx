@@ -27,24 +27,39 @@
  *
  *   entity_id    the account belongs to the corporate entity it was opened for
  *   category_id  the category chose the CoA parent, and the leaf is already
- *                minted under it — moving it would strand posted journal lines
+ *                minted under it — moving it would strand posted journal lines.
+ *                EXCEPT (owner decision D8, 15/12/2026): an account with NO
+ *                category may pick one ONCE, of its own kind. The server
+ *                enforces it (CATEGORY_FIXED, CATEGORY_KIND_MISMATCH).
+ *
+ * In LIVE a change to the bank identity (bank name, account number, IBAN,
+ * SWIFT/BIC, MoMo number and network) waits for the Treasury approval chain
+ * (owner decision D2): the save answers 202 and the toast says "sent for
+ * approval" instead of claiming it changed.
  *
  * Renaming the account DOES rename its CoA leaf (the service keeps them in
  * sync), so the trial balance stays legible after a correction.
  */
 import * as React from "react";
-import { tr } from "@/lib/i18n";
+import { tr, tv } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
+import { PlusIcon } from "@/components/ui/icons";
 import { DateField } from "@/components/ui/date-field";
 import { Modal, Field, Select } from "@/components/ui/modal";
 import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";
 import { ErrorState } from "@/components/ui/states";
+import { Callout } from "@/components/ui/callout";
+import { Pill } from "@/components/ui/pill";
+import { CurrencySelect } from "@/components/currency-select";
+import { useBaseCurrency } from "@/lib/use-base-currency";
+import { sentForApproval } from "@/features/masterdata/pending-changes";
 import { SearchSelect } from "@/components/ui/search-select";
 import { errMsg, useList, type Row } from "@/lib/use-resource";
 import { useToast } from "@/components/ui/toast";
 import { cell } from "@/lib/format";
 import * as api from "@/lib/treasury-api";
+import { missingFields } from "./treasury-helpers";
 import { useCan } from "@/lib/route-access";
 import { NewCategoryModal } from "./new-category-modal";
 
@@ -67,11 +82,19 @@ const dateStr = (v: string | null | undefined) =>
  *  wrong value in place, which is the exact bug the edit button exists to fix. */
 const orNull = (s: string) => (s.trim() === "" ? null : s.trim());
 
+
+const PERMANENT = () => (
+  <Pill tone="mute" className="ml-1.5 align-middle">
+    {tr("Permanent")}
+  </Pill>
+);
+
 export function AccountModal({
   open,
   onClose,
   editing = null,
   custodianName = null,
+  hasEntries = false,
   onSaved,
 }: {
   open: boolean;
@@ -81,12 +104,19 @@ export function AccountModal({
   /** Display name for `editing.custodian_user_id`, so the picker shows who is
    *  currently on the hook rather than looking empty. */
   custodianName?: string | null;
+  /** The account has posted entries, so an opening balance correction needs a reason (TF-01). */
+  hasEntries?: boolean;
   onSaved: (row: api.TreasuryAccountRich) => void;
 }) {
   const isEdit = editing !== null && editing !== undefined;
+  // D8: an account with no category may pick one, once.
+  const pickCategory = !isEdit || !editing?.category_id;
+  const base = useBaseCurrency();
   // "Mark as primary" is a second call, POST /:id/primary, which is `edit`:
   // a role that may only create an account is not offered a flag it cannot set.
-  const canMarkPrimary = useCan("MOD-09")("edit");
+  const canTreasury = useCan("MOD-09");
+  const canMarkPrimary = canTreasury("edit");
+  const canNewCategory = canTreasury("create");
   const { rows: entities } = useList("/entities");
   const [cats, setCats] = React.useState<api.TreasuryCategory[] | null>(null);
   React.useEffect(() => {
@@ -116,7 +146,7 @@ export function AccountModal({
   const [entityId, setEntityId] = React.useState("");
   const [categoryId, setCategoryId] = React.useState("");
   const [label, setLabel] = React.useState("");
-  const [currency, setCurrency] = React.useState("XAF");
+  const [currency, setCurrency] = React.useState("");
 
   // Bank identity
   const [bankName, setBankName] = React.useState("");
@@ -145,6 +175,7 @@ export function AccountModal({
   // Opening + statement
   const [openBal, setOpenBal] = React.useState("");
   const [openDate, setOpenDate] = React.useState("");
+  const [openReason, setOpenReason] = React.useState("");
   const [stmtDay, setStmtDay] = React.useState("");
   const [markPrimary, setMarkPrimary] = React.useState(false);
 
@@ -160,7 +191,9 @@ export function AccountModal({
     setEntityId(a ? String(a.entity_id) : "");
     setCategoryId(a?.category_id ? String(a.category_id) : "");
     setLabel(str(a?.label));
-    setCurrency(a?.currency ? String(a.currency) : "XAF");
+    // TF-03: a new account starts in the company's base currency, not a
+    // hard-coded XAF.
+    setCurrency(a?.currency ? String(a.currency) : base);
     setBankName(str(a?.bank_name));
     setBranch(str(a?.branch));
     setAcctNum(str(a?.account_number));
@@ -179,6 +212,7 @@ export function AccountModal({
     setMomoFeeAccount(str(a?.momo_fee_account));
     setOpenBal(numStr(a?.opening_balance));
     setOpenDate(dateStr(a?.opening_date));
+    setOpenReason("");
     setStmtDay(a?.statement_day != null ? String(a.statement_day) : "");
     setMarkPrimary(false);
     setError(null);
@@ -187,6 +221,11 @@ export function AccountModal({
     // wipe half-typed corrections out from under the user.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, editing?.treasury_account_id, custodianName]);
+
+  // The base currency may land after the form opened.
+  React.useEffect(() => {
+    if (open && !isEdit && !currency) setCurrency(base);
+  }, [open, isEdit, currency, base]);
 
   const category = React.useMemo(
     () =>
@@ -210,11 +249,23 @@ export function AccountModal({
       ? category.requires_custodian === true
       : editing?.category_requires_custodian === true;
 
-  const canSubmit =
-    !!label.trim() &&
-    (isEdit || (!!entityId && !!categoryId)) &&
-    (!needCust || !!custodian) &&
-    !busy;
+  // TF-01: correcting the opening balance of an account with posted entries
+  // needs a reason, which the server records in the audit ledger.
+  const openingChanged =
+    isEdit && openBal.trim() !== "" && Number(openBal) !== Number(editing?.opening_balance ?? 0);
+  const missing = missingFields({
+    isEdit,
+    entityId,
+    categoryId,
+    label,
+    needCust,
+    custodian,
+    showMomo,
+    momoNetwork,
+    reasonRequired: openingChanged && hasEntries,
+    reason: openReason,
+  });
+  const canSubmit = missing.length === 0 && !busy;
 
   async function submit() {
     setBusy(true);
@@ -222,7 +273,11 @@ export function AccountModal({
     try {
       const saved = isEdit ? await submitEdit() : await submitCreate();
       toast.success(
-        isEdit ? "Treasury account updated" : "Treasury account created",
+        !isEdit
+          ? tr("Treasury account created")
+          : sentForApproval(saved)
+            ? tr("Saved. The bank details were sent for approval.")
+            : tr("Treasury account updated"),
       );
       onSaved(saved);
       onClose();
@@ -276,11 +331,10 @@ export function AccountModal({
       // a treasury_account is not a lightweight action, and the row is
       // recoverable state; a lie about "primary" is not.
       try {
-        await api.setAccountPrimary(created.treasury_account_id);
+        const primary = await api.setAccountPrimary(created.treasury_account_id);
+        if (sentForApproval(primary)) toast.success(tr("Making it the primary account was sent for approval."));
       } catch (e) {
-        toast.error(
-          `Account created, but couldn't set it as primary — ${errMsg(e)}`,
-        );
+        toast.error(`${tr("The account was created but could not be made primary.")} ${errMsg(e)}`);
       }
     }
     return created;
@@ -294,6 +348,7 @@ export function AccountModal({
     // chance to see them.
     const patch: api.UpdateAccountBody = { label: label.trim() };
     if (currency.trim()) patch.currency = currency.trim().toUpperCase();
+    if (!a.category_id && categoryId) patch.category_id = categoryId;
     if (showBank) {
       patch.bank_name = orNull(bankName);
       patch.branch = orNull(branch);
@@ -322,6 +377,7 @@ export function AccountModal({
     // with a 0 default), so a blank box means "leave it alone" rather than
     // "clear it" — type 0 to zero it out.
     if (openBal.trim() !== "") patch.opening_balance = Number(openBal);
+    if (openingChanged && openReason.trim()) patch.opening_balance_reason = openReason.trim();
     patch.opening_date = openDate ? openDate : null;
     patch.statement_day = stmtDay.trim() === "" ? null : Number(stmtDay);
 
@@ -330,7 +386,7 @@ export function AccountModal({
 
   const entityText = (en: Row) =>
     en.code
-      ? `${cell(en.code)} — ${cell(en.legal_name ?? en.name ?? en.entity_id)}`
+      ? `${cell(en.code)} · ${cell(en.legal_name ?? en.name ?? en.entity_id)}`
       : cell(en.legal_name ?? en.name ?? en.entity_id);
   const entityLabel = (() => {
     const en = (entities || []).find((e) => String(e.entity_id) === entityId);
@@ -344,27 +400,57 @@ export function AccountModal({
   // say it out loud instead of letting a verified badge vouch for edited data.
   const showVerifiedWarning = isEdit && editing?.is_verified === true;
 
+  // D8: on an account with no category, only a category of its own kind.
+  const choosable = (cats || []).filter(
+    (c) => !isEdit || !editing?.kind || c.legacy_kind === editing.kind,
+  );
+  const builtIn = choosable.filter((c) => c.is_system);
+  const ours = choosable.filter((c) => !c.is_system);
+  const categoryOptions = (
+    <>
+      <option value="">{tr("Choose a category")}</option>
+      {builtIn.length > 0 && (
+        <optgroup label={tr("Built-in")}>
+          {builtIn.map((c) => (
+            <option key={c.treasury_category_id} value={c.treasury_category_id}>
+              {c.label}
+            </option>
+          ))}
+        </optgroup>
+      )}
+      {ours.length > 0 && (
+        <optgroup label={tr("Added by Your Company")}>
+          {ours.map((c) => (
+            <option key={c.treasury_category_id} value={c.treasury_category_id}>
+              {c.label}
+            </option>
+          ))}
+        </optgroup>
+      )}
+    </>
+  );
+
   return (
     <>
       <Modal
         open={open}
         onClose={onClose}
-        title={isEdit ? "Edit Treasury Account" : "New Treasury Account"}
+        title={isEdit ? tr("Edit Treasury Account") : tr("New Treasury Account")}
         description={
           isEdit
-            ? "Correct the account's identity, opening balance or statement day. The entity, category and CoA leaf are fixed once the account exists."
-            : "A bank, cash, petty-cash or mobile-money account. The CoA leaf is minted automatically under the category's parent."
+            ? tr("Correct the account's details, opening balance or statement day. The entity and the ledger account stay as they are.")
+            : tr("A bank, cash, petty cash or Mobile Money account. Its ledger account is created with it, under the category's heading account.")
         }
       >
         <div className="space-y-4">
           <div className="grid gap-4 sm:grid-cols-2">
             {isEdit ? (
               <Field
-                label={tr("Corporate Entity")}
+                label={<>{tr("Corporate Entity")}<PERMANENT /></>}
                 className="sm:col-span-2"
-                hint="Fixed after creation — the account belongs to this entity's books."
+                about={tr("The account belongs to this entity's books.")}
               >
-                <Input value={entityLabel || "—"} readOnly disabled />
+                <Input value={entityLabel || ""} readOnly disabled />
               </Field>
             ) : (
               <Field
@@ -383,92 +469,96 @@ export function AccountModal({
                 />
               </Field>
             )}
-            {isEdit ? (
+            {!pickCategory ? (
               <Field
-                label={tr("Category")}
-                hint="Fixed after creation — the CoA leaf is already minted under this category's parent."
+                label={<>{tr("Category")}<PERMANENT /></>}
+                htmlFor="treasury-category-fixed"
+                about={tr("The ledger account was created under this category's heading account.")}
               >
                 <Input
+                  id="treasury-category-fixed"
                   value={
                     category?.label ||
                     editing?.category_label ||
                     editing?.category_code ||
-                    "—"
+                    ""
                   }
                   readOnly
                   disabled
                 />
               </Field>
             ) : (
-              <Field
-                label={tr("Category")}
-                required
-                hint="Bank / Cash / Petty Cash / MTN / Orange / …"
-              >
-                <div className="flex items-center gap-2">
+              // The list is the Field's only child, so the label names it. With
+              // New Category inside the Field too, the wrapper took the id and
+              // the list was announced with no name at all.
+              <div className="flex items-end gap-2">
+                <Field
+                  label={isEdit ? <>{tr("Category")}<PERMANENT /></> : tr("Category")}
+                  htmlFor="treasury-category"
+                  required
+                  about={isEdit ? tr("Set once. After that it stays fixed.") : undefined}
+                  className="flex-1"
+                >
                   <Select
+                    id="treasury-category"
                     value={categoryId}
                     onChange={(e) => setCategoryId(e.target.value)}
-                    className="flex-1"
                   >
-                    <option value="">{tr("— pick —")}</option>
-                    {(cats || []).map((c) => (
-                      <option
-                        key={c.treasury_category_id}
-                        value={c.treasury_category_id}
-                      >
-                        {c.label}
-                        {c.is_system ? "" : " ★"}
-                      </option>
-                    ))}
+                    {categoryOptions}
                   </Select>
+                </Field>
+                {/* An icon: in a two-column form a worded button left the list
+                    four letters wide. Its name, and its tooltip, stay. */}
+                {!isEdit && canNewCategory && (
                   <Button
                     variant="outline"
-                    size="sm"
+                    size="icon"
+                    icon={null}
+                    aria-label={tr("New Category")}
+                    title={tr("New Category")}
                     onClick={() => setNewCatOpen(true)}
                   >
-                    + New
+                    <PlusIcon width={16} height={16} aria-hidden="true" />
                   </Button>
-                </div>
-              </Field>
+                )}
+              </div>
             )}
-            <Field label={tr("Currency")} hint={tr("ISO code")}>
-              <Input
+            <Field label={tr("Currency")} htmlFor="treasury-currency">
+              <CurrencySelect
+                id="treasury-currency"
                 value={currency}
-                onChange={(e) => setCurrency(e.target.value)}
-                placeholder={tr("XAF")}
+                onChange={setCurrency}
+                allowEmpty={false}
               />
             </Field>
             <Field
               label={tr("Label")}
               required
               className="sm:col-span-2"
-              hint={
+              about={
                 isEdit
-                  ? "Renaming the account renames its CoA leaf too."
-                  : "Shown on the letterhead and on every posting"
+                  ? tr("Renaming the account renames its ledger account too.")
+                  : tr("Shown on the letterhead and on every posting.")
               }
             >
               <Input
                 value={label}
                 onChange={(e) => setLabel(e.target.value)}
-                placeholder="Afriland — Main XAF"
+                placeholder="Afriland Main XAF"
               />
             </Field>
           </div>
 
           {showVerifiedWarning && (
-            <p className="rounded-lg border border-warn/40 bg-warn/5 p-3 text-xs text-muted-foreground">
-              This account is marked <strong>verified</strong>. Modifying banking or
-              mobile-money identity details will automatically clear that stamp and
-              require re-verification against the bank letter.
-            </p>
+            <Callout tone="warn">
+              {tr("Changing bank or Mobile Money details clears the Verified stamp.")}
+            </Callout>
           )}
 
           {showBank && (
             <fieldset className="grid gap-4 rounded-lg border p-3 sm:grid-cols-2">
               <legend className="px-1 text-sm font-medium">
-                {tr("Bank identity")}
+                {tr("Bank Identity")}
               </legend>
               <Field label={tr("Bank Name")}>
                 <Input
@@ -481,7 +571,7 @@ export function AccountModal({
                 <Input
                   value={branch}
                   onChange={(e) => setBranch(e.target.value)}
-                  placeholder="Douala — Bonanjo"
+                  placeholder="Douala, Bonanjo"
                 />
               </Field>
               <Field label={tr("Account Number")}>
@@ -494,7 +584,7 @@ export function AccountModal({
                 <Input
                   value={iban}
                   onChange={(e) => setIban(e.target.value)}
-                  placeholder="CM21 …"
+                  placeholder="CM21..."
                 />
               </Field>
               <Field label={tr("SWIFT / BIC")}>
@@ -528,7 +618,7 @@ export function AccountModal({
                   `strings`); the hint deliberately has no full stop — tr()
                   keys cannot contain one (i18next keySeparator). */}
               <legend className="px-1 text-sm font-medium">
-                {tr("Mobile-money identity")}
+                {tr("Mobile Money Identity")}
               </legend>
               <Field label={tr("MoMo Network")} required>
                 <Select
@@ -547,7 +637,7 @@ export function AccountModal({
                 <Input
                   value={momoNumber}
                   onChange={(e) => setMomoNumber(e.target.value)}
-                  placeholder="+237 6 …"
+                  placeholder="+237 6..."
                 />
               </Field>
               <Field label={tr("Till / Paybill")}>
@@ -564,7 +654,7 @@ export function AccountModal({
               </Field>
               <Field
                 label={tr("Fee Charge Account (Class 6)")}
-                hint={tr("For example 6281 or 631")}
+                about={tr("The expense account the network's fees are charged to, for example 631.")}
               >
                 <Input
                   value={momoFeeAccount}
@@ -578,19 +668,19 @@ export function AccountModal({
           {needCust && (
             <fieldset className="grid gap-4 rounded-lg border p-3 sm:grid-cols-2">
               <legend className="px-1 text-sm font-medium">
-                {tr("Custodian (petty cash)")}
+                {tr("Custodian")}
               </legend>
               <Field
                 label={tr("Custodian")}
                 required
                 className="sm:col-span-2"
-                hint="The person responsible for payouts from this account — feeds the expenses sheet."
+                about={tr("The person who answers for this account's cash. Their name goes on the expenses sheet.")}
               >
                 <SearchSelect
                   path="/users"
                   label={tr("Custodian")}
                   value={custodianLabel}
-                  placeholder="Search users…"
+                  placeholder={tr("Search users…")}
                   getLabel={userText}
                   getKey={(u) => String(u.user_id)}
                   onSelect={(u) => {
@@ -606,7 +696,7 @@ export function AccountModal({
                   placeholder="Yaoundé office"
                 />
               </Field>
-              <Field label={tr("Float Limit")} hint={tr("Maximum outstanding cash held")}>
+              <Field label={tr("Float Limit")} about={tr("The most cash this account should hold at any time.")}>
                 <Input
                   type="number"
                   value={floatLimit}
@@ -619,13 +709,13 @@ export function AccountModal({
 
           <fieldset className="grid gap-4 rounded-lg border p-3 sm:grid-cols-3">
             <legend className="px-1 text-sm font-medium">
-              {tr("Opening & statement")}
+              {tr("Opening and Statement")}
             </legend>
             <Field
               label={tr("Opening Balance")}
-              hint={
+              about={
                 isEdit
-                  ? "Not a journal entry — the 360 reads it as the starting point, so correcting it is safe."
+                  ? tr("Not a journal entry. The account's balance starts from it.")
                   : undefined
               }
             >
@@ -644,7 +734,7 @@ export function AccountModal({
             </Field>
             <Field
               label={tr("Statement Day")}
-              hint={tr("Day of the month the bank issues a statement (1–31)")}
+              about={tr("The day of the month the bank issues its statement.")}
             >
               <Input
                 type="number"
@@ -652,31 +742,56 @@ export function AccountModal({
                 max={31}
                 value={stmtDay}
                 onChange={(e) => setStmtDay(e.target.value)}
+                placeholder="1-31"
               />
             </Field>
+            {openingChanged && (
+              <Field
+                label={tr("Reason for the Change")}
+                required={hasEntries}
+                className="sm:col-span-3"
+                about={tr("Recorded in the audit ledger with the old and new opening balance.")}
+              >
+                <Input
+                  value={openReason}
+                  onChange={(e) => setOpenReason(e.target.value)}
+                  placeholder={tr("For example: the bank's opening letter shows 15,000,000")}
+                />
+              </Field>
+            )}
           </fieldset>
 
           {!isEdit && canMarkPrimary && (
             <Checkbox
               checked={markPrimary}
               onCheckedChange={(v) => setMarkPrimary(v === true)}
-              label={tr("Mark as primary for this entity + category")}
+              label={tr("Make it the primary account of its category")}
             />
           )}
 
           {!isEdit && (entities || []).length === 0 && (
-            <p className="text-xs text-muted-foreground">
-              No corporate entities found — create one under Master data →
-              Corporate entities first.
-            </p>
+            <Callout tone="warn">
+              {tr("No corporate entities yet. Create one in Master Data, Corporate Entities.")}
+            </Callout>
           )}
           {error && <ErrorState message={error} />}
-          <div className="flex justify-end gap-2 pt-2">
+          <div className="flex flex-wrap items-center justify-end gap-2 pt-2">
+            {/* TF-05: say what is missing instead of a silent grey button. */}
+            {missing.length > 0 && !busy && (
+              <span className="micro text-muted-foreground" id="treasury-account-missing">
+                {tv("Fill in {{fields}} first.", { fields: missing.map((m) => tr(m)).join(", ") })}
+              </span>
+            )}
             <Button variant="outline" onClick={onClose} disabled={busy}>
-              Cancel
+              {tr("Cancel")}
             </Button>
-            <Button onClick={submit} loading={busy} disabled={!canSubmit}>
-              {isEdit ? "Save changes" : "Create account"}
+            <Button
+              onClick={submit}
+              loading={busy}
+              disabled={!canSubmit}
+              aria-describedby={missing.length > 0 ? "treasury-account-missing" : undefined}
+            >
+              {isEdit ? tr("Save Changes") : tr("Create Account")}
             </Button>
           </div>
         </div>
@@ -686,8 +801,12 @@ export function AccountModal({
         open={newCatOpen}
         onClose={() => setNewCatOpen(false)}
         onCreated={async (c) => {
-          const rows = await api.listCategories();
-          setCats(rows.filter((r) => r.is_active));
+          try {
+            const rows = await api.listCategories();
+            setCats(rows.filter((r) => r.is_active));
+          } catch (e) {
+            setError(errMsg(e));
+          }
           setCategoryId(c.treasury_category_id);
         }}
       />

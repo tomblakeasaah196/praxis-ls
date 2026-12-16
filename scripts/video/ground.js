@@ -416,6 +416,195 @@ async function ensureMasterDataParties(log = console.warn) {
   }
 }
 
+/**
+ * Master Data's money screens, made complete enough to photograph (doc/manual/master-data-money.md, audit G-01).
+ * The sandbox seed made its three treasury accounts with no category and, for the cash box and the Mobile Money
+ * wallet, on ledger codes that are headings nobody can post to (571, 5381). Every chip read (0), every row "—",
+ * Readiness asked forever for a category, and the 360 had no statement to show. This puts them as a company
+ * that set up its treasury would have them:
+ *
+ *   - each account in its category, the cash box and the wallet on their own ledger accounts (minted the way
+ *     the product mints one), so entries can post to them;
+ *   - Afriland First Bank 521-1, the primary account: verified, an opening balance, two signatories (Patrick
+ *     alone, Serge jointly above a limit), its RIB and the bank's account letter on file, and a few entries
+ *     in November and on the pictures' day;
+ *   - MTN Mobile Money: its number, a receipt, and still to be verified, so Verify can be shown;
+ *   - the US dollar back in the currencies, if a take deleted it (audit G-02).
+ *
+ * TEST only, idempotent: what is already there is left as it is.
+ */
+async function ensureMasterDataMoney(log = console.warn) {
+  const c = await tenantClient(SLUG, "sandbox");
+  const vault = require("../../src/modules/vault/document_vault/document_vault.service");
+  const journal = require("../../src/modules/finance/journal_entry/journal_entry.service");
+  const sharp = require("sharp");
+  const scan = async (title, number) => ({
+    buffer: await sharp(Buffer.from(
+      `<svg xmlns="http://www.w3.org/2000/svg" width="620" height="877"><rect width="100%" height="100%" fill="#fbfaf7"/>` +
+      `<text x="60" y="110" font-family="sans-serif" font-size="26" fill="#222">${title}</text>` +
+      `<text x="60" y="160" font-family="sans-serif" font-size="18" fill="#555">${number}</text></svg>`,
+    )).png().toBuffer(),
+    mimetype: "image/png",
+  });
+  try {
+    const ent = (await c.query("SELECT entity_id FROM corporate_entity WHERE code = 'SBX'")).rows[0];
+    if (!ent) return;
+    const cat = Object.fromEntries((await c.query("SELECT code, treasury_category_id FROM treasury_category")).rows
+      .map((r) => [r.code, r.treasury_category_id]));
+    const acct = async (label) => (await c.query(
+      "SELECT * FROM treasury_account WHERE entity_id = $1 AND label = $2", [ent.entity_id, label])).rows[0];
+
+    // ── Categories, and a ledger account each can post to ──────────────────────
+    const leaf = async (code, parent, label) => {
+      await c.query(
+        `INSERT INTO chart_of_accounts (code, parent_code, label_fr, label_en, class, normal_balance, is_postable,
+                                        requires_analytic, entity_id, is_system, is_active)
+         VALUES ($1, $2, $3, $3, 5, 'D', true, false, $4, false, true) ON CONFLICT (code) DO NOTHING`,
+        [code, parent, label, ent.entity_id]);
+    };
+    for (const [label, code, coa, parent] of [
+      ["Afriland First Bank 521-1", "BANK", "5211", null],
+      ["Caisse siège Douala", "CASH", "571101", "571"],
+      ["MTN Mobile Money", "MTN_MOMO", "538110", "5381"],
+    ]) {
+      const a = await acct(label);
+      if (!a || a.category_id) continue;
+      if (parent) await leaf(coa, parent, label);
+      await c.query("UPDATE treasury_account SET category_id = $2, coa_code = $3, updated_at = now() WHERE treasury_account_id = $1",
+        [a.treasury_account_id, cat[code], coa]);
+      log(`money: ${label} in ${code}, on ${coa}`);
+    }
+
+    // ── The primary bank account, complete ─────────────────────────────────────
+    const bank = await acct("Afriland First Bank 521-1");
+    if (bank && !bank.opening_date) {
+      await c.query(
+        `UPDATE treasury_account SET iban = 'CM21 10005 00001 01234567801 52', opening_balance = 18500000,
+                opening_date = '2026-01-01', statement_day = 31, is_verified = true, verified_at = now(), updated_at = now()
+          WHERE treasury_account_id = $1`, [bank.treasury_account_id]);
+      log("money: Afriland First Bank 521-1, verified with its opening balance");
+    }
+    if (bank && !(await c.query("SELECT 1 FROM treasury_account_signatory WHERE treasury_account_id = $1", [bank.treasury_account_id])).rows[0]) {
+      await c.query(
+        `INSERT INTO treasury_account_signatory (treasury_account_id, full_name, email, role_title, signatory_type, rule_type,
+                                                 limit_amount, currency, effective_from)
+         VALUES ($1, $2, $3, $4, 'PRIMARY', 'SINGLE_SIGNATURE', NULL, 'XAF', '2026-01-01'),
+                ($1, $5, $6, $7, 'JOINT', 'JOINT_REQUIRED', 5000000, 'XAF', '2026-01-01')`,
+        [bank.treasury_account_id, CAST.patrick.full_name, emailOf("patrick"), CAST.patrick.job_title,
+          CAST.serge.full_name, emailOf("serge"), CAST.serge.job_title]);
+      log("money: Afriland First Bank 521-1, two signatories");
+    }
+    if (bank) {
+      for (const [type, title, number, issued, verified] of [
+        ["BANK_RIB", "Relevé d'identité bancaire", "RIB 10005 00001 01234567801 52", "2026-01-05", true],
+        ["ACCOUNT_LETTER", "Lettre de confirmation de compte", "AFB/DLA/2026/00417", "2026-01-08", false],
+      ]) {
+        const had = await c.query("SELECT 1 FROM treasury_account_document WHERE treasury_account_id = $1 AND document_type = $2",
+          [bank.treasury_account_id, type]);
+        if (had.rows[0]) continue;
+        const doc = await vault.createDocument(c, {
+          file: await scan(title, number), entityRef: `treasury_account:${bank.treasury_account_id}`, docType: "TREASURY_DOCUMENT",
+          originalName: `${type.toLowerCase()}.png`, title, slug: SLUG, actor: {},
+        });
+        await c.query(
+          `INSERT INTO treasury_account_document (treasury_account_id, document_type, title, document_number, vault_id, file_name,
+                                                  mime_type, issue_date, is_verified, verified_at)
+           VALUES ($1, $2, $3, $4, $5, $6, 'image/png', $7, $8, CASE WHEN $8 THEN now() END)`,
+          [bank.treasury_account_id, type, title, number, doc.doc_id, `${type.toLowerCase()}.png`, issued, verified]);
+      }
+    }
+
+    // ── The wallet's number, left to verify ────────────────────────────────────
+    await c.query(
+      `UPDATE treasury_account SET momo_number = '+237 677 41 20 58', opening_balance = 0, opening_date = '2026-01-01', updated_at = now()
+        WHERE entity_id = $1 AND label = 'MTN Mobile Money' AND momo_number IS NULL`, [ent.entity_id]);
+    await c.query(
+      `UPDATE treasury_account SET opening_balance = 250000, opening_date = '2026-01-01', updated_at = now()
+        WHERE entity_id = $1 AND label = 'Caisse siège Douala' AND opening_date IS NULL`, [ent.entity_id]);
+
+    // ── A few entries, so the statement and the month have something in them ──
+    const posted = (await c.query("SELECT 1 FROM journal_entry WHERE source_doc_ref LIKE 'GUIDE-TR-%' LIMIT 1")).rows[0];
+    if (!posted) {
+      const entries = [
+        ["2026-11-04", "BQ", "GUIDE-TR-001", "Règlement Brasseries du Cameroun, facture SBX-FA-0012", [["5211", 12500000, 0], ["4111", 0, 12500000]]],
+        ["2026-11-10", "BQ", "GUIDE-TR-002", "Retrait pour la caisse siège", [["585", 500000, 0], ["5211", 0, 500000]]],
+        ["2026-11-10", "CA", "GUIDE-TR-003", "Approvisionnement caisse siège", [["571101", 500000, 0], ["585", 0, 500000]]],
+        ["2026-11-18", "BQ", "GUIDE-TR-004", "Encaissement MTN Mobile Money, client comptoir", [["538110", 750000, 0], ["4111", 0, 750000]]],
+        ["2026-11-30", "BQ", "GUIDE-TR-005", "Frais de tenue de compte, novembre", [["631", 18500, 0], ["5211", 0, 18500]]],
+        ["2026-12-01", "BQ", "GUIDE-TR-006", "Règlement CIMENCAM, facture SBX-FA-0015", [["5211", 4200000, 0], ["4111", 0, 4200000]]],
+      ];
+      for (const [day, code, ref, description, lines] of entries) {
+        await journal.post(c, {
+          journalCode: code, entityId: ent.entity_id, entryDate: day, description, sourceDocRef: ref, source: "HUMAN_MANUAL",
+          lines: lines.map(([account_code, debit, credit]) => ({ account_code, debit, credit })), actor: {},
+        });
+      }
+      log(`money: ${entries.length} entries on the treasury accounts`);
+    }
+
+    // ── The dollar, if a take deleted it ───────────────────────────────────────
+    await c.query(
+      `INSERT INTO currency (code, name, symbol, decimals, is_base, is_active)
+       VALUES ('USD', 'US Dollar', '$', 2, false, true) ON CONFLICT (code) DO NOTHING`);
+
+    // ── Currencies as a working company sees them ──────────────────────────────
+    // The register was added at the start of the year, not on the day of filming.
+    await c.query(
+      `UPDATE currency SET created_at = '2026-01-05 09:00+01', updated_at = '2026-01-05 09:00+01'
+        WHERE created_at > '2026-12-01'`);
+    // A week of the nightly feed against the base (stored as the provider gives it:
+    // 1 XAF = n of the quote). The euro is at fixed parity and is never synced.
+    const FEED = { USD: 1 / 603.4, CNY: 1 / 84.6, NGN: 2.61 };
+    const DAYS = ["2026-11-24", "2026-11-25", "2026-11-26", "2026-11-27", "2026-11-28", "2026-11-29", "2026-11-30", "2026-12-01"];
+    for (const [i, day] of DAYS.entries()) {
+      const drift = 1 + ((i % 5) - 2) * 0.0015;
+      for (const [quote, rate] of Object.entries(FEED)) {
+        await c.query(
+          `INSERT INTO fx_rate_daily (base_code, quote_code, rate, as_of_date, source, is_override, fetched_at)
+           SELECT 'XAF', $1, $2, $3::date, 'exchangerate-api', false, ($3::date + time '00:00') AT TIME ZONE 'Africa/Douala'
+            WHERE NOT EXISTS (SELECT 1 FROM fx_rate_daily WHERE base_code = 'XAF' AND quote_code = $1 AND as_of_date = $3::date)`,
+          [quote, (rate * drift).toFixed(10), day]);
+      }
+    }
+    // The last sync is the night's, and it worked: a failed run left by a filming
+    // copy with no provider key is not what the company sees.
+    await c.query("DELETE FROM fx_sync_run WHERE status = 'error' OR started_at > '2026-12-01 01:00+01'");
+    await c.query(
+      `INSERT INTO fx_sync_run (base_code, trigger, status, updated_count, reason, started_at, finished_at)
+       SELECT 'XAF', 'cron', 'ok', 3, 'EUR (BEAC) at fixed parity: not synced', '2026-12-01 00:00:04+01', '2026-12-01 00:00:06+01'
+        WHERE NOT EXISTS (SELECT 1 FROM fx_sync_run)`);
+  } finally {
+    await c.end();
+  }
+  // LIVE: the company's bank account, its Verify waiting for the CEO on the Treasury chain (decision D2).
+  // Made through the product's own service, so the ledger account is minted and the request is a real one.
+  const live = await tenantClient(SLUG, "live");
+  try {
+    const treasury = require("../../src/modules/master/treasury_account/treasury_account.service");
+    const raiser = (await live.query("SELECT user_id FROM app_user WHERE lower(email::text) = $1", [emailOf("serge")])).rows[0];
+    const ent = (await live.query("SELECT entity_id FROM corporate_entity WHERE is_active ORDER BY created_at LIMIT 1")).rows[0];
+    const bankCat = (await live.query("SELECT treasury_category_id FROM treasury_category WHERE code = 'BANK'")).rows[0];
+    const had = (await live.query("SELECT 1 FROM treasury_account WHERE label = 'Société Générale Cameroun 521-1'")).rows[0];
+    if (!had && raiser && ent && bankCat) {
+      const actor = { user_id: raiser.user_id };
+      const acc = await treasury.create(live, {
+        entityId: ent.entity_id, categoryId: bankCat.treasury_category_id, actor,
+        label: "Société Générale Cameroun 521-1", currency: "XAF", bank_name: "Société Générale Cameroun",
+        branch: "Douala Joss", account_number: "10003 00200 05023456789 17", swift_bic: "SGCMCMCX",
+        holder_name: "Smart Logistics & Services Ltd", opening_balance: 0, opening_date: "2026-12-01",
+      });
+      await treasury.verify(live, { id: acc.treasury_account_id, actor, env: "live" });
+      log("LIVE data: a bank account whose Verify waits for the CEO");
+    }
+    // Raised the day before the pictures' clock (01/12/2026), not on the day of filming.
+    await live.query(
+      `UPDATE party_change_request SET requested_at = '2026-11-30 16:20+01', created_at = '2026-11-30 16:20+01'
+        WHERE party_kind = 'treasury_account' AND status = 'PENDING' AND requested_at > '2026-12-01'`);
+  } finally {
+    await live.end();
+  }
+}
+
 /** The clients the Master Data video adds on camera (Arlette's, and the import's), taken away before a take. */
 const MASTER_DATA_TAKE_CLIENTS = [
   "Bonabéri Emballages SARL",
@@ -2105,4 +2294,4 @@ async function ensureControlData(log = console.warn) {
 }
 
 
-module.exports = { SLUG, ORIGIN, PASSWORD, guard, tenantClient, applyBranding, switchOnAssistant, ensureSettingsData, ensureEntity, ensureCast, ensureSandboxData, ensureMasterDataParties, resetMasterDataTakes, MASTER_DATA_TAKE_CLIENTS, newCompanyGrantStatement, ensureWorkspaceData, ensureCommsData, resetCommsTakes, steady, ensureSupportData, praxisAnswers, SUPPORT_TICKETS, ensureMyHrData, ensureMyPapers, resetMyHrTakes, forgetLeaveRequests, MY_HR_LEAVE_REASONS, lateDay, spokenDay, WORKSPACE_DAY, shiftDay, byDay, monthBefore, invite, ready, resetSecurity, setQuickPin, enableAuthenticator, codeFor, freshCode, ensureMasterDataServices, ensureLibraryData, ensureControlData };
+module.exports = { SLUG, ORIGIN, PASSWORD, guard, tenantClient, applyBranding, switchOnAssistant, ensureSettingsData, ensureEntity, ensureCast, ensureSandboxData, ensureMasterDataParties, ensureMasterDataMoney, resetMasterDataTakes, MASTER_DATA_TAKE_CLIENTS, newCompanyGrantStatement, ensureWorkspaceData, ensureCommsData, resetCommsTakes, steady, ensureSupportData, praxisAnswers, SUPPORT_TICKETS, ensureMyHrData, ensureMyPapers, resetMyHrTakes, forgetLeaveRequests, MY_HR_LEAVE_REASONS, lateDay, spokenDay, WORKSPACE_DAY, shiftDay, byDay, monthBefore, invite, ready, resetSecurity, setQuickPin, enableAuthenticator, codeFor, freshCode, ensureMasterDataServices, ensureLibraryData, ensureControlData };

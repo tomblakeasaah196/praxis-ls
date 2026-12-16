@@ -139,7 +139,7 @@ describe("Master Data · treasury account editing", () => {
     // PG sends numerics as strings ("1500000.00"); a number input renders that
     // as an empty box, which would silently blank the field on save.
     expect(
-      (await screen.findByLabelText(/opening balance/i)).getAttribute("value"),
+      (await screen.findByLabelText(/^opening balance$/i)).getAttribute("value"),
     ).toBe("1500000");
     expect(
       (await screen.findByLabelText(/account number/i)).getAttribute("value"),
@@ -197,7 +197,7 @@ describe("Master Data · treasury account editing", () => {
       const acct = await screen.findByLabelText(/account number/i);
       await user.clear(acct);
       await user.type(acct, "10005210001234");
-      const bal = await screen.findByLabelText(/opening balance/i);
+      const bal = await screen.findByLabelText(/^opening balance$/i);
       await user.clear(bal);
       await user.type(bal, "15000000");
       await user.click(

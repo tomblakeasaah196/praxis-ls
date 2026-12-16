@@ -83,7 +83,7 @@ describe("Currencies page — C-PR-01 master invariants", () => {
   it("hides Delete on the base currency", async () => {
     renderScreen(<CurrenciesPage />, { routes: baseRoutes() });
     // XAF is base and selected first.
-    await screen.findByRole("heading", { name: /Currencies & FX/i });
+    await screen.findByRole("heading", { name: /^Currencies$/ });
     const dossierRegion = await screen.findByText("CFA Franc BEAC");
     expect(dossierRegion).toBeInTheDocument();
     // No Delete / Set as base for the base currency.
@@ -94,11 +94,11 @@ describe("Currencies page — C-PR-01 master invariants", () => {
   it("the Set as base confirm explains the rebase and does not promise 'nothing is recalculated'", async () => {
     const user = userEvent.setup();
     renderScreen(<CurrenciesPage />, { routes: baseRoutes() });
-    await screen.findByRole("heading", { name: /Currencies & FX/i });
+    await screen.findByRole("heading", { name: /^Currencies$/ });
     await user.click(await screen.findByText("US Dollar"));
     await user.click(await screen.findByRole("button", { name: /Set as base/i }));
     const dialog = await screen.findByRole("dialog");
-    expect(within(dialog).getByText(/rebased/i)).toBeInTheDocument();
+    expect(within(dialog).getByText(/Current rates are converted/i)).toBeInTheDocument();
     expect(within(dialog).queryByText(/nothing is\s+recalculated/i)).not.toBeInTheDocument();
   });
 
@@ -109,7 +109,7 @@ describe("Currencies page — C-PR-01 master invariants", () => {
         "/currencies/base": { base: "USD", previous_base: "XAF", rebased: [{ quote: "XAF", rate: 613.5 }, { quote: "EUR", rate: 0.93 }] },
       }),
     });
-    await screen.findByRole("heading", { name: /Currencies & FX/i });
+    await screen.findByRole("heading", { name: /^Currencies$/ });
     await user.click(await screen.findByText("US Dollar"));
     await user.click(await screen.findByRole("button", { name: /Set as base/i }));
     const dialog = await screen.findByRole("dialog");
@@ -117,7 +117,8 @@ describe("Currencies page — C-PR-01 master invariants", () => {
     await waitFor(() =>
       expect(calls.some((c) => c.path === "/currencies/base" && c.init?.method === "POST")).toBe(true),
     );
-    expect(await screen.findByText(/2 rates were rebased from XAF/i)).toBeInTheDocument();
+    // A-04: a toast names what happened.
+    expect(await screen.findByText(/USD is now the base currency\. 2 rates were converted/i)).toBeInTheDocument();
   });
 
   it("surfaces a CURRENCY_IN_USE conflict as a deactivate-instead message", async () => {
@@ -131,11 +132,11 @@ describe("Currencies page — C-PR-01 master invariants", () => {
         ),
       }),
     });
-    await screen.findByRole("heading", { name: /Currencies & FX/i });
+    await screen.findByRole("heading", { name: /^Currencies$/ });
     await user.click(await screen.findByText("US Dollar"));
     await user.click(await screen.findByRole("button", { name: /^Delete$/i }));
     const dialog = await screen.findByRole("dialog");
-    await user.click(within(dialog).getByRole("button", { name: /^Delete$/i }));
+    await user.click(within(dialog).getByRole("button", { name: /^Delete Currency$/i }));
     expect(
       await screen.findByText(/used by existing records and cannot be deleted/i),
     ).toBeInTheDocument();
@@ -146,7 +147,7 @@ describe("Currencies page — C-PR-01 master invariants", () => {
     renderScreen(<CurrenciesPage />, {
       routes: baseRoutes({ "/currencies/EUR": { code: "EUR", is_active: true } }),
     });
-    await screen.findByRole("heading", { name: /Currencies & FX/i });
+    await screen.findByRole("heading", { name: /^Currencies$/ });
     await user.click(await screen.findByText("Euro"));
     await user.click(await screen.findByRole("button", { name: /Activate/i }));
     const dialog = await screen.findByRole("dialog");

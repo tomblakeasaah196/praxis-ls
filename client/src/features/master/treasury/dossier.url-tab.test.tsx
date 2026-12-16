@@ -132,7 +132,7 @@ describe("TreasuryDossier · tab state is URL state", () => {
 
     await user.click(screen.getByRole("button", { name: "Signatories" }));
     expect(
-      await screen.findByText("Authorized Signatories"),
+      await screen.findByText("Authorised Signatories"),
     ).toBeInTheDocument();
     expect(lastSearch).toBe("?tab=Signatories");
 
@@ -141,7 +141,7 @@ describe("TreasuryDossier · tab state is URL state", () => {
     first.unmount();
     mount("/?tab=Signatories");
     expect(
-      await screen.findByText("Authorized Signatories"),
+      await screen.findByText("Authorised Signatories"),
     ).toBeInTheDocument();
     expect(screen.queryByText("Bank Identity")).toBeNull();
   });
@@ -149,8 +149,17 @@ describe("TreasuryDossier · tab state is URL state", () => {
   it("a multi-word tab round-trips through the param (CoA leaf)", async () => {
     mount("/?tab=CoA+leaf");
     expect(
-      await screen.findByText(/auto-minted CoA leaf/),
+      await screen.findByRole("heading", { name: "Ledger Account" }),
     ).toBeInTheDocument();
+  });
+
+  it("the tab reads Ledger Account while its URL value stays CoA leaf (TD-06)", async () => {
+    const user = userEvent.setup();
+    mount();
+    await screen.findByText("Bank Identity");
+    expect(screen.queryByRole("button", { name: "CoA leaf" })).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Ledger Account" }));
+    expect(lastSearch).toBe("?tab=CoA+leaf");
   });
 
   it("an unknown ?tab= value falls back to Overview instead of rendering nothing", async () => {

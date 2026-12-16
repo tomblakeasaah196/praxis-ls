@@ -4,7 +4,7 @@ const { AppError } = require("../../../utils/errors");
 const d = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 const schemas = {
   create: z.object({ country_code: z.string().length(2).optional(), name: z.string().min(1), currency: z.string().length(3).optional() }),
-  update: z.object({ name: z.string().optional(), currency: z.string().length(3).optional(), country_code: z.string().length(2).optional() }),
+  update: z.object({ name: z.string().min(1).optional(), currency: z.string().length(3).optional(), country_code: z.string().length(2).optional() }),
   setActive: z.object({ active: z.boolean() }),
   addCode: z.object({
     code: z.string().min(1), kind: z.enum(["VAT", "WHT", "INCOME", "PAYROLL", "OTHER"]), rate_percent: z.number().min(0).max(100).optional().nullable(),
@@ -24,6 +24,9 @@ const schemas = {
 };
 // AI-facing: the jurisdiction is in the URL for HTTP, in the payload for the copilot.
 schemas.aiAddCode = schemas.addCode.extend({ jurisdiction_id: z.string().guid() });
+// Withdraw a version not yet in force (TX-03). HTTP carries both ids in the URL.
+schemas.aiWithdrawCode = z.object({ jurisdiction_id: z.string().guid(), tax_code_id: z.string().guid() });
+schemas.aiUpdate = schemas.update.extend({ jurisdiction_id: z.string().guid() });
 const mw = (k) => (req, _res, next) => {
   const p = schemas[k].safeParse(req.body);
   if (!p.success) return next(new AppError("VALIDATION_ERROR", "Invalid body", 422, p.error.flatten().fieldErrors));

@@ -17,9 +17,18 @@
  * and matches the server, which rejects a sheet whose stated total disagrees
  * with its own denominations: a count sheet whose arithmetic is done by the
  * person being counted is not a control.
+ *
+ * TF-02 (15/12/2026): the witness is a PERSON picked by name, not a database
+ * id typed by hand, and never the custodian (the server's CHECK refuses that
+ * too: a witness to your own count is no witness). A-06 / TF-08: no dashes,
+ * and the explanations sit behind the ⓘ.
  */
 import * as React from "react";
-import { tr } from "@/lib/i18n";
+import { tr, tv } from "@/lib/i18n";
+import { InfoHint } from "@/components/ui/info-hint";
+import { SearchSelect } from "@/components/ui/search-select";
+import { cell } from "@/lib/format";
+import type { Row } from "@/lib/use-resource";
 import { Pill, type Tone } from "@/components/ui/pill";
 import { Button } from "@/components/ui/button";
 import { Callout } from "@/components/ui/callout";
@@ -50,18 +59,31 @@ function getDenominationsForCurrency(curr: string): number[] {
 
 const num = (v: unknown) => Number(v ?? 0);
 
+/** A cash count's status in words, never the stored code. */
+const STATUS_LABEL: Record<string, string> = {
+  DRAFT: "Draft",
+  ATTESTED: "Attested",
+  APPROVED_LOCKED: "Approved",
+  CANCELLED: "Cancelled",
+};
+
+const userText = (u: Row) => cell(u.full_name ?? u.name ?? u.email ?? u.user_id);
+
 export function CashCountSheet({
-  accountId, currency, floatLimit,
+  accountId, currency, floatLimit, custodianUserId = null,
 }: {
   accountId: string;
   currency: string;
   /** From treasury_account.float_limit — the ceiling this float is meant to stay under. */
   floatLimit?: number | null;
+  /** The custodian, who cannot witness their own count. */
+  custodianUserId?: string | null;
 }) {
   const [counts, setCounts] = React.useState<Record<number, string>>({});
   const [history, setHistory] = React.useState<recon.CashCount[] | null>(null);
   const [reason, setReason] = React.useState("");
   const [witnessUserId, setWitnessUserId] = React.useState("");
+  const [witnessName, setWitnessName] = React.useState<string | null>(null);
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const [notice, setNotice] = React.useState<string | null>(null);
@@ -109,18 +131,19 @@ export function CashCountSheet({
       const row = await recon.recordCashCount({
         treasury_account_id: accountId,
         denominations: denominations.filter((d) => d.qty > 0),
-        witness_user_id: witnessUserId.trim() || null,
+        witness_user_id: witnessUserId || null,
         variance_reason: reason || null,
       });
       const diff = num(row.difference);
       setNotice(
         diff === 0
           ? tr("Count recorded and it agrees with the ledger.")
-          : `${tr("Count recorded.")} ${diff > 0 ? tr("Over") : tr("Short")} ${money(Math.abs(diff), currency)} — ${tr("the custodian must explain the variance before attesting.")}`,
+          : `${tr("Count recorded.")} ${diff > 0 ? tr("Over") : tr("Short")} ${money(Math.abs(diff), currency)}. ${tr("The custodian explains the difference before attesting.")}`,
       );
       setCounts({});
       setReason("");
       setWitnessUserId("");
+      setWitnessName(null);
       await load();
     } catch (e) {
       setError(errMsg(e));
@@ -146,11 +169,11 @@ export function CashCountSheet({
     <div className="space-y-6">
       {canCreate && (
       <section className="space-y-3 rounded-xl border bg-card p-4">
-        <div>
-          <h3 className="text-sm font-medium">{tr("Count the cash")}</h3>
-          <p className="micro text-muted-foreground">
+        <div className="flex items-center gap-1.5">
+          <h3 className="text-sm font-medium">{tr("Count the Cash")}</h3>
+          <InfoHint label={tr("About counting the cash")}>
             {tr("Nobody issues a statement for petty cash, so the count is the external truth. Enter the notes and coins you can see; the total is worked out from them.")}
-          </p>
+          </InfoHint>
         </div>
 
         {latest && (
@@ -187,13 +210,13 @@ export function CashCountSheet({
                       />
                     </td>
                     <td className="px-3 py-1 text-right tabular-nums text-muted-foreground">
-                      {qty > 0 ? money(note * qty, currency) : "—"}
+                      {qty > 0 ? money(note * qty, currency) : ""}
                     </td>
                   </tr>
                 );
               })}
               <tr className="border-t bg-muted/30">
-                <td className="px-3 py-2 text-right font-medium" colSpan={2}>{tr("Counted total")}</td>
+                <td className="px-3 py-2 text-right font-medium" colSpan={2}>{tr("Counted Total")}</td>
                 <td className="px-3 py-2 text-right font-medium tabular-nums">{money(countedTotal, currency)}</td>
               </tr>
             </tbody>
@@ -202,23 +225,50 @@ export function CashCountSheet({
 
         {overFloat && (
           <Callout tone="warn" title={tr("Over the float limit")}>
-            {tr("This float is set to")} {money(Number(floatLimit), currency)}. {tr("The count is above it — bank the excess or have the limit raised.")}
+            {tv("The float limit is {{limit}}. Bank the excess or have the limit raised.", { limit: money(Number(floatLimit), currency) })}
           </Callout>
         )}
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div>
-            <label className="micro text-muted-foreground" htmlFor="cash-witness">
-              {tr("Witness user ID (optional)")}
-            </label>
-            <input
-              id="cash-witness"
-              type="text"
-              value={witnessUserId}
-              onChange={(e) => setWitnessUserId(e.target.value)}
-              placeholder={tr("User UUID of count witness")}
-              className="mt-1 w-full rounded-md border bg-background px-3 py-2 text-sm text-foreground"
-            />
+            <div className="flex items-center gap-1.5">
+              <label className="micro text-muted-foreground" htmlFor="cash-witness">
+                {tr("Witness")}
+              </label>
+              <InfoHint label={tr("About the witness")}>
+                {tr("Optional. Someone other than the custodian who watched the count.")}
+              </InfoHint>
+            </div>
+            <div className="mt-1 flex items-center gap-2">
+              <div className="flex-1">
+                <SearchSelect
+                  id="cash-witness"
+                  path="/users"
+                  label={tr("Witness")}
+                  value={witnessName}
+                  placeholder={tr("Search people…")}
+                  getLabel={userText}
+                  getKey={(u) => String(u.user_id)}
+                  filter={(u) => String(u.user_id) !== String(custodianUserId ?? "")}
+                  onSelect={(u) => {
+                    setWitnessUserId(String(u.user_id));
+                    setWitnessName(userText(u));
+                  }}
+                />
+              </div>
+              {witnessUserId && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => {
+                    setWitnessUserId("");
+                    setWitnessName(null);
+                  }}
+                >
+                  {tr("Clear")}
+                </Button>
+              )}
+            </div>
           </div>
           <div>
             <label className="micro text-muted-foreground" htmlFor="cash-variance">
@@ -229,7 +279,7 @@ export function CashCountSheet({
               rows={2}
               value={reason}
               onChange={(e) => setReason(e.target.value)}
-              placeholder={tr("e.g. 5 000 advanced to the driver, receipt not yet filed")}
+              placeholder={tr("For example: 5,000 advanced to the driver, receipt not yet filed")}
               className="mt-1 w-full rounded-md border bg-background px-3 py-2 text-sm text-foreground"
             />
           </div>
@@ -239,13 +289,18 @@ export function CashCountSheet({
         {notice && <Callout tone="ok">{notice}</Callout>}
 
         <Button onClick={save} disabled={busy || !anyCounted}>
-          {busy ? tr("Saving…") : tr("Record this count")}
+          {busy ? tr("Saving…") : tr("Record This Count")}
         </Button>
       </section>
       )}
 
       <section className="space-y-3 rounded-xl border bg-card p-4">
-        <h3 className="text-sm font-medium">{tr("Counts")}</h3>
+        <div className="flex items-center gap-1.5">
+          <h3 className="text-sm font-medium">{tr("Counts")}</h3>
+          <InfoHint label={tr("About attesting a count")}>
+            {tr("Attesting is the custodian saying the money was there. A count that disagrees with the books cannot be attested until the difference is explained.")}
+          </InfoHint>
+        </div>
         {history === null ? (
           <LoadingRow />
         ) : history.length === 0 ? (
@@ -284,11 +339,11 @@ export function CashCountSheet({
                         {money(diff, row.currency)}
                       </td>
                       <td className="px-3 py-1.5">
-                        <Pill tone={tone}>{row.status.toLowerCase().replace("_", " ")}</Pill>
-                        {row.over_float_limit && <span className="micro ml-2 text-muted-foreground">{tr("over float")}</span>}
+                        <Pill tone={tone}>{tr(STATUS_LABEL[row.status] || "Draft")}</Pill>
+                        {row.over_float_limit && <span className="micro ml-2 text-muted-foreground">{tr("Over the float limit")}</span>}
                         {row.adjustment_entry_id && (
-                          <span className="micro ml-2 text-primary-ink font-medium" title={tr("Draft adjustment entry linked")}>
-                            {tr("entry proposed")}
+                          <span className="micro ml-2 text-primary-ink font-medium">
+                            {tr("Adjustment entry proposed")}
                           </span>
                         )}
                       </td>
@@ -318,7 +373,7 @@ export function CashCountSheet({
                                     title: tr("Cancel Cash Count"),
                                     label: tr("Reason for Cancelling Count"),
                                     description: tr("Cancelling lets the count be taken again."),
-                                    placeholder: tr("e.g. Discrepancy explained, recount requested"),
+                                    placeholder: tr("For example: difference explained, recount requested"),
                                   });
                                   if (cancelReason !== null) {
                                     void act(
@@ -356,7 +411,7 @@ export function CashCountSheet({
                                   tr("Count sheet issued and filed in the vault."),
                                 )}
                               >
-                                {tr("Issue sheet")}
+                                {tr("Issue Sheet")}
                               </Button>
                               {canEdit && (
                               <Button
@@ -368,7 +423,7 @@ export function CashCountSheet({
                                     title: tr("Cancel Cash Count"),
                                     label: tr("Reason for Cancelling Count"),
                                     description: tr("Cancelling lets the count be taken again."),
-                                    placeholder: tr("e.g. Discrepancy explained, recount requested"),
+                                    placeholder: tr("For example: difference explained, recount requested"),
                                   });
                                   if (cancelReason !== null) {
                                     void act(
@@ -393,7 +448,7 @@ export function CashCountSheet({
                                 tr("Count sheet issued and filed in the vault."),
                               )}
                             >
-                              {tr("Issue sheet")}
+                              {tr("Issue Sheet")}
                             </Button>
                           )}
                         </div>
@@ -407,9 +462,6 @@ export function CashCountSheet({
             </table>
           </div>
         )}
-        <p className="micro text-muted-foreground">
-          {tr("Attesting is the custodian saying the money was there. A count that disagrees with the books cannot be attested until the difference is explained.")}
-        </p>
       </section>
       {promptDialog}
     </div>

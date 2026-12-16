@@ -22,6 +22,8 @@ function pick(src, keys) {
 
 module.exports = {
   list: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.list(c, req.query)) })),
+  // TF-06: the class-5 heading accounts a new category may hang under.
+  parents: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.parents(c)) })),
   get: asyncHandler(async (req, res) => {
     const r = await req.tenantDb((c) => service.get(c, req.params.id));
     if (!r) throw new AppError("NOT_FOUND", "Treasury category not found", 404);

@@ -105,6 +105,27 @@ async function list(client, q = {}) {
   return rows;
 }
 
+/**
+ * How many accounts in all and per category (T-02): the chips on the
+ * Treasury page counted the rows on the current page, so "Bank (0)" was wrong
+ * as soon as there were more than twenty accounts.
+ */
+async function summary(client) {
+  const { rows } = await client.query(
+    "SELECT category_id, COUNT(*)::int AS n FROM treasury_account GROUP BY category_id",
+  );
+  const byCategory = {};
+  let total = 0;
+  let uncategorised = 0;
+  for (const r of rows) {
+    const n = Number(r.n || 0);
+    total += n;
+    if (r.category_id) byCategory[r.category_id] = n;
+    else uncategorised += n;
+  }
+  return { total, by_category: byCategory, uncategorised };
+}
+
 /** Fetch the account joined with its category — used by the create/update flow
  *  and by treasury-360 for the header. */
 async function getWithCategory(client, id) {
@@ -340,7 +361,7 @@ async function deleteSignatory(client, signatoryId) {
 }
 
 module.exports = {
-  insert, get, update, list, getWithCategory,
+  insert, get, update, list, getWithCategory, summary,
   getCategory, lockParentCoa, existingLeavesUnder, insertLeafCoa, setLeafActive, renameLeaf,
   clearPrimaryInCategory, clearPrimaryForEntity, countPrimaries,
   listDocuments, insertDocument, getDocument, deleteDocument, verifyDocument, attachDocumentScan,

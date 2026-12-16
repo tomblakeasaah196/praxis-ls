@@ -19,6 +19,10 @@ async function updateCode(client, id, fields) {
   if (!Object.keys(fields).length) return getCode(client, id);
   return updateOne(client, "tax_code", "tax_code_id", id, fields, "*", null);
 }
+/** Delete one version. Only Withdraw calls this, for a version not yet in force. */
+async function deleteCode(client, id) {
+  await client.query("DELETE FROM tax_code WHERE tax_code_id = $1", [id]);
+}
 async function codeCount(client, jurisdictionId) {
   const { rows } = await client.query("SELECT COUNT(*)::int AS n FROM tax_code WHERE jurisdiction_id = $1", [jurisdictionId]);
   return rows[0].n;
@@ -84,4 +88,4 @@ async function listJur(client, q = {}) {
   const { rows } = await client.query("SELECT * FROM tax_jurisdiction " + where + " ORDER BY country_code, name LIMIT $1 OFFSET $2", params);
   return rows;
 }
-module.exports = { insertJur, getJur, insertCode, getCode, updateJur, updateCode, codeCount, codesByKey, listCodes, listJur, postableAccountCodes, unmappedCodes };
+module.exports = { insertJur, getJur, insertCode, getCode, updateJur, updateCode, deleteCode, codeCount, codesByKey, listCodes, listJur, postableAccountCodes, unmappedCodes };

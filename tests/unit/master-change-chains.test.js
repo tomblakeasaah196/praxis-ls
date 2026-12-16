@@ -164,8 +164,8 @@ describe("who decides (D1)", () => {
     expect(roleDecides(task, { role_ids: ["r-ops"] })).toBe(false);
   });
 
-  it("only for the three registers, and only on a chain", () => {
-    expect([...ROLE_DECIDES].sort()).toEqual(["MOD-01", "MOD-03", "MOD-04"]);
+  it("only for the three registers and Treasury (D2 of the money audit), and only on a chain", () => {
+    expect([...ROLE_DECIDES].sort()).toEqual(["MOD-01", "MOD-03", "MOD-04", "MOD-09"]);
     expect(roleDecides({ ...task, moduleKey: "MOD-07" }, { role_ids: ["r-ceo"] })).toBe(false);
     expect(roleDecides({ ...task, onChain: false }, { role_ids: ["r-ceo"] })).toBe(false);
   });
@@ -197,7 +197,7 @@ describe("migration 15270 and seed 90991", () => {
     // The CHECKs go; the service holds the list (no constraint on an existing table above 13791).
     expect(mig).toMatch(/^ALTER TABLE party_change_request DROP CONSTRAINT IF EXISTS party_change_request_change_type_check;/m);
     for (const t of ["VERIFY", "BLOCK", "UNBLOCK", "STATUS", "MERGE"]) expect(changeRequest.CHANGE_LABEL[t]).toBeTruthy();
-    expect(Object.keys(changeRequest.KIND)).toEqual(["client", "supplier", "corporate_entity"]);
+    expect(Object.keys(changeRequest.KIND)).toEqual(["client", "supplier", "corporate_entity", "treasury_account"]);
     expect(mig).toMatch(/ADD COLUMN IF NOT EXISTS previous jsonb/);
     expect(mig).toMatch(/ADD COLUMN IF NOT EXISTS summary\s+text/);
     expect(mig).toMatch(/-- DOWN/i);

@@ -15,6 +15,8 @@ const MODULE = "MOD-09";
 const router = express.Router();
 router.use(authMiddleware);
 router.get("/", requirePermission(MODULE, "view"), controller.list);
+// Declared before "/:id" so the literal segment is never read as an id.
+router.get("/parents", requirePermission(MODULE, "view"), controller.parents);
 router.get("/:id", requirePermission(MODULE, "view"), controller.get);
 router.post("/",   requirePermission(MODULE, "create"), validator.create, controller.create);
 router.patch("/:id", requirePermission(MODULE, "edit"), validator.update, controller.update);

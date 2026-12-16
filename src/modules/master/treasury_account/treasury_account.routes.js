@@ -9,17 +9,30 @@ const { authMiddleware } = require("../../../middleware/auth");
 const { requirePermission } = require("../../../middleware/rbac");
 const controller = require("./treasury_account.controller");
 const validator = require("./treasury_account.validator");
+const { requireTreasuryReader } = require("./treasury_account.access");
+const { validate } = require("../_shared/nested");
+const { partyCommon } = require("@praxis/shared");
 
 const MODULE = "MOD-09";
+
+/**
+ * D4 (owner, 15/12/2026): the list stays on `view` for the account pickers
+ * on other screens, and answers a reader without the wider right with picker
+ * columns only. Everything that shows money or papers needs `view` AND
+ * (Treasury `edit` OR Journals `view`): treasury_account.access.js.
+ */
+const reader = [requirePermission(MODULE, "view"), requireTreasuryReader];
 
 const treasuryRouter = express.Router();
 treasuryRouter.use(authMiddleware);
 treasuryRouter.get("/", requirePermission(MODULE, "view"), controller.list);
-treasuryRouter.get("/:id", requirePermission(MODULE, "view"), controller.get);
-treasuryRouter.get("/:id/360", requirePermission(MODULE, "view"), controller.dossier);
+// The chip counts on the Treasury page (T-02). Declared before "/:id".
+treasuryRouter.get("/summary", ...reader, controller.summary);
+treasuryRouter.get("/:id", ...reader, controller.get);
+treasuryRouter.get("/:id/360", ...reader, controller.dossier);
 // The ledger lines behind the 360's movement tiles, a page at a time. Same
 // gate as the 360, which already shows the account's recent lines.
-treasuryRouter.get("/:id/lines", requirePermission(MODULE, "view"), validator.linesQuery, controller.lines);
+treasuryRouter.get("/:id/lines", ...reader, validator.linesQuery, controller.lines);
 treasuryRouter.post("/", requirePermission(MODULE, "create"), validator.create, controller.create);
 treasuryRouter.patch("/:id", requirePermission(MODULE, "edit"), validator.update, controller.update);
 treasuryRouter.post("/:id/active",  requirePermission(MODULE, "edit"), validator.setActive, controller.setActive);
@@ -27,9 +40,14 @@ treasuryRouter.post("/:id/primary", requirePermission(MODULE, "edit"), controlle
 treasuryRouter.post("/:id/verify",  requirePermission(MODULE, "edit"), controller.verify);
 treasuryRouter.post("/:id/unverify",requirePermission(MODULE, "edit"), controller.unverify);
 treasuryRouter.post("/:id/reverse-entry", requirePermission(MODULE, "approve"), validator.reverseEntry, controller.reverseEntry);
+// D2: a change waiting for the Treasury chain, decided from the 360's Pending
+// Approval card. The chain step's role decides (or, with no chain left, the
+// `approve` grant), never the requester: _shared/actions.js makeDecide.
+treasuryRouter.post("/:id/change-requests/:crid/approve", requirePermission(MODULE, "view"), validate(partyCommon.changeDecision), controller.approveChange);
+treasuryRouter.post("/:id/change-requests/:crid/reject", requirePermission(MODULE, "view"), validate(partyCommon.changeDecision), controller.rejectChange);
 
 // Documents (PR-03, Audit #1, #2)
-treasuryRouter.get("/:id/documents", requirePermission(MODULE, "view"), controller.listDocuments);
+treasuryRouter.get("/:id/documents", ...reader, controller.listDocuments);
 treasuryRouter.post("/:id/documents", requirePermission(MODULE, "edit"), validator.createDocument, controller.createDocument);
 treasuryRouter.delete("/:id/documents/:docId", requirePermission(MODULE, "edit"), controller.removeDocument);
 treasuryRouter.post("/:id/documents/:docId/verify", requirePermission(MODULE, "edit"), controller.verifyDocument);
@@ -40,7 +58,7 @@ treasuryRouter.post("/:id/documents/:docId/scan", requirePermission(MODULE, "edi
 treasuryRouter.post("/:id/authorisation-letter", requirePermission(MODULE, "edit"), validator.authorisationLetter, controller.authorisationLetter);
 
 // Signatories (PR-03, Audit #3)
-treasuryRouter.get("/:id/signatories", requirePermission(MODULE, "view"), controller.listSignatories);
+treasuryRouter.get("/:id/signatories", ...reader, controller.listSignatories);
 treasuryRouter.post("/:id/signatories", requirePermission(MODULE, "edit"), validator.createSignatory, controller.createSignatory);
 treasuryRouter.patch("/:id/signatories/:sigId", requirePermission(MODULE, "edit"), validator.updateSignatory, controller.updateSignatory);
 treasuryRouter.delete("/:id/signatories/:sigId", requirePermission(MODULE, "edit"), controller.removeSignatory);

@@ -5,9 +5,23 @@
  *   assertPostingAccounts BOTH sides of the entry are named (meeting 7)
  *   assertAmountBands     a RAV or TDL table the payroll engine can read (PAY-06)
  *   pickEffective         the tax_code row effective at a date for one code key
+ *   assertOption          Applies To and Base Rule come from the pick lists (D6)
+ *   assertStartsAfter     an amended rate starts after the version it ends (TX-01)
+ *
+ * Messages are sentences a person reads on the screen (audit TX-11): no field
+ * names, no codes, no dashes, and a date a person reads is day-first.
  */
 "use strict";
 const { AppError } = require("../../../utils/errors");
+const { APPLIES_TO, BASE_RULE } = require("./tax_jurisdiction.options");
+
+/** "2027-01-01" → "01/01/2027", the way the screen shows a date. */
+const dmy = (iso) => {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso || ""));
+  return m ? `${m[3]}/${m[2]}/${m[1]}` : String(iso || "");
+};
+/** The ISO day after/before an ISO day, computed in UTC so no zone moves it. */
+const shiftDay = (iso, days) => new Date(Date.parse(String(iso).slice(0, 10) + "T00:00:00Z") + days * 86400000).toISOString().slice(0, 10);
 
 const RATE_KINDS = new Set(["VAT", "WHT", "INCOME"]);
 
@@ -15,11 +29,11 @@ function assertRate({ kind, ratePercent, brackets }) {
   if (RATE_KINDS.has(kind)) {
     const hasBrackets = brackets && (Array.isArray(brackets) ? brackets.length : Object.keys(brackets).length);
     if ((ratePercent === null || ratePercent === undefined) && !hasBrackets) {
-      throw new AppError("NO_RATE", `${kind} tax code needs a rate_percent or a brackets table`, 422);
+      throw new AppError("NO_RATE", "This tax code needs a rate or a scale.", 422, { rate_percent: ["Enter a rate or set a scale."] });
     }
     if (ratePercent !== null && ratePercent !== undefined) {
       const r = Number(ratePercent);
-      if (!Number.isFinite(r) || r < 0 || r > 100) throw new AppError("BAD_RATE", "rate_percent must be 0–100", 422);
+      if (!Number.isFinite(r) || r < 0 || r > 100) throw new AppError("BAD_RATE", "The rate must be between 0 and 100.", 422, { rate_percent: ["Enter a rate between 0 and 100."] });
     }
   }
   return true;
@@ -27,7 +41,7 @@ function assertRate({ kind, ratePercent, brackets }) {
 
 function assertEffectiveWindow({ effectiveFrom, effectiveTo }) {
   if (effectiveTo && effectiveFrom && Date.parse(effectiveTo) < Date.parse(effectiveFrom)) {
-    throw new AppError("BAD_WINDOW", "effective_to must be on or after effective_from", 422);
+    throw new AppError("BAD_WINDOW", "The end date must be on or after the start date.", 422, { effective_to: ["Choose a day on or after the start date."] });
   }
   return true;
 }
@@ -67,7 +81,7 @@ function assertPostingAccounts({ postsDebitAccount, postsCreditAccount }, postab
   if (Object.keys(missing).length) {
     throw new AppError(
       "TAX_CODE_UNMAPPED",
-      "A tax code must name the account it debits AND the account it credits — a line mapped on one side only posts nowhere.",
+      "Choose both the account the tax code debits and the account it credits. A code mapped on one side only posts nowhere.",
       422,
       missing,
     );
@@ -80,7 +94,7 @@ function assertPostingAccounts({ postsDebitAccount, postsCreditAccount }, postab
   if (Object.keys(bad).length) {
     throw new AppError(
       "ACCOUNT_NOT_POSTABLE",
-      "Both accounts must be postable leaves of the chart of accounts — a heading such as 44 or 52 is not a posting target.",
+      "Both accounts must be postable accounts of the chart of accounts. A heading such as 44 or 52 cannot be posted to.",
       422,
       bad,
     );
@@ -133,9 +147,45 @@ function pickEffective(rows, date) {
     const to = r.effective_to ? Date.parse(r.effective_to) : Infinity;
     return d >= from && d <= to;
   });
-  if (eff.length === 0) throw new AppError("NO_EFFECTIVE_CODE", "no tax code effective at " + date, 422);
+  if (eff.length === 0) throw new AppError("NO_EFFECTIVE_CODE", "No version of this tax code is in force on " + dmy(date) + ".", 422);
   eff.sort((a, b) => Date.parse(b.effective_from) - Date.parse(a.effective_from));
   return eff[0];
 }
 
-module.exports = { assertRate, assertEffectiveWindow, assertPostingAccounts, assertAmountBands, pickEffective };
+/**
+ * Applies To and Base Rule are picked from a list (decision D6). Empty is
+ * allowed; so is a value an earlier version of the same code already holds
+ * (`keep`), because the screen shows a stored value that predates the list and
+ * an Amend that leaves it alone must not be refused for it.
+ */
+const OPTION_FIELDS = {
+  applies_to: { list: APPLIES_TO, message: "Choose what the tax code applies to from the list." },
+  base_rule: { list: BASE_RULE, message: "Choose the base the tax is calculated on from the list." },
+};
+function assertOption(field, value, keep = null) {
+  if (value === null || value === undefined || value === "") return true;
+  const spec = OPTION_FIELDS[field];
+  if (spec.list.includes(value)) return true;
+  if (keep && (keep instanceof Set ? keep.has(value) : keep.includes(value))) return true;
+  throw new AppError("BAD_OPTION", spec.message, 422, { [field]: [spec.message] });
+}
+
+/**
+ * An amended rate starts AFTER the version it closes (audit TX-01, High).
+ *
+ * Amend Rate ends the open version the day before the new one starts. With a
+ * start on or before the open version's own start, that version would end
+ * before it began and the two would cover the same days, so the rate in force
+ * on those days would depend on which row a reader happened to sort first.
+ * `currentFrom` missing means there is nothing to order against.
+ */
+function assertStartsAfter({ currentFrom, effectiveFrom }) {
+  if (!currentFrom || !effectiveFrom) return true;
+  const from = String(currentFrom).slice(0, 10);
+  if (String(effectiveFrom).slice(0, 10) > from) return true;
+  const earliest = shiftDay(from, 1);
+  const msg = `The new rate must start after ${dmy(from)}, the start of the latest version. The earliest date allowed is ${dmy(earliest)}.`;
+  throw new AppError("EFFECTIVE_FROM_TOO_EARLY", msg, 422, { effective_from: [msg] });
+}
+
+module.exports = { assertRate, assertEffectiveWindow, assertPostingAccounts, assertAmountBands, pickEffective, assertOption, assertStartsAfter, dmy, shiftDay };

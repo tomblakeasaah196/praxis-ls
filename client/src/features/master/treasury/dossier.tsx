@@ -13,7 +13,7 @@
  * from. That was the whole point of the audit.
  */
 import * as React from "react";
-import { tr } from "@/lib/i18n";
+import { tr, tv } from "@/lib/i18n";
 import { useParams } from "react-router-dom";
 import { AccessLink } from "@/components/ui/access-link";
 import { Pill, type Tone } from "@/components/ui/pill";
@@ -23,13 +23,20 @@ import { Button } from "@/components/ui/button";
 import { EmptyState, ErrorState, LoadingRow } from "@/components/ui/states";
 import { useResource, errMsg } from "@/lib/use-resource";
 import { useUrlTab } from "@/lib/use-url-tab";
-import { money, dateFmt, cell } from "@/lib/format";
+import { money, dateFmt, dateTimeFmt, cell } from "@/lib/format";
+import { MoreMenu } from "@/components/ui/more-menu";
+import { DropdownItem, DropdownSeparator } from "@/components/ui/dropdown-menu";
+import { InfoHint } from "@/components/ui/info-hint";
+import { PendingChangesCard } from "@/features/masterdata/pending-changes-card";
+import { sentForApproval } from "@/features/masterdata/pending-changes";
+import { PrimaryHandoverModal, type Handover } from "./primary-handover-modal";
 import * as api from "@/lib/treasury-api";
+import { actionLabel } from "./treasury-helpers";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { usePrompt } from "@/components/ui/use-prompt";
 import { useToast } from "@/components/ui/toast";
 import { AccountModal } from "./account-modal";
-import { DocumentModal, TREASURY_VAULT_TYPE } from "./document-modal";
+import { DocumentModal, TREASURY_VAULT_TYPE, DOCUMENT_TYPES } from "./document-modal";
 import { ScanAttachment } from "@/components/scan-attachment";
 import { openVaultDoc } from "@/lib/vault-file";
 import { useCan } from "@/lib/route-access";
@@ -62,6 +69,34 @@ const TABS = [
   "Timeline",
 ] as const;
 type Tab = (typeof TABS)[number];
+
+/**
+ * A tab's VALUE is a URL (`?tab=CoA leaf`, and the screen registry's
+ * `treasury_360_*` tabs point at it), so a rename happens here, at the point
+ * of display (TD-06), the way entity-360's TAB_LABEL does it.
+ */
+const TAB_LABEL: Partial<Record<Tab, string>> = { "CoA leaf": "Ledger Account" };
+
+/** Signatory type in words, never the stored code (TD-08). */
+const SIGNATORY_TYPE: Record<string, string> = { PRIMARY: "Primary", JOINT: "Joint" };
+
+/** Document type in words, from the form's own list (TD-09). */
+const DOCUMENT_TYPE_LABEL: Record<string, string> = Object.fromEntries(
+  DOCUMENT_TYPES.map((t) => [t.value, t.label]),
+);
+
+/**
+ * The audit ledger's action keys in words (TD-10). An action nobody has named
+ * yet reads as its last part with the underscores gone, never as a code.
+ */
+
+/** A journal line's status in words: `validated` is what the books call Posted (TD-07). */
+function lineStatus(status: string): string {
+  if (status === "validated") return tr("Posted");
+  if (status === "draft") return tr("Draft");
+  if (status === "reversed") return tr("Reversed");
+  return status ? status.charAt(0).toUpperCase() + status.slice(1) : "";
+}
 
 /** Opens a filed scan. The read half of `<ScanAttachment>`, for a role that may
  *  look at the file and not replace it. */
@@ -109,7 +144,7 @@ function Detail({
       <dd
         className={`text-sm ${empty ? "text-muted-foreground" : "text-foreground"}`}
       >
-        {empty ? "—" : children}
+        {empty ? tr("Not set") : children}
       </dd>
     </div>
   );
@@ -129,11 +164,10 @@ function Section({
   return (
     <section className="space-y-3 rounded-xl border bg-card p-4">
       <div className="flex flex-wrap items-start justify-between gap-2">
-        <div>
+        <div className="flex items-center gap-1.5">
           <h3 className="text-sm font-semibold text-foreground">{title}</h3>
-          {description && (
-            <p className="micro text-muted-foreground">{description}</p>
-          )}
+          {/* A sibling of the heading, never a child, so the heading's name stays its title. */}
+          {description && <InfoHint label={tv("About {{title}}", { title })}>{description}</InfoHint>}
         </div>
         {action && <div>{action}</div>}
       </div>
@@ -156,7 +190,7 @@ function MiniTable({
   if (empty)
     return (
       <div className="px-3 py-6 text-center micro">
-        {emptyLabel || "Nothing here yet."}
+        {emptyLabel || tr("Nothing here yet.")}
       </div>
     );
   return (
@@ -195,9 +229,9 @@ function amount(
   v: string | number | null | undefined,
   currency: string,
 ): string {
-  if (v === null || v === undefined || v === "") return "—";
+  if (v === null || v === undefined || v === "") return "";
   const n = typeof v === "number" ? v : Number(v);
-  return isNaN(n) ? "—" : money(n, currency);
+  return isNaN(n) ? "" : money(n, currency);
 }
 
 /**
@@ -228,6 +262,10 @@ export function TreasuryDossier({
   const [editOpen, setEditOpen] = React.useState(false);
   const [docModalOpen, setDocModalOpen] = React.useState(false);
   const [sigModalOpen, setSigModalOpen] = React.useState(false);
+  // TD-08: the signatory being edited, or null for a new one.
+  const [sigEditing, setSigEditing] = React.useState<api.TreasurySignatory | null>(null);
+  // D1: deactivating the primary account asks who takes over.
+  const [handoverOpen, setHandoverOpen] = React.useState(false);
   const [confirm, confirmDialog] = useConfirm();
   const [prompt, promptDialog] = usePrompt();
   const toast = useToast();
@@ -245,10 +283,10 @@ export function TreasuryDossier({
    */
   async function generateLetter() {
     const signedBy = await prompt({
-      title: tr("Signatory authorisation letter"),
+      title: tr("Signatory Authorisation Letter"),
       label: tr("Signed for the Company By"),
-      hint: tr("Optional — the legal representative's name, printed under the signature line. Leave blank to sign by hand."),
-      confirmLabel: tr("Generate letter"),
+      hint: tr("Optional. The legal representative's name, printed under the signature line."),
+      confirmLabel: tr("Generate Letter"),
     });
     if (signedBy === null) return;
     setBusy("letter");
@@ -265,11 +303,18 @@ export function TreasuryDossier({
     }
   }
 
-  async function doAction(key: string, run: () => Promise<unknown>) {
+  /**
+   * Run a state change and SAY what happened (A-04). In LIVE, Verify, Set
+   * Primary and Deactivate wait for the Treasury chain (owner decision D2), and
+   * the server answers 202 with the request: then the toast says so instead of
+   * claiming a change that has not happened yet.
+   */
+  async function doAction(key: string, run: () => Promise<unknown>, done: string) {
     setBusy(key);
     setActionError(null);
     try {
-      await run();
+      const result = await run();
+      toast.success(sentForApproval(result) ? tr("Sent for approval") : done);
       reload();
       onChanged?.();
     } catch (e) {
@@ -279,19 +324,102 @@ export function TreasuryDossier({
     }
   }
 
+  /** A write on a row (signatory, document): toast either way, never silent (TD-08, TD-09). */
+  async function rowAction(run: () => Promise<unknown>, done: string) {
+    try {
+      await run();
+      toast.success(done);
+      reload();
+      onChanged?.();
+    } catch (e) {
+      toast.error(errMsg(e));
+    }
+  }
+
   if (loading) return <LoadingRow />;
   if (error) return <ErrorState message={error} />;
   if (!data)
     return (
       <EmptyState
         title={tr("Not found")}
-        hint="This treasury account does not exist or you don't have access."
+        hint={tr("This treasury account does not exist or you don't have access.")}
       />
     );
 
   const a = data.account;
   const c = data.category;
   const activeTone: Tone = a.is_active ? "ok" : "mute";
+  const label = String(a.label || tr("Account"));
+  // TD-02: what Verify still needs, by the form's labels. Verify stays in view
+  // (D1) and says why it cannot run yet instead of failing on the click.
+  const verifyMissing = data.verify_missing || [];
+  const verifyBlocked = verifyMissing.length > 0
+    ? tv("Fill in {{missing}} first, using Edit.", { missing: verifyMissing.join(", ") })
+    : null;
+
+  async function onVerify() {
+    const ok = await confirm({
+      title: tr("Verify this account?"),
+      body: tr("Confirm that the bank details match the bank's own letter. In LIVE the Treasury approval chain decides it."),
+      confirmLabel: tr("Verify Account"),
+    });
+    if (ok) await doAction("verify", () => api.verifyAccount(id), tv("{{label}} verified", { label }));
+  }
+
+  async function onUnverify() {
+    const ok = await confirm({
+      title: tr("Mark this account as unverified?"),
+      body: tr("Its bank details will need checking against the bank's letter again before anyone relies on them."),
+      confirmLabel: tr("Mark Unverified"),
+      destructive: true,
+    });
+    if (ok) await doAction("verify", () => api.unverifyAccount(id), tv("{{label}} marked unverified", { label }));
+  }
+
+  async function onSetPrimary() {
+    const ok = await confirm({
+      title: tr("Make this the primary account?"),
+      body: tr("Payments and receipts in this category default to it, and the current primary account stops being the default."),
+      confirmLabel: tr("Set as Primary"),
+    });
+    if (ok) await doAction("primary", () => api.setAccountPrimary(id), tv("{{label}} is now the primary account", { label }));
+  }
+
+  async function onActivate() {
+    const ok = await confirm({
+      title: tr("Activate this account?"),
+      body: tr("It appears in payment pickers again and its ledger account takes new entries."),
+      confirmLabel: tr("Activate Account"),
+    });
+    if (ok) await doAction("active", () => api.setAccountActive(id, true), tv("{{label}} activated", { label }));
+  }
+
+  async function onDeactivate() {
+    // The primary account names its successor first (D1).
+    if (a.is_primary) {
+      setHandoverOpen(true);
+      return;
+    }
+    const ok = await confirm({
+      title: tr("Deactivate this account?"),
+      body: tr("It leaves the payment pickers and its ledger account takes no new entries. Its history stays, and you can activate it again."),
+      confirmLabel: tr("Deactivate Account"),
+      destructive: true,
+    });
+    if (ok) await doAction("active", () => api.setAccountActive(id, false), tv("{{label}} deactivated", { label }));
+  }
+
+  async function deactivatePrimary(handover: Handover) {
+    // Errors stay in the dialog, so the person can pick again.
+    const result = await api.setAccountActive(id, false, handover);
+    toast.success(sentForApproval(result) ? tr("Sent for approval") : tv("{{label}} deactivated", { label }));
+    reload();
+    onChanged?.();
+  }
+
+  // A change already waiting for the Treasury chain is not offered again (LIVE, D2):
+  // the card below names it and who decides it.
+  const waiting = new Set((data.pending_changes || []).map((p) => p.change_type));
 
   return (
     <div className="space-y-4">
@@ -306,16 +434,16 @@ export function TreasuryDossier({
             ) : (
               <Pill tone="warn">{tr("Unverified")}</Pill>
             )}
-            <Pill tone={activeTone}>{a.is_active ? "Active" : "Inactive"}</Pill>
+            <Pill tone={activeTone}>{a.is_active ? tr("Active") : tr("Inactive")}</Pill>
           </div>
           <p className="micro text-muted-foreground">
             {c ? <>{c.label} · </> : null}
-            CoA leaf{" "}
+            {tr("Ledger Account")}{" "}
             <code className="rounded bg-muted px-1">{cell(a.coa_code)}</code>
             {c ? (
               <>
                 {" "}
-                under{" "}
+                {tr("under")}{" "}
                 <code className="rounded bg-muted px-1">
                   {cell(c.coa_parent_code)}
                 </code>
@@ -327,63 +455,85 @@ export function TreasuryDossier({
         </div>
         {canEdit && (
         <div className="flex flex-wrap items-center gap-2">
-          {/* Corrections live here. A treasury account is never deleted — its
-              CoA leaf is referenced by journal history — so a typo'd account
-              number or a missing zero on the opening balance is fixed in
-              place, not by creating a second account. */}
+          {/* D1: Edit stays in view, and Verify while the account is
+              unverified. Everything else is behind the Account Actions menu,
+              each confirmed, the destructive one last. A treasury account is
+              never deleted: its ledger account is referenced by history. */}
           <Button size="sm" variant="outline" onClick={() => setEditOpen(true)}>
             {tr("Edit")}
           </Button>
-          {!a.is_primary && (
-            <Button
-              size="sm"
-              variant="outline"
-              loading={busy === "primary"}
-              onClick={() =>
-                doAction("primary", () => api.setAccountPrimary(id))
-              }
-            >
-              Set primary
-            </Button>
+          {!a.is_verified && !waiting.has("VERIFY") && (
+            <>
+              <Button
+                size="sm"
+                loading={busy === "verify"}
+                disabled={!!verifyBlocked}
+                aria-describedby={verifyBlocked ? "treasury-verify-blocked" : undefined}
+                onClick={() => void onVerify()}
+              >
+                {tr("Verify")}
+              </Button>
+              {verifyBlocked && (
+                <>
+                  <span id="treasury-verify-blocked" className="sr-only">{verifyBlocked}</span>
+                  <InfoHint label={tr("Why Verify is unavailable")} textId="treasury-verify-blocked">
+                    {verifyBlocked}
+                  </InfoHint>
+                </>
+              )}
+            </>
           )}
-          {a.is_verified ? (
-            <Button
-              size="sm"
-              variant="outline"
-              loading={busy === "verify"}
-              onClick={() => doAction("verify", () => api.unverifyAccount(id))}
-            >
-              Un-verify
-            </Button>
-          ) : (
-            <Button
-              size="sm"
-              loading={busy === "verify"}
-              onClick={() => doAction("verify", () => api.verifyAccount(id))}
-            >
-              Verify
-            </Button>
-          )}
-          <Button
-            size="sm"
-            variant={a.is_active ? "outline" : "default"}
-            loading={busy === "active"}
-            onClick={() =>
-              doAction("active", () => api.setAccountActive(id, !a.is_active))
-            }
-          >
-            {a.is_active ? "Deactivate" : "Activate"}
-          </Button>
+          <MoreMenu label={tr("Account Actions")} disabled={busy !== null}>
+            {!a.is_primary && a.is_active && !waiting.has("SET_PRIMARY") && (
+              <DropdownItem onSelect={() => void onSetPrimary()}>{tr("Set as Primary")}</DropdownItem>
+            )}
+            {a.is_verified && (
+              <DropdownItem onSelect={() => void onUnverify()}>{tr("Mark Unverified")}</DropdownItem>
+            )}
+            {a.is_active ? (
+              !waiting.has("DEACTIVATE") && <>
+                <DropdownSeparator />
+                <DropdownItem destructive onSelect={() => void onDeactivate()}>
+                  {tr("Deactivate")}
+                </DropdownItem>
+              </>
+            ) : (
+              <DropdownItem onSelect={() => void onActivate()}>{tr("Activate")}</DropdownItem>
+            )}
+          </MoreMenu>
         </div>
         )}
       </div>
       {actionError && <ErrorState message={actionError} />}
+
+      {/* D2: what waits on the Treasury chain, who decides it, and Approve or
+          Reject for that person only (never the requester). */}
+      <PendingChangesCard
+        items={data.pending_changes}
+        approveGrant={canApprove}
+        onDecide={(crid, action, body) => api.decideAccountChange(id, crid, action, body)}
+        onDone={(message) => {
+          toast.success(message);
+          reload();
+          onChanged?.();
+        }}
+      />
+
+      {handoverOpen && (
+        <PrimaryHandoverModal
+          open={handoverOpen}
+          account={a}
+          onClose={() => setHandoverOpen(false)}
+          onConfirm={deactivatePrimary}
+        />
+      )}
 
       <AccountModal
         open={editOpen}
         onClose={() => setEditOpen(false)}
         editing={a}
         custodianName={data.custodian?.full_name ?? null}
+        hasEntries={(data.recent_lines || []).length > 0}
         onSaved={() => {
           reload();
           onChanged?.();
@@ -402,8 +552,12 @@ export function TreasuryDossier({
 
       <SignatoryModal
         open={sigModalOpen}
-        onClose={() => setSigModalOpen(false)}
+        onClose={() => {
+          setSigModalOpen(false);
+          setSigEditing(null);
+        }}
         accountId={id}
+        editing={sigEditing}
         currency={a.currency || "XAF"}
         onSaved={() => {
           reload();
@@ -421,34 +575,34 @@ export function TreasuryDossier({
           value={amount(data.kpis.balance, data.kpis.currency)}
         />
         <KpiTile
-          label="Opening"
+          label={tr("Opening Balance")}
           value={amount(data.kpis.opening_balance, data.kpis.currency)}
         />
         {/* Balance and Opening are figures, not sums of a list, and stay
             inert. The four movement tiles open the lines they add up. */}
         <KpiTile
-          label="Debits (posted)"
+          label={tr("Debits Posted")}
           value={amount(data.kpis.debit_total, data.kpis.currency)}
           onClick={() => setDrill("debits")}
         />
         <KpiTile
-          label="Credits (posted)"
+          label={tr("Credits Posted")}
           value={amount(data.kpis.credit_total, data.kpis.currency)}
           onClick={() => setDrill("credits")}
         />
         <KpiTile
-          label="This month (net)"
+          label={tr("Net This Month")}
           value={amount(data.kpis.mtd.net, data.kpis.currency)}
           onClick={() => setDrill("mtd")}
         />
         <KpiTile
-          label="This year (net)"
+          label={tr("Net This Year")}
           value={amount(data.kpis.ytd.net, data.kpis.currency)}
           onClick={() => setDrill("ytd")}
         />
         <KpiTile
           label={tr("Unreconciled")}
-          value={data.kpis.unreconciled_count === null ? "—" : String(data.kpis.unreconciled_count)}
+          value={data.kpis.unreconciled_count === null ? tr("None yet") : String(data.kpis.unreconciled_count)}
           hint={data.kpis.unreconciled_count ? tr("Items needing reconciliation") : tr("All items reconciled")}
           onClick={() => setTab("Reconciliation")}
         />
@@ -457,7 +611,8 @@ export function TreasuryDossier({
         <TreasuryKpiDrill
           kind={drill}
           accountId={id}
-          accountLabel={String(a.label || "Account")}
+          accountLabel={label}
+          coaCode={a.coa_code}
           onClose={() => setDrill(null)}
         />
       )}
@@ -465,8 +620,8 @@ export function TreasuryDossier({
       {/* Readiness — the empty-state that explains itself. */}
       {data.readiness.percent < 100 && (
         <Section
-          title={`Readiness · ${data.readiness.done}/${data.readiness.total}`}
-          description="What is missing for this account to be fully configured."
+          title={`${tr("Readiness")} · ${data.readiness.done}/${data.readiness.total}`}
+          description={tr("What is still missing before this account is fully set up.")}
         >
           <div className="grid gap-1.5 sm:grid-cols-2">
             {data.readiness.items
@@ -477,10 +632,10 @@ export function TreasuryDossier({
                     !
                   </span>
                   <div>
-                    <div className="text-foreground">{i.label}</div>
+                    <div className="text-foreground">{tr(i.label)}</div>
                     {i.hint && (
                       <div className="micro text-muted-foreground">
-                        {i.hint}
+                        {tr(i.hint)}
                       </div>
                     )}
                   </div>
@@ -496,53 +651,54 @@ export function TreasuryDossier({
           one row on a phone, the active section centred, fading at whichever
           edge has more. */}
       <SectionTabs
-        label="Treasury sections"
+        label={tr("Treasury Sections")}
         value={tab}
         onChange={setTab}
         sticky
         className="mb-3"
-        tabs={TABS.map((t) => ({ value: t, label: t }))}
+        tabs={TABS.map((t) => ({ value: t, label: tr(TAB_LABEL[t] ?? t) }))}
       />
 
       {tab === "Overview" && (
         <div className="grid gap-4 lg:grid-cols-2">
-          {c?.is_bank_identity && (
-            <Section title="Bank Identity">
+          {(c ? c.is_bank_identity : a.kind === "BANK") && (
+            <Section title={tr("Bank Identity")}>
               <dl className="grid gap-3 sm:grid-cols-2">
                 <Detail label={tr("Bank")}>{cell(a.bank_name)}</Detail>
                 <Detail label={tr("Branch")}>{cell(a.branch)}</Detail>
                 <Detail label={tr("Account Number")}>{cell(a.account_number)}</Detail>
                 <Detail label={tr("IBAN")}>{cell(a.iban)}</Detail>
-                <Detail label="SWIFT / BIC">{cell(a.swift_bic)}</Detail>
-                <Detail label="Routing">{cell(a.routing_code)}</Detail>
-                <Detail label="Holder">{cell(a.holder_name)}</Detail>
-                <Detail label="Statement Day">
+                <Detail label={tr("SWIFT / BIC")}>{cell(a.swift_bic)}</Detail>
+                <Detail label={tr("Routing Code")}>{cell(a.routing_code)}</Detail>
+                <Detail label={tr("Account Holder")}>{cell(a.holder_name)}</Detail>
+                <Detail label={tr("Statement Day")}>
                   {a.statement_day ? String(a.statement_day) : null}
                 </Detail>
               </dl>
             </Section>
           )}
-          {c?.is_momo_identity && (
-            <Section title="Mobile-money Identity">
+          {(c ? c.is_momo_identity : a.kind === "MOMO") && (
+            <Section title={tr("Mobile Money Identity")}>
               <dl className="grid gap-3 sm:grid-cols-2">
-                <Detail label={tr("Number")}>{cell(a.momo_number)}</Detail>
-                <Detail label="Till">{cell(a.momo_till)}</Detail>
-                <Detail label="Merchant / Agent">{cell(a.momo_agent)}</Detail>
-                <Detail label="Fee CoA">{cell(a.momo_fee_account)}</Detail>
+                <Detail label={tr("MoMo Number")}>{cell(a.momo_number)}</Detail>
+                <Detail label={tr("MoMo Network")}>{cell(a.momo_network)}</Detail>
+                <Detail label={tr("Till Number")}>{cell(a.momo_till)}</Detail>
+                <Detail label={tr("Merchant or Agent")}>{cell(a.momo_agent)}</Detail>
+                <Detail label={tr("Fee Charge Account")}>{cell(a.momo_fee_account)}</Detail>
               </dl>
             </Section>
           )}
           {c?.requires_custodian && (
             <Section
               title={tr("Custodian")}
-              description="Responsible for payouts from this account."
+              description={tr("The person who answers for this account's cash and its payouts.")}
             >
               <dl className="grid gap-3 sm:grid-cols-2">
                 <Detail label={tr("Custodian")}>
                   {data.custodian ? data.custodian.full_name : null}
                 </Detail>
                 <Detail label={tr("Location")}>{cell(a.location)}</Detail>
-                <Detail label="Float Limit">
+                <Detail label={tr("Float Limit")}>
                   {amount(a.float_limit, a.currency)}
                 </Detail>
                 <Detail label={tr("Contact")}>
@@ -555,9 +711,9 @@ export function TreasuryDossier({
               </dl>
             </Section>
           )}
-          <Section title="Last Movements">
+          <Section title={tr("Last Movements")}>
             <dl className="grid gap-3 sm:grid-cols-2">
-              <Detail label="Last Debit">
+              <Detail label={tr("Last Debit")}>
                 {data.last_debit ? (
                   <div>
                     <div className="font-medium">
@@ -570,7 +726,7 @@ export function TreasuryDossier({
                   </div>
                 ) : null}
               </Detail>
-              <Detail label="Last Credit">
+              <Detail label={tr("Last Credit")}>
                 {data.last_credit ? (
                   <div>
                     <div className="font-medium">
@@ -588,13 +744,13 @@ export function TreasuryDossier({
           <Section title={tr("Verification")}>
             <dl className="grid gap-3 sm:grid-cols-2">
               <Detail label={tr("Status")}>
-                {a.is_verified ? "Verified" : "Unverified"}
+                {a.is_verified ? tr("Verified") : tr("Unverified")}
               </Detail>
-              <Detail label="Verified By">
+              <Detail label={tr("Verified By")}>
                 {data.verifier ? data.verifier.full_name : null}
               </Detail>
-              <Detail label="Verified At">{dateFmt(a.verified_at)}</Detail>
-              <Detail label="Opening Date">{dateFmt(a.opening_date)}</Detail>
+              <Detail label={tr("Verified On")}>{a.verified_at ? dateTimeFmt(a.verified_at) : null}</Detail>
+              <Detail label={tr("Opening Date")}>{a.opening_date ? dateFmt(a.opening_date) : null}</Detail>
             </dl>
           </Section>
         </div>
@@ -602,14 +758,14 @@ export function TreasuryDossier({
 
       {tab === "Statement" && (
         <Section
-          title="Recent Journal Lines"
-          description="Every posting that hit this account's CoA leaf. Newest first."
+          title={tr("Recent Journal Lines")}
+          description={tr("Every posting to this account's ledger account, newest first. Only posted lines count in the balance and the monthly figures; drafts and reversed entries do not.")}
         >
           <MiniTable
             head={
               <>
                 <Th>{tr("Date")}</Th>
-                <Th>Journal · No</Th>
+                <Th>{tr("Journal and Number")}</Th>
                 <Th>{tr("Description")}</Th>
                 <Th r>{tr("Debit")}</Th>
                 <Th r>{tr("Credit")}</Th>
@@ -618,7 +774,7 @@ export function TreasuryDossier({
               </>
             }
             empty={data.recent_lines.length === 0}
-            emptyLabel="No postings on this account yet — journals will populate this once you invoice or record a receipt."
+            emptyLabel={tr("No postings on this account yet. They appear here once an invoice or a receipt is posted.")}
           >
             {data.recent_lines.map((l) => (
               <tr key={l.line_id}>
@@ -635,7 +791,7 @@ export function TreasuryDossier({
                 </Td>
                 <Td>
                   <Pill tone={l.status === "validated" ? "ok" : "warn"}>
-                    {l.status}
+                    {lineStatus(l.status)}
                   </Pill>
                 </Td>
                 <Td r>
@@ -671,9 +827,6 @@ export function TreasuryDossier({
               </tr>
             ))}
           </MiniTable>
-          <p className="micro text-muted-foreground mt-2">
-            {tr("Note: Only validated postings are included in posted balance and monthly KPI totals. Draft and reversed entries are excluded.")}
-          </p>
         </Section>
       )}
 
@@ -685,33 +838,34 @@ export function TreasuryDossier({
           categoryCode={a.category_code ?? null}
           requiresCustodian={a.category_requires_custodian === true}
           floatLimit={a.float_limit === null || a.float_limit === undefined ? null : Number(a.float_limit)}
+          custodianUserId={a.custodian_user_id}
         />
       )}
 
       {tab === "CoA leaf" && (
         <Section
-          title="CoA Leaf"
-          description="Every treasury account owns exactly one auto-minted CoA leaf under its category's parent."
+          title={tr("Ledger Account")}
+          description={tr("Each treasury account has its own ledger account, created with it under its category's heading account.")}
         >
           {data.coa_leaf ? (
             <dl className="grid gap-3 sm:grid-cols-2">
               <Detail label={tr("Code")}>{cell(data.coa_leaf.code)}</Detail>
-              <Detail label="Parent">{cell(data.coa_leaf.parent_code)}</Detail>
+              <Detail label={tr("Heading Account")}>{cell(data.coa_leaf.parent_code)}</Detail>
               <Detail label={tr("Label")}>
                 {cell(data.coa_leaf.label_en || data.coa_leaf.label_fr)}
               </Detail>
               <Detail label={tr("Class")}>{String(data.coa_leaf.class)}</Detail>
               <Detail label={tr("Postable")}>
-                {data.coa_leaf.is_postable ? "Yes" : "No"}
+                {data.coa_leaf.is_postable ? tr("Yes") : tr("No")}
               </Detail>
               <Detail label={tr("Active")}>
-                {data.coa_leaf.is_active ? "Yes" : "No"}
+                {data.coa_leaf.is_active ? tr("Yes") : tr("No")}
               </Detail>
             </dl>
           ) : (
             <EmptyState
-              title="No leaf"
-              hint="This account has no CoA leaf yet — reach out to support."
+              title={tr("No ledger account")}
+              hint={tr("This account has no ledger account yet. Contact support.")}
             />
           )}
         </Section>
@@ -719,8 +873,8 @@ export function TreasuryDossier({
 
       {tab === "Signatories" && (
         <Section
-          title="Authorized Signatories"
-          description="Single- and joint-signature limits, effective dates and authority rules"
+          title={tr("Authorised Signatories")}
+          description={tr("Who may sign for this account, up to what amount, and from when to when.")}
           action={canEdit && (
             <div className="flex flex-wrap items-center gap-2">
               {/* Meeting 5: the letter the bank asks for, from these rows. */}
@@ -729,12 +883,29 @@ export function TreasuryDossier({
                 variant="outline"
                 loading={busy === "letter"}
                 disabled={busy !== null || !(data.signatories || []).some((s) => s.is_active)}
+                aria-describedby={(data.signatories || []).some((s) => s.is_active) ? undefined : "treasury-letter-blocked"}
                 onClick={() => void generateLetter()}
               >
-                {tr("Authorisation letter")}
+                {tr("Authorisation Letter")}
               </Button>
-              <Button size="sm" onClick={() => setSigModalOpen(true)}>
-                Add signatory
+              {!(data.signatories || []).some((s) => s.is_active) && (
+                <>
+                  <span id="treasury-letter-blocked" className="sr-only">
+                    {tr("The letter lists the active signatories. Add one first.")}
+                  </span>
+                  <InfoHint label={tr("Why the letter is unavailable")} textId="treasury-letter-blocked">
+                    {tr("The letter lists the active signatories. Add one first.")}
+                  </InfoHint>
+                </>
+              )}
+              <Button
+                size="sm"
+                onClick={() => {
+                  setSigEditing(null);
+                  setSigModalOpen(true);
+                }}
+              >
+                {tr("Add Signatory")}
               </Button>
             </div>
           )}
@@ -743,19 +914,19 @@ export function TreasuryDossier({
             head={
               <>
                 <Th>{tr("Name")}</Th>
-                <Th>Role</Th>
-                <Th>Type</Th>
-                <Th>Rule</Th>
-                <Th r>Limit</Th>
-                <Th>Effective</Th>
-                {canEdit && <Th r>Actions</Th>}
+                <Th>{tr("Role")}</Th>
+                <Th>{tr("Type")}</Th>
+                <Th>{tr("Rule")}</Th>
+                <Th r>{tr("Limit")}</Th>
+                <Th>{tr("Effective")}</Th>
+                {canEdit && <Th r>{tr("Actions")}</Th>}
               </>
             }
             empty={!data.signatories || data.signatories.length === 0}
             emptyLabel={
               canEdit
-                ? "No signatories registered yet — add authorized signatories above."
-                : "No signatories registered yet."
+                ? tr("No signatories yet. Add the people who may sign for this account.")
+                : tr("No signatories yet.")
             }
           >
             {(data.signatories || []).map((sig) => (
@@ -771,46 +942,62 @@ export function TreasuryDossier({
                 <Td>{cell(sig.role_title)}</Td>
                 <Td>
                   <Pill tone={sig.signatory_type === "PRIMARY" ? "blue" : "mute"}>
-                    {sig.signatory_type}
+                    {tr(SIGNATORY_TYPE[sig.signatory_type] || "Joint")}
                   </Pill>
                 </Td>
                 <Td>
                   <span className="micro">
                     {sig.rule_type === "SINGLE_SIGNATURE"
-                      ? "Single signature"
-                      : "Joint required"}
+                      ? tr("Single signature")
+                      : tr("Joint signature required")}
                   </span>
                 </Td>
                 <Td r>
                   {sig.limit_amount
                     ? amount(sig.limit_amount, sig.currency)
-                    : "Unlimited"}
+                    : tr("Unlimited")}
                 </Td>
                 <Td>
                   <span className="micro">
-                    {dateFmt(sig.effective_from)}
-                    {sig.effective_to ? ` → ${dateFmt(sig.effective_to)}` : " (indefinite)"}
+                    {sig.effective_to
+                      ? tv("{{from}} to {{to}}", { from: dateFmt(sig.effective_from), to: dateFmt(sig.effective_to) })
+                      : tv("From {{date}}", { date: dateFmt(sig.effective_from) })}
                   </span>
                 </Td>
                 {canEdit && (
                 <Td r>
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    onClick={async () => {
-                      const ok = await confirm({
-                        title: "Remove signatory",
-                        body: `Remove ${sig.full_name} from authorized signatories?`,
-                        confirmLabel: "Remove",
-                        destructive: true,
-                      });
-                      if (!ok) return;
-                      await api.removeSignatory(id, sig.signatory_id);
-                      reload();
-                    }}
-                  >
-                    Remove
-                  </Button>
+                  <div className="flex items-center justify-end gap-1">
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      aria-label={tv("Edit {{name}}", { name: sig.full_name })}
+                      onClick={() => {
+                        setSigEditing(sig);
+                        setSigModalOpen(true);
+                      }}
+                    >
+                      {tr("Edit")}
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      onClick={async () => {
+                        const ok = await confirm({
+                          title: tv("Remove {{name}} as a signatory?", { name: sig.full_name }),
+                          body: tr("They are no longer listed as able to sign for this account. The bank keeps its own mandate until it receives a new authorisation letter."),
+                          confirmLabel: tr("Remove Signatory"),
+                          destructive: true,
+                        });
+                        if (!ok) return;
+                        await rowAction(
+                          () => api.removeSignatory(id, sig.signatory_id),
+                          tv("{{name}} removed from the signatories", { name: sig.full_name }),
+                        );
+                      }}
+                    >
+                      {tr("Remove")}
+                    </Button>
+                  </div>
                 </Td>
                 )}
               </tr>
@@ -821,11 +1008,11 @@ export function TreasuryDossier({
 
       {tab === "Documents" && (
         <Section
-          title="Attached Documents"
-          description="Bank confirmation, RIB, mandates, KYC and signature cards"
+          title={tr("Attached Documents")}
+          description={tr("The bank's RIB or attestation, mandates, identity papers and signature cards.")}
           action={canEdit && (
             <Button size="sm" onClick={() => setDocModalOpen(true)}>
-              Attach document
+              {tr("Attach Document")}
             </Button>
           )}
         >
@@ -833,30 +1020,26 @@ export function TreasuryDossier({
           <MiniTable
             head={
               <>
-                <Th>Type</Th>
+                <Th>{tr("Type")}</Th>
                 <Th>{tr("Title")}</Th>
-                <Th>Number</Th>
-                <Th>Issue date</Th>
-                <Th>Expiry date</Th>
+                <Th>{tr("Number")}</Th>
+                <Th>{tr("Issue Date")}</Th>
+                <Th>{tr("Expiry Date")}</Th>
                 <Th>{tr("File")}</Th>
                 <Th>{tr("Status")}</Th>
-                {canEdit && <Th r>Actions</Th>}
+                {canEdit && <Th r>{tr("Actions")}</Th>}
               </>
             }
             empty={!data.documents || data.documents.length === 0}
             emptyLabel={
               canEdit
-                ? "No documents attached yet — attach the bank RIB or mandate above."
-                : "No documents attached yet."
+                ? tr("No documents yet. Attach the bank's RIB or the mandate.")
+                : tr("No documents yet.")
             }
           >
             {(data.documents || []).map((doc) => (
               <tr key={doc.document_id}>
-                <Td>
-                  <code className="rounded bg-muted px-1 text-xs">
-                    {doc.document_type}
-                  </code>
-                </Td>
+                <Td>{tr(DOCUMENT_TYPE_LABEL[doc.document_type] || "Other")}</Td>
                 <Td className="font-medium">{doc.title}</Td>
                 <Td>{cell(doc.document_number)}</Td>
                 <Td>{dateFmt(doc.issue_date)}</Td>
@@ -893,7 +1076,7 @@ export function TreasuryDossier({
                 </Td>
                 <Td>
                   <Pill tone={doc.is_verified ? "ok" : "warn"}>
-                    {doc.is_verified ? "Verified" : "Unverified"}
+                    {doc.is_verified ? tr("Verified") : tr("Unverified")}
                   </Pill>
                 </Td>
                 {canEdit && (
@@ -903,12 +1086,14 @@ export function TreasuryDossier({
                       <Button
                         size="sm"
                         variant="outline"
-                        onClick={async () => {
-                          await api.verifyDocument(id, doc.document_id);
-                          reload();
-                        }}
+                        onClick={() =>
+                          void rowAction(
+                            () => api.verifyDocument(id, doc.document_id),
+                            tv("{{title}} verified", { title: doc.title }),
+                          )
+                        }
                       >
-                        Verify
+                        {tr("Verify")}
                       </Button>
                     )}
                     <Button
@@ -916,17 +1101,29 @@ export function TreasuryDossier({
                       variant="ghost"
                       onClick={async () => {
                         const ok = await confirm({
-                          title: "Remove document",
-                          body: `Remove ${doc.title}?`,
-                          confirmLabel: "Remove",
+                          title: tv("Remove {{title}}?", { title: doc.title }),
+                          body: doc.vault_id
+                            ? tr("The record leaves this account and its file goes to the Library Trash, where it can be restored.")
+                            : tr("The record leaves this account."),
+                          confirmLabel: tr("Remove Document"),
                           destructive: true,
                         });
                         if (!ok) return;
-                        await api.removeDocument(id, doc.document_id);
-                        reload();
+                        try {
+                          const out = await api.removeDocument(id, doc.document_id);
+                          toast.success(
+                            out && out.trashed
+                              ? tv("{{title}} removed. Its file is in the Library Trash.", { title: doc.title })
+                              : tv("{{title}} removed", { title: doc.title }),
+                          );
+                          reload();
+                          onChanged?.();
+                        } catch (e) {
+                          toast.error(errMsg(e));
+                        }
                       }}
                     >
-                      Remove
+                      {tr("Remove")}
                     </Button>
                   </div>
                 </Td>
@@ -940,26 +1137,22 @@ export function TreasuryDossier({
       {tab === "Timeline" && (
         <Section
           title={tr("Timeline")}
-          description="Every change to this account, from the audit log."
+          description={tr("Every change to this account, from the audit ledger.")}
         >
           <MiniTable
             head={
               <>
                 <Th>{tr("When")}</Th>
-                <Th>Action</Th>
-                <Th>Actor</Th>
+                <Th>{tr("Action")}</Th>
+                <Th>{tr("By")}</Th>
               </>
             }
             empty={data.timeline.length === 0}
           >
             {data.timeline.map((t) => (
               <tr key={t.audit_id}>
-                <Td>{dateFmt(t.occurred_at)}</Td>
-                <Td>
-                  <code className="rounded bg-muted px-1 text-xs">
-                    {t.action}
-                  </code>
-                </Td>
+                <Td>{dateTimeFmt(t.occurred_at)}</Td>
+                <Td>{actionLabel(t.action)}</Td>
                 <Td title={t.actor_user_id || undefined}>
                   {t.actor_name || t.actor_user_id || tr("System")}
                 </Td>
@@ -991,7 +1184,7 @@ export function TreasuryDossierPage() {
           to="/master/treasury-accounts"
           className="micro text-muted-foreground hover:text-foreground"
         >
-          ← Back to Treasury
+          {tr("Back to Treasury")}
         </AccessLink>
       </div>
       <TreasuryDossier id={id} />

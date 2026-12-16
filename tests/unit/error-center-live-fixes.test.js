@@ -135,8 +135,10 @@ describe("fx sync explains a provider failure instead of leaking an AxiosError",
     // "Request failed with status code 404", which is all the job used to say.
     const sync = loadSync({ status: 404, data: "Not Found" });
 
-    await expect(sync.syncRates(client, {})).rejects.toThrow(/404/);
-    await expect(sync.syncRates(client, {})).rejects.toThrow(/API key/i);
+    // Since the Currencies audit (C-01, 15/12/2026) it is a coded refusal in
+    // plain words: the raw status stays in the server log.
+    await expect(sync.syncRates(client, {})).rejects.toMatchObject({ code: "FX_KEY_REFUSED", status: 422 });
+    await expect(sync.syncRates(client, {})).rejects.toThrow(/refused the key/i);
   });
 
   it("never puts the API key in the error message", async () => {
@@ -159,12 +161,12 @@ describe("fx sync explains a provider failure instead of leaking an AxiosError",
       status: 200,
       data: { result: "error", "error-type": "invalid-key" },
     });
-    await expect(sync.syncRates(client, {})).rejects.toThrow(/invalid-key/);
+    await expect(sync.syncRates(client, {})).rejects.toMatchObject({ code: "FX_KEY_REFUSED" });
   });
 
-  it("reports any other non-200 with its status", async () => {
+  it("reports any other non-200 as the provider being unavailable", async () => {
     const sync = loadSync({ status: 503, data: {} });
-    await expect(sync.syncRates(client, {})).rejects.toThrow(/HTTP 503/);
+    await expect(sync.syncRates(client, {})).rejects.toMatchObject({ code: "FX_PROVIDER_UNAVAILABLE" });
   });
 
   it("still succeeds on a good response", async () => {
@@ -223,7 +225,7 @@ describe("fx sync explains a provider failure instead of leaking an AxiosError",
 
     const out = await sync.syncRates({ query: async () => ({ rows: [] }) }, {});
     expect(out.skipped).toBe(true);
-    expect(out.reason).toMatch(/no active quote currencies/);
+    expect(out.reason).toMatch(/no other active currency/);
   });
 
   it("codes the provider returned no rate for surface on `unsupported`, not `skipped`", async () => {

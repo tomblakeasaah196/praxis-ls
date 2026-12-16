@@ -15,8 +15,8 @@ rate. This page is for the person who keeps the rates, usually the accountant.
 
 ## Where the Rates Are {#rates-where needs="MOD-07 view or MOD-17 view"}
 
-Every rate lives on one screen, [Master Data · Tax Jurisdictions](/master/tax-jurisdictions), in families:
-VAT, withholding, corporate tax, payroll and other taxes. The payroll family, **Paie & social (Payroll)**,
+Every rate lives on one screen, [Master Data · Tax](/master/tax-jurisdictions), in families:
+VAT, withholding, corporate tax, payroll and other taxes. The payroll family, **Payroll & Social**,
 holds CNPS, CFC, FNE, CAC, IRPP, RAV and TDL. Payroll reads them from there for the month it computes.
 
 You can also see the payroll rates from [Human Capital · Payroll](/hr/payroll): press **Rates**. It lists
@@ -37,16 +37,20 @@ Without the right to edit the Tax screen, the **Rates** window says **Read only*
 
 CNPS, CFC, FNE, CAC and VAT are percentages.
 
-1. Open [Master Data · Tax Jurisdictions](/master/tax-jurisdictions) and pick your country.
-2. Open the family, for example **Paie & social (Payroll)**.
-3. Press **Amend rate** on the rate's row. From Payroll you can press **Rates**, then **Update** on the
+1. Open [Master Data · Tax](/master/tax-jurisdictions) and pick your country.
+2. Open the family, for example **Payroll & Social**.
+3. Press **Amend Rate** on the rate's row. From Payroll you can press **Rates**, then **Update** on the
    rate instead: it opens the same form.
 4. Enter the new **Rate %**.
 5. Set **Effective From** to the day the law applies, usually `01/01/2027`.
 6. Write the article and the year in **Legal Reference**, for example `LF 2027 art. 12`.
-7. Press **Amend rate**.
+7. Press **Amend Rate**.
 
 The old version now ends the day before, and the new one starts on that day. Nothing before it changes.
+**Effective From** must be after the day the latest version started: the form offers that day at the earliest.
+
+If the new version has the wrong date and has not started yet, press **History** on the rate, then
+**Withdraw** on that version. The version before it runs on as if nothing had been entered.
 
 ### Change a Scale or a Table of Amounts {#rates-bands needs="MOD-07 edit"}
 
@@ -54,8 +58,8 @@ IRPP is a scale of percentages by band of income. RAV and TDL are a set amount f
 RAV by the monthly gross, per month; TDL by the monthly base salary, per year, withheld as one twelfth
 each month.
 
-1. Press **Amend rate** on IRPP, RAV or TDL (or **Update** from the Payroll **Rates** window).
-2. Press **Scales, caps & risk classes (IRPP / CNPS)** if the details are not shown.
+1. Press **Amend Rate** on IRPP, RAV or TDL (or **Update** from the Payroll **Rates** window).
+2. Press **Scales, Caps & Risk Classes (IRPP / CNPS)** if the details are not shown.
 3. For RAV or TDL, under **Fixed amounts by band**:
 
    | Field | What to enter |
@@ -68,7 +72,7 @@ each month.
 
    Press **+ Add band** for another band. Press ✕ to remove one.
 4. For IRPP, change the bands and percentages under **Progressive scale (barème)**.
-5. Set **Effective From** and **Legal Reference**, then press **Amend rate**.
+5. Set **Effective From** and **Legal Reference**, then press **Amend Rate**.
 
 ### What Happens to Payroll {#rates-payroll needs="MOD-07 edit"}
 
@@ -90,6 +94,7 @@ until you compute it again from its run.
 | Each band's upper limit must be higher than the one before it. | Two limits are equal or out of order | Correct the limits |
 | Every band needs an amount of 0 or more. | A band has no amount | Enter `0` for a band where nothing is due |
 | Both accounts are required | The debit or the credit account is empty | Leave the accounts as they were: payroll withholdings are debited to 422 |
+| The new rate must start after 01/01/2027, the start of the latest version. The earliest date allowed is 02/01/2027. | **Effective From** is on or before the day the latest version starts | Choose a later day, or withdraw the latest version first if its date is wrong |
 
 #### Related
 

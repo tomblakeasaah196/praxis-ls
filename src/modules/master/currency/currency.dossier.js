@@ -42,13 +42,15 @@ async function dossier(client, code) {
   // overlapping it with the cheap rate reads hides most of its cost.
   const asOf = new Date().toISOString().slice(0, 10);
   const fixed_parity = pair ? currencies.fixedParity(pair.base, pair.quote) : null;
-  const [history, last_sync, overrides, usage, pairRows] = await Promise.all([
+  const [history, last_sync, overrides, usage, pairRows, posted] = await Promise.all([
     pair ? repo.rateHistory(client, { ...pair, limit: HISTORY_PAGE, offset: 0 }) : Promise.resolve({ rows: [], total: 0, limit: HISTORY_PAGE, offset: 0 }),
     pair ? repo.lastSync(client, pair) : Promise.resolve(null),
     pair ? repo.overrideLog(client, { ...pair, limit: 25 }) : Promise.resolve([]),
     repo.usageForCode(client, code),
     // A pegged pair reads no rows: the resolver answers it from the peg.
     pair && !fixed_parity ? repo.ratesForPair(client, pair.base, pair.quote, asOf) : Promise.resolve([]),
+    // Only a currency that could become the base needs to know.
+    isBase ? Promise.resolve(false) : repo.hasPostedEntries(client),
   ]);
   // What a transaction would actually be stamped with today — not simply the
   // newest row. Since meeting 6 a manual override stands over later feed rows,
@@ -84,6 +86,10 @@ async function dossier(client, code) {
     overrides,
     usage,
     usage_total,
+    // D3: Set as Base is offered only before the first posted entry, and the
+    // server refuses it after (BASE_CURRENCY_LOCKED). True only when a base is
+    // already set: naming the very first one is not a change.
+    base_locked: !!base && !isBase && posted === true,
   };
 }
 

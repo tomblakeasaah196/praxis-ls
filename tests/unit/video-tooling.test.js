@@ -340,6 +340,26 @@ describe("the Help Center pictures' ground", () => {
     expect(prepare.slice(0, prepare.indexOf("\n  }\n"))).toMatch(/ground\.ensureMasterDataParties\(/);
   });
 
+  // The money pictures read treasury accounts in their categories, on ledger accounts entries can post to,
+  // with signatories, papers and a statement. The sandbox seed of a copy made before audit G-01 has none of
+  // it: every chip reads (0), Readiness asks for a category nobody can set, and the statement is empty.
+  it("grounds the Master Data money screens before any picture is taken", () => {
+    const src = fs.readFileSync(path.join(__dirname, "../../scripts/guide/shoot.js"), "utf8");
+    const prepare = src.slice(src.indexOf("if (opts.prepare) {"));
+    expect(prepare.slice(0, prepare.indexOf("\n  }\n"))).toMatch(/ground\.ensureMasterDataMoney\(/);
+    expect(typeof require("../../scripts/video/ground").ensureMasterDataMoney).toBe("function");
+    // Currencies reads a week of the feed and a night's sync that worked: a filming copy has no provider
+    // key, and its failed run must not be the company's last sync in a picture.
+    const ground = fs.readFileSync(path.join(__dirname, "../../scripts/video/ground.js"), "utf8");
+    const body = ground.slice(ground.indexOf("async function ensureMasterDataMoney("));
+    const money = body.slice(0, body.indexOf("\n}\n"));
+    expect(money).toMatch(/INSERT INTO fx_rate_daily/);
+    expect(money).toMatch(/DELETE FROM fx_sync_run WHERE status = 'error'/);
+    expect(money).toMatch(/INSERT INTO fx_sync_run/);
+    // The Verify waiting in LIVE is dated before the pictures' clock, not on the day of filming.
+    expect(money).toMatch(/UPDATE party_change_request SET requested_at = '2026-11-30/);
+  });
+
   // The services chapter's rate grid reads a superseded rate (Rate History), a scheduled one ("From …") and a
   // second priced line. The sandbox seed leaves three rates, all starting the day it ran (services audit G-01).
   it("grounds the Master Data services rates before any picture is taken", () => {

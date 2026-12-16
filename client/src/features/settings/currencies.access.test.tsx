@@ -98,7 +98,7 @@ beforeEach(() => {
 async function openUsd(actions: Record<string, string[]>) {
   const user = userEvent.setup();
   renderScreen(shell(actions, <CurrenciesPage />), { routes: ROUTES });
-  await screen.findByRole("heading", { name: /Currencies & FX/i });
+  await screen.findByRole("heading", { name: /^Currencies$/ });
   await user.click(await screen.findByText("US Dollar"));
   // The dossier has loaded once its overview card is on the page.
   await screen.findByText(/Overview & Format/i);

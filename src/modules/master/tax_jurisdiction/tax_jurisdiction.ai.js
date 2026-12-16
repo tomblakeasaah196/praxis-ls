@@ -11,6 +11,8 @@ module.exports = {
   ],
   writes: [
     { key: "create_tax_jurisdiction", service: (c, p, actor) => service.createJurisdiction(c, { countryCode: p.country_code, name: p.name, currency: p.currency, actor }), schema: validator.schemas.create, permission: { module: "MOD-07", action: "create" }, confirm: true, describe: "Create a tax jurisdiction." },
+    { key: "update_tax_jurisdiction", service: (c, p, actor) => service.updateJurisdiction(c, { id: p.jurisdiction_id, patch: { name: p.name, currency: p.currency, country_code: p.country_code }, actor }), schema: validator.schemas.aiUpdate, permission: { module: "MOD-07", action: "edit" }, confirm: true, describe: "Rename a tax jurisdiction or change its currency." },
     { key: "add_tax_code", service: (c, p, actor) => service.addCode(c, { jurisdictionId: p.jurisdiction_id, code: p.code, kind: p.kind, ratePercent: p.rate_percent, baseRule: p.base_rule, appliesTo: p.applies_to, recoverable: p.recoverable, postsDebitAccount: p.posts_debit_account, postsCreditAccount: p.posts_credit_account, brackets: p.brackets, effectiveFrom: p.effective_from, effectiveTo: p.effective_to, legalReference: p.legal_reference, actor }), schema: validator.schemas.aiAddCode, permission: { module: "MOD-07", action: "create" }, confirm: true, describe: "Add an effective-dated tax code (TVA/WHT/IS/min)." },
+    { key: "withdraw_tax_code_version", service: (c, p, actor) => service.withdrawVersion(c, { jurisdictionId: p.jurisdiction_id, taxCodeId: p.tax_code_id, actor }), schema: validator.schemas.aiWithdrawCode, permission: { module: "MOD-07", action: "edit" }, confirm: true, describe: "Withdraw a tax code version that has not started yet; the version before it runs on again." },
   ],
 };

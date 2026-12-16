@@ -852,7 +852,7 @@ verified, CI driven to green, merged. Add the chapter to the table below.
 | Finance | | | | |
 | Costing | | | | |
 | People & HR | | | | |
-| Master Data | `master-data.md` (the Configure introduction and the nine sections); group 1 of 3: `master-data-parties.md` (Clients, Suppliers, Corporate Entities). Group 2 (Treasury, Currencies, Tax) and group 3 (Service Types, Financial Dictionary, Expense Rates) have their own chats | 1 and 10 pictures | group 1: `mdp1-clients-and-suppliers`, `mdp2-your-companies` (filmed 15/12/2026, 31 moments); groups 2 and 3 to come | 15/12/2026 |
+| Master Data | `master-data.md` (the Configure introduction and the nine sections), and one chapter per group: `master-data-parties.md` (Clients, Suppliers, Corporate Entities), `master-data-money.md` (Treasury, Currencies, Tax; amending a tax rate stays in `finance-law-rates.md`) and `master-data-services.md` (Service Types, Financial Dictionary, Expense Rates) | 1, 10, 11 and 10 pictures | group 1: `mdp1-clients-and-suppliers`, `mdp2-your-companies` (filmed 15/12/2026, 31 moments); groups 2 and 3 to come, each in its own chat after its chapter merges | 15/12/2026 |
 | Library (Vault & Compliance until 10/12/2026) | `library.md` (Documents and Trash), with `library.fr.md`; audit and tracker `doc/LIBRARY_AUDIT_2026-12-15.md` | 12 pictures | to come, in its own chat after the chapter merges | 15/12/2026 |
 | Control (Governance & Security and AI Control, merged with part of Vault & Compliance 10/12/2026) | `control.md` and `control.fr.md` (the nine tabs: Overview, Approvals, Approval Chains, Compliance Flags, Users, Roles, Portal Access, Audit Log, AI Control) | 15 pictures | to come, in its own chat | 15/12/2026 |
 | Settings & Admin | `settings-admin.md` (Appearance, Login Screen, App & PWA, Website Pages, Document Numbering, Document Templates, Calls, Module Catalogue); audit and tracker `doc/SETTINGS_ADMIN_AUDIT_2026-12-15.*` | 11 pictures | to be filmed in its own chat after the chapter merges | 15/12/2026 |
@@ -1057,3 +1057,15 @@ And while building PR 1, found and not fixed there (each belongs to another PR o
   (Lead, Copy, Company Default). The Control and Library chapters were read against these fixes and
   need no change: staff emails, a switched-off module and the website's picture grant are not on
   their screens.
+- 15/12/2026 · JBS Praxis with the Master Data group 2 chat · `master-data-money.md` and its French
+  (Treasury, Currencies, Tax), linking to `finance-law-rates.md` for amending and withdrawing a rate. Audit
+  and tracker in `doc/MASTER_DATA_MONEY_AUDIT_2026-12-15.md` and its `.xlsx`, decisions D1 to D8 in it: a
+  treasury account's page keeps Edit and Verify in view and the rest behind Account Actions, and deactivating
+  the primary asks for its successor; Verify, Set as Primary, Deactivate and a change to the bank details
+  wait in LIVE on a Treasury approval chain (the CEO by default); the base currency is locked once anything is
+  posted; balances, statements and bank papers open to treasury editors and to readers of the journals, and
+  everyone else only picks an account on a form; a jurisdiction with tax codes cannot be deactivated; Applies
+  To and Base Rule are pick lists; the tax families read in English with their acronym kept; a category is
+  set once on an account that has none, and a company's own categories can be edited and retired.
+  `ensureMasterDataMoney` grounds the pictures: categories, signatories, papers and a month of entries in
+  TEST, a week of exchange rates and a night's sync that worked, and one Verify waiting in LIVE.

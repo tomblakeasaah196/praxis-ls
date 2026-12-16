@@ -2117,7 +2117,7 @@
     },
     {
       "id": "master_tax_jurisdictions",
-      "title": "Tax Jurisdictions",
+      "title": "Tax",
       "route": "/master/tax-jurisdictions",
       "area": "master",
       "module_key": "MOD-07",
@@ -2128,9 +2128,18 @@
         "list_tax_codes",
         "effective_tax_code",
         "create_tax_jurisdiction",
-        "add_tax_code"
+        "update_tax_jurisdiction",
+        "add_tax_code",
+        "withdraw_tax_code_version"
       ],
-      "title_fr": "Juridictions fiscales"
+      "title_fr": "Fiscalité",
+      "synonyms": [
+        "tax jurisdictions",
+        "tax rates",
+        "tax codes",
+        "juridictions fiscales",
+        "taux d'imposition"
+      ]
     },
     {
       "id": "settings_document_templates",
@@ -3002,6 +3011,59 @@
     }
   ],
   "tabs": [
+    {
+      "id": "tax_family_overview",
+      "source": "client/src/features/settings/tax-jurisdictions.tsx",
+      "value": "Overview",
+      "title": "Tax: Overview",
+      "title_fr": "Fiscalité : vue d'ensemble",
+      "record_types": []
+    },
+    {
+      "id": "tax_family_vat",
+      "source": "client/src/features/settings/tax-jurisdictions.tsx",
+      "value": "VAT",
+      "title": "Tax: VAT (TVA)",
+      "title_fr": "Fiscalité : TVA",
+      "record_types": [],
+      "synonyms": ["vat", "tva"]
+    },
+    {
+      "id": "tax_family_wht",
+      "source": "client/src/features/settings/tax-jurisdictions.tsx",
+      "value": "WHT",
+      "title": "Tax: Withholding",
+      "title_fr": "Fiscalité : retenue à la source",
+      "record_types": [],
+      "synonyms": ["withholding tax", "retenues", "précompte"]
+    },
+    {
+      "id": "tax_family_income",
+      "source": "client/src/features/settings/tax-jurisdictions.tsx",
+      "value": "INCOME",
+      "title": "Tax: Corporate Tax (IS)",
+      "title_fr": "Fiscalité : impôt sur les sociétés",
+      "record_types": [],
+      "synonyms": ["corporate tax", "impôt sur les sociétés", "minimum de perception"]
+    },
+    {
+      "id": "tax_family_payroll",
+      "source": "client/src/features/settings/tax-jurisdictions.tsx",
+      "value": "PAYROLL",
+      "title": "Tax: Payroll & Social",
+      "title_fr": "Fiscalité : paie & social",
+      "record_types": [],
+      "synonyms": ["cnps", "irpp", "payroll rates", "taux de paie"]
+    },
+    {
+      "id": "tax_family_other",
+      "source": "client/src/features/settings/tax-jurisdictions.tsx",
+      "value": "OTHER",
+      "title": "Tax: Other Taxes",
+      "title_fr": "Fiscalité : autres taxes",
+      "record_types": [],
+      "synonyms": ["patente", "autres taxes"]
+    },
     {
       "id": "party_360_overview",
       "source": "client/src/features/masterdata/party-360.tsx",

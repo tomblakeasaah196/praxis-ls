@@ -39,7 +39,9 @@ const FALLBACK_MODULE = "MOD-67";
  * (audit A-03). The executor still checks the role (assertEligible) and that
  * the decider is not the requester.
  */
-const ROLE_DECIDES = new Set(["MOD-01", "MOD-03", "MOD-04"]);
+// MOD-09 joined with D2 (15/12/2026): a treasury account's Verify, bank
+// details, Set Primary and Deactivate are decided by the Treasury chain.
+const ROLE_DECIDES = new Set(["MOD-01", "MOD-03", "MOD-04", "MOD-09"]);
 
 /** The module whose approve grant gates this task, or null if the task is gone. */
 async function moduleForTask(client, approvalTaskId) {

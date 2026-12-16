@@ -268,7 +268,7 @@ async function _timeline(client, id, limit = 25) {
  * Return the account (joined with category and leaf) plus every rollup the
  * dossier page renders.
  */
-async function load(client, { id }) {
+async function load(client, { id, viewer = null }) {
   const accRepo = require("./treasury_account/treasury_account.repo");
   const acc = await accRepo.getWithCategory(client, id);
   if (!acc) return null;
@@ -331,6 +331,13 @@ async function load(client, { id }) {
     signatories,
     timeline,
     readiness: buildReadiness(acc, documents),
+    // TD-02: what Verify would ask for, by the form's labels, so the 360 can
+    // say it before anyone presses the button.
+    verify_missing: require("./treasury_account/treasury_account.rules").verificationMissing(acc),
+    // D2: what waits on the Treasury chain, and who decides it.
+    pending_changes: await require("./_shared/change-request.service").pendingFor(client, {
+      kind: "treasury_account", partyId: id, viewer,
+    }),
   };
 }
 
@@ -358,29 +365,34 @@ function withRenewal(docs = [], today = null) {
 function buildReadiness(acc, docs = []) {
   const items = [];
   const push = (key, label, ok, hint) => items.push({ key, label, ok: ok === true, hint: hint || null });
+  // Which identity this account carries: its category's flags, or its kind
+  // when it has no category (TD-02, the same answer Verify uses).
+  const need = require("./treasury_account/treasury_account.rules").identityOf(acc);
 
   push("label", "Label", !!acc.label);
-  push("category", "Category selected", !!acc.category_id, "Pick a category so the CoA leaf can be minted");
-  push("coa_code", "CoA leaf minted", !!acc.coa_code);
+  // D8: a category can be picked once, in Edit, on an account that has none.
+  // Never asked for on an account that has one, which cannot change it.
+  if (!acc.category_id) push("category", "Category", false, "Pick a category in Edit. It is set once and then fixed.");
+  push("coa_code", "Ledger account", !!acc.coa_code);
   push("currency", "Currency", !!acc.currency);
 
-  if (acc.category_is_bank_identity) {
-    push("bank_name", "Bank name", !!acc.bank_name);
-    push("account_number", "Account number", !!acc.account_number);
-    push("iban", "IBAN", !!acc.iban, "Some jurisdictions accept the account number without an IBAN");
+  if (need.bank) {
+    push("bank_name", "Bank Name", !!acc.bank_name);
+    push("account_number", "Account Number", !!acc.account_number);
+    push("iban", "IBAN", !!acc.iban, "Some banks give an account number without an IBAN");
     push("swift_bic", "SWIFT / BIC", !!acc.swift_bic);
     const hasRib = (docs || []).some(
       (d) => d.document_type === "BANK_RIB" && (!d.expiry_date || new Date(d.expiry_date) >= new Date())
     );
-    push("bank_rib", "Bank RIB / attestation", hasRib, "Attach a bank confirmation letter or RIB in Documents");
+    push("bank_rib", "Bank RIB or attestation", hasRib, "Attach the bank's letter or RIB in Documents");
   }
-  if (acc.category_is_momo_identity) {
-    push("momo_number", "MoMo number", !!acc.momo_number);
-    push("momo_network", "MoMo network", !!acc.momo_network);
+  if (need.momo) {
+    push("momo_number", "MoMo Number", !!acc.momo_number);
+    push("momo_network", "MoMo Network", !!acc.momo_network);
   }
-  if (acc.category_requires_custodian) {
+  if (need.custodian) {
     push("custodian", "Custodian", !!acc.custodian_user_id);
-    push("float_limit", "Float limit", acc.float_limit !== null && acc.float_limit !== undefined);
+    push("float_limit", "Float Limit", acc.float_limit !== null && acc.float_limit !== undefined);
   }
   const lapsing = (docs || []).filter((d) => d.renewal_state === "EXPIRED" || d.renewal_state === "DUE");
   if ((docs || []).some((d) => d.expiry_date)) {
@@ -393,8 +405,15 @@ function buildReadiness(acc, docs = []) {
         : null,
     );
   }
-  push("opening_balance", "Opening balance recorded", acc.opening_date !== null, "Record an opening balance so the 360 can reconcile against a starting point");
-  push("verified", "Verified against bank letter", acc.is_verified === true, "Have a treasurer confirm the numbers");
+  // TD-05: an opening balance of 0 is a balance. What is missing is the date
+  // it was taken on, which is what makes 0 a recorded figure.
+  push(
+    "opening_balance",
+    "Opening balance recorded",
+    acc.opening_date !== null && acc.opening_date !== undefined && acc.opening_date !== "",
+    "Set the Opening Date in Edit. An opening balance of 0 is fine.",
+  );
+  push("verified", "Verified against the bank letter", acc.is_verified === true, "Check the details against the bank's letter, then Verify");
 
   const total = items.length;
   const done = items.filter((i) => i.ok).length;

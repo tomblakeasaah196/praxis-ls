@@ -113,6 +113,23 @@ function gatingModulesForPath(model, pathname) {
 const offSet = (access) => new Set(((access && access.off) || []).map((k) => String(k).toUpperCase()));
 
 /**
+ * Pages that need more than their module's `view`: the client's `WIDER_READ`
+ * (route-access.ts, owner decision D4 of 15/12/2026). Treasury opens for
+ * MOD-09 `edit` or Journals (MOD-55) `view`; `view` alone is the pickers'.
+ * `actions` absent reads as the client reads it (unknown, offered), so the two
+ * agree; the server's own navAccess always carries `actions`.
+ */
+const WIDER_READ = [
+  {
+    prefix: "/master/treasury-accounts",
+    also: (access, held) => {
+      const edit = !access.actions || (Array.isArray(access.actions["MOD-09"]) && access.actions["MOD-09"].includes("edit"));
+      return edit || held.has("MOD-55");
+    },
+  },
+];
+
+/**
  * @param {{modules: string[], isCeo?: boolean, off?: string[]}} access  `GET /permissions/mine`'s answer
  */
 function canOpenRoute(access, pathname, model) {
@@ -123,7 +140,10 @@ function canOpenRoute(access, pathname, model) {
   if (off.size && wanted.every((m) => off.has(String(m).toUpperCase()))) return false;
   if (access && access.isCeo === true) return true;
   const held = new Set(((access && access.modules) || []).map((k) => String(k).toUpperCase()));
-  return wanted.some((m) => held.has(String(m).toUpperCase()));
+  if (!wanted.some((m) => held.has(String(m).toUpperCase()))) return false;
+  const path = String(pathname || "").split("?")[0].split("#")[0].replace(/\/+$/, "");
+  const wider = WIDER_READ.find((w) => path === w.prefix || path.startsWith(w.prefix + "/"));
+  return wider ? wider.also(access || {}, held) : true;
 }
 
 /**

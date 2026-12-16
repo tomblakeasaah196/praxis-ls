@@ -72,7 +72,7 @@ beforeEach(() => {
 
 async function openEur(user: ReturnType<typeof userEvent.setup>) {
   renderScreen(<CurrenciesPage />, { routes: routes() });
-  await screen.findByRole("heading", { name: /Currencies & FX/i });
+  await screen.findByRole("heading", { name: /^Currencies$/ });
   await user.click(await screen.findByText("Euro"));
 }
 
@@ -106,9 +106,10 @@ describe("Currency 360 — C-PR-03 discovery & chart", () => {
     await openEur(user);
     // The chart's accessible label carries the pair and date range.
     const chart = await screen.findByRole("img", { name: /Rate trend for XAF→EUR/i });
-    expect(chart).toHaveAccessibleName(/2026-09-17 to 2026-09-19/);
+    // Day-first dates, never ISO (audit C-07).
+    expect(chart).toHaveAccessibleName(/17 Sept? 2026 to 19 Sept? 2026/);
     // Each point exposes its date + exact rate via an accessible button label.
-    expect(within(chart).getByRole("button", { name: /2026-09-18: 1 EUR = 0.00152462 XAF/i })).toBeInTheDocument();
+    expect(within(chart).getByRole("button", { name: /18 Sept? 2026: 1 EUR = 0.00152462 XAF/i })).toBeInTheDocument();
   });
 
   it("rate chart: activating a point highlights the matching history row", async () => {
@@ -116,7 +117,7 @@ describe("Currency 360 — C-PR-03 discovery & chart", () => {
     await openEur(user);
     const chart = await screen.findByRole("img", { name: /Rate trend for XAF→EUR/i });
     // The oldest point (2026-09-17) is histIndex 2 → last table row.
-    const point = within(chart).getByRole("button", { name: /2026-09-17:/i });
+    const point = within(chart).getByRole("button", { name: /17 Sept? 2026:/i });
     await user.click(point);
     await waitFor(() => {
       const row = document.querySelector('[data-hist-row="2"]');
@@ -139,7 +140,7 @@ describe("Currency 360 — C-PR-03 discovery & chart", () => {
     // x=110 of 220 → middle of 3 points → 2026-09-18 @ 655.9.
     fireEvent.mouseMove(chart, { clientX: 110, clientY: 22 });
     expect(
-      await screen.findByText("2026-09-18: 1 EUR = 0.00152462 XAF · exchangerate-api"),
+      await screen.findByText(/^18 Sept? 2026: 1 EUR = 0\.00152462 XAF · exchangerate-api$/),
     ).toBeInTheDocument();
     // Leaving the chart clears the tooltip back to the hint.
     fireEvent.mouseLeave(chart);

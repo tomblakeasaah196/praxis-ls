@@ -12,6 +12,7 @@
  * pages render.
  */
 import { tenant } from "./api-client";
+import type { PendingChange, ChangeDecision } from "./masterdata-api";
 
 /* ─────────────── categories (the user-editable registry) ─────────────── */
 
@@ -43,6 +44,18 @@ export const createCategory = (body: {
   is_momo_identity?: boolean;
 }) =>
   tenant<TreasuryCategory>("/treasury-categories", { method: "POST", body });
+
+/** Rename a custom category (D8). Built-in categories keep their code. */
+export const updateCategory = (
+  id: string,
+  body: Partial<Pick<TreasuryCategory, "label" | "coa_parent_code" | "requires_custodian" | "is_bank_identity" | "is_momo_identity">>,
+) =>
+  tenant<TreasuryCategory>(`/treasury-categories/${id}`, { method: "PATCH", body });
+
+/** The class 5 heading accounts a category may hang under (TF-06). */
+export type CoaParent = { code: string; label_en: string | null; label_fr: string | null };
+export const listCategoryParents = () =>
+  tenant<CoaParent[]>("/treasury-categories/parents");
 
 export const setCategoryActive = (id: string, active: boolean) =>
   tenant<TreasuryCategory>(`/treasury-categories/${id}/active`, {
@@ -138,6 +151,21 @@ export const listAccounts = (
 export const getAccount = (id: string) =>
   tenant<TreasuryAccountRich>(`/treasury-accounts/${id}`);
 
+/** The chip counts, over the whole register rather than one page (T-02). */
+export type AccountSummary = { total: number; by_category: Record<string, number>; uncategorised: number };
+export const accountSummary = () =>
+  tenant<AccountSummary>("/treasury-accounts/summary");
+
+/**
+ * What a governed action answers in LIVE (owner decision D2): Verify, a bank
+ * identity change, Set Primary and Deactivate wait for the Treasury chain.
+ * `sentForApproval()` in features/masterdata/pending-changes reads it.
+ */
+export type MaybePending<T> = T & {
+  pending?: boolean;
+  pending_changes?: { change_request_id: string; change_type: string; summary: string }[];
+};
+
 export type CreateAccountBody = {
   entity_id: string;
   category_id: string;
@@ -180,6 +208,10 @@ export const createAccount = (body: CreateAccountBody) =>
  */
 export type UpdateAccountBody = {
   label?: string;
+  /** D8: picked once, on an account that has none. */
+  category_id?: string;
+  /** TF-01: why an opening balance on an account with entries is corrected. */
+  opening_balance_reason?: string | null;
   currency?: string;
   bank_name?: string | null;
   branch?: string | null;
@@ -202,25 +234,46 @@ export type UpdateAccountBody = {
 };
 
 export const updateAccount = (id: string, patch: UpdateAccountBody) =>
-  tenant<TreasuryAccountRich>(`/treasury-accounts/${id}`, {
+  tenant<MaybePending<TreasuryAccountRich>>(`/treasury-accounts/${id}`, {
     method: "PATCH",
     body: patch,
   });
 
-export const setAccountActive = (id: string, active: boolean) =>
-  tenant<TreasuryAccountRich>(`/treasury-accounts/${id}/active`, {
+/**
+ * Activate or deactivate. Deactivating the PRIMARY account names the account
+ * that takes over (`replacement_account_id`) or confirms there will be none
+ * (`force_clear_primary`): owner decision D1.
+ */
+export const setAccountActive = (
+  id: string,
+  active: boolean,
+  handover: { replacement_account_id?: string | null; force_clear_primary?: boolean } = {},
+) =>
+  tenant<MaybePending<TreasuryAccountRich>>(`/treasury-accounts/${id}/active`, {
     method: "POST",
-    body: { active },
+    body: { active, ...handover },
   });
 
 export const setAccountPrimary = (id: string) =>
-  tenant<TreasuryAccountRich>(`/treasury-accounts/${id}/primary`, {
+  tenant<MaybePending<TreasuryAccountRich>>(`/treasury-accounts/${id}/primary`, {
     method: "POST",
   });
 
 export const verifyAccount = (id: string) =>
-  tenant<TreasuryAccountRich>(`/treasury-accounts/${id}/verify`, {
+  tenant<MaybePending<TreasuryAccountRich>>(`/treasury-accounts/${id}/verify`, {
     method: "POST",
+  });
+
+/** Decide a pending change from the account's 360 (D2). */
+export const decideAccountChange = (
+  id: string,
+  changeRequestId: string,
+  action: "approve" | "reject",
+  body: ChangeDecision = {},
+) =>
+  tenant(`/treasury-accounts/${id}/change-requests/${changeRequestId}/${action}`, {
+    method: "POST",
+    body,
   });
 
 export const unverifyAccount = (id: string) =>
@@ -281,7 +334,7 @@ export const addDocument = (accountId: string, body: Partial<TreasuryDocument>) 
   tenant<TreasuryDocument>(`/treasury-accounts/${accountId}/documents`, { method: "POST", body });
 
 export const removeDocument = (accountId: string, documentId: string) =>
-  tenant<{ deleted: boolean }>(`/treasury-accounts/${accountId}/documents/${documentId}`, { method: "DELETE" });
+  tenant<{ deleted: boolean; trashed?: boolean; vault_id?: string | null }>(`/treasury-accounts/${accountId}/documents/${documentId}`, { method: "DELETE" });
 
 export const verifyDocument = (accountId: string, documentId: string) =>
   tenant<TreasuryDocument>(`/treasury-accounts/${accountId}/documents/${documentId}/verify`, { method: "POST" });
@@ -416,6 +469,10 @@ export type Dossier = {
     occurred_at: string;
   }[];
   readiness: Readiness;
+  /** What Verify still needs, by the form's labels (TD-02). */
+  verify_missing?: string[];
+  /** Changes waiting on the Treasury chain (D2). */
+  pending_changes?: PendingChange[];
 };
 
 export const getDossier = (id: string) =>

@@ -34,18 +34,26 @@
  *    from invisible again. Seed 90999 repaired the twelve; the API now refuses a
  *    thirteenth (rules.assertPostingAccounts).
  *
- * 2. THE TAB IS "Autres taxes (Other taxes)" (01:29:29 → 01:34:18). The tenant
- *    asked twice, and the decision recorded with it is the one about language:
- *    the ACCOUNT labels stay French, because the plan comptable has no accurate
+ * 2. THE TAB IS "Other Taxes" (01:29:29 → 01:34:18). The tenant asked twice.
+ *    The ACCOUNT labels stay French, because the plan comptable has no accurate
  *    English ("it's very difficult for you to have accounts in English … they
- *    have translations that are not very accurate"), but everything that is NOT
- *    an account label — every family tab, every column, every field — carries
- *    both, in the `French (English)` shape the TVA tab already used.
+ *    have translations that are not very accurate"). Family names were shown
+ *    `French (English)` until decision D7 of 15/12/2026, see KIND_LABEL.
+ *
+ * ── WHAT THE AUDIT OF 15/12/2026 CHANGED HERE ─────────────────────────────
+ *
+ * The page is "Tax", as the bar and ⌘K call it (A-01). Deactivate is offered
+ * only on a jurisdiction with no tax codes (D5); a version not yet in force can
+ * be withdrawn (TX-03); an amended rate starts after the version it ends
+ * (TX-01, the server refuses it too); Applies To and Base Rule are pick lists
+ * (D6); the family and the open jurisdiction are in the address (TX-05); a phone
+ * gets cards (TX-06); country and currency are picked, and a jurisdiction can be
+ * renamed (TX-07).
  */
 
 import { pageShell } from "@/lib/layout";
 import { IndexRow } from "@/components/ui/index-row";
-import { tr, tv } from "@/lib/i18n";
+import { tr, trc, tv } from "@/lib/i18n";
 import * as React from "react";
 import { useToast } from "@/components/ui/toast";
 import { periodLabel } from "@/features/hr/payroll-shared";
@@ -59,7 +67,15 @@ import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/data-list";
 import { HubCrumb, HubTabs } from "@/components/tabbed-hub";
 import { SplitPane } from "@/components/ui/split-pane";
-import { isDesktopNow } from "@/lib/use-media-query";
+import { isDesktopNow, useIsDesktop } from "@/lib/use-media-query";
+import { useUrlTab } from "@/lib/use-url-tab";
+import { useRecordParam } from "@/app/layout/nav-trail-context";
+import { useConfirm } from "@/components/ui/use-confirm";
+import { Checkbox } from "@/components/ui/checkbox";
+import { InfoHint } from "@/components/ui/info-hint";
+import { ResponsiveList, RecordCard } from "@/components/ui/responsive-list";
+import { CountrySelect } from "@/components/country-select";
+import { CurrencySelect } from "@/components/currency-select";
 import { Input } from "@/components/ui/input";
 import { Modal, Field, Select } from "@/components/ui/modal";
 import { KpiRow, KpiTile } from "@/components/ui/kpi-tile";
@@ -77,9 +93,15 @@ import {
 } from "./tax-brackets-editor";
 import { useCan } from "@/lib/route-access";
 import {
+  APPLIES_TO_OPTIONS,
+  BASE_RULE_OPTIONS,
   TAX_KINDS,
+  amendMinDate,
   currentVersion,
+  doualaToday,
   groupByCode,
+  optionLabel,
+  optionsWith,
   rateLabel,
   type Code,
   type Kind,
@@ -90,43 +112,42 @@ import {
 const KINDS = TAX_KINDS;
 
 /**
- * `French (English)` on every family, not just TVA.
+ * The five families, English first with the acronym kept (decision D7 of
+ * 15/12/2026, binding).
  *
- * The owner's decision from meeting 7: the chart of accounts stays French because
- * no accurate translation exists, but a FAMILY NAME is not an account — it is a
- * tab, and a tab a tenant cannot read is a tab they do not open. OTHER is the one
- * the tenant asked for by name, twice: "that put it other taxes. Yes. Put it other
- * taxes."
+ * Until then the English build showed `French (English)`, "Retenue à la source
+ * (Withholding)", on the reasoning that these are the names the Cameroon tax
+ * code uses. The tenant's audit found French KPIs and tabs in an English
+ * screen, and the owner chose: the English build reads English with the French
+ * acronym a Douala accountant says out loud (TVA, IS) kept beside it, and the
+ * French build keeps the French names, through the `fr` side of the dictionary
+ * (`tr()` below). The chart-of-accounts labels are untouched: they stay French
+ * in both builds, the meeting-7 decision that still stands.
  */
-/* FRENCH STATUTORY VOCABULARY, WITH THE ENGLISH IN BRACKETS, AND NOT TITLE
- * CASED. §3.18: "French is never title-cased. Types de service, not Types De
- * Service." These are the names the Cameroon tax code uses and the names a
- * Douala accountant says out loud, so "Retenue à la source" is the spelling
- * whatever side of the dictionary it is stored on.
- *
- * The gate decides English by WHERE a string lives — title_fr, name_fr,
- * fr.strings are skipped — and these are French strings living in an
- * English-side label map, which no convention about file layout can see.
- * @prose:keep French tax vocabulary; English glosses are the bracketed half. */
 const KIND_LABEL: Record<Kind, string> = {
-  VAT: "TVA (VAT)",
-  WHT: "Retenue à la source (Withholding)",
-  INCOME: "Impôt sociétés (Corporate tax)",
-  PAYROLL: "Paie & social (Payroll)",
-  OTHER: "Autres taxes (Other taxes)",
+  VAT: "VAT (TVA)",
+  WHT: "Withholding",
+  INCOME: "Corporate Tax (IS)",
+  PAYROLL: "Payroll & Social",
+  OTHER: "Other Taxes",
 };
-/* WHAT EACH FAMILY COVERS. These are rendered by `<Field hint>` on the Kind
- * selector and printed under it, which no gate could measure until a hint read
- * from a map in the same file started being counted: all five ran past the
- * visible cap, the longest at 139 characters, and check:prose reported this
- * screen as carrying no long copy at all. Shortened to the cap, French first
- * with the English gloss in brackets, em dashes gone. */
+/** What a phone's tab strip calls each family: the same idea, shorter. */
+const KIND_SHORT: Record<Kind, string> = {
+  VAT: "VAT",
+  WHT: "Withholding",
+  INCOME: "Corporate",
+  PAYROLL: "Payroll",
+  OTHER: "Other",
+};
+const kindLabel = (k: Kind | string) =>
+  KIND_LABEL[k as Kind] ? tr(KIND_LABEL[k as Kind]) : String(k);
+/* What each family covers, behind the ⓘ on the Kind picker. */
 const KIND_HINT: Record<Kind, string> = {
-  VAT: "Collectée sur les ventes, récupérable sur les achats. (VAT.)",
-  WHT: "Retenue à la source, dont les 15% non-résidents. (Withholding.)",
-  INCOME: "Impôt sur les sociétés et minimum de perception. (Corporate tax.)",
-  PAYROLL: "CNPS, CFC, FNE, CAC, IRPP, RAV, TDL. (These drive payroll.)",
-  OTHER: "Patente, timbre, taxe foncière et le reste. (Other taxes due.)",
+  VAT: "Charged on sales, recoverable on purchases.",
+  WHT: "Withheld at source, including the 15% on non-residents.",
+  INCOME: "Corporate tax and the minimum tax.",
+  PAYROLL: "CNPS, CFC, FNE, CAC, IRPP, RAV and TDL. Payroll reads these.",
+  OTHER: "Business licence, stamp duty, property tax and the rest.",
 };
 const RATE_REQUIRED: ReadonlySet<Kind> = new Set(["VAT", "WHT", "INCOME"]);
 
@@ -175,7 +196,7 @@ function PostingCell({
       <span className="text-muted-foreground">→</span>
       <span className="num text-sm">{credit ?? "—"}</span>
       <Pill tone="bad">
-        {reason === "MISSING" ? "not mapped" : "not a postable account"}
+        {reason === "MISSING" ? tr("Not Mapped") : tr("Not a Postable Account")}
       </Pill>
     </span>
   );
@@ -257,13 +278,14 @@ function NewJurisdictionForm({
 }: {
   open: boolean;
   onClose: () => void;
-  onCreated: () => void;
+  onCreated: (id: string | null) => void;
 }) {
   const [country, setCountry] = React.useState("CM");
   const [name, setName] = React.useState("");
   const [currency, setCurrency] = React.useState("XAF");
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
+  const toast = useToast();
 
   React.useEffect(() => {
     if (!open) return;
@@ -273,21 +295,22 @@ function NewJurisdictionForm({
     setError(null);
   }, [open]);
 
-  const canSubmit = !!name.trim() && !!country.trim() && !busy;
+  const canSubmit = !!name.trim() && !!country && !busy;
 
   async function submit() {
     setBusy(true);
     setError(null);
     try {
-      await tenant("/tax-jurisdictions", {
+      const row = await tenant<{ jurisdiction_id?: string }>("/tax-jurisdictions", {
         method: "POST",
         body: {
-          country_code: country.trim().toUpperCase(),
+          country_code: country.toUpperCase(),
           name: name.trim(),
-          currency: currency.trim().toUpperCase(),
+          currency: currency ? currency.toUpperCase() : undefined,
         },
       });
-      onCreated();
+      toast.success(tv("Jurisdiction {{name}} created.", { name: name.trim() }));
+      onCreated(row?.jurisdiction_id ? String(row.jurisdiction_id) : null);
       onClose();
     } catch (e) {
       setError(errMsg(e));
@@ -300,16 +323,24 @@ function NewJurisdictionForm({
     <Modal
       open={open}
       onClose={onClose}
-      title="New Tax Jurisdiction"
-      description="A jurisdiction groups the effective-dated tax codes (TVA, WHT, IS…) that account determination reads."
+      title={tr("New Jurisdiction")}
+      description={tr("A jurisdiction holds the dated tax codes that invoices, purchases and payroll post with.")}
     >
       <div className="space-y-4">
-        <div className="grid gap-4 sm:grid-cols-3">
-          <Field label={tr("Country")} hint={tr("ISO code")} required>
-            <Input
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field label={tr("Country")} required>
+            <CountrySelect
               value={country}
-              onChange={(e) => setCountry(e.target.value)}
-              placeholder="CM"
+              onChange={setCountry}
+              allowEmpty={false}
+              label={tr("Country")}
+            />
+          </Field>
+          <Field label={tr("Currency")}>
+            <CurrencySelect
+              value={currency}
+              onChange={setCurrency}
+              aria-label={tr("Currency")}
             />
           </Field>
           <Field label={tr("Name")} required className="sm:col-span-2">
@@ -319,21 +350,95 @@ function NewJurisdictionForm({
               placeholder="Cameroun (CEMAC)"
             />
           </Field>
-          <Field label={tr("Currency")}>
-            <Input
+        </div>
+        {error && <ErrorState message={error} />}
+        <div className="flex justify-end gap-2 pt-2">
+          <Button variant="outline" onClick={onClose} disabled={busy}>
+            {tr("Cancel")}
+          </Button>
+          <Button onClick={submit} loading={busy} disabled={!canSubmit}>
+            {tr("Create Jurisdiction")}
+          </Button>
+        </div>
+      </div>
+    </Modal>
+  );
+}
+
+/**
+ * Rename a jurisdiction or change its currency (TX-07). The country is not
+ * offered: it is what the codes under it were written for, and a Cameroon rate
+ * card relabelled as Gabon would still carry Cameroon's rates.
+ */
+function EditJurisdictionForm({
+  jurisdiction,
+  open,
+  onClose,
+  onSaved,
+}: {
+  jurisdiction: { id: string; name: string; currency: string };
+  open: boolean;
+  onClose: () => void;
+  onSaved: () => void;
+}) {
+  const [name, setName] = React.useState(jurisdiction.name);
+  const [currency, setCurrency] = React.useState(jurisdiction.currency);
+  const [busy, setBusy] = React.useState(false);
+  const [error, setError] = React.useState<string | null>(null);
+  const toast = useToast();
+
+  React.useEffect(() => {
+    if (!open) return;
+    setName(jurisdiction.name);
+    setCurrency(jurisdiction.currency);
+    setError(null);
+  }, [open, jurisdiction.name, jurisdiction.currency]);
+
+  const changed =
+    name.trim() !== jurisdiction.name || currency !== jurisdiction.currency;
+  const canSubmit = !!name.trim() && !!currency && changed && !busy;
+
+  async function submit() {
+    setBusy(true);
+    setError(null);
+    const body: Record<string, string> = {};
+    if (name.trim() !== jurisdiction.name) body.name = name.trim();
+    if (currency !== jurisdiction.currency) body.currency = currency.toUpperCase();
+    try {
+      await tenant(`/tax-jurisdictions/${jurisdiction.id}`, { method: "PATCH", body });
+      toast.success(tv("Jurisdiction {{name}} saved.", { name: name.trim() }));
+      onSaved();
+      onClose();
+    } catch (e) {
+      setError(errMsg(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Modal open={open} onClose={onClose} title={tr("Edit Jurisdiction")}>
+      <div className="space-y-4">
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field label={tr("Name")} required>
+            <Input value={name} onChange={(e) => setName(e.target.value)} />
+          </Field>
+          <Field label={tr("Currency")} required>
+            <CurrencySelect
               value={currency}
-              onChange={(e) => setCurrency(e.target.value)}
-              placeholder={tr("XAF")}
+              onChange={setCurrency}
+              allowEmpty={false}
+              aria-label={tr("Currency")}
             />
           </Field>
         </div>
         {error && <ErrorState message={error} />}
         <div className="flex justify-end gap-2 pt-2">
           <Button variant="outline" onClick={onClose} disabled={busy}>
-            Cancel
+            {tr("Cancel")}
           </Button>
           <Button onClick={submit} loading={busy} disabled={!canSubmit}>
-            Create
+            {tr("Save Changes")}
           </Button>
         </div>
       </div>
@@ -343,7 +448,16 @@ function NewJurisdictionForm({
 
 /* ─────────────────── add / amend a tax code (shared body) ─────────────── */
 
-export type CodeTarget = { code: string; kind: Kind; current: Code | null };
+export type CodeTarget = {
+  code: string;
+  kind: Kind;
+  current: Code | null;
+  /** Every version of the code, newest first, when the caller has them. The
+   *  open-ended one sets the earliest Effective From an amendment may take
+   *  (TX-01); without them, `current` does. */
+  versions?: Code[];
+};
+
 
 /** What saving a PAYROLL code did to the runs it reaches (PAY-06). */
 type Recompute = {
@@ -401,6 +515,7 @@ export function CodeFormModal({
   const [showAdvanced, setShowAdvanced] = React.useState(false);
   const [effectiveFrom, setEffectiveFrom] = React.useState(todayISO());
   const [effectiveTo, setEffectiveTo] = React.useState("");
+  const minFrom = mode === "amend" ? amendMinDate(target) : null;
   const [legalRef, setLegalRef] = React.useState("");
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
@@ -425,7 +540,10 @@ export function CodeFormModal({
       setBrackets(b);
       setShowAdvanced(b.scaleOn || b.capOn || b.riskOn || b.bandsOn);
       setLegalRef(c?.legal_reference ? String(c.legal_reference) : "");
-      setEffectiveFrom(todayISO());
+      // Today, unless the latest version starts later: then its next day, the
+      // earliest the server accepts (TX-01).
+      const min = amendMinDate(target);
+      setEffectiveFrom(min && min > todayISO() ? min : todayISO());
     } else {
       setCode("");
       setKind("VAT");
@@ -449,7 +567,9 @@ export function CodeFormModal({
   // server now refuses it. Gating Save here means the person is told before they
   // press it rather than by a 422 afterwards.
   const mapped = !!debit && !!credit;
-  const canSubmit = !!code.trim() && !!effectiveFrom && rateSatisfied && mapped && !busy;
+  const tooEarly = !!minFrom && !!effectiveFrom && effectiveFrom < minFrom;
+  const canSubmit =
+    !!code.trim() && !!effectiveFrom && !tooEarly && rateSatisfied && mapped && !busy;
 
   async function submit() {
     setBusy(true);
@@ -458,8 +578,8 @@ export function CodeFormModal({
       code: code.trim().toUpperCase(),
       kind,
       rate_percent: hasRate ? Number(ratePercent) : null,
-      base_rule: baseRule.trim() || undefined,
-      applies_to: appliesTo.trim() || undefined,
+      base_rule: baseRule || undefined,
+      applies_to: appliesTo || undefined,
       recoverable,
       posts_debit_account: debit || undefined,
       posts_credit_account: credit || undefined,
@@ -477,6 +597,12 @@ export function CodeFormModal({
         method: "POST",
         body,
       });
+      const key = code.trim().toUpperCase();
+      toast.success(
+        mode === "amend"
+          ? tv("{{code}} amended from {{date}}.", { code: key, date: dateFmt(effectiveFrom) })
+          : tv("{{code}} added.", { code: key }),
+      );
       reportRecompute(toast, saved?.payroll_recompute);
       onDone();
       onClose();
@@ -488,11 +614,13 @@ export function CodeFormModal({
   }
 
   const title =
-    mode === "amend" ? `Amend Rate: ${target?.code ?? ""}` : "Add Tax Code";
+    mode === "amend"
+      ? tv("Amend Rate: {{code}}", { code: target?.code ?? "" })
+      : tr("Add Tax Code");
   const description =
     mode === "amend"
-      ? "Enter the new values and the date they take effect. The current version is expired the day before and this one opens: history is preserved, never overwritten."
-      : "An effective-dated rate card. Store the instrument in the Code (e.g. TVA_STD, IS_MIN_REEL); pick the family in Kind.";
+      ? tr("Enter the new values and the day they apply from. The current version ends the day before, and earlier months keep it.")
+      : tr("A dated rate. Put the instrument in Code, for example TVA_STD or IS_MIN_REEL, and pick its family in Kind.");
 
   return (
     <Modal
@@ -504,7 +632,7 @@ export function CodeFormModal({
     >
       <div className="space-y-4">
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label={tr("Code")} required hint="Uppercase key, e.g. TVA_STD">
+          <Field label={tr("Code")} required>
             <Input
               value={code}
               onChange={(e) => setCode(e.target.value)}
@@ -512,7 +640,7 @@ export function CodeFormModal({
               disabled={mode === "amend"}
             />
           </Field>
-          <Field label={tr("Kind")} required hint={KIND_HINT[kind]}>
+          <Field label={tr("Kind")} required about={tr(KIND_HINT[kind])}>
             <Select
               value={kind}
               onChange={(e) => setKind(e.target.value as Kind)}
@@ -520,17 +648,17 @@ export function CodeFormModal({
             >
               {KINDS.map((k) => (
                 <option key={k} value={k}>
-                  {KIND_LABEL[k]}
+                  {kindLabel(k)}
                 </option>
               ))}
             </Select>
           </Field>
           <Field
-            label="Rate %"
-            hint={
+            label={tr("Rate %")}
+            about={
               RATE_REQUIRED.has(kind)
-                ? "Required unless a scale is set below"
-                : "Optional for payroll/other"
+                ? tr("Required unless a scale is set below.")
+                : tr("Optional for payroll and other taxes.")
             }
           >
             <Input
@@ -543,24 +671,33 @@ export function CodeFormModal({
               placeholder="19.25"
             />
           </Field>
+          {/* Pick lists of what the posting engine reads (D6). A stored value
+              outside the list stays offered as itself, so an Amend that does
+              not touch it is not refused for it. */}
           <Field
             label={tr("Applies To")}
-            hint="sales · purchases · salary · nonresident"
+            about={tr("A sales VAT code is offered on quotations only when it applies to Sales.")}
           >
-            <Input
-              value={appliesTo}
-              onChange={(e) => setAppliesTo(e.target.value)}
-              placeholder="sales"
-            />
+            <Select value={appliesTo} onChange={(e) => setAppliesTo(e.target.value)}>
+              <option value="">{tr("Not Set")}</option>
+              {optionsWith(APPLIES_TO_OPTIONS, appliesTo).map((o) => (
+                <option key={o.value} value={o.value}>
+                  {tr(o.label)}
+                </option>
+              ))}
+            </Select>
           </Field>
-          <Field label="Base Rule" hint="service_ht · turnover · net_taxable…">
-            <Input
-              value={baseRule}
-              onChange={(e) => setBaseRule(e.target.value)}
-              placeholder="service_ht"
-            />
+          <Field label={tr("Base Rule")}>
+            <Select value={baseRule} onChange={(e) => setBaseRule(e.target.value)}>
+              <option value="">{tr("Not Set")}</option>
+              {optionsWith(BASE_RULE_OPTIONS, baseRule).map((o) => (
+                <option key={o.value} value={o.value}>
+                  {tr(o.label)}
+                </option>
+              ))}
+            </Select>
           </Field>
-          <Field label="Legal Reference" hint="CGI article / Finance Law year">
+          <Field label={tr("Legal Reference")}>
             <Input
               value={legalRef}
               onChange={(e) => setLegalRef(e.target.value)}
@@ -568,28 +705,40 @@ export function CodeFormModal({
             />
           </Field>
           <AccountField
-            label="Posts: Debit Account (compte débité)"
-            about="Input VAT 4452 on a purchase; the client 4111 on a sale; net pay 422 for an employee withholding."
+            label={tr("Debit Account")}
+            about={tr("Input VAT 4452 on a purchase; the client 4111 on a sale; net pay 422 for an employee withholding.")}
             value={debit}
             onChange={setDebit}
             required
-            error={!debit ? "Required: both sides of the entry." : undefined}
+            error={!debit ? tr("Required: both sides of the entry.") : undefined}
           />
           <AccountField
-            label="Posts: Credit Account (compte crédité)"
-            about="Output VAT 4432 on a sale; the supplier 4011 on a purchase; the State or CNPS account for a withholding."
+            label={tr("Credit Account")}
+            about={tr("Output VAT 4432 on a sale; the supplier 4011 on a purchase; the State or CNPS account for a withholding.")}
             value={credit}
             onChange={setCredit}
             required
-            error={!credit ? "Required: both sides of the entry." : undefined}
+            error={!credit ? tr("Required: both sides of the entry.") : undefined}
           />
-          <Field label={tr("Effective From")} required>
+          <Field
+            label={tr("Effective From")}
+            required
+            error={
+              tooEarly && minFrom
+                ? tv("Choose {{date}} or later: the latest version starts the day before.", {
+                    date: dateFmt(minFrom),
+                  })
+                : undefined
+            }
+          >
             <DateField
               value={effectiveFrom}
               onChange={setEffectiveFrom}
+              min={minFrom ?? undefined}
+              required
             />
           </Field>
-          <Field label="Effective To" hint="Blank = open-ended">
+          <Field label={tr("Effective To")} about={tr("Leave empty for no end date.")}>
             <DateField
               value={effectiveTo}
               onChange={setEffectiveTo}
@@ -597,14 +746,12 @@ export function CodeFormModal({
           </Field>
         </div>
 
-        <label className="flex items-center gap-2 text-sm">
-          <input
-            type="checkbox"
-            checked={recoverable}
-            onChange={(e) => setRecoverable(e.target.checked)}
-          />
-          Recoverable (input VAT credit)
-        </label>
+        <Checkbox
+          checked={recoverable}
+          onCheckedChange={setRecoverable}
+          label={tr("Recoverable")}
+          about={tr("Input VAT the company can claim back.")}
+        />
 
         <div>
           <Button
@@ -613,8 +760,8 @@ export function CodeFormModal({
             onClick={() => setShowAdvanced((v) => !v)}
           >
             {showAdvanced
-              ? "Hide scales & caps"
-              : "Scales, caps & risk classes (IRPP / CNPS)"}
+              ? tr("Hide Scales & Caps")
+              : tr("Scales, Caps & Risk Classes (IRPP / CNPS)")}
           </Button>
           {showAdvanced && (
             <div className="mt-2">
@@ -624,26 +771,25 @@ export function CodeFormModal({
         </div>
 
         {!rateSatisfied && (
-          <Callout
-            tone="warn"
-            title="A rate or a scale is required"
-          >{`${KIND_LABEL[kind]} codes need a Rate % or a progressive scale.`}</Callout>
+          <Callout tone="warn" title={tr("A rate or a scale is required")}>
+            {tv("A {{family}} code needs a Rate % or a progressive scale.", {
+              family: kindLabel(kind),
+            })}
+          </Callout>
         )}
 
         {!mapped && (
-          <Callout tone="warn" title="Both accounts are required">
-            A tax code says which account it <strong>debits</strong> and which it{" "}
-            <strong>credits</strong>. A line mapped on one side only looks
-            configured and posts nowhere.
+          <Callout tone="warn" title={tr("Both accounts are required")}>
+            {tr("Choose the account the code debits and the account it credits. A code mapped on one side only posts nowhere.")}
           </Callout>
         )}
         {error && <ErrorState message={error} />}
         <div className="flex justify-end gap-2 pt-2">
           <Button variant="outline" onClick={onClose} disabled={busy}>
-            Cancel
+            {tr("Cancel")}
           </Button>
           <Button onClick={submit} loading={busy} disabled={!canSubmit}>
-            {mode === "amend" ? "Amend rate" : "Add code"}
+            {mode === "amend" ? tr("Amend Rate") : tr("Add Code")}
           </Button>
         </div>
       </div>
@@ -653,158 +799,302 @@ export function CodeFormModal({
 
 /* ─────────────────────── code group table (per kind) ──────────────────── */
 
+/** "01/01/2026 → Open", the window a version is in force. */
+function windowLabel(v: Code | null): string {
+  if (!v) return "";
+  return `${dateFmt(v.effective_from)} → ${
+    v.effective_to ? dateFmt(v.effective_to) : trc("Open", "state")
+  }`;
+}
+const appliesLabel = (c: Code | null) =>
+  c?.applies_to ? tr(optionLabel(APPLIES_TO_OPTIONS, c.applies_to)) : "—";
+const iso10 = (d: unknown) => (d == null ? "" : String(d).slice(0, 10));
+/** Has this version not started yet, by the day the server decides it by? */
+const upcoming = (v: Code) => iso10(v.effective_from) > doualaToday();
+
+/**
+ * The version history of one code, with Withdraw on a version that has not
+ * started yet (TX-03). Withdraw deletes it and the version before it runs on
+ * again, so it is confirmed as destructive and names both.
+ */
+function VersionHistory({
+  jurisdictionId,
+  code,
+  versions,
+  current,
+  mayWithdraw,
+  onChanged,
+}: {
+  jurisdictionId: string;
+  code: string;
+  versions: Code[];
+  current: Code | null;
+  mayWithdraw: boolean;
+  onChanged: () => void;
+}) {
+  const toast = useToast();
+  const [confirm, confirmDialog] = useConfirm();
+  const [busyId, setBusyId] = React.useState<string | null>(null);
+
+  async function withdraw(v: Code) {
+    const from = iso10(v.effective_from);
+    const previous = versions.find((x) => iso10(x.effective_from) < from) ?? null;
+    const ok = await confirm({
+      title: tv("Withdraw the {{code}} version from {{date}}?", {
+        code,
+        date: dateFmt(from),
+      }),
+      body: previous
+        ? tv("It is deleted. {{rate}}, in force since {{since}}, runs on in its place.", {
+            rate: rateLabel(previous),
+            since: dateFmt(previous.effective_from),
+          })
+        : tr("It is deleted, and the code has no rate from that day."),
+      confirmLabel: tr("Withdraw Version"),
+      cancelLabel: tr("Keep It"),
+      destructive: true,
+    });
+    if (!ok) return;
+    setBusyId(String(v.tax_code_id));
+    try {
+      const res = await tenant<{ payroll_recompute?: Recompute }>(
+        `/tax-jurisdictions/${jurisdictionId}/codes/${String(v.tax_code_id)}`,
+        { method: "DELETE" },
+      );
+      toast.success(
+        tv("The {{code}} version from {{date}} was withdrawn.", {
+          code,
+          date: dateFmt(from),
+        }),
+      );
+      reportRecompute(toast, res?.payroll_recompute);
+      onChanged();
+    } catch (e) {
+      toast.error(errMsg(e));
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  return (
+    <div className="rounded-lg border bg-muted/20 p-3">
+      {confirmDialog}
+      <span className="mb-2 block text-xs font-medium text-muted-foreground">
+        {tr("Version History")}
+      </span>
+      <ul className="space-y-1">
+        {versions.map((v) => (
+          <li
+            key={String(v.tax_code_id ?? v.effective_from)}
+            className="flex flex-wrap items-center gap-2 text-sm"
+          >
+            <span className="num font-medium">{rateLabel(v)}</span>
+            <span className="text-muted-foreground">{windowLabel(v)}</span>
+            {v === current && <Pill tone="ok">{tr("Current")}</Pill>}
+            {upcoming(v) && <Pill tone="blue">{tr("Upcoming")}</Pill>}
+            {v.legal_reference ? (
+              <span className="micro text-muted-foreground">
+                · {String(v.legal_reference)}
+              </span>
+            ) : null}
+            {mayWithdraw && upcoming(v) && (
+              <Button
+                size="sm"
+                variant="ghost"
+                loading={busyId === String(v.tax_code_id)}
+                onClick={() => void withdraw(v)}
+              >
+                {tr("Withdraw")}
+              </Button>
+            )}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 function CodeGroupTable({
+  jurisdictionId,
   groups,
   onAmend,
+  onChanged,
   unmapped,
 }: {
+  jurisdictionId: string;
   groups: [string, Code[]][];
   onAmend: (t: CodeTarget) => void;
+  onChanged: () => void;
   /** The server's verdict per code — see PostingCell for why it is not derived. */
   unmapped: UnmappedBy;
 }) {
   const [openKey, setOpenKey] = React.useState<string | null>(null);
-  // Amend rate posts to /codes/supersede: MOD-07 edit (tax_jurisdiction.routes.js).
+  // Amend Rate posts to /codes/supersede and Withdraw deletes a version: both
+  // MOD-07 edit (tax_jurisdiction.routes.js).
   const mayAmend = useCan("MOD-07")("edit");
+  // History is offered where there is something in it to read or to withdraw.
+  const hasHistory = (vs: Code[]) => vs.length > 1 || (mayAmend && vs.some(upcoming));
   // The Actions column exists only when a row has something in it.
-  const hasActions = mayAmend || groups.some(([, vs]) => vs.length > 1);
+  const hasActions = mayAmend || groups.some(([, vs]) => hasHistory(vs));
   if (!groups.length)
     return (
       <EmptyState
-        title="No codes in this family yet"
-        hint="Add one to make it available to account determination."
+        title={tr("No codes in this family yet")}
+        hint={tr("Add one to make it available to account determination.")}
       />
     );
+
+  const rows = groups.map(([key, versions]) => {
+    const cur = currentVersion(versions);
+    const kind = String(cur?.kind ?? versions[0]?.kind ?? "OTHER") as Kind;
+    return { key, versions, cur, kind, isOpen: openKey === key };
+  });
+  type Row = (typeof rows)[number];
+
+  const actions = (r: Row) =>
+    mayAmend || hasHistory(r.versions) ? (
+      <div className="flex flex-wrap gap-2">
+        {mayAmend && (
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() =>
+              onAmend({ code: r.key, kind: r.kind, current: r.cur, versions: r.versions })
+            }
+          >
+            {tr("Amend Rate")}
+          </Button>
+        )}
+        {hasHistory(r.versions) && (
+          <Button
+            size="sm"
+            variant="ghost"
+            aria-expanded={r.isOpen}
+            onClick={() => setOpenKey(r.isOpen ? null : r.key)}
+          >
+            {r.isOpen
+              ? tr("Hide History")
+              : tv("History ({{count}})", { count: r.versions.length })}
+          </Button>
+        )}
+      </div>
+    ) : null;
+
+  const history = (r: Row) => (
+    <VersionHistory
+      jurisdictionId={jurisdictionId}
+      code={r.key}
+      versions={r.versions}
+      current={r.cur}
+      mayWithdraw={mayAmend}
+      onChanged={onChanged}
+    />
+  );
+
+  // A phone gets one card per code (TX-06): seven columns do not fit 390px,
+  // and the rate is the column a sideways-scrolling table cut off.
   return (
-    <Table>
-      <THead>
-        <TR>
-          <TH>{tr("Code")}</TH>
-          <TH>{tr("Current rate")}</TH>
-          <TH>{tr("Applies to")}</TH>
-          {/* Where it posts — the column whose absence let twelve half-mapped
-              codes reach a live tenant review (meeting 7, 01:25:15). */}
-          <TH>Posts (débit → crédit)</TH>
-          <TH>Effective</TH>
-          <TH>Legal ref</TH>
-          {hasActions && <TH>{tr("Actions")}</TH>}
-        </TR>
-      </THead>
-      <TBody>
-        {groups.map(([key, versions]) => {
-          const cur = currentVersion(versions);
-          const kind = String(
-            cur?.kind ?? versions[0]?.kind ?? "OTHER",
-          ) as Kind;
-          const isOpen = openKey === key;
-          return (
-            <React.Fragment key={key}>
+    <ResponsiveList
+      items={rows}
+      renderItem={(r) => (
+        <RecordCard
+          title={<span className="num">{r.key}</span>}
+          pills={
+            unmapped.get(r.key) ? (
+              <Pill tone="bad">
+                {unmapped.get(r.key) === "MISSING"
+                  ? tr("Not Mapped")
+                  : tr("Not a Postable Account")}
+              </Pill>
+            ) : undefined
+          }
+          meta={[
+            [tr("Current Rate"), rateLabel(r.cur)],
+            [tr("Applies To"), appliesLabel(r.cur)],
+            [tr("Posts (Debit → Credit)"), <PostingCell key="p" c={r.cur} />],
+            [tr("Effective Dates"), windowLabel(r.cur)],
+            [tr("Legal Reference"), r.cur?.legal_reference ? String(r.cur.legal_reference) : "—"],
+          ]}
+        >
+          {actions(r) && <div className="mt-2">{actions(r)}</div>}
+          {r.isOpen && <div className="mt-2">{history(r)}</div>}
+        </RecordCard>
+      )}
+    >
+      <Table>
+        <THead>
+          <TR>
+            <TH>{tr("Code")}</TH>
+            <TH>{tr("Current Rate")}</TH>
+            <TH>{tr("Applies To")}</TH>
+            {/* Where it posts: the column whose absence let twelve half-mapped
+                codes reach a live tenant review (meeting 7, 01:25:15). */}
+            <TH>{tr("Posts (Debit → Credit)")}</TH>
+            <TH>{tr("Effective Dates")}</TH>
+            <TH>{tr("Legal Reference")}</TH>
+            {hasActions && <TH>{tr("Actions")}</TH>}
+          </TR>
+        </THead>
+        <TBody>
+          {rows.map((r) => (
+            <React.Fragment key={r.key}>
               <TR>
-                <TD className="text-sm font-medium num">{key}</TD>
-                <TD className="text-sm">{rateLabel(cur)}</TD>
-                <TD className="text-sm">
-                  {cur?.applies_to ? String(cur.applies_to) : "—"}
-                </TD>
+                <TD className="text-sm font-medium num">{r.key}</TD>
+                <TD className="text-sm">{rateLabel(r.cur)}</TD>
+                <TD className="text-sm">{appliesLabel(r.cur)}</TD>
                 <TD>
-                  <PostingCell c={cur} reason={unmapped.get(key)} />
+                  <PostingCell c={r.cur} reason={unmapped.get(r.key)} />
                 </TD>
-                <TD className="text-sm">
-                  {dateFmt(cur?.effective_from)} →{" "}
-                  {cur?.effective_to ? dateFmt(cur.effective_to) : "open"}
-                </TD>
+                <TD className="text-sm">{windowLabel(r.cur)}</TD>
                 <TD className="text-sm text-muted-foreground">
-                  {cur?.legal_reference ? String(cur.legal_reference) : "—"}
+                  {r.cur?.legal_reference ? String(r.cur.legal_reference) : "—"}
                 </TD>
-                {hasActions && (
-                  <TD>
-                    {(mayAmend || versions.length > 1) && (
-                      <div className="flex gap-2">
-                        {mayAmend && (
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            onClick={() => onAmend({ code: key, kind, current: cur })}
-                          >
-                            Amend rate
-                          </Button>
-                        )}
-                        {versions.length > 1 && (
-                          <Button
-                            size="sm"
-                            variant="ghost"
-                            onClick={() => setOpenKey(isOpen ? null : key)}
-                          >
-                            {isOpen
-                              ? "Hide history"
-                              : `History (${versions.length})`}
-                          </Button>
-                        )}
-                      </div>
-                    )}
-                  </TD>
-                )}
+                {hasActions && <TD>{actions(r)}</TD>}
               </TR>
-              {isOpen && (
+              {r.isOpen && (
                 <TR>
-                  <TD colSpan={hasActions ? 7 : 6}>
-                    <div className="rounded-lg border bg-muted/20 p-3">
-                      <span className="mb-2 block text-xs font-medium text-muted-foreground">
-                        Version history
-                      </span>
-                      <ul className="space-y-1">
-                        {versions.map((v, i) => (
-                          <li
-                            key={i}
-                            className="flex flex-wrap items-center gap-2 text-sm"
-                          >
-                            <span className="num font-medium">
-                              {rateLabel(v)}
-                            </span>
-                            <span className="text-muted-foreground">
-                              {dateFmt(v.effective_from)} →{" "}
-                              {v.effective_to
-                                ? dateFmt(v.effective_to)
-                                : "open"}
-                            </span>
-                            {v === cur && <Pill tone="ok">current</Pill>}
-                            {v.legal_reference ? (
-                              <span className="micro text-muted-foreground">
-                                · {String(v.legal_reference)}
-                              </span>
-                            ) : null}
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
-                  </TD>
+                  <TD colSpan={hasActions ? 7 : 6}>{history(r)}</TD>
                 </TR>
               )}
             </React.Fragment>
-          );
-        })}
-      </TBody>
-    </Table>
+          ))}
+        </TBody>
+      </Table>
+    </ResponsiveList>
   );
 }
 
 /* ───────────────────────── jurisdiction 360 ───────────────────────────── */
 
-const DOSSIER_TABS = ["Overview", ...KINDS] as const;
+/* The family tabs, in the address as `?tab=` (TX-05). Written out rather than
+ * spread from TAX_KINDS: scripts/check-search-registry.js reads the literals
+ * here, and every value has a tabs[] entry in screen-registry.json. */
+const DOSSIER_TABS = ["Overview", "VAT", "WHT", "INCOME", "PAYROLL", "OTHER"] as const;
 type DossierTab = (typeof DOSSIER_TABS)[number];
 const tabLabel = (t: DossierTab) =>
-  t === "Overview" ? "Overview" : KIND_LABEL[t as Kind];
+  t === "Overview" ? tr("Overview") : kindLabel(t);
 
 /**
- * The codes behind a count tile — "Tax codes 14", "Retenues 5", "Paie & social
- * 6" — in the shared drill-in dialog. One row per CODE, as the tiles count them
- * (a code with three dated versions is one code), showing the version in force
- * today. The codes live on this screen, so a row has nowhere else to go and the
- * dialog has no "View more": its job is to answer "which ones" without leaving
- * the tab you are on.
+ * The codes behind a count tile — "Tax Codes 14", "Withholding 5", "Payroll &
+ * Social 6" — in the shared drill-in dialog. One row per CODE, as the tiles
+ * count them (a code with three dated versions is one code), showing the
+ * version in force today. The codes live on this screen, so a row has nowhere
+ * else to go and the dialog has no "View more": its job is to answer "which
+ * ones" without leaving the tab you are on.
  *
- * "TVA standard" and "IS" are single rates, not lists, and stay inert.
+ * "VAT Standard" and "Corporate Tax (IS)" are single rates, not lists, and stay
+ * inert.
  */
 type CodeDrill = "all" | "WHT" | "PAYROLL";
+
+/** The KPI tiles' names, which the drill-in dialog repeats as its title. */
+const KPI_LABEL = {
+  all: "Tax Codes",
+  vat: "VAT Standard",
+  income: "Corporate Tax (IS)",
+  WHT: "Withholding",
+  PAYROLL: "Payroll & Social",
+} as const;
 
 function TaxCodesDrill({
   kind,
@@ -817,25 +1107,25 @@ function TaxCodesDrill({
   groups: [string, Code[]][];
   onClose: () => void;
 }) {
-  const title =
-    kind === "all" ? "Tax codes" : kind === "WHT" ? "Retenues" : "Paie & social";
   return (
     <KpiDetailsModal
       open
       onClose={onClose}
-      title={`${title} · ${jurisdiction}`}
+      title={`${tr(KPI_LABEL[kind])} · ${jurisdiction}`}
       description={
         kind === "all"
-          ? "Every tax code in this jurisdiction, with the rate in force today."
-          : `The ${KIND_LABEL[kind].toLowerCase()} codes in this jurisdiction, with the rate in force today. Amend a rate from the ${KIND_LABEL[kind]} tab.`
+          ? tr("Every tax code in this jurisdiction, with the rate in force today.")
+          : tv("The {{family}} codes in this jurisdiction, with the rate in force today. Amend a rate from the {{family}} tab.", {
+              family: kindLabel(kind),
+            })
       }
       headers={[
         { label: tr("Code") },
-        { label: "Family" },
+        { label: tr("Family") },
         { label: tr("Current Rate") },
         { label: tr("Applies To") },
         { label: tr("Effective From") },
-        { label: "Versions", right: true },
+        { label: tr("Versions"), right: true },
       ]}
       rows={groups.map(([key, versions]) => {
         const cur = currentVersion(versions);
@@ -846,9 +1136,9 @@ function TaxCodesDrill({
             <span key="c" className="num font-medium">
               {key}
             </span>,
-            KIND_LABEL[k] ?? k,
+            kindLabel(k),
             rateLabel(cur),
-            cur?.applies_to ? String(cur.applies_to) : "—",
+            appliesLabel(cur),
             dateFmt(cur?.effective_from),
             num(versions.length),
           ],
@@ -856,8 +1146,8 @@ function TaxCodesDrill({
       })}
       emptyLabel={
         kind === "all"
-          ? "No tax codes in this jurisdiction yet."
-          : `No ${KIND_LABEL[kind].toLowerCase()} codes in this jurisdiction yet.`
+          ? tr("No tax codes in this jurisdiction yet.")
+          : tv("No {{family}} codes in this jurisdiction yet.", { family: kindLabel(kind) })
       }
     />
   );
@@ -870,18 +1160,25 @@ type JurisdictionDossierData = Record<string, unknown> & {
 
 function JurisdictionDossier({ id }: { id: string }) {
   const reloadList = useRefresh();
+  const toast = useToast();
+  const isDesktop = useIsDesktop();
+  const [confirm, confirmDialog] = useConfirm();
   const d = useResource<JurisdictionDossierData>(
     () => tenant<JurisdictionDossierData>(`/tax-jurisdictions/${id}`),
     [id],
   );
-  const [tab, setTab] = React.useState<DossierTab>("Overview");
+  // The family is in the address (`?tab=`), so a link, Back or a reload lands
+  // on it (TX-05).
+  const [tab, setTab] = useUrlTab<DossierTab>(DOSSIER_TABS, "Overview");
   // Which count tile's codes are open, if any (TaxCodesDrill).
   const [drill, setDrill] = React.useState<CodeDrill | null>(null);
   const [addOpen, setAddOpen] = React.useState(false);
+  const [editOpen, setEditOpen] = React.useState(false);
   const [amendTarget, setAmendTarget] = React.useState<CodeTarget | null>(null);
   const [rowBusy, setRowBusy] = React.useState(false);
   const [rowError, setRowError] = React.useState<string | null>(null);
-  // Add code is `create`; Activate and Deactivate are `edit` (tax_jurisdiction.routes.js).
+  // Add Code is `create`; Edit, Activate and Deactivate are `edit`
+  // (tax_jurisdiction.routes.js).
   const can = useCan("MOD-07");
   const mayAdd = can("create");
   const mayEdit = can("edit");
@@ -891,27 +1188,12 @@ function JurisdictionDossier({ id }: { id: string }) {
     reloadList();
   };
 
-  async function setActive(active: boolean) {
-    setRowBusy(true);
-    setRowError(null);
-    try {
-      await tenant(`/tax-jurisdictions/${id}/active`, {
-        method: "POST",
-        body: { active },
-      });
-      refreshAll();
-    } catch (e) {
-      setRowError(errMsg(e));
-    } finally {
-      setRowBusy(false);
-    }
-  }
-
-  if (d.loading) return <LoadingRow label="Loading jurisdiction…" />;
+  if (d.loading) return <LoadingRow label={tr("Loading jurisdiction…")} />;
   if (d.error || !d.data)
-    return <ErrorState message={d.error ?? "Jurisdiction not found."} />;
+    return <ErrorState message={d.error ?? tr("Jurisdiction not found.")} />;
 
   const j = d.data;
+  const name = String(j.name ?? "");
   const codes = Array.isArray(j.tax_codes) ? j.tax_codes : [];
   const groups = groupByCode(codes);
   const groupsByKind = (k: Kind): [string, Code[]][] =>
@@ -932,40 +1214,90 @@ function JurisdictionDossier({ id }: { id: string }) {
   const isStd = currentVersion(
     groups.get("IS_STD") ?? groupsByKind("INCOME")[0]?.[1] ?? [],
   );
+  // D5: Deactivate exists only where the server would allow it.
+  const mayDeactivate = mayEdit && active && codes.length === 0;
+
+  async function setActive(next: boolean) {
+    if (!next) {
+      const ok = await confirm({
+        title: tv("Deactivate {{name}}?", { name }),
+        body: tr("It stays in the list as inactive. You can activate it again later."),
+        confirmLabel: tr("Deactivate Jurisdiction"),
+        cancelLabel: tr("Keep It Active"),
+        destructive: true,
+      });
+      if (!ok) return;
+    }
+    setRowBusy(true);
+    setRowError(null);
+    try {
+      await tenant(`/tax-jurisdictions/${id}/active`, {
+        method: "POST",
+        body: { active: next },
+      });
+      toast.success(
+        next
+          ? tv("Jurisdiction {{name}} is active again.", { name })
+          : tv("Jurisdiction {{name}} deactivated.", { name }),
+      );
+      refreshAll();
+    } catch (e) {
+      setRowError(errMsg(e));
+    } finally {
+      setRowBusy(false);
+    }
+  }
 
   return (
     <div className="space-y-4">
+      {confirmDialog}
       {/* Header card — same surface as the entity / party 360s. */}
       <div className="rounded-xl border bg-card p-5">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
               <h3 className="truncate text-lg font-semibold text-foreground">
-                {String(j.name ?? "")}
+                {name}
               </h3>
+              {/* One vocabulary with the list's pill (TX-09). */}
               <Pill tone={(active ? "ok" : "mute") as Tone}>
-                {active ? "active" : "inactive"}
+                {active ? tr("Active") : tr("Inactive")}
               </Pill>
               <Pill tone="mute">{String(j.country_code ?? "")}</Pill>
               <Pill tone="blue">{currency}</Pill>
             </div>
           </div>
           {(mayAdd || mayEdit) && (
-            <div className="flex flex-wrap gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               {mayAdd && (
                 <Button size="sm" onClick={() => setAddOpen(true)}>
-                  Add code
+                  {tr("Add Code")}
                 </Button>
               )}
               {mayEdit && (
+                <Button size="sm" variant="outline" onClick={() => setEditOpen(true)}>
+                  {tr("Edit")}
+                </Button>
+              )}
+              {mayEdit && !active && (
+                <Button size="sm" loading={rowBusy} onClick={() => void setActive(true)}>
+                  {tr("Activate")}
+                </Button>
+              )}
+              {mayDeactivate && (
                 <Button
                   size="sm"
-                  variant={active ? "outline" : "default"}
+                  variant="outline"
                   loading={rowBusy}
-                  onClick={() => setActive(!active)}
+                  onClick={() => void setActive(false)}
                 >
-                  {active ? "Deactivate" : "Activate"}
+                  {tr("Deactivate")}
                 </Button>
+              )}
+              {mayEdit && active && codes.length > 0 && (
+                <span className="text-sm text-muted-foreground">
+                  {tr("Stays active while it has tax codes.")}
+                </span>
               )}
             </div>
           )}
@@ -984,24 +1316,24 @@ function JurisdictionDossier({ id }: { id: string }) {
           tone="bad"
           title={
             unmapped.length === 1
-              ? "1 tax code is not fully mapped"
-              : `${unmapped.length} tax codes are not fully mapped`
+              ? tr("1 tax code is not fully mapped")
+              : tv("{{count}} tax codes are not fully mapped", { count: unmapped.length })
           }
         >
-          A code must name the account it <strong>debits</strong> and the account
-          it <strong>credits</strong>, and both must be postable leaves of the
-          chart of accounts. Open the code&apos;s family below and use{" "}
-          <span className="font-medium text-foreground">Amend rate</span> to fill
-          it in.
+          {tr("A code names the account it debits and the account it credits, and both must be postable accounts. Open the code's family below and use Amend Rate to fill it in.")}
           <ul className="mt-2 space-y-0.5">
             {unmapped.map((u) => (
               <li key={u.tax_code_id} className="num text-sm">
                 {u.code}
                 <span className="text-muted-foreground">
-                  {" — "}
+                  {": "}
                   {u.reason === "MISSING"
-                    ? `${u.posts_debit_account ? "credit" : u.posts_credit_account ? "debit" : "both"} account missing`
-                    : "points at a heading, not a postable account"}
+                    ? u.posts_debit_account
+                      ? tr("credit account missing")
+                      : u.posts_credit_account
+                        ? tr("debit account missing")
+                        : tr("both accounts missing")
+                    : tr("points at a heading, not a postable account")}
                 </span>
               </li>
             ))}
@@ -1010,21 +1342,19 @@ function JurisdictionDossier({ id }: { id: string }) {
       )}
 
       {codes.length === 0 && (
-        <Callout tone="warn" title="No tax codes yet">
-          This jurisdiction has no rate cards, so account determination has
-          nothing to read and invoices in it cannot post. Add the standard codes
-          (TVA_STD, IS_STD, the withholding and payroll codes) to get started.
+        <Callout tone="warn" title={tr("No tax codes yet")}>
+          {tr("Invoices in this jurisdiction cannot post until it has tax codes. Add the standard ones (TVA_STD, IS_STD, the withholding and payroll codes) to start.")}
         </Callout>
       )}
 
       <KpiRow stack>
         <KpiTile
-          label="Tax Codes"
+          label={tr(KPI_LABEL.all)}
           value={num(groups.size)}
           onClick={() => setDrill("all")}
         />
         <KpiTile
-          label="TVA Standard"
+          label={tr(KPI_LABEL.vat)}
           value={
             vatStd?.rate_percent != null
               ? `${num(vatStd.rate_percent as number)}%`
@@ -1033,7 +1363,7 @@ function JurisdictionDossier({ id }: { id: string }) {
           tone="info"
         />
         <KpiTile
-          label="IS"
+          label={tr(KPI_LABEL.income)}
           value={
             isStd?.rate_percent != null
               ? `${num(isStd.rate_percent as number)}%`
@@ -1042,13 +1372,12 @@ function JurisdictionDossier({ id }: { id: string }) {
           tone="info"
         />
         <KpiTile
-          label="Retenues"
+          label={tr(KPI_LABEL.WHT)}
           value={num(countByKind("WHT"))}
           onClick={() => setDrill("WHT")}
         />
-        {/* @prose:keep French, like "Retenues" beside it. Not title-cased. */}
         <KpiTile
-          label="Paie & social"
+          label={tr(KPI_LABEL.PAYROLL)}
           value={num(countByKind("PAYROLL"))}
           onClick={() => setDrill("PAYROLL")}
         />
@@ -1056,94 +1385,51 @@ function JurisdictionDossier({ id }: { id: string }) {
       {drill && (
         <TaxCodesDrill
           kind={drill}
-          jurisdiction={String(j.name ?? "")}
+          jurisdiction={name}
           groups={drill === "all" ? [...groups.entries()] : groupsByKind(drill)}
           onClose={() => setDrill(null)}
         />
       )}
 
-      {/* One row on a phone — see `section-tabs.tsx`. The counts used to ride
-          in parentheses inside the label; they are the badge now, and the
-          "Overview" tab has none to give (it counts every kind at once). */}
-      <SectionTabs
-        label="Tax families"
-        value={tab}
-        onChange={setTab}
-        sticky
-        className="mb-4"
-        tabs={DOSSIER_TABS.map((t) => ({
-          value: t,
-          label: tabLabel(t),
-          count:
-            t !== "Overview" && countByKind(t as Kind) > 0
-              ? countByKind(t as Kind)
-              : undefined,
-        }))}
-      />
+      {/* One row on a phone — see `section-tabs.tsx`. The counts ride as the
+          badge. Sticky only beside a desktop's list: on a phone the dossier is
+          a sheet with its own sticky header, and a second sticky strip slid
+          under it with the rows showing above (TX-06). */}
+      <div className="flex items-center gap-2">
+        <SectionTabs
+          label={tr("Tax Families")}
+          value={tab}
+          onChange={setTab}
+          sticky={isDesktop}
+          className="mb-4 min-w-0 flex-1"
+          tabs={DOSSIER_TABS.map((t) => ({
+            value: t,
+            label: tabLabel(t),
+            shortLabel: t === "Overview" ? undefined : tr(KIND_SHORT[t]),
+            count:
+              t !== "Overview" && countByKind(t) > 0 ? countByKind(t) : undefined,
+          }))}
+        />
+        {/* A sibling of the strip, never inside a tab (§3.17). */}
+        <InfoHint label={tr("About tax rates")} className="mb-4">
+          {tr("Rates are versioned. To change one for a new Finance Law, open its family and use Amend Rate. Earlier months keep the old rate.")}
+        </InfoHint>
+      </div>
 
       {tab === "Overview" ? (
-        <div className="space-y-3">
-          {/* @prose:keep a rate is amended into a new version, never edited. */}
-          <p className="text-sm text-muted-foreground">
-            Rates are versioned. To change one for a new Finance Law, open its
-            family and use{" "}
-            <span className="font-medium text-foreground">Amend rate</span>.
-          </p>
-          {groups.size === 0 ? (
-            <EmptyState
-              title="Nothing configured"
-              hint="Add a tax code to begin."
-            />
-          ) : (
-            <Table>
-              <THead>
-                <TR>
-                  <TH>{tr("Code")}</TH>
-                  <TH>Family</TH>
-                  <TH>{tr("Current rate")}</TH>
-                  <TH>{tr("Applies to")}</TH>
-                  <TH>Posts (débit → crédit)</TH>
-                  <TH>{tr("Effective from")}</TH>
-                </TR>
-              </THead>
-              <TBody>
-                {[...groups.entries()].map(([key, versions]) => {
-                  const cur = currentVersion(versions);
-                  const k = String(
-                    cur?.kind ?? versions[0]?.kind ?? "OTHER",
-                  ) as Kind;
-                  return (
-                    <TR key={key}>
-                      <TD className="num text-sm font-medium">{key}</TD>
-                      <TD className="text-sm">{KIND_LABEL[k] ?? k}</TD>
-                      <TD className="text-sm">{rateLabel(cur)}</TD>
-                      <TD className="text-sm">
-                        {cur?.applies_to ? String(cur.applies_to) : "—"}
-                      </TD>
-                      <TD>
-                        <PostingCell c={cur} reason={unmappedBy.get(key)} />
-                      </TD>
-                      <TD className="text-sm">
-                        {dateFmt(cur?.effective_from)}
-                      </TD>
-                    </TR>
-                  );
-                })}
-              </TBody>
-            </Table>
-          )}
-        </div>
+        groups.size === 0 ? (
+          <EmptyState title={tr("Nothing configured")} hint={tr("Add a tax code to begin.")} />
+        ) : (
+          <OverviewTable groups={groups} unmappedBy={unmappedBy} />
+        )
       ) : (
-        <div className="space-y-3">
-          <p className="text-sm text-muted-foreground">
-            {KIND_HINT[tab as Kind]}
-          </p>
-          <CodeGroupTable
-            groups={groupsByKind(tab as Kind)}
-            onAmend={(t) => setAmendTarget(t)}
-            unmapped={unmappedBy}
-          />
-        </div>
+        <CodeGroupTable
+          jurisdictionId={id}
+          groups={groupsByKind(tab)}
+          onAmend={(t) => setAmendTarget(t)}
+          onChanged={refreshAll}
+          unmapped={unmappedBy}
+        />
       )}
 
       <CodeFormModal
@@ -1161,21 +1447,97 @@ function JurisdictionDossier({ id }: { id: string }) {
         onClose={() => setAmendTarget(null)}
         onDone={refreshAll}
       />
+      <EditJurisdictionForm
+        jurisdiction={{ id, name, currency }}
+        open={editOpen}
+        onClose={() => setEditOpen(false)}
+        onSaved={refreshAll}
+      />
     </div>
+  );
+}
+
+/** Every code with the rate in force today: cards on a phone (TX-06). */
+function OverviewTable({
+  groups,
+  unmappedBy,
+}: {
+  groups: Map<string, Code[]>;
+  unmappedBy: UnmappedBy;
+}) {
+  const rows = [...groups.entries()].map(([key, versions]) => {
+    const cur = currentVersion(versions);
+    const k = String(cur?.kind ?? versions[0]?.kind ?? "OTHER") as Kind;
+    return { key, cur, k };
+  });
+  return (
+    <ResponsiveList
+      items={rows}
+      renderItem={(r) => (
+        <RecordCard
+          title={<span className="num">{r.key}</span>}
+          subtitle={kindLabel(r.k)}
+          meta={[
+            [tr("Current Rate"), rateLabel(r.cur)],
+            [tr("Applies To"), appliesLabel(r.cur)],
+            [tr("Posts (Debit → Credit)"), <PostingCell key="p" c={r.cur} reason={unmappedBy.get(r.key)} />],
+            [tr("Effective From"), dateFmt(r.cur?.effective_from)],
+          ]}
+        />
+      )}
+    >
+      <Table>
+        <THead>
+          <TR>
+            <TH>{tr("Code")}</TH>
+            <TH>{tr("Family")}</TH>
+            <TH>{tr("Current Rate")}</TH>
+            <TH>{tr("Applies To")}</TH>
+            <TH>{tr("Posts (Debit → Credit)")}</TH>
+            <TH>{tr("Effective From")}</TH>
+          </TR>
+        </THead>
+        <TBody>
+          {rows.map((r) => (
+            <TR key={r.key}>
+              <TD className="num text-sm font-medium">{r.key}</TD>
+              <TD className="text-sm">{kindLabel(r.k)}</TD>
+              <TD className="text-sm">{rateLabel(r.cur)}</TD>
+              <TD className="text-sm">{appliesLabel(r.cur)}</TD>
+              <TD>
+                <PostingCell c={r.cur} reason={unmappedBy.get(r.key)} />
+              </TD>
+              <TD className="text-sm">{dateFmt(r.cur?.effective_from)}</TD>
+            </TR>
+          ))}
+        </TBody>
+      </Table>
+    </ResponsiveList>
   );
 }
 
 /* ───────────────────────────── the page ───────────────────────────────── */
 
+type JurisdictionRow = Record<string, unknown> & { jurisdiction_id?: string };
+
 export function TaxJurisdictionsPage() {
   const can = useCan("MOD-07");
   const reload = useRefresh();
-  const { rows, error, loading } = useList("/tax-jurisdictions");
+  const { rows, error, loading } = useList<JurisdictionRow>("/tax-jurisdictions");
   const [createOpen, setCreateOpen] = React.useState(false);
-  const [selId, setSelId] = React.useState<string | null>(null);
   const [q, setQ] = React.useState("");
 
   const list = React.useMemo(() => rows ?? [], [rows]);
+  // The open jurisdiction is in the address (`?open=<id>`, TX-05), so a link,
+  // Back or a reload lands on it.
+  const {
+    record: selected,
+    id: selId,
+    open: select,
+    openId,
+    close,
+    preselect,
+  } = useRecordParam(list, (r) => String(r.jurisdiction_id), { param: "open" });
   const filtered = q
     ? list.filter((r) =>
         `${String(r.name ?? "")} ${String(r.country_code ?? "")}`
@@ -1183,23 +1545,22 @@ export function TaxJurisdictionsPage() {
           .includes(q.toLowerCase()),
       )
     : list;
-  const selected =
-    list.find((r) => String(r.jurisdiction_id) === selId) || null;
   // Opens the first jurisdiction beside a desktop's detail pane — never on a
   // phone, where it is a full-screen sheet over the list (SplitPane onClose).
   React.useEffect(() => {
-    if (!selId && list.length && isDesktopNow())
-      setSelId(String(list[0].jurisdiction_id));
-  }, [list, selId]);
+    if (!selId && list.length && isDesktopNow()) preselect(list[0]);
+  }, [list, selId, preselect]);
 
   return (
     <section className={pageShell.wide}>
       <PageHeader
         eyebrow={<HubCrumb area="Master Data" to="/master" />}
-        title="Tax Rates & Jurisdictions"
-        description="Jurisdictions and their effective-dated tax codes (TVA/WHT/IS…) read by account determination."
+        title={trc("Tax", "screen")}
+        description={tr("Jurisdictions and their dated tax codes, which invoices, purchases and payroll post with.")}
         action={
-          can("create") && <Button onClick={() => setCreateOpen(true)}>New jurisdiction</Button>
+          can("create") && (
+            <Button onClick={() => setCreateOpen(true)}>{tr("New Jurisdiction")}</Button>
+          )
         }
       />
       <HubTabs />
@@ -1209,26 +1570,42 @@ export function TaxJurisdictionsPage() {
       ) : (
         <SplitPane
           storageKey="master.tax-jurisdictions"
-          label="Jurisdiction list width"
+          label={tr("Jurisdiction list width")}
           defaultSize={260}
           min={200}
           max={480}
           activeKind={tr("Tax jurisdiction")}
           active={!!selected}
-          onClose={() => setSelId(null)}
+          onClose={close}
+          selectionInUrl
           sheetTitle={selected ? String(selected.name ?? "") : null}
         >
           <div className="space-y-2">
             <Input
-              placeholder="Search jurisdiction…"
+              placeholder={tr("Search jurisdiction…")}
+              aria-label={tr("Search jurisdictions")}
               value={q}
               onChange={(e) => setQ(e.target.value)}
             />
             <div className="space-y-1 rounded-lg border p-1 lg:max-h-[70vh] lg:overflow-auto">
               {loading ? (
-                <LoadingRow label="Loading jurisdictions…" />
+                <LoadingRow label={tr("Loading jurisdictions…")} />
+              ) : list.length === 0 ? (
+                <EmptyState
+                  className="p-4"
+                  title={tr("No jurisdictions yet")}
+                  hint={can("create") ? tr("Create one to start adding tax codes.") : undefined}
+                />
               ) : filtered.length === 0 ? (
-                <div className="px-3 py-4 micro">No jurisdictions.</div>
+                <EmptyState
+                  className="p-4"
+                  title={tv("Nothing matches “{{q}}”.", { q })}
+                  action={
+                    <Button size="sm" variant="outline" onClick={() => setQ("")}>
+                      {tr("Clear Search")}
+                    </Button>
+                  }
+                />
               ) : (
                 filtered.map((r) => {
                   const id = String(r.jurisdiction_id);
@@ -1237,7 +1614,7 @@ export function TaxJurisdictionsPage() {
                     <IndexRow
                       key={id}
                       selected={id === selId}
-                      onClick={() => setSelId(id)}
+                      onClick={() => select(r)}
                       className="items-center justify-between gap-2"
                     >
                       <span className="min-w-0">
@@ -1250,7 +1627,7 @@ export function TaxJurisdictionsPage() {
                         </span>
                       </span>
                       <Pill tone={active ? "ok" : "mute"}>
-                        {active ? "Active" : "Off"}
+                        {active ? tr("Active") : tr("Inactive")}
                       </Pill>
                     </IndexRow>
                   );
@@ -1262,8 +1639,8 @@ export function TaxJurisdictionsPage() {
             <JurisdictionDossier id={String(selected.jurisdiction_id)} />
           ) : (
             <EmptyState
-              title="No jurisdiction selected"
-              hint="Choose a jurisdiction from the list, or create one to start adding tax codes."
+              title={tr("No jurisdiction selected")}
+              hint={tr("Choose a jurisdiction from the list, or create one to start adding tax codes.")}
             />
           )}
         </SplitPane>
@@ -1272,7 +1649,10 @@ export function TaxJurisdictionsPage() {
       <NewJurisdictionForm
         open={createOpen}
         onClose={() => setCreateOpen(false)}
-        onCreated={reload}
+        onCreated={(newId) => {
+          reload();
+          if (newId) openId(newId);
+        }}
       />
     </section>
   );

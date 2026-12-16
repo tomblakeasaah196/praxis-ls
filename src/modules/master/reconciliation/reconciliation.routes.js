@@ -24,6 +24,10 @@ const v = require("./reconciliation.validator");
 const MODULE = "MOD-09";
 const router = express.Router();
 router.use(authMiddleware);
+// D4 (owner, 15/12/2026): reconciliation shows balances and statements, so it
+// needs Treasury `edit` or Journals `view` on top of each route's own grant.
+// Operations and Sales keep Treasury `view` for the account pickers only.
+router.use(require("../treasury_account/treasury_account.access").requireTreasuryReader);
 
 /* ── statement profiles — the saved column maps ─────────────────────────── */
 router.get("/profiles", requirePermission(MODULE, "view"), c.listProfiles);
