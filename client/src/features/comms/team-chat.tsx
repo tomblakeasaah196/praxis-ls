@@ -64,6 +64,7 @@ import { useCallCapabilities } from "./call/call-capabilities";
 import { useBranding } from "@/app/branding/branding-context";
 import { PeoplePicker } from "./chat/people-picker";
 import { ConversationMenu } from "./chat/conversation-menu";
+import { GroupInfoDialog } from "./chat/group-info";
 import * as api from "@/lib/smartcomm-api";
 import { channelTitle } from "./channel-title";
 import { isRefusedChannel } from "./refused-channel";
@@ -77,7 +78,8 @@ import { MessageBubble } from "./chat/message-bubble";
 import { PersonAvatarButton, PersonCardDialog, type PersonTarget } from "./person-card";
 import { ForwardDialog } from "./chat/forward-dialog";
 import { MessageInfoDialog } from "./chat/message-info";
-import { CallLine, DayDivider, JumpToLatest } from "./chat/thread-aids";
+import { CallLine, DayDivider, GroupEventLine, JumpToLatest } from "./chat/thread-aids";
+import { FLASH_MS, messageSelector, planJump, scrollTopFor } from "./chat/jump-to-message";
 import { JumpToMention, MentionProvider, type MentionContextValue, type MentionPerson } from "./chat/mentions";
 import {
   CALL_EVENTS,
@@ -100,68 +102,8 @@ import {
 import { LOAD_MORE_PX, useChannelPages } from "./channel-pages";
 import { useDebounced } from "@/lib/use-debounced";
 import { markConversationOpen } from "@/lib/open-conversation";
+import { ColourAvatar as Avatar } from "./chat/colour-avatar";
 
-/* avatar colouring — a fixed per-person palette (pixie parity), not the brand accent */
-const AVATAR_COLOURS = [
-  "#C9A86C",
-  "#7FB069",
-  "#5B9BD5",
-  "#C0626E",
-  "#9B7EDE",
-  "#4DB6AC",
-  "#E2934D",
-  "#D46BA3",
-];
-function avatarColour(name?: string | null) {
-  if (!name) return AVATAR_COLOURS[0];
-  let h = 0;
-  for (let i = 0; i < name.length; i++) h = (h * 31 + name.charCodeAt(i)) >>> 0;
-  return AVATAR_COLOURS[h % AVATAR_COLOURS.length];
-}
-function initials(name?: string | null) {
-  if (!name) return "?";
-  const p = name.trim().split(/\s+/);
-  return ((p[0]?.[0] ?? "") + (p[1]?.[0] ?? "")).toUpperCase() || "?";
-}
-
-const AVATAR_SIZES = {
-  sm: "h-8 w-8 text-[11px]",
-  md: "h-10 w-10 text-[12px]",
-  lg: "h-16 w-16 text-lg",
-} as const;
-
-/** Avatar — the user's uploaded profile photo (avatar_ref /media URL) when they
- *  have one, else the hashed-colour initials chip (pixie parity). */
-function Avatar({
-  name,
-  src,
-  size = "md",
-}: {
-  name?: string | null;
-  src?: string | null;
-  size?: keyof typeof AVATAR_SIZES;
-}) {
-  if (src) {
-    return (
-      <img
-        src={src}
-        alt={name || tr("Profile photo")}
-        className={cn("shrink-0 rounded-full object-cover", AVATAR_SIZES[size])}
-      />
-    );
-  }
-  return (
-    <span
-      className={cn(
-        "grid shrink-0 place-items-center rounded-full font-semibold text-white",
-        AVATAR_SIZES[size],
-      )}
-      style={{ backgroundColor: avatarColour(name) }}
-    >
-      {initials(name)}
-    </span>
-  );
-}
 function fmtRelative(iso?: string | null) {
   if (!iso) return "";
   const mins = Math.floor((Date.now() - new Date(iso).getTime()) / 60000);
@@ -283,21 +225,6 @@ function PinIcon() {
     </svg>
   );
 }
-function MuteIcon() {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      width={12}
-      height={12}
-      fill="none"
-      stroke="currentColor"
-      strokeWidth={2}
-      aria-hidden
-    >
-      <path d="M3 3l18 18M18 8a6 6 0 00-9-5M6 8v4l-2 3h11" />
-    </svg>
-  );
-}
 
 /**
  * What the channel row previews: the words when there are words, otherwise what
@@ -381,7 +308,7 @@ function ChannelRow({
     >
       <Avatar
         name={channelTitle(c)}
-        src={c.kind === "DIRECT" ? c.partner_avatar_ref : null}
+        src={c.kind === "DIRECT" ? c.partner_avatar_ref : c.avatar_ref}
       />
       <span className="min-w-0 flex-1">
         <span className="flex items-baseline justify-between gap-1">
@@ -403,16 +330,11 @@ function ChannelRow({
               />
             )}
             <span className="truncate">{channelTitle(c)}</span>
-            {/* Set from the conversation menu (Pin, Mute). Named for a screen
+            {/* Set from the conversation menu (Pin). Named for a screen
                 reader, which cannot see the glyph. */}
             {c.is_pinned && (
               <span role="img" aria-label={tr("Pinned")} title={tr("Pinned")} className="shrink-0 text-primary-ink" data-mark="pinned">
                 <PinIcon />
-              </span>
-            )}
-            {c.is_muted && (
-              <span role="img" aria-label={tr("Muted")} title={tr("Muted")} className="shrink-0 text-muted-foreground" data-mark="muted">
-                <MuteIcon />
               </span>
             )}
           </span>
@@ -441,9 +363,7 @@ function ChannelRow({
             {callLabel && <PhoneIcon width={11} height={11} className="shrink-0" aria-hidden />}
             <span className="truncate">{preview}</span>
           </span>
-          {/* Somebody named the reader in what is unread here. Always the
-              accent, even in a muted chat: the mention is the part of a muted
-              conversation that is still for them. */}
+          {/* Somebody named the reader in what is unread here. */}
           {unread > 0 && c.mention_unread && (
             <span
               role="img"
@@ -457,12 +377,7 @@ function ChannelRow({
           )}
           {unread > 0 && (
             <span
-              className={cn(
-                "grid h-[18px] min-w-[18px] shrink-0 place-items-center rounded-full px-1 text-[9px] font-bold",
-                c.is_muted
-                  ? "bg-[rgb(var(--ink-3)/0.4)] text-primary-foreground"
-                  : "chat-unread-dot text-primary-foreground",
-              )}
+              className="chat-unread-dot grid h-[18px] min-w-[18px] shrink-0 place-items-center rounded-full px-1 text-[9px] font-bold text-primary-foreground"
             >
               {unread}
             </span>
@@ -490,6 +405,32 @@ function ChannelRow({
  *  is gone, the last beat in the house day-first form. A dot with no signal
  *  behind it is a lie, so the green is conditional on the socket, never on
  *  the timestamp. */
+/** The header's photo and name, as one button when there is something to open. */
+function HeaderDoor({
+  onOpen,
+  label,
+  isGroup,
+  children,
+}: {
+  onOpen: (() => void) | null;
+  label: string;
+  isGroup: boolean;
+  children: React.ReactNode;
+}) {
+  if (!onOpen) return <div className="flex min-w-0 flex-1 items-center gap-3">{children}</div>;
+  return (
+    <button
+      type="button"
+      onClick={onOpen}
+      aria-label={isGroup ? tv("Group Info for {{name}}", { name: label }) : tv("About {{name}}", { name: label })}
+      data-header-info
+      className="flex min-w-0 flex-1 items-center gap-3 rounded-lg text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+    >
+      {children}
+    </button>
+  );
+}
+
 function PartnerPresence({
   userId,
   lastSeenAt,
@@ -648,6 +589,8 @@ export function TeamChatPage() {
   const select = (id: string) => {
     const n = new URLSearchParams(params);
     n.set("channel", id);
+    // A message link belongs to the conversation it named.
+    n.delete("message");
     setParams(n);
   };
 
@@ -1126,10 +1069,27 @@ function Thread({
     const stored = new Set(msgs.map((m) => m.client_ref).filter(Boolean));
     setPending((list) => (list.some((x) => stored.has(x.client_ref)) ? list.filter((x) => !stored.has(x.client_ref)) : list));
   }, [msgs]);
-  const timeline = React.useMemo(() => buildTimeline(msgs, calls, pending), [msgs, calls, pending]);
+  const groupEvents = view.events;
+  const timeline = React.useMemo(
+    () => buildTimeline(msgs, calls, pending, groupEvents),
+    [msgs, calls, pending, groupEvents],
+  );
   const [infoFor, setInfoFor] = React.useState<api.CommMessage | null>(null);
   /** The sender whose name was tapped: their person card. */
   const [personFor, setPersonFor] = React.useState<PersonTarget | null>(null);
+  /** Group Info (16 Dec 2026), opened from the header and the menu. */
+  const [infoOpen, setInfoOpen] = React.useState(false);
+  const openInfo: (() => void) | null = !ch.data || ch.data.kind === "AUDITOR"
+    ? null
+    : ch.data.kind === "DIRECT"
+      ? ch.data.partner_user_id
+        ? () =>
+            setPersonFor({
+              userId: ch.data?.partner_user_id as string,
+              initial: { full_name: channelTitle(ch.data), avatar_ref: ch.data?.partner_avatar_ref ?? null },
+            })
+        : null
+      : () => setInfoOpen(true);
 
   /* ── @MENTIONS (16 Dec 2026) ───────────────────────────────────────────────
    * Who `@` can name here: the members, fetched once per conversation and
@@ -1233,6 +1193,13 @@ function Thread({
     // This is what makes the words appear under a bubble somebody is already
     // looking at rather than on their next reload.
     "comms:transcript": () => thread.reload(),
+    // The group changed (its people, admins, name, description or photo): the
+    // header, Group Info and the grey line in the thread all move (16 Dec 2026).
+    "comms:channel_updated": () => {
+      detail.reload();
+      thread.reload();
+      onSentRef.current();
+    },
     "channel:typing": (p: { user_id?: string }) => {
       if (!p?.user_id || p.user_id === meId) return;
       setTypingName(namesRef.current.get(p.user_id) || tr("Someone"));
@@ -1383,6 +1350,89 @@ function Thread({
     markMentionSeen([first.message_id]);
   }, [unreadMentions, markMentionSeen]);
 
+  /* ── OPEN ONE MESSAGE (16 Dec 2026) ────────────────────────────────────────
+   *
+   * A shared photo's Show in Chat, a reply's quote and a notification land on
+   * the message they are about (chat/jump-to-message.ts says how). A message
+   * the thread holds is scrolled to; an older one is read back to from the
+   * oldest held message in one page, joined to the history like any older
+   * page, and scrolled to once it is drawn. */
+  const toast = useToast();
+  const [flashId, setFlashId] = React.useState<string | null>(null);
+  React.useEffect(() => {
+    if (!flashId) return undefined;
+    const t = window.setTimeout(() => setFlashId(null), FLASH_MS);
+    return () => window.clearTimeout(t);
+  }, [flashId]);
+  const scrollToMessage = React.useCallback((id: string): boolean => {
+    const root = scrollerRef.current;
+    const el = root?.querySelector(messageSelector(id));
+    if (!root || !el) return false;
+    const pane = root.getBoundingClientRect();
+    root.scrollTop = scrollTopFor(
+      { scrollTop: root.scrollTop, top: pane.top, clientHeight: root.clientHeight },
+      { top: el.getBoundingClientRect().top },
+    );
+    // Reading back now: a new arrival must not pull the reader away from it.
+    nearBottom.current = false;
+    setFlashId(id);
+    return true;
+  }, []);
+  /** A message fetched for a jump, scrolled to once the page that holds it is drawn. */
+  const pendingJump = React.useRef<string | null>(null);
+  React.useLayoutEffect(() => {
+    const id = pendingJump.current;
+    if (id && scrollToMessage(id)) pendingJump.current = null;
+  }, [view, scrollToMessage]);
+  const jumpTo = React.useCallback(
+    async (id: string) => {
+      const plan = planJump(msgs.map((m) => m.message_id), id);
+      if (plan.kind === "scroll") {
+        scrollToMessage(id);
+        return;
+      }
+      // One older read at a time: two would each be "before the oldest held"
+      // and join the history out of order.
+      for (let i = 0; olderBusy.current && i < 50; i++) {
+        await new Promise((r) => window.setTimeout(r, 100));
+      }
+      olderBusy.current = true;
+      setOlder("loading");
+      try {
+        const page = await api.getThread(channelId, { beforeId: plan.beforeId, throughId: id });
+        if (!page.messages.some((m) => m.message_id === id)) throw new Error("not on the page");
+        pendingJump.current = id;
+        historyRef.current = addOlderPage(historyRef.current, page);
+        setHistoryTick((n) => n + 1);
+        setOlder("idle");
+      } catch {
+        /* @silent:network — said in a toast: the message could not be opened */
+        setOlder("idle");
+        toast.info(tr("That message could not be opened. It may have been deleted."));
+      } finally {
+        olderBusy.current = false;
+      }
+    },
+    [channelId, msgs, scrollToMessage, toast],
+  );
+  const jumpToRef = React.useRef(jumpTo);
+  jumpToRef.current = jumpTo;
+  /* `?message=<id>`: where a notification, the person card and Group Info
+   * land. Consumed once the thread has loaded (after the first follow to the
+   * bottom; the pane is keyed on the conversation, so this is always its
+   * thread), and taken off the address so a reload or Back does not jump again. */
+  const linkedMessage = params.get("message");
+  const threadLoaded = !!thread.data;
+  React.useEffect(() => {
+    if (!linkedMessage || !threadLoaded) return;
+    setParams((prev) => {
+      const next = new URLSearchParams(prev);
+      next.delete("message");
+      return next;
+    }, { replace: true });
+    void jumpToRef.current(linkedMessage);
+  }, [linkedMessage, threadLoaded, setParams]);
+
   /**
    * READ MEANS SEEN (owner decision, 8 Dec 2026). The sender's ticks turn the
    * accent colour when this is called, so it is called only when the reader
@@ -1449,23 +1499,15 @@ function Thread({
         >
           <ArrowLeftIcon width={20} height={20} />
         </button>
-        <PersonAvatarButton
-          target={
-            ch.data?.kind === "DIRECT" && ch.data.partner_user_id
-              ? {
-                  userId: ch.data.partner_user_id,
-                  initial: { full_name: channelTitle(ch.data), avatar_ref: ch.data.partner_avatar_ref ?? null },
-                }
-              : null
-          }
-          label={channelTitle(ch.data)}
-        >
+        {/* The photo and the name are one door (16 Dec 2026), the way WhatsApp
+            has it: a group's opens Group Info, a direct conversation's opens the
+            other person's card. An auditor's conversation has neither. */}
+        <HeaderDoor onOpen={openInfo} label={channelTitle(ch.data)} isGroup={!!ch.data && ch.data.kind !== "DIRECT"}>
           <Avatar
             name={channelTitle(ch.data)}
-            src={ch.data?.kind === "DIRECT" ? ch.data?.partner_avatar_ref : null}
+            src={ch.data?.kind === "DIRECT" ? ch.data?.partner_avatar_ref : ch.data?.avatar_ref}
             size="sm"
           />
-        </PersonAvatarButton>
         {/* Name, and — for a DIRECT thread — a WhatsApp-style presence line under
             it. The "· direct" kind label is gone: product jargon has no place in
             the one line a person reads to know whom they are talking to. */}
@@ -1489,6 +1531,7 @@ function Thread({
             </span>
           )}
         </div>
+        </HeaderDoor>
         {/* THE call button: one, here. It was also an item in a ⋮ menu beside
             it and a pill in the info panel, three ways to do one thing on one
             screen. The partner is resolved server-side
@@ -1506,20 +1549,33 @@ function Thread({
             <PhoneIcon width={18} height={18} />
           </button>
         )}
-        {/* The conversation menu (audit K4): pin, mute and leave for anyone,
-            rename and who is in it for the person who made the group. */}
+        {/* The conversation menu (audit K4): Group Info, pin and leave. */}
         {ch.data && (
           <ConversationMenu
             channel={ch.data}
-            meId={meId}
             onChanged={() => {
               detail.reload();
               onSent();
             }}
             onLeft={onLeft}
+            onOpenInfo={openInfo || undefined}
           />
         )}
       </div>
+      {ch.data && ch.data.kind !== "DIRECT" && (
+        <GroupInfoDialog
+          channel={ch.data}
+          meId={meId}
+          open={infoOpen}
+          onClose={() => setInfoOpen(false)}
+          onChanged={() => {
+            detail.reload();
+            thread.reload();
+            onSent();
+          }}
+          onLeft={onLeft}
+        />
+      )}
 
       {/* The call of this conversation: the ring banner, then the live strip (O4). */}
       <ThreadCallStrip groupId={channelId} />
@@ -1609,6 +1665,8 @@ function Thread({
                 )}
                 {item.kind === "call" ? (
                   <CallLine call={item.call} meId={meId || null} time={timeShort(item.call.started_at)} />
+                ) : item.kind === "event" ? (
+                  <GroupEventLine event={item.event} meId={meId || null} time={timeShort(item.event.created_at)} />
                 ) : item.kind === "pending" ? (
                   <MessageBubble
                     message={pendingAsMessage(item.pending, meId, channelId)}
@@ -1652,6 +1710,8 @@ function Thread({
                         : undefined
                     }
                     onChanged={() => { thread.reload(); onSent(); void refreshAround(item.message.message_id); }}
+                    onQuoteOpen={(id) => void jumpTo(id)}
+                    flash={flashId === item.message.message_id}
                     links={linkPreviews}
                     revealed={revealedId === item.message.message_id}
                     onToggleReveal={() =>

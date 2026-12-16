@@ -30,8 +30,9 @@
 import { tr, tv } from "@/lib/i18n";
 import { cn } from "@/lib/cn";
 import { ChevronIcon, PhoneIcon } from "@/components/ui/icons";
-import type { ChatCall } from "@/lib/smartcomm-api";
+import type { ChatCall, GroupEvent } from "@/lib/smartcomm-api";
 import { chatCallLabel } from "../call/call-labels";
+import { groupEventText } from "./group-event-text";
 import { dayLabel } from "./thread-days";
 
 /**
@@ -137,5 +138,29 @@ export function CallLine({
         <span className="text-[10px] text-muted-foreground">{time}</span>
       </span>
     </Tag>
+  );
+}
+
+/**
+ * One change to a group, between the messages, at the time it was made
+ * (16 Dec 2026): "JBS Praxis added Joel Efala". A note, not a message: no
+ * sender, no actions, never counted as unread.
+ */
+export function GroupEventLine({
+  event,
+  meId,
+  time,
+}: {
+  event: GroupEvent;
+  meId: string | null;
+  time: string;
+}) {
+  return (
+    <div className="flex justify-center py-1" data-group-event={event.kind}>
+      <span className="inline-flex max-w-[85%] items-center gap-1.5 rounded-full border border-border bg-card px-3 py-1 text-center text-[11.5px] text-muted-foreground shadow-sm">
+        <span>{groupEventText(event, meId)}</span>
+        <span className="text-[10px]">{time}</span>
+      </span>
+    </div>
   );
 }

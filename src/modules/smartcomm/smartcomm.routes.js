@@ -90,7 +90,7 @@ router.get("/channels/:id", view, c.getChannel);
 // unmaking admins is the owner's alone, also held in the service.
 router.patch("/channels/:id", edit, v.rename, c.rename);
 router.post("/channels/:id/archive", edit, v.flag, c.archive);
-router.put("/channels/:id/photo", edit, singleFile("file"), c.setPhoto);
+router.post("/channels/:id/photo", edit, singleFile("file"), c.setPhoto);
 router.delete("/channels/:id/photo", edit, c.removePhoto);
 router.get("/channels/:id/members", view, c.members);
 router.post("/channels/:id/members", edit, v.member, c.addMember);

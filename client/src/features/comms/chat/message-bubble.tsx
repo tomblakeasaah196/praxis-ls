@@ -142,6 +142,8 @@ export function MessageBubble({
   onInfo,
   pending,
   onSenderOpen,
+  onQuoteOpen,
+  flash = false,
 }: {
   message: CommMessage;
   mine: boolean;
@@ -161,6 +163,10 @@ export function MessageBubble({
   onInfo?: (m: CommMessage) => void;
   /** The sender's name opens their person card (a group's bubbles). */
   onSenderOpen?: () => void;
+  /** A tap on the quote opens the message it quotes, however far back. */
+  onQuoteOpen?: (messageId: string) => void;
+  /** The thread just opened this message: marked for a moment. */
+  flash?: boolean;
   /**
    * A message the server has not confirmed yet: drawn from the thread's local
    * copy, with no actions, and with Retry and Delete once it has failed.
@@ -168,6 +174,10 @@ export function MessageBubble({
   pending?: { state: "SENDING" | "FAILED"; reason?: string; onRetry: () => void; onDiscard: () => void } | null;
 }) {
   const toast = useToast();
+  // What this reply quotes: the message itself when the reader holds it, else
+  // the server's copy of it (16 Dec 2026), so a reply to something weeks back
+  // still shows what it answers, and a tap opens it.
+  const quote = quoteOf(repliedTo, message);
   // A message that names the reader (@them or @all) is marked, so it is found
   // when scrolling back through a busy group. Never one's own.
   const mentionsMe = !mine && !pending && !message.deleted_at && message.mentions_me === true;
@@ -308,6 +318,8 @@ export function MessageBubble({
       // Where the thread's jump-to-mention lands, and what it counts.
       data-message-id={pending ? undefined : message.message_id}
       data-mentions-me={mentionsMe ? "true" : undefined}
+      // The message a link, a quote or a shared photo just opened (index.css).
+      data-flash={flash ? "true" : undefined}
       // `animate-rise-in` is a 0.2s soft slide+fade, once, on mount. The list is
       // keyed by message_id, so a poll that returns the same messages does not
       // remount them and only a genuinely NEW message animates in. Reduced-motion
@@ -429,20 +441,11 @@ export function MessageBubble({
             )
           )}
 
-          {repliedTo && !deleted && (
-            <div
-              className={cn(
-                // Both bubbles are now tinted SURFACES (not a solid accent fill),
-                // so the quote uses the accent bar + muted text in either case.
-                "mb-1.5 rounded-md border-l-2 border-primary/60 bg-primary/10 py-1 pl-2 pr-2 text-[11px] text-muted-foreground",
-              )}
-            >
-              <span className="line-clamp-2 break-words">
-                {repliedTo.deleted_at
-                  ? tr("This message was deleted")
-                  : repliedTo.body || tr("Attachment")}
-              </span>
-            </div>
+          {quote && !deleted && (
+            <QuoteBlock
+              quote={quote}
+              onOpen={onQuoteOpen && !pending ? () => onQuoteOpen(quote.message_id) : undefined}
+            />
           )}
 
           {deleted ? (
@@ -518,5 +521,51 @@ export function MessageBubble({
       </div>
       {confirmElement}
     </div>
+  );
+}
+
+/** The quoted message, from the held copy first, else the thread read's preview. */
+type Quote = { message_id: string; body: string | null; deleted: boolean; sender_name: string | null; has_attachment: boolean };
+function quoteOf(repliedTo: CommMessage | null | undefined, message: CommMessage): Quote | null {
+  if (repliedTo) {
+    return {
+      message_id: repliedTo.message_id,
+      body: repliedTo.deleted_at ? null : repliedTo.body || null,
+      deleted: !!repliedTo.deleted_at,
+      sender_name: repliedTo.sender_name || null,
+      has_attachment: !!(repliedTo.attachments && repliedTo.attachments.length),
+    };
+  }
+  const p = message.reply_to;
+  if (!p) return null;
+  return { message_id: p.message_id, body: p.body, deleted: p.deleted, sender_name: p.sender_name || null, has_attachment: p.has_attachment };
+}
+
+/**
+ * The quote at the top of a reply. A button when it can open the message it
+ * quotes: the whole block is the target, the way every messaging app has it.
+ */
+function QuoteBlock({ quote, onOpen }: { quote: Quote; onOpen?: () => void }) {
+  const text = quote.deleted ? tr("This message was deleted") : quote.body || tr("Attachment");
+  const inner = (
+    <>
+      {quote.sender_name && <span className="block truncate font-semibold text-primary-ink">{quote.sender_name}</span>}
+      <span className="line-clamp-2 break-words">{text}</span>
+    </>
+  );
+  // Both bubbles are tinted SURFACES (not a solid accent fill), so the quote
+  // uses the accent bar + muted text in either case.
+  const box = "mb-1.5 block w-full rounded-md border-l-2 border-primary/60 bg-primary/10 py-1 pl-2 pr-2 text-left text-[11px] text-muted-foreground";
+  if (!onOpen) return <div className={box}>{inner}</div>;
+  return (
+    <button
+      type="button"
+      data-quote-open
+      onClick={onOpen}
+      aria-label={tr("Show the message this replies to")}
+      className={cn(box, "transition-colors hover:bg-primary/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring")}
+    >
+      {inner}
+    </button>
   );
 }

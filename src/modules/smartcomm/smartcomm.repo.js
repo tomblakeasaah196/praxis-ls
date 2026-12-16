@@ -296,7 +296,7 @@ async function removeMember(client, groupId, userId) {
 }
 async function listMembers(client, groupId) {
   return (await client.query(
-    "SELECT m.*, u.full_name, u.email, u.avatar_ref, u.last_seen_at AS user_last_seen_at, " +
+    "SELECT m.*, u.full_name, u.email, u.avatar_ref, " +
       "(g.created_by IS NOT NULL AND g.created_by = m.user_id) AS is_creator " +
       "FROM comms_member m JOIN app_user u ON u.user_id = m.user_id JOIN comms_group g ON g.group_id = m.group_id " +
       "WHERE m.group_id = $1 " +

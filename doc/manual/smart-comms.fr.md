@@ -27,7 +27,7 @@ appeler un collègue depuis votre conversation directe avec lui.
 | **Chats** (« Discussions ») | Vos conversations, les plus récentes d'abord. Le nombre à côté du titre compte celles qui ont des messages que vous n'avez pas lus |
 | **New** (« Nouveau ») | Démarre une conversation directe ou un groupe ([Démarrer une conversation](#sc-chat-new)) |
 | **Search conversations** (« Rechercher des conversations ») | Trouve une conversation par le nom d'une personne, le nom du groupe ou un mot de ses messages |
-| Une conversation | La personne ou le groupe, l'heure du dernier message, ses premiers mots, et le nombre de messages que vous n'avez pas lus. Une épingle marque une conversation que vous avez épinglée ; **Muted** (« En sourdine ») marque une conversation mise en sourdine. Un point devant le nom d'un collègue signifie qu'il est en ligne en ce moment |
+| Une conversation | La personne ou le groupe, l'heure du dernier message, ses premiers mots, et le nombre de messages que vous n'avez pas lus. Une épingle marque une conversation que vous avez épinglée. Un point devant le nom d'un collègue signifie qu'il est en ligne en ce moment |
 | **Missed voice call** (« Appel vocal manqué ») | Le dernier élément de cette conversation est un appel resté sans réponse. Un appel que vous avez passé affiche **Outgoing voice call** (« Appel vocal sortant ») avec sa durée, par exemple 4 min |
 
 Sur un téléphone, la liste occupe tout l'écran ; appuyer sur une conversation l'ouvre, et **Back to chats**
@@ -42,6 +42,8 @@ Sur un téléphone, la liste occupe tout l'écran ; appuyer sur une conversation
 2. Saisissez votre message dans **Write a message** et envoyez-le.
 3. Pour répondre à un message précis, pointez-le et appuyez sur **Reply to this message** (« Répondre à ce
    message »). Votre réponse affiche au-dessus d'elle le message auquel elle répond, comme sur l'image.
+   Appuyez sur cette citation pour aller au message auquel elle répond : la conversation défile jusqu'à lui
+   et l'entoure un instant, même s'il est loin en arrière.
 4. Pour réagir, pointez un message et appuyez sur l'un des six visages. Appuyez à nouveau dessus pour retirer
    votre réaction.
 
@@ -77,8 +79,8 @@ animée.
 
 | Ce qui se passe | Pour qui |
 |---|---|
-| Une notification qui vous nomme et nomme le groupe | La personne que vous avez nommée, même si elle a mis le groupe en sourdine |
-| La même notification pour **@all** | Chaque membre qui n'a pas mis le groupe en sourdine |
+| Une notification qui vous nomme et nomme le groupe | La personne que vous avez nommée |
+| La même notification pour **@all** | Chaque membre du groupe |
 | **@** à côté de la conversation, lu **You were mentioned** (« Nouvelle mention ») | Toute personne nommée dans un message qu'elle n'a pas encore lu |
 | Une bulle au bord coloré, et votre propre nom sur fond de la couleur d'accent | Toute personne nommée, quand elle lit la conversation |
 | **1 mention of you, jump to it** (« 1 mention de vous, y aller ») | Toute personne nommée dont la mention se trouve plus haut que ce qui est affiché. Appuyez dessus pour aller au message |
@@ -154,21 +156,48 @@ Un fichier joint à un message peut aussi être enregistré dans le Vault depuis
 Appuyez sur le nom du responsable pour voir sa carte ; **Back** (« Retour ») ramène à la première. Tout le
 monde voit la même carte : seules des informations professionnelles y figurent.
 
-### Gérer un groupe {#sc-chat-group}
+Appuyez sur une photo sous **Shared With You** (« Partagé avec vous ») pour la voir en grand, puis sur
+**Show in Chat** (« Afficher dans le chat ») pour aller au message qui l'a apportée : la conversation
+s'ouvre, défile jusqu'à lui et l'entoure un instant. Le compte à côté des photos, par exemple 18 photos,
+3 fichiers, ouvre toutes les photos et tous les fichiers que vous avez partagés ; appuyez sur **Files**
+(« Fichiers ») pour les fichiers, et sur **Show in Chat** à côté de l'un d'eux pour aller à son message.
+Une notification indiquant qu'un collègue vous a nommé s'ouvre de la même façon, sur le message lui-même.
 
-Appuyez sur **Conversation Options** (« Options de la conversation ») en haut à droite d'une conversation.
-![Le menu d'un groupe](shot:sc-chat-menu)
+### Voir et gérer un groupe {#sc-chat-group}
+
+1. Dans un groupe, appuyez sur son nom ou sa photo en haut de la conversation, ou appuyez sur
+   **Conversation Options** (« Options de la conversation ») puis sur **Group Info** (« Infos du groupe »).
+   ![Les infos d'un groupe](shot:sc-chat-group-info)
+2. **Group Info** montre la photo du groupe, son nom, son nombre de membres, sa description, qui l'a créé
+   et quand, ainsi que les photos et fichiers qui y ont été partagés.
+3. Appuyez sur un membre pour lui envoyer un **Message** ou l'appeler avec **Call** (« Appeler »), ou sur
+   **View Profile** (« Voir le profil ») pour voir sa carte. Au delà de six membres, **Search Members**
+   (« Rechercher des membres ») en trouve un par son nom.
+4. Appuyez sur **Leave Group** (« Quitter le groupe ») en bas pour quitter le groupe, après confirmation.
+   Le groupe n'apparaît plus dans vos discussions.
+
+Le créateur du groupe en est le propriétaire, **Owner** (« Propriétaire »), et peut nommer des membres
+admins. Le propriétaire et les admins gèrent le groupe ; les autres membres y lisent et y écrivent.
 
 | Choix | Qui l'a | Ce qu'il fait |
 |---|---|---|
-| **Pin** (« Épingler ») / **Unpin** (« Désépingler ») | Tout le monde | Garde la conversation en haut de votre liste, pour vous seul |
-| **Mute** (« Muet ») / **Unmute** (« Réactiver le son ») | Tout le monde | Coupe ou rétablit ses notifications, pour vous seul. Les messages arrivent toujours |
-| **Rename Group** (« Renommer le groupe ») | Le créateur du groupe | Donne au groupe un nouveau **Group Name** (« Nom du groupe ») |
-| **Add People** (« Ajouter des personnes ») | Le créateur du groupe | Ajoute des collègues. Ils voient la conversation et ses messages précédents |
-| **Remove People** (« Retirer des personnes ») | Le créateur du groupe | Retire quelqu'un. Il ne voit plus la conversation ni ses fichiers |
-| **Leave Group** (« Quitter le groupe ») | Tous les membres d'un groupe | Vous retire du groupe, après confirmation. Le groupe n'apparaît plus dans vos discussions |
+| **Add Photo** (« Ajouter une photo ») / **Change Photo** (« Changer la photo ») / **Remove Photo** (« Supprimer la photo ») | Le propriétaire et les admins | Définit l'image que tout le monde voit à côté du groupe |
+| Le nom du groupe | Le propriétaire et les admins | Appuyez dessus pour donner au groupe un nouveau **Group Name** (« Nom du groupe ») |
+| **Add Group Description** (« Ajouter une description du groupe ») | Le propriétaire et les admins | Quelques lignes sur l'objet du groupe. Appuyez sur **Save** (« Enregistrer ») |
+| **Add People** (« Ajouter des personnes ») | Le propriétaire et les admins | Ajoute des collègues. Ils voient la conversation et ses messages précédents |
+| **Remove from Group** (« Retirer du groupe ») | Le propriétaire et les admins | Retire quelqu'un, après confirmation. Il ne voit plus la conversation ni ses fichiers. Seul le propriétaire peut retirer un admin |
+| **Make Group Admin** (« Nommer admin du groupe ») / **Dismiss as Admin** (« Retirer le rôle d'admin ») | Le propriétaire | Permet à un membre de gérer le groupe, ou le lui retire |
 
-Une conversation directe n'a que **Pin** et **Mute** : elle n'a pas de nom et on ne peut pas la quitter.
+Chaque modification s'affiche dans la conversation sous forme d'une ligne grise que tout le monde voit,
+par exemple « Brice a ajouté Nadège » ou « Nadège a changé la photo du groupe ». Quand le propriétaire
+quitte le groupe, l'admin le plus ancien devient propriétaire, ou le membre le plus ancien s'il n'y a pas
+d'admin.
+
+**Conversation Options** propose aussi **Pin** (« Épingler ») et **Unpin** (« Désépingler »), qui gardent la
+conversation en haut de votre liste, pour vous seul. Un groupe ne peut pas être mis en sourdine : chacun
+est prévenu de chaque message, pour que rien d'important ne soit manqué. Dans une conversation directe,
+appuyez sur le nom du collègue en haut, ou sur **Contact Info** (« Infos du contact »), pour voir sa carte.
+On ne peut pas quitter une conversation directe.
 
 #### Une question d'un auditeur
 
@@ -193,10 +222,10 @@ conversation reste dans votre liste, en lecture seule.
 | Couldn't save your edit. Your words are still here. | Votre modification n'est pas parvenue à Praxis. | Réessayez. |
 | Couldn't delete that message. | La suppression n'a pas abouti. | Réessayez. |
 | That file type isn't accepted here: choose a file instead. | Ce que vous avez collé ou déposé n'est pas un fichier que Chat accepte. | Utilisez **Attach File** (« Joindre un fichier »). |
-| Group renamed. | Le nouveau nom est enregistré. | Rien. |
-| You left the group. | Vous ne faites plus partie du groupe. | Rien. Demandez à son créateur de vous ajouter à nouveau si besoin. |
-| You are not in this conversation. | Vous en avez été retiré, ou vous l'avez quittée. | Demandez au créateur du groupe de vous ajouter. |
-| Muted: you will not be notified. | Les notifications de cette conversation sont coupées. | Appuyez sur **Unmute** pour les rétablir. |
+| You left the group. | Vous ne faites plus partie du groupe. | Rien. Demandez à son propriétaire ou à un admin de vous ajouter à nouveau si besoin. |
+| You are not in this conversation. | Vous en avez été retiré, ou vous l'avez quittée. | Demandez au propriétaire du groupe ou à un admin de vous ajouter. |
+| Only the group's admins can change it. | Vous êtes membre, pas admin. | Adressez-vous au propriétaire ou à un admin. |
+| That message could not be opened. It may have been deleted. | Le message vers lequel pointe une citation, une photo ou une notification n'existe plus. | Rien. |
 | This auditor's access has ended. The conversation is kept, read only. | L'auditeur ne peut plus se connecter. | Rien. Ce qui a été dit reste conservé. |
 
 
@@ -542,9 +571,9 @@ boîtes d'équipe qui vous ont été confiées, avec ce que vous pouvez faire da
 3: E-mail professionnel et téléphones
 ```
 
-```legend sc-chat-menu
-1: Pour vous seul
-2: Le créateur du groupe
+```legend sc-chat-group-info
+1: L'objet du groupe
+2: Le propriétaire et les admins
 3: Tout membre du groupe
 ```
 
