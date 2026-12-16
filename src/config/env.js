@@ -773,6 +773,11 @@ const Schema = z.object({
 
   STORAGE_DRIVER: z.enum(["local", "s3"]).default("local"),
   STORAGE_LOCAL_PATH: z.string().default("./data/vault"),
+  // Faults c3c11a11 / 2d6b9bfd (16/12/2026): the staff app's screen files of
+  // earlier versions, kept a week so a tab opened before a deploy still opens
+  // its screens (shared/http/asset-archive.js). On the ./data volume, which
+  // survives deploys and is shared by the primary and the standby.
+  CLIENT_ASSET_ARCHIVE_PATH: z.string().default("./data/build-archive/client-assets"),
   CDN_BASE_URL: z.string().default(""),
   S3_ENDPOINT: z.string().default(""),
   S3_BUCKET: z.string().default(""),

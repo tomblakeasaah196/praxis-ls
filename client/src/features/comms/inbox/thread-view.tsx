@@ -25,6 +25,7 @@
  * `EmailFrame`, where its CSS can only reach itself and nothing in it runs.
  */
 import * as React from "react";
+import { withChunkReload } from "@/lib/chunk-reload";
 import { cn } from "@/lib/cn";
 import { Button } from "@/components/ui/button";
 import { Pill } from "@/components/ui/pill";
@@ -78,7 +79,7 @@ import { EmailFrame } from "./email-frame";
 import type { Mailto } from "./email-doc";
 import { useEmailPalette, type EmailPalette } from "./email-ink";
 
-const Composer = React.lazy(() => import("./composer"));
+const Composer = React.lazy(withChunkReload(() => import("./composer")));
 
 const MOVE_TO: MailFolder[] = ["INBOX", "ARCHIVE", "SPAM", "TRASH"];
 

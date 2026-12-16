@@ -257,6 +257,27 @@ describe("records, from /search", () => {
     expect(searchRecords).not.toHaveBeenCalled();
   });
 
+  it("shows what a search that stopped early found, and says some records may be missing (fault 4e7beff5)", async () => {
+    searchRecords.mockResolvedValue({
+      ...answer([{ type: "client", module: "MOD-03", label: { en: "Clients", fr: "Clients" }, route: "/master/clients",
+        items: [hit({ id: "c1", type: "client", title: "People Logistics", url: "/master/clients?focus=c1" })] }]),
+      partial: true,
+    });
+    open(shell(["MOD-03"]));
+    await type("people");
+    await screen.findByText(/Some records may be missing/);
+    expect(within(dialog()).getByText("People Logistics")).toBeInTheDocument();
+  });
+
+  it("says nothing of missing records when the search answered whole", async () => {
+    searchRecords.mockResolvedValue(answer([{ type: "client", module: "MOD-03", label: { en: "Clients", fr: "Clients" }, route: "/master/clients",
+      items: [hit({ id: "c1", type: "client", title: "People Logistics", url: "/master/clients?focus=c1" })] }]));
+    open(shell(["MOD-03"]));
+    await type("people");
+    await within(dialog()).findByText("People Logistics");
+    expect(screen.queryByText(/Some records may be missing/)).toBeNull();
+  });
+
   it("says so when records cannot be searched, and still answers with pages", async () => {
     searchRecords.mockRejectedValue(new Error("offline"));
     open(shell(["MOD-27"]));
