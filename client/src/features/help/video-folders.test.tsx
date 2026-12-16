@@ -37,6 +37,9 @@ import { fetchLibrary } from "./video-api";
 import { VideoLibrary, VideoLibraryPage } from "./video-library";
 
 const model = routeAccess.buildRouteModel({ registry, areas: areasSource });
+/** The areas as the shared rules parse them (the model's own type is opaque to the client). */
+type ParsedArea = Parameters<typeof familyOfArea>[0];
+const parsedAreas = (model as { areas: ParsedArea[] }).areas;
 const roleOf = (k: "CEO" | "OPERATIONS" | "FINANCE"): NavAccess => ({ ...(seed[k] as unknown as NavAccess), version: k });
 
 const video = (slug: string, en: string, modules: string[], chapters: string[] = []): LibraryVideo => ({
@@ -128,8 +131,9 @@ describe("the console's family is the top bar's (twin)", () => {
       const access = roleOf(k);
       const ribbon = new Map(buildRibbon(access).flatMap((f) => f.areas.map((a) => [a.area.key, f.key] as const)));
       for (const area of AREAS) {
-        const parsed = model.areas.find((a: { key: string }) => a.key === area.key);
-        expect([area.key, familyOfArea(parsed, access, model)]).toEqual([area.key, ribbon.get(area.key) ?? null]);
+        const parsed = parsedAreas.find((a) => a.key === area.key);
+        expect(parsed).toBeDefined();
+        expect([area.key, familyOfArea(parsed!, access, model)]).toEqual([area.key, ribbon.get(area.key) ?? null]);
       }
     });
   }
