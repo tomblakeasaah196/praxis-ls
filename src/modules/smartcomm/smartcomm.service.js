@@ -81,6 +81,10 @@ async function createChannel(client, { data, actor = {} }) {
       /// eslint-disable-next-line no-await-in-loop
       await repo.addMember(client, { groupId: g.group_id, userId: uid, memberRole: "MEMBER" });
     }
+    // A group opens on its "X created the group" line; a direct conversation has none.
+    if (g.kind !== "DIRECT") {
+      await repo.insertGroupEvent(client, { groupId: g.group_id, kind: "CREATED", actorUserId: actor.user_id || null, detail: { name: g.name } });
+    }
     await emitEvent(client, { eventTypeKey: events.GROUP_CREATED, moduleKey: events.MODULE, entityRef: gref(g.group_id), actorUserId: actor.user_id || null });
     await audit(client, { actorUserId: actor.user_id || null, action: events.GROUP_CREATED, moduleKey: events.MODULE, entityRef: gref(g.group_id), after: g });
     await client.query("COMMIT");
@@ -119,8 +123,18 @@ async function assertManager(client, groupId, actor) {
   const g = await repo.getChannel(client, groupId);
   if (!g) throw new AppError("NOT_A_MEMBER", NOT_IN_IT, 403);
   if (g.kind === "DIRECT") throw new AppError("DIRECT_CONVERSATION", "A direct conversation has only its two people and no name of its own.", 422);
-  if (!repo.isManager(g, me)) throw new AppError("NOT_GROUP_OWNER", "Only the person who made this group can change it.", 403);
-  return g;
+  if (!repo.isManager(g, me)) throw new AppError("NOT_GROUP_ADMIN", "Only the group's admins can change it.", 403);
+  return { group: g, me };
+}
+/**
+ * One change to a group, kept as its grey line in the thread (owner, 16 Dec
+ * 2026) and told to everyone with the conversation open. Inside the caller's
+ * transaction when it has one: the line and the change land together.
+ */
+async function groupEvent(client, { groupId, kind, actor = {}, subjectUserId = null, detail = null }) {
+  const row = await repo.insertGroupEvent(client, { groupId, kind, actorUserId: actor.user_id || null, subjectUserId, detail });
+  rtPublish(groupId, "comms:channel_updated", { group_id: groupId, event_id: (row && row.event_id) || null });
+  return row;
 }
 async function membershipAudit(client, { groupId, actor, action, after }) {
   await audit(client, { actorUserId: actor.user_id || null, action, moduleKey: events.MODULE, entityRef: gref(groupId), after });
@@ -130,36 +144,122 @@ async function setArchived(client, { id, archived, actor }) {
   await assertManager(client, id, actor);
   return repo.updateChannel(client, id, { status: archived ? "ARCHIVED" : "ACTIVE" });
 }
-async function renameChannel(client, { id, name, actor }) {
-  await assertManager(client, id, actor);
-  const clean = String(name || "").trim();
-  if (!clean) throw new AppError("VALIDATION_ERROR", "Give the group a name.", 422);
-  const g = await repo.updateChannel(client, id, { name: clean.slice(0, 120) });
-  await membershipAudit(client, { groupId: id, actor, action: "comms.channel_renamed", after: { name: g.name } });
-  rtPublish(id, "comms:channel_updated", { group_id: id });
+/**
+ * Group Info's name and description (owner, 16 Dec 2026). Either or both; a
+ * field that does not change writes nothing and draws no line. The
+ * description is `topic` (migration 15400 says why), and an empty one clears it.
+ */
+async function updateGroupInfo(client, { id, name, description, actor }) {
+  const { group } = await assertManager(client, id, actor);
+  const fields = {};
+  if (name !== undefined) {
+    const clean = String(name || "").trim();
+    if (!clean) throw new AppError("VALIDATION_ERROR", "Give the group a name.", 422);
+    if (clean.slice(0, 120) !== group.name) fields.name = clean.slice(0, 120);
+  }
+  if (description !== undefined) {
+    const clean = String(description || "").trim().slice(0, 500) || null;
+    if (clean !== (group.topic || null)) fields.topic = clean;
+  }
+  if (!Object.keys(fields).length) return group;
+  const g = await repo.updateChannel(client, id, fields);
+  if (fields.name !== undefined) {
+    await membershipAudit(client, { groupId: id, actor, action: "comms.channel_renamed", after: { name: g.name } });
+    await groupEvent(client, { groupId: id, kind: "RENAMED", actor, detail: { name: g.name, from: group.name } });
+  }
+  if (fields.topic !== undefined) {
+    await membershipAudit(client, { groupId: id, actor, action: "comms.description_changed", after: { description: g.topic } });
+    await groupEvent(client, { groupId: id, kind: "DESCRIPTION_CHANGED", actor, detail: { cleared: !g.topic } });
+  }
   return g;
+}
+/** The rename the conversation menu has always sent. */
+const renameChannel = (client, { id, name, actor }) => updateGroupInfo(client, { id, name, actor });
+
+const PHOTO_EXT = { "image/png": "png", "image/jpeg": "jpg", "image/jpg": "jpg", "image/webp": "webp", "image/gif": "gif" };
+/** 5 MB, the ceiling a profile picture has (app_user.service MAX_AVATAR_BYTES). */
+const MAX_GROUP_PHOTO_BYTES = 5 * 1024 * 1024;
+
+/**
+ * The group photo (owner, 16 Dec 2026). Through the image pipeline's `avatar`
+ * profile, the one a person's profile picture takes: a square attention crop,
+ * small, enhanced. Kept under the public `avatars` segment with a random name,
+ * like a person's (media-guard.js), so the chat list draws it as a plain <img>.
+ */
+async function setGroupPhoto(client, { groupId, file, slug, actor }) {
+  await assertManager(client, groupId, actor);
+  if (!file || !file.buffer) throw new AppError("NO_FILE", "No file in this upload", 400);
+  const contentType = String(file.mimetype || "").toLowerCase();
+  const ext = PHOTO_EXT[contentType];
+  if (!ext) throw new AppError("UNSUPPORTED_IMAGE", "Choose a PNG, JPG, WEBP or GIF picture.", 415);
+  if (file.buffer.length > MAX_GROUP_PHOTO_BYTES) throw new AppError("IMAGE_TOO_LARGE", "The picture must be 5 MB or smaller.", 413);
+  const key = `tenant_${slug || "t"}/avatars/group_${groupId}_${crypto.randomBytes(5).toString("hex")}.${ext}`;
+  const stored = await require("../../services/image-pipeline.service").storeImage(
+    { buffer: file.buffer, mimetype: contentType, originalname: `group.${ext}` },
+    { key, profile: "avatar" },
+  );
+  const g = await repo.updateChannel(client, groupId, { avatar_ref: stored.public_url });
+  await membershipAudit(client, { groupId, actor, action: "comms.photo_changed", after: { avatar_ref: g.avatar_ref } });
+  await groupEvent(client, { groupId, kind: "PHOTO_CHANGED", actor });
+  return { group_id: groupId, avatar_ref: g.avatar_ref };
+}
+async function removeGroupPhoto(client, { groupId, actor }) {
+  const { group } = await assertManager(client, groupId, actor);
+  if (!group.avatar_ref) return { group_id: groupId, avatar_ref: null };
+  await repo.updateChannel(client, groupId, { avatar_ref: null });
+  await membershipAudit(client, { groupId, actor, action: "comms.photo_removed", after: { avatar_ref: null } });
+  await groupEvent(client, { groupId, kind: "PHOTO_REMOVED", actor });
+  return { group_id: groupId, avatar_ref: null };
 }
 
 // ── Members ──
 async function addMember(client, { groupId, userId, memberRole, actor }) {
-  await assertManager(client, groupId, actor);
-  // Adding someone who is already here changes nothing: the repo's upsert would
-  // otherwise turn the group's owner into a MEMBER when re-added without a role.
+  const { group, me } = await assertManager(client, groupId, actor);
+  // Adding someone who is already here changes nothing: a role is changed
+  // through `setMemberRole`, which holds the owner-only rule.
   const already = await repo.findMember(client, groupId, userId);
-  if (already && !memberRole) return already;
-  const row = await repo.addMember(client, { groupId, userId, memberRole: memberRole || "MEMBER" });
+  if (already) return already;
+  // Joining as an admin is making an admin, which only the owner does. No one
+  // joins as OWNER: a group has one, and it changes hands only when they leave.
+  const role = memberRole === "ADMIN" && repo.isOwner(group, me) ? "ADMIN" : "MEMBER";
+  const row = await repo.addMember(client, { groupId, userId, memberRole: role });
   await membershipAudit(client, { groupId, actor, action: "comms.member_added", after: { user_id: userId } });
-  rtPublish(groupId, "comms:channel_updated", { group_id: groupId });
+  await groupEvent(client, { groupId, kind: "MEMBER_ADDED", actor, subjectUserId: userId });
+  return row;
+}
+/**
+ * Make a member an admin, or an admin a member again (owner, 16 Dec 2026):
+ * the group's owner alone, and never on the owner themself.
+ */
+async function setMemberRole(client, { groupId, userId, memberRole, actor }) {
+  const { group, me } = await assertManager(client, groupId, actor);
+  if (!repo.isOwner(group, me)) throw new AppError("NOT_GROUP_OWNER", "Only the person who owns this group can make or remove admins.", 403);
+  if (memberRole !== "ADMIN" && memberRole !== "MEMBER") throw new AppError("VALIDATION_ERROR", "A member is an admin or a member.", 422);
+  const target = await repo.findMember(client, groupId, userId);
+  if (!target) throw new AppError("NOT_FOUND", "That person is not in this group.", 404);
+  if (repo.isOwner(group, target)) throw new AppError("GROUP_OWNER", "The group's owner is always its admin.", 422);
+  if (target.member_role === memberRole) return target;
+  const row = await repo.setMemberRole(client, groupId, userId, memberRole);
+  await membershipAudit(client, { groupId, actor, action: "comms.member_role_changed", after: { user_id: userId, member_role: memberRole } });
+  await groupEvent(client, { groupId, kind: memberRole === "ADMIN" ? "ADMIN_GRANTED" : "ADMIN_REVOKED", actor, subjectUserId: userId });
   return row;
 }
 async function removeMember(client, { groupId, userId, actor }) {
   // Taking yourself out is leaving, which anyone may do (see `leaveChannel`).
   if (userId === actor.user_id) return leaveChannel(client, { groupId, actor });
-  await assertManager(client, groupId, actor);
+  const { group, me } = await assertManager(client, groupId, actor);
+  const target = await repo.findMember(client, groupId, userId);
+  if (!target) return { removed: false };
+  // An admin removes members. The owner is removed by nobody, and an admin
+  // only by the owner (owner, 16 Dec 2026).
+  if (repo.isOwner(group, target)) throw new AppError("GROUP_OWNER", "The group's owner cannot be removed.", 422);
+  if (repo.isManager(group, target) && !repo.isOwner(group, me)) {
+    throw new AppError("NOT_GROUP_OWNER", "Only the person who owns this group can remove an admin.", 403);
+  }
   const removed = await repo.removeMember(client, groupId, userId);
   if (removed) {
     await membershipAudit(client, { groupId, actor, action: "comms.member_removed", after: { user_id: userId } });
-    rtPublish(groupId, "comms:channel_updated", { group_id: groupId });
+    await groupEvent(client, { groupId, kind: "MEMBER_REMOVED", actor, subjectUserId: userId });
   }
   return { removed };
 }
@@ -173,12 +273,29 @@ async function leaveChannel(client, { groupId, actor }) {
   // The person an auditor asked is the conversation's only member: leaving
   // would leave the auditor's question with nobody (SET-19).
   if (g && g.kind === "AUDITOR") throw new AppError("AUDITOR_CONVERSATION", "An auditor's conversation cannot be left.", 422);
+  const me = await repo.findMember(client, groupId, actor.user_id);
+  const wasOwner = repo.isOwner(g, me);
   const removed = await repo.removeMember(client, groupId, actor.user_id);
   if (removed) {
     await membershipAudit(client, { groupId, actor, action: "comms.member_left", after: { user_id: actor.user_id } });
-    rtPublish(groupId, "comms:channel_updated", { group_id: groupId });
+    await groupEvent(client, { groupId, kind: "MEMBER_LEFT", actor, subjectUserId: actor.user_id });
+    // The owner left: the group passes to its longest-standing admin, else its
+    // longest-standing member, so it always has someone who can make admins.
+    if (wasOwner) await handOverOwner(client, { groupId, from: actor });
   }
   return { left: removed };
+}
+/** The group's owner has left it: the next in line becomes its owner. */
+async function handOverOwner(client, { groupId, from }) {
+  const g = await repo.getChannel(client, groupId);
+  if (!g || g.kind === "DIRECT") return;
+  // Still owned by someone who is here (a second OWNER row): nothing to hand.
+  const members = await repo.listMembers(client, groupId);
+  if (members.some((m) => repo.isOwner(g, m))) return;
+  const next = await repo.successorFor(client, groupId);
+  if (!next) return;
+  await repo.setMemberRole(client, groupId, next, "OWNER");
+  await groupEvent(client, { groupId, kind: "OWNER_HANDED", actor: from, subjectUserId: next });
 }
 /**
  * API F-22: this had no membership assert, so `GET /channels/:id/members`
@@ -190,7 +307,22 @@ async function listMembers(client, { groupId, actor }) {
   return repo.listMembers(client, groupId);
 }
 async function setPinned(client, { groupId, actor, pinned }) { await assertMember(client, groupId, actor.user_id); return repo.setMemberFlag(client, groupId, actor.user_id, "is_pinned", pinned === true); }
-async function setMuted(client, { groupId, actor, muted }) { await assertMember(client, groupId, actor.user_id); return repo.setMemberFlag(client, groupId, actor.user_id, "is_muted", muted === true); }
+/**
+ * The photos and files of a conversation, each with the message it came in,
+ * for Group Info, the person card and their "see all" grid (owner, 16 Dec
+ * 2026). Membership-gated like every read here.
+ */
+async function sharedMedia(client, { groupId, kind, limit, beforeId, actor }) {
+  await assertMember(client, groupId, actor.user_id);
+  const k = String(kind || "PHOTOS").toUpperCase() === "FILES" ? "FILES" : "PHOTOS";
+  const cursor = (Array.isArray(beforeId) ? beforeId[0] : beforeId) || null;
+  if (cursor && !UUID_RE.test(String(cursor))) throw new AppError("INVALID_CURSOR", "That message is not in this conversation", 400);
+  const [page, counts] = await Promise.all([
+    repo.listSharedMedia(client, groupId, { kind: k, limit, beforeId: cursor }),
+    cursor ? Promise.resolve(null) : repo.countSharedMedia(client, groupId),
+  ]);
+  return { group_id: groupId, kind: k, items: page.items, has_more: page.hasMore, counts };
+}
 
 // ── Messages ──
 /**
@@ -389,10 +521,10 @@ function messageNotification({ groupId, m, body, attachments, title, eventTypeKe
     body: body ? String(body).slice(0, 500) : attachmentSummary(attachments),
     entityRef: "comms_message:" + m.message_id,
     category: "comms",
-    // Straight into the channel the message was posted in. `?channel=`
-    // is the param the chat page already reads (features/comms/team-chat.tsx),
-    // so no client change is needed to make this land.
-    url: `/comms?channel=${groupId}`,
+    // Straight to the message, in the channel it was posted in: the chat page
+    // reads `?channel=` and `&message=` (features/comms/team-chat.tsx) and
+    // opens the thread on that message, however far back it is.
+    url: `/comms?channel=${groupId}&message=${m.message_id}`,
     // Collapse per CHANNEL: a fast back-and-forth in one channel becomes
     // one notification showing the latest message, while a message in a
     // different channel stays its own. `renotify` keeps the replacement
@@ -433,11 +565,8 @@ function messageNotification({ groupId, m, body, attachments, title, eventTypeKe
 /**
  * Tell the people a message names (owner decisions, 16 Dec 2026).
  *
- * Named one by one, a person is told EVEN IF THEY MUTED the conversation: mute
- * silences the chatter, and a message addressed to you by name is not chatter.
- * Reached only through `@all`, a muted member is not: any member may write
- * `@all`, so letting it pierce mute would let any member undo everybody's mute.
- * They still get the @ in the list and the highlight on the bubble.
+ * There is no Mute (owner decision, 16 Dec 2026): everyone a message names,
+ * one by one or through `@all`, is told that it names them.
  *
  * The headline names the writer and the conversation, which is what decides
  * whether to pick up the phone; the push tag is its own, so a mention is never
@@ -448,11 +577,8 @@ function messageNotification({ groupId, m, body, attachments, title, eventTypeKe
 async function notifyMentioned(client, { groupId, rows, m, body, attachments, actor = {} }) {
   if (!rows.length) return new Set();
   const named = rows.filter((r) => !r.via_all).map((r) => r.user_id);
-  const viaAll = rows.filter((r) => r.via_all).map((r) => r.user_id);
-  const unmuted = viaAll.length
-    ? new Set(await repo.memberUserIds(client, groupId, actor.user_id || null, { unmutedOnly: true }))
-    : new Set();
-  const everyone = viaAll.filter((u) => unmuted.has(u));
+  const named1 = new Set(named);
+  const everyone = rows.filter((r) => r.via_all && !named1.has(r.user_id)).map((r) => r.user_id);
   const group = await repo.getChannel(client, groupId);
   const who = (actor && (actor.display_name || actor.email)) || "Someone";
   const where = group && group.kind !== "DIRECT" && group.name ? ` in ${group.name}` : "";
@@ -496,10 +622,9 @@ async function announceMessage(client, { groupId, body = null, attachments = [],
   // failure must never fail the message itself. The sender is excluded — you
   // already know you wrote it.
   try {
-    // Not the members who muted this conversation: Mute is the conversation
-    // menu's promise to stop telling them (audit K4).
+    // Every other member, always: there is no Mute (owner, 16 Dec 2026).
     const others = notifyMembers
-      ? await repo.memberUserIds(client, groupId, actor.user_id || null, { unmutedOnly: true })
+      ? await repo.memberUserIds(client, groupId, actor.user_id || null)
       : [];
     // The people this message names are told that, once, in place of the
     // plain "new message" (one logical event, one notification).
@@ -617,8 +742,11 @@ async function deleteMessage(client, { messageId, actor }) {
  * making them rich is paid once per page, not once per bubble.
  */
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+/** Messages drawn before the one a `through_id` opens, and the most one read returns. */
+const THROUGH_CONTEXT = 10;
+const THROUGH_MAX = 2000;
 
-async function thread(client, { groupId, actor, limit, before, beforeId, erpAllow = new Set(), tenantMeta = null, env = "live", erpDb = null }) {
+async function thread(client, { groupId, actor, limit, before, beforeId, throughId, erpAllow = new Set(), tenantMeta = null, env = "live", erpDb = null }) {
   await assertMember(client, groupId, actor.user_id);
   await repo.touchPresence(client, groupId, actor.user_id);
   // `before` is a query-string value and can arrive as an array (`?before=x&
@@ -641,9 +769,23 @@ async function thread(client, { groupId, actor, limit, before, beforeId, erpAllo
     cursorAt = at.created_at;
   }
   const cursor = idCursor || timeCursor;
-  const pageLimit = Math.min(Math.max(Number(limit) || 50, 1), 200);
+  let pageLimit = Math.min(Math.max(Number(limit) || 50, 1), 200);
+  /* `through_id` (16 Dec 2026): open the thread on one message, however far
+   * back (a shared photo, a reply's quote, a notification). The page is made
+   * long enough to reach it, plus a few before it for context, in ONE read, so
+   * it joins the pages the reader holds with no gap (thread-pages.ts). A
+   * message that is not in this conversation is refused, as a cursor is. */
+  const through = (Array.isArray(throughId) ? throughId[0] : throughId) || null;
+  if (through) {
+    const at = UUID_RE.test(String(through)) ? await repo.getMessage(client, String(through)) : null;
+    if (!at || at.group_id !== groupId) {
+      throw new AppError("MESSAGE_NOT_FOUND", "That message is not in this conversation", 404);
+    }
+    const reach = await repo.countMessagesThrough(client, groupId, at.message_id, idCursor);
+    pageLimit = Math.min(Math.max(pageLimit, reach + THROUGH_CONTEXT), THROUGH_MAX);
+  }
   const page = await repo.listMessagesPage(client, groupId, {
-    limit: pageLimit, before: idCursor ? null : timeCursor, beforeId: idCursor,
+    limit: pageLimit, before: idCursor ? null : timeCursor, beforeId: idCursor, max: THROUGH_MAX,
   });
   const { messages } = page;
   const ids = messages.map((m) => m.message_id);
@@ -727,12 +869,15 @@ async function thread(client, { groupId, actor, limit, before, beforeId, erpAllo
   // older page behind it starts at its oldest message; older calls belong to
   // the older page. The last page has no floor, so the calls placed before the
   // first message are on it.
-  const [members, calls] = await Promise.all([
+  // The group's change lines ("Tom added Joel", 15400) take the same window.
+  const windowOf = { since: page.hasMore && messages[0] ? messages[0].created_at : null, until: cursorAt || null };
+  const [members, calls, groupEvents, quoted] = await Promise.all([
     repo.receiptMembers(client, groupId),
-    repo.listCallsForThread(client, groupId, {
-      since: page.hasMore && messages[0] ? messages[0].created_at : null,
-      until: cursorAt || null,
-    }),
+    repo.listCallsForThread(client, groupId, windowOf),
+    repo.listGroupEventsForThread(client, groupId, windowOf),
+    // What each reply quotes, so the quote is drawn and opens its message even
+    // when that message is older than every page the reader holds.
+    repo.replyPreviews(client, groupId, messages.map((m) => m.reply_to_message_id)),
   ]);
   const withTicks = receipts.deriveDelivery(messages, members, actor.user_id);
   // Every sender on the page, named from the payload (audit K2): the client's
@@ -751,8 +896,10 @@ async function thread(client, { groupId, actor, limit, before, beforeId, erpAllo
     has_more: page.hasMore,
     pending_call_summaries: pendingCallSummaries,
     calls,
+    events: groupEvents,
     messages: withTicks.map((m) => ({
       ...m,
+      reply_to: m.reply_to_message_id ? quoted.get(m.reply_to_message_id) || null : null,
       sender_name: m.sender_user_id
         ? names.get(m.sender_user_id) || null
         : m.sender_portal_access_id ? `(Auditor) ${auditorLabel || "Auditor"}` : null,
@@ -990,7 +1137,8 @@ const findDossierChannel = (client, { dossierId }) => repo.findDossierChannel(cl
 
 module.exports = {
   listChannels, getChannel, createChannel, setArchived, findDossierChannel,
-  addMember, removeMember, leaveChannel, renameChannel, listMembers, setPinned, setMuted,
+  addMember, removeMember, leaveChannel, renameChannel, updateGroupInfo, listMembers, setPinned,
+  setMemberRole, setGroupPhoto, removeGroupPhoto, sharedMedia,
   postMessage, writeMessage, announceMessage, editMessage, deleteMessage, thread,
   react, star, starred, search, markRead, messageInfo, unread,
   getDraft, saveDraft, clearDraft,

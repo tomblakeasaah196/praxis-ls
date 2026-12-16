@@ -27,7 +27,7 @@ conversation with them.
 | **Chats** | Your conversations, newest first. The number beside the title counts the ones with messages you have not read |
 | **New** | Starts a direct conversation or a group ([Start a Conversation](#sc-chat-new)) |
 | **Search conversations** | Finds a conversation by a person's name, the group's name or a word in its messages |
-| A conversation | The person or group, the time of the last message, its first words, and a count of what you have not read. A pin marks one you pinned; **Muted** marks one you muted. A dot before a colleague's name means they are online now |
+| A conversation | The person or group, the time of the last message, its first words, and a count of what you have not read. A pin marks one you pinned. A dot before a colleague's name means they are online now |
 | **Missed voice call** | The last thing in that conversation was a call nobody answered. A call you made reads **Outgoing voice call** with its length, such as 4 min |
 
 On a phone, the list fills the screen; pressing a conversation opens it, and **Back to chats** returns.
@@ -40,7 +40,8 @@ On a phone, the list fills the screen; pressing a conversation opens it, and **B
    they are marked read for you. ![A group conversation](shot:sc-chat-thread)
 2. Type in **Write a message** and send.
 3. To answer one message in particular, point at it and press **Reply to this message**. Your answer
-   shows the message it replies to above it, as in the picture.
+   shows the message it replies to above it, as in the picture. Press that quote to go to the message
+   it answers: the conversation scrolls to it and rings it for a moment, even if it is far back.
 4. To react, point at a message and press one of the six faces. Press it again to take it back.
 
 | In a message | What it means |
@@ -70,8 +71,8 @@ In a group, you can name a colleague so the message reaches them even in a busy 
 
 | What happens | For whom |
 |---|---|
-| A notification that names you and the group | The person you named, even if they muted the group |
-| The same notification for **@all** | Every member who has not muted the group |
+| A notification that names you and the group | The person you named |
+| The same notification for **@all** | Every member of the group |
 | **@** beside the conversation, read as **You were mentioned** | Anyone named in a message they have not read yet |
 | A bubble with a coloured edge, and your own name filled in the accent colour | Anyone named, when they read the conversation |
 | **1 mention of you, jump to it** | Anyone named whose mention is above what is on screen. Press it to go to the message |
@@ -145,21 +146,43 @@ A file in a message can also be saved to the Vault from its own menu.
 Press the manager's name to see the manager's card; **Back** returns to the first one. Everyone sees the
 same card: only work details are on it.
 
-### Manage a Group {#sc-chat-group}
+Press a photo under **Shared With You** to see it full size, and **Show in Chat** to go to the message
+that carried it: the conversation opens, scrolls to it and rings it for a moment. The count beside the
+photos, such as 18 photos, 3 files, opens every photo and file you have shared; press **Files** for the
+files, and **Show in Chat** beside one to go to its message. A notification that a colleague named you
+opens the same way, on the message itself.
 
-Press **Conversation Options** at the top right of a conversation.
-![The menu of a group](shot:sc-chat-menu)
+### See and Manage a Group {#sc-chat-group}
+
+1. In a group, press its name or picture at the top of the conversation, or press **Conversation
+   Options** and **Group Info**. ![A group's Group Info](shot:sc-chat-group-info)
+2. **Group Info** shows the group's photo, its name, how many members it has, its description, who
+   created it and when, and the photos and files shared in it.
+3. Press a member to **Message** or **Call** them, or **View Profile** to see their card. With more than
+   six members, **Search Members** finds one by name.
+4. Press **Leave Group** at the bottom to leave it, after you confirm. The group stops appearing in
+   your chats.
+
+The group's creator is its **Owner** and can make members admins. The owner and the admins manage the
+group; everyone else reads and writes in it.
 
 | Choice | Who has it | What it does |
 |---|---|---|
-| **Pin** / **Unpin** | Everyone | Keeps the conversation at the top of your list, for you only |
-| **Mute** / **Unmute** | Everyone | Stops or restarts notifications from it, for you only. Messages still arrive |
-| **Rename Group** | The group's creator | Gives the group a new **Group Name** |
-| **Add People** | The group's creator | Adds colleagues. They see the conversation and its earlier messages |
-| **Remove People** | The group's creator | Takes someone out. They no longer see the conversation or its files |
-| **Leave Group** | Everyone in a group | Takes you out, after you confirm. The group stops appearing in your chats |
+| **Add Photo** / **Change Photo** / **Remove Photo** | Owner and admins | Sets the picture everyone sees beside the group |
+| The group's name | Owner and admins | Press it to give the group a new **Group Name** |
+| **Add Group Description** | Owner and admins | A few lines on what the group is for. Press **Save** |
+| **Add People** | Owner and admins | Adds colleagues. They see the conversation and its earlier messages |
+| **Remove from Group** | Owner and admins | Takes someone out, after you confirm. They no longer see the conversation or its files. Only the owner can remove an admin |
+| **Make Group Admin** / **Dismiss as Admin** | The owner | Lets a member manage the group, or stops it |
 
-A direct conversation has only **Pin** and **Mute**: it has no name and cannot be left.
+Every change shows in the conversation as a grey line everyone sees, such as "Brice added Nadège"
+or "Nadège changed the group photo". When the owner leaves, the longest serving admin becomes the
+owner, or the longest serving member if there is no admin.
+
+**Conversation Options** also has **Pin** and **Unpin**, which keep the conversation at the top of your
+list, for you only. A group cannot be muted: everyone is told of every message, so nothing that
+matters is missed. In a direct conversation, press the colleague's name at the top, or **Contact
+Info**, to see their card. A direct conversation cannot be left.
 
 #### A Question From an Auditor
 
@@ -182,10 +205,10 @@ When the auditor's access ends, the conversation stays in your list, read only.
 | Couldn't save your edit. Your words are still here. | Your change did not reach Praxis. | Try again. |
 | Couldn't delete that message. | The deletion did not go through. | Try again. |
 | That file type isn't accepted here: choose a file instead. | What you pasted or dropped is not a file Chat takes. | Use **Attach File**. |
-| Group renamed. | The new name is saved. | Nothing. |
-| You left the group. | You are out of the group. | Nothing. Ask its creator to add you back if you need it. |
-| You are not in this conversation. | You were removed from it, or you left it. | Ask the group's creator to add you. |
-| Muted: you will not be notified. | Notifications from it are off. | Press **Unmute** to turn them back on. |
+| You left the group. | You are out of the group. | Nothing. Ask its owner or an admin to add you back if you need it. |
+| You are not in this conversation. | You were removed from it, or you left it. | Ask the group's owner or an admin to add you. |
+| Only the group's admins can change it. | You are a member, not an admin. | Ask the owner or an admin. |
+| That message could not be opened. It may have been deleted. | The message a quote, a photo or a notification points to is no longer there. | Nothing. |
 | This auditor's access has ended. The conversation is kept, read only. | The auditor can no longer sign in. | Nothing. What was said stays on record. |
 
 
@@ -519,19 +542,19 @@ marks:
   3: text "Contact" | Work email and phones
 ```
 
-```shot sc-chat-menu
+```shot sc-chat-group-info
 open: /comms
 as: brice
 device: desktop
 do:
   - click: text "Kribi Imports"
-  - click: button "Conversation Options"
-  - wait: menuitem "Rename Group"
+  - click: [data-header-info]
+  - wait: button "Leave Group"
 crop: viewport
 marks:
-  1: menuitem "Unpin" | For you only
-  2: menuitem "Rename Group" | The group's creator
-  3: menuitem "Leave Group" | Anyone in the group
+  1: button "Add Group Description" | What the group is for
+  2: button "Add People" | The owner and the admins
+  3: button "Leave Group" | Anyone in the group
 ```
 
 ```shot sc-chat-call

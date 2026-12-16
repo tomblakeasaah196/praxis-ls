@@ -37,6 +37,12 @@ const fixture = vi.hoisted(() => ({
   older: (_beforeId: string): unknown => ({ messages: [], calls: [], has_more: false }),
   /** Every older-page read, by the message it was read before. */
   olderReads: [] as string[],
+  /** Every read that reaches back to one message (`through_id`). */
+  throughReads: [] as { beforeId?: string; throughId: string }[],
+  /** What such a read answers. */
+  through: (_throughId: string): unknown => ({ messages: [], calls: [], has_more: false }),
+  /** The group's change lines on the latest page. */
+  events: [] as unknown[],
   /** What a page of the list answers, by its query; every read recorded. */
   listFor: (_opts: { q?: string; after?: string | null }): unknown => [],
   listReads: [] as { q?: string; after?: string | null }[],
@@ -69,13 +75,19 @@ vi.mock("@/lib/smartcomm-api", () => ({
     return opts.q || opts.after ? fixture.listFor(opts) : [fixture.channel, ...fixture.more];
   },
   listColleagues: () => fixture.colleagues,
+  // Group Info's shared strip: nothing shared in these fixtures.
+  listShared: async () => ({ group_id: "one", kind: "PHOTOS", items: [], has_more: false, counts: { photos: 0, files: 0 } }),
   createChannel: async (body: unknown) => { fixture.created.push(body); return { group_id: "new" }; },
-  getChannel: () => (fixture.detail === undefined ? fixture.channel : fixture.detail), getThread: (_id: string, opts: { beforeId?: string } = {}) => {
+  getChannel: () => (fixture.detail === undefined ? fixture.channel : fixture.detail), getThread: (_id: string, opts: { beforeId?: string; throughId?: string } = {}) => {
+    if (opts.throughId) {
+      fixture.throughReads.push({ beforeId: opts.beforeId, throughId: opts.throughId });
+      return fixture.through(opts.throughId);
+    }
     if (opts.beforeId) {
       fixture.olderReads.push(opts.beforeId);
       return fixture.older(opts.beforeId);
     }
-    return { messages: fixture.messages, links: fixture.links, calls: fixture.calls, has_more: fixture.hasMore };
+    return { messages: fixture.messages, links: fixture.links, calls: fixture.calls, events: fixture.events, has_more: fixture.hasMore };
   },
   markRead: (id: string) => { fixture.reads.push(id); return Promise.resolve(); },
   postMessage: (...args: unknown[]) => fixture.post(...args),
@@ -120,15 +132,20 @@ vi.mock("@/components/ui/toast", () => ({
  * bubble still bubbling it up to the scroller.
  */
 vi.mock("./chat/message-bubble", () => ({
-  MessageBubble: ({ message, revealed, onToggleReveal, links, pending }: any) => (
+  MessageBubble: ({ message, revealed, onToggleReveal, links, pending, flash, onQuoteOpen }: any) => (
     <div
       data-message-bubble
+      data-message-id={pending ? undefined : message.message_id}
+      data-flash={flash ? "true" : undefined}
       data-revealed={revealed ? "true" : undefined}
       data-links={links ? Object.keys(links).join(",") : ""}
       data-send-state={pending ? pending.state : undefined}
       onPointerDown={onToggleReveal}
     >
       {message.body}
+      {message.reply_to_message_id && onQuoteOpen && (
+        <button type="button" onClick={() => onQuoteOpen(message.reply_to_message_id)}>Open quote</button>
+      )}
       {pending?.state === "FAILED" && (
         <button type="button" onClick={pending.onRetry}>Retry</button>
       )}
@@ -157,6 +174,9 @@ beforeEach(async () => {
   fixture.hasMore = false;
   fixture.older = () => ({ messages: [], calls: [], has_more: false });
   fixture.olderReads = [];
+  fixture.throughReads = [];
+  fixture.through = () => ({ messages: [], calls: [], has_more: false });
+  fixture.events = [];
   fixture.listFor = () => [];
   fixture.listReads = [];
   fixture.post = () => new Promise(() => {});
@@ -857,5 +877,75 @@ describe("@mentions on the chat page", () => {
     render(chat());
     await screen.findByText("Message composer");
     expect(screen.queryByRole("button", { name: /mention of you/ })).not.toBeInTheDocument();
+  });
+});
+
+/**
+ * OPENING ONE MESSAGE (owner, 16 Dec 2026): "clicking an image does not link to
+ * the exact message". A link with `&message=`, a reply's quote and a shared
+ * photo's Show in Chat land on the message, read back to in one page when the
+ * thread does not hold it, and mark it.
+ */
+describe("opening one message", () => {
+  const at = (id: string) => document.querySelector(`[data-message-id="${id}"]`) as HTMLElement | null;
+  const linked = (q: string) => <MemoryRouter initialEntries={[`/comms?channel=one${q}`]}><TeamChatPage /></MemoryRouter>;
+
+  it("a message the thread holds is marked, with no extra read", async () => {
+    render(linked("&message=m1"));
+    await waitFor(() => expect(at("m1")?.dataset.flash).toBe("true"));
+    expect(fixture.throughReads).toEqual([]);
+  });
+
+  it("an older one is read back to from the oldest held message, in one read, then marked", async () => {
+    fixture.messages = [{ message_id: "m50", body: "Latest" }];
+    fixture.hasMore = true;
+    fixture.through = () => ({ messages: [{ message_id: "m3", body: "The BL photo" }, { message_id: "m4", body: "After" }], calls: [], has_more: true });
+    render(linked("&message=m3"));
+    await waitFor(() => expect(fixture.throughReads).toEqual([{ beforeId: "m50", throughId: "m3" }]));
+    await waitFor(() => expect(at("m3")?.dataset.flash).toBe("true"));
+    // The older page joined the history above the latest one, in order.
+    const bodies = [...document.querySelectorAll("[data-message-bubble]")].map((b) => b.textContent);
+    expect(bodies).toEqual(["The BL photo", "After", "Latest"]);
+  });
+
+  it("a reply's quote opens the message it quotes", async () => {
+    fixture.messages = [{ message_id: "m9", body: "Yes, it is in", reply_to_message_id: "m2" } as never];
+    fixture.hasMore = true;
+    fixture.through = () => ({ messages: [{ message_id: "m2", body: "Is the BL in?" }], calls: [], has_more: false });
+    const user = userEvent.setup();
+    render(chat());
+    await user.click(await screen.findByRole("button", { name: "Open quote" }));
+    await waitFor(() => expect(fixture.throughReads).toEqual([{ beforeId: "m9", throughId: "m2" }]));
+    await waitFor(() => expect(at("m2")?.dataset.flash).toBe("true"));
+  });
+});
+
+describe("a group's change lines", () => {
+  it("are drawn between the messages, in plain words, with the reader as You", async () => {
+    fixture.channel = { group_id: "one", name: "HQ - Cameroon", kind: "PROJECT", unread: 0, member_count: 7 };
+    fixture.events = [
+      { event_id: "e1", group_id: "one", kind: "MEMBER_ADDED", actor_user_id: "me", actor_name: "JBS Praxis", subject_user_id: "u2", subject_name: "Joel Efala", created_at: "2026-12-16T09:00:00Z" },
+      { event_id: "e2", group_id: "one", kind: "ADMIN_GRANTED", actor_user_id: "u3", actor_name: "Tim", subject_user_id: "me", subject_name: "JBS Praxis", created_at: "2026-12-16T09:01:00Z" },
+    ];
+    render(chat());
+    expect(await screen.findByText("You added Joel Efala")).toBeInTheDocument();
+    expect(screen.getByText("You are now an admin")).toBeInTheDocument();
+  });
+
+  it("the header's name opens Group Info for a group", async () => {
+    fixture.channel = { group_id: "one", name: "HQ - Cameroon", kind: "PROJECT", unread: 0, member_count: 7, can_manage: false };
+    const user = userEvent.setup();
+    render(chat());
+    await user.click(await screen.findByRole("button", { name: "Group Info for HQ - Cameroon" }));
+    expect(await screen.findByTestId("group-info")).toBeInTheDocument();
+  });
+});
+
+describe("there is no Mute", () => {
+  it("a chat once muted shows no mute mark and a plain unread badge", async () => {
+    fixture.channel = { group_id: "one", name: "Operations", kind: "DIRECT", unread: 2, is_muted: true };
+    render(chat());
+    await screen.findByText("Message composer");
+    expect(document.querySelector('[data-mark="muted"]')).toBeNull();
   });
 });

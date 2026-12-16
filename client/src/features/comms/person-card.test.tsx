@@ -5,6 +5,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { useLocation } from "react-router-dom";
 import { apiClientMock, authContextMock, renderScreen } from "@/test/screen-harness";
 import type { PersonCard } from "@/lib/smartcomm-api";
 
@@ -13,6 +14,7 @@ vi.mock("@/app/auth/auth-context", async () => authContextMock());
 
 const fetchPersonCard = vi.fn();
 const createChannel = vi.fn();
+const listShared = vi.fn();
 vi.mock("@/lib/smartcomm-api", async () => {
   const actual = await vi.importActual<typeof import("@/lib/smartcomm-api")>("@/lib/smartcomm-api");
   return {
@@ -20,6 +22,7 @@ vi.mock("@/lib/smartcomm-api", async () => {
     fetchPersonCard: (...a: unknown[]) => fetchPersonCard(...a),
     createChannel: (...a: unknown[]) => createChannel(...a),
     mediaObjectUrl: vi.fn(async () => "blob:photo"),
+    listShared: (...a: unknown[]) => listShared(...a),
   };
 });
 
@@ -50,7 +53,7 @@ const TIMOTHEE: PersonCard = {
     groups: [{ group_id: "g-ops", name: "Ops taskforce" }],
     group_count: 3,
     direct_group_id: "g-direct",
-    photos: [{ media_id: "m-1", width: 10, height: 10 }],
+    photos: [{ media_id: "m-1", message_id: "msg-9", width: 10, height: 10 }],
     photo_count: 4,
     file_count: 1,
   },
@@ -70,7 +73,23 @@ const AMINA: PersonCard = {
 beforeEach(() => {
   fetchPersonCard.mockReset().mockImplementation(async (id: string) => (id === "u-amina" ? AMINA : TIMOTHEE));
   createChannel.mockReset().mockResolvedValue({ group_id: "g-direct" });
+  listShared.mockReset().mockImplementation(async (_g: string, kind: string) => ({
+    group_id: "g-direct",
+    kind,
+    items:
+      kind === "PHOTOS"
+        ? [{ message_id: "msg-9", media_id: "m-1", created_at: "2026-12-15T10:00:00Z" }]
+        : [{ message_id: "msg-3", vault_id: "v-1", filename: "BL 2026-114.pdf", created_at: "2026-12-14T10:00:00Z" }],
+    has_more: false,
+    counts: { photos: 4, files: 1 },
+  }));
 });
+
+/** Where the app went: the card navigates on Show in Chat. */
+function Where() {
+  const at = useLocation();
+  return <output data-testid="where">{at.pathname + at.search}</output>;
+}
 
 describe("tenureText", () => {
   const today = new Date(2026, 11, 10); // 10/12/2026
@@ -122,7 +141,7 @@ describe("PersonCardDialog", () => {
     expect(within(card).getByRole("link", { name: "+237 600 000 001" })).toHaveAttribute("href", "tel:+237600000001");
     expect(within(card).getByRole("button", { name: "Ops taskforce" })).toBeInTheDocument();
     expect(within(card).getByText("+2 more")).toBeInTheDocument();
-    expect(within(card).getByText("4 photos, 1 file")).toBeInTheDocument();
+    expect(within(card).getByRole("button", { name: "4 photos, 1 file" })).toBeInTheDocument();
     expect(within(card).getByRole("button", { name: "Message" })).toBeInTheDocument();
   });
 
@@ -155,5 +174,41 @@ describe("PersonCardDialog", () => {
     );
     await user.click(screen.getByRole("button", { name: "About Timothee Massomba" }));
     expect(await screen.findByRole("dialog", { name: "Timothee Massomba" })).toBeInTheDocument();
+  });
+
+  /* Owner, 16 Dec 2026: "clicking an image here does not link to the exact
+     message". A photo opens full size; Show in Chat lands on its message. */
+  it("a shared photo opens full size, and Show in Chat opens its message", async () => {
+    const user = userEvent.setup();
+    const onClose = vi.fn();
+    renderScreen(
+      <>
+        <PersonCardDialog target={{ userId: "u-tim" }} onClose={onClose} />
+        <Where />
+      </>,
+      { path: "/comms" },
+    );
+    await user.click(await screen.findByRole("button", { name: "Open the photo" }));
+    const viewer = await screen.findByRole("dialog", { name: "Photo" });
+    await user.click(within(viewer).getByRole("button", { name: "Show in Chat" }));
+    expect(onClose).toHaveBeenCalled();
+    expect(screen.getByTestId("where")).toHaveTextContent("/comms?channel=g-direct&message=msg-9");
+  });
+
+  it("the counts open every photo and file, and a file opens its message", async () => {
+    const user = userEvent.setup();
+    renderScreen(
+      <>
+        <PersonCardDialog target={{ userId: "u-tim" }} onClose={() => {}} />
+        <Where />
+      </>,
+      { path: "/comms" },
+    );
+    await user.click(await screen.findByRole("button", { name: "4 photos, 1 file" }));
+    const all = await screen.findByRole("dialog", { name: "Shared with Timothee Massomba" });
+    expect(await within(all).findByRole("button", { name: "Open the photo" })).toBeInTheDocument();
+    await user.click(within(all).getByRole("radio", { name: "Files" }));
+    await user.click(await within(all).findByText("BL 2026-114.pdf"));
+    expect(screen.getByTestId("where")).toHaveTextContent("/comms?channel=g-direct&message=msg-3");
   });
 });

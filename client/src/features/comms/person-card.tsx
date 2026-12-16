@@ -42,7 +42,8 @@ import { cn } from "@/lib/cn";
 import * as api from "@/lib/smartcomm-api";
 import { fetchOrgPersonCard } from "@/lib/org-chart-api";
 import { lastSeenText, useOnline } from "./presence";
-import { useObjectUrl } from "./chat/use-object-url";
+import { PhotoViewer, SharedMediaDialog, SharedThumb } from "./chat/shared-media";
+import { sharedCountText } from "./chat/shared-count";
 import { awayText, tenureText } from "./person-card-text";
 
 export type PersonCard = api.PersonCard;
@@ -67,22 +68,6 @@ function useClock(enabled: boolean) {
     return () => window.clearInterval(t);
   }, [enabled]);
   return now;
-}
-
-/** One shared photo, fetched through the membership-gated media read. */
-function SharedPhoto({ mediaId, onOpen }: { mediaId: string; onOpen: () => void }) {
-  const fetcher = React.useMemo(() => (signal: AbortSignal) => api.mediaObjectUrl(mediaId, signal), [mediaId]);
-  const { url } = useObjectUrl(fetcher);
-  return (
-    <button
-      type="button"
-      onClick={onOpen}
-      aria-label={tr("Open the conversation")}
-      className="aspect-square overflow-hidden rounded-md border border-border bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-    >
-      {url ? <img src={url} alt="" className="h-full w-full object-cover" /> : null}
-    </button>
-  );
 }
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
@@ -162,6 +147,9 @@ export function PersonCardDialog({
   const now = useClock(Boolean(current && shown.time_zone));
 
   const [messaging, setMessaging] = React.useState(false);
+  /** The shared photo open full size, and the "see all" of photos and files. */
+  const [viewing, setViewing] = React.useState<number | null>(null);
+  const [seeAll, setSeeAll] = React.useState(false);
   const canChat = canOpen("/comms");
   const isMe = Boolean(shown.user_id && shown.user_id === meId);
   async function message() {
@@ -267,13 +255,8 @@ export function PersonCardDialog({
   }
 
   const shared = shown.shared || null;
-  const sharedCounts = shared
-    ? [
-        shared.photo_count === 1 ? tr("1 photo") : shared.photo_count ? tv("{{n}} photos", { n: shared.photo_count }) : "",
-        shared.file_count === 1 ? tr("1 file") : shared.file_count ? tv("{{n}} files", { n: shared.file_count }) : "",
-      ].filter(Boolean)
-    : [];
-  const sharesAnything = Boolean(shared && (shared.groups.length || shared.photos.length || sharedCounts.length));
+  const sharedCounts = shared ? sharedCountText(shared.photo_count, shared.file_count) : "";
+  const sharesAnything = Boolean(shared && (shared.groups.length || shared.photos.length || sharedCounts));
 
   const name = shown.full_name || tr("Colleague");
 
@@ -352,19 +335,47 @@ export function PersonCardDialog({
                 )}
               </ul>
             )}
+            {/* A photo opens full size, with Show in Chat to its message, and the
+                counts open every photo and file (owner, 16 Dec 2026). */}
             {shared.photos.length > 0 && shared.direct_group_id && (
               <div className="grid grid-cols-6 gap-1.5">
-                {shared.photos.map((p) => (
-                  <SharedPhoto
-                    key={p.media_id}
-                    mediaId={p.media_id}
-                    onOpen={() => openChannel(shared.direct_group_id as string)}
-                  />
+                {shared.photos.map((p, i) => (
+                  <SharedThumb key={p.media_id} mediaId={p.media_id} onOpen={() => setViewing(i)} />
                 ))}
               </div>
             )}
-            {sharedCounts.length > 0 && <p className="text-xs text-muted-foreground">{sharedCounts.join(", ")}</p>}
+            {sharedCounts && (shared.direct_group_id ? (
+              <button
+                type="button"
+                onClick={() => setSeeAll(true)}
+                className="text-xs text-primary-ink hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                data-shared-all
+              >
+                {sharedCounts}
+              </button>
+            ) : (
+              <p className="text-xs text-muted-foreground">{sharedCounts}</p>
+            ))}
           </Section>
+        )}
+        {shared?.direct_group_id && (
+          <>
+            <PhotoViewer
+              groupId={shared.direct_group_id}
+              photos={shared.photos}
+              index={viewing}
+              onIndex={setViewing}
+              onClose={() => setViewing(null)}
+              onShowInChat={onClose}
+            />
+            <SharedMediaDialog
+              groupId={shared.direct_group_id}
+              open={seeAll}
+              onClose={() => setSeeAll(false)}
+              onShowInChat={onClose}
+              title={tv("Shared with {{name}}", { name })}
+            />
+          </>
         )}
 
         {/* What the caller knew is already drawn above; this is the rest. */}
