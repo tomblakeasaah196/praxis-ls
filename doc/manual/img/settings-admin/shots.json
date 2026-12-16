@@ -51,21 +51,21 @@
   },
   "set-website": {
     "spec": "81016df51aedfa67",
-    "source": "29ed0180d2d107ec",
+    "source": "75e036c922d9db5c",
     "devices": [
       "desktop"
     ]
   },
   "set-website-page": {
     "spec": "7e60d48524c23c9d",
-    "source": "6c23742be8ceb921",
+    "source": "54e9620f6b227789",
     "devices": [
       "desktop"
     ]
   },
   "set-website-phone": {
     "spec": "394944c9e61d8343",
-    "source": "29ed0180d2d107ec",
+    "source": "75e036c922d9db5c",
     "devices": [
       "phone"
     ]
