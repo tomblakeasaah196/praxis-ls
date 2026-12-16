@@ -337,6 +337,8 @@ function main() {
 
   const gates = selected();
   const started = Date.now();
+  const hooks = require("./ci/hooks-path").ensure(env.ROOT);
+  if (hooks) console.warn(hooks);
   if (env.sharedResolvesElsewhere()) {
     console.warn(
       "\nWARNING: @praxis/shared resolves to another checkout's packages/shared, so the suites that boot the\n" +

@@ -1162,6 +1162,9 @@ export const en = {
     "Loading the video": "Loading the video",
     "This video is not available": "This video is not available",
     "See All Videos": "See All Videos",
+    // The videos in folders (doc/HELP_CENTER.md §7.5)
+    "Search Videos": "Search Videos",
+    "No video matches this search.": "No video matches this search.",
     "Could not load the video.": "Could not load the video.",
     "Could not copy the link.": "Could not copy the link.",
     "Copy Link at This Moment": "Copy Link at This Moment",
@@ -10007,6 +10010,9 @@ export const fr: Dict = {
     "Loading the video": "Chargement de la vidéo",
     "This video is not available": "Cette vidéo n'est pas disponible",
     "See All Videos": "Voir toutes les vidéos",
+    // The videos in folders (doc/HELP_CENTER.md §7.5)
+    "Search Videos": "Rechercher une vidéo",
+    "No video matches this search.": "Aucune vidéo ne correspond à cette recherche.",
     "Could not load the video.": "Impossible de charger la vidéo.",
     "Could not copy the link.": "Impossible de copier le lien.",
     "Copy Link at This Moment": "Copier le lien à ce moment",

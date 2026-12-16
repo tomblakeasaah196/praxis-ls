@@ -57,6 +57,7 @@ import {
   type IP,
 } from "./nav-icons";
 import type * as React from "react";
+import { FAMILY_LABEL as SHARED_FAMILY_LABEL } from "@praxis/shared/guide/folders";
 
 /**
  * The six verbs, as a user reads them.
@@ -65,15 +66,12 @@ import type * as React from "react";
  * the server. A key with no entry here falls back to its own name capitalised,
  * so a seventh verb added to the catalogue appears — plainly labelled and
  * obviously new — rather than vanishing from the shell.
+ *
+ * One copy, in @praxis/shared (guide/folders.js), since 16/12/2026: the Help
+ * Center's video folders and the platform console name a family as the top
+ * bar does.
  */
-export const FAMILY_LABEL: Record<string, string> = {
-  monitor: "Monitor",
-  engage: "Engage",
-  fulfill: "Fulfil",
-  transact: "Transact",
-  empower: "Empower",
-  configure: "Configure",
-};
+export const FAMILY_LABEL: Record<string, string> = SHARED_FAMILY_LABEL;
 
 export const FAMILY_ICON: Record<string, (p: IP) => React.JSX.Element> = {
   monitor: TowerIcon,

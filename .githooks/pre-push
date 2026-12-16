@@ -1,4 +1,11 @@
 #!/bin/sh
 # Praxis LS: the checks this push needs, run before it reaches GitHub.
 # What and why: scripts/ci/pre-push.js. Emergencies only: git push --no-verify
-exec node "$(git rev-parse --show-toplevel)/scripts/ci/pre-push.js" "$@"
+script="$(git rev-parse --show-toplevel)/scripts/ci/pre-push.js"
+if [ ! -f "$script" ]; then
+  # git may reach this file from another checkout (core.hooksPath pointing
+  # there); a branch older than the push check has no script to run.
+  echo "pre-push: this branch has no scripts/ci/pre-push.js, so nothing is checked here (CI still checks the PR)." >&2
+  exit 0
+fi
+exec node "$script" "$@"

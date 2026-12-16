@@ -671,6 +671,8 @@ export type HelpVideoRow = {
   audience: string | null;
   routes: string[];
   chapters: number;
+  /** The chapters' names, which the folder search looks through. */
+  chapter_titles: { fr: string; en: string }[];
   cues: number;
   /** The file names this release expects, from its manifest. */
   files: Record<HelpVideoFileKind, string> | null;
@@ -679,6 +681,12 @@ export type HelpVideoRow = {
   file: { revision_id: string; duration: number; video_bytes: number; uploaded_at: string } | null;
   published_at: string | null;
 };
+/**
+ * The folders (doc/HELP_CENTER.md §7.5): Getting Started, then each family of the
+ * top bar with every module in it, empty ones included, each with its videos.
+ * Worked out from the chapters that link to each video: nothing is set here.
+ */
+export type HelpVideoFolder = { key: string; label: string; modules: { key: string; label: string; slugs: string[] }[] };
 export type HelpRevision = { revision_id: string; piece_bytes: number; limits: Record<HelpVideoFileKind, number>; files: Record<HelpVideoFileKind, string> };
 export type HelpUpload = { upload_id: string; kind: HelpVideoFileKind; piece_bytes: number; piece_count: number };
 export type HelpMedia = { video: string; captions: { en: string; fr: string }; poster: string; expires_in: number };
@@ -822,6 +830,7 @@ const hv = (slug: string) => `/help-videos/${encodeURIComponent(slug)}`;
 
 export const helpVideos = {
   list: () => api<HelpVideoRow[]>("/help-videos"),
+  folders: () => api<HelpVideoFolder[]>("/help-videos/folders"),
   preview: (slug: string) => api<HelpPreview>(`${hv(slug)}/preview`),
   startRevision: (slug: string) => api<HelpRevision>(`${hv(slug)}/revisions`, { method: "POST" }),
   finishRevision: (slug: string, revisionId: string) =>

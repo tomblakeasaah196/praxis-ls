@@ -33,6 +33,7 @@
 const fs = require("fs");
 const path = require("path");
 const engine = require("@praxis/shared/guide");
+const folders = require("@praxis/shared/guide/folders");
 const { logger } = require("../../config/logger");
 const access = require("./help-access");
 const manifests = require("./help-video.manifests");
@@ -223,6 +224,20 @@ function picture(chapterSlug, file, reader) {
   return fs.existsSync(full) ? full : null;
 }
 
+/**
+ * slug → its folders' modules (areas.ts keys, or `start`), from the chapters that link it (§7.5).
+ * Worked out again only when the manifests are read again (a test's; a release is a restart).
+ */
+let filed = { from: null, modules: null };
+function videoModules() {
+  const { guide, model } = load();
+  const shipped = manifests.all();
+  if (filed.from !== shipped) {
+    filed = { from: shipped, modules: folders.videoModules({ chapters: guide.chapters, manifests: [...shipped.values()], model }) };
+  }
+  return filed.modules;
+}
+
 /** Every piece of Help text, for the worker's meaning index (help-index). */
 function units() {
   return load().units();
@@ -248,6 +263,7 @@ module.exports = {
   titleOf,
   picture,
   units,
+  videoModules,
   reset,
   DEFAULT_DIR,
 };

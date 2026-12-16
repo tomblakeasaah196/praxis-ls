@@ -174,11 +174,12 @@ describe("the player", () => {
 });
 
 describe("the library", () => {
-  it("shows the reader's videos as cards opening the player", async () => {
+  it("shows a folder's videos as cards opening the player", async () => {
     renderScreen(<VideoLibraryPage />, {
+      path: "/help/videos?family=start",
       routes: {
         "/help/videos": [
-          { slug: "p1-first-steps", title: VIDEO.title, series: "Introduction", part: 1, parts: 2, duration: 134, chapters: VIDEO.chapters, poster: VIDEO.media.poster },
+          { slug: "p1-first-steps", title: VIDEO.title, series: "Introduction", part: 1, parts: 2, duration: 134, chapters: VIDEO.chapters, modules: ["start"], poster: VIDEO.media.poster },
         ],
       },
     });
@@ -206,11 +207,12 @@ describe("the library", () => {
     renderScreen(<VideoLibrary empty="nothing" heading={heading} headingId="help-videos" />, {
       routes: {
         "/help/videos": [
-          { slug: "p1-first-steps", title: VIDEO.title, series: "Introduction", part: 1, parts: 2, duration: 134, chapters: VIDEO.chapters, poster: VIDEO.media.poster },
+          { slug: "p1-first-steps", title: VIDEO.title, series: "Introduction", part: 1, parts: 2, duration: 134, chapters: VIDEO.chapters, modules: ["start"], poster: VIDEO.media.poster },
         ],
       },
     });
     expect(await screen.findByRole("region", { name: "Videos Heading" })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /First Steps/ })).toBeInTheDocument();
+    // It opens on the folders (doc/HELP_CENTER.md §7.5): Getting Started holds the introduction.
+    expect(screen.getByRole("link", { name: /Getting Started/ })).toHaveAttribute("href", "/help/videos?family=start");
   });
 });
