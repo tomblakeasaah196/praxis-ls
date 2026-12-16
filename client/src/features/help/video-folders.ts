@@ -45,7 +45,10 @@ export function buildFolders(
   lang: Lang,
   label: (english: string) => string = (s) => s,
 ): VideoFamilyFolder[] {
-  const inModule = (key: string) => videos.filter((v) => (v.modules || []).includes(key));
+  // An answer that is not a list (a stub, an error body) is no videos, never a crash.
+  const list = Array.isArray(videos) ? videos : [];
+  const inModule = (key: string) =>
+    list.filter((v) => (Array.isArray(v.modules) ? v.modules : []).includes(key));
   const out: VideoFamilyFolder[] = [];
   const start = inModule(START);
   if (start.length) {

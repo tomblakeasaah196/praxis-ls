@@ -13,7 +13,7 @@ const shared = require("../../../packages/shared/text/fuzzy-match.js") as {
   similarity: (a: string, b: string) => number;
   FUZZY_THRESHOLD: number;
 };
-const search = require("../../../packages/shared/schemas/search.js") as { fold: (s: string) => string; FOLD_FROM: string };
+const search = require("../../../packages/shared/text/fold.js") as { fold: (s: string) => string; FOLD_FROM: string };
 
 const TEXTS = [
   "Monitor",

@@ -87,6 +87,13 @@ describe("the folders", () => {
     if (!shown.has("control")) expect(keys).not.toContain("control");
   });
 
+  it("read an answer that is not a list, or a video with no modules, as nothing to file", () => {
+    const families = buildRibbon(roleOf("CEO"));
+    expect(buildFolders({ items: [] } as unknown as LibraryVideo[], families, "en")).toEqual([]);
+    const old = { ...VIDEOS[0], modules: undefined } as unknown as LibraryVideo;
+    expect(buildFolders([old], families, "en")).toEqual([]);
+  });
+
   it("speak the reader's language for Getting Started", () => {
     expect(buildFolders(VIDEOS, [], "fr")[0].label).toBe("Premiers pas");
   });

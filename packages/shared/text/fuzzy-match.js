@@ -7,8 +7,8 @@
  * (doc/HELP_CENTER.md decision 36). The console cannot build against
  * @praxis/shared, so it keeps a copy held to this file by its own test.
  *
- *   · FOLDED: case and accents ignored, with ⌘K's own `fold`, so "securite"
- *     finds "Sécurité".
+ *   · FOLDED: case and accents ignored, with ⌘K's own `fold` (./fold.js, no
+ *     zod, so the console can load it), so "securite" finds "Sécurité".
  *   · EVERY WORD COUNTS: each typed word must match some word of the text.
  *   · A word matches as a prefix, as a substring (three letters or more), or
  *     when it is at least 80% the same as the word, or as the part of the word
@@ -18,7 +18,7 @@
  * It answers yes or no and keeps the list in its own order. Ranking belongs to
  * ⌘K (`search-match.ts`); this is for a list someone is already looking at.
  */
-const { fold } = require("../schemas/search");
+const { fold } = require("./fold");
 
 /** How alike two words are, 0 to 1: one minus the edit distance over the longer length. */
 function similarity(a, b) {
