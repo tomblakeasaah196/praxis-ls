@@ -608,7 +608,81 @@ async function kpis(client, q = {}) {
   return rules.advanceKpis(rows, today);
 }
 
+/* ── The holder's own advance (My Requests, TRX-73) ─────────────────────────
+ *
+ * The person holding an advance justifies it and brings back what they did
+ * not spend, from My Workspace, with no MOD-49 grant: it is their own money to
+ * account for, and the receipt and the box are both on the record for Finance
+ * to check. Each function below is the Finance one, behind one rule: the
+ * advance must be the caller's. Anything else answers 404, so an id that is
+ * not yours cannot be told apart from one that does not exist. Write-off,
+ * query and un-age stay Finance's decisions.
+ */
+const notYours = () => new AppError("NOT_FOUND", "Cash advance not found", 404);
+const sameUser = (a, b) => !!a && !!b && String(a).toLowerCase() === String(b).toLowerCase();
+
+async function assertHolder(client, holderUserId, advanceId) {
+  if (!holderUserId) throw notYours();
+  const advance = await repo.get(client, advanceId);
+  if (!advance || !sameUser(advance.holder_user_id, holderUserId)) throw notYours();
+  return advance;
+}
+
+async function mineGet(client, holderUserId, advanceId) {
+  await assertHolder(client, holderUserId, advanceId);
+  return get(client, advanceId);
+}
+
+/** A receipt against my own advance. Only a receipt: giving money up is Finance's. */
+async function mineRetire(client, holderUserId, opts) {
+  await assertHolder(client, holderUserId, opts.advanceId);
+  if (opts.kind !== "RECEIPT") {
+    throw new AppError("NOT_YOURS_TO_DECIDE", "Only Finance can write off an advance. Record a receipt, or return the cash.", 403);
+  }
+  return retire(client, { ...opts, kind: "RECEIPT" });
+}
+
+async function mineReturnCash(client, holderUserId, opts) {
+  await assertHolder(client, holderUserId, opts.advanceId);
+  return returnCash(client, opts);
+}
+
+/**
+ * The cash boxes a holder may bring money back to: every open cash box with a
+ * ledger account. Names only, never a balance: what a box holds is Treasury's.
+ */
+async function cashBoxes(client) {
+  const { rows } = await client.query(
+    `SELECT treasury_account_id, label, currency
+       FROM treasury_account
+      WHERE kind = 'CASH' AND is_active IS NOT FALSE AND coa_code IS NOT NULL
+      ORDER BY label`,
+  );
+  return rows;
+}
+
+/**
+ * The receipt for my own advance, filed in the vault before the retirement
+ * names it (the same two steps as Finance's screen). Held to the cost proof
+ * rules of the vault's own upload: PDF, image, Word or Excel, 15 MB, contents
+ * checked.
+ */
+async function mineProof(client, holderUserId, { advanceId, dossierId = null, file, slug, actor = {} }) {
+  await assertHolder(client, holderUserId, advanceId);
+  if (!file) throw new AppError("BAD_FILE", "Choose the receipt to attach", 400);
+  const vault = require("../../vault/document_vault/document_vault.service");
+  const { COST_PROOF_TYPES, COST_PROOF_MAX_BYTES } = require("../../vault/document_vault/document_vault.types");
+  const doc = await vault.createDocument(client, {
+    entityRef: ref(advanceId), docType: "COST_PROOF", file, dossierId,
+    originalName: file.originalname || null, fileContext: "Cash advance receipt",
+    maxBytes: COST_PROOF_MAX_BYTES, allowedTypes: COST_PROOF_TYPES, sniff: true,
+    slug, actor,
+  });
+  return { doc_id: doc.doc_id, file_name: doc.file_name || file.originalname || null };
+}
+
 module.exports = {
   issueWithin, retire, retireCore, returnCash, query, writeOff, unage, ageOne, ageDue,
   get, list, watchlist, mine, policy, kpis,
+  assertHolder, mineGet, mineRetire, mineReturnCash, cashBoxes, mineProof,
 };

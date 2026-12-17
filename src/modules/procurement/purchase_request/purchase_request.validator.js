@@ -16,9 +16,13 @@ const schemas = {
   // AI-facing: purchase_request_id in the payload → list_purchase_requests picker.
   aiTransition: z.object({ purchase_request_id: z.string().guid(), to: z.enum(["SUBMITTED", "APPROVED", "REJECTED", "ORDERED"]), entity_id: z.string().guid().optional().nullable(), date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional() }),
 };
+// My Requests (TRX-72): who asks is the session, never a field; a requester
+// only submits.
+schemas.mineCreate = schemas.create.omit({ requested_by: true });
+schemas.mineSubmit = schemas.transition.pick({ entity_id: true, date: true });
 const mw = (k) => (req, _res, next) => {
   const p = schemas[k].safeParse(req.body);
   if (!p.success) return next(new AppError("VALIDATION_ERROR", "Invalid body", 422, p.error.flatten().fieldErrors));
   req.body = p.data; return next();
 };
-module.exports = { create: mw("create"), transition: mw("transition"), schemas };
+module.exports = { create: mw("create"), transition: mw("transition"), mineCreate: mw("mineCreate"), mineSubmit: mw("mineSubmit"), schemas };

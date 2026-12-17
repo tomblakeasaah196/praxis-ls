@@ -5,7 +5,21 @@ const { asyncHandler, AppError } = require("../../../utils/errors");
 const { withDepartment } = require("../../../shared/rbac/department-scope");
 const { enqueueDocument } = require("../../../services/documents/generate");
 const actor = (req) => req.user || { user_id: null };
+const me = (req) => (req.user && req.user.user_id) || null;
 module.exports = {
+  // My purchase requests (TRX-72). The requester is the session's user, always.
+  listMine: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.listMine(c, me(req), req.query)) })),
+  getMine: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.getMine(c, me(req), req.params.id)) })),
+  createMine: asyncHandler(async (req, res) => {
+    const b = await withDepartment(req, req.body);
+    const data = await req.tenantDb((c) => service.createMine(c, { department: b.department, scopeId: b.scope_id, justification: b.justification, lines: b.lines, actor: actor(req) }));
+    res.status(201).json({ data });
+  }),
+  submitMine: asyncHandler(async (req, res) => {
+    const data = await req.tenantDb((c) => service.submitMine(c, { id: req.params.id, entityId: req.body.entity_id, date: req.body.date, actor: actor(req) }));
+    if (data) enqueueDocument({ tenantMeta: req.tenant, env: req.env, docType: "PURCHASE_REQUEST", recordId: req.params.id });
+    res.json({ data });
+  }),
   list: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.list(c, req.query, req.scope_ids ?? null)) })),
   get: asyncHandler(async (req, res) => {
     const row = await req.tenantDb((c) => service.get(c, req.params.id));
