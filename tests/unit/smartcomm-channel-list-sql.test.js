@@ -39,7 +39,8 @@ test("the channel list names the DIRECT partner", async () => {
   let sql = "";
   await repo.listChannelsForUser({ query: async (s) => { sql = s; return { rows: [] }; } }, "u1", {});
   expect(sql).toMatch(/partner\.full_name AS partner_name/);
-  expect(sql).toMatch(/SELECT u\.user_id, u\.full_name, u\.avatar_ref/);
+  // The partner is shown with their own picture, else their HR photo (shared/people/shown-avatar.js).
+  expect(sql).toMatch(/SELECT u\.user_id, u\.full_name, COALESCE\(u\.avatar_ref, \(SELECT ea\.avatar_ref FROM employee ea WHERE ea\.employee_id = u\.employee_id\)\) AS avatar_ref/);
 });
 
 /*

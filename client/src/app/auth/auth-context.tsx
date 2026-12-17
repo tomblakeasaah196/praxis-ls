@@ -77,8 +77,11 @@ export type User = {
   user_id: string;
   email: string;
   display_name?: string;
-  /** Self-service profile picture (a /media URL), or absent → initials fallback. */
+  /** The photo they are shown with (a /media URL): their own picture, else
+   *  the HR photo on their staff record. Absent → initials fallback. */
   avatar_url?: string | null;
+  /** They have a picture of their own (My Security offers Remove for it). */
+  has_own_avatar?: boolean;
   /** The employee record this login is linked to (drives the My HR self views). */
   employee_id?: string | null;
   /** Primary role display name, for the account menu. */

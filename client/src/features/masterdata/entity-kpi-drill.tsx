@@ -169,7 +169,7 @@ function EmployeesDrill({
       // Photo when HR has one uploaded, initials otherwise — the image column
       // the drill was asked for, without inventing a person that has no photo.
       <span key="who" className="flex items-center gap-2">
-        <Avatar name={e.full_name || "—"} src={e.avatar_ref} size="sm" />
+        <Avatar name={e.full_name || "—"} src={e.shown_avatar_ref ?? e.avatar_ref} size="sm" />
         <span>{e.full_name || "—"}</span>
       </span>,
       e.staff_no || "—",

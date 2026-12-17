@@ -27,7 +27,7 @@ import { dateFmt, fmtRelative } from "@/lib/format";
 import { tr, tv } from "@/lib/i18n";
 import * as React from "react";
 import { useAuth } from "@/app/auth/auth-context";
-import { ApiError, tenantWithProgress } from "@/lib/api-client";
+import { ApiError, tenant, tenantWithProgress } from "@/lib/api-client";
 import { FilePicker } from "@/components/ui/image-upload";
 import { UploadProgress } from "@/components/ui/upload-progress";
 import { Callout } from "@/components/ui/callout";
@@ -131,10 +131,37 @@ export function MySecurityPage() {
       ),
     onAllComplete: ([res]) => {
       if (!res) return;
-      patchUser({ avatar_url: res.avatar_url });
+      patchUser({ avatar_url: res.avatar_url, has_own_avatar: true });
       setAvatarMsg({ kind: "ok", text: "Profile picture updated." });
     },
   });
+
+  /* Remove your own picture (owner, 17/12/2026). You fall back to the HR
+   * photo on your staff record, the one the company keeps, and only to your
+   * initials when HR has none. */
+  const [removingAvatar, setRemovingAvatar] = React.useState(false);
+  async function removeAvatar() {
+    setRemovingAvatar(true);
+    setAvatarMsg(null);
+    try {
+      const res = await tenant<{ avatar_url: string | null; has_own_avatar: boolean }>(
+        "/auth/avatar",
+        { method: "DELETE" },
+      );
+      avatar.reset();
+      patchUser({ avatar_url: res.avatar_url, has_own_avatar: false });
+      setAvatarMsg({
+        kind: "ok",
+        text: res.avatar_url
+          ? tr("Picture removed. You now show with the photo on your HR record.")
+          : tr("Picture removed. You now show with your initials."),
+      });
+    } catch (err) {
+      setAvatarMsg({ kind: "err", text: errText(err) });
+    } finally {
+      setRemovingAvatar(false);
+    }
+  }
 
   const avatarItem = avatar.items[0] ?? null;
   const avatarBusy =
@@ -666,6 +693,18 @@ export function MySecurityPage() {
                   void avatar.pick(files);
                 }}
               />
+              {/* @access:open your own picture: every signed-in person may remove it, as they may set it. */}
+              {user?.has_own_avatar && !avatarBusy && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="ml-2"
+                  loading={removingAvatar}
+                  onClick={() => void removeAvatar()}
+                >
+                  {tr("Remove Picture")}
+                </Button>
+              )}
               <p className="mt-1 text-xs text-muted-foreground">
                 PNG, JPG, WEBP or GIF, up to 5 MB.
               </p>

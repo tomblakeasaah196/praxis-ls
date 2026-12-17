@@ -1,4 +1,5 @@
 "use strict";
+const { officialAvatar } = require("../../../shared/people/shown-avatar");
 
 /**
  * Articles (migration 12757). Parameterised SQL only.
@@ -77,7 +78,7 @@ const SELECT_LIST = `
   SELECT a.*,
          u.full_name  AS author_name,
          e.job_title  AS author_title,
-         COALESCE(e.avatar_ref, u.avatar_ref) AS author_avatar_ref
+         ${officialAvatar("u", "e")} AS author_avatar_ref
     FROM insight_article a
     LEFT JOIN app_user u ON u.user_id = a.author_user_id
     LEFT JOIN employee e ON e.employee_id = u.employee_id
