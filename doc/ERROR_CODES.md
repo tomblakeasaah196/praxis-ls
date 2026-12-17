@@ -25,7 +25,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NOT_A_MEMBER` | `PERMISSION_DENIED` | 7× |
 | `NOT_YOURS` | `PERMISSION_DENIED` | 3× |
 
-## All codes (899)
+## All codes (896)
 
 | Code | Status | Raised | Alias of |
 |---|---|---|---|
@@ -70,10 +70,9 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `ALREADY_REPLACED` | 409 | 1× | — |
 | `ALREADY_REQUESTED` | 409 | 2× | — |
 | `ALREADY_RESTORED` | 409 | 2× | — |
-| `ALREADY_RETIRED` | 422 | 1× | — |
 | `ALREADY_REVERSED` | 409 | 1× | — |
 | `ALREADY_REVIEWED` | 409 | 3× | — |
-| `ALREADY_REVOKED` | 409, 422 | 3× | — |
+| `ALREADY_REVOKED` | 409 | 2× | — |
 | `ALREADY_SENT` | 409 | 2× | — |
 | `ALREADY_SETTLED` | 409 | 3× | — |
 | `ALREADY_SIGNED` | 409 | 5× | — |
@@ -113,7 +112,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `BAD_DOC_TYPE` | 422 | 7× | — |
 | `BAD_FEE_ACCOUNT` | — | 1× | — |
 | `BAD_FILE` | 400, 422 | 26× | — |
-| `BAD_FILE_TYPE` | 422 | 15× | — |
+| `BAD_FILE_TYPE` | 422 | 13× | — |
 | `BAD_FONT` | 422 | 3× | — |
 | `BAD_HEADERS` | 422 | 1× | — |
 | `BAD_HOST` | 400 | 4× | — |
@@ -268,7 +267,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `EMPTY_ARTICLE` | 422 | 1× | — |
 | `EMPTY_AUDIO` | 422 | 4× | — |
 | `EMPTY_DRAFT` | 422 | 2× | — |
-| `EMPTY_FILE` | 422 | 4× | — |
+| `EMPTY_FILE` | 422 | 3× | — |
 | `EMPTY_IMAGE` | 422 | 1× | — |
 | `EMPTY_MESSAGE` | 422 | 4× | — |
 | `EMPTY_PAGE` | 422 | 1× | — |
@@ -295,7 +294,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `FIELD_NOT_WRITABLE` | — | 2× | — |
 | `FILES_TOO_LARGE` | 413 | 3× | — |
 | `FILE_REQUIRED` | 422 | 4× | — |
-| `FILE_TOO_LARGE` | 413 | 7× | — |
+| `FILE_TOO_LARGE` | 413 | 6× | — |
 | `FILE_TYPE_NOT_ALLOWED` | — | 1× | — |
 | `FIXED_PARITY` | 422 | 3× | — |
 | `FLAG_CLOSED` | 409 | 1× | — |
@@ -449,13 +448,11 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NEGATIVE_STOCK` | 422 | 1× | — |
 | `NEXT_STEP_REQUIRED` | — | 1× | — |
 | `NOTHING_OUTSTANDING` | 409 | 1× | — |
-| `NOTHING_PUBLISHED` | 422 | 1× | — |
 | `NOTHING_REQUESTED` | 409 | 1× | — |
 | `NOTHING_TO_BILL` | — | 1× | — |
 | `NOTHING_TO_DISPATCH` | 409 | 1× | — |
 | `NOTHING_TO_DRAFT` | 422 | 1× | — |
 | `NOTHING_TO_POST` | 422 | 1× | — |
-| `NOTHING_TO_PUBLISH` | 422 | 1× | — |
 | `NOTHING_TO_REVIEW` | 409 | 2× | — |
 | `NOTHING_TO_SUMMARISE` | 422 | 1× | — |
 | `NOTHING_TO_UNDO` | 409 | 1× | — |
@@ -485,7 +482,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NOT_EDITABLE` | 400 | 1× | — |
 | `NOT_ELIGIBLE` | 403 | 4× | — |
 | `NOT_ENABLED` | 400 | 4× | — |
-| `NOT_FOUND` | 404, 422 | 910× | — |
+| `NOT_FOUND` | 404, 422 | 902× | — |
 | `NOT_GROUP_ADMIN` | 403 | 1× | — |
 | `NOT_GROUP_OWNER` | 403 | 2× | — |
 | `NOT_IN_TRASH` | 409 | 1× | — |
@@ -907,7 +904,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `USER_NOT_ACTIVE` | 422 | 1× | — |
 | `VACANCY_CLOSED` | — | 1× | — |
 | `VACANCY_HAS_APPLICANTS` | — | 1× | — |
-| `VALIDATION_ERROR` | 400, 422 | 380× | — |
+| `VALIDATION_ERROR` | 400, 422 | 372× | — |
 | `VALIDATOR_NOT_LINE_MANAGER` | — | 1× | — |
 | `VARIANCE_UNEXPLAINED` | 422 | 1× | — |
 | `VAULT_DOC_FOREIGN` | 422 | 1× | — |

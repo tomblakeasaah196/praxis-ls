@@ -68,7 +68,7 @@ describe("the file a document is saved and sent as", () => {
 });
 
 describe("the facts beside the page", () => {
-  // Every type a View button opens. Certificates, the company profile and the
+  // Every type a View button opens. Certificates and the
   // org chart are not records anyone opens there.
   test.each(Object.keys(facts.TYPE_WORDS))("%s: its own sample yields facts", (docType) => {
     const out = facts.facts(docType, registry.get(docType).sampleData);

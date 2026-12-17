@@ -15,9 +15,19 @@ const valid = {
 };
 
 describe("Draft With AI", () => {
-  test("builds a closed, numbered fact list", () => {
-    const f = generator.facts({ slogan: "Beyond", fleet_count: 24, projects: [{ name_en: "Port", metrics: { teu: 20 } }] });
-    expect(f.map((x) => x.id)).toEqual(["F1", "F2", "F3"]);
+  test("builds a closed, numbered fact list from the quotation itself, never the Company Profile (ENG-02)", () => {
+    const f = generator.facts({
+      service: "Import clearance",
+      lines: [{ label: "Customs clearance", unit_price: 90000 }, { label: "customs clearance" }, { label: "Delivery" }],
+      stories: [{ title: "Port of Douala", executive_summary: "Twenty boxes a week.", kpis: { teu: 20 } }],
+    });
+    expect(f.map((x) => x.id)).toEqual(["F1", "F2", "F3", "F4"]);
+    expect(f.map((x) => x.label)).toEqual(["service_requested", "service_quoted", "service_quoted", "case_story:Port of Douala"]);
+    // A line's price never reaches the model: only its name is a fact.
+    expect(JSON.stringify(f)).not.toContain("90000");
+    expect(generator.facts({})).toEqual([]);
+    const src = fs.readFileSync(path.join(__dirname, "../../src/modules/commercial/quotation/quotation.generator.js"), "utf8");
+    expect(src).not.toMatch(/company_profile/);
   });
 
   test("accepts the exact shape with citations it was given", () => {

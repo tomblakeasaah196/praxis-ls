@@ -25,7 +25,6 @@
 
 const k = require("./kit");
 const { groupLines } = require("./client-headings");
-const profileDocument = require("./company-profile-document");
 const rules = require("../../../modules/commercial/quotation/quotation.rules");
 
 const has = (v) => v !== undefined && v !== null && String(v).trim() !== "";
@@ -39,7 +38,6 @@ const TITLE = {
 
 /** Section titles: English chrome in Title Case, French in sentence case. */
 const SECTION_TITLE = {
-  about_us: { en: "About Us", fr: "À propos de nous" },
   needs: { en: "Your Needs", fr: "Vos besoins" },
   solution: { en: "Our Solution", fr: "Notre solution" },
   scope: { en: "Scope of Services", fr: "Périmètre des prestations" },
@@ -54,9 +52,6 @@ const LINE_COLS = [
   { key: "amount", label: { fr: "Montant HT", en: "Amount" }, num: true },
   { key: "tax", label: { fr: "TVA", en: "VAT" }, num: true },
 ];
-
-/** The About Us pages: the parts of the published profile a proposal carries. */
-const ABOUT_KEYS = ["who_we_are", "services", "capacity", "certifications", "why_us"];
 
 const lang2 = (cfg) => (cfg.language === "fr" ? "fr" : "en");
 const tr = (pair, cfg) => k.t(pair, lang2(cfg));
@@ -130,14 +125,6 @@ function nextStepsHtml(data, cfg) {
   return `<p class="q-p">${how}</p>${who ? `<p class="q-p">${tr({ en: "Your contact", fr: "Votre contact" }, cfg)}${lang2(cfg) === "fr" ? " : " : ": "}${who}</p>` : ""}`;
 }
 
-function aboutHtml(data, cfg) {
-  const p = data.about_us && data.about_us[lang2(cfg) === "fr" ? "FR" : "EN"];
-  if (!p || !Array.isArray(p.sections)) return "";
-  return p.sections
-    .filter((s) => ABOUT_KEYS.includes(s.key) && profileDocument.RENDER[s.key])
-    .map((s) => `<div class="q-h">${k.esc(s.title)}</div>${profileDocument.RENDER[s.key](s)}`)
-    .join("");
-}
 
 const STYLE = (cfg) => `<style>
   .q-cover { padding: 14px 0 6px; }
@@ -151,7 +138,7 @@ const STYLE = (cfg) => `<style>
 /**
  * Build the sheet. `data` is template.service loadRecord's QUOTATION record:
  * the signed fields (number, date, valid_until, party, lines, totals) plus the
- * document's own (output, title, sections, about_us, stories, contact).
+ * document's own (output, title, sections, stories, contact).
  */
 function build(data, cfg, entity, verify) {
   const d = data || {};
@@ -182,9 +169,6 @@ function build(data, cfg, entity, verify) {
     } else if (key === "terms") {
       const html = termsHtml(d, cfg, section);
       if (html) parts.push(k.section(SECTION_TITLE.terms, html, cfg));
-    } else if (key === "about_us") {
-      const html = aboutHtml(d, cfg);
-      if (html) parts.push(k.section(SECTION_TITLE.about_us, html, cfg));
     } else if (key === "case_stories") {
       const html = storiesHtml(d, cfg, section);
       if (html) parts.push(k.section(SECTION_TITLE.case_stories, html, cfg));

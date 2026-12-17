@@ -108,8 +108,35 @@ async function list(client, query = {}) {
   return rows;
 }
 
+/**
+ * Published stories, newest first, for a quotation's Case Stories. The client
+ * is named only with its consent (public_reference_consent = NAMED). Moved
+ * here from the Company Profile when that module was retired (ENG-02).
+ */
+async function publishedStories(client, ids = null) {
+  const params = [];
+  let filter = "";
+  if (ids) {
+    params.push(ids);
+    filter = " AND s.success_story_id = ANY($1::uuid[])";
+  }
+  const { rows } = await client.query(
+    `SELECT s.success_story_id, s.slug, s.title, s.headline, s.executive_summary, s.kpis,
+            s.service_category, s.published_at,
+            CASE WHEN cm.public_reference_consent = 'NAMED'
+                 THEN COALESCE(cm.legal_name, cm.name) END AS client_name
+       FROM success_story s
+       LEFT JOIN client_master cm ON cm.client_id = s.client_id
+      WHERE s.is_published = true${filter}
+      ORDER BY s.published_at DESC NULLS LAST, s.title`,
+    params,
+  );
+  return rows;
+}
+
 module.exports = {
   ELIGIBLE_STATUSES,
+  publishedStories,
   insert,
   get,
   update,

@@ -1,14 +1,19 @@
 /**
  * Draft With AI (doc/SALES_CRM_LEAN_REVAMP_GUIDE.md §3.4, §5.4): Your Needs and
  * Our Solution, in English and French, from the client's own words in
- * discovery and the PUBLISHED Company Profile. Moved here from
- * the proposal generator when proposals became quotations.
+ * discovery and what this quotation offers. Moved here from the proposal
+ * generator when proposals became quotations.
+ *
+ * The Company Profile was its source of facts about us until that module was
+ * retired (ENG-02, 17/12/2026). The facts are now the quotation's own: the
+ * service asked for, the services it prices (their names, never their
+ * prices) and the published Success Stories chosen for its Case Stories.
  *
  * ── GROUNDED, OR NOT WRITTEN ───────────────────────────────────────────────
  *
- * The model sees a closed list of numbered facts (the published profile and
- * the derived figures, never a cost, a margin or a price: `safeValue` strips
- * any key that smells of one) and must cite the facts each section rests on.
+ * The model sees a closed list of numbered facts (never a cost, a margin or a
+ * price: `safeValue` strips any key that smells of one) and must cite the
+ * facts each section rests on.
  * A reply that is not the exact JSON shape, or that cites a fact it was not
  * given, is refused and asked again, twice; after that the sections are
  * prefilled from discovery for a person to write, and the answer says so
@@ -48,20 +53,45 @@ function safeValue(value) {
   return value;
 }
 
-/** The closed fact list, numbered F1, F2, ... */
-function facts(profile) {
+/**
+ * The closed fact list, numbered F1, F2, ...: the service asked for, each
+ * service the quotation prices (by name only) and each published story chosen
+ * for its Case Stories.
+ */
+function facts({ service = null, lines = [], stories = [] } = {}) {
   const out = [];
   const add = (label, value) => {
     const v = safeValue(value);
     if (v === null || v === undefined || v === "" || (Array.isArray(v) && !v.length)) return;
     out.push({ id: `F${out.length + 1}`, label, value: v });
   };
-  for (const k of ["slogan", "positioning", "operating_regions", "gateways", "memberships", "certifications", "service_promises",
-    "fleet_count", "fleet_composition", "warehouse_capacity", "top_lanes", "vertical_mix", "average_clearance_hours", "client_count", "turnover_band"]) {
-    add(k, profile[k]);
+  add("service_requested", service);
+  const seen = new Set();
+  for (const l of lines) {
+    const name = String((l && l.label) || "").trim();
+    if (!name || seen.has(name.toLowerCase())) continue;
+    seen.add(name.toLowerCase());
+    add("service_quoted", name);
   }
-  for (const p of profile.projects || []) add(`past_project:${p.name_en}`, { description_en: p.description_en, metrics: p.metrics });
+  for (const s of stories) add(`case_story:${s.title}`, { summary: s.executive_summary || s.headline || null, kpis: s.kpis || null });
   return out;
+}
+
+/** What this quotation offers, for the fact list: its service, lines and chosen stories. */
+async function quotationFacts(client, q) {
+  const [request, lines, sections] = await Promise.all([
+    q.quote_request_id
+      ? client.query(
+        `SELECT st.name_en AS service FROM quote_request qr
+           LEFT JOIN service_type st ON st.service_type_id = qr.service_type_id
+          WHERE qr.quote_request_id = $1`, [q.quote_request_id])
+      : { rows: [] },
+    repo.listLines(client, q.quotation_id),
+    quotationSections.read(client, q.quotation_id),
+  ]);
+  const chosen = (sections.find((s) => s.section_key === "case_stories") || {}).story_ids || [];
+  const stories = chosen.length ? await require("../../sales/success_story/success_story.repo").publishedStories(client, chosen) : [];
+  return facts({ service: request.rows[0] ? request.rows[0].service : null, lines, stories });
 }
 
 function citations(value) {
@@ -138,13 +168,18 @@ async function draft(client, { quotationId, input = {}, actor = {}, env = "live"
   const gate = await governance.canUseFeature(client, { userId: actor.user_id, featureKey: FEATURE });
   if (!gate.allowed) throw new AppError("AI_UNAVAILABLE", gate.reason || "Drafting with AI is unavailable", 403);
 
-  const profile = await require("../../sales/company_profile/company_profile.service").getFresh(client);
-  const closed = facts(profile || {});
+  const closed = await quotationFacts(client, q);
+  // Nothing to ground Our Solution on (no service, no line, no story): a
+  // person writes it, and no model is asked to cite facts it was not given.
+  if (!closed.length) {
+    await writeSections(client, quotationId, manual, false, actor);
+    return { manual_required: true, prefill: raw, provider: null, sandbox: false };
+  }
   const allowed = new Set(closed.map((f) => f.id));
   const prompt = [
     "Draft two sections of a logistics proposal, in English and in French, for the client described in DISCOVERY.",
     "needs: the client's situation and what they need, in their terms, from DISCOVERY only. No facts about us.",
-    "solution: how we will serve them, using ONLY the numbered FACTS about us; cite every fact it rests on in fact_ids.",
+    "solution: how we will serve them, using ONLY the numbered FACTS (what we quote and our published case stories); cite every fact it rests on in fact_ids.",
     "Never invent a figure, a client, a certification or a price. No em dashes. French in sentence case.",
     `Tone: ${raw.tone}.`,
     `FACTS:\n${closed.map((f) => `${f.id} ${f.label}: ${JSON.stringify(f.value)}`).join("\n")}`,

@@ -258,12 +258,12 @@ describe("Templates: the leanest builder", () => {
     expect(writes("/quotations/templates/t2")[0].body).toEqual({ is_default: true });
   });
 
-  it("offers no reordering, no custom sections and no colours: only the fixed nine", async () => {
+  it("offers no reordering, no custom sections and no colours: only the fixed eight (no About Us, ENG-02)", async () => {
     routes.current = { "/quotations/templates": TEMPLATES, "/quote-requests/services": [] };
     renderScreen(<QuotationTemplatesPage />);
     await screen.findByText("Customs");
     expect(screen.getAllByRole("heading", { level: 3 }).map((h) => h.textContent)).toEqual([
-      "Cover", "About Us", "Your Needs", "Our Solution", "Scope of Services", "Pricing", "Terms", "Case Stories", "Next Steps",
+      "Cover", "Your Needs", "Our Solution", "Scope of Services", "Pricing", "Terms", "Case Stories", "Next Steps",
     ]);
     expect(screen.queryByRole("button", { name: /Add Section|Move Up|Colour/i })).toBeNull();
   });

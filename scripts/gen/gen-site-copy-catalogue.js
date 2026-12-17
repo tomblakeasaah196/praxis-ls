@@ -137,12 +137,6 @@ const FEATURE_DICTS = [
     mount: "legal",
   },
   {
-    // The shared Company Profile page (Sales lean revamp, PR 5): a few keys
-    // of page furniture only a link holder reads.
-    file: path.join(WEB_SRC, "features", "profile", "profile-copy.ts"),
-    mount: "profile",
-  },
-  {
     // The public quotation link `/q/<token>` (Sales lean revamp, PR 6): the
     // page furniture and the two answers, read only by a link holder.
     file: path.join(WEB_SRC, "features", "quotation", "quotation-copy.ts"),
@@ -286,7 +280,6 @@ const SECTION_LABELS = {
   track: "Tracking Widget",
   trackPage: "Track",
   quotation: "Quotation",
-  profile: "Company Profile",
   notFound: "Page Not Found",
   crash: "Error Screen",
   // The share cards: each page's title and sentence when its link is shared.

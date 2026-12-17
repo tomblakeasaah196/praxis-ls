@@ -44,7 +44,6 @@ export const STATUS_CHIPS = [
 export const SECTION_KEYS = shared.SECTION_KEYS;
 export const SECTION_TITLE: Record<QuotationSectionKey, string> = {
   cover: "Cover",
-  about_us: "About Us",
   needs: "Your Needs",
   solution: "Our Solution",
   scope: "Scope of Services",

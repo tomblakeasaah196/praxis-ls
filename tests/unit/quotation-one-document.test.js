@@ -73,7 +73,9 @@ describe("the link", () => {
 describe("sections", () => {
   const template = {
     sections: {
+      // About Us left with the Company Profile (ENG-02): a stored key is ignored.
       about_us: { enabled: false },
+      case_stories: { enabled: false },
       solution: { enabled: true, body_en: "One team.", body_fr: "Une équipe." },
       scope: { enabled: true, body_en: "Listed services.", body_fr: "Prestations listées." },
       terms: { body_en: "Valid 30 days." },
@@ -83,10 +85,11 @@ describe("sections", () => {
   const request = { origin_location: "Douala", destination_location: "N'Djamena", incoterm: "FOB", cargo_description: "Cement", estimated_weight: 24000 };
   const discovery = { sections: [{ section_key: "OPERATIONS", body: "Two boxes a month." }, { section_key: "STRATEGY", body: "Rail to Ngaoundéré." }] };
 
-  test("a new quotation gets all nine, in the library's order, copied from the template", () => {
+  test("a new quotation gets all eight, in the library's order, copied from the template", () => {
     const rows = sections.fromTemplate(template, { request, discovery, serviceName: "Sea Freight" });
     expect(rows.map((r) => r.section_key)).toEqual(shared.SECTION_KEYS);
-    expect(rows.find((r) => r.section_key === "about_us").enabled).toBe(false);
+    expect(rows.some((r) => r.section_key === "about_us")).toBe(false);
+    expect(rows.find((r) => r.section_key === "case_stories").enabled).toBe(false);
     expect(rows.find((r) => r.section_key === "scope").body_en).toBe("Listed services.");
     expect(rows.find((r) => r.section_key === "cover").body_en).toBeNull();
   });
@@ -108,11 +111,13 @@ describe("sections", () => {
 
   test("a save changes only what it names", () => {
     const rows = sections.fromTemplate(template, {});
-    const merged = sections.merge(rows, [{ section_key: "scope", body_fr: "Nouveau" }, { section_key: "about_us", enabled: true }]);
+    const merged = sections.merge(rows, [{ section_key: "scope", body_fr: "Nouveau" }, { section_key: "case_stories", enabled: false }]);
     const scope = merged.find((r) => r.section_key === "scope");
     expect(scope.body_en).toBe("Listed services.");
     expect(scope.body_fr).toBe("Nouveau");
-    expect(merged.find((r) => r.section_key === "about_us").enabled).toBe(true);
+    expect(merged.find((r) => r.section_key === "case_stories").enabled).toBe(false);
+    // About Us is no longer a section: saving it is refused (ENG-02).
+    expect(() => sections.merge(rows, [{ section_key: "about_us", enabled: true }])).toThrow(expect.objectContaining({ code: "VALIDATION_ERROR" }));
   });
 
   test("Pricing cannot be switched off and an automatic section takes no text", () => {

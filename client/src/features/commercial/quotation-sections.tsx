@@ -26,7 +26,6 @@ import { Pill } from "@/components/ui/pill";
 import { Tabs } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { InfoHint } from "@/components/ui/info-hint";
-import { AccessLink } from "@/components/ui/access-link";
 import { cn } from "@/lib/cn";
 import type { QuotationSection } from "@/lib/quotation-api";
 import { AI_SECTIONS, ALWAYS_ON, SECTION_KEYS, TEXT_SECTIONS, printedSections, sectionTitle } from "./quotation-words";
@@ -36,7 +35,6 @@ const AUTOMATIC: readonly QuotationSectionKey[] = ["cover", "next_steps", "prici
 /** What an automatic section prints, behind its ⓘ. */
 const ABOUT: Partial<Record<QuotationSectionKey, string>> = {
   cover: "Your branding, the client, the title, the reference and the date.",
-  about_us: "The published Company Profile, pinned when the quotation is sent.",
   pricing: "The lines above, with their totals.",
   terms: "The validity and payment terms print with these words.",
   case_stories: "Up to three published Success Stories, named only with the client's consent.",
@@ -134,11 +132,6 @@ export function SectionsEditor({
               {ALWAYS_ON.includes(key) ? <Pill tone="mute">{tr("Always On")}</Pill> : AUTOMATIC.includes(key) ? <Pill tone="mute">{tr("Automatic")}</Pill> : null}
               {on && !printed.has(key) ? <Pill tone="mute">{tr("Not in the Extract")}</Pill> : null}
               <span className="ml-auto flex items-center gap-2">
-                {key === "about_us" ? (
-                  <AccessLink to="/sales/company-profile" className="text-xs text-primary-ink underline">
-                    {tr("Open Company Profile")}
-                  </AccessLink>
-                ) : null}
                 {onDraftAi && !readOnly && AI_SECTIONS.includes(key) ? (
                   <Button size="sm" variant="outline" loading={drafting === key} disabled={drafting !== null} onClick={() => onDraftAi(key)}>
                     {tr("Draft With AI")}

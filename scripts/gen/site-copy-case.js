@@ -615,14 +615,6 @@ const CASES = {
       "sub", "empty", "lanesSub", "files",
     ],
   },
-  "site.profile": {
-    LABEL: [
-      "title", "download", "print", "langSwitch", "version",
-    ],
-    PROSE: [
-      "unavailable", "unavailableHint",
-    ],
-  },
   "site.quotation": {
     LABEL: [
       "title", "document", "download", "langSwitch", "version", "validUntil",

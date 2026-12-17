@@ -836,6 +836,12 @@ export function App() {
                 path="sales/proposals"
                 element={<Navigate to="/sales/quotations" replace />}
               />
+              {/* The Company Profile was retired (ENG-02, 17/12/2026): its
+                  address opens Success Stories, the screen MOD-26 still gates. */}
+              <Route
+                path="sales/company-profile"
+                element={<Navigate to="/sales/success-stories" replace />}
+              />
               <Route
                 path="sales/proposals/:proposalId"
                 element={<ProposalLinkPage />}

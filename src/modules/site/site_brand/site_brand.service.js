@@ -331,8 +331,9 @@ function oneLanguage(doc, snapshot, lang) {
   };
 }
 
-/** The tenant's letterhead and brand colour, resolved the way the Company
- *  Profile resolves them, so the policies and the profile look like one set. */
+/** The tenant's letterhead and brand colour. The Company Profile is retired
+ *  (ENG-02), but its Document Studio key is still read here, so the policy
+ *  PDFs keep the look a tenant may have saved under it. */
 async function documentHtml(client, flat) {
   const templates = require("../../documents/template/template.service");
   const branding = require("../../branding/branding.service");

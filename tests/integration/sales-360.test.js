@@ -7,7 +7,7 @@
  * queries, and the queries are the part that breaks silently: every one of them
  * names columns across the tables of the company row (`lead`, `meeting`,
  * `meeting_discovery_section`, `quote_request`, `quotation`, `lead_activity`,
- * `company_profile_share`, `contact_enquiry`, `immutable_ledger`), and a
+ * `contact_enquiry`, `immutable_ledger`), and a
  * column renamed or a table dropped in a later migration surfaces as a 500
  * nobody's mocked test can see. PR 7 of the lean revamp dropped `opportunity`,
  * `pipeline_stage` and the `proposal` tables; running both dossiers here is the
