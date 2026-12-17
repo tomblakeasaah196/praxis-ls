@@ -243,7 +243,7 @@ d("Sales lean revamp PR 4: quotations absorb proposals (real Postgres)", () => {
     afterAll(() => c && c.release());
 
     /** A prospect's company row and a draft quotation for it, priced. */
-    async function prospectQuotation(name) {
+    async function prospectQuotation(name, extra = {}) {
       const row = await leads.capture(c, {
         // A phone as well: this tenant requires one on every client, and the
         // win makes the prospect a client (without one the win still happens
@@ -252,7 +252,7 @@ d("Sales lean revamp PR 4: quotations absorb proposals (real Postgres)", () => {
         actor,
       });
       const q = await quotations.createDraft(c, {
-        data: { lead_id: row.lead_id, entity_id: ENTITY, title: name, valid_until: tomorrow(), lines: [{ label: "Ocean freight", qty: 2, unit_price: 450000 }] },
+        data: { lead_id: row.lead_id, entity_id: ENTITY, title: name, valid_until: tomorrow(), lines: [{ label: "Ocean freight", qty: 2, unit_price: 450000 }], ...extra },
         actor,
       });
       return { lead: row, quotation: q };
@@ -271,7 +271,10 @@ d("Sales lean revamp PR 4: quotations absorb proposals (real Postgres)", () => {
     });
 
     test("Send: SENT, numbered, a request at Quoted, a link that opens, the follow-up set", async () => {
-      const { lead, quotation } = await prospectQuotation(`Send ${tag()}`);
+      // A new quotation opens in English (ENG-05) and is one language only
+      // (LNG-01): this one is set to French, so the link opens in French.
+      const { lead, quotation } = await prospectQuotation(`Send ${tag()}`, { language: "FR" });
+      expect(quotation.language).toBe("FR");
       const out = await send(quotation.quotation_id, { cc: [`boss-${tag()}@prospect.test`] });
       expect(out.quotation).toMatchObject({ status: "SENT", share_active: true });
       expect(out.quotation.doc_number).toBeTruthy();
