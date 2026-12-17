@@ -567,14 +567,17 @@ BEGIN
     (v_q1,v_di_transit,'Commission de transit',40,350000,false,v_tc_std,2),
     (v_q1,v_di_customs,'Droits de douane (débours)',1,8500000,true,NULL,3);
   INSERT INTO quotation (doc_number,entity_id,client_id,dossier_id,margin_percent,total_ht,total_ttc,status,valid_until)
-    VALUES ('SBX-QUO-0002',v_ent1,v_cl3,v_do3,22.0,26000000,30810000,'DRAFT',CURRENT_DATE+30) RETURNING quotation_id INTO v_q2;
+    VALUES ('SBX-QUO-0002',v_ent1,v_cl3,v_do3,22.0,23560000,24052800,'DRAFT',CURRENT_DATE+30) RETURNING quotation_id INTO v_q2;
   -- A draft priced on its worksheet (owner, 17/12/2026): each line with its
-  -- cost, so the Help picture shows the margin as Sales see it.
+  -- cost, so the Help picture shows the margin as Sales see it. Each charge
+  -- keeps its catalogue nature (E2E-09): the disbursements at cost, the
+  -- margin on our fees and the commission on disbursements (#R001).
   INSERT INTO quotation_line (quotation_id,dictionary_item_id,label,qty,unit_cost,unit_price,is_disbursement,tax_code_id,line_no) VALUES
-    (v_q2,v_di_freight,'Fret maritime 20ft',10,1600000,1900000,false,v_tc_std,1),
-    (v_q2,v_di_handling,'Manutention',10,150000,200000,false,v_tc_std,2),
-    (v_q2,v_di_transit,'Commission de transit',1,900000,1500000,false,v_tc_std,3),
-    (v_q2,v_di_customs,'Droits de douane (débours)',1,3500000,3500000,true,NULL,4);
+    (v_q2,v_di_freight,'Fret maritime 20ft',10,1600000,1600000,true,NULL,1),
+    (v_q2,v_di_handling,'Manutention',10,150000,150000,true,NULL,2),
+    (v_q2,v_di_customs,'Droits de douane',1,3500000,3500000,true,NULL,3),
+    (v_q2,v_di_transit,'Commission de transit',1,900000,1500000,false,v_tc_std,4),
+    (v_q2,v_di_comm,'Commission sur débours',1,0,1060000,false,v_tc_std,5);
 
   INSERT INTO margin_simulation (dossier_id,service_type_id,margin_percent,total_cost,total_price,currency)
     VALUES (v_do5,v_st_sea,20.0,15000000,18000000,'XAF') RETURNING margin_simulation_id INTO v_ms1;

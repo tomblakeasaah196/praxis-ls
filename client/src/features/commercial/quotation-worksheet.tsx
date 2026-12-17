@@ -33,7 +33,7 @@ import { customFamilies, useFamilyRegistry, useNewFamily } from "@/lib/client-fa
 import { familyKeysInOrder, headingLabel, resolveHeading, type Heading } from "@/lib/client-headings";
 import { listSalesTaxCodes, type TaxCode } from "@/lib/masterdata-api";
 import { dictLabel } from "@/lib/dict-label";
-import { cell, money } from "@/lib/format";
+import { cell, money, num as figure } from "@/lib/format";
 import { blankLine, type QLine } from "./quotation-model";
 
 /* ── the numbers ──────────────────────────────────────────────────────────── */
@@ -109,6 +109,38 @@ export const modeOf = (billing: Record<string, QuotationFamilyMode> | null | und
   (billing && billing[key]) || shared.DEFAULT_FAMILY_MODE;
 
 type FamilyBlock = { heading: Heading; rows: { line: QLine; index: number }[] };
+
+/**
+ * A figure box that READS in the house format ("3,500,000") and EDITS as
+ * typed, the plain figure while you type in it (E2E-33, E2E-41). Separators
+ * typed with the figure are dropped.
+ */
+function FigureBox({ value, onText, ariaLabel, className, readOnly, title }: {
+  value: string;
+  onText: (next: string) => void;
+  ariaLabel: string;
+  className?: string;
+  readOnly?: boolean;
+  title?: string;
+}) {
+  const [editing, setEditing] = React.useState(false);
+  const n = Number(value);
+  const shown = editing || value.trim() === "" || !Number.isFinite(n) ? value : figure(n);
+  return (
+    <Input
+      type="text"
+      inputMode="decimal"
+      aria-label={ariaLabel}
+      className={`num text-right ${className ?? ""}`}
+      value={shown}
+      readOnly={readOnly}
+      title={title}
+      onFocus={() => setEditing(true)}
+      onBlur={() => setEditing(false)}
+      onChange={(e) => onText(e.target.value.replace(/[,\s\u00a0\u202f]/g, ""))}
+    />
+  );
+}
 
 /** One block per family, in print order; a family's fees and disbursements together. */
 export function familyBlocks(lines: QLine[], registry: ReturnType<typeof useFamilyRegistry>, order: string[] | null): FamilyBlock[] {
@@ -421,22 +453,19 @@ function LineRow({
           />
         </td>
         <td className="px-2 pt-2">
-          <Input type="number" min="0" step="1" aria-label={tv("Quantity of {{name}}", { name })} className="num w-16 text-right" value={l.qty} onChange={(e) => onPatch({ qty: e.target.value })} />
+          <FigureBox ariaLabel={tv("Quantity of {{name}}", { name })} className="w-16" value={l.qty} onText={(qty) => onPatch({ qty })} />
         </td>
         <td className="px-2 pt-2">
-          <Input type="number" min="0" step="1" aria-label={tv("Unit cost of {{name}}", { name })} className="num w-28 text-right" value={l.unit_cost} onChange={(e) => onPatch({ unit_cost: e.target.value })} />
+          <FigureBox ariaLabel={tv("Unit cost of {{name}}", { name })} className="w-32" value={l.unit_cost} onText={(unit_cost) => onPatch({ unit_cost })} />
         </td>
         <td className="px-2 pt-2">
-          <Input
-            type="number"
-            min="0"
-            step="1"
-            aria-label={tv("Unit price of {{name}}", { name })}
-            className="num w-28 text-right"
+          <FigureBox
+            ariaLabel={tv("Unit price of {{name}}", { name })}
+            className="w-32"
             value={l.unit_price}
             readOnly={priceLocked}
             title={priceLocked ? tr("Set by the family's price") : undefined}
-            onChange={(e) => onPatch({ unit_price: e.target.value })}
+            onText={(unit_price) => onPatch({ unit_price })}
           />
         </td>
         <td className="num px-2 pt-3.5 text-right">{money(f.price, currency)}</td>

@@ -724,6 +724,10 @@ async function get(client, id) {
   q.workings = workings;
   q.sections = sections;
   q.lead = lead ? { lead_id: lead.lead_id, company_name: lead.company_name, client_id: lead.client_id } : null;
+  // The company it is for, by name, as the list shows it (the header and the
+  // send subject read it; "the client" is only for a quotation with nobody).
+  q.client_name = (await repo.clientName(client, q.client_id)) || null;
+  q.lead_name = lead ? lead.company_name || null : null;
   q.views = views;
   q.open_revision_id = revision;
   q.languages = rules.languagesOf(q);

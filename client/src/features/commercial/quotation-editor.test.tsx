@@ -161,8 +161,9 @@ describe("the worksheet: cost, price and margin as you type", () => {
     fireEvent.change(price, { target: { value: "1650000" } });
     fireEvent.blur(price);
     // 1,650,000 less 200,000 of port dues = 1,450,000 over the services by cost (800k : 100k).
-    await waitFor(() => expect((screen.getByLabelText("Unit price of Road haulage") as HTMLInputElement).value).toBe(String(Math.round((1_450_000 * 800_000) / 900_000 * 100) / 100)));
-    expect((screen.getByLabelText("Unit price of Port dues") as HTMLInputElement).value).toBe("200000");
+    // The boxes read in the house format (E2E-33): grouped, never "1288888.89".
+    await waitFor(() => expect((screen.getByLabelText("Unit price of Road haulage") as HTMLInputElement).value).toBe("1,288,888.89"));
+    expect((screen.getByLabelText("Unit price of Port dues") as HTMLInputElement).value).toBe("200,000");
     routes.current[`PATCH /quotations/${ID}`] = quotation();
     fireEvent.click(screen.getByRole("button", { name: "Save Worksheet" }));
     await waitFor(() => expect(writes(`/quotations/${ID}`)).toHaveLength(1));

@@ -88,6 +88,13 @@ async function signingNames(client, id) {
   return rows[0] || null;
 }
 
+/** The client's name, for the quotation's header and the send subject. Null when none. */
+async function clientName(client, clientId) {
+  if (!clientId) return null;
+  const { rows } = await client.query("SELECT COALESCE(name, legal_name) AS name FROM client_master WHERE client_id = $1", [clientId]);
+  return rows[0] ? rows[0].name : null;
+}
+
 /**
  * The request a costing was priced for through Sales' costing request (15510),
  * when the costing itself does not name it (E2E-03). Null when none.
@@ -312,7 +319,7 @@ async function templateFor(client, serviceTypeId) {
 }
 
 module.exports = {
-  insert, get, insertLine, deleteLines, listLines, update, list, signingNames, requestOfCosting,
+  insert, get, insertLine, deleteLines, listLines, update, list, signingNames, requestOfCosting, clientName,
   quoteRequestForOpportunity, quoteRequestHead, openQuoteRequests, openQuoteRequest, workingsFor, costingHead,
   listSections, upsertSection, byShareHash, insertView, listViews, stampFirstView, stampFirstDownload,
   openRevisionOf, chainVersion, sentPastValidity, leadHead, leadOfClient,
