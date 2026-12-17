@@ -126,7 +126,8 @@ function httpsUrl(v) {
  * @param {object} [input.profile]    user_signature_profile row
  * @param {object} [input.template]   signature_template row
  * @param {object} [input.mailbox]    { email_address }
- * @param {object} [input.identity]   { purpose, from_address } — SYSTEM renders
+ * @param {object} [input.identity]   { purpose, from_address } — SYSTEM renders;
+ *                                    `document: true` under a document sent to a client
  * @param {object} [input.team]       { label, signed_by }: a SHARED mailbox's render
  * @param {'en'|'fr'} lang
  */
@@ -172,9 +173,12 @@ function resolve(input = {}, lang = "en") {
     ? (language === "fr" ? `Envoyé par ${team.signed_by}` : `Sent by ${team.signed_by}`)
     : null;
   const jobTitle = team ? sentBy : (system ? null : (employee.job_title || null));
+  // Under a document sent to a client (E2E-26) the sender's department is
+  // the company's internal org chart ("Top Management"), not something the
+  // client reads: the name and the job title say who wrote.
   const department = system
     ? departmentLabel(identity.purpose, language)
-    : (team ? null : (employee.department || null));
+    : (team || identity.document === true ? null : (employee.department || null));
 
   // The SENDING MAILBOX wins, and that ordering is load-bearing rather than
   // incidental. `employee.email` is the address HR holds; the mailbox is the

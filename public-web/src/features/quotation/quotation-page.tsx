@@ -12,7 +12,9 @@ import {
   completeAccept,
   confirmAccept,
   declineQuotation,
+  sendShipmentAnswers,
   type PublicQuotation,
+  type ShipmentAnswers,
   type QuotationLang,
   type QuotationSignature,
   type SignCard,
@@ -27,6 +29,7 @@ import { BrandGlyph, DownloadIcon, DocumentIcon, ShieldIcon, CheckIcon, CloseIco
 import { Button, ButtonLink } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input, Textarea } from "@/components/ui/field";
+import { DateField } from "@/components/ui/date-field";
 import { Pill, type Tone } from "@/components/ui/pill";
 import { ErrorState, EmptyState } from "@/components/state";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -304,6 +307,7 @@ function useAnswerError() {
         const words = t(key);
         return { message: words === key ? t("site.quotation.otp.OTP_INVALID") : words, codeProblem: true, stale: false };
       }
+      if (code === "SIGNING_UNAVAILABLE") return { message: t("site.quotation.signingUnavailable"), codeProblem: false, stale: false };
       if (code === "QUOTATION_ANSWERED") return { message: t("site.quotation.answeredAlready"), codeProblem: false, stale: true };
       if (code === "QUOTATION_EXPIRED" || (e instanceof PublicApiError && e.isNotFound))
         return { message: t("site.quotation.expired"), codeProblem: false, stale: true };
@@ -331,12 +335,21 @@ function Answer({
   return (
     <Card padded className="no-print grid gap-4">
       <h2 className="text-title font-semibold tracking-tight">{t("site.quotation.answer")}</h2>
+      {/* E2E-04: the tenant signs online but this server cannot right now. Said
+          plainly, with what to do instead, and no Accept that would fail. */}
+      {q.signing.unavailable ? (
+        <p role="status" className="rounded-[var(--radius)] border border-border bg-accent px-4 py-3 text-sm">
+          {t("site.quotation.signingUnavailable")}
+        </p>
+      ) : null}
       {mode === null ? (
         <div className="flex flex-wrap gap-2">
-          <Button onClick={() => setMode("accept")}>
-            <CheckIcon size={18} />
-            {t("site.quotation.accept")}
-          </Button>
+          {q.signing.unavailable ? null : (
+            <Button onClick={() => setMode("accept")}>
+              <CheckIcon size={18} />
+              {t("site.quotation.accept")}
+            </Button>
+          )}
           <Button variant="outline" onClick={() => setMode("decline")}>
             {t("site.quotation.decline")}
           </Button>
@@ -371,7 +384,7 @@ function AcceptFlow({
   const explain = useAnswerError();
   const lang = q.language;
   const signs = q.signing.available;
-  const [step, setStep] = React.useState<"who" | "code" | "mark">("who");
+  const [step, setStep] = React.useState<"who" | "code" | "mark" | "ship">("who");
   const [name, setName] = React.useState("");
   const [role, setRole] = React.useState("");
   const [start, setStart] = React.useState<SigningStart | null>(null);
@@ -409,7 +422,7 @@ function AcceptFlow({
     run(async () => {
       if (!signs) {
         await confirmAccept(token, lang, who);
-        onDone();
+        setStep("ship");
         return;
       }
       const s = await startAccept(token, lang, who);
@@ -433,7 +446,8 @@ function AcceptFlow({
         ...who,
         ...(card === "DRAWN" && mark ? { mark_image_b64: mark } : {}),
       });
-      onDone();
+      // Accepted. The shipment questions are next, and optional (E2E-37).
+      setStep("ship");
     });
 
   return (
@@ -442,12 +456,13 @@ function AcceptFlow({
         <>
           <div className="grid gap-3 sm:grid-cols-2">
             <Input label={t("site.quotation.name")} value={name} onChange={(e) => setName(e.target.value)} maxLength={200} autoComplete="name" required />
+            {/* No example in the box (E2E-35): a placeholder is a format hint,
+                and "Finance Manager" read as an answer already given. */}
             <Input
               label={t("site.quotation.role")}
               value={role}
               onChange={(e) => setRole(e.target.value)}
               maxLength={120}
-              placeholder={t("site.quotation.rolePlaceholder")}
               autoComplete="organization-title"
             />
           </div>
@@ -461,6 +476,8 @@ function AcceptFlow({
             </Button>
           </div>
         </>
+      ) : step === "ship" ? (
+        <ShipmentStep token={token} lang={lang} onDone={onDone} />
       ) : step === "code" ? (
         <>
           {start ? <p className="text-sm">{t("site.quotation.codeSent", { email: start.signer.email_masked })}</p> : null}
@@ -532,6 +549,82 @@ function AcceptFlow({
           {note}
         </p>
       ) : null}
+      {error ? (
+        <p role="alert" className="text-sm font-medium text-[rgb(var(--bad))]">
+          {error}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+/**
+ * After accepting: three optional questions that start the operations file
+ * (E2E-37, owner answer 12). When the cargo is ready, and a name and a phone
+ * at pickup and at delivery. Skip is always there, and the acceptance stands
+ * whatever happens here: a failed send says so and still lets them go on.
+ */
+function ShipmentStep({ token, lang, onDone }: { token: string; lang: PublicQuotation["language"]; onDone: () => void }) {
+  const { t } = useTranslation();
+  const [v, setV] = React.useState<Required<ShipmentAnswers>>({
+    cargo_ready_date: "",
+    pickup_contact_name: "",
+    pickup_contact_phone: "",
+    delivery_contact_name: "",
+    delivery_contact_phone: "",
+  });
+  const [busy, setBusy] = React.useState(false);
+  const [error, setError] = React.useState<string | null>(null);
+  const set = (k: keyof ShipmentAnswers) => (e: React.ChangeEvent<HTMLInputElement>) => setV((s) => ({ ...s, [k]: e.target.value }));
+  const given = Object.fromEntries(Object.entries(v).map(([k, x]) => [k, x.trim()]).filter(([, x]) => x !== "")) as ShipmentAnswers;
+  const any = Object.keys(given).length > 0;
+
+  async function send() {
+    setBusy(true);
+    setError(null);
+    try {
+      await sendShipmentAnswers(token, lang, given);
+      onDone();
+    } catch (e) {
+      setError(messageFor(e, t("site.quotation.failed")));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="grid gap-4">
+      <p role="status" className="text-sm font-medium">{t("site.quotation.accepted")}</p>
+      <div>
+        <h3 className="font-semibold tracking-tight">{t("site.quotation.ship.title")}</h3>
+        <p className="mt-1 text-sm text-muted-foreground">{t("site.quotation.ship.body")}</p>
+      </div>
+      <div className="grid gap-1.5 sm:max-w-xs">
+        <label htmlFor="ship-ready" className="field-label">{t("site.quotation.ship.ready")}</label>
+        <DateField
+          id="ship-ready"
+          value={v.cargo_ready_date}
+          onChange={(iso) => setV((s) => ({ ...s, cargo_ready_date: iso }))}
+          placeholder={t("site.quotation.ship.datePlaceholder")}
+          calendarLabel={t("site.quotation.ship.calendar")}
+          inputClassName="field"
+        />
+      </div>
+      {(["pickup", "delivery"] as const).map((end) => (
+        <fieldset key={end} className="grid gap-3 sm:grid-cols-2">
+          <legend className="field-label mb-1">{t(`site.quotation.ship.${end}`)}</legend>
+          <Input label={t("site.quotation.ship.name")} value={v[`${end}_contact_name`]} onChange={set(`${end}_contact_name`)} maxLength={120} autoComplete="off" />
+          <Input label={t("site.quotation.ship.phone")} type="tel" value={v[`${end}_contact_phone`]} onChange={set(`${end}_contact_phone`)} maxLength={40} autoComplete="off" />
+        </fieldset>
+      ))}
+      <div className="flex flex-wrap gap-2">
+        <Button onClick={() => void send()} disabled={!any || busy} loading={busy}>
+          {t("site.quotation.ship.send")}
+        </Button>
+        <Button variant="ghost" onClick={onDone} disabled={busy}>
+          {t("site.quotation.ship.skip")}
+        </Button>
+      </div>
       {error ? (
         <p role="alert" className="text-sm font-medium text-[rgb(var(--bad))]">
           {error}

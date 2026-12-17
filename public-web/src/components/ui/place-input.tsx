@@ -4,9 +4,11 @@ import { tStatic } from "@/lib/i18n";
 import { Spinner } from "@/components/state";
 import { SearchIcon } from "@/components/ui/icons";
 import {
+  candidateKey,
   placeLabel,
   searchPlaces,
   type PlaceCandidate,
+  type PlaceKind,
   type PlacePick,
 } from "@/lib/places-api";
 
@@ -56,6 +58,7 @@ export function PlaceInput({
   required,
   placeholder,
   country,
+  kind,
   className,
 }: {
   id: string;
@@ -69,6 +72,8 @@ export function PlaceInput({
   required?: boolean;
   placeholder?: string;
   country?: string;
+  /** An airport or seaport field searches the app's own list of them (E2E-19). */
+  kind?: PlaceKind;
   className?: string;
 }) {
   const [open, setOpen] = React.useState(false);
@@ -93,7 +98,7 @@ export function PlaceInput({
     const ctl = new AbortController();
     const timer = setTimeout(() => {
       setBusy(true);
-      searchPlaces(q, { country, signal: ctl.signal })
+      searchPlaces(q, { country, kind, signal: ctl.signal })
         .then((r) => {
           shownFor.current = q;
           if (r.status === "UNAVAILABLE") {
@@ -118,7 +123,7 @@ export function PlaceInput({
       clearTimeout(timer);
       ctl.abort();
     };
-  }, [value, country, available]);
+  }, [value, country, kind, available]);
 
   // A click outside closes the list. Pointerdown rather than click so it fires
   // before the input's blur repaints anything.
@@ -134,13 +139,13 @@ export function PlaceInput({
   function choose(c: PlaceCandidate) {
     const label = placeLabel(c);
     shownFor.current = label.trim();
-    setPicked(c.provider_place_id);
+    setPicked(candidateKey(c));
     onChange(label);
-    onPick({
-      provider_place_id: c.provider_place_id,
-      query: label,
-      country: c.country || undefined,
-    });
+    onPick(
+      c.geo_place_id
+        ? { geo_place_id: c.geo_place_id, query: label }
+        : { provider_place_id: c.provider_place_id || "", query: label, country: c.country || undefined },
+    );
     setOpen(false);
     setActive(-1);
   }
@@ -229,7 +234,7 @@ export function PlaceInput({
           >
             {results.map((c, i) => (
               <li
-                key={c.provider_place_id}
+                key={candidateKey(c)}
                 id={`${id}-opt-${i}`}
                 role="option"
                 aria-selected={i === active}

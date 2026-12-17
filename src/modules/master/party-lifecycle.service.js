@@ -326,6 +326,52 @@ async function cloneFromOrigin(c, { kind, targetId, sections = [], actor = {} })
 }
 
 /**
+ * The roles that complete a client's legal details before it is invoiced.
+ * Codes, not names: a tenant renames "Finance" freely, the code stays.
+ */
+const FINANCE_ROLES = ["FINANCE", "CFO", "ACCOUNTANT", "CHIEF_ACCOUNTANT"];
+
+/**
+ * A DRAFT client a won request made without the details the tenant asks for
+ * (E2E-15, owner 17/12/2026: the file opens at once; Finance completes NIU,
+ * RCCM and phone before the first invoice). Tells Finance, by name, what is
+ * missing and where; the person who owns the deal when no one holds a Finance
+ * role. Best-effort: the win and the file stand whatever happens here.
+ *
+ * Returns how many people were told.
+ */
+async function remindToCompleteDraft(c, { clientId, clientName = null, stillRequired = [], fileRef = null, fallbackUserId = null }) {
+  if (!clientId || !stillRequired.length) return 0;
+  try {
+    const { rows } = await c.query(
+      `SELECT DISTINCT u.user_id
+         FROM app_user u
+         JOIN user_role ur ON ur.user_id = u.user_id
+         JOIN role r ON r.role_id = ur.role_id
+        WHERE u.status = 'ACTIVE' AND upper(r.code::text) = ANY($1::text[])`,
+      [FINANCE_ROLES],
+    );
+    const people = rows.map((r) => r.user_id);
+    if (!people.length && fallbackUserId) people.push(fallbackUserId);
+    if (!people.length) return 0;
+    const { notifyMany } = require("../notification/notification.service");
+    const who = clientName || "A new client";
+    await notifyMany(c, people, {
+      eventTypeKey: "client.created",
+      title: `${who}: complete before the first invoice`,
+      body: `Still required: ${stillRequired.join(", ")}.${fileRef ? ` Operations file ${fileRef} is open.` : ""}`,
+      entityRef: `client:${clientId}`,
+      priority: "HIGH",
+      dedupeKey: `client-draft-complete:${clientId}`,
+    });
+    return people.length;
+  } catch (err) {
+    require("../../config/logger").logger.warn({ err, clientId }, "[party] the Finance reminder for a draft client was not sent");
+    return 0;
+  }
+}
+
+/**
  * Called by the master update service when registration_status transitions to
  * ACTIVE: allocate the aux account (idempotent) and refresh compliance. Kept
  * here so both masters share the one activation path (spec §3).
@@ -336,4 +382,5 @@ async function onActivate(c, { kind, partyId }) {
 }
 
 module.exports = {
+  remindToCompleteDraft, FINANCE_ROLES,
   assertActivatable, assertVerifiable, block, unblock, verify, convert, cloneFromOrigin, onActivate };

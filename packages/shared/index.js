@@ -288,3 +288,6 @@ exports.branding = branding;
 // company's), a series' starting number, and the one formatter. Shared because
 // the screen's preview must be the number the server will issue.
 exports.numbering = require("./schemas/numbering");
+// The client's optional shipment answers on the quotation link (E2E-37,
+// 17/12/2026): the link page and the API take the same shape.
+exports.shipmentStart = require("./schemas/shipment-start");

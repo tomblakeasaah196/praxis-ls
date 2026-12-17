@@ -47,7 +47,8 @@ export type PublicQuotation = {
   signature: QuotationSignature | null;
   /** SENT and in date: the only state that takes an answer. */
   open: boolean;
-  signing: { available: boolean; cards: SignCard[] };
+  /** `unavailable`: the tenant signs online but this server cannot right now (E2E-04). */
+  signing: { available: boolean; unavailable?: boolean; cards: SignCard[] };
   decline_reasons: { reason_code: string; label: string }[];
 };
 
@@ -88,3 +89,14 @@ export const confirmAccept = (token: string, lang: QuotationLang, body: { full_n
 
 export const declineQuotation = (token: string, lang: QuotationLang, body: { reason_code: string; note: string | null }) =>
   publicApi<{ declined: boolean }>(`${base(token)}/decline`, { method: "POST", body, ...q(lang) });
+
+/** The client's optional shipment answers after accepting (E2E-37): every field may be left out. */
+export type ShipmentAnswers = {
+  cargo_ready_date?: string;
+  pickup_contact_name?: string;
+  pickup_contact_phone?: string;
+  delivery_contact_name?: string;
+  delivery_contact_phone?: string;
+};
+export const sendShipmentAnswers = (token: string, lang: QuotationLang, body: ShipmentAnswers) =>
+  publicApi<{ saved: boolean }>(`${base(token)}/shipment`, { method: "POST", body, ...q(lang) });

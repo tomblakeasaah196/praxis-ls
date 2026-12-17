@@ -60,6 +60,11 @@ const WRITABLE = new Set([
   // validating against the form it was opened with after the form is
   // republished (0660).
   "service_type_field_set_id",
+  // The client's answers at acceptance (15560, E2E-37): when the cargo is
+  // ready and who to call at each end. Written by the win and the quotation
+  // link (quote_request.shipment-start.js), and editable by Operations.
+  "cargo_ready_date", "pickup_contact_name", "pickup_contact_phone",
+  "delivery_contact_name", "delivery_contact_phone",
 ]);
 
 const insert = (client, data) => insertOne(client, "dossier", data, "*", WRITABLE);

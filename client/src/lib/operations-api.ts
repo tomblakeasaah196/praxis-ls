@@ -1713,6 +1713,12 @@ export type DossierOverview = {
     eta?: string | null;
     ata?: string | null;
     promised_delivery_date?: string | null;
+    /** What the client answered when accepting the quotation (E2E-37). */
+    cargo_ready_date?: string | null;
+    pickup_contact_name?: string | null;
+    pickup_contact_phone?: string | null;
+    delivery_contact_name?: string | null;
+    delivery_contact_phone?: string | null;
     created_at?: string | null;
     client_name?: string | null;
     service_key?: string | null;

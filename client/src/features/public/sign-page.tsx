@@ -124,6 +124,9 @@ const COPY = {
       "Une copie et un certificat d'exécution sont envoyés à l'expéditeur. Vous pouvez fermer cette page.",
     declined: "Refus enregistré.",
     declinedNote: "L'expéditeur en a été informé avec le motif que vous avez indiqué.",
+    signingDown: "La signature en ligne n'est pas disponible pour le moment",
+    signingDownNote:
+      "Votre lien est conservé. Réessayez plus tard, ou répondez à l'e-mail qui vous l'a envoyé et l'expéditeur vous aidera.",
     unavailable: "Ce lien de signature n'est pas valide",
     unavailableNote:
       "Il a peut-être expiré, ou le document a déjà été signé. Contactez directement l'expéditeur.",
@@ -170,6 +173,9 @@ const COPY = {
       "A copy and a certificate of completion go to the sender. You can close this page.",
     declined: "Decline recorded.",
     declinedNote: "The sender has been told, with the reason you gave.",
+    signingDown: "Online signing is not available right now",
+    signingDownNote:
+      "Your link is kept. Try again later, or reply to the email it came with and the sender will help you.",
     unavailable: "This signing link is not valid",
     unavailableNote:
       "It may have expired, or the document may already be signed. Please contact the sender directly.",
@@ -250,7 +256,9 @@ export function SignPage() {
       setVerified(Boolean(r.otp && r.otp.verified_at));
       setGone(null);
     } catch (e) {
-      setGone(errMsg(e));
+      // E2E-04: a server that cannot sign says so; the link itself is fine.
+      const code = e && typeof e === "object" && "code" in e ? String((e as { code?: unknown }).code || "") : "";
+      setGone(code === "SIGNING_UNAVAILABLE" ? "SIGNING_UNAVAILABLE" : errMsg(e));
     }
   }, [token, langParam]);
 
@@ -338,7 +346,11 @@ export function SignPage() {
   if (gone) {
     return (
       <Frame brandName={brand.branding.name} title={c.title}>
-        <Callout tone="warn" title={c.unavailable}>{c.unavailableNote}</Callout>
+        {gone === "SIGNING_UNAVAILABLE" ? (
+          <Callout tone="warn" title={c.signingDown}>{c.signingDownNote}</Callout>
+        ) : (
+          <Callout tone="warn" title={c.unavailable}>{c.unavailableNote}</Callout>
+        )}
       </Frame>
     );
   }

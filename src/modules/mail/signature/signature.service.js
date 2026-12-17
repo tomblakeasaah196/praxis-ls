@@ -165,6 +165,7 @@ function inputsFor(person, entity, profile, template, mailbox, language, identit
     language,
     mailbox: mailbox && mailbox.email_address,
     identity: identity && identity.purpose,
+    document: Boolean(identity && identity.document),
     system: Boolean(system),
     // The team label and the "Sent by" name ARE the render for a shared
     // mailbox, so they belong in the hash like every other rendered input.
@@ -323,10 +324,16 @@ async function resolveFor(client, {
    * is not recorded as working for. `signature.gaps` turns it into a link to
    * the staff record that would settle it.
    */
-  const entitySource = (person && person.entity_id)
-    ? "employee"
-    : ((identity && identity.entity_id) ? "mailbox" : "fallback");
-  const entity = await repo.loadEntity(client, (person && person.entity_id) || (identity && identity.entity_id) || null);
+  // A DOCUMENT sent to a client signs with the entity ON THE DOCUMENT
+  // (E2E-26): a quotation of the Douala company signed with the Mannheim one
+  // told the client the wrong company. That entity outranks the sender's own.
+  const documentEntityId = identity && identity.document === true && identity.entity_id ? identity.entity_id : null;
+  const entitySource = documentEntityId
+    ? "document"
+    : (person && person.entity_id)
+      ? "employee"
+      : ((identity && identity.entity_id) ? "mailbox" : "fallback");
+  const entity = await repo.loadEntity(client, documentEntityId || (person && person.entity_id) || (identity && identity.entity_id) || null);
   // A team render takes the company's template for the MAILBOX's department,
   // never the sender's personal pick: every message from info@ looks the same.
   const template = team
@@ -354,9 +361,14 @@ async function resolveFor(client, {
   // A team render is cached apart from the same person's own signature, per
   // mailbox and per choice, so answering info@ between two personal messages
   // does not throw away (and re-screenshot) either one.
+  // A document render is cached apart from the sender's everyday signature,
+  // per entity, so sending a quotation does not throw away (and re-render)
+  // the card on their ordinary mail.
   const identityKey = system
     ? `system:${(identity && identity.purpose) || "NOTIFICATIONS"}`
-    : (team ? `team:${connectionId}:${userId || "anon"}:${team.signed_by ? "me" : "team"}` : null);
+    : (team
+      ? `team:${connectionId}:${userId || "anon"}:${team.signed_by ? "me" : "team"}`
+      : (documentEntityId ? `document:${documentEntityId}` : null));
   const cacheUser = system || team ? null : userId;
   const extras = { branding, logo, team };
   const cached = await repo.getCached(client, {

@@ -1294,6 +1294,14 @@
     }
   }
 
+  /* Five steps or more: every label only once the strip is wide enough for
+     all of them, so none runs into the next step's number. */
+  @container (max-width: 56rem) {
+    .stepper-many .stepper-label {
+      display: none;
+    }
+  }
+
   /* No container-query support: fall back to showing the labels rather than
      hiding them. An over-full strip is recoverable by reading; a strip of bare
      numbers with no fallback is a wizard that never says what its steps are. */
