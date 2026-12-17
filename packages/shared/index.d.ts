@@ -1822,7 +1822,24 @@ export declare namespace quotation {
   const linkAcceptComplete: z.ZodType<{ code: string; preset_code: "STAMP" | "DRAWN"; full_name: string; role?: string | null; mark_image_b64?: string | null }, unknown>;
   const linkAcceptConfirm: z.ZodType<{ full_name: string; role?: string | null }, unknown>;
   const draftSections: z.ZodTypeAny;
+  /** How a family prints: its lines, one total, or one price typed for it. */
+  const FAMILY_MODES: ReadonlyArray<QuotationFamilyMode>;
+  const DEFAULT_FAMILY_MODE: QuotationFamilyMode;
+  /** Send for Approval on a draft: not asked (null), PENDING, APPROVED, REJECTED. */
+  const APPROVAL_STATES: ReadonlyArray<QuotationApprovalState>;
+  const MAX_NOTES: number;
+  const familyBilling: z.ZodType<Record<string, QuotationFamilyMode>, unknown>;
+  /** A family's typed price spread over its service lines; null when it cannot be. */
+  function spreadFamilyPrice(
+    lines: ReadonlyArray<{ qty?: unknown; unit_price?: unknown; unit_cost?: unknown; is_disbursement?: boolean }>,
+    price: number,
+  ): number[] | null;
+  /** Quotation Settings: the standard Terms, per language. */
+  const termsSettings: z.ZodType<{ terms_en?: string | null; terms_fr?: string | null }, unknown>;
 }
+
+export type QuotationFamilyMode = "LINES" | "TOTAL" | "PRICE";
+export type QuotationApprovalState = "PENDING" | "APPROVED" | "REJECTED";
 
 export type QuotationSectionKey =
   | "cover" | "needs" | "solution" | "scope" | "pricing" | "terms" | "case_stories" | "next_steps";

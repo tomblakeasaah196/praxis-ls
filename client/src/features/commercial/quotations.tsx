@@ -3,15 +3,15 @@
  *
  * Number, company, request, total (money-gated on the server), status, viewed,
  * valid until. Chips: All, Draft, Sent, Accepted, Declined, Expired. One
- * button, New Quotation, and a Templates button that opens the one templates
- * screen. Paged and searched on the server.
+ * button, New Quotation (the templates screen was retired with the Full
+ * Proposal, 17/12/2026). Paged and searched on the server.
  *
  * A row opens the editor at /sales/quotations/<id>. An old `?focus=<id>` link
  * (a notification, an email, the AI) goes there too.
  *
- * The settings button beside New Quotation (SET-08) opens the default margin
- * "Create quotation from a costing" applies, for an approver only (MOD-27
- * `approve`). `?settings=open` opens it too: the costing's quotation dialog and
+ * The settings button beside New Quotation opens the standard terms every new
+ * quotation starts with (owner, 17/12/2026; it held the default margin before),
+ * for an approver only (MOD-27 `approve`). `?settings=open` opens it too: the costing's quotation dialog and
  * the old Settings › Commercial address link here.
  */
 import * as React from "react";
@@ -115,12 +115,9 @@ function QuotationsList() {
     <ListPage
       eyebrow={<HubCrumb area="Sales & CRM" to="/sales" />}
       title={tr("Quotations")}
-      description={tr("One priced document per offer, printed as a Full Proposal or a Commercial Extract, sent with a link the client answers on.")}
+      description={tr("One priced document per offer, priced on its worksheet, approved, then sent with a link the client answers on.")}
       action={
         <div className="flex flex-wrap items-center gap-2">
-          <AccessLink to="/sales/quotations/templates" className="btn-surface inline-flex h-9 items-center rounded-lg px-3 text-[13px] no-underline">
-            {tr("Templates")}
-          </AccessLink>
           {newButton}
           {can("approve") && <PageSettingsButton label={tr("Quotation Settings")} onClick={() => setSettingsOpen(true)} />}
         </div>

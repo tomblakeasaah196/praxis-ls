@@ -29,7 +29,7 @@
 const repo = require("./quotation.repo");
 const events = require("./quotation.events");
 const rules = require("./quotation.rules");
-const { assertTransition, computeTotals, normaliseFamilyOrder, COSTING_QUOTABLE, assertLanguage, assertOutput, assertParty, marginSettingOf, appliedMargin } = rules;
+const { assertTransition, computeTotals, normaliseFamilyOrder, COSTING_QUOTABLE, assertLanguage, assertOutput, assertParty, marginSettingOf } = rules;
 const quotationSections = require("./quotation.sections");
 const finalInvoice = require("../../finance/final_invoice/final_invoice.service");
 const numbering = require("../../../services/documents/numbering.service");
@@ -68,9 +68,47 @@ async function saveSettings(client, { data, actor = {} }) {
   return readSettings(client);
 }
 
-/** The margin a quotation priced from a costing applies: the percentage when ON, 0 when OFF or unset (14381). */
-async function targetMargin(client) {
-  return appliedMargin(await readSettings(client));
+/**
+ * The margin a quotation priced from a costing applies: none (owner,
+ * 17/12/2026, E2E-08: "No default. Let us be able to set the individual lines
+ * ourselves"). Every line starts at what the costing says; Sales types the
+ * prices and the worksheet shows the margin as they type. The old setting is
+ * kept, unread, so nothing stored is lost.
+ */
+async function targetMargin() {
+  return 0;
+}
+
+/* ── the standard terms (Quotation Settings, owner 17/12/2026) ──────────────
+ *
+ * `commercial.quotation_terms`: { terms_en, terms_fr }. A new quotation starts
+ * with the one in its language; Sales may change it on that quotation.
+ */
+const TERMS_KEY = "quotation_terms";
+
+async function readTerms(client) {
+  const v = await getSetting(client, MARGIN_SECTION, TERMS_KEY, null);
+  const o = v && typeof v === "object" && !Array.isArray(v) ? v : {};
+  const text = (x) => (typeof x === "string" && x.trim() ? x : null);
+  return { terms_en: text(o.terms_en), terms_fr: text(o.terms_fr) };
+}
+
+async function saveTerms(client, { data, actor = {} }) {
+  const settingService = require("../../security/setting/setting.service");
+  const value = { terms_en: data.terms_en || null, terms_fr: data.terms_fr || null };
+  await settingService.put(client, { section: MARGIN_SECTION, key: TERMS_KEY, value, actor });
+  return readTerms(client);
+}
+
+const termsIn = (std, language) => (language === "FR" ? std.terms_fr : std.terms_en);
+
+/** The payment days a new quotation starts with: its client's, else its prospect's. */
+async function partyPaymentDays(client, { clientId, leadId }) {
+  const { rows } = clientId
+    ? await client.query("SELECT payment_terms_days FROM client_master WHERE client_id = $1", [clientId])
+    : leadId ? await client.query("SELECT payment_terms_days FROM lead WHERE lead_id = $1", [leadId]) : { rows: [] };
+  const d = rows[0] ? rows[0].payment_terms_days : null;
+  return d === null || d === undefined ? null : Number(d);
 }
 
 async function replaceLines(client, id, lines) {
@@ -80,7 +118,7 @@ async function replaceLines(client, id, lines) {
     /// eslint-disable-next-line no-await-in-loop
     // container_type_ref_id (0663): which box the line was priced for, carried
     // through from the costing sheet so the quote says what it is quoting.
-    await repo.insertLine(client, { quotation_id: id, dictionary_item_id: l.dictionary_item_id || null, label: l.label || "Line", qty: l.qty || 1, unit_price: l.unit_price || 0, is_disbursement: l.is_disbursement === true, tax_code_id: l.is_disbursement === true ? null : l.tax_code_id || null, container_type_ref_id: l.container_type_ref_id || null, client_heading: l.client_heading && String(l.client_heading).trim() ? String(l.client_heading).trim() : null, line_no: i + 1 });
+    await repo.insertLine(client, { quotation_id: id, dictionary_item_id: l.dictionary_item_id || null, label: l.label || "Line", qty: l.qty || 1, unit_price: l.unit_price || 0, unit_cost: l.unit_cost === null || l.unit_cost === undefined || l.unit_cost === "" ? null : Number(l.unit_cost), is_disbursement: l.is_disbursement === true, tax_code_id: l.is_disbursement === true ? null : l.tax_code_id || null, container_type_ref_id: l.container_type_ref_id || null, client_heading: l.client_heading && String(l.client_heading).trim() ? String(l.client_heading).trim() : null, line_no: i + 1 });
   }
 }
 async function recompute(client, id) {
@@ -171,9 +209,17 @@ async function createDraft(client, { data, actor = {} }) {
       // English, unless the caller chose French: one click on the editor
       // switches it (ENG-05). Never both (LNG-01).
       language: data.language || rules.DEFAULT_LANGUAGE,
-      default_output: data.default_output || "FULL",
+      default_output: data.default_output || "EXTRACT",
       template_id: template ? template.template_id : null,
       version: 1,
+      // The worksheet (15550): notes, the standard terms in its language, the
+      // party's payment days, each family printed as one total until chosen.
+      notes: data.notes || null,
+      terms: data.terms !== undefined ? data.terms || null : termsIn(await readTerms(client), data.language || rules.DEFAULT_LANGUAGE),
+      payment_terms_days: data.payment_terms_days !== undefined && data.payment_terms_days !== null
+        ? data.payment_terms_days
+        : await partyPaymentDays(client, { clientId, leadId: lead ? lead.lead_id : null }),
+      family_billing: JSON.stringify(rules.normaliseFamilyBilling(data.family_billing)),
     });
     // The sections: the template's, Your Needs from the request and discovery,
     // then whatever the caller wrote over them.
@@ -202,18 +248,33 @@ async function createDraft(client, { data, actor = {} }) {
 const PATCHABLE = [
   "client_id", "lead_id", "dossier_id", "costing_id", "currency", "quote_model", "margin_percent", "valid_until",
   "quote_request_id", "family_order", "title", "language", "default_output", "entity_id",
+  "notes", "terms", "payment_terms_days", "family_billing",
 ];
 
 async function updateDraft(client, { id, patch = {}, lines = null, actor = {} }) {
   const before = await repo.get(client, id);
   if (!before) throw new AppError("NOT_FOUND", "Quotation not found", 404);
   if (before.status !== "DRAFT") throw new AppError("LOCKED", "Only a DRAFT quotation can be edited", 422);
+  rules.assertEditable(before);
   assertLanguage(patch.language);
   assertOutput(patch.default_output);
   await atomically(client, async () => {
     const fields = {};
     for (const k of PATCHABLE) if (patch[k] !== undefined) fields[k] = patch[k];
     if (fields.family_order !== undefined) fields.family_order = fields.family_order ? JSON.stringify(normaliseFamilyOrder(fields.family_order)) : null;
+    if (fields.family_billing !== undefined) fields.family_billing = JSON.stringify(rules.normaliseFamilyBilling(fields.family_billing));
+    // The standard terms follow a change of language while nobody has edited
+    // them: a quotation switched to French reads the French standard text.
+    if (fields.language && fields.language !== rules.languageOf(before) && fields.terms === undefined) {
+      const std = await readTerms(client);
+      const was = termsIn(std, rules.languageOf(before));
+      if (!before.terms || (was && before.terms.trim() === was.trim())) fields.terms = termsIn(std, fields.language);
+    }
+    // Any change after approval sends it back for approval (owner, 17/12/2026).
+    const changed = Object.keys(fields).length > 0 || Array.isArray(lines) || Array.isArray(patch.sections);
+    if (changed && before.approval_state === "APPROVED") {
+      Object.assign(fields, { approval_state: null, approval_note: null, approval_decided_at: null });
+    }
     if (fields.quote_request_id !== undefined || patch.opportunity_id !== undefined) {
       fields.quote_request_id = await resolveQuoteRequest(client, {
         quoteRequestId: fields.quote_request_id !== undefined ? fields.quote_request_id : before.quote_request_id,
@@ -313,6 +374,7 @@ async function transition(client, { id, to, entityId = null, actor = {} }) {
   const before = await repo.get(client, id);
   if (!before) throw new AppError("NOT_FOUND", "Quotation not found", 404);
   assertTransition(before.status, to);
+  if (to === "SENT") rules.assertApprovedToSend(before);
   return atomically(client, async () => {
     let row;
     if (to === "SENT") {
@@ -493,10 +555,10 @@ async function priceCosting(client, costingId) {
       { status: link.costing.status },
     );
   }
-  const setting = await readSettings(client);
-  const margin = appliedMargin(setting);
+  // No default margin (E2E-08): every line starts at what the costing says.
+  const margin = await targetMargin();
   const vat = await vatRate(client);
-  return { link, margin, marginEnabled: setting.enabled, vat, priced: priceCostingLines(link.lines, { targetMarginPercent: margin, vatRatePercent: vat }) };
+  return { link, margin, marginEnabled: false, vat, priced: priceCostingLines(link.lines, { targetMarginPercent: margin, vatRatePercent: vat }) };
 }
 
 /** A billed line as the quotation stores it. */
@@ -524,7 +586,11 @@ async function fromCostingPreview(client, { costingId }) {
 
 async function buildPreview(client, costingId) {
   const { link, margin, marginEnabled, vat, priced } = await priceCosting(client, costingId);
-  const c = link.costing;
+  // E2E-03: a costing that does not name its request still answers the one
+  // Sales asked it for through a costing request.
+  const c = link.costing.quote_request_id
+    ? link.costing
+    : { ...link.costing, quote_request_id: (await repo.requestOfCosting(client, link.costing.costing_id)) || null };
   const requests = await repo.openQuoteRequests(client, c.client_id);
   // ENG-04: a sheet priced for a request answers that request, a prospect's
   // included, so it is listed and suggested whatever the client's others are.
@@ -569,11 +635,17 @@ async function createFromCosting(client, { costingId, quoteRequestId = undefined
   const simulation = require("../margin_simulation/margin_simulation.service");
   const { preview, priced } = await buildPreview(client, costingId);
   const c = preview.costing;
-  const requestId = quoteRequestId === undefined ? preview.suggested_quote_request_id : quoteRequestId;
+  const requestId = quoteRequestId === undefined ? preview.suggested_quote_request_id || c.quote_request_id || null : quoteRequestId;
+  // E2E-03: the prospect and the client come from the request the costing
+  // priced when the costing itself names none (a request priced before any
+  // file), so "Prepared For" is never blank and Send never refuses for it.
+  const asked = requestId ? await repo.quoteRequestHead(client, requestId) : null;
+  const leadId = c.lead_id || (asked && asked.lead_id) || null;
+  const partyClientId = c.client_id || (asked && asked.client_id) || null;
   const id = await atomically(client, async () => {
     const q = await createDraft(client, {
       data: {
-        entity_id: c.entity_id, client_id: c.client_id, lead_id: c.lead_id || null, dossier_id: c.dossier_id, costing_id: c.costing_id,
+        entity_id: c.entity_id || (asked && asked.entity_id) || null, client_id: partyClientId, lead_id: leadId, dossier_id: c.dossier_id, costing_id: c.costing_id,
         currency: c.currency, margin_percent: preview.target_margin_percent, valid_until: validUntil,
         quote_request_id: requestId || null, family_order: c.family_order || null,
         created_from: "COSTING", own_cost_total: preview.floor.own_cost_total,
@@ -657,6 +729,89 @@ async function listPage(client, q = {}, { canSeeFinancials = false } = {}) {
   };
 }
 
+/* ── approval (owner, 17/12/2026) ──────────────────────────────────────────
+ *
+ * "Approval workflow should be created in approval chains, we create and send
+ * for approval. Start with routing to CEO." A DRAFT is sent for approval; the
+ * Quotation chain (15550, Approvals > Chains, CEO first) decides it; only an
+ * APPROVED draft is sent to the client. The state lives beside the status, so
+ * the lifecycle (DRAFT, SENT, ...) is unchanged. While PENDING the draft is
+ * locked; Withdraw unlocks it. A rejection keeps the approver's reason on the
+ * draft until it is sent for approval again. Any change after approval clears
+ * it (updateDraft).
+ */
+const APPROVAL_EVENT = "quotation.submitted";
+
+/** The amount the chain's thresholds read: the total with VAT, in XAF only. */
+const approvalAmount = (q) => (String(q.currency || "XAF").toUpperCase() === "XAF" ? Number(q.total_ttc) || 0 : null);
+
+async function submitForApproval(client, { id, actor = {} }) {
+  const before = await repo.get(client, id);
+  if (!before) throw new AppError("NOT_FOUND", "Quotation not found", 404);
+  if (before.status !== "DRAFT") throw new AppError("BAD_STATE", "Only a draft quotation is sent for approval", 422, { status: before.status });
+  if (before.approval_state === "PENDING") throw new AppError("QUOTATION_AWAITING_APPROVAL", "This quotation is already waiting for approval", 409);
+  if (before.approval_state === "APPROVED") throw new AppError("QUOTATION_ALREADY_APPROVED", "This quotation is already approved. Send it to the client.", 409);
+  assertParty(before);
+  const lines = await repo.listLines(client, id);
+  if (!lines.length) throw new AppError("QUOTATION_NO_LINES", "Add at least one line before sending this quotation for approval", 422);
+  const executor = require("../../../services/workflow/executor");
+  await atomically(client, async () => {
+    await repo.update(client, id, { approval_state: "PENDING", approval_note: null, approval_requested_at: new Date(), approval_decided_at: null });
+    const started = await executor.start(client, {
+      eventTypeKey: APPROVAL_EVENT, entityRef: ref(id), amountXaf: approvalAmount(before), actorUserId: actor.user_id || null,
+    });
+    // No chain applies (retired, or none above this amount): approved as it stands.
+    if (started && started.autoApproved && !started.alreadyPending) {
+      await repo.update(client, id, { approval_state: "APPROVED", approval_decided_at: new Date() });
+    }
+    await audit(client, {
+      actorUserId: actor.user_id || null, action: "quotation.submitted", moduleKey: events.MODULE, entityRef: ref(id),
+      after: { approval_state: started && started.autoApproved && !started.alreadyPending ? "APPROVED" : "PENDING", total_ttc: Number(before.total_ttc) || 0, currency: before.currency },
+    });
+  });
+  return get(client, id);
+}
+
+async function withdrawApproval(client, { id, actor = {} }) {
+  const before = await repo.get(client, id);
+  if (!before) throw new AppError("NOT_FOUND", "Quotation not found", 404);
+  if (before.approval_state !== "PENDING") throw new AppError("QUOTATION_NOT_AWAITING", "This quotation is not waiting for approval", 409);
+  const executor = require("../../../services/workflow/executor");
+  await atomically(client, async () => {
+    await executor.closeForEntity(client, ref(id), { note: "Withdrawn by Sales to change the quotation." });
+    await repo.update(client, id, { approval_state: null, approval_requested_at: null });
+    await audit(client, { actorUserId: actor.user_id || null, action: "quotation.approval_withdrawn", moduleKey: events.MODULE, entityRef: ref(id), after: { approval_state: null } });
+  });
+  return get(client, id);
+}
+
+/** The chain cleared: the draft may now be sent. */
+async function approvedByChain(client, { id, actor = {} }) {
+  const row = await repo.get(client, id);
+  if (!row || row.status !== "DRAFT") return null;
+  const out = await repo.update(client, id, { approval_state: "APPROVED", approval_note: null, approval_decided_at: new Date() });
+  await audit(client, { actorUserId: actor.user_id || null, action: "quotation.approved", moduleKey: events.MODULE, entityRef: ref(id), after: { approval_state: "APPROVED" } });
+  return out;
+}
+
+/** The chain refused: back to Sales with the approver's reason (owner, Q10). */
+async function rejectedByChain(client, { id, actor = {} }) {
+  const row = await repo.get(client, id);
+  if (!row || row.status !== "DRAFT") return null;
+  const { rows } = await client.query(
+    "SELECT note FROM approval_task WHERE entity_ref = $1 AND status = 'REJECTED' ORDER BY acted_at DESC NULLS LAST, created_at DESC LIMIT 1",
+    [ref(id)],
+  );
+  const note = rows[0] && rows[0].note ? String(rows[0].note).slice(0, 2000) : null;
+  const out = await repo.update(client, id, { approval_state: "REJECTED", approval_note: note, approval_decided_at: new Date() });
+  await audit(client, { actorUserId: actor.user_id || null, action: "quotation.approval_rejected", moduleKey: events.MODULE, entityRef: ref(id), after: { approval_state: "REJECTED", note } });
+  return out;
+}
+
+const onApproved = require("../../../services/workflow/on-approved");
+onApproved.register("quotation", (client, { id, actor }) => approvedByChain(client, { id, actor: actor || {} }), { atomic: true });
+onApproved.registerReject("quotation", (client, { id, actor }) => rejectedByChain(client, { id, actor: actor || {} }));
+
 /** Decline recorded by staff (§3.4 "Decline with a reason"): the reason from the same list the link offers. */
 async function declineByStaff(client, { id, reasonCode, note = null, actor = {} }) {
   const { chosenReason } = require("../../portal/portal_signing");
@@ -673,5 +828,6 @@ async function declineReasons(client) {
 
 module.exports = {
   createDraft, updateDraft, transition, accept, convert, decline, declineByStaff, declineReasons, fromCostingPreview, createFromCosting, get, list, listPage,
-  targetMargin, readSettings, saveSettings, resolveQuoteRequest, issue, ensureRequest, strip, requestFull,
+  targetMargin, readSettings, saveSettings, readTerms, saveTerms, resolveQuoteRequest, issue, ensureRequest, strip, requestFull,
+  submitForApproval, withdrawApproval, approvedByChain, rejectedByChain, APPROVAL_EVENT,
 };

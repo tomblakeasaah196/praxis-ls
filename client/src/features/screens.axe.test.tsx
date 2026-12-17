@@ -63,7 +63,6 @@ import { isGated } from "./vault/shared";
 import { DocumentsPage } from "./vault/documents";
 import { QuotationsPage } from "./commercial/quotations";
 import { QuotationEditorPage } from "./commercial/quotation-editor";
-import { QuotationTemplatesPage } from "./commercial/quotation-templates";
 import { MarginSimulationsPage } from "./commercial/margin-simulations";
 import { ExtraChargeSimulationsPage } from "./commercial/extra-charge-simulations";
 import { PricingVariancePage } from "./commercial/pricing-variance";
@@ -405,23 +404,6 @@ const LEAD_ROWS = [
 ];
 
 const QUOTATION_ID = "0f0e0d0c-0b0a-4908-8706-050403020100";
-const QUOTATION_SECTIONS = [
-  "cover",
-  "about_us",
-  "needs",
-  "solution",
-  "scope",
-  "pricing",
-  "terms",
-  "case_stories",
-  "next_steps",
-].map((k) => ({
-  section_key: k,
-  enabled: true,
-  body_en: k === "solution" ? "Door to door, every week." : null,
-  body_fr: null,
-  story_ids: [],
-}));
 const QUOTATION = {
   quotation_id: QUOTATION_ID,
   doc_number: "QT-2026-001",
@@ -437,8 +419,14 @@ const QUOTATION = {
   quote_model: "HT_ON_TOP",
   language: "EN",
   languages: ["EN", "FR"],
-  default_output: "FULL",
-  template_id: "t1",
+  default_output: "EXTRACT",
+  template_id: null,
+  notes: "- Door to door\n- Weekly sailings",
+  terms: "1. Payment in 30 days",
+  payment_terms_days: 30,
+  family_billing: {},
+  approval_state: null,
+  approval_note: null,
   total_ht: 1_000_000,
   total_ttc: 1_192_500,
   margin_percent: null,
@@ -450,12 +438,13 @@ const QUOTATION = {
       dictionary_item_id: null,
       label: "Road haulage",
       qty: 1,
+      unit_cost: 800_000,
       unit_price: 1_000_000,
       is_disbursement: false,
       tax_code_id: null,
     },
   ],
-  sections: QUOTATION_SECTIONS,
+  sections: [],
   quote_request: {
     quote_request_id: "r1",
     public_ref: "SQ-2026-0042",
@@ -469,19 +458,6 @@ const QUOTATION = {
   open_revision_id: null,
   share_active: false,
 };
-const QUOTATION_TEMPLATES = [
-  {
-    template_id: "t1",
-    name: "Standard",
-    service_type_ids: [],
-    is_default: true,
-    active: true,
-    sections: Object.fromEntries(
-      QUOTATION_SECTIONS.map((s) => [s.section_key, { enabled: true }]),
-    ),
-  },
-];
-
 const LEAD_DOSSIER = {
   lead: {
     lead_id: "l1",
@@ -796,23 +772,11 @@ const AREAS: Area[] = [
           [`/quotations/${QUOTATION_ID}/preview`]: {
             html: "<p>Preview</p>",
             language: "EN",
-            output: "FULL",
           },
           [`/quotations/${QUOTATION_ID}`]: QUOTATION,
-          "/quotations/templates": QUOTATION_TEMPLATES,
-          "/quotations/settings": { enabled: true, target_margin_percent: 20 },
         },
         populatedProof: /QT-2026-001/,
         states: ["loading", "error", "populated"],
-      },
-      {
-        name: "Quotation templates",
-        render: () => <QuotationTemplatesPage />,
-        routes: {
-          "/quotations/templates": QUOTATION_TEMPLATES,
-          "/quote-requests/services": [],
-        },
-        populatedProof: /Standard/,
       },
       {
         name: "Success stories",

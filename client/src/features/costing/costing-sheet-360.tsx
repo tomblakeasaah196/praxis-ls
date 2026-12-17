@@ -20,8 +20,11 @@
  * Pick the file, and the service type, the client, the carrier, the route and
  * the equipment all arrive with it. Press Suggest and the service's standard
  * charge set lands, priced. Fix the quantities and the two rates nobody could
- * know. Submit, validate, approve. If a carrier bills you three weeks later,
- * request an unlock, add the line, and the approver sees exactly what moved.
+ * know. Submit for approval: it goes straight into the Costing approval chain
+ * (E2E-02, owner 17/12/2026; there is no validator and no Validate step any
+ * more), and the sheet says whom it waits on. If a carrier bills you three
+ * weeks later, request an unlock, add the line, and the approver sees exactly
+ * what moved.
  */
 import { AccessLink } from "@/components/ui/access-link";
 import * as React from "react";
@@ -33,7 +36,8 @@ import { useSigningProof } from "@/components/signing/use-signing-proof";
 import type { SigningProof } from "@/lib/signing-proof";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-import { Field, Select } from "@/components/ui/modal";
+import { Field } from "@/components/ui/modal";
+import { Callout } from "@/components/ui/callout";
 import { Input } from "@/components/ui/input";
 import { CurrencySelect } from "@/components/currency-select";
 import { Segmented } from "@/components/ui/segmented";
@@ -60,13 +64,14 @@ import { useFormDraft } from "@/lib/form-draft";
 import { useResource, useList, errMsg } from "@/lib/use-resource";
 import { money, dateFmt } from "@/lib/format";
 import { tr, tv } from "@/lib/i18n";
-import { currencies as ccyLib, quotation as quotationShape } from "@shared";
+import { currencies as ccyLib } from "@shared";
 import { listSalesTaxCodes } from "@/lib/masterdata-api";
 import * as api from "@/lib/costing-api";
 import { LineGrid, VatPanel, TotalsFooter } from "./costing-lines";
 import {
   BLANK_LINE,
   COSTING_BASE,
+  computeTotals,
   defaultVatCode,
   lineKey,
   fromSaved,
@@ -74,12 +79,12 @@ import {
   convertLines,
   statusLabel,
   toPayload,
+  waitingWords,
   withVatDefault,
   type LineDraft,
 } from "./costing-model";
 import { SuggestDialog } from "./costing-suggest";
 import { sendCostingToSales } from "@/lib/costing-request-api";
-import { reportActionError } from "@/lib/action-error";
 import { CreateQuotationButton } from "./create-quotation";
 import { useCan, useCanMove } from "@/lib/route-access";
 import { transitionActions } from "@praxis/shared";
@@ -93,6 +98,9 @@ const TONES: Record<string, Tone> = {
   REJECTED: "bad",
 };
 const tone = (s?: string | null): Tone => TONES[String(s || "")] || "mute";
+
+/** Approved, so Send to Sales and Create Quotation are offered (E2E-02). */
+const APPROVED = new Set(["APPROVED_LOCKED", "UNLOCK_REQUESTED"]);
 
 /* ── The amendment block ───────────────────────────────────────────────────── */
 
@@ -199,6 +207,7 @@ export function CostingSheet360({
   const can = useCan("MOD-46");
   const vat = useResource(() => listSalesTaxCodes(), []);
   const vatCodes = React.useMemo(() => vat.data?.codes || [], [vat.data]);
+  // Names for the trail (who validated an older sheet, who approved).
   const { rows: users } = useList<{
     user_id: string;
     full_name?: string | null;
@@ -208,14 +217,16 @@ export function CostingSheet360({
   const [confirm, confirmUi] = useConfirm();
   const [confirmSign, signUi] = useSigningProof();
   const toast = useToast();
-  const [busy, setBusy] = React.useState(false);
+  // Which slow action is running, so THAT button shows it is working and the
+  // others wait (E2E-34: an eight second Validate with no busy sign).
+  const [pending, setPending] = React.useState<string | null>(null);
+  const busy = pending !== null;
   const [error, setError] = React.useState<string | null>(null);
   const [suggesting, setSuggesting] = React.useState(false);
 
   // The edit buffer. Null until the sheet is loaded, then seeded once.
   const [lines, setLines] = React.useState<LineDraft[] | null>(null);
   const [remarks, setRemarks] = React.useState("");
-  const [validatorId, setValidatorId] = React.useState("");
   const [currency, setCurrency] = React.useState("XAF");
   // The sheet's ONE exchange rate: 1 <currency> = rate XAF. Every line is in
   // `currency`; there is no per-line currency (meeting 5). Kept as the typed
@@ -242,7 +253,6 @@ export function CostingSheet360({
     setLines((c.lines || []).map(fromSaved));
     setRemarks(c.remarks || "");
     setFamilyOrder(Array.isArray(c.family_order) && c.family_order.length ? c.family_order : null);
-    setValidatorId(c.validator_id || "");
     setCurrency(c.currency || "XAF");
     setRateText(
       String(
@@ -264,7 +274,7 @@ export function CostingSheet360({
    */
   const draft = useFormDraft({
     key: `costing:${id}`,
-    values: { lines, remarks, validatorId, currency, rateText, familyOrder },
+    values: { lines, remarks, currency, rateText, familyOrder },
     label: c?.doc_number || tr("Costing sheet"),
     enabled: Boolean(editable && lines),
   });
@@ -277,7 +287,7 @@ export function CostingSheet360({
 
   async function save(): Promise<boolean> {
     if (!lines) return false;
-    setBusy(true);
+    setPending("save");
     setError(null);
     try {
       await api.updateCosting(id, {
@@ -286,7 +296,6 @@ export function CostingSheet360({
         // server only falls back to the Currencies quote when none is given.
         exchange_rate_to_xaf: sheetRate,
         remarks: remarks.trim() || null,
-        validator_id: validatorId || null,
         family_order: familyOrder,
         lines: lines
           .filter((l) => l.label || l.dictionary_item_id)
@@ -301,22 +310,22 @@ export function CostingSheet360({
       setError(errMsg(err));
       return false;
     } finally {
-      setBusy(false);
+      setPending(null);
     }
   }
 
   async function transition(to: api.CostingAction, label: string) {
-    // Validating and approving are signatures: the signer's fingerprint or
-    // face first (the OS prompt is the confirmation — no dialog of ours).
+    // Approving is a signature: the signer's fingerprint or face first (the OS
+    // prompt is the confirmation, no dialog of ours). Submitting is a hand-off.
     let proof: SigningProof | null = null;
-    if (to === "SUBMIT_APPROVAL" || to === "APPROVE") {
+    if (to === "APPROVE") {
       proof = await confirmSign({
         entityRef: `costing:${id}`,
         docType: "COSTING",
       });
       if (!proof) return;
     }
-    setBusy(true);
+    setPending(to);
     setError(null);
     try {
       await api.setCostingStatus(id, to, proof);
@@ -325,8 +334,38 @@ export function CostingSheet360({
     } catch (err) {
       setError(errMsg(err));
     } finally {
-      setBusy(false);
+      setPending(null);
     }
+  }
+
+  /** Run one slow action with its own busy sign and its error on the sheet. */
+  async function run(key: string, work: () => Promise<void>) {
+    setPending(key);
+    setError(null);
+    try {
+      await work();
+    } catch (err) {
+      setError(errMsg(err));
+    } finally {
+      setPending(null);
+    }
+  }
+
+  /** Submit for approval: save first if there are edits, then into the chain. */
+  async function submitForApproval() {
+    if (dirty) {
+      const ok = await confirm({
+        title: tr("Save your changes and submit?"),
+        body: tr(
+          "The lines you have edited are not saved yet. They are saved first, then the costing goes for approval.",
+        ),
+        confirmLabel: tr("Save and Submit"),
+        cancelLabel: tr("Go back"),
+      });
+      if (!ok) return;
+      if (!(await save())) return;
+    }
+    await transition("SUBMIT_APPROVAL", tr("Submitted for approval"));
   }
 
   async function requestUnlock() {
@@ -359,7 +398,7 @@ export function CostingSheet360({
     if (!canSave) {
       setError(
         tr(
-          "Enter the exchange rate and save before previewing — the preview is printed from the saved costing.",
+          "Enter the exchange rate and save before previewing. The preview is printed from the saved costing.",
         ),
       );
       return false;
@@ -384,7 +423,7 @@ export function CostingSheet360({
     if (!lines || !lines.length || nextRate === sheetRate) return;
     setLines(convertLines(lines, sheetRate, nextRate));
     toast.info(
-      `${lines.length} ${lines.length === 1 ? tr("line converted") : tr("lines converted")} — ${label}`,
+      `${lines.length} ${lines.length === 1 ? tr("line converted") : tr("lines converted")}: ${label}`,
     );
   }
 
@@ -422,7 +461,7 @@ export function CostingSheet360({
       setRateSource(null);
       toast.info(
         tr(
-          "No exchange rate on file for this currency — enter the rate for this costing.",
+          "No exchange rate on file for this currency. Enter the rate for this costing.",
         ),
       );
     }
@@ -452,17 +491,27 @@ export function CostingSheet360({
   const request = !file ? c.request || null : null;
   const canSuggest = Boolean(c.dossier_id || request?.service_type_id);
   const ask = c.costing_request || null;
-  // Sent once it is checked: the statuses Create Quotation is offered on.
+  // E2E-02 (owner, 17/12/2026): Send to Sales and Create Quotation appear only
+  // once the costing is APPROVED, never while it waits.
+  const approved = APPROVED.has(c.status);
   const maySend =
     ask?.status === "IN_PROGRESS" &&
     can("edit") &&
     (lines || []).length > 0 &&
-    quotationShape.COSTING_QUOTABLE.includes(c.status);
-  const validatorName = (uid?: string | null) => {
+    approved;
+  const personName = (uid?: string | null) => {
     if (!uid) return null;
     const u = (users || []).find((x) => x.user_id === uid);
-    return u ? u.full_name || u.email || uid.slice(0, 8) : uid.slice(0, 8);
+    return u ? u.full_name || u.email || null : null;
   };
+  // The approval it waits on, if any: a chain step is decided from Approvals,
+  // so the sheet links there instead of drawing an Approve button the chain
+  // would refuse.
+  const approval = c.approval || null;
+  const inChain = c.status === "SUBMITTED_FOR_APPROVAL" && approval?.in_chain === true;
+  // The header total follows the lines as they are typed (E2E-33), not the
+  // last saved figure.
+  const liveTotal = lines ? computeTotals(lines).total_ttc : (c.totals?.total_ttc ?? null);
 
   const existingKeys = new Set((lines || []).map(lineKey));
 
@@ -475,99 +524,95 @@ export function CostingSheet360({
         label={tr("Print / preview")}
         beforeOpen={beforePreview}
       />
-      {/* ENG-04: the ask from Sales is answered from the sheet it is priced in. */}
+      {/* ENG-04: the ask from Sales is answered from the sheet it is priced in,
+          once the costing is approved (E2E-02). */}
       {maySend && (
         <Button
           variant="outline"
-          disabled={dirty}
-          loading={busy}
-          onClick={async () => {
-            try {
+          disabled={dirty || (busy && pending !== "send")}
+          loading={pending === "send"}
+          onClick={() =>
+            run("send", async () => {
               await sendCostingToSales(ask!.costing_request_id);
               toast.success(tr("Sent to Sales"));
               refresh();
-            } catch (e) {
-              reportActionError(e);
-            }
-          }}
+            })
+          }
         >
           {tr("Send to Sales")}
         </Button>
       )}
-      {/* Meeting 6, G1: one click to a DRAFT quotation, priced directly. */}
-      <CreateQuotationButton
-        costingId={c.costing_id}
-        status={c.status}
-        dirty={dirty}
-      />
+      {/* Meeting 6, G1: one click to a DRAFT quotation, priced directly, once
+          the costing is approved (E2E-02). */}
+      {approved && (
+        <CreateQuotationButton
+          costingId={c.costing_id}
+          status={c.status}
+          dirty={dirty}
+        />
+      )}
       {editable && (
         <>
           <Button
             variant="outline"
             onClick={() => setSuggesting(true)}
-            disabled={!canSuggest}
+            disabled={!canSuggest || busy}
           >
-            {tr("Suggest charges")}
+            {tr("Suggest Charges")}
           </Button>
-          <Button onClick={save} loading={busy} disabled={!dirty || !canSave}>
+          <Button
+            onClick={save}
+            loading={pending === "save"}
+            disabled={!dirty || !canSave || (busy && pending !== "save")}
+          >
             {tr("Save")}
           </Button>
-          {mayMove("SUBMIT_VALIDATION") && (
-          <Button
-            variant="outline"
-            loading={busy}
-            onClick={async () => {
-              if (dirty) {
-                const ok = await confirm({
-                  title: tr("Submit without saving your changes?"),
-                  body: tr(
-                    "The lines you have edited are not saved yet. Save first, then submit.",
-                  ),
-                  confirmLabel: tr("Save and submit"),
-                  cancelLabel: tr("Go back"),
-                });
-                if (!ok) return;
-                await save();
-              }
-              await transition("SUBMIT_VALIDATION", tr("Sent for validation"));
-            }}
-          >
-            {tr("Submit for validation")}
-          </Button>
+          {mayMove("SUBMIT_APPROVAL") && (
+            <Button
+              loading={pending === "SUBMIT_APPROVAL"}
+              disabled={(lines || []).length === 0 || (busy && pending !== "SUBMIT_APPROVAL")}
+              onClick={() => void submitForApproval()}
+            >
+              {tr("Submit for Approval")}
+            </Button>
           )}
         </>
       )}
+      {/* A costing the old flow left waiting for a validator: submitted into
+          the chain the same way, so it is never stranded (E2E-02). */}
       {c.status === "SUBMITTED_FOR_VALIDATION" && mayMove("SUBMIT_APPROVAL") && (
         <Button
-          loading={busy}
-          onClick={() =>
-            transition("SUBMIT_APPROVAL", tr("Validated — sent for approval"))
-          }
+          loading={pending === "SUBMIT_APPROVAL"}
+          disabled={busy && pending !== "SUBMIT_APPROVAL"}
+          onClick={() => void transition("SUBMIT_APPROVAL", tr("Submitted for approval"))}
         >
-          {tr("Validate")}
+          {tr("Submit for Approval")}
         </Button>
       )}
-      {c.status === "SUBMITTED_FOR_APPROVAL" && mayMove("APPROVE") && (
+      {/* No approval chain configured: the decision is taken here. In a chain
+          it is taken in Approvals, and the sheet links there instead. */}
+      {c.status === "SUBMITTED_FOR_APPROVAL" && !inChain && mayMove("APPROVE") && (
         <Button
-          loading={busy}
-          onClick={() => transition("APPROVE", tr("Costing approved"))}
+          loading={pending === "APPROVE"}
+          disabled={busy && pending !== "APPROVE"}
+          onClick={() => void transition("APPROVE", tr("Costing approved"))}
         >
           {tr("Approve")}
         </Button>
       )}
-      {["SUBMITTED_FOR_VALIDATION", "SUBMITTED_FOR_APPROVAL"].includes(
-        c.status,
-      ) && mayMove("REJECT") && (
+      {((c.status === "SUBMITTED_FOR_APPROVAL" && !inChain) || c.status === "SUBMITTED_FOR_VALIDATION") &&
+        mayMove("REJECT") && (
         <Button
           variant="outline"
-          loading={busy}
+          loading={pending === "REJECT"}
+          disabled={busy && pending !== "REJECT"}
           onClick={async () => {
             const ok = await confirm({
               title: tr("Reject this costing?"),
               body: tr(
                 "It goes back to the author, who can correct and resubmit it.",
               ),
-              confirmLabel: tr("Reject costing"),
+              confirmLabel: tr("Reject Costing"),
               destructive: true,
             });
             if (ok) await transition("REJECT", tr("Costing rejected"));
@@ -578,43 +623,35 @@ export function CostingSheet360({
       )}
       {c.status === "APPROVED_LOCKED" && mayUnlock("REQUEST_UNLOCK") && (
         <Button variant="outline" onClick={requestUnlock}>
-          {tr("Request unlock")}
+          {tr("Request Unlock")}
         </Button>
       )}
       {c.status === "UNLOCK_REQUESTED" && mayUnlock("UNLOCK") && (
         <>
           <Button
-            loading={busy}
-            onClick={async () => {
-              setBusy(true);
-              try {
+            loading={pending === "UNLOCK"}
+            disabled={busy && pending !== "UNLOCK"}
+            onClick={() =>
+              void run("UNLOCK", async () => {
                 await api.unlockCosting(id, "UNLOCK");
                 toast.success(tr("Reopened for editing"));
                 refresh();
-              } catch (err) {
-                setError(errMsg(err));
-              } finally {
-                setBusy(false);
-              }
-            }}
+              })
+            }
           >
-            {tr("Grant unlock")}
+            {tr("Grant Unlock")}
           </Button>
           <Button
             variant="outline"
-            loading={busy}
-            onClick={async () => {
-              setBusy(true);
-              try {
+            loading={pending === "DENY_UNLOCK"}
+            disabled={busy && pending !== "DENY_UNLOCK"}
+            onClick={() =>
+              void run("DENY_UNLOCK", async () => {
                 await api.unlockCosting(id, "DENY_UNLOCK");
-                toast.info(tr("Unlock refused — the costing stays approved"));
+                toast.info(tr("Unlock refused. The costing stays approved."));
                 refresh();
-              } catch (err) {
-                setError(errMsg(err));
-              } finally {
-                setBusy(false);
-              }
-            }}
+              })
+            }
           >
             {tr("Refuse")}
           </Button>
@@ -634,7 +671,6 @@ export function CostingSheet360({
             if (!v) return;
             setLines(v.lines);
             setRemarks(v.remarks);
-            setValidatorId(v.validatorId);
             setFamilyOrder(v.familyOrder ?? null);
             setCurrency(v.currency);
             if (v.rateText) setRateText(v.rateText);
@@ -645,6 +681,33 @@ export function CostingSheet360({
       )}
 
       {error && <ScreenError message={error} what="This action" />}
+
+      {/* E2E-02: whom it waits on, and where that decision is taken. */}
+      {c.status === "SUBMITTED_FOR_APPROVAL" && (
+        <Callout
+          tone="info"
+          title={waitingWords(approval)}
+          action={
+            approval?.in_chain ? (
+              <AccessLink
+                className="text-sm font-medium text-primary-ink underline-offset-2 hover:underline"
+                to={`/control/approvals?focus=${approval.approval_task_id}`}
+              >
+                {tr("Open in Approvals")}
+              </AccessLink>
+            ) : undefined
+          }
+        >
+          {approval?.in_chain
+            ? tr("It is decided in Approvals. Send to Sales and Create Quotation appear once it is approved.")
+            : tr("Send to Sales and Create Quotation appear once it is approved.")}
+        </Callout>
+      )}
+      {c.status === "SUBMITTED_FOR_VALIDATION" && (
+        <Callout tone="warn" title={tr("Sent for validation before that step was retired")}>
+          {tr("There is no validation step any more. Submit it for approval to send it to its approval chain.")}
+        </Callout>
+      )}
 
       {/* Why the sheet is open again, and what it cost last time. */}
       {c.unlock_reason && c.status !== "APPROVED_LOCKED" && (
@@ -694,7 +757,7 @@ export function CostingSheet360({
                     setDirty(true);
                   }}
                 >
-                  {tr("+ Add line")}
+                  {tr("Add Line")}
                 </Button>
               ) : undefined
             }
@@ -720,13 +783,13 @@ export function CostingSheet360({
                 title={tr("No charges yet")}
                 hint={
                   editable
-                    ? "Press Suggest charges to load the standard set for this file's service, then adjust it."
+                    ? "Press Suggest Charges to load the standard set for this file's service, then adjust it."
                     : "This costing has no lines."
                 }
                 action={
                   editable && canSuggest ? (
                     <Button onClick={() => setSuggesting(true)}>
-                      {tr("Suggest charges")}
+                      {tr("Suggest Charges")}
                     </Button>
                   ) : undefined
                 }
@@ -821,8 +884,8 @@ export function CostingSheet360({
             <div className="space-y-3">
               <Field
                 label={tr("Currency")}
-                hint={tr(
-                  "Every line is in this currency — one currency for the whole costing.",
+                about={tr(
+                  "Every line is in this currency: one currency for the whole costing.",
                 )}
               >
                 {editable ? (
@@ -839,8 +902,8 @@ export function CostingSheet360({
               {ccy !== "XAF" && fixedParity && (
                 <Field
                   label={`${tr("Exchange rate")} · 1 ${ccy} =`}
-                  hint={tr(
-                    "Set by treaty, the same on every document — it cannot be changed.",
+                  about={tr(
+                    "Set by treaty, the same on every document. It cannot be changed.",
                   )}
                 >
                   <div className="flex flex-wrap items-center gap-2">
@@ -859,7 +922,7 @@ export function CostingSheet360({
               {ccy !== "XAF" && !fixedParity && (
                 <Field
                   label={`${tr("Exchange rate")} · 1 ${ccy} =`}
-                  hint={
+                  about={
                     rateSource
                       ? `${tr("From")} ${rateSource}. ${tr("Change it to convert every line at once.")}`
                       : tr(
@@ -901,33 +964,8 @@ export function CostingSheet360({
                 </p>
               )}
               <Field
-                label={tr("Validator")}
-                hint={tr("Who this sheet is submitted to")}
-              >
-                {editable ? (
-                  <Select
-                    value={validatorId}
-                    onChange={(e) => {
-                      setValidatorId(e.target.value);
-                      setDirty(true);
-                    }}
-                  >
-                    <option value="">—</option>
-                    {(users || []).map((u) => (
-                      <option key={u.user_id} value={u.user_id}>
-                        {u.full_name || u.email || u.user_id.slice(0, 8)}
-                      </option>
-                    ))}
-                  </Select>
-                ) : (
-                  <p className="text-sm text-foreground">
-                    {validatorName(c.validator_id) || "—"}
-                  </p>
-                )}
-              </Field>
-              <Field
                 label={tr("Remarks")}
-                hint={tr("Context for the validator")}
+                about={tr("Context for the approver")}
               >
                 {editable ? (
                   <Textarea
@@ -939,7 +977,7 @@ export function CostingSheet360({
                     }}
                   />
                 ) : (
-                  <p className="text-sm text-foreground">{c.remarks || "—"}</p>
+                  <p className="text-sm text-foreground">{c.remarks || tr("No remarks")}</p>
                 )}
               </Field>
             </div>
@@ -951,7 +989,7 @@ export function CostingSheet360({
                 <div className="flex justify-between gap-2">
                   <dt className="micro">{tr("Validated")}</dt>
                   <dd className="text-right">
-                    {validatorName(c.validated_by) || "—"}
+                    {personName(c.validated_by)}
                     <span className="micro block">
                       {dateFmt(c.validated_at)}
                     </span>
@@ -962,7 +1000,7 @@ export function CostingSheet360({
                 <div className="flex justify-between gap-2">
                   <dt className="micro">{tr("Approved")}</dt>
                   <dd className="text-right">
-                    {validatorName(c.approver_id) || "—"}
+                    {personName(c.approver_id)}
                     <span className="micro block">
                       {dateFmt(c.approved_at)}
                     </span>
@@ -970,7 +1008,9 @@ export function CostingSheet360({
                 </div>
               )}
               {!c.validated_at && !c.approved_at && (
-                <p className="micro">{tr("Not yet submitted.")}</p>
+                <p className="micro">
+                  {c.status === "DRAFT" ? tr("Not yet submitted.") : waitingWords(approval)}
+                </p>
               )}
             </dl>
           </Panel>
@@ -984,6 +1024,7 @@ export function CostingSheet360({
           currency={ccy}
           exchangeRate={sheetRate}
           existingKeys={existingKeys}
+          vatCodes={vatCodes}
           onClose={() => setSuggesting(false)}
           onImport={(picked) => {
             // Tops up (Q2): only charges not already on the sheet arrive, and a
@@ -1037,7 +1078,7 @@ export function CostingSheet360({
   return (
     <div className="space-y-4">
       <Record360Header
-        title={c.doc_number || tr("Costing — unnumbered draft")}
+        title={c.doc_number || tr("Unnumbered draft")}
         titleClassName="num"
         pills={
           <>
@@ -1069,7 +1110,7 @@ export function CostingSheet360({
         meta={[
           file?.service_name_en || file?.service_type_key || request?.service_name_en || request?.service_type_key,
           file?.rate_provider_name,
-          c.totals ? `${tr("Total")} ${money(c.totals.total_ttc, ccy)}` : null,
+          liveTotal !== null ? `${tr("Total")} ${money(liveTotal, ccy)}` : null,
           c.created_at ? `${tr("Raised")} ${dateFmt(c.created_at)}` : null,
         ]}
         actions={actions}
@@ -1109,7 +1150,7 @@ function UnlockDialog({
       onClose={onClose}
       title={tr("Reopen this costing?")}
       description={tr(
-        "An approver decides. Say what changed — a carrier bill that arrived late, a rate that was wrong — so they can judge it.",
+        "An approver decides. Say what changed (a carrier bill that arrived late, a rate that was wrong) so they can judge it.",
       )}
     >
       <form
@@ -1135,7 +1176,7 @@ function UnlockDialog({
             value={reason}
             onChange={(e) => setReason(e.target.value)}
             placeholder={tr(
-              "Maersk detention — container held 3 days past free time",
+              "Maersk detention: container held 3 days past free time",
             )}
           />
         </Field>
@@ -1145,7 +1186,7 @@ function UnlockDialog({
             {tr("Cancel")}
           </Button>
           <Button type="submit" loading={busy} disabled={!reason.trim()}>
-            {tr("Request unlock")}
+            {tr("Request Unlock")}
           </Button>
         </div>
       </form>
@@ -1174,7 +1215,7 @@ export function CostingSheet360Modal({
       onClose={onClose}
       ownsHistory={false}
       eyebrow={tr("Costing")}
-      title={reference || tr("Draft — unnumbered")}
+      title={reference || tr("Unnumbered draft")}
     >
       <CostingSheet360 id={id} variant="modal" onChanged={onChanged} />
     </RecordSheet>

@@ -102,6 +102,17 @@ const incoterm = z.string().trim().min(1).max(30).transform((v) => v.toUpperCase
 
 const hinterlandDirection = z.enum(HINTERLAND_DIRECTIONS);
 
+/**
+ * The equipment a request asks for (15570): one entry per container TYPE (a
+ * dictionary_ref of kind CONTAINER_TYPE) with how many. Twenty types is more
+ * than any request names; the bound only stops a runaway body.
+ */
+const CONTAINER_LINES_MAX = 20;
+const requestContainer = z.object({
+  container_type_ref_id: z.string().guid(),
+  qty: z.number().int().min(1).max(9999),
+}).strict();
+
 /* ── the desk ─────────────────────────────────────────────────────────────── */
 
 const staffFields = {
@@ -133,6 +144,11 @@ const staffFields = {
   warehouse_location: text(255),
   warehouse_duration: z.enum(WAREHOUSE_DURATIONS).optional().nullable(),
   estimated_weight: z.number().nonnegative().optional().nullable(),
+  // 15570 — what the cargo is packed as, typed once on the request and
+  // carried to Request Costing and to Suggest Charges' quantities.
+  package_count: z.number().int().nonnegative().max(1e7).optional().nullable(),
+  volume_cbm: z.number().nonnegative().max(1e7).optional().nullable(),
+  containers: z.array(requestContainer).max(CONTAINER_LINES_MAX).optional(),
   project_cargo_flag: z.boolean().optional(),
   cargo_description: text(5000),
   additional_notes: text(5000),

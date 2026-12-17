@@ -46,7 +46,6 @@ import {
   durationLabel,
   flowLabel,
   hinterlandLabel,
-  incotermLabel,
   quoteServices,
   serviceNameOf,
   type ClientMatch,
@@ -55,6 +54,9 @@ import {
 import { withClears } from "@/lib/clear-on-edit";
 import { useCan } from "@/lib/route-access";
 import { dateFmt } from "@/lib/format";
+import { listDictRefs, type DictRef } from "@/lib/masterdata-api";
+import { typeLabel } from "@/lib/container-types";
+import { containersOf, incotermText, type RequestContainer } from "./request-facts";
 
 /**
  * What an edit may empty: the boxes the form shows, every one a nullable
@@ -73,6 +75,8 @@ const QUOTE_REQUEST_CLEARABLE = [
   "warehouse_location",
   "warehouse_duration",
   "estimated_weight",
+  "package_count",
+  "volume_cbm",
   "cargo_description",
   "title",
 ] as const;
@@ -150,6 +154,10 @@ export function QuoteRequestForm({
   const [warehouseLocation, setWarehouseLocation] = React.useState("");
   const [warehouseDuration, setWarehouseDuration] = React.useState("");
   const [weight, setWeight] = React.useState("");
+  // 15570 (E2E-18): packages, volume and, for sea freight, the containers.
+  const [packages, setPackages] = React.useState("");
+  const [volume, setVolume] = React.useState("");
+  const [containers, setContainers] = React.useState<RequestContainer[]>([]);
   const [projectCargo, setProjectCargo] = React.useState(false);
   const [cargo, setCargo] = React.useState("");
   // "To be determined", never a silent FOB (meeting 6, item 2.3).
@@ -183,6 +191,9 @@ export function QuoteRequestForm({
     setWarehouseLocation(editing?.warehouse_location ? String(editing.warehouse_location) : "");
     setWarehouseDuration(editing?.warehouse_duration ? String(editing.warehouse_duration) : "");
     setWeight(editing?.estimated_weight != null ? String(editing.estimated_weight) : "");
+    setPackages(editing?.package_count != null ? String(editing.package_count) : "");
+    setVolume(editing?.volume_cbm != null ? String(editing.volume_cbm) : "");
+    setContainers(containersOf(editing?.containers));
     setProjectCargo(Boolean(editing?.project_cargo_flag));
     setCargo(seed(editing?.cargo_description, initial?.cargo_description));
     setIncoterm(editing?.incoterm ? String(editing.incoterm) : "TBD");
@@ -196,6 +207,12 @@ export function QuoteRequestForm({
 
   const list = services.data || [];
   const service = list.find((x) => x.service_type_id === serviceTypeId) || null;
+  // Containers are asked on a sea service, or on any request that already has some.
+  const asksContainers = service?.card === "SEA" || containers.length > 0;
+  const boxTypes = useResource(
+    () => (open && asksContainers ? listDictRefs("CONTAINER_TYPE") : Promise.resolve([] as DictRef[])),
+    [open, asksContainers],
+  );
   // A request converted or closed keeps the client it had (shared rule).
   const relinkable = quoteRequest.canRelink(editing ? String(editing.stage || "") : "NEW");
 
@@ -260,6 +277,10 @@ export function QuoteRequestForm({
       warehouse_location: warehouseLocation || undefined,
       warehouse_duration: warehouseDuration || undefined,
       estimated_weight: weight ? Number(weight) : undefined,
+      package_count: packages.trim() ? Number(packages) : undefined,
+      volume_cbm: volume.trim() ? Number(volume) : undefined,
+      // Only what is complete: a line with no type or no count is not equipment.
+      ...(asksContainers || editing ? { containers: containers.filter((c) => c.container_type_ref_id && c.qty > 0) } : {}),
       project_cargo_flag: projectCargo,
       cargo_description: cargo || undefined,
       incoterm,
@@ -373,7 +394,7 @@ export function QuoteRequestForm({
                 </Button>
               </div>
             ) : !clientId && match?.public_webmail ? (
-              <p className="micro mt-1">{tr("A public webmail address — no client is suggested from its domain.")}</p>
+              <p className="micro mt-1">{tr("A public webmail address, so no client is suggested from its domain.")}</p>
             ) : null}
           </Field>
         </div>
@@ -430,11 +451,11 @@ export function QuoteRequestForm({
             </NativeSelect>
           </Field>
         ) : null}
-        <Field label={tr("Incoterm")} required error={fieldError(errors, "incoterm")} hint={service ? undefined : tr("Choose the service first — it decides which terms are offered.")}>
+        <Field label={tr("Incoterm")} required error={fieldError(errors, "incoterm")} about={service ? undefined : tr("Choose the service first: it decides which terms are offered.")}>
           <NativeSelect value={incoterm} onChange={(e) => setIncoterm(e.target.value)}>
             {termOptions.map((c) => (
               <option key={c} value={c}>
-                {incotermLabel(c)}
+                {incotermText(c)}
               </option>
             ))}
           </NativeSelect>
@@ -467,6 +488,24 @@ export function QuoteRequestForm({
         <Field label={tr("Estimated Weight (Kg)")} error={fieldError(errors, "estimated_weight")}>
           <Input type="number" step="0.01" value={weight} onChange={(e) => setWeight(e.target.value)} />
         </Field>
+        <Field label={tr("Package Count")} error={fieldError(errors, "package_count")}>
+          <Input type="number" inputMode="numeric" min={0} step="1" value={packages} onChange={(e) => setPackages(e.target.value)} />
+        </Field>
+        {/* @prose:keep m³ is a unit symbol, written lower case in any title */}
+        <Field label={tr("Volume (m³)")} error={fieldError(errors, "volume_cbm")}>
+          <Input type="number" inputMode="decimal" min={0} step="0.001" value={volume} onChange={(e) => setVolume(e.target.value)} />
+        </Field>
+        {asksContainers ? (
+          <div className="sm:col-span-2">
+            <ContainersField
+              value={containers}
+              onChange={setContainers}
+              types={boxTypes.data || []}
+              loading={boxTypes.loading}
+              error={fieldError(errors, "containers")}
+            />
+          </div>
+        ) : null}
         <Field label={tr("Project Cargo")}>
           <NativeSelect value={projectCargo ? "yes" : "no"} onChange={(e) => setProjectCargo(e.target.value === "yes")}>
             <option value="no">{tr("No")}</option>
@@ -482,6 +521,85 @@ export function QuoteRequestForm({
 
       {editing ? <AttachmentsPanel requestId={String(editing.quote_request_id)} /> : null}
     </Modal>
+  );
+}
+
+/**
+ * The containers a sea request asks for (E2E-18): how many of which type,
+ * one line per type ("2 × 40' High Cube"). The types are the company's own
+ * container types, the list the file's equipment and the rate cards use, so
+ * Suggest Charges prices the box the desk picked.
+ */
+function ContainersField({
+  value,
+  onChange,
+  types,
+  loading,
+  error,
+}: {
+  value: RequestContainer[];
+  onChange: (next: RequestContainer[]) => void;
+  types: DictRef[];
+  loading: boolean;
+  error?: string;
+}) {
+  const active = types.filter((t) => t.is_active !== false);
+  const used = new Set(value.map((v) => v.container_type_ref_id));
+  const set = (i: number, patch: Partial<RequestContainer>) =>
+    onChange(value.map((v, j) => (j === i ? { ...v, ...patch } : v)));
+  return (
+    <Field
+      label={tr("Containers")}
+      error={error}
+      about={tr("How many containers of each type. Suggest Charges fills the per-container quantities from them.")}
+    >
+      <div className="space-y-2">
+        {value.map((c, i) => (
+          <div key={i} className="flex flex-wrap items-center gap-2">
+            <Input
+              type="number"
+              inputMode="numeric"
+              min={1}
+              step="1"
+              className="w-24"
+              aria-label={tr("Number of Containers")}
+              value={c.qty ? String(c.qty) : ""}
+              onChange={(e) => set(i, { qty: Math.max(0, Math.floor(Number(e.target.value) || 0)) })}
+            />
+            <span aria-hidden className="text-muted-foreground">×</span>
+            <NativeSelect
+              className="min-w-0 flex-1"
+              aria-label={tr("Container Type")}
+              value={c.container_type_ref_id}
+              disabled={loading}
+              onChange={(e) => set(i, { container_type_ref_id: e.target.value })}
+            >
+              <option value="">{loading ? tr("Loading…") : tr("Choose a type")}</option>
+              {active
+                .filter((t) => t.ref_id === c.container_type_ref_id || !used.has(t.ref_id))
+                .map((t) => (
+                  <option key={t.ref_id} value={t.ref_id}>
+                    {typeLabel(t)}
+                  </option>
+                ))}
+            </NativeSelect>
+            {/* @access:open removes a line from this form; nothing is written until the form is saved */}
+            <Button variant="ghost" size="sm" onClick={() => onChange(value.filter((_, j) => j !== i))}>
+              {tr("Remove")}
+            </Button>
+          </div>
+        ))}
+        {/* @access:open adds a line to this form; nothing is written until the form is saved */}
+        <Button
+          variant="outline"
+          size="sm"
+          disabled={value.length >= 20}
+          onClick={() => onChange([...value, { container_type_ref_id: "", qty: 1 }])}
+        >
+          {tr("Add Containers")}
+        </Button>
+      </div>
+    </Field>
   );
 }
 

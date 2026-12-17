@@ -19,13 +19,13 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | Alias | Prefer | Raised |
 |---|---|---|
 | `BAD_AMOUNT` | `INVALID_AMOUNT` | 16× |
-| `BAD_STATE` | `BAD_STATUS` | 37× |
+| `BAD_STATE` | `BAD_STATUS` | 38× |
 | `EMPLOYEE_NOT_FOUND` | `NOT_FOUND` | 3× |
 | `FORBIDDEN` | `PERMISSION_DENIED` | 11× |
 | `NOT_A_MEMBER` | `PERMISSION_DENIED` | 7× |
 | `NOT_YOURS` | `PERMISSION_DENIED` | 3× |
 
-## All codes (899)
+## All codes (905)
 
 | Code | Status | Raised | Alias of |
 |---|---|---|---|
@@ -76,6 +76,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `ALREADY_SENT` | 409 | 2× | — |
 | `ALREADY_SETTLED` | 409 | 3× | — |
 | `ALREADY_SIGNED` | 409 | 5× | — |
+| `ALREADY_SUBMITTED` | 422 | 1× | — |
 | `ALSO_NOTIFY_INACTIVE` | 422 | 1× | — |
 | `APPROVAL_PENDING` | 422 | 1× | — |
 | `ARCHIVED_RETENTION` | 409 | 1× | — |
@@ -150,7 +151,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `BAD_SECTION` | — | 1× | — |
 | `BAD_SIGNATURE` | 422 | 1× | — |
 | `BAD_SNAPSHOT_TARGET` | 500 | 1× | — |
-| `BAD_STATE` | 400, 409, 422 | 37× | `BAD_STATUS` |
+| `BAD_STATE` | 400, 409, 422 | 38× | `BAD_STATUS` |
 | `BAD_STATUS` | 422 | 6× | — |
 | `BAD_STEP` | 422 | 1× | — |
 | `BAD_STORAGE_BUFFER` | 400 | 4× | — |
@@ -165,7 +166,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `BAD_TOTALS` | 422 | 1× | — |
 | `BAD_TRAINING_MODE` | — | 1× | — |
 | `BAD_TRANSITION` | 409, 422 | 3× | — |
-| `BAD_VALUE` | 400, 422 | 14× | — |
+| `BAD_VALUE` | 400, 422 | 15× | — |
 | `BAD_WINDOW` | 422 | 2× | — |
 | `BASE_CURRENCY` | 409, 422 | 2× | — |
 | `BASE_CURRENCY_CORRUPT` | — | 1× | — |
@@ -210,6 +211,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `COMPLIANCE_BLOCKED` | 409 | 4× | — |
 | `CONFLICT` | 409 | 3× | — |
 | `CONTAINERS_DISABLED` | 422 | 1× | — |
+| `CONTAINER_TYPE_UNKNOWN` | 422 | 1× | — |
 | `CONTRACT_INCOMPLETE` | 422 | 1× | — |
 | `CONTRACT_NOT_ISSUED` | 422 | 1× | — |
 | `CONTRACT_NOT_OPEN` | 422 | 2× | — |
@@ -485,7 +487,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NOT_EDITABLE` | 400 | 1× | — |
 | `NOT_ELIGIBLE` | 403 | 4× | — |
 | `NOT_ENABLED` | 400 | 4× | — |
-| `NOT_FOUND` | 404, 422 | 913× | — |
+| `NOT_FOUND` | 404, 422 | 915× | — |
 | `NOT_GROUP_ADMIN` | 403 | 1× | — |
 | `NOT_GROUP_OWNER` | 403 | 2× | — |
 | `NOT_IN_TRASH` | 409 | 1× | — |
@@ -588,7 +590,6 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NO_TENANT_CONTEXT` | 500 | 7× | — |
 | `NO_TREASURY_ACCOUNT` | 422 | 1× | — |
 | `NO_USER_ACCOUNT` | — | 2× | — |
-| `NO_VALIDATOR` | 422 | 1× | — |
 | `NO_VAT_ACCOUNT` | 422 | 2× | — |
 | `NO_VAT_RATE` | — | 1× | — |
 | `NO_WEBSITE_INBOX` | 422 | 1× | — |
@@ -709,9 +710,14 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `QUERY_ALREADY_SANCTIONED` | 409 | 1× | — |
 | `QUERY_EMPLOYEE_MISMATCH` | 422 | 1× | — |
 | `QUEUE_UNAVAILABLE` | 503 | 1× | — |
+| `QUOTATION_ALREADY_APPROVED` | 409 | 1× | — |
 | `QUOTATION_ANSWERED` | 409 | 3× | — |
+| `QUOTATION_AWAITING_APPROVAL` | 409, 422 | 2× | — |
 | `QUOTATION_EXPIRED` | 409 | 3× | — |
 | `QUOTATION_MAIL_FAILED` | — | 1× | — |
+| `QUOTATION_NOT_APPROVED` | 422 | 1× | — |
+| `QUOTATION_NOT_AWAITING` | 409 | 1× | — |
+| `QUOTATION_NO_LINES` | 422 | 1× | — |
 | `QUOTATION_PARTY_MISMATCH` | 422 | 1× | — |
 | `QUOTATION_PARTY_REQUIRED` | 422 | 1× | — |
 | `QUOTATION_SUPERSEDED` | 409 | 3× | — |

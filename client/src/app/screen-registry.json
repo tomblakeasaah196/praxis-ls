@@ -1677,7 +1677,7 @@
       "route": "/sales/quotations",
       "area": "sales",
       "module_key": "MOD-27",
-      "purpose": "Client and prospect quotations, the one priced document: draft (by hand or straight from a costing), sections from a template, printed as a Full Proposal or a Commercial Extract in English or French, sent by email with a tracked link, accepted on the link or in the portal by e-signature, revised, converted to an invoice draft. Sales & CRM since meeting 6 (G6) — /commercial/quotations redirects here.",
+      "purpose": "Client and prospect quotations, the one priced document: draft (by hand or straight from a costing, every line at cost), priced on the worksheet with the margin shown as you type, sent for approval on the Quotation chain (the CEO first), then sent by email in English or French with a tracked link, accepted on the link or in the portal by e-signature, revised, converted to an invoice draft. Sales & CRM since meeting 6 (G6) — /commercial/quotations redirects here.",
       "actions": [
         "list_quotations",
         "get_quotation",
@@ -1687,24 +1687,23 @@
         "preview_quotation_from_costing",
         "draft_quotation_from_costing",
         "convert_quotation",
-        "draft_quotation_sections",
-        "update_quotation_sections",
+        "update_quotation_text",
+        "submit_quotation_for_approval",
+        "withdraw_quotation_approval",
         "send_quotation",
         "revise_quotation",
         "decline_quotation",
         "list_quotation_decline_reasons",
         "get_quotation_settings",
-        "set_quotation_margin"
+        "set_quotation_terms"
       ],
       "title_fr": "Devis",
       "synonyms": [
         "devis",
         "cotation",
         "offres",
-        "target margin",
-        "default margin",
-        "marge cible",
-        "marge par défaut",
+        "standard terms",
+        "conditions générales",
         "quotation settings",
         "paramètres des devis"
       ]
@@ -1715,28 +1714,16 @@
       "route": "/sales/quotations/:quotationId",
       "area": "sales",
       "module_key": "MOD-27",
-      "purpose": "One quotation on one page: the Full Proposal or Commercial Extract switch, the language (EN, FR or both), the template and Send in the top bar; the price lines (dictionary items, débours, tax codes, the target-margin warning, import from costing) and the sections with their switches and EN and FR words on the left; the live preview, the same render the link and the PDF show, on the right. Draft With AI for Your Needs and Our Solution. Revise, copy or revoke the link, the views, Record Acceptance and decline with a reason. Its reads and writes are declared on Quotations.",
+      "purpose": "One quotation on one page, two tabs. Worksheet: the lines grouped by family with cost, price and margin on each, each family shown as its lines, one total or one price, the notes and terms (bullets and numbers print as typed), the payment days and the language. Margin: the projected margin by family, large totals and a chart that moves as prices are typed. Send for Approval, Withdraw, then Send once approved; the preview, Revise, copy or revoke the link, the views, Record Acceptance and decline with a reason. Its reads and writes are declared on Quotations.",
       "actions": [],
       "title_fr": "Devis",
       "synonyms": [
         "devis",
-        "proposition commerciale",
-        "offre"
-      ]
-    },
-    {
-      "id": "sales_quotation_templates",
-      "title": "Quotation Templates",
-      "route": "/sales/quotations/templates",
-      "area": "sales",
-      "module_key": "MOD-27",
-      "purpose": "The leanest template builder: each template's name, service types and the default star, the fixed sections each switched on or off for a Full Proposal, the words of Our Solution, Scope of Services and Terms in English and French, and a preview with sample data. No reordering, custom sections, merge fields, images or colours.",
-      "actions": [],
-      "title_fr": "Modèles de devis",
-      "synonyms": [
-        "modèle de devis",
-        "gabarit",
-        "template"
+        "offre",
+        "worksheet",
+        "feuille de calcul",
+        "projected margin",
+        "marge prévisionnelle"
       ]
     },
     {
@@ -2725,6 +2712,7 @@
     }
   ],
   "redirects": [
+    {"route": "/sales/quotations/templates", "to": "/sales/quotations", "why": "Quotation Templates were retired with the Full Proposal (owner, 17/12/2026): a quotation is one worksheet and one document, and the standard terms live in Quotation Settings."},
     {
       "route": "/sales/company-profile",
       "to": "/sales/success-stories",

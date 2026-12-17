@@ -4,8 +4,10 @@
  *
  * ── SEND ───────────────────────────────────────────────────────────────────
  *
- * To (the company's contact by default), Cc, Subject, Message, the output
- * (Full or Extract) and the PDF attached. In ONE transaction: the quotation is
+ * To (the company's contact by default), Cc, Subject, Message and the PDF
+ * attached (one document since 17/12/2026: no Full Proposal). The first send
+ * needs the draft's approval (the Quotation chain, CEO first); sending it
+ * again does not. In ONE transaction: the quotation is
  * issued (numbered, captured, the request moved to Quoted, the profile pinned,
  * the version it revises withdrawn), a share link is minted that opens until
  * the offer's last valid day, and the next step "Follow up quotation" is set
@@ -118,6 +120,9 @@ function mailBody({ message, url, language, number }) {
   return { html, text };
 }
 
+/** The subject names the quotation: its number joins it when not already there (E2E-25). */
+const subjectWithNumber = (subject, number) => (number && !String(subject).includes(number) ? `${subject} (${number})` : subject);
+
 /**
  * Send. `input` is the shared `quotation.send` shape. `origin` is the request's
  * host (the link falls back to it); `env` decides the watermark and whether
@@ -130,9 +135,12 @@ async function send(client, { id, input, actor = {}, origin = null, env = "live"
     throw new AppError("BAD_STATE", `A ${before.status} quotation cannot be sent`, 422, { status: before.status });
   }
   if (before.superseded_at) throw new AppError("QUOTATION_SUPERSEDED", "A newer version of this quotation has been sent", 409);
-  const output = input.output || before.default_output || "FULL";
+  // One document (owner, 17/12/2026): what the client receives is the
+  // quotation itself, never a Full Proposal. `output` is kept on the row only.
+  const output = "EXTRACT";
   const language = rules.pickLanguage(before, input.language);
   const firstSend = before.status === "DRAFT";
+  if (firstSend) rules.assertApprovedToSend(before);
 
   const { token, row } = await atomically(client, async () => {
     let q = before;
@@ -142,11 +150,14 @@ async function send(client, { id, input, actor = {}, origin = null, env = "live"
       q = await repo.update(client, id, { valid_until: plusDays(30) });
     }
     if (firstSend) q = await service().issue(client, { before: q, entityId: input.entity_id || null, actor });
+    // The subject names the quotation (E2E-25): a draft has no number until
+    // this send gives it one, so the number joins the subject here.
+    const subject = subjectWithNumber(input.subject, q.doc_number);
     q = await repo.update(client, id, {
       default_output: output,
       sent_to: input.to,
       sent_cc: input.cc && input.cc.length ? input.cc : null,
-      sent_subject: input.subject,
+      sent_subject: subject,
       ...(firstSend ? {} : { sent_at: new Date(), sent_by: await resolveActorId(client, actor.user_id) }),
     });
     const minted = await mint(client, q);
@@ -159,7 +170,7 @@ async function send(client, { id, input, actor = {}, origin = null, env = "live"
     if (input.follow_up !== false) await followUp(client, minted.row, actor);
     await audit(client, {
       actorUserId: actor.user_id || null, action: firstSend ? events.SENT : events.MAILED, moduleKey: events.MODULE, entityRef: ref(id),
-      after: { to: input.to, cc: input.cc || [], subject: input.subject, output, language, share_expires_at: minted.row.share_expires_at },
+      after: { to: input.to, cc: input.cc || [], subject, output, language, share_expires_at: minted.row.share_expires_at },
     });
     return minted;
   });
@@ -187,7 +198,7 @@ async function send(client, { id, input, actor = {}, origin = null, env = "live"
     info = await emailSvc.send(client, {
       to: input.to,
       cc: input.cc && input.cc.length ? input.cc : null,
-      subject: input.subject,
+      subject: row.sent_subject || input.subject,
       html: body.html,
       text: body.text,
       attachments: attachment ? [attachment] : null,
@@ -210,10 +221,17 @@ async function send(client, { id, input, actor = {}, origin = null, env = "live"
     );
   }
   const suppressed = Boolean(info && info.suppressed);
+  // TEST sends no email and hands out no client link (E2E-28): the answer says
+  // so in plain words rather than quoting the engine's reason.
+  const isTest = env !== "live";
   return {
     quotation: await service().get(client, id),
-    link: { url, expires_at: row.share_expires_at },
-    mail: { delivered: !suppressed, suppressed, reason: suppressed ? info.reason : null, attached: Boolean(attachment), to: input.to, cc: input.cc || [] },
+    link: isTest ? null : { url, expires_at: row.share_expires_at },
+    mail: {
+      delivered: !suppressed, suppressed,
+      reason: suppressed ? (isTest ? "TEST does not send emails or client links." : info.reason || null) : null,
+      attached: Boolean(attachment), to: input.to, cc: input.cc || [],
+    },
   };
 }
 
@@ -263,12 +281,15 @@ async function revise(client, { id, actor = {} }) {
       created_from: "REVISION", own_cost_total: before.own_cost_total,
       title: before.title, language: before.language, default_output: before.default_output, template_id: before.template_id,
       version, supersedes_id: id,
+      // The worksheet travels; the approval does not: a revision is approved again.
+      notes: before.notes || null, terms: before.terms || null, payment_terms_days: before.payment_terms_days ?? null,
+      family_billing: JSON.stringify(before.family_billing || {}),
     });
     const lines = await repo.listLines(client, id);
     for (const l of lines) {
       await repo.insertLine(client, {
         quotation_id: copy.quotation_id, dictionary_item_id: l.dictionary_item_id || null, label: l.label, qty: l.qty,
-        unit_price: l.unit_price, is_disbursement: l.is_disbursement === true, tax_code_id: l.is_disbursement === true ? null : l.tax_code_id || null,
+        unit_price: l.unit_price, unit_cost: l.unit_cost ?? null, is_disbursement: l.is_disbursement === true, tax_code_id: l.is_disbursement === true ? null : l.tax_code_id || null,
         container_type_ref_id: l.container_type_ref_id || null, client_heading: l.client_heading || null, line_no: l.line_no,
       });
     }
@@ -309,4 +330,4 @@ async function expireOverdue(client, { limit = 500 } = {}) {
   return { expired };
 }
 
-module.exports = { send, share, revokeShare, revise, expireOverdue, tokenHash, mintToken, linkUrl, linkBase, mailBody, followUp, REVISABLE };
+module.exports = { subjectWithNumber, send, share, revokeShare, revise, expireOverdue, tokenHash, mintToken, linkUrl, linkBase, mailBody, followUp, REVISABLE };

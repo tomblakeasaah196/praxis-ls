@@ -37,6 +37,7 @@ import { RowActions } from "@/components/ui/row-actions";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { useToast } from "@/components/ui/toast";
 import { useCan } from "@/lib/route-access";
+import { tokenStore } from "@/lib/token-store";
 import {
   copyRoleAccess,
   fetchRoleRows,
@@ -49,6 +50,26 @@ import { RoleKpiPanel } from "./role-kpi-panel";
 import { type Role, ConfirmDelete, shell } from "./shared";
 
 const CRUMB = <HubCrumb area="Control" to="/control" />;
+
+/**
+ * Roles are LIVE in Test mode too (E2E-06). Like logins, roles and their
+ * access live in the live schema only: the sandbox has no copy, so a tick
+ * made "to test" in Test mode changes what people can do in the LIVE company
+ * at once. The Users screen says so for logins; this says it for roles, on
+ * the list and on every role, before anything is changed.
+ */
+export function LiveRolesNotice({ className }: { className?: string }) {
+  if (tokenStore.getEnv() === "live") return null;
+  return (
+    <div className={className}>
+      <Callout tone="warn" title={tr("Roles Are Always Live")}>
+        {tr(
+          "You are in Test mode, but roles are always live. A change here changes what people can do in the LIVE company straight away.",
+        )}
+      </Callout>
+    </div>
+  );
+}
 const isCeoRole = (r: Role) => String(r.code).toUpperCase() === "CEO";
 
 function RoleForm({
@@ -233,6 +254,7 @@ function RolePage({
       />
       <HubTabs />
       <div className="space-y-8">
+        <LiveRolesNotice />
         {ceo && (
           <Callout tone="info" title={tr("Always Full Access")}>
             {tr("The CEO passes every check, so this role cannot be limited.")}
@@ -343,7 +365,7 @@ export function RolesPage() {
     {
       key: "description",
       label: "Description",
-      render: (r) => <span className="text-muted-foreground">{r.description || "—"}</span>,
+      render: (r) => <span className="text-muted-foreground">{r.description || ""}</span>,
     },
     {
       key: "is_system",
@@ -378,6 +400,7 @@ export function RolesPage() {
         action={can("create") && <Button onClick={() => setCreating(true)}>{tr("New Role")}</Button>}
       />
       <HubTabs />
+      <LiveRolesNotice className="mb-4" />
       <DataList
         columns={columns}
         rows={rows}

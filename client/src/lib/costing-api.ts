@@ -37,6 +37,10 @@ export type CostingLine = {
    *  amount above is derived from it; NULL means the amount was typed by hand
    *  or the line carries no VAT. Only ever set on a disbursement line. */
   upstream_vat_rate_percent?: number | null;
+  /** 15560 (E2E-10): the tax code that rate was picked as, so the sheet shows
+   *  back exactly the code chosen ("No VAT" and TVA_EXPORT are both 0%).
+   *  Null = No VAT, a free amount, or a line saved before 15560. */
+  upstream_vat_tax_code_id?: string | null;
   /** Joined for display: what the catalogue says about this charge. */
   item_code?: string | null;
   unit_of_measure?: string | null;
@@ -137,6 +141,15 @@ export type Costing = {
   file?: CostingFile | null;
   /** ENG-04: a sheet priced for a request before any file names it here. */
   request?: CostingRequestSource | null;
+  /** E2E-02: the open approval task, when the sheet waits on one. `in_chain`
+   *  is a step of the Costing approval chain (decided from Approvals); false is
+   *  a decision taken on the sheet itself (no chain configured). */
+  approval?: {
+    approval_task_id: string;
+    in_chain: boolean;
+    role_name: string | null;
+    user_name: string | null;
+  } | null;
   /** ENG-04: the ask this sheet answers, if Operations price it from the queue. */
   costing_request?: {
     costing_request_id: string;
@@ -429,12 +442,13 @@ export const getCosting = (id: string) => tenant<Costing>(`/costings/${id}`);
 export const createCosting = (body: CostingInput) =>
   tenant<Costing>("/costings", { method: "POST", body });
 // The backend expects an ACTION verb under `to` (not a status under `status`):
-// SUBMIT_VALIDATION → SUBMITTED_FOR_VALIDATION, SUBMIT_APPROVAL →
-// SUBMITTED_FOR_APPROVAL, APPROVE → APPROVED_LOCKED, REJECT → REJECTED.
+// SUBMIT_APPROVAL → SUBMITTED_FOR_APPROVAL (into the approval chain),
+// APPROVE → APPROVED_LOCKED, REJECT → REJECTED. SUBMIT_VALIDATION does the same
+// as SUBMIT_APPROVAL since the validation step was retired (E2E-02).
 export type CostingAction =
   "SUBMIT_VALIDATION" | "SUBMIT_APPROVAL" | "APPROVE" | "REJECT";
 /** `proof` — the signer's fingerprint / face (useSigningProof); required to
- *  validate (SUBMIT_APPROVAL) and approve. */
+ *  approve. Submitting is a hand-off and needs none. */
 export const setCostingStatus = (id: string, to: CostingAction, proof?: SigningProof | null) =>
   tenant<Costing>(`/costings/${id}/status`, { method: "POST", body: { to, ...(proof ? { proof } : {}) } });
 

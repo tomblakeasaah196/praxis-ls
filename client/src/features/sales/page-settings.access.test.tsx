@@ -63,14 +63,14 @@ const writes = (path: string): Call[] => state.calls.filter((c) => c.method === 
 beforeEach(() => {
   state.calls.length = 0;
   state.routes = {
-    "/quotations/settings": { enabled: true, target_margin_percent: 20 },
-    "PUT /quotations/settings": { enabled: false, target_margin_percent: 20 },
+    "/quotations/settings": { terms_en: "Payment on receipt.", terms_fr: null },
+    "PUT /quotations/settings": { terms_en: "Payment on receipt.", terms_fr: "Paiement à réception." },
     "/leads/settings": { user_id: "u-ada", name: "Ada Mbarga", active: true },
     "PUT /leads/settings": { user_id: null, name: null, active: false },
   };
 });
 
-describe("Quotations: the default margin (SET-08)", () => {
+describe("Quotations: the standard terms (owner, 17/12/2026)", () => {
   it("draws no settings button for a role that cannot approve quotations", async () => {
     withAccess(<QuotationsPage />, { "MOD-27": ["view", "create", "edit"] }, "/sales/quotations");
     expect(await screen.findByRole("heading", { name: /Quotations/ })).toBeInTheDocument();
@@ -84,31 +84,22 @@ describe("Quotations: the default margin (SET-08)", () => {
     expect(state.calls.some((c) => c.path === "/quotations/settings")).toBe(false);
   });
 
-  it("an approver switches the margin off and saves it to the Quotations endpoint", async () => {
+  it("an approver writes the French standard terms and saves both to the Quotations endpoint", async () => {
     const user = userEvent.setup();
     withAccess(<QuotationsPage />, { "MOD-27": ["view", "approve"] }, "/sales/quotations");
     await user.click(await screen.findByRole("button", { name: "Quotation Settings" }));
-    const toggle = await screen.findByRole("switch", { name: "Apply a Default Margin" });
-    expect(toggle).toHaveAttribute("aria-checked", "true");
-    expect(screen.getByRole("textbox", { name: /Margin on the Price/ })).toHaveValue("20");
-    await user.click(toggle);
-    expect(screen.queryByRole("textbox", { name: /Margin on the Price/ })).not.toBeInTheDocument();
+    const en = await screen.findByRole("textbox", { name: /Standard Terms in English/ });
+    expect(en).toHaveValue("Payment on receipt.");
+    fireEvent.change(screen.getByRole("textbox", { name: /Standard Terms in French/ }), { target: { value: "Paiement à réception." } });
     await user.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() => expect(writes("/quotations/settings")).toHaveLength(1));
-    // OFF keeps the percentage, so switching it back on restores it.
-    expect(writes("/quotations/settings")[0].body).toEqual({ enabled: false, target_margin_percent: 20 });
+    expect(writes("/quotations/settings")[0].body).toEqual({ terms_en: "Payment on receipt.", terms_fr: "Paiement à réception." });
   });
 
-  it("refuses a margin of 100 % before it reaches the server", async () => {
-    const user = userEvent.setup();
+  it("offers no default margin any more (E2E-08)", async () => {
     withAccess(<QuotationsPage />, { "MOD-27": ["approve"] }, "/sales/quotations?settings=open");
-    const input = await screen.findByRole("textbox", { name: /Margin on the Price/ });
-    fireEvent.change(input, { target: { value: "100" } });
-    expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
-    fireEvent.change(input, { target: { value: "12,5" } });
-    await user.click(screen.getByRole("button", { name: "Save" }));
-    await waitFor(() => expect(writes("/quotations/settings")).toHaveLength(1));
-    expect(writes("/quotations/settings")[0].body).toEqual({ enabled: true, target_margin_percent: 12.5 });
+    await screen.findByRole("textbox", { name: /Standard Terms in English/ });
+    expect(screen.queryByRole("switch", { name: "Apply a Default Margin" })).not.toBeInTheDocument();
   });
 });
 

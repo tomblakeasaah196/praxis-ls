@@ -10,6 +10,8 @@
 import { download, tenant, tenantPaged } from "./api-client";
 import type {
   QuotationFromCosting,
+  QuotationApprovalState,
+  QuotationFamilyMode,
   QuotationLanguage,
   QuotationOutput,
   QuotationSectionInput,
@@ -90,16 +92,14 @@ export type QuotationRow = {
 };
 
 /**
- * The Quotations page's settings (SET-08): the default margin "Create quotation
- * from a costing" applies, ON or OFF. Read with MOD-27 `view`, saved with
- * `approve`; the body is `@praxis/shared` quotation.commercialSettings.
+ * Quotation Settings (owner, 17/12/2026): the standard terms a new quotation
+ * starts with, in English and French. Read with MOD-27 `view`, saved with
+ * `approve`; the body is `@praxis/shared` quotation.termsSettings.
  */
-export type QuotationSettings = { enabled: boolean; target_margin_percent: number };
+export type QuotationSettings = { terms_en: string | null; terms_fr: string | null };
 export const getQuotationSettings = () => tenant<QuotationSettings>("/quotations/settings");
 export const saveQuotationSettings = (body: QuotationSettings) =>
   tenant<QuotationSettings>("/quotations/settings", { method: "PUT", body });
-/** The margin the editor's under-target warning compares with: the percentage when ON, else 0. */
-export const appliedMargin = (s: QuotationSettings | null | undefined) => (s && s.enabled ? s.target_margin_percent : 0);
 
 export const quotationFromCostingPreview = (costingId: string) =>
   tenant<FromCostingPreview>(`/quotations/from-costing/${encodeURIComponent(costingId)}`);
@@ -153,6 +153,8 @@ export type QuotationLine = {
   label: string;
   qty: number | string;
   unit_price: number | string;
+  /** What the line costs us (from the costing, or typed); never printed. */
+  unit_cost?: number | string | null;
   is_disbursement: boolean;
   tax_code_id: string | null;
   container_type_ref_id?: string | null;
@@ -196,6 +198,16 @@ export type Quotation = QuotationListRow & {
   answered_by_name: string | null;
   answered_by_email: string | null;
   decline_reason: string | null;
+  /** The worksheet (owner, 17/12/2026). */
+  notes: string | null;
+  terms: string | null;
+  payment_terms_days: number | null;
+  family_billing: Record<string, QuotationFamilyMode> | null;
+  /** Where the draft stands with the Quotation approval chain. */
+  approval_state: QuotationApprovalState | null;
+  approval_note: string | null;
+  approval_requested_at: string | null;
+  approval_decided_at: string | null;
   lines: QuotationLine[];
   sections: QuotationSection[];
   quote_request: { quote_request_id: string; public_ref: string | null; stage: string; title: string | null; lead_id: string | null } | null;
@@ -229,23 +241,28 @@ export type QuotationPatch = {
   quote_request_id?: string | null;
   entity_id?: string | null;
   family_order?: string[] | null;
+  notes?: string | null;
+  terms?: string | null;
+  payment_terms_days?: number | null;
+  family_billing?: Record<string, QuotationFamilyMode>;
   sections?: QuotationSectionInput[];
   lines?: Omit<QuotationLine, "quotation_line_id" | "client_heading_code" | "client_heading_fr" | "client_heading_en">[];
 };
 export const updateQuotation = (id: string, patch: QuotationPatch) => post<Quotation>(at(id), patch, "PATCH");
 
-/** The one render (§3.4): the same HTML the link shows and the PDF prints. */
-export const previewQuotation = (id: string, output: QuotationOutput, language: "EN" | "FR") =>
-  tenant<{ html: string; language: string; output: QuotationOutput }>(`${at(id)}/preview?output=${output}&language=${language}`);
+/** The one render (§3.4): the same HTML the link shows and the PDF prints. One document since 17/12/2026. */
+export const previewQuotation = (id: string, language: "EN" | "FR") =>
+  tenant<{ html: string; language: string }>(`${at(id)}/preview?language=${language}`);
 
-export const downloadQuotationPdf = (id: string, output: QuotationOutput, language: "EN" | "FR", name: string) =>
-  download(`/tenant${at(id)}/pdf?output=${output}&language=${language}`, `${name}-${language.toLowerCase()}.pdf`);
+export const downloadQuotationPdf = (id: string, language: "EN" | "FR", name: string) =>
+  download(`/tenant${at(id)}/pdf?language=${language}`, `${name}-${language.toLowerCase()}.pdf`);
 
 export const quotationViews = (id: string) => tenant<QuotationView[]>(`${at(id)}/views`);
 
 export type SendResult = {
   quotation: Quotation;
-  link: { url: string; expires_at: string | null };
+  /** Null in TEST, which sends no email and hands out no client link. */
+  link: { url: string; expires_at: string | null } | null;
   mail: { delivered: boolean; suppressed: boolean; reason: string | null; attached: boolean; to: string; cc: string[] };
 };
 export const sendQuotation = (id: string, body: QuotationSendInput) => post<SendResult>(`${at(id)}/send`, body);
@@ -254,8 +271,9 @@ export const shareQuotation = (id: string) =>
   post<{ url: string; path: string; expires_at: string | null }>(`${at(id)}/share`, {});
 export const revokeQuotationLink = (id: string) => post<Quotation>(`${at(id)}/share/revoke`, {});
 export const reviseQuotation = (id: string) => post<Quotation>(`${at(id)}/revise`, {});
-export const draftQuotationSections = (id: string, sections: ("needs" | "solution")[]) =>
-  post<{ sections?: QuotationSection[] } & Record<string, unknown>>(`${at(id)}/draft-sections`, { sections });
+/** Send for approval on the Quotation chain (CEO first), and take it back to change it. */
+export const submitQuotationForApproval = (id: string) => post<Quotation>(`${at(id)}/submit-for-approval`, {});
+export const withdrawQuotationApproval = (id: string) => post<Quotation>(`${at(id)}/withdraw-approval`, {});
 
 export const recordAcceptance = (id: string, body: { by_name?: string | null; by_email?: string | null; convert?: boolean } = {}) =>
   post<{ quotation: Quotation; invoice_id: string | null }>(`${at(id)}/accept`, body);

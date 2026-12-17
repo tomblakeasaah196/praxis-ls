@@ -402,6 +402,28 @@ async function gateForDossier(client, dossierId) {
 }
 
 /**
+ * The oldest open approval task on one costing (E2E-02): the chain step or the
+ * sheet's own decision it is waiting on, with the role or person named. The
+ * same joins as `gateForDossier`, for one costing rather than one file.
+ */
+async function pendingApproval(client, costingId) {
+  const { rows } = await client.query(
+    `SELECT t.approval_task_id, t.workflow_id, t.assigned_user_id, t.assigned_role_id,
+            COALESCE(e.signatory_name, u.full_name) AS assigned_user_name,
+            r.name AS assigned_role_name
+       FROM approval_task t
+       LEFT JOIN app_user u ON u.user_id = t.assigned_user_id
+       LEFT JOIN employee e ON e.employee_id = u.employee_id
+       LEFT JOIN role r ON r.role_id = t.assigned_role_id
+      WHERE t.entity_ref = $1 AND t.status = 'PENDING'
+      ORDER BY t.created_at
+      LIMIT 1`,
+    ["costing:" + costingId],
+  );
+  return rows[0] || null;
+}
+
+/**
  * Everyone holding a role — the recipients when a step names a role, not a
  * person. Roles are a JOIN table (`user_role`), not a column on `app_user`, and
  * a suspended or locked account is not somebody to chase.
@@ -526,13 +548,17 @@ async function requestForCosting(client, quoteRequestId) {
             NULL::uuid AS rate_provider_id,
             COALESCE(${detailNumber("q.file_details", "gross_weight")}, q.estimated_weight) AS gross_weight,
             'KG'::text AS weight_unit,
-            ${detailNumber("q.file_details", "package_count")}::int AS package_count,
-            ${detailNumber("q.file_details", "volume_cbm")} AS volume_cbm,
+            COALESCE(${detailNumber("q.file_details", "package_count")}::int, q.package_count) AS package_count,
+            COALESCE(${detailNumber("q.file_details", "volume_cbm")}, q.volume_cbm) AS volume_cbm,
             ${detailNumber("q.file_details", "chargeable_weight")} AS chargeable_weight,
             COALESCE(cm.name, l.company_name, q.requester_company) AS client_name,
             q.origin_location, q.destination_location, q.cargo_description,
             st.key AS service_type_key, st.name_en AS service_name_en, st.name_fr AS service_name_fr,
-            NULL::text AS rate_provider_name
+            NULL::text AS rate_provider_name,
+            -- E2E-20: the scope the request carries, so Suggest Charges ticks
+            -- only the work the request asks for (quote_request.scope.js).
+            q.incoterm, q.trade_direction, q.service_scope, q.collection_location, q.delivery_location,
+            st.territory AS service_territory
        FROM quote_request q
        LEFT JOIN lead l ON l.lead_id = q.lead_id
        LEFT JOIN client_master cm ON cm.client_id = COALESCE(q.client_id, l.client_id)
@@ -571,11 +597,20 @@ async function dossierForCosting(client, dossierId) {
             d.volume_cbm, ${detailNumber("d.details_json", "chargeable_weight")} AS chargeable_weight,
             cm.name AS client_name,
             st.key AS service_type_key, st.name_en AS service_name_en, st.name_fr AS service_name_fr,
-            rp.name AS rate_provider_name
+            rp.name AS rate_provider_name,
+            -- E2E-20: the scope the file's request carried, when a won request
+            -- opened it; the file's own Incoterm otherwise.
+            COALESCE(d.incoterm, q.incoterm) AS incoterm, q.trade_direction, q.service_scope,
+            q.collection_location, q.delivery_location, st.territory AS service_territory
        FROM dossier_visible d
        LEFT JOIN client_master cm ON cm.client_id = d.client_id
        LEFT JOIN service_type st ON st.service_type_id = d.service_type_id
        LEFT JOIN rate_provider rp ON rp.rate_provider_id = d.rate_provider_id
+       LEFT JOIN LATERAL (
+         SELECT qr.incoterm, qr.trade_direction, qr.service_scope, qr.collection_location, qr.delivery_location
+           FROM quote_request qr WHERE qr.dossier_id = d.dossier_id
+          ORDER BY qr.settled_at DESC NULLS LAST LIMIT 1
+       ) q ON true
       WHERE d.dossier_id = $1`,
     [dossierId],
   );
@@ -637,6 +672,36 @@ async function containerTypesOnFile(client, dossierId) {
       GROUP BY l.container_type_ref_id, dr.code, dr.name_en, dr.name_fr, dr.extra
       ORDER BY MIN(l.seq)`,
     [dossierId],
+  );
+  return rows;
+}
+
+/**
+ * E2E-18: the equipment a REQUEST asks for (quote_request.containers, 15570),
+ * in the shape `containerTypesOnFile` answers, so a request's costing fills
+ * per-container quantities the way a file's does. An entry whose type is no
+ * longer in the registry is skipped rather than failing the suggestion.
+ */
+async function containerTypesOnRequest(client, quoteRequestId) {
+  const { rows } = await client.query(
+    `SELECT dr.ref_id AS container_type_ref_id,
+            SUM(CASE WHEN x.item->>'qty' ~ '^[0-9]+$' THEN (x.item->>'qty')::int ELSE 0 END)::int AS qty,
+            MIN(x.n) AS seq,
+            dr.code AS container_type_code,
+            dr.name_en AS container_type_en,
+            dr.name_fr AS container_type_fr,
+            dr.extra AS container_type_extra
+       FROM quote_request q
+       CROSS JOIN LATERAL jsonb_array_elements(
+         CASE WHEN jsonb_typeof(q.containers) = 'array' THEN q.containers ELSE '[]'::jsonb END
+       ) WITH ORDINALITY AS x(item, n)
+       JOIN dictionary_ref dr
+         ON dr.kind = 'CONTAINER_TYPE' AND dr.ref_id::text = x.item->>'container_type_ref_id'
+      WHERE q.quote_request_id = $1
+      GROUP BY dr.ref_id, dr.code, dr.name_en, dr.name_fr, dr.extra
+     HAVING SUM(CASE WHEN x.item->>'qty' ~ '^[0-9]+$' THEN (x.item->>'qty')::int ELSE 0 END) > 0
+      ORDER BY MIN(x.n)`,
+    [quoteRequestId],
   );
   return rows;
 }
@@ -713,8 +778,8 @@ module.exports = {
   // Shared with MOD-76 Budget Reconciliation so the budget and the actual are
   // computed off one definition each (see claimsLateral's header).
   LINE_VAT_SQL, claimsLateral,
-  liveForDossier, gateForDossier, requestForCosting, liveForRequest, costingRequestFor, usersInRole, validatorCandidates, isValidatorCandidate, isSuperAdmin,
+  liveForDossier, gateForDossier, pendingApproval, requestForCosting, liveForRequest, costingRequestFor, usersInRole, validatorCandidates, isValidatorCandidate, isSuperAdmin,
   nudgesToday, insertNudge,
   insertSnapshot, latestSnapshot, snapshotCount,
-  dossierForCosting, tieredItems, containerTypesOnFile, ratesForItems, defaultSalesTaxCode,
+  dossierForCosting, tieredItems, containerTypesOnFile, containerTypesOnRequest, ratesForItems, defaultSalesTaxCode,
 };

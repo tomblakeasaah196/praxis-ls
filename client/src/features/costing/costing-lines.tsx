@@ -32,6 +32,7 @@ import { Pill } from "@/components/ui/pill";
 import { Panel } from "@/components/ui/panel";
 import { KpiRow, KpiTile } from "@/components/ui/kpi-tile";
 import { Table, THead, TBody, TR, TH, TD } from "@/components/ui/table";
+import { InfoHint } from "@/components/ui/info-hint";
 import { DictionaryFinder } from "@/components/dictionary-finder";
 import type { DictSearchHit, Fulfilment } from "@/lib/masterdata-api";
 import { dictLabel } from "@/lib/dict-label";
@@ -46,14 +47,69 @@ import { Checkbox } from "@/components/ui/checkbox";
 import type { LineSelection } from "@/lib/client-families-state";
 import {
   BLANK_LINE,
+  NO_VAT,
+  STD_RATE,
   computeTotals,
   defaultVatCode,
+  deboursVatChoice,
   deboursVatFromRate,
   lineKey,
+  lineVat,
+  parseTyped,
+  pct,
   priceNote,
+  qtyText,
+  rateOf,
+  vatWords,
   withVatDefault,
   type LineDraft,
+  type VatCode,
 } from "./costing-model";
+
+/* ── Numbers as the house writes them (E2E-33) ─────────────────────────────── */
+
+/**
+ * A number box that READS in the house format and EDITS as typed: grouped
+ * ("4,500,000") while you look at it, the plain figure while you type in it.
+ * A `type="number"` box can show neither grouping nor a figure that wide
+ * (E2E-33: "254866.0000", a unit cost box too narrow for 4,500,000).
+ */
+function NumberBox({
+  value,
+  onValue,
+  ariaLabel,
+  placeholder,
+  maxDecimals,
+  className,
+}: {
+  value: number | null | undefined;
+  onValue: (next: number | null) => void;
+  ariaLabel: string;
+  placeholder?: string;
+  maxDecimals: number;
+  className?: string;
+}) {
+  // Null while the box is not being edited: it then shows the formatted value.
+  const [text, setText] = React.useState<string | null>(null);
+  const shown = text ?? qtyText(value, maxDecimals);
+  return (
+    <Input
+      type="text"
+      inputMode="decimal"
+      className={`num text-right ${className ?? ""}`}
+      aria-label={ariaLabel}
+      value={shown}
+      placeholder={placeholder}
+      onFocus={() => setText(value === null || value === undefined ? "" : String(value))}
+      onBlur={() => setText(null)}
+      onChange={(e) => {
+        setText(e.target.value);
+        const n = parseTyped(e.target.value);
+        if (n !== undefined) onValue(n);
+      }}
+    />
+  );
+}
 
 /* ── The grid ──────────────────────────────────────────────────────────────── */
 
@@ -84,11 +140,7 @@ export function LineGrid({
   /** The sheet's ONE rate: 1 <currency> = exchangeRate XAF. Prices fetched for
    *  a hand-picked line arrive already converted at it. */
   exchangeRate?: number;
-  vatCodes: {
-    tax_code_id: string;
-    code: string;
-    rate_percent?: number | null;
-  }[];
+  vatCodes: VatCode[];
   readOnly: boolean;
   onChange: (next: LineDraft[]) => void;
   /** Meeting 6, G2: each line's client family, changed without leaving this
@@ -168,25 +220,28 @@ export function LineGrid({
    *  the new net — so changing a quantity or unit cost keeps the VAT honest. */
   const setLineCalc = (i: number, patch: Partial<LineDraft>) => {
     const merged = { ...lines[i], ...patch };
-    if (
-      merged.is_disbursement &&
-      merged.vat_mode !== "AMOUNT" &&
-      merged.upstream_vat_rate_percent != null
-    ) {
-      merged.upstream_vat_amount = deboursVatFromRate(
-        merged,
-        merged.upstream_vat_rate_percent,
-      );
+    const rate = rateOf(merged.upstream_vat_rate_percent);
+    if (merged.is_disbursement && merged.vat_mode !== "AMOUNT" && rate !== null) {
+      merged.upstream_vat_amount = deboursVatFromRate(merged, rate);
     }
     replaceLine(i, merged);
   };
 
-  /** Box 1: pick a rate (or No VAT) — the amount follows from the net. */
-  const setDeboursRate = (i: number, value: string) => {
-    const rate = value === "" ? 0 : Number(value);
+  /** Box 1: pick a tax code (or No VAT); the amount follows from the net.
+   *  Keyed by CODE (E2E-10): "No VAT" and TVA_EXPORT are both 0%, and a box
+   *  keyed by rate reloaded one as the other. */
+  const setDeboursRate = (i: number, choice: string) => {
+    const code = vatCodes.find((c) => c.tax_code_id === choice);
+    const rate =
+      choice === NO_VAT
+        ? 0
+        : code
+          ? (rateOf(code.rate_percent) ?? 0)
+          : (rateOf(choice.replace(/^rate:/, "")) ?? 0);
     setLine(i, {
       vat_mode: "RATE",
       upstream_vat_rate_percent: rate,
+      upstream_vat_tax_code_id: code ? code.tax_code_id : null,
       upstream_vat_amount: deboursVatFromRate(lines[i], rate),
     });
   };
@@ -194,24 +249,25 @@ export function LineGrid({
   /** Toggle a débours between the rate box (default) and the free-text amount. */
   const switchDeboursMode = (i: number, mode: "RATE" | "AMOUNT") => {
     const l = lines[i];
+    const fallback = rateOf(defaultTax?.rate_percent) ?? STD_RATE;
     if (mode === "AMOUNT") {
       setLine(i, {
         vat_mode: "AMOUNT",
         upstream_vat_rate_percent: null,
+        upstream_vat_tax_code_id: null,
         // Carry the current figure across so switching does not blank it.
         upstream_vat_amount:
           l.upstream_vat_amount ??
-          deboursVatFromRate(
-            l,
-            l.upstream_vat_rate_percent ?? defaultTax?.rate_percent ?? 19.25,
-          ),
+          deboursVatFromRate(l, rateOf(l.upstream_vat_rate_percent) ?? fallback),
       });
     } else {
-      const rate =
-        l.upstream_vat_rate_percent ?? defaultTax?.rate_percent ?? 19.25;
+      const rate = rateOf(l.upstream_vat_rate_percent) ?? fallback;
       setLine(i, {
         vat_mode: "RATE",
         upstream_vat_rate_percent: rate,
+        upstream_vat_tax_code_id:
+          l.upstream_vat_tax_code_id ??
+          (rateOf(defaultTax?.rate_percent) === rate ? (defaultTax?.tax_code_id ?? null) : null),
         upstream_vat_amount: deboursVatFromRate(l, rate),
       });
     }
@@ -281,6 +337,7 @@ export function LineGrid({
             tax_code_id: undefined,
             tax_rate_percent: undefined,
             upstream_vat_rate_percent: undefined,
+            upstream_vat_tax_code_id: undefined,
             upstream_vat_amount: undefined,
             vat_mode: undefined,
           },
@@ -314,6 +371,7 @@ export function LineGrid({
           tax_code_id: undefined,
           tax_rate_percent: undefined,
           upstream_vat_rate_percent: undefined,
+          upstream_vat_tax_code_id: undefined,
           upstream_vat_amount: undefined,
           vat_mode: undefined,
         },
@@ -333,7 +391,7 @@ export function LineGrid({
     <>
       {readOnly ? (
         <span className="text-sm font-medium text-foreground">
-          {l.label || "—"}
+          {l.label}
           {l.container_type_label && (
             <Pill tone="blue" className="ml-2">
               {l.container_type_label}
@@ -366,22 +424,17 @@ export function LineGrid({
   const qtyCell = (l: LineDraft, i: number) => (
     <>
       {readOnly ? (
-        <span className="num">{l.qty ?? "—"}</span>
+        <span className="num">{qtyText(l.qty)}</span>
       ) : (
-        <Input
-          type="number"
-          className="num text-right"
-          aria-label={`${tr("Quantity")} — ${l.label || tr("line")} ${i + 1}`}
-          value={l.qty === null ? "" : String(l.qty)}
+        <NumberBox
+          ariaLabel={`${tr("Quantity")} — ${l.label || tr("line")} ${i + 1}`}
+          value={l.qty}
+          maxDecimals={4}
           // Blank is a real state: a per-day charge has no
           // quantity anything on the file can supply, and a
           // plausible wrong number gets approved.
           placeholder={tr("Qty")}
-          onChange={(e) =>
-            setLineCalc(i, {
-              qty: e.target.value === "" ? null : Number(e.target.value),
-            })
-          }
+          onValue={(qty) => setLineCalc(i, { qty })}
         />
       )}
     </>
@@ -391,15 +444,16 @@ export function LineGrid({
       {readOnly ? (
         <span className="num">{amount(l.unit_cost ?? 0)}</span>
       ) : (
-        <Input
-          type="number"
-          className="num text-right"
-          aria-label={`${tr("Unit cost")} — ${l.label || tr("line")} ${i + 1}`}
-          value={l.unit_cost === null ? "" : String(l.unit_cost)}
+        <NumberBox
+          ariaLabel={`${tr("Unit cost")} — ${l.label || tr("line")} ${i + 1}`}
+          value={l.unit_cost}
+          maxDecimals={2}
+          // Wide enough for 4,500,000.00 (E2E-33).
+          className="min-w-[9.5rem]"
           placeholder={tr("Needs a price")}
-          onChange={(e) =>
+          onValue={(unit_cost) =>
             setLineCalc(i, {
-              unit_cost: e.target.value === "" ? null : Number(e.target.value),
+              unit_cost,
               // A typed price is in the sheet's currency now;
               // the next conversion starts from it.
               base_unit_cost: null,
@@ -409,86 +463,22 @@ export function LineGrid({
       )}
     </>
   );
-  const vatCell = (l: LineDraft, i: number) => (
-    <>
-      {l.is_disbursement ? (
-        // 12768: a débours is a pass-through, but its supplier VAT
-        // is now BUDGETED — so instead of "not taxed" the cell
-        // carries the two boxes the VAT is entered through: a rate
-        // (default, TVA_STD) whose amount follows the net, or a
-        // free-text amount for the rare bill that is not a clean
-        // rate. (PT) marks it pass-through in both.
-        readOnly ? (
-          <span className="num">
-            {l.upstream_vat_amount != null && l.upstream_vat_amount > 0
-              ? `${amount(l.upstream_vat_amount)} `
-              : ""}
-            <span className="micro">{tr("(PT)")}</span>
-          </span>
-        ) : (
-          <div className="space-y-1">
-            <Segmented
-              label={`${tr("VAT entry")} — ${l.label || tr("line")} ${i + 1}`}
-              value={l.vat_mode || "RATE"}
-              options={[
-                { value: "RATE", label: tr("Rate") },
-                { value: "AMOUNT", label: tr("Amount") },
-              ]}
-              onChange={(m) => switchDeboursMode(i, m as "RATE" | "AMOUNT")}
-            />
-            {(l.vat_mode || "RATE") === "RATE" ? (
-              <Select
-                value={
-                  l.upstream_vat_rate_percent == null
-                    ? "0"
-                    : String(l.upstream_vat_rate_percent)
-                }
-                aria-label={`${tr("VAT rate")} — ${l.label || tr("line")} ${i + 1}`}
-                onChange={(e) => setDeboursRate(i, e.target.value)}
-              >
-                <option value="0">{tr("No VAT")}</option>
-                {vatCodes.map((c) => (
-                  <option
-                    key={c.tax_code_id}
-                    value={String(c.rate_percent ?? 0)}
-                  >
-                    {c.code}
-                    {c.rate_percent != null ? ` (${c.rate_percent}%)` : ""}
-                  </option>
-                ))}
-              </Select>
-            ) : (
-              <Input
-                type="number"
-                className="num text-right"
-                aria-label={`${tr("VAT amount")} — ${l.label || tr("line")} ${i + 1}`}
-                placeholder={tr("VAT amount")}
-                value={
-                  l.upstream_vat_amount == null
-                    ? ""
-                    : String(l.upstream_vat_amount)
-                }
-                onChange={(e) =>
-                  setLine(i, {
-                    vat_mode: "AMOUNT",
-                    upstream_vat_rate_percent: null,
-                    upstream_vat_amount:
-                      e.target.value === "" ? null : Number(e.target.value),
-                    base_upstream_vat: null,
-                  })
-                }
-              />
-            )}
-            <span className="micro text-muted-foreground">
-              {tr("Pass-through (PT)")}
-            </span>
-          </div>
-        )
-      ) : readOnly ? (
-        <span className="num">
-          {l.tax_rate_percent != null ? `${l.tax_rate_percent}%` : "—"}
-        </span>
-      ) : (
+  /*
+   * The VAT cell. Read-only, every line says the same two things the same way
+   * (E2E-10): the VAT amount, and in words which VAT it is ("TVA_STD 19.25%",
+   * "Supplier VAT TVA_STD 19.25%", "No VAT"). No dashes, no blanks, no mix of
+   * amounts on some lines and rates on others.
+   */
+  const vatReadOnly = (l: LineDraft) => (
+    <span className="block text-right">
+      <span className="num">{amount(lineVat(l))}</span>
+      <span className="micro block">{vatWords(l, vatCodes)}</span>
+    </span>
+  );
+  const vatCell = (l: LineDraft, i: number) => {
+    if (readOnly) return vatReadOnly(l);
+    if (!l.is_disbursement)
+      return (
         <Select
           value={l.tax_code_id || ""}
           aria-label={`${tr("VAT code")} — ${l.label || tr("line")} ${i + 1}`}
@@ -496,7 +486,7 @@ export function LineGrid({
             const code = vatCodes.find((c) => c.tax_code_id === e.target.value);
             setLine(i, {
               tax_code_id: e.target.value || null,
-              tax_rate_percent: code?.rate_percent ?? null,
+              tax_rate_percent: rateOf(code?.rate_percent),
             });
           }}
         >
@@ -504,13 +494,68 @@ export function LineGrid({
           {vatCodes.map((c) => (
             <option key={c.tax_code_id} value={c.tax_code_id}>
               {c.code}
-              {c.rate_percent != null ? ` (${c.rate_percent}%)` : ""}
+              {rateOf(c.rate_percent) !== null ? ` (${pct(c.rate_percent)})` : ""}
             </option>
           ))}
         </Select>
-      )}
-    </>
-  );
+      );
+    // A disbursement: the supplier's own VAT, BUDGETED into the total (12768).
+    // It defaults to the standard rate for now (owner, 17/12/2026; the
+    // accountant decides later), and the cell SAYS so: "Supplier VAT
+    // TVA_STD 19.25%: 19,250.00" (E2E-07).
+    const choice = deboursVatChoice(l, vatCodes);
+    return (
+      <div className="space-y-1">
+        <Segmented
+          label={`${tr("VAT entry")} — ${l.label || tr("line")} ${i + 1}`}
+          value={l.vat_mode || "RATE"}
+          options={[
+            { value: "RATE", label: tr("Rate") },
+            { value: "AMOUNT", label: tr("Amount") },
+          ]}
+          onChange={(m) => switchDeboursMode(i, m as "RATE" | "AMOUNT")}
+        />
+        {(l.vat_mode || "RATE") === "RATE" ? (
+          <Select
+            value={choice}
+            aria-label={`${tr("VAT rate")} — ${l.label || tr("line")} ${i + 1}`}
+            onChange={(e) => setDeboursRate(i, e.target.value)}
+          >
+            <option value={NO_VAT}>{tr("No VAT")}</option>
+            {vatCodes.map((c) => (
+              <option key={c.tax_code_id} value={c.tax_code_id}>
+                {c.code}
+                {rateOf(c.rate_percent) !== null ? ` (${pct(c.rate_percent)})` : ""}
+              </option>
+            ))}
+            {choice.startsWith("rate:") && (
+              <option value={choice}>{pct(l.upstream_vat_rate_percent)}</option>
+            )}
+          </Select>
+        ) : (
+          <NumberBox
+            ariaLabel={`${tr("VAT amount")} — ${l.label || tr("line")} ${i + 1}`}
+            placeholder={tr("VAT amount")}
+            value={l.upstream_vat_amount}
+            maxDecimals={2}
+            onValue={(v) =>
+              setLine(i, {
+                vat_mode: "AMOUNT",
+                upstream_vat_rate_percent: null,
+                upstream_vat_tax_code_id: null,
+                upstream_vat_amount: v,
+                base_upstream_vat: null,
+              })
+            }
+          />
+        )}
+        <span className="micro block text-muted-foreground">
+          {vatWords(l, vatCodes)}
+          {Number(l.upstream_vat_amount) > 0 ? `: ${amount(l.upstream_vat_amount)}` : ""}
+        </span>
+      </div>
+    );
+  };
   const tickCell = (i: number) =>
     selection ? (
       <Checkbox
@@ -619,8 +664,8 @@ export function LineGrid({
               <TH className="w-10">#</TH>
               <TH>{tr("Charge")}</TH>
               <TH className="w-24 text-right">{tr("Qty")}</TH>
-              <TH className="w-32 text-right">{tr("Unit cost")}</TH>
-              <TH className="w-44">{tr("VAT")}</TH>
+              <TH className="w-40 text-right">{tr("Unit cost")}</TH>
+              <TH className="w-52">{tr("VAT")}</TH>
               {familyCell && <TH className="w-52">{tr("Family")}</TH>}
               <TH className="w-32 text-right">{tr("Amount")}</TH>
               {!readOnly && <TH className="w-24" />}
@@ -657,11 +702,13 @@ export function LineGrid({
 /* ── The VAT panel and the footer ──────────────────────────────────────────── */
 
 /**
- * VAT, grouped by rate, with the reason each untaxed line is untaxed.
+ * VAT, grouped by rate, with the suppliers' own VAT on disbursements in a row
+ * of its own.
  *
  * A single "VAT: 192,500" line cannot be checked. Grouped by rate against the
- * base it was charged on, it can be — and the untaxed bucket is where a
- * mis-classified line shows up.
+ * base it was charged on, it can be, and the untaxed bucket is where a
+ * mis-classified line shows up. No "(PT)" and no dashes (owner, 17/12/2026):
+ * every row says what it is in words and shows a figure, zero included.
  */
 export function VatPanel({
   lines,
@@ -678,13 +725,13 @@ export function VatPanel({
     const amt = (Number(l.qty) || 0) * (Number(l.unit_cost) || 0);
     if (l.is_disbursement) {
       passThrough += amt;
-      // 12768: a débours now carries VAT, and it is in the total. Kept in its
-      // own (PT) row rather than folded into the rate bands so a reader can see
-      // how much of the VAT is the supplier's, re-billed at cost.
+      // 12768: a disbursement carries its supplier's VAT, and it is in the
+      // total. Kept in its own row rather than folded into the rate bands so a
+      // reader can see how much of the VAT is the suppliers', re-billed at cost.
       passThroughVat += Number(l.upstream_vat_amount) || 0;
       continue;
     }
-    const rate = Number(l.tax_rate_percent) || 0;
+    const rate = rateOf(l.tax_rate_percent) ?? 0;
     if (!l.tax_code_id) {
       noCode += amt;
       continue;
@@ -712,7 +759,7 @@ export function VatPanel({
             .sort((a, b) => b.rate - a.rate)
             .map((b) => (
               <TR key={b.rate}>
-                <TD>{b.rate}%</TD>
+                <TD>{pct(b.rate)}</TD>
                 <TD className="num text-right">{amount(r(b.base))}</TD>
                 <TD className="num text-right">{amount(r(b.vat))}</TD>
               </TR>
@@ -720,29 +767,31 @@ export function VatPanel({
           {noCode > 0 && (
             <TR>
               <TD>
-                {tr("No VAT code")}
-                <p className="micro">
-                  {tr("No tax code picked on these lines.")}
-                </p>
+                <span className="inline-flex items-center gap-1">
+                  {tr("No VAT")}
+                  <InfoHint label={tr("About No VAT")}>
+                    {tr("No tax code picked on these lines.")}
+                  </InfoHint>
+                </span>
               </TD>
               <TD className="num text-right">{amount(r(noCode))}</TD>
-              <TD className="num text-right">—</TD>
+              <TD className="num text-right">{amount(0)}</TD>
             </TR>
           )}
           {passThrough > 0 && (
             <TR>
               <TD>
-                {tr("Débours (PT)")}
-                <p className="micro">
-                  {tr(
-                    "Re-billed at cost; the VAT is the supplier's, budgeted into the total.",
-                  )}
-                </p>
+                <span className="inline-flex items-center gap-1">
+                  {tr("Supplier VAT on disbursements")}
+                  <InfoHint label={tr("About supplier VAT on disbursements")}>
+                    {tr(
+                      "Disbursements are re-billed at cost. The VAT on them is the supplier's, paid on the client's behalf, and it is budgeted into the total. Each line shows its rate.",
+                    )}
+                  </InfoHint>
+                </span>
               </TD>
               <TD className="num text-right">{amount(r(passThrough))}</TD>
-              <TD className="num text-right">
-                {passThroughVat > 0 ? amount(r(passThroughVat)) : "—"}
-              </TD>
+              <TD className="num text-right">{amount(r(passThroughVat))}</TD>
             </TR>
           )}
         </TBody>
@@ -751,8 +800,8 @@ export function VatPanel({
   );
 }
 
-/** The footer: the legacy sheet's three figures, with débours VAT now inside
- *  them and named as a memo below (12768). */
+/** The footer: the legacy sheet's three figures, with the suppliers' VAT on
+ *  disbursements inside them and named in the VAT tile (12768). */
 export function TotalsFooter({
   lines,
   currency,
@@ -762,39 +811,29 @@ export function TotalsFooter({
 }) {
   const t = computeTotals(lines);
   return (
-    <div className="space-y-2">
-      <KpiRow stack>
-        <KpiTile
-          label={tr("Subtotal (HT)")}
-          value={amount(t.total_ht)}
-          hint={
-            t.disbursement_total > 0
-              ? `${tr("of which débours")} ${amount(t.disbursement_total)}`
-              : undefined
-          }
-        />
-        <KpiTile
-          label={tr("VAT")}
-          value={amount(t.vat_total)}
-          hint={
-            t.upstream_vat_total > 0
-              ? `${tr("of which on débours (PT)")} ${amount(t.upstream_vat_total)}`
-              : undefined
-          }
-        />
-        <KpiTile
-          label={tr("Total estimate")}
-          value={money(t.total_ttc, currency)}
-        />
-      </KpiRow>
-      {t.upstream_vat_total > 0 && (
-        <p className="micro">
-          <span className="num">{amount(t.upstream_vat_total)}</span>{" "}
-          {tr(
-            "of the VAT is the supplier's own on débours (PT), re-billed at cost and budgeted into the total.",
-          )}
-        </p>
-      )}
-    </div>
+    <KpiRow stack>
+      <KpiTile
+        label={tr("Subtotal (HT)")}
+        value={amount(t.total_ht)}
+        hint={
+          t.disbursement_total > 0
+            ? `${tr("of which disbursements")} ${amount(t.disbursement_total)}`
+            : undefined
+        }
+      />
+      <KpiTile
+        label={tr("VAT")}
+        value={amount(t.vat_total)}
+        hint={
+          t.upstream_vat_total > 0
+            ? `${tr("of which supplier VAT")} ${amount(t.upstream_vat_total)}`
+            : undefined
+        }
+      />
+      <KpiTile
+        label={tr("Total estimate")}
+        value={money(t.total_ttc, currency)}
+      />
+    </KpiRow>
   );
 }

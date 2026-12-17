@@ -45,6 +45,7 @@ const { AppError } = require("../../../utils/errors");
 const { logger } = require("../../../config/logger");
 
 const costings = () => require("../costing/costing.service");
+const leads = () => require("../../sales/lead/lead.service");
 const shipmentRepo = () => require("../../operations/shipment_details/shipment_details.repo");
 const shipmentDetails = () => require("../../operations/shipment_details/shipment_details.service");
 
@@ -156,36 +157,148 @@ async function tellSales(client, userIds, { request, title, body, id, eventTypeK
 
 /* ── the file fields a request carries ─────────────────────────────────────── */
 
-/** The values a request already holds for the file's own columns (route, weight, cargo). */
+/** The commodity, in one line: the first line of the cargo description, cut at a word. */
+const COMMODITY_MAX = 120;
+function commodityOf(description) {
+  const first = String(description || "").split(/\r?\n/).map((l) => l.trim()).find(Boolean) || "";
+  if (first.length <= COMMODITY_MAX) return first;
+  const cut = first.slice(0, COMMODITY_MAX);
+  const at = cut.lastIndexOf(" ");
+  return (at > 40 ? cut.slice(0, at) : cut).trim();
+}
+
+/**
+ * The values a request already holds for the file's own columns: its route,
+ * weight and cargo (the same reading a win opens the file with, `routeOf`),
+ * plus what only the request carries since 15570: packages and volume, and the
+ * commodity, which is the cargo description's first line so it is typed once
+ * (E2E-17). The full description stays the file's detailed description when
+ * it says more than that line.
+ */
 function routeValues(q) {
   const { routeOf } = require("../../sales/quote_request/quote_request.win");
-  return routeOf(q);
+  const out = { ...routeOf(q) };
+  if (q.package_count !== null && q.package_count !== undefined) out.package_count = Number(q.package_count);
+  if (q.volume_cbm !== null && q.volume_cbm !== undefined) out.volume_cbm = Number(q.volume_cbm);
+  if (q.cargo_description) {
+    const commodity = commodityOf(q.cargo_description);
+    if (commodity) out.commodity = commodity;
+    if (String(q.cargo_description).trim() === commodity) delete out.commodity_desc;
+  }
+  return out;
 }
 
 /** Field types whose value is a verified place or a record: a free-text request line is not one. */
 const REFERENCE_TYPES = new Set(["PLACE", "LOCATION", "RATE_PROVIDER", "REF", "REFERENCE"]);
 
+/** The request's verified place behind each file column a place field writes. */
+const PLACE_ID_OF_COLUMN = {
+  pol: "origin_place_id",
+  pod: "destination_place_id",
+  place_receipt: "collection_place_id",
+  place_delivery: "delivery_place_id",
+};
+
 /**
- * The service type's file form for a request, with the values it can already
- * fill: what the request typed for the file before (`file_details`), else what
- * its route already says for a plain field bound to a file column.
+ * What the file form's place fields open with (E2E-17): the catalogue place
+ * the request already points at, else the catalogue place its text names
+ * exactly ("douala" and "Douala" are one port), in the catalogue's own
+ * spelling, so the picker shows a verified place and nobody picks it again.
+ * Text the catalogue does not know is offered as it was typed.
+ */
+async function placeValues(client, q, route) {
+  const columns = Object.keys(PLACE_ID_OF_COLUMN).filter((c) => route[c] !== undefined);
+  if (!columns.length) return {};
+  const geo = require("../../operations/geo_place/geo_place.service");
+  const geoRepo = require("../../operations/geo_place/geo_place.repo");
+  const ids = columns.map((c) => q[PLACE_ID_OF_COLUMN[c]]).filter(Boolean);
+  const byId = new Map((ids.length ? await geoRepo.findByIds(client, ids) : []).map((p) => [String(p.geo_place_id), p]));
+  const byText = await geo.resolveVerified(client, columns.map((c) => route[c]));
+  const out = {};
+  for (const c of columns) {
+    const linked = byId.get(String(q[PLACE_ID_OF_COLUMN[c]] || ""));
+    const named = byText.get(String(route[c] || "").trim());
+    out[c] = (linked && linked.name) || (named && named.name) || route[c];
+  }
+  return out;
+}
+
+/**
+ * The file fields nobody can know before a quote (E2E-22): arrival dates, the
+ * bill of lading or air waybill, the vessel or flight, the declaration number
+ * and the marks. Request Costing does not ask for them; the file asks once it
+ * exists. A field the company marked required is still asked, because Request
+ * Costing refuses to send without it.
+ */
+const FILE_STAGE_ROLES = new Set(["ARRIVAL_DATE", "TRANSPORT_REF", "CUSTOMS_REF", "CONVEYANCE", "CARGO_MARKS"]);
+const FILE_STAGE_KEYS = new Set(["eta", "ata", "bl_number", "mawb", "hawb", "declaration_no", "vessel_name", "voyage_no", "flight_no", "marks_numbers"]);
+const isFileStage = (f) =>
+  !f.is_required && (FILE_STAGE_ROLES.has(String(f.facet_role || "").toUpperCase()) || FILE_STAGE_KEYS.has(f.key));
+
+/**
+ * A choice as a person reads it (E2E-31): never a dash between a code and its
+ * name ("IM4 (Home use)", not "IM4 — Home use"), and an Incoterm spelled one
+ * way, the ICC's, as every other screen spells it (@praxis/shared incoterms):
+ * the seeded file forms said "Delivered At Place" where the rest of the
+ * product says "Delivered at Place". In the reader's language, because the
+ * form shows one label.
+ */
+function readableOption(o, lang) {
+  if (!o || typeof o !== "object") return o;
+  const { incoterms } = require("@praxis/shared");
+  const code = String(o.value || "").toUpperCase();
+  const icc = incoterms.INCOTERMS.find((i) => i.code === code);
+  const tidy = (s) => (typeof s === "string" ? s.replace(/^(\S+)\s+[—–-]{1,2}\s+(.+)$/, "$1 ($2)").replace(/\s+[—–]\s+/g, ", ") : s);
+  const en = icc ? `${icc.code} (${icc.name_en})` : tidy(o.label_en);
+  const fr = icc ? `${icc.code} (${icc.name_fr})` : tidy(o.label_fr);
+  const shown = lang === "fr" ? fr || en : en || fr;
+  return { ...o, label_en: shown, label_fr: fr || shown };
+}
+
+function quoteStageForm(form, lang = "en") {
+  if (!form || !Array.isArray(form.groups)) return form;
+  const groups = form.groups
+    .map((g) => ({
+      ...g,
+      fields: (g.fields || [])
+        .filter((f) => !isFileStage(f))
+        .map((f) => (Array.isArray(f.options) && f.options.length ? { ...f, options: f.options.map((o) => readableOption(o, lang)) } : f)),
+    }))
+    .filter((g) => g.fields.length > 0);
+  return { ...form, groups };
+}
+
+/**
+ * The service type's file form for a request, as Request Costing asks it:
+ * without the fields only a file can know (E2E-22), and with the values the
+ * request can already fill: what the request typed for the file before
+ * (`file_details`), else what the request itself says for a field bound to a
+ * file column, places as verified catalogue places (E2E-17).
  */
 async function fileForm(client, { quoteRequestId, lang = "en" }) {
   const request = await repo.requestFor(client, quoteRequestId);
   if (!request) throw new AppError("NOT_FOUND", "Request not found", 404);
   if (!request.service_type_id) return { form: null, values: request.file_details || {} };
-  const form = await shipmentDetails().formFor(client, request.service_type_id, { lang });
+  const form = quoteStageForm(await shipmentDetails().formFor(client, request.service_type_id, { lang }), lang);
   const { rows } = await client.query("SELECT * FROM quote_request WHERE quote_request_id = $1", [quoteRequestId]);
-  const route = routeValues(rows[0] || {});
+  const q = rows[0] || {};
+  const route = routeValues(q);
+  const places = await placeValues(client, q, route);
   const values = {};
   for (const g of form.groups || []) {
     for (const f of g.fields) {
-      if (f.column_name && route[f.column_name] !== undefined && !REFERENCE_TYPES.has(String(f.data_type || "").toUpperCase()) && !f.ref_kind) {
-        values[f.key] = route[f.column_name];
-      }
+      if (!f.column_name || route[f.column_name] === undefined) continue;
+      const type = String(f.data_type || "").toUpperCase();
+      if (type === "GEO_PLACE") values[f.key] = places[f.column_name] !== undefined ? places[f.column_name] : route[f.column_name];
+      else if (!REFERENCE_TYPES.has(type) && !f.ref_kind) values[f.key] = route[f.column_name];
     }
   }
-  return { form, values: { ...values, ...(request.file_details || {}) } };
+  // What was typed for the file before wins, except an empty box, which the
+  // request's own value fills.
+  const typed = Object.fromEntries(
+    Object.entries(request.file_details || {}).filter(([, v]) => v !== null && v !== undefined && !(typeof v === "string" && v.trim() === "")),
+  );
+  return { form, values: { ...values, ...typed } };
 }
 
 /**
@@ -279,6 +392,10 @@ async function create(client, { data, actor = {} }) {
       actorUserId: actorId, action: events.REQUESTED, moduleKey: events.MODULE, entityRef: ref(r.costing_request_id),
       after: { quote_request_id: r.quote_request_id, assigned_to: r.assigned_to, due_at: r.due_at, watcher_ids: r.watcher_ids },
     });
+    // E2E-21: the company's next step moves on: follow the costing up by its deadline.
+    await leads().advanceStep(client, {
+      leadId: request.lead_id, stage: "COSTING_REQUESTED", requestRef: request.public_ref, dueAt: r.due_at, actor,
+    });
     return r;
   });
 
@@ -320,6 +437,12 @@ async function cancel(client, { id, actor = {} }) {
  * caller's transaction. Returns the row withdrawn, or null.
  */
 async function settleForRequest(client, { quoteRequestId, actor = {} }) {
+  // E2E-21: a WON request moves its company's next step on (Done, or Make the
+  // client when the win could not). Never throws: the win stands either way.
+  const request = await repo.requestFor(client, quoteRequestId);
+  if (request && request.stage === "WON") {
+    await leads().advanceStep(client, { leadId: request.lead_id, stage: "WON", requestRef: request.public_ref, actor });
+  }
   const live = await repo.liveForRequest(client, quoteRequestId);
   if (!live) return null;
   const actorId = await resolveActorId(client, actor.user_id);
@@ -429,6 +552,11 @@ async function markPriced(client, { id, actor = {} }) {
       actorUserId: actorId, action: events.PRICED, moduleKey: events.MODULE, entityRef: ref(id),
       before: { status: before.status }, after: { status: "PRICED", costing_id: row.costing_id },
     });
+    // E2E-21: the costing is ready, so the company's next step is the quotation.
+    const priced = await repo.requestFor(client, row.quote_request_id);
+    if (priced) {
+      await leads().advanceStep(client, { leadId: priced.lead_id, stage: "COSTING_READY", requestRef: priced.public_ref, actor });
+    }
     return { before, row, already: false };
   });
   if (!out.already) {
@@ -472,4 +600,6 @@ const forLead = (client, leadId) => repo.forLead(client, leadId);
 module.exports = {
   create, cancel, settleForRequest, assign, start, markPriced, list, kpis, get, forLead, officers, fileForm,
   missingFileFields, deadlineOf, REMINDER_MINUTES,
+  // Exposed for the unit tests (E2E-17, E2E-22, E2E-31).
+  routeValues, quoteStageForm, readableOption, commodityOf,
 };

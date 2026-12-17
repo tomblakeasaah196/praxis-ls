@@ -98,9 +98,17 @@ async function sender(c, row) {
   return require("../../portal/portal_quotation.service").sender(c, row);
 }
 
+
+/** The signing emails name the quotation and the company on it (E2E-25). */
+async function quotationNames(c, id, lang) {
+  const n = await require("../quotation/quotation.repo").signingNames(c, id);
+  const word = String(lang || "").toLowerCase().startsWith("fr") ? "Devis" : "Quotation";
+  return { docLabel: n && n.doc_number ? `${word} ${n.doc_number}` : word, company: (n && n.company) || "" };
+}
+
 let kitOnce = null;
 function kit() {
-  if (!kitOnce) kitOnce = signingKit({ docType: DOC_TYPE, refOf: entityRef, senderOf: sender });
+  if (!kitOnce) kitOnce = signingKit({ docType: DOC_TYPE, refOf: entityRef, senderOf: sender, namesOf: quotationNames });
   return kitOnce;
 }
 

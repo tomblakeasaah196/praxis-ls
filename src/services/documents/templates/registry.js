@@ -174,10 +174,10 @@ const TEMPLATES = {
     docType: "QUOTATION",
     title: { fr: "Devis", en: "Quotation" },
     module: "commercial/quotation",
-    fields: ["Full Proposal or Commercial Extract", "accept / e-sign CTA"],
-    // One template, two outputs (lean revamp §5.7): the sections it prints
-    // change with the switch, the priced lines and totals never do. Printed by
-    // client heading × nature (14130), as the invoice is.
+    fields: ["the worksheet's lines by family", "notes", "terms", "accept / e-sign CTA"],
+    // One document (E2E-11, 17/12/2026): the lines, each family printed its
+    // own way (its lines, one total or one price), the totals, the notes and
+    // the terms. Family rows group by client heading × nature (14130).
     build: (data, cfg, entity, verify) => quotationDocument.build(data, cfg, entity, verify),
     sampleData: quotationDocument.sampleData,
   },

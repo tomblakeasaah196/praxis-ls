@@ -22,6 +22,7 @@ let mockParty = null;
 
 jest.mock("../../src/modules/commercial/quotation/quotation.repo", () => ({
   get: async (c, id) => (mockQuotation && mockQuotation.quotation_id === id ? mockQuotation : null),
+  signingNames: async () => ({ doc_number: "QT-2026-0004", company: "Smart Logistics SARL" }),
 }));
 jest.mock("../../src/modules/commercial/quotation/quotation.service", () => ({
   accept: async (c, opts) => {
@@ -54,8 +55,8 @@ jest.mock("../../src/modules/vault/signature_public/signature_public.service", (
     signer: { full_name: "Elisha Godwin", email_masked: "e••••@goum.cm" },
     menu: { cards: [{ preset_code: "STAMP", label: "Digital stamp" }, { preset_code: "DRAWN", label: "Draw" }] },
   }),
-  sendOtp: async (c, { token }) => {
-    mockCalls.push(["sendOtp", token]);
+  sendOtp: async (c, { token, docLabel, tenantName }) => {
+    mockCalls.push(["sendOtp", token, docLabel, tenantName]);
     return { status: "SENT" };
   },
   verifyOtp: async (c, { code }) => {
@@ -195,6 +196,10 @@ describe("accepting is signing — exactly like proposals", () => {
     expect(create).toMatchObject({ entityRef: `quotation:${ID}`, docType: "QUOTATION", allowPaper: false, actor: { user_id: "pricer-1" } });
     expect(create.parties).toEqual([expect.objectContaining({ source: "ON_FILE", source_ref: "portal_access:grant-1", email: "elisha@goum.cm" })]);
     expect(mockCalls.find((x) => x[0] === "dispatch")[1].sendEmail).toBeNull();
+    // E2E-25: the code email names the quotation and the company on it.
+    const otp = mockCalls.find((x) => x[0] === "sendOtp");
+    expect(otp[2]).toBe("Quotation QT-2026-0004");
+    expect(otp[3]).toBe("Smart Logistics SARL");
   });
 
   it("verifies the code, signs, then accepts — with who signed, and never converts", async () => {

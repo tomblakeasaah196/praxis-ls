@@ -116,9 +116,9 @@ async function resolveEntityId(client, { data = {} }) {
   if (fallback) return fallback;
   throw new AppError(
     "ENTITY_REQUIRED",
-    "This tenant has more than one corporate entity: say which one the request belongs to",
+    "Choose the Corporate Entity this company deals with: the company has several and none is the main one.",
     422,
-    { entity_id: ["required when the tenant has several corporate entities"] },
+    { entity_id: ["Choose the Corporate Entity"] },
   );
 }
 
@@ -133,6 +133,35 @@ async function assertCurrency(client, code) {
   if (!rows.length) {
     throw new AppError("CURRENCY_UNKNOWN", `${code} is not a currency this company uses`, 422, { currency: ["not a configured currency"] });
   }
+}
+
+/**
+ * The containers a request asks for (15570) must name container types the
+ * tenant has: the same CONTAINER_TYPE registry the file's container lines and
+ * the rate cards read, so Suggest Charges prices the box the desk picked. Two
+ * lines of one type are folded into one, as the file's equipment is.
+ */
+async function cleanContainers(client, list) {
+  if (list === undefined) return undefined;
+  const lines = Array.isArray(list) ? list : [];
+  const byType = new Map();
+  for (const l of lines) {
+    if (!l || !l.container_type_ref_id) continue;
+    byType.set(l.container_type_ref_id, (byType.get(l.container_type_ref_id) || 0) + Number(l.qty || 0));
+  }
+  if (!byType.size) return [];
+  const { rows } = await client.query(
+    "SELECT ref_id FROM dictionary_ref WHERE kind = 'CONTAINER_TYPE' AND ref_id = ANY($1::uuid[])",
+    [[...byType.keys()]],
+  );
+  const known = new Set(rows.map((r) => String(r.ref_id)));
+  const unknown = [...byType.keys()].filter((id) => !known.has(String(id)));
+  if (unknown.length) {
+    throw new AppError("CONTAINER_TYPE_UNKNOWN", "One of the container types is not in the list of container types. Pick it again.", 422, {
+      containers: ["not a container type"],
+    });
+  }
+  return [...byType.entries()].map(([container_type_ref_id, qty]) => ({ container_type_ref_id, qty }));
 }
 
 /* ─── the service a request names ─────────────────────────────────────────── */
@@ -269,6 +298,7 @@ async function create(client, { data, actor = {}, options = {} }) {
     ? await resolveService(client, data.service_type_id, { publishedOnly: options.publishedOnly === true })
     : null;
   if (st) assertIncotermOffered(st, data.incoterm);
+  if (data.containers !== undefined) data = { ...data, containers: await cleanContainers(client, data.containers) };
   // A direction with no hinterland service to belong to is dropped, not stored.
   const scope = st ? scopeOf(st, data, { requireDirection: options.requireDirection === true }) : { hinterland_direction: null };
   const link = data.client_id
@@ -340,6 +370,7 @@ async function update(client, { id, patch = {}, actor = {} }) {
     if (k === "public_ref" || k === "entity_id") continue;
     if (patch[k] !== undefined) fields[k] = patch[k];
   }
+  if (fields.containers !== undefined) fields.containers = await cleanContainers(client, fields.containers);
 
   // The service: a new one is resolved like a create's; the same one may be
   // archived since and is kept. Its name is the display copy, and a direction
@@ -398,6 +429,10 @@ async function moveStage(client, { id, stage, lostReasonCode = null, lostReason 
     const row = await repo.update(client, id, { stage });
     await emitEvent(client, { eventTypeKey: events.STAGE_MOVED, moduleKey: events.MODULE, entityRef: ref(id), actorUserId: actor.user_id || null, payload: { from: before.stage, to: stage, lead_id: before.lead_id, auto } });
     await audit(client, { actorUserId: actor.user_id || null, action: events.STAGE_MOVED, moduleKey: events.MODULE, entityRef: ref(id), before: { stage: before.stage }, after: { stage, auto } });
+    // E2E-21: once quoted, the company's next step is to follow the quotation up.
+    if (stage === "QUOTED") {
+      await leads().advanceStep(client, { leadId: row.lead_id || before.lead_id, stage: "QUOTED", requestRef: row.public_ref || before.public_ref, actor });
+    }
     return row;
   });
 }

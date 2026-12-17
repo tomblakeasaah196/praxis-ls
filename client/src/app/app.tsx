@@ -285,10 +285,6 @@ const QuotationEditorPage = lazyNamed(
   () => import("@/features/commercial/quotation-editor"),
   "QuotationEditorPage",
 );
-const QuotationTemplatesPage = lazyNamed(
-  () => import("@/features/commercial/quotation-templates"),
-  "QuotationTemplatesPage",
-);
 // Mail conversion landings (§7.7) — one module, so the six share a chunk.
 const LeadNewPage = lazyNamed(
   () => import("@/features/comms/inbox/work/convert-pages"),
@@ -846,11 +842,12 @@ export function App() {
                 path="sales/proposals/:proposalId"
                 element={<ProposalLinkPage />}
               />
-              {/* The editor (§3.4) and the one templates screen (§3.5). The
-                  static "templates" outranks the id by specificity. */}
+              {/* The editor (§3.4). The templates screen was retired with the
+                  Full Proposal (owner, 17/12/2026): an old link lands on the
+                  list. The static "templates" outranks the id by specificity. */}
               <Route
                 path="sales/quotations/templates"
-                element={<QuotationTemplatesPage />}
+                element={<Navigate to="/sales/quotations" replace />}
               />
               <Route
                 path="sales/quotations/:quotationId"

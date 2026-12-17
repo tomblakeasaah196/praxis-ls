@@ -126,6 +126,74 @@ const sections = z
     message: "Each section appears once.",
   });
 
+/* ── the worksheet (end-to-end test 17/12/2026, E2E-11 to E2E-14) ─────────
+ *
+ * The quotation is one worksheet: its lines (each with what it costs us and
+ * what we charge), its totals, a notes box and the commercial terms. No Full
+ * Proposal. Each family prints one of three ways (owner, 17/12/2026):
+ *
+ *   LINES  every line, with its quantity, unit price and amount
+ *   TOTAL  one row: the sum of its lines' prices (how every quotation printed
+ *          before, so a family nobody chose prints this way)
+ *   PRICE  one row at a price typed for the family; the editor spreads it
+ *          over the family's service lines (`spreadFamilyPrice`), so every
+ *          total, the VAT and the invoice stay line by line
+ *
+ * Send for Approval: a DRAFT's `approval_state` is null (not asked),
+ * PENDING, APPROVED or REJECTED. Only an APPROVED draft is sent.
+ */
+const FAMILY_MODES = Object.freeze(["LINES", "TOTAL", "PRICE"]);
+const DEFAULT_FAMILY_MODE = "TOTAL";
+const APPROVAL_STATES = Object.freeze(["PENDING", "APPROVED", "REJECTED"]);
+const MAX_NOTES = 8000;
+
+const familyBilling = z
+  .record(z.string().trim().min(1).max(160), z.enum(FAMILY_MODES))
+  .refine((m) => Object.keys(m).length <= 60, { message: "At most 60 families." });
+
+const round2 = (n) => Math.round(n * 100) / 100;
+
+/**
+ * One price typed for a family, spread over its lines (mode PRICE).
+ * Disbursements are billed at cost, so they keep their price; the rest of the
+ * family price is shared over the service lines in proportion to what each
+ * costs us (or, with no cost known, to its current price, else equally). The
+ * last service line takes the rounding, so the family adds up to the price
+ * typed to the franc. Returns the new unit prices, line by line, or null when
+ * the family has no service line or the price does not cover its
+ * disbursements.
+ *
+ * `lines`: [{ qty, unit_price, unit_cost, is_disbursement }].
+ */
+function spreadFamilyPrice(lines, price) {
+  const list = Array.isArray(lines) ? lines : [];
+  const target = Number(price);
+  if (!Number.isFinite(target) || target < 0) return null;
+  const qty = (l) => Number(l.qty) || 0;
+  const services = list.map((l, i) => ({ l, i })).filter((x) => x.l.is_disbursement !== true && qty(x.l) > 0);
+  if (!services.length) return null;
+  const disbursed = list.filter((l) => l.is_disbursement === true).reduce((a, l) => a + qty(l) * (Number(l.unit_price) || 0), 0);
+  const left = round2(target - disbursed);
+  if (left < 0) return null;
+  const weightOf = (l) => qty(l) * (Number(l.unit_cost) || 0);
+  let weights = services.map((x) => weightOf(x.l));
+  if (!weights.some((w) => w > 0)) weights = services.map((x) => qty(x.l) * (Number(x.l.unit_price) || 0));
+  if (!weights.some((w) => w > 0)) weights = services.map(() => 1);
+  const sum = weights.reduce((a, w) => a + w, 0);
+  const out = list.map((l) => Number(l.unit_price) || 0);
+  let given = 0;
+  services.forEach((x, k) => {
+    const share = k === services.length - 1 ? round2(left - given) : round2((left * weights[k]) / sum);
+    given = round2(given + share);
+    out[x.i] = round2(share / qty(x.l));
+  });
+  return out;
+}
+
+/** Quotation Settings: the standard Terms a new quotation starts with, in each language. */
+const termsText = z.string().max(MAX_SECTION_TEXT, "At most 20,000 characters.").nullable().optional();
+const termsSettings = z.object({ terms_en: termsText, terms_fr: termsText }).strict();
+
 /** The header fields the one document adds to a quotation. */
 const documentFields = {
   lead_id: uuid.nullable().optional(),
@@ -133,6 +201,10 @@ const documentFields = {
   language: z.enum(LANGUAGES).optional(),
   default_output: z.enum(OUTPUTS).optional(),
   template_id: uuid.nullable().optional(),
+  notes: z.string().max(MAX_NOTES, "At most 8,000 characters.").nullable().optional(),
+  terms: termsText,
+  payment_terms_days: z.number().int().min(0, "Payment days cannot be negative.").max(365, "At most 365 days.").nullable().optional(),
+  family_billing: familyBilling.optional(),
 };
 
 /** A template's defaults for one section (the leanest builder: on/off, words per language). */
@@ -229,4 +301,5 @@ module.exports = {
   SECTION_KEYS, EXTRACT_SECTIONS, TEXT_SECTIONS, TEMPLATE_TEXT_SECTIONS, ALWAYS_ON, LANGUAGES, DEFAULT_LANGUAGE, OUTPUTS, MAX_STORIES,
   section, sections, documentFields, templateSection, templateSections, template, templatePatch,
   send, revise, share, recordAcceptance, linkAcceptStart, linkAcceptComplete, linkAcceptConfirm, draftSections,
+  FAMILY_MODES, DEFAULT_FAMILY_MODE, APPROVAL_STATES, MAX_NOTES, familyBilling, spreadFamilyPrice, termsSettings,
 };

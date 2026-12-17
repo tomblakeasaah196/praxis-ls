@@ -23,9 +23,11 @@ module.exports = {
       meta: { total: out.total, limit, offset, has_more: offset + out.rows.length < out.total, money_visible: out.money_visible },
     });
   }),
-  // The default margin (SET-08): read with `view`, saved with `approve` (the routes).
-  settings: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.readSettings(c)) })),
-  saveSettings: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.saveSettings(c, { data: req.body, actor: actor(req) })) })),
+  // The standard terms: read with `view`, saved with `approve` (the routes).
+  settings: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.readTerms(c)) })),
+  saveSettings: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.saveTerms(c, { data: req.body, actor: actor(req) })) })),
+  submitForApproval: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.submitForApproval(c, { id: req.params.id, actor: actor(req) })) })),
+  withdrawApproval: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.withdrawApproval(c, { id: req.params.id, actor: actor(req) })) })),
   declineReasons: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.declineReasons(c)) })),
   decline: asyncHandler(async (req, res) => res.json({
     data: await req.tenantDb((c) => service.declineByStaff(c, { id: req.params.id, reasonCode: req.body.reason_code, note: req.body.note || null, actor: actor(req) })),

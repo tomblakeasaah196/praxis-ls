@@ -13,6 +13,8 @@ export type QLine = {
   label: string;
   qty: string;
   unit_price: string;
+  /** What the line costs us; "" when nobody has said. Never printed. */
+  unit_cost: string;
   is_disbursement: boolean;
   tax_code_id: string | null;
   container_type_ref_id?: string | null;
@@ -29,6 +31,7 @@ export const blankLine = (): QLine => ({
   label: "",
   qty: "1",
   unit_price: "0",
+  unit_cost: "",
   is_disbursement: false,
   tax_code_id: null,
 });
@@ -41,6 +44,7 @@ export function toQLine(l: Partial<QuotationLine> & { label?: string | null }): 
     label: l.label ? String(l.label) : "",
     qty: l.qty != null ? String(l.qty) : "1",
     unit_price: l.unit_price != null ? String(l.unit_price) : "0",
+    unit_cost: l.unit_cost != null && l.unit_cost !== "" ? String(l.unit_cost) : "",
     is_disbursement: l.is_disbursement === true,
     tax_code_id: str(l.tax_code_id),
     container_type_ref_id: str(l.container_type_ref_id),
@@ -60,6 +64,7 @@ export function cleanLines(lines: QLine[]) {
       label: l.label.trim(),
       qty: Number(l.qty) || 1,
       unit_price: Number(l.unit_price) || 0,
+      unit_cost: l.unit_cost.trim() === "" ? null : Number(l.unit_cost) || 0,
       is_disbursement: l.is_disbursement,
       tax_code_id: l.is_disbursement ? null : l.tax_code_id || null,
       container_type_ref_id: l.container_type_ref_id || null,

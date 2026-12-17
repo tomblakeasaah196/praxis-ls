@@ -135,8 +135,8 @@ describe("schemeFor", () => {
     };
     const cfg = await schemeFor(c, "MOD-29", "entity-1");
     expect(cfg.prefix).toBe("SLAS");
-    // Folded into the code, so the series keeps the shape it had.
-    expect(cfg.code).toBe("OVERRIDE-OPS");
+    // The company's prefix stands where the stored one stood (E2E-24): one prefix, never two.
+    expect(cfg.code).toBe("OPS");
   });
   it("survives an entity lookup failure rather than breaking allocation", async () => {
     const c = {
@@ -275,6 +275,15 @@ describe("D4: the company's Document Prefix always leads", () => {
       seq: 7,
     });
     expect((await allocate(c, { moduleKey: "MOD-51", entityId: "e1", date: "2026-03-01" })).number).toBe("SLAS-INV-2026-00007");
+  });
+
+  it("E2E-24: a legacy stored prefix no longer doubles the company's (SLAS-COS-CST-0001)", async () => {
+    // What LIVE costing printed: a pre-D4 { prefix: COS } in front of the token.
+    expect(foldStored("MOD-46", { prefix: "COS", reset: "never" })).toEqual({ code: "CST", reset: "never" });
+    expect(foldStored("MOD-46", { prefix: "COS", code: "CST" })).toEqual({ code: "CST" });
+    expect(foldStored("MOD-04-DOC", { prefix: "CLI", code: "DOC" })).toEqual({ code: "DOC" });
+    const c = db({ entities: { e1: { doc_prefix: "SLAS" } }, settings: { "MOD-46": { prefix: "COS" } }, seq: 1 });
+    expect((await allocate(c, { moduleKey: "MOD-46", entityId: "e1", date: "2026-12-17" })).number).toBe("SLAS-CST-2026-0001");
   });
 
   it("DN-02: the generic DOC prefix saved back by the old screen is not a choice", () => {

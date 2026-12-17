@@ -35,9 +35,9 @@
  * SLAS-INV-2026-0042. The tenant scheme sets Code, Padding, Reset and
  * Separator, never the prefix. A stored scheme used to carry a `prefix` that
  * replaced every company's own, so two companies issued INV-2026-0001 each
- * (DN-03) and a padding-only save printed INV-INV-2026-00044 (DN-01). A stored
- * prefix is now folded into the code (`foldStored`), so a series keeps the
- * shape it had and gains its company's prefix in front.
+ * (DN-03) and a padding-only save printed INV-INV-2026-00044 (DN-01). The
+ * company's prefix now stands where that stored prefix stood, so the stored
+ * one is read only where it was the series' code (`foldStored`, E2E-24).
  *
  * The year is the COMPANY's year, in its time zone (the entity's, else the
  * tenant's hr.timezone, else Africa/Douala), not UTC's (DN-06).
@@ -147,13 +147,23 @@ const isConfigurable = (moduleKey) => {
 /**
  * A stored tenant scheme, read the D4 way: { code?, padding?, reset?, separator? }.
  *
- * Schemes saved before D4 carry a `prefix`. It is folded into the code so the
- * series keeps the shape it had, with the company's prefix now in front:
+ * Schemes saved before D4 carry a `prefix`. Before D4 it stood where the
+ * company's prefix stands now, in FRONT of the code. Folding it into the code
+ * kept that shape but printed two prefixes: LIVE costing came out
+ * SLAS-COS-CST-0001 (end-to-end test of 17/12/2026, E2E-24; owner: every
+ * number is the Document Numbering format, and a prefix is the company's).
+ * So the stored prefix is now read only where it WAS the series' code, the
+ * 9050 seed's { prefix: "INV", code: "" }; anywhere else the company's
+ * prefix replaces it, as it replaced the generic DOC (DN-02):
  *   { prefix: "INV", code: "" }      (the 9050 seed)        -> code "INV"
- *   { prefix: "INV" }                (DN-01, code dropped)  -> code "INV"
- *   { prefix: "CLI", code: "DOC" }                          -> code "CLI-DOC"
+ *   { prefix: "INV" }                (DN-01, code dropped)  -> code "INV" (the token)
+ *   { prefix: "COS" }                (E2E-24)               -> code "CST" (the token)
+ *   { prefix: "CLI", code: "DOC" }                          -> code "DOC"
  *   { prefix: "DOC", code: "INV" }   (DN-02, the generic
  *                                     fallback saved back)  -> code "INV"
+ * Settings > Document Numbering shows the same reading (numbering_setting),
+ * so the screen and the next number always agree. Numbers already issued
+ * keep the text they were issued with; the counter carries on.
  */
 function foldStored(moduleKey, stored) {
   if (!stored || typeof stored !== "object" || Array.isArray(stored)) return {};
@@ -163,13 +173,11 @@ function foldStored(moduleKey, stored) {
   }
   if (typeof out.code === "string") out.code = out.code.trim();
   const p = typeof stored.prefix === "string" ? stored.prefix.trim() : "";
-  if (p) {
-    const sep = typeof out.separator === "string" ? out.separator : DEFAULTS.separator;
-    const code = typeof out.code === "string" ? out.code : tokenFor(moduleKey);
-    if (!code) out.code = p;
-    else if (code.toUpperCase() === p.toUpperCase() || p.toUpperCase() === DEFAULTS.prefix) out.code = code;
-    else out.code = p + sep + code;
-  }
+  // The one shape where the stored prefix was the code: an empty code beside
+  // it. With no code at all the series' own token is written out, so a save
+  // from Settings keeps it.
+  if (p && out.code === "" && p.toUpperCase() !== DEFAULTS.prefix) out.code = p;
+  else if (p && out.code === undefined) out.code = tokenFor(moduleKey);
   // monthly was never honoured (DN-07): the counter restarted yearly.
   if (out.reset !== undefined && !shared.RESETS.includes(out.reset)) out.reset = "yearly";
   return out;

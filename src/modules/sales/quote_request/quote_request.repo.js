@@ -28,7 +28,12 @@ const WRITABLE = [
   "service_type_id", "hinterland_direction", "client_id",
   // 14511 — the deal the request carries.
   "title", "estimated_value", "currency",
+  // 15570 — the packages, volume and containers, typed once on the request.
+  "package_count", "volume_cbm", "containers",
 ];
+
+/** `containers` is jsonb: an array must reach Postgres as JSON, not as a text[]. */
+const containersJson = (v) => (Array.isArray(v) ? JSON.stringify(v) : v);
 
 /**
  * INSERT.
@@ -65,6 +70,10 @@ function insert(client, data) {
     warehouse_location: blankToNull(data.warehouse_location),
     warehouse_duration: blankToNull(data.warehouse_duration),
     estimated_weight: data.estimated_weight ?? null,
+    // 15570 — the cargo's packages, volume and containers.
+    package_count: data.package_count ?? null,
+    volume_cbm: data.volume_cbm ?? null,
+    containers: JSON.stringify(Array.isArray(data.containers) ? data.containers : []),
     project_cargo_flag: data.project_cargo_flag || false,
     cargo_description: blankToNull(data.cargo_description),
     additional_notes: blankToNull(data.additional_notes),
@@ -108,6 +117,7 @@ function get(client, id) {
 
 async function update(client, id, fields) {
   if (!Object.keys(fields).length) return get(client, id);
+  if (fields.containers !== undefined) fields = { ...fields, containers: containersJson(fields.containers) || "[]" };
   return updateOne(client, TABLE, "quote_request_id", id, fields, "*", null, { touch: "updated_at" });
 }
 
@@ -124,7 +134,21 @@ async function defaultEntityId(client) {
   const { rows } = await client.query(
     "SELECT entity_id FROM corporate_entity WHERE is_active IS NOT false LIMIT 2",
   );
-  return rows.length === 1 ? rows[0].entity_id : null;
+  if (rows.length === 1) return rows[0].entity_id;
+  if (!rows.length) return null;
+  // E2E-30: a group of companies has a MAIN one, the active company no other
+  // active company sits above. Capture Lead refused to save until a Corporate
+  // Entity hidden under More Details was picked; the main company is the
+  // answer the desk gives anyway. Two main companies are still two, and still
+  // a question for the person.
+  const { rows: main } = await client.query(
+    `SELECT e.entity_id FROM corporate_entity e
+      WHERE e.is_active IS NOT false
+        AND NOT EXISTS (SELECT 1 FROM corporate_entity p
+                         WHERE p.entity_id = e.parent_entity_id AND p.is_active IS NOT false)
+      LIMIT 2`,
+  );
+  return main.length === 1 ? main[0].entity_id : null;
 }
 
 /* ─── filtering ───────────────────────────────────────────────────────────── */

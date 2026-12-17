@@ -52,6 +52,9 @@ type ApprovalTask = {
   open_url?: string | null;
   /** What the record calls itself: "Client · Probe SARL · Status: Draft to Active". */
   subject?: string | null;
+  /** The record's number or name when the server read it ("SLAS-CST-2026-0004",
+   *  "Draft costing for Probe SARL"): workspace.repo REF_NUMBER. */
+  entity_label?: string | null;
 };
 const LEAVE_KIND: Record<string, string> = {
   leave: "Leave",
@@ -69,7 +72,24 @@ function entityLabel(r: ApprovalTask): { title: string; sub?: string } {
   }
   // A master-data change names the record and the change (audit A-05).
   if (r.subject) return { title: r.subject, sub: r.raised_by_name ? tv("Raised by {{name}}", { name: r.raised_by_name }) : undefined };
-  return { title: humanizeRef(r.entity_ref) };
+  const raised = r.raised_by_name ? tv("Raised by {{name}}", { name: r.raised_by_name }) : undefined;
+  if (r.entity_label) return { title: r.entity_label, sub: raised };
+  return { title: refTitle(r.entity_ref), sub: raised };
+}
+
+/**
+ * A record's type and its own reference, never a piece of its id (E2E-24):
+ * "Costing b9ed1e9e" told nobody which costing. A reference that is a
+ * number or code ("dossier:SLAS-OPS-2026-0001") is kept; an id is not, and the
+ * row's link opens the record itself.
+ */
+function refTitle(ref?: string | null): string {
+  if (!ref) return "";
+  const i = ref.indexOf(":");
+  const id = i === -1 ? "" : ref.slice(i + 1);
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(id)) return humanizeRef(ref);
+  const type = ref.slice(0, i).replace(/[._]+/g, " ").trim();
+  return tr(type.charAt(0).toUpperCase() + type.slice(1));
 }
 
 export function ApprovalsPage() {

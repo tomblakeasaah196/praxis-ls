@@ -74,10 +74,37 @@ async function quoteRequestForOpportunity(client, opportunityId) {
   return rows[0] ? rows[0].quote_request_id : null;
 }
 
+/**
+ * What a signing email calls a quotation and who it is from (E2E-25): its
+ * number, and the entity on the document. Either may be null on an old row.
+ */
+async function signingNames(client, id) {
+  const { rows } = await client.query(
+    `SELECT q.doc_number, COALESCE(ce.trading_name, ce.legal_name) AS company
+       FROM quotation q LEFT JOIN corporate_entity ce ON ce.entity_id = q.entity_id
+      WHERE q.quotation_id = $1`,
+    [id],
+  );
+  return rows[0] || null;
+}
+
+/**
+ * The request a costing was priced for through Sales' costing request (15510),
+ * when the costing itself does not name it (E2E-03). Null when none.
+ */
+async function requestOfCosting(client, costingId) {
+  if (!costingId) return null;
+  const { rows } = await client.query(
+    "SELECT quote_request_id FROM costing_request WHERE costing_id = $1 AND status <> 'CANCELLED' ORDER BY created_at DESC LIMIT 1",
+    [costingId],
+  );
+  return rows[0] ? rows[0].quote_request_id : null;
+}
+
 async function quoteRequestHead(client, id) {
   if (!id) return null;
   const { rows } = await client.query(
-    "SELECT quote_request_id, public_ref, stage, title, lead_id, client_id, service_type_id, created_at FROM quote_request WHERE quote_request_id = $1",
+    "SELECT quote_request_id, public_ref, stage, title, lead_id, client_id, entity_id, service_type_id, created_at FROM quote_request WHERE quote_request_id = $1",
     [id],
   );
   return rows[0] || null;
@@ -285,7 +312,7 @@ async function templateFor(client, serviceTypeId) {
 }
 
 module.exports = {
-  insert, get, insertLine, deleteLines, listLines, update, list,
+  insert, get, insertLine, deleteLines, listLines, update, list, signingNames, requestOfCosting,
   quoteRequestForOpportunity, quoteRequestHead, openQuoteRequests, openQuoteRequest, workingsFor, costingHead,
   listSections, upsertSection, byShareHash, insertView, listViews, stampFirstView, stampFirstDownload,
   openRevisionOf, chainVersion, sentPastValidity, leadHead, leadOfClient,

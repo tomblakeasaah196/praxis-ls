@@ -113,10 +113,16 @@ function otpEmail({ party, request, code, tenantName, language }) {
     en: `Your signing code: ${doc}`,
   }, lang);
 
-  const lead = t({
-    fr: `Ce code signe « ${doc} » pour ${tenantName}. Il expire dans ${OTP.TTL_MINUTES} minutes.`,
-    en: `This code signs “${doc}” for ${tenantName}. It expires in ${OTP.TTL_MINUTES} minutes.`,
-  }, lang);
+  // A sender with no name reads "This code signs ...", never "for ." (E2E-25).
+  const lead = tenantName
+    ? t({
+      fr: `Ce code signe « ${doc} » pour ${tenantName}. Il expire dans ${OTP.TTL_MINUTES} minutes.`,
+      en: `This code signs “${doc}” for ${tenantName}. It expires in ${OTP.TTL_MINUTES} minutes.`,
+    }, lang)
+    : t({
+      fr: `Ce code signe « ${doc} ». Il expire dans ${OTP.TTL_MINUTES} minutes.`,
+      en: `This code signs “${doc}”. It expires in ${OTP.TTL_MINUTES} minutes.`,
+    }, lang);
   const warn = t({
     fr: "Si vous n'attendiez pas ce message, ne saisissez pas ce code et répondez à cet e-mail.",
     en: "If you were not expecting this, do not enter the code and reply to this message.",

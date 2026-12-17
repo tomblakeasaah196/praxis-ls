@@ -14,18 +14,32 @@ const { quotation: sharedQuotation } = require("@praxis/shared");
 // DISCLOSED on the document, never added to any total, and the service drops it
 // on a line that is not a disbursement rather than storing a number that could
 // later be mistaken for tax we charged.
+// E2E-01 (test of 17/12/2026): a tax code's rate arrives from Postgres as text
+// ("19.25"), and a sheet saved straight after Suggest Charges sent it on as
+// text, so the save failed with "expected number, received string". The client
+// now sends a number; a numeric string is still read as the number it says,
+// so an older client, or any other caller, cannot fail a save the same way.
+// Anything that is not a number stays a validation error.
+const numeric = (schema) => z.preprocess(
+  (v) => (typeof v === "string" && v.trim() !== "" && Number.isFinite(Number(v)) ? Number(v) : v),
+  schema,
+);
 const line = z.object({
   dictionary_item_id: z.string().guid().optional(),
   label: z.string().optional(),
-  qty: z.number().positive().optional(),
-  unit_cost: z.number().nonnegative().optional(),
+  qty: numeric(z.number().positive().optional()),
+  unit_cost: numeric(z.number().nonnegative().optional()),
   is_disbursement: z.boolean().optional(),
   tax_code_id: z.string().guid().optional(),
   container_type_ref_id: z.string().guid().nullish(),
-  upstream_vat_amount: z.number().nonnegative().nullish(),
+  upstream_vat_amount: numeric(z.number().nonnegative().nullish()),
   // 12768: the rate a débours was priced at (default TVA_STD 19.25). When set,
   // the server derives the amount from it; the client sends both.
-  upstream_vat_rate_percent: z.number().min(0).max(100).nullish(),
+  upstream_vat_rate_percent: numeric(z.number().min(0).max(100).nullish()),
+  // E2E-10 (15560): WHICH code that rate came from. Two codes can share a
+  // rate (TVA_EXPORT and "No VAT" are both 0%), so the rate alone reloaded
+  // the wrong one. Null = "No VAT", or a free amount, or an older line.
+  upstream_vat_tax_code_id: z.string().guid().nullish(),
   // 14130: this line's client family for this file, when it differs from the
   // catalogue's. Null/absent = the catalogue's heading.
   client_heading: z.string().trim().max(120).nullish(),
@@ -34,8 +48,12 @@ const line = z.object({
 // (an old client still sending it is silently stripped, not errored).
 // §3.3: remarks (legacy save.php:29) + validator_id (save.php:6 — the person
 // the sheet is submitted TO; the service stamps validator_assigned_at).
-const create = z.object({ dossier_id: z.string().guid(), currency: z.string().length(3).optional(), exchange_rate_to_xaf: z.number().positive().optional(), remarks: z.string().max(4000).optional().nullable(), validator_id: z.string().guid().optional().nullable(), lines: z.array(line).optional() });
-const update = z.object({ currency: z.string().length(3).optional(), exchange_rate_to_xaf: z.number().positive().optional(), remarks: z.string().max(4000).optional().nullable(), validator_id: z.string().guid().optional().nullable(), lines: z.array(line).optional(), family_order: sharedQuotation.familyOrder.optional().nullable() });
+const create = z.object({ dossier_id: z.string().guid(), currency: z.string().length(3).optional(), exchange_rate_to_xaf: numeric(z.number().positive().optional()), remarks: z.string().max(4000).optional().nullable(), validator_id: z.string().guid().optional().nullable(), lines: z.array(line).optional() });
+const update = z.object({ currency: z.string().length(3).optional(), exchange_rate_to_xaf: numeric(z.number().positive().optional()), remarks: z.string().max(4000).optional().nullable(), validator_id: z.string().guid().optional().nullable(), lines: z.array(line).optional(), family_order: sharedQuotation.familyOrder.optional().nullable() });
+// E2E-02 (owner, 17/12/2026): there is no validation step any more. Both
+// SUBMIT_ verbs mean "submit for approval" and put the costing into its
+// approval chain; SUBMIT_VALIDATION is kept so an older client or an AI tool
+// that still sends it lands in the chain too.
 const setStatus = z.object({ to: z.enum(["SUBMIT_VALIDATION", "SUBMIT_APPROVAL", "APPROVE", "REJECT"]), proof: signingProofSchema.optional() });
 // The unlock loop (10718). Kept OFF `setStatus` deliberately: `to` on that
 // schema names an ordinary transition and is what the RBAC middleware keys on,

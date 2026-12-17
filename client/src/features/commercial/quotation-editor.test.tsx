@@ -1,17 +1,18 @@
 /**
- * The quotation editor, the templates screen and New Quotation
- * (doc/SALES_CRM_LEAN_REVAMP_GUIDE.md §3.4, §3.5, PR 6).
+ * The quotation worksheet and New Quotation (doc/SALES_CRM_LEAN_REVAMP_GUIDE.md
+ * §3.4; owner, 17/12/2026).
  *
  * What is pinned here, because none of it fails anywhere else when it breaks:
  *
- *   THE SWITCH     Full Proposal | Commercial Extract changes which sections
- *                  print and the output the preview asks for, never a number:
- *                  it saves `default_output` alone and the totals stay put.
- *   ACTIONS        Send posts To, Cc, Subject, Message and the output; Revise,
- *                  Revoke and Record Acceptance each ask first, and Record
- *                  Acceptance says it opens the operations file.
- *   TEMPLATES      words are saved per section and language; starring one
- *                  makes it the default.
+ *   WORKSHEET      cost, price and margin on each line, the totals moving as a
+ *                  price is typed; One Price spreads a family's price; the
+ *                  save carries each line's cost and how each family prints.
+ *   APPROVAL       a draft is sent for approval before it can be sent; while
+ *                  it waits it is locked and offers Withdraw; a refusal shows
+ *                  the approver's reason.
+ *   ACTIONS        Send posts To, Cc, Subject and Message; Revise, Revoke and
+ *                  Record Acceptance each ask first, and Record Acceptance
+ *                  says it opens the operations file.
  *   NEW QUOTATION  a prospect gets one too: the draft is made from the company
  *                  row and the editor opens on it.
  *   OLD LINKS      `?focus=<id>` and a proposal's own link open the editor.
@@ -55,16 +56,12 @@ vi.mock("@/lib/api-client", async () => {
 vi.mock("@/app/auth/auth-context", async () => authContextMock());
 
 import { QuotationEditorPage } from "./quotation-editor";
-import { QuotationTemplatesPage } from "./quotation-templates";
 import { QuotationsPage } from "./quotations";
-import { printedSections, SECTION_KEYS } from "./quotation-words";
 import { ProposalLinkPage } from "@/features/sales/old-links";
 import { LeadRecordView } from "@/features/sales/lead-360";
 
 const ID = "0f0e0d0c-0b0a-4908-8706-050403020100";
 const NEXT = "1f0e0d0c-0b0a-4908-8706-050403020101";
-
-const SECTIONS = SECTION_KEYS.map((k) => ({ section_key: k, enabled: true, body_en: null, body_fr: null, story_ids: [] }));
 
 function quotation(over: Record<string, unknown> = {}) {
   return {
@@ -82,15 +79,25 @@ function quotation(over: Record<string, unknown> = {}) {
     quote_model: "HT_ON_TOP",
     language: "EN",
     languages: ["EN"],
-    default_output: "FULL",
-    template_id: "t1",
+    default_output: "EXTRACT",
+    template_id: null,
+    notes: null,
+    terms: "Payment on receipt.",
+    payment_terms_days: 30,
+    family_billing: {},
+    approval_state: null,
+    approval_note: null,
     total_ht: 1_000_000,
     total_ttc: 1_192_500,
     margin_percent: null,
     own_cost_total: null,
     valid_until: "2026-12-31",
-    lines: [{ quotation_line_id: "ql1", dictionary_item_id: null, label: "Road haulage", qty: 1, unit_price: 1_000_000, is_disbursement: false, tax_code_id: null }],
-    sections: SECTIONS,
+    lines: [
+      { quotation_line_id: "ql1", dictionary_item_id: null, label: "Road haulage", qty: 1, unit_cost: 800_000, unit_price: 1_000_000, is_disbursement: false, tax_code_id: null, client_heading: "Transport" },
+      { quotation_line_id: "ql2", dictionary_item_id: null, label: "Handling", qty: 2, unit_cost: 50_000, unit_price: 50_000, is_disbursement: false, tax_code_id: null, client_heading: "Transport" },
+      { quotation_line_id: "ql3", dictionary_item_id: null, label: "Port dues", qty: 1, unit_cost: 200_000, unit_price: 200_000, is_disbursement: true, tax_code_id: null, client_heading: "Transport" },
+    ],
+    sections: [],
     quote_request: { quote_request_id: "r1", public_ref: "SQ-2026-0042", stage: "QUOTED", title: null, lead_id: "l1" },
     costing: null,
     workings: null,
@@ -102,11 +109,6 @@ function quotation(over: Record<string, unknown> = {}) {
   };
 }
 
-const TEMPLATES = [
-  { template_id: "t1", name: "Standard", service_type_ids: [], is_default: true, active: true, sections: Object.fromEntries(SECTION_KEYS.map((k) => [k, { enabled: true }])) },
-  { template_id: "t2", name: "Customs", service_type_ids: [], is_default: false, active: true, sections: Object.fromEntries(SECTION_KEYS.map((k) => [k, { enabled: k !== "case_stories" }])) },
-];
-
 function Where() {
   const l = useLocation();
   return <p data-testid="where">{l.pathname + l.search}</p>;
@@ -114,10 +116,8 @@ function Where() {
 
 function editorAt(q: Record<string, unknown>) {
   routes.current = {
-    [`/quotations/${ID}/preview`]: { html: "<p>Preview</p>", language: "EN", output: "FULL" },
+    [`/quotations/${ID}/preview`]: { html: "<p>Preview</p>", language: "EN" },
     [`/quotations/${ID}`]: q,
-    "/quotations/templates": TEMPLATES,
-    "/quotations/settings": { enabled: false, target_margin_percent: 0 },
     "/leads/l1": { lead_id: "l1", email: "buyer@cimencam.cm" },
   };
   return renderScreen(
@@ -136,37 +136,97 @@ beforeEach(() => {
   routes.current = {};
 });
 
-/* ═══════════════════════════════ the switch ═════════════════════════════ */
+/* ═══════════════════════════════ the worksheet ══════════════════════════ */
 
-describe("Full Proposal | Commercial Extract changes which sections print, never a number", () => {
-  it("the Extract prints the cover, Pricing, Terms and Next Steps; Pricing always", () => {
-    const allOn = () => true;
-    expect(printedSections("EXTRACT", allOn)).toEqual(["cover", "pricing", "terms", "next_steps"]);
-    expect(printedSections("FULL", allOn)).toEqual([...SECTION_KEYS]);
-    expect(printedSections("FULL", () => false)).toEqual(["pricing"]);
-    expect(printedSections("EXTRACT", () => false)).toEqual(["pricing"]);
-  });
+const marginCell = () => screen.getByRole("row", { name: /Transport total/ });
 
-  it("switching saves the output alone and the totals stay as they were", async () => {
+describe("the worksheet: cost, price and margin as you type", () => {
+  it("shows each line's margin and the family's, and the margin moves the moment a price is typed", async () => {
     editorAt(quotation());
     await screen.findByRole("heading", { name: /QT-2026-001/ });
-    const before = screen.getByText(/Saved Total TTC/).textContent;
-    routes.current[`PATCH /quotations/${ID}`] = quotation({ default_output: "EXTRACT", updated_at: "2026-11-18T08:01:00Z" });
-    fireEvent.click(screen.getByRole("radio", { name: "Commercial Extract" }));
+    // 1,300,000 billed against 1,100,000 of cost: 200,000, 15.4 %.
+    expect(within(marginCell()).getByText(/15[.,]4 %/)).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("Unit price of Road haulage"), { target: { value: "1100000" } });
+    // 1,400,000 against 1,100,000: 300,000, 21.4 %; nothing saved yet.
+    expect(within(marginCell()).getByText(/21[.,]4 %/)).toBeInTheDocument();
+    expect(writes(`/quotations/${ID}`)).toHaveLength(0);
+    expect(screen.getByText("Not saved yet")).toBeInTheDocument();
+  });
+
+  it("One Price spreads the family's price over its services, disbursements kept at cost, and the save carries costs and the choice", async () => {
+    editorAt(quotation());
+    await screen.findByRole("heading", { name: /QT-2026-001/ });
+    fireEvent.change(screen.getByLabelText("How Transport prints"), { target: { value: "PRICE" } });
+    const price = screen.getByLabelText("Price of Transport");
+    fireEvent.change(price, { target: { value: "1650000" } });
+    fireEvent.blur(price);
+    // 1,650,000 less 200,000 of port dues = 1,450,000 over the services by cost (800k : 100k).
+    await waitFor(() => expect((screen.getByLabelText("Unit price of Road haulage") as HTMLInputElement).value).toBe(String(Math.round((1_450_000 * 800_000) / 900_000 * 100) / 100)));
+    expect((screen.getByLabelText("Unit price of Port dues") as HTMLInputElement).value).toBe("200000");
+    routes.current[`PATCH /quotations/${ID}`] = quotation();
+    fireEvent.click(screen.getByRole("button", { name: "Save Worksheet" }));
     await waitFor(() => expect(writes(`/quotations/${ID}`)).toHaveLength(1));
-    expect(writes(`/quotations/${ID}`)[0].body).toEqual({ default_output: "EXTRACT" });
-    await waitFor(() => expect(calls.some((c) => c.path.includes("/preview?output=EXTRACT"))).toBe(true));
-    expect(screen.getByText(/Saved Total TTC/).textContent).toBe(before);
-    // The sections the Extract leaves out are marked, never removed.
-    expect(screen.getAllByText("Not in the Extract").length).toBeGreaterThan(0);
+    const body = writes(`/quotations/${ID}`)[0].body as { lines: { unit_cost: number | null }[]; family_billing: Record<string, string> };
+    expect(body.lines.map((l) => l.unit_cost)).toEqual([800_000, 50_000, 200_000]);
+    expect(Object.values(body.family_billing)).toEqual(["PRICE"]);
+  });
+
+  it("the Margin tab shows the margin by family", async () => {
+    editorAt(quotation());
+    await screen.findByRole("heading", { name: /QT-2026-001/ });
+    await userEvent.click(screen.getByRole("tab", { name: "Margin" }));
+    expect(await screen.findByRole("heading", { name: "Margin by Family" })).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: "Cost, price and margin of this quotation" })).toBeInTheDocument();
+  });
+
+  it("offers no Full Proposal, no sections and no template", async () => {
+    editorAt(quotation());
+    await screen.findByRole("heading", { name: /QT-2026-001/ });
+    expect(screen.queryByRole("radio", { name: "Full Proposal" })).toBeNull();
+    expect(screen.queryByText("Your Needs")).toBeNull();
+    expect(screen.queryByLabelText("Template")).toBeNull();
+  });
+});
+
+/* ═══════════════════════════════ approval ═══════════════════════════════ */
+
+describe("approval before it is sent", () => {
+  it("a draft not yet approved offers Send for Approval, never Send", async () => {
+    editorAt(quotation());
+    await screen.findByRole("heading", { name: /QT-2026-001/ });
+    expect(screen.queryByRole("button", { name: "Send" })).toBeNull();
+    routes.current[`POST /quotations/${ID}/submit-for-approval`] = quotation({ approval_state: "PENDING" });
+    fireEvent.click(screen.getByRole("button", { name: "Send for Approval" }));
+    const confirm = await screen.findByRole("dialog");
+    fireEvent.click(within(confirm).getByRole("button", { name: "Send for Approval" }));
+    await waitFor(() => expect(writes("/submit-for-approval")).toHaveLength(1));
+  });
+
+  it("while it waits it is locked and offers Withdraw", async () => {
+    editorAt(quotation({ approval_state: "PENDING" }));
+    await screen.findByRole("heading", { name: /QT-2026-001/ });
+    expect(screen.getByText("Waiting for approval.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Save Worksheet" })).toBeNull();
+    routes.current[`POST /quotations/${ID}/withdraw-approval`] = quotation();
+    fireEvent.click(screen.getByRole("button", { name: "Withdraw" }));
+    const confirm = await screen.findByRole("dialog");
+    fireEvent.click(within(confirm).getByRole("button", { name: "Withdraw" }));
+    await waitFor(() => expect(writes("/withdraw-approval")).toHaveLength(1));
+  });
+
+  it("a refusal shows the approver's reason", async () => {
+    editorAt(quotation({ approval_state: "REJECTED", approval_note: "Raise the haulage price." }));
+    await screen.findByRole("heading", { name: /QT-2026-001/ });
+    expect(screen.getByText("Raise the haulage price.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Send for Approval" })).toBeInTheDocument();
   });
 });
 
 /* ═══════════════════════════════ the actions ════════════════════════════ */
 
 describe("actions on a quotation", () => {
-  it("Send posts To, Cc, Subject, Message and the output, To defaulting to the company's email", async () => {
-    editorAt(quotation());
+  it("Send, once approved, posts To, Cc, Subject and Message, To defaulting to the company's email", async () => {
+    editorAt(quotation({ approval_state: "APPROVED" }));
     await screen.findByRole("heading", { name: /QT-2026-001/ });
     routes.current[`POST /quotations/${ID}/send`] = {
       quotation: quotation({ status: "SENT" }),
@@ -181,8 +241,10 @@ describe("actions on a quotation", () => {
     fireEvent.click(within(dialog).getByRole("button", { name: "Send Quotation" }));
     await waitFor(() => expect(writes("/send")).toHaveLength(1));
     const body = writes("/send")[0].body as Record<string, unknown>;
-    expect(body).toMatchObject({ to: "buyer@cimencam.cm", cc: ["ops@cimencam.cm"], message: "As discussed.", output: "FULL", language: "EN", follow_up: true });
+    expect(body).toMatchObject({ to: "buyer@cimencam.cm", cc: ["ops@cimencam.cm"], message: "As discussed.", language: "EN", follow_up: true });
+    expect(body.output).toBeUndefined();
     expect(String(body.subject)).toContain("QT-2026-001");
+    expect(String(body.subject)).toContain("Cimencam");
     expect(await screen.findByText(/Sent to buyer@cimencam.cm/)).toBeInTheDocument();
   });
 
@@ -225,47 +287,28 @@ describe("actions on a quotation", () => {
     await waitFor(() => expect(writes("/accept")).toHaveLength(1));
   });
 
-  it("a sent quotation is read only: no line editing, no section switches", async () => {
+  it("in TEST the send says so plainly and offers no link", async () => {
+    editorAt(quotation({ approval_state: "APPROVED" }));
+    await screen.findByRole("heading", { name: /QT-2026-001/ });
+    routes.current[`POST /quotations/${ID}/send`] = {
+      quotation: quotation({ status: "SENT" }),
+      link: null,
+      mail: { delivered: false, suppressed: true, reason: "TEST does not send emails or client links.", attached: true, to: "buyer@cimencam.cm", cc: [] },
+    };
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+    const dialog = await screen.findByRole("dialog");
+    await waitFor(() => expect((within(dialog).getByLabelText(/^To/) as HTMLInputElement).value).toBe("buyer@cimencam.cm"));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Send Quotation" }));
+    expect(await screen.findByText("TEST does not send emails or client links.")).toBeInTheDocument();
+    expect(screen.queryByLabelText("Link")).toBeNull();
+  });
+
+  it("a sent quotation is read only: no line editing", async () => {
     editorAt(quotation({ status: "SENT", sent_at: "2026-11-10T09:00:00Z" }));
     await screen.findByRole("heading", { name: /QT-2026-001/ });
-    expect(screen.queryByRole("button", { name: "Save Lines" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Save Worksheet" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Import From Costing" })).toBeNull();
     expect(screen.getByRole("button", { name: "Send Again" })).toBeInTheDocument();
-  });
-});
-
-/* ═══════════════════════════════ templates ══════════════════════════════ */
-
-describe("Templates: the leanest builder", () => {
-  it("saves a section's words per language, and starring one makes it the default", async () => {
-    routes.current = {
-      "/quotations/templates": TEMPLATES,
-      "/quote-requests/services": [],
-      "PATCH /quotations/templates/t1": TEMPLATES[0],
-      "PATCH /quotations/templates/t2": { ...TEMPLATES[1], is_default: true },
-    };
-    renderScreen(<QuotationTemplatesPage />);
-    await screen.findByText("Customs");
-    const solution = screen.getByLabelText("Our Solution EN");
-    fireEvent.change(solution, { target: { value: "Door to door, every week." } });
-    fireEvent.blur(solution);
-    await waitFor(() => expect(writes("/quotations/templates/t1")).toHaveLength(1));
-    expect(writes("/quotations/templates/t1")[0].body).toEqual({ sections: { solution: { body_en: "Door to door, every week." } } });
-
-    fireEvent.click(screen.getByText("Customs"));
-    fireEvent.click(await screen.findByRole("button", { name: "Make Default" }));
-    await waitFor(() => expect(writes("/quotations/templates/t2")).toHaveLength(1));
-    expect(writes("/quotations/templates/t2")[0].body).toEqual({ is_default: true });
-  });
-
-  it("offers no reordering, no custom sections and no colours: only the fixed eight (no About Us, ENG-02)", async () => {
-    routes.current = { "/quotations/templates": TEMPLATES, "/quote-requests/services": [] };
-    renderScreen(<QuotationTemplatesPage />);
-    await screen.findByText("Customs");
-    expect(screen.getAllByRole("heading", { level: 3 }).map((h) => h.textContent)).toEqual([
-      "Cover", "Your Needs", "Our Solution", "Scope of Services", "Pricing", "Terms", "Case Stories", "Next Steps",
-    ]);
-    expect(screen.queryByRole("button", { name: /Add Section|Move Up|Colour/i })).toBeNull();
   });
 });
 

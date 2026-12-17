@@ -251,7 +251,7 @@ async function resolve(client, { token, lang = "fr", markViewed = true }) {
  * bound to the request's snapshotted `content_hash`, so it verifies one
  * payload and cannot be replayed against another document in the same window.
  */
-async function sendOtp(client, { token, lang = "fr", tenantName = "" }) {
+async function sendOtp(client, { token, lang = "fr", tenantName = "", docLabel = null }) {
   const language = langOf(lang);
   const { party, request } = await resolveToken(client, token);
   assertSignable(party, request);
@@ -264,7 +264,7 @@ async function sendOtp(client, { token, lang = "fr", tenantName = "" }) {
   });
 
   const { subject, html, text } = mail.otpEmail({
-    party, request, code, tenantName, language: langOf(party.language || language),
+    party, request: docLabel ? { ...request, doc_type_label: docLabel } : request, code, tenantName, language: langOf(party.language || language),
   });
   await mail.send(client, {
     to: party.email, subject, html, text,

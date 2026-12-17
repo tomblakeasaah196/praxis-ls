@@ -128,25 +128,42 @@ describe("the default margin (SET-08)", () => {
     });
   });
 
-  test("the route refuses a body without the switch, or a margin of 100 %", async () => {
-    expect((await runValidator(quotationValidator.settings, { target_margin_percent: 20 })).err).toMatchObject({ status: 422 });
-    expect((await runValidator(quotationValidator.settings, { enabled: true, target_margin_percent: 100 })).err).toMatchObject({ status: 422 });
-    expect((await runValidator(quotationValidator.settings, { enabled: false, target_margin_percent: 20 })).err).toBeNull();
-  });
-
-  test("the settings store accepts the new shape and the older one", () => {
+  test("the settings store still accepts the old margin row, so nothing stored is lost", () => {
     expect(() => assertValue("commercial", "quotation", { enabled: false, target_margin_percent: 10 })).not.toThrow();
     expect(() => assertValue("commercial", "quotation", { target_margin_percent: 10 })).not.toThrow();
-    expect(() => assertValue("commercial", "quotation", { enabled: "yes", target_margin_percent: 10 })).toThrow(/enabled/);
+  });
+});
+
+describe("the standard terms (owner, 17/12/2026)", () => {
+  test("read the English and French terms; nothing saved reads as none", async () => {
+    delete mockStored["commercial.quotation_terms"];
+    await expect(quotation.readTerms({})).resolves.toEqual({ terms_en: null, terms_fr: null });
+    mockStored["commercial.quotation_terms"] = { terms_en: "Payment in 30 days.", terms_fr: "  " };
+    await expect(quotation.readTerms({})).resolves.toEqual({ terms_en: "Payment in 30 days.", terms_fr: null });
+  });
+
+  test("saving writes one setting row through the settings hub, with the actor", async () => {
+    await quotation.saveTerms({}, { data: { terms_en: "EN", terms_fr: "FR" }, actor: ACTOR });
+    expect(settingService.put).toHaveBeenCalledWith({}, {
+      section: "commercial", key: "quotation_terms", value: { terms_en: "EN", terms_fr: "FR" }, actor: ACTOR,
+    });
+  });
+
+  test("the route takes the two texts only", async () => {
+    expect((await runValidator(quotationValidator.settings, { terms_en: "A", terms_fr: null })).err).toBeNull();
+    expect((await runValidator(quotationValidator.settings, { enabled: true, target_margin_percent: 20 })).err).toMatchObject({ status: 422 });
+    expect(() => assertValue("commercial", "quotation_terms", { terms_en: "A", terms_fr: "B" })).not.toThrow();
+    expect(() => assertValue("commercial", "quotation_terms", { terms_en: 5 })).toThrow();
   });
 
   test("the AI's write follows the write contract", async () => {
     const read = quotationAi.reads.find((r) => r.key === "get_quotation_settings");
     expect(read.permission).toEqual({ module: "MOD-27", action: "view" });
-    const write = quotationAi.writes.find((w) => w.key === "set_quotation_margin");
+    expect(quotationAi.writes.find((w) => w.key === "set_quotation_margin")).toBeUndefined();
+    const write = quotationAi.writes.find((w) => w.key === "set_quotation_terms");
     expect(write.permission).toEqual({ module: "MOD-27", action: "approve" });
-    await write.service({}, { enabled: false, target_margin_percent: 12 }, ACTOR);
-    expect(settingService.put).toHaveBeenCalledWith({}, expect.objectContaining({ value: { enabled: false, target_margin_percent: 12 }, actor: ACTOR }));
+    await write.service({}, { terms_en: "EN", terms_fr: null }, ACTOR);
+    expect(settingService.put).toHaveBeenCalledWith({}, expect.objectContaining({ key: "quotation_terms", actor: ACTOR }));
   });
 });
 

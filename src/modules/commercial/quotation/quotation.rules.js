@@ -84,7 +84,7 @@ function assertOutput(v) {
 function assertParty({ client_id: clientId, lead_id: leadId }) {
   if (!clientId && !leadId) {
     throw new AppError("QUOTATION_PARTY_REQUIRED", "Say which client or prospect this quotation is for", 422, {
-      client_id: ["a client or a prospect (lead_id) is required"],
+      client_id: ["Choose the client or the prospect this quotation is for"],
     });
   }
 }
@@ -192,7 +192,47 @@ function marginSettingOf(value) {
 /** The margin a costing is priced at: the percentage when ON, 0 when OFF. */
 const appliedMargin = (setting) => (setting.enabled ? setting.target_margin_percent : 0);
 
+/* ── the worksheet (owner, 17/12/2026) ──────────────────────────────────────
+ *
+ * How each family prints (Show Lines, One Total, One Price) and where the
+ * draft stands with its approval chain. Plain columns (15550): the
+ * vocabularies are held here, from the one definition both sides read.
+ */
+const { FAMILY_MODES, DEFAULT_FAMILY_MODE, APPROVAL_STATES } = shared;
+
+/** A family's print choice per heading key; unknown modes and keys are dropped, never refused. */
+function normaliseFamilyBilling(value) {
+  const out = {};
+  if (!value || typeof value !== "object" || Array.isArray(value)) return out;
+  for (const [k, v] of Object.entries(value)) {
+    const key = String(k).trim().slice(0, 160);
+    if (key && FAMILY_MODES.includes(v) && Object.keys(out).length < 60) out[key] = v;
+  }
+  return out;
+}
+
+/** The print choice of one family: its own, else One Total (the print before the worksheet). */
+const familyModeOf = (billing, key) => (billing && FAMILY_MODES.includes(billing[key]) ? billing[key] : DEFAULT_FAMILY_MODE);
+
+/** A draft waiting on its approver is not changed under them: Withdraw first. */
+function assertEditable(row) {
+  if (row && row.approval_state === "PENDING") {
+    throw new AppError("QUOTATION_AWAITING_APPROVAL", "This quotation is waiting for approval. Withdraw it from approval to change it.", 422);
+  }
+}
+
+/** The first send of a quotation needs its approval; sending it again does not. */
+function assertApprovedToSend(row) {
+  if (row && row.status === "DRAFT" && row.approval_state !== "APPROVED") {
+    const msg = row.approval_state === "PENDING"
+      ? "This quotation is still waiting for approval. It can be sent once it is approved."
+      : "Send this quotation for approval first. It can be sent to the client once it is approved.";
+    throw new AppError("QUOTATION_NOT_APPROVED", msg, 422, { approval_state: row.approval_state || null });
+  }
+}
+
 module.exports = {
+  FAMILY_MODES, DEFAULT_FAMILY_MODE, APPROVAL_STATES, normaliseFamilyBilling, familyModeOf, assertEditable, assertApprovedToSend,
   marginSettingOf, appliedMargin,
   NEXT, assertTransition, computeTotals, COSTING_QUOTABLE, normaliseFamilyOrder,
   SECTION_KEYS, EXTRACT_SECTIONS, TEXT_SECTIONS, TEMPLATE_TEXT_SECTIONS, ALWAYS_ON, LANGUAGES, DEFAULT_LANGUAGE, OUTPUTS, languageOf,

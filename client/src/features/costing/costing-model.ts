@@ -21,8 +21,8 @@
  *    every module that mixed a component with a helper.
  */
 import { dictLabel } from "@/lib/dict-label";
-import { tr } from "@/lib/i18n";
-import { amount } from "@/lib/format";
+import { tr, tv, currentLocale } from "@/lib/i18n";
+import { amount, num } from "@/lib/format";
 import * as api from "@/lib/costing-api";
 
 /** Where a costing sheet lives. One route, whether it opens as a page or in a
@@ -34,15 +34,16 @@ export const COSTING_BASE = "/costing/costing";
  *  (FRONTEND_GUIDE §5). */
 const STATUS_LABEL: Record<string, string> = {
   DRAFT: "Draft",
+  // Only costings the old flow left waiting for a validator (E2E-02).
   SUBMITTED_FOR_VALIDATION: "To validate",
-  SUBMITTED_FOR_APPROVAL: "To approve",
+  SUBMITTED_FOR_APPROVAL: "Waiting for approval",
   APPROVED_LOCKED: "Approved",
   UNLOCK_REQUESTED: "Unlock requested",
   REJECTED: "Rejected",
 };
 
 export const statusLabel = (s?: string | null) =>
-  tr(STATUS_LABEL[String(s || "")] || String(s || "—"));
+  tr(STATUS_LABEL[String(s || "")] || String(s || ""));
 
 /** What a suggested line is keyed by while it is being ticked. Must stay equal
  *  to `lineKey` below — see (1) at the top of this file. */
@@ -55,15 +56,101 @@ export const suggestionKey = (l: api.SuggestedLine) =>
  *  is available (see `defaultVatCode`). */
 export const STD_RATE = 19.25;
 
-/** A sales tax code as the worksheet holds it. */
-export type VatCode = { tax_code_id: string; code: string; rate_percent?: number | null };
+/** A sales tax code as the worksheet holds it. `rate_percent` arrives from
+ *  Postgres as text ("19.25"); read it through `rateOf`, never directly. */
+export type VatCode = { tax_code_id: string; code: string; rate_percent?: number | string | null };
+
+/** A rate as a number, or null. E2E-01: a code's rate was carried onto the
+ *  line as the text the API sent, and the save was refused with "expected
+ *  number, received string". Every rate that reaches a line goes through here. */
+export const rateOf = (v: unknown): number | null => {
+  if (v === null || v === undefined || v === "") return null;
+  const n = Number(v);
+  return Number.isFinite(n) ? n : null;
+};
+
+/** "4,500,000" and "1", never "4500000" or "1.0000"; blank stays blank. */
+export const qtyText = (v: unknown, maxDecimals = 4): string => {
+  const n = rateOf(v);
+  return n === null ? "" : n.toLocaleString(currentLocale(), { maximumFractionDigits: maxDecimals });
+};
+
+/**
+ * What a person typed, as a number. Spaces and thousands separators are
+ * dropped; a lone comma is read as the decimal mark (French), unless it is
+ * plainly grouping ("4,500,000"). `undefined` = not a number yet, so the box
+ * keeps the text and the line keeps its last good value.
+ */
+export function parseTyped(raw: string): number | null | undefined {
+  const t = raw.replace(/[\s\u00a0\u202f]/g, "");
+  if (t === "") return null;
+  let norm = t;
+  if (t.includes(",") && t.includes(".")) norm = t.replace(/,/g, "");
+  else if (/^-?\d{1,3}(,\d{3})+$/.test(t)) norm = t.replace(/,/g, "");
+  else if (t.includes(",")) norm = t.replace(",", ".");
+  const n = Number(norm);
+  return Number.isFinite(n) ? n : undefined;
+}
+
+/** A rate as a person reads it: "19.25%", in the reader's own number format. */
+export const pct = (v: unknown): string => {
+  const n = rateOf(v);
+  return n === null ? "" : `${num(n)}%`;
+};
 
 /** The default a new VAT control lands on: TVA_STD, by code then by rate, else
  *  the first available (Q — "all VAT controls default to TVA_STD 19.25%"). */
 export const defaultVatCode = (codes: VatCode[]): VatCode | undefined =>
   codes.find((c) => c.code === "TVA_STD")
-  || codes.find((c) => Number(c.rate_percent) === STD_RATE)
+  || codes.find((c) => rateOf(c.rate_percent) === STD_RATE)
   || codes[0];
+
+/** The "No VAT" choice in a disbursement's VAT box: rate 0, no code. */
+export const NO_VAT = "none";
+
+/**
+ * Which choice a disbursement's VAT box shows (E2E-10). Keyed by TAX CODE, not
+ * by rate: "No VAT" and TVA_EXPORT are both 0%, and keying by rate reloaded a
+ * line saved as "No VAT" as TVA_EXPORT. A line saved before 15560 carries only
+ * a rate, so it is matched to the first code with that rate, and 0% with no
+ * code is "No VAT". A rate no code carries is shown as itself (`rate:<n>`).
+ */
+export const deboursVatChoice = (l: LineDraft, codes: VatCode[]): string => {
+  if (l.upstream_vat_tax_code_id && codes.some((c) => c.tax_code_id === l.upstream_vat_tax_code_id))
+    return l.upstream_vat_tax_code_id;
+  const rate = rateOf(l.upstream_vat_rate_percent);
+  if (rate === null || rate === 0) return NO_VAT;
+  const byRate = codes.find((c) => rateOf(c.rate_percent) === rate);
+  return byRate ? byRate.tax_code_id : `rate:${rate}`;
+};
+
+/**
+ * The VAT a line carries, in words, the same on every screen (E2E-07, E2E-10):
+ * "Supplier VAT TVA_STD 19.25%" on a disbursement, "TVA_STD 19.25%" on a
+ * service line, "No VAT" when there is none. A disbursement's VAT typed as an
+ * amount says so. Never "(PT)" (owner, 17/12/2026).
+ */
+export const vatWords = (l: LineDraft, codes: VatCode[]): string => {
+  if (l.is_disbursement) {
+    if (l.vat_mode === "AMOUNT")
+      return Number(l.upstream_vat_amount) > 0 ? tr("Supplier VAT, typed amount") : tr("No VAT");
+    const choice = deboursVatChoice(l, codes);
+    if (choice === NO_VAT) return tr("No VAT");
+    const code = codes.find((c) => c.tax_code_id === choice);
+    const rate = rateOf(l.upstream_vat_rate_percent);
+    return `${tr("Supplier VAT")} ${code ? `${code.code} ` : ""}${pct(rate)}`.trim();
+  }
+  if (!l.tax_code_id) return tr("No VAT");
+  const code = codes.find((c) => c.tax_code_id === l.tax_code_id);
+  return `${code?.code ?? ""} ${pct(l.tax_rate_percent ?? code?.rate_percent)}`.trim();
+};
+
+/** A line's VAT amount: the supplier's on a disbursement, ours on a service. */
+export const lineVat = (l: LineDraft): number => {
+  if (l.is_disbursement) return Number(l.upstream_vat_amount) || 0;
+  const net = (Number(l.qty) || 0) * (Number(l.unit_cost) || 0);
+  return Math.round(net * (rateOf(l.tax_rate_percent) ?? 0)) / 100;
+};
 
 /** How a disbursement line's VAT is being entered: a rate the standard case
  *  derives the amount from, or a free-text amount for the rare bill whose VAT
@@ -82,11 +169,13 @@ export type LineDraft = {
   container_type_ref_id?: string | null;
   container_type_label?: string | null;
   /** The supplier's own VAT on a débours. 12768: now BUDGETED into the sheet's
-   *  VAT and TTC, marked (PT). Only ever set on a disbursement line. */
+   *  VAT and TTC, shown as "Supplier VAT". Only ever set on a disbursement line. */
   upstream_vat_amount?: number | null;
   /** 12768 — the rate that derived the amount above (default TVA_STD). Null in
    *  free-text mode. Only ever set on a disbursement line. */
   upstream_vat_rate_percent?: number | null;
+  /** 15560 (E2E-10) — the code that rate was picked as. Null = No VAT. */
+  upstream_vat_tax_code_id?: string | null;
   /** Which of the two boxes a débours line's VAT is entered through. */
   vat_mode?: VatMode;
   /** True when the catalogue says this charge discloses its upstream VAT. */
@@ -132,18 +221,23 @@ export const deboursVatFromRate = (l: LineDraft, rate: number): number =>
  * or the user has already set is left alone.
  */
 export const withVatDefault = (l: LineDraft, def?: VatCode): LineDraft => {
-  const rate = def?.rate_percent ?? STD_RATE;
+  // A number, always (E2E-01): the code's rate arrives as text.
+  const rate = rateOf(def?.rate_percent) ?? STD_RATE;
   if (l.is_disbursement) {
-    if (l.upstream_vat_rate_percent != null) return { ...l, vat_mode: "RATE" };
+    if (l.upstream_vat_rate_percent != null)
+      return { ...l, vat_mode: "RATE", upstream_vat_rate_percent: rateOf(l.upstream_vat_rate_percent) };
     if (l.upstream_vat_amount != null) return { ...l, vat_mode: "AMOUNT" };
+    // E2E-07 (owner, 17/12/2026): the supplier's VAT defaults to the standard
+    // rate for now; the accountant decides later. The line SAYS so.
     return {
       ...l,
       vat_mode: "RATE",
       upstream_vat_rate_percent: rate,
+      upstream_vat_tax_code_id: def?.tax_code_id ?? null,
       upstream_vat_amount: deboursVatFromRate(l, rate),
     };
   }
-  if (l.tax_code_id) return l; // already carries a real code
+  if (l.tax_code_id) return { ...l, tax_rate_percent: rateOf(l.tax_rate_percent) }; // already carries a real code
   if (!def) return l; // codes not loaded yet — leave it for the next pass
   return { ...l, tax_code_id: def.tax_code_id, tax_rate_percent: rate };
 };
@@ -160,7 +254,7 @@ export const fromSuggestion = (s: api.SuggestedLine): LineDraft => ({
   unit_cost: s.unit_cost,
   is_disbursement: s.is_disbursement,
   tax_code_id: s.tax_code_id,
-  tax_rate_percent: s.tax_rate_percent,
+  tax_rate_percent: rateOf(s.tax_rate_percent),
   container_type_ref_id: s.container_type_ref_id,
   container_type_label: s.container_type_label,
   disbursement_vat_transparent: s.disbursement_vat_transparent,
@@ -187,7 +281,7 @@ export function priceNote(p: {
       ? `${amount(p.source_unit_cost)} ${p.source_currency}`
       : null;
   if (p.price_source === "NO_FX")
-    return `${tr("No exchange rate on file for")} ${p.source_currency} — ${from}`;
+    return `${tr("No exchange rate on file for")} ${p.source_currency}: ${from}`;
   const where =
     p.price_source === "EXPENSE_RATE"
       ? tr("From the rate card")
@@ -244,15 +338,18 @@ export function convertLines(
 export const fromSaved = (l: api.CostingLine): LineDraft => ({
   dictionary_item_id: l.dictionary_item_id,
   label: l.label || "",
-  qty: l.qty ?? 1,
-  unit_cost: l.unit_cost ?? 0,
+  // Postgres numerics arrive as text ("1.0000"): numbers from here on, so the
+  // sheet shows "1", not "1.0000" (E2E-33), and saves numbers (E2E-01).
+  qty: rateOf(l.qty) ?? 1,
+  unit_cost: rateOf(l.unit_cost) ?? 0,
   is_disbursement: l.is_disbursement === true,
   tax_code_id: l.tax_code_id,
-  tax_rate_percent: l.tax_rate_percent,
+  tax_rate_percent: rateOf(l.tax_rate_percent),
   container_type_ref_id: l.container_type_ref_id,
   container_type_label: l.container_type_code,
-  upstream_vat_amount: l.upstream_vat_amount,
-  upstream_vat_rate_percent: l.upstream_vat_rate_percent,
+  upstream_vat_amount: rateOf(l.upstream_vat_amount),
+  upstream_vat_rate_percent: rateOf(l.upstream_vat_rate_percent),
+  upstream_vat_tax_code_id: l.upstream_vat_tax_code_id ?? null,
   // Which box to show a saved débours in: rate if it was priced from one,
   // otherwise the free-text amount it carries.
   vat_mode: l.is_disbursement
@@ -278,9 +375,12 @@ export const toPayload = (l: LineDraft) => ({
   // The server derives the amount from the rate when a rate is present, so a
   // rate mode line need not trust the amount it also sends; a free-text (AMOUNT)
   // line sends no rate. Both null on a service line.
+  // Numbers, never the text a rate arrived as (E2E-01).
   upstream_vat_rate_percent:
-    l.is_disbursement && l.vat_mode !== "AMOUNT" ? (l.upstream_vat_rate_percent ?? null) : null,
-  upstream_vat_amount: l.is_disbursement ? (l.upstream_vat_amount ?? null) : null,
+    l.is_disbursement && l.vat_mode !== "AMOUNT" ? rateOf(l.upstream_vat_rate_percent) : null,
+  upstream_vat_tax_code_id:
+    l.is_disbursement && l.vat_mode !== "AMOUNT" ? (l.upstream_vat_tax_code_id || null) : null,
+  upstream_vat_amount: l.is_disbursement ? rateOf(l.upstream_vat_amount) : null,
   client_heading: l.client_heading && l.client_heading.trim() ? l.client_heading.trim() : null,
 });
 
@@ -290,7 +390,7 @@ export const toPayload = (l: LineDraft) => ({
  *
  * 12768: a disbursement's VAT is BUDGETED. Its net is in HT, its supplier VAT
  * is in the VAT total and the TTC like any other line, and `upstream_vat_total`
- * is a memo naming how much of that VAT came from débours (PT).
+ * is a memo naming how much of that VAT is the suppliers' own.
  */
 export function computeTotals(lines: LineDraft[]) {
   let service = 0;
@@ -304,7 +404,7 @@ export function computeTotals(lines: LineDraft[]) {
       upstream += Number(l.upstream_vat_amount) || 0;
     } else {
       service += amt;
-      serviceVat += (amt * (Number(l.tax_rate_percent) || 0)) / 100;
+      serviceVat += (amt * (rateOf(l.tax_rate_percent) ?? 0)) / 100;
     }
   }
   const r = (n: number) => Math.round(n * 100) / 100;
@@ -318,4 +418,15 @@ export function computeTotals(lines: LineDraft[]) {
     total_ttc: r(ht + vat),
     upstream_vat_total: r(upstream),
   };
+}
+
+/**
+ * Whom an approval waits on, in the owner's words (E2E-02): "Waiting for CEO
+ * approval" for a role, "Waiting for approval from Awa Njoya" for a person,
+ * "Waiting for approval" when the task names neither.
+ */
+export function waitingWords(a?: api.Costing["approval"] | null): string {
+  if (a?.role_name) return tv("Waiting for {{role}} approval", { role: a.role_name });
+  if (a?.user_name) return tv("Waiting for approval from {{name}}", { name: a.user_name });
+  return tr("Waiting for approval");
 }
