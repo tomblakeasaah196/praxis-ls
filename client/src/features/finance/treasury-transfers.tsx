@@ -828,7 +828,7 @@ export function TreasuryTransfersPage() {
         onRowClick={(r) => open(r.treasury_transfer_id)}
         empty={{
           title: tr("No transfers here"),
-          hint: tr("A transfer moves money between two of the company's accounts, such as the bank to a cash box."),
+          hint: tr("Money moved between two of the company's own accounts."),
         }}
       />
       {creating && (

@@ -34,10 +34,10 @@ const KIND_WORDS: Record<string, string> = { BANK: "Bank", CASH: "Cash", MOMO: "
 /** What an account waits on, in words, for the queue. */
 function Waiting({ a }: { a: recon.WorkspaceAccount }) {
   const items: { n: number; label: string }[] = [
-    { n: a.lines_to_match, label: tr("lines to match") },
-    { n: a.counts_to_attest, label: tr("counts to attest") },
-    { n: a.counts_to_approve, label: tr("counts to approve") },
-    { n: a.reconciliations_open, label: tr("reconciliations open") },
+    { n: a.lines_to_match, label: tr("Lines to Match") },
+    { n: a.counts_to_attest, label: tr("Counts to Attest") },
+    { n: a.counts_to_approve, label: tr("Counts to Approve") },
+    { n: a.reconciliations_open, label: tr("Reconciliations Open") },
   ].filter((i) => i.n > 0);
   if (!items.length) return <span className="micro">{tr("Nothing waiting")}</span>;
   return (

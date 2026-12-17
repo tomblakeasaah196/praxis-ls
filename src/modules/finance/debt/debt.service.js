@@ -159,7 +159,6 @@ async function summary(client) {
   const unconverted = new Set();
   let next = null;
   for (const eng of active) {
-    // eslint-disable-next-line no-await-in-loop
     const rate = await toBase(client, eng.currency);
     const left = Math.max(0, Number(eng.principal) - Number(eng.repaid_principal));
     if (rate === null) unconverted.add(String(eng.currency).toUpperCase());

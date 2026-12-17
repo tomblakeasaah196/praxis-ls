@@ -297,13 +297,13 @@ async function sendWithin(client, t, { sentOn, actor }) {
   rules.assertMove(t.status, "IN_TRANSIT");
   const source = await usableAccount(client, t.source_account_id, "source");
   rules.assertFunds({ balance: source.balance, amount: t.amount, fee: t.fee_amount, label: source.label });
-  const accounts = await financeAccounts(client);
+  const accts = await financeAccounts(client);
   const rate = await rateToBase(client, t.currency, sentOn);
   const { entry } = await journalEntry.buildAndInsert(client, {
     journalCode: await treasuryJournal(client), entityId: t.entity_id, entryDate: sentOn,
     description: `Transfer ${t.doc_number || ""} sent from ${source.label}`.replace("  ", " "),
     sourceDocRef: ref(t.treasury_transfer_id), source: "SYSTEM_RULE",
-    lines: rules.sendLegs({ amount: t.amount, sourceCoa: source.coa_code, currency: t.currency, rateToBase: rate, transitCoa: accounts.in_transit }),
+    lines: rules.sendLegs({ amount: t.amount, sourceCoa: source.coa_code, currency: t.currency, rateToBase: rate, transitCoa: accts.in_transit }),
     validate: true, actor,
   });
   let feeRequestId = t.fee_request_id;
@@ -311,7 +311,7 @@ async function sendWithin(client, t, { sentOn, actor }) {
     const cashRequests = require("../../costing/cash_request/cash_request.service");
     const fee = await cashRequests.recordLoss(client, {
       sourceKind: "TREASURY_TRANSFER", sourceId: t.treasury_transfer_id, treasuryAccountId: source.treasury_account_id,
-      amount: t.fee_amount, paidOn: sentOn, settleAccount: accounts.bank_charges,
+      amount: t.fee_amount, paidOn: sentOn, settleAccount: accts.bank_charges,
       label: `Bank fee on transfer ${t.doc_number || ""}`.trim(), costCenter: "Treasury",
       justification: `Charged by the bank on transfer ${t.doc_number || ""} from ${source.label}`.trim(),
       beneficiary: source.label, actor, inTransaction: true,
@@ -342,13 +342,13 @@ async function receiveWithin(client, t, { receivedOn, countedAmount = null, coun
     }
     count = rules.countOutcome({ targetAmount: t.target_amount, counted: countedAmount, note: countNote });
   }
-  const accounts = await financeAccounts(client);
+  const accts = await financeAccounts(client);
   const rate = await rateToBase(client, t.target_currency, receivedOn);
-  const transit = await repo.transitValue(client, t.send_entry_id, accounts.in_transit);
+  const transit = await repo.transitValue(client, t.send_entry_id, accts.in_transit);
   const { legs } = rules.receiveLegs({
     targetAmount: t.target_amount, targetCoa: target.coa_code, targetCurrency: t.target_currency,
-    rateToBase: rate, transitValue: transit, transitCoa: accounts.in_transit,
-    fxLoss: accounts.fx_loss, fxGain: accounts.fx_gain,
+    rateToBase: rate, transitValue: transit, transitCoa: accts.in_transit,
+    fxLoss: accts.fx_loss, fxGain: accts.fx_gain,
   });
   const { entry } = await journalEntry.buildAndInsert(client, {
     journalCode: await treasuryJournal(client), entityId: t.entity_id, entryDate: receivedOn,
@@ -363,7 +363,7 @@ async function receiveWithin(client, t, { receivedOn, countedAmount = null, coun
     const cashRequests = require("../../costing/cash_request/cash_request.service");
     const short = await cashRequests.recordLoss(client, {
       sourceKind: "TREASURY_TRANSFER", sourceId: t.treasury_transfer_id, treasuryAccountId: target.treasury_account_id,
-      amount: count.shortfall, paidOn: receivedOn, settleAccount: accounts.cash_shortage,
+      amount: count.shortfall, paidOn: receivedOn, settleAccount: accts.cash_shortage,
       label: `Cash short on transfer ${t.doc_number || ""}`.trim(), costCenter: "Treasury",
       justification: String(countNote || "").trim(), beneficiary: target.label, actor, inTransaction: true,
     });
