@@ -2,7 +2,9 @@
 "use strict";
 const service = require("./regie.service");
 const { asyncHandler, AppError } = require("../../../utils/errors");
+const { readUpload } = require("../../../shared/http/upload.middleware");
 const actor = (req) => req.user || { user_id: null };
+const holder = (req) => (req.user && req.user.user_id) || null;
 
 module.exports = {
   list: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.list(c, req.query)) })),
@@ -14,6 +16,37 @@ module.exports = {
   // req.query, so this endpoint cannot be aimed at another holder's float.
   mine: asyncHandler(async (req, res) =>
     res.json({ data: await req.tenantDb((c) => service.mine(c, req.user && req.user.user_id, req.query)) })),
+
+  // The holder's own advance (TRX-73). The holder is ALWAYS the session's
+  // user; the service refuses, as not found, an advance that is not theirs.
+  mineCashBoxes: asyncHandler(async (req, res) =>
+    res.json({ data: await req.tenantDb((c) => service.cashBoxes(c)) })),
+  mineGet: asyncHandler(async (req, res) =>
+    res.json({ data: await req.tenantDb((c) => service.mineGet(c, holder(req), req.params.id)) })),
+  mineProof: asyncHandler(async (req, res) => {
+    const r = await req.tenantDb((c) => service.mineProof(c, holder(req), {
+      advanceId: req.params.id, dossierId: (req.body && req.body.dossier_id) || null,
+      file: readUpload(req), slug: req.tenant && req.tenant.slug, actor: actor(req),
+    }));
+    res.status(201).json({ data: r });
+  }),
+  mineRetire: asyncHandler(async (req, res) => {
+    const b = req.body;
+    const r = await req.tenantDb((c) => service.mineRetire(c, holder(req), {
+      advanceId: req.params.id, kind: b.kind, dossierId: b.dossier_id, amount: b.amount,
+      proofVaultId: b.proof_vault_id, memo: b.memo, entryDate: b.entry_date,
+      actor: actor(req), ip: req.ip,
+    }));
+    res.status(201).json({ data: r });
+  }),
+  mineReturnCash: asyncHandler(async (req, res) => {
+    const b = req.body;
+    const r = await req.tenantDb((c) => service.mineReturnCash(c, holder(req), {
+      advanceId: req.params.id, amount: b.amount, treasuryAccountId: b.treasury_account_id,
+      entryDate: b.entry_date, memo: b.memo, actor: actor(req), ip: req.ip,
+    }));
+    res.status(201).json({ data: r });
+  }),
 
   get: asyncHandler(async (req, res) => {
     const row = await req.tenantDb((c) => service.get(c, req.params.id));

@@ -3,7 +3,7 @@
  * régie d'avance. Routes mirror src/modules/costing/*.
  */
 import type { SigningProof } from "@/lib/signing-proof";
-import { tenant, tenantDownload } from "./api-client";
+import { tenant, tenantDownload, uploadFile } from "./api-client";
 import type { ShipmentDetails } from "./operations-api";
 
 /* ── Costing sheets(/costings) ── */
@@ -1501,3 +1501,143 @@ export const unageRegie = (
   id: string,
   body: { reason?: string; entry_date?: string },
 ) => tenant<Regie>(`/regie/${id}/unage`, { method: "POST", body });
+
+/* ── My Requests (/payment-requests/mine, /regie/mine) ──────────────────────
+ *
+ * My Workspace › My Requests (Transact restructure §8, TRX-70 to TRX-73): the
+ * person signed in raises and follows their own payment requests, and answers
+ * for the cash advances they hold, with no MOD-49 grant. Every call below is
+ * self-scoped on the server, which reads the owner from the session: none takes
+ * a user id, so none can be aimed at someone else's request.
+ */
+const MINE = "/payment-requests/mine";
+
+/** An operations file the person works on: what a request of theirs may be for. */
+export type MyFile = {
+  dossier_id: string;
+  ref: string;
+  status: string;
+  client_name?: string | null;
+};
+export const myRequestFiles = () => tenant<MyFile[]>(`${MINE}/files`);
+/** The person's own payment requests, newest first. */
+export const myRequests = () => tenant<CashRequest[]>(MINE);
+export const myRequestKpis = () =>
+  tenant<{
+    total: number;
+    draft: number;
+    to_validate: number;
+    to_approve: number;
+    to_disburse: number;
+    partially_disbursed: number;
+    disbursed: number;
+    justified: number;
+    rejected: number;
+    waiting_approval_xaf: number;
+    approved_not_paid_xaf: number;
+  }>(`${MINE}/kpis`);
+
+/** A cash box a holder may bring money back to. Names only, never a balance. */
+export type CashBox = { treasury_account_id: string; label?: string | null; coa_code?: string | null; kind?: string | null; currency?: string | null };
+
+/**
+ * One surface's way to the payment request endpoints. Finance's queue and My
+ * Requests open the same form, worksheet and justification (the guide's "reuse
+ * the request form and lines, do not fork them"); what differs is which routes
+ * they call and which steps they may take. `self` is My Requests: the person's
+ * own request, submitted or reopened by them and decided by Finance.
+ */
+export type CashRequestPort = {
+  self: boolean;
+  create: (body: CashRequestInput) => Promise<CashRequest>;
+  gate: (dossierId: string) => Promise<CostingGate>;
+  get: (id: string) => Promise<CashRequestDetail>;
+  update: (id: string, body: { lines: CashLine[] } & Partial<CashRequestInput>) => Promise<CashRequestDetail>;
+  importCosting: (id: string) => Promise<CashRequestDetail>;
+  transition: typeof transitionCashRequest;
+  acknowledge: (id: string, paymentId: string) => Promise<CashPayment>;
+  justify: typeof justifyCashRequest;
+  budget: (request: CashRequest) => Promise<CostingBudget | null>;
+};
+
+export const FINANCE_REQUESTS: CashRequestPort = {
+  self: false,
+  create: createCashRequest,
+  gate: costingGate,
+  get: getCashRequest,
+  update: updateCashRequest,
+  importCosting: importCostingLines,
+  transition: transitionCashRequest,
+  acknowledge: (id, paymentId) => acknowledgeCashReceipt(id, paymentId),
+  justify: justifyCashRequest,
+  budget: (r) =>
+    r.costing_id ? getCostingBudget(r.costing_id, r.cash_request_id) : Promise.resolve(null),
+};
+
+export const MY_REQUESTS: CashRequestPort = {
+  self: true,
+  create: (body) => tenant<CashRequest>(MINE, { method: "POST", body }),
+  gate: (dossierId) => tenant<CostingGate>(`${MINE}/files/${dossierId}/costing`),
+  get: (id) => tenant<CashRequestDetail>(`${MINE}/${id}`),
+  update: (id, body) => tenant<CashRequestDetail>(`${MINE}/${id}`, { method: "PATCH", body }),
+  importCosting: (id) =>
+    tenant<CashRequestDetail>(`${MINE}/${id}/import-costing`, { method: "POST", body: {} }),
+  transition: (id, to, extra = {}) =>
+    tenant<CashRequest>(`${MINE}/${id}/transition`, {
+      method: "POST",
+      body: { to, entity_id: extra.entity_id, date: extra.date, over_budget_reason: extra.over_budget_reason },
+    }),
+  acknowledge: (id, paymentId) =>
+    tenant<CashPayment>(`${MINE}/${id}/payments/${paymentId}/receipt`, { method: "POST", body: {} }),
+  justify: (id, body) => tenant<CashRequestDetail>(`${MINE}/${id}/justify`, { method: "POST", body }),
+  budget: (r) =>
+    r.costing_id ? tenant<CostingBudget | null>(`${MINE}/${r.cash_request_id}/budget`) : Promise.resolve(null),
+};
+
+/** The same idea for a cash advance: Finance's register, or the holder's own. */
+export type RegiePort = {
+  self: boolean;
+  get: (id: string) => Promise<RegieDetail>;
+  retire: (id: string, body: RegieRetireInput) => Promise<RegieDetail>;
+  returnCash: typeof returnRegieCash;
+  cashBoxes: () => Promise<CashBox[]>;
+  /** File the receipt in the vault; the retirement then names the returned id. */
+  uploadProof: (
+    id: string,
+    file: File,
+    fields: { dossier_id?: string },
+    ctx: { onProgress?: (percent: number) => void; signal?: AbortSignal },
+  ) => Promise<{ doc_id: string }>;
+};
+
+export const FINANCE_ADVANCES: RegiePort = {
+  self: false,
+  get: getRegie,
+  retire: retireRegie,
+  returnCash: returnRegieCash,
+  cashBoxes: async () =>
+    (await tenant<CashBox[]>("/treasury-accounts"))
+      .filter((b) => b.coa_code)
+      // Cash boxes first: that is where returned notes go.
+      .sort((x, y) => Number(/CASH/.test(y.kind || "")) - Number(/CASH/.test(x.kind || ""))),
+  uploadProof: (_id, file, fields, ctx) =>
+    uploadFile<{ doc_id: string }>("/tenant/documents", file, {
+      fields: { ...fields, doc_type: "COST_PROOF", original_name: file.name },
+      onProgress: ctx.onProgress,
+      signal: ctx.signal,
+    }),
+};
+
+export const MY_ADVANCES: RegiePort = {
+  self: true,
+  get: (id) => tenant<RegieDetail>(`/regie/mine/${id}`),
+  retire: (id, body) => tenant<RegieDetail>(`/regie/mine/${id}/retire`, { method: "POST", body }),
+  returnCash: (id, body) => tenant<RegieDetail>(`/regie/mine/${id}/return-cash`, { method: "POST", body }),
+  cashBoxes: () => tenant<CashBox[]>("/regie/mine/cash-boxes"),
+  uploadProof: (id, file, fields, ctx) =>
+    uploadFile<{ doc_id: string }>(`/tenant/regie/mine/${id}/proof`, file, {
+      fields,
+      onProgress: ctx.onProgress,
+      signal: ctx.signal,
+    }),
+};

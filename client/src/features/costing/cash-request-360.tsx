@@ -25,7 +25,8 @@
  * offer, and explains a refusal before the person meets it.
  */
 import * as React from "react";
-import { useParams, useLocation, Link } from "react-router-dom";
+import { useParams, useLocation } from "react-router-dom";
+import { AccessLink } from "@/components/ui/access-link";
 import { Record360Page, Record360Header } from "@/components/record-360";
 import { RecordSheet } from "@/components/ui/record-sheet";
 import { useSigningProof } from "@/components/signing/use-signing-proof";
@@ -49,6 +50,7 @@ import { money, dateFmt } from "@/lib/format";
 import { tr } from "@/lib/i18n";
 import * as api from "@/lib/costing-api";
 import { CashLineGrid, CashTotalsFooter } from "./cash-request-lines";
+import { JustifyForm } from "./cash-request-actions";
 import { COSTING_BASE } from "./costing-model";
 import {
   CASH_REQUEST_BASE,
@@ -60,6 +62,7 @@ import {
   statusLabel,
   statusTone,
   toPayload,
+  BLANK_LINE,
   type LineDraft,
 } from "./cash-request-model";
 import { useCan, useCanMove } from "@/lib/route-access";
@@ -79,12 +82,13 @@ import { transitionActions } from "@praxis/shared";
 function BudgetBanner({ control }: { control: api.BudgetControl }) {
   const ref = control.costing_doc_number || tr("the costing");
   const link = control.costing_id ? (
-    <Link
+    <AccessLink
       className="underline underline-offset-2"
       to={`${COSTING_BASE}/${control.costing_id}`}
+      whenDenied="text"
     >
       {ref}
-    </Link>
+    </AccessLink>
   ) : (
     ref
   );
@@ -198,11 +202,14 @@ function PaymentsPanel({
   currency,
   onAcknowledge,
   busy,
+  self = false,
 }: {
   request: api.CashRequestDetail;
   currency: string;
   onAcknowledge: (paymentId: string) => void;
   busy: boolean;
+  /** My Requests: the receipt's document page is Finance's (MOD-49). */
+  self?: boolean;
 }) {
   // `request.payments`, not a `|| []` fallback held in a local: the fallback is
   // a fresh array on every render, so the memo below would recompute on each
@@ -326,12 +333,14 @@ function PaymentsPanel({
                           the request's details, the approval date, what was
                           paid and what is still to run, signed by the person
                           who released it and the person who took it. */}
-                      <DocButton
-                        docType="CASH_PAYMENT_RECEIPT"
-                        id={p.cash_request_payment_id}
-                        title={p.receipt_number}
-                        label={tr("Receipt")}
-                      />
+                      {!self && (
+                        <DocButton
+                          docType="CASH_PAYMENT_RECEIPT"
+                          id={p.cash_request_payment_id}
+                          title={p.receipt_number}
+                          label={tr("Receipt")}
+                        />
+                      )}
                     </div>
                   </TD>
                 </TR>
@@ -419,18 +428,32 @@ export function CashRequest360({
   id,
   variant = "page",
   onChanged,
+  port = api.FINANCE_REQUESTS,
 }: {
   id: string;
   variant?: "page" | "modal";
   onChanged?: () => void;
+  /** Whose routes: Finance's (the default) or the requester's own (My Requests). */
+  port?: api.CashRequestPort;
 }) {
-  const res = useResource(() => api.getCashRequest(id), [id]);
+  const res = useResource(() => port.get(id), [id, port]);
   const cr = res.data;
   // Four people act on one request: the requester (`edit`), finance
   // (`validate`), a manager (`approve`) and the cashier (`disburse`). Each is
   // offered only their own step. The map is the one the route mounts.
-  const can = useCan("MOD-49");
-  const mayMove = useCanMove("MOD-49", transitionActions.cashRequestTransition);
+  //
+  // My Requests (TRX-71) is the requester's own door and needs no MOD-49
+  // grant, so it offers exactly what /payment-requests/mine accepts: submit a
+  // draft, reopen a rejected one, acknowledge a payment, justify an overhead
+  // advance. None of Finance's decisions.
+  const self = port.self;
+  const grantCan = useCan("MOD-49");
+  const grantMove = useCanMove("MOD-49", transitionActions.cashRequestTransition);
+  const can: typeof grantCan = self ? () => false : grantCan;
+  const mayMove: typeof grantMove = self
+    ? (to) => to === "SUBMITTED" || to === "DRAFT"
+    : grantMove;
+  const [justifying, setJustifying] = React.useState(false);
 
   const [lines, setLines] = React.useState<LineDraft[] | null>(null);
   const [dirty, setDirty] = React.useState(false);
@@ -454,11 +477,8 @@ export function CashRequest360({
    * as over budget.
    */
   const budgetRes = useResource(
-    () =>
-      cr?.costing_id
-        ? api.getCostingBudget(cr.costing_id, id)
-        : Promise.resolve(null),
-    [cr?.costing_id, id],
+    () => (cr ? port.budget(cr) : Promise.resolve(null)),
+    [cr?.costing_id, id, port],
   );
 
   React.useEffect(() => {
@@ -509,14 +529,14 @@ export function CashRequest360({
     if (!lines) return false;
     return act(
       () =>
-        api.updateCashRequest(id, { lines: pickedLines(lines).map(toPayload) }),
+        port.update(id, { lines: pickedLines(lines).map(toPayload) }),
       tr("Saved"),
     );
   }
 
   /** Seed the sheet from the budget, defaulted to what each line has LEFT. */
   async function importFromBudget() {
-    await act(() => api.importCostingLines(id), tr("Budget lines loaded"));
+    await act(() => port.importCosting(id), tr("Budget lines loaded"));
   }
 
   /*
@@ -539,7 +559,7 @@ export function CashRequest360({
       return;
     }
     await act(
-      () => api.transitionCashRequest(id, "SUBMITTED"),
+      () => port.transition(id, "SUBMITTED"),
       tr("Submitted"),
     );
   }
@@ -563,14 +583,30 @@ export function CashRequest360({
 
   const actions = (
     <div className="flex flex-wrap items-center gap-2">
-      <DocButton
-        docType="CASH_REQUEST"
-        id={cr.cash_request_id}
-        title={cr.doc_number || tr("Cash request")}
-        label={tr("Print / preview")}
-      />
+      {!self && (
+        <DocButton
+          docType="CASH_REQUEST"
+          id={cr.cash_request_id}
+          title={cr.doc_number || tr("Cash request")}
+          label={tr("Print / preview")}
+        />
+      )}
       {editable && (
         <>
+          {/* A request with no costing (an overhead one) is typed line by
+              line: there is nothing to load, so a blank line to fill in. */}
+          {!cr.costing_id && (
+            <Button
+              variant="outline"
+              disabled={busy}
+              onClick={() => {
+                setLines([...(lines || []), { ...BLANK_LINE }]);
+                setDirty(true);
+              }}
+            >
+              {tr("Add Line")}
+            </Button>
+          )}
           {cr.costing_id && (
             <Button variant="outline" loading={busy} onClick={importFromBudget}>
               {tr("Load from budget")}
@@ -593,7 +629,7 @@ export function CashRequest360({
               loading={busy}
               onClick={() =>
                 act(
-                  () => api.transitionCashRequest(id, "VALIDATED"),
+                  () => port.transition(id, "VALIDATED"),
                   tr("Validated"),
                 )
               }
@@ -635,7 +671,7 @@ export function CashRequest360({
               });
               if (!proof) return;
               await act(
-                () => api.transitionCashRequest(id, "APPROVED", { proof }),
+                () => port.transition(id, "APPROVED", { proof }),
                 tr("Approved"),
               );
             }}
@@ -659,10 +695,17 @@ export function CashRequest360({
           variant="outline"
           loading={busy}
           onClick={() =>
-            act(() => api.transitionCashRequest(id, "DRAFT"), tr("Reopened"))
+            act(() => port.transition(id, "DRAFT"), tr("Reopened"))
           }
         >
           {tr("Reopen and correct")}
+        </Button>
+      )}
+      {/* The holder accounts for an overhead advance (TRX-73). An operations
+          file's advance is settled on its Budget Reconciliation instead. */}
+      {self && cr.status === "DISBURSED" && !cr.dossier_id && (
+        <Button loading={busy} onClick={() => setJustifying(true)}>
+          {tr("Justify")}
         </Button>
       )}
       {/* Settling short is a decision: POST /:id/close-balance asks `approve`. */}
@@ -721,7 +764,9 @@ export function CashRequest360({
                 hint={
                   cr.costing_id
                     ? "Press Load from budget to bring in this file's approved costing, already defaulted to what each line has left."
-                    : "This request has no linked costing."
+                    : editable
+                      ? tr("Press Add Line and say what the money is for.")
+                      : "This request has no linked costing."
                 }
                 action={
                   editable && cr.costing_id ? (
@@ -754,9 +799,10 @@ export function CashRequest360({
             request={cr}
             currency={ccy}
             busy={busy}
+            self={self}
             onAcknowledge={(paymentId) =>
               act(
-                () => api.acknowledgeCashReceipt(id, paymentId),
+                () => port.acknowledge(id, paymentId),
                 tr("Receipt acknowledged"),
               )
             }
@@ -833,7 +879,7 @@ export function CashRequest360({
         onConfirm={async (reason) => {
           setReasonFor(null);
           await act(
-            () => api.transitionCashRequest(id, "REJECTED", { reason }),
+            () => port.transition(id, "REJECTED", { reason }),
             tr("Rejected"),
           );
         }}
@@ -851,7 +897,7 @@ export function CashRequest360({
           setReasonFor(null);
           await act(
             () =>
-              api.transitionCashRequest(id, "SUBMITTED", {
+              port.transition(id, "SUBMITTED", {
                 over_budget_reason: reason,
               }),
             tr("Submitted"),
@@ -875,6 +921,14 @@ export function CashRequest360({
           );
         }}
       />
+      {justifying && (
+        <JustifyForm
+          request={cr}
+          port={port}
+          onClose={() => setJustifying(false)}
+          onSaved={refresh}
+        />
+      )}
       {confirmUi}
       {signUi}
     </div>
@@ -925,11 +979,13 @@ export function CashRequest360Modal({
   reference,
   onClose,
   onChanged,
+  port,
 }: {
   id: string;
   reference?: string | null;
   onClose: () => void;
   onChanged?: () => void;
+  port?: api.CashRequestPort;
 }) {
   return (
     <RecordSheet
@@ -939,7 +995,7 @@ export function CashRequest360Modal({
       eyebrow={tr("Cash Request")}
       title={reference || tr("Cash request")}
     >
-      <CashRequest360 id={id} variant="modal" onChanged={onChanged} />
+      <CashRequest360 id={id} variant="modal" onChanged={onChanged} port={port} />
     </RecordSheet>
   );
 }

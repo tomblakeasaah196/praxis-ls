@@ -63,7 +63,10 @@ describe("GET /regie/mine is self-scoped", () => {
   test("…which is only safe because the holder id comes from the session", () => {
     const line = controller
       .split("\n")
-      .filter((l) => l.includes("service.mine"))
+      // `service.mine(` itself: the holder's other actions (mineGet,
+      // mineRetire...) take an advance id in the path by design, and are
+      // pinned in my-requests-self-scope.test.js.
+      .filter((l) => l.includes("service.mine("))
       .join(" ");
     expect(line).toMatch(/req\.user/);
     // The whole point: never from the caller's own query string.
@@ -80,7 +83,9 @@ describe("GET /regie/mine is self-scoped", () => {
     const gated = routes
       .split("\n")
       .filter((l) => /^router\.(get|post|patch|delete)\(/.test(l.trim()))
-      .filter((l) => !l.includes('"/mine"'));
+      // The holder's own routes (My Requests, TRX-73) are ungated by design and
+      // scoped in the service; my-requests-self-scope.test.js pins them.
+      .filter((l) => !l.includes('"/mine"') && !l.includes('"/mine/'));
     expect(gated.length).toBeGreaterThan(5);
     for (const l of gated) expect(l).toMatch(/requirePermission\(MODULE/);
   });

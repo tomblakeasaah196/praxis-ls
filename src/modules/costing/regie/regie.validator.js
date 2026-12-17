@@ -103,8 +103,17 @@ const aiUnage = z.object({
   entry_date: DATE.optional(),
 });
 
+/*
+ * The holder's proof upload (My Requests, TRX-72): a multipart form whose only
+ * text field is the file the receipt belongs to. The file itself is read by
+ * the upload middleware; nothing else in the form may reach the vault.
+ */
+const mineProof = z
+  .object({ dossier_id: z.union([z.string().guid(), z.literal("")]).optional() })
+  .strict();
+
 const schemas = {
-  retire, query: queryAdvance, writeOff, unage, ageDue, returnCash,
+  retire, query: queryAdvance, mineProof, writeOff, unage, ageDue, returnCash,
   aiRetire, aiQuery, aiWriteOff, aiUnage, aiReturnCash,
 };
 
@@ -118,6 +127,7 @@ const mw = (k) => (req, _res, next) => {
 module.exports = {
   returnCash: mw("returnCash"),
   retire: mw("retire"),
+  mineProof: mw("mineProof"),
   query: mw("query"),
   writeOff: mw("writeOff"),
   unage: mw("unage"),

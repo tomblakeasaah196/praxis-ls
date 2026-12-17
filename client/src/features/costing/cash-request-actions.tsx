@@ -225,10 +225,13 @@ export function JustifyForm({
   request,
   onClose,
   onSaved,
+  port = api.FINANCE_REQUESTS,
 }: {
   request: api.CashRequest;
   onClose: () => void;
   onSaved: () => void;
+  /** Finance's routes, or the holder's own from My Requests (TRX-73). */
+  port?: api.CashRequestPort;
 }) {
   const [detail, setDetail] = React.useState<api.CashRequestDetail | null>(null);
   const [lines, setLines] = React.useState<api.CashLine[]>([]);
@@ -239,8 +242,8 @@ export function JustifyForm({
 
   React.useEffect(() => {
     let live = true;
-    api
-      .getCashRequest(request.cash_request_id)
+    port
+      .get(request.cash_request_id)
       .then((d) => {
         if (!live) return;
         setDetail(d);
@@ -256,7 +259,7 @@ export function JustifyForm({
     return () => {
       live = false;
     };
-  }, [request.cash_request_id]);
+  }, [request.cash_request_id, port]);
 
   const setLine = (i: number, spent: number) =>
     setLines((ls) =>
@@ -273,7 +276,7 @@ export function JustifyForm({
     setBusy(true);
     setError(null);
     try {
-      await api.justifyCashRequest(request.cash_request_id, {
+      await port.justify(request.cash_request_id, {
         lines: lines.map((l) => ({
           dictionary_item_id: l.dictionary_item_id ?? null,
           label: l.label,

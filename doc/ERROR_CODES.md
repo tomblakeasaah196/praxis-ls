@@ -25,7 +25,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NOT_A_MEMBER` | `PERMISSION_DENIED` | 7× |
 | `NOT_YOURS` | `PERMISSION_DENIED` | 3× |
 
-## All codes (931)
+## All codes (933)
 
 | Code | Status | Raised | Alias of |
 |---|---|---|---|
@@ -89,7 +89,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `AUDITOR_ACCESS_ENDED` | — | 1× | — |
 | `AUDITOR_CHAT_LIMITED` | — | 1× | — |
 | `AUDITOR_CONVERSATION` | 422 | 1× | — |
-| `AUTH_REQUIRED` | 401 | 21× | — |
+| `AUTH_REQUIRED` | 401 | 23× | — |
 | `BACKUP_KEY_NOT_SET` | 503 | 2× | — |
 | `BAD_ACTION` | 422 | 4× | — |
 | `BAD_AMOUNT` | 422 | 18× | `INVALID_AMOUNT` |
@@ -112,7 +112,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `BAD_DECISION` | 422 | 3× | — |
 | `BAD_DOC_TYPE` | 422 | 7× | — |
 | `BAD_FEE_ACCOUNT` | — | 1× | — |
-| `BAD_FILE` | 400, 422 | 26× | — |
+| `BAD_FILE` | 400, 422 | 27× | — |
 | `BAD_FILE_TYPE` | 422 | 13× | — |
 | `BAD_FONT` | 422 | 3× | — |
 | `BAD_HEADERS` | 422 | 1× | — |
@@ -501,7 +501,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NOT_EDITABLE` | 400 | 1× | — |
 | `NOT_ELIGIBLE` | 403 | 4× | — |
 | `NOT_ENABLED` | 400 | 4× | — |
-| `NOT_FOUND` | 404, 422 | 938× | — |
+| `NOT_FOUND` | 404, 422 | 942× | — |
 | `NOT_GROUP_ADMIN` | 403 | 1× | — |
 | `NOT_GROUP_OWNER` | 403 | 2× | — |
 | `NOT_IN_TRASH` | 409 | 1× | — |
@@ -531,6 +531,8 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NOT_VERIFIABLE` | 422 | 1× | — |
 | `NOT_VOIDABLE` | 409 | 1× | — |
 | `NOT_YOURS` | 403 | 3× | `PERMISSION_DENIED` |
+| `NOT_YOURS_TO_DECIDE` | — | 2× | — |
+| `NOT_YOUR_FILE` | 403 | 1× | — |
 | `NOT_YOUR_SIDE` | 403 | 2× | — |
 | `NOT_YOUR_SIGNATURE` | 403 | 1× | — |
 | `NO_ACCEPTED_QUOTATION` | — | 1× | — |
@@ -619,7 +621,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `ODOMETER_BACKWARDS` | 422 | 1× | — |
 | `OPENING_BALANCE_REASON_REQUIRED` | — | 1× | — |
 | `OPS_CODE_TAKEN` | 422 | 1× | — |
-| `OPS_CONTEXT_REQUIRED` | 422 | 1× | — |
+| `OPS_CONTEXT_REQUIRED` | 422 | 2× | — |
 | `OPS_MARKER_EXHAUSTED` | 500 | 1× | — |
 | `OPS_MARKER_TARGET_GONE` | 422 | 1× | — |
 | `ORDER_LOCKED` | 422 | 1× | — |

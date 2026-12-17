@@ -40,4 +40,26 @@ async function listPR(client, q = {}, scopeIds = null) {
   );
   return rows;
 }
-module.exports = { insertPR, getPR, setStatus, setDocNumber, listPR, insertLine, listLines };
+/**
+ * My purchase requests (TRX-72): the requests the person signed in raised,
+ * newest first, each with its total so the list says what was asked for.
+ * `userId` comes from the session, never from the query.
+ */
+async function listMine(client, userId, q = {}) {
+  const { limit, offset } = page(q);
+  const params = [limit, offset, userId];
+  const wh = ["pr.requested_by = $3"];
+  if (q.status) { params.push(q.status); wh.push("pr.status = $" + params.length); }
+  const { rows } = await client.query(
+    `SELECT pr.*, pr.doc_number AS ref,
+            COALESCE((SELECT SUM(l.qty * l.unit_price) FROM purchase_request_line l WHERE l.pr_id = pr.pr_id), 0) AS total,
+            (SELECT COUNT(*)::int FROM purchase_request_line l WHERE l.pr_id = pr.pr_id) AS line_count
+       FROM purchase_request pr
+      WHERE ${wh.join(" AND ")}
+      ORDER BY pr.created_at DESC
+      LIMIT $1 OFFSET $2`,
+    params,
+  );
+  return rows;
+}
+module.exports = { insertPR, getPR, setStatus, setDocNumber, listPR, listMine, insertLine, listLines };
