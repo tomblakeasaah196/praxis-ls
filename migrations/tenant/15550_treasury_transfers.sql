@@ -106,8 +106,7 @@ CREATE INDEX IF NOT EXISTS ix_treasury_transfer_status ON treasury_transfer (sta
 CREATE INDEX IF NOT EXISTS ix_treasury_transfer_source ON treasury_transfer (source_account_id);
 CREATE INDEX IF NOT EXISTS ix_treasury_transfer_target ON treasury_transfer (target_account_id);
 
-DROP TRIGGER IF EXISTS trg_treasury_transfer_updated ON treasury_transfer;
-CREATE TRIGGER trg_treasury_transfer_updated
+CREATE OR REPLACE TRIGGER trg_treasury_transfer_updated
   BEFORE UPDATE ON treasury_transfer
   FOR EACH ROW EXECUTE FUNCTION set_updated_at();
 
