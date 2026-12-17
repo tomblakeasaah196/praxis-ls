@@ -19,6 +19,8 @@ import { ErrorState, EmptyState } from "@/components/ui/states";
 import { ApiError } from "@/lib/api-client";
 import { PageHeader, DataList, type Column } from "@/components/data-list";
 import { KpiRow, KpiTile } from "@/components/ui/kpi-tile";
+import { Segmented } from "@/components/ui/segmented";
+import { AccessLink } from "@/components/ui/access-link";
 import { Pill, type Tone } from "@/components/ui/pill";
 import { Chips } from "@/components/ui/chips";
 import { Table, THead, TBody, TR, TH, TD } from "@/components/ui/table";
@@ -1741,8 +1743,12 @@ function CashRequestForm({
 export function CashRequestsPage() {
   const can = useCan("MOD-49");
   const navigate = useNavigate();
-  const { rows, error, loading, reload } =
-    useList<api.CashRequest>("/cash-requests");
+  // TRX-37: Finance works the queue by stage. Filtered on the server, so a
+  // tab past the first page still shows every request at that stage.
+  const [stage, setStage] = React.useState<api.CashRequestStage>("all");
+  const { rows, error, loading, reload } = useList<api.CashRequest>(
+    stage === "all" ? "/cash-requests" : `/cash-requests?stage=${stage}`,
+  );
   // 12771 — the strip counted statuses in the browser, over whichever page it
   // had loaded, so "Approved: 3" meant three ON THIS PAGE and was simply wrong
   // past the first fifty rows. Its own endpoint now, over the same filter.
@@ -1911,23 +1917,33 @@ export function CashRequestsPage() {
       />
       <HubTabs />
       <KpiRow>
-        <KpiTile label={tr("Requests")} value={num(kpis.data?.total)} />
+        {/* TRX-37: the three figures Finance works from. */}
         <KpiTile
-          label={tr("To validate")}
-          value={num(kpis.data?.to_validate)}
+          label={tr("Waiting Approval")}
+          value={money(kpis.data?.waiting_approval_xaf)}
         />
-        <KpiTile label={tr("To approve")} value={num(kpis.data?.to_approve)} />
         <KpiTile
-          label={tr("To disburse")}
-          value={num(kpis.data?.to_disburse)}
+          label={tr("Approved Not Paid")}
+          value={money(kpis.data?.approved_not_paid_xaf)}
+          tone={Number(kpis.data?.approved_not_paid_xaf) > 0 ? "warn" : undefined}
         />
-        {/* The one figure a count cannot give: approved money not yet paid. */}
         <KpiTile
-          label={tr("Outstanding")}
-          value={money(kpis.data?.outstanding_xaf)}
-          tone={Number(kpis.data?.outstanding_xaf) > 0 ? "warn" : undefined}
+          label={tr("Paid This Month")}
+          value={money(kpis.data?.paid_this_month_xaf)}
         />
       </KpiRow>
+      <Segmented<api.CashRequestStage>
+        label={tr("Stage")}
+        value={stage}
+        onChange={setStage}
+        options={[
+          { value: "all", label: tr("All") },
+          { value: "to-validate", label: `${tr("To Validate")} (${num(kpis.data?.to_validate)})` },
+          { value: "to-approve", label: `${tr("To Approve")} (${num(kpis.data?.to_approve)})` },
+          { value: "to-disburse", label: `${tr("To Disburse")} (${num(Number(kpis.data?.to_disburse || 0) + Number(kpis.data?.partially_disbursed || 0))})` },
+          { value: "advances", label: tr("Cash Advances") },
+        ]}
+      />
       <DataList
         columns={columns}
         rows={rows}
@@ -1983,7 +1999,10 @@ export function CashRequestsPage() {
         <DisburseForm
           request={disbursing}
           onClose={() => setDisbursing(null)}
-          onSaved={reload}
+          onSaved={() => {
+            reload();
+            kpis.reload();
+          }}
         />
       )}
       {justifying && (
@@ -1998,103 +2017,6 @@ export function CashRequestsPage() {
 }
 
 /* ═══════════════════ Régie d'avance ═══════════════════ */
-
-function RegieForm({
-  onClose,
-  onSaved,
-}: {
-  onClose: () => void;
-  onSaved: () => void;
-}) {
-  const { rows: entities } = useList<Entity>("/entities");
-  const [f, setF] = React.useState({
-    entity_id: "",
-    amount: "",
-    source_doc_ref: "",
-    entry_date: todayISO(),
-  });
-  const set = (k: string, v: string) => setF((s) => ({ ...s, [k]: v }));
-  const [busy, setBusy] = React.useState(false);
-  const [error, setError] = React.useState<string | null>(null);
-
-  async function submit(e: React.FormEvent) {
-    e.preventDefault();
-    setBusy(true);
-    setError(null);
-    try {
-      await api.issueRegie({
-        entity_id: f.entity_id,
-        amount: Number(f.amount),
-        source_doc_ref: f.source_doc_ref,
-        entry_date: f.entry_date,
-      });
-      onSaved();
-      onClose();
-    } catch (err) {
-      setError(errMsg(err));
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  return (
-    <Modal
-      open
-      onClose={onClose}
-      title="Issue régie advance"
-      description="Cash float issued to a holder; ages back to the client if unjustified."
-    >
-      <form className="space-y-4" onSubmit={submit}>
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Field label={tr("Entity")} required>
-            <Select
-              value={f.entity_id}
-              onChange={(e) => set("entity_id", e.target.value)}
-            >
-              <option value="">—</option>
-              {(entities || []).map((en) => (
-                <option key={en.entity_id} value={en.entity_id}>
-                  {en.legal_name || en.code}
-                </option>
-              ))}
-            </Select>
-          </Field>
-          <Field label={tr("Amount")} required>
-            <Input
-              type="number"
-              min="0"
-              step="0.01"
-              className="num text-right"
-              value={f.amount}
-              onChange={(e) => set("amount", e.target.value)}
-            />
-          </Field>
-          <Field label={tr("Source Doc Ref")} required>
-            <Input
-              value={f.source_doc_ref}
-              onChange={(e) => set("source_doc_ref", e.target.value)}
-            />
-          </Field>
-          <Field label={tr("Date")} required>
-            <DateField
-              value={f.entry_date}
-              onChange={(iso) => set("entry_date", iso)}
-            />
-          </Field>
-        </div>
-        {error && <ErrorState message={error} />}
-        <FormButtons
-          busy={busy}
-          disabled={
-            !f.entity_id || f.amount === "" || !f.source_doc_ref || busy
-          }
-          onCancel={onClose}
-          saveLabel="Issue advance"
-        />
-      </form>
-    </Modal>
-  );
-}
 
 /**
  * Régie list + the aging watchlist, with the detail view (retire / query /
@@ -2120,15 +2042,15 @@ export function RegiePage() {
     loading: watchLoading,
     reload: reloadWatch,
   } = useResource(() => api.regieWatchlist(), []);
-  const [open, setOpen] = React.useState(false);
+  // TRX-43: held, overdue and due this week, over every open advance.
+  const advKpis = useResource(() => api.regieKpis(), []);
   const [selected, setSelected] = React.useState<string | null>(null);
-  const list = rows || [];
   const watchRows = watch || [];
-  const aged = watchRows.filter((w) => w.is_aged);
 
   const refreshAll = () => {
     reload();
     reloadWatch();
+    advKpis.reload();
   };
 
   const columns: Column<api.Regie>[] = [
@@ -2232,26 +2154,30 @@ export function RegiePage() {
       <PageHeader
         eyebrow={<HubCrumb area="Payments" to="/payments" />}
         title={tr("Cash Advances")}
-        description="Cash advances (floats), their justification and their ageing."
-        action={can("create") && <Button onClick={() => setOpen(true)}>Issue advance</Button>}
+        description="Cash paid out by a payment request marked as a cash advance, its justification and its ageing."
+        action={
+          can("create") && (
+            <AccessLink
+              to={CASH_REQUEST_BASE}
+              className="text-sm font-medium text-primary-ink underline-offset-2 hover:underline"
+            >
+              {tr("New Payment Request")}
+            </AccessLink>
+          )
+        }
       />
       <HubTabs />
       <KpiRow>
-        <KpiTile label={tr("Advances")} value={num(list.length)} />
+        <KpiTile label={tr("Held by Staff")} value={money(advKpis.data?.held)} />
         <KpiTile
-          label="Total float"
-          value={money(list.reduce((s, r) => s + (Number(r.amount) || 0), 0))}
+          label={tr("Overdue")}
+          value={money(advKpis.data?.overdue)}
+          tone={Number(advKpis.data?.overdue_count) > 0 ? "bad" : undefined}
         />
         <KpiTile
-          label={tr("Open (watchlist)")}
-          value={money(
-            watchRows.reduce((s, r) => s + (Number(r.open_balance) || 0), 0),
-          )}
-        />
-        <KpiTile
-          label={tr("Aged")}
-          value={num(aged.length)}
-          tone={aged.length > 0 ? "bad" : "accent"}
+          label={tr("Due This Week")}
+          value={money(advKpis.data?.due_this_week)}
+          tone={Number(advKpis.data?.due_this_week_count) > 0 ? "warn" : undefined}
         />
       </KpiRow>
 
@@ -2286,13 +2212,10 @@ export function RegiePage() {
         highlightRowKey={selected || undefined}
         empty={{
           title: "No advances",
-          hint: "Issue a cash advance to a holder.",
+          hint: "A cash advance is paid out by disbursing a payment request marked as one.",
         }}
       />
 
-      {open && (
-        <RegieForm onClose={() => setOpen(false)} onSaved={refreshAll} />
-      )}
       {selected && (
         <Modal
           open

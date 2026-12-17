@@ -1,10 +1,11 @@
 /**
  * A FINANCE ROW OFFERS ONLY WHAT THE ROLE MAY DO TO IT.
  *
- * One real screen, end to end: Office Expenses. A draft row carries three
+ * One real screen, end to end: Office Expenses. A draft row carries two
  * writes, each guarded on the server by its own action on MOD-77: Edit is
- * `PATCH /office-expenses/:id` (`edit`), Post is `/:id/post` (`approve`) and
- * Delete is `DELETE /:id` (`delete`). Until 08/12/2026 all three were drawn for
+ * `PATCH /office-expenses/:id` (`edit`) and Delete is `DELETE /:id`
+ * (`delete`). Post and New expense are gone (15530): office spend leaves
+ * through a payment request, and the screen never offers either. Until 08/12/2026 all three were drawn for
  * a role that could only read the register, and the person found out on Save.
  *
  * The rest of the finance sweep (assets, credit notes, debt, invoices,
@@ -84,9 +85,10 @@ describe("Office Expenses: a draft's writes follow their grants", () => {
     open({ actions: { "MOD-77": ["create", "edit", "approve", "delete"] } });
     await row();
     expect(btn("Edit")).toBeInTheDocument();
-    expect(btn("Post")).toBeInTheDocument();
     expect(btn("Delete")).toBeInTheDocument();
-    expect(btn("New expense")).toBeInTheDocument();
+    // One exit for money: nothing here posts or creates a payment.
+    expect(btn("Post")).not.toBeInTheDocument();
+    expect(btn("New expense")).not.toBeInTheDocument();
   });
 
   it("draws each one for its own action and no other", async () => {
@@ -108,7 +110,8 @@ describe("Office Expenses: a draft's writes follow their grants", () => {
   it("draws them for the CEO", async () => {
     open({ isCeo: true, actions: {} });
     await row();
-    expect(btn("Post")).toBeInTheDocument();
+    expect(btn("Edit")).toBeInTheDocument();
+    expect(btn("Post")).not.toBeInTheDocument();
   });
 
   it("draws them when the server did not say: an API that predates `actions`", async () => {

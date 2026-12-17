@@ -39,11 +39,13 @@ import { useCan, useCanMove } from "@/lib/route-access";
 import { transitionActions } from "@praxis/shared";
 
 /**
- * Disburse an APPROVED request — issues the régie advance.
+ * Disburse an APPROVED request from a chosen paying account (TRX-01, TRX-32).
  *
- * `treasury_coa` is deliberately not offered: the server resolves it from
- * ('finance','accounts'), and letting the browser name a GL account would put
- * an account number in the client and bypass the postable-account guard.
+ * The paying account is required and alone decides the account credited: the
+ * picker shows each bank, cash box and Mobile Money account with its ledger
+ * balance, refuses an amount above it, and warns when a cash box would go over
+ * its float. A cash advance posts Dr 581; any other request posts straight to
+ * the account it settles (Transact restructure §2.2).
  */
 export function DisburseForm({
   request,
@@ -55,29 +57,41 @@ export function DisburseForm({
   onSaved: () => void;
 }) {
   const { rows: entities } = useList<Entity>("/entities");
+  const { rows: accounts } = useList<api.PayingAccount>("/cash-requests/paying-accounts");
   /*
-   * `amount`, not `total_budget` (12771).
-   *
-   * `total_budget` is Σ of the lines' NET; `amount` is the TOTAL PAYABLE the
-   * request was approved for — net plus each line's VAT. Reading the net here
-   * understated the outstanding balance on any request carrying VAT, so the
-   * dialog offered to pay less than the treasury actually owed. `total_budget`
-   * stays as the fallback for a list row that carries no `amount`.
+   * `amount`, not `total_budget` (12771): `amount` is the TOTAL PAYABLE the
+   * request was approved for, net plus each line's VAT.
    */
   const requested = Number(request.amount ?? request.total_budget ?? 0);
   const paid = Number(request.disbursed_amount ?? 0);
   const outstanding = Math.round((requested - paid) * 100) / 100;
-  // Blank means "the whole outstanding balance" — the server applies that
-  // default, so an unchanged form is the ordinary full payment.
   const [f, setF] = React.useState({
     entity_id: "",
     entry_date: todayISO(),
-    source_doc_ref: "",
+    treasury_account_id: "",
     amount: "",
   });
   const set = (k: string, v: string) => setF((s) => ({ ...s, [k]: v }));
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
+
+  // One entity: nothing to choose. The server falls back to it as well.
+  React.useEffect(() => {
+    if (!f.entity_id && entities && entities.length === 1) set("entity_id", entities[0].entity_id);
+  }, [entities, f.entity_id]);
+  // The primary account first, as the default choice.
+  React.useEffect(() => {
+    if (f.treasury_account_id || !accounts || !accounts.length) return;
+    const primary = accounts.find((a) => a.is_primary) || (accounts.length === 1 ? accounts[0] : null);
+    if (primary) set("treasury_account_id", primary.treasury_account_id);
+  }, [accounts, f.treasury_account_id]);
+
+  const account = (accounts || []).find((a) => a.treasury_account_id === f.treasury_account_id) || null;
+  const amount = f.amount.trim() === "" ? outstanding : Number(f.amount);
+  const balance = account ? Number(account.balance || 0) : null;
+  const short = balance != null && amount > balance;
+  const after = balance != null ? Math.round((balance - amount) * 100) / 100 : null;
+  const overFloat = !!account && account.float_limit != null && Number(account.float_limit) > 0 && amount > Number(account.float_limit);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -85,9 +99,9 @@ export function DisburseForm({
     setError(null);
     try {
       await api.disburseCashRequest(request.cash_request_id, {
-        entity_id: f.entity_id,
+        entity_id: f.entity_id || undefined,
         entry_date: f.entry_date,
-        source_doc_ref: f.source_doc_ref || undefined,
+        treasury_account_id: f.treasury_account_id,
         amount: f.amount.trim() === "" ? undefined : Number(f.amount),
       });
       onSaved();
@@ -99,31 +113,38 @@ export function DisburseForm({
     }
   }
 
+  const advance = request.is_cash_advance !== false;
   return (
     <Modal
       open
       onClose={onClose}
-      title={tr("Disburse cash request")}
-      description="Issues a régie advance to the requester (Dr 581 / Cr treasury) and links it to this request."
+      title={tr("Disburse payment request")}
+      description={
+        advance
+          ? tr("A cash advance: the holder justifies it with receipts or returns what was not spent.")
+          : tr("Paid straight to the account this request settles.")
+      }
     >
       <form className="space-y-4" onSubmit={submit}>
-        <Callout tone="info">
-          {paid > 0
-            ? `${money(paid)} of ${money(requested)} has already been paid. ${money(outstanding)} is outstanding.`
-            : tr(
-                "Leave the amount blank to disburse the full request. Each payment issues its own régie advance, which the holder justifies with receipts.",
-              )}
-        </Callout>
+        {paid > 0 && (
+          <Callout tone="info">
+            {`${money(paid)} of ${money(requested)} has already been paid. ${money(outstanding)} is outstanding.`}
+          </Callout>
+        )}
         <div className="grid gap-4 lg:grid-cols-2">
-          <Field label={tr("Entity")} required>
+          <Field
+            label={tr("Pay From")}
+            required
+            about={tr("The bank, cash box or Mobile Money account the money leaves. Its ledger account is the one credited.")}
+          >
             <Select
-              value={f.entity_id}
-              onChange={(e) => set("entity_id", e.target.value)}
+              value={f.treasury_account_id}
+              onChange={(e) => set("treasury_account_id", e.target.value)}
             >
-              <option value="">—</option>
-              {(entities || []).map((en) => (
-                <option key={en.entity_id} value={en.entity_id}>
-                  {en.legal_name || en.code}
+              <option value="">{tr("Choose an account")}</option>
+              {(accounts || []).map((a) => (
+                <option key={a.treasury_account_id} value={a.treasury_account_id}>
+                  {`${a.label} · ${money(Number(a.balance || 0))}`}
                 </option>
               ))}
             </Select>
@@ -136,11 +157,7 @@ export function DisburseForm({
           </Field>
           <Field
             label={tr("Amount")}
-            hint={
-              outstanding > 0
-                ? `Blank pays the full ${money(outstanding)} outstanding.`
-                : "Blank pays the full outstanding balance."
-            }
+            about={tr("Leave blank to pay the full outstanding balance.")}
           >
             <Input
               type="number"
@@ -152,20 +169,41 @@ export function DisburseForm({
               onChange={(e) => set("amount", e.target.value)}
             />
           </Field>
-          <Field
-            label={tr("Source Doc Ref")}
-            hint="Defaults to this cash request's own reference."
-          >
-            <Input
-              value={f.source_doc_ref}
-              onChange={(e) => set("source_doc_ref", e.target.value)}
-            />
-          </Field>
+          {(entities || []).length > 1 && (
+            <Field label={tr("Entity")}>
+              <Select
+                value={f.entity_id}
+                onChange={(e) => set("entity_id", e.target.value)}
+              >
+                <option value="">{tr("Choose an entity")}</option>
+                {(entities || []).map((en) => (
+                  <option key={en.entity_id} value={en.entity_id}>
+                    {en.legal_name || en.code}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+          )}
         </div>
+        {account && !short && after != null && (
+          <p className="text-sm text-muted-foreground" data-testid="balance-after">
+            {`${tr("Balance after payment")}: ${money(after)}`}
+          </p>
+        )}
+        {short && (
+          <Callout tone="bad">
+            {`${account?.label} ${tr("holds")} ${money(balance || 0)}. ${tr("Choose another account or pay a smaller instalment.")}`}
+          </Callout>
+        )}
+        {overFloat && !short && (
+          <Callout tone="warn">
+            {`${tr("This is more than the cash box float of")} ${money(Number(account?.float_limit || 0))}.`}
+          </Callout>
+        )}
         {error && <ErrorState message={error} />}
         <FormButtons
           busy={busy}
-          disabled={busy || !f.entity_id || !f.entry_date}
+          disabled={busy || !f.treasury_account_id || !f.entry_date || short || !(amount > 0)}
           onCancel={onClose}
           saveLabel={tr("Disburse")}
         />

@@ -1,6 +1,13 @@
 /**
  * Office expenses (MOD-77) — review 16 Sep 2026 #37.
  *
+ * ONE EXIT FOR MONEY (15530, BUILD_CONVENTIONS §1.1). This screen no longer
+ * creates or posts an expense: posting one credited a treasury account
+ * without a payment request, so the money left by a side door. New office
+ * spend is an administrative payment request (Payments › Requests), paid by
+ * Finance from a chosen account. What remains here is the history, and the
+ * drafts recorded before the change, which can still be corrected or deleted.
+ *
  * The office's own running costs: rent, electricity, internet, stationery,
  * cleaning. Recorded as DRAFT rows by whoever holds the bill, then POSTED to
  * the GL as a separate act (Dr the row's expense account / Cr treasury or
@@ -36,6 +43,7 @@ import * as api from "@/lib/finance-api";
 import { useOptions, optionLabel } from "./shared";
 import { officeExpenseNotesPatch } from "./edit-patch";
 import { useCan } from "@/lib/route-access";
+import { AccessLink } from "@/components/ui/access-link";
 
 const shell = pageShell.wide;
 const tone = (s?: string | null): Tone =>
@@ -47,11 +55,10 @@ function ExpenseForm({
   onClose,
   onSaved,
 }: {
-  row: api.OfficeExpense | null;
+  row: api.OfficeExpense;
   onClose: () => void;
   onSaved: () => void;
 }) {
-  const isNew = row === null;
   const { rows: entities } = useList<Entity>("/entities");
   const { opts: accounts } = useOptions(api.loadPostableAccounts, true);
   const [f, setF] = React.useState({
@@ -79,15 +86,11 @@ function ExpenseForm({
         expense_coa: f.expense_coa,
         notes: f.notes.trim() || undefined,
       };
-      if (isNew) {
-        await api.createOfficeExpense({ ...body, entity_id: f.entity_id });
-      } else {
-        // Emptied notes are sent as null so they clear.
-        await api.updateOfficeExpense(row!.office_expense_id, {
-          ...body,
-          ...officeExpenseNotesPatch(row, f.notes),
-        });
-      }
+      // Emptied notes are sent as null so they clear.
+      await api.updateOfficeExpense(row.office_expense_id, {
+        ...body,
+        ...officeExpenseNotesPatch(row, f.notes),
+      });
       onSaved();
       onClose();
     } catch (err) {
@@ -100,7 +103,7 @@ function ExpenseForm({
     <Modal
       open
       onClose={onClose}
-      title={isNew ? "New Office Expense" : "Edit Office Expense"}
+      title={tr("Edit Office Expense")}
       description="A running cost of the office itself — never attached to a client file."
     >
       <form className="space-y-4" onSubmit={submit}>
@@ -109,7 +112,7 @@ function ExpenseForm({
             <Select
               value={f.entity_id}
               onChange={(e) => set("entity_id", e.target.value)}
-              disabled={!isNew}
+              disabled
             >
               <option value="">—</option>
               {(entities || []).map((en) => (
@@ -186,103 +189,13 @@ function ExpenseForm({
           disabled={
             busy ||
             !(
-              (isNew ? f.entity_id : true) &&
               f.label.trim() &&
               Number(f.amount) > 0 &&
               f.expense_coa
             )
           }
           onCancel={onClose}
-          saveLabel={isNew ? "Record expense" : "Save changes"}
-        />
-      </form>
-    </Modal>
-  );
-}
-
-/* ── post to the GL ── */
-function PostForm({
-  row,
-  onClose,
-  onSaved,
-}: {
-  row: api.OfficeExpense;
-  onClose: () => void;
-  onSaved: () => void;
-}) {
-  const [f, setF] = React.useState({
-    entry_date: row.expense_date?.slice(0, 10) || todayISO(),
-    paid_via: "BANK" as "BANK" | "CASH",
-    source_doc_ref: "",
-  });
-  const [busy, setBusy] = React.useState(false);
-  const [error, setError] = React.useState<string | null>(null);
-  async function submit(e: React.FormEvent) {
-    e.preventDefault();
-    setBusy(true);
-    setError(null);
-    try {
-      await api.postOfficeExpense(row.office_expense_id, {
-        entry_date: f.entry_date,
-        paid_via: f.paid_via,
-        source_doc_ref: f.source_doc_ref || undefined,
-      });
-      onSaved();
-      onClose();
-    } catch (err) {
-      setError(errMsg(err));
-    } finally {
-      setBusy(false);
-    }
-  }
-  return (
-    <Modal
-      open
-      onClose={onClose}
-      title="Post to the ledger"
-      description={`Dr ${row.expense_coa} / Cr treasury or cash — ${money(row.amount)}.`}
-    >
-      <form className="space-y-4" onSubmit={submit}>
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Field label={tr("Entry Date")} required>
-            <DateField
-              value={f.entry_date}
-              onChange={(iso) => setF((s) => ({ ...s, entry_date: iso }))}
-            />
-          </Field>
-          <Field
-            label={tr("Paid Via")}
-            hint={tr("Picks the credit side: the bank account or the cash box.")}
-          >
-            <Select
-              value={f.paid_via}
-              onChange={(e) =>
-                setF((s) => ({
-                  ...s,
-                  paid_via: e.target.value as "BANK" | "CASH",
-                }))
-              }
-            >
-              <option value="BANK">{tr("Bank")}</option>
-              <option value="CASH">{tr("Cash")}</option>
-            </Select>
-          </Field>
-          <Field label={tr("Source Doc Ref")} className="sm:col-span-2">
-            <Input
-              value={f.source_doc_ref}
-              onChange={(e) =>
-                setF((s) => ({ ...s, source_doc_ref: e.target.value }))
-              }
-              placeholder="Supplier invoice / receipt number"
-            />
-          </Field>
-        </div>
-        {error && <ErrorState message={error} />}
-        <FormButtons
-          busy={busy}
-          disabled={busy || !f.entry_date}
-          onCancel={onClose}
-          saveLabel="Post entry"
+          saveLabel={tr("Save changes")}
         />
       </form>
     </Modal>
@@ -294,10 +207,7 @@ export function OfficeExpensesPage() {
   const { rows, error, loading, reload } =
     useList<api.OfficeExpense>("/office-expenses");
   const totals = useResource(() => api.officeExpenseTotals(), []);
-  const [editing, setEditing] = React.useState<
-    api.OfficeExpense | "new" | null
-  >(null);
-  const [posting, setPosting] = React.useState<api.OfficeExpense | null>(null);
+  const [editing, setEditing] = React.useState<api.OfficeExpense | null>(null);
   const [confirm, confirmDialog] = useConfirm();
 
   async function removeDraft(r: api.OfficeExpense) {
@@ -362,20 +272,14 @@ export function OfficeExpensesPage() {
     {
       key: "_a",
       label: "",
-      // PATCH /office-expenses/:id is MOD-77 `edit`, /:id/post is `approve`,
-      // DELETE is `delete`.
+      // PATCH /office-expenses/:id is MOD-77 `edit`, DELETE is `delete`.
+      // Posting is gone (15530): a draft is paid by a payment request.
       render: (r) =>
-        r.status === "DRAFT" &&
-        (can("edit") || can("approve") || can("delete")) ? (
+        r.status === "DRAFT" && (can("edit") || can("delete")) ? (
           <RowActions>
             {can("edit") && (
               <Button size="sm" variant="ghost" onClick={() => setEditing(r)}>
                 Edit
-              </Button>
-            )}
-            {can("approve") && (
-              <Button size="sm" variant="outline" onClick={() => setPosting(r)}>
-                Post
               </Button>
             )}
             {can("delete") && (
@@ -396,7 +300,12 @@ export function OfficeExpensesPage() {
         title="Office Expenses"
         description="Rent, utilities, supplies and the other costs of running the office itself — recorded here, never hung off a client file."
         action={
-          can("create") && <Button onClick={() => setEditing("new")}>New expense</Button>
+          <AccessLink
+            to="/payments/requests"
+            className="text-sm font-medium text-primary-ink underline-offset-2 hover:underline"
+          >
+            {tr("New Payment Request")}
+          </AccessLink>
         }
       />
       <HubTabs />
@@ -407,7 +316,7 @@ export function OfficeExpensesPage() {
         />
         <KpiTile label={tr("This Year")} value={money(totals.data?.ytd ?? 0)} />
         <KpiTile
-          label={tr("Awaiting posting")}
+          label={tr("Drafts")}
           value={num(totals.data?.draft_count ?? 0)}
         />
       </KpiRow>
@@ -419,20 +328,13 @@ export function OfficeExpensesPage() {
         rowKey={(r) => r.office_expense_id}
         empty={{
           title: "No office expenses yet",
-          hint: "Record the rent, a utility bill or a supplies run — posting to the ledger is a separate step.",
+          hint: "New office spend is raised as a payment request and paid by Finance.",
         }}
       />
       {editing !== null && (
         <ExpenseForm
-          row={editing === "new" ? null : editing}
+          row={editing}
           onClose={() => setEditing(null)}
-          onSaved={afterChange}
-        />
-      )}
-      {posting && (
-        <PostForm
-          row={posting}
-          onClose={() => setPosting(null)}
           onSaved={afterChange}
         />
       )}

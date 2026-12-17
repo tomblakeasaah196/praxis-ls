@@ -769,6 +769,34 @@ export function CashRequest360({
                   {cr.beneficiary || "—"}
                 </span>
               </div>
+              {cr.source && (
+                <div className="flex items-baseline justify-between gap-3">
+                  <span className="micro">{tr("Raised From")}</span>
+                  <span className="text-sm text-foreground">{tr(cr.source.label)}</span>
+                </div>
+              )}
+              <div className="flex items-baseline justify-between gap-3">
+                <span className="micro">{tr("Cash Advance")}</span>
+                <span className="flex items-center gap-2 text-sm text-foreground">
+                  {cr.is_cash_advance === false ? tr("No") : tr("Yes")}
+                  {/* TRX-31: Finance may change it before approval, never after. */}
+                  {["DRAFT", "SUBMITTED", "VALIDATED"].includes(cr.status) && can("validate") && (
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      loading={busy}
+                      onClick={() =>
+                        act(
+                          () => api.setCashAdvance(id, cr.is_cash_advance === false),
+                          tr("Saved"),
+                        )
+                      }
+                    >
+                      {tr("Change")}
+                    </Button>
+                  )}
+                </span>
+              </div>
               <div className="flex items-baseline justify-between gap-3">
                 <span className="micro">{tr("Method")}</span>
                 <span className="text-sm text-foreground">

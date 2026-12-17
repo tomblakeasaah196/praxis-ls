@@ -37,7 +37,8 @@ import { ErrorState, EmptyState } from "@/components/ui/states";
 import { Pill, type Tone } from "@/components/ui/pill";
 import { FilePicker, UploadList } from "@/components/ui/image-upload";
 import { useUpload } from "@/lib/use-upload";
-import { useResource, errMsg } from "@/lib/use-resource";
+import { useResource, useList, errMsg } from "@/lib/use-resource";
+import type { TreasuryAccount } from "@/lib/procurement-api";
 import { money, num, dateFmt, todayISO } from "@/lib/format";
 import { tr } from "@/lib/i18n";
 import { uploadVaultFile } from "@/lib/masterdata-api";
@@ -222,7 +223,7 @@ function RetireForm({
   // empty and made the RECEIPT path unusable.
   const open = Number(advance.open_balance ?? 0);
   const [f, setF] = React.useState({
-    kind: "RECEIPT" as api.RegieRetirementKind,
+    kind: "RECEIPT" as const,
     amount: "",
     dossier_id: "",
     proof_vault_id: "",
@@ -308,25 +309,11 @@ function RetireForm({
     <Modal
       open
       onClose={onClose}
-      title={tr("Retire advance")}
-      description={`Open balance ${money(open, advance.currency)}. A receipt posts Dr 4731 per operations file; returned cash posts Dr 571. Both credit 581.`}
+      title={tr("Justify With a Receipt")}
+      description={`Open balance ${money(open, advance.currency)}. A receipt posts Dr 4731 per operations file and credits 581. Unspent cash goes back through Return Unspent Cash.`}
     >
       <form className="space-y-4" onSubmit={submit}>
         <div className="grid gap-4 lg:grid-cols-2">
-          <Field label={tr("Kind")} required>
-            <Select
-              value={f.kind}
-              onChange={(e) => {
-                // A proof belongs to the RECEIPT leg only: switching to a cash
-                // return drops a pending one rather than carrying it along.
-                if (e.target.value !== "RECEIPT") upload.reset();
-                set("kind", e.target.value);
-              }}
-            >
-              <option value="RECEIPT">{KIND_LABEL.RECEIPT}</option>
-              <option value="CASH_RETURN">{KIND_LABEL.CASH_RETURN}</option>
-            </Select>
-          </Field>
           <Field
             label={tr("Amount")}
             required
@@ -398,6 +385,130 @@ function RetireForm({
           disabled={busy || f.amount === "" || amt <= 0 || overRetired || needsDossier}
           onCancel={onClose}
           saveLabel={tr("Record retirement")}
+        />
+      </form>
+    </Modal>
+  );
+}
+
+/* ───────────────────────── Return unspent cash ─────────────────────────── */
+
+/**
+ * Unspent cash back into a cash box the holder names (TRX-41): Dr that box's
+ * own ledger account / Cr 581. The box decides the debit, so cash handed back
+ * at a branch never lands in head office's till in the books.
+ */
+function ReturnCashForm({
+  advance,
+  onClose,
+  onSaved,
+}: {
+  advance: api.RegieDetail;
+  onClose: () => void;
+  onSaved: () => void;
+}) {
+  const open = Number(advance.open_balance ?? 0);
+  const { rows: boxes } = useList<TreasuryAccount>("/treasury-accounts");
+  const choices = React.useMemo(
+    () =>
+      [...(boxes || [])]
+        .filter((b) => b.coa_code)
+        // Cash boxes first: that is where returned notes go.
+        .sort((x, y) => Number(/CASH/.test(y.kind || "")) - Number(/CASH/.test(x.kind || ""))),
+    [boxes],
+  );
+  const [f, setF] = React.useState({
+    amount: "",
+    treasury_account_id: "",
+    memo: "",
+    entry_date: todayISO(),
+  });
+  const set = (k: string, v: string) => setF((s) => ({ ...s, [k]: v }));
+  const [busy, setBusy] = React.useState(false);
+  const [error, setError] = React.useState<string | null>(null);
+  const amt = f.amount === "" ? open : Number(f.amount);
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setError(null);
+    try {
+      await api.returnRegieCash(advance.regie_advance_id, {
+        amount: amt,
+        treasury_account_id: f.treasury_account_id,
+        memo: f.memo || undefined,
+        entry_date: f.entry_date,
+      });
+      onSaved();
+      onClose();
+    } catch (err) {
+      setError(errMsg(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Modal
+      open
+      onClose={onClose}
+      title={tr("Return Unspent Cash")}
+      description={`Open balance ${money(open, advance.currency)}. The cash box you choose is debited and 581 is credited.`}
+    >
+      <form className="space-y-4" onSubmit={submit}>
+        <div className="grid gap-4 lg:grid-cols-2">
+          <Field label={tr("Cash Box")} required>
+            <Select
+              value={f.treasury_account_id}
+              onChange={(e) => set("treasury_account_id", e.target.value)}
+            >
+              <option value="">{tr("Choose a cash box")}</option>
+              {choices.map((b) => (
+                <option key={b.treasury_account_id} value={b.treasury_account_id}>
+                  {b.label || b.coa_code}
+                </option>
+              ))}
+            </Select>
+          </Field>
+          <Field
+            label={tr("Amount")}
+            about={tr("Leave blank to return the whole open balance.")}
+            error={
+              amt > open
+                ? `Cannot return more than the open balance (${money(open, advance.currency)})`
+                : undefined
+            }
+          >
+            <Input
+              type="number"
+              min="0"
+              step="0.01"
+              className="num text-right"
+              placeholder={String(open)}
+              value={f.amount}
+              onChange={(e) => set("amount", e.target.value)}
+            />
+          </Field>
+          <Field label={tr("Date")} required>
+            <DateField
+              value={f.entry_date}
+              onChange={(iso) => set("entry_date", iso)}
+            />
+          </Field>
+        </div>
+        <Field label={tr("Memo")}>
+          <Textarea
+            rows={2}
+            value={f.memo}
+            onChange={(e) => set("memo", e.target.value)}
+          />
+        </Field>
+        {error && <ErrorState message={error} />}
+        <FormButtons
+          busy={busy}
+          disabled={busy || !f.treasury_account_id || amt <= 0 || amt > open}
+          onCancel={onClose}
+          saveLabel={tr("Return cash")}
         />
       </form>
     </Modal>
@@ -638,7 +749,7 @@ function UnageForm({
 
 /* ───────────────────────────── The detail view ─────────────────────────── */
 
-type Dialog = "retire" | "query" | "writeoff" | "unage" | null;
+type Dialog = "retire" | "return" | "query" | "writeoff" | "unage" | null;
 
 /**
  * Balance header + retirement ledger + the actions the SERVER says are
@@ -719,7 +830,12 @@ export function RegieDetail({
         <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-border pt-4">
           {canRetire && (
             <Button onClick={() => setDialog("retire")}>
-              {tr("Retire")}
+              {tr("Justify")}
+            </Button>
+          )}
+          {canRetire && (
+            <Button variant="outline" onClick={() => setDialog("return")}>
+              {tr("Return Unspent Cash")}
             </Button>
           )}
           {canQuery && (
@@ -818,6 +934,13 @@ export function RegieDetail({
 
       {dialog === "retire" && (
         <RetireForm
+          advance={a}
+          onClose={() => setDialog(null)}
+          onSaved={done}
+        />
+      )}
+      {dialog === "return" && (
+        <ReturnCashForm
           advance={a}
           onClose={() => setDialog(null)}
           onSaved={done}

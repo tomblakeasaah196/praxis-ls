@@ -92,6 +92,8 @@ const SPECIALS_FR: Record<string, string> = {
   "auth.token_refreshed": "Actualisation d'un jeton de connexion",
   "calendar_event.participant_responded": "Réponse d'un participant à un événement",
   "cash_request.partially_disbursed": "Décaissement partiel d'une demande de fonds",
+  "payment_request.source_paid": "Paiement d'un document par une demande de paiement",
+  "cash_request.cash_advance_set": "Changement du caractère d'avance d'une demande de paiement",
   "client.bank_revealed": "Affichage des coordonnées bancaires d'un client",
   "supplier.bank_revealed": "Affichage des coordonnées bancaires d'un fournisseur",
   "comms.call_part_rerun": "Nouvelle exécution d'une partie d'un résumé d'appel",

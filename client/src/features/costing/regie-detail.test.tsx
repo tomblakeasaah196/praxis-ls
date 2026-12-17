@@ -82,8 +82,8 @@ const pdf = (name = "port-invoice.pdf") =>
 
 async function openRetire(user: ReturnType<typeof userEvent.setup>) {
   renderScreen(<RegieDetail advanceId="r-1" />, { routes: routes() });
-  await user.click(await screen.findByRole("button", { name: "Retire" }));
-  await screen.findByText("Retire advance");
+  await user.click(await screen.findByRole("button", { name: "Justify" }));
+  await screen.findByText("Justify With a Receipt");
 }
 
 describe("the retirement proof box (guide §8.3)", () => {
@@ -182,14 +182,41 @@ describe("the retirement proof box (guide §8.3)", () => {
     postSpy.mockRestore();
   });
 
-  it("never carries a proof off the RECEIPT leg — switching kind drops it", async () => {
+  it("offers no cash-return kind: unspent cash has its own action (15530)", async () => {
     const user = userEvent.setup();
-
     await openRetire(user);
-    await user.upload(screen.getByLabelText("Attach the receipt or invoice"), pdf());
-    expect(screen.getByLabelText("Attach the receipt or invoice")).toBeInTheDocument();
+    expect(screen.queryByLabelText(/^kind/i)).not.toBeInTheDocument();
+  });
+});
 
-    await user.selectOptions(screen.getByLabelText(/^kind/i), "CASH_RETURN");
-    expect(screen.queryByLabelText("Attach the receipt or invoice")).not.toBeInTheDocument();
+describe("returning unspent cash (TRX-41)", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("asks for the cash box and posts to /return-cash with it", async () => {
+    const user = userEvent.setup();
+    const postSpy = vi.spyOn(apiClient, "tenant");
+    renderScreen(<RegieDetail advanceId="r-1" />, {
+      routes: routes({
+        "/treasury-accounts": [
+          { treasury_account_id: "box-1", label: "Petty cash Douala", kind: "PETTY_CASH", coa_code: "571101" },
+        ],
+      }),
+    });
+    await user.click(await screen.findByRole("button", { name: "Return Unspent Cash" }));
+    const save = await screen.findByRole("button", { name: "Return cash" });
+    // No box, no return: the box decides the account debited.
+    expect(save).toBeDisabled();
+    await user.selectOptions(await screen.findByLabelText(/^cash box/i), "box-1");
+    await user.type(screen.getByLabelText(/^amount/i), "25000");
+    await user.click(save);
+    await waitFor(() => {
+      const call = postSpy.mock.calls.find(
+        ([p, o]) => String(p).includes("/regie/r-1/return-cash") && (o as { method?: string })?.method === "POST",
+      );
+      expect(call?.[1]).toMatchObject({ body: { amount: 25000, treasury_account_id: "box-1" } });
+    });
+    postSpy.mockRestore();
   });
 });
