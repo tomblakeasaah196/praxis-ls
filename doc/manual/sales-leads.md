@@ -141,9 +141,9 @@ to price it.
 8. Press **Send to Operations**. The request shows **Costing** with its due date, and the company's
    **Activity** shows **Costing requested**.
 
-The company's **Next Step** moves on by itself: **Follow up the costing** while Operations price it,
-**Send the quotation** once it is ready, **Follow up the quotation** once it is sent. You can still
-change it by hand.
+The company's **Next Step** moves on by itself: to following up the costing while Operations price it,
+to sending the quotation once it is ready, and to following up the quotation once it is sent. You can
+still change it by hand.
 
 When Operations send it back, the **Activity** shows **Costing ready** and the main button becomes
 **Create Quotation**.
@@ -229,7 +229,7 @@ with your standard terms in the quotation's language. **Payment Days** starts wi
 ### Send for Approval {#sales-quotations-approve needs="MOD-27 edit"}
 
 Every quotation is approved before it goes to the client, by the **Quotation** chain in
-[Approvals](/approvals). It goes to the CEO first; change who approves under **Approvals**, **Chains**.
+[Approvals](/control/approvals). It goes to the CEO first; change who approves under **Approvals**, **Chains**.
 
 1. Press **Send for Approval**, then confirm. The quotation shows **Awaiting Approval** and is locked.
 2. To change it while it waits, press **Withdraw**. It unlocks; send it for approval again when ready.

@@ -151,10 +151,9 @@ d'opérations n'est ouvert pour la chiffrer.
    avec sa date limite, et l'**Activity** (« Activité ») de la société affiche **Costing requested**
    (« Chiffrage demandé »).
 
-La **Next Step** (« Prochaine étape ») de la société avance seule : **Follow up the costing** (« Relancer le
-chiffrage ») pendant que les opérations chiffrent, **Send the quotation** (« Envoyer le devis ») quand il est
-prêt, **Follow up the quotation** (« Relancer le devis ») une fois envoyé. Vous pouvez toujours la changer à
-la main.
+La **Next Step** (« Prochaine étape ») de la société avance seule : relancer le chiffrage pendant que les
+opérations chiffrent, envoyer le devis quand il est prêt, puis relancer le devis une fois envoyé. Vous
+pouvez toujours la changer à la main.
 
 Quand les opérations la renvoient, l'**Activity** affiche **Costing ready** (« Chiffrage prêt ») et le bouton
 principal devient **Create Quotation** (« Créer le devis »).
@@ -247,7 +246,7 @@ espaces pour l'imbriquer. **Terms** reprend vos conditions standard dans la lang
 ### Faire approuver {#sales-quotations-approve needs="MOD-27 edit"}
 
 Chaque devis est approuvé avant de partir chez le client, par la chaîne **Quotation** (« Devis ») dans
-[Approvals](/approvals) (« Approbations »). Il va d'abord au directeur général ; changez l'approbateur sous
+[Approvals](/control/approvals) (« Approbations »). Il va d'abord au directeur général ; changez l'approbateur sous
 **Approvals**, **Chains** (« Chaînes »).
 
 1. Appuyez sur **Send for Approval** (« Envoyer pour approbation »), puis confirmez. Le devis indique
