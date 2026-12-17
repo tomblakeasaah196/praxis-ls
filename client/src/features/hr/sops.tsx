@@ -279,7 +279,7 @@ function SopForm({
             loading={busy === "draft"}
             disabled={!f.title || needsDept || !!busy}
           >
-            {haveWords ? "Save & Draft with AI" : "Save & Open"}
+            {haveWords ? "Save & Draft with AI" : tr("Save & Open")}
           </Button>
         </div>
       </form>
@@ -342,7 +342,7 @@ function SopDocumentModal({
   );
   if (q.error || !sop) return (
     <Modal open onClose={onClose} title={tr("Procedure")}>
-      <ErrorState message={q.error || "Not found"} />
+      <ErrorState message={q.error || tr("Not found")} />
     </Modal>
   );
 
@@ -353,7 +353,7 @@ function SopDocumentModal({
       open
       onClose={onClose}
       size="xl"
-      title={sop.title || "Procedure"}
+      title={sop.title || tr("Procedure")}
       description={[
         sop.category,
         `v${num(sop.version_no)}`,
@@ -368,7 +368,7 @@ function SopDocumentModal({
           {sop.is_active === false && <Pill tone="mute">{tr("Archived")}</Pill>}
           {hasBody && (
             <Pill tone={sop.ai_generated ? "blue" : "mute"}>
-              {sop.ai_generated ? `Drafted by ${aiVendorLabel(sop.ai_model)}` : "Skeleton: written by hand or from the template"}
+              {sop.ai_generated ? `Drafted by ${aiVendorLabel(sop.ai_model)}` : tr("Skeleton: written by hand or from the template")}
             </Pill>
           )}
         </div>
@@ -512,7 +512,7 @@ function SopDocumentModal({
             <DocButton
               docType="SOP_DOCUMENT"
               id={sopId}
-              title={sop.title || "Procedure"}
+              title={sop.title || tr("Procedure")}
               label={tr("View PDF")}
             />
           )}
@@ -558,33 +558,33 @@ function ProceduresView() {
   const cols: Column<api.SopDocument>[] = [
     {
       key: "title",
-      label: "Title",
+      label: tr("Title"),
       render: (r) => (
         <span className="font-medium text-foreground">{r.title || ""}</span>
       ),
     },
     {
       key: "category",
-      label: "Category",
+      label: tr("Category"),
       render: (r) => (
         <span className="text-muted-foreground">{r.category || ""}</span>
       ),
     },
     {
       key: "version_no",
-      label: "Version",
+      label: tr("Version"),
       className: "num text-right",
       render: (r) => num(r.version_no),
     },
     {
       key: "document",
-      label: "Document",
+      label: tr("Document"),
       // The row says whether the professional document exists yet — the one
       // thing a title row could never tell you (10708).
       render: (r) =>
         r.body_md ? (
           <Pill tone={r.ai_generated ? "blue" : "mute"}>
-            {r.ai_generated ? `AI · ${aiVendorLabel(r.ai_model)}` : "Written"}
+            {r.ai_generated ? `AI · ${aiVendorLabel(r.ai_model)}` : tr("Written")}
           </Pill>
         ) : (
           <span className="text-xs text-muted-foreground">{tr("Skeleton: not drafted yet")}</span>
@@ -592,7 +592,7 @@ function ProceduresView() {
     },
     {
       key: "is_active",
-      label: "Status",
+      label: tr("Status"),
       render: (r) => <ActivePill active={r.is_active !== false} />,
     },
     {
@@ -633,7 +633,7 @@ function ProceduresView() {
                 onClick={() => setCat(c)}
                 className={`chip ${cat === c ? "on" : ""}`}
               >
-                {c === "ALL" ? "All" : c}
+                {c === "ALL" ? tr("All") : c}
               </button>
             ))}
           </div>

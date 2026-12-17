@@ -397,11 +397,11 @@ export function LeavePage() {
     // is kept on the ledger entry that returns their days.
     const note = await prompt({
       title: `Cancel ${r.employee_name || "this"} leave?`,
-      description: "The days go back to the balance and the employee is told.",
-      label: "Reason for Cancelling",
+      description: tr("The days go back to the balance and the employee is told."),
+      label: tr("Reason for Cancelling"),
       multiline: true,
-      validate: (v) => (v.trim().length < 3 ? "Say why, in a few words." : null),
-      confirmLabel: "Cancel Leave",
+      validate: (v) => (v.trim().length < 3 ? tr("Say why, in a few words.") : null),
+      confirmLabel: tr("Cancel Leave"),
       cancelLabel: "Keep Leave",
     });
     if (note === null) return;
@@ -420,7 +420,7 @@ export function LeavePage() {
   const cols: Column<api.LeaveRequest>[] = [
     {
       key: "emp",
-      label: "Employee",
+      label: tr("Employee"),
       render: (r) => (
         <span className="font-medium text-foreground">
           {r.employee_name || r.employee_id?.slice(0, 8) || ""}
@@ -429,7 +429,7 @@ export function LeavePage() {
     },
     {
       key: "kind",
-      label: "Type",
+      label: tr("Type"),
       render: (r) => {
         const k = kindOf(r.kind);
         return (
@@ -444,7 +444,7 @@ export function LeavePage() {
     },
     {
       key: "period",
-      label: "Period",
+      label: tr("Period"),
       render: (r) => (
         <span className="num text-muted-foreground">
           {r.starts_on ? dateFmt(r.starts_on) : ""}
@@ -454,7 +454,7 @@ export function LeavePage() {
     },
     {
       key: "days",
-      label: "Days",
+      label: tr("Days"),
       className: "num text-right",
       // What the request COSTS. Working days with weekends and public holidays
       // already excluded — frozen when the request was raised, so a later
@@ -473,7 +473,7 @@ export function LeavePage() {
     },
     {
       key: "balance",
-      label: "Balance",
+      label: tr("Balance"),
       className: "num text-right",
       // What they HAVE. The column that did not exist, and without which an
       // approval was a guess.
@@ -484,7 +484,7 @@ export function LeavePage() {
         return (
           <span
             className={cn("num", short ? "font-semibold text-destructive" : "text-muted-foreground")}
-            title={short ? "Approving this would overdraw the balance, so it will be refused." : undefined}
+            title={short ? tr("Approving this would overdraw the balance, so it will be refused.") : undefined}
           >
             {b.balance}
           </span>
@@ -493,14 +493,14 @@ export function LeavePage() {
     },
     {
       key: "amount",
-      label: "Amount",
+      label: tr("Amount"),
       className: "num text-right",
       render: (r) =>
         r.amount != null && Number(r.amount) > 0 ? money(r.amount) : "",
     },
     {
       key: "status",
-      label: "Status",
+      label: tr("Status"),
       render: (r) => (
         <div className="flex flex-col items-start gap-1">
           <Pill tone={STATUS_TONE[r.status] || "mute"}>{r.status}</Pill>
@@ -589,8 +589,8 @@ export function LeavePage() {
       <HubTabs />{" "}
       <div className="mb-4 inline-flex rounded-lg border p-0.5 text-sm">
         {[
-          { k: true, l: "Pending" },
-          { k: false, l: "All" },
+          { k: true, l: tr("Pending") },
+          { k: false, l: tr("All") },
         ].map((t) => (
           <button
             key={t.l}

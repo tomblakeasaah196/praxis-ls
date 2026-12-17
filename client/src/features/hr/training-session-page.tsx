@@ -271,7 +271,7 @@ function Participants({
   const cols: Column<api.TrainingAttendee>[] = [
     {
       key: "name",
-      label: "Participant",
+      label: tr("Participant"),
       render: (a) =>
         a.employee_id ? (
           <AccessLink
@@ -283,27 +283,27 @@ function Participants({
           </AccessLink>
         ) : null,
     },
-    { key: "department", label: "Department", render: (a) => <span className="text-muted-foreground">{a.department || ""}</span> },
-    { key: "role", label: "Role", render: (a) => <span className="text-muted-foreground">{a.job_title || ""}</span> },
+    { key: "department", label: tr("Department"), render: (a) => <span className="text-muted-foreground">{a.department || ""}</span> },
+    { key: "role", label: tr("Role"), render: (a) => <span className="text-muted-foreground">{a.job_title || ""}</span> },
     {
       key: "joined",
-      label: "Joined",
+      label: tr("Joined"),
       render: (a) => <span className="num text-muted-foreground">{a.joined_at ? dateTimeFmt(a.joined_at) : ""}</span>,
     },
     {
       key: "left",
-      label: "Left",
+      label: tr("Left"),
       render: (a) => <span className="num text-muted-foreground">{a.left_at ? dateTimeFmt(a.left_at) : ""}</span>,
     },
     {
       key: "time",
-      label: "Time In",
+      label: tr("Time In"),
       className: "num text-right",
       render: (a) => durationLabel(minutesBetween(a.joined_at, a.left_at || t.closed_at)) || "",
     },
     {
       key: "attendance",
-      label: "Attendance",
+      label: tr("Attendance"),
       // Observed and asserted are different kinds of evidence, and the
       // appraisal scorer treats them differently, so the row says which.
       render: (a) =>
@@ -315,7 +315,7 @@ function Participants({
     },
     {
       key: "cert",
-      label: "Certificate Expires",
+      label: tr("Certificate Expires"),
       render: (a) =>
         a.certificate_expires_on ? (
           <span className="num text-muted-foreground">{a.certificate_expires_on ? dateFmt(a.certificate_expires_on) : ""}</span>

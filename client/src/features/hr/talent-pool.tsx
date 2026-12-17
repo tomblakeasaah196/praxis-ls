@@ -193,7 +193,7 @@ function SuccessionForm({
           <div>
             <EmployeePicker
               id="succession-incumbent"
-              label={names.incumbent ? `Incumbent: ${names.incumbent}` : "Incumbent"}
+              label={names.incumbent ? `Incumbent: ${names.incumbent}` : tr("Incumbent")}
               placeholder={tr("Search for the current holder…")}
               onPick={(e) => {
                 set("incumbent_id", e.employee_id);
@@ -204,7 +204,7 @@ function SuccessionForm({
           <div>
             <EmployeePicker
               id="succession-successor"
-              label={names.successor ? `Successor: ${names.successor}` : "Successor"}
+              label={names.successor ? `Successor: ${names.successor}` : tr("Successor")}
               placeholder={tr("Search for the successor…")}
               onPick={(e) => {
                 set("successor_id", e.employee_id);
@@ -277,14 +277,14 @@ function PastApplicants() {
   const cols: Column<api.Applicant>[] = [
     {
       key: "name",
-      label: "Name",
+      label: tr("Name"),
       render: (r) => (
         <span className="font-medium text-foreground">{r.full_name}</span>
       ),
     },
     {
       key: "skills",
-      label: "Skills",
+      label: tr("Skills"),
       render: (r) =>
         (r.skills || []).length ? (
           <span className="flex flex-wrap gap-1">
@@ -298,7 +298,7 @@ function PastApplicants() {
     },
     {
       key: "from",
-      label: "Applied For",
+      label: tr("Applied For"),
       /*
        * An OPEN application has no vacancy (13792): `vacancy_id` is NULL and the
        * status is TALENT_POOL from the moment it arrives, so `searchPool`'s LEFT
@@ -323,7 +323,7 @@ function PastApplicants() {
     },
     {
       key: "score",
-      label: "AI Match",
+      label: tr("AI Match"),
       // The provisional marker survives into this table for the same reason it
       // survives onto the pipeline card: the number means two different things
       // and this is a list somebody skims.
@@ -337,7 +337,7 @@ function PastApplicants() {
     },
     {
       key: "when",
-      label: "Applied",
+      label: tr("Applied"),
       render: (r) => (
         <span className="num text-muted-foreground">
           {dateFmt(r.applied_at)}
@@ -439,7 +439,7 @@ export function TalentPoolView() {
   const cols: Column<Talent>[] = [
     {
       key: "full_name",
-      label: "Name",
+      label: tr("Name"),
       render: (r) => (
         <span className="font-medium text-foreground">
           {r.full_name || ""}
@@ -448,7 +448,7 @@ export function TalentPoolView() {
     },
     {
       key: "skills",
-      label: "Skills",
+      label: tr("Skills"),
       render: (r) =>
         (r.skills || "").trim() ? (
           <span className="flex flex-wrap gap-1">
@@ -469,7 +469,7 @@ export function TalentPoolView() {
     },
     {
       key: "created_at",
-      label: "Added",
+      label: tr("Added"),
       render: (r) => (
         <span className="num text-muted-foreground">
           {dateFmt(r.created_at)}
@@ -478,7 +478,7 @@ export function TalentPoolView() {
     },
     {
       key: "last",
-      label: "Last Approached",
+      label: tr("Last Approached"),
       // Stops two recruiters ringing the same person about two roles in the
       // same week — the thing that makes a company look disorganised to exactly
       // the people it wants to hire.

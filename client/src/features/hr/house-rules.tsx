@@ -604,7 +604,7 @@ export function HouseRulesView() {
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="text-sm font-semibold text-foreground">{r.name}</span>
                   <Pill tone={KIND_TONE[r.kind] || "mute"}>{KIND_LABEL[r.kind] || r.kind}</Pill>
-                  <Pill tone={r.is_active ? "ok" : "mute"}>{r.is_active ? "On" : "Off"}</Pill>
+                  <Pill tone={r.is_active ? "ok" : "mute"}>{r.is_active ? "On" : tr("Off")}</Pill>
                 </div>
                 {/* PATCH /sops/rules/:id, for an edit or the switch, is `approve` on MOD-16. */}
                 {can("approve") && (
@@ -618,7 +618,7 @@ export function HouseRulesView() {
                       loading={busy === r.hr_rule_id}
                       onClick={() => toggle(r)}
                     >
-                      {r.is_active ? "Turn Off" : "Turn On"}
+                      {r.is_active ? tr("Turn Off") : tr("Turn On")}
                     </Button>
                   </div>
                 )}

@@ -267,7 +267,7 @@ export function AppraisalReviewModal({
     <Modal
       open
       onClose={onClose}
-      title={r ? r.employee_name || "Review" : "Review"}
+      title={r ? r.employee_name || tr("Review") : tr("Review")}
       description={r ? `${r.cycle_name || r.cycle_code} · ${dateFmt(r.starts_on)} to ${dateFmt(r.ends_on)}` : ""}
     >
       {promptDialog}

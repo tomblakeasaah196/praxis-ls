@@ -566,7 +566,7 @@ export function ApplicantDrawer({
         <header className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0">
             <p className="text-sm text-muted-foreground">
-              {facts.join(" · ") || "No contact details"}
+              {facts.join(" · ") || tr("No contact details")}
             </p>
             {applicant.address && (
               <p className="micro normal-case text-muted-foreground">

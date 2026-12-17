@@ -4,7 +4,7 @@
  * contract is terminal for forward flow.
  */
 import { pageShell } from "@/lib/layout";
-import { tr } from "@/lib/i18n";
+import { tr, tv } from "@/lib/i18n";
 import * as React from "react";
 import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
@@ -250,7 +250,7 @@ function LapsingPanel({
             </span>
             <div className="flex items-center gap-2">
               <Pill tone={l.days_left <= 7 ? "bad" : "warn"}>
-                {l.days_left === 0 ? "Today" : l.days_left === 1 ? "1 day" : `${l.days_left} days`}
+                {l.days_left === 0 ? tr("Today") : l.days_left === 1 ? tr("1 day") : tv("{{n}} days", { n: l.days_left })}
               </Pill>
               <Button size="sm" variant="outline" onClick={() => onOpen(l.hr_contract_id)}>
                 {tr("Open")}
@@ -369,7 +369,7 @@ export function ContractsPage() {
   const cols: Column<api.Contract>[] = [
     {
       key: "emp",
-      label: "Employee",
+      label: tr("Employee"),
       render: (c) => {
         const m = meta.get(c.hr_contract_id);
         if (m?.isHistory)
@@ -404,7 +404,7 @@ export function ContractsPage() {
     },
     {
       key: "kind",
-      label: "Kind",
+      label: tr("Kind"),
       render: (c) => (
         <span className="text-muted-foreground">
           {KIND_LABEL[c.kind || ""] ? tr(KIND_LABEL[c.kind || ""]) : enumLabel(c.kind)}
@@ -413,7 +413,7 @@ export function ContractsPage() {
     },
     {
       key: "eff",
-      label: "Effective",
+      label: tr("Effective"),
       render: (c) => (
         <span className="num text-muted-foreground">
           {dateFmt(c.effective_on)}
@@ -422,14 +422,14 @@ export function ContractsPage() {
     },
     {
       key: "end",
-      label: "Ends",
+      label: tr("Ends"),
       render: (c) => (
         <span className="num text-muted-foreground">{c.end_on ? dateFmt(c.end_on) : ""}</span>
       ),
     },
     {
       key: "status",
-      label: "Status",
+      label: tr("Status"),
       render: (c) => (
         <Pill tone={STATUS_TONE[c.status] || "mute"}>
           {enumLabel(c.status)}
@@ -547,8 +547,8 @@ export function ContractsPage() {
           q
             ? { title: tr("No contract matches that.") }
             : {
-                title: "No contracts",
-                hint: "Draft a contract to get started.",
+                title: tr("No contracts"),
+                hint: tr("Draft a contract to get started."),
               }
         }
       />

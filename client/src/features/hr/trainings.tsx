@@ -255,7 +255,7 @@ export function MeetingRecorder({
             <rect x="9" y="3" width="6" height="11" rx="3" fill={recording ? "currentColor" : "none"} />
             <path d="M5 11a7 7 0 0 0 14 0M12 18v3" />
           </svg>
-          {recording ? "Stop Recording" : "Record Meeting"}
+          {recording ? tr("Stop Recording") : tr("Record Meeting")}
         </Button>
         {recording && (
           <span className="micro text-[rgb(var(--bad))]">
@@ -343,7 +343,7 @@ export function ScheduleForm({
       open
       onClose={onClose}
       size="lg"
-      title={training ? "Edit Session" : "Schedule Training"}
+      title={training ? tr("Edit Session") : tr("Schedule Training")}
       description={tr("A session has a time, a way in and, optionally, the qualification it satisfies.")}
     >
       <form className="space-y-4" onSubmit={submit}>
@@ -422,7 +422,7 @@ export function ScheduleForm({
             {tr("Cancel")}
           </Button>
           <Button type="submit" loading={busy} disabled={!f.title || !reachable || busy}>
-            {training ? "Save" : "Schedule"}
+            {training ? tr("Save") : tr("Schedule")}
           </Button>
         </div>
       </form>
@@ -607,27 +607,27 @@ function CompliancePanel() {
               [
                 {
                   key: "name",
-                  label: "Employee",
+                  label: tr("Employee"),
                   render: (p) => <span className="font-medium text-foreground">{p.full_name || ""}</span>,
                 },
-                { key: "role", label: "Role", render: (p) => <span className="text-muted-foreground">{p.job_title || ""}</span> },
+                { key: "role", label: tr("Role"), render: (p) => <span className="text-muted-foreground">{p.job_title || ""}</span> },
                 {
                   key: "last",
-                  label: "Last Passed",
+                  label: tr("Last Passed"),
                   render: (p) => (
                     <span className="num text-muted-foreground">{p.attended_on ? dateFmt(p.attended_on) : ""}</span>
                   ),
                 },
                 {
                   key: "exp",
-                  label: "Expires",
+                  label: tr("Expires"),
                   render: (p) => (
                     <span className="num text-muted-foreground">{p.expires_on ? dateFmt(p.expires_on) : ""}</span>
                   ),
                 },
                 {
                   key: "status",
-                  label: "Status",
+                  label: tr("Status"),
                   render: (p) => (
                     <span className="flex items-center gap-2">
                       <Pill tone={COMPLIANCE_TONE[p.status]}>{COMPLIANCE_LABEL[p.status]}</Pill>
@@ -682,7 +682,7 @@ export function TrainingsPage() {
   const cols: Column<api.Training>[] = [
     {
       key: "title",
-      label: "Session",
+      label: tr("Session"),
       render: (t) => (
         <div className="min-w-0">
           <p className="truncate font-medium text-foreground">{t.title || ""}</p>
@@ -696,19 +696,19 @@ export function TrainingsPage() {
     },
     {
       key: "when",
-      label: "When",
+      label: tr("When"),
       render: (t) => (
         <span className="num text-muted-foreground">{t.starts_at ? dateTimeFmt(t.starts_at) : ""}</span>
       ),
     },
     {
       key: "fac",
-      label: "Facilitator",
+      label: tr("Facilitator"),
       render: (t) => <span className="text-muted-foreground">{t.facilitator || t.facilitator_name || ""}</span>,
     },
     {
       key: "roster",
-      label: "Roster",
+      label: tr("Roster"),
       render: (t) => (
         <span className="num text-muted-foreground">
           {num(t.attended_count)}/{num(t.booked_count)}
@@ -718,7 +718,7 @@ export function TrainingsPage() {
     },
     {
       key: "status",
-      label: "Status",
+      label: tr("Status"),
       render: (t) => <Pill tone={STATUS_TONE[t.status] || "mute"}>{enumLabel(t.status)}</Pill>,
     },
     {

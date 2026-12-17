@@ -30,7 +30,7 @@
  * mean leaving the checklist you were looking at to see the list it came from.
  */
 import * as React from "react";
-import { tr } from "@/lib/i18n";
+import { tr, tv } from "@/lib/i18n";
 import { Pagination } from "@/components/ui/pagination";
 import { PAGE_SIZE } from "./my-hr-paged-state";
 import { Button } from "@/components/ui/button";
@@ -126,7 +126,7 @@ function NewChecklistForm({ onClose, onSaved }: { onClose: () => void; onSaved: 
             checklist at all. */}
         <EmployeePicker
           id="onboarding-employee"
-          label={employeeName ? `Employee: ${employeeName}` : "Employee"}
+          label={employeeName ? tv("Employee: {{name}}", { name: employeeName }) : tr("Employee")}
           onPick={(e) => {
             setEmployeeId(e.employee_id);
             setEmployeeName(e.full_name || e.employee_id);
@@ -215,7 +215,7 @@ function ChecklistDrawer({
       open
       onClose={onClose}
       size="xl"
-      title={c?.employee_name ? `Onboarding · ${c.employee_name}` : "Onboarding Checklist"}
+      title={c?.employee_name ? tv("Onboarding · {{name}}", { name: c.employee_name }) : tr("Onboarding Checklist")}
       description={
         c
           ? `${c.progress.done}/${c.progress.total} done${c.starts_on ? ` · starts ${dateFmt(c.starts_on)}` : ""}${c.template_name ? ` · ${c.template_name}` : ""}`
@@ -273,7 +273,7 @@ function ChecklistDrawer({
                       )}
                     </div>
                     <p className="text-xs text-muted-foreground">
-                      {item.due_on ? `Due ${dateFmt(item.due_on)}` : "No date"}
+                      {item.due_on ? tv("Due {{date}}", { date: dateFmt(item.due_on) }) : tr("No date")}
                       {item.owner_role ? ` · ${item.owner_role}` : ""}
                       {item.sop_title ? ` · ${item.sop_title}` : ""}
                       {/* Who ticked it. `done_at` records that it happened and
@@ -309,7 +309,7 @@ function ChecklistDrawer({
           {error && <ErrorState message={error} />}
           <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-3">
             <Pill tone={c.status === "COMPLETED" ? "ok" : "warn"}>
-              {c.status === "COMPLETED" ? "Completed" : "In Progress"}
+              {c.status === "COMPLETED" ? tr("Completed") : tr("In Progress")}
             </Pill>
             {c.status !== "COMPLETED" && canEdit && (
               <div className="flex gap-2">
@@ -326,13 +326,13 @@ function ChecklistDrawer({
                       // the format the control's problem rather than a person's.
                       void (async () => {
                         const next = await prompt({
-                          title: "Change the start date",
+                          title: tr("Change the start date"),
                           description:
                             "Every task in the checklist shifts to keep its offset from day one.",
-                          label: "New Start Date",
+                          label: tr("New Start Date"),
                           type: "date",
                           defaultValue: c.starts_on || todayISO(),
-                          confirmLabel: "Reschedule Checklist",
+                          confirmLabel: tr("Reschedule Checklist"),
                           validate: (v) =>
                             /^\d{4}-\d{2}-\d{2}$/.test(v) ? null : "Pick a date.",
                         });
@@ -393,7 +393,7 @@ function TemplateDrawer({ id, onClose, onChanged }: { id: string; onClose: () =>
       open
       onClose={onClose}
       size="xl"
-      title={t?.name || "Template"}
+      title={t?.name || tr("Template")}
       description={
         t
           ? [t.department, t.job_title].filter(Boolean).join(" · ") || "Applies to every new hire"
@@ -427,7 +427,7 @@ function TemplateDrawer({ id, onClose, onChanged }: { id: string; onClose: () =>
                 loading={busy === "toggle"}
                 onClick={() => run("toggle", () => api.updateOnboardingTemplate(id, { is_active: !t.is_active }))}
               >
-                {t.is_active ? "Deactivate" : "Activate"}
+                {t.is_active ? tr("Deactivate") : tr("Activate")}
               </Button>
             </div>
           )}
@@ -649,7 +649,7 @@ export function OnboardingView() {
             and `create` for a checklist, so the button asks the same. */}
         {can(tab === "templates" ? "approve" : "create") && (
           <Button onClick={() => (tab === "templates" ? setNewTemplate(true) : setCreating(true))}>
-            {tab === "templates" ? "New Template" : "New Checklist"}
+            {tab === "templates" ? tr("New Template") : tr("New Checklist")}
           </Button>
         )}
       </div>
@@ -673,10 +673,10 @@ export function OnboardingView() {
               >
                 <div className="flex items-start justify-between gap-2">
                   <div className="font-medium text-foreground">{t.name}</div>
-                  <Pill tone={t.is_active ? "ok" : "mute"}>{t.is_active ? "Active" : "Inactive"}</Pill>
+                  <Pill tone={t.is_active ? "ok" : "mute"}>{t.is_active ? tr("Active") : tr("Inactive")}</Pill>
                 </div>
                 <p className="mt-2 text-xs text-muted-foreground">
-                  {[t.department, t.job_title].filter(Boolean).join(" · ") || "Every new hire"}
+                  {[t.department, t.job_title].filter(Boolean).join(" · ") || tr("Every new hire")}
                 </p>
                 <p className="mt-1 num text-xs text-muted-foreground">{t.item_count ?? 0} steps</p>
               </button>
@@ -700,14 +700,14 @@ export function OnboardingView() {
               >
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
-                    <div className="truncate font-medium text-foreground">{c.employee_name || "Unassigned"}</div>
+                    <div className="truncate font-medium text-foreground">{c.employee_name || tr("Unassigned")}</div>
                     {c.starts_on && <p className="num text-xs text-muted-foreground">Starts {dateFmt(c.starts_on)}</p>}
                   </div>
                   {c.overdue_items ? (
                     <Pill tone="bad">{c.overdue_items} overdue</Pill>
                   ) : (
                     <Pill tone={c.status === "COMPLETED" ? "ok" : "warn"}>
-                      {c.status === "COMPLETED" ? "Completed" : "In Progress"}
+                      {c.status === "COMPLETED" ? tr("Completed") : tr("In Progress")}
                     </Pill>
                   )}
                 </div>

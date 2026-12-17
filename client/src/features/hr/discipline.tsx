@@ -790,12 +790,12 @@ export function DisciplinePage() {
   const columns: Column<CaseRow>[] = [
     {
       key: "employee_name",
-      label: "Employee",
+      label: tr("Employee"),
       render: (r) => <span className="font-medium">{r.employee_name || tr("Unknown")}</span>,
     },
     {
       key: "title",
-      label: "Case",
+      label: tr("Case"),
       render: (r) => (
         <span className="block max-w-md">
           <span className="block truncate">{r.title}</span>
@@ -808,17 +808,17 @@ export function DisciplinePage() {
     },
     {
       key: "stage",
-      label: "Stage",
+      label: tr("Stage"),
       render: (r) => <Pill tone={STAGE_TONE[r.stage]}>{label(STAGE_LABEL, r.stage)}</Pill>,
     },
     {
       key: "due_at",
-      label: "Answer By",
+      label: tr("Answer By"),
       render: (r) => <span className="num">{r.due_at && r.kind === "QUERY" ? dateTimeFmt(r.due_at) : ""}</span>,
     },
     {
       key: "created_at",
-      label: "Raised",
+      label: tr("Raised"),
       render: (r) => <span className="num">{dateFmt(r.created_at)}</span>,
     },
   ];

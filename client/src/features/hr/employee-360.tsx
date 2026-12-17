@@ -1905,7 +1905,7 @@ export function EmployeeDetail({
                 </span>
               )}
               <Pill tone={STATUS_TONE[employee.status || ""] || (active ? "ok" : "mute")}>
-                {enumLabel(employee.status || (active ? "ACTIVE" : "SUSPENDED"))}
+                {tr(enumLabel(employee.status || (active ? "ACTIVE" : "SUSPENDED")))}
               </Pill>
               {/* Whether this person can sign in, on the record itself. Before
                   this the answer lived only on the Users screen, so "has anyone
@@ -1962,7 +1962,7 @@ export function EmployeeDetail({
                   loading={busy}
                   onClick={toggleActive}
                 >
-                  {active ? "Suspend" : "Activate"}
+                  {active ? tr("Suspend") : tr("Activate")}
                 </Button>
               </>
             )}
@@ -2051,7 +2051,7 @@ export function EmployeeDetail({
         onChange={setTab}
         sticky
         className="mb-3"
-        tabs={tabs.map((t) => ({ value: t, label: t, count: counts[t] ?? undefined }))}
+        tabs={tabs.map((t) => ({ value: t, label: tr(t), count: counts[t] ?? undefined }))}
       />
 
       {tab === "Profile" && (
@@ -2500,11 +2500,11 @@ export function EmployeesPage() {
               {(
                 [
                   ["ALL", "All"],
-                  ["NO_LOGIN", `Awaiting a login (${awaiting.total})`],
+                  ["NO_LOGIN", tv("Awaiting a login ({{n}})", { n: awaiting.total })],
                   ["PENDING", "Not started"],
                   ...(["MISSING", "TO_CHECK", "EXPIRING"] as const)
                     .filter((k) => (papersCounts.data?.[k] || 0) > 0 || lens === k)
-                    .map((k) => [k, `${PAPERS_STATE_LABEL[k]} (${papersCounts.data?.[k] || 0})`] as const),
+                    .map((k) => [k, `${tr(PAPERS_STATE_LABEL[k])} (${papersCounts.data?.[k] || 0})`] as const),
                 ] as const
               ).map(([key, label]) => (
                 <button
@@ -2526,7 +2526,7 @@ export function EmployeesPage() {
               {employees.loading ? (
                 <div className="px-3 py-4 micro">{tr("Loading…")}</div>
               ) : filtered.length === 0 ? (
-                <div className="px-3 py-4 micro">{tr(term || lens !== "ALL" ? "No employee matches that." : "No employees.")}</div>
+                <div className="px-3 py-4 micro">{(term || lens !== "ALL" ? tr("No employee matches that.") : tr("No employees."))}</div>
               ) : (
                 filtered.map((e) => (
                   <IndexRow
@@ -2557,11 +2557,13 @@ export function EmployeesPage() {
                           (e.is_active !== false ? "ok" : "mute")
                         }
                       >
-                        {e.status
-                          ? enumLabel(e.status)
-                          : e.is_active !== false
-                            ? "Active"
-                            : "Suspended"}
+                        {tr(
+                          e.status
+                            ? enumLabel(e.status)
+                            : e.is_active !== false
+                              ? "Active"
+                              : "Suspended",
+                        )}
                       </Pill>
                     </span>
                   </IndexRow>

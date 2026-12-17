@@ -1012,7 +1012,7 @@ function DocumentsStep({
                   validity period off the card, and the labels should be the
                   words printed next to it. */}
               <Field
-                label={tr(licence ? "Licence Number" : "Number")}
+                label={(licence ? tr("Licence Number") : tr("Number"))}
                 required={licence}
               >
                 <Input
@@ -1023,7 +1023,7 @@ function DocumentsStep({
                 />
               </Field>
               <Field
-                label={tr(licence ? "Valid From" : "Issued On")}
+                label={(licence ? tr("Valid From") : tr("Issued On"))}
                 required={licence}
               >
                 <DateField
@@ -1032,7 +1032,7 @@ function DocumentsStep({
                 />
               </Field>
               <Field
-                label={tr(licence ? "Valid Until" : "Expires On")}
+                label={(licence ? tr("Valid Until") : tr("Expires On"))}
                 required={licence}
               >
                 <DateField

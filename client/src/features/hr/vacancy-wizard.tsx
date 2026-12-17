@@ -197,9 +197,9 @@ export function VacancyWizard({
   async function close() {
     if (Object.keys(answers).length && !drafting) {
       const ok = await confirm({
-        title: "Leave the interview?",
-        body: "Your answers haven't been saved yet. You'd start again from the first question.",
-        confirmLabel: "Leave Without Saving",
+        title: tr("Leave the interview?"),
+        body: tr("Your answers haven't been saved yet. You'd start again from the first question."),
+        confirmLabel: tr("Leave Without Saving"),
         cancelLabel: "Stay Here",
         destructive: true,
       });
@@ -315,7 +315,7 @@ export function VacancyWizard({
                 disabled={blocked || busy}
                 onClick={() => void next()}
               >
-                {thinking ? "Reading your answers…" : answered ? "Next" : "Skip"}
+                {thinking ? tr("Reading your answers…") : answered ? tr("Next") : tr("Skip")}
               </Button>
             )}
           </div>

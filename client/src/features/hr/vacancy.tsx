@@ -555,9 +555,9 @@ function Pipeline({
     const next = !vacancy.public_token;
     if (!next) {
       const ok = await confirm({
-        title: "Unpublish this role?",
-        body: "The careers link stops working immediately, and re-publishing creates a different link: anyone holding the old one will not be able to apply again.",
-        confirmLabel: "Unpublish Role",
+        title: tr("Unpublish this role?"),
+        body: tr("The careers link stops working immediately, and re-publishing creates a different link: anyone holding the old one will not be able to apply again."),
+        confirmLabel: tr("Unpublish Role"),
         cancelLabel: "Keep Published",
         destructive: true,
       });
@@ -738,7 +738,7 @@ function Pipeline({
         <div>
           <div className="flex items-center gap-2">
             <h3 className="text-lg font-semibold text-foreground">
-              {vacancy.title || "Vacancy"}
+              {vacancy.title || tr("Vacancy")}
             </h3>
             <Pill tone={VAC_TONE[vacancy.status] || "mute"}>
               {enumLabel(vacancy.status)}
@@ -759,7 +759,7 @@ function Pipeline({
               variant="outline"
               onClick={onEdit}
             >
-              {vacancy.status === "DRAFT" ? "Review Draft" : "Edit Advert"}
+              {vacancy.status === "DRAFT" ? tr("Review Draft") : tr("Edit Advert")}
             </Button>
           ) : (
             /* A reader still reads the advert: the same editor, read-only. */
@@ -843,13 +843,13 @@ function Pipeline({
               not keep saying "Live" — that is how somebody carries on sharing a
               link that turns candidates away. */}
           <Pill tone={paused || inSandbox ? "warn" : "ok"}>
-            {inSandbox ? "Test Only" : paused ? "Paused" : "Live"}
+            {inSandbox ? tr("Test Only") : paused ? tr("Paused") : tr("Live")}
           </Pill>
           <code className="min-w-0 flex-1 truncate text-xs text-muted-foreground">
             {publicUrl}
           </code>
           <Button size="sm" variant="outline" onClick={copyLink}>
-            {copied ? "Copied" : "Copy Link"}
+            {copied ? tr("Copied") : tr("Copy Link")}
           </Button>
         </div>
       )}
@@ -1138,7 +1138,7 @@ export function VacanciesPage() {
                 <LoadingRow />
               ) : rows.length === 0 ? (
                 <div className="px-3 py-4 micro">
-                  {filter || q ? "Nothing matches." : "No vacancies."}
+                  {filter || q ? tr("Nothing matches.") : tr("No vacancies.")}
                 </div>
               ) : (
                 rows.map((v) => (

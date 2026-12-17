@@ -327,7 +327,7 @@ function CityFinder({
         {busy && <p className="micro">{tr("Searching…")}</p>}
         {!busy && status && status !== "OK" && (
           <p className="micro">
-            {api.PLACE_SEARCH_MESSAGE[status] || "Couldn't search for that."}
+            {api.PLACE_SEARCH_MESSAGE[status] || tr("Couldn't search for that.")}
           </p>
         )}
         {!busy && status === "OK" && hits.length === 0 && (
@@ -501,7 +501,7 @@ export function VacancyEditor({
     <Modal
       open
       onClose={onClose}
-      title={readOnly ? "Vacancy Advert" : drafted ? "Review Draft" : "Edit Vacancy"}
+      title={readOnly ? tr("Vacancy Advert") : drafted ? tr("Review Draft") : tr("Edit Vacancy")}
       description={tr("Nothing is public until you open the role and publish it to the careers page.")}
       size="xl"
       headerRight={
@@ -817,7 +817,7 @@ export function VacancyEditor({
                 variant="ghost"
                 onClick={() => setPreview((p) => !p)}
               >
-                {preview ? "Edit" : "Preview"}
+                {preview ? tr("Edit") : tr("Preview")}
               </Button>
             )}
           </div>
