@@ -325,7 +325,7 @@ function NewRequestForm({
             <Input
               value={f.reason}
               onChange={(e) => set("reason", e.target.value)}
-              placeholder="Optional — helps whoever decides this"
+              placeholder={tr("Optional. Helps whoever decides this.")}
             />
           </Field>
         </div>

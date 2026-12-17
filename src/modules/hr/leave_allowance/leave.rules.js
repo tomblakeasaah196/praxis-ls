@@ -294,8 +294,101 @@ function topUpFor({ kind, override, defaultDays, base, topped, year, month }) {
   return Math.abs(diff) < 0.01 ? 0 : diff;
 }
 
+/**
+ * ── OPENING BALANCES AND MOVED HIRE DATES (LEA-03, owner, 17 Dec 2026) ─────
+ *
+ * The employee import states a balance: "on this day, this person has 12.5
+ * days". It posts the difference as one ADJUSTMENT with no month, so every
+ * month up to the day of the import is inside that figure, credited or not.
+ * When HR later moves the hire date earlier, the months that open up were
+ * already counted by whoever wrote 12.5, and crediting them again is a double
+ * count. So:
+ *
+ *   - a month up to an opening balance's own month is never credited again;
+ *   - any other month the person served and nobody credited is credited
+ *     (owner: they worked it);
+ *   - a month credited before the hire date, once the hire date moves later,
+ *     is taken back (owner), unless an opening balance covers it, because
+ *     the stated balance already counted it.
+ *
+ * The note is how the import's line is known: it is written by
+ * `employees.import.service.js` with this prefix, and only there.
+ */
+const OPENING_BALANCE_NOTE = "Opening balance set by employee import";
+
+function isOpeningBalance(entry) {
+  return !!entry && entry.kind === "ADJUSTMENT"
+    && (entry.period_month === null || entry.period_month === undefined)
+    && String(entry.note || "").startsWith(OPENING_BALANCE_NOTE);
+}
+
+/**
+ * The last month of `year` an opening balance speaks for: the month it was
+ * posted in (12 when posted in a later year), the latest one when there are
+ * several, 0 when there is none.
+ */
+function openingBalanceThrough(entries = [], year) {
+  let through = 0;
+  for (const e of entries) {
+    if (!isOpeningBalance(e) || Number(e.period_year) !== Number(year)) continue;
+    const at = parseDate(e.created_at);
+    // No date on the line: it speaks for the whole year rather than none of it,
+    // since a double count is the harm this exists to stop.
+    const month = !at || at.y > year ? 12 : at.y < year ? 0 : at.m;
+    if (month > through) through = month;
+  }
+  return through;
+}
+
+/** What one month holds: its ACCRUAL line plus the top-ups that name it. */
+function monthHolds(entries = [], month) {
+  let accrual = 0;
+  let total = 0;
+  let hasAccrual = false;
+  for (const e of entries) {
+    if (Number(e.period_month) !== month) continue;
+    if (e.kind === "ACCRUAL") { hasAccrual = true; accrual += Number(e.days) || 0; }
+    if (e.kind === "ACCRUAL" || e.kind === "ADJUSTMENT") total += Number(e.days) || 0;
+  }
+  return { hasAccrual, accrual: Math.round(accrual * 100) / 100, total: Math.round(total * 100) / 100 };
+}
+
+/**
+ * The months a monthly type should visit this run, and the ones to take back.
+ *
+ *   credit: months served (`accrualMonths`) that are not already inside an
+ *           opening balance or held by an earlier line. A month that has its
+ *           ACCRUAL line stays in, so personal allowances still top it up.
+ *   takeBack: months that hold days but were not served under the hire date
+ *           as it now stands, outside any opening balance, each with the
+ *           days to remove.
+ */
+function monthPlan({ entries = [], hired_on, upto, year } = {}) {
+  const served = accrualMonths({ hired_on, upto, year });
+  const servedSet = new Set(served.map((m) => m.month));
+  const through = openingBalanceThrough(entries, year);
+  const credit = served.filter((m) => {
+    const held = monthHolds(entries, m.month);
+    if (held.hasAccrual) return true;
+    if (m.month <= through) return false;
+    return !(held.total > 0);
+  });
+  const takeBack = [];
+  for (let month = 1; month <= 12; month += 1) {
+    if (servedSet.has(month) || month <= through) continue;
+    const held = monthHolds(entries, month);
+    if (held.total >= 0.01) takeBack.push({ year, month, days: held.total });
+  }
+  return { credit, takeBack, through };
+}
+
 module.exports = {
   DEFAULT_WEEKEND,
+  OPENING_BALANCE_NOTE,
+  isOpeningBalance,
+  openingBalanceThrough,
+  monthHolds,
+  monthPlan,
   firstAnniversary,
   appliesTo,
   grantKind,

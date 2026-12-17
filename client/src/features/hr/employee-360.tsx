@@ -2124,7 +2124,7 @@ function EmployeeDetail({
                   </Pill>
                 </Td>
                 <Td>{dateFmt(c.effective_on)}</Td>
-                <Td>{dateFmt(c.end_on)}</Td>
+                <Td>{c.end_on ? dateFmt(c.end_on) : ""}</Td>
                 <Td>
                   <div className="flex items-center justify-end gap-2">
                     {c.pdf_vault_id && <Pill tone="ok">{tr("Signed")}</Pill>}
@@ -2439,7 +2439,7 @@ export function EmployeesPage() {
       <PageHeader
         eyebrow={<HubCrumb area="Human Capital" to="/hr" />}
         title={tr("Employees")}
-        description="The staff master — pick a person for their full HR record and history."
+        description={tr("Everyone on the staff. Pick a person for their full HR record and history.")}
         action={
           can("create") && (
             <div className="flex flex-wrap gap-2">
