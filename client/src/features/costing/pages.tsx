@@ -5,7 +5,7 @@
 import { pageShell } from "@/lib/layout";
 import { tr } from "@/lib/i18n";
 import * as React from "react";
-import { useNavigate, Link } from "react-router-dom";
+import { useNavigate, Link, useSearchParams } from "react-router-dom";
 import { HubTabs, HubCrumb } from "@/components/tabbed-hub";
 import { Button } from "@/components/ui/button";
 import { DateField } from "@/components/ui/date-field";
@@ -1745,7 +1745,13 @@ export function CashRequestsPage() {
   const navigate = useNavigate();
   // TRX-37: Finance works the queue by stage. Filtered on the server, so a
   // tab past the first page still shows every request at that stage.
-  const [stage, setStage] = React.useState<api.CashRequestStage>("all");
+  // A link can open the queue at a stage (Outflows' Disburse opens
+  // ?stage=to-disburse, Transact restructure §6.1).
+  const [params] = useSearchParams();
+  const [stage, setStage] = React.useState<api.CashRequestStage>(() => {
+    const asked = params.get("stage") as api.CashRequestStage | null;
+    return asked && api.CASH_REQUEST_STAGES.includes(asked) ? asked : "all";
+  });
   const { rows, error, loading, reload } = useList<api.CashRequest>(
     stage === "all" ? "/cash-requests" : `/cash-requests?stage=${stage}`,
   );

@@ -1361,6 +1361,8 @@ export const cashRequestKpis = () =>
 
 /** The Finance queue's stage tabs (TRX-37); `advances` still waits on receipts. */
 export type CashRequestStage = "all" | "to-validate" | "to-approve" | "to-disburse" | "advances";
+/** Every stage, so an address can name one (`?stage=to-disburse`). */
+export const CASH_REQUEST_STAGES: CashRequestStage[] = ["all", "to-validate", "to-approve", "to-disburse", "advances"];
 
 export const justifyCashRequest = (
   id: string,

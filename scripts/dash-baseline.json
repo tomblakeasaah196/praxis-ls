@@ -56,7 +56,6 @@
   "client/src/features/finance/invoice-forms.tsx": 1,
   "client/src/features/finance/invoices.tsx": 2,
   "client/src/features/finance/journals.tsx": 2,
-  "client/src/features/finance/office-expenses.tsx": 7,
   "client/src/features/finance/proformas.tsx": 2,
   "client/src/features/finance/shared.ts": 1,
   "client/src/features/finance/statements.tsx": 1,
