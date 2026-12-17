@@ -41,6 +41,17 @@ const shell = pageShell.wide;
  * midnight and 01:00 is still yesterday. */
 const today = todayISO;
 
+/**
+ * Today keeps itself current (ATT-02, review of 16/12/2026): it used to change
+ * only on open, a filter change or a return to the tab, so a manager watching
+ * the morning's arrivals saw nobody come in. No live channel carries clock-ins,
+ * so the day's lists re-read every few seconds while the tab is visible, and
+ * only for today: a past day does not change by itself. The rows stay on
+ * screen during a re-read, so nothing flickers.
+ */
+const TODAY_POLL_MS = 8_000;
+const pollFor = (date: string) => (date === today() ? TODAY_POLL_MS : undefined);
+
 /** "734 km" rather than "734426 m"; null when nothing was measured. */
 const metres = (v: unknown) => (v == null ? null : distanceFmt(v));
 
@@ -78,8 +89,8 @@ const REVIEW_REASON_LABEL: Record<api.ReviewReason, string> = {
  *
  * Rendered only when something is waiting: an empty queue is not news.
  */
-export function HeldPunches() {
-  const queue = useResource(() => api.reviewQueue(), []);
+export function HeldPunches({ live = false }: { live?: boolean } = {}) {
+  const queue = useResource(() => api.reviewQueue(), [], { poll: live ? TODAY_POLL_MS : undefined });
   // Approving or rejecting a held punch is `approve` on attendance (MOD-14).
   const can = useLiveOnly(useCan("MOD-14"));
   const [busy, setBusy] = React.useState<string | null>(null);
@@ -203,7 +214,7 @@ function AttendanceLog({ date }: { date: string }) {
   const [page, setPage] = React.useState(0);
   const q = useDebounced(term.trim(), 300);
   React.useEffect(() => setPage(0), [date, q]);
-  const log = useListPaged<api.AttendanceRow>("/attendance", { page, pageSize: PAGE_SIZE, date, q });
+  const log = useListPaged<api.AttendanceRow>("/attendance", { page, pageSize: PAGE_SIZE, date, q }, { poll: pollFor(date) });
   const [confirm, confirmDialog] = useConfirm();
   // Reopening a closed shift is `edit` on attendance (MOD-14).
   const can = useLiveOnly(useCan("MOD-14"));
@@ -381,7 +392,7 @@ function AttendanceLog({ date }: { date: string }) {
 
 /* ── Absences for the day ── */
 function AbsencePanel({ date }: { date: string }) {
-  const a = useResource(() => api.absence(date), [date]);
+  const a = useResource(() => api.absence(date), [date], { poll: pollFor(date) });
   const rows = a.data?.absent || [];
   // The day has not been reconciled — so this list is "has not arrived yet",
   // not "was absent". Saying so is the difference between a manager reading a
@@ -1135,7 +1146,7 @@ export function AttendancePage() {
               className="w-auto"
             />
           </div>
-          <HeldPunches />
+          <HeldPunches live={date === today()} />
           <div className="grid gap-6 lg:grid-cols-[1.7fr_1fr]">
             <AttendanceLog date={date} />
             <AbsencePanel date={date} />

@@ -86,11 +86,15 @@ export const setManager = (employeeId: string, managerId: string | null) =>
     body: { reports_to: managerId },
   });
 
-/** `null` takes them out of every department. */
-export const setDepartment = (employeeId: string, scopeId: string | null) =>
+/**
+ * `null` takes them out of every department. `reportsTo`, when given, moves
+ * their reporting line in the same edit (ORG-03: "Also report to the head"),
+ * so the two never disagree half way; the server loop-checks it as usual.
+ */
+export const setDepartment = (employeeId: string, scopeId: string | null, reportsTo?: string) =>
   tenant(`/employees/${employeeId}`, {
     method: "PATCH",
-    body: { scope_id: scopeId },
+    body: reportsTo ? { scope_id: scopeId, reports_to: reportsTo } : { scope_id: scopeId },
   });
 
 /* ── Departments: the scope routes ──────────────────────────────────────── */

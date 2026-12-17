@@ -14,6 +14,7 @@
  */
 import * as React from "react";
 import { tr, tv } from "@/lib/i18n";
+import { testNoEmailTitle, testSendsNoEmail } from "@/lib/test-mail";
 import { errMsg, useResource } from "@/lib/use-resource";
 import { dateFmt } from "@/lib/format";
 import * as api from "@/lib/hr-api";
@@ -92,7 +93,11 @@ export function EmployeePapersPanel({
     setError(null);
     try {
       await api.reviewEmployeeDocument(employeeId, documentId, { decision: "REJECT", note: reason });
-      toast.success(tr("Sent back. They have been asked again."));
+      toast.success(
+        testSendsNoEmail()
+          ? tr("Sent back. Test mode sends no email, so only the app tells them.")
+          : tr("Sent back. They have been asked again."),
+      );
       refresh();
     } catch (e) {
       setError(errMsg(e));
@@ -374,6 +379,10 @@ function SentDialog({ result, onClose }: { result: { link_url: string | null; em
       <div className="space-y-3">
         {result.emailed_to ? (
           <Callout tone="ok">{tv("Emailed to {{email}}.", { email: result.emailed_to })}</Callout>
+        ) : testSendsNoEmail() ? (
+          <Callout tone="info" title={testNoEmailTitle()}>
+            {tr("The request is saved, but in Test nobody receives the email. Copy the link to try it yourself.")}
+          </Callout>
         ) : null}
         {result.link_url ? (
           <Field label={tr("Link to Send by Chat")}>

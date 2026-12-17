@@ -251,4 +251,44 @@ describe("OrganisationPage", () => {
     await user.click(within(sheet).getByRole("button", { name: "Change Manager" }));
     await waitFor(() => expect(setManager).toHaveBeenCalledWith("p-guard", "p-boss"));
   });
+
+  /* ORG-03 (review of 16/12/2026): Change Department moved only the
+     department, and the reporting line stayed until Reports To was edited
+     separately. The sheet now offers the department's head, ticked. */
+  it("Change Department also moves the line to the department's head when ticked", async () => {
+    const user = userEvent.setup();
+    renderScreen(<OrganisationPage />, { path: "/hr/organisation" });
+    await user.click(await screen.findByRole("button", { name: /Joseph Nkou/ }));
+    await user.click(await screen.findByRole("button", { name: "Manage" }));
+    const sheet = await screen.findByRole("dialog", { name: "Joseph Nkou" });
+    await user.selectOptions(within(sheet).getByLabelText("Department"), "d-hq");
+    const tick = within(sheet).getByRole("checkbox", { name: /Also Report to Amina Ndongo/ });
+    expect(tick).toBeChecked();
+    await user.click(within(sheet).getByRole("button", { name: "Change Department" }));
+    await waitFor(() => expect(setDepartment).toHaveBeenCalledWith("p-guard", "d-hq", "p-boss"));
+  });
+
+  it("unticked, Change Department leaves the reporting line alone", async () => {
+    const user = userEvent.setup();
+    renderScreen(<OrganisationPage />, { path: "/hr/organisation" });
+    await user.click(await screen.findByRole("button", { name: /Joseph Nkou/ }));
+    await user.click(await screen.findByRole("button", { name: "Manage" }));
+    const sheet = await screen.findByRole("dialog", { name: "Joseph Nkou" });
+    await user.selectOptions(within(sheet).getByLabelText("Department"), "d-hq");
+    await user.click(within(sheet).getByRole("checkbox", { name: /Also Report to Amina Ndongo/ }));
+    await user.click(within(sheet).getByRole("button", { name: "Change Department" }));
+    await waitFor(() => expect(setDepartment).toHaveBeenCalledWith("p-guard", "d-hq"));
+  });
+
+  it("offers no tick when the department has no head, or they already report to the head", async () => {
+    const user = userEvent.setup();
+    renderScreen(<OrganisationPage />, { path: "/hr/organisation" });
+    await user.click(await screen.findByRole("button", { name: /Brice Tchana/ }));
+    await user.click(await screen.findByRole("button", { name: "Manage" }));
+    const sheet = await screen.findByRole("dialog", { name: "Brice Tchana" });
+    await user.selectOptions(within(sheet).getByLabelText("Department"), "d-fin");
+    expect(within(sheet).queryByRole("checkbox")).not.toBeInTheDocument();
+    await user.selectOptions(within(sheet).getByLabelText("Department"), "d-hq");
+    expect(within(sheet).queryByRole("checkbox")).not.toBeInTheDocument();
+  });
 });

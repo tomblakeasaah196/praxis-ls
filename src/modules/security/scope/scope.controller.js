@@ -2,5 +2,6 @@
 // search:none — scopes are the company structure, drawn and edited on People & HR › Organisation.
 "use strict";
 const { makeController } = require("../../../shared/crud/resource");
-// Scopes are identity data (env-independent) — pin to the live schema.
-module.exports = makeController(require("./scope.service"), "Scope", { identity: true });
+// Departments follow the mode since 15460 (ORG-01): the env-selected schema,
+// like employees. Membership and the approval tree stay LIVE (scope.routes.js).
+module.exports = makeController(require("./scope.service"), "Scope");

@@ -29,6 +29,7 @@ import * as React from "react";
 import { tr, tv, currentLocale } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog } from "@/components/ui/dialog";
 import { Field, Select } from "@/components/ui/modal";
 import { Segmented } from "@/components/ui/segmented";
@@ -171,12 +172,19 @@ export function OrganisationPage() {
         : tv("{{name}} no longer has a manager.", { name: name(personId) }),
     );
 
-  const changeDepartment = (personId: string, scopeId: string | null) =>
+  /** `reportsTo`: also move their line to the department's head (ORG-03). */
+  const changeDepartment = (personId: string, scopeId: string | null, reportsTo?: string) =>
     run(
-      () => api.setDepartment(personId, scopeId),
-      scopeId
-        ? tv("{{name}} moved to {{department}}.", { name: name(personId), department: deptName(scopeId) })
-        : tv("{{name}} is no longer in a department.", { name: name(personId) }),
+      () => (reportsTo ? api.setDepartment(personId, scopeId, reportsTo) : api.setDepartment(personId, scopeId)),
+      scopeId && reportsTo
+        ? tv("{{name}} moved to {{department}} and now reports to {{manager}}.", {
+            name: name(personId),
+            department: deptName(scopeId),
+            manager: name(reportsTo),
+          })
+        : scopeId
+          ? tv("{{name}} moved to {{department}}.", { name: name(personId), department: deptName(scopeId) })
+          : tv("{{name}} is no longer in a department.", { name: name(personId) }),
     );
 
   /**
@@ -654,17 +662,22 @@ function PersonSheet({
   canMove: boolean;
   onClose: () => void;
   onChangeManager: (id: string, managerId: string | null) => Promise<boolean>;
-  onChangeDepartment: (id: string, scopeId: string | null) => Promise<boolean>;
+  onChangeDepartment: (id: string, scopeId: string | null, reportsTo?: string) => Promise<boolean>;
   onOpenDepartment: (id: string) => void;
 }) {
   const p = chart.people.find((x) => x.employee_id === personId);
   const [manager, setManager] = React.useState(p?.reports_to ?? "");
   const [dept, setDept] = React.useState(p?.scope_id ?? "");
   const [busy, setBusy] = React.useState<"manager" | "dept" | null>(null);
+  // "Also report to the head", ticked by default: moving someone to a
+  // department almost always moves their line too (ORG-03). Ticked again
+  // whenever another department is picked.
+  const [followHead, setFollowHead] = React.useState(true);
   React.useEffect(() => {
     setManager(p?.reports_to ?? "");
     setDept(p?.scope_id ?? "");
   }, [p?.reports_to, p?.scope_id]);
+  React.useEffect(() => setFollowHead(true), [dept]);
   if (!p) return null;
 
   // Nobody beneath this person can become their manager: that would loop.
@@ -674,12 +687,20 @@ function PersonSheet({
   const boss = p.reports_to ? chart.people.find((x) => x.employee_id === p.reports_to) : undefined;
   const home = p.scope_id ? chart.departments.find((d) => d.scope_id === p.scope_id) : undefined;
   const reports = chart.people.filter((x) => x.reports_to === p.employee_id).length;
+  // The head of the department picked, when they can become this person's
+  // manager: not the person themself, not someone who reports up to them (a
+  // loop), and not the manager they already have.
+  const pickedHead = dept ? chart.departments.find((d) => d.scope_id === dept)?.head_employee_id ?? null : null;
+  const head =
+    pickedHead && pickedHead !== p.employee_id && !below.has(pickedHead) && pickedHead !== p.reports_to
+      ? chart.people.find((x) => x.employee_id === pickedHead)
+      : undefined;
 
   async function save(kind: "manager" | "dept") {
     setBusy(kind);
     try {
       if (kind === "manager") await onChangeManager(p!.employee_id, manager || null);
-      else await onChangeDepartment(p!.employee_id, dept || null);
+      else await onChangeDepartment(p!.employee_id, dept || null, head && followHead ? head.employee_id : undefined);
     } finally {
       setBusy(null);
     }
@@ -753,6 +774,15 @@ function PersonSheet({
                 {tr("Change Department")}
               </Button>
             </div>
+            {head && dept !== (p.scope_id ?? "") && (
+              <Checkbox
+                label={tv("Also Report to {{name}}", { name: head.full_name })}
+                checked={followHead}
+                onCheckedChange={setFollowHead}
+                about={tr("They head the department you picked. Reporting Lines shows the new line at once.")}
+                aboutLabel={tr("About Also Report To")}
+              />
+            )}
           </>
         )}
 
