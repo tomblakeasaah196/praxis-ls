@@ -1741,6 +1741,41 @@ export declare namespace costingRequest {
   const aiById: z.ZodTypeAny;
 }
 
+export type TreasuryTransferStatus =
+  | "DRAFT" | "SUBMITTED" | "APPROVED" | "IN_TRANSIT" | "RECEIVED" | "REJECTED" | "CANCELLED";
+export type TreasuryTransferView = "to-approve" | "to-send" | "in-transit" | "all";
+export type TreasuryTransferDraft = {
+  source_account_id: string;
+  target_account_id: string;
+  amount: number;
+  target_amount?: number | null;
+  exchange_rate?: number | null;
+  fee_amount?: number;
+  purpose?: string | null;
+  planned_on?: string | null;
+};
+
+export declare namespace treasuryTransfer {
+  const STATUSES: ReadonlyArray<TreasuryTransferStatus>;
+  const TRANSITIONS: Readonly<Record<TreasuryTransferStatus, ReadonlyArray<TreasuryTransferStatus>>>;
+  function canMove(from: string | null | undefined, to: string): boolean;
+  const VIEWS: ReadonlyArray<TreasuryTransferView>;
+  const VIEW_STATUSES: Readonly<Record<TreasuryTransferView, ReadonlyArray<TreasuryTransferStatus> | null>>;
+  const create: z.ZodType<TreasuryTransferDraft, unknown>;
+  const update: z.ZodType<Partial<TreasuryTransferDraft>, unknown>;
+  const reject: z.ZodType<{ reason: string }, unknown>;
+  const cancel: z.ZodType<{ reason?: string | null }, unknown>;
+  const send: z.ZodType<{ sent_on?: string | null }, unknown>;
+  const receive: z.ZodType<{ received_on?: string | null; counted_amount?: number | null; count_note?: string | null }, unknown>;
+  const sendAndReceive: z.ZodType<{ on?: string | null }, unknown>;
+  const slip: z.ZodType<{ vault_id: string }, unknown>;
+  // Read by the API only.
+  const listQuery: z.ZodTypeAny;
+  const aiDraft: z.ZodTypeAny;
+  const aiUpdate: z.ZodTypeAny;
+  const aiById: z.ZodTypeAny;
+}
+
 export declare namespace lead {
   const STATUSES: ReadonlyArray<"OPEN" | "ARCHIVED">;
   const SOURCES: ReadonlyArray<LeadSource>;
@@ -2206,6 +2241,20 @@ export declare namespace numbering {
   const aiPut: z.ZodTypeAny;
   const start: z.ZodTypeAny;
   function formatNumber(cfg: FormatScheme, at: { year: number; seq: number }): string;
+}
+
+/** Outflows (schemas/outflow.js, Transact restructure §6, TRX-50 to TRX-56). */
+export declare namespace outflow {
+  type Family = "OPERATING" | "ADMINISTRATIVE" | "INVESTING" | "FINANCING";
+  type Words = { en: string; fr: string };
+  const FAMILIES: ReadonlyArray<Family>;
+  const SUB_FAMILIES: Record<Family, ReadonlyArray<string>>;
+  const FAMILY_LABEL: Record<Family, Words>;
+  const SUB_FAMILY_LABEL: Record<string, Words>;
+  function isSubFamilyOf(family: string, subFamily: string | null | undefined): boolean;
+  const reclassify: z.ZodTypeAny;
+  const listQuery: z.ZodTypeAny;
+  const aiList: z.ZodTypeAny;
 }
 
 /** The client's optional shipment answers on the quotation link (E2E-37). */

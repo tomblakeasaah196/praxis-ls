@@ -525,6 +525,13 @@ jobs:
         # (R1/R2/R3) is enforced by the ESLint rules.
         run: node scripts/check-silent-catch.js
 
+      - name: One exit for money
+        # BUILD_CONVENTIONS §1.1 (Transact restructure §2.1, layer 2): no
+        # accountFor(..., "treasury" | "cash") and no class-5 credit outside
+        # the services allowed to move money. The ledger trigger in migration
+        # 15530 is layer 1 and refuses the same thing at commit.
+        run: node scripts/check-one-exit.js
+
       - name: citext[] reads are cast to text[]
         # node-postgres has no parser for citext[] — it comes from an extension,
         # so its array type has no fixed OID — and hands back the raw literal

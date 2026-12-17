@@ -8,8 +8,6 @@ const record = z.object({
   amount: z.number().positive(),
   category: z.string().optional(),
   is_disbursement: z.boolean().optional(),
-  expense_coa: z.string().optional(),
-  treasury_coa: z.string().optional(),
   entry_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   source_doc_ref: z.string().min(1),
 });
@@ -20,8 +18,6 @@ const bulkLine = z.object({
   amount: z.number().positive(),
   category: z.string().optional().nullable(),
   is_disbursement: z.boolean().optional(),
-  expense_coa: z.string().optional().nullable(),
-  treasury_coa: z.string().optional().nullable(),
   proof_vault_id: z.string().guid().optional().nullable(),
 });
 const bulk = z.object({

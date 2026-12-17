@@ -154,7 +154,10 @@ async function post(client, input) {
 async function postWithin(client, input) {
   return withMoneyLog("entry.posted", postedFields(input), async () => {
     const out = await buildAndInsert(client, input);
-    await client.query("SET CONSTRAINTS trg_entry_balanced, trg_entry_no_compensation IMMEDIATE");
+    // trg_entry_one_exit too (15530): a class-5 credit that no payment request
+    // authorised is refused HERE, at the statement that wrote it, not at a
+    // COMMIT three calls later where the error names nobody.
+    await client.query("SET CONSTRAINTS trg_entry_balanced, trg_entry_no_compensation, trg_entry_one_exit IMMEDIATE");
     return out;
   });
 }

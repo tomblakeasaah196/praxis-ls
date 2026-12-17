@@ -87,6 +87,21 @@ describe("assertBalanced (§23.1/§23.2)", () => {
       assertBalanced([L("521", 0.1, 0), L("571", 0.2, 0), L("4191", 0, 0.3)]),
     ).not.toThrow();
   });
+
+  // A line in another currency balances on its base amount, as the ledger's
+  // trigger does (0499): debit_base = ROUND(debit * fx_rate, 2).
+  it("balances a line in another currency on its base amount (0499)", () => {
+    const eur = { account_code: "521103", debit: 0, credit: 1000, currency: "EUR", fx_rate: 655.957 };
+    expect(() => assertBalanced([L("585", 655957, 0), eur])).not.toThrow();
+    expect(codeOf(() => assertBalanced([L("585", 655000, 0), eur]))).toBe("ENTRY_UNBALANCED");
+  });
+
+  it("allows the ledger's one centime per line on a mixed-currency entry, never more", () => {
+    const usd = (credit) => ({ account_code: "521104", debit: 0, credit, currency: "USD", fx_rate: 600.123 });
+    // 33.33 USD = 20002.10 at that rate, base rounded per line.
+    expect(() => assertBalanced([L("585", 20002.11, 0), usd(33.33)])).not.toThrow();
+    expect(codeOf(() => assertBalanced([L("585", 20002.20, 0), usd(33.33)]))).toBe("ENTRY_UNBALANCED");
+  });
 });
 
 describe("assertNoCompensation (§23.6)", () => {

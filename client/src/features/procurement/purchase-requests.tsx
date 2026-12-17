@@ -48,12 +48,16 @@ export function PrForm({
   onClose,
   onSaved,
   initial,
+  create = api.createPurchaseRequest,
 }: {
   onClose: () => void;
   /** Receives the created request's id, so callers can link back to it. */
   onSaved: (id?: string | null) => void;
   /** Seed for the justification (mail conversion). */
   initial?: { justification?: string | null } | null;
+  /** Where the request goes: Procurement's register (the default), or My
+   *  Requests, which raises it in the signed-in person's own name (TRX-70). */
+  create?: (body: api.PurchaseRequestInput) => Promise<api.PurchaseRequest>;
 }) {
   // Department is a scope (0490) — carries both the reference and the display
   // snapshot the API stores beside it.
@@ -81,7 +85,7 @@ export function PrForm({
           qty: Number(l.qty) || 1,
           unit_price: Number(l.unit_price) || 0,
         }));
-      const created = await api.createPurchaseRequest({
+      const created = await create({
         scope_id: dept.scope_id || undefined,
         department: dept.department || undefined,
         justification: justification || undefined,

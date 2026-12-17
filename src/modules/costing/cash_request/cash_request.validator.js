@@ -23,6 +23,8 @@ const line = z.object({
   // §3.5 — legacy per-line VAT % and "Just. Req?" (10746).
   vat_percent: z.number().min(0).max(100).optional().nullable(),
   justification_required: z.boolean().optional(),
+  // 15530: the account a direct payment debits for this line (§2.2).
+  settle_account: z.string().trim().min(1).max(20).optional().nullable(),
 });
 const d = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 // The OPS/OVH context fields the legacy screen carried (analysis doc §6.7):
@@ -44,8 +46,27 @@ const context = {
   currency: z.string().length(3).optional(),
   exchange_rate_to_xaf: z.number().positive().optional(),
 };
+
+/** The kinds a source's own "Request payment" may raise (TRX-33). */
+const REQUESTABLE = ["SUPPLIER_INVOICE", "PAYROLL", "SALARY_ADVANCE", "LOAN_REPAYMENT", "TAX", "CLIENT_REFUND", "ASSET_PURCHASE"];
+const requestPayment = z.object({
+  source_kind: z.enum(REQUESTABLE),
+  source_id: z.string().guid(),
+  // Defaults to what the source still owes. A loan instalment names its two
+  // parts instead.
+  amount: z.number().positive().optional(),
+  principal_part: z.number().nonnegative().optional(),
+  interest_part: z.number().nonnegative().optional(),
+});
 const schemas = {
-  create: z.object({ dossier_id: z.string().guid().optional().nullable(), costing_id: z.string().guid().optional().nullable(), requested_by: z.string().guid().optional().nullable(), lines: z.array(line).optional(), ...context }),
+  // `requested_by` lets Finance raise a request on someone's behalf (TRX-37);
+  // `is_cash_advance` defaults by kind (TRX-31).
+  create: z.object({ dossier_id: z.string().guid().optional().nullable(), costing_id: z.string().guid().optional().nullable(), requested_by: z.string().guid().optional().nullable(), lines: z.array(line).optional(), is_cash_advance: z.boolean().optional(), ...context }),
+  requestPayment,
+  aiRequestPayment: requestPayment,
+  cashAdvance: z.object({ is_cash_advance: z.boolean() }),
+  aiCashAdvance: z.object({ cash_request_id: z.string().guid(), is_cash_advance: z.boolean() }),
+  afterTheFact: z.object({ settle_account: z.string().trim().min(1).max(20).optional(), label: z.string().max(200).optional() }),
   update: z.object({ lines: z.array(line), ...context }),
   // 12771 — DRAFT reopens a rejected request (the legacy allowed it and we did
   // not). `reason` is REQUIRED for REJECTED and `over_budget_reason` when a
@@ -74,18 +95,35 @@ const schemas = {
   // used the bare `disburse` schema and called `service.disburse(c, payload)`,
   // which arrives with `id: undefined` and 404s on every attempt. Pre-existing;
   // fixed alongside 10719 rather than left as an action that cannot work.
-  aiDisburse: z.object({ cash_request_id: z.string().guid(), amount: z.number().positive().optional(), entity_id: z.string().guid(), entry_date: d, source_doc_ref: z.string().optional(), treasury_account_id: z.string().guid().optional().nullable(), holder_user_id: z.string().guid().optional().nullable(), memo: z.string().max(500).optional() }),
+  aiDisburse: z.object({ cash_request_id: z.string().guid(), amount: z.number().positive().optional(), entity_id: z.string().guid().optional(), entry_date: d, treasury_account_id: z.string().guid(), holder_user_id: z.string().guid().optional().nullable(), memo: z.string().max(500).optional() }),
   aiJustify: z.object({ cash_request_id: z.string().guid(), lines: z.array(line), entity_id: z.string().guid().optional(), entry_date: d.optional() }),
   // `amount` is OPTIONAL and defaults server-side to the whole outstanding
   // balance, so a single full payment stays a body without an amount. Positive
   // when present: a zero or negative instalment is not a disbursement (10719).
-  disburse: z.object({ amount: z.number().positive().optional(), entity_id: z.string().guid(), entry_date: d, source_doc_ref: z.string().optional(), treasury_coa: z.string().optional(), treasury_account_id: z.string().guid().optional().nullable(), holder_user_id: z.string().guid().optional().nullable(), memo: z.string().max(500).optional() }),
+  //
+  // 15530 (TRX-01, TRX-32): the PAYING ACCOUNT is required, and it alone
+  // decides the credit. `treasury_coa` and `source_doc_ref` are gone: a typed
+  // ledger code is how a payment out of the cash box used to leave the bank in
+  // the books, and the posting is always made under the request's own name.
+  disburse: z.object({ amount: z.number().positive().optional(), entity_id: z.string().guid().optional(), entry_date: d, treasury_account_id: z.string().guid(), holder_user_id: z.string().guid().optional().nullable(), memo: z.string().max(500).optional() }),
   // entity_id / entry_date are needed because justify now RETIRES the linked
   // régie advance in the same transaction, and that posting needs an entity and
   // a date. Both optional: entity_id falls back to the one stored on the advance
   // (10717), entry_date to today.
   justify: z.object({ lines: z.array(line), entity_id: z.string().guid().optional(), entry_date: d.optional() }),
 };
+/*
+ * My Requests (TRX-70 to TRX-73): the same shapes, narrowed to what a person
+ * may say about their own request. Who asks is the session, never a field;
+ * whether it is a cash advance is Finance's call (TRX-31); the costing follows
+ * the file. A requester only submits, or reopens what came back rejected.
+ */
+schemas.mineCreate = schemas.create.omit({ requested_by: true, is_cash_advance: true, costing_id: true });
+schemas.mineUpdate = schemas.update;
+schemas.mineTransition = schemas.transition
+  .pick({ entity_id: true, date: true, over_budget_reason: true })
+  .extend({ to: z.enum(["SUBMITTED", "DRAFT"]) });
+schemas.mineAcknowledge = z.object({}).strict();
 const mw = (k) => (req, _res, next) => {
   const p = schemas[k].safeParse(req.body);
   if (!p.success) return next(new AppError("VALIDATION_ERROR", "Invalid body", 422, p.error.flatten().fieldErrors));
@@ -95,5 +133,9 @@ module.exports = {
   create: mw("create"), update: mw("update"), transition: mw("transition"),
   disburse: mw("disburse"), justify: mw("justify"), importCosting: mw("importCosting"),
   closeBalance: mw("closeBalance"), acknowledge: mw("acknowledge"),
+  requestPayment: mw("requestPayment"), cashAdvance: mw("cashAdvance"), afterTheFact: mw("afterTheFact"),
+  mineCreate: mw("mineCreate"), mineUpdate: mw("mineUpdate"), mineTransition: mw("mineTransition"),
+  mineAcknowledge: mw("mineAcknowledge"),
+  REQUESTABLE,
   schemas,
 };

@@ -1,7 +1,9 @@
 /**
  * Régie d'avance (MOD-49, KB §6.8).
  *
- * Issue posts Dr 581 / Cr <treasury>. Retirement — the part that did not exist
+ * Issue posts Dr 5811 / Cr <the paying account>, and only a payment request
+ * issues (15530, BUILD_CONVENTIONS §1.1): there is no route, no AI action and
+ * no caller here that hands money to a holder on its own. Retirement — the part that did not exist
  * before 10717 — posts Dr 4731 (per dossier) / Cr 581 for a receipt, Dr 571 /
  * Cr 581 for returned cash, Dr 658 / Cr 581 for a write-off, and is what makes
  * 581 net to zero. Aging past the policy window reclassifies the OPEN balance
@@ -42,13 +44,27 @@ const executor = require("../../../services/workflow/executor");
 
 const ref = (id) => "regie_advance:" + id;
 
+/*
+ * The source a retirement may post under (15530). The one-exit trigger reads
+ * `source_doc_ref` to decide whether a credit on class 5 is allowed, so a
+ * caller-supplied free string must not reach the ledger: an advance's own
+ * retirement posts as the advance, and only the two documents that retire on
+ * its behalf (the payment request that issued it, the file's reconciliation)
+ * may post under their own name.
+ */
+const RETIRE_ON_BEHALF = ["cash_request:", "dossier_reconciliation:"];
+const retireRef = (advanceId, asked) =>
+  (asked && RETIRE_ON_BEHALF.some((p) => String(asked).startsWith(p)) ? asked : ref(advanceId));
+
 /**
  * Last-resort account map. Every one of these is overridden by the
  * `finance.regie` setting that 9094 seeds; they exist only so an un-seeded
  * tenant still posts to something valid rather than crashing.
  */
 const FALLBACK_ACCOUNTS = {
-  regie: "581",
+  // 581 is a grouping on a fresh chart (13960); 5811 is its postable leaf
+  // (15530), and `finance.regie.accounts.regie` names it on every tenant.
+  regie: "5811",
   treasury: "5211", // the POSTABLE leaf under 521 — see the file header
   cash: "571",
   holder_receivable: "4211",
@@ -88,14 +104,31 @@ const amountXaf = (advance) =>
 
 // ── Issue ───────────────────────────────────────────────────────────────────
 
-async function issue(client, opts) {
+/**
+ * Hand money to a holder: Dr 5811 / Cr the paying account (§2.2, "advance paid
+ * to staff"). Not an outflow: the cash is still the company's, in a member of
+ * staff's pocket, until receipts justify it.
+ *
+ * INSIDE THE CALLER'S TRANSACTION, AND ONLY FOR A PAYMENT REQUEST (15530).
+ * This used to open its own BEGIN, which committed the cash request's
+ * disbursement half way through (Postgres has no nested transactions), and it
+ * had its own route and AI action, so money could leave with no request at
+ * all. Now `cash_request.disburse` is its only caller, and the source it posts
+ * under must be that request: the one-exit trigger checks the request was
+ * approved before it lets the class-5 credit through.
+ */
+async function issueWithin(client, opts) {
   const {
     holderUserId = null, amount, entityId, entryDate, sourceDocRef,
     currency = "XAF", exchangeRateToXaf = 1,
-    treasuryCoa = null, regieCoa = null, policyWindowDays = null,
+    treasuryCoa, regieCoa = null, policyWindowDays = null,
     actor = {}, ip = null,
   } = opts;
   if (!(Number(amount) > 0)) throw new AppError("BAD_AMOUNT", "amount must be > 0", 422);
+  if (!String(sourceDocRef || "").startsWith("cash_request:")) {
+    throw new AppError("PAYMENT_REQUEST_REQUIRED", "A cash advance is paid through an approved payment request", 422);
+  }
+  if (!treasuryCoa) throw new AppError("NO_PAYING_ACCOUNT", "Pick the account the cash leaves from", 422);
   // A fixed parity (EUR → XAF 655.957) is the law, not an input (meeting 6,
   // F1): stamped when the caller sent nothing, refused when it sent another
   // figure. `opts.exchangeRateToXaf`, not the defaulted local, so "nothing sent"
@@ -104,7 +137,6 @@ async function issue(client, opts) {
   const rateToXaf = parity !== null ? parity : exchangeRateToXaf;
 
   const pol = await policy(client);
-  const treasury = treasuryCoa || pol.accounts.treasury;
   const regieAccount = regieCoa || pol.accounts.regie;
   // Business rule read from tenant settings (finance.regie.policy_window_days),
   // fallback 7. Frozen onto the row so a later change to the tenant default
@@ -113,48 +145,40 @@ async function issue(client, opts) {
     ? policyWindowDays
     : await getRule(client, "finance", "regie", "policy_window_days", 7);
 
-  await client.query("BEGIN");
-  try {
-    const { entry } = await journalEntry.buildAndInsert(client, {
-      journalCode: pol.journals.issue, entityId, entryDate,
-      description: "Régie d'avance issued", sourceDocRef, source: "SYSTEM_RULE",
-      lines: [
-        { account_code: regieAccount, debit: amount, credit: 0 },
-        { account_code: treasury, debit: 0, credit: amount },
-      ],
-      validate: true, actor, ip,
-    });
-    // Allocate the number BEFORE insert so it persists on the row (doc_number),
-    // rather than being computed and thrown away.
-    const { number } = await numbering.allocate(client, { moduleKey: events.MODULE, entityId, date: entryDate });
-    const advance = await repo.insertAdvance(client, {
-      holder_user_id: holderUserId, amount, issued_on: entryDate,
-      currency, exchange_rate_to_xaf: rateToXaf,
-      policy_window_days: windowDays, issue_entry_id: entry.entry_id, state: "ISSUED",
-      entity_id: entityId, doc_number: number,
-    });
-    await documents.capture(client, { entityRef: ref(advance.regie_advance_id), docType: "REGIE_ADVANCE", status: "VERIFIED" });
+  const { entry } = await journalEntry.buildAndInsert(client, {
+    journalCode: pol.journals.issue, entityId, entryDate,
+    description: "Cash advance paid", sourceDocRef, source: "SYSTEM_RULE",
+    lines: [
+      { account_code: regieAccount, debit: amount, credit: 0 },
+      { account_code: treasuryCoa, debit: 0, credit: amount },
+    ],
+    validate: true, actor, ip,
+  });
+  // Allocate the number BEFORE insert so it persists on the row (doc_number),
+  // rather than being computed and thrown away.
+  const { number } = await numbering.allocate(client, { moduleKey: events.MODULE, entityId, date: entryDate });
+  const advance = await repo.insertAdvance(client, {
+    holder_user_id: holderUserId, amount, issued_on: entryDate,
+    currency, exchange_rate_to_xaf: rateToXaf,
+    policy_window_days: windowDays, issue_entry_id: entry.entry_id, state: "ISSUED",
+    entity_id: entityId, doc_number: number,
+  });
+  await documents.capture(client, { entityRef: ref(advance.regie_advance_id), docType: "REGIE_ADVANCE", status: "VERIFIED" });
 
-    // Open the tenant's approval chain if one is bound to regie.issued (seeded
-    // as approvable by 9094). No workflow bound → { autoApproved: true }, which
-    // is the default shipped state: the money has already left the bank, so the
-    // advance is recorded either way. This is what makes the gate CONFIGURABLE
-    // rather than hardcoded — see the note in 9094.
-    const chain = await executor.start(client, {
-      eventTypeKey: events.ISSUED,
-      entityRef: ref(advance.regie_advance_id),
-      amountXaf: amountXaf(advance),
-      actorUserId: actor.user_id || null,
-    });
+  // Open the tenant's approval chain if one is bound to regie.issued (seeded
+  // as approvable by 9094). No workflow bound → { autoApproved: true }, which
+  // is the default shipped state: the money has already left the bank, so the
+  // advance is recorded either way.
+  const chain = await executor.start(client, {
+    eventTypeKey: events.ISSUED,
+    entityRef: ref(advance.regie_advance_id),
+    amountXaf: amountXaf(advance),
+    actorUserId: actor.user_id || null,
+  });
 
-    await emitEvent(client, { eventTypeKey: events.ISSUED, moduleKey: events.MODULE, entityRef: ref(advance.regie_advance_id), actorUserId: actor.user_id || null });
-    await audit(client, { actorUserId: actor.user_id || null, action: events.ISSUED, moduleKey: events.MODULE, entityRef: ref(advance.regie_advance_id), after: advance, ip });
-    await client.query("COMMIT");
-    return { entry, advance, approval: chain };
-  } catch (err) {
-    await client.query("ROLLBACK");
-    throw err;
-  }
+  await emitEvent(client, { eventTypeKey: events.ISSUED, moduleKey: events.MODULE, entityRef: ref(advance.regie_advance_id), actorUserId: actor.user_id || null });
+  await audit(client, { actorUserId: actor.user_id || null, action: events.ISSUED, moduleKey: events.MODULE, entityRef: ref(advance.regie_advance_id), after: advance, ip });
+  return { entry, advance, approval: chain };
 }
 
 // ── Retirement — KB §6.8 steps 2, 3 and 5 ───────────────────────────────────
@@ -177,10 +201,19 @@ async function issue(client, opts) {
  * transactions, so an inner COMMIT would commit the OUTER caller's work early
  * and leave the rest unprotected.
  */
+const RETIRE_WORDS = {
+  RECEIPT: "Cash advance justified",
+  CASH_RETURN: "Unspent cash returned",
+  WRITE_OFF: "Cash advance written off",
+};
+
 async function retireCore(client, opts) {
   const {
     advanceId, kind, dossierId = null, amount, proofVaultId = null, memo = null,
     entityId = null, entryDate = null, sourceDocRef = null, actor = {}, ip = null,
+    // 15530: a receipt split per line account, and the cash box returned cash
+    // lands in (its own ledger account, never the 571 grouping).
+    debitLines = null, debitAccount = null, treasuryAccountId = null,
     policy: pol,
   } = opts;
 
@@ -189,7 +222,9 @@ async function retireCore(client, opts) {
 
   rules.assertRetirable(
     advance,
-    { kind, amount, dossierId, proofVaultId },
+    // A split receipt carries its file per line; the single-dossier check
+    // stands for the unsplit one only.
+    { kind, amount, dossierId: dossierId || (Array.isArray(debitLines) && debitLines.length ? "split" : null), proofVaultId },
     { requireProofForReceipt: pol.requireProofForReceipt },
   );
 
@@ -201,16 +236,16 @@ async function retireCore(client, opts) {
 
   const { entry } = await journalEntry.buildAndInsert(client, {
     journalCode: pol.journals.retire, entityId: postingEntity, entryDate: date,
-    description: "Régie d'avance retired — " + kind,
-    sourceDocRef: sourceDocRef || ref(advanceId), source: "SYSTEM_RULE",
-    lines: rules.retirementLines({ kind, amount, dossierId }, pol.accounts),
+    description: RETIRE_WORDS[kind] || "Cash advance retired",
+    sourceDocRef: retireRef(advanceId, sourceDocRef), source: "SYSTEM_RULE",
+    lines: rules.retirementLines({ kind, amount, dossierId, debitLines, debitAccount }, pol.accounts),
     validate: true, actor, ip,
   });
 
   const retirement = await repo.insertRetirement(client, {
     regie_advance_id: advanceId, kind, dossier_id: dossierId,
     amount, proof_vault_id: proofVaultId, entry_id: entry.entry_id,
-    memo, retired_on: date,
+    memo, retired_on: date, treasury_account_id: treasuryAccountId,
     // DATA 2.4 — see the note in cash_request.service.disburse. The journal
     // entry above is already written at this point, so a 23503 here would roll
     // back a retirement that had otherwise fully succeeded.
@@ -253,6 +288,30 @@ async function retire(client, opts) {
     await client.query("ROLLBACK");
     throw err;
   }
+}
+
+/**
+ * Return unspent cash (TRX-42, §2.2 "unspent cash returned": Dr 57x / Cr 581).
+ *
+ * The holder brings back what they did not spend and Finance picks the cash
+ * box it goes into. The debit is THAT box's own ledger account, read from the
+ * treasury account, so the box's balance and the ledger agree; the 571
+ * grouping a setting used to name is not postable on a fresh chart (13960).
+ */
+async function returnCash(client, { advanceId, amount, treasuryAccountId, entryDate = null, memo = null, actor = {}, ip = null }) {
+  if (!treasuryAccountId) throw new AppError("CASH_BOX_REQUIRED", "Pick the cash box the money goes back into", 422);
+  const { rows: [box] } = await client.query(
+    "SELECT treasury_account_id, coa_code, is_active, entity_id, label, kind FROM treasury_account WHERE treasury_account_id = $1",
+    [treasuryAccountId],
+  );
+  if (!box) throw new AppError("NOT_FOUND", "Cash box not found", 404);
+  if (box.is_active === false) throw new AppError("ACCOUNT_INACTIVE", `${box.label} is closed`, 422);
+  if (!box.coa_code) throw new AppError("NO_LEDGER_ACCOUNT", `${box.label} has no ledger account. Set one on the account first.`, 422);
+  return retire(client, {
+    advanceId, kind: "CASH_RETURN", amount, entryDate, memo,
+    debitAccount: box.coa_code, treasuryAccountId: box.treasury_account_id,
+    entityId: box.entity_id || null, actor, ip,
+  });
 }
 
 /**
@@ -374,7 +433,10 @@ async function unage(client, { advanceId, entryDate = null, reason = null, actor
 
 /** Reclassify one advance's open balance 581 -> 4211. Idempotent per advance. */
 async function ageOne(client, advance, opts) {
-  const { entityId, entryDate, sourceDocRef, holderReceivableCoa = null, regieCoa = null, actor = {}, ip = null } = opts;
+  const { entityId, entryDate, holderReceivableCoa = null, regieCoa = null, actor = {}, ip = null } = opts;
+  // Always the advance itself (15530): the reclassification moves the advance,
+  // and a job's free string would not tell the one-exit trigger what it is.
+  const sourceDocRef = ref(advance.regie_advance_id);
   const open = rules.openBalance(advance);
   if (open <= 0) return null;
 
@@ -388,7 +450,7 @@ async function ageOne(client, advance, opts) {
   try {
     const { entry } = await journalEntry.buildAndInsert(client, {
       journalCode: pol.journals.age, entityId: postingEntity, entryDate,
-      description: "Régie d'avance aged — reclassified to holder receivable", sourceDocRef, source: "SYSTEM_RULE",
+      description: "Cash advance overdue, reclassified to the holder", sourceDocRef, source: "SYSTEM_RULE",
       lines: [
         { account_code: receivable, debit: open, credit: 0 },
         { account_code: regieAccount, debit: 0, credit: open },
@@ -536,7 +598,91 @@ async function watchlist(client, q = {}) {
     .sort((a, b) => a.days_to_window - b.days_to_window);
 }
 
+/** The Cash Advances KPI strip (TRX-43): held, overdue, due this week. */
+async function kpis(client, q = {}) {
+  const today = q.today || new Date().toISOString().slice(0, 10);
+  const { rows } = await client.query(
+    "SELECT amount, justified_amount, returned_amount, issued_on, policy_window_days, state "
+      + "FROM regie_advance WHERE state <> 'JUSTIFIED'",
+  );
+  return rules.advanceKpis(rows, today);
+}
+
+/* ── The holder's own advance (My Requests, TRX-73) ─────────────────────────
+ *
+ * The person holding an advance justifies it and brings back what they did
+ * not spend, from My Workspace, with no MOD-49 grant: it is their own money to
+ * account for, and the receipt and the box are both on the record for Finance
+ * to check. Each function below is the Finance one, behind one rule: the
+ * advance must be the caller's. Anything else answers 404, so an id that is
+ * not yours cannot be told apart from one that does not exist. Write-off,
+ * query and un-age stay Finance's decisions.
+ */
+const notYours = () => new AppError("NOT_FOUND", "Cash advance not found", 404);
+const sameUser = (a, b) => !!a && !!b && String(a).toLowerCase() === String(b).toLowerCase();
+
+async function assertHolder(client, holderUserId, advanceId) {
+  if (!holderUserId) throw notYours();
+  const advance = await repo.get(client, advanceId);
+  if (!advance || !sameUser(advance.holder_user_id, holderUserId)) throw notYours();
+  return advance;
+}
+
+async function mineGet(client, holderUserId, advanceId) {
+  await assertHolder(client, holderUserId, advanceId);
+  return get(client, advanceId);
+}
+
+/** A receipt against my own advance. Only a receipt: giving money up is Finance's. */
+async function mineRetire(client, holderUserId, opts) {
+  await assertHolder(client, holderUserId, opts.advanceId);
+  if (opts.kind !== "RECEIPT") {
+    throw new AppError("NOT_YOURS_TO_DECIDE", "Only Finance can write off an advance. Record a receipt, or return the cash.", 403);
+  }
+  return retire(client, { ...opts, kind: "RECEIPT" });
+}
+
+async function mineReturnCash(client, holderUserId, opts) {
+  await assertHolder(client, holderUserId, opts.advanceId);
+  return returnCash(client, opts);
+}
+
+/**
+ * The cash boxes a holder may bring money back to: every open cash box with a
+ * ledger account. Names only, never a balance: what a box holds is Treasury's.
+ */
+async function cashBoxes(client) {
+  const { rows } = await client.query(
+    `SELECT treasury_account_id, label, currency
+       FROM treasury_account
+      WHERE kind = 'CASH' AND is_active IS NOT FALSE AND coa_code IS NOT NULL
+      ORDER BY label`,
+  );
+  return rows;
+}
+
+/**
+ * The receipt for my own advance, filed in the vault before the retirement
+ * names it (the same two steps as Finance's screen). Held to the cost proof
+ * rules of the vault's own upload: PDF, image, Word or Excel, 15 MB, contents
+ * checked.
+ */
+async function mineProof(client, holderUserId, { advanceId, dossierId = null, file, slug, actor = {} }) {
+  await assertHolder(client, holderUserId, advanceId);
+  if (!file) throw new AppError("BAD_FILE", "Choose the receipt to attach", 400);
+  const vault = require("../../vault/document_vault/document_vault.service");
+  const { COST_PROOF_TYPES, COST_PROOF_MAX_BYTES } = require("../../vault/document_vault/document_vault.types");
+  const doc = await vault.createDocument(client, {
+    entityRef: ref(advanceId), docType: "COST_PROOF", file, dossierId,
+    originalName: file.originalname || null, fileContext: "Cash advance receipt",
+    maxBytes: COST_PROOF_MAX_BYTES, allowedTypes: COST_PROOF_TYPES, sniff: true,
+    slug, actor,
+  });
+  return { doc_id: doc.doc_id, file_name: doc.file_name || file.originalname || null };
+}
+
 module.exports = {
-  issue, retire, retireCore, query, writeOff, unage, ageOne, ageDue,
-  get, list, watchlist, mine, policy,
+  issueWithin, retire, retireCore, returnCash, query, writeOff, unage, ageOne, ageDue,
+  get, list, watchlist, mine, policy, kpis,
+  assertHolder, mineGet, mineRetire, mineReturnCash, cashBoxes, mineProof,
 };

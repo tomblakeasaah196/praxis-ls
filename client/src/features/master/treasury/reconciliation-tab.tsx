@@ -34,7 +34,8 @@ import { EmptyState, ErrorState, LoadingRow } from "@/components/ui/states";
 import { errMsg } from "@/lib/use-resource";
 import { money, dateFmt, cell } from "@/lib/format";
 import * as recon from "@/lib/reconciliation-api";
-import { useCan } from "@/lib/route-access";
+import { useReconCan } from "./recon-access";
+import { AccessLink } from "@/components/ui/access-link";
 import { CashCountSheet } from "./cash-count-sheet";
 import { matchStrength } from "./treasury-helpers";
 
@@ -151,8 +152,8 @@ function MappingPane({
   const [dateFormat, setDateFormat] = React.useState(result.proposal.profile.date_format);
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
-  // Saving a column map is `edit` on MOD-09; importing a statement is only `create`.
-  const canEdit = useCan("MOD-09")("edit");
+  // Saving a column map is `edit` on MOD-83; importing a statement is only `create`.
+  const canEdit = useReconCan()("edit");
 
   const { verification, detection, alternatives, field_source: source } = result.proposal;
   const fields: recon.CanonicalField[] = [
@@ -346,9 +347,9 @@ function MatchQueue({
   const [open, setOpen] = React.useState<string | null>(null);
   const [matches, setMatches] = React.useState<recon.ReconciliationMatch[]>([]);
   const [busy, setBusy] = React.useState(false);
-  // MOD-09: running the matcher is `create`; ignoring, proposing, confirming
+  // MOD-83: running the matcher is `create`; ignoring, proposing, confirming
   // and rejecting a match are `edit` (reconciliation.routes.js).
-  const can = useCan("MOD-09");
+  const can = useReconCan();
   const canCreate = can("create");
   const canEdit = can("edit");
 
@@ -489,16 +490,37 @@ function MatchQueue({
                           </div>
                           {canEdit && (
                           <div className="flex items-center gap-2">
-                            {l.proposed_entry_id ? (
-                              <Pill tone="blue">{tr("Draft entry proposed")}</Pill>
-                            ) : (
+                            {num(l.amount) < 0 ? (
+                              // Money out: only a payment request may credit
+                              // this account (TRX-35, BUILD_CONVENTIONS §1.1).
                               <Button
                                 size="sm"
-                                onClick={() => void act(() => recon.proposeEntry(l.statement_line_id))}
+                                onClick={() => void act(() => recon.recordLineAsPayment(l.statement_line_id))}
                                 disabled={busy}
                               >
-                                {tr("Propose Draft Entry")}
+                                {tr("Record as Payment")}
                               </Button>
+                            ) : l.proposed_entry_id ? (
+                              <Pill tone="blue">{tr("Draft entry proposed")}</Pill>
+                            ) : (
+                              <>
+                                {/* Money in from a client is a receipt against
+                                    their invoices, the normal receivable flow
+                                    (Transact restructure §7.3). */}
+                                <AccessLink
+                                  to="/billing/invoices?view=ageing"
+                                  className="text-sm font-medium text-primary-ink hover:underline"
+                                >
+                                  {tr("Record as Receipt")}
+                                </AccessLink>
+                                <Button
+                                  size="sm"
+                                  onClick={() => void act(() => recon.proposeEntry(l.statement_line_id))}
+                                  disabled={busy}
+                                >
+                                  {tr("Propose Draft Entry")}
+                                </Button>
+                              </>
                             )}
                             <Button
                               variant="outline"
@@ -568,9 +590,9 @@ function ReconciliationPane({
   const [error, setError] = React.useState<string | null>(null);
   const [busy, setBusy] = React.useState(false);
   const [issued, setIssued] = React.useState<string | null>(null);
-  // MOD-09: building is `create`, signing off is `approve`; issuing the
+  // MOD-83: building is `create`, signing off is `approve`; issuing the
   // document only renders the record, so it stays a `view` act.
-  const can = useCan("MOD-09");
+  const can = useReconCan();
   const canCreate = can("create");
   const canApprove = can("approve");
 
@@ -722,8 +744,8 @@ export function ReconciliationTab({
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const [notice, setNotice] = React.useState<string | null>(null);
-  // Previewing and importing a statement are `create` on MOD-09.
-  const canCreate = useCan("MOD-09")("create");
+  // Previewing and importing a statement are `create` on MOD-83.
+  const canCreate = useReconCan()("create");
 
   const load = React.useCallback(async () => {
     try {

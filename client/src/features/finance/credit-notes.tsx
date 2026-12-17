@@ -7,6 +7,7 @@
 import { pageShell } from "@/lib/layout";
 import { tr } from "@/lib/i18n";
 import * as React from "react";
+import { RequestPaymentButton } from "@/features/costing/request-payment-button";
 import { ApiError } from "@/lib/api-client";
 import { dateFmt, money as moneyFmt, enumLabel, smartCell } from "@/lib/format";
 import { PageHeader, DataList, type Column } from "@/components/data-list";
@@ -134,6 +135,16 @@ export function CreditNotesPage() {
                 </Button>
               )}
             </>
+          )}
+          {/* A refund is money out: Finance pays it from a payment request
+              (TRX-33, BUILD_CONVENTIONS §1.1). */}
+          {String(r.status ?? "").toUpperCase() === "POSTED_LOCKED" && (
+            <RequestPaymentButton
+              sourceKind="CLIENT_REFUND"
+              sourceId={String(r.invoice_id ?? r.credit_note_id ?? "")}
+              label={tr("Request Refund")}
+              onRequested={reload}
+            />
           )}
         </div>
       ),

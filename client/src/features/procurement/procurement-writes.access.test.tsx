@@ -1,9 +1,10 @@
 /**
  * PAYABLES AND RECEIPTS OFFER A WRITE ONLY TO A ROLE THAT HOLDS ITS GRANT.
  *
- * Both screens are MOD-61. A supplier invoice's Post, Record payment and
- * Reverse are `POST /supplier-invoices/:id/{post,pay,reverse}`, all guarded
- * with `approve`; a goods receipt's Send to warehouse is
+ * Both screens are MOD-61. A supplier invoice's Post and Reverse are
+ * `POST /supplier-invoices/:id/{post,reverse}`, guarded with `approve`; its
+ * Request Payment (15530, TRX-33) is `POST /cash-requests/from-source`, which
+ * asks the invoice's own `edit`; a goods receipt's Send to warehouse is
  * `POST /goods-received/:id/send-to-warehouse`, guarded with `edit`. The rows
  * drew every one of them for a role that could only read the list (access
  * sweep, 08/12/2026).
@@ -69,11 +70,19 @@ const invoices = (actions: string[] | "ceo" | "unknown") =>
 const receipts = (actions: string[] | "ceo" | "unknown") =>
   open(<GoodsReceivedPage />, actions, "/procurement/goods-received", { "/goods-received": RECEIPTS });
 
-describe("Supplier invoices: Post, Record payment and Reverse follow MOD-61 approve", () => {
+describe("Supplier invoices: Post and Reverse follow MOD-61 approve, Request Payment follows edit", () => {
   it("draws them for a role that may approve", async () => {
     invoices(["approve"]);
     expect(await buttonsOn("SI-DRAFT")).toEqual(expect.arrayContaining(["Post"]));
-    expect(await buttonsOn("SI-POSTED")).toEqual(expect.arrayContaining(["Record payment", "Reverse"]));
+    const posted = await buttonsOn("SI-POSTED");
+    expect(posted).toEqual(expect.arrayContaining(["Reverse"]));
+    // Nothing on this screen pays the invoice itself any more.
+    expect(posted).not.toEqual(expect.arrayContaining(["Record payment"]));
+  });
+
+  it("draws Request Payment for a role that may edit the invoice", async () => {
+    invoices(["edit"]);
+    expect(await buttonsOn("SI-POSTED")).toEqual(expect.arrayContaining(["Request Payment"]));
   });
 
   it("DRAWS NONE OF THEM for a role that can only read, and keeps View", async () => {
@@ -81,7 +90,7 @@ describe("Supplier invoices: Post, Record payment and Reverse follow MOD-61 appr
     const draft = await buttonsOn("SI-DRAFT");
     const posted = await buttonsOn("SI-POSTED");
     expect(draft).not.toEqual(expect.arrayContaining(["Post"]));
-    expect(posted).not.toEqual(expect.arrayContaining(["Record payment"]));
+    expect(posted).not.toEqual(expect.arrayContaining(["Request Payment"]));
     expect(posted).not.toEqual(expect.arrayContaining(["Reverse"]));
     expect(draft).toEqual(expect.arrayContaining(["View"]));
   });
@@ -95,7 +104,7 @@ describe("Supplier invoices: Post, Record payment and Reverse follow MOD-61 appr
   it("the CEO, and an answer with no `actions`, are offered every step", async () => {
     for (const who of ["ceo", "unknown"] as const) {
       const { unmount } = invoices(who);
-      expect(await buttonsOn("SI-POSTED")).toEqual(expect.arrayContaining(["Record payment", "Reverse"]));
+      expect(await buttonsOn("SI-POSTED")).toEqual(expect.arrayContaining(["Request Payment", "Reverse"]));
       unmount();
     }
   });

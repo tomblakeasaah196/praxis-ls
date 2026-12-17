@@ -42,6 +42,7 @@
  */
 import { tr } from "@/lib/i18n";
 import * as React from "react";
+import { RequestPaymentButton } from "@/features/costing/request-payment-button";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -806,6 +807,11 @@ export function DeductionsTab({
             >
               {a.status === "ACTIVE" ? tr("Pause") : tr("Resume")}
             </Button>
+            {/* An advance that hands money over is paid by a payment request
+                (TRX-33); the deductions that recover money owed pay nothing. */}
+            {a.status === "ACTIVE" && ["ADVANCE", "ACOMPTE", "LOAN"].includes(kindOf(a)) && (
+              <RequestPaymentButton sourceKind="SALARY_ADVANCE" sourceId={a.salary_advance_id} />
+            )}
           </div>
         ),
     },

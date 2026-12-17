@@ -4,17 +4,6 @@ const { AppError } = require("../../../utils/errors");
 
 const DATE = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 
-const issue = z.object({
-  holder_user_id: z.string().guid().optional(),
-  amount: z.number().positive(),
-  entity_id: z.string().guid(),
-  entry_date: DATE,
-  source_doc_ref: z.string().min(1),
-  policy_window_days: z.number().int().positive().optional(),
-  currency: z.string().length(3).optional(),
-  exchange_rate_to_xaf: z.number().positive().optional(),
-});
-
 /**
  * `dossier_id` is required for a RECEIPT and meaningless for a CASH_RETURN, so
  * the rule is per-kind and lives here as a refinement rather than as a table
@@ -28,14 +17,14 @@ const issue = z.object({
  */
 const retire = z
   .object({
-    kind: z.enum(["RECEIPT", "CASH_RETURN", "WRITE_OFF"]),
+    // CASH_RETURN goes through /return-cash, which names the box (15530).
+    kind: z.enum(["RECEIPT", "WRITE_OFF"]),
     dossier_id: z.string().guid().optional(),
     amount: z.number().positive(),
     proof_vault_id: z.string().guid().optional(),
     memo: z.string().max(2000).optional(),
     entity_id: z.string().guid().optional(),
     entry_date: DATE.optional(),
-    source_doc_ref: z.string().min(1).optional(),
   })
   .refine((v) => v.kind !== "RECEIPT" || !!v.dossier_id, {
     message: "A receipt must be tagged to an operations file",
@@ -49,7 +38,6 @@ const writeOff = z.object({
   memo: z.string().max(2000).optional(),
   entity_id: z.string().guid().optional(),
   entry_date: DATE.optional(),
-  source_doc_ref: z.string().min(1).optional(),
 });
 
 const unage = z.object({
@@ -57,11 +45,21 @@ const unage = z.object({
   entry_date: DATE.optional(),
 });
 
+// No source_doc_ref (15530): every posting here is made under the advance's
+// own name, which is what the one-exit trigger reads.
 const ageDue = z.object({
   entity_id: z.string().guid().optional(), // now stored on the advance (10717)
   entry_date: DATE,
-  source_doc_ref: z.string().min(1),
 });
+
+/** Return unspent cash (TRX-42): how much, and the cash box it goes into. */
+const returnCash = z.object({
+  amount: z.number().positive(),
+  treasury_account_id: z.string().guid(),
+  entry_date: DATE.optional(),
+  memo: z.string().max(2000).optional(),
+});
+const aiReturnCash = returnCash.extend({ regie_advance_id: z.string().guid() });
 
 /**
  * AI-surface schemas. The HTTP routes take the advance in the URL
@@ -72,14 +70,14 @@ const ageDue = z.object({
 const aiRetire = z
   .object({
     regie_advance_id: z.string().guid(),
-    kind: z.enum(["RECEIPT", "CASH_RETURN", "WRITE_OFF"]),
+    // CASH_RETURN goes through /return-cash, which names the box (15530).
+    kind: z.enum(["RECEIPT", "WRITE_OFF"]),
     dossier_id: z.string().guid().optional(),
     amount: z.number().positive(),
     proof_vault_id: z.string().guid().optional(),
     memo: z.string().max(2000).optional(),
     entity_id: z.string().guid().optional(),
     entry_date: DATE.optional(),
-    source_doc_ref: z.string().min(1).optional(),
   })
   .refine((v) => v.kind !== "RECEIPT" || !!v.dossier_id, {
     message: "A receipt must be tagged to an operations file",
@@ -97,7 +95,6 @@ const aiWriteOff = z.object({
   memo: z.string().max(2000).optional(),
   entity_id: z.string().guid().optional(),
   entry_date: DATE.optional(),
-  source_doc_ref: z.string().min(1).optional(),
 });
 
 const aiUnage = z.object({
@@ -106,9 +103,18 @@ const aiUnage = z.object({
   entry_date: DATE.optional(),
 });
 
+/*
+ * The holder's proof upload (My Requests, TRX-72): a multipart form whose only
+ * text field is the file the receipt belongs to. The file itself is read by
+ * the upload middleware; nothing else in the form may reach the vault.
+ */
+const mineProof = z
+  .object({ dossier_id: z.union([z.string().guid(), z.literal("")]).optional() })
+  .strict();
+
 const schemas = {
-  issue, retire, query: queryAdvance, writeOff, unage, ageDue,
-  aiRetire, aiQuery, aiWriteOff, aiUnage,
+  retire, query: queryAdvance, mineProof, writeOff, unage, ageDue, returnCash,
+  aiRetire, aiQuery, aiWriteOff, aiUnage, aiReturnCash,
 };
 
 const mw = (k) => (req, _res, next) => {
@@ -119,8 +125,9 @@ const mw = (k) => (req, _res, next) => {
 };
 
 module.exports = {
-  issue: mw("issue"),
+  returnCash: mw("returnCash"),
   retire: mw("retire"),
+  mineProof: mw("mineProof"),
   query: mw("query"),
   writeOff: mw("writeOff"),
   unage: mw("unage"),

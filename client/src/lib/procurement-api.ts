@@ -42,6 +42,31 @@ export const transitionPR = (
     body: { to, ...extra },
   });
 
+/*
+ * My Workspace › My Requests › Purchase (TRX-70): the person's own purchase
+ * requests, with no MOD-62 grant. The server reads whose rows from the
+ * session, so none of these takes a user id.
+ */
+export type MyPurchaseRequest = PurchaseRequest & {
+  total?: number | string | null;
+  line_count?: number | null;
+  lines?: {
+    pr_line_id?: string;
+    dictionary_item_id: string;
+    label?: string | null;
+    qty?: number | string | null;
+    unit_price?: number | string | null;
+  }[];
+};
+export const listMyPurchaseRequests = () =>
+  tenant<MyPurchaseRequest[]>("/purchase-requests/mine");
+export const getMyPurchaseRequest = (id: string) =>
+  tenant<MyPurchaseRequest>(`/purchase-requests/mine/${id}`);
+export const createMyPurchaseRequest = (body: Omit<PurchaseRequestInput, "requested_by">) =>
+  tenant<PurchaseRequest>("/purchase-requests/mine", { method: "POST", body });
+export const submitMyPurchaseRequest = (id: string) =>
+  tenant<PurchaseRequest>(`/purchase-requests/mine/${id}/submit`, { method: "POST", body: {} });
+
 /* ── Purchase orders(/purchase-orders) ── */
 export type PoItem = {
   dictionary_item_id?: string;
@@ -247,26 +272,6 @@ export const postSupplierInvoice = (
   body: { entry_date: string; source_doc_ref?: string },
 ) =>
   tenant<SupplierInvoice>(`/supplier-invoices/${id}/post`, {
-    method: "POST",
-    body,
-  });
-export const paySupplierInvoice = (
-  id: string,
-  body: {
-    amount?: number;
-    entity_id?: string;
-    entry_date: string;
-    treasury_account_id?: string;
-    note?: string;
-  },
-) =>
-  tenant<{
-    supplier_invoice: SupplierInvoice;
-    payment: { payment_id: string; amount: number };
-    amount_paid: number;
-    status: string;
-    outstanding: number;
-  }>(`/supplier-invoices/${id}/pay`, {
     method: "POST",
     body,
   });

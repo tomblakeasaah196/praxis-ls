@@ -42,6 +42,7 @@ import { openVaultDoc } from "@/lib/vault-file";
 import { useCan } from "@/lib/route-access";
 import { SignatoryModal } from "./signatory-modal";
 import { ReconciliationTab } from "./reconciliation-tab";
+import { ReconReadOnly } from "./recon-access";
 import { TreasuryKpiDrill, type TreasuryKpiKind } from "./treasury-kpi-drill";
 
 const RENEWAL_TONE: Record<"APPROACHING" | "DUE" | "EXPIRED", Tone> = {
@@ -830,16 +831,33 @@ export function TreasuryDossier({
         </Section>
       )}
 
+      {/* A history to read here; the work is done in Treasury › Reconciliation
+          (MOD-83, Transact restructure §7.3), one click away. */}
       {tab === "Reconciliation" && (
-        <ReconciliationTab
-          accountId={a.treasury_account_id}
-          entityId={a.entity_id}
-          currency={a.currency}
-          categoryCode={a.category_code ?? null}
-          requiresCustodian={a.category_requires_custodian === true}
-          floatLimit={a.float_limit === null || a.float_limit === undefined ? null : Number(a.float_limit)}
-          custodianUserId={a.custodian_user_id}
-        />
+        <div className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card px-4 py-3">
+            <p className="text-sm text-muted-foreground">
+              {tr("Statements, matches, counts and signed reconciliations of this account.")}
+            </p>
+            <AccessLink
+              to={`/treasury/reconciliation?account=${a.treasury_account_id}`}
+              className="text-sm font-medium text-primary-ink hover:underline"
+            >
+              {tr("Reconcile in Treasury")}
+            </AccessLink>
+          </div>
+          <ReconReadOnly.Provider value>
+            <ReconciliationTab
+              accountId={a.treasury_account_id}
+              entityId={a.entity_id}
+              currency={a.currency}
+              categoryCode={a.category_code ?? null}
+              requiresCustodian={a.category_requires_custodian === true}
+              floatLimit={a.float_limit === null || a.float_limit === undefined ? null : Number(a.float_limit)}
+              custodianUserId={a.custodian_user_id}
+            />
+          </ReconReadOnly.Provider>
+        </div>
       )}
 
       {tab === "CoA leaf" && (

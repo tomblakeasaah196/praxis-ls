@@ -148,7 +148,7 @@ Its sections:
 |---|---|
 | **Overview** | Its bank or Mobile Money details, its last movements and who verified it |
 | **Statement** | The latest entries posted to it, with **Posted**, **Draft** or **Reversed** on each |
-| **Reconciliation** | Bank statements imported and matched against the books, or for cash, the counts ([Reconciliation and Cash Counts](#mdm-reconciliation)) |
+| **Reconciliation** | The statements imported and matched against the books, or for cash, the counts, to read. The work itself is done in Treasury ([Reconciliation and Cash Counts](#mdm-reconciliation)) |
 | **Ledger Account** | Its account in the books and the heading it sits under |
 | **Signatories** | Who may sign on it, and the authorisation letter ([Signatories](#mdm-signatories)) |
 | **Documents** | The bank's papers: the RIB, the mandate, the account letter ([Documents](#mdm-documents)) |
@@ -184,17 +184,28 @@ file then waits in the [Library's Trash](/library/trash), where it can be restor
 
 [Watch: an account's papers](video:mdm1-treasury-currencies-tax@01:27)
 
-### Reconciliation and Cash Counts {#mdm-reconciliation needs="MOD-09 edit"}
+### Reconciliation and Cash Counts {#mdm-reconciliation needs="MOD-83 edit"}
 
-**Reconciliation** compares what the bank says with what the books say.
+**Reconciliation** compares what the bank says with what the books say. It is done in
+[Treasury · Reconciliation](/treasury/reconciliation), which lists what every account is waiting for:
+statement lines to match, counts to attest or approve, reconciliations to sign off. Press an account there
+to work on it. On the account's own page, the **Reconciliation** section keeps the same statements,
+matches and counts to read, and **Reconcile in Treasury** opens the account there.
 
 - For a bank or Mobile Money account, **Import a Statement**: drop the export from your bank or Mobile
   Money portal (CSV, Excel, PDF, camt.053 or MT940). Nothing is imported until you accept the preview.
   Praxis then proposes a match for each line and says why it thinks so. **Build Reconciliation** prepares
   the **Reconciliation Statement** an auditor asks for, which cannot be approved while anything is
   unexplained.
+- A statement line that nothing in the books explains is one of two things. Money in, such as interest:
+  **Propose Draft Entry**. Money out, such as a bank charge or a direct debit: **Record as Payment**. Money
+  leaves the books only through a payment request, so this raises one already paid, dated on the
+  statement, for Finance to approve.
 - For cash, nobody issues a statement, so you **Count the Cash**: enter how many of each note and coin you
   see, name a **Witness** if someone watched, explain any difference, and press **Record This Count**.
+- When a count is approved, a difference is settled in the books. Cash short of the books leaves through a
+  payment request, already paid and dated on the count, for Finance to approve, and **Shortfall Payment
+  Request** on the count opens it. Cash over the books is posted to the box as income.
 
 ## Account Actions {#mdm-account-actions screen=/master/treasury-accounts needs="MOD-09 edit"}
 

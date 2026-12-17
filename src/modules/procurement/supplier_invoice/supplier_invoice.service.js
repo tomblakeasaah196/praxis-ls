@@ -8,7 +8,7 @@
 
 const repo = require("./supplier_invoice.repo");
 const events = require("./supplier_invoice.events");
-const { matchThreeWay, buildPostingLines, buildPaymentLines, payState } = require("./supplier_invoice.rules");
+const { matchThreeWay, buildPostingLines, payState } = require("./supplier_invoice.rules");
 const grnService = require("../goods_received/goods_received.service");
 const journalEntry = require("../../finance/journal_entry/journal_entry.service");
 const numbering = require("../../../services/documents/numbering.service");
@@ -20,7 +20,6 @@ const POST_ACTION = "approve";
 const onApproved = require("../../../services/workflow/on-approved");
 const { assertNoPendingChain } = require("../../../services/workflow/pending-guard");
 const { getRule } = require("../../../shared/config/settings");
-const { accountFor } = require("../../../shared/config/finance-accounts");
 const { emitEvent, audit, resolveActorId } = require("../../../shared/events/emit");
 const { AppError } = require("../../../utils/errors");
 const { assertSupplierUsable } = require("../supplier-eligibility");
@@ -139,78 +138,48 @@ async function post(client, { supplierInvoiceId, entryDate, sourceDocRef, suppli
 }
 
 /**
- * Pay a POSTED_LOCKED invoice, in full or in instalments (10720).
+ * Record that a payment request paid this invoice (15530, TRX-33).
  *
- * This is the AP settlement the status CHECK always promised and nothing could
- * ever write: `supplier_invoice.status` has listed PAID since 0342, but there
- * was no payment table, no pay action and no Dr 4011 / Cr 521 posting — the
- * KB's own payment rule (§8.5) was implemented nowhere. The legacy crude
- * equivalent (`po_mark_paid`) at least tracked money on the document.
+ * THIS NO LONGER POSTS, AND NO ROUTE REACHES IT. `pay` used to credit the
+ * bank itself (Dr 4011 / Cr treasury), which made a supplier invoice one of
+ * eight doors money could leave by (TRX-02). Now Payables raises a payment
+ * request; when that request is disbursed it posts Dr 4011 / Cr the paying
+ * account under its own name, and calls this to write the payment row, move
+ * `amount_paid` and the status, and refresh the supplier's payables. The
+ * entry it records is the REQUEST's entry, so the invoice's history and the
+ * ledger point at the same posting.
  *
- * Each instalment posts its own journal (Dr supplier account / Cr treasury) and
- * is recorded on `supplier_invoice_payment`; `amount_paid` is recomputed from
- * the children, never incremented, and the status is DERIVED by `payState`, so
- * the state and the payments can never disagree. `amount` is optional and
- * defaults to the whole outstanding balance — the ordinary full payment.
+ * Inside the caller's transaction: the request's disbursement and this row
+ * commit together or not at all.
  */
-async function pay(client, { supplierInvoiceId, amount = null, entityId = null, entryDate, treasuryAccountId = null, treasuryCoa = null, note = null, actor = {}, ip = null }) {
+async function recordPayment(client, { supplierInvoiceId, amount, paidOn, entryId, treasuryAccountId = null, note = null, actor = {} }) {
   const si = await repo.getSI(client, supplierInvoiceId);
   if (!si) throw new AppError("NOT_FOUND", "Supplier invoice not found", 404);
   if (si.status !== "POSTED_LOCKED") {
-    throw new AppError("BAD_STATE", `Only a POSTED_LOCKED supplier invoice can be paid (is ${si.status})`, 422);
+    throw new AppError("BAD_STATE", `Only a posted supplier invoice can be paid (is ${si.status})`, 422);
   }
   const ttc = Number(si.amount_ttc || 0);
   const paidSoFar = await repo.paymentsTotal(client, supplierInvoiceId);
-  const outstanding = Math.round((ttc - paidSoFar) * 100) / 100;
-  if (!(outstanding > 0)) throw new AppError("FULLY_PAID", "This supplier invoice is already paid in full", 422);
-  const payAmt = amount === null || amount === undefined ? outstanding : Math.round(Number(amount) * 100) / 100;
+  const payAmt = Math.round(Number(amount) * 100) / 100;
   if (!(payAmt > 0)) throw new AppError("BAD_AMOUNT", "payment amount must be > 0", 422);
-  // Refuse BEFORE any posting, so an over-payment cannot create a journal entry
-  // that then has to be reversed.
   const nextStatus = payState(ttc, paidSoFar + payAmt);
-  assertSupplierUsable(client, si.supplier_id, { required: true, lock: true });
 
-  // The credit leg: the treasury account's COA code when one was named, else
-  // the tenant's configured treasury default (accountFor — never a hard-coded
-  // "521", which is not postable; see shared/config/finance-accounts).
-  let treasuryCode = treasuryCoa || null;
-  if (treasuryAccountId) {
-    const { rows } = await client.query("SELECT coa_code FROM treasury_account WHERE treasury_account_id = $1", [treasuryAccountId]);
-    if (!rows[0]) throw new AppError("UNKNOWN_TREASURY_ACCOUNT", "Treasury account not found", 404);
-    treasuryCode = rows[0].coa_code;
-  }
-  if (!treasuryCode) treasuryCode = await accountFor(client, "treasury", treasuryCoa);
-
-  const entryEntityId = entityId || si.entity_id;
-  if (!entryEntityId) throw new AppError("ENTITY_REQUIRED", "entity_id is required to pay (journal posting)", 422);
-
-  await client.query("BEGIN");
-  try {
-    const { entry } = await journalEntry.buildAndInsert(client, {
-      journalCode: "AC", entityId: entryEntityId, entryDate,
-      description: "Payment of supplier invoice " + (si.doc_number || si.supplier_ref || supplierInvoiceId),
-      sourceDocRef: "supplier_invoice_payment:" + supplierInvoiceId, source: "SYSTEM_RULE",
-      lines: buildPaymentLines({ amount: payAmt, supplierAccount: "4011", treasuryAccount: treasuryCode }),
-      validate: true, actor, ip,
-    });
-    const payment = await repo.insertPayment(client, {
-      supplier_invoice_id: supplierInvoiceId,
-      treasury_account_id: treasuryAccountId,
-      amount: payAmt,
-      paid_on: entryDate,
-      entry_id: entry.entry_id,
-      note,
-      created_by: await resolveActorId(client, actor.user_id),
-    });
-    // Recompute from the children (Landing A's rule) and derive the status.
-    const paidNow = await repo.paymentsTotal(client, supplierInvoiceId);
-    const updated = await repo.update(client, supplierInvoiceId, { amount_paid: paidNow, status: nextStatus });
-    await repo.refreshSupplierCache(client, si.supplier_id);
-    await emitEvent(client, { eventTypeKey: "supplier_invoice.paid", moduleKey: events.MODULE, entityRef: ref(supplierInvoiceId), actorUserId: actor.user_id || null, payload: { amount: payAmt, amount_paid: paidNow, status: nextStatus } });
-    await audit(client, { actorUserId: actor.user_id || null, action: "supplier_invoice.paid", moduleKey: events.MODULE, entityRef: ref(supplierInvoiceId), after: { amount: payAmt, amount_paid: paidNow, status: nextStatus, entry_id: entry.entry_id } });
-    await client.query("COMMIT");
-    return { supplier_invoice: updated, payment, amount_paid: paidNow, status: nextStatus, outstanding: Math.round((ttc - paidNow) * 100) / 100 };
-  } catch (err) { await client.query("ROLLBACK"); throw err; }
+  const payment = await repo.insertPayment(client, {
+    supplier_invoice_id: supplierInvoiceId,
+    treasury_account_id: treasuryAccountId,
+    amount: payAmt,
+    paid_on: paidOn,
+    entry_id: entryId,
+    note,
+    created_by: await resolveActorId(client, actor.user_id),
+  });
+  // Recompute from the children (Landing A's rule) and derive the status.
+  const paidNow = await repo.paymentsTotal(client, supplierInvoiceId);
+  const updated = await repo.update(client, supplierInvoiceId, { amount_paid: paidNow, status: nextStatus });
+  await repo.refreshSupplierCache(client, si.supplier_id);
+  await emitEvent(client, { eventTypeKey: "supplier_invoice.paid", moduleKey: events.MODULE, entityRef: ref(supplierInvoiceId), actorUserId: actor.user_id || null, payload: { amount: payAmt, amount_paid: paidNow, status: nextStatus } });
+  await audit(client, { actorUserId: actor.user_id || null, action: "supplier_invoice.paid", moduleKey: events.MODULE, entityRef: ref(supplierInvoiceId), after: { amount: payAmt, amount_paid: paidNow, status: nextStatus, entry_id: entryId } });
+  return { supplier_invoice: updated, payment, amount_paid: paidNow, status: nextStatus, outstanding: Math.round((ttc - paidNow) * 100) / 100 };
 }
 
 /**
@@ -280,4 +249,4 @@ const list = (client, q) => repo.listSI(client, q);
 onApproved.register("supplier_invoice", (client, { id, actor }) =>
   post(client, { supplierInvoiceId: id, entryDate: new Date().toISOString().slice(0, 10), sourceDocRef: "approval:" + id, actor: actor || {}, viaChain: true }));
 
-module.exports = { createDraft, match, post, pay, reverse, get, list };
+module.exports = { createDraft, match, post, recordPayment, reverse, get, list };

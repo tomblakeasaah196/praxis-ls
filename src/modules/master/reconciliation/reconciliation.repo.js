@@ -428,7 +428,48 @@ async function listCashCounts(client, { treasuryAccountId, limit = 24 }) {
 const updateCashCount = (client, id, patch) =>
   updateOne(client, "cash_count", "cash_count_id", id, patch);
 
+/**
+ * The workspace's queue (Transact restructure §7.3): for every active account,
+ * the statement lines nothing explains yet, the counts to attest and to
+ * approve, the reconciliations waiting for a decision, and the last one signed.
+ */
+async function workspaceQueue(client) {
+  const { rows } = await client.query(
+    `SELECT a.treasury_account_id, a.entity_id, a.label, a.kind, a.currency, a.custodian_user_id, a.float_limit,
+            c.code AS category_code, c.requires_custodian,
+            (SELECT count(*) FROM bank_statement_line l
+               JOIN bank_statement s ON s.statement_id = l.statement_id
+              WHERE s.treasury_account_id = a.treasury_account_id
+                AND l.match_status IN ('UNMATCHED', 'SUGGESTED') AND l.duplicate_of IS NULL)::int AS lines_to_match,
+            (SELECT count(*) FROM cash_count k
+              WHERE k.treasury_account_id = a.treasury_account_id AND k.status = 'DRAFT')::int AS counts_to_attest,
+            (SELECT count(*) FROM cash_count k
+              WHERE k.treasury_account_id = a.treasury_account_id AND k.status = 'ATTESTED')::int AS counts_to_approve,
+            (SELECT count(*) FROM reconciliation r
+              WHERE r.treasury_account_id = a.treasury_account_id
+                AND r.status IN ('SUBMITTED_FOR_VALIDATION', 'SUBMITTED_FOR_APPROVAL', 'DRAFT'))::int AS reconciliations_open,
+            GREATEST(
+              (SELECT max(r.period_end) FROM reconciliation r
+                WHERE r.treasury_account_id = a.treasury_account_id AND r.status = 'APPROVED_LOCKED'),
+              (SELECT max(k.counted_on) FROM cash_count k
+                WHERE k.treasury_account_id = a.treasury_account_id AND k.status = 'APPROVED_LOCKED')
+            ) AS last_reconciled_on
+       FROM treasury_account a
+       LEFT JOIN treasury_category c ON c.treasury_category_id = a.category_id
+      WHERE a.is_active
+      ORDER BY a.kind, a.label`,
+  );
+  return rows;
+}
+
+/** The account a count belongs to: a decision's link names the count. */
+async function accountOfCount(client, cashCountId) {
+  const { rows } = await client.query("SELECT treasury_account_id FROM cash_count WHERE cash_count_id = $1", [cashCountId]);
+  return rows[0] ? rows[0].treasury_account_id : null;
+}
+
 module.exports = {
+  workspaceQueue, accountOfCount,
   candidateLines, ledgerBalanceAsAt, unmatchedLedgerLines,
   upsertMatch, getMatch, updateMatch, matchesForLine, clearSuggestions, refreshLineMatchState,
   insertReconciliation, getReconciliation, findOpenReconciliation, listReconciliations, updateReconciliation,

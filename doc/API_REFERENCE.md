@@ -6,8 +6,8 @@ Closes API F-25. Derived from `doc/api-contract.json`, which `check-api-contract
 
 | | |
 |---|---|
-| Routes | 2181 |
-| Modules mounted | 140 |
+| Routes | 2223 |
+| Modules mounted | 143 |
 | API version | v1 |
 
 ## The out-of-band request contract
@@ -43,7 +43,7 @@ What IS true and worth stating: 61 authenticated routes carry no `requirePermiss
 
 ## Routes
 
-All 2181 mounted routes, grouped by path prefix.
+All 2223 mounted routes, grouped by path prefix.
 
 ### `platform/ai-vendors`
 
@@ -607,13 +607,16 @@ All 2181 mounted routes, grouped by path prefix.
 | POST | `/api/tenant/cash-requests/` | — |
 | GET | `/api/tenant/cash-requests/:id` | — |
 | PATCH | `/api/tenant/cash-requests/:id` | — |
+| POST | `/api/tenant/cash-requests/:id/cash-advance` | — |
 | POST | `/api/tenant/cash-requests/:id/close-balance` | — |
 | POST | `/api/tenant/cash-requests/:id/disburse` | — |
 | POST | `/api/tenant/cash-requests/:id/import-costing` | — |
 | POST | `/api/tenant/cash-requests/:id/justify` | — |
 | POST | `/api/tenant/cash-requests/:id/payments/:paymentId/receipt` | — |
 | POST | `/api/tenant/cash-requests/:id/transition` | — |
+| POST | `/api/tenant/cash-requests/from-source` | — |
 | GET | `/api/tenant/cash-requests/kpis` | — |
+| GET | `/api/tenant/cash-requests/paying-accounts` | — |
 
 ### `tenant/catalogue`
 
@@ -1177,7 +1180,7 @@ All 2181 mounted routes, grouped by path prefix.
 | GET | `/api/tenant/financing/:id` | — |
 | PATCH | `/api/tenant/financing/:id` | — |
 | POST | `/api/tenant/financing/:id/drawdown` | — |
-| POST | `/api/tenant/financing/:id/repay` | — |
+| GET | `/api/tenant/financing/summary` | — |
 
 ### `tenant/fuel`
 
@@ -1438,6 +1441,7 @@ All 2181 mounted routes, grouped by path prefix.
 | PATCH | `/api/tenant/mail/connections/:id` | — |
 | POST | `/api/tenant/mail/connections/:id/default` | — |
 | POST | `/api/tenant/mail/connections/:id/disconnect` | — |
+| GET | `/api/tenant/mail/connections/:id/sync` | — |
 | POST | `/api/tenant/mail/connections/:id/sync` | — |
 | POST | `/api/tenant/mail/connections/:id/test` | — |
 | GET | `/api/tenant/mail/context` | — |
@@ -1705,11 +1709,7 @@ All 2181 mounted routes, grouped by path prefix.
 | Method | Path | Body validated |
 |---|---|---|
 | GET | `/api/tenant/office-expenses/` | — |
-| POST | `/api/tenant/office-expenses/` | — |
-| DELETE | `/api/tenant/office-expenses/:id` | — |
 | GET | `/api/tenant/office-expenses/:id` | — |
-| PATCH | `/api/tenant/office-expenses/:id` | — |
-| POST | `/api/tenant/office-expenses/:id/post` | — |
 | GET | `/api/tenant/office-expenses/totals` | — |
 
 ### `tenant/onboarding`
@@ -1769,6 +1769,15 @@ All 2181 mounted routes, grouped by path prefix.
 | PATCH | `/api/tenant/outbound/:id/lines/:lineId` | — |
 | POST | `/api/tenant/outbound/:id/status` | — |
 
+### `tenant/outflows`
+
+| Method | Path | Body validated |
+|---|---|---|
+| GET | `/api/tenant/outflows/` | — |
+| POST | `/api/tenant/outflows/lines/:lineKey/reclassify` | — |
+| GET | `/api/tenant/outflows/reconciliation` | — |
+| GET | `/api/tenant/outflows/summary` | — |
+
 ### `tenant/party-document-types`
 
 | Method | Path | Body validated |
@@ -1778,6 +1787,23 @@ All 2181 mounted routes, grouped by path prefix.
 | DELETE | `/api/tenant/party-document-types/:id` | — |
 | GET | `/api/tenant/party-document-types/:id` | — |
 | PATCH | `/api/tenant/party-document-types/:id` | — |
+
+### `tenant/payment-requests`
+
+| Method | Path | Body validated |
+|---|---|---|
+| GET | `/api/tenant/payment-requests/mine/` | — |
+| POST | `/api/tenant/payment-requests/mine/` | — |
+| GET | `/api/tenant/payment-requests/mine/:id` | — |
+| PATCH | `/api/tenant/payment-requests/mine/:id` | — |
+| GET | `/api/tenant/payment-requests/mine/:id/budget` | — |
+| POST | `/api/tenant/payment-requests/mine/:id/import-costing` | — |
+| POST | `/api/tenant/payment-requests/mine/:id/justify` | — |
+| POST | `/api/tenant/payment-requests/mine/:id/payments/:paymentId/receipt` | — |
+| POST | `/api/tenant/payment-requests/mine/:id/transition` | — |
+| GET | `/api/tenant/payment-requests/mine/files` | — |
+| GET | `/api/tenant/payment-requests/mine/files/:dossierId/costing` | — |
+| GET | `/api/tenant/payment-requests/mine/kpis` | — |
 
 ### `tenant/payroll`
 
@@ -2078,6 +2104,10 @@ All 2181 mounted routes, grouped by path prefix.
 | POST | `/api/tenant/purchase-requests/` | — |
 | GET | `/api/tenant/purchase-requests/:id` | — |
 | POST | `/api/tenant/purchase-requests/:id/transition` | — |
+| GET | `/api/tenant/purchase-requests/mine` | — |
+| POST | `/api/tenant/purchase-requests/mine` | — |
+| GET | `/api/tenant/purchase-requests/mine/:id` | — |
+| POST | `/api/tenant/purchase-requests/mine/:id/submit` | — |
 
 ### `tenant/q-tickets`
 
@@ -2181,6 +2211,7 @@ All 2181 mounted routes, grouped by path prefix.
 | POST | `/api/tenant/reconciliation/lines/:lineId/ignore` | — |
 | GET | `/api/tenant/reconciliation/lines/:lineId/matches` | — |
 | POST | `/api/tenant/reconciliation/lines/:lineId/propose-entry` | — |
+| POST | `/api/tenant/reconciliation/lines/:lineId/record-payment` | — |
 | POST | `/api/tenant/reconciliation/matches` | — |
 | POST | `/api/tenant/reconciliation/matches/:matchId/confirm` | — |
 | POST | `/api/tenant/reconciliation/matches/:matchId/reject` | — |
@@ -2191,6 +2222,7 @@ All 2181 mounted routes, grouped by path prefix.
 | GET | `/api/tenant/reconciliation/statements/:id` | — |
 | POST | `/api/tenant/reconciliation/statements/:id/match` | — |
 | POST | `/api/tenant/reconciliation/statements/preview` | — |
+| GET | `/api/tenant/reconciliation/workspace` | — |
 
 ### `tenant/regie`
 
@@ -2200,11 +2232,17 @@ All 2181 mounted routes, grouped by path prefix.
 | GET | `/api/tenant/regie/:id` | — |
 | POST | `/api/tenant/regie/:id/query` | — |
 | POST | `/api/tenant/regie/:id/retire` | — |
+| POST | `/api/tenant/regie/:id/return-cash` | — |
 | POST | `/api/tenant/regie/:id/unage` | — |
 | POST | `/api/tenant/regie/:id/write-off` | — |
 | POST | `/api/tenant/regie/age-due` | — |
-| POST | `/api/tenant/regie/issue` | — |
+| GET | `/api/tenant/regie/kpis` | — |
 | GET | `/api/tenant/regie/mine` | — |
+| GET | `/api/tenant/regie/mine/:id` | — |
+| POST | `/api/tenant/regie/mine/:id/proof` | — |
+| POST | `/api/tenant/regie/mine/:id/retire` | — |
+| POST | `/api/tenant/regie/mine/:id/return-cash` | — |
+| GET | `/api/tenant/regie/mine/cash-boxes` | — |
 | GET | `/api/tenant/regie/watchlist` | — |
 
 ### `tenant/reports`
@@ -2592,7 +2630,6 @@ All 2181 mounted routes, grouped by path prefix.
 | POST | `/api/tenant/supplier-invoices/` | — |
 | GET | `/api/tenant/supplier-invoices/:id` | — |
 | POST | `/api/tenant/supplier-invoices/:id/match` | — |
-| POST | `/api/tenant/supplier-invoices/:id/pay` | — |
 | POST | `/api/tenant/supplier-invoices/:id/post` | — |
 | POST | `/api/tenant/supplier-invoices/:id/reverse` | — |
 
@@ -2803,6 +2840,26 @@ All 2181 mounted routes, grouped by path prefix.
 | PATCH | `/api/tenant/treasury-categories/:id` | — |
 | POST | `/api/tenant/treasury-categories/:id/active` | — |
 | GET | `/api/tenant/treasury-categories/parents` | — |
+
+### `tenant/treasury-transfers`
+
+| Method | Path | Body validated |
+|---|---|---|
+| GET | `/api/tenant/treasury-transfers/` | — |
+| POST | `/api/tenant/treasury-transfers/` | — |
+| GET | `/api/tenant/treasury-transfers/:id` | — |
+| PATCH | `/api/tenant/treasury-transfers/:id` | — |
+| POST | `/api/tenant/treasury-transfers/:id/approve` | — |
+| POST | `/api/tenant/treasury-transfers/:id/cancel` | — |
+| POST | `/api/tenant/treasury-transfers/:id/receive` | — |
+| POST | `/api/tenant/treasury-transfers/:id/reject` | — |
+| POST | `/api/tenant/treasury-transfers/:id/reopen` | — |
+| POST | `/api/tenant/treasury-transfers/:id/send` | — |
+| POST | `/api/tenant/treasury-transfers/:id/send-and-receive` | — |
+| POST | `/api/tenant/treasury-transfers/:id/slips` | — |
+| POST | `/api/tenant/treasury-transfers/:id/submit` | — |
+| GET | `/api/tenant/treasury-transfers/accounts` | — |
+| GET | `/api/tenant/treasury-transfers/kpis` | — |
 
 ### `tenant/users`
 

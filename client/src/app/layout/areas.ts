@@ -122,6 +122,11 @@ export const AREAS: Area[] = [
       // it to be reachable from My Workspace and not only the account menu.
       // Ungated: it reads only `/mine` endpoints.
       { key: "my-hr", label: "My HR" },
+      // The payments and purchases the person asked for, and the cash they
+      // hold to account for (Transact restructure §8, TRX-70). Here because
+      // anyone may ask and approval is the control: no Finance or Procurement
+      // grant is needed. Ungated: it calls only `/mine` endpoints.
+      { key: "my-requests", label: "My Requests" },
       // Your own signature, name stamp and the seals you may apply, with every
       // signature you made (3 Dec 2026). Here for the same reason as My HR:
       // it is about the person signed in, and the owner asked for it as a tab
@@ -299,13 +304,13 @@ export const AREAS: Area[] = [
     key: "payments",
     label: "Payments",
     basePath: "/payments",
-    // Office Expenses keeps its name until it becomes the Outflows report
-    // (PR 3 of the restructure, TRX-50).
+    // Outflows replaced Office Expenses (PR 3 of the restructure, TRX-50);
+    // /payments/office-expenses redirects to it.
     sections: [
       { key: "requests", label: "Payment Requests" },
       { key: "advances", label: "Cash Advances" },
       { key: "payables", label: "Payables" },
-      { key: "office-expenses", label: "Office Expenses" },
+      { key: "outflows", label: "Outflows" },
     ],
   },
   {
@@ -325,9 +330,12 @@ export const AREAS: Area[] = [
     label: "Treasury",
     basePath: "/treasury",
     // Master Data creates accounts and holds their 360; Treasury operates them
-    // (D15). Transfers (MOD-82) and Reconciliation (MOD-83) join in PR 4.
+    // (D15): the position board, transfers between accounts (MOD-82), the
+    // reconciliation workspace across accounts (MOD-83) and financing.
     sections: [
       { key: "accounts", label: "Accounts" },
+      { key: "transfers", label: "Transfers" },
+      { key: "reconciliation", label: "Reconciliation" },
       { key: "financing", label: "Financing" },
     ],
   },

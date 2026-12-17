@@ -284,3 +284,37 @@ describe("services audit: the form's own rules", () => {
     expect(screen.getByLabelText(/Name \(EN\)/)).not.toBeRequired();
   });
 });
+
+describe("air freight end-to-end test (17 Dec 2026)", () => {
+  const TAX_ROUTES = {
+    "/tax-jurisdictions": [{ jurisdiction_id: "j1", name: "Cameroon" }],
+    "/tax-jurisdictions/j1/codes": [
+      { tax_code_id: "t-sale", code: "TVA_STD", kind: "VAT", rate_percent: 19.25, applies_to: "sales" },
+      { tax_code_id: "t-input", code: "TVA_INPUT_TRANSPORT", kind: "VAT", rate_percent: 19.25, applies_to: "purchases" },
+    ],
+  };
+
+  it("a purchase rule offers the recoverable input VAT, not the sales codes", async () => {
+    aiPosting = false;
+    renderScreen(
+      <DictForm row={{ ...(ROW as object), is_billable: false } as never} onClose={() => {}} onSaved={() => {}} />,
+      { routes: TAX_ROUTES },
+    );
+    // The line's one rule is a Purchase rule: its Tax Code list is the only one on screen.
+    expect(await screen.findByRole("option", { name: /TVA_INPUT_TRANSPORT/ })).toBeInTheDocument();
+    expect(screen.queryByRole("option", { name: /TVA_STD/ })).not.toBeInTheDocument();
+  });
+
+  it("a line that is not a disbursement never saves the hidden supplier VAT pass-through", async () => {
+    aiPosting = false;
+    const user = userEvent.setup();
+    renderScreen(
+      <DictForm row={{ ...(ROW as object), is_billable: false } as never} onClose={() => {}} onSaved={() => {}} />,
+      { routes: TAX_ROUTES },
+    );
+    await user.click(screen.getByRole("button", { name: "Save Changes" }));
+    await waitFor(() => expect(posts.some((p) => p.path.startsWith("/financial-dictionary/di1"))).toBe(true));
+    const body = posts.find((p) => p.path.startsWith("/financial-dictionary/di1"))!.body as Record<string, unknown>;
+    expect(body.disbursement_vat_transparent).toBe(false);
+  });
+});

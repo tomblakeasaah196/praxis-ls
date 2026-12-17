@@ -166,15 +166,8 @@ describe("supplier invoice posting lines balance", () => {
 });
 
 describe("supplier invoice AP payment (10720)", () => {
-  test("buildPaymentLines is Dr supplier / Cr treasury and balanced", () => {
-    const lines = si.buildPaymentLines({ amount: 1000, supplierAccount: "4011", treasuryAccount: "5211" });
-    expect(lines[0]).toEqual({ account_code: "4011", debit: 1000, credit: 0 });
-    expect(lines[1]).toEqual({ account_code: "5211", debit: 0, credit: 1000 });
-  });
-  test("rejects zero amount and missing treasury account", () => {
-    expect(() => si.buildPaymentLines({ amount: 0, treasuryAccount: "5211" })).toThrow();
-    expect(() => si.buildPaymentLines({ amount: 100 })).toThrow();
-  });
+  // buildPaymentLines is gone (15530): an invoice is paid by a payment
+  // request, whose posting is cash_request.rules.directPaymentLines.
   test("payState derives PAID only when payments cover the invoice", () => {
     expect(si.payState(1000, 0)).toBe("POSTED_LOCKED");
     expect(si.payState(1000, 400)).toBe("POSTED_LOCKED");

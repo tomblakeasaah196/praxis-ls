@@ -14,8 +14,8 @@
  * last reconciled with the gap left at that date. Above them, the company's
  * position: what is available, what is between two accounts (585), what is
  * held by people as cash advances (581), and how many accounts have gone more
- * than 30 days without a reconciliation. Money moving in and out of each
- * account joins its card with Transfers (PR 4 of the restructure).
+ * than 30 days without a reconciliation. Each card also shows what is on its
+ * way out of the account and into it (Transfers, MOD-82).
  */
 import { tr } from "@/lib/i18n";
 import { PageHeader } from "@/components/data-list";
@@ -67,6 +67,18 @@ function AccountCard({ a }: { a: api.AccountPosition }) {
           <>
             <dt className="text-muted-foreground">{tr("Gap at That Date")}</dt>
             <dd className="num text-right">{money(a.reconciled_gap, a.currency)}</dd>
+          </>
+        )}
+        {Number(a.in_transit_out || 0) > 0 && (
+          <>
+            <dt className="text-muted-foreground">{tr("In Transit Out")}</dt>
+            <dd className="num text-right">{money(a.in_transit_out, a.currency)}</dd>
+          </>
+        )}
+        {Number(a.in_transit_in || 0) > 0 && (
+          <>
+            <dt className="text-muted-foreground">{tr("In Transit In")}</dt>
+            <dd className="num text-right">{money(a.in_transit_in, a.currency)}</dd>
           </>
         )}
         {a.kind === "CASH" && a.float_limit !== null && (

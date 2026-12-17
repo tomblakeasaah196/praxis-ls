@@ -88,22 +88,6 @@ function matchThreeWay({
 }
 
 /**
- * buildPaymentLines({ amount, supplierAccount, treasuryAccount }) — the AP
- * settlement posting (KB §8.5): Dr supplier (4011) / Cr treasury. Balanced by
- * construction; `treasuryAccount` must be a postable COA code (the caller
- * resolves it through treasury_account.coa_code or accountFor("treasury")).
- */
-function buildPaymentLines({ amount, supplierAccount = "4011", treasuryAccount }) {
-  const amt = round2(Number(amount || 0));
-  if (!(amt > 0)) throw new AppError("BAD_AMOUNT", "payment amount must be > 0", 422);
-  if (!treasuryAccount) throw new AppError("NO_TREASURY_ACCOUNT", "treasury account code is required to pay a supplier invoice", 422);
-  return [
-    { account_code: supplierAccount, debit: amt, credit: 0 },
-    { account_code: treasuryAccount, debit: 0, credit: amt },
-  ];
-}
-
-/**
  * The status an invoice is in once `paid` of `ttc` has been paid — DERIVED,
  * never set by hand, so the state and the payment rows can never disagree
  * (same rule as cash_request.disbursementState, 10719). Over-payment is
@@ -146,4 +130,4 @@ function buildPostingLines({ lines, vatTotal = 0, whtTotal = 0, dossierId = null
   return { lines: legs, amount_ht: round2(htCents / 100), amount_ttc: round2((htCents + vat) / 100) };
 }
 
-module.exports = { matchThreeWay, buildPostingLines, buildPaymentLines, payState };
+module.exports = { matchThreeWay, buildPostingLines, payState };
