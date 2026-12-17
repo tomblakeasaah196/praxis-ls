@@ -17,7 +17,7 @@
 --   CEO      no row needed: the CEO bypasses RBAC
 --
 -- Rerunnable: ON CONFLICT DO NOTHING never widens a row a tenant has already
--- set. On a FRESH tenant no roles exist yet when this runs; seed 9099992 gives
+-- set. On a FRESH tenant no roles exist yet when this runs; seed 9099993 gives
 -- the same grants after 9021 has seeded the defaults.
 -- ============================================================================
 
@@ -39,5 +39,5 @@ ON CONFLICT (role_id, module_key) DO NOTHING;
 --    WHERE module_key IN ('MOD-09','MOD-82','MOD-83') GROUP BY 1;
 --
 -- DOWN
---   Shared with seed 9099992; undo both together, then platform 0148 DOWN:
+--   Shared with seed 9099993; undo both together, then platform 0148 DOWN:
 --   DELETE FROM permission WHERE module_key IN ('MOD-82','MOD-83');

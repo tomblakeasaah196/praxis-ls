@@ -4,7 +4,7 @@
  * Finance splits into Billing, Payments, Accounting and Treasury
  * (doc/TRANSACT_RESTRUCTURE_ENGINEERING_GUIDE.md §3.2): platform 0148 moves
  * MOD-61 to Transact and catalogues MOD-82 and MOD-83; tenant 15520 and seed
- * 9099992 give their first grants. Pinned here so a later edit cannot widen
+ * 9099993 give their first grants. Pinned here so a later edit cannot widen
  * Transfers or drop the copy that keeps reconcilers able to reconcile.
  */
 
@@ -37,7 +37,7 @@ describe("platform 0148", () => {
 
 describe.each([
   "migrations/tenant/15520_treasury_split_permissions.sql",
-  "migrations/seeds/9099992_seed_treasury_split_permissions.sql",
+  "migrations/seeds/9099993_seed_treasury_split_permissions.sql",
 ])("%s", (rel) => {
   const sql = up(rel);
 

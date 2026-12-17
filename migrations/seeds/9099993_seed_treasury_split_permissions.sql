@@ -1,5 +1,5 @@
 -- ============================================================================
--- SEED (per tenant schema): 9099992 Treasury: Transfers (MOD-82) and Treasury:
+-- SEED (per tenant schema): 9099993 Treasury: Transfers (MOD-82) and Treasury:
 -- Reconciliation (MOD-83) for organisations created after tenant migration
 -- 15520 (doc/TRANSACT_RESTRUCTURE_ENGINEERING_GUIDE.md §3.2).
 --
