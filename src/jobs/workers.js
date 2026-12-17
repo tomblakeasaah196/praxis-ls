@@ -106,7 +106,7 @@ const PROCESSORS = [
   // (tests/security/orphan-wiring-sweep.test.js) is what finally said so.
   //
   // The CAPABILITY is not gone. `services/ai/vision.service` is alive and has
-  // three real callers — company-profile refresh, CV scoring, and mail's
+  // real callers: CV scoring, bank statement reading and mail's
   // attachment extraction (§8.6), which is doc-vision delivered somewhere a
   // person can actually reach it. Restoring the chat flow means building its
   // route first, at which point this handler is a `git show` away.
@@ -171,8 +171,6 @@ const PROCESSORS = [
   // passes over the same dossier would race each other's re-baseline.
   { name: "milestone-sla", concurrency: 1, handler: require("./handlers/milestone-sla") },
   { name: "milestone-sla-scheduler", concurrency: 1, handler: require("./handlers/milestone-sla-scheduler") },
-  { name: "company-profile-refresh", concurrency: 1, handler: require("./handlers/company-profile-refresh") },
-  { name: "company-profile-refresh-scheduler", concurrency: 1, handler: require("./handlers/company-profile-refresh-scheduler") },
   { name: "quotation-expiry", concurrency: 1, handler: require("./handlers/quotation-expiry") },
   { name: "quotation-expiry-scheduler", concurrency: 1, handler: require("./handlers/quotation-expiry-scheduler") },
   // Monthly leave accrual (MOD-15, 0696). concurrency 1 per queue: two passes
@@ -1272,10 +1270,17 @@ async function scheduleRecurring() {
     removeOnFail: 20,
   });
   logger.info("ops alert evaluation + retention registered");
-  await enqueue("company-profile-refresh-scheduler", "tick", {}, {
-    repeat: { pattern: "15 2 * * *", tz: "UTC" }, removeOnComplete: true, removeOnFail: 50,
-  });
-  logger.info("nightly company-profile refresh registered");
+  // The Company Profile was retired (ENG-02, 17/12/2026) with its nightly
+  // refresh. BullMQ keeps a repeatable registered until it is removed, and no
+  // worker takes these queues any more, so the tick an earlier release left in
+  // Redis is removed here.
+  for (const name of ["company-profile-refresh-scheduler", "company-profile-refresh"]) {
+    const retired = require("./queue-producer").getQueue(name);
+    for (const r of await retired.getRepeatableJobs()) {
+      await retired.removeRepeatableByKey(r.key);
+      logger.info({ key: r.key, queue: name }, "retired company profile refresh schedule removed");
+    }
+  }
   // A sent quotation past its last valid day becomes EXPIRED (lean revamp PR 4).
   // 00:20 UTC: after the day has ended everywhere the corridor works.
   await enqueue("quotation-expiry-scheduler", "tick", {}, {

@@ -433,7 +433,6 @@ const SAFE_REDO = new Set([
   "mail-ocr-extract",
   "mail-sync",
   "pdf",
-  "company-profile-refresh",
   "help-index",
 ]);
 

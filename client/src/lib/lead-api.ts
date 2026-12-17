@@ -113,7 +113,7 @@ export const clientRow = (clientId: string) =>
   tenant<{ lead_id: string }>(`/leads/clients/${encodeURIComponent(clientId)}/row`, { method: "POST" });
 
 export type ActivityItem = {
-  type: "activity" | "meeting" | "mail" | "quotation" | "stage" | "profile_share";
+  type: "activity" | "meeting" | "mail" | "quotation" | "stage";
   at: string;
   kind?: string | null;
   title?: string | null;

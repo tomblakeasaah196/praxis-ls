@@ -265,7 +265,7 @@ async function ensureRequest(client, row, actor = {}) {
 
 /**
  * The quotation becomes SENT: numbered, captured, the request moved to Quoted,
- * the Company Profile pinned, and the version it revises retired. Shared by
+ * and the version it revises retired. Shared by
  * the plain transition and by Send (quotation.send.js), so a quotation sent
  * either way is the same quotation. Runs inside the caller's transaction.
  */
@@ -280,11 +280,6 @@ async function issue(client, { before, entityId = null, actor = {} }) {
     const { number } = await numbering.allocate(client, { moduleKey: events.MODULE, entityId: eid, date: null });
     fields.doc_number = number;
     if (!before.entity_id) fields.entity_id = eid;
-  }
-  // About Us prints the Company Profile published today, for good (§3.4).
-  if (!before.profile_version_id) {
-    const { rows } = await client.query("SELECT version_id FROM company_profile_version WHERE status = 'PUBLISHED' ORDER BY number DESC LIMIT 1");
-    if (rows[0]) fields.profile_version_id = rows[0].version_id;
   }
   let row = await repo.update(client, before.quotation_id, fields);
   row = await ensureRequest(client, row, actor);

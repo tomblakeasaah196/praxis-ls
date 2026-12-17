@@ -2324,7 +2324,7 @@ validation, helper text. "Could not save it" must not become "Could Not Save
 It".
 
 **The gate decides which is which from the COMPONENT, not the wording.**
-`<Section title>`, `SectionCard title`, `<Panel title>`, `Fieldset legend` (those two are
+`<Panel title>`, `Section title`, `SectionCard title`, `Fieldset legend` (those three are
 local components the gate knows by name, not exports),
 `<HubCrumb area>`, `<Modal title>`, `<KpiTile label>` and `<Stat label>` are
 chrome whatever words they carry; `<EmptyState>`, `<Callout>` and `toast` are

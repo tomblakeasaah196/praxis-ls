@@ -169,11 +169,6 @@ function NextStepCard({
 
 /* ═══════════════════════════════ Activity ═══════════════════════════════ */
 
-const SHARE_SAYS: Record<string, string> = {
-  SHARED: "Company Profile shared",
-  OPENED: "Company Profile opened",
-  DOWNLOADED: "Company Profile downloaded",
-};
 const QUOTE_SAYS: Record<string, string> = {
   SENT: "Quotation sent",
   VIEWED: "Quotation viewed",
@@ -198,8 +193,6 @@ export function activityHeadline(i: ActivityItem): string {
       return `${tr("Mail")}: ${cell(i.title)}`;
     case "quotation":
       return `${tr(QUOTE_SAYS[String(i.kind)] || "Quotation")} ${cell(i.title)}`;
-    case "profile_share":
-      return `${tr(SHARE_SAYS[String(i.kind)] || "Company Profile")}${i.title ? `: ${i.title}` : ""}`;
     case "stage":
       if (i.kind === "STAGE_MOVED") return `${tr("Moved to")} ${stageLabel(i.title)}`;
       return tr(STAGE_SAYS[String(i.kind)] || "Request");
@@ -250,7 +243,6 @@ function ActivityTab({
   function href(i: ActivityItem): string | null {
     if (i.type === "mail") return `/comms/mail?thread=${encodeURIComponent(i.ref.id)}`;
     if (i.type === "quotation") return quotationHref(i.ref.id);
-    if (i.type === "profile_share") return "/sales/company-profile";
     return null;
   }
 

@@ -5,7 +5,6 @@
  * ── THE FIXED LIBRARY ──────────────────────────────────────────────────────
  *
  *   cover         automatic: branding, client, title, reference, date
- *   about_us      the PUBLISHED Company Profile, pinned at send, read-only here
  *   needs         prefilled from the request and the latest discovery; editable
  *   solution      template text (and the discovery's strategy); Draft With AI
  *   scope         template text; editable
@@ -76,7 +75,7 @@ function solutionText(templateBody, discovery) {
 }
 
 /**
- * The nine sections a new quotation starts with. `template.sections` is
+ * The eight sections a new quotation starts with. `template.sections` is
  * key → { enabled, body_en, body_fr }; a key it does not name is on and empty.
  */
 function fromTemplate(template, { request = null, discovery = null, serviceName = null } = {}) {

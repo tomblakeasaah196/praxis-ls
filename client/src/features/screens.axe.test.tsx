@@ -512,13 +512,6 @@ const LEAD_DOSSIER = {
       author_name: "Awa N.",
       ref: { type: "lead_activity", id: "a1" },
     },
-    {
-      type: "profile_share",
-      at: "2026-07-02T11:00:00Z",
-      kind: "OPENED",
-      title: "Paul M.",
-      ref: { type: "company_profile_share", id: "s1" },
-    },
   ],
   requests: [
     {

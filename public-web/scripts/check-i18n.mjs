@@ -107,11 +107,6 @@ const FEATURE_DICTS = [
     mount: "site.corridor",
   },
   {
-    // The shared Company Profile page's furniture, read only by a link holder.
-    file: path.join(SRC, "features/profile/profile-copy.ts"),
-    mount: "site.profile",
-  },
-  {
     // The public quotation link `/q/<token>`, read only by a link holder.
     file: path.join(SRC, "features/quotation/quotation-copy.ts"),
     mount: "site.quotation",

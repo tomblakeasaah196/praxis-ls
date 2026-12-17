@@ -6,8 +6,8 @@ Closes API F-25. Derived from `doc/api-contract.json`, which `check-api-contract
 
 | | |
 |---|---|
-| Routes | 2171 |
-| Modules mounted | 141 |
+| Routes | 2163 |
+| Modules mounted | 139 |
 | API version | v1 |
 
 ## The out-of-band request contract
@@ -43,7 +43,7 @@ What IS true and worth stating: 61 authenticated routes carry no `requirePermiss
 
 ## Routes
 
-All 2171 mounted routes, grouped by path prefix.
+All 2163 mounted routes, grouped by path prefix.
 
 ### `platform/ai-vendors`
 
@@ -490,6 +490,7 @@ All 2171 mounted routes, grouped by path prefix.
 | PUT | `/api/tenant/auth/2fa/frequency` | — |
 | POST | `/api/tenant/auth/2fa/setup` | — |
 | POST | `/api/tenant/auth/2fa/verify` | — |
+| DELETE | `/api/tenant/auth/avatar` | — |
 | POST | `/api/tenant/auth/avatar` | — |
 | POST | `/api/tenant/auth/change-password` | — |
 | GET | `/api/tenant/auth/device` | — |
@@ -697,28 +698,6 @@ All 2171 mounted routes, grouped by path prefix.
 | POST | `/api/tenant/clients/import/preview` | — |
 | GET | `/api/tenant/clients/import/template` | — |
 
-### `tenant/company-profile`
-
-| Method | Path | Body validated |
-|---|---|---|
-| GET | `/api/tenant/company-profile/` | — |
-| DELETE | `/api/tenant/company-profile/draft/cover` | — |
-| POST | `/api/tenant/company-profile/draft/cover` | — |
-| PATCH | `/api/tenant/company-profile/draft/sections/:key` | — |
-| GET | `/api/tenant/company-profile/logos` | — |
-| POST | `/api/tenant/company-profile/logos` | — |
-| POST | `/api/tenant/company-profile/logos/:id/retire` | — |
-| GET | `/api/tenant/company-profile/pdf` | — |
-| GET | `/api/tenant/company-profile/preview` | — |
-| POST | `/api/tenant/company-profile/publish` | — |
-| POST | `/api/tenant/company-profile/refresh` | — |
-| GET | `/api/tenant/company-profile/shares` | — |
-| POST | `/api/tenant/company-profile/shares` | — |
-| GET | `/api/tenant/company-profile/shares/:id/opens` | — |
-| POST | `/api/tenant/company-profile/shares/:id/revoke` | — |
-| GET | `/api/tenant/company-profile/versions` | — |
-| GET | `/api/tenant/company-profile/versions/:id/diff` | — |
-
 ### `tenant/compliance`
 
 | Method | Path | Body validated |
@@ -752,6 +731,7 @@ All 2171 mounted routes, grouped by path prefix.
 | POST | `/api/tenant/contracts/:id/preview` | — |
 | POST | `/api/tenant/contracts/:id/renew` | — |
 | POST | `/api/tenant/contracts/:id/review` | yes |
+| POST | `/api/tenant/contracts/:id/send-to-sign` | — |
 | POST | `/api/tenant/contracts/:id/sign` | — |
 | POST | `/api/tenant/contracts/:id/status` | — |
 | GET | `/api/tenant/contracts/:id/workspace` | — |
@@ -911,7 +891,9 @@ All 2171 mounted routes, grouped by path prefix.
 |---|---|---|
 | GET | `/api/tenant/document-templates/` | — |
 | POST | `/api/tenant/document-templates/:docType/:id/compose` | — |
+| GET | `/api/tenant/document-templates/:docType/:id/pdf` | — |
 | POST | `/api/tenant/document-templates/:docType/:id/send` | — |
+| GET | `/api/tenant/document-templates/:docType/:id/view` | — |
 | GET | `/api/tenant/document-templates/:docType/config` | — |
 | PUT | `/api/tenant/document-templates/:docType/config` | — |
 | POST | `/api/tenant/document-templates/:docType/generate` | — |
@@ -970,6 +952,7 @@ All 2171 mounted routes, grouped by path prefix.
 | DELETE | `/api/tenant/employees/:id/documents/:documentId` | — |
 | PATCH | `/api/tenant/employees/:id/documents/:documentId` | — |
 | POST | `/api/tenant/employees/:id/documents/:documentId/review` | — |
+| POST | `/api/tenant/employees/:id/documents/:documentId/use-as-avatar` | — |
 | GET | `/api/tenant/employees/:id/managers` | — |
 | GET | `/api/tenant/employees/:id/papers` | — |
 | POST | `/api/tenant/employees/:id/papers/link` | — |
@@ -1220,6 +1203,9 @@ All 2171 mounted routes, grouped by path prefix.
 | GET | `/api/tenant/help/videos/:slug/captions/:lang` | — |
 | GET | `/api/tenant/help/videos/:slug/poster` | — |
 | GET | `/api/tenant/help/videos/:slug/stream` | — |
+| GET | `/api/tenant/help/videos/:slug/viewers` | — |
+| POST | `/api/tenant/help/videos/:slug/views` | — |
+| PATCH | `/api/tenant/help/videos/:slug/views/:viewId` | — |
 
 ### `tenant/hr`
 
@@ -1369,6 +1355,9 @@ All 2171 mounted routes, grouped by path prefix.
 | POST | `/api/tenant/leave/mine/:id/cancel` | — |
 | GET | `/api/tenant/leave/mine/balances` | — |
 | POST | `/api/tenant/leave/mine/evidence` | — |
+| GET | `/api/tenant/leave/overrides` | — |
+| PUT | `/api/tenant/leave/overrides` | — |
+| DELETE | `/api/tenant/leave/overrides/:id` | — |
 | GET | `/api/tenant/leave/types` | — |
 | POST | `/api/tenant/leave/types` | — |
 | PATCH | `/api/tenant/leave/types/:id` | — |
@@ -1997,8 +1986,6 @@ All 2171 mounted routes, grouped by path prefix.
 
 | Method | Path | Body validated |
 |---|---|---|
-| GET | `/api/tenant/public/company-profile/:token` | — |
-| GET | `/api/tenant/public/company-profile/:token/pdf` | — |
 | GET | `/api/tenant/public/corridors/` | — |
 | GET | `/api/tenant/public/insights/` | — |
 | GET | `/api/tenant/public/insights/:slug` | — |

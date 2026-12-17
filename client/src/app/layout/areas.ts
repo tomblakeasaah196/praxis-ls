@@ -193,7 +193,6 @@ export const AREAS: Area[] = [
       { key: "quotations", label: "Quotations" },
       { key: "enquiries", label: "General Enquiries" },
       { key: "success-stories", label: "Success Stories" },
-      { key: "company-profile", label: "Company Profile" },
     ],
   },
   {

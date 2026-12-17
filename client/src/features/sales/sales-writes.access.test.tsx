@@ -7,7 +7,7 @@
  * card drew Edit and the next lifecycle step for every role that could read
  * the list, so a reader was offered a sign-off the server refuses.
  *
- * The Company Profile, the enquiry, lead, meeting and quote request surfaces
+ * The enquiry, lead, meeting and quote request surfaces
  * follow the same predicate.
  */
 import { describe, it, expect, vi } from "vitest";

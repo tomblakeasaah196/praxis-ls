@@ -120,12 +120,6 @@ const Quotation = lazy(
   () => import("@/features/quotation/quotation-page"),
   "QuotationPage",
 );
-/* The shared Company Profile: a document for one recipient, reached by a token,
-   like the quotation above and just as rarely visited from any given entry. */
-const Profile = lazy(
-  () => import("@/features/profile/profile-page"),
-  "ProfilePage",
-);
 const Careers = lazy(
   () => import("@/features/careers/careers-page"),
   "CareersPage",
@@ -368,7 +362,6 @@ export function AppRouter() {
         />
         <Route path={p("/q/:token")} element={<Quotation />} />
         <Route path={p("/proposals/:token")} element={<LegacyToken to={p("/q")} />} />
-        <Route path={p("/profile/:token")} element={<Profile />} />
         <Route path={p("/insights")} element={<Insights />} />
         <Route path={p("/insights/:slug")} element={<Insight />} />
         <Route path={p("/careers")} element={<Careers />} />

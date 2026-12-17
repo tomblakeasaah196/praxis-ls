@@ -1649,26 +1649,6 @@
       "title_fr": "Demandes générales"
     },
     {
-      "id": "sales_company_profile",
-      "title": "Company Profile",
-      "route": "/sales/company-profile",
-      "area": "sales",
-      "module_key": "MOD-26",
-      "purpose": "The tenant's company profile: nine fixed sections written in English and French, versions with publish and history, a branded PDF, and tracked share links per recipient or lead. Capacity figures come from the tenant's own data; case stories from published Success Stories.",
-      "actions": [
-        "get_company_profile"
-      ],
-      "title_fr": "Profil d'entreprise",
-      "synonyms": [
-        "plaquette",
-        "plaquette commerciale",
-        "brochure",
-        "company brochure",
-        "présentation de l'entreprise",
-        "about us"
-      ]
-    },
-    {
       "id": "sales_quotations",
       "title": "Quotations",
       "route": "/sales/quotations",
@@ -2722,6 +2702,11 @@
     }
   ],
   "redirects": [
+    {
+      "route": "/sales/company-profile",
+      "to": "/sales/success-stories",
+      "why": "The Company Profile was retired (ENG-02, 17/12/2026); its old address opens Success Stories, which kept the MOD-26 permission."
+    },
     {
       "route": "/settings/website/careers",
       "to": "/settings/website",

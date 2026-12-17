@@ -39,7 +39,6 @@ const HUB_COMPONENT_KEYS: Record<string, string[]> = {
     "opportunities",
     "proposals",
     "quotations",
-    "company-profile",
     "meetings",
     "success-stories",
   ],

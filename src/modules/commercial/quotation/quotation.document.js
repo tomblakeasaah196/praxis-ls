@@ -5,8 +5,8 @@
  *
  * template.service `loadRecord("QUOTATION")` reads the signed fields (number,
  * date, validity, party, lines, totals: the ones canonical.js hashes) and asks
- * this for the rest: the output, the title, the sections, the About Us pages,
- * the case stories and the contact. None of it is hashed, so a quotation
+ * this for the rest: the output, the title, the sections, the case stories and
+ * the contact. (About Us, the Company Profile, left with that module: ENG-02.) None of it is hashed, so a quotation
  * signed before the revamp still reads VALID.
  *
  * Every renderer goes through `render` below or through template.service with
@@ -21,24 +21,11 @@ const quotationSections = require("./quotation.sections");
 
 const has = (v) => v !== undefined && v !== null && String(v).trim() !== "";
 
-/** The published Company Profile pinned on the quotation (else today's), in each language it is offered in. */
-async function aboutUs(client, q, languages) {
-  const profile = require("../../sales/company_profile/company_profile.service");
-  const { rows } = q.profile_version_id
-    ? await client.query("SELECT * FROM company_profile_version WHERE version_id = $1", [q.profile_version_id])
-    : await client.query("SELECT * FROM company_profile_version WHERE status = 'PUBLISHED' ORDER BY number DESC LIMIT 1");
-  const version = rows[0];
-  if (!version) return null;
-  const out = {};
-  for (const lang of languages) out[lang] = await profile.present(client, version, lang);
-  return out;
-}
-
-/** Published stories only, and a client named only with its consent (the profile's own read). */
+/** Published stories only, and a client named only with its consent. */
 async function stories(client, ids) {
   if (!ids.length) return [];
-  const profileRepo = require("../../sales/company_profile/company_profile.repo");
-  const rows = await profileRepo.publishedStories(client, ids);
+  const storyRepo = require("../../sales/success_story/success_story.repo");
+  const rows = await storyRepo.publishedStories(client, ids);
   return rows.map((s) => ({
     id: s.success_story_id,
     title: s.title,
@@ -73,8 +60,7 @@ async function extras(client, q, variant = {}) {
   const sections = await quotationSections.read(client, q.quotation_id);
   const printed = rules.printedKeys(output, sections);
   const storyRow = sections.find((s) => s.section_key === "case_stories");
-  const [about, storyList, who, terms] = await Promise.all([
-    printed.includes("about_us") ? aboutUs(client, q, rules.languagesOf(q)) : null,
+  const [storyList, who, terms] = await Promise.all([
     printed.includes("case_stories") && storyRow ? stories(client, storyRow.story_ids || []) : [],
     contact(client, q),
     q.client_id
@@ -88,7 +74,6 @@ async function extras(client, q, variant = {}) {
     record_language: rules.languageOf(q),
     version: q.version || 1,
     sections,
-    about_us: about,
     stories: storyList,
     contact: who,
     payment_terms_days: days === null || days === undefined ? null : Number(days),
@@ -132,4 +117,4 @@ async function pdf(client, { id, output = null, language = "EN", origin = null, 
   return { buffer: bytes.buffer, name: `${q.doc_number || kind}-${lang.toLowerCase()}.pdf`, doc_id: made.doc_id, language: lang };
 }
 
-module.exports = { extras, prospectParty, render, pdf, aboutUs, stories, contact };
+module.exports = { extras, prospectParty, render, pdf, stories, contact };

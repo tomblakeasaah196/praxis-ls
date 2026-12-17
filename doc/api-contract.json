@@ -1,13 +1,13 @@
 {
   "generated_by": "scripts/check-api-contract.js",
   "api_version": "v1",
-  "modules_mounted": 141,
-  "route_count": 2171,
+  "modules_mounted": 139,
+  "route_count": 2163,
   "tiers": {
-    "public": 98,
-    "self-scoped": 168,
+    "public": 96,
+    "self-scoped": 173,
     "pick-list": 15,
-    "gated": 1890
+    "gated": 1879
   },
   "routes": {
     "DELETE /api/platform/escalation/rules/:id": {
@@ -112,6 +112,12 @@
       "validated": false,
       "tier": "gated"
     },
+    "DELETE /api/tenant/auth/avatar": {
+      "auth": true,
+      "rbac": false,
+      "validated": false,
+      "tier": "self-scoped"
+    },
     "DELETE /api/tenant/auth/passkey/credentials/:credentialId": {
       "auth": true,
       "rbac": false,
@@ -215,12 +221,6 @@
       "tier": "gated"
     },
     "DELETE /api/tenant/clients/:id/registrations/:childId": {
-      "auth": true,
-      "rbac": true,
-      "validated": false,
-      "tier": "gated"
-    },
-    "DELETE /api/tenant/company-profile/draft/cover": {
       "auth": true,
       "rbac": true,
       "validated": false,
@@ -443,6 +443,12 @@
       "tier": "gated"
     },
     "DELETE /api/tenant/leave/holidays/:id": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "DELETE /api/tenant/leave/overrides/:id": {
       "auth": true,
       "rbac": true,
       "validated": false,
@@ -2087,54 +2093,6 @@
       "validated": false,
       "tier": "gated"
     },
-    "GET /api/tenant/company-profile/": {
-      "auth": true,
-      "rbac": true,
-      "validated": false,
-      "tier": "gated"
-    },
-    "GET /api/tenant/company-profile/logos": {
-      "auth": true,
-      "rbac": true,
-      "validated": false,
-      "tier": "gated"
-    },
-    "GET /api/tenant/company-profile/pdf": {
-      "auth": true,
-      "rbac": true,
-      "validated": false,
-      "tier": "gated"
-    },
-    "GET /api/tenant/company-profile/preview": {
-      "auth": true,
-      "rbac": true,
-      "validated": false,
-      "tier": "gated"
-    },
-    "GET /api/tenant/company-profile/shares": {
-      "auth": true,
-      "rbac": true,
-      "validated": false,
-      "tier": "gated"
-    },
-    "GET /api/tenant/company-profile/shares/:id/opens": {
-      "auth": true,
-      "rbac": true,
-      "validated": false,
-      "tier": "gated"
-    },
-    "GET /api/tenant/company-profile/versions": {
-      "auth": true,
-      "rbac": true,
-      "validated": false,
-      "tier": "gated"
-    },
-    "GET /api/tenant/company-profile/versions/:id/diff": {
-      "auth": true,
-      "rbac": true,
-      "validated": false,
-      "tier": "gated"
-    },
     "GET /api/tenant/compliance/": {
       "auth": true,
       "rbac": true,
@@ -2513,6 +2471,18 @@
       "rbac": true,
       "validated": false,
       "tier": "gated"
+    },
+    "GET /api/tenant/document-templates/:docType/:id/pdf": {
+      "auth": true,
+      "rbac": false,
+      "validated": false,
+      "tier": "self-scoped"
+    },
+    "GET /api/tenant/document-templates/:docType/:id/view": {
+      "auth": true,
+      "rbac": false,
+      "validated": false,
+      "tier": "self-scoped"
     },
     "GET /api/tenant/document-templates/:docType/config": {
       "auth": true,
@@ -3150,6 +3120,12 @@
       "validated": false,
       "tier": "self-scoped"
     },
+    "GET /api/tenant/help/videos/:slug/viewers": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
     "GET /api/tenant/hr/discipline/": {
       "auth": true,
       "rbac": true,
@@ -3365,6 +3341,12 @@
       "rbac": false,
       "validated": false,
       "tier": "self-scoped"
+    },
+    "GET /api/tenant/leave/overrides": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
     },
     "GET /api/tenant/leave/types": {
       "auth": true,
@@ -4771,18 +4753,6 @@
       "rbac": true,
       "validated": false,
       "tier": "gated"
-    },
-    "GET /api/tenant/public/company-profile/:token": {
-      "auth": false,
-      "rbac": false,
-      "validated": false,
-      "tier": "public"
-    },
-    "GET /api/tenant/public/company-profile/:token/pdf": {
-      "auth": false,
-      "rbac": false,
-      "validated": false,
-      "tier": "public"
     },
     "GET /api/tenant/public/corridors/": {
       "auth": false,
@@ -6811,12 +6781,6 @@
       "validated": false,
       "tier": "gated"
     },
-    "PATCH /api/tenant/company-profile/draft/sections/:key": {
-      "auth": true,
-      "rbac": true,
-      "validated": false,
-      "tier": "gated"
-    },
     "PATCH /api/tenant/contracts/:id": {
       "auth": true,
       "rbac": true,
@@ -7002,6 +6966,12 @@
       "rbac": true,
       "validated": false,
       "tier": "gated"
+    },
+    "PATCH /api/tenant/help/videos/:slug/views/:viewId": {
+      "auth": true,
+      "rbac": false,
+      "validated": false,
+      "tier": "self-scoped"
     },
     "PATCH /api/tenant/hr/queries/:id": {
       "auth": true,
@@ -8611,48 +8581,6 @@
       "validated": false,
       "tier": "gated"
     },
-    "POST /api/tenant/company-profile/draft/cover": {
-      "auth": true,
-      "rbac": true,
-      "validated": false,
-      "tier": "gated"
-    },
-    "POST /api/tenant/company-profile/logos": {
-      "auth": true,
-      "rbac": true,
-      "validated": false,
-      "tier": "gated"
-    },
-    "POST /api/tenant/company-profile/logos/:id/retire": {
-      "auth": true,
-      "rbac": true,
-      "validated": false,
-      "tier": "gated"
-    },
-    "POST /api/tenant/company-profile/publish": {
-      "auth": true,
-      "rbac": true,
-      "validated": false,
-      "tier": "gated"
-    },
-    "POST /api/tenant/company-profile/refresh": {
-      "auth": true,
-      "rbac": true,
-      "validated": false,
-      "tier": "gated"
-    },
-    "POST /api/tenant/company-profile/shares": {
-      "auth": true,
-      "rbac": true,
-      "validated": false,
-      "tier": "gated"
-    },
-    "POST /api/tenant/company-profile/shares/:id/revoke": {
-      "auth": true,
-      "rbac": true,
-      "validated": false,
-      "tier": "gated"
-    },
     "POST /api/tenant/compliance/:id/resolve": {
       "auth": true,
       "rbac": true,
@@ -8735,6 +8663,12 @@
       "auth": true,
       "rbac": true,
       "validated": true,
+      "tier": "gated"
+    },
+    "POST /api/tenant/contracts/:id/send-to-sign": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
       "tier": "gated"
     },
     "POST /api/tenant/contracts/:id/sign": {
@@ -9020,6 +8954,12 @@
       "tier": "gated"
     },
     "POST /api/tenant/employees/:id/documents/:documentId/review": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "POST /api/tenant/employees/:id/documents/:documentId/use-as-avatar": {
       "auth": true,
       "rbac": true,
       "validated": false,
@@ -9386,6 +9326,12 @@
       "tier": "self-scoped"
     },
     "POST /api/tenant/help/search": {
+      "auth": true,
+      "rbac": false,
+      "validated": false,
+      "tier": "self-scoped"
+    },
+    "POST /api/tenant/help/videos/:slug/views": {
       "auth": true,
       "rbac": false,
       "validated": false,
@@ -12740,6 +12686,12 @@
       "tier": "gated"
     },
     "PUT /api/tenant/leads/settings": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "PUT /api/tenant/leave/overrides": {
       "auth": true,
       "rbac": true,
       "validated": false,

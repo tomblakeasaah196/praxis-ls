@@ -135,8 +135,8 @@ const MODULE_NAMES = {
     ["Messages that arrive from the website and other channels.", "Les messages qui arrivent du site web et des autres canaux."],
   ),
   "MOD-26": M(
-    ["Sales & CRM: Company Profile", "Ventes & CRM: Profil d'entreprise"],
-    ["The company profile and the success stories shown to clients.", "Le profil d'entreprise et les témoignages montrés aux clients."],
+    ["Sales & CRM: Success Stories", "Ventes & CRM: Témoignages"],
+    ["The success stories shown to clients.", "Les témoignages montrés aux clients."],
   ),
   "MOD-27": M(
     ["Sales & CRM: Quotations", "Ventes & CRM: Devis"],

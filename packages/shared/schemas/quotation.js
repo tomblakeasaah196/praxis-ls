@@ -74,9 +74,13 @@ const decline = z
  * editor (PR 6) offers exactly these.
  */
 
-/** The fixed library, in its fixed print order. Nothing reorders it. */
+/**
+ * The fixed library, in its fixed print order. Nothing reorders it. About Us
+ * (the Company Profile) left with that module (ENG-02, 17/12/2026); a stored
+ * about_us row is kept and no longer read.
+ */
 const SECTION_KEYS = Object.freeze([
-  "cover", "about_us", "needs", "solution", "scope", "pricing", "terms", "case_stories", "next_steps",
+  "cover", "needs", "solution", "scope", "pricing", "terms", "case_stories", "next_steps",
 ]);
 /** What a Commercial Extract prints: the letterhead cover, the price and how to say yes. */
 const EXTRACT_SECTIONS = Object.freeze(["cover", "pricing", "terms", "next_steps"]);

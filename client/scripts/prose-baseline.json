@@ -146,7 +146,6 @@
     "client/src/features/procurement/purchase-requests.tsx": 2,
     "client/src/features/procurement/supplier-invoices.tsx": 2,
     "client/src/features/sales/client-quote-requests.tsx": 1,
-    "client/src/features/sales/company-profile-sections.tsx": 2,
     "client/src/features/sales/enquiries.tsx": 1,
     "client/src/features/sales/enquiry-forms.tsx": 1,
     "client/src/features/sales/lead-forms.tsx": 2,
