@@ -27,12 +27,13 @@
  * separate blocks with separate headings.
  */
 import * as React from "react";
-import { tr } from "@/lib/i18n";
+import { tr, tv } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Modal, Field } from "@/components/ui/modal";
 import { Pill } from "@/components/ui/pill";
 import { Callout } from "@/components/ui/callout";
+import { InfoHint } from "@/components/ui/info-hint";
 import { ErrorState, LoadingRow } from "@/components/ui/states";
 import { useResource, errMsg } from "@/lib/use-resource";
 import { dateFmt } from "@/lib/format";
@@ -83,7 +84,7 @@ function ScoreBar({
           has ? "text-foreground" : "text-muted-foreground",
         )}
       >
-        {has ? value : "—"}
+        {has ? value : tr("n/a")}
       </span>
       {note && (
         <p className="col-span-3 -mt-1 micro normal-case text-muted-foreground">
@@ -175,7 +176,7 @@ export function Stars({
         );
       })}
       <span className="ml-1 num text-sm text-muted-foreground">
-        {typeof value === "number" ? `${value}/5` : "—"}
+        {typeof value === "number" ? `${value}/5` : ""}
       </span>
     </div>
   );
@@ -183,18 +184,33 @@ export function Stars({
 
 /* ── The AI assessment block ─────────────────────────────────────────────── */
 
+/**
+ * The AI assessment, short first (REC-04, review of 16/12/2026). It used to
+ * fill a screen before the score: two callouts, the summary, every bar and the
+ * criteria. Now it is the score and at most three short lines (what kind of
+ * score it is, and the summary cut to two lines); Read More opens the rest.
+ * A provisional score still says so on its first line, never only behind Read
+ * More: that is the one thing nobody may miss.
+ *
+ * `withButton`: the vacancy drawer keeps Score with AI here. The candidate page
+ * has it in its header (REC-01), so it passes false.
+ */
 export function Assessment({
   applicant,
   onScored,
+  withButton = true,
 }: {
   applicant: api.Applicant;
   onScored: (next: api.Applicant) => void;
+  withButton?: boolean;
 }) {
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
+  const [more, setMore] = React.useState(false);
   const b = applicant.ai_breakdown || {};
   const provisional = applicant.ai_provisional !== false;
   const scored = typeof applicant.ai_score === "number";
+  const against = b.against_title || null;
 
   async function run() {
     setBusy(true);
@@ -210,99 +226,102 @@ export function Assessment({
     }
   }
 
+  // Line one: what kind of score this is. Warn-toned when it should not be
+  // trusted yet.
+  const kind = !scored
+    ? { warn: false, text: tr("Not scored yet.") }
+    : provisional
+      ? { warn: true, text: tr("Estimate from the form only: the CV has not been read.") }
+      : b.cv_read === false
+        ? { warn: true, text: tr("Scored without the CV: see Read More.") }
+        : {
+            warn: false,
+            text: against
+              ? tv("Full CV read, against {{role}}.", { role: against })
+              : tr("Full CV read."),
+          };
+
   return (
     <section className="rounded-xl border bg-card p-4">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <h3 className="text-sm font-semibold text-foreground">
-            AI assessment{" "}
-            <span className="font-normal text-muted-foreground">
-              {provisional
-                ? "(provisional · heuristic)"
-                : `(full CV read${applicant.ai_model ? ` · ${applicant.ai_model}` : ""})`}
-            </span>
-          </h3>
-          {applicant.ai_scored_at && !provisional && (
-            <p className="micro normal-case text-muted-foreground">
-              Assessed {dateFmt(applicant.ai_scored_at)}
-            </p>
-          )}
+          <h3 className="text-sm font-semibold text-foreground">{tr("AI Assessment")}</h3>
+          <p className={cn("mt-0.5 text-sm", kind.warn ? "text-warn-ink" : "text-muted-foreground")}>
+            {kind.text}
+          </p>
         </div>
         <div className="flex shrink-0 items-baseline gap-1">
           {/* Muted while provisional. The figure is the most persuasive thing on
-              the panel and it has not read the CV yet — it should not look as
+              the panel and it has not read the CV yet: it should not look as
               settled as one that has. */}
-          <span
-            className={cn(
-              "num text-2xl font-semibold",
-              provisional ? "text-muted-foreground" : "text-foreground",
-            )}
-          >
-            {scored ? applicant.ai_score : "—"}
-          </span>
-          <span className="micro">match</span>
+          {scored ? (
+            <>
+              <span
+                className={cn(
+                  "num text-2xl font-semibold",
+                  provisional ? "text-muted-foreground" : "text-foreground",
+                )}
+              >
+                {applicant.ai_score}
+              </span>
+              <span className="micro">{tr("match")}</span>
+            </>
+          ) : null}
         </div>
       </div>
 
-      {provisional && (
-        <div className="mt-3">
-          <Callout tone="warn" title="This score has not read the CV">
-            It is an estimate from the skills, experience and salary the
-            candidate typed in. Run the full assessment before it is used to
-            decide anything.
-          </Callout>
-        </div>
-      )}
-      {!provisional && b.cv_read === false && (
-        <div className="mt-3">
-          {/* Two problems, two owners. "No provider" is an administrator's to
-              fix and has nothing to do with the candidate's file — saying "we
-              could not read it" about a PDF sitting in the vault, marked
-              Verified, sends a recruiter chasing the wrong thing. */}
-          {b.cv_unread_reason === "no_provider" ? (
-            <Callout tone="warn" title="Scored without the CV">
-              No document-reading provider is configured for this workspace, so
-              the CV was never opened — nothing is wrong with the file. An
-              administrator can set one under AI Control. Open the CV below and
-              read it yourself in the meantime.
-            </Callout>
-          ) : (
-            <Callout tone="warn" title="Scored without the CV">
-              The uploaded file could not be read, so this assessment is based
-              on the application form alone. Open it below to check it yourself.
-            </Callout>
-          )}
-        </div>
-      )}
-
       {applicant.ai_summary && (
-        <p className="mt-3 text-sm text-muted-foreground">
+        <p className={cn("mt-2 text-sm text-muted-foreground", !more && "line-clamp-2")}>
           {applicant.ai_summary}
         </p>
       )}
 
-      <div className="mt-4 space-y-2">
-        {(["skills", "experience", "salary_fit", "portfolio"] as const).map(
-          (k) => (
-            <ScoreBar key={k} label={DIMENSION_LABEL[k]} value={b[k]} />
-          ),
-        )}
-        {(b.criteria || []).length > 0 && (
-          <>
-            <p className="pt-2 text-micro font-semibold uppercase tracking-wide text-muted-foreground">
-              Your criteria
+      {more && (
+        <div className="mt-3 space-y-3">
+          {provisional && scored && (
+            <Callout tone="warn" title={tr("This score has not read the CV")}>
+              {tr("It is an estimate from the skills, experience and salary the candidate typed in. Score with AI before it is used to decide anything.")}
+            </Callout>
+          )}
+          {!provisional && b.cv_read === false && (
+            /* Two problems, two owners. "No provider" is an administrator's to
+               fix and has nothing to do with the candidate's file. */
+            <Callout tone="warn" title={tr("Scored without the CV")}>
+              {b.cv_unread_reason === "no_provider"
+                ? tr("No document-reading provider is configured for this workspace, so the CV was never opened: nothing is wrong with the file. An administrator can set one under AI Control. Open the CV and read it yourself in the meantime.")
+                : tr("The uploaded file could not be read, so this assessment is based on the application form alone. Open it to check it yourself.")}
+            </Callout>
+          )}
+          {applicant.ai_scored_at && !provisional && (
+            <p className="micro normal-case text-muted-foreground">
+              {tv("Assessed {{date}}", { date: dateFmt(applicant.ai_scored_at) })}
+              {applicant.ai_model ? ` · ${applicant.ai_model}` : ""}
             </p>
-            {(b.criteria || []).map((c) => (
-              <ScoreBar
-                key={c.label}
-                label={c.label}
-                value={c.score}
-                note={c.note}
-              />
-            ))}
-          </>
-        )}
-      </div>
+          )}
+          <div className="space-y-2">
+            {(["skills", "experience", "salary_fit", "portfolio"] as const).map(
+              (k) => (
+                <ScoreBar key={k} label={DIMENSION_LABEL[k]} value={b[k]} />
+              ),
+            )}
+            {(b.criteria || []).length > 0 && (
+              <>
+                <p className="pt-2 text-micro font-semibold uppercase tracking-wide text-muted-foreground">
+                  {tr("Your Criteria")}
+                </p>
+                {(b.criteria || []).map((c) => (
+                  <ScoreBar
+                    key={c.label}
+                    label={c.label}
+                    value={c.score}
+                    note={c.note}
+                  />
+                ))}
+              </>
+            )}
+          </div>
+        </div>
+      )}
 
       {error && (
         <div className="mt-3">
@@ -310,19 +329,27 @@ export function Assessment({
         </div>
       )}
 
-      <div className="mt-4">
-        <Button
-          size="sm"
-          loading={busy}
-          onClick={run}
-          variant={provisional ? "default" : "outline"}
-        >
-          {provisional ? "Score with AI" : "Re-score"}
-        </Button>
-        <p className="mt-1 micro normal-case text-muted-foreground">
-          Opens the CV and scores it against the job description and your
-          criteria. Takes a few seconds.
-        </p>
+      <div className="mt-3 flex flex-wrap items-center gap-2">
+        {scored && (
+          <Button size="sm" variant="ghost" aria-expanded={more} onClick={() => setMore((m) => !m)}>
+            {more ? tr("Read Less") : tr("Read More")}
+          </Button>
+        )}
+        {withButton && (
+          <>
+            <Button
+              size="sm"
+              loading={busy}
+              onClick={run}
+              variant={provisional ? "default" : "outline"}
+            >
+              {provisional ? tr("Score with AI") : tr("Re-score")}
+            </Button>
+            <InfoHint label={tr("About Score with AI")}>
+              {tr("Opens the CV and scores it against the job description and your criteria. Takes a few seconds.")}
+            </InfoHint>
+          </>
+        )}
       </div>
     </section>
   );
@@ -396,14 +423,12 @@ export function Scorecard({
     <section className="rounded-xl border bg-card p-4">
       <div className="flex items-start justify-between gap-3">
         <div>
-          <h3 className="text-sm font-semibold text-foreground">
+          <h3 className="flex items-center gap-1.5 text-sm font-semibold text-foreground">
             Interview scorecard
+            <InfoHint label={tr("About the Interview Scorecard")}>
+              {tr("The same questions for every candidate for this role, which is what makes their scores comparable. Your overall rating is the average of these.")}
+            </InfoHint>
           </h3>
-          <p className="micro normal-case text-muted-foreground">
-            The same questions for every candidate for this role — which is what
-            makes their scores comparable. Your overall rating is the average of
-            these.
-          </p>
         </div>
         <Button
           size="sm"
@@ -427,7 +452,7 @@ export function Scorecard({
         </div>
       ) : rows.length === 0 ? (
         <p className="mt-3 text-sm text-muted-foreground">
-          No questions yet. Draft a set with AI, then edit it — every candidate
+          No questions yet. Draft a set with AI, then edit it. Every candidate
           for this role gets the same list.
         </p>
       ) : (
@@ -581,7 +606,7 @@ export function ApplicantDrawer({
             <p className="num text-lg font-semibold text-foreground">
               {applicant.rating != null
                 ? `${Number(applicant.rating).toFixed(1)}/5`
-                : "—"}
+                : tr("Not rated")}
             </p>
           </div>
         </header>

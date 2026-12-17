@@ -59,19 +59,17 @@ async function assertNoCycle(client, scopeId, parentScopeId) {
 }
 
 /**
- * The entity must exist in the schema the FK will check — the identity (live)
- * schema, because scope is identity data. Without this the caller got a raw
- * 23503 "Referenced record not found", which is true and tells them nothing:
- * the entity they picked plainly exists, just in the sandbox schema they happen
- * to be viewing. See scope.members.entities.
+ * The entity must exist in the schema the FK will check: the one the department
+ * is written to, the mode's own since 15460. Without this the caller got a raw
+ * 23503 "Referenced record not found", which is true and tells them nothing.
+ * See scope.members.entities. The code is kept: clients may still read it.
  */
 async function assertEntityResolvable(client, entityId) {
   if (!entityId) return;
   if (!(await members.entityExists(client, entityId))) {
     throw new AppError(
       "ENTITY_NOT_IN_IDENTITY_SCHEMA",
-      "That corporate entity doesn't exist in the live schema, where scopes are stored. " +
-        "If you're in TEST mode, switch to LIVE or leave the entity blank for a tenant-wide scope.",
+      "That company is not in this mode's records. Pick one from the list, or leave it blank for a company-wide department.",
       422,
     );
   }
@@ -80,11 +78,10 @@ async function assertEntityResolvable(client, entityId) {
 /**
  * Set (or clear) the employee who heads a department (14940).
  *
- * Runs on the IDENTITY connection, where the scope row lives. The employee is
- * NOT looked up here: they live in the env-selected schema, so the route checks
- * them on req.tenantDb first and hands over an id it has already seen (see
- * scope.routes.js and 14940 for why there is no foreign key). Unlike a parent
- * change, a head changes nobody's access, so the grant cache is left alone.
+ * Runs on the env-selected connection, where the department row and its
+ * employees both live since 15460; the route checks the employee first (see
+ * assertHeadOnStaff). Unlike a parent change, a head changes nobody's access,
+ * so the grant cache is left alone.
  */
 async function setHead(client, { id, employeeId = null, actor = {} }) {
   const row = await base.update(client, { id, patch: { head_employee_id: employeeId || null }, actor });
@@ -94,9 +91,9 @@ async function setHead(client, { id, employeeId = null, actor = {} }) {
 
 /**
  * The head must be somebody on the chart: an employee in the ENV-SELECTED
- * schema who has not left. Run on req.tenantDb, before setHead runs on the
- * identity connection. A clear 422 rather than a head the chart then cannot
- * draw (it resolves heads against the people it shows).
+ * schema who has not left. Run on req.tenantDb, before setHead. A clear 422
+ * rather than a head the chart then cannot draw (it resolves heads against the
+ * people it shows).
  */
 async function assertHeadOnStaff(tenantClient, employeeId) {
   const { rows } = await tenantClient.query(

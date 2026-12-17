@@ -43,6 +43,7 @@ import { pageShell } from "@/lib/layout";
 import { money, dateFmt } from "@/lib/format";
 import { cn } from "@/lib/cn";
 import { useCan, useCanMove } from "@/lib/route-access";
+import { testNoEmailDone, testSendsNoEmail } from "@/lib/test-mail";
 import { transitionActions } from "@praxis/shared";
 import { Button } from "@/components/ui/button";
 import { Callout } from "@/components/ui/callout";
@@ -533,9 +534,13 @@ export function ContractPage() {
   async function sendToSign() {
     const ok = await confirm({
       title: tr("Send the contract to sign?"),
-      body: tr(
-        "They get a link by email to read and sign it, with a code sent to the same address. No account is needed. The link lasts 7 days, and sending again replaces it.",
-      ),
+      body: testSendsNoEmail()
+        ? tr(
+            "This is Test mode, so no email is sent: the signing request is made and shows on the Signing tab, and nobody receives the link. In Live they get it by email.",
+          )
+        : tr(
+            "They get a link by email to read and sign it, with a code sent to the same address. No account is needed. The link lasts 7 days, and sending again replaces it.",
+          ),
       confirmLabel: tr("Send"),
       cancelLabel: tr("Cancel"),
     });
@@ -544,7 +549,8 @@ export function ContractPage() {
       const r = await api.sendContractToSign(contractId);
       setRequestsKey((k) => k + 1);
       setTab("signing");
-      toast.success(tr("Sent to {email}.").replace("{email}", r.sent_to));
+      if (testSendsNoEmail()) toast.info(testNoEmailDone());
+      else toast.success(tr("Sent to {email}.").replace("{email}", r.sent_to));
     });
   }
 

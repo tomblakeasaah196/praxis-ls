@@ -13,9 +13,8 @@ module.exports = {
     res.json({ data: row });
   }),
   create: asyncHandler(async (req, res) => {
-    // Department is a scope (0490). Resolved on the identity client because the
-    // scope tree lives in the live schema while this row does not — see
-    // shared/rbac/department-scope.js.
+    // Department is a scope (0490), checked against the mode's own departments
+    // (15460): see shared/rbac/department-scope.js.
     const b = await withDepartment(req, req.body);
     const data = await req.tenantDb((c) => service.createDraft(c, { requestedBy: b.requested_by, department: b.department, scopeId: b.scope_id, justification: b.justification, lines: b.lines, actor: actor(req) }));
     res.status(201).json({ data });

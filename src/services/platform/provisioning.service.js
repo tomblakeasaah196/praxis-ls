@@ -556,7 +556,7 @@ async function mirrorUsersOnMigrate(slug) {
     const { mirrored } = await mirrorUsersIntoSandbox(cli);
     if (mirrored) logger.info({ slug, mirrored }, "mirrored users into sandbox");
     const people = await copyLivePeopleIntoSandbox(cli);
-    if (people.entities || people.employees || people.accounts) {
+    if (people.entities || people.employees || people.accounts || people.departments) {
       logger.info({ slug, ...people }, "copied live people into sandbox");
     }
   } catch (err) {

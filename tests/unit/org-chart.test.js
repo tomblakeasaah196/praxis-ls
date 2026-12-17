@@ -83,23 +83,23 @@ describe("assemble: every employee, account or not", () => {
 });
 
 describe("GET /employees/org-chart", () => {
-  test("departments from the identity schema, people from the env schema, never nested", async () => {
+  test("departments and people both from the env schema (15460), never from LIVE", async () => {
     const order = [];
     const req = {
-      identityDb: jest.fn(async (fn) => {
-        order.push("identity");
-        return fn({ query: async () => ({ rows: DEPTS }) });
+      identityDb: jest.fn(async () => {
+        throw new Error("the chart must not read LIVE's departments in TEST");
       }),
       tenantDb: jest.fn(async (fn) => {
         order.push("tenant");
-        return fn({ query: async () => ({ rows: PEOPLE }) });
+        return fn({ query: async (sql) => ({ rows: /FROM scope/.test(sql) ? DEPTS : PEOPLE }) });
       }),
       query: {},
     };
     const res = { json: jest.fn() };
     await controller.orgChart(req, res, (e) => { throw e; });
-    // The chart, then the person-card fields: three reads, none nested.
-    expect(order).toEqual(["identity", "tenant", "tenant"]);
+    // The chart, then the person-card fields: two reads, none nested.
+    expect(order).toEqual(["tenant", "tenant"]);
+    expect(req.identityDb).not.toHaveBeenCalled();
     const { data } = res.json.mock.calls[0][0];
     expect(data.people).toHaveLength(3);
     expect(data.people.some((p) => !p.has_account)).toBe(true);
@@ -200,17 +200,19 @@ describe("a move on the chart is the ordinary employee edit", () => {
   });
 
   test("a manager-only patch leaves the department alone", async () => {
-    const req = { identityDb: jest.fn() };
+    const req = { tenantDb: jest.fn(), identityDb: jest.fn() };
     const body = { reports_to: "p-boss" };
     expect(await withDepartment(req, body)).toBe(body);
-    expect(req.identityDb).not.toHaveBeenCalled();
+    expect(req.tenantDb).not.toHaveBeenCalled();
   });
 
-  test("a department patch still resolves the scope and refreshes the name", async () => {
+  test("a department patch resolves the scope in the mode's own schema (15460) and refreshes the name", async () => {
     const req = {
-      identityDb: jest.fn(async (fn) => fn({ query: async () => ({ rows: [{ scope_id: "d-ops", name: "Operations" }] }) })),
+      identityDb: jest.fn(),
+      tenantDb: jest.fn(async (fn) => fn({ query: async () => ({ rows: [{ scope_id: "d-ops", name: "Operations" }] }) })),
     };
     expect(await withDepartment(req, { scope_id: "d-ops" })).toEqual({ scope_id: "d-ops", department: "Operations" });
+    expect(req.identityDb).not.toHaveBeenCalled();
   });
 });
 

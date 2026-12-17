@@ -194,3 +194,80 @@ d("the sandbox follows live people, one way (14250)", () => {
     expect((await one("SELECT count(*)::int AS n FROM sandbox.employee WHERE employee_id = $1", [emp.employee_id])).n).toBe(0);
   });
 });
+
+/**
+ * 15460 (ORG-01, review of 16/12/2026): departments follow TEST and LIVE like
+ * everything else. A department added in TEST stayed on LIVE, because `scope`
+ * was read and written on the live schema whatever the mode. Now LIVE's
+ * departments are copied one way into the sandbox under the same ids, and a
+ * TEST department never reaches LIVE.
+ */
+d("the sandbox follows live departments, one way (15460)", () => {
+  const dtag = `D${tag}`;
+
+  beforeAll(async () => {
+    pool = pool && !pool.ended ? pool : new Pool({ connectionString: process.env.DATABASE_URL, max: 2 });
+  });
+
+  afterAll(async () => {
+    if (!pool || pool.ended) return;
+    await q("DELETE FROM live.scope WHERE code LIKE $1 AND parent_scope_id IS NOT NULL", [`${dtag}%`]);
+    await q("DELETE FROM live.scope WHERE code LIKE $1", [`${dtag}%`]);
+    await q("DELETE FROM sandbox.scope WHERE code LIKE $1 AND parent_scope_id IS NOT NULL", [`${dtag}%`]);
+    await q("DELETE FROM sandbox.scope WHERE code LIKE $1", [`${dtag}%`]);
+    await pool.end();
+  });
+
+  test("a live department appears in TEST under the same id, marked as a copy, with its parent", async () => {
+    const top = await one("INSERT INTO live.scope (code, name) VALUES ($1, $2) RETURNING scope_id", [`${dtag}TOP`, `Top ${dtag}`]);
+    const child = await one(
+      "INSERT INTO live.scope (code, name, parent_scope_id) VALUES ($1, $2, $3) RETURNING scope_id",
+      [`${dtag}CH`, `Child ${dtag}`, top.scope_id],
+    );
+    const copy = await one("SELECT name, parent_scope_id, copied_from_live_at FROM sandbox.scope WHERE scope_id = $1", [child.scope_id]);
+    expect(copy).toMatchObject({ name: `Child ${dtag}`, parent_scope_id: top.scope_id });
+    expect(copy.copied_from_live_at).toBeInstanceOf(Date);
+    expect((await one("SELECT copied_from_live_at FROM live.scope WHERE scope_id = $1", [child.scope_id])).copied_from_live_at).toBeNull();
+
+    // A live rename reaches the copy (live wins).
+    await q("UPDATE live.scope SET name = $2 WHERE scope_id = $1", [child.scope_id, `Renamed ${dtag}`]);
+    expect((await one("SELECT name FROM sandbox.scope WHERE scope_id = $1", [child.scope_id])).name).toBe(`Renamed ${dtag}`);
+  });
+
+  test("a department made in TEST never reaches LIVE, on create or edit", async () => {
+    const t = await one("INSERT INTO sandbox.scope (code, name) VALUES ($1, $2) RETURNING scope_id", [`${dtag}TST`, `Customer Care ${dtag}`]);
+    await q("UPDATE sandbox.scope SET name = $2 WHERE scope_id = $1", [t.scope_id, `Customer Care ${dtag} 2`]);
+    expect((await one("SELECT count(*)::int AS n FROM live.scope WHERE scope_id = $1 OR code = $2", [t.scope_id, `${dtag}TST`])).n).toBe(0);
+  });
+
+  test("a TEST department holding a real one's code gives it up with -T", async () => {
+    const t = await one("INSERT INTO sandbox.scope (code, name) VALUES ($1, 'TEST first') RETURNING scope_id", [`${dtag}SAME`]);
+    const real = await one("INSERT INTO live.scope (code, name) VALUES ($1, 'Real') RETURNING scope_id", [`${dtag}SAME`]);
+    expect((await one("SELECT code FROM sandbox.scope WHERE scope_id = $1", [t.scope_id])).code).toBe(`${dtag}SAME-T`);
+    expect((await one("SELECT name FROM sandbox.scope WHERE scope_id = $1", [real.scope_id])).name).toBe("Real");
+  });
+
+  test("a live delete removes the copy, but not a department TEST has taken over", async () => {
+    const a = await one("INSERT INTO live.scope (code, name) VALUES ($1, 'Gone') RETURNING scope_id", [`${dtag}GONE`]);
+    await q("DELETE FROM live.scope WHERE scope_id = $1", [a.scope_id]);
+    expect((await one("SELECT count(*)::int AS n FROM sandbox.scope WHERE scope_id = $1", [a.scope_id])).n).toBe(0);
+
+    // "Move it to TEST only": TEST takes the copy over, then LIVE lets it go.
+    const b = await one("INSERT INTO live.scope (code, name) VALUES ($1, 'Kept in TEST') RETURNING scope_id", [`${dtag}KEEP`]);
+    await q("UPDATE sandbox.scope SET copied_from_live_at = NULL WHERE scope_id = $1", [b.scope_id]);
+    await q("DELETE FROM live.scope WHERE scope_id = $1", [b.scope_id]);
+    expect((await one("SELECT name FROM sandbox.scope WHERE scope_id = $1", [b.scope_id])).name).toBe("Kept in TEST");
+  });
+
+  test("the backfill fills gaps only: a TEST edit to a copy survives it", async () => {
+    const r = await one("INSERT INTO live.scope (code, name) VALUES ($1, 'Backfilled') RETURNING scope_id", [`${dtag}BF`]);
+    await q("DELETE FROM sandbox.scope WHERE scope_id = $1", [r.scope_id]);
+    const out = await one("SELECT departments FROM live.sandbox_backfill_scopes_from_live()");
+    expect(out.departments).toBeGreaterThanOrEqual(1);
+    expect((await one("SELECT name FROM sandbox.scope WHERE scope_id = $1", [r.scope_id])).name).toBe("Backfilled");
+
+    await q("UPDATE sandbox.scope SET name = 'Edited in TEST' WHERE scope_id = $1", [r.scope_id]);
+    await one("SELECT departments FROM live.sandbox_backfill_scopes_from_live()");
+    expect((await one("SELECT name FROM sandbox.scope WHERE scope_id = $1", [r.scope_id])).name).toBe("Edited in TEST");
+  });
+});

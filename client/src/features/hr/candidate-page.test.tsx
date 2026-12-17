@@ -14,7 +14,7 @@
  *   - The KPI band never adds the AI's number to the interviewers' stars.
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { screen } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import { apiClientMock, authContextMock, renderScreen } from "@/test/screen-harness";
@@ -26,6 +26,11 @@ vi.mock("@/app/auth/auth-context", async () => authContextMock());
 vi.mock("@/lib/candidate-api", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/candidate-api")>()),
   updateInterview: vi.fn(async () => ({})),
+}));
+/* Scoring is recorded (REC-01); everything else in hr-api is the real one. */
+vi.mock("@/lib/hr-api", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/hr-api")>()),
+  scoreApplicant: vi.fn(async () => ({ ai_score: 77 })),
 }));
 /* The mail composer is its own suite; this probe stands in for it and sends. */
 vi.mock("./candidate/use-composer", async () => {
@@ -48,6 +53,7 @@ vi.mock("./candidate/use-composer", async () => {
 import { CandidatePage } from "./candidate-page";
 import type { Candidate } from "@/lib/candidate-api";
 import * as candidateApi from "@/lib/candidate-api";
+import * as hrApi from "@/lib/hr-api";
 
 const ID = "c1";
 const base: Candidate = {
@@ -118,6 +124,48 @@ describe("CandidatePage", () => {
     expect(screen.queryByRole("combobox", { name: "Stage" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Schedule Interview/ })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /^Email$/ })).not.toBeInTheDocument();
+  });
+
+  /* REC-01 (review of 16/12/2026): Score with AI sat at the bottom of a long
+     assessment, and was missing for open applications. It is in the header
+     now, beside Email and Schedule Interview, one click away. */
+  describe("Score with AI in the header", () => {
+    beforeEach(() => vi.mocked(hrApi.scoreApplicant).mockClear());
+
+    it("scores a candidate against their own role in one click", async () => {
+      const user = userEvent.setup();
+      open(base);
+      await user.click(await screen.findByRole("button", { name: "Score with AI" }));
+      expect(hrApi.scoreApplicant).toHaveBeenCalledWith("v1", ID);
+      expect(await screen.findByText("Scored: 77% match.")).toBeInTheDocument();
+    });
+
+    it("asks an open application which role, then scores against it", async () => {
+      const user = userEvent.setup();
+      open(
+        { ...base, vacancy_id: null, status: "TALENT_POOL", vacancy_title: null },
+        {
+          "/vacancies": [
+            { vacancy_id: "v-closed", title: "Clerk", status: "CLOSED" },
+            { vacancy_id: "v-open", title: "Customs Declarant", status: "OPEN" },
+          ],
+        },
+      );
+      await user.click(await screen.findByRole("button", { name: "Score with AI" }));
+      const dialog = await screen.findByRole("dialog", { name: "Score Against a Role" });
+      const role = await screen.findByLabelText("Role");
+      // Only open roles are offered.
+      expect(role).toHaveTextContent("Customs Declarant");
+      expect(role).not.toHaveTextContent("Clerk");
+      await user.click(within(dialog).getByRole("button", { name: "Score with AI" }));
+      expect(hrApi.scoreApplicant).toHaveBeenCalledWith("v-open", ID);
+    });
+
+    it("is not offered to a colleague a note mentioned", async () => {
+      open({ ...base, access: "grant", granted_until: "2026-12-15T00:00:00Z" });
+      expect(await screen.findByText("Shared with you")).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Score with AI" })).not.toBeInTheDocument();
+    });
   });
 
   it("shows a Word CV in a sandboxed frame", async () => {

@@ -14,7 +14,7 @@
  * makeService model one table, and this is the join.
  *
  * Membership is IDENTITY data, like roles and grants: the controller runs it on
- * req.identityDb (scope.controller.js is makeController(..., { identity: true }))
+ * req.identityDb (the membership routes in scope.routes.js pin it there)
  * so a user's org position is the same under LIVE and TEST. Writing it to the
  * env schema would give someone a different place in the company depending on
  * which environment toggle they had flipped.
@@ -67,7 +67,15 @@ async function listForUser(client, userId) {
  */
 async function addMember(client, { scopeId, userId, actor = {} }) {
   const scope = await client.query("SELECT scope_id FROM scope WHERE scope_id = $1", [scopeId]);
-  if (!scope.rows.length) throw new AppError("NOT_FOUND", "Scope not found", 404);
+  // Membership is LIVE's (identity), and since 15460 TEST may hold departments
+  // of its own: one of those is the likely reason for a miss here.
+  if (!scope.rows.length) {
+    throw new AppError(
+      "NOT_FOUND",
+      "That unit is not in Live. Access is given in Live's units only, so a department made in Test cannot carry access.",
+      404,
+    );
+  }
   const user = await client.query("SELECT user_id FROM app_user WHERE user_id = $1", [userId]);
   if (!user.rows.length) throw new AppError("NOT_FOUND", "User not found", 404);
 
@@ -162,19 +170,11 @@ async function options(client) {
 }
 
 /**
- * Corporate entities AS THE SCOPE TABLE SEES THEM.
- *
- * `scope` is identity data and is written through req.identityDb, so
- * `scope.entity_id REFERENCES corporate_entity(entity_id)` always resolves
- * against the LIVE schema. The ordinary /entities endpoint reads through
- * req.tenantDb — the env-selected schema — so under TEST it lists
- * `sandbox.corporate_entity`, whose rows have different UUIDs. Picking one there
- * and saving produced a raw 23503 ("Referenced record not found") that named
- * nothing useful.
- *
- * Hence this: the scope screen's entity picker reads the same schema the FK will
- * check. Same shape as the master-data list so the client can swap endpoints
- * without changing its type.
+ * Corporate entities AS THE SCOPE TABLE SEES THEM: the companies of the schema
+ * a department is written to, so the picker offers only what the foreign key
+ * `scope.entity_id` will accept. Run on the same connection as the department
+ * writes (req.tenantDb since 15460). Same shape as the master-data list so the
+ * client can swap endpoints without changing its type.
  */
 async function entities(client) {
   const { rows } = await client.query(

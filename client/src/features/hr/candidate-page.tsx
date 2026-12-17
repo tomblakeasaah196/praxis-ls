@@ -41,7 +41,7 @@ import { EmptyState, ErrorState, LoadingRow } from "@/components/ui/states";
 import { AccessLink } from "@/components/ui/access-link";
 import { Record360Header } from "@/components/record-360";
 import { useToast } from "@/components/ui/toast";
-import { CalendarIcon, MailIcon } from "@/components/ui/icons";
+import { CalendarIcon, MailIcon, SparklesIcon } from "@/components/ui/icons";
 import { useResource, errMsg } from "@/lib/use-resource";
 import { useUrlTab } from "@/lib/use-url-tab";
 import { useIsDesktop } from "@/lib/use-media-query";
@@ -49,6 +49,7 @@ import { useCan, useCanOpenRoute } from "@/lib/route-access";
 import { useAuth } from "@/app/auth/auth-context";
 import { dateFmt, dateTimeFmt } from "@/lib/format";
 import * as api from "@/lib/candidate-api";
+import { listVacancies, scoreApplicant } from "@/lib/hr-api";
 import { FilePreview } from "./candidate/file-preview";
 import { NotesPanel } from "./candidate/notes-panel";
 import { InterviewsPanel, ScheduleDialog } from "./candidate/interviews-panel";
@@ -127,6 +128,74 @@ function HireDialog({
   );
 }
 
+/**
+ * An open application (talent pool, no role) is scored against a role the
+ * recruiter picks (owner's decision, 17/12/2026, REC-01). The candidate stays
+ * where they are; the score names the role it was measured against.
+ */
+function ScoreRoleDialog({
+  candidate,
+  onClose,
+  onScore,
+}: {
+  candidate: api.Candidate;
+  onClose: () => void;
+  onScore: (vacancyId: string) => Promise<void>;
+}) {
+  const roles = useResource(() => listVacancies(), []);
+  const open = (roles.data || []).filter((v) => v.status === "OPEN");
+  const [picked, setPicked] = React.useState(candidate.ai_breakdown?.against_vacancy_id || "");
+  const [busy, setBusy] = React.useState(false);
+  const chosen = picked || open[0]?.vacancy_id || "";
+  async function score() {
+    if (!chosen) return;
+    setBusy(true);
+    try {
+      await onScore(chosen);
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <Dialog
+      open
+      onClose={onClose}
+      title={tr("Score Against a Role")}
+      footer={
+        <>
+          <Button variant="outline" onClick={onClose}>
+            {tr("Cancel")}
+          </Button>
+          <Button loading={busy} disabled={!chosen} onClick={() => void score()}>
+            {tr("Score with AI")}
+          </Button>
+        </>
+      }
+    >
+      {roles.loading && <LoadingRow />}
+      {roles.error && <ErrorState message={roles.error} />}
+      {roles.data && open.length === 0 ? (
+        <EmptyState title={tr("No open roles to score against. Open a vacancy first.")} />
+      ) : (
+        roles.data && (
+          <Field
+            label={tr("Role")}
+            about={tr("This is an open application, so it has no role of its own. Pick the role to score the CV against.")}
+          >
+            <Select value={chosen} onChange={(e) => setPicked(e.target.value)}>
+              {open.map((v) => (
+                <option key={v.vacancy_id} value={v.vacancy_id}>
+                  {v.title || tr("Untitled role")}
+                </option>
+              ))}
+            </Select>
+          </Field>
+        )
+      )}
+    </Dialog>
+  );
+}
+
 export function CandidatePage() {
   const { applicantId = "" } = useParams<{ applicantId: string }>();
   const isDesktop = useIsDesktop();
@@ -167,7 +236,9 @@ export function CandidatePage() {
     | { kind: "schedule" }
     | { kind: "request" }
     | { kind: "hire" }
+    | { kind: "score-role" }
   >(null);
+  const [scoring, setScoring] = React.useState(false);
   const [pendingInvite, setPendingInvite] = React.useState<string | null>(null);
   const composer = useComposer(applicantId, () => {
     if (pendingInvite) {
@@ -204,6 +275,31 @@ export function CandidatePage() {
       toast.error(errMsg(e));
     }
   }
+
+  /**
+   * Score with AI, one click from the header (REC-01): the candidate's own
+   * role, or for an open application the role picked in ScoreRoleDialog.
+   */
+  async function scoreWith(vacancyId: string) {
+    if (!candidate) return;
+    setScoring(true);
+    try {
+      const row = await scoreApplicant(vacancyId, candidate.applicant_id);
+      setDialog(null);
+      toast.success(
+        typeof row?.ai_score === "number"
+          ? tv("Scored: {{n}}% match.", { n: String(row.ai_score) })
+          : tr("Scored."),
+      );
+      refresh();
+    } catch (e) {
+      toast.error(errMsg(e));
+    } finally {
+      setScoring(false);
+    }
+  }
+  const scoreNow = () =>
+    candidate.vacancy_id ? void scoreWith(candidate.vacancy_id) : setDialog({ kind: "score-role" });
 
   const list = interviews.data || [];
   const upcoming = list
@@ -310,6 +406,15 @@ export function CandidatePage() {
                   {tr("Email")}
                 </Button>
               )}
+              <Button
+                size="sm"
+                variant="outline"
+                icon={<SparklesIcon width={16} height={16} />}
+                loading={scoring}
+                onClick={scoreNow}
+              >
+                {tr("Score with AI")}
+              </Button>
               <Button size="sm" icon={<CalendarIcon width={16} height={16} />} onClick={() => setDialog({ kind: "schedule" })}>
                 {tr("Schedule Interview")}
               </Button>
@@ -327,7 +432,15 @@ export function CandidatePage() {
         <KpiTile
           label={tr("AI Match")}
           value={typeof candidate.ai_score === "number" ? `${candidate.ai_provisional === false ? "" : "~"}${candidate.ai_score}%` : tr("Not scored")}
-          hint={candidate.ai_provisional === false ? tr("Full CV read") : tr("Estimate, CV not read")}
+          hint={
+            candidate.ai_breakdown?.against_title
+              ? tv("Against {{role}}", { role: candidate.ai_breakdown.against_title })
+              : candidate.ai_provisional === false
+                ? tr("Full CV read")
+                : typeof candidate.ai_score === "number"
+                  ? tr("Estimate, CV not read")
+                  : undefined
+          }
           tone={candidate.ai_provisional === false ? "accent" : "warn"}
         />
         <KpiTile
@@ -426,6 +539,9 @@ export function CandidatePage() {
             refresh();
           }}
         />
+      )}
+      {dialog?.kind === "score-role" && (
+        <ScoreRoleDialog candidate={candidate} onClose={() => setDialog(null)} onScore={scoreWith} />
       )}
       {composer.element}
     </section>

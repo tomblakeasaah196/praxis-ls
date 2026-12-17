@@ -2,13 +2,14 @@
  * The Organisation chart (People & HR › Organisation, owner's decision of
  * 4 Dec 2026): every employee in HR records, placed in the company structure.
  *
- * ── TWO SCHEMAS, ONE PICTURE ────────────────────────────────────────────────
+ * ── ONE SCHEMA, ONE PICTURE ─────────────────────────────────────────────────
  * The structure is the `scope` tree (company → branch → department, joined by
- * `parent_scope_id`). It is identity data in the LIVE schema, the same in LIVE
- * and TEST. The people are `employee` rows, business data in the env-selected
- * schema. There is no join between the two (0490 explains why there is no FK
- * either), so the HTTP handler reads each on its own connection and this file
- * puts them together in `assemble`, which is pure and is what the tests pin.
+ * `parent_scope_id`); the people are `employee` rows. Since 15460 (ORG-01)
+ * both are business data in the env-selected schema: TEST holds a one-way copy
+ * of LIVE's departments plus its own, so a department added in TEST is drawn
+ * in TEST only. They are still read as two lists and put together in
+ * `assemble`, which is pure and is what the tests pin (0490 explains why there
+ * is no FK from employee to scope).
  *
  * ── EVERY EMPLOYEE, ACCOUNT OR NOT ──────────────────────────────────────────
  * The Security › Scopes organigramme drew `user_scope`: app users placed in a
@@ -40,7 +41,7 @@
 "use strict";
 const { shownAvatar } = require("../../../shared/people/shown-avatar");
 
-/** Departments as the chart draws them. Run on the IDENTITY connection. */
+/** Departments as the chart draws them. Run on the env-selected connection (15460). */
 async function departmentRows(client) {
   const { rows } = await client.query(
     `SELECT scope_id, code, name, parent_scope_id, head_employee_id

@@ -1,6 +1,7 @@
 /**
  * Copy live PEOPLE into the sandbox — live employees, the companies they belong
- * to, and the link from each provisioned account to its employee.
+ * to, the link from each provisioned account to its employee, and (since 15460)
+ * the departments they sit in.
  *
  * WHY (owner decision, 2026-09-29). "The sandbox shows real employees, but the
  * live never shows sandbox." A person hired in LIVE has to be there when someone
@@ -55,11 +56,21 @@ async function copyLivePeopleIntoSandbox(client) {
     "SELECT entities, employees, accounts FROM live.sandbox_backfill_from_live()",
   );
   const r = rows[0] || {};
-  return {
+  const out = {
     entities: Number(r.entities) || 0,
     employees: Number(r.employees) || 0,
     accounts: Number(r.accounts) || 0,
   };
+  // Then the departments (15460), after the companies they name. Checked, not
+  // assumed, for the same reason as the people backfill above.
+  const { rows: has } = await client.query(
+    "SELECT to_regprocedure('live.sandbox_backfill_scopes_from_live()') IS NOT NULL AS ok",
+  );
+  if (has[0] && has[0].ok === true) {
+    const { rows: d } = await client.query("SELECT departments FROM live.sandbox_backfill_scopes_from_live()");
+    out.departments = Number(d[0] && d[0].departments) || 0;
+  }
+  return out;
 }
 
 module.exports = { copyLivePeopleIntoSandbox };

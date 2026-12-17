@@ -10,12 +10,12 @@
  * branch / department a user belongs to" and which approvals already route
  * through.
  *
- * WHY THIS HELPER EXISTS. `scope` is identity data pinned to the LIVE schema,
- * while the three tables carrying `scope_id` are business data written to the
- * env-selected schema. So there is no foreign key (see 0489/0490 for why one
- * would be unsatisfiable under TEST) and no cross-schema join available. The
- * reference therefore has to be validated in code, on the identity client, and
- * every caller must do it the same way — hence one place rather than three.
+ * WHY THIS HELPER EXISTS. There is no foreign key from the three tables to
+ * `scope` (0490 explains why), so the reference is validated in code, and every
+ * caller must do it the same way: hence one place rather than three. Since
+ * 15460 (ORG-01) the departments live in the env-selected schema beside the
+ * rows that name them, so the check runs on req.tenantDb: a department made in
+ * TEST is accepted in TEST and unknown in LIVE.
  *
  * The pairing rule: `scope_id` is the meaning, `department` is a display
  * snapshot taken at write time (the pattern 0477 used for line items). Callers
@@ -28,9 +28,10 @@
 const { AppError } = require("../../utils/errors");
 
 /**
- * Resolve a department reference against the identity schema.
+ * Resolve a department reference against the mode's own departments.
  *
- * @param {object} identityClient  a client on the LIVE/identity schema
+ * @param {object} identityClient  a client on the env-selected schema (the name
+ *                                 is kept for its callers; see withDepartment)
  * @param {object} input           { scope_id?, department? }
  * @returns {Promise<{scope_id: string|null, department: string|null}>}
  *
@@ -61,9 +62,9 @@ async function resolveDepartment(identityClient, { scope_id = null, department =
 }
 
 /**
- * Controller-side convenience: resolve on req.identityDb and merge into a body.
- * Keeps the three call sites to one line each and guarantees they all read the
- * identity schema rather than whichever environment the user is viewing.
+ * Controller-side convenience: resolve on req.tenantDb and merge into a body.
+ * Keeps the three call sites to one line each. Call it BEFORE the controller's
+ * own req.tenantDb callback, never inside it (see middleware/tenant-context).
  */
 async function withDepartment(req, body = {}) {
   // A body that names neither field is a partial edit about something else (a
@@ -75,7 +76,7 @@ async function withDepartment(req, body = {}) {
   // which is what the old merge wrote too.
   const has = (k) => Object.prototype.hasOwnProperty.call(body || {}, k);
   if (!has("scope_id") && !has("department")) return body;
-  const resolved = await req.identityDb((c) =>
+  const resolved = await req.tenantDb((c) =>
     resolveDepartment(c, { scope_id: body.scope_id, department: body.department }),
   );
   return { ...body, ...resolved };
