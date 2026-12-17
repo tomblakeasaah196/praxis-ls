@@ -623,12 +623,15 @@ const CASES = {
       "name", "role", "sendCode", "codeLabel", "digit", "resend", "how",
       "card.STAMP", "card.DRAWN", "draw", "clear", "sign", "confirm",
       "declineTitle", "declineNote", "declineSend", "signedBy", "verify",
+      "ship.title", "ship.ready", "ship.pickup", "ship.delivery", "ship.name",
+      "ship.phone", "ship.calendar", "ship.send", "ship.skip",
     ],
     PROSE: [
-      "rolePlaceholder", "codeSent", "resent", "agree", "confirmBody", "accepted",
+      "codeSent", "resent", "agree", "confirmBody", "accepted",
       "declined", "failed", "answeredAlready", "expired", "otp.OTP_INVALID",
       "otp.OTP_EXPIRED", "otp.OTP_EXHAUSTED", "otp.OTP_NOT_ISSUED", "otp.OTP_COOLDOWN",
-      "otp.OTP_REQUIRED", "unavailable", "unavailableHint",
+      "otp.OTP_REQUIRED", "unavailable", "unavailableHint", "signingUnavailable",
+      "ship.body", "ship.datePlaceholder",
     ],
   },
   "site.quote": {
@@ -644,7 +647,7 @@ const CASES = {
       "durationLESS_THAN_7_DAYS", "durationDAYS_7_TO_14", "durationDAYS_15_TO_30",
       "durationOVER_30_DAYS", "durationUNKNOWN", "weight", "projectCargo",
       "attachment", "fileRemove", "notes", "submit", "steps.*.t", "modeSTORAGE",
-      "stepDocuments",
+      "stepDocuments", "deliveryAddress",
     ],
     PROSE: [
       "sub", "bandLead", "servicePlaceholder", "originPlaceholder",
@@ -656,7 +659,7 @@ const CASES = {
       "errService", "errOrigin", "errDestination", "errIncoterm", "errWarehouse",
       "errName", "errEmail", "sending", "sent", "reference", "err", "limited",
       "privacy", "requiredNote", "steps.*.d", "modeSTORAGEHint",
-      "stepHint_documents",
+      "stepHint_documents", "deliveryAddressPlaceholder", "errDeliveryAddress",
     ],
   },
   "site.quoteSteps": {
