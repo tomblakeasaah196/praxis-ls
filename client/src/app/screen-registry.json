@@ -682,6 +682,7 @@
         "set_employee_active",
         "request_employee_documents",
         "review_employee_document",
+        "use_passport_photo_as_avatar",
         "set_employee_papers_settings"
       ],
       "title_fr": "Employés"

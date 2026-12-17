@@ -498,4 +498,4 @@ async function archiveDocument(client, { id, actor = {} }) {
 }
 
 module.exports = { capture, fetchBytes, getByRef, get, list, listPaged, listLibrary, withRemovable, getLibraryRow, namedDocument, shapeLibraryRow, libraryTiles, versionsOf, newVersionOf,
-  recordAccess, activityPage, docActivity, assertDocumentAccess, readerReach, assertDocumentReach, mayRead, createDocument, archiveDocument, resolveStatus, hasBytes };
+  recordAccess, activityPage, docActivity, assertDocumentAccess, readerReach, assertDocumentReach, mayRead, createDocument, archiveDocument, resolveStatus, hasBytes, sniffContentType };

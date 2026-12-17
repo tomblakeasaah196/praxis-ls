@@ -35,6 +35,7 @@
 const { getSetting } = require("../../shared/config/settings");
 const { isValidTimeZone } = require("../dashboard/workspace/workspace.time");
 const { AppError } = require("../../utils/errors");
+const { shownAvatar } = require("../../shared/people/shown-avatar");
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /** How far ahead an approved leave is worth mentioning ("Away from 15/12"). */
@@ -87,7 +88,7 @@ async function personRow(client, { userId = null, employeeId = null }) {
     `SELECT u.user_id, u.email AS login_email,
             e.employee_id, e.entity_id,
             COALESCE(e.full_name, u.full_name) AS full_name,
-            COALESCE(u.avatar_ref, e.avatar_ref) AS avatar_ref,
+            ${shownAvatar("u", "e")} AS avatar_ref,
             e.job_title, e.department, e.email, e.phone_mobile, e.phone_desk,
             e.place_of_work, e.hired_on, e.expected_start_time, e.expected_end_time,
             s.name AS department_name,

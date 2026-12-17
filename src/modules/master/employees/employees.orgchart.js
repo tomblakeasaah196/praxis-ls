@@ -38,6 +38,7 @@
  * a person who hides it reads as unknown, not as offline.
  */
 "use strict";
+const { shownAvatar } = require("../../../shared/people/shown-avatar");
 
 /** Departments as the chart draws them. Run on the IDENTITY connection. */
 async function departmentRows(client) {
@@ -74,7 +75,7 @@ async function peopleRows(client) {
 async function cardRows(client) {
   const { rows } = await client.query(
     `SELECT DISTINCT ON (e.employee_id)
-            e.employee_id, e.avatar_ref, e.email, e.phone_mobile, e.phone_desk,
+            e.employee_id, ${shownAvatar("au", "e")} AS avatar_ref, e.email, e.phone_mobile, e.phone_desk,
             au.user_id,
             (au.user_id IS NOT NULL AND EXISTS (
                SELECT 1 FROM live.user_preference hp

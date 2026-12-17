@@ -8,12 +8,14 @@ const service = require("./employees.service");
 const validator = require("./employees.validator");
 const orgchart = require("./employees.orgchart");
 const papers = require("./employees.papers.service");
+const avatar = require("./employees.avatar");
 const { z } = require("zod");
 
 // Employee papers (15280): the HTTP forms, with the ids the routes take from
 // their paths. One definition of a valid request, review and settings save.
 const aiPapersRequest = validator.schemas.papersRequest.extend({ employee_id: z.string().guid() });
 const aiPapersReview = validator.schemas.papersReview.extend({ employee_id: z.string().guid(), document_id: z.string().guid() });
+const aiUseAsAvatar = z.object({ employee_id: z.string().guid(), document_id: z.string().guid() }).strict();
 
 module.exports = {
   entity: "employee",
@@ -36,6 +38,7 @@ module.exports = {
     { key: "request_employee_documents", service: (c, p, actor) => papers.requestDocuments(c, { employeeId: p.employee_id, documentTypeIds: p.document_type_ids, note: p.note || null, dueOn: p.due_on || null, actor }), schema: aiPapersRequest, permission: { module: "MOD-02", action: "edit" }, confirm: true, describe: "Ask an employee for one or more staff papers by staff document type id (employee_papers_settings lists them). They are emailed a secure link to send them; the answer also carries the link (link_url) for HR to send by chat when no email is on file. A paper already asked for is refused." },
     { key: "review_employee_document", service: (c, p, actor) => papers.reviewDocument(c, { employeeId: p.employee_id, documentId: p.document_id, decision: p.decision, note: p.note || null, fields: { document_number: p.document_number, issued_on: p.issued_on, expires_on: p.expires_on }, actor }), schema: aiPapersReview, permission: { module: "MOD-02", action: "edit" }, confirm: true, describe: "Accept or reject a file an employee sent (employee_papers lists them under to_check). Rejecting needs a note, which the employee reads, and asks them again. A type that expires needs expires_on (YYYY-MM-DD) to accept." },
     { key: "set_employee_papers_settings", service: (c, p, actor) => papers.saveSettings(c, { items: p.items, actor }), schema: validator.schemas.papersSettings, permission: { module: "MOD-02", action: "edit" }, confirm: true, describe: "Choose the company's must-have staff papers: items [{document_type_id, is_required, employee_scope ALL | DRIVERS | FOREIGN}]. Every employee's papers state is recomputed." },
+    { key: "use_passport_photo_as_avatar", service: (c, p, actor) => avatar.useAsAvatar(c, { employeeId: p.employee_id, documentId: p.document_id, actor }), schema: aiUseAsAvatar, permission: { module: "MOD-02", action: "edit" }, confirm: true, describe: "Make an employee's Passport photograph (a staff document of type EMP_PHOTO with a scan, by document_id from the employee's documents) their HR photo. It shows wherever they have no picture of their own, and stays their fallback if they remove theirs. A photo the employee sent waits for HR to accept it first." },
     { key: "set_employee_active", service: (c, p, actor) => service.setActive(c, { id: p.employee_id, is_active: p.is_active, actor }), schema: validator.schemas.aiSetActive, permission: { module: "MOD-02", action: "edit" }, confirm: true, describe: "Activate or deactivate an employee by id." },
   ],
 };

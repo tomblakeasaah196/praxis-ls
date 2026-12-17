@@ -16,6 +16,7 @@
 
 const { getClient } = require("../../config/redis");
 const { logger } = require("../../config/logger");
+const { shownAvatarOfUser } = require("../people/shown-avatar");
 
 const AUTH_TTL_S = 30;
 const GRANTS_TTL_S = 30;
@@ -224,7 +225,10 @@ async function getAuthUser(client, userId) {
             u.email,
             u.full_name AS display_name,
             u.employee_id,
-            u.avatar_ref,
+            -- The photo shown for them (own picture, else the HR photo), and
+            -- their own alone: My Security offers Remove only for that one.
+            ${shownAvatarOfUser("u")} AS avatar_ref,
+            u.avatar_ref AS own_avatar_ref,
             u.status,
             COALESCE(
               array_agg(DISTINCT ur.role_id) FILTER (WHERE ur.role_id IS NOT NULL),

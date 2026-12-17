@@ -1668,9 +1668,12 @@ export type Employee = {
   base_salary?: number | string | null;
   is_active?: boolean | null;
   is_driver?: boolean | null;
-  /** Profile photo, a `/media/...` URL (0300). Rendered as the avatar wherever
-   *  this person is listed; absent means the initials disc. */
+  /** The HR photo, a `/media/...` URL (0300): the one the company keeps on
+   *  the staff record, set from the Passport photograph (Use as Avatar). */
   avatar_ref?: string | null;
+  /** The photo people see: the person's own picture, else the HR photo
+   *  (shared/people/shown-avatar.js). Absent means the initials disc. */
+  shown_avatar_ref?: string | null;
 
   /* ── Civil identity (12763). Everything a work contract names somebody by.
    * `maiden_name` is asked for only when gender is FEMALE and the marital
@@ -1800,6 +1803,8 @@ export type EmployeeDocument = {
   rejection_reason?: string | null;
   notes?: string | null;
   created_at?: string | null;
+  /** This Passport photograph is the person's HR photo (Use as Avatar). */
+  is_avatar?: boolean | null;
 };
 /** What the wizard and the documents tab post. `file_data_url` is optional on
  *  purpose: a scan is a verification gate, not a creation gate (12764), so a
@@ -1990,6 +1995,36 @@ export const updateEmployeeDocument = (
 export const removeEmployeeDocument = (id: string, documentId: string) =>
   tenant<EmployeeDocument>(`/employees/${id}/documents/${documentId}`, {
     method: "DELETE",
+  });
+
+/** The Passport photograph is a staff document of this type. */
+export const PASSPORT_PHOTO_CODE = "EMP_PHOTO";
+
+/**
+ * Whether a staff document can become the HR photo: a Passport photograph
+ * with its scan that HR has not turned down, and not one the person sent that
+ * waits for HR's check. The server applies the same rule (employees.avatar.js).
+ */
+export function canUseAsAvatar(d: EmployeeDocument): boolean {
+  if (d.document_type_code !== PASSPORT_PHOTO_CODE) return false;
+  if (!d.vault_id || !d.has_file) return false;
+  if (d.verification_status === "REJECTED" || d.verification_status === "EXPIRED") return false;
+  if (d.source === "EMPLOYEE" && d.verification_status === "PENDING") return false;
+  return true;
+}
+
+export type UseAsAvatarResult = {
+  employee_id: string;
+  avatar_ref: string;
+  shown_avatar_ref: string;
+  /** They have a picture of their own, which still shows first. */
+  has_own_picture: boolean;
+};
+
+/** Use as Avatar: the Passport photograph becomes the person's HR photo. */
+export const avatarFromDocument = (id: string, documentId: string) =>
+  tenant<UseAsAvatarResult>(`/employees/${id}/documents/${documentId}/use-as-avatar`, {
+    method: "POST",
   });
 
 /* Employee papers (15280): the must-have list, requests and checks */

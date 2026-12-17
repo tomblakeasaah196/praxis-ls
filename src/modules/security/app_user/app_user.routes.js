@@ -103,6 +103,8 @@ authRouter.get("/me", authMiddleware, controller.me);
 authRouter.post("/logout", authMiddleware, controller.logout);
 // Self-service profile picture upload (base64 data URL → /media, sets avatar_ref).
 authRouter.post("/avatar", authMiddleware, validator.avatar, controller.setAvatar);
+// Remove it: they fall back to the HR photo on their staff record.
+authRouter.delete("/avatar", authMiddleware, controller.removeAvatar);
 // A 6-digit TOTP is a 10^6 space on a ~30s window — the tightest limiter here.
 // A recovery code (14401) rides the SAME route under the SAME limiter, so the
 // way back in is never a quieter door than the one it backs up.

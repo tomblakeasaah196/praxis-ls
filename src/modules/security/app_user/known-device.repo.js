@@ -1,4 +1,5 @@
 "use strict";
+const { shownAvatarOfUser } = require("../../../shared/people/shown-avatar");
 
 /**
  * user_known_device (14230) — the devices the server remembers for the sign-in
@@ -37,7 +38,7 @@ async function upsert(client, { deviceHash, userId, label = null, credentialId =
  */
 async function latestAccount(client, deviceHash) {
   const { rows } = await client.query(
-    `SELECT u.email, u.full_name, u.avatar_ref,
+    `SELECT u.email, u.full_name, ${shownAvatarOfUser("u")} AS avatar_ref,
             ARRAY(SELECT c.credential_id FROM webauthn_credential c
                    WHERE c.user_id = d.user_id AND c.credential_id = ANY(d.passkey_ids)
                    ORDER BY c.last_used_at DESC NULLS LAST) AS passkeys,

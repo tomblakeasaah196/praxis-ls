@@ -6,6 +6,7 @@
  */
 "use strict";
 const { insertOne, getById, page, updateOne, TOTAL_COL, splitTotal } = require("../../../shared/db/query-helpers");
+const { shownAvatar } = require("../../../shared/people/shown-avatar");
 
 const insert = (client, data) => insertOne(client, "employee", data);
 
@@ -30,12 +31,14 @@ async function get(client, id) {
             m.full_name AS manager_name, m.job_title AS manager_job_title,
             u.user_id AS account_user_id, u.email AS account_email,
             u.username AS account_username, u.status AS account_status,
-            u.last_login_at AS account_last_login_at
+            u.last_login_at AS account_last_login_at,
+            -- avatar_ref stays the HR photo; this is the one people see.
+            ${shownAvatar("u", "e")} AS shown_avatar_ref
        FROM employee e
        LEFT JOIN corporate_entity ce ON ce.entity_id = e.entity_id
        LEFT JOIN employee m ON m.employee_id = e.reports_to
        LEFT JOIN LATERAL (
-         SELECT au.user_id, au.email, au.username, au.status, au.last_login_at
+         SELECT au.user_id, au.email, au.username, au.status, au.last_login_at, au.avatar_ref
            FROM app_user au
           WHERE au.employee_id = e.employee_id
           ORDER BY au.created_at ASC
@@ -118,11 +121,11 @@ async function listPage(client, q = {}) {
   const { rows } = await client.query(
     `SELECT e.*, ce.legal_name AS entity_name, ce.code AS entity_code,
             u.user_id AS account_user_id, u.email AS account_email,
-            u.status AS account_status, ${TOTAL_COL}
+            u.status AS account_status, ${shownAvatar("u", "e")} AS shown_avatar_ref, ${TOTAL_COL}
        FROM employee e
        LEFT JOIN corporate_entity ce ON ce.entity_id = e.entity_id
        LEFT JOIN LATERAL (
-         SELECT au.user_id, au.email, au.status
+         SELECT au.user_id, au.email, au.status, au.avatar_ref
            FROM app_user au
           WHERE au.employee_id = e.employee_id
           ORDER BY au.created_at ASC
@@ -415,8 +418,13 @@ async function listDocuments(client, employeeId) {
   const { rows } = await client.query(
     `SELECT d.*, t.code AS document_type_code, t.name AS document_type_name,
             t.requires_expiry,
-            v.storage_path IS NOT NULL AS has_file, v.original_name
+            v.storage_path IS NOT NULL AS has_file, v.original_name,
+            -- This scan is the HR photo: Use as Avatar names the scan in the
+            -- photo's storage key (employees.avatar.js avatarKey).
+            (d.vault_id IS NOT NULL AND e.avatar_ref IS NOT NULL
+              AND strpos(e.avatar_ref, '/emp_' || e.employee_id::text || '_' || d.vault_id::text || '_') > 0) AS is_avatar
        FROM employee_document d
+       JOIN employee e ON e.employee_id = d.employee_id
        LEFT JOIN party_document_type t ON t.document_type_id = d.document_type_id
        LEFT JOIN document_vault v ON v.doc_id = d.vault_id
       WHERE d.employee_id = $1 AND d.is_active = true
@@ -428,6 +436,27 @@ async function listDocuments(client, employeeId) {
 
 const insertDocument = (client, data) => insertOne(client, "employee_document", data);
 const getDocument = (client, id) => getById(client, "employee_document", "document_id", id);
+
+/** One staff document with its type's code (Use as Avatar checks it is a Passport photograph). */
+async function getDocumentWithType(client, id) {
+  const { rows } = await client.query(
+    `SELECT d.*, t.code AS document_type_code
+       FROM employee_document d
+       LEFT JOIN party_document_type t ON t.document_type_id = d.document_type_id
+      WHERE d.document_id = $1`,
+    [id],
+  );
+  return rows[0] || null;
+}
+
+/** The logins that belong to a person, with each one's own picture. */
+async function loginsOf(client, employeeId) {
+  const { rows } = await client.query(
+    "SELECT user_id, avatar_ref FROM app_user WHERE employee_id = $1 AND status = 'ACTIVE' ORDER BY created_at ASC",
+    [employeeId],
+  );
+  return rows;
+}
 const updateDocument = (client, id, fields) =>
   updateOne(client, "employee_document", "document_id", id, fields, "*", null, { touch: "updated_at" });
 
@@ -493,7 +522,7 @@ module.exports = {
   insert, get, getBare, update, list, listPage, departments, roster, drivers, countReferences,
   directReports, teamOf, managerChain, wouldCycle,
   allocateStaffNo, staffNoPrefix,
-  documentTypes, documentTypeByCode, listDocuments, insertDocument, getDocument,
+  documentTypes, documentTypeByCode, listDocuments, insertDocument, getDocument, getDocumentWithType, loginsOf,
   updateDocument, archiveDocument,
   listAllowances, listAllAllowances, insertAllowance, getAllowance, updateAllowance, deleteAllowance,
   accountsFor,

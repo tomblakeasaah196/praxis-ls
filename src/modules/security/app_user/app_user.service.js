@@ -940,7 +940,11 @@ async function me(client, user) {
     email: user.email,
     display_name: user.display_name,
     employee_id: user.employee_id || null,
+    // The photo they are shown with: their own picture, else the HR photo
+    // (shared/people/shown-avatar.js). has_own_avatar says whether the first
+    // is set, so My Security offers Remove only for a picture that is theirs.
     avatar_url: user.avatar_ref || null,
+    has_own_avatar: Boolean(await repo.ownAvatar(client, user.user_id)),
     // Primary role for the account menu; "+N" hints at additional roles.
     role: roles.length ? (roles.length > 1 ? `${roles[0]} +${roles.length - 1}` : roles[0]) : null,
     ai_enabled,
@@ -981,7 +985,23 @@ async function setAvatar(client, { userId, dataUrl, slug }) {
   const row = await repo.setAvatar(client, userId, stored.public_url);
   await identityCache.invalidateUser(userId); // so the new avatar shows on next request
   await audit(client, { actorUserId: userId, action: "app_user.avatar_set", moduleKey: events.MODULE, entityRef: "app_user:" + userId });
-  return { avatar_url: (row && row.avatar_ref) || stored.public_url };
+  return { avatar_url: (row && row.avatar_ref) || stored.public_url, has_own_avatar: true };
+}
+
+/**
+ * Remove the person's own picture (owner, 17/12/2026). They fall back to the
+ * HR photo, the one the company keeps on their staff record, and only to
+ * initials when HR has none. The stored file is left where it is: other
+ * people's screens may still hold its URL until they next load.
+ */
+async function removeAvatar(client, { userId }) {
+  const before = await repo.ownAvatar(client, userId);
+  if (before) {
+    await repo.setAvatar(client, userId, null);
+    await audit(client, { actorUserId: userId, action: "app_user.avatar_removed", moduleKey: events.MODULE, entityRef: "app_user:" + userId, before: { avatar_ref: before } });
+  }
+  await identityCache.invalidateUser(userId);
+  return { avatar_url: await repo.hrAvatar(client, userId), has_own_avatar: false };
 }
 
 /**
@@ -2049,6 +2069,7 @@ module.exports = {
   me,
   logout,
   setAvatar,
+  removeAvatar,
   requestPasswordReset,
   resetPassword,
   issueInvite,

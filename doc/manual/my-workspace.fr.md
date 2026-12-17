@@ -2021,6 +2021,14 @@ autres.
 
 Votre image est recadrée en carré autour de votre visage.
 
+Pour revenir en arrière, appuyez sur **Remove Picture** (« Retirer la photo »). Vous apparaissez alors avec
+la photo que les RH conservent sur votre dossier, ou avec vos initiales s'ils n'en ont pas. **Picture
+removed. You now show with the photo on your HR record.** s'affiche en dessous.
+
+Les RH peuvent faire de la photo d'identité de votre dossier votre photo. Elle s'affiche partout où vous
+n'avez pas choisi la vôtre : une image choisie ici passe toujours en premier, et la photo RH revient si
+vous retirez la vôtre.
+
 ### Configurer une clé d'accès {#ws-security-passkey}
 
 Une clé d'accès appartient à un seul appareil : votre ordinateur portable a la sienne, votre téléphone a la
