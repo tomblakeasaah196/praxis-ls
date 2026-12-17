@@ -54,9 +54,9 @@ const subFamiliesOf = (f: string): string[] =>
   (shared.SUB_FAMILIES as Record<string, string[]>)[f] ?? [];
 
 const KIND_LABEL: Record<api.OutflowRow["kind"], string> = {
-  PAYMENT: "Paid directly",
-  RECEIPT: "Cash advance receipt",
-  WRITE_OFF: "Cash advance written off",
+  PAYMENT: "Paid Directly",
+  RECEIPT: "Cash Advance Receipt",
+  WRITE_OFF: "Cash Advance Written Off",
 };
 const SECTION_LABEL: Record<string, string> = {
   operating: "Operating",
@@ -64,9 +64,9 @@ const SECTION_LABEL: Record<string, string> = {
   financing: "Financing",
 };
 const REASON_LABEL: Record<string, string> = {
-  AGED_ADVANCE: "Cash advances moved to staff receivables",
-  TRANSFER: "Transfers between accounts",
-  OUTSIDE_REQUESTS: "Paid outside payment requests",
+  AGED_ADVANCE: "Cash Advances Moved to Staff Receivables",
+  TRANSFER: "Transfers Between Accounts",
+  OUTSIDE_REQUESTS: "Paid Outside Payment Requests",
 };
 
 const yearStartISO = (iso: string) => iso.slice(0, 4) + "-01-01";
