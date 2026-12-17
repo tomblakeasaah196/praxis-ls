@@ -1,6 +1,6 @@
 /** Chart of Accounts repository (MOD-06). All chart_of_accounts SQL lives here. */
 "use strict";
-const { insertOne, getById, page, updateOne } = require("../../../shared/db/query-helpers");
+const { insertOne, getById, page, updateOne, listComplete } = require("../../../shared/db/query-helpers");
 
 const insert = (client, data) => insertOne(client, "chart_of_accounts", data);
 const get = (client, code) => getById(client, "chart_of_accounts", "code", code);
@@ -30,14 +30,27 @@ async function referencedBy(client, code) {
 
 async function remove(client, code) { await client.query("DELETE FROM chart_of_accounts WHERE code = $1", [code]); }
 
+/**
+ * The chart, filtered. With no `limit` or `offset` asked for it is the WHOLE
+ * chart: every screen that reads it (the Chart of Accounts page, the
+ * dictionary's posting pickers and their parent lookup) treats the answer as
+ * complete, and the default page of 50 cut a seeded chart of 170-odd accounts
+ * off at class 4, so class 6 and 7 never showed and a new account found no
+ * parent. A caller that wants a page asks for one.
+ */
 async function list(client, q = {}) {
+  const paged = q.limit !== undefined || q.offset !== undefined;
   const { limit, offset } = page(q);
-  const params = [limit, offset]; const wh = [];
+  const params = paged ? [limit, offset] : []; const wh = [];
   if (q.class) { params.push(Number(q.class)); wh.push("class = $" + params.length); }
   if (q.parent_code) { params.push(q.parent_code); wh.push("parent_code = $" + params.length); }
   if (q.postable !== undefined) { params.push(q.postable === "true" || q.postable === true); wh.push("is_postable = $" + params.length); }
   if (q.q) { params.push("%" + q.q + "%"); wh.push("(code ILIKE $" + params.length + " OR label_fr ILIKE $" + params.length + ")"); }
   const where = wh.length ? "WHERE " + wh.join(" AND ") : "";
+  if (!paged) {
+    const { rows } = await listComplete(client, "SELECT * FROM chart_of_accounts " + where + " ORDER BY code", params, { label: "The chart of accounts" });
+    return rows;
+  }
   const { rows } = await client.query("SELECT * FROM chart_of_accounts " + where + " ORDER BY code LIMIT $1 OFFSET $2", params);
   return rows;
 }

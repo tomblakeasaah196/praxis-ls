@@ -46,6 +46,8 @@ const labelOf = (l: api.SuggestedLine) =>
 const BASIS_NOTE: Record<api.SuggestedLine["qty_basis"], string> = {
   CONTAINERS: "one line per container type on the file",
   GROSS_WEIGHT: "from the file's gross weight",
+  CHARGEABLE_WEIGHT:
+    "from the file's chargeable weight, else the higher of gross and volume weight",
   VOLUME: "from the file's volume",
   PACKAGES: "from the file's package count",
   DEFAULT: "once per file",
