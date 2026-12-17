@@ -31,6 +31,14 @@ jest.mock("imapflow", () => {
       return { release() {} };
     }
     async search(q) {
+      if (q && q.uid) {
+        // Like a server: `n:*` matches from n up, and echoes the highest uid
+        // when none is that high.
+        const from = Number(String(q.uid).split(":")[0]);
+        const all = ImapFlow.__messages.map((m) => m.uid);
+        const hit = all.filter((u) => u >= from);
+        return hit.length ? hit : all.length ? [Math.max(...all)] : [];
+      }
       const want = q && q.header && q.header["message-id"];
       const box = (this.mailbox && this.mailbox.path) || "INBOX";
       return (ImapFlow.__byFolder[box] || []).filter((m) => m.id === want).map((m) => m.uid);
@@ -41,8 +49,15 @@ jest.mock("imapflow", () => {
       return hit ? hit.item : null;
     }
 
-    async *fetch() {
-      for (const m of ImapFlow.__messages) yield m;
+    async *fetch(range, query) {
+      ImapFlow.__fetches.push({ range, query });
+      // A UID set like a server reads it: "4,7" or "5:*" (from 5 up).
+      const parts = String(range).split(",").map((p) => p.split(":"));
+      const inSet = (uid) => parts.some(([a, b]) => (b === undefined ? uid === Number(a) : uid >= Number(a) && (b === "*" || uid <= Number(b))));
+      for (const m of ImapFlow.__messages) {
+        if (!inSet(m.uid)) continue;
+        yield query && !query.source ? { uid: m.uid, size: m.size || m.source.length } : m;
+      }
     }
     async mailboxExists() {
       return false;
@@ -51,6 +66,7 @@ jest.mock("imapflow", () => {
   }
   ImapFlow.__mailbox = { uidValidity: 10 };
   ImapFlow.__messages = [];
+  ImapFlow.__fetches = [];
   ImapFlow.__locked = [];
   ImapFlow.__missing = [];
   ImapFlow.__byFolder = {};
@@ -132,6 +148,42 @@ describe("ImapSmtpProvider.fetchSince cursor", () => {
     });
     expect(messages).toHaveLength(1); // re-scanned despite last_uid > uid
     expect(messages[0].externalMessageId).toBe("<msg-5@test>");
+  });
+});
+
+describe("ImapSmtpProvider.fetchSince reads a backlog in batches (faults c96af756, 188dd4a9)", () => {
+  // 17/12/2026: four Sync Now presses each read a whole backlog into memory at
+  // once, and the server killed the app at 6 GB. One read holds at most 100
+  // messages or 50 MB, and the cursor moves to the last one read.
+  beforeEach(() => {
+    ImapFlow.__mailbox = { uidValidity: 10 };
+    ImapFlow.__fetches = [];
+  });
+
+  it("250 new messages: reads the first 100, and the next read starts after them", async () => {
+    ImapFlow.__messages = Array.from({ length: 250 }, (_, i) => msg(i + 1));
+    const p = new ImapSmtpProvider(conn);
+    const first = await p.fetchSince(null);
+    expect(first.messages).toHaveLength(100);
+    expect(first.nextCursor).toEqual({ uidvalidity: 10, last_uid: 100 });
+    const second = await p.fetchSince(first.nextCursor);
+    expect(second.messages.map((m) => m.externalMessageId)[0]).toBe("<msg-101@test>");
+    expect(second.nextCursor.last_uid).toBe(200);
+    const third = await p.fetchSince(second.nextCursor);
+    expect(third.messages).toHaveLength(50);
+    expect(third.nextCursor.last_uid).toBe(250);
+  });
+
+  it("stops at 50 MB, and always reads at least one message", async () => {
+    const MB = 1024 * 1024;
+    ImapFlow.__messages = [1, 2, 3, 4].map((uid) => ({ ...msg(uid), size: 20 * MB }));
+    const p = new ImapSmtpProvider(conn);
+    const first = await p.fetchSince(null);
+    expect(first.messages).toHaveLength(2);
+    expect(first.nextCursor.last_uid).toBe(2);
+    ImapFlow.__messages = [{ ...msg(9), size: 80 * MB }, { ...msg(10), size: 80 * MB }];
+    const big = await p.fetchSince({ uidvalidity: 10, last_uid: 8 });
+    expect(big.messages.map((m) => m.externalMessageId)).toEqual(["<msg-9@test>"]);
   });
 });
 

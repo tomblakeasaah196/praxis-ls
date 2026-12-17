@@ -52,6 +52,25 @@ const SYSTEM = [
   'Answer with JSON only: {"text": "...", "language": "en"}',
 ].join("\n");
 
+/**
+ * Any other recording (a voice note, a dictated email, spoken training notes):
+ * Gemini standing in for Groq in transcription.service.js. The same contract,
+ * worded for one speaker. `language` is the caller's hint, when it has one.
+ */
+function systemFor(purpose, language) {
+  if (purpose !== "audio") return SYSTEM;
+  return [
+    "You transcribe a short voice recording made in a business application: a voice note, a dictated message or spoken notes.",
+    "1. Write down the words spoken, verbatim, in the language they were spoken in. Never translate. Never summarise, paraphrase, correct grammar or add words.",
+    '2. Report the language most of the speech is in as "en" or "fr".',
+    language === "fr" || language === "en"
+      ? `The person usually speaks ${language === "fr" ? "French" : "English"}, but write what was actually said.`
+      : null,
+    "3. No speaker labels, timestamps or descriptions of sounds. If nothing intelligible is said, text is an empty string.",
+    'Answer with JSON only: {"text": "...", "language": "en"}',
+  ].filter(Boolean).join("\n");
+}
+
 const RESPONSE_SCHEMA = {
   type: "OBJECT",
   properties: {
@@ -136,7 +155,7 @@ function audioSecondsFrom(usage) {
  * provider: "gemini", model, usage }. Throws on any failure; the caller decides
  * what a failed part means.
  */
-async function transcribe({ audio, mimeType, timeoutMs = REQUEST_TIMEOUT_MS }) {
+async function transcribe({ audio, mimeType, timeoutMs = REQUEST_TIMEOUT_MS, purpose = "call", language = null }) {
   if (!Buffer.isBuffer(audio) || audio.length === 0) throw new Error("transcribe needs a non-empty audio Buffer");
   const vendor = await resolveVendor(null, "gemini");
   if (!vendor || !vendor.api_key) {
@@ -147,7 +166,7 @@ async function transcribe({ audio, mimeType, timeoutMs = REQUEST_TIMEOUT_MS }) {
   const url = `${nativeBase(vendor.endpoint_url)}/models/${encodeURIComponent(model)}:generateContent`;
 
   const { data } = await axios.post(url, {
-    systemInstruction: { parts: [{ text: SYSTEM }] },
+    systemInstruction: { parts: [{ text: systemFor(purpose, language) }] },
     contents: [{
       role: "user",
       parts: [

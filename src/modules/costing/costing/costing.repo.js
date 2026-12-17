@@ -497,6 +497,17 @@ async function snapshotCount(client, costingId) {
 /* ── reads the suggest builder needs (12766) ───────────────────────────────── */
 
 /**
+ * A number typed in a file field that has no column of its own: the file
+ * form keeps it in the JSON under the field's key ("chargeable_weight" on the
+ * air forms). Anything that is not a plain number reads as NULL, never an
+ * error, so one odd value cannot stop a costing from opening. `jsonCol` and
+ * `key` are literals from this file, never input.
+ */
+const detailNumber = (jsonCol, key) =>
+  `(CASE WHEN btrim(${jsonCol}->>'${key}') ~ '^[0-9]+(\\.[0-9]+)?$' ` +
+  `THEN btrim(${jsonCol}->>'${key}')::numeric END)`;
+
+/**
  * The file, with everything a costing needs to price itself: which service it
  * is (so the tiers resolve), which carrier is confirmed (so the rate cascade
  * has a scope), and the cargo figures the quantity drivers read.
@@ -512,8 +523,12 @@ async function requestForCosting(client, quoteRequestId) {
     `SELECT NULL::uuid AS dossier_id, q.quote_request_id, q.public_ref AS ref, q.lead_id,
             COALESCE(q.entity_id, l.entity_id) AS entity_id,
             COALESCE(q.client_id, l.client_id) AS client_id, q.service_type_id,
-            NULL::uuid AS rate_provider_id, q.estimated_weight AS gross_weight, 'KG'::text AS weight_unit,
-            NULL::int AS package_count, NULL::numeric AS volume_cbm,
+            NULL::uuid AS rate_provider_id,
+            COALESCE(${detailNumber("q.file_details", "gross_weight")}, q.estimated_weight) AS gross_weight,
+            'KG'::text AS weight_unit,
+            ${detailNumber("q.file_details", "package_count")}::int AS package_count,
+            ${detailNumber("q.file_details", "volume_cbm")} AS volume_cbm,
+            ${detailNumber("q.file_details", "chargeable_weight")} AS chargeable_weight,
             COALESCE(cm.name, l.company_name, q.requester_company) AS client_name,
             q.origin_location, q.destination_location, q.cargo_description,
             st.key AS service_type_key, st.name_en AS service_name_en, st.name_fr AS service_name_fr,
@@ -553,7 +568,7 @@ async function dossierForCosting(client, dossierId) {
   const { rows } = await client.query(
     `SELECT d.dossier_id, d.ref, d.entity_id, d.client_id, d.service_type_id,
             d.rate_provider_id, d.gross_weight, d.weight_unit, d.package_count,
-            d.volume_cbm,
+            d.volume_cbm, ${detailNumber("d.details_json", "chargeable_weight")} AS chargeable_weight,
             cm.name AS client_name,
             st.key AS service_type_key, st.name_en AS service_name_en, st.name_fr AS service_name_fr,
             rp.name AS rate_provider_name

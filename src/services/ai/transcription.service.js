@@ -34,7 +34,48 @@ const { logger } = require("../../config/logger");
  * than the default because the hint is the right answer for every other caller
  * in the product (a voice note is one language, and the reader said which).
  */
-async function transcribe({
+async function transcribe({ fallback = true, ...args } = {}) {
+  try {
+    return await transcribeWithGroq(args);
+  } catch (err) {
+    // Nothing to send: no provider can help, so none is asked.
+    if (!fallback || !Buffer.isBuffer(args.audio) || args.audio.length === 0) throw err;
+    return transcribeWithGemini(args, err);
+  }
+}
+
+/**
+ * Gemini stands in when Groq cannot answer: its limit reached, paused, down,
+ * or not set up (owner, 17/12/2026: "Never fail. We are really dependent on
+ * these transcripts."). Calls already did this in their own pipeline, which
+ * passes `fallback: false` to keep its per-part bookkeeping; every other voice
+ * feature (voice notes, dictation, training notes, vacancy intake) comes here.
+ * The Groq failure was already counted toward pausing it. When Gemini fails
+ * too, Groq's error is the one thrown, so a queued note still parks and a
+ * screen still says what Groq said.
+ */
+async function transcribeWithGemini({ audio, mimeType = "audio/mpeg", language = null, detectLanguage = false }, groqError) {
+  let out;
+  try {
+    out = await require("./gemini-transcription.service").transcribe({ audio, mimeType, purpose: "audio", language });
+  } catch (err) {
+    logger.warn({ err, groq: groqError && groqError.message }, "transcription failed on Groq and on Gemini");
+    throw groqError;
+  }
+  logger.warn({ err: groqError }, "Groq could not transcribe; Gemini did");
+  return {
+    text: out.text || "",
+    audio_seconds: out.audio_seconds || 0,
+    provider: "gemini",
+    model: out.model,
+    usage: out.usage,
+    detected_language: detectLanguage ? out.detected_language || null : null,
+    // Gemini gives the words without times.
+    segments: null,
+  };
+}
+
+async function transcribeWithGroq({
   audio, mimeType = "audio/mpeg", language = null, vendor = null, detectLanguage = false, maxRetries,
 }) {
   // Synchronous transcription callers (mail dictation, vacancy intake,

@@ -9,6 +9,7 @@ const outbox = require("./outbox.service");
 const attachments = require("./attachment.service");
 const commands = require("./commands.service");
 const body = require("./body.service");
+const syncNow = require("./sync-now");
 const imageTrust = require("./image-trust.service");
 const remoteImages = require("./remote-image.service");
 const { cpanelPreset, zohoPreset } = require("./autodiscover");
@@ -191,15 +192,23 @@ module.exports = {
       });
     })(),
   })),
-  syncNow: asyncHandler(async (req, res) => res.json({
-    data: await (async () => {
-      const administrator = await administers(req);
-      return req.identityDb(async (c) => {
-        await access.assertCanOperate(c, req.params.id, actor(req), { administrator });
-        return service.syncConnection(c, req.params.id, { slug: req.tenant && req.tenant.slug });
-      });
-    })(),
-  })),
+  // Sync Now joins the one line every organisation shares and answers at once
+  // with where the mailbox stands; the screen asks `syncStatus` until it is
+  // done (sync-now.js). The request no longer reads the mailbox itself, so it
+  // holds its database connection for milliseconds, not minutes.
+  syncNow: asyncHandler(async (req, res) => {
+    const administrator = await administers(req);
+    await req.identityDb((c) => access.assertCanOperate(c, req.params.id, actor(req), { administrator }));
+    const data = await syncNow.request(req.tenant, req.params.id, {
+      inline: () => req.identityDb((c) => service.syncConnection(c, req.params.id, { slug: req.tenant && req.tenant.slug })),
+    });
+    res.json({ data });
+  }),
+  syncStatus: asyncHandler(async (req, res) => {
+    const administrator = await administers(req);
+    await req.identityDb((c) => access.assertCanOperate(c, req.params.id, actor(req), { administrator }));
+    res.json({ data: await syncNow.status(req.tenant, req.params.id) });
+  }),
   disconnectConnection: asyncHandler(async (req, res) => res.json({
     data: await (async () => {
       const administrator = await administers(req);

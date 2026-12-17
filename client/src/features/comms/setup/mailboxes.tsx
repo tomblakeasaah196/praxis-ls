@@ -699,9 +699,11 @@ export function MailboxOpsNote({
     <div className="space-y-2">
       <p
         role="status"
-        className={ops.note.ok ? "micro text-[rgb(var(--ok))]" : "micro text-[rgb(var(--bad))]"}
+        className={ops.note.pending
+          ? "micro text-muted-foreground"
+          : ops.note.ok ? "micro text-[rgb(var(--ok))]" : "micro text-[rgb(var(--bad))]"}
       >
-        {ops.note.ok ? "✓" : "✗"} {ops.note.text}
+        {ops.note.pending ? null : ops.note.ok ? "✓ " : "✗ "}{ops.note.text}
       </p>
       {ops.failure && <SmtpErrorGuide code={ops.failure.code} message={ops.failure.message} />}
     </div>

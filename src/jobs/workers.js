@@ -126,6 +126,10 @@ const PROCESSORS = [
   { name: "orchestration-scheduler", concurrency: 1, handler: require("./handlers/orchestration-scheduler") },
   { name: "mail-sync", concurrency: 2, handler: require("./handlers/mail-sync") },
   { name: "mail-sync-scheduler", concurrency: 1, handler: require("./handlers/mail-sync-scheduler") },
+  // Sync Now, one mailbox at a time for every organisation (sync-now.js): a
+  // burst of presses, or three organisations connecting at once, is a line,
+  // never several backlogs in memory together (faults 188dd4a9, c96af756).
+  { name: "mail-sync-now", concurrency: 1, handler: require("./handlers/mail-sync-now") },
   // Concurrency 1 per tenant: the rows are claimed with FOR UPDATE SKIP LOCKED
   // so parallel flushers are safe, but a shared mail host is the bottleneck and
   // hammering it with concurrent SMTP sessions is how a mailbox gets suspended.

@@ -398,7 +398,7 @@ function PersonalMailboxCard({
               loading={ops.busyId === mailbox.email_connection_id}
               onClick={() => void ops.sync(mailbox.email_connection_id)}
             >
-              {tr("Sync Now")}
+              {ops.syncLabel(mailbox.email_connection_id) ?? tr("Sync Now")}
             </Button>
             {/* The once-in-a-while actions, the irreversible one last. */}
             <MoreMenu label={tr("Mailbox actions")} disabled={busy}>
