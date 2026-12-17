@@ -460,6 +460,11 @@ Default** (the one mail is sent from) and **Disconnect**. **Shared Mailboxes You
 team mailboxes you were given, with what you may do in each: **Read only**, **Can send** or
 **Manager**. A manager sees **People**, to add or remove who works the mailbox.
 
+**Sync Now** collects one mailbox at a time, for every organisation, so a mailbox may wait its turn. While
+it waits the button reads **Waiting…**, and while it is read **Syncing…**; you cannot press it again until
+it is done. Then the line under it says how many new messages arrived, for example "Synced: 12 new". A
+large mailbox is collected in batches: the rest keeps arriving by itself, every minute.
+
 [Watch: the shared mailboxes you work](video:sc2-mail-and-setup@03:20)
 
 ### Manage the Company's Mailboxes {#sc-setup-company needs="MOD-72 approve"}

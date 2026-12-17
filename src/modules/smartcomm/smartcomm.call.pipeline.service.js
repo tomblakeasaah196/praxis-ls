@@ -736,6 +736,8 @@ async function transcribePart({ part, vendor, first = "groq", tenant = {}, diagn
         vendor,
         detectLanguage: true,
         maxRetries: 0,
+        // This pipeline asks Gemini itself, below, with the call's own gate.
+        fallback: false,
       });
       await note("groq", null);
       return { ok: true, attempts, result: { ...out, provider: "groq" } };

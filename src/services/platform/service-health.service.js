@@ -95,7 +95,8 @@ const SERVICES = {
   },
   transcription: {
     label: "Voice transcription",
-    todo: "Check the credit and the key of the transcription provider. Recordings are kept and transcribed once it answers.",
+    todo: "Check the credit and the key of the transcription provider (Groq), in the admin console, under Integrations, AI providers. Meanwhile Gemini transcribes instead; a recording neither can read is kept and transcribed once one answers.",
+    limitTodo: "Nothing is lost: meanwhile Gemini transcribes instead. To stop it happening, raise the plan at the transcription provider (Groq's free plan allows 30 minutes of audio an hour).",
   },
   ocr: {
     label: "Document reading (OCR)",
@@ -129,6 +130,18 @@ const NETWORK_CODES = new Set([
 const MISSING_NAMES = new Set(["NoSuchKey", "NotFound"]);
 const OUT_OF_CREDIT = /credit balance|insufficient[_ ]quota|billing|payment required|exceeded your current quota|account (?:is )?suspended/i;
 const PROVIDER_WORDS = /overloaded|rate limit|too many requests|service unavailable|bad gateway|gateway timeout|timed? ?out|socket hang up/i;
+/**
+ * A provider saying "slow down", not "you have no credit". Groq's 429 ends
+ * "Need more tokens? Upgrade to Dev Tier today at https://console.groq.com/
+ * settings/billing": the word "billing" in that LINK read as out of credit, so
+ * one short wait paused transcription at once and told the owner to check the
+ * credit (fault 59d8520d, 17/12/2026). Links are not the provider's words, and
+ * a rate limit is a wobble that counts toward a pause like any other.
+ */
+const RATE_LIMITED = /rate[_ ]?limit|too many requests|try again in \d/i;
+const QUOTA_GONE = /credit balance|insufficient[_ ]quota|exceeded your current quota|account (?:is )?suspended/i;
+const LINKS = /\bhttps?:\/\/\S+/gi;
+const LIMIT_TODO = "Wait for the limit to reset, or raise the plan's limits at the provider.";
 
 function statusOf(err) {
   if (!err) return null;
@@ -163,6 +176,22 @@ function wordsOf(err) {
   return out;
 }
 
+/** The provider asked us to slow down (and did not say the credit is gone). */
+function isRateLimited(err) {
+  if (!err) return false;
+  const words = `${err.message || ""} ${wordsOf(err)}`.replace(LINKS, " ");
+  if (QUOTA_GONE.test(words)) return false;
+  return statusOf(err) === 429 || RATE_LIMITED.test(words);
+}
+
+/** What the owner should do, for the cause the provider gave. */
+function todoFor(service, words) {
+  const s = SERVICES[service];
+  const said = String(words || "").replace(LINKS, " ");
+  if (!QUOTA_GONE.test(said) && RATE_LIMITED.test(said)) return s.limitTodo || LIMIT_TODO;
+  return s.todo;
+}
+
 /**
  * "provider"  the provider refused or did not answer: counts toward a pause
  * "credit"    the provider says the account has no credit: pauses at once
@@ -177,7 +206,8 @@ function classify(err) {
   if (err.name === "AppError") return "ignore";
   const name = err.name || (err.Code ? String(err.Code) : "");
   if (MISSING_NAMES.has(name) || err.Code === "NoSuchKey" || err.code === "ENOENT") return "ignore";
-  const words = `${err.message || ""} ${wordsOf(err)}`;
+  const words = `${err.message || ""} ${wordsOf(err)}`.replace(LINKS, " ");
+  if (isRateLimited(err)) return "provider";
   if (OUT_OF_CREDIT.test(words)) return "credit";
   const status = statusOf(err);
   const smtp = typeof err.responseCode === "number" ? err.responseCode : null;
@@ -346,16 +376,21 @@ async function failure(service, err, { tenant = null, route = null, what = null 
     if (!paused[0]) return { kind, paused: true }; // another process paused it first
     row = remember(service, paused[0]);
     const s = SERVICES[service];
-    const e = new Error(`${s.label} is paused: the provider refused or did not answer. ${s.todo}`);
+    // One fault per service and cause: the message is fixed per cause (it is
+    // the fingerprint), and the provider's own words travel in `extra`. A
+    // rate limit says so, never "check the credit" (errors say what happened).
+    const limited = isRateLimited(err);
+    const todo = limited ? s.limitTodo || LIMIT_TODO : s.todo;
+    const e = new Error(limited
+      ? `${s.label} is paused: the provider's usage limit was reached (too many requests). ${todo}`
+      : `${s.label} is paused: the provider refused or did not answer. ${todo}`);
     e.name = "ServicePaused";
-    // One fault per service: the message is fixed per service (it is the
-    // fingerprint), and the provider's own words travel in `extra`.
     reporter().report(e, {
       origin: "server",
       severity: "error",
       route: `service/${service}`,
       tenant,
-      extra: { service, cause: "paid_service", todo: s.todo, last_error: words, failures: row.failures, what },
+      extra: { service, cause: "paid_service", limit: limited, todo, last_error: words, failures: row.failures, what },
     });
     log("error", { service, last_error: words }, "paid service paused; re-tested every 15 minutes");
     return { kind, paused: true };
@@ -584,7 +619,7 @@ async function alerts() {
       title: `${s.label} is paused`,
       detail: active
         ? [
-            `What to do: ${s.todo}`,
+            `What to do: ${todoFor(row.service, row.last_error)}`,
             row.last_error ? `The provider said: ${row.last_error}` : null,
             row.paused_at ? `Paused at ${fmtSince(row.paused_at)} Lagos time.` : null,
             "Praxis LS re-tests it every 15 minutes. People using this feature see \"Temporarily unavailable, we're on it\"; the rest of the app works normally.",
@@ -622,6 +657,7 @@ module.exports = {
   RETRY_AFTER_S,
   PAUSED_MESSAGE,
   classify,
+  isRateLimited,
   wordsOf,
   isPaused,
   assertAvailable,

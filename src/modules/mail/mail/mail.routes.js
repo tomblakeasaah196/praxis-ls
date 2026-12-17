@@ -157,6 +157,8 @@ router.post("/connections", requirePermission(M, "create"), v.connect, c.connect
 router.patch("/connections/:id", requirePermission(M, "edit"), v.connectPatch, c.updateConnection);
 router.post("/connections/:id/test", requirePermission(M, "edit"), c.testConnection);
 router.post("/connections/:id/sync", requirePermission(M, "edit"), c.syncNow);
+// Where this mailbox's Sync Now stands: waiting, syncing, done (sync-now.js).
+router.get("/connections/:id/sync", requirePermission(M, "edit"), c.syncStatus);
 router.post("/connections/:id/default", requirePermission(M, "edit"), c.setDefaultMailbox);
 /*
  * Disconnect: stop the sync AND forget the credential.
