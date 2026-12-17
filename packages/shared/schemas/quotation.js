@@ -86,7 +86,13 @@ const TEXT_SECTIONS = Object.freeze(["needs", "solution", "scope", "terms"]);
 const TEMPLATE_TEXT_SECTIONS = Object.freeze(["solution", "scope", "terms"]);
 /** Always printed, whatever the switch says. */
 const ALWAYS_ON = Object.freeze(["pricing"]);
-const LANGUAGES = Object.freeze(["EN", "FR", "BILINGUAL"]);
+/**
+ * A quotation is English or French, never both (LNG-01, owner 16/12/2026:
+ * "There should never be a document with BOTH. NEVER EVER."). A new one opens
+ * in English, French one click away (ENG-05).
+ */
+const LANGUAGES = Object.freeze(["EN", "FR"]);
+const DEFAULT_LANGUAGE = "EN";
 const OUTPUTS = Object.freeze(["FULL", "EXTRACT"]);
 /** At most three Case Stories on a proposal. */
 const MAX_STORIES = 3;
@@ -216,7 +222,7 @@ const draftSections = z
 
 module.exports = {
   COSTING_QUOTABLE, familyOrder, fromCosting, targetMargin, commercialSettings, commercialSettingsStored, decline,
-  SECTION_KEYS, EXTRACT_SECTIONS, TEXT_SECTIONS, TEMPLATE_TEXT_SECTIONS, ALWAYS_ON, LANGUAGES, OUTPUTS, MAX_STORIES,
+  SECTION_KEYS, EXTRACT_SECTIONS, TEXT_SECTIONS, TEMPLATE_TEXT_SECTIONS, ALWAYS_ON, LANGUAGES, DEFAULT_LANGUAGE, OUTPUTS, MAX_STORIES,
   section, sections, documentFields, templateSection, templateSections, template, templatePatch,
   send, revise, share, recordAcceptance, linkAcceptStart, linkAcceptComplete, linkAcceptConfirm, draftSections,
 };

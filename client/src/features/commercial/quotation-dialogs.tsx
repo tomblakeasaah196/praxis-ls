@@ -99,7 +99,7 @@ export function SendDialog({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
-  const offered = q.languages && q.languages.length ? q.languages : (["EN", "FR"] as Lang[]);
+  const offered = q.languages && q.languages.length ? q.languages : ([q.language || "EN"] as Lang[]);
 
   async function send() {
     const body = {

@@ -44,7 +44,7 @@ const ABOUT: Partial<Record<QuotationSectionKey, string>> = {
 };
 
 /** One text box per language, saved when it is left. */
-export function BilingualText({
+export function PerLanguageText({
   sectionKey,
   en,
   fr,
@@ -148,7 +148,7 @@ export function SectionsEditor({
             </div>
             {writes && on ? (
               <div className="mt-2">
-                <BilingualText
+                <PerLanguageText
                   sectionKey={key}
                   en={s?.body_en}
                   fr={s?.body_fr}

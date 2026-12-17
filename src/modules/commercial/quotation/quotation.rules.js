@@ -67,11 +67,11 @@ function normaliseFamilyOrder(order) {
  * 13791 rule), from the one definition both sides read.
  */
 const shared = require("@praxis/shared").quotation;
-const { SECTION_KEYS, EXTRACT_SECTIONS, TEXT_SECTIONS, TEMPLATE_TEXT_SECTIONS, ALWAYS_ON, LANGUAGES, OUTPUTS } = shared;
+const { SECTION_KEYS, EXTRACT_SECTIONS, TEXT_SECTIONS, TEMPLATE_TEXT_SECTIONS, ALWAYS_ON, LANGUAGES, DEFAULT_LANGUAGE, OUTPUTS } = shared;
 
 function assertLanguage(v) {
   if (v !== undefined && v !== null && !LANGUAGES.includes(v)) {
-    throw new AppError("VALIDATION_ERROR", "Language is EN, FR or BILINGUAL", 422, { language: [`one of ${LANGUAGES.join(", ")}`] });
+    throw new AppError("VALIDATION_ERROR", "Language is EN or FR", 422, { language: [`one of ${LANGUAGES.join(", ")}`] });
   }
 }
 function assertOutput(v) {
@@ -90,15 +90,18 @@ function assertParty({ client_id: clientId, lead_id: leadId }) {
 }
 
 /**
- * The languages a reader may switch between: a bilingual quotation offers
- * both, a single-language one only its own. A sheet is always ONE language
- * (template.service resolveDocLanguage, the owner's rule): "both" means both
- * are on offer, never a slash on every label.
+ * The language a quotation is in: English or French, never both (LNG-01).
+ * A row with none (written before 15460) reads as English, the default a new
+ * quotation opens in (ENG-05). Staff change it with one click on the editor.
  */
-function languagesOf(row) {
+function languageOf(row) {
   const own = String((row && row.language) || "").toUpperCase();
-  if (own === "EN" || own === "FR") return [own];
-  return ["EN", "FR"];
+  return LANGUAGES.includes(own) ? own : DEFAULT_LANGUAGE;
+}
+
+/** The languages a reader may switch between: only the quotation's own. */
+function languagesOf(row) {
+  return [languageOf(row)];
 }
 
 /** The one language a render comes out in: the one asked for when it is on offer, else the first. */
@@ -192,7 +195,7 @@ const appliedMargin = (setting) => (setting.enabled ? setting.target_margin_perc
 module.exports = {
   marginSettingOf, appliedMargin,
   NEXT, assertTransition, computeTotals, COSTING_QUOTABLE, normaliseFamilyOrder,
-  SECTION_KEYS, EXTRACT_SECTIONS, TEXT_SECTIONS, TEMPLATE_TEXT_SECTIONS, ALWAYS_ON, LANGUAGES, OUTPUTS,
+  SECTION_KEYS, EXTRACT_SECTIONS, TEXT_SECTIONS, TEMPLATE_TEXT_SECTIONS, ALWAYS_ON, LANGUAGES, DEFAULT_LANGUAGE, OUTPUTS, languageOf,
   assertLanguage, assertOutput, assertParty, languagesOf, pickLanguage, printedKeys, linkState, answerable,
   shareExpiry, workingDaysFrom, isoDay,
 };

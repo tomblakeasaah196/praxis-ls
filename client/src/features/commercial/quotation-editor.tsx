@@ -160,7 +160,7 @@ function QuotationEditor({ id }: { id: string }) {
   const ccy = q.currency || "XAF";
   const stamp = `${q.updated_at || ""}|${q.total_ttc}|${status}`;
   const superseded = Boolean(q.superseded_at);
-  const offered = q.languages && q.languages.length ? q.languages : (["EN", "FR"] as Lang[]);
+  const offered = q.languages && q.languages.length ? q.languages : ([q.language || "EN"] as Lang[]);
   const servicesTotal = lines.filter((l) => !l.is_disbursement).reduce((a, l) => a + (Number(l.qty) || 0) * (Number(l.unit_price) || 0), 0);
 
   async function act(fn: () => Promise<unknown>, done?: string) {
@@ -432,8 +432,8 @@ function QuotationEditor({ id }: { id: string }) {
             <Segmented label={tr("Output")} value={output} options={OUTPUT_OPTIONS.map((o) => ({ value: o.value, label: tr(o.label) }))} onChange={pickOutput} />
             <Segmented
               label={tr("Language")}
-              value={(q.language || "BILINGUAL") as QuotationLanguage}
-              options={LANGUAGE_OPTIONS.map((o) => ({ value: o.value, label: o.value === "BILINGUAL" ? tr(o.label) : o.label }))}
+              value={(q.language || "EN") as QuotationLanguage}
+              options={LANGUAGE_OPTIONS}
               onChange={(v) => editable && void save({ language: v })}
             />
             <Select

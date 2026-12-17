@@ -77,11 +77,9 @@ function resolveHeading(l = {}, registry = []) {
   return { ...OTHER };
 }
 
-/** A bilingual pair as the document's language prints it. */
+/** A {fr, en} pair in the document's one language (never both, LNG-01). */
 function inLang(pair, lang) {
-  if (lang === "fr") return pair.fr;
-  if (lang === "en") return pair.en;
-  return pair.fr === pair.en ? pair.fr : `${pair.fr} / ${pair.en}`;
+  return lang === "fr" ? pair.fr : pair.en;
 }
 
 const amountOf = (l) =>
@@ -112,7 +110,7 @@ function familyRank(order = []) {
   };
 }
 
-function groupLines(lines = [], lang = "bilingual", registry = [], order = null) {
+function groupLines(lines = [], lang = "en", registry = [], order = null) {
   const rank = familyRank(order);
   const groups = new Map();
   const naturesByHeading = new Map();

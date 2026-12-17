@@ -35,7 +35,7 @@ import { useCan } from "@/lib/route-access";
 import { errMsg, useResource } from "@/lib/use-resource";
 import { quoteServices, serviceNameOf } from "@/lib/quote-request-api";
 import { createTemplate, listTemplates, previewTemplate, updateTemplate, type QuotationTemplate } from "@/lib/quotation-api";
-import { BilingualText } from "./quotation-sections";
+import { PerLanguageText } from "./quotation-sections";
 import { ALWAYS_ON, SECTION_KEYS, TEMPLATE_TEXT_SECTIONS, sectionTitle } from "./quotation-words";
 
 export function QuotationTemplatesPage() {
@@ -274,7 +274,7 @@ function TemplateEditor({
                 </div>
                 {TEMPLATE_TEXT_SECTIONS.includes(key) ? (
                   <div className="mt-2">
-                    <BilingualText
+                    <PerLanguageText
                       sectionKey={key}
                       en={s.body_en}
                       fr={s.body_fr}

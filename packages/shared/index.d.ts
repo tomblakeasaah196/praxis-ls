@@ -1772,6 +1772,7 @@ export declare namespace quotation {
   const TEMPLATE_TEXT_SECTIONS: ReadonlyArray<QuotationSectionKey>;
   const ALWAYS_ON: ReadonlyArray<QuotationSectionKey>;
   const LANGUAGES: ReadonlyArray<QuotationLanguage>;
+  const DEFAULT_LANGUAGE: QuotationLanguage;
   const OUTPUTS: ReadonlyArray<QuotationOutput>;
   const MAX_STORIES: number;
   const section: z.ZodType<QuotationSectionInput, unknown>;
@@ -1793,7 +1794,8 @@ export declare namespace quotation {
 
 export type QuotationSectionKey =
   | "cover" | "about_us" | "needs" | "solution" | "scope" | "pricing" | "terms" | "case_stories" | "next_steps";
-export type QuotationLanguage = "EN" | "FR" | "BILINGUAL";
+/** English or French, never both (LNG-01). */
+export type QuotationLanguage = "EN" | "FR";
 export type QuotationOutput = "FULL" | "EXTRACT";
 export type QuotationSectionInput = {
   section_key: QuotationSectionKey;

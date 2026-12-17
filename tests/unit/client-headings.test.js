@@ -40,9 +40,10 @@ describe("groupLines — the printed client lines", () => {
     expect(sum(groupLines(DETAIL, "en", REGISTRY))).toBe(sum(DETAIL));
   });
 
-  test("French headings and suffixes in a French document; both in a bilingual one", () => {
+  test("French headings and suffixes in a French document; English, never both, otherwise (LNG-01)", () => {
     expect(groupLines(DETAIL, "fr", REGISTRY)[0].label).toBe("Formalités Douanières: Débours");
-    expect(groupLines(DETAIL, "bilingual", REGISTRY)[1].label).toBe("Formalités Douanières / Customs Formalities: Honoraires / Service Fee");
+    expect(groupLines(DETAIL, "bilingual", REGISTRY)[1].label).toBe(groupLines(DETAIL, "en", REGISTRY)[1].label);
+    expect(groupLines(DETAIL, "bilingual", REGISTRY)[1].label).not.toContain(" / ");
   });
 
   test("a family made up for this file groups its lines under its own text", () => {

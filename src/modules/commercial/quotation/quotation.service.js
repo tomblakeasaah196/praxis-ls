@@ -127,12 +127,6 @@ async function resolveLead(client, leadId) {
   return lead.merged_into_lead_id ? repo.leadHead(client, lead.merged_into_lead_id) : lead;
 }
 
-/** The language a prospect reads, from its row: EN or FR, else the tenant's default (null). */
-const languageOfLead = (lead) => {
-  const l = lead && lead.preferred_language ? String(lead.preferred_language).toUpperCase().slice(0, 2) : null;
-  return l === "EN" || l === "FR" ? l : null;
-};
-
 /**
  * Create a DRAFT. Since the lean revamp (PR 4) a quotation is the one priced
  * document: it names the client or the prospect's company row (`lead_id`), its
@@ -174,7 +168,9 @@ async function createDraft(client, { data, actor = {} }) {
       created_from: data.created_from || "MANUAL",
       own_cost_total: data.own_cost_total ?? null,
       title: data.title || (request && request.title) || null,
-      language: data.language || languageOfLead(lead),
+      // English, unless the caller chose French: one click on the editor
+      // switches it (ENG-05). Never both (LNG-01).
+      language: data.language || rules.DEFAULT_LANGUAGE,
       default_output: data.default_output || "FULL",
       template_id: template ? template.template_id : null,
       version: 1,

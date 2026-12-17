@@ -254,7 +254,7 @@ function words(amount, lang = "en", decimals = 2) {
 
 /** Section block rendering the amount in words, e.g. "ARRÊTÉE … À LA SOMME DE". */
 function wordsBlock(amount, ccy, cfg = {}, decimals = 2) {
-  const lang = cfg.language || "bilingual";
+  const lang = cfg.language === "fr" ? "fr" : "en";
   const cur = (cfg && cfg.currencies && cfg.currencies[ccy]) || null;
   const unit = (cur && cur.symbol) || ccy || "XAF";
   const text = `${words(amount, lang === "fr" ? "fr" : "en", decimals)} ${unit}`;
@@ -265,13 +265,15 @@ function wordsBlock(amount, ccy, cfg = {}, decimals = 2) {
   );
 }
 
-/** Bilingual label: cfg.language ∈ fr | en | bilingual. */
-function t(pair, lang = "bilingual") {
+/**
+ * A label in the document's ONE language: cfg.language is fr or en. A document
+ * is never in both (LNG-01, owner 16/12/2026), so anything else prints English
+ * rather than "fr / en" (tests/unit/no-bilingual-documents.test.js).
+ */
+function t(pair, lang = "en") {
   const fr = pair.fr ?? pair.en ?? "";
   const en = pair.en ?? pair.fr ?? "";
-  if (lang === "fr") return esc(fr);
-  if (lang === "en") return esc(en);
-  return fr === en ? esc(fr) : `${esc(fr)} / ${esc(en)}`;
+  return lang === "fr" ? esc(fr) : esc(en);
 }
 
 /**
@@ -577,7 +579,6 @@ function shell(title, bodyHtml, cfg = {}) {
     .clause { display: flex; align-items: baseline; gap: calc(0.5mm * var(--k)); margin-top: calc(1mm * var(--k)); }
     .clause:first-child { margin-top: 0; }
     .clause .tx { flex: 1; min-width: 0; }
-    .clause .alt { color: ${c.muted}; font-size: calc(7.2pt * var(--k)); display: block; }
     .cols3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 0 calc(3mm * var(--k)); }
     /* Two clause columns inside one ruled block. Four clauses stacked cost
        ~21mm to say two things; abreast they cost ~11mm and the two elections
@@ -1153,20 +1154,9 @@ function tick(on) {
   return `<span class="tick">${on ? "&#10005;" : ""}</span>`;
 }
 
-/**
- * A sentence in the document's language, STACKED rather than slash-joined.
- *
- * `t` renders "fr / en" on one line, which reads fine for a two-word column
- * heading and badly for a legal clause — especially one carrying the company's
- * own name, where the bilingual form repeats it twice in a row. So in bilingual
- * mode the languages sit on two lines with the second muted, and a monolingual
- * document carries ONE language with no separator anywhere on the page.
- */
+/** A sentence in the document's one language (never both, LNG-01). */
 function clauseText(pair, lang) {
-  if (lang === "fr" || lang === "en") return t(pair, lang);
-  const fr = pair.fr ?? pair.en ?? "";
-  const en = pair.en ?? pair.fr ?? "";
-  return fr === en ? esc(fr) : `${esc(fr)}<span class="alt">${esc(en)}</span>`;
+  return t(pair, lang);
 }
 
 /** A tick + a clause. `pair` is {fr,en}; a one-language caller passes both. */

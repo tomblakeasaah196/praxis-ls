@@ -283,21 +283,13 @@ describe("the document comes out in ONE language", () => {
       .toEqual(rules.SUBMITTED_DOC_TYPES.map((d) => d.code));
   });
 
-  test("a bilingual render is still available, and is the only one that pairs", () => {
-    // Not a regression: "bilingual" is a configured value a tenant chooses on
-    // purpose. What must never happen is a document configured fr or en pairing
-    // anyway, which is what the two tests above pin.
+  test("a legacy 'bilingual' setting prints English alone: no document carries both (LNG-01)", () => {
     const html = body(TPL.build(dataWith(), cfgFor("bilingual"), ENTITY, VERIFY));
-    expect(html).toContain("Ordre de transit / Transit order");
-  });
-
-  test("a legal clause stacks in bilingual mode rather than slash-joining", () => {
-    // The insurance clause carries the company name. Slash-joined it prints the
-    // name four times in a row and stops being readable, which is the whole
-    // reason `clauseText` exists.
-    const html = body(TPL.build(dataWith(), cfgFor("bilingual"), ENTITY, VERIFY));
-    expect(html).toContain('class="alt"');
-    expect(html).not.toContain(`Assurance NON couverte par ${ENTITY.legal_name} — à la charge du client / Insurance`);
+    expect(html).toContain("Transit order");
+    expect(html).not.toContain("Ordre de transit");
+    // A clause never stacks its French under the English either.
+    expect(html).not.toContain('class="alt"');
+    expect(html).not.toContain("Assurance NON couverte");
   });
 });
 

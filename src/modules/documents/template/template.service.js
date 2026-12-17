@@ -353,7 +353,7 @@ async function peekEntityDefaultLanguage(client, entityId) {
     return q.rows[0] && q.rows[0].default_language;
   } catch {
     /* @silent:storage — an unreadable entity must not fail the render; the
-       caller falls back to 'en' rather than to bilingual. */
+       caller falls back to 'en'. */
     return undefined;
   }
 }
@@ -382,8 +382,9 @@ async function resolveCfg(client, docType, entityId, override, { language = null
   const { entity, brand } = await resolveEntity(client, entityId, { language: picked });
   const fromEntity = entityLetterheadCfg(entity);
   // `language` is forced onto the merged cfg (rather than spread conditionally
-  // as before) so the kit's own 'bilingual' default cannot re-emerge for a
-  // legacy Studio config carrying language:'bilingual' — see resolveDocLanguage.
+  // as before) so a legacy Studio config carrying language:'bilingual' cannot
+  // reach the kit, see resolveDocLanguage. The kit prints English for anything
+  // but 'fr' in any case (LNG-01).
   const cfg = kit.mergeCfg(brand, {
     ...fromEntity, ...saved, ...(override || {}), language: picked,
     // `logo` is nested, so a spread would let the Studio's {show:true} erase the
@@ -1929,8 +1930,7 @@ async function loadRecord(client, docType, recordId, opts = {}) {
   if (docType === "SALARY_ADVANCE_AGREEMENT") {
     // The employee's own advance request (14810). The same projection the
     // canonical payload hashes, so the page and the seal cannot disagree.
-    // `opts.variant` carries the bilingual printing (B-09).
-    return require("../../hr/payroll/advance_request.document").agreementData(client, recordId, opts);
+    return require("../../hr/payroll/advance_request.document").agreementData(client, recordId);
   }
 
   return null;
@@ -2235,7 +2235,7 @@ async function generate(client, { docType, entityId, recordId, actor, origin = n
    * `store: false` renders a COPY and keeps nothing (B-09). The vault holds one
    * row per entity_ref and a render replaces its bytes, and the signatures'
    * artifact hash is written back from it. So a translation of a signed
-   * agreement, or its bilingual printing, must not go through here with the
+   * agreement must not go through here with the
    * default: it would replace the signed master as the deduction's evidence
    * and as the artifact the signature attests to.
    */

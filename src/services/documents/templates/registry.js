@@ -147,7 +147,7 @@ const TEMPLATES = {
         [{ fr: "Total TTC", en: "Total" }, k.money(d.totals.total_ttc, ccy, cfg), { grand: true }],
       ],
       // The legacy invoice printed "ARRÊTÉE LA PRÉSENTE FACTURE À LA SOMME DE :"
-      // (printfi.php) — kept, bilingual.
+      // (printfi.php): kept, in the document's one language.
       words: true,
     }),
     sampleData: { number: "FCT-2026-0001", date: "2026-07-27", due: "2026-08-26", dossier_ref: "SBX-2026-0001", party: sampleParty, lines: sampleLines, totals: sampleTotals, amount_in_words: sampleTotals.total_ttc, currency: "XAF" },
@@ -641,7 +641,7 @@ const TEMPLATES = {
           provenance: k.t({ fr: "Bon de livraison", en: "Delivery note" }, lang),
         })
         + `</div>`;
-      return k.shell(k.t({ fr: "Bon de livraison", en: "Delivery note" }, lang === "bilingual" ? "en" : lang)
+      return k.shell(k.t({ fr: "Bon de livraison", en: "Delivery note" }, lang)
         + " " + (data.number || ""), body, cfgFit);
     },
     sampleData: {
@@ -1021,7 +1021,7 @@ const TEMPLATES = {
           provenance: k.t({ fr: "Autorisation de transit", en: "Transit authorisation" }, lang),
         })
         + `</div>`;
-      return k.shell(k.t({ fr: "Ordre de transit", en: "Transit order" }, lang === "bilingual" ? "en" : lang) + " " + (data.number || ""), body, cfgFit);
+      return k.shell(k.t({ fr: "Ordre de transit", en: "Transit order" }, lang) + " " + (data.number || ""), body, cfgFit);
     },
     sampleData: {
       number: "SLAS-TRO-2026-0019", date: "2026-07-27", direction: "IMPORT",
