@@ -38,6 +38,9 @@ import { useAiEnabled } from "@/components/ai-actions";
 import { useCanOpenRoute } from "@/lib/route-access";
 import { openRaiseTicket } from "@/features/support/raise-ticket-bus";
 import { openHelp } from "@/features/help/help-bus";
+import {
+  getDrawerState, minimiseCommsDrawer, openCommsDrawer, tabOfEntry,
+} from "@/features/comms/drawer/drawer-store";
 
 type IP = React.SVGProps<SVGSVGElement>;
 const s = (p: IP) => ({
@@ -140,13 +143,19 @@ export function useQuickActions(onDone?: () => void): QuickAction[] {
         },
       });
     }
-    if (canOpen("/comms")) {
+    // Messages opens the Chat and Mail drawer over the screen in view
+    // (COMMS-02, owner 17/12/2026): the CEO keeps a conversation open while he
+    // works elsewhere. Pressed again it minimises. On the full Chat or Mail
+    // page it is the Chat page, as before: the drawer would draw it twice.
+    if (canOpen("/comms") || canOpen("/comms/mail")) {
       list.push({
         key: "msg",
         label: "Messages",
         Icon: ChatIcon,
         onSelect: () => {
-          navigate("/comms");
+          if (tabOfEntry(window.location.pathname)) navigate(canOpen("/comms") ? "/comms" : "/comms/mail");
+          else if (getDrawerState().mode === "open") minimiseCommsDrawer();
+          else openCommsDrawer();
           done();
         },
       });

@@ -34,6 +34,23 @@ On a phone, the list fills the screen; pressing a conversation opens it, and **B
 
 [Watch: a tour of Chat](video:sc1-chat-and-calls@00:29)
 
+### Keep Chat and Mail Open While You Work {#sc-drawer}
+
+You can keep your conversations and your mail beside any screen, without leaving what you are doing.
+
+1. Press **Messages** in the shortcuts on the left. **Chat and Mail** opens on the right, over the screen
+   you are on. ![Chat and Mail beside another screen](shot:sc-drawer)
+2. Press **Chat** or **Mail** at the top to switch. Each works as it does on its own page, one pane at a
+   time: press a conversation to open it, and the back arrow to return to the list.
+3. Press **Minimise**, or the Esc key, to shrink it to a small bar at the bottom. The bar shows how many
+   chats and emails you have not read. Press **Enlarge** to bring it back as you left it.
+4. Press **Close** to put it away. Press **Messages** again to open it.
+
+It stays as you left it when you move to another screen. A link in a message, such as a record or a call,
+opens on the screen itself and the drawer shrinks to its bar. **Open Full Page** opens the full Chat or
+Mail page. On a phone it fills the screen. During a call, the call keeps its own bar and the drawer's bar
+sits above it.
+
 ### Read and Answer a Conversation {#sc-chat-read}
 
 1. Open [Smart Comms · Chat](/comms) and press a conversation. Its messages open beside the list, and
@@ -223,7 +240,8 @@ received.
 ### Call a Colleague {#sc-calls-start needs="MOD-64V create"}
 
 1. Open your direct conversation with them in [Smart Comms · Chat](/comms).
-2. Press **Start a voice call** at the top. Their device rings; yours shows **Calling…**.
+2. Press **Start a voice call** at the top. Their device rings; yours shows **Calling…** and you hear a
+   soft ringing tone until they answer, decline or do not answer.
    ![A direct conversation with a call and its summary](shot:sc-chat-call)
 3. During the call: **Mute** or **Unmute** your microphone, **Yard noise filter** to quieten a noisy place,
    **Minimise Call** to keep using Praxis, and **End Call** to hang up. A call ends by itself at 30
@@ -246,11 +264,13 @@ follow-ups. Nothing reaches the conversation until the caller sends it.
 2. Read and correct the **Summary**.
 3. To have it in the other language, press **English** or **French** beside **Rewrite in:**. Your own
    changes are replaced, after you confirm with **Rewrite It**.
-4. Check the **Key Points**. They are quoted as spoken and are never translated. Remove one you do not
-   want.
-5. Check the **Follow-Ups**: for each, who does it (**You** or **Them**) and a due date, typed as
-   `dd/mm/yyyy`.
-6. Press **Send to Conversation**. The summary is posted in the conversation for you both.
+4. Check the **Key Points**: short statements of what was decided or raised, written in the summary's
+   language even when the call mixed languages. The exact words are in the transcript. Remove one you do
+   not want.
+5. Check the **Follow-Ups**: each promise made on the call, who does it (**You** or **Them**) and a due
+   date, typed as `dd/mm/yyyy`.
+6. Press **Send to Conversation**. The summary is posted in the conversation for you both, with when the
+   call started and how long it lasted, such as `16/12/2026, 23:11 · 17 min 33 s`.
    **Discard** drops it instead, after you confirm with **Discard Summary**.
 
 **Show Transcript** shows every word of the call, side by side. When the certified transcript arrives
@@ -266,7 +286,7 @@ after you sent a summary, **Post Updated Summary** sends a new one.
 |---|---|
 | **With** | The colleague. Press the name to open the call's record |
 | **When** | The day and time, such as `01 Dec 2026, 09:12` |
-| **Duration** | How long it lasted, such as `4:12`. Empty for a call nobody answered |
+| **Duration** | How long it lasted, such as `4 min 12 s`. Empty for a call nobody answered |
 | **Outcome** | **Ended**, **Missed**, **No answer**, **Declined**, **Cancelled**, **Busy**, **Connection failed** or **Ended at the time limit** |
 | **Summary** | **Summary to Review** (yours to send), **Summary Sent**, **Update Available**, **Transcribing…**, **Not Recorded** or **Transcript Failed** |
 
@@ -502,6 +522,22 @@ marks:
   5: text "Missed voice call" | A call nobody answered
 ```
 
+```shot sc-drawer
+open: /
+as: brice
+device: desktop
+do:
+  - click: button "Messages"
+  - wait: [data-comms-drawer="panel"]
+  - wait: text "Kribi Imports"
+crop: viewport
+marks:
+  1: tab "Chat" | Chat and Mail, one press apart
+  2: button "Open Full Page" | The full page
+  3: button "Minimise" | Shrinks it to a bar
+  4: button "Close" | Puts it away
+```
+
 ```shot sc-chat-thread
 open: /comms
 as: brice
@@ -584,7 +620,7 @@ marks:
   1: link "Open the Conversation" | Back to the conversation
   2: textbox "Summary" | What the call was about
   3: radio "French" | Rewrites it in the other language
-  4: group "Key Points" | Quoted as spoken
+  4: group "Key Points" | What was decided or raised
   5: group "Follow-Ups" | Who does what, by when
 ```
 

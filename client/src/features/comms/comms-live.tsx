@@ -48,6 +48,7 @@ import { setOnline, useOnline, replaceOnline } from "./presence";
 import { Button } from "@/components/ui/button";
 import { XIcon } from "@/components/ui/icons";
 import { useCallView, setCallView } from "./call/call-view";
+import { CommsDrawer } from "./drawer/comms-drawer";
 
 /** 60 s client-side throttle for the seen beat — the server upserts either
  *  way, so the throttle is about honesty (and load), not correctness. */
@@ -240,6 +241,9 @@ export function CommsLive() {
 
   return (
     <>
+      {/* The Chat and Mail drawer (COMMS-02): in the shell, like the call
+          surfaces, so it stays open across every page change. */}
+      <CommsDrawer />
       {call.phase === "incoming" && !inThread && (
         <IncomingRing
           name={call.peerName}

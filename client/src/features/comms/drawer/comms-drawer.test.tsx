@@ -1,0 +1,156 @@
+/**
+ * The Chat and Mail drawer (COMMS-02): over any screen, two tabs, minimise to
+ * a bar with the unread counts, enlarge back as it was, close. The screens in
+ * it have an address of their own, so the page underneath never moves.
+ */
+import { describe, it, expect, vi, beforeEach } from "vitest";
+import { act, render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { MemoryRouter, Routes, Route, Link, useLocation, useSearchParams } from "react-router-dom";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { TooltipProvider } from "@/components/ui/tooltip";
+
+const mock = vi.hoisted(() => ({ canOpen: ((_: string) => true) as (to: string) => boolean, phase: "idle" }));
+
+vi.mock("@/lib/route-access", () => ({ useCanOpenRoute: () => (to: string) => mock.canOpen(to) }));
+vi.mock("@/lib/api-client", async () => {
+  const actual = await vi.importActual<typeof import("@/lib/api-client")>("@/lib/api-client");
+  return { ...actual, tenant: async () => [{ group_id: "g1", unread: 2 }, { group_id: "g2", unread: 1 }] };
+});
+vi.mock("@/lib/mail-api", async () => {
+  const actual = await vi.importActual<typeof import("@/lib/mail-api")>("@/lib/mail-api");
+  return {
+    ...actual,
+    listFolders: async () => ({ folders: [{ canonical: "INBOX", unread_count: 5 }, { canonical: "SENT", unread_count: 9 }], streams: { HUMAN: 0, SYSTEM: 0 } }),
+  };
+});
+vi.mock("../call/call-session", () => ({ useCall: () => ({ phase: mock.phase }) }));
+// The real screens are tested on their own pages; here a stand-in that uses
+// the address the way they do.
+vi.mock("../team-chat", () => ({
+  TeamChatPage: () => {
+    const [params, setParams] = useSearchParams();
+    return (
+      <div>
+        <p>Chat screen {params.get("channel") || "list"}</p>
+        <button type="button" onClick={() => setParams({ channel: "c42" })}>Open c42</button>
+        <Link to="/comms/mail">Where is my email?</Link>
+        <Link to="/comms/calls/k1">Open the call</Link>
+      </div>
+    );
+  },
+}));
+vi.mock("../inbox", () => ({ InboxPage: () => <p>Mail screen</p> }));
+
+import { CommsDrawer } from "./comms-drawer";
+import { openCommsDrawer, resetCommsDrawerForTest, getDrawerState } from "./drawer-store";
+
+function Where() {
+  const loc = useLocation();
+  return <p data-testid="page">{`${loc.pathname}${loc.search}`}</p>;
+}
+
+function renderAt(path: string) {
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return render(
+    <QueryClientProvider client={qc}>
+      <TooltipProvider>
+      <MemoryRouter initialEntries={[path]}>
+        <Routes>
+          <Route path="*" element={<><Where /><CommsDrawer /></>} />
+        </Routes>
+      </MemoryRouter>
+      </TooltipProvider>
+    </QueryClientProvider>,
+  );
+}
+
+beforeEach(() => {
+  resetCommsDrawerForTest();
+  mock.canOpen = () => true;
+  mock.phase = "idle";
+});
+
+describe("the Chat and Mail drawer (COMMS-02)", () => {
+  it("opens over the screen in view, with Chat and Mail tabs", async () => {
+    renderAt("/sales/leads");
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    act(() => openCommsDrawer());
+    expect(screen.getByRole("dialog", { name: "Chat and Mail" })).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: /Chat/ })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByText("Chat screen list")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("tab", { name: /Mail/ }));
+    expect(screen.getByText("Mail screen")).toBeInTheDocument();
+    expect(screen.getByTestId("page")).toHaveTextContent("/sales/leads");
+  });
+
+  it("an open conversation changes the drawer's address, never the page's", () => {
+    renderAt("/finance/invoices?status=open");
+    act(() => openCommsDrawer("chat"));
+    fireEvent.click(screen.getByRole("button", { name: "Open c42" }));
+    expect(screen.getByText("Chat screen c42")).toBeInTheDocument();
+    expect(screen.getByTestId("page")).toHaveTextContent("/finance/invoices?status=open");
+    expect(getDrawerState().entries.chat).toBe("/comms?channel=c42");
+  });
+
+  it("Esc minimises to a bar with the unread counts; Enlarge brings it back as it was", async () => {
+    renderAt("/wms");
+    act(() => openCommsDrawer("chat"));
+    fireEvent.click(screen.getByRole("button", { name: "Open c42" }));
+    fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    const bar = screen.getByRole("region", { name: "Chat and Mail" });
+    await waitFor(() => expect(bar).toHaveTextContent("Chat3"));
+    expect(bar).toHaveTextContent("Mail5");
+    fireEvent.click(screen.getByRole("button", { name: "Enlarge" }));
+    expect(screen.getByText("Chat screen c42")).toBeInTheDocument();
+  });
+
+  it("puts focus in the drawer when it opens", () => {
+    renderAt("/");
+    act(() => openCommsDrawer());
+    expect(screen.getByRole("dialog")).toHaveFocus();
+  });
+
+  it("Close removes it until it is opened again", () => {
+    renderAt("/");
+    act(() => openCommsDrawer());
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Chat and Mail" })).not.toBeInTheDocument();
+  });
+
+  it("the other tab's address switches tabs; any other page is opened on the page itself", () => {
+    renderAt("/sales/leads");
+    act(() => openCommsDrawer("chat"));
+    fireEvent.click(screen.getByRole("link", { name: "Where is my email?" }));
+    expect(screen.getByText("Mail screen")).toBeInTheDocument();
+    expect(screen.getByTestId("page")).toHaveTextContent("/sales/leads");
+    fireEvent.click(screen.getByRole("tab", { name: /Chat/ }));
+    fireEvent.click(screen.getByRole("link", { name: "Open the call" }));
+    expect(screen.getByTestId("page")).toHaveTextContent("/comms/calls/k1");
+    // It steps aside, minimised, rather than covering where it sent the reader.
+    expect(getDrawerState().mode).toBe("minimised");
+  });
+
+  it("stands aside on the full Chat and Mail pages", () => {
+    renderAt("/comms");
+    act(() => openCommsDrawer());
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("offers only the tabs this person may open", () => {
+    mock.canOpen = (to) => to === "/comms/mail";
+    renderAt("/");
+    act(() => openCommsDrawer("chat"));
+    expect(screen.queryByRole("tab", { name: /Chat/ })).not.toBeInTheDocument();
+    expect(screen.getByText("Mail screen")).toBeInTheDocument();
+  });
+
+  it("the bar sits above the in-call bar while a call runs", () => {
+    mock.phase = "in_call";
+    renderAt("/");
+    act(() => openCommsDrawer());
+    fireEvent.click(screen.getByRole("button", { name: "Minimise" }));
+    expect(screen.getByRole("region", { name: "Chat and Mail" }).className).toMatch(/bottom-\[5\.5rem\]/);
+  });
+});

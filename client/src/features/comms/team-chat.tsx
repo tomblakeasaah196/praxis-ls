@@ -59,6 +59,7 @@ import { INDEX_ROW_IDLE, INDEX_ROW_OPEN } from "@/components/ui/index-row";
 import { PlusIcon, PhoneIcon, ArrowLeftIcon } from "@/components/ui/icons";
 import { chatCallLabel } from "./call/call-labels";
 import { useImmersive } from "@/lib/immersive";
+import { useCommsSurface, useCommsCompact } from "./drawer/comms-surface";
 import { ThreadCallStrip } from "./call/thread-call-strip";
 import { useCallCapabilities } from "./call/call-capabilities";
 import { useBranding } from "@/app/branding/branding-context";
@@ -585,7 +586,9 @@ export function TeamChatPage() {
   /* An open conversation on a phone takes the whole screen: the shell hides
      its chrome and this card loses its frame (lib/immersive.ts). The list
      keeps the shell, so Mailbox, Clients and Calls are one tap away. */
-  useImmersive(!!activeId);
+  // The drawer is its own full screen on a phone; the page under it keeps its chrome.
+  const { compact, inDrawer } = useCommsSurface();
+  useImmersive(!!activeId && !inDrawer);
 
   const select = (id: string) => {
     const n = new URLSearchParams(params);
@@ -615,15 +618,18 @@ export function TeamChatPage() {
       {/* Size from the shell's remaining space, never from a guessed viewport offset. */}
       <div
         className={cn(
-          "chat-shell grid min-h-0 flex-1 grid-rows-[minmax(0,1fr)] grid-cols-1 overflow-hidden rounded-2xl border border-border bg-card md:grid-cols-[320px_minmax(0,1fr)]",
-          activeId && "max-md:rounded-none max-md:border-0 max-md:!shadow-none",
+          "chat-shell grid min-h-0 flex-1 grid-rows-[minmax(0,1fr)] grid-cols-1 overflow-hidden rounded-2xl border border-border bg-card",
+          // In the drawer (COMMS-02) the phone's one pane, at any screen width.
+          !compact && "md:grid-cols-[320px_minmax(0,1fr)]",
+          activeId && !compact && "max-md:rounded-none max-md:border-0 max-md:!shadow-none",
         )}
       >
         {/* conversation list */}
         <div
           className={cn(
-            "flex min-h-0 flex-col overflow-hidden border-border md:border-r",
-            activeId ? "hidden md:flex" : "flex",
+            "flex min-h-0 flex-col overflow-hidden border-border",
+            !compact && "md:border-r",
+            activeId ? (compact ? "hidden" : "hidden md:flex") : "flex",
           )}
         >
           <div className="flex items-center justify-between px-4 py-3 border-b border-border">
@@ -648,7 +654,7 @@ export function TeamChatPage() {
                   className="chat-new-btn inline-flex items-center gap-1.5 rounded-full px-3 py-2 text-[13px] font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:px-3.5"
                 >
                   <PlusIcon width={16} height={16} />
-                  <span className="hidden md:inline">{tr("New")}</span>
+                  <span className={compact ? "hidden" : "hidden md:inline"}>{tr("New")}</span>
                 </button>
               </div>
             )}
@@ -766,7 +772,7 @@ export function TeamChatPage() {
         <div
           className={cn(
             "flex min-h-0 min-w-0 flex-col overflow-hidden",
-            activeId ? "flex" : "hidden md:flex",
+            activeId ? "flex" : compact ? "hidden" : "hidden md:flex",
             // The home indicator, edge to edge; zero while the keyboard is up.
             "max-md:pb-[var(--immersive-safe-bottom,env(safe-area-inset-bottom))]",
           )}
@@ -852,6 +858,8 @@ function Thread({
   /** The tenant's hero image, when their branding has one. */
   wallpaper?: string | null;
 }) {
+  // The back arrow is the way out of a conversation in the drawer too (COMMS-02).
+  const compact = useCommsCompact();
   // Posting in this conversation is `create` on MOD-64T. Someone who may only
   // read it is not handed a composer whose every send is refused.
   const can = useCan("MOD-64T");
@@ -1493,7 +1501,10 @@ function Thread({
             conversation pushed `?channel=` onto the history. */}
         <button
           type="button"
-          className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:hidden"
+          className={cn(
+            "grid h-10 w-10 shrink-0 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+            !compact && "md:hidden",
+          )}
           onClick={onBack}
           aria-label={tr("Back to chats")}
           title={tr("Back to chats")}

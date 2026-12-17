@@ -35,6 +35,26 @@ Sur un téléphone, la liste occupe tout l'écran ; appuyer sur une conversation
 
 [Vidéo : un tour de Chat](video:sc1-chat-and-calls@00:29)
 
+### Garder Chat et Mail ouverts pendant que vous travaillez {#sc-drawer}
+
+Vous pouvez garder vos conversations et votre courrier à côté de n'importe quel écran, sans quitter ce que
+vous faites.
+
+1. Appuyez sur **Messages** dans les raccourcis à gauche. **Chat and Mail** (« Chat et Mail ») s'ouvre à
+   droite, par-dessus l'écran où vous êtes. ![Chat et Mail à côté d'un autre écran](shot:sc-drawer)
+2. Appuyez sur **Chat** ou **Mail** en haut pour passer de l'un à l'autre. Chacun fonctionne comme sur sa
+   propre page, un volet à la fois : appuyez sur une conversation pour l'ouvrir, et sur la flèche de retour
+   pour revenir à la liste.
+3. Appuyez sur **Minimise** (« Réduire »), ou sur la touche Échap, pour le réduire à une petite barre en bas.
+   La barre indique combien de discussions et d'e-mails vous n'avez pas lus. Appuyez sur **Enlarge**
+   (« Agrandir ») pour le retrouver tel que vous l'avez laissé.
+4. Appuyez sur **Close** (« Fermer ») pour le ranger. Appuyez de nouveau sur **Messages** pour l'ouvrir.
+
+Il reste tel que vous l'avez laissé quand vous passez à un autre écran. Un lien dans un message, par exemple
+une fiche ou un appel, s'ouvre sur l'écran lui-même et le panneau se réduit à sa barre. **Open Full Page**
+(« Ouvrir en pleine page ») ouvre la page complète de Chat ou de Mail. Sur un téléphone, il occupe tout
+l'écran. Pendant un appel, l'appel garde sa propre barre et celle du panneau se place au-dessus.
+
 ### Lire une conversation et y répondre {#sc-chat-read}
 
 1. Ouvrez [Smart Comms · Chat](/comms) et appuyez sur une conversation. Ses messages s'ouvrent à côté de la
@@ -241,7 +261,8 @@ enregistrés quand les deux interlocuteurs l'acceptent, pour qu'un résumé puis
 
 1. Ouvrez votre conversation directe avec lui dans [Smart Comms · Chat](/comms).
 2. Appuyez sur **Start a voice call** (« Démarrer un appel vocal ») en haut. Son appareil sonne ; le vôtre
-   affiche **Calling…** (« Appel en cours… »).
+   affiche **Calling…** (« Appel en cours… ») et vous entendez une sonnerie douce jusqu'à ce qu'il réponde,
+   refuse ou ne réponde pas.
    ![Une conversation directe avec un appel et son résumé](shot:sc-chat-call)
 3. Pendant l'appel : **Mute** (« Muet ») ou **Unmute** (« Réactiver le son ») pour couper ou rétablir votre
    micro, **Yard noise filter** (« Filtre de bruit de la cour ») pour atténuer un environnement bruyant,
@@ -270,12 +291,15 @@ actions de suivi. Rien n'arrive dans la conversation tant que l'appelant ne l'a 
 3. Pour l'avoir dans l'autre langue, appuyez sur **English** (« Anglais ») ou **French** (« Français ») à côté
    de **Rewrite in:** (« Réécrire en : »). Vos propres modifications sont remplacées, après confirmation avec
    **Rewrite It** (« Le réécrire »).
-4. Vérifiez les **Key Points** (« Points clés »). Ils sont cités tels qu'ils ont été prononcés et ne sont
-   jamais traduits. Retirez ceux que vous ne voulez pas garder.
-5. Vérifiez les **Follow-Ups** (« Actions de suivi ») : pour chacune, qui s'en charge, **You** (« Vous ») ou
-   **Them** (« Votre interlocuteur »), et une échéance, saisie au format `dd/mm/yyyy`.
+4. Vérifiez les **Key Points** (« Points clés ») : de courtes phrases sur ce qui a été décidé ou soulevé,
+   écrites dans la langue du résumé même quand l'appel mélangeait les langues. Les mots exacts sont dans la
+   transcription. Retirez ceux que vous ne voulez pas garder.
+5. Vérifiez les **Follow-Ups** (« Actions de suivi ») : chaque engagement pris pendant l'appel, qui s'en
+   charge, **You** (« Vous ») ou **Them** (« Votre interlocuteur »), et une échéance, saisie au format
+   `dd/mm/yyyy`.
 6. Appuyez sur **Send to Conversation** (« Envoyer dans la conversation »). Le résumé est publié dans la
-   conversation, pour vous deux. **Discard** (« Écarter ») l'abandonne à la place, après confirmation avec
+   conversation, pour vous deux, avec l'heure du début de l'appel et sa durée, par exemple
+   `16/12/2026, 23:11 · 17 min 33 s`. **Discard** (« Écarter ») l'abandonne à la place, après confirmation avec
    **Discard Summary** (« Abandonner le résumé »).
 
 **Show Transcript** (« Afficher la transcription ») affiche chaque mot de l'appel, côte à côte. Quand la
@@ -292,7 +316,7 @@ jour ») en envoie un nouveau.
 |---|---|
 | **With** (« Avec ») | Le collègue. Appuyez sur son nom pour ouvrir la fiche de l'appel |
 | **When** (« Quand ») | Le jour et l'heure, par exemple `01 Dec 2026, 09:12` |
-| **Duration** (« Durée ») | La durée de l'appel, par exemple `4:12`. Vide pour un appel resté sans réponse |
+| **Duration** (« Durée ») | La durée de l'appel, par exemple `4 min 12 s`. Vide pour un appel resté sans réponse |
 | **Outcome** (« Résultat ») | **Ended** (« Terminé »), **Missed** (« Manqué »), **No answer** (« Personne ne répond »), **Declined** (« Refusé »), **Cancelled** (« Annulé »), **Busy** (« Occupé »), **Connection failed** (« Échec de la connexion ») ou **Ended at the time limit** (« Terminé à la limite de durée ») |
 | **Summary** (« Résumé ») | **Summary to Review** (« Résumé à relire »), à vous de l'envoyer ; **Summary Sent** (« Résumé envoyé »), **Update Available** (« Mise à jour disponible »), **Transcribing…** (« Transcription… »), **Not Recorded** (« Non enregistré ») ou **Transcript Failed** (« Transcription échouée ») |
 
@@ -557,6 +581,13 @@ boîtes d'équipe qui vous ont été confiées, avec ce que vous pouvez faire da
 5: Un appel resté sans réponse
 ```
 
+```legend sc-drawer
+1: Chat et Mail, à une pression l'un de l'autre
+2: La page complète
+3: Le réduit à une barre
+4: Le range
+```
+
 ```legend sc-chat-thread
 1: Le menu de la conversation
 2: Une réponse cite le message auquel elle répond
@@ -592,7 +623,7 @@ boîtes d'équipe qui vous ont été confiées, avec ce que vous pouvez faire da
 1: Retour à la conversation
 2: Le sujet de l'appel
 3: Réécrit le résumé dans l'autre langue
-4: Cités tels qu'ils ont été prononcés
+4: Ce qui a été décidé ou soulevé
 5: Qui fait quoi, et pour quand
 ```
 

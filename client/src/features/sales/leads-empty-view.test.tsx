@@ -3,7 +3,6 @@
  * as "no leads at all" while All Open had them. It now opens on All Open, or
  * the view last chosen here, and an empty view counts the others.
  */
-import * as React from "react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
