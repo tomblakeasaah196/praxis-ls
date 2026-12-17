@@ -1,5 +1,5 @@
 -- ============================================================================
--- TENANT: 15460 appraisals: KPIs in words, targets with a unit, and a company
+-- TENANT: 15470 appraisals: KPIs in words, targets with a unit, and a company
 -- default template (MOD-13).
 --
 -- ── DEPENDENCIES ─────────────────────────────────────────────────────────────
@@ -44,11 +44,11 @@ ALTER TABLE kpi_target ADD COLUMN IF NOT EXISTS target_text text;
 ALTER TABLE kpi_template ADD COLUMN IF NOT EXISTS origin text NOT NULL DEFAULT 'manual';
 
 COMMENT ON COLUMN kpi_target.kind IS
-  'numeric (a figure against target_value in target_unit) or text (what good looks like, in target_text, scored by hand by the reviewer). Both carry a weight (15460).';
+  'numeric (a figure against target_value in target_unit) or text (what good looks like, in target_text, scored by hand by the reviewer). Both carry a weight (15470).';
 COMMENT ON COLUMN kpi_target.target_unit IS
-  'The unit of target_value: percent, minutes, hours, days, count, XAF or EUR. Shown as "1 hour" or "80 %" (15460).';
+  'The unit of target_value: percent, minutes, hours, days, count, XAF or EUR. Shown as "1 hour" or "80 %" (15470).';
 COMMENT ON COLUMN kpi_template.origin IS
-  'Where the template came from: manual (HR), seed (15460), library (the shared role library) or ai (drafted by Praxis AI from the job title).';
+  'Where the template came from: manual (HR), seed (15470), library (the shared role library) or ai (drafted by Praxis AI from the job title).';
 
 -- The company default: for anyone with no job title, or a role nothing covers.
 DO $$

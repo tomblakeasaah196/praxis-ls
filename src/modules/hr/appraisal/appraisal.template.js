@@ -1,5 +1,5 @@
 /**
- * KPI templates (MOD-13 / 15000, 15460): a named set of KPI lines for one role.
+ * KPI templates (MOD-13 / 15000, 15470): a named set of KPI lines for one role.
  *
  * Starting an appraisal round copies the template that matches each person's job
  * title onto them as ordinary `kpi_target` rows, so a manager is never handed an
@@ -9,7 +9,7 @@
  * ONE TEMPLATE PER ROLE (owner, 17 Dec 2026). A role with no template is filled
  * from the shared role library when a round starts (appraisal.roles.js): the
  * roles Praxis ships, or a draft Praxis AI made once for every company. The
- * COMPANY DEFAULT (seeded by 15460, editable, never deleted) covers anyone with
+ * COMPANY DEFAULT (seeded by 15470, editable, never deleted) covers anyone with
  * no job title, or a role nothing could fill. So nobody in a round is skipped.
  *
  * A KPI is a number or words, each with a weight, and a template's weights add

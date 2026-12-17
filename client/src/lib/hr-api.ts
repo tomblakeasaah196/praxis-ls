@@ -1085,7 +1085,7 @@ export type StartedRound = {
   cycle: AppraisalCycle;
   employees: number;
   with_targets: number;
-  /** Always empty since 15460: a round that would leave anyone out is refused. */
+  /** Always empty since 15470: a round that would leave anyone out is refused. */
   without_targets: RoundPerson[];
   /** How many people were sent the "rate yourself" notice. */
   notified?: number;

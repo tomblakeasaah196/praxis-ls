@@ -1,5 +1,5 @@
 /**
- * What a KPI line may say (MOD-13 / 15460). Pure: no SQL, no client.
+ * What a KPI line may say (MOD-13 / 15470). Pure: no SQL, no client.
  *
  * A KPI is a NUMBER or WORDS (owner, 16 Dec 2026: "KPI can also be text right?
  * but with a weight"). Both kinds carry a weight and are rated on the same
