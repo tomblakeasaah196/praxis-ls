@@ -32,6 +32,7 @@ const { IMPORT_COLUMNS, MAX_ROWS } = require("./employees.import.columns");
 const { resolveContext } = require("../../../services/spreadsheet");
 const leaveRepo = require("../../hr/leave_allowance/leave_allowance.repo");
 const { accrueEmployee } = require("../../hr/leave_allowance/leave.accrual");
+const { OPENING_BALANCE_NOTE } = require("../../hr/leave_allowance/leave.rules");
 const { AppError } = require("../../../utils/errors");
 const { resolveActorId } = require("../../../shared/events/emit");
 
@@ -235,7 +236,9 @@ async function setLeaveBalance(client, { employee, annual, year, target, actor }
     period_year: year,
     kind: "ADJUSTMENT",
     days: delta,
-    note: `Opening balance set by employee import to ${target} days`,
+    // The prefix is how accrual knows this line speaks for every month up to
+    // today, so a hire date moved earlier later cannot credit them again (LEA-03).
+    note: `${OPENING_BALANCE_NOTE} to ${target} days`,
     // Through resolveActorId (DATA 2.4): a sandbox load has no app_user row.
     created_by: await resolveActorId(client, actor.user_id),
   });

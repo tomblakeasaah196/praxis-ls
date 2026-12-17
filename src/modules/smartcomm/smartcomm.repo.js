@@ -6,6 +6,7 @@
 "use strict";
 const { insertOne, getById, page, updateOne, jsonbFields } = require("../../shared/db/query-helpers");
 const { AppError } = require("../../utils/errors");
+const { shownAvatarOfUser } = require("../../shared/people/shown-avatar");
 
 // ── Channels (comms_group) ──
 const insertChannel = (client, data) => insertOne(client, "comms_group", data);
@@ -28,7 +29,7 @@ const HIDDEN_LAST_SEEN =
   "EXISTS (SELECT 1 FROM live.user_preference hp WHERE hp.user_id = pm.user_id " +
   "  AND hp.section = 'calls' AND hp.key = 'hide_last_seen' AND hp.value = 'true'::jsonb)";
 const PARTNER_JOIN =
-  "LEFT JOIN LATERAL (SELECT u.user_id, u.full_name, u.avatar_ref, " +
+  "LEFT JOIN LATERAL (SELECT u.user_id, u.full_name, " + shownAvatarOfUser("u") + " AS avatar_ref, " +
   "  CASE WHEN " + HIDDEN_LAST_SEEN + " THEN NULL ELSE p.last_seen_at END AS last_seen_at " +
   "  FROM comms_member pm JOIN app_user u ON u.user_id = pm.user_id " +
   "  LEFT JOIN comms_user_presence p ON p.user_id = pm.user_id " +
@@ -296,7 +297,7 @@ async function removeMember(client, groupId, userId) {
 }
 async function listMembers(client, groupId) {
   return (await client.query(
-    "SELECT m.*, u.full_name, u.email, u.avatar_ref, " +
+    "SELECT m.*, u.full_name, u.email, " + shownAvatarOfUser("u") + " AS avatar_ref, " +
       "(g.created_by IS NOT NULL AND g.created_by = m.user_id) AS is_creator " +
       "FROM comms_member m JOIN app_user u ON u.user_id = m.user_id JOIN comms_group g ON g.group_id = m.group_id " +
       "WHERE m.group_id = $1 " +
@@ -640,7 +641,7 @@ async function receiptMembers(client, groupId) {
  */
 async function messageReceipts(client, message) {
   return (await client.query(
-    "SELECT u.user_id, u.full_name, u.avatar_ref, " +
+    "SELECT u.user_id, u.full_name, " + shownAvatarOfUser("u") + " AS avatar_ref, " +
       "  (m.last_read_at >= $2) AS is_read, " +
       "  (GREATEST(m.last_delivered_at, m.last_read_at) >= $2) AS is_delivered, " +
       "  (SELECT MIN(r.at) FROM comms_receipt_mark r WHERE r.group_id = m.group_id AND r.user_id = m.user_id " +
@@ -900,7 +901,7 @@ async function listColleagues(client, q = {}, { excludeUserId = null } = {}) {
     where += ` AND (search_fold(u.full_name) LIKE search_fold($${n}) OR search_fold(u.email) LIKE search_fold($${n}))`;
   }
   return (await client.query(
-    `SELECT u.user_id, u.full_name, u.email, u.status, u.avatar_ref,
+    `SELECT u.user_id, u.full_name, u.email, u.status, ${shownAvatarOfUser("u")} AS avatar_ref,
             CASE WHEN EXISTS (SELECT 1 FROM live.user_preference hp WHERE hp.user_id = u.user_id
                                AND hp.section = 'calls' AND hp.key = 'hide_last_seen'
                                AND hp.value = 'true'::jsonb)

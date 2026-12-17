@@ -148,7 +148,7 @@
   },
   "ws-my-security": {
     "spec": "fd054c68477884fb",
-    "source": "a9bab84f9448e21d",
+    "source": "cc3c1c8dda71c693",
     "devices": [
       "desktop",
       "phone"
@@ -201,7 +201,7 @@
   },
   "ws-security-authenticator": {
     "spec": "043e783fb468384b",
-    "source": "097cd12a84152ef0",
+    "source": "d49a0988cf7ba8a6",
     "devices": [
       "desktop",
       "phone"
@@ -209,7 +209,7 @@
   },
   "ws-security-password": {
     "spec": "3222beb0980a3604",
-    "source": "a35b3df81afbd06c",
+    "source": "114d8160b21f1828",
     "devices": [
       "desktop",
       "phone"
@@ -217,7 +217,7 @@
   },
   "ws-security-quick-pin": {
     "spec": "29ac93d0badf759d",
-    "source": "c6a41b4e75dcbb03",
+    "source": "ddd7f179bb8f4f1c",
     "devices": [
       "desktop",
       "phone"
@@ -225,7 +225,7 @@
   },
   "ws-security-sessions": {
     "spec": "3b8d7edb6d6876ce",
-    "source": "bf422c7918bc3348",
+    "source": "eb29789b8b3bf80f",
     "devices": [
       "desktop",
       "phone"

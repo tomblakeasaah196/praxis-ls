@@ -11,7 +11,7 @@ import { SplitPane } from "@/components/ui/split-pane";
 import { isDesktopNow } from "@/lib/use-media-query";
 import { IndexRow } from "@/components/ui/index-row";
 import { SectionTabs } from "@/components/ui/section-tabs";
-import { tr } from "@/lib/i18n";
+import { tr, tv } from "@/lib/i18n";
 import * as React from "react";
 import { useUrlTab, useFieldHighlight, useDeepLinkEdit } from "@/lib/use-url-tab";
 import { useRecordParam, useTrailTitle } from "@/app/layout/nav-trail-context";
@@ -25,6 +25,8 @@ import { Input } from "@/components/ui/input";
 import { Modal, Field, Select } from "@/components/ui/modal";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { Pill, type Tone } from "@/components/ui/pill";
+import { Avatar } from "@/components/ui/avatar";
+import { useToast } from "@/components/ui/toast";
 import { EmptyState, ErrorState } from "@/components/ui/states";
 import { PageHeader } from "@/components/data-list";
 import { HubCrumb, HubTabs } from "@/components/tabbed-hub";
@@ -402,10 +404,13 @@ export function ProfilePanel({ e }: { e: api.Employee }) {
  */
 function DocumentsPanel({
   employeeId,
+  personName,
   docs,
   onChanged,
 }: {
   employeeId: string;
+  /** Who the file belongs to, for the Use as Avatar offer. */
+  personName?: string | null;
   docs: api.EmployeeDocument[];
   onChanged: () => void;
 }) {
@@ -425,6 +430,48 @@ function DocumentsPanel({
   const types = useResource(() => api.employeeDocumentTypes(), []);
   // Adding and removing a staff document is `edit` on employees (MOD-02).
   const can = useCan("MOD-02");
+  const toast = useToast();
+
+  /* Use as Avatar (owner, 17/12/2026): the Passport photograph becomes the
+   * person's HR photo in one click. It shows wherever they have no picture of
+   * their own, and stays their fallback if they remove theirs. */
+  const [avatarBusy, setAvatarBusy] = React.useState<string | null>(null);
+  const [offer, setOffer] = React.useState<string | null>(null);
+  // Right after a Passport photograph is added or accepted, the same button is
+  // offered above the list (owner's choice). Nothing changes until it is
+  // pressed. Only a photo that BECAME usable while this tab was open is
+  // offered: one already on file when the tab opened keeps its row button.
+  const usableBefore = React.useRef<Set<string> | null>(null);
+  React.useEffect(() => {
+    const now = new Set(docs.filter(api.canUseAsAvatar).map((d) => d.document_id));
+    const before = usableBefore.current;
+    usableBefore.current = now;
+    if (!before) return;
+    const fresh = docs.find(
+      (d) => now.has(d.document_id) && !before.has(d.document_id) && !d.is_avatar,
+    );
+    if (fresh) setOffer(fresh.document_id);
+  }, [docs]);
+  const offered = offer ? docs.find((d) => d.document_id === offer && !d.is_avatar) : undefined;
+
+  async function makeAvatar(d: api.EmployeeDocument) {
+    setAvatarBusy(d.document_id);
+    setError(null);
+    try {
+      const res = await api.avatarFromDocument(employeeId, d.document_id);
+      setOffer(null);
+      toast.success(
+        res.has_own_picture
+          ? tr("Saved as their HR photo. Their own picture still shows first, and this one comes back if they remove it.")
+          : tr("Saved as their avatar. It shows everywhere until they choose a picture of their own."),
+      );
+      onChanged();
+    } catch (err) {
+      setError(errMsg(err));
+    } finally {
+      setAvatarBusy(null);
+    }
+  }
 
   const held = new Set(docs.map((d) => d.document_type_code).filter(Boolean));
   const gaps = WIZARD_DOC_SLOTS.filter((s) => !held.has(s.code));
@@ -508,6 +555,30 @@ function DocumentsPanel({
     <div className="space-y-4">
       <EmployeePapersPanel employeeId={employeeId} canEdit={can("edit")} onChanged={onChanged} />
       {error && <ErrorState message={error} />}
+      {can("edit") && offered && (
+        <Callout
+          tone="info"
+          title={tr("Use this Passport photograph as the avatar?")}
+          action={
+            <span className="flex gap-2">
+              <Button variant="outline" size="sm" onClick={() => setOffer(null)}>
+                {tr("Not Now")}
+              </Button>
+              <Button
+                size="sm"
+                loading={avatarBusy === offered.document_id}
+                onClick={() => void makeAvatar(offered)}
+              >
+                {tr("Use as Avatar")}
+              </Button>
+            </span>
+          }
+        >
+          {personName
+            ? tv("It becomes {{name}}'s photo wherever they have no picture of their own.", { name: personName })
+            : tr("It becomes their photo wherever they have no picture of their own.")}
+        </Callout>
+      )}
       <MiniTable
         empty={docs.length === 0}
         head={
@@ -533,6 +604,7 @@ function DocumentsPanel({
                 {d.source === "EMPLOYEE" && d.verification_status === "PENDING" && (
                   <Pill tone="blue">{tr("To Check")}</Pill>
                 )}
+                {d.is_avatar && <Pill tone="blue">{tr("Avatar")}</Pill>}
               </span>
             </Td>
             <Td>{d.document_number || "—"}</Td>
@@ -558,6 +630,16 @@ function DocumentsPanel({
                     }
                   >
                     {tr("Open")}
+                  </Button>
+                )}
+                {can("edit") && api.canUseAsAvatar(d) && !d.is_avatar && (
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    loading={avatarBusy === d.document_id}
+                    onClick={() => void makeAvatar(d)}
+                  >
+                    {tr("Use as Avatar")}
                   </Button>
                 )}
                 {can("edit") && (
@@ -1887,6 +1969,12 @@ function EmployeeDetail({
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <div className="flex flex-wrap items-center gap-2">
+              {/* The photo people see them with: their own picture, else the
+                  HR photo (Use as Avatar on the Passport photograph). */}
+              <Avatar
+                name={employee.full_name || "?"}
+                src={employee.shown_avatar_ref ?? employee.avatar_ref}
+              />
               <h3 className="text-lg font-semibold text-foreground">
                 {employee.full_name || employee.employee_id.slice(0, 8)}
               </h3>
@@ -2052,6 +2140,7 @@ function EmployeeDetail({
       {tab === "Documents" && (
         <DocumentsPanel
           employeeId={eid}
+          personName={employee.full_name}
           docs={documents.data || []}
           onChanged={() => {
             documents.reload();
@@ -2124,7 +2213,7 @@ function EmployeeDetail({
                   </Pill>
                 </Td>
                 <Td>{dateFmt(c.effective_on)}</Td>
-                <Td>{dateFmt(c.end_on)}</Td>
+                <Td>{c.end_on ? dateFmt(c.end_on) : ""}</Td>
                 <Td>
                   <div className="flex items-center justify-end gap-2">
                     {c.pdf_vault_id && <Pill tone="ok">{tr("Signed")}</Pill>}
@@ -2439,7 +2528,7 @@ export function EmployeesPage() {
       <PageHeader
         eyebrow={<HubCrumb area="Human Capital" to="/hr" />}
         title={tr("Employees")}
-        description="The staff master — pick a person for their full HR record and history."
+        description={tr("Everyone on the staff. Pick a person for their full HR record and history.")}
         action={
           can("create") && (
             <div className="flex flex-wrap gap-2">

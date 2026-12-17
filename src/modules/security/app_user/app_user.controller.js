@@ -148,6 +148,10 @@ const setAvatar = asyncHandler(async (req, res) => {
   res.json({ data: result });
 });
 
+const removeAvatar = asyncHandler(async (req, res) => {
+  res.json({ data: await req.identityDb((client) => service.removeAvatar(client, { userId: req.user.user_id })) });
+});
+
 const forgotPassword = asyncHandler(async (req, res) => {
   // Same-origin per tenant → build the reset link from the requesting host so
   // the emailed link lands back on this tenant's workspace. Force https in prod.
@@ -267,6 +271,7 @@ module.exports = {
   pinRegisterLegacy, pinDevicesLegacy, pinRevokeLegacy,
   login,
   setAvatar,
+  removeAvatar,
   forgotPassword,
   resetPassword,
   changePassword,

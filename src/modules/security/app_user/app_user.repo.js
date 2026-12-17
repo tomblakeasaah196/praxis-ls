@@ -353,6 +353,19 @@ async function listEmployeesLite(client) {
   );
   return rows;
 }
+/** The person's OWN picture, null when they have none (the HR photo is not it). */
+async function ownAvatar(client, id) {
+  const { rows } = await client.query("SELECT avatar_ref FROM app_user WHERE user_id = $1", [id]);
+  return (rows[0] && rows[0].avatar_ref) || null;
+}
+/** The photo they are shown with once they have no picture of their own: the HR photo. */
+async function hrAvatar(client, id) {
+  const { rows } = await client.query(
+    "SELECT e.avatar_ref FROM app_user u JOIN employee e ON e.employee_id = u.employee_id WHERE u.user_id = $1",
+    [id],
+  );
+  return (rows[0] && rows[0].avatar_ref) || null;
+}
 async function setAvatar(client, id, url) {
   const { rows } = await client.query(
     "UPDATE app_user SET avatar_ref = $2, updated_at = now() WHERE user_id = $1 RETURNING avatar_ref",
@@ -577,7 +590,7 @@ async function killOtherSessionsForUser(client, userId, keepSessionId, killedBy)
 
 module.exports = {
   ...crud,
-  insertUser, getUserSafe, getUserWithHash, listUsersSafe, updateUserFields, setPasswordHash, setAvatar, employeeExists, listEmployeesLite, setStatus, setRoles, roleCodes, roleIds, countActiveCeos,
+  insertUser, getUserSafe, getUserWithHash, listUsersSafe, updateUserFields, setPasswordHash, setAvatar, ownAvatar, hrAvatar, employeeExists, listEmployeesLite, setStatus, setRoles, roleCodes, roleIds, countActiveCeos,
   getSignature, upsertSignature, ceoRoleId, roleNames, roleNamesByIds, rolesByIds, setArchived, deleteUser,
   createResetToken, findResetByHash, markResetUsed, invalidateUserResets,
   deleteResetToken, killAllSessionsForUser, killOtherSessionsForUser,

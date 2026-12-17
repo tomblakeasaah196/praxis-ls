@@ -11,6 +11,7 @@ const self = require("./employees.self");
 const orgchart = require("./employees.orgchart");
 const papers = require("./employees.papers.service");
 const myPapers = require("./employees.papers.self");
+const avatar = require("./employees.avatar");
 const vault = require("../../vault/document_vault/document_vault.service");
 const vaultPreview = require("../../vault/document_vault/document_vault.preview");
 const notifications = require("../../notification/notification.service");
@@ -159,6 +160,13 @@ module.exports = {
   })),
   removeDocument: asyncHandler(async (req, res) => res.json({
     data: await req.tenantDb((c) => service.removeDocument(c, { id: req.params.id, documentId: req.params.documentId, actor: actor(req) })),
+  })),
+  // Use as Avatar (17/12/2026): the Passport photograph becomes the HR photo.
+  useDocumentAsAvatar: asyncHandler(async (req, res) => res.json({
+    data: await req.tenantDb((c) => avatar.useAsAvatar(c, {
+      employeeId: req.params.id, documentId: req.params.documentId,
+      slug: req.tenant && req.tenant.slug, actor: actor(req),
+    })),
   })),
 
   /* ── Standing pay lines (12765) ────────────────────────────────────────── */

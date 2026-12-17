@@ -1885,6 +1885,14 @@ On a phone, the section tabs sit at the top of the page and the cards follow one
 
 Your picture is cropped square around your face.
 
+To go back, press **Remove Picture**. You then show with the photo HR keeps on your staff record, or with
+your initials when HR has none. **Picture removed. You now show with the photo on your HR record.** shows
+under it.
+
+HR can make the Passport photograph on your staff record your photo. It shows wherever you have no picture
+of your own, so a picture you choose here always comes first, and the HR photo comes back if you remove
+yours.
+
 ### Set Up a Passkey {#ws-security-passkey}
 
 A passkey belongs to one device: your laptop has its own, your phone has its own. Set one up on each

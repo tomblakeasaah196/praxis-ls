@@ -25,7 +25,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NOT_A_MEMBER` | `PERMISSION_DENIED` | 7× |
 | `NOT_YOURS` | `PERMISSION_DENIED` | 3× |
 
-## All codes (891)
+## All codes (897)
 
 | Code | Status | Raised | Alias of |
 |---|---|---|---|
@@ -340,7 +340,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `IDEMPOTENCY_KEY_INVALID` | 400 | 1× | — |
 | `IDEMPOTENCY_KEY_REUSED` | 422 | 1× | — |
 | `IMAGE_PROCESSING_FAILED` | 422 | 1× | — |
-| `IMAGE_TOO_LARGE` | 413 | 10× | — |
+| `IMAGE_TOO_LARGE` | 413 | 11× | — |
 | `IMPORT_EMPTY` | 422 | 2× | — |
 | `IMPORT_EMPTY_FILE` | 400 | 2× | — |
 | `IMPORT_ROW_INVALID` | 422 | 2× | — |
@@ -468,6 +468,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NOT_A_DOCUMENT` | 422 | 1× | — |
 | `NOT_A_DRAFT` | 422 | 1× | — |
 | `NOT_A_MEMBER` | 403 | 7× | `PERMISSION_DENIED` |
+| `NOT_A_PASSPORT_PHOTO` | 422 | 1× | — |
 | `NOT_A_RECORD` | — | 1× | — |
 | `NOT_A_VOICE_NOTE` | 422 | 1× | — |
 | `NOT_BINDABLE` | 409 | 1× | — |
@@ -483,7 +484,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NOT_EDITABLE` | 400 | 1× | — |
 | `NOT_ELIGIBLE` | 403 | 4× | — |
 | `NOT_ENABLED` | 400 | 4× | — |
-| `NOT_FOUND` | 404, 422 | 908× | — |
+| `NOT_FOUND` | 404, 422 | 910× | — |
 | `NOT_GROUP_ADMIN` | 403 | 1× | — |
 | `NOT_GROUP_OWNER` | 403 | 2× | — |
 | `NOT_IN_TRASH` | 409 | 1× | — |
@@ -582,6 +583,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NO_SUMMARY` | 404 | 2× | — |
 | `NO_TARIFF` | 422 | 1× | — |
 | `NO_TEMPLATE` | 422 | 3× | — |
+| `NO_TENANT` | 500 | 1× | — |
 | `NO_TENANT_CONTEXT` | 500 | 7× | — |
 | `NO_TREASURY_ACCOUNT` | 422 | 1× | — |
 | `NO_USER_ACCOUNT` | — | 2× | — |
@@ -640,6 +642,10 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `PERMISSION_DENIED` | 403 | 18× | — |
 | `PERSONAL_MAILBOX` | — | 1× | — |
 | `PERSONAL_ROLE` | 409 | 5× | — |
+| `PHOTO_NOT_A_PICTURE` | — | 1× | — |
+| `PHOTO_NOT_CHECKED` | — | 1× | — |
+| `PHOTO_NOT_SCANNED` | — | 1× | — |
+| `PHOTO_PDF_NO_PICTURE` | — | 1× | — |
 | `PICK_LIST_SHAPE` | 500 | 2× | — |
 | `PIN_EXPIRED` | 422 | 1× | — |
 | `PIN_LOGIN_UNAVAILABLE` | 401 | 1× | — |

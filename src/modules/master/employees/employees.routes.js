@@ -92,6 +92,8 @@ router.post("/:id/status", requirePermission(MODULE, "edit"), validator.setStatu
 router.post("/:id/documents", requirePermission(MODULE, "edit"), validator.document, controller.addDocument);
 router.patch("/:id/documents/:documentId", requirePermission(MODULE, "edit"), validator.document, controller.updateDocument);
 router.delete("/:id/documents/:documentId", requirePermission(MODULE, "edit"), controller.removeDocument);
+// Use as Avatar: a Passport photograph on the file becomes the person's HR photo.
+router.post("/:id/documents/:documentId/use-as-avatar", requirePermission(MODULE, "edit"), controller.useDocumentAsAvatar);
 // Asking a person for papers, and checking what they send (15280). All `edit`:
 // each one writes to the person's file or sends them an email.
 router.post("/:id/documents/:documentId/review", requirePermission(MODULE, "edit"), validator.papersReview, controller.reviewDocument);
