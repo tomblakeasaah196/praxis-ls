@@ -148,7 +148,7 @@ function main() {
     );
     process.exit(1);
   }
-  console.log(`check-one-exit clean: no treasury credit outside the ${Object.keys(ALLOW).length} allowed services.`);
+  process.stdout.write(`check-one-exit clean: no treasury credit outside the ${Object.keys(ALLOW).length} allowed services.` + "\n");
 }
 
 if (require.main === module) main();

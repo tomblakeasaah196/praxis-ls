@@ -6,7 +6,7 @@ Closes API F-25. Derived from `doc/api-contract.json`, which `check-api-contract
 
 | | |
 |---|---|
-| Routes | 2181 |
+| Routes | 2183 |
 | Modules mounted | 140 |
 | API version | v1 |
 
@@ -43,7 +43,7 @@ What IS true and worth stating: 61 authenticated routes carry no `requirePermiss
 
 ## Routes
 
-All 2181 mounted routes, grouped by path prefix.
+All 2183 mounted routes, grouped by path prefix.
 
 ### `platform/ai-vendors`
 
@@ -607,13 +607,16 @@ All 2181 mounted routes, grouped by path prefix.
 | POST | `/api/tenant/cash-requests/` | — |
 | GET | `/api/tenant/cash-requests/:id` | — |
 | PATCH | `/api/tenant/cash-requests/:id` | — |
+| POST | `/api/tenant/cash-requests/:id/cash-advance` | — |
 | POST | `/api/tenant/cash-requests/:id/close-balance` | — |
 | POST | `/api/tenant/cash-requests/:id/disburse` | — |
 | POST | `/api/tenant/cash-requests/:id/import-costing` | — |
 | POST | `/api/tenant/cash-requests/:id/justify` | — |
 | POST | `/api/tenant/cash-requests/:id/payments/:paymentId/receipt` | — |
 | POST | `/api/tenant/cash-requests/:id/transition` | — |
+| POST | `/api/tenant/cash-requests/from-source` | — |
 | GET | `/api/tenant/cash-requests/kpis` | — |
+| GET | `/api/tenant/cash-requests/paying-accounts` | — |
 
 ### `tenant/catalogue`
 
@@ -1177,7 +1180,6 @@ All 2181 mounted routes, grouped by path prefix.
 | GET | `/api/tenant/financing/:id` | — |
 | PATCH | `/api/tenant/financing/:id` | — |
 | POST | `/api/tenant/financing/:id/drawdown` | — |
-| POST | `/api/tenant/financing/:id/repay` | — |
 
 ### `tenant/fuel`
 
@@ -1438,6 +1440,7 @@ All 2181 mounted routes, grouped by path prefix.
 | PATCH | `/api/tenant/mail/connections/:id` | — |
 | POST | `/api/tenant/mail/connections/:id/default` | — |
 | POST | `/api/tenant/mail/connections/:id/disconnect` | — |
+| GET | `/api/tenant/mail/connections/:id/sync` | — |
 | POST | `/api/tenant/mail/connections/:id/sync` | — |
 | POST | `/api/tenant/mail/connections/:id/test` | — |
 | GET | `/api/tenant/mail/context` | — |
@@ -1705,11 +1708,9 @@ All 2181 mounted routes, grouped by path prefix.
 | Method | Path | Body validated |
 |---|---|---|
 | GET | `/api/tenant/office-expenses/` | — |
-| POST | `/api/tenant/office-expenses/` | — |
 | DELETE | `/api/tenant/office-expenses/:id` | — |
 | GET | `/api/tenant/office-expenses/:id` | — |
 | PATCH | `/api/tenant/office-expenses/:id` | — |
-| POST | `/api/tenant/office-expenses/:id/post` | — |
 | GET | `/api/tenant/office-expenses/totals` | — |
 
 ### `tenant/onboarding`
@@ -2181,6 +2182,7 @@ All 2181 mounted routes, grouped by path prefix.
 | POST | `/api/tenant/reconciliation/lines/:lineId/ignore` | — |
 | GET | `/api/tenant/reconciliation/lines/:lineId/matches` | — |
 | POST | `/api/tenant/reconciliation/lines/:lineId/propose-entry` | — |
+| POST | `/api/tenant/reconciliation/lines/:lineId/record-payment` | — |
 | POST | `/api/tenant/reconciliation/matches` | — |
 | POST | `/api/tenant/reconciliation/matches/:matchId/confirm` | — |
 | POST | `/api/tenant/reconciliation/matches/:matchId/reject` | — |
@@ -2200,10 +2202,11 @@ All 2181 mounted routes, grouped by path prefix.
 | GET | `/api/tenant/regie/:id` | — |
 | POST | `/api/tenant/regie/:id/query` | — |
 | POST | `/api/tenant/regie/:id/retire` | — |
+| POST | `/api/tenant/regie/:id/return-cash` | — |
 | POST | `/api/tenant/regie/:id/unage` | — |
 | POST | `/api/tenant/regie/:id/write-off` | — |
 | POST | `/api/tenant/regie/age-due` | — |
-| POST | `/api/tenant/regie/issue` | — |
+| GET | `/api/tenant/regie/kpis` | — |
 | GET | `/api/tenant/regie/mine` | — |
 | GET | `/api/tenant/regie/watchlist` | — |
 
@@ -2592,7 +2595,6 @@ All 2181 mounted routes, grouped by path prefix.
 | POST | `/api/tenant/supplier-invoices/` | — |
 | GET | `/api/tenant/supplier-invoices/:id` | — |
 | POST | `/api/tenant/supplier-invoices/:id/match` | — |
-| POST | `/api/tenant/supplier-invoices/:id/pay` | — |
 | POST | `/api/tenant/supplier-invoices/:id/post` | — |
 | POST | `/api/tenant/supplier-invoices/:id/reverse` | — |
 
