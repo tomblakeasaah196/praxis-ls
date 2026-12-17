@@ -138,13 +138,36 @@ function checkEntry(lines) {
   }
   let debitMinor = 0;
   let creditMinor = 0;
+  let debitBase = 0;
+  let creditBase = 0;
+  let mixed = false;
   for (let i = 0; i < lines.length; i++) {
     const r = checkLine(lines[i], i);
     if (!r.ok) return r;
-    debitMinor += toMinor(lines[i].debit) || 0;
-    creditMinor += toMinor(lines[i].credit) || 0;
+    const d = toMinor(lines[i].debit) || 0;
+    const c = toMinor(lines[i].credit) || 0;
+    debitMinor += d;
+    creditMinor += c;
+    const rate = Number(lines[i].fx_rate || 1);
+    if (rate !== 1) mixed = true;
+    // Each line rounds to the centime as the ledger's generated column does
+    // (journal_line.debit_base = ROUND(debit * fx_rate, 2), 0499).
+    debitBase += Math.round(d * rate);
+    creditBase += Math.round(c * rate);
   }
-  // #23.1 — balanced.
+  // #23.1 — balanced. A line in another currency (fx_rate set) balances on
+  // its base amount, with the ledger trigger's allowance of one centime per
+  // line (0499); an entry in one currency balances to the centime.
+  if (mixed) {
+    if (Math.abs(debitBase - creditBase) > lines.length) {
+      return {
+        ok: false,
+        code: "ENTRY_UNBALANCED",
+        message: `Out of balance by ${Math.abs(debitBase - creditBase) / 100} in the base currency. Debit ${debitBase / 100}, credit ${creditBase / 100}.`,
+      };
+    }
+    return { ok: true };
+  }
   if (debitMinor !== creditMinor) {
     return {
       ok: false,

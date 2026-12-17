@@ -37,7 +37,8 @@ import { errMsg } from "@/lib/use-resource";
 import { money, dateFmt } from "@/lib/format";
 import * as recon from "@/lib/reconciliation-api";
 import { usePrompt } from "@/components/ui/use-prompt";
-import { useCan } from "@/lib/route-access";
+import { useReconCan } from "./recon-access";
+import { AccessLink } from "@/components/ui/access-link";
 
 /**
  * BEAC notes and coins, largest first.
@@ -88,9 +89,9 @@ export function CashCountSheet({
   const [error, setError] = React.useState<string | null>(null);
   const [notice, setNotice] = React.useState<string | null>(null);
   const [prompt, promptDialog] = usePrompt();
-  // MOD-09: recording a count is `create`; attesting and cancelling are `edit`;
+  // MOD-83: recording a count is `create`; attesting and cancelling are `edit`;
   // approving is `approve`. Issuing the sheet only renders the record (`view`).
-  const can = useCan("MOD-09");
+  const can = useReconCan();
   const canCreate = can("create");
   const canEdit = can("edit");
   const canApprove = can("approve");
@@ -343,8 +344,18 @@ export function CashCountSheet({
                         {row.over_float_limit && <span className="micro ml-2 text-muted-foreground">{tr("Over the float limit")}</span>}
                         {row.adjustment_entry_id && (
                           <span className="micro ml-2 text-primary-ink font-medium">
-                            {tr("Adjustment entry proposed")}
+                            {tr("Surplus posted")}
                           </span>
+                        )}
+                        {/* A shortfall leaves through a payment request, recorded
+                            after the fact on approval (15550, one exit). */}
+                        {row.shortfall_request_id && (
+                          <AccessLink
+                            to={`/payments/requests/${row.shortfall_request_id}`}
+                            className="micro ml-2 font-medium text-primary-ink hover:underline"
+                          >
+                            {tr("Shortfall Payment Request")}
+                          </AccessLink>
                         )}
                       </td>
                       {history.some(hasRowActions) && (

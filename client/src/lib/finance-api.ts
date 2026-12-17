@@ -411,11 +411,45 @@ export type DebtRepayment = {
   interest_part: number | string;
   paid_on: string;
 };
+/** One instalment of a loan's schedule, computed from its terms (§7.4). */
+export type DebtInstalment = {
+  no: number;
+  due_on: string;
+  payment: number;
+  principal: number;
+  interest: number;
+  balance_after: number;
+  status: "PAID" | "OVERDUE" | "DUE";
+};
 export type DebtDetail = DebtEngagement & {
   repayments?: DebtRepayment[];
   repaid?: { principal: number; interest: number };
   outstanding_principal?: number;
+  schedule?: DebtInstalment[];
+  /** Why there is no schedule: no start or due date, or no principal. */
+  schedule_reason?: "NO_TERM" | "NO_PRINCIPAL" | null;
 };
+/** Financing's four KPIs, in the base currency (Transact restructure §7.4). */
+export type FinancingSummary = {
+  we_owe: number;
+  owed_to_us: number;
+  awaiting_approval: { count: number; amount: number };
+  next_instalment: {
+    debt_engagement_id: string;
+    lender_name: string | null;
+    lender_kind: string | null;
+    due_on: string;
+    payment: number;
+    principal: number;
+    interest: number;
+    currency: string;
+    overdue: boolean;
+  } | null;
+  active_count: number;
+  /** Currencies with no rate today: their loans are left out of We Owe. */
+  unconverted: string[];
+};
+export const financingSummary = () => tenant<FinancingSummary>("/financing/summary");
 export type DebtInput = {
   entity_id: string;
   dossier_id?: string;

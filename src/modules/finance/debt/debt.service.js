@@ -9,7 +9,8 @@
 
 const repo = require("./debt.repo");
 const events = require("./debt.events");
-const { buildDrawdownLines } = require("./debt.rules");
+const { buildDrawdownLines, buildSchedule } = require("./debt.rules");
+const currencySvc = require("../../master/currency/currency.service");
 const journalEntry = require("../journal_entry/journal_entry.service");
 const { emitEvent, audit } = require("../../../shared/events/emit");
 const { AppError } = require("../../../utils/errors");
@@ -107,13 +108,81 @@ async function removeEngagement(client, { id, actor = {} }) {
   } catch (err) { await client.query("ROLLBACK"); throw err; }
 }
 
+const round2 = (n) => Math.round(Number(n || 0) * 100) / 100;
+const todayIso = () => new Date().toISOString().slice(0, 10);
+
+function scheduleOf(eng, repaidPrincipal) {
+  return buildSchedule({
+    principal: eng.principal, interestRate: eng.interest_rate,
+    startedOn: eng.started_on, dueOn: eng.due_on, repaidPrincipal, today: todayIso(),
+  });
+}
+
 async function get(client, id) {
   const eng = await repo.getEngagement(client, id);
   if (!eng) return null;
   eng.repayments = await repo.listRepayments(client, id);
   eng.repaid = await repo.repaidTotals(client, id);
   eng.outstanding_principal = Math.max(0, Number(eng.principal) - eng.repaid.principal);
+  const plan = scheduleOf(eng, eng.repaid.principal);
+  eng.schedule = plan.lines;
+  eng.schedule_reason = plan.reason;
   return eng;
 }
+
+/** A loan's currency to the base, or null when no rate is known (the KPI says so). */
+async function toBase(client, code) {
+  const c = String(code || "XAF").toUpperCase();
+  if (c === "XAF") return 1;
+  const fixed = currencySvc.parityToXaf(c, null);
+  if (fixed !== null) return fixed;
+  try {
+    const hit = await currencySvc.rateFor(client, { base: c, quote: "XAF", date: todayIso() });
+    const r = Number(hit && hit.rate);
+    return Number.isFinite(r) && r > 0 ? r : null;
+  } catch (err) {
+    if (err && err.code === "NO_FX_RATE") return null; // @silent:expected the KPI lists the currency it could not convert
+    throw err;
+  }
+}
+
+/**
+ * Financing's KPIs (Transact restructure §7.4, bureau.lpc.cm's four): what we
+ * owe (principal still to repay on active loans), what is owed to us (loans
+ * the company granted, from the ledger's 27), repayments waiting for approval,
+ * and the next instalment across every active loan. In the base currency; a
+ * loan in a currency with no rate is left out and named.
+ */
+async function summary(client) {
+  const active = await repo.activeWithRepaid(client);
+  let weOwe = 0;
+  const unconverted = new Set();
+  let next = null;
+  for (const eng of active) {
+    const rate = await toBase(client, eng.currency);
+    const left = Math.max(0, Number(eng.principal) - Number(eng.repaid_principal));
+    if (rate === null) unconverted.add(String(eng.currency).toUpperCase());
+    else weOwe += left * rate;
+    const due = scheduleOf(eng, Number(eng.repaid_principal)).lines.find((l) => l.status !== "PAID");
+    if (due && (!next || due.due_on < next.due_on)) {
+      next = {
+        debt_engagement_id: eng.debt_engagement_id, lender_name: eng.lender_name, lender_kind: eng.lender_kind,
+        due_on: due.due_on, payment: due.payment, principal: due.principal, interest: due.interest,
+        currency: eng.currency, overdue: due.status === "OVERDUE",
+      };
+    }
+  }
+  const owedToUs = await repo.lentBalance(client);
+  const waiting = await repo.repaymentsAwaitingApproval(client);
+  return {
+    we_owe: round2(weOwe),
+    owed_to_us: round2(Math.max(0, owedToUs)),
+    awaiting_approval: { count: waiting.count, amount: round2(waiting.amount) },
+    next_instalment: next,
+    active_count: active.length,
+    unconverted: [...unconverted],
+  };
+}
+
 const list = (client, q) => repo.list(client, q);
-module.exports = { createEngagement, drawdown, recordRepayment, updateEngagement, removeEngagement, get, list };
+module.exports = { createEngagement, drawdown, recordRepayment, updateEngagement, removeEngagement, get, list, summary };

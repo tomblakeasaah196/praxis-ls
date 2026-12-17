@@ -99,6 +99,14 @@ function deriveFamily(r = {}) {
   if (kind === "TAX") return { family: "ADMINISTRATIVE", sub_family: "TAXES", basis: "Tax return" };
   if (kind === "BANK_CHARGE") return { family: "ADMINISTRATIVE", sub_family: "BANK_CHARGES", basis: "Bank charge" };
   if (kind === "CLIENT_REFUND") return { family: "OPERATING", sub_family: "CLIENT_REFUND", basis: "Credit note refunded" };
+  // A treasury transfer (#939) raises a request after the fact for what the
+  // move cost: the bank's fee (631), or cash a custodian counted short (658),
+  // which is money lost, as a written-off advance is.
+  if (kind === "TREASURY_TRANSFER") {
+    return acct.startsWith("631")
+      ? { family: "ADMINISTRATIVE", sub_family: "BANK_CHARGES", basis: "Bank fee on a transfer" }
+      : { family: "ADMINISTRATIVE", sub_family: "WRITTEN_OFF", basis: "Cash short on a transfer" };
+  }
   if (r.dossier_id || r.is_recoverable || kind === "MANUAL_OPS") {
     return r.is_recoverable
       ? { family: "OPERATING", sub_family: "RECOVERABLE", basis: "Disbursement billed back to the client" }

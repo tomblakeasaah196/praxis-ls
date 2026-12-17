@@ -53,6 +53,10 @@ const ALLOW = {
     "a client receipt is money IN (Dr bank / Cr 411)",
   "src/modules/finance/journal_entry/journal_entry.service.js":
     "the ledger itself: reversals of an allowed entry are allowed (§2.1)",
+  "src/modules/treasury/treasury_transfer/treasury_transfer.rules.js":
+    "a transfer moves cash inside class 5 (Dr 585 / Cr source, Dr target / Cr 585); its fee and a counted shortfall are payment requests (15550)",
+  "src/modules/treasury/treasury_transfer/treasury_transfer.service.js":
+    "posts only the two transfer legs from treasury_transfer.rules, inside class 5; the trigger admits nothing else under treasury_transfer: (15550)",
   "src/shared/config/finance-accounts.js":
     "the role map; resolving a role is not posting",
 };

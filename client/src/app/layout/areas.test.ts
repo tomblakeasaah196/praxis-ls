@@ -77,7 +77,7 @@ const HUB_COMPONENT_KEYS: Record<string, string[]> = {
   "/billing": ["invoices", "proformas", "credit-notes"],
   "/payments": ["requests", "advances", "payables", "outflows"],
   "/accounting": ["journals", "chart-of-accounts", "statements", "tax", "assets"],
-  "/treasury": ["accounts", "financing"],
+  "/treasury": ["accounts", "transfers", "reconciliation", "financing"],
   "/costing": ["costing", "requests", "cost-tracking", "reconciliation"],
   "/hr": [
     "employees",

@@ -135,3 +135,15 @@ test("line keys are a request line or a journal leg, nothing else", () => {
   expect(rules.isLineKey("entry:6b2a1f0e-1111-4c2d-9e3f-0a1b2c3d4e5f")).toBe(false);
   expect(rules.isLineKey("line:1; DROP TABLE x")).toBe(false);
 });
+
+describe("a treasury transfer's costs (#939)", () => {
+  it("reads the bank's fee as a bank charge", () => {
+    expect(rules.deriveFamily({ kind: "PAYMENT", source_kind: "TREASURY_TRANSFER", account_code: "631" }))
+      .toMatchObject({ family: "ADMINISTRATIVE", sub_family: "BANK_CHARGES", basis: "Bank fee on a transfer" });
+  });
+
+  it("reads cash counted short as money written off", () => {
+    expect(rules.deriveFamily({ kind: "PAYMENT", source_kind: "TREASURY_TRANSFER", account_code: "658" }))
+      .toMatchObject({ family: "ADMINISTRATIVE", sub_family: "WRITTEN_OFF", basis: "Cash short on a transfer" });
+  });
+});

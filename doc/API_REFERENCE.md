@@ -6,8 +6,8 @@ Closes API F-25. Derived from `doc/api-contract.json`, which `check-api-contract
 
 | | |
 |---|---|
-| Routes | 2206 |
-| Modules mounted | 142 |
+| Routes | 2223 |
+| Modules mounted | 143 |
 | API version | v1 |
 
 ## The out-of-band request contract
@@ -43,7 +43,7 @@ What IS true and worth stating: 61 authenticated routes carry no `requirePermiss
 
 ## Routes
 
-All 2206 mounted routes, grouped by path prefix.
+All 2223 mounted routes, grouped by path prefix.
 
 ### `platform/ai-vendors`
 
@@ -1180,6 +1180,7 @@ All 2206 mounted routes, grouped by path prefix.
 | GET | `/api/tenant/financing/:id` | — |
 | PATCH | `/api/tenant/financing/:id` | — |
 | POST | `/api/tenant/financing/:id/drawdown` | — |
+| GET | `/api/tenant/financing/summary` | — |
 
 ### `tenant/fuel`
 
@@ -2221,6 +2222,7 @@ All 2206 mounted routes, grouped by path prefix.
 | GET | `/api/tenant/reconciliation/statements/:id` | — |
 | POST | `/api/tenant/reconciliation/statements/:id/match` | — |
 | POST | `/api/tenant/reconciliation/statements/preview` | — |
+| GET | `/api/tenant/reconciliation/workspace` | — |
 
 ### `tenant/regie`
 
@@ -2838,6 +2840,26 @@ All 2206 mounted routes, grouped by path prefix.
 | PATCH | `/api/tenant/treasury-categories/:id` | — |
 | POST | `/api/tenant/treasury-categories/:id/active` | — |
 | GET | `/api/tenant/treasury-categories/parents` | — |
+
+### `tenant/treasury-transfers`
+
+| Method | Path | Body validated |
+|---|---|---|
+| GET | `/api/tenant/treasury-transfers/` | — |
+| POST | `/api/tenant/treasury-transfers/` | — |
+| GET | `/api/tenant/treasury-transfers/:id` | — |
+| PATCH | `/api/tenant/treasury-transfers/:id` | — |
+| POST | `/api/tenant/treasury-transfers/:id/approve` | — |
+| POST | `/api/tenant/treasury-transfers/:id/cancel` | — |
+| POST | `/api/tenant/treasury-transfers/:id/receive` | — |
+| POST | `/api/tenant/treasury-transfers/:id/reject` | — |
+| POST | `/api/tenant/treasury-transfers/:id/reopen` | — |
+| POST | `/api/tenant/treasury-transfers/:id/send` | — |
+| POST | `/api/tenant/treasury-transfers/:id/send-and-receive` | — |
+| POST | `/api/tenant/treasury-transfers/:id/slips` | — |
+| POST | `/api/tenant/treasury-transfers/:id/submit` | — |
+| GET | `/api/tenant/treasury-transfers/accounts` | — |
+| GET | `/api/tenant/treasury-transfers/kpis` | — |
 
 ### `tenant/users`
 

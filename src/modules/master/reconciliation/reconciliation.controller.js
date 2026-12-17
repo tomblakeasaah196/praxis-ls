@@ -1,6 +1,6 @@
 // search:none — bank reconciliations are worked per treasury account, which ⌘K finds.
 /**
- * Reconciliation HTTP handlers (MOD-09). Thin: resolve the actor, call the
+ * Reconciliation HTTP handlers (MOD-83). Thin: resolve the actor, call the
  * service on the request's tenant connection, shape the response.
  *
  * Field lists are explicit rather than spread, for the same reason
@@ -76,6 +76,11 @@ module.exports = {
 
   listProfiles: asyncHandler(async (req, res) =>
     res.json({ data: await req.tenantDb((c) => service.listProfiles(c, req.query)) })),
+
+  workspace: asyncHandler(async (req, res) => {
+    const count = typeof req.query.count === "string" && /^[0-9a-f-]{36}$/i.test(req.query.count) ? req.query.count : null;
+    res.json({ data: await req.tenantDb((c) => service.workspace(c, { count })) });
+  }),
 
   listStatements: asyncHandler(async (req, res) => {
     if (!req.query.treasury_account_id) {

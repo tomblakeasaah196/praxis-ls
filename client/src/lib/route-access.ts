@@ -219,6 +219,9 @@ const WIDER_READ: { prefix: string; also: (access: NavAccess) => boolean }[] = [
   { prefix: "/master/treasury-accounts", also: treasuryReader },
   // Transact › Treasury › Accounts shows every balance (TRX-61): the same rule.
   { prefix: "/treasury/accounts", also: treasuryReader },
+  // The reconciliation workspace reads every statement and count (MOD-83,
+  // §7.3); its API keeps requireTreasuryReader, so the page does too.
+  { prefix: "/treasury/reconciliation", also: treasuryReader },
 ];
 
 /** Case-insensitive: `modules` is upper-cased by the server, but a cached record

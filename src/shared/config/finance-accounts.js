@@ -58,6 +58,12 @@ const FALLBACK = {
   loan: "162", // Emprunts auprès des établissements de crédit
   loan_interest: "671", // Intérêts des emprunts (made postable by seed 9095)
   fx_loss: "676", // Pertes de change
+  // Treasury (15550, Transact restructure §7.2 and §7.3).
+  fx_gain: "776", // Gains de change
+  in_transit: "585", // Virements de fonds
+  bank_charges: "631", // Frais bancaires
+  cash_shortage: "658", // Charges diverses: a cash box counted short
+  cash_surplus: "758", // Produits divers: a cash box counted over
 };
 
 /**
