@@ -100,23 +100,60 @@ function signingLinkEmail({ party, request, url, tenantName, language }) {
 }
 
 /**
+ * The document's own number and the company that issued it, for the code
+ * email (E2E-25: it read 'This code signs "Quotation" for .', naming neither).
+ *
+ * The company is the ENTITY ON THE DOCUMENT, the one whose letterhead the
+ * signer is looking at, never the workspace's name and never another entity of
+ * the group. Only the record kinds a counterparty signs by link are known
+ * here; anything else answers nothing and the caller keeps what it had.
+ */
+const ABOUT = {
+  quotation: `SELECT q.doc_number AS number, q.entity_id, COALESCE(NULLIF(ce.trading_name, ''), ce.legal_name) AS company
+                FROM quotation q LEFT JOIN corporate_entity ce ON ce.entity_id = q.entity_id
+               WHERE q.quotation_id = $1`,
+};
+async function aboutDocument(client, entityRef) {
+  const [kind, id] = String(entityRef || "").split(":");
+  const sql = Object.prototype.hasOwnProperty.call(ABOUT, kind) ? ABOUT[kind] : null;
+  if (!sql || !id) return { number: null, company: null, entityId: null };
+  try {
+    const { rows } = await client.query(sql, [id]);
+    const r = rows[0] || {};
+    return { number: r.number || null, company: r.company || null, entityId: r.entity_id || null };
+  } catch {
+    /* @silent:fallback the email still names the document by its type; a
+       lookup that fails must not stop the code being sent. */
+    return { number: null, company: null, entityId: null };
+  }
+}
+
+/**
  * "Here is your code."
  *
- * States what the code AUTHORISES, in the first line. A reader who was not
- * expecting it is told what to do — reply — rather than left to guess.
+ * States what the code AUTHORISES, in the first line: the document by its type
+ * AND its number, and the company it signs for (E2E-25). A reader who was not
+ * expecting it is told what to do (reply) rather than left to guess.
  */
-function otpEmail({ party, request, code, tenantName, language }) {
+function otpEmail({ party, request, code, tenantName, language, docNumber = null, company = null }) {
   const lang = language === "en" ? "en" : "fr";
-  const doc = labelOf(request, lang);
+  const type = labelOf(request, lang);
+  const doc = docNumber ? `${type} ${docNumber}` : type;
+  const who = company || tenantName || "";
   const subject = t({
     fr: `Votre code de signature : ${doc}`,
     en: `Your signing code: ${doc}`,
   }, lang);
 
-  const lead = t({
-    fr: `Ce code signe « ${doc} » pour ${tenantName}. Il expire dans ${OTP.TTL_MINUTES} minutes.`,
-    en: `This code signs “${doc}” for ${tenantName}. It expires in ${OTP.TTL_MINUTES} minutes.`,
-  }, lang);
+  const lead = who
+    ? t({
+      fr: `Ce code signe « ${doc} » pour ${who}. Il expire dans ${OTP.TTL_MINUTES} minutes.`,
+      en: `This code signs “${doc}” for ${who}. It expires in ${OTP.TTL_MINUTES} minutes.`,
+    }, lang)
+    : t({
+      fr: `Ce code signe « ${doc} ». Il expire dans ${OTP.TTL_MINUTES} minutes.`,
+      en: `This code signs “${doc}”. It expires in ${OTP.TTL_MINUTES} minutes.`,
+    }, lang);
   const warn = t({
     fr: "Si vous n'attendiez pas ce message, ne saisissez pas ce code et répondez à cet e-mail.",
     en: "If you were not expecting this, do not enter the code and reply to this message.",
@@ -132,9 +169,12 @@ function otpEmail({ party, request, code, tenantName, language }) {
 }
 
 /** Send, through the tenant's documents identity, into the send log. */
-function send(client, { to, subject, html, text, entityRef, documentVaultId = null, sendPoint, env = "live" }) {
+// `entityId`: the entity on the document, so the mail leaves from its sender
+// and signs with its letterhead (E2E-26), not another entity of the group.
+function send(client, { to, subject, html, text, entityRef, documentVaultId = null, sendPoint, env = "live", entityId = null }) {
   return emailService.send(client, {
     to, subject, html, text,
+    entityId,
     purpose: "DOCUMENTS",
     moduleKey: "MOD-64",
     entityRef,
@@ -185,4 +225,4 @@ function reminderEmail({ party, request, url, tenantName, language, nudge }) {
   return { subject, html, text: `${lines.join("\n\n")}\n\n${url}` };
 }
 
-module.exports = { signingLinkEmail, otpEmail, reminderEmail, send };
+module.exports = { signingLinkEmail, otpEmail, reminderEmail, send, aboutDocument };

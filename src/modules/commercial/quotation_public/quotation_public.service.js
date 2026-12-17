@@ -47,6 +47,7 @@ const quotationDocument = require("../quotation/quotation.document");
 const { tokenHash } = require("../quotation/quotation.send");
 const { signingKit, declineReasons, chosenReason, langOf } = require("../../portal/portal_signing");
 const { coarseUserAgent } = require("../../../services/signatures/mask");
+const { signingReady } = require("../../../services/signatures/tokens");
 const { emitEvent, audit } = require("../../../shared/events/emit");
 const { AppError } = require("../../../utils/errors");
 const { logger } = require("../../../config/logger");
@@ -162,6 +163,13 @@ async function record(c, row, kind, { ip = null, ua = "" } = {}) {
 async function answering(c, row, lang) {
   if (row.status !== "SENT" || !rules.answerable(row)) return { open: false, signing: { available: false, cards: [] }, decline_reasons: [] };
   const cards = (await recipientOf(c, row)) ? await kit().digitalCards(c, langOf(lang)) : [];
+  // E2E-04: the tenant offers signing but this server cannot do it (the
+  // signing secret is missing). The page says so plainly and offers no button
+  // that would fail; it is never read as "no e-signature", which would let a
+  // named accept stand in for the signature the tenant asked for.
+  if (cards.length && !signingReady()) {
+    return { open: true, signing: { available: false, unavailable: true, cards: [] }, decline_reasons: await declineReasons(c, langOf(lang)) };
+  }
   return { open: true, signing: { available: cards.length > 0, cards }, decline_reasons: await declineReasons(c, langOf(lang)) };
 }
 
@@ -269,6 +277,7 @@ async function confirmAccept(c, { token, fullName, role = null, ip = null, lang 
   assertAnswerable(row);
   const me = await signerOf(c, row, { fullName });
   if ((await kit().digitalCards(c, langOf(lang))).length) {
+    if (!signingReady()) throw require("../../portal/portal_signing").signingUnavailable();
     throw new AppError("SIGNATURE_REQUIRED", "This quotation is accepted by signing it", 409);
   }
   await quotationService.accept(c, { id: row.quotation_id, convert: false, actor: {}, by: { name: me.full_name, email: me.email, role }, via: "LINK" });
@@ -277,6 +286,29 @@ async function confirmAccept(c, { token, fullName, role = null, ip = null, lang 
     after: { by: me.email, by_name: me.full_name, role, signed: false }, ip,
   });
   return { accepted: true, signature: null };
+}
+
+/**
+ * The optional shipment answers after accepting (E2E-37): the cargo ready date
+ * and the pickup and delivery contacts. Only on an accepted quotation, and
+ * only onto the request it answers; the file takes them when it opens (or at
+ * once, when it is already open). A quotation with no request has no file to
+ * fill, and says so rather than pretending.
+ */
+async function shipment(c, { token, answers }) {
+  const row = await resolve(c, token);
+  if (!["ACCEPTED", "CONVERTED"].includes(row.status)) {
+    throw new AppError("QUOTATION_NOT_ACCEPTED", "Accept the quotation first", 409, { status: row.status });
+  }
+  if (!row.quote_request_id) return { saved: false };
+  const out = await require("../../sales/quote_request/quote_request.shipment-start").save(c, {
+    quoteRequestId: row.quote_request_id, answers,
+  });
+  await audit(c, {
+    actorUserId: null, action: "quotation.shipment_answers", moduleKey: events.MODULE, entityRef: entityRef(row.quotation_id),
+    after: { saved: out.saved, on_file: out.on_file },
+  });
+  return { saved: out.saved };
 }
 
 /** Decline with a reason from the controlled list; an open signing request is declined with it. */
@@ -292,6 +324,6 @@ async function decline(c, { token, reasonCode, note = null, lang = "en" }) {
 }
 
 module.exports = {
-  resolve, peek, open, download, startAccept, resendCode, completeAccept, confirmAccept, decline,
+  resolve, peek, open, download, startAccept, resendCode, completeAccept, confirmAccept, decline, shipment,
   recipientOf, visitorHash, shownStatus,
 };

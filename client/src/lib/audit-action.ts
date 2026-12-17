@@ -168,6 +168,8 @@ const SPECIALS_FR: Record<string, string> = {
   "quotation.accepted_on_link": "Acceptation d'une cotation depuis son lien",
   "quotation.created_from_costing": "Création d'une cotation depuis une étude de coûts",
   "quotation.declined_by_client": "Refus d'une cotation par le client",
+  "quotation.shipment_answers": "Réponses du client aux questions d'expédition d'une cotation",
+  "dossier.shipment_start": "Report des réponses d'expédition du client sur un dossier",
   "regie.write_off": "Passage en perte d'une régie d'avance",
   "sop.new_version": "Nouvelle version d'une procédure",
   "vacancy.deleted_permanently": "Suppression définitive d'une offre d'emploi",

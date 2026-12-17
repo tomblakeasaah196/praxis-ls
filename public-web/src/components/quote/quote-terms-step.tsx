@@ -14,9 +14,9 @@ import "@/components/quote/quote-engine-i18n";
  *
  * The visitor says which way the goods go, then whether they know their
  * Incoterm. Yes: they pick it, from the terms this service quotes for its mode
- * (never FOB by air). No: three plain questions (buying or selling, where our
- * work begins, where it ends, and who insures when that is the one fact left)
- * and the engine names the term in a sentence. "Not sure" is allowed at every
+ * (never FOB by air). No: a few short questions (where our work begins, where
+ * it ends, and who insures when that is the one fact left; buying or selling
+ * follows from the direction) and the engine names the term in a sentence. "Not sure" is allowed at every
  * question and sends the request to the desk only where the service depends on
  * it.
  *

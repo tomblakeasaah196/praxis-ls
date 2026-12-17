@@ -25,6 +25,8 @@ jest.mock("../../src/modules/operations/operations_file/operations_file.service"
 }));
 jest.mock("../../src/modules/sales/lead/lead.service", () => ({ makeClient: jest.fn() }));
 jest.mock("../../src/modules/notification/notification.service", () => ({ notify: jest.fn(async () => null) }));
+jest.mock("../../src/modules/master/party-lifecycle.service", () => ({ remindToCompleteDraft: jest.fn(async () => 1) }));
+jest.mock("../../src/modules/sales/quote_request/quote_request.shipment-start", () => ({ applyToFile: jest.fn(async () => ({})) }));
 jest.mock("../../src/shared/events/emit", () => ({
   emitEvent: jest.fn(async () => undefined),
   audit: jest.fn(async () => undefined),
@@ -86,6 +88,31 @@ beforeEach(() => {
 });
 
 describe("the win", () => {
+  test("E2E-15: a website client missing NIU, RCCM and phone is made as a draft, the file opens, Finance is told after the commit", async () => {
+    const lifecycle = require("../../src/modules/master/party-lifecycle.service");
+    leads.makeClient.mockResolvedValue({ client_id: CLIENT, created: true, still_required: ["NIU", "RCCM", "Phone"] });
+    const c = makeClient({ request: openRequest() });
+    lifecycle.remindToCompleteDraft.mockImplementationOnce(async () => {
+      expect(c.calls.map((x) => x.split(/\s+/)[0].toUpperCase())).toContain("COMMIT");
+      return 1;
+    });
+    const out = await win(c, { id: QR, via: "QUOTATION", quotationId: "Q1", actor: {} });
+    expect(out).toMatchObject({ dossier_id: FILE, client_id: CLIENT, client_still_required: ["NIU", "RCCM", "Phone"], client_pending: null });
+    expect(lifecycle.remindToCompleteDraft).toHaveBeenCalledWith(c, expect.objectContaining({
+      clientId: CLIENT, stillRequired: ["NIU", "RCCM", "Phone"], fileRef: "IMP-2026-0007",
+    }));
+    expect(notify.mock.calls[0][1].body).toMatch(/Finance is asked to complete NIU, RCCM, Phone/);
+  });
+
+  test("E2E-37: shipment answers the client gave before the file opened are put on it", async () => {
+    const starter = require("../../src/modules/sales/quote_request/quote_request.shipment-start");
+    const answers = { cargo_ready_date: "2026-12-20", pickup_contact_name: "Paul Ewane" };
+    stored = openRequest({ shipment_start: answers });
+    const c = makeClient({ request: openRequest({ shipment_start: answers }) });
+    await win(c, { id: QR, via: "QUOTATION", actor: {} });
+    expect(starter.applyToFile).toHaveBeenCalledWith(c, expect.objectContaining({ dossierId: FILE, answers }));
+  });
+
   test("wins the request, makes the client, opens the file from the request, and tells the owner", async () => {
     const c = makeClient({ request: openRequest() });
     const out = await win(c, { id: QR, via: "QUOTATION", quotationId: "Q1", actor: {} });

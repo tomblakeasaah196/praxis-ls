@@ -99,6 +99,10 @@ You can also press ⌘K anywhere and type the client's name.
 4. Press **Create Client**. The client is saved as a **Draft** and its page opens. Its **Required to
    Activate** list says what it still needs ([Activate a Client or Supplier](#mdp-activate)).
 
+A client who accepts a quotation online is made for you, from what they gave on the website. When it
+lacks a field your company requires, it is still saved as a **Draft** so its operations file can open,
+and Finance gets a notification naming what to complete before the first invoice.
+
 Your company can make more fields required in [Master Data Settings](#mdp-settings). A required field
 shows a `*`.
 

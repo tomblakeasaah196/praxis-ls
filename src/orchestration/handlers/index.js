@@ -14,6 +14,8 @@ const advanceMilestone = require("./advance-milestone-on-op-event");
 
 // ── Sales → Operations ──
 register(require("./quotation-accepted-win-request"));          // quotation.accepted → request won, client made, file opened
+register(require("./quotation-accepted-client-confirmation"));  // quotation.accepted → the client gets the signed copy and next steps (E2E-16)
+register(require("./quote-request-created-website-ack"));       // quote_request.created → the website visitor gets their reference (E2E-16)
 register(dossierMilestones);                                    // dossier.created → stamp milestone template
 register({ eventKey: "dossier.updated", handlerKey: "dossier.updated:instantiate-milestones", feature: null, run: dossierMilestones.run }); // late service_type
 

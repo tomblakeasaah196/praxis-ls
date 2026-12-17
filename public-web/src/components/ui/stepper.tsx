@@ -45,7 +45,7 @@ export function Stepper({
 }) {
   const percent = Math.round(((current + 1) / steps.length) * 100);
   return (
-    <nav aria-label={label} className={cn("stepper min-w-0", className)}>
+    <nav aria-label={label} className={cn("min-w-0", className)}>
       <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
         {/* NOWRAP. Wrapping put step 4 on a line of its own inside the quote
             card, which turns a progress strip into two rows of unequal weight
@@ -53,7 +53,12 @@ export function Stepper({
             connectors narrow, labels truncate, and below `lg` only the step you
             are ON keeps its label — the others are already numbers, and the
             heading underneath says where you are. */}
-        <ol className="flex min-w-0 flex-nowrap items-center gap-x-0.5">
+        {/* The container the labels measure is the strip's OWN box, not the
+            whole nav: beside the counter the strip has less room than the nav,
+            and labels sized to the nav ran into the next step ("Documents6",
+            E2E-35). Six steps need more room than four before every label shows. */}
+        <div className="stepper min-w-0 md:flex-1">
+        <ol className={cn("flex min-w-0 flex-nowrap items-center gap-x-0.5", steps.length > 4 && "stepper-many")}>
         {steps.map((step, i) => {
           const done = i < current;
           const here = i === current;
@@ -121,6 +126,7 @@ export function Stepper({
           );
         })}
       </ol>
+        </div>
 
         {/* The counter their portal carries and ours did not: on a form with
             four screens, "how much is left" is the question a visitor asks

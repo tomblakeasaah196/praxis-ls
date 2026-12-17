@@ -607,6 +607,12 @@ async function overview(client, id) {
       eta: dossier.eta || null,
       ata: dossier.ata || null,
       promised_delivery_date: dossier.promised_delivery_date || null,
+      // What the client told us when accepting the quotation (E2E-37).
+      cargo_ready_date: dossier.cargo_ready_date || null,
+      pickup_contact_name: dossier.pickup_contact_name || null,
+      pickup_contact_phone: dossier.pickup_contact_phone || null,
+      delivery_contact_name: dossier.delivery_contact_name || null,
+      delivery_contact_phone: dossier.delivery_contact_phone || null,
       created_at: dossier.created_at || null,
       client_name: head.client_name || null,
       service_key: head.service_key || null,

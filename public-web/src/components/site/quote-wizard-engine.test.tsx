@@ -101,6 +101,8 @@ async function finish() {
   await settle();
   type(en.site.quote.originPort, "Shanghai");
   type(en.site.quote.destinationPort, "Douala");
+  // Work that ends at the client's door asks the address (E2E-19).
+  if (screen.queryByLabelText(labelRe(en.site.quote.deliveryAddress))) type(en.site.quote.deliveryAddress, "Rue 1.234, Bonaberi, Douala");
   press(en.site.quote.next);
   await settle();
   press(en.site.quote.next);
@@ -155,6 +157,8 @@ describe("the wizard over website services", () => {
     const body = sentBody();
     expect(body.website_service_id).toBe("w-sea");
     expect(body.quote_answers).toEqual({ direction: "IMPORT", knows: "YES", incoterm: "DDP" });
+    // DDP ends at the client's door: the address travels with the request.
+    expect(body.delivery_location).toBe("Rue 1.234, Bonaberi, Douala");
     expect(body.service_type_id).toBeUndefined();
     expect(body.incoterm).toBeUndefined();
   });
@@ -164,13 +168,14 @@ describe("the wizard over website services", () => {
     await toTerms();
     choose(qe.directionIMPORT);
     choose(/^No(?!t)/);
-    choose(qe.partyBUYER);
+    // Importing already says buying: the question is not asked again.
+    expect(screen.queryByRole("radio", { name: qe.partyBUYER })).not.toBeInTheDocument();
     choose(qe.pointSUPPLIER_PREMISES_BUYER);
     choose(/^Your Premises$/);
     expect(await screen.findByText(/^This is EXW:/)).toBeInTheDocument();
     await finish();
     expect(sentBody().quote_answers).toEqual({
-      direction: "IMPORT", knows: "NO", party: "BUYER", start: "SUPPLIER_PREMISES", end: "PREMISES",
+      direction: "IMPORT", knows: "NO", start: "SUPPLIER_PREMISES", end: "PREMISES",
     });
   });
 
@@ -200,7 +205,7 @@ describe("the wizard over website services", () => {
     choose("CIF");
     choose(/^No(?!t)/);
     expect(screen.queryByText(/^This is CIF:/)).not.toBeInTheDocument();
-    expect(screen.getByText(steps.questionParty)).toBeInTheDocument();
+    expect(screen.getByText(steps.questionStart)).toBeInTheDocument();
   });
 
   it("puts no terms question for a service with nothing to decide", async () => {

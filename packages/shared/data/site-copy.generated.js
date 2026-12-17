@@ -2,7 +2,7 @@
 /**
  * GENERATED FILE — do not hand-edit.
  * The site copy catalogue: every `site.*` string a tenant may override.
- * 815 keys in 36 sections.
+ * 829 keys in 36 sections.
  * Source: public-web/src/lib/i18n-dict.ts
  * Regenerate with: node scripts/gen/gen-site-copy-catalogue.js
  *
@@ -463,10 +463,21 @@ exports.SITE_COPY_ENTRIES = [
   ["site.quotation.resend","quotation","Resend","Send a New Code","Renvoyer un code"],
   ["site.quotation.resent","quotation","Resent","A new code is on its way.","Un nouveau code est en route."],
   ["site.quotation.role","quotation","Role","Your role (optional)","Votre fonction (facultatif)"],
-  ["site.quotation.rolePlaceholder","quotation","Role Placeholder","Finance Manager","Directrice financière"],
   ["site.quotation.sendCode","quotation","Send Code","Send Me a Code","M’envoyer un code"],
+  ["site.quotation.ship.body","quotation","Ship · Body","Optional. Tell us what you know now and your file starts with it. You can skip this.","Facultatif. Indiquez ce que vous savez déjà et votre dossier démarre avec. Vous pouvez passer cette étape."],
+  ["site.quotation.ship.calendar","quotation","Ship · Calendar","Open Calendar","Ouvrir le calendrier"],
+  ["site.quotation.ship.datePlaceholder","quotation","Ship · Date Placeholder","dd/mm/yyyy","jj/mm/aaaa"],
+  ["site.quotation.ship.delivery","quotation","Ship · Delivery","Delivery Contact","Contact à la livraison"],
+  ["site.quotation.ship.name","quotation","Ship · Name","Name","Nom"],
+  ["site.quotation.ship.phone","quotation","Ship · Phone","Phone","Téléphone"],
+  ["site.quotation.ship.pickup","quotation","Ship · Pickup","Pickup Contact","Contact à l’enlèvement"],
+  ["site.quotation.ship.ready","quotation","Ship · Ready","Cargo Ready Date","Date à laquelle la marchandise est prête"],
+  ["site.quotation.ship.send","quotation","Ship · Send","Send Answers","Envoyer les réponses"],
+  ["site.quotation.ship.skip","quotation","Ship · Skip","Skip","Passer"],
+  ["site.quotation.ship.title","quotation","Ship · Title","Start Your Shipment","Lancer votre expédition"],
   ["site.quotation.sign","quotation","Sign","Sign and Accept","Signer et accepter"],
   ["site.quotation.signedBy","quotation","Signed By","Signed by {{name}}","Signé par {{name}}"],
+  ["site.quotation.signingUnavailable","quotation","Signing Unavailable","Online signing is not available right now. To accept this quotation, reply to the email it came with and the team will help you.","La signature en ligne n’est pas disponible pour le moment. Pour accepter ce devis, répondez à l’e-mail qui l’accompagnait et l’équipe vous aidera."],
   ["site.quotation.status.ACCEPTED","quotation","Status · ACCEPTED","Accepted","Accepté"],
   ["site.quotation.status.CONVERTED","quotation","Status · CONVERTED","Accepted","Accepté"],
   ["site.quotation.status.EXPIRED","quotation","Status · EXPIRED","No longer valid","Plus valable"],
@@ -486,6 +497,8 @@ exports.SITE_COPY_ENTRIES = [
   ["site.quote.cargo","quote","Cargo","Cargo description","Description de la cargaison"],
   ["site.quote.cargoHint","quote","Cargo Hint","Weight, volume, container count, commodity, hazmat: anything the desk needs to price it.","Poids, volume, nombre de conteneurs, marchandise, matières dangereuses : tout ce dont le bureau a besoin pour chiffrer."],
   ["site.quote.company","quote","Company","Company","Société"],
+  ["site.quote.deliveryAddress","quote","Delivery Address","Delivery Address","Adresse de livraison"],
+  ["site.quote.deliveryAddressPlaceholder","quote","Delivery Address Placeholder","Street, district, town","Rue, quartier, ville"],
   ["site.quote.destination","quote","Destination","Destination (POD)","Destination (POD)"],
   ["site.quote.destinationAirport","quote","Destination Airport","Airport of arrival","Aéroport d’arrivée"],
   ["site.quote.destinationPlace","quote","Destination Place","Place of delivery","Lieu de livraison"],
@@ -499,6 +512,7 @@ exports.SITE_COPY_ENTRIES = [
   ["site.quote.durationUNKNOWN","quote","Duration UNKNOWN","Not sure yet","Pas encore fixé"],
   ["site.quote.email","quote","Email","Email","Courriel"],
   ["site.quote.err","quote","Err","Something went wrong. Please try again.","Une erreur est survenue. Veuillez réessayer."],
+  ["site.quote.errDeliveryAddress","quote","Err Delivery Address","Tell us the delivery address.","Indiquez l’adresse de livraison."],
   ["site.quote.errDestination","quote","Err Destination","Tell us where it has to end up.","Indiquez la destination."],
   ["site.quote.errEmail","quote","Err Email","Enter an email address we can reply to.","Saisissez une adresse courriel à laquelle répondre."],
   ["site.quote.errIncoterm","quote","Err Incoterm","Choose an Incoterm.","Choisissez un incoterm."],
@@ -628,7 +642,7 @@ exports.SITE_COPY_ENTRIES = [
   ["site.quoteSteps.engineDesk","quoteSteps","Engine Desk","Our team will look at your answers and confirm the right service and terms with you.","Notre équipe examinera vos réponses et confirmera avec vous le bon service et les conditions."],
   ["site.quoteSteps.engineDirectionEXPORTHint","quoteSteps","Engine Direction EXPORTHint","The goods are leaving you.","La marchandise part de chez vous."],
   ["site.quoteSteps.engineDirectionIMPORTHint","quoteSteps","Engine Direction IMPORTHint","The goods are coming to you.","La marchandise vient vers vous."],
-  ["site.quoteSteps.engineKnowsNOHint","quoteSteps","Engine Knows NOHint","Answer three plain questions instead.","Répondez plutôt à trois questions simples."],
+  ["site.quoteSteps.engineKnowsNOHint","quoteSteps","Engine Knows NOHint","Answer a few short questions instead.","Répondez plutôt à quelques questions courtes."],
   ["site.quoteSteps.errDocs","quoteSteps","Err Docs","Add at least one document. A commercial invoice is best.","Ajoutez au moins un document, de préférence la facture commerciale."],
   ["site.quoteSteps.errFlow","quoteSteps","Err Flow","Choose which way it goes.","Choisissez le sens."],
   ["site.quoteSteps.errHinterland","quoteSteps","Err Hinterland","Say whether it goes into or out of the hinterland.","Indiquez si la marchandise va vers l’hinterland ou en vient."],

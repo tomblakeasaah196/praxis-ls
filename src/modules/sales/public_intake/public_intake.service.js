@@ -31,6 +31,9 @@ const receipt = (row) => ({
   reference: row.public_ref || row.quote_request_id || row.contact_enquiry_id,
 });
 
+/** The catalogue kinds a website visitor may pick by id: public ports only. */
+const CATALOGUE_KINDS = ["AIRPORT", "SEAPORT"];
+
 /**
  * Resolve one place the requester picked, or null.
  *
@@ -47,6 +50,22 @@ const receipt = (row) => ({
  * later has to be able to tell which places a colleague vouched for.
  */
 async function resolvePlace(client, pick, label) {
+  // A port from the catalogue (E2E-19): taken by its id, and only when it is
+  // an active, confirmed airport or seaport. Anything else is no pin.
+  if (pick && pick.geo_place_id) {
+    try {
+      const { rows } = await client.query(
+        `SELECT geo_place_id FROM geo_place
+          WHERE geo_place_id = $1 AND is_active AND kind = ANY($2::text[])
+            AND verified_at IS NOT NULL AND NOT is_reference_point`,
+        [pick.geo_place_id, CATALOGUE_KINDS],
+      );
+      return rows[0] ? rows[0].geo_place_id : null;
+    } catch (err) {
+      logger.warn({ err: { message: err && err.message }, label }, "[public_intake] could not check the picked port; filing the request without a pin");
+      return null;
+    }
+  }
   if (!pick || !pick.provider_place_id) return null;
   try {
     const row = await geoPlace.confirmSuggestion(client, {
@@ -242,7 +261,9 @@ async function websiteEntityId(client, data) {
   }
 }
 
-async function submitQuote(client, data) {
+// `language`: the website's language as the visitor read it (EN or FR), kept
+// on the request so the acknowledgement is written in it (E2E-16).
+async function submitQuote(client, data, { language = null } = {}) {
   // 14640: a website service names no type; the engine chooses it.
   const routed = data.website_service_id ? await routeWebsiteQuote(client, data) : null;
   if (routed) data = { ...data, ...routed, quote_answers: undefined };
@@ -264,6 +285,7 @@ async function submitQuote(client, data) {
   const documents = await storeDocuments(client, data);
   const originPlaceId = await resolvePlace(client, data.origin_place, "origin");
   const destinationPlaceId = await resolvePlace(client, data.destination_place, "destination");
+  const deliveryPlaceId = data.delivery_location ? await resolvePlace(client, data.delivery_place, "delivery") : null;
 
   return atomically(client, async () => {
     const request = await quote.create(client, {
@@ -273,6 +295,7 @@ async function submitQuote(client, data) {
         intake_channel: "WEBSITE",
         origin_place_id: originPlaceId,
         destination_place_id: destinationPlaceId,
+        delivery_place_id: deliveryPlaceId,
         // The first document stays in the column 12756 gave it, so the record
         // of what the form sent reads the same as before; every document is a
         // quote_request_attachment row as well (below), which is what staff see.
@@ -282,6 +305,7 @@ async function submitQuote(client, data) {
         // ignore them silently.
         origin_place: undefined,
         destination_place: undefined,
+        delivery_place: undefined,
         attachment_data_url: undefined,
         attachment_filename: undefined,
         documents: undefined,
@@ -295,6 +319,10 @@ async function submitQuote(client, data) {
         documents: { docs: documents, fromRef: INTAKE_REF },
       },
     });
+    const lang = String(language || "").toUpperCase().slice(0, 2);
+    if (lang === "EN" || lang === "FR") {
+      await client.query("UPDATE quote_request SET requester_language = $2 WHERE quote_request_id = $1", [request.quote_request_id, lang]);
+    }
     return receipt(request);
   });
 }

@@ -71,7 +71,7 @@ export const en = {
   stepHintTerms: "A few plain questions decide the right service and the Incoterm.",
   engineDirectionIMPORTHint: "The goods are coming to you.",
   engineDirectionEXPORTHint: "The goods are leaving you.",
-  engineKnowsNOHint: "Answer three plain questions instead.",
+  engineKnowsNOHint: "Answer a few short questions instead.",
   engineDesk: "Our team will look at your answers and confirm the right service and terms with you.",
   errTerms: "Answer the questions above to continue.",
   // The quote engine's questions: sentences, so prose (sentence case).
@@ -132,7 +132,7 @@ export const fr = {
   stepHintTerms: "Quelques questions simples déterminent le bon service et l’Incoterm.",
   engineDirectionIMPORTHint: "La marchandise vient vers vous.",
   engineDirectionEXPORTHint: "La marchandise part de chez vous.",
-  engineKnowsNOHint: "Répondez plutôt à trois questions simples.",
+  engineKnowsNOHint: "Répondez plutôt à quelques questions courtes.",
   engineDesk: "Notre équipe examinera vos réponses et confirmera avec vous le bon service et les conditions.",
   errTerms: "Répondez aux questions ci-dessus pour continuer.",
   // The quote engine's questions: sentences, so prose (sentence case).

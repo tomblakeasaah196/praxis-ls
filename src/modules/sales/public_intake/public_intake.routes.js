@@ -69,7 +69,7 @@ router.get("/config", configLimit, asyncHandler(async (req, res) => {
 }));
 
 router.post("/quote-requests", hourly("quote", 5), v.quote, requireHuman("quote"), asyncHandler(async (req, res) =>
-  res.status(201).json({ data: await req.tenantDbIn("live", (c) => s.submitQuote(c, req.body)) })));
+  res.status(201).json({ data: await req.tenantDbIn("live", (c) => s.submitQuote(c, req.body, { language: req.query.lang || null })) })));
 
 router.post("/contact-enquiries", hourly("contact", 5), v.contact, requireHuman("contact"), asyncHandler(async (req, res) =>
   res.status(201).json({

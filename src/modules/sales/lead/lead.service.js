@@ -669,7 +669,10 @@ async function makeClient(client, { id, clientData = {}, actor = {}, strict = tr
         { entity_id: ["required when the tenant has several corporate entities"] });
     }
 
+    // Not strict (a win): the tenant's required fields do not stop the DRAFT
+    // client; what is missing comes back as `still_required` (E2E-15).
     const created = await clientMaster.create(client, {
+      enforceRequired: strict,
       data: {
         entity_id: entityId,
         name: clientData.name || lead.company_name,
@@ -693,6 +696,7 @@ async function makeClient(client, { id, clientData = {}, actor = {}, strict = tr
     return {
       lead: row, client_id: clientId, entity_id: entityId, client_type: clientType,
       client_type_id: clientTypeId, payment_terms_days: paymentTerms, created: true,
+      still_required: created.still_required || [],
     };
   });
 }
