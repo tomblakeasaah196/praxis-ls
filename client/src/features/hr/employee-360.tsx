@@ -62,7 +62,6 @@ import {
   ID_DOCUMENT_TYPES,
   EMPLOYMENT_TYPES,
   ALLOWANCE_KINDS,
-  WIZARD_DOC_SLOTS,
   DRIVER_LICENCE_CODE,
   driverLicenceGap,
   draftFrom,
@@ -192,7 +191,9 @@ function ReadinessPanel({
   if (!readiness) return null;
   const { ready, percent, missing } = readiness;
   const required = missing.filter((m) => m.severity === "required");
-  const nice = missing.filter((m) => m.severity === "recommended");
+  // Recommended PAPERS are not repeated here: the Documents tab's checklist is
+  // the one list of them (EMP-11). Recommended facts still are.
+  const nice = missing.filter((m) => m.severity === "recommended" && m.kind !== "document");
   return (
     <div className="rounded-xl border bg-card p-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -402,32 +403,20 @@ export function ProfilePanel({ e }: { e: api.Employee }) {
  * slots, because a missing ID card that is nowhere on the screen is a missing
  * ID card nobody chases.
  */
-function DocumentsPanel({
-  employeeId,
-  personName,
-  docs,
-  onChanged,
-}: {
+function DocumentsPanel(props: {
   employeeId: string;
   /** Who the file belongs to, for the Use as Avatar offer. */
   personName?: string | null;
-  docs: api.EmployeeDocument[];
+  /** Null while the list loads, so the checklist does not call it all missing. */
+  docs: api.EmployeeDocument[] | null;
   onChanged: () => void;
 }) {
-  const [adding, setAdding] = React.useState<string | null>(null);
-  const [busy, setBusy] = React.useState(false);
+  const { employeeId, personName, onChanged } = props;
+  const loaded = props.docs;
+  const docs = React.useMemo(() => loaded || [], [loaded]);
   const [error, setError] = React.useState<string | null>(null);
-  const [file, setFile] = React.useState<File | null>(null);
-  /** The scan rides inside the document payload, so this is that one request's
-   *  percentage — which is the honest number, since the scan is its weight. */
-  const [docProgress, setDocProgress] = React.useState<number | null>(null);
-  const [docDone, setDocDone] = React.useState(false);
-  const [number, setNumber] = React.useState("");
-  const [issued, setIssued] = React.useState("");
-  const [expires, setExpires] = React.useState("");
   const [confirm, confirmDialog] = useConfirm();
   const [preview, setPreview] = React.useState<VaultPreviewDocument | null>(null);
-  const types = useResource(() => api.employeeDocumentTypes(), []);
   // Adding and removing a staff document is `edit` on employees (MOD-02).
   const can = useCan("MOD-02");
   const toast = useToast();
@@ -443,15 +432,18 @@ function DocumentsPanel({
   // offered: one already on file when the tab opened keeps its row button.
   const usableBefore = React.useRef<Set<string> | null>(null);
   React.useEffect(() => {
-    const now = new Set(docs.filter(api.canUseAsAvatar).map((d) => d.document_id));
+    // The baseline is the list as first LOADED: a photo already on file must
+    // not read as new because the list was still on its way.
+    if (!loaded) return;
+    const now = new Set(loaded.filter(api.canUseAsAvatar).map((d) => d.document_id));
     const before = usableBefore.current;
     usableBefore.current = now;
     if (!before) return;
-    const fresh = docs.find(
+    const fresh = loaded.find(
       (d) => now.has(d.document_id) && !before.has(d.document_id) && !d.is_avatar,
     );
     if (fresh) setOffer(fresh.document_id);
-  }, [docs]);
+  }, [loaded]);
   const offered = offer ? docs.find((d) => d.document_id === offer && !d.is_avatar) : undefined;
 
   async function makeAvatar(d: api.EmployeeDocument) {
@@ -470,54 +462,6 @@ function DocumentsPanel({
       setError(errMsg(err));
     } finally {
       setAvatarBusy(null);
-    }
-  }
-
-  const held = new Set(docs.map((d) => d.document_type_code).filter(Boolean));
-  const gaps = WIZARD_DOC_SLOTS.filter((s) => !held.has(s.code));
-
-  function reset() {
-    setAdding(null);
-    setFile(null);
-    setNumber("");
-    setIssued("");
-    setExpires("");
-    setError(null);
-  }
-
-  async function save(code: string) {
-    setBusy(true);
-    setError(null);
-    try {
-      // Compressed before it is encoded. "document" keeps the source format —
-      // a staff file is evidence, and it is never tonally corrected.
-      const prepared = file ? (await compressImage(file, "document")).file : null;
-      if (prepared) {
-        setDocProgress(0);
-        setDocDone(false);
-      }
-      await api.addEmployeeDocument(
-        employeeId,
-        {
-          document_type_code: code,
-          document_number: number.trim() || null,
-          issued_on: issued || null,
-          expires_on: expires || null,
-          file_data_url: prepared ? await fileToDataUrl(prepared) : null,
-          file_name: prepared ? prepared.name : null,
-        },
-        prepared ? setDocProgress : undefined,
-      );
-      if (prepared) {
-        setDocProgress(100);
-        setDocDone(true);
-      }
-      reset();
-      onChanged();
-    } catch (err) {
-      setError(errMsg(err));
-    } finally {
-      setBusy(false);
     }
   }
 
@@ -553,7 +497,7 @@ function DocumentsPanel({
 
   return (
     <div className="space-y-4">
-      <EmployeePapersPanel employeeId={employeeId} canEdit={can("edit")} onChanged={onChanged} />
+      <EmployeePapersPanel employeeId={employeeId} canEdit={can("edit")} docs={loaded} onChanged={onChanged} />
       {error && <ErrorState message={error} />}
       {can("edit") && offered && (
         <Callout
@@ -607,11 +551,11 @@ function DocumentsPanel({
                 {d.is_avatar && <Pill tone="blue">{tr("Avatar")}</Pill>}
               </span>
             </Td>
-            <Td>{d.document_number || "—"}</Td>
-            <Td>{dateFmt(d.issued_on)}</Td>
+            <Td>{d.document_number || ""}</Td>
+            <Td>{d.issued_on ? dateFmt(d.issued_on) : ""}</Td>
             <Td>
               <span className="flex items-center gap-2">
-                {dateFmt(d.expires_on)}
+                {d.expires_on ? dateFmt(d.expires_on) : ""}
                 {expiring(d)}
               </span>
             </Td>
@@ -644,7 +588,7 @@ function DocumentsPanel({
                 )}
                 {can("edit") && (
                   <Button size="sm" variant="ghost" onClick={() => remove(d)}>
-                    Remove
+                    {tr("Remove")}
                   </Button>
                 )}
               </span>
@@ -653,76 +597,6 @@ function DocumentsPanel({
         ))}
       </MiniTable>
 
-      {gaps.length > 0 && (
-        <Callout tone="warn" title={tr("Not on file yet")}>
-          {gaps.map((g) => tr(g.label)).join(", ")}.
-        </Callout>
-      )}
-
-      {can("edit") && (
-        <div className="rounded-xl border bg-card p-4">
-          <h4 className="mb-3 text-sm font-semibold text-foreground">
-            {tr("Add a document")}
-          </h4>
-          <div className="flex flex-wrap gap-2">
-            {(types.data || []).map((t) => (
-              <Button
-                key={t.document_type_id}
-                size="sm"
-                variant={adding === t.code ? "default" : "outline"}
-                onClick={() => (adding === t.code ? reset() : setAdding(t.code))}
-              >
-                {t.name}
-              </Button>
-            ))}
-          </div>
-          {adding && (
-            <div className="mt-4 space-y-3">
-              <FileDrop
-                file={file}
-                uploadProgress={docProgress}
-                uploadSuccess={docDone}
-                onPick={(picked) => {
-                  setDocProgress(null);
-                  setDocDone(false);
-                  setFile(picked);
-                }}
-                accept="image/png,image/jpeg,image/webp,application/pdf"
-                hint={tr(
-                  "PNG, JPG, WebP or PDF, up to 6 MB — or leave it and record the paper reference.",
-                )}
-                error={fileTooLarge(file)}
-              />
-              <div className="grid gap-3 sm:grid-cols-3">
-                <Field label={tr("Number")}>
-                  <Input
-                    value={number}
-                    onChange={(e) => setNumber(e.target.value)}
-                  />
-                </Field>
-                <Field label={tr("Issued On")}>
-                  <DateField value={issued} onChange={setIssued} />
-                </Field>
-                <Field label={tr("Expires On")}>
-                  <DateField value={expires} onChange={setExpires} />
-                </Field>
-              </div>
-              <div className="flex justify-end gap-2">
-                <Button variant="outline" onClick={reset} disabled={busy}>
-                  Cancel
-                </Button>
-                <Button
-                  loading={busy}
-                  disabled={busy || Boolean(fileTooLarge(file))}
-                  onClick={() => save(adding)}
-                >
-                  Add to file
-                </Button>
-              </div>
-            </div>
-          )}
-        </div>
-      )}
       {confirmDialog}
       <VaultPreviewDialog document={preview} onClose={() => setPreview(null)} />
     </div>
@@ -1760,7 +1634,7 @@ export function EditEmployeeForm({
   );
 }
 
-function EmployeeDetail({
+export function EmployeeDetail({
   employee: initial,
   onChanged,
 }: {
@@ -1851,13 +1725,19 @@ function EmployeeDetail({
   const inSandbox = tokenStore.getEnv() !== "live";
   const [opened, setOpened] = React.useState<Record<string, boolean>>({});
   React.useEffect(() => setOpened({}), [eid]);
+  // The tab on screen counts as opened. `opened` is cleared when another
+  // person is picked while the tab stays put, and the latch above only runs
+  // when the TAB changes, so without this the new person's Documents stayed
+  // empty until the tab was left and reopened (EMP-13).
+  const docsOpen = opened.Documents || tab === "Documents";
+  const payOpen = opened.Pay || tab === "Pay";
   const documents = useResource(
-    () => (opened.Documents ? api.employeeDocuments(eid) : Promise.resolve(null)),
-    [eid, opened.Documents],
+    () => (docsOpen ? api.employeeDocuments(eid) : Promise.resolve(null)),
+    [eid, docsOpen],
   );
   const pay = useResource(
-    () => (opened.Pay ? api.employeePay(eid) : Promise.resolve(null)),
-    [eid, opened.Pay],
+    () => (payOpen ? api.employeePay(eid) : Promise.resolve(null)),
+    [eid, payOpen],
   );
 
   // A tab the reader does not hold is not fetched: its route would refuse.
@@ -2139,9 +2019,11 @@ function EmployeeDetail({
       )}
       {tab === "Documents" && (
         <DocumentsPanel
+          // One panel per person: its offer and its baseline are that person's.
+          key={eid}
           employeeId={eid}
           personName={employee.full_name}
-          docs={documents.data || []}
+          docs={documents.data ?? null}
           onChanged={() => {
             documents.reload();
             // A new ID card can close the last gap, so the meter has to move

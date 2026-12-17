@@ -23,6 +23,7 @@ const employeePapers = vi.fn();
 const requestEmployeePapers = vi.fn();
 const reviewEmployeeDocument = vi.fn();
 const employeeDocumentTypes = vi.fn();
+const addEmployeeDocument = vi.fn();
 
 vi.mock("@/lib/hr-api", async () => {
   const actual = await vi.importActual<typeof import("@/lib/hr-api")>("@/lib/hr-api");
@@ -34,6 +35,7 @@ vi.mock("@/lib/hr-api", async () => {
     requestEmployeePapers: (...a: unknown[]) => requestEmployeePapers(...a),
     reviewEmployeeDocument: (...a: unknown[]) => reviewEmployeeDocument(...a),
     employeeDocumentTypes: (...a: unknown[]) => employeeDocumentTypes(...a),
+    addEmployeeDocument: (...a: unknown[]) => addEmployeeDocument(...a),
   };
 });
 
@@ -176,5 +178,82 @@ describe("the Documents tab checklist", () => {
     expect(await screen.findByText("To Check")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Request Documents" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Accept" })).toBeNull();
+  });
+});
+
+/* EMP-11 (owner, 17/12/2026): one Add Document button, one checklist. */
+describe("the Documents tab: one checklist, one Add Document", () => {
+  const RIB: api.EmployeeDocument = {
+    document_id: "d-rib",
+    employee_id: "emp-1",
+    document_type_code: "EMP_BANK_RIB",
+    document_type_name: "Bank RIB",
+  } as api.EmployeeDocument;
+
+  beforeEach(() => {
+    employeeDocumentTypes.mockResolvedValue([
+      { document_type_id: "t-cnps", code: "EMP_CNPS", name: "CNPS registration" },
+      { document_type_id: "t-id", code: "EMP_ID_CARD", name: "National ID card (CNI) / Passport" },
+      { document_type_id: "t-rib", code: "EMP_BANK_RIB", name: "Bank RIB" },
+      { document_type_id: "t-cv", code: "EMP_CV", name: "Curriculum vitae" },
+    ]);
+    addEmployeeDocument.mockResolvedValue({});
+  });
+
+  it("lists required and recommended papers with their status, and Add on the missing ones", async () => {
+    employeePapers.mockResolvedValue(papers());
+    renderScreen(<EmployeePapersPanel employeeId="emp-1" canEdit docs={[RIB]} onChanged={() => {}} />);
+    const list = await screen.findByRole("list");
+    const rib = within(list).getByText("Bank RIB").closest("li")!;
+    expect(within(rib).getByText("Recommended")).toBeInTheDocument();
+    expect(within(rib).getByText("On File")).toBeInTheDocument();
+    expect(within(rib).queryByRole("button", { name: /Add/ })).toBeNull();
+    const cv = within(list).getByText("Curriculum vitae").closest("li")!;
+    expect(within(cv).getByText("Missing")).toBeInTheDocument();
+    expect(within(cv).getByRole("button", { name: "Add Curriculum vitae" })).toBeInTheDocument();
+    expect(within(list).getByRole("button", { name: "Add National ID card (CNI) / Passport" })).toBeInTheDocument();
+  });
+
+  it("a row's Add opens the side panel with that paper chosen and files it", async () => {
+    employeePapers.mockResolvedValue(papers());
+    const onChanged = vi.fn();
+    renderScreen(<EmployeePapersPanel employeeId="emp-1" canEdit docs={[RIB]} onChanged={onChanged} />);
+    await userEvent.click(await screen.findByRole("button", { name: "Add Curriculum vitae" }));
+    const panel = await screen.findByRole("dialog", { name: "Add Curriculum vitae" });
+    await userEvent.type(within(panel).getByLabelText("Number"), "CV-7");
+    await userEvent.click(within(panel).getByRole("button", { name: "Add to File" }));
+    await waitFor(() =>
+      expect(addEmployeeDocument).toHaveBeenCalledWith(
+        "emp-1",
+        expect.objectContaining({ document_type_code: "EMP_CV", document_number: "CV-7", file_data_url: null }),
+        undefined,
+      ),
+    );
+    expect(onChanged).toHaveBeenCalled();
+  });
+
+  it("Add Document lists the missing required papers first, and the search narrows the list", async () => {
+    employeePapers.mockResolvedValue(papers());
+    renderScreen(<EmployeePapersPanel employeeId="emp-1" canEdit docs={[RIB]} onChanged={() => {}} />);
+    await userEvent.click(await screen.findByRole("button", { name: "Add Document" }));
+    const panel = await screen.findByRole("dialog", { name: "Add Document" });
+    const types = await within(panel).findByRole("list", { name: "Document Types" });
+    const rows = within(types).getAllByRole("button");
+    expect(rows[0]).toHaveTextContent("National ID card (CNI) / Passport");
+    expect(rows[0]).toHaveTextContent("Required");
+    expect(rows[1]).not.toHaveTextContent("Required");
+
+    await userEvent.type(within(panel).getByLabelText("Find a Document"), "cnps");
+    expect(within(types).getAllByRole("button")).toHaveLength(1);
+    await userEvent.click(within(types).getByRole("button", { name: /CNPS registration/ }));
+    expect(await screen.findByRole("dialog", { name: "Add CNPS registration" })).toBeInTheDocument();
+  });
+
+  it("a role that cannot edit gets no Add buttons", async () => {
+    employeePapers.mockResolvedValue(papers());
+    renderScreen(<EmployeePapersPanel employeeId="emp-1" canEdit={false} docs={[]} onChanged={() => {}} />);
+    expect(await screen.findByText("Curriculum vitae")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Add Document" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Add / })).toBeNull();
   });
 });
