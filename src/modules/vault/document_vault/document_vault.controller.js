@@ -1,17 +1,11 @@
 "use strict";
 
-/** What a cost proof may be (13801, owner Q8) — whatever the supplier sent. */
-const COST_PROOF_TYPES = [
-  "application/pdf", "image/png", "image/jpeg", "image/jpg", "image/webp",
-  "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-  "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-];
 const path = require("path");
 const service = require("./document_vault.service");
 const library = require("./document_vault.library");
 const trash = require("./document_vault.trash");
 const preview = require("./document_vault.preview");
-const { DOC_TYPES } = require("./document_vault.types");
+const { DOC_TYPES, COST_PROOF_TYPES, COST_PROOF_MAX_BYTES } = require("./document_vault.types");
 const outbox = require("./attachment_outbox.service");
 const { asyncHandler, AppError } = require("../../../utils/errors");
 const { sendPaged } = require("../../../shared/http/paged");
@@ -380,7 +374,7 @@ module.exports = {
         // a customs file clears 5 MB routinely; contents are still sniffed.
         ...(given("dossier_id", "dossierId")
           ? docType === "COST_PROOF"
-            ? { maxBytes: 15 * 1024 * 1024, allowedTypes: COST_PROOF_TYPES, sniff: true }
+            ? { maxBytes: COST_PROOF_MAX_BYTES, allowedTypes: COST_PROOF_TYPES, sniff: true }
             : { maxBytes: 5 * 1024 * 1024, allowedTypes: ["application/pdf", "image/png", "image/jpeg", "image/jpg"], sniff: true }
           : {}),
         slug: req.tenant.slug, actor: req.user || { user_id: null },

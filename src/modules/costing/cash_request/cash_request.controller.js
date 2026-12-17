@@ -15,6 +15,18 @@ const ctxOf = (b) => {
 };
 
 module.exports = {
+  // "Request payment" from a source's own screen (TRX-33).
+  requestPayment: asyncHandler(async (req, res) => {
+    const b = req.body;
+    const data = await req.tenantDb((c) => service.requestPayment(c, {
+      sourceKind: b.source_kind, sourceId: b.source_id, amount: b.amount ?? null,
+      principalPart: b.principal_part ?? null, interestPart: b.interest_part ?? null, actor: actor(req),
+    }));
+    res.status(201).json({ data });
+  }),
+  setCashAdvance: asyncHandler(async (req, res) =>
+    res.json({ data: await req.tenantDb((c) => service.setCashAdvance(c, { id: req.params.id, isCashAdvance: req.body.is_cash_advance, actor: actor(req) })) })),
+  payingAccounts: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.payingAccounts(c)) })),
   list: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.list(c, req.query)) })),
   // The KPI strip, over the same filter the page used — so "Approved: 3" means
   // three matching requests, not three on this page.
@@ -22,7 +34,7 @@ module.exports = {
   get: asyncHandler(async (req, res) => { const r = await req.tenantDb((c) => service.get(c, req.params.id)); if (!r) throw new AppError("NOT_FOUND", "Cash request not found", 404); res.json({ data: r }); }),
   create: asyncHandler(async (req, res) => {
     const b = req.body;
-    const data = await req.tenantDb((c) => service.createDraft(c, { dossierId: b.dossier_id, costingId: b.costing_id, requestedBy: b.requested_by, lines: b.lines || [], beneficiary: b.beneficiary, category: b.category, costCenter: b.cost_center, overheadJustification: b.overhead_justification, remarks: b.remarks, disbursementMethod: b.disbursement_method, disbursementDetails: b.disbursement_details, currency: b.currency, exchangeRateToXaf: b.exchange_rate_to_xaf, actor: actor(req) }));
+    const data = await req.tenantDb((c) => service.createDraft(c, { dossierId: b.dossier_id, costingId: b.costing_id, requestedBy: b.requested_by, lines: b.lines || [], beneficiary: b.beneficiary, category: b.category, costCenter: b.cost_center, overheadJustification: b.overhead_justification, remarks: b.remarks, disbursementMethod: b.disbursement_method, disbursementDetails: b.disbursement_details, currency: b.currency, exchangeRateToXaf: b.exchange_rate_to_xaf, isCashAdvance: b.is_cash_advance, actor: actor(req) }));
     res.status(201).json({ data });
   }),
   update: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.updateDraft(c, { id: req.params.id, lines: req.body.lines || null, patch: ctxOf(req.body), actor: actor(req) })) })),
@@ -35,11 +47,19 @@ module.exports = {
     if (data && b.to === "SUBMITTED") {
       enqueueDocument({ tenantMeta: req.tenant, env: req.env, docType: "CASH_REQUEST", recordId: req.params.id });
     }
+    // A payroll paid by its request: the payslips go out as they did when the
+    // run was marked paid by hand. The job mails only a run that is DISBURSED,
+    // so a part payment queues nothing that sends.
+    const cr = data && data.cash_request;
+    if (cr && cr.source_kind === "PAYROLL" && cr.source_id) {
+      const payslipMail = require("../../hr/payroll/payslip.mail");
+      await payslipMail.queueRun({ tenantMeta: req.tenant, env: req.env || "live", runId: cr.source_id, origin: `${req.protocol}://${req.get("host")}` });
+    }
     res.json({ data });
   }),
   disburse: asyncHandler(async (req, res) => {
     const b = req.body;
-    const data = await req.tenantDb((c) => service.disburse(c, { id: req.params.id, amount: b.amount === undefined ? null : b.amount, entityId: b.entity_id, entryDate: b.entry_date, sourceDocRef: b.source_doc_ref, treasuryCoa: b.treasury_coa, treasuryAccountId: b.treasury_account_id || null, holderUserId: b.holder_user_id, memo: b.memo || null, actor: actor(req), ip: req.ip }));
+    const data = await req.tenantDb((c) => service.disburse(c, { id: req.params.id, amount: b.amount === undefined ? null : b.amount, entityId: b.entity_id || null, entryDate: b.entry_date, treasuryAccountId: b.treasury_account_id, holderUserId: b.holder_user_id, memo: b.memo || null, actor: actor(req), ip: req.ip }));
     /*
      * The receipt for THIS instalment (12773). The service captured the vault
      * row and sealed it inside the transaction; the bytes are rendered out of
@@ -53,6 +73,14 @@ module.exports = {
     if (data && data.payment) {
       enqueueDocument({ tenantMeta: req.tenant, env: req.env, docType: "CASH_PAYMENT_RECEIPT", recordId: data.payment.cash_request_payment_id });
       enqueueDocument({ tenantMeta: req.tenant, env: req.env, docType: "CASH_REQUEST", recordId: req.params.id });
+    }
+    // A payroll paid by its request: the payslips go out as they did when the
+    // run was marked paid by hand. The job mails only a run that is DISBURSED,
+    // so a part payment queues nothing that sends.
+    const cr = data && data.cash_request;
+    if (cr && cr.source_kind === "PAYROLL" && cr.source_id) {
+      const payslipMail = require("../../hr/payroll/payslip.mail");
+      await payslipMail.queueRun({ tenantMeta: req.tenant, env: req.env || "live", runId: cr.source_id, origin: `${req.protocol}://${req.get("host")}` });
     }
     res.json({ data });
   }),

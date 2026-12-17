@@ -1,5 +1,5 @@
 /**
- * Reconciliation service (MOD-09) — statement ingest, matching, and the
+ * Reconciliation service (MOD-83, was MOD-09) — statement ingest, matching, and the
  * etat de rapprochement.
  *
  * THE ONE RULE THIS FILE EXISTS TO KEEP: nothing here writes to the ledger.
@@ -895,7 +895,7 @@ async function buildReconciliation(client, { treasuryAccountId, statementId, per
     await decisions.open(client, {
       entityRef: reconRef(row.reconciliation_id), moduleKey: events.MODULE, label: "Bank reconciliation",
       requestedBy: actor && actor.user_id ? actor.user_id : null,
-      url: `/master/treasury-accounts/${treasuryAccountId}?tab=Reconciliation`,
+      url: `/treasury/reconciliation?account=${treasuryAccountId}`,
     });
     await client.query("COMMIT");
 
@@ -1007,6 +1007,13 @@ async function proposeEntryForLine(client, { statementLineId, offsetAccountCode,
 
   const amount = Math.abs(Number(line.amount));
   const isCredit = Number(line.amount) >= 0;
+  // Money out reaches the ledger only through a payment request
+  // (BUILD_CONVENTIONS §1.1): a charge the bank took is recorded as a payment
+  // after the fact (POST /lines/:id/record-payment, TRX-35), never as a draft
+  // that credits the bank.
+  if (!isCredit) {
+    throw new AppError("USE_PAYMENT_REQUEST", "Money out is recorded as a payment, not a draft entry. Use Record as Payment on this line", 422);
+  }
 
   let journalId = null;
   const { rows: journals } = await client.query(
@@ -1054,15 +1061,11 @@ async function proposeEntryForLine(client, { statementLineId, offsetAccountCode,
     );
     const entry = insertedEntries[0];
 
-    const lines = isCredit
-      ? [
-          { account_code: account.coa_code, debit: amount, credit: 0 },
-          { account_code: offsetCode, debit: 0, credit: amount },
-        ]
-      : [
-          { account_code: offsetCode, debit: amount, credit: 0 },
-          { account_code: account.coa_code, debit: 0, credit: amount },
-        ];
+    // Money in only (see the guard above): Dr this account / Cr the offset.
+    const lines = [
+      { account_code: account.coa_code, debit: amount, credit: 0 },
+      { account_code: offsetCode, debit: 0, credit: amount },
+    ];
 
     let lineNo = 1;
     for (const l of lines) {
@@ -1137,7 +1140,14 @@ async function recordCashCount(client, { treasuryAccountId, countedOn, denominat
   }
 
   const asAt = countedOn || new Date().toISOString().slice(0, 10);
-  const ledgerBalance = await repo.ledgerBalanceAsAt(client, { accountCode: account.coa_code, asAt });
+  // What the books say the box holds: its opening balance (kept on the
+  // account, never posted) plus every validated line, as the Accounts board
+  // and the 360 read it. Without the opening balance a box that opened with
+  // cash read as over by exactly that much, and a shortfall went unseen
+  // (15550: the shortfall is now paid out of the box, so it must be true).
+  const openingDay = account.opening_date ? new Date(account.opening_date).toISOString().slice(0, 10) : null;
+  const opening = !openingDay || openingDay <= asAt ? Number(account.opening_balance || 0) : 0;
+  const ledgerBalance = Math.round((opening + await repo.ledgerBalanceAsAt(client, { accountCode: account.coa_code, asAt })) * 100) / 100;
   const limit = (account.float_limit === null || account.float_limit === undefined) ? null : Number(account.float_limit);
   const actorId = await resolveActorId(client, actor && actor.user_id);
 
@@ -1226,7 +1236,7 @@ async function attestCashCount(client, { cashCountId, varianceReason, actor }) {
     await decisions.open(client, {
       entityRef: countRef(cashCountId), moduleKey: events.MODULE, label: "Cash count",
       requestedBy: actor && actor.user_id ? actor.user_id : null,
-      url: `/master/treasury-accounts/${row.treasury_account_id}`,
+      url: `/treasury/reconciliation?count=${cashCountId}`,
     });
     await audit(client, {
       actorUserId: actor && actor.user_id ? actor.user_id : null, action: events.CASH_COUNT_ATTESTED,
@@ -1242,12 +1252,26 @@ async function attestCashCount(client, { cashCountId, varianceReason, actor }) {
 }
 
 /**
- * Sign off and approve an attested cash count (Audit #28).
- * If there is a variance and proposeAdjustment is true, generates a DRAFT journal entry:
- * - Cash shortfall (counted < ledger): Dr 658000 (écart de caisse) / Cr Treasury Account
- * - Cash surplus (counted > ledger): Dr Treasury Account / Cr 758000 (surplus de caisse)
- * Links the journal entry to cash_count.adjustment_entry_id.
- * Locks the cash count with status = 'APPROVED_LOCKED'.
+ * Sign off and approve an attested cash count (Audit #28), and settle what it
+ * found (15550, Transact restructure §2.1 and §7.3).
+ *
+ *   short (counted < ledger)  the cash left the box, so it leaves the books
+ *                             the one way money may (BUILD_CONVENTIONS §1.1):
+ *                             a payment request recorded after the fact,
+ *                             source CASH_COUNT, dated the day of the count,
+ *                             Dr 658 / Cr the box once Finance approves it.
+ *                             Linked as `shortfall_request_id`.
+ *   over  (counted > ledger)  money in: Dr the box / Cr 758, validated with
+ *                             the approval, as `adjustment_entry_id`.
+ *
+ * Both run in the approval's transaction, so an approved count always carries
+ * what settles it. `proposeAdjustment: false` approves the count and settles
+ * nothing (the variance stays visible on the count).
+ *
+ * WHAT THIS REPLACED. A DRAFT entry crediting the box with raw SQL: it read
+ * `accounting_period.start_date`, which does not exist, named six-digit
+ * accounts the chart does not hold, and the one-exit trigger refuses a
+ * class-5 credit with no payment request the moment anyone validated it.
  */
 async function approveCashCount(client, { cashCountId, proposeAdjustment = true, actor }) {
   const row = await repo.getCashCount(client, cashCountId);
@@ -1261,72 +1285,43 @@ async function approveCashCount(client, { cashCountId, proposeAdjustment = true,
   const account = await repo.accountContext(client, row.treasury_account_id);
   if (!account) throw new AppError("NOT_FOUND", "Treasury account not found", 404);
 
-  const diff = Number(row.difference);
+  const diff = Math.round(Number(row.difference) * 100) / 100;
+  const countedOn = row.counted_on ? new Date(row.counted_on).toISOString().slice(0, 10) : new Date().toISOString().slice(0, 10);
+  const reason = row.variance_reason || (diff > 0 ? "Cash surplus" : "Cash shortfall");
   let adjustmentEntryId = row.adjustment_entry_id;
+  let shortfallRequestId = row.shortfall_request_id;
 
   await client.query("BEGIN");
   try {
-    if (diff !== 0 && proposeAdjustment && !adjustmentEntryId) {
-      let journalId = null;
-      const { rows: journals } = await client.query(
-        "SELECT journal_id FROM journal WHERE entity_id = $1 AND (code = 'OD' OR code = 'CAISSE' OR code = 'BQ') ORDER BY CASE WHEN code = 'OD' THEN 1 WHEN code = 'CAISSE' THEN 2 ELSE 3 END LIMIT 1",
-        [row.entity_id],
-      );
-      if (journals.length) journalId = journals[0].journal_id;
-      if (!journalId) {
-        const { rows: anyJ } = await client.query("SELECT journal_id FROM journal WHERE entity_id = $1 LIMIT 1", [row.entity_id]);
-        if (anyJ.length) journalId = anyJ[0].journal_id;
-      }
-
-      const entryDate = row.counted_on ? new Date(row.counted_on).toISOString().slice(0, 10) : new Date().toISOString().slice(0, 10);
-      const { rows: periods } = await client.query(
-        "SELECT period_id, status FROM accounting_period WHERE entity_id = $1 AND $2::date BETWEEN start_date AND end_date LIMIT 1",
-        [row.entity_id, entryDate],
-      );
-
-      if (journalId && periods.length && periods[0].status === "OPEN") {
-        const periodId = periods[0].period_id;
-        const { rows: seq } = await client.query(
-          "SELECT COALESCE(MAX(entry_no), 0) + 1 AS next_no FROM journal_entry WHERE journal_id = $1 AND period_id = $2",
-          [journalId, periodId],
-        );
-        const entryNo = seq[0].next_no;
-
-        const isOver = diff > 0;
-        const absDiff = Math.abs(diff);
-        const offsetAccount = isOver ? "758000" : "658000";
-        const desc = `Cash count variance adjustment: ${row.variance_reason || (isOver ? "Cash surplus" : "Cash shortfall")}`;
-
-        const { rows: entries } = await client.query(
-          `INSERT INTO journal_entry
-             (journal_id, entity_id, period_id, entry_no, entry_date, description, source_doc_ref, status, source, created_by)
-           VALUES ($1, $2, $3, $4, $5, $6, $7, 'draft', 'SYSTEM_RULE', $8)
-           RETURNING *`,
-          [journalId, row.entity_id, periodId, entryNo, entryDate, desc, `COUNT-${row.cash_count_id}`, actorId],
-        );
-        const entry = entries[0];
-        adjustmentEntryId = entry.entry_id;
-
-        const lines = isOver
-          ? [
-              { account_code: account.coa_code, debit: absDiff, credit: 0 },
-              { account_code: offsetAccount, debit: 0, credit: absDiff },
-            ]
-          : [
-              { account_code: offsetAccount, debit: absDiff, credit: 0 },
-              { account_code: account.coa_code, debit: 0, credit: absDiff },
-            ];
-
-        let lineNo = 1;
-        for (const l of lines) {
-          await client.query(
-            `INSERT INTO journal_line
-               (entry_id, line_no, account_code, debit, credit, currency)
-             VALUES ($1, $2, $3, $4, $5, $6)`,
-            [entry.entry_id, lineNo++, l.account_code, l.debit, l.credit, row.currency || "XAF"],
-          );
-        }
-      }
+    const { financeAccounts } = require("../../../shared/config/finance-accounts");
+    const accounts = await financeAccounts(client);
+    if (diff < 0 && proposeAdjustment && !shortfallRequestId) {
+      const cashRequests = require("../../costing/cash_request/cash_request.service");
+      const cr = await cashRequests.recordLoss(client, {
+        sourceKind: "CASH_COUNT", sourceId: cashCountId, treasuryAccountId: row.treasury_account_id,
+        amount: -diff, paidOn: countedOn, settleAccount: accounts.cash_shortage,
+        label: `Cash count short: ${reason}`.slice(0, 200), costCenter: "Treasury",
+        justification: `Counted ${Number(row.counted_total)} in ${account.label} against ${Number(row.ledger_balance)} in the ledger on ${countedOn}. ${reason}`,
+        beneficiary: account.label, actor: actor || {}, inTransaction: true,
+      });
+      shortfallRequestId = cr.cash_request_id;
+    }
+    if (diff > 0 && proposeAdjustment && !adjustmentEntryId) {
+      const journalEntry = require("../../finance/journal_entry/journal_entry.service");
+      const regie = require("../../costing/regie/regie.service");
+      // Money in: Dr the box / Cr 758 (income, not treasury).
+      const income = accounts.cash_surplus;
+      const { entry } = await journalEntry.buildAndInsert(client, {
+        journalCode: (await regie.policy(client)).journals.issue, entityId: row.entity_id, entryDate: countedOn,
+        description: `Cash count surplus in ${account.label}: ${reason}`,
+        sourceDocRef: countRef(cashCountId), source: "SYSTEM_RULE",
+        lines: [
+          { account_code: account.coa_code, debit: diff, credit: 0, currency: row.currency || "XAF" },
+          { account_code: income, debit: 0, credit: diff, currency: row.currency || "XAF" },
+        ],
+        validate: true, actor: actor || {},
+      });
+      adjustmentEntryId = entry.entry_id;
     }
 
     const updated = await repo.updateCashCount(client, cashCountId, {
@@ -1334,6 +1329,7 @@ async function approveCashCount(client, { cashCountId, proposeAdjustment = true,
       approved_by: actorId,
       approved_at: new Date(),
       adjustment_entry_id: adjustmentEntryId || null,
+      shortfall_request_id: shortfallRequestId || null,
     });
 
     await decisions.settle(client, countRef(cashCountId), { approved: true, actor });
@@ -1476,7 +1472,7 @@ async function renderReconciliationDocument(client, { reconciliationId, actor })
     let docNumber = (await lockDocument(client, "reconciliation", reconciliationId)).doc_number;
     if (!docNumber) {
       const allocated = await numbering.allocate(client, {
-        moduleKey: events.MODULE, entityId: row.entity_id, date: row.period_end,
+        moduleKey: events.NUMBERING_MODULE, entityId: row.entity_id, date: row.period_end,
       });
       docNumber = allocated.number;
     }
@@ -1567,7 +1563,7 @@ async function renderCashCountDocument(client, { cashCountId, actor }) {
     let docNumber = locked.doc_number;
     if (!docNumber) {
       const allocated = await numbering.allocate(client, {
-        moduleKey: events.MODULE, entityId: row.entity_id, date: row.counted_on,
+        moduleKey: events.NUMBERING_MODULE, entityId: row.entity_id, date: row.counted_on,
       });
       docNumber = allocated.number;
       await repo.updateCashCount(client, cashCountId, { doc_number: docNumber });
@@ -1637,6 +1633,22 @@ const listReconciliations = (client, query = {}) => repo.listReconciliations(cli
   treasuryAccountId: query.treasury_account_id, limit: Math.min(Number(query.limit) || 24, 100),
 });
 const getReconciliation = (client, id) => repo.getReconciliation(client, id);
+/**
+ * Treasury › Reconciliation across every account (MOD-83, §7.3): what each one
+ * waits on, and, when a decision's link names a count, the account it is on.
+ */
+async function workspace(client, { count = null } = {}) {
+  const accounts = await repo.workspaceQueue(client);
+  const totals = accounts.reduce((t, a) => ({
+    lines_to_match: t.lines_to_match + a.lines_to_match,
+    counts_to_attest: t.counts_to_attest + a.counts_to_attest,
+    counts_to_approve: t.counts_to_approve + a.counts_to_approve,
+    reconciliations_open: t.reconciliations_open + a.reconciliations_open,
+  }), { lines_to_match: 0, counts_to_attest: 0, counts_to_approve: 0, reconciliations_open: 0 });
+  const countAccount = count ? await repo.accountOfCount(client, count) : null;
+  return { accounts, totals, count_account_id: countAccount };
+}
+
 const listCashCounts = (client, query = {}) => repo.listCashCounts(client, {
   treasuryAccountId: query.treasury_account_id, limit: Math.min(Number(query.limit) || 24, 100),
 });
@@ -1647,6 +1659,6 @@ module.exports = {
   buildReconciliation, approveReconciliation, renderReconciliationDocument, renderCashCountDocument,
   recordCashCount, attestCashCount, approveCashCount, cancelCashCount,
   listStatements, getStatement, lineMatches, listProfiles,
-  listReconciliations, getReconciliation, listCashCounts,
+  listReconciliations, getReconciliation, listCashCounts, workspace,
   decodeUpload,
 };

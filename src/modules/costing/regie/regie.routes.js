@@ -1,8 +1,9 @@
-/** Régie d'avance (MOD-49) — issue/retire/query/write-off/un-age + reads. Gated + feature accounting.core. */
+/** Cash advances (régie d'avance, MOD-49): retire/return/query/write-off/un-age + reads. Gated + feature accounting.core. */
 "use strict";
 const express = require("express");
 const { authMiddleware } = require("../../../middleware/auth");
 const { requirePermission } = require("../../../middleware/rbac");
+const { singleFile } = require("../../../shared/http/upload.middleware");
 const controller = require("./regie.controller");
 const validator = require("./regie.validator");
 
@@ -13,20 +14,36 @@ router.use(authMiddleware);
 router.get("/", requirePermission(MODULE, "view"), controller.list);
 // Before /:id so "watchlist" is not swallowed as an id.
 router.get("/watchlist", requirePermission(MODULE, "view"), controller.watchlist);
+// The Cash Advances KPI strip (TRX-43): held, overdue, due this week.
+router.get("/kpis", requirePermission(MODULE, "view"), controller.kpis);
 // Self-service: you can always see the advances YOU are holding, so this
 // carries no MOD-49 grant — the same rule as hr_query's /mine. The holder id is
 // taken from the session in the controller, never from the query string.
 // Registered before /:id so "mine" is not captured as an id.
 router.get("/mine", controller.mine);
+// The holder's own advance, from My Workspace › My Requests (TRX-73). No
+// MOD-49 grant, for the same reason: the controller passes the session's user
+// and the service answers 404 for an advance that is not theirs. A receipt and
+// returned cash only; write-off, query and un-age stay below, behind MOD-49.
+router.get("/mine/cash-boxes", controller.mineCashBoxes);
+router.get("/mine/:id", controller.mineGet);
+router.post("/mine/:id/proof", singleFile("file"), validator.mineProof, controller.mineProof);
+router.post("/mine/:id/retire", validator.retire, controller.mineRetire);
+router.post("/mine/:id/return-cash", validator.returnCash, controller.mineReturnCash);
 router.get("/:id", requirePermission(MODULE, "view"), controller.get);
 
-router.post("/issue", requirePermission(MODULE, "create"), validator.issue, controller.issue);
+// No /issue (15530, TRX-34): an advance is paid by disbursing a payment
+// request flagged as a cash advance, the only exit for money
+// (BUILD_CONVENTIONS §1.1).
 
 // Recording a receipt is bookkeeping against money already issued — `edit`, not
 // `approve`. Gating it harder would stall the very justification the module
 // exists to collect, which is what produces aged advances in the first place.
 router.post("/:id/retire", requirePermission(MODULE, "edit"), validator.retire, controller.retire);
 router.post("/:id/query", requirePermission(MODULE, "edit"), validator.query, controller.query);
+// The holder brings back what they did not spend (TRX-42): bookkeeping
+// against money already issued, like a receipt, so `edit`.
+router.post("/:id/return-cash", requirePermission(MODULE, "edit"), validator.returnCash, controller.returnCash);
 
 // These three move money on a human's decision, so they sit behind `approve`
 // AND, where the tenant has bound one, the workflow chain (executor.start).

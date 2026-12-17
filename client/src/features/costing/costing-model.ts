@@ -111,7 +111,7 @@ export const NO_VAT = "none";
 /**
  * Which choice a disbursement's VAT box shows (E2E-10). Keyed by TAX CODE, not
  * by rate: "No VAT" and TVA_EXPORT are both 0%, and keying by rate reloaded a
- * line saved as "No VAT" as TVA_EXPORT. A line saved before 15560 carries only
+ * line saved as "No VAT" as TVA_EXPORT. A line saved before 15600 carries only
  * a rate, so it is matched to the first code with that rate, and 0% with no
  * code is "No VAT". A rate no code carries is shown as itself (`rate:<n>`).
  */
@@ -174,7 +174,7 @@ export type LineDraft = {
   /** 12768 — the rate that derived the amount above (default TVA_STD). Null in
    *  free-text mode. Only ever set on a disbursement line. */
   upstream_vat_rate_percent?: number | null;
-  /** 15560 (E2E-10) — the code that rate was picked as. Null = No VAT. */
+  /** 15600 (E2E-10) — the code that rate was picked as. Null = No VAT. */
   upstream_vat_tax_code_id?: string | null;
   /** Which of the two boxes a débours line's VAT is entered through. */
   vat_mode?: VatMode;

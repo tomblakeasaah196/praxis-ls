@@ -10,7 +10,7 @@
 const { identityPrefix } = require("../../../shared/db/identity-schema");
 
 /**
- * The containers the request asks for (15570, E2E-18), as Operations read
+ * The containers the request asks for (15610, E2E-18), as Operations read
  * them: "2 × 40' High Cube, 1 × 20' Dry", in each language. A type no longer
  * in the registry is left out rather than shown as an id.
  */

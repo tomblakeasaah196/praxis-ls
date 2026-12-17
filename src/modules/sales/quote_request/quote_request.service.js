@@ -136,7 +136,7 @@ async function assertCurrency(client, code) {
 }
 
 /**
- * The containers a request asks for (15570) must name container types the
+ * The containers a request asks for (15610) must name container types the
  * tenant has: the same CONTAINER_TYPE registry the file's container lines and
  * the rate cards read, so Suggest Charges prices the box the desk picked. Two
  * lines of one type are folded into one, as the file's equipment is.

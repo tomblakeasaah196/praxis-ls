@@ -13,7 +13,7 @@
  *
  * The Full Proposal's sections (Your Needs, Our Solution, Scope of Services,
  * Case Stories) are gone. A quotation stored with them prints without them;
- * its old Terms words were copied to `terms` by migration 15550.
+ * its old Terms words were copied to `terms` by migration 15590.
  *
  * ── EACH FAMILY ITS WAY ────────────────────────────────────────────────────
  *

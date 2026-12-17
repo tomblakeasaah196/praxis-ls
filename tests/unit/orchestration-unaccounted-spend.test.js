@@ -91,15 +91,14 @@ test("supplier invoice posted: posts with no costing line, linked to the GL entr
   noCostingLine(costRepo.insertCostEntry.mock.calls[0][1]);
 });
 
-test("fuel log created: posts with no costing line, idempotent on the journal ref", async () => {
+test("fuel log created: records with no costing line, idempotent on the cost entry's ref", async () => {
   const client = {
     async query(sql) {
       if (/FROM dossier WHERE dossier_id/.test(sql)) return { rows: [{ entity_id: "ent-1" }] };
-      if (/FROM journal_entry WHERE source_doc_ref/.test(sql)) return { rows: [] };
+      if (/FROM cost_entry WHERE source_ref/.test(sql)) return { rows: [] };
       return { rows: [] };
     },
   };
-  getSetting.mockResolvedValue("601.00");
   const out = await fuelLog.run(client, { entity_ref: "fuel_log:fl-1", payload: { dossier_id: DOSSIER, cost: 12000 } });
   expect(out).toMatchObject({ created: true });
   expect(costTracking.recordCost).toHaveBeenCalledWith(
@@ -107,6 +106,21 @@ test("fuel log created: posts with no costing line, idempotent on the journal re
     expect.objectContaining({ dossierId: DOSSIER, category: "fuel", amount: 12000 }),
   );
   expect(costTracking.recordCost.mock.calls[0][1]).not.toHaveProperty("costingLineId");
+  // 15530: the cost is recorded, never paid from here.
+  expect(costTracking.recordCost.mock.calls[0][1]).not.toHaveProperty("expenseCoa");
+});
+
+test("fuel log created: a fill already recorded is skipped", async () => {
+  const client = {
+    async query(sql) {
+      if (/FROM dossier WHERE dossier_id/.test(sql)) return { rows: [{ entity_id: "ent-1" }] };
+      if (/FROM cost_entry WHERE source_ref/.test(sql)) return { rows: [{ "?column?": 1 }] };
+      return { rows: [] };
+    },
+  };
+  const out = await fuelLog.run(client, { entity_ref: "fuel_log:fl-1", payload: { dossier_id: DOSSIER, cost: 12000 } });
+  expect(out).toMatchObject({ skipped: "already recorded" });
+  expect(costTracking.recordCost).not.toHaveBeenCalled();
 });
 
 test("outbound dispatched: handling cost posts with no costing line", async () => {

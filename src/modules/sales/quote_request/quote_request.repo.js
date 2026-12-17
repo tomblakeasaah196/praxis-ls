@@ -28,7 +28,7 @@ const WRITABLE = [
   "service_type_id", "hinterland_direction", "client_id",
   // 14511 — the deal the request carries.
   "title", "estimated_value", "currency",
-  // 15570 — the packages, volume and containers, typed once on the request.
+  // 15610 — the packages, volume and containers, typed once on the request.
   "package_count", "volume_cbm", "containers",
 ];
 
@@ -70,7 +70,7 @@ function insert(client, data) {
     warehouse_location: blankToNull(data.warehouse_location),
     warehouse_duration: blankToNull(data.warehouse_duration),
     estimated_weight: data.estimated_weight ?? null,
-    // 15570 — the cargo's packages, volume and containers.
+    // 15610 — the cargo's packages, volume and containers.
     package_count: data.package_count ?? null,
     volume_cbm: data.volume_cbm ?? null,
     containers: JSON.stringify(Array.isArray(data.containers) ? data.containers : []),

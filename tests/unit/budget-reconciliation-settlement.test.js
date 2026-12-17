@@ -7,7 +7,7 @@
  *   · delta-not-gross: if the ledger already holds 198 000 for THC, settling
  *     198 000 posts 0, not a second 198 000;
  *   · no-op when the actual already matches the posted total;
- *   · negative delta → reversing entry (never a negative amount);
+ *   · negative delta → analytic reversal row (never a negative amount, no journal);
  *   · spent_on reaches journal_entry.entry_date;
  *   · PERIOD_CLOSED names the period, the line, and offers earliest open date;
  *   · a refused régie retirement rolls the whole settlement back;
@@ -179,20 +179,19 @@ describe("settlement posts the actuals — delta, never gross (Q3)", () => {
     expect(posted.amount).toBeLessThan(130000);
   });
 
-  test("a line with a negative delta posts a REVERSING entry, never a negative amount", async () => {
-    // chk_cost_entry_amount_nonneg forbids < 0; a correction must credit the
-    // expense side. The cost_entry row still holds a POSITIVE amount.
+  test("a line with a negative delta records an analytic reversal, never a negative amount and never a journal entry", async () => {
+    // chk_cost_entry_amount_nonneg forbids < 0; a correction is a reversal row.
+    // The cost_entry row still holds a POSITIVE amount. Since the one-exit rule
+    // (BUILD_CONVENTIONS §1.1) step 2 is analytic only: the money left through
+    // a payment request, so the sheet never credits a treasury account.
     const c = fakeClient({
       header: submitted(),
       grid: [gridRow({ actual_ttc: 100000, posted_ht: 110000, posted_ttc: 131175 })],
     });
     await service.settle(c, { dossierId: DOSSIER, actor: finance });
     expect(mockCalls.record).toHaveLength(0); // no forward posting
-    const rev = mockCalls.journal.find((j) => /reversed/.test(j.description || ""));
-    expect(rev).toBeTruthy();
-    // The treasury is DEBITED in a reversal (money back to cash).
-    expect(rev.lines[0].debit).toBeGreaterThan(0);
-    // The cost_entry row is stamped `reconciliation_reversal` — the EXACT
+    expect(mockCalls.journal.find((j) => /reversed/.test(j.description || ""))).toBeFalsy();
+    // The cost_entry row is stamped `reconciliation_reversal`, the EXACT
     // category the signed posted_ht read subtracts (see
     // budget-reconciliation-posted-signed.test.js). If this string drifts, the
     // read counts the reversal as spend and the delta arithmetic compounds.

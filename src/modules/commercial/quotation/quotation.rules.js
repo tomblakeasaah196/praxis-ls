@@ -195,7 +195,7 @@ const appliedMargin = (setting) => (setting.enabled ? setting.target_margin_perc
 /* ── the worksheet (owner, 17/12/2026) ──────────────────────────────────────
  *
  * How each family prints (Show Lines, One Total, One Price) and where the
- * draft stands with its approval chain. Plain columns (15550): the
+ * draft stands with its approval chain. Plain columns (15590): the
  * vocabularies are held here, from the one definition both sides read.
  */
 const { FAMILY_MODES, DEFAULT_FAMILY_MODE, APPROVAL_STATES } = shared;

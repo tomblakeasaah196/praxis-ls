@@ -4,6 +4,7 @@
  * Split out of `features/finance/pages.tsx` in Phase 3 (audit F7).
  */
 import * as React from "react";
+import { RequestPaymentButton } from "@/features/costing/request-payment-button";
 import { tr } from "@/lib/i18n";
 import { ApiError } from "@/lib/api-client";
 import { dateFmt, money as moneyFmt } from "@/lib/format";
@@ -373,6 +374,20 @@ function DeclarationsPanel() {
                         <span className="text-xs text-muted-foreground">
                           {r.filed_ref ? `filed · ${r.filed_ref}` : "filed"}
                         </span>
+                      )}
+                      {/* TRX-33: the tax is paid by a payment request; the
+                          return turns PAID when Finance disburses it. */}
+                      {(s === "APPROVED" || s === "FILED") && (
+                        <RequestPaymentButton
+                          sourceKind="TAX"
+                          sourceId={id}
+                          amount={
+                            Number(r.amount_due ?? r.amount) > 0
+                              ? Number(r.amount_due ?? r.amount)
+                              : undefined
+                          }
+                          onRequested={reload}
+                        />
                       )}
                     </div>
                   </TD>

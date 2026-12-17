@@ -2,7 +2,7 @@
 -- SEED (per tenant schema): a new company's Quotation approval chain, one step,
 -- CEO / Executive (owner decision of 17/12/2026, end-to-end test row E2E-14).
 --
--- Migration 15550 defines apply_quotation_chain_default() and runs it on every
+-- Migration 15590 defines apply_quotation_chain_default() and runs it on every
 -- existing tenant. A fresh provision runs the migrations before the seeds,
 -- when there is no CEO role, so it is called again here, after 90992 has made
 -- the other chains (this name sorts after it; the migrator applies seeds as

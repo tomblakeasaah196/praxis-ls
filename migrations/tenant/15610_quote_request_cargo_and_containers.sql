@@ -1,5 +1,5 @@
 -- ============================================================================
--- TENANT: 15570 a request carries its packages, volume and containers
+-- TENANT: 15610 a request carries its packages, volume and containers
 -- (end-to-end test of 17/12/2026, rows E2E-17 and E2E-18).
 --
 -- ── DEPENDENCIES ─────────────────────────────────────────────────────────────
@@ -37,11 +37,11 @@ ALTER TABLE quote_request ADD COLUMN IF NOT EXISTS volume_cbm numeric(18,4);
 ALTER TABLE quote_request ADD COLUMN IF NOT EXISTS containers jsonb NOT NULL DEFAULT '[]'::jsonb;
 
 COMMENT ON COLUMN quote_request.package_count IS
-  'How many packages the request is for (15570). Pre-fills the file form''s Package count on Request Costing. Held to a whole number of zero or more by @praxis/shared quoteRequest, not a CHECK (13791).';
+  'How many packages the request is for (15610). Pre-fills the file form''s Package count on Request Costing. Held to a whole number of zero or more by @praxis/shared quoteRequest, not a CHECK (13791).';
 COMMENT ON COLUMN quote_request.volume_cbm IS
-  'The cargo volume in m³ (15570). Pre-fills the file form''s Volume on Request Costing; Suggest Charges reads it for per-m³ and chargeable-weight lines.';
+  'The cargo volume in m³ (15610). Pre-fills the file form''s Volume on Request Costing; Suggest Charges reads it for per-m³ and chargeable-weight lines.';
 COMMENT ON COLUMN quote_request.containers IS
-  'The equipment asked for (15570): [{container_type_ref_id, qty}], one entry per CONTAINER_TYPE dictionary_ref. Suggest Charges fills per-container quantities from it, as from a file''s container lines. Validated by @praxis/shared quoteRequest, not a CHECK (13791).';
+  'The equipment asked for (15610): [{container_type_ref_id, qty}], one entry per CONTAINER_TYPE dictionary_ref. Suggest Charges fills per-container quantities from it, as from a file''s container lines. Validated by @praxis/shared quoteRequest, not a CHECK (13791).';
 
 -- DOWN
 -- ALTER TABLE quote_request DROP COLUMN IF EXISTS containers;

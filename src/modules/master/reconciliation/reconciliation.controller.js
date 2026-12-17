@@ -1,6 +1,6 @@
 // search:none — bank reconciliations are worked per treasury account, which ⌘K finds.
 /**
- * Reconciliation HTTP handlers (MOD-09). Thin: resolve the actor, call the
+ * Reconciliation HTTP handlers (MOD-83). Thin: resolve the actor, call the
  * service on the request's tenant connection, shape the response.
  *
  * Field lists are explicit rather than spread, for the same reason
@@ -77,6 +77,11 @@ module.exports = {
   listProfiles: asyncHandler(async (req, res) =>
     res.json({ data: await req.tenantDb((c) => service.listProfiles(c, req.query)) })),
 
+  workspace: asyncHandler(async (req, res) => {
+    const count = typeof req.query.count === "string" && /^[0-9a-f-]{36}$/i.test(req.query.count) ? req.query.count : null;
+    res.json({ data: await req.tenantDb((c) => service.workspace(c, { count })) });
+  }),
+
   listStatements: asyncHandler(async (req, res) => {
     if (!req.query.treasury_account_id) {
       throw new AppError("VALIDATION_ERROR", "treasury_account_id is required", 422);
@@ -138,6 +143,21 @@ module.exports = {
         actor: actor(req),
       })),
     })),
+
+  /* "Record as payment" (TRX-35): the request it raises is approved like any
+     other, and posts on approval. Lives in the payment request module, which
+     owns the only exit for money (BUILD_CONVENTIONS §1.1). */
+  recordPayment: asyncHandler(async (req, res) => {
+    const cashRequests = require("../../costing/cash_request/cash_request.service");
+    res.status(201).json({
+      data: await req.tenantDb((c) => cashRequests.recordAfterTheFact(c, {
+        statementLineId: req.params.lineId,
+        settleAccount: req.body.settle_account || null,
+        label: req.body.label || null,
+        actor: actor(req),
+      })),
+    });
+  }),
 
   /* ── the etat de rapprochement ─────────────────────────────────────────── */
 

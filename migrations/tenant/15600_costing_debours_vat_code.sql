@@ -1,5 +1,5 @@
 -- ============================================================================
--- TENANT: 15560 The tax code behind a disbursement's VAT, not only its rate.
+-- TENANT: 15600 The tax code behind a disbursement's VAT, not only its rate.
 --
 -- ── DEPENDENCIES ─────────────────────────────────────────────────────────────
 -- 12768  costing_line.upstream_vat_rate_percent
@@ -30,7 +30,7 @@ ALTER TABLE costing_line
   ADD COLUMN IF NOT EXISTS upstream_vat_tax_code_id uuid;
 
 COMMENT ON COLUMN costing_line.upstream_vat_tax_code_id IS
-  'The tax code a disbursement''s supplier VAT rate was picked as (15560, E2E-10). NULL = No VAT at 0%, a free amount, or a line saved before 15560. Only ever set on a disbursement line priced from a rate; the costing service holds the link to tax_code.';
+  'The tax code a disbursement''s supplier VAT rate was picked as (15600, E2E-10). NULL = No VAT at 0%, a free amount, or a line saved before 15600. Only ever set on a disbursement line priced from a rate; the costing service holds the link to tax_code.';
 
 -- ============================================================================
 -- VERIFY

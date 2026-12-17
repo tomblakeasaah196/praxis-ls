@@ -677,7 +677,7 @@ async function containerTypesOnFile(client, dossierId) {
 }
 
 /**
- * E2E-18: the equipment a REQUEST asks for (quote_request.containers, 15570),
+ * E2E-18: the equipment a REQUEST asks for (quote_request.containers, 15610),
  * in the shape `containerTypesOnFile` answers, so a request's costing fills
  * per-container quantities the way a file's does. An entry whose type is no
  * longer in the registry is skipped rather than failing the suggestion.

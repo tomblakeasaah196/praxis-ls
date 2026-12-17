@@ -83,6 +83,7 @@ const MODULE_TOKENS = {
   "MOD-53": "DEB", // debt
   "MOD-55": "JE", //  journal entry
   "MOD-09": "BR", //  bank reconciliation and cash count sheet
+  "MOD-82": "TRF", // treasury transfer (15550)
   "MOD-46": "CST", // costing
   "MOD-47": "CT", //  cost tracking
   "MOD-49": "CSH", // cash request / régie

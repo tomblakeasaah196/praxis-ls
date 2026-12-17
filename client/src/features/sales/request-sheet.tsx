@@ -318,7 +318,7 @@ export function RequestSheet({
   const service = r ? serviceNameOf({ name_en: r.service_name_en as string, name_fr: r.service_name_fr as string }) || cell(r.service_category) : "";
   const value = r?.estimated_value != null && r.estimated_value !== "" ? money(r.estimated_value, r.currency || "XAF") : "";
   const route = r ? [r.origin_location, r.destination_location].filter(Boolean).join(" → ") : "";
-  // 15570 (E2E-18): the containers the request asks for, by the company's own type names.
+  // 15610 (E2E-18): the containers the request asks for, by the company's own type names.
   const boxes = containersOf(r?.containers);
   const boxTypes = useResource(
     () => (boxes.length ? listDictRefs("CONTAINER_TYPE") : Promise.resolve([] as DictRef[])),

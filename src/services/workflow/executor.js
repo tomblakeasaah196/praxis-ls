@@ -582,6 +582,9 @@ async function pendingForEntity(client, entityRef) {
 
 module.exports = {
   stepApplies, applicableSteps, nextStep, start, act, pendingForEntity, closeForEntity, lineManagerFor,
+  // Whether a chain is bound to an event: lets a module prefer a specific
+  // event over its generic one (cash_request's per-kind chains, TRX-36).
+  workflowFor: getWorkflowForEvent,
   // Exported for unit tests — the routing and eligibility rules are pure and are
   // the part worth pinning down, same rationale as stepApplies/nextStep above.
   assertEligible, KIND_ACTIONS,

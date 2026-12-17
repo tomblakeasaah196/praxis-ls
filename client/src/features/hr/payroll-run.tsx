@@ -21,6 +21,7 @@
  * with the payslip would be worse than no page.
  */
 import * as React from "react";
+import { RequestPaymentButton } from "@/features/costing/request-payment-button";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { tr, tv, currentLocale } from "@/lib/i18n";
 import { pageShell } from "@/lib/layout";
@@ -105,8 +106,9 @@ function actionsFor(status: string): Act[] {
         { key: "reject", label: tr("Reject"), kind: "status", to: "REJECTED", variant: "outline" },
         { key: "validate", label: tr("Validate and Post"), kind: "status", to: "VALIDATED" },
       ];
-    case "VALIDATED":
-      return [{ key: "paid", label: tr("Mark as Paid"), kind: "status", to: "DISBURSED" }];
+    // VALIDATED → DISBURSED is not a button any more (TRX-33): the run asks
+    // Finance to pay it, and it turns Paid when that payment request is
+    // disbursed (BUILD_CONVENTIONS §1.1).
     default:
       return [];
   }
@@ -917,7 +919,7 @@ export function RunView({
           {d.entity_name && <p className="text-sm text-muted-foreground">{d.entity_name}</p>}
           {d.status !== "REJECTED" && <StepBar steps={STEPS.map((k) => ({ key: k, label: tr(RUN_STATUS_LABEL[k]) }))} current={d.status} />}
         </div>
-        {offered.length > 0 && (
+        {(offered.length > 0 || d.status === "VALIDATED") && (
           <div className="flex flex-wrap items-center gap-2">
             {offered.map((a) => (
               <Button
@@ -930,6 +932,15 @@ export function RunView({
                 {tr(a.label)}
               </Button>
             ))}
+            {d.status === "VALIDATED" && (
+              <RequestPaymentButton
+                sourceKind="PAYROLL"
+                sourceId={runId}
+                size="default"
+                variant="default"
+                onRequested={() => run.reload()}
+              />
+            )}
           </div>
         )}
       </div>

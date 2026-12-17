@@ -1,14 +1,8 @@
 /** Office expense repository (MOD-77). All office_expense SQL lives here. */
 "use strict";
-const { insertOne, getById, page, updateOne } = require("../../../shared/db/query-helpers");
+const { getById, page } = require("../../../shared/db/query-helpers");
 
-const insert = (client, data) => insertOne(client, "office_expense", data);
 const get = (client, id) => getById(client, "office_expense", "office_expense_id", id);
-
-async function update(client, id, fields) {
-  if (!Object.keys(fields).length) return get(client, id);
-  return updateOne(client, "office_expense", "office_expense_id", id, fields, "*", null, { touch: "updated_at" });
-}
 
 async function list(client, q = {}) {
   const { limit, offset } = page(q);
@@ -43,9 +37,4 @@ async function totals(client, q = {}) {
   return { mtd: Number(rows[0].mtd), ytd: Number(rows[0].ytd), draft_count: Number(rows[0].draft_count) };
 }
 
-async function remove(client, id) {
-  const { rowCount } = await client.query("DELETE FROM office_expense WHERE office_expense_id = $1", [id]);
-  return rowCount > 0;
-}
-
-module.exports = { insert, get, update, list, totals, remove };
+module.exports = { get, list, totals };

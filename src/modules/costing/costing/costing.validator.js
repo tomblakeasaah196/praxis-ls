@@ -36,7 +36,7 @@ const line = z.object({
   // 12768: the rate a débours was priced at (default TVA_STD 19.25). When set,
   // the server derives the amount from it; the client sends both.
   upstream_vat_rate_percent: numeric(z.number().min(0).max(100).nullish()),
-  // E2E-10 (15560): WHICH code that rate came from. Two codes can share a
+  // E2E-10 (15600): WHICH code that rate came from. Two codes can share a
   // rate (TVA_EXPORT and "No VAT" are both 0%), so the rate alone reloaded
   // the wrong one. Null = "No VAT", or a free amount, or an older line.
   upstream_vat_tax_code_id: z.string().guid().nullish(),

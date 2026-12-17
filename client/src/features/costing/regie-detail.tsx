@@ -40,7 +40,6 @@ import { useUpload } from "@/lib/use-upload";
 import { useResource, errMsg } from "@/lib/use-resource";
 import { money, num, dateFmt, todayISO } from "@/lib/format";
 import { tr } from "@/lib/i18n";
-import { uploadVaultFile } from "@/lib/masterdata-api";
 import * as api from "@/lib/costing-api";
 import { VaultPreviewDialog, type VaultPreviewDocument } from "@/components/vault-preview-dialog";
 
@@ -211,18 +210,26 @@ function RetireForm({
   advance,
   onClose,
   onSaved,
+  port,
 }: {
   advance: api.RegieDetail;
   onClose: () => void;
   onSaved: () => void;
+  port: api.RegiePort;
 }) {
+  // The holder (My Requests) cannot search every file: they pick from the
+  // files they work on, the same list their payment requests offer.
+  const myFiles = useResource(
+    () => (port.self ? api.myRequestFiles() : Promise.resolve([] as api.MyFile[])),
+    [port],
+  );
   // "/operations", not "/dossiers" — operations_file.routes.js:66 is the only
   // module that serves dossiers, and every other call site in the client uses
   // this path. "/dossiers" 404s, which would have left this picker permanently
   // empty and made the RECEIPT path unusable.
   const open = Number(advance.open_balance ?? 0);
   const [f, setF] = React.useState({
-    kind: "RECEIPT" as api.RegieRetirementKind,
+    kind: "RECEIPT" as const,
     amount: "",
     dossier_id: "",
     proof_vault_id: "",
@@ -263,9 +270,10 @@ function RetireForm({
     autoStart: false,
     maxBytes: PROOF_MAX_BYTES,
     send: (file, ctx) =>
-      uploadVaultFile(
+      port.uploadProof(
+        advance.regie_advance_id,
         file,
-        { dossier_id: f.dossier_id, doc_type: "COST_PROOF", original_name: file.name },
+        { dossier_id: f.dossier_id },
         { onProgress: ctx.onProgress, signal: ctx.signal },
       ),
   });
@@ -287,7 +295,7 @@ function RetireForm({
           set("proof_vault_id", proofId);
         }
       }
-      await api.retireRegie(advance.regie_advance_id, {
+      await port.retire(advance.regie_advance_id, {
         kind: f.kind,
         amount: amt,
         dossier_id: f.kind === "RECEIPT" ? f.dossier_id : undefined,
@@ -308,25 +316,11 @@ function RetireForm({
     <Modal
       open
       onClose={onClose}
-      title={tr("Retire advance")}
-      description={`Open balance ${money(open, advance.currency)}. A receipt posts Dr 4731 per operations file; returned cash posts Dr 571. Both credit 581.`}
+      title={tr("Justify With a Receipt")}
+      description={`Open balance ${money(open, advance.currency)}. A receipt posts Dr 4731 per operations file and credits 581. Unspent cash goes back through Return Unspent Cash.`}
     >
       <form className="space-y-4" onSubmit={submit}>
         <div className="grid gap-4 lg:grid-cols-2">
-          <Field label={tr("Kind")} required>
-            <Select
-              value={f.kind}
-              onChange={(e) => {
-                // A proof belongs to the RECEIPT leg only: switching to a cash
-                // return drops a pending one rather than carrying it along.
-                if (e.target.value !== "RECEIPT") upload.reset();
-                set("kind", e.target.value);
-              }}
-            >
-              <option value="RECEIPT">{KIND_LABEL.RECEIPT}</option>
-              <option value="CASH_RETURN">{KIND_LABEL.CASH_RETURN}</option>
-            </Select>
-          </Field>
           <Field
             label={tr("Amount")}
             required
@@ -351,13 +345,27 @@ function RetireForm({
               required
               hint="4731 is analytical — a receipt must say which operations file it belongs to."
             >
-              <OperationsFilePicker
-                label={tr("Operations file")}
-                required
-                value={f.dossier_id || null}
-                onSelect={(picked) => set("dossier_id", picked.dossier_id)}
-                onClear={() => set("dossier_id", "")}
-              />
+              {port.self ? (
+                <Select
+                  value={f.dossier_id}
+                  onChange={(e) => set("dossier_id", e.target.value)}
+                >
+                  <option value="">{tr("Choose a file")}</option>
+                  {(myFiles.data || []).map((d) => (
+                    <option key={d.dossier_id} value={d.dossier_id}>
+                      {d.client_name ? `${d.ref} · ${d.client_name}` : d.ref}
+                    </option>
+                  ))}
+                </Select>
+              ) : (
+                <OperationsFilePicker
+                  label={tr("Operations file")}
+                  required
+                  value={f.dossier_id || null}
+                  onSelect={(picked) => set("dossier_id", picked.dossier_id)}
+                  onClear={() => set("dossier_id", "")}
+                />
+              )}
             </Field>
           )}
           <Field label={tr("Date")} required>
@@ -398,6 +406,127 @@ function RetireForm({
           disabled={busy || f.amount === "" || amt <= 0 || overRetired || needsDossier}
           onCancel={onClose}
           saveLabel={tr("Record retirement")}
+        />
+      </form>
+    </Modal>
+  );
+}
+
+/* ───────────────────────── Return unspent cash ─────────────────────────── */
+
+/**
+ * Unspent cash back into a cash box the holder names (TRX-41): Dr that box's
+ * own ledger account / Cr 581. The box decides the debit, so cash handed back
+ * at a branch never lands in head office's till in the books.
+ */
+function ReturnCashForm({
+  advance,
+  onClose,
+  onSaved,
+  port,
+}: {
+  advance: api.RegieDetail;
+  onClose: () => void;
+  onSaved: () => void;
+  port: api.RegiePort;
+}) {
+  const open = Number(advance.open_balance ?? 0);
+  // Finance sees every treasury account with a ledger account, cash boxes
+  // first; the holder sees the active cash boxes, by name only.
+  const { data: boxes } = useResource(() => port.cashBoxes(), [port]);
+  const choices = boxes || [];
+  const [f, setF] = React.useState({
+    amount: "",
+    treasury_account_id: "",
+    memo: "",
+    entry_date: todayISO(),
+  });
+  const set = (k: string, v: string) => setF((s) => ({ ...s, [k]: v }));
+  const [busy, setBusy] = React.useState(false);
+  const [error, setError] = React.useState<string | null>(null);
+  const amt = f.amount === "" ? open : Number(f.amount);
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setError(null);
+    try {
+      await port.returnCash(advance.regie_advance_id, {
+        amount: amt,
+        treasury_account_id: f.treasury_account_id,
+        memo: f.memo || undefined,
+        entry_date: f.entry_date,
+      });
+      onSaved();
+      onClose();
+    } catch (err) {
+      setError(errMsg(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Modal
+      open
+      onClose={onClose}
+      title={tr("Return Unspent Cash")}
+      description={`Open balance ${money(open, advance.currency)}. The cash box you choose is debited and 581 is credited.`}
+    >
+      <form className="space-y-4" onSubmit={submit}>
+        <div className="grid gap-4 lg:grid-cols-2">
+          <Field label={tr("Cash Box")} required>
+            <Select
+              value={f.treasury_account_id}
+              onChange={(e) => set("treasury_account_id", e.target.value)}
+            >
+              <option value="">{tr("Choose a cash box")}</option>
+              {choices.map((b) => (
+                <option key={b.treasury_account_id} value={b.treasury_account_id}>
+                  {b.label || b.coa_code}
+                </option>
+              ))}
+            </Select>
+          </Field>
+          <Field
+            label={tr("Amount")}
+            about={tr("Leave blank to return the whole open balance.")}
+            error={
+              amt > open
+                ? `Cannot return more than the open balance (${money(open, advance.currency)})`
+                : undefined
+            }
+          >
+            <Input
+              type="number"
+              min="0"
+              step="0.01"
+              className="num text-right"
+              placeholder={String(open)}
+              value={f.amount}
+              onChange={(e) => set("amount", e.target.value)}
+            />
+          </Field>
+          <Field label={tr("Date")} required>
+            <DateField
+              value={f.entry_date}
+              onChange={(iso) => set("entry_date", iso)}
+            />
+          </Field>
+        </div>
+        <Field label={tr("Memo")}>
+          <Textarea
+            rows={2}
+            value={f.memo}
+            onChange={(e) => set("memo", e.target.value)}
+          />
+        </Field>
+        {error && <ErrorState message={error} />}
+        <FormButtons
+          busy={busy}
+          disabled={busy || !f.treasury_account_id || amt <= 0 || amt > open}
+          onCancel={onClose}
+          saveLabel={tr("Return cash")}
         />
       </form>
     </Modal>
@@ -638,7 +767,7 @@ function UnageForm({
 
 /* ───────────────────────────── The detail view ─────────────────────────── */
 
-type Dialog = "retire" | "query" | "writeoff" | "unage" | null;
+type Dialog = "retire" | "return" | "query" | "writeoff" | "unage" | null;
 
 /**
  * Balance header + retirement ledger + the actions the SERVER says are
@@ -655,13 +784,17 @@ type Dialog = "retire" | "query" | "writeoff" | "unage" | null;
 export function RegieDetail({
   advanceId,
   onChanged,
+  port = api.FINANCE_ADVANCES,
 }: {
   advanceId: string;
   onChanged?: () => void;
+  /** Finance's register (the default), or the holder's own (My Requests,
+   *  TRX-72): a receipt or returned cash, never a query, write-off or un-age. */
+  port?: api.RegiePort;
 }) {
   const { data, error, loading, reload } = useResource(
-    () => api.getRegie(advanceId),
-    [advanceId],
+    () => port.get(advanceId),
+    [advanceId, port],
   );
   const [dialog, setDialog] = React.useState<Dialog>(null);
   const [preview, setPreview] = React.useState<VaultPreviewDocument | null>(null);
@@ -679,9 +812,9 @@ export function RegieDetail({
   const next = a.next || [];
   const closed = a.state === "JUSTIFIED";
   const canRetire = !closed && next.length > 0;
-  const canQuery = next.includes("QUERIED");
-  const canWriteOff = a.state === "QUERIED";
-  const canUnage = a.state === "AGED_UNJUSTIFIED";
+  const canQuery = !port.self && next.includes("QUERIED");
+  const canWriteOff = !port.self && a.state === "QUERIED";
+  const canUnage = !port.self && a.state === "AGED_UNJUSTIFIED";
   const rows = a.retirements || [];
 
   return (
@@ -719,7 +852,12 @@ export function RegieDetail({
         <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-border pt-4">
           {canRetire && (
             <Button onClick={() => setDialog("retire")}>
-              {tr("Retire")}
+              {tr("Justify")}
+            </Button>
+          )}
+          {canRetire && (
+            <Button variant="outline" onClick={() => setDialog("return")}>
+              {tr("Return Unspent Cash")}
             </Button>
           )}
           {canQuery && (
@@ -791,7 +929,11 @@ export function RegieDetail({
                       {money(r.amount, a.currency)}
                     </td>
                     <td className="py-2 text-muted-foreground">
-                      {r.proof_vault_id ? (
+                      {/* The vault reader is Finance's; the holder sees
+                          that the proof is filed, not the file itself. */}
+                      {r.proof_vault_id && port.self ? (
+                        tr("Filed")
+                      ) : r.proof_vault_id ? (
                         <button
                           type="button"
                           className="text-primary-ink underline"
@@ -819,6 +961,15 @@ export function RegieDetail({
       {dialog === "retire" && (
         <RetireForm
           advance={a}
+          port={port}
+          onClose={() => setDialog(null)}
+          onSaved={done}
+        />
+      )}
+      {dialog === "return" && (
+        <ReturnCashForm
+          advance={a}
+          port={port}
           onClose={() => setDialog(null)}
           onSaved={done}
         />

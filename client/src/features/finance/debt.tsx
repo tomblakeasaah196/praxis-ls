@@ -1,11 +1,18 @@
 /**
- * Debt / financing (MOD-53) — loan engagements with drawdown & repayment posting,
- * outstanding tracking and a repayment-history drawer. Locked shared kit; accents
- * resolve to --primary (settings-driven).
+ * Treasury › Financing (MOD-53, Transact restructure §7.4): loan engagements,
+ * their drawdown, and repayments asked for as payment requests (TRX-33).
+ *
+ * Above the list, the four figures a treasurer reads first: what the company
+ * owes, what is owed to it (loans it granted, the ledger's 27), repayments
+ * waiting for approval, and the next instalment across every loan. Each loan's
+ * drawer shows its repayment schedule, computed from its terms and what has
+ * been repaid; "Request Payment" asks for the next instalment by default.
  */
 import { pageShell } from "@/lib/layout";
 import { tr } from "@/lib/i18n";
 import * as React from "react";
+import * as costingApi from "@/lib/costing-api";
+import { useToast } from "@/components/ui/toast";
 import { Button } from "@/components/ui/button";
 import { DateField } from "@/components/ui/date-field";
 import { RowActions } from "@/components/ui/row-actions";
@@ -17,8 +24,10 @@ import { PageHeader, DataList, type Column } from "@/components/data-list";
 import { HubCrumb, HubTabs } from "@/components/tabbed-hub";
 import { KpiRow, KpiTile } from "@/components/ui/kpi-tile";
 import { Pill, type Tone } from "@/components/ui/pill";
+import { Callout } from "@/components/ui/callout";
+import { Table, THead, TBody, TR, TH, TD } from "@/components/ui/table";
 import { useList, useResource, errMsg } from "@/lib/use-resource";
-import { money, num, dateFmt, todayISO } from "@/lib/format";
+import { money, num, dateFmt } from "@/lib/format";
 import type { Entity } from "@/lib/masterdata-api";
 import * as api from "@/lib/finance-api";
 import { useCan } from "@/lib/route-access";
@@ -178,20 +187,28 @@ function DebtForm({
 }
 
 /* ── repay ── */
+/**
+ * Ask Finance to pay a loan instalment (TRX-33). Nothing is posted here: the
+ * payment request carries the principal (Dr 162) and interest (Dr 671) lines,
+ * and the repayment is recorded when Finance disburses it from a paying
+ * account (BUILD_CONVENTIONS §1.1).
+ */
 function RepayForm({
   debt,
+  next = null,
   onClose,
   onSaved,
 }: {
   debt: api.DebtEngagement;
+  /** The first instalment not yet repaid, to start from. */
+  next?: api.DebtInstalment | null;
   onClose: () => void;
   onSaved: () => void;
 }) {
+  const toast = useToast();
   const [f, setF] = React.useState({
-    entry_date: todayISO(),
-    principal_part: "",
-    interest_part: "",
-    source_doc_ref: "",
+    principal_part: next ? String(next.principal) : "",
+    interest_part: next ? String(next.interest) : "",
   });
   const set = (k: string, v: string) => setF((s) => ({ ...s, [k]: v }));
   const [busy, setBusy] = React.useState(false);
@@ -201,14 +218,13 @@ function RepayForm({
     setBusy(true);
     setError(null);
     try {
-      await api.repayDebt(debt.debt_engagement_id, {
-        entry_date: f.entry_date,
-        principal_part:
-          f.principal_part === "" ? undefined : Number(f.principal_part),
-        interest_part:
-          f.interest_part === "" ? undefined : Number(f.interest_part),
-        source_doc_ref: f.source_doc_ref || undefined,
+      const cr = await costingApi.requestPayment({
+        source_kind: "LOAN_REPAYMENT",
+        source_id: debt.debt_engagement_id,
+        principal_part: f.principal_part === "" ? 0 : Number(f.principal_part),
+        interest_part: f.interest_part === "" ? 0 : Number(f.interest_part),
       });
+      toast.success(`${tr("Payment request")} ${cr.doc_number || ""} ${tr("sent to Finance")}`.replace(/\s+/g, " ").trim());
       onSaved();
       onClose();
     } catch (err) {
@@ -221,24 +237,17 @@ function RepayForm({
     <Modal
       open
       onClose={onClose}
-      title="Record repayment"
-      description="Split principal and interest; posts the cash and interest entries."
+      title={tr("Request repayment")}
+      description={tr("Finance pays the instalment from a paying account; the repayment is recorded when it is paid.")}
     >
       <form className="space-y-4" onSubmit={submit}>
+        {next && (
+          <p className="micro">
+            {`${tr("Instalment")} ${next.no} · ${dateFmt(next.due_on)} · ${money(next.payment, debt.currency || "XAF")}`}
+          </p>
+        )}
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label={tr("Entry Date")} required>
-            <DateField
-              value={f.entry_date}
-              onChange={(iso) => set("entry_date", iso)}
-            />
-          </Field>
-          <Field label={tr("Source Doc Ref")}>
-            <Input
-              value={f.source_doc_ref}
-              onChange={(e) => set("source_doc_ref", e.target.value)}
-            />
-          </Field>
-          <Field label="Principal Part">
+          <Field label={tr("Principal Part")}>
             <Input
               type="number"
               min="0"
@@ -248,7 +257,7 @@ function RepayForm({
               onChange={(e) => set("principal_part", e.target.value)}
             />
           </Field>
-          <Field label="Interest Part">
+          <Field label={tr("Interest Part")}>
             <Input
               type="number"
               min="0"
@@ -267,7 +276,7 @@ function RepayForm({
             !(Number(f.principal_part) > 0 || Number(f.interest_part) > 0)
           }
           onCancel={onClose}
-          saveLabel="Post repayment"
+          saveLabel={tr("Request Payment")}
         />
       </form>
     </Modal>
@@ -275,6 +284,56 @@ function RepayForm({
 }
 
 /* ── detail drawer ── */
+const INSTALMENT_TONES: Record<api.DebtInstalment["status"], Tone> = { PAID: "ok", OVERDUE: "bad", DUE: "mute" };
+const INSTALMENT_WORDS: Record<api.DebtInstalment["status"], string> = { PAID: "Paid", OVERDUE: "Overdue", DUE: "Due" };
+
+/** The loan's repayment schedule: computed from its terms, never stored. */
+function Schedule({ x }: { x: api.DebtDetail }) {
+  const lines = x.schedule || [];
+  const ccy = x.currency || "XAF";
+  if (!lines.length) {
+    return (
+      <span className="micro">
+        {x.schedule_reason === "NO_TERM"
+          ? tr("Give the loan a start and a due date to see its schedule.")
+          : tr("No schedule for this loan.")}
+      </span>
+    );
+  }
+  return (
+    <div className="max-h-72 overflow-auto rounded-lg border border-border">
+      <Table>
+        <THead>
+          <TR>
+            <TH>{tr("No.")}</TH>
+            <TH>{tr("Due")}</TH>
+            <TH className="text-right">{tr("Principal")}</TH>
+            <TH className="text-right">{tr("Interest")}</TH>
+            <TH className="text-right">{tr("Instalment")}</TH>
+            <TH className="text-right">{tr("Left After")}</TH>
+            <TH>{tr("Status")}</TH>
+          </TR>
+        </THead>
+        <TBody>
+          {lines.map((l) => (
+            <TR key={l.no}>
+              <TD className="num">{l.no}</TD>
+              <TD>{dateFmt(l.due_on)}</TD>
+              <TD className="num text-right">{money(l.principal, ccy)}</TD>
+              <TD className="num text-right">{money(l.interest, ccy)}</TD>
+              <TD className="num text-right">{money(l.payment, ccy)}</TD>
+              <TD className="num text-right">{money(l.balance_after, ccy)}</TD>
+              <TD>
+                <Pill tone={INSTALMENT_TONES[l.status]}>{tr(INSTALMENT_WORDS[l.status])}</Pill>
+              </TD>
+            </TR>
+          ))}
+        </TBody>
+      </Table>
+    </div>
+  );
+}
+
 function DebtDrawer({
   debt,
   onClose,
@@ -282,7 +341,7 @@ function DebtDrawer({
 }: {
   debt: api.DebtEngagement;
   onClose: () => void;
-  onRepay: () => void;
+  onRepay: (next: api.DebtInstalment | null) => void;
 }) {
   const can = useCan("MOD-53");
   const d = useResource(
@@ -324,16 +383,24 @@ function DebtDrawer({
               </div>
             </div>
           </div>
-          {/* POST /debt/:id/repay is MOD-53 `approve`. */}
-          {x.status === "ACTIVE" && can("approve") && (
+          {/* A repayment is asked for, and paid by Finance (TRX-33):
+              POST /cash-requests/from-source asks MOD-53 `edit`. */}
+          {x.status === "ACTIVE" && can("edit") && (
             <div className="flex justify-end">
-              <Button size="sm" onClick={onRepay}>
-                Record repayment
+              <Button
+                size="sm"
+                onClick={() => onRepay((x.schedule || []).find((l) => l.status !== "PAID") || null)}
+              >
+                {tr("Request Payment")}
               </Button>
             </div>
           )}
           <div>
-            <div className="micro mb-2">Repayment history</div>
+            <div className="micro mb-2">{tr("Repayment Schedule")}</div>
+            <Schedule x={x} />
+          </div>
+          <div>
+            <div className="micro mb-2">{tr("Repayment History")}</div>
             {(x.repayments || []).length ? (
               <ol className="space-y-1.5">
                 {(x.repayments || []).map((rp) => (
@@ -370,11 +437,15 @@ export function DebtPage() {
   const [editing, setEditing] = React.useState<
     api.DebtEngagement | "new" | null
   >(null);
-  const [repay, setRepay] = React.useState<api.DebtEngagement | null>(null);
+  const [repay, setRepay] = React.useState<{ debt: api.DebtEngagement; next: api.DebtInstalment | null } | null>(null);
   const [view, setView] = React.useState<api.DebtEngagement | null>(null);
+  const summary = useResource(() => api.financingSummary(), []);
+  const k = summary.data;
   const list = rows || [];
-  const totalPrincipal = list.reduce((s, r) => s + Number(r.principal || 0), 0);
-  const activeCount = list.filter((r) => r.status === "ACTIVE").length;
+  const refresh = () => {
+    reload();
+    summary.reload();
+  };
 
   const columns: Column<api.DebtEngagement>[] = [
     {
@@ -415,10 +486,10 @@ export function DebtPage() {
     {
       key: "_a",
       label: "",
-      // PATCH /debt/:id is MOD-53 `edit`; /:id/repay is `approve`.
+      // PATCH /debt/:id and asking for a repayment are both MOD-53 `edit`.
       render: (r) => {
         const mayEdit = can("edit");
-        const mayRepay = r.status === "ACTIVE" && can("approve");
+        const mayRepay = r.status === "ACTIVE" && can("edit");
         if (!mayEdit && !mayRepay) return null;
         return (
           // <RowActions> rather than the hand-rolled click shield these five
@@ -432,8 +503,8 @@ export function DebtPage() {
               </Button>
             )}
             {mayRepay && (
-              <Button size="sm" variant="outline" onClick={() => setRepay(r)}>
-                Repay
+              <Button size="sm" variant="outline" onClick={() => setRepay({ debt: r, next: null })}>
+                {tr("Request Payment")}
               </Button>
             )}
           </RowActions>
@@ -447,15 +518,46 @@ export function DebtPage() {
       <PageHeader
         eyebrow={<HubCrumb area="Treasury" to="/treasury" />}
         title="Financing"
-        description="Loan facilities — drawdowns, repayments and outstanding principal."
+        description={tr("Loans the company has taken: what it owes, what is due next, and repayments asked for.")}
         action={can("create") && <Button onClick={() => setEditing("new")}>New facility</Button>}
       />
       <HubTabs />
       <KpiRow>
-        <KpiTile label="Facilities" value={num(list.length)} />
-        <KpiTile label={tr("Active")} value={num(activeCount)} />
-        <KpiTile label="Total principal" value={money(totalPrincipal)} />
+        <KpiTile
+          label={tr("We Owe")}
+          value={money(k?.we_owe ?? 0)}
+          hint={`${num(k?.active_count ?? 0)} ${tr("active loans")}`}
+        />
+        <KpiTile label={tr("Owed to Us")} value={money(k?.owed_to_us ?? 0)} />
+        <KpiTile
+          label={tr("Waiting Approval")}
+          value={money(k?.awaiting_approval.amount ?? 0)}
+          hint={`${num(k?.awaiting_approval.count ?? 0)} ${tr("repayment requests")}`}
+        />
+        <KpiTile
+          label={tr("Next Instalment")}
+          value={k?.next_instalment ? money(k.next_instalment.payment, k.next_instalment.currency) : "0"}
+          hint={
+            k?.next_instalment
+              ? `${dateFmt(k.next_instalment.due_on)} · ${k.next_instalment.lender_name || k.next_instalment.lender_kind || ""}`
+              : tr("Nothing due")
+          }
+          tone={k?.next_instalment?.overdue ? "bad" : undefined}
+          onClick={
+            k?.next_instalment
+              ? () => {
+                  const d = list.find((r) => r.debt_engagement_id === k.next_instalment!.debt_engagement_id);
+                  if (d) setView(d);
+                }
+              : undefined
+          }
+        />
       </KpiRow>
+      {k && k.unconverted.length > 0 && (
+        <Callout tone="warn">
+          {`${tr("Loans in these currencies have no rate today and are left out of We Owe")}: ${k.unconverted.join(", ")}`}
+        </Callout>
+      )}
       <DataList
         columns={columns}
         rows={rows}
@@ -472,22 +574,23 @@ export function DebtPage() {
         <DebtForm
           row={editing === "new" ? null : editing}
           onClose={() => setEditing(null)}
-          onSaved={reload}
+          onSaved={refresh}
         />
       )}
       {repay && (
         <RepayForm
-          debt={repay}
+          debt={repay.debt}
+          next={repay.next}
           onClose={() => setRepay(null)}
-          onSaved={reload}
+          onSaved={refresh}
         />
       )}
       {view && (
         <DebtDrawer
           debt={view}
           onClose={() => setView(null)}
-          onRepay={() => {
-            setRepay(view);
+          onRepay={(next) => {
+            setRepay({ debt: view, next });
             setView(null);
           }}
         />

@@ -401,6 +401,7 @@ const DOC_NUMBER_MODULES: {
       { key: "MOD-32", label: "Delivery Note" },
       { key: "MOD-49", label: "Cash Request / Régie Advance" },
       { key: "MOD-09", label: "Bank Reconciliation and Cash Count" },
+      { key: "MOD-82", label: "Treasury Transfer" },
       { key: "MOD-20-INTAKE", label: "Quote Request" },
     ],
   },

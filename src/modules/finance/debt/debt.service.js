@@ -1,15 +1,16 @@
 /**
  * Project financing / debt (MOD-53, KB §11) — loans from banks/directors/third
  * parties. createEngagement records the loan; drawdown posts Dr treasury / Cr 162;
- * repay posts Dr 162 (principal) + Dr 671 (interest) / Cr treasury and tracks the
- * outstanding balance; settle closes it. Feature-gated finance.debt (off by
+ * a repayment is paid by a payment request (Dr 162 + Dr 671 / Cr the paying
+ * account) and recorded here, tracking the outstanding balance; settle closes it. Feature-gated finance.debt (off by
  * default). All SQL is in the repo.
  */
 "use strict";
 
 const repo = require("./debt.repo");
 const events = require("./debt.events");
-const { buildDrawdownLines, buildRepaymentLines } = require("./debt.rules");
+const { buildDrawdownLines, buildSchedule } = require("./debt.rules");
+const currencySvc = require("../../master/currency/currency.service");
 const journalEntry = require("../journal_entry/journal_entry.service");
 const { emitEvent, audit } = require("../../../shared/events/emit");
 const { AppError } = require("../../../utils/errors");
@@ -49,31 +50,27 @@ async function drawdown(client, { id, entityId, entryDate, sourceDocRef, treasur
   } catch (err) { await client.query("ROLLBACK"); throw err; }
 }
 
-/** Record and post a repayment; auto-settle when principal is fully repaid. */
-async function repay(client, { id, entityId, entryDate, principalPart = 0, interestPart = 0, treasuryCoa = null, interestCoa = null, sourceDocRef, actor = {}, ip = null }) {
+/**
+ * Record a repayment that a payment request paid (15530, TRX-33); auto-settle
+ * when the principal is fully repaid.
+ *
+ * NO POSTING AND NO ROUTE. `repay` used to post Dr 162 + Dr 671 / Cr treasury
+ * itself, so a loan instalment could leave the bank with no request (TRX-02).
+ * Financing now raises a LOAN_REPAYMENT request with a Principal and an
+ * Interest line; disbursing it posts those two debits against the paying
+ * account under the request's name, and calls this with the request's entry.
+ * Inside the caller's transaction.
+ */
+async function recordRepayment(client, { id, principalPart = 0, interestPart = 0, paidOn, entryId = null, actor = {} }) {
   const eng = await repo.getEngagement(client, id);
   if (!eng) throw new AppError("NOT_FOUND", "Debt engagement not found", 404);
   if (eng.status !== "ACTIVE") throw new AppError("NOT_ACTIVE", "Only an ACTIVE engagement can be repaid", 422);
-  // BOTH old defaults were non-postable: "521" (a grouping) and "671" (a
-  // childless leaf wrongly flagged — corrected by seed 9095).
-  const treasury = await accountFor(client, "treasury", treasuryCoa);
-  const interest = await accountFor(client, "loan_interest", interestCoa);
-  await client.query("BEGIN");
-  try {
-    const lines = buildRepaymentLines({ principalPart, interestPart, treasuryCoa: treasury, loanCoa: eng.coa_code || "162", interestCoa: interest });
-    const { entry } = await journalEntry.buildAndInsert(client, {
-      journalCode: "BQ", entityId: entityId || eng.entity_id, entryDate,
-      description: "Loan repayment " + (eng.lender_name || eng.lender_kind), sourceDocRef: sourceDocRef || ref(id), source: "SYSTEM_RULE",
-      lines, validate: true, actor, ip,
-    });
-    await repo.insertRepayment(client, { debt_engagement_id: id, principal_part: principalPart, interest_part: interestPart, paid_on: entryDate, entry_id: entry.entry_id });
-    const totals = await repo.repaidTotals(client, id);
-    let updated = eng;
-    if (totals.principal >= Number(eng.principal)) updated = await repo.update(client, id, { status: "SETTLED" });
-    await audit(client, { actorUserId: actor.user_id || null, action: events.REPAID, moduleKey: events.MODULE, entityRef: ref(id), after: { entry_id: entry.entry_id, totals } });
-    await client.query("COMMIT");
-    return { engagement: updated, entry, repaid: totals, outstanding_principal: Math.max(0, Number(eng.principal) - totals.principal) };
-  } catch (err) { await client.query("ROLLBACK"); throw err; }
+  await repo.insertRepayment(client, { debt_engagement_id: id, principal_part: principalPart, interest_part: interestPart, paid_on: paidOn, entry_id: entryId });
+  const totals = await repo.repaidTotals(client, id);
+  let updated = eng;
+  if (totals.principal >= Number(eng.principal)) updated = await repo.update(client, id, { status: "SETTLED" });
+  await audit(client, { actorUserId: actor.user_id || null, action: events.REPAID, moduleKey: events.MODULE, entityRef: ref(id), after: { entry_id: entryId, totals } });
+  return { engagement: updated, repaid: totals, outstanding_principal: Math.max(0, Number(eng.principal) - totals.principal) };
 }
 
 /** Edit non-GL metadata (lender/interest/dates/dossier) while ACTIVE. Principal
@@ -111,13 +108,81 @@ async function removeEngagement(client, { id, actor = {} }) {
   } catch (err) { await client.query("ROLLBACK"); throw err; }
 }
 
+const round2 = (n) => Math.round(Number(n || 0) * 100) / 100;
+const todayIso = () => new Date().toISOString().slice(0, 10);
+
+function scheduleOf(eng, repaidPrincipal) {
+  return buildSchedule({
+    principal: eng.principal, interestRate: eng.interest_rate,
+    startedOn: eng.started_on, dueOn: eng.due_on, repaidPrincipal, today: todayIso(),
+  });
+}
+
 async function get(client, id) {
   const eng = await repo.getEngagement(client, id);
   if (!eng) return null;
   eng.repayments = await repo.listRepayments(client, id);
   eng.repaid = await repo.repaidTotals(client, id);
   eng.outstanding_principal = Math.max(0, Number(eng.principal) - eng.repaid.principal);
+  const plan = scheduleOf(eng, eng.repaid.principal);
+  eng.schedule = plan.lines;
+  eng.schedule_reason = plan.reason;
   return eng;
 }
+
+/** A loan's currency to the base, or null when no rate is known (the KPI says so). */
+async function toBase(client, code) {
+  const c = String(code || "XAF").toUpperCase();
+  if (c === "XAF") return 1;
+  const fixed = currencySvc.parityToXaf(c, null);
+  if (fixed !== null) return fixed;
+  try {
+    const hit = await currencySvc.rateFor(client, { base: c, quote: "XAF", date: todayIso() });
+    const r = Number(hit && hit.rate);
+    return Number.isFinite(r) && r > 0 ? r : null;
+  } catch (err) {
+    if (err && err.code === "NO_FX_RATE") return null; // @silent:expected the KPI lists the currency it could not convert
+    throw err;
+  }
+}
+
+/**
+ * Financing's KPIs (Transact restructure §7.4, bureau.lpc.cm's four): what we
+ * owe (principal still to repay on active loans), what is owed to us (loans
+ * the company granted, from the ledger's 27), repayments waiting for approval,
+ * and the next instalment across every active loan. In the base currency; a
+ * loan in a currency with no rate is left out and named.
+ */
+async function summary(client) {
+  const active = await repo.activeWithRepaid(client);
+  let weOwe = 0;
+  const unconverted = new Set();
+  let next = null;
+  for (const eng of active) {
+    const rate = await toBase(client, eng.currency);
+    const left = Math.max(0, Number(eng.principal) - Number(eng.repaid_principal));
+    if (rate === null) unconverted.add(String(eng.currency).toUpperCase());
+    else weOwe += left * rate;
+    const due = scheduleOf(eng, Number(eng.repaid_principal)).lines.find((l) => l.status !== "PAID");
+    if (due && (!next || due.due_on < next.due_on)) {
+      next = {
+        debt_engagement_id: eng.debt_engagement_id, lender_name: eng.lender_name, lender_kind: eng.lender_kind,
+        due_on: due.due_on, payment: due.payment, principal: due.principal, interest: due.interest,
+        currency: eng.currency, overdue: due.status === "OVERDUE",
+      };
+    }
+  }
+  const owedToUs = await repo.lentBalance(client);
+  const waiting = await repo.repaymentsAwaitingApproval(client);
+  return {
+    we_owe: round2(weOwe),
+    owed_to_us: round2(Math.max(0, owedToUs)),
+    awaiting_approval: { count: waiting.count, amount: round2(waiting.amount) },
+    next_instalment: next,
+    active_count: active.length,
+    unconverted: [...unconverted],
+  };
+}
+
 const list = (client, q) => repo.list(client, q);
-module.exports = { createEngagement, drawdown, repay, updateEngagement, removeEngagement, get, list };
+module.exports = { createEngagement, drawdown, recordRepayment, updateEngagement, removeEngagement, get, list, summary };

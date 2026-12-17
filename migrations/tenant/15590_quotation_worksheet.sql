@@ -1,5 +1,5 @@
 -- ============================================================================
--- TENANT DB — 15550 The quotation is a worksheet (end-to-end test 17/12/2026,
+-- TENANT DB — 15590 The quotation is a worksheet (end-to-end test 17/12/2026,
 -- rows E2E-11 to E2E-14; owner decisions of the same day).
 --
 -- ── WHY ─────────────────────────────────────────────────────────────────────
@@ -53,11 +53,11 @@ ALTER TABLE quotation ADD COLUMN IF NOT EXISTS approval_requested_at timestamptz
 ALTER TABLE quotation ADD COLUMN IF NOT EXISTS approval_decided_at timestamptz;
 
 COMMENT ON COLUMN quotation_line.unit_cost IS
-  'What one unit of this line costs us (15550), from the costing it was priced from or typed by Sales. Never printed. NULL = not known.';
+  'What one unit of this line costs us (15590), from the costing it was priced from or typed by Sales. Never printed. NULL = not known.';
 COMMENT ON COLUMN quotation.family_billing IS
-  'How each family prints (15550): {"<family key>": "LINES" | "TOTAL" | "PRICE"}. Missing key = TOTAL. Held by quotation.rules FAMILY_MODES (13791).';
+  'How each family prints (15590): {"<family key>": "LINES" | "TOTAL" | "PRICE"}. Missing key = TOTAL. Held by quotation.rules FAMILY_MODES (13791).';
 COMMENT ON COLUMN quotation.approval_state IS
-  'Send for Approval (15550): NULL (not asked), PENDING, APPROVED, REJECTED. Only an APPROVED draft is sent. Held by quotation.rules APPROVAL_STATES (13791).';
+  'Send for Approval (15590): NULL (not asked), PENDING, APPROVED, REJECTED. Only an APPROVED draft is sent. Held by quotation.rules APPROVAL_STATES (13791).';
 
 -- 1. The terms, from the Terms section, in the quotation's language.
 UPDATE quotation q
@@ -90,7 +90,7 @@ BEGIN
   SELECT role_id INTO v_ceo FROM role WHERE code = 'CEO' LIMIT 1;
   SELECT event_type_id INTO v_event FROM event_type WHERE key = 'quotation.submitted';
   IF v_ceo IS NULL OR v_event IS NULL THEN
-    RAISE NOTICE '[15550] %: no CEO role or event yet; the quotation chain waits for the seeds.', current_schema();
+    RAISE NOTICE '[15590] %: no CEO role or event yet; the quotation chain waits for the seeds.', current_schema();
     RETURN NULL;
   END IF;
   -- A chain already on the event (made here before, or by the owner) is left alone.

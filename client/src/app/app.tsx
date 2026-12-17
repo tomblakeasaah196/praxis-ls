@@ -182,7 +182,7 @@ const FINANCE_MOVED: Record<string, string> = {
   tax: "/accounting/tax",
   assets: "/accounting/assets",
   debt: "/treasury/financing",
-  "office-expenses": "/payments/office-expenses",
+  "office-expenses": "/payments/outflows",
 };
 function FinanceMovedRedirect() {
   const { section, "*": rest } = useParams();
@@ -743,6 +743,11 @@ export function App() {
               <Route
                 path="payments/requests/:cashRequestId"
                 element={<CashRequest360Page />}
+              />
+              {/* Office Expenses became the Outflows report (TRX-50). */}
+              <Route
+                path="payments/office-expenses/*"
+                element={<SubpathRedirect to="/payments/outflows" idAs="focus" />}
               />
               <Route path="payments" element={<PaymentsHub />} />
               <Route path="payments/:section" element={<PaymentsHub />} />

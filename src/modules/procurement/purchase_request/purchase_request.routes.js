@@ -34,6 +34,16 @@ router.use(authMiddleware);
 const TRANSITION_ACTION = transitionActions.purchaseRequestTransition;
 
 
+// My Requests (TRX-72): the person signed in asks for a purchase and follows
+// what they asked for, with no MOD-62 grant. Asking is not deciding: these read
+// and write only the caller's own requests (the session decides whose, never a
+// parameter), and a requester's one move is to submit. Before "/:id" so "mine"
+// is not read as an id.
+router.get("/mine", controller.listMine);
+router.get("/mine/:id", controller.getMine);
+router.post("/mine", validator.mineCreate, controller.createMine);
+router.post("/mine/:id/submit", validator.mineSubmit, controller.submitMine);
+
 router.get("/", requirePermission(MODULE, "view"), controller.list);
 router.get("/:id", requirePermission(MODULE, "view"), controller.get);
 router.post("/", requirePermission(MODULE, "create"), validator.create, controller.create);

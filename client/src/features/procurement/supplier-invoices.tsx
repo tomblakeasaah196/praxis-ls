@@ -5,6 +5,7 @@
  */
 
 import * as React from "react";
+import { RequestPaymentButton } from "@/features/costing/request-payment-button";
 import { tr } from "@/lib/i18n";
 import { HubTabs, HubCrumb } from "@/components/tabbed-hub";
 import { Button } from "@/components/ui/button";
@@ -213,114 +214,6 @@ function SupplierInvoiceForm({
   );
 }
 
-/**
- * Pay a POSTED_LOCKED invoice, in full or in instalments (10720).
- * `amount` defaults to the whole outstanding balance — the ordinary payment.
- * The treasury account names the COA credit leg (Dr 4011 / Cr treasury).
- */
-function PayForm({
-  invoice,
-  onClose,
-  onSaved,
-}: {
-  invoice: api.SupplierInvoice;
-  onClose: () => void;
-  onSaved: () => void;
-}) {
-  const { rows: accounts } = useList<api.TreasuryAccount>("/treasury-accounts");
-  const ttc = Number(invoice.amount_ttc || 0);
-  const paid = Number(invoice.amount_paid || 0);
-  const outstanding = Math.round((ttc - paid) * 100) / 100;
-  const [f, setF] = React.useState({
-    amount: outstanding > 0 ? String(outstanding) : "",
-    entry_date: todayISO(),
-    treasury_account_id: "",
-    note: "",
-  });
-  const set = (k: string, v: string) => setF((s) => ({ ...s, [k]: v }));
-  const [busy, setBusy] = React.useState(false);
-  const [error, setError] = React.useState<string | null>(null);
-
-  async function submit(e: React.FormEvent) {
-    e.preventDefault();
-    setBusy(true);
-    setError(null);
-    try {
-      await api.paySupplierInvoice(invoice.supplier_invoice_id, {
-        amount: f.amount.trim() === "" ? undefined : Number(f.amount),
-        entry_date: f.entry_date,
-        treasury_account_id: f.treasury_account_id || undefined,
-        note: f.note || undefined,
-      });
-      onSaved();
-      onClose();
-    } catch (err) {
-      setError(errMsg(err));
-    } finally {
-      setBusy(false);
-    }
-  }
-  return (
-    <Modal
-      open
-      onClose={onClose}
-      title="Record payment"
-      description={`Settle ${invoice.ref || invoice.supplier_invoice_id.slice(0, 8)} — Dr 4011 / Cr treasury.`}
-    >
-      <form className="space-y-4" onSubmit={submit}>
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Field label={tr("Amount")}>
-            <Input
-              type="number"
-              min={0}
-              step="0.01"
-              className="num"
-              value={f.amount}
-              onChange={(e) => set("amount", e.target.value)}
-            />
-          </Field>
-          <Field label={tr("Paid On")}>
-            <DateField
-              value={f.entry_date}
-              onChange={(iso) => set("entry_date", iso)}
-            />
-          </Field>
-          <Field label={tr("Treasury Account")}>
-            <Select
-              value={f.treasury_account_id}
-              onChange={(e) => set("treasury_account_id", e.target.value)}
-            >
-              <option value="">{tr("Default")}</option>
-              {(accounts || []).map((a) => (
-                <option key={a.treasury_account_id} value={a.treasury_account_id}>
-                  {a.label || a.coa_code}
-                </option>
-              ))}
-            </Select>
-          </Field>
-          <Field label={tr("Note")}>
-            <Input
-              value={f.note}
-              onChange={(e) => set("note", e.target.value)}
-            />
-          </Field>
-        </div>
-        <div className="flex items-center justify-between rounded-lg border bg-muted/30 px-3 py-2 text-sm">
-          <span className="muted">Outstanding</span>
-          <span className="num font-semibold">{money(outstanding)}</span>
-        </div>
-        {error && <ErrorState message={error} />}
-        <FormButtons
-          busy={busy}
-          disabled={busy}
-          onCancel={onClose}
-          saveLabel="Record payment"
-        />
-      </form>
-    </Modal>
-  );
-}
-
 /** Reverse a POSTED_LOCKED or PAID invoice — contra entries for the posting and
  *  any payments (10721). The reason is the audit answer to "why did this hit
  *  the ledger and then come back". */
@@ -389,7 +282,6 @@ export function SupplierInvoicesPage() {
     useList<api.SupplierInvoice>("/supplier-invoices");
   const { rows: suppliers } = useList<Supplier>("/suppliers");
   const [open, setOpen] = React.useState(false);
-  const [paying, setPaying] = React.useState<api.SupplierInvoice | null>(null);
   const [reversing, setReversing] = React.useState<api.SupplierInvoice | null>(null);
   const [busyId, setBusyId] = React.useState<string | null>(null);
   const sname = map(suppliers, "supplier_id", "name");
@@ -468,14 +360,14 @@ export function SupplierInvoicesPage() {
               Post
             </Button>
           )}
-          {String(r.status) === "POSTED_LOCKED" && can("approve") && (
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() => setPaying(r)}
-            >
-              Record payment
-            </Button>
+          {/* TRX-33: the invoice asks Finance to pay it; the money leaves
+              when the payment request is disbursed (BUILD_CONVENTIONS §1.1). */}
+          {String(r.status) === "POSTED_LOCKED" && (
+            <RequestPaymentButton
+              sourceKind="SUPPLIER_INVOICE"
+              sourceId={r.supplier_invoice_id}
+              onRequested={reload}
+            />
           )}
           {["POSTED_LOCKED", "PAID"].includes(String(r.status)) && can("approve") && (
             <Button
@@ -495,7 +387,7 @@ export function SupplierInvoicesPage() {
       <PageHeader
         eyebrow={<HubCrumb area="Payments" to="/payments" />}
         title={tr("Payables")}
-        description="Vendor invoices — capture, match, post to the GL."
+        description="Vendor invoices: capture, match, post to the GL, then request payment."
         action={can("create") && <Button onClick={() => setOpen(true)}>New invoice</Button>}
       />
       <HubTabs />
@@ -534,13 +426,6 @@ export function SupplierInvoicesPage() {
       />
       {open && (
         <SupplierInvoiceForm onClose={() => setOpen(false)} onSaved={reload} />
-      )}
-      {paying && (
-        <PayForm
-          invoice={paying}
-          onClose={() => setPaying(null)}
-          onSaved={reload}
-        />
       )}
       {reversing && (
         <ReverseForm

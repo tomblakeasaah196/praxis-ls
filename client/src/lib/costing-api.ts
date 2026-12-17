@@ -3,7 +3,7 @@
  * régie d'avance. Routes mirror src/modules/costing/*.
  */
 import type { SigningProof } from "@/lib/signing-proof";
-import { tenant, tenantDownload } from "./api-client";
+import { tenant, tenantDownload, uploadFile } from "./api-client";
 import type { ShipmentDetails } from "./operations-api";
 
 /* ── Costing sheets(/costings) ── */
@@ -37,9 +37,9 @@ export type CostingLine = {
    *  amount above is derived from it; NULL means the amount was typed by hand
    *  or the line carries no VAT. Only ever set on a disbursement line. */
   upstream_vat_rate_percent?: number | null;
-  /** 15560 (E2E-10): the tax code that rate was picked as, so the sheet shows
+  /** 15600 (E2E-10): the tax code that rate was picked as, so the sheet shows
    *  back exactly the code chosen ("No VAT" and TVA_EXPORT are both 0%).
-   *  Null = No VAT, a free amount, or a line saved before 15560. */
+   *  Null = No VAT, a free amount, or a line saved before 15600. */
   upstream_vat_tax_code_id?: string | null;
   /** Joined for display: what the catalogue says about this charge. */
   item_code?: string | null;
@@ -494,8 +494,8 @@ export type CostEntryInput = {
   amount: number;
   category?: string;
   is_disbursement?: boolean;
-  expense_coa?: string;
-  treasury_coa?: string;
+  /** Analytic only since 15530: recording a cost posts nothing to the ledger.
+   *  The money leaves, and is posted, through a payment request. */
   entry_date: string;
 };
 export const costEntriesByDossier = (dossierId: string) =>
@@ -1079,6 +1079,8 @@ export type CashLine = {
   /** §3.5 — legacy per-line VAT % and "Just. Req?" (10746). */
   vat_percent?: number | null;
   justification_required?: boolean;
+  /** 15530: the account a direct payment debits for this line (§2.2). */
+  settle_account?: string | null;
 };
 export type DisbursementMethod = "CASH" | "BANK" | "CHEQUE" | "MOMO";
 export type CashRequestStatus =
@@ -1119,6 +1121,12 @@ export type CashRequest = {
   settled_at?: string | null;
   settlement_reason?: string | null;
   costing_revision?: number | null;
+  /** 15530: what asked for this money, and whether it is a cash advance. */
+  source_kind?: string | null;
+  source_id?: string | null;
+  is_cash_advance?: boolean;
+  treasury_account_id?: string | null;
+  paid_after_the_fact?: boolean;
   created_at?: string;
 };
 
@@ -1181,6 +1189,8 @@ export type CashRequestInput = {
    *  overhead request, which has no costing to inherit from. */
   currency?: string;
   exchange_rate_to_xaf?: number;
+  /** TRX-31: set for money handed to a person who comes back with receipts. */
+  is_cash_advance?: boolean;
   lines?: CashLine[];
 };
 export const listCashRequests = () => tenant<CashRequest[]>("/cash-requests");
@@ -1231,37 +1241,79 @@ export type CashRequestDetail = CashRequest & {
   payments?: CashPayment[];
   /** 12771 — the budgetary control block. Null for an overhead request. */
   budget_control?: BudgetControl | null;
+  /** The record this request pays, when a source raised it (TRX-30). */
+  source?: { kind: string; id: string | null; label: string } | null;
 };
 
 /**
  * Disburse an APPROVED request, in full or as one instalment (10719).
  *
  * `amount` is optional and defaults server-side to the whole outstanding
- * balance, so a single full payment is unchanged for callers. Each instalment
- * issues its OWN régie advance — two payments a fortnight apart are two
- * advances, each with its own policy window and aging clock — and the link
- * lives on the payment row.
- *
- * `treasury_coa` is not sent on purpose so the server resolves it from
- * ('finance','accounts'); passing one from the browser would hardcode an
- * account number into the client.
+ * balance. The PAYING ACCOUNT is required (TRX-01, TRX-32): it alone decides
+ * the account credited, so a payment out of the cash box can no longer leave
+ * the bank in the books. A cash advance issues its own advance per instalment
+ * (Dr 581); any other request posts straight to the account it settles
+ * (Transact restructure §2.2).
  */
 export const disburseCashRequest = (
   id: string,
   body: {
     /** Omit to pay the whole outstanding balance (the common case). */
     amount?: number;
-    entity_id: string;
+    entity_id?: string;
     entry_date: string;
-    source_doc_ref?: string;
+    treasury_account_id: string;
     holder_user_id?: string | null;
     memo?: string;
   },
 ) =>
-  tenant<{ cash_request: CashRequest; regie_advance_id: string | null }>(
-    `/cash-requests/${id}/disburse`,
-    { method: "POST", body },
-  );
+  tenant<{
+    cash_request: CashRequest;
+    regie_advance_id: string | null;
+    entry_id?: string | null;
+    outstanding?: number;
+    warning?: { code: string; message: string } | null;
+  }>(`/cash-requests/${id}/disburse`, { method: "POST", body });
+
+/** A bank, cash box or Mobile Money account money can be paid from, with its ledger balance. */
+export type PayingAccount = {
+  treasury_account_id: string;
+  label: string;
+  kind: string;
+  currency?: string | null;
+  coa_code: string;
+  balance: number;
+  float_limit?: number | null;
+  is_primary?: boolean;
+};
+export const listPayingAccounts = () =>
+  tenant<PayingAccount[]>("/cash-requests/paying-accounts");
+
+/** What may raise a payment request from its own screen (TRX-33). */
+export type PaymentSourceKind =
+  | "SUPPLIER_INVOICE" | "PAYROLL" | "SALARY_ADVANCE" | "LOAN_REPAYMENT"
+  | "TAX" | "CLIENT_REFUND" | "ASSET_PURCHASE";
+
+/**
+ * One click from a source: raise (or reuse) the payment request for what it
+ * still owes and submit it to Finance. The money leaves only when Finance
+ * disburses it (BUILD_CONVENTIONS §1.1).
+ */
+export const requestPayment = (body: {
+  source_kind: PaymentSourceKind;
+  source_id: string;
+  amount?: number;
+  principal_part?: number;
+  interest_part?: number;
+}) =>
+  tenant<CashRequest>("/cash-requests/from-source", { method: "POST", body });
+
+/** Finance may change whether a request is a cash advance until it is approved (TRX-31). */
+export const setCashAdvance = (id: string, is_cash_advance: boolean) =>
+  tenant<CashRequest>(`/cash-requests/${id}/cash-advance`, {
+    method: "POST",
+    body: { is_cash_advance },
+  });
 
 /**
  * Justify a DISBURSED request: record actual spend per line and RETIRE the
@@ -1317,7 +1369,14 @@ export const cashRequestKpis = () =>
     to_disburse: number; partially_disbursed: number; disbursed: number;
     justified: number; rejected: number;
     disbursed_total_xaf: number; outstanding_xaf: number;
+    /** TRX-37: the Finance queue's three figures. */
+    waiting_approval_xaf?: number; approved_not_paid_xaf?: number; paid_this_month_xaf?: number;
   }>("/cash-requests/kpis");
+
+/** The Finance queue's stage tabs (TRX-37); `advances` still waits on receipts. */
+export type CashRequestStage = "all" | "to-validate" | "to-approve" | "to-disburse" | "advances";
+/** Every stage, so an address can name one (`?stage=to-disburse`). */
+export const CASH_REQUEST_STAGES: CashRequestStage[] = ["all", "to-validate", "to-approve", "to-disburse", "advances"];
 
 export const justifyCashRequest = (
   id: string,
@@ -1392,28 +1451,16 @@ export type RegieWatch = Regie & {
   is_aged?: boolean;
 };
 
-export type RegieIssueInput = {
-  holder_user_id?: string;
-  amount: number;
-  entity_id: string;
-  entry_date: string;
-  source_doc_ref: string;
-  policy_window_days?: number;
-  currency?: string;
-  exchange_rate_to_xaf?: number;
-};
-
 /** Body of `POST /regie/:id/retire`. `dossier_id` is required for a RECEIPT
  *  (4731 is `requires_analytic`); the server refines the same rule. */
 export type RegieRetireInput = {
-  kind: RegieRetirementKind;
+  kind: Exclude<RegieRetirementKind, "CASH_RETURN">;
   amount: number;
   dossier_id?: string;
   proof_vault_id?: string;
   memo?: string;
   entity_id?: string;
   entry_date?: string;
-  source_doc_ref?: string;
 };
 
 export const listRegie = (q?: string) =>
@@ -1425,8 +1472,27 @@ export const regieWatchlist = () => tenant<RegieWatch[]>("/regie/watchlist");
  *  it takes no holder argument, deliberately, so it cannot be aimed at someone
  *  else's float. Needs no MOD-49 grant. */
 export const myRegie = () => tenant<RegieWatch[]>("/regie/mine");
-export const issueRegie = (body: RegieIssueInput) =>
-  tenant<Regie>("/regie/issue", { method: "POST", body });
+
+/**
+ * There is no "issue an advance" call (15530): an advance is paid out only by
+ * disbursing a payment request marked as a cash advance (BUILD_CONVENTIONS
+ * §1.1). Unspent cash comes back to a cash box the holder names, debited at
+ * that box's own ledger account (TRX-41).
+ */
+export const returnRegieCash = (
+  id: string,
+  body: { amount: number; treasury_account_id: string; entry_date?: string; memo?: string },
+) => tenant<RegieDetail>(`/regie/${id}/return-cash`, { method: "POST", body });
+
+/** TRX-43: the advances headline, over every open advance. */
+export type RegieKpis = {
+  held: number;
+  overdue: number;
+  overdue_count: number;
+  due_this_week: number;
+  due_this_week_count: number;
+};
+export const regieKpis = () => tenant<RegieKpis>("/regie/kpis");
 
 /** Recording a receipt / returned cash. `edit`, not `approve`: gating
  *  justification harder is what produces aged advances in the first place. */
@@ -1441,7 +1507,7 @@ export const queryRegie = (id: string, reason: string) =>
  *  chain, so the response can come back pending rather than posted. */
 export const writeOffRegie = (
   id: string,
-  body: { amount?: number; memo?: string; entity_id?: string; entry_date?: string; source_doc_ref?: string },
+  body: { amount?: number; memo?: string; entity_id?: string; entry_date?: string },
 ) => tenant<Regie>(`/regie/${id}/write-off`, { method: "POST", body });
 
 /** Reverse an aging reclassification (Dr 581 / Cr 4211) after a late
@@ -1451,3 +1517,143 @@ export const unageRegie = (
   id: string,
   body: { reason?: string; entry_date?: string },
 ) => tenant<Regie>(`/regie/${id}/unage`, { method: "POST", body });
+
+/* ── My Requests (/payment-requests/mine, /regie/mine) ──────────────────────
+ *
+ * My Workspace › My Requests (Transact restructure §8, TRX-70 to TRX-73): the
+ * person signed in raises and follows their own payment requests, and answers
+ * for the cash advances they hold, with no MOD-49 grant. Every call below is
+ * self-scoped on the server, which reads the owner from the session: none takes
+ * a user id, so none can be aimed at someone else's request.
+ */
+const MINE = "/payment-requests/mine";
+
+/** An operations file the person works on: what a request of theirs may be for. */
+export type MyFile = {
+  dossier_id: string;
+  ref: string;
+  status: string;
+  client_name?: string | null;
+};
+export const myRequestFiles = () => tenant<MyFile[]>(`${MINE}/files`);
+/** The person's own payment requests, newest first. */
+export const myRequests = () => tenant<CashRequest[]>(MINE);
+export const myRequestKpis = () =>
+  tenant<{
+    total: number;
+    draft: number;
+    to_validate: number;
+    to_approve: number;
+    to_disburse: number;
+    partially_disbursed: number;
+    disbursed: number;
+    justified: number;
+    rejected: number;
+    waiting_approval_xaf: number;
+    approved_not_paid_xaf: number;
+  }>(`${MINE}/kpis`);
+
+/** A cash box a holder may bring money back to. Names only, never a balance. */
+export type CashBox = { treasury_account_id: string; label?: string | null; coa_code?: string | null; kind?: string | null; currency?: string | null };
+
+/**
+ * One surface's way to the payment request endpoints. Finance's queue and My
+ * Requests open the same form, worksheet and justification (the guide's "reuse
+ * the request form and lines, do not fork them"); what differs is which routes
+ * they call and which steps they may take. `self` is My Requests: the person's
+ * own request, submitted or reopened by them and decided by Finance.
+ */
+export type CashRequestPort = {
+  self: boolean;
+  create: (body: CashRequestInput) => Promise<CashRequest>;
+  gate: (dossierId: string) => Promise<CostingGate>;
+  get: (id: string) => Promise<CashRequestDetail>;
+  update: (id: string, body: { lines: CashLine[] } & Partial<CashRequestInput>) => Promise<CashRequestDetail>;
+  importCosting: (id: string) => Promise<CashRequestDetail>;
+  transition: typeof transitionCashRequest;
+  acknowledge: (id: string, paymentId: string) => Promise<CashPayment>;
+  justify: typeof justifyCashRequest;
+  budget: (request: CashRequest) => Promise<CostingBudget | null>;
+};
+
+export const FINANCE_REQUESTS: CashRequestPort = {
+  self: false,
+  create: createCashRequest,
+  gate: costingGate,
+  get: getCashRequest,
+  update: updateCashRequest,
+  importCosting: importCostingLines,
+  transition: transitionCashRequest,
+  acknowledge: (id, paymentId) => acknowledgeCashReceipt(id, paymentId),
+  justify: justifyCashRequest,
+  budget: (r) =>
+    r.costing_id ? getCostingBudget(r.costing_id, r.cash_request_id) : Promise.resolve(null),
+};
+
+export const MY_REQUESTS: CashRequestPort = {
+  self: true,
+  create: (body) => tenant<CashRequest>(MINE, { method: "POST", body }),
+  gate: (dossierId) => tenant<CostingGate>(`${MINE}/files/${dossierId}/costing`),
+  get: (id) => tenant<CashRequestDetail>(`${MINE}/${id}`),
+  update: (id, body) => tenant<CashRequestDetail>(`${MINE}/${id}`, { method: "PATCH", body }),
+  importCosting: (id) =>
+    tenant<CashRequestDetail>(`${MINE}/${id}/import-costing`, { method: "POST", body: {} }),
+  transition: (id, to, extra = {}) =>
+    tenant<CashRequest>(`${MINE}/${id}/transition`, {
+      method: "POST",
+      body: { to, entity_id: extra.entity_id, date: extra.date, over_budget_reason: extra.over_budget_reason },
+    }),
+  acknowledge: (id, paymentId) =>
+    tenant<CashPayment>(`${MINE}/${id}/payments/${paymentId}/receipt`, { method: "POST", body: {} }),
+  justify: (id, body) => tenant<CashRequestDetail>(`${MINE}/${id}/justify`, { method: "POST", body }),
+  budget: (r) =>
+    r.costing_id ? tenant<CostingBudget | null>(`${MINE}/${r.cash_request_id}/budget`) : Promise.resolve(null),
+};
+
+/** The same idea for a cash advance: Finance's register, or the holder's own. */
+export type RegiePort = {
+  self: boolean;
+  get: (id: string) => Promise<RegieDetail>;
+  retire: (id: string, body: RegieRetireInput) => Promise<RegieDetail>;
+  returnCash: typeof returnRegieCash;
+  cashBoxes: () => Promise<CashBox[]>;
+  /** File the receipt in the vault; the retirement then names the returned id. */
+  uploadProof: (
+    id: string,
+    file: File,
+    fields: { dossier_id?: string },
+    ctx: { onProgress?: (percent: number) => void; signal?: AbortSignal },
+  ) => Promise<{ doc_id: string }>;
+};
+
+export const FINANCE_ADVANCES: RegiePort = {
+  self: false,
+  get: getRegie,
+  retire: retireRegie,
+  returnCash: returnRegieCash,
+  cashBoxes: async () =>
+    (await tenant<CashBox[]>("/treasury-accounts"))
+      .filter((b) => b.coa_code)
+      // Cash boxes first: that is where returned notes go.
+      .sort((x, y) => Number(/CASH/.test(y.kind || "")) - Number(/CASH/.test(x.kind || ""))),
+  uploadProof: (_id, file, fields, ctx) =>
+    uploadFile<{ doc_id: string }>("/tenant/documents", file, {
+      fields: { ...fields, doc_type: "COST_PROOF", original_name: file.name },
+      onProgress: ctx.onProgress,
+      signal: ctx.signal,
+    }),
+};
+
+export const MY_ADVANCES: RegiePort = {
+  self: true,
+  get: (id) => tenant<RegieDetail>(`/regie/mine/${id}`),
+  retire: (id, body) => tenant<RegieDetail>(`/regie/mine/${id}/retire`, { method: "POST", body }),
+  returnCash: (id, body) => tenant<RegieDetail>(`/regie/mine/${id}/return-cash`, { method: "POST", body }),
+  cashBoxes: () => tenant<CashBox[]>("/regie/mine/cash-boxes"),
+  uploadProof: (id, file, fields, ctx) =>
+    uploadFile<{ doc_id: string }>(`/tenant/regie/mine/${id}/proof`, file, {
+      fields,
+      onProgress: ctx.onProgress,
+      signal: ctx.signal,
+    }),
+};

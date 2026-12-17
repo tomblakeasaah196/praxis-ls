@@ -7,7 +7,7 @@
  * date, validity, party, lines, totals: the ones canonical.js hashes) and asks
  * this for the rest: the title, the notes, the terms, the payment days, how
  * each family prints, and the contact. None of it is hashed, so a quotation
- * signed before the worksheet (15550) still reads VALID.
+ * signed before the worksheet (15590) still reads VALID.
  *
  * Every renderer goes through `render` below or through template.service with
  * the same `variant`, so the staff preview, the public page and the PDF are
@@ -39,7 +39,7 @@ async function contact(client, q) {
 /**
  * The document fields of one quotation (E2E-11, E2E-12): the title, the notes,
  * the terms, the payment days, how each family prints, and the contact. The
- * payment days are the quotation's own; one saved before 15550 reads the
+ * payment days are the quotation's own; one saved before 15590 reads the
  * client's (or the prospect's) as it always did. `variant` is accepted and
  * ignored: there is one document since the Full Proposal went.
  */

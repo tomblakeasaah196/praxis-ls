@@ -428,11 +428,11 @@ export const SPECS: ScreenSpec[] = [
     area: "Finance",
     title: "Financing & debt",
     purpose:
-      "Loans from banks/directors/third parties — engagements, drawdowns, repayments and outstanding balance. BE basePath /financing (full CRUD + drawdown/repay).",
+      "Loans from banks/directors/third parties — engagements, drawdowns, repayments and outstanding balance. BE basePath /financing (full CRUD + drawdown); a repayment is a payment request.",
     module: "MOD-53",
     status: "ready",
     columns: ["Lender", "Type", "Principal", "Outstanding", "Rate", "Status"],
-    actions: ["Record engagement", "Drawdown", "Repay"],
+    actions: ["Record engagement", "Drawdown", "Request Payment"],
   },
 
   /* ───────────────────────────── Master data ───────────────────────────── */

@@ -189,7 +189,7 @@ function debours(l) {
     return {
       upstream_vat_rate_percent: Number(rate),
       upstream_vat_amount: Math.round(net * (Number(rate) / 100) * 100) / 100,
-      // E2E-10 (15560): the code the rate was picked as, so the sheet shows
+      // E2E-10 (15600): the code the rate was picked as, so the sheet shows
       // back exactly the code chosen. Null is "No VAT" (rate 0, no code).
       upstream_vat_tax_code_id: l.upstream_vat_tax_code_id || null,
     };

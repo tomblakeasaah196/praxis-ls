@@ -50,6 +50,7 @@ const systemEmail = require("./rules/system-email");
 const quoteRequest = require("./schemas/quote-request");
 const lead = require("./schemas/lead");
 const costingRequest = require("./schemas/costing-request");
+const treasuryTransfer = require("./schemas/treasury-transfer");
 const quotation = require("./schemas/quotation");
 const search = require("./schemas/search");
 const websiteMessages = require("./schemas/website-messages");
@@ -240,6 +241,9 @@ exports.quoteRequest = quoteRequest;
 exports.lead = lead;
 // Costing requests (ENG-04): Sales asks Operations to price a request.
 exports.costingRequest = costingRequest;
+// Treasury transfers (Transact restructure §7.2): the draft, its moves and the
+// receipt count, one definition for the Transfers screen and the API.
+exports.treasuryTransfer = treasuryTransfer;
 // Quotations (meeting 6, PR 4): "Create quotation" on a costing, the per-
 // document family order, Settings › Commercial's target margin, and a client
 // declining in the portal. Shared because the costing sheet must offer the
@@ -288,3 +292,8 @@ exports.branding = branding;
 // company's), a series' starting number, and the one formatter. Shared because
 // the screen's preview must be the number the server will issue.
 exports.numbering = require("./schemas/numbering");
+// Outflows (Transact restructure §6, TRX-50 to TRX-56): the four families and
+// their sub-families in English and French, and what Finance sends to
+// reclassify one line. Shared because the screen must offer exactly the pairs
+// the API accepts.
+exports.outflow = require("./schemas/outflow");

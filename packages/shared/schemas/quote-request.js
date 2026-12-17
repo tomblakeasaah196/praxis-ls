@@ -103,7 +103,7 @@ const incoterm = z.string().trim().min(1).max(30).transform((v) => v.toUpperCase
 const hinterlandDirection = z.enum(HINTERLAND_DIRECTIONS);
 
 /**
- * The equipment a request asks for (15570): one entry per container TYPE (a
+ * The equipment a request asks for (15610): one entry per container TYPE (a
  * dictionary_ref of kind CONTAINER_TYPE) with how many. Twenty types is more
  * than any request names; the bound only stops a runaway body.
  */
@@ -144,7 +144,7 @@ const staffFields = {
   warehouse_location: text(255),
   warehouse_duration: z.enum(WAREHOUSE_DURATIONS).optional().nullable(),
   estimated_weight: z.number().nonnegative().optional().nullable(),
-  // 15570 — what the cargo is packed as, typed once on the request and
+  // 15610 — what the cargo is packed as, typed once on the request and
   // carried to Request Costing and to Suggest Charges' quantities.
   package_count: z.number().int().nonnegative().max(1e7).optional().nullable(),
   volume_cbm: z.number().nonnegative().max(1e7).optional().nullable(),

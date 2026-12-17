@@ -159,7 +159,7 @@ Ses sections :
 |---|---|
 | **Overview** (« Vue d'ensemble ») | Ses informations bancaires ou Mobile Money, ses derniers mouvements et qui l'a vérifié |
 | **Statement** (« Relevé ») | Les dernières écritures passées sur le compte, avec **Posted** (« Comptabilisé »), **Draft** (« Brouillon ») ou **Reversed** (« Extourné ») sur chacune |
-| **Reconciliation** | Les relevés bancaires importés et rapprochés de la comptabilité, ou pour une caisse, les comptages ([Rapprochements et comptages de caisse](#mdm-reconciliation)) |
+| **Reconciliation** | Les relevés importés et rapprochés de la comptabilité, ou pour une caisse, les comptages, à consulter. Le travail lui-même se fait dans la trésorerie ([Rapprochements et comptages de caisse](#mdm-reconciliation)) |
 | **Ledger Account** (« Compte comptable ») | Son compte comptable et le compte de regroupement sous lequel il se trouve |
 | **Signatories** (« Signataires ») | Qui peut signer sur le compte, et la lettre d'habilitation ([Les signataires](#mdm-signatories)) |
 | **Documents** | Les pièces de la banque : le RIB, le mandat, la lettre d'ouverture ([Les documents](#mdm-documents)) |
@@ -201,9 +201,14 @@ Appuyez sur **Verify** (« Vérifier ») sur une ligne une fois le scan contrôl
 
 [Vidéo : les papiers d'un compte](video:mdm1-treasury-currencies-tax@01:27)
 
-### Rapprochements et comptages de caisse {#mdm-reconciliation needs="MOD-09 edit"}
+### Rapprochements et comptages de caisse {#mdm-reconciliation needs="MOD-83 edit"}
 
-**Reconciliation** compare ce que dit la banque avec ce que dit la comptabilité.
+**Reconciliation** compare ce que dit la banque avec ce que dit la comptabilité. Il se fait dans
+[Trésorerie · Rapprochement](/treasury/reconciliation), qui liste ce que chaque compte attend : des lignes
+de relevé à rapprocher, des comptages à attester ou à approuver, des rapprochements à signer. Appuyez sur un
+compte pour y travailler. Sur la page du compte, la section **Reconciliation** garde les mêmes relevés,
+rapprochements et comptages à consulter, et **Reconcile in Treasury** (« Rapprocher dans la trésorerie »)
+ouvre le compte là-bas.
 
 - Pour un compte bancaire ou Mobile Money, **Import a Statement** (« Importer un relevé ») : déposez l'export
   de votre banque ou de votre portail Mobile Money (CSV, Excel, PDF, camt.053 ou MT940). Rien n'est importé
@@ -211,10 +216,19 @@ Appuyez sur **Verify** (« Vérifier ») sur une ligne une fois le scan contrôl
   pourquoi. **Build Reconciliation** (« Établir le rapprochement ») prépare le **Reconciliation Statement**
   (« État de rapprochement ») que demande un auditeur, qui ne peut pas être approuvé tant qu'un écart reste
   inexpliqué.
+- Une ligne du relevé que rien n'explique en comptabilité est l'une de deux choses. Une entrée d'argent, comme
+  des intérêts : **Propose Draft Entry** (« Proposer une écriture brouillon »). Une sortie d'argent, comme des
+  frais bancaires ou un prélèvement : **Record as Payment** (« Enregistrer comme paiement »). L'argent ne sort
+  de la comptabilité que par une demande de paiement : celle-ci est créée déjà payée, datée du relevé, pour
+  approbation par la finance.
 - Pour une caisse, personne n'émet de relevé : vous faites **Count the Cash** (« Compter la caisse ») en
   saisissant le nombre de billets et de pièces de chaque valeur, nommez un **Witness** (« Témoin ») si
   quelqu'un a assisté au comptage, expliquez un éventuel écart, puis appuyez sur **Record This Count**
   (« Enregistrer ce comptage »).
+- Quand un comptage est approuvé, l'écart est réglé en comptabilité. Une caisse inférieure aux livres sort
+  par une demande de paiement, déjà payée et datée du comptage, pour approbation par la finance, et
+  **Shortfall Payment Request** (« Demande de paiement du manquant ») sur le comptage l'ouvre. Une caisse
+  supérieure aux livres est comptabilisée en produit sur la caisse.
 
 ## Les actions sur le compte {#mdm-account-actions screen=/master/treasury-accounts needs="MOD-09 edit"}
 

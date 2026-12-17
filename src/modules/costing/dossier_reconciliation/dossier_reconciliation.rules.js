@@ -263,7 +263,54 @@ function submissionBlockers(lines = []) {
   return blockers;
 }
 
+/**
+ * The debit side of a settlement receipt (15530, §2.2 "advance justified":
+ * Dr 6xx / 4731 / 2x, Cr 581).
+ *
+ * `amount` is what this receipt retires from ONE advance; it is shared across
+ * the sheet's lines by their actual spend, the last line taking the rounding
+ * so the legs add up to `amount` exactly. Each share lands on the line's own
+ * account (`accountOf(line)`): 4731 for a débours, which carries the file and
+ * no VAT, else the purchase rule's expense, with the line's own VAT split to
+ * `vatAccount` by the same net/TTC ratio the grid uses.
+ *
+ * This replaced a 4731 debit for the whole receipt AND a separate
+ * Dr expense / Cr bank per line, which posted every operations cost twice:
+ * once out of the bank, once out of the advance.
+ *
+ * Pure, so the arithmetic is pinned by a test without a database.
+ */
+function receiptSplit({ lines = [], amount, accountOf, vatAccount = null, dossierId = null }) {
+  const total = round2(amount);
+  const spent = lines.filter((l) => Number(l.actual_ttc) > 0);
+  if (!(total > 0) || !spent.length) return [];
+  const weight = spent.reduce((a, l) => a + Number(l.actual_ttc), 0);
+  const out = [];
+  let running = 0;
+  spent.forEach((l, i) => {
+    const share = i === spent.length - 1 ? round2(total - running) : round2((total * Number(l.actual_ttc)) / weight);
+    running = round2(running + share);
+    if (!(share > 0)) return;
+    const account = accountOf(l);
+    const base = {
+      account_code: account, dossier_id: dossierId,
+      dictionary_item_id: l.dictionary_item_id || null, is_disbursement: l.is_disbursement === true,
+    };
+    const gross = Number(l.budget_ttc) || 0;
+    const net = Number(l.net) || 0;
+    const ratio = !l.is_disbursement && vatAccount && gross > 0 && net > 0 && net < gross ? net / gross : 1;
+    if (ratio < 1) {
+      const ht = round2(share * ratio);
+      out.push({ ...base, amount: ht });
+      if (round2(share - ht) > 0) out.push({ account_code: vatAccount, amount: round2(share - ht), dossier_id: null });
+    } else {
+      out.push({ ...base, amount: share });
+    }
+  });
+  return out;
+}
+
 module.exports = {
   DEFAULT_ALLOWANCE, allowanceFrom, reasonRequired,
-  lineView, summarise, submissionBlockers, actualHt, pct, round2,
+  lineView, summarise, submissionBlockers, actualHt, pct, round2, receiptSplit,
 };

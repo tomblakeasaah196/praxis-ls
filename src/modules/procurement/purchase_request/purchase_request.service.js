@@ -97,4 +97,40 @@ onApproved.register("purchase_request", (client, { id, actor }) =>
 onApproved.registerReject("purchase_request", (client, { id, actor }) =>
   transition(client, { id, to: "REJECTED", actor: actor || {}, viaChain: true }));
 
-module.exports = { createDraft, transition, get, list };
+/* ── My purchase requests (My Workspace › My Requests, TRX-72) ─────────────
+ *
+ * Anyone signed in may ask for a purchase and follow what they asked for: a
+ * request is asking, and the approval chain is the control (Transact
+ * restructure §8). The requester is always the session's user; a request that
+ * is not theirs answers 404, as if it did not exist. Approving, rejecting and
+ * ordering stay on the Procurement routes and MOD-62.
+ */
+const notYours = () => new AppError("NOT_FOUND", "Purchase request not found", 404);
+const sameUser = (a, b) => !!a && !!b && String(a).toLowerCase() === String(b).toLowerCase();
+
+async function ownPR(client, userId, id) {
+  if (!userId) throw notYours();
+  const pr = await repo.getPR(client, id);
+  if (!pr || !sameUser(pr.requested_by, userId)) throw notYours();
+  return pr;
+}
+
+const listMine = async (client, userId, q = {}) => (userId ? repo.listMine(client, userId, q) : []);
+
+async function getMine(client, userId, id) {
+  const pr = await ownPR(client, userId, id);
+  return { ...pr, ref: pr.doc_number || null, lines: await repo.listLines(client, id) };
+}
+
+function createMine(client, { department = null, scopeId = null, justification = null, lines = [], actor = {} }) {
+  if (!actor.user_id) throw new AppError("AUTH_REQUIRED", "Sign in to ask for a purchase", 401);
+  return createDraft(client, { requestedBy: actor.user_id, department, scopeId, justification, lines, actor });
+}
+
+/** Send my draft for approval. The only move a requester makes from here. */
+async function submitMine(client, { id, entityId = null, date = null, actor = {} }) {
+  await ownPR(client, actor.user_id, id);
+  return transition(client, { id, to: "SUBMITTED", entityId, date, actor });
+}
+
+module.exports = { createDraft, transition, get, list, listMine, getMine, createMine, submitMine, ownPR };

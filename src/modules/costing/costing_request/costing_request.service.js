@@ -170,7 +170,7 @@ function commodityOf(description) {
 /**
  * The values a request already holds for the file's own columns: its route,
  * weight and cargo (the same reading a win opens the file with, `routeOf`),
- * plus what only the request carries since 15570: packages and volume, and the
+ * plus what only the request carries since 15610: packages and volume, and the
  * commodity, which is the cargo description's first line so it is typed once
  * (E2E-17). The full description stays the file's detailed description when
  * it says more than that line.

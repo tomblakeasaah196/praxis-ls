@@ -232,7 +232,7 @@ async function createDraft(client, { data, actor = {} }) {
       default_output: data.default_output || "EXTRACT",
       template_id: template ? template.template_id : null,
       version: 1,
-      // The worksheet (15550): notes, the standard terms in its language, the
+      // The worksheet (15590): notes, the standard terms in its language, the
       // party's payment days, each family printed as one total until chosen.
       notes: data.notes || null,
       terms: data.terms !== undefined ? data.terms || null : termsIn(await readTerms(client), data.language || rules.DEFAULT_LANGUAGE),
@@ -757,7 +757,7 @@ async function listPage(client, q = {}, { canSeeFinancials = false } = {}) {
  *
  * "Approval workflow should be created in approval chains, we create and send
  * for approval. Start with routing to CEO." A DRAFT is sent for approval; the
- * Quotation chain (15550, Approvals > Chains, CEO first) decides it; only an
+ * Quotation chain (15590, Approvals > Chains, CEO first) decides it; only an
  * APPROVED draft is sent to the client. The state lives beside the status, so
  * the lifecycle (DRAFT, SENT, ...) is unchanged. While PENDING the draft is
  * locked; Withdraw unlocks it. A rejection keeps the approver's reason on the

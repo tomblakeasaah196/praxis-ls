@@ -98,6 +98,12 @@ const schemas = {
     offset_account_code: z.string().max(64).optional().nullable(),
     description: z.string().max(200).optional().nullable(),
   }),
+  // TRX-35: an outflow nobody requested (a bank charge, interest, a direct
+  // debit) recorded as a payment request already paid. 631 by default.
+  recordPayment: z.object({
+    settle_account: z.string().trim().min(1).max(20).optional(),
+    label: z.string().max(200).optional(),
+  }),
 
   // AI-facing shapes: id in the payload, per the picker-action convention.
   aiRunMatcher: z.object({ statement_id: uuid }).merge(matchRun.partial()),
@@ -131,5 +137,6 @@ module.exports = {
   approveCashCount: mw("approveCashCount"),
   cancelCashCount: mw("cancelCashCount"),
   proposeEntry: mw("proposeEntry"),
+  recordPayment: mw("recordPayment"),
   schemas,
 };

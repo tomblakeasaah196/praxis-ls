@@ -67,7 +67,7 @@ describe("E2E-10: a disbursement's VAT box is keyed by code", () => {
     expect(deboursVatChoice(debours({ upstream_vat_rate_percent: 0, upstream_vat_tax_code_id: "tc-exp" }), CODES)).toBe("tc-exp");
   });
 
-  it("a line saved before 15560 is matched by its rate", () => {
+  it("a line saved before 15600 is matched by its rate", () => {
     expect(deboursVatChoice(debours({ upstream_vat_rate_percent: 19.25 }), CODES)).toBe("tc-std");
     expect(deboursVatChoice(debours({ upstream_vat_rate_percent: 5.5 }), CODES)).toBe("rate:5.5");
   });

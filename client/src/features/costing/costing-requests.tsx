@@ -314,7 +314,7 @@ function CostingRequestSheet({
   }
 
   const route = [r.origin_location, r.destination_location].filter(Boolean).join(" to ");
-  // What the request carries since 15570 (E2E-17, E2E-18): the cargo in
+  // What the request carries since 15610 (E2E-17, E2E-18): the cargo in
   // numbers and the containers, so Operations price what was asked.
   const cargo = r as CostingRequest & {
     estimated_weight?: number | string | null;

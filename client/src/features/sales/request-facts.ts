@@ -26,7 +26,7 @@ export function incotermText(code: string | null | undefined): string {
   return `${row.code} (${isFr() ? row.name_fr : row.name_en})`;
 }
 
-/** One line of the equipment a request asks for (15570). */
+/** One line of the equipment a request asks for (15610). */
 export type RequestContainer = { container_type_ref_id: string; qty: number };
 
 /** The containers a row carries, whatever shape the API sent them in. */

@@ -7,7 +7,7 @@
  * only when the record held a value.
  */
 import { describe, it, expect } from "vitest";
-import { debtPatch, officeExpenseNotesPatch } from "./edit-patch";
+import { debtPatch } from "./edit-patch";
 import type * as api from "@/lib/finance-api";
 
 const debt = (over: Partial<api.DebtEngagement> = {}) =>
@@ -69,21 +69,5 @@ describe("debtPatch", () => {
       started_on: "2026-01-15",
       due_on: "2027-01-15",
     });
-  });
-});
-
-describe("officeExpenseNotesPatch", () => {
-  const row = { office_expense_id: "x-1", notes: "Paid at the counter" } as api.OfficeExpense;
-
-  it("clears notes the operator emptied on a draft", () => {
-    expect(officeExpenseNotesPatch(row, "   ")).toEqual({ notes: null });
-  });
-
-  it("leaves them out when there were none", () => {
-    expect(officeExpenseNotesPatch({ ...row, notes: null }, "")).toEqual({ notes: undefined });
-  });
-
-  it("is plain absent on create", () => {
-    expect(officeExpenseNotesPatch(null, "")).toEqual({ notes: undefined });
   });
 });

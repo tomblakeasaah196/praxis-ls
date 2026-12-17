@@ -154,7 +154,7 @@ export function QuoteRequestForm({
   const [warehouseLocation, setWarehouseLocation] = React.useState("");
   const [warehouseDuration, setWarehouseDuration] = React.useState("");
   const [weight, setWeight] = React.useState("");
-  // 15570 (E2E-18): packages, volume and, for sea freight, the containers.
+  // 15610 (E2E-18): packages, volume and, for sea freight, the containers.
   const [packages, setPackages] = React.useState("");
   const [volume, setVolume] = React.useState("");
   const [containers, setContainers] = React.useState<RequestContainer[]>([]);
