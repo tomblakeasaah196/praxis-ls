@@ -27,8 +27,8 @@ import { JobTitleSelect } from "@/components/job-title-select";
 import { useResource, errMsg } from "@/lib/use-resource";
 import * as api from "@/lib/hr-api";
 import { useCan } from "@/lib/route-access";
-import { targetOf } from "./appraisal-sources";
-import { KpiLineRow, blankLine, toDraft, toInput, weightTotal, type LineDraft } from "./appraisal-kpi-line";
+import { blankLine, targetOf, toDraft, toInput, weightTotal, type LineDraft } from "./appraisal-sources";
+import { KpiLineRow } from "./appraisal-kpi-line";
 
 /** Where a template came from, in words. */
 const ORIGIN_LABEL: Record<string, string> = {

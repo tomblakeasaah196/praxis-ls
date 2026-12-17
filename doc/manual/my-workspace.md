@@ -1318,11 +1318,11 @@ round is open, read your manager's ratings once they are released, and answer th
 | The round | Its name, such as *Annual review 2026* |
 | The stage | **Open** (rate yourself), **Scoring** (your manager is rating, your ratings are locked), **Released** or **Closed**. Once released: **Needs Your Answer** until you answer, then **Acknowledged** or **Disputed**, and **Finalised** when HR closes it |
 | The score | Your overall score and band, once released |
-| **Metric** | Each KPI you are rated on, with its **Target** |
+| **Metric** | Each KPI you are rated on. A KPI with a figure shows its **Target** with its unit, such as *Target 1 hour* or *Target 80 %*. A KPI in words shows what good looks like, such as *Keeps clients informed of every delay*, and your manager rates it by hand |
 | **Weight** | How much the KPI counts in the overall score |
 | **Yours** | Your own rating, and your note |
 | **Manager** | Your manager's rating, once released |
-| **Evidence** | The rating worked out from your records, such as your attendance, with the figures behind it |
+| **Evidence** | The rating worked out from your records, such as your attendance or, for a sales KPI, the prospects you gained and turned into clients, with the figures behind it |
 | **Training worth considering** | KPIs that need work, and training sessions coming up |
 
 **Search** and **All Years** find a review. **No review yet. One appears when an appraisal round opens for

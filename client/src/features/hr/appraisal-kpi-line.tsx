@@ -6,78 +6,13 @@
  * WORDS (what good looks like, rated by hand by the reviewer). Both carry a
  * weight. Switching a line to words hides the figure, unit and source rather
  * than clearing them, so switching back by mistake loses nothing; only what
- * the visible kind uses is sent.
+ * the visible kind uses is sent (`toInput` in appraisal-sources.ts).
  */
 import { tr, trc } from "@/lib/i18n";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/modal";
 import type * as api from "@/lib/hr-api";
-import { KIND_LABEL, SOURCE_LABEL, SOURCES, UNIT_LABEL, UNITS } from "./appraisal-sources";
-
-export type LineDraft = {
-  kind: api.KpiKind;
-  metric: string;
-  target: string;
-  unit: string;
-  text: string;
-  weight: string;
-  source: string;
-  scale?: number;
-};
-
-export const blankLine = (): LineDraft => ({
-  kind: "numeric",
-  metric: "",
-  target: "",
-  unit: "",
-  text: "",
-  weight: "",
-  source: "",
-});
-
-const str = (v: unknown) => (v === null || v === undefined ? "" : String(v));
-
-/** A saved or proposed line, as the editor holds it. */
-export function toDraft(l: api.KpiLineInput): LineDraft {
-  return {
-    kind: l.kind === "text" ? "text" : "numeric",
-    metric: l.metric || "",
-    target: str(l.target_value),
-    unit: l.target_unit || "",
-    text: l.target_text || "",
-    weight: str(l.weight),
-    source: l.auto_source || "",
-    scale: l.scale_max == null ? undefined : Number(l.scale_max),
-  };
-}
-
-/** What the editor sends: only what the line's kind uses. */
-export function toInput(d: LineDraft): api.KpiLineInput {
-  const weight = d.weight.trim() === "" ? null : Number(d.weight);
-  const base = {
-    metric: d.metric.trim(),
-    kind: d.kind,
-    weight: Number.isFinite(weight) ? weight : null,
-    ...(d.scale ? { scale_max: d.scale } : {}),
-  };
-  if (d.kind === "text") {
-    return { ...base, target_value: null, target_unit: null, target_text: d.text.trim() || null, auto_source: null };
-  }
-  const target = d.target.trim() === "" ? null : Number(d.target);
-  return {
-    ...base,
-    target_value: Number.isFinite(target) ? target : null,
-    target_unit: (d.unit || null) as api.KpiUnit | null,
-    target_text: null,
-    auto_source: (d.source || null) as api.KpiSource | null,
-  };
-}
-
-/** The weights of the lines that have a metric, added up. */
-export function weightTotal(lines: LineDraft[]): number {
-  const sum = lines.filter((l) => l.metric.trim()).reduce((n, l) => n + (Number(l.weight) || 0), 0);
-  return Math.round(sum * 100) / 100;
-}
+import { KIND_LABEL, SOURCE_LABEL, SOURCES, UNIT_LABEL, UNITS, type LineDraft } from "./appraisal-sources";
 
 export function KpiLineRow({
   line,
