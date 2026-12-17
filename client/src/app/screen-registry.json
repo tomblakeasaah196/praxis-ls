@@ -807,6 +807,8 @@
         "list_appraisal_reviews",
         "list_kpi_templates",
         "start_appraisal_cycle",
+        "create_kpi_template",
+        "list_roles_without_kpi_template",
         "list_succession_plans",
         "get_succession_plan",
         "create_succession_plan",

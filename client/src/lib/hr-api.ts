@@ -1079,12 +1079,20 @@ export type RoundScope =
   | { mode: "departments"; departments: string[] }
   | { mode: "people"; employee_ids: string[] };
 
+type RoundPerson = { employee_id: string; full_name: string; job_title: string | null };
+
 export type StartedRound = {
   cycle: AppraisalCycle;
   employees: number;
   with_targets: number;
-  /** People with no matching template and no default: no review was opened. */
-  without_targets: { employee_id: string; full_name: string; job_title: string | null }[];
+  /** Always empty since 15470: a round that would leave anyone out is refused. */
+  without_targets: RoundPerson[];
+  /** How many people were sent the "rate yourself" notice. */
+  notified?: number;
+  /** Roles given a template from the shared role library as the round started. */
+  roles_added?: { job_title: string; origin: KpiTemplateOrigin }[];
+  /** People on the company default: no job title, or a role nothing could fill. */
+  by_default?: RoundPerson[];
 };
 
 export type KpiSource =
@@ -1092,11 +1100,22 @@ export type KpiSource =
   | "attendance_absence"
   | "rule_breaches"
   | "training_completion"
-  | "kpi_attainment";
+  | "kpi_attainment"
+  | "crm_prospects_gained"
+  | "crm_prospects_converted";
+
+/** A KPI is a number against a target, or words saying what good looks like. */
+export type KpiKind = "numeric" | "text";
+export type KpiUnit = "percent" | "minutes" | "hours" | "days" | "count" | "XAF" | "EUR";
+/** Where a template came from: HR, the seeded default, the role library, or Praxis AI. */
+export type KpiTemplateOrigin = "manual" | "seed" | "library" | "ai";
 
 export type KpiLineInput = {
   metric: string;
+  kind?: KpiKind;
   target_value?: number | null;
+  target_unit?: KpiUnit | null;
+  target_text?: string | null;
   weight?: number | null;
   auto_source?: KpiSource | null;
   scale_max?: number;
@@ -1107,7 +1126,16 @@ export type KpiTemplate = {
   name: string;
   job_title: string | null;
   is_default: boolean;
+  origin?: KpiTemplateOrigin;
   lines: (KpiLineInput & { kpi_template_line_id: string })[];
+};
+
+/** Draft with AI: a proposal for one job title. Nothing is saved until HR saves it. */
+export type KpiTemplateDraft = {
+  name: string;
+  job_title: string;
+  origin: "library" | "ai";
+  lines: KpiLineInput[];
 };
 
 export type KpiTarget = {
@@ -1115,7 +1143,10 @@ export type KpiTarget = {
   employee_id: string;
   employee_name?: string | null;
   metric: string;
+  kind?: KpiKind;
   target_value?: number | string | null;
+  target_unit?: KpiUnit | null;
+  target_text?: string | null;
   weight?: number | string | null;
   auto_source?: string | null;
   scale_max?: number | string | null;
@@ -1125,7 +1156,10 @@ export type ReviewLine = {
   appraisal_id: string;
   kpi_target_id?: string | null;
   metric?: string | null;
+  kind?: KpiKind;
   target_value?: number | string | null;
+  target_unit?: KpiUnit | null;
+  target_text?: string | null;
   actual_value?: number | string | null;
   weight?: number | string | null;
   scale_max?: number | string | null;
@@ -1183,7 +1217,10 @@ export type AppraisalReview = {
 export type MyReviewLine = {
   appraisal_id: string;
   metric?: string | null;
+  kind?: KpiKind;
   target_value?: number | string | null;
+  target_unit?: KpiUnit | null;
+  target_text?: string | null;
   weight?: number | string | null;
   scale_max?: number | string | null;
   self_rating?: number | string | null;
@@ -1237,6 +1274,8 @@ export type KpiTemplateInput = {
   name: string;
   job_title: string | null;
   is_default: boolean;
+  /** Set when HR saves a proposal from Draft with AI. */
+  origin?: "library" | "ai";
   lines: KpiLineInput[];
 };
 export const createKpiTemplate = (body: KpiTemplateInput) =>
@@ -1245,6 +1284,17 @@ export const updateKpiTemplate = (id: string, body: KpiTemplateInput) =>
   tenant<KpiTemplate>(`/appraisals/templates/${id}`, { method: "PUT", body });
 export const deleteKpiTemplate = (id: string) =>
   tenant(`/appraisals/templates/${id}`, { method: "DELETE" });
+/** Job titles held by active staff with no template yet. */
+export const kpiMissingRoles = () => tenant<string[]>("/appraisals/templates/missing-roles");
+/** Give each of those roles a template from the shared role library. */
+export const fillKpiRoles = () =>
+  tenant<{ added: { job_title: string; origin: KpiTemplateOrigin }[]; unfilled: string[] }>(
+    "/appraisals/templates/fill",
+    { method: "POST", body: {} },
+  );
+/** Draft with AI: one job title's KPIs, for HR to edit before saving. */
+export const draftKpiTemplate = (job_title: string) =>
+  tenant<KpiTemplateDraft>("/appraisals/templates/draft", { method: "POST", body: { job_title } });
 
 /** A person's targets in a round, while it is open. */
 export const roundTargets = (cycleId: string, employee_id?: string) =>

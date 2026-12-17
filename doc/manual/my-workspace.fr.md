@@ -1409,11 +1409,11 @@ vous y répondez.
 | La campagne | Son nom, par exemple *Annual review 2026* |
 | L'étape | **Open** (« Ouvert ») (notez-vous), **Scoring** (votre responsable note, vos notes sont verrouillées), **Released** (« Libéré ») ou **Closed** (« Clôturé »). Une fois publiée : **Needs Your Answer** (« Attend votre réponse ») tant que vous n'avez pas répondu, puis **Acknowledged** ou **Disputed**, et **Finalised** quand les RH la clôturent |
 | La note | Votre note globale et votre niveau, une fois publiés |
-| **Metric** (« Mesure ») | Chaque indicateur sur lequel vous êtes noté, avec sa **Target** (« Objectif ») |
+| **Metric** (« Mesure ») | Chaque indicateur sur lequel vous êtes noté. Un indicateur chiffré affiche sa **Target** (« Objectif ») avec son unité, par exemple *Target 1 hour* (« Objectif 1 heure ») ou *Target 80 %* (« Objectif 80 % »). Un indicateur en texte affiche ce qui est attendu, par exemple *Keeps clients informed of every delay* (« Informe les clients de chaque retard »), et votre responsable le note à la main |
 | **Weight** (« Poids ») | Le poids de l'indicateur dans la note globale |
 | **Yours** (« Le vôtre ») | Votre propre note, et votre commentaire |
 | **Manager** | La note de votre responsable, une fois publiée |
-| **Evidence** (« Preuves ») | La note calculée à partir de vos données, par exemple vos présences, avec les chiffres qui la justifient |
+| **Evidence** (« Preuves ») | La note calculée à partir de vos données, par exemple vos présences ou, pour un indicateur commercial, les prospects que vous avez gagnés et ceux devenus clients, avec les chiffres qui la justifient |
 | **Training worth considering** (« Formations à envisager ») | Les indicateurs à travailler, et les sessions de formation à venir |
 
 **Search** (« Rechercher ») et **All Years** (« Toutes les années ») trouvent une évaluation. **No review yet.

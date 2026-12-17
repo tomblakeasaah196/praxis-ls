@@ -25,7 +25,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NOT_A_MEMBER` | `PERMISSION_DENIED` | 7× |
 | `NOT_YOURS` | `PERMISSION_DENIED` | 3× |
 
-## All codes (897)
+## All codes (899)
 
 | Code | Status | Raised | Alias of |
 |---|---|---|---|
@@ -42,7 +42,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `ADVANCE_REQUEST_OPEN` | 409 | 1× | — |
 | `ADVANCE_REQUEST_STALE` | 409 | 1× | — |
 | `AI_ACTION_FORBIDDEN` | 403 | 2× | — |
-| `AI_UNAVAILABLE` | 403, 503 | 6× | — |
+| `AI_UNAVAILABLE` | 403, 503 | 7× | — |
 | `ALLOCATION_EXCEEDS` | 422 | 1× | — |
 | `ALREADY_ACKNOWLEDGED` | 409 | 2× | — |
 | `ALREADY_ACTED` | 422 | 1× | — |
@@ -233,6 +233,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `DEBOURS_ALWAYS_HT` | — | 1× | — |
 | `DECIDE_ON_RECORD` | 422 | 1× | — |
 | `DEFAULT_OUT_OF_SCOPE` | — | 1× | — |
+| `DEFAULT_TEMPLATE` | 422 | 2× | — |
 | `DEVICE_REVOKED` | 422 | 1× | — |
 | `DIAGNOSTICS_BAD_SIGNAL` | 409 | 1× | — |
 | `DIAGNOSTICS_DAILY_CAP` | 429 | 1× | — |
@@ -582,7 +583,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NO_STANDING_OVERRIDE` | 409 | 1× | — |
 | `NO_SUMMARY` | 404 | 2× | — |
 | `NO_TARIFF` | 422 | 1× | — |
-| `NO_TEMPLATE` | 422 | 3× | — |
+| `NO_TEMPLATE` | 422 | 4× | — |
 | `NO_TENANT` | 500 | 1× | — |
 | `NO_TENANT_CONTEXT` | 500 | 7× | — |
 | `NO_TREASURY_ACCOUNT` | 422 | 1× | — |
@@ -906,7 +907,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `USER_NOT_ACTIVE` | 422 | 1× | — |
 | `VACANCY_CLOSED` | — | 1× | — |
 | `VACANCY_HAS_APPLICANTS` | — | 1× | — |
-| `VALIDATION_ERROR` | 400, 422 | 378× | — |
+| `VALIDATION_ERROR` | 400, 422 | 380× | — |
 | `VALIDATOR_NOT_LINE_MANAGER` | — | 1× | — |
 | `VARIANCE_UNEXPLAINED` | 422 | 1× | — |
 | `VAULT_DOC_FOREIGN` | 422 | 1× | — |
@@ -921,6 +922,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `WEAK_PIN` | 422 | 2× | — |
 | `WEBAUTHN_UNAVAILABLE` | 500 | 1× | — |
 | `WEBAUTHN_VERIFICATION_FAILED` | 400 | 8× | — |
+| `WEIGHTS_NOT_100` | — | 1× | — |
 | `WRONG_ACTION_FOR_STEP` | 422 | 1× | — |
 | `WRONG_AUDIENCE` | 401 | 1× | — |
 | `WRONG_HOST` | — | 1× | — |

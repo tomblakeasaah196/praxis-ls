@@ -140,6 +140,27 @@ async function gather(client, { employeeId, from, to }) {
   );
   Object.assign(facts, tr[0] || {});
 
+  // Sales (MOD-20 leads): the leads this person owns through their Praxis
+  // account(s). Gained = came in during the period. Turned into a client = was
+  // made a client during the period, whenever it came in (owner, 17 Dec 2026).
+  // The moment it was made a client is the lead.converted event; a lead tied to
+  // a client before events were kept falls back to when that client was created.
+  const { rows: crm } = await client.query(
+    `WITH mine AS (SELECT user_id FROM app_user WHERE employee_id = $1)
+     SELECT EXISTS (SELECT 1 FROM mine) AS has_login,
+            count(*) FILTER (WHERE l.created_at::date BETWEEN $2 AND $3)::int AS prospects_gained,
+            count(*) FILTER (WHERE l.client_id IS NOT NULL
+                               AND coalesce(conv.at, cm.created_at)::date BETWEEN $2 AND $3)::int AS prospects_converted
+       FROM (SELECT 1) one
+       LEFT JOIN lead l ON l.owner_user_id IN (SELECT user_id FROM mine)
+       LEFT JOIN client_master cm ON cm.client_id = l.client_id
+       LEFT JOIN LATERAL (SELECT min(ev.created_at) AS at FROM event_log ev
+                           WHERE ev.event_type_key = 'lead.converted'
+                             AND ev.entity_ref = 'lead:' || l.lead_id::text) conv ON l.client_id IS NOT NULL`,
+    [employeeId, from, to],
+  );
+  Object.assign(facts, crm[0] || {});
+
   return facts;
 }
 
@@ -243,7 +264,8 @@ async function getReview(client, id) {
   const { rows: lines } = await client.query(
     `SELECT a.appraisal_id, a.kpi_target_id, a.rating, a.ai_rating, a.ai_evidence, a.is_calibrated, a.comments,
             a.self_rating, a.self_note, a.override_note,
-            a.actual_value, kt.metric, kt.target_value, kt.weight, kt.auto_source, kt.scale_max
+            a.actual_value, kt.metric, kt.kind, kt.target_value, kt.target_unit, kt.target_text,
+            kt.weight, kt.auto_source, kt.scale_max
        FROM appraisal a
        LEFT JOIN kpi_target kt ON kt.kpi_target_id = a.kpi_target_id
       WHERE a.employee_id = $1 AND a.appraisal_cycle_id = $2

@@ -68,6 +68,15 @@ module.exports = {
     if (!row) throw new AppError("NOT_FOUND", "Template not found", 404);
     res.json({ data: row });
   }),
+  missingRoles: asyncHandler(async (req, res) =>
+    res.json({ data: await req.tenantDb((c) => templates.missingRoles(c)) })),
+  fillRoles: asyncHandler(async (req, res) =>
+    res.json({
+      data: await req.tenantDb(async (c) => templates.fillRoles(c, { titles: await templates.missingRoles(c), actor: actor(req) })),
+    })),
+  /** A proposal for HR to edit. Nothing is saved in the company. */
+  draftTemplate: asyncHandler(async (req, res) =>
+    res.json({ data: await req.tenantDb((c) => templates.draftFor(c, { jobTitle: req.body.job_title })) })),
   removeTemplate: asyncHandler(async (req, res) => {
     const row = await req.tenantDb((c) => templates.remove(c, { id: req.params.templateId, actor: actor(req) }));
     if (!row) throw new AppError("NOT_FOUND", "Template not found", 404);

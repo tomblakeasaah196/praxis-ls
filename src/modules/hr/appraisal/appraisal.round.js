@@ -25,6 +25,8 @@
 const { audit, resolveActorId } = require("../../../shared/events/emit");
 const { AppError } = require("../../../utils/errors");
 const { page, TOTAL_COL, splitTotal } = require("../../../shared/db/query-helpers");
+const { atomically } = require("../../../shared/db/tx");
+const kpi = require("./appraisal.kpi");
 const employeeService = require("../../master/employees/employees.service");
 const employeesRepo = require("../../master/employees/employees.repo");
 const events = require("./appraisal.events");
@@ -97,12 +99,20 @@ const ensureReview = (client, cycleId, employeeId) =>
 
 /**
  * Start a round: the cycle, a review and KPI targets for each person in scope
- * (copied from their template), and a bell to each of them.
+ * (copied from the template for their role), and a bell to each of them.
  *
- * People with no matching template and no default are listed back rather than
- * given an empty review, which would only block the release later.
+ * NOBODY IS SKIPPED (owner, 17 Dec 2026). Before anything is written, every
+ * role in scope without a template gets one from the shared role library, or
+ * a one-off Praxis AI draft kept there for every company (template.fillRoles).
+ * Whoever is still uncovered falls to the company default. If even that leaves
+ * someone with nothing (the default was emptied), the round is refused and
+ * names them: a round that quietly leaves people out is the fault this fixes.
+ *
+ * The role fill happens BEFORE the round's own transaction: a model call takes
+ * seconds and must not hold the round's locks, and a role filled for a round
+ * that is then refused is still filled for the next one.
  */
-async function createRound(client, { data, actor = {} }) {
+async function createRound(client, { data, actor = {}, fillRoles = templates.fillRoles }) {
   const scope = data.scope || { mode: "all" };
   const people = await peopleIn(client, scope);
   if (!people.length) {
@@ -110,60 +120,78 @@ async function createRound(client, { data, actor = {} }) {
       scope: ["Choose at least one person."],
     });
   }
-  const code = data.code ? data.code : await freeCode(client, codeFor(data.name, data.starts_on));
   if (data.code) {
-    const { rows } = await client.query("SELECT 1 FROM appraisal_cycle WHERE code = $1", [code]);
-    if (rows[0]) throw new AppError("DUPLICATE", `A round with code ${code} already exists`, 409);
+    const { rows } = await client.query("SELECT 1 FROM appraisal_cycle WHERE code = $1", [data.code]);
+    if (rows[0]) throw new AppError("DUPLICATE", `A round with code ${data.code} already exists`, 409);
   }
-  const { rows: made } = await client.query(
-    `INSERT INTO appraisal_cycle (code, name, starts_on, ends_on, status)
-     VALUES ($1,$2,$3,$4,'OPEN') RETURNING *`,
-    [code, data.name.trim(), data.starts_on, data.ends_on],
-  );
-  const cycle = made[0];
-  const setBy = await resolveActorId(client, actor.user_id);
+
+  const missing = templates.rolesWithout(await templates.list(client), people);
+  const filled = missing.length ? await fillRoles(client, { titles: missing, actor }) : { added: [], unfilled: [] };
   const all = await templates.list(client);
 
-  const targeted = [];
-  const without = [];
-  for (const p of people) {
-    const t = templates.pickFor(all, p.job_title);
-    if (!t) {
-      without.push({ employee_id: p.employee_id, full_name: p.full_name, job_title: p.job_title || null });
-      continue;
-    }
-    const { rows: targets } = await client.query(
-      `INSERT INTO kpi_target (employee_id, set_by, period_code, metric, target_value, weight,
-                               appraisal_cycle_id, auto_source, scale_max)
-       SELECT $1,$2,$3,l.metric,l.target_value,l.weight,$4,l.auto_source,l.scale_max
-         FROM kpi_template_line l WHERE l.kpi_template_id = $5
-        ORDER BY l.sort_order, l.metric
-       RETURNING kpi_target_id`,
-      [p.employee_id, setBy, cycle.code, cycle.appraisal_cycle_id, t.kpi_template_id],
+  const plan = people.map((p) => ({ person: p, template: templates.pickFor(all, p.job_title) }));
+  const without = plan.filter((x) => !x.template).map((x) => x.person);
+  if (without.length) {
+    const names = without.slice(0, 8).map((p) => p.full_name).join(", ");
+    const more = without.length > 8 ? ` and ${without.length - 8} more` : "";
+    throw new AppError(
+      "NO_TEMPLATE",
+      `This round would leave out ${names}${more}: they have no KPI template and the company default has no KPIs. Add KPIs to the default template, then start the round.`,
+      422,
+      { without_targets: without.slice(0, 100).map((p) => ({ employee_id: p.employee_id, full_name: p.full_name, job_title: p.job_title || null })) },
     );
-    await client.query(
-      `INSERT INTO appraisal (kpi_target_id, employee_id, period_code, appraisal_cycle_id)
-       SELECT k, $1, $2, $3 FROM unnest($4::uuid[]) AS k`,
-      [p.employee_id, cycle.code, cycle.appraisal_cycle_id, targets.map((r) => r.kpi_target_id)],
-    );
-    await ensureReview(client, cycle.appraisal_cycle_id, p.employee_id);
-    targeted.push(p.employee_id);
   }
 
-  await audit(client, {
-    actorUserId: actor.user_id || null,
-    action: "appraisal_cycle.created",
-    moduleKey: events.MODULE,
-    entityRef: cycleRef(cycle.appraisal_cycle_id),
-    after: { ...cycle, scope, with_targets: targeted.length, without_targets: without.length },
+  const made = await atomically(client, async () => {
+    const code = data.code ? data.code : await freeCode(client, codeFor(data.name, data.starts_on));
+    const { rows } = await client.query(
+      `INSERT INTO appraisal_cycle (code, name, starts_on, ends_on, status)
+       VALUES ($1,$2,$3,$4,'OPEN') RETURNING *`,
+      [code, data.name.trim(), data.starts_on, data.ends_on],
+    );
+    const cycle = rows[0];
+    const setBy = await resolveActorId(client, actor.user_id);
+    const byDefault = [];
+    for (const { person: p, template: t } of plan) {
+      const { rows: targets } = await client.query(
+        `INSERT INTO kpi_target (employee_id, set_by, period_code, metric, kind, target_value, target_unit, target_text,
+                                 weight, appraisal_cycle_id, auto_source, scale_max)
+         SELECT $1,$2,$3,l.metric,l.kind,l.target_value,l.target_unit,l.target_text,l.weight,$4,l.auto_source,l.scale_max
+           FROM kpi_template_line l WHERE l.kpi_template_id = $5
+          ORDER BY l.sort_order, l.metric
+         RETURNING kpi_target_id`,
+        [p.employee_id, setBy, cycle.code, cycle.appraisal_cycle_id, t.kpi_template_id],
+      );
+      await client.query(
+        `INSERT INTO appraisal (kpi_target_id, employee_id, period_code, appraisal_cycle_id)
+         SELECT k, $1, $2, $3 FROM unnest($4::uuid[]) AS k`,
+        [p.employee_id, cycle.code, cycle.appraisal_cycle_id, targets.map((r) => r.kpi_target_id)],
+      );
+      await ensureReview(client, cycle.appraisal_cycle_id, p.employee_id);
+      if (t.is_default) byDefault.push({ employee_id: p.employee_id, full_name: p.full_name, job_title: p.job_title || null });
+    }
+    await audit(client, {
+      actorUserId: actor.user_id || null,
+      action: "appraisal_cycle.created",
+      moduleKey: events.MODULE,
+      entityRef: cycleRef(cycle.appraisal_cycle_id),
+      after: { ...cycle, scope, with_targets: plan.length, without_targets: 0, roles_added: filled.added, by_default: byDefault.length },
+    });
+    return { cycle, byDefault };
   });
-  await notify.tellOpened(client, { cycle, employeeIds: targeted });
+
+  const notified = await notify.tellOpened(client, { cycle: made.cycle, employeeIds: plan.map((x) => x.person.employee_id) });
 
   return {
-    cycle,
+    cycle: made.cycle,
     employees: people.length,
-    with_targets: targeted.length,
-    without_targets: without.slice(0, 100),
+    with_targets: plan.length,
+    // Kept for older screens: always empty now, since a round that would leave
+    // anyone out is refused instead.
+    without_targets: [],
+    notified,
+    roles_added: filled.added,
+    by_default: made.byDefault.slice(0, 100),
   };
 }
 
@@ -199,12 +227,13 @@ async function addTarget(client, { cycleId, employeeId, data, actor = {} }) {
   const cycle = await getCycle(client, cycleId);
   assertOpen(cycle);
   await employeeService.assertActive(client, employeeId);
+  const l = kpi.cleanLine(data);
   const { rows } = await client.query(
-    `INSERT INTO kpi_target (employee_id, set_by, period_code, metric, target_value, weight,
-                             appraisal_cycle_id, auto_source, scale_max)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING *`,
-    [employeeId, await resolveActorId(client, actor.user_id), cycle.code, data.metric.trim(),
-      data.target_value ?? null, data.weight ?? null, cycleId, data.auto_source || null, data.scale_max ?? 5],
+    `INSERT INTO kpi_target (employee_id, set_by, period_code, metric, kind, target_value, target_unit, target_text,
+                             weight, appraisal_cycle_id, auto_source, scale_max)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) RETURNING *`,
+    [employeeId, await resolveActorId(client, actor.user_id), cycle.code, l.metric, l.kind,
+      l.target_value, l.target_unit, l.target_text, l.weight, cycleId, l.auto_source, l.scale_max],
   );
   const target = rows[0];
   await client.query(
@@ -232,16 +261,19 @@ async function updateTarget(client, { id, patch, actor = {} }) {
   if (!before) return null;
   assertOpen({ status: before.cycle_status });
   const has = (k) => Object.prototype.hasOwnProperty.call(patch, k);
+  const pick = (k) => (has(k) ? patch[k] : before[k]);
+  // The merged line, made consistent with its kind: turning a KPI into words
+  // drops its figure, unit and evidence source.
+  const l = kpi.cleanLine({
+    metric: pick("metric"), kind: pick("kind"), target_value: pick("target_value"), target_unit: pick("target_unit"),
+    target_text: pick("target_text"), weight: pick("weight"), auto_source: pick("auto_source"), scale_max: pick("scale_max"),
+  });
   const { rows } = await client.query(
     `UPDATE kpi_target
-        SET metric = $2, target_value = $3, weight = $4, auto_source = $5, scale_max = $6
+        SET metric = $2, kind = $3, target_value = $4, target_unit = $5, target_text = $6,
+            weight = $7, auto_source = $8, scale_max = $9
       WHERE kpi_target_id = $1 RETURNING *`,
-    [id,
-      has("metric") ? patch.metric.trim() : before.metric,
-      has("target_value") ? patch.target_value : before.target_value,
-      has("weight") ? patch.weight : before.weight,
-      has("auto_source") ? patch.auto_source || null : before.auto_source,
-      has("scale_max") ? patch.scale_max : before.scale_max],
+    [id, l.metric, l.kind, l.target_value, l.target_unit, l.target_text, l.weight, l.auto_source, l.scale_max],
   );
   await audit(client, { actorUserId: actor.user_id || null, action: "kpi_target.updated", moduleKey: events.MODULE, entityRef: targetRef(id), before, after: rows[0] });
   return rows[0];
@@ -340,7 +372,10 @@ function shapeMine(review, lines, trainingSuggestion = null) {
     lines: lines.map((l) => ({
       appraisal_id: l.appraisal_id,
       metric: l.metric,
+      kind: l.kind || "numeric",
       target_value: l.target_value,
+      target_unit: l.target_unit || null,
+      target_text: l.target_text || null,
       weight: l.weight,
       scale_max: l.scale_max,
       self_rating: l.self_rating,
@@ -409,7 +444,8 @@ async function minePage(client, employeeId, q = {}) {
 
   const { rows: lines } = await client.query(
     `SELECT a.appraisal_id, a.appraisal_cycle_id, a.rating, a.ai_rating, a.ai_evidence, a.comments,
-            a.self_rating, a.self_note, kt.metric, kt.target_value, kt.weight, kt.scale_max
+            a.self_rating, a.self_note, kt.metric, kt.kind, kt.target_value, kt.target_unit, kt.target_text,
+            kt.weight, kt.scale_max
        FROM appraisal a
        LEFT JOIN kpi_target kt ON kt.kpi_target_id = a.kpi_target_id
       WHERE a.employee_id = $1 AND a.appraisal_cycle_id = ANY($2::uuid[])

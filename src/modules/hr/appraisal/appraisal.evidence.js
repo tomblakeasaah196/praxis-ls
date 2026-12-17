@@ -127,12 +127,41 @@ function attainment({ actual, target, scale = DEFAULT_SCALE } = {}) {
   };
 }
 
+/**
+ * Sales, from the CRM (owner, 16 Dec 2026): prospects gained, and prospects
+ * turned into paying clients, over the period, against the KPI's target.
+ *
+ * A prospect counts for the person who OWNS the lead. Somebody with no Praxis
+ * account cannot own one, so they come back `no_login`, not zero: that is a
+ * person the CRM cannot see, not a salesperson who sold nothing. Somebody with
+ * an account and no leads did gain none, and that IS a zero.
+ */
+function crmCount(field, source) {
+  return function crm(facts = {}) {
+    const { target, scale = DEFAULT_SCALE } = facts;
+    if (!facts.has_login) return { rating: null, reason: "no_login", evidence: { source } };
+    const t = Number(target);
+    const a = Number(facts[field]) || 0;
+    if (!Number.isFinite(t) || t <= 0) {
+      return { rating: null, reason: "no_target", evidence: { source, [field]: a } };
+    }
+    return {
+      rating: onScale(a / t, scale),
+      evidence: { source, [field]: a, target: t, attainment_pct: round2((a / t) * 100) },
+    };
+  };
+}
+const prospectsGained = crmCount("prospects_gained", "crm_prospects_gained");
+const prospectsConverted = crmCount("prospects_converted", "crm_prospects_converted");
+
 const SOURCES = {
   attendance_punctuality: punctuality,
   attendance_absence: absence,
   rule_breaches: conduct,
   training_completion: training,
   kpi_attainment: attainment,
+  crm_prospects_gained: prospectsGained,
+  crm_prospects_converted: prospectsConverted,
 };
 
 /**
@@ -144,6 +173,8 @@ const SOURCES = {
  */
 function scoreTarget(target = {}, facts = {}) {
   const source = target.auto_source;
+  // A KPI in words is the reviewer's to rate, whatever else the row says.
+  if (target.kind === "text") return { rating: null, reason: "manual", evidence: null };
   if (!source) return { rating: null, reason: "manual", evidence: null };
   const fn = SOURCES[source];
   if (!fn) return { rating: null, reason: "unknown_source", evidence: { source } };
@@ -219,6 +250,8 @@ module.exports = {
   conduct,
   training,
   attainment,
+  prospectsGained,
+  prospectsConverted,
   scoreTarget,
   overall,
   bandFor,
