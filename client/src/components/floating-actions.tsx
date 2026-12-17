@@ -52,6 +52,7 @@
  * menu. Anchored by the FAB's bottom edge so the actions still expand upward.
  */
 import * as React from "react";
+import { useCommsDrawer } from "@/features/comms/drawer/drawer-store";
 import { createPortal } from "react-dom";
 import { ClockPunch } from "@/components/clock-punch";
 import { useQuickActions } from "@/components/quick-actions";
@@ -87,6 +88,9 @@ export function FloatingActions({
 }) {
   const [open, setOpen] = React.useState(false);
   const ref = React.useRef<HTMLDivElement>(null);
+  // The Chat and Mail drawer fills a phone's screen (COMMS-02): this cluster
+  // would sit on its Send button, so it steps aside while the drawer is open.
+  const drawerOpen = useCommsDrawer().mode === "open";
 
   // Draggable position (FAB top-left, viewport px). null → default bottom-right
   // anchor. Persisted so it stays where the user drops it.
@@ -198,6 +202,8 @@ export function FloatingActions({
   // Feedback is in the account menu on a phone (owner's decision, 28 Nov
   // 2026); the shared list still offers it to the desktop rail.
   const actions = useQuickActions(close).filter((a) => a.key !== "feedback");
+
+  if (drawerOpen) return null;
 
   // Portal to <body> so position:fixed is viewport-relative. A transformed page
   // ancestor would otherwise become the containing block, so the drag math (which

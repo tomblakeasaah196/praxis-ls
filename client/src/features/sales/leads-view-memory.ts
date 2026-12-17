@@ -47,7 +47,7 @@ export type EmptyViewHint = { title: string; hint: string; switchTo: LeadView; s
  */
 export function emptyViewHint(current: LeadView, totals: Partial<Record<LeadView, number>>, order: LeadView[]): EmptyViewHint | null {
   const found = order.filter((v) => (totals[v] ?? 0) > 0);
-  if (!found.length) return null;
+  if (!found.length) return null; // see nothingAnywhere: no view has a company to switch to
   const parts = found.map((v) => tv("{{n}} in {{view}}", { n: totals[v] ?? 0, view: tr(VIEW_LABEL[v]) }));
   return {
     title: tv("Nothing in {{view}}", { view: tr(VIEW_LABEL[current]) }),
@@ -55,4 +55,13 @@ export function emptyViewHint(current: LeadView, totals: Partial<Record<LeadView
     switchTo: found[0],
     switchLabel: tv("Show {{view}}", { view: tr(VIEW_LABEL[found[0]]) }),
   };
+}
+
+/**
+ * Every other view is empty too (and no search or filter narrows them): there is
+ * no view to switch to, so the empty view says so and offers Capture Lead,
+ * never a "Show All Open" that opens another empty list.
+ */
+export function nothingAnywhere(totals: Partial<Record<LeadView, number>> | null | undefined, order: LeadView[]): boolean {
+  return !!totals && order.length > 0 && order.every((v) => (totals[v] ?? 0) === 0);
 }

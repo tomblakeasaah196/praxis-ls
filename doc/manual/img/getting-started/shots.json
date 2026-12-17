@@ -16,7 +16,7 @@
   },
   "gs-find-your-way-phone": {
     "spec": "42b74d15a7184662",
-    "source": "e26ef452d009667f",
+    "source": "a745810f6efeec77",
     "devices": [
       "phone"
     ]
@@ -31,7 +31,7 @@
   },
   "gs-help": {
     "spec": "ee880e36814e00b7",
-    "source": "a89818e1a1b84153",
+    "source": "6378e36d8fe82230",
     "devices": [
       "desktop",
       "phone"

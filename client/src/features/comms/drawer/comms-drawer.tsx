@@ -19,6 +19,9 @@
  * unchanged, and while one of them is on screen the drawer stands aside rather
  * than drawing the same screen twice.
  *
+ * Layer 45: over the app's title bar (40), under every dialog, menu and
+ * tooltip (50), which the screens inside open from here.
+ *
  * Minimised or closed, the screens are unmounted, not hidden: a conversation
  * nobody can see must not mark its messages read. Where each tab was is kept
  * (drawer-store.ts) and restored on Enlarge.
@@ -157,6 +160,27 @@ function OpenDrawer({ drawer }: { drawer: DrawerState }) {
     navigate(to);
   };
 
+  // Esc minimises (COMMS-02). Listened for on the document, not the panel:
+  // picking a conversation replaces the row that had focus, so focus falls back
+  // to the page body and the panel never sees the key. Esc counts when it comes
+  // from the drawer's own DOM or from nowhere in particular (the body). A dialog
+  // or menu, in the drawer or on the page, holds focus and handles its own Esc.
+  const panelOpen = shown && !!tab && drawer.mode === "open";
+  React.useEffect(() => {
+    if (!panelOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || e.defaultPrevented) return;
+      const t = e.target;
+      const fromPanel = t instanceof Node && !!panelRef.current?.contains(t);
+      const fromNowhere = t === document.body || t === document.documentElement;
+      if (!fromPanel && !fromNowhere) return;
+      e.preventDefault();
+      minimiseCommsDrawer();
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [panelOpen]);
+
   if (!shown || !tab) return null;
 
   if (drawer.mode === "minimised") {
@@ -165,7 +189,7 @@ function OpenDrawer({ drawer }: { drawer: DrawerState }) {
         aria-label={tr("Chat and Mail")}
         data-comms-drawer="bar"
         className={cn(
-          "fixed inset-x-2 z-40 flex items-center gap-1 rounded-2xl border border-border bg-background px-2 py-1.5 text-foreground shadow-[var(--shadow-l)] md:inset-x-auto md:right-4 md:w-[320px]",
+          "fixed inset-x-2 z-[45] flex items-center gap-1 rounded-2xl border border-border bg-background px-2 py-1.5 text-foreground shadow-[var(--shadow-l)] md:inset-x-auto md:right-4 md:w-[320px]",
           // Above the in-call bar while a call runs: calls keep their own bar.
           onCall ? "bottom-[5.5rem] md:bottom-[5.75rem]" : "bottom-2 md:bottom-4",
         )}
@@ -193,17 +217,7 @@ function OpenDrawer({ drawer }: { drawer: DrawerState }) {
     );
   }
 
-  const onKeyDown = (e: React.KeyboardEvent<HTMLElement>) => {
-    // A dialog or menu opened from inside the drawer handles its own Esc, and
-    // its events reach here through the portal: only the drawer's own DOM counts.
-    if (e.key !== "Escape" || e.defaultPrevented) return;
-    if (!(e.target instanceof Node) || !panelRef.current?.contains(e.target)) return;
-    e.preventDefault();
-    minimiseCommsDrawer();
-  };
-
   return (
-    // eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions
     <aside
       ref={panelRef}
       role="dialog"
@@ -211,8 +225,7 @@ function OpenDrawer({ drawer }: { drawer: DrawerState }) {
       aria-label={tr("Chat and Mail")}
       data-comms-drawer="panel"
       tabIndex={-1}
-      onKeyDown={onKeyDown}
-      className="fixed inset-0 z-40 flex flex-col bg-background text-foreground shadow-[var(--shadow-l)] focus:outline-none md:inset-y-0 md:left-auto md:right-0 md:w-[440px] md:border-l md:border-border animate-fade-in"
+      className="fixed inset-0 z-[45] flex flex-col bg-background text-foreground shadow-[var(--shadow-l)] focus:outline-none md:inset-y-0 md:left-auto md:right-0 md:w-[440px] md:border-l md:border-border animate-fade-in"
     >
       <header className="flex shrink-0 items-center gap-1 border-b border-border px-2 py-1.5 pt-[calc(0.375rem+env(safe-area-inset-top))]">
         <div role="tablist" aria-label={tr("Chat and Mail")} className="flex min-w-0 flex-1 items-center gap-1">

@@ -524,10 +524,10 @@ marks:
 
 ```shot sc-drawer
 open: /
-as: brice
+as: nadege
 device: desktop
 do:
-  - click: button "Messages"
+  - click: nav[aria-label="Shortcuts"] button[aria-label^="Messages"]
   - wait: [data-comms-drawer="panel"]
   - wait: text "Kribi Imports"
 crop: viewport

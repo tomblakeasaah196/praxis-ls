@@ -105,6 +105,22 @@ describe("the Chat and Mail drawer (COMMS-02)", () => {
     expect(screen.getByText("Chat screen c42")).toBeInTheDocument();
   });
 
+  it("Esc still minimises once focus has fallen back to the page (the row picked was replaced)", () => {
+    renderAt("/wms");
+    act(() => openCommsDrawer("chat"));
+    (document.activeElement as HTMLElement | null)?.blur();
+    fireEvent.keyDown(document.body, { key: "Escape" });
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(getDrawerState().mode).toBe("minimised");
+  });
+
+  it("Esc on something of the page's own leaves the drawer open", () => {
+    renderAt("/wms");
+    act(() => openCommsDrawer("chat"));
+    fireEvent.keyDown(screen.getByTestId("page"), { key: "Escape" });
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+  });
+
   it("puts focus in the drawer when it opens", () => {
     renderAt("/");
     act(() => openCommsDrawer());

@@ -107,6 +107,15 @@ describe("an empty view says where the companies are (CRM-02)", () => {
     expect(screen.queryByText(/^Nothing in /)).not.toBeInTheDocument();
   });
 
+  it("a narrower view with nothing anywhere says so, and offers Capture Lead rather than another empty list", async () => {
+    localStorage.setItem("praxis.sales.leads.view", "mine");
+    renderLeads();
+    expect(await screen.findByText("Nothing in My Next Steps")).toBeInTheDocument();
+    expect(screen.getByText("No companies in any view yet.")).toBeInTheDocument();
+    expect(screen.getAllByRole("button", { name: "Capture Lead" }).length).toBe(2); // the header's and the empty view's
+    expect(screen.queryByRole("button", { name: "Show All Open" })).not.toBeInTheDocument();
+  });
+
   it("points at All Open first, and never at Archived", () => {
     expect(otherLeadViews("mine", ["mine", "open", "prospects", "clients", "archived"])).toEqual(["open", "prospects", "clients"]);
     expect(emptyViewHint("prospects", { open: 0, clients: 4 }, ["open", "mine", "clients"])).toEqual(

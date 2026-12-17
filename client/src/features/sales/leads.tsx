@@ -18,7 +18,7 @@
 import * as React from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { pageShell } from "@/lib/layout";
-import { tr } from "@/lib/i18n";
+import { tr, tv } from "@/lib/i18n";
 import { cn } from "@/lib/cn";
 import { useResource } from "@/lib/use-resource";
 import { money, moneyCompact, num } from "@/lib/format";
@@ -44,7 +44,7 @@ import { DueDate, LeadRecordView } from "./lead-360";
 import { LeadsBoard } from "./leads-board";
 import { LeadSettingsDialog } from "./lead-settings";
 import { PageSettingsButton } from "@/components/page-settings-button";
-import { emptyViewHint, initialLeadView, otherLeadViews, rememberLeadView } from "./leads-view-memory";
+import { emptyViewHint, initialLeadView, nothingAnywhere, otherLeadViews, rememberLeadView } from "./leads-view-memory";
 
 const PAGE = 50;
 const VIEWS = leadShape.VIEWS as readonly LeadView[];
@@ -152,6 +152,9 @@ export function LeadsPage() {
     [isEmpty, view, due, hasValue, q],
   );
   const viewHint = isEmpty && elsewhere.data ? emptyViewHint(view, elsewhere.data, others) : null;
+  const noFilters = !due && !hasValue && !q;
+  // All Open keeps its own empty state (Capture Lead); a narrower view says it is empty everywhere.
+  const emptyEverywhere = isEmpty && noFilters && view !== "open" && nothingAnywhere(elsewhere.data, others);
 
   const selected = rows?.find((r) => r.lead_id === selId) || null;
   const filtered = view !== "open" || !!due || hasValue || !!q;
@@ -249,6 +252,12 @@ export function LeadsPage() {
                         {viewHint.switchLabel}
                       </Button>
                     }
+                  />
+                ) : rows.length === 0 && emptyEverywhere ? (
+                  <EmptyState
+                    title={tv("Nothing in {{view}}", { view: tr(VIEW_LABEL[view]) })}
+                    hint={tr("No companies in any view yet.")}
+                    action={can("create") ? <Button onClick={() => setCapture(true)}>{tr("Capture Lead")}</Button> : undefined}
                   />
                 ) : rows.length === 0 ? (
                   <EmptyState
