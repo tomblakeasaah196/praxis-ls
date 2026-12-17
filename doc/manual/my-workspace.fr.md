@@ -1253,7 +1253,7 @@ mois, son PDF, et l'endroit où vous confirmez l'avoir reçue.
 |---|---|
 | **Search** (« Rechercher ») et **All Years** (« Toutes les années ») | Trouver un bulletin de paie, ou afficher une seule année |
 | Le mois | Le mois payé, par exemple *November 2026* |
-| Le statut | **Approved** (« Approuvé »), **Validated** (« Validée ») ou **Paid** (« Payé ») |
+| Le statut | **Approved** (« Approuvé »), **Validated** (« Validée ») ou **Paid** (« Payé »), une fois que la finance a payé le mois par une demande de paiement |
 | **Gross** (« Brut ») et **Net** | Votre paie avant et après retenues, par exemple *850,000 XAF* et *702,400 XAF* |
 | **Confirm Receipt** (« Confirmer la réception ») (l'icône de signature) | Signe votre bulletin de paie comme reçu, une fois qu'il est validé ou payé |
 | **Receipt Confirmed** (« Réception confirmée ») | Vous l'avez déjà confirmé |

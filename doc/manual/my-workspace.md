@@ -1177,7 +1177,7 @@ Pay has three views: **Payslips**, **Advance Requests** and **Advances and Deduc
 |---|---|
 | **Search** and **All Years** | Find a payslip, or show one year |
 | The month | The month paid, such as *November 2026* |
-| The status | **Approved**, **Validated** or **Paid** |
+| The status | **Approved**, **Validated** or **Paid**, once Finance has paid the month through a payment request |
 | **Gross** and **Net** | Your pay before and after deductions, such as *850,000 XAF* and *702,400 XAF* |
 | **Confirm Receipt** (the signature icon) | Signs your payslip as received, once it is validated or paid |
 | **Receipt Confirmed** | You have already confirmed it |

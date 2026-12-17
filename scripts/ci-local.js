@@ -144,6 +144,9 @@ const GATES = [
   { group: "backend", name: "API contract", cmd: node("scripts/check-api-contract.js"), areas: "any" },
   { group: "backend", name: "Response-contract drift", cmd: node("scripts/check-response-contract.js"), areas: "any" },
   { group: "backend", name: "No new silent catches", cmd: node("scripts/check-silent-catch.js"), areas: "any" },
+  // BUILD_CONVENTIONS §1.1: money leaves only through a payment request. The
+  // ledger trigger (15530) refuses it at commit; this refuses it in review.
+  { group: "backend", name: "One exit for money", cmd: node("scripts/check-one-exit.js"), areas: "any" },
   { group: "backend", name: "citext[] reads are cast", cmd: node("scripts/check-citext-arrays.js"), areas: "any" },
   // Spans the backend AND all three frontends — a date is rendered on every one
   // of them — so it sits in the backend group, which always runs.

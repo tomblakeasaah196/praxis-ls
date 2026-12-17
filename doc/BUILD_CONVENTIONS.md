@@ -25,6 +25,46 @@ DRAFT ─▶ SUBMITTED_FOR_VALIDATION ─▶ SUBMITTED_FOR_APPROVAL ─▶ APPRO
 A module that only exposes the terminal action (e.g. "post") without the
 draft/edit/list/get stages is **incomplete**.
 
+### 1.1 Every outflow is a payment request (one exit for money, TRX-10)
+
+> **Money leaves a tenant only through an approved payment request.** In ledger
+> terms: a journal line that credits a treasury account (class 5: 52x bank, 53x,
+> 55x mobile money, 57x cash) against an account outside class 5 may be written
+> only by the payment request service (`cash_request`). Moves inside class 5 (to
+> a cash advance on 581, a transfer in transit on 585, cash returned to 57x) are
+> not outflows and belong to the payment request and treasury transfer services.
+
+This is narrower than "anything that posts needs a cash request": invoices,
+depreciation and accruals move no money and post as they always have.
+
+**What a module that pays something does.** It never posts its own credit to a
+treasury account, and never resolves one with `accountFor(client, "treasury" |
+"cash")`. It registers a source in `cash_request.sources.js` (`describe` says
+what is owed and which account each line settles; `onPaid` marks the record
+paid, inside the disbursement's transaction) and offers a one-click "Request
+Payment" that calls `cash_request.requestPayment`. Finance chooses the paying
+account at Disburse, and that account's own `coa_code` is the one credited.
+
+**How a payment posts** (Transact restructure guide §2.2):
+
+| Event | Posting |
+|---|---|
+| Direct payment (supplier, salaries, loan, tax, refund, asset) | Dr the settled account (401, 422, 162 + 671, 44x, 4111, 2x) / Cr the paying account |
+| Cash advance paid out (`is_cash_advance`) | Dr 581 / Cr the paying account |
+| Advance justified | Dr 6xx, 4731 or 2x / Cr 581 |
+| Unspent cash returned | Dr the chosen cash box / Cr 581 |
+| Advance written off, or aged | Dr 658, or Dr 4211 / Cr 581 |
+| Bank charge found at reconciliation | A payment request recorded after the fact: Dr 631 / Cr the bank |
+
+**Enforced twice.**
+1. **The ledger.** `assert_one_exit()` (migration 15530) refuses, at commit, an
+   entry that credits class 5 unless its `source_doc_ref` is an approved
+   `cash_request:<id>`, a régie or file-reconciliation retirement that only
+   credits 581, a `treasury_transfer` that stays inside class 5, or a reversal.
+2. **CI.** `scripts/check-one-exit.js` (in `npm run ci` and the push hook) fails
+   any `accountFor(..., "treasury" | "cash")` or literal class-5 credit outside
+   the allow-listed services.
+
 ## 2. Approval chain (for anything that needs one)
 
 Submitting a record binds it to a `workflow` (Universal Event Engine, `0120`):

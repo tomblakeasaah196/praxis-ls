@@ -525,17 +525,35 @@ async function ensureMasterDataMoney(log = console.warn) {
         WHERE entity_id = $1 AND label = 'Caisse siège Douala' AND opening_date IS NULL`, [ent.entity_id]);
 
     // ── A few entries, so the statement and the month have something in them ──
-    const posted = (await c.query("SELECT 1 FROM journal_entry WHERE source_doc_ref LIKE 'GUIDE-TR-%' LIMIT 1")).rows[0];
-    if (!posted) {
+    // Entry by entry, so a run stopped halfway finishes the set instead of skipping it.
+    const done = new Set((await c.query(
+      "SELECT description FROM journal_entry WHERE source_doc_ref LIKE '%GUIDE-TR-%' OR source_doc_ref LIKE 'cash_request:%'")).rows
+      .map((r) => r.description));
+    if (done.size < 6) {
+      /*
+       * Money leaves only through a payment request (BUILD_CONVENTIONS §1.1), and the ledger trigger of
+       * 15530 refuses anything else, fixtures included. The move to the cash box goes through 585 under
+       * the transfer's name, inside class 5; the bank's charge is a payment request recorded after the
+       * fact, as Record as Payment makes one at reconciliation.
+       */
+      const { rows: [charge] } = done.has("Frais de tenue de compte, novembre") ? { rows: [{}] } : await c.query(
+        `INSERT INTO cash_request (category, cost_center, overhead_justification, beneficiary, amount, amount_xaf,
+                                   disbursed_amount, status, source_kind, is_cash_advance, paid_after_the_fact, paid_on,
+                                   treasury_account_id, remarks)
+         VALUES ('OVH', 'Banque', 'Frais de tenue de compte, novembre', 'Afriland First Bank', 18500, 18500,
+                 18500, 'DISBURSED', 'BANK_CHARGE', false, true, '2026-11-30', $1, 'Prélevé par la banque')
+         RETURNING cash_request_id`,
+        [bank.treasury_account_id]);
       const entries = [
         ["2026-11-04", "BQ", "GUIDE-TR-001", "Règlement Brasseries du Cameroun, facture SBX-FA-0012", [["5211", 12500000, 0], ["4111", 0, 12500000]]],
-        ["2026-11-10", "BQ", "GUIDE-TR-002", "Retrait pour la caisse siège", [["585", 500000, 0], ["5211", 0, 500000]]],
-        ["2026-11-10", "CA", "GUIDE-TR-003", "Approvisionnement caisse siège", [["571101", 500000, 0], ["585", 0, 500000]]],
+        ["2026-11-10", "BQ", "treasury_transfer:GUIDE-TR-002", "Retrait pour la caisse siège", [["585", 500000, 0], ["5211", 0, 500000]]],
+        ["2026-11-10", "CA", "treasury_transfer:GUIDE-TR-003", "Approvisionnement caisse siège", [["571101", 500000, 0], ["585", 0, 500000]]],
         ["2026-11-18", "BQ", "GUIDE-TR-004", "Encaissement MTN Mobile Money, client comptoir", [["538110", 750000, 0], ["4111", 0, 750000]]],
-        ["2026-11-30", "BQ", "GUIDE-TR-005", "Frais de tenue de compte, novembre", [["631", 18500, 0], ["5211", 0, 18500]]],
+        ["2026-11-30", "BQ", `cash_request:${charge.cash_request_id}`, "Frais de tenue de compte, novembre", [["631", 18500, 0], ["5211", 0, 18500]]],
         ["2026-12-01", "BQ", "GUIDE-TR-006", "Règlement CIMENCAM, facture SBX-FA-0015", [["5211", 4200000, 0], ["4111", 0, 4200000]]],
       ];
       for (const [day, code, ref, description, lines] of entries) {
+        if (done.has(description)) continue;
         await journal.post(c, {
           journalCode: code, entityId: ent.entity_id, entryDate: day, description, sourceDocRef: ref, source: "HUMAN_MANUAL",
           lines: lines.map(([account_code, debit, credit]) => ({ account_code, debit, credit })), actor: {},

@@ -1007,6 +1007,13 @@ async function proposeEntryForLine(client, { statementLineId, offsetAccountCode,
 
   const amount = Math.abs(Number(line.amount));
   const isCredit = Number(line.amount) >= 0;
+  // Money out reaches the ledger only through a payment request
+  // (BUILD_CONVENTIONS §1.1): a charge the bank took is recorded as a payment
+  // after the fact (POST /lines/:id/record-payment, TRX-35), never as a draft
+  // that credits the bank.
+  if (!isCredit) {
+    throw new AppError("USE_PAYMENT_REQUEST", "Money out is recorded as a payment, not a draft entry. Use Record as Payment on this line", 422);
+  }
 
   let journalId = null;
   const { rows: journals } = await client.query(
@@ -1054,15 +1061,11 @@ async function proposeEntryForLine(client, { statementLineId, offsetAccountCode,
     );
     const entry = insertedEntries[0];
 
-    const lines = isCredit
-      ? [
-          { account_code: account.coa_code, debit: amount, credit: 0 },
-          { account_code: offsetCode, debit: 0, credit: amount },
-        ]
-      : [
-          { account_code: offsetCode, debit: amount, credit: 0 },
-          { account_code: account.coa_code, debit: 0, credit: amount },
-        ];
+    // Money in only (see the guard above): Dr this account / Cr the offset.
+    const lines = [
+      { account_code: account.coa_code, debit: amount, credit: 0 },
+      { account_code: offsetCode, debit: 0, credit: amount },
+    ];
 
     let lineNo = 1;
     for (const l of lines) {
@@ -1314,6 +1317,7 @@ async function approveCashCount(client, { cashCountId, proposeAdjustment = true,
             ]
           : [
               { account_code: offsetAccount, debit: absDiff, credit: 0 },
+              // @one-exit:allow a shortfall draft, never validated here; the ledger trigger refuses it at validation. The custodian count replaces it (Transact restructure PR 4).
               { account_code: account.coa_code, debit: 0, credit: absDiff },
             ];
 

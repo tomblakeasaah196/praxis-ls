@@ -1,21 +1,21 @@
 {
   "mdm-account-actions": {
     "spec": "66ee67a8f4f4913c",
-    "source": "43aec027e2ccc95c",
+    "source": "c74d84c3c148566a",
     "devices": [
       "desktop"
     ]
   },
   "mdm-account-new": {
     "spec": "df187ed962afd606",
-    "source": "43aec027e2ccc95c",
+    "source": "c74d84c3c148566a",
     "devices": [
       "desktop"
     ]
   },
   "mdm-account-page": {
     "spec": "9f6ed0e7ba2238a4",
-    "source": "43aec027e2ccc95c",
+    "source": "c74d84c3c148566a",
     "devices": [
       "desktop"
     ]
@@ -36,14 +36,14 @@
   },
   "mdm-pending-change": {
     "spec": "9c170dbe753bc888",
-    "source": "43aec027e2ccc95c",
+    "source": "c74d84c3c148566a",
     "devices": [
       "desktop"
     ]
   },
   "mdm-signatories": {
     "spec": "6e9c3d49c4a48238",
-    "source": "43aec027e2ccc95c",
+    "source": "c74d84c3c148566a",
     "devices": [
       "desktop"
     ]
@@ -64,14 +64,14 @@
   },
   "mdm-treasury": {
     "spec": "c2939009d0ca0dcb",
-    "source": "43aec027e2ccc95c",
+    "source": "c74d84c3c148566a",
     "devices": [
       "desktop"
     ]
   },
   "mdm-treasury-phone": {
     "spec": "e490c6250cda588f",
-    "source": "43aec027e2ccc95c",
+    "source": "c74d84c3c148566a",
     "devices": [
       "phone"
     ]

@@ -193,6 +193,10 @@ file then waits in the [Library's Trash](/library/trash), where it can be restor
   Praxis then proposes a match for each line and says why it thinks so. **Build Reconciliation** prepares
   the **Reconciliation Statement** an auditor asks for, which cannot be approved while anything is
   unexplained.
+- A statement line that nothing in the books explains is one of two things. Money in, such as interest:
+  **Propose Draft Entry**. Money out, such as a bank charge or a direct debit: **Record as Payment**. Money
+  leaves the books only through a payment request, so this raises one already paid, dated on the
+  statement, for Finance to approve.
 - For cash, nobody issues a statement, so you **Count the Cash**: enter how many of each note and coin you
   see, name a **Witness** if someone watched, explain any difference, and press **Record This Count**.
 
