@@ -22,9 +22,10 @@ import * as React from "react";
 import { tr, trc, tv } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Modal, Select } from "@/components/ui/modal";
+import { Modal } from "@/components/ui/modal";
 import { usePrompt } from "@/components/ui/use-prompt";
-import { SOURCE_LABEL, SOURCES } from "./appraisal-sources";
+import { targetOf } from "./appraisal-sources";
+import { KpiLineRow, blankLine, toInput, type LineDraft } from "./appraisal-kpi-line";
 import { Pill, type Tone } from "@/components/ui/pill";
 import { Callout } from "@/components/ui/callout";
 import { ErrorState } from "@/components/ui/states";
@@ -57,6 +58,7 @@ const num = (v: unknown) => (v == null ? null : Number(v));
 /** Why a line has no evidence-derived rating — in words, never as a zero. */
 const REASONS: Record<string, string> = {
   manual: "Scored by hand",
+  no_login: "No Praxis account to own leads",
   no_attendance: "No attendance recorded",
   not_rostered: "Not rostered on any training",
   no_target: "No target set",
@@ -108,7 +110,7 @@ export function AppraisalReviewModal({
   const [prompt, promptDialog] = usePrompt();
   // The mini form that adds a KPI to this person while the round is open.
   const [adding, setAdding] = React.useState(false);
-  const [kpi, setKpi] = React.useState({ metric: "", target: "", weight: "", source: "" });
+  const [kpi, setKpi] = React.useState<LineDraft>(blankLine());
   const r = q.data;
   // Targets are set while the round is Open; ratings are given once scoring starts.
   const isOpen = r?.cycle_status === "OPEN";
@@ -192,14 +194,8 @@ export function AppraisalReviewModal({
     setBusy("kpi");
     setError(null);
     try {
-      await api.addRoundTarget(r.appraisal_cycle_id, {
-        employee_id: r.employee_id,
-        metric: kpi.metric.trim(),
-        target_value: kpi.target === "" ? null : Number(kpi.target),
-        weight: kpi.weight === "" ? null : Number(kpi.weight),
-        auto_source: (kpi.source || null) as api.KpiSource | null,
-      });
-      setKpi({ metric: "", target: "", weight: "", source: "" });
+      await api.addRoundTarget(r.appraisal_cycle_id, { employee_id: r.employee_id, ...toInput(kpi) });
+      setKpi(blankLine());
       setAdding(false);
       await q.reload();
     } catch (err) {
@@ -329,44 +325,9 @@ export function AppraisalReviewModal({
           {isOpen && canEdit && (
             <div className="rounded-lg border p-3">
               {adding ? (
-                <form className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_5rem_4.5rem_minmax(0,9rem)_auto]" onSubmit={addKpi}>
-                  <Input
-                    aria-label={tr("Metric")}
-                    value={kpi.metric}
-                    onChange={(e) => setKpi((k) => ({ ...k, metric: e.target.value }))}
-                    placeholder={tr("Metric")}
-                  />
-                  <Input
-                    aria-label={tr("Target")}
-                    type="number"
-                    className="num text-right"
-                    value={kpi.target}
-                    onChange={(e) => setKpi((k) => ({ ...k, target: e.target.value }))}
-                    placeholder={tr("Target")}
-                  />
-                  <Input
-                    aria-label={tr("Weight")}
-                    type="number"
-                    min="0"
-                    max="100"
-                    className="num text-right"
-                    value={kpi.weight}
-                    onChange={(e) => setKpi((k) => ({ ...k, weight: e.target.value }))}
-                    placeholder="%"
-                  />
-                  <Select
-                    aria-label={tr("Scored From")}
-                    value={kpi.source}
-                    onChange={(e) => setKpi((k) => ({ ...k, source: e.target.value }))}
-                  >
-                    <option value="">{tr("Set by hand")}</option>
-                    {SOURCES.map((s) => (
-                      <option key={s} value={s}>
-                        {tr(SOURCE_LABEL[s])}
-                      </option>
-                    ))}
-                  </Select>
-                  <div className="flex gap-2">
+                <form className="space-y-2" onSubmit={addKpi}>
+                  <KpiLineRow line={kpi} index={0} onChange={(patch) => setKpi((k) => ({ ...k, ...patch }))} />
+                  <div className="flex justify-end gap-2">
                     <Button type="submit" size="sm" loading={busy === "kpi"} disabled={kpi.metric.trim() === "" || !!busy}>
                       {tr("Add")}
                     </Button>
@@ -418,6 +379,11 @@ export function AppraisalReviewModal({
                             >
                               ✕
                             </button>
+                          )}
+                          {targetOf(l) && (
+                            <span className="block text-[11px] text-muted-foreground">
+                              {l.kind === "text" ? targetOf(l) : `${tr("Target")} ${targetOf(l)}`}
+                            </span>
                           )}
                           {workingOf(l) && (
                             <span className="block text-[11px] text-muted-foreground">{workingOf(l)}</span>
@@ -740,9 +706,9 @@ export function MyReviewCard({ review, onSaved }: { review: api.MyReview; onSave
                 <tr key={l.appraisal_id} className="border-b align-top last:border-0">
                   <td className="px-3 py-1.5">
                     <span className="font-medium text-foreground">{l.metric || "—"}</span>
-                    {l.target_value != null && (
+                    {targetOf(l) && (
                       <span className="block text-[11px] text-muted-foreground">
-                        {tr("Target")} {figure(l.target_value)}
+                        {l.kind === "text" ? targetOf(l) : `${tr("Target")} ${targetOf(l)}`}
                       </span>
                     )}
                     {shown && l.comments && <span className="block text-[11px] text-muted-foreground">{l.comments}</span>}

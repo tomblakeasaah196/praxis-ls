@@ -34,6 +34,14 @@ router.get("/departments", requirePermission(M, "view"), controller.departments)
  * starting a round copies it, and editing one never changes a round already
  * started. Declared before `/:id`. */
 router.get("/templates", requirePermission(M, "view"), controller.listTemplates);
+/* One template per role (owner, 17 Dec 2026). `missing-roles` lists the roles
+ * held by active staff with no template; `fill` gives each one from the shared
+ * role library (or a one-off Praxis AI draft kept there for every company);
+ * `draft` proposes one role's KPIs for HR to edit, and saves nothing. All
+ * `edit`, like the templates they make. Declared before `/:templateId`. */
+router.get("/templates/missing-roles", requirePermission(M, "view"), controller.missingRoles);
+router.post("/templates/fill", requirePermission(M, "edit"), controller.fillRoles);
+router.post("/templates/draft", requirePermission(M, "edit"), validator.templateDraft, controller.draftTemplate);
 router.post("/templates", requirePermission(M, "edit"), validator.template, controller.createTemplate);
 router.put("/templates/:templateId", requirePermission(M, "edit"), validator.template, controller.updateTemplate);
 router.delete("/templates/:templateId", requirePermission(M, "edit"), controller.removeTemplate);

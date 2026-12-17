@@ -220,6 +220,22 @@ describe("once released", () => {
     expect(screen.queryByText(/\.0{2}/)).not.toBeInTheDocument();
   });
 
+  // PRF-03 and PRF-05 (16 Dec 2026): a target reads with its unit, and a KPI in
+  // words shows what good looks like instead of a figure.
+  it("reads each target with its unit, and a KPI in words by what good looks like", () => {
+    show({
+      ...OPEN,
+      lines: [
+        { ...LINE, metric: "First response", target_value: "1.0000", target_unit: "hours" },
+        { ...LINE, appraisal_id: "a2", metric: "On time", target_value: "80.0000", target_unit: "percent" },
+        { ...LINE, appraisal_id: "a3", metric: "Client care", kind: "text", target_value: null, target_text: "Keeps clients informed" },
+      ],
+    } as unknown as MyReview);
+    expect(screen.getByText("Target 1 hour")).toBeInTheDocument();
+    expect(screen.getByText("Target 80 %")).toBeInTheDocument();
+    expect(screen.getByText("Keeps clients informed")).toBeInTheDocument();
+  });
+
   it("names the review's state in words, never the stored code", () => {
     show({ ...RELEASED, status: "DISPUTED", action: null, employee_comment: "No." });
     expect(screen.getByText("Disputed")).toBeInTheDocument();

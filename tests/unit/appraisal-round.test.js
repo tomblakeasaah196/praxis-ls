@@ -115,7 +115,7 @@ describe("what an employee may see (shapeMine)", () => {
   it("shows targets and their own self-rating while the round is open, and nothing scored", () => {
     const out = round.shapeMine(base, [line({ self_rating: "4" })]);
     expect(Object.keys(out.lines[0]).sort()).toEqual(
-      ["appraisal_id", "metric", "scale_max", "self_note", "self_rating", "target_value", "weight"].sort(),
+      ["appraisal_id", "metric", "kind", "scale_max", "self_note", "self_rating", "target_value", "target_unit", "target_text", "weight"].sort(),
     );
     expect(out.scores_visible).toBe(false);
     for (const hidden of ["overall_score", "band", "manager_comment", "training", "ai_summary"]) {
@@ -211,7 +211,7 @@ describe("validators", () => {
   });
 
   it("a template line must name a metric and a known auto source", () => {
-    const t = { name: "Drivers", job_title: "Driver", lines: [{ metric: "Deliveries" }] };
+    const t = { name: "Drivers", job_title: "Driver", lines: [{ metric: "Deliveries", weight: 100 }] };
     expect(run(validator.template, t).err).toBeNull();
     expect(run(validator.template, { ...t, lines: [{ metric: " " }] }).err).not.toBeNull();
     expect(run(validator.template, { ...t, lines: [{ metric: "X", auto_source: "mood" }] }).err).not.toBeNull();
@@ -243,11 +243,15 @@ describe("createRound", () => {
   ];
 
   function clientFor({ people, templatesRows = TEMPLATES }) {
+    // Each read of the templates may differ (a role filled between them).
+    const reads = Array.isArray(templatesRows[0]) ? templatesRows : [templatesRows];
+    let read = 0;
     return fake([
+      [/^(BEGIN|COMMIT|ROLLBACK)$/, { rows: [] }],
       [/FROM employee e/, { rows: people }],
       [/SELECT 1 FROM appraisal_cycle WHERE code/, { rows: [] }],
       [/INSERT INTO appraisal_cycle/, (_s, p) => ({ rows: [{ appraisal_cycle_id: "c-1", code: p[0], name: p[1], starts_on: p[2], ends_on: p[3], status: "OPEN" }] })],
-      [/FROM kpi_template t/, { rows: templatesRows }],
+      [/FROM kpi_template t/, () => ({ rows: reads[Math.min(read++, reads.length - 1)] })],
       [/INSERT INTO kpi_target/, (_s, p) => ({ rows: [{ kpi_target_id: `kt-${p[0]}` }] })],
       [/INSERT INTO appraisal \(/, { rows: [] }],
       [/INSERT INTO appraisal_review/, { rows: [] }],
@@ -256,28 +260,58 @@ describe("createRound", () => {
 
   const DATA = { name: "H1 Review", starts_on: "2026-01-01", ends_on: "2026-06-30" };
 
-  it("opens the round, copies each person's template, and tells those who got targets", async () => {
-    const client = clientFor({
-      people: [
-        { employee_id: "e-1", full_name: "Ama", job_title: "Driver" },
-        { employee_id: "e-2", full_name: "Paul", job_title: "Accountant" },
-      ],
-    });
-    const out = await round.createRound(client, { data: DATA, actor: { user_id: "u-9" } });
+  const noFill = jest.fn(async () => ({ added: [], unfilled: [] }));
+  const DEFAULT = { kpi_template_id: "t-default", name: "Company Default", job_title: null, is_default: true, lines: [{ metric: "Quality of Work" }] };
+  const ACCOUNTANT = { kpi_template_id: "t-acc", name: "Accountant", job_title: "Accountant", is_default: false, lines: [{ metric: "Books closed" }] };
+  const AMA = { employee_id: "e-1", full_name: "Ama", job_title: "Driver" };
+  const PAUL = { employee_id: "e-2", full_name: "Paul", job_title: "Accountant" };
+
+  it("fills a role with no template first, then gives everyone a review and tells everyone", async () => {
+    const fillRoles = jest.fn(async () => ({ added: [{ job_title: "Accountant", origin: "library" }], unfilled: [] }));
+    const client = clientFor({ people: [AMA, PAUL], templatesRows: [TEMPLATES, [...TEMPLATES, ACCOUNTANT]] });
+    const out = await round.createRound(client, { data: DATA, actor: { user_id: "u-9" }, fillRoles });
+    expect(fillRoles).toHaveBeenCalledWith(client, { titles: ["Accountant"], actor: { user_id: "u-9" } });
     expect(out.cycle).toMatchObject({ status: "OPEN", code: "H1-REVIEW-2026" });
     expect(out.employees).toBe(2);
-    expect(out.with_targets).toBe(1);
-    // Paul has no template and there is no default: listed back, not given an empty review.
-    expect(out.without_targets).toEqual([{ employee_id: "e-2", full_name: "Paul", job_title: "Accountant" }]);
-    expect(notify.tellOpened).toHaveBeenCalledWith(client, expect.objectContaining({ employeeIds: ["e-1"] }));
+    expect(out.with_targets).toBe(2);
+    expect(out.without_targets).toEqual([]);
+    expect(out.roles_added).toEqual([{ job_title: "Accountant", origin: "library" }]);
+    expect(notify.tellOpened).toHaveBeenCalledWith(client, expect.objectContaining({ employeeIds: ["e-1", "e-2"] }));
     const reviews = client.calls.filter((c) => /INSERT INTO appraisal_review/.test(c.sql));
-    expect(reviews).toHaveLength(1);
-    expect(reviews[0].params).toEqual(["c-1", "e-1"]);
+    expect(reviews.map((r) => r.params)).toEqual([["c-1", "e-1"], ["c-1", "e-2"]]);
+    // The round's own writes are one transaction.
+    expect(client.calls.some((c) => c.sql === "BEGIN")).toBe(true);
+    expect(client.calls.some((c) => c.sql === "COMMIT")).toBe(true);
+  });
+
+  it("puts a role nothing could fill on the company default, and says so", async () => {
+    const fillRoles = jest.fn(async () => ({ added: [], unfilled: ["Accountant"] }));
+    const client = clientFor({ people: [AMA, PAUL], templatesRows: [...TEMPLATES, DEFAULT] });
+    const out = await round.createRound(client, { data: DATA, actor: {}, fillRoles });
+    expect(out.with_targets).toBe(2);
+    expect(out.by_default).toEqual([{ employee_id: "e-2", full_name: "Paul", job_title: "Accountant" }]);
+    const copied = client.calls.filter((c) => /INSERT INTO kpi_target/.test(c.sql)).map((c) => c.params[4]);
+    expect(copied).toEqual(["t-driver", "t-default"]);
+  });
+
+  it("refuses a round that would leave anyone out, names them, and writes no round", async () => {
+    const client = clientFor({ people: [AMA, PAUL] });
+    await expect(round.createRound(client, { data: DATA, actor: {}, fillRoles: noFill }))
+      .rejects.toMatchObject({ code: "NO_TEMPLATE", status: 422, message: expect.stringMatching(/leave out Paul/) });
+    expect(client.calls.some((c) => /INSERT INTO appraisal_cycle/.test(c.sql))).toBe(false);
+    expect(notify.tellOpened).not.toHaveBeenCalled();
+  });
+
+  it("copies the kind, the unit and the words of each KPI onto the person", async () => {
+    const client = clientFor({ people: [AMA] });
+    await round.createRound(client, { data: DATA, actor: {}, fillRoles: noFill });
+    const insert = client.calls.find((c) => /INSERT INTO kpi_target/.test(c.sql));
+    expect(insert.sql).toMatch(/l\.kind,l\.target_value,l\.target_unit,l\.target_text/);
   });
 
   it("starts the round Open: there is no Draft to choose", async () => {
     const client = clientFor({ people: [{ employee_id: "e-1", full_name: "Ama", job_title: "Driver" }] });
-    await round.createRound(client, { data: DATA, actor: {} });
+    await round.createRound(client, { data: DATA, actor: {}, fillRoles: noFill });
     const insert = client.calls.find((c) => /INSERT INTO appraisal_cycle/.test(c.sql));
     expect(insert.sql).toMatch(/'OPEN'/);
   });
@@ -291,12 +325,12 @@ describe("createRound", () => {
 
   it("scopes by department, case-insensitively, or by the people picked", async () => {
     let client = clientFor({ people: [{ employee_id: "e-1", full_name: "Ama", job_title: "Driver" }] });
-    await round.createRound(client, { data: { ...DATA, scope: { mode: "departments", departments: [" Finance "] } }, actor: {} });
+    await round.createRound(client, { data: { ...DATA, scope: { mode: "departments", departments: [" Finance "] } }, actor: {}, fillRoles: noFill });
     expect(client.calls[0].sql).toMatch(/lower\(e\.department::text\) = ANY/);
     expect(client.calls[0].params[0]).toEqual(["finance"]);
 
     client = clientFor({ people: [{ employee_id: "e-1", full_name: "Ama", job_title: "Driver" }] });
-    await round.createRound(client, { data: { ...DATA, scope: { mode: "people", employee_ids: ["e-1"] } }, actor: {} });
+    await round.createRound(client, { data: { ...DATA, scope: { mode: "people", employee_ids: ["e-1"] } }, actor: {}, fillRoles: noFill });
     expect(client.calls[0].sql).toMatch(/e\.employee_id = ANY/);
   });
 });

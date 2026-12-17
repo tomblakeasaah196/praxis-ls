@@ -1,6 +1,7 @@
 "use strict";
 const { z } = require("zod");
 const { AppError } = require("../../../utils/errors");
+const kpi = require("./appraisal.kpi");
 
 const create = z.object({
   kpi_target_id: z.string().guid().optional(),
@@ -51,22 +52,41 @@ const cycleStatus = z.object({
   status: z.enum(["SCORING", "RELEASED", "CLOSED"]),
 });
 
-/** One KPI line: on a template, or on a person's targets. */
+/**
+ * One KPI line: on a template, or on a person's targets. A number (a target in
+ * a unit, perhaps scored from evidence) or words (what good looks like, rated
+ * by hand). The service makes the two consistent (appraisal.kpi.cleanLine).
+ */
 const kpiLine = z.object({
   metric: z.string().trim().min(1).max(160),
+  kind: z.enum(kpi.KINDS).optional(),
   target_value: z.number().nullable().optional(),
+  target_unit: z.enum(kpi.UNITS).nullable().optional(),
+  target_text: z.string().trim().max(500).nullable().optional(),
   weight: z.number().min(0).max(100).nullable().optional(),
-  auto_source: z.enum(["attendance_punctuality", "attendance_absence", "rule_breaches", "training_completion", "kpi_attainment"]).nullable().optional(),
+  auto_source: z.enum(kpi.SOURCES).nullable().optional(),
   scale_max: z.number().positive().max(100).optional(),
 });
 const target = kpiLine.extend({ employee_id: z.string().guid() });
 const targetUpdate = kpiLine.partial();
-const template = z.object({
-  name: z.string().trim().min(1).max(120),
-  job_title: z.string().trim().max(120).nullable().optional(),
-  is_default: z.boolean().optional(),
-  lines: z.array(kpiLine).max(30),
-});
+/** A template: every KPI weighted, and the weights add up to 100. */
+const template = z
+  .object({
+    name: z.string().trim().min(1).max(120),
+    job_title: z.string().trim().max(120).nullable().optional(),
+    is_default: z.boolean().optional(),
+    // Where it came from, when HR saves a proposal: shown on the template.
+    origin: z.enum(["manual", "library", "ai"]).optional(),
+    lines: z.array(kpiLine).min(1).max(30),
+  })
+  .superRefine((v, ctx) => {
+    const total = kpi.weightTotal(v.lines);
+    if (total !== 100) {
+      ctx.addIssue({ code: "custom", path: ["lines"], message: `Make the weights add up to 100. They add up to ${total} now.` });
+    }
+  });
+/** Draft with AI: a proposal for one job title, saved only when HR presses Save. */
+const templateDraft = z.object({ job_title: z.string().trim().min(1).max(120) });
 
 /** The employee's own rating of one of their KPI lines (`null` clears it). */
 const selfRate = z.object({
@@ -105,7 +125,7 @@ const scoreRun = z.object({ employee_id: z.string().guid().optional() });
 const update = create.partial();
 // AI-facing: the record id travels IN the payload — the copilot has no route param.
 const aiUpdate = update.extend({ appraisal_id: z.string().guid() });
-const schemas = { create, update, reward, cycle, cycleStatus, reviewOpen, reviewSubmit, lineRate, reviewRespond, scoreRun, aiUpdate, target, targetUpdate, template, selfRate };
+const schemas = { create, update, reward, cycle, cycleStatus, reviewOpen, reviewSubmit, lineRate, reviewRespond, scoreRun, aiUpdate, target, targetUpdate, template, templateDraft, selfRate };
 
 const mw = (k) => (req, _res, next) => {
   const p = schemas[k].safeParse(req.body);
@@ -128,6 +148,7 @@ module.exports = {
   target: mw("target"),
   targetUpdate: mw("targetUpdate"),
   template: mw("template"),
+  templateDraft: mw("templateDraft"),
   selfRate: mw("selfRate"),
   schemas,
 };
