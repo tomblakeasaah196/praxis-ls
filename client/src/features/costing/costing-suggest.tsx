@@ -181,6 +181,7 @@ function LineRow({
 
 export function SuggestDialog({
   dossierId,
+  quoteRequestId = null,
   currency,
   exchangeRate = 1,
   /** Codes already on the sheet. Suggest TOPS UP: a charge you have already is
@@ -190,7 +191,10 @@ export function SuggestDialog({
   onImport,
   onClose,
 }: {
-  dossierId: string;
+  /** The file whose service the charges come from, or null for a sheet priced
+   *  for a request before any file (ENG-04), which reads the request's. */
+  dossierId: string | null;
+  quoteRequestId?: string | null;
   currency: string;
   /** The sheet's one rate (1 <currency> = rate XAF); prices arrive converted. */
   exchangeRate?: number;
@@ -207,11 +211,13 @@ export function SuggestDialog({
   // choice to make before you can see anything).
   const res = useResource(
     () =>
-      api.suggestCostingLines(dossierId, "FULL", {
-        currency,
-        exchangeRateToXaf: exchangeRate,
-      }),
-    [dossierId, currency, exchangeRate],
+      api.suggestCostingLines(
+        dossierId,
+        "FULL",
+        { currency, exchangeRateToXaf: exchangeRate },
+        quoteRequestId,
+      ),
+    [dossierId, quoteRequestId, currency, exchangeRate],
   );
   const d = res.data;
 

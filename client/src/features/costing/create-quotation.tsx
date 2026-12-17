@@ -97,7 +97,7 @@ export function CreateQuotationButton({
   );
 }
 
-function CreateQuotationDialog({ costingId, onClose }: { costingId: string; onClose: () => void }) {
+export function CreateQuotationDialog({ costingId, onClose }: { costingId: string; onClose: () => void }) {
   const navigate = useNavigate();
   const toast = useToast();
   const preview = useResource(() => quotationFromCostingPreview(costingId), [costingId]);

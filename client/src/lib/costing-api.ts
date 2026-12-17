@@ -50,6 +50,19 @@ export type CostingLine = {
   client_heading_fr?: string | null;
   client_heading_en?: string | null;
 };
+/** The request a file-less sheet prices (costing.repo requestForCosting). */
+export type CostingRequestSource = {
+  quote_request_id: string;
+  ref: string | null;
+  lead_id: string | null;
+  client_id: string | null;
+  client_name: string | null;
+  service_type_id: string | null;
+  service_type_key: string | null;
+  service_name_en: string | null;
+  service_name_fr: string | null;
+};
+
 export type Costing = {
   costing_id: string;
   ref?: string | null;
@@ -107,6 +120,9 @@ export type Costing = {
   locked_at?: string | null;
   /** Joined by the registry query for the list columns. */
   dossier_ref?: string | null;
+  /** ENG-04: the request a sheet with no file yet prices. */
+  quote_request_id?: string | null;
+  request_ref?: string | null;
   client_name?: string | null;
   service_type_key?: string | null;
   service_name_en?: string | null;
@@ -119,6 +135,15 @@ export type Costing = {
    *  RESPONSE (FRONTEND_GUIDE §3.11), because a sheet opened from a pasted link
    *  has a uuid and nothing else. Present on GET /costings/:id. */
   file?: CostingFile | null;
+  /** ENG-04: a sheet priced for a request before any file names it here. */
+  request?: CostingRequestSource | null;
+  /** ENG-04: the ask this sheet answers, if Operations price it from the queue. */
+  costing_request?: {
+    costing_request_id: string;
+    status: "OPEN" | "IN_PROGRESS" | "PRICED" | "CANCELLED";
+    due_at: string | null;
+    priced_at: string | null;
+  } | null;
   /** The file's equipment, one entry per container type with its count — the
    *  same rows marks & numbers is generated from. */
   containers?: {
@@ -334,14 +359,17 @@ export type CostingSuggestion = {
 /** The sheet a price is put INTO — its currency and its one rate to XAF. */
 export type SheetFx = { currency: string; exchangeRateToXaf: number };
 
+/** From the file's service, or (ENG-04, no file yet) the request's. */
 export const suggestCostingLines = (
-  dossierId: string,
+  dossierId: string | null,
   tier: "BASIC" | "ADVANCED" | "FULL" = "FULL",
   sheet?: SheetFx,
+  quoteRequestId?: string | null,
 ) =>
   tenant<CostingSuggestion>(
     `/costings/suggest${qs({
-      dossier_id: dossierId,
+      dossier_id: dossierId || undefined,
+      quote_request_id: dossierId ? undefined : quoteRequestId || undefined,
       tier,
       currency: sheet?.currency,
       exchange_rate_to_xaf: sheet?.exchangeRateToXaf,

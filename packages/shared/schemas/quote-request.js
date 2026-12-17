@@ -219,6 +219,12 @@ const fromChat = z.object({
   document_kind: z.enum(DOCUMENT_KINDS).optional().nullable(),
 }).strict();
 
+/** "File on the request" — a file the company sent by mail, on a thread bound to its lead or the request, linked, not copied. */
+const fromMail = z.object({
+  email_attachment_id: z.string().guid(),
+  document_kind: z.enum(DOCUMENT_KINDS).optional().nullable(),
+}).strict();
+
 /** "Who is this?" — the client a requester's address belongs to. */
 const clientMatchQuery = z.object({ email: z.string().trim().email().max(255) });
 
@@ -239,6 +245,8 @@ const aiFileFromChat = z.object({
   chat_attachment_id: z.string().guid(),
   document_kind: z.enum(DOCUMENT_KINDS).optional().nullable(),
 });
+const aiFileFromMail = fromMail.extend({ quote_request_id: z.string().guid() });
+const aiById = z.object({ quote_request_id: z.string().guid() }).strict();
 
 /* ── the public website ───────────────────────────────────────────────────── */
 
@@ -419,12 +427,15 @@ module.exports = {
   markWon,
   attachment,
   fromChat,
+  fromMail,
   clientMatchQuery,
   aiMoveStage,
   aiMarkLost,
   aiMarkWon,
   aiLinkClient,
   aiFileFromChat,
+  aiFileFromMail,
+  aiById,
   publicQuote,
   quoteAnswers,
   portalCreate,

@@ -1,41 +1,22 @@
 /**
- * Which Leads view opens, and what an empty one says (CRM-02).
+ * Which Leads view opens, and what an empty one says (CRM-02, ENG-07).
  *
  * Leads used to open on My Next Steps. For someone with no next step of their
  * own that list is empty, and the CEO read "zero leads" while All Open held
- * them. Now the page opens on All Open, or on the view this person last chose
- * on this device. And an empty view counts the others, so it can say
- * "Nothing in My Next Steps. 3 in All Open" and switch in one click.
+ * them. Then it remembered the last view per device. Now it always opens on
+ * All, the whole pipeline, and Mine is one click (owner 17/12/2026). An empty
+ * view counts the others, so it can say "Nothing in Mine. 3 in All" and switch
+ * in one click.
  */
 import { tr, tv } from "@/lib/i18n";
 import { VIEW_LABEL, type LeadView } from "@/lib/lead-api";
 
-const KEY = "praxis.sales.leads.view";
 export const DEFAULT_LEAD_VIEW: LeadView = "open";
-
-/** The view to open on: the last one chosen here, else All Open. */
-export function initialLeadView(valid: readonly LeadView[]): LeadView {
-  try {
-    const saved = localStorage.getItem(KEY) as LeadView | null;
-    if (saved && valid.includes(saved)) return saved;
-  } catch {
-    /* @silent:storage — private window or blocked site data: All Open. */
-  }
-  return DEFAULT_LEAD_VIEW;
-}
-
-export function rememberLeadView(view: LeadView): void {
-  try {
-    localStorage.setItem(KEY, view);
-  } catch {
-    /* @silent:storage — the choice simply is not kept on this device. */
-  }
-}
 
 /** The views worth pointing at from an empty one: never Archived, never itself. */
 export function otherLeadViews(current: LeadView, all: readonly LeadView[]): LeadView[] {
   const rest = all.filter((v) => v !== current && v !== "archived");
-  // All Open first: it is the one a reader most likely meant.
+  // All first: it is the one a reader most likely meant.
   return [...rest.filter((v) => v === "open"), ...rest.filter((v) => v !== "open")];
 }
 

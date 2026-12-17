@@ -294,7 +294,10 @@ describe("New Quotation for a prospect", () => {
       </Routes>,
       { path: "/sales/leads/l1" },
     );
-    fireEvent.click(await screen.findByRole("button", { name: "New Quotation" }));
+    // New Quotation lives behind the record's ⋯ menu: the header keeps one
+    // main button (the Next Move) and the composer icon.
+    await userEvent.click(await screen.findByRole("button", { name: "Company Actions" }));
+    await userEvent.click(await screen.findByRole("menuitem", { name: "New Quotation" }));
     await waitFor(() => expect(writes("/quotations")).toHaveLength(1));
     expect(writes("/quotations")[0].body).toEqual({ lead_id: "l1", client_id: null, quote_request_id: null });
     await waitFor(() => expect(screen.getByTestId("where").textContent).toBe(`/sales/quotations/${NEXT}`));

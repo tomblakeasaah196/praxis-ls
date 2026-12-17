@@ -394,7 +394,7 @@ async function assertValidator(client, userId) {
 }
 
 async function createDraft(client, { data, actor = {} }) {
-  await assertNoLiveCosting(client, data.dossier_id);
+  if (data.dossier_id) await assertNoLiveCosting(client, data.dossier_id);
   await assertValidator(client, data.validator_id);
   const rate = await resolveRate(client, {
     currencyCode: data.currency, explicit: data.exchange_rate_to_xaf,
@@ -402,7 +402,9 @@ async function createDraft(client, { data, actor = {} }) {
   await client.query("BEGIN");
   try {
     const costing = await repo.insert(client, {
-      dossier_id: data.dossier_id, currency: data.currency || "XAF",
+      dossier_id: data.dossier_id || null, currency: data.currency || "XAF",
+      // ENG-04: a costing Operations price for a request, before any file.
+      quote_request_id: data.quote_request_id || null,
       // §2.2: margin_percent is deprecated and never written — costing stops
       // at HT/VAT/TTC; margin belongs to margin_simulation + quotation.
       exchange_rate_to_xaf: rate, status: "DRAFT",
@@ -418,6 +420,48 @@ async function createDraft(client, { data, actor = {} }) {
     await client.query("COMMIT");
     return get(client, costing.costing_id);
   } catch (err) { await client.query("ROLLBACK"); throw err; }
+}
+
+/**
+ * The costing a costing request is priced in (ENG-04): a DRAFT with no
+ * operations file, pointing at the request. One live one per request
+ * (`uq_costing_one_live_per_request`); asked twice, the first is returned.
+ * Runs on the caller's transaction (costing_request.start owns it), so it does
+ * not open its own.
+ */
+async function createForRequest(client, { quoteRequestId, actor = {} }) {
+  const existing = await repo.liveForRequest(client, quoteRequestId);
+  if (existing) return existing;
+  const rate = await resolveRate(client, { currencyCode: "XAF" });
+  const costing = await repo.insert(client, {
+    dossier_id: null, quote_request_id: quoteRequestId, currency: "XAF",
+    exchange_rate_to_xaf: rate, status: "DRAFT",
+  });
+  await persistTotals(client, costing.costing_id, rate);
+  await audit(client, {
+    actorUserId: actor.user_id || null, action: events.CREATED, moduleKey: events.MODULE,
+    entityRef: "costing:" + costing.costing_id, after: { ...costing, source: "costing_request" },
+  });
+  return costing;
+}
+
+/**
+ * A won request's costing moves to the file the win opened (ENG-04): the
+ * request's costing becomes the file's one costing, as if it had been priced
+ * there. Skipped, never failed, when the file already has a live costing (one
+ * per file) or the request has none. Returns the costing moved, or null.
+ */
+async function attachToFile(client, { quoteRequestId, dossierId }) {
+  if (!quoteRequestId || !dossierId) return null;
+  const live = await repo.liveForRequest(client, quoteRequestId);
+  if (!live) return null;
+  if (await repo.liveForDossier(client, dossierId)) return null;
+  const moved = await repo.update(client, live.costing_id, { dossier_id: dossierId });
+  await audit(client, {
+    actorUserId: null, action: events.UPDATED, moduleKey: events.MODULE, entityRef: "costing:" + live.costing_id,
+    before: { dossier_id: null }, after: { dossier_id: dossierId, source: "request_won" },
+  });
+  return moved;
 }
 
 async function updateDraft(client, { id, patch = {}, lines = null, actor = {} }) {
@@ -465,6 +509,22 @@ async function updateDraft(client, { id, patch = {}, lines = null, actor = {} })
 }
 
 /**
+ * The corporate entity a sheet is numbered under: its file's, else (ENG-04, a
+ * costing priced for a request) the request's, its company's, or the tenant's
+ * only entity.
+ */
+async function entityForCosting(client, costing) {
+  if (costing.dossier_id) {
+    const { rows } = await client.query("SELECT entity_id FROM dossier_visible WHERE dossier_id = $1", [costing.dossier_id]);
+    return (rows[0] && rows[0].entity_id) || null;
+  }
+  const source = costing.quote_request_id ? await repo.requestForCosting(client, costing.quote_request_id) : null;
+  if (source && source.entity_id) return source.entity_id;
+  const { rows } = await client.query("SELECT entity_id FROM corporate_entity WHERE is_active IS NOT false LIMIT 2");
+  return rows.length === 1 ? rows[0].entity_id : null;
+}
+
+/**
  * Mint the sheet's reference, once, when it first leaves the author's desk.
  *
  * At create would burn a sequence number on every abandoned draft; at approval
@@ -478,8 +538,7 @@ async function updateDraft(client, { id, patch = {}, lines = null, actor = {} })
  */
 async function ensureDocNumber(client, costing) {
   if (costing.doc_number) return costing.doc_number;
-  const { rows } = await client.query("SELECT entity_id FROM dossier_visible WHERE dossier_id = $1", [costing.dossier_id]);
-  const entityId = rows[0] && rows[0].entity_id;
+  const entityId = await entityForCosting(client, costing);
   if (!entityId) {
     logger.warn({ costing_id: costing.costing_id }, "costing submitted on a file with no corporate entity; reference not allocated");
     return null;
@@ -788,6 +847,15 @@ async function get(client, id, { lang = "en" } = {}) {
   costing.file = costing.dossier_id
     ? await repo.dossierForCosting(client, costing.dossier_id)
     : null;
+  // ENG-04: a sheet priced for a request before any file names that request,
+  // its company and its service, so the editor says what it is pricing.
+  costing.request = !costing.dossier_id && costing.quote_request_id
+    ? await repo.requestForCosting(client, costing.quote_request_id)
+    : null;
+  // The ask it answers, if any: the editor offers Send to Sales from it.
+  costing.costing_request = costing.quote_request_id
+    ? await repo.costingRequestFor(client, costing.costing_id)
+    : null;
   costing.containers = costing.dossier_id
     ? await repo.containerTypesOnFile(client, costing.dossier_id)
     : [];
@@ -915,7 +983,7 @@ const sheetOf = (q) =>
     : null;
 
 const suggestLines = (client, q = {}) =>
-  suggest.build(client, { dossierId: q.dossier_id, tier: q.tier, onDate: q.on_date, sheet: sheetOf(q) });
+  suggest.build(client, { dossierId: q.dossier_id, quoteRequestId: q.quote_request_id, tier: q.tier, onDate: q.on_date, sheet: sheetOf(q) });
 
 /**
  * The rate a costing in `currency` should default to — the Currencies module's
@@ -1142,7 +1210,7 @@ async function nudge(client, { id, actor = {} }) {
 }
 
 module.exports = {
-  createDraft, updateDraft, setStatus, unlockTransition, get, budget,
+  createDraft, createForRequest, attachToFile, updateDraft, setStatus, unlockTransition, get, budget,
   list, listPaged, kpis, suggestLines, priceLine, fxRate, gate, nudge,
   validatorCandidates: (client) => repo.validatorCandidates(client),
   /* Exported for the unit tests: the rate a sheet is stamped with. */

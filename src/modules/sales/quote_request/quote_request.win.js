@@ -47,6 +47,13 @@ const { logger } = require("../../../config/logger");
 
 const ref = (id) => "quote_request:" + id;
 const leads = () => require("../lead/lead.service");
+const costings = () => require("../../costing/costing/costing.service");
+const costingRequests = () => require("../../costing/costing_request/costing_request.service");
+
+/** True when the request carries file fields worth handing to the file. */
+function hasDetails(v) {
+  return Boolean(v) && typeof v === "object" && Object.keys(v).length > 0;
+}
 
 /** Run `fn` under a savepoint: a refusal rolls back this step and is returned, not thrown. */
 async function step(client, name, fn) {
@@ -193,16 +200,27 @@ async function win(client, { id, via = "MANUAL", quotationId = null, entityId = 
             title: fileTitle(request, lead && lead.company_name),
             owner_sales_id: request.owner_user_id || null,
             ...routeOf(request),
+            // ENG-04: the file fields Sales filled in when costing was
+            // requested open the file with them, so nothing is typed twice.
+            ...(hasDetails(request.file_details) ? { details: request.file_details } : {}),
           },
           actor,
         }));
       if (opened.ok) {
         created = opened.out;
         request = await repo.update(client, id, { dossier_id: created.dossier_id });
+        // ENG-04: the costing Operations priced for the request becomes the
+        // file's costing. A refusal leaves it on the request, never the win.
+        await step(client, "win_attach_costing", () =>
+          costings().attachToFile(client, { quoteRequestId: id, dossierId: created.dossier_id }));
       } else {
         dossierError = opened.err;
       }
     }
+
+    // A costing request still on Operations' desk is moot once the deal is won.
+    await step(client, "win_settle_costing_request", () =>
+      costingRequests().settleForRequest(client, { quoteRequestId: id, actor }));
 
     // 4. Said and recorded.
     await emitEvent(client, {

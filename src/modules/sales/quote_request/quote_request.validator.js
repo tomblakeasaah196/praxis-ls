@@ -21,6 +21,7 @@ const schemas = {
   markWon: quoteRequest.markWon,
   attachment: quoteRequest.attachment,
   fromChat: quoteRequest.fromChat,
+  fromMail: quoteRequest.fromMail,
   clientMatch: quoteRequest.clientMatchQuery,
   // AI-facing variants carry quote_request_id in the payload.
   aiMoveStage: quoteRequest.aiMoveStage,
@@ -28,6 +29,8 @@ const schemas = {
   aiMarkWon: quoteRequest.aiMarkWon,
   aiLinkClient: quoteRequest.aiLinkClient,
   aiFileFromChat: quoteRequest.aiFileFromChat,
+  aiFileFromMail: quoteRequest.aiFileFromMail,
+  aiById: quoteRequest.aiById,
 };
 
 const mw = (k) => (req, _res, next) => {
@@ -52,6 +55,7 @@ module.exports = {
   markWon: mw("markWon"),
   attachment: mw("attachment"),
   fromChat: mw("fromChat"),
+  fromMail: mw("fromMail"),
   clientMatch: mwQuery("clientMatch"),
   schemas,
   INTAKE_CHANNEL: quoteRequest.INTAKE_CHANNELS,

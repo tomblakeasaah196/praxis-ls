@@ -1656,6 +1656,9 @@ export declare namespace quoteRequest {
   const fromChat: z.ZodType<
     { chat_attachment_id: string; document_kind?: QuoteDocumentKind | null }, unknown
   >;
+  const fromMail: z.ZodType<
+    { email_attachment_id: string; document_kind?: QuoteDocumentKind | null }, unknown
+  >;
   const clientMatchQuery: z.ZodType<{ email: string }, unknown>;
   // The remaining shapes (convert, attachment, the AI variants, publicQuote,
   // portalCreate, portalDocumentUpload) are read by the API only; typed loosely
@@ -1666,6 +1669,8 @@ export declare namespace quoteRequest {
   const aiMarkWon: z.ZodTypeAny;
   const aiLinkClient: z.ZodTypeAny;
   const aiFileFromChat: z.ZodTypeAny;
+  const aiFileFromMail: z.ZodTypeAny;
+  const aiById: z.ZodTypeAny;
   const publicQuote: z.ZodTypeAny;
   const portalCreate: z.ZodTypeAny;
   const portalDocumentUpload: z.ZodTypeAny;
@@ -1711,13 +1716,38 @@ export type LeadActivity = {
   quote_request_id?: string | null;
 };
 
+export type CostingRequestStatus = "OPEN" | "IN_PROGRESS" | "PRICED" | "CANCELLED";
+
+/** Request Costing (ENG-04): what Sales sends Operations. */
+export type CostingRequestCreate = {
+  quote_request_id: string;
+  due_at: string;
+  assigned_to?: string | null;
+  watcher_ids?: string[];
+  note?: string;
+  file_details?: Record<string, unknown>;
+};
+
+export declare namespace costingRequest {
+  const STATUSES: ReadonlyArray<CostingRequestStatus>;
+  const VIEWS: ReadonlyArray<"open" | "mine" | "priced" | "all">;
+  /** Working days the deadline defaults to. */
+  const DEFAULT_DAYS: number;
+  const create: z.ZodType<CostingRequestCreate, unknown>;
+  const assign: z.ZodType<{ assigned_to?: string | null }, unknown>;
+  // Read by the API only.
+  const listQuery: z.ZodTypeAny;
+  const aiAssign: z.ZodTypeAny;
+  const aiById: z.ZodTypeAny;
+}
+
 export declare namespace lead {
   const STATUSES: ReadonlyArray<"OPEN" | "ARCHIVED">;
   const SOURCES: ReadonlyArray<LeadSource>;
   const CLIENT_TYPES: ReadonlyArray<LeadClientType>;
   const ACTIVITY_KINDS: ReadonlyArray<LeadActivityKind>;
-  /** The list's chips; My Next Steps ("mine") is the default. */
-  const VIEWS: ReadonlyArray<"mine" | "open" | "prospects" | "clients" | "archived">;
+  /** The list's chips; All ("open", the pipeline) is the default (ENG-07). */
+  const VIEWS: ReadonlyArray<"open" | "mine" | "prospects" | "clients" | "archived">;
   const DUE: ReadonlyArray<"today" | "overdue">;
   /** "Call back": the next step a capture proposes when nothing is changed. */
   const DEFAULT_NEXT_STEP_ACTION: string;
@@ -1742,6 +1772,8 @@ export declare namespace lead {
   const aiNextStep: z.ZodTypeAny;
   const aiArchive: z.ZodTypeAny;
   const aiMakeClient: z.ZodTypeAny;
+  // Read by the API only.
+  const documentRequestQuery: z.ZodTypeAny;
 }
 
 export type QuotationFromCosting = {

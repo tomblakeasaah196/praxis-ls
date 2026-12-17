@@ -253,6 +253,7 @@ const VERB_FR: Record<string, string> = {
   attached: "Ajout",
   unpublished: "Dépublication",
   started: "Début",
+  priced: "Chiffrage",
   recorded: "Enregistrement",
   raised: "Signalement",
   opened: "Ouverture",

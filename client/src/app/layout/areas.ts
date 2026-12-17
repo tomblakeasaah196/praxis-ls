@@ -285,6 +285,8 @@ export const AREAS: Area[] = [
     basePath: "/costing",
     sections: [
       { key: "costing", label: "Costing" },
+      // ENG-04: Sales' asks to price a request before any file exists.
+      { key: "requests", label: "Costing Requests" },
       { key: "cost-tracking", label: "Cost Tracking" },
       { key: "reconciliation", label: "Reconciliation" },
       { key: "cash-requests", label: "Cash Requests" },

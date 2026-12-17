@@ -237,12 +237,23 @@ const typeLabel = (row) => row.container_type_en || row.container_type_fr || row
  *
  * @returns { file, tier, bands: [{ tier, lines }], counts, defaults }
  */
-async function build(client, { dossierId, tier = "FULL", onDate = null, sheet = null }) {
+async function build(client, { dossierId, quoteRequestId = null, tier = "FULL", onDate = null, sheet = null }) {
   const wanted = TIERS.includes(String(tier).toUpperCase()) ? String(tier).toUpperCase() : "FULL";
   const date = onDate || new Date().toISOString().slice(0, 10);
 
-  const file = await repo.dossierForCosting(client, dossierId);
-  if (!file) throw new AppError("NOT_FOUND", "Operations file not found", 404);
+  // ENG-04: a sheet priced for a request (no file yet) suggests from the
+  // request's service, with no containers on it yet.
+  const file = dossierId
+    ? await repo.dossierForCosting(client, dossierId)
+    : await repo.requestForCosting(client, quoteRequestId);
+  if (!file) throw new AppError("NOT_FOUND", dossierId ? "Operations file not found" : "Request not found", 404);
+  if (!file.service_type_id && !dossierId) {
+    throw new AppError(
+      "NO_SERVICE_TYPE",
+      "This request has no service yet, so there is no standard charge set to suggest. Set the service on the request first.",
+      422,
+    );
+  }
   if (!file.service_type_id) {
     // Not a 500: a file can legitimately exist before its service is chosen,
     // and the answer the caller needs is which field to go and fill.
@@ -255,7 +266,7 @@ async function build(client, { dossierId, tier = "FULL", onDate = null, sheet = 
 
   const [allItems, containers] = await Promise.all([
     repo.tieredItems(client, { serviceTypeId: file.service_type_id, tier: wanted }),
-    repo.containerTypesOnFile(client, dossierId),
+    dossierId ? repo.containerTypesOnFile(client, dossierId) : Promise.resolve([]),
   ]);
 
   // ONE line per service, not one per fulfilment mode (meeting 6, F2). 9082
@@ -264,7 +275,8 @@ async function build(client, { dossierId, tier = "FULL", onDate = null, sheet = 
   // ticked whichever came first. The file decides the preset — a client's file
   // is billed, so the débours row is offered; a file with no client is our own
   // cost — and `siblings` lets the dialog switch with one tap.
-  const context = file.client_id ? "billed" : "own";
+  // A request's sheet is priced for a company, a prospect included: billed.
+  const context = file.client_id || file.lead_id ? "billed" : "own";
   const groups = new Map();
   for (const it of allItems) {
     if (!it.sibling_group) continue;

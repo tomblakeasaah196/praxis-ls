@@ -96,6 +96,9 @@ const DETAIL = {
   // (features/comms/inbox/index.tsx) and strips it afterwards, so a refresh
   // does not reopen it. This is the shape mail-notify has always sent.
   email_thread: { path: "/comms/mail", query: "thread" },
+  // ENG-04: a costing request opens on the queue, its row highlighted. Its
+  // deadline task and every notice about it link here.
+  costing_request: { path: "/costing/requests", query: "focus" },
   // Same shape: the Support & Feedback list (features/support/support-page.tsx)
   // reads `?ticket=` as its initial selection. The ticket row has no path of
   // its own — the thread is a modal on the list, like the mail inbox.

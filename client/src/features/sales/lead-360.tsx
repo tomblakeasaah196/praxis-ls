@@ -3,10 +3,18 @@
  * decisions D2, D4, D11).
  *
  * One row per company, a Prospect until it is a Client. The header carries who
- * it is, how to reach them, and the NEXT STEP CARD with its Done button; the
- * four buttons are what a salesperson does next (New Request, Log Activity,
- * Schedule Meeting, New Quotation); the four tabs are everything that points
+ * it is, how to reach them, and the NEXT STEP CARD with its Done button. ONE
+ * main button, Next Move (lead-next-move.ts), offers the step that moves the
+ * company on; beside it the mail icon opens the Praxis composer bound to the
+ * lead (ENG-06), and every other action sits behind ⋯ (New Request, Log
+ * Activity, Schedule Meeting, Request Costing, Request Documents, New
+ * Quotation, Edit, Make Client, Archive). No avatar: a company has no picture,
+ * and initials alone only take room. The four tabs are everything that points
  * at the company (Activity, Requests, Quotations, Details).
+ *
+ * A lead comes in, and it is worked from here to the win: documents asked for
+ * and filed, costing asked of Operations (ENG-04) and quoted from, the win
+ * opening the file and the client.
  *
  * THE LOOP IS THE POINT. An open company always has a dated next step (the API
  * refuses otherwise). Done asks what happened and what is next in one write;
@@ -17,7 +25,7 @@
  * Embedded in the Leads list (desktop: the right of the split pane; phone: a
  * sheet) and mounted on its own route `/sales/leads/:leadId`, one component so
  * the two cannot drift. Money is the API's to hide: without finance
- * visibility a value arrives null and reads "—", never 0.
+ * visibility a value arrives null and reads as nothing, never 0.
  */
 import * as React from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
@@ -31,11 +39,10 @@ import { cell, dateFmt, dateTimeFmt, money } from "@/lib/format";
 import { channelLabel, serviceNameOf } from "@/lib/quote-request-api";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Avatar } from "@/components/ui/avatar";
 import { Pill, statusTone } from "@/components/ui/pill";
 import { SectionTabs } from "@/components/ui/section-tabs";
 import { MoreMenu } from "@/components/ui/more-menu";
-import { DropdownItem } from "@/components/ui/dropdown-menu";
+import { DropdownItem, DropdownSeparator } from "@/components/ui/dropdown-menu";
 import { AccessLink } from "@/components/ui/access-link";
 import { EmptyState, ErrorState, LoadingRow } from "@/components/ui/states";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -70,12 +77,37 @@ import { QuoteRequestForm } from "./quote-request-forms";
 import { useStartQuotation } from "./new-quotation";
 import { quotationHref } from "@/lib/quotation-api";
 import { CLIENT_TYPE_LABEL } from "./lead-capture";
+import { NewMessageDialog } from "@/features/comms/inbox/composer/new-message";
+import { CreateQuotationDialog } from "@/features/costing/create-quotation";
+import { RequestCostingDialog } from "./request-costing-dialog";
+import { RequestDocumentsDialog } from "./request-documents-dialog";
+import { askFor, nextMove, type NextMove } from "./lead-next-move";
+import {
+  isLive,
+  leadCostingRequests,
+  statusLabel as costingAskLabel,
+  statusTone as costingAskTone,
+  type CostingRequest,
+} from "@/lib/costing-request-api";
 
 /** The four tabs (§3.2). Their values are the `?tab=` a link can carry. */
 export const LEAD_TABS = ["Activity", "Requests", "Quotations", "Details"] as const;
 type LeadTab = (typeof LEAD_TABS)[number];
 
-type Dialogs = "done" | "log" | "step" | "archive" | "reopen" | "client" | "meeting" | "edit" | "request" | null;
+type Dialogs =
+  | "done"
+  | "log"
+  | "step"
+  | "archive"
+  | "reopen"
+  | "client"
+  | "meeting"
+  | "edit"
+  | "request"
+  | "costing"
+  | "documents"
+  | "mail"
+  | null;
 
 const TONE_TEXT: Record<"bad" | "warn", string> = {
   bad: "text-[rgb(var(--bad))]",
@@ -84,7 +116,7 @@ const TONE_TEXT: Record<"bad" | "warn", string> = {
 
 /** A date that is due: red when overdue, amber today (§3.2). */
 export function DueDate({ at, className }: { at: string | null | undefined; className?: string }) {
-  if (!at) return <span className={className}>—</span>;
+  if (!at) return null;
   const tone = dueTone(at);
   return (
     <time dateTime={at} className={cn("num", tone ? TONE_TEXT[tone] : null, className)}>
@@ -95,7 +127,7 @@ export function DueDate({ at, className }: { at: string | null | undefined; clas
 
 /* ═══════════════════════════════ header ═════════════════════════════════ */
 
-function ContactLine({ phone, email }: { phone?: string | null; email?: string | null }) {
+function ContactLine({ phone, email, onEmail }: { phone?: string | null; email?: string | null; onEmail?: () => void }) {
   if (!phone && !email) return null;
   return (
     <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
@@ -110,9 +142,17 @@ function ContactLine({ phone, email }: { phone?: string | null; email?: string |
         </>
       ) : null}
       {email ? (
-        <a className="text-primary-ink hover:underline" href={`mailto:${email}`}>
-          {email}
-        </a>
+        // ENG-06: the address opens the Praxis composer, bound to the lead, for
+        // anyone who may send mail; mailto only for those who may not.
+        onEmail ? (
+          <button type="button" className="text-primary-ink hover:underline" onClick={onEmail}>
+            {email}
+          </button>
+        ) : (
+          <a className="text-primary-ink hover:underline" href={`mailto:${email}`}>
+            {email}
+          </a>
+        )
       ) : null}
     </p>
   );
@@ -134,7 +174,7 @@ function NextStepCard({
     return (
       <div className="rounded-lg border p-3">
         <p className="micro">{tr("Archived")}</p>
-        <p className="text-sm text-foreground">{cell(d.lead.archived_reason)}</p>
+        {d.lead.archived_reason ? <p className="text-sm text-foreground">{d.lead.archived_reason}</p> : null}
       </div>
     );
   }
@@ -196,6 +236,8 @@ export function activityHeadline(i: ActivityItem): string {
     case "stage":
       if (i.kind === "STAGE_MOVED") return `${tr("Moved to")} ${stageLabel(i.title)}`;
       return tr(STAGE_SAYS[String(i.kind)] || "Request");
+    case "costing":
+      return i.kind === "PRICED" ? tr("Costing ready") : tr("Costing requested");
     default:
       return cell(i.title);
   }
@@ -237,7 +279,7 @@ function ActivityTab({
 
   function open(i: ActivityItem): (() => void) | null {
     if (i.type === "meeting") return () => onOpenMeeting(i.ref.id);
-    if (i.type === "stage" && i.quote_request_id) return () => onOpenRequest(String(i.quote_request_id));
+    if ((i.type === "stage" || i.type === "costing") && i.quote_request_id) return () => onOpenRequest(String(i.quote_request_id));
     return null;
   }
   function href(i: ActivityItem): string | null {
@@ -326,17 +368,18 @@ function StageDots({ stage }: { stage: string }) {
 }
 
 export function requestValue(r: RequestCard, moneyVisible: boolean): string {
-  if (!moneyVisible || r.estimated_value === null || r.estimated_value === undefined || r.estimated_value === "") return "—";
+  if (!moneyVisible || r.estimated_value === null || r.estimated_value === undefined || r.estimated_value === "") return "";
   return money(r.estimated_value, r.currency || "XAF");
 }
 
-function RequestsTab({ d, onOpen }: { d: LeadDossier; onOpen: (id: string) => void }) {
+function RequestsTab({ d, asks, onOpen }: { d: LeadDossier; asks: CostingRequest[]; onOpen: (id: string) => void }) {
   if (!d.requests.length) return <EmptyState title={tr("No requests yet")} />;
   return (
     <ul className="grid gap-2 lg:grid-cols-2">
       {d.requests.map((r) => {
         const service = serviceNameOf({ name_en: r.service_name_en, name_fr: r.service_name_fr }) || r.service_category || "";
         const route = [r.origin_location, r.destination_location].filter(Boolean).join(" → ");
+        const ask = askFor(asks, r.quote_request_id);
         return (
           <li key={r.quote_request_id}>
             <button
@@ -349,12 +392,19 @@ function RequestsTab({ d, onOpen }: { d: LeadDossier; onOpen: (id: string) => vo
                 <Pill tone={statusTone(r.stage)}>{stageLabel(r.stage)}</Pill>
               </span>
               <StageDots stage={r.stage} />
-              <span className="truncate text-sm text-muted-foreground">{[service, route].filter(Boolean).join(" · ") || "—"}</span>
+              <span className="truncate text-sm text-muted-foreground">{[service, route].filter(Boolean).join(" · ")}</span>
               <span className="flex w-full items-center justify-between gap-2 text-sm">
                 <span className="micro">{[r.public_ref, channelLabel(r.intake_channel)].filter(Boolean).join(" · ")}</span>
                 <span className="num font-medium text-foreground">{requestValue(r, d.kpis.money_visible)}</span>
               </span>
               {r.stage === "LOST" && r.lost_reason_code ? <span className="micro">{lostReasonLabel(r.lost_reason_code)}</span> : null}
+              {ask ? (
+                <span className="flex items-center gap-2 text-sm">
+                  <span className="micro">{tr("Costing")}</span>
+                  <Pill tone={costingAskTone(ask.status)}>{costingAskLabel(ask.status)}</Pill>
+                  {isLive(ask) ? <DueDate at={ask.due_at} className="text-xs" /> : null}
+                </span>
+              ) : null}
             </button>
           </li>
         );
@@ -397,13 +447,13 @@ function QuotationsTab({ d }: { d: LeadDossier }) {
                   {q.doc_number || tr("Draft")}
                 </AccessLink>
               </TD>
-              <TD>{cell(q.request_ref || q.request_title)}</TD>
-              <TD className="num text-right">{q.total_ttc === null ? "—" : money(q.total_ttc, q.currency || "XAF")}</TD>
+              <TD>{q.request_ref || q.request_title || ""}</TD>
+              <TD className="num text-right">{q.total_ttc === null ? "" : money(q.total_ttc, q.currency || "XAF")}</TD>
               <TD>
                 <Pill tone={statusTone(q.status)}>{tr(QUOTE_STATUS[q.status] || q.status)}</Pill>
               </TD>
-              <TD className="num">{q.viewed_at ? dateFmt(q.viewed_at) : "—"}</TD>
-              <TD className="num">{q.valid_until ? dateFmt(q.valid_until) : "—"}</TD>
+              <TD className="num">{q.viewed_at ? dateFmt(q.viewed_at) : ""}</TD>
+              <TD className="num">{q.valid_until ? dateFmt(q.valid_until) : ""}</TD>
             </TR>
           ))}
         </TBody>
@@ -416,22 +466,23 @@ function QuotationsTab({ d }: { d: LeadDossier }) {
 
 function DetailsTab({ d, onEdit, canEdit }: { d: LeadDossier; onEdit: () => void; canEdit: boolean }) {
   const l = d.lead;
-  const facts: [string, React.ReactNode][] = [
-    [tr("Company or Person"), cell(l.company_name)],
-    [tr("Contact Person"), cell(l.contact_name)],
-    [tr("Email"), cell(l.email)],
-    [tr("Phone"), cell(l.phone)],
-    [tr("Country"), cell(l.country)],
-    [tr("Address"), cell(l.address)],
-    ["NIU", cell(l.niu)],
-    ["RCCM", cell(l.rccm)],
-    [tr("Client Type"), l.client_type_hint ? tr(CLIENT_TYPE_LABEL[l.client_type_hint] || l.client_type_hint) : "—"],
-    [tr("Payment Terms"), l.payment_terms_days != null ? `${l.payment_terms_days} ${tr("days")}` : "—"],
-    [tr("Corporate Entity"), cell(l.entity_name)],
-    [tr("Source"), channelLabel(l.source)],
-    [tr("Owner"), cell(l.owner_name)],
-    [tr("Since"), dateFmt(l.created_at)],
-  ];
+  // What is known, and nothing for what is not (UX-01: no dash for a blank).
+  const facts = ([
+    [tr("Company or Person"), l.company_name],
+    [tr("Contact Person"), l.contact_name],
+    [tr("Email"), l.email],
+    [tr("Phone"), l.phone],
+    [tr("Country"), l.country],
+    [tr("Address"), l.address],
+    ["NIU", l.niu],
+    ["RCCM", l.rccm],
+    [tr("Client Type"), l.client_type_hint ? tr(CLIENT_TYPE_LABEL[l.client_type_hint] || l.client_type_hint) : null],
+    [tr("Payment Terms"), l.payment_terms_days != null ? `${l.payment_terms_days} ${tr("days")}` : null],
+    [tr("Corporate Entity"), l.entity_name],
+    [tr("Source"), l.source ? channelLabel(l.source) : null],
+    [tr("Owner"), l.owner_name],
+    [tr("Since"), l.created_at ? dateFmt(l.created_at) : null],
+  ] as [string, React.ReactNode][]).filter(([, v]) => v !== null && v !== undefined && v !== "");
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap justify-end gap-2">
@@ -463,10 +514,7 @@ function DetailsTab({ d, onEdit, canEdit }: { d: LeadDossier; onEdit: () => void
 function RecordSkeleton({ title }: { title?: string }) {
   return (
     <div className="space-y-4" aria-busy="true">
-      <div className="flex items-center gap-3">
-        <Avatar name={title || "?"} />
-        <p className="text-lg font-semibold text-foreground">{title || <Skeleton className="h-5 w-48" />}</p>
-      </div>
+      <p className="text-lg font-semibold text-foreground">{title || <Skeleton className="h-5 w-48" />}</p>
       <LoadingRow label={tr("Loading…")} />
     </div>
   );
@@ -499,7 +547,14 @@ export function LeadRecordView({
   // Make Client creates a client record, so it asks Clients `create` as well
   // as the lead's `edit` (lead.routes.js, USR-03).
   const canAddClient = useCan("MOD-03")("create");
+  // ENG-06: composing is MOD-72 `create`, what POST /mail/send asks.
+  const canMail = useCan("MOD-72")("create");
   const quote = useStartQuotation();
+  // ENG-04: what Operations were asked to price for this company.
+  const asksRes = useResource<CostingRequest[]>(() => leadCostingRequests(leadId), [leadId], { fresh: true });
+  const asks = asksRes.data || [];
+  const [costingRequestId, setCostingRequestId] = React.useState<string | null>(null);
+  const [quoteFrom, setQuoteFrom] = React.useState<string | null>(null);
   const [dialog, setDialog] = React.useState<Dialogs>(null);
   const [doneTask, setDoneTask] = React.useState<string | null>(null);
   const [meetingId, setMeetingId] = React.useState<string | null>(null);
@@ -528,8 +583,9 @@ export function LeadRecordView({
 
   const reload = React.useCallback(() => {
     res.reload();
+    asksRes.reload();
     onChanged?.();
-  }, [res, onChanged]);
+  }, [res, asksRes, onChanged]);
 
   // My Workspace › Done on a lead's step: `?done=<task_id>` opens the same
   // dialog, once, and the parameter goes so a refresh does not reopen it.
@@ -567,71 +623,124 @@ export function LeadRecordView({
   const l = d.lead;
   const archived = l.status === "ARCHIVED";
   const canEdit = can("edit");
-  const openCount = d.requests.filter((r) => r.stage !== "WON" && r.stage !== "LOST").length;
+  const openRequests = d.requests.filter((r) => r.stage !== "WON" && r.stage !== "LOST");
+  const openCount = openRequests.length;
+  // Request Costing is offered on an open request with no live ask on it.
+  const costable = openRequests.filter((r) => !asks.some((a) => a.quote_request_id === r.quote_request_id && isLive(a)));
   const close = () => {
     setDialog(null);
     setDoneTask(null);
   };
+  const move: NextMove | null = nextMove({
+    archived,
+    isClient: Boolean(l.client_id),
+    requests: d.requests,
+    quotations: d.quotations,
+    asks,
+    can: { edit: canEdit, createRequest: can("create"), addClient: canAddClient, quote: canQuote("create") },
+  });
+  function runMove(m: NextMove) {
+    switch (m.key) {
+      case "reopen":
+        return setDialog("reopen");
+      case "make_client":
+        return setDialog("client");
+      case "new_request":
+        return setDialog("request");
+      case "request_costing":
+        setCostingRequestId(m.requestId || null);
+        return setDialog("costing");
+      case "create_quotation":
+        return setQuoteFrom(m.costingId || null);
+      case "new_quotation":
+        return void quote.start({ leadId: l.lead_id, clientId: l.client_id || null, requestId: m.requestId || null });
+      case "log_activity":
+        return setDialog("log");
+    }
+  }
+  const startMeeting = () => {
+    setMeetingRequest(null);
+    setDialog("meeting");
+  };
+  const hidden = move?.key;
 
   return (
     <div className="space-y-4">
       <header className="space-y-3">
         <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="flex min-w-0 items-center gap-3">
-            <Avatar name={l.company_name || "?"} />
-            <div className="min-w-0">
-              <Title className="truncate text-lg font-semibold text-foreground">{l.company_name}</Title>
-              <p className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
-                <Pill tone={l.client_id ? "ok" : "blue"}>{l.client_id ? tr("Client") : tr("Prospect")}</Pill>
-                {archived ? <Pill tone="mute">{tr("Archived")}</Pill> : null}
-                {l.owner_name ? <span>{l.owner_name}</span> : null}
-                {l.contact_name ? <span>{l.contact_name}</span> : null}
-              </p>
-              <ContactLine phone={l.phone} email={l.email} />
-            </div>
+          <div className="min-w-0">
+            <Title className="truncate text-lg font-semibold text-foreground">{l.company_name}</Title>
+            <p className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+              <Pill tone={l.client_id ? "ok" : "blue"}>{l.client_id ? tr("Client") : tr("Prospect")}</Pill>
+              {archived ? <Pill tone="mute">{tr("Archived")}</Pill> : null}
+              {l.owner_name ? <span>{l.owner_name}</span> : null}
+              {l.contact_name ? <span>{l.contact_name}</span> : null}
+            </p>
+            <ContactLine phone={l.phone} email={l.email} onEmail={canMail ? () => setDialog("mail") : undefined} />
           </div>
-          <div className="flex flex-wrap items-center gap-2">
-            {!archived && can("create") ? (
-              <Button size="sm" variant="outline" onClick={() => setDialog("request")}>
-                {tr("New Request")}
-              </Button>
-            ) : null}
-            {!archived && canEdit ? (
-              <Button size="sm" variant="outline" onClick={() => setDialog("log")}>
-                {tr("Log Activity")}
-              </Button>
-            ) : null}
-            {!archived && canMeet("create") ? (
+          <div className="flex items-center gap-2">
+            {canMail && !archived ? (
               <Button
                 size="sm"
                 variant="outline"
-                onClick={() => {
-                  setMeetingRequest(null);
-                  setDialog("meeting");
-                }}
+                aria-label={tr("Email")}
+                title={tr("Email")}
+                className="w-9 px-0"
+                onClick={() => setDialog("mail")}
               >
-                {tr("Schedule Meeting")}
+                <svg viewBox="0 0 24 24" width={16} height={16} fill="none" stroke="currentColor" strokeWidth={1.8} aria-hidden>
+                  <rect x="3" y="5" width="18" height="14" rx="2" />
+                  <path d="m3 7 9 6 9-6" />
+                </svg>
               </Button>
             ) : null}
-            {/* A client or a prospect (PR 6): the draft opens in the editor. */}
-            {!archived && canQuote("create") ? (
-              <Button size="sm" loading={quote.busy} onClick={() => void quote.start({ leadId: l.lead_id, clientId: l.client_id || null })}>
-                {tr("New Quotation")}
+            {move ? (
+              <Button size="sm" loading={move.key === "new_quotation" && quote.busy} onClick={() => runMove(move)}>
+                {tr(move.label)}
               </Button>
             ) : null}
-            {canEdit ? (
-              <MoreMenu label={tr("Company Actions")}>
-                <DropdownItem onSelect={() => setDialog("edit")}>{tr("Edit")}</DropdownItem>
-                {!l.client_id && !archived && canAddClient ? <DropdownItem onSelect={() => setDialog("client")}>{tr("Make Client")}</DropdownItem> : null}
-                {archived ? (
-                  <DropdownItem onSelect={() => setDialog("reopen")}>{tr("Reopen")}</DropdownItem>
-                ) : can("approve") ? (
-                  <DropdownItem destructive onSelect={() => setDialog("archive")}>
-                    {tr("Archive")}
-                  </DropdownItem>
-                ) : null}
-              </MoreMenu>
-            ) : null}
+            <MoreMenu label={tr("Company Actions")}>
+              {!archived && can("create") && hidden !== "new_request" ? (
+                <DropdownItem onSelect={() => setDialog("request")}>{tr("New Request")}</DropdownItem>
+              ) : null}
+              {!archived && canEdit && hidden !== "log_activity" ? (
+                <DropdownItem onSelect={() => setDialog("log")}>{tr("Log Activity")}</DropdownItem>
+              ) : null}
+              {!archived && canMeet("create") ? <DropdownItem onSelect={startMeeting}>{tr("Schedule Meeting")}</DropdownItem> : null}
+              {!archived && canEdit && costable.length > 0 && hidden !== "request_costing" ? (
+                <DropdownItem
+                  onSelect={() => {
+                    setCostingRequestId(null);
+                    setDialog("costing");
+                  }}
+                >
+                  {tr("Request Costing")}
+                </DropdownItem>
+              ) : null}
+              {!archived && canMail ? <DropdownItem onSelect={() => setDialog("documents")}>{tr("Request Documents")}</DropdownItem> : null}
+              {/* A client or a prospect (PR 6): the draft opens in the editor. */}
+              {!archived && canQuote("create") && hidden !== "new_quotation" ? (
+                <DropdownItem onSelect={() => void quote.start({ leadId: l.lead_id, clientId: l.client_id || null })}>
+                  {tr("New Quotation")}
+                </DropdownItem>
+              ) : null}
+              {canEdit ? (
+                <>
+                  <DropdownSeparator />
+                  <DropdownItem onSelect={() => setDialog("edit")}>{tr("Edit")}</DropdownItem>
+                  {!l.client_id && !archived && canAddClient && hidden !== "make_client" ? (
+                    <DropdownItem onSelect={() => setDialog("client")}>{tr("Make Client")}</DropdownItem>
+                  ) : null}
+                  {archived ? (
+                    hidden !== "reopen" ? <DropdownItem onSelect={() => setDialog("reopen")}>{tr("Reopen")}</DropdownItem> : null
+                  ) : can("approve") ? (
+                    <DropdownItem destructive onSelect={() => setDialog("archive")}>
+                      {tr("Archive")}
+                    </DropdownItem>
+                  ) : null}
+                </>
+              ) : null}
+            </MoreMenu>
           </div>
         </div>
         <NextStepCard d={d} canEdit={canEdit} onDone={() => setDialog("done")} onChange={() => setDialog("step")} />
@@ -654,7 +763,7 @@ export function LeadRecordView({
       {tab === "Activity" ? (
         <ActivityTab d={d} canEdit={canEdit} onLogged={reload} onOpenRequest={openRequest} onOpenMeeting={setMeetingId} />
       ) : tab === "Requests" ? (
-        <RequestsTab d={d} onOpen={openRequest} />
+        <RequestsTab d={d} asks={asks} onOpen={openRequest} />
       ) : tab === "Quotations" ? (
         <QuotationsTab d={d} />
       ) : (
@@ -697,6 +806,18 @@ export function LeadRecordView({
       />
       <RequestSheet requestId={requestId} lead={l} quotations={d.quotations} onClose={() => openRequest(null)} onChanged={reload} />
       <MeetingDialog meetingId={meetingId} onClose={() => setMeetingId(null)} onChanged={reload} />
+      <RequestCostingDialog
+        open={dialog === "costing"}
+        requests={costable}
+        initialRequestId={costingRequestId}
+        onClose={close}
+        onSaved={reload}
+      />
+      <RequestDocumentsDialog open={dialog === "documents"} lead={l} onClose={close} onSent={reload} />
+      {dialog === "mail" ? (
+        <NewMessageDialog open to={l.email ? [l.email] : []} entityRef={`lead:${l.lead_id}`} onClose={close} onSent={reload} />
+      ) : null}
+      {quoteFrom ? <CreateQuotationDialog costingId={quoteFrom} onClose={() => setQuoteFrom(null)} /> : null}
     </div>
   );
 }

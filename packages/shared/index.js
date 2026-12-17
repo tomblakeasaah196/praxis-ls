@@ -49,6 +49,7 @@ const emailDomain = require("./rules/email-domain");
 const systemEmail = require("./rules/system-email");
 const quoteRequest = require("./schemas/quote-request");
 const lead = require("./schemas/lead");
+const costingRequest = require("./schemas/costing-request");
 const quotation = require("./schemas/quotation");
 const search = require("./schemas/search");
 const websiteMessages = require("./schemas/website-messages");
@@ -237,6 +238,8 @@ exports.quoteRequest = quoteRequest;
 // Done write, Archive and Make Client. The capture form and the API parse with
 // the same shapes (doc/SALES_CRM_LEAN_REVAMP_GUIDE.md §3.2).
 exports.lead = lead;
+// Costing requests (ENG-04): Sales asks Operations to price a request.
+exports.costingRequest = costingRequest;
 // Quotations (meeting 6, PR 4): "Create quotation" on a costing, the per-
 // document family order, Settings › Commercial's target margin, and a client
 // declining in the portal. Shared because the costing sheet must offer the

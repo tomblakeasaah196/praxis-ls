@@ -325,3 +325,34 @@ describe("no cost or margin column is named in any query", () => {
     }
   });
 });
+
+describe("timeline order (same minute)", () => {
+  const { newestFirst } = require("../../src/modules/sales/sales-360.service");
+
+  it("orders by the minute first, newest on top", () => {
+    const items = [
+      { id: "old", at: "2026-12-17T09:00:00Z" },
+      { id: "new", at: "2026-12-17T10:05:00Z" },
+    ];
+    expect(items.sort(newestFirst).map((i) => i.id)).toEqual(["new", "old"]);
+  });
+
+  it("breaks a same-minute tie by when each was recorded", () => {
+    // A call typed for 10:00 and recorded at 10:03:30, then the stage move the
+    // same Done made at 10:00:59: the move happened last, so it reads first.
+    const items = [
+      { id: "call", at: "2026-12-17T10:00:00Z", recorded: "2026-12-17T10:03:30Z" },
+      { id: "move", at: "2026-12-17T10:00:59Z", recorded: "2026-12-17T10:00:59Z" },
+      { id: "note", at: "2026-12-17T10:00:00Z", recorded: "2026-12-17T10:04:00Z" },
+    ];
+    expect(items.sort(newestFirst).map((i) => i.id)).toEqual(["note", "call", "move"]);
+  });
+
+  it("falls back to the time itself when nothing says when it was recorded", () => {
+    const items = [
+      { id: "a", at: "2026-12-17T10:00:10Z" },
+      { id: "b", at: "2026-12-17T10:00:40Z" },
+    ];
+    expect(items.sort(newestFirst).map((i) => i.id)).toEqual(["b", "a"]);
+  });
+});

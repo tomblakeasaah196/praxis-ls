@@ -1,0 +1,475 @@
+/**
+ * Costing requests (ENG-04, owner decisions Q3, Q5, Q6, Q9, Q10 and 17/12/2026).
+ *
+ * Sales asks for a price FROM THE REQUEST on the lead; Operations price it in
+ * the Costing Requests queue under Costing and never need Leads. The life of
+ * one ask:
+ *
+ *   OPEN         sent, to the Operations team (nobody yet) or a named officer
+ *   IN_PROGRESS  an officer pressed Start Pricing: a costing exists, priced in
+ *                the ordinary Costing editor with NO operations file (the
+ *                meeting's "scratch pad": a prospect never gets a file just to
+ *                be priced, so the Control Tower never counts one)
+ *   PRICED       the officer sent it back: Sales is told and quotes from it
+ *   CANCELLED    Sales withdrew it
+ *
+ * THE DEADLINE IS A TASK. Once someone holds the ask, its deadline is a My
+ * Workspace task on their desk with a reminder, so it shows in Today and the
+ * reminder sweep fires it with no code of its own. Sent to the team, nobody
+ * holds it yet: everyone who may price costings is told, and the task is made
+ * when an officer is assigned or starts.
+ *
+ * NOTHING IS TYPED TWICE. The request carries the service type's file fields
+ * (`quote_request.file_details`), the required ones demanded here, when the
+ * price is asked for, because that is when Operations need them. When the
+ * request is won the file opens with them and the costing attaches to it
+ * (quote_request.win.js, `attachToFile` below).
+ *
+ * TWO GRANTS. Asking and withdrawing are the salesperson's acts on their
+ * request (MOD-20 `edit`); the queue, assigning, starting and sending back are
+ * Operations' (MOD-46). The routes hold that split.
+ */
+"use strict";
+
+const repo = require("./costing_request.repo");
+const events = require("./costing_request.events");
+const tasksRepo = require("../../dashboard/workspace/tasks.repo");
+const tasksService = require("../../dashboard/workspace/tasks.service");
+const workspaceEvents = require("../../dashboard/workspace/workspace.events");
+const nextSteps = require("../../sales/lead/lead.next-step");
+const { timezoneOf, zonedWallClockToUtc, toInstant } = require("../../dashboard/workspace/workspace.time");
+const { emitEvent, audit, resolveActorId } = require("../../../shared/events/emit");
+const { atomically } = require("../../../shared/db/tx");
+const { quotation } = require("@praxis/shared");
+const { AppError } = require("../../../utils/errors");
+const { logger } = require("../../../config/logger");
+
+const costings = () => require("../costing/costing.service");
+const shipmentRepo = () => require("../../operations/shipment_details/shipment_details.repo");
+const shipmentDetails = () => require("../../operations/shipment_details/shipment_details.service");
+
+const ref = (id) => "costing_request:" + id;
+const LIVE = new Set(["OPEN", "IN_PROGRESS"]);
+const SETTLED_STAGES = new Set(["WON", "LOST"]);
+/** Minutes before the deadline that its reminder fires: half a working morning. */
+const REMINDER_MINUTES = 120;
+
+/* ── who may price ─────────────────────────────────────────────────────────── */
+
+/** Everyone who may price a costing (MOD-46 `create`): the officers the queue can assign. */
+async function officerIds(client) {
+  const { recipientsWithPermission } = require("../../notification/notification.repo");
+  return recipientsWithPermission(client, events.COSTING_MODULE, "create");
+}
+
+/** The officers, by name, for the pickers. */
+async function officers(client) {
+  const ids = await officerIds(client);
+  if (!ids.length) return [];
+  const { identityPrefix } = require("../../../shared/db/identity-schema");
+  const id = await identityPrefix(client);
+  const { rows } = await client.query(
+    `SELECT user_id, full_name, email FROM ${id}app_user WHERE user_id = ANY($1::uuid[]) ORDER BY full_name NULLS LAST, email`,
+    [ids],
+  );
+  return rows.map((u) => ({ user_id: u.user_id, name: u.full_name || u.email }));
+}
+
+async function assertOfficer(client, userId) {
+  if (!userId) return;
+  if (!(await officerIds(client)).includes(userId)) {
+    throw new AppError(
+      "NOT_AN_OFFICER",
+      "This person cannot price costings. Pick someone who can, or send it to Operations as a team.",
+      422,
+      { assigned_to: ["cannot price costings"] },
+    );
+  }
+}
+
+/* ── the deadline task ─────────────────────────────────────────────────────── */
+
+/** The deadline, on `userId`'s desk, with a reminder. On the caller's transaction. */
+async function deadlineTask(client, { request, row, userId, actorId }) {
+  const assignee = await resolveActorId(client, userId);
+  if (!assignee) return null;
+  const creator = (await resolveActorId(client, actorId)) || assignee;
+  const timeZone = await timezoneOf(client);
+  const title = `Price ${request.public_ref || "a request"}${request.company_name ? ` for ${request.company_name}` : ""}`.slice(0, 300);
+  const task = await tasksRepo.insertTask(client, {
+    title, status: "TO_DO", priority: "NORMAL",
+    assigned_to: assignee, created_by: creator, due_at: row.due_at,
+    entity_type: "costing_request", entity_id: row.costing_request_id,
+  });
+  await tasksService.writeReminders(client, {
+    ownerType: "task", ownerId: task.task_id,
+    input: { reminders: [{ reminder_minutes: REMINDER_MINUTES }] },
+    anchor: row.due_at, timeZone, actor: { user_id: creator },
+  });
+  await emitEvent(client, {
+    eventTypeKey: workspaceEvents.TASK_CREATED, moduleKey: workspaceEvents.MODULE,
+    entityRef: `task:${task.task_id}`, actorUserId: creator,
+    payload: { status: task.status, priority: task.priority, entity_ref: ref(row.costing_request_id) },
+  });
+  return task;
+}
+
+/** Move the deadline to a new holder: the old task is cancelled, a new one made. */
+async function handOver(client, { row, request, userId, actorId }) {
+  if (row.task_id) await nextSteps.close(client, { taskId: row.task_id, status: "CANCELLED", actorId });
+  const task = userId ? await deadlineTask(client, { request, row, userId, actorId }) : null;
+  return task ? task.task_id : null;
+}
+
+/* ── telling people ────────────────────────────────────────────────────────── */
+
+async function tell(client, userIds, { title, body, id, eventTypeKey, key, priority = "NORMAL" }) {
+  const { notify } = require("../../notification/notification.service");
+  for (const userId of [...new Set(userIds.filter(Boolean))]) {
+    try {
+      await notify(client, {
+        userId, eventTypeKey, title, body, entityRef: ref(id), priority,
+        url: `/costing/requests?focus=${id}`, dedupeKey: `${key}:${id}:${userId}`,
+      });
+    } catch (err) {
+      logger.warn({ err, costing_request_id: id }, "[costing-request] notice not sent");
+    }
+  }
+}
+
+/** Where Sales reads the answer: the request, on its lead. */
+const salesUrl = (request) => `/sales/leads/${request.lead_id}?request=${request.quote_request_id}`;
+
+async function tellSales(client, userIds, { request, title, body, id, eventTypeKey, key }) {
+  const { notify } = require("../../notification/notification.service");
+  for (const userId of [...new Set(userIds.filter(Boolean))]) {
+    try {
+      await notify(client, {
+        userId, eventTypeKey, title, body, entityRef: "quote_request:" + request.quote_request_id,
+        url: salesUrl(request), dedupeKey: `${key}:${id}:${userId}`,
+      });
+    } catch (err) {
+      logger.warn({ err, costing_request_id: id }, "[costing-request] notice to sales not sent");
+    }
+  }
+}
+
+/* ── the file fields a request carries ─────────────────────────────────────── */
+
+/** The values a request already holds for the file's own columns (route, weight, cargo). */
+function routeValues(q) {
+  const { routeOf } = require("../../sales/quote_request/quote_request.win");
+  return routeOf(q);
+}
+
+/** Field types whose value is a verified place or a record: a free-text request line is not one. */
+const REFERENCE_TYPES = new Set(["PLACE", "LOCATION", "RATE_PROVIDER", "REF", "REFERENCE"]);
+
+/**
+ * The service type's file form for a request, with the values it can already
+ * fill: what the request typed for the file before (`file_details`), else what
+ * its route already says for a plain field bound to a file column.
+ */
+async function fileForm(client, { quoteRequestId, lang = "en" }) {
+  const request = await repo.requestFor(client, quoteRequestId);
+  if (!request) throw new AppError("NOT_FOUND", "Request not found", 404);
+  if (!request.service_type_id) return { form: null, values: request.file_details || {} };
+  const form = await shipmentDetails().formFor(client, request.service_type_id, { lang });
+  const { rows } = await client.query("SELECT * FROM quote_request WHERE quote_request_id = $1", [quoteRequestId]);
+  const route = routeValues(rows[0] || {});
+  const values = {};
+  for (const g of form.groups || []) {
+    for (const f of g.fields) {
+      if (f.column_name && route[f.column_name] !== undefined && !REFERENCE_TYPES.has(String(f.data_type || "").toUpperCase()) && !f.ref_kind) {
+        values[f.key] = route[f.column_name];
+      }
+    }
+  }
+  return { form, values: { ...values, ...(request.file_details || {}) } };
+}
+
+/**
+ * The required file fields this request still lacks, named as the form names
+ * them, or an empty list. A service type with no form requires nothing.
+ */
+async function missingFileFields(client, { serviceTypeId, values }) {
+  const set = await shipmentRepo().activeFieldSet(client, serviceTypeId);
+  if (!set) return [];
+  const fields = await shipmentRepo().fieldsOf(client, set.service_type_field_set_id, { activeOnly: true });
+  const blank = (v) => v === null || v === undefined || (typeof v === "string" && v.trim() === "") || (Array.isArray(v) && !v.length);
+  return fields
+    .filter((f) => f.is_required && f.is_active !== false && blank(values[f.key]))
+    .map((f) => ({ key: f.key, label: f.label_en || f.label_fr || f.key }));
+}
+
+/** Only the keys the form defines: a stray key is dropped, never stored. */
+async function cleanFileDetails(client, { serviceTypeId, values }) {
+  const set = await shipmentRepo().activeFieldSet(client, serviceTypeId);
+  if (!set) return {};
+  const fields = await shipmentRepo().fieldsOf(client, set.service_type_field_set_id, { activeOnly: true });
+  const out = {};
+  for (const f of fields) {
+    if (Object.prototype.hasOwnProperty.call(values || {}, f.key)) out[f.key] = values[f.key];
+  }
+  return out;
+}
+
+/* ── Sales: ask, withdraw ──────────────────────────────────────────────────── */
+
+/** The tenant's moment for a typed deadline: a bare day reads as the end of that working day. */
+async function deadlineOf(client, raw) {
+  const timeZone = await timezoneOf(client);
+  const at = toInstant(raw, { timeZone, dateOnlyTime: "17:00:00" });
+  if (!at) throw new AppError("VALIDATION_ERROR", "The costing request needs a deadline", 422, { due_at: ["not a readable date"] });
+  return at;
+}
+
+async function create(client, { data, actor = {} }) {
+  const request = await repo.requestFor(client, data.quote_request_id);
+  if (!request) throw new AppError("NOT_FOUND", "Request not found", 404);
+  if (SETTLED_STAGES.has(request.stage)) {
+    throw new AppError("LOCKED", `This request is ${request.stage === "WON" ? "won" : "lost"}: it needs no costing now.`, 422);
+  }
+  if (!request.service_type_id) {
+    throw new AppError(
+      "NO_SERVICE_TYPE",
+      "Choose the service on the request first: Operations price a service.",
+      422,
+      { service_type_id: ["choose the service on the request"] },
+    );
+  }
+  const live = await repo.liveForRequest(client, request.quote_request_id);
+  if (live) {
+    throw new AppError("COSTING_REQUEST_EXISTS", "A costing is already asked for on this request.", 409, { costing_request_id: live.costing_request_id });
+  }
+  await assertOfficer(client, data.assigned_to || null);
+
+  const fileDetails = await cleanFileDetails(client, {
+    serviceTypeId: request.service_type_id,
+    values: { ...(request.file_details || {}), ...(data.file_details || {}) },
+  });
+  const missing = await missingFileFields(client, { serviceTypeId: request.service_type_id, values: fileDetails });
+  if (missing.length) {
+    throw new AppError(
+      "MISSING_REQUIRED_FIELDS",
+      `Operations need these to price it: ${missing.map((m) => m.label).join(", ")}.`,
+      422,
+      missing.reduce((a, m) => ({ ...a, [m.key]: ["required for this service"] }), {}),
+    );
+  }
+  const dueAt = await deadlineOf(client, data.due_at);
+  const actorId = await resolveActorId(client, actor.user_id);
+  const watchers = [...new Set((data.watcher_ids || []).filter(Boolean))];
+
+  const row = await atomically(client, async () => {
+    await repo.setFileDetails(client, request.quote_request_id, fileDetails);
+    let r = await repo.insert(client, {
+      quote_request_id: request.quote_request_id, lead_id: request.lead_id, note: data.note || null,
+      due_at: dueAt, requested_by: actorId, assigned_to: data.assigned_to || null, watcher_ids: watchers,
+    });
+    if (r.assigned_to) {
+      const task = await deadlineTask(client, { request, row: r, userId: r.assigned_to, actorId });
+      if (task) r = await repo.update(client, r.costing_request_id, { task_id: task.task_id });
+    }
+    await emitEvent(client, {
+      eventTypeKey: events.REQUESTED, moduleKey: events.MODULE, entityRef: ref(r.costing_request_id), actorUserId: actorId,
+      payload: { quote_request_id: request.quote_request_id, lead_id: request.lead_id, assigned_to: r.assigned_to, due_at: r.due_at },
+    });
+    await audit(client, {
+      actorUserId: actorId, action: events.REQUESTED, moduleKey: events.MODULE, entityRef: ref(r.costing_request_id),
+      after: { quote_request_id: r.quote_request_id, assigned_to: r.assigned_to, due_at: r.due_at, watcher_ids: r.watcher_ids },
+    });
+    return r;
+  });
+
+  const who = row.assigned_to ? [row.assigned_to] : await officerIds(client);
+  await tell(client, who.filter((u) => u !== actorId), {
+    id: row.costing_request_id, eventTypeKey: events.REQUESTED, key: "costing-request-new",
+    title: `Costing requested: ${request.public_ref || ""}${request.company_name ? ` · ${request.company_name}` : ""}`.trim(),
+    body: data.note || null,
+  });
+  return repo.get(client, row.costing_request_id);
+}
+
+async function cancel(client, { id, actor = {} }) {
+  const actorId = await resolveActorId(client, actor.user_id);
+  const out = await atomically(client, async () => {
+    const before = await repo.lock(client, id);
+    if (!before) throw new AppError("NOT_FOUND", "Costing request not found", 404);
+    if (!LIVE.has(before.status)) throw new AppError("LOCKED", "This costing request is already settled.", 422, { status: before.status });
+    if (before.task_id) await nextSteps.close(client, { taskId: before.task_id, status: "CANCELLED", actorId });
+    const row = await repo.update(client, id, { status: "CANCELLED", cancelled_at: new Date(), cancelled_by: actorId });
+    await audit(client, {
+      actorUserId: actorId, action: events.CANCELLED, moduleKey: events.MODULE, entityRef: ref(id),
+      before: { status: before.status }, after: { status: "CANCELLED" },
+    });
+    return { before, row };
+  });
+  if (out.before.assigned_to && out.before.assigned_to !== actorId) {
+    await tell(client, [out.before.assigned_to], {
+      id, eventTypeKey: events.CANCELLED, key: "costing-request-cancelled", title: "A costing request was withdrawn",
+    });
+  }
+  return repo.get(client, id);
+}
+
+/**
+ * A request settled (won or lost) while its costing request is still on
+ * Operations' desk: the costing request is withdrawn quietly, its deadline task
+ * closed, so the queue holds only work that still matters. Runs on the
+ * caller's transaction. Returns the row withdrawn, or null.
+ */
+async function settleForRequest(client, { quoteRequestId, actor = {} }) {
+  const live = await repo.liveForRequest(client, quoteRequestId);
+  if (!live) return null;
+  const actorId = await resolveActorId(client, actor.user_id);
+  if (live.task_id) await nextSteps.close(client, { taskId: live.task_id, status: "CANCELLED", actorId });
+  const row = await repo.update(client, live.costing_request_id, { status: "CANCELLED", cancelled_at: new Date(), cancelled_by: actorId });
+  await audit(client, {
+    actorUserId: actorId, action: events.CANCELLED, moduleKey: events.MODULE, entityRef: ref(live.costing_request_id),
+    before: { status: live.status }, after: { status: "CANCELLED", reason: "request_settled" },
+  });
+  return row;
+}
+
+/* ── Operations: assign, start, send back ──────────────────────────────────── */
+
+async function assign(client, { id, assignedTo, actor = {} }) {
+  await assertOfficer(client, assignedTo || null);
+  const actorId = await resolveActorId(client, actor.user_id);
+  const out = await atomically(client, async () => {
+    const before = await repo.lock(client, id);
+    if (!before) throw new AppError("NOT_FOUND", "Costing request not found", 404);
+    if (!LIVE.has(before.status)) throw new AppError("LOCKED", "This costing request is already settled.", 422, { status: before.status });
+    if ((before.assigned_to || null) === (assignedTo || null)) return { before, row: before, changed: false };
+    const request = await repo.requestFor(client, before.quote_request_id);
+    const taskId = await handOver(client, { row: before, request, userId: assignedTo || null, actorId });
+    const row = await repo.update(client, id, { assigned_to: assignedTo || null, task_id: taskId });
+    await audit(client, {
+      actorUserId: actorId, action: events.ASSIGNED, moduleKey: events.MODULE, entityRef: ref(id),
+      before: { assigned_to: before.assigned_to }, after: { assigned_to: row.assigned_to },
+    });
+    return { before, row, changed: true, request };
+  });
+  if (out.changed && assignedTo && assignedTo !== actorId) {
+    await tell(client, [assignedTo], {
+      id, eventTypeKey: events.ASSIGNED, key: "costing-request-assigned",
+      title: `Costing to price: ${out.request.public_ref || ""}${out.request.company_name ? ` · ${out.request.company_name}` : ""}`.trim(),
+    });
+  }
+  return repo.get(client, id);
+}
+
+/**
+ * Start Pricing: the costing this ask is priced in, made once. An officer who
+ * starts an unassigned ask takes it, and the deadline moves to their desk.
+ * Two officers pressing at once wait on the row lock: the second gets the
+ * first one's costing.
+ */
+async function start(client, { id, actor = {} }) {
+  const actorId = await resolveActorId(client, actor.user_id);
+  return atomically(client, async () => {
+    const before = await repo.lock(client, id);
+    if (!before) throw new AppError("NOT_FOUND", "Costing request not found", 404);
+    if (before.costing_id) return { costing_id: before.costing_id, costing_request_id: id, already: true };
+    if (!LIVE.has(before.status)) throw new AppError("LOCKED", "This costing request is already settled.", 422, { status: before.status });
+    const request = await repo.requestFor(client, before.quote_request_id);
+    const costing = await costings().createForRequest(client, { quoteRequestId: before.quote_request_id, actor });
+    const patch = { status: "IN_PROGRESS", costing_id: costing.costing_id };
+    if (!before.assigned_to && actorId) {
+      patch.assigned_to = actorId;
+      patch.task_id = await handOver(client, { row: before, request, userId: actorId, actorId });
+    }
+    await repo.update(client, id, patch);
+    await emitEvent(client, {
+      eventTypeKey: events.STARTED, moduleKey: events.MODULE, entityRef: ref(id), actorUserId: actorId,
+      payload: { costing_id: costing.costing_id, quote_request_id: before.quote_request_id },
+    });
+    await audit(client, {
+      actorUserId: actorId, action: events.STARTED, moduleKey: events.MODULE, entityRef: ref(id),
+      before: { status: before.status }, after: { status: "IN_PROGRESS", costing_id: costing.costing_id },
+    });
+    return { costing_id: costing.costing_id, costing_request_id: id, already: false };
+  });
+}
+
+/**
+ * Send to Sales: the price is ready. A costing with no line is not a price, so
+ * it is refused. The deadline task is done; the person who asked, the
+ * request's owner and the watchers are told, and the lead's Activity shows it.
+ */
+async function markPriced(client, { id, actor = {} }) {
+  const actorId = await resolveActorId(client, actor.user_id);
+  const out = await atomically(client, async () => {
+    const before = await repo.lock(client, id);
+    if (!before) throw new AppError("NOT_FOUND", "Costing request not found", 404);
+    if (before.status === "PRICED") return { before, row: before, already: true };
+    if (!LIVE.has(before.status)) throw new AppError("LOCKED", "This costing request is already settled.", 422, { status: before.status });
+    if (!before.costing_id || !(await repo.costingLineCount(client, before.costing_id))) {
+      throw new AppError("COSTING_EMPTY", "Price at least one line on the costing before sending it to Sales.", 422);
+    }
+    // Sales quote only from a checked sheet: the same statuses Create
+    // Quotation is offered on (shared quotation.COSTING_QUOTABLE).
+    const status = await repo.costingStatus(client, before.costing_id);
+    if (!quotation.COSTING_QUOTABLE.includes(status)) {
+      throw new AppError(
+        "COSTING_NOT_READY",
+        "Submit the costing for approval before sending it to Sales. Sales quote only from a checked costing.",
+        422,
+        { costing_status: status },
+      );
+    }
+    if (before.task_id) await nextSteps.close(client, { taskId: before.task_id, status: "DONE", actorId });
+    const row = await repo.update(client, id, { status: "PRICED", priced_at: new Date(), priced_by: actorId });
+    await emitEvent(client, {
+      eventTypeKey: events.PRICED, moduleKey: events.MODULE, entityRef: ref(id), actorUserId: actorId,
+      payload: { costing_id: row.costing_id, quote_request_id: row.quote_request_id },
+    });
+    await audit(client, {
+      actorUserId: actorId, action: events.PRICED, moduleKey: events.MODULE, entityRef: ref(id),
+      before: { status: before.status }, after: { status: "PRICED", costing_id: row.costing_id },
+    });
+    return { before, row, already: false };
+  });
+  if (!out.already) {
+    const request = await repo.requestFor(client, out.row.quote_request_id);
+    await tellSales(client, [out.row.requested_by, request.owner_user_id || request.lead_owner_user_id, ...(out.row.watcher_ids || [])].filter((u) => u !== actorId), {
+      request, id, eventTypeKey: events.PRICED, key: "costing-request-priced",
+      title: `Costing ready: ${request.public_ref || ""}${request.company_name ? ` · ${request.company_name}` : ""}`.trim(),
+      body: "Operations priced it. Create the quotation from the request.",
+    });
+  }
+  return repo.get(client, id);
+}
+
+/* ── reads ─────────────────────────────────────────────────────────────────── */
+
+/** The end of today and the start of this week (Monday), on the tenant's clock. */
+async function windows(client) {
+  const timeZone = await timezoneOf(client);
+  // @date-format:parts the tenant's calendar day, computed, never shown.
+  const day = new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+  const today = new Date(`${day}T00:00:00Z`);
+  const weekday = (today.getUTCDay() + 6) % 7; // Monday = 0
+  const parts = (d) => ({ year: d.getUTCFullYear(), month: d.getUTCMonth() + 1, day: d.getUTCDate() });
+  const at = (d) => new Date(zonedWallClockToUtc(parts(d), timeZone)).toISOString();
+  return {
+    todayEnd: at(new Date(today.getTime() + 86400000)),
+    weekStart: at(new Date(today.getTime() - weekday * 86400000)),
+  };
+}
+
+async function list(client, q = {}, { userId = null } = {}) {
+  const page = await repo.list(client, q, { userId });
+  const tiles = await repo.kpis(client, await windows(client));
+  return { ...page, tiles };
+}
+
+const kpis = async (client) => repo.kpis(client, await windows(client));
+const get = (client, id) => repo.get(client, id);
+const forLead = (client, leadId) => repo.forLead(client, leadId);
+
+module.exports = {
+  create, cancel, settleForRequest, assign, start, markPriced, list, kpis, get, forLead, officers, fileForm,
+  missingFileFields, deadlineOf, REMINDER_MINUTES,
+};

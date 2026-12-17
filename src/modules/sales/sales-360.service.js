@@ -212,7 +212,7 @@ async function leadActivity(c, lead, { user = null, quotations = [] } = {}) {
 
   const activities = await rowsOf(
     c,
-    `SELECT a.lead_activity_id, a.kind, a.body, a.occurred_at, a.quote_request_id,
+    `SELECT a.lead_activity_id, a.kind, a.body, a.occurred_at, a.created_at, a.quote_request_id,
             u.full_name AS author_name
        FROM lead_activity a
        LEFT JOIN app_user u ON u.user_id = a.author_user_id
@@ -223,7 +223,7 @@ async function leadActivity(c, lead, { user = null, quotations = [] } = {}) {
   );
   for (const a of activities) {
     items.push({
-      type: "activity", at: a.occurred_at, kind: a.kind, title: a.kind, body: a.body,
+      type: "activity", at: a.occurred_at, recorded: a.created_at, kind: a.kind, title: a.kind, body: a.body,
       author_name: a.author_name, quote_request_id: a.quote_request_id, ref: { type: "lead_activity", id: a.lead_activity_id },
     });
   }
@@ -239,7 +239,7 @@ async function leadActivity(c, lead, { user = null, quotations = [] } = {}) {
   );
   for (const m of meetings) {
     items.push({
-      type: "meeting", at: m.scheduled_at || m.created_at, title: m.subject, body: m.location || null,
+      type: "meeting", at: m.scheduled_at || m.created_at, recorded: m.created_at, title: m.subject, body: m.location || null,
       quote_request_id: m.quote_request_id, ref: { type: "meeting", id: m.meeting_id },
     });
   }
@@ -286,16 +286,54 @@ async function leadActivity(c, lead, { user = null, quotations = [] } = {}) {
   for (const m of moves) {
     const after = m.after_json || {};
     items.push({
-      type: "stage", at: m.created_at, kind: m.action.replace(/^quote_request\./, "").toUpperCase(),
+      type: "stage", at: m.created_at, recorded: m.created_at, kind: m.action.replace(/^quote_request\./, "").toUpperCase(),
       title: after.stage || (m.action === "quote_request.created" ? "NEW" : null), author_name: m.actor_name_snapshot || null,
       quote_request_id: String(m.entity_ref).slice("quote_request:".length), ref: { type: "quote_request", id: String(m.entity_ref).slice("quote_request:".length) },
     });
   }
 
+  // ENG-04: what Operations were asked to price, and when it came back.
+  const asks = await rowsOf(
+    c,
+    `SELECT cr.costing_request_id, cr.status, cr.created_at, cr.priced_at, cr.quote_request_id,
+            q.public_ref, k.doc_number
+       FROM costing_request cr
+       JOIN quote_request q ON q.quote_request_id = cr.quote_request_id
+       LEFT JOIN costing k ON k.costing_id = cr.costing_id
+      WHERE COALESCE(cr.lead_id, q.lead_id) = $1
+      ORDER BY cr.created_at DESC
+      LIMIT $2`,
+    [leadId, LIMIT],
+  );
+  for (const a of asks) {
+    const head = { type: "costing", quote_request_id: a.quote_request_id, ref: { type: "costing_request", id: a.costing_request_id }, title: a.doc_number || a.public_ref || null };
+    items.push({ ...head, at: a.created_at, recorded: a.created_at, kind: "REQUESTED" });
+    if (a.priced_at) items.push({ ...head, at: a.priced_at, recorded: a.priced_at, kind: "PRICED" });
+  }
+
   return items
     .filter((i) => i.at)
-    .sort((a, b) => new Date(b.at).getTime() - new Date(a.at).getTime())
+    .sort(newestFirst)
+    .map(({ recorded: _recorded, ...i }) => i)
     .slice(0, TIMELINE_LIMIT);
+}
+
+/**
+ * Newest first. Two things that happened in the same minute (an activity is
+ * dated to the minute it is typed for, a stage move to the second) are ordered
+ * by when they were RECORDED, so a Done that logs a call and moves the deal
+ * reads in the order it was done, not by the seconds one of them lacks.
+ */
+function newestFirst(a, b) {
+  const ta = new Date(a.at).getTime();
+  const tb = new Date(b.at).getTime();
+  const ma = Math.floor(ta / 60000);
+  const mb = Math.floor(tb / 60000);
+  if (ma !== mb) return mb - ma;
+  const ra = new Date(a.recorded || a.at).getTime();
+  const rb = new Date(b.recorded || b.at).getTime();
+  if (ra !== rb) return rb - ra;
+  return tb - ta;
 }
 
 /** GET /leads/:id/360 */
@@ -465,6 +503,7 @@ async function intakeDossier(c, { quoteRequestId, canSeeFinancials = false }) {
 }
 
 module.exports = {
+  newestFirst,
   leadDossier,
   leadRequests,
   leadQuotations,

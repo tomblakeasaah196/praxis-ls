@@ -335,7 +335,8 @@ export function CostingPage() {
     {
       key: "file",
       label: tr("File"),
-      render: (r) => <span className="num">{r.dossier_ref || "—"}</span>,
+      // ENG-04: a sheet priced for a request before any file shows the request.
+      render: (r) => <span className="num">{r.dossier_ref || r.request_ref || "—"}</span>,
     },
     {
       key: "client",

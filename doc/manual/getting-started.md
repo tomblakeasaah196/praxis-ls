@@ -128,8 +128,8 @@ company gave you access to: an area you cannot open is not shown.
 
 ### Open a Page {#gs-open-page}
 
-1. Press a workflow in the ribbon, such as **Transact**. Its first area opens, such as **Finance**.
-2. In the row below the ribbon, press the page you want, such as **Invoices**.
+1. Press a workflow in the ribbon, such as **Fulfil**. Its first area opens, such as **Operations**.
+2. In the row below the ribbon, press the page you want, such as **Files**.
 3. To change area, press the area's name at the start of that row and choose another, such as
    **Costing**.
 

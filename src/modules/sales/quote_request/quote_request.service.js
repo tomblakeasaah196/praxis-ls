@@ -419,6 +419,8 @@ async function markLost(client, { id, reasonCode, reason = null, actor = {}, via
       lost_reason: reason ? String(reason).slice(0, 500) : null,
       settled_at: new Date().toISOString(),
     });
+    // ENG-04: a lost deal no longer needs pricing; its costing request is withdrawn.
+    await require("../../costing/costing_request/costing_request.service").settleForRequest(client, { quoteRequestId: id, actor });
     await emitEvent(client, { eventTypeKey: events.LOST, moduleKey: events.MODULE, entityRef: ref(id), actorUserId: actor.user_id || null, payload: { from: before.stage, reason_code: reasonCode, lead_id: before.lead_id, via_archive: viaArchive } });
     await audit(client, { actorUserId: actor.user_id || null, action: events.LOST, moduleKey: events.MODULE, entityRef: ref(id), before: { stage: before.stage }, after: { stage: "LOST", lost_reason_code: reasonCode, lost_reason: reason } });
     return row;
@@ -555,6 +557,48 @@ async function fileFromChat(client, { id, chatAttachmentId, documentKind = null,
       after: { ...link, source: "client_chat", chat_attachment_id: chatAttachmentId },
     });
     return { ...link, original_name: att.file_name };
+  });
+}
+
+/**
+ * Files the company sent by mail (Request Documents): every attachment on an
+ * inbound message of a thread bound to the request's lead or to the request,
+ * that the caller may read by the mail's own visibility rule, newest first.
+ * A signature logo is not a document (decorative). `filed` says whether it is
+ * already on this request.
+ */
+async function mailFiles(client, { id, userId }) {
+  const before = await repo.get(client, id);
+  if (!before) throw new AppError("NOT_FOUND", "Quote request not found", 404);
+  return repo.mailFiles(client, { quoteRequestId: id, leadId: before.lead_id || null, userId });
+}
+
+/**
+ * File one of those on the request, linked like a chat file (`fileFromChat`).
+ * A file the caller may not read, or from another company's mail, is "no such
+ * file": one answer for both.
+ */
+async function fileFromMail(client, { id, emailAttachmentId, documentKind = null, actor = {} }) {
+  const before = await repo.get(client, id);
+  if (!before) throw new AppError("NOT_FOUND", "Quote request not found", 404);
+  if (rules.isSettled(before.stage)) {
+    throw new AppError("LOCKED", "Cannot add attachments to a " + before.stage.toLowerCase() + " request", 422);
+  }
+  const files = await repo.mailFiles(client, { quoteRequestId: id, leadId: before.lead_id || null, userId: actor.user_id || null, attachmentId: emailAttachmentId });
+  const att = files[0];
+  if (!att) throw new AppError("NOT_FOUND", "No such file in this company's mail", 404);
+  const existing = await repo.attachmentByVault(client, { quote_request_id: id, vault_id: att.vault_id });
+  if (existing) return { ...existing, original_name: att.filename, already: true };
+  return atomically(client, async () => {
+    const kind = (await repo.hasPrimary(client, id)) ? "ADDITIONAL" : "PRIMARY";
+    const link = await repo.addAttachment(client, {
+      quote_request_id: id, vault_id: att.vault_id, kind, document_kind: documentKind, uploaded_by_user_id: actor.user_id || null,
+    });
+    await audit(client, {
+      actorUserId: actor.user_id || null, action: events.ATTACHMENT_ADDED, moduleKey: events.MODULE, entityRef: ref(id),
+      after: { ...link, source: "mail", email_attachment_id: emailAttachmentId },
+    });
+    return { ...link, original_name: att.filename };
   });
 }
 
@@ -832,7 +876,7 @@ async function list(client, q = {}) {
 const listForExport = (client, q = {}) => repo.listForExport(client, q, EXPORT_CAP);
 
 module.exports = {
-  create, update, moveStage, markLost, markWon,
+  create, update, moveStage, markLost, markWon, mailFiles, fileFromMail,
   uploadAttachment, removeAttachment, listAttachments, fileFromChat,
   clientMatch, quoteServices, quoteServiceCard, stageTimeline,
   stageClientDocument, addClientDocument, sweepStagedDocuments, clientView, clientDocument,

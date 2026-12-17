@@ -113,7 +113,7 @@ export const clientRow = (clientId: string) =>
   tenant<{ lead_id: string }>(`/leads/clients/${encodeURIComponent(clientId)}/row`, { method: "POST" });
 
 export type ActivityItem = {
-  type: "activity" | "meeting" | "mail" | "quotation" | "stage";
+  type: "activity" | "meeting" | "mail" | "quotation" | "stage" | "costing";
   at: string;
   kind?: string | null;
   title?: string | null;
@@ -195,6 +195,25 @@ export const fetchDossier = (leadId: string) => tenant<LeadDossier>(`/leads/${en
 const post = <T = unknown>(path: string, body?: unknown, method = "POST") => tenant<T>(path, { method, body });
 const at = (id: string) => `/leads/${encodeURIComponent(id)}`;
 
+/** Request Documents: the client activation checklist and the email for the picked ones. */
+export type DocumentRequest = {
+  lead_id: string;
+  to: string | null;
+  language: "en" | "fr";
+  documents: { document_type_id: string; code: string; name: string; on_file: boolean }[];
+  picked: string[];
+  email: { subject: string; html: string; text: string } | null;
+  entity_ref: string;
+};
+
+export function fetchDocumentRequest(id: string, opts: { ids?: string[]; language?: "en" | "fr" } = {}) {
+  const p = new URLSearchParams();
+  if (opts.ids && opts.ids.length) p.set("ids", opts.ids.join(","));
+  if (opts.language) p.set("language", opts.language);
+  const q = p.toString();
+  return tenant<DocumentRequest>(`${at(id)}/document-request${q ? `?${q}` : ""}`);
+}
+
 export const captureLead = (body: Record<string, unknown>) => post<LeadRecord>("/leads", body);
 export const updateLead = (id: string, patch: Record<string, unknown>) => post<LeadRecord>(at(id), patch, "PATCH");
 export const logActivity = (id: string, body: Record<string, unknown>) => post(`${at(id)}/activities`, body);
@@ -266,8 +285,8 @@ const KIND: Record<string, string> = {
 export const activityKindLabel = (s: string | null | undefined) => (s ? tr(KIND[s] || s) : "");
 
 export const VIEW_LABEL: Record<LeadView, string> = {
-  mine: "My Next Steps",
-  open: "All Open",
+  open: "All",
+  mine: "Mine",
   prospects: "Prospects",
   clients: "Clients",
   archived: "Archived",

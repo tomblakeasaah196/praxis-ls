@@ -24,6 +24,19 @@ module.exports = {
     });
   }),
 
+  /**
+   * Request Documents: the company's checklist (the client activation set) and
+   * the email for the documents picked. Nothing is sent: the composer is.
+   */
+  documentRequest: asyncHandler(async (req, res) => {
+    const q = req.validatedQuery || {};
+    res.json({
+      data: await req.tenantDb((c) =>
+        require("./lead.documents").documentRequest(c, { leadId: req.params.id, ids: q.ids || null, language: q.language || null }),
+      ),
+    });
+  }),
+
   /** One page of company rows, its total and the three tiles (§3.2). */
   list: asyncHandler(async (req, res) => {
     const canSee = await canSeeFinancials(req);

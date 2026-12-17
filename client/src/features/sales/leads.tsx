@@ -1,13 +1,15 @@
 /**
- * Sales & CRM › Leads: one row per company (doc/SALES_CRM_LEAN_REVAMP_GUIDE.md
- * §3.2, owner decisions D2, D3, D4).
+ * Sales & CRM › Leads: the open pipeline, one row per company
+ * (doc/SALES_CRM_LEAN_REVAMP_GUIDE.md §3.2, owner decisions D2, D3, D4;
+ * ENG-07: a client is here only while something is open on it, otherwise it
+ * is in Master Data › Clients, one click away under ⋯).
  *
  * Desktop first (D1): a split pane, the list on the left and the company's 360
  * on the right; on a phone the record opens in a sheet over the list. A
  * List | Board toggle swaps the list for the board of requests (desktop only).
  *
- * THE LIST IS PAGED AND FILTERED ON THE SERVER (gap 10). A chip (All Open by
- * default, or the view last chosen here: CRM-02), a tile (Due Today, Overdue, Open Value, each also a filter) and
+ * THE LIST IS PAGED AND FILTERED ON THE SERVER (gap 10). A chip (All, always,
+ * then Mine, Prospects, Clients; Archived is under ⋯: owner 17/12/2026), a tile (Due Today, Overdue, Open Value, each also a filter) and
  * a search (company, contact, email, phone, or a request's reference) go to
  * `GET /leads`, which answers one page, its total and the three tiles over the
  * same set, so a tile never disagrees with the rows under it.
@@ -22,7 +24,7 @@ import { tr, tv } from "@/lib/i18n";
 import { cn } from "@/lib/cn";
 import { useResource } from "@/lib/use-resource";
 import { money, moneyCompact, num } from "@/lib/format";
-import { useCan } from "@/lib/route-access";
+import { useCan, useCanOpenRoute } from "@/lib/route-access";
 import { isDesktopNow, useIsDesktop } from "@/lib/use-media-query";
 import { PageHeader } from "@/components/data-list";
 import { HubCrumb, HubTabs } from "@/components/tabbed-hub";
@@ -33,9 +35,10 @@ import { Segmented } from "@/components/ui/segmented";
 import { KpiRow, KpiTile } from "@/components/ui/kpi-tile";
 import { SplitPane } from "@/components/ui/split-pane";
 import { IndexRow } from "@/components/ui/index-row";
-import { Avatar } from "@/components/ui/avatar";
 import { Pill } from "@/components/ui/pill";
 import { Pagination } from "@/components/ui/pagination";
+import { MoreMenu } from "@/components/ui/more-menu";
+import { DropdownItem } from "@/components/ui/dropdown-menu";
 import { EmptyState, ErrorState, LoadingRow } from "@/components/ui/states";
 import { listLeads, VIEW_LABEL, type LeadListQuery, type LeadRow, type LeadView } from "@/lib/lead-api";
 import { lead as leadShape } from "@shared";
@@ -44,11 +47,12 @@ import { DueDate, LeadRecordView } from "./lead-360";
 import { LeadsBoard } from "./leads-board";
 import { LeadSettingsDialog } from "./lead-settings";
 import { PageSettingsButton } from "@/components/page-settings-button";
-import { emptyViewHint, initialLeadView, nothingAnywhere, otherLeadViews, rememberLeadView } from "./leads-view-memory";
+import { DEFAULT_LEAD_VIEW, emptyViewHint, nothingAnywhere, otherLeadViews } from "./leads-view-memory";
 
 const PAGE = 50;
 const VIEWS = leadShape.VIEWS as readonly LeadView[];
-const VIEW_OPTIONS = VIEWS.map((v) => ({ value: v, label: tr(VIEW_LABEL[v]) }));
+/** The chips: every view but Archived, which is under ⋯ beside the search. */
+const VIEW_OPTIONS = VIEWS.filter((v) => v !== "archived").map((v) => ({ value: v, label: tr(VIEW_LABEL[v]) }));
 type Mode = "list" | "board";
 
 /** Search as you type, sent once the typing pauses. */
@@ -65,7 +69,8 @@ function LeadIndexRow({ r, selected, onOpen, moneyVisible }: { r: LeadRow; selec
   const value = moneyVisible && Number(r.open_value || 0) > 0 ? moneyCompact(Number(r.open_value), r.open_currency || "XAF") : null;
   return (
     <IndexRow selected={selected} onClick={onOpen} className="items-center gap-2">
-      <Avatar name={r.company_name || "?"} />
+      {/* No avatar: a company is only ever its initial here, and the room is
+          the next step's (owner 17/12/2026). */}
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="flex min-w-0 items-center gap-2">
           <span className="truncate font-medium">{r.company_name}</span>
@@ -96,11 +101,9 @@ export function LeadsPage() {
   const isDesktop = useIsDesktop();
   const [params, setParams] = useSearchParams();
   const mode: Mode = params.get("view") === "board" && isDesktop ? "board" : "list";
-  const [view, setViewState] = React.useState<LeadView>(() => initialLeadView(VIEWS));
-  const setView = (v: LeadView) => {
-    rememberLeadView(v);
-    setViewState(v);
-  };
+  // Always All first; Mine is one click (owner 17/12/2026).
+  const [view, setView] = React.useState<LeadView>(DEFAULT_LEAD_VIEW);
+  const canOpen = useCanOpenRoute();
   const [due, setDue] = React.useState<"" | "today" | "overdue">("");
   const [hasValue, setHasValue] = React.useState(false);
   const [search, setSearch] = React.useState("");
@@ -164,7 +167,7 @@ export function LeadsPage() {
       <PageHeader
         eyebrow={<HubCrumb area="Sales & CRM" to="/sales" />}
         title={tr("Leads")}
-        description={tr("One row per company. Every open company has a dated next step.")}
+        description={tr("The open pipeline: every prospect, and each client with something open. Every open company has a dated next step.")}
         action={
           <div className="flex flex-wrap items-center gap-2">
             {can("create") && <Button onClick={() => setCapture(true)}>{tr("Capture Lead")}</Button>}
@@ -176,7 +179,14 @@ export function LeadsPage() {
       <HubTabs />
 
       <div className="mb-3 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-        <Chips label={tr("Filter companies")} value={view} options={VIEW_OPTIONS} onChange={(v) => setView(v as LeadView)} />
+        <div className="flex flex-wrap items-center gap-2">
+          <Chips label={tr("Filter companies")} value={view} options={VIEW_OPTIONS} onChange={(v) => setView(v as LeadView)} />
+          {view === "archived" ? (
+            <Button variant="outline" size="sm" onClick={() => setView(DEFAULT_LEAD_VIEW)}>
+              {tr("Archived")} ✕
+            </Button>
+          ) : null}
+        </div>
         <div className="flex items-center gap-2">
           <Input
             aria-label={tr("Search companies")}
@@ -196,6 +206,10 @@ export function LeadsPage() {
               ]}
             />
           ) : null}
+          <MoreMenu label={tr("More Views")}>
+            <DropdownItem onSelect={() => setView("archived")}>{tr("Archived")}</DropdownItem>
+            {canOpen("/master/clients") ? <DropdownItem to="/master/clients">{tr("All Clients")}</DropdownItem> : null}
+          </MoreMenu>
         </div>
       </div>
 
@@ -261,7 +275,7 @@ export function LeadsPage() {
                   />
                 ) : rows.length === 0 ? (
                   <EmptyState
-                    title={filtered ? tr("No companies match") : tr("Nothing due on your desk")}
+                    title={filtered ? tr("No companies match") : tr("The pipeline is empty")}
                     action={
                       filtered ? (
                         <Button
@@ -273,7 +287,7 @@ export function LeadsPage() {
                             setSearch("");
                           }}
                         >
-                          {tr("Show All Open")}
+                          {tr("Show All")}
                         </Button>
                       ) : can("create") ? (
                         <Button onClick={() => setCapture(true)}>{tr("Capture Lead")}</Button>

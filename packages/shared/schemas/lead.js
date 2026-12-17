@@ -31,8 +31,13 @@ const CLIENT_TYPES = ["SHIPPER", "CONSIGNEE", "BOTH", "CARRIER", "AGENT"];
 /** What happened (14513). */
 const ACTIVITY_KINDS = ["CALL", "EMAIL", "WHATSAPP", "VISIT", "NOTE"];
 
-/** The list's chips (§3.2), My Next Steps first because it is the default. */
-const VIEWS = ["mine", "open", "prospects", "clients", "archived"];
+/**
+ * The list's chips, All first because it is the default (owner, 17/12/2026).
+ * `open` is the PIPELINE (ENG-07): every prospect, and a client only while it
+ * has an open request or a live next step. A client with nothing open lives in
+ * Master Data and comes back here with its next request.
+ */
+const VIEWS = ["open", "mine", "prospects", "clients", "archived"];
 
 /** The two tiles that are also filters; Open Value is the third (`has_value`). */
 const DUE = ["today", "overdue"];
@@ -194,6 +199,18 @@ const makeClient = z.object({ client: clientBlock }).strict();
  */
 const defaultOwnerSetting = z.object({ user_id: guid.nullable() }).strict();
 
+/**
+ * Request Documents: which documents (a comma list of document type ids;
+ * absent means every one not on file) and the email's language.
+ */
+const documentRequestQuery = z.object({
+  ids: z.preprocess(
+    (v) => (typeof v === "string" ? v.split(",").map((x) => x.trim()).filter(Boolean) : v),
+    z.array(guid).max(50).optional(),
+  ),
+  language: z.enum(["en", "fr"]).optional(),
+});
+
 /* ── the AI (each names the lead in its payload) ─────────────────────────── */
 
 const aiActivity = activity.extend({ lead_id: guid });
@@ -220,6 +237,7 @@ module.exports = {
   reopen,
   makeClient,
   defaultOwnerSetting,
+  documentRequestQuery,
   aiActivity,
   aiNextStep,
   aiArchive,

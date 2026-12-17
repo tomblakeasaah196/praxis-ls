@@ -130,6 +130,20 @@ module.exports = {
     res.status(r && r.already ? 200 : 201).json({ data: r });
   }),
 
+  /** Files the company sent by mail that this caller may read (Request Documents). */
+  mailFiles: asyncHandler(async (req, res) =>
+    res.json({ data: await req.tenantDb((c) => service.mailFiles(c, { id: req.params.id, userId: actor(req).user_id })) }),
+  ),
+
+  /** One of those files, filed on the request: the same vault document, not a copy. */
+  fileFromMail: asyncHandler(async (req, res) => {
+    const r = await req.tenantDb((c) => service.fileFromMail(c, {
+      id: req.params.id, emailAttachmentId: req.body.email_attachment_id,
+      documentKind: req.body.document_kind || null, actor: actor(req),
+    }));
+    res.status(r && r.already ? 200 : 201).json({ data: r });
+  }),
+
   /** Which client a requester's address belongs to — the form's one-tap suggestion. */
   clientMatch: asyncHandler(async (req, res) =>
     res.json({ data: await req.tenantDb((c) => service.clientMatch(c, { email: req.validatedQuery.email })) }),
