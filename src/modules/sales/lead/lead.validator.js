@@ -23,6 +23,7 @@ const schemas = {
   list: lead.listQuery,
   // The Leads page's settings (SET-09): the default sales owner.
   settings: lead.defaultOwnerSetting,
+  documentRequest: lead.documentRequestQuery,
   // AI-facing variants carry lead_id in the payload (REST gets it from the URL).
   aiActivity: lead.aiActivity,
   aiNextStep: lead.aiNextStep,
@@ -57,6 +58,7 @@ module.exports = {
   settings: mw("settings"),
   duplicates: mwQuery("duplicates"),
   list: mwQuery("list"),
+  documentRequest: mwQuery("documentRequest"),
   schemas,
   CLIENT_TYPE: lead.CLIENT_TYPES,
   SOURCES: lead.SOURCES,

@@ -60,5 +60,10 @@ router.post("/:id/attachments", requirePermission(MODULE, "edit"), validator.att
 router.delete("/:id/attachments/:attachmentId", requirePermission(MODULE, "edit"), controller.removeAttachment);
 // A file a client sent in their portal chat, filed on one of their requests.
 router.post("/:id/attachments/from-chat", requirePermission(MODULE, "edit"), validator.fromChat, controller.fileFromChat);
+// Files the company sent by mail, on threads bound to its lead or this request
+// (Request Documents): listed with what is already filed, and filed in one tap.
+// Reading them is the mail's own visibility rule, applied per caller.
+router.get("/:id/mail-files", requirePermission(MODULE, "view"), controller.mailFiles);
+router.post("/:id/attachments/from-mail", requirePermission(MODULE, "edit"), validator.fromMail, controller.fileFromMail);
 
 module.exports = { basePath: "/quote-requests", feature: null, router };

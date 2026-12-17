@@ -542,7 +542,43 @@ const LIFECYCLE_ACTIONS = [
   "quote_request.closed_no_action",
 ];
 
+/**
+ * Files on inbound mail of threads bound to the lead or the request, that the
+ * caller may read (mail visibility), signature logos left out. `attachmentId`
+ * narrows to one file, for filing.
+ */
+async function mailFiles(client, { quoteRequestId, leadId, userId, attachmentId = null }) {
+  const visibility = require("../../mail/triage/visibility");
+  const { decorativeSql } = require("../../mail/mail/decorative");
+  const params = [userId, quoteRequestId, leadId ? `lead:${leadId}` : null, `quote_request:${quoteRequestId}`];
+  let one = "";
+  if (attachmentId) {
+    params.push(attachmentId);
+    one = ` AND a.email_attachment_id = $${params.length}`;
+  }
+  const { rows } = await client.query(
+    `SELECT a.email_attachment_id, a.vault_id, a.filename, a.content_type, a.size_bytes,
+            m.from_address, m.subject, m.received_at, t.email_thread_id,
+            EXISTS (SELECT 1 FROM quote_request_attachment qa
+                     WHERE qa.quote_request_id = $2 AND qa.vault_id = a.vault_id) AS filed
+       FROM email_attachment a
+       JOIN email_message m ON m.email_message_id = a.email_message_id
+       JOIN email_thread t ON t.email_thread_id = m.email_thread_id
+       JOIN email_connection c ON c.email_connection_id = t.email_connection_id
+      WHERE t.entity_ref IN ($3, $4)
+        AND m.direction = 'IN'
+        AND a.vault_id IS NOT NULL
+        AND NOT ${decorativeSql("a")}
+        AND ${visibility.clause("$1")}${one}
+      ORDER BY m.received_at DESC NULLS LAST, a.filename
+      LIMIT 100`,
+    params,
+  );
+  return rows;
+}
+
 module.exports = {
+  mailFiles,
   insert, get, update, list, listForExport, defaultEntityId,
   addAttachment, listAttachments, getAttachment, removeAttachment, demotePrimary,
   attachmentByVault, hasPrimary, refileVault,

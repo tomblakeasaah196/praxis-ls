@@ -66,10 +66,10 @@ const ALL = grant({
     "MOD-43",
     "MOD-44",
     "MOD-45",
-  ],
-  transact: [
     "MOD-46",
     "MOD-47",
+  ],
+  transact: [
     "MOD-49",
     "MOD-50",
     "MOD-51",
@@ -166,8 +166,9 @@ describe("an area lands under exactly one verb", () => {
       // Center is ungated and names its family (SET-11, 10/12/2026).
       monitor: ["tower", "workspace", "ai", "comms", "support", "help"],
       engage: ["sales", "commercial", "procurement"],
-      fulfill: ["operations", "wms", "fleet"],
-      transact: ["finance", "costing"],
+      // ENG-03 (16/12/2026): Costing is Operations' work, so it sits in Fulfil.
+      fulfill: ["operations", "wms", "fleet", "costing"],
+      transact: ["finance"],
       empower: ["hr"],
       // The Configure round (CFG-07, 10/12/2026): Master Data, Library,
       // Control, Settings.

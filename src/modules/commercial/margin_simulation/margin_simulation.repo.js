@@ -43,10 +43,29 @@ async function setStatus(client, id, fields) {
  *  can say so. */
 async function costingForLink(client, costingId) {
   const { rows } = await client.query(
-    "SELECT costing_id, doc_number, dossier_id, currency, exchange_rate_to_xaf, status, family_order FROM costing WHERE costing_id = $1",
+    "SELECT costing_id, doc_number, dossier_id, quote_request_id, currency, exchange_rate_to_xaf, status, family_order FROM costing WHERE costing_id = $1",
     [costingId],
   );
   const costing = rows[0] || null;
+  if (costing && !costing.dossier_id && costing.quote_request_id) {
+    // ENG-04: a sheet priced for a request before any file is quoted to the
+    // request's company, a prospect included (`lead_id`), and numbered by the
+    // request's entity.
+    const r = await client.query(
+      `SELECT COALESCE(q.client_id, l.client_id) AS client_id, q.lead_id,
+              COALESCE(q.entity_id, l.entity_id) AS entity_id, q.service_type_id, q.public_ref
+         FROM quote_request q LEFT JOIN lead l ON l.lead_id = q.lead_id
+        WHERE q.quote_request_id = $1`,
+      [costing.quote_request_id],
+    );
+    const req = r.rows[0] || {};
+    return {
+      ...costing,
+      client_id: req.client_id || null, lead_id: req.lead_id || null,
+      entity_id: req.entity_id || null, service_type_id: req.service_type_id || null,
+      dossier_ref: null, request_ref: req.public_ref || null,
+    };
+  }
   if (!costing || !costing.dossier_id) return costing;
   // The file's client, entity and service ride along for the one-click
   // quotation (meeting 6, G1) — it is addressed to the file's client and

@@ -1299,6 +1299,26 @@
       ]
     },
     {
+      "id": "costing_requests",
+      "title": "Costing Requests",
+      "route": "/costing/requests",
+      "area": "costing",
+      "module_key": "MOD-46",
+      "purpose": "Operations' queue of requests Sales asked them to price before any operations file exists (ENG-04). Tiles New (nobody assigned), Due Today, Overdue and Priced This Week; views To Price, Mine, Priced and All. Start Pricing makes the request's costing, one with no file, and opens it in the Costing editor; Send to Sales tells the requester and the owner it is priced, and Sales quotes from it with Create Quotation. Assign hands it to one officer, or back to Operations as a team. A win moves the costing onto the file it opens. ?focus=<id> opens one ask.",
+      "actions": [
+        "list_costing_requests",
+        "get_costing_request",
+        "list_lead_costing_requests",
+        "request_costing",
+        "assign_costing_request",
+        "start_costing_request",
+        "send_costing_request_to_sales",
+        "cancel_costing_request"
+      ],
+      "title_fr": "Demandes de chiffrage",
+      "synonyms": ["costing request", "pricing request", "demande de prix", "chiffrage"]
+    },
+    {
       "id": "costing_tracking",
       "title": "Cost Tracking",
       "route": "/costing/cost-tracking",
@@ -1597,6 +1617,9 @@
         "suggest_quote_request_client",
         "link_quote_request_client",
         "file_chat_document_on_quote_request",
+        "list_quote_request_mail_files",
+        "file_mail_document_on_quote_request",
+        "get_lead_document_request",
         "list_meetings",
         "get_meeting",
         "schedule_meeting",

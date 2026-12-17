@@ -331,3 +331,53 @@ describe("the Lead 360's dialogs are axe-clean", () => {
     await scanDoc();
   });
 });
+
+/* ═══════════════════ the header: one main button, the rest behind ⋯ ═════════ */
+
+describe("the record's header", () => {
+  it("shows no avatar, the mail icon, one Next Move and the rest behind ⋯", async () => {
+    routes.current = { "/leads/l1/360": { ...DOSSIER, lead: { ...LEAD, email: "ops@cimencam.test" } }, "/costing-requests/for-lead/l1": [] };
+    const { container } = renderScreen(<LeadRecordView leadId="l1" />, { path: "/sales/leads/l1" });
+    await screen.findByRole("heading", { name: "Cimencam" });
+    // An open request with nothing asked: the move is to have it priced.
+    expect(await screen.findByRole("button", { name: "Request Costing" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Email" })).toBeTruthy();
+    for (const name of ["New Request", "Log Activity", "Schedule Meeting", "New Quotation"]) {
+      expect(screen.queryByRole("button", { name })).toBeNull();
+    }
+    expect(screen.getByRole("button", { name: "Company Actions" })).toBeTruthy();
+    // No initials circle: a company has no picture.
+    expect(container.querySelector("[data-avatar]")).toBeNull();
+    expect(screen.queryByText("C", { selector: "span" })).toBeNull();
+  });
+
+  it("a priced costing makes the move Create Quotation", async () => {
+    routes.current = {
+      "/leads/l1/360": DOSSIER,
+      "/costing-requests/for-lead/l1": [
+        { costing_request_id: "cr1", quote_request_id: "q1", status: "PRICED", costing_id: "k1", created_at: "2026-12-11T09:00:00Z", due_at: "2026-12-12T16:00:00Z" },
+      ],
+    };
+    renderScreen(<LeadRecordView leadId="l1" />, { path: "/sales/leads/l1?tab=Requests" });
+    expect(await screen.findByRole("button", { name: "Create Quotation" })).toBeTruthy();
+    expect(await screen.findByText("Priced")).toBeTruthy();
+  });
+});
+
+describe("Request Costing", () => {
+  it("sends the request, the deadline and the file fields to Operations in one write", async () => {
+    routes.current = { "/costing-requests/file-form": { form: null, values: { incoterm: "FOB" } }, "/costing-requests/officers": [] };
+    const { RequestCostingDialog } = await import("./request-costing-dialog");
+    const onSaved = vi.fn();
+    const QID = "5f0c2a8e-1d3b-4c6a-9e7f-0a1b2c3d4e5f";
+    renderScreen(<RequestCostingDialog open requests={[{ quote_request_id: QID, public_ref: "SQ-2026-0042", stage: "NEW" }]} onClose={() => {}} onSaved={onSaved} />);
+    await screen.findByText("This service asks for no file details.");
+    fireEvent.click(screen.getByRole("button", { name: "Send to Operations" }));
+    await waitFor(() => expect(writes("/costing-requests")).toHaveLength(1));
+    const body = writes("/costing-requests")[0].body as Record<string, unknown>;
+    expect(body.quote_request_id).toBe(QID);
+    expect(String(body.due_at)).toMatch(/^\d{4}-\d{2}-\d{2}T17:00$/);
+    expect(body.assigned_to).toBeNull();
+    expect(body.file_details).toEqual({ incoterm: "FOB" });
+  });
+});

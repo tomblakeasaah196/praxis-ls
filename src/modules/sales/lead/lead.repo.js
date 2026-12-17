@@ -160,6 +160,15 @@ async function requestOnLead(client, { leadId, quoteRequestId }) {
 /* ─── the list (§3.2) ─────────────────────────────────────────────────────── */
 
 /**
+ * Leads is the open pipeline (ENG-07, owner 16/12/2026): a prospect always, a
+ * client only while something is open on it (a request not yet Won or Lost, or
+ * a live next step). A client with nothing open is in Master Data › Clients,
+ * and its next request (website, portal, or New Request there) brings it back.
+ * Reads the two joins every list query carries (`t`, `ov`).
+ */
+const IN_PIPELINE = "(l.client_id IS NULL OR t.task_id IS NOT NULL OR ov.open_requests > 0)";
+
+/**
  * A chip's WHERE. No view is every row that is not a merged-away duplicate,
  * which is what the register before the revamp read.
  */
@@ -167,10 +176,10 @@ function viewWhere(view, params, userId) {
   switch (view) {
     case "mine":
       params.push(userId);
-      return [`l.status = 'OPEN'`, `l.owner_user_id = $${params.length}`];
-    case "open": return [`l.status = 'OPEN'`];
+      return [`l.status = 'OPEN'`, IN_PIPELINE, `l.owner_user_id = $${params.length}`];
+    case "open": return [`l.status = 'OPEN'`, IN_PIPELINE];
     case "prospects": return [`l.status = 'OPEN'`, "l.client_id IS NULL"];
-    case "clients": return [`l.status = 'OPEN'`, "l.client_id IS NOT NULL"];
+    case "clients": return [`l.status = 'OPEN'`, "l.client_id IS NOT NULL", IN_PIPELINE];
     case "archived": return [`l.status = 'ARCHIVED'`];
     default: return [];
   }

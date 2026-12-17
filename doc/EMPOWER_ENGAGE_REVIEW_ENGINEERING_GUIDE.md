@@ -88,6 +88,10 @@ Threading follows the reply chain (`threading.js`, References then In-Reply-To) 
 15. **Purchase requests** are raised by anyone from a My Requests tab in My Workspace, then go to the line manager through Approval Chains (PRC-01). Procurement is set by permissions: operations-linked purchases to the Head of Operations, office purchases to the Financial Controller until a hire (PRC-02).
 16. **The presentation pass** covers every Empower and Engage page before launch, one PR per family (UX-01).
 17. **Every document keeps the payslip's layout** (UX-02, with DOC-13 of the Configure review).
+18. **A lead's record has one main button and the composer** (17/12/2026): the Next Move, which offers the step that moves the company on, and an email envelope; everything else is behind ⋯. No avatars on Leads (ENG-06, UX-01).
+19. **Leads opens on All every time** (17/12/2026): chips All, Mine, Prospects, Clients; Archived and All Clients in More Views; the view is not remembered (ENG-07).
+20. **Request Documents from a lead** emails the client activation checklist through the composer, and a reply's attachments are filed on the request with one click (17/12/2026).
+21. **Request costings are full costings with no file** (17/12/2026): Operations price them in the Costing editor; Send to Sales needs a costing submitted for approval; the win attaches the costing to the new file. Required fields are asked at each step: file fields at Request Costing, client fields at Make Client or the win (ENG-04).
 
 ---
 
@@ -157,6 +161,7 @@ Each PR is one area, names its tracker rows in its body, and moves its Help Cent
 | 12 | `feat(workspace): My Requests and purchase requests through the line manager` | PRC-01 (after its design chat) |
 | 13 | `feat(costing): actual margin per file under Reconciliation` | ENG-01 (after its design chat) |
 | 14 onward | `refactor(ui): presentation pass, one PR per family` | UX-01 |
+| Done 17/12/2026 | `feat(sales): one lead record from first request to the win; Costing Requests; Costing under Fulfil` | ENG-03, ENG-04, ENG-06, ENG-07, UX-01 (Engage: Leads), with Request Documents and the timeline order fix. Supersedes rows 6 (ENG-03 part), 7 and 11 |
 
 PR 1 comes before PR 2 so contracts are right before the wider change. PR 6 removes Pricing Variance only once PR 13 is designed, so actual margin is never missing for long.
 

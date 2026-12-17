@@ -136,9 +136,9 @@ entreprise vous a donnés : un domaine que vous ne pouvez pas ouvrir n'est pas a
 
 ### Ouvrir une page {#gs-open-page}
 
-1. Appuyez sur un flux de travail dans le ruban, par exemple **Transact**. Son premier domaine s'ouvre, par
-   exemple **Finance**.
-2. Dans la ligne sous le ruban, appuyez sur la page voulue, par exemple **Invoices** (« Factures »).
+1. Appuyez sur un flux de travail dans le ruban, par exemple **Fulfil**. Son premier domaine s'ouvre, par
+   exemple **Operations** (« Opérations »).
+2. Dans la ligne sous le ruban, appuyez sur la page voulue, par exemple **Files** (« Dossiers »).
 3. Pour changer de domaine, appuyez sur le nom du domaine au début de cette ligne et choisissez-en un autre,
    par exemple **Costing** (« Coûts »).
 

@@ -890,7 +890,7 @@ verified, CI driven to green, merged. Add the chapter to the table below.
 | Control Tower | `control-tower.md` | 11 pictures | `mt1-control-tower` (Part 1 of the Monitor videos, 4:46) | 09/12/2026 |
 | Smart Comms | `smart-comms.md` | 13 pictures | `sc1-chat-and-calls` (Chat and Calls), `sc2-mail-and-setup` (Mail, Client Inbox and Email Setup) | 09/12/2026 |
 | Praxis AI | `praxis-ai.md` | 8 pictures | `pa1-ask-from-any-screen` (the panel from any screen, search, the phone), `pa2-the-praxis-ai-page` (the page, conversations, the answer panel, confirming a change) | 09/12/2026 |
-| Sales & CRM | | | | |
+| Sales & CRM | `sales-leads.md` and `sales-leads.fr.md` (Leads, a company's record and its Next Move, emailing it, Request Documents, Request Costing, and Costing Requests on Operations' side); Quotations, General Enquiries and Success Stories to come | 4 pictures | none yet | 17/12/2026 |
 | Commercial | | | | |
 | Procurement | | | | |
 | Operations | | | | |

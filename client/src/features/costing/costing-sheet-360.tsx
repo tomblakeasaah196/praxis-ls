@@ -60,7 +60,7 @@ import { useFormDraft } from "@/lib/form-draft";
 import { useResource, useList, errMsg } from "@/lib/use-resource";
 import { money, dateFmt } from "@/lib/format";
 import { tr, tv } from "@/lib/i18n";
-import { currencies as ccyLib } from "@shared";
+import { currencies as ccyLib, quotation as quotationShape } from "@shared";
 import { listSalesTaxCodes } from "@/lib/masterdata-api";
 import * as api from "@/lib/costing-api";
 import { LineGrid, VatPanel, TotalsFooter } from "./costing-lines";
@@ -78,6 +78,8 @@ import {
   type LineDraft,
 } from "./costing-model";
 import { SuggestDialog } from "./costing-suggest";
+import { sendCostingToSales } from "@/lib/costing-request-api";
+import { reportActionError } from "@/lib/action-error";
 import { CreateQuotationButton } from "./create-quotation";
 import { useCan, useCanMove } from "@/lib/route-access";
 import { transitionActions } from "@praxis/shared";
@@ -445,6 +447,17 @@ export function CostingSheet360({
 
   const ccy = currency || c.currency || "XAF";
   const file = c.file;
+  // ENG-04: a sheet priced for a request before any file suggests from the
+  // request's service, and answers the ask Sales sent from the lead.
+  const request = !file ? c.request || null : null;
+  const canSuggest = Boolean(c.dossier_id || request?.service_type_id);
+  const ask = c.costing_request || null;
+  // Sent once it is checked: the statuses Create Quotation is offered on.
+  const maySend =
+    ask?.status === "IN_PROGRESS" &&
+    can("edit") &&
+    (lines || []).length > 0 &&
+    quotationShape.COSTING_QUOTABLE.includes(c.status);
   const validatorName = (uid?: string | null) => {
     if (!uid) return null;
     const u = (users || []).find((x) => x.user_id === uid);
@@ -462,6 +475,25 @@ export function CostingSheet360({
         label={tr("Print / preview")}
         beforeOpen={beforePreview}
       />
+      {/* ENG-04: the ask from Sales is answered from the sheet it is priced in. */}
+      {maySend && (
+        <Button
+          variant="outline"
+          disabled={dirty}
+          loading={busy}
+          onClick={async () => {
+            try {
+              await sendCostingToSales(ask!.costing_request_id);
+              toast.success(tr("Sent to Sales"));
+              refresh();
+            } catch (e) {
+              reportActionError(e);
+            }
+          }}
+        >
+          {tr("Send to Sales")}
+        </Button>
+      )}
       {/* Meeting 6, G1: one click to a DRAFT quotation, priced directly. */}
       <CreateQuotationButton
         costingId={c.costing_id}
@@ -473,7 +505,7 @@ export function CostingSheet360({
           <Button
             variant="outline"
             onClick={() => setSuggesting(true)}
-            disabled={!c.dossier_id}
+            disabled={!canSuggest}
           >
             {tr("Suggest charges")}
           </Button>
@@ -692,7 +724,7 @@ export function CostingSheet360({
                     : "This costing has no lines."
                 }
                 action={
-                  editable && c.dossier_id ? (
+                  editable && canSuggest ? (
                     <Button onClick={() => setSuggesting(true)}>
                       {tr("Suggest charges")}
                     </Button>
@@ -746,7 +778,7 @@ export function CostingSheet360({
                 lines={lines || []}
                 // A client's file is billed: the débours row of a service is
                 // preset and our own cost is flagged (meeting 6, F2).
-                fulfilment={file ? (file.client_name ? "billed" : "own") : null}
+                fulfilment={file ? (file.client_name ? "billed" : "own") : request ? "billed" : null}
                 dossierId={c.dossier_id}
                 serviceTypeId={file?.service_type_id}
                 currency={ccy}
@@ -945,9 +977,10 @@ export function CostingSheet360({
         </div>
       </div>
 
-      {suggesting && c.dossier_id && (
+      {suggesting && canSuggest && (
         <SuggestDialog
-          dossierId={c.dossier_id}
+          dossierId={c.dossier_id || null}
+          quoteRequestId={request?.quote_request_id || null}
           currency={ccy}
           exchangeRate={sheetRate}
           existingKeys={existingKeys}
@@ -1022,10 +1055,19 @@ export function CostingSheet360({
               {file.ref}
               {file.client_name ? ` · ${file.client_name}` : ""}
             </AccessLink>
+          ) : request ? (
+            <AccessLink
+              className="underline-offset-2 hover:underline"
+              whenDenied="text"
+              to={request.lead_id ? `/sales/leads/${request.lead_id}?request=${request.quote_request_id}` : "/sales/leads"}
+            >
+              {request.ref}
+              {request.client_name ? ` · ${request.client_name}` : ""}
+            </AccessLink>
           ) : undefined
         }
         meta={[
-          file?.service_name_en || file?.service_type_key,
+          file?.service_name_en || file?.service_type_key || request?.service_name_en || request?.service_type_key,
           file?.rate_provider_name,
           c.totals ? `${tr("Total")} ${money(c.totals.total_ttc, ccy)}` : null,
           c.created_at ? `${tr("Raised")} ${dateFmt(c.created_at)}` : null,

@@ -54,6 +54,7 @@ import {
 } from "@/lib/quote-request-api";
 import { withClears } from "@/lib/clear-on-edit";
 import { useCan } from "@/lib/route-access";
+import { dateFmt } from "@/lib/format";
 
 /**
  * What an edit may empty: the boxes the form shows, every one a nullable
@@ -491,6 +492,77 @@ export function QuoteRequestForm({
 const ATTACH_MAX_BYTES = 10 * 1024 * 1024;
 const ATTACH_ACCEPT = "application/pdf,image/png,image/jpeg,image/webp";
 
+type MailFile = {
+  email_attachment_id: string;
+  filename: string | null;
+  from_address: string | null;
+  received_at: string | null;
+  filed: boolean;
+};
+
+/**
+ * Request Documents' second half: what the company sent back by mail, on a
+ * thread bound to its lead or this request, filed here in one tap (the same
+ * vault document, linked, not copied). Only what is not filed yet is offered.
+ */
+function MailFiles({ requestId, onFiled }: { requestId: string; onFiled: () => void }) {
+  const [files, setFiles] = React.useState<MailFile[] | null>(null);
+  const [busyId, setBusyId] = React.useState<string | null>(null);
+  const [error, setError] = React.useState<string | null>(null);
+  const load = React.useCallback(async () => {
+    try {
+      const res = await tenant<MailFile[]>(`/quote-requests/${requestId}/mail-files`);
+      setFiles(Array.isArray(res) ? res : []);
+    } catch {
+      // The list is a shortcut: without it the panel still attaches by upload.
+      setFiles([]);
+    }
+  }, [requestId]);
+  React.useEffect(() => {
+    void load();
+  }, [load]);
+
+  const open = (files || []).filter((f) => !f.filed);
+  if (!open.length) return null;
+
+  async function file(f: MailFile) {
+    setBusyId(f.email_attachment_id);
+    setError(null);
+    try {
+      await tenant(`/quote-requests/${requestId}/attachments/from-mail`, {
+        method: "POST",
+        body: quoteRequest.fromMail.parse({ email_attachment_id: f.email_attachment_id }),
+      });
+      await load();
+      onFiled();
+    } catch (e) {
+      setError(errMsg(e));
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  return (
+    <div className="mt-4">
+      <p className="micro">{tr("From the Company's Mail")}</p>
+      <ul className="mt-1 divide-y">
+        {open.map((f) => (
+          <li key={f.email_attachment_id} className="flex items-center justify-between gap-2 py-2">
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-sm text-foreground">{f.filename || tr("Document")}</span>
+              <span className="micro">{[f.from_address, f.received_at ? dateFmt(f.received_at) : null].filter(Boolean).join(" · ")}</span>
+            </span>
+            <Button size="sm" variant="outline" loading={busyId === f.email_attachment_id} onClick={() => void file(f)}>
+              {tr("File on Request")}
+            </Button>
+          </li>
+        ))}
+      </ul>
+      {error ? <ErrorState message={error} /> : null}
+    </div>
+  );
+}
+
 export function AttachmentsPanel({ requestId }: { requestId: string }) {
   // POST and DELETE /quote-requests/:id/attachments are MOD-20 `edit`.
   const can = useCan("MOD-20");
@@ -575,7 +647,7 @@ export function AttachmentsPanel({ requestId }: { requestId: string }) {
             disabled={busy || uploading}
             trigger={
               <span className="inline-flex h-9 items-center rounded-lg border px-3 text-sm no-underline">
-                {uploading ? "Uploading…" : "Attach a document"}
+                {uploading ? tr("Uploading…") : tr("Attach a Document")}
               </span>
             }
             onPick={(files) => {
@@ -610,7 +682,7 @@ export function AttachmentsPanel({ requestId }: { requestId: string }) {
         <p className="mt-2 text-sm text-muted-foreground">{tr("Loading…")}</p>
       ) : rows.length === 0 ? (
         <p className="mt-2 text-sm text-muted-foreground">
-          Nothing attached yet. PDF or image, up to 10 MB — a packing list, a photo of the cargo, a spec sheet.
+          {tr("Nothing attached yet. A PDF or an image, up to 10 MB.")}
         </p>
       ) : (
         <ul className="mt-2 divide-y">
@@ -636,7 +708,7 @@ export function AttachmentsPanel({ requestId }: { requestId: string }) {
               </button>
               {can("edit") && (
                 <Button variant="ghost" onClick={() => setPendingRemove(r)}>
-                  Detach
+                  {tr("Detach")}
                 </Button>
               )}
             </li>
@@ -644,11 +716,13 @@ export function AttachmentsPanel({ requestId }: { requestId: string }) {
         </ul>
       )}
 
+      {can("edit") ? <MailFiles requestId={requestId} onFiled={() => void load()} /> : null}
+
       <ConfirmDialog
         open={!!pendingRemove}
-        title="Detach this document?"
-        body={`${String(pendingRemove?.original_name || "The document")} stays in the vault as a record of what the client sent — detaching only removes it from this request.`}
-        confirmLabel="Detach document"
+        title={tr("Detach this document?")}
+        body={`${String(pendingRemove?.original_name || tr("The document"))}: ${tr("it stays in the vault as a record of what the client sent. Detaching only removes it from this request.")}`}
+        confirmLabel={tr("Detach Document")}
         busy={busy}
         onClose={() => setPendingRemove(null)}
         onConfirm={() => pendingRemove && void remove(pendingRemove)}

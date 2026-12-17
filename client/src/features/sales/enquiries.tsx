@@ -39,7 +39,6 @@ import { EmptyState, ErrorState } from "@/components/ui/states";
 import { SkeletonTable } from "@/components/ui/skeleton";
 import { StatusPill } from "@/components/ui/pill";
 import { Chips } from "@/components/ui/chips";
-import { Avatar } from "@/components/ui/avatar";
 import { PageHeader } from "@/components/data-list";
 import { HubCrumb, HubTabs } from "@/components/tabbed-hub";
 import { pageShell } from "@/lib/layout";
@@ -195,8 +194,9 @@ export function EnquiriesPage() {
             // and the two disagreed.
             const routed = Boolean(r.lead_id);
             return (
+              // No initials circle: a sender has no picture, and a letter alone
+              // only takes room (owner, 17/12/2026).
               <div key={id} className="lux-card flex items-center gap-3 p-3">
-                <Avatar name={String(r.name || r.company_name || r.email || "?")} />
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-2">
                     <p className="truncate text-sm font-semibold text-foreground">

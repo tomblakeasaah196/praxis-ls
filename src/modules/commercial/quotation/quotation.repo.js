@@ -105,6 +105,21 @@ async function openQuoteRequests(client, clientId) {
   return rows;
 }
 
+/** One open request, in `openQuoteRequests`' shape (ENG-04: a prospect's). */
+async function openQuoteRequest(client, quoteRequestId) {
+  const { rows } = await client.query(
+    `SELECT qr.quote_request_id, qr.public_ref, qr.stage, qr.title, qr.service_type_id, qr.created_at,
+            COALESCE(st.name_en, st.name_fr) AS service_name_en, COALESCE(st.name_fr, st.name_en) AS service_name_fr,
+            EXISTS (SELECT 1 FROM quotation q WHERE q.quote_request_id = qr.quote_request_id
+                     AND q.status IN ('DRAFT','SENT','ACCEPTED','CONVERTED')) AS answered
+       FROM quote_request qr
+       LEFT JOIN service_type st ON st.service_type_id = qr.service_type_id
+      WHERE qr.quote_request_id = $1 AND qr.stage NOT IN ('WON', 'LOST')`,
+    [quoteRequestId],
+  );
+  return rows[0] || null;
+}
+
 /** The workings behind a quotation priced from a costing (G1), if any. */
 async function workingsFor(client, quotationId) {
   const { rows } = await client.query(
@@ -271,7 +286,7 @@ async function templateFor(client, serviceTypeId) {
 
 module.exports = {
   insert, get, insertLine, deleteLines, listLines, update, list,
-  quoteRequestForOpportunity, quoteRequestHead, openQuoteRequests, workingsFor, costingHead,
+  quoteRequestForOpportunity, quoteRequestHead, openQuoteRequests, openQuoteRequest, workingsFor, costingHead,
   listSections, upsertSection, byShareHash, insertView, listViews, stampFirstView, stampFirstDownload,
   openRevisionOf, chainVersion, sentPastValidity, leadHead, leadOfClient,
   listTemplates, getTemplate, insertTemplate, updateTemplate, clearDefaultTemplate, templateFor,

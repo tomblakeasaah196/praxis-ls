@@ -249,7 +249,8 @@ async function list(client, q = {}) {
     wh.push(
       "(c.doc_number ILIKE $" + params.length +
       " OR d.ref ILIKE $" + params.length +
-      " OR cm.name ILIKE $" + params.length + ")",
+      " OR rq.public_ref ILIKE $" + params.length +
+      " OR COALESCE(cm.name, rl.company_name) ILIKE $" + params.length + ")",
     );
   }
   // Period is bounded on the SHEET's own date, not created_at: a costing drafted
@@ -258,13 +259,16 @@ async function list(client, q = {}) {
   if (q.to) { params.push(q.to); wh.push("c.created_at < ($" + params.length + "::date + 1)"); }
   const where = wh.length ? "WHERE " + wh.join(" AND ") : "";
   const { rows } = await client.query(
-    "SELECT c.*, d.ref AS dossier_ref, cm.name AS client_name, " +
+    "SELECT c.*, d.ref AS dossier_ref, COALESCE(cm.name, rl.company_name) AS client_name, rq.public_ref AS request_ref, " +
       "st.key AS service_type_key, st.name_en AS service_name_en, st.name_fr AS service_name_fr, " +
       TOTAL_COL + " " +
       "FROM costing c " +
       "LEFT JOIN dossier_visible d ON d.dossier_id = c.dossier_id " +
       "LEFT JOIN client_master cm ON cm.client_id = d.client_id " +
-      "LEFT JOIN service_type st ON st.service_type_id = d.service_type_id " +
+      // ENG-04: a sheet priced for a request before any file names its company.
+      "LEFT JOIN quote_request rq ON rq.quote_request_id = c.quote_request_id AND c.dossier_id IS NULL " +
+      "LEFT JOIN lead rl ON rl.lead_id = rq.lead_id " +
+      "LEFT JOIN service_type st ON st.service_type_id = COALESCE(d.service_type_id, rq.service_type_id) " +
       where + " ORDER BY c.created_at DESC LIMIT $1 OFFSET $2",
     params,
   );
@@ -293,7 +297,8 @@ async function kpis(client, q = {}) {
     wh.push(
       "(c.doc_number ILIKE $" + params.length +
       " OR d.ref ILIKE $" + params.length +
-      " OR cm.name ILIKE $" + params.length + ")",
+      " OR rq.public_ref ILIKE $" + params.length +
+      " OR COALESCE(cm.name, rl.company_name) ILIKE $" + params.length + ")",
     );
   }
   if (q.from) { params.push(q.from); wh.push("c.created_at >= $" + params.length); }
@@ -309,7 +314,9 @@ async function kpis(client, q = {}) {
       "COALESCE(SUM(c.total_ttc_xaf), 0) AS total_ttc_xaf " +
       "FROM costing c " +
       "LEFT JOIN dossier_visible d ON d.dossier_id = c.dossier_id " +
-      "LEFT JOIN client_master cm ON cm.client_id = d.client_id " + where,
+      "LEFT JOIN client_master cm ON cm.client_id = d.client_id " +
+      "LEFT JOIN quote_request rq ON rq.quote_request_id = c.quote_request_id AND c.dossier_id IS NULL " +
+      "LEFT JOIN lead rl ON rl.lead_id = rq.lead_id " + where,
     params,
   );
   const r = rows[0] || {};
@@ -494,6 +501,54 @@ async function snapshotCount(client, costingId) {
  * is (so the tiers resolve), which carrier is confirmed (so the rate cascade
  * has a scope), and the cargo figures the quantity drivers read.
  */
+/**
+ * ENG-04: the request a file-less costing prices, in the shape
+ * `dossierForCosting` answers, so the suggestion and the sheet read it the same
+ * way. `ref` is the request's reference; `client_name` the company's name, a
+ * prospect's included. The request has no carrier yet.
+ */
+async function requestForCosting(client, quoteRequestId) {
+  const { rows } = await client.query(
+    `SELECT NULL::uuid AS dossier_id, q.quote_request_id, q.public_ref AS ref, q.lead_id,
+            COALESCE(q.entity_id, l.entity_id) AS entity_id,
+            COALESCE(q.client_id, l.client_id) AS client_id, q.service_type_id,
+            NULL::uuid AS rate_provider_id, q.estimated_weight AS gross_weight, 'KG'::text AS weight_unit,
+            NULL::int AS package_count, NULL::numeric AS volume_cbm,
+            COALESCE(cm.name, l.company_name, q.requester_company) AS client_name,
+            q.origin_location, q.destination_location, q.cargo_description,
+            st.key AS service_type_key, st.name_en AS service_name_en, st.name_fr AS service_name_fr,
+            NULL::text AS rate_provider_name
+       FROM quote_request q
+       LEFT JOIN lead l ON l.lead_id = q.lead_id
+       LEFT JOIN client_master cm ON cm.client_id = COALESCE(q.client_id, l.client_id)
+       LEFT JOIN service_type st ON st.service_type_id = q.service_type_id
+      WHERE q.quote_request_id = $1`,
+    [quoteRequestId],
+  );
+  return rows[0] || null;
+}
+
+/** The costing request a sheet answers (ENG-04), newest first, or null. */
+async function costingRequestFor(client, costingId) {
+  const { rows } = await client.query(
+    `SELECT costing_request_id, status, due_at, requested_by, assigned_to, priced_at
+       FROM costing_request WHERE costing_id = $1 ORDER BY created_at DESC LIMIT 1`,
+    [costingId],
+  );
+  return rows[0] || null;
+}
+
+/** The one live costing priced for a request that has no file yet (ENG-04). */
+async function liveForRequest(client, quoteRequestId) {
+  const { rows } = await client.query(
+    `SELECT * FROM costing
+      WHERE quote_request_id = $1 AND dossier_id IS NULL AND status <> 'REJECTED'
+      ORDER BY created_at DESC LIMIT 1`,
+    [quoteRequestId],
+  );
+  return rows[0] || null;
+}
+
 async function dossierForCosting(client, dossierId) {
   const { rows } = await client.query(
     `SELECT d.dossier_id, d.ref, d.entity_id, d.client_id, d.service_type_id,
@@ -643,7 +698,7 @@ module.exports = {
   // Shared with MOD-76 Budget Reconciliation so the budget and the actual are
   // computed off one definition each (see claimsLateral's header).
   LINE_VAT_SQL, claimsLateral,
-  liveForDossier, gateForDossier, usersInRole, validatorCandidates, isValidatorCandidate, isSuperAdmin,
+  liveForDossier, gateForDossier, requestForCosting, liveForRequest, costingRequestFor, usersInRole, validatorCandidates, isValidatorCandidate, isSuperAdmin,
   nudgesToday, insertNudge,
   insertSnapshot, latestSnapshot, snapshotCount,
   dossierForCosting, tieredItems, containerTypesOnFile, ratesForItems, defaultSalesTaxCode,

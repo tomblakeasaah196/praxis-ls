@@ -526,9 +526,16 @@ async function buildPreview(client, costingId) {
   const { link, margin, marginEnabled, vat, priced } = await priceCosting(client, costingId);
   const c = link.costing;
   const requests = await repo.openQuoteRequests(client, c.client_id);
+  // ENG-04: a sheet priced for a request answers that request, a prospect's
+  // included, so it is listed and suggested whatever the client's others are.
+  if (c.quote_request_id && !requests.some((r) => r.quote_request_id === c.quote_request_id)) {
+    const own = await repo.openQuoteRequest(client, c.quote_request_id);
+    if (own) requests.unshift(own);
+  }
   const fresh = requests.filter((r) => !r.answered);
   const sameService = fresh.filter((r) => c.service_type_id && r.service_type_id === c.service_type_id);
-  const suggested = sameService.length === 1 ? sameService[0] : fresh.length === 1 ? fresh[0] : null;
+  const ownRequest = c.quote_request_id ? requests.find((r) => r.quote_request_id === c.quote_request_id) : null;
+  const suggested = ownRequest || (sameService.length === 1 ? sameService[0] : fresh.length === 1 ? fresh[0] : null);
   const lines = priced.billed.map(quoteLineOf);
   const preview = {
     costing: c,
@@ -566,7 +573,7 @@ async function createFromCosting(client, { costingId, quoteRequestId = undefined
   const id = await atomically(client, async () => {
     const q = await createDraft(client, {
       data: {
-        entity_id: c.entity_id, client_id: c.client_id, dossier_id: c.dossier_id, costing_id: c.costing_id,
+        entity_id: c.entity_id, client_id: c.client_id, lead_id: c.lead_id || null, dossier_id: c.dossier_id, costing_id: c.costing_id,
         currency: c.currency, margin_percent: preview.target_margin_percent, valid_until: validUntil,
         quote_request_id: requestId || null, family_order: c.family_order || null,
         created_from: "COSTING", own_cost_total: preview.floor.own_cost_total,

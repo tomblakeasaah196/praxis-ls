@@ -515,13 +515,13 @@ BEGIN
   -- 3. SALES & CRM
   -- ==========================================================================
   INSERT INTO lead (company_name,contact_name,email,phone,source,service_interest,status,client_id)
-    VALUES ('SABC Boissons','Paul Etoa','p.etoa@sabc.cm','+237677001122','WEBSITE','Sea freight import','QUALIFIED',v_cl1) RETURNING lead_id INTO v_ld1;
+    VALUES ('SABC Boissons','Paul Etoa','p.etoa@sabc.cm','+237677001122','WEBSITE','Sea freight import','OPEN',v_cl1) RETURNING lead_id INTO v_ld1;
   INSERT INTO lead (company_name,contact_name,email,phone,source,service_interest,status)
-    VALUES ('Chococam SA','Marie Bilong','m.bilong@chococam.cm','+237699223344','REFERRAL','Customs clearance','CONTACTED') RETURNING lead_id INTO v_ld2;
+    VALUES ('Chococam SA','Marie Bilong','m.bilong@chococam.cm','+237699223344','REFERRAL','Customs clearance','OPEN') RETURNING lead_id INTO v_ld2;
   INSERT INTO lead (company_name,contact_name,email,source,service_interest,status)
-    VALUES ('Nestlé Cameroun','Jean Kamga','j.kamga@nestle.cm','CAMPAIGN','Hinterland transit','NEW') RETURNING lead_id INTO v_ld3;
-  INSERT INTO lead (company_name,contact_name,email,source,service_interest,status)
-    VALUES ('Prometal','Alice Fon','a.fon@prometal.cm','MANUAL','Air freight','LOST') RETURNING lead_id INTO v_ld4;
+    VALUES ('Nestlé Cameroun','Jean Kamga','j.kamga@nestle.cm','CAMPAIGN','Hinterland transit','OPEN') RETURNING lead_id INTO v_ld3;
+  INSERT INTO lead (company_name,contact_name,email,source,service_interest,status,archived_reason,archived_at)
+    VALUES ('Prometal','Alice Fon','a.fon@prometal.cm','MANUAL','Air freight','ARCHIVED','Chose a competitor on price',now()) RETURNING lead_id INTO v_ld4;
 
   INSERT INTO meeting (subject,lead_id,scheduled_at) VALUES ('Découverte besoins fret — SABC',v_ld1,now()+interval '2 days') RETURNING meeting_id INTO v_mtg1;
   INSERT INTO meeting_note (meeting_id,body,is_minutes) VALUES (v_mtg1,'Client importe ~40 conteneurs/an depuis Anvers. Sensible aux délais de dédouanement.',true);
@@ -529,10 +529,12 @@ BEGIN
   -- The deal lives on the request since the Sales lean revamp (D3): its stage
   -- and value, on the company row it belongs to. Opportunities, proposals and
   -- pipeline stages were retired in PR 7.
-  INSERT INTO quote_request (lead_id,client_id,entity_id,intake_channel,title,stage,estimated_value,currency,service_category,incoterm)
-    VALUES (v_ld1,v_cl1,v_ent1,'MANUAL','SABC, contrat cadre fret maritime','QUOTED',72000000,'XAF','Sea freight import','FOB') RETURNING quote_request_id INTO v_rq1;
-  INSERT INTO quote_request (lead_id,entity_id,intake_channel,title,stage,estimated_value,currency,service_category)
-    VALUES (v_ld2,v_ent1,'MANUAL','Chococam, dédouanement récurrent','CONTACTED',18000000,'XAF','Customs clearance') RETURNING quote_request_id INTO v_rq2;
+  INSERT INTO quote_request (lead_id,client_id,entity_id,intake_channel,title,stage,estimated_value,currency,service_category,incoterm,service_type_id)
+    VALUES (v_ld1,v_cl1,v_ent1,'MANUAL','SABC, contrat cadre fret maritime','QUOTED',72000000,'XAF','Sea freight import','FOB',
+            (SELECT service_type_id FROM service_type WHERE key = 'SEA_FREIGHT_IMPORT')) RETURNING quote_request_id INTO v_rq1;
+  INSERT INTO quote_request (lead_id,entity_id,intake_channel,title,stage,estimated_value,currency,service_category,service_type_id)
+    VALUES (v_ld2,v_ent1,'MANUAL','Chococam, dédouanement récurrent','CONTACTED',18000000,'XAF','Customs clearance',
+            (SELECT service_type_id FROM service_type WHERE key = 'SEA_FREIGHT_IMPORT')) RETURNING quote_request_id INTO v_rq2;
 
   INSERT INTO success_story (title,dossier_id,summary,is_published,ai_generated)
     VALUES ('Dédouanement express pour Dangote',v_do2,'Réduction du délai de dédouanement de 30%.',true,true);

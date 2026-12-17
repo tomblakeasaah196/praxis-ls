@@ -81,12 +81,15 @@ const sheetCurrency = {
   currency: z.string().length(3).optional(),
   exchange_rate_to_xaf: z.coerce.number().positive().optional(),
 };
+// ENG-04: a sheet priced for a request before any file suggests from the
+// request's service instead; one of the two is needed.
 const suggestQuery = z.object({
-  dossier_id: z.string().guid(),
+  dossier_id: z.string().guid().optional(),
+  quote_request_id: z.string().guid().optional(),
   tier: z.enum(["BASIC", "ADVANCED", "FULL"]).optional(),
   on_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
   ...sheetCurrency,
-});
+}).refine((q) => q.dossier_id || q.quote_request_id, { message: "dossier_id or quote_request_id is required", path: ["dossier_id"] });
 const fxQuery = z.object({
   currency: z.string().length(3),
   on_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
