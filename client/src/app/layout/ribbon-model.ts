@@ -269,7 +269,7 @@ export function locate(
           route === "/"
             ? pathname === "/"
             : pathname === route || pathname.startsWith(route + "/");
-        // Longest match wins, so /finance/invoices resolves to Finance rather
+        // Longest match wins, so /billing/invoices resolves to Billing rather
         // than to whichever area happens to be listed first.
         if (match && route.length > best) {
           best = route.length;

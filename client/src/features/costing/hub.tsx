@@ -1,12 +1,7 @@
 import { TabbedHub } from "@/components/tabbed-hub";
 import { tr } from "@/lib/i18n";
 import { hubTabs } from "@/app/layout/areas";
-import {
-  CostingPage,
-  CostTrackingPage,
-  CashRequestsPage,
-  RegiePage,
-} from "./pages";
+import { CostingPage, CostTrackingPage } from "./pages";
 import { ReconciliationPage } from "./reconciliation";
 import { CostingRequestsPage } from "./costing-requests";
 
@@ -20,8 +15,6 @@ export function CostingHub() {
         requests: CostingRequestsPage,
         "cost-tracking": CostTrackingPage,
         reconciliation: ReconciliationPage,
-        "cash-requests": CashRequestsPage,
-        regie: RegiePage,
       })}
     />
   );

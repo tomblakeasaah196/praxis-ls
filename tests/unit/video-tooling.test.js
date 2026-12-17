@@ -220,7 +220,7 @@ describe("every scene", () => {
 describe("the Help Center's manifest (doc/HELP_CENTER.md §7.2)", () => {
   const { routeFor, dominantRoute, buildManifest, vtt, vttStamp } = require("../../scripts/video/manifest");
   const { checkManifest } = require("../../packages/shared/guide/manifest");
-  const ROUTES = ["/operations/files", "/finance/invoices", "/login", "/"].sort((a, b) => b.length - a.length);
+  const ROUTES = ["/operations/files", "/billing/invoices", "/login", "/"].sort((a, b) => b.length - a.length);
 
   it("names a path as the screen registry does: a record's page is its list's screen", () => {
     expect(routeFor("/operations/files/8f2c-11", ROUTES)).toBe("/operations/files");
@@ -228,7 +228,7 @@ describe("the Help Center's manifest (doc/HELP_CENTER.md §7.2)", () => {
     expect(routeFor("/", ROUTES)).toBe("/");
     expect(routeFor("/login", ROUTES)).toBe("/login");
     // A hub landing page is not registered: kept as it is.
-    expect(routeFor("/finance", ROUTES)).toBe("/finance");
+    expect(routeFor("/billing", ROUTES)).toBe("/billing");
     expect(routeFor("/reset-password", ROUTES)).toBeNull();
     // The invitation email is drawn on about:blank, whose pathname is "blank": no screen, not a route.
     expect(routeFor("blank", ROUTES)).toBeNull();

@@ -433,10 +433,10 @@ const MODULE_LABEL: Record<string, string> = {
   "MOD-46": "Costing",
   "MOD-47": "Cost tracking",
   "MOD-48": "Cost reconciliation",
-  "MOD-49": "Cash requests",
-  "MOD-50": "Proforma invoices",
+  "MOD-49": "Payment Requests",
+  "MOD-50": "Proformas & Deposits",
   "MOD-51": "Invoices",
-  "MOD-52": "Receivables",
+  "MOD-52": "Invoice Ageing",
   "MOD-53": "Financing",
   "MOD-54": "Assets",
   "MOD-55": "Journal entries",
@@ -445,7 +445,7 @@ const MODULE_LABEL: Record<string, string> = {
   "MOD-58": "Profit & loss",
   "MOD-59": "Cash-flow statement",
   "MOD-60": "Purchase orders",
-  "MOD-61": "Goods received",
+  "MOD-61": "Payables",
   "MOD-62": "Purchase requests",
   "MOD-63": "Reporting",
   "MOD-64": "Messaging",
@@ -476,6 +476,9 @@ const MODULE_LABEL: Record<string, string> = {
   "MOD-79": "Service Types",
   // The public website left MOD-29 for a key of its own (D1, 15/12/2026).
   "MOD-80": "Website",
+  // Treasury's own keys (Transact restructure, platform 0148).
+  "MOD-82": "Treasury Transfers",
+  "MOD-83": "Treasury Reconciliation",
 };
 
 /**

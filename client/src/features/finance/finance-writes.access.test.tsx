@@ -59,7 +59,7 @@ function open(access: Partial<NavAccess>) {
       <OfficeExpensesPage />
     </ShellContext.Provider>,
     {
-      path: "/finance/office-expenses",
+      path: "/payments/office-expenses",
       routes: { "/office-expenses": [DRAFT], "/office-expenses/totals": {} },
     },
   );

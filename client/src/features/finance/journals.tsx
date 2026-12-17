@@ -22,7 +22,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { useToast } from "@/components/ui/toast";
 import { XIcon } from "@/components/ui/icons";
 import { journalEntry, ledger } from "@shared";
-import { HubCrumb } from "@/components/tabbed-hub";
+import { HubCrumb, HubTabs } from "@/components/tabbed-hub";
 import { KpiRow, KpiTile } from "@/components/ui/kpi-tile";
 import { ErrorState } from "@/components/ui/states";
 import { Button } from "@/components/ui/button";
@@ -542,11 +542,12 @@ export function JournalsPage() {
   return (
     <section className={pageShell.wide}>
       <PageHeader
-        eyebrow={<HubCrumb area="Finance" to="/finance" />}
+        eyebrow={<HubCrumb area="Accounting" to="/accounting" />}
         title={tr("Journals")}
         description="General ledger journal entries — balanced-or-rejected, reversal-not-edit."
         action={can("create") && <Button onClick={() => setPostOpen(true)}>Post entry</Button>}
       />
+      <HubTabs />
       <KpiRow>
         <KpiTile label="Entries" value={String(list.length)} />
         <KpiTile

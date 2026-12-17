@@ -10,7 +10,7 @@ import * as React from "react";
 import { ApiError } from "@/lib/api-client";
 import { dateFmt, money as moneyFmt, enumLabel, smartCell } from "@/lib/format";
 import { PageHeader, DataList, type Column } from "@/components/data-list";
-import { HubCrumb } from "@/components/tabbed-hub";
+import { HubCrumb, HubTabs } from "@/components/tabbed-hub";
 import { KpiRow, KpiTile } from "@/components/ui/kpi-tile";
 import { Pill } from "@/components/ui/pill";
 import { Button } from "@/components/ui/button";
@@ -161,11 +161,12 @@ export function AssetsPage() {
   return (
     <section className={pageShell.wide}>
       <PageHeader
-        eyebrow={<HubCrumb area="Finance" to="/finance" />}
+        eyebrow={<HubCrumb area="Accounting" to="/accounting" />}
         title={tr("Assets")}
         description="Fixed-asset register — acquisition builds the monthly depreciation schedule; post a period's dotation to the ledger or dispose an asset and recognise the gain/loss."
         action={can("create") && <Button onClick={() => setCreateOpen(true)}>New asset</Button>}
       />
+      <HubTabs />
       <KpiRow>
         <KpiTile label={tr("Assets")} value={String(list.length)} />
         <KpiTile label={tr("Active")} value={String(active.length)} />

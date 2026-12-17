@@ -13,7 +13,7 @@ import { smartCell } from "@/lib/format";
 import { Table, THead, TBody, TR, TH, TD } from "@/components/ui/table";
 import { DateField } from "@/components/ui/date-field";
 import { PageHeader } from "@/components/data-list";
-import { HubCrumb } from "@/components/tabbed-hub";
+import { HubCrumb, HubTabs } from "@/components/tabbed-hub";
 import { EmptyState, ErrorState } from "@/components/ui/states";
 import { SkeletonTable } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
@@ -248,10 +248,11 @@ export function ReportTabs({
   return (
     <section className={pageShell.wide}>
       <PageHeader
-        eyebrow={<HubCrumb area="Finance" to="/finance" />}
+        eyebrow={<HubCrumb area="Accounting" to="/accounting" />}
         title={title}
         description={description}
       />
+      <HubTabs />
 
       <SectionTabs
         label="Report views"

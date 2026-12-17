@@ -342,6 +342,79 @@ async function load(client, { id, viewer = null }) {
 }
 
 /**
+ * The Treasury › Accounts position board (Transact restructure §7.1, TRX-61).
+ *
+ * READ-ONLY, and the same arithmetic as each account's 360 (`load`): the
+ * ledger balance is the opening balance plus the validated lines on the
+ * account's own leaf, summed by `_balances`. Nothing is stored beside the
+ * ledger, so the board, the 360 and the trial balance cannot disagree.
+ *
+ * Per active account: its balance, its float limit (a cash box), and when it
+ * was last reconciled with the gap left at that date. That is the latest
+ * approved reconciliation against a statement, or for a cash box the latest
+ * attested or approved count, whichever is later.
+ *
+ * Beside the accounts, the two class 5 holdings that are not an account
+ * (OHADA_KB, §2.2 of the guide): cash handed to people as advances (581) and
+ * money between two accounts (585). Both are still the company's cash.
+ */
+async function positions(client) {
+  const { rows: accounts } = await client.query(
+    "SELECT t.treasury_account_id, t.label, t.kind, t.coa_code, t.currency, " +
+    "       t.opening_balance, t.float_limit, t.is_primary, t.bank_name, t.momo_network, " +
+    "       c.label AS category_label, " +
+    "       r.period_end AS reconciled_on, r.unexplained_difference AS reconciled_gap, " +
+    "       cc.counted_on AS counted_on, cc.difference AS counted_gap " +
+    "  FROM treasury_account t " +
+    "  LEFT JOIN treasury_category c ON c.treasury_category_id = t.category_id " +
+    "  LEFT JOIN LATERAL (SELECT period_end, unexplained_difference FROM reconciliation " +
+    "                      WHERE treasury_account_id = t.treasury_account_id AND status = 'APPROVED_LOCKED' " +
+    "                      ORDER BY period_end DESC LIMIT 1) r ON true " +
+    "  LEFT JOIN LATERAL (SELECT counted_on, difference FROM cash_count " +
+    "                      WHERE treasury_account_id = t.treasury_account_id AND status IN ('ATTESTED','APPROVED_LOCKED') " +
+    "                      ORDER BY counted_on DESC LIMIT 1) cc ON true " +
+    " WHERE t.is_active = true " +
+    " ORDER BY t.kind, t.is_primary DESC, t.label",
+  );
+  const { mtd, ytd } = periodStarts();
+  const out = [];
+  for (const a of accounts) {
+    const b = a.coa_code ? await _balances(client, a.coa_code, mtd, ytd) : null;
+    const posted = b ? b.all.debit - b.all.credit : 0;
+    const day = (d) => (d ? new Date(d).getTime() : -Infinity);
+    const byCount = day(a.counted_on) > day(a.reconciled_on);
+    out.push({
+      treasury_account_id: a.treasury_account_id,
+      label: a.label,
+      kind: a.kind,
+      category_label: a.category_label,
+      coa_code: a.coa_code,
+      currency: a.currency,
+      bank_name: a.bank_name,
+      momo_network: a.momo_network,
+      is_primary: a.is_primary === true,
+      float_limit: a.float_limit === null || a.float_limit === undefined ? null : Number(a.float_limit),
+      balance: Number(a.opening_balance || 0) + posted,
+      last_reconciled_on: byCount ? a.counted_on : a.reconciled_on || null,
+      reconciled_gap: byCount
+        ? Number(a.counted_gap || 0)
+        : a.reconciled_on ? Number(a.reconciled_gap || 0) : null,
+    });
+  }
+  const { rows: held } = await client.query(
+    "SELECT COALESCE(SUM(CASE WHEN jl.account_code LIKE '581%' THEN jl.debit - jl.credit ELSE 0 END),0)::numeric AS advances, " +
+    "       COALESCE(SUM(CASE WHEN jl.account_code LIKE '585%' THEN jl.debit - jl.credit ELSE 0 END),0)::numeric AS in_transit " +
+    "  FROM journal_line jl JOIN journal_entry je ON je.entry_id = jl.entry_id " +
+    " WHERE je.status = 'validated' AND (jl.account_code LIKE '581%' OR jl.account_code LIKE '585%')",
+  );
+  return {
+    accounts: out,
+    held_in_advances: Number(held[0]?.advances || 0),
+    in_transit: Number(held[0]?.in_transit || 0),
+  };
+}
+
+/**
  * Stamp each document with where its expiry sits — the same ladder the entity
  * register uses (corporate_entity.renewals: OK → APPROACHING → DUE → EXPIRED,
  * 60-day default lead). A bank mandate or signature card that lapses unnoticed
@@ -426,4 +499,4 @@ function buildReadiness(acc, docs = []) {
 // dossier for every treasury account. Reachable only through `load`, it could
 // not be asserted without standing up the other nine sub-queries; exporting it
 // is cheaper than leaving the regression untested.
-module.exports = { load, movementLines, periodStarts, buildReadiness, withRenewal, _timeline };
+module.exports = { load, positions, movementLines, periodStarts, buildReadiness, withRenewal, _timeline };

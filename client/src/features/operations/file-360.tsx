@@ -389,8 +389,8 @@ function useFileMoneyAccess() {
   return {
     costing: canOpen("/costing/costing"),
     tracking: canOpen("/costing/cost-tracking"),
-    cash: canOpen("/costing/cash-requests"),
-    invoices: canOpen("/finance/invoices"),
+    cash: canOpen("/payments/requests"),
+    invoices: canOpen("/billing/invoices"),
     purchases: canOpen("/procurement/purchase-orders"),
   };
 }
@@ -628,7 +628,7 @@ function DocumentsTab({ d }: { d: api.DossierOverview }) {
         render={(r) => (
           <DocRow
             label={
-              <AccessLink whenDenied="text" className="num text-sm font-medium text-primary-ink underline underline-offset-2" to={`/costing/cash-requests/${r.cash_request_id}`}>
+              <AccessLink whenDenied="text" className="num text-sm font-medium text-primary-ink underline underline-offset-2" to={`/payments/requests/${r.cash_request_id}`}>
                 {r.ref || r.cash_request_id.slice(0, 8)}
               </AccessLink>
             }

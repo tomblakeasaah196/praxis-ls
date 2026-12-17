@@ -51,7 +51,6 @@ const HUB_COMPONENT_KEYS: Record<string, string[]> = {
     "purchase-requests",
     "purchase-orders",
     "goods-received",
-    "supplier-invoices",
   ],
   "/operations": ["files", "milestones", "transit-orders", "delivery-notes"],
   "/wms": [
@@ -71,20 +70,15 @@ const HUB_COMPONENT_KEYS: Record<string, string[]> = {
     "drivers",
     "incidents",
   ],
-  "/finance": [
-    "invoices",
-    "proformas",
-    "receivables",
-    "journals",
-    "credit-notes",
-    "chart-of-accounts",
-    "statements",
-    "tax",
-    "assets",
-    "debt",
-    "office-expenses",
-  ],
-  "/costing": ["costing", "requests", "cost-tracking", "reconciliation", "cash-requests", "regie"],
+  // The Transact restructure (TRX-20 to TRX-29, 17/12/2026): Finance split
+  // into four areas. Receivables is the Invoices tab's Ageing view
+  // (`?view=ageing`), Supplier Invoices is Payments › Payables, and Cash
+  // Requests and Régie are Payment Requests and Cash Advances.
+  "/billing": ["invoices", "proformas", "credit-notes"],
+  "/payments": ["requests", "advances", "payables", "office-expenses"],
+  "/accounting": ["journals", "chart-of-accounts", "statements", "tax", "assets"],
+  "/treasury": ["accounts", "financing"],
+  "/costing": ["costing", "requests", "cost-tracking", "reconciliation"],
   "/hr": [
     "employees",
     "organisation",
@@ -120,6 +114,16 @@ const HUB_COMPONENT_KEYS: Record<string, string[]> = {
     "portal-access",
     "audit",
     "ai",
+  ],
+  "/settings": [
+    "appearance",
+    "login",
+    "pwa",
+    "website",
+    "numbering",
+    "document-templates",
+    "calls",
+    "catalogue",
   ],
   "/workspace": [
     "today",
@@ -163,6 +167,16 @@ describe("the ribbon's row B and the hub's tabs are one list", () => {
       expect(missing).toEqual([]);
     },
   );
+
+  /** A hub missing from the list above would pass both checks with nothing
+   *  compared, so every area with sections must be in it. */
+  it("names every area that has sections", () => {
+    const named = new Set(Object.keys(HUB_COMPONENT_KEYS));
+    const missing = AREAS.filter((a) => a.sections.length > 0)
+      .map((a) => a.basePath)
+      .filter((b) => !named.has(b));
+    expect(missing).toEqual([]);
+  });
 
   it("drops a section with no page, rather than crashing the area", () => {
     const tabs = hubTabs("/costing", { costing: Stub });
@@ -225,7 +239,10 @@ describe("every destination can be permission-filtered", () => {
 describe("areaForPath", () => {
   it("resolves a section to its own area, not to a shorter prefix", () => {
     expect(areaForPath("/master/clients")?.key).toBe("master");
-    expect(areaForPath("/finance/invoices")?.key).toBe("finance");
+    expect(areaForPath("/billing/invoices")?.key).toBe("billing");
+    expect(areaForPath("/payments/requests/8f2c")?.key).toBe("payments");
+    expect(areaForPath("/treasury/accounts")?.key).toBe("treasury");
+    expect(areaForPath("/costing/reconciliation")?.key).toBe("costing");
   });
 
   it("does not let a bare prefix swallow a different route", () => {
@@ -253,10 +270,13 @@ describe("areaForPath", () => {
 
 describe("saved pins survive the Configure round's renames", () => {
   it("reads an old key as its new area, once", () => {
-    expect(currentAreaKeys(["vault", "governance", "ai-control", "finance"])).toEqual([
+    expect(currentAreaKeys(["vault", "governance", "ai-control"])).toEqual([
       "library",
       "control",
-      "finance",
     ]);
+  });
+
+  it("reads a Finance pin as Billing, where Invoices went (17/12/2026)", () => {
+    expect(currentAreaKeys(["finance", "billing"])).toEqual(["billing"]);
   });
 });

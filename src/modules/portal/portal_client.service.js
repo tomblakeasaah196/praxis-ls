@@ -58,7 +58,7 @@ async function waitForReview(c, { entityRef, clientId, kind }) {
     // The grant each review route asks for (portal_auth.routes.js).
     action: proof ? "create" : "edit",
     label: proof ? "Client payment proof" : "Client document or answer",
-    url: proof ? "/finance/receivables" : `/master/clients?focus=${clientId}`,
+    url: proof ? "/billing/invoices?view=ageing" : `/master/clients?focus=${clientId}`,
     notify: false,
   });
 }

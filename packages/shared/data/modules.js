@@ -153,9 +153,12 @@ const MODULE_NAMES = {
     ["Procurement: Purchase Orders", "Achats: Commandes fournisseurs"],
     ["Orders placed with suppliers.", "Les commandes passées aux fournisseurs."],
   ),
+  // Moved to Transact on 17/12/2026 (Transact restructure D3, platform 0148):
+  // the key gates Procurement's Goods Received and Payments' Payables, which
+  // match an invoice against what was received.
   "MOD-61": M(
-    ["Procurement: Goods Received", "Achats: Marchandises reçues"],
-    ["Goods received against an order, and supplier invoices.", "Les marchandises reçues sur une commande, et les factures fournisseurs."],
+    ["Payments: Payables", "Décaissements: Fournisseurs à payer"],
+    ["Supplier invoices to pay, and the goods received they are matched against.", "Les factures fournisseurs à payer, et les marchandises reçues auxquelles elles sont rapprochées."],
   ),
   "MOD-62": M(
     ["Procurement: Requests", "Achats: Demandes"],
@@ -199,30 +202,43 @@ const MODULE_NAMES = {
   "MOD-44": M(["Fleet: Driver Licences", "Flotte: Permis des chauffeurs"], ["Drivers and their licences.", "Les chauffeurs et leurs permis."]),
   "MOD-45": M(["Fleet: Incidents", "Flotte: Incidents"], ["Accidents, damage and the claims that follow.", "Les accidents, dégâts et réclamations qui suivent."]),
 
-  // ── Transact ───────────────────────────────────────────────────────────
+  // ── Fulfil: Costing (platform 0147) ──────────────────────────────────────
   "MOD-46": M(["Costing: Costing", "Coûts: Coûts"], ["Cost sheets for a file before it is billed.", "Les fiches de prix de revient d'un dossier avant facturation."]),
   "MOD-47": M(["Costing: Cost Tracking", "Coûts: Suivi des coûts"], ["Actual costs on each file as they come in.", "Les coûts réels de chaque dossier au fil de l'eau."]),
   "MOD-48": M(
     ["Costing: Project Cost Reconciliation", "Coûts: Rapprochement des coûts projet"],
     ["Compares the costed figures with what was really spent.", "Compare les coûts prévus avec ce qui a vraiment été dépensé."],
   ),
+  "MOD-76": M(["Costing: Budget Reconciliation", "Coûts: Rapprochement budgétaire"], ["Budgets against actual spending.", "Les budgets face aux dépenses réelles."]),
+
+  // ── Transact: Billing, Payments, Accounting, Treasury (17/12/2026) ────────
   "MOD-49": M(
-    ["Costing: Cash Requests", "Coûts: Demandes de fonds"],
-    ["Cash requests and the régie that pays them out.", "Les demandes de fonds et la régie qui les décaisse."],
+    ["Payments: Payment Requests and Cash Advances", "Décaissements: Demandes de décaissement et avances à justifier"],
+    ["Payment requests, and the cash advances paid out against them.", "Les demandes de décaissement, et les avances à justifier versées en réponse."],
     { full: ["Also pay out cash.", "Aussi décaisser les fonds."] },
   ),
-  "MOD-76": M(["Costing: Budget Reconciliation", "Coûts: Rapprochement budgétaire"], ["Budgets against actual spending.", "Les budgets face aux dépenses réelles."]),
-  "MOD-50": M(["Finance: Proforma & Advances", "Finance: Proforma & avances"], ["Proforma and advance invoices.", "Les factures proforma et d'acompte."]),
-  "MOD-51": M(["Finance: Invoices", "Finance: Factures"], ["Final invoices and credit notes.", "Les factures définitives et les avoirs."]),
-  "MOD-52": M(["Finance: Receivables", "Finance: Créances"], ["What clients owe and the payments received.", "Ce que les clients doivent et les paiements reçus."]),
-  "MOD-53": M(["Finance: Financing", "Finance: Financements"], ["Loans and other financing, and their repayments.", "Les prêts et autres financements, et leurs remboursements."]),
-  "MOD-54": M(["Finance: Assets", "Finance: Immobilisations"], ["Fixed assets and their depreciation.", "Les immobilisations et leurs amortissements."]),
-  "MOD-55": M(["Finance: Journals", "Finance: Journaux"], ["Journal entries in the OHADA chart.", "Les écritures comptables selon le plan OHADA."]),
-  "MOD-56": M(["Finance: General Ledger", "Finance: Grand livre"], ["The general ledger and the balances behind every report.", "Le grand livre et les soldes derrière chaque rapport."]),
-  "MOD-57": M(["Finance: Income Statement", "Finance: Compte de résultat"], ["The income statement.", "Le compte de résultat."]),
-  "MOD-58": M(["Finance: Profit & Loss", "Finance: Pertes et profits"], ["The profit and loss view.", "La vue des pertes et profits."]),
-  "MOD-59": M(["Finance: Statements", "Finance: États financiers"], ["The statutory statements and the year-end close.", "Les états financiers et la clôture de l'exercice."]),
-  "MOD-77": M(["Finance: Office Expenses", "Finance: Dépenses de bureau"], ["Day-to-day office spending.", "Les dépenses courantes du bureau."]),
+  "MOD-50": M(["Billing: Proformas & Deposits", "Facturation: Proformas et acomptes"], ["Proformas and the deposits clients pay against them.", "Les proformas et les acomptes que les clients versent en réponse."]),
+  "MOD-51": M(["Billing: Invoices", "Facturation: Factures"], ["Final invoices and credit notes.", "Les factures définitives et les avoirs."]),
+  "MOD-52": M(["Billing: Invoice Ageing", "Facturation: Balance âgée"], ["What clients owe and the payments received: the Ageing view of Invoices.", "Ce que les clients doivent et les paiements reçus: la vue Balance âgée des factures."]),
+  "MOD-53": M(["Treasury: Financing", "Trésorerie: Financements"], ["Loans and other financing, and their repayments.", "Les prêts et autres financements, et leurs remboursements."]),
+  "MOD-54": M(["Accounting: Assets", "Comptabilité: Immobilisations"], ["Fixed assets and their depreciation.", "Les immobilisations et leurs amortissements."]),
+  "MOD-55": M(["Accounting: Journals", "Comptabilité: Journaux"], ["Journal entries in the OHADA chart.", "Les écritures comptables selon le plan OHADA."]),
+  "MOD-56": M(["Accounting: General Ledger", "Comptabilité: Grand livre"], ["The general ledger and the balances behind every report.", "Le grand livre et les soldes derrière chaque rapport."]),
+  "MOD-57": M(["Accounting: Income Statement", "Comptabilité: Compte de résultat"], ["The income statement.", "Le compte de résultat."]),
+  "MOD-58": M(["Accounting: Profit & Loss", "Comptabilité: Pertes et profits"], ["The profit and loss view.", "La vue des pertes et profits."]),
+  "MOD-59": M(["Accounting: Statements", "Comptabilité: États financiers"], ["The statutory statements and the year-end close.", "Les états financiers et la clôture de l'exercice."]),
+  "MOD-77": M(["Payments: Office Expenses", "Décaissements: Dépenses de bureau"], ["Day-to-day office spending.", "Les dépenses courantes du bureau."]),
+  // New on 17/12/2026 (platform 0148). Their screens arrive with PR 4 of the
+  // Transact restructure; the grants are set now so nobody loses access then.
+  "MOD-82": M(
+    ["Treasury: Transfers", "Trésorerie: Virements"],
+    ["Moving the company's own money between its accounts, through an approval chain.", "Les virements des fonds de l'entreprise entre ses comptes, après approbation."],
+    { approve: ["Also approve a transfer.", "Aussi approuver un virement."] },
+  ),
+  "MOD-83": M(
+    ["Treasury: Reconciliation", "Trésorerie: Rapprochement"],
+    ["Bank statements matched to the ledger, and cash counts.", "Les relevés bancaires rapprochés du grand livre, et les comptages de caisse."],
+  ),
 
   // ── Empower ────────────────────────────────────────────────────────────
   "MOD-11": M(["People & HR: Recruitment", "Personnel & RH: Recrutement"], ["Vacancies, candidates and interviews.", "Les postes ouverts, candidats et entretiens."]),
@@ -261,8 +277,8 @@ const MODULE_NAMES = {
     ["Master Data: Financial Dictionary Recycle Bin", "Données de base: Corbeille du dictionnaire financier"],
     ["Restores or removes for good the items deleted from the dictionary.", "Restaure ou supprime définitivement les rubriques effacées du dictionnaire."],
   ),
-  "MOD-06": M(["Finance: Chart of Accounts", "Finance: Plan comptable"], ["The chart of accounts.", "Le plan comptable."]),
-  "MOD-07": M(["Finance: Tax Center", "Finance: Centre fiscal"], ["Tax returns, rates and jurisdictions.", "Les déclarations, taux et juridictions fiscales."]),
+  "MOD-06": M(["Accounting: Chart of Accounts", "Comptabilité: Plan comptable"], ["The chart of accounts.", "Le plan comptable."]),
+  "MOD-07": M(["Accounting: Tax Center", "Comptabilité: Centre fiscal"], ["Tax returns, rates and jurisdictions.", "Les déclarations, taux et juridictions fiscales."]),
   "MOD-08": M(["Master Data: Currencies", "Données de base: Devises"], ["Currencies and exchange rates.", "Les devises et les taux de change."]),
   "MOD-09": M(
     ["Master Data: Treasury", "Données de base: Trésorerie"],

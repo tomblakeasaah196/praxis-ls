@@ -39,7 +39,7 @@ test.describe("desktop layout", () => {
       await page.setViewportSize({ width, height: 900 });
       const { errors } = await openScreen(
         page,
-        "/finance/chart-of-accounts",
+        "/accounting/chart-of-accounts",
         /Chart of accounts/i,
       );
 
@@ -92,7 +92,7 @@ test.describe("desktop layout", () => {
      * anyone noticing 2560 was unaddressed.
      */
     await page.setViewportSize({ width: 1920, height: 900 });
-    await openScreen(page, "/finance/chart-of-accounts", /Chart of accounts/i);
+    await openScreen(page, "/accounting/chart-of-accounts", /Chart of accounts/i);
     const at1920 = await contentWidth(page);
 
     await page.setViewportSize({ width: 2560, height: 900 });
@@ -126,7 +126,7 @@ test.describe("the ribbon's chrome budget", () => {
       await page.setViewportSize({ width: 1440, height: 900 });
       await openScreen(
         page,
-        "/finance/chart-of-accounts",
+        "/accounting/chart-of-accounts",
         /Chart of accounts/i,
         density as Density,
       );
@@ -150,7 +150,7 @@ test.describe("the ribbon's chrome budget", () => {
     // the column assertions kept passing — they subtract a constant, and this
     // is what holds the constant to what actually renders.
     await page.setViewportSize({ width: 1440, height: 900 });
-    await openScreen(page, "/finance/chart-of-accounts", /Chart of accounts/i);
+    await openScreen(page, "/accounting/chart-of-accounts", /Chart of accounts/i);
     expect(await railWidth(page)).toBe(RAIL_PX);
   });
 
@@ -176,7 +176,7 @@ test.describe("the ribbon's chrome budget", () => {
     page,
   }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
-    await openScreen(page, "/finance/chart-of-accounts", /Chart of accounts/i);
+    await openScreen(page, "/accounting/chart-of-accounts", /Chart of accounts/i);
 
     const markBox = await page
       .locator(".wco .wco-mark > :first-child")
@@ -221,25 +221,27 @@ test.describe("the ribbon's chrome budget", () => {
   }) => {
     const measure = async (width: number) => {
       await page.setViewportSize({ width, height: 900 });
-      await openScreen(
-        page,
-        "/finance/chart-of-accounts",
-        /Chart of accounts/i,
-      );
-      const shown = await page.evaluate(() => {
+      await openScreen(page, "/settings/numbering", /Document Numbering/i);
+      const { shown, total } = await page.evaluate(() => {
         const nav = document.querySelector("nav[aria-label$='sections']");
-        return Array.from(nav?.querySelectorAll("a") ?? []).filter(
-          (a) => a.getBoundingClientRect().width > 0,
-        ).length;
+        const links = Array.from(nav?.querySelectorAll("a") ?? []);
+        return {
+          shown: links.filter((a) => a.getBoundingClientRect().width > 0)
+            .length,
+          total: links.length,
+        };
       });
       const overflow = await page
-        .getByRole("button", { name: /All Finance destinations/i })
+        .getByRole("button", { name: /All Settings & Admin destinations/i })
         .isVisible();
-      return { shown, overflow };
+      return { shown, total, overflow };
     };
 
-    // Finance has ten sections — more than fit at 1280, which is the width the
-    // shed has to be observable at if it is observable anywhere.
+    // Settings & Admin's eight long labels are the longest row left since
+    // Finance split into four areas (Transact restructure §3.1): more than fit
+    // at 1280, which is the width the shed has to be observable at if it is
+    // observable anywhere. The total is read from the page, not pinned, so
+    // adding a section does not quietly change what this measures.
     const narrow = await measure(1280);
     const wide = await measure(1920);
 
@@ -247,7 +249,7 @@ test.describe("the ribbon's chrome budget", () => {
     expect(
       narrow.shown,
       "nothing was hidden at 1280 — is .ribbon-item beating `hidden`?",
-    ).toBeLessThan(10);
+    ).toBeLessThan(narrow.total);
     expect(
       wide.shown,
       "a wider window showed no more than a narrow one",
@@ -260,10 +262,10 @@ test.describe("the ribbon's chrome budget", () => {
     ] as const) {
       expect(
         m.overflow,
-        m.shown < 10
-          ? `${10 - m.shown} section(s) were hidden at ${width} with no menu to reach them`
+        m.shown < m.total
+          ? `${m.total - m.shown} section(s) were hidden at ${width} with no menu to reach them`
           : `the row showed every section at ${width} and still drew a redundant "…"`,
-      ).toBe(m.shown < 10);
+      ).toBe(m.shown < m.total);
     }
   });
 
@@ -342,7 +344,7 @@ test.describe("the ribbon's chrome budget", () => {
   for (const [path, marker, area] of [
     ["/settings/numbering", /Document Numbering/i, "Settings & Admin"],
     ["/master/clients", /Clients/i, "Master data"],
-    ["/finance/invoices", /Invoices/i, "Finance"],
+    ["/billing/invoices", /Invoices/i, "Billing"],
     ["/workspace/tasks", /Tasks/i, "My Workspace"],
     ["/control/approvals", /Approvals/i, "Control"],
   ] as const) {
@@ -379,16 +381,24 @@ test.describe("the ribbon's chrome budget", () => {
      * a browser, because jsdom applies no media queries.
      */
     await page.setViewportSize({ width: 1440, height: 900 });
-    await openScreen(page, "/finance/chart-of-accounts", /Chart of accounts/i);
+    await openScreen(page, "/accounting/chart-of-accounts", /Chart of accounts/i);
 
+    // VISIBLE strips, not strips in the DOM. A TabbedHub keeps its strip
+    // mounted under `md:hidden` because below `md` it IS the navigation; what
+    // must not happen on a desktop is that it shows. Counting nodes passed for
+    // Finance only because its old bespoke hub drew no strip at all, and would
+    // never have caught the dropped `md:hidden` this test exists for.
     const stripsInPage = await page.evaluate(
-      () => document.querySelectorAll("main [role='tablist']").length,
+      () =>
+        Array.from(document.querySelectorAll("main [role='tablist']")).filter(
+          (el) => el.getBoundingClientRect().width > 0,
+        ).length,
     );
     expect(stripsInPage).toBe(0);
 
     // …and the destinations it used to carry are in the chrome instead.
     await expect(
-      page.getByRole("navigation", { name: /Finance sections/i }),
+      page.getByRole("navigation", { name: /Accounting sections/i }),
     ).toBeVisible();
   });
 });
@@ -412,7 +422,7 @@ test.describe("row density", () => {
       await page.setViewportSize({ width: 1920, height: 900 });
       await openScreen(
         page,
-        "/finance/chart-of-accounts",
+        "/accounting/chart-of-accounts",
         /Chart of accounts/i,
         density as Density,
       );
@@ -481,7 +491,7 @@ test.describe("wide-table affordances", () => {
     page,
   }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
-    await openScreen(page, "/finance/chart-of-accounts", /Chart of accounts/i);
+    await openScreen(page, "/accounting/chart-of-accounts", /Chart of accounts/i);
 
     const box = page.locator("table").locator("xpath=..");
     const before = await page.locator("thead th").first().boundingBox();
@@ -498,7 +508,7 @@ test.describe("wide-table affordances", () => {
     page,
   }) => {
     await page.setViewportSize({ width: 900, height: 900 }); // narrow enough to force overflow
-    await openScreen(page, "/finance/chart-of-accounts", /Chart of accounts/i);
+    await openScreen(page, "/accounting/chart-of-accounts", /Chart of accounts/i);
 
     const box = page.locator("table").locator("xpath=..");
     const cell = page.locator("tbody tr td").first();
@@ -530,7 +540,7 @@ test.describe("phone", () => {
     await page.setViewportSize(PHONE);
     const { errors } = await openScreen(
       page,
-      "/finance/chart-of-accounts",
+      "/accounting/chart-of-accounts",
       /Chart of accounts/i,
     );
 
@@ -593,7 +603,7 @@ test.describe("phone", () => {
 
   test("EVERY tap target clears the 24px minimum", async ({ page }) => {
     await page.setViewportSize(PHONE);
-    await openScreen(page, "/finance/chart-of-accounts", /Chart of accounts/i);
+    await openScreen(page, "/accounting/chart-of-accounts", /Chart of accounts/i);
 
     const small = await page.evaluate(() => {
       // Measure the hit area, not the ink: a control may legitimately be drawn
@@ -643,7 +653,7 @@ test.describe("phone", () => {
     page,
   }) => {
     await page.setViewportSize(PHONE);
-    await openScreen(page, "/finance/chart-of-accounts", /Chart of accounts/i);
+    await openScreen(page, "/accounting/chart-of-accounts", /Chart of accounts/i);
 
     const h = await page.evaluate(() => {
       const cards = document.querySelector(".animate-fade-up.sm\\:hidden");
@@ -661,7 +671,7 @@ test.describe("phone", () => {
   test("multi-select works on a phone", async ({ page }) => {
     // It did not exist below 640px: the checkbox lived in a <th>.
     await page.setViewportSize(PHONE);
-    await openScreen(page, "/finance/chart-of-accounts", /Chart of accounts/i);
+    await openScreen(page, "/accounting/chart-of-accounts", /Chart of accounts/i);
 
     // SCOPED to the selection bar rather than `getByRole("status")` alone.
     //
@@ -722,7 +732,7 @@ test.describe("title bar strip", () => {
       await page.setViewportSize({ width, height: 900 });
       const { errors } = await openScreen(
         page,
-        "/finance/chart-of-accounts",
+        "/accounting/chart-of-accounts",
         /Chart of accounts/i,
       );
 
@@ -784,7 +794,7 @@ test.describe("title bar strip", () => {
     page,
   }) => {
     await page.setViewportSize({ width: 768, height: 900 });
-    await openScreen(page, "/finance/chart-of-accounts", /Chart of accounts/i);
+    await openScreen(page, "/accounting/chart-of-accounts", /Chart of accounts/i);
 
     await expect(page.locator(".lux-botnav")).toBeHidden();
     await expect(
@@ -800,7 +810,7 @@ test.describe("title bar strip", () => {
     page,
   }) => {
     await page.setViewportSize({ width: 360, height: 900 });
-    await openScreen(page, "/finance/chart-of-accounts", /Chart of accounts/i);
+    await openScreen(page, "/accounting/chart-of-accounts", /Chart of accounts/i);
 
     const botnav = page.locator(".lux-botnav");
     await expect(botnav).toBeVisible();

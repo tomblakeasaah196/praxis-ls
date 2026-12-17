@@ -178,7 +178,7 @@ describe("ERP references resolve against the READER, not the sender", () => {
     expect(card.ref).toBe("INV-2026-0041");
     expect(card.amount).toBe(1250000);
     expect(card.currency).toBe("XAF");
-    expect(card.url).toBe("/finance/invoices/inv-1");
+    expect(card.url).toBe("/billing/invoices/inv-1");
   });
 
   it("gives a reader without the right the reference and NO amount", async () => {

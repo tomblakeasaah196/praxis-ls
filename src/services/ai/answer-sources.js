@@ -7,7 +7,7 @@
  * (`client/src/features/ai/right-pane.tsx`, `components/ai/turn.tsx`) — and none
  * of them had ever rendered. They derived their citations from markdown links in
  * the prose (`components/ai/grounding.ts`), on the assumption that the model
- * writes `[INV-2026-0031](/finance/invoices/8f2c)`. It does not, and it is told
+ * writes `[INV-2026-0031](/billing/invoices/8f2c)`. It does not, and it is told
  * not to: the system prompt in `orchestrator.service.js` says to refer to records
  * by name and to NEVER show raw identifiers. So the footer's only input was a
  * thing the prompt actively suppresses.
@@ -35,7 +35,7 @@
  * `app.tsx` routes `/finance/:section`, `/fleet/:section` and so on, and the only
  * record-addressable routes in the whole product are
  * `/master/corporate-entities/:entityId` and `/documents/:docType/:id`. A chip
- * pointing at `/finance/invoices/8f2c` would match no route and land the user on
+ * pointing at `/billing/invoices/8f2c` would match no route and land the user on
  * the catch-all redirect to `/` — a citation that silently throws away their
  * place. So the href is the SCREEN the record lives on (which is real and
  * navigable) and the record's identity is carried by the LABEL. When list screens
@@ -159,7 +159,7 @@ function humanRef(row) {
  *
  * Twenty overdue invoices are one chip, and that is not a compromise: the client
  * dedupes on `href` too (`grounding.mergeSources`, `SourcesView`'s React key), so
- * twenty chips pointing at `/finance/invoices` would collapse to one anyway,
+ * twenty chips pointing at `/billing/invoices` would collapse to one anyway,
  * arbitrarily keeping whichever arrived last. Grouping here means the label is
  * chosen with all the rows in view instead.
  *
@@ -204,7 +204,7 @@ function buildSources(reads) {
       // Records vs a computed view, decided by the RESULT rather than by the
       // route. The footer draws them differently — "I read invoice 31" against
       // "I ran the ageing report" — and only the result knows which happened:
-      // `/finance/receivables` serves both `list_receipts` (rows) and
+      // `/billing/invoices?view=ageing` serves both `list_receipts` (rows) and
       // `receivables_ageing` (buckets). `rows === null` is the computed case.
       kind: rows === null ? "report" : "record",
     });

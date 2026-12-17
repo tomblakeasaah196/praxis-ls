@@ -217,10 +217,10 @@ const NOW = new Date(2026, 8, 15, 10, 0, 0); // 15 Sep 2026, local
 
 describe("kpiRoute — one lookup across every domain", () => {
   it("answers ids from all four PRs, null for anything else", () => {
-    expect(kpiRoute("revenue")).toBe("/finance/invoices");          // PR-1
+    expect(kpiRoute("revenue")).toBe("/billing/invoices");          // PR-1
     expect(kpiRoute("late_vs_eta")).toBe("/operations/files");      // PR-2
     expect(kpiRoute("warehouse_occupancy")).toBe("/wms");           // PR-2
-    expect(kpiRoute("dso")).toBe("/finance/receivables");           // PR-3
+    expect(kpiRoute("dso")).toBe("/billing/invoices?view=ageing");           // PR-3
     expect(kpiRoute("pos_in_flight")).toBe("/procurement/purchase-orders");
     expect(kpiRoute("headcount")).toBe("/hr/employees");            // PR-4
     expect(kpiRoute("made_up_id")).toBeNull();

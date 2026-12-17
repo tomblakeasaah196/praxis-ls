@@ -20,7 +20,7 @@ import { Modal, Field, Select } from "@/components/ui/modal";
 import { ErrorState } from "@/components/ui/states";
 import { withClears } from "@/lib/clear-on-edit";
 import { PageHeader, DataList, type Column } from "@/components/data-list";
-import { HubCrumb } from "@/components/tabbed-hub";
+import { HubCrumb, HubTabs } from "@/components/tabbed-hub";
 import { KpiRow, KpiTile } from "@/components/ui/kpi-tile";
 import { Pill } from "@/components/ui/pill";
 import { ColumnsMenu, BulkBar } from "@/components/ui/table-controls";
@@ -311,11 +311,12 @@ export function ChartOfAccountsPage() {
   return (
     <section className={shell}>
       <PageHeader
-        eyebrow={<HubCrumb area="Finance" to="/finance" />}
+        eyebrow={<HubCrumb area="Accounting" to="/accounting" />}
         title={tr("Chart of Accounts")}
         description="SYSCOHADA/OHADA statutory chart — postable leaves and analytic accounts."
         action={can("create") && <Button onClick={() => setEditing("new")}>{tr("New account")}</Button>}
       />
+      <HubTabs />
       <KpiRow>
         <KpiTile label={tr("Accounts")} value={num(accounts.length)} />
         <KpiTile

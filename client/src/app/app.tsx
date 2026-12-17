@@ -3,6 +3,7 @@ import type { ComponentType } from "react";
 import { useLang } from "@/lib/i18n";
 import { Routes, Route, Navigate, useLocation, useParams } from "react-router-dom";
 import { KeepQueryRedirect } from "./keep-query-redirect";
+import { movedTarget } from "./moved-target";
 import { RequireAuth } from "@/app/auth/require-auth";
 import { useAuth } from "@/app/auth/auth-context";
 import { CommsLive } from "@/features/comms/comms-live";
@@ -162,6 +163,37 @@ const AI_CONTROL_MOVED: Record<string, string> = {
   overview: "/control/ai",
   settings: "/control/ai?settings=open",
 };
+/**
+ * Where each Finance tab went when Finance split into Billing, Payments,
+ * Accounting and Treasury (Transact restructure §3.3, TRX-28). Receivables is
+ * the Ageing view of Invoices. A bookmark, a bell, an email or a document link
+ * written before the move lands on the same screen: the query string is kept,
+ * and an id after the section (`/finance/invoices/<id>`) becomes `?focus=<id>`,
+ * which each of these lists reads to open the record.
+ */
+const FINANCE_MOVED: Record<string, string> = {
+  invoices: "/billing/invoices",
+  proformas: "/billing/proformas",
+  receivables: "/billing/invoices?view=ageing",
+  "credit-notes": "/billing/credit-notes",
+  journals: "/accounting/journals",
+  "chart-of-accounts": "/accounting/chart-of-accounts",
+  statements: "/accounting/statements",
+  tax: "/accounting/tax",
+  assets: "/accounting/assets",
+  debt: "/treasury/financing",
+  "office-expenses": "/payments/office-expenses",
+};
+function FinanceMovedRedirect() {
+  const { section, "*": rest } = useParams();
+  const to = FINANCE_MOVED[section || ""] || "/billing/invoices";
+  return <KeepQueryRedirect to={movedTarget(to, rest, "focus")} />;
+}
+/** A whole address moved: `/costing/cash-requests/<id>` to `/payments/requests/<id>`. */
+function SubpathRedirect({ to, idAs }: { to: string; idAs: "path" | "focus" }) {
+  const { "*": rest } = useParams();
+  return <KeepQueryRedirect to={movedTarget(to, rest, idAs)} />;
+}
 function MovedSectionRedirect({
   moved,
   fallback,
@@ -257,9 +289,23 @@ const ImportEmployeesPage = lazyNamed(
   () => import("@/features/hr/import-employees"),
   "ImportEmployeesPage",
 );
-const FinanceHub = lazyNamed(
-  () => import("@/features/finance/hub"),
-  "FinanceHub",
+// Finance split into four Transact areas (doc/TRANSACT_RESTRUCTURE_ENGINEERING_GUIDE.md
+// §3, TRX-20). The old /finance addresses redirect (FINANCE_MOVED).
+const BillingHub = lazyNamed(
+  () => import("@/features/finance/billing-hub"),
+  "BillingHub",
+);
+const PaymentsHub = lazyNamed(
+  () => import("@/features/finance/payments-hub"),
+  "PaymentsHub",
+);
+const AccountingHub = lazyNamed(
+  () => import("@/features/finance/accounting-hub"),
+  "AccountingHub",
+);
+const TreasuryHub = lazyNamed(
+  () => import("@/features/finance/treasury-hub"),
+  "TreasuryHub",
 );
 const SalesHub = lazyNamed(() => import("@/features/sales/hub"), "SalesHub");
 // The Lead 360 on its own page (lean revamp PR 3), and the two resolvers that
@@ -689,9 +735,25 @@ export function App() {
               <Route path="hr/queries" element={<KeepQueryRedirect to="/hr/discipline" />} />
               <Route path="hr/sanctions" element={<KeepQueryRedirect to="/hr/discipline" />} />
               <Route path="hr/:section" element={<HrHub />} />
-              {/* Finance — one hub, deep-linkable tabs (per-section routes still resolve) */}
-              <Route path="finance" element={<FinanceHub />} />
-              <Route path="finance/:section" element={<FinanceHub />} />
+              {/* Transact: Finance split into four areas (TRX-20). Each is a hub
+                  with deep-linkable tabs; every old Finance address redirects,
+                  query and id kept (FINANCE_MOVED). */}
+              <Route path="finance" element={<KeepQueryRedirect to="/billing/invoices" />} />
+              <Route path="finance/:section/*" element={<FinanceMovedRedirect />} />
+              <Route path="billing" element={<BillingHub />} />
+              <Route path="billing/:section" element={<BillingHub />} />
+              {/* A payment request's worksheet, as the cash request's was:
+                  declared before `payments/:section`. */}
+              <Route
+                path="payments/requests/:cashRequestId"
+                element={<CashRequest360Page />}
+              />
+              <Route path="payments" element={<PaymentsHub />} />
+              <Route path="payments/:section" element={<PaymentsHub />} />
+              <Route path="accounting" element={<AccountingHub />} />
+              <Route path="accounting/:section" element={<AccountingHub />} />
+              <Route path="treasury" element={<TreasuryHub />} />
+              <Route path="treasury/:section" element={<TreasuryHub />} />
               {/* Control: one hub, deep-linkable tabs (CFG-01, 10/12/2026). The
                   three areas it replaced redirect, tab by tab (VAULT_MOVED,
                   GOVERNANCE_MOVED, AI_CONTROL_MOVED). */}
@@ -886,6 +948,11 @@ export function App() {
               />
               <Route path="operations/:section" element={<OperationsHub />} />
               {/* Procurement — hub */}
+              {/* Supplier Invoices is Transact › Payments › Payables (TRX-22). */}
+              <Route
+                path="procurement/supplier-invoices/*"
+                element={<SubpathRedirect to="/payments/payables" idAs="focus" />}
+              />
               <Route path="procurement" element={<ProcurementHub />} />
               <Route path="procurement/:section" element={<ProcurementHub />} />
               {/* Mail conversion landing (§7.7) — see the note above the task one. */}
@@ -904,14 +971,18 @@ export function App() {
                 path="costing/costing/:costingId"
                 element={<CostingSheet360Page />}
               />
-              {/* The cash-request worksheet is a full route for the same reason
-            the costing sheet is: a request awaiting approval gets SENT to a
-            validator, and "open Cash requests, then find DF-2026-0011" is not
-            a link. Declared before `costing/:section` — react-router ranks by
-            specificity, so the three-segment path wins either way. */}
+              {/* Cash Requests and Régie are Transact › Payments › Payment
+            Requests and Cash Advances (TRX-23). The worksheet keeps its own
+            route there (payments/requests/:cashRequestId); a link to the old
+            one, a validator's bell included, opens the same request. Declared
+            before `costing/:section`, which would otherwise take them. */}
               <Route
-                path="costing/cash-requests/:cashRequestId"
-                element={<CashRequest360Page />}
+                path="costing/cash-requests/*"
+                element={<SubpathRedirect to="/payments/requests" idAs="path" />}
+              />
+              <Route
+                path="costing/regie/*"
+                element={<SubpathRedirect to="/payments/advances" idAs="focus" />}
               />
               <Route path="costing/:section" element={<CostingHub />} />
               {/* Finance (new) */}

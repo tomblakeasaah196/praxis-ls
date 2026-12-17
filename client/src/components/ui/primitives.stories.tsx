@@ -495,7 +495,7 @@ export const Overlays = () => {
           </DropdownLabel>
           <DropdownSeparator />
           <DropdownItem onSelect={() => {}}>Edit</DropdownItem>
-          <DropdownItem to="/finance/invoices">Open in Finance</DropdownItem>
+          <DropdownItem to="/billing/invoices">Open in Finance</DropdownItem>
           <DropdownSeparator />
           <DropdownItem destructive onSelect={() => {}}>
             Delete

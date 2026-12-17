@@ -291,22 +291,24 @@ describe("who may open a video's routes (the Help Center's one gate, PR 1's twin
     const model = gate.routeModel();
     const modules = (route) => routeAccess.gatingModulesForPath(model, route);
     expect(modules("/help")).toEqual([]);
-    expect(modules("/finance/invoices/8f2c")).toEqual(modules("/finance/invoices"));
-    const fin = modules("/finance/invoices");
-    expect(fin.length).toBe(1);
-    expect(gate.canOpen({ modules: fin, isCeo: false }, "/finance/invoices")).toBe(true);
-    expect(gate.canOpen({ modules: [], isCeo: false }, "/finance/invoices")).toBe(false);
-    expect(gate.canOpen({ modules: [], isCeo: true }, "/finance/invoices")).toBe(true);
-    // The Finance hub opens through any of its sections, as the ribbon's does.
-    expect(gate.canOpen({ modules: fin, isCeo: false }, "/finance")).toBe(true);
+    // The Invoices page opens on its own module or its Ageing view's (MOD-52);
+    // an invoice on its own needs Invoices.
+    expect(modules("/billing/invoices")).toEqual(["MOD-51", "MOD-52"]);
+    const fin = modules("/billing/invoices/8f2c");
+    expect(fin).toEqual(["MOD-51"]);
+    expect(gate.canOpen({ modules: fin, isCeo: false }, "/billing/invoices")).toBe(true);
+    expect(gate.canOpen({ modules: [], isCeo: false }, "/billing/invoices")).toBe(false);
+    expect(gate.canOpen({ modules: [], isCeo: true }, "/billing/invoices")).toBe(true);
+    // The Billing hub opens through any of its sections, as the ribbon's does.
+    expect(gate.canOpen({ modules: fin, isCeo: false }, "/billing")).toBe(true);
     // Unregistered and in no area: open, as the client decides.
     expect(gate.canOpen({ modules: [], isCeo: false }, "/no-such-place")).toBe(true);
   });
 
   it("answers a video's routes exactly as the route twin does, so the guide and the videos have one gate", () => {
-    const m = { audience: undefined, routes: ["/finance/invoices"] };
-    const reader = { modules: routeAccess.gatingModulesForPath(gate.routeModel(), "/finance/invoices"), isCeo: false };
-    expect(gate.mayWatch(reader, m)).toBe(routeAccess.canOpenRoute(reader, "/finance/invoices", gate.routeModel()));
+    const m = { audience: undefined, routes: ["/billing/invoices"] };
+    const reader = { modules: routeAccess.gatingModulesForPath(gate.routeModel(), "/billing/invoices"), isCeo: false };
+    expect(gate.mayWatch(reader, m)).toBe(routeAccess.canOpenRoute(reader, "/billing/invoices", gate.routeModel()));
     expect(gate.mayWatch({ modules: [], isCeo: false }, m)).toBe(false);
     expect(gate.mayWatch({ modules: [], isCeo: false }, { ...m, audience: "all" })).toBe(true);
   });
@@ -330,7 +332,7 @@ describe("ranges", () => {
 /* ── a video's life, through the routes ── */
 
 describe("a help video's life", () => {
-  const FIN = routeAccess.gatingModulesForPath(gate.routeModel(), "/finance/invoices")[0];
+  const FIN = routeAccess.gatingModulesForPath(gate.routeModel(), "/billing/invoices")[0];
   void GRANTS;
 
   it("is uploaded in pieces, checked, made current, published, and streamed to a reader with ranges", async () => {
@@ -375,7 +377,7 @@ describe("a help video's life", () => {
   });
 
   it("hides a video from a role that cannot open any of its routes: 404 for the player, 403 for the stream", async () => {
-    ship(manifest("fin-1-journals", { audience: null, routes: ["/finance/invoices"] }));
+    ship(manifest("fin-1-journals", { audience: null, routes: ["/billing/invoices"] }));
     const a = app();
     await (await uploadAll(a, "fin-1-journals")).finish().expect(200);
     await request(a).patch("/api/platform/help-videos/fin-1-journals").send({ state: "published" }).expect(200);
@@ -386,7 +388,7 @@ describe("a help video's life", () => {
     expect((await request(a).get("/api/tenant/help/videos").set("x-test-user", "ops").expect(200)).body.data).toEqual([]);
     // Finance sees it.
     const v = (await request(a).get("/api/tenant/help/videos/fin-1-journals").set("x-test-user", "finance").expect(200)).body.data;
-    expect(v.cues[0].route).toBe("/finance/invoices");
+    expect(v.cues[0].route).toBe("/billing/invoices");
     // No sign-in at all: refused before anything is read.
     await request(a).get("/api/tenant/help/videos/fin-1-journals").expect(401);
   });
@@ -517,7 +519,7 @@ describe("a help video's life", () => {
 
 describe("the videos in folders (doc/HELP_CENTER.md §7.5)", () => {
   it("files a video in the module its lines are filmed on when no chapter links it, and sends a reader only the modules they can open", async () => {
-    ship(manifest("intro"), manifest("fin-1-journals", { audience: null, routes: ["/finance/invoices"] }));
+    ship(manifest("intro"), manifest("fin-1-journals", { audience: null, routes: ["/billing/invoices"] }));
     const a = app();
     for (const slug of ["intro", "fin-1-journals"]) {
       const { finish } = await uploadAll(a, slug);
@@ -528,7 +530,7 @@ describe("the videos in folders (doc/HELP_CENTER.md §7.5)", () => {
     // Filmed on "/": the Control Tower, which this Finance reader cannot open. They keep the video (its
     // audience is everyone) but not that folder: a module they cannot open is never a folder (rule seven).
     expect(gate.canOpen({ modules: ["MOD-51"], isCeo: false }, "/")).toBe(false);
-    expect(fin.map((v) => [v.slug, v.modules])).toEqual([["fin-1-journals", ["finance"]], ["intro", []]]);
+    expect(fin.map((v) => [v.slug, v.modules])).toEqual([["fin-1-journals", ["billing"]], ["intro", []]]);
     const ops = (await request(a).get("/api/tenant/help/videos").set("x-test-user", "ops").expect(200)).body.data;
     expect(ops.map((v) => [v.slug, v.modules])).toEqual([["intro", []]]);
     // The CEO's reader opens the Control Tower, so the folder is theirs.
@@ -536,7 +538,7 @@ describe("the videos in folders (doc/HELP_CENTER.md §7.5)", () => {
   });
 
   it("shows the console every family and module, empty ones included, and where each video sits", async () => {
-    ship(manifest("intro"), manifest("fin-1-journals", { audience: null, routes: ["/finance/invoices"] }));
+    ship(manifest("intro"), manifest("fin-1-journals", { audience: null, routes: ["/billing/invoices"] }));
     const a = app();
     const tree = (await request(a).get("/api/platform/help-videos/folders").expect(200)).body.data;
     expect(tree[0]).toEqual({ key: "start", label: "Getting Started", modules: [{ key: "start", label: "Getting Started", slugs: [] }] });
@@ -545,7 +547,7 @@ describe("the videos in folders (doc/HELP_CENTER.md §7.5)", () => {
     const monitor = tree.find((f) => f.key === "monitor");
     expect(monitor.modules.find((m) => m.key === "tower")).toEqual({ key: "tower", label: "Control Tower", slugs: ["intro"] });
     const transact = tree.find((f) => f.key === "transact");
-    expect(transact.modules.find((m) => m.key === "finance").slugs).toEqual(["fin-1-journals"]);
+    expect(transact.modules.find((m) => m.key === "billing").slugs).toEqual(["fin-1-journals"]);
     // An empty module is still a folder here (decision 34).
     expect(tree.find((f) => f.key === "fulfill").modules.every((m) => m.slugs.length === 0)).toBe(true);
     const list = (await request(a).get("/api/platform/help-videos").expect(200)).body.data;

@@ -17,7 +17,7 @@
   },
   "poster": "Praxis-LS-07-Praxis-AI-1-FR-EN.jpg",
   "routes": [
-    "/finance"
+    "/billing"
   ],
   "chapters": [
     {
@@ -120,7 +120,7 @@
       "start": 33.84,
       "end": 39.51,
       "chapter": 2,
-      "route": "/finance",
+      "route": "/billing",
       "fr": "Serge est sur l'écran «Finance». Il appuie sur «Praxis AI», dans la barre de gauche.",
       "en": "Serge is on the Finance screen. He presses Praxis AI, in the bar on the left."
     },
@@ -128,7 +128,7 @@
       "start": 40.21,
       "end": 45.42,
       "chapter": 2,
-      "route": "/finance",
+      "route": "/billing",
       "fr": "Le panneau s'ouvre par-dessus son travail. Il commence une nouvelle conversation à chaque fois.",
       "en": "The panel opens over his work. It starts a new conversation every time."
     },
@@ -136,7 +136,7 @@
       "start": 46.12,
       "end": 53.08,
       "chapter": 2,
-      "route": "/finance",
+      "route": "/billing",
       "fr": "En bas, «Viewing» montre l'écran où il se trouve. Il part avec sa question : «ceci» veut dire ce qu'il regarde.",
       "en": "At the bottom, Viewing shows the screen he is on. It goes with his question: “this” means what he is looking at."
     },
@@ -144,7 +144,7 @@
       "start": 53.79,
       "end": 56.6,
       "chapter": 2,
-      "route": "/finance",
+      "route": "/billing",
       "fr": "La petite croix à côté pose la question sans l'écran.",
       "en": "The little cross beside it asks without the screen."
     },
@@ -152,7 +152,7 @@
       "start": 57.31,
       "end": 62.67,
       "chapter": 2,
-      "route": "/finance",
+      "route": "/billing",
       "fr": "Au-dessus, des questions qu'on pose souvent sur ce genre d'écran. Un appui suffit pour en poser une.",
       "en": "Above, questions people often ask on this kind of screen. One press asks it."
     },
@@ -160,7 +160,7 @@
       "start": 63.37,
       "end": 69.13,
       "chapter": 2,
-      "route": "/finance",
+      "route": "/billing",
       "fr": "Sous la zone de saisie : l'espace où Praxis cherche d'abord, ici «Finance», puis le mode de réponse.",
       "en": "Under the box: the Space Praxis looks in first, here Finance, then the answer mode."
     },
@@ -168,7 +168,7 @@
       "start": 69.84,
       "end": 77.45,
       "chapter": 2,
-      "route": "/finance",
+      "route": "/billing",
       "fr": "«Ask» pour une réponse, «Draft» pour un courrier, «Analyse» pour les tendances, «Act» pour préparer une modification.",
       "en": "Ask for an answer, Draft for a letter, Analyse for trends, Act to prepare a change."
     },
@@ -176,7 +176,7 @@
       "start": 78.15,
       "end": 86.28,
       "chapter": 2,
-      "route": "/finance",
+      "route": "/billing",
       "fr": "En haut, «Open full page» emmène la conversation sur la page «Praxis AI», et «New Conversation» repart de zéro.",
       "en": "At the top, Open full page takes the conversation to the Praxis AI page, and New Conversation starts again."
     },
@@ -184,7 +184,7 @@
       "start": 87.11,
       "end": 90.98,
       "chapter": 3,
-      "route": "/finance",
+      "route": "/billing",
       "fr": "Serge tape sa question, en anglais ou en français, et appuie sur Entrée.",
       "en": "Serge types his question, in English or in French, and presses Enter."
     },
@@ -192,7 +192,7 @@
       "start": 91.69,
       "end": 96.76,
       "chapter": 3,
-      "route": "/finance",
+      "route": "/billing",
       "fr": "Pendant que Praxis travaille, il dit ce qu'il lit : les factures, l'échéancier, les encaissements.",
       "en": "While Praxis works, it says what it is reading: the invoices, the ageing, the receipts."
     },
@@ -200,7 +200,7 @@
       "start": 97.47,
       "end": 103.56,
       "chapter": 3,
-      "route": "/finance",
+      "route": "/billing",
       "fr": "Puis la réponse s'écrit : six millions huit cent quarante-sept mille cinq cents francs restent dus, sur une seule facture.",
       "en": "Then the answer writes itself out: 6 847 500 XAF is still owed, on a single invoice."
     },
@@ -208,7 +208,7 @@
       "start": 104.27,
       "end": 109.9,
       "chapter": 3,
-      "route": "/finance",
+      "route": "/billing",
       "fr": "Les chiffres clés sont comptés à partir des fiches, pas estimés. Le graphique montre les mêmes chiffres.",
       "en": "The headline figures are counted from the records, not estimated. The chart shows the same figures."
     },
@@ -216,7 +216,7 @@
       "start": 110.6,
       "end": 117.53,
       "chapter": 3,
-      "route": "/finance",
+      "route": "/billing",
       "fr": "«Open Invoices» ouvre l'écran d'où viennent les chiffres. Praxis ne propose que les écrans que votre rôle peut ouvrir.",
       "en": "Open Invoices opens the screen the figures came from. Praxis offers only screens your role can open."
     },
@@ -224,7 +224,7 @@
       "start": 118.23,
       "end": 122.28,
       "chapter": 3,
-      "route": "/finance",
+      "route": "/billing",
       "fr": "Dessous, deux ou trois questions pour continuer. Un appui pose la suivante.",
       "en": "Below, two or three questions to carry on. One press asks the next."
     },
@@ -232,7 +232,7 @@
       "start": 122.99,
       "end": 126.7,
       "chapter": 3,
-      "route": "/finance",
+      "route": "/billing",
       "fr": "«Based on» liste ce que la réponse a lu. Chaque bouton l'ouvre.",
       "en": "Based on lists what the answer read. Each button opens it."
     },
@@ -240,7 +240,7 @@
       "start": 127.41,
       "end": 133.82,
       "chapter": 3,
-      "route": "/finance",
+      "route": "/billing",
       "fr": "Sous la réponse : «Copy», «Listen» pour l'écouter, «Ask again», et le pouce pour dire si elle était bonne.",
       "en": "Under the answer: Copy, Listen to hear it, Ask again, and the thumbs to say whether it was good."
     },
@@ -248,7 +248,7 @@
       "start": 134.53,
       "end": 139.51,
       "chapter": 3,
-      "route": "/finance",
+      "route": "/billing",
       "fr": "Pour aller plus loin, il tape la question suivante : Praxis se souvient de la conversation.",
       "en": "To go further, he types the next question: Praxis remembers the conversation."
     },
@@ -256,7 +256,7 @@
       "start": 140.31,
       "end": 144.69,
       "chapter": 4,
-      "route": "/finance",
+      "route": "/billing",
       "fr": "Autre chemin : Contrôle et K ouvre la recherche, depuis n'importe quel écran.",
       "en": "Another way: Control and K opens search, from any screen."
     },
@@ -264,7 +264,7 @@
       "start": 145.39,
       "end": 151.38,
       "chapter": 4,
-      "route": "/finance",
+      "route": "/billing",
       "fr": "Il y tape sa question. Une question passe en premier : «Ask Praxis AI about», puis sa question.",
       "en": "He types his question there. A question comes first: Ask Praxis AI about, then his question."
     },
@@ -272,7 +272,7 @@
       "start": 152.08,
       "end": 155.21,
       "chapter": 4,
-      "route": "/finance",
+      "route": "/billing",
       "fr": "Entrée, et le panneau s'ouvre avec la question déjà posée.",
       "en": "Enter, and the panel opens with the question already asked."
     },
@@ -280,7 +280,7 @@
       "start": 155.91,
       "end": 160.7,
       "chapter": 4,
-      "route": "/finance",
+      "route": "/billing",
       "fr": "La réponse est la même. Le panneau se ferme avec «Close», ou la touche Échap.",
       "en": "The answer is the same. The panel closes with Close, or the Escape key."
     },
@@ -288,7 +288,7 @@
       "start": 161.4,
       "end": 166.31,
       "chapter": 4,
-      "route": "/finance",
+      "route": "/billing",
       "fr": "Un seul panneau est ouvert à la fois : ouvrir «Help» ferme Praxis AI, et l'inverse.",
       "en": "Only one panel is open at a time: opening Help closes Praxis AI, and the other way round."
     },
@@ -296,7 +296,7 @@
       "start": 167.12,
       "end": 171.98,
       "chapter": 5,
-      "route": "/finance",
+      "route": "/billing",
       "fr": "Sur téléphone, Praxis AI est dans «Quick actions», le bouton rond au-dessus de la barre.",
       "en": "On a phone, Praxis AI is in Quick actions, the round button above the bar."
     },
@@ -304,7 +304,7 @@
       "start": 172.69,
       "end": 176.12,
       "chapter": 5,
-      "route": "/finance",
+      "route": "/billing",
       "fr": "Il touche «Praxis AI». Le panneau prend tout l'écran.",
       "en": "He taps Praxis AI. The panel fills the screen."
     },
@@ -312,7 +312,7 @@
       "start": 176.83,
       "end": 180.69,
       "chapter": 5,
-      "route": "/finance",
+      "route": "/billing",
       "fr": "Le mode de réponse tient dans un seul bouton : un appui pour le changer.",
       "en": "The answer mode is one button: a tap changes it."
     },
@@ -320,7 +320,7 @@
       "start": 181.4,
       "end": 185.02,
       "chapter": 5,
-      "route": "/finance",
+      "route": "/billing",
       "fr": "Il pose sa question, et la réponse arrive comme sur l'ordinateur.",
       "en": "He asks his question, and the answer arrives as on the computer."
     },
@@ -328,7 +328,7 @@
       "start": 187.03,
       "end": 189.82,
       "chapter": 5,
-      "route": "/finance",
+      "route": "/billing",
       "fr": "Il fait défiler pour lire les chiffres et le graphique.",
       "en": "He scrolls to read the figures and the chart."
     },

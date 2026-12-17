@@ -25,17 +25,17 @@ import {
 describe("extractSources", () => {
   it("reads the internal links a grounded answer already writes", () => {
     const sources = extractSources(
-      "Two are overdue: [INV-2026-0031](/finance/invoices/8f2c) and [INV-2026-0044](/finance/invoices/91ab).",
+      "Two are overdue: [INV-2026-0031](/billing/invoices/8f2c) and [INV-2026-0044](/billing/invoices/91ab).",
     );
     expect(sources).toEqual([
       {
         label: "INV-2026-0031",
-        href: "/finance/invoices/8f2c",
+        href: "/billing/invoices/8f2c",
         kind: "record",
       },
       {
         label: "INV-2026-0044",
-        href: "/finance/invoices/91ab",
+        href: "/billing/invoices/91ab",
         kind: "record",
       },
     ]);
@@ -46,7 +46,7 @@ describe("extractSources", () => {
     // produce one chip, and it must be the fully-qualified first mention rather
     // than the "it" that follows.
     const sources = extractSources(
-      "[INV-2026-0031](/finance/invoices/8f2c) is 42 days late. [it](/finance/invoices/8f2c) was issued in June.",
+      "[INV-2026-0031](/billing/invoices/8f2c) is 42 days late. [it](/billing/invoices/8f2c) was issued in June.",
     );
     expect(sources).toHaveLength(1);
     expect(sources[0].label).toBe("INV-2026-0031");
@@ -59,7 +59,7 @@ describe("extractSources", () => {
 
   it("separates reports from records and external references", () => {
     const sources = extractSources(
-      "See the [ageing report](/finance/reports/ageing), [invoice](/finance/invoices/1) and [the IMO page](https://imo.org/x).",
+      "See the [ageing report](/finance/reports/ageing), [invoice](/billing/invoices/1) and [the IMO page](https://imo.org/x).",
     );
     expect(sources.map((s) => s.kind)).toEqual([
       "report",
@@ -81,11 +81,11 @@ describe("extractSources", () => {
 
 describe("mergeSources", () => {
   it("lets the backend's authoritative source win on the same href", () => {
-    const derived = extractSources("[INV-31](/finance/invoices/8f2c)");
+    const derived = extractSources("[INV-31](/billing/invoices/8f2c)");
     const merged = mergeSources(derived, [
       {
         label: "INV-2026-0031 · Ndongo Ltd",
-        href: "/finance/invoices/8f2c",
+        href: "/billing/invoices/8f2c",
         kind: "record",
       },
     ]);
@@ -117,8 +117,8 @@ describe("mergeSources", () => {
 describe("kindOf", () => {
   it("treats anything off-route as external", () => {
     expect(kindOf("https://example.com")).toBe("external");
-    expect(kindOf("/finance/invoices/1")).toBe("record");
-    expect(kindOf("/finance/statements")).toBe("report");
+    expect(kindOf("/billing/invoices/1")).toBe("record");
+    expect(kindOf("/accounting/statements")).toBe("report");
   });
 });
 
@@ -238,7 +238,7 @@ describe("artifactTitle", () => {
 
   it("falls back to the first line, stripped of markdown", () => {
     expect(
-      artifactTitle("**Draft reminder** for [INV-31](/finance/invoices/1)"),
+      artifactTitle("**Draft reminder** for [INV-31](/billing/invoices/1)"),
     ).toBe("Draft reminder for INV-31");
   });
 

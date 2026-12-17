@@ -232,7 +232,7 @@ export function useControlTower(filters: ControlTowerFilters = EMPTY_FILTERS): {
   const canOpen = useCanOpenRoute();
   const overdue = useQuery({
     ...tolerant<OverduePayload>("/receivables/overdue"),
-    enabled: canOpen("/finance/receivables"),
+    enabled: canOpen("/billing/invoices?view=ageing"),
   });
 
   const data = React.useMemo<ControlTowerData | null>(() => {

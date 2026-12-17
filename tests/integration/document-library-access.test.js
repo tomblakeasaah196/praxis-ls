@@ -150,7 +150,7 @@ d("Documents library: access follows the record, names come from it", () => {
     expect(mail).toMatchObject({ type_label: "Mail Attachment", category: "mail", mail_subject: "BL for shipment 42", file_name: "BL-42" });
     expect(upload).toMatchObject({ type_label: "Document", file_name: "Insurance certificate 2026", number: null, party: null, area: "company" });
     const service = require("../../src/modules/vault/document_vault/document_vault.service");
-    expect(service.shapeLibraryRow(invoice).record_url).toBe(`/finance/invoices?focus=${invoice.ref_id}`);
+    expect(service.shapeLibraryRow(invoice).record_url).toBe(`/billing/invoices?focus=${invoice.ref_id}`);
     expect(service.shapeLibraryRow(payslip).record_url).toBeNull();
   });
 

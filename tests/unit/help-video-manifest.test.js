@@ -116,9 +116,9 @@ describe("moments", () => {
 
   it("shows a video to everyone for audience all, otherwise to whoever opens one of its routes", () => {
     expect(m.visibleTo(good(), () => false)).toBe(true);
-    const gated = { ...good(), audience: undefined, routes: ["/finance/invoices"] };
+    const gated = { ...good(), audience: undefined, routes: ["/billing/invoices"] };
     expect(m.visibleTo(gated, () => false)).toBe(false);
-    expect(m.visibleTo(gated, (r) => r === "/finance/invoices")).toBe(true);
+    expect(m.visibleTo(gated, (r) => r === "/billing/invoices")).toBe(true);
   });
 });
 

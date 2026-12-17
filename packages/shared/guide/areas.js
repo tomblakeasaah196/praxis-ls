@@ -7,7 +7,7 @@
  * guide gate cannot, so they read the file. One reader, here, rather than one per
  * script: `scripts/check-search-registry.js` had the only copy, and the Help
  * Center's server twin of `canOpenRoute` needs the same answer, because a hub
- * landing page (`/finance`) is gated by its sections and only `areas.ts` lists
+ * landing page (`/billing`) is gated by its sections and only `areas.ts` lists
  * them. `client/src/lib/route-access-twin.test.ts` compares what this reads with
  * the real `AREAS`, so a change to the file's shape fails a test rather than
  * quietly opening a hub.

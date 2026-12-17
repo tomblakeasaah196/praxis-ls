@@ -116,8 +116,8 @@ describe("a tap with the app open", () => {
 
   it("with no window open, opens one at the place", async () => {
     const sw = worker([]);
-    await sw.tap({ url: "/finance/receivables" });
-    expect(sw.opened).toEqual(["/finance/receivables"]);
+    await sw.tap({ url: "/billing/invoices?view=ageing" });
+    expect(sw.opened).toEqual(["/billing/invoices?view=ageing"]);
   });
 
   it("never sends the app to another origin, and defaults to the inbox", async () => {

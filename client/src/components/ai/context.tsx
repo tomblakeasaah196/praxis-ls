@@ -154,7 +154,7 @@ export type ScreenContext = {
  * reads and the label the assistant reasons about are the same string.
  *
  * Returns null off-registry (a detail route, a not-yet-registered screen)
- * rather than guessing from the URL — "Viewing: /finance/invoices/8f2c" is
+ * rather than guessing from the URL — "Viewing: /billing/invoices/8f2c" is
  * noise, and a wrong context chip is worse than none.
  */
 export function useScreenContext(): ScreenContext | null {
@@ -162,11 +162,11 @@ export function useScreenContext(): ScreenContext | null {
   return React.useMemo(() => {
     const screen: Screen | undefined =
       screenByRoute(pathname) ??
-      // One level up, so a hub's tab (/finance/receivables) still resolves when
+      // One level up, so a record under a tab (/payments/requests/8f2c) still resolves when
       // only the hub itself is registered.
       screenByRoute(pathname.replace(/\/[^/]+$/, "")) ??
-      // A hub's own page (/finance, /operations) is in `hubs[]`, not `screens[]`,
-      // so the drawer opened over Finance used to know no screen at all: no
+      // A hub's own page (/billing, /operations) is in `hubs[]`, not `screens[]`,
+      // so the drawer opened over a hub used to know no screen at all: no
       // chip, the generic starters, All My Work (audit A3, 09/12/2026).
       hubScreen(pathname);
     if (!screen || screen.public) return null;
@@ -208,18 +208,37 @@ export type Suggestion = {
  * sensible starters the day it is routed, with no entry here.
  */
 const AREA_STARTERS: Record<string, Suggestion[]> = {
-  finance: [
+  // Finance's starters, shared out over its four areas (Transact restructure).
+  billing: [
     {
       label: "What's overdue?",
       prompt: "What's overdue in receivables, and who should I chase first?",
     },
     {
-      label: "Cash Position",
-      prompt: "What's my cash position this week against what's due out?",
-    },
-    {
       label: "Explain a Variance",
       prompt: "Which invoices moved most against last month, and why?",
+    },
+  ],
+  payments: [
+    {
+      label: "Waiting to Be Paid",
+      prompt: "Which payment requests are approved and still waiting to be paid out?",
+    },
+    {
+      label: "Payables",
+      prompt: "Which supplier invoices are unmatched against goods received?",
+    },
+  ],
+  accounting: [
+    {
+      label: "Trial Balance",
+      prompt: "Is the trial balance in balance, and what moved most this month?",
+    },
+  ],
+  treasury: [
+    {
+      label: "Cash Position",
+      prompt: "What's my cash position this week against what's due out?",
     },
   ],
   operations: [
@@ -242,10 +261,6 @@ const AREA_STARTERS: Record<string, Suggestion[]> = {
     {
       label: "Awaiting Approval",
       prompt: "Which purchase requests are waiting on me, and for how long?",
-    },
-    {
-      label: "Supplier Invoices",
-      prompt: "Which supplier invoices are unmatched against goods received?",
     },
     {
       label: "Spend by Supplier",

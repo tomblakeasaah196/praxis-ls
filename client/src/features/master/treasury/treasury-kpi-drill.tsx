@@ -33,7 +33,7 @@ import {
 
 export type TreasuryKpiKind = "debits" | "credits" | "mtd" | "ytd";
 
-const JOURNALS_ROUTE = "/finance/journals";
+const JOURNALS_ROUTE = "/accounting/journals";
 
 const SPEC: Record<
   TreasuryKpiKind,

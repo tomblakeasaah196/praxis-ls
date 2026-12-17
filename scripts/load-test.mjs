@@ -38,7 +38,7 @@ const ENDPOINTS = [
   ["GET", "/api/tenant/dashboard/kpis"],
   ["GET", "/api/tenant/operations/files"],
   ["GET", "/api/tenant/sales/leads"],
-  ["GET", "/api/tenant/finance/invoices"],
+  ["GET", "/api/tenant/billing/invoices"],
   ["GET", "/api/tenant/hr/employees"],
 ];
 

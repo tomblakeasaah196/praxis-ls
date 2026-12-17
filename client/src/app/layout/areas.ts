@@ -215,7 +215,8 @@ export const AREAS: Area[] = [
       { key: "purchase-requests", label: "Requests" },
       { key: "purchase-orders", label: "Purchase Orders" },
       { key: "goods-received", label: "Goods Received" },
-      { key: "supplier-invoices", label: "Supplier Invoices" },
+      // Supplier Invoices moved to Transact › Payments as Payables (Transact
+      // restructure D3, TRX-22); a purchase order still links to its invoices.
     ],
   },
 
@@ -231,6 +232,21 @@ export const AREAS: Area[] = [
       // Service types moved to Master Data — the taxonomy IS master data
       // (0310_operations.sql:7). Backend module stays under operations and
       // rides MOD-29; only the UI regrouped.
+    ],
+  },
+  {
+    key: "costing",
+    label: "Costing",
+    basePath: "/costing",
+    // Fulfil, right after Operations (Transact restructure D5, TRX-27): it
+    // prices and follows an operations file. Cash Requests and Régie moved to
+    // Transact › Payments (TRX-23); their old addresses redirect (app.tsx).
+    sections: [
+      { key: "costing", label: "Costing" },
+      // ENG-04: Sales' asks to price a request before any file exists.
+      { key: "requests", label: "Costing Requests" },
+      { key: "cost-tracking", label: "Cost Tracking" },
+      { key: "reconciliation", label: "Budget Reconciliation" },
     ],
   },
   {
@@ -261,36 +277,58 @@ export const AREAS: Area[] = [
     ],
   },
 
+  /*
+   * TRANSACT, FOUR AREAS (doc/TRANSACT_RESTRUCTURE_ENGINEERING_GUIDE.md §3.1,
+   * TRX-20). Finance was one area of eleven tabs; it is now Billing (what
+   * clients owe us), Payments (what leaves), Accounting (the books) and
+   * Treasury (where the money is), in that order. Every old /finance/<key>
+   * address redirects to its new home, id and query kept (app.tsx).
+   */
   {
-    key: "finance",
-    label: "Finance",
-    basePath: "/finance",
+    key: "billing",
+    label: "Billing",
+    basePath: "/billing",
     sections: [
+      // Receivables is the Ageing view of Invoices (?view=ageing, MOD-52).
       { key: "invoices", label: "Invoices" },
-      { key: "proformas", label: "Proforma & Advances" },
-      { key: "receivables", label: "Receivables" },
+      { key: "proformas", label: "Proformas & Deposits" },
       { key: "credit-notes", label: "Credit Notes" },
+    ],
+  },
+  {
+    key: "payments",
+    label: "Payments",
+    basePath: "/payments",
+    // Office Expenses keeps its name until it becomes the Outflows report
+    // (PR 3 of the restructure, TRX-50).
+    sections: [
+      { key: "requests", label: "Payment Requests" },
+      { key: "advances", label: "Cash Advances" },
+      { key: "payables", label: "Payables" },
+      { key: "office-expenses", label: "Office Expenses" },
+    ],
+  },
+  {
+    key: "accounting",
+    label: "Accounting",
+    basePath: "/accounting",
+    sections: [
       { key: "journals", label: "Journals" },
       { key: "chart-of-accounts", label: "Chart of Accounts" },
       { key: "statements", label: "Statements" },
       { key: "tax", label: "Tax Center" },
       { key: "assets", label: "Assets" },
-      { key: "debt", label: "Financing" },
-      { key: "office-expenses", label: "Office Expenses" },
     ],
   },
   {
-    key: "costing",
-    label: "Costing",
-    basePath: "/costing",
+    key: "treasury",
+    label: "Treasury",
+    basePath: "/treasury",
+    // Master Data creates accounts and holds their 360; Treasury operates them
+    // (D15). Transfers (MOD-82) and Reconciliation (MOD-83) join in PR 4.
     sections: [
-      { key: "costing", label: "Costing" },
-      // ENG-04: Sales' asks to price a request before any file exists.
-      { key: "requests", label: "Costing Requests" },
-      { key: "cost-tracking", label: "Cost Tracking" },
-      { key: "reconciliation", label: "Reconciliation" },
-      { key: "cash-requests", label: "Cash Requests" },
-      { key: "regie", label: "Régie" },
+      { key: "accounts", label: "Accounts" },
+      { key: "financing", label: "Financing" },
     ],
   },
 
@@ -450,14 +488,17 @@ export function sectionsOf(basePath: string): AreaSection[] {
  * an empty prefix matches everything.
  */
 /**
- * Area keys that existed before the Configure round (10/12/2026), and what
- * each became. A person's saved rail and tower pins are stored by key, so
+ * Area keys that existed before the Configure round (10/12/2026) and the
+ * Transact restructure (17/12/2026), and what each became. A person's saved rail and tower pins are stored by key, so
  * without this a pinned Vault would silently vanish from their shortcuts.
  */
 export const RENAMED_AREA_KEY: Record<string, string> = {
   vault: "library",
   governance: "control",
   "ai-control": "control",
+  // Finance split into Billing, Payments, Accounting and Treasury (Transact
+  // restructure, TRX-20). A pinned Finance opens Billing, its first area.
+  finance: "billing",
 };
 
 /** A saved pin list read in today's keys, each area once, in its order. */

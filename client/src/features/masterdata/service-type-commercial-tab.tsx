@@ -335,7 +335,7 @@ const SPECS: Record<api.CommercialBlock, BlockSpec<unknown>> = {
 
   proforma: spec<api.CommercialProformaRow>({
     title: "Proforma Invoices",
-    link: { href: "/finance/proformas", label: "Open Proforma →" },
+    link: { href: "/billing/proformas", label: "Open Proforma →" },
     empty: "No proforma has been issued on a file of this service type.",
     subtotal: [
       { key: "doc_count", label: "Proforma", money: false },
@@ -354,7 +354,7 @@ const SPECS: Record<api.CommercialBlock, BlockSpec<unknown>> = {
     row: (r) => (
       <>
         <Td>
-          <DocCell href={`/finance/proformas?focus=${encodeURIComponent(r.row_id)}`} number={r.doc_number} id={r.row_id} />
+          <DocCell href={`/billing/proformas?focus=${encodeURIComponent(r.row_id)}`} number={r.doc_number} id={r.row_id} />
         </Td>
         <Td><FileCell ref_={r.dossier_ref} /></Td>
         <Td>{r.client_name || "—"}</Td>
@@ -522,7 +522,7 @@ const SPECS: Record<api.CommercialBlock, BlockSpec<unknown>> = {
   /* ── Bill ──────────────────────────────────────────────────────────────── */
   invoices: spec<api.CommercialInvoiceRow>({
     title: "FINAL Invoices",
-    link: { href: "/finance/invoices", label: "Open Finance → Invoices →" },
+    link: { href: "/billing/invoices", label: "Open Finance → Invoices →" },
     empty: "No FINAL invoice has been raised on a file of this service type.",
     subtotal: [
       { key: "invoice_count", label: "Locked", money: false },
@@ -543,7 +543,7 @@ const SPECS: Record<api.CommercialBlock, BlockSpec<unknown>> = {
     row: (r) => (
       <>
         <Td>
-          <DocCell href={`/finance/invoices?focus=${encodeURIComponent(r.row_id)}`} number={r.doc_number} id={r.row_id} />
+          <DocCell href={`/billing/invoices?focus=${encodeURIComponent(r.row_id)}`} number={r.doc_number} id={r.row_id} />
         </Td>
         <Td><FileCell ref_={r.dossier_ref} /></Td>
         <Td>{r.client_name || "—"}</Td>
@@ -570,7 +570,7 @@ const SPECS: Record<api.CommercialBlock, BlockSpec<unknown>> = {
 
   credit_notes: spec<api.CommercialCreditNoteRow>({
     title: "Credit Notes",
-    link: { href: "/finance/credit-notes", label: "Open Credit Notes →" },
+    link: { href: "/billing/credit-notes", label: "Open Credit Notes →" },
     empty: "No credit note has been raised against this service type.",
     subtotal: [
       // "Credit Notes", not "Notes": the shared `Notes` dictionary key means
@@ -591,7 +591,7 @@ const SPECS: Record<api.CommercialBlock, BlockSpec<unknown>> = {
     row: (r) => (
       <>
         <Td>
-          <DocCell href={`/finance/credit-notes?focus=${encodeURIComponent(r.row_id)}`} number={r.doc_number} id={r.row_id} />
+          <DocCell href={`/billing/credit-notes?focus=${encodeURIComponent(r.row_id)}`} number={r.doc_number} id={r.row_id} />
         </Td>
         <Td><FileCell ref_={r.dossier_ref} /></Td>
         <Td>{r.client_name || "—"}</Td>
@@ -616,7 +616,7 @@ const SPECS: Record<api.CommercialBlock, BlockSpec<unknown>> = {
 
   collections: spec<api.CommercialCollectionRow>({
     title: "Collections",
-    link: { href: "/finance/receivables", label: "Open Receivables →" },
+    link: { href: "/billing/invoices?view=ageing", label: "Open Receivables →" },
     empty: "Nothing has been collected against this service type yet.",
     subtotal: [
       { key: "receipt_count", label: "Receipts", money: false },
@@ -635,7 +635,7 @@ const SPECS: Record<api.CommercialBlock, BlockSpec<unknown>> = {
     row: (r) => (
       <>
         <Td>
-          <DocCell href={`/finance/invoices?focus=${encodeURIComponent(r.invoice_id)}`} number={r.invoice_number} id={r.invoice_id} />
+          <DocCell href={`/billing/invoices?focus=${encodeURIComponent(r.invoice_id)}`} number={r.invoice_number} id={r.invoice_id} />
         </Td>
         <Td><FileCell ref_={r.dossier_ref} /></Td>
         <Td>{r.client_name || "—"}</Td>
@@ -706,7 +706,7 @@ const SPECS: Record<api.CommercialBlock, BlockSpec<unknown>> = {
 
   cash_requests: spec<api.CommercialCashRequestRow>({
     title: "Cash Requests",
-    link: { href: "/costing/cash-requests", label: "Open Cash Requests →" },
+    link: { href: "/payments/requests", label: "Open Cash Requests →" },
     empty: "No cash has been requested on a file of this service type.",
     subtotal: [
       { key: "doc_count", label: "Requests", money: false },
@@ -727,7 +727,7 @@ const SPECS: Record<api.CommercialBlock, BlockSpec<unknown>> = {
     row: (r) => (
       <>
         <Td>
-          <DocCell href={`/costing/cash-requests/${encodeURIComponent(r.row_id)}`} number={r.doc_number} id={r.row_id} />
+          <DocCell href={`/payments/requests/${encodeURIComponent(r.row_id)}`} number={r.doc_number} id={r.row_id} />
         </Td>
         <Td><FileCell ref_={r.dossier_ref} /></Td>
         <Td><Pill>{docStatus(r.status)}</Pill></Td>
@@ -752,7 +752,7 @@ const SPECS: Record<api.CommercialBlock, BlockSpec<unknown>> = {
 
   supplier_invoices: spec<api.CommercialSupplierInvoiceRow>({
     title: "Supplier Invoices",
-    link: { href: "/procurement/supplier-invoices", label: "Open Supplier Invoices →" },
+    link: { href: "/payments/payables", label: "Open Supplier Invoices →" },
     empty: "No supplier invoice has been booked to a file of this service type.",
     subtotal: [
       { key: "doc_count", label: "Invoices", money: false },
@@ -773,7 +773,7 @@ const SPECS: Record<api.CommercialBlock, BlockSpec<unknown>> = {
     row: (r) => (
       <>
         <Td>
-          <DocCell href={`/procurement/supplier-invoices?focus=${encodeURIComponent(r.row_id)}`} number={r.doc_number || r.supplier_ref} id={r.row_id} />
+          <DocCell href={`/payments/payables?focus=${encodeURIComponent(r.row_id)}`} number={r.doc_number || r.supplier_ref} id={r.row_id} />
         </Td>
         <Td><FileCell ref_={r.dossier_ref} /></Td>
         <Td>{r.supplier_name || "—"}</Td>

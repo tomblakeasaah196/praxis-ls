@@ -323,7 +323,7 @@ describe("withLink — every read carries the affordance", () => {
     });
     expect(out.has_link).toBe(true);
     expect(out.entity_label).toBe("Cash Request");
-    expect(out.link_url).toBe(`/costing/cash-requests/${id}`);
+    expect(out.link_url).toBe(`/payments/requests/${id}`);
   });
 
   it("says plainly when there is no link", () => {

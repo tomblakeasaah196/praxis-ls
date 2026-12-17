@@ -137,7 +137,7 @@ describe("buildSources", () => {
   });
 
   it("marks a computed view a report, from the RESULT and not from the route", () => {
-    // /finance/receivables serves both list_receipts (rows) and receivables_ageing
+    // /billing/invoices?view=ageing serves both list_receipts (rows) and receivables_ageing
     // (buckets); only the result can tell the footer which one happened.
     const [one] = src.buildSources([
       {
@@ -180,7 +180,7 @@ describe("buildSources", () => {
   });
 
   it("links a route the app can actually route to", () => {
-    // A record-suffixed href (/finance/invoices/8f2c) matches no <Route> in
+    // A record-suffixed href (/billing/invoices/8f2c) matches no <Route> in
     // app.tsx — the app is hub-based — so it would land on the catch-all
     // redirect to "/" and throw away the user's place.
     const routes = new Set(registry.screens.map((s) => s.route));

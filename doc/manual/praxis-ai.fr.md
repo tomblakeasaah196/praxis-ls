@@ -23,14 +23,14 @@ Le panneau Praxis AI s'ouvre par-dessus l'écran sur lequel vous travaillez : vo
 à son sujet sans le quitter. Une nouvelle conversation commence à chaque ouverture. Vos conversations passées
 se trouvent sur la page [Praxis AI](/ai).
 
-![Le panneau Praxis AI, ouvert sur l'écran Finance](shot:ai-drawer)
+![Le panneau Praxis AI, ouvert sur l'écran Invoices](shot:ai-drawer)
 
 | Élément | Ce qu'il montre |
 |---|---|
 | **Viewing** | L'écran où vous êtes. Il est envoyé avec votre question : *ceci* et *ces* désignent alors ce que vous regardez. Appuyez sur la croix à côté pour poser la question sans lui |
 | Les suggestions | Des questions souvent posées sur ce type d'écran. Appuyez sur l'une d'elles pour la poser |
 | **Ask Praxis anything…** | Le champ où vous tapez votre question |
-| L'espace et le mode de réponse | Le domaine où Praxis cherche d'abord, ici **Finance**, et **Ask**, **Draft**, **Analyse** ou **Act** : voir [Choisir ce que fait Praxis](#ai-modes). Sur un téléphone, le mode est un seul bouton : appuyez dessus pour en changer |
+| L'espace et le mode de réponse | Le domaine où Praxis cherche d'abord, ici **Billing**, et **Ask**, **Draft**, **Analyse** ou **Act** : voir [Choisir ce que fait Praxis](#ai-modes). Sur un téléphone, le mode est un seul bouton : appuyez dessus pour en changer |
 | **Open full page** | Emmène cette conversation sur la page [Praxis AI](/ai), où il y a plus de place |
 | **New Conversation** | Vide le panneau et recommence |
 
@@ -77,7 +77,7 @@ une longue réponse, ses tableaux et ses brouillons côte à côte. Ouvrez-la de
 |---|---|
 | **New Conversation** | Commence une nouvelle conversation dans l'espace choisi |
 | **Search conversations** | Trouve une conversation par un mot de son titre |
-| **Spaces** | **All My Work**, puis un espace par domaine que votre rôle peut ouvrir, par exemple Finance ou Procurement. Un espace regroupe ses conversations et oriente Praxis d'abord vers les fiches de ce domaine |
+| **Spaces** | **All My Work**, puis un espace par domaine que votre rôle peut ouvrir, par exemple Billing ou Procurement. Un espace regroupe ses conversations et oriente Praxis d'abord vers les fiches de ce domaine |
 | **Conversations** | Vos conversations dans cet espace, les plus récentes en premier, sous **Pinned**, **Today**, **Yesterday**, **Previous 7 Days**, **Previous 30 Days** et **Older** |
 | **Archived** | Les conversations que vous avez rangées. Appuyez dessus pour les afficher |
 | La conversation | Vos questions à droite, les réponses de Praxis à gauche |

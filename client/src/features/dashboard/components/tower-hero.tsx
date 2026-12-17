@@ -94,8 +94,8 @@ export function TowerHero({
             {tr("Operations Files")}
           </Button>
         )}
-        {canOpen("/finance/invoices") && (
-          <Button variant="outline" onClick={() => navigate("/finance/invoices")}>
+        {canOpen("/billing/invoices") && (
+          <Button variant="outline" onClick={() => navigate("/billing/invoices")}>
             {tr("Invoices")}
           </Button>
         )}
