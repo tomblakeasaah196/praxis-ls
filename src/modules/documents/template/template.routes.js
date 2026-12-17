@@ -108,6 +108,10 @@ router.get("/:docType/records", requireDocTypePermission("view", { studio: true 
 router.post("/:docType/preview", requireDocTypePermission("view", { studio: true }), validator.preview, requireRecordAccess, controller.preview);
 router.post("/:docType/generate", requireDocTypePermission("edit"), validator.preview, controller.generate);
 router.post("/:docType/:id/send", requireDocTypePermission("edit"), validator.sendDoc, controller.send);
+// The document View page: the PDF as it prints (kept nowhere), and what goes
+// beside it. A real record, so the owning module's grant, never the Studio's.
+router.get("/:docType/:id/view", requireDocTypePermission("view"), validator.view, controller.view);
+router.get("/:docType/:id/pdf", requireDocTypePermission("view"), validator.view, controller.pdf);
 // Opens the composer on a document: renders and vaults the PDF, then returns the
 // address, subject and body to open on. `edit`, because it produces an artifact.
 router.post("/:docType/:id/compose", requireDocTypePermission("edit"), validator.composePrefill, controller.composePrefill);

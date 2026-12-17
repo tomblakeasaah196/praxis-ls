@@ -180,7 +180,9 @@ async function renderAndStore(client, { html, key, entityRef, docType, render = 
   const hash = contentHash(buffer);
   const stored = await storage.put(buffer, { key, contentType: "application/pdf" });
   const doc = await documents.capture(client, { entityRef, docType, storagePath: stored.key, contentHash: hash, status: "VERIFIED" });
-  return { key: stored.key, public_url: stored.public_url, doc_id: doc.doc_id, content_hash: hash };
+  // `size`: the vault row has no size column, and the composer's attachment
+  // chip read "0.0 MB" for every generated document without it.
+  return { key: stored.key, public_url: stored.public_url, doc_id: doc.doc_id, content_hash: hash, size: buffer.length };
 }
 
 // ── Template-driven rendering (GAP_FIXES_PLAN §5.1) ───────────────────────────

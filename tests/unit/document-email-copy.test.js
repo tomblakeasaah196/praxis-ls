@@ -66,11 +66,15 @@ describe("the email a document goes out under", () => {
   });
 
   test("a doc type with no wording of its own returns null", () => {
-    // The honest answer: the composer opens empty. Inventing "please find
-    // attached" for a payslip would put our words on a document nobody wrote
-    // them for.
-    expect(copy("PAYSLIP", { number: "P-1" }, "fr")).toBeNull();
+    // The honest answer: the composer opens empty. Each type the View page can
+    // email has its own wording now (16/12/2026: the Send window opened with an
+    // empty subject); a type that is never emailed has none.
+    expect(copy("GRN", { number: "G-1" }, "fr")).toBeNull();
     expect(copy("NOT_A_DOC_TYPE", {}, "fr")).toBeNull();
+  });
+
+  test("a contract has no email wording: it goes out through Send for Signature", () => {
+    expect(copy("EMPLOYMENT_CONTRACT", { number: "C-1" }, "fr")).toBeNull();
   });
 
   test("an unfilled token leaves a gap, never its own braces", () => {

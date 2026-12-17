@@ -41,7 +41,13 @@ const docType = z.string().min(1).max(64);
 const aiGetConfig = z.object({ doc_type: docType, entity_id: z.string().guid().nullish() });
 const aiSetConfig = setConfig.extend({ doc_type: docType });
 
-const schemas = { setConfig, preview, sendDoc, composePrefill, aiGetConfig, aiSetConfig };
+/* The View page: the record is the URL's `:id`, the language the one the
+   reader picked (none means the document's own). Query, not body: both reads
+   are GETs, so a link to the page and its file stay plain URLs. */
+const viewParams = z.object({ id: z.string().guid() }).passthrough();
+const viewQuery = z.object({ language: docLanguage });
+
+const schemas = { setConfig, preview, sendDoc, composePrefill, aiGetConfig, aiSetConfig, viewParams, viewQuery };
 
 const mw = (k) => (req, _res, next) => {
   const p = schemas[k].safeParse(req.body);
@@ -50,7 +56,17 @@ const mw = (k) => (req, _res, next) => {
   return next();
 };
 
+/** The View page's two reads: a record id in the path, a language in the query. */
+const view = (req, _res, next) => {
+  const params = schemas.viewParams.safeParse(req.params);
+  if (!params.success) return next(new AppError("VALIDATION_ERROR", "Invalid document id", 422, params.error.flatten().fieldErrors));
+  const query = schemas.viewQuery.safeParse(req.query || {});
+  if (!query.success) return next(new AppError("VALIDATION_ERROR", "Invalid language", 422, query.error.flatten().fieldErrors));
+  req.viewQuery = query.data;
+  return next();
+};
+
 module.exports = {
   setConfig: mw("setConfig"), preview: mw("preview"), sendDoc: mw("sendDoc"),
-  composePrefill: mw("composePrefill"), schemas,
+  composePrefill: mw("composePrefill"), view, schemas,
 };

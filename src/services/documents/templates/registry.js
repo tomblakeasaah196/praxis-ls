@@ -17,6 +17,7 @@ const quotationDocument = require("./quotation-document");
 const payslipDocument = require("./payslip");
 const salaryAdvanceAgreement = require("./salary-advance-agreement");
 const employmentContract = require("./employment-contract");
+const documentFacts = require("./document-facts");
 
 const has = (v) => v !== undefined && v !== null;
 // The empty-value marker in a cell, not copy.
@@ -2359,14 +2360,123 @@ const get = (docType) => TEMPLATES[docType] || null;
  * raised outside a file has no reference, and "concerne le dossier " with
  * nothing after it is worse than a sentence that never mentions one.
  */
-const EMAIL_TOKENS = (data = {}, entity = {}) => ({
-  number: data.number || "",
-  dossier_ref: data.dossier_ref || "",
-  date: k.dateFmt(data.date) || "",
-  delivery_date: k.dateFmt(data.delivery_date) || "",
-  party_name: (data.party && data.party.name) || "",
-  entity_name: entity.legal_name || "",
-});
+const MONTHS = {
+  en: ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"],
+  fr: ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"],
+};
+
+/** "July 2026" / "juillet 2026" from a "2026-07" period code. */
+function monthText(code, language) {
+  const m = /^(\d{4})-(\d{2})$/.exec(String(code || ""));
+  if (!m) return "";
+  return `${MONTHS[language === "fr" ? "fr" : "en"][Number(m[2]) - 1] || m[2]} ${m[1]}`;
+}
+
+const EMAIL_TOKENS = (data = {}, entity = {}, language = "fr") => {
+  const totals = data.totals || {};
+  const ccy = data.currency || "XAF";
+  const amount = (v) => (v === undefined || v === null || v === "" || !Number.isFinite(Number(v)) ? "" : k.money(Number(v), ccy));
+  return {
+    number: data.number || "",
+    dossier_ref: data.dossier_ref || "",
+    date: k.dateFmt(data.date) || "",
+    delivery_date: k.dateFmt(data.delivery_date) || "",
+    delivery_on: k.dateFmt(data.delivery_on) || "",
+    due: k.dateFmt(data.due) || "",
+    valid_until: k.dateFmt(data.valid_until) || "",
+    original_ref: data.original_ref || "",
+    total: amount(totals.total_ttc ?? data.total),
+    amount: amount(data.amount),
+    period: monthText(data.period_code, language) || (data.period_from && data.period_to ? `${k.dateFmt(data.period_from)} ${language === "fr" ? "au" : "to"} ${k.dateFmt(data.period_to)}` : ""),
+    // Whoever the document is addressed to, by the same reading the file name
+    // and the View page use: a contract's `party` is a label, not a name.
+    party_name: documentFacts.partyName(null, data) || "",
+    entity_name: entity.legal_name || "",
+  };
+};
+
+/**
+ * The covering note of every other document the View page can send.
+ *
+ * Kept beside the two templates that carry their own (`email` on DELIVERY_NOTE
+ * and TRANSIT_ORDER) rather than inside each entry, because three of these
+ * types are modules of their own (payslip, contract). An employment contract is
+ * not here on purpose: it is never emailed as a plain attachment, it goes out
+ * through Send for Signature (EMP-04).
+ *
+ * Same rules as above: one language per note, no dashes, an optional segment
+ * vanishes when its token is empty.
+ */
+const EMAIL_COPY = {
+  FINAL_INVOICE: {
+    subject: { fr: "Facture {number}[[, dossier {dossier_ref}]]", en: "Invoice {number}[[, file {dossier_ref}]]" },
+    body: {
+      fr: "Bonjour,\n\nVeuillez trouver ci-joint la facture {number}[[ relative au dossier {dossier_ref}]][[, d'un montant de {total}]][[, payable au plus tard le {due}]].\n\n"
+        + "Nous restons à votre disposition pour toute question.\n\nCordialement,\n{entity_name}",
+      en: "Hello,\n\nPlease find attached invoice {number}[[ for file {dossier_ref}]][[, for {total}]][[, due on {due}]].\n\n"
+        + "Please let us know if you have any question.\n\nKind regards,\n{entity_name}",
+    },
+  },
+  PROFORMA_ADVANCE: {
+    subject: { fr: "Facture proforma {number}", en: "Proforma invoice {number}" },
+    body: {
+      fr: "Bonjour,\n\nVeuillez trouver ci-joint la facture proforma {number}[[ d'un montant de {total}]][[, valable jusqu'au {valid_until}]].\n\n"
+        + "Son règlement nous permet d'engager les opérations pour votre compte.\n\nCordialement,\n{entity_name}",
+      en: "Hello,\n\nPlease find attached proforma invoice {number}[[ for {total}]][[, valid until {valid_until}]].\n\n"
+        + "Its payment lets us start the work on your behalf.\n\nKind regards,\n{entity_name}",
+    },
+  },
+  QUOTATION: {
+    subject: { fr: "Devis {number}", en: "Quotation {number}" },
+    body: {
+      fr: "Bonjour,\n\nVeuillez trouver ci-joint notre devis {number}[[ d'un montant de {total}]][[, valable jusqu'au {valid_until}]].\n\n"
+        + "Nous restons à votre disposition pour toute précision.\n\nCordialement,\n{entity_name}",
+      en: "Hello,\n\nPlease find attached our quotation {number}[[ for {total}]][[, valid until {valid_until}]].\n\n"
+        + "We are happy to answer any question.\n\nKind regards,\n{entity_name}",
+    },
+  },
+  CREDIT_NOTE: {
+    subject: { fr: "Avoir {number}", en: "Credit note {number}" },
+    body: {
+      fr: "Bonjour,\n\nVeuillez trouver ci-joint l'avoir {number}[[ d'un montant de {total}]][[, sur la facture {original_ref}]].\n\nCordialement,\n{entity_name}",
+      en: "Hello,\n\nPlease find attached credit note {number}[[ for {total}]][[, against invoice {original_ref}]].\n\nKind regards,\n{entity_name}",
+    },
+  },
+  PAYMENT_RECEIPT: {
+    subject: { fr: "Reçu de paiement {number}", en: "Payment receipt {number}" },
+    body: {
+      fr: "Bonjour,\n\nNous vous remercions de votre règlement. Veuillez trouver ci-joint le reçu {number}[[ de {amount}]][[, reçu le {date}]].\n\nCordialement,\n{entity_name}",
+      en: "Hello,\n\nThank you for your payment. Please find attached receipt {number}[[ for {amount}]][[, received on {date}]].\n\nKind regards,\n{entity_name}",
+    },
+  },
+  PURCHASE_ORDER: {
+    subject: { fr: "Bon de commande {number}", en: "Purchase order {number}" },
+    body: {
+      fr: "Bonjour,\n\nVeuillez trouver ci-joint notre bon de commande {number}[[ d'un montant de {total}]][[, pour une livraison le {delivery_on}]].\n\n"
+        + "Merci de nous confirmer sa bonne réception et la date de livraison.\n\nCordialement,\n{entity_name}",
+      en: "Hello,\n\nPlease find attached our purchase order {number}[[ for {total}]][[, for delivery on {delivery_on}]].\n\n"
+        + "Please confirm that you received it, and the delivery date.\n\nKind regards,\n{entity_name}",
+    },
+  },
+  PAYSLIP: {
+    subject: { fr: "Votre bulletin de paie[[ de {period}]]", en: "Your payslip[[ for {period}]]" },
+    body: {
+      fr: "Bonjour[[ {party_name}]],\n\nVeuillez trouver ci-joint votre bulletin de paie[[ de {period}]].\n\n"
+        + "Pour toute question, adressez-vous au service des ressources humaines.\n\nCordialement,\n{entity_name}",
+      en: "Hello[[ {party_name}]],\n\nPlease find attached your payslip[[ for {period}]].\n\n"
+        + "If you have any question about it, please contact Human Resources.\n\nKind regards,\n{entity_name}",
+    },
+  },
+  DUNNING_LETTER: {
+    subject: { fr: "Relance de paiement[[, {party_name}]]", en: "Payment reminder[[, {party_name}]]" },
+    body: {
+      fr: "Bonjour,\n\nVeuillez trouver ci-joint notre relance au sujet des factures restant dues sur votre compte[[, pour un total de {total}]].\n\n"
+        + "Si votre règlement est déjà parti, merci de ne pas tenir compte de ce message.\n\nCordialement,\n{entity_name}",
+      en: "Hello,\n\nPlease find attached our reminder about the invoices still open on your account[[, for a total of {total}]].\n\n"
+        + "If you have already paid, please disregard this message, with our thanks.\n\nKind regards,\n{entity_name}",
+    },
+  },
+};
 
 /**
  * Fill one template string. Unknown tokens resolve to empty rather than
@@ -2397,12 +2507,13 @@ function fillCopy(text, tokens) {
  */
 function emailCopy(docType, data = {}, { language = "fr", entity = {} } = {}) {
   const tpl = get(docType);
-  if (!tpl || !tpl.email) return null;
-  const tokens = EMAIL_TOKENS(data, entity);
+  const copy = (tpl && (tpl.email || EMAIL_COPY[docType])) || null;
+  if (!copy) return null;
+  const tokens = EMAIL_TOKENS(data, entity, language);
   return {
-    subject: fillCopy(k.t(tpl.email.subject, language), tokens),
-    body: fillCopy(k.t(tpl.email.body, language), tokens),
+    subject: fillCopy(k.t(copy.subject, language), tokens),
+    body: fillCopy(k.t(copy.body, language), tokens),
   };
 }
 
-module.exports = { TEMPLATES, list, get, emailCopy, fillCopy, periodText, kindOf };
+module.exports = { TEMPLATES, list, get, emailCopy, fillCopy, periodText, kindOf, EMAIL_COPY };

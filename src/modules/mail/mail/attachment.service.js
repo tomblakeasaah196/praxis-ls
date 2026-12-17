@@ -28,6 +28,7 @@ const outbox = require("./outbox.service");
 const documentVault = require("../../vault/document_vault/document_vault.service");
 const { contentTypeForPath } = require("../../vault/document_vault/document_vault.mime");
 const { AppError } = require("../../../utils/errors");
+const storage = require("../../../services/storage.service");
 const { emitEvent, resolveActorId } = require("../../../shared/events/emit");
 
 const MODULE = "MOD-72";
@@ -125,6 +126,26 @@ async function upload(client, actor, input = {}, { source = "upload" } = {}) {
  * is one they may not attach either. That sentence was in this comment before
  * C-2 and was not true of the code beneath it; it is now.
  */
+/**
+ * The size of a vaulted file, from storage. `document_vault` has no size
+ * column, so a generated document (an invoice, a contract) attached with a
+ * size of 0: the composer showed "0.0 MB" and the draft's size limit counted
+ * it as nothing. 0 when the file is not there to measure.
+ */
+async function storedSize(doc) {
+  const key = doc && doc.storage_path;
+  if (!key || String(key).startsWith("pending://")) return 0;
+  try {
+    const st = await storage.stat(key);
+    return st && Number(st.size) > 0 ? Number(st.size) : 0;
+  } catch {
+    /* @silent:storage the size is a label and a limit check; the attachment
+       itself is still the vault's bytes, so an unmeasurable file attaches as
+       it did before this check existed, with no size. */
+    return 0;
+  }
+}
+
 async function fromVault(client, actor, input = {}) {
   const draft = await assertOwnDraft(client, actor, input.email_draft_id);
 
@@ -147,7 +168,7 @@ async function fromVault(client, actor, input = {}) {
   const doc = await documentVault.assertDocumentAccess(client, client, input.vault_id, actor, "view");
   if (!doc) throw new AppError("NOT_FOUND", "document not found", 404);
 
-  const bytes = Number(doc.size_bytes || doc.bytes || 0);
+  const bytes = Number(doc.size_bytes || doc.bytes || 0) || (await storedSize(doc));
   const room = await outbox.assertRoomFor(client, draft.email_draft_id, bytes);
 
   const inline = input.disposition === "inline";
@@ -155,7 +176,7 @@ async function fromVault(client, actor, input = {}) {
     email_draft_id: draft.email_draft_id,
     vault_id: input.vault_id,
     filename: input.filename || doc.original_name || doc.filename || "document",
-    content_type: doc.content_type,
+    content_type: doc.content_type || contentTypeForPath(doc.storage_path),
     size_bytes: bytes || null,
     direction: "OUT",
     disposition: inline ? "inline" : "attachment",
