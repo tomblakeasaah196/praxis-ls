@@ -3,10 +3,9 @@ const service = require("./regie.service");
 const validator = require("./regie.validator");
 
 /**
- * The assistant must be able to FINISH what it can start. Before 10717 it could
- * issue an advance and age it, with no way to retire one — so it could open a
- * position in 581 and never close it, which is worse than not exposing régie at
- * all.
+ * The assistant can retire, return, query and age an advance; it cannot issue
+ * one (15530): an advance is paid by disbursing a payment request, the only
+ * exit for money (BUILD_CONVENTIONS §1.1).
  *
  * Permission verbs mirror regie.routes.js exactly, so `action-authz.assertAllowed`
  * resolves each to the same column the HTTP route is gated on
@@ -28,11 +27,11 @@ module.exports = {
     // `holder_user_id` filter is gated on the MOD-49 view grant.
   ],
   writes: [
-    { key: "issue_regie_advance", service: (c, p, actor) => service.issue(c, { holderUserId: p.holder_user_id, amount: p.amount, entityId: p.entity_id, entryDate: p.entry_date, sourceDocRef: p.source_doc_ref, policyWindowDays: p.policy_window_days, currency: p.currency, exchangeRateToXaf: p.exchange_rate_to_xaf, actor }), schema: validator.schemas.issue, permission: { module: "MOD-49", action: "create" }, confirm: true, describe: "Issue a cash advance to a holder (Dr 581 / Cr treasury). KB 6.8 step 1." },
-    { key: "retire_regie_advance", service: (c, p, actor) => service.retire(c, { advanceId: p.regie_advance_id, kind: p.kind, dossierId: p.dossier_id, amount: p.amount, proofVaultId: p.proof_vault_id, memo: p.memo, entityId: p.entity_id, entryDate: p.entry_date, sourceDocRef: p.source_doc_ref, actor }), schema: validator.schemas.aiRetire, permission: { module: "MOD-49", action: "edit" }, confirm: true, describe: "Record a receipt (Dr 4731 per dossier), returned cash (Dr 571) or a write-off (Dr 658) against an advance — all Cr 581. KB 6.8 steps 2/3/5." },
+    { key: "retire_regie_advance", service: (c, p, actor) => service.retire(c, { advanceId: p.regie_advance_id, kind: p.kind, dossierId: p.dossier_id, amount: p.amount, proofVaultId: p.proof_vault_id, memo: p.memo, entityId: p.entity_id, entryDate: p.entry_date, actor }), schema: validator.schemas.aiRetire, permission: { module: "MOD-49", action: "edit" }, confirm: true, describe: "Record a receipt (Dr 4731 per dossier) or a write-off (Dr 658) against an advance, Cr 5811. Returned cash goes through return_regie_cash, which names the cash box. KB 6.8 steps 2/3/5." },
+    { key: "return_regie_cash", service: (c, p, actor) => service.returnCash(c, { advanceId: p.regie_advance_id, amount: p.amount, treasuryAccountId: p.treasury_account_id, entryDate: p.entry_date, memo: p.memo, actor }), schema: validator.schemas.aiReturnCash, permission: { module: "MOD-49", action: "edit" }, confirm: true, describe: "Record unspent cash the holder brought back into the cash box named by treasury_account_id (Dr that box / Cr 5811). TRX-42." },
     { key: "query_regie_advance", service: (c, p, actor) => service.query(c, { advanceId: p.regie_advance_id, reason: p.reason, actor }), schema: validator.schemas.aiQuery, permission: { module: "MOD-49", action: "edit" }, confirm: true, describe: "Hold an advance as a query pending justification. No posting. KB 6.8 step 5." },
-    { key: "write_off_regie_advance", service: (c, p, actor) => service.writeOff(c, { advanceId: p.regie_advance_id, amount: p.amount, memo: p.memo, entityId: p.entity_id, entryDate: p.entry_date, sourceDocRef: p.source_doc_ref, actor }), schema: validator.schemas.aiWriteOff, permission: { module: "MOD-49", action: "approve" }, confirm: true, describe: "Write an unrecoverable advance off to sundry charges (Dr 658 / Cr 581). Only from QUERIED; may open an approval chain." },
+    { key: "write_off_regie_advance", service: (c, p, actor) => service.writeOff(c, { advanceId: p.regie_advance_id, amount: p.amount, memo: p.memo, entityId: p.entity_id, entryDate: p.entry_date, actor }), schema: validator.schemas.aiWriteOff, permission: { module: "MOD-49", action: "approve" }, confirm: true, describe: "Write an unrecoverable advance off to sundry charges (Dr 658 / Cr 581). Only from QUERIED; may open an approval chain." },
     { key: "unage_regie_advance", service: (c, p, actor) => service.unage(c, { advanceId: p.regie_advance_id, reason: p.reason, entryDate: p.entry_date, actor }), schema: validator.schemas.aiUnage, permission: { module: "MOD-49", action: "approve" }, confirm: true, describe: "Reverse an aging reclassification (Dr 581 / Cr 4211) after the holder justifies late." },
-    { key: "age_regie_advances", service: (c, p, actor) => service.ageDue(c, { entityId: p.entity_id, entryDate: p.entry_date, sourceDocRef: p.source_doc_ref, actor }), schema: validator.schemas.ageDue, permission: { module: "MOD-49", action: "approve" }, confirm: true, describe: "Reclassify unjustified advances past their window (Dr 4211 / Cr 581). KB 6.8." },
+    { key: "age_regie_advances", service: (c, p, actor) => service.ageDue(c, { entityId: p.entity_id, entryDate: p.entry_date, actor }), schema: validator.schemas.ageDue, permission: { module: "MOD-49", action: "approve" }, confirm: true, describe: "Reclassify unjustified advances past their window (Dr 4211 / Cr 581). KB 6.8." },
   ],
 };

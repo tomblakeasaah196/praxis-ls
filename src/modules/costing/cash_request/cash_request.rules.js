@@ -315,8 +315,116 @@ const STATUS_WORDS = {
 const statusWords = (status) => STATUS_WORDS[String(status || "").toUpperCase()]
   || { fr: String(status || ""), en: String(status || "") };
 
+/* ═════════════════ THE ONE EXIT FOR MONEY (15530, TRX-30 to TRX-37) ═════════
+ *
+ * A payment request is the only way money leaves a tenant
+ * (BUILD_CONVENTIONS §1.1). Everything that used to pay on its own (a supplier
+ * invoice, a payroll run, a loan instalment, a tax return...) now ASKS, with a
+ * request whose `source_kind` names what asked and whose `source_id` points
+ * back at it.
+ */
+
+/** What can ask for money (TRX-30). Held here, not in a CHECK (13791). */
+const SOURCE_KINDS = [
+  "MANUAL_OPS", "MANUAL_ADMIN", "SUPPLIER_INVOICE", "PAYROLL", "SALARY_ADVANCE",
+  "LOAN_REPAYMENT", "TAX", "CLIENT_REFUND", "ASSET_PURCHASE", "BANK_CHARGE",
+];
+/** The two a person types by hand; every other kind is raised by its source. */
+const MANUAL_KINDS = ["MANUAL_OPS", "MANUAL_ADMIN"];
+
+function assertSourceKind(kind) {
+  const k = String(kind || "").toUpperCase();
+  if (!SOURCE_KINDS.includes(k)) {
+    throw new AppError("BAD_SOURCE_KIND", `A payment request's source must be one of ${SOURCE_KINDS.join(", ")}`, 422);
+  }
+  return k;
+}
+
+/** A manual request follows its category: OPS needs a file, OVH is administrative. */
+const sourceKindForCategory = (category) => (String(category || "OPS").toUpperCase() === "OVH" ? "MANUAL_ADMIN" : "MANUAL_OPS");
+
+/**
+ * TRX-31's default for the cash-advance flag.
+ *
+ * Set for a manual request: money handed to a member of staff who comes back
+ * with receipts. Clear for every request raised by a source, which already
+ * knows what is being paid (a supplier's invoice, a payroll, a loan), so the
+ * money is spent the day it leaves.
+ */
+const defaultCashAdvance = (sourceKind) => MANUAL_KINDS.includes(String(sourceKind || "").toUpperCase());
+
+/**
+ * Finance may change the flag "before approval, never after" (TRX-31): once
+ * approved, the approver has agreed to a specific posting.
+ */
+const CASH_ADVANCE_EDITABLE = ["DRAFT", "SUBMITTED", "VALIDATED"];
+function assertCashAdvanceEditable(status) {
+  if (!CASH_ADVANCE_EDITABLE.includes(status)) {
+    throw new AppError("CASH_ADVANCE_LOCKED", "Whether this is a cash advance is fixed once the request is approved", 422);
+  }
+}
+
+/**
+ * The Finance queue's stage tabs (TRX-37). `advances` is the money that left
+ * as a cash advance and still waits on receipts.
+ */
+const STAGES = {
+  "to-validate": { statuses: ["SUBMITTED"] },
+  "to-approve": { statuses: ["VALIDATED"] },
+  "to-disburse": { statuses: ["APPROVED", "PARTIALLY_DISBURSED"] },
+  advances: { statuses: ["PARTIALLY_DISBURSED", "DISBURSED", "CLOSED_SHORT"], cashAdvance: true },
+};
+
+/**
+ * The journal lines of a DIRECT payment (is_cash_advance clear): each request
+ * line's share of this instalment debits that line's settled account, and the
+ * paying account is credited with the whole (§2.2).
+ *
+ * `accounts[i]` is the settled account of `lines[i]` (resolved by the service,
+ * which knows the dictionary and the settings). A line carrying VAT puts its
+ * VAT on `vatAccount` when one is given, so a supplier paid against a taxed
+ * invoice recovers it. A débours line (4731) carries the file and never VAT
+ * (KB §23.4, §23.5).
+ *
+ * Pure, so a test can pin every row of §2.2 without a database.
+ */
+function directPaymentLines({ lines = [], accounts = [], pay, creditAccount, dossierId = null, vatAccount = null, disbursementAccount = null }) {
+  if (!creditAccount) throw new AppError("NO_PAYING_ACCOUNT", "The paying account has no ledger account", 422);
+  const shares = apportionSettlement(lines, pay);
+  const out = [];
+  lines.forEach((l, i) => {
+    const share = round2(shares[i] || 0);
+    if (!(share > 0)) return;
+    const account = accounts[i];
+    if (!account) {
+      throw new AppError("LINE_ACCOUNT_REQUIRED", `Line "${l.label || i + 1}" has no account to settle. Pick one on the line before disbursing.`, 422, { line_no: i + 1 });
+    }
+    const debours = l.is_disbursement === true || (disbursementAccount && account === disbursementAccount);
+    const base = {
+      account_code: account, credit: 0,
+      // The file is the analytical tag on every line of an operations payment,
+      // and 4731 refuses a line without one (requires_analytic, KB §23.10).
+      dossier_id: l.dossier_id || dossierId || null,
+      dictionary_item_id: l.dictionary_item_id || null,
+      is_disbursement: debours,
+    };
+    const vat = Number(l.vat_percent || 0);
+    if (!debours && vat > 0 && vatAccount) {
+      const net = round2(share / (1 + vat / 100));
+      out.push({ ...base, debit: net });
+      if (round2(share - net) > 0) out.push({ account_code: vatAccount, debit: round2(share - net), credit: 0 });
+    } else {
+      out.push({ ...base, debit: share });
+    }
+  });
+  out.push({ account_code: creditAccount, debit: 0, credit: round2(pay) });
+  return out;
+}
+
 module.exports = {
   NEXT, assertTransition, sumField, computeTotals, assertMethod, disbursementState,
   lineClaim, budgetBreaches, apportionSettlement, budgetControl, statusWords,
   TRANSITION_SEAL, DISBURSE_SEAL, RECEIPT_SEAL,
+  SOURCE_KINDS, MANUAL_KINDS, assertSourceKind, sourceKindForCategory, defaultCashAdvance,
+  CASH_ADVANCE_EDITABLE, assertCashAdvanceEditable, STAGES, directPaymentLines,
 };

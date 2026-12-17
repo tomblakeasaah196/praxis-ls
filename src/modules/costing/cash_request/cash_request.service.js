@@ -1,9 +1,16 @@
 /**
- * Cash request / project disbursal document (MOD-49, KB §6.8) — the requisition
- * that precedes a régie d'avance. Lifecycle: createDraft → submit (number+capture)
- * → approve/reject → disburse (issues a régie advance = the ledger side) → justify
- * (record spend). The GL posting lives in the régie module; this document links to
- * it via regie_advance_id. All SQL is in the repo.
+ * Payment request (MOD-49, KB §6.8; the table keeps its name, cash_request).
+ * Lifecycle: createDraft → submit (number+capture) → validate → approve/reject
+ * → disburse → justify. All SQL is in the repo.
+ *
+ * THE ONLY EXIT FOR MONEY (15530, BUILD_CONVENTIONS §1.1). Every payment a
+ * tenant makes is one of these: typed by a person (MANUAL_OPS, MANUAL_ADMIN),
+ * raised by a source's "Request payment" (`requestPayment`), or recorded after
+ * the fact from a bank statement line (`recordAfterTheFact`). Disbursing one
+ * posts per §2.2: a cash advance is Dr 5811 / Cr the paying account through
+ * the régie module, anything else is Dr the account each line settles /
+ * Cr the paying account, straight away. The ledger's trg_entry_one_exit
+ * refuses a class-5 credit that no approved request authorised.
  */
 "use strict";
 
@@ -35,7 +42,11 @@ const onApproved = require("../../../services/workflow/on-approved");
 const { assertNoPendingChain } = require("../../../services/workflow/pending-guard");
 const { emitEvent, audit, resolveActorId } = require("../../../shared/events/emit");
 const { AppError } = require("../../../utils/errors");
-const { accountFor } = require("../../../shared/config/finance-accounts");
+const { accountFor, financeAccounts } = require("../../../shared/config/finance-accounts");
+const rules = require("./cash_request.rules");
+const sources = require("./cash_request.sources");
+const journalEntry = require("../../finance/journal_entry/journal_entry.service");
+const costRepo = require("../cost_tracking/cost_tracking.repo");
 
 const ref = (id) => "cash_request:" + id;
 /*
@@ -88,6 +99,10 @@ function lineFields(l, lineNo) {
     vat_percent: l.vat_percent ?? null,
     justification_required: l.justification_required === true,
     source: l.costing_line_id ? "IMPORTED" : "MANUAL",
+    // 15530: the account a direct payment debits for this line (§2.2). Set by
+    // the source that raised the request; a manual line falls back to its
+    // dictionary item's purchase rule, or 4731 for a débours.
+    settle_account: l.settle_account || null,
   };
 }
 
@@ -439,8 +454,14 @@ function assertContext({ category, dossierId, costCenter, overheadJustification 
   throw new AppError("BAD_CATEGORY", "cash request category must be OPS or OVH", 422);
 }
 
-async function createDraft(client, { dossierId = null, costingId = null, requestedBy = null, lines = [], beneficiary = null, category = null, costCenter = null, overheadJustification = null, remarks = null, disbursementMethod = null, disbursementDetails = null, currency = null, exchangeRateToXaf = null, actor = {} }) {
+async function createDraft(client, { dossierId = null, costingId = null, requestedBy = null, lines = [], beneficiary = null, category = null, costCenter = null, overheadJustification = null, remarks = null, disbursementMethod = null, disbursementDetails = null, currency = null, exchangeRateToXaf = null, isCashAdvance = null, sourceKind = null, sourceId = null, actor = {}, inTransaction = false }) {
   const cat = assertContext({ category, dossierId, costCenter, overheadJustification });
+  // TRX-30: what asked. A person typing a request asks as MANUAL_OPS or
+  // MANUAL_ADMIN by its category; a source's own kind comes from
+  // `requestPayment`, never from a form.
+  const kind = sourceKind ? rules.assertSourceKind(sourceKind) : rules.sourceKindForCategory(cat);
+  // TRX-31: a manual request is a cash advance unless Finance says otherwise.
+  const cashAdvance = typeof isCashAdvance === "boolean" ? isCashAdvance : rules.defaultCashAdvance(kind);
   // §3.5 — the method may be named at draft time (validated per method) or
   // left for later; submission requires it (see transition).
   const method = disbursementMethod ? assertMethod(disbursementMethod, disbursementDetails) : null;
@@ -448,9 +469,10 @@ async function createDraft(client, { dossierId = null, costingId = null, request
   // one names its own. Resolved before BEGIN: both are plain reads.
   const ledger = costingId ? await costingService.budget(client, costingId) : null;
   const money = await resolveMoney(client, { ledger, currency, explicitRate: exchangeRateToXaf });
-  await client.query("BEGIN");
+  if (!inTransaction) await client.query("BEGIN");
   try {
     const cr = await repo.insertCR(client, {
+      source_kind: kind, source_id: sourceId || null, is_cash_advance: cashAdvance,
       dossier_id: cat === "OPS" ? dossierId : null, costing_id: costingId,
       requested_by: requestedBy || actor.user_id || null, status: "DRAFT",
       ...moneyFields(lines, money),
@@ -463,9 +485,10 @@ async function createDraft(client, { dossierId = null, costingId = null, request
     });
     if (lines.length) await checkProof(client, cr, await replaceLines(client, cr.cash_request_id, lines));
     await audit(client, { actorUserId: actor.user_id || null, action: events.CREATED, moduleKey: events.MODULE, entityRef: ref(cr.cash_request_id), after: cr });
+    if (inTransaction) return cr;
     await client.query("COMMIT");
     return get(client, cr.cash_request_id);
-  } catch (err) { await client.query("ROLLBACK"); throw err; }
+  } catch (err) { if (!inTransaction) await client.query("ROLLBACK"); throw err; }
 }
 
 async function updateDraft(client, { id, lines = null, patch = {}, actor: _actor = {} }) {
@@ -737,14 +760,16 @@ async function assertFundable(client, cr, { stage, overBudgetReason = null } = {
   return { ledger, breaches };
 }
 
-async function transition(client, { id, to, entityId = null, date = null, reason = null, overBudgetReason = null, actor = {}, viaChain = false, proof = null }) {
+async function transition(client, { id, to, entityId = null, date = null, reason = null, overBudgetReason = null, actor = {}, viaChain = false, proof = null, inTransaction = false }) {
   const cr = await repo.getCR(client, id);
   if (!cr) throw new AppError("NOT_FOUND", "Cash request not found", 404);
   assertTransition(cr.status, to);
   // §3.5 — a request Finance cannot pay out is not ready for Finance: the
   // disbursement method (and its conditional fields, validated when set) must
   // be named before submission, exactly as the legacy screen required at save.
-  if (to === "SUBMITTED" && !cr.disbursement_method) {
+  // A request a source raised names its payee and its account itself; how the
+  // money is paid is chosen at disbursement, with the paying account (TRX-32).
+  if (to === "SUBMITTED" && !cr.disbursement_method && rules.MANUAL_KINDS.includes(cr.source_kind || "MANUAL_OPS")) {
     throw new AppError("METHOD_REQUIRED", "Pick how the money is to be disbursed (cash, bank, cheque or MoMo) before submitting", 422);
   }
   // 12771 — a rejection with no reason is a status with no explanation, which
@@ -772,7 +797,7 @@ async function transition(client, { id, to, entityId = null, date = null, reason
     const signingProof = require("../../vault/document_signature/signing-proof.service");
     settled = await signingProof.settle(client, { actor, docType: "CASH_REQUEST", entityRef: ref(id), proof });
   }
-  await client.query("BEGIN");
+  if (!inTransaction) await client.query("BEGIN");
   try {
     const fields = { status: to };
     if (to === "SUBMITTED" && !cr.doc_number && entityId) {
@@ -832,7 +857,7 @@ async function transition(client, { id, to, entityId = null, date = null, reason
       // First approval leg: finance validates. No workflow bound → autoApproved
       // and the manual VALIDATED path stays available (W8 pattern).
       await executor.start(client, {
-        eventTypeKey: "disbursal.requested", entityRef: ref(id), amountXaf: updated.amount === null || updated.amount === undefined ? null : Number(updated.amount), actorUserId: actor.user_id || null,
+        eventTypeKey: await chainEvent(client, "disbursal.requested", updated.source_kind), entityRef: ref(id), amountXaf: updated.amount === null || updated.amount === undefined ? null : Number(updated.amount), actorUserId: actor.user_id || null,
         // No chain: Validate on the request decides it, on the list meanwhile.
         fallback: { moduleKey: events.MODULE, action: "validate", label: "Cash request validation" },
       });
@@ -842,7 +867,7 @@ async function transition(client, { id, to, entityId = null, date = null, reason
       // workflow on disbursal.validated). Completion → APPROVED via the
       // onApproved handler below.
       await executor.start(client, {
-        eventTypeKey: "disbursal.validated", entityRef: ref(id), amountXaf: updated.amount === null || updated.amount === undefined ? null : Number(updated.amount), actorUserId: actor.user_id || null,
+        eventTypeKey: await chainEvent(client, "disbursal.validated", updated.source_kind), entityRef: ref(id), amountXaf: updated.amount === null || updated.amount === undefined ? null : Number(updated.amount), actorUserId: actor.user_id || null,
         fallback: { moduleKey: events.MODULE, label: "Cash request approval" },
       });
     }
@@ -874,9 +899,31 @@ async function transition(client, { id, to, entityId = null, date = null, reason
     });
     await emitEvent(client, { eventTypeKey: events.transition(to), moduleKey: events.MODULE, entityRef: ref(id), actorUserId: actor.user_id || null });
     await audit(client, { actorUserId: actor.user_id || null, action: events.transition(to), moduleKey: events.MODULE, entityRef: ref(id), after: updated });
+    // TRX-35: a payment recorded after the fact is paid the moment it is
+    // approved, on the day the statement says it left, from the account the
+    // statement belongs to. Inside this transaction, so an approval that
+    // cannot post is no approval.
+    if (to === "APPROVED" && updated.paid_after_the_fact && updated.treasury_account_id) {
+      await disburseWithin(client, {
+        id, entryDate: updated.paid_on ? String(updated.paid_on).slice(0, 10) : null,
+        treasuryAccountId: updated.treasury_account_id, actor, afterTheFact: true,
+      });
+    }
+    if (inTransaction) return updated;
     await client.query("COMMIT");
     return updated;
-  } catch (err) { await client.query("ROLLBACK"); throw err; }
+  } catch (err) { if (!inTransaction) await client.query("ROLLBACK"); throw err; }
+}
+
+/**
+ * TRX-36: a tenant may give each kind of request its own approval chain
+ * (bind a workflow to `disbursal.requested.supplier_invoice`, say). Where one
+ * is bound it applies; otherwise the generic chain, as before.
+ */
+async function chainEvent(client, base, sourceKind) {
+  if (!sourceKind) return base;
+  const specific = base + "." + String(sourceKind).toLowerCase();
+  return (await executor.workflowFor(client, specific)) ? specific : base;
 }
 
 /**
@@ -902,149 +949,268 @@ async function transition(client, { id, to, entityId = null, date = null, reason
  * common case — one payment for the full request — is unchanged for callers,
  * and the client need not send an amount it does not have a reason to vary.
  */
-async function disburse(client, { id, amount = null, entityId, entryDate, sourceDocRef, treasuryCoa = null, treasuryAccountId = null, holderUserId = null, memo = null, actor = {}, ip = null }) {
-  // Read outside the transaction only to fail fast on a missing row; the
-  // authoritative read is the locked one below.
-  const peek = await repo.getCR(client, id);
+async function disburse(client, opts) {
+  const peek = await repo.getCR(client, opts.id);
   if (!peek) throw new AppError("NOT_FOUND", "Cash request not found", 404);
-
-  // Was hardcoded "521" — a non-postable grouping (9000:77) that the ledger
-  // trigger refuses. Resolved from settings; an explicit override still wins.
-  const treasury = await accountFor(client, "treasury", treasuryCoa);
-
   await client.query("BEGIN");
+  let result;
   try {
-    // FOR UPDATE: two concurrent instalments would otherwise both read the same
-    // total, both derive PARTIALLY_DISBURSED, and leave the cache understating
-    // the cash actually issued.
-    const cr = await repo.getCRForUpdate(client, id);
-    const requested = Number(cr.amount || 0);
-    if (!(requested > 0)) throw new AppError("BAD_AMOUNT", "cash request amount must be > 0 to disburse", 422);
-
-    const alreadyPaid = await repo.paymentsTotal(client, id);
-    const outstanding = Math.round((requested - alreadyPaid) * 100) / 100;
-    if (!(outstanding > 0)) {
-      throw new AppError("FULLY_DISBURSED", "This request has already been disbursed in full", 422);
-    }
-
-    // Default to the rest of the request: the full-payment case stays a
-    // one-argument call.
-    const pay = amount === null || amount === undefined ? outstanding : Math.round(Number(amount) * 100) / 100;
-    if (!(pay > 0)) throw new AppError("BAD_AMOUNT", "disbursement amount must be > 0", 422);
-
-    // Derive the resulting status BEFORE any posting, so an over-payment is
-    // refused without having issued an advance the caller then has to unwind.
-    const nextStatus = disbursementState(requested, alreadyPaid + pay);
-    assertTransition(cr.status, nextStatus);
-
-    const advance = await regie.issue(client, {
-      holderUserId: holderUserId || cr.requested_by, amount: pay, entityId, entryDate,
-      sourceDocRef: sourceDocRef || ref(id), treasuryCoa: treasury, actor, ip,
-    });
-    const regieAdvanceId = advance.advance ? advance.advance.regie_advance_id : (advance.regie_advance_id || null);
-
-    // The payment row is the record of THIS movement of money.
-    const payment = await repo.insertPayment(client, {
-      cash_request_id: id,
-      treasury_account_id: treasuryAccountId,
-      amount: pay,
-      paid_on: entryDate,
-      entry_id: advance.entry ? advance.entry.entry_id : null,
-      regie_advance_id: regieAdvanceId,
-      memo,
-      // DATA 2.4: this column is REFERENCES app_user(user_id), and identity
-      // lives in LIVE while this row lands in whichever schema the request
-      // selected. A live id stored beside SANDBOX data raises 23503 and takes
-      // the whole disbursement down with it — including the advance already
-      // issued above. resolveActorId returns null instead: losing an
-      // attribution beats failing the movement of money that it describes.
-      created_by: await resolveActorId(client, actor.user_id),
-    });
-
-    // Recompute from the children rather than incrementing — an increment
-    // drifts the first time a payment is voided (10717's rule, unchanged).
-    const paidNow = await repo.paymentsTotal(client, id);
-    const fields = { status: nextStatus, disbursed_amount: paidNow };
-    // Keep the legacy single link pointing at the FIRST advance.
-    if (!cr.regie_advance_id) fields.regie_advance_id = regieAdvanceId;
-    const updated = await repo.update(client, id, fields);
-
-    /*
-     * THE RECEIPT FOR THIS INSTALMENT (12773, owner Q16 C).
-     *
-     * AFTER the status update, never before — the costing's rule, for the
-     * costing's reason. `status` is part of the voucher's canonical payload, so
-     * a seal applied while the request still read APPROVED would attest to the
-     * state it was moving OUT of, and the verification portal would show a
-     * document whose own newest seal disagrees with it from the moment the
-     * money left.
-     *
-     * Captured before it is sealed, so the vault row exists for `signInternal`
-     * to bind the signature to (it reads `document_vault.getByRef` and stores
-     * the artifact hash beside the content hash). The bytes are rendered
-     * afterwards, out of band, by the controller — the same shape the voucher
-     * has used since the module shipped.
-     */
-    await documents.capture(client, {
-      entityRef: receiptRef(payment.cash_request_payment_id),
-      docType: "CASH_PAYMENT_RECEIPT",
-      dossierId: cr.dossier_id || null,
-      status: "PENDING",
-      actor,
-    });
-
-    /*
-     * TWO SEALS, IN TWO PLACES.
-     *
-     * The RECEIPT gets one per instalment: this is the document that says what
-     * actually changed hands, and each tranche is its own handover.
-     *
-     * The VOUCHER gets one, and only on the FIRST instalment — the disbursing
-     * authority's signature on the request itself. `alreadyPaid` is the total
-     * BEFORE this payment (read under the same FOR UPDATE lock), so this is
-     * exactly the first tranche and never two of them racing. Without the
-     * guard a request paid in three would carry three identical seals and a
-     * five-box signature strip.
-     */
-    await seal(client, {
-      entityRef: receiptRef(payment.cash_request_payment_id),
-      docType: "CASH_PAYMENT_RECEIPT",
-      recordId: payment.cash_request_payment_id,
-      signReason: DISBURSE_SEAL,
-      actor,
-    });
-    if (alreadyPaid <= 0) {
-      await seal(client, { entityRef: ref(id), docType: "CASH_REQUEST", recordId: id, signReason: DISBURSE_SEAL, actor });
-    }
-
-    const eventKey = nextStatus === "DISBURSED" ? events.DISBURSED : events.PARTIALLY_DISBURSED;
-    await emitEvent(client, { eventTypeKey: eventKey, moduleKey: events.MODULE, entityRef: ref(id), actorUserId: actor.user_id || null });
-    await audit(client, { actorUserId: actor.user_id || null, action: eventKey, moduleKey: events.MODULE, entityRef: ref(id), after: { amount: pay, disbursed_amount: paidNow, regie_advance_id: regieAdvanceId } });
+    result = await disburseWithin(client, opts);
     await client.query("COMMIT");
-
-    // Budget Reconciliation (MOD-76, owner decision Q6, guide §4.7). If the
-    // dossier's reconciliation was already settled, a new disbursement re-opens
-    // it: more cash went out, so the cash-to-account math moved. Best-effort
-    // AFTER commit so the disbursement is durable even if the reopen fails —
-    // reopen is idempotent, so the next disbursement (or a manual reopen)
-    // recovers it. But a failure is NOT silent: a settled sheet that did not
-    // re-open is the living-sheet guarantee breaking, so log it for us rather
-    // than swallowing it (doc/ERROR_HANDLING.md class D — tell engineering,
-    // not the person who just disbursed).
-    if (cr.dossier_id) {
-      try {
-        const recon = require("../dossier_reconciliation/dossier_reconciliation.service");
-        await recon.reopen(client, { dossierId: cr.dossier_id, reason: "Further cash disbursed against the file", actor });
-      } catch (err) {
-        logger.warn(
-          { err: err && err.message, dossier_id: cr.dossier_id, cash_request_id: cr.cash_request_id },
-          "[cash_request] reconciliation reopen after disbursement failed (best-effort) — the settled sheet may not have re-opened",
-        );
-      }
-    }
-
-    return { cash_request: updated, regie_advance_id: regieAdvanceId, payment, outstanding: Math.round((requested - paidNow) * 100) / 100 };
   } catch (err) { await client.query("ROLLBACK"); throw err; }
+
+  // Budget Reconciliation (MOD-76, owner decision Q6, guide §4.7). If the
+  // dossier's reconciliation was already settled, a new disbursement re-opens
+  // it: more cash went out, so the cash-to-account math moved. Best-effort
+  // AFTER commit so the disbursement is durable even if the reopen fails;
+  // reopen is idempotent, so the next disbursement (or a manual reopen)
+  // recovers it. A failure is logged for engineering, not swallowed
+  // (doc/ERROR_HANDLING.md class D).
+  const cr = result.cash_request;
+  if (cr && cr.dossier_id) {
+    try {
+      const recon = require("../dossier_reconciliation/dossier_reconciliation.service");
+      await recon.reopen(client, { dossierId: cr.dossier_id, reason: "Further cash disbursed against the file", actor: opts.actor || {} });
+    } catch (err) {
+      logger.warn(
+        { err: err && err.message, dossier_id: cr.dossier_id, cash_request_id: cr.cash_request_id },
+        "[cash_request] reconciliation reopen after disbursement failed (best-effort); the settled sheet may not have re-opened",
+      );
+    }
+  }
+  return result;
+}
+
+/**
+ * The paying account (TRX-32): an active treasury account with a ledger
+ * account of its own, and its balance as the ledger has it.
+ */
+async function payingAccount(client, treasuryAccountId) {
+  if (!treasuryAccountId) {
+    throw new AppError("PAYING_ACCOUNT_REQUIRED", "Pick the account the money leaves from", 422);
+  }
+  const { rows: [acct] } = await client.query(
+    "SELECT treasury_account_id, label, kind, coa_code, currency, is_active, opening_balance, float_limit, entity_id "
+      + "FROM treasury_account WHERE treasury_account_id = $1",
+    [treasuryAccountId],
+  );
+  if (!acct) throw new AppError("NOT_FOUND", "Paying account not found", 404);
+  if (acct.is_active === false) throw new AppError("ACCOUNT_INACTIVE", `${acct.label} is closed`, 422);
+  if (!acct.coa_code) {
+    throw new AppError("NO_LEDGER_ACCOUNT", `${acct.label} has no ledger account. Set one on the account before paying from it.`, 422);
+  }
+  const { rows: [b] } = await client.query(
+    "SELECT COALESCE(SUM(jl.debit - jl.credit), 0) AS posted FROM journal_line jl "
+      + "JOIN journal_entry je ON je.entry_id = jl.entry_id WHERE jl.account_code = $1 AND je.status = 'validated'",
+    [acct.coa_code],
+  );
+  return { ...acct, balance: round2(Number(acct.opening_balance || 0) + Number((b && b.posted) || 0)) };
+}
+
+/**
+ * The account a direct payment debits for each line (§2.2): what the source
+ * named, else 4731 for a débours, else the item's purchase rule.
+ */
+async function settleAccounts(client, lines) {
+  const disb = await accountFor(client, "disbursement");
+  const out = [];
+  for (const l of lines) {
+    let acct = l.settle_account || null;
+    if (!acct && l.is_disbursement) acct = disb;
+    if (!acct && l.dictionary_item_id) acct = await costRepo.purchaseRuleAccount(client, l.dictionary_item_id);
+    out.push(acct);
+  }
+  return { accounts: out, disbursementAccount: disb };
+}
+
+/**
+ * Disburse an APPROVED request, in full or in instalments (10719), from the
+ * account Finance picks (TRX-01, TRX-32), inside the caller's transaction.
+ *
+ * WHAT CHANGED (15530).
+ *   · The credit is the PAYING ACCOUNT's own ledger account. It used to be
+ *     the tenant's default treasury account whatever was picked, so a payment
+ *     out of the petty-cash box left the bank in the books (TRX-01).
+ *   · The paying account is required, and a payment above its balance is
+ *     refused (a recorded-after-the-fact payment excepted: the statement says
+ *     the money already left).
+ *   · A cash advance (is_cash_advance) still issues a régie advance,
+ *     Dr 5811 / Cr the paying account, in THIS transaction: it used to open
+ *     its own and commit the request half way through.
+ *   · Anything else posts straight to what is being settled (§2.2): Dr each
+ *     line's account / Cr the paying account, and tells the source it was
+ *     paid. No 581 in between: a supplier paid by transfer was never in
+ *     anybody's pocket.
+ *
+ * Each instalment of a cash advance is its own régie advance, with its own
+ * window (10719's rule, unchanged).
+ */
+async function disburseWithin(client, { id, amount = null, entityId = null, entryDate = null, treasuryAccountId = null, holderUserId = null, memo = null, actor = {}, ip = null, afterTheFact = false }) {
+  // FOR UPDATE: two concurrent instalments would otherwise both read the same
+  // total, both derive PARTIALLY_DISBURSED, and leave the cache understating
+  // the cash actually issued.
+  const cr = await repo.getCRForUpdate(client, id);
+  if (!cr) throw new AppError("NOT_FOUND", "Cash request not found", 404);
+  const requested = Number(cr.amount || 0);
+  if (!(requested > 0)) throw new AppError("BAD_AMOUNT", "cash request amount must be > 0 to disburse", 422);
+
+  const alreadyPaid = await repo.paymentsTotal(client, id);
+  const outstanding = round2(requested - alreadyPaid);
+  if (!(outstanding > 0)) {
+    throw new AppError("FULLY_DISBURSED", "This request has already been disbursed in full", 422);
+  }
+  const pay = amount === null || amount === undefined ? outstanding : round2(amount);
+  if (!(pay > 0)) throw new AppError("BAD_AMOUNT", "disbursement amount must be > 0", 422);
+
+  // Derive the resulting status BEFORE any posting, so an over-payment is
+  // refused without having posted anything the caller then has to unwind.
+  const nextStatus = disbursementState(requested, alreadyPaid + pay);
+  assertTransition(cr.status, nextStatus);
+
+  const acct = await payingAccount(client, treasuryAccountId || cr.treasury_account_id);
+  const payXaf = round2(pay * Number(cr.exchange_rate_to_xaf || 1));
+  if (!afterTheFact && payXaf > acct.balance + 0.005) {
+    throw new AppError(
+      "INSUFFICIENT_FUNDS",
+      `${acct.label} holds ${acct.balance}. It cannot pay ${payXaf}. Pick another account, or move money into this one first.`,
+      422,
+      { treasury_account_id: acct.treasury_account_id, balance: acct.balance, amount: payXaf },
+    );
+  }
+  const date = entryDate || new Date().toISOString().slice(0, 10);
+  const postingEntity = entityId || acct.entity_id;
+  if (!postingEntity) throw new AppError("ENTITY_REQUIRED", "entity_id is required to disburse (journal posting)", 422);
+
+  let entry = null;
+  let regieAdvanceId = null;
+  let shares = [];
+  const lines = await repo.listLines(client, id);
+
+  if (cr.is_cash_advance) {
+    const advance = await regie.issueWithin(client, {
+      holderUserId: holderUserId || cr.requested_by, amount: pay, entityId: postingEntity, entryDate: date,
+      sourceDocRef: ref(id), treasuryCoa: acct.coa_code,
+      currency: cr.currency || "XAF", exchangeRateToXaf: cr.exchange_rate_to_xaf || undefined,
+      actor, ip,
+    });
+    entry = advance.entry;
+    regieAdvanceId = advance.advance.regie_advance_id;
+  } else {
+    if (!lines.length) throw new AppError("NO_LINES", "A payment request needs at least one line", 422);
+    const { accounts, disbursementAccount } = await settleAccounts(client, lines);
+    const vatAccount = (await financeAccounts(client)).vat_input || "4452";
+    const legs = rules.directPaymentLines({
+      lines, accounts, pay, creditAccount: acct.coa_code, dossierId: cr.dossier_id || null,
+      vatAccount, disbursementAccount,
+    });
+    const shareOf = apportionSettlement(lines, pay);
+    shares = lines.map((line, i) => ({ line, amount: round2(shareOf[i] || 0) }));
+    ({ entry } = await journalEntry.buildAndInsert(client, {
+      // The treasury journal, as the régie issue uses (finance.regie.journals).
+      journalCode: (await regie.policy(client)).journals.issue, entityId: postingEntity, entryDate: date,
+      description: (cr.beneficiary ? "Paid to " + cr.beneficiary : "Payment") + " (" + (cr.doc_number || "payment request") + ")",
+      sourceDocRef: ref(id), source: "SYSTEM_RULE",
+      lines: legs, validate: true, actor, ip,
+    }));
+  }
+
+  // The payment row is the record of THIS movement of money.
+  const payment = await repo.insertPayment(client, {
+    cash_request_id: id,
+    treasury_account_id: acct.treasury_account_id,
+    amount: pay,
+    paid_on: date,
+    entry_id: entry ? entry.entry_id : null,
+    regie_advance_id: regieAdvanceId,
+    memo,
+    // DATA 2.4: identity lives in LIVE while this row may land in SANDBOX;
+    // resolveActorId returns null instead of raising 23503.
+    created_by: await resolveActorId(client, actor.user_id),
+  });
+
+  // Recompute from the children rather than incrementing (10717's rule).
+  const paidNow = await repo.paymentsTotal(client, id);
+  const fields = { status: nextStatus, disbursed_amount: paidNow, treasury_account_id: acct.treasury_account_id };
+  // Keep the legacy single link pointing at the FIRST advance.
+  if (regieAdvanceId && !cr.regie_advance_id) fields.regie_advance_id = regieAdvanceId;
+  const updated = await repo.update(client, id, fields);
+
+  // The source learns it was paid (TRX-33). Never a posting: the entry above
+  // is the posting, and the source records the fact.
+  if (cr.source_id && sources.SOURCES[cr.source_kind] && sources.SOURCES[cr.source_kind].onPaid) {
+    const src = sources.SOURCES[cr.source_kind];
+    const paidForSource = await repo.paidForSource(client, cr.source_kind, cr.source_id);
+    const { total } = await sourceTotal(client, cr);
+    await src.onPaid(client, {
+      sourceId: cr.source_id, amount: pay, paidOn: date, entry, treasuryAccountId: acct.treasury_account_id,
+      cr: updated, shares, actor,
+      fullyPaid: total === null ? nextStatus === "DISBURSED" : paidForSource + 0.005 >= total,
+    });
+    await sources.noteOnSource(client, { kind: cr.source_kind, sourceId: cr.source_id, cr: updated, amount: pay, actor });
+  }
+
+  /*
+   * THE RECEIPT FOR THIS INSTALMENT (12773, owner Q16 C). AFTER the status
+   * update: `status` is part of the voucher's canonical payload, so a seal
+   * applied while the request still read APPROVED would attest to the state it
+   * was moving OUT of.
+   */
+  await documents.capture(client, {
+    entityRef: receiptRef(payment.cash_request_payment_id),
+    docType: "CASH_PAYMENT_RECEIPT",
+    dossierId: cr.dossier_id || null,
+    status: "PENDING",
+    actor,
+  });
+  /*
+   * TWO SEALS, IN TWO PLACES: the receipt per instalment, the voucher on the
+   * first one only (`alreadyPaid` is the total BEFORE this payment, read under
+   * the lock), so a request paid in three does not carry three seals.
+   */
+  await seal(client, {
+    entityRef: receiptRef(payment.cash_request_payment_id),
+    docType: "CASH_PAYMENT_RECEIPT",
+    recordId: payment.cash_request_payment_id,
+    signReason: DISBURSE_SEAL,
+    actor,
+  });
+  if (alreadyPaid <= 0) {
+    await seal(client, { entityRef: ref(id), docType: "CASH_REQUEST", recordId: id, signReason: DISBURSE_SEAL, actor });
+  }
+
+  const eventKey = nextStatus === "DISBURSED" ? events.DISBURSED : events.PARTIALLY_DISBURSED;
+  await emitEvent(client, { eventTypeKey: eventKey, moduleKey: events.MODULE, entityRef: ref(id), actorUserId: actor.user_id || null });
+  await audit(client, {
+    actorUserId: actor.user_id || null, action: eventKey, moduleKey: events.MODULE, entityRef: ref(id),
+    after: { amount: pay, disbursed_amount: paidNow, regie_advance_id: regieAdvanceId, treasury_account_id: acct.treasury_account_id, entry_id: entry ? entry.entry_id : null },
+  });
+
+  // The float warning (TRX-32): a cash box left above the cash it should
+  // hold. Advisory: returned to the screen, never a refusal.
+  const after = round2(acct.balance - payXaf);
+  const warning = acct.float_limit !== null && acct.float_limit !== undefined && after > Number(acct.float_limit)
+    ? { code: "ABOVE_FLOAT", balance: after, float_limit: Number(acct.float_limit) }
+    : null;
+  return {
+    cash_request: updated, regie_advance_id: regieAdvanceId, payment, entry_id: entry ? entry.entry_id : null,
+    outstanding: round2(requested - paidNow), paying_account: { treasury_account_id: acct.treasury_account_id, label: acct.label, balance_after: after }, warning,
+  };
+}
+
+/** What a request's source owes in total, for "fully paid" (TRX-33). */
+async function sourceTotal(client, cr) {
+  const src = sources.SOURCES[cr.source_kind];
+  // A loan instalment is its own request, not a share of one debt.
+  if (!src || !src.describe || src.perRequest) return { total: null };
+  try {
+    const d = await src.describe(client, cr.source_id, { amount: cr.amount });
+    return { total: round2(Number(d.total) - Number(d.paid_outside || 0)) };
+  } catch (err) {
+    // @silent:expected — a source that cannot describe itself any more (a loan
+    // already closed by this very payment) is judged by this request alone.
+    if (err && err.status && err.status < 500) return { total: null };
+    throw err;
+  }
 }
 
 /**
@@ -1098,18 +1264,24 @@ async function justify(client, { id, lines = [], entityId = null, entryDate = nu
     // retired at settlement so the actual, the proof and the cash return are
     // all one atomic posting (13802, guide §7.2).
     if (cr.regie_advance_id && !isOpsAdvance) {
-      if (!cr.dossier_id) {
-        // For overhead advances there is no analytic dossier; retireCore will
-        // accept a null dossierId because RECEIPT's dossier_id requirement is
-        // enforced only when the retire is dossier-analytical (4731). Overhead
-        // uses a different debit account.
-      }
       if (spent > 0) {
         const proof = written.find((l) => l.proof_vault_id) || null;
+        // §2.2 "advance justified": Dr the account each line settles / Cr 5811.
+        // An overhead advance has no file, so it cannot be a 4731 receipt (that
+        // account requires one); each line names its own expense instead.
+        const { accounts } = await settleAccounts(client, written);
+        const debitLines = written
+          .map((l, i) => ({ account_code: accounts[i], amount: Number(l.spent_amount || 0), dictionary_item_id: l.dictionary_item_id, label: l.label }))
+          .filter((l) => l.amount > 0);
+        const missing = debitLines.find((l) => !l.account_code);
+        if (missing) {
+          throw new AppError("LINE_ACCOUNT_REQUIRED", `Line "${missing.label}" has no account to charge. Pick the item it was spent on, or its account.`, 422);
+        }
         retired = await regie.retireCore(client, {
           advanceId: cr.regie_advance_id,
           kind: "RECEIPT",
-          dossierId: cr.dossier_id || null,
+          dossierId: null,
+          debitLines,
           amount: spent,
           proofVaultId: proof ? proof.proof_vault_id : null,
           memo: "Justified by cash request " + (cr.doc_number || id),
@@ -1283,6 +1455,149 @@ async function acknowledgeReceipt(client, { id, paymentId, ackKind = "IN_APP", r
   return updated;
 }
 
+/**
+ * "Request payment" (TRX-33): one click on a source raises a SUBMITTED
+ * payment request for what it still owes, and the request is then validated,
+ * approved and disbursed like any other.
+ *
+ * The amount defaults to the balance: what the source owes, less what was
+ * paid before requests existed, less what other requests already ask for. A
+ * DRAFT already raised for the source is reused rather than doubled. Each
+ * line carries the account a direct payment settles (§2.2), so the
+ * disbursement needs nobody to choose an account but the paying one.
+ */
+async function requestPayment(client, { sourceKind, sourceId, amount = null, principalPart = null, interestPart = null, actor = {} }) {
+  const kind = rules.assertSourceKind(sourceKind);
+  const src = sources.sourceFor(kind);
+  if (!sourceId) throw new AppError("SOURCE_REQUIRED", "Say which record the payment is for", 422);
+  const asked = await repo.askedForSource(client, kind, sourceId);
+  const d = await src.describe(client, sourceId, { amount, principalPart, interestPart, asked });
+
+  let lines;
+  let total;
+  if (d.per_request) {
+    lines = d.lines;
+    total = round2(d.total);
+  } else {
+    const left = round2(Number(d.total) - Number(d.paid_outside || 0) - asked.asked);
+    if (!(left > 0)) {
+      throw new AppError("NOTHING_LEFT_TO_REQUEST", `${d.label} is already paid, or a payment request already asks for all of it`, 409, { asked: asked.asked });
+    }
+    total = amount === null || amount === undefined ? left : round2(amount);
+    if (!(total > 0) || total > left + 0.005) {
+      throw new AppError("OVER_REQUESTED", `Only ${left} of ${d.label} is left to request`, 422, { left });
+    }
+    lines = d.lines.map((l, i) => ({ ...l, budget_amount: i === 0 ? total : 0 })).filter((l) => l.budget_amount > 0);
+  }
+
+  await client.query("BEGIN");
+  try {
+    if (asked.draft_id) {
+      // A draft already raised for this source and never submitted: submit it
+      // rather than raise a second.
+      await transition(client, { id: asked.draft_id, to: "SUBMITTED", entityId: d.entity_id, actor, inTransaction: true });
+      await client.query("COMMIT");
+      return get(client, asked.draft_id);
+    }
+    const cr = await createDraft(client, {
+      category: "OVH",
+      costCenter: src.label,
+      overheadJustification: d.label,
+      beneficiary: d.beneficiary,
+      currency: d.currency,
+      dossierId: null,
+      lines: lines.map((l) => ({ label: l.label, budget_amount: l.budget_amount, settle_account: l.settle_account })),
+      sourceKind: kind, sourceId, isCashAdvance: false,
+      requestedBy: actor.user_id || null,
+      actor, inTransaction: true,
+    });
+    await transition(client, { id: cr.cash_request_id, to: "SUBMITTED", entityId: d.entity_id, actor, inTransaction: true });
+    await client.query("COMMIT");
+    return get(client, cr.cash_request_id);
+  } catch (err) { await client.query("ROLLBACK"); throw err; }
+}
+
+/**
+ * A payment found on the bank statement that nobody requested (TRX-35): a
+ * bank charge, interest, a direct debit. It still goes through a request: one
+ * raised from the statement line, marked paid after the fact, dated the day
+ * the statement says, on the statement's own account. When it is approved it
+ * is disbursed in the same transaction (see `transition`), so the ledger gets
+ * Dr <settled account, 631 by default> / Cr that account, under the request.
+ */
+async function recordAfterTheFact(client, { statementLineId, settleAccount = null, label = null, actor = {} }) {
+  const { rows: [line] } = await client.query(
+    "SELECT l.*, ta.entity_id, ta.label AS account_label, ta.currency AS account_currency "
+      + "FROM bank_statement_line l JOIN treasury_account ta ON ta.treasury_account_id = l.treasury_account_id "
+      + "WHERE l.statement_line_id = $1",
+    [statementLineId],
+  );
+  if (!line) throw new AppError("NOT_FOUND", "Statement line not found", 404);
+  const amount = round2(-Number(line.amount || 0));
+  if (!(amount > 0)) throw new AppError("NOT_A_PAYMENT", "Only money that left the account can be recorded as a payment", 422);
+  if (line.match_status && !["UNMATCHED", "SUGGESTED"].includes(String(line.match_status).toUpperCase())) {
+    throw new AppError("ALREADY_MATCHED", "This statement line is already accounted for", 409);
+  }
+  const { rows: [already] } = await client.query(
+    "SELECT cash_request_id FROM cash_request WHERE statement_line_id = $1 AND status <> 'REJECTED' LIMIT 1",
+    [statementLineId],
+  );
+  if (already) throw new AppError("ALREADY_REQUESTED", "A payment request already records this line", 409, { cash_request_id: already.cash_request_id });
+
+  const account = settleAccount || (await financeAccounts(client)).bank_charges || "631";
+  const words = label || line.description || "Bank charge";
+  await client.query("BEGIN");
+  try {
+    const cr = await createDraft(client, {
+      category: "OVH", costCenter: "Bank", overheadJustification: "Recorded from the statement of " + line.account_label,
+      beneficiary: line.counterparty || line.account_label, currency: line.account_currency || line.currency || "XAF",
+      lines: [{ label: words, budget_amount: amount, settle_account: account }],
+      sourceKind: "BANK_CHARGE", sourceId: statementLineId, isCashAdvance: false,
+      actor, inTransaction: true,
+    });
+    await repo.update(client, cr.cash_request_id, {
+      paid_after_the_fact: true, treasury_account_id: line.treasury_account_id,
+      paid_on: line.booking_date || line.value_date, statement_line_id: statementLineId,
+    });
+    await transition(client, { id: cr.cash_request_id, to: "SUBMITTED", entityId: line.entity_id, actor, inTransaction: true });
+    await client.query("COMMIT");
+    return get(client, cr.cash_request_id);
+  } catch (err) { await client.query("ROLLBACK"); throw err; }
+}
+
+/**
+ * Finance says whether a request is a cash advance (TRX-31), before approval
+ * and never after: the approver agreed to one posting, and changing the flag
+ * changes it (581 and receipts, or straight to the account).
+ */
+async function setCashAdvance(client, { id, isCashAdvance, actor = {} }) {
+  const cr = await repo.getCR(client, id);
+  if (!cr) throw new AppError("NOT_FOUND", "Cash request not found", 404);
+  rules.assertCashAdvanceEditable(cr.status);
+  const updated = await repo.update(client, id, { is_cash_advance: isCashAdvance === true });
+  await audit(client, {
+    actorUserId: actor.user_id || null, action: "cash_request.cash_advance_set", moduleKey: events.MODULE,
+    entityRef: ref(id), before: { is_cash_advance: cr.is_cash_advance }, after: { is_cash_advance: updated.is_cash_advance },
+  });
+  return updated;
+}
+
+/**
+ * The accounts a request may be paid from, with their balance and float
+ * (TRX-32): what the Disburse form offers. The same reading Treasury shows,
+ * so the two never disagree about what an account holds.
+ */
+async function payingAccounts(client) {
+  const treasury360 = require("../../master/treasury-360.service");
+  const rows = await treasury360.positions(client);
+  return rows
+    .filter((a) => a.coa_code)
+    .map((a) => ({
+      treasury_account_id: a.treasury_account_id, label: a.label, kind: a.kind, currency: a.currency,
+      coa_code: a.coa_code, balance: a.balance, float_limit: a.float_limit, is_primary: a.is_primary,
+    }));
+}
+
 async function get(client, id) {
   const cr = await repo.getCR(client, id);
   if (!cr) return null;
@@ -1291,6 +1606,9 @@ async function get(client, id) {
   // §3.5 — the voucher footer, derived from the lines on every read.
   cr.totals = computeTotals(cr.lines);
   cr.budget_control = await budgetControlFor(client, cr);
+  // What asked for this money, in words the screen can link (TRX-30).
+  const src = cr.source_kind && sources.SOURCES[cr.source_kind];
+  cr.source = src ? { kind: cr.source_kind, id: cr.source_id || null, label: src.label } : null;
   return cr;
 }
 
@@ -1350,8 +1668,9 @@ onApproved.register("cash_request", async (client, { id, actor }) => {
 });
 
 module.exports = {
-  createDraft, updateDraft, transition, disburse, justify, importCostingLines,
+  createDraft, updateDraft, transition, disburse, disburseWithin, justify, importCostingLines,
   closeBalance, acknowledgeReceipt, get, list, kpis,
+  requestPayment, recordAfterTheFact, setCashAdvance, payingAccounts,
   /*
    * Exported for the unit tests, not for callers — every writer of lines
    * already goes through `replaceLines`, which applies it.

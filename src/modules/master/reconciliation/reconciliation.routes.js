@@ -46,6 +46,9 @@ router.post("/statements/:id/match", requirePermission(MODULE, "create"), v.matc
 router.get("/lines/:lineId/matches", requirePermission(MODULE, "view"), c.lineMatches);
 router.post("/lines/:lineId/ignore", requirePermission(MODULE, "edit"), v.ignoreLine, c.ignoreLine);
 router.post("/lines/:lineId/propose-entry", requirePermission(MODULE, "edit"), v.proposeEntry, c.proposeEntry);
+// An unmatched outflow becomes a payment request marked paid (TRX-35). Raising
+// it is reconciliation work (`edit`); approving it is MOD-49's decision.
+router.post("/lines/:lineId/record-payment", requirePermission(MODULE, "edit"), v.recordPayment, c.recordPayment);
 router.post("/matches", requirePermission(MODULE, "edit"), v.manualMatch, c.manualMatch);
 router.post("/matches/:matchId/confirm", requirePermission(MODULE, "edit"), c.confirmMatch);
 router.post("/matches/:matchId/reject", requirePermission(MODULE, "edit"), v.matchReject, c.rejectMatch);

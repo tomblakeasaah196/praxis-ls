@@ -33,7 +33,7 @@ const { emitEvent, audit, resolveActorId } = require("../../../shared/events/emi
 const { getSetting } = require("../../../shared/config/settings");
 const { AppError } = require("../../../utils/errors");
 const { logger } = require("../../../config/logger");
-const { accountFor } = require("../../../shared/config/finance-accounts");
+const { accountFor, financeAccounts } = require("../../../shared/config/finance-accounts");
 const costTracking = require("../cost_tracking/cost_tracking.service");
 const regie = require("../regie/regie.service");
 const journalEntry = require("../../finance/journal_entry/journal_entry.service");
@@ -694,17 +694,20 @@ async function settle(client, { dossierId, returned = {}, actor = {}, ip = null 
           });
       }
 
-      // Forward or reversing entry. chk_cost_entry_amount_nonneg (0497) forbids
-      // negative amounts, so a negative delta is posted as a credit against the
-      // line's expense account and a debit back to treasury.
+      // Forward or reversing ACTUAL. Analytic only since 15530: the ledger
+      // side of a file's spend is the payment request that paid it (a direct
+      // payment posted it at disbursement) or the receipt retired from the
+      // advance below (step 3). This used to post Dr expense / Cr bank here as
+      // well, so an advance-funded cost left the bank twice (audit, §1.4).
+      // chk_cost_entry_amount_nonneg (0497) forbids negative amounts, so a
+      // negative delta is a positive `reconciliation_reversal` row that the
+      // signed posted_ht read subtracts (POSTED_HT_SIGNED_SQL in the repo).
       if (deltaHt > 0) {
-        // Forward posting: Dr expense/débours, Cr treasury.
         await costTracking.recordCostInner(client, {
           dossierId,
           dictionaryItemId: l.dictionary_item_id || null,
           amount: deltaHt,
           category: "reconciliation",
-          isDisbursement: l.is_disbursement === true,
           entityId,
           entryDate: spentOn,
           sourceDocRef: ref(header.reconciliation_id) + ":settle",
@@ -714,42 +717,12 @@ async function settle(client, { dossierId, returned = {}, actor = {}, ip = null 
           actor, ip,
         });
       } else {
-        // Reversing entry: negative delta → credit the expense, debit treasury.
-        // recordCostInner always posts Dr expense / Cr treasury and refuses
-        // amount <= 0, so for a negative delta we post the mirror directly
-        // through journalEntry. The cost_entry still gets a POSITIVE amount
-        // (chk_cost_entry_amount_nonneg, 0497), stamped `reconciliation_reversal`
-        // so the posted_ht read SUBTRACTS it (POSTED_HT_SIGNED_SQL in the repo).
-        // That signed read — not this positive row on its own — is what keeps
-        // posted_ht equal to the net the journal holds; an unsigned SUM would
-        // read the correction as extra spend and compound it into the next delta.
-        const reversalAmount = rules.round2(-deltaHt);
-        const treasury = await accountFor(client, "treasury");
-        const disb = await accountFor(client, "disbursement");
-        let debitAccount;
-        if (l.is_disbursement) {
-          debitAccount = disb;
-        } else {
-          debitAccount = await costRepo.purchaseRuleAccount(client, l.dictionary_item_id);
-        }
-        if (!debitAccount) {
-          throw new AppError("NO_EXPENSE_ACCOUNT", `No expense account maps to "${l.label}"`, 500, { costing_line_id: l.costing_line_id });
-        }
-        const { entry } = await journalEntry.buildAndInsert(client, {
-          journalCode: "OD", entityId, entryDate: spentOn,
-          description: `Operations file cost reversed — ${l.label} (settlement correction)`,
-          sourceDocRef: ref(header.reconciliation_id) + ":settle:reverse", source: "SYSTEM_RULE",
-          lines: [
-            { account_code: treasury, debit: reversalAmount, credit: 0, dossier_id: dossierId },
-            { account_code: debitAccount, debit: 0, credit: reversalAmount, dossier_id: dossierId, dictionary_item_id: l.dictionary_item_id || null, is_disbursement: l.is_disbursement === true },
-          ],
-          validate: true, actor, ip,
-        });
         await costRepo.insertCostEntry(client, {
           dossier_id: dossierId, dictionary_item_id: l.dictionary_item_id || null,
           category: "reconciliation_reversal",
-          amount: reversalAmount,
-          entry_id: entry.entry_id,
+          amount: rules.round2(-deltaHt),
+          entry_id: null,
+          source_ref: ref(header.reconciliation_id) + ":settle:reverse",
           proof_vault_id: null,
           costing_line_id: l.costing_line_id,
           spent_on: spentOn,
@@ -803,6 +776,20 @@ async function settle(client, { dossierId, returned = {}, actor = {}, ip = null 
       }
       const receiptShares = apportion(totalActual);
       const returnShares = apportion(totalReturned);
+
+      // Each receipt debits the accounts the file's lines settle (15530).
+      const disb = await accountFor(client, "disbursement");
+      const vatAccount = (await financeAccounts(client)).vat_input || "4452";
+      const lineAccounts = new Map();
+      for (const l of sheet.lines) {
+        if (!(Number(l.actual_ttc) > 0)) continue;
+        const acct = l.is_disbursement ? disb : await costRepo.purchaseRuleAccount(client, l.dictionary_item_id);
+        if (!acct) {
+          throw new AppError("NO_EXPENSE_ACCOUNT", `No expense account maps to "${l.label}". Map a purchase rule for its item in the dictionary.`, 422, { costing_line_id: l.costing_line_id });
+        }
+        lineAccounts.set(l.costing_line_id, acct);
+      }
+      const accountOf = (l) => lineAccounts.get(l.costing_line_id);
 
       // First proof for RECEIPT retirements that demand one: any document on
       // the sheet (policy.requireProofForReceipt).
@@ -863,6 +850,7 @@ async function settle(client, { dossierId, returned = {}, actor = {}, ip = null 
             kind: "RECEIPT",
             dossierId,
             amount: receiptDelta,
+            debitLines: rules.receiptSplit({ lines: sheet.lines, amount: receiptDelta, accountOf, vatAccount, dossierId }),
             proofVaultId: anyDoc,
             memo: `Settlement of reconciliation ${header.reconciliation_id} (${adv.cash_request_ref || adv.cash_request_id})`,
             entityId, entryDate: advanceEntryDate,
@@ -870,11 +858,21 @@ async function settle(client, { dossierId, returned = {}, actor = {}, ip = null 
             actor, ip, policy: regiePol,
           });
         }
-        // CASH_RETURN leg (Dr 571 / Cr 581) — cash back to the vault.
+        // CASH_RETURN leg (Dr <the box> / Cr 581): the cash goes back to the
+        // account it was paid from, whose own ledger account is debited
+        // (15530: the 571 grouping is not postable on a fresh chart).
         if (returnDelta > 0.005) {
+          const { rows: [from] } = await client.query(
+            "SELECT ta.treasury_account_id, ta.coa_code FROM cash_request_payment p "
+              + "JOIN treasury_account ta ON ta.treasury_account_id = p.treasury_account_id "
+              + "WHERE p.regie_advance_id = $1 LIMIT 1",
+            [adv.regie_advance_id],
+          );
           await regie.retireCore(client, {
             advanceId: adv.regie_advance_id,
             kind: "CASH_RETURN",
+            debitAccount: from ? from.coa_code : null,
+            treasuryAccountId: from ? from.treasury_account_id : null,
             dossierId: null, // cash return is not analytical per KB
             amount: returnDelta,
             proofVaultId: null,

@@ -21,24 +21,24 @@ module.exports = {
     res.json({ data: row });
   }),
 
-  issue: asyncHandler(async (req, res) => {
-    const b = req.body;
-    const r = await req.tenantDb((c) => service.issue(c, {
-      holderUserId: b.holder_user_id, amount: b.amount, entityId: b.entity_id,
-      entryDate: b.entry_date, sourceDocRef: b.source_doc_ref, policyWindowDays: b.policy_window_days,
-      currency: b.currency, exchangeRateToXaf: b.exchange_rate_to_xaf,
-      actor: actor(req), ip: req.ip,
-    }));
-    res.status(201).json({ data: r });
-  }),
-
   retire: asyncHandler(async (req, res) => {
     const b = req.body;
     const r = await req.tenantDb((c) => service.retire(c, {
       advanceId: req.params.id, kind: b.kind, dossierId: b.dossier_id, amount: b.amount,
       proofVaultId: b.proof_vault_id, memo: b.memo, entityId: b.entity_id,
-      entryDate: b.entry_date, sourceDocRef: b.source_doc_ref,
+      entryDate: b.entry_date,
       actor: actor(req), ip: req.ip,
+    }));
+    res.status(201).json({ data: r });
+  }),
+
+  kpis: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.kpis(c, req.query)) })),
+
+  returnCash: asyncHandler(async (req, res) => {
+    const b = req.body;
+    const r = await req.tenantDb((c) => service.returnCash(c, {
+      advanceId: req.params.id, amount: b.amount, treasuryAccountId: b.treasury_account_id,
+      entryDate: b.entry_date, memo: b.memo, actor: actor(req), ip: req.ip,
     }));
     res.status(201).json({ data: r });
   }),
@@ -54,7 +54,7 @@ module.exports = {
     const b = req.body;
     const r = await req.tenantDb((c) => service.writeOff(c, {
       advanceId: req.params.id, amount: b.amount, memo: b.memo, entityId: b.entity_id,
-      entryDate: b.entry_date, sourceDocRef: b.source_doc_ref,
+      entryDate: b.entry_date,
       actor: actor(req), ip: req.ip,
     }));
     res.json({ data: r });
@@ -72,7 +72,7 @@ module.exports = {
   ageDue: asyncHandler(async (req, res) => {
     const b = req.body;
     const r = await req.tenantDb((c) => service.ageDue(c, {
-      entityId: b.entity_id, entryDate: b.entry_date, sourceDocRef: b.source_doc_ref,
+      entityId: b.entity_id, entryDate: b.entry_date,
       actor: actor(req), ip: req.ip,
     }));
     res.json({ data: r });

@@ -1105,8 +1105,7 @@
         "list_debt",
         "get_debt",
         "create_debt",
-        "drawdown_debt",
-        "repay_debt"
+        "drawdown_debt"
       ],
       "title_fr": "Financements"
     },
@@ -1127,12 +1126,10 @@
       "route": "/payments/office-expenses",
       "area": "payments",
       "module_key": "MOD-77",
-      "purpose": "The office's own running costs: rent, utilities, supplies, connectivity, recorded as drafts and posted to the GL (Dr expense / Cr treasury or cash). Under Payments until it becomes the Outflows report (Transact restructure PR 3).",
+      "purpose": "The office's own running costs: rent, utilities, supplies, connectivity, read-only history of what was spent; new office spend is raised as a payment request (one exit for money). Under Payments until it becomes the Outflows report (Transact restructure PR 3).",
       "actions": [
         "list_office_expenses",
-        "get_office_expense",
-        "create_office_expense",
-        "post_office_expense"
+        "get_office_expense"
       ],
       "title_fr": "Dépenses de bureau"
     },
@@ -1375,6 +1372,14 @@
         "update_cash_request",
         "transition_cash_request",
         "disburse_cash_request",
+        "set_cash_advance",
+        "request_payment_supplier_invoice",
+        "request_payment_payroll",
+        "request_payment_salary_advance",
+        "request_payment_loan_repayment",
+        "request_payment_tax",
+        "request_payment_client_refund",
+        "request_payment_asset_purchase",
         "justify_cash_request",
         "import_costing_lines"
       ],
@@ -1387,13 +1392,13 @@
       "route": "/payments/advances",
       "area": "payments",
       "module_key": "MOD-49",
-      "purpose": "Cash advances (was Régie, D11): money handed to a person that receipts must justify. Retire against receipts or returned cash, query, write off, and the overdue watchlist. Table and API keep the regie name.",
+      "purpose": "Cash advances (was Régie, D11): money handed to a person that receipts must justify. Paid out only by disbursing a payment request marked as a cash advance. Retire against receipts, return unspent cash to a cash box, query, write off, and the overdue watchlist. Table and API keep the regie name.",
       "actions": [
         "list_regie_advances",
         "get_regie_advance",
         "regie_watchlist",
-        "issue_regie_advance",
         "retire_regie_advance",
+        "return_regie_cash",
         "query_regie_advance",
         "write_off_regie_advance",
         "unage_regie_advance",
@@ -1593,14 +1598,13 @@
       "route": "/payments/payables",
       "area": "payments",
       "module_key": "MOD-61",
-      "purpose": "Supplier invoices to pay (was Procurement › Supplier Invoices, D3): capture, match against the order and goods received, post and pay.",
+      "purpose": "Supplier invoices to pay (was Procurement › Supplier Invoices, D3): capture, match against the order and goods received, post, then request payment (paid when the payment request is disbursed).",
       "actions": [
         "list_supplier_invoices",
         "get_supplier_invoice",
         "draft_supplier_invoice",
         "match_supplier_invoice",
         "post_supplier_invoice",
-        "pay_supplier_invoice",
         "reverse_supplier_invoice"
       ],
       "title_fr": "Fournisseurs à payer",

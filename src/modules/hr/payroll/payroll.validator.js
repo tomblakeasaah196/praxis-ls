@@ -18,7 +18,8 @@ const saveConfig = z.object({
   config: z.record(z.string(), z.any()).default({}),
 });
 const status = z.object({
-  status: z.enum(["OPEN", "COMPUTED", "SUBMITTED", "APPROVED", "VALIDATED", "DISBURSED", "REJECTED"]),
+  // DISBURSED is not a button (15530): the run's payment request marks it paid.
+  status: z.enum(["OPEN", "COMPUTED", "SUBMITTED", "APPROVED", "VALIDATED", "REJECTED"]),
   // The validator's one confirmation for the run's seals (14820). Its shape is
   // signing-proof's (passkey, password, code or the window), read there.
   proof: z.any().optional(),

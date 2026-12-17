@@ -276,7 +276,14 @@ async function setStatus(client, opts) {
   return moveStatus(client, opts);
 }
 
-async function moveStatus(client, { id, status, actor = {}, viaChain = false, marks = null, proof = null }) {
+async function moveStatus(client, { id, status, actor = {}, viaChain = false, marks = null, proof = null, paidByRequest = false }) {
+  // Paid means the money left, and money leaves through a payment request
+  // (15530, BUILD_CONVENTIONS §1.1). Marking a run paid by hand used to flip
+  // the status with no entry and no request behind it: the request's
+  // disbursement marks it now (`markPaid`).
+  if (status === "DISBURSED" && !paidByRequest) {
+    throw new AppError("PAY_THROUGH_REQUEST", "A payroll is paid by its payment request. Use Request Payment on the run, then disburse the request.", 422);
+  }
   // Validating locks the run, so two people pressing Validate at once cannot
   // post it twice: the second waits, then finds it VALIDATED and is refused.
   const before = status === "VALIDATED" ? await repo.findRunForUpdate(client, id) : await repo.findRun(client, id);
@@ -359,6 +366,19 @@ async function moveStatus(client, { id, status, actor = {}, viaChain = false, ma
   await emitEvent(client, { eventTypeKey: events.STATUS_CHANGED, moduleKey: events.MODULE, entityRef: ref(id), actorUserId: actor.user_id || null, payload: { from: before.status, to: status } });
   await audit(client, { actorUserId: actor.user_id || null, action: events.STATUS_CHANGED, moduleKey: events.MODULE, entityRef: ref(id), before, after: row });
   return sealing ? { ...row, sealing } : row;
+}
+
+/**
+ * The run's payment request was disbursed in full (TRX-33): the run is paid.
+ * Called by cash_request inside its transaction, never by a route; the 422
+ * liability was cleared by the request's own posting (Dr 422 / Cr the paying
+ * account), so this moves the status and nothing else.
+ */
+async function markPaid(client, { id, actor = {} }) {
+  const run = await repo.findRun(client, id);
+  if (!run) throw new AppError("NOT_FOUND", "Payroll run not found", 404);
+  if (run.status === "DISBURSED") return run;
+  return moveStatus(client, { id, status: "DISBURSED", actor, paidByRequest: true });
 }
 
 /**
@@ -683,4 +703,4 @@ async function effectiveRates(client, { entityId, asOf = null }) {
   };
 }
 
-module.exports = { createRun, compute, recomputeForRateChange, rates, setStatus, postMissed, get, list, listPage, myPayslips, myPayslipsPage, employeePayslips, ownPayslipPdf, saveConfig, listConfig, effectiveRates };
+module.exports = { createRun, compute, recomputeForRateChange, rates, setStatus, markPaid, postMissed, get, list, listPage, myPayslips, myPayslipsPage, employeePayslips, ownPayslipPdf, saveConfig, listConfig, effectiveRates };

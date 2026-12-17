@@ -212,18 +212,78 @@ function assertRetirable(advance, { kind, amount, dossierId, proofVaultId }, opt
  * tenant setting, but that a retirement is one debit, one credit, and balances
  * is not something a tenant may reconfigure into an unbalanced entry.
  */
-function retirementLines({ kind, amount, dossierId }, accounts) {
+function retirementLines({ kind, amount, dossierId, debitAccount = null, debitLines = null }, accounts) {
   const debitKey = DEBIT_ACCOUNT_FOR[kind];
   if (!debitKey) throw new AppError("BAD_KIND", `Unknown retirement kind ${kind}`, 422);
-  const debitAccount = accounts[debitKey];
-  if (!debitAccount) throw new AppError("NO_ACCOUNT", `No account configured for ${debitKey}`, 500);
+  const total = round2(num(amount));
+  const credit = { account_code: accounts.regie, debit: 0, credit: total };
 
-  const line = { account_code: debitAccount, debit: round2(num(amount)), credit: 0 };
+  /*
+   * A receipt split across the accounts its lines settle (15530, §2.2 row
+   * "advance justified": Dr 6xx / 4731 / 2x, Cr 581). An overhead advance has
+   * no file, so a 4731 leg would be refused; its lines name their own expense
+   * account instead. The split must add up to the retirement to the cent: an
+   * entry that does not is unbalanced, and the ledger would say so less kindly.
+   */
+  if (kind === "RECEIPT" && Array.isArray(debitLines) && debitLines.length) {
+    const legs = debitLines
+      .map((l) => ({
+        account_code: l.account_code, debit: round2(num(l.amount)), credit: 0,
+        dossier_id: l.dossier_id || dossierId || null,
+        dictionary_item_id: l.dictionary_item_id || null,
+        is_disbursement: l.is_disbursement === true,
+      }))
+      .filter((l) => l.debit > 0);
+    if (legs.some((l) => !l.account_code)) {
+      throw new AppError("LINE_ACCOUNT_REQUIRED", "Every receipt line needs the account it settles", 422);
+    }
+    const sum = round2(legs.reduce((a, l) => a + l.debit, 0));
+    if (sum !== total) {
+      throw new AppError("SPLIT_MISMATCH", `The receipt lines add up to ${sum}, not ${total}`, 422);
+    }
+    return [...legs, credit];
+  }
+
+  const account = debitAccount || accounts[debitKey];
+  if (!account) throw new AppError("NO_ACCOUNT", `No account configured for ${debitKey}`, 500);
+
+  const line = { account_code: account, debit: total, credit: 0 };
   // Only the 4731 leg is analytical. Attaching a dossier to a 571 or 658 line
   // would be noise at best; the trigger only demands it where requires_analytic.
   if (kind === "RECEIPT") line.dossier_id = dossierId;
 
-  return [line, { account_code: accounts.regie, debit: 0, credit: round2(num(amount)) }];
+  return [line, credit];
+}
+
+/**
+ * The Cash Advances page's three figures (TRX-43): what staff hold, how much
+ * of it is overdue, and how much falls due within the week. Pure, over the
+ * open advances, so the arithmetic is the same one `isAged` uses.
+ */
+function advanceKpis(rows, today, weekDays = 7) {
+  let held = 0;
+  let overdue = 0;
+  let overdueCount = 0;
+  let dueWeek = 0;
+  let dueWeekCount = 0;
+  for (const r of rows || []) {
+    const open = openBalance(r);
+    if (!(open > 0)) continue;
+    held += open;
+    const left = daysToWindow(r, today);
+    if (r.state === "AGED_UNJUSTIFIED" || left < 0) {
+      overdue += open;
+      overdueCount += 1;
+    } else if (left <= weekDays) {
+      dueWeek += open;
+      dueWeekCount += 1;
+    }
+  }
+  return {
+    held: round2(held),
+    overdue: round2(overdue), overdue_count: overdueCount,
+    due_this_week: round2(dueWeek), due_this_week_count: dueWeekCount,
+  };
 }
 
 module.exports = {
@@ -240,4 +300,5 @@ module.exports = {
   daysToWindow,
   assertRetirable,
   retirementLines,
+  advanceKpis,
 };

@@ -1,5 +1,7 @@
 /** Office expenses (MOD-77). Gated; feature finance.office_expenses (off by default).
- *  Posting requires `approve` — the maker-checker split described in the service. */
+ *  Read-only history since 15530 (TRX-34): an office cost is paid by a payment
+ *  request, the only exit for money (BUILD_CONVENTIONS §1.1). The drafts left
+ *  from before can still be corrected or deleted; nothing here posts. */
 "use strict";
 const express = require("express");
 const { authMiddleware } = require("../../../middleware/auth");
@@ -13,9 +15,7 @@ router.use(authMiddleware);
 router.get("/", requirePermission(MODULE, "view"), controller.list);
 router.get("/totals", requirePermission(MODULE, "view"), controller.totals);
 router.get("/:id", requirePermission(MODULE, "view"), controller.get);
-router.post("/", requirePermission(MODULE, "create"), validator.create, controller.create);
 router.patch("/:id", requirePermission(MODULE, "edit"), validator.update, controller.update);
-router.post("/:id/post", requirePermission(MODULE, "approve"), validator.post, controller.post);
 router.delete("/:id", requirePermission(MODULE, "delete"), controller.remove);
 
 module.exports = { basePath: "/office-expenses", feature: "finance.office_expenses", router };

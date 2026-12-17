@@ -1,0 +1,327 @@
+/**
+ * What can ask for money, and what paying it means for the record that asked
+ * (TRX-30, TRX-33). The payment request is the only exit for money
+ * (BUILD_CONVENTIONS §1.1), so every screen that used to pay on its own now
+ * raises a request through `cash_request.service.requestPayment`, and this
+ * registry is how that service learns, per source kind:
+ *
+ *   module, action  the grant that lets a person ask from that source's screen
+ *                   (the request itself is then approved like any other)
+ *   describe        what the source owes, who is paid, and the request lines,
+ *                   each with the account a direct payment settles (§2.2)
+ *   onPaid          what disbursing an instalment does to the source: a
+ *                   supplier invoice gains its payment row and becomes PAID, a
+ *                   payroll run becomes DISBURSED, a loan records its repayment,
+ *                   a tax return becomes PAID. NEVER a posting: the request
+ *                   already posted, and the source only records the fact.
+ *
+ * Accounts come from ('finance','accounts') through `accountFor`, with the
+ * seeded chart's leaves as fallbacks, so a tenant that numbers its chart
+ * differently says so in settings.
+ */
+"use strict";
+
+const { AppError } = require("../../../utils/errors");
+const { accountFor } = require("../../../shared/config/finance-accounts");
+const { audit, emitEvent, resolveActorId } = require("../../../shared/events/emit");
+
+const round2 = (n) => Math.round(Number(n || 0) * 100) / 100;
+
+const one = async (client, sql, params) => (await client.query(sql, params)).rows[0] || null;
+
+/** A role in ('finance','accounts'), else the seeded leaf. */
+async function account(client, role, fallback) {
+  try {
+    return await accountFor(client, role);
+  } catch (err) {
+    // @silent:expected — NO_ACCOUNT means the tenant never configured this role;
+    // the seeded leaf below is the documented default (finance-accounts.js).
+    if (err && err.code === "NO_ACCOUNT") return fallback;
+    throw err;
+  }
+}
+
+/** Which liability a tax return settles (KB §15 to §17). */
+const TAX_ROLE = {
+  TVA: ["tax_vat", "4441"],
+  IS: ["tax_profit", "441"],
+  MIN_TAX: ["tax_profit", "441"],
+  WHT: ["tax_withheld", "4471"],
+  CNPS: ["tax_social", "4313"],
+  DIPE: ["tax_social", "4313"],
+  PATENTE: ["tax_other", "641"],
+  DSF: ["tax_other", "641"],
+};
+
+/* ── Supplier invoice (Payables, MOD-61) ───────────────────────────────────── */
+const SUPPLIER_INVOICE = {
+  module: "MOD-61",
+  action: "edit",
+  label: "Supplier invoice",
+  async describe(client, id) {
+    const si = await one(client,
+      `SELECT si.*, COALESCE(s.trading_name, s.name, s.legal_name) AS supplier_name
+         FROM supplier_invoice si LEFT JOIN supplier_master s ON s.supplier_id = si.supplier_id
+        WHERE si.supplier_invoice_id = $1`, [id]);
+    if (!si) throw new AppError("NOT_FOUND", "Supplier invoice not found", 404);
+    if (!["POSTED_LOCKED", "PAID"].includes(si.status)) {
+      throw new AppError("BAD_STATE", "Post the supplier invoice before asking for its payment", 422);
+    }
+    // Paid before payment requests existed: the old /pay wrote these, and they
+    // are not counted by any request.
+    const legacy = await one(client,
+      `SELECT COALESCE(SUM(p.amount), 0) AS paid FROM supplier_invoice_payment p
+         LEFT JOIN journal_entry je ON je.entry_id = p.entry_id
+        WHERE p.supplier_invoice_id = $1 AND COALESCE(je.source_doc_ref, '') NOT LIKE 'cash_request:%'`, [id]);
+    const ref = si.doc_number || si.supplier_ref || String(id).slice(0, 8);
+    return {
+      entity_id: si.entity_id,
+      dossier_id: si.dossier_id || null,
+      currency: si.currency || "XAF",
+      beneficiary: si.supplier_name || null,
+      label: "Supplier invoice " + ref,
+      total: round2(si.amount_ttc),
+      paid_outside: round2(legacy.paid),
+      lines: [{ label: "Supplier invoice " + ref, settle_account: await account(client, "supplier", "4011") }],
+    };
+  },
+  async onPaid(client, { sourceId, amount, paidOn, entry, treasuryAccountId, cr, actor }) {
+    const supplierInvoice = require("../../procurement/supplier_invoice/supplier_invoice.service");
+    await supplierInvoice.recordPayment(client, {
+      supplierInvoiceId: sourceId, amount, paidOn, entryId: entry.entry_id, treasuryAccountId,
+      note: "Payment request " + (cr.doc_number || cr.cash_request_id), actor,
+    });
+  },
+};
+
+/* ── Payroll run (MOD-17) ───────────────────────────────────────────────────── */
+const PAYROLL = {
+  module: "MOD-17",
+  action: "approve",
+  label: "Payroll",
+  async describe(client, id) {
+    const run = await one(client, "SELECT * FROM payroll_run WHERE payroll_run_id = $1", [id]);
+    if (!run) throw new AppError("NOT_FOUND", "Payroll run not found", 404);
+    if (!["VALIDATED", "DISBURSED"].includes(run.status)) {
+      throw new AppError("BAD_STATE", "Validate the payroll before asking for its payment", 422);
+    }
+    // What 422 holds for this run: the net pay the posting credited it with.
+    const posting = require("../../hr/payroll/payroll.posting");
+    const { rows: items } = await client.query("SELECT * FROM payroll_run_item WHERE payroll_run_id = $1", [id]);
+    const payable = round2(posting.entryLines(items)
+      .filter((l) => l.account_code === "422")
+      .reduce((s, l) => s + Number(l.credit || 0), 0));
+    return {
+      entity_id: run.entity_id,
+      currency: "XAF",
+      beneficiary: "Staff, payroll " + run.period_code,
+      label: "Payroll " + run.period_code,
+      total: payable,
+      paid_outside: run.status === "DISBURSED" ? payable : 0,
+      lines: [{ label: "Net pay " + run.period_code, settle_account: await account(client, "payroll_payable", "422") }],
+    };
+  },
+  async onPaid(client, { sourceId, fullyPaid, actor }) {
+    if (!fullyPaid) return;
+    const payroll = require("../../hr/payroll/payroll.service");
+    await payroll.markPaid(client, { id: sourceId, actor });
+  },
+};
+
+/* ── Salary advance (MOD-17) ────────────────────────────────────────────────── */
+const SALARY_ADVANCE = {
+  module: "MOD-17",
+  action: "approve",
+  label: "Salary advance",
+  async describe(client, id) {
+    const a = await one(client,
+      `SELECT a.*, e.full_name FROM salary_advance a LEFT JOIN employee e ON e.employee_id = a.employee_id
+        WHERE a.salary_advance_id = $1`, [id]);
+    if (!a) throw new AppError("NOT_FOUND", "Salary advance not found", 404);
+    // Only the kinds that hand money over. Damage, overpayment and "other" are
+    // deductions of money already owed: nothing is paid out for them.
+    if (!["ADVANCE", "ACOMPTE", "LOAN"].includes(a.kind || "ADVANCE")) {
+      throw new AppError("NOTHING_TO_PAY", "This deduction recovers money already owed. Nothing is paid out for it", 422);
+    }
+    if (!["ACTIVE", "SUSPENDED"].includes(a.status)) {
+      throw new AppError("BAD_STATE", "Only an active advance can be paid out", 422);
+    }
+    return {
+      entity_id: a.entity_id,
+      currency: "XAF",
+      beneficiary: a.full_name || null,
+      label: "Salary advance " + (a.full_name || ""),
+      total: round2(a.amount),
+      paid_outside: 0,
+      lines: [{ label: "Salary advance " + (a.full_name || ""), settle_account: await account(client, "staff_advance", "4211") }],
+    };
+  },
+  async onPaid() {},
+};
+
+/* ── Loan instalment (Financing, MOD-53) ────────────────────────────────────── */
+const LOAN_REPAYMENT = {
+  module: "MOD-53",
+  action: "edit",
+  label: "Loan repayment",
+  // Each instalment is its own request: "paid in full" is that request's own
+  // amount, never the whole loan.
+  perRequest: true,
+  async describe(client, id, { principalPart = 0, interestPart = 0, asked = null } = {}) {
+    const eng = await one(client, "SELECT * FROM debt_engagement WHERE debt_engagement_id = $1", [id]);
+    if (!eng) throw new AppError("NOT_FOUND", "Debt engagement not found", 404);
+    if (eng.status !== "ACTIVE") throw new AppError("NOT_ACTIVE", "Only an active loan can be repaid", 422);
+    const principal = round2(principalPart);
+    const interest = round2(interestPart);
+    if (!(principal + interest > 0)) {
+      throw new AppError("BAD_AMOUNT", "Say how much of this instalment is principal and how much is interest", 422);
+    }
+    const repaid = await one(client, "SELECT COALESCE(SUM(principal_part), 0) AS p FROM debt_repayment WHERE debt_engagement_id = $1", [id]);
+    // Principal already asked for but not yet repaid: a request's Principal line.
+    const pending = asked ? round2(asked.principal_pending || 0) : 0;
+    const left = round2(Number(eng.principal) - Number(repaid.p) - pending);
+    if (principal > left + 0.005) {
+      throw new AppError("OVER_PRINCIPAL", `Only ${left} of the principal is left to repay`, 422, { principal_left: left });
+    }
+    const lines = [];
+    if (principal > 0) lines.push({ label: "Principal", budget_amount: principal, settle_account: eng.coa_code || await account(client, "loan", "162") });
+    if (interest > 0) lines.push({ label: "Interest", budget_amount: interest, settle_account: await account(client, "loan_interest", "671") });
+    return {
+      entity_id: eng.entity_id,
+      dossier_id: eng.dossier_id || null,
+      currency: eng.currency || "XAF",
+      beneficiary: eng.lender_name || eng.lender_kind,
+      label: "Loan repayment " + (eng.lender_name || eng.lender_kind),
+      // An instalment is its own request: the loan is not a single debt to
+      // "request in full", so the amount is exactly what was asked.
+      total: round2(principal + interest),
+      paid_outside: 0,
+      per_request: true,
+      lines,
+    };
+  },
+  async onPaid(client, { sourceId, shares, paidOn, entry, actor }) {
+    const debt = require("../../finance/debt/debt.service");
+    const part = (label) => round2(shares.filter((s) => s.line.label === label).reduce((a, s) => a + s.amount, 0));
+    await debt.recordRepayment(client, {
+      id: sourceId, principalPart: part("Principal"), interestPart: part("Interest"),
+      paidOn, entryId: entry.entry_id, actor,
+    });
+  },
+};
+
+/* ── Tax return (Tax Center, MOD-07) ────────────────────────────────────────── */
+const TAX = {
+  module: "MOD-07",
+  action: "edit",
+  label: "Tax",
+  async describe(client, id, { amount = null } = {}) {
+    const d = await one(client, "SELECT * FROM tax_declaration WHERE tax_declaration_id = $1", [id]);
+    if (!d) throw new AppError("NOT_FOUND", "Tax declaration not found", 404);
+    if (!["APPROVED", "FILED", "PAID"].includes(d.status)) {
+      throw new AppError("BAD_STATE", "Approve or file the declaration before asking for its payment", 422);
+    }
+    const due = d.amount_due === null || d.amount_due === undefined ? round2(amount) : round2(d.amount_due);
+    if (!(due > 0)) throw new AppError("NOTHING_DUE", "This declaration has no amount due. Enter the amount to pay", 422);
+    const [role, fallback] = TAX_ROLE[d.kind] || ["tax_other", "641"];
+    return {
+      entity_id: d.entity_id,
+      currency: "XAF",
+      beneficiary: d.kind === "CNPS" || d.kind === "DIPE" ? "CNPS" : "Tax authority",
+      label: d.kind + " " + d.period_code,
+      total: due,
+      paid_outside: d.status === "PAID" ? due : 0,
+      lines: [{ label: d.kind + " " + d.period_code, settle_account: await account(client, role, fallback) }],
+    };
+  },
+  async onPaid(client, { sourceId, fullyPaid, paidOn, actor }) {
+    if (!fullyPaid) return;
+    const before = await one(client, "SELECT * FROM tax_declaration WHERE tax_declaration_id = $1", [sourceId]);
+    const { rows: [row] } = await client.query(
+      "UPDATE tax_declaration SET status = 'PAID', paid_on = $2, updated_at = now() WHERE tax_declaration_id = $1 RETURNING *",
+      [sourceId, paidOn],
+    );
+    await audit(client, { actorUserId: actor.user_id || null, action: "tax_declaration.paid", moduleKey: "MOD-07", entityRef: "tax_declaration:" + sourceId, before, after: row });
+  },
+};
+
+/* ── Client refund against a credit note (Billing, MOD-51) ──────────────────── */
+const CLIENT_REFUND = {
+  module: "MOD-51",
+  action: "edit",
+  label: "Client refund",
+  async describe(client, id) {
+    const cn = await one(client,
+      `SELECT i.*, COALESCE(c.trading_name, c.name, c.legal_name) AS client_name
+         FROM invoice i LEFT JOIN client_master c ON c.client_id = i.client_id
+        WHERE i.invoice_id = $1 AND i.type = 'CREDIT_NOTE'`, [id]);
+    if (!cn) throw new AppError("NOT_FOUND", "Credit note not found", 404);
+    if (cn.status !== "POSTED_LOCKED") throw new AppError("BAD_STATE", "Post the credit note before refunding it", 422);
+    return {
+      entity_id: cn.entity_id,
+      currency: cn.currency || "XAF",
+      beneficiary: cn.client_name || null,
+      label: "Refund of credit note " + (cn.doc_number || ""),
+      total: round2(cn.total_ttc),
+      paid_outside: 0,
+      // The credit note left the client with a credit balance on 4111; the
+      // refund clears it.
+      lines: [{ label: "Refund of credit note " + (cn.doc_number || ""), settle_account: await account(client, "customer", "4111") }],
+    };
+  },
+  async onPaid() {},
+};
+
+/* ── Asset purchase (Assets, MOD-54) ────────────────────────────────────────── */
+const ASSET_PURCHASE = {
+  module: "MOD-54",
+  action: "edit",
+  label: "Asset purchase",
+  async describe(client, id) {
+    const a = await one(client, "SELECT * FROM asset WHERE asset_id = $1", [id]);
+    if (!a) throw new AppError("NOT_FOUND", "Asset not found", 404);
+    if (!a.coa_asset_code) throw new AppError("NO_ASSET_ACCOUNT", "Give the asset its account before paying for it", 422);
+    return {
+      entity_id: a.entity_id,
+      currency: "XAF",
+      beneficiary: null,
+      label: "Asset " + a.label,
+      total: round2(a.acquisition_cost),
+      paid_outside: 0,
+      lines: [{ label: a.label, settle_account: a.coa_asset_code }],
+    };
+  },
+  async onPaid() {},
+};
+
+/**
+ * A bank charge, interest or direct debit found at reconciliation (TRX-35).
+ * Raised by `recordAfterTheFact`, never from a button on a source, so it has no
+ * `describe`: the statement line is its whole description.
+ */
+const BANK_CHARGE = { module: "MOD-09", action: "edit", label: "Bank charge" };
+
+const SOURCES = {
+  SUPPLIER_INVOICE, PAYROLL, SALARY_ADVANCE, LOAN_REPAYMENT, TAX, CLIENT_REFUND, ASSET_PURCHASE, BANK_CHARGE,
+};
+
+function sourceFor(kind) {
+  const s = SOURCES[String(kind || "").toUpperCase()];
+  if (!s || !s.describe) throw new AppError("BAD_SOURCE_KIND", `"${kind}" cannot ask for a payment from its own screen`, 422);
+  return s;
+}
+
+/** Audit the source's side of a payment, so its own history says it was paid. */
+async function noteOnSource(client, { kind, sourceId, cr, amount, actor }) {
+  await emitEvent(client, {
+    eventTypeKey: "payment_request.source_paid", moduleKey: "MOD-49",
+    entityRef: String(kind).toLowerCase() + ":" + sourceId, actorUserId: actor.user_id || null,
+    payload: { cash_request_id: cr.cash_request_id, amount },
+  });
+  await audit(client, {
+    actorUserId: await resolveActorId(client, actor.user_id), action: "payment_request.source_paid", moduleKey: "MOD-49",
+    entityRef: String(kind).toLowerCase() + ":" + sourceId, after: { cash_request_id: cr.cash_request_id, doc_number: cr.doc_number, amount },
+  });
+}
+
+module.exports = { SOURCES, sourceFor, noteOnSource, TAX_ROLE };

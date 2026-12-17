@@ -28,14 +28,6 @@ module.exports = {
     }
     res.json({ data });
   }),
-  pay: asyncHandler(async (req, res) => {
-    const b = req.body;
-    const data = await req.tenantDb((c) => service.pay(c, {
-      supplierInvoiceId: req.params.id, amount: b.amount, entityId: b.entity_id, entryDate: b.entry_date,
-      treasuryAccountId: b.treasury_account_id, treasuryCoa: b.treasury_coa, note: b.note, actor: actor(req), ip: req.ip,
-    }));
-    res.json({ data });
-  }),
   reverse: asyncHandler(async (req, res) => {
     const b = req.body;
     const data = await req.tenantDb((c) => service.reverse(c, { supplierInvoiceId: req.params.id, reason: b.reason, entryDate: b.entry_date, actor: actor(req), ip: req.ip }));
