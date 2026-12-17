@@ -44,6 +44,8 @@ jest.mock("../../src/modules/costing/cash_request/cash_request.service", () => (
   transition: jest.fn(async (_c, opts) => opts),
   acknowledgeReceipt: jest.fn(async (_c, opts) => opts),
   justify: jest.fn(async (_c, opts) => opts),
+  submitJustification: jest.fn(async (_c, opts) => opts),
+  attachReceipt: jest.fn(async (_c, opts) => opts),
 }));
 jest.mock("../../src/modules/costing/cash_request/cash_request.repo", () => ({
   getCR: jest.fn(),
@@ -92,7 +94,10 @@ describe("the /mine routes carry no grant, and read the owner from the session",
     const routes = code("costing", "regie", "regie.routes.js");
     const lines = routeLines(routes);
     const mineLines = lines.filter((l) => l.includes('"/mine'));
-    expect(mineLines.length).toBe(6);
+    // GET /mine, /mine/cash-boxes, /mine/:id, the receipt upload and the
+    // declaration (15570). Nothing here retires: the holder only declares.
+    expect(mineLines.length).toBe(5);
+    expect(routes).not.toMatch(/"\/mine\/:id\/(retire|return-cash)"/);
     for (const l of mineLines) expect(l).not.toMatch(/requirePermission/);
     expect(routes.indexOf('"/mine/:id"')).toBeLessThan(routes.indexOf('"/:id"'));
     for (const l of lines.filter((x) => !x.includes('"/mine'))) expect(l).toMatch(/requirePermission\(MODULE/);
@@ -100,7 +105,7 @@ describe("the /mine routes carry no grant, and read the owner from the session",
 
   test("/regie/mine: every holder action passes the session's user", () => {
     const ctl = code("costing", "regie", "regie.controller.js");
-    for (const fn of ["mineGet", "mineRetire", "mineReturnCash", "mineProof"]) {
+    for (const fn of ["mineGet", "mineClaim", "mineProof"]) {
       const at = ctl.indexOf(fn + ":");
       expect(at).toBeGreaterThan(-1);
       expect(ctl.slice(at, at + 220)).toMatch(/holder\(req\)/);
@@ -228,5 +233,37 @@ describe("the self-service bodies", () => {
   test("a purchase request's requester is never read from the body", () => {
     const pv = require("../../src/modules/procurement/purchase_request/purchase_request.validator");
     expect(pv.schemas.mineCreate.parse({ requested_by: OTHER, justification: "x" })).toEqual({ justification: "x" });
+  });
+});
+
+/* ── 15570: justifying from My Requests submits, it never posts ───────────── */
+
+describe("my justification goes to Finance", () => {
+  test("justifying my own request SUBMITS it: the posting path is never called, and no date or entity of mine reaches it", async () => {
+    crRepo.getCR.mockResolvedValue({ cash_request_id: CR_ID, requested_by: ME });
+    await mine.justify({}, { user_id: ME }, CR_ID, {
+      lines: [{ cash_request_line_id: FILE, spent_amount: 10 }], entry_date: "2020-01-01", entity_id: FILE,
+    });
+    expect(crService.justify).not.toHaveBeenCalled();
+    const opts = crService.submitJustification.mock.calls[0][1];
+    expect(opts).toMatchObject({ id: CR_ID, actor: { user_id: ME } });
+    expect(opts).not.toHaveProperty("entryDate");
+    expect(opts).not.toHaveProperty("entityId");
+  });
+
+  test("someone else's request cannot be justified or given a receipt", async () => {
+    crRepo.getCR.mockResolvedValue({ cash_request_id: CR_ID, requested_by: OTHER });
+    await expect(mine.justify({}, { user_id: ME }, CR_ID, { lines: [] })).rejects.toMatchObject({ status: 404 });
+    await expect(mine.receipt({}, { user_id: ME }, CR_ID, { file: {} })).rejects.toMatchObject({ status: 404 });
+    expect(crService.submitJustification).not.toHaveBeenCalled();
+    expect(crService.attachReceipt).not.toHaveBeenCalled();
+  });
+
+  test("the requester's justify body takes no date, no entity and no new lines", () => {
+    const { schemas } = require("../../src/modules/costing/cash_request/cash_request.validator");
+    const line = { cash_request_line_id: FILE, spent_amount: 5 };
+    expect(schemas.mineJustify.safeParse({ lines: [line] }).success).toBe(true);
+    expect(schemas.mineJustify.safeParse({ lines: [line], entry_date: "2020-01-01" }).success).toBe(false);
+    expect(schemas.mineJustify.safeParse({ lines: [{ label: "New", spent_amount: 5 }] }).success).toBe(false);
   });
 });

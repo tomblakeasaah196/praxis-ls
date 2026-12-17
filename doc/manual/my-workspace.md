@@ -1572,14 +1572,25 @@ operations file is accounted for on the file's budget reconciliation instead.
 
 1. Open the paid request and press **Justify**.
 2. For each line, enter what was actually spent.
-3. If you spent less than you were given, return the rest first ([Return Unspent Cash](#ws-my-requests-return)).
-4. Press **Justify**.
+3. For each line that spent money, press **Attach Receipt** and choose the receipt: a PDF, an image, Word
+   or Excel, up to 15 MB. **Submit for Checking** stays greyed out until every such line has one.
+4. If you spent less than you were given, declare the rest as returned first
+   ([Return Unspent Cash](#ws-my-requests-return)).
+5. Press **Submit for Checking**. **With Finance for checking** shows on the request.
+
+Nothing is recorded yet. Someone in Finance other than you checks each line against its receipt. When they
+confirm it, the advance is cleared. If they send it back, their reason shows under
+**Justification sent back**: correct it and press **Justify Again**.
 
 ## Cash Advances {#ws-my-requests-advances screen=/workspace/my-requests?view=advances}
 
 **Cash Advances** lists the cash you were given and have still to account for: its **Reference**, when it
 was **Issued**, what is left **To Justify**, and the **Window** before it is overdue. Press a row to open
 the advance: what was issued, justified and returned, and every receipt or return recorded on it.
+
+A receipt or a return you declare is checked by Finance before it is recorded. Until then it shows under
+**Declarations** as **Waiting for Finance**, and you can declare only what is left after it. Finance then
+confirms it, and it moves to the **Retirement Ledger**, or sends it back as **Sent Back** with its reason.
 
 ### Record a Receipt {#ws-my-requests-receipt}
 
@@ -1589,7 +1600,9 @@ the advance: what was issued, justified and returned, and every receipt or retur
 3. In **Operations File**, choose the file the money was spent on. The list holds the files you work on.
 4. Under **Proof Document**, press **Attach the receipt or invoice** and choose the file: a PDF, an image,
    Word or Excel, up to 15 MB.
-5. Press **Record retirement**. The receipt is uploaded, and the advance's open balance goes down.
+   The document is required.
+5. Press **Submit for Checking**. The receipt is uploaded and goes to Finance. The advance's open balance
+   goes down when Finance confirms it.
 
 A proof you filed shows as **Filed**. Finance opens it from its own register.
 
@@ -1598,8 +1611,8 @@ A proof you filed shows as **Filed**. Finance opens it from its own register.
 1. Open the advance and press **Return Unspent Cash**.
 2. In **Cash Box**, choose where you hand the cash back.
 3. Enter the **Amount**, or leave it blank to return the whole open balance.
-4. Press **Return cash**. The cash goes back into that box in the books, and the advance's open balance
-   goes down.
+4. Press **Submit for Checking**. Hand the cash in at that box. Once Finance confirms it arrived, it goes
+   back into the box in the books and the advance's open balance goes down.
 
 A query, a write-off and anything else that gives up on the money are Finance's to decide, so they are not
 offered to you here.

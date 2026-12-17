@@ -4,9 +4,10 @@
  * My Requests (TRX-72, TRX-73): the services behind a cash advance holder's own
  * actions and a requester's own purchase requests. The routes are ungated (see
  * my-requests-self-scope.test.js), so these rules are the whole of the access
- * control: someone else's advance or request answers 404, a holder can record
- * a receipt or return cash but never write off, and a purchase request is
- * always raised in the session's name.
+ * control: someone else's advance or request answers 404, a holder can DECLARE
+ * a receipt or returned cash (15570) but never write off, what they declare
+ * posts only when someone else confirms it, and a purchase request is always
+ * raised in the session's name.
  *
  * DB-free. The services' own repos run against a stub client; everything they
  * would post or notify through is mocked.
@@ -47,7 +48,7 @@ describe("a cash advance holder's own actions", () => {
   test("someone else's advance is not found", async () => {
     const c = stub([{ regie_advance_id: ADV, holder_user_id: OTHER, state: "ISSUED" }]);
     await expect(regie.mineGet(c, ME, ADV)).rejects.toMatchObject({ status: 404 });
-    await expect(regie.mineReturnCash(c, ME, { advanceId: ADV, amount: 1, treasuryAccountId: ADV })).rejects.toMatchObject({ status: 404 });
+    await expect(regie.mineClaim(c, ME, { advanceId: ADV, kind: "CASH_RETURN", amount: 1, treasuryAccountId: ADV })).rejects.toMatchObject({ status: 404 });
   });
 
   test("no session is never a holder", async () => {
@@ -63,7 +64,7 @@ describe("a cash advance holder's own actions", () => {
   test("a holder cannot write their own advance off", async () => {
     const c = stub([{ regie_advance_id: ADV, holder_user_id: ME, state: "QUERIED" }]);
     await expect(
-      regie.mineRetire(c, ME, { advanceId: ADV, kind: "WRITE_OFF", amount: 10 }),
+      regie.mineClaim(c, ME, { advanceId: ADV, kind: "WRITE_OFF", amount: 10 }),
     ).rejects.toMatchObject({ status: 403, code: "NOT_YOURS_TO_DECIDE" });
   });
 
@@ -73,6 +74,47 @@ describe("a cash advance holder's own actions", () => {
       regie.mineProof(c, ME, { advanceId: ADV, file: { buffer: Buffer.from("x") } }),
     ).rejects.toMatchObject({ status: 404 });
     expect(c.calls).toHaveLength(1);
+  });
+
+  test("a declaration posts nothing: it is inserted as a claim, and no retirement or entry is written", async () => {
+    const ej = require("../../src/modules/finance/journal_entry/journal_entry.service");
+    const rows = [{
+      regie_advance_id: ADV, holder_user_id: ME, state: "ISSUED", amount: 100, justified_amount: 0, returned_amount: 0, t: 0,
+      treasury_account_id: ADV, coa_code: "5711", kind: "CASH", is_active: true, label: "Till",
+    }];
+    const c = stub(rows);
+    await regie.mineClaim(c, ME, { advanceId: ADV, kind: "CASH_RETURN", amount: 40, treasuryAccountId: ADV, actor: { user_id: ME } });
+    expect(c.calls.some((q) => /INSERT INTO "?regie_claim"?/i.test(q.text))).toBe(true);
+    expect(c.calls.some((q) => /regie_retirement/i.test(q.text) && /INSERT/i.test(q.text))).toBe(false);
+    expect(ej.buildAndInsert).not.toHaveBeenCalled();
+  });
+
+  test("a holder cannot declare more than is left once their earlier declarations count", async () => {
+    const c = stub([{ regie_advance_id: ADV, holder_user_id: ME, state: "ISSUED", amount: 100, justified_amount: 0, returned_amount: 0, t: 70 }]);
+    await expect(
+      regie.mineClaim(c, ME, { advanceId: ADV, kind: "CASH_RETURN", amount: 40, treasuryAccountId: ADV }),
+    ).rejects.toMatchObject({ code: "OVER_CLAIMED" });
+  });
+
+  test("a receipt needs its document", async () => {
+    const c = stub([{ regie_advance_id: ADV, holder_user_id: ME, state: "ISSUED", amount: 100, justified_amount: 0, returned_amount: 0, t: 0 }]);
+    await expect(
+      regie.mineClaim(c, ME, { advanceId: ADV, kind: "RECEIPT", amount: 10, dossierId: OTHER }),
+    ).rejects.toMatchObject({ code: "RECEIPT_REQUIRED" });
+  });
+
+  test("the holder, and whoever declared it, cannot decide their own declaration; a decided one stays decided", async () => {
+    const claim = { regie_claim_id: OTHER, regie_advance_id: ADV, status: "PENDING", submitted_by: OTHER, holder_user_id: ME };
+    await expect(regie.returnClaim(stub([claim]), { claimId: OTHER, reason: "No", actor: { user_id: ME } }))
+      .rejects.toMatchObject({ status: 403, code: "NOT_YOURS_TO_CONFIRM" });
+    await expect(regie.returnClaim(stub([claim]), { claimId: OTHER, reason: "No", actor: { user_id: OTHER } }))
+      .rejects.toMatchObject({ status: 403, code: "NOT_YOURS_TO_CONFIRM" });
+    await expect(regie.returnClaim(stub([{ ...claim, status: "CONFIRMED" }]), { claimId: OTHER, reason: "No", actor: { user_id: ADV } }))
+      .rejects.toMatchObject({ status: 409, code: "CLAIM_DECIDED" });
+    const c = stub([claim]);
+    await regie.returnClaim(c, { claimId: OTHER, reason: "Wrong box", actor: { user_id: ADV } });
+    const upd = c.calls.find((q) => /UPDATE regie_claim/.test(q.text));
+    expect(upd.params.slice(1, 4)).toEqual(["RETURNED", ADV, "Wrong box"]);
   });
 
   test("the cash boxes offered are open cash boxes with a ledger account, and no balance", async () => {

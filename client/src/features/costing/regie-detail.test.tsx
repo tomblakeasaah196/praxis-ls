@@ -220,3 +220,54 @@ describe("returning unspent cash (TRX-41)", () => {
     postSpy.mockRestore();
   });
 });
+
+describe("checking what a holder declared (15570)", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  const claim = {
+    regie_claim_id: "c-1",
+    regie_advance_id: "r-1",
+    kind: "RECEIPT",
+    amount: 20000,
+    dossier_id: "d-1",
+    proof_vault_id: "vault-1",
+    status: "PENDING",
+    submitted_by: "u-holder",
+    submitted_by_name: "Awa Holder",
+    submitted_at: "2026-12-10T09:00:00Z",
+  };
+
+  it("offers Finance Confirm and Send Back, and sends back with the reason", async () => {
+    const user = userEvent.setup();
+    const spy = vi.spyOn(apiClient, "tenant");
+    renderScreen(<RegieDetail advanceId="r-1" />, {
+      routes: routes({ "/regie/r-1": { ...ADVANCE, claims: [claim] } }),
+    });
+    expect(await screen.findByText("Waiting for Finance")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Confirm" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Open Receipt" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Send Back" }));
+    await user.type(await screen.findByLabelText(/^reason/i), "Wrong file");
+    const dialogs = await screen.findAllByRole("dialog");
+    const ask = dialogs[dialogs.length - 1];
+    const buttons = Array.from(ask.querySelectorAll("button")).filter((b) => b.textContent === "Send Back");
+    await user.click(buttons[buttons.length - 1]);
+    await waitFor(() => {
+      const call = spy.mock.calls.find(
+        ([p, o]) => String(p) === "/regie/claims/c-1/return" && (o as { method?: string })?.method === "POST",
+      );
+      expect(call?.[1]).toMatchObject({ body: { reason: "Wrong file" } });
+    });
+    spy.mockRestore();
+  });
+
+  it("offers nothing to decide once a declaration is confirmed", async () => {
+    renderScreen(<RegieDetail advanceId="r-1" />, {
+      routes: routes({ "/regie/r-1": { ...ADVANCE, claims: [{ ...claim, status: "CONFIRMED" }] } }),
+    });
+    expect(await screen.findByText("Confirmed")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Send Back" })).not.toBeInTheDocument();
+  });
+});

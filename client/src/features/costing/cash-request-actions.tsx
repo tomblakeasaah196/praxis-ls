@@ -37,6 +37,57 @@ import type { Entity } from "@/lib/masterdata-api";
 import * as api from "@/lib/costing-api";
 import { useCan, useCanMove } from "@/lib/route-access";
 import { transitionActions } from "@praxis/shared";
+import { FilePicker, UploadList } from "@/components/ui/image-upload";
+import { useUpload } from "@/lib/use-upload";
+
+/** The vault's COST_PROOF rule (document_vault.controller.js): the same files
+ *  an advance's receipt takes. */
+const RECEIPT_ACCEPT = ".pdf,.png,.jpg,.jpeg,.webp,.doc,.docx,.xls,.xlsx";
+const RECEIPT_MAX_BYTES = 15 * 1024 * 1024;
+
+/**
+ * One line's receipt, uploaded as soon as it is picked (15570). The vault
+ * files it against this request, which is what the server checks before it
+ * accepts it on a justification: a document filed elsewhere is refused.
+ */
+function LineReceipt({
+  requestId,
+  label,
+  port,
+  onDoc,
+}: {
+  requestId: string;
+  label: string;
+  port: api.CashRequestPort;
+  onDoc: (docId: string | null) => void;
+}) {
+  const upload = useUpload<{ doc_id: string }>({
+    profile: "document",
+    maxBytes: RECEIPT_MAX_BYTES,
+    send: (file, ctx) => port.uploadReceipt!(requestId, file, ctx),
+  });
+  const done = upload.items.find((it) => it.state === "success" && it.result)?.result?.doc_id ?? null;
+  const report = React.useRef(onDoc);
+  report.current = onDoc;
+  React.useEffect(() => {
+    report.current(done);
+  }, [done]);
+  return (
+    <div className="space-y-1.5">
+      {upload.items.length === 0 && (
+        <FilePicker
+          variant="inline"
+          accept={RECEIPT_ACCEPT}
+          onPaste={false}
+          onPick={(files) => void upload.pick(files)}
+          label={`${tr("Receipt")}: ${label}`}
+          trigger={tr("Attach Receipt")}
+        />
+      )}
+      <UploadList items={upload.items} onRemove={upload.remove} onRetry={upload.retry} />
+    </div>
+  );
+}
 
 /**
  * Disburse an APPROVED request from a chosen paying account (TRX-01, TRX-32).
@@ -216,6 +267,12 @@ export function DisburseForm({
  * Justify a DISBURSED request: actual spend per line, which retires the linked
  * advance in the same transaction.
  *
+ * TWO HANDS (15570). From My Requests the requester only SUBMITS: what each
+ * line spent and, on an overhead advance, the receipt for it. Nothing posts;
+ * the request waits in Finance's To Check queue until someone other than the
+ * requester confirms it, which is when the advance is retired. Finance's own
+ * entry here still posts at once, with its date.
+ *
  * The lines are loaded from the request so the user fills in `spent_amount`
  * against the budget they asked for, rather than retyping the breakdown. The
  * budget column is shown read-only beside it because "what did you actually
@@ -236,6 +293,12 @@ export function JustifyForm({
   const [detail, setDetail] = React.useState<api.CashRequestDetail | null>(null);
   const [lines, setLines] = React.useState<api.CashLine[]>([]);
   const [entryDate, setEntryDate] = React.useState(todayISO());
+  const self = port.self === true;
+  // Receipts per line are the holder's evidence for Finance. An overhead
+  // advance has no operations file to carry them, so each spent line needs
+  // its own (the server refuses RECEIPT_REQUIRED otherwise).
+  const overhead = !!request.regie_advance_id && !request.dossier_id;
+  const receipts = self && !!port.uploadReceipt;
   const [busy, setBusy] = React.useState(false);
   const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState<string | null>(null);
@@ -265,6 +328,12 @@ export function JustifyForm({
     setLines((ls) =>
       ls.map((l, j) => (j === i ? { ...l, spent_amount: spent } : l)),
     );
+  const setProof = (i: number, docId: string | null) =>
+    setLines((ls) =>
+      ls.map((l, j) => (j === i ? { ...l, proof_vault_id: docId } : l)),
+    );
+  const missingReceipt =
+    self && overhead && lines.some((l) => Number(l.spent_amount || 0) > 0 && !l.proof_vault_id);
 
   const budget = lines.reduce((s, l) => s + Number(l.budget_amount || 0), 0);
   const spent = lines.reduce((s, l) => s + Number(l.spent_amount || 0), 0);
@@ -278,13 +347,15 @@ export function JustifyForm({
     try {
       await port.justify(request.cash_request_id, {
         lines: lines.map((l) => ({
+          cash_request_line_id: l.cash_request_line_id,
+          proof_vault_id: l.proof_vault_id ?? null,
           dictionary_item_id: l.dictionary_item_id ?? null,
           label: l.label,
           budget_amount: Number(l.budget_amount || 0),
           spent_amount: Number(l.spent_amount || 0),
           is_disbursement: l.is_disbursement === true,
         })),
-        entry_date: entryDate,
+        entry_date: self ? undefined : entryDate,
       });
       onSaved();
       onClose();
@@ -300,8 +371,12 @@ export function JustifyForm({
       open
       size="wide"
       onClose={onClose}
-      title={tr("Justify cash request")}
-      description="Records what was actually spent and retires the régie advance this request drew on."
+      title={self ? tr("Submit Justification") : tr("Justify cash request")}
+      description={
+        self
+          ? tr("Say what each line actually spent. Finance checks it against your receipts before the advance is cleared; nothing is recorded until then.")
+          : "Records what was actually spent and retires the régie advance this request drew on."
+      }
     >
       <form className="space-y-4" onSubmit={submit}>
         {unspent > 0 && (
@@ -323,6 +398,7 @@ export function JustifyForm({
                     {tr("Budget")}
                   </th>
                   <th className="py-2 text-right font-medium">{tr("Spent")}</th>
+                  {receipts && <th className="py-2 pl-3 font-medium">{tr("Receipt")}</th>}
                 </tr>
               </thead>
               <tbody>
@@ -343,6 +419,16 @@ export function JustifyForm({
                         aria-label={`${tr("Spent")} — ${l.label || i + 1}`}
                       />
                     </td>
+                    {receipts && (
+                      <td className="py-2 pl-3">
+                        <LineReceipt
+                          requestId={request.cash_request_id}
+                          label={l.label || String(i + 1)}
+                          port={port}
+                          onDoc={(docId) => setProof(i, docId)}
+                        />
+                      </td>
+                    )}
                   </tr>
                 ))}
               </tbody>
@@ -355,25 +441,33 @@ export function JustifyForm({
                   <td className="num py-2 text-right tabular-nums">
                     {money(spent)}
                   </td>
+                  {receipts && <td />}
                 </tr>
               </tfoot>
             </table>
           </div>
         )}
-        <div className="grid gap-4 lg:grid-cols-2">
-          <Field label={tr("Date")} required>
-            <DateField
-              value={entryDate}
-              onChange={setEntryDate}
-            />
-          </Field>
-        </div>
+        {!self && (
+          <div className="grid gap-4 lg:grid-cols-2">
+            <Field label={tr("Date")} required>
+              <DateField
+                value={entryDate}
+                onChange={setEntryDate}
+              />
+            </Field>
+          </div>
+        )}
+        {missingReceipt && (
+          <Callout tone="info">
+            {tr("Attach a receipt for every line that spent money. Finance checks each one.")}
+          </Callout>
+        )}
         {error && <ErrorState message={error} />}
         <FormButtons
           busy={busy}
-          disabled={busy || loading || lines.length === 0}
+          disabled={busy || loading || lines.length === 0 || missingReceipt}
           onCancel={onClose}
-          saveLabel={tr("Justify")}
+          saveLabel={self ? tr("Submit for Checking") : tr("Justify")}
         />
       </form>
     </Modal>

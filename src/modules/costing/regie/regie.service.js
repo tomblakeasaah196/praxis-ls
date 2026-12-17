@@ -298,7 +298,8 @@ async function retire(client, opts) {
  * treasury account, so the box's balance and the ledger agree; the 571
  * grouping a setting used to name is not postable on a fresh chart (13960).
  */
-async function returnCash(client, { advanceId, amount, treasuryAccountId, entryDate = null, memo = null, actor = {}, ip = null }) {
+/** The box returned cash goes into: open, and with its own ledger account. */
+async function cashBox(client, treasuryAccountId) {
   if (!treasuryAccountId) throw new AppError("CASH_BOX_REQUIRED", "Pick the cash box the money goes back into", 422);
   const { rows: [box] } = await client.query(
     "SELECT treasury_account_id, coa_code, is_active, entity_id, label, kind FROM treasury_account WHERE treasury_account_id = $1",
@@ -307,6 +308,11 @@ async function returnCash(client, { advanceId, amount, treasuryAccountId, entryD
   if (!box) throw new AppError("NOT_FOUND", "Cash box not found", 404);
   if (box.is_active === false) throw new AppError("ACCOUNT_INACTIVE", `${box.label} is closed`, 422);
   if (!box.coa_code) throw new AppError("NO_LEDGER_ACCOUNT", `${box.label} has no ledger account. Set one on the account first.`, 422);
+  return box;
+}
+
+async function returnCash(client, { advanceId, amount, treasuryAccountId, entryDate = null, memo = null, actor = {}, ip = null }) {
+  const box = await cashBox(client, treasuryAccountId);
   return retire(client, {
     advanceId, kind: "CASH_RETURN", amount, entryDate, memo,
     debitAccount: box.coa_code, treasuryAccountId: box.treasury_account_id,
@@ -537,6 +543,7 @@ async function get(client, id) {
   const today = new Date().toISOString().slice(0, 10);
   const pol = await policy(client);
   advance.retirements = await repo.listRetirements(client, id);
+  advance.claims = await repo.listClaims(client, id);
   advance.open_balance = rules.openBalance(advance);
   advance.amount_xaf = amountXaf(advance);
   advance.days_to_window = rules.daysToWindow(advance, today);
@@ -605,21 +612,32 @@ async function kpis(client, q = {}) {
     "SELECT amount, justified_amount, returned_amount, issued_on, policy_window_days, state "
       + "FROM regie_advance WHERE state <> 'JUSTIFIED'",
   );
-  return rules.advanceKpis(rows, today);
+  const { rows: [c] } = await client.query(
+    "SELECT COUNT(*)::int AS n FROM regie_claim WHERE status = 'PENDING'",
+  );
+  return { ...rules.advanceKpis(rows, today), claims_to_check: Number((c && c.n) || 0) };
 }
 
 /* ── The holder's own advance (My Requests, TRX-73) ─────────────────────────
  *
- * The person holding an advance justifies it and brings back what they did
- * not spend, from My Workspace, with no MOD-49 grant: it is their own money to
- * account for, and the receipt and the box are both on the record for Finance
- * to check. Each function below is the Finance one, behind one rule: the
- * advance must be the caller's. Anything else answers 404, so an id that is
- * not yours cannot be told apart from one that does not exist. Write-off,
- * query and un-age stay Finance's decisions.
+ * The person holding an advance accounts for it from My Workspace, with no
+ * MOD-49 grant, and every function below is behind one rule: the advance must
+ * be the caller's. Anything else answers 404, so an id that is not yours
+ * cannot be told apart from one that does not exist.
+ *
+ * ── THE HOLDER DECLARES, FINANCE CONFIRMS (15570) ──────────────────────────
+ *
+ * #937 let the holder RETIRE their own advance from here: a receipt posted the
+ * expense and cleared the advance, returned cash raised a cash box's balance,
+ * each on the holder's word, with the receipt optional and the date theirs.
+ * So a receipt or returned cash is now a CLAIM (regie_claim, PENDING) that
+ * posts nothing. Finance confirms it, which runs the same `retireCore` Finance
+ * would have run, under Finance's name; or sends it back with a reason. The
+ * person confirming can be neither the holder nor whoever declared it.
  */
 const notYours = () => new AppError("NOT_FOUND", "Cash advance not found", 404);
 const sameUser = (a, b) => !!a && !!b && String(a).toLowerCase() === String(b).toLowerCase();
+const round2 = (n) => Math.round(Number(n || 0) * 100) / 100;
 
 async function assertHolder(client, holderUserId, advanceId) {
   if (!holderUserId) throw notYours();
@@ -633,18 +651,133 @@ async function mineGet(client, holderUserId, advanceId) {
   return get(client, advanceId);
 }
 
-/** A receipt against my own advance. Only a receipt: giving money up is Finance's. */
-async function mineRetire(client, holderUserId, opts) {
-  await assertHolder(client, holderUserId, opts.advanceId);
-  if (opts.kind !== "RECEIPT") {
-    throw new AppError("NOT_YOURS_TO_DECIDE", "Only Finance can write off an advance. Record a receipt, or return the cash.", 403);
-  }
-  return retire(client, { ...opts, kind: "RECEIPT" });
+/** What the holder has declared on an advance and Finance has not yet decided. */
+async function pendingClaimsTotal(client, advanceId, kind = null) {
+  const { rows: [r] } = await client.query(
+    "SELECT COALESCE(SUM(amount), 0) AS t FROM regie_claim WHERE regie_advance_id = $1 AND status = 'PENDING'"
+      + (kind ? " AND kind = $2" : ""),
+    kind ? [advanceId, kind] : [advanceId],
+  );
+  return round2(r && r.t);
 }
 
-async function mineReturnCash(client, holderUserId, opts) {
-  await assertHolder(client, holderUserId, opts.advanceId);
-  return returnCash(client, opts);
+/**
+ * A receipt or returned cash, declared by the holder against their own
+ * advance. Posts nothing: Finance confirms it.
+ */
+async function mineClaim(client, holderUserId, { advanceId, kind, amount, dossierId = null, proofVaultId = null, treasuryAccountId = null, memo = null, actor = {}, ip = null }) {
+  const advance = await assertHolder(client, holderUserId, advanceId);
+  if (kind !== "RECEIPT" && kind !== "CASH_RETURN") {
+    throw new AppError("NOT_YOURS_TO_DECIDE", "Only Finance can write off an advance. Declare a receipt, or the cash you returned.", 403);
+  }
+  const amt = round2(amount);
+  const left = round2(rules.openBalance(advance) - (await pendingClaimsTotal(client, advanceId)));
+  if (!(amt > 0)) throw new AppError("BAD_AMOUNT", "The amount must be more than zero", 422);
+  if (amt > left + 0.005) {
+    throw new AppError("OVER_CLAIMED", `Only ${left} of this advance is left to account for, once what you already declared is counted.`, 422);
+  }
+
+  if (kind === "RECEIPT") {
+    if (!dossierId) throw new AppError("OPS_CONTEXT_REQUIRED", "Choose the operations file the receipt belongs to", 422);
+    if (!proofVaultId) throw new AppError("RECEIPT_REQUIRED", "Attach the receipt. Finance checks the amount against it.", 422);
+    const myFiles = require("../my_payment_request/my_payment_request.repo");
+    if (!(await myFiles.worksOn(client, holderUserId, dossierId))) {
+      throw new AppError("NOT_YOUR_FILE", "Choose a file you work on. Ask Finance to record a receipt for any other file.", 403);
+    }
+    const { rows: [doc] } = await client.query(
+      "SELECT entity_ref FROM document_vault WHERE doc_id = $1",
+      [proofVaultId],
+    );
+    if (!doc || doc.entity_ref !== ref(advanceId)) {
+      throw new AppError("RECEIPT_NOT_THIS_ADVANCE", "Attach the receipt to this advance, then declare it.", 422);
+    }
+  } else {
+    const box = await cashBox(client, treasuryAccountId);
+    if (box.kind !== "CASH") throw new AppError("NOT_A_CASH_BOX", `${box.label} is not a cash box`, 422);
+  }
+
+  const claim = await repo.insertClaim(client, {
+    regie_advance_id: advanceId, kind, amount: amt,
+    dossier_id: kind === "RECEIPT" ? dossierId : null,
+    proof_vault_id: kind === "RECEIPT" ? proofVaultId : null,
+    treasury_account_id: kind === "CASH_RETURN" ? treasuryAccountId : null,
+    memo, submitted_by: holderUserId,
+  });
+  await audit(client, {
+    actorUserId: actor.user_id || null, action: "regie.claim_submitted", moduleKey: events.MODULE,
+    entityRef: ref(advanceId), after: claim, ip,
+  });
+  return get(client, advanceId);
+}
+
+async function claimForDecision(client, claimId, actor) {
+  const claim = await repo.getClaimForUpdate(client, claimId);
+  if (!claim) throw new AppError("NOT_FOUND", "Declaration not found", 404);
+  if (claim.status !== "PENDING") throw new AppError("CLAIM_DECIDED", "This declaration has already been decided", 409);
+  const advance = await repo.get(client, claim.regie_advance_id);
+  const me = actor && actor.user_id;
+  if (!me || sameUser(me, claim.submitted_by) || sameUser(me, advance && advance.holder_user_id)) {
+    throw new AppError("NOT_YOURS_TO_CONFIRM", "Someone other than the holder checks what they declared.", 403);
+  }
+  return claim;
+}
+
+/** Finance confirms a declaration: the retirement it describes posts now. */
+async function confirmClaim(client, { claimId, entryDate = null, actor = {}, ip = null }) {
+  const pol = await policy(client);
+  await client.query("BEGIN");
+  try {
+    const claim = await claimForDecision(client, claimId, actor);
+    const common = {
+      advanceId: claim.regie_advance_id, amount: Number(claim.amount), memo: claim.memo,
+      entryDate, actor, ip, policy: pol,
+    };
+    let result;
+    if (claim.kind === "RECEIPT") {
+      result = await retireCore(client, {
+        ...common, kind: "RECEIPT", dossierId: claim.dossier_id, proofVaultId: claim.proof_vault_id,
+      });
+    } else {
+      const box = await cashBox(client, claim.treasury_account_id);
+      result = await retireCore(client, {
+        ...common, kind: "CASH_RETURN",
+        debitAccount: box.coa_code, treasuryAccountId: box.treasury_account_id, entityId: box.entity_id || null,
+      });
+    }
+    await repo.decideClaim(client, claimId, {
+      status: "CONFIRMED", decided_by: await resolveActorId(client, actor.user_id),
+      regie_retirement_id: result.retirement.regie_retirement_id,
+    });
+    await audit(client, {
+      actorUserId: actor.user_id || null, action: "regie.claim_confirmed", moduleKey: events.MODULE,
+      entityRef: ref(claim.regie_advance_id), after: { regie_claim_id: claimId, kind: claim.kind, amount: claim.amount }, ip,
+    });
+    await client.query("COMMIT");
+    return get(client, claim.regie_advance_id);
+  } catch (err) {
+    await client.query("ROLLBACK");
+    throw err;
+  }
+}
+
+/** Finance sends a declaration back to the holder, with the reason. */
+async function returnClaim(client, { claimId, reason, actor = {}, ip = null }) {
+  await client.query("BEGIN");
+  try {
+    const claim = await claimForDecision(client, claimId, actor);
+    await repo.decideClaim(client, claimId, {
+      status: "RETURNED", decided_by: await resolveActorId(client, actor.user_id), decision_reason: reason,
+    });
+    await audit(client, {
+      actorUserId: actor.user_id || null, action: "regie.claim_returned", moduleKey: events.MODULE,
+      entityRef: ref(claim.regie_advance_id), after: { regie_claim_id: claimId, reason }, ip,
+    });
+    await client.query("COMMIT");
+    return get(client, claim.regie_advance_id);
+  } catch (err) {
+    await client.query("ROLLBACK");
+    throw err;
+  }
 }
 
 /**
@@ -684,5 +817,5 @@ async function mineProof(client, holderUserId, { advanceId, dossierId = null, fi
 module.exports = {
   issueWithin, retire, retireCore, returnCash, query, writeOff, unage, ageOne, ageDue,
   get, list, watchlist, mine, policy, kpis,
-  assertHolder, mineGet, mineRetire, mineReturnCash, cashBoxes, mineProof,
+  assertHolder, mineGet, mineClaim, confirmClaim, returnClaim, pendingClaimsTotal, cashBoxes, mineProof,
 };

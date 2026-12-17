@@ -4,6 +4,7 @@
 const service = require("./my_payment_request.service");
 const { asyncHandler, AppError } = require("../../../utils/errors");
 const { enqueueDocument } = require("../../../services/documents/generate");
+const { readUpload } = require("../../../shared/http/upload.middleware");
 
 // The person signed in. Never a body or query field: the session decides whose rows.
 const actor = (req) => req.user || { user_id: null };
@@ -42,6 +43,13 @@ module.exports = {
   }),
   acknowledge: asyncHandler(async (req, res) =>
     res.json({ data: await req.tenantDb((c) => service.acknowledge(c, actor(req), req.params.id, req.params.paymentId)) })),
+  // Submits what was spent for Finance to check; posts nothing (15570).
   justify: asyncHandler(async (req, res) =>
     res.json({ data: await req.tenantDb((c) => service.justify(c, actor(req), req.params.id, req.body)) })),
+  receipt: asyncHandler(async (req, res) => {
+    const data = await req.tenantDb((c) => service.receipt(c, actor(req), req.params.id, {
+      file: readUpload(req), slug: req.tenant && req.tenant.slug,
+    }));
+    res.status(201).json({ data });
+  }),
 };

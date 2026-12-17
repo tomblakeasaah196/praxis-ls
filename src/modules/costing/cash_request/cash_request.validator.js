@@ -111,6 +111,10 @@ const schemas = {
   // a date. Both optional: entity_id falls back to the one stored on the advance
   // (10717), entry_date to today.
   justify: z.object({ lines: z.array(line), entity_id: z.string().guid().optional(), entry_date: d.optional() }),
+  // 15570: Finance confirms a submitted justification (the date and entity it
+  // posts under are Finance's), or sends it back with a reason.
+  confirmJustification: z.object({ entity_id: z.string().guid().optional(), entry_date: d.optional() }),
+  returnJustification: z.object({ reason: z.string().trim().min(1).max(2000) }),
 };
 /*
  * My Requests (TRX-70 to TRX-73): the same shapes, narrowed to what a person
@@ -120,6 +124,19 @@ const schemas = {
  */
 schemas.mineCreate = schemas.create.omit({ requested_by: true, is_cash_advance: true, costing_id: true });
 schemas.mineUpdate = schemas.update;
+/*
+ * 15570: what a requester submits for Finance to check. Only how much each
+ * approved line spent and its receipt: no date, no entity, no new lines. The
+ * posting's date and entity are Finance's, chosen when they confirm.
+ */
+schemas.mineJustify = z.object({
+  lines: z.array(z.object({
+    cash_request_line_id: z.string().guid(),
+    spent_amount: z.number().min(0),
+    proof_vault_id: z.string().guid().optional().nullable(),
+  }).strict()).min(1),
+}).strict();
+schemas.mineReceipt = z.object({}).strict();
 schemas.mineTransition = schemas.transition
   .pick({ entity_id: true, date: true, over_budget_reason: true })
   .extend({ to: z.enum(["SUBMITTED", "DRAFT"]) });
@@ -136,6 +153,8 @@ module.exports = {
   requestPayment: mw("requestPayment"), cashAdvance: mw("cashAdvance"), afterTheFact: mw("afterTheFact"),
   mineCreate: mw("mineCreate"), mineUpdate: mw("mineUpdate"), mineTransition: mw("mineTransition"),
   mineAcknowledge: mw("mineAcknowledge"),
+  mineJustify: mw("mineJustify"), mineReceipt: mw("mineReceipt"),
+  confirmJustification: mw("confirmJustification"), returnJustification: mw("returnJustification"),
   REQUESTABLE,
   schemas,
 };

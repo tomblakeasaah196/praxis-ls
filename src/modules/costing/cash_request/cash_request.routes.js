@@ -114,5 +114,11 @@ router.post("/:id/close-balance", requirePermission(MODULE, "approve"), requireC
 // collected.
 router.post("/:id/payments/:paymentId/receipt", requirePermission(MODULE, "edit"), validator.acknowledge, controller.acknowledge);
 router.post("/:id/justify", requirePermission(MODULE, "edit"), validator.justify, controller.justify);
+// 15570: a requester's submitted justification is CHECKED by Finance before it
+// posts. Confirming is the finance check of what was spent against its
+// receipts, so `validate` (the finance visa, 12771); the service also refuses
+// the requester, the submitter and the advance's holder.
+router.post("/:id/justification/confirm", requirePermission(MODULE, "validate"), validator.confirmJustification, controller.confirmJustification);
+router.post("/:id/justification/return", requirePermission(MODULE, "validate"), validator.returnJustification, controller.returnJustification);
 
 module.exports = { basePath: "/cash-requests", feature: "costing", router };

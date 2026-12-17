@@ -112,7 +112,32 @@ const mineProof = z
   .object({ dossier_id: z.union([z.string().guid(), z.literal("")]).optional() })
   .strict();
 
+/*
+ * 15570: what the holder declares against their own advance. Per kind: a
+ * receipt names its file and the receipt filed on the advance; returned cash
+ * names its box. No date and no entity: the posting is Finance's, when it
+ * confirms.
+ */
+const mineClaim = z.discriminatedUnion("kind", [
+  z.object({
+    kind: z.literal("RECEIPT"),
+    amount: z.number().positive(),
+    dossier_id: z.string().guid(),
+    proof_vault_id: z.string().guid(),
+    memo: z.string().max(2000).optional(),
+  }).strict(),
+  z.object({
+    kind: z.literal("CASH_RETURN"),
+    amount: z.number().positive(),
+    treasury_account_id: z.string().guid(),
+    memo: z.string().max(2000).optional(),
+  }).strict(),
+]);
+const confirmClaim = z.object({ entry_date: DATE.optional() }).strict();
+const returnClaim = z.object({ reason: z.string().trim().min(1).max(2000) }).strict();
+
 const schemas = {
+  mineClaim, confirmClaim, returnClaim,
   retire, query: queryAdvance, mineProof, writeOff, unage, ageDue, returnCash,
   aiRetire, aiQuery, aiWriteOff, aiUnage, aiReturnCash,
 };
@@ -125,6 +150,9 @@ const mw = (k) => (req, _res, next) => {
 };
 
 module.exports = {
+  mineClaim: mw("mineClaim"),
+  confirmClaim: mw("confirmClaim"),
+  returnClaim: mw("returnClaim"),
   returnCash: mw("returnCash"),
   retire: mw("retire"),
   mineProof: mw("mineProof"),

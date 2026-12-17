@@ -128,6 +128,30 @@ function lineFields(l, lineNo) {
  * pointing at the same budget line produce one edit and one insert rather than
  * two edits of the same row.
  */
+/**
+ * A line may draw only on its OWN request's costing (15570).
+ *
+ * `costing_line_id` came straight from the payload, and nothing checked it
+ * against the request: a line naming a budget line on another file's costing
+ * was stored, and its claim then counted against that file's budget rather
+ * than this one's. My Requests (#937) opened the payload to every employee,
+ * which turned an unlikely mistake into something anyone could do.
+ */
+async function assertLinesOnCosting(client, costingId, lines = []) {
+  const ids = [...new Set((lines || []).map((l) => l && l.costing_line_id).filter(Boolean))];
+  if (!ids.length) return;
+  if (!costingId) {
+    throw new AppError("LINE_NOT_ON_COSTING", "This request has no costing, so a line cannot draw on a budget line", 422);
+  }
+  const { rows } = await client.query(
+    "SELECT costing_line_id FROM costing_line WHERE costing_id = $1 AND costing_line_id = ANY($2::uuid[])",
+    [costingId, ids],
+  );
+  if (rows.length !== ids.length) {
+    throw new AppError("LINE_NOT_ON_COSTING", "A line draws on a budget line that is not on this request's costing", 422);
+  }
+}
+
 async function replaceLines(client, id, rawLines) {
   // Q17 — the catalogue's floor, applied HERE because this is the one function
   // every writer of lines goes through (create, edit, import). Defaulting it at
@@ -483,7 +507,10 @@ async function createDraft(client, { dossierId = null, costingId = null, request
       disbursement_method: method ? method.method : null,
       disbursement_details: JSON.stringify(method ? method.details : {}),
     });
-    if (lines.length) await checkProof(client, cr, await replaceLines(client, cr.cash_request_id, lines));
+    if (lines.length) {
+      await assertLinesOnCosting(client, cr.costing_id, lines);
+      await checkProof(client, cr, await replaceLines(client, cr.cash_request_id, lines));
+    }
     await audit(client, { actorUserId: actor.user_id || null, action: events.CREATED, moduleKey: events.MODULE, entityRef: ref(cr.cash_request_id), after: cr });
     if (inTransaction) return cr;
     await client.query("COMMIT");
@@ -529,7 +556,10 @@ async function updateDraft(client, { id, lines = null, patch = {}, actor: _actor
       if (cat === "OPS") { fields.cost_center = null; fields.overhead_justification = null; }
       if (cat === "OVH") { fields.dossier_id = null; }
     }
-    if (Array.isArray(lines)) await checkProof(client, cr, await replaceLines(client, id, lines));
+    if (Array.isArray(lines)) {
+      await assertLinesOnCosting(client, fields.costing_id !== undefined ? fields.costing_id : cr.costing_id, lines);
+      await checkProof(client, cr, await replaceLines(client, id, lines));
+    }
 
     /*
      * 12771 — the money, recomputed whenever anything it depends on moves: the
@@ -1334,6 +1364,166 @@ async function justify(client, { id, lines = [], entityId = null, entryDate = nu
   } catch (err) { await client.query("ROLLBACK"); throw err; }
 }
 
+/* ═════════════ The requester declares, Finance confirms (15570) ═══════════
+ *
+ * `justify` above POSTS: on an overhead cash advance it retires the advance,
+ * debiting each line's expense and crediting 5811. My Requests (#937) gave the
+ * requester that route for their own request, so the person who spent the
+ * money could clear their own advance, with the receipt only advisory (the
+ * proof gate moved to the file reconciliation, which an overhead advance never
+ * reaches) and the date theirs to pick. An advance becomes spending when
+ * receipts justify it (guide §2.2, D6), and that is someone else's call.
+ *
+ * So from My Requests the requester only SUBMITS: what they spent per line and
+ * a receipt for each line with spending. Nothing posts. Finance then CONFIRMS,
+ * which is `justify` itself, run on the submitted lines by someone who is
+ * neither the requester, nor the submitter, nor the holder of the advance; or
+ * SENDS IT BACK with a reason. The request stays DISBURSED (or CLOSED_SHORT)
+ * while it waits: the waiting is the `justification_submitted_at` stamp, not a
+ * status, because cash_request may only gain plain columns (13791).
+ */
+const sameUser = (a, b) => !!a && !!b && String(a).toLowerCase() === String(b).toLowerCase();
+
+/** The receipts must be ones filed against this request or its advance. */
+async function assertProofsBelong(client, cr, lines) {
+  const ids = [...new Set(lines.map((l) => l.proof_vault_id).filter(Boolean))];
+  if (!ids.length) return;
+  const { rows } = await client.query(
+    "SELECT doc_id, entity_ref FROM document_vault WHERE doc_id = ANY($1::uuid[])",
+    [ids],
+  );
+  const own = new Set([ref(cr.cash_request_id), cr.regie_advance_id ? "regie_advance:" + cr.regie_advance_id : null].filter(Boolean));
+  const ok = new Set(rows.filter((r) => own.has(r.entity_ref)).map((r) => String(r.doc_id)));
+  if (ids.some((d) => !ok.has(String(d)))) {
+    throw new AppError("RECEIPT_NOT_THIS_REQUEST", "A receipt is not one attached to this request. Attach it here, then submit again.", 422);
+  }
+}
+
+async function submitJustification(client, { id, lines = [], actor = {}, ip = null }) {
+  const cr = await repo.getCR(client, id);
+  if (!cr) throw new AppError("NOT_FOUND", "Cash request not found", 404);
+  assertTransition(cr.status, "JUSTIFIED");
+  if (cr.justification_submitted_at) {
+    throw new AppError("ALREADY_SUBMITTED", "Finance already has this justification. Wait for them to confirm it or send it back.", 409);
+  }
+
+  await client.query("BEGIN");
+  try {
+    if (lines.length) await applySpend(client, id, lines);
+    const all = await repo.listLines(client, id);
+    const spent = sumField(all, "spent_amount");
+
+    // An overhead advance is the one this posts against on confirmation, so it
+    // is the one held to a receipt per line and to the advance's balance. An
+    // operations file's advance is retired on its Budget Reconciliation, which
+    // keeps the proof gate (13801).
+    if (cr.regie_advance_id && !cr.dossier_id) {
+      const missing = all.find((l) => Number(l.spent_amount || 0) > 0 && !l.proof_vault_id);
+      if (missing) {
+        throw new AppError("RECEIPT_REQUIRED", `Attach the receipt for "${missing.label || "Line"}". Finance checks each amount against its receipt.`, 422);
+      }
+      await assertProofsBelong(client, cr, all);
+      const { rows: [adv] } = await client.query(
+        "SELECT amount, justified_amount, returned_amount FROM regie_advance WHERE regie_advance_id = $1",
+        [cr.regie_advance_id],
+      );
+      const open = adv ? round2(Number(adv.amount) - Number(adv.justified_amount) - Number(adv.returned_amount)) : 0;
+      const declared = await regie.pendingClaimsTotal(client, cr.regie_advance_id);
+      if (spent > round2(open - declared) + 0.005) {
+        throw new AppError("OVER_SPENT", `The lines add up to ${spent}, more than the ${round2(open - declared)} left on the advance.`, 422);
+      }
+      const pol = await regie.policy(client);
+      const left = round2(open - declared - spent);
+      if (left > 0.005 && !pol.allowPartialJustification) {
+        throw new AppError(
+          "ADVANCE_NOT_CLEARED",
+          `${left} of this advance is not accounted for. Return the unspent cash on the advance first, then submit.`,
+          422,
+        );
+      }
+    }
+
+    const updated = await repo.update(client, id, {
+      justification_submitted_at: new Date().toISOString(),
+      justification_submitted_by: await resolveActorId(client, actor.user_id),
+      justification_returned_at: null,
+      justification_return_reason: null,
+    });
+    await audit(client, { actorUserId: actor.user_id || null, action: events.JUSTIFICATION_SUBMITTED, moduleKey: events.MODULE, entityRef: ref(id), after: { spent }, ip });
+    await client.query("COMMIT");
+    return updated;
+  } catch (err) { await client.query("ROLLBACK"); throw err; }
+}
+
+/** Nobody confirms money they asked for, spent, or declared. */
+async function assertNotTheirOwn(client, cr, actor) {
+  const holder = cr.regie_advance_id
+    ? (await client.query("SELECT holder_user_id FROM regie_advance WHERE regie_advance_id = $1", [cr.regie_advance_id])).rows[0]?.holder_user_id
+    : null;
+  const me = actor && actor.user_id;
+  if (!me || [cr.requested_by, cr.justification_submitted_by, holder].some((u) => sameUser(u, me))) {
+    throw new AppError("NOT_YOURS_TO_CONFIRM", "Someone other than the person who asked for or spent this money checks its justification.", 403);
+  }
+}
+
+async function confirmJustification(client, { id, entityId = null, entryDate = null, actor = {}, ip = null }) {
+  const cr = await repo.getCR(client, id);
+  if (!cr) throw new AppError("NOT_FOUND", "Cash request not found", 404);
+  if (!cr.justification_submitted_at) {
+    throw new AppError("NOTHING_TO_CONFIRM", "No justification is waiting on this request.", 409);
+  }
+  await assertNotTheirOwn(client, cr, actor);
+  // Returned cash the holder declared is not on the advance until Finance
+  // confirms it, and `justify` refuses an advance that does not net to zero.
+  if (cr.regie_advance_id && (await regie.pendingClaimsTotal(client, cr.regie_advance_id, "CASH_RETURN")) > 0) {
+    throw new AppError("CONFIRM_RETURN_FIRST", "The holder also returned cash on this advance. Confirm it on the advance first.", 422);
+  }
+  // The submitted lines, as stored: `applySpend` keeps each line's receipt
+  // when the payload does not name one, so they carry through to the posting.
+  const lines = (await repo.listLines(client, id)).map((l) => ({
+    cash_request_line_id: l.cash_request_line_id,
+    spent_amount: Number(l.spent_amount || 0),
+  }));
+  return justify(client, { id, lines, entityId, entryDate, actor, ip });
+}
+
+async function returnJustification(client, { id, reason, actor = {}, ip = null }) {
+  const cr = await repo.getCR(client, id);
+  if (!cr) throw new AppError("NOT_FOUND", "Cash request not found", 404);
+  if (!cr.justification_submitted_at) {
+    throw new AppError("NOTHING_TO_CONFIRM", "No justification is waiting on this request.", 409);
+  }
+  await assertNotTheirOwn(client, cr, actor);
+  const updated = await repo.update(client, id, {
+    justification_submitted_at: null,
+    justification_submitted_by: null,
+    justification_returned_at: new Date().toISOString(),
+    justification_return_reason: reason,
+  });
+  await audit(client, { actorUserId: actor.user_id || null, action: events.JUSTIFICATION_RETURNED, moduleKey: events.MODULE, entityRef: ref(id), after: { reason }, ip });
+  return updated;
+}
+
+/**
+ * A receipt the requester files against their own request, before submitting
+ * its justification. The vault's cost proof rules: PDF, image, Word or Excel,
+ * 15 MB, contents checked.
+ */
+async function attachReceipt(client, { id, file, slug, actor = {} }) {
+  const cr = await repo.getCR(client, id);
+  if (!cr) throw new AppError("NOT_FOUND", "Cash request not found", 404);
+  if (!file) throw new AppError("BAD_FILE", "Choose the receipt to attach", 400);
+  const vault = require("../../vault/document_vault/document_vault.service");
+  const { COST_PROOF_TYPES, COST_PROOF_MAX_BYTES } = require("../../vault/document_vault/document_vault.types");
+  const doc = await vault.createDocument(client, {
+    entityRef: ref(id), docType: "COST_PROOF", file, dossierId: cr.dossier_id || null,
+    originalName: file.originalname || null, fileContext: "Payment request receipt",
+    maxBytes: COST_PROOF_MAX_BYTES, allowedTypes: COST_PROOF_TYPES, sniff: true,
+    slug, actor,
+  });
+  return { doc_id: doc.doc_id, file_name: doc.file_name || file.originalname || null };
+}
+
 /**
  * Settle a partly-funded request at what was actually paid, and give the unpaid
  * commitment back to the budget (12771, owner decision Q15).
@@ -1731,6 +1921,7 @@ onApproved.register("cash_request", async (client, { id, actor }) => {
 
 module.exports = {
   createDraft, updateDraft, transition, disburse, disburseWithin, justify, importCostingLines,
+  submitJustification, confirmJustification, returnJustification, attachReceipt, assertLinesOnCosting,
   closeBalance, acknowledgeReceipt, get, list, kpis,
   requestPayment, recordAfterTheFact, recordLoss, setCashAdvance, payingAccounts,
   /*
