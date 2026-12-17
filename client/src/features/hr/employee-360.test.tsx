@@ -22,6 +22,7 @@
  * Both fail on the old code; the second is the one whose failure message reads
  * like the bug report.
  */
+import * as React from "react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -39,6 +40,7 @@ const updateEmployee = vi.fn();
 const employeeDocuments = vi.fn();
 const addEmployeeDocument = vi.fn();
 const updateEmployeeDocument = vi.fn();
+const employeePapers = vi.fn();
 
 vi.mock("@/lib/hr-api", async () => {
   const actual = await vi.importActual<typeof import("@/lib/hr-api")>("@/lib/hr-api");
@@ -49,11 +51,14 @@ vi.mock("@/lib/hr-api", async () => {
     addEmployeeDocument: (...a: unknown[]) => addEmployeeDocument(...a),
     updateEmployeeDocument: (...a: unknown[]) => updateEmployeeDocument(...a),
     employeeReadinessRequirements: async () => REQUIREMENTS,
+    employeePapers: (...a: unknown[]) => employeePapers(...a),
+    employeeReadiness: async () => null,
+    employeeAccount: async () => null,
   };
 });
 
 import * as api from "@/lib/hr-api";
-import { EditEmployeeForm, LiveCopyNotice, ProfilePanel } from "./employee-360";
+import { EditEmployeeForm, EmployeeDetail, LiveCopyNotice, ProfilePanel } from "./employee-360";
 
 /**
  * The server's requirement list, as `GET /employees/readiness-requirements`
@@ -458,5 +463,51 @@ describe("Edit employee: mobile money payout", () => {
     await user.click(screen.getByRole("button", { name: /Save changes/ }));
     await waitFor(() => expect(updateEmployee).toHaveBeenCalled());
     expect(updateEmployee.mock.calls[0][1].bank_block).toBeUndefined();
+  });
+});
+
+/* EMP-13 (found on LIVE, 17/12/2026): on one person's Documents tab, picking
+ * another person left their Documents empty until the tab was left and
+ * reopened. The list follows the person, not the tab. */
+describe("Employee 360: Documents follows the person picked", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    employeePapers.mockResolvedValue({ state: null, items: [], to_check: [], requests: [], email: null, link_expires_at: null });
+    employeeDocuments.mockImplementation(async (id: string) => [
+      {
+        document_id: `doc-${id}`,
+        employee_id: id,
+        document_type_code: "EMP_CV",
+        document_type_name: id === "emp-1" ? "CV of the first" : "CV of the second",
+        has_file: false,
+      },
+    ]);
+  });
+
+  it("shows the second person's documents without leaving the tab", async () => {
+    const SECOND = { employee_id: "emp-2", full_name: "Ada Second", status: "ACTIVE" } as api.Employee;
+    function Roster() {
+      const [who, setWho] = React.useState<api.Employee>(EMPLOYEE);
+      return (
+        <>
+          <button type="button" onClick={() => setWho(SECOND)}>
+            Pick Second
+          </button>
+          <EmployeeDetail employee={who} onChanged={() => {}} />
+        </>
+      );
+    }
+    renderScreen(<Roster />, { path: "/?tab=Documents" });
+    expect(await screen.findByText("CV of the first")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Pick Second" }));
+    expect(await screen.findByText("CV of the second")).toBeInTheDocument();
+    expect(screen.queryByText("CV of the first")).toBeNull();
+    expect(employeeDocuments).toHaveBeenCalledWith("emp-2");
+  });
+
+  it("leaves a cell empty, not a dash, when a document has no number or dates", async () => {
+    renderScreen(<EmployeeDetail employee={EMPLOYEE} onChanged={() => {}} />, { path: "/?tab=Documents" });
+    const row = (await screen.findByText("CV of the first")).closest("tr")!;
+    expect(row.textContent).not.toMatch(/\u2014/);
   });
 });

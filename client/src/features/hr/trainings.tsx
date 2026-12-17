@@ -607,21 +607,21 @@ function CompliancePanel() {
                 {
                   key: "name",
                   label: "Employee",
-                  render: (p) => <span className="font-medium text-foreground">{p.full_name || "—"}</span>,
+                  render: (p) => <span className="font-medium text-foreground">{p.full_name || ""}</span>,
                 },
-                { key: "role", label: "Role", render: (p) => <span className="text-muted-foreground">{p.job_title || "—"}</span> },
+                { key: "role", label: "Role", render: (p) => <span className="text-muted-foreground">{p.job_title || ""}</span> },
                 {
                   key: "last",
                   label: "Last Passed",
                   render: (p) => (
-                    <span className="num text-muted-foreground">{p.attended_on ? dateFmt(p.attended_on) : "—"}</span>
+                    <span className="num text-muted-foreground">{p.attended_on ? dateFmt(p.attended_on) : ""}</span>
                   ),
                 },
                 {
                   key: "exp",
                   label: "Expires",
                   render: (p) => (
-                    <span className="num text-muted-foreground">{p.expires_on ? dateFmt(p.expires_on) : "—"}</span>
+                    <span className="num text-muted-foreground">{p.expires_on ? dateFmt(p.expires_on) : ""}</span>
                   ),
                 },
                 {
@@ -686,7 +686,7 @@ export function TrainingsPage() {
       label: "Session",
       render: (t) => (
         <div className="min-w-0">
-          <p className="truncate font-medium text-foreground">{t.title || "—"}</p>
+          <p className="truncate font-medium text-foreground">{t.title || ""}</p>
           <p className="truncate text-xs text-muted-foreground">
             {t.mode ? MODE_LABEL[t.mode] || t.mode : ""}
             {t.location ? ` · ${t.location}` : ""}
@@ -699,13 +699,13 @@ export function TrainingsPage() {
       key: "when",
       label: "When",
       render: (t) => (
-        <span className="num text-muted-foreground">{t.starts_at ? dateTimeFmt(t.starts_at) : "—"}</span>
+        <span className="num text-muted-foreground">{t.starts_at ? dateTimeFmt(t.starts_at) : ""}</span>
       ),
     },
     {
       key: "fac",
       label: "Facilitator",
-      render: (t) => <span className="text-muted-foreground">{t.facilitator || t.facilitator_name || "—"}</span>,
+      render: (t) => <span className="text-muted-foreground">{t.facilitator || t.facilitator_name || ""}</span>,
     },
     {
       key: "roster",

@@ -484,6 +484,16 @@ export const en = {
     stockValueHint: "Own stock at cost — awaiting a valuation source",
   },
   strings: {
+    // EMP-11 (owner, 17/12/2026).
+    "Papers Checklist": "Papers Checklist",
+    "Recommended": "Recommended",
+    "Add {{name}}": "Add {{name}}",
+    "Find a Document": "Find a Document",
+    "No document type matches.": "No document type matches.",
+    "Pick Another Type": "Pick Another Type",
+    "Add to File": "Add to File",
+    "{{name}} added to the file.": "{{name}} added to the file.",
+    "PNG, JPG, WebP or PDF, up to 6 MB. A scan is optional.": "PNG, JPG, WebP or PDF, up to 6 MB. A scan is optional.",
     // ORG-03, REC-01/04, PSL-01 (review of 16/12/2026).
     "{{name}} moved to {{department}} and now reports to {{manager}}.": "{{name}} moved to {{department}} and now reports to {{manager}}.",
     "Also Report to {{name}}": "Also Report to {{name}}",
@@ -9625,6 +9635,16 @@ export const fr: Dict = {
     stockValueHint: "Stock propre au coût — en attente d'une source de valorisation",
   },
   strings: {
+    // EMP-11 (owner, 17/12/2026).
+    "Papers Checklist": "Liste des pièces",
+    "Recommended": "Recommandé",
+    "Add {{name}}": "Ajouter {{name}}",
+    "Find a Document": "Trouver un document",
+    "No document type matches.": "Aucun type de document ne correspond.",
+    "Pick Another Type": "Choisir un autre type",
+    "Add to File": "Ajouter au dossier",
+    "{{name}} added to the file.": "{{name}} ajouté au dossier.",
+    "PNG, JPG, WebP or PDF, up to 6 MB. A scan is optional.": "PNG, JPG, WebP ou PDF, jusqu'à 6 Mo. Le scan est facultatif.",
     // ORG-03, REC-01/04, PSL-01 (review of 16/12/2026).
     "{{name}} moved to {{department}} and now reports to {{manager}}.": "{{name}} a rejoint {{department}} et rend désormais compte à {{manager}}.",
     "Also Report to {{name}}": "Rendre aussi compte à {{name}}",

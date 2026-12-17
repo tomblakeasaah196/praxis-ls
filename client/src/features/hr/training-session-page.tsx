@@ -284,23 +284,23 @@ function Participants({
           <span className="text-muted-foreground">—</span>
         ),
     },
-    { key: "department", label: "Department", render: (a) => <span className="text-muted-foreground">{a.department || "—"}</span> },
-    { key: "role", label: "Role", render: (a) => <span className="text-muted-foreground">{a.job_title || "—"}</span> },
+    { key: "department", label: "Department", render: (a) => <span className="text-muted-foreground">{a.department || ""}</span> },
+    { key: "role", label: "Role", render: (a) => <span className="text-muted-foreground">{a.job_title || ""}</span> },
     {
       key: "joined",
       label: "Joined",
-      render: (a) => <span className="num text-muted-foreground">{a.joined_at ? dateTimeFmt(a.joined_at) : "—"}</span>,
+      render: (a) => <span className="num text-muted-foreground">{a.joined_at ? dateTimeFmt(a.joined_at) : ""}</span>,
     },
     {
       key: "left",
       label: "Left",
-      render: (a) => <span className="num text-muted-foreground">{a.left_at ? dateTimeFmt(a.left_at) : "—"}</span>,
+      render: (a) => <span className="num text-muted-foreground">{a.left_at ? dateTimeFmt(a.left_at) : ""}</span>,
     },
     {
       key: "time",
       label: "Time In",
       className: "num text-right",
-      render: (a) => durationLabel(minutesBetween(a.joined_at, a.left_at || t.closed_at)) || "—",
+      render: (a) => durationLabel(minutesBetween(a.joined_at, a.left_at || t.closed_at)) || "",
     },
     {
       key: "attendance",
@@ -319,7 +319,7 @@ function Participants({
       label: "Certificate Expires",
       render: (a) =>
         a.certificate_expires_on ? (
-          <span className="num text-muted-foreground">{dateFmt(a.certificate_expires_on)}</span>
+          <span className="num text-muted-foreground">{a.certificate_expires_on ? dateFmt(a.certificate_expires_on) : ""}</span>
         ) : a.certificate_issued_on ? (
           <span className="text-muted-foreground">{tr("Never lapses")}</span>
         ) : (

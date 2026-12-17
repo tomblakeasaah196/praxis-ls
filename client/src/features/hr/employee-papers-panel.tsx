@@ -11,6 +11,11 @@
  *     Accept / Reject decide it. A rejection's reason is what they read.
  *
  * Nothing here blocks anything: it is a status and a to-do list.
+ *
+ * It is the tab's ONE checklist (EMP-11, owner 17/12/2026): the required
+ * papers, then the recommended ones the company list does not already name
+ * (CV, Passport photograph, Bank RIB), each with its status and an Add on a
+ * missing one. The single Add Document button sits beside Request Documents.
  */
 import * as React from "react";
 import { tr, tv } from "@/lib/i18n";
@@ -32,6 +37,8 @@ import { usePrompt } from "@/components/ui/use-prompt";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { useToast } from "@/components/ui/toast";
 import { PAPERS_STATE_LABEL, PAPERS_STATE_TONE } from "./employee-papers-model";
+import { WIZARD_DOC_SLOTS } from "./employee-form-model";
+import { AddDocumentPanel } from "./employee-document-add";
 
 const STATUS_LABEL: Record<api.PaperStatus, string> = {
   OK: "On File",
@@ -55,18 +62,35 @@ const STATUS_TONE: Record<api.PaperStatus, Tone> = {
 };
 /** A paper worth asking for again: not on file, lapsed or lapsing, and not already asked. */
 const ASKABLE = new Set<api.PaperStatus>(["MISSING", "EXPIRED", "EXPIRING"]);
+/** No usable copy on file, so the checklist offers Add on the row. */
+const ADDABLE = new Set<api.PaperStatus>(["MISSING", "EXPIRED", "REQUESTED", "REJECTED"]);
+
+/** A recommended paper's status, read from the person's documents. */
+function slotStatus(code: string, docs: api.EmployeeDocument[]): api.PaperStatus {
+  const held = docs.filter((d) => d.document_type_code === code);
+  if (held.length === 0) return "MISSING";
+  if (held.some((d) => d.source === "EMPLOYEE" && d.verification_status === "PENDING")) return "TO_CHECK";
+  const today = new Date().toISOString().slice(0, 10);
+  if (held.every((d) => d.expires_on && String(d.expires_on).slice(0, 10) < today)) return "EXPIRED";
+  return "OK";
+}
 
 export function EmployeePapersPanel({
   employeeId,
   canEdit,
+  docs = null,
   onChanged,
 }: {
   employeeId: string;
   canEdit: boolean;
+  /** The person's documents, for the recommended rows; null while loading. */
+  docs?: api.EmployeeDocument[] | null;
   onChanged: () => void;
 }) {
   const papers = useResource(() => api.employeePapers(employeeId), [employeeId]);
   const [asking, setAsking] = React.useState(false);
+  /** The Add Document panel: open with a type chosen, or on the list (null). */
+  const [adding, setAdding] = React.useState<{ code: string | null } | null>(null);
   const [sent, setSent] = React.useState<{ link_url: string | null; emailed_to: string | null } | null>(null);
   const [accepting, setAccepting] = React.useState<{ document_id: string; name: string; requires_expiry: boolean } | null>(null);
   const [error, setError] = React.useState<string | null>(null);
@@ -137,13 +161,35 @@ export function EmployeePapersPanel({
   const requiredIds = new Set(data.items.map((i) => i.document_type_id));
   const extraToCheck = data.to_check.filter((d) => !d.document_type_id || !requiredIds.has(d.document_type_id));
   const waiting = data.items.some((i) => i.status === "REQUESTED" || i.status === "REJECTED");
+  // The recommended rows: the staff-file slots the company list does not name.
+  // The driving licence is left to that list, which knows who drives.
+  const listed = new Set(data.items.map((i) => i.code));
+  const extras = docs
+    ? WIZARD_DOC_SLOTS.filter((s) => !("requiredWhen" in s && s.requiredWhen) && !listed.has(s.code)).map((s) => ({
+        code: s.code,
+        name: s.label,
+        required: s.required,
+        status: slotStatus(s.code, docs),
+      }))
+    : [];
+  // Missing papers asked of this person: first in Add Document's list.
+  const missing = new Set([
+    ...data.items.filter((i) => ADDABLE.has(i.status)).map((i) => i.code),
+    ...extras.filter((x) => x.required && x.status === "MISSING").map((x) => x.code),
+  ]);
+  const addButton = (code: string, name: string) =>
+    canEdit ? (
+      <Button size="sm" variant="outline" icon={null} aria-label={tv("Add {{name}}", { name: tr(name) })} onClick={() => setAdding({ code })}>
+        {tr("Add")}
+      </Button>
+    ) : null;
 
   return (
     <section className="space-y-3 rounded-lg border p-3" aria-labelledby={`papers-${employeeId}`}>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <h3 id={`papers-${employeeId}`} className="text-sm font-semibold">
-            {tr("Required Papers")}
+            {tr("Papers Checklist")}
           </h3>
           {data.state && <Pill tone={PAPERS_STATE_TONE[data.state]}>{tr(PAPERS_STATE_LABEL[data.state])}</Pill>}
         </div>
@@ -154,14 +200,17 @@ export function EmployeePapersPanel({
                 {tr("Copy Link")}
               </Button>
             )}
-            <Button size="sm" onClick={() => setAsking(true)}>
+            <Button size="sm" variant="outline" onClick={() => setAsking(true)}>
               {tr("Request Documents")}
+            </Button>
+            <Button size="sm" onClick={() => setAdding({ code: null })}>
+              {tr("Add Document")}
             </Button>
           </div>
         )}
       </div>
       {error && <ErrorState message={error} />}
-      {data.items.length === 0 ? (
+      {data.items.length === 0 && extras.length === 0 && extraToCheck.length === 0 ? (
         <p className="text-sm text-muted-foreground">{tr("No papers are required of this person.")}</p>
       ) : (
         <ul className="divide-y rounded-md border">
@@ -169,6 +218,7 @@ export function EmployeePapersPanel({
             <li key={i.document_type_id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2">
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-sm">{tr(i.name)}</span>
+                <span className="block text-label text-muted-foreground">{tr("Required")}</span>
                 {i.status === "REJECTED" && i.review_note && (
                   <span className="block truncate text-label text-muted-foreground">{i.review_note}</span>
                 )}
@@ -193,6 +243,19 @@ export function EmployeePapersPanel({
                     {tr("Stop Asking")}
                   </Button>
                 )}
+                {ADDABLE.has(i.status) && addButton(i.code, i.name)}
+              </span>
+            </li>
+          ))}
+          {extras.map((x) => (
+            <li key={x.code} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2">
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-sm">{tr(x.name)}</span>
+                <span className="block text-label text-muted-foreground">{x.required ? tr("Required") : tr("Recommended")}</span>
+              </span>
+              <span className="flex items-center gap-1">
+                <Pill tone={STATUS_TONE[x.status]}>{tr(STATUS_LABEL[x.status])}</Pill>
+                {ADDABLE.has(x.status) && addButton(x.code, x.name)}
               </span>
             </li>
           ))}
@@ -230,6 +293,18 @@ export function EmployeePapersPanel({
         />
       )}
       {sent && <SentDialog result={sent} onClose={() => setSent(null)} />}
+      {adding && (
+        <AddDocumentPanel
+          employeeId={employeeId}
+          initialCode={adding.code}
+          missing={missing}
+          onClose={() => setAdding(null)}
+          onSaved={() => {
+            setAdding(null);
+            refresh();
+          }}
+        />
+      )}
       {accepting && (
         <AcceptDialog
           employeeId={employeeId}
