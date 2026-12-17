@@ -9,7 +9,7 @@ import { renderHook, act, waitFor } from "@testing-library/react";
 
 const mockCalls: { status: string[] } = { status: [] };
 vi.mock("@/lib/api-client", () => ({
-  tenant: vi.fn(async (path: string, opts?: { method?: string }) => {
+  tenant: vi.fn(async (_path: string, opts?: { method?: string }) => {
     if (opts?.method === "POST") return { state: "waiting" };
     const next = mockCalls.status.shift() ?? "done";
     return next === "done" ? { state: "done", inserted: 12, fetched: 12 } : { state: next };
