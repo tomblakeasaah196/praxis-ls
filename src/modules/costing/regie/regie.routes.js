@@ -27,7 +27,7 @@ router.get("/mine", controller.mine);
 // returned cash only; write-off, query and un-age stay below, behind MOD-49.
 router.get("/mine/cash-boxes", controller.mineCashBoxes);
 router.get("/mine/:id", controller.mineGet);
-router.post("/mine/:id/proof", singleFile("file"), controller.mineProof);
+router.post("/mine/:id/proof", singleFile("file"), validator.mineProof, controller.mineProof);
 router.post("/mine/:id/retire", validator.retire, controller.mineRetire);
 router.post("/mine/:id/return-cash", validator.returnCash, controller.mineReturnCash);
 router.get("/:id", requirePermission(MODULE, "view"), controller.get);

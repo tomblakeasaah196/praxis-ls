@@ -237,7 +237,7 @@ export function CostingGatePanel({
         <span className="micro">
           {left > 0
             ? `${left} ${left === 1 ? tr("reminder") : tr("reminders")} ${tr("left today")} (${tr("max")} ${limit})`
-            : tr("No reminders left today — the count resets tomorrow.")}
+            : tr("No reminders left today. The count resets tomorrow.")}
         </span>
       </div>
     </Callout>
