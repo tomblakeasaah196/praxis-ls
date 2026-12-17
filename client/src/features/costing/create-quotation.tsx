@@ -19,8 +19,8 @@
  * opens the DRAFT. The workings are kept as a margin simulation behind the
  * scenes; nobody is walked through it.
  *
- * Offered on a costing that has been validated or approved (auditor default):
- * on any other the button is disabled and says why.
+ * Offered on an approved costing (E2E-02): on any other the button is
+ * disabled and says why.
  */
 import { AccessLink } from "@/components/ui/access-link";
 import * as React from "react";
@@ -52,10 +52,10 @@ const NONE = "__none__";
 
 /** Why the button is off, in the words the pricer needs. */
 function notReadyReason(status: string): string {
-  if (status === "DRAFT") return tr("Submit the costing for validation first — a quotation is created once it is validated or approved.");
-  if (status === "SUBMITTED_FOR_VALIDATION") return tr("Waiting for its validator — a quotation is created once the costing is validated or approved.");
+  if (status === "DRAFT" || status === "SUBMITTED_FOR_VALIDATION") return tr("Submit the costing for approval first. A quotation is created once it is approved.");
+  if (status === "SUBMITTED_FOR_APPROVAL") return tr("Waiting for approval. A quotation is created once the costing is approved.");
   if (status === "REJECTED") return tr("This costing was rejected. Correct it and send it through again.");
-  return tr("A quotation is created from a validated or approved costing.");
+  return tr("A quotation is created from an approved costing.");
 }
 
 export function CreateQuotationButton({

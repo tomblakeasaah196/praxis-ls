@@ -1,11 +1,11 @@
 ---
 title: Ventes et CRM · Prospects
-summary: Suivre chaque société de sa première demande jusqu'à l'affaire gagnée : le pipeline ouvert, la fiche de la société, sa prochaine étape, l'écrire, lui demander ses documents et faire chiffrer une demande par les opérations.
+summary: Suivre chaque société de sa première demande jusqu'à l'affaire gagnée : le pipeline ouvert, la fiche de la société, sa prochaine étape, l'écrire, lui demander ses documents, faire chiffrer une demande par les opérations, puis chiffrer, faire approuver et envoyer le devis.
 ---
 
 **Leads** (« Prospects ») est l'endroit où une vente commence et se termine. Une société arrive, vous ouvrez sa
 fiche, et tout ce que vous faites pour elle se fait depuis là : lui écrire, lui demander ses documents,
-enregistrer la demande, la faire chiffrer par les opérations, envoyer le devis, puis en faire un client quand
+enregistrer la demande, la faire chiffrer par les opérations, chiffrer et envoyer le devis, puis en faire un client quand
 l'affaire est gagnée. Les commerciaux y travaillent chaque jour ; les opérations ne voient que les prix qu'on
 leur demande, dans **Costing Requests** (« Demandes de chiffrage »).
 
@@ -125,6 +125,11 @@ Quand la société répond, ses pièces jointes attendent sur la demande : voir
    **Company Actions** (« Actions sur la société »).
 3. Indiquez ce que la société veut faire transporter, le service et l'itinéraire, puis enregistrez.
 
+Ajoutez ce que vous savez déjà de la marchandise : **Package Count** (« Nombre de colis »), **Volume (m³)**
+et, pour le fret maritime, les **Containers** (« Conteneurs », une ligne par type de conteneur, par exemple
+2 × 40' High Cube). Les opérations les voient, et **Suggest Charges** (« Suggérer des frais ») s'en sert pour
+les frais comptés par conteneur.
+
 ### Demander un chiffrage {#sales-lead-costing needs="MOD-20 edit"}
 
 Les opérations chiffrent la demande dans l'éditeur de chiffrage et vous la renvoient. Aucun dossier
@@ -138,11 +143,18 @@ d'opérations n'est ouvert pour la chiffrer.
    puisse la prendre, ou choisissez une personne.
 6. Ajoutez des collègues dans **Also Tell** (« Informer aussi ») : ils sont avertis quand le chiffrage est
    prêt.
-7. Remplissez les **File Details** (« Détails du dossier ») dont le service a besoin. Les champs obligatoires
-   sont marqués.
+7. Vérifiez les **File Details** (« Détails du dossier »). Ils s'ouvrent remplis depuis la demande : le
+   poids, les colis, le volume, la marchandise et les lieux. Complétez ce qui est encore vide ; les champs
+   obligatoires sont marqués. Rien de ce qui n'existe qu'une fois l'expédition en cours (les dates
+   d'arrivée, le connaissement, le navire) n'est demandé ici.
 8. Appuyez sur **Send to Operations** (« Envoyer aux opérations »). La demande affiche **Costing** (« Coûts »)
    avec sa date limite, et l'**Activity** (« Activité ») de la société affiche **Costing requested**
    (« Chiffrage demandé »).
+
+La **Next Step** (« Prochaine étape ») de la société avance seule : **Follow up the costing** (« Relancer le
+chiffrage ») pendant que les opérations chiffrent, **Send the quotation** (« Envoyer le devis ») quand il est
+prêt, **Follow up the quotation** (« Relancer le devis ») une fois envoyé. Vous pouvez toujours la changer à
+la main.
 
 Quand les opérations la renvoient, l'**Activity** affiche **Costing ready** (« Chiffrage prêt ») et le bouton
 principal devient **Create Quotation** (« Créer le devis »).
@@ -159,9 +171,10 @@ principal devient **Create Quotation** (« Créer le devis »).
 ### Créer le devis {#sales-lead-quote needs="MOD-27 create"}
 
 1. Ouvrez la fiche de la société. Le bouton principal indique **Create Quotation** (« Créer le devis ») dès que
-   le chiffrage est prêt.
-2. Appuyez dessus. Le devis est créé à partir du chiffrage et s'ouvre dans l'éditeur.
-3. Vérifiez les prix et le texte, puis envoyez-le.
+   le chiffrage est approuvé.
+2. Appuyez dessus. Le devis s'ouvre sur sa feuille de calcul avec les lignes du chiffrage, chacune à son
+   coût, adressé à la société d'où vient la demande.
+3. Saisissez vos prix, faites-le approuver, puis envoyez-le : voir [Devis](#sales-quotations).
 
 Sans chiffrage, **New Quotation** (« Nouveau devis ») dans **Company Actions** (« Actions sur la société »)
 commence un devis vide.
@@ -193,7 +206,86 @@ d'opérations : personne ne la chiffre deux fois.
 
 #### Related
 
+- [Devis](#sales-quotations)
 - [Demandes de chiffrage](#sales-costing-requests)
+
+## Devis {#sales-quotations screen=/sales/quotations}
+
+Un devis, c'est une feuille de calcul et un document. Vous le chiffrez ligne par ligne en voyant la marge à
+mesure que vous saisissez, il est approuvé, puis il part chez le client avec un lien auquel il répond.
+
+![La feuille de calcul d'un devis](shot:sales-quotation-worksheet)
+
+| Onglet | Ce qu'il montre |
+|---|---|
+| **Worksheet** (« Feuille de calcul ») | Chaque ligne par famille : **Qty** (« Qté »), **Unit Cost** (« Coût unitaire »), **Unit Price** (« Prix unitaire »), **Amount** (« Montant »), et la marge de chaque ligne et de chaque famille. Les totaux sont dessous : **Cost** (« Coût »), **Price (HT)** (« Prix (HT) »), **Margin** (« Marge »), **Margin %**, **VAT** (« TVA ») et **Total (TTC)**. |
+| **Margin** (« Marge ») | La marge du devis entier et de chaque famille, dans un tableau et en barres qui bougent dès que vous changez un prix. |
+| **Preview** (« Aperçu ») | Le document que reçoit le client, dans la langue du devis. |
+
+### Chiffrer la feuille de calcul {#sales-quotations-price needs="MOD-27 edit"}
+
+1. Ouvrez le devis. Les lignes venues d'un chiffrage arrivent à leur coût : rien n'est majoré à votre place.
+2. Saisissez chaque **Unit Price** (« Prix unitaire »). La marge de la ligne, de sa famille et du devis
+   change pendant la saisie. Une ligne sans coût compte comme ne coûtant rien.
+3. Choisissez comment chaque famille s'imprime, à côté de son nom :
+
+   | Choix | Ce que voit le client |
+   |---|---|
+   | **Show Lines** (« Afficher les lignes ») | Chaque ligne, avec sa quantité, son prix unitaire et son montant. |
+   | **One Total** (« Un total ») | La famille sur une ligne avec son total. C'est le choix par défaut. |
+   | **One Price** (« Un prix ») | Vous saisissez le prix de la famille ; il est réparti sur ses lignes de service selon ce que chacune coûte, et les débours restent au coût. |
+
+   **Set All Families** (« Régler toutes les familles ») applique un même choix à toutes les familles. Les
+   flèches à côté d'une famille la montent ou la descendent.
+4. Appuyez sur **Save Worksheet** (« Enregistrer la feuille de calcul »).
+
+Sous la feuille, **Notes** et **Terms** (« Conditions ») s'impriment sur le devis tels que vous les saisissez.
+Commencez une ligne par un tiret pour une puce, ou par 1. pour une liste numérotée ; décalez-la de deux
+espaces pour l'imbriquer. **Terms** reprend vos conditions standard dans la langue du devis. **Payment Days**
+(« Délai de paiement ») reprend les conditions du client.
+
+### Faire approuver {#sales-quotations-approve needs="MOD-27 edit"}
+
+Chaque devis est approuvé avant de partir chez le client, par la chaîne **Quotation** (« Devis ») dans
+[Approvals](/approvals) (« Approbations »). Il va d'abord au directeur général ; changez l'approbateur sous
+**Approvals**, **Chains** (« Chaînes »).
+
+1. Appuyez sur **Send for Approval** (« Envoyer pour approbation »), puis confirmez. Le devis indique
+   **Awaiting Approval** (« En attente d'approbation ») et il est verrouillé.
+2. Pour le modifier pendant l'attente, appuyez sur **Withdraw** (« Retirer »). Il se déverrouille ;
+   renvoyez-le pour approbation quand il est prêt.
+3. Une fois approuvé, il indique **Approved** (« Approuvé ») et **Send** (« Envoyer ») apparaît. S'il n'est
+   pas approuvé, il indique **Not Approved** (« Non approuvé ») avec le motif de l'approbateur : modifiez-le
+   et renvoyez-le.
+
+Une modification faite après l'approbation retire l'approbation : renvoyez-le pour approbation.
+
+### Envoyer le devis {#sales-quotations-send needs="MOD-27 edit"}
+
+1. Appuyez sur **Send** (« Envoyer »). L'objet nomme le devis et la société ; le devis reçoit son numéro à ce
+   moment.
+2. Vérifiez les destinataires et le message, puis envoyez. Le client reçoit le PDF et un lien pour
+   l'accepter ou le refuser.
+
+En TEST, aucun e-mail n'est envoyé et aucun lien client n'est créé.
+
+### Conditions standard {#sales-quotations-terms needs="MOD-27 approve"}
+
+1. Ouvrez [Sales & CRM · Quotations](/sales/quotations) et appuyez sur **Quotation Settings** (« Paramètres
+   des devis »).
+2. Saisissez les conditions en anglais et en français, puis enregistrez. Chaque nouveau devis reprend les
+   conditions de sa langue. Un devis déjà créé garde les siennes.
+
+#### Messages You May See
+
+| Message | Ce que cela signifie | Que faire |
+|---|---|---|
+| Send this quotation for approval first. It can be sent to the client once it is approved. | Il n'a pas été approuvé. | Appuyez sur **Send for Approval**. |
+| This quotation is still waiting for approval. It can be sent once it is approved. | L'approbateur n'a pas encore décidé. | Attendez, ou relancez-le dans **Approvals**. |
+| This quotation is waiting for approval. Withdraw it from approval to change it. | Il est verrouillé pendant l'attente. | Appuyez sur **Withdraw**, modifiez-le, puis renvoyez-le. |
+| Add at least one line before sending this quotation for approval | La feuille de calcul est vide. | Ajoutez une ligne ou importez un chiffrage. |
+| Choose the client or the prospect this quotation is for | Personne n'est désigné sur le devis. | Choisissez la société sous **Details** (« Détails »). |
+| The price cannot be below the family's disbursements, and the family needs at least one service line. | Le **One Price** saisi est trop bas. | Saisissez un prix supérieur aux débours de la famille. |
 
 ## Demandes de chiffrage {#sales-costing-requests screen=/costing/requests}
 
@@ -214,13 +306,17 @@ d'opérations. L'écran se trouve sous **Costing** (« Coûts »).
 2. Appuyez sur **Start Pricing** (« Commencer le chiffrage ») sur une ligne. Un chiffrage s'ouvre dans
    l'éditeur, avec la demande de la société au-dessus. Si personne ne l'avait prise, elle est maintenant à
    vous, et sa date limite est dans votre **Today** (« Aujourd'hui »).
-3. Ajoutez les lignes, ou appuyez sur **Suggest charges** pour charger les frais habituels du service.
-4. Soumettez-le pour approbation comme tout chiffrage.
+3. Ajoutez les lignes, ou appuyez sur **Suggest Charges** (« Suggérer des frais ») pour charger les frais
+   habituels du service. Ils sont cochés selon ce que couvre la demande, d'après son Incoterm et son sens :
+   un frais hors de ce périmètre arrive décoché, avec une note qui dit pourquoi. Les conteneurs de la
+   demande remplissent les quantités par conteneur.
+4. Appuyez sur **Submit for Approval** (« Soumettre pour approbation »). Le chiffrage part dans sa chaîne
+   d'approbation ; la fiche indique qui doit décider.
 
 ### L'envoyer aux ventes {#sales-costing-send needs="MOD-46 edit"}
 
 1. Ouvrez le chiffrage, ou trouvez sa ligne dans **Costing Requests** (« Demandes de chiffrage »).
-2. Appuyez sur **Send to Sales** (« Envoyer aux ventes »). Le commercial, le responsable de la demande et les
+2. Une fois le chiffrage approuvé, appuyez sur **Send to Sales** (« Envoyer aux ventes »). Le commercial, le responsable de la demande et les
    personnes qu'ils ont ajoutées sont avertis. La ligne indique **Priced** (« Chiffrée »).
 
 #### Messages You May See
@@ -228,7 +324,7 @@ d'opérations. L'écran se trouve sous **Costing** (« Coûts »).
 | Message | Ce que cela signifie | Que faire |
 |---|---|---|
 | Price at least one line on the costing before sending it to Sales. | Le chiffrage est vide. | Ajoutez d'abord les lignes. |
-| Submit the costing for approval before sending it to Sales. Sales quote only from a checked costing. | Le chiffrage est encore un brouillon. | Soumettez-le pour approbation, puis envoyez-le. |
+| The costing must be approved before it goes to Sales. Sales quote only from an approved costing. | C'est un brouillon, ou il attend encore l'approbation. | Soumettez-le pour approbation et attendez la décision. |
 | This costing request is already settled. | Elle a été chiffrée ou retirée. | Rien : elle est terminée. |
 | Nothing to price | Aucune demande n'attend. | Rien à faire. |
 
@@ -245,6 +341,12 @@ d'opérations. L'écran se trouve sous **Costing** (« Coûts »).
 
 ```legend sales-lead-documents
 1: Ouvre l'e-mail avec la liste
+```
+
+```legend sales-quotation-worksheet
+1: Comment chaque famille s'imprime
+2: L'envoie dans la chaîne Devis
+3: La marge par famille, pendant la saisie
 ```
 
 ```legend sales-lead-costing

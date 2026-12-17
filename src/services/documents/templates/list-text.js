@@ -20,7 +20,8 @@
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 
-const BULLET = /^([-*•▪◦–])\s+(.*)$/;
+// A typed en dash (U+2013) is a bullet too, written as an escape here.
+const BULLET = /^([-*\u2022\u25aa\u25e6\u2013])\s+(.*)$/;
 const NUMBER = /^(\d{1,4})[.)]\s+(.*)$/;
 const LETTER = /^([a-zA-Z])[.)]\s+(.*)$/;
 

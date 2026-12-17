@@ -42,6 +42,7 @@ export function auditActionEn(row: Row): string {
 // ── French ───────────────────────────────────────────────────────────────
 
 const SPECIALS_FR: Record<string, string> = {
+  "quotation.approval_withdrawn": "Retrait d'un devis de l'approbation",
   "milestone.instantiated": "Mise en place des jalons d'un dossier",
   "auth.login_succeeded": "Connexion",
   "auth.login_failed": "Échec de connexion",

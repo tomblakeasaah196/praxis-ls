@@ -22,11 +22,12 @@ const { z } = require("zod");
 const { uuid, isoDate } = require("./common");
 
 /**
- * Validated or approved (auditor default, recorded in the register):
- * SUBMITTED_FOR_APPROVAL has passed its validator; APPROVED_LOCKED is
+ * Approved (end-to-end test 17/12/2026, E2E-02: the validator step is gone and
+ * a costing goes straight into its approval chain): APPROVED_LOCKED is
  * approved; UNLOCK_REQUESTED is still approved while the reopening is decided.
+ * A costing still waiting for approval is not yet a price anyone stands behind.
  */
-const COSTING_QUOTABLE = Object.freeze(["SUBMITTED_FOR_APPROVAL", "APPROVED_LOCKED", "UNLOCK_REQUESTED"]);
+const COSTING_QUOTABLE = Object.freeze(["APPROVED_LOCKED", "UNLOCK_REQUESTED"]);
 
 const familyKey = z.string().trim().min(1, "A family needs a name.").max(160);
 const familyOrder = z.array(familyKey).max(60, "At most 60 families.");

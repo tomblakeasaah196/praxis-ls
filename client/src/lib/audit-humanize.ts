@@ -368,6 +368,7 @@ const SPECIALS: Record<string, SpecialText> = {
   "report.schedule.ran": { text: "A scheduled report ran", kind: "send" },
   "signature.cache.invalidated": { text: "The signature cache was cleared", kind: "update" },
   "site.document_withdrawn": { text: "You withdrew a document from a site", kind: "delete" },
+  "quotation.approval_withdrawn": { text: "You withdrew a quotation from approval", kind: "update" },
   "sop.new_version": { text: "You started a new version of an SOP", kind: "create" },
   "training.attendee_left": { text: "An attendee left a training", kind: "update" },
   "reconciliation.statement_sent": { text: "You sent a reconciliation statement", kind: "send" },

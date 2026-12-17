@@ -254,12 +254,12 @@ describe("createFromCosting — one click", () => {
     expect(db.store.quotation[0].quote_request_id).toBeNull();
   });
 
-  it.each(["DRAFT", "SUBMITTED_FOR_VALIDATION", "REJECTED"])("refuses a %s costing with the reason", async (status) => {
+  it.each(["DRAFT", "SUBMITTED_FOR_VALIDATION", "SUBMITTED_FOR_APPROVAL", "REJECTED"])("refuses a %s costing with the reason", async (status) => {
     await expect(quotation.createFromCosting(fakeDb({ status }), { costingId: UUID(1), actor }))
       .rejects.toMatchObject({ code: "COSTING_NOT_READY", status: 422 });
   });
 
-  it.each(["SUBMITTED_FOR_APPROVAL", "APPROVED_LOCKED", "UNLOCK_REQUESTED"])("accepts a %s costing", async (status) => {
+  it.each(["APPROVED_LOCKED", "UNLOCK_REQUESTED"])("accepts a %s costing", async (status) => {
     const db = fakeDb({ status });
     await quotation.createFromCosting(db, { costingId: UUID(1), actor });
     expect(db.store.quotation).toHaveLength(1);

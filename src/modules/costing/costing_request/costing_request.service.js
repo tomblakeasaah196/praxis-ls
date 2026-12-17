@@ -537,7 +537,7 @@ async function markPriced(client, { id, actor = {} }) {
     if (!quotation.COSTING_QUOTABLE.includes(status)) {
       throw new AppError(
         "COSTING_NOT_READY",
-        "Submit the costing for approval before sending it to Sales. Sales quote only from a checked costing.",
+        "The costing must be approved before it goes to Sales. Sales quote only from an approved costing.",
         422,
         { costing_status: status },
       );

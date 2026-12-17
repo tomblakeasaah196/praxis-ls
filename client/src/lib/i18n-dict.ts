@@ -509,6 +509,13 @@ export const en = {
     stockValueHint: "Own stock at cost — awaiting a valuation source",
   },
   strings: {
+    "Show Lines": "Show Lines",
+    "One Total": "One Total",
+    "One Price": "One Price",
+    "Not Approved": "Not Approved",
+    "Submit the costing for approval first. A quotation is created once it is approved.": "Submit the costing for approval first. A quotation is created once it is approved.",
+    "Waiting for approval. A quotation is created once the costing is approved.": "Waiting for approval. A quotation is created once the costing is approved.",
+    "A quotation is created from an approved costing.": "A quotation is created from an approved costing.",
     // Quotation worksheet, owner 17/12/2026 (E2E-08 to E2E-14, E2E-25, E2E-28).
     "Quotation {{number}} for {{company}}": "Quotation {{number}} for {{company}}",
     "Quotation for {{company}}": "Quotation for {{company}}",
@@ -10716,10 +10723,17 @@ export const fr: Dict = {
     stockValueHint: "Stock propre au coût — en attente d'une source de valorisation",
   },
   strings: {
+    "Show Lines": "Afficher les lignes",
+    "One Total": "Un total",
+    "One Price": "Un prix",
+    "Not Approved": "Non approuvé",
+    "Submit the costing for approval first. A quotation is created once it is approved.": "Soumettez d'abord le chiffrage pour approbation. Le devis est créé une fois le chiffrage approuvé.",
+    "Waiting for approval. A quotation is created once the costing is approved.": "En attente d'approbation. Le devis est créé une fois le chiffrage approuvé.",
+    "A quotation is created from an approved costing.": "Un devis est créé à partir d'un chiffrage approuvé.",
     // Quotation worksheet, owner 17/12/2026 (E2E-08 to E2E-14, E2E-25, E2E-28).
     "Quotation {{number}} for {{company}}": "Devis {{number}} pour {{company}}",
     "Quotation for {{company}}": "Devis pour {{company}}",
-    "TEST does not send emails or client links.": "TEST n'envoie ni courriels ni liens clients.",
+    "TEST does not send emails or client links.": "TEST n'envoie ni e-mails ni liens clients.",
     "Send this quotation for approval?": "Envoyer ce devis pour approbation ?",
     "It goes to the Quotation approval chain and is locked while it waits. Once approved, you can send it to the client.": "Il passe par la chaîne d'approbation des devis et reste verrouillé pendant l'attente. Une fois approuvé, vous pouvez l'envoyer au client.",
     "Withdraw from approval?": "Retirer de l'approbation ?",

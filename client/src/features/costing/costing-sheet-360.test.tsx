@@ -167,12 +167,12 @@ describe("the costing worksheet", () => {
     await screen.findByText("CST-2026-0043");
     // The service line gets a VAT-code picker…
     expect(
-      screen.getByLabelText(/VAT code — Ocean Freight/i),
+      screen.getByLabelText(/VAT code, Ocean Freight/i),
     ).toBeInTheDocument();
     // …and the débours gets its own rate picker (default box), where the old
     // "not taxed" label used to sit.
     expect(
-      screen.getByLabelText(/VAT rate — Demurrage/i),
+      screen.getByLabelText(/VAT rate, Demurrage/i),
     ).toBeInTheDocument();
     expect(screen.queryByText(/Pass-through — not taxed/i)).not.toBeInTheDocument();
     // …and says in words which VAT it carries, with its amount (E2E-07).

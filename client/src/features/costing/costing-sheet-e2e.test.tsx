@@ -215,20 +215,20 @@ describe("E2E-10: the VAT shown back is the code chosen", () => {
   it("a disbursement saved with No VAT reloads as No VAT, not TVA_EXPORT", async () => {
     render();
     await codesLoaded();
-    expect(screen.getByLabelText(/VAT rate — Customs Duties/)).toHaveValue("none");
+    expect(screen.getByLabelText(/VAT rate, Customs Duties/)).toHaveValue("none");
   });
 
   it("a disbursement saved as TVA_EXPORT reloads as TVA_EXPORT", async () => {
     render({ ...SHEET, lines: [OCEAN, { ...CUSTOMS, upstream_vat_tax_code_id: "tc-exp" }] });
     await codesLoaded();
-    expect(screen.getByLabelText(/VAT rate — Customs Duties/)).toHaveValue("tc-exp");
+    expect(screen.getByLabelText(/VAT rate, Customs Duties/)).toHaveValue("tc-exp");
   });
 
   it("picking a code sends that code", async () => {
     const user = userEvent.setup();
     render();
     await codesLoaded();
-    await user.selectOptions(screen.getByLabelText(/VAT rate — Customs Duties/), "tc-exp");
+    await user.selectOptions(screen.getByLabelText(/VAT rate, Customs Duties/), "tc-exp");
     await user.click(screen.getByRole("button", { name: "Save" }));
     await screen.findByText("Costing saved");
     const patch = rec.calls.find((c) => c.path === `/costings/${ID}` && c.opts?.method === "PATCH");
@@ -313,8 +313,8 @@ describe("E2E-33: house number format, and a live total", () => {
   it("shows 4,500,000 and 1, never 4500000.0000 or 1.0000", async () => {
     render();
     await screen.findByText("CST-2026-0050");
-    expect(screen.getByLabelText(/Unit cost — Ocean Freight/)).toHaveValue("4,500,000");
-    expect(screen.getByLabelText(/Quantity — Customs Duties/)).toHaveValue("1");
+    expect(screen.getByLabelText(/Unit cost, Ocean Freight/)).toHaveValue("4,500,000");
+    expect(screen.getByLabelText(/Quantity, Customs Duties/)).toHaveValue("1");
     expect(document.body.textContent).not.toMatch(/\.0000/);
   });
 
@@ -324,7 +324,7 @@ describe("E2E-33: house number format, and a live total", () => {
     await codesLoaded();
     // 2 × 4,500,000 + 19.25% = 10,732,500; + 100,000 customs at No VAT.
     expect(await screen.findByText(/Total 10,832,500 XAF/)).toBeInTheDocument();
-    const qty = screen.getByLabelText(/Quantity — Ocean Freight/);
+    const qty = screen.getByLabelText(/Quantity, Ocean Freight/);
     await user.clear(qty);
     await user.type(qty, "3");
     // 3 × 4,500,000 + 19.25% = 16,098,750; + 100,000.

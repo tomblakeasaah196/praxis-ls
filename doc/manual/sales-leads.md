@@ -1,13 +1,13 @@
 ---
 title: Sales & CRM · Leads
 area: sales
-summary: Work every company from its first request to the win: the open pipeline, the company's record, its one Next Move, emailing it, asking for its papers, and having Operations price a request.
-covers: client/src/features/sales/leads.tsx, client/src/features/sales/lead-360.tsx, client/src/features/sales/lead-next-move.ts, client/src/features/sales/request-costing-dialog.tsx, client/src/features/sales/request-documents-dialog.tsx, client/src/features/costing/costing-requests.tsx, src/modules/sales/lead, src/modules/costing/costing_request
+summary: Work every company from its first request to the win: the open pipeline, the company's record, its one Next Move, emailing it, asking for its papers, having Operations price a request, and pricing, approving and sending the quotation.
+covers: client/src/features/sales/leads.tsx, client/src/features/sales/lead-360.tsx, client/src/features/sales/lead-next-move.ts, client/src/features/sales/request-costing-dialog.tsx, client/src/features/sales/request-documents-dialog.tsx, client/src/features/costing/costing-requests.tsx, client/src/features/commercial/quotation-editor.tsx, client/src/features/commercial/quotation-worksheet.tsx, client/src/features/commercial/quotation-settings.tsx, src/modules/sales/lead, src/modules/costing/costing_request, src/modules/commercial/quotation
 ---
 
 **Leads** is where a sale starts and ends. A company comes in, you open its record, and everything you do
 for it is done from there: email it, ask for its papers, record the request, have Operations price it,
-send the quotation, and make it a client when it is won. Salespeople work here every day; Operations see
+price and send the quotation, and make it a client when it is won. Salespeople work here every day; Operations see
 only the prices they are asked for, in **Costing Requests**.
 
 ## Leads {#sales-leads screen=/sales/leads}
@@ -120,6 +120,10 @@ When the company replies, its attachments wait on the request: see
 2. Press **New Request** (the main button when nothing is open, or in **Company Actions**).
 3. Say what the company wants moved, the service and the route, then save.
 
+Add what you already know about the cargo: **Package Count**, **Volume (m³)** and, for sea freight,
+the **Containers** (one line per container type, such as 2 × 40' High Cube). Operations see them, and
+**Suggest Charges** uses them for the charges priced per container.
+
 ### Request Costing {#sales-lead-costing needs="MOD-20 edit"}
 
 Operations price the request in the Costing editor and send it back to you. No operations file is opened
@@ -131,9 +135,15 @@ to price it.
 4. Check **Needed By**: two working days from now is chosen for you.
 5. Leave **Send To** on **Operations** so anyone who prices costings can take it, or pick a person.
 6. Add anyone to **Also Tell**: they are told when the costing is ready.
-7. Fill in the **File Details** the service needs. Required fields are marked.
+7. Check the **File Details**. They open filled in from the request: the weight, packages, volume, the
+   commodity and the places. Fill in what is still empty; required fields are marked. Nothing asked
+   only once a shipment exists (the arrival dates, the bill of lading, the vessel) is asked here.
 8. Press **Send to Operations**. The request shows **Costing** with its due date, and the company's
    **Activity** shows **Costing requested**.
+
+The company's **Next Step** moves on by itself: **Follow up the costing** while Operations price it,
+**Send the quotation** once it is ready, **Follow up the quotation** once it is sent. You can still
+change it by hand.
 
 When Operations send it back, the **Activity** shows **Costing ready** and the main button becomes
 **Create Quotation**.
@@ -149,9 +159,10 @@ When Operations send it back, the **Activity** shows **Costing ready** and the m
 
 ### Create the Quotation {#sales-lead-quote needs="MOD-27 create"}
 
-1. Open the company's record. The main button says **Create Quotation** once the costing is ready.
-2. Press it. The quotation is made from the priced costing and opens in the editor.
-3. Check the prices and the words, then send it.
+1. Open the company's record. The main button says **Create Quotation** once the costing is approved.
+2. Press it. The quotation opens on its worksheet with the costing's lines, each at its cost, addressed
+   to the company the request came from.
+3. Type your prices, send it for approval, then send it: see [Quotations](#sales-quotations).
 
 Without a costing, **New Quotation** in **Company Actions** starts an empty one.
 
@@ -179,7 +190,78 @@ nobody prices it twice.
 
 #### Related
 
+- [Quotations](#sales-quotations)
 - [Costing Requests](#sales-costing-requests)
+
+## Quotations {#sales-quotations screen=/sales/quotations}
+
+A quotation is one worksheet and one document. You price it line by line and see the margin as you
+type, it is approved, and then it goes to the client with a link they answer on.
+
+![A quotation's worksheet](shot:sales-quotation-worksheet)
+
+| Tab | What it shows |
+|---|---|
+| **Worksheet** | Every line by family: **Qty**, **Unit Cost**, **Unit Price**, **Amount**, and the margin of each line and each family. The totals sit under it: **Cost**, **Price (HT)**, **Margin**, **Margin %**, **VAT** and **Total (TTC)**. |
+| **Margin** | The margin of the whole quotation and of each family, in a table and in bars that move as you change a price. |
+| **Preview** | The document the client receives, in the quotation's language. |
+
+### Price the Worksheet {#sales-quotations-price needs="MOD-27 edit"}
+
+1. Open the quotation. Lines from a costing come in at their cost: nothing is marked up for you.
+2. Type each **Unit Price**. The margin of the line, of its family and of the quotation change as you
+   type. A line with no cost counts as costing nothing.
+3. Choose how each family prints, beside its name:
+
+   | Choice | What the client sees |
+   |---|---|
+   | **Show Lines** | Every line, with its quantity, unit price and amount. |
+   | **One Total** | The family as one line with its total. This is the default. |
+   | **One Price** | You type the family's price; it is spread over its service lines by what each costs, and disbursements stay at cost. |
+
+   **Set All Families** sets one choice for every family. The arrows beside a family move it up or down.
+4. Press **Save Worksheet**.
+
+Under the worksheet, **Notes** and **Terms** print on the quotation as you type them. Start a line with a
+dash for a bullet, or with 1. for a numbered list; indent it by two spaces to nest it. **Terms** starts
+with your standard terms in the quotation's language. **Payment Days** starts with the client's own terms.
+
+### Send for Approval {#sales-quotations-approve needs="MOD-27 edit"}
+
+Every quotation is approved before it goes to the client, by the **Quotation** chain in
+[Approvals](/approvals). It goes to the CEO first; change who approves under **Approvals**, **Chains**.
+
+1. Press **Send for Approval**, then confirm. The quotation shows **Awaiting Approval** and is locked.
+2. To change it while it waits, press **Withdraw**. It unlocks; send it for approval again when ready.
+3. When it is approved, it shows **Approved** and **Send** appears. If it is not approved, it shows
+   **Not Approved** with the approver's reason, and you can change it and send it again.
+
+A change made after approval takes the approval away: send it for approval again.
+
+### Send the Quotation {#sales-quotations-send needs="MOD-27 edit"}
+
+1. Press **Send**. The subject names the quotation and the company; the quotation gets its number now.
+2. Check the recipients and the message, then send. The client gets the PDF and a link to accept or
+   decline it.
+
+In TEST, nothing is emailed and no client link is made.
+
+### Standard Terms {#sales-quotations-terms needs="MOD-27 approve"}
+
+1. Open [Sales & CRM · Quotations](/sales/quotations) and press **Quotation Settings**.
+2. Type the terms in English and in French, then save. Every new quotation starts with the terms in its
+   language. A quotation already made keeps its own.
+
+#### Messages You May See
+
+| Message | What it means | What to do |
+|---|---|---|
+| Send this quotation for approval first. It can be sent to the client once it is approved. | It has not been approved. | Press **Send for Approval**. |
+| This quotation is still waiting for approval. It can be sent once it is approved. | The approver has not decided yet. | Wait, or ask them in **Approvals**. |
+| This quotation is waiting for approval. Withdraw it from approval to change it. | It is locked while it waits. | Press **Withdraw**, change it, then send it again. |
+| Add at least one line before sending this quotation for approval | The worksheet is empty. | Add a line or import a costing. |
+| Choose the client or the prospect this quotation is for | Nobody is named on it. | Pick the company under **Details**. |
+| The price cannot be below the family's disbursements, and the family needs at least one service line. | The **One Price** typed is too low. | Type a price above the family's disbursements. |
 
 ## Costing Requests {#sales-costing-requests screen=/costing/requests}
 
@@ -199,21 +281,23 @@ Operations' side: the requests Sales asked to price, before any operations file 
 1. Open [Costing · Costing Requests](/costing/requests).
 2. Press **Start Pricing** on a row. A costing opens in the Costing editor, with the company's request
    above it. If nobody held it, it is now yours, and its deadline is on your **Today**.
-3. Add the lines, or press **Suggest charges** to load the service's usual charges.
-4. Submit it for approval as you would any costing.
+3. Add the lines, or press **Suggest Charges** to load the service's usual charges. They are ticked to
+   match what the request covers, from its Incoterm and direction: a charge outside it comes unticked,
+   with a note saying why. Containers on the request fill the per-container quantities.
+4. Press **Submit for Approval**. The costing goes to its approval chain; the sheet says whom it waits on.
 
 ### Send It to Sales {#sales-costing-send needs="MOD-46 edit"}
 
 1. Open the costing, or find its row in **Costing Requests**.
-2. Press **Send to Sales**. The salesperson, the request's owner and anyone they told are told. The row
-   says **Priced**.
+2. Once the costing is approved, press **Send to Sales**. The salesperson, the request's owner and anyone
+   they told are told. The row says **Priced**.
 
 #### Messages You May See
 
 | Message | What it means | What to do |
 |---|---|---|
 | Price at least one line on the costing before sending it to Sales. | The costing is empty. | Add the lines first. |
-| Submit the costing for approval before sending it to Sales. Sales quote only from a checked costing. | The costing is still a draft. | Submit it for approval, then send it. |
+| The costing must be approved before it goes to Sales. Sales quote only from an approved costing. | It is a draft, or still waiting for approval. | Submit it for approval and wait for the decision. |
 | This costing request is already settled. | It was priced or withdrawn. | Nothing: it is done. |
 | Nothing to price | No request is waiting. | Nothing to do. |
 
@@ -248,6 +332,18 @@ do:
 crop: modal
 marks:
   1: button "Write Email" | Opens the email with the list in it
+```
+
+```shot sales-quotation-worksheet
+open: /sales/quotations
+as: arlette
+do:
+  - click: text "SBX-QUO-0002"
+  - wait: button "Save Worksheet"
+marks:
+  1: text "Set All Families" | How every family prints
+  2: button "Send for Approval" | Sends it to the Quotation chain
+  3: tab "Margin" | The margin by family, as you type
 ```
 
 ```shot sales-lead-costing

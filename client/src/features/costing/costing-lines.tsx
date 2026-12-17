@@ -427,7 +427,7 @@ export function LineGrid({
         <span className="num">{qtyText(l.qty)}</span>
       ) : (
         <NumberBox
-          ariaLabel={`${tr("Quantity")} — ${l.label || tr("line")} ${i + 1}`}
+          ariaLabel={`${tr("Quantity")}, ${l.label || tr("line")} ${i + 1}`}
           value={l.qty}
           maxDecimals={4}
           // Blank is a real state: a per-day charge has no
@@ -445,7 +445,7 @@ export function LineGrid({
         <span className="num">{amount(l.unit_cost ?? 0)}</span>
       ) : (
         <NumberBox
-          ariaLabel={`${tr("Unit cost")} — ${l.label || tr("line")} ${i + 1}`}
+          ariaLabel={`${tr("Unit cost")}, ${l.label || tr("line")} ${i + 1}`}
           value={l.unit_cost}
           maxDecimals={2}
           // Wide enough for 4,500,000.00 (E2E-33).
@@ -481,7 +481,7 @@ export function LineGrid({
       return (
         <Select
           value={l.tax_code_id || ""}
-          aria-label={`${tr("VAT code")} — ${l.label || tr("line")} ${i + 1}`}
+          aria-label={`${tr("VAT code")}, ${l.label || tr("line")} ${i + 1}`}
           onChange={(e) => {
             const code = vatCodes.find((c) => c.tax_code_id === e.target.value);
             setLine(i, {
@@ -507,7 +507,7 @@ export function LineGrid({
     return (
       <div className="space-y-1">
         <Segmented
-          label={`${tr("VAT entry")} — ${l.label || tr("line")} ${i + 1}`}
+          label={`${tr("VAT entry")}, ${l.label || tr("line")} ${i + 1}`}
           value={l.vat_mode || "RATE"}
           options={[
             { value: "RATE", label: tr("Rate") },
@@ -518,7 +518,7 @@ export function LineGrid({
         {(l.vat_mode || "RATE") === "RATE" ? (
           <Select
             value={choice}
-            aria-label={`${tr("VAT rate")} — ${l.label || tr("line")} ${i + 1}`}
+            aria-label={`${tr("VAT rate")}, ${l.label || tr("line")} ${i + 1}`}
             onChange={(e) => setDeboursRate(i, e.target.value)}
           >
             <option value={NO_VAT}>{tr("No VAT")}</option>
@@ -534,7 +534,7 @@ export function LineGrid({
           </Select>
         ) : (
           <NumberBox
-            ariaLabel={`${tr("VAT amount")} — ${l.label || tr("line")} ${i + 1}`}
+            ariaLabel={`${tr("VAT amount")}, ${l.label || tr("line")} ${i + 1}`}
             placeholder={tr("VAT amount")}
             value={l.upstream_vat_amount}
             maxDecimals={2}
@@ -571,7 +571,7 @@ export function LineGrid({
       <Button
         size="sm"
         variant="ghost"
-        aria-label={`${tr("Move up")} — ${tr("line")} ${i + 1}`}
+        aria-label={`${tr("Move up")}, ${tr("line")} ${i + 1}`}
         disabled={i === 0}
         onClick={() => move(i, -1)}
       >
@@ -580,7 +580,7 @@ export function LineGrid({
       <Button
         size="sm"
         variant="ghost"
-        aria-label={`${tr("Move down")} — ${tr("line")} ${i + 1}`}
+        aria-label={`${tr("Move down")}, ${tr("line")} ${i + 1}`}
         disabled={i === lines.length - 1}
         onClick={() => move(i, 1)}
       >
@@ -589,7 +589,7 @@ export function LineGrid({
       <Button
         size="sm"
         variant="ghost"
-        aria-label={`${tr("Remove")} — ${tr("line")} ${i + 1}`}
+        aria-label={`${tr("Remove")}, ${tr("line")} ${i + 1}`}
         onClick={() => onChange(lines.filter((_, j) => j !== i))}
       >
         ✕

@@ -91,7 +91,19 @@ const REF_NUMBER = Object.freeze({
   invoice: { table: "invoice", pk: "invoice_id", col: "doc_number" },
   final_invoice: { table: "invoice", pk: "invoice_id", col: "doc_number" },
   credit_note: { table: "invoice", pk: "invoice_id", col: "doc_number" },
-  quotation: { table: "quotation", pk: "quotation_id", col: "doc_number" },
+  // A quotation is numbered when it is first sent, so one waiting for approval
+  // has no number yet: "Draft quotation for <company>" (E2E-24).
+  quotation: {
+    table: "quotation",
+    pk: "quotation_id",
+    col: "doc_number",
+    from: `quotation t
+      LEFT JOIN client_master cm ON cm.client_id = t.client_id
+      LEFT JOIN lead ql ON ql.lead_id = t.lead_id`,
+    label: `COALESCE(t.doc_number,
+      'Draft quotation for ' || NULLIF(COALESCE(cm.name, ql.company_name), ''),
+      'Draft quotation')`,
+  },
   purchase_order: { table: "purchase_order", pk: "po_id", col: "doc_number" },
   po: { table: "purchase_order", pk: "po_id", col: "doc_number" },
   purchase_request: { table: "purchase_request", pk: "pr_id", col: "doc_number" },
