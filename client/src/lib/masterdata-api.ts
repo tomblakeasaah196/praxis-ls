@@ -2150,7 +2150,18 @@ export type SalesTaxCodes = {
   failed_jurisdictions: string[];
 };
 
-export async function listSalesTaxCodes(): Promise<SalesTaxCodes> {
+export const listSalesTaxCodes = (): Promise<SalesTaxCodes> =>
+  listVatTaxCodes("sales");
+
+/**
+ * The VAT codes for one side of the ledger, across every jurisdiction,
+ * deduped: "sales" for what we bill, "purchases" for the recoverable input
+ * VAT on what we buy (a dictionary line's purchase rule). A code that scopes
+ * no side is offered on both.
+ */
+export async function listVatTaxCodes(
+  side: "sales" | "purchases",
+): Promise<SalesTaxCodes> {
   const jurs = await tenant<TaxJurisdiction[]>("/tax-jurisdictions");
   const perJur = await Promise.all(
     (jurs || []).map(async (j) => {
@@ -2173,11 +2184,11 @@ export async function listSalesTaxCodes(): Promise<SalesTaxCodes> {
   );
   const failed_jurisdictions = perJur.filter((r) => !r.ok).map((r) => r.id);
   const flat = perJur.flatMap((r) => r.codes);
-  // VAT codes that apply to sales (or don't scope applies_to). Deduped by id.
+  // VAT codes that apply to this side (or don't scope applies_to). Deduped by id.
   const seen = new Set<string>();
   const codes = flat.filter((c) => {
     if (c.kind !== "VAT") return false;
-    if (c.applies_to && c.applies_to !== "sales") return false;
+    if (c.applies_to && c.applies_to !== side) return false;
     if (seen.has(c.tax_code_id)) return false;
     seen.add(c.tax_code_id);
     return true;

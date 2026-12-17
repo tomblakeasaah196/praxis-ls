@@ -350,7 +350,8 @@ a au plus une règle par contexte.
    choisi pour vous.
 2. Choisissez les comptes **Debit** (« Débit ») et **Credit** (« Crédit »). La liste montre la classe sur
    laquelle un contexte comptabilise habituellement ; appuyez sur **browse all** pour tout autre compte.
-3. Choisissez son **Tax Code** (« Code de taxe ») quand la ligne porte de la TVA.
+3. Choisissez son **Tax Code** (« Code de taxe ») quand la ligne porte de la TVA. Une règle **Sale** propose la
+   TVA collectée ; une règle **Purchase** propose la TVA déductible d'une facture fournisseur.
 4. Appuyez sur **Save Changes** (« Enregistrer les modifications »).
 
 Le formulaire propose des règles pour une nouvelle ligne à partir de son sens et de sa catégorie, et pour
