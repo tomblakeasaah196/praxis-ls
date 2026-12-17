@@ -243,9 +243,9 @@ function LapsingPanel({
             className="lux-card flex flex-wrap items-center justify-between gap-3 px-4 py-2 text-sm"
           >
             <span>
-              <span className="font-medium text-foreground">{l.employee_name || "—"}</span>{" "}
+              <span className="font-medium text-foreground">{l.employee_name ? `${l.employee_name}:` : ""}</span>{" "}
               <span className="text-muted-foreground">
-                — {l.what} {dateFmt(l.what === "expires" ? l.end_on : l.probation_ends_on)}
+                {l.what} {dateFmt(l.what === "expires" ? l.end_on : l.probation_ends_on)}
               </span>
             </span>
             <div className="flex items-center gap-2">
@@ -385,7 +385,7 @@ export function ContractsPage() {
         return (
           <span className="flex flex-col items-start gap-0.5">
             <span className="font-medium text-foreground">
-              {c.employee_name || "—"}
+              {c.employee_name || ""}
             </span>
             {earlier > 0 && m && (
               <button
@@ -424,7 +424,7 @@ export function ContractsPage() {
       key: "end",
       label: "Ends",
       render: (c) => (
-        <span className="num text-muted-foreground">{dateFmt(c.end_on)}</span>
+        <span className="num text-muted-foreground">{c.end_on ? dateFmt(c.end_on) : ""}</span>
       ),
     },
     {

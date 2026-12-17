@@ -303,3 +303,143 @@ describe("use it or lose it (15450)", () => {
     expect(rows.some((r) => r.kind === "FORFEIT" || r.kind === "CARRYOVER")).toBe(false);
   });
 });
+
+/*
+ * LEA-03 (owner, 17 Dec 2026). The employee import states a balance on the day
+ * it runs, and that figure already counts every month up to then. Moving the
+ * hire date earlier afterwards must not credit those months again; moving it
+ * later takes back months the person did not serve, except inside that figure.
+ * Invented people and dates throughout.
+ */
+describe("hire date moved after an opening balance (LEA-03)", () => {
+  afterEach(() => jest.restoreAllMocks());
+
+  const { OPENING_BALANCE_NOTE } = require("../../src/modules/hr/leave_allowance/leave.rules");
+  const person = (hired_on) => ({ employee_id: "e9", full_name: "Kim", hired_on });
+  const opening = (days, created_at) => ({
+    employee_id: "e9", leave_type_id: ANNUAL.leave_type_id, period_year: 2026, period_month: null,
+    kind: "ADJUSTMENT", days, note: `${OPENING_BALANCE_NOTE} to 12.5 days`, created_at,
+  });
+  const annual = (rows) => rows.filter((r) => r.leave_type_id === ANNUAL.leave_type_id);
+
+  /** The import on 02/12/2026: accrue under the hire date it knew, then post the
+   *  difference to the stated 12.5 days, as `setLeaveBalance` does. */
+  async function importOn(roster, rows) {
+    await accrueOn({}, { today: new Date("2026-12-02T09:00:00Z") });
+    const delta = Math.round((12.5 - sum(annual(rows))) * 100) / 100;
+    rows.push(opening(delta, new Date("2026-12-02T09:00:05Z")));
+  }
+
+  it("posts nothing when the hire date moves from March to January after the import", async () => {
+    const roster = [person("2026-03-01")];
+    const rows = fakeLedger({ types: [ANNUAL], roster });
+    await importOn(roster, rows);
+    expect(sum(annual(rows))).toBe(12.5);
+    const before = rows.length;
+
+    roster[0] = person("2026-01-28"); // February is now a month served
+    const out = await accrueOn({}, { today: new Date("2026-12-17T02:00:00Z") });
+
+    expect(out.posted).toBe(0);
+    expect(rows).toHaveLength(before);
+    expect(rows.some((r) => r.period_month === 2)).toBe(false);
+    expect(sum(annual(rows))).toBe(12.5);
+  });
+
+  it("still credits the months after the import", async () => {
+    const roster = [person("2026-03-01")];
+    const rows = fakeLedger({ types: [ANNUAL], roster });
+    await accrueOn({}, { today: new Date("2026-06-15T09:00:00Z") });
+    rows.push(opening(1, new Date("2026-06-15T09:00:05Z")));
+
+    roster[0] = person("2026-01-01");
+    await accrueOn({}, { today: new Date("2026-08-01T02:00:00Z") });
+
+    const credited = annual(rows).filter((r) => r.kind === "ACCRUAL").map((r) => r.period_month);
+    expect(credited).toEqual([3, 4, 5, 6, 7, 8]); // never January or February
+  });
+
+  it("ignores a hand adjustment with no month: it is not an opening balance", async () => {
+    const roster = [person("2026-03-01")];
+    const rows = fakeLedger({
+      types: [ANNUAL], roster,
+      seed: [{ ...opening(-1, new Date("2026-02-20T00:00:00Z")), note: "Correction agreed with HR" }],
+    });
+    roster[0] = person("2026-01-01");
+    await accrueOn({}, { today: TODAY });
+
+    expect(annual(rows).filter((r) => r.kind === "ACCRUAL").map((r) => r.period_month)).toEqual([1, 2, 3, 4]);
+  });
+
+  it("credits months served and never credited when no opening balance covers them", async () => {
+    // Owner: the person worked them, so they are credited, once.
+    const roster = [person("2026-03-01")];
+    const rows = fakeLedger({ types: [ANNUAL], roster });
+    await accrueOn({}, { today: TODAY });
+    roster[0] = person("2026-01-01");
+    await accrueOn({}, { today: TODAY });
+    const third = await accrueOn({}, { today: TODAY });
+
+    expect(third.posted).toBe(0);
+    expect(annual(rows).map((r) => r.period_month).sort()).toEqual([1, 2, 3, 4]);
+    expect(sum(rows)).toBe(6);
+  });
+
+  it("takes back months no longer served when the hire date moves later, once", async () => {
+    // Owner: a hire date fixed from January to March takes January and
+    // February back.
+    const roster = [person("2026-01-01")];
+    const rows = fakeLedger({ types: [ANNUAL], roster });
+    await accrueOn({}, { today: TODAY });
+    roster[0] = person("2026-03-01");
+    await accrueOn({}, { today: TODAY });
+    const again = await accrueOn({}, { today: TODAY });
+
+    expect(again.posted).toBe(0);
+    const back = rows.filter((r) => r.kind === "ADJUSTMENT");
+    expect(back.map((r) => [r.period_month, r.days])).toEqual([[1, -1.5], [2, -1.5]]);
+    expect(back[0].note).toBe("Hire date moved to 01/03/2026: 01/2026 not served");
+    expect(sum(rows)).toBe(3);
+  });
+
+  it("takes a personal top-up back with its month", async () => {
+    const roster = [person("2026-01-01")];
+    const overrides = [{ override_id: "o9", employee_id: "e9", leave_type_id: ANNUAL.leave_type_id, days: 2, effective_from: "2026-01-01" }];
+    const rows = fakeLedger({ types: [ANNUAL], roster, overrides });
+    await accrueOn({}, { today: TODAY });
+    expect(sum(rows)).toBe(8);
+
+    roster[0] = person("2026-02-01");
+    await accrueOn({}, { today: TODAY });
+    expect(sum(rows)).toBe(6); // February to April at 2
+    expect(rows.filter((r) => r.period_month === 1).reduce((n, r) => n + r.days, 0)).toBe(0);
+  });
+
+  it("never takes back a month inside an opening balance", async () => {
+    const roster = [person("2026-01-01")];
+    const rows = fakeLedger({ types: [ANNUAL], roster });
+    await importOn(roster, rows);
+    roster[0] = person("2026-03-01");
+    const out = await accrueOn({}, { today: new Date("2026-12-17T02:00:00Z") });
+
+    expect(out.posted).toBe(0);
+    expect(sum(annual(rows))).toBe(12.5);
+  });
+
+  it("gives a month back exactly once when the hire date moves later and then back", async () => {
+    const roster = [person("2026-01-01")];
+    const rows = fakeLedger({ types: [ANNUAL], roster });
+    await accrueOn({}, { today: TODAY });
+    roster[0] = person("2026-03-01");
+    await accrueOn({}, { today: TODAY });
+    roster[0] = person("2026-01-01");
+    await accrueOn({}, { today: TODAY });
+    const again = await accrueOn({}, { today: TODAY });
+
+    expect(again.posted).toBe(0);
+    expect(sum(rows)).toBe(6); // four months at 1.5, not more
+    for (const m of [1, 2, 3, 4]) {
+      expect(rows.filter((r) => r.period_month === m).reduce((n, r) => n + r.days, 0)).toBe(1.5);
+    }
+  });
+});

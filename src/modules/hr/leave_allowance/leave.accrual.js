@@ -16,6 +16,11 @@
  *      ledger holds for it, posted as an ADJUSTMENT that names the month.
  *      Recomputed on every run, so setting, changing, re-dating or removing a
  *      personal allowance posts only the difference, and a re-run posts nothing.
+ *   2b. FOLLOWS THE HIRE DATE (LEA-03, owner, 17 Dec 2026). A month served
+ *      and never credited is credited; a month credited and no longer served
+ *      (the hire date moved later) is taken back with an ADJUSTMENT naming
+ *      it. A month up to an imported opening balance is never touched either
+ *      way: the stated balance already counted it. See `rules.monthPlan`.
  *   3. CLOSES LAST YEAR (monthly types). Use it or lose it: what was left on
  *      31 December lapses (FORFEIT, on last year) above the type's carry-over
  *      limit, and the rest carries (CARRYOVER, on this year). Also converges:
@@ -42,6 +47,13 @@ function topUpNote({ kind, override, year, month, target }) {
   return `Back to the company rate for ${two(month)}/${year}`;
 }
 
+/** The note a take-back line carries (LEA-03): the month was not served. */
+function takeBackNote({ hired_on, year, month }) {
+  return hired_on
+    ? `Hire date moved to ${rules.dayFirst(hired_on)}: ${two(month)}/${year} not served`
+    : `${two(month)}/${year} not served`;
+}
+
 /**
  * Bring one employee's ledger for one leave type up to date for `year`.
  * Returns how many lines were posted. `override` is the person's allowance
@@ -61,7 +73,22 @@ async function accrueEmployee(client, { emp, type, upto, year, override }) {
   /* ── 1. Credits ── */
   let months;
   if (kind === "monthly") {
-    months = rules.accrualMonths({ hired_on: emp.hired_on, upto, year });
+    // LEA-03: which months to credit, and which to take back, under the hire
+    // date as it stands now and any opening balance the import stated.
+    const plan = rules.monthPlan({ entries: await ledger(), hired_on: emp.hired_on, upto, year });
+    for (const m of plan.takeBack) {
+      await repo.insertLedger(client, {
+        employee_id: emp.employee_id,
+        leave_type_id: type.leave_type_id,
+        period_year: m.year,
+        period_month: m.month,
+        kind: "ADJUSTMENT",
+        days: -round(m.days),
+        note: takeBackNote({ hired_on: emp.hired_on, year: m.year, month: m.month }),
+      });
+      posted += 1;
+    }
+    months = plan.credit;
     const rate = Number(type.accrual_days_per_month);
     const cap = type.max_days_per_year === null ? null : Number(type.max_days_per_year);
     // What this employee has already earned this year, so the cap is enforced
