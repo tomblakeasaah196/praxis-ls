@@ -252,15 +252,17 @@ describe("reading the agreement", () => {
     const user = userEvent.setup();
 
     await user.click(screen.getByRole("button", { name: "Agreement" }));
-    await user.click(await screen.findByRole("radio", { name: "Both" }));
-    expect(m.viewAdvanceAgreement).toHaveBeenLastCalledWith("req-1", "both", "self");
+    // English or French only: no document carries both languages (LNG-01).
+    expect(screen.queryByRole("radio", { name: "Both" })).toBeNull();
+    await user.click(await screen.findByRole("radio", { name: "French" }));
+    expect(m.viewAdvanceAgreement).toHaveBeenLastCalledWith("req-1", "fr", "self");
 
     const save = screen.getByRole("button", { name: "Download PDF" });
     await user.click(save);
     expect(save).toBeDisabled();
     await user.click(save);
     expect(m.downloadAdvanceAgreement).toHaveBeenCalledTimes(1);
-    expect(m.downloadAdvanceAgreement).toHaveBeenCalledWith(signed, "both", "self");
+    expect(m.downloadAdvanceAgreement).toHaveBeenCalledWith(signed, "fr", "self");
     done();
     await waitFor(() => expect(save).not.toBeDisabled());
   });

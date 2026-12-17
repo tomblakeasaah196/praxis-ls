@@ -19,7 +19,7 @@
  * ── WHICH LANGUAGE ─────────────────────────────────────────────────────────
  *
  * It opens in the reader's own language, or the signed one once signed
- * (`agreement-language.ts`). English, French and both side by side are one
+ * (`agreement-language.ts`). English or French (never both, LNG-01) is one
  * choice that drives what is on screen, what Print prints and what Download
  * saves, so what you see is what you get. A copy in the language that was not
  * signed says it is a translation on the page itself.
@@ -109,7 +109,6 @@ export function AgreementViewer({
             options={[
               { value: "en", label: tr("English") },
               { value: "fr", label: tr("French") },
-              { value: "both", label: tr("Both") },
             ]}
           />
           {signed && <Pill tone="ok">{signed === "fr" ? tr("Signed in French") : tr("Signed in English")}</Pill>}

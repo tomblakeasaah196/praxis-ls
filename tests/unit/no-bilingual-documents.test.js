@@ -104,15 +104,6 @@ describe("no code offers both languages again", () => {
   };
   for (const d of SCAN) walk(path.join(ROOT, d));
 
-  /**
-   * The My HR agreement viewer still draws a "Both" choice until its own PR
-   * lands with the My HR Help pictures retaken (editing that folder stales
-   * them). The server already answers "both" with one language
-   * (advance_request.service printing), so no document carries both meanwhile.
-   * Delete this entry with that PR.
-   */
-  const PENDING = new Set(["client/src/features/hr/advance-agreement-viewer.tsx"]);
-
   /** Code only: comments may explain why the option is gone. */
   const code = (src) => src.replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|[^:])\/\/.*$/gm, "$1");
 
@@ -124,8 +115,7 @@ describe("no code offers both languages again", () => {
   ])("nothing carries %s", (_what, re) => {
     const hits = files
       .filter((f) => re.test(code(fs.readFileSync(f, "utf8"))))
-      .map((f) => path.relative(ROOT, f).split(path.sep).join("/"))
-      .filter((f) => !PENDING.has(f));
+      .map((f) => path.relative(ROOT, f).split(path.sep).join("/"));
     expect(hits).toEqual([]);
   });
 });
