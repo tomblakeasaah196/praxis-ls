@@ -228,7 +228,7 @@ export function PraxisDrawer() {
             (e.currentTarget as HTMLElement | null)?.focus?.();
           }}
           style={{ width: `min(${width}px, 100vw)` }}
-          className="fixed bottom-0 right-0 top-[var(--titlebar-h)] z-50 flex flex-col border-l border-t border-border bg-card shadow-2xl outline-none data-[state=open]:animate-fade-in"
+          className="fixed bottom-0 right-0 top-[var(--titlebar-h)] z-50 flex flex-col border-l border-t border-border bg-card pt-[var(--below-titlebar-pad)] shadow-2xl outline-none data-[state=open]:animate-fade-in"
         >
           <RadixDialog.Title className="sr-only">Praxis AI</RadixDialog.Title>
 

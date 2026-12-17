@@ -2273,6 +2273,28 @@
 }
 :root {
   --titlebar-h: max(var(--wco-h), env(titlebar-area-height, 0px));
+  /* What a panel under the bar still has to clear at its own top: nothing while
+     the bar is there (it clears the notch itself). */
+  --below-titlebar-pad: 0px;
+}
+/*
+ * EVERY DRAWER, SHEET AND SIDE PANEL STARTS AT `--titlebar-h`, never at the top
+ * of the window (owner, 17/12/2026). In the installed app the browser paints
+ * its own buttons (extensions, minimise, maximise, close) over the top corner,
+ * and a panel that started at y=0 had its header, and its Close, underneath
+ * them. Starting under the bar clears them on Windows and macOS, and in a tab
+ * it keeps the bar whole above the panel. `praxis/panel-below-titlebar`
+ * (client/eslint-local-rules) holds the classes to it.
+ *
+ * The one place the bar is not there is a phone screen in immersive mode
+ * (lib/immersive.ts puts `data-immersive` on <html>): the bar is hidden, so its
+ * height is 0 and a panel takes the top, padding itself past the notch.
+ */
+@media (max-width: 767.98px) {
+  :root[data-immersive] {
+    --titlebar-h: 0px;
+    --below-titlebar-pad: env(safe-area-inset-top, 0px);
+  }
 }
 
 .wco {

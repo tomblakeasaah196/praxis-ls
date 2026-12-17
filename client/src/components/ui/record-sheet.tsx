@@ -194,7 +194,11 @@ export function RecordSheet({
           // the sheet, which a higher layer here would prevent. The bottom nav
           // (z-30) and the quick-actions cluster (z-50, portalled earlier) sit
           // underneath.
-          className="fixed inset-0 z-50 flex flex-col bg-background pt-[env(safe-area-inset-top)] animate-sheet-in"
+          // Under the title bar, not over it: below `lg` includes a narrow
+          // installed window, whose own buttons sit over the top corner where
+          // this sheet's Close is (index.css, --titlebar-h). Past the notch only
+          // when the bar is hidden (immersive), via --below-titlebar-pad.
+          className="fixed inset-x-0 bottom-0 top-[var(--titlebar-h)] z-50 flex flex-col bg-background pt-[var(--below-titlebar-pad)] animate-sheet-in"
         >
           <header className="flex min-h-14 shrink-0 items-center gap-2 border-b bg-card py-2 pl-4 pr-2">
             <div className="min-w-0 flex-1">

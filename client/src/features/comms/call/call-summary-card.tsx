@@ -135,9 +135,12 @@ export function CallSummaryCardView({
 
   return (
     <div className="rounded-xl border border-border bg-card px-3 py-2">
-      <div className="flex items-center justify-between gap-2">
+      {/* The start and the length stay on one line. In the narrow Chat and Mail
+          drawer they did not fit beside the title and "17 min 33 s" broke in
+          two (owner, 17/12/2026): the line now moves under the title whole. */}
+      <div className="flex flex-wrap items-baseline justify-between gap-x-2">
         <p className="text-xs font-semibold text-foreground">{tr("Call Summary")}</p>
-        <p className="text-micro text-muted-foreground">
+        <p className="whitespace-nowrap text-micro text-muted-foreground">
           {[when, dur].filter(Boolean).join(" · ")}
         </p>
       </div>

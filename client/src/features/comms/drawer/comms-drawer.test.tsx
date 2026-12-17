@@ -42,6 +42,7 @@ vi.mock("../team-chat", () => ({
 vi.mock("../inbox", () => ({ InboxPage: () => <p>Mail screen</p> }));
 
 import { CommsDrawer } from "./comms-drawer";
+import { useImmersive } from "@/lib/immersive";
 import { openCommsDrawer, resetCommsDrawerForTest, getDrawerState } from "./drawer-store";
 
 function Where() {
@@ -49,14 +50,19 @@ function Where() {
   return <p data-testid="page">{`${loc.pathname}${loc.search}`}</p>;
 }
 
-function renderAt(path: string) {
+function Immersive() {
+  useImmersive(true);
+  return null;
+}
+
+function renderAt(path: string, opts: { immersive?: boolean } = {}) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={qc}>
       <TooltipProvider>
       <MemoryRouter initialEntries={[path]}>
         <Routes>
-          <Route path="*" element={<><Where /><CommsDrawer /></>} />
+          <Route path="*" element={<><Where />{opts.immersive && <Immersive />}<CommsDrawer /></>} />
         </Routes>
       </MemoryRouter>
       </TooltipProvider>
@@ -119,6 +125,21 @@ describe("the Chat and Mail drawer (COMMS-02)", () => {
     act(() => openCommsDrawer("chat"));
     fireEvent.keyDown(screen.getByTestId("page"), { key: "Escape" });
     expect(screen.getByRole("dialog")).toBeInTheDocument();
+  });
+
+  it("starts under the app's top bar, so an installed window's own buttons never cover its header", () => {
+    renderAt("/");
+    act(() => openCommsDrawer());
+    const panel = screen.getByRole("dialog");
+    expect(panel.className).toContain("top-[var(--titlebar-h)]");
+    expect(panel.className).not.toMatch(/(^|\s)(inset-0|top-0)(\s|$)/);
+  });
+
+  it("in immersive mode the page says so on <html>, where CSS sets the hidden bar's height to 0", () => {
+    renderAt("/", { immersive: true });
+    act(() => openCommsDrawer());
+    expect(document.documentElement.hasAttribute("data-immersive")).toBe(true);
+    expect(screen.getByRole("dialog").className).toContain("top-[var(--titlebar-h)]");
   });
 
   it("puts focus in the drawer when it opens", () => {

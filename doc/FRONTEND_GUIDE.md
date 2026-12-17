@@ -380,6 +380,16 @@ frontends and flags `role="switch"`, a `rounded-full` + `transition-transform` +
 `components/ui/switch.tsx` (they cannot import from `client/`), and that file is the one path the rule allows.
 The escape hatch is `eslint-disable-next-line praxis/no-hand-rolled-switch` with a written reason.
 
+**Every drawer starts under the title bar.** A drawer, sheet or side panel starts at `top-[var(--titlebar-h)]`,
+never at `top-0`: in the installed app the window's own buttons (extensions, minimise, maximise, close) sit over
+the top corner, and a panel pinned there has its header and its Close underneath them. `--titlebar-h` is the
+bar's height, never shorter than those buttons, and 0 on a phone screen in immersive mode, where the bar is
+hidden; pad the panel's top with `var(--below-titlebar-pad)` for the notch there (`client/src/index.css`).
+`<Dialog placement="right">`, `<RecordSheet>` and `<PraxisDrawer>` already do. The `praxis/panel-below-titlebar`
+ESLint rule is an **error** in all three frontends and flags a `fixed` panel pinned to a side and the top, or a
+`fixed inset-0` column, without `--titlebar-h`; the escape hatch is `eslint-disable-next-line
+praxis/panel-below-titlebar` with a written reason.
+
 **See them all:** `npm run workbench` in `client/` opens the Ladle workbench —
 every primitive, every state, light and dark, with an a11y panel.
 Stories: `src/components/ui/primitives.stories.tsx`.
