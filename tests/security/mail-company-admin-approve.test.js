@@ -113,6 +113,8 @@ const OWN_MAIL = [
   ["patch", `/mail/connections/${ID}`],
   ["post", `/mail/connections/${ID}/test`],
   ["post", `/mail/connections/${ID}/sync`],
+  // Where that Sync Now stands in the line (sync-now.js): the same gate as the press.
+  ["get", `/mail/connections/${ID}/sync`],
   ["post", `/mail/connections/${ID}/default`],
   ["post", `/mail/connections/${ID}/disconnect`],
   ["get", "/mail/oauth/microsoft/start"],

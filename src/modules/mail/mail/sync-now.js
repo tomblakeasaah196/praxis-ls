@@ -67,7 +67,7 @@ async function status(meta, id) {
 async function request(meta, id, { inline }) {
   if (!meta || !meta.db_name) return { state: "done", ...(await inline()) };
   try {
-    await producer().enqueue(QUEUE, "sync", { tenantMeta: meta, env: "live", connectionId: id }, {
+    await producer().enqueue("mail-sync-now", "sync", { tenantMeta: meta, env: "live", connectionId: id }, {
       jobId: jobIdFor(meta, id),
       attempts: 1,
       removeOnComplete: { age: KEEP_S },

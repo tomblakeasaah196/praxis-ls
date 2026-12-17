@@ -275,10 +275,13 @@ export type SyncState = {
   error?: string;
 };
 
-/** Sync Now: joins the line (or the sync already in it) and answers at once. */
-export const requestSync = (id: string) =>
+/**
+ * Sync Now: joins the line (or the sync already in it) and answers at once.
+ * Private: screens call `syncAndWait` or `syncConnection`, which follow it.
+ */
+const requestSync = (id: string) =>
   tenant<SyncState>(`/mail/connections/${id}/sync`, { method: "POST" });
-export const syncStatus = (id: string) =>
+const syncStatus = (id: string) =>
   tenant<SyncState>(`/mail/connections/${id}/sync`);
 /**
  * Sync Now, answered when it is done (the composer's Retry Sync): the line is
