@@ -996,12 +996,13 @@ export const cancelAdvanceRequest = (id: string) =>
  *
  * `view` is HTML to read on screen: the same template and seals the PDF is
  * printed from, without the headless browser a PDF costs, so it opens at once.
- * The download is the PDF. Both take the printing: one language, or both side
- * by side. Omitted, the server answers in the language that was signed.
+ * The download is the PDF. Both take the language: English or French, never
+ * both (LNG-01). Omitted, the server answers in the language that was signed.
  *
  * The employee reads through `/mine` (their own request only); HR through the
  * MOD-17 `view` routes. Same shapes, so one viewer serves both. */
-export type AgreementLanguage = "en" | "fr" | "both";
+/** English or French, never both side by side (LNG-01). */
+export type AgreementLanguage = "en" | "fr";
 export type AgreementView = {
   html: string;
   language: AgreementLanguage;
