@@ -26,6 +26,7 @@ import { Input } from "@/components/ui/input";
 import { Modal, Field, Select } from "@/components/ui/modal";
 import { Pill, type Tone } from "@/components/ui/pill";
 import { Checkbox } from "@/components/ui/checkbox";
+import { InfoHint } from "@/components/ui/info-hint";
 import { Callout } from "@/components/ui/callout";
 import { ErrorState, EmptyState } from "@/components/ui/states";
 import { useResource, useList, errMsg } from "@/lib/use-resource";
@@ -175,7 +176,7 @@ function NewRuleForm({ onClose, onSaved }: { onClose: () => void; onSaved: () =>
             <Input value={f.name} onChange={(e) => set("name", e.target.value)} placeholder="Long-service bonus" />
           </Field>
         </div>
-        <Field label="Kind" required hint="What the rule is for. Rewards pay; conduct asks; the other two charge.">
+        <Field label="Kind" required>
           <Select
             value={f.kind}
             onChange={(e) => {
@@ -225,7 +226,7 @@ function NewRuleForm({ onClose, onSaved }: { onClose: () => void; onSaved: () =>
              and it would sit in the list looking configured while computing
              nothing. */
           <div className="grid gap-4 rounded-lg border bg-muted/30 p-3 sm:grid-cols-3">
-            <Field label="Measured On" hint="e.g. punctuality_pct, late_days">
+            <Field label="Measured On">
               <Input value={f.metric} onChange={(e) => set("metric", e.target.value)} placeholder="punctuality_pct" />
             </Field>
             <Field label="Comparison">
@@ -272,9 +273,9 @@ function NewRuleForm({ onClose, onSaved }: { onClose: () => void; onSaved: () =>
           </Field>
         </div>
 
-        <Field label="SOP Clause It Enforces" hint="A deduction an employee can trace to the handbook is a rule; one they cannot is a surprise.">
+        <Field label="SOP Clause It Enforces" about="A deduction an employee can trace to the handbook is a rule; one they cannot is a surprise.">
           <Select value={f.sop_document_id} onChange={(e) => set("sop_document_id", e.target.value)}>
-            <option value="">— none yet —</option>
+            <option value="">None yet</option>
             {(sops || []).map((d) => (
               <option key={d.sop_document_id} value={d.sop_document_id}>
                 {d.title}
@@ -289,7 +290,7 @@ function NewRuleForm({ onClose, onSaved }: { onClose: () => void; onSaved: () =>
             Cancel
           </Button>
           <Button type="submit" loading={busy} disabled={!f.code || !f.name || needsValue || busy}>
-            Create, switched off
+            Create, Switched Off
           </Button>
         </div>
       </form>
@@ -396,7 +397,7 @@ function RuleEditor({
           <Field
             label="SOP Clause This Enforces"
             className="sm:col-span-2"
-            hint="Shown beside every charge this rule makes."
+            about="Shown beside every charge this rule makes."
           >
             <Select
               value={f.sop_document_id}
@@ -414,11 +415,13 @@ function RuleEditor({
 
         {isLateness && f.effect === "DEDUCT_PCT_DAY" && (
           <div className="space-y-2">
-            <p className="micro">Tiers</p>
-            <p className="text-xs text-muted-foreground">
-              The highest tier the lateness reaches is the one charged. Order does
-              not matter.
-            </p>
+            <div className="flex items-center gap-1.5">
+              <p className="micro">Tiers</p>
+              <InfoHint label="About tiers">
+                The highest tier the lateness reaches is the one charged. Order does
+                not matter.
+              </InfoHint>
+            </div>
             <div className="flex flex-col gap-2">
               {tiers.map((t, i) => (
                 <div key={i} className="flex items-center gap-2">
@@ -467,7 +470,7 @@ function RuleEditor({
                   variant="outline"
                   onClick={() => setTiers((list) => [...list, { after_minutes: 60, deduction_pct: 10 }])}
                 >
-                  Add tier
+                  Add Tier
                 </Button>
               </div>
             </div>
@@ -510,7 +513,7 @@ function RuleEditor({
             Cancel
           </Button>
           <Button type="submit" loading={busy}>
-            Save rule
+            Save Rule
           </Button>
         </div>
       </form>
@@ -558,19 +561,16 @@ export function HouseRulesView() {
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex items-center justify-between gap-2">
-        <p className="micro">
-          Rules apply the handbook evenly. Rewards pay, conduct asks, lateness
-          and absence charge.
-        </p>
-        {can("approve") && <Button onClick={() => setCreating(true)}>New rule</Button>}
-      </div>
+      {can("approve") && (
+        <div className="flex items-center justify-end gap-2">
+          <Button onClick={() => setCreating(true)}>New Rule</Button>
+        </div>
+      )}
       {/* Stated, not implied. Nothing charges anybody until somebody here
           decides it should, and that is worth saying once at the top. */}
       {!anyActive && rules.length > 0 && (
         <Callout tone="info" title="No rule is switched on">
-          Attendance is being recorded and nothing is being charged. Turn a rule on
-          when the clause behind it is in the handbook and the team has been told.
+          Attendance is being recorded and nothing is being charged.
         </Callout>
       )}
       {error && <ErrorState message={error} />}
@@ -589,8 +589,7 @@ export function HouseRulesView() {
       ) : rules.length === 0 && !q.loading ? (
         <EmptyState
           title="No house rules"
-          hint="Rules turn a clause in the handbook into something the system applies evenly."
-          action={can("approve") && <Button onClick={() => setCreating(true)}>New rule</Button>}
+          action={can("approve") && <Button onClick={() => setCreating(true)}>New Rule</Button>}
         />
       ) : (
         <div className="grid gap-3 lg:grid-cols-2">
@@ -620,7 +619,7 @@ export function HouseRulesView() {
                       loading={busy === r.hr_rule_id}
                       onClick={() => toggle(r)}
                     >
-                      {r.is_active ? "Turn off" : "Turn on"}
+                      {r.is_active ? "Turn Off" : "Turn On"}
                     </Button>
                   </div>
                 )}

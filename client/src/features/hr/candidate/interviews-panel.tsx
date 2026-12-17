@@ -371,7 +371,7 @@ export function InterviewsPanel({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-sm font-semibold text-foreground">{tr("Interviews")}</h2>
         {canEdit && (
-          <Button size="sm" icon={<CalendarIcon width={16} height={16} />} onClick={onSchedule}>
+          <Button size="sm" variant="outline" icon={<CalendarIcon width={16} height={16} />} onClick={onSchedule}>
             {tr("Schedule Interview")}
           </Button>
         )}
@@ -381,7 +381,7 @@ export function InterviewsPanel({
       {!list.loading && !list.error && rows.length === 0 && (
         <EmptyState
           title={tr("No interviews yet")}
-          action={canEdit ? <Button size="sm" onClick={onSchedule}>{tr("Schedule Interview")}</Button> : undefined}
+          action={canEdit ? <Button size="sm" variant="outline" onClick={onSchedule}>{tr("Schedule Interview")}</Button> : undefined}
         />
       )}
       <ul className="space-y-3">

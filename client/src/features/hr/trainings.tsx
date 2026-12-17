@@ -36,6 +36,7 @@ import { Input } from "@/components/ui/input";
 import { Modal, Field, Select } from "@/components/ui/modal";
 import { Pill, type Tone } from "@/components/ui/pill";
 import { Callout } from "@/components/ui/callout";
+import { InfoHint } from "@/components/ui/info-hint";
 import { EmptyState, ErrorState } from "@/components/ui/states";
 import { PageHeader, DataList, type Column } from "@/components/data-list";
 import { HubCrumb, HubTabs } from "@/components/tabbed-hub";
@@ -68,7 +69,7 @@ const COMPLIANCE_LABEL: Record<api.ComplianceStatus, string> = {
   CURRENT: "Current",
   EXPIRING: "Expiring",
   EXPIRED: "Expired",
-  NEVER: "Never held",
+  NEVER: "Never Held",
 };
 
 const num = (v: unknown) => (v == null ? 0 : Number(v) || 0);
@@ -254,7 +255,7 @@ export function MeetingRecorder({
             <rect x="9" y="3" width="6" height="11" rx="3" fill={recording ? "currentColor" : "none"} />
             <path d="M5 11a7 7 0 0 0 14 0M12 18v3" />
           </svg>
-          {recording ? "Stop recording" : "Record meeting"}
+          {recording ? "Stop Recording" : "Record Meeting"}
         </Button>
         {recording && (
           <span className="micro text-[rgb(var(--bad))]">
@@ -342,7 +343,7 @@ export function ScheduleForm({
       open
       onClose={onClose}
       size="lg"
-      title={training ? "Edit Session" : "Schedule a training"}
+      title={training ? "Edit Session" : "Schedule Training"}
       description="A session has a time, a way in and, optionally, the qualification it satisfies."
     >
       <form className="space-y-4" onSubmit={submit}>
@@ -360,15 +361,16 @@ export function ScheduleForm({
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Mode">
             <Select value={f.mode} onChange={(e) => set("mode", e.target.value)}>
-              <option value="IN_PERSON">In person</option>
+              <option value="IN_PERSON">In Person</option>
               <option value="ONLINE">Online</option>
               <option value="HYBRID">{tr("Hybrid")}</option>
             </Select>
           </Field>
-          <Field label={tr("Capacity")} hint="Leave blank for no limit.">
+          <Field label={tr("Capacity")}>
             <Input
               type="number"
               min="1"
+              placeholder="No limit"
               className="num text-right"
               value={f.capacity}
               onChange={(e) => set("capacity", e.target.value)}
@@ -381,7 +383,7 @@ export function ScheduleForm({
           </Field>
         )}
         {needsLink && (
-          <Field label="Join Link" required hint="Attendees join from here; the link opens 15 minutes before the start.">
+          <Field label="Join Link" required about="Attendees join from here. The link opens 15 minutes before the start.">
             <Input
               type="url"
               value={f.join_url}
@@ -394,9 +396,9 @@ export function ScheduleForm({
           <Field label="Facilitator">
             <Input value={f.facilitator} onChange={(e) => set("facilitator", e.target.value)} placeholder="External trainer or staff name" />
           </Field>
-          <Field label="Satisfies Requirement" hint="Sets the certificate expiry when one is issued.">
+          <Field label="Satisfies Requirement" about="Sets the certificate expiry when one is issued.">
             <Select value={f.training_requirement_id} onChange={(e) => set("training_requirement_id", e.target.value)}>
-              <option value="">{tr("— none —")}</option>
+              <option value="">{tr("None")}</option>
               {requirements.map((r) => (
                 <option key={r.training_requirement_id} value={r.training_requirement_id}>
                   {r.title}
@@ -567,7 +569,7 @@ function CompliancePanel() {
         </div>
         {can("create") && (
           <Button variant="outline" onClick={() => setCreating(true)}>
-            New requirement
+            New Requirement
           </Button>
         )}
       </div>
@@ -575,8 +577,7 @@ function CompliancePanel() {
       {rows.length === 0 ? (
         <EmptyState
           title="No training requirements"
-          hint="A requirement states who must hold a qualification and how long it lasts. Without one, compliance can only be answered backwards (who came to a course), never who was supposed to."
-          action={can("create") && <Button onClick={() => setCreating(true)}>New requirement</Button>}
+          action={can("create") && <Button variant="outline" onClick={() => setCreating(true)}>New Requirement</Button>}
         />
       ) : compliance.loading ? (
         <p className="micro">Working out who is current…</p>
@@ -644,9 +645,7 @@ function CompliancePanel() {
             rowKey={(p) => p.employee_id}
             empty={{
               title: term ? "Nobody matches that" : "Nobody is covered by this requirement",
-              hint: term
-                ? "Try a name, a job title or a department."
-                : "Narrow it by department or job title, or leave both blank to cover all staff.",
+              hint: term ? "Try a name, a job title or a department." : undefined,
             }}
           />
           <Pagination page={cpage} pageSize={PAGE_SIZE} total={people.length} onPageChange={setCPage} />
@@ -753,19 +752,25 @@ export function TrainingsPage() {
     // edge — the one screen in the hub where content touched the bottom.
     <section className={cn(shell, "pb-10")}>
       <PageHeader
-        eyebrow={<HubCrumb area="Human Capital" to="/hr" />}
-        title={tr("Trainings")}
+        eyebrow={<HubCrumb area="People & HR" to="/hr" />}
+        title={tr("Training & SOPs")}
         description="Schedule sessions, run them, and see who holds a current qualification."
-        action={can("create") && <Button onClick={() => setEditing(null)}>Schedule training</Button>}
+        action={can("create") && <Button onClick={() => setEditing(null)}>Schedule Training</Button>}
       />
       <HubTabs />
       <TrainingViews />
 
       {gated ? (
-        <Callout tone="warn" title="Training is not enabled for this workspace">
-          The module is switched off in the platform console. An administrator
-          can enable it there. This is not a permissions problem, so a role
-          change will not help.
+        <Callout
+          tone="warn"
+          title="Training is not enabled for this workspace"
+          action={
+            <InfoHint label="About Training being off">
+              This is not a permissions problem, so a role change will not help.
+            </InfoHint>
+          }
+        >
+          An administrator can switch it on in the platform console.
         </Callout>
       ) : (
         <>
@@ -774,7 +779,7 @@ export function TrainingsPage() {
               Sessions
             </button>
             <button type="button" className={cn("chip", tab === "compliance" && "on")} onClick={() => setTab("compliance")}>
-              Who is current
+              Who Is Current
             </button>
           </div>
 

@@ -74,10 +74,11 @@ const STATUS_TONE: Record<string, Tone> = {
   OFF: "mute",
 };
 
-/** A percentage that may be unknown. `null` is "nothing was measured" — shown
- *  as an em dash, never as 0% (which reads as "never") or 100% ("flawless"). */
-function Pct({ value }: { value: number | null }) {
-  return <>{value === null ? "—" : `${value}%`}</>;
+/** A percentage that may be unknown. `null` is "nothing was measured": never
+ *  0% (which reads as "never") or 100% ("flawless"). A table cell leaves it
+ *  blank; a KPI tile, where a blank reads as broken, says "No data". */
+function Pct({ value, empty = "" }: { value: number | null; empty?: string }) {
+  return <>{value === null ? empty : `${value}%`}</>;
 }
 
 /* ── Period chips + custom range ─────────────────────────────────────────── */
@@ -165,13 +166,13 @@ function AttendanceKpis({ k }: { k: api.AttendanceTotals }) {
     <KpiRow fit="content">
       <KpiTile
         label={tr("Attendance Rate")}
-        value={<Pct value={k.attendance_pct} />}
+        value={<Pct value={k.attendance_pct} empty={tr("No data")} />}
         hint={k.owed_settled_days ? `${k.owed_attended_days ?? 0}/${k.owed_settled_days} ${tr("days")}` : undefined}
         tone={rateTone(k.attendance_pct)}
       />
       <KpiTile
         label={tr("Punctuality")}
-        value={<Pct value={k.punctuality_pct} />}
+        value={<Pct value={k.punctuality_pct} empty={tr("No data")} />}
         hint={k.attended_days ? `${k.present_days}/${k.attended_days} ${tr("on time")}` : undefined}
         tone={rateTone(k.punctuality_pct)}
       />
@@ -233,13 +234,13 @@ function cellTone(c: api.AttendanceHeatCell): { cls: string; label: string } {
   if (c.absent > 0) return { cls: "bg-[rgb(var(--bad))]", label: tr("Absent") };
   if (c.late > 0) return { cls: "bg-[rgb(var(--warn))]", label: tr("Late") };
   if (c.present > 0) return { cls: "bg-[rgb(var(--ok))]", label: tr("Present") };
-  if (c.on_leave > 0) return { cls: "bg-[rgb(var(--brand-blue))]", label: tr("On leave") };
+  if (c.on_leave > 0) return { cls: "bg-[rgb(var(--brand-blue))]", label: tr("On Leave") };
   if (c.holiday > 0) return { cls: "bg-muted", label: tr("Holiday") };
   // Expected, nothing recorded: the reconciler has not run for this date yet.
-  if ((c.expected ?? 0) > 0) return { cls: "border border-dashed bg-transparent", label: tr("Not reconciled") };
+  if ((c.expected ?? 0) > 0) return { cls: "border border-dashed bg-transparent", label: tr("Not Reconciled") };
   // Not a working day for anybody in scope. Faint, not absent — the point of a
   // heatmap over EXPECTED days is that the shape of the week is visible.
-  return { cls: "bg-muted/40", label: tr("Not a working day") };
+  return { cls: "bg-muted/40", label: tr("Not a Working Day") };
 }
 
 /**
@@ -381,9 +382,7 @@ function DayTable({
                   <td className="px-3 py-1.5">
                     {d.attendance_id ? (
                       <SitePill within={d.within_geofence ?? null} status={d.location_status} />
-                    ) : (
-                      <span className="micro">—</span>
-                    )}
+                    ) : null}
                   </td>
                   <td
                     className={cn(
@@ -559,7 +558,7 @@ function EmployeePicker({
               key={id}
               checked
               onCheckedChange={() => onToggle(id)}
-              label={names[id] || (roster.rows || []).find((e) => e.employee_id === id)?.full_name || "—"}
+              label={names[id] || (roster.rows || []).find((e) => e.employee_id === id)?.full_name || ""}
             />
           ))}
           {others.map((e) => (
@@ -567,7 +566,7 @@ function EmployeePicker({
               key={e.employee_id}
               checked={false}
               onCheckedChange={() => onToggle(e.employee_id, e.full_name)}
-              label={e.full_name || "—"}
+              label={e.full_name || ""}
             />
           ))}
           {roster.loading && !roster.rows && <span className="micro">{tr("Loading…")}</span>}

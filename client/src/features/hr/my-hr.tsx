@@ -646,19 +646,19 @@ function Overview({
       <KpiRow fit="content">
         <KpiTile
           label={tr("Leave Left")}
-          value={annual ? tv("{{n}} days", { n: num(annual.balance) }) : "—"}
+          value={annual ? tv("{{n}} days", { n: num(annual.balance) }) : tr("None yet")}
           hint={annual?.name}
           onClick={() => onTab("leave")}
         />
         <KpiTile
           label={tr("Last Net Pay")}
-          value={latest ? money(latest.net_pay) : "—"}
+          value={latest ? money(latest.net_pay) : tr("None yet")}
           hint={latest ? periodLabel(latest.period_code) : undefined}
           onClick={() => onTab("pay")}
         />
         <KpiTile
           label={tr("Advance Owed")}
-          value={d.advances.error ? "—" : money(owed)}
+          value={d.advances.error ? "" : money(owed)}
           tone={d.advances.error ? "info" : owed > 0 ? "warn" : "ok"}
           onClick={() => onTab("pay")}
         />
@@ -667,7 +667,7 @@ function Overview({
           value={
             k && k.owed_settled_days
               ? tv("{{d}} of {{of}} days", { d: k.owed_attended_days ?? 0, of: k.owed_settled_days })
-              : "—"
+              : tr("No data")
           }
           tone={k && k.absent_days > 0 ? "warn" : "info"}
           onClick={() => onTab("attendance")}
@@ -790,7 +790,7 @@ function LeaveTab({
                 <div className="flex items-center gap-3">
                   <div className="num text-xs text-muted-foreground">
                     {dateFmt(l.starts_on)}
-                    {l.ends_on ? ` → ${dateFmt(l.ends_on)}` : ""}
+                    {l.ends_on ? ` ${tr("to")} ${dateFmt(l.ends_on)}` : ""}
                     {Number(l.days) > 0 ? `, ${tv("{{n}} days", { n: Number(l.days) })}` : ""}
                   </div>
                   {cancellable(l) && (
@@ -970,7 +970,7 @@ function PayTab({
           path="/payroll/mine"
           searchLabel={tr("Search payslips")}
           years
-          empty={tr("No payslip yet. It appears once your first payroll is approved.")}
+          empty={tr("No payslip yet.")}
           emptyFiltered={tr("No payslip matches that.")}
         >
           {(rows) =>
@@ -1106,7 +1106,7 @@ function ReviewsTab({ d }: { d: MyHrData }) {
       path="/appraisals/reviews/mine"
       searchLabel={tr("Search reviews")}
       years
-      empty={tr("No review yet. One appears when an appraisal round opens for you.")}
+      empty={tr("No review yet.")}
       emptyFiltered={tr("No review matches that.")}
     >
       {(rows) =>
@@ -1140,7 +1140,7 @@ function ContractsTab({ d }: { d: MyHrData }) {
               <div className="flex items-center gap-3">
                 <div className="num text-xs text-muted-foreground">
                   {dateFmt(c.effective_on)}
-                  {c.end_on ? ` → ${dateFmt(c.end_on)}` : ""}
+                  {c.end_on ? ` ${tr("to")} ${dateFmt(c.end_on)}` : ""}
                 </div>
                 <Button
                   size="sm"
@@ -1235,7 +1235,7 @@ function DisciplineTab({ d, onAnswer }: { d: MyHrData; onAnswer: (q: Query) => v
                 </div>
                 <div className="num text-right text-xs text-muted-foreground">
                   {dateFmt(s.effective_date)}
-                  {s.end_date ? ` → ${dateFmt(s.end_date)}` : ""}
+                  {s.end_date ? ` ${tr("to")} ${dateFmt(s.end_date)}` : ""}
                 </div>
               </div>
             ))

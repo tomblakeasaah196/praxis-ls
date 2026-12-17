@@ -159,7 +159,11 @@ function Preflight({
   return (
     <Panel
       title={tr("Pre-flight Checks")}
-      subtitle={failing ? tv("{{n}} to look at", { n: failing }) : tr("All clear")}
+      action={
+        <Pill tone={failing ? "warn" : "ok"}>
+          {failing ? tv("{{n}} to look at", { n: failing }) : tr("All clear")}
+        </Pill>
+      }
     >
       <ul className="space-y-1">
         {summary.checks.map((c) => {
@@ -307,7 +311,9 @@ function Remittance({ summary }: { summary: api.PayrollSummary }) {
       {!r.balances && (
         <div className="mt-3">
           <Callout tone="warn" title={tr("These do not add back to the employer cost")}>
-            {tr("A payslip's withholding is larger than its pay. Open the flagged employees.")}
+            <span className="mt-0.5 block">
+              {tr("A payslip's withholding is larger than its pay. Open the flagged employees.")}
+            </span>
           </Callout>
         </div>
       )}
@@ -944,7 +950,7 @@ export function RunView({
       )}
       {d.status === "COMPUTED" && d.last_rejection && (
         <Callout tone="warn" title={tr("Sent Back by the Approver")}>
-          <span>
+          <span className="mt-0.5 block">
             {d.last_rejection.note
               ? tv("Reason: {{note}}", { note: d.last_rejection.note })
               : tr("No reason was recorded.")}
@@ -966,12 +972,12 @@ export function RunView({
       )}
       {notPosted && (
         <Callout tone="bad" title={tr("The payroll was not posted")}>
-          <span>{notPosted}</span>
+          <span className="mt-0.5 block">{notPosted}</span>
         </Callout>
       )}
       {unposted && beforeBooks && (
         <Callout tone="info" title={tr("Not posted to the ledger")}>
-          <span>
+          <span className="mt-0.5 block">
             {tv("{{month}} is before your books start on {{date}}, so it is not posted. Its amounts belong in the opening balances.", { month, date: dateDmy(d.books_start) })}
           </span>
         </Callout>
@@ -1021,7 +1027,9 @@ export function RunView({
 
       {items.length === 0 ? (
         <Callout tone="info" title={tr("No payslips yet")}>
-          {tr("Compute the run to work out everybody employed during the month.")}
+          <span className="mt-0.5 block">
+            {tr("Compute the run to work out everybody employed during the month.")}
+          </span>
         </Callout>
       ) : (
         <div className="space-y-2">
@@ -1098,7 +1106,9 @@ function PayslipEmails({ runId, items, canSend }: { runId: string; items: api.Pa
       <div className="space-y-3">
         {inTest && (
           <Callout tone="info" title={testNoEmailTitle()}>
-            {tr("Send Payslips makes each payslip and keeps it on the run, but in Test nobody receives an email. Open a payslip here to see it. In Live the same button emails them.")}
+            <span className="mt-0.5 block">
+              {tr("In Test nobody receives an email. Open a payslip here to see it.")}
+            </span>
           </Callout>
         )}
         <p className="text-sm">

@@ -456,7 +456,9 @@ function SentDialog({ result, onClose }: { result: { link_url: string | null; em
           <Callout tone="ok">{tv("Emailed to {{email}}.", { email: result.emailed_to })}</Callout>
         ) : testSendsNoEmail() ? (
           <Callout tone="info" title={testNoEmailTitle()}>
-            {tr("The request is saved, but in Test nobody receives the email. Copy the link to try it yourself.")}
+            <span className="mt-0.5 block">
+              {tr("The request is saved, but in Test nobody receives the email. Copy the link to try it yourself.")}
+            </span>
           </Callout>
         ) : null}
         {result.link_url ? (

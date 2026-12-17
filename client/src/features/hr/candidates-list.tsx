@@ -179,8 +179,8 @@ export function CandidatesList({
           onChange={(e) => onRoleFilter(e.target.value)}
           className="w-full sm:w-64"
         >
-          <option value="">{tr("All roles")}</option>
-          <option value="none">{tr("Open applications")}</option>
+          <option value="">{tr("All Roles")}</option>
+          <option value="none">{tr("Open Applications")}</option>
           {vacancies.map((v) => (
             <option key={v.vacancy_id} value={v.vacancy_id}>
               {v.title || v.vacancy_id.slice(0, 8)}
@@ -188,7 +188,7 @@ export function CandidatesList({
           ))}
         </Select>
         <Select aria-label={tr("Stage")} value={stage} onChange={(e) => setStage(e.target.value)} className="w-full sm:w-48">
-          <option value="">{tv("Every stage ({{n}})", { n: String(inRole) })}</option>
+          <option value="">{tv("Every Stage ({{n}})", { n: String(inRole) })}</option>
           {api.STAGES.map((s) => (
             <option key={s} value={s}>
               {tr(STAGE_LABEL[s])} ({stageCount(s)})

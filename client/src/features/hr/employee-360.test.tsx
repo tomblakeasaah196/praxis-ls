@@ -182,7 +182,7 @@ describe("Edit employee — the driving licence", () => {
   });
 
   const drives = () => screen.getByRole("checkbox", { name: /This person drives/ });
-  const save = () => screen.getByRole("button", { name: /Save changes/ });
+  const save = () => screen.getByRole("button", { name: /Save Changes/ });
 
   it("stays out of the way until the box is ticked", async () => {
     openForm();
@@ -384,8 +384,8 @@ describe("Employee 360: where the pay goes", () => {
     expect(fact("Bank")).toBe("Afriland First Bank");
     expect(fact("Account Holder")).toBe("E. Godwin");
     expect(fact("Account Number")).toBe("10005 00001 01234567890 12");
-    // A blank on the method's own block is shown as one, so it can be chased.
-    expect(fact("IBAN")).toBe("—");
+    // A blank on the method's own block keeps its label and prints nothing (UX-01).
+    expect(fact("IBAN")).toBe("");
     expect(screen.queryByText("Mobile Money Number")).not.toBeInTheDocument();
   });
 
@@ -419,7 +419,7 @@ describe("Edit employee: mobile money payout", () => {
     expect(screen.getByRole("textbox", { name: /Mobile Money Operator/ })).toHaveValue("Orange");
 
     await user.type(screen.getByRole("textbox", { name: /Mobile Money Holder/ }), "Elisha Godwin");
-    await user.click(screen.getByRole("button", { name: /Save changes/ }));
+    await user.click(screen.getByRole("button", { name: /Save Changes/ }));
 
     await waitFor(() => expect(updateEmployee).toHaveBeenCalled());
     expect(updateEmployee.mock.calls[0][1].bank_block).toEqual({
@@ -460,7 +460,7 @@ describe("Edit employee: mobile money payout", () => {
     const user = userEvent.setup();
     openForm({ ...EMPLOYEE, payment_method: "MOBILE_MONEY", bank_block: null } as unknown as api.Employee);
     await screen.findByRole("textbox", { name: /Mobile Money Number/ });
-    await user.click(screen.getByRole("button", { name: /Save changes/ }));
+    await user.click(screen.getByRole("button", { name: /Save Changes/ }));
     await waitFor(() => expect(updateEmployee).toHaveBeenCalled());
     expect(updateEmployee.mock.calls[0][1].bank_block).toBeUndefined();
   });
@@ -503,6 +503,38 @@ describe("Employee 360: Documents follows the person picked", () => {
     expect(await screen.findByText("CV of the second")).toBeInTheDocument();
     expect(screen.queryByText("CV of the first")).toBeNull();
     expect(employeeDocuments).toHaveBeenCalledWith("emp-2");
+  });
+
+  it("corrects a filed document's number and dates from Edit, through the update call", async () => {
+    updateEmployeeDocument.mockResolvedValue({});
+    employeeDocuments.mockImplementation(async (id: string) => [
+      {
+        document_id: `doc-${id}`,
+        employee_id: id,
+        document_type_code: "EMP_ID_CARD",
+        document_type_name: "ID card",
+        document_number: "1234",
+        issued_on: "2020-01-15",
+        expires_on: "2030-01-14",
+        has_file: false,
+      },
+    ]);
+    const user = userEvent.setup();
+    renderScreen(<EmployeeDetail employee={EMPLOYEE} onChanged={() => {}} />, { path: "/?tab=Documents" });
+    await user.click(await screen.findByRole("button", { name: "Edit ID card" }));
+    const box = await screen.findByRole("textbox", { name: "Number" });
+    expect(box).toHaveValue("1234");
+    // A new scan is a new document: Edit offers no upload.
+    expect(screen.queryByRole("button", { name: /Choose a file/ })).toBeNull();
+    await user.clear(box);
+    await user.type(box, "1243");
+    await user.click(screen.getByRole("button", { name: "Save Changes" }));
+    await waitFor(() => expect(updateEmployeeDocument).toHaveBeenCalled());
+    expect(updateEmployeeDocument).toHaveBeenCalledWith("emp-1", "doc-emp-1", {
+      document_number: "1243",
+      issued_on: "2020-01-15",
+      expires_on: "2030-01-14",
+    });
   });
 
   it("leaves a cell empty, not a dash, when a document has no number or dates", async () => {

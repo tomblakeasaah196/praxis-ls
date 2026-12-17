@@ -379,10 +379,7 @@ function AttendanceLog({ date }: { date: string }) {
         empty={
           q
             ? { title: tr("No clock-in matches that.") }
-            : {
-                title: "No clock-ins",
-                hint: "Nobody has clocked in on this day.",
-              }
+            : { title: "No clock-ins" }
         }
       />
       <Pagination page={log.page} pageSize={log.pageSize} total={log.total} onPageChange={setPage} />
@@ -503,7 +500,7 @@ function PlaceSearch({ onPick }: { onPick: (hit: api.PlaceHit) => void }) {
       <Input
         value={term}
         onChange={(e) => setTerm(e.target.value)}
-        placeholder="Search an address or place — e.g. Bonabéri, Douala"
+        placeholder="Search an address or place, e.g. Bonabéri, Douala"
         aria-label="Search for the worksite address"
       />
       <p role="status" aria-live="polite" className="sr-only">
@@ -613,17 +610,14 @@ function SiteForm({
       open
       onClose={onClose}
       title="New Worksite"
-      description="A geofence centre — clock-ins within the radius are on-site."
+      description="Clock-ins within the radius count as on-site."
     >
       <form className="space-y-4" onSubmit={submit}>
-        <Field
-          label="Find the Location"
-          hint="Search for the address, or use your current position."
-        >
+        <Field label="Find the Location">
           <PlaceSearch onPick={pick} />
         </Field>
         <Button type="button" variant="outline" size="sm" onClick={useHere}>
-          Use my current location
+          Use My Current Location
         </Button>
 
         <Field label={tr("Name")} required>
@@ -670,7 +664,7 @@ function SiteForm({
             Cancel
           </Button>
           <Button type="submit" loading={busy} disabled={!canSave}>
-            Add worksite
+            Add Worksite
           </Button>
         </div>
       </form>
@@ -750,12 +744,15 @@ function Worksites() {
   return (
     <div>
       <div className="mb-2 flex items-center justify-between">
-        <h2 className="text-sm font-semibold text-muted-foreground">
-          Worksites (geofences)
-        </h2>
+        <div className="flex items-center gap-2">
+          <h2 className="text-sm font-semibold text-muted-foreground">{tr("Worksites")}</h2>
+          <InfoHint label={tr("About worksites")}>
+            {tr("Each worksite is a geofence: a centre and a radius. A clock-in inside the radius counts as on-site.")}
+          </InfoHint>
+        </div>
         {can("edit") && (
-          <Button size="sm" onClick={() => setOpen(true)}>
-            New worksite
+          <Button size="sm" variant="outline" onClick={() => setOpen(true)}>
+            New Worksite
           </Button>
         )}
       </div>
@@ -883,9 +880,9 @@ function Devices() {
     if (status === "REVOKED") {
       const ok = await confirm({
         title: `Block “${d.label}”?`,
-        body: `It won't be able to clock ${d.employee_name || "this employee"} in, and it can't be re-approved — it has to be removed and registered again.`,
-        confirmLabel: "Block this device",
-        cancelLabel: "Leave it trusted",
+        body: `It won't be able to clock ${d.employee_name || "this employee"} in, and it can't be re-approved: it has to be removed and registered again.`,
+        confirmLabel: "Block This Device",
+        cancelLabel: "Leave It Trusted",
         destructive: true,
       });
       if (!ok) return;
@@ -1047,10 +1044,7 @@ function Devices() {
         error={devices.error}
         loading={devices.loading}
         rowKey={(d) => d.hr_device_id}
-        empty={{
-          title: "No devices yet",
-          hint: "Devices register themselves the first time someone clocks in from them.",
-        }}
+        empty={{ title: "No devices yet" }}
       />
     </div>
   );
@@ -1112,14 +1106,14 @@ export function AttendancePage() {
   return (
     <section className={shell}>
       <PageHeader
-        eyebrow={<HubCrumb area="Human Capital" to="/hr" />}
+        eyebrow={<HubCrumb area="People & HR" to="/hr" />}
         title={tr("Attendance")}
         description="Team clock-ins, lateness and absences. Employees clock in/out from the clock in the title bar (or the floating cluster on a phone)."
       />
       <HubTabs />{" "}
       {attendanceReadOnly() && (
-        <Callout tone="info" title={tr("Attendance is the same in Live and Test")} className="mb-4">
-          {tr("Test is read-only here. Switch to Live to make changes.")}
+        <Callout tone="info" className="mb-4">
+          {tr("Attendance is shared with Live and read-only in Test. Switch to Live to make changes.")}
         </Callout>
       )}
       <AttendanceCharges />

@@ -57,11 +57,11 @@ const STATUS_TONE: Record<string, Tone> = {
 };
 const KIND: Record<string, { label: string; tone: Tone }> = {
   leave: { label: "Leave", tone: "blue" },
-  salary_advance: { label: "Salary advance", tone: "warn" },
+  salary_advance: { label: "Salary Advance", tone: "warn" },
   mission: { label: "Mission", tone: "mute" },
 };
 const kindOf = (k?: string | null) =>
-  KIND[k || "leave"] || { label: k || "—", tone: "mute" as Tone };
+  KIND[k || "leave"] || { label: k || "", tone: "mute" as Tone };
 
 const isLeave = (r: api.LeaveRequest) => (r.kind || "leave") === "leave";
 const num = (v: unknown) => (v == null ? 0 : Number(v));
@@ -255,7 +255,7 @@ function NewRequestForm({
               className="sm:col-span-2"
               hint={
                 chosenType && !chosenType.is_paid
-                  ? "Unpaid — this leave still needs approving, and payroll treats it as unpaid."
+                  ? "Unpaid: this leave still needs approving, and payroll treats it as unpaid."
                   : undefined
               }
             >
@@ -308,7 +308,7 @@ function NewRequestForm({
           {isAdvance && (
             <Field
               label={tr("Amount (XAF)")}
-              hint="Recovered in payroll (→ 4211)"
+              hint="Recovered in payroll (account 4211)"
               className="sm:col-span-2"
             >
               <Input
@@ -344,7 +344,7 @@ function NewRequestForm({
             loading={busy}
             disabled={!f.employee_id || busy || (needsDocument && !evidence.picked)}
           >
-            Submit request
+            Submit Request
           </Button>
         </div>
       </form>
@@ -423,7 +423,7 @@ export function LeavePage() {
       label: "Employee",
       render: (r) => (
         <span className="font-medium text-foreground">
-          {r.employee_name || r.employee_id?.slice(0, 8) || "—"}
+          {r.employee_name || r.employee_id?.slice(0, 8) || ""}
         </span>
       ),
     },
@@ -447,8 +447,8 @@ export function LeavePage() {
       label: "Period",
       render: (r) => (
         <span className="num text-muted-foreground">
-          {r.starts_on ? dateFmt(r.starts_on) : "—"}
-          {r.ends_on ? ` → ${dateFmt(r.ends_on)}` : ""}
+          {r.starts_on ? dateFmt(r.starts_on) : ""}
+          {r.ends_on ? ` ${tr("to")} ${dateFmt(r.ends_on)}` : ""}
         </span>
       ),
     },
@@ -468,7 +468,7 @@ export function LeavePage() {
             )}
           </span>
         ) : (
-          "—"
+          ""
         ),
     },
     {
@@ -479,12 +479,12 @@ export function LeavePage() {
       // approval was a guess.
       render: (r) => {
         const b = balanceFor(r);
-        if (!b) return <span className="text-muted-foreground">—</span>;
+        if (!b) return null;
         const short = num(r.days) > 0 && b.balance < num(r.days) && !b.allow_negative;
         return (
           <span
             className={cn("num", short ? "font-semibold text-destructive" : "text-muted-foreground")}
-            title={short ? "Approving this would overdraw the balance — the server will refuse it." : undefined}
+            title={short ? "Approving this would overdraw the balance, so it will be refused." : undefined}
           >
             {b.balance}
           </span>
@@ -496,7 +496,7 @@ export function LeavePage() {
       label: "Amount",
       className: "num text-right",
       render: (r) =>
-        r.amount != null && Number(r.amount) > 0 ? money(r.amount) : "—",
+        r.amount != null && Number(r.amount) > 0 ? money(r.amount) : "",
     },
     {
       key: "status",
@@ -570,7 +570,7 @@ export function LeavePage() {
   return (
     <section className={shell}>
       <PageHeader
-        eyebrow={<HubCrumb area="Human Capital" to="/hr" />}
+        eyebrow={<HubCrumb area="People & HR" to="/hr" />}
         title="Leave & Allowances"
         description="Approve or reject leave, salary-advance and mission requests."
         action={
@@ -581,7 +581,7 @@ export function LeavePage() {
               {can("edit") && (
                 <PageSettingsButton label={tr("Leave Settings")} onClick={() => navigate("/hr/leave/settings")} />
               )}
-              {can("create") && <Button onClick={() => setCreating(true)}>{tr("New request")}</Button>}
+              {can("create") && <Button onClick={() => setCreating(true)}>{tr("New Request")}</Button>}
             </div>
           )
         }
@@ -631,7 +631,7 @@ export function LeavePage() {
           hint: search
             ? "Try a name, a type of leave or a word from the reason."
             : pendingOnly
-              ? "No requests awaiting a decision."
+              ? undefined
               : "Raise a request to get started.",
         }}
       />

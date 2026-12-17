@@ -27,6 +27,7 @@ import { Button } from "@/components/ui/button";
 import { Panel } from "@/components/ui/panel";
 import { Pill, type Tone } from "@/components/ui/pill";
 import { Callout } from "@/components/ui/callout";
+import { InfoHint } from "@/components/ui/info-hint";
 import { Segmented } from "@/components/ui/segmented";
 import { Pagination } from "@/components/ui/pagination";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -219,7 +220,7 @@ export function ImportEmployeesPage() {
   if (!(can("create") && can("edit"))) {
     return (
       <PageContainer width="standard">
-        <PageHeader eyebrow={<HubCrumb area="Human Capital" to="/hr" />} title={tr("Import Employees")} />
+        <PageHeader eyebrow={<HubCrumb area="People & HR" to="/hr" />} title={tr("Import Employees")} />
         <EmptyState
           title={tr("Importing needs the right to create and edit employees")}
           hint={tr("Ask an administrator to add both to your role.")}
@@ -231,7 +232,7 @@ export function ImportEmployeesPage() {
   return (
     <PageContainer width="wide">
       <PageHeader
-        eyebrow={<HubCrumb area="Human Capital" to="/hr" />}
+        eyebrow={<HubCrumb area="People & HR" to="/hr" />}
         title={tr("Import Employees")}
         description={tr(
           "Load the whole staff list from the Excel template. Somebody already on file is matched by Matricule, then by name, and only the fields that differ are changed. Nothing is saved until you press Load.",
@@ -273,13 +274,20 @@ export function ImportEmployeesPage() {
           <>
             {preview.unknown_headers.length > 0 && (
               <Callout tone="warn" title={tr("Some columns were not recognised")}>
-                {tr("These headers are not in the template, so their cells were ignored:")}{" "}
-                {preview.unknown_headers.join(", ")}
+                <span className="mt-0.5 block">
+                  {tr("These headers are not in the template, so their cells were ignored:")}{" "}
+                  {preview.unknown_headers.join(", ")}
+                </span>
               </Callout>
             )}
             {counts.review > 0 && (
               <Callout tone="warn" title={`${num(counts.review)} ${tr("rows need you to pick who they are")}`}>
-                {tr("Their name fits more than one person, or their Matricule fits nobody while their name fits someone. Choose in the row, or leave them out.")}
+                <span className="mt-0.5 flex items-center gap-1.5">
+                  {tr("Choose in the row, or leave them out.")}
+                  <InfoHint label={tr("About rows to pick")}>
+                    {tr("Their name fits more than one person, or their Matricule fits nobody while their name fits someone.")}
+                  </InfoHint>
+                </span>
               </Callout>
             )}
 
