@@ -160,23 +160,23 @@ function NewRuleForm({ onClose, onSaved }: { onClose: () => void; onSaved: () =>
       open
       onClose={onClose}
       size="lg"
-      title="New House Rule"
-      description="A clause the system applies evenly. Created switched off."
+      title={tr("New House Rule")}
+      description={tr("A clause the system applies evenly. Created switched off.")}
     >
       <form className="space-y-4" onSubmit={submit}>
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Code" required hint="Letters, numbers and underscores. Cannot be changed later.">
+          <Field label={tr("Code")} required hint={tr("Letters, numbers and underscores. Cannot be changed later.")}>
             <Input
               value={f.code}
               onChange={(e) => set("code", e.target.value.toUpperCase().replace(/[^A-Z0-9_]/g, "_"))}
               placeholder="REWARD_LONG_SERVICE"
             />
           </Field>
-          <Field label="Name" required>
-            <Input value={f.name} onChange={(e) => set("name", e.target.value)} placeholder="Long-service bonus" />
+          <Field label={tr("Name")} required>
+            <Input value={f.name} onChange={(e) => set("name", e.target.value)} placeholder={tr("Long-service bonus")} />
           </Field>
         </div>
-        <Field label="Kind" required>
+        <Field label={tr("Kind")} required>
           <Select
             value={f.kind}
             onChange={(e) => {
@@ -187,28 +187,28 @@ function NewRuleForm({ onClose, onSaved }: { onClose: () => void; onSaved: () =>
               set("effect", kind === "REWARD" ? "BONUS_FIXED" : kind === "CONDUCT" ? "QUERY_ONLY" : "DEDUCT_PCT_DAY");
             }}
           >
-            <option value="REWARD">Reward: pays</option>
-            <option value="CONDUCT">Conduct: asks</option>
-            <option value="LATENESS">Lateness: charges</option>
-            <option value="ABSENCE">Absence: charges</option>
+            <option value="REWARD">{tr("Reward: pays")}</option>
+            <option value="CONDUCT">{tr("Conduct: asks")}</option>
+            <option value="LATENESS">{tr("Lateness: charges")}</option>
+            <option value="ABSENCE">{tr("Absence: charges")}</option>
           </Select>
         </Field>
-        <Field label="Description">
+        <Field label={tr("Description")}>
           <Input value={f.description} onChange={(e) => set("description", e.target.value)} />
         </Field>
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Effect">
+          <Field label={tr("Effect")}>
             <Select value={f.effect} onChange={(e) => set("effect", e.target.value)}>
-              <option value="QUERY_ONLY">Raise a query only</option>
-              <option value="BONUS_FIXED">Award a fixed amount</option>
-              <option value="BONUS_PCT_SALARY">Award a % of monthly salary</option>
-              <option value="SALARY_INCREASE_PCT">Propose a % salary increase</option>
-              <option value="DEDUCT_PCT_DAY">Deduct a % of the day</option>
-              <option value="DEDUCT_FIXED">Deduct a fixed amount</option>
+              <option value="QUERY_ONLY">{tr("Raise a query only")}</option>
+              <option value="BONUS_FIXED">{tr("Award a fixed amount")}</option>
+              <option value="BONUS_PCT_SALARY">{tr("Award a % of monthly salary")}</option>
+              <option value="SALARY_INCREASE_PCT">{tr("Propose a % salary increase")}</option>
+              <option value="DEDUCT_PCT_DAY">{tr("Deduct a % of the day")}</option>
+              <option value="DEDUCT_FIXED">{tr("Deduct a fixed amount")}</option>
             </Select>
           </Field>
           {charges && (
-            <Field label="Amount / Percentage" required>
+            <Field label={tr("Amount / Percentage")} required>
               <Input
                 type="number"
                 min="0"
@@ -226,16 +226,16 @@ function NewRuleForm({ onClose, onSaved }: { onClose: () => void; onSaved: () =>
              and it would sit in the list looking configured while computing
              nothing. */
           <div className="grid gap-4 rounded-lg border bg-muted/30 p-3 sm:grid-cols-3">
-            <Field label="Measured On">
+            <Field label={tr("Measured On")}>
               <Input value={f.metric} onChange={(e) => set("metric", e.target.value)} placeholder="punctuality_pct" />
             </Field>
-            <Field label="Comparison">
+            <Field label={tr("Comparison")}>
               <Select value={f.comparator} onChange={(e) => set("comparator", e.target.value)}>
-                <option value="gte">At or above</option>
-                <option value="lte">At or below</option>
+                <option value="gte">{tr("At or above")}</option>
+                <option value="lte">{tr("At or below")}</option>
               </Select>
             </Field>
-            <Field label="Threshold">
+            <Field label={tr("Threshold")}>
               <Input
                 type="number"
                 className="num text-right"
@@ -247,21 +247,21 @@ function NewRuleForm({ onClose, onSaved }: { onClose: () => void; onSaved: () =>
         )}
 
         <div className="grid gap-4 sm:grid-cols-3">
-          <Field label="Ask the Employee">
+          <Field label={tr("Ask the Employee")}>
             <Checkbox
               checked={f.auto_query}
               onCheckedChange={(v: boolean) => set("auto_query", v === true)}
-              label="Raise a query"
+              label={tr("Raise a query")}
             />
           </Field>
-          <Field label="Severity">
+          <Field label={tr("Severity")}>
             <Select value={f.query_severity} onChange={(e) => set("query_severity", e.target.value)} disabled={!f.auto_query}>
-              <option value="INFO">Info</option>
-              <option value="WARNING">Warning</option>
-              <option value="SERIOUS">Serious</option>
+              <option value="INFO">{tr("Info")}</option>
+              <option value="WARNING">{tr("Warning")}</option>
+              <option value="SERIOUS">{tr("Serious")}</option>
             </Select>
           </Field>
-          <Field label="Days to Answer">
+          <Field label={tr("Days to Answer")}>
             <Input
               type="number"
               min="0"
@@ -273,9 +273,9 @@ function NewRuleForm({ onClose, onSaved }: { onClose: () => void; onSaved: () =>
           </Field>
         </div>
 
-        <Field label="SOP Clause It Enforces" about="A deduction an employee can trace to the handbook is a rule; one they cannot is a surprise.">
+        <Field label={tr("SOP Clause It Enforces")} about={tr("A deduction an employee can trace to the handbook is a rule; one they cannot is a surprise.")}>
           <Select value={f.sop_document_id} onChange={(e) => set("sop_document_id", e.target.value)}>
-            <option value="">None yet</option>
+            <option value="">{tr("None yet")}</option>
             {(sops || []).map((d) => (
               <option key={d.sop_document_id} value={d.sop_document_id}>
                 {d.title}
@@ -287,10 +287,10 @@ function NewRuleForm({ onClose, onSaved }: { onClose: () => void; onSaved: () =>
         {error && <ErrorState message={error} />}
         <div className="flex justify-end gap-2 border-t pt-3">
           <Button type="button" variant="outline" onClick={onClose} disabled={busy}>
-            Cancel
+            {tr("Cancel")}
           </Button>
           <Button type="submit" loading={busy} disabled={!f.code || !f.name || needsValue || busy}>
-            Create, Switched Off
+            {tr("Create, Switched Off")}
           </Button>
         </div>
       </form>
@@ -361,7 +361,7 @@ function RuleEditor({
             <Input value={f.name} onChange={(e) => set("name", e.target.value)} />
           </Field>
           <Field
-            label="What It Does"
+            label={tr("What It Does")}
             required
             hint={
               f.effect === "QUERY_ONLY"
@@ -370,16 +370,16 @@ function RuleEditor({
             }
           >
             <Select value={f.effect} onChange={(e) => set("effect", e.target.value)}>
-              <option value="QUERY_ONLY">Raise a query only</option>
-              <option value="DEDUCT_PCT_DAY">Deduct a share of the day</option>
-              <option value="DEDUCT_FIXED">Deduct a fixed amount</option>
-              <option value="BONUS_FIXED">Award a fixed bonus</option>
-              <option value="BONUS_PCT_SALARY">Award a % of salary</option>
-              <option value="SALARY_INCREASE_PCT">Propose a salary increase</option>
+              <option value="QUERY_ONLY">{tr("Raise a query only")}</option>
+              <option value="DEDUCT_PCT_DAY">{tr("Deduct a share of the day")}</option>
+              <option value="DEDUCT_FIXED">{tr("Deduct a fixed amount")}</option>
+              <option value="BONUS_FIXED">{tr("Award a fixed bonus")}</option>
+              <option value="BONUS_PCT_SALARY">{tr("Award a % of salary")}</option>
+              <option value="SALARY_INCREASE_PCT">{tr("Propose a salary increase")}</option>
             </Select>
           </Field>
           {f.effect !== "QUERY_ONLY" && !(isLateness && f.effect === "DEDUCT_PCT_DAY") && (
-            <Field label="Amount or Percentage" required>
+            <Field label={tr("Amount or Percentage")} required>
               <Input
                 type="number"
                 min="0"
@@ -395,15 +395,15 @@ function RuleEditor({
               employee can trace to a document is a rule, one they cannot is a
               surprise. */}
           <Field
-            label="SOP Clause This Enforces"
+            label={tr("SOP Clause This Enforces")}
             className="sm:col-span-2"
-            about="Shown beside every charge this rule makes."
+            about={tr("Shown beside every charge this rule makes.")}
           >
             <Select
               value={f.sop_document_id}
               onChange={(e) => set("sop_document_id", e.target.value)}
             >
-              <option value="">No document linked</option>
+              <option value="">{tr("No document linked")}</option>
               {(sops || []).map((s) => (
                 <option key={s.sop_document_id} value={s.sop_document_id}>
                   {s.title}
@@ -416,16 +416,15 @@ function RuleEditor({
         {isLateness && f.effect === "DEDUCT_PCT_DAY" && (
           <div className="space-y-2">
             <div className="flex items-center gap-1.5">
-              <p className="micro">Tiers</p>
-              <InfoHint label="About tiers">
-                The highest tier the lateness reaches is the one charged. Order does
-                not matter.
+              <p className="micro">{tr("Tiers")}</p>
+              <InfoHint label={tr("About tiers")}>
+                {tr("The highest tier the lateness reaches is the one charged. Order does not matter.")}
               </InfoHint>
             </div>
             <div className="flex flex-col gap-2">
               {tiers.map((t, i) => (
                 <div key={i} className="flex items-center gap-2">
-                  <span className="text-xs text-muted-foreground">After</span>
+                  <span className="text-xs text-muted-foreground">{tr("After")}</span>
                   <Input
                     type="number"
                     min="0"
@@ -459,7 +458,7 @@ function RuleEditor({
                     variant="outline"
                     onClick={() => setTiers((list) => list.filter((_, j) => j !== i))}
                   >
-                    Remove
+                    {tr("Remove")}
                   </Button>
                 </div>
               ))}
@@ -470,7 +469,7 @@ function RuleEditor({
                   variant="outline"
                   onClick={() => setTiers((list) => [...list, { after_minutes: 60, deduction_pct: 10 }])}
                 >
-                  Add Tier
+                  {tr("Add Tier")}
                 </Button>
               </div>
             </div>
@@ -481,8 +480,8 @@ function RuleEditor({
           <Checkbox
             checked={f.auto_query}
             onCheckedChange={(v) => set("auto_query", v === true)}
-            label="Ask the employee about it"
-            hint="Raises an HR query they must answer. The deduction stands until it is waived."
+            label={tr("Ask the employee about it")}
+            hint={tr("Raises an HR query they must answer. The deduction stands until it is waived.")}
           />
           {f.auto_query && (
             <div className="grid gap-4 sm:grid-cols-2">
@@ -490,10 +489,10 @@ function RuleEditor({
                 <Select value={f.query_severity} onChange={(e) => set("query_severity", e.target.value)}>
                   <option value="INFO">{tr("Info")}</option>
                   <option value="WARNING">{tr("Warning")}</option>
-                  <option value="SERIOUS">Serious</option>
+                  <option value="SERIOUS">{tr("Serious")}</option>
                 </Select>
               </Field>
-              <Field label="Days to Answer">
+              <Field label={tr("Days to Answer")}>
                 <Input
                   type="number"
                   min="0"
@@ -510,10 +509,10 @@ function RuleEditor({
         {error && <ErrorState message={error} />}
         <div className="flex justify-end gap-2 pt-2">
           <Button type="button" variant="outline" onClick={onClose} disabled={busy}>
-            Cancel
+            {tr("Cancel")}
           </Button>
           <Button type="submit" loading={busy}>
-            Save Rule
+            {tr("Save Rule")}
           </Button>
         </div>
       </form>
@@ -563,14 +562,14 @@ export function HouseRulesView() {
     <div className="flex flex-col gap-4">
       {can("approve") && (
         <div className="flex items-center justify-end gap-2">
-          <Button onClick={() => setCreating(true)}>New Rule</Button>
+          <Button onClick={() => setCreating(true)}>{tr("New Rule")}</Button>
         </div>
       )}
       {/* Stated, not implied. Nothing charges anybody until somebody here
           decides it should, and that is worth saying once at the top. */}
       {!anyActive && rules.length > 0 && (
-        <Callout tone="info" title="No rule is switched on">
-          Attendance is being recorded and nothing is being charged.
+        <Callout tone="info" title={tr("No rule is switched on")}>
+          {tr("Attendance is being recorded and nothing is being charged.")}
         </Callout>
       )}
       {error && <ErrorState message={error} />}
@@ -588,8 +587,8 @@ export function HouseRulesView() {
         <ErrorState message={q.error} />
       ) : rules.length === 0 && !q.loading ? (
         <EmptyState
-          title="No house rules"
-          action={can("approve") && <Button onClick={() => setCreating(true)}>New Rule</Button>}
+          title={tr("No house rules")}
+          action={can("approve") && <Button onClick={() => setCreating(true)}>{tr("New Rule")}</Button>}
         />
       ) : (
         <div className="grid gap-3 lg:grid-cols-2">
@@ -611,7 +610,7 @@ export function HouseRulesView() {
                 {can("approve") && (
                   <div className="flex gap-2">
                     <Button size="sm" variant="outline" onClick={() => setEditing(r)}>
-                      Edit
+                      {tr("Edit")}
                     </Button>
                     <Button
                       size="sm"
@@ -633,7 +632,7 @@ export function HouseRulesView() {
                   // Named as a gap rather than left blank: a rule that charges
                   // money with no document behind it is the one an employee
                   // will successfully contest.
-                  <span className="text-[rgb(var(--warn))]">No SOP clause linked</span>
+                  <span className="text-[rgb(var(--warn))]">{tr("No SOP clause linked")}</span>
                 )}
                 {r.auto_query && <> · Asks the employee, {r.query_due_days} day(s) to answer</>}
               </p>

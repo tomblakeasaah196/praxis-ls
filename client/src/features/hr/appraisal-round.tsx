@@ -129,7 +129,7 @@ export function NewRoundDialog({ onClose, onStarted }: { onClose: () => void; on
     >
       <form className="space-y-4" onSubmit={submit}>
         <Field label={tr("Round Name")} required>
-          <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="H1 2026 Review" />
+          <Input value={name} onChange={(e) => setName(e.target.value)} placeholder={tr("H1 2026 Review")} />
         </Field>
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label={tr("Period Starts")} required>
@@ -303,11 +303,11 @@ function TemplateForm({
             {isDefault ? (
               <Input value="" disabled aria-label={tr("Job Title")} placeholder={tr("Everyone else")} />
             ) : (
-              <JobTitleSelect id="kpi-template-title" value={title} onChange={setTitle} emptyLabel="Choose a job title" />
+              <JobTitleSelect id="kpi-template-title" value={title} onChange={setTitle} emptyLabel={tr("Choose a job title")} />
             )}
           </Field>
           <Field label={tr("Template Name")} required>
-            <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="Drivers" />
+            <Input value={name} onChange={(e) => setName(e.target.value)} placeholder={tr("Drivers")} />
           </Field>
         </div>
         <div className="flex flex-wrap items-center justify-between gap-2">

@@ -310,10 +310,10 @@ function CityFinder({
           htmlFor={inputId}
           className="block text-sm font-medium text-foreground"
         >
-          Find a City
+          {tr("Find a City")}
         </label>
-        <InfoHint label="About Find a City" textId={`${inputId}-hint`}>
-          Fills the three fields below. You can also type them by hand.
+        <InfoHint label={tr("About Find a City")} textId={`${inputId}-hint`}>
+          {tr("Fills the three fields below. You can also type them by hand.")}
         </InfoHint>
       </div>
       <div className="space-y-2">
@@ -321,17 +321,17 @@ function CityFinder({
           id={inputId}
           aria-describedby={`${inputId}-hint`}
           value={term}
-          placeholder="Douala, Lagos, Abidjan…"
+          placeholder={tr("Douala, Lagos, Abidjan…")}
           onChange={(e) => setTerm(e.target.value)}
         />
-        {busy && <p className="micro">Searching…</p>}
+        {busy && <p className="micro">{tr("Searching…")}</p>}
         {!busy && status && status !== "OK" && (
           <p className="micro">
             {api.PLACE_SEARCH_MESSAGE[status] || "Couldn't search for that."}
           </p>
         )}
         {!busy && status === "OK" && hits.length === 0 && (
-          <p className="micro">Nothing matched. Type the fields by hand.</p>
+          <p className="micro">{tr("Nothing matched. Type the fields by hand.")}</p>
         )}
         {hits.length > 0 && (
           <ul className="divide-y rounded-[10px] border">
@@ -366,7 +366,7 @@ function CityFinder({
         )}
       </div>
       <span id={`${inputId}-hint`} className="sr-only">
-        Fills the three fields below. You can also type them by hand.
+        {tr("Fills the three fields below. You can also type them by hand.")}
       </span>
     </div>
   );
@@ -502,7 +502,7 @@ export function VacancyEditor({
       open
       onClose={onClose}
       title={readOnly ? "Vacancy Advert" : drafted ? "Review Draft" : "Edit Vacancy"}
-      description="Nothing is public until you open the role and publish it to the careers page."
+      description={tr("Nothing is public until you open the role and publish it to the careers page.")}
       size="xl"
       headerRight={
         drafted ? (
@@ -516,7 +516,7 @@ export function VacancyEditor({
       footer={
         <>
           <Button variant="outline" onClick={onClose} disabled={busy}>
-            Close
+            {tr("Close")}
           </Button>
           {!readOnly && (
             <Button
@@ -524,7 +524,7 @@ export function VacancyEditor({
               disabled={!f.title.trim() || bandInverted || busy}
               onClick={() => void save()}
             >
-              Save
+              {tr("Save")}
             </Button>
           )}
         </>
@@ -537,15 +537,14 @@ export function VacancyEditor({
         {drafted === "template" && (
           <Callout
             tone="warn"
-            title="No AI wrote this"
+            title={tr("No AI wrote this")}
             action={
-              <InfoHint label="About a draft written without AI">
-                No provider was reachable, so the draft was built from your
-                answers alone. It says less than a model would.
+              <InfoHint label={tr("About a draft written without AI")}>
+                {tr("No provider was reachable, so the draft was built from your answers alone. It says less than a model would.")}
               </InfoHint>
             }
           >
-            Read it closely before you publish.
+            {tr("Read it closely before you publish.")}
           </Callout>
         )}
 
@@ -591,7 +590,7 @@ export function VacancyEditor({
         </datalist>
 
         <div className="grid gap-4 sm:grid-cols-3">
-          <Field label="Work Mode">
+          <Field label={tr("Work Mode")}>
             <Select
               value={f.work_mode}
               onValueChange={(v) => set("work_mode", v)}
@@ -599,20 +598,20 @@ export function VacancyEditor({
               options={WORK_MODES.map((m) => ({ value: m, label: m }))}
             />
           </Field>
-          <Field label="Working Hours">
+          <Field label={tr("Working Hours")}>
             <Input
               placeholder="9am to 5pm, Mon to Fri"
               value={f.working_hours}
               onChange={(e) => set("working_hours", e.target.value)}
             />
           </Field>
-          <Field label={tr("Probation")} about="In months. Blank if there is none.">
+          <Field label={tr("Probation")} about={tr("In months. Blank if there is none.")}>
             <Input
               type="number"
               min={0}
               max={24}
               inputMode="numeric"
-              placeholder="Months"
+              placeholder={tr("Months")}
               value={f.probation_months}
               onChange={(e) => set("probation_months", e.target.value)}
             />
@@ -661,7 +660,7 @@ export function VacancyEditor({
               onChange={(e) => set("location_city", e.target.value)}
             />
           </Field>
-          <Field label="State / Region">
+          <Field label={tr("State / Region")}>
             <Input
               value={f.location_state}
               onChange={(e) => set("location_state", e.target.value)}
@@ -677,15 +676,15 @@ export function VacancyEditor({
 
         <div className="grid gap-4 sm:grid-cols-3">
           <Field
-            label="Location Line"
-            about="Optional. Overrides the three fields above on the careers page."
+            label={tr("Location Line")}
+            about={tr("Optional. Overrides the three fields above on the careers page.")}
           >
             <Input
               value={f.location}
               onChange={(e) => set("location", e.target.value)}
             />
           </Field>
-          <Field label="Positions">
+          <Field label={tr("Positions")}>
             <Input
               type="number"
               min={1}
@@ -694,12 +693,12 @@ export function VacancyEditor({
               onChange={(e) => set("headcount", e.target.value)}
             />
           </Field>
-          <Field label="Minimum Experience">
+          <Field label={tr("Minimum Experience")}>
             <Input
               type="number"
               min={0}
               inputMode="numeric"
-              placeholder="Years"
+              placeholder={tr("Years")}
               value={f.experience_years_min}
               onChange={(e) => set("experience_years_min", e.target.value)}
             />
@@ -739,7 +738,7 @@ export function VacancyEditor({
         <div className="grid gap-4 sm:grid-cols-[1fr_auto]">
           <div className="grid gap-4 sm:grid-cols-2">
             <Field
-              label="Target Start Date"
+              label={tr("Target Start Date")}
             >
               <DateField
                 value={f.target_start_date}
@@ -750,8 +749,8 @@ export function VacancyEditor({
               <Checkbox
                 checked={salaryHidden}
                 onCheckedChange={setSalaryHidden}
-                label="Keep the salary confidential"
-                about="The band stays on the record for payroll and AI scoring. The careers page omits it entirely."
+                label={tr("Keep the salary confidential")}
+                about={tr("The band stays on the record for payroll and AI scoring. The careers page omits it entirely.")}
               />
             </div>
           </div>
@@ -761,35 +760,35 @@ export function VacancyEditor({
             told to whoever set it. */}
           <fieldset className="space-y-2 rounded-[10px] border p-3">
             <legend className="px-1 text-sm font-medium text-foreground">
-              Require from Applicants
+              {tr("Require from Applicants")}
             </legend>
             <Checkbox
               checked={apply.require_cover_letter}
               onCheckedChange={(v) =>
                 setApply((a) => ({ ...a, require_cover_letter: v }))
               }
-              label="A covering note"
+              label={tr("A covering note")}
             />
             <Checkbox
               checked={apply.require_portfolio}
               onCheckedChange={(v) =>
                 setApply((a) => ({ ...a, require_portfolio: v }))
               }
-              label="A portfolio link"
+              label={tr("A portfolio link")}
             />
           </fieldset>
 
           <Field
             label={tr("Skills")}
-            about="These are what the AI scores applicants against."
+            about={tr("These are what the AI scores applicants against.")}
           >
             <Input
-              placeholder="Comma separated"
+              placeholder={tr("Comma separated")}
               value={f.skills}
               onChange={(e) => set("skills", e.target.value)}
             />
           </Field>
-          <Field label="Closing Date" about="Shown on the careers page.">
+          <Field label={tr("Closing Date")} about={tr("Shown on the careers page.")}>
             <DateField
               value={f.closes_on}
               onChange={(iso) => set("closes_on", iso)}
@@ -804,9 +803,9 @@ export function VacancyEditor({
                 className="block text-sm font-medium text-foreground"
                 id={advertLabelId}
               >
-                Advert
+                {tr("Advert")}
               </span>
-              <InfoHint label="About the advert">
+              <InfoHint label={tr("About the advert")}>
                 Markdown: headings, <code>**bold**</code> and{" "}
                 <code>- bullets</code> render on the careers page.
               </InfoHint>
@@ -827,7 +826,7 @@ export function VacancyEditor({
               {f.description.trim() ? (
                 <Markdown text={f.description} />
               ) : (
-                <p className="micro">Nothing written yet.</p>
+                <p className="micro">{tr("Nothing written yet.")}</p>
               )}
             </div>
           ) : (

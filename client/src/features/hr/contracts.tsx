@@ -153,7 +153,7 @@ function NewContractForm({
             <Select value={f.language} onChange={(e) => set("language", e.target.value)}>
               <option value="">{tr("Company Default")}</option>
               <option value="en">English</option>
-              <option value="fr">Français</option>
+              <option value="fr">{tr("Français")}</option>
             </Select>
           </Field>
         </div>
@@ -253,7 +253,7 @@ function LapsingPanel({
                 {l.days_left === 0 ? "Today" : l.days_left === 1 ? "1 day" : `${l.days_left} days`}
               </Pill>
               <Button size="sm" variant="outline" onClick={() => onOpen(l.hr_contract_id)}>
-                Open
+                {tr("Open")}
               </Button>
             </div>
           </div>
@@ -441,7 +441,7 @@ export function ContractsPage() {
       label: "",
       render: (c) => (
         <div className="flex items-center justify-end gap-2">
-          {c.pdf_vault_id && <Pill tone="ok">Signed on file</Pill>}
+          {c.pdf_vault_id && <Pill tone="ok">{tr("Signed on file")}</Pill>}
           <DocButton
             docType="EMPLOYMENT_CONTRACT"
             id={c.hr_contract_id}
@@ -460,7 +460,7 @@ export function ContractsPage() {
               disabled={!!renewing || !!busy}
               onClick={() => renew(c)}
             >
-              Renew
+              {tr("Renew")}
             </Button>
           )}
           <TransitionButtons
@@ -507,7 +507,7 @@ export function ContractsPage() {
       <PageHeader
         eyebrow={<HubCrumb area="People & HR" to="/hr" />}
         title={tr("Contracts")}
-        description="Issue and progress employee contracts through their lifecycle."
+        description={tr("Issue and progress employee contracts through their lifecycle.")}
         action={
           <div className="flex flex-wrap items-center gap-2">
             <AccessLink to="/hr/contracts/configure" className="btn-surface inline-flex h-10 items-center rounded-[11px] px-[17px] text-[13px] font-semibold">

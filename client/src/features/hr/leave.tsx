@@ -131,7 +131,7 @@ function BalanceHint({
     [employeeId],
   );
   if (!employeeId) return null;
-  if (q.loading) return <p className="text-xs text-muted-foreground">Checking entitlement…</p>;
+  if (q.loading) return <p className="text-xs text-muted-foreground">{tr("Checking entitlement…")}</p>;
   const b = (q.data || []).find((x) => x.leave_type_id === leaveTypeId);
   if (!b) return null;
   return (
@@ -227,7 +227,7 @@ function NewRequestForm({
       open
       onClose={onClose}
       title={tr("New Request")}
-      description="Raise a leave, salary-advance or mission request for approval."
+      description={tr("Raise a leave, salary-advance or mission request for approval.")}
     >
       <form className="space-y-4" onSubmit={submit}>
         <div className="grid gap-4 sm:grid-cols-2">
@@ -239,18 +239,18 @@ function NewRequestForm({
               An advance raised here was therefore invisible to the recovery
               schedule. Advances belong to their own tab; the kind is kept in
               the label map above so historical rows still render. */}
-          <Field label="Request" required hint="Salary advances are raised from the Advances tab.">
+          <Field label={tr("Request")} required hint={tr("Salary advances are raised from the Advances tab.")}>
             <Select
               value={f.kind}
               onChange={(e) => set("kind", e.target.value)}
             >
               <option value="leave">{tr("Leave")}</option>
-              <option value="mission">Mission</option>
+              <option value="mission">{tr("Mission")}</option>
             </Select>
           </Field>
           {wantsLeave && (
             <Field
-              label="Leave Type"
+              label={tr("Leave Type")}
               required
               className="sm:col-span-2"
               hint={
@@ -291,12 +291,12 @@ function NewRequestForm({
               <Checkbox
                 checked={halfStart}
                 onCheckedChange={(v) => setHalfStart(v === true)}
-                label="First day is a half day"
+                label={tr("First day is a half day")}
               />
               <Checkbox
                 checked={halfEnd}
                 onCheckedChange={(v) => setHalfEnd(v === true)}
-                label="Last day is a half day"
+                label={tr("Last day is a half day")}
               />
             </div>
           )}
@@ -308,7 +308,7 @@ function NewRequestForm({
           {isAdvance && (
             <Field
               label={tr("Amount (XAF)")}
-              hint="Recovered in payroll (account 4211)"
+              hint={tr("Recovered in payroll (account 4211)")}
               className="sm:col-span-2"
             >
               <Input
@@ -337,14 +337,14 @@ function NewRequestForm({
             onClick={onClose}
             disabled={busy}
           >
-            Cancel
+            {tr("Cancel")}
           </Button>
           <Button
             type="submit"
             loading={busy}
             disabled={!f.employee_id || busy || (needsDocument && !evidence.picked)}
           >
-            Submit Request
+            {tr("Submit Request")}
           </Button>
         </div>
       </form>
@@ -530,14 +530,14 @@ export function LeavePage() {
                       loading={busy === r.leave_request_id + "REJECTED"}
                       onClick={() => decide(r, "REJECTED")}
                     >
-                      Reject
+                      {tr("Reject")}
                     </Button>
                     <Button
                       size="sm"
                       loading={busy === r.leave_request_id + "APPROVED"}
                       onClick={() => decide(r, "APPROVED")}
                     >
-                      Approve
+                      {tr("Approve")}
                     </Button>
                   </div>
                 );
@@ -555,7 +555,7 @@ export function LeavePage() {
                       loading={busy === r.leave_request_id + "CANCEL"}
                       onClick={() => cancel(r)}
                     >
-                      Cancel
+                      {tr("Cancel")}
                     </Button>
                   </div>
                 );
@@ -571,8 +571,8 @@ export function LeavePage() {
     <section className={shell}>
       <PageHeader
         eyebrow={<HubCrumb area="People & HR" to="/hr" />}
-        title="Leave & Allowances"
-        description="Approve or reject leave, salary-advance and mission requests."
+        title={tr("Leave & Allowances")}
+        description={tr("Approve or reject leave, salary-advance and mission requests.")}
         action={
           (can("edit") || can("create")) && (
             <div className="flex flex-wrap gap-2">

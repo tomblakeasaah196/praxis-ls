@@ -33,6 +33,7 @@ import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/modal";
 import { ErrorState } from "@/components/ui/states";
 import { useResource, errMsg } from "@/lib/use-resource";
+import { tr, tv } from "@/lib/i18n";
 import {
   fetchScopeOptions,
   createScope,
@@ -48,7 +49,7 @@ export type DepartmentValue = {
 export function DepartmentSelect({
   value,
   onChange,
-  placeholder = "— none —",
+  placeholder = "None",
   allowCreate = false,
   id,
 }: {
@@ -68,7 +69,7 @@ export function DepartmentSelect({
   /* Typing one instead of picking one. Opens by itself for a record that
      already holds text with no scope behind it (imported before 0490, or typed
      while this control fell back to an input) — otherwise the field would render
-     as "— none —" over a value the record does hold, and the next save would
+     as "None" over a value the record does hold, and the next save would
      quietly clear it. */
   const [typing, setTyping] = React.useState(
     Boolean(value.department && !value.scope_id),
@@ -100,14 +101,13 @@ export function DepartmentSelect({
         <Input
           id={id}
           value={value.department || ""}
-          aria-label="Department"
+          aria-label={tr("Department")}
           onChange={(e) =>
             onChange({ scope_id: null, department: e.target.value })
           }
         />
         <p className="micro mt-1">
-          A typed department is a label, not a node in the organigramme —
-          approvals cannot route to it.{" "}
+          {tr("A typed department is a label, not a node in the organigramme, so approvals cannot route to it.")}{" "}
           <button
             type="button"
             onClick={() => {
@@ -116,7 +116,7 @@ export function DepartmentSelect({
             }}
             className="text-primary-ink underline underline-offset-2"
           >
-            Pick from the list instead
+            {tr("Pick from the list instead")}
           </button>
         </p>
       </>
@@ -128,7 +128,7 @@ export function DepartmentSelect({
       <Select
         id={id}
         value={value.scope_id || ""}
-        aria-label="Department"
+        aria-label={tr("Department")}
         onChange={(e) => {
           const id = e.target.value;
           const node = nodes.find((n) => n.scope_id === id);
@@ -143,10 +143,10 @@ export function DepartmentSelect({
       >
         <option value="">
           {scopeQ.loading
-            ? "Loading departments…"
+            ? tr("Loading departments…")
             : nodes.length
-              ? placeholder
-              : "— no departments defined —"}
+              ? tr(placeholder)
+              : tr("No departments yet")}
         </option>
         {nodes.map((n) => (
           <option key={n.scope_id} value={n.scope_id}>
@@ -158,14 +158,13 @@ export function DepartmentSelect({
           read the same — one is a setup step, the other is a fault. */}
       {scopeQ.error ? (
         <p className="micro mt-1 text-[rgb(var(--bad))]">
-          Couldn&rsquo;t load departments: {scopeQ.error}
+          {tv("Couldn't load departments: {{error}}", { error: scopeQ.error })}
         </p>
       ) : (
         !scopeQ.loading &&
         !nodes.length && (
           <p className="micro mt-1">
-            Departments are your scopes — add them under Security &rsaquo;
-            Scopes and they appear here on every form that asks.
+            {tr("Departments are your scopes. Add them under Security › Scopes and they appear here on every form that asks.")}
           </p>
         )
       )}
@@ -176,17 +175,17 @@ export function DepartmentSelect({
             onClick={() => setCreating(true)}
             className="text-primary-ink underline underline-offset-2"
           >
-            Create a department here
+            {tr("Create a department here")}
           </button>
         </p>
       )}
       {allowCreate && creating && (
         <div className="mt-2 space-y-2 rounded-lg border border-border bg-muted/30 p-3">
-          <p className="text-sm font-medium text-foreground">New department</p>
+          <p className="text-sm font-medium text-foreground">{tr("New Department")}</p>
           <div className="grid gap-2 sm:grid-cols-2">
             <Input
               value={newName}
-              aria-label="New department name"
+              aria-label={tr("New department name")}
               placeholder="Operations"
               onChange={(e) => {
                 const name = e.target.value;
@@ -196,13 +195,13 @@ export function DepartmentSelect({
             />
             <Input
               value={newCode}
-              aria-label="New department code"
+              aria-label={tr("New department code")}
               placeholder="OPERATIONS"
               onChange={(e) => setNewCode(e.target.value.toUpperCase())}
             />
           </div>
-          <Select value={parentId} onChange={(e) => setParentId(e.target.value)} aria-label="Parent department">
-            <option value="">— top level —</option>
+          <Select value={parentId} onChange={(e) => setParentId(e.target.value)} aria-label={tr("Parent department")}>
+            <option value="">{tr("Top Level")}</option>
             {nodes.map((n) => (
               <option key={n.scope_id} value={n.scope_id}>{`${"  ".repeat(n.depth)}${n.name}`}</option>
             ))}
@@ -210,7 +209,7 @@ export function DepartmentSelect({
           {createError && <ErrorState message={createError} />}
           <div className="flex justify-end gap-2">
             <Button type="button" size="sm" variant="outline" disabled={createBusy} onClick={() => setCreating(false)}>
-              Cancel
+              {tr("Cancel")}
             </Button>
             <Button
               type="button"
@@ -237,7 +236,7 @@ export function DepartmentSelect({
                 }
               }}
             >
-              Create and select
+              {tr("Create and Select")}
             </Button>
           </div>
         </div>
@@ -248,7 +247,7 @@ export function DepartmentSelect({
           onClick={() => setTyping(true)}
           className="text-primary-ink underline underline-offset-2"
         >
-          Type one instead
+          {tr("Type one instead")}
         </button>
       </p>
     </>

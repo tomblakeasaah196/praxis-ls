@@ -344,14 +344,14 @@ export function ScheduleForm({
       onClose={onClose}
       size="lg"
       title={training ? "Edit Session" : "Schedule Training"}
-      description="A session has a time, a way in and, optionally, the qualification it satisfies."
+      description={tr("A session has a time, a way in and, optionally, the qualification it satisfies.")}
     >
       <form className="space-y-4" onSubmit={submit}>
         <Field label={tr("Title")} required>
-          <Input value={f.title} onChange={(e) => set("title", e.target.value)} placeholder="Forklift safety" />
+          <Input value={f.title} onChange={(e) => set("title", e.target.value)} placeholder={tr("Forklift safety")} />
         </Field>
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label={tr("Starts")} hint="Local time.">
+          <Field label={tr("Starts")} hint={tr("Local time.")}>
             <DateTimeField value={f.starts_at} onChange={(iso) => set("starts_at", iso)} />
           </Field>
           <Field label={tr("Ends")}>
@@ -359,10 +359,10 @@ export function ScheduleForm({
           </Field>
         </div>
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Mode">
+          <Field label={tr("Mode")}>
             <Select value={f.mode} onChange={(e) => set("mode", e.target.value)}>
-              <option value="IN_PERSON">In Person</option>
-              <option value="ONLINE">Online</option>
+              <option value="IN_PERSON">{tr("In Person")}</option>
+              <option value="ONLINE">{tr("Online")}</option>
               <option value="HYBRID">{tr("Hybrid")}</option>
             </Select>
           </Field>
@@ -370,7 +370,7 @@ export function ScheduleForm({
             <Input
               type="number"
               min="1"
-              placeholder="No limit"
+              placeholder={tr("No limit")}
               className="num text-right"
               value={f.capacity}
               onChange={(e) => set("capacity", e.target.value)}
@@ -379,11 +379,11 @@ export function ScheduleForm({
         </div>
         {needsRoom && (
           <Field label={tr("Location")} required>
-            <Input value={f.location} onChange={(e) => set("location", e.target.value)} placeholder="Training room, Douala depot" />
+            <Input value={f.location} onChange={(e) => set("location", e.target.value)} placeholder={tr("Training room, Douala depot")} />
           </Field>
         )}
         {needsLink && (
-          <Field label="Join Link" required about="Attendees join from here. The link opens 15 minutes before the start.">
+          <Field label={tr("Join Link")} required about={tr("Attendees join from here. The link opens 15 minutes before the start.")}>
             <Input
               type="url"
               value={f.join_url}
@@ -393,10 +393,10 @@ export function ScheduleForm({
           </Field>
         )}
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Facilitator">
-            <Input value={f.facilitator} onChange={(e) => set("facilitator", e.target.value)} placeholder="External trainer or staff name" />
+          <Field label={tr("Facilitator")}>
+            <Input value={f.facilitator} onChange={(e) => set("facilitator", e.target.value)} placeholder={tr("External trainer or staff name")} />
           </Field>
-          <Field label="Satisfies Requirement" about="Sets the certificate expiry when one is issued.">
+          <Field label={tr("Satisfies Requirement")} about={tr("Sets the certificate expiry when one is issued.")}>
             <Select value={f.training_requirement_id} onChange={(e) => set("training_requirement_id", e.target.value)}>
               <option value="">{tr("None")}</option>
               {requirements.map((r) => (
@@ -419,7 +419,7 @@ export function ScheduleForm({
         {error && <ErrorState message={error} />}
         <div className="flex justify-end gap-2 border-t pt-3">
           <Button type="button" variant="outline" onClick={onClose} disabled={busy}>
-            Cancel
+            {tr("Cancel")}
           </Button>
           <Button type="submit" loading={busy} disabled={!f.title || !reachable || busy}>
             {training ? "Save" : "Schedule"}
@@ -450,8 +450,8 @@ function RequirementForm({ onClose, onSaved }: { onClose: () => void; onSaved: (
     <Modal
       open
       onClose={onClose}
-      title="New Requirement"
-      description="A rule about a role: who must hold this qualification, and how long a pass lasts."
+      title={tr("New Requirement")}
+      description={tr("A rule about a role: who must hold this qualification, and how long a pass lasts.")}
     >
       <form
         className="space-y-4"
@@ -477,10 +477,10 @@ function RequirementForm({ onClose, onSaved }: { onClose: () => void; onSaved: (
         }}
       >
         <Field label={tr("Title")} required>
-          <Input value={f.title} onChange={(e) => set("title", e.target.value)} placeholder="Manual handling" />
+          <Input value={f.title} onChange={(e) => set("title", e.target.value)} placeholder={tr("Manual handling")} />
         </Field>
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label={tr("Department")} about="Leave it on All departments to cover everybody." htmlFor="req-department">
+          <Field label={tr("Department")} about={tr("Leave it on All departments to cover everybody.")} htmlFor="req-department">
             <DepartmentSelect
               id="req-department"
               value={dept}
@@ -492,7 +492,7 @@ function RequirementForm({ onClose, onSaved }: { onClose: () => void; onSaved: (
               }}
             />
           </Field>
-          <Field label={tr("Role")} about="The job titles on staff records in that department. Leave it on Every role to cover the whole department." htmlFor="req-role">
+          <Field label={tr("Role")} about={tr("The job titles on staff records in that department. Leave it on Every role to cover the whole department.")} htmlFor="req-role">
             <JobTitleSelect
               id="req-role"
               value={f.job_title}
@@ -502,20 +502,20 @@ function RequirementForm({ onClose, onSaved }: { onClose: () => void; onSaved: (
           </Field>
         </div>
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Valid for (Months)" about="Leave it blank for a qualification that never lapses, such as an induction.">
+          <Field label={tr("Valid for (Months)")} about={tr("Leave it blank for a qualification that never lapses, such as an induction.")}>
             <Input type="number" min="1" className="num text-right" placeholder={tr("Never lapses")} value={f.valid_months} onChange={(e) => set("valid_months", e.target.value)} />
           </Field>
-          <Field label="Warn (Days Before)" about="How much notice you need to book a refresher before a pass lapses.">
+          <Field label={tr("Warn (Days Before)")} about={tr("How much notice you need to book a refresher before a pass lapses.")}>
             <Input type="number" min="0" className="num text-right" value={f.warn_days} onChange={(e) => set("warn_days", e.target.value)} />
           </Field>
         </div>
         {error && <ErrorState message={error} />}
         <div className="flex justify-end gap-2 border-t pt-3">
           <Button type="button" variant="outline" onClick={onClose} disabled={busy}>
-            Cancel
+            {tr("Cancel")}
           </Button>
           <Button type="submit" loading={busy} disabled={!f.title || busy}>
-            Create
+            {tr("Create")}
           </Button>
         </div>
       </form>
@@ -556,7 +556,7 @@ function CompliancePanel() {
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="min-w-[16rem] flex-1">
           <label className="micro" htmlFor="req-pick">
-            Requirement
+            {tr("Requirement")}
           </label>
           <Select id="req-pick" value={active} onChange={(e) => setPicked(e.target.value)}>
             {rows.map((r) => (
@@ -569,18 +569,18 @@ function CompliancePanel() {
         </div>
         {can("create") && (
           <Button variant="outline" onClick={() => setCreating(true)}>
-            New Requirement
+            {tr("New Requirement")}
           </Button>
         )}
       </div>
 
       {rows.length === 0 ? (
         <EmptyState
-          title="No training requirements"
-          action={can("create") && <Button variant="outline" onClick={() => setCreating(true)}>New Requirement</Button>}
+          title={tr("No training requirements")}
+          action={can("create") && <Button variant="outline" onClick={() => setCreating(true)}>{tr("New Requirement")}</Button>}
         />
       ) : compliance.loading ? (
-        <p className="micro">Working out who is current…</p>
+        <p className="micro">{tr("Working out who is current…")}</p>
       ) : compliance.error ? (
         <ErrorState message={compliance.error} />
       ) : c ? (
@@ -754,8 +754,8 @@ export function TrainingsPage() {
       <PageHeader
         eyebrow={<HubCrumb area="People & HR" to="/hr" />}
         title={tr("Training & SOPs")}
-        description="Schedule sessions, run them, and see who holds a current qualification."
-        action={can("create") && <Button onClick={() => setEditing(null)}>Schedule Training</Button>}
+        description={tr("Schedule sessions, run them, and see who holds a current qualification.")}
+        action={can("create") && <Button onClick={() => setEditing(null)}>{tr("Schedule Training")}</Button>}
       />
       <HubTabs />
       <TrainingViews />
@@ -763,23 +763,23 @@ export function TrainingsPage() {
       {gated ? (
         <Callout
           tone="warn"
-          title="Training is not enabled for this workspace"
+          title={tr("Training is not enabled for this workspace")}
           action={
-            <InfoHint label="About Training being off">
-              This is not a permissions problem, so a role change will not help.
+            <InfoHint label={tr("About Training being off")}>
+              {tr("This is not a permissions problem, so a role change will not help.")}
             </InfoHint>
           }
         >
-          An administrator can switch it on in the platform console.
+          {tr("An administrator can switch it on in the platform console.")}
         </Callout>
       ) : (
         <>
           <div className="flex gap-2">
             <button type="button" className={cn("chip", tab === "sessions" && "on")} onClick={() => setTab("sessions")}>
-              Sessions
+              {tr("Sessions")}
             </button>
             <button type="button" className={cn("chip", tab === "compliance" && "on")} onClick={() => setTab("compliance")}>
-              Who Is Current
+              {tr("Who Is Current")}
             </button>
           </div>
 

@@ -135,7 +135,7 @@ export function HeldPunches({ live = false }: { live?: boolean } = {}) {
       render: (r) => (
         <span className="flex items-center gap-2">
           <span className="num">{dateTimeFmt(r.clock_in_at, r.timezone)}</span>
-          {r.punched_offline && <Pill tone="mute">Offline</Pill>}
+          {r.punched_offline && <Pill tone="mute">{tr("Offline")}</Pill>}
         </span>
       ),
     },
@@ -167,7 +167,7 @@ export function HeldPunches({ live = false }: { live?: boolean } = {}) {
             render: (r: api.AttendanceRow) => (
               <div className="flex justify-end gap-1">
                 <Button size="sm" loading={busy === r.attendance_id} onClick={() => decide(r, "APPROVED")}>
-                  Approve
+                  {tr("Approve")}
                 </Button>
                 <Button
                   size="sm"
@@ -175,7 +175,7 @@ export function HeldPunches({ live = false }: { live?: boolean } = {}) {
                   disabled={busy === r.attendance_id}
                   onClick={() => decide(r, "REJECTED")}
                 >
-                  Reject
+                  {tr("Reject")}
                 </Button>
               </div>
             ),
@@ -267,9 +267,9 @@ function AttendanceLog({ date }: { date: string }) {
               Late{r.minutes_late ? ` ${r.minutes_late}m` : ""}
             </Pill>
           )}
-          {r.review_status === "PENDING" && <Pill tone="warn">Held</Pill>}
-          {r.review_status === "REJECTED" && <Pill tone="bad">Rejected</Pill>}
-          {r.punched_offline && <Pill tone="mute">Offline</Pill>}
+          {r.review_status === "PENDING" && <Pill tone="warn">{tr("Held")}</Pill>}
+          {r.review_status === "REJECTED" && <Pill tone="bad">{tr("Rejected")}</Pill>}
+          {r.punched_offline && <Pill tone="mute">{tr("Offline")}</Pill>}
         </span>
       ),
     },
@@ -311,14 +311,14 @@ function AttendanceLog({ date }: { date: string }) {
        */
       render: (r) =>
         r.device_trusted === true ? (
-          <Pill tone="ok">Known</Pill>
+          <Pill tone="ok">{tr("Known")}</Pill>
         ) : r.device_trusted === false ? (
-          <Pill tone="warn">Unapproved</Pill>
+          <Pill tone="warn">{tr("Unapproved")}</Pill>
         ) : r.hr_device_id ? (
           // Recorded, but the `off` policy formed no opinion. Distinct from
           // "nothing presented" below — without this the register lists a
           // device the log row denies, and the two panels contradict.
-          <Pill tone="mute">Recorded</Pill>
+          <Pill tone="mute">{tr("Recorded")}</Pill>
         ) : null,
     },
     {
@@ -344,7 +344,7 @@ function AttendanceLog({ date }: { date: string }) {
                     loading={reopening === r.attendance_id}
                     onClick={() => reopen(r)}
                   >
-                    Reopen
+                    {tr("Reopen")}
                   </Button>
                 </div>
               ) : null,
@@ -500,8 +500,8 @@ function PlaceSearch({ onPick }: { onPick: (hit: api.PlaceHit) => void }) {
       <Input
         value={term}
         onChange={(e) => setTerm(e.target.value)}
-        placeholder="Search an address or place, e.g. Bonabéri, Douala"
-        aria-label="Search for the worksite address"
+        placeholder={tr("Search an address or place, e.g. Bonabéri, Douala")}
+        aria-label={tr("Search for the worksite address")}
       />
       <p role="status" aria-live="polite" className="sr-only">
         {loading
@@ -510,7 +510,7 @@ function PlaceSearch({ onPick }: { onPick: (hit: api.PlaceHit) => void }) {
             ? `${hits.length} places found.`
             : why || ""}
       </p>
-      {loading && <p className="micro">Searching…</p>}
+      {loading && <p className="micro">{tr("Searching…")}</p>}
       {error && <ErrorState message={error} />}
       {why && !loading && <p className="micro text-muted-foreground">{why}</p>}
       {hits.length > 0 && (
@@ -609,22 +609,22 @@ function SiteForm({
     <Modal
       open
       onClose={onClose}
-      title="New Worksite"
-      description="Clock-ins within the radius count as on-site."
+      title={tr("New Worksite")}
+      description={tr("Clock-ins within the radius count as on-site.")}
     >
       <form className="space-y-4" onSubmit={submit}>
-        <Field label="Find the Location">
+        <Field label={tr("Find the Location")}>
           <PlaceSearch onPick={pick} />
         </Field>
         <Button type="button" variant="outline" size="sm" onClick={useHere}>
-          Use My Current Location
+          {tr("Use My Current Location")}
         </Button>
 
         <Field label={tr("Name")} required>
           <Input
             value={f.name}
             onChange={(e) => set("name", e.target.value)}
-            placeholder="Douala yard"
+            placeholder={tr("Douala yard")}
           />
         </Field>
         <div className="grid gap-4 sm:grid-cols-3">
@@ -644,7 +644,7 @@ function SiteForm({
               placeholder="9.7679"
             />
           </Field>
-          <Field label="Radius (M)">
+          <Field label={tr("Radius (M)")}>
             <Input
               className="num"
               type="number"
@@ -661,10 +661,10 @@ function SiteForm({
             onClick={onClose}
             disabled={busy}
           >
-            Cancel
+            {tr("Cancel")}
           </Button>
           <Button type="submit" loading={busy} disabled={!canSave}>
-            Add Worksite
+            {tr("Add Worksite")}
           </Button>
         </div>
       </form>
@@ -752,7 +752,7 @@ function Worksites() {
         </div>
         {can("edit") && (
           <Button size="sm" variant="outline" onClick={() => setOpen(true)}>
-            New Worksite
+            {tr("New Worksite")}
           </Button>
         )}
       </div>
@@ -837,7 +837,7 @@ function EditableLabel({
         type="button"
         onClick={() => setEditing(true)}
         disabled={busy}
-        title="Rename This Device"
+        title={tr("Rename This Device")}
         className="block max-w-full truncate text-left text-foreground hover:underline disabled:opacity-60"
       >
         {value}
@@ -850,7 +850,7 @@ function EditableLabel({
       // click the name and then click again into the field.
       // eslint-disable-next-line jsx-a11y/no-autofocus
       autoFocus
-      aria-label="Device name"
+      aria-label={tr("Device name")}
       value={value}
       onChange={(e) => setValue(e.target.value)}
       onBlur={commit}
@@ -976,13 +976,13 @@ function Devices() {
        */
       render: (d) =>
         d.location_permission === "granted" ? (
-          <Pill tone="ok">Allowed</Pill>
+          <Pill tone="ok">{tr("Allowed")}</Pill>
         ) : d.location_permission === "denied" ? (
-          <Pill tone="bad">Blocked</Pill>
+          <Pill tone="bad">{tr("Blocked")}</Pill>
         ) : d.location_permission === "prompt" ? (
-          <Pill tone="warn">Not Asked</Pill>
+          <Pill tone="warn">{tr("Not Asked")}</Pill>
         ) : d.location_permission === "unsupported" ? (
-          <Pill tone="mute">No GPS</Pill>
+          <Pill tone="mute">{tr("No GPS")}</Pill>
         ) : null,
     },
     {
@@ -1007,7 +1007,7 @@ function Devices() {
                     loading={busy === d.hr_device_id}
                     onClick={() => decide(d, "TRUSTED")}
                   >
-                    Approve
+                    {tr("Approve")}
                   </Button>
                 )}
                 {d.status !== "REVOKED" && (
@@ -1017,7 +1017,7 @@ function Devices() {
                     disabled={busy === d.hr_device_id}
                     onClick={() => decide(d, "REVOKED")}
                   >
-                    Block
+                    {tr("Block")}
                   </Button>
                 )}
               </div>
@@ -1108,7 +1108,7 @@ export function AttendancePage() {
       <PageHeader
         eyebrow={<HubCrumb area="People & HR" to="/hr" />}
         title={tr("Attendance")}
-        description="Team clock-ins, lateness and absences. Employees clock in/out from the clock in the title bar (or the floating cluster on a phone)."
+        description={tr("Team clock-ins, lateness and absences. Employees clock in/out from the clock in the title bar (or the floating cluster on a phone).")}
       />
       <HubTabs />{" "}
       {attendanceReadOnly() && (

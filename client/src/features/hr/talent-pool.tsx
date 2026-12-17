@@ -72,8 +72,8 @@ function TalentForm({
     <Modal
       open
       onClose={onClose}
-      title="Add to Talent Pool"
-      description="Keep a candidate on file for future roles."
+      title={tr("Add to Talent Pool")}
+      description={tr("Keep a candidate on file for future roles.")}
     >
       <form className="space-y-4" onSubmit={submit}>
         <Field label={tr("Full Name")} required>
@@ -86,7 +86,7 @@ function TalentForm({
           <Input
             value={f.skills}
             onChange={(e) => set("skills", e.target.value)}
-            placeholder="Customs, French, forklift…"
+            placeholder={tr("Customs, French, forklift…")}
           />
         </Field>
         <Field label={tr("Notes")}>
@@ -103,10 +103,10 @@ function TalentForm({
             onClick={onClose}
             disabled={busy}
           >
-            Cancel
+            {tr("Cancel")}
           </Button>
           <Button type="submit" loading={busy} disabled={!f.full_name || busy}>
-            Add
+            {tr("Add")}
           </Button>
         </div>
       </form>
@@ -173,15 +173,15 @@ function SuccessionForm({
     <Modal
       open
       onClose={onClose}
-      title="New Succession Plan"
-      description="Name a role's successor and how ready they are."
+      title={tr("New Succession Plan")}
+      description={tr("Name a role's successor and how ready they are.")}
     >
       <form className="space-y-4" onSubmit={submit}>
         <Field label={tr("Role")} required>
           <Input
             value={f.role_title}
             onChange={(e) => set("role_title", e.target.value)}
-            placeholder="Head of Operations"
+            placeholder={tr("Head of Operations")}
           />
         </Field>
         {/* Was a pair of <Select>s built from an unpaginated `/employees` call,
@@ -194,7 +194,7 @@ function SuccessionForm({
             <EmployeePicker
               id="succession-incumbent"
               label={names.incumbent ? `Incumbent: ${names.incumbent}` : "Incumbent"}
-              placeholder="Search for the current holder…"
+              placeholder={tr("Search for the current holder…")}
               onPick={(e) => {
                 set("incumbent_id", e.employee_id);
                 setNames((n) => ({ ...n, incumbent: e.full_name || e.employee_id }));
@@ -205,7 +205,7 @@ function SuccessionForm({
             <EmployeePicker
               id="succession-successor"
               label={names.successor ? `Successor: ${names.successor}` : "Successor"}
-              placeholder="Search for the successor…"
+              placeholder={tr("Search for the successor…")}
               onPick={(e) => {
                 set("successor_id", e.employee_id);
                 setNames((n) => ({ ...n, successor: e.full_name || e.employee_id }));
@@ -213,7 +213,7 @@ function SuccessionForm({
             />
           </div>
         </div>
-        <Field label="Readiness">
+        <Field label={tr("Readiness")}>
           <Select
             value={f.readiness}
             onChange={(e) => set("readiness", e.target.value)}
@@ -239,10 +239,10 @@ function SuccessionForm({
             onClick={onClose}
             disabled={busy}
           >
-            Cancel
+            {tr("Cancel")}
           </Button>
           <Button type="submit" loading={busy} disabled={!f.role_title || busy}>
-            Add Plan
+            {tr("Add Plan")}
           </Button>
         </div>
       </form>
@@ -316,7 +316,7 @@ function PastApplicants() {
        */
       render: (r) =>
         r.source === "careers_open" ? (
-          <Pill tone="mute">Open application</Pill>
+          <Pill tone="mute">{tr("Open application")}</Pill>
         ) : (
           <span className="text-muted-foreground">{r.vacancy_title || ""}</span>
         ),
@@ -369,7 +369,7 @@ function PastApplicants() {
               })
             }
           >
-            Consider
+            {tr("Consider")}
           </Button>
         </div>
       ),
@@ -379,15 +379,15 @@ function PastApplicants() {
   return (
     <>
       <div className="sec">
-        <h2>Past Applicants</h2>
+        <h2>{tr("Past Applicants")}</h2>
         <span className="ln" />
       </div>
       <div className="mb-3">
         <Input
           value={term}
           onChange={(e) => setTerm(e.target.value)}
-          placeholder="Search by name, skill or assessment…"
-          aria-label="Search past applicants"
+          placeholder={tr("Search by name, skill or assessment…")}
+          aria-label={tr("Search past applicants")}
         />
       </div>
       <DataList
@@ -505,7 +505,7 @@ export function TalentPoolView() {
               })
             }
           >
-            Consider
+            {tr("Consider")}
           </Button>
         </div>
       ),
@@ -519,7 +519,7 @@ export function TalentPoolView() {
         <span className="ln" />
         {can("create") && (
           <button className="text-primary-ink" onClick={() => setCreating(true)}>
-            Add Candidate
+            {tr("Add Candidate")}
           </button>
         )}
       </div>
@@ -527,8 +527,8 @@ export function TalentPoolView() {
         <Input
           value={term}
           onChange={(e) => setTerm(e.target.value)}
-          placeholder="Search by name or skill…"
-          aria-label="Search added by hand"
+          placeholder={tr("Search by name or skill…")}
+          aria-label={tr("Search added by hand")}
         />
       </div>
       <DataList
@@ -609,11 +609,11 @@ export function SuccessionPanel() {
                   </div>
                   <div className="mt-3 space-y-1 text-sm">
                     <div className="flex justify-between gap-2">
-                      <span className="micro">Incumbent</span>
+                      <span className="micro">{tr("Incumbent")}</span>
                       <span className="text-muted-foreground">{p.incumbent_name || ""}</span>
                     </div>
                     <div className="flex justify-between gap-2">
-                      <span className="micro">Successor</span>
+                      <span className="micro">{tr("Successor")}</span>
                       <span className="font-medium text-foreground">{p.successor_name || ""}</span>
                     </div>
                   </div>

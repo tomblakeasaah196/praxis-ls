@@ -117,8 +117,8 @@ function NewChecklistForm({ onClose, onSaved }: { onClose: () => void; onSaved: 
       open
       onClose={onClose}
       size="lg"
-      title="New Onboarding Checklist"
-      description="Pick a template and a start date. Every due date is worked out from it."
+      title={tr("New Onboarding Checklist")}
+      description={tr("Pick a template and a start date. Every due date is worked out from it.")}
     >
       <form className="space-y-4" onSubmit={submit}>
         {/* Was a <Select> over an unpaginated /employees call the API caps at 50
@@ -133,7 +133,7 @@ function NewChecklistForm({ onClose, onSaved }: { onClose: () => void; onSaved: 
           }}
         />
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Template" about="Leave it on None to build the list by hand.">
+          <Field label={tr("Template")} about={tr("Leave it on None to build the list by hand.")}>
             <Select value={templateId} onChange={(e) => setTemplateId(e.target.value)}>
               <option value="">{tr("None")}</option>
               {(templates.data || []).map((t) => (
@@ -143,21 +143,20 @@ function NewChecklistForm({ onClose, onSaved }: { onClose: () => void; onSaved: 
               ))}
             </Select>
           </Field>
-          <Field label="Start Date" about="Every due date is an offset from this.">
+          <Field label={tr("Start Date")} about={tr("Every due date is an offset from this.")}>
             <DateField value={startsOn} onChange={setStartsOn} />
           </Field>
         </div>
         {tpl && !startsOn && (
-          <Callout tone="warn" title="No start date">
-            The template's items will be raised without dates, so nothing can be
-            chased. Set a start date, or reschedule the checklist later.
+          <Callout tone="warn" title={tr("No start date")}>
+            {tr("The template's items will be raised without dates, so nothing can be chased. Set a start date, or reschedule the checklist later.")}
           </Callout>
         )}
-        <Field label="Extra Steps" about="For anything the template does not cover.">
+        <Field label={tr("Extra Steps")} about={tr("For anything the template does not cover.")}>
           <textarea
             className="w-full resize-y rounded-lg border bg-background px-3 py-2 text-sm"
             rows={3}
-            placeholder="One per line"
+            placeholder={tr("One per line")}
             value={itemsText}
             onChange={(e) => setItemsText(e.target.value)}
           />
@@ -165,10 +164,10 @@ function NewChecklistForm({ onClose, onSaved }: { onClose: () => void; onSaved: 
         {error && <ErrorState message={error} />}
         <div className="flex justify-end gap-2 border-t pt-3">
           <Button type="button" variant="outline" onClick={onClose} disabled={busy}>
-            Cancel
+            {tr("Cancel")}
           </Button>
           <Button type="submit" loading={busy} disabled={busy}>
-            Create
+            {tr("Create")}
           </Button>
         </div>
       </form>
@@ -232,19 +231,19 @@ function ChecklistDrawer({
         <div className="flex max-h-[70vh] flex-col gap-4 overflow-y-auto">
           {c.progress.overdue > 0 && (
             <Callout tone="bad" title={`${c.progress.overdue} item${c.progress.overdue === 1 ? "" : "s"} overdue`}>
-              Past their date and not done.
+              {tr("Past their date and not done.")}
             </Callout>
           )}
           {/* The refusal, stated before the button is pressed. */}
           {c.blockers.length > 0 && c.status !== "COMPLETED" && (
-            <Callout tone="warn" title="Cannot be completed yet">
+            <Callout tone="warn" title={tr("Cannot be completed yet")}>
               These must be done first: {c.blockers.map((b) => b.label).join("; ")}.
             </Callout>
           )}
 
           <div className="space-y-1.5">
             {c.items.length === 0 ? (
-              <p className="micro">No items yet. Add the first step below.</p>
+              <p className="micro">{tr("No items yet. Add the first step below.")}</p>
             ) : (
               c.items.map((item) => (
                 <div
@@ -268,7 +267,7 @@ function ChecklistDrawer({
                       <span className={item.is_done ? "text-muted-foreground line-through" : "text-foreground"}>
                         {item.label}
                       </span>
-                      {item.is_mandatory && <Pill tone="orange">Required</Pill>}
+                      {item.is_mandatory && <Pill tone="orange">{tr("Required")}</Pill>}
                       {item.state && item.state !== "DONE" && (
                         <Pill tone={STATE_TONE[item.state] || "mute"}>{STATE_LABEL[item.state]}</Pill>
                       )}
@@ -300,9 +299,9 @@ function ChecklistDrawer({
                 });
               }}
             >
-              <Input value={newItem} onChange={(e) => setNewItem(e.target.value)} placeholder="Add a step…" />
+              <Input value={newItem} onChange={(e) => setNewItem(e.target.value)} placeholder={tr("Add a step…")} />
               <Button type="submit" loading={busy === "add"} disabled={!newItem.trim()}>
-                Add
+                {tr("Add")}
               </Button>
             </form>
           )}
@@ -341,7 +340,7 @@ function ChecklistDrawer({
                       })();
                     }}
                   >
-                    Change Start Date
+                    {tr("Change Start Date")}
                   </Button>
                 )}
                 <Button
@@ -352,7 +351,7 @@ function ChecklistDrawer({
                     run("complete", () => api.completeChecklist(id)).catch(reportActionError)
                   }
                 >
-                  Mark Complete
+                  {tr("Mark Complete")}
                 </Button>
               </div>
             )}
@@ -410,14 +409,14 @@ function TemplateDrawer({ id, onClose, onChanged }: { id: string; onClose: () =>
           {!t.is_active && (
             <Callout
               tone="info"
-              title="Not active"
+              title={tr("Not active")}
               action={
-                <InfoHint label="About inactive templates">
-                  Turn it on once the owner roles match your own org chart.
+                <InfoHint label={tr("About inactive templates")}>
+                  {tr("Turn it on once the owner roles match your own org chart.")}
                 </InfoHint>
               }
             >
-              Never picked when a hire is onboarded.
+              {tr("Never picked when a hire is onboarded.")}
             </Callout>
           )}
           {canApprove && (
@@ -435,14 +434,14 @@ function TemplateDrawer({ id, onClose, onChanged }: { id: string; onClose: () =>
 
           <div className="space-y-1.5">
             {t.items.length === 0 ? (
-              <p className="micro">No steps yet.</p>
+              <p className="micro">{tr("No steps yet.")}</p>
             ) : (
               t.items.map((i) => (
                 <div key={i.onboarding_template_item_id} className="flex items-center justify-between gap-3 rounded-lg border bg-card px-3 py-2 text-sm">
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="text-foreground">{i.label}</span>
-                      {i.is_mandatory && <Pill tone="orange">Required</Pill>}
+                      {i.is_mandatory && <Pill tone="orange">{tr("Required")}</Pill>}
                     </div>
                     <p className="text-xs text-muted-foreground">
                       {offsetLabel(i.due_days)}
@@ -461,7 +460,7 @@ function TemplateDrawer({ id, onClose, onChanged }: { id: string; onClose: () =>
                         )
                       }
                     >
-                      Remove
+                      {tr("Remove")}
                     </Button>
                   )}
                 </div>
@@ -486,10 +485,10 @@ function TemplateDrawer({ id, onClose, onChanged }: { id: string; onClose: () =>
                 });
               }}
             >
-              <Field label="Step">
+              <Field label={tr("Step")}>
                 <Input value={f.label} onChange={(e) => setF((s) => ({ ...s, label: e.target.value }))} />
               </Field>
-              <Field label="Day" hint="Negative = before">
+              <Field label={tr("Day")} hint={tr("Negative = before")}>
                 <Input
                   type="number"
                   className="num text-right"
@@ -497,10 +496,10 @@ function TemplateDrawer({ id, onClose, onChanged }: { id: string; onClose: () =>
                   onChange={(e) => setF((s) => ({ ...s, due_days: e.target.value }))}
                 />
               </Field>
-              <Field label="Owner Role">
+              <Field label={tr("Owner Role")}>
                 <Input
                   value={f.owner_role}
-                  placeholder="HR, IT, Finance…"
+                  placeholder={tr("HR, IT, Finance…")}
                   onChange={(e) => setF((s) => ({ ...s, owner_role: e.target.value }))}
                 />
               </Field>
@@ -511,10 +510,10 @@ function TemplateDrawer({ id, onClose, onChanged }: { id: string; onClose: () =>
                     checked={f.is_mandatory}
                     onChange={(e) => setF((s) => ({ ...s, is_mandatory: e.target.checked }))}
                   />
-                  Required
+                  {tr("Required")}
                 </label>
                 <Button type="submit" size="sm" loading={busy === "add"} disabled={!f.label.trim()}>
-                  Add
+                  {tr("Add")}
                 </Button>
               </div>
             </form>
@@ -534,8 +533,8 @@ function NewTemplateForm({ onClose, onSaved }: { onClose: () => void; onSaved: (
     <Modal
       open
       onClose={onClose}
-      title="New Onboarding Template"
-      description="Leave department and job title blank to cover every new hire. It is created inactive: add its steps, then activate it. The most specific matching template wins when somebody is hired."
+      title={tr("New Onboarding Template")}
+      description={tr("Leave department and job title blank to cover every new hire. It is created inactive: add its steps, then activate it. The most specific matching template wins when somebody is hired.")}
     >
       <form
         className="space-y-4"
@@ -562,24 +561,24 @@ function NewTemplateForm({ onClose, onSaved }: { onClose: () => void; onSaved: (
           }
         }}
       >
-        <Field label="Name" required>
-          <Input value={f.name} onChange={(e) => setF((s) => ({ ...s, name: e.target.value }))} placeholder="Warehouse new starter" />
+        <Field label={tr("Name")} required>
+          <Input value={f.name} onChange={(e) => setF((s) => ({ ...s, name: e.target.value }))} placeholder={tr("Warehouse new starter")} />
         </Field>
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Department">
+          <Field label={tr("Department")}>
             <Input value={f.department} onChange={(e) => setF((s) => ({ ...s, department: e.target.value }))} />
           </Field>
-          <Field label="Job Title">
+          <Field label={tr("Job Title")}>
             <Input value={f.job_title} onChange={(e) => setF((s) => ({ ...s, job_title: e.target.value }))} />
           </Field>
         </div>
         {error && <ErrorState message={error} />}
         <div className="flex justify-end gap-2 border-t pt-3">
           <Button type="button" variant="outline" onClick={onClose} disabled={busy}>
-            Cancel
+            {tr("Cancel")}
           </Button>
           <Button type="submit" loading={busy} disabled={!f.name || busy}>
-            Create
+            {tr("Create")}
           </Button>
         </div>
       </form>
@@ -622,21 +621,21 @@ export function OnboardingView() {
   return (
     <>
       <KpiRow>
-        <KpiTile label="Checklists" value={num(list.length)} />
-        <KpiTile label="In Progress" value={num(openCount)} />
+        <KpiTile label={tr("Checklists")} value={num(list.length)} />
+        <KpiTile label={tr("In Progress")} value={num(openCount)} />
         {/* The number nobody could see before. It is what turns a set of
             checklists into a queue somebody works. */}
-        <KpiTile label="Overdue Items" value={num(overdue)} />
-        <KpiTile label="Completed" value={num(list.length - openCount)} />
+        <KpiTile label={tr("Overdue Items")} value={num(overdue)} />
+        <KpiTile label={tr("Completed")} value={num(list.length - openCount)} />
       </KpiRow>
 
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <div className="flex gap-2">
           <button type="button" className={cn("chip", tab === "checklists" && "on")} onClick={() => setTab("checklists")}>
-            Checklists
+            {tr("Checklists")}
           </button>
           <button type="button" className={cn("chip", tab === "templates" && "on")} onClick={() => setTab("templates")}>
-            Templates
+            {tr("Templates")}
           </button>
         </div>
         <Input
@@ -660,8 +659,8 @@ export function OnboardingView() {
           <ErrorState message={templates.error} />
         ) : (templates.data || []).length === 0 ? (
           <EmptyState
-            title="No onboarding templates"
-            action={can("approve") && <Button variant="outline" onClick={() => setNewTemplate(true)}>New Template</Button>}
+            title={tr("No onboarding templates")}
+            action={can("approve") && <Button variant="outline" onClick={() => setNewTemplate(true)}>{tr("New Template")}</Button>}
           />
         ) : (
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -687,7 +686,7 @@ export function OnboardingView() {
       ) : board.error ? (
         <ErrorState message={board.error} />
       ) : list.length === 0 ? (
-        <EmptyState title="No onboarding checklists" hint="Hiring an applicant raises one automatically." />
+        <EmptyState title={tr("No onboarding checklists")} hint={tr("Hiring an applicant raises one automatically.")} />
       ) : (
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {checklists.length === 0 && <p className="micro sm:col-span-2 lg:col-span-3">{tr("No checklist matches that.")}</p>}

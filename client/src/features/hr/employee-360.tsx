@@ -222,7 +222,7 @@ function ReadinessPanel({
         </div>
         {!ready && onFix && (
           <Button size="sm" variant="outline" onClick={onFix}>
-            Fill Them In
+            {tr("Fill Them In")}
           </Button>
         )}
       </div>
@@ -304,93 +304,93 @@ export function ProfilePanel({ e }: { e: api.Employee }) {
       {group(
         "Identity",
         <>
-          <Fact label="Matricule" value={e.staff_no} />
-          <Fact label="Civility" value={e.civility && enumLabel(e.civility)} />
-          <Fact label="Gender" value={e.gender && enumLabel(e.gender)} />
-          <Fact label="Maiden name" value={e.maiden_name} />
-          <Fact label="Date of birth" value={day(e.date_of_birth)} />
-          <Fact label="Place of birth" value={e.place_of_birth} />
-          <Fact label="Father's name" value={e.father_name} />
-          <Fact label="Mother's name" value={e.mother_name} />
-          <Fact label="Nationality" value={e.nationality} />
+          <Fact label={tr("Matricule")} value={e.staff_no} />
+          <Fact label={tr("Civility")} value={e.civility && enumLabel(e.civility)} />
+          <Fact label={tr("Gender")} value={e.gender && enumLabel(e.gender)} />
+          <Fact label={tr("Maiden name")} value={e.maiden_name} />
+          <Fact label={tr("Date of birth")} value={day(e.date_of_birth)} />
+          <Fact label={tr("Place of birth")} value={e.place_of_birth} />
+          <Fact label={tr("Father's name")} value={e.father_name} />
+          <Fact label={tr("Mother's name")} value={e.mother_name} />
+          <Fact label={tr("Nationality")} value={e.nationality} />
           <Fact
-            label="Marital status"
+            label={tr("Marital status")}
             value={e.marital_status && enumLabel(e.marital_status)}
           />
-          <Fact label="Dependent children" value={e.dependent_children} />
+          <Fact label={tr("Dependent children")} value={e.dependent_children} />
         </>,
       )}
       {group(
         "Identity Document",
         <>
           <Fact
-            label="Type"
+            label={tr("Type")}
             value={e.id_document_type && enumLabel(e.id_document_type)}
           />
-          <Fact label="Number" value={e.id_document_number} />
-          <Fact label="Issued on" value={day(e.id_document_issued_on)} />
-          <Fact label="Issued at" value={e.id_document_issued_at} />
-          <Fact label="Expires on" value={day(e.id_document_expires_on)} />
+          <Fact label={tr("Number")} value={e.id_document_number} />
+          <Fact label={tr("Issued on")} value={day(e.id_document_issued_on)} />
+          <Fact label={tr("Issued at")} value={e.id_document_issued_at} />
+          <Fact label={tr("Expires on")} value={day(e.id_document_expires_on)} />
         </>,
       )}
       {group(
         "Contact",
         <>
-          <Fact label="Residence" value={e.residence_address} />
-          <Fact label="City" value={e.residence_city} />
-          <Fact label="Mobile" value={e.phone_mobile} />
+          <Fact label={tr("Residence")} value={e.residence_address} />
+          <Fact label={tr("City")} value={e.residence_city} />
+          <Fact label={tr("Mobile")} value={e.phone_mobile} />
           <Fact label="WhatsApp" value={e.phone_whatsapp} />
-          <Fact label="Desk" value={e.phone_desk} />
-          <Fact label="Work email" value={e.email} />
-          <Fact label="Personal email" value={e.personal_email} />
-          <Fact label="Emergency contact" value={e.emergency_contact_name} />
+          <Fact label={tr("Desk")} value={e.phone_desk} />
+          <Fact label={tr("Work email")} value={e.email} />
+          <Fact label={tr("Personal email")} value={e.personal_email} />
+          <Fact label={tr("Emergency contact")} value={e.emergency_contact_name} />
           <Fact
-            label="Relationship"
+            label={tr("Relationship")}
             value={e.emergency_contact_relationship}
           />
-          <Fact label="Emergency phone" value={e.emergency_contact_phone} />
+          <Fact label={tr("Emergency phone")} value={e.emergency_contact_phone} />
         </>,
       )}
       {group(
         "The Engagement",
         <>
-          <Fact label="Employer" value={e.entity_name} />
-          <Fact label="Department" value={e.department} />
-          <Fact label="Job title" value={e.job_title} />
-          <Fact label="Signatory name" value={e.signatory_name} />
+          <Fact label={tr("Employer")} value={e.entity_name} />
+          <Fact label={tr("Department")} value={e.department} />
+          <Fact label={tr("Job title")} value={e.job_title} />
+          <Fact label={tr("Signatory name")} value={e.signatory_name} />
           <Fact
-            label="Contract type"
+            label={tr("Contract type")}
             value={e.employment_type && enumLabel(e.employment_type)}
           />
           <Fact
-            label="Line manager"
+            label={tr("Line manager")}
             value={
               e.manager_name
                 ? `${e.manager_name}${e.manager_job_title ? `, ${e.manager_job_title}` : ""}`
                 : null
             }
           />
-          <Fact label="Start date" value={day(e.hired_on)} />
-          <Fact label="Probation" value={e.probation_months && `${e.probation_months} months`} />
-          <Fact label="Place of work" value={e.place_of_work} />
-          <Fact label="Working hours" value={e.working_hours} />
+          <Fact label={tr("Start date")} value={day(e.hired_on)} />
+          <Fact label={tr("Probation")} value={e.probation_months && `${e.probation_months} months`} />
+          <Fact label={tr("Place of work")} value={e.place_of_work} />
+          <Fact label={tr("Working hours")} value={e.working_hours} />
           {/* The arrangement, not just the hours: a Friday worked from home is
               invisible in the printed line unless it says so, and "who is on
               site on Friday" is a question dispatch actually asks. */}
           <Fact
-            label="Work mode"
+            label={tr("Work mode")}
             value={workSchedule.workMode(e.work_schedule)}
           />
-          <Fact label="CNPS number" value={e.cnps_number} />
-          <Fact label="NIU (tax number)" value={e.niu} />
-          <Fact label="Drives" value={e.is_driver ? tr("Yes") : null} />
+          <Fact label={tr("CNPS number")} value={e.cnps_number} />
+          <Fact label={tr("NIU (tax number)")} value={e.niu} />
+          <Fact label={tr("Drives")} value={e.is_driver ? tr("Yes") : null} />
         </>,
       )}
       {group(
         "Salary Payment",
         <>
           <Fact
-            label="Paid By"
+            label={tr("Paid By")}
             value={e.payment_method && tr(enumLabel(e.payment_method))}
           />
           {/* The method's own details first: a wallet for mobile money, the
@@ -758,7 +758,7 @@ function PayPanel({
             {canEdit && (
               <Td r>
                 <Button size="sm" variant="ghost" onClick={() => remove(a)}>
-                  Remove
+                  {tr("Remove")}
                 </Button>
               </Td>
             )}
@@ -839,20 +839,20 @@ function PayPanel({
                 onClick={() => setAdding(false)}
                 disabled={busy}
               >
-                Cancel
+                {tr("Cancel")}
               </Button>
               <Button
                 loading={busy}
                 disabled={!label.trim() || !amount || busy}
                 onClick={add}
               >
-                Add Allowance
+                {tr("Add Allowance")}
               </Button>
             </div>
           </div>
         ) : (
           <Button variant="outline" onClick={() => setAdding(true)}>
-            Add an Allowance
+            {tr("Add an Allowance")}
           </Button>
         ))}
       {confirmDialog}
@@ -1207,7 +1207,7 @@ export function EditEmployeeForm({
       )}
     >
       <form className="space-y-5" onSubmit={submit}>
-        <Section title="Identity">
+        <Section title={tr("Identity")}>
           <div className="grid gap-4 sm:grid-cols-4">
             <Field label={tr("Civility")}>
               <Select
@@ -1308,7 +1308,7 @@ export function EditEmployeeForm({
           </div>
         </Section>
 
-        <Section title="Identity Document">
+        <Section title={tr("Identity Document")}>
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label={tr("Type")}>
               <Select
@@ -1349,7 +1349,7 @@ export function EditEmployeeForm({
           </div>
         </Section>
 
-        <Section title="Contact">
+        <Section title={tr("Contact")}>
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label={tr("Residence")} className="sm:col-span-2">
               <Input
@@ -1413,7 +1413,7 @@ export function EditEmployeeForm({
           </div>
         </Section>
 
-        <Section title="The Engagement">
+        <Section title={tr("The Engagement")}>
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label={tr("Employer Entity")} data-field="entity_id">
               <Select
@@ -1430,7 +1430,7 @@ export function EditEmployeeForm({
             </Field>
             <Field
               label={tr("Department")}
-              hint="From your organigramme."
+              hint={tr("From your organigramme.")}
               htmlFor="edit-department"
             >
               <DepartmentSelect
@@ -1467,7 +1467,7 @@ export function EditEmployeeForm({
             </Field>
             <Field
               label={tr("Reports To")}
-              hint="Their line manager. Leave blank for the top of the tree."
+              hint={tr("Their line manager. Leave blank for the top of the tree.")}
               htmlFor="edit-reports-to"
             >
               {/* Excluding this employee is the shallow half of the rule: a
@@ -1491,7 +1491,7 @@ export function EditEmployeeForm({
                 onChange={(emp) => setReportsTo(emp ? emp.employee_id : "")}
               />
             </Field>
-            <Field label={tr("Work Email")} hint="Used to send payslips & contracts" data-field="email">
+            <Field label={tr("Work Email")} hint={tr("Used to send payslips & contracts")} data-field="email">
               <Input
                 type="email"
                 value={f.email}
@@ -1519,7 +1519,7 @@ export function EditEmployeeForm({
                 onChange={(e) => set("place_of_work", e.target.value)}
               />
             </Field>
-            <Field label={tr("CNPS Number")} hint="Social security.">
+            <Field label={tr("CNPS Number")} hint={tr("Social security.")}>
               <Input
                 value={f.cnps_number}
                 onChange={(e) => set("cnps_number", e.target.value)}
@@ -1527,7 +1527,7 @@ export function EditEmployeeForm({
             </Field>
             <Field
               label={tr("NIU")}
-              hint="Tax number, quoted on the DIPE return and the payslip."
+              hint={tr("Tax number, quoted on the DIPE return and the payslip.")}
             >
               <Input
                 value={f.niu}
@@ -1540,7 +1540,7 @@ export function EditEmployeeForm({
               before the grid existed is replaced deliberately, not silently. */}
           <Field
             label={tr("Working Hours")}
-            hint="Tick the days, set the hours, and say which are worked from home."
+            hint={tr("Tick the days, set the hours, and say which are worked from home.")}
           >
             <WorkScheduleField
               value={f.work_schedule}
@@ -1573,7 +1573,7 @@ export function EditEmployeeForm({
           )}
         </Section>
 
-        <Section title="Remuneration">
+        <Section title={tr("Remuneration")}>
           <div className="grid gap-4 sm:grid-cols-3">
             <Field label={tr("Base Salary (Monthly)")}>
               <Input
@@ -1583,7 +1583,7 @@ export function EditEmployeeForm({
                 onChange={(e) => set("base_salary", e.target.value)}
               />
             </Field>
-            <Field label={tr("Currency")} hint="From Settings › Currencies.">
+            <Field label={tr("Currency")} hint={tr("From Settings › Currencies.")}>
               <CurrencySelect
                 value={f.salary_currency}
                 onChange={(v) => set("salary_currency", v)}
@@ -1664,10 +1664,10 @@ export function EditEmployeeForm({
             onClick={onClose}
             disabled={busy}
           >
-            Cancel
+            {tr("Cancel")}
           </Button>
           <Button type="submit" loading={busy} disabled={!canSave}>
-            Save Changes
+            {tr("Save Changes")}
           </Button>
         </div>
       </form>
@@ -1954,7 +1954,7 @@ export function EmployeeDetail({
                   variant="outline"
                   onClick={() => setEditing(true)}
                 >
-                  Edit
+                  {tr("Edit")}
                 </Button>
                 <Button
                   size="sm"
@@ -1978,7 +1978,7 @@ export function EmployeeDetail({
                   variant="outline"
                   onClick={() => navigate("/control/users")}
                 >
-                  Open Their Account
+                  {tr("Open Their Account")}
                 </Button>
               ) : (
                 /* Not offered in Test mode, and that is not a limitation of
@@ -2000,7 +2000,7 @@ export function EmployeeDetail({
                       navigate(`/control/users?provision=${eid}`)
                     }
                   >
-                    Provision Account
+                    {tr("Provision Account")}
                   </Button>
                   {inSandbox && (
                     <InfoHint label={tr("About provisioning in Test")}>
@@ -2046,7 +2046,7 @@ export function EmployeeDetail({
           section with no count to give, which is not the same as zero, so it
           maps to an absent `count` rather than to 0. */}
       <SectionTabs
-        label="Employee sections"
+        label={tr("Employee sections")}
         value={tab}
         onChange={setTab}
         sticky
@@ -2096,7 +2096,7 @@ export function EmployeeDetail({
             <>
               <Th>{tr("Kind")}</Th>
               <Th>{tr("Status")}</Th>
-              <Th>Effective</Th>
+              <Th>{tr("Effective")}</Th>
               <Th>{tr("Ends")}</Th>
               <Th></Th>
             </>
@@ -2165,7 +2165,7 @@ export function EmployeeDetail({
                         disabled={!!renewing}
                         onClick={() => renewContract(c)}
                       >
-                        Renew
+                        {tr("Renew")}
                       </Button>
                     )}
                   </div>
@@ -2186,8 +2186,8 @@ export function EmployeeDetail({
             <>
               <Th>{tr("Period")}</Th>
               <Th>{tr("Status")}</Th>
-              <Th r>Gross</Th>
-              <Th r>Net Pay</Th>
+              <Th r>{tr("Gross")}</Th>
+              <Th r>{tr("Net Pay")}</Th>
               <Th></Th>
             </>
           }
@@ -2220,8 +2220,8 @@ export function EmployeeDetail({
           head={
             <>
               <Th>{tr("Advanced")}</Th>
-              <Th r>Recovered</Th>
-              <Th r>Outstanding</Th>
+              <Th r>{tr("Recovered")}</Th>
+              <Th r>{tr("Outstanding")}</Th>
               <Th>{tr("Plan")}</Th>
               <Th>{tr("Status")}</Th>
             </>
@@ -2306,7 +2306,7 @@ export function EmployeeDetail({
             <>
               <Th>{tr("Type")}</Th>
               <Th>{tr("Reason")}</Th>
-              <Th r>Amount</Th>
+              <Th r>{tr("Amount")}</Th>
               <Th>{tr("From")}</Th>
               <Th>{tr("Status")}</Th>
             </>
@@ -2337,9 +2337,9 @@ export function EmployeeDetail({
           head={
             <>
               <Th>{tr("Period")}</Th>
-              <Th>Metric</Th>
+              <Th>{tr("Metric")}</Th>
               <Th r>{tr("Rating")}</Th>
-              <Th r>Reward</Th>
+              <Th r>{tr("Reward")}</Th>
             </>
           }
         >
@@ -2468,7 +2468,7 @@ export function EmployeesPage() {
                   {tr("Import")}
                 </Button>
               )}
-              <Button onClick={() => setCreating(true)}>New Employee</Button>
+              <Button onClick={() => setCreating(true)}>{tr("New Employee")}</Button>
             </div>
           )
         }
@@ -2480,7 +2480,7 @@ export function EmployeesPage() {
       ) : (
         <SplitPane
           storageKey="hr.employees"
-          label="Employee list width"
+          label={tr("Employee list width")}
           defaultSize={280}
           min={220}
           max={480}
@@ -2492,7 +2492,7 @@ export function EmployeesPage() {
         >
           <div className="space-y-2">
             <Input
-              placeholder="Search name or matricule…"
+              placeholder={tr("Search name or matricule…")}
               value={q}
               onChange={(e) => setQ(e.target.value)}
             />
@@ -2574,8 +2574,8 @@ export function EmployeesPage() {
             <EmployeeDetail employee={selected} onChanged={() => { employees.reload(); awaiting.reload(); papersCounts.reload(); }} />
           ) : (
             <EmptyState
-              title="No employee selected"
-              hint="Choose a person from the list."
+              title={tr("No employee selected")}
+              hint={tr("Choose a person from the list.")}
             />
           )}
         </SplitPane>

@@ -62,20 +62,20 @@ function SessionDetails({ t }: { t: api.TrainingDetail }) {
   return (
     <Panel title={tr("Session Details")}>
       <dl className="grid grid-cols-[minmax(7rem,auto)_1fr] gap-x-4 gap-y-2 text-sm">
-        <Detail label="Starts">{t.starts_at ? dateTimeFmt(t.starts_at) : tr("Not scheduled")}</Detail>
-        <Detail label="Ends">{t.ends_at ? dateTimeFmt(t.ends_at) : ""}</Detail>
-        <Detail label="Planned">{durationLabel(t.planned_minutes) || ""}</Detail>
+        <Detail label={tr("Starts")}>{t.starts_at ? dateTimeFmt(t.starts_at) : tr("Not scheduled")}</Detail>
+        <Detail label={tr("Ends")}>{t.ends_at ? dateTimeFmt(t.ends_at) : ""}</Detail>
+        <Detail label={tr("Planned")}>{durationLabel(t.planned_minutes) || ""}</Detail>
         {(t.opened_at || t.closed_at) && (
-          <Detail label="Actually Ran">
+          <Detail label={tr("Actually Ran")}>
             {t.opened_at ? dateTimeFmt(t.opened_at) : "?"}
             {t.closed_at ? ` to ${dateTimeFmt(t.closed_at)}` : ` ${tr("(still open)")}`}
             {t.actual_minutes != null ? ` · ${durationLabel(t.actual_minutes)}` : ""}
           </Detail>
         )}
-        <Detail label="Mode">{t.mode ? MODE_LABEL[t.mode] || enumLabel(t.mode) : ""}</Detail>
-        {t.location && <Detail label="Location">{t.location}</Detail>}
+        <Detail label={tr("Mode")}>{t.mode ? MODE_LABEL[t.mode] || enumLabel(t.mode) : ""}</Detail>
+        {t.location && <Detail label={tr("Location")}>{t.location}</Detail>}
         {t.join_url && (
-          <Detail label="Session Link">
+          <Detail label={tr("Session Link")}>
             {t.join_state?.can_join ? (
               <a className="break-all text-primary-ink underline-offset-2 hover:underline" href={t.join_url} target="_blank" rel="noreferrer noopener">
                 {tr("Open the session link")}
@@ -85,13 +85,13 @@ function SessionDetails({ t }: { t: api.TrainingDetail }) {
             )}
           </Detail>
         )}
-        <Detail label="Facilitator">{t.facilitator_name || t.facilitator || ""}</Detail>
-        <Detail label="Places">
+        <Detail label={tr("Facilitator")}>{t.facilitator_name || t.facilitator || ""}</Detail>
+        <Detail label={tr("Places")}>
           <span className="num">{booked}</span> {tr("booked")}
           {cap?.capacity ? ` ${tr("of")} ${cap.capacity}` : ""}
           {cap?.is_over && <Pill tone="warn" className="ml-2">{tr("Over capacity")}</Pill>}
         </Detail>
-        <Detail label="Qualification">
+        <Detail label={tr("Qualification")}>
           {t.requirement_title ? (
             <>
               {t.requirement_title}
@@ -208,7 +208,7 @@ function BookByGroup({
             id="book-role"
             value={role}
             department={dept.department}
-            emptyLabel="Every role"
+            emptyLabel={tr("Every role")}
             onChange={setRole}
           />
         </Field>
@@ -618,7 +618,7 @@ export function TrainingSessionPage() {
       {back}
       <PageHeader
         title={t.title || tr("Training Session")}
-        description="A training session: its details, everybody booked on it and what happened, with the minutes."
+        description={tr("A training session: its details, everybody booked on it and what happened, with the minutes.")}
         action={
           <div className="flex flex-wrap items-center gap-2">
             <Pill tone={STATUS_TONE[t.status] || "mute"}>{enumLabel(t.status)}</Pill>

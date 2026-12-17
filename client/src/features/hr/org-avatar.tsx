@@ -172,7 +172,8 @@ export function OrgAvatar({
         online={() => online}
         extraRows={[
           { label: tr("Direct Reports"), value: directReports },
-          { label: tr("Matricule"), value: person.staff_no || tr("Not recorded") },
+          // No staff number yet: leave the row out rather than say so (owner, 17/12).
+          ...(person.staff_no ? [{ label: tr("Matricule"), value: person.staff_no }] : []),
           { label: tr("Login"), value: person.has_account ? tr("Has a login") : tr("No login yet") },
         ]}
         actions={
