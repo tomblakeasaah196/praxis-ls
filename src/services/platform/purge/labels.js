@@ -68,8 +68,6 @@ const WORDS = {
   contact_enquiry: ["website enquiry", "website enquiries"],
   contact_enquiry_attachment: ["website enquiry attachment", "website enquiry attachments"],
   contact_enquiry_response: ["website enquiry reply", "website enquiry replies"],
-  company_profile_share: ["company profile shared", "company profiles shared"],
-  company_profile_share_open: ["company profile opening", "company profile openings"],
   meeting: ["meeting", "meetings"],
   meeting_note: ["meeting note", "meeting notes"],
   meeting_discovery_section: ["meeting discovery section", "meeting discovery sections"],

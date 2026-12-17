@@ -89,8 +89,8 @@ d("Sales lean revamp PR 7: the retired tables are gone, the old links still land
       for (const declared of ["slogan", "positioning", "certifications", "service_promises", "declared_confirmed_at"]) {
         expect([declared, await column("company_profile", declared)]).toEqual([declared, false]);
       }
-      // What stays: the derived figures, and the two maps old links read.
-      expect(await column("company_profile", "fleet_count")).toBe(true);
+      // What stays: the two maps old links read. (The derived figures stayed
+      // here until 15490 deleted the whole Company Profile, ENG-02.)
       expect(await column("quote_request", "converted_opportunity_id")).toBe(true);
       expect(await column("quotation", "source_proposal_id")).toBe(true);
 
