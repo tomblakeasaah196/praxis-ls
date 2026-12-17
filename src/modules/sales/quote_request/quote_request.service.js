@@ -141,9 +141,9 @@ async function assertCurrency(client, code) {
  * the rate cards read, so Suggest Charges prices the box the desk picked. Two
  * lines of one type are folded into one, as the file's equipment is.
  */
-async function cleanContainers(client, list) {
-  if (list === undefined) return undefined;
-  const lines = Array.isArray(list) ? list : [];
+async function cleanContainers(client, given) {
+  if (given === undefined) return undefined;
+  const lines = Array.isArray(given) ? given : [];
   const byType = new Map();
   for (const l of lines) {
     if (!l || !l.container_type_ref_id) continue;

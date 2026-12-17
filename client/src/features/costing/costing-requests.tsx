@@ -52,7 +52,7 @@ type Can = ReturnType<typeof useCan>;
 const VIEWS: CostingRequestView[] = ["open", "mine", "priced", "all"];
 
 /** "SQ-2026-0012 · Solta": what the ask is about, as a person names it. */
-export const requestName = (r: Pick<CostingRequest, "public_ref" | "company_name" | "request_title">) =>
+const requestName = (r: Pick<CostingRequest, "public_ref" | "company_name" | "request_title">) =>
   [r.public_ref, r.company_name || r.request_title].filter(Boolean).join(" · ") || tr("Request");
 
 /** The service in the reader's language. */

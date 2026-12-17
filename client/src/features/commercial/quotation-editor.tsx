@@ -64,7 +64,8 @@ import { requestHref } from "@/features/sales/old-links";
 import { ImportCostingDialog } from "./quotation-lines";
 import { cleanLines, partyName, toQLine, useCopy, type QLine } from "./quotation-model";
 import { DeclineDialog, PreviewFrame, SendDialog, ViewsDialog } from "./quotation-dialogs";
-import { MarginView, Totals, Worksheet, useSalesTaxCodes } from "./quotation-worksheet";
+import { MarginView, Totals, Worksheet } from "./quotation-worksheet";
+import { useSalesTaxCodes } from "./quotation-worksheet-model";
 import { LANGUAGE_OPTIONS, approvalLabel, approvalTone, statusLabel, statusTone } from "./quotation-words";
 
 type Lang = "EN" | "FR";

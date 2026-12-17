@@ -580,7 +580,6 @@ function costingClientBlock(r) {
     attn: r.attn_name ? [r.attn_name, r.attn_title].filter(Boolean).join(" · ") : null,
   };
 }
-const humanize = (s) => String(s || "").replace(/_/g, " ").replace(/^\w/, (c) => c.toUpperCase());
 const RECEIPT_METHOD = { BANK: "Virement / Bank transfer", CASH: "Espèces / Cash", MOBILE_MONEY: "Mobile money", CHEQUE: "Chèque / Cheque" };
 
 async function records(client, docType) {

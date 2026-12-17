@@ -277,7 +277,6 @@ describe("createFromCosting — one click", () => {
 });
 
 describe("no default margin (owner, 17/12/2026, E2E-08)", () => {
-  const actor = { user_id: UUID(9) };
   afterEach(() => { mockMarginSetting = { target_margin_percent: 20 }; });
 
   it("prices every line at its cost whatever the old setting says", async () => {

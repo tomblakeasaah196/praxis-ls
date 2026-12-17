@@ -30,85 +30,12 @@ import { MeterGroup } from "@/components/ui/meter";
 import { InfoHint } from "@/components/ui/info-hint";
 import { FamilyPicker } from "@/components/client-families";
 import { customFamilies, useFamilyRegistry, useNewFamily } from "@/lib/client-families-state";
-import { familyKeysInOrder, headingLabel, resolveHeading, type Heading } from "@/lib/client-headings";
-import { listSalesTaxCodes, type TaxCode } from "@/lib/masterdata-api";
+import { headingLabel } from "@/lib/client-headings";
+import { type TaxCode } from "@/lib/masterdata-api";
 import { dictLabel } from "@/lib/dict-label";
 import { cell, money, num as figure } from "@/lib/format";
 import { blankLine, type QLine } from "./quotation-model";
-
-/* ── the numbers ──────────────────────────────────────────────────────────── */
-
-const num = (v: unknown) => {
-  const n = Number(v);
-  return Number.isFinite(n) ? n : 0;
-};
-const round2 = (n: number) => Math.round(n * 100) / 100;
-const hasCost = (l: QLine) => String(l.unit_cost ?? "").trim() !== "";
-
-export type Figures = { cost: number; price: number; margin: number; percent: number | null; uncosted: number };
-
-/** Cost, price, margin and margin on the price, of some lines. A line nobody costed counts at 0 and is counted. */
-export function figuresOf(lines: QLine[]): Figures {
-  let cost = 0;
-  let price = 0;
-  let uncosted = 0;
-  for (const l of lines) {
-    const q = num(l.qty);
-    price += q * num(l.unit_price);
-    cost += q * num(l.unit_cost);
-    if (!hasCost(l) && l.label.trim()) uncosted += 1;
-  }
-  const margin = round2(price - cost);
-  return { cost: round2(cost), price: round2(price), margin, percent: price > 0 ? Math.round((margin / price) * 1000) / 10 : null, uncosted };
-}
-
-/** VAT as the server computes it: each taxed, non-disbursement line at its tax code's rate. */
-export function vatOf(lines: QLine[], taxCodes: TaxCode[]): number {
-  const rate = new Map(taxCodes.map((c) => [c.tax_code_id, num(c.rate_percent)]));
-  return round2(
-    lines.reduce((a, l) => (l.is_disbursement || !l.tax_code_id ? a : a + num(l.qty) * num(l.unit_price) * ((rate.get(l.tax_code_id) ?? 0) / 100)), 0),
-  );
-}
-
-const pct = (p: number | null) => (p === null ? "" : `${p.toLocaleString(undefined, { maximumFractionDigits: 1 })} %`);
-
-/** The sales tax codes, once per page. A partial list says so (class E). */
-export function useSalesTaxCodes(enabled = true) {
-  const [codes, setCodes] = React.useState<TaxCode[]>([]);
-  const [degraded, setDegraded] = React.useState(false);
-  React.useEffect(() => {
-    if (!enabled) return;
-    let live = true;
-    listSalesTaxCodes()
-      .then((r) => {
-        if (!live) return;
-        setCodes(r.codes);
-        setDegraded(r.degraded);
-      })
-      .catch(() => {
-        // Degraded read (class E): the note under the lines says the picker is partial.
-        if (!live) return;
-        setCodes([]);
-        setDegraded(true);
-      });
-    return () => {
-      live = false;
-    };
-  }, [enabled]);
-  return { codes, degraded };
-}
-
-/* ── the families ─────────────────────────────────────────────────────────── */
-
-export const FAMILY_MODE_LABEL: Record<QuotationFamilyMode, string> = {
-  LINES: "Show Lines",
-  TOTAL: "One Total",
-  PRICE: "One Price",
-};
-export const modeOf = (billing: Record<string, QuotationFamilyMode> | null | undefined, key: string): QuotationFamilyMode =>
-  (billing && billing[key]) || shared.DEFAULT_FAMILY_MODE;
-
-type FamilyBlock = { heading: Heading; rows: { line: QLine; index: number }[] };
+import { FAMILY_MODE_LABEL, familyBlocks, figuresOf, hasCost, modeOf, pct, round2, vatOf, type FamilyBlock } from "./quotation-worksheet-model";
 
 /**
  * A figure box that READS in the house format ("3,500,000") and EDITS as
@@ -140,15 +67,6 @@ function FigureBox({ value, onText, ariaLabel, className, readOnly, title }: {
       onChange={(e) => onText(e.target.value.replace(/[,\s\u00a0\u202f]/g, ""))}
     />
   );
-}
-
-/** One block per family, in print order; a family's fees and disbursements together. */
-export function familyBlocks(lines: QLine[], registry: ReturnType<typeof useFamilyRegistry>, order: string[] | null): FamilyBlock[] {
-  const headings = familyKeysInOrder(lines, registry, order);
-  return headings.map((heading) => ({
-    heading,
-    rows: lines.map((line, index) => ({ line, index })).filter((x) => resolveHeading(x.line, registry).key === heading.key),
-  }));
 }
 
 /* ── the worksheet ────────────────────────────────────────────────────────── */

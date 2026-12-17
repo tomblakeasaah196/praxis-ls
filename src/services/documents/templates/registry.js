@@ -1584,7 +1584,6 @@ const TEMPLATES = {
 
       // The three grades, each labelled with its QUESTION (Q17) — never one
       // number claiming to be the file.
-      const g = data.grades || {};
       const gradeLines = data.grade_sentences || [];
       const gradesHtml = gradeLines.length
         ? k.section({ fr: "Lecture du dossier", en: "How the file reads" },

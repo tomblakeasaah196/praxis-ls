@@ -354,7 +354,7 @@ async function build(client, { dossierId, quoteRequestId = null, tier = "FULL", 
   for (const item of items) {
     const rows = rateRows.get(item.dictionary_item_id) || [];
     const place = requestScope.placeCharge(item, scoped);
-    const tier = place.tier;
+    const placeTier = place.tier;
     const note = requestScope.scopeNote(place.moved, place.role);
     const isDisbursement = item.is_disbursement === true;
     // Pass-through is never taxed — the DB refuses a disbursement line with a
@@ -377,7 +377,7 @@ async function build(client, { dossierId, quoteRequestId = null, tier = "FULL", 
       tax_code_id: taxCodeId,
       tax_code: taxCodeId ? vat.code : null,
       tax_rate_percent: taxCodeId ? num(vat.rate_percent) : null,
-      tier,
+      tier: placeTier,
       sort_order: item.sort_order,
       // E2E-20: why the charge was moved in or out of the core list, if it was.
       scope_moved: place.moved,
@@ -408,7 +408,7 @@ async function build(client, { dossierId, quoteRequestId = null, tier = "FULL", 
           rateProviderId: file.rate_provider_id || null,
           containerTypeRefId: box.container_type_ref_id,
         }));
-        bands.get(tier).push({
+        bands.get(placeTier).push({
           ...common,
           container_type_ref_id: box.container_type_ref_id,
           container_type_code: box.container_type_code,
@@ -429,7 +429,7 @@ async function build(client, { dossierId, quoteRequestId = null, tier = "FULL", 
       rateProviderId: file.rate_provider_id || null,
       containerTypeRefId: null,
     }));
-    bands.get(tier).push({
+    bands.get(placeTier).push({
       ...common,
       container_type_ref_id: null,
       container_type_code: null,
