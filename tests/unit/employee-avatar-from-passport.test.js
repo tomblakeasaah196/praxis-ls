@@ -185,3 +185,17 @@ describe("the AI can do the same, through the same service", () => {
     expect(w.schema.safeParse({ employee_id: EMP }).success).toBe(false);
   });
 });
+
+describe("the Organisation chart follows the same rule", () => {
+  test("a person with only an account photo shows it on the chart and its person card", async () => {
+    const orgchart = require("../../src/modules/master/employees/employees.orgchart");
+    let sql = "";
+    await orgchart.cardRows({ query: async (s) => { sql = s; return { rows: [] }; } });
+    expect(sql).toContain("COALESCE(au.avatar_ref, e.avatar_ref) AS avatar_ref");
+    const chart = orgchart.withCards(
+      { people: [{ employee_id: EMP, full_name: "A" }] },
+      [{ employee_id: EMP, avatar_ref: "/media/own.jpg", user_id: "u-1" }],
+    );
+    expect(chart.people[0].avatar_ref).toBe("/media/own.jpg");
+  });
+});
