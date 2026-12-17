@@ -47,7 +47,7 @@ async function directPayments(client, q = {}) {
        -- A supplier invoice for a file's purchase order is the file's spend (§6.2).
        LEFT JOIN supplier_invoice si ON c.source_kind = 'SUPPLIER_INVOICE' AND si.supplier_invoice_id = c.source_id
        LEFT JOIN purchase_order po ON po.po_id = si.po_id
-       LEFT JOIN dossier d ON d.dossier_id = COALESCE(c.dossier_id, si.dossier_id, po.dossier_id)
+       LEFT JOIN dossier_visible d ON d.dossier_id = COALESCE(c.dossier_id, si.dossier_id, po.dossier_id)
        LEFT JOIN office_expense oe ON c.origin = 'LEGACY_OFFICE_EXPENSE' AND oe.cash_request_id = c.cash_request_id
       WHERE p.regie_advance_id IS NULL AND ${where}
       ORDER BY je.entry_date, p.created_at`,
@@ -105,7 +105,7 @@ async function advanceLegs(client, q = {}) {
        LEFT JOIN cash_request_payment p ON p.regie_advance_id = rr.regie_advance_id
        LEFT JOIN cash_request c ON c.cash_request_id = p.cash_request_id
        LEFT JOIN dictionary_item di ON di.dictionary_item_id = jl.dictionary_item_id
-       LEFT JOIN dossier d ON d.dossier_id = COALESCE(jl.dossier_id, c.dossier_id)
+       LEFT JOIN dossier_visible d ON d.dossier_id = COALESCE(jl.dossier_id, c.dossier_id)
       WHERE rr.kind IN ('RECEIPT', 'WRITE_OFF') AND ${where}
       ORDER BY je.entry_date, jl.line_no NULLS LAST, jl.line_id`,
     params,

@@ -1130,7 +1130,9 @@
       "actions": [
         "list_outflows",
         "outflows_summary",
-        "outflows_reconciliation"
+        "outflows_reconciliation",
+        "list_office_expenses",
+        "get_office_expense"
       ],
       "title_fr": "Sorties de fonds",
       "synonyms": ["outflows", "sorties de fonds", "décaissements", "office expenses", "dépenses de bureau", "spending", "dépenses", "where the money went"]
