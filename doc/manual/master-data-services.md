@@ -322,7 +322,8 @@ A line has at most one rule per context.
 1. On the line's form, press **+ Rule**. The next free context is chosen for you.
 2. Pick the **Debit** and **Credit** accounts. The list shows the class a context usually posts to; press
    **browse all** for any other account.
-3. Pick its **Tax Code** when the line carries VAT.
+3. Pick its **Tax Code** when the line carries VAT. A **Sale** rule lists the VAT you charge; a **Purchase**
+   rule lists the input VAT you recover on a supplier's bill.
 4. Press **Save Changes**.
 
 The form suggests rules for a new line from its direction and its category, and for a billable line it
