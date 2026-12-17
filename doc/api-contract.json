@@ -1,13 +1,13 @@
 {
   "generated_by": "scripts/check-api-contract.js",
   "api_version": "v1",
-  "modules_mounted": 141,
-  "route_count": 2204,
+  "modules_mounted": 143,
+  "route_count": 2223,
   "tiers": {
     "public": 96,
     "self-scoped": 195,
     "pick-list": 15,
-    "gated": 1898
+    "gated": 1917
   },
   "routes": {
     "DELETE /api/platform/escalation/rules/:id": {
@@ -543,12 +543,6 @@
       "rbac": false,
       "validated": false,
       "tier": "self-scoped"
-    },
-    "DELETE /api/tenant/office-expenses/:id": {
-      "auth": true,
-      "rbac": true,
-      "validated": false,
-      "tier": "gated"
     },
     "DELETE /api/tenant/onboarding/templates/items/:itemId": {
       "auth": true,
@@ -3078,6 +3072,12 @@
       "validated": false,
       "tier": "gated"
     },
+    "GET /api/tenant/financing/summary": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
     "GET /api/tenant/fuel/": {
       "auth": true,
       "rbac": true,
@@ -4190,6 +4190,24 @@
       "tier": "gated"
     },
     "GET /api/tenant/outbound/:id/lines": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "GET /api/tenant/outflows/": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "GET /api/tenant/outflows/reconciliation": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "GET /api/tenant/outflows/summary": {
       "auth": true,
       "rbac": true,
       "validated": false,
@@ -5337,6 +5355,12 @@
       "validated": false,
       "tier": "gated"
     },
+    "GET /api/tenant/reconciliation/workspace": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
     "GET /api/tenant/regie/": {
       "auth": true,
       "rbac": true,
@@ -6432,6 +6456,30 @@
       "validated": false,
       "tier": "gated"
     },
+    "GET /api/tenant/treasury-transfers/": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "GET /api/tenant/treasury-transfers/:id": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "GET /api/tenant/treasury-transfers/accounts": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "GET /api/tenant/treasury-transfers/kpis": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
     "GET /api/tenant/users/": {
       "auth": true,
       "rbac": false,
@@ -7255,12 +7303,6 @@
       "validated": false,
       "tier": "gated"
     },
-    "PATCH /api/tenant/office-expenses/:id": {
-      "auth": true,
-      "rbac": true,
-      "validated": false,
-      "tier": "gated"
-    },
     "PATCH /api/tenant/onboarding/items/:itemId": {
       "auth": true,
       "rbac": true,
@@ -7580,6 +7622,12 @@
       "tier": "gated"
     },
     "PATCH /api/tenant/treasury-categories/:id": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "PATCH /api/tenant/treasury-transfers/:id": {
       "auth": true,
       "rbac": true,
       "validated": false,
@@ -10495,6 +10543,12 @@
       "validated": false,
       "tier": "gated"
     },
+    "POST /api/tenant/outflows/lines/:lineKey/reclassify": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
     "POST /api/tenant/party-document-types/": {
       "auth": true,
       "rbac": true,
@@ -12482,6 +12536,66 @@
       "tier": "gated"
     },
     "POST /api/tenant/treasury-categories/:id/active": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "POST /api/tenant/treasury-transfers/": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "POST /api/tenant/treasury-transfers/:id/approve": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "POST /api/tenant/treasury-transfers/:id/cancel": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "POST /api/tenant/treasury-transfers/:id/receive": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "POST /api/tenant/treasury-transfers/:id/reject": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "POST /api/tenant/treasury-transfers/:id/reopen": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "POST /api/tenant/treasury-transfers/:id/send": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "POST /api/tenant/treasury-transfers/:id/send-and-receive": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "POST /api/tenant/treasury-transfers/:id/slips": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "POST /api/tenant/treasury-transfers/:id/submit": {
       "auth": true,
       "rbac": true,
       "validated": false,

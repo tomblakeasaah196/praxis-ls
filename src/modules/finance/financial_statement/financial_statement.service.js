@@ -36,7 +36,10 @@ async function grandLivre(client, { accountCode, entityId, from, to }) {
 async function cashFlow(client, filters) {
   const cash = await repo.cashFlow(client, filters);
   const sections = await repo.cashFlowSections(client, filters);
-  return { period: filters, inflows: cash.inflows, outflows: cash.outflows, ...tafire({ opening_cash: cash.opening_cash, ...sections }) };
+  // The outflow line of each section: what the Outflows report (Payments ›
+  // Outflows) reconciles to, family by family (Transact restructure §6.1).
+  const outflowLines = await repo.cashFlowOutflows(client, filters);
+  return { period: filters, inflows: cash.inflows, outflows: cash.outflows, ...tafire({ opening_cash: cash.opening_cash, ...sections }), outflow_lines: outflowLines };
 }
 
 async function notes(client, filters) {

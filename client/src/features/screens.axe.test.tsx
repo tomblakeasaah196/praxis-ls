@@ -47,7 +47,7 @@ vi.mock("@/app/auth/auth-context", async () => authContextMock());
 import { InvoicesPage } from "./finance/invoices";
 import { ChartOfAccountsPage } from "./finance/chart-of-accounts";
 import { JournalsPage } from "./finance/journals";
-import { OfficeExpensesPage } from "./finance/office-expenses";
+import { OutflowsPage } from "./finance/outflows";
 import { TreasuryAccountsBoard } from "./finance/treasury-accounts-board";
 import { OperationsFilesPage } from "./operations/operation-files";
 import { ServiceTypesPage } from "./masterdata/service-types";
@@ -659,28 +659,78 @@ const AREAS: Area[] = [
         },
       },
       {
-        name: "Office expenses",
-        render: () => <OfficeExpensesPage />,
+        // Payments › Outflows (TRX-50): KPIs, the two charts, the list and the
+        // reconciliation to the cash-flow statement.
+        name: "Outflows",
+        render: () => <OutflowsPage />,
         routes: {
-          "/office-expenses": [
-            {
-              office_expense_id: "oe1",
-              entity_id: "e1",
-              category: "UTILITIES",
-              label: "Electricity — August, Akwa office",
-              expense_date: "2026-08-31",
-              amount: 185_000,
-              expense_coa: "6053",
-              status: "DRAFT",
+          "/outflows/summary": {
+            period: { from: "2026-01-01", to: "2026-08-31" },
+            kpis: {
+              out_this_month: 185_000,
+              out_this_year: 1_240_000,
+              held_in_advances: 60_000,
+              overdue_advances: 0,
+              overdue_advances_count: 0,
+              waiting_to_be_paid: 90_000,
+              waiting_to_be_paid_count: 1,
             },
-          ],
-          "/office-expenses/totals": {
-            mtd: 185_000,
-            ytd: 1_240_000,
-            draft_count: 1,
+            total: 1_240_000,
+            by_family: [
+              {
+                family: "ADMINISTRATIVE",
+                total: 1_240_000,
+                sub_families: [{ sub_family: "RENT_UTILITIES", total: 1_240_000 }],
+              },
+            ],
+            by_month: [
+              { month: "2026-08", OPERATING: 0, ADMINISTRATIVE: 185_000, INVESTING: 0, FINANCING: 0 },
+            ],
+            top_payees: [{ payee: "Electricity company", amount: 185_000 }],
+          },
+          "/outflows/reconciliation": {
+            period: { from: "2026-01-01", to: "2026-08-31" },
+            sections: [
+              { section: "operating", outflows: 1_240_000, statement: 1_240_000, explained: [], unexplained: 0 },
+              { section: "investing", outflows: 0, statement: 0, explained: [], unexplained: 0 },
+              { section: "financing", outflows: 0, statement: 0, explained: [], unexplained: 0 },
+            ],
+          },
+          "/outflows": {
+            period: { from: "2026-01-01", to: "2026-08-31" },
+            count: 1,
+            total: 185_000,
+            rows: [
+              {
+                row_id: "pay:p1:l1",
+                line_key: "line:00000000-0000-4000-8000-000000000001",
+                kind: "PAYMENT",
+                date: "2026-08-31",
+                amount: 185_000,
+                entry_id: "je1",
+                account_code: "6052",
+                source_kind: "MANUAL_ADMIN",
+                origin: null,
+                dossier_id: null,
+                dossier_ref: null,
+                cash_request_id: "cr1",
+                doc_number: "DD-2026-0007",
+                payee: "Electricity company",
+                description: "Electricity, August, Akwa office",
+                treasury_account_label: "Main bank",
+                is_recoverable: false,
+                passed_through_vat: 0,
+                family: "ADMINISTRATIVE",
+                sub_family: "RENT_UTILITIES",
+                derived_family: "ADMINISTRATIVE",
+                derived_sub_family: "RENT_UTILITIES",
+                basis: "Office running cost",
+                override: null,
+              },
+            ],
           },
         },
-        populatedProof: /Electricity — August/,
+        populatedProof: /Electricity, August/,
       },
       {
         // Treasury › Accounts (TRX-61): read-only, every balance in one view.

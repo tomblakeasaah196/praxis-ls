@@ -97,6 +97,45 @@ async function cashFlowSections(client, { entityId = null, from = null, to = nul
   return { operating: Number(r.operating || 0), investing: Number(r.investing || 0), financing: Number(r.financing || 0) };
 }
 
+/**
+ * The cash-flow statement's OUTFLOW lines, per TAFIRE section (Transact
+ * restructure §6.1): the cash each entry took out of treasury for good, classed
+ * by its counterpart exactly as `cashFlowSections` classes it.
+ *
+ * Per entry, the net class 5 movement; only an entry whose net is negative is
+ * an outflow. A move inside class 5 (a cash advance paid out, cash returned, a
+ * transfer) nets to zero and is not one. An entry undone by a validated
+ * reversal, and the reversal itself, count for nothing: a payment made in
+ * error and reversed did not leave.
+ */
+async function cashFlowOutflows(client, { entityId = null, from = null, to = null }) {
+  const params = [];
+  const wh = ["je.status = 'validated'", "je.corrects_entry_id IS NULL",
+    "NOT EXISTS (SELECT 1 FROM journal_entry rv WHERE rv.corrects_entry_id = je.entry_id AND rv.status = 'validated')"];
+  if (entityId) { params.push(entityId); wh.push("je.entity_id = $" + params.length); }
+  if (from) { params.push(from); wh.push("je.entry_date >= $" + params.length); }
+  if (to) { params.push(to); wh.push("je.entry_date <= $" + params.length); }
+  const { rows } = await client.query(
+    "WITH ce AS (" +
+      "  SELECT je.entry_id," +
+      "    SUM(CASE WHEN jl.account_code LIKE '5%' THEN jl.debit - jl.credit ELSE 0 END) AS cash_net," +
+      "    BOOL_OR(jl.account_code LIKE '2%') AS has2," +
+      "    BOOL_OR(jl.account_code LIKE '1%') AS has1" +
+      "  FROM journal_entry je JOIN journal_line jl ON jl.entry_id = je.entry_id" +
+      "  WHERE " + wh.join(" AND ") +
+      "  GROUP BY je.entry_id" +
+      "  HAVING SUM(CASE WHEN jl.account_code LIKE '5%' THEN jl.debit - jl.credit ELSE 0 END) < 0)" +
+      " SELECT" +
+      "  COALESCE(SUM(CASE WHEN has2 THEN -cash_net ELSE 0 END),0) AS investing," +
+      "  COALESCE(SUM(CASE WHEN has1 AND NOT has2 THEN -cash_net ELSE 0 END),0) AS financing," +
+      "  COALESCE(SUM(CASE WHEN NOT has1 AND NOT has2 THEN -cash_net ELSE 0 END),0) AS operating" +
+      " FROM ce",
+    params,
+  );
+  const r = rows[0] || {};
+  return { operating: Number(r.operating || 0), investing: Number(r.investing || 0), financing: Number(r.financing || 0) };
+}
+
 /** Accounting periods for an entity (or all), newest first. */
 async function listPeriods(client, { entityId = null } = {}) {
   const params = [];
@@ -136,6 +175,6 @@ async function setPeriodStatus(client, periodId, status) {
 }
 
 module.exports = {
-  trialBalance, accountMovements, cashFlow, cashFlowSections,
+  trialBalance, accountMovements, cashFlow, cashFlowSections, cashFlowOutflows,
   listPeriods, getPeriod, trialBalanceForPeriod, setPeriodStatus,
 };

@@ -304,13 +304,13 @@ export const AREAS: Area[] = [
     key: "payments",
     label: "Payments",
     basePath: "/payments",
-    // Office Expenses keeps its name until it becomes the Outflows report
-    // (PR 3 of the restructure, TRX-50).
+    // Outflows replaced Office Expenses (PR 3 of the restructure, TRX-50);
+    // /payments/office-expenses redirects to it.
     sections: [
       { key: "requests", label: "Payment Requests" },
       { key: "advances", label: "Cash Advances" },
       { key: "payables", label: "Payables" },
-      { key: "office-expenses", label: "Office Expenses" },
+      { key: "outflows", label: "Outflows" },
     ],
   },
   {

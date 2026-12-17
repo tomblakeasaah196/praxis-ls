@@ -381,6 +381,8 @@ const SPECIALS: Record<string, SpecialText> = {
   "cash_request.partially_disbursed": { text: "You paid out part of a cash request", kind: "money" },
   "payment_request.source_paid": { text: "You paid a record through a payment request", kind: "money" },
   "cash_request.cash_advance_set": { text: "You changed whether a payment request is a cash advance", kind: "money" },
+  // Outflows (TRX-50): a label on the report, never the ledger.
+  "outflow.reclassified": { text: "You moved an outflow to another family", kind: "money" },
   "client.bank_revealed": { text: "You revealed a client's bank details", kind: "security", sensitive: true },
   "supplier.bank_revealed": { text: "You revealed a supplier's bank details", kind: "security", sensitive: true },
   "comms.call_ended": { text: "A call ended", kind: "generic" },

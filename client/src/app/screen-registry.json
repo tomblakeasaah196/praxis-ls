@@ -1139,17 +1139,21 @@
       "synonyms": ["treasury", "trésorerie", "position", "balances", "soldes", "cash position", "bank accounts", "comptes bancaires"]
     },
     {
-      "id": "fin_office_expenses",
-      "title": "Office Expenses",
-      "route": "/payments/office-expenses",
+      "id": "payments_outflows",
+      "title": "Outflows",
+      "route": "/payments/outflows",
       "area": "payments",
       "module_key": "MOD-77",
-      "purpose": "The office's own running costs: rent, utilities, supplies, connectivity, read-only history of what was spent; new office spend is raised as a payment request (one exit for money). Under Payments until it becomes the Outflows report (Transact restructure PR 3).",
+      "purpose": "Money that left the company for good (Transact restructure §6, TRX-50): each payment request line paid directly and each receipt or write-off that justified a cash advance, by family (Operating, Administrative, Investing, Financing) and sub-family, with this month and this year, what is held in advances, what is waiting to be paid, a monthly chart by family, the top payees, and a reconciliation to the cash-flow statement. Read-only: Disburse opens the requests waiting to be paid. Finance may move a line to another family, with a reason kept in the audit log; the ledger is unchanged. Replaces Office Expenses, whose history it carries.",
       "actions": [
+        "list_outflows",
+        "outflows_summary",
+        "outflows_reconciliation",
         "list_office_expenses",
         "get_office_expense"
       ],
-      "title_fr": "Dépenses de bureau"
+      "title_fr": "Sorties de fonds",
+      "synonyms": ["outflows", "sorties de fonds", "décaissements", "office expenses", "dépenses de bureau", "spending", "dépenses", "where the money went"]
     },
     {
       "id": "fin_receivables",
@@ -2806,7 +2810,12 @@
     {
       "route": "/finance/:section/*",
       "to": "/billing/invoices",
-      "why": "Each Finance tab moved (FINANCE_MOVED in app.tsx, TRX-28): Invoices, Proformas and Credit Notes to Billing; Receivables to /billing/invoices?view=ageing; Journals, Chart of Accounts, Statements, Tax Center and Assets to Accounting; Financing to /treasury/financing; Office Expenses to /payments/office-expenses. The query string is kept, and an id after the section becomes ?focus=<id>."
+      "why": "Each Finance tab moved (FINANCE_MOVED in app.tsx, TRX-28): Invoices, Proformas and Credit Notes to Billing; Receivables to /billing/invoices?view=ageing; Journals, Chart of Accounts, Statements, Tax Center and Assets to Accounting; Financing to /treasury/financing; Office Expenses to /payments/outflows. The query string is kept, and an id after the section becomes ?focus=<id>."
+    },
+    {
+      "route": "/payments/office-expenses/*",
+      "to": "/payments/outflows",
+      "why": "Office Expenses became the Outflows report (Transact restructure §6, TRX-50); its history is in Outflows, query kept."
     },
     {
       "route": "/costing/cash-requests/*",
