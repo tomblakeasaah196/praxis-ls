@@ -73,7 +73,7 @@ describe("money symbol + decimals from cfg.currencies", () => {
 });
 
 describe("signerBlock", () => {
-  const cfg = { show: { signature: true }, language: "bilingual" };
+  const cfg = { show: { signature: true }, language: "en" };
 
   test("renders a labelled slot per signer with name · title", () => {
     const html = k.signerBlock(
@@ -83,15 +83,16 @@ describe("signerBlock", () => {
       ],
       cfg,
     );
-    expect(html).toContain("Validé par / Validated by");
+    expect(html).toContain("Validated by");
+    expect(html).not.toContain("Validé par");
     expect(html).toContain("Alice Ngo · Directrice");
-    expect(html).toContain("Approuvé par / Approved by");
+    expect(html).toContain("Approved by");
     expect(html).toContain("Paul Biya");
   });
 
   test("a signer with no name still prints its ruled line (hand-fillable)", () => {
     const html = k.signerBlock([{ label: { fr: "Reçu par", en: "Received by" }, name: null }], cfg);
-    expect(html).toContain("Reçu par / Received by");
+    expect(html).toContain("Received by");
     expect(html).toContain('class="ln">');
   });
 

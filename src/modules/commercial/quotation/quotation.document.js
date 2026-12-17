@@ -85,7 +85,7 @@ async function extras(client, q, variant = {}) {
   return {
     output,
     title: q.title || null,
-    record_language: q.language || null,
+    record_language: rules.languageOf(q),
     version: q.version || 1,
     sections,
     about_us: about,

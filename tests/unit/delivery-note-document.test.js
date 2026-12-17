@@ -214,11 +214,10 @@ describe("the note comes out in ONE language", () => {
     expect(rules.statusWords(null)).toEqual({ fr: "", en: "" });
   });
 
-  test("a bilingual render is still available, and is the only one that pairs", () => {
-    // Not a regression: "bilingual" is a value a tenant chooses on purpose.
-    // What must never happen is a document configured fr or en pairing anyway.
-    expect(body(TPL.build(dataWith(), cfgFor("bilingual"), ENTITY, VERIFY)))
-      .toContain("Bon de livraison / Delivery note");
+  test("a legacy 'bilingual' setting prints English alone: no document carries both (LNG-01)", () => {
+    const html = body(TPL.build(dataWith(), cfgFor("bilingual"), ENTITY, VERIFY));
+    expect(html).toContain("Delivery note");
+    expect(html).not.toContain("Bon de livraison");
   });
 });
 

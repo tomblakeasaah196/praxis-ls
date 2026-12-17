@@ -119,12 +119,12 @@ describe("one language per sheet", () => {
     expect(h).not.toContain("Your Needs");
   });
 
-  test("a bilingual quotation offers both; a single-language one only its own", () => {
-    expect(rules.languagesOf({ language: "BILINGUAL" })).toEqual(["EN", "FR"]);
-    expect(rules.languagesOf({ language: null })).toEqual(["EN", "FR"]);
+  test("a quotation offers its own language only; none (or a legacy BILINGUAL) reads as English", () => {
+    expect(rules.languagesOf({ language: "BILINGUAL" })).toEqual(["EN"]);
+    expect(rules.languagesOf({ language: null })).toEqual(["EN"]);
     expect(rules.languagesOf({ language: "FR" })).toEqual(["FR"]);
     expect(rules.pickLanguage({ language: "FR" }, "EN")).toBe("FR");
-    expect(rules.pickLanguage({ language: "BILINGUAL" }, "fr")).toBe("FR");
+    expect(rules.pickLanguage({ language: "BILINGUAL" }, "fr")).toBe("EN");
   });
 });
 

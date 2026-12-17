@@ -13,22 +13,20 @@
  * evidence, so a labour inspector asking "on what authority was this taken?"
  * is handed the employee's own signature.
  *
- * ── ONE LANGUAGE, OR BOTH SIDE BY SIDE (B-09, 3 Dec 2026) ─────────────────
+ * ── ONE LANGUAGE (B-09, 3 Dec 2026; LNG-01, 17 Dec 2026) ─────────────────
  *
- * The employee reads it in their own language, and nothing on a one-language
- * page is a {fr, en} pair joined by a slash: an agreement whose own heading
- * cannot say which language it is in is the defect the contract template was
- * rebuilt to remove.
+ * The employee reads it in their own language, and nothing on the page is a
+ * {fr, en} pair joined by a slash: an agreement whose own heading cannot say
+ * which language it is in is the defect the contract template was rebuilt to
+ * remove.
  *
- * The owner then asked for a download in English, French, or both side by
- * side. `d.bilingual` is that third printing: two full columns, French on the
- * left as Cameroonian bilingual instruments read, each complete on its own
- * rather than a sheet of slashed labels.
+ * It downloads in English or in French. The two-column printing with both
+ * languages side by side (B-09) is gone: no document carries both languages,
+ * ever (owner, 16/12/2026; tests/unit/no-bilingual-documents.test.js).
  *
  * Once signed, the language the employee signed in (`d.signed_language`) is
  * the one with legal force. A page printed in the other language says, at the
- * top, that it is a translation and which version was signed, and in the
- * bilingual printing the signed column is marked.
+ * top, that it is a translation and which version was signed.
  *
  * ── THE TWO TEXTS SAY THE SAME THING ──────────────────────────────────────
  *
@@ -174,33 +172,22 @@ const SALARY_ADVANCE_AGREEMENT = {
   fields: ["schedule", "art. 75 clause", "employee signature"],
   build: (d, cfg, entity, verify) => {
     const lang = cfg.language === "fr" ? "fr" : "en";
-    const bilingual = Boolean(d.bilingual);
     const signed = d.signed_language === "fr" || d.signed_language === "en" ? d.signed_language : null;
     const seals = Array.isArray(d.seals) ? d.seals : [];
 
-    // Both titles on the bilingual printing, French first like its columns; the
-    // page's own language otherwise.
-    const title = bilingual ? `${TITLE.fr} · ${TITLE.en}` : TITLE[lang];
+    const title = TITLE[lang];
     const meta = [[WORDS[lang].date, k.dateFmt(d.date)]];
 
-    let main;
-    if (bilingual) {
-      const column = (l) => `<div class="blk"><div class="section-t">${k.esc(WORDS[l].language)}${
-        signed === l ? ` · ${k.esc(WORDS[l].signedVersion)}` : ""
-      }</div>${body(d, l, cfg, entity)}</div>`;
-      main = `<div class="pair">${column("fr")}${column("en")}</div>`;
-    } else {
-      // A copy in the language the employee did NOT sign says so first.
-      const note = signed && signed !== lang
-        ? `<p class="muted"><b>${k.esc(WORDS[lang].translation(signed))}</b></p>`
-        : "";
-      main = note + body(d, lang, cfg, entity);
-    }
+    // A copy in the language the employee did NOT sign says so first.
+    const note = signed && signed !== lang
+      ? `<p class="muted"><b>${k.esc(WORDS[lang].translation(signed))}</b></p>`
+      : "";
+    const main = note + body(d, lang, cfg, entity);
 
     /* The employee's own hand, and nobody else's. Unsigned (a preview, or a
      * request the employee has not signed yet), the box is ruled and empty
      * rather than absent, so the page still shows where the signature goes. */
-    const sigTitle = bilingual ? `${WORDS.fr.signature} / ${WORDS.en.signature}` : WORDS[lang].signature;
+    const sigTitle = WORDS[lang].signature;
     const strip = seals.length
       ? k.signStrip(seals.map((sig) => ({
         title: sigTitle,
@@ -223,7 +210,7 @@ const SALARY_ADVANCE_AGREEMENT = {
     currency: "XAF", amount: 100000, instalments: 3,
     instalment_amount: 33334, last_instalment_amount: 33332,
     first_period: "2027-01", last_period: "2027-03",
-    reader_language: "fr", signed_language: null, bilingual: false, status: "REQUESTED", seals: [],
+    reader_language: "fr", signed_language: null, status: "REQUESTED", seals: [],
   },
 };
 

@@ -435,7 +435,7 @@ const QUOTATION = {
   entity_id: "e1",
   currency: "XAF",
   quote_model: "HT_ON_TOP",
-  language: "BILINGUAL",
+  language: "EN",
   languages: ["EN", "FR"],
   default_output: "FULL",
   template_id: "t1",

@@ -1,7 +1,7 @@
 /**
  * The words the quotation screens share (doc/SALES_CRM_LEAN_REVAMP_GUIDE.md
  * §3.4, §3.5): status labels, the fixed section library's titles, the two
- * outputs and the three languages. Four screens draw them (the list, the
+ * outputs and the two languages (never both, LNG-01). Four screens draw them (the list, the
  * editor, the templates screen and the Lead 360's Quotations tab), and §5 of
  * the frontend guide forbids a raw code on screen: a declined quotation reads
  * "Declined", never REJECTED.
@@ -72,7 +72,6 @@ export const outputLabel = (o: QuotationOutput | string | null | undefined) => t
 export const LANGUAGE_OPTIONS: { value: QuotationLanguage; label: string }[] = [
   { value: "EN", label: "EN" },
   { value: "FR", label: "FR" },
-  { value: "BILINGUAL", label: "Both" },
 ];
 
 /**

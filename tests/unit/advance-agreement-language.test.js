@@ -170,16 +170,13 @@ describe("the printings", () => {
     expect(en).not.toContain("Translation");
   });
 
-  it("prints both languages side by side, French first, and marks the signed column", () => {
-    const d = document.fromRow(signed("en"), null, { bilingual: true });
-    const html = tpl.build(d, cfg("en"), {}, null);
-    expect(html).toContain('<div class="pair">');
-    const text = plain(html);
-    expect(text.indexOf("Je soussigné")).toBeGreaterThan(-1);
-    expect(text.indexOf("I, the undersigned")).toBeGreaterThan(text.indexOf("Je soussigné"));
-    expect(text).toContain("English · Signed version");
-    expect(text).not.toContain("Français · Version signée");
-    expect(text).toContain("Accord d'avance sur salaire · Salary Advance Agreement");
+  it("never prints both languages side by side (LNG-01)", () => {
+    const d = document.fromRow(signed("en"), null);
+    expect(d).not.toHaveProperty("bilingual");
+    const text = plain(tpl.build({ ...d, bilingual: true }, cfg("en"), {}, null));
+    expect(text).toContain("I, the undersigned");
+    expect(text).not.toContain("Je soussigné");
+    expect(text).not.toContain("Accord d'avance sur salaire");
   });
 
   it("renders a signed agreement in its signed language when nobody asks for another", () => {
@@ -210,13 +207,12 @@ describe("downloading (agreementPdf)", () => {
     expect(out).toMatchObject({ language: "fr", signed_language: "en" });
   });
 
-  it("renders both side by side as a copy, seals in the signed language", async () => {
+  it("answers a request for 'both' with the signed master in the signed language (LNG-01)", async () => {
     repo.get.mockResolvedValue(signed("fr"));
     const out = await service.agreementPdf(client, { id: "req-1", actor: employee, own: true, language: "both" });
-    expect(templates.generate).toHaveBeenCalledWith(client, expect.objectContaining({
-      language: "fr", variant: { bilingual: true }, store: false,
-    }));
-    expect(out.language).toBe("both");
+    expect(templates.generate).toHaveBeenCalledWith(client, expect.objectContaining({ language: "fr" }));
+    expect(templates.generate.mock.calls[0][1].variant).toBeUndefined();
+    expect(out.language).toBe("fr");
   });
 
   it("keeps nothing for an agreement nobody has signed yet", async () => {
@@ -240,17 +236,19 @@ describe("reading it on screen (agreementView)", () => {
   it("renders HTML in the language asked for, without the PDF renderer", async () => {
     const out = await service.agreementView(client, { id: "req-1", actor: employee, own: true, language: "en" });
     expect(templates.preview).toHaveBeenCalledWith(client, expect.objectContaining({
-      docType: "SALARY_ADVANCE_AGREEMENT", recordId: "req-1", language: "en", variant: null,
+      docType: "SALARY_ADVANCE_AGREEMENT", recordId: "req-1", language: "en",
     }));
+    expect(templates.preview.mock.calls[0][1].variant).toBeUndefined();
     expect(templates.generate).not.toHaveBeenCalled();
     expect(out).toEqual({ html: "<html>agreement</html>", language: "en", signed_language: null });
   });
 
-  it("asks for both columns when told to", async () => {
+  it("never asks for both columns: 'both' reads as the signed language (LNG-01)", async () => {
     repo.get.mockResolvedValue(signed("en"));
     const out = await service.agreementView(client, { id: "req-1", actor: employee, own: true, language: "both" });
-    expect(templates.preview).toHaveBeenCalledWith(client, expect.objectContaining({ variant: { bilingual: true }, language: "en" }));
-    expect(out).toMatchObject({ language: "both", signed_language: "en" });
+    expect(templates.preview).toHaveBeenCalledWith(client, expect.objectContaining({ language: "en" }));
+    expect(templates.preview.mock.calls[0][1].variant).toBeUndefined();
+    expect(out.signed_language).toBe("en");
   });
 });
 

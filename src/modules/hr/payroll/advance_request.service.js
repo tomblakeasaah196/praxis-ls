@@ -431,7 +431,7 @@ async function decline(client, { id, reason, actor = {} }) {
 /**
  * Which printing of the agreement a reader asked for (B-09, 3 Dec 2026).
  *
- * `lang` is 'en', 'fr', 'both' or nothing. Nothing means the language that
+ * `lang` is 'en', 'fr' or nothing. Nothing means the language that
  * was signed, once it is signed: that is the copy with legal force, and the
  * owner's decision is that a later download defaults to it. Before signing it
  * means the server's own default (the contract's language, then the entity's).
@@ -439,19 +439,19 @@ async function decline(client, { id, reason, actor = {} }) {
  * `master` is true only for the signed agreement in its signed language. That
  * render is the one kept in the vault, as the deduction's evidence and the
  * artifact the signature attests to. Every other printing (a translation, the
- * bilingual one, anything before signing) is a copy rendered and kept nowhere.
+ * anything before signing) is a copy rendered and kept nowhere. There is no
+ * printing in both languages (LNG-01): a `lang` of anything but en or fr means
+ * the default.
  */
 function printing(r, lang) {
   const signed = Boolean(r.signed_at) && r.status !== "AWAITING_SIGNATURE";
   const signedLanguage = doc.asLang(r.signed_language);
-  const asked = lang === "both" ? "both" : doc.asLang(lang);
+  const asked = doc.asLang(lang);
   const master = signed && (asked === null || asked === signedLanguage);
   return {
     master,
-    bilingual: asked === "both",
-    // The language the page is rendered in. For the bilingual printing it only
-    // decides the letterhead and the seal, so it follows the signed language.
-    language: asked && asked !== "both" ? asked : signedLanguage,
+    // The language the page is rendered in: the one asked for, else the signed one.
+    language: asked || signedLanguage,
     signedLanguage,
   };
 }
@@ -475,19 +475,15 @@ async function agreementPdf(client, { id, actor = {}, own = false, language = nu
   const p = printing(r, language);
   const number = r.doc_number || String(id).slice(0, 8).toUpperCase();
   const base = { docType: doc.DOC_TYPE, recordId: id, actor, origin, env, language: p.language };
-  const shown = p.bilingual ? "both" : p.language;
+  const shown = p.language;
   if (p.master) {
     const vault = require("../../vault/document_vault/document_vault.service");
     const out = await generate(client, base);
     const { buffer } = await vault.fetchBytes(client, out.doc_id);
     return { buffer, number, language: shown, signed_language: p.signedLanguage };
   }
-  const out = await generate(client, {
-    ...base,
-    variant: p.bilingual ? { bilingual: true } : null,
-    store: false,
-  });
-  return { buffer: out.buffer, number, language: p.bilingual ? "both" : out.language || shown, signed_language: p.signedLanguage };
+  const out = await generate(client, { ...base, store: false });
+  return { buffer: out.buffer, number, language: out.language || shown, signed_language: p.signedLanguage };
 }
 
 /**
@@ -512,12 +508,11 @@ async function agreementView(client, { id, actor = {}, own = false, language = n
     origin,
     env,
     language: p.language,
-    variant: p.bilingual ? { bilingual: true } : null,
     config: watermark ? { watermark } : null,
   });
   return {
     html: out.html,
-    language: p.bilingual ? "both" : out.language,
+    language: out.language,
     signed_language: p.signedLanguage,
   };
 }

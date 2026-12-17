@@ -15,9 +15,8 @@
  * ── ONE LANGUAGE PER SHEET ─────────────────────────────────────────────────
  *
  * `cfg.language` is the sheet's one language (template.service
- * resolveDocLanguage). A BILINGUAL quotation is one that is offered in both:
- * the reader switches, and each render is English or French, never a slash on
- * every label. The section words are `body_en` or `body_fr` accordingly; a
+ * resolveDocLanguage). A quotation is English or French, never both (LNG-01),
+ * and each render is in that one language, never a slash on every label. The section words are `body_en` or `body_fr` accordingly; a
  * section written in only one language prints that one rather than nothing.
  *
  * Dates are day-first through `k.dateFmt`; nothing here prints an em dash.
