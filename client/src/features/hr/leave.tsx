@@ -131,7 +131,7 @@ function BalanceHint({
     [employeeId],
   );
   if (!employeeId) return null;
-  if (q.loading) return <p className="text-xs text-muted-foreground">Checking entitlement…</p>;
+  if (q.loading) return <p className="text-xs text-muted-foreground">{tr("Checking entitlement…")}</p>;
   const b = (q.data || []).find((x) => x.leave_type_id === leaveTypeId);
   if (!b) return null;
   return (
@@ -227,7 +227,7 @@ function NewRequestForm({
       open
       onClose={onClose}
       title={tr("New Request")}
-      description="Raise a leave, salary-advance or mission request for approval."
+      description={tr("Raise a leave, salary-advance or mission request for approval.")}
     >
       <form className="space-y-4" onSubmit={submit}>
         <div className="grid gap-4 sm:grid-cols-2">
@@ -239,18 +239,18 @@ function NewRequestForm({
               An advance raised here was therefore invisible to the recovery
               schedule. Advances belong to their own tab; the kind is kept in
               the label map above so historical rows still render. */}
-          <Field label="Request" required hint="Salary advances are raised from the Advances tab.">
+          <Field label={tr("Request")} required hint={tr("Salary advances are raised from the Advances tab.")}>
             <Select
               value={f.kind}
               onChange={(e) => set("kind", e.target.value)}
             >
               <option value="leave">{tr("Leave")}</option>
-              <option value="mission">Mission</option>
+              <option value="mission">{tr("Mission")}</option>
             </Select>
           </Field>
           {wantsLeave && (
             <Field
-              label="Leave Type"
+              label={tr("Leave Type")}
               required
               className="sm:col-span-2"
               hint={
@@ -291,12 +291,12 @@ function NewRequestForm({
               <Checkbox
                 checked={halfStart}
                 onCheckedChange={(v) => setHalfStart(v === true)}
-                label="First day is a half day"
+                label={tr("First day is a half day")}
               />
               <Checkbox
                 checked={halfEnd}
                 onCheckedChange={(v) => setHalfEnd(v === true)}
-                label="Last day is a half day"
+                label={tr("Last day is a half day")}
               />
             </div>
           )}
@@ -308,7 +308,7 @@ function NewRequestForm({
           {isAdvance && (
             <Field
               label={tr("Amount (XAF)")}
-              hint="Recovered in payroll (account 4211)"
+              hint={tr("Recovered in payroll (account 4211)")}
               className="sm:col-span-2"
             >
               <Input
@@ -337,14 +337,14 @@ function NewRequestForm({
             onClick={onClose}
             disabled={busy}
           >
-            Cancel
+            {tr("Cancel")}
           </Button>
           <Button
             type="submit"
             loading={busy}
             disabled={!f.employee_id || busy || (needsDocument && !evidence.picked)}
           >
-            Submit Request
+            {tr("Submit Request")}
           </Button>
         </div>
       </form>
@@ -397,11 +397,11 @@ export function LeavePage() {
     // is kept on the ledger entry that returns their days.
     const note = await prompt({
       title: `Cancel ${r.employee_name || "this"} leave?`,
-      description: "The days go back to the balance and the employee is told.",
-      label: "Reason for Cancelling",
+      description: tr("The days go back to the balance and the employee is told."),
+      label: tr("Reason for Cancelling"),
       multiline: true,
-      validate: (v) => (v.trim().length < 3 ? "Say why, in a few words." : null),
-      confirmLabel: "Cancel Leave",
+      validate: (v) => (v.trim().length < 3 ? tr("Say why, in a few words.") : null),
+      confirmLabel: tr("Cancel Leave"),
       cancelLabel: "Keep Leave",
     });
     if (note === null) return;
@@ -420,7 +420,7 @@ export function LeavePage() {
   const cols: Column<api.LeaveRequest>[] = [
     {
       key: "emp",
-      label: "Employee",
+      label: tr("Employee"),
       render: (r) => (
         <span className="font-medium text-foreground">
           {r.employee_name || r.employee_id?.slice(0, 8) || ""}
@@ -429,7 +429,7 @@ export function LeavePage() {
     },
     {
       key: "kind",
-      label: "Type",
+      label: tr("Type"),
       render: (r) => {
         const k = kindOf(r.kind);
         return (
@@ -444,7 +444,7 @@ export function LeavePage() {
     },
     {
       key: "period",
-      label: "Period",
+      label: tr("Period"),
       render: (r) => (
         <span className="num text-muted-foreground">
           {r.starts_on ? dateFmt(r.starts_on) : ""}
@@ -454,7 +454,7 @@ export function LeavePage() {
     },
     {
       key: "days",
-      label: "Days",
+      label: tr("Days"),
       className: "num text-right",
       // What the request COSTS. Working days with weekends and public holidays
       // already excluded — frozen when the request was raised, so a later
@@ -473,7 +473,7 @@ export function LeavePage() {
     },
     {
       key: "balance",
-      label: "Balance",
+      label: tr("Balance"),
       className: "num text-right",
       // What they HAVE. The column that did not exist, and without which an
       // approval was a guess.
@@ -484,7 +484,7 @@ export function LeavePage() {
         return (
           <span
             className={cn("num", short ? "font-semibold text-destructive" : "text-muted-foreground")}
-            title={short ? "Approving this would overdraw the balance, so it will be refused." : undefined}
+            title={short ? tr("Approving this would overdraw the balance, so it will be refused.") : undefined}
           >
             {b.balance}
           </span>
@@ -493,14 +493,14 @@ export function LeavePage() {
     },
     {
       key: "amount",
-      label: "Amount",
+      label: tr("Amount"),
       className: "num text-right",
       render: (r) =>
         r.amount != null && Number(r.amount) > 0 ? money(r.amount) : "",
     },
     {
       key: "status",
-      label: "Status",
+      label: tr("Status"),
       render: (r) => (
         <div className="flex flex-col items-start gap-1">
           <Pill tone={STATUS_TONE[r.status] || "mute"}>{r.status}</Pill>
@@ -530,14 +530,14 @@ export function LeavePage() {
                       loading={busy === r.leave_request_id + "REJECTED"}
                       onClick={() => decide(r, "REJECTED")}
                     >
-                      Reject
+                      {tr("Reject")}
                     </Button>
                     <Button
                       size="sm"
                       loading={busy === r.leave_request_id + "APPROVED"}
                       onClick={() => decide(r, "APPROVED")}
                     >
-                      Approve
+                      {tr("Approve")}
                     </Button>
                   </div>
                 );
@@ -555,7 +555,7 @@ export function LeavePage() {
                       loading={busy === r.leave_request_id + "CANCEL"}
                       onClick={() => cancel(r)}
                     >
-                      Cancel
+                      {tr("Cancel")}
                     </Button>
                   </div>
                 );
@@ -571,8 +571,8 @@ export function LeavePage() {
     <section className={shell}>
       <PageHeader
         eyebrow={<HubCrumb area="People & HR" to="/hr" />}
-        title="Leave & Allowances"
-        description="Approve or reject leave, salary-advance and mission requests."
+        title={tr("Leave & Allowances")}
+        description={tr("Approve or reject leave, salary-advance and mission requests.")}
         action={
           (can("edit") || can("create")) && (
             <div className="flex flex-wrap gap-2">
@@ -589,8 +589,8 @@ export function LeavePage() {
       <HubTabs />{" "}
       <div className="mb-4 inline-flex rounded-lg border p-0.5 text-sm">
         {[
-          { k: true, l: "Pending" },
-          { k: false, l: "All" },
+          { k: true, l: tr("Pending") },
+          { k: false, l: tr("All") },
         ].map((t) => (
           <button
             key={t.l}

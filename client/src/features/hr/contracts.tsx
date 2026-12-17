@@ -4,7 +4,7 @@
  * contract is terminal for forward flow.
  */
 import { pageShell } from "@/lib/layout";
-import { tr } from "@/lib/i18n";
+import { tr, tv } from "@/lib/i18n";
 import * as React from "react";
 import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
@@ -153,7 +153,7 @@ function NewContractForm({
             <Select value={f.language} onChange={(e) => set("language", e.target.value)}>
               <option value="">{tr("Company Default")}</option>
               <option value="en">English</option>
-              <option value="fr">Français</option>
+              <option value="fr">{tr("Français")}</option>
             </Select>
           </Field>
         </div>
@@ -250,10 +250,10 @@ function LapsingPanel({
             </span>
             <div className="flex items-center gap-2">
               <Pill tone={l.days_left <= 7 ? "bad" : "warn"}>
-                {l.days_left === 0 ? "Today" : l.days_left === 1 ? "1 day" : `${l.days_left} days`}
+                {l.days_left === 0 ? tr("Today") : l.days_left === 1 ? tr("1 day") : tv("{{n}} days", { n: l.days_left })}
               </Pill>
               <Button size="sm" variant="outline" onClick={() => onOpen(l.hr_contract_id)}>
-                Open
+                {tr("Open")}
               </Button>
             </div>
           </div>
@@ -369,7 +369,7 @@ export function ContractsPage() {
   const cols: Column<api.Contract>[] = [
     {
       key: "emp",
-      label: "Employee",
+      label: tr("Employee"),
       render: (c) => {
         const m = meta.get(c.hr_contract_id);
         if (m?.isHistory)
@@ -404,7 +404,7 @@ export function ContractsPage() {
     },
     {
       key: "kind",
-      label: "Kind",
+      label: tr("Kind"),
       render: (c) => (
         <span className="text-muted-foreground">
           {KIND_LABEL[c.kind || ""] ? tr(KIND_LABEL[c.kind || ""]) : enumLabel(c.kind)}
@@ -413,7 +413,7 @@ export function ContractsPage() {
     },
     {
       key: "eff",
-      label: "Effective",
+      label: tr("Effective"),
       render: (c) => (
         <span className="num text-muted-foreground">
           {dateFmt(c.effective_on)}
@@ -422,14 +422,14 @@ export function ContractsPage() {
     },
     {
       key: "end",
-      label: "Ends",
+      label: tr("Ends"),
       render: (c) => (
         <span className="num text-muted-foreground">{c.end_on ? dateFmt(c.end_on) : ""}</span>
       ),
     },
     {
       key: "status",
-      label: "Status",
+      label: tr("Status"),
       render: (c) => (
         <Pill tone={STATUS_TONE[c.status] || "mute"}>
           {enumLabel(c.status)}
@@ -441,7 +441,7 @@ export function ContractsPage() {
       label: "",
       render: (c) => (
         <div className="flex items-center justify-end gap-2">
-          {c.pdf_vault_id && <Pill tone="ok">Signed on file</Pill>}
+          {c.pdf_vault_id && <Pill tone="ok">{tr("Signed on file")}</Pill>}
           <DocButton
             docType="EMPLOYMENT_CONTRACT"
             id={c.hr_contract_id}
@@ -460,7 +460,7 @@ export function ContractsPage() {
               disabled={!!renewing || !!busy}
               onClick={() => renew(c)}
             >
-              Renew
+              {tr("Renew")}
             </Button>
           )}
           <TransitionButtons
@@ -507,7 +507,7 @@ export function ContractsPage() {
       <PageHeader
         eyebrow={<HubCrumb area="People & HR" to="/hr" />}
         title={tr("Contracts")}
-        description="Issue and progress employee contracts through their lifecycle."
+        description={tr("Issue and progress employee contracts through their lifecycle.")}
         action={
           <div className="flex flex-wrap items-center gap-2">
             <AccessLink to="/hr/contracts/configure" className="btn-surface inline-flex h-10 items-center rounded-[11px] px-[17px] text-[13px] font-semibold">
@@ -547,8 +547,8 @@ export function ContractsPage() {
           q
             ? { title: tr("No contract matches that.") }
             : {
-                title: "No contracts",
-                hint: "Draft a contract to get started.",
+                title: tr("No contracts"),
+                hint: tr("Draft a contract to get started."),
               }
         }
       />

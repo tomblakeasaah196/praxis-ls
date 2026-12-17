@@ -7,7 +7,6 @@
   "client/src/components/connection/connection-watcher.tsx": 2,
   "client/src/components/connection/supply-chain-puzzle.tsx": 1,
   "client/src/components/currency-select.tsx": 2,
-  "client/src/components/department-select.tsx": 2,
   "client/src/components/dictionary-finder.tsx": 1,
   "client/src/components/equipment-step.tsx": 2,
   "client/src/components/maintenance-banner.tsx": 4,

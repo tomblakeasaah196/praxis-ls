@@ -212,9 +212,9 @@ function AddApplicantForm({
     <Modal
       open
       onClose={onClose}
-      title="Add Applicant"
+      title={tr("Add Applicant")}
       size="lg"
-      description="Add a candidate to this vacancy's pipeline. The more you fill in, the more the AI score has to read."
+      description={tr("Add a candidate to this vacancy's pipeline. The more you fill in, the more the AI score has to read.")}
     >
       <form className="space-y-4" onSubmit={submit}>
         <Field label={tr("Full Name")} required>
@@ -250,7 +250,7 @@ function AddApplicantForm({
           >
             <Input
               list="applicant-sources"
-              placeholder="Referral, walk-in, LinkedIn"
+              placeholder={tr("Referral, walk-in, LinkedIn")}
               value={f.source}
               onChange={(e) => set("source", e.target.value)}
             />
@@ -272,7 +272,7 @@ function AddApplicantForm({
           ))}
         </datalist>
         <div className="grid gap-4 sm:grid-cols-3">
-          <Field label="Years of Experience">
+          <Field label={tr("Years of Experience")}>
             <Input
               type="number"
               min={0}
@@ -293,7 +293,7 @@ function AddApplicantForm({
               onChange={(e) => set("expected_salary", e.target.value)}
             />
           </Field>
-          <Field label="Portfolio Link">
+          <Field label={tr("Portfolio Link")}>
             <Input
               type="url"
               placeholder="linkedin.com/in/them"
@@ -308,10 +308,10 @@ function AddApplicantForm({
         </div>
         <Field
           label={tr("Skills")}
-          about="The AI score matches these against the role's required skills."
+          about={tr("The AI score matches these against the role's required skills.")}
         >
           <Input
-            placeholder="Comma separated"
+            placeholder={tr("Comma separated")}
             value={f.skills}
             onChange={(e) => set("skills", e.target.value)}
           />
@@ -336,13 +336,13 @@ function AddApplicantForm({
           }}
           accept="application/pdf,image/png,image/jpeg,.doc,.docx,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
           label="CV"
-          hint="PDF, Word or a photo, up to 8 MB."
+          hint={tr("PDF, Word or a photo, up to 8 MB.")}
           error={cvError}
           disabled={busy}
         />
         <Field
-          label="Cover Note"
-          about="Anything they sent or said. The AI reads it alongside the CV."
+          label={tr("Cover Note")}
+          about={tr("Anything they sent or said. The AI reads it alongside the CV.")}
         >
           <Textarea
             rows={4}
@@ -358,10 +358,10 @@ function AddApplicantForm({
             onClick={onClose}
             disabled={busy}
           >
-            Cancel
+            {tr("Cancel")}
           </Button>
           <Button type="submit" loading={busy} disabled={!f.full_name || busy}>
-            Add
+            {tr("Add")}
           </Button>
         </div>
       </form>
@@ -419,25 +419,25 @@ function NewVacancyForm({
       open
       onClose={onClose}
       title={tr("New Vacancy")}
-      description="Open a role and start collecting applicants."
+      description={tr("Open a role and start collecting applicants.")}
     >
       <form className="space-y-4" onSubmit={submit}>
         <Field label={tr("Title")} required>
           <Input
             value={f.title}
             onChange={(e) => set("title", e.target.value)}
-            placeholder="Driver, heavy goods"
+            placeholder={tr("Driver, heavy goods")}
           />
         </Field>
         {choices.length > 1 && (
           <Field
             label={tr("Company")}
-            about="Which corporate entity is hiring. It sets the vacancy's currency."
+            about={tr("Which corporate entity is hiring. It sets the vacancy's currency.")}
           >
             <Select
               value={entityId}
               onValueChange={setEntityId}
-              placeholder="Choose the hiring company…"
+              placeholder={tr("Choose the hiring company…")}
               options={choices.map((c) => ({
                 value: c.entity_id,
                 label: c.name,
@@ -467,10 +467,10 @@ function NewVacancyForm({
             onClick={onClose}
             disabled={busy}
           >
-            Cancel
+            {tr("Cancel")}
           </Button>
           <Button type="submit" loading={busy} disabled={!f.title || busy}>
-            Create
+            {tr("Create")}
           </Button>
         </div>
       </form>
@@ -555,9 +555,9 @@ function Pipeline({
     const next = !vacancy.public_token;
     if (!next) {
       const ok = await confirm({
-        title: "Unpublish this role?",
-        body: "The careers link stops working immediately, and re-publishing creates a different link: anyone holding the old one will not be able to apply again.",
-        confirmLabel: "Unpublish Role",
+        title: tr("Unpublish this role?"),
+        body: tr("The careers link stops working immediately, and re-publishing creates a different link: anyone holding the old one will not be able to apply again."),
+        confirmLabel: tr("Unpublish Role"),
         cancelLabel: "Keep Published",
         destructive: true,
       });
@@ -696,7 +696,7 @@ function Pipeline({
           loading={busy === a.applicant_id}
           onClick={() => move(a, "APPLIED")}
         >
-          Reopen
+          {tr("Reopen")}
         </Button>
       );
     const next = ORDER[i + 1];
@@ -717,7 +717,7 @@ function Pipeline({
           disabled={busy === a.applicant_id}
           onClick={() => move(a, "REJECTED")}
         >
-          Reject
+          {tr("Reject")}
         </Button>
         <Button
           size="sm"
@@ -725,7 +725,7 @@ function Pipeline({
           disabled={busy === a.applicant_id}
           onClick={() => move(a, "TALENT_POOL")}
         >
-          Pool
+          {tr("Pool")}
         </Button>
       </div>
     );
@@ -738,7 +738,7 @@ function Pipeline({
         <div>
           <div className="flex items-center gap-2">
             <h3 className="text-lg font-semibold text-foreground">
-              {vacancy.title || "Vacancy"}
+              {vacancy.title || tr("Vacancy")}
             </h3>
             <Pill tone={VAC_TONE[vacancy.status] || "mute"}>
               {enumLabel(vacancy.status)}
@@ -759,12 +759,12 @@ function Pipeline({
               variant="outline"
               onClick={onEdit}
             >
-              {vacancy.status === "DRAFT" ? "Review Draft" : "Edit Advert"}
+              {vacancy.status === "DRAFT" ? tr("Review Draft") : tr("Edit Advert")}
             </Button>
           ) : (
             /* A reader still reads the advert: the same editor, read-only. */
             <Button size="sm" variant="outline" onClick={onEdit}>
-              View Advert
+              {tr("View Advert")}
             </Button>
           )}
           {(VAC_TRANSITIONS[vacancy.status] || []).filter(mayMove).map((s) => (
@@ -808,7 +808,7 @@ function Pipeline({
               disabled={Boolean(busy)}
               onClick={rescoreAll}
             >
-              Re-score All with AI
+              {tr("Re-score All with AI")}
             </Button>
           )}
           <Button
@@ -816,11 +816,11 @@ function Pipeline({
             variant="outline"
             onClick={() => setCriteriaOpen(true)}
           >
-            Scoring Criteria
+            {tr("Scoring Criteria")}
           </Button>
           {can("edit") && (
             <Button size="sm" variant="outline" onClick={() => setAdding(true)}>
-              Add Applicant
+              {tr("Add Applicant")}
             </Button>
           )}
           {can("delete") && deletable && (
@@ -843,20 +843,20 @@ function Pipeline({
               not keep saying "Live" — that is how somebody carries on sharing a
               link that turns candidates away. */}
           <Pill tone={paused || inSandbox ? "warn" : "ok"}>
-            {inSandbox ? "Test Only" : paused ? "Paused" : "Live"}
+            {inSandbox ? tr("Test Only") : paused ? tr("Paused") : tr("Live")}
           </Pill>
           <code className="min-w-0 flex-1 truncate text-xs text-muted-foreground">
             {publicUrl}
           </code>
           <Button size="sm" variant="outline" onClick={copyLink}>
-            {copied ? "Copied" : "Copy Link"}
+            {copied ? tr("Copied") : tr("Copy Link")}
           </Button>
         </div>
       )}
       {paused && (
         <div className="flex items-center gap-1.5">
-          <p className="micro">Not accepting applications.</p>
-          <InfoHint label="About a paused role">
+          <p className="micro">{tr("Not accepting applications.")}</p>
+          <InfoHint label={tr("About a paused role")}>
             The link above is kept. Reopening the role makes it work again,
             unchanged.
           </InfoHint>
@@ -865,22 +865,22 @@ function Pipeline({
       {inSandbox && publicUrl && (
         <Callout
           tone="warn"
-          title="This link isn't public"
+          title={tr("This link isn't public")}
           action={
-            <InfoHint label="About links published in Test">
+            <InfoHint label={tr("About links published in Test")}>
               The careers page always serves LIVE data, so this role and its link
               exist only inside Test. A candidate opening it is told the role
               isn&rsquo;t accepting applications.
             </InfoHint>
           }
         >
-          Publish from Live to put it on the internet.
+          {tr("Publish from Live to put it on the internet.")}
         </Callout>
       )}
 
       {error && <ErrorState message={error} />}
       {rescored && (
-        <Callout tone="info" title="Re-scored">
+        <Callout tone="info" title={tr("Re-scored")}>
           {rescored}
         </Callout>
       )}
@@ -955,11 +955,11 @@ function Pipeline({
           open
           size="lg"
           onClose={() => setCriteriaOpen(false)}
-          title="Scoring Criteria"
-          description="What the AI weighs beyond the job description, for every candidate on this role."
+          title={tr("Scoring Criteria")}
+          description={tr("What the AI weighs beyond the job description, for every candidate on this role.")}
           footer={
             <Button variant="outline" onClick={() => setCriteriaOpen(false)}>
-              Done
+              {tr("Done")}
             </Button>
           }
         >
@@ -1055,7 +1055,7 @@ export function VacanciesPage() {
       <PageHeader
         eyebrow={<HubCrumb area="People & HR" to="/hr" />}
         title={tr("Recruitment")}
-        description="Move applicants through the hiring stages, see every candidate across roles, or go back to the talent pool."
+        description={tr("Move applicants through the hiring stages, see every candidate across roles, or go back to the talent pool.")}
         action={
           <div className="flex flex-wrap items-center gap-2">
             {can("edit") && (
@@ -1089,7 +1089,7 @@ export function VacanciesPage() {
       ) : (
         <SplitPane
           storageKey="hr.vacancies"
-          label="Vacancy list width"
+          label={tr("Vacancy list width")}
           defaultSize={240}
           min={200}
           max={420}
@@ -1138,7 +1138,7 @@ export function VacanciesPage() {
                 <LoadingRow />
               ) : rows.length === 0 ? (
                 <div className="px-3 py-4 micro">
-                  {filter || q ? "Nothing matches." : "No vacancies."}
+                  {filter || q ? tr("Nothing matches.") : tr("No vacancies.")}
                 </div>
               ) : (
                 rows.map((v) => (
@@ -1182,8 +1182,8 @@ export function VacanciesPage() {
             />
           ) : (
             <EmptyState
-              title="No vacancy selected"
-              hint="Choose a role from the list."
+              title={tr("No vacancy selected")}
+              hint={tr("Choose a role from the list.")}
             />
           )}
         </SplitPane>

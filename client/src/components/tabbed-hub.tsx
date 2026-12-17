@@ -203,18 +203,21 @@ export function HubCrumb({ area, to }: { area: string; to?: string }) {
   // one cross-area link every page carries (a Quotations screen lives under
   // Sales, and a costing officer can read the first without the second).
   const canOpen = useCanOpenRoute();
+  // The area's name is the menu's own word for it, so it follows the language.
+  const { t } = useTranslation();
+  const name = navT(t, area);
   return (
     <span className="micro">
       <Link to="/" className="transition-colors hover:text-primary-ink">
-        Hub
+        {navT(t, "Hub")}
       </Link>{" "}
       ›{" "}
       {to && canOpen(to) ? (
         <Link to={to} className="transition-colors hover:text-primary-ink">
-          {area}
+          {name}
         </Link>
       ) : (
-        area
+        name
       )}
     </span>
   );

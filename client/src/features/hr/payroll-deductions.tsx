@@ -298,7 +298,7 @@ function JustificationFields({
       )}
       {warning && (
         <div className="sm:col-span-2">
-          <Callout tone="warn" title={tr(warning === "COURT_ORDER_MISSING" ? "No court order on file" : "No signed instrument on file")}>
+          <Callout tone="warn" title={(warning === "COURT_ORDER_MISSING" ? tr("No court order on file") : tr("No signed instrument on file"))}>
             <span className="mt-0.5 block">
               {tr("This deduction still runs, within the legal cap, but it can be challenged. The run page will flag it.")}
             </span>
@@ -756,7 +756,7 @@ export function DeductionsTab({
       label: tr("Authority"),
       render: (a) => {
         const w = legalWarningFor(kindOf(a), basisOf(a));
-        if (w) return <Pill tone="warn">{tr(w === "COURT_ORDER_MISSING" ? "No Court Order" : "No Instrument")}</Pill>;
+        if (w) return <Pill tone="warn">{w === "COURT_ORDER_MISSING" ? tr("No Court Order") : tr("No Instrument")}</Pill>;
         const b = basisOf(a);
         return b === "NONE" ? (
           <span className="text-xs text-muted-foreground">{tr("Not Needed")}</span>

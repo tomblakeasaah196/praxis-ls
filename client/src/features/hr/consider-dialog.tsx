@@ -27,6 +27,7 @@ import { InfoHint } from "@/components/ui/info-hint";
 import { ErrorState } from "@/components/ui/states";
 import { useResource, errMsg } from "@/lib/use-resource";
 import * as api from "@/lib/hr-api";
+import { tr } from "@/lib/i18n";
 
 /** Who is being put forward — a past applicant, or a hand-entered bench row. */
 export type ConsiderSource =
@@ -87,17 +88,17 @@ export function ConsiderDialog({
     >
       <form className="space-y-4" onSubmit={submit}>
         {done ? (
-          <Callout tone={done === "already" ? "info" : "ok"} title={done === "already" ? "Already on that pipeline" : "Added to the pipeline"}>
+          <Callout tone={done === "already" ? "info" : "ok"} title={done === "already" ? tr("Already on that pipeline") : tr("Added to the pipeline")}>
             {done === "already"
               ? `${source.name} is already a candidate on that vacancy. Nothing was duplicated.`
               : `${source.name} is on that vacancy now, with their CV and skills. Score them from its pipeline.`}
           </Callout>
         ) : (
           <>
-            <Field label="Vacancy" required>
+            <Field label={tr("Vacancy")} required>
               <Select value={vacancyId} onChange={(e) => setVacancyId(e.target.value)}>
                 <option value="">
-                  {vacancies.loading ? "Loading…" : "Choose an open role…"}
+                  {vacancies.loading ? tr("Loading…") : tr("Choose an open role…")}
                 </option>
                 {open.map((v) => (
                   <option key={v.vacancy_id} value={v.vacancy_id}>
@@ -108,19 +109,18 @@ export function ConsiderDialog({
               </Select>
             </Field>
             {!vacancies.loading && open.length === 0 && (
-              <Callout tone="warn" title="No open vacancies">
-                Every role is closed. Open or reopen one first.
+              <Callout tone="warn" title={tr("No open vacancies")}>
+                {tr("Every role is closed. Open or reopen one first.")}
               </Callout>
             )}
             {/* See the header: the recruiter has to know the number does not
                 travel, or they will read the blank score as a bug. */}
             <div className="flex items-center gap-1.5">
               <p className="text-xs text-muted-foreground">
-                Their CV, skills and contact details come across. The previous score does not.
+                {tr("Their CV, skills and contact details come across. The previous score does not.")}
               </p>
-              <InfoHint label="About the previous score">
-                A score is measured against one job description, so it would mean
-                nothing here. Score them against this role from the pipeline.
+              <InfoHint label={tr("About the previous score")}>
+                {tr("A score is measured against one job description, so it would mean nothing here. Score them against this role from the pipeline.")}
               </InfoHint>
             </div>
           </>
@@ -129,11 +129,11 @@ export function ConsiderDialog({
         {error && <ErrorState message={error} />}
         <div className="flex justify-end gap-2 border-t pt-3">
           <Button type="button" variant="outline" onClick={onClose} disabled={busy}>
-            {done ? "Close" : "Cancel"}
+            {done ? tr("Close") : tr("Cancel")}
           </Button>
           {!done && (
             <Button type="submit" loading={busy} disabled={!vacancyId || busy}>
-              Put Forward
+              {tr("Put Forward")}
             </Button>
           )}
         </div>

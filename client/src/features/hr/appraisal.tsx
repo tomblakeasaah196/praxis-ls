@@ -108,7 +108,7 @@ function RewardForm({
             onChange={(e) => setAmount(e.target.value)}
           />
         </Field>
-        <Field label={tr("Label")} about="Optional. Printed on the payslip beside the amount.">
+        <Field label={tr("Label")} about={tr("Optional. Printed on the payslip beside the amount.")}>
           <Input
             value={label}
             onChange={(e) => setLabel(e.target.value)}
@@ -398,7 +398,7 @@ export function AppraisalsPage() {
       <PageHeader
         eyebrow={<HubCrumb area="People & HR" to="/hr" />}
         title={tr("Appraisals")}
-        description="Rounds, self-assessments and manager ratings. A recommended reward is added to the employee's next payroll run."
+        description={tr("Rounds, self-assessments and manager ratings. A recommended reward is added to the employee's next payroll run.")}
         action={
           view === "appraisals" && (can("approve") || can("edit")) ? (
             <div className="flex flex-wrap gap-2">

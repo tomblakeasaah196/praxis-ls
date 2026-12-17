@@ -89,24 +89,24 @@ type Act = {
 function actionsFor(status: string): Act[] {
   switch (status) {
     case "OPEN":
-      return [{ key: "compute", label: "Compute Payslips", kind: "compute" }];
+      return [{ key: "compute", label: tr("Compute Payslips"), kind: "compute" }];
     case "COMPUTED":
       return [
-        { key: "compute", label: "Recompute", kind: "compute", variant: "outline" },
-        { key: "submit", label: "Submit for Approval", kind: "status", to: "SUBMITTED" },
+        { key: "compute", label: tr("Recompute"), kind: "compute", variant: "outline" },
+        { key: "submit", label: tr("Submit for Approval"), kind: "status", to: "SUBMITTED" },
       ];
     case "SUBMITTED":
       return [
-        { key: "reject", label: "Reject", kind: "status", to: "REJECTED", variant: "outline" },
-        { key: "approve", label: "Approve", kind: "status", to: "APPROVED" },
+        { key: "reject", label: tr("Reject"), kind: "status", to: "REJECTED", variant: "outline" },
+        { key: "approve", label: tr("Approve"), kind: "status", to: "APPROVED" },
       ];
     case "APPROVED":
       return [
-        { key: "reject", label: "Reject", kind: "status", to: "REJECTED", variant: "outline" },
-        { key: "validate", label: "Validate and Post", kind: "status", to: "VALIDATED" },
+        { key: "reject", label: tr("Reject"), kind: "status", to: "REJECTED", variant: "outline" },
+        { key: "validate", label: tr("Validate and Post"), kind: "status", to: "VALIDATED" },
       ];
     case "VALIDATED":
-      return [{ key: "paid", label: "Mark as Paid", kind: "status", to: "DISBURSED" }];
+      return [{ key: "paid", label: tr("Mark as Paid"), kind: "status", to: "DISBURSED" }];
     default:
       return [];
   }

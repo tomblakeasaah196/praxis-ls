@@ -197,9 +197,9 @@ export function VacancyWizard({
   async function close() {
     if (Object.keys(answers).length && !drafting) {
       const ok = await confirm({
-        title: "Leave the interview?",
-        body: "Your answers haven't been saved yet. You'd start again from the first question.",
-        confirmLabel: "Leave Without Saving",
+        title: tr("Leave the interview?"),
+        body: tr("Your answers haven't been saved yet. You'd start again from the first question."),
+        confirmLabel: tr("Leave Without Saving"),
         cancelLabel: "Stay Here",
         destructive: true,
       });
@@ -217,7 +217,7 @@ export function VacancyWizard({
       // promise is intentionally not awaited here — Modal's onClose is void.
       onClose={() => void close()}
       title={tr("New Vacancy")}
-      description="Answer a few questions, typed or spoken, and AI writes the advert."
+      description={tr("Answer a few questions, typed or spoken, and AI writes the advert.")}
       size="lg"
     >
       {/* Rendered INSIDE the wizard, but Radix portals it to the body and it
@@ -231,7 +231,7 @@ export function VacancyWizard({
           message={start.error}
           action={
             <Button size="sm" variant="outline" onClick={start.reload}>
-              Try Again
+              {tr("Try Again")}
             </Button>
           }
         />
@@ -245,7 +245,7 @@ export function VacancyWizard({
           message="The interview questions couldn't be loaded."
           action={
             <Button size="sm" variant="outline" onClick={onBlankForm}>
-              Start from a Blank Form
+              {tr("Start from a Blank Form")}
             </Button>
           }
         />
@@ -263,7 +263,7 @@ export function VacancyWizard({
               aria-valuenow={Math.min(i + 1, total)}
               aria-valuemin={1}
               aria-valuemax={total}
-              aria-label="Interview progress"
+              aria-label={tr("Interview progress")}
               className="h-1 w-full overflow-hidden rounded-full bg-muted"
             >
               <div
@@ -302,11 +302,11 @@ export function VacancyWizard({
               disabled={i === 0 || busy}
               onClick={() => setI((n) => Math.max(0, n - 1))}
             >
-              Back
+              {tr("Back")}
             </Button>
             {atEnd ? (
               <Button loading={drafting} disabled={busy} onClick={() => void draft()}>
-                Draft the Whole Vacancy with AI
+                {tr("Draft the Whole Vacancy with AI")}
               </Button>
             ) : (
               <Button
@@ -315,14 +315,14 @@ export function VacancyWizard({
                 disabled={blocked || busy}
                 onClick={() => void next()}
               >
-                {thinking ? "Reading your answers…" : answered ? "Next" : "Skip"}
+                {thinking ? tr("Reading your answers…") : answered ? tr("Next") : tr("Skip")}
               </Button>
             )}
           </div>
 
           {drafting && (
             <p className="micro text-center">
-              Writing the advert. It saves as a draft and nothing is published.
+              {tr("Writing the advert. It saves as a draft and nothing is published.")}
             </p>
           )}
 
@@ -333,7 +333,7 @@ export function VacancyWizard({
               onClick={onBlankForm}
               className="text-xs text-muted-foreground underline-offset-2 hover:text-foreground hover:underline disabled:opacity-50"
             >
-              Skip the Questions and Use a Blank Form
+              {tr("Skip the Questions and Use a Blank Form")}
             </button>
           </div>
         </div>
@@ -395,7 +395,7 @@ function QuestionControl({
           value={str(q.key)}
           onValueChange={(v) => onSet(q.key, v)}
           disabled={disabled}
-          placeholder="Choose the hiring company…"
+          placeholder={tr("Choose the hiring company…")}
           options={(q.options || []).map((o) => ({
             value: o.value,
             label: o.label,
@@ -434,7 +434,7 @@ function QuestionControl({
 
   if (q.type === "number") {
     return (
-      <Field label="Your Answer">
+      <Field label={tr("Your Answer")}>
         <Input
           type="number"
           min={q.min ?? 1}
@@ -454,7 +454,7 @@ function QuestionControl({
 
   if (q.type === "text") {
     return (
-      <Field label="Your Answer">
+      <Field label={tr("Your Answer")}>
         <Input
           ref={inputRef}
           disabled={disabled}
@@ -480,7 +480,7 @@ function QuestionControl({
         htmlFor={textareaId}
         className="block text-sm font-medium text-foreground"
       >
-        Your Answer
+        {tr("Your Answer")}
       </label>
       <div className="flex items-start gap-2">
         <Textarea
@@ -496,7 +496,7 @@ function QuestionControl({
         {/* Appends, never replaces — half-typed answers survive a recording. */}
         <VoiceInput
           disabled={disabled}
-          label="Speak your answer"
+          label={tr("Speak your answer")}
           onText={(text) => {
             const had = str(q.key).trim();
             onSet(q.key, had ? `${had} ${text}` : text);
@@ -504,7 +504,7 @@ function QuestionControl({
         />
       </div>
       <p id={`${textareaId}-hint`} className="text-xs text-muted-foreground">
-        Type it, or hold the mic and say it.
+        {tr("Type it, or hold the mic and say it.")}
       </p>
     </div>
   );

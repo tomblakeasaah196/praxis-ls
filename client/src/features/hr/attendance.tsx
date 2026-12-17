@@ -101,9 +101,9 @@ export function HeldPunches({ live = false }: { live?: boolean } = {}) {
     if (decision === "REJECTED") {
       const why = await prompt({
         title: r.employee_name ? `Reject the punch from ${r.employee_name}?` : "Reject this punch?",
-        label: "Reason Shown to the Employee",
+        label: tr("Reason Shown to the Employee"),
         multiline: true,
-        confirmLabel: "Reject Punch",
+        confirmLabel: tr("Reject Punch"),
         validate: (v) => (v.trim() ? null : "Say why."),
       });
       if (why === null) return;
@@ -126,22 +126,22 @@ export function HeldPunches({ live = false }: { live?: boolean } = {}) {
   const cols: Column<api.AttendanceRow>[] = [
     {
       key: "emp",
-      label: "Employee",
+      label: tr("Employee"),
       render: (r) => <span className="font-medium text-foreground">{r.employee_name || ""}</span>,
     },
     {
       key: "in",
-      label: "Clock In",
+      label: tr("Clock In"),
       render: (r) => (
         <span className="flex items-center gap-2">
           <span className="num">{dateTimeFmt(r.clock_in_at, r.timezone)}</span>
-          {r.punched_offline && <Pill tone="mute">Offline</Pill>}
+          {r.punched_offline && <Pill tone="mute">{tr("Offline")}</Pill>}
         </span>
       ),
     },
     {
       key: "why",
-      label: "Held For",
+      label: tr("Held For"),
       render: (r) => (
         <span className="flex flex-wrap gap-1">
           {(r.review_reasons || []).map((k) => (
@@ -152,7 +152,7 @@ export function HeldPunches({ live = false }: { live?: boolean } = {}) {
     },
     {
       key: "where",
-      label: "Where",
+      label: tr("Where"),
       render: (r) => (
         <span className="text-muted-foreground">
           {[placeLine(r.geo_label), metres(r.distance_m), r.device_label].filter(Boolean).join(" · ")}
@@ -167,7 +167,7 @@ export function HeldPunches({ live = false }: { live?: boolean } = {}) {
             render: (r: api.AttendanceRow) => (
               <div className="flex justify-end gap-1">
                 <Button size="sm" loading={busy === r.attendance_id} onClick={() => decide(r, "APPROVED")}>
-                  Approve
+                  {tr("Approve")}
                 </Button>
                 <Button
                   size="sm"
@@ -175,7 +175,7 @@ export function HeldPunches({ live = false }: { live?: boolean } = {}) {
                   disabled={busy === r.attendance_id}
                   onClick={() => decide(r, "REJECTED")}
                 >
-                  Reject
+                  {tr("Reject")}
                 </Button>
               </div>
             ),
@@ -228,8 +228,8 @@ function AttendanceLog({ date }: { date: string }) {
   async function reopen(r: api.AttendanceRow) {
     const ok = await confirm({
       title: r.employee_name ? `Reopen the shift for ${r.employee_name}?` : "Reopen this shift?",
-      body: "The clock-out is removed and the shift runs again until they clock out.",
-      confirmLabel: "Reopen Shift",
+      body: tr("The clock-out is removed and the shift runs again until they clock out."),
+      confirmLabel: tr("Reopen Shift"),
       cancelLabel: "Keep It Closed",
     });
     if (!ok) return;
@@ -247,7 +247,7 @@ function AttendanceLog({ date }: { date: string }) {
   const cols: Column<api.AttendanceRow>[] = [
     {
       key: "emp",
-      label: "Employee",
+      label: tr("Employee"),
       render: (r) => (
         <span className="font-medium text-foreground">
           {r.employee_name || ""}
@@ -256,7 +256,7 @@ function AttendanceLog({ date }: { date: string }) {
     },
     {
       key: "in",
-      label: "Clock In",
+      label: tr("Clock In"),
       render: (r) => (
         <span className="flex items-center gap-2">
           <span className="num" title={r.expected_start ? `${tr("Expected at")} ${r.expected_start}` : undefined}>
@@ -267,15 +267,15 @@ function AttendanceLog({ date }: { date: string }) {
               Late{r.minutes_late ? ` ${r.minutes_late}m` : ""}
             </Pill>
           )}
-          {r.review_status === "PENDING" && <Pill tone="warn">Held</Pill>}
-          {r.review_status === "REJECTED" && <Pill tone="bad">Rejected</Pill>}
-          {r.punched_offline && <Pill tone="mute">Offline</Pill>}
+          {r.review_status === "PENDING" && <Pill tone="warn">{tr("Held")}</Pill>}
+          {r.review_status === "REJECTED" && <Pill tone="bad">{tr("Rejected")}</Pill>}
+          {r.punched_offline && <Pill tone="mute">{tr("Offline")}</Pill>}
         </span>
       ),
     },
     {
       key: "out",
-      label: "Clock Out",
+      label: tr("Clock Out"),
       render: (r) =>
         r.clock_out_at ? (
           <span className="flex flex-wrap items-center gap-1">
@@ -288,7 +288,7 @@ function AttendanceLog({ date }: { date: string }) {
     },
     {
       key: "site",
-      label: "On-site",
+      label: tr("On-site"),
       render: (r) => (
         <span className="flex flex-wrap items-center gap-1">
           <SitePill within={r.within_geofence} status={r.location_status} />
@@ -301,7 +301,7 @@ function AttendanceLog({ date }: { date: string }) {
     },
     {
       key: "device",
-      label: "Device",
+      label: tr("Device"),
       /*
        * FOUR states, not three. `device_trusted: null` covers two genuinely
        * different facts, and the Devices panel below can tell them apart:
@@ -311,19 +311,19 @@ function AttendanceLog({ date }: { date: string }) {
        */
       render: (r) =>
         r.device_trusted === true ? (
-          <Pill tone="ok">Known</Pill>
+          <Pill tone="ok">{tr("Known")}</Pill>
         ) : r.device_trusted === false ? (
-          <Pill tone="warn">Unapproved</Pill>
+          <Pill tone="warn">{tr("Unapproved")}</Pill>
         ) : r.hr_device_id ? (
           // Recorded, but the `off` policy formed no opinion. Distinct from
           // "nothing presented" below — without this the register lists a
           // device the log row denies, and the two panels contradict.
-          <Pill tone="mute">Recorded</Pill>
+          <Pill tone="mute">{tr("Recorded")}</Pill>
         ) : null,
     },
     {
       key: "where",
-      label: "Where",
+      label: tr("Where"),
       render: (r) => (
         <span className="text-muted-foreground">
           {[placeLine(r.geo_label), metres(r.distance_m)].filter(Boolean).join(" · ")}
@@ -344,7 +344,7 @@ function AttendanceLog({ date }: { date: string }) {
                     loading={reopening === r.attendance_id}
                     onClick={() => reopen(r)}
                   >
-                    Reopen
+                    {tr("Reopen")}
                   </Button>
                 </div>
               ) : null,
@@ -379,7 +379,7 @@ function AttendanceLog({ date }: { date: string }) {
         empty={
           q
             ? { title: tr("No clock-in matches that.") }
-            : { title: "No clock-ins" }
+            : { title: tr("No clock-ins") }
         }
       />
       <Pagination page={log.page} pageSize={log.pageSize} total={log.total} onPageChange={setPage} />
@@ -400,7 +400,7 @@ function AbsencePanel({ date }: { date: string }) {
     <div>
       <div className="mb-2 flex items-center gap-2">
         <h2 className="flex items-center gap-2 text-sm font-semibold text-muted-foreground">
-          {provisional ? "Not In Yet" : "Absent"}{" "}
+          {provisional ? tr("Not In Yet") : tr("Absent")}{" "}
           <Pill tone={rows.length ? "bad" : "ok"}>{a.data?.count ?? 0}</Pill>
         </h2>
         {provisional && (
@@ -415,7 +415,7 @@ function AbsencePanel({ date }: { date: string }) {
         <ErrorState message={a.error} />
       ) : rows.length === 0 ? (
         <div className="lux-card p-4 text-sm text-muted-foreground">
-          {provisional ? "Everyone expected today has clocked in." : "Nobody was absent."}
+          {provisional ? tr("Everyone expected today has clocked in.") : tr("Nobody was absent.")}
         </div>
       ) : (
         <ul className="lux-card divide-y divide-border">
@@ -500,8 +500,8 @@ function PlaceSearch({ onPick }: { onPick: (hit: api.PlaceHit) => void }) {
       <Input
         value={term}
         onChange={(e) => setTerm(e.target.value)}
-        placeholder="Search an address or place, e.g. Bonabéri, Douala"
-        aria-label="Search for the worksite address"
+        placeholder={tr("Search an address or place, e.g. Bonabéri, Douala")}
+        aria-label={tr("Search for the worksite address")}
       />
       <p role="status" aria-live="polite" className="sr-only">
         {loading
@@ -510,7 +510,7 @@ function PlaceSearch({ onPick }: { onPick: (hit: api.PlaceHit) => void }) {
             ? `${hits.length} places found.`
             : why || ""}
       </p>
-      {loading && <p className="micro">Searching…</p>}
+      {loading && <p className="micro">{tr("Searching…")}</p>}
       {error && <ErrorState message={error} />}
       {why && !loading && <p className="micro text-muted-foreground">{why}</p>}
       {hits.length > 0 && (
@@ -609,22 +609,22 @@ function SiteForm({
     <Modal
       open
       onClose={onClose}
-      title="New Worksite"
-      description="Clock-ins within the radius count as on-site."
+      title={tr("New Worksite")}
+      description={tr("Clock-ins within the radius count as on-site.")}
     >
       <form className="space-y-4" onSubmit={submit}>
-        <Field label="Find the Location">
+        <Field label={tr("Find the Location")}>
           <PlaceSearch onPick={pick} />
         </Field>
         <Button type="button" variant="outline" size="sm" onClick={useHere}>
-          Use My Current Location
+          {tr("Use My Current Location")}
         </Button>
 
         <Field label={tr("Name")} required>
           <Input
             value={f.name}
             onChange={(e) => set("name", e.target.value)}
-            placeholder="Douala yard"
+            placeholder={tr("Douala yard")}
           />
         </Field>
         <div className="grid gap-4 sm:grid-cols-3">
@@ -644,7 +644,7 @@ function SiteForm({
               placeholder="9.7679"
             />
           </Field>
-          <Field label="Radius (M)">
+          <Field label={tr("Radius (M)")}>
             <Input
               className="num"
               type="number"
@@ -661,10 +661,10 @@ function SiteForm({
             onClick={onClose}
             disabled={busy}
           >
-            Cancel
+            {tr("Cancel")}
           </Button>
           <Button type="submit" loading={busy} disabled={!canSave}>
-            Add Worksite
+            {tr("Add Worksite")}
           </Button>
         </div>
       </form>
@@ -692,14 +692,14 @@ function Worksites() {
   const cols: Column<api.WorkSite>[] = [
     {
       key: "name",
-      label: "Worksite",
+      label: tr("Worksite"),
       render: (s) => (
         <span className="font-medium text-foreground">{s.name}</span>
       ),
     },
     {
       key: "coords",
-      label: "Centre",
+      label: tr("Centre"),
       render: (s) => (
         <span className="num text-muted-foreground">
           {Number(s.latitude).toFixed(4)}, {Number(s.longitude).toFixed(4)}
@@ -708,15 +708,15 @@ function Worksites() {
     },
     {
       key: "radius",
-      label: "Radius",
+      label: tr("Radius"),
       render: (s) => <span className="num">{s.radius_m} m</span>,
     },
     {
       key: "active",
-      label: "Active",
+      label: tr("Active"),
       render: (s) => (
         <Pill tone={s.is_active ? "ok" : "mute"}>
-          {s.is_active ? "Active" : "Off"}
+          {s.is_active ? tr("Active") : tr("Off")}
         </Pill>
       ),
     },
@@ -733,7 +733,7 @@ function Worksites() {
                   loading={busy === s.work_site_id}
                   onClick={() => toggle(s)}
                 >
-                  {s.is_active ? "Disable" : "Enable"}
+                  {s.is_active ? tr("Disable") : tr("Enable")}
                 </Button>
               </div>
             ),
@@ -752,7 +752,7 @@ function Worksites() {
         </div>
         {can("edit") && (
           <Button size="sm" variant="outline" onClick={() => setOpen(true)}>
-            New Worksite
+            {tr("New Worksite")}
           </Button>
         )}
       </div>
@@ -763,8 +763,8 @@ function Worksites() {
         loading={sites.loading}
         rowKey={(s) => s.work_site_id}
         empty={{
-          title: "No worksites",
-          hint: "Add one so clock-ins can be checked against it.",
+          title: tr("No worksites"),
+          hint: tr("Add one so clock-ins can be checked against it."),
         }}
       />
       {open && (
@@ -837,7 +837,7 @@ function EditableLabel({
         type="button"
         onClick={() => setEditing(true)}
         disabled={busy}
-        title="Rename This Device"
+        title={tr("Rename This Device")}
         className="block max-w-full truncate text-left text-foreground hover:underline disabled:opacity-60"
       >
         {value}
@@ -850,7 +850,7 @@ function EditableLabel({
       // click the name and then click again into the field.
       // eslint-disable-next-line jsx-a11y/no-autofocus
       autoFocus
-      aria-label="Device name"
+      aria-label={tr("Device name")}
       value={value}
       onChange={(e) => setValue(e.target.value)}
       onBlur={commit}
@@ -881,7 +881,7 @@ function Devices() {
       const ok = await confirm({
         title: `Block “${d.label}”?`,
         body: `It won't be able to clock ${d.employee_name || "this employee"} in, and it can't be re-approved: it has to be removed and registered again.`,
-        confirmLabel: "Block This Device",
+        confirmLabel: tr("Block This Device"),
         cancelLabel: "Leave It Trusted",
         destructive: true,
       });
@@ -901,7 +901,7 @@ function Devices() {
   const cols: Column<api.HrDevice>[] = [
     {
       key: "who",
-      label: "Employee",
+      label: tr("Employee"),
       render: (d) => (
         <span className="font-medium text-foreground">
           {d.employee_name || ""}
@@ -910,7 +910,7 @@ function Devices() {
     },
     {
       key: "device",
-      label: "Device",
+      label: tr("Device"),
       /*
        * EDITABLE, because the auto-label is a placeholder by construction.
        *
@@ -943,7 +943,7 @@ function Devices() {
     },
     {
       key: "seen",
-      label: "Last Used",
+      label: tr("Last Used"),
       /*
        * The PLACE under the time (PR3). Approving a device means deciding
        * whether a machine you have never touched belongs to somebody, and the
@@ -968,7 +968,7 @@ function Devices() {
     },
     {
       key: "location",
-      label: "Location",
+      label: tr("Location"),
       /*
        * What the phone last said about location permission (14403), so the
        * devices that will punch WITHOUT a location are visible before they do.
@@ -976,18 +976,18 @@ function Devices() {
        */
       render: (d) =>
         d.location_permission === "granted" ? (
-          <Pill tone="ok">Allowed</Pill>
+          <Pill tone="ok">{tr("Allowed")}</Pill>
         ) : d.location_permission === "denied" ? (
-          <Pill tone="bad">Blocked</Pill>
+          <Pill tone="bad">{tr("Blocked")}</Pill>
         ) : d.location_permission === "prompt" ? (
-          <Pill tone="warn">Not Asked</Pill>
+          <Pill tone="warn">{tr("Not Asked")}</Pill>
         ) : d.location_permission === "unsupported" ? (
-          <Pill tone="mute">No GPS</Pill>
+          <Pill tone="mute">{tr("No GPS")}</Pill>
         ) : null,
     },
     {
       key: "status",
-      label: "Status",
+      label: tr("Status"),
       render: (d) => (
         <Pill tone={DEVICE_TONE[d.status] || "mute"}>
           {DEVICE_LABEL[d.status] || d.status}
@@ -1007,7 +1007,7 @@ function Devices() {
                     loading={busy === d.hr_device_id}
                     onClick={() => decide(d, "TRUSTED")}
                   >
-                    Approve
+                    {tr("Approve")}
                   </Button>
                 )}
                 {d.status !== "REVOKED" && (
@@ -1017,7 +1017,7 @@ function Devices() {
                     disabled={busy === d.hr_device_id}
                     onClick={() => decide(d, "REVOKED")}
                   >
-                    Block
+                    {tr("Block")}
                   </Button>
                 )}
               </div>
@@ -1044,7 +1044,7 @@ function Devices() {
         error={devices.error}
         loading={devices.loading}
         rowKey={(d) => d.hr_device_id}
-        empty={{ title: "No devices yet" }}
+        empty={{ title: tr("No devices yet") }}
       />
     </div>
   );
@@ -1108,7 +1108,7 @@ export function AttendancePage() {
       <PageHeader
         eyebrow={<HubCrumb area="People & HR" to="/hr" />}
         title={tr("Attendance")}
-        description="Team clock-ins, lateness and absences. Employees clock in/out from the clock in the title bar (or the floating cluster on a phone)."
+        description={tr("Team clock-ins, lateness and absences. Employees clock in/out from the clock in the title bar (or the floating cluster on a phone).")}
       />
       <HubTabs />{" "}
       {attendanceReadOnly() && (

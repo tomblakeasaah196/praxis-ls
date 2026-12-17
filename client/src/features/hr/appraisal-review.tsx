@@ -267,7 +267,7 @@ export function AppraisalReviewModal({
     <Modal
       open
       onClose={onClose}
-      title={r ? r.employee_name || "Review" : "Review"}
+      title={r ? r.employee_name || tr("Review") : tr("Review")}
       description={r ? `${r.cycle_name || r.cycle_code} · ${dateFmt(r.starts_on)} to ${dateFmt(r.ends_on)}` : ""}
     >
       {promptDialog}
@@ -297,12 +297,12 @@ export function AppraisalReviewModal({
           </div>
 
           {r.status === "DISPUTED" && (
-            <Callout tone="bad" title="The employee disputes this review">
+            <Callout tone="bad" title={tr("The employee disputes this review")}>
               {r.employee_comment}
             </Callout>
           )}
           {r.status === "ACKNOWLEDGED" && r.employee_comment && (
-            <Callout tone="ok" title="The employee acknowledged it">
+            <Callout tone="ok" title={tr("The employee acknowledged it")}>
               {r.employee_comment}
             </Callout>
           )}
@@ -345,7 +345,7 @@ export function AppraisalReviewModal({
                 <table className="w-full text-sm">
                   <thead className="sticky top-0 z-10 bg-secondary">
                     <tr className="border-b text-left">
-                      <th className="px-3 py-2 font-semibold uppercase text-muted-foreground">Metric</th>
+                      <th className="px-3 py-2 font-semibold uppercase text-muted-foreground">{tr("Metric")}</th>
                       <th className="px-3 py-2 text-right font-semibold uppercase text-muted-foreground">{tr("Weight")}</th>
                       <th className="px-3 py-2 text-right font-semibold uppercase text-muted-foreground">{tr("Self")}</th>
                       <th className="px-3 py-2 text-right font-semibold uppercase text-muted-foreground">{tr("Evidence")}</th>
@@ -354,7 +354,7 @@ export function AppraisalReviewModal({
                           the decision, and the two are never merged. */}
                       <th className="px-3 py-2 text-right font-semibold uppercase text-muted-foreground">
                         {tr("Rating")}
-                        {!locked && !isOpen && <span className="block text-[10px] font-normal">Yours, type to score</span>}
+                        {!locked && !isOpen && <span className="block text-[10px] font-normal">{tr("Yours, type to score")}</span>}
                       </th>
                     </tr>
                   </thead>
@@ -428,7 +428,7 @@ export function AppraisalReviewModal({
                                 {figure(l.rating)}
                               </span>
                               {l.is_calibrated && (
-                                <span className="ml-1 text-[10px] text-muted-foreground" title="Set by a person">
+                                <span className="ml-1 text-[10px] text-muted-foreground" title={tr("Set by a person")}>
                                   ✓
                                 </span>
                               )}
@@ -475,7 +475,7 @@ export function AppraisalReviewModal({
                               ) : l.is_calibrated ? (
                                 <button
                                   type="button"
-                                  title="Clear your rating and follow the evidence suggestion again"
+                                  title={tr("Clear your rating and follow the evidence suggestion again")}
                                   aria-label={`Clear your rating for ${l.metric || "this KPI"}`}
                                   className="text-xs text-muted-foreground hover:text-foreground"
                                   onClick={() => void rate(l, null)}
@@ -526,7 +526,7 @@ export function AppraisalReviewModal({
                 value={comment ?? ""}
                 disabled={locked}
                 onChange={(e) => setComment(e.target.value)}
-                placeholder="What went well, what needs attention, and what to do next."
+                placeholder={tr("What went well, what needs attention, and what to do next.")}
               />
             </div>
           </div>
@@ -766,7 +766,7 @@ export function MyReviewCard({ review, onSaved }: { review: api.MyReview; onSave
               id={`resp-${review.appraisal_review_id}`}
               value={comment}
               onChange={(e) => setComment(e.target.value)}
-              placeholder="Anything you want on the record"
+              placeholder={tr("Anything you want on the record")}
             />
             {error && <ErrorState message={error} />}
             <div className="flex flex-wrap justify-end gap-2">

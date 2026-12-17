@@ -82,19 +82,19 @@ function DraftFactsFields({
     <>
       <Field
         label={tr("Purpose")}
-        about="What this procedure is for, in the company's own words. This is the substance the document is written from."
+        about={tr("What this procedure is for, in the company's own words. This is the substance the document is written from.")}
       >
         <textarea
           className="w-full resize-y rounded-lg border bg-background px-3 py-2 text-sm"
           rows={3}
           value={f.purpose}
           onChange={(e) => set("purpose", e.target.value)}
-          placeholder="Every container arriving at the Douala depot must be photographed, weighed and checked against the manifest before it is cleared for delivery."
+          placeholder={tr("Every container arriving at the Douala depot must be photographed, weighed and checked against the manifest before it is cleared for delivery.")}
         />
       </Field>
       <Field
-        label="Steps You Already Know"
-        about="One per line. The AI orders and expands them. It does not invent a process it has never seen."
+        label={tr("Steps You Already Know")}
+        about={tr("One per line. The AI orders and expands them. It does not invent a process it has never seen.")}
       >
         <textarea
           className="w-full resize-y rounded-lg border bg-background px-3 py-2 text-sm font-mono"
@@ -181,23 +181,23 @@ function SopForm({
       open
       onClose={onClose}
       size="lg"
-      title="New SOP"
-      description="State the facts the company knows. The AI writes the professional document around them and never invents policy."
+      title={tr("New SOP")}
+      description={tr("State the facts the company knows. The AI writes the professional document around them and never invents policy.")}
     >
       <form className="space-y-4" onSubmit={(e) => submit(e, true)}>
         <Field label={tr("Title")} required>
           <Input
             value={f.title}
             onChange={(e) => set("title", e.target.value)}
-            placeholder="Container receiving procedure"
+            placeholder={tr("Container receiving procedure")}
           />
         </Field>
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label={tr("Category")} about="Keeps the register filterable.">
+          <Field label={tr("Category")} about={tr("Keeps the register filterable.")}>
             <Input
               value={f.category}
               onChange={(e) => set("category", e.target.value)}
-              placeholder="Warehouse operations"
+              placeholder={tr("Warehouse operations")}
             />
           </Field>
           <Field label={tr("Version")}>
@@ -212,12 +212,12 @@ function SopForm({
         <div className="grid gap-4 sm:grid-cols-2">
           <Field
             label={tr("Applies To")}
-            about="Who the document speaks to. Getting this wrong is how a procedure ends up addressed to nobody."
+            about={tr("Who the document speaks to. Getting this wrong is how a procedure ends up addressed to nobody.")}
           >
             <Select value={f.scope} onChange={(e) => set("scope", e.target.value)}>
-              <option value="COMPANY">All staff</option>
-              <option value="DEPARTMENT">One department</option>
-              <option value="OPERATIONS">Whoever performs the task</option>
+              <option value="COMPANY">{tr("All staff")}</option>
+              <option value="DEPARTMENT">{tr("One department")}</option>
+              <option value="OPERATIONS">{tr("Whoever performs the task")}</option>
             </Select>
           </Field>
           {f.scope === "DEPARTMENT" && (
@@ -236,14 +236,14 @@ function SopForm({
         <div className="grid gap-4 sm:grid-cols-2">
           <Field
             label={tr("Owned By")}
-            about="The role that keeps this procedure up to date: a role, never a person's name, so it survives a resignation."
+            about={tr("The role that keeps this procedure up to date: a role, never a person's name, so it survives a resignation.")}
             htmlFor="sop-owner"
           >
             <JobTitleSelect
               id="sop-owner"
               value={f.owner_role}
               department={f.scope === "DEPARTMENT" ? dept.department : null}
-              emptyLabel="No owner yet"
+              emptyLabel={tr("No owner yet")}
               onChange={(v) => set("owner_role", v)}
             />
           </Field>
@@ -263,7 +263,7 @@ function SopForm({
         {error && <ErrorState message={error} />}
         <div className="flex flex-wrap justify-end gap-2 border-t pt-3">
           <Button type="button" variant="outline" onClick={onClose} disabled={!!busy}>
-            Cancel
+            {tr("Cancel")}
           </Button>
           <Button
             type="button"
@@ -272,14 +272,14 @@ function SopForm({
             disabled={!f.title || needsDept || !!busy}
             onClick={(e) => submit(e, false)}
           >
-            Save Skeleton
+            {tr("Save Skeleton")}
           </Button>
           <Button
             type="submit"
             loading={busy === "draft"}
             disabled={!f.title || needsDept || !!busy}
           >
-            {haveWords ? "Save & Draft with AI" : "Save & Open"}
+            {haveWords ? "Save & Draft with AI" : tr("Save & Open")}
           </Button>
         </div>
       </form>
@@ -336,13 +336,13 @@ function SopDocumentModal({
   }
 
   if (q.loading) return (
-    <Modal open onClose={onClose} title="Procedure">
+    <Modal open onClose={onClose} title={tr("Procedure")}>
       <p className="py-8 text-center micro">{tr("Loading…")}</p>
     </Modal>
   );
   if (q.error || !sop) return (
-    <Modal open onClose={onClose} title="Procedure">
-      <ErrorState message={q.error || "Not found"} />
+    <Modal open onClose={onClose} title={tr("Procedure")}>
+      <ErrorState message={q.error || tr("Not found")} />
     </Modal>
   );
 
@@ -353,7 +353,7 @@ function SopDocumentModal({
       open
       onClose={onClose}
       size="xl"
-      title={sop.title || "Procedure"}
+      title={sop.title || tr("Procedure")}
       description={[
         sop.category,
         `v${num(sop.version_no)}`,
@@ -365,10 +365,10 @@ function SopDocumentModal({
         .join(" · ")}
       headerRight={
         <div className="flex items-center gap-2">
-          {sop.is_active === false && <Pill tone="mute">Archived</Pill>}
+          {sop.is_active === false && <Pill tone="mute">{tr("Archived")}</Pill>}
           {hasBody && (
             <Pill tone={sop.ai_generated ? "blue" : "mute"}>
-              {sop.ai_generated ? `Drafted by ${aiVendorLabel(sop.ai_model)}` : "Skeleton: written by hand or from the template"}
+              {sop.ai_generated ? `Drafted by ${aiVendorLabel(sop.ai_model)}` : tr("Skeleton: written by hand or from the template")}
             </Pill>
           )}
         </div>
@@ -385,7 +385,7 @@ function SopDocumentModal({
         {editing ? (
           <div className="space-y-2">
             <label className="micro" htmlFor="sop-body">
-              Document Text (Markdown)
+              {tr("Document Text (Markdown)")}
             </label>
             <textarea
               id="sop-body"
@@ -395,7 +395,7 @@ function SopDocumentModal({
             />
             <div className="flex justify-end gap-2">
               <Button variant="outline" onClick={() => setEditing(false)}>
-                Cancel
+                {tr("Cancel")}
               </Button>
               <Button
                 loading={busy === "save"}
@@ -406,7 +406,7 @@ function SopDocumentModal({
                   })
                 }
               >
-                Save Text
+                {tr("Save Text")}
               </Button>
             </div>
           </div>
@@ -418,12 +418,10 @@ function SopDocumentModal({
         ) : (
           <div className="rounded-lg border border-dashed px-4 py-8 text-center">
             <div className="flex items-center justify-center gap-1.5">
-              <p className="text-sm text-foreground">No document yet.</p>
+              <p className="text-sm text-foreground">{tr("No document yet.")}</p>
               {can("edit") && (
-                <InfoHint label="About writing the document">
-                  State the purpose and the steps the company already knows, and
-                  the AI writes the professional document around them. Or paste
-                  the text you have with Write Text.
+                <InfoHint label={tr("About writing the document")}>
+                  {tr("State the purpose and the steps the company already knows, and the AI writes the professional document around them. Or paste the text you have with Write Text.")}
                 </InfoHint>
               )}
             </div>
@@ -431,10 +429,10 @@ function SopDocumentModal({
               <>
                 <div className="mt-3 flex justify-center gap-2">
                   <Button size="sm" variant="outline" onClick={() => setEditing(true)}>
-                    Write Text
+                    {tr("Write Text")}
                   </Button>
                   <Button size="sm" onClick={() => setFactsOpen(true)}>
-                    Draft with AI
+                    {tr("Draft with AI")}
                   </Button>
                 </div>
               </>
@@ -447,15 +445,15 @@ function SopDocumentModal({
           <div className="space-y-3 rounded-lg border p-4">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-1.5">
-                <p className="micro">What the AI Is Allowed to Use</p>
-                <InfoHint label="About the drafting input">
+                <p className="micro">{tr("What the AI Is Allowed to Use")}</p>
+                <InfoHint label={tr("About the drafting input")}>
                   The document states only what is written here. Thin material
                   gets a &ldquo;To be completed:&rdquo; line, never a clause the
                   company didn&apos;t agree.
                 </InfoHint>
               </div>
               <Button size="sm" variant="ghost" onClick={() => setFactsOpen(false)}>
-                Close
+                {tr("Close")}
               </Button>
             </div>
             <DraftFactsFields f={facts} set={(k, v) => setFacts((s) => ({ ...s, [k]: v }))} />
@@ -484,7 +482,7 @@ function SopDocumentModal({
         <div className="flex flex-wrap items-center justify-end gap-2 border-t pt-3">
           {hasBody && !editing && can("edit") && (
             <Button variant="outline" onClick={() => setEditing(true)}>
-              Edit Text
+              {tr("Edit Text")}
             </Button>
           )}
           {hasBody && !editing && can("edit") && (
@@ -493,7 +491,7 @@ function SopDocumentModal({
               loading={busy === "facts"}
               onClick={() => setFactsOpen((v) => !v)}
             >
-              Drafting Input
+              {tr("Drafting Input")}
             </Button>
           )}
           {hasBody && !sop.pdf_vault_id && can("approve") && (
@@ -507,19 +505,19 @@ function SopDocumentModal({
                 })
               }
             >
-              Render PDF
+              {tr("Render PDF")}
             </Button>
           )}
           {sop.pdf_vault_id && (
             <DocButton
               docType="SOP_DOCUMENT"
               id={sopId}
-              title={sop.title || "Procedure"}
-              label="View PDF"
+              title={sop.title || tr("Procedure")}
+              label={tr("View PDF")}
             />
           )}
           <Button variant="outline" onClick={onClose}>
-            Close
+            {tr("Close")}
           </Button>
         </div>
       </div>
@@ -560,41 +558,41 @@ function ProceduresView() {
   const cols: Column<api.SopDocument>[] = [
     {
       key: "title",
-      label: "Title",
+      label: tr("Title"),
       render: (r) => (
         <span className="font-medium text-foreground">{r.title || ""}</span>
       ),
     },
     {
       key: "category",
-      label: "Category",
+      label: tr("Category"),
       render: (r) => (
         <span className="text-muted-foreground">{r.category || ""}</span>
       ),
     },
     {
       key: "version_no",
-      label: "Version",
+      label: tr("Version"),
       className: "num text-right",
       render: (r) => num(r.version_no),
     },
     {
       key: "document",
-      label: "Document",
+      label: tr("Document"),
       // The row says whether the professional document exists yet — the one
       // thing a title row could never tell you (10708).
       render: (r) =>
         r.body_md ? (
           <Pill tone={r.ai_generated ? "blue" : "mute"}>
-            {r.ai_generated ? `AI · ${aiVendorLabel(r.ai_model)}` : "Written"}
+            {r.ai_generated ? `AI · ${aiVendorLabel(r.ai_model)}` : tr("Written")}
           </Pill>
         ) : (
-          <span className="text-xs text-muted-foreground">Skeleton: not drafted yet</span>
+          <span className="text-xs text-muted-foreground">{tr("Skeleton: not drafted yet")}</span>
         ),
     },
     {
       key: "is_active",
-      label: "Status",
+      label: tr("Status"),
       render: (r) => <ActivePill active={r.is_active !== false} />,
     },
     {
@@ -604,7 +602,7 @@ function ProceduresView() {
         <div className="flex justify-end">
           {/* Opening the list row reads the AI-generated document itself. */}
           <Button size="sm" variant="ghost" onClick={() => setOpenId(r.sop_document_id)}>
-            Read
+            {tr("Read")}
           </Button>
         </div>
       ),
@@ -613,18 +611,18 @@ function ProceduresView() {
   return (
     <>
       <KpiRow>
-        <KpiTile label="Procedures" value={num(total)} />
+        <KpiTile label={tr("Procedures")} value={num(total)} />
         <KpiTile
           label={tr("Active")}
           value={num(activeCount)}
           hint={`${total - activeCount} archived`}
         />
         <KpiTile
-          label="Drafted"
+          label={tr("Drafted")}
           value={num(summary.data?.drafted ?? 0)}
-          hint="Have a document in them"
+          hint={tr("Have a document in them")}
         />
-        <KpiTile label="Categories" value={num(categories.length)} />
+        <KpiTile label={tr("Categories")} value={num(categories.length)} />
       </KpiRow>
       <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
         {categories.length > 1 ? (
@@ -635,14 +633,14 @@ function ProceduresView() {
                 onClick={() => setCat(c)}
                 className={`chip ${cat === c ? "on" : ""}`}
               >
-                {c === "ALL" ? "All" : c}
+                {c === "ALL" ? tr("All") : c}
               </button>
             ))}
           </div>
         ) : (
           <span />
         )}
-        {can("create") && <Button onClick={() => setCreating(true)}>New SOP</Button>}
+        {can("create") && <Button onClick={() => setCreating(true)}>{tr("New SOP")}</Button>}
       </div>
       <div className="mb-3">
         <Input
@@ -705,7 +703,7 @@ export function SopsPage({ view }: { view: Exclude<TrainingView, "trainings"> })
       <PageHeader
         eyebrow={eyebrow}
         title={tr("Training & SOPs")}
-        description="Standard operating procedures, onboarding checklists for new hires, and the house rules the system enforces."
+        description={tr("Standard operating procedures, onboarding checklists for new hires, and the house rules the system enforces.")}
       />
       <HubTabs />{" "}
       <TrainingViews />

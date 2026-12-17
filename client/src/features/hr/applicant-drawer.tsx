@@ -118,7 +118,7 @@ export function Stars({
     <div
       className="flex items-center gap-1"
       role="radiogroup"
-      aria-label="Rating out of 5"
+      aria-label={tr("Rating out of 5")}
     >
       {[1, 2, 3, 4, 5].map((n) => {
         const on = typeof value === "number" && value >= n;
@@ -426,7 +426,7 @@ export function Scorecard({
       <div className="flex items-start justify-between gap-3">
         <div className="flex items-center gap-1.5">
           <h3 className="text-sm font-semibold text-foreground">
-            Interview Scorecard
+            {tr("Interview Scorecard")}
           </h3>
           <InfoHint label={tr("About the Interview Scorecard")}>
             {tr("The same questions for every candidate for this role, which is what makes their scores comparable. Your overall rating is the average of these.")}
@@ -454,7 +454,7 @@ export function Scorecard({
         </div>
       ) : rows.length === 0 ? (
         <p className="mt-3 text-sm text-muted-foreground">
-          No questions yet. Draft a set with AI.
+          {tr("No questions yet. Draft a set with AI.")}
         </p>
       ) : (
         <ol className="mt-3 space-y-4">
@@ -560,13 +560,13 @@ export function ApplicantDrawer({
       open
       onClose={onClose}
       title={applicant.full_name}
-      description="Assessment, scorecard and application details."
+      description={tr("Assessment, scorecard and application details.")}
     >
       <div className="max-h-[70vh] space-y-4 overflow-y-auto pr-1">
         <header className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0">
             <p className="text-sm text-muted-foreground">
-              {facts.join(" · ") || "No contact details"}
+              {facts.join(" · ") || tr("No contact details")}
             </p>
             {applicant.address && (
               <p className="micro normal-case text-muted-foreground">
@@ -593,7 +593,7 @@ export function ApplicantDrawer({
                   loading={openingCv}
                   onClick={() => void openCv()}
                 >
-                  Open CV
+                  {tr("Open CV")}
                 </Button>
               )}
             </div>
@@ -603,7 +603,7 @@ export function ApplicantDrawer({
           </div>
           {/* Separate from the AI number and never combined with it. */}
           <div className="text-right">
-            <p className="micro">Your Rating</p>
+            <p className="micro">{tr("Your Rating")}</p>
             <p className="num text-lg font-semibold text-foreground">
               {applicant.rating != null
                 ? `${Number(applicant.rating).toFixed(1)}/5`
@@ -625,7 +625,7 @@ export function ApplicantDrawer({
         {applicant.cover_note && (
           <section className="rounded-xl border bg-card p-4">
             <h3 className="mb-1 text-sm font-semibold text-foreground">
-              Covering Note
+              {tr("Covering Note")}
             </h3>
             <p className="whitespace-pre-wrap text-sm text-muted-foreground">
               {applicant.cover_note}
@@ -651,7 +651,7 @@ export function ApplicantDrawer({
 
       <div className="flex justify-end pt-3">
         <Button variant="outline" onClick={onClose}>
-          Close
+          {tr("Close")}
         </Button>
       </div>
     </Modal>
@@ -702,12 +702,10 @@ export function CriteriaEditor({ vacancyId }: { vacancyId: string }) {
     <section className="rounded-xl border bg-card p-4">
       <div className="flex items-center gap-1.5">
         <h3 className="text-sm font-semibold text-foreground">
-          Extra Scoring Criteria
+          {tr("Extra Scoring Criteria")}
         </h3>
-        <InfoHint label="About extra scoring criteria">
-          What else the AI should weigh, beyond the job description. Weights are
-          relative: a 3 counts three times a 1. Applies to every candidate for
-          this role from the next assessment onwards.
+        <InfoHint label={tr("About extra scoring criteria")}>
+          {tr("What else the AI should weigh, beyond the job description. Weights are relative: a 3 counts three times a 1. Applies to every candidate for this role from the next assessment onwards.")}
         </InfoHint>
       </div>
 
@@ -733,7 +731,7 @@ export function CriteriaEditor({ vacancyId }: { vacancyId: string }) {
                   variant="ghost"
                   onClick={() => void remove(c.vacancy_criterion_id)}
                 >
-                  Remove
+                  {tr("Remove")}
                 </Button>
               )}
             </li>
@@ -744,11 +742,11 @@ export function CriteriaEditor({ vacancyId }: { vacancyId: string }) {
       {can("edit") && (
         <form className="mt-3 space-y-3" onSubmit={add}>
           <div className="grid gap-3 sm:grid-cols-[1fr_5rem]">
-            <Field label="Criterion">
+            <Field label={tr("Criterion")}>
               <Input
                 value={f.label}
                 onChange={(e) => setF((s) => ({ ...s, label: e.target.value }))}
-                placeholder="Customs clearance at a sea port"
+                placeholder={tr("Customs clearance at a sea port")}
               />
             </Field>
             <Field label={tr("Weight")}>
@@ -764,13 +762,13 @@ export function CriteriaEditor({ vacancyId }: { vacancyId: string }) {
             </Field>
           </div>
           <Field
-            label="Guidance"
-            about="Optional. Told to the AI, not the candidate."
+            label={tr("Guidance")}
+            about={tr("Optional. Told to the AI, not the candidate.")}
           >
             <Input
               value={f.guidance}
               onChange={(e) => setF((s) => ({ ...s, guidance: e.target.value }))}
-              placeholder="Count only hands-on clearance, not supervision"
+              placeholder={tr("Count only hands-on clearance, not supervision")}
             />
           </Field>
           {error && <ErrorState message={error} />}
@@ -780,7 +778,7 @@ export function CriteriaEditor({ vacancyId }: { vacancyId: string }) {
             loading={busy}
             disabled={!f.label.trim() || busy}
           >
-            Add Criterion
+            {tr("Add Criterion")}
           </Button>
         </form>
       )}
