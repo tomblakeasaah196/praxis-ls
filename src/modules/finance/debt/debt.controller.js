@@ -4,6 +4,7 @@ const service = require("./debt.service");
 const { asyncHandler, AppError } = require("../../../utils/errors");
 const actor = (req) => req.user || { user_id: null };
 module.exports = {
+  summary: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.summary(c)) })),
   list: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.list(c, req.query)) })),
   get: asyncHandler(async (req, res) => { const r = await req.tenantDb((c) => service.get(c, req.params.id)); if (!r) throw new AppError("NOT_FOUND", "Debt engagement not found", 404); res.json({ data: r }); }),
   create: asyncHandler(async (req, res) => {

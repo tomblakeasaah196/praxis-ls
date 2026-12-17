@@ -36,4 +36,67 @@ function buildRepaymentLines({ principalPart = 0, interestPart = 0, treasuryCoa 
   return lines;
 }
 
-module.exports = { buildDrawdownLines, buildRepaymentLines };
+const pad = (n) => String(n).padStart(2, "0");
+const iso = (d) => `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}`;
+const parse = (v) => {
+  if (!v) return null;
+  // node-postgres reads a `date` column as local midnight: keep its calendar day.
+  if (v instanceof Date) return Number.isNaN(v.getTime()) ? null : new Date(Date.UTC(v.getFullYear(), v.getMonth(), v.getDate()));
+  const d = new Date(String(v).slice(0, 10) + "T00:00:00Z");
+  return Number.isNaN(d.getTime()) ? null : d;
+};
+/** The same day `k` months on, held to the month's last day (31 Jan + 1 = 28 Feb). */
+function addMonths(d, k) {
+  const y = d.getUTCFullYear();
+  const m = d.getUTCMonth() + k;
+  const last = new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
+  return new Date(Date.UTC(y, m, Math.min(d.getUTCDate(), last)));
+}
+
+/**
+ * The repayment schedule of a loan (Transact restructure §7.4): monthly
+ * instalments from the start to the due date, each the same amount (an
+ * annuity at the yearly rate), interest first on what is still owed, the last
+ * instalment taking the rounding. Without a rate, equal parts of the
+ * principal.
+ *
+ * Computed, never stored: the terms are on the engagement, the repayments in
+ * the ledger, so a stored schedule could only drift (§1.8, "a stored balance
+ * beside the ledger"). Each line says whether the principal repaid so far
+ * covers it (PAID), it is past its date (OVERDUE), or it is still to come
+ * (DUE).
+ *
+ * @returns {{ lines: Array<{ no:number, due_on:string, payment:number, principal:number, interest:number, balance_after:number, status:string }>, reason: string|null }}
+ */
+function buildSchedule({ principal, interestRate = null, startedOn = null, dueOn = null, repaidPrincipal = 0, today = new Date() }) {
+  const p = round2(Number(principal) || 0);
+  const start = parse(startedOn);
+  const end = parse(dueOn);
+  if (!(p > 0)) return { lines: [], reason: "NO_PRINCIPAL" };
+  if (!start || !end) return { lines: [], reason: "NO_TERM" };
+  if (end <= start) return { lines: [], reason: "NO_TERM" };
+  let n = (end.getUTCFullYear() - start.getUTCFullYear()) * 12 + (end.getUTCMonth() - start.getUTCMonth());
+  if (end.getUTCDate() > start.getUTCDate()) n += 1;
+  n = Math.max(1, Math.min(n, 600));
+  const r = Number(interestRate) > 0 ? Number(interestRate) / 100 / 12 : 0;
+  const payment = r > 0 ? round2((p * r) / (1 - Math.pow(1 + r, -n))) : round2(p / n);
+  const todayIso = iso(parse(today) || parse(new Date()));
+  const repaid = round2(repaidPrincipal);
+  const lines = [];
+  let owed = p;
+  let cumulative = 0;
+  for (let k = 1; k <= n; k++) {
+    const interest = round2(owed * r);
+    const last = k === n;
+    const part = last ? owed : Math.min(owed, round2(payment - interest));
+    owed = round2(owed - part);
+    cumulative = round2(cumulative + part);
+    const due = last ? end : addMonths(start, k);
+    const dueIso = iso(due);
+    const status = cumulative <= repaid + 0.005 ? "PAID" : dueIso < todayIso ? "OVERDUE" : "DUE";
+    lines.push({ no: k, due_on: dueIso, payment: round2(part + interest), principal: part, interest, balance_after: owed, status });
+  }
+  return { lines, reason: null };
+}
+
+module.exports = { buildDrawdownLines, buildRepaymentLines, buildSchedule };

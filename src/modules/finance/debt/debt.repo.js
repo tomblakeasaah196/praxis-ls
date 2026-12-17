@@ -34,4 +34,44 @@ async function remove(client, id) {
   const { rowCount } = await client.query("DELETE FROM debt_engagement WHERE debt_engagement_id = $1", [id]);
   return rowCount > 0;
 }
-module.exports = { insertEngagement, getEngagement, insertRepayment, update, remove, listRepayments, repaidTotals, list };
+/** Every active loan with the principal repaid so far, for the KPIs. */
+async function activeWithRepaid(client) {
+  const { rows } = await client.query(
+    `SELECT e.*, COALESCE(r.principal, 0)::numeric AS repaid_principal
+       FROM debt_engagement e
+       LEFT JOIN (SELECT debt_engagement_id, SUM(principal_part) AS principal
+                    FROM debt_repayment GROUP BY debt_engagement_id) r
+         ON r.debt_engagement_id = e.debt_engagement_id
+      WHERE e.status = 'ACTIVE'`,
+  );
+  return rows;
+}
+
+/**
+ * Loans the company granted (SYSCOHADA 27, prêts et créances), as the ledger
+ * holds them: validated debits less credits, in the base currency.
+ */
+async function lentBalance(client) {
+  const { rows: [r] } = await client.query(
+    `SELECT COALESCE(SUM(jl.debit_base - jl.credit_base), 0)::numeric AS v
+       FROM journal_line jl JOIN journal_entry je ON je.entry_id = jl.entry_id
+      WHERE je.status = 'validated' AND jl.account_code LIKE '27%'`,
+  );
+  return Number(r.v);
+}
+
+/** Loan instalments asked for and not yet approved (TRX-33): count and base value. */
+async function repaymentsAwaitingApproval(client) {
+  const { rows: [r] } = await client.query(
+    `SELECT COUNT(*)::int AS n,
+            COALESCE(SUM(amount * COALESCE(exchange_rate_to_xaf, 1)), 0)::numeric AS v
+       FROM cash_request
+      WHERE source_kind = 'LOAN_REPAYMENT' AND status IN ('SUBMITTED', 'VALIDATED')`,
+  );
+  return { count: r.n, amount: Number(r.v) };
+}
+
+module.exports = {
+  insertEngagement, getEngagement, insertRepayment, update, remove, listRepayments, repaidTotals, list,
+  activeWithRepaid, lentBalance, repaymentsAwaitingApproval,
+};
