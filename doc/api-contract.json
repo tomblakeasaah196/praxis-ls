@@ -1,13 +1,13 @@
 {
   "generated_by": "scripts/check-api-contract.js",
   "api_version": "v1",
-  "modules_mounted": 140,
-  "route_count": 2183,
+  "modules_mounted": 141,
+  "route_count": 2185,
   "tiers": {
     "public": 96,
     "self-scoped": 174,
     "pick-list": 15,
-    "gated": 1898
+    "gated": 1900
   },
   "routes": {
     "DELETE /api/platform/escalation/rules/:id": {
@@ -543,12 +543,6 @@
       "rbac": false,
       "validated": false,
       "tier": "self-scoped"
-    },
-    "DELETE /api/tenant/office-expenses/:id": {
-      "auth": true,
-      "rbac": true,
-      "validated": false,
-      "tier": "gated"
     },
     "DELETE /api/tenant/onboarding/templates/items/:itemId": {
       "auth": true,
@@ -4195,6 +4189,24 @@
       "validated": false,
       "tier": "gated"
     },
+    "GET /api/tenant/outflows/": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "GET /api/tenant/outflows/reconciliation": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "GET /api/tenant/outflows/summary": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
     "GET /api/tenant/party-document-types/": {
       "auth": true,
       "rbac": false,
@@ -7190,12 +7202,6 @@
       "tier": "gated"
     },
     "PATCH /api/tenant/milestones/templates/stages/:stageId": {
-      "auth": true,
-      "rbac": true,
-      "validated": false,
-      "tier": "gated"
-    },
-    "PATCH /api/tenant/office-expenses/:id": {
       "auth": true,
       "rbac": true,
       "validated": false,
@@ -10424,6 +10430,12 @@
       "tier": "gated"
     },
     "POST /api/tenant/outbound/:id/status": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "POST /api/tenant/outflows/lines/:lineKey/reclassify": {
       "auth": true,
       "rbac": true,
       "validated": false,

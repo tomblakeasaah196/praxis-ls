@@ -6,8 +6,8 @@ Closes API F-25. Derived from `doc/api-contract.json`, which `check-api-contract
 
 | | |
 |---|---|
-| Routes | 2183 |
-| Modules mounted | 140 |
+| Routes | 2185 |
+| Modules mounted | 141 |
 | API version | v1 |
 
 ## The out-of-band request contract
@@ -43,7 +43,7 @@ What IS true and worth stating: 61 authenticated routes carry no `requirePermiss
 
 ## Routes
 
-All 2183 mounted routes, grouped by path prefix.
+All 2185 mounted routes, grouped by path prefix.
 
 ### `platform/ai-vendors`
 
@@ -1708,9 +1708,7 @@ All 2183 mounted routes, grouped by path prefix.
 | Method | Path | Body validated |
 |---|---|---|
 | GET | `/api/tenant/office-expenses/` | — |
-| DELETE | `/api/tenant/office-expenses/:id` | — |
 | GET | `/api/tenant/office-expenses/:id` | — |
-| PATCH | `/api/tenant/office-expenses/:id` | — |
 | GET | `/api/tenant/office-expenses/totals` | — |
 
 ### `tenant/onboarding`
@@ -1769,6 +1767,15 @@ All 2183 mounted routes, grouped by path prefix.
 | POST | `/api/tenant/outbound/:id/lines` | — |
 | PATCH | `/api/tenant/outbound/:id/lines/:lineId` | — |
 | POST | `/api/tenant/outbound/:id/status` | — |
+
+### `tenant/outflows`
+
+| Method | Path | Body validated |
+|---|---|---|
+| GET | `/api/tenant/outflows/` | — |
+| POST | `/api/tenant/outflows/lines/:lineKey/reclassify` | — |
+| GET | `/api/tenant/outflows/reconciliation` | — |
+| GET | `/api/tenant/outflows/summary` | — |
 
 ### `tenant/party-document-types`
 
