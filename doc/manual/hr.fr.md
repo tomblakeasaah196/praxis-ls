@@ -234,7 +234,6 @@ ne peut pas être supprimé, et il reste le modèle par défaut.
 2: Remplit les KPI du poste
 3: L'origine des KPI
 4: L'unité de l'objectif
-5: Enregistre le modèle
 ```
 
 ```legend hr-appraisal-template-edit

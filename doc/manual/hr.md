@@ -213,8 +213,8 @@ do:
   - wait: dialog "New Round"
 crop: modal
 marks:
-  1: label "Round Name" | What people will see
-  2: label "Period Starts" | The period the round looks at
+  1: textbox "Round Name" | What people will see
+  2: textbox "Period Starts" | The period the round looks at
   3: radiogroup "Who Is In It" | Everyone, some departments or picked people
   4: button "Start Round" | Starts the round and tells everyone in it
 ```
@@ -242,16 +242,15 @@ do:
   - wait: dialog "KPI Templates"
   - click: button "New Template"
   - wait: dialog "New Template"
-  - select: combobox "Job Title" = Accountant
+  - select: combobox "Role" = Accountant
   - click: button "Draft with AI"
   - wait: text "From the Role Library"
 crop: modal
 marks:
-  1: combobox "Job Title" | The role
+  1: combobox "Role" | The role
   2: button "Draft with AI" | Fills the KPIs for the role
   3: text "From the Role Library" | Where the KPIs came from
   4: combobox "Unit 1" | The target's unit
-  5: button "Save Template" | Saves it
 ```
 
 ```shot hr-appraisal-template-edit
