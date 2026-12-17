@@ -15,11 +15,20 @@ import * as api from "@/lib/mail-api";
  * Test and sync, with the outcome as a line the caller draws beside the
  * mailbox. `failure` carries a classified SMTP code when the test produced
  * one, so the caller can render `<SmtpErrorGuide>` under it.
+ *
+ * Sync Now joins a line every organisation shares (one mailbox at a time,
+ * owner's decision of 17/12/2026). While it waits or runs, the mailbox's
+ * controls stay disabled for the person who pressed, `syncLabel` names the
+ * step for the button ("Waiting…", "Syncing…") and the note says it in a
+ * sentence; then the note gives the count.
  */
 export function useMailboxOps(onChanged: () => void) {
   const [busyId, setBusyId] = React.useState("");
-  const [note, setNote] = React.useState<{ id: string; ok: boolean; text: string } | null>(null);
+  const [note, setNote] = React.useState<{ id: string; ok: boolean; text: string; pending?: boolean } | null>(null);
   const [failure, setFailure] = React.useState<{ code?: string; message?: string } | null>(null);
+  const [step, setStep] = React.useState<{ id: string; state: api.SyncState["state"] } | null>(null);
+  const following = React.useRef<AbortController | null>(null);
+  React.useEffect(() => () => following.current?.abort(), []);
 
   async function test(id: string) {
     setBusyId(id);
@@ -41,8 +50,22 @@ export function useMailboxOps(onChanged: () => void) {
     setBusyId(id);
     setNote(null);
     setFailure(null);
+    following.current?.abort();
+    const ctrl = new AbortController();
+    following.current = ctrl;
     try {
-      const r = await api.syncConnection(id);
+      const r = await api.syncAndWait(id, (s) => {
+        setStep({ id, state: s.state });
+        setNote({
+          id,
+          ok: true,
+          pending: true,
+          text: s.state === "waiting"
+            ? tr("Waiting: other mailboxes are being synced first.")
+            : tr("Your mail is being synced."),
+        });
+      }, { signal: ctrl.signal });
+      if (ctrl.signal.aborted) return;
       setNote({
         id,
         ok: !r.error,
@@ -51,12 +74,20 @@ export function useMailboxOps(onChanged: () => void) {
       onChanged();
     } catch (e) {
       reportActionError(e);
+      setNote(null);
     } finally {
+      setStep(null);
       setBusyId("");
     }
   }
 
-  return { busyId, note, failure, test, sync };
+  /** The Sync Now button's words while this person's sync waits or runs. */
+  function syncLabel(id: string): string | null {
+    if (!step || step.id !== id) return null;
+    return step.state === "waiting" ? tr("Waiting…") : tr("Syncing…");
+  }
+
+  return { busyId, note, failure, test, sync, syncLabel };
 }
 
 /**

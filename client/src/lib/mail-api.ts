@@ -264,11 +264,48 @@ export const retryZohoPassword = (id: string, password: string) =>
 
 export const testConnection = (id: string) =>
   tenant<TestResult>(`/mail/connections/${id}/test`, { method: "POST" });
-export const syncConnection = (id: string) =>
-  tenant<{ fetched?: number; inserted?: number; error?: string }>(
-    `/mail/connections/${id}/sync`,
-    { method: "POST" },
-  );
+/**
+ * Where a mailbox's Sync Now stands. A press joins one line shared by every
+ * organisation, so a mailbox can wait behind others before it is read.
+ */
+export type SyncState = {
+  state: "waiting" | "syncing" | "done" | "none";
+  inserted?: number;
+  fetched?: number;
+  error?: string;
+};
+
+/** Sync Now: joins the line (or the sync already in it) and answers at once. */
+export const requestSync = (id: string) =>
+  tenant<SyncState>(`/mail/connections/${id}/sync`, { method: "POST" });
+export const syncStatus = (id: string) =>
+  tenant<SyncState>(`/mail/connections/${id}/sync`);
+/**
+ * Sync Now, answered when it is done (the composer's Retry Sync): the line is
+ * waited through, so the answer is the count or the reason it failed.
+ */
+export const syncConnection = (id: string) => syncAndWait(id, () => undefined);
+
+/**
+ * Press Sync Now and follow it until it is done, telling `onState` each step
+ * (waiting, syncing). Answers with the finished state: `inserted` new, or the
+ * `error` that stopped it. `signal` stops following (the screen was left);
+ * the sync itself carries on in the background.
+ */
+export async function syncAndWait(
+  id: string,
+  onState: (s: SyncState) => void,
+  { everyMs = 3000, signal }: { everyMs?: number; signal?: AbortSignal } = {},
+): Promise<SyncState> {
+  let s = await requestSync(id);
+  while (s.state === "waiting" || s.state === "syncing") {
+    onState(s);
+    await new Promise((r) => setTimeout(r, everyMs));
+    if (signal?.aborted) return s;
+    s = await syncStatus(id);
+  }
+  return s;
+}
 
 /**
  * Stop the sync and forget the credential.

@@ -510,6 +510,12 @@ boîtes d'équipe qui vous ont été confiées, avec ce que vous pouvez faire da
 (« Lecture seule »), **Can send** (« Peut envoyer ») ou **Manager**. Un responsable voit **People**
 (« Personnes »), pour ajouter ou retirer les personnes qui traitent la boîte.
 
+**Sync Now** (« Synchroniser maintenant ») récupère une boîte mail à la fois, pour toutes les organisations :
+une boîte peut donc attendre son tour. Pendant l'attente, le bouton affiche **Waiting…** (« En attente… »),
+puis **Syncing…** (« Synchronisation… ») pendant la lecture ; vous ne pouvez pas appuyer à nouveau avant la
+fin. La ligne en dessous indique ensuite combien de nouveaux messages sont arrivés, par exemple « Synchronisé :
+12 nouveaux ». Une grande boîte est récupérée par lots : le reste continue d'arriver tout seul, chaque minute.
+
 [Vidéo : les boîtes partagées que vous traitez](video:sc2-mail-and-setup@03:20)
 
 ### Gérer les boîtes mail de l'entreprise {#sc-setup-company needs="MOD-72 approve"}

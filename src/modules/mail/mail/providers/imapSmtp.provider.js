@@ -58,6 +58,18 @@ function bareAddress(value) {
  */
 const PARSE = Object.freeze({ keepCidLinks: true });
 
+/**
+ * The most one read of one folder holds in memory: 100 messages or 50 MB,
+ * whichever comes first (always at least one). The cursor moves to the last
+ * one read and the next sync, a minute later, reads on. Until 17/12/2026 a
+ * folder was read in ONE go: four Sync Now presses on a mailbox with a
+ * backlog each held every new message, with its attachments, in the API's
+ * memory at once, and the server killed the app at 6 GB (faults c96af756 and
+ * 188dd4a9).
+ */
+const BATCH_MESSAGES = 100;
+const BATCH_BYTES = 50 * 1024 * 1024;
+
 /** RFC 2392 Content-ID without its angle brackets, or null. */
 function contentIdOf(raw) {
   const v = String(raw || "").trim().replace(/^<|>$/g, "");
@@ -374,6 +386,24 @@ class ImapSmtpProvider {
     }
   }
 
+  /** The first UIDs, in order, whose bodies together stay under BATCH_BYTES. */
+  async _batch(imap, uids) {
+    if (uids.length <= 1) return uids;
+    const sizes = new Map();
+    for await (const item of imap.fetch(uids.join(","), { uid: true, size: true }, { uid: true })) {
+      sizes.set(Number(item.uid), Number(item.size) || 0);
+    }
+    const out = [];
+    let bytes = 0;
+    for (const uid of uids) {
+      const size = sizes.get(uid) || 0;
+      if (out.length && bytes + size > BATCH_BYTES) break;
+      out.push(uid);
+      bytes += size;
+    }
+    return out;
+  }
+
   async fetchSince(cursor, folderPath) {
      
     const { simpleParser } = require("mailparser");
@@ -393,14 +423,22 @@ class ImapSmtpProvider {
       const sameBox = Number(prior.uidvalidity) === uidValidity;
       const lastUid = sameBox ? Number(prior.last_uid || 0) : 0; // uidvalidity change ⇒ re-scan
 
+      // The UIDs first (numbers only), then their sizes, then the batch's
+      // bodies. `n:*` can echo the last uid when none are newer.
+      const found = (await imap.search({ uid: `${lastUid + 1}:*` }, { uid: true })) || [];
+      const newer = [...new Set(found.map(Number))].filter((u) => u > lastUid).sort((a, b) => a - b);
+      const batch = await this._batch(imap, newer.slice(0, BATCH_MESSAGES));
       let maxUid = lastUid;
-      const range = `${lastUid + 1}:*`;
-      // range is a UID range because options.uid = true.
-      for await (const item of imap.fetch(range, { uid: true, source: true, flags: true }, { uid: true })) {
-        if (item.uid <= lastUid) continue; // `n:*` can echo the last uid when none are newer
-        const parsed = await simpleParser(item.source, PARSE);
-        messages.push({ ...this._normalize(parsed, item), direction: outbound ? "OUT" : "IN" });
-        if (item.uid > maxUid) maxUid = item.uid;
+      if (batch.length) {
+        // A UID set, because options.uid = true.
+        for await (const item of imap.fetch(batch.join(","), { uid: true, source: true, flags: true }, { uid: true })) {
+          if (item.uid <= lastUid) continue;
+          const parsed = await simpleParser(item.source, PARSE);
+          messages.push({ ...this._normalize(parsed, item), direction: outbound ? "OUT" : "IN" });
+        }
+        // The batch's last UID, even when a message in it was deleted before
+        // its body was read: nothing is read twice, and nothing is skipped.
+        maxUid = batch[batch.length - 1];
       }
       nextCursor = { uidvalidity: uidValidity, last_uid: maxUid };
     } finally {

@@ -168,6 +168,40 @@ describe("pausing", () => {
   });
 });
 
+describe("a rate limit is a wobble, never out of credit (fault 59d8520d)", () => {
+  // Groq's real answer of 17/12/2026, as the OpenAI SDK throws it: a 429 whose
+  // last words link to the billing page. The word "billing" in that link read
+  // as out of credit, so ONE short wait paused transcription and told the
+  // owner to check the credit; the next part that answered unpaused it, and
+  // the next 429 paused it again: the fault Came Back.
+  const groq429 = () => Object.assign(
+    new Error("429 Rate limit reached for model `whisper-large-v3` in organization `org_x` service tier `on_demand` on seconds of audio per hour (ASPH): Limit 1800, Used 1788, Requested 22. Please try again in 20s. Need more tokens? Upgrade to Dev Tier today at https://console.groq.com/settings/billing"),
+    { status: 429, code: "rate_limit_exceeded", name: "RateLimitError" },
+  );
+
+  test("Groq's 429 with a billing link is the provider's wobble, not credit", () => {
+    expect(health.classify(groq429())).toBe("provider");
+    expect(health.isRateLimited(groq429())).toBe(true);
+  });
+
+  test("a 429 that says the quota is gone is still out of credit", () => {
+    expect(health.classify(http(429, "You exceeded your current quota, please check your plan and billing details"))).toBe("credit");
+  });
+
+  test("one rate limit does not pause; the third in 5 minutes does, and the fault names the limit", async () => {
+    expect((await health.failure("transcription", groq429())).paused).toBe(false);
+    expect((await health.failure("transcription", groq429())).paused).toBe(false);
+    expect(pausedFaults()).toHaveLength(0);
+    expect((await health.failure("transcription", groq429())).paused).toBe(true);
+    expect(pausedFaults()).toHaveLength(1);
+    const [err, meta] = pausedFaults()[0];
+    expect(err.message).toMatch(/Voice transcription is paused: the provider's usage limit was reached/);
+    expect(err.message).toMatch(/Gemini transcribes instead/);
+    expect(err.message).not.toMatch(/credit/);
+    expect(meta.extra).toMatchObject({ service: "transcription", limit: true });
+  });
+});
+
 describe("while paused", () => {
   async function pause(svc) {
     await health.failure(svc, http(402));
