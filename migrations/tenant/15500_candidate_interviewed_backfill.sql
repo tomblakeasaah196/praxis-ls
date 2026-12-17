@@ -1,5 +1,5 @@
 -- ============================================================================
--- TENANT: 15490 recruitment: a candidate with a recorded interview stands at
+-- TENANT: 15500 recruitment: a candidate with a recorded interview stands at
 -- Interviewed (REC-03, MOD-11).
 --
 -- ── DEPENDENCIES ─────────────────────────────────────────────────────────────
@@ -29,7 +29,7 @@
 -- ── AUDIT ───────────────────────────────────────────────────────────────────
 -- Each move writes one immutable_ledger row (action
 -- 'candidate.stage_backfilled', entity 'applicant:<id>', before and after
--- status, metadata.migration = '15490') and one timeline line on the
+-- status, metadata.migration = '15500') and one timeline line on the
 -- candidate's page. No actor: the system did it, and the line says why.
 --
 -- Rerunnable: a second run finds nobody left in Applied or Shortlisted with an
@@ -64,7 +64,7 @@ WITH counted AS (
   SELECT 'candidate.stage_backfilled', 'MOD-11', 'applicant:' || m.applicant_id,
          jsonb_build_object('status', m.old_status, 'vacancy_id', m.vacancy_id),
          jsonb_build_object('status', 'INTERVIEWED', 'vacancy_id', m.vacancy_id),
-         jsonb_build_object('migration', '15490', 'reason', 'interview recorded before the stage moved on its own', 'automatic', true)
+         jsonb_build_object('migration', '15500', 'reason', 'interview recorded before the stage moved on its own', 'automatic', true)
     FROM moved m
   ON CONFLICT DO NOTHING
   RETURNING 1
@@ -73,7 +73,7 @@ INSERT INTO candidate_activity (applicant_id, kind, summary, detail)
 SELECT m.applicant_id, 'stage',
        'Moved from ' || CASE m.old_status WHEN 'APPLIED' THEN 'Applied' WHEN 'SHORTLISTED' THEN 'Shortlisted' ELSE 'Talent Pool' END
          || ' to Interviewed: interview recorded',
-       jsonb_build_object('from', m.old_status, 'to', 'INTERVIEWED', 'reason', 'interview recorded', 'automatic', true, 'migration', '15490')
+       jsonb_build_object('from', m.old_status, 'to', 'INTERVIEWED', 'reason', 'interview recorded', 'automatic', true, 'migration', '15500')
   FROM moved m
 ON CONFLICT DO NOTHING;
 
@@ -92,8 +92,8 @@ ON CONFLICT DO NOTHING;
 -- UPDATE job_applicant a SET status = l.before_json->>'status'
 --   FROM immutable_ledger l
 --  WHERE l.action = 'candidate.stage_backfilled'
---    AND l.metadata->>'migration' = '15490'
+--    AND l.metadata->>'migration' = '15500'
 --    AND l.entity_ref = 'applicant:' || a.applicant_id
 --    AND a.status = 'INTERVIEWED';
--- DELETE FROM candidate_activity WHERE detail->>'migration' = '15490';
+-- DELETE FROM candidate_activity WHERE detail->>'migration' = '15500';
 -- ============================================================================

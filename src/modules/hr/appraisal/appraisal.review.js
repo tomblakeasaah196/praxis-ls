@@ -96,7 +96,11 @@ async function setCycleStatus(client, { id, status, actor = {} }) {
     );
     if (rows[0].n > 0) {
       const n = rows[0].n;
-      throw new AppError("REVIEWS_INCOMPLETE", n === 1 ? "1 review is still a draft. Submit it, then release the round." : `${n} reviews are still drafts. Submit them, then release the round.`, 422, {
+      const message =
+        n === 1
+          ? "1 review is still a draft. Submit it, then release the round."
+          : `${n} reviews are still drafts. Submit them, then release the round.`;
+      throw new AppError("REVIEWS_INCOMPLETE", message, 422, {
         status: ["Submit every review before releasing the cycle."],
       });
     }

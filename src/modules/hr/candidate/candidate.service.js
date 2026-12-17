@@ -224,7 +224,7 @@ async function setStatus(client, { id, status, startsOn = null, actor, scopeIds 
  * Shortlisted is NOT stamped on the way: nobody shortlisted them, and a
  * timeline line saying so would be invented. One move, one audit row, one
  * timeline line that says why ("Moved from Applied to Interviewed: interview
- * booked"). Migration 15490 applies the same rule to the interviews recorded
+ * booked"). Migration 15500 applies the same rule to the interviews recorded
  * before this shipped.
  */
 const MOVES_TO_INTERVIEWED = new Set(["APPLIED", "SHORTLISTED", "TALENT_POOL"]);
