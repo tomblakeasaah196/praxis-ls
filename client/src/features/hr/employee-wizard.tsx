@@ -68,6 +68,7 @@ import { EmployeeSelect } from "@/components/employee-select";
 import { useEmployeeSearch } from "@/lib/employee-search";
 import { WorkScheduleField } from "@/components/work-schedule-field";
 import { Callout } from "@/components/ui/callout";
+import { InfoHint } from "@/components/ui/info-hint";
 import { ErrorState } from "@/components/ui/states";
 import { Pill } from "@/components/ui/pill";
 import {
@@ -201,7 +202,7 @@ function IdentityStep({
             value={f.civility}
             onChange={(e) => set("civility", e.target.value)}
           >
-            <option value="">—</option>
+            <option value="" />
             {CIVILITIES.map((c) => (
               <option key={c.value} value={c.value}>
                 {tr(c.label)}
@@ -229,7 +230,7 @@ function IdentityStep({
             value={f.gender}
             onChange={(e) => set("gender", e.target.value)}
           >
-            <option value="">—</option>
+            <option value="" />
             {GENDERS.map((g) => (
               <option key={g.value} value={g.value}>
                 {tr(g.label)}
@@ -242,7 +243,7 @@ function IdentityStep({
             value={f.marital_status}
             onChange={(e) => set("marital_status", e.target.value)}
           >
-            <option value="">—</option>
+            <option value="" />
             {MARITAL_STATUSES.map((m) => (
               <option key={m.value} value={m.value}>
                 {tr(m.label)}
@@ -267,7 +268,7 @@ function IdentityStep({
         <Field
           label={tr("Maiden Name")}
           hint={tr(
-            "The birth name, where it differs — the contract states both (« Née … Epse … »).",
+            "The birth name, where it differs. The contract states both (« Née … Epse … »).",
           )}
         >
           <Input
@@ -318,7 +319,7 @@ function IdentityStep({
 
       <fieldset className="space-y-4 rounded-lg border p-4">
         <legend className="px-1 text-sm font-medium text-foreground">
-          {tr("Identity document")}
+          {tr("Identity Document")}
         </legend>
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label={tr("Type")}>
@@ -367,7 +368,7 @@ function IdentityStep({
 
       <fieldset className="space-y-4 rounded-lg border p-4">
         <legend className="px-1 text-sm font-medium text-foreground">
-          {tr("Where they live and how to reach them")}
+          {tr("Where They Live and How to Reach Them")}
         </legend>
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label={tr("Residence")} className="sm:col-span-2">
@@ -422,7 +423,7 @@ function IdentityStep({
 
       <fieldset className="space-y-4 rounded-lg border p-4">
         <legend className="px-1 text-sm font-medium text-foreground">
-          {tr("Emergency contact")}
+          {tr("Emergency Contact")}
         </legend>
         <div className="grid gap-4 sm:grid-cols-3">
           <Field label={tr("Name")}>
@@ -486,7 +487,7 @@ function EmploymentStep({
     .reduce((sum, a) => sum + (Number(a.amount) || 0), 0);
   const gross = base + monthlyAdditions;
   const fmt = (v: number) =>
-    Number.isFinite(v) ? v.toLocaleString("fr-FR") : "—";
+    Number.isFinite(v) ? v.toLocaleString("fr-FR") : "";
 
   const setRow = (i: number, patch: Partial<DraftAllowance>) =>
     setAllowances(allowances.map((r, j) => (j === i ? { ...r, ...patch } : r)));
@@ -502,7 +503,7 @@ function EmploymentStep({
             value={f.entity_id}
             onChange={(e) => set("entity_id", e.target.value)}
           >
-            <option value="">—</option>
+            <option value="" />
             {entities.map((en) => (
               <option key={en.entity_id} value={en.entity_id}>
                 {en.legal_name || en.entity_id.slice(0, 8)}
@@ -551,7 +552,7 @@ function EmploymentStep({
         </Field>
         <Field
           label={tr("Reports To")}
-          hint={tr("Their line manager — who approves their leave and appraisals.")}
+          hint={tr("Their line manager, who approves their leave and appraisals.")}
           htmlFor="wizard-reports-to"
         >
           {/* Searched on the server, not a `<select>` over the first fifty
@@ -568,7 +569,7 @@ function EmploymentStep({
             onSearch={staff.setTerm}
             note={
               staff.truncated
-                ? tr("Showing the first matches — type a name to narrow.")
+                ? tr("Showing the first matches. Type a name to narrow.")
                 : null
             }
             onChange={(emp) => setReportsTo(emp ? emp.employee_id : "")}
@@ -619,7 +620,7 @@ function EmploymentStep({
         </Field>
         <Field
           label={tr("NIU")}
-          hint={tr("Tax number — the DIPE return and the payslip both quote it.")}
+          hint={tr("Tax number, quoted on the DIPE return and the payslip.")}
         >
           <Input
             value={f.niu}
@@ -662,9 +663,10 @@ function EmploymentStep({
         checked={f.is_driver}
         onCheckedChange={(v) => set("is_driver", v)}
         label={tr("This person drives")}
-        hint={tr(
+        about={tr(
           "Puts them in the fleet dispatch pool and raises the default CNPS risk class. Their driving licence is required once this is ticked.",
         )}
+        aboutLabel={tr("About drivers")}
       />
 
       <fieldset className="space-y-4 rounded-lg border p-4">
@@ -714,7 +716,7 @@ function EmploymentStep({
         <div className="space-y-2">
           <div className="flex items-center justify-between">
             <span className="text-sm font-medium text-foreground">
-              {tr("Standing allowances")}
+              {tr("Standing Allowances")}
             </span>
             {/* @access:open adds a row to the wizard's own unsaved state, not a record: the wizard is opened by New Employee, which asks MOD-02 create */}
             <Button
@@ -736,14 +738,12 @@ function EmploymentStep({
                 ])
               }
             >
-              {tr("Add a line")}
+              {tr("Add a Line")}
             </Button>
           </div>
           {allowances.length === 0 ? (
             <p className="rounded-lg border border-dashed px-3 py-4 text-center text-xs text-muted-foreground">
-              {tr(
-                "No allowances — the gross is the base salary. Add a line for a prime de responsabilité, a transport indemnity, and so on.",
-              )}
+              {tr("No allowances. The gross is the base salary.")}
             </p>
           ) : (
             <div className="space-y-2">
@@ -939,9 +939,14 @@ function DocumentsStep({
   return (
     <div className="space-y-5">
       <Callout tone="info" title={tr("Upload what you have.")}>
-        {tr(
-          "A document can be recorded from paper — give it a number or an archive reference and attach the scan later. The scan never blocks saving; contract generation is what needs the file.",
-        )}
+        <span className="mt-0.5 flex items-center gap-1.5">
+          {tr("A scan never blocks saving.")}
+          <InfoHint label={tr("About papers without a scan")}>
+            {tr(
+              "A document can be recorded from paper: give it a number or an archive reference and attach the scan later. Contract generation is what needs the file.",
+            )}
+          </InfoHint>
+        </span>
       </Callout>
 
       {/* The one blocking gap on this step, said plainly and at the top. A
@@ -951,7 +956,7 @@ function DocumentsStep({
       {licenceGap && (
         <Callout
           tone="bad"
-          title={tr("This person drives — their licence is required.")}
+          title={tr("This person drives, so their licence is required.")}
         >
           <p className="mb-1">
             {tr("Still needed:")}{" "}
@@ -979,7 +984,7 @@ function DocumentsStep({
                   stronger thing rather than letting the operator read "needed
                   for a contract" and reach a blocked Save. */}
               {licence ? (
-                <Pill tone="warn">{tr("Required — this person drives")}</Pill>
+                <Pill tone="warn">{tr("Required for a driver")}</Pill>
               ) : (
                 d.required && <Pill tone="warn">{tr("Needed for a contract")}</Pill>
               )}
@@ -998,7 +1003,7 @@ function DocumentsStep({
                 setRow(i, { file });
               }}
               accept="image/png,image/jpeg,image/webp,application/pdf"
-              hint={tr("PNG, JPG, WebP or PDF — up to 6 MB.")}
+              hint={tr("PNG, JPG, WebP or PDF, up to 6 MB.")}
               error={fileTooLarge(d.file)}
             />
             <div className="grid gap-3 sm:grid-cols-4">
@@ -1018,7 +1023,7 @@ function DocumentsStep({
                 />
               </Field>
               <Field
-                label={tr(licence ? "Valid From" : "Issued on")}
+                label={tr(licence ? "Valid From" : "Issued On")}
                 required={licence}
               >
                 <DateField
@@ -1057,7 +1062,7 @@ function DocumentsStep({
       {canProvision && (
       <fieldset className="space-y-3 rounded-lg border p-4">
         <legend className="px-1 text-sm font-medium text-foreground">
-          {tr("System access")}
+          {tr("System Access")}
         </legend>
         {/* Not offered in Test mode, and that is not this screen being cautious:
             identity is pinned to the LIVE schema whatever the toggle says, so
@@ -1071,17 +1076,19 @@ function DocumentsStep({
           label={tr("Provision a login for this person after saving")}
           hint={
             inSandbox
-              ? tr(
-                  "Logins are always live — this is a Test-mode record, so there is nothing to attach one to. Switch to Live to provision.",
-                )
+              ? tr("Logins are always live. Switch to Live to provision.")
               : hasEmail
-                ? tr(
-                    "Takes you straight to Users with their details filled in. They choose their own password from an emailed invitation — you never handle it.",
-                  )
-                : tr(
-                    "Add a work email on the previous step to invite them. You can also provision from their record at any time.",
-                  )
+                ? tr("Opens Users with their details filled in.")
+                : tr("Add a work email on the previous step to invite them.")
           }
+          about={
+            inSandbox
+              ? tr("This is a Test-mode record, so there is nothing to attach a login to.")
+              : hasEmail
+                ? tr("They choose their own password from an emailed invitation. You never handle it.")
+                : tr("You can also provision from their record at any time.")
+          }
+          aboutLabel={tr("About provisioning a login")}
         />
       </fieldset>
       )}
@@ -1099,7 +1106,7 @@ function DocumentsStep({
             {tr(
               licenceGap
                 ? "Everything here except the driving licence can be filled in later; the licence is needed to save."
-                : "Saving is fine — the gaps show on their record and can be filled at any time.",
+                : "Saving is fine. The gaps show on their record and can be filled at any time.",
             )}
           </p>
         </Callout>
@@ -1253,7 +1260,7 @@ export function EmployeeWizard({
       size="wide"
       title={tr("New Employee")}
       description={tr(
-        "The record every contract, payslip and dispatch is written from. Only the name is required — the rest can be filled in later, and the meter says what is still outstanding.",
+        "The record every contract, payslip and dispatch is written from. Only the name is required. The rest can be filled in later, and the meter says what is still outstanding.",
       )}
       footer={
         <div className="flex w-full items-center justify-between gap-2">
@@ -1277,8 +1284,8 @@ export function EmployeeWizard({
                 disabled={!canSave || busy}
               >
                 {provision && payload.email && !inSandbox
-                  ? tr("Save and provision")
-                  : tr("Save employee")}
+                  ? tr("Save and Provision")
+                  : tr("Save Employee")}
               </Button>
             ) : (
               <Button

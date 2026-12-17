@@ -144,7 +144,7 @@ describe("CandidatesList", () => {
   it("shows the stage counts of the role in view, from the server", async () => {
     renderList();
     await screen.findAllByText(/Paul Ekane/);
-    expect(await screen.findByRole("option", { name: "Every stage (3)" })).toBeInTheDocument();
+    expect(await screen.findByRole("option", { name: "Every Stage (3)" })).toBeInTheDocument();
     expect(screen.getByRole("option", { name: "Shortlisted (1)" })).toBeInTheDocument();
   });
 

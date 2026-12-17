@@ -9,6 +9,13 @@
  *
  * The form is the one the tab always had: an optional scan (compressed, sent
  * with its progress shown on the FileDrop), Number, Issued On and Expires On.
+ *
+ * Edit (lead, 17/12/2026): a filed document's row has Edit, which opens this
+ * panel on the form, prefilled, to correct a typo in Number, Issued On or
+ * Expires On. It saves through PATCH /employees/:id/documents/:documentId,
+ * which writes the audit line. The scan is not offered: swapping the bytes
+ * behind a filed row would erase what was held (employees.service
+ * updateDocument), so a new scan is a new document.
  */
 import * as React from "react";
 import { tr, tv } from "@/lib/i18n";
@@ -32,8 +39,11 @@ export function AddDocumentPanel({
   missing,
   onClose,
   onSaved,
+  editing = null,
 }: {
   employeeId: string;
+  /** A filed document to correct; the panel opens on its form, prefilled. */
+  editing?: api.EmployeeDocument | null;
   /** A type already chosen (the checklist's Add); null opens on the list. */
   initialCode: string | null;
   /** Codes of the papers this person is missing that are required of them. */
@@ -49,15 +59,18 @@ export function AddDocumentPanel({
    *  percentage, which is the honest number, since the scan is its weight. */
   const [progress, setProgress] = React.useState<number | null>(null);
   const [done, setDone] = React.useState(false);
-  const [number, setNumber] = React.useState("");
-  const [issued, setIssued] = React.useState("");
-  const [expires, setExpires] = React.useState("");
+  const day = (v?: string | null) => (v ? String(v).slice(0, 10) : "");
+  const [number, setNumber] = React.useState(editing?.document_number || "");
+  const [issued, setIssued] = React.useState(day(editing?.issued_on));
+  const [expires, setExpires] = React.useState(day(editing?.expires_on));
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const toast = useToast();
 
   const all = types.data || [];
   const chosen = code ? all.find((t) => t.code === code) : undefined;
+  const editName = editing ? editing.document_type_name || editing.title || chosen?.name || "Document" : null;
+  const onForm = Boolean(editing) || Boolean(code);
   const q = query.trim().toLowerCase();
   const list = all
     .filter((t) => !q || tr(t.name).toLowerCase().includes(q) || t.name.toLowerCase().includes(q))
@@ -77,7 +90,27 @@ export function AddDocumentPanel({
     setError(null);
   }
 
+  async function saveEdit() {
+    if (!editing) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await api.updateEmployeeDocument(employeeId, editing.document_id, {
+        document_number: number.trim() || null,
+        issued_on: issued || null,
+        expires_on: expires || null,
+      });
+      toast.success(tv("{{name}} saved.", { name: tr(editName || "Document") }));
+      onSaved();
+    } catch (err) {
+      setError(errMsg(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function save() {
+    if (editing) return saveEdit();
     if (!code) return;
     setBusy(true);
     setError(null);
@@ -119,15 +152,21 @@ export function AddDocumentPanel({
       open
       onClose={onClose}
       placement="right"
-      title={chosen ? tv("Add {{name}}", { name: tr(chosen.name) }) : tr("Add Document")}
+      title={
+        editing
+          ? tv("Edit {{name}}", { name: tr(editName || "Document") })
+          : chosen
+            ? tv("Add {{name}}", { name: tr(chosen.name) })
+            : tr("Add Document")
+      }
       footer={
-        code ? (
+        onForm ? (
           <>
             <Button variant="outline" onClick={onClose} disabled={busy}>
               {tr("Cancel")}
             </Button>
             <Button loading={busy} disabled={busy || Boolean(fileTooLarge(file))} onClick={() => void save()}>
-              {tr("Add to File")}
+              {editing ? tr("Save Changes") : tr("Add to File")}
             </Button>
           </>
         ) : (
@@ -138,7 +177,7 @@ export function AddDocumentPanel({
       }
     >
       {types.error && <ErrorState message={types.error} />}
-      {!code ? (
+      {!onForm ? (
         <div className="space-y-3">
           <Field label={tr("Find a Document")}>
             <Input
@@ -169,12 +208,13 @@ export function AddDocumentPanel({
         </div>
       ) : (
         <div className="space-y-3">
-          {!initialCode && (
+          {!initialCode && !editing && (
             <Button size="sm" variant="ghost" icon={null} onClick={() => pick(null)}>
               {tr("Pick Another Type")}
             </Button>
           )}
-          <FileDrop
+          {!editing && (
+            <FileDrop
             file={file}
             uploadProgress={progress}
             uploadSuccess={done}
@@ -186,7 +226,8 @@ export function AddDocumentPanel({
             accept="image/png,image/jpeg,image/webp,application/pdf"
             hint={tr("PNG, JPG, WebP or PDF, up to 6 MB. A scan is optional.")}
             error={fileTooLarge(file)}
-          />
+            />
+          )}
           <Field label={tr("Number")}>
             <Input value={number} onChange={(e) => setNumber(e.target.value)} />
           </Field>

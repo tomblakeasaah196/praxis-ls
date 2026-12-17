@@ -288,18 +288,24 @@ module.exports = {
    * gets a checklist whose items are all undated, which is the correct fallback
    * but a poor default when the recruiter knows the date.
    */
-  async setApplicantStatus(client, { vacancyId, applicantId, status, startsOn = null, actor }) {
+  async setApplicantStatus(client, { vacancyId, applicantId, status, startsOn = null, actor, reason = null }) {
     const before = await repo.getApplicant(client, applicantId);
     if (!before || before.vacancy_id !== vacancyId) return null;
     const row = await repo.updateApplicant(client, applicantId, { status });
     const entityRef = `vacancy:${vacancyId}`;
     await emitEvent(client, { eventTypeKey: events.APPLICANT_UPDATED, moduleKey: events.MODULE, entityRef, actorUserId: actor.user_id });
-    await audit(client, { actorUserId: actor.user_id, action: events.APPLICANT_UPDATED, moduleKey: events.MODULE, entityRef, before, after: row });
+    // `reason` is set when the move was not pressed by hand (REC-03: an
+    // interview booked, held or given a verdict moves the candidate on), so the
+    // ledger and the timeline both say why the stage changed.
+    await audit(client, {
+      actorUserId: actor.user_id, action: events.APPLICANT_UPDATED, moduleKey: events.MODULE, entityRef, before, after: row,
+      metadata: reason ? { reason, automatic: true } : undefined,
+    });
     if (before.status !== status) {
       await candidateActivity.log(client, applicantId, {
         kind: "stage",
-        summary: `Moved from ${candidateActivity.STAGE_WORD[before.status] || before.status} to ${candidateActivity.STAGE_WORD[status] || status}`,
-        detail: { from: before.status, to: status },
+        summary: `Moved from ${candidateActivity.STAGE_WORD[before.status] || before.status} to ${candidateActivity.STAGE_WORD[status] || status}${reason ? `: ${reason}` : ""}`,
+        detail: reason ? { from: before.status, to: status, reason, automatic: true } : { from: before.status, to: status },
         actor,
       });
     }

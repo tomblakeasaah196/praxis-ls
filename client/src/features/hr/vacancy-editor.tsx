@@ -35,6 +35,7 @@ import { Pill } from "@/components/ui/pill";
 import { Select } from "@/components/ui/select";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Callout } from "@/components/ui/callout";
+import { InfoHint } from "@/components/ui/info-hint";
 import { ErrorState } from "@/components/ui/states";
 import { Markdown } from "@/components/markdown";
 import { DateField } from "@/components/ui/date-field";
@@ -304,12 +305,17 @@ function CityFinder({
 
   return (
     <div className="space-y-1.5">
-      <label
-        htmlFor={inputId}
-        className="block text-sm font-medium text-foreground"
-      >
-        Find a city
-      </label>
+      <div className="flex items-center gap-1.5">
+        <label
+          htmlFor={inputId}
+          className="block text-sm font-medium text-foreground"
+        >
+          Find a City
+        </label>
+        <InfoHint label="About Find a City" textId={`${inputId}-hint`}>
+          Fills the three fields below. You can also type them by hand.
+        </InfoHint>
+      </div>
       <div className="space-y-2">
         <Input
           id={inputId}
@@ -359,9 +365,9 @@ function CityFinder({
           </ul>
         )}
       </div>
-      <p id={`${inputId}-hint`} className="text-xs text-muted-foreground">
+      <span id={`${inputId}-hint`} className="sr-only">
         Fills the three fields below. You can also type them by hand.
-      </p>
+      </span>
     </div>
   );
 }
@@ -495,7 +501,7 @@ export function VacancyEditor({
     <Modal
       open
       onClose={onClose}
-      title={readOnly ? "Vacancy Advert" : drafted ? "Review the draft" : "Edit Vacancy"}
+      title={readOnly ? "Vacancy Advert" : drafted ? "Review Draft" : "Edit Vacancy"}
       description="Nothing is public until you open the role and publish it to the careers page."
       size="xl"
       headerRight={
@@ -529,10 +535,17 @@ export function VacancyEditor({
         {/* A template draft is real, editable content — but it says less than a
             model would, and the person reading it should know which they have. */}
         {drafted === "template" && (
-          <Callout tone="warn" title="No AI wrote this">
-            No provider was reachable, so the draft was built from your answers
-            alone. It says less than a model would — read it closely before you
-            publish.
+          <Callout
+            tone="warn"
+            title="No AI wrote this"
+            action={
+              <InfoHint label="About a draft written without AI">
+                No provider was reachable, so the draft was built from your
+                answers alone. It says less than a model would.
+              </InfoHint>
+            }
+          >
+            Read it closely before you publish.
           </Callout>
         )}
 
@@ -555,10 +568,10 @@ export function VacancyEditor({
         <div className="grid gap-4 sm:grid-cols-2">
           <Field
             label={tr("Department")}
-            hint={tr("From your organisation chart: People & HR › Organisation.")}
+            about={tr("From your organisation chart: People & HR › Organisation.")}
             htmlFor="vacancy-department"
           >
-            <DepartmentSelect id="vacancy-department" value={dept} onChange={setDept} />
+            <DepartmentSelect id="vacancy-department" value={dept} onChange={setDept} placeholder={tr("None")} />
           </Field>
           <Field label={tr("Employment Type")}>
             <Input
@@ -582,23 +595,24 @@ export function VacancyEditor({
             <Select
               value={f.work_mode}
               onValueChange={(v) => set("work_mode", v)}
-              placeholder="—"
+              placeholder={tr("Not set")}
               options={WORK_MODES.map((m) => ({ value: m, label: m }))}
             />
           </Field>
-          <Field label="Working Hours" hint="As the advert states them.">
+          <Field label="Working Hours">
             <Input
-              placeholder="9am–5pm, Mon–Fri"
+              placeholder="9am to 5pm, Mon to Fri"
               value={f.working_hours}
               onChange={(e) => set("working_hours", e.target.value)}
             />
           </Field>
-          <Field label={tr("Probation")} hint="Months. Blank if there is none.">
+          <Field label={tr("Probation")} about="In months. Blank if there is none.">
             <Input
               type="number"
               min={0}
               max={24}
               inputMode="numeric"
+              placeholder="Months"
               value={f.probation_months}
               onChange={(e) => set("probation_months", e.target.value)}
             />
@@ -612,9 +626,9 @@ export function VacancyEditor({
         <div className="grid gap-4 sm:grid-cols-3">
           {(
             [
-              ["days_on_site", "Days on-site"],
-              ["days_off_site", "Days off-site"],
-              ["days_off", "Days off"],
+              ["days_on_site", "Days On-Site"],
+              ["days_off_site", "Days Off-Site"],
+              ["days_off", "Days Off"],
             ] as const
           ).map(([key, label]) => (
             <Field key={key} label={label}>
@@ -664,14 +678,14 @@ export function VacancyEditor({
         <div className="grid gap-4 sm:grid-cols-3">
           <Field
             label="Location Line"
-            hint="Optional. Overrides the three fields above on the careers page."
+            about="Optional. Overrides the three fields above on the careers page."
           >
             <Input
               value={f.location}
               onChange={(e) => set("location", e.target.value)}
             />
           </Field>
-          <Field label="Positions" hint="How many people you're hiring.">
+          <Field label="Positions">
             <Input
               type="number"
               min={1}
@@ -680,11 +694,12 @@ export function VacancyEditor({
               onChange={(e) => set("headcount", e.target.value)}
             />
           </Field>
-          <Field label="Minimum Experience" hint="Years.">
+          <Field label="Minimum Experience">
             <Input
               type="number"
               min={0}
               inputMode="numeric"
+              placeholder="Years"
               value={f.experience_years_min}
               onChange={(e) => set("experience_years_min", e.target.value)}
             />
@@ -693,7 +708,7 @@ export function VacancyEditor({
 
         <div className="grid gap-4 sm:grid-cols-2">
           <Field
-            label={`Salary from${vacancy.salary_currency ? ` (${vacancy.salary_currency}/month)` : ""}`}
+            label={`Salary From${vacancy.salary_currency ? ` (${vacancy.salary_currency}/month)` : ""}`}
           >
             <Input
               type="number"
@@ -704,7 +719,7 @@ export function VacancyEditor({
             />
           </Field>
           <Field
-            label={`Salary to${vacancy.salary_currency ? ` (${vacancy.salary_currency}/month)` : ""}`}
+            label={`Salary To${vacancy.salary_currency ? ` (${vacancy.salary_currency}/month)` : ""}`}
             error={
               bandInverted
                 ? "The top of the band must not be below the bottom."
@@ -725,7 +740,6 @@ export function VacancyEditor({
           <div className="grid gap-4 sm:grid-cols-2">
             <Field
               label="Target Start Date"
-              hint="When you want them in the seat."
             >
               <DateField
                 value={f.target_start_date}
@@ -737,7 +751,7 @@ export function VacancyEditor({
                 checked={salaryHidden}
                 onCheckedChange={setSalaryHidden}
                 label="Keep the salary confidential"
-                hint="The band stays on the record for payroll and AI scoring; the careers page omits it entirely."
+                about="The band stays on the record for payroll and AI scoring. The careers page omits it entirely."
               />
             </div>
           </div>
@@ -747,7 +761,7 @@ export function VacancyEditor({
             told to whoever set it. */}
           <fieldset className="space-y-2 rounded-[10px] border p-3">
             <legend className="px-1 text-sm font-medium text-foreground">
-              Require from applicants
+              Require from Applicants
             </legend>
             <Checkbox
               checked={apply.require_cover_letter}
@@ -767,14 +781,15 @@ export function VacancyEditor({
 
           <Field
             label={tr("Skills")}
-            hint="Comma separated. These are what the AI scores applicants against."
+            about="These are what the AI scores applicants against."
           >
             <Input
+              placeholder="Comma separated"
               value={f.skills}
               onChange={(e) => set("skills", e.target.value)}
             />
           </Field>
-          <Field label="Closing Date" hint="Shown on the careers page.">
+          <Field label="Closing Date" about="Shown on the careers page.">
             <DateField
               value={f.closes_on}
               onChange={(iso) => set("closes_on", iso)}
@@ -784,12 +799,18 @@ export function VacancyEditor({
 
         <div className="space-y-1.5">
           <div className="flex items-center justify-between">
-            <span
-              className="block text-sm font-medium text-foreground"
-              id={advertLabelId}
-            >
-              The advert
-            </span>
+            <div className="flex items-center gap-1.5">
+              <span
+                className="block text-sm font-medium text-foreground"
+                id={advertLabelId}
+              >
+                Advert
+              </span>
+              <InfoHint label="About the advert">
+                Markdown: headings, <code>**bold**</code> and{" "}
+                <code>- bullets</code> render on the careers page.
+              </InfoHint>
+            </div>
             {/* @access:open switches the advert box between preview and typing; it writes nothing (Save does, and Save is drawn only for MOD-11 edit) */}
             {!readOnly && (
               <Button
@@ -818,10 +839,6 @@ export function VacancyEditor({
               onChange={(e) => set("description", e.target.value)}
             />
           )}
-          <p className="text-xs text-muted-foreground">
-            Markdown — headings, <code>**bold**</code> and{" "}
-            <code>- bullets</code> render on the careers page.
-          </p>
         </div>
 
         {error && <ErrorState message={error} />}

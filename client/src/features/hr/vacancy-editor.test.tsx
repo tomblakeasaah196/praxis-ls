@@ -108,7 +108,7 @@ describe("the vacancy editor", () => {
   it("warns, in full, when no model was reachable", async () => {
     view({ ...DRAFT, ai_provider: "template" });
     expect(await screen.findByText("No AI wrote this")).toBeInTheDocument();
-    expect(screen.getByText(/read it closely before you publish/)).toBeInTheDocument();
+    expect(screen.getByText(/Read it closely before you publish/)).toBeInTheDocument();
   });
 
   it("previews the advert as the markdown the careers page renders", async () => {
@@ -145,7 +145,7 @@ describe("the vacancy editor", () => {
   it("refuses an inverted salary band on the field, not at the database", async () => {
     const user = userEvent.setup();
     view();
-    const top = screen.getByLabelText("Salary to (XAF/month)");
+    const top = screen.getByLabelText("Salary To (XAF/month)");
     await user.clear(top);
     await user.type(top, "1000");
 
@@ -160,7 +160,7 @@ describe("the vacancy editor", () => {
     const user = userEvent.setup();
     view();
     await user.type(screen.getByLabelText("Working Hours"), "9am–5pm, Mon–Fri");
-    await user.type(screen.getByLabelText("Days on-site"), "4");
+    await user.type(screen.getByLabelText("Days On-Site"), "4");
     await user.type(screen.getByLabelText("City"), "Douala");
     await user.click(screen.getByRole("button", { name: "Save" }));
 
@@ -178,7 +178,7 @@ describe("the vacancy editor", () => {
     const user = userEvent.setup();
     view({ ...DRAFT, working_hours: "9–5", days_on_site: 5 });
     await user.clear(screen.getByLabelText("Working Hours"));
-    await user.clear(screen.getByLabelText("Days on-site"));
+    await user.clear(screen.getByLabelText("Days On-Site"));
     await user.click(screen.getByRole("button", { name: "Save" }));
 
     // null, not undefined — undefined would be "leave it alone".
@@ -192,7 +192,7 @@ describe("the vacancy editor", () => {
     view();
     await user.clear(screen.getByLabelText("Location Line"));
     await user.clear(screen.getByLabelText("Minimum Experience"));
-    await user.clear(screen.getByLabelText("Salary from (XAF/month)"));
+    await user.clear(screen.getByLabelText("Salary From (XAF/month)"));
     await user.click(screen.getByRole("button", { name: "Save" }));
 
     const patch = updateVacancy.mock.calls[0][1];
@@ -245,7 +245,7 @@ describe("the vacancy editor", () => {
   it("fills city, region and country from the place search", async () => {
     const user = userEvent.setup();
     view();
-    await user.type(screen.getByLabelText("Find a city"), "douala");
+    await user.type(screen.getByLabelText("Find a City"), "douala");
     await user.click(await screen.findByText("Douala, Littoral, Cameroon"));
 
     // The country arrives as an ISO code; an advert wants the word, which the
@@ -259,7 +259,7 @@ describe("the vacancy editor", () => {
     const user = userEvent.setup();
     vacancyPlaceSearch.mockResolvedValue({ status: "NO_KEY", results: [], query: "d" });
     view();
-    await user.type(screen.getByLabelText("Find a city"), "douala");
+    await user.type(screen.getByLabelText("Find a City"), "douala");
 
     // A bare "no results" would turn an unconfigured provider into a recruiter
     // believing their own city does not exist.

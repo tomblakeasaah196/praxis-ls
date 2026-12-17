@@ -29,6 +29,7 @@ import { useCan, useCanUseModule } from "@/lib/route-access";
 import { money, num, dateFmt } from "@/lib/format";
 import * as api from "@/lib/hr-api";
 import { SuccessionPanel } from "./talent-pool";
+import { reviewStatusLabel } from "./appraisal-sources";
 
 /** The sub-tabs. A tab's LABEL is chrome; its VALUE is a URL. */
 export const APPRAISAL_TABS = ["appraisals", "succession"] as const;
@@ -43,14 +44,14 @@ const VIEW_PARAM = "view";
 
 const shell = pageShell.wide;
 const rate = (v: string | number | null | undefined) =>
-  v == null ? "—" : `${num(v)} / 5`;
+  v == null ? "" : `${num(v)} / 5`;
 
 function RewardBadge({ a }: { a: api.Appraisal }) {
   if (a.reward_status === "APPLIED")
     return <Pill tone="ok">Paid · {money(a.reward_amount)}</Pill>;
   if (a.reward_status === "PENDING")
     return <Pill tone="warn">Reward · {money(a.reward_amount)}</Pill>;
-  return <span className="micro">—</span>;
+  return null;
 }
 
 function RewardForm({
@@ -89,11 +90,16 @@ function RewardForm({
     <Modal
       open
       onClose={onClose}
-      title="Recommend reward"
-      description={`${appraisal.employee_name || "Employee"} · ${appraisal.period_code}. Added to gross next payroll run (taxable), then locked once paid.`}
+      title={tr("Recommend Reward")}
+      description={`${appraisal.employee_name || tr("Employee")} · ${appraisal.period_code}`}
     >
       <form className="space-y-4" onSubmit={submit}>
-        <Field label="Reward Amount (XAF)" required>
+        <Field
+          label={tr("Reward Amount (XAF)")}
+          required
+          about={tr("Added to gross pay at the next payroll run and taxed, then locked once paid.")}
+          aboutLabel={tr("About the reward")}
+        >
           <Input
             type="number"
             min="0"
@@ -117,10 +123,10 @@ function RewardForm({
             onClick={onClose}
             disabled={busy}
           >
-            Cancel
+            {tr("Cancel")}
           </Button>
           <Button type="submit" loading={busy} disabled={amount === "" || busy}>
-            Recommend reward
+            {tr("Recommend Reward")}
           </Button>
         </div>
       </form>
@@ -254,7 +260,7 @@ function RoundsPanel({
                   {trc(STAGE_LABEL[c.status], "state")}
                 </Pill>
                 <span className="text-xs text-muted-foreground">
-                  {dateFmt(c.starts_on)} – {dateFmt(c.ends_on)}
+                  {dateFmt(c.starts_on)} {tr("to")} {dateFmt(c.ends_on)}
                   {c.review_count
                     ? c.status === "OPEN"
                       ? ` · ${c.self_count ?? 0}/${c.review_count} ${tr("self-assessed")}`
@@ -302,17 +308,17 @@ function RoundsPanel({
                     onClick={() => onOpenReview(r.appraisal_review_id)}
                     className="flex items-center justify-between rounded-md px-2 py-1 text-sm hover:bg-accent"
                   >
-                    <span className="text-foreground">{r.employee_name || "—"}</span>
+                    <span className="text-foreground">{r.employee_name || ""}</span>
                     <span className="flex items-center gap-2">
                       {r.overall_score != null && <span className="num text-muted-foreground">{r.overall_score}</span>}
                       <Pill tone={r.status === "DISPUTED" ? "bad" : r.status === "ACKNOWLEDGED" ? "ok" : "mute"}>
-                        {r.status}
+                        {reviewStatusLabel(r.status)}
                       </Pill>
                     </span>
                   </button>
                 ))}
                 {!(reviews.data || []).length && !reviews.loading && (
-                  <p className="px-2 py-1 text-xs text-muted-foreground">No reviews opened for this round yet.</p>
+                  <p className="px-2 py-1 text-xs text-muted-foreground">{tr("No reviews in this round yet.")}</p>
                 )}
               </div>
             )}
@@ -339,11 +345,11 @@ function RatingsList({ canReward, onReward }: { canReward: boolean; onReward: (a
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="text-sm font-semibold text-foreground">
-                  {a.employee_name || a.employee_id?.slice(0, 8) || "—"}
+                  {a.employee_name || ""}
                 </span>
                 <span className="num text-xs text-muted-foreground">{a.period_code}</span>
               </div>
-              <div className="text-xs text-muted-foreground">{a.metric || "—"}</div>
+              <div className="text-xs text-muted-foreground">{a.metric || ""}</div>
             </div>
             <div className="flex flex-wrap items-center gap-3">
               <span className="num text-sm">{rate(a.rating)}</span>
@@ -353,14 +359,14 @@ function RatingsList({ canReward, onReward }: { canReward: boolean; onReward: (a
               <RewardBadge a={a} />
               {canReward &&
                 (a.reward_status === "APPLIED" ? (
-                  <span className="micro">locked</span>
+                  <span className="micro">{tr("Locked")}</span>
                 ) : (
                   <Button
                     size="sm"
                     variant={a.reward_status === "PENDING" ? "outline" : "default"}
                     onClick={() => onReward(a)}
                   >
-                    {a.reward_status === "PENDING" ? "Adjust reward" : "Recommend reward"}
+                    {a.reward_status === "PENDING" ? tr("Adjust Reward") : tr("Recommend Reward")}
                   </Button>
                 ))}
             </div>
@@ -390,7 +396,7 @@ export function AppraisalsPage() {
   return (
     <section className={shell}>
       <PageHeader
-        eyebrow={<HubCrumb area="Human Capital" to="/hr" />}
+        eyebrow={<HubCrumb area="People & HR" to="/hr" />}
         title={tr("Appraisals")}
         description="Rounds, self-assessments and manager ratings. A recommended reward is added to the employee's next payroll run."
         action={

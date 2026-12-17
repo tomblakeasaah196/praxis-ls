@@ -826,7 +826,7 @@ export function DisciplinePage() {
   return (
     <section className={shell}>
       <PageHeader
-        eyebrow={<HubCrumb area="Human Capital" to="/hr" />}
+        eyebrow={<HubCrumb area="People & HR" to="/hr" />}
         title={tr("Discipline")}
         description={tr("Raise a query, read the employee's answer, then sanction or close it, in one place. Suspensions and dismissals wait for the CEO's approval.")}
         action={

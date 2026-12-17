@@ -214,7 +214,7 @@ export function MailPanel({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-sm font-semibold text-foreground">{tr("Mail Trail")}</h2>
         {canEdit && canMail("create") && (
-          <Button size="sm" icon={<MailIcon width={16} height={16} />} disabled={!email} onClick={onWrite}>
+          <Button size="sm" variant="outline" icon={<MailIcon width={16} height={16} />} disabled={!email} onClick={onWrite}>
             {tr("Write Email")}
           </Button>
         )}
@@ -230,7 +230,7 @@ export function MailPanel({
         <EmptyState
           title={tr("No emails yet")}
           hint={tr("Nothing with this address in the mailboxes you can read.")}
-          action={canEdit && canMail("create") ? <Button size="sm" onClick={onWrite}>{tr("Write Email")}</Button> : undefined}
+          action={canEdit && canMail("create") ? <Button size="sm" variant="outline" onClick={onWrite}>{tr("Write Email")}</Button> : undefined}
         />
       )}
       <ul className="space-y-2">

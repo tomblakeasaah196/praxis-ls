@@ -44,6 +44,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { DateField } from "@/components/ui/date-field";
 import { CountrySelect } from "@/components/country-select";
 import { Callout } from "@/components/ui/callout";
+import { InfoHint } from "@/components/ui/info-hint";
 import { FileDrop } from "@/components/ui/file-drop";
 import { compressImage } from "@/lib/image-compress";
 import { VaultPreviewDialog, type VaultPreviewDocument } from "@/components/vault-preview-dialog";
@@ -52,6 +53,7 @@ import { useDebounced } from "@/lib/use-debounced";
 import { Pagination } from "@/components/ui/pagination";
 import { PAGE_SIZE } from "./my-hr-paged-state";
 import { money, dateFmt, enumLabel } from "@/lib/format";
+import { periodLabel } from "./payroll-shared";
 import * as api from "@/lib/hr-api";
 import { EmployeeWizard } from "./employee-wizard";
 import {
@@ -78,8 +80,11 @@ import { PageSettingsButton } from "@/components/page-settings-button";
 import { EmployeePapersSettingsDialog } from "./employee-papers-settings";
 import { PersonalAllowances } from "./leave-settings";
 import { EmployeePapersPanel } from "./employee-papers-panel";
+import { AddDocumentPanel } from "./employee-document-add";
 import { PAPERS_STATE_LABEL, PAPERS_STATE_TONE } from "./employee-papers-model";
 
+/** No paper is marked Required when a filed document is being corrected. */
+const NO_CODES: ReadonlySet<string> = new Set();
 const shell = pageShell.wide;
 /** The lifecycle (12763). PENDING is `warn` rather than `mute` on purpose: a
  *  record nobody has put into service is a queue item, not a neutral state. */
@@ -197,21 +202,27 @@ function ReadinessPanel({
   return (
     <div className="rounded-xl border bg-card p-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
+        <div className="flex items-center gap-1.5">
           <h4 className="text-sm font-semibold text-foreground">
             {ready ? tr("Ready for a contract") : tr("Not contract-ready yet")}
           </h4>
-          <p className="mt-0.5 micro">
+          <InfoHint label={tr("About contract readiness")}>
             {ready
               ? tr("Every fact a work contract states is on this record.")
               : tr(
                   "A contract generated now would have gaps where these facts belong.",
                 )}
-          </p>
+            {nice.length > 0 && (
+              <>
+                {" "}
+                {tr("Also worth having:")} {nice.map((m) => tr(m.label)).join(", ")}.
+              </>
+            )}
+          </InfoHint>
         </div>
         {!ready && onFix && (
           <Button size="sm" variant="outline" onClick={onFix}>
-            Fill them in
+            Fill Them In
           </Button>
         )}
       </div>
@@ -240,17 +251,20 @@ function ReadinessPanel({
           ))}
         </div>
       )}
-      {nice.length > 0 && (
-        <p className="mt-2 micro">
-          {tr("Also worth having:")} {nice.map((m) => tr(m.label)).join(", ")}.
-        </p>
-      )}
     </div>
   );
 }
 
-/** A read-only fact. `—` for a blank, so the shape of the record is visible
- *  and a gap is something you can see rather than something you infer. */
+/** What `dateFmt` and `money` return for nothing. Compared, never printed. */
+const EMPTY_GLYPH = "\u2014";
+const blankIfEmpty = (text: string) => (text === EMPTY_GLYPH ? "" : text);
+/** A day, or blank when there is none. */
+const day = (d: unknown) => (d ? blankIfEmpty(dateFmt(d)) : "");
+/** An amount, or blank when there is none. */
+const cash = (v: unknown) => blankIfEmpty(money(v));
+
+/** A read-only fact. A blank value prints nothing (UX-01: no dash on screen);
+ *  the label stays, so the shape of the record is still visible. */
 function Fact({
   label,
   value,
@@ -258,15 +272,16 @@ function Fact({
   label: string;
   value?: React.ReactNode | null;
 }) {
+  // The format helpers answer an empty date with their placeholder glyph.
   const empty =
-    value === null || value === undefined || value === "" || value === false;
+    value === null || value === undefined || value === "" || value === false || value === EMPTY_GLYPH;
   return (
     <div>
       <dt className="micro">{tr(label)}</dt>
       <dd
         className={`text-sm ${empty ? "text-muted-foreground" : "text-foreground"}`}
       >
-        {empty ? "—" : value}
+        {empty ? "" : value}
       </dd>
     </div>
   );
@@ -293,7 +308,7 @@ export function ProfilePanel({ e }: { e: api.Employee }) {
           <Fact label="Civility" value={e.civility && enumLabel(e.civility)} />
           <Fact label="Gender" value={e.gender && enumLabel(e.gender)} />
           <Fact label="Maiden name" value={e.maiden_name} />
-          <Fact label="Date of birth" value={dateFmt(e.date_of_birth)} />
+          <Fact label="Date of birth" value={day(e.date_of_birth)} />
           <Fact label="Place of birth" value={e.place_of_birth} />
           <Fact label="Father's name" value={e.father_name} />
           <Fact label="Mother's name" value={e.mother_name} />
@@ -306,16 +321,16 @@ export function ProfilePanel({ e }: { e: api.Employee }) {
         </>,
       )}
       {group(
-        "Identity document",
+        "Identity Document",
         <>
           <Fact
             label="Type"
             value={e.id_document_type && enumLabel(e.id_document_type)}
           />
           <Fact label="Number" value={e.id_document_number} />
-          <Fact label="Issued on" value={dateFmt(e.id_document_issued_on)} />
+          <Fact label="Issued on" value={day(e.id_document_issued_on)} />
           <Fact label="Issued at" value={e.id_document_issued_at} />
-          <Fact label="Expires on" value={dateFmt(e.id_document_expires_on)} />
+          <Fact label="Expires on" value={day(e.id_document_expires_on)} />
         </>,
       )}
       {group(
@@ -337,7 +352,7 @@ export function ProfilePanel({ e }: { e: api.Employee }) {
         </>,
       )}
       {group(
-        "The engagement",
+        "The Engagement",
         <>
           <Fact label="Employer" value={e.entity_name} />
           <Fact label="Department" value={e.department} />
@@ -351,11 +366,11 @@ export function ProfilePanel({ e }: { e: api.Employee }) {
             label="Line manager"
             value={
               e.manager_name
-                ? `${e.manager_name}${e.manager_job_title ? ` — ${e.manager_job_title}` : ""}`
+                ? `${e.manager_name}${e.manager_job_title ? `, ${e.manager_job_title}` : ""}`
                 : null
             }
           />
-          <Fact label="Start date" value={dateFmt(e.hired_on)} />
+          <Fact label="Start date" value={day(e.hired_on)} />
           <Fact label="Probation" value={e.probation_months && `${e.probation_months} months`} />
           <Fact label="Place of work" value={e.place_of_work} />
           <Fact label="Working hours" value={e.working_hours} />
@@ -417,6 +432,8 @@ function DocumentsPanel(props: {
   const [error, setError] = React.useState<string | null>(null);
   const [confirm, confirmDialog] = useConfirm();
   const [preview, setPreview] = React.useState<VaultPreviewDocument | null>(null);
+  // Correcting a filed document's number or dates (lead, 17/12/2026).
+  const [editingDoc, setEditingDoc] = React.useState<api.EmployeeDocument | null>(null);
   // Adding and removing a staff document is `edit` on employees (MOD-02).
   const can = useCan("MOD-02");
   const toast = useToast();
@@ -473,7 +490,7 @@ function DocumentsPanel(props: {
       body: tr(
         "It stops showing here. The record and any scan are retained for audit.",
       ),
-      confirmLabel: tr("Remove document"),
+      confirmLabel: tr("Remove Document"),
       destructive: true,
     });
     if (!ok) return;
@@ -587,6 +604,16 @@ function DocumentsPanel(props: {
                   </Button>
                 )}
                 {can("edit") && (
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    aria-label={tv("Edit {{name}}", { name: d.document_type_name || d.title || tr("Document") })}
+                    onClick={() => setEditingDoc(d)}
+                  >
+                    {tr("Edit")}
+                  </Button>
+                )}
+                {can("edit") && (
                   <Button size="sm" variant="ghost" onClick={() => remove(d)}>
                     {tr("Remove")}
                   </Button>
@@ -598,6 +625,19 @@ function DocumentsPanel(props: {
       </MiniTable>
 
       {confirmDialog}
+      {editingDoc && (
+        <AddDocumentPanel
+          employeeId={employeeId}
+          editing={editingDoc}
+          initialCode={editingDoc.document_type_code || null}
+          missing={NO_CODES}
+          onClose={() => setEditingDoc(null)}
+          onSaved={() => {
+            setEditingDoc(null);
+            onChanged();
+          }}
+        />
+      )}
       <VaultPreviewDialog document={preview} onClose={() => setPreview(null)} />
     </div>
   );
@@ -667,7 +707,7 @@ function PayPanel({
       body: tr(
         "It stops counting toward the gross from now on. Past payslips are unaffected.",
       ),
-      confirmLabel: tr("Remove allowance"),
+      confirmLabel: tr("Remove Allowance"),
       destructive: true,
     });
     if (!ok) return;
@@ -700,8 +740,8 @@ function PayPanel({
               {tr("Base salary")}
             </span>
           </Td>
-          <Td>—</Td>
-          <Td r>{money(pay?.base_salary ?? null)}</Td>
+          <Td></Td>
+          <Td r>{cash(pay?.base_salary)}</Td>
           {canEdit && <Td></Td>}
         </tr>
         {lines.map((a) => (
@@ -714,7 +754,7 @@ function PayPanel({
               </span>
             </Td>
             <Td>{enumLabel(a.kind || "")}</Td>
-            <Td r>{money(a.amount)}</Td>
+            <Td r>{cash(a.amount)}</Td>
             {canEdit && (
               <Td r>
                 <Button size="sm" variant="ghost" onClick={() => remove(a)}>
@@ -732,7 +772,7 @@ function PayPanel({
           </Td>
           <Td></Td>
           <Td r>
-            <span className="font-semibold">{money(pay?.monthly_gross ?? null)}</span>
+            <span className="font-semibold">{cash(pay?.monthly_gross)}</span>
           </Td>
           {canEdit && <Td></Td>}
         </tr>
@@ -806,13 +846,13 @@ function PayPanel({
                 disabled={!label.trim() || !amount || busy}
                 onClick={add}
               >
-                Add allowance
+                Add Allowance
               </Button>
             </div>
           </div>
         ) : (
           <Button variant="outline" onClick={() => setAdding(true)}>
-            Add an allowance
+            Add an Allowance
           </Button>
         ))}
       {confirmDialog}
@@ -855,7 +895,7 @@ function DriverLicenceFields({
   return (
     <fieldset className="space-y-4 rounded-lg border border-warn/40 p-4">
       <legend className="flex items-center gap-2 px-1 text-sm font-medium text-foreground">
-        {tr("Driving licence")}
+        {tr("Driving Licence")}
         {existing?.has_file ? (
           <Pill tone="ok">{tr("Scan on file")}</Pill>
         ) : (
@@ -888,7 +928,7 @@ function DriverLicenceFields({
           their hand. */}
       <Field
         label={tr("Scan of the Licence")}
-        hint={tr("Optional here — it can be attached later from Documents.")}
+        hint={tr("Optional here. Attach it later from Documents.")}
       >
         <FileDrop
           file={value.file}
@@ -896,7 +936,7 @@ function DriverLicenceFields({
           uploadSuccess={uploadSuccess}
           onPick={(file) => onChange({ file })}
           accept="image/png,image/jpeg,image/webp,application/pdf"
-          hint={tr("PNG, JPG, WebP or PDF — up to 6 MB.")}
+          hint={tr("PNG, JPG, WebP or PDF, up to 6 MB.")}
           error={fileTooLarge(value.file)}
         />
       </Field>
@@ -980,9 +1020,9 @@ export function LiveCopyNotice({ employee }: { employee: api.Employee }) {
   return (
     <div className="mt-3">
       <Callout tone="info" title={tr("A real employee, copied from Live")}>
-        {tr(
-          "Changes you make in Test stay in Test. The next change to this person in Live replaces this copy, and nothing you do here ever reaches Live.",
-        )}
+        <span className="mt-0.5 block">
+          {tr("Edits stay in Test. The next change to this person in Live replaces this copy.")}
+        </span>
       </Callout>
     </div>
   );
@@ -1174,7 +1214,7 @@ export function EditEmployeeForm({
                 value={f.civility}
                 onChange={(e) => set("civility", e.target.value)}
               >
-                <option value="">—</option>
+                <option value="" />
                 {CIVILITIES.map((c) => (
                   <option key={c.value} value={c.value}>
                     {tr(c.label)}
@@ -1193,7 +1233,7 @@ export function EditEmployeeForm({
                 value={f.gender}
                 onChange={(e) => set("gender", e.target.value)}
               >
-                <option value="">—</option>
+                <option value="" />
                 {GENDERS.map((g) => (
                   <option key={g.value} value={g.value}>
                     {tr(g.label)}
@@ -1206,7 +1246,7 @@ export function EditEmployeeForm({
                 value={f.marital_status}
                 onChange={(e) => set("marital_status", e.target.value)}
               >
-                <option value="">—</option>
+                <option value="" />
                 {MARITAL_STATUSES.map((m) => (
                   <option key={m.value} value={m.value}>
                     {tr(m.label)}
@@ -1380,7 +1420,7 @@ export function EditEmployeeForm({
                 value={f.entity_id}
                 onChange={(e) => set("entity_id", e.target.value)}
               >
-                <option value="">—</option>
+                <option value="" />
                 {(entities || []).map((en) => (
                   <option key={en.entity_id} value={en.entity_id}>
                     {en.legal_name || en.entity_id.slice(0, 8)}
@@ -1445,7 +1485,7 @@ export function EditEmployeeForm({
                 selectedLabel={employee.manager_name || null}
                 note={
                   staff.truncated
-                    ? tr("Showing the first matches — type a name to narrow.")
+                    ? tr("Showing the first matches. Type a name to narrow.")
                     : null
                 }
                 onChange={(emp) => setReportsTo(emp ? emp.employee_id : "")}
@@ -1487,7 +1527,7 @@ export function EditEmployeeForm({
             </Field>
             <Field
               label={tr("NIU")}
-              hint="Tax number — the DIPE return and the payslip both quote it."
+              hint="Tax number, quoted on the DIPE return and the payslip."
             >
               <Input
                 value={f.niu}
@@ -1512,9 +1552,8 @@ export function EditEmployeeForm({
             checked={f.is_driver}
             onCheckedChange={(v) => set("is_driver", v)}
             label={tr("This person drives")}
-            hint={tr(
-              "Puts them in the fleet dispatch pool. Their driving licence is required once this is ticked.",
-            )}
+            about={tr("Puts them in the fleet dispatch pool. Their driving licence is required once this is ticked.")}
+            aboutLabel={tr("About drivers")}
           />
           {/* Revealed by the box, not sitting there greyed out: for everyone who
               does not drive these are three permanently empty fields in the
@@ -1610,10 +1649,12 @@ export function EditEmployeeForm({
         {licenceGap && (
           <Callout
             tone="bad"
-            title={tr("This person drives — their licence is required.")}
+            title={tr("This person drives, so their licence is required.")}
           >
-            {tr("Still needed:")}{" "}
-            {licenceGap.map((k) => tr(LICENCE_FIELD_LABEL[k] ?? k)).join(", ")}.
+            <span className="mt-0.5 block">
+              {tr("Still needed:")}{" "}
+              {licenceGap.map((k) => tr(LICENCE_FIELD_LABEL[k] ?? k)).join(", ")}.
+            </span>
           </Callout>
         )}
         <div className="flex justify-end gap-2 pt-2">
@@ -1626,7 +1667,7 @@ export function EditEmployeeForm({
             Cancel
           </Button>
           <Button type="submit" loading={busy} disabled={!canSave}>
-            Save changes
+            Save Changes
           </Button>
         </div>
       </form>
@@ -1886,7 +1927,7 @@ export function EmployeeDetail({
             <p className="mt-1 text-sm text-muted-foreground">
               {[employee.job_title, employee.department, employee.entity_name]
                 .filter(Boolean)
-                .join(" · ") || "—"}
+                .join(" · ")}
             </p>
             <p className="mt-0.5 micro">
               {[
@@ -1937,7 +1978,7 @@ export function EmployeeDetail({
                   variant="outline"
                   onClick={() => navigate("/control/users")}
                 >
-                  Open their account
+                  Open Their Account
                 </Button>
               ) : (
                 /* Not offered in Test mode, and that is not a limitation of
@@ -1946,20 +1987,27 @@ export function EmployeeDetail({
                    counterpart there to attach a login to; the create used to
                    get as far as a foreign-key violation. Saying so on the
                    button beats saying it in a 422 four fields later. */
-                <Button
-                  size="sm"
-                  disabled={inSandbox}
-                  title={
-                    inSandbox
-                      ? "Logins are always live — switch out of Test mode to provision one."
-                      : undefined
-                  }
-                  onClick={() =>
-                    navigate(`/control/users?provision=${eid}`)
-                  }
-                >
-                  {inSandbox ? "Provision account (live only)" : "Provision account"}
-                </Button>
+                <span className="flex items-center gap-1">
+                  <Button
+                    size="sm"
+                    disabled={inSandbox}
+                    title={
+                      inSandbox
+                        ? tr("Logins are always live. Switch out of Test mode to provision one.")
+                        : undefined
+                    }
+                    onClick={() =>
+                      navigate(`/control/users?provision=${eid}`)
+                    }
+                  >
+                    Provision Account
+                  </Button>
+                  {inSandbox && (
+                    <InfoHint label={tr("About provisioning in Test")}>
+                      {tr("Logins are always live. Switch out of Test mode to provision one.")}
+                    </InfoHint>
+                  )}
+                </span>
               ))}
           </div>
         </div>
@@ -2094,8 +2142,8 @@ export function EmployeeDetail({
                     {enumLabel(c.status)}
                   </Pill>
                 </Td>
-                <Td>{dateFmt(c.effective_on)}</Td>
-                <Td>{c.end_on ? dateFmt(c.end_on) : ""}</Td>
+                <Td>{day(c.effective_on)}</Td>
+                <Td>{day(c.end_on)}</Td>
                 <Td>
                   <div className="flex items-center justify-end gap-2">
                     {c.pdf_vault_id && <Pill tone="ok">{tr("Signed")}</Pill>}
@@ -2139,19 +2187,19 @@ export function EmployeeDetail({
               <Th>{tr("Period")}</Th>
               <Th>{tr("Status")}</Th>
               <Th r>Gross</Th>
-              <Th r>Net pay</Th>
+              <Th r>Net Pay</Th>
               <Th></Th>
             </>
           }
         >
           {pRows.map((p) => (
             <tr key={p.payroll_run_item_id}>
-              <Td>{p.period_code}</Td>
+              <Td>{periodLabel(p.period_code)}</Td>
               <Td>
                 <Pill tone="mute">{enumLabel(p.status)}</Pill>
               </Td>
-              <Td r>{money(p.gross)}</Td>
-              <Td r>{money(p.net_pay)}</Td>
+              <Td r>{cash(p.gross)}</Td>
+              <Td r>{cash(p.net_pay)}</Td>
               <Td>
                 <div className="flex justify-end">
                   <DocButton
@@ -2181,19 +2229,19 @@ export function EmployeeDetail({
         >
           {adRows.map((a) => (
             <tr key={a.salary_advance_id}>
-              <Td>{money(a.amount)}</Td>
-              <Td r>{money(a.recovered)}</Td>
+              <Td>{cash(a.amount)}</Td>
+              <Td r>{cash(a.recovered)}</Td>
               <Td r>
                 <span
                   className={Number(a.outstanding) > 0 ? "font-semibold" : ""}
                 >
-                  {money(a.outstanding)}
+                  {cash(a.outstanding)}
                 </span>
               </Td>
               <Td>
                 <span className="micro">
-                  {a.instalments} × {money(a.instalment_amount)} from{" "}
-                  {a.first_period_code}
+                  {a.instalments} × {cash(a.instalment_amount)} from{" "}
+                  {periodLabel(a.first_period_code)}
                 </span>
               </Td>
               <Td>
@@ -2231,8 +2279,8 @@ export function EmployeeDetail({
           {lRows.map((l) => (
             <tr key={l.leave_request_id}>
               <Td>{enumLabel(l.kind)}</Td>
-              <Td>{dateFmt(l.starts_on)}</Td>
-              <Td>{dateFmt(l.ends_on)}</Td>
+              <Td>{day(l.starts_on)}</Td>
+              <Td>{day(l.ends_on)}</Td>
               <Td>
                 <Pill tone={LEAVE_TONE[l.status] || "mute"}>
                   {enumLabel(l.status)}
@@ -2272,8 +2320,8 @@ export function EmployeeDetail({
                   {s.reason}
                 </span>
               </Td>
-              <Td r>{s.amount_xaf != null ? money(s.amount_xaf) : "—"}</Td>
-              <Td>{dateFmt(s.effective_date)}</Td>
+              <Td r>{cash(s.amount_xaf)}</Td>
+              <Td>{day(s.effective_date)}</Td>
               <Td>
                 <Pill tone={s.status === "ACTIVE" ? "bad" : "ok"}>
                   {enumLabel(s.status)}
@@ -2298,11 +2346,9 @@ export function EmployeeDetail({
           {apRows.map((a) => (
             <tr key={a.appraisal_id}>
               <Td>{a.period_code}</Td>
-              <Td>{a.metric || "—"}</Td>
-              <Td r>{a.rating ?? "—"}</Td>
-              <Td r>
-                {a.reward_amount != null ? money(a.reward_amount) : "—"}
-              </Td>
+              <Td>{a.metric || ""}</Td>
+              <Td r>{a.rating ?? ""}</Td>
+              <Td r>{cash(a.reward_amount)}</Td>
             </tr>
           ))}
         </MiniTable>
@@ -2408,7 +2454,7 @@ export function EmployeesPage() {
   return (
     <section className={shell}>
       <PageHeader
-        eyebrow={<HubCrumb area="Human Capital" to="/hr" />}
+        eyebrow={<HubCrumb area="People & HR" to="/hr" />}
         title={tr("Employees")}
         description={tr("Everyone on the staff. Pick a person for their full HR record and history.")}
         action={
@@ -2422,7 +2468,7 @@ export function EmployeesPage() {
                   {tr("Import")}
                 </Button>
               )}
-              <Button onClick={() => setCreating(true)}>New employee</Button>
+              <Button onClick={() => setCreating(true)}>New Employee</Button>
             </div>
           )
         }
@@ -2494,8 +2540,7 @@ export function EmployeesPage() {
                         {e.full_name || e.employee_id.slice(0, 8)}
                       </span>
                       <span className="block truncate micro">
-                        {[e.staff_no, e.job_title].filter(Boolean).join(" · ") ||
-                          "—"}
+                        {[e.staff_no, e.job_title].filter(Boolean).join(" · ")}
                       </span>
                     </span>
                     <span className="flex shrink-0 items-center gap-1">
@@ -2513,10 +2558,10 @@ export function EmployeesPage() {
                         }
                       >
                         {e.status
-                          ? enumLabel(e.status).slice(0, 5)
+                          ? enumLabel(e.status)
                           : e.is_active !== false
                             ? "Active"
-                            : "Susp."}
+                            : "Suspended"}
                       </Pill>
                     </span>
                   </IndexRow>

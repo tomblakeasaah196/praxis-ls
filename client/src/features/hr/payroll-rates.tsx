@@ -46,6 +46,8 @@ const RATE_LABEL: Record<string, string> = {
 };
 
 const s = (v: unknown) => (v == null ? "" : String(v));
+/** The rate in words, or a blank cell when there is none (UX-01: no dash on screen). */
+const rate = (c: Code | null) => (c ? rateLabel(c).replace(/^\u2014$/, "") : "");
 
 /** "From 01/01/2026", or "01/01/2026 to 31/12/2026" for a closed version. */
 function windowOf(v: Code): string {
@@ -86,7 +88,9 @@ export function PayrollRatesModal({ open, onClose }: { open: boolean; onClose: (
         <div className="space-y-3">
           {!mayEdit && (
             <Callout tone="info" title={tr("Read only")}>
-              {tr("A rate is changed by someone who may edit the Tax screen.")}
+              <span className="mt-0.5 block">
+                {tr("A rate is changed by someone who may edit the Tax screen.")}
+              </span>
             </Callout>
           )}
           <Table>
@@ -109,9 +113,8 @@ export function PayrollRatesModal({ open, onClose }: { open: boolean; onClose: (
                     <TR>
                       <TD>
                         <div className="font-medium">{tr(RATE_LABEL[code] ?? code)}</div>
-                        <div className="micro text-muted-foreground">{code}</div>
                       </TD>
-                      <TD className="num">{rateLabel(current)}</TD>
+                      <TD className="num">{rate(current)}</TD>
                       <TD>{current ? windowOf(current) : ""}</TD>
                       <TD className="text-muted-foreground">{s(current?.legal_reference)}</TD>
                       <TD className="text-right">
@@ -144,7 +147,7 @@ export function PayrollRatesModal({ open, onClose }: { open: boolean; onClose: (
                           <TD>
                             <Pill tone="mute">{tr("Earlier")}</Pill>
                           </TD>
-                          <TD className="num">{rateLabel(v)}</TD>
+                          <TD className="num">{rate(v)}</TD>
                           <TD>{windowOf(v)}</TD>
                           <TD className="text-muted-foreground">{s(v.legal_reference)}</TD>
                           <TD />

@@ -125,9 +125,7 @@ export function LeaveSettingsPage() {
       key: "carry",
       label: tr("Carry-over"),
       render: (t) =>
-        grantOf(t) !== "monthly" ? (
-          <span className="text-muted-foreground">-</span>
-        ) : (num(t.max_carryover_days) ?? 0) > 0 ? (
+        grantOf(t) !== "monthly" ? null : (num(t.max_carryover_days) ?? 0) > 0 ? (
           <span className="num">{tv("Up to {{days}}", { days: dayWord(Number(t.max_carryover_days)) })}</span>
         ) : (
           <span className="text-muted-foreground">{tr("None")}</span>
@@ -137,7 +135,7 @@ export function LeaveSettingsPage() {
     {
       key: "doc",
       label: tr("Document"),
-      render: (t) => (t.requires_document ? tr("Required") : <span className="text-muted-foreground">-</span>),
+      render: (t) => (t.requires_document ? tr("Required") : null),
     },
     ...(canEdit
       ? [
@@ -201,7 +199,7 @@ export function LeaveSettingsPage() {
 
   return (
     <section className={pageShell.wide}>
-      <PageHeader eyebrow={<HubCrumb area="Human Capital" to="/hr" />} title={tr("Leave Settings")} />
+      <PageHeader eyebrow={<HubCrumb area="People & HR" to="/hr" />} title={tr("Leave Settings")} />
       {error && (
         <div className="mb-3">
           <ErrorState message={error} />

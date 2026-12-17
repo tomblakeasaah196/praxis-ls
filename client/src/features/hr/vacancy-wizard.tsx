@@ -198,9 +198,9 @@ export function VacancyWizard({
     if (Object.keys(answers).length && !drafting) {
       const ok = await confirm({
         title: "Leave the interview?",
-        body: "Your answers haven't been saved yet — you'd start again from the first question.",
-        confirmLabel: "Leave and lose them",
-        cancelLabel: "Stay here",
+        body: "Your answers haven't been saved yet. You'd start again from the first question.",
+        confirmLabel: "Leave Without Saving",
+        cancelLabel: "Stay Here",
         destructive: true,
       });
       if (!ok) return;
@@ -217,7 +217,7 @@ export function VacancyWizard({
       // promise is intentionally not awaited here — Modal's onClose is void.
       onClose={() => void close()}
       title={tr("New Vacancy")}
-      description="Answer a few questions — type or speak them — and AI writes the advert."
+      description="Answer a few questions, typed or spoken, and AI writes the advert."
       size="lg"
     >
       {/* Rendered INSIDE the wizard, but Radix portals it to the body and it
@@ -231,7 +231,7 @@ export function VacancyWizard({
           message={start.error}
           action={
             <Button size="sm" variant="outline" onClick={start.reload}>
-              Try again
+              Try Again
             </Button>
           }
         />
@@ -245,7 +245,7 @@ export function VacancyWizard({
           message="The interview questions couldn't be loaded."
           action={
             <Button size="sm" variant="outline" onClick={onBlankForm}>
-              Start from a blank form
+              Start from a Blank Form
             </Button>
           }
         />
@@ -306,7 +306,7 @@ export function VacancyWizard({
             </Button>
             {atEnd ? (
               <Button loading={drafting} disabled={busy} onClick={() => void draft()}>
-                Draft the whole vacancy with AI
+                Draft the Whole Vacancy with AI
               </Button>
             ) : (
               <Button
@@ -322,8 +322,7 @@ export function VacancyWizard({
 
           {drafting && (
             <p className="micro text-center">
-              Writing the advert, working out the department, the employment type and a
-              salary band. It saves as a draft — nothing is published.
+              Writing the advert. It saves as a draft and nothing is published.
             </p>
           )}
 
@@ -334,7 +333,7 @@ export function VacancyWizard({
               onClick={onBlankForm}
               className="text-xs text-muted-foreground underline-offset-2 hover:text-foreground hover:underline disabled:opacity-50"
             >
-              Skip the questions — start from a blank form
+              Skip the Questions and Use a Blank Form
             </button>
           </div>
         </div>

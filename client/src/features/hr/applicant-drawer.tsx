@@ -36,7 +36,7 @@ import { Callout } from "@/components/ui/callout";
 import { InfoHint } from "@/components/ui/info-hint";
 import { ErrorState, LoadingRow } from "@/components/ui/states";
 import { useResource, errMsg } from "@/lib/use-resource";
-import { dateFmt } from "@/lib/format";
+import { dateFmt, enumLabel } from "@/lib/format";
 import { cn } from "@/lib/cn";
 import * as api from "@/lib/hr-api";
 import { useCan } from "@/lib/route-access";
@@ -44,7 +44,7 @@ import { useCan } from "@/lib/route-access";
 const DIMENSION_LABEL: Record<string, string> = {
   skills: "Skills",
   experience: "Experience",
-  salary_fit: "Salary fit",
+  salary_fit: "Salary Fit",
   portfolio: "Portfolio",
 };
 
@@ -243,19 +243,36 @@ export function Assessment({
 
   return (
     <section className="rounded-xl border bg-card p-4">
-      <div className="flex items-start justify-between gap-3">
+      <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <h3 className="text-sm font-semibold text-foreground">{tr("AI Assessment")}</h3>
           <p className={cn("mt-0.5 text-sm", kind.warn ? "text-warn-ink" : "text-muted-foreground")}>
             {kind.text}
           </p>
         </div>
-        <div className="flex shrink-0 items-baseline gap-1">
+        <div className="flex shrink-0 items-center gap-3">
+          {/* The one action sits at the top, beside the figure, where it is seen
+              first (UX-01); its explanation is behind the ⓘ. */}
+          {withButton && (
+            <span className="flex items-center gap-1.5">
+              <Button
+                size="sm"
+                loading={busy}
+                onClick={run}
+                variant={provisional ? "default" : "outline"}
+              >
+                {provisional ? tr("Score with AI") : tr("Re-score")}
+              </Button>
+              <InfoHint label={tr("About Score with AI")}>
+                {tr("Opens the CV and scores it against the job description and your criteria. Takes a few seconds.")}
+              </InfoHint>
+            </span>
+          )}
           {/* Muted while provisional. The figure is the most persuasive thing on
               the panel and it has not read the CV yet: it should not look as
               settled as one that has. */}
           {scored ? (
-            <>
+            <span className="flex items-baseline gap-1">
               <span
                 className={cn(
                   "num text-2xl font-semibold",
@@ -265,7 +282,7 @@ export function Assessment({
                 {applicant.ai_score}
               </span>
               <span className="micro">{tr("match")}</span>
-            </>
+            </span>
           ) : null}
         </div>
       </div>
@@ -329,28 +346,13 @@ export function Assessment({
         </div>
       )}
 
-      <div className="mt-3 flex flex-wrap items-center gap-2">
-        {scored && (
+      {scored && (
+        <div className="mt-3 flex flex-wrap items-center gap-2">
           <Button size="sm" variant="ghost" aria-expanded={more} onClick={() => setMore((m) => !m)}>
             {more ? tr("Read Less") : tr("Read More")}
           </Button>
-        )}
-        {withButton && (
-          <>
-            <Button
-              size="sm"
-              loading={busy}
-              onClick={run}
-              variant={provisional ? "default" : "outline"}
-            >
-              {provisional ? tr("Score with AI") : tr("Re-score")}
-            </Button>
-            <InfoHint label={tr("About Score with AI")}>
-              {tr("Opens the CV and scores it against the job description and your criteria. Takes a few seconds.")}
-            </InfoHint>
-          </>
-        )}
-      </div>
+        </div>
+      )}
     </section>
   );
 }
@@ -422,13 +424,13 @@ export function Scorecard({
   return (
     <section className="rounded-xl border bg-card p-4">
       <div className="flex items-start justify-between gap-3">
-        <div>
-          <h3 className="flex items-center gap-1.5 text-sm font-semibold text-foreground">
-            Interview scorecard
-            <InfoHint label={tr("About the Interview Scorecard")}>
-              {tr("The same questions for every candidate for this role, which is what makes their scores comparable. Your overall rating is the average of these.")}
-            </InfoHint>
+        <div className="flex items-center gap-1.5">
+          <h3 className="text-sm font-semibold text-foreground">
+            Interview Scorecard
           </h3>
+          <InfoHint label={tr("About the Interview Scorecard")}>
+            {tr("The same questions for every candidate for this role, which is what makes their scores comparable. Your overall rating is the average of these.")}
+          </InfoHint>
         </div>
         <Button
           size="sm"
@@ -452,8 +454,7 @@ export function Scorecard({
         </div>
       ) : rows.length === 0 ? (
         <p className="mt-3 text-sm text-muted-foreground">
-          No questions yet. Draft a set with AI, then edit it. Every candidate
-          for this role gets the same list.
+          No questions yet. Draft a set with AI.
         </p>
       ) : (
         <ol className="mt-3 space-y-4">
@@ -574,11 +575,11 @@ export function ApplicantDrawer({
             )}
             <div className="mt-2 flex flex-wrap items-center gap-2">
               <Pill tone={STATUS_TONE[applicant.status] || "mute"}>
-                {applicant.status.replace("_", " ").toLowerCase()}
+                {enumLabel(applicant.status)}
               </Pill>
               {applicant.applied_at && (
                 <span className="micro">
-                  applied {dateFmt(applicant.applied_at)}
+                  Applied {dateFmt(applicant.applied_at)}
                 </span>
               )}
               {/* The document itself. This panel could report what a model made
@@ -602,7 +603,7 @@ export function ApplicantDrawer({
           </div>
           {/* Separate from the AI number and never combined with it. */}
           <div className="text-right">
-            <p className="micro">Your rating</p>
+            <p className="micro">Your Rating</p>
             <p className="num text-lg font-semibold text-foreground">
               {applicant.rating != null
                 ? `${Number(applicant.rating).toFixed(1)}/5`
@@ -624,7 +625,7 @@ export function ApplicantDrawer({
         {applicant.cover_note && (
           <section className="rounded-xl border bg-card p-4">
             <h3 className="mb-1 text-sm font-semibold text-foreground">
-              Covering note
+              Covering Note
             </h3>
             <p className="whitespace-pre-wrap text-sm text-muted-foreground">
               {applicant.cover_note}
@@ -699,14 +700,16 @@ export function CriteriaEditor({ vacancyId }: { vacancyId: string }) {
 
   return (
     <section className="rounded-xl border bg-card p-4">
-      <h3 className="text-sm font-semibold text-foreground">
-        Extra scoring criteria
-      </h3>
-      <p className="micro normal-case text-muted-foreground">
-        What else should the AI weigh, beyond the job description? Weights are
-        relative — a 3 counts three times a 1. Applies to every candidate for
-        this role from the next assessment onwards.
-      </p>
+      <div className="flex items-center gap-1.5">
+        <h3 className="text-sm font-semibold text-foreground">
+          Extra Scoring Criteria
+        </h3>
+        <InfoHint label="About extra scoring criteria">
+          What else the AI should weigh, beyond the job description. Weights are
+          relative: a 3 counts three times a 1. Applies to every candidate for
+          this role from the next assessment onwards.
+        </InfoHint>
+      </div>
 
       {rows.length > 0 && (
         <ul className="mt-3 divide-y divide-border rounded-lg border">
@@ -762,7 +765,7 @@ export function CriteriaEditor({ vacancyId }: { vacancyId: string }) {
           </div>
           <Field
             label="Guidance"
-            hint="Optional — told to the AI, not the candidate."
+            about="Optional. Told to the AI, not the candidate."
           >
             <Input
               value={f.guidance}
@@ -777,7 +780,7 @@ export function CriteriaEditor({ vacancyId }: { vacancyId: string }) {
             loading={busy}
             disabled={!f.label.trim() || busy}
           >
-            Add criterion
+            Add Criterion
           </Button>
         </form>
       )}

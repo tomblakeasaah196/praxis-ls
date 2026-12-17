@@ -950,10 +950,10 @@ check. Only you and HR see this page. You can also open it from your name at the
 | Part | What it shows |
 |---|---|
 | **Waiting on You** | What you have to do: a query to answer, a review to rate or answer, an advance to sign, a document HR asked for. **Nothing is waiting on you.** when there is none |
-| **Leave Left** | The days left of your annual leave. Press it to open [Leave](#ws-my-hr-leave) |
-| **Last Net Pay** | The net pay of your latest payslip, and its month. Press it to open [Pay](#ws-my-hr-pay) |
+| **Leave Left** | The days left of your annual leave, or **None yet**. Press it to open [Leave](#ws-my-hr-leave) |
+| **Last Net Pay** | The net pay of your latest payslip, and its month, or **None yet**. Press it to open [Pay](#ws-my-hr-pay) |
 | **Advance Owed** | What is still being taken back from your pay for an advance or another deduction. Press it to open [Pay](#ws-my-hr-pay) |
-| **Attendance This Month** | The days you came in out of the days you were expected and that have settled this month, such as *18 of 20 days*. Approved leave does not count against it. A dash until the month's first day has settled. Press it to open [Attendance](#ws-my-hr-attendance) |
+| **Attendance This Month** | The days you came in out of the days you were expected and that have settled this month, such as *18 of 20 days*. Approved leave does not count against it. **No data** until the month's first day has settled. Press it to open [Attendance](#ws-my-hr-attendance) |
 | **Request Leave** | Asks HR for leave ([Request Leave](#ws-request-leave)) |
 | **Request an Advance** | Asks HR for a salary advance ([Request an Advance](#ws-request-advance)) |
 
@@ -1139,7 +1139,7 @@ needs no document.
 | **All Years** | Shows one year only |
 | The type | The type of leave, such as *Annual leave* |
 | The status | **Requested** (HR has not answered), **Approved**, **Rejected**, **Cancelled** or **Taken**. A cancelled request shows why it was cancelled |
-| The dates | The first and last day, and the working days counted, such as *21 Dec 2026 → 24 Dec 2026, 4 days* |
+| The dates | The first and last day, and the working days counted, such as *21 Dec 2026 to 24 Dec 2026, 4 days* |
 | **Withdraw Request** | On a request HR has not answered yet |
 | **Cancel Leave** | On approved leave whose last day has not passed |
 
@@ -1215,7 +1215,7 @@ payslip opens by itself. Press **Apply My Signature** to confirm, or **Not Now**
 
 | Message | What it means | What to do |
 |---|---|---|
-| No payslip yet. It appears once your first payroll is approved. | No payroll has been approved for you yet. | Wait for your first payroll. |
+| No payslip yet. | No payroll has been approved for you yet. | Wait for your first payroll. |
 | No payslip matches that. | Nothing matches your search or year. | Clear **Search**, or choose **All Years**. |
 | Add your signature first. | You have no saved signature, and it is what confirms receipt. | Press **Open My Signature**, add it, then come back. |
 | You have already confirmed receipt of this payslip. | It is signed already. | Nothing. |
@@ -1325,8 +1325,7 @@ round is open, read your manager's ratings once they are released, and answer th
 | **Evidence** | The rating worked out from your records, such as your attendance or, for a sales KPI, the prospects you gained and turned into clients, with the figures behind it |
 | **Training worth considering** | KPIs that need work, and training sessions coming up |
 
-**Search** and **All Years** find a review. **No review yet. One appears when an appraisal round opens for
-you.** shows when you have none.
+**Search** and **All Years** find a review. **No review yet.** shows when you have none. One appears when an appraisal round opens for you.
 
 [Watch: your review](video:ws2-your-hr@04:00)
 

@@ -243,7 +243,7 @@ describe("the vacancy drafting interview", () => {
     // The last fixed card is now the last card: the draft button takes over and
     // the count tells the truth about the shorter interview.
     expect(
-      await screen.findByRole("button", { name: /Draft the whole vacancy with AI/ }),
+      await screen.findByRole("button", { name: /Draft the Whole Vacancy with AI/ }),
     ).toBeInTheDocument();
     expect(screen.getByText("Question 8 of 8")).toBeInTheDocument();
   });
@@ -256,7 +256,7 @@ describe("the vacancy drafting interview", () => {
     await answerFixedSet(user);
     await forward(user); // → follow-up 2, the last card
     await user.click(
-      await screen.findByRole("button", { name: /Draft the whole vacancy with AI/ }),
+      await screen.findByRole("button", { name: /Draft the Whole Vacancy with AI/ }),
     );
 
     expect(draftVacancy).toHaveBeenCalledWith({
@@ -331,7 +331,7 @@ describe("the vacancy drafting interview", () => {
       await answerFixedSet(user);
       await forward(user); // → the last follow-up
       await user.click(
-        await screen.findByRole("button", { name: /Draft the whole vacancy with AI/ }),
+        await screen.findByRole("button", { name: /Draft the Whole Vacancy with AI/ }),
       );
 
       expect(intakeFollowUps).toHaveBeenCalledWith(
@@ -351,7 +351,7 @@ describe("the vacancy drafting interview", () => {
     const { onBlankForm } = view();
     await user.click(
       await screen.findByRole("button", {
-        name: /Skip the questions — start from a blank form/,
+        name: /Skip the Questions and Use a Blank Form/,
       }),
     );
     expect(onBlankForm).toHaveBeenCalled();

@@ -489,7 +489,7 @@ describe("the driving licence", () => {
     await toDocuments(u);
     expect(screen.getByText("Driving licence")).toBeInTheDocument();
     expect(
-      screen.getByText(/Required — this person drives/i),
+      screen.getByText(/Required for a driver/i),
     ).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Save/i })).toBeDisabled();
     // A disabled Save with no sentence beside it is a dead end.

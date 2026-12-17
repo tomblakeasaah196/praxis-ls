@@ -250,7 +250,7 @@ function LapsingPanel({
             </span>
             <div className="flex items-center gap-2">
               <Pill tone={l.days_left <= 7 ? "bad" : "warn"}>
-                {l.days_left === 0 ? "today" : `${l.days_left} day(s)`}
+                {l.days_left === 0 ? "Today" : l.days_left === 1 ? "1 day" : `${l.days_left} days`}
               </Pill>
               <Button size="sm" variant="outline" onClick={() => onOpen(l.hr_contract_id)}>
                 Open
@@ -505,7 +505,7 @@ export function ContractsPage() {
   return (
     <section className={shell}>
       <PageHeader
-        eyebrow={<HubCrumb area="Human Capital" to="/hr" />}
+        eyebrow={<HubCrumb area="People & HR" to="/hr" />}
         title={tr("Contracts")}
         description="Issue and progress employee contracts through their lifecycle."
         action={

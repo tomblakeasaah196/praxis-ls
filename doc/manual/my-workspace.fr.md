@@ -1011,10 +1011,10 @@ Cette page n'est visible que par vous et par les RH. Vous pouvez aussi l'ouvrir 
 | Élément | Ce qu'il affiche |
 |---|---|
 | **Waiting on You** (« En attente de vous ») | Ce que vous avez à faire : une demande d'explication à laquelle répondre, une évaluation à noter ou à laquelle répondre, une avance à signer, un document demandé par les RH. **Nothing is waiting on you.** (« Rien ne vous attend. ») quand il n'y a rien |
-| **Leave Left** (« Congés restants ») | Les jours qui vous restent de congé annuel. Appuyez dessus pour ouvrir [Congés](#ws-my-hr-leave) |
-| **Last Net Pay** (« Dernier net à payer ») | Le salaire net de votre dernier bulletin de paie, et son mois. Appuyez dessus pour ouvrir [Rémunération](#ws-my-hr-pay) |
+| **Leave Left** (« Congés restants ») | Les jours qui vous restent de congé annuel, ou **None yet**. Appuyez dessus pour ouvrir [Congés](#ws-my-hr-leave) |
+| **Last Net Pay** (« Dernier net à payer ») | Le salaire net de votre dernier bulletin de paie, et son mois, ou **None yet**. Appuyez dessus pour ouvrir [Rémunération](#ws-my-hr-pay) |
 | **Advance Owed** (« Avance restant due ») | Ce qui est encore repris sur votre salaire pour une avance ou une autre retenue. Appuyez dessus pour ouvrir [Rémunération](#ws-my-hr-pay) |
-| **Attendance This Month** (« Présence ce mois-ci ») | Les jours où vous êtes venu sur les jours où vous étiez attendu et qui sont arrêtés ce mois-ci, par exemple *18 of 20 days*. Un congé approuvé ne compte pas contre vous. Un tiret tant que le premier jour du mois n'est pas arrêté. Appuyez dessus pour ouvrir [Présences](#ws-my-hr-attendance) |
+| **Attendance This Month** (« Présence ce mois-ci ») | Les jours où vous êtes venu sur les jours où vous étiez attendu et qui sont arrêtés ce mois-ci, par exemple *18 of 20 days*. Un congé approuvé ne compte pas contre vous. **No data** tant que le premier jour du mois n'est pas arrêté. Appuyez dessus pour ouvrir [Présences](#ws-my-hr-attendance) |
 | **Request Leave** (« Demander un congé ») | Demande un congé aux RH ([Demander un congé](#ws-request-leave)) |
 | **Request an Advance** (« Demander une avance ») | Demande une avance sur salaire aux RH ([Demander une avance](#ws-request-advance)) |
 
@@ -1212,7 +1212,7 @@ ancien, 25 à la fois.
 | **All Years** (« Toutes les années ») | N'affiche qu'une seule année |
 | Le type | Le type de congé, par exemple *Annual leave* |
 | Le statut | **Requested** (« Demandé ») (les RH n'ont pas répondu), **Approved** (« Approuvé »), **Rejected** (« Rejeté »), **Cancelled** (« Annulé ») ou **Taken** (« Pris »). Une demande annulée indique pourquoi elle l'a été |
-| Les dates | Le premier et le dernier jour, et les jours ouvrés comptés, par exemple *21 Dec 2026 → 24 Dec 2026, 4 days* |
+| Les dates | Le premier et le dernier jour, et les jours ouvrés comptés, par exemple *21 Dec 2026 to 24 Dec 2026, 4 days* |
 | **Withdraw Request** (« Retirer la demande ») | Sur une demande à laquelle les RH n'ont pas encore répondu |
 | **Cancel Leave** (« Annuler le congé ») | Sur un congé approuvé dont le dernier jour n'est pas passé |
 
@@ -1294,7 +1294,7 @@ signature ») pour confirmer, ou sur **Not Now** (« Plus tard ») pour le faire
 
 | Message | Ce qu'il signifie | Que faire |
 |---|---|---|
-| No payslip yet. It appears once your first payroll is approved. | Aucune paie n'a encore été approuvée pour vous. | Attendez votre première paie. |
+| No payslip yet. | Aucune paie n'a encore été approuvée pour vous. | Attendez votre première paie. |
 | No payslip matches that. | Rien ne correspond à votre recherche ou à l'année choisie. | Videz **Search**, ou choisissez **All Years**. |
 | Add your signature first. | Vous n'avez pas de signature enregistrée, et c'est elle qui confirme la réception. | Appuyez sur **Open My Signature** (« Ouvrir Ma signature »), ajoutez-la, puis revenez. |
 | You have already confirmed receipt of this payslip. | Il est déjà signé. | Rien. |
@@ -1416,8 +1416,7 @@ vous y répondez.
 | **Evidence** (« Preuves ») | La note calculée à partir de vos données, par exemple vos présences ou, pour un indicateur commercial, les prospects que vous avez gagnés et ceux devenus clients, avec les chiffres qui la justifient |
 | **Training worth considering** (« Formations à envisager ») | Les indicateurs à travailler, et les sessions de formation à venir |
 
-**Search** (« Rechercher ») et **All Years** (« Toutes les années ») trouvent une évaluation. **No review yet.
-One appears when an appraisal round opens for you.** s'affiche quand vous n'en avez aucune.
+**Search** (« Rechercher ») et **All Years** (« Toutes les années ») trouvent une évaluation. **No review yet.** s'affiche quand vous n'en avez aucune. Une évaluation apparaît quand une campagne s'ouvre pour vous.
 
 [Vidéo : votre évaluation](video:ws2-your-hr@04:00)
 
