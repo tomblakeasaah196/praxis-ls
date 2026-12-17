@@ -234,7 +234,10 @@ export type CashCount = {
   attested_at: string | null;
   custodian_user_id?: string | null;
   witness_user_id?: string | null;
+  /** A surplus, posted to the box on approval (Dr box / Cr 758). */
   adjustment_entry_id?: string | null;
+  /** A shortfall: the payment request recorded after the fact (15550). */
+  shortfall_request_id?: string | null;
   approved_by?: string | null;
   approved_at?: string | null;
 };
@@ -372,6 +375,32 @@ export const renderCashCountDocument = (cashCountId: string) =>
   tenant<{ cash_count: CashCount; document: IssuedDocument; doc_number: string }>(
     `${base}/cash-counts/${cashCountId}/document`, { method: "POST", body: {} },
   );
+
+/** Treasury › Reconciliation's queue across every account (MOD-83, §7.3). */
+export type WorkspaceAccount = {
+  treasury_account_id: string;
+  entity_id: string;
+  label: string;
+  kind: "BANK" | "CASH" | "MOMO" | string;
+  currency: string;
+  custodian_user_id: string | null;
+  float_limit: number | string | null;
+  category_code: string | null;
+  requires_custodian: boolean | null;
+  lines_to_match: number;
+  counts_to_attest: number;
+  counts_to_approve: number;
+  reconciliations_open: number;
+  last_reconciled_on: string | null;
+};
+export type Workspace = {
+  accounts: WorkspaceAccount[];
+  totals: { lines_to_match: number; counts_to_attest: number; counts_to_approve: number; reconciliations_open: number };
+  /** The account of the count a decision's link named (`?count=`). */
+  count_account_id: string | null;
+};
+export const workspace = (count?: string | null) =>
+  tenant<Workspace>(`${base}/workspace${count ? `?count=${encodeURIComponent(count)}` : ""}`);
 
 export const listCashCounts = (treasuryAccountId: string) =>
   tenant<CashCount[]>(`${base}/cash-counts?treasury_account_id=${encodeURIComponent(treasuryAccountId)}`);

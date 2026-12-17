@@ -326,6 +326,15 @@ d("treasury transfers (real Postgres)", () => {
 
   /* ── the board (§7.1) ─────────────────────────────────────────────────── */
 
+  test("the reconciliation workspace lists every account with what it waits on (§7.3)", async () => {
+    const recon = require("../../src/modules/master/reconciliation/reconciliation.service");
+    const w = await recon.workspace(client, {});
+    const row = w.accounts.find((a) => a.treasury_account_id === box.treasury_account_id);
+    expect(row).toMatchObject({ label: "Transfer test cash box", counts_to_attest: 0, counts_to_approve: 0, lines_to_match: 0 });
+    expect(Object.keys(w.totals).sort()).toEqual(["counts_to_approve", "counts_to_attest", "lines_to_match", "reconciliations_open"]);
+    expect(w.count_account_id).toBeNull();
+  });
+
   test("the Accounts board shows what is in transit, out of one account and into the other", () => isolated(async () => {
     const t = await approved({ source_account_id: bank.treasury_account_id, target_account_id: bank2.treasury_account_id, amount: 75000 });
     await transfers.send(client, { id: t.treasury_transfer_id, actor: checker });

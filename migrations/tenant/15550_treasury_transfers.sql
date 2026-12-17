@@ -190,6 +190,21 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql;
 
+-- ── Who raises and sends a transfer ─────────────────────────────────────────
+-- 15520 gave MOD-82 read and approve to the people who approve payment
+-- requests (the checkers). The makers are the people who keep treasury today,
+-- MOD-09 edit: they raise, change and send a transfer, and confirm its receipt
+-- (create, update, disburse), and do not approve it. A role that is both keeps
+-- the row 15520 gave it: ON CONFLICT DO NOTHING never widens a row a tenant
+-- may already have set, and a checker who cannot also raise keeps the two
+-- apart. Fresh tenants get the same from seed 9099996.
+INSERT INTO permission (role_id, module_key, can_create, can_read, can_update, can_delete, can_approve, can_disburse)
+SELECT p.role_id, 'MOD-82', true, true, true, false, false, true
+  FROM permission p
+ WHERE p.module_key = 'MOD-09'
+   AND p.can_update
+ON CONFLICT (role_id, module_key) DO NOTHING;
+
 -- DOWN
 -- -- The function as 15530 left it: re-run 15530 §8's CREATE OR REPLACE.
 -- DELETE FROM event_type WHERE key IN ('treasury_transfer.submitted',
@@ -198,3 +213,5 @@ $$ LANGUAGE plpgsql;
 -- ALTER TABLE cash_count DROP COLUMN IF EXISTS shortfall_request_id;
 -- -- A transfer that has posted keeps its entries; the table goes with its rows.
 -- DROP TABLE IF EXISTS treasury_transfer;
+-- -- The makers' grant (with seed 9099996): roles 15520 did not reach.
+-- DELETE FROM permission WHERE module_key = 'MOD-82' AND NOT can_approve;

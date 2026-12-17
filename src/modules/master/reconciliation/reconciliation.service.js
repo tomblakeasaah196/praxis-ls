@@ -1633,6 +1633,22 @@ const listReconciliations = (client, query = {}) => repo.listReconciliations(cli
   treasuryAccountId: query.treasury_account_id, limit: Math.min(Number(query.limit) || 24, 100),
 });
 const getReconciliation = (client, id) => repo.getReconciliation(client, id);
+/**
+ * Treasury › Reconciliation across every account (MOD-83, §7.3): what each one
+ * waits on, and, when a decision's link names a count, the account it is on.
+ */
+async function workspace(client, { count = null } = {}) {
+  const accounts = await repo.workspaceQueue(client);
+  const totals = accounts.reduce((t, a) => ({
+    lines_to_match: t.lines_to_match + a.lines_to_match,
+    counts_to_attest: t.counts_to_attest + a.counts_to_attest,
+    counts_to_approve: t.counts_to_approve + a.counts_to_approve,
+    reconciliations_open: t.reconciliations_open + a.reconciliations_open,
+  }), { lines_to_match: 0, counts_to_attest: 0, counts_to_approve: 0, reconciliations_open: 0 });
+  const countAccount = count ? await repo.accountOfCount(client, count) : null;
+  return { accounts, totals, count_account_id: countAccount };
+}
+
 const listCashCounts = (client, query = {}) => repo.listCashCounts(client, {
   treasuryAccountId: query.treasury_account_id, limit: Math.min(Number(query.limit) || 24, 100),
 });
@@ -1643,6 +1659,6 @@ module.exports = {
   buildReconciliation, approveReconciliation, renderReconciliationDocument, renderCashCountDocument,
   recordCashCount, attestCashCount, approveCashCount, cancelCashCount,
   listStatements, getStatement, lineMatches, listProfiles,
-  listReconciliations, getReconciliation, listCashCounts,
+  listReconciliations, getReconciliation, listCashCounts, workspace,
   decodeUpload,
 };

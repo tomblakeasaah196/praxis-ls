@@ -325,9 +325,12 @@ export const AREAS: Area[] = [
     label: "Treasury",
     basePath: "/treasury",
     // Master Data creates accounts and holds their 360; Treasury operates them
-    // (D15). Transfers (MOD-82) and Reconciliation (MOD-83) join in PR 4.
+    // (D15): the position board, transfers between accounts (MOD-82), the
+    // reconciliation workspace across accounts (MOD-83) and financing.
     sections: [
       { key: "accounts", label: "Accounts" },
+      { key: "transfers", label: "Transfers" },
+      { key: "reconciliation", label: "Reconciliation" },
       { key: "financing", label: "Financing" },
     ],
   },

@@ -34,6 +34,7 @@ import { TreasuryDossier } from "./dossier";
 import { TreasuryMasterPage } from "./index";
 import { ReconciliationTab } from "./reconciliation-tab";
 import { CashCountSheet } from "./cash-count-sheet";
+import { ReconReadOnly } from "./recon-access";
 
 /** The shell as `/permissions/mine` describes a role: MOD-09 and its actions. */
 function as(actions: string[], ui: React.ReactElement) {
@@ -41,12 +42,14 @@ function as(actions: string[], ui: React.ReactElement) {
     <ShellContext.Provider
       value={{
         access: {
-          modules: ["MOD-09"],
+          // Reconciliation moved to its own module (MOD-83, §7.3); a role is
+          // given the same actions on both, as the grant copy of PR 1 does.
+          modules: ["MOD-09", "MOD-83"],
           groups: [],
           byGroup: {},
           isCeo: false,
           version: "v",
-          actions: { "MOD-09": actions },
+          actions: { "MOD-09": actions, "MOD-83": actions },
         },
         ready: true,
         resolved: true,
@@ -364,7 +367,7 @@ const recon = (actions: string[], matches: unknown[] = [MATCH]) =>
     },
   );
 
-describe("Treasury reconciliation · bank statement mode follows MOD-09", () => {
+describe("Treasury reconciliation · bank statement mode follows MOD-83", () => {
   it("a view-only role has no import, matcher, build or approve controls", async () => {
     recon(VIEWER);
     await screen.findByText("VIR RECU DUPONT SARL");
@@ -458,7 +461,7 @@ const counts = (actions: string[], rows: unknown[]) =>
     { routes: { "/reconciliation/cash-counts": rows } },
   );
 
-describe("Treasury cash count sheet follows MOD-09", () => {
+describe("Treasury cash count sheet follows MOD-83", () => {
   it("a view-only role has no count form and no Attest or Cancel on a draft", async () => {
     counts(VIEWER, [COUNT]);
     await screen.findByText(/-5[  ,]?000/);
@@ -491,5 +494,48 @@ describe("Treasury cash count sheet follows MOD-09", () => {
     await waitFor(() =>
       expect(screen.getByRole("columnheader", { name: /actions/i })).toBeInTheDocument(),
     );
+  });
+});
+
+describe("The account 360 keeps reconciliation as a history (MOD-83, §7.3)", () => {
+  it("offers no import, matcher, build or approve, even to a role that holds every grant", async () => {
+    renderScreen(
+      as(
+        EDITOR,
+        <ReconReadOnly.Provider value>
+          <ReconciliationTab accountId="t1" entityId="e1" currency="XAF" categoryCode="BANK" requiresCustodian={false} />
+        </ReconReadOnly.Provider>,
+      ),
+      {
+        routes: {
+          "/reconciliation/statements/st1": { statement: STATEMENT, lines: [LINE] },
+          "/reconciliation/statements": [STATEMENT],
+          "/reconciliation/lines/sl1/matches": [MATCH],
+          "/reconciliation": [],
+        },
+      },
+    );
+    await screen.findByText("VIR RECU DUPONT SARL");
+    expect(screen.queryByText(/import a statement/i)).toBeNull();
+    expect(btn(/find matches/i)).toBeNull();
+    expect(btn(/build reconciliation/i)).toBeNull();
+    // Reading stays.
+    expect(screen.getByText(/^Statements$/)).toBeInTheDocument();
+  });
+
+  it("a count history offers no count form, Attest or Cancel", async () => {
+    renderScreen(
+      as(
+        EDITOR,
+        <ReconReadOnly.Provider value>
+          <CashCountSheet accountId="t1" currency="XAF" floatLimit={null} />
+        </ReconReadOnly.Provider>,
+      ),
+      { routes: { "/reconciliation/cash-counts": [COUNT] } },
+    );
+    await screen.findByText(/-5[  ,]?000/);
+    expect(btn(/record this count/i)).toBeNull();
+    expect(btn(/^attest$/i)).toBeNull();
+    expect(btn(/^cancel$/i)).toBeNull();
   });
 });

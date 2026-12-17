@@ -29,6 +29,9 @@ router.use(authMiddleware);
 // Operations and Sales keep Treasury `view` for the account pickers only.
 router.use(require("../treasury_account/treasury_account.access").requireTreasuryReader);
 
+/* ── the workspace across accounts (Treasury › Reconciliation, §7.3) ────── */
+router.get("/workspace", requirePermission(MODULE, "view"), c.workspace);
+
 /* ── statement profiles — the saved column maps ─────────────────────────── */
 router.get("/profiles", requirePermission(MODULE, "view"), c.listProfiles);
 router.post("/profiles", requirePermission(MODULE, "edit"), v.profileConfirm, c.confirmProfile);

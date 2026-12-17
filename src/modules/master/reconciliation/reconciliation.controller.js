@@ -77,6 +77,11 @@ module.exports = {
   listProfiles: asyncHandler(async (req, res) =>
     res.json({ data: await req.tenantDb((c) => service.listProfiles(c, req.query)) })),
 
+  workspace: asyncHandler(async (req, res) => {
+    const count = typeof req.query.count === "string" && /^[0-9a-f-]{36}$/i.test(req.query.count) ? req.query.count : null;
+    res.json({ data: await req.tenantDb((c) => service.workspace(c, { count })) });
+  }),
+
   listStatements: asyncHandler(async (req, res) => {
     if (!req.query.treasury_account_id) {
       throw new AppError("VALIDATION_ERROR", "treasury_account_id is required", 422);
