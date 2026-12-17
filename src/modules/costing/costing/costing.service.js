@@ -853,9 +853,11 @@ async function get(client, id, { lang = "en" } = {}) {
     ? await repo.requestForCosting(client, costing.quote_request_id)
     : null;
   // The ask it answers, if any: the editor offers Send to Sales from it.
-  costing.costing_request = costing.quote_request_id
-    ? await repo.costingRequestFor(client, costing.costing_id)
-    : null;
+  Object.assign(costing, {
+    costing_request: costing.quote_request_id
+      ? await repo.costingRequestFor(client, costing.costing_id)
+      : null,
+  });
   costing.containers = costing.dossier_id
     ? await repo.containerTypesOnFile(client, costing.dossier_id)
     : [];
