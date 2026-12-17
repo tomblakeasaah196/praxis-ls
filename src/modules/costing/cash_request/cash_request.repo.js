@@ -130,6 +130,9 @@ function filterSql(q = {}, params = [], alias = "") {
   const wh = [];
   const add = (sql, v) => { params.push(v); wh.push(sql.replace("?", "$" + params.length)); };
   if (q.status) add(col("status") + " = ?", q.status);
+  // My Requests (TRX-71): the session's own requests. Set by the /mine
+  // service from the token, never read from a query string there.
+  if (q.requested_by) add(col("requested_by") + " = ?", q.requested_by);
   if (q.dossier_id) add(col("dossier_id") + " = ?", q.dossier_id);
   if (q.costing_id) add(col("costing_id") + " = ?", q.costing_id);
   if (q.source_kind) add(col("source_kind") + " = ?", String(q.source_kind).toUpperCase());

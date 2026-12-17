@@ -37,11 +37,9 @@ import { ErrorState, EmptyState } from "@/components/ui/states";
 import { Pill, type Tone } from "@/components/ui/pill";
 import { FilePicker, UploadList } from "@/components/ui/image-upload";
 import { useUpload } from "@/lib/use-upload";
-import { useResource, useList, errMsg } from "@/lib/use-resource";
-import type { TreasuryAccount } from "@/lib/procurement-api";
+import { useResource, errMsg } from "@/lib/use-resource";
 import { money, num, dateFmt, todayISO } from "@/lib/format";
 import { tr } from "@/lib/i18n";
-import { uploadVaultFile } from "@/lib/masterdata-api";
 import * as api from "@/lib/costing-api";
 import { VaultPreviewDialog, type VaultPreviewDocument } from "@/components/vault-preview-dialog";
 
@@ -212,11 +210,19 @@ function RetireForm({
   advance,
   onClose,
   onSaved,
+  port,
 }: {
   advance: api.RegieDetail;
   onClose: () => void;
   onSaved: () => void;
+  port: api.RegiePort;
 }) {
+  // The holder (My Requests) cannot search every file: they pick from the
+  // files they work on, the same list their payment requests offer.
+  const myFiles = useResource(
+    () => (port.self ? api.myRequestFiles() : Promise.resolve([] as api.MyFile[])),
+    [port],
+  );
   // "/operations", not "/dossiers" — operations_file.routes.js:66 is the only
   // module that serves dossiers, and every other call site in the client uses
   // this path. "/dossiers" 404s, which would have left this picker permanently
@@ -264,9 +270,10 @@ function RetireForm({
     autoStart: false,
     maxBytes: PROOF_MAX_BYTES,
     send: (file, ctx) =>
-      uploadVaultFile(
+      port.uploadProof(
+        advance.regie_advance_id,
         file,
-        { dossier_id: f.dossier_id, doc_type: "COST_PROOF", original_name: file.name },
+        { dossier_id: f.dossier_id },
         { onProgress: ctx.onProgress, signal: ctx.signal },
       ),
   });
@@ -288,7 +295,7 @@ function RetireForm({
           set("proof_vault_id", proofId);
         }
       }
-      await api.retireRegie(advance.regie_advance_id, {
+      await port.retire(advance.regie_advance_id, {
         kind: f.kind,
         amount: amt,
         dossier_id: f.kind === "RECEIPT" ? f.dossier_id : undefined,
@@ -338,13 +345,27 @@ function RetireForm({
               required
               hint="4731 is analytical — a receipt must say which operations file it belongs to."
             >
-              <OperationsFilePicker
-                label={tr("Operations file")}
-                required
-                value={f.dossier_id || null}
-                onSelect={(picked) => set("dossier_id", picked.dossier_id)}
-                onClear={() => set("dossier_id", "")}
-              />
+              {port.self ? (
+                <Select
+                  value={f.dossier_id}
+                  onChange={(e) => set("dossier_id", e.target.value)}
+                >
+                  <option value="">{tr("Choose a file")}</option>
+                  {(myFiles.data || []).map((d) => (
+                    <option key={d.dossier_id} value={d.dossier_id}>
+                      {d.client_name ? `${d.ref} · ${d.client_name}` : d.ref}
+                    </option>
+                  ))}
+                </Select>
+              ) : (
+                <OperationsFilePicker
+                  label={tr("Operations file")}
+                  required
+                  value={f.dossier_id || null}
+                  onSelect={(picked) => set("dossier_id", picked.dossier_id)}
+                  onClear={() => set("dossier_id", "")}
+                />
+              )}
             </Field>
           )}
           <Field label={tr("Date")} required>
@@ -402,21 +423,18 @@ function ReturnCashForm({
   advance,
   onClose,
   onSaved,
+  port,
 }: {
   advance: api.RegieDetail;
   onClose: () => void;
   onSaved: () => void;
+  port: api.RegiePort;
 }) {
   const open = Number(advance.open_balance ?? 0);
-  const { rows: boxes } = useList<TreasuryAccount>("/treasury-accounts");
-  const choices = React.useMemo(
-    () =>
-      [...(boxes || [])]
-        .filter((b) => b.coa_code)
-        // Cash boxes first: that is where returned notes go.
-        .sort((x, y) => Number(/CASH/.test(y.kind || "")) - Number(/CASH/.test(x.kind || ""))),
-    [boxes],
-  );
+  // Finance sees every treasury account with a ledger account, cash boxes
+  // first; the holder sees the active cash boxes, by name only.
+  const { data: boxes } = useResource(() => port.cashBoxes(), [port]);
+  const choices = boxes || [];
   const [f, setF] = React.useState({
     amount: "",
     treasury_account_id: "",
@@ -433,7 +451,7 @@ function ReturnCashForm({
     setBusy(true);
     setError(null);
     try {
-      await api.returnRegieCash(advance.regie_advance_id, {
+      await port.returnCash(advance.regie_advance_id, {
         amount: amt,
         treasury_account_id: f.treasury_account_id,
         memo: f.memo || undefined,
@@ -766,13 +784,17 @@ type Dialog = "retire" | "return" | "query" | "writeoff" | "unage" | null;
 export function RegieDetail({
   advanceId,
   onChanged,
+  port = api.FINANCE_ADVANCES,
 }: {
   advanceId: string;
   onChanged?: () => void;
+  /** Finance's register (the default), or the holder's own (My Requests,
+   *  TRX-72): a receipt or returned cash, never a query, write-off or un-age. */
+  port?: api.RegiePort;
 }) {
   const { data, error, loading, reload } = useResource(
-    () => api.getRegie(advanceId),
-    [advanceId],
+    () => port.get(advanceId),
+    [advanceId, port],
   );
   const [dialog, setDialog] = React.useState<Dialog>(null);
   const [preview, setPreview] = React.useState<VaultPreviewDocument | null>(null);
@@ -790,9 +812,9 @@ export function RegieDetail({
   const next = a.next || [];
   const closed = a.state === "JUSTIFIED";
   const canRetire = !closed && next.length > 0;
-  const canQuery = next.includes("QUERIED");
-  const canWriteOff = a.state === "QUERIED";
-  const canUnage = a.state === "AGED_UNJUSTIFIED";
+  const canQuery = !port.self && next.includes("QUERIED");
+  const canWriteOff = !port.self && a.state === "QUERIED";
+  const canUnage = !port.self && a.state === "AGED_UNJUSTIFIED";
   const rows = a.retirements || [];
 
   return (
@@ -907,7 +929,11 @@ export function RegieDetail({
                       {money(r.amount, a.currency)}
                     </td>
                     <td className="py-2 text-muted-foreground">
-                      {r.proof_vault_id ? (
+                      {/* The vault reader is Finance's; the holder sees
+                          that the proof is filed, not the file itself. */}
+                      {r.proof_vault_id && port.self ? (
+                        tr("Filed")
+                      ) : r.proof_vault_id ? (
                         <button
                           type="button"
                           className="text-primary-ink underline"
@@ -935,6 +961,7 @@ export function RegieDetail({
       {dialog === "retire" && (
         <RetireForm
           advance={a}
+          port={port}
           onClose={() => setDialog(null)}
           onSaved={done}
         />
@@ -942,6 +969,7 @@ export function RegieDetail({
       {dialog === "return" && (
         <ReturnCashForm
           advance={a}
+          port={port}
           onClose={() => setDialog(null)}
           onSaved={done}
         />

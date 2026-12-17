@@ -1,11 +1,11 @@
 ---
 title: Mon espace de travail
-summary: Votre journée, vos tâches et votre calendrier, l'avancement de votre travail, et vos propres RH, signature, notifications, apparence et sécurité.
+summary: Votre journée, vos tâches et votre calendrier, l'avancement de votre travail, et vos propres RH, demandes, signature, notifications, apparence et sécurité.
 ---
 
 My Workspace est la partie de Praxis qui vous concerne : ce qui vous attend aujourd'hui, les tâches et les
-rendez-vous que vous partagez avec vos collègues, l'avancement de ce travail, et vos propres RH, signature,
-notifications, apparence et connexion. Chaque personne de votre entreprise y a accès. Ce que chacun y voit
+rendez-vous que vous partagez avec vos collègues, l'avancement de ce travail, et vos propres RH, demandes,
+signature, notifications, apparence et connexion. Chaque personne de votre entreprise y a accès. Ce que chacun y voit
 lui est propre.
 
 ## Le flux de travail Monitor {#ws-monitor}
@@ -1623,6 +1623,135 @@ disciplinary record.** (« Rien dans votre dossier disciplinaire. ») s'affiche 
 
 - [Répondre à une demande d'explication](#ws-answer-query)
 
+## Mes demandes {#ws-my-requests screen=/workspace/my-requests}
+
+My Requests (« Mes demandes ») regroupe ce que vous avez demandé à votre entreprise de payer ou d'acheter,
+où en est chaque demande, et l'argent que vous détenez et devez justifier. Tout le monde peut demander :
+aucun accès aux Finances ni aux Achats n'est nécessaire pour émettre une demande ici. Les Finances ou les
+Achats décident ensuite, et cette décision est le contrôle. Vous ne voyez que vos propres demandes, et
+personne ne peut ouvrir les vôtres depuis cette page.
+
+La rangée d'onglets sous le titre contient **Payment** (« Paiement ») et **Purchase** (« Achat »).
+**Payment** a deux vues : **Requests** (« Demandes ») et **Cash Advances** (« Avances à justifier »).
+
+| Élément | Ce qu'il affiche |
+|---|---|
+| **Drafts** (« Brouillons ») | Vos demandes pas encore envoyées |
+| **Waiting for Finance** (« En attente des Finances ») | Vos demandes que les Finances doivent encore valider ou approuver |
+| **Approved, Not Paid** (« Approuvées, non payées ») | Vos demandes approuvées pas encore payées, ou payées en partie |
+| **Paid** (« Payé ») | Vos demandes payées en totalité |
+| **New Payment Request** (« Nouvelle demande de paiement ») | Demande aux Finances de payer quelque chose ([Demander un paiement](#ws-my-requests-new)) |
+| **Reference** (« Référence »), **For** (« Pour »), **Amount** (« Montant »), **Status** (« Statut ») et **Raised** (« Émise le ») | Une ligne par demande, la plus récente en premier. Une demande reçoit son numéro quand vous l'envoyez |
+
+Appuyez sur une ligne pour ouvrir la feuille de la demande : ses lignes, ce qui a été payé, et les étapes
+que vous pouvez faire.
+
+### Demander un paiement {#ws-my-requests-new}
+
+1. Ouvrez [My Workspace · My Requests](/workspace/my-requests) et appuyez sur **New Payment Request**
+   (« Nouvelle demande de paiement »).
+2. Dans **Category** (« Catégorie »), choisissez **Overhead** pour une dépense de bureau, ou **Operations**
+   pour de l'argent sur un dossier d'opérations.
+3. Pour **Operations**, choisissez le dossier dans **Operations File** (« Dossier d’opérations »). La liste
+   contient les dossiers dont vous êtes responsable et ceux où vous avez une tâche ouverte. Le budget du
+   dossier s'affiche en dessous : l'argent d'un dossier est payé sur son budget approuvé.
+4. Remplissez **Beneficiary** (« Bénéficiaire »), et pour une demande de frais généraux **Cost Centre** et
+   **Justification**. Choisissez un **Disbursement Method** et remplissez ce qu'il demande.
+5. Appuyez sur **Create & open worksheet**. La demande est un brouillon, et sa feuille s'ouvre.
+6. Sur une demande d'opérations, appuyez sur **Load from budget** pour reprendre les lignes du budget du
+   dossier. Sur une demande de frais généraux, appuyez sur **Add Line** (« Ajouter une ligne ») pour chaque
+   chose que l'argent paie, et saisissez sa description, sa quantité et son coût.
+7. Appuyez sur **Save** (« Enregistrer »), puis sur **Submit** (« Envoyer »). La demande part aux Finances
+   et reçoit son numéro.
+
+> **Tip:** Une demande qui réclame plus que ce qu'il reste au budget du dossier peut quand même être
+> envoyée avec une raison, mais les Finances ne peuvent l'approuver qu'une fois le budget modifié.
+
+### Suivre une demande et la rouvrir {#ws-my-requests-follow}
+
+1. Ouvrez [My Workspace · My Requests](/workspace/my-requests) et appuyez sur la demande.
+2. Son statut s'affiche en haut. Les Finances la valident, l'approuvent et la paient : ces étapes ne vous sont pas proposées.
+3. Si les Finances la rejettent, la raison s'affiche en rouge. Appuyez sur **Reopen and correct**, modifiez
+   ce qui était demandé, puis appuyez de nouveau sur **Save** et **Submit**.
+4. Quand les Finances vous paient, le paiement s'affiche sur la feuille. Appuyez sur **Acknowledge receipt**
+   pour confirmer que vous l'avez reçu.
+
+### Justifier une avance de bureau {#ws-my-requests-justify}
+
+Une demande de frais généraux payée comme avance se justifie sur la demande elle-même. Une avance sur un
+dossier d'opérations se justifie plutôt sur le rapprochement budgétaire du dossier.
+
+1. Ouvrez la demande payée et appuyez sur **Justify** (« Justifier »).
+2. Pour chaque ligne, saisissez ce qui a vraiment été dépensé.
+3. Si vous avez dépensé moins que ce que vous avez reçu, rendez d'abord le reste ([Rendre l'argent non dépensé](#ws-my-requests-return)).
+4. Appuyez sur **Justify**.
+
+## Avances à justifier {#ws-my-requests-advances screen=/workspace/my-requests?view=advances}
+
+**Cash Advances** (« Avances à justifier ») liste l'argent qui vous a été remis et que vous devez encore
+justifier : sa **Reference** (« Référence »), la date où il a été **Issued** (« Émis »), ce qu'il reste
+**To Justify** (« À justifier »), et la **Window** (« Fenêtre ») avant qu'il soit en retard. Appuyez sur une
+ligne pour ouvrir l'avance : ce qui a été remis, justifié et rendu, et chaque reçu ou retour enregistré.
+
+### Enregistrer un reçu {#ws-my-requests-receipt}
+
+1. Ouvrez [My Workspace · My Requests](/workspace/my-requests), appuyez sur **Payment** (« Paiement »), puis
+   sur **Cash Advances** (« Avances à justifier »), et appuyez sur l'avance.
+2. Appuyez sur **Justify** (« Justifier »). Saisissez le **Amount** (« Montant ») que couvre le reçu.
+3. Dans **Operations File** (« Dossier d’opérations »), choisissez le dossier sur lequel l'argent a été
+   dépensé. La liste contient les dossiers sur lesquels vous travaillez.
+4. Sous **Proof Document**, appuyez sur **Attach the receipt or invoice** et choisissez le fichier : un PDF,
+   une image, un Word ou un Excel, jusqu'à 15 Mo.
+5. Appuyez sur **Record retirement**. Le reçu est envoyé, et le solde ouvert de l'avance baisse.
+
+Une pièce que vous avez classée s'affiche comme **Filed** (« Classée »). Les Finances l'ouvrent depuis leur
+propre registre.
+
+### Rendre l'argent non dépensé {#ws-my-requests-return}
+
+1. Ouvrez l'avance et appuyez sur **Return Unspent Cash** (« Rendre l'argent non dépensé »).
+2. Dans **Cash Box** (« Caisse »), choisissez où vous rendez l'argent.
+3. Saisissez le **Amount** (« Montant »), ou laissez-le vide pour rendre tout le solde ouvert.
+4. Appuyez sur **Return cash** (« Rendre l'argent »). L'argent revient dans cette caisse dans les comptes,
+   et le solde ouvert de l'avance baisse.
+
+Une demande d'explication, une passation en perte et tout ce qui renonce à l'argent relèvent des Finances :
+ils ne vous sont donc pas proposés ici.
+
+## Demandes d'achat {#ws-my-requests-purchase screen=/workspace/my-requests?tab=purchase}
+
+**Purchase** (« Achat ») liste les achats que vous avez demandés : la **Reference** (« Référence »), la
+**Justification**, le nombre d'**Items** (« Éléments »), le **Amount** (« Montant »), le **Status**
+(« Statut ») et la date où il a été **Raised** (« Émise le »).
+
+### Demander un achat {#ws-my-requests-purchase-new}
+
+1. Ouvrez [My Workspace · My Requests](/workspace/my-requests), appuyez sur **Purchase** (« Achat »), puis
+   sur **New Purchase Request** (« Nouvelle demande d'achat »).
+2. Choisissez votre **Department** (« Département »), et dites pourquoi dans **Justification**.
+3. Pour chaque chose à acheter, choisissez l'article, puis saisissez la quantité et le prix unitaire.
+   Appuyez sur **Add item** pour en ajouter un autre.
+4. Appuyez sur **Create request**. La demande est un brouillon, et elle s'ouvre.
+5. Appuyez sur **Submit** (« Envoyer »), et confirmez. Les Achats l'approuvent et émettent la commande.
+
+#### Messages que vous pouvez voir
+
+| Message | Ce que cela signifie | Que faire |
+|---|---|---|
+| No payment requests yet | Vous n'avez demandé aucun paiement. | Appuyez sur **New Payment Request**. |
+| No cash to account for | Vous ne détenez aucune avance. | Rien. |
+| No purchase requests yet | Vous n'avez demandé aucun achat. | Appuyez sur **New Purchase Request**. |
+| No file of yours is open | Vous n'êtes responsable d'aucun dossier ouvert et n'avez aucune tâche ouverte sur un dossier. | Choisissez **Overhead**, ou demandez aux Finances d'émettre la demande pour le dossier. |
+| You can raise an operations request only on a file you work on. Ask Finance to raise it for you. | Le dossier n'est pas l'un des vôtres et vous n'y avez aucune tâche ouverte. | Choisissez l'un de vos dossiers, ou demandez aux Finances. |
+| Choose the operations file this money is for | Une demande d'opérations a besoin de son dossier. | Choisissez le dossier. |
+| Finance validates, approves and pays a request. You can submit it or reopen it. | Vous avez tenté une étape qui revient aux Finances. | Rien. Les Finances décident. |
+| Only Finance can write off an advance. Record a receipt, or return the cash. | Une passation en perte est une décision des Finances. | Enregistrez un reçu, ou rendez l'argent. |
+
+#### Voir aussi
+
+- [Justifier l'argent reçu](#ws-today-cash)
+- [Mes RH](#ws-my-hr), pour les avances sur salaire, que les RH reprennent sur votre paie
+
 ## Ma signature {#ws-my-signature screen=/workspace/my-signature}
 
 My Signature contient votre signature, votre tampon nominatif et les cachets de société que vous pouvez
@@ -2299,8 +2428,7 @@ fonction est désactivée.
 1: Ce qui doit être fait
 2: Le jour et l'heure de l'échéance
 3: La fréquence à laquelle elle revient
-4: Qui la fait
-5: Enregistre la tâche
+4: Enregistre la tâche
 ```
 
 ```legend ws-task-repeat

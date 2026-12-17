@@ -33,6 +33,7 @@ import { TasksPage } from "./tasks/tasks-page";
 import { CalendarPage } from "./calendar/calendar-page";
 import { AnalyticsPage } from "./analytics/analytics-page";
 import { MyHrPage } from "@/features/hr/my-hr";
+import { MyRequestsPage } from "./my-requests";
 import { MySignaturePage } from "@/features/vault/my-signature/my-signature-page";
 import { NotificationsPage } from "@/features/governance/notifications";
 import { MySecurityPage } from "@/features/security/my-security";
@@ -49,6 +50,7 @@ export function WorkspaceHub() {
         calendar: CalendarPage,
         analytics: AnalyticsPage,
         "my-hr": MyHrPage,
+        "my-requests": MyRequestsPage,
         "my-signature": MySignaturePage,
         notifications: NotificationsPage,
         "my-appearance": MyAppearancePage,

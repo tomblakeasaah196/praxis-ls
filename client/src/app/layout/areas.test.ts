@@ -131,6 +131,7 @@ const HUB_COMPONENT_KEYS: Record<string, string[]> = {
     "calendar",
     "analytics",
     "my-hr",
+    "my-requests",
     "my-signature",
     "notifications",
     "my-appearance",

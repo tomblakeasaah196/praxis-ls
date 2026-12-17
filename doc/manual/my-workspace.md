@@ -1,12 +1,12 @@
 ---
 title: My Workspace
 area: workspace
-summary: Your day, your tasks and calendar, how your work is going, and your own HR, signature, notifications, appearance and security.
+summary: Your day, your tasks and calendar, how your work is going, and your own HR, requests, signature, notifications, appearance and security.
 covers: client/src/features/workspace, client/src/features/settings/my-appearance.tsx, client/src/app/layout/ribbon.tsx
 ---
 
 My Workspace is the part of Praxis about you: what wants you today, the tasks and appointments you share
-with your colleagues, how that work is going, and your own HR, signature, notifications, look and sign-in.
+with your colleagues, how that work is going, and your own HR, requests, signature, notifications, look and sign-in.
 Everyone at your company has it. What each person sees in it is their own.
 
 ## The Monitor Workflow {#ws-monitor}
@@ -1516,6 +1516,127 @@ none.
 
 - [Answer a Query](#ws-answer-query)
 
+## My Requests {#ws-my-requests screen=/workspace/my-requests}
+
+My Requests is what you have asked your company to pay for or to buy, where each request stands, and the
+cash you hold and must account for. Anyone can ask: you need no Finance or Procurement access to raise a
+request here. Finance or Procurement then decides, and that decision is the control. You see only your own
+requests, and nobody can open yours from this page.
+
+The row of tabs under the title holds **Payment** and **Purchase**. **Payment** has two views:
+**Requests** and **Cash Advances**.
+
+| Part | What it shows |
+|---|---|
+| **Drafts** | Your requests not sent yet |
+| **Waiting for Finance** | Your requests Finance has still to validate or approve |
+| **Approved, Not Paid** | Your approved requests not paid yet, or paid in part |
+| **Paid** | Your requests paid in full |
+| **New Payment Request** | Asks Finance to pay for something ([Ask for a Payment](#ws-my-requests-new)) |
+| **Reference**, **For**, **Amount**, **Status** and **Raised** | One row per request, newest first. A request gets its number when you submit it |
+
+Press a row to open the request's worksheet: its lines, what has been paid, and the steps you can take.
+
+### Ask for a Payment {#ws-my-requests-new}
+
+1. Open [My Workspace · My Requests](/workspace/my-requests) and press **New Payment Request**.
+2. In **Category**, choose **Overhead** for an office expense, or **Operations** for money on an
+   operations file.
+3. For **Operations**, choose the file in **Operations File**. The list holds the files you own and the
+   files where you have an open task. The file's budget shows under it: money on a file is paid from its
+   approved costing.
+4. Fill in **Beneficiary**, and for an overhead request **Cost Centre** and **Justification**. Choose a
+   **Disbursement Method** and fill in what it asks for.
+5. Press **Create & open worksheet**. The request is a draft, and its worksheet opens.
+6. On an operations request, press **Load from budget** to bring in the file's costing lines. On an
+   overhead request, press **Add Line** for each thing the money is for, and fill in its description,
+   quantity and cost.
+7. Press **Save**, then **Submit**. The request goes to Finance, and gets its number.
+
+> **Tip:** A request that claims more than the file's budget has left can still be submitted with a
+> reason, but Finance cannot approve it until the costing is amended.
+
+### Follow a Request and Reopen It {#ws-my-requests-follow}
+
+1. Open [My Workspace · My Requests](/workspace/my-requests) and press the request.
+2. Its status shows at the top. Finance validates, approves and pays it: those steps are not offered to you.
+3. If Finance rejects it, the reason shows in red. Press **Reopen and correct**, change what was asked,
+   then **Save** and **Submit** again.
+4. When Finance pays you, the payment shows on the worksheet. Press **Acknowledge receipt** to confirm you
+   received it.
+
+### Justify an Office Advance {#ws-my-requests-justify}
+
+An overhead request paid as a cash advance is accounted for on the request itself. An advance on an
+operations file is accounted for on the file's budget reconciliation instead.
+
+1. Open the paid request and press **Justify**.
+2. For each line, enter what was actually spent.
+3. If you spent less than you were given, return the rest first ([Return Unspent Cash](#ws-my-requests-return)).
+4. Press **Justify**.
+
+## Cash Advances {#ws-my-requests-advances screen=/workspace/my-requests?view=advances}
+
+**Cash Advances** lists the cash you were given and have still to account for: its **Reference**, when it
+was **Issued**, what is left **To Justify**, and the **Window** before it is overdue. Press a row to open
+the advance: what was issued, justified and returned, and every receipt or return recorded on it.
+
+### Record a Receipt {#ws-my-requests-receipt}
+
+1. Open [My Workspace · My Requests](/workspace/my-requests), press **Payment**, then **Cash Advances**,
+   and press the advance.
+2. Press **Justify**. Enter the **Amount** the receipt covers.
+3. In **Operations File**, choose the file the money was spent on. The list holds the files you work on.
+4. Under **Proof Document**, press **Attach the receipt or invoice** and choose the file: a PDF, an image,
+   Word or Excel, up to 15 MB.
+5. Press **Record retirement**. The receipt is uploaded, and the advance's open balance goes down.
+
+A proof you filed shows as **Filed**. Finance opens it from its own register.
+
+### Return Unspent Cash {#ws-my-requests-return}
+
+1. Open the advance and press **Return Unspent Cash**.
+2. In **Cash Box**, choose where you hand the cash back.
+3. Enter the **Amount**, or leave it blank to return the whole open balance.
+4. Press **Return cash**. The cash goes back into that box in the books, and the advance's open balance
+   goes down.
+
+A query, a write-off and anything else that gives up on the money are Finance's to decide, so they are not
+offered to you here.
+
+## Purchase Requests {#ws-my-requests-purchase screen=/workspace/my-requests?tab=purchase}
+
+**Purchase** lists the purchases you asked for: the **Reference**, the **Justification**, the number of
+**Items**, the **Amount**, the **Status** and when it was **Raised**.
+
+### Ask for a Purchase {#ws-my-requests-purchase-new}
+
+1. Open [My Workspace · My Requests](/workspace/my-requests), press **Purchase**, then
+   **New Purchase Request**.
+2. Choose your **Department**, and say why in **Justification**.
+3. For each thing to buy, choose the item, then enter the quantity and the unit price. Press **Add item**
+   for another.
+4. Press **Create request**. The request is a draft, and it opens.
+5. Press **Submit**, and confirm. Procurement approves it and raises the order.
+
+#### Messages You May See
+
+| Message | What it means | What to do |
+|---|---|---|
+| No payment requests yet | You have not asked for a payment. | Press **New Payment Request**. |
+| No cash to account for | You hold no cash advance. | Nothing. |
+| No purchase requests yet | You have not asked for a purchase. | Press **New Purchase Request**. |
+| No file of yours is open | You own no open file and have no open task on one. | Choose **Overhead**, or ask Finance to raise the request for the file. |
+| You can raise an operations request only on a file you work on. Ask Finance to raise it for you. | The file is not one you own or have an open task on. | Choose one of your files, or ask Finance. |
+| Choose the operations file this money is for | An operations request needs its file. | Choose the file. |
+| Finance validates, approves and pays a request. You can submit it or reopen it. | You tried a step that is Finance's. | Nothing. Finance decides. |
+| Only Finance can write off an advance. Record a receipt, or return the cash. | A write-off is Finance's decision. | Record a receipt, or return the cash. |
+
+#### Related
+
+- [Account for Cash You Received](#ws-today-cash)
+- [My HR](#ws-my-hr), for salary advances, which HR takes back from your pay
+
 ## My Signature {#ws-my-signature screen=/workspace/my-signature}
 
 My Signature holds your signature, your name stamp and the company seals you may apply, and lists every
@@ -2180,8 +2301,7 @@ marks:
   1: textbox "Title" | What has to happen
   2: label "Due" | The day and time it is due
   3: combobox "Repeats" | How often it comes back
-  4: label "Assigned To" | Who does it
-  5: button "Add Task" | Saves it
+  4: button "Add Task" | Saves it
 ```
 
 ```shot ws-task-repeat

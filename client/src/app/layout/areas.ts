@@ -122,6 +122,11 @@ export const AREAS: Area[] = [
       // it to be reachable from My Workspace and not only the account menu.
       // Ungated: it reads only `/mine` endpoints.
       { key: "my-hr", label: "My HR" },
+      // The payments and purchases the person asked for, and the cash they
+      // hold to account for (Transact restructure §8, TRX-70). Here because
+      // anyone may ask and approval is the control: no Finance or Procurement
+      // grant is needed. Ungated: it calls only `/mine` endpoints.
+      { key: "my-requests", label: "My Requests" },
       // Your own signature, name stamp and the seals you may apply, with every
       // signature you made (3 Dec 2026). Here for the same reason as My HR:
       // it is about the person signed in, and the owner asked for it as a tab

@@ -112,6 +112,18 @@ const schemas = {
   // (10717), entry_date to today.
   justify: z.object({ lines: z.array(line), entity_id: z.string().guid().optional(), entry_date: d.optional() }),
 };
+/*
+ * My Requests (TRX-70 to TRX-73): the same shapes, narrowed to what a person
+ * may say about their own request. Who asks is the session, never a field;
+ * whether it is a cash advance is Finance's call (TRX-31); the costing follows
+ * the file. A requester only submits, or reopens what came back rejected.
+ */
+schemas.mineCreate = schemas.create.omit({ requested_by: true, is_cash_advance: true, costing_id: true });
+schemas.mineUpdate = schemas.update;
+schemas.mineTransition = schemas.transition
+  .pick({ entity_id: true, date: true, over_budget_reason: true })
+  .extend({ to: z.enum(["SUBMITTED", "DRAFT"]) });
+schemas.mineAcknowledge = z.object({}).strict();
 const mw = (k) => (req, _res, next) => {
   const p = schemas[k].safeParse(req.body);
   if (!p.success) return next(new AppError("VALIDATION_ERROR", "Invalid body", 422, p.error.flatten().fieldErrors));
@@ -122,6 +134,8 @@ module.exports = {
   disburse: mw("disburse"), justify: mw("justify"), importCosting: mw("importCosting"),
   closeBalance: mw("closeBalance"), acknowledge: mw("acknowledge"),
   requestPayment: mw("requestPayment"), cashAdvance: mw("cashAdvance"), afterTheFact: mw("afterTheFact"),
+  mineCreate: mw("mineCreate"), mineUpdate: mw("mineUpdate"), mineTransition: mw("mineTransition"),
+  mineAcknowledge: mw("mineAcknowledge"),
   REQUESTABLE,
   schemas,
 };

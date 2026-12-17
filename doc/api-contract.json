@@ -1,11 +1,11 @@
 {
   "generated_by": "scripts/check-api-contract.js",
   "api_version": "v1",
-  "modules_mounted": 141,
-  "route_count": 2185,
+  "modules_mounted": 142,
+  "route_count": 2206,
   "tiers": {
     "public": 96,
-    "self-scoped": 174,
+    "self-scoped": 195,
     "pick-list": 15,
     "gated": 1900
   },
@@ -4220,6 +4220,42 @@
       "validated": false,
       "tier": "gated"
     },
+    "GET /api/tenant/payment-requests/mine/": {
+      "auth": true,
+      "rbac": false,
+      "validated": false,
+      "tier": "self-scoped"
+    },
+    "GET /api/tenant/payment-requests/mine/:id": {
+      "auth": true,
+      "rbac": false,
+      "validated": false,
+      "tier": "self-scoped"
+    },
+    "GET /api/tenant/payment-requests/mine/:id/budget": {
+      "auth": true,
+      "rbac": false,
+      "validated": false,
+      "tier": "self-scoped"
+    },
+    "GET /api/tenant/payment-requests/mine/files": {
+      "auth": true,
+      "rbac": false,
+      "validated": false,
+      "tier": "self-scoped"
+    },
+    "GET /api/tenant/payment-requests/mine/files/:dossierId/costing": {
+      "auth": true,
+      "rbac": false,
+      "validated": false,
+      "tier": "self-scoped"
+    },
+    "GET /api/tenant/payment-requests/mine/kpis": {
+      "auth": true,
+      "rbac": false,
+      "validated": false,
+      "tier": "self-scoped"
+    },
     "GET /api/tenant/payroll/": {
       "auth": true,
       "rbac": true,
@@ -5084,6 +5120,18 @@
       "validated": false,
       "tier": "gated"
     },
+    "GET /api/tenant/purchase-requests/mine": {
+      "auth": true,
+      "rbac": false,
+      "validated": false,
+      "tier": "self-scoped"
+    },
+    "GET /api/tenant/purchase-requests/mine/:id": {
+      "auth": true,
+      "rbac": false,
+      "validated": false,
+      "tier": "self-scoped"
+    },
     "GET /api/tenant/q-tickets/": {
       "auth": true,
       "rbac": true,
@@ -5320,6 +5368,18 @@
       "tier": "gated"
     },
     "GET /api/tenant/regie/mine": {
+      "auth": true,
+      "rbac": false,
+      "validated": false,
+      "tier": "self-scoped"
+    },
+    "GET /api/tenant/regie/mine/:id": {
+      "auth": true,
+      "rbac": false,
+      "validated": false,
+      "tier": "self-scoped"
+    },
+    "GET /api/tenant/regie/mine/cash-boxes": {
       "auth": true,
       "rbac": false,
       "validated": false,
@@ -7254,6 +7314,12 @@
       "rbac": true,
       "validated": false,
       "tier": "gated"
+    },
+    "PATCH /api/tenant/payment-requests/mine/:id": {
+      "auth": true,
+      "rbac": false,
+      "validated": false,
+      "tier": "self-scoped"
     },
     "PATCH /api/tenant/payroll/advances/:advanceId": {
       "auth": true,
@@ -10447,6 +10513,36 @@
       "validated": false,
       "tier": "gated"
     },
+    "POST /api/tenant/payment-requests/mine/": {
+      "auth": true,
+      "rbac": false,
+      "validated": false,
+      "tier": "self-scoped"
+    },
+    "POST /api/tenant/payment-requests/mine/:id/import-costing": {
+      "auth": true,
+      "rbac": false,
+      "validated": false,
+      "tier": "self-scoped"
+    },
+    "POST /api/tenant/payment-requests/mine/:id/justify": {
+      "auth": true,
+      "rbac": false,
+      "validated": false,
+      "tier": "self-scoped"
+    },
+    "POST /api/tenant/payment-requests/mine/:id/payments/:paymentId/receipt": {
+      "auth": true,
+      "rbac": false,
+      "validated": false,
+      "tier": "self-scoped"
+    },
+    "POST /api/tenant/payment-requests/mine/:id/transition": {
+      "auth": true,
+      "rbac": false,
+      "validated": false,
+      "tier": "self-scoped"
+    },
     "POST /api/tenant/payroll/": {
       "auth": true,
       "rbac": true,
@@ -11071,6 +11167,18 @@
       "validated": false,
       "tier": "gated"
     },
+    "POST /api/tenant/purchase-requests/mine": {
+      "auth": true,
+      "rbac": false,
+      "validated": false,
+      "tier": "self-scoped"
+    },
+    "POST /api/tenant/purchase-requests/mine/:id/submit": {
+      "auth": true,
+      "rbac": false,
+      "validated": false,
+      "tier": "self-scoped"
+    },
     "POST /api/tenant/q-tickets/": {
       "auth": true,
       "rbac": true,
@@ -11358,6 +11466,24 @@
       "rbac": true,
       "validated": false,
       "tier": "gated"
+    },
+    "POST /api/tenant/regie/mine/:id/proof": {
+      "auth": true,
+      "rbac": false,
+      "validated": false,
+      "tier": "self-scoped"
+    },
+    "POST /api/tenant/regie/mine/:id/retire": {
+      "auth": true,
+      "rbac": false,
+      "validated": false,
+      "tier": "self-scoped"
+    },
+    "POST /api/tenant/regie/mine/:id/return-cash": {
+      "auth": true,
+      "rbac": false,
+      "validated": false,
+      "tier": "self-scoped"
     },
     "POST /api/tenant/reports/run/:key/pdf": {
       "auth": true,
