@@ -60,7 +60,7 @@ _(v2)_ is explicitly out of scope for this programme and is listed in §8.5.
 | 5 | TURN infrastructure               | **A** — self-hosted `coturn` in docker-compose, STUN + TURN                                             | New compose service, `TURN_*` env per BUILD_CONVENTIONS, time-limited REST credentials (no static public creds). |
 | 6 | Incoming call when app closed     | **A** — web push (best-effort) + presence dots & last-seen. **Plus binding:** try our utmost best to ring even out of app | Escalating ring: socket → system notification → web push, all in flight before the 60 s ring window closes. Presence is the honest floor. §4.6. |
 | 7 | Code-switched calls (EN↔FR mid-call) | **A** — chunked auto-detect: each side's audio transcribed in 60–120 s parts, each part auto-detected, merged with per-part language markers | The pipeline sends **no forced language** for calls. A mid-call switch is a part boundary — both languages survive verbatim. §4.5. |
-| 8 | Summary draft language            | **A** — caller's app language + one-tap regenerate in the other                                                    | The caller is the human in the loop (row 3). Key points / follow-ups stay **verbatim in the language spoken**; only the connective summary prose is in the draft language. §4.10. |
+| 8 | Summary draft language            | **A** — caller's app language + one-tap regenerate in the other                                                    | The caller is the human in the loop (row 3). Since 17/12/2026 (CALL-06) the whole draft, key points and follow-ups included, is in the draft language; key points are minutes, not quotes. §4.10. |
 | 9 | Last-seen signal                  | **A** — app open + return-from-background + navigation beats (60 s throttle)                                       | Socket `comms:seen` from an app-wide boot connection (the comms socket moves from lazy to boot-time). §4.11. |
 | 10 | Last-seen visibility              | **A** — everyone sees everyone: live online dot + last-seen text                                                   | Inhouse team tool, no per-user opt-out. Day-first display, EN + FR. §4.11. |
 
@@ -639,11 +639,16 @@ language. Output is strict JSON, validated by a shared Zod schema
 **Language rules (binding, rows 7–8).** The draft is generated in the
 **caller's app language** — the caller is the human in the loop (row 3) and no
 summary should ever land that its sender could not verify.
-`key_points[].text` and `follow_ups[].text` stay **verbatim in the language
-spoken** (they are quotations from a certified, auditable channel — silently
-rewriting a business statement is exactly what this codebase's message
-certification exists to prevent); only the connective `summary` prose is in
-the draft language. A visible **EN / FR toggle** on the draft calls
+The whole draft is in that one language, even when the call switches
+between English, French and German: `summary` is 2 to 4 sentences,
+`key_points[].text` are **minutes** (short statements of what was decided,
+agreed, reported or raised, never quotations, greetings or filler) and
+`follow_ups[].text` are the **commitments** made on the call, each with the
+side that made it and a due date only when one was said. Owner decision
+CALL-06 (17/12/2026) replaced the first rule, which kept key points verbatim in
+the language spoken: on a real call that produced raw quotes and a French
+filler line under an English summary, and no follow-ups. The verbatim record is
+the certified transcript, one click away on the card. A visible **EN / FR toggle** on the draft calls
 `POST /calls/:id/summary/regenerate { language }` — one tap, new draft, old
 draft discarded (PENDING_REVIEW only; a SENT summary is never regenerated,
 only offered as an optional update, §4.5).

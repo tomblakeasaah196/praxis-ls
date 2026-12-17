@@ -77,7 +77,7 @@ describe("the Calls list", () => {
     expect(screen.getAllByText("Not Recorded").length).toBeGreaterThan(0);
     expect(screen.getAllByText("Transcript Failed").length).toBeGreaterThan(0);
     expect(screen.getAllByText("Missed").length).toBeGreaterThan(0);
-    expect(screen.getAllByText("5:12").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("5 min 12 s").length).toBeGreaterThan(0);
     // Day first ("24 Sep 2026", or "24 Sept 2026" on newer ICU), never "Sep 24".
     expect(screen.getAllByText(/^24 Sept? 2026/).length).toBeGreaterThan(0);
     expect(await axe(container)).toHaveNoViolations();
@@ -275,7 +275,7 @@ describe("a call's page", () => {
         "/smartcomm/calls/c1": row({ recording_enabled: true }),
       },
     });
-    expect(await screen.findByText(/24 Sept? 2026.*5:12 · Ended · You called/)).toBeTruthy();
+    expect(await screen.findByText(/24 Sept? 2026.*5 min 12 s · Ended · You called/)).toBeTruthy();
   });
 
   it("a summary that cannot be read says so instead of transcribing for ever (C6)", async () => {

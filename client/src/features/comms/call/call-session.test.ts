@@ -1877,3 +1877,58 @@ describe("End Call always ends the call on this screen", () => {
     expect(result.current.endedReason).toBe("ice_failed");
   });
 });
+
+/* ── CALL-04: the caller hears the other phone ring ──────────────────────── */
+
+describe("the caller's ringback (CALL-04)", () => {
+  async function dialOut() {
+    const mod = await fresh();
+    const rb = await import("./ringback");
+    act(() => mod.wireCallSocket());
+    const { result } = renderHook(() => mod.useCall());
+    await act(async () => {
+      await mod.dial("g1", "Aïcha");
+      await settle();
+    });
+    expect(result.current.phase).toBe("outgoing");
+    expect(rb.isRingbackPlaying()).toBe(true);
+    return { mod, rb, result };
+  }
+
+  it("plays while the other phone rings and stops the moment it is answered", async () => {
+    const { rb, result } = await dialOut();
+    act(() => fire("call:accepted", { call_id: "c1" }));
+    expect(result.current.phase).toBe("connecting");
+    expect(rb.isRingbackPlaying()).toBe(false);
+  });
+
+  it("stops when the other side declines or never answers", async () => {
+    const { rb, result } = await dialOut();
+    act(() =>
+      fire("call:ended", {
+        call_id: "c1", status: "DECLINED", reason: "declined", duration_seconds: 0,
+        ended_at: new Date().toISOString(),
+      }),
+    );
+    expect(result.current.phase).toBe("ended");
+    expect(rb.isRingbackPlaying()).toBe(false);
+  });
+
+  it("stops when the caller cancels", async () => {
+    const { mod, rb } = await dialOut();
+    await act(async () => {
+      await mod.hangup();
+    });
+    expect(rb.isRingbackPlaying()).toBe(false);
+  });
+
+  it("never plays for the person being called", async () => {
+    const mod = await fresh();
+    const rb = await import("./ringback");
+    act(() => mod.wireCallSocket());
+    const { result } = renderHook(() => mod.useCall());
+    await ringIn();
+    expect(result.current.phase).toBe("incoming");
+    expect(rb.isRingbackPlaying()).toBe(false);
+  });
+});

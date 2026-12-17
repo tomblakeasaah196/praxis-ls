@@ -36,6 +36,8 @@ import { reportFailure } from "@/lib/fault-capture";
 import { reportClientError } from "@/lib/error-reporting";
 import { tr } from "@/lib/i18n";
 import { tokenStore } from "@/lib/token-store";
+import { unlockAudio } from "@/lib/notif-sound";
+import { syncRingback } from "./ringback";
 import { activity } from "@/lib/activity";
 
 /** `dialing` is the moment between the tap and the server's answer: set
@@ -166,6 +168,8 @@ function set(patch: Partial<SessionState>) {
     callHold();
     callHold = null;
   }
+  // CALL-04: the caller's ringback follows the phase, whatever moved it.
+  syncRingback(state.phase);
   for (const fn of subs) fn();
 }
 function subscribe(fn: () => void) {
@@ -702,6 +706,8 @@ export async function dial(groupId: string, peerName: string | null): Promise<vo
   if (state.phase !== "idle" && state.phase !== "ended") return;
   ensureNoisePref();
   const wantNoise = resolveNoiseEnabled();
+  // Inside the tap: the ringback (CALL-04) needs a running context.
+  unlockAudio();
   const audio = primeRemoteAudio();
   const noiseCtx = wantNoise ? primeNoiseContext() : null;
   clearEndTimer();

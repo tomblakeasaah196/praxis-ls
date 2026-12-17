@@ -73,6 +73,13 @@ function ctx(): AudioContext | null {
   return audioCtx;
 }
 
+/** The one shared context, for another local sound (the caller's ringback,
+ *  CALL-04) that must not open a second context the autoplay latch never sees.
+ *  Null where audio is unavailable. */
+export function sharedAudioContext(): AudioContext | null {
+  return ctx();
+}
+
 /** Resume the shared context. Safe to call repeatedly and from any gesture. */
 export function unlockAudio(): void {
   const ac = ctx();

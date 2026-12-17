@@ -1,0 +1,118 @@
+/**
+ * CRM-02: Leads opened on My Next Steps, which was empty for the CEO, and read
+ * as "no leads at all" while All Open had them. It now opens on All Open, or
+ * the view last chosen here, and an empty view counts the others.
+ */
+import * as React from "react";
+import { describe, it, expect, vi, beforeEach } from "vitest";
+import { screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { authContextMock, renderScreen } from "@/test/screen-harness";
+import { ShellContext } from "@/app/layout/shell-context";
+import { EMPTY_SHELL_PREFS } from "@/lib/preferences";
+import { emptyViewHint, initialLeadView, otherLeadViews } from "./leads-view-memory";
+
+const state = vi.hoisted(() => ({ totals: {} as Record<string, number>, asked: [] as string[] }));
+
+vi.mock("@/app/auth/auth-context", async () => authContextMock());
+vi.mock("@/lib/api-client", async () => {
+  const actual = await vi.importActual<typeof import("@/lib/api-client")>("@/lib/api-client");
+  const row = (i: number) => ({
+    lead_id: `l${i}`, company_name: `Company ${i}`, is_client: false, status: "OPEN",
+    next_step_due_at: null, next_step_action: null, open_value: 0, open_currency: "XAF",
+  });
+  const tenantPaged = async (path: string) => {
+    if (path.startsWith("/leads?")) {
+      const p = new URLSearchParams(path.split("?")[1]);
+      const view = p.get("view") || "";
+      state.asked.push(view);
+      const total = state.totals[view] ?? 0;
+      const limit = Number(p.get("limit") || 50);
+      return {
+        data: Array.from({ length: Math.min(total, limit) }, (_, i) => row(i)),
+        total, limit, offset: 0, hasMore: false,
+        meta: { tiles: { due_today: 0, overdue: 0, open_value: null, money_visible: false } },
+      };
+    }
+    return { data: [], total: 0, limit: null, offset: null, hasMore: false, meta: null };
+  };
+  const tenant = async () => ({});
+  return { ...actual, tenant, api: tenant, tenantPaged, apiPaged: tenantPaged };
+});
+
+import { LeadsPage } from "./leads";
+
+function renderLeads() {
+  return renderScreen(
+    <ShellContext.Provider
+      value={{
+        access: { modules: ["MOD-20"], groups: [], byGroup: {}, isCeo: false, version: "v", actions: { "MOD-20": ["view", "create"] } },
+        ready: true,
+        resolved: true,
+        prefs: EMPTY_SHELL_PREFS,
+        setPrefs: () => {},
+        grantNotice: null,
+        dismissGrantNotice: () => {},
+      }}
+    >
+      <LeadsPage />
+    </ShellContext.Provider>,
+    { path: "/sales/leads" },
+  );
+}
+
+beforeEach(() => {
+  localStorage.clear();
+  state.totals = {};
+  state.asked = [];
+});
+
+describe("the view Leads opens on (CRM-02)", () => {
+  it("is All Open by default", () => {
+    expect(initialLeadView(["mine", "open", "prospects", "clients", "archived"])).toBe("open");
+  });
+
+  it("is the view last chosen on this device", async () => {
+    state.totals = { open: 3, prospects: 2 };
+    const user = userEvent.setup();
+    const first = renderLeads();
+    await user.click(await screen.findByRole("radio", { name: "Prospects" }));
+    first.unmount();
+    state.asked = [];
+    renderLeads();
+    await waitFor(() => expect(state.asked[0]).toBe("prospects"));
+  });
+
+  it("ignores a saved value that is not a view any more", () => {
+    localStorage.setItem("praxis.sales.leads.view", "gone");
+    expect(initialLeadView(["mine", "open"])).toBe("open");
+  });
+});
+
+describe("an empty view says where the companies are (CRM-02)", () => {
+  it("names the other views' counts and switches in one click", async () => {
+    localStorage.setItem("praxis.sales.leads.view", "mine");
+    state.totals = { mine: 0, open: 3, prospects: 2, clients: 1 };
+    const user = userEvent.setup();
+    renderLeads();
+    expect(await screen.findByText("Nothing in My Next Steps")).toBeInTheDocument();
+    expect(screen.getByText("3 in All Open, 2 in Prospects, 1 in Clients.")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Show All Open" }));
+    expect((await screen.findAllByText("Company 0")).length).toBeGreaterThan(0);
+    expect(localStorage.getItem("praxis.sales.leads.view")).toBe("open");
+  });
+
+  it("keeps the ordinary empty state when every view is empty", async () => {
+    renderLeads();
+    expect(await screen.findByText("Nothing due on your desk")).toBeInTheDocument();
+    expect(screen.queryByText(/^Nothing in /)).not.toBeInTheDocument();
+  });
+
+  it("points at All Open first, and never at Archived", () => {
+    expect(otherLeadViews("mine", ["mine", "open", "prospects", "clients", "archived"])).toEqual(["open", "prospects", "clients"]);
+    expect(emptyViewHint("prospects", { open: 0, clients: 4 }, ["open", "mine", "clients"])).toEqual(
+      expect.objectContaining({ switchTo: "clients", hint: "4 in Clients." }),
+    );
+    expect(emptyViewHint("mine", { open: 0 }, ["open"])).toBeNull();
+  });
+});

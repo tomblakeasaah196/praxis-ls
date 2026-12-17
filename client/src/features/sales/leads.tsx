@@ -6,8 +6,8 @@
  * on the right; on a phone the record opens in a sheet over the list. A
  * List | Board toggle swaps the list for the board of requests (desktop only).
  *
- * THE LIST IS PAGED AND FILTERED ON THE SERVER (gap 10). A chip (My Next Steps
- * by default), a tile (Due Today, Overdue, Open Value, each also a filter) and
+ * THE LIST IS PAGED AND FILTERED ON THE SERVER (gap 10). A chip (All Open by
+ * default, or the view last chosen here: CRM-02), a tile (Due Today, Overdue, Open Value, each also a filter) and
  * a search (company, contact, email, phone, or a request's reference) go to
  * `GET /leads`, which answers one page, its total and the three tiles over the
  * same set, so a tile never disagrees with the rows under it.
@@ -44,6 +44,7 @@ import { DueDate, LeadRecordView } from "./lead-360";
 import { LeadsBoard } from "./leads-board";
 import { LeadSettingsDialog } from "./lead-settings";
 import { PageSettingsButton } from "@/components/page-settings-button";
+import { emptyViewHint, initialLeadView, otherLeadViews, rememberLeadView } from "./leads-view-memory";
 
 const PAGE = 50;
 const VIEWS = leadShape.VIEWS as readonly LeadView[];
@@ -95,7 +96,11 @@ export function LeadsPage() {
   const isDesktop = useIsDesktop();
   const [params, setParams] = useSearchParams();
   const mode: Mode = params.get("view") === "board" && isDesktop ? "board" : "list";
-  const [view, setView] = React.useState<LeadView>("mine");
+  const [view, setViewState] = React.useState<LeadView>(() => initialLeadView(VIEWS));
+  const setView = (v: LeadView) => {
+    rememberLeadView(v);
+    setViewState(v);
+  };
   const [due, setDue] = React.useState<"" | "today" | "overdue">("");
   const [hasValue, setHasValue] = React.useState(false);
   const [search, setSearch] = React.useState("");
@@ -132,8 +137,24 @@ export function LeadsPage() {
       { replace: true },
     );
 
+  // CRM-02: an empty view counts the others under the same filters, so it can
+  // say where the companies are instead of reading as "no leads at all".
+  const isEmpty = rows !== null && rows.length === 0;
+  const others = otherLeadViews(view, VIEWS);
+  const elsewhere = useResource(
+    async () => {
+      if (!isEmpty) return {};
+      const totals = await Promise.all(
+        others.map((v) => listLeads({ view: v, due, has_value: hasValue, q, limit: 1, offset: 0 }).then((r) => r.total)),
+      );
+      return Object.fromEntries(others.map((v, i) => [v, totals[i]])) as Partial<Record<LeadView, number>>;
+    },
+    [isEmpty, view, due, hasValue, q],
+  );
+  const viewHint = isEmpty && elsewhere.data ? emptyViewHint(view, elsewhere.data, others) : null;
+
   const selected = rows?.find((r) => r.lead_id === selId) || null;
-  const filtered = view !== "mine" || !!due || hasValue || !!q;
+  const filtered = view !== "open" || !!due || hasValue || !!q;
 
   return (
     <section className={pageShell.wide}>
@@ -219,6 +240,16 @@ export function LeadsPage() {
               <div className={cn("space-y-1 rounded-lg border p-1", "lg:max-h-[70vh] lg:overflow-auto")}>
                 {rows === null ? (
                   <LoadingRow label={tr("Loading…")} />
+                ) : rows.length === 0 && viewHint ? (
+                  <EmptyState
+                    title={viewHint.title}
+                    hint={viewHint.hint}
+                    action={
+                      <Button variant="outline" onClick={() => setView(viewHint.switchTo)}>
+                        {viewHint.switchLabel}
+                      </Button>
+                    }
+                  />
                 ) : rows.length === 0 ? (
                   <EmptyState
                     title={filtered ? tr("No companies match") : tr("Nothing due on your desk")}

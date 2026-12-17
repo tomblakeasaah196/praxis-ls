@@ -616,6 +616,66 @@ describe("C7: the spoken transcript in the prompt is delimited, labelled untrust
   });
 });
 
+/* ── CALL-06: minutes, commitments, one language ─────────────────────────── */
+
+describe("CALL-06: the draft is minutes in one language, with every commitment and its owner", () => {
+  // An invented call that switches English, French and German, with filler,
+  // two commitments and a promise of screenshots.
+  const MIXED = [
+    "Awa Diallo (caller):",
+    "[en] Can you hear me? Okay. So the caller hears nothing while the phone rings.",
+    "[fr] Non mais... oui, je l'ai envoyé maintenant.",
+    "[en] I will add a soft ringing tone, and a chat drawer you can keep open.",
+    "Bruno Kamga (callee):",
+    "[de] Gut, ich schicke dir morgen die Screenshots.",
+    "[fr] Et les alertes de connexion depuis Madrid, c'est normal ?",
+  ].join("\n");
+
+  test("everything is written in the draft language, even when the call switches languages", () => {
+    const en = pipeline.summaryPrompt({ transcript: MIXED, meta: { language: "en" } }).system;
+    expect(en).toMatch(/Write EVERYTHING in English/);
+    expect(en).toMatch(/English, French, German or another language; the draft never does/);
+    const fr = pipeline.summaryPrompt({ transcript: MIXED, meta: { language: "fr" } }).system;
+    expect(fr).toMatch(/Write EVERYTHING in French/);
+  });
+
+  test("key points are short statements, never quotations or filler", () => {
+    const { system } = pipeline.summaryPrompt({ transcript: MIXED, meta: { language: "en" } });
+    expect(system).toMatch(/NEVER copy a sentence from the transcript as a quotation/);
+    expect(system).toMatch(/greetings, small talk, hesitations/);
+    expect(system).not.toMatch(/VERBATIM/);
+  });
+
+  test("every commitment is a follow-up with the side that made it", () => {
+    const { system, user } = pipeline.summaryPrompt({ transcript: MIXED, meta: { language: "en" } });
+    expect(system).toMatch(/"follow_ups" list every commitment/);
+    expect(system).toMatch(/"owner" is the side that committed to it/);
+    // The whole mixed transcript reaches the model, German line included.
+    expect(user).toContain("[de] Gut, ich schicke dir morgen die Screenshots.");
+  });
+
+  test("the model's minutes and commitments are stored as drafted, owners kept", () => {
+    const parsed = require("@praxis/shared").callSummary.sanitise(JSON.stringify({
+      summary: "Awa and Bruno discussed the silent ring and the sign-in alerts.",
+      key_points: [
+        { text: "The caller hears nothing while the other phone rings", raised_by: "caller" },
+        { text: "Sign-in alerts from Madrid need checking", raised_by: "callee" },
+      ],
+      follow_ups: [
+        { text: "Add a ringing tone for the caller", owner: "caller", due: null },
+        { text: "Add a chat drawer that stays open", owner: "caller", due: null },
+        { text: "Send the screenshots", owner: "callee", due: null },
+      ],
+    }));
+    expect(parsed.key_points.map((p) => p.text)).not.toContain("Non mais... oui, je l'ai envoyé maintenant.");
+    expect(parsed.follow_ups).toEqual([
+      { text: "Add a ringing tone for the caller", owner: "caller", due: null },
+      { text: "Add a chat drawer that stays open", owner: "caller", due: null },
+      { text: "Send the screenshots", owner: "callee", due: null },
+    ]);
+  });
+});
+
 /* ── Ingest ─────────────────────────────────────────────────────────────── */
 
 describe("registerPart — the upload rules", () => {
