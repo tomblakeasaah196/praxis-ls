@@ -375,6 +375,11 @@ export function DictForm({
     [],
   );
   const taxCodes = useResource(() => api.listSalesTaxCodes(), []);
+  // A purchase rule recovers input VAT, which the sales list leaves out.
+  const purchaseTaxCodes = useResource(
+    () => api.listVatTaxCodes("purchases"),
+    [],
+  );
   const subcats = useResource(() => api.listDictRefs("SUBCATEGORY"), []);
   // Retired headings too, so a line still filed under one shows it as retired
   // instead of pretending it has none (services audit FD-04).
@@ -703,7 +708,10 @@ export function DictForm({
         f.direction === "DISBURSEMENT" ? true : f.is_disbursement,
       requires_justification: f.requires_justification,
       receipt_requirement: f.receipt_requirement,
-      disbursement_vat_transparent: f.disbursement_vat_transparent,
+      // Only a disbursement passes a supplier's VAT through; the box is
+      // hidden on other lines, so its default must not be saved on them.
+      disbursement_vat_transparent:
+        f.direction === "DISBURSEMENT" ? f.disbursement_vat_transparent : false,
       posting_rules: rules.map((r) => ({
         applies_context: r.applies_context,
         debit_account: r.debit_account || undefined,
@@ -787,7 +795,12 @@ export function DictForm({
   // surface the degradation warning below the picker rather than silently
   // shipping a shorter list.
   const taxRows = taxCodes.data?.codes || [];
-  const taxDegraded = taxCodes.data?.degraded === true;
+  const purchaseTaxRows = purchaseTaxCodes.data?.codes || [];
+  const taxRowsFor = (ctx: Ctx) =>
+    ctx === "purchase" ? purchaseTaxRows : taxRows;
+  const taxDegraded =
+    taxCodes.data?.degraded === true ||
+    purchaseTaxCodes.data?.degraded === true;
   const STEPS = ["Basics", "Details", "Review"];
   // X-06: a new line is priced in the company's base currency, not XAF.
   const currency = f.currency || baseCurrency;
@@ -1013,7 +1026,16 @@ export function DictForm({
                         label={tr("Context")}
                         value={r.applies_context}
                         onChange={(v) =>
-                          setRule(i, { applies_context: v as Ctx })
+                          setRule(i, {
+                            applies_context: v as Ctx,
+                            // A sales VAT code is not a purchase one: a code
+                            // the new side does not offer is cleared.
+                            tax_code_id: taxRowsFor(v as Ctx).some(
+                              (t) => t.tax_code_id === r.tax_code_id,
+                            )
+                              ? r.tax_code_id
+                              : "",
+                          })
                         }
                         options={CONTEXTS.map((c) => ({
                           value: c,
@@ -1086,7 +1108,7 @@ export function DictForm({
                           }
                         >
                           <option value="">{tr("None")}</option>
-                          {taxRows.map((t) => (
+                          {taxRowsFor(r.applies_context).map((t) => (
                             <option key={t.tax_code_id} value={t.tax_code_id}>
                               {taxCodeLabel(t)}
                             </option>
