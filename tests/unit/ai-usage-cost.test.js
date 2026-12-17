@@ -137,3 +137,40 @@ describe("ai usage cost", () => {
     expect(Number(written(client, "cost_xaf"))).toBe(42);
   });
 });
+
+describe("audio seconds are whole seconds in the ledger", () => {
+  const WHISPER = {
+    vendor: "groq",
+    current_model: "whisper-large-v3",
+    cost_per_1k_input_tokens: "0",
+    cost_per_1k_output_tokens: "0",
+    cost_per_audio_minute: "0.00185",
+    cost_native_currency: "USD",
+  };
+  const VOICE = { featureKey: "voice", provider: "groq", callType: "transcribe" };
+
+  test("a provider's decimal duration is written as an integer (the column is integer)", async () => {
+    // Groq reports a 2-minute call part as 120.000004096 seconds; Postgres
+    // refused that for the integer column and the usage was never recorded.
+    const client = fakeClient({ vendor: WHISPER });
+    await governance.recordUsage(client, { ...VOICE, audioSeconds: 120.000004096 });
+    expect(written(client, "audio_seconds")).toBe(120);
+    const half = fakeClient({ vendor: WHISPER });
+    await governance.recordUsage(half, { ...VOICE, audioSeconds: 7.5 });
+    expect(written(half, "audio_seconds")).toBe(8);
+  });
+
+  test("the price still uses the exact duration", async () => {
+    const client = fakeClient({ vendor: WHISPER });
+    await governance.recordUsage(client, { ...VOICE, audioSeconds: 90.4 });
+    expect(Number(written(client, "cost_native"))).toBeCloseTo((90.4 / 60) * 0.00185, 6);
+  });
+
+  test("a missing or nonsense duration is 0, never NaN or negative", async () => {
+    for (const audioSeconds of [null, undefined, "abc", -3]) {
+      const client = fakeClient({ vendor: WHISPER });
+      await governance.recordUsage(client, { ...VOICE, audioSeconds });
+      expect(written(client, "audio_seconds")).toBe(0);
+    }
+  });
+});

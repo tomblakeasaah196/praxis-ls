@@ -403,6 +403,17 @@ async function nativeToBase(client, { amount, code, date }) {
 }
 
 /**
+ * The ledger's audio_seconds column is an integer, but providers report
+ * durations with decimals (Groq: 120.000004096). Postgres refuses those, and
+ * the call's usage went unrecorded. Whole seconds here; the price above is
+ * still worked out from the exact duration.
+ */
+function wholeSeconds(seconds) {
+  const n = Number(seconds);
+  return Number.isFinite(n) && n > 0 ? Math.round(n) : 0;
+}
+
+/**
  * Append a usage row against the active budget period (cost accounting).
  *
  * Written to the LIVE ledger in both environments (`onLedger`): spend is the
@@ -436,7 +447,7 @@ async function recordUsage(client, { userId = null, featureKey = null, conversat
       user_id: userId, feature_key: featureKey, conversation_id: conversationId, turn_id: turnId || null,
       period_id: period ? period.period_id : null,
       provider, model: model || (vendor && (vendor.current_model || vendor.default_model)) || null,
-      call_type: callType, audio_seconds: audioSeconds, input_tokens: inputTokens, output_tokens: outputTokens,
+      call_type: callType, audio_seconds: wholeSeconds(audioSeconds), input_tokens: inputTokens, output_tokens: outputTokens,
       cache_read_tokens: Math.max(0, Math.round(Number(cacheReadTokens) || 0)),
       cache_write_tokens: Math.max(0, Math.round(Number(cacheWriteTokens) || 0)),
       total_tokens: Number(inputTokens) + Number(outputTokens), cost_native: native, cost_native_currency: nativeCurrency,
