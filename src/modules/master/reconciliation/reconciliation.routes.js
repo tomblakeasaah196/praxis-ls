@@ -1,11 +1,11 @@
 /**
- * Treasury reconciliation (MOD-09) — statement ingest, matching, the etat de
- * rapprochement, and the petty-cash census.
+ * Treasury reconciliation (MOD-83, Treasury › Reconciliation) — statement
+ * ingest, matching, the etat de rapprochement, and the petty-cash census.
  *
- * Rides MOD-09 (the treasury permission) rather than minting a permission of
- * its own: reconciling an account is a treasury duty, held by the same
- * Finance/Treasury/Accountant roles that manage the accounts themselves, and a
- * separate key would have to be granted to every one of them on day one.
+ * It rode MOD-09 (the treasury accounts permission) until the Finance split
+ * gave it a key of its own (platform 0148). Tenant 15520 copied every role's
+ * MOD-09 row to MOD-83, so nobody who reconciled lost it; only the screen and
+ * its gate moved (Transact restructure §7.3). The services are unchanged.
  *
  * PERMISSION GRADING within the module is deliberate:
  *   view    reads
@@ -21,13 +21,16 @@ const { requirePermission } = require("../../../middleware/rbac");
 const c = require("./reconciliation.controller");
 const v = require("./reconciliation.validator");
 
-const MODULE = "MOD-09";
+const MODULE = "MOD-83";
 const router = express.Router();
 router.use(authMiddleware);
 // D4 (owner, 15/12/2026): reconciliation shows balances and statements, so it
 // needs Treasury `edit` or Journals `view` on top of each route's own grant.
 // Operations and Sales keep Treasury `view` for the account pickers only.
 router.use(require("../treasury_account/treasury_account.access").requireTreasuryReader);
+
+/* ── the workspace across accounts (Treasury › Reconciliation, §7.3) ────── */
+router.get("/workspace", requirePermission(MODULE, "view"), c.workspace);
 
 /* ── statement profiles — the saved column maps ─────────────────────────── */
 router.get("/profiles", requirePermission(MODULE, "view"), c.listProfiles);

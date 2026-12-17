@@ -176,6 +176,10 @@ export type AccountPosition = {
   last_reconciled_on: string | null;
   /** The gap left at that date; null when never reconciled. */
   reconciled_gap: number | null;
+  /** Sent from this account and not yet arrived, in its currency (Transfers, MOD-82). */
+  in_transit_out?: number;
+  /** Sent to this account and not yet arrived, in its currency. */
+  in_transit_in?: number;
 };
 export type Positions = {
   accounts: AccountPosition[];

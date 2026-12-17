@@ -1545,24 +1545,85 @@ async function recordAfterTheFact(client, { statementLineId, settleAccount = nul
   if (already) throw new AppError("ALREADY_REQUESTED", "A payment request already records this line", 409, { cash_request_id: already.cash_request_id });
 
   const account = settleAccount || (await financeAccounts(client)).bank_charges || "631";
-  const words = label || line.description || "Bank charge";
   await client.query("BEGIN");
   try {
-    const cr = await createDraft(client, {
-      category: "OVH", costCenter: "Bank", overheadJustification: "Recorded from the statement of " + line.account_label,
-      beneficiary: line.counterparty || line.account_label, currency: line.account_currency || line.currency || "XAF",
-      lines: [{ label: words, budget_amount: amount, settle_account: account }],
-      sourceKind: "BANK_CHARGE", sourceId: statementLineId, isCashAdvance: false,
-      actor, inTransaction: true,
+    const cr = await raiseAfterTheFact(client, {
+      sourceKind: "BANK_CHARGE", sourceId: statementLineId, statementLineId,
+      treasuryAccountId: line.treasury_account_id, entityId: line.entity_id,
+      amount, paidOn: line.booking_date || line.value_date, settleAccount: account,
+      label: label || line.description || "Bank charge",
+      costCenter: "Bank", justification: "Recorded from the statement of " + line.account_label,
+      beneficiary: line.counterparty || line.account_label,
+      currency: line.account_currency || line.currency || "XAF", actor,
     });
-    await repo.update(client, cr.cash_request_id, {
-      paid_after_the_fact: true, treasury_account_id: line.treasury_account_id,
-      paid_on: line.booking_date || line.value_date, statement_line_id: statementLineId,
-    });
-    await transition(client, { id: cr.cash_request_id, to: "SUBMITTED", entityId: line.entity_id, actor, inTransaction: true });
     await client.query("COMMIT");
     return get(client, cr.cash_request_id);
   } catch (err) { await client.query("ROLLBACK"); throw err; }
+}
+
+/**
+ * Money a treasury finds it has lost, recorded after the fact (15550): the
+ * bank's fee on a transfer, a shortfall the custodian counted when a transfer
+ * arrived (TREASURY_TRANSFER), a cash box counted short (CASH_COUNT). The same
+ * path as a bank charge (TRX-35, D13): a SUBMITTED request marked paid, on the
+ * account the money left, dated the day it left. Nothing posts until Finance
+ * approves it; then Dr <settleAccount> / Cr that account, under the request,
+ * which is the only way the ledger lets money leave class 5.
+ *
+ * Runs inside the caller's transaction when `inTransaction` is set (the
+ * transfer's send and receipt, the count's approval), so the loss is recorded
+ * with the act that found it, or not at all.
+ */
+async function recordLoss(client, {
+  sourceKind, sourceId, treasuryAccountId, amount, paidOn = null, settleAccount, label,
+  costCenter = "Treasury", justification = null, beneficiary = null, actor = {}, inTransaction = false,
+}) {
+  const kind = rules.assertSourceKind(sourceKind);
+  if (!["TREASURY_TRANSFER", "CASH_COUNT"].includes(kind)) {
+    throw new AppError("BAD_SOURCE_KIND", "Only a transfer or a cash count records a loss after the fact", 422);
+  }
+  const pay = round2(Number(amount || 0));
+  if (!(pay > 0)) throw new AppError("BAD_AMOUNT", "A loss to record must be more than zero", 422);
+  if (!settleAccount) throw new AppError("ACCOUNT_REQUIRED", "Say which account the loss is charged to", 422);
+  const { rows: [acct] } = await client.query(
+    "SELECT treasury_account_id, entity_id, label, currency FROM treasury_account WHERE treasury_account_id = $1",
+    [treasuryAccountId],
+  );
+  if (!acct) throw new AppError("NOT_FOUND", "Treasury account not found", 404);
+  if (!inTransaction) await client.query("BEGIN");
+  try {
+    const cr = await raiseAfterTheFact(client, {
+      sourceKind: kind, sourceId, statementLineId: null,
+      treasuryAccountId: acct.treasury_account_id, entityId: acct.entity_id,
+      amount: pay, paidOn: paidOn || new Date().toISOString().slice(0, 10), settleAccount,
+      label, costCenter, justification: justification || label,
+      beneficiary: beneficiary || acct.label, currency: acct.currency || "XAF", actor,
+    });
+    if (inTransaction) return cr;
+    await client.query("COMMIT");
+    return get(client, cr.cash_request_id);
+  } catch (err) { if (!inTransaction) await client.query("ROLLBACK"); throw err; }
+}
+
+/** One after-the-fact request, raised and submitted, inside the caller's transaction. */
+async function raiseAfterTheFact(client, {
+  sourceKind, sourceId, statementLineId, treasuryAccountId, entityId, amount, paidOn, settleAccount,
+  label, costCenter, justification, beneficiary, currency, actor,
+}) {
+  const cr = await createDraft(client, {
+    category: "OVH", costCenter, overheadJustification: justification,
+    beneficiary, currency,
+    lines: [{ label, budget_amount: amount, settle_account: settleAccount }],
+    sourceKind, sourceId, isCashAdvance: false,
+    requestedBy: actor.user_id || null,
+    actor, inTransaction: true,
+  });
+  await repo.update(client, cr.cash_request_id, {
+    paid_after_the_fact: true, treasury_account_id: treasuryAccountId,
+    paid_on: paidOn, statement_line_id: statementLineId || null,
+  });
+  await transition(client, { id: cr.cash_request_id, to: "SUBMITTED", entityId, actor, inTransaction: true });
+  return repo.getCR(client, cr.cash_request_id);
 }
 
 /**
@@ -1589,7 +1650,8 @@ async function setCashAdvance(client, { id, isCashAdvance, actor = {} }) {
  */
 async function payingAccounts(client) {
   const treasury360 = require("../../master/treasury-360.service");
-  const rows = await treasury360.positions(client);
+  // positions() answers the board: { accounts, held_in_advances, in_transit }.
+  const { accounts: rows } = await treasury360.positions(client);
   return rows
     .filter((a) => a.coa_code)
     .map((a) => ({
@@ -1670,7 +1732,7 @@ onApproved.register("cash_request", async (client, { id, actor }) => {
 module.exports = {
   createDraft, updateDraft, transition, disburse, disburseWithin, justify, importCostingLines,
   closeBalance, acknowledgeReceipt, get, list, kpis,
-  requestPayment, recordAfterTheFact, setCashAdvance, payingAccounts,
+  requestPayment, recordAfterTheFact, recordLoss, setCashAdvance, payingAccounts,
   /*
    * Exported for the unit tests, not for callers — every writer of lines
    * already goes through `replaceLines`, which applies it.

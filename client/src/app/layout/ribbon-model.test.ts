@@ -218,7 +218,7 @@ describe("an area lands under exactly one verb", () => {
     const sections = (key: string) =>
       transact.areas.find((a) => a.area.key === key)!.sections.map((s) => s.key);
     expect(sections("accounting")).toEqual(["journals", "chart-of-accounts", "statements", "tax", "assets"]);
-    expect(sections("treasury")).toEqual(["accounts", "financing"]);
+    expect(sections("treasury")).toEqual(["accounts", "transfers", "reconciliation", "financing"]);
   });
 
   /** The vote, area by area (§3.2): a role that only reconciles bank accounts

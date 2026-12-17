@@ -143,31 +143,8 @@ describe("Cash counts PR-05 controls and hardening", () => {
       ).rejects.toThrow(/Cash count must be attested before approval/);
     });
 
-    test("approves and creates draft adjustment entry on variance", async () => {
-      let createdJournalEntry = false;
-      const mockClient = {
-        query: jest.fn().mockImplementation((sql) => {
-          if (sql === "BEGIN" || sql === "COMMIT") return { rows: [] };
-          if (sql.includes("SELECT journal_id FROM journal")) {
-            return { rows: [{ journal_id: "j-od" }] };
-          }
-          if (sql.includes("SELECT period_id, status FROM accounting_period")) {
-            return { rows: [{ period_id: "p1", status: "OPEN" }] };
-          }
-          if (sql.includes("SELECT COALESCE(MAX(entry_no)")) {
-            return { rows: [{ next_no: 42 }] };
-          }
-          if (sql.includes("INSERT INTO journal_entry")) {
-            createdJournalEntry = true;
-            return { rows: [{ entry_id: "entry-adj-1", entry_no: 42 }] };
-          }
-          if (sql.includes("INSERT INTO journal_line")) {
-            return { rows: [] };
-          }
-          return { rows: [] };
-        }),
-      };
-
+    /** A count of 900 against 1 000 (short) or 1 100 (over), attested, on a box whose leaf is 571101. */
+    function attested(difference) {
       jest.spyOn(repo, "getCashCount").mockResolvedValue({
         cash_count_id: "cc-1",
         treasury_account_id: "t1",
@@ -175,31 +152,58 @@ describe("Cash counts PR-05 controls and hardening", () => {
         counted_on: "2026-05-01",
         status: "ATTESTED",
         counted_total: "900.00",
-        ledger_balance: "1000.00",
-        difference: "-100.00",
+        ledger_balance: String(900 - difference),
+        difference: String(difference),
         currency: "XAF",
-        variance_reason: "Shortfall observed",
+        variance_reason: difference < 0 ? "Shortfall observed" : "Surplus observed",
       });
       jest.spyOn(repo, "accountContext").mockResolvedValue({
-        treasury_account_id: "t1",
-        coa_code: "571101",
-        entity_id: "e1",
-        currency: "XAF",
+        treasury_account_id: "t1", label: "Head-office cash box", coa_code: "571101", entity_id: "e1", currency: "XAF",
       });
-      jest.spyOn(repo, "updateCashCount").mockImplementation((client, id, patch) => ({
-        cash_count_id: id,
-        ...patch,
-      }));
+      jest.spyOn(repo, "updateCashCount").mockImplementation((client, id, patch) => ({ cash_count_id: id, ...patch }));
+    }
+    const mockClient = () => ({ query: jest.fn().mockResolvedValue({ rows: [] }) });
 
-      const res = await service.approveCashCount(mockClient, {
-        cashCountId: "cc-1",
-        proposeAdjustment: true,
-        actor: { user_id: "u1" },
-      });
+    // 15550: the short cash left the box, so it leaves the books the one way
+    // money may: a payment request recorded after the fact, never a draft
+    // entry that credits the box (which the one-exit trigger refuses).
+    test("a short count raises a payment request recorded after the fact, and posts nothing itself", async () => {
+      attested(-100);
+      const cashRequests = require("../../src/modules/costing/cash_request/cash_request.service");
+      const journal = require("../../src/modules/finance/journal_entry/journal_entry.service");
+      const loss = jest.spyOn(cashRequests, "recordLoss").mockResolvedValue({ cash_request_id: "cr-short" });
+      const post = jest.spyOn(journal, "buildAndInsert");
+      const client = mockClient();
+
+      const res = await service.approveCashCount(client, { cashCountId: "cc-1", proposeAdjustment: true, actor: { user_id: "u1" } });
+
+      expect(res.status).toBe("APPROVED_LOCKED");
+      expect(res.shortfall_request_id).toBe("cr-short");
+      expect(res.adjustment_entry_id).toBeNull();
+      expect(loss).toHaveBeenCalledWith(client, expect.objectContaining({
+        sourceKind: "CASH_COUNT", sourceId: "cc-1", treasuryAccountId: "t1", amount: 100,
+        paidOn: "2026-05-01", settleAccount: "658", inTransaction: true,
+      }));
+      expect(post).not.toHaveBeenCalled();
+      // Nothing written by hand to the ledger.
+      expect(client.query.mock.calls.some(([sql]) => /INSERT INTO journal_/.test(String(sql)))).toBe(false);
+    });
+
+    test("an over count is money in: Dr the box / Cr 758, validated with the approval", async () => {
+      attested(100);
+      const journal = require("../../src/modules/finance/journal_entry/journal_entry.service");
+      const regie = require("../../src/modules/costing/regie/regie.service");
+      jest.spyOn(regie, "policy").mockResolvedValue({ journals: { issue: "BQ" } });
+      const post = jest.spyOn(journal, "buildAndInsert").mockResolvedValue({ entry: { entry_id: "entry-adj-1" } });
+
+      const res = await service.approveCashCount(mockClient(), { cashCountId: "cc-1", proposeAdjustment: true, actor: { user_id: "u1" } });
 
       expect(res.status).toBe("APPROVED_LOCKED");
       expect(res.adjustment_entry_id).toBe("entry-adj-1");
-      expect(createdJournalEntry).toBe(true);
+      expect(res.shortfall_request_id).toBeNull();
+      const input = post.mock.calls[0][1];
+      expect(input).toMatchObject({ validate: true, sourceDocRef: "cash_count:cc-1", entryDate: "2026-05-01" });
+      expect(input.lines.map((l) => [l.account_code, l.debit, l.credit])).toEqual([["571101", 100, 0], ["758", 0, 100]]);
     });
   });
 
