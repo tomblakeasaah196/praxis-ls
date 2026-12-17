@@ -9,6 +9,18 @@ import type { KpiKind, KpiLineInput, KpiSource, KpiUnit } from "@/lib/hr-api";
 import { tr, tv } from "@/lib/i18n";
 import { num } from "@/lib/format";
 
+/** A review's state in words, for every screen that shows one (never the
+ *  stored code "DISPUTED"). */
+export const REVIEW_STATUS_LABEL: Record<string, string> = {
+  DRAFT: "Draft",
+  SUBMITTED: "Submitted",
+  ACKNOWLEDGED: "Acknowledged",
+  DISPUTED: "Disputed",
+  FINALISED: "Finalised",
+};
+export const reviewStatusLabel = (s: string) =>
+  tr(REVIEW_STATUS_LABEL[s] || s.charAt(0) + s.slice(1).toLowerCase().replace(/_/g, " "));
+
 /** What a numeric KPI line is scored from. `null` is "the reviewer rates it". */
 export const SOURCE_LABEL: Record<string, string> = {
   attendance_punctuality: "Punctuality",

@@ -242,7 +242,7 @@ function SuccessionForm({
             Cancel
           </Button>
           <Button type="submit" loading={busy} disabled={!f.role_title || busy}>
-            Add plan
+            Add Plan
           </Button>
         </div>
       </form>
@@ -294,9 +294,7 @@ function PastApplicants() {
               </Pill>
             ))}
           </span>
-        ) : (
-          <span className="text-muted-foreground">—</span>
-        ),
+        ) : null,
     },
     {
       key: "from",
@@ -320,7 +318,7 @@ function PastApplicants() {
         r.source === "careers_open" ? (
           <Pill tone="mute">Open application</Pill>
         ) : (
-          <span className="text-muted-foreground">{r.vacancy_title || "—"}</span>
+          <span className="text-muted-foreground">{r.vacancy_title || ""}</span>
         ),
     },
     {
@@ -335,9 +333,7 @@ function PastApplicants() {
             {r.ai_provisional === false ? "" : "~"}
             {r.ai_score}
           </Pill>
-        ) : (
-          <span className="micro">—</span>
-        ),
+        ) : null,
     },
     {
       key: "when",
@@ -383,7 +379,7 @@ function PastApplicants() {
   return (
     <>
       <div className="sec">
-        <h2>Past applicants</h2>
+        <h2>Past Applicants</h2>
         <span className="ln" />
       </div>
       <div className="mb-3">
@@ -402,9 +398,7 @@ function PastApplicants() {
         rowKey={(r) => r.applicant_id}
         empty={{
           title: q ? "Nobody matched" : "No past applicants yet",
-          hint: q
-            ? "Try a different skill or spelling."
-            : "Candidates you reject or move to the pool appear here for future roles.",
+          hint: q ? "Try a different skill or spelling." : undefined,
         }}
       />
       <Pagination page={pool.page} pageSize={pool.pageSize} total={pool.total} onPageChange={setPage} />
@@ -448,7 +442,7 @@ export function TalentPoolView() {
       label: "Name",
       render: (r) => (
         <span className="font-medium text-foreground">
-          {r.full_name || "—"}
+          {r.full_name || ""}
         </span>
       ),
     },
@@ -471,9 +465,7 @@ export function TalentPoolView() {
                 </span>
               ))}
           </span>
-        ) : (
-          <span className="text-muted-foreground">—</span>
-        ),
+        ) : null,
     },
     {
       key: "created_at",
@@ -495,9 +487,7 @@ export function TalentPoolView() {
           <span className="num text-muted-foreground">
             {dateFmt(r.last_considered_at)}
           </span>
-        ) : (
-          <span className="micro">—</span>
-        ),
+        ) : null,
     },
     {
       key: "_a",
@@ -529,7 +519,7 @@ export function TalentPoolView() {
         <span className="ln" />
         {can("create") && (
           <button className="text-primary-ink" onClick={() => setCreating(true)}>
-            Add candidate
+            Add Candidate
           </button>
         )}
       </div>
@@ -549,9 +539,7 @@ export function TalentPoolView() {
         rowKey={(r) => r.talent_pool_id}
         empty={{
           title: q ? "Nobody matched" : "Nobody added by hand",
-          hint: q
-            ? "Try a different skill or spelling."
-            : "Add promising candidates you met outside a vacancy.",
+          hint: q ? "Try a different skill or spelling." : undefined,
         }}
       />
       <Pagination page={paging.page} pageSize={paging.pageSize} total={paging.total} onPageChange={setPage} />
@@ -616,17 +604,17 @@ export function SuccessionPanel() {
               return (
                 <div key={p.succession_plan_id} className="lux-card p-4">
                   <div className="flex items-start justify-between gap-2">
-                    <div className="font-medium text-foreground">{p.role_title || "—"}</div>
+                    <div className="font-medium text-foreground">{p.role_title || ""}</div>
                     {rm && <Pill tone={rm.tone}>{rm.label}</Pill>}
                   </div>
                   <div className="mt-3 space-y-1 text-sm">
                     <div className="flex justify-between gap-2">
                       <span className="micro">Incumbent</span>
-                      <span className="text-muted-foreground">{p.incumbent_name || "—"}</span>
+                      <span className="text-muted-foreground">{p.incumbent_name || ""}</span>
                     </div>
                     <div className="flex justify-between gap-2">
                       <span className="micro">Successor</span>
-                      <span className="font-medium text-foreground">{p.successor_name || "—"}</span>
+                      <span className="font-medium text-foreground">{p.successor_name || ""}</span>
                     </div>
                   </div>
                   {p.notes && <p className="mt-2 text-xs text-muted-foreground">{p.notes}</p>}

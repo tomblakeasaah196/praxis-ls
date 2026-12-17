@@ -74,10 +74,11 @@ const STATUS_TONE: Record<string, Tone> = {
   OFF: "mute",
 };
 
-/** A percentage that may be unknown. `null` is "nothing was measured" — shown
- *  as an em dash, never as 0% (which reads as "never") or 100% ("flawless"). */
-function Pct({ value }: { value: number | null }) {
-  return <>{value === null ? "—" : `${value}%`}</>;
+/** A percentage that may be unknown. `null` is "nothing was measured": never
+ *  0% (which reads as "never") or 100% ("flawless"). A table cell leaves it
+ *  blank; a KPI tile, where a blank reads as broken, says "No data". */
+function Pct({ value, empty = "" }: { value: number | null; empty?: string }) {
+  return <>{value === null ? empty : `${value}%`}</>;
 }
 
 /* ── Period chips + custom range ─────────────────────────────────────────── */
@@ -165,13 +166,13 @@ function AttendanceKpis({ k }: { k: api.AttendanceTotals }) {
     <KpiRow fit="content">
       <KpiTile
         label={tr("Attendance Rate")}
-        value={<Pct value={k.attendance_pct} />}
+        value={<Pct value={k.attendance_pct} empty={tr("No data")} />}
         hint={k.owed_settled_days ? `${k.owed_attended_days ?? 0}/${k.owed_settled_days} ${tr("days")}` : undefined}
         tone={rateTone(k.attendance_pct)}
       />
       <KpiTile
         label={tr("Punctuality")}
-        value={<Pct value={k.punctuality_pct} />}
+        value={<Pct value={k.punctuality_pct} empty={tr("No data")} />}
         hint={k.attended_days ? `${k.present_days}/${k.attended_days} ${tr("on time")}` : undefined}
         tone={rateTone(k.punctuality_pct)}
       />
@@ -233,13 +234,13 @@ function cellTone(c: api.AttendanceHeatCell): { cls: string; label: string } {
   if (c.absent > 0) return { cls: "bg-[rgb(var(--bad))]", label: tr("Absent") };
   if (c.late > 0) return { cls: "bg-[rgb(var(--warn))]", label: tr("Late") };
   if (c.present > 0) return { cls: "bg-[rgb(var(--ok))]", label: tr("Present") };
-  if (c.on_leave > 0) return { cls: "bg-[rgb(var(--brand-blue))]", label: tr("On leave") };
+  if (c.on_leave > 0) return { cls: "bg-[rgb(var(--brand-blue))]", label: tr("On Leave") };
   if (c.holiday > 0) return { cls: "bg-muted", label: tr("Holiday") };
   // Expected, nothing recorded: the reconciler has not run for this date yet.
-  if ((c.expected ?? 0) > 0) return { cls: "border border-dashed bg-transparent", label: tr("Not reconciled") };
+  if ((c.expected ?? 0) > 0) return { cls: "border border-dashed bg-transparent", label: tr("Not Reconciled") };
   // Not a working day for anybody in scope. Faint, not absent — the point of a
   // heatmap over EXPECTED days is that the shape of the week is visible.
-  return { cls: "bg-muted/40", label: tr("Not a working day") };
+  return { cls: "bg-muted/40", label: tr("Not a Working Day") };
 }
 
 /**
@@ -351,7 +352,7 @@ function DayTable({
               return (
                 <tr key={d.attendance_day_id} className="border-b last:border-0">
                   <td className="num whitespace-nowrap px-3 py-1.5 text-muted-foreground">{dateFmt(d.work_date)}</td>
-                  {showEmployee && <td className="px-3 py-1.5 font-medium text-foreground">{d.employee_name || "—"}</td>}
+                  {showEmployee && <td className="px-3 py-1.5 font-medium text-foreground">{d.employee_name || ""}</td>}
                   <td className="px-3 py-1.5">
                     <div className="flex items-center gap-1.5">
                       {/* Leave, holidays and days off are ROWS, not gaps.
@@ -370,20 +371,18 @@ function DayTable({
                     </div>
                   </td>
                   <td className="num whitespace-nowrap px-3 py-1.5 text-muted-foreground">
-                    {d.first_clock_in_at ? timeFmt(d.first_clock_in_at, timeZone, d.work_date) : "—"}
+                    {d.first_clock_in_at ? timeFmt(d.first_clock_in_at, timeZone, d.work_date) : ""}
                   </td>
                   <td className="num whitespace-nowrap px-3 py-1.5 text-muted-foreground">
-                    {d.last_clock_out_at ? timeFmt(d.last_clock_out_at, timeZone, d.work_date) : "—"}
+                    {d.last_clock_out_at ? timeFmt(d.last_clock_out_at, timeZone, d.work_date) : ""}
                   </td>
                   <td className="num whitespace-nowrap px-3 py-1.5 text-right text-muted-foreground">
-                    {d.minutes_late > 0 ? `${d.minutes_late} ${tr("min")}` : "—"}
+                    {d.minutes_late > 0 ? `${d.minutes_late} ${tr("min")}` : ""}
                   </td>
                   <td className="px-3 py-1.5">
                     {d.attendance_id ? (
                       <SitePill within={d.within_geofence ?? null} status={d.location_status} />
-                    ) : (
-                      <span className="micro">—</span>
-                    )}
+                    ) : null}
                   </td>
                   <td
                     className={cn(
@@ -391,7 +390,7 @@ function DayTable({
                       charged && !d.justified ? "font-semibold text-[rgb(var(--bad))]" : "text-muted-foreground",
                     )}
                   >
-                    {charged ? money(d.deduction_amount) : "—"}
+                    {charged ? money(d.deduction_amount) : ""}
                   </td>
                   {canDecide && (
                     <td className="whitespace-nowrap px-3 py-1.5 text-right">
@@ -474,8 +473,8 @@ function CompareDialog({
             <tbody>
               {shown.map((r) => (
                 <tr key={r.employee_id} className="border-b last:border-0">
-                  <td className="px-3 py-1.5 font-medium text-foreground">{r.employee_name || "—"}</td>
-                  <td className="px-3 py-1.5 text-muted-foreground">{r.department || "—"}</td>
+                  <td className="px-3 py-1.5 font-medium text-foreground">{r.employee_name || ""}</td>
+                  <td className="px-3 py-1.5 text-muted-foreground">{r.department || ""}</td>
                   <td className="num px-3 py-1.5 text-right text-muted-foreground">{r.absent_days}</td>
                   <td className="num px-3 py-1.5 text-right text-muted-foreground">{r.late_days}</td>
                   <td className="num px-3 py-1.5 text-right">
@@ -486,7 +485,7 @@ function CompareDialog({
                   </td>
                   <td className="num px-3 py-1.5 text-right text-muted-foreground">{r.hours_worked}</td>
                   <td className="num px-3 py-1.5 text-right text-muted-foreground">
-                    {r.deduction_total > 0 ? money(r.deduction_total) : "—"}
+                    {r.deduction_total > 0 ? money(r.deduction_total) : ""}
                   </td>
                 </tr>
               ))}
@@ -559,7 +558,7 @@ function EmployeePicker({
               key={id}
               checked
               onCheckedChange={() => onToggle(id)}
-              label={names[id] || (roster.rows || []).find((e) => e.employee_id === id)?.full_name || "—"}
+              label={names[id] || (roster.rows || []).find((e) => e.employee_id === id)?.full_name || ""}
             />
           ))}
           {others.map((e) => (
@@ -567,7 +566,7 @@ function EmployeePicker({
               key={e.employee_id}
               checked={false}
               onCheckedChange={() => onToggle(e.employee_id, e.full_name)}
-              label={e.full_name || "—"}
+              label={e.full_name || ""}
             />
           ))}
           {roster.loading && !roster.rows && <span className="micro">{tr("Loading…")}</span>}

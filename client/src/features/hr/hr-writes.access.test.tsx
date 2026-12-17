@@ -6,7 +6,7 @@
  *
  *   Approve / Reject   POST /leave/:id/decision   requirePermission("MOD-15", "approve")
  *   Cancel             POST /leave/:id/cancel     requirePermission("MOD-15", "edit")
- *   New request        POST /leave                requirePermission("MOD-15", "create")
+ *   New Request        POST /leave                requirePermission("MOD-15", "create")
  *
  * Opening the queue needs `view`. Until the 08/12/2026 sweep a View role saw
  * every one of those buttons and found out on the click. A role with neither
@@ -112,7 +112,7 @@ async function buttonsSeen() {
     approve: waiting.queryByRole("button", { name: "Approve" }),
     reject: waiting.queryByRole("button", { name: "Reject" }),
     cancel: booked.queryByRole("button", { name: "Cancel" }),
-    newRequest: screen.queryByRole("button", { name: "New request" }),
+    newRequest: screen.queryByRole("button", { name: "New Request" }),
   };
 }
 

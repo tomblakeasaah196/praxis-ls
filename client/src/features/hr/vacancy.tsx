@@ -16,6 +16,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { FileDrop } from "@/components/ui/file-drop";
 import { compressImage } from "@/lib/image-compress";
 import { Callout } from "@/components/ui/callout";
+import { InfoHint } from "@/components/ui/info-hint";
 import { Modal, Field } from "@/components/ui/modal";
 import { Pill, type Tone } from "@/components/ui/pill";
 import { Select } from "@/components/ui/select";
@@ -106,7 +107,7 @@ const COL_LABEL: Record<string, string> = {
   INTERVIEWED: "Interviewed",
   HIRED: "Hired",
   REJECTED: "Rejected",
-  TALENT_POOL: "Talent pool",
+  TALENT_POOL: "Talent Pool",
 };
 
 function AddApplicantForm({
@@ -246,10 +247,10 @@ function AddApplicantForm({
           </Field>
           <Field
             label={tr("Source")}
-            hint="Where they came from — referral, walk-in, LinkedIn."
           >
             <Input
               list="applicant-sources"
+              placeholder="Referral, walk-in, LinkedIn"
               value={f.source}
               onChange={(e) => set("source", e.target.value)}
             />
@@ -282,7 +283,7 @@ function AddApplicantForm({
             />
           </Field>
           <Field
-            label={`Desired salary${vacancyCurrency ? ` (${vacancyCurrency})` : ""}`}
+            label={`Desired Salary${vacancyCurrency ? ` (${vacancyCurrency})` : ""}`}
           >
             <Input
               type="number"
@@ -307,9 +308,10 @@ function AddApplicantForm({
         </div>
         <Field
           label={tr("Skills")}
-          hint="Comma separated. The AI score matches these against the role's required skills."
+          about="The AI score matches these against the role's required skills."
         >
           <Input
+            placeholder="Comma separated"
             value={f.skills}
             onChange={(e) => set("skills", e.target.value)}
           />
@@ -340,7 +342,7 @@ function AddApplicantForm({
         />
         <Field
           label="Cover Note"
-          hint="Anything they sent or said — the AI reads it alongside the CV."
+          about="Anything they sent or said. The AI reads it alongside the CV."
         >
           <Textarea
             rows={4}
@@ -424,13 +426,13 @@ function NewVacancyForm({
           <Input
             value={f.title}
             onChange={(e) => set("title", e.target.value)}
-            placeholder="Driver — heavy goods"
+            placeholder="Driver, heavy goods"
           />
         </Field>
         {choices.length > 1 && (
           <Field
             label={tr("Company")}
-            hint="Which corporate entity is hiring. It sets the vacancy's currency."
+            about="Which corporate entity is hiring. It sets the vacancy's currency."
           >
             <Select
               value={entityId}
@@ -446,10 +448,10 @@ function NewVacancyForm({
         )}
         <Field
           label={tr("Department")}
-          hint={tr("From your organisation chart: People & HR › Organisation.")}
+          about={tr("From your organisation chart: People & HR › Organisation.")}
           htmlFor="vacancy-filter-department"
         >
-          <DepartmentSelect id="vacancy-filter-department" value={dept} onChange={setDept} />
+          <DepartmentSelect id="vacancy-filter-department" value={dept} onChange={setDept} placeholder={tr("None")} />
         </Field>
         <Field label={tr("Description")}>
           <Input
@@ -554,9 +556,9 @@ function Pipeline({
     if (!next) {
       const ok = await confirm({
         title: "Unpublish this role?",
-        body: "The careers link stops working immediately, and re-publishing creates a DIFFERENT link — anyone holding the old one will not be able to apply again.",
-        confirmLabel: "Unpublish the role",
-        cancelLabel: "Keep it published",
+        body: "The careers link stops working immediately, and re-publishing creates a different link: anyone holding the old one will not be able to apply again.",
+        confirmLabel: "Unpublish Role",
+        cancelLabel: "Keep Published",
         destructive: true,
       });
       if (!ok) return;
@@ -580,7 +582,7 @@ function Pipeline({
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     } catch {
-      setError("Couldn't copy — select the link and copy it by hand.");
+      setError("Couldn't copy. Select the link and copy it by hand.");
     }
   }
 
@@ -706,7 +708,7 @@ function Pipeline({
             loading={busy === a.applicant_id}
             onClick={() => move(a, next)}
           >
-            → {COL_LABEL[next]}
+            {`Move to ${COL_LABEL[next]}`}
           </Button>
         )}
         <Button
@@ -742,21 +744,22 @@ function Pipeline({
               {enumLabel(vacancy.status)}
             </Pill>
           </div>
-          <p className="mt-1 text-sm text-muted-foreground">
-            {vacancy.department || "—"}
-          </p>
+          {vacancy.department && (
+            <p className="mt-1 text-sm text-muted-foreground">
+              {vacancy.department}
+            </p>
+          )}
         </div>
         <div className="flex flex-wrap gap-2">
-          {/* On a DRAFT this is the job: a model wrote an advert and nobody has
-              read it yet, so it leads rather than sitting among the outline
-              buttons. */}
+          {/* Outline like the rest: the page has one main action (New Vacancy,
+              UX-01). On a DRAFT the label says the job, "Review Draft". */}
           {can("edit") ? (
             <Button
               size="sm"
-              variant={vacancy.status === "DRAFT" ? "default" : "outline"}
+              variant="outline"
               onClick={onEdit}
             >
-              {vacancy.status === "DRAFT" ? "Review the draft" : "Edit advert"}
+              {vacancy.status === "DRAFT" ? "Review Draft" : "Edit Advert"}
             </Button>
           ) : (
             /* A reader still reads the advert: the same editor, read-only. */
@@ -768,7 +771,7 @@ function Pipeline({
             <Button
               key={s}
               size="sm"
-              variant={s === "CLOSED" ? "outline" : "default"}
+              variant="outline"
               loading={busy === "vac:" + s}
               onClick={() => vacStatus(s)}
             >
@@ -789,8 +792,8 @@ function Pipeline({
               {vacancy.public_token
                 ? "Unpublish"
                 : inSandbox
-                  ? "Publish to careers (Test)"
-                  : "Publish to careers"}
+                  ? "Publish to Careers (Test)"
+                  : "Publish to Careers"}
             </Button>
           )}
           {/* After the criteria or the advert change, the scores on this board
@@ -805,7 +808,7 @@ function Pipeline({
               disabled={Boolean(busy)}
               onClick={rescoreAll}
             >
-              Re-score all with AI
+              Re-score All with AI
             </Button>
           )}
           <Button
@@ -813,11 +816,11 @@ function Pipeline({
             variant="outline"
             onClick={() => setCriteriaOpen(true)}
           >
-            Scoring criteria
+            Scoring Criteria
           </Button>
           {can("edit") && (
-            <Button size="sm" onClick={() => setAdding(true)}>
-              Add applicant
+            <Button size="sm" variant="outline" onClick={() => setAdding(true)}>
+              Add Applicant
             </Button>
           )}
           {can("delete") && deletable && (
@@ -840,28 +843,38 @@ function Pipeline({
               not keep saying "Live" — that is how somebody carries on sharing a
               link that turns candidates away. */}
           <Pill tone={paused || inSandbox ? "warn" : "ok"}>
-            {inSandbox ? "Test only" : paused ? "Paused" : "Live"}
+            {inSandbox ? "Test Only" : paused ? "Paused" : "Live"}
           </Pill>
           <code className="min-w-0 flex-1 truncate text-xs text-muted-foreground">
             {publicUrl}
           </code>
           <Button size="sm" variant="outline" onClick={copyLink}>
-            {copied ? "Copied" : "Copy link"}
+            {copied ? "Copied" : "Copy Link"}
           </Button>
         </div>
       )}
       {paused && (
-        <p className="micro">
-          Not accepting applications. The link above is kept — reopening the
-          role makes it work again, unchanged.
-        </p>
+        <div className="flex items-center gap-1.5">
+          <p className="micro">Not accepting applications.</p>
+          <InfoHint label="About a paused role">
+            The link above is kept. Reopening the role makes it work again,
+            unchanged.
+          </InfoHint>
+        </div>
       )}
       {inSandbox && publicUrl && (
-        <Callout tone="warn" title="This link isn't public">
-          You&rsquo;re in Test. The careers page always serves LIVE data, so
-          this role and its link exist only inside Test — a candidate opening it
-          is told the role isn&rsquo;t accepting applications. Publish from Live
-          to put it on the internet.
+        <Callout
+          tone="warn"
+          title="This link isn't public"
+          action={
+            <InfoHint label="About links published in Test">
+              The careers page always serves LIVE data, so this role and its link
+              exist only inside Test. A candidate opening it is told the role
+              isn&rsquo;t accepting applications.
+            </InfoHint>
+          }
+        >
+          Publish from Live to put it on the internet.
         </Callout>
       )}
 
@@ -942,7 +955,7 @@ function Pipeline({
           open
           size="lg"
           onClose={() => setCriteriaOpen(false)}
-          title="Scoring criteria"
+          title="Scoring Criteria"
           description="What the AI weighs beyond the job description, for every candidate on this role."
           footer={
             <Button variant="outline" onClick={() => setCriteriaOpen(false)}>
@@ -1040,7 +1053,7 @@ export function VacanciesPage() {
   return (
     <section className={shell}>
       <PageHeader
-        eyebrow={<HubCrumb area="Human Capital" to="/hr" />}
+        eyebrow={<HubCrumb area="People & HR" to="/hr" />}
         title={tr("Recruitment")}
         description="Move applicants through the hiring stages, see every candidate across roles, or go back to the talent pool."
         action={
@@ -1050,7 +1063,7 @@ export function VacanciesPage() {
                 {tr("Email Templates")}
               </Button>
             )}
-            {can("create") && <Button onClick={() => setCreating(true)}>{tr("New vacancy")}</Button>}
+            {can("create") && <Button onClick={() => setCreating(true)}>{tr("New Vacancy")}</Button>}
           </div>
         }
       />

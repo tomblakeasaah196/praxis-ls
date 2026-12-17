@@ -39,6 +39,7 @@ import { Input } from "@/components/ui/input";
 import { Modal, Field, Select } from "@/components/ui/modal";
 import { Pill, type Tone } from "@/components/ui/pill";
 import { Callout } from "@/components/ui/callout";
+import { InfoHint } from "@/components/ui/info-hint";
 import { EmptyState, ErrorState, LoadingRow } from "@/components/ui/states";
 import { KpiRow, KpiTile } from "@/components/ui/kpi-tile";
 import { EmployeePicker } from "@/components/employee-picker";
@@ -64,9 +65,9 @@ const STATE_TONE: Record<string, Tone> = {
 const STATE_LABEL: Record<string, string> = {
   DONE: "Done",
   OVERDUE: "Overdue",
-  DUE_SOON: "Due soon",
+  DUE_SOON: "Due Soon",
   PENDING: "Scheduled",
-  UNDATED: "No date",
+  UNDATED: "No Date",
 };
 
 /** "day -7" reads as nothing to most people; "7 days before they start" reads
@@ -132,9 +133,9 @@ function NewChecklistForm({ onClose, onSaved }: { onClose: () => void; onSaved: 
           }}
         />
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Template" hint="Leave blank to build the list by hand.">
+          <Field label="Template" about="Leave it on None to build the list by hand.">
             <Select value={templateId} onChange={(e) => setTemplateId(e.target.value)}>
-              <option value="">— none —</option>
+              <option value="">{tr("None")}</option>
               {(templates.data || []).map((t) => (
                 <option key={t.onboarding_template_id} value={t.onboarding_template_id}>
                   {t.name} ({t.item_count ?? 0} items)
@@ -142,7 +143,7 @@ function NewChecklistForm({ onClose, onSaved }: { onClose: () => void; onSaved: 
               ))}
             </Select>
           </Field>
-          <Field label="Start Date" hint="Every due date is an offset from this.">
+          <Field label="Start Date" about="Every due date is an offset from this.">
             <DateField value={startsOn} onChange={setStartsOn} />
           </Field>
         </div>
@@ -152,10 +153,11 @@ function NewChecklistForm({ onClose, onSaved }: { onClose: () => void; onSaved: 
             chased. Set a start date, or reschedule the checklist later.
           </Callout>
         )}
-        <Field label="Extra Steps" hint="One per line, for anything the template does not cover.">
+        <Field label="Extra Steps" about="For anything the template does not cover.">
           <textarea
             className="w-full resize-y rounded-lg border bg-background px-3 py-2 text-sm"
             rows={3}
+            placeholder="One per line"
             value={itemsText}
             onChange={(e) => setItemsText(e.target.value)}
           />
@@ -214,7 +216,7 @@ function ChecklistDrawer({
       open
       onClose={onClose}
       size="xl"
-      title={c?.employee_name ? `Onboarding · ${c.employee_name}` : "Onboarding checklist"}
+      title={c?.employee_name ? `Onboarding · ${c.employee_name}` : "Onboarding Checklist"}
       description={
         c
           ? `${c.progress.done}/${c.progress.total} done${c.starts_on ? ` · starts ${dateFmt(c.starts_on)}` : ""}${c.template_name ? ` · ${c.template_name}` : ""}`
@@ -308,7 +310,7 @@ function ChecklistDrawer({
           {error && <ErrorState message={error} />}
           <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-3">
             <Pill tone={c.status === "COMPLETED" ? "ok" : "warn"}>
-              {c.status === "COMPLETED" ? "Completed" : "In progress"}
+              {c.status === "COMPLETED" ? "Completed" : "In Progress"}
             </Pill>
             {c.status !== "COMPLETED" && canEdit && (
               <div className="flex gap-2">
@@ -331,7 +333,7 @@ function ChecklistDrawer({
                           label: "New Start Date",
                           type: "date",
                           defaultValue: c.starts_on || todayISO(),
-                          confirmLabel: "Reschedule checklist",
+                          confirmLabel: "Reschedule Checklist",
                           validate: (v) =>
                             /^\d{4}-\d{2}-\d{2}$/.test(v) ? null : "Pick a date.",
                         });
@@ -339,7 +341,7 @@ function ChecklistDrawer({
                       })();
                     }}
                   >
-                    Change start date
+                    Change Start Date
                   </Button>
                 )}
                 <Button
@@ -350,7 +352,7 @@ function ChecklistDrawer({
                     run("complete", () => api.completeChecklist(id)).catch(reportActionError)
                   }
                 >
-                  Mark complete
+                  Mark Complete
                 </Button>
               </div>
             )}
@@ -406,9 +408,16 @@ function TemplateDrawer({ id, onClose, onChanged }: { id: string; onClose: () =>
       ) : (
         <div className="flex max-h-[70vh] flex-col gap-4 overflow-y-auto">
           {!t.is_active && (
-            <Callout tone="info" title="Not active">
-              Inactive templates are never picked when a hire is onboarded. Turn
-              it on once the owner roles match your own org chart.
+            <Callout
+              tone="info"
+              title="Not active"
+              action={
+                <InfoHint label="About inactive templates">
+                  Turn it on once the owner roles match your own org chart.
+                </InfoHint>
+              }
+            >
+              Never picked when a hire is onboarded.
             </Callout>
           )}
           {canApprove && (
@@ -526,7 +535,7 @@ function NewTemplateForm({ onClose, onSaved }: { onClose: () => void; onSaved: (
       open
       onClose={onClose}
       title="New Onboarding Template"
-      description="Leave department and job title blank to cover every new hire."
+      description="Leave department and job title blank to cover every new hire. It is created inactive: add its steps, then activate it. The most specific matching template wins when somebody is hired."
     >
       <form
         className="space-y-4"
@@ -564,10 +573,6 @@ function NewTemplateForm({ onClose, onSaved }: { onClose: () => void; onSaved: (
             <Input value={f.job_title} onChange={(e) => setF((s) => ({ ...s, job_title: e.target.value }))} />
           </Field>
         </div>
-        <p className="text-xs text-muted-foreground">
-          Created inactive. Add its steps, then activate it: the most specific
-          matching template wins when somebody is hired.
-        </p>
         {error && <ErrorState message={error} />}
         <div className="flex justify-end gap-2 border-t pt-3">
           <Button type="button" variant="outline" onClick={onClose} disabled={busy}>
@@ -618,10 +623,10 @@ export function OnboardingView() {
     <>
       <KpiRow>
         <KpiTile label="Checklists" value={num(list.length)} />
-        <KpiTile label="In progress" value={num(openCount)} />
+        <KpiTile label="In Progress" value={num(openCount)} />
         {/* The number nobody could see before. It is what turns a set of
             checklists into a queue somebody works. */}
-        <KpiTile label="Overdue items" value={num(overdue)} />
+        <KpiTile label="Overdue Items" value={num(overdue)} />
         <KpiTile label="Completed" value={num(list.length - openCount)} />
       </KpiRow>
 
@@ -645,7 +650,7 @@ export function OnboardingView() {
             and `create` for a checklist, so the button asks the same. */}
         {can(tab === "templates" ? "approve" : "create") && (
           <Button onClick={() => (tab === "templates" ? setNewTemplate(true) : setCreating(true))}>
-            {tab === "templates" ? "New template" : "New checklist"}
+            {tab === "templates" ? "New Template" : "New Checklist"}
           </Button>
         )}
       </div>
@@ -656,8 +661,7 @@ export function OnboardingView() {
         ) : (templates.data || []).length === 0 ? (
           <EmptyState
             title="No onboarding templates"
-            hint="A template states what every new hire is asked to do, with each step dated from their start day. Without one, every checklist is retyped and the step somebody forgets is the one that gets missed."
-            action={can("approve") && <Button onClick={() => setNewTemplate(true)}>New template</Button>}
+            action={can("approve") && <Button variant="outline" onClick={() => setNewTemplate(true)}>New Template</Button>}
           />
         ) : (
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -683,7 +687,7 @@ export function OnboardingView() {
       ) : board.error ? (
         <ErrorState message={board.error} />
       ) : list.length === 0 ? (
-        <EmptyState title="No onboarding checklists" hint="Start a checklist for a new hire, or hire an applicant: one is raised automatically." />
+        <EmptyState title="No onboarding checklists" hint="Hiring an applicant raises one automatically." />
       ) : (
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {checklists.length === 0 && <p className="micro sm:col-span-2 lg:col-span-3">{tr("No checklist matches that.")}</p>}
@@ -704,7 +708,7 @@ export function OnboardingView() {
                     <Pill tone="bad">{c.overdue_items} overdue</Pill>
                   ) : (
                     <Pill tone={c.status === "COMPLETED" ? "ok" : "warn"}>
-                      {c.status === "COMPLETED" ? "Completed" : "In progress"}
+                      {c.status === "COMPLETED" ? "Completed" : "In Progress"}
                     </Pill>
                   )}
                 </div>

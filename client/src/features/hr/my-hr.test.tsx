@@ -336,8 +336,8 @@ describe("a read that failed is said as a failure (audit item 52)", () => {
     open("/workspace/my-hr", { "/payroll/advances/mine": apiError(500, "Advances could not be loaded.") });
     expect(await screen.findByText("Advances could not be loaded.")).toBeInTheDocument();
     const tile = screen.getByText("Advance Owed").closest("button")!;
-    expect(tile).toHaveTextContent("—");
     expect(tile.textContent).not.toMatch(/\d/);
+    expect(tile.textContent).not.toMatch(/—/);
   });
 
   it("says nothing is waiting only once every read has answered with nothing", async () => {

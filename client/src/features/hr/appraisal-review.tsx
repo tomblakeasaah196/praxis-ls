@@ -24,10 +24,11 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Modal } from "@/components/ui/modal";
 import { usePrompt } from "@/components/ui/use-prompt";
-import { blankLine, targetOf, toInput, type LineDraft } from "./appraisal-sources";
+import { blankLine, reviewStatusLabel, targetOf, toInput, type LineDraft } from "./appraisal-sources";
 import { KpiLineRow } from "./appraisal-kpi-line";
 import { Pill, type Tone } from "@/components/ui/pill";
 import { Callout } from "@/components/ui/callout";
+import { InfoHint } from "@/components/ui/info-hint";
 import { ErrorState } from "@/components/ui/states";
 import { useResource, errMsg } from "@/lib/use-resource";
 import { dateFmt, num as figure } from "@/lib/format";
@@ -43,15 +44,8 @@ const STATUS_TONE: Record<string, Tone> = {
   FINALISED: "blue",
 };
 
-/** A review's state in words. The pill printed the stored code ("DISPUTED"). */
-const STATUS_LABEL: Record<string, string> = {
-  DRAFT: "Draft",
-  SUBMITTED: "Submitted",
-  ACKNOWLEDGED: "Acknowledged",
-  DISPUTED: "Disputed",
-  FINALISED: "Finalised",
-};
-const statusLabel = (s: string) => tr(STATUS_LABEL[s] || s.charAt(0) + s.slice(1).toLowerCase().replace(/_/g, " "));
+/** A review's state in words (appraisal-sources.ts). The pill printed the stored code ("DISPUTED"). */
+const statusLabel = reviewStatusLabel;
 
 const num = (v: unknown) => (v == null ? null : Number(v));
 
@@ -368,7 +362,7 @@ export function AppraisalReviewModal({
                     {(r.lines || []).map((l) => (
                       <tr key={l.appraisal_id} className="border-b last:border-0 align-top">
                         <td className="px-3 py-1.5">
-                          <span className="font-medium text-foreground">{l.metric || "—"}</span>
+                          <span className="font-medium text-foreground">{l.metric || ""}</span>
                           {isOpen && canEdit && l.kpi_target_id && (
                             <button
                               type="button"
@@ -403,9 +397,7 @@ export function AppraisalReviewModal({
                             />
                           ) : l.weight != null ? (
                             `${figure(l.weight)}%`
-                          ) : (
-                            "—"
-                          )}
+                          ) : null}
                         </td>
                         <td className="num px-3 py-1.5 text-right">
                           {num(l.self_rating) !== null ? (
@@ -454,7 +446,7 @@ export function AppraisalReviewModal({
                                 max={Number(l.scale_max) || 5}
                                 disabled={!!lineBusy || !!busy || isOpen}
                                 aria-label={`Your rating for ${l.metric || "this KPI"}`}
-                                placeholder={num(l.ai_rating) !== null ? `AI ${l.ai_rating}` : "—"}
+                                placeholder={num(l.ai_rating) !== null ? `AI ${l.ai_rating}` : ""}
                                 className={cn(
                                   "h-7 w-16 rounded-md border bg-background px-1.5 text-right text-sm",
                                   num(l.rating) !== null ? "border-transparent font-semibold text-foreground" : "text-muted-foreground",
@@ -499,7 +491,7 @@ export function AppraisalReviewModal({
                     {!(r.lines || []).length && (
                       <tr>
                         <td colSpan={5} className="px-3 py-6 text-center text-sm text-muted-foreground">
-                          No KPI targets for this employee in this round.
+                          {tr("No KPI targets for this employee in this round.")}
                         </td>
                       </tr>
                     )}
@@ -511,15 +503,22 @@ export function AppraisalReviewModal({
             {/* THE NARRATIVE. */}
             <div className="flex flex-col gap-2">
               <div className="flex items-center justify-between gap-2">
-                <p className="micro">Manager's comments</p>
+                <div className="flex items-center gap-1.5">
+                  <p className="micro">{tr("Manager's Comments")}</p>
+                  {r.ai_summary && (
+                    <InfoHint label={tr("About the AI draft")}>
+                      {tv("A draft was written by {{model}}. It is a suggestion: the employee only sees what is in the box.", { model: r.ai_model || "Praxis AI" })}
+                    </InfoHint>
+                  )}
+                </div>
                 {canEdit && (
                   <Button size="sm" variant="outline" loading={busy === "narrate"} disabled={locked} onClick={narrate}>
-                    Draft with AI
+                    {tr("Draft with AI")}
                   </Button>
                 )}
               </div>
               <label className="sr-only" htmlFor="review-comment">
-                Manager&apos;s comments
+                {tr("Manager's Comments")}
               </label>
               <textarea
                 id="review-comment"
@@ -529,23 +528,17 @@ export function AppraisalReviewModal({
                 onChange={(e) => setComment(e.target.value)}
                 placeholder="What went well, what needs attention, and what to do next."
               />
-              {r.ai_summary && (
-                <p className="text-[11px] text-muted-foreground">
-                  A draft narrative was written by {r.ai_model}. It is a suggestion:
-                  the employee only ever sees what is in the box above.
-                </p>
-              )}
             </div>
           </div>
 
           {error && <ErrorState message={error} />}
           <div className="flex justify-end gap-2 border-t pt-3">
             <Button variant="outline" onClick={onClose} disabled={!!busy}>
-              Close
+              {tr("Close")}
             </Button>
             {canEdit && !locked && (
               <Button loading={busy === "submit"} onClick={submit}>
-                Submit review
+                {tr("Submit Review")}
               </Button>
             )}
           </div>
@@ -705,7 +698,7 @@ export function MyReviewCard({ review, onSaved }: { review: api.MyReview; onSave
               {review.lines.map((l) => (
                 <tr key={l.appraisal_id} className="border-b align-top last:border-0">
                   <td className="px-3 py-1.5">
-                    <span className="font-medium text-foreground">{l.metric || "—"}</span>
+                    <span className="font-medium text-foreground">{l.metric || ""}</span>
                     {targetOf(l) && (
                       <span className="block text-[11px] text-muted-foreground">
                         {l.kind === "text" ? targetOf(l) : `${tr("Target")} ${targetOf(l)}`}
@@ -713,7 +706,7 @@ export function MyReviewCard({ review, onSaved }: { review: api.MyReview; onSave
                     )}
                     {shown && l.comments && <span className="block text-[11px] text-muted-foreground">{l.comments}</span>}
                   </td>
-                  <td className="num px-3 py-1.5 text-right text-muted-foreground">{l.weight != null ? `${figure(l.weight)}%` : "—"}</td>
+                  <td className="num px-3 py-1.5 text-right text-muted-foreground">{l.weight != null ? `${figure(l.weight)}%` : ""}</td>
                   <td className="px-3 py-1.5 text-right">
                     {open ? (
                       <SelfRow line={l} onSaved={onSaved} />
@@ -730,7 +723,7 @@ export function MyReviewCard({ review, onSaved }: { review: api.MyReview; onSave
                         {figure(l.rating)}
                       </td>
                       <td className="num px-3 py-1.5 text-right text-muted-foreground">
-                        {num(l.evidence_rating) !== null ? figure(l.evidence_rating) : <span className="text-[11px]">—</span>}
+                        {num(l.evidence_rating) !== null ? figure(l.evidence_rating) : null}
                         {workingOf({ ai_evidence: l.evidence } as api.ReviewLine) && (
                           <span className="block text-[11px]">{workingOf({ ai_evidence: l.evidence } as api.ReviewLine)}</span>
                         )}

@@ -11,7 +11,7 @@
  *     type would catch.
  *   - Leave, holidays and days off are ROWS. The table this replaces listed
  *     punches, so approved leave and skipping work looked identical: absent.
- *   - A rate over nothing renders "—", not 0%.
+ *   - A rate over nothing reads "No data", not 0%.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { screen, within, waitFor } from "@testing-library/react";
@@ -308,7 +308,7 @@ describe("the report", () => {
     expect(await screen.findByText("73h 31m")).toBeInTheDocument();
   });
 
-  it("renders an unmeasurable rate as an em dash, not as 0%", async () => {
+  it("renders an unmeasurable rate as No data, not as 0%", async () => {
     myAttendanceAnalytics.mockResolvedValue(
       payload({ kpis: totals({ punctuality_pct: null, on_site_pct: null, attended_days: 0 }) }),
     );
@@ -316,7 +316,7 @@ describe("the report", () => {
     // findByText, not waitFor-on-the-mock: the mock is called before the render
     // settles, so asserting on the call would race the paint.
     const strip = (await screen.findByText("Punctuality")).closest("div")!;
-    expect(within(strip).getByText("—")).toBeInTheDocument();
+    expect(within(strip).getByText("No data")).toBeInTheDocument();
   });
 
   it("says so when the row cap cut the window short", async () => {

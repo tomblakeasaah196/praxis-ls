@@ -497,7 +497,7 @@ export function OrganisationPage() {
     <section className={shell}>
       {confirmDialog}
       <PageHeader
-        eyebrow={<HubCrumb area="Human Capital" to="/hr" />}
+        eyebrow={<HubCrumb area="People & HR" to="/hr" />}
         title={tr("Organisation")}
         description={tr(
           "The company structure: every employee in HR records, with or without a login, in their department and under their line manager. Drag a person onto a manager or a department, or a department under another; each box's sheet does the same from the keyboard.",
@@ -711,9 +711,9 @@ function PersonSheet({
       <div className="space-y-4">
         <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-sm">
           <dt className="text-muted-foreground">{tr("Post")}</dt>
-          <dd>{p.job_title || tr("Not recorded")}</dd>
+          <dd>{p.job_title || ""}</dd>
           <dt className="text-muted-foreground">{tr("Matricule")}</dt>
-          <dd>{p.staff_no || tr("Not recorded")}</dd>
+          <dd>{p.staff_no || ""}</dd>
           <dt className="text-muted-foreground">{tr("Department")}</dt>
           <dd>
             {home ? (

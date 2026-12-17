@@ -25,6 +25,7 @@ import { Field } from "@/components/ui/modal";
 import { Pill } from "@/components/ui/pill";
 import { Panel } from "@/components/ui/panel";
 import { Callout } from "@/components/ui/callout";
+import { InfoHint } from "@/components/ui/info-hint";
 import { ErrorState, LoadingRow } from "@/components/ui/states";
 import { PageHeader, DataList, type Column } from "@/components/data-list";
 import { AccessLink } from "@/components/ui/access-link";
@@ -62,8 +63,8 @@ function SessionDetails({ t }: { t: api.TrainingDetail }) {
     <Panel title={tr("Session Details")}>
       <dl className="grid grid-cols-[minmax(7rem,auto)_1fr] gap-x-4 gap-y-2 text-sm">
         <Detail label="Starts">{t.starts_at ? dateTimeFmt(t.starts_at) : tr("Not scheduled")}</Detail>
-        <Detail label="Ends">{t.ends_at ? dateTimeFmt(t.ends_at) : "—"}</Detail>
-        <Detail label="Planned">{durationLabel(t.planned_minutes) || "—"}</Detail>
+        <Detail label="Ends">{t.ends_at ? dateTimeFmt(t.ends_at) : ""}</Detail>
+        <Detail label="Planned">{durationLabel(t.planned_minutes) || ""}</Detail>
         {(t.opened_at || t.closed_at) && (
           <Detail label="Actually Ran">
             {t.opened_at ? dateTimeFmt(t.opened_at) : "?"}
@@ -71,7 +72,7 @@ function SessionDetails({ t }: { t: api.TrainingDetail }) {
             {t.actual_minutes != null ? ` · ${durationLabel(t.actual_minutes)}` : ""}
           </Detail>
         )}
-        <Detail label="Mode">{t.mode ? MODE_LABEL[t.mode] || enumLabel(t.mode) : "—"}</Detail>
+        <Detail label="Mode">{t.mode ? MODE_LABEL[t.mode] || enumLabel(t.mode) : ""}</Detail>
         {t.location && <Detail label="Location">{t.location}</Detail>}
         {t.join_url && (
           <Detail label="Session Link">
@@ -84,7 +85,7 @@ function SessionDetails({ t }: { t: api.TrainingDetail }) {
             )}
           </Detail>
         )}
-        <Detail label="Facilitator">{t.facilitator_name || t.facilitator || "—"}</Detail>
+        <Detail label="Facilitator">{t.facilitator_name || t.facilitator || ""}</Detail>
         <Detail label="Places">
           <span className="num">{booked}</span> {tr("booked")}
           {cap?.capacity ? ` ${tr("of")} ${cap.capacity}` : ""}
@@ -280,9 +281,7 @@ function Participants({
           >
             {a.employee_name || a.employee_id.slice(0, 8)}
           </AccessLink>
-        ) : (
-          <span className="text-muted-foreground">—</span>
-        ),
+        ) : null,
     },
     { key: "department", label: "Department", render: (a) => <span className="text-muted-foreground">{a.department || ""}</span> },
     { key: "role", label: "Role", render: (a) => <span className="text-muted-foreground">{a.job_title || ""}</span> },
@@ -322,9 +321,7 @@ function Participants({
           <span className="num text-muted-foreground">{a.certificate_expires_on ? dateFmt(a.certificate_expires_on) : ""}</span>
         ) : a.certificate_issued_on ? (
           <span className="text-muted-foreground">{tr("Never lapses")}</span>
-        ) : (
-          <span className="text-muted-foreground">—</span>
-        ),
+        ) : null,
     },
     {
       key: "_a",
@@ -375,8 +372,16 @@ function Participants({
     >
       <div className="flex flex-col gap-3">
         {t.status === "LIVE" && (
-          <Callout tone="info" title={tr("Session is open")}>
-            {tr("Attendance is being recorded from who joins. Ending the session marks those people attended and leaves everyone it has no evidence for exactly as they are. It never marks anybody absent.")}
+          <Callout
+            tone="info"
+            title={tr("Session is open")}
+            action={
+              <InfoHint label={tr("About ending the session")}>
+                {tr("Ending the session marks those people attended and leaves everyone it has no evidence for exactly as they are. It never marks anybody absent.")}
+              </InfoHint>
+            }
+          >
+            {tr("Attendance is being recorded from who joins.")}
           </Callout>
         )}
         <DataList

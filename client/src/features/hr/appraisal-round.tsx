@@ -125,9 +125,7 @@ export function NewRoundDialog({ onClose, onStarted }: { onClose: () => void; on
       open
       onClose={onClose}
       title={tr("New Round")}
-      description={tr(
-        "Each person's targets are copied from the template for their job title, then everyone is told to rate themselves. A role with no template gets one from the role library first.",
-      )}
+      description={tr("Everyone in it is told to rate themselves.")}
     >
       <form className="space-y-4" onSubmit={submit}>
         <Field label={tr("Round Name")} required>
@@ -142,7 +140,12 @@ export function NewRoundDialog({ onClose, onStarted }: { onClose: () => void; on
           </Field>
         </div>
 
-        <Field label={tr("Who Is In It")} required>
+        <Field
+          label={tr("Who Is In It")}
+          required
+          about={tr("Each person's targets are copied from the template for their job title. A role with no template gets one from the role library first.")}
+          aboutLabel={tr("About who is in a round")}
+        >
           <RadioGroup
             aria-label={tr("Who Is In It")}
             layout="inline"

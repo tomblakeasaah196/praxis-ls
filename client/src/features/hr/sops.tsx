@@ -23,6 +23,7 @@ import { DateField } from "@/components/ui/date-field";
 import { Input } from "@/components/ui/input";
 import { Modal, Field, Select } from "@/components/ui/modal";
 import { ErrorState } from "@/components/ui/states";
+import { InfoHint } from "@/components/ui/info-hint";
 import { ActivePill, Pill, type Tone } from "@/components/ui/pill";
 import { KpiRow, KpiTile } from "@/components/ui/kpi-tile";
 import { PageHeader, DataList, type Column } from "@/components/data-list";
@@ -54,7 +55,7 @@ export const READINESS: { value: string; label: string; tone: Tone }[] = [
 export const readinessMeta = (v?: string | null) =>
   READINESS.find((r) => r.value === v);
 
-export const eyebrow = <HubCrumb area="Human Capital" to="/hr" />;
+export const eyebrow = <HubCrumb area="People & HR" to="/hr" />;
 
 const SCOPE_LABEL: Record<string, string> = {
   COMPANY: "All staff",
@@ -271,14 +272,14 @@ function SopForm({
             disabled={!f.title || needsDept || !!busy}
             onClick={(e) => submit(e, false)}
           >
-            Save skeleton
+            Save Skeleton
           </Button>
           <Button
             type="submit"
             loading={busy === "draft"}
             disabled={!f.title || needsDept || !!busy}
           >
-            {haveWords ? "Save & draft with AI" : "Save & open"}
+            {haveWords ? "Save & Draft with AI" : "Save & Open"}
           </Button>
         </div>
       </form>
@@ -384,7 +385,7 @@ function SopDocumentModal({
         {editing ? (
           <div className="space-y-2">
             <label className="micro" htmlFor="sop-body">
-              Document text (markdown)
+              Document Text (Markdown)
             </label>
             <textarea
               id="sop-body"
@@ -405,7 +406,7 @@ function SopDocumentModal({
                   })
                 }
               >
-                Save text
+                Save Text
               </Button>
             </div>
           </div>
@@ -416,17 +417,21 @@ function SopDocumentModal({
           </div>
         ) : (
           <div className="rounded-lg border border-dashed px-4 py-8 text-center">
-            <p className="text-sm text-foreground">No document yet.</p>
+            <div className="flex items-center justify-center gap-1.5">
+              <p className="text-sm text-foreground">No document yet.</p>
+              {can("edit") && (
+                <InfoHint label="About writing the document">
+                  State the purpose and the steps the company already knows, and
+                  the AI writes the professional document around them. Or paste
+                  the text you have with Write Text.
+                </InfoHint>
+              )}
+            </div>
             {can("edit") && (
               <>
-                <p className="mx-auto mt-1 max-w-md text-xs text-muted-foreground">
-                  State the purpose and the steps the company already knows, and the
-                  AI writes the professional document around them. Or paste the
-                  text you have with “Write text”.
-                </p>
                 <div className="mt-3 flex justify-center gap-2">
                   <Button size="sm" variant="outline" onClick={() => setEditing(true)}>
-                    Write text
+                    Write Text
                   </Button>
                   <Button size="sm" onClick={() => setFactsOpen(true)}>
                     Draft with AI
@@ -441,16 +446,19 @@ function SopDocumentModal({
         {factsOpen && (
           <div className="space-y-3 rounded-lg border p-4">
             <div className="flex items-center justify-between">
-              <p className="micro">What the AI is allowed to use</p>
+              <div className="flex items-center gap-1.5">
+                <p className="micro">What the AI Is Allowed to Use</p>
+                <InfoHint label="About the drafting input">
+                  The document states only what is written here. Thin material
+                  gets a &ldquo;To be completed:&rdquo; line, never a clause the
+                  company didn&apos;t agree.
+                </InfoHint>
+              </div>
               <Button size="sm" variant="ghost" onClick={() => setFactsOpen(false)}>
                 Close
               </Button>
             </div>
             <DraftFactsFields f={facts} set={(k, v) => setFacts((s) => ({ ...s, [k]: v }))} />
-            <p className="text-xs text-muted-foreground">
-              The document states ONLY what is written here. Thin material gets a
-              “To be completed:” line, never a clause the company didn't agree.
-            </p>
             <div className="flex justify-end">
               <Button
                 loading={busy === "draft"}
@@ -476,7 +484,7 @@ function SopDocumentModal({
         <div className="flex flex-wrap items-center justify-end gap-2 border-t pt-3">
           {hasBody && !editing && can("edit") && (
             <Button variant="outline" onClick={() => setEditing(true)}>
-              Edit text
+              Edit Text
             </Button>
           )}
           {hasBody && !editing && can("edit") && (
@@ -485,7 +493,7 @@ function SopDocumentModal({
               loading={busy === "facts"}
               onClick={() => setFactsOpen((v) => !v)}
             >
-              Drafting input
+              Drafting Input
             </Button>
           )}
           {hasBody && !sop.pdf_vault_id && can("approve") && (
@@ -554,14 +562,14 @@ function ProceduresView() {
       key: "title",
       label: "Title",
       render: (r) => (
-        <span className="font-medium text-foreground">{r.title || "—"}</span>
+        <span className="font-medium text-foreground">{r.title || ""}</span>
       ),
     },
     {
       key: "category",
       label: "Category",
       render: (r) => (
-        <span className="text-muted-foreground">{r.category || "—"}</span>
+        <span className="text-muted-foreground">{r.category || ""}</span>
       ),
     },
     {
@@ -688,19 +696,15 @@ function ProceduresView() {
 
 /** The three SOP views of Training & SOPs. The view comes from the URL
  *  (`?view=`, section-views.tsx): until 4 Dec 2026 this page kept it in local
- *  state behind chips, so nothing on it could be linked to. */
-const SOP_TITLE: Record<Exclude<TrainingView, "trainings">, string> = {
-  procedures: "Procedures",
-  onboarding: "Onboarding",
-  rules: "House Rules",
-};
-
+ *  state behind chips, so nothing on it could be linked to. The header names
+ *  the tab, as the ribbon does (UX-01); the view switch under it names the
+ *  view, so the title no longer repeats it. */
 export function SopsPage({ view }: { view: Exclude<TrainingView, "trainings"> }) {
   return (
     <section className={shell}>
       <PageHeader
         eyebrow={eyebrow}
-        title={tr(SOP_TITLE[view])}
+        title={tr("Training & SOPs")}
         description="Standard operating procedures, onboarding checklists for new hires, and the house rules the system enforces."
       />
       <HubTabs />{" "}

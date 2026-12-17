@@ -263,7 +263,7 @@ export function NotesPanel({
       {notes.loading && <LoadingRow />}
       {notes.error && <ErrorState message={notes.error} />}
       {!notes.loading && !notes.error && rows.length === 0 && (
-        <EmptyState title={tr("No notes yet")} hint={canEdit ? tr("The first note you add appears here for the whole team.") : undefined} />
+        <EmptyState title={tr("No notes yet")} />
       )}
       <ul className="space-y-2">
         {rows.map((n) => (

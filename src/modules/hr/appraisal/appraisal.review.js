@@ -77,7 +77,13 @@ async function setCycleStatus(client, { id, status, actor = {} }) {
   if (!before) return null;
   const allowed = CYCLE_TRANSITIONS[before.status] || [];
   if (!allowed.includes(status)) {
-    throw new AppError("INVALID_TRANSITION", `Cannot move cycle ${before.status} → ${status}`, 422);
+    // Said in the stage words the screen uses (UX-01: no codes, no arrows).
+    const word = { OPEN: "Open", SCORING: "Scoring", RELEASED: "Released", CLOSED: "Closed" };
+    throw new AppError(
+      "INVALID_TRANSITION",
+      `This round is ${word[before.status] || before.status} and cannot move to ${word[status] || status}`,
+      422,
+    );
   }
   // Releasing is the moment employees can read their reviews. A review still in
   // DRAFT at that point would be shown half-written, which is worse than being
@@ -89,7 +95,12 @@ async function setCycleStatus(client, { id, status, actor = {} }) {
       [id],
     );
     if (rows[0].n > 0) {
-      throw new AppError("REVIEWS_INCOMPLETE", `${rows[0].n} review(s) are still in draft`, 422, {
+      const n = rows[0].n;
+      const message =
+        n === 1
+          ? "1 review is still a draft. Submit it, then release the round."
+          : `${n} reviews are still drafts. Submit them, then release the round.`;
+      throw new AppError("REVIEWS_INCOMPLETE", message, 422, {
         status: ["Submit every review before releasing the cycle."],
       });
     }

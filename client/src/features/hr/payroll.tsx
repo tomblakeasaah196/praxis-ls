@@ -397,7 +397,7 @@ export function PayrollPage() {
   return (
     <section className={shell}>
       <PageHeader
-        eyebrow={<HubCrumb area="Human Capital" to="/hr" />}
+        eyebrow={<HubCrumb area="People & HR" to="/hr" />}
         title={tr("Payroll")}
         description={tr(
           "The month's run for each entity, every past run, and everything taken from net pay. Taxes and CNPS follow the CGI and the CNPS rates in force for the month.",

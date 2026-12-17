@@ -351,6 +351,7 @@ export function InterviewsPanel({
   reloadKey,
   onSchedule,
   onEmailInvite,
+  onCandidateChanged,
 }: {
   candidate: api.Candidate;
   canEdit: boolean;
@@ -359,6 +360,9 @@ export function InterviewsPanel({
   reloadKey: number;
   onSchedule: () => void;
   onEmailInvite: (interviewId: string) => void;
+  /** Marking one held or giving a verdict can move the candidate to
+   *  Interviewed (REC-03), so the page refetches the candidate too. */
+  onCandidateChanged?: () => void;
 }) {
   const list = useResource(() => api.listInterviews(candidate.applicant_id), [candidate.applicant_id, reloadKey]);
   const rows = list.data || [];
@@ -367,7 +371,7 @@ export function InterviewsPanel({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-sm font-semibold text-foreground">{tr("Interviews")}</h2>
         {canEdit && (
-          <Button size="sm" icon={<CalendarIcon width={16} height={16} />} onClick={onSchedule}>
+          <Button size="sm" variant="outline" icon={<CalendarIcon width={16} height={16} />} onClick={onSchedule}>
             {tr("Schedule Interview")}
           </Button>
         )}
@@ -377,7 +381,7 @@ export function InterviewsPanel({
       {!list.loading && !list.error && rows.length === 0 && (
         <EmptyState
           title={tr("No interviews yet")}
-          action={canEdit ? <Button size="sm" onClick={onSchedule}>{tr("Schedule Interview")}</Button> : undefined}
+          action={canEdit ? <Button size="sm" variant="outline" onClick={onSchedule}>{tr("Schedule Interview")}</Button> : undefined}
         />
       )}
       <ul className="space-y-3">
@@ -388,7 +392,10 @@ export function InterviewsPanel({
             interview={i}
             me={me}
             canEdit={canEdit}
-            onChanged={list.reload}
+            onChanged={() => {
+              list.reload();
+              onCandidateChanged?.();
+            }}
             onEmailInvite={onEmailInvite}
           />
         ))}

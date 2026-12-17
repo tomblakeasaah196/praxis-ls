@@ -9,7 +9,7 @@ export const STATUS_TONE: Record<string, Tone> = {
 };
 
 export const MODE_LABEL: Record<string, string> = {
-  IN_PERSON: "In person",
+  IN_PERSON: "In Person",
   ONLINE: "Online",
   HYBRID: "Hybrid",
 };

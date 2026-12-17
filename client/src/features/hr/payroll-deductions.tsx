@@ -63,7 +63,7 @@ import { money, num, dateFmt } from "@/lib/format";
 import * as api from "@/lib/hr-api";
 import { useCan } from "@/lib/route-access";
 import { ADVANCE_CLEARABLE } from "./clear-on-edit";
-import { DEDUCTION_KIND_LABEL, legalWarningFor } from "./payroll-shared";
+import { DEDUCTION_KIND_LABEL, legalWarningFor, periodLabel } from "./payroll-shared";
 import { withClears } from "@/lib/clear-on-edit";
 import { Panel } from "@/components/ui/panel";
 import { AdvanceRequestQueue } from "./advance-request";
@@ -96,6 +96,8 @@ const EVIDENCE_ACCEPT = "application/pdf,image/png,image/jpeg,image/webp";
 const EVIDENCE_MAX_BYTES = 15 * 1024 * 1024;
 
 const n = (v: unknown) => (v == null ? 0 : Number(v));
+/** An amount, or a blank cell when there is none (UX-01: no dash on screen). */
+const cash = (v: unknown) => money(v).replace(/^\u2014$/, "");
 const kindOf = (a: api.SalaryAdvance): api.DeductionKind => (a.kind as api.DeductionKind) || "ADVANCE";
 const basisOf = (a: api.SalaryAdvance): api.LegalBasis => (a.legal_basis as api.LegalBasis) || "NONE";
 
@@ -297,7 +299,9 @@ function JustificationFields({
       {warning && (
         <div className="sm:col-span-2">
           <Callout tone="warn" title={tr(warning === "COURT_ORDER_MISSING" ? "No court order on file" : "No signed instrument on file")}>
-            {tr("This deduction still runs, within the legal cap, but it can be challenged. The run page will flag it.")}
+            <span className="mt-0.5 block">
+              {tr("This deduction still runs, within the legal cap, but it can be challenged. The run page will flag it.")}
+            </span>
           </Callout>
         </div>
       )}
@@ -401,7 +405,9 @@ function DeductionModal({
       <form className="space-y-4" onSubmit={(e) => submit(e, false)}>
         {advance.status === "SUSPENDED" && (
           <Callout tone="warn" title={tr("Nothing is being recovered")}>
-            {tr("This deduction is on hold. Agree the schedule, then activate it: payroll takes the instalment from the first period named here.")}
+            <span className="mt-0.5 block">
+              {tr("This deduction is on hold. Agree the schedule, then activate it: payroll takes the instalment from the first period named here.")}
+            </span>
           </Callout>
         )}
         <div className="grid gap-4 sm:grid-cols-2">
@@ -725,14 +731,14 @@ export function DeductionsTab({
         </div>
       ),
     },
-    { key: "amount", label: tr("Amount"), className: "num text-right", render: (a) => money(a.amount) },
+    { key: "amount", label: tr("Amount"), className: "num text-right", render: (a) => cash(a.amount) },
     {
       key: "outstanding",
       label: tr("Outstanding"),
       className: "num text-right",
       render: (a) => (
         <span className={n(a.outstanding) > 0 ? "num font-semibold text-foreground" : "num text-muted-foreground"}>
-          {money(a.outstanding)}
+          {cash(a.outstanding)}
         </span>
       ),
     },
@@ -741,7 +747,7 @@ export function DeductionsTab({
       label: tr("Plan"),
       render: (a) => (
         <span className="num text-xs text-muted-foreground">
-          {a.instalments} × {money(a.instalment_amount)} · {a.first_period_code}
+          {a.instalments} × {cash(a.instalment_amount)} · {periodLabel(a.first_period_code)}
         </span>
       ),
     },
@@ -833,7 +839,9 @@ export function DeductionsTab({
         // saying so is better than leaving them looking like paused decisions
         // somebody made on purpose.
         <Callout tone="warn" title={tr("Deductions waiting for a schedule")}>
-          {tr("Nothing is taken from anybody's pay until a schedule is agreed and activated. Open one to set it.")}
+          <span className="mt-0.5 block">
+            {tr("Nothing is taken from anybody's pay until a schedule is agreed and activated. Open one to set it.")}
+          </span>
         </Callout>
       )}
 
