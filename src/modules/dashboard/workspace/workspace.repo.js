@@ -117,7 +117,7 @@ const REF_NUMBER = Object.freeze({
     pk: "costing_id",
     col: "doc_number",
     from: `costing t
-      LEFT JOIN dossier d ON d.dossier_id = t.dossier_id
+      LEFT JOIN dossier_visible d ON d.dossier_id = t.dossier_id
       LEFT JOIN client_master cm ON cm.client_id = d.client_id
       LEFT JOIN quote_request rq ON rq.quote_request_id = t.quote_request_id
       LEFT JOIN lead rl ON rl.lead_id = rq.lead_id`,

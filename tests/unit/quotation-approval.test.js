@@ -16,6 +16,7 @@
 let mockRow = null;
 let mockLines = [];
 const mockUpdates = [];
+const mockInserted = [];
 jest.mock("../../src/modules/commercial/quotation/quotation.repo", () => new Proxy({}, {
   get: (_t, name) => {
     if (name === "get") return async () => (mockRow ? { ...mockRow } : null);
@@ -28,6 +29,7 @@ jest.mock("../../src/modules/commercial/quotation/quotation.repo", () => new Pro
       };
     }
     if (name === "listViews") return async () => [];
+    if (name === "insertLine") return async (_c, row) => { mockInserted.push(row); };
     return async () => null;
   },
 }));
@@ -149,5 +151,22 @@ describe("only an approved draft is sent", () => {
   test("an approved draft, or one already sent, goes", () => {
     expect(() => rules.assertApprovedToSend(draft({ approval_state: "APPROVED" }))).not.toThrow();
     expect(() => rules.assertApprovedToSend(draft({ status: "SENT", approval_state: null }))).not.toThrow();
+  });
+});
+
+describe("one nature per charge (E2E-09)", () => {
+  test("a catalogue charge is a disbursement exactly when the catalogue says so; a free line chooses", async () => {
+    mockInserted.length = 0;
+    const client = db([{ dictionary_item_id: "fee", is_disbursement: false }, { dictionary_item_id: "duty", is_disbursement: true }]);
+    await quotation.replaceLines(client, ID, [
+      { dictionary_item_id: "fee", label: "File Opening", is_disbursement: true, tax_code_id: "vat" },
+      { dictionary_item_id: "duty", label: "Customs Duties", is_disbursement: false, tax_code_id: "vat" },
+      { dictionary_item_id: null, label: "Typed by hand", is_disbursement: true },
+    ]);
+    expect(mockInserted.map((r) => [r.label, r.is_disbursement, r.tax_code_id])).toEqual([
+      ["File Opening", false, "vat"],
+      ["Customs Duties", true, null],
+      ["Typed by hand", true, null],
+    ]);
   });
 });

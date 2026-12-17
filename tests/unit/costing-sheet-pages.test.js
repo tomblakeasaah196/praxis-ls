@@ -127,11 +127,11 @@ describe("seals: three boxes, one per step", () => {
   });
 });
 
-describe("remarks: one line about pass-throughs", () => {
+describe("remarks: one line about disbursements, never (PT)", () => {
   test("nine débours lines, one remark line", () => {
     const t = text(render(11));
-    expect(t.match(/\(PT\) Disbursements re-billed at cost/g)).toHaveLength(1);
-    expect(t).not.toMatch(/\(PT\) #D/);
+    expect(t.match(/Disbursements are re-billed at cost/g)).toHaveLength(1);
+    expect(t).not.toContain("(PT)");
   });
 
   test("a sheet with no débours has no (PT) remark", () => {

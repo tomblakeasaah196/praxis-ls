@@ -111,7 +111,27 @@ async function partyPaymentDays(client, { clientId, leadId }) {
   return d === null || d === undefined ? null : Number(d);
 }
 
-async function replaceLines(client, id, lines) {
+/**
+ * One nature per charge everywhere (E2E-09, owner 17/12/2026): a line that
+ * names a catalogue charge is a disbursement exactly when the catalogue says
+ * so, as on the costing sheet. Only a line typed freely chooses its own.
+ */
+async function catalogueNatures(client, lines) {
+  const ids = [...new Set(lines.map((l) => l.dictionary_item_id).filter(Boolean))];
+  if (!ids.length) return new Map();
+  const { rows } = await client.query(
+    "SELECT dictionary_item_id, is_disbursement FROM dictionary_item WHERE dictionary_item_id = ANY($1::uuid[])",
+    [ids],
+  );
+  return new Map((rows || []).map((r) => [String(r.dictionary_item_id), r.is_disbursement === true]));
+}
+
+async function replaceLines(client, id, input) {
+  const natures = await catalogueNatures(client, input);
+  const lines = input.map((l) => {
+    const known = l.dictionary_item_id ? natures.get(String(l.dictionary_item_id)) : undefined;
+    return known === undefined ? l : { ...l, is_disbursement: known };
+  });
   await repo.deleteLines(client, id);
   for (let i = 0; i < lines.length; i += 1) {
     const l = lines[i];
@@ -828,6 +848,6 @@ async function declineReasons(client) {
 
 module.exports = {
   createDraft, updateDraft, transition, accept, convert, decline, declineByStaff, declineReasons, fromCostingPreview, createFromCosting, get, list, listPage,
-  targetMargin, readSettings, saveSettings, readTerms, saveTerms, resolveQuoteRequest, issue, ensureRequest, strip, requestFull,
+  targetMargin, readSettings, saveSettings, readTerms, saveTerms, catalogueNatures, replaceLines, resolveQuoteRequest, issue, ensureRequest, strip, requestFull,
   submitForApproval, withdrawApproval, approvedByChain, rejectedByChain, APPROVAL_EVENT,
 };

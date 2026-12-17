@@ -446,11 +446,17 @@ function LineRow({
       <tr>
         <td colSpan={7} className="px-3 pb-2 pt-1">
           <div className="flex flex-wrap items-center gap-3">
-            <Checkbox
-              checked={l.is_disbursement}
-              onCheckedChange={(v) => onPatch({ is_disbursement: v, tax_code_id: v ? null : l.tax_code_id })}
-              label={<span className="text-xs text-muted-foreground">{tr("Débours")}</span>}
-            />
+            {/* A catalogue charge keeps the catalogue's nature, as on the
+                costing sheet (E2E-09); only a line typed freely chooses. */}
+            {l.dictionary_item_id ? (
+              <span className="text-xs text-muted-foreground">{l.is_disbursement ? tr("Débours") : tr("Service")}</span>
+            ) : (
+              <Checkbox
+                checked={l.is_disbursement}
+                onCheckedChange={(v) => onPatch({ is_disbursement: v, tax_code_id: v ? null : l.tax_code_id })}
+                label={<span className="text-xs text-muted-foreground">{tr("Débours")}</span>}
+              />
+            )}
             <span className="flex min-w-[14rem] items-center gap-1">
               <span className="text-xs text-muted-foreground">{tr("Family")}</span>
               <FamilyPicker line={l} index={i} registry={registry} customs={customs} onNew={onNew} onPick={(heading) => onPatch({ client_heading: heading })} />
