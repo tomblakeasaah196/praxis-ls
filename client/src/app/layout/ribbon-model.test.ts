@@ -68,9 +68,9 @@ const ALL = grant({
     "MOD-45",
     "MOD-46",
     "MOD-47",
-    "MOD-49",
   ],
   transact: [
+    "MOD-49",
     "MOD-50",
     "MOD-51",
     "MOD-52",

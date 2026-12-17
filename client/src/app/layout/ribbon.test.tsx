@@ -172,9 +172,11 @@ const SIX_TABS = grant(
       // ENG-03: Costing is filed under Fulfil.
       "MOD-46",
       "MOD-47",
-      "MOD-49",
     ],
     transact: [
+      // Cash Requests and Régie stay in Transact for its Payments area
+      // (TRANSACT_RESTRUCTURE_ENGINEERING_GUIDE.md).
+      "MOD-49",
       "MOD-51",
       "MOD-52",
       "MOD-53",
