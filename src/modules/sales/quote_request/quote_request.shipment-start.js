@@ -1,6 +1,6 @@
 /**
  * The client's shipment answers at acceptance (end-to-end test 17/12/2026,
- * row E2E-37; owner answer 12; migration 15560).
+ * row E2E-37; owner answer 12; migration 15580).
  *
  * On the quotation link, after signing, the client may say when the cargo is
  * ready and who to call at pickup and at delivery. Every answer is optional

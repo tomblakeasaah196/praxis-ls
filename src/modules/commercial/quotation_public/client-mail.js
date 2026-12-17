@@ -20,7 +20,7 @@
  *
  * The client's, and one only (owner, 16/12/2026: never both): the language
  * the website was read in for the acknowledgement (`requester_language`,
- * 15560), the quotation's own language for the confirmation.
+ * 15580), the quotation's own language for the confirmation.
  *
  * ── NEVER TWICE ──────────────────────────────────────────────────────────
  *

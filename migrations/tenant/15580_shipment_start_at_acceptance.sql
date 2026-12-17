@@ -1,5 +1,5 @@
 -- ============================================================================
--- TENANT: 15560 the client's shipment answers at acceptance (end-to-end test
+-- TENANT: 15580 the client's shipment answers at acceptance (end-to-end test
 -- of 17/12/2026, row E2E-37; owner answer 12).
 --
 -- ── DEPENDENCIES ─────────────────────────────────────────────────────────────
@@ -50,13 +50,13 @@ ALTER TABLE dossier ADD COLUMN IF NOT EXISTS delivery_contact_name text;
 ALTER TABLE dossier ADD COLUMN IF NOT EXISTS delivery_contact_phone text;
 
 COMMENT ON COLUMN quote_request.shipment_start IS
-  'The client''s optional answers when accepting on the quotation link (15560, E2E-37): cargo ready date, pickup and delivery contacts. Copied onto the file when it opens. Shape held by @praxis/shared shipmentStart, not a CHECK (13791).';
+  'The client''s optional answers when accepting on the quotation link (15580, E2E-37): cargo ready date, pickup and delivery contacts. Copied onto the file when it opens. Shape held by @praxis/shared shipmentStart, not a CHECK (13791).';
 COMMENT ON COLUMN dossier.cargo_ready_date IS
-  'The day the client says the cargo is ready (15560), from their answers at acceptance or typed by Operations.';
-COMMENT ON COLUMN dossier.pickup_contact_name IS 'Who to call where the cargo is collected (15560).';
-COMMENT ON COLUMN dossier.pickup_contact_phone IS 'Their phone (15560).';
-COMMENT ON COLUMN dossier.delivery_contact_name IS 'Who to call where the cargo is delivered (15560).';
-COMMENT ON COLUMN dossier.delivery_contact_phone IS 'Their phone (15560).';
+  'The day the client says the cargo is ready (15580), from their answers at acceptance or typed by Operations.';
+COMMENT ON COLUMN dossier.pickup_contact_name IS 'Who to call where the cargo is collected (15580).';
+COMMENT ON COLUMN dossier.pickup_contact_phone IS 'Their phone (15580).';
+COMMENT ON COLUMN dossier.delivery_contact_name IS 'Who to call where the cargo is delivered (15580).';
+COMMENT ON COLUMN dossier.delivery_contact_phone IS 'Their phone (15580).';
 
 -- The two client emails of E2E-16, routable per entity in Settings > Email
 -- like every other send point.
