@@ -95,9 +95,16 @@ describe("the /mine routes carry no grant, and read the owner from the session",
     const lines = routeLines(routes);
     const mineLines = lines.filter((l) => l.includes('"/mine'));
     // GET /mine, /mine/cash-boxes, /mine/:id, the receipt upload and the
-    // declaration (15570). Nothing here retires: the holder only declares.
-    expect(mineLines.length).toBe(5);
-    expect(routes).not.toMatch(/"\/mine\/:id\/(retire|return-cash)"/);
+    // declaration (15570), plus the two pre-15570 aliases. Nothing here
+    // retires: the holder only declares.
+    expect(mineLines.length).toBe(7);
+    // The old /retire and /return-cash survive one window as aliases that
+    // DECLARE through the same validator and controller as /claims, never
+    // through Finance's retire or returnCash.
+    for (const l of mineLines.filter((x) => /"\/mine\/:id\/(retire|return-cash)"/.test(x))) {
+      expect(l).toMatch(/claimsSunset, legacyClaim\("(RECEIPT|CASH_RETURN)"\), validator\.mineClaim, controller\.mineClaim\)/);
+    }
+    expect(mineLines.filter((x) => /"\/mine\/:id\/(retire|return-cash)"/.test(x))).toHaveLength(2);
     for (const l of mineLines) expect(l).not.toMatch(/requirePermission/);
     expect(routes.indexOf('"/mine/:id"')).toBeLessThan(routes.indexOf('"/:id"'));
     for (const l of lines.filter((x) => !x.includes('"/mine'))) expect(l).toMatch(/requirePermission\(MODULE/);

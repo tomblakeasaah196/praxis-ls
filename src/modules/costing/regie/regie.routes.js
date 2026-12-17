@@ -6,6 +6,7 @@ const { requirePermission } = require("../../../middleware/rbac");
 const { singleFile } = require("../../../shared/http/upload.middleware");
 const controller = require("./regie.controller");
 const validator = require("./regie.validator");
+const { deprecate } = require("../../../middleware/api-version");
 
 const MODULE = "MOD-49";
 const router = express.Router();
@@ -30,6 +31,25 @@ router.get("/mine/cash-boxes", controller.mineCashBoxes);
 router.get("/mine/:id", controller.mineGet);
 router.post("/mine/:id/proof", singleFile("file"), validator.mineProof, controller.mineProof);
 router.post("/mine/:id/claims", validator.mineClaim, controller.mineClaim);
+// The holder's two routes from before 15570. They used to POST straight to the
+// ledger, which is the hole 15570 closes, so for one window they DECLARE
+// instead, exactly as /claims does: an app opened before the update still
+// works, and nothing it sends posts without Finance. The date and entity it
+// may send are dropped; they are Finance's, on confirmation.
+const legacyClaim = (kind) => (req, _res, next) => {
+  const body = { ...(req.body || {}), kind };
+  delete body.entry_date;
+  delete body.entity_id;
+  req.body = body;
+  return next();
+};
+const claimsSunset = deprecate({
+  sunset: "2027-03-31",
+  replacement: "/api/tenant/regie/mine/:id/claims",
+  reason: "A holder now declares a receipt or returned cash for Finance to confirm.",
+});
+router.post("/mine/:id/retire", claimsSunset, legacyClaim("RECEIPT"), validator.mineClaim, controller.mineClaim);
+router.post("/mine/:id/return-cash", claimsSunset, legacyClaim("CASH_RETURN"), validator.mineClaim, controller.mineClaim);
 router.get("/:id", requirePermission(MODULE, "view"), controller.get);
 
 // No /issue (15530, TRX-34): an advance is paid by disbursing a payment
