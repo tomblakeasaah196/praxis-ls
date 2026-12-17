@@ -3,6 +3,7 @@
 const express = require("express");
 const { authMiddleware } = require("../../../middleware/auth");
 const { requirePermission } = require("../../../middleware/rbac");
+const { singleFile } = require("../../../shared/http/upload.middleware");
 const controller = require("./regie.controller");
 const validator = require("./regie.validator");
 
@@ -20,6 +21,15 @@ router.get("/kpis", requirePermission(MODULE, "view"), controller.kpis);
 // taken from the session in the controller, never from the query string.
 // Registered before /:id so "mine" is not captured as an id.
 router.get("/mine", controller.mine);
+// The holder's own advance, from My Workspace › My Requests (TRX-73). No
+// MOD-49 grant, for the same reason: the controller passes the session's user
+// and the service answers 404 for an advance that is not theirs. A receipt and
+// returned cash only; write-off, query and un-age stay below, behind MOD-49.
+router.get("/mine/cash-boxes", controller.mineCashBoxes);
+router.get("/mine/:id", controller.mineGet);
+router.post("/mine/:id/proof", singleFile("file"), controller.mineProof);
+router.post("/mine/:id/retire", validator.retire, controller.mineRetire);
+router.post("/mine/:id/return-cash", validator.returnCash, controller.mineReturnCash);
 router.get("/:id", requirePermission(MODULE, "view"), controller.get);
 
 // No /issue (15530, TRX-34): an advance is paid by disbursing a payment

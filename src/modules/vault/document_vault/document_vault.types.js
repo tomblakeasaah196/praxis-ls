@@ -375,7 +375,20 @@ function assertDocType(docType) {
   return docType;
 }
 
+/**
+ * What a cost proof may be (13801, owner Q8): whatever the supplier sent. Read
+ * by the vault's own upload and by a cash advance holder's receipt upload
+ * (regie /mine/:id/proof), so the two accept the same files.
+ */
+const COST_PROOF_TYPES = [
+  "application/pdf", "image/png", "image/jpeg", "image/jpg", "image/webp",
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+];
+const COST_PROOF_MAX_BYTES = 15 * 1024 * 1024;
+
 module.exports = {
+  COST_PROOF_TYPES, COST_PROOF_MAX_BYTES,
   DOC_TYPES, isDocType, assertDocType, moduleKeyForDocType,
   SIGNATURE_CEILING, signaturePolicyFor, signableDocTypes,
 };

@@ -6,8 +6,8 @@ Closes API F-25. Derived from `doc/api-contract.json`, which `check-api-contract
 
 | | |
 |---|---|
-| Routes | 2183 |
-| Modules mounted | 140 |
+| Routes | 2204 |
+| Modules mounted | 141 |
 | API version | v1 |
 
 ## The out-of-band request contract
@@ -43,7 +43,7 @@ What IS true and worth stating: 61 authenticated routes carry no `requirePermiss
 
 ## Routes
 
-All 2183 mounted routes, grouped by path prefix.
+All 2204 mounted routes, grouped by path prefix.
 
 ### `platform/ai-vendors`
 
@@ -1780,6 +1780,23 @@ All 2183 mounted routes, grouped by path prefix.
 | GET | `/api/tenant/party-document-types/:id` | — |
 | PATCH | `/api/tenant/party-document-types/:id` | — |
 
+### `tenant/payment-requests`
+
+| Method | Path | Body validated |
+|---|---|---|
+| GET | `/api/tenant/payment-requests/mine/` | — |
+| POST | `/api/tenant/payment-requests/mine/` | — |
+| GET | `/api/tenant/payment-requests/mine/:id` | — |
+| PATCH | `/api/tenant/payment-requests/mine/:id` | — |
+| GET | `/api/tenant/payment-requests/mine/:id/budget` | — |
+| POST | `/api/tenant/payment-requests/mine/:id/import-costing` | — |
+| POST | `/api/tenant/payment-requests/mine/:id/justify` | — |
+| POST | `/api/tenant/payment-requests/mine/:id/payments/:paymentId/receipt` | — |
+| POST | `/api/tenant/payment-requests/mine/:id/transition` | — |
+| GET | `/api/tenant/payment-requests/mine/files` | — |
+| GET | `/api/tenant/payment-requests/mine/files/:dossierId/costing` | — |
+| GET | `/api/tenant/payment-requests/mine/kpis` | — |
+
 ### `tenant/payroll`
 
 | Method | Path | Body validated |
@@ -2079,6 +2096,10 @@ All 2183 mounted routes, grouped by path prefix.
 | POST | `/api/tenant/purchase-requests/` | — |
 | GET | `/api/tenant/purchase-requests/:id` | — |
 | POST | `/api/tenant/purchase-requests/:id/transition` | — |
+| GET | `/api/tenant/purchase-requests/mine` | — |
+| POST | `/api/tenant/purchase-requests/mine` | — |
+| GET | `/api/tenant/purchase-requests/mine/:id` | — |
+| POST | `/api/tenant/purchase-requests/mine/:id/submit` | — |
 
 ### `tenant/q-tickets`
 
@@ -2208,6 +2229,11 @@ All 2183 mounted routes, grouped by path prefix.
 | POST | `/api/tenant/regie/age-due` | — |
 | GET | `/api/tenant/regie/kpis` | — |
 | GET | `/api/tenant/regie/mine` | — |
+| GET | `/api/tenant/regie/mine/:id` | — |
+| POST | `/api/tenant/regie/mine/:id/proof` | — |
+| POST | `/api/tenant/regie/mine/:id/retire` | — |
+| POST | `/api/tenant/regie/mine/:id/return-cash` | — |
+| GET | `/api/tenant/regie/mine/cash-boxes` | — |
 | GET | `/api/tenant/regie/watchlist` | — |
 
 ### `tenant/reports`

@@ -1983,6 +1983,24 @@
       ]
     },
     {
+      "id": "workspace_my_requests",
+      "title": "My Requests",
+      "title_fr": "Mes demandes",
+      "route": "/workspace/my-requests",
+      "area": "home",
+      "module_key": null,
+      "purpose": "The signed-in person's own requests, in two tabs. Payment: raise a payment request for yourself (an overhead one, or an operations one on a file you own or have an open task on), follow it from draft to paid, submit or reopen it, acknowledge what you were paid, and account for the cash advances you hold with a receipt or returned cash. Purchase: raise a purchase request and send it for approval. Ungated: every call is a /mine endpoint whose owner comes from the session; approval is the control.",
+      "actions": [],
+      "synonyms": [
+        "my payment requests",
+        "my purchase requests",
+        "my cash advances",
+        "mes demandes de paiement",
+        "mes demandes d'achat",
+        "mes avances"
+      ]
+    },
+    {
       "id": "ai_workspace",
       "title": "Praxis AI",
       "route": "/ai",
@@ -4241,6 +4259,38 @@
       "value": "rules",
       "title": "Training & SOPs: House Rules",
       "title_fr": "Formations et procédures : règlement intérieur",
+      "record_types": []
+    },
+    {
+      "id": "my_requests_payment",
+      "source": "client/src/features/workspace/my-requests.tsx",
+      "value": "payment",
+      "title": "My Requests: Payment",
+      "title_fr": "Mes demandes : paiement",
+      "record_types": []
+    },
+    {
+      "id": "my_requests_purchase",
+      "source": "client/src/features/workspace/my-requests.tsx",
+      "value": "purchase",
+      "title": "My Requests: Purchase",
+      "title_fr": "Mes demandes : achat",
+      "record_types": []
+    },
+    {
+      "id": "my_requests_payment_requests",
+      "source": "client/src/features/workspace/my-requests.tsx",
+      "value": "requests",
+      "title": "My Requests: Payment Requests",
+      "title_fr": "Mes demandes : demandes de paiement",
+      "record_types": []
+    },
+    {
+      "id": "my_requests_cash_advances",
+      "source": "client/src/features/workspace/my-requests.tsx",
+      "value": "advances",
+      "title": "My Requests: Cash Advances",
+      "title_fr": "Mes demandes : avances à justifier",
       "record_types": []
     },
     {
