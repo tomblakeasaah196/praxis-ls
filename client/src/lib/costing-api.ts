@@ -277,7 +277,14 @@ export type SuggestedLine = {
   container_type_label: string | null;
   /** null = nothing on the file can tell us (a per-day charge); the person types it. */
   qty: number | null;
-  qty_basis: "CONTAINERS" | "GROSS_WEIGHT" | "VOLUME" | "PACKAGES" | "DEFAULT" | "TYPED";
+  qty_basis:
+    | "CONTAINERS"
+    | "GROSS_WEIGHT"
+    | "CHARGEABLE_WEIGHT"
+    | "VOLUME"
+    | "PACKAGES"
+    | "DEFAULT"
+    | "TYPED";
   needs_equipment?: boolean;
   /** null = no rate on file and no catalogue default — badged "needs a price". */
   unit_cost: number | null;

@@ -57,6 +57,8 @@ function qtyFromUnit(unitOfMeasure, file) {
   switch (String(unitOfMeasure || "").toUpperCase()) {
     case "KG":
       return num(file.gross_weight) > 0 ? num(file.gross_weight) : null;
+    case "KG_CHARGEABLE":
+      return chargeableWeight(file);
     case "TON":
       return num(file.gross_weight) > 0 ? round2(num(file.gross_weight) / 1000) : null;
     case "CBM":
@@ -75,6 +77,26 @@ function qtyFromUnit(unitOfMeasure, file) {
   }
 }
 
+/**
+ * IATA volume weight: 1 m³ counts as 167 kg (the 6,000 cm³ per kg divisor
+ * airlines price by).
+ */
+const KG_PER_CBM = 167;
+
+/**
+ * The weight an airline bills: the chargeable weight typed on the file (its
+ * air file form has the field), else the higher of the gross weight and the
+ * volume weight. Null when the file has neither, so a person types it rather
+ * than approving a guess.
+ */
+function chargeableWeight(file) {
+  if (num(file.chargeable_weight) > 0) return round2(num(file.chargeable_weight));
+  const gross = num(file.gross_weight);
+  const byVolume = num(file.volume_cbm) * KG_PER_CBM;
+  const kg = Math.max(gross, byVolume);
+  return kg > 0 ? round2(kg) : null;
+}
+
 /** Why a quantity is what it is, so an approver can see it was derived. */
 function qtyBasis(unitOfMeasure, qty) {
   if (qty === null) return "TYPED";
@@ -82,6 +104,8 @@ function qtyBasis(unitOfMeasure, qty) {
     case "KG":
     case "TON":
       return "GROSS_WEIGHT";
+    case "KG_CHARGEABLE":
+      return "CHARGEABLE_WEIGHT";
     case "CBM":
       return "VOLUME";
     case "UNIT":
@@ -486,4 +510,4 @@ async function priceOne(client, { dossierId = null, dictionaryItemId, containerT
   return { dictionary_item_id: dictionaryItemId, container_type_ref_id: containerTypeRefId, ...priced };
 }
 
-module.exports = { build, priceOne, qtyFromUnit, qtyBasis, priceLine, toSheetCurrency, TIERS };
+module.exports = { build, priceOne, qtyFromUnit, qtyBasis, chargeableWeight, priceLine, toSheetCurrency, TIERS };

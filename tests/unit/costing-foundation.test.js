@@ -309,6 +309,26 @@ describe("suggest — quantity drivers", () => {
   test("a weight-priced charge on a file with no weight is blank, not zero", () => {
     expect(suggest.qtyFromUnit("KG", { gross_weight: 0 })).toBeNull();
   });
+
+  // Air freight is billed by the CHARGEABLE weight (end-to-end test, 17 Dec 2026).
+  test("KG_CHARGEABLE takes the chargeable weight typed on the file", () => {
+    const air = { gross_weight: 850, volume_cbm: 2, chargeable_weight: 900 };
+    expect(suggest.qtyFromUnit("KG_CHARGEABLE", air)).toBe(900);
+    expect(suggest.qtyBasis("KG_CHARGEABLE", 900)).toBe("CHARGEABLE_WEIGHT");
+  });
+
+  test.each([
+    ["gross weight beats a small volume", { gross_weight: 850, volume_cbm: 2 }, 850],
+    ["a bulky load bills its volume weight, 1 m³ = 167 kg", { gross_weight: 300, volume_cbm: 4 }, 668],
+    ["volume alone still prices", { volume_cbm: 1.5 }, 250.5],
+  ])("KG_CHARGEABLE with none typed: %s", (_why, f, qty) => {
+    expect(suggest.qtyFromUnit("KG_CHARGEABLE", f)).toBe(qty);
+  });
+
+  test("KG_CHARGEABLE on a file with neither weight nor volume is left for a person", () => {
+    expect(suggest.qtyFromUnit("KG_CHARGEABLE", { gross_weight: 0 })).toBeNull();
+    expect(suggest.qtyBasis("KG_CHARGEABLE", null)).toBe("TYPED");
+  });
 });
 
 describe("suggest — the price cascade", () => {
