@@ -14,5 +14,6 @@ module.exports = {
     "no-raw-upload": require("./no-raw-upload.cjs"),
     "no-hand-rolled-switch": require("./no-hand-rolled-switch.cjs"),
     "require-upload-progress": require("./require-upload-progress.cjs"),
+    "panel-below-titlebar": require("./panel-below-titlebar.cjs"),
   },
 };

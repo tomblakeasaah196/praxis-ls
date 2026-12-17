@@ -19,8 +19,18 @@
  * unchanged, and while one of them is on screen the drawer stands aside rather
  * than drawing the same screen twice.
  *
- * Layer 45: over the app's title bar (40), under every dialog, menu and
- * tooltip (50), which the screens inside open from here.
+ * IT STARTS UNDER THE APP'S TOP BAR (`top: var(--titlebar-h)`, index.css), as
+ * the Praxis AI drawer does. It first ran from the very top of the window, and
+ * in the installed app (window-controls-overlay) the browser's own buttons,
+ * extensions, minimise, maximise and close, sit over that corner: they hid the
+ * Chat and Mail tabs and Enlarge, Minimise and Close (owner, 17/12/2026).
+ * `--titlebar-h` is the bar's height never shorter than the caption buttons',
+ * so the drawer clears them in an installed window and sits under the bar in a
+ * tab. On a phone screen in immersive mode the bar is hidden and the variable
+ * is 0, so the drawer takes the top, padded past the notch.
+ *
+ * Layer 45: over the page and the phone's bottom bar, under every dialog, menu
+ * and tooltip (50), which the screens inside open from here.
  *
  * Minimised or closed, the screens are unmounted, not hidden: a conversation
  * nobody can see must not mark its messages read. Where each tab was is kept
@@ -225,9 +235,12 @@ function OpenDrawer({ drawer }: { drawer: DrawerState }) {
       aria-label={tr("Chat and Mail")}
       data-comms-drawer="panel"
       tabIndex={-1}
-      className="fixed inset-0 z-[45] flex flex-col bg-background text-foreground shadow-[var(--shadow-l)] focus:outline-none md:inset-y-0 md:left-auto md:right-0 md:w-[440px] md:border-l md:border-border animate-fade-in"
+      className={cn(
+        "fixed inset-x-0 bottom-0 z-[45] flex flex-col bg-background text-foreground shadow-[var(--shadow-l)] focus:outline-none md:left-auto md:right-0 md:w-[440px] md:border-l md:border-t md:border-border animate-fade-in",
+        "top-[var(--titlebar-h)]",
+      )}
     >
-      <header className="flex shrink-0 items-center gap-1 border-b border-border px-2 py-1.5 pt-[calc(0.375rem+env(safe-area-inset-top))]">
+      <header className="flex shrink-0 items-center gap-1 border-b border-border px-2 py-1.5 pt-[calc(0.375rem+var(--below-titlebar-pad))]">
         <div role="tablist" aria-label={tr("Chat and Mail")} className="flex min-w-0 flex-1 items-center gap-1">
           {tabs.map((t) => (
             <button

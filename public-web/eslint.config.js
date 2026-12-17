@@ -58,6 +58,13 @@ export default tseslint.config(
        * client/eslint-local-rules/no-hand-rolled-switch.cjs.
        */
       "praxis/no-hand-rolled-switch": "error",
+      /**
+       * DRAWERS START UNDER THE TITLE BAR. In the installed app the window's own
+       * buttons cover the top corner, and a panel pinned to top-0 put its header
+       * and its Close underneath them. See
+       * client/eslint-local-rules/panel-below-titlebar.cjs.
+       */
+      "praxis/panel-below-titlebar": "error",
       "react-hooks/exhaustive-deps": "warn",
       "@typescript-eslint/no-unused-vars": [
         "error",

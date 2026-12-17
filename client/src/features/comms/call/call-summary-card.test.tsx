@@ -48,6 +48,14 @@ describe("the call summary card", () => {
     expect(screen.queryByText(/17:33/)).toBeNull();
   });
 
+  it("never breaks the start and the length across lines; in a narrow drawer the line moves under the title whole", () => {
+    const started = new Date(2026, 11, 16, 23, 11, 0).toISOString();
+    render(<CallSummaryCardView card={{ ...card, started_at: started, duration_seconds: 1053 }} />);
+    const meta = screen.getByText("16/12/2026, 23:11 · 17 min 33 s");
+    expect(meta.className).toContain("whitespace-nowrap");
+    expect(meta.parentElement?.className).toContain("flex-wrap");
+  });
+
   it("keeps the end day when an older server sends no start time", () => {
     render(<CallSummaryCardView card={{ ...card, started_at: undefined }} />);
     expect(screen.getByText(/^\d\d\/\d\d\/2026 · 5 min 12 s$/)).toBeTruthy();

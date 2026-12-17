@@ -208,6 +208,13 @@ export default tseslint.config(
        * ambient permission.
        */
       "praxis/no-raw-upload": "error",
+      /**
+       * DRAWERS START UNDER THE TITLE BAR. In the installed app the window's own
+       * buttons cover the top corner, and a panel pinned to top-0 put its header
+       * and its Close underneath them. See
+       * client/eslint-local-rules/panel-below-titlebar.cjs.
+       */
+      "praxis/panel-below-titlebar": "error",
 
       /**
        * ONE ON/OFF SWITCH. A hand-rolled one drew its knob outside its track on

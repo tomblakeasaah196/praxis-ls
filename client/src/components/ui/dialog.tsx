@@ -172,8 +172,12 @@ export function Dialog({
           className={cn(
             "fixed z-50 flex w-full flex-col overflow-hidden border bg-background shadow-[var(--shadow-l)]",
             placement === "right"
-              ? cn("right-0 top-0 h-dvh", drawerWidth)
-              : "left-1/2 -translate-x-1/2 bottom-0 max-h-[92vh] rounded-t-2xl sm:bottom-auto sm:top-1/2 sm:max-h-[calc(100vh-4rem)] sm:-translate-y-1/2 sm:rounded-lg",
+              ? // Under the title bar, never at the top of the window: an installed
+                // window's own buttons sit over that corner (index.css, --titlebar-h).
+                cn("right-0 top-[var(--titlebar-h)] h-[calc(100dvh-var(--titlebar-h))] pt-[var(--below-titlebar-pad)]", drawerWidth)
+              : // Centred, and never so tall that its top (and its close button)
+                // reaches up under the title bar and the window's buttons.
+                "left-1/2 -translate-x-1/2 bottom-0 max-h-[calc(100dvh-var(--titlebar-h)-0.5rem)] rounded-t-2xl sm:bottom-auto sm:top-1/2 sm:max-h-[calc(100dvh-2*var(--titlebar-h)-1rem)] sm:-translate-y-1/2 sm:rounded-lg",
             placement === "center" && width,
           )}
         >

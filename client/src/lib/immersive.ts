@@ -34,6 +34,10 @@ let raised = 0;
 const listeners = new Set<() => void>();
 
 function emit() {
+  // Mirrored on <html> so CSS can follow it too: while a phone screen is
+  // immersive the title bar is hidden, so `--titlebar-h` is 0 there (index.css)
+  // and every panel that starts under the bar starts at the top instead.
+  if (typeof document !== "undefined") document.documentElement.toggleAttribute("data-immersive", raised > 0);
   for (const fn of listeners) fn();
 }
 
