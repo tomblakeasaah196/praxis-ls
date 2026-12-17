@@ -1,6 +1,12 @@
 "use strict";
 module.exports = {
-  MODULE: "MOD-09",
+  // Treasury › Reconciliation has its own grant since the Finance split
+  // (platform 0148, tenant 15520 copied every MOD-09 row to it): the gate,
+  // the audit and the Approvals list read MOD-83 (Transact restructure §7.3).
+  MODULE: "MOD-83",
+  // The documents keep the series they always had (token BR), so a
+  // reconciliation or a count sheet does not restart its numbers.
+  NUMBERING_MODULE: "MOD-09",
   PROFILE_CONFIRMED: "statement_profile.confirmed",
   PROFILE_SUPERSEDED: "statement_profile.superseded",
   STATEMENT_IMPORTED: "bank_statement.imported",

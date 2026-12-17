@@ -300,9 +300,15 @@ const ASSET_PURCHASE = {
  * `describe`: the statement line is its whole description.
  */
 const BANK_CHARGE = { module: "MOD-09", action: "edit", label: "Bank charge" };
+// Raised by Treasury, after the fact, never from a "Request payment" button
+// (15550): a transfer's fee or the shortfall its custodian counted, and a cash
+// box counted short. Each names the record that found the loss.
+const TREASURY_TRANSFER = { module: "MOD-82", action: "edit", label: "Treasury transfer" };
+const CASH_COUNT = { module: "MOD-83", action: "approve", label: "Cash count" };
 
 const SOURCES = {
   SUPPLIER_INVOICE, PAYROLL, SALARY_ADVANCE, LOAN_REPAYMENT, TAX, CLIENT_REFUND, ASSET_PURCHASE, BANK_CHARGE,
+  TREASURY_TRANSFER, CASH_COUNT,
 };
 
 function sourceFor(kind) {

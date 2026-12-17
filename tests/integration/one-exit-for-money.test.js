@@ -53,6 +53,8 @@ d("one exit for money (real Postgres)", () => {
   let regie;
   let journal;
   let treasury;
+  let transfers;
+  let treasury360;
   const entityId = process.env.TEST_ENTITY_ID;
   const today = new Date().toISOString().slice(0, 10);
   const actor = { user_id: null };
@@ -111,6 +113,8 @@ d("one exit for money (real Postgres)", () => {
     regie = require("../../src/modules/costing/regie/regie.service");
     journal = require("../../src/modules/finance/journal_entry/journal_entry.service");
     treasury = require("../../src/modules/master/treasury_account/treasury_account.service");
+    transfers = require("../../src/modules/treasury/treasury_transfer/treasury_transfer.service");
+    treasury360 = require("../../src/modules/master/treasury-360.service");
 
     // Approving is signing (28 Sep 2026); that check is pinned by its own
     // suite. This one is about what approval and payment POST.
@@ -284,7 +288,40 @@ d("one exit for money (real Postgres)", () => {
     expect(await legs(paid.payments[0].entry_id)).toEqual([["631", 2500, 0], [bank.coa_code, 0, 2500]]);
   }));
 
-  test.todo("transfer between accounts: Dr 585 / Cr source, then Dr target / Cr 585 (Treasury transfers, PR 4)");
+  test("transfer between accounts: Dr 585 / Cr source, then Dr target / Cr 585 (Treasury transfers, 15550)", () => isolated(async () => {
+    const t = await transfers.create(client, { data: { source_account_id: bank.treasury_account_id, target_account_id: box.treasury_account_id, amount: 200000, purpose: "Top up the cash box" }, actor });
+    await transfers.submit(client, { id: t.treasury_transfer_id, actor });
+    await transfers.approve(client, { id: t.treasury_transfer_id, actor });
+    const sent = await transfers.send(client, { id: t.treasury_transfer_id, sentOn: today, actor });
+    await checkLedger();
+    expect(sent.status).toBe("IN_TRANSIT");
+    expect(await legs(sent.send_entry_id)).toEqual([["585", 200000, 0], [bank.coa_code, 0, 200000]]);
+    // A cash box receipt is confirmed with a count (§7.2).
+    const got = await transfers.receive(client, { id: t.treasury_transfer_id, receivedOn: today, countedAmount: 200000, actor });
+    await checkLedger();
+    expect(got.status).toBe("RECEIVED");
+    expect(await legs(got.receive_entry_id)).toEqual([[box.coa_code, 200000, 0], ["585", 0, 200000]]);
+    expect(got.shortfall_request_id).toBeNull();
+  }));
+
+  test("cash box counted short: a payment request after the fact, Dr 658 / Cr the box once approved (15550)", () => isolated(async () => {
+    const recon = require("../../src/modules/master/reconciliation/reconciliation.service");
+    const held = (await treasury360.positions(client)).accounts.find((a) => a.treasury_account_id === box.treasury_account_id).balance;
+    const count = await recon.recordCashCount(client, { treasuryAccountId: box.treasury_account_id, countedOn: today, countedTotal: held - 7500, actor });
+    expect(Number(count.ledger_balance)).toBe(held);
+    await recon.attestCashCount(client, { cashCountId: count.cash_count_id, varianceReason: "Missing after the weekend", actor });
+    const approved = await recon.approveCashCount(client, { cashCountId: count.cash_count_id, actor });
+    expect(approved.shortfall_request_id).toBeTruthy();
+    expect(approved.adjustment_entry_id).toBeNull();
+    const cr = await svc.get(client, approved.shortfall_request_id);
+    expect(cr).toMatchObject({ status: "SUBMITTED", source_kind: "CASH_COUNT", source_id: count.cash_count_id, paid_after_the_fact: true });
+    expect(cr.payments).toHaveLength(0);
+    await approve(cr.cash_request_id);
+    await checkLedger();
+    const paid = await svc.get(client, cr.cash_request_id);
+    expect(paid.status).toBe("DISBURSED");
+    expect(await legs(paid.payments[0].entry_id)).toEqual([["658", 7500, 0], [box.coa_code, 0, 7500]]);
+  }));
 
   /* ── the paying account (TRX-32) ──────────────────────────────────────── */
 
