@@ -70,4 +70,17 @@ describe("the Company Profile is retired", () => {
     expect(read("packages/shared/data/modules.js")).not.toMatch(/Company Profile/);
     expect(read("packages/shared/data/modules.js")).toMatch(/Sales & CRM: Success Stories/);
   });
+
+  test("15490 deletes the stored data: six tables and the quotation's pin, each declared and rerunnable", () => {
+    const sql = read("migrations/tenant/15490_company_profile_delete_data.sql");
+    const tables = ["company_profile_share_open", "company_profile_share", "company_profile_section",
+      "company_profile_version", "company_profile_logo", "company_profile"];
+    for (const t of tables) {
+      expect(sql).toMatch(new RegExp(`-- DESTRUCTIVE: [^\\n]+\\nDROP TABLE IF EXISTS ${t};`));
+    }
+    expect(sql).toMatch(/-- DESTRUCTIVE: [^\n]+\nALTER TABLE IF EXISTS quotation DROP COLUMN IF EXISTS profile_version_id;/);
+    // Success Stories keeps its own table, and the down step says the data cannot come back.
+    expect(sql).not.toMatch(/DROP TABLE IF EXISTS success_story/);
+    expect(sql).toMatch(/-- IRREVERSIBLE:/);
+  });
 });
