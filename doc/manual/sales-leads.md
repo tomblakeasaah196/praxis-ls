@@ -341,7 +341,7 @@ device: desktop
 do:
   - click: text "SBX-QUO-0002"
   - wait: button "Save Worksheet"
-sources: client/src/features/commercial/quotation-editor.tsx, client/src/features/commercial/quotation-worksheet.tsx, client/src/features/commercial/quotation-dialogs.tsx, client/src/features/commercial/quotation-lines.tsx, client/src/features/commercial/quotation-model.ts, client/src/features/commercial/quotation-words.ts, client/src/features/sales/old-links.tsx
+sources: client/src/features/commercial/quotation-editor.tsx, client/src/features/commercial/quotation-worksheet.tsx, client/src/features/commercial/quotation-worksheet-model.ts, client/src/features/commercial/quotation-dialogs.tsx, client/src/features/commercial/quotation-lines.tsx, client/src/features/commercial/quotation-model.ts, client/src/features/commercial/quotation-words.ts, client/src/features/sales/old-links.tsx
 marks:
   1: combobox "Set All Families" | How every family prints
   2: button "Send for Approval" | Sends it to the Quotation chain
