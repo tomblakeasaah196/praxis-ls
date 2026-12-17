@@ -316,7 +316,7 @@ describe("the ribbon's tabs are the user's, not the app's", () => {
 
   it("marks the family you are in, since the row is links rather than tabs", async () => {
     access.current = TWO_TABS;
-    renderRibbon("/finance/invoices");
+    renderRibbon("/billing/invoices");
     const current = (await tabs()).filter(
       (t) => t.getAttribute("aria-current") === "page",
     );
@@ -413,7 +413,7 @@ describe("row B is the hub's tabs, in the chrome", () => {
 describe("the ribbon is accessible at every tab count", () => {
   it.each([
     ["two tabs", TWO_TABS, "/wms/inventory"],
-    ["six tabs", SIX_TABS, "/finance/invoices"],
+    ["six tabs", SIX_TABS, "/billing/invoices"],
   ])("is axe-clean with %s", async (_label, payload, at) => {
     access.current = payload;
     const { container } = renderRibbon(at);
@@ -529,16 +529,16 @@ describe("a screen's commands sit in row B, right-aligned", () => {
     access.current = TWO_TABS;
     const { rerender } = renderChrome(
       <>
-        <Ribbon pathname="/finance" />
+        <Ribbon pathname="/billing" />
         <Publisher />
       </>,
-      "/finance",
+      "/billing",
     );
     expect(
       await screen.findByRole("button", { name: "New invoice" }),
     ).toBeInTheDocument();
 
-    rerender(chrome(<Ribbon pathname="/finance" />, "/finance"));
+    rerender(chrome(<Ribbon pathname="/billing" />, "/billing"));
     await waitFor(() =>
       expect(screen.queryByRole("button", { name: "New invoice" })).toBeNull(),
     );
@@ -603,7 +603,7 @@ describe("the icon rail", () => {
     const rail = await screen.findByRole("navigation", { name: "Shortcuts" });
     // Control Tower and the editor survive — "cleared" is not "empty".
     await waitFor(() =>
-      expect(within(rail).queryByRole("link", { name: "Finance" })).toBeNull(),
+      expect(within(rail).queryByRole("link", { name: "Billing" })).toBeNull(),
     );
     expect(
       within(rail).getByRole("link", { name: "Control Tower" }),
@@ -629,7 +629,7 @@ describe("the icon rail", () => {
         within(rail).getByRole("link", { name: "Warehouse" }),
       ).toBeInTheDocument(),
     );
-    expect(within(rail).queryByRole("link", { name: "Finance" })).toBeNull();
+    expect(within(rail).queryByRole("link", { name: "Billing" })).toBeNull();
   });
 
   it("nudges the edit affordance once, and records that it has", async () => {

@@ -29,18 +29,18 @@ const scope = (key: string, basePath: string): AiScope => ({
 
 const SCOPES: AiScope[] = [
   scope("all", ""),
-  scope("finance", "/finance"),
+  scope("billing", "/billing"),
   scope("operations", "/operations"),
   scope("tower", ""),
 ];
 
 describe("scopeForPath", () => {
   it("opens pre-scoped to the area you are standing in", () => {
-    expect(scopeForPath(SCOPES, "/finance/receivables").key).toBe("finance");
+    expect(scopeForPath(SCOPES, "/billing/invoices?view=ageing").key).toBe("billing");
   });
 
   it("matches the area's own landing page, not just its sections", () => {
-    expect(scopeForPath(SCOPES, "/finance").key).toBe("finance");
+    expect(scopeForPath(SCOPES, "/billing").key).toBe("billing");
   });
 
   it("falls back to `all` off-area rather than guessing", () => {
@@ -48,9 +48,9 @@ describe("scopeForPath", () => {
   });
 
   it("does not match a route that merely starts with the same characters", () => {
-    // `/financements` is not inside `/finance`, and a prefix test without the
+    // `/billings` is not inside `/billing`, and a prefix test without the
     // separator would say it was.
-    expect(scopeForPath(SCOPES, "/financements").key).toBe("all");
+    expect(scopeForPath(SCOPES, "/billings").key).toBe("all");
   });
 
   it("ignores scopes with no base path, so `all` cannot swallow everything", () => {
@@ -74,12 +74,12 @@ describe("scopeByKey", () => {
 describe("suggestionsFor", () => {
   it("offers the questions that desk actually asks", () => {
     const s = suggestionsFor({
-      route: "/finance/receivables",
-      label: "Receivables",
+      route: "/billing/invoices?view=ageing",
+      label: "Ageing",
       actions: [],
-      area: "finance",
+      area: "billing",
     });
-    expect(s).toHaveLength(3);
+    expect(s).toHaveLength(2);
     expect(s[0].prompt).toMatch(/overdue/i);
   });
 
@@ -101,7 +101,7 @@ describe("suggestionsFor", () => {
 
   it("never offers more than fits the drawer's empty state", () => {
     for (const area of [
-      "finance",
+      "billing",
       "operations",
       "procurement",
       "sales",

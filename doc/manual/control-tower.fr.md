@@ -25,7 +25,7 @@ TEST ([LIVE et TEST](#gs-live-test)).
 | Your network, live ou test | Les données affichées par l'écran. Dans TEST, le mot est orange |
 | La ligne en dessous | Le nombre de dossiers d'opérations en cours et le nombre de tâches qui attendent votre approbation. Chaque nombre ne s'affiche que si vous pouvez ouvrir ce qu'il compte. Les approbations sont les vôtres : celles qui attendent votre rôle, vous nommément, ou un module que vous approuvez |
 | **Operations Files** (« Dossiers d'opérations ») | Ouvre [Operations · Files](/operations/files), la liste complète |
-| **Invoices** (« Factures ») | Ouvre [Finance · Invoices](/finance/invoices) |
+| **Invoices** (« Factures ») | Ouvre [Billing · Invoices](/billing/invoices) |
 | **Meeting View** (« Vue réunion ») | La tour en plein écran, pour une réunion ([Vue réunion](#ct-meeting-view)) |
 
 Une carte peut vous proposer d'ajouter une clé d'accès, un moyen plus rapide de vous connecter. Appuyez sur

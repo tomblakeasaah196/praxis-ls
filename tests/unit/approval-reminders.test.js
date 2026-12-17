@@ -23,7 +23,7 @@ const reminders = require("../../src/services/workflow/approval-reminders");
 const task = (over = {}) => ({
   approval_task_id: over.id || "t1", entity_ref: "payment_proof:p1", workflow_id: null,
   assigned_role_id: null, assigned_user_id: null, module_key: "MOD-52", decide_action: "create",
-  decision_label: "Client payment proof", requested_by: null, amount_xaf: null, open_url: "/finance/receivables",
+  decision_label: "Client payment proof", requested_by: null, amount_xaf: null, open_url: "/billing/invoices?view=ageing",
   ...over,
 });
 
@@ -56,7 +56,7 @@ describe("who is reminded", () => {
     const n = service.notify.mock.calls[0][1];
     expect(n).toMatchObject({
       userId: "fin1", title: "Approval still waiting", eventTypeKey: "approval.reminder",
-      url: "/finance/receivables", priority: "HIGH", urgency: "high", emailFallback: true,
+      url: "/billing/invoices?view=ageing", priority: "HIGH", urgency: "high", emailFallback: true,
     });
     expect(n.body).toMatch(/^Client payment proof: .* is still awaiting your approval\.$/);
   });

@@ -322,7 +322,7 @@ const bandSlot = (over: Partial<BandSlot> = {}): BandSlot => ({
   labelKey: "dash.revenue",
   hintKey: "dash.revenueHint",
   badgeKey: "dash.locked",
-  drillTo: "/finance/invoices",
+  drillTo: "/billing/invoices",
   value: 226_000_000,
   denominator: null,
   measurable: true,
@@ -589,7 +589,7 @@ describe("Briefing", () => {
     ).toHaveAttribute("href", "/control/compliance-flags");
     expect(
       screen.getByRole("link", { name: /unposted journal/ }),
-    ).toHaveAttribute("href", "/finance/journals");
+    ).toHaveAttribute("href", "/accounting/journals");
   });
 
   it("draws no fact from a module the reader cannot open, not even as text", () => {

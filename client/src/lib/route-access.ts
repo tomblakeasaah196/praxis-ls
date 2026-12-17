@@ -32,7 +32,7 @@
  * ── THE HUB LANDING PAGES ARE THE HOLE THIS HAD TO CLOSE ─────────────────────
  *
  * `/finance`, `/wms`, `/fleet` and ten more are routed in `app.tsx` and are
- * NOT in the registry — only their sections are (`/finance/invoices`, …). Read
+ * NOT in the registry — only their sections are (`/billing/invoices`, …). Read
  * literally, that makes every hub in the product "unregistered", therefore
  * ungated, therefore openable by anyone: the exact routes the ⌘K palette's
  * curated shortcuts and the Control Tower's launcher tiles point at.
@@ -66,7 +66,7 @@ import { routeAccess, transitionActions } from "@praxis/shared";
 import { useShell } from "@/app/layout/shell-context";
 
 /**
- * Registered routes, longest first, so `/finance/invoices` wins over `/finance`.
+ * Registered routes, longest first, so `/billing/invoices` wins over `/billing`.
  *
  * Built once at module load. The registry is a static import of ~110 rows and
  * this is called for every row of the palette on every keystroke; re-sorting it
@@ -84,7 +84,7 @@ const BY_LENGTH: { route: string; module: string | null }[] = SCREENS.map(
  *
  * `moduleForRoute` in the registry is an exact lookup, which is right for the
  * ribbon (it only ever asks about routes it built from the registry) and wrong
- * here: the URL bar produces `/finance/invoices/8f2c…`, and an exact lookup
+ * here: the URL bar produces `/billing/invoices/8f2c…`, and an exact lookup
  * calls that unregistered and therefore ungated — turning every detail page in
  * the product into a hole in this check.
  *
@@ -140,6 +140,35 @@ const { OWN_ACCOUNT, RECORD_GRANTED } = routeAccess;
 // RECORD_GRANTED: ["/hr/candidates"], from @praxis/shared with OWN_ACCOUNT above.
 
 /**
+ * A page's `?view=` views, each gated on its own module (Billing › Invoices'
+ * Ageing view is MOD-52, Invoices MOD-51; Employees' Contracts view MOD-12).
+ * Holding any one of them opens the page, which then shows the views its
+ * reader may open (features/finance/invoice-views.ts, features/hr/
+ * section-views.ts). Without this a person with Receivables and not Invoices
+ * would be refused the page that is now their Receivables.
+ */
+const VIEW_MODULES: Map<string, string[]> = (() => {
+  const out = new Map<string, string[]>();
+  for (const s of SCREENS) {
+    const m = /^([^?]+)\?view=[^&]+$/.exec(s.route);
+    if (!m || !s.module_key) continue;
+    const list = out.get(m[1]) ?? [];
+    if (!list.includes(s.module_key)) list.push(s.module_key);
+    out.set(m[1], list);
+  }
+  return out;
+})();
+const viewModulesOf = (path: string): string[] => VIEW_MODULES.get(path) ?? [];
+/** The module of the one view a link names, when it names a registered one. */
+function viewModuleOf(pathname: string): string | undefined {
+  const [rawPath, query = ""] = pathname.split("#")[0].split("?");
+  const v = new URLSearchParams(query).get("view");
+  if (!v) return undefined;
+  const route = `${rawPath.replace(/\/+$/, "")}?view=${v}`;
+  return SCREENS.find((s) => s.route === route)?.module_key ?? undefined;
+}
+
+/**
  * Every module that would open this path. EMPTY means "no grant is required" —
  * an ungated route, an unregistered one, or an area with nothing gated in it.
  *
@@ -152,11 +181,16 @@ export function gatingModulesForPath(pathname: string): string[] {
   const path = pathname.split("?")[0].split("#")[0].replace(/\/+$/, "");
   if (OWN_ACCOUNT.some((p) => path === p || path.startsWith(p + "/"))) return [];
   if (RECORD_GRANTED.some((p) => path.startsWith(p + "/"))) return [];
+  // A link to one view (`/billing/invoices?view=ageing`) is that view's.
+  const view = viewModuleOf(pathname);
+  if (view) return [view];
   const direct = moduleForPath(pathname);
-  if (direct) return [direct];
+  if (direct) return [direct, ...viewModulesOf(path)];
   if (direct === null) return []; // registered and deliberately ungated
 
-  const area = areaForPath(pathname);
+  // A hub link may carry a query (`/billing?tab=Overview`); the area is the
+  // path's, as the server twin reads it.
+  const area = areaForPath(pathname.split("?")[0].split("#")[0]);
   if (!area) return [];
   const mods: string[] = [];
   for (const section of area.sections) {
@@ -178,13 +212,13 @@ export function gatingModulesForPath(pathname: string): string[] {
  * (MOD-55) `view`, exactly as the server's `requireTreasuryReader`
  * (src/modules/master/treasury_account/treasury_account.access.js) answers.
  */
+const treasuryReader = (access: NavAccess) =>
+  canDo(access, "MOD-09", "edit") ||
+  access.modules.some((k) => String(k).toUpperCase() === "MOD-55");
 const WIDER_READ: { prefix: string; also: (access: NavAccess) => boolean }[] = [
-  {
-    prefix: "/master/treasury-accounts",
-    also: (access) =>
-      canDo(access, "MOD-09", "edit") ||
-      access.modules.some((k) => String(k).toUpperCase() === "MOD-55"),
-  },
+  { prefix: "/master/treasury-accounts", also: treasuryReader },
+  // Transact › Treasury › Accounts shows every balance (TRX-61): the same rule.
+  { prefix: "/treasury/accounts", also: treasuryReader },
 ];
 
 /** Case-insensitive: `modules` is upper-cased by the server, but a cached record

@@ -24,7 +24,7 @@ const stable = vi.hoisted(() => {
       text: "Your customers owe **6 847 500 XAF** on 1 open invoice.",
       messageId: "a1",
       conversationId: "c1",
-      sources: [{ href: "/finance/invoices", label: "Invoices", count: 3 }],
+      sources: [{ href: "/billing/invoices", label: "Invoices", count: 3 }],
       visuals: {
         version: 1,
         tables: [

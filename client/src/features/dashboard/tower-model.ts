@@ -78,7 +78,9 @@ export const DEFAULT_TOWER_PINS = [
   "operations",
   "fleet",
   "wms",
-  "finance",
+  // Finance split into four (Transact restructure, 17/12/2026); Billing,
+  // where Invoices went, keeps its tile. Eleven is the cap.
+  "billing",
   "master",
   "sales",
   "commercial",

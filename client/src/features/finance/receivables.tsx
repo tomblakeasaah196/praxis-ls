@@ -17,7 +17,8 @@ import { Input } from "@/components/ui/input";
 import { Modal, Field, Select } from "@/components/ui/modal";
 import { ErrorState } from "@/components/ui/states";
 import { PageHeader, DataList, type Column } from "@/components/data-list";
-import { HubCrumb } from "@/components/tabbed-hub";
+import { HubCrumb, HubTabs } from "@/components/tabbed-hub";
+import { InvoiceViews } from "./invoice-view-switch";
 import { DocButton } from "@/components/doc-button";
 import { KpiRow, KpiTile } from "@/components/ui/kpi-tile";
 import { Pill, type Tone } from "@/components/ui/pill";
@@ -493,11 +494,13 @@ export function ReceivablesPage() {
   return (
     <section className={shell}>
       <PageHeader
-        eyebrow={<HubCrumb area="Finance" to="/finance" />}
-        title={tr("Receivables")}
+        eyebrow={<HubCrumb area="Billing" to="/billing" />}
+        title={tr("Ageing")}
         description="Ageing, receipts and dunning — the collections side of the money loop."
         action={can("create") && <Button onClick={() => setCreating(true)}>{tr("New receipt")}</Button>}
       />
+      <HubTabs />
+      <InvoiceViews />
       <KpiRow>
         <KpiTile label="Current" value={money(a?.current)} />
         <KpiTile label="1–30 days" value={money(a?.d1_30)} />

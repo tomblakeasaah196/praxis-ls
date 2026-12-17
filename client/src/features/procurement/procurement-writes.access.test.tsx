@@ -65,7 +65,7 @@ async function buttonsOn(ref: string) {
 }
 
 const invoices = (actions: string[] | "ceo" | "unknown") =>
-  open(<SupplierInvoicesPage />, actions, "/procurement/supplier-invoices", { "/supplier-invoices": INVOICES });
+  open(<SupplierInvoicesPage />, actions, "/payments/payables", { "/supplier-invoices": INVOICES });
 const receipts = (actions: string[] | "ceo" | "unknown") =>
   open(<GoodsReceivedPage />, actions, "/procurement/goods-received", { "/goods-received": RECEIPTS });
 

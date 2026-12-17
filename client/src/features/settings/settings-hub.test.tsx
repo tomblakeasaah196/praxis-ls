@@ -228,16 +228,16 @@ describe("the Control Tower launcher offers only the apps you can open", () => {
       launcherShell({ fulfill: WAREHOUSE }),
     );
     // Tile bodies are `<Link>` — the accessible name is the area's label.
-    expect(screen.queryByRole("link", { name: "Finance" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Billing" })).toBeNull();
     expect(screen.getByRole("link", { name: "Warehouse" })).toBeInTheDocument();
   });
 
-  it("keeps Finance for a role that holds a transact grant", () => {
+  it("keeps Billing for a role that holds an invoices grant", () => {
     mount(
       <AppLauncher onBrowseAll={() => {}} />,
       launcherShell({ fulfill: WAREHOUSE, transact: ["MOD-51"] }),
     );
-    expect(screen.getByRole("link", { name: "Finance" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Billing" })).toBeInTheDocument();
   });
 
   it("filters nothing while the permissions read is unresolved", () => {
@@ -246,7 +246,9 @@ describe("the Control Tower launcher offers only the apps you can open", () => {
     // screen to a single "More" card on every first login. The launcher
     // falls through to the full area list while the shell settles.
     mount(<AppLauncher onBrowseAll={() => {}} />, shell([], false));
-    expect(screen.getByRole("link", { name: "Finance" })).toBeInTheDocument();
+    // The first eleven areas of the map, gated ones included.
+    expect(screen.getByRole("link", { name: "Fleet" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Costing" })).toBeInTheDocument();
   });
 });
 

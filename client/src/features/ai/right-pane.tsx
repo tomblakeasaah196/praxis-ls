@@ -564,7 +564,7 @@ function OneTable({ table, index }: { table: AiTable; index: number }) {
  * what that would take, it should not — the blocker is not the registry, it is
  * ADDRESSABILITY.
  *
- * This product is hub-routed. `app.tsx` declares `/finance/:section`,
+ * This product is hub-routed. `app.tsx` declares `/billing/:section`,
  * `/fleet/:section`, `/master/:section` and so on; the only record-addressable
  * routes in the whole app are `/master/corporate-entities/:entityId` and
  * `/documents/:docType/:id`. Record detail is rendered INSIDE a hub section, in
@@ -651,7 +651,7 @@ function RecordView({ source }: { source: AiSource | null }) {
 }
 
 /** The screen a citation lives on: its own route, or its parent's, so
- *  /finance/invoices/8f2c resolves to Invoices. */
+ *  /billing/invoices/8f2c resolves to Invoices. */
 function screenFor(href: string) {
   const path = href.split(/[?#]/)[0];
   return (

@@ -24,7 +24,7 @@
  *     registered prefix (a detail page is its list's), `/` exactly;
  *   · `module_key: null` is deliberately ungated; an unregistered path is open
  *     too, because hiding a screen for a forgotten registry line is worse;
- *   · a hub landing page (`/finance`) is gated by its sections, disjunctively;
+ *   · a hub landing page (`/billing`) is gated by its sections, disjunctively;
  *   · a person's own account pages and the record-granted pages need no module;
  *   · the CEO opens everything, as rbac.js lets them; keys compare uppercased.
  */
@@ -58,8 +58,18 @@ function buildRouteModel({ registry, areas }) {
     .map((s) => ({ route: s.route, module: s.module_key === undefined ? null : s.module_key }))
     .sort((a, b) => b.route.length - a.route.length);
   const exact = new Map(screens.map((s) => [s.route, s.module_key]));
+  // A page's `?view=` views, each on its own module: holding any opens the page
+  // (route-access.ts VIEW_MODULES).
+  const views = new Map();
+  for (const s of screens) {
+    const m = /^([^?]+)\?view=[^&]+$/.exec(s.route || "");
+    if (!m || !s.module_key) continue;
+    const list = views.get(m[1]) || [];
+    if (!list.includes(s.module_key)) list.push(s.module_key);
+    views.set(m[1], list);
+  }
   const list = typeof areas === "string" ? parseAreas(areas) : areas || [];
-  return { byLength, exact, areas: list, hubs: ((registry && registry.hubs) || []).map((h) => h.route) };
+  return { byLength, exact, views, areas: list, hubs: ((registry && registry.hubs) || []).map((h) => h.route) };
 }
 
 /** The module that gates a PATH: `undefined` unregistered, `null` ungated. */
@@ -88,16 +98,28 @@ function areaForPath(model, pathname) {
   return model.areas.find((a) => a.sections.some((s) => s.to && (pathname === s.to || pathname.startsWith(s.to + "/"))));
 }
 
+/** The module of the one view a link names, when it names a registered one. */
+function viewModuleOf(model, pathname) {
+  const [rawPath, query = ""] = String(pathname || "").split("#")[0].split("?");
+  const v = new URLSearchParams(query).get("view");
+  if (!v) return undefined;
+  const hit = model.exact.get(`${rawPath.replace(/\/+$/, "")}?view=${v}`);
+  return hit || undefined;
+}
+
 /** Every module that would open this path; empty means no grant is required. */
 function gatingModulesForPath(model, pathname) {
   const path = clean(pathname);
   if (OWN_ACCOUNT.some((p) => path === p || path.startsWith(p + "/"))) return [];
   if (RECORD_GRANTED.some((p) => path.startsWith(p + "/"))) return [];
+  // A link to one view (`/billing/invoices?view=ageing`) is that view's.
+  const view = viewModuleOf(model, pathname);
+  if (view) return [view];
   const direct = moduleForPath(model, pathname);
-  if (direct) return [direct];
+  if (direct) return [direct, ...((model.views && model.views.get(path)) || [])];
   if (direct === null) return [];
-  // areaForPath is handed the path as the caller wrote it, query and all, as
-  // the client's is: `pathname` there is the router's, which has none.
+  // A hub link may carry a query (`/billing?tab=Overview`); the area is the
+  // path's, as the client reads it.
   const area = areaForPath(model, String(pathname || "").split("?")[0].split("#")[0]);
   if (!area) return [];
   const mods = [];
@@ -119,14 +141,14 @@ const offSet = (access) => new Set(((access && access.off) || []).map((k) => Str
  * `actions` absent reads as the client reads it (unknown, offered), so the two
  * agree; the server's own navAccess always carries `actions`.
  */
+const treasuryReader = (access, held) => {
+  const edit = !access.actions || (Array.isArray(access.actions["MOD-09"]) && access.actions["MOD-09"].includes("edit"));
+  return edit || held.has("MOD-55");
+};
 const WIDER_READ = [
-  {
-    prefix: "/master/treasury-accounts",
-    also: (access, held) => {
-      const edit = !access.actions || (Array.isArray(access.actions["MOD-09"]) && access.actions["MOD-09"].includes("edit"));
-      return edit || held.has("MOD-55");
-    },
-  },
+  { prefix: "/master/treasury-accounts", also: treasuryReader },
+  // Transact › Treasury › Accounts shows every balance (TRX-61): the same rule.
+  { prefix: "/treasury/accounts", also: treasuryReader },
 ];
 
 /**

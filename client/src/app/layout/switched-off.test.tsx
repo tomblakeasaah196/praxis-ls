@@ -64,7 +64,7 @@ describe("the company's off modules", () => {
   it("close their screens and their hub to the CEO too", () => {
     expect(canOpenRoute(ceoFleetOff, "/fleet/vehicles")).toBe(false);
     expect(canOpenRoute(ceoFleetOff, "/fleet")).toBe(false);
-    expect(canOpenRoute(ceoFleetOff, "/finance/invoices")).toBe(true);
+    expect(canOpenRoute(ceoFleetOff, "/billing/invoices")).toBe(true);
   });
 
   it("offer no write button, whoever holds the grant", () => {

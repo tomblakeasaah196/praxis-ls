@@ -44,7 +44,7 @@ describe("the no-access page", () => {
   });
 
   it("still names the area for a module that gates most of it", () => {
-    expect(heading("MOD-51", "/finance/invoices")).toMatch(/^Finance is not part of your access/);
+    expect(heading("MOD-51", "/billing/invoices")).toMatch(/^Billing is not part of your access/);
   });
 
   it("carries no em dash", () => {

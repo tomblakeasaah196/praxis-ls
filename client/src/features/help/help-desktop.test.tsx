@@ -88,7 +88,7 @@ const CONTENTS: HelpContents = {
         {
           id: "finance-invoices",
           title: "Invoices",
-          screen: "/finance/invoices",
+          screen: "/billing/invoices",
           tasks: [],
         },
       ],
@@ -107,7 +107,7 @@ const MOMENT: HelpMoment = {
   chapter: { n: 2, title: "Raising an Invoice" },
   line: "Press New Invoice, then pick the client.",
   lang: "en",
-  route: "/finance/invoices",
+  route: "/billing/invoices",
   score: 1,
 };
 
@@ -123,7 +123,7 @@ const FINANCE: HelpChapter = {
       kind: "section",
       id: "finance-invoices",
       title: "Invoices",
-      screen: "/finance/invoices",
+      screen: "/billing/invoices",
       blocks: [
         {
           kind: "task",

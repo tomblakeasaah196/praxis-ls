@@ -14,7 +14,7 @@ import { tenant, ApiError } from "@/lib/api-client";
 import { dateFmt, money as moneyFmt } from "@/lib/format";
 import { errMsg } from "@/lib/use-resource";
 import { PageHeader, DataList, type Column } from "@/components/data-list";
-import { HubCrumb } from "@/components/tabbed-hub";
+import { HubCrumb, HubTabs } from "@/components/tabbed-hub";
 import { KpiRow, KpiTile } from "@/components/ui/kpi-tile";
 import { DateField } from "@/components/ui/date-field";
 import { ErrorState } from "@/components/ui/states";
@@ -327,8 +327,8 @@ export const ProformasPage = () => {
   return (
     <section className={pageShell.wide}>
       <PageHeader
-        eyebrow={<HubCrumb area="Finance" to="/finance" />}
-        title="Proforma & Advances"
+        eyebrow={<HubCrumb area="Billing" to="/billing" />}
+        title={tr("Proformas & Deposits")}
         description="Advance payments received against a proforma — posts to 4191 (customer advances), not revenue. Priced offers with line items live in Quotations."
         action={
           <div className="flex items-center gap-3">
@@ -342,6 +342,7 @@ export const ProformasPage = () => {
           </div>
         }
       />
+      <HubTabs />
       <KpiRow>
         <KpiTile label={tr("Advances")} value={String(list.length)} />
         <KpiTile label="Open (unapplied)" value={moneyFmt(totalOpen)} />

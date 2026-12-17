@@ -229,6 +229,12 @@ module.exports = {
     if (!r) throw new AppError("NOT_FOUND", "Treasury account not found", 404);
     sendPaged(res, r);
   }),
+  // Transact › Treasury › Accounts (TRX-61): every active account's position,
+  // read from the ledger exactly as the 360 reads it. Read-only.
+  positions: asyncHandler(async (req, res) => {
+    const treasury360 = require("../treasury-360.service");
+    res.json({ data: await req.tenantDb((c) => treasury360.positions(c)) });
+  }),
   dossier: asyncHandler(async (req, res) => {
     const treasury360 = require("../treasury-360.service");
     const data = await req.tenantDb((c) => treasury360.load(c, {

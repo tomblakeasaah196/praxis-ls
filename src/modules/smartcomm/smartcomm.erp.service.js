@@ -150,7 +150,7 @@ const REGISTRY = new Map(Object.entries({
           title: r.doc_number || "Draft invoice",
           subtitle: r.client_name, status: r.status,
           amount: r.total_ttc, currency: r.currency, date: r.created_at,
-          url: `/finance/invoices/${r.id}`,
+          url: `/billing/invoices/${r.id}`,
         }),
       }));
     },
@@ -173,7 +173,7 @@ const REGISTRY = new Map(Object.entries({
           subtitle: r.client_name, status: r.status,
           amount: r.total_ttc, currency: r.currency,
           date: r.payment_due_on || r.created_at,
-          url: `/finance/invoices/${r.id}`,
+          url: `/billing/invoices/${r.id}`,
         }),
       };
     },
@@ -340,7 +340,7 @@ const REGISTRY = new Map(Object.entries({
           title: r.doc_number || r.supplier_ref || "Supplier invoice",
           subtitle: r.supplier_name, status: r.status,
           amount: r.amount_ttc, currency: r.currency, date: r.due_on || r.created_at,
-          url: `/procurement/supplier-invoices/${r.id}`,
+          url: `/payments/payables?focus=${r.id}`,
         }),
       }));
     },
@@ -362,7 +362,7 @@ const REGISTRY = new Map(Object.entries({
           title: r.doc_number || r.supplier_ref || "Supplier invoice",
           subtitle: r.supplier_name, status: r.status,
           amount: r.amount_ttc, currency: r.currency, date: r.due_on || r.created_at,
-          url: `/procurement/supplier-invoices/${r.id}`,
+          url: `/payments/payables?focus=${r.id}`,
         }),
       };
     },

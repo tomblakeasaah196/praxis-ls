@@ -28,6 +28,9 @@ treasuryRouter.use(authMiddleware);
 treasuryRouter.get("/", requirePermission(MODULE, "view"), controller.list);
 // The chip counts on the Treasury page (T-02). Declared before "/:id".
 treasuryRouter.get("/summary", ...reader, controller.summary);
+// Transact › Treasury › Accounts, the position board (TRX-61). Balances, so the
+// D4 reader gate, as the 360. Declared before "/:id".
+treasuryRouter.get("/positions", ...reader, controller.positions);
 treasuryRouter.get("/:id", ...reader, controller.get);
 treasuryRouter.get("/:id/360", ...reader, controller.dossier);
 // The ledger lines behind the 360's movement tiles, a page at a time. Same

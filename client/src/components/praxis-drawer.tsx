@@ -292,7 +292,7 @@ function DrawerBody({
   const bodyRef = React.useRef<HTMLDivElement>(null);
 
   // Open pre-scoped to the area you are standing in. A question asked from
-  // /finance/receivables is, overwhelmingly, a question about Finance — and the
+  // /billing/invoices is, overwhelmingly, a question about Billing — and the
   // chip is right there to widen it when it is not.
   const [composer, setComposer] = React.useState<ComposerValue>(() => ({
     scope: scopeForPath(scopes, screen?.route ?? "").key,

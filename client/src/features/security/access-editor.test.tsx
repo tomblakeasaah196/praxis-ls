@@ -52,7 +52,7 @@ describe("the modules view", () => {
     await userEvent.click(screen.getByRole("radio", { name: "Modules" }));
     // The rows read the menu's own names (packages/shared/data/modules.js),
     // not the catalogue's internal ones.
-    await userEvent.click(screen.getByRole("checkbox", { name: "Finance: Invoices" }));
+    await userEvent.click(screen.getByRole("checkbox", { name: "Billing: Invoices" }));
     await userEvent.click(screen.getByRole("checkbox", { name: "Operations: Files" }));
     await userEvent.selectOptions(
       screen.getByRole("combobox", { name: "Level for the selected modules" }),
@@ -71,10 +71,10 @@ describe("the modules view", () => {
   it("explains every row behind an ⓘ beside it, never inside its label (owner, 08/12/2026)", async () => {
     setup();
     await userEvent.click(screen.getByRole("radio", { name: "Modules" }));
-    const about = screen.getByRole("button", { name: "About Finance: Invoices" });
+    const about = screen.getByRole("button", { name: "About Billing: Invoices" });
     // A sibling of the checkbox's label, so the label still reads as the name alone.
     expect(about.closest("label")).toBeNull();
-    expect(screen.getByRole("checkbox", { name: "Finance: Invoices" })).toBeInTheDocument();
+    expect(screen.getByRole("checkbox", { name: "Billing: Invoices" })).toBeInTheDocument();
   });
 });
 
@@ -100,7 +100,7 @@ describe("Search modules (10/12/2026)", () => {
     setup();
     await userEvent.type(screen.getByRole("searchbox", { name: "Search modules" }), "invoces");
     expect(screen.getByRole("radio", { name: "Modules" })).toBeChecked();
-    expect(screen.getByRole("checkbox", { name: "Finance: Invoices" })).toBeInTheDocument();
+    expect(screen.getByRole("checkbox", { name: "Billing: Invoices" })).toBeInTheDocument();
     expect(screen.queryByRole("checkbox", { name: "Operations: Files" })).not.toBeInTheDocument();
   });
 

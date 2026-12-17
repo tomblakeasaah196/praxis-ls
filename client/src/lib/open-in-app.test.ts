@@ -41,7 +41,7 @@ describe("refreshFor — a live arrival refreshes only the screen it is about", 
 
   it("another client's 360, or an unrelated screen, is left alone — no refetch storm", () => {
     expect(refreshFor(upload, { pathname: "/master/clients", search: "?focus=c2" })).toBeNull();
-    expect(refreshFor(upload, { pathname: "/finance/invoices", search: "" })).toBeNull();
+    expect(refreshFor(upload, { pathname: "/billing/invoices", search: "" })).toBeNull();
     expect(refreshFor({ category: "finance", event_type_key: "invoice.posted" }, { pathname: "/master/clients", search: "?focus=c1" })).toBeNull();
   });
 

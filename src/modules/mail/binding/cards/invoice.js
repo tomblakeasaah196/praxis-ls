@@ -11,7 +11,7 @@ module.exports = {
   key: "invoice",
   label_en: "Invoice",
   label_fr: "Facture",
-  target: "/finance/invoices/new",
+  target: "/billing/invoices/new",
   appliesTo: (f) => Boolean(f.client_id),
   fields: [
     { field: "client_id", label: "Client", why: "this thread is not bound to a client" },

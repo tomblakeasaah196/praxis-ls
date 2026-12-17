@@ -25,7 +25,7 @@ import * as api from "@/lib/costing-api";
 
 /** Where a cash request lives. One route, page or dialog — a pasted link has to
  *  land on the same request (FRONTEND_GUIDE §3.11). */
-export const CASH_REQUEST_BASE = "/costing/cash-requests";
+export const CASH_REQUEST_BASE = "/payments/requests";
 
 /** Statuses are said out loud, never shown raw (FRONTEND_GUIDE §5). */
 const STATUS_LABEL: Record<string, string> = {

@@ -2034,7 +2034,7 @@ export function EntityDossier({
         <KpiTile
           label={tr("Journal Entries")}
           value={num(usage.journal_entries)}
-          onClick={canOpen("/finance/journals") ? () => setDrill("journal") : undefined}
+          onClick={canOpen("/accounting/journals") ? () => setDrill("journal") : undefined}
         />
       </KpiRow>
 

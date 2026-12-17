@@ -24,7 +24,7 @@ import { Input } from "@/components/ui/input";
 import { Modal, Field, Select } from "@/components/ui/modal";
 import { ErrorState } from "@/components/ui/states";
 import { PageHeader, DataList, type Column } from "@/components/data-list";
-import { HubCrumb } from "@/components/tabbed-hub";
+import { HubCrumb, HubTabs } from "@/components/tabbed-hub";
 import { KpiRow, KpiTile } from "@/components/ui/kpi-tile";
 import { Pill, type Tone } from "@/components/ui/pill";
 import { useConfirm } from "@/components/ui/use-confirm";
@@ -392,13 +392,14 @@ export function OfficeExpensesPage() {
     <section className={shell}>
       {confirmDialog}
       <PageHeader
-        eyebrow={<HubCrumb area="Finance" to="/finance" />}
+        eyebrow={<HubCrumb area="Payments" to="/payments" />}
         title="Office Expenses"
         description="Rent, utilities, supplies and the other costs of running the office itself — recorded here, never hung off a client file."
         action={
           can("create") && <Button onClick={() => setEditing("new")}>New expense</Button>
         }
       />
+      <HubTabs />
       <KpiRow>
         <KpiTile
           label={tr("This month")}

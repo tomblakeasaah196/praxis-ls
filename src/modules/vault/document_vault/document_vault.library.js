@@ -564,15 +564,15 @@ const ownOnly = (user) => ({
  */
 const enc = encodeURIComponent;
 const RECORD_URLS = {
-  invoice: (r) => `/finance/invoices?focus=${enc(r.ref_id)}`,
-  final_invoice: (r) => `/finance/invoices?focus=${enc(r.ref_id)}`,
-  credit_note: (r) => `/finance/invoices?focus=${enc(r.ref_id)}`,
-  advance: (r) => `/finance/proformas?focus=${enc(r.ref_id)}`,
-  proforma_advance: (r) => `/finance/proformas?focus=${enc(r.ref_id)}`,
+  invoice: (r) => `/billing/invoices?focus=${enc(r.ref_id)}`,
+  final_invoice: (r) => `/billing/invoices?focus=${enc(r.ref_id)}`,
+  credit_note: (r) => `/billing/invoices?focus=${enc(r.ref_id)}`,
+  advance: (r) => `/billing/proformas?focus=${enc(r.ref_id)}`,
+  proforma_advance: (r) => `/billing/proformas?focus=${enc(r.ref_id)}`,
   quotation: (r) => `/sales/quotations?focus=${enc(r.ref_id)}`,
   purchase_order: (r) => `/procurement/purchase-orders?focus=${enc(r.ref_id)}`,
-  supplier_invoice: (r) => `/procurement/supplier-invoices?focus=${enc(r.ref_id)}`,
-  cash_request: (r) => `/costing/cash-requests/${enc(r.ref_id)}`,
+  supplier_invoice: (r) => `/payments/payables?focus=${enc(r.ref_id)}`,
+  cash_request: (r) => `/payments/requests/${enc(r.ref_id)}`,
   costing: (r) => `/costing/costing/${enc(r.ref_id)}`,
   delivery_note: (r) => `/operations/delivery-notes/${enc(r.ref_id)}`,
   transit_order: (r) => `/operations/transit-orders/${enc(r.ref_id)}`,

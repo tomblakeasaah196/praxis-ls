@@ -174,17 +174,17 @@ area: finance
 summary: Journals and invoices.
 ---
 
-## Journals {#finance-journals screen=/finance/journals}
+## Journals {#finance-journals screen=/accounting/journals}
 
 Every entry of the ledger.
 
 ### Post an Entry {#finance-post-entry needs="MOD-55 create"}
 
-1. Open [Finance · Journals](/finance/journals).
+1. Open [Finance · Journals](/accounting/journals).
 2. Press **Post entry**.
 3. Press **Save**.
 
-## Invoices {#finance-invoices screen=/finance/invoices}
+## Invoices {#finance-invoices screen=/billing/invoices}
 
 Bills to clients.
 `;
@@ -216,7 +216,7 @@ function manifest(slug, { title, audience, routes, chapters, cues, duration }) {
 
 const FIN_VIDEO = manifest("fin-1-journals", {
   title: { fr: "La comptabilité", en: "Accounting" },
-  routes: ["/finance/journals", "/finance/invoices"],
+  routes: ["/accounting/journals", "/billing/invoices"],
   duration: 20,
   chapters: [
     { n: 1, title: { fr: "Bienvenue", en: "Welcome" }, start: 0, end: 4 },
@@ -225,9 +225,9 @@ const FIN_VIDEO = manifest("fin-1-journals", {
   ],
   cues: [
     { start: 0.5, end: 3.5, chapter: 1, route: null, fr: "Bienvenue dans la comptabilité.", en: "Welcome to accounting." },
-    { start: 5, end: 8.5, chapter: 2, route: "/finance/journals", fr: "Pour passer une écriture, ouvrez les journaux.", en: "To post an entry, open the journals." },
-    { start: 9, end: 12.5, chapter: 2, route: "/finance/journals", fr: "Appuyez sur Post entry, puis saisissez l'écriture du journal.", en: "Press Post entry, then type the journal entry." },
-    { start: 14, end: 19, chapter: 3, route: "/finance/invoices", fr: "Pour facturer un client, ouvrez les factures.", en: "To bill a client, open the invoices." },
+    { start: 5, end: 8.5, chapter: 2, route: "/accounting/journals", fr: "Pour passer une écriture, ouvrez les journaux.", en: "To post an entry, open the journals." },
+    { start: 9, end: 12.5, chapter: 2, route: "/accounting/journals", fr: "Appuyez sur Post entry, puis saisissez l'écriture du journal.", en: "Press Post entry, then type the journal entry." },
+    { start: 14, end: 19, chapter: 3, route: "/billing/invoices", fr: "Pour facturer un client, ouvrez les factures.", en: "To bill a client, open the invoices." },
   ],
 });
 
@@ -354,7 +354,7 @@ describe("POST /help/search: sections first, then video moments", () => {
     const { status, body } = await as("serge").post(`${API}/search`, { q: "journaux" });
     expect(status).toBe(200);
     expect(shared.searchResults.safeParse(body.data).success).toBe(true);
-    expect(body.data.moments[0]).toMatchObject({ slug: "fin-1-journals", lang: "fr", route: "/finance/journals" });
+    expect(body.data.moments[0]).toMatchObject({ slug: "fin-1-journals", lang: "fr", route: "/accounting/journals" });
     const en = (await as("serge").post(`${API}/search`, { q: "journals" })).body.data;
     expect(en.results.some(isFinance)).toBe(true);
     expect(en.moments[0]).toMatchObject({ slug: "fin-1-journals", lang: "en", time: "00:05" });
@@ -469,17 +469,17 @@ describe("AI off, or a failed embedding: the words answer, and nothing fails", (
 
 describe("GET /help/for-screen: the route's moments", () => {
   it("lists the moments spoken on the screen, lines in a row as one, in the reader's language", async () => {
-    const { body } = await as("serge").get(`${API}/for-screen?route=/finance/journals&lang=fr`);
+    const { body } = await as("serge").get(`${API}/for-screen?route=/accounting/journals&lang=fr`);
     expect(shared.forScreen.safeParse(body.data).success).toBe(true);
     expect(body.data.moments).toEqual([
       expect.objectContaining({ slug: "fin-1-journals", at: 5, lang: "fr", line: "Pour passer une écriture, ouvrez les journaux." }),
     ]);
-    const record = (await as("serge").get(`${API}/for-screen?route=/finance/journals/abc`)).body.data;
+    const record = (await as("serge").get(`${API}/for-screen?route=/accounting/journals/abc`)).body.data;
     expect(record.moments[0]).toMatchObject({ at: 5, lang: "en" });
   });
 
   it("gives brice neither the section nor the moments of a Finance screen", async () => {
-    const { body } = await as("brice").get(`${API}/for-screen?route=/finance/journals`);
+    const { body } = await as("brice").get(`${API}/for-screen?route=/accounting/journals`);
     expect(body.data.sections).toEqual([]);
     expect(body.data.moments).toEqual([]);
   });

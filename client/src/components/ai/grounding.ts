@@ -18,7 +18,7 @@
  *
  * `extractSources` remains, and remains the FLOOR rather than the mechanism. It
  * was written on the assumption that the model writes internal links —
- * `[INV-2026-0031](/finance/invoices/8f2c)` — because the screen registry it is
+ * `[INV-2026-0031](/billing/invoices/8f2c)` — because the screen registry it is
  * grounded on is a map of routes. It does not, and the system prompt tells it
  * not to ("NEVER show the user raw database identifiers"), which is why the
  * footer had never rendered. What it still catches is the case the backend

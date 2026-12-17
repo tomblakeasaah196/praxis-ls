@@ -493,8 +493,8 @@ export function SupplierInvoicesPage() {
   return (
     <section className={shell}>
       <PageHeader
-        eyebrow={<HubCrumb area="Procurement" to="/procurement" />}
-        title="Supplier Invoices"
+        eyebrow={<HubCrumb area="Payments" to="/payments" />}
+        title={tr("Payables")}
         description="Vendor invoices — capture, match, post to the GL."
         action={can("create") && <Button onClick={() => setOpen(true)}>New invoice</Button>}
       />

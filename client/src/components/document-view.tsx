@@ -68,7 +68,7 @@ const RECORD_ROUTE: Record<string, (id: string) => string> = {
   TRANSIT_ORDER: (id) => `/operations/transit-orders/${id}`,
   DELIVERY_NOTE: (id) => `/operations/delivery-notes/${id}`,
   COSTING: (id) => `/costing/costing/${id}`,
-  CASH_REQUEST: (id) => `/costing/cash-requests/${id}`,
+  CASH_REQUEST: (id) => `/payments/requests/${id}`,
   QUOTATION: (id) => `/sales/quotations/${id}`,
 };
 

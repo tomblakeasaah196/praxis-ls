@@ -3,7 +3,7 @@
  * The text inside a block of a chapter: bold names, italic sample data, code to
  * type, and four kinds of link (doc/manual/README.md §4.5, §4.6, §4.9).
  *
- *   [Finance · Journals](/finance/journals)     a screen          { t: "link" }
+ *   [Finance · Journals](/accounting/journals)     a screen          { t: "link" }
  *   [Post an Entry](#finance-post-entry)        a section/task    { t: "ref" }
  *   [Watch: posting](video:fin-1@02:14)         a video moment    { t: "video" }
  *   [The OHADA site](https://…)                 a page outside    { t: "ext" }

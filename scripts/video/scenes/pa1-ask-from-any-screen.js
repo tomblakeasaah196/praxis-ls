@@ -100,7 +100,7 @@ module.exports = {
       name: "Le panneau Praxis AI",
       en: "The Praxis AI panel",
       shots: [{
-        kind: "desktop", as: "serge", env: "sandbox", start: "/finance", ground: fresh,
+        kind: "desktop", as: "serge", env: "sandbox", start: "/billing", ground: fresh,
         lines: [
           { fr: "Serge est sur l'écran «Finance». Il appuie sur «Praxis AI», dans la barre de gauche.",
             en: "Serge is on the Finance screen. He presses Praxis AI, in the bar on the left.",
@@ -145,7 +145,7 @@ module.exports = {
       name: "Poser une question",
       en: "Asking a question",
       shots: [{
-        kind: "desktop", as: "serge", env: "sandbox", start: "/finance", ground: fresh, setup: openPanel,
+        kind: "desktop", as: "serge", env: "sandbox", start: "/billing", ground: fresh, setup: openPanel,
         lines: [
           { fr: "Serge tape sa question, en anglais ou en français, et appuie sur Entrée.",
             en: "Serge types his question, in English or in French, and presses Enter.",
@@ -201,7 +201,7 @@ module.exports = {
       name: "Depuis la recherche",
       en: "From search",
       shots: [{
-        kind: "desktop", as: "serge", env: "sandbox", start: "/finance", ground: fresh,
+        kind: "desktop", as: "serge", env: "sandbox", start: "/billing", ground: fresh,
         lines: [
           { fr: "Autre chemin : Contrôle et K ouvre la recherche, depuis n'importe quel écran.",
             en: "Another way: Control and K opens search, from any screen.",
@@ -238,7 +238,7 @@ module.exports = {
       name: "Sur téléphone",
       en: "On the phone",
       shots: [{
-        kind: "phone", as: "serge", env: "sandbox", start: "/finance", ground: fresh,
+        kind: "phone", as: "serge", env: "sandbox", start: "/billing", ground: fresh,
         label: { eyebrow: "Sur téléphone · On the phone", title: "Serge Ndzana", subtitle: "Praxis AI" },
         lines: [
           { fr: "Sur téléphone, Praxis AI est dans «Quick actions», le bouton rond au-dessus de la barre.",

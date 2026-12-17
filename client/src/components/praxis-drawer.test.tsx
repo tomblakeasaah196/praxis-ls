@@ -16,7 +16,7 @@ const stable = vi.hoisted(() => {
   return {
     scopes: [scope],
     scope,
-    screen: { route: "/finance", title: "Finance" },
+    screen: { route: "/billing", title: "Billing" },
     thread: {
       turns: [], busy: false, confirming: null, conversationId: null, doneActions: {},
       send: () => {}, retry: () => {}, newThread: () => {}, confirmAction: () => {},

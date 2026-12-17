@@ -83,13 +83,13 @@ test("the company's zone is read from its first entity", async () => {
 // sent nothing of it, so "what is overdue here?" was answered without knowing
 // where "here" was. The screen now travels with the question.
 describe("the screen the person is looking at", () => {
-  const screen = { route: "/finance/receivables", title: "Receivables" };
+  const screen = { route: "/billing/invoices?view=ageing", title: "Ageing" };
 
   test("goes into the per-turn tail, never the cached prefix", () => {
     const p = orch.buildSystemPrompt({ user: { display_name: "Ada" }, mode: "ask", screen, hits: [] });
-    expect(p.staticPrefix).not.toContain("Receivables");
+    expect(p.staticPrefix).not.toContain("Ageing");
     expect(p.full).toContain(orch.screenDirective(screen).trim());
-    expect(orch.screenDirective(screen)).toMatch(/"Receivables" screen \(\/finance\/receivables\)/);
+    expect(orch.screenDirective(screen)).toMatch(/"Ageing" screen \(\/billing\/invoices\?view=ageing\)/);
   });
 
   test("adds nothing when no screen was sent", () => {

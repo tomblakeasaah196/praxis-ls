@@ -161,8 +161,8 @@ describe("X-05 / D5: the Library opens on Documents", () => {
 
   it("names the way back 'All Documents', not an Overview it does not have", () => {
     expect(landingLabel(library)).toBe("All Documents");
-    const finance = AREAS.find((a) => a.key === "finance")!;
-    expect(landingLabel(finance)).toBe(`${finance.label} Overview`);
+    const billing = AREAS.find((a) => a.key === "billing")!;
+    expect(landingLabel(billing)).toBe(`${billing.label} Overview`);
   });
 });
 

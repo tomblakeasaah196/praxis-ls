@@ -1030,8 +1030,8 @@
     {
       "id": "finance_assets",
       "title": "Assets",
-      "route": "/finance/assets",
-      "area": "finance",
+      "route": "/accounting/assets",
+      "area": "accounting",
       "module_key": "MOD-54",
       "purpose": "Fixed-asset register with depreciation schedule, period posting and disposal.",
       "actions": [
@@ -1047,8 +1047,8 @@
     {
       "id": "fin_journals",
       "title": "Journals",
-      "route": "/finance/journals",
-      "area": "finance",
+      "route": "/accounting/journals",
+      "area": "accounting",
       "module_key": "MOD-55",
       "purpose": "General ledger journal entries (balanced-or-rejected, reversal-not-edit).",
       "actions": [
@@ -1062,10 +1062,10 @@
     {
       "id": "fin_invoices",
       "title": "Invoices",
-      "route": "/finance/invoices",
-      "area": "finance",
+      "route": "/billing/invoices",
+      "area": "billing",
       "module_key": "MOD-51",
-      "purpose": "Final invoices — revenue recognition, clears advance + débours.",
+      "purpose": "Final invoices: revenue recognition, clears advance + débours. The All Invoices view of Billing › Invoices; Ageing (MOD-52) is the view beside it (?view=ageing).",
       "actions": [
         "list_final_invoices",
         "get_final_invoice",
@@ -1081,8 +1081,8 @@
     {
       "id": "fin_credit_notes",
       "title": "Credit Notes",
-      "route": "/finance/credit-notes",
-      "area": "finance",
+      "route": "/billing/credit-notes",
+      "area": "billing",
       "module_key": "MOD-51",
       "purpose": "Reverse a finalised invoice — draft then post the contra entry.",
       "actions": [
@@ -1096,9 +1096,9 @@
     },
     {
       "id": "fin_financing",
-      "title": "Financing & Debt",
-      "route": "/finance/debt",
-      "area": "finance",
+      "title": "Financing",
+      "route": "/treasury/financing",
+      "area": "treasury",
       "module_key": "MOD-53",
       "purpose": "Loans from banks/directors/third parties — engagements, drawdowns, repayments and outstanding balance.",
       "actions": [
@@ -1108,15 +1108,26 @@
         "drawdown_debt",
         "repay_debt"
       ],
-      "title_fr": "Financements et dettes"
+      "title_fr": "Financements"
+    },
+    {
+      "id": "treasury_accounts_board",
+      "title": "Accounts",
+      "route": "/treasury/accounts",
+      "area": "treasury",
+      "module_key": "MOD-09",
+      "purpose": "The position board (Transact restructure §7.1, TRX-61): one card per active bank, cash and Mobile Money account with its ledger balance, last reconciled date and the gap at that date, and a cash box's float limit; above them the total available, money in transit (585), cash held in advances (581) and the accounts not reconciled in 30 days. Read-only: accounts are created in Master Data, and each card opens its 360 there. Opens for Treasury edit or Journals view, as the 360 does.",
+      "actions": [],
+      "title_fr": "Comptes",
+      "synonyms": ["treasury", "trésorerie", "position", "balances", "soldes", "cash position", "bank accounts", "comptes bancaires"]
     },
     {
       "id": "fin_office_expenses",
       "title": "Office Expenses",
-      "route": "/finance/office-expenses",
-      "area": "finance",
+      "route": "/payments/office-expenses",
+      "area": "payments",
       "module_key": "MOD-77",
-      "purpose": "The office's own running costs — rent, utilities, supplies, connectivity — recorded as drafts and posted to the GL (Dr expense / Cr treasury or cash).",
+      "purpose": "The office's own running costs: rent, utilities, supplies, connectivity, recorded as drafts and posted to the GL (Dr expense / Cr treasury or cash). Under Payments until it becomes the Outflows report (Transact restructure PR 3).",
       "actions": [
         "list_office_expenses",
         "get_office_expense",
@@ -1127,11 +1138,11 @@
     },
     {
       "id": "fin_receivables",
-      "title": "Receivables",
-      "route": "/finance/receivables",
-      "area": "finance",
+      "title": "Ageing",
+      "route": "/billing/invoices?view=ageing",
+      "area": "billing",
       "module_key": "MOD-52",
-      "purpose": "Smart receivables ledger — open items, ageing, reminders, and the payments clients report from their portal.",
+      "purpose": "The Ageing view of Billing › Invoices, was Finance › Receivables (TRX-21): what clients still owe by age, receipts and their allocation, reminders, and the payments clients report from their portal.",
       "actions": [
         "list_receipts",
         "get_receipt",
@@ -1143,13 +1154,14 @@
         "confirm_payment_proof",
         "reject_payment_proof"
       ],
-      "title_fr": "Créances"
+      "title_fr": "Balance âgée",
+      "synonyms": ["receivables", "créances", "receipts", "encaissements", "ageing", "aging", "relances"]
     },
     {
       "id": "fin_statements",
       "title": "Statements",
-      "route": "/finance/statements",
-      "area": "finance",
+      "route": "/accounting/statements",
+      "area": "accounting",
       "module_key": "MOD-59",
       "purpose": "SYSCOHADA statements: trial balance, Bilan, Compte de résultat, TAFIRE.",
       "actions": [
@@ -1164,8 +1176,8 @@
     {
       "id": "fin_tax",
       "title": "Tax Center",
-      "route": "/finance/tax",
-      "area": "finance",
+      "route": "/accounting/tax",
+      "area": "accounting",
       "module_key": "MOD-07",
       "purpose": "TVA return, IS/minimum tax, withholding declarations.",
       "actions": [
@@ -1183,8 +1195,8 @@
     {
       "id": "fin_chart",
       "title": "Chart of Accounts",
-      "route": "/finance/chart-of-accounts",
-      "area": "finance",
+      "route": "/accounting/chart-of-accounts",
+      "area": "accounting",
       "module_key": "MOD-06",
       "purpose": "SYSCOHADA/OHADA chart of accounts — hierarchical, is_postable / requires_analytic.",
       "actions": [
@@ -1197,16 +1209,17 @@
     },
     {
       "id": "fin_proformas",
-      "title": "Proforma & Advances",
-      "route": "/finance/proformas",
-      "area": "finance",
+      "title": "Proformas & Deposits",
+      "route": "/billing/proformas",
+      "area": "billing",
       "module_key": "MOD-50",
-      "purpose": "Proforma and advance-payment invoices — advance posts to 4191, not revenue.",
+      "purpose": "Proformas and the deposits clients pay against them: a deposit posts to 4191 (customer advances), not revenue. Was Proforma & Advances (Transact restructure D11).",
       "actions": [
         "get_advance",
         "record_proforma_payment"
       ],
-      "title_fr": "Proforma & avances"
+      "title_fr": "Proformas et acomptes",
+      "synonyms": ["proforma", "advance", "avance", "acompte", "deposit"]
     },
     {
       "id": "ai_control",
@@ -1350,11 +1363,11 @@
     },
     {
       "id": "costing_cash_requests",
-      "title": "Cash Requests",
-      "route": "/costing/cash-requests",
-      "area": "costing",
+      "title": "Payment Requests",
+      "route": "/payments/requests",
+      "area": "payments",
       "module_key": "MOD-49",
-      "purpose": "Disbursal requests, approval and payout.",
+      "purpose": "Payment requests (was Cash Requests, Transact restructure D10): money asked for against an operations file budget or the office's running costs, validated, approved and paid out. Table and API keep the cash_request name.",
       "actions": [
         "list_cash_requests",
         "get_cash_request",
@@ -1365,15 +1378,16 @@
         "justify_cash_request",
         "import_costing_lines"
       ],
-      "title_fr": "Demandes de fonds"
+      "title_fr": "Demandes de décaissement",
+      "synonyms": ["cash request", "demande de fonds", "disbursement", "décaissement"]
     },
     {
       "id": "costing_regie",
-      "title": "Régie",
-      "route": "/costing/regie",
-      "area": "costing",
+      "title": "Cash Advances",
+      "route": "/payments/advances",
+      "area": "payments",
       "module_key": "MOD-49",
-      "purpose": "Cash advances held by a régisseur: issue, retire against receipts or returned cash, query, write off, and the aging watchlist.",
+      "purpose": "Cash advances (was Régie, D11): money handed to a person that receipts must justify. Retire against receipts or returned cash, query, write off, and the overdue watchlist. Table and API keep the regie name.",
       "actions": [
         "list_regie_advances",
         "get_regie_advance",
@@ -1385,7 +1399,8 @@
         "unage_regie_advance",
         "age_regie_advances"
       ],
-      "title_fr": "Régie"
+      "title_fr": "Avances à justifier",
+      "synonyms": ["régie", "régie d'avance", "regie", "float", "cash advance"]
     },
     {
       "id": "hr_discipline",
@@ -1574,11 +1589,11 @@
     },
     {
       "id": "proc_supplier_invoices",
-      "title": "Supplier Invoices",
-      "route": "/procurement/supplier-invoices",
-      "area": "procurement",
+      "title": "Payables",
+      "route": "/payments/payables",
+      "area": "payments",
       "module_key": "MOD-61",
-      "purpose": "Supplier invoices, matching and posting.",
+      "purpose": "Supplier invoices to pay (was Procurement › Supplier Invoices, D3): capture, match against the order and goods received, post and pay.",
       "actions": [
         "list_supplier_invoices",
         "get_supplier_invoice",
@@ -1588,7 +1603,8 @@
         "pay_supplier_invoice",
         "reverse_supplier_invoice"
       ],
-      "title_fr": "Factures fournisseurs"
+      "title_fr": "Fournisseurs à payer",
+      "synonyms": ["supplier invoices", "factures fournisseurs", "accounts payable", "dettes fournisseurs"]
     },
     {
       "id": "sales_leads",
@@ -2470,12 +2486,12 @@
     },
     {
       "id": "costing_cash_request_360",
-      "title": "Cash Request 360",
-      "title_fr": "Demande de fonds 360",
-      "route": "/costing/cash-requests/:cashRequestId",
-      "area": "costing",
+      "title": "Payment Request 360",
+      "title_fr": "Demande de décaissement 360",
+      "route": "/payments/requests/:cashRequestId",
+      "area": "payments",
       "module_key": "MOD-49",
-      "purpose": "One cash request: amounts, approval and disbursement.",
+      "purpose": "One payment request: amounts, approval and disbursement.",
       "actions": []
     },
     {
@@ -2648,23 +2664,40 @@
       ]
     },
     {
-      "id": "hub_finance",
-      "route": "/finance",
-      "title": "Finance",
-      "title_fr": "Finance",
-      "synonyms": [
-        "comptabilité",
-        "accounting",
-        "trésorerie"
-      ]
+      "id": "hub_billing",
+      "route": "/billing",
+      "title": "Billing",
+      "title_fr": "Facturation",
+      "synonyms": ["finance", "invoicing", "factures", "receivables", "créances"]
+    },
+    {
+      "id": "hub_payments",
+      "route": "/payments",
+      "title": "Payments",
+      "title_fr": "Décaissements",
+      "synonyms": ["finance", "disbursements", "paiements", "dépenses", "payables"]
+    },
+    {
+      "id": "hub_accounting",
+      "route": "/accounting",
+      "title": "Accounting",
+      "title_fr": "Comptabilité",
+      "synonyms": ["finance", "ledger", "grand livre", "comptes"]
+    },
+    {
+      "id": "hub_treasury",
+      "route": "/treasury",
+      "title": "Treasury",
+      "title_fr": "Trésorerie",
+      "synonyms": ["finance", "cash", "banque", "caisse"]
     },
     {
       "id": "hub_costing",
       "route": "/costing",
       "title": "Costing",
-      "title_fr": "Prix de revient",
+      "title_fr": "Coûts",
       "synonyms": [
-        "coûts",
+        "prix de revient",
         "costs"
       ]
     },
@@ -2725,6 +2758,31 @@
     }
   ],
   "redirects": [
+    {
+      "route": "/finance",
+      "to": "/billing/invoices",
+      "why": "Finance split into Billing, Payments, Accounting and Treasury (Transact restructure §3, TRX-20); the old landing opens Billing › Invoices."
+    },
+    {
+      "route": "/finance/:section/*",
+      "to": "/billing/invoices",
+      "why": "Each Finance tab moved (FINANCE_MOVED in app.tsx, TRX-28): Invoices, Proformas and Credit Notes to Billing; Receivables to /billing/invoices?view=ageing; Journals, Chart of Accounts, Statements, Tax Center and Assets to Accounting; Financing to /treasury/financing; Office Expenses to /payments/office-expenses. The query string is kept, and an id after the section becomes ?focus=<id>."
+    },
+    {
+      "route": "/costing/cash-requests/*",
+      "to": "/payments/requests",
+      "why": "Cash Requests is Payments › Payment Requests (TRX-23); /costing/cash-requests/<id> opens /payments/requests/<id>, query kept."
+    },
+    {
+      "route": "/costing/regie/*",
+      "to": "/payments/advances",
+      "why": "Régie is Payments › Cash Advances (TRX-23); an id after it becomes ?focus=<id>, query kept."
+    },
+    {
+      "route": "/procurement/supplier-invoices/*",
+      "to": "/payments/payables",
+      "why": "Supplier Invoices is Payments › Payables (D3, TRX-22); an id after it becomes ?focus=<id>, query kept."
+    },
     {
       "route": "/sales/company-profile",
       "to": "/sales/success-stories",
@@ -3040,6 +3098,22 @@
     }
   ],
   "tabs": [
+    {
+      "id": "billing_view_all_invoices",
+      "source": "client/src/features/finance/invoice-views.ts",
+      "value": "all",
+      "title": "Invoices: All Invoices",
+      "title_fr": "Factures : toutes les factures",
+      "record_types": []
+    },
+    {
+      "id": "billing_view_ageing",
+      "source": "client/src/features/finance/invoice-views.ts",
+      "value": "ageing",
+      "title": "Invoices: Ageing",
+      "title_fr": "Factures : balance âgée",
+      "record_types": []
+    },
     {
       "id": "tax_family_overview",
       "source": "client/src/features/settings/tax-jurisdictions.tsx",

@@ -48,7 +48,7 @@ describe("notifications follow the reader's access", () => {
   });
 
   it("hides another area's record the same way", () => {
-    expect(shown(mailOnly, "/finance/invoices/42")).toBe(false);
+    expect(shown(mailOnly, "/billing/invoices/42")).toBe(false);
   });
 
   it("decides by the MOST specific screen, as the shell does", () => {

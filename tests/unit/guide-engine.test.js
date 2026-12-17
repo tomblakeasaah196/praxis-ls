@@ -23,7 +23,7 @@ covers: client/src/features/accounting
 
 Finance is where money is recorded.
 
-## Journals {#finance-journals screen=/finance/journals}
+## Journals {#finance-journals screen=/accounting/journals}
 
 Every entry of the ledger, newest first.
 
@@ -36,7 +36,7 @@ Every entry of the ledger, newest first.
 
 ### Post an Entry {#finance-post-entry needs="MOD-55 create"}
 
-1. Open [Finance · Journals](/finance/journals).
+1. Open [Finance · Journals](/accounting/journals).
 2. Press **Post entry**. ![The Post entry form](shot:finance-journals-post)
 3. {needs="MOD-55 approve"} To validate it at once, press **Validate**.
 4. Press **Save**.
@@ -53,17 +53,17 @@ See [Invoices](#finance-invoices) for the other side.
 |---|---|---|
 | {needs="MOD-55 approve"} Already validated | Someone validated it first | Reverse it instead |
 
-## Invoices {#finance-invoices screen=/finance/invoices}
+## Invoices {#finance-invoices screen=/billing/invoices}
 
 Bills to clients. Read [Journals](#finance-journals) first.
 
 \`\`\`shot finance-journals
-open: /finance/journals
+open: /accounting/journals
 as: serge
 \`\`\`
 
 \`\`\`shot finance-journals-post
-open: /finance/journals
+open: /accounting/journals
 as: serge
 device: desktop
 do:
@@ -85,8 +85,8 @@ const parsed = () => {
 /** A reader from a module list and grant map, the shape navAccess returns. */
 const reader = ({ modules = [], actions = {}, videos = [] } = {}) => ({
   canOpen: (route) => {
-    if (route.startsWith("/finance/journals")) return modules.includes("MOD-55");
-    if (route.startsWith("/finance/invoices")) return modules.includes("MOD-51");
+    if (route.startsWith("/accounting/journals")) return modules.includes("MOD-55");
+    if (route.startsWith("/billing/invoices")) return modules.includes("MOD-51");
     return true;
   },
   canDo: (m, a) => (a === "view" ? modules.includes(m) : (actions[m] || []).includes(a)),
@@ -106,8 +106,8 @@ describe("parseChapter", () => {
     const c = parsed();
     expect(c).toMatchObject({ slug: "finance", title: "Finance", area: "finance", order: null, covers: ["client/src/features/accounting"] });
     expect(c.sections.map((s) => [s.id, s.screen])).toEqual([
-      ["finance-journals", "/finance/journals"],
-      ["finance-invoices", "/finance/invoices"],
+      ["finance-journals", "/accounting/journals"],
+      ["finance-invoices", "/billing/invoices"],
     ]);
     const t = c.sections[0].blocks.find((b) => b.kind === "task");
     expect(t).toMatchObject({ id: "finance-post-entry", title: "Post an Entry", needs: "MOD-55 create" });
@@ -117,7 +117,7 @@ describe("parseChapter", () => {
     // A picture on a step's line becomes a picture block under that step.
     expect(steps[1].blocks).toEqual([expect.objectContaining({ kind: "picture", shot: "finance-journals-post" })]);
     expect(c.shots["finance-journals-post"]).toMatchObject({
-      open: "/finance/journals",
+      open: "/accounting/journals",
       as: "serge",
       device: "desktop",
       crop: "modal",
@@ -214,7 +214,7 @@ describe("needs", () => {
 
 describe("inline text", () => {
   it("reads bold, italic, code and the four links", () => {
-    const n = parseInline("Press **Post**, type `27/07/2026` for *Patrick*, see [J](/finance/journals), [T](#t-x), [V](video:v-1@1:02:03), [O](https://ohada.org).");
+    const n = parseInline("Press **Post**, type `27/07/2026` for *Patrick*, see [J](/accounting/journals), [T](#t-x), [V](video:v-1@1:02:03), [O](https://ohada.org).");
     expect(n.map((x) => x.t)).toEqual(["text", "b", "text", "code", "text", "i", "text", "link", "text", "ref", "text", "video", "text", "ext", "text"]);
     expect(n.find((x) => x.t === "video").at).toBe(3723);
     expect(plain(n)).toBe("Press Post, type 27/07/2026 for Patrick, see J, T, V, O.");
@@ -288,7 +288,7 @@ describe("cutChapter: what a reader receives", () => {
     expect(p2.inlines.find((n) => n.t === "ref")).toEqual({ t: "ref", id: "finance-invoices", chapter: "finance", text: [{ t: "text", v: "Invoices" }] });
     // A route link the reader cannot open.
     const blind = reader({ modules: ["MOD-51"], actions: {} });
-    const inv = cutChapter(parsed(), { ...blind, canOpen: (r) => r.startsWith("/finance/invoices") });
+    const inv = cutChapter(parsed(), { ...blind, canOpen: (r) => r.startsWith("/billing/invoices") });
     expect(inv.sections[0].blocks[0].inlines).toEqual([{ t: "text", v: "Bills to clients. Read Journals first." }]);
   });
 
@@ -341,7 +341,7 @@ describe("buildGuide and the reader's views", () => {
 
   it("contents lists only what the reader may read", () => {
     expect(guide.contentsFor(g(), CLERK).chapters[0].sections).toEqual([
-      { id: "finance-journals", title: "Journals", screen: "/finance/journals", tasks: [{ id: "finance-post-entry", title: "Post an Entry" }] },
+      { id: "finance-journals", title: "Journals", screen: "/accounting/journals", tasks: [{ id: "finance-post-entry", title: "Post an Entry" }] },
     ]);
     expect(guide.contentsFor(g(), NOBODY).chapters).toEqual([]);
   });
@@ -360,11 +360,11 @@ describe("buildGuide and the reader's views", () => {
   });
 
   it("forScreen finds the section for the screen in view, and for a record under it", () => {
-    const here = guide.forScreen(g(), "/finance/journals", CLERK);
+    const here = guide.forScreen(g(), "/accounting/journals", CLERK);
     expect(here.sections.map((s) => s.id)).toEqual(["finance-journals"]);
     expect(here.sections[0].steps.items.map((s) => s.n)).toEqual([1, 2, 3]);
-    expect(guide.forScreen(g(), "/finance/journals/8f2c", CLERK).sections.map((s) => s.id)).toEqual(["finance-journals"]);
-    expect(guide.forScreen(g(), "/finance/journals", NOBODY).sections).toEqual([]);
+    expect(guide.forScreen(g(), "/accounting/journals/8f2c", CLERK).sections.map((s) => s.id)).toEqual(["finance-journals"]);
+    expect(guide.forScreen(g(), "/accounting/journals", NOBODY).sections).toEqual([]);
     expect(guide.forScreen(g(), "/fleet", ALL).sections).toEqual([]);
   });
 });
@@ -373,7 +373,7 @@ describe("passages", () => {
   it("cuts each title, paragraph, row, caption, marker and step, with what it needs", () => {
     const ps = passagesOf(parsed());
     const step3 = ps.find((p) => p.kind === "step" && p.text.startsWith("To validate"));
-    expect(step3).toMatchObject({ section: "finance-journals", task: "finance-post-entry", screen: "/finance/journals" });
+    expect(step3).toMatchObject({ section: "finance-journals", task: "finance-post-entry", screen: "/accounting/journals" });
     expect(step3.needs).toEqual([[[{ module: "MOD-55", action: "create" }]], [[{ module: "MOD-55", action: "approve" }]]]);
     const step4 = ps.find((p) => p.kind === "step" && p.text === "Press Save.");
     expect(step4.step.o).toBe(4);

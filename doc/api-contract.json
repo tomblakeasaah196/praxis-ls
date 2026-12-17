@@ -1,13 +1,13 @@
 {
   "generated_by": "scripts/check-api-contract.js",
   "api_version": "v1",
-  "modules_mounted": 139,
-  "route_count": 2163,
+  "modules_mounted": 140,
+  "route_count": 2181,
   "tiers": {
     "public": 96,
     "self-scoped": 173,
     "pick-list": 15,
-    "gated": 1879
+    "gated": 1897
   },
   "routes": {
     "DELETE /api/platform/escalation/rules/:id": {
@@ -1576,6 +1576,12 @@
       "validated": false,
       "tier": "gated"
     },
+    "GET /api/tenant/appraisals/templates/missing-roles": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
     "GET /api/tenant/approval-chains": {
       "auth": true,
       "rbac": true,
@@ -2214,6 +2220,42 @@
       "tier": "gated"
     },
     "GET /api/tenant/cost-tracking/portfolio": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "GET /api/tenant/costing-requests/": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "GET /api/tenant/costing-requests/:id": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "GET /api/tenant/costing-requests/file-form": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "GET /api/tenant/costing-requests/for-lead/:leadId": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "GET /api/tenant/costing-requests/kpis": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "GET /api/tenant/costing-requests/officers": {
       "auth": true,
       "rbac": true,
       "validated": false,
@@ -3283,6 +3325,12 @@
       "tier": "gated"
     },
     "GET /api/tenant/leads/:id/360": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "GET /api/tenant/leads/:id/document-request": {
       "auth": true,
       "rbac": true,
       "validated": false,
@@ -5114,6 +5162,12 @@
       "validated": false,
       "tier": "gated"
     },
+    "GET /api/tenant/quote-requests/:id/mail-files": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
     "GET /api/tenant/quote-requests/client-match": {
       "auth": true,
       "rbac": true,
@@ -6265,6 +6319,12 @@
       "tier": "gated"
     },
     "GET /api/tenant/treasury-accounts/:id/signatories": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "GET /api/tenant/treasury-accounts/positions": {
       "auth": true,
       "rbac": true,
       "validated": false,
@@ -8041,6 +8101,18 @@
       "validated": false,
       "tier": "gated"
     },
+    "POST /api/tenant/appraisals/templates/draft": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "POST /api/tenant/appraisals/templates/fill": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
     "POST /api/tenant/approvals/:id/act": {
       "auth": true,
       "rbac": true,
@@ -8708,6 +8780,36 @@
       "tier": "gated"
     },
     "POST /api/tenant/cost-tracking/bulk": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "POST /api/tenant/costing-requests/": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "POST /api/tenant/costing-requests/:id/assign": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "POST /api/tenant/costing-requests/:id/cancel": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "POST /api/tenant/costing-requests/:id/priced": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "POST /api/tenant/costing-requests/:id/start": {
       "auth": true,
       "rbac": true,
       "validated": false,
@@ -11048,6 +11150,12 @@
       "tier": "gated"
     },
     "POST /api/tenant/quote-requests/:id/attachments/from-chat": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "POST /api/tenant/quote-requests/:id/attachments/from-mail": {
       "auth": true,
       "rbac": true,
       "validated": false,

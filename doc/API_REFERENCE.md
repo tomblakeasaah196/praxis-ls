@@ -6,8 +6,8 @@ Closes API F-25. Derived from `doc/api-contract.json`, which `check-api-contract
 
 | | |
 |---|---|
-| Routes | 2163 |
-| Modules mounted | 139 |
+| Routes | 2181 |
+| Modules mounted | 140 |
 | API version | v1 |
 
 ## The out-of-band request contract
@@ -43,7 +43,7 @@ What IS true and worth stating: 61 authenticated routes carry no `requirePermiss
 
 ## Routes
 
-All 2163 mounted routes, grouped by path prefix.
+All 2181 mounted routes, grouped by path prefix.
 
 ### `platform/ai-vendors`
 
@@ -394,6 +394,9 @@ All 2163 mounted routes, grouped by path prefix.
 | POST | `/api/tenant/appraisals/templates` | — |
 | DELETE | `/api/tenant/appraisals/templates/:templateId` | — |
 | PUT | `/api/tenant/appraisals/templates/:templateId` | — |
+| POST | `/api/tenant/appraisals/templates/draft` | — |
+| POST | `/api/tenant/appraisals/templates/fill` | — |
+| GET | `/api/tenant/appraisals/templates/missing-roles` | — |
 
 ### `tenant/approval-chains`
 
@@ -781,6 +784,22 @@ All 2163 mounted routes, grouped by path prefix.
 | POST | `/api/tenant/costing/reconciliations/:dossierId/unaccounted/:costEntryId/map` | — |
 | GET | `/api/tenant/costing/reconciliations/owed` | — |
 | GET | `/api/tenant/costing/reconciliations/owed/all` | — |
+
+### `tenant/costing-requests`
+
+| Method | Path | Body validated |
+|---|---|---|
+| GET | `/api/tenant/costing-requests/` | — |
+| POST | `/api/tenant/costing-requests/` | — |
+| GET | `/api/tenant/costing-requests/:id` | — |
+| POST | `/api/tenant/costing-requests/:id/assign` | — |
+| POST | `/api/tenant/costing-requests/:id/cancel` | — |
+| POST | `/api/tenant/costing-requests/:id/priced` | — |
+| POST | `/api/tenant/costing-requests/:id/start` | — |
+| GET | `/api/tenant/costing-requests/file-form` | — |
+| GET | `/api/tenant/costing-requests/for-lead/:leadId` | — |
+| GET | `/api/tenant/costing-requests/kpis` | — |
+| GET | `/api/tenant/costing-requests/officers` | — |
 
 ### `tenant/costings`
 
@@ -1323,6 +1342,7 @@ All 2163 mounted routes, grouped by path prefix.
 | GET | `/api/tenant/leads/:id/360` | — |
 | POST | `/api/tenant/leads/:id/activities` | — |
 | POST | `/api/tenant/leads/:id/archive` | — |
+| GET | `/api/tenant/leads/:id/document-request` | — |
 | POST | `/api/tenant/leads/:id/make-client` | — |
 | PUT | `/api/tenant/leads/:id/next-step` | — |
 | POST | `/api/tenant/leads/:id/next-step/done` | — |
@@ -2113,6 +2133,8 @@ All 2163 mounted routes, grouped by path prefix.
 | POST | `/api/tenant/quote-requests/:id/attachments` | — |
 | DELETE | `/api/tenant/quote-requests/:id/attachments/:attachmentId` | — |
 | POST | `/api/tenant/quote-requests/:id/attachments/from-chat` | — |
+| POST | `/api/tenant/quote-requests/:id/attachments/from-mail` | — |
+| GET | `/api/tenant/quote-requests/:id/mail-files` | — |
 | POST | `/api/tenant/quote-requests/:id/mark-won` | — |
 | POST | `/api/tenant/quote-requests/:id/stage` | — |
 | GET | `/api/tenant/quote-requests/client-match` | — |
@@ -2767,6 +2789,7 @@ All 2163 mounted routes, grouped by path prefix.
 | PATCH | `/api/tenant/treasury-accounts/:id/signatories/:sigId` | — |
 | POST | `/api/tenant/treasury-accounts/:id/unverify` | — |
 | POST | `/api/tenant/treasury-accounts/:id/verify` | — |
+| GET | `/api/tenant/treasury-accounts/positions` | — |
 | GET | `/api/tenant/treasury-accounts/summary` | — |
 
 ### `tenant/treasury-categories`

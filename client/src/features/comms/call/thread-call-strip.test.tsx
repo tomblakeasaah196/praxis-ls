@@ -111,7 +111,7 @@ const live = (path: string) => render(
 
 describe("CommsLive places the call once (O4)", () => {
   it("a ring shows the card on any other screen", () => {
-    live("/finance/invoices");
+    live("/billing/invoices");
     expect(document.querySelector("[data-call-surface='ring']")).not.toBeNull();
   });
 

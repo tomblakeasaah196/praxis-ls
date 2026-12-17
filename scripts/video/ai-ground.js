@@ -83,12 +83,12 @@ function friday(now = new Date()) {
  */
 const SCENES = [
   {
-    // Ask, from the Finance hub: the Overview page (figures, a chart, Open buttons, follow-ups)
+    // Ask, from Billing, Invoices (the Finance hub until 17/12/2026): the Overview page (figures, a chart, Open buttons, follow-ups)
     // and the Table page.
     question: "How much do our customers owe us, and which invoices are due?",
     mode: "ask",
-    scope: "finance",
-    screen: { route: "/finance", title: "Finance" },
+    scope: "billing",
+    screen: { route: "/billing/invoices", title: "Invoices" },
     brain(step, rs) {
       if (step === 1)
         return say("", [call("list_final_invoices", {}), call("receivables_ageing", {}), call("list_receipts", {}), call("find_screen", { query: "invoices" })]);
@@ -144,7 +144,7 @@ const SCENES = [
     // Draft: a long answer with a heading, which opens in the Canvas.
     question: "Draft a payment reminder to the customer for invoice SBX-INV-0001.",
     mode: "draft",
-    scope: "finance",
+    scope: "billing",
     screen: null,
     brain(step, rs) {
       if (step === 1) return say("", [call("list_final_invoices", {}), call("list_clients", {}), call("receivables_ageing", {}), call("list_receipts", {})]);
@@ -189,7 +189,7 @@ const SCENES = [
     // Left waiting, as a person would find it.
     question: "Create a task for me to call the customer on Friday at 10:00 about the balance on SBX-INV-0001.",
     mode: "act",
-    scope: "finance",
+    scope: "billing",
     screen: null,
     brain(step, rs) {
       if (step === 1) return say("", [call("list_final_invoices", {}), call("list_clients", {}), call("receivables_ageing", {}), call("list_receipts", {})]);

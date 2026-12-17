@@ -131,14 +131,14 @@ describe("navAccess leaves the off modules out, the CEO's answer included", () =
 describe("the Help Center reads the same answer", () => {
   const { routeAccess } = require("@praxis/shared");
   const model = routeAccess.buildRouteModel({
-    registry: { screens: [{ route: "/fleet/vehicles", module_key: "MOD-39" }, { route: "/finance/invoices", module_key: "MOD-51" }], hubs: [], redirects: [] },
+    registry: { screens: [{ route: "/fleet/vehicles", module_key: "MOD-39" }, { route: "/billing/invoices", module_key: "MOD-51" }], hubs: [], redirects: [] },
     areas: "",
   });
 
   it("closes an off module's pages and steps to the CEO too", () => {
     const ceo = { modules: [], isCeo: true, off: ["MOD-39"] };
     expect(routeAccess.canOpenRoute(ceo, "/fleet/vehicles", model)).toBe(false);
-    expect(routeAccess.canOpenRoute(ceo, "/finance/invoices", model)).toBe(true);
+    expect(routeAccess.canOpenRoute(ceo, "/billing/invoices", model)).toBe(true);
     expect(routeAccess.canDo(ceo, "MOD-39", "view")).toBe(false);
     expect(routeAccess.canDo(ceo, "MOD-51", "create")).toBe(true);
   });

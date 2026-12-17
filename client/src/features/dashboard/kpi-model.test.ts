@@ -34,7 +34,7 @@ const id = (over: Partial<BandSlot> = {}): BandSlot => ({
   labelKey: "dash.revenue",
   hintKey: "dash.revenueHint",
   badgeKey: "dash.locked",
-  drillTo: "/finance/invoices",
+  drillTo: "/billing/invoices",
   value: 0,
   denominator: null,
   measurable: true,

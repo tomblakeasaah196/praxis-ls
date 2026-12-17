@@ -83,7 +83,7 @@ const STEPS: HelpBlock[] = [
         n: 2,
         inlines: [
           { t: "text", v: "Open " },
-          { t: "link", to: "/finance/invoices", text: [{ t: "b", v: "Invoices" }] },
+          { t: "link", to: "/billing/invoices", text: [{ t: "b", v: "Invoices" }] },
           { t: "text", v: "." },
         ],
         blocks: [],
@@ -137,13 +137,13 @@ describe("GuideBody", () => {
       </As>,
     );
     await userEvent.click(screen.getByRole("link", { name: "Invoices" }));
-    expect(screen.getByTestId("where")).toHaveTextContent("/finance/invoices");
-    expect(readWayBack()).toEqual({ from: "page", id: "send-invoice", step: 2, to: "/finance/invoices" });
+    expect(screen.getByTestId("where")).toHaveTextContent("/billing/invoices");
+    expect(readWayBack()).toEqual({ from: "page", id: "send-invoice", step: 2, to: "/billing/invoices" });
   });
 });
 
 const FOR_INVOICES: HelpForScreen = {
-  route: "/finance/invoices",
+  route: "/billing/invoices",
   sections: [
     {
       chapter: "finance",
@@ -166,7 +166,7 @@ describe("the Help panel", () => {
     vi.mocked(api.getForScreen).mockResolvedValue(FOR_INVOICES);
     const onScreen = vi.fn();
     render(
-      <As modules={["MOD-51"]} at="/finance/invoices">
+      <As modules={["MOD-51"]} at="/billing/invoices">
         <button type="button" onClick={onScreen}>
           New Invoice
         </button>
@@ -176,7 +176,7 @@ describe("the Help panel", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
     act(() => openHelp());
     const panel = await screen.findByRole("dialog", { name: "Help" });
-    expect(api.getForScreen).toHaveBeenCalledWith("/finance/invoices", "en", expect.anything());
+    expect(api.getForScreen).toHaveBeenCalledWith("/billing/invoices", "en", expect.anything());
     expect(await screen.findByText("Every invoice you raise.")).toBeInTheDocument();
     // Steps borrowed from a task are headed by it, and that task is not listed a second time.
     expect(screen.getByRole("heading", { level: 4, name: "Send an invoice" })).toBeInTheDocument();
@@ -221,7 +221,7 @@ const MOMENT: HelpMoment = {
   chapter: { n: 2, title: "Raising an Invoice" },
   line: "Press New Invoice, then pick the client.",
   lang: "en",
-  route: "/finance/invoices",
+  route: "/billing/invoices",
   score: 1,
 };
 
@@ -234,7 +234,7 @@ describe("video moments and Ask", () => {
   it("lists the screen's moments, each opening the player at its second", async () => {
     vi.mocked(api.getForScreen).mockResolvedValue({ ...FOR_INVOICES, moments: [MOMENT] });
     render(
-      <As modules={["MOD-51"]} at="/finance/invoices">
+      <As modules={["MOD-51"]} at="/billing/invoices">
         <HelpPanel />
       </As>,
     );
@@ -312,9 +312,9 @@ describe("video moments and Ask", () => {
 
 describe("Back to Help", () => {
   it("shows on the screen the link opened, with the step, and returns to it", async () => {
-    rememberWayBack({ from: "page", id: "send-invoice", step: 4, to: "/finance/invoices" });
+    rememberWayBack({ from: "page", id: "send-invoice", step: 4, to: "/billing/invoices" });
     render(
-      <As modules={["MOD-51"]} at="/finance/invoices">
+      <As modules={["MOD-51"]} at="/billing/invoices">
         <BackToHelp />
       </As>,
     );
@@ -324,7 +324,7 @@ describe("Back to Help", () => {
   });
 
   it("is not shown on another screen, and can be dismissed", async () => {
-    rememberWayBack({ from: "panel", id: "send-invoice", step: null, to: "/finance/invoices" });
+    rememberWayBack({ from: "panel", id: "send-invoice", step: null, to: "/billing/invoices" });
     const { unmount } = render(
       <As modules={["MOD-51"]} at="/operations/files">
         <BackToHelp />
@@ -334,7 +334,7 @@ describe("Back to Help", () => {
     unmount();
 
     render(
-      <As modules={["MOD-51"]} at="/finance/invoices/8f2c">
+      <As modules={["MOD-51"]} at="/billing/invoices/8f2c">
         <BackToHelp />
       </As>,
     );

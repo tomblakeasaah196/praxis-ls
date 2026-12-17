@@ -1902,9 +1902,9 @@ export function CashRequestsPage() {
   return (
     <section className={shell}>
       <PageHeader
-        eyebrow={<HubCrumb area="Costing" to="/costing" />}
-        title="Cash Requests"
-        description="Advances requested against operations file budgets."
+        eyebrow={<HubCrumb area="Payments" to="/payments" />}
+        title={tr("Payment Requests")}
+        description="Money asked for against an operations file budget or the office's running costs."
         action={
           can("create") && <Button onClick={() => setOpen(true)}>{tr("New request")}</Button>
         }
@@ -2226,15 +2226,12 @@ export function RegiePage() {
 
   return (
     <section className={shell}>
-      {/* The OHADA name for the instrument, used verbatim as the page name.
-          §3.18 does not title-case French, and "Régie D'avance" is not a
-          spelling of it that exists. The marker goes on the line ABOVE the
-          component: exempt() reads that line and the one it is on, nothing
-          further up. */}
-      {/* @prose:keep french-term */}
+      {/* Cash Advances (Avances à justifier) since the Transact restructure
+          (D11, TRX-23): "advance" means one thing, money handed to a person
+          that receipts must justify. The table and API keep `regie`. */}
       <PageHeader
-        eyebrow={<HubCrumb area="Costing" to="/costing" />}
-        title="Régie d'avance"
+        eyebrow={<HubCrumb area="Payments" to="/payments" />}
+        title={tr("Cash Advances")}
         description="Cash advances (floats), their justification and their ageing."
         action={can("create") && <Button onClick={() => setOpen(true)}>Issue advance</Button>}
       />

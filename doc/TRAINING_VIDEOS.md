@@ -736,6 +736,11 @@ box), each with a test.
 - [x] 16/12/2026 · Master Data, group 2, part 3 (`mdm1-treasury-currencies-tax.js`), with its manifest and the money chapter's `video:` moments.
 - [x] 16/12/2026 · Master Data, group 3, part 4 (`mds1-services-costs-rates.js`), with its manifest and the services chapter's `video:` moments.
 - [x] 16/12/2026 · Settings & Admin (`set1-settings-admin.js`), with its manifest and the chapter's `video:` moments.
+- [ ] 17/12/2026 · Finance split into Billing, Payments, Accounting and Treasury (Transact restructure, PR 1).
+      Part 1's ribbon tour (chapter 7) and Praxis AI part 1 were filmed on the retired Finance hub: their manifests
+      now name `/billing`, where `/finance` lands, so the Help Center keeps sending people to them, but the picture
+      and the words ("l'écran Finance", Transact holding "la finance") are the old ones until both are re-filmed.
+      The Praxis AI scenes start on `/billing`, and `ai-ground.js` asks from **Invoices** in the **Billing** Space.
 - [ ] What follows is JBS Praxis's to choose (the day-to-day modules). The closing card says "le travail de tous les jours"
       and promises no particular video.
 - [ ] A per-tenant switch that turns TEST off, and on for a period (the owner's follow-up).

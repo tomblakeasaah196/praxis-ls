@@ -8,7 +8,7 @@
  *
  * Each request goes through the real routes, validator, controller and service,
  * over a fixture manual cut with the REAL screen registry and areas.ts (so a
- * section about /finance/journals is gated by MOD-55, as the ribbon is). Only
+ * section about /accounting/journals is gated by MOD-55, as the ribbon is). Only
  * the session and the grants are stand-ins: the reader's grants are what
  * navAccess() would return for each of them.
  */
@@ -65,7 +65,7 @@ area: finance
 summary: Journals and invoices.
 ---
 
-## Journals {#finance-journals screen=/finance/journals}
+## Journals {#finance-journals screen=/accounting/journals}
 
 Every entry of the ledger.
 
@@ -73,24 +73,24 @@ Every entry of the ledger.
 
 ### Post an Entry {#finance-post-entry needs="MOD-55 create"}
 
-1. Open [Finance · Journals](/finance/journals).
+1. Open [Finance · Journals](/accounting/journals).
 2. Press **Post entry**. ![The Post entry form](shot:finance-journals-post)
 3. {needs="MOD-55 validate"} To validate it at once, press **Validate**.
 4. Press **Save**.
 
 Then raise the bill: see [Operations · Files](/operations/files) and [Invoices](#finance-invoices).
 
-## Invoices {#finance-invoices screen=/finance/invoices}
+## Invoices {#finance-invoices screen=/billing/invoices}
 
 Bills to clients.
 
 \`\`\`shot finance-journals
-open: /finance/journals
+open: /accounting/journals
 as: serge
 \`\`\`
 
 \`\`\`shot finance-journals-post
-open: /finance/journals
+open: /accounting/journals
 as: serge
 device: desktop
 \`\`\`
@@ -241,7 +241,7 @@ describe("GET /help/chapters/:slug", () => {
 
 describe("GET /help/for-screen", () => {
   it("answers with the section for the screen in view, cut to the reader", async () => {
-    const { body } = await as("serge").get(`${API}/for-screen?route=${encodeURIComponent("/finance/journals")}`);
+    const { body } = await as("serge").get(`${API}/for-screen?route=${encodeURIComponent("/accounting/journals")}`);
     expect(shared.forScreen.safeParse(body.data).success).toBe(true);
     expect(body.data.sections.map((s) => s.id)).toEqual(["finance-journals"]);
     expect(body.data.sections[0].steps.items.map((s) => s.n)).toEqual([1, 2, 3]);
@@ -253,7 +253,7 @@ describe("GET /help/for-screen", () => {
   });
 
   it("is empty for a screen the reader cannot open, and for one with no section", async () => {
-    expect((await as("brice").get(`${API}/for-screen?route=/finance/journals`)).body.data.sections).toEqual([]);
+    expect((await as("brice").get(`${API}/for-screen?route=/accounting/journals`)).body.data.sections).toEqual([]);
     expect((await as("patrick").get(`${API}/for-screen?route=/fleet`)).body.data.sections).toEqual([]);
   });
 
@@ -334,7 +334,7 @@ describe("the words a person types are not kept (§8.5)", () => {
   });
 
   it("leaves every other address as it was", () => {
-    expect(loggableUrl("/api/tenant/finance/invoices?status=draft")).toBe("/api/tenant/finance/invoices?status=draft");
+    expect(loggableUrl("/api/tenant/billing/invoices?status=draft")).toBe("/api/tenant/billing/invoices?status=draft");
     expect(loggableUrl("/api/tenant/search")).toBe("/api/tenant/search");
     expect(loggableUrl("/api/tenant/help/search")).toBe("/api/tenant/help/search");
   });

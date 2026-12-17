@@ -42,7 +42,7 @@ const inRouter = (ui: React.ReactNode) => render(<MemoryRouter>{ui}</MemoryRoute
 const FULL: ErpCard = {
   kind: "INVOICE", id: "inv-1", ref: "INV-2026-0041", title: "INV-2026-0041",
   subtitle: "Somaf SARL", status: "POSTED_LOCKED", amount: 1250000, currency: "XAF",
-  date: "2026-08-26", url: "/finance/invoices/inv-1", redacted: false,
+  date: "2026-08-26", url: "/billing/invoices/inv-1", redacted: false,
 };
 
 describe("ErpCardView — the restricted state is a render, not an error", () => {
@@ -76,7 +76,7 @@ describe("ErpCardView — the restricted state is a render, not an error", () =>
 
   it("links a permitted card so the reader can open the record", () => {
     inRouter(<ErpCardView card={FULL} />);
-    expect(screen.getByRole("link")).toHaveAttribute("href", "/finance/invoices/inv-1");
+    expect(screen.getByRole("link")).toHaveAttribute("href", "/billing/invoices/inv-1");
   });
 
   it("says something true when the reference could not be resolved at all", () => {

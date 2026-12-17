@@ -150,7 +150,7 @@ describe("Budget Reconciliation: each step asks for its own MOD-76 grant", () =>
 const REQUESTS = [{ cash_request_id: "cr-00000001", ref: "CR-1", status: "DRAFT", total_budget: 1000 }];
 
 async function rowButtons(actions: Who) {
-  const { unmount } = open(<CashRequestsPage />, "MOD-49", actions, "/costing/cash-requests", {
+  const { unmount } = open(<CashRequestsPage />, "MOD-49", actions, "/payments/requests", {
     "/cash-requests": REQUESTS,
   });
   const cell = (await screen.findAllByText("CR-1"))[0];

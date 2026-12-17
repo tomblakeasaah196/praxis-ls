@@ -39,7 +39,7 @@ test.describe("desktop layout", () => {
       await page.setViewportSize({ width, height: 900 });
       const { errors } = await openScreen(
         page,
-        "/finance/chart-of-accounts",
+        "/accounting/chart-of-accounts",
         /Chart of accounts/i,
       );
 
@@ -92,7 +92,7 @@ test.describe("desktop layout", () => {
      * anyone noticing 2560 was unaddressed.
      */
     await page.setViewportSize({ width: 1920, height: 900 });
-    await openScreen(page, "/finance/chart-of-accounts", /Chart of accounts/i);
+    await openScreen(page, "/accounting/chart-of-accounts", /Chart of accounts/i);
     const at1920 = await contentWidth(page);
 
     await page.setViewportSize({ width: 2560, height: 900 });
@@ -126,7 +126,7 @@ test.describe("the ribbon's chrome budget", () => {
       await page.setViewportSize({ width: 1440, height: 900 });
       await openScreen(
         page,
-        "/finance/chart-of-accounts",
+        "/accounting/chart-of-accounts",
         /Chart of accounts/i,
         density as Density,
       );
@@ -150,7 +150,7 @@ test.describe("the ribbon's chrome budget", () => {
     // the column assertions kept passing — they subtract a constant, and this
     // is what holds the constant to what actually renders.
     await page.setViewportSize({ width: 1440, height: 900 });
-    await openScreen(page, "/finance/chart-of-accounts", /Chart of accounts/i);
+    await openScreen(page, "/accounting/chart-of-accounts", /Chart of accounts/i);
     expect(await railWidth(page)).toBe(RAIL_PX);
   });
 
@@ -176,7 +176,7 @@ test.describe("the ribbon's chrome budget", () => {
     page,
   }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
-    await openScreen(page, "/finance/chart-of-accounts", /Chart of accounts/i);
+    await openScreen(page, "/accounting/chart-of-accounts", /Chart of accounts/i);
 
     const markBox = await page
       .locator(".wco .wco-mark > :first-child")
@@ -223,7 +223,7 @@ test.describe("the ribbon's chrome budget", () => {
       await page.setViewportSize({ width, height: 900 });
       await openScreen(
         page,
-        "/finance/chart-of-accounts",
+        "/accounting/chart-of-accounts",
         /Chart of accounts/i,
       );
       const shown = await page.evaluate(() => {
@@ -342,7 +342,7 @@ test.describe("the ribbon's chrome budget", () => {
   for (const [path, marker, area] of [
     ["/settings/numbering", /Document Numbering/i, "Settings & Admin"],
     ["/master/clients", /Clients/i, "Master data"],
-    ["/finance/invoices", /Invoices/i, "Finance"],
+    ["/billing/invoices", /Invoices/i, "Finance"],
     ["/workspace/tasks", /Tasks/i, "My Workspace"],
     ["/control/approvals", /Approvals/i, "Control"],
   ] as const) {
@@ -379,7 +379,7 @@ test.describe("the ribbon's chrome budget", () => {
      * a browser, because jsdom applies no media queries.
      */
     await page.setViewportSize({ width: 1440, height: 900 });
-    await openScreen(page, "/finance/chart-of-accounts", /Chart of accounts/i);
+    await openScreen(page, "/accounting/chart-of-accounts", /Chart of accounts/i);
 
     const stripsInPage = await page.evaluate(
       () => document.querySelectorAll("main [role='tablist']").length,
@@ -412,7 +412,7 @@ test.describe("row density", () => {
       await page.setViewportSize({ width: 1920, height: 900 });
       await openScreen(
         page,
-        "/finance/chart-of-accounts",
+        "/accounting/chart-of-accounts",
         /Chart of accounts/i,
         density as Density,
       );
@@ -481,7 +481,7 @@ test.describe("wide-table affordances", () => {
     page,
   }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
-    await openScreen(page, "/finance/chart-of-accounts", /Chart of accounts/i);
+    await openScreen(page, "/accounting/chart-of-accounts", /Chart of accounts/i);
 
     const box = page.locator("table").locator("xpath=..");
     const before = await page.locator("thead th").first().boundingBox();
@@ -498,7 +498,7 @@ test.describe("wide-table affordances", () => {
     page,
   }) => {
     await page.setViewportSize({ width: 900, height: 900 }); // narrow enough to force overflow
-    await openScreen(page, "/finance/chart-of-accounts", /Chart of accounts/i);
+    await openScreen(page, "/accounting/chart-of-accounts", /Chart of accounts/i);
 
     const box = page.locator("table").locator("xpath=..");
     const cell = page.locator("tbody tr td").first();
@@ -530,7 +530,7 @@ test.describe("phone", () => {
     await page.setViewportSize(PHONE);
     const { errors } = await openScreen(
       page,
-      "/finance/chart-of-accounts",
+      "/accounting/chart-of-accounts",
       /Chart of accounts/i,
     );
 
@@ -593,7 +593,7 @@ test.describe("phone", () => {
 
   test("EVERY tap target clears the 24px minimum", async ({ page }) => {
     await page.setViewportSize(PHONE);
-    await openScreen(page, "/finance/chart-of-accounts", /Chart of accounts/i);
+    await openScreen(page, "/accounting/chart-of-accounts", /Chart of accounts/i);
 
     const small = await page.evaluate(() => {
       // Measure the hit area, not the ink: a control may legitimately be drawn
@@ -643,7 +643,7 @@ test.describe("phone", () => {
     page,
   }) => {
     await page.setViewportSize(PHONE);
-    await openScreen(page, "/finance/chart-of-accounts", /Chart of accounts/i);
+    await openScreen(page, "/accounting/chart-of-accounts", /Chart of accounts/i);
 
     const h = await page.evaluate(() => {
       const cards = document.querySelector(".animate-fade-up.sm\\:hidden");
@@ -661,7 +661,7 @@ test.describe("phone", () => {
   test("multi-select works on a phone", async ({ page }) => {
     // It did not exist below 640px: the checkbox lived in a <th>.
     await page.setViewportSize(PHONE);
-    await openScreen(page, "/finance/chart-of-accounts", /Chart of accounts/i);
+    await openScreen(page, "/accounting/chart-of-accounts", /Chart of accounts/i);
 
     // SCOPED to the selection bar rather than `getByRole("status")` alone.
     //
@@ -722,7 +722,7 @@ test.describe("title bar strip", () => {
       await page.setViewportSize({ width, height: 900 });
       const { errors } = await openScreen(
         page,
-        "/finance/chart-of-accounts",
+        "/accounting/chart-of-accounts",
         /Chart of accounts/i,
       );
 
@@ -784,7 +784,7 @@ test.describe("title bar strip", () => {
     page,
   }) => {
     await page.setViewportSize({ width: 768, height: 900 });
-    await openScreen(page, "/finance/chart-of-accounts", /Chart of accounts/i);
+    await openScreen(page, "/accounting/chart-of-accounts", /Chart of accounts/i);
 
     await expect(page.locator(".lux-botnav")).toBeHidden();
     await expect(
@@ -800,7 +800,7 @@ test.describe("title bar strip", () => {
     page,
   }) => {
     await page.setViewportSize({ width: 360, height: 900 });
-    await openScreen(page, "/finance/chart-of-accounts", /Chart of accounts/i);
+    await openScreen(page, "/accounting/chart-of-accounts", /Chart of accounts/i);
 
     const botnav = page.locator(".lux-botnav");
     await expect(botnav).toBeVisible();
