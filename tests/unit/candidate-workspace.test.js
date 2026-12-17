@@ -470,6 +470,72 @@ describe("bulk stage moves", () => {
   });
 });
 
+/* ── REC-03: an interview moves the candidate to Interviewed ────────────── */
+
+describe("an interview moves the candidate to Interviewed (REC-03)", () => {
+  const activity = require("../../src/modules/hr/candidate/candidate.activity");
+  const A = "33333333-3333-4333-8333-333333333333";
+  const I = "44444444-4444-4444-8444-444444444444";
+  const applicant = (over = {}) => ({ applicant_id: A, vacancy_id: "v", full_name: "Ngo Bassa", status: "APPLIED", ...over });
+  let move;
+  beforeEach(() => {
+    jest.spyOn(activity, "log").mockResolvedValue(null);
+    move = jest.spyOn(vacancyService, "setApplicantStatus").mockResolvedValue({});
+  });
+
+  it("moves Applied, Shortlisted and a Talent Pool candidate with a vacancy, forwards only", () => {
+    expect(service.movesToInterviewed(applicant({ status: "APPLIED" }))).toBe(true);
+    expect(service.movesToInterviewed(applicant({ status: "SHORTLISTED" }))).toBe(true);
+    expect(service.movesToInterviewed(applicant({ status: "TALENT_POOL" }))).toBe(true);
+    expect(service.movesToInterviewed(applicant({ status: "TALENT_POOL", vacancy_id: null }))).toBe(false);
+    for (const status of ["INTERVIEWED", "HIRED", "REJECTED"]) {
+      expect(service.movesToInterviewed(applicant({ status }))).toBe(false);
+    }
+  });
+
+  it("booking an interview moves an Applied candidate, and says why", async () => {
+    jest.spyOn(repo, "get").mockResolvedValue(applicant());
+    jest.spyOn(repo, "insertInterview").mockResolvedValue({ candidate_interview_id: I, starts_at: new Date(), format: "PHONE", panel_user_ids: [] });
+    await service.scheduleInterview(client, { id: A, input: { starts_at: "2026-12-20T09:00:00Z", format: "PHONE" }, actor });
+    expect(move).toHaveBeenCalledWith(client, expect.objectContaining({ applicantId: A, status: "INTERVIEWED", reason: "interview booked" }));
+  });
+
+  it("never moves a Rejected or Hired candidate back", async () => {
+    jest.spyOn(repo, "insertInterview").mockResolvedValue({ candidate_interview_id: I, starts_at: new Date(), format: "PHONE", panel_user_ids: [] });
+    for (const status of ["REJECTED", "HIRED", "INTERVIEWED"]) {
+      jest.spyOn(repo, "get").mockResolvedValue(applicant({ status }));
+      await service.scheduleInterview(client, { id: A, input: { starts_at: "2026-12-20T09:00:00Z", format: "PHONE" }, actor });
+    }
+    expect(move).not.toHaveBeenCalled();
+  });
+
+  it("marking an interview held moves the candidate; cancelling one does not", async () => {
+    jest.spyOn(repo, "get").mockResolvedValue(applicant({ status: "SHORTLISTED" }));
+    jest.spyOn(repo, "getInterview").mockResolvedValue({ candidate_interview_id: I, status: "SCHEDULED" });
+    jest.spyOn(repo, "updateInterview").mockImplementation(async (_c, _id, out) => ({ candidate_interview_id: I, ...out }));
+    await service.updateInterview(client, { id: A, interviewId: I, patch: { status: "CANCELLED" }, actor });
+    expect(move).not.toHaveBeenCalled();
+    await service.updateInterview(client, { id: A, interviewId: I, patch: { status: "DONE" }, actor });
+    expect(move).toHaveBeenCalledWith(client, expect.objectContaining({ status: "INTERVIEWED", reason: "interview held" }));
+  });
+
+  it("a verdict counts, a note with no verdict does not, nor a verdict on a cancelled interview", async () => {
+    jest.spyOn(repo, "get").mockResolvedValue(applicant());
+    const getInterview = jest.spyOn(repo, "getInterview").mockResolvedValue({ candidate_interview_id: I, status: "SCHEDULED" });
+    const upsert = jest.spyOn(repo, "upsertFeedback");
+    upsert.mockResolvedValueOnce({ verdict: null, rating: 4 });
+    await service.saveFeedback(client, { id: A, interviewId: I, input: { rating: 4 }, actor });
+    expect(move).not.toHaveBeenCalled();
+    getInterview.mockResolvedValueOnce({ candidate_interview_id: I, status: "CANCELLED" });
+    upsert.mockResolvedValueOnce({ verdict: "HIRE", rating: null });
+    await service.saveFeedback(client, { id: A, interviewId: I, input: { verdict: "HIRE" }, actor });
+    expect(move).not.toHaveBeenCalled();
+    upsert.mockResolvedValueOnce({ verdict: "HIRE", rating: null });
+    await service.saveFeedback(client, { id: A, interviewId: I, input: { verdict: "HIRE" }, actor });
+    expect(move).toHaveBeenCalledWith(client, expect.objectContaining({ status: "INTERVIEWED", reason: "interview feedback" }));
+  });
+});
+
 /* ── 6. the real sanitisers, outside jest ────────────────────────────────── */
 
 describe("sanitisers (real sanitize-html, in a Node child process)", () => {

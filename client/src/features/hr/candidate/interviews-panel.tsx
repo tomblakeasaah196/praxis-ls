@@ -351,6 +351,7 @@ export function InterviewsPanel({
   reloadKey,
   onSchedule,
   onEmailInvite,
+  onCandidateChanged,
 }: {
   candidate: api.Candidate;
   canEdit: boolean;
@@ -359,6 +360,9 @@ export function InterviewsPanel({
   reloadKey: number;
   onSchedule: () => void;
   onEmailInvite: (interviewId: string) => void;
+  /** Marking one held or giving a verdict can move the candidate to
+   *  Interviewed (REC-03), so the page refetches the candidate too. */
+  onCandidateChanged?: () => void;
 }) {
   const list = useResource(() => api.listInterviews(candidate.applicant_id), [candidate.applicant_id, reloadKey]);
   const rows = list.data || [];
@@ -388,7 +392,10 @@ export function InterviewsPanel({
             interview={i}
             me={me}
             canEdit={canEdit}
-            onChanged={list.reload}
+            onChanged={() => {
+              list.reload();
+              onCandidateChanged?.();
+            }}
             onEmailInvite={onEmailInvite}
           />
         ))}

@@ -351,7 +351,7 @@ function DayTable({
               return (
                 <tr key={d.attendance_day_id} className="border-b last:border-0">
                   <td className="num whitespace-nowrap px-3 py-1.5 text-muted-foreground">{dateFmt(d.work_date)}</td>
-                  {showEmployee && <td className="px-3 py-1.5 font-medium text-foreground">{d.employee_name || "—"}</td>}
+                  {showEmployee && <td className="px-3 py-1.5 font-medium text-foreground">{d.employee_name || ""}</td>}
                   <td className="px-3 py-1.5">
                     <div className="flex items-center gap-1.5">
                       {/* Leave, holidays and days off are ROWS, not gaps.
@@ -370,13 +370,13 @@ function DayTable({
                     </div>
                   </td>
                   <td className="num whitespace-nowrap px-3 py-1.5 text-muted-foreground">
-                    {d.first_clock_in_at ? timeFmt(d.first_clock_in_at, timeZone, d.work_date) : "—"}
+                    {d.first_clock_in_at ? timeFmt(d.first_clock_in_at, timeZone, d.work_date) : ""}
                   </td>
                   <td className="num whitespace-nowrap px-3 py-1.5 text-muted-foreground">
-                    {d.last_clock_out_at ? timeFmt(d.last_clock_out_at, timeZone, d.work_date) : "—"}
+                    {d.last_clock_out_at ? timeFmt(d.last_clock_out_at, timeZone, d.work_date) : ""}
                   </td>
                   <td className="num whitespace-nowrap px-3 py-1.5 text-right text-muted-foreground">
-                    {d.minutes_late > 0 ? `${d.minutes_late} ${tr("min")}` : "—"}
+                    {d.minutes_late > 0 ? `${d.minutes_late} ${tr("min")}` : ""}
                   </td>
                   <td className="px-3 py-1.5">
                     {d.attendance_id ? (
@@ -391,7 +391,7 @@ function DayTable({
                       charged && !d.justified ? "font-semibold text-[rgb(var(--bad))]" : "text-muted-foreground",
                     )}
                   >
-                    {charged ? money(d.deduction_amount) : "—"}
+                    {charged ? money(d.deduction_amount) : ""}
                   </td>
                   {canDecide && (
                     <td className="whitespace-nowrap px-3 py-1.5 text-right">
@@ -474,8 +474,8 @@ function CompareDialog({
             <tbody>
               {shown.map((r) => (
                 <tr key={r.employee_id} className="border-b last:border-0">
-                  <td className="px-3 py-1.5 font-medium text-foreground">{r.employee_name || "—"}</td>
-                  <td className="px-3 py-1.5 text-muted-foreground">{r.department || "—"}</td>
+                  <td className="px-3 py-1.5 font-medium text-foreground">{r.employee_name || ""}</td>
+                  <td className="px-3 py-1.5 text-muted-foreground">{r.department || ""}</td>
                   <td className="num px-3 py-1.5 text-right text-muted-foreground">{r.absent_days}</td>
                   <td className="num px-3 py-1.5 text-right text-muted-foreground">{r.late_days}</td>
                   <td className="num px-3 py-1.5 text-right">
@@ -486,7 +486,7 @@ function CompareDialog({
                   </td>
                   <td className="num px-3 py-1.5 text-right text-muted-foreground">{r.hours_worked}</td>
                   <td className="num px-3 py-1.5 text-right text-muted-foreground">
-                    {r.deduction_total > 0 ? money(r.deduction_total) : "—"}
+                    {r.deduction_total > 0 ? money(r.deduction_total) : ""}
                   </td>
                 </tr>
               ))}

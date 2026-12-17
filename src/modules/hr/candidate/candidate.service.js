@@ -211,6 +211,37 @@ async function setStatus(client, { id, status, startsOn = null, actor, scopeIds 
 }
 
 /**
+ * REC-03 (Smart LS review, 16/12/2026): an interview moves the candidate to
+ * Interviewed on its own. Booking one, marking one held, or a panelist's
+ * verdict on one all count; a cancelled interview does not.
+ *
+ * Only forwards. The board's order is Applied, Shortlisted, Interviewed,
+ * Hired, so Applied and Shortlisted move up; Interviewed and Hired already
+ * stand at or past it, and Rejected is a decision somebody made that an
+ * interview must not undo. A Talent Pool candidate moves only when they are
+ * attached to a vacancy (an open application has no board to stand on).
+ *
+ * Shortlisted is NOT stamped on the way: nobody shortlisted them, and a
+ * timeline line saying so would be invented. One move, one audit row, one
+ * timeline line that says why ("Moved from Applied to Interviewed: interview
+ * booked"). Migration 15490 applies the same rule to the interviews recorded
+ * before this shipped.
+ */
+const MOVES_TO_INTERVIEWED = new Set(["APPLIED", "SHORTLISTED", "TALENT_POOL"]);
+
+function movesToInterviewed(applicant) {
+  if (!applicant || !MOVES_TO_INTERVIEWED.has(applicant.status)) return false;
+  return applicant.status !== "TALENT_POOL" || Boolean(applicant.vacancy_id);
+}
+
+async function reachInterviewed(client, applicant, { actor = {}, reason }) {
+  if (!movesToInterviewed(applicant)) return null;
+  return vacancyService.setApplicantStatus(client, {
+    vacancyId: applicant.vacancy_id, applicantId: applicant.applicant_id, status: "INTERVIEWED", actor, reason,
+  });
+}
+
+/**
  * Several candidates to one stage. Each move goes through the same function as
  * a single one, so the audit trail and the timeline read the same either way.
  * A failure is counted, not thrown: one candidate somebody else just moved
@@ -460,12 +491,13 @@ async function scheduleInterview(client, { id, input, panel = [], actor = {}, sc
     actorUserId: actor.user_id || null, action: EVENTS.INTERVIEW_SCHEDULED, moduleKey: MODULE, entityRef: ref(id),
     after: { interview_id: row.candidate_interview_id, starts_at: row.starts_at, panel: row.panel_user_ids },
   });
+  await reachInterviewed(client, applicant, { actor, reason: "interview booked" });
   return { ...row, feedback: [] };
 }
 
 /** Mark done, cancel, or record that the invite went out. */
 async function updateInterview(client, { id, interviewId, patch, actor = {}, scopeIds = null }) {
-  await must(client, id, { scopeIds });
+  const applicant = await must(client, id, { scopeIds });
   const before = await repo.getInterview(client, id, interviewId);
   if (!before) throw new AppError("NOT_FOUND", "Interview not found", 404);
   const out = {};
@@ -479,6 +511,7 @@ async function updateInterview(client, { id, interviewId, patch, actor = {}, sco
       actorUserId: actor.user_id || null, action: EVENTS.INTERVIEW_UPDATED, moduleKey: MODULE, entityRef: ref(id),
       before: { status: before.status }, after: { status: row.status },
     });
+    if (row.status === "DONE") await reachInterviewed(client, applicant, { actor, reason: "interview held" });
   }
   return row;
 }
@@ -488,7 +521,7 @@ async function updateInterview(client, { id, interviewId, patch, actor = {}, sco
  * nobody else's is touched and nothing is averaged into the AI score.
  */
 async function saveFeedback(client, { id, interviewId, input, actor = {}, scopeIds = null }) {
-  await must(client, id, { scopeIds });
+  const applicant = await must(client, id, { scopeIds });
   const interview = await repo.getInterview(client, id, interviewId);
   if (!interview) throw new AppError("NOT_FOUND", "Interview not found", 404);
   const html = input.remarks_html ? clean(input.remarks_html) : null;
@@ -513,6 +546,9 @@ async function saveFeedback(client, { id, interviewId, input, actor = {}, scopeI
     actorUserId: actor.user_id || null, action: EVENTS.FEEDBACK_SAVED, moduleKey: MODULE, entityRef: ref(id),
     after: { interview_id: interviewId, rating: row.rating, verdict: row.verdict },
   });
+  if (row.verdict && interview.status !== "CANCELLED") {
+    await reachInterviewed(client, applicant, { actor, reason: "interview feedback" });
+  }
   return row;
 }
 
@@ -830,7 +866,7 @@ async function renderTemplate(client, { id, key, language = "en", interviewId = 
 }
 
 module.exports = {
-  EVENTS, GRANT_DAYS, BULK_STAGES, DOC_TYPES, DOC_MAX_BYTES,
+  EVENTS, GRANT_DAYS, BULK_STAGES, DOC_TYPES, DOC_MAX_BYTES, movesToInterviewed,
   inScope, list, listPage, stageCounts, get, must, cvBytes, cvPreview, guessType, setStatus, bulkStatus,
   listNotes, addNote, updateNote, deleteNote, grantView, listGrants, revokeGrant,
   listInterviews, scheduleInterview, updateInterview, saveFeedback,
