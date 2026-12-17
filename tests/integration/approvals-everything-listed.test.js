@@ -63,14 +63,14 @@ d("Every approval is on the list", () => {
     const proof = ref("payment_proof", 1);
     const task = await decisions.open(c, {
       entityRef: proof, moduleKey: "MOD-52", action: "create", label: "Client payment proof",
-      notify: false, url: "/finance/receivables",
+      notify: false, url: "/billing/invoices?view=ageing",
     });
     expect(task.workflow_id).toBeNull();
     expect(task.decide_action).toBe("create");
 
     const holder = { userId: stranger, roleIds: [], moduleKeys: [], grants: ["MOD-52:create"] };
     const listed = (await pending(holder)).find((r) => r.entity_ref === proof);
-    expect(listed).toMatchObject({ decided_on_record: true, workflow_name: "Client payment proof", open_url: "/finance/receivables" });
+    expect(listed).toMatchObject({ decided_on_record: true, workflow_name: "Client payment proof", open_url: "/billing/invoices?view=ageing" });
     expect(has(await awaiting(holder), proof)).toBe(true);
 
     // Approve on MOD-52 is not the grant that decides a proof.

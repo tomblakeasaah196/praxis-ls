@@ -11,7 +11,8 @@ import { tenant, ApiError } from "@/lib/api-client";
 import { useFocusRow } from "@/lib/use-focus-row";
 import { dateFmt, money as moneyFmt, enumLabel, smartCell } from "@/lib/format";
 import { PageHeader, DataList, type Column } from "@/components/data-list";
-import { HubCrumb } from "@/components/tabbed-hub";
+import { HubCrumb, HubTabs } from "@/components/tabbed-hub";
+import { InvoiceViews } from "./invoice-view-switch";
 import { KpiRow, KpiTile } from "@/components/ui/kpi-tile";
 import { Pill } from "@/components/ui/pill";
 import { Button } from "@/components/ui/button";
@@ -204,11 +205,13 @@ export function InvoicesPage() {
   return (
     <section className={pageShell.wide}>
       <PageHeader
-        eyebrow={<HubCrumb area="Finance" to="/finance" />}
+        eyebrow={<HubCrumb area="Billing" to="/billing" />}
         title={tr("Invoices")}
         description="Final invoices — revenue recognition, clears advance + débours."
         action={can("create") && <Button onClick={() => setDraftOpen(true)}>New draft</Button>}
       />
+      <HubTabs />
+      <InvoiceViews />
       <KpiRow>
         <KpiTile label={tr("Invoices")} value={String(list.length)} />
         <KpiTile label={tr("Drafts")} value={String(list.filter(isDraft).length)} />

@@ -40,10 +40,10 @@ vi.mock("@/lib/search-api", async (orig) => ({
 const GROUPS = [
   { heading: "Overview", items: [{ to: "/", label: "Control Tower" }] },
   {
-    heading: "Finance",
+    heading: "Billing",
     items: [
-      { to: "/finance/invoices", label: "Invoices" },
-      { to: "/finance/receivables", label: "Receivables" },
+      { to: "/billing/invoices", label: "Invoices" },
+      { to: "/billing/invoices?view=ageing", label: "Ageing" },
     ],
   },
   {
@@ -111,11 +111,11 @@ beforeEach(() => {
 
 describe("the palette offers only what this user can open", () => {
   it("drops a curated jump into a module the user lacks", async () => {
-    // The empty-query state. `/finance` and `/operations` are two of the five
+    // The empty-query state. `/billing` and `/operations` are two of the five
     // curated shortcuts, and a warehouse role holds neither.
     open(shell(["MOD-33", "MOD-35"]));
     const shown = labels();
-    expect(shown).not.toContain("Finance & Treasury");
+    expect(shown).not.toContain("Billing");
     expect(shown).not.toContain("Operations");
     // …and keeps what they CAN open, rather than collapsing to nothing.
     expect(shown).toContain("Warehouse");
@@ -137,7 +137,7 @@ describe("the palette offers only what this user can open", () => {
   });
 
   it("drops an ACTION whose destination is closed", async () => {
-    // "New invoice" and "File a tax return" are hard-coded routes into Finance.
+    // "New invoice" and "File a tax return" are hard-coded routes into Billing and Accounting.
     open(shell(["MOD-33", "MOD-35"]));
     const shown = labels();
     expect(shown).not.toContain("New invoice");
@@ -166,13 +166,13 @@ describe("the palette offers only what this user can open", () => {
   it("gives a CEO with no grant rows everything, because rbac.js does", async () => {
     const value = shell([]);
     open({ ...value, access: { ...value.access, isCeo: true } });
-    expect(labels()).toContain("Finance & Treasury");
+    expect(labels()).toContain("Billing");
   });
 
   it("FILTERS NOTHING while the permissions read is unresolved", async () => {
     open(shell([], false));
     const shown = labels();
-    expect(shown).toContain("Finance & Treasury");
+    expect(shown).toContain("Billing");
     expect(shown).toContain("New invoice");
   });
 
@@ -239,8 +239,8 @@ describe("records, from /search", () => {
   it("drops a record whose address the person cannot open, even if a response carries it", async () => {
     searchRecords.mockResolvedValue(
       answer([
-        { type: "invoice", module: "MOD-51", label: { en: "Invoices", fr: "Factures" }, route: "/finance/invoices",
-          items: [hit({ id: "i1", type: "invoice", ref: "INV-0042", title: "INV-0042", url: "/finance/invoices?focus=i1" })] },
+        { type: "invoice", module: "MOD-51", label: { en: "Invoices", fr: "Factures" }, route: "/billing/invoices",
+          items: [hit({ id: "i1", type: "invoice", ref: "INV-0042", title: "INV-0042", url: "/billing/invoices?focus=i1" })] },
       ]),
     );
     open(shell(["MOD-03"]));

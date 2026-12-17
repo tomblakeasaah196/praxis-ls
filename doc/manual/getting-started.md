@@ -115,7 +115,7 @@ company gave you access to: an area you cannot open is not shown.
 | Part | What it is for |
 |---|---|
 | The ribbon | Praxis grouped by the work you do: **Monitor**, **Configure**, **Empower**, **Engage**, **Fulfil** and **Transact** |
-| The row below it | What the workflow you picked holds: its areas, such as **Control Tower** and **My Workspace** under **Monitor**, or the pages of one area, such as **Invoices** under **Finance** |
+| The row below it | What the workflow you picked holds: its areas, such as **Control Tower** and **My Workspace** under **Monitor**, or the pages of one area, such as **Invoices** under **Billing** |
 | The rail | On the left: back and forward, the areas you keep at hand, **Report a Problem**, **Search**, **Messages** and **Help**. Press **Edit shortcuts** to choose what it holds |
 | **Search** | Finds any page, record or action ([Search With ⌘K](#gs-search)) |
 | **Clock In** | Records the start of your working day, when your company uses it |

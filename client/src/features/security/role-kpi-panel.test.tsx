@@ -37,7 +37,7 @@ const TILES = [
     labelKey: "dash.revenue",
     hintKey: "dash.revenueHint",
     badgeKey: "dash.locked",
-    drillTo: "/finance/invoices",
+    drillTo: "/billing/invoices",
   },
   {
     id: "files_active",

@@ -48,6 +48,7 @@ import { InvoicesPage } from "./finance/invoices";
 import { ChartOfAccountsPage } from "./finance/chart-of-accounts";
 import { JournalsPage } from "./finance/journals";
 import { OfficeExpensesPage } from "./finance/office-expenses";
+import { TreasuryAccountsBoard } from "./finance/treasury-accounts-board";
 import { OperationsFilesPage } from "./operations/operation-files";
 import { ServiceTypesPage } from "./masterdata/service-types";
 import { LeadsPage } from "./sales/leads";
@@ -657,6 +658,50 @@ const AREAS: Area[] = [
         },
         populatedProof: /Electricity — August/,
       },
+      {
+        // Treasury › Accounts (TRX-61): read-only, every balance in one view.
+        name: "Treasury accounts board",
+        render: () => <TreasuryAccountsBoard />,
+        routes: {
+          "/treasury-accounts/positions": {
+            accounts: [
+              {
+                treasury_account_id: "ta1",
+                label: "Main operating account",
+                kind: "BANK",
+                category_label: "Bank",
+                coa_code: "5211",
+                currency: "XAF",
+                bank_name: "Afriland First Bank",
+                momo_network: null,
+                is_primary: true,
+                float_limit: null,
+                balance: 48_250_000,
+                last_reconciled_on: "2026-11-30",
+                reconciled_gap: 0,
+              },
+              {
+                treasury_account_id: "ta2",
+                label: "Akwa petty cash",
+                kind: "CASH",
+                category_label: "Cash",
+                coa_code: "5711",
+                currency: "XAF",
+                bank_name: null,
+                momo_network: null,
+                is_primary: false,
+                float_limit: 500_000,
+                balance: 620_000,
+                last_reconciled_on: null,
+                reconciled_gap: null,
+              },
+            ],
+            held_in_advances: 350_000,
+            in_transit: 0,
+          },
+        },
+        populatedProof: /Main operating account/,
+      },
     ],
   },
   {
@@ -955,7 +1000,7 @@ const AREAS: Area[] = [
                 kind: "supplier_invoice",
                 name: "Supplier invoice SI-0042",
                 sub: "Douala Freight",
-                url: "/procurement/supplier-invoices?focus=s1",
+                url: "/payments/payables?focus=s1",
                 party_kind: null,
                 party_id: null,
                 worst_severity: "RED",
@@ -2497,7 +2542,7 @@ const AREAS: Area[] = [
                   {
                     id: "finance-invoices",
                     title: "Invoices",
-                    screen: "/finance/invoices",
+                    screen: "/billing/invoices",
                     tasks: [],
                   },
                 ],

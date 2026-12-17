@@ -297,22 +297,22 @@ async function describeRefs(client, entityRefs) {
     `SELECT si.supplier_invoice_id::text AS id, COALESCE(si.doc_number, si.supplier_ref) AS ref, s.name AS supplier_name
        FROM supplier_invoice si LEFT JOIN supplier_master s ON s.supplier_id = si.supplier_id
       WHERE si.supplier_invoice_id = ANY($1::uuid[])`)) {
-    put("supplier_invoice", r.id, { name: r.ref ? `Supplier invoice ${r.ref}` : "Supplier invoice", sub: r.supplier_name || null, url: `/procurement/supplier-invoices?focus=${r.id}` });
+    put("supplier_invoice", r.id, { name: r.ref ? `Supplier invoice ${r.ref}` : "Supplier invoice", sub: r.supplier_name || null, url: `/payments/payables?focus=${r.id}` });
   }
   for (const r of await q("regie_advance", "SELECT regie_advance_id::text AS id, doc_number FROM regie_advance WHERE regie_advance_id = ANY($1::uuid[])")) {
-    put("regie_advance", r.id, { name: r.doc_number ? `Advance ${r.doc_number}` : "Régie advance", sub: null, url: `/costing/regie?focus=${r.id}` });
+    put("regie_advance", r.id, { name: r.doc_number ? `Advance ${r.doc_number}` : "Régie advance", sub: null, url: `/payments/advances?focus=${r.id}` });
   }
   for (const r of await q("journal_line",
     `SELECT jl.line_id::text AS id, je.entry_id::text AS entry_id, je.entry_no
        FROM journal_line jl JOIN journal_entry je ON je.entry_id = jl.entry_id
       WHERE jl.line_id = ANY($1::uuid[])`)) {
-    put("journal_line", r.id, { name: `Journal entry ${r.entry_no}`, sub: null, url: `/finance/journals?focus=${r.entry_id}` });
+    put("journal_line", r.id, { name: `Journal entry ${r.entry_no}`, sub: null, url: `/accounting/journals?focus=${r.entry_id}` });
   }
   for (const r of await q("cash_request_line",
     `SELECT crl.cash_request_line_id::text AS id, cr.cash_request_id::text AS cash_request_id, cr.doc_number
        FROM cash_request_line crl JOIN cash_request cr ON cr.cash_request_id = crl.cash_request_id
       WHERE crl.cash_request_line_id = ANY($1::uuid[])`)) {
-    put("cash_request_line", r.id, { name: r.doc_number ? `Cash request ${r.doc_number}` : "Cash request", sub: null, url: `/costing/cash-requests/${r.cash_request_id}` });
+    put("cash_request_line", r.id, { name: r.doc_number ? `Cash request ${r.doc_number}` : "Cash request", sub: null, url: `/payments/requests/${r.cash_request_id}` });
   }
   for (const r of await q("signature_print_job", "SELECT print_job_id::text AS id, doc_type, entity_ref FROM signature_print_job WHERE print_job_id = ANY($1::uuid[])")) {
     put("signature_print_job", r.id, { name: `Paper signature, ${r.doc_type}`, sub: r.entity_ref || null, url: "/library/documents" });

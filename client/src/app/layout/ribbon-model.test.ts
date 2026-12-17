@@ -45,7 +45,6 @@ const ALL = grant({
     "MOD-27",
     "MOD-28",
     "MOD-60",
-    "MOD-61",
     "MOD-62",
   ],
   fulfill: [
@@ -68,7 +67,12 @@ const ALL = grant({
     "MOD-45",
     "MOD-46",
     "MOD-47",
+    // Costing's group since platform 0147.
+    "MOD-48",
+    "MOD-76",
   ],
+  // Platform 0148 (17/12/2026): MOD-61 (Payables, and Goods Received) joins
+  // Transact; MOD-82 and MOD-83 are Treasury's Transfers and Reconciliation.
   transact: [
     "MOD-49",
     "MOD-50",
@@ -78,8 +82,13 @@ const ALL = grant({
     "MOD-54",
     "MOD-55",
     "MOD-56",
+    "MOD-57",
     "MOD-58",
     "MOD-59",
+    "MOD-61",
+    "MOD-77",
+    "MOD-82",
+    "MOD-83",
   ],
   empower: [
     "MOD-02",
@@ -165,10 +174,15 @@ describe("an area lands under exactly one verb", () => {
       // is deliberate: use the assistant here, set its budget there. The Help
       // Center is ungated and names its family (SET-11, 10/12/2026).
       monitor: ["tower", "workspace", "ai", "comms", "support", "help"],
+      // Procurement keeps Engage two to one (MOD-60, MOD-62 against MOD-61,
+      // which Goods Received shares with Payables).
       engage: ["sales", "commercial", "procurement"],
-      // ENG-03 (16/12/2026): Costing is Operations' work, so it sits in Fulfil.
-      fulfill: ["operations", "wms", "fleet", "costing"],
-      transact: ["finance"],
+      // ENG-03 (16/12/2026): Costing is Operations' work, so it sits in Fulfil,
+      // right after Operations in the map.
+      fulfill: ["operations", "costing", "wms", "fleet"],
+      // TRX-20 (17/12/2026): Finance is four areas, in the order of the
+      // Transact restructure guide §3.1.
+      transact: ["billing", "payments", "accounting", "treasury"],
       empower: ["hr"],
       // The Configure round (CFG-07, 10/12/2026): Master Data, Library,
       // Control, Settings.
@@ -194,19 +208,29 @@ describe("an area lands under exactly one verb", () => {
     expect(placement().monitor).not.toContain("control");
   });
 
-  /** Finance keeps its Tax center (MOD-07) and its Chart of Accounts (MOD-06)
-   *  even though both are `configure` modules — an area shows everything you
-   *  can read once it is placed, or a hub would open missing two of its tabs.
-   *  (Journals used to be the second example here. It was registered under the
-   *  Financial Dictionary's key by mistake; under its own, MOD-55, it is a
-   *  `transact` module like the rest of Finance.) */
+  /** Accounting keeps its Tax Center (MOD-07) and its Chart of Accounts
+   *  (MOD-06) even though both are `configure` modules: an area shows
+   *  everything you can read once it is placed, or a hub would open missing two
+   *  of its tabs. It is placed three (MOD-55, 56, 59) to two. Treasury keeps its
+   *  Accounts board (MOD-09, configure) the same way. */
   it("keeps a section whose own module sits under a different verb", () => {
-    const finance = buildRibbon(ALL)
-      .find((f) => f.key === "transact")!
-      .areas.find((a) => a.area.key === "finance")!;
-    expect(finance.sections.map((s) => s.key)).toContain("tax");
-    expect(finance.sections.map((s) => s.key)).toContain("chart-of-accounts");
-    expect(finance.sections.map((s) => s.key)).toContain("journals");
+    const transact = buildRibbon(ALL).find((f) => f.key === "transact")!;
+    const sections = (key: string) =>
+      transact.areas.find((a) => a.area.key === key)!.sections.map((s) => s.key);
+    expect(sections("accounting")).toEqual(["journals", "chart-of-accounts", "statements", "tax", "assets"]);
+    expect(sections("treasury")).toEqual(["accounts", "financing"]);
+  });
+
+  /** The vote, area by area (§3.2): a role that only reconciles bank accounts
+   *  (MOD-09) and one that only pays suppliers (MOD-61) both find their screen
+   *  under Transact once they also hold any other money module. */
+  it("files Payables under Transact and leaves Procurement in Engage", () => {
+    const where = (byGroup: Record<string, string[]>, area: string) =>
+      buildRibbon(grant(byGroup)).find((f) => f.areas.some((a) => a.area.key === area))?.key;
+    expect(where({ transact: ["MOD-61"] }, "payments")).toBe("transact");
+    expect(where({ engage: ["MOD-60", "MOD-62"], transact: ["MOD-61"] }, "procurement")).toBe("engage");
+    expect(where({ transact: ["MOD-49"] }, "payments")).toBe("transact");
+    expect(where({ fulfill: ["MOD-46", "MOD-76"] }, "costing")).toBe("fulfill");
   });
 
   /**
@@ -256,9 +280,11 @@ describe("locate", () => {
   const families = buildRibbon(ALL);
 
   it("resolves a section to its area and that area's family", () => {
-    const hit = locate(families, "/finance/invoices");
+    const hit = locate(families, "/billing/invoices");
     expect(hit.family?.key).toBe("transact");
-    expect(hit.area?.area.key).toBe("finance");
+    expect(hit.area?.area.key).toBe("billing");
+    expect(locate(families, "/treasury/accounts").area?.area.key).toBe("treasury");
+    expect(locate(families, "/payments/payables").family?.key).toBe("transact");
   });
 
   it("places an area's base path even when it lands on a section (Library audit X-05)", () => {

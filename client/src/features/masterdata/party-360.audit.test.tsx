@@ -310,10 +310,10 @@ describe("P-04 KPI drill rows", () => {
           title="Outstanding"
           headers={[{ label: "Invoice" }]}
           rows={[
-            { id: "i1", cells: ["INV-1"], href: "/finance/invoices?focus=i1" },
+            { id: "i1", cells: ["INV-1"], href: "/billing/invoices?focus=i1" },
           ]}
           emptyLabel="None"
-          viewAll={{ label: "Open Invoices", href: "/finance/invoices" }}
+          viewAll={{ label: "Open Invoices", href: "/billing/invoices" }}
         />
       </ShellContext.Provider>,
     );

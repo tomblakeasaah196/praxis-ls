@@ -23,14 +23,14 @@ The Praxis AI panel opens over the screen you are working on, so you can ask abo
 it. It starts a new conversation each time you open it. Your past conversations are on the
 [Praxis AI](/ai) page.
 
-![The Praxis AI panel, opened on the Finance screen](shot:ai-drawer)
+![The Praxis AI panel, opened on the Invoices screen](shot:ai-drawer)
 
 | Part | What it shows |
 |---|---|
 | **Viewing** | The screen you are on. It is sent with your question, so "this" and "these" mean what you are looking at. Press the cross beside it to ask without it |
 | The suggestions | Questions people often ask on this kind of screen. Press one to ask it |
 | **Ask Praxis anything…** | Where you type your question |
-| The Space and the answer mode | The area Praxis looks in first, here **Finance**, and **Ask**, **Draft**, **Analyse** or **Act**: see [Choose What Praxis Does](#ai-modes). On a phone the mode is one button: press it to change |
+| The Space and the answer mode | The area Praxis looks in first, here **Billing**, and **Ask**, **Draft**, **Analyse** or **Act**: see [Choose What Praxis Does](#ai-modes). On a phone the mode is one button: press it to change |
 | **Open full page** | Takes this conversation to the [Praxis AI](/ai) page, where there is more room |
 | **New Conversation** | Clears the panel and starts again |
 
@@ -77,7 +77,7 @@ read a long answer, its tables and its drafts side by side. Open it from **Praxi
 |---|---|
 | **New Conversation** | Starts a new conversation in the Space you have chosen |
 | **Search conversations** | Finds a conversation by a word in its title |
-| **Spaces** | **All My Work**, then one Space per area your role can open, such as Finance or Procurement. A Space keeps its conversations together and points Praxis at that area's records first |
+| **Spaces** | **All My Work**, then one Space per area your role can open, such as Billing or Procurement. A Space keeps its conversations together and points Praxis at that area's records first |
 | **Conversations** | Your conversations in this Space, newest first, under **Pinned**, **Today**, **Yesterday**, **Previous 7 Days**, **Previous 30 Days** and **Older** |
 | **Archived** | Conversations you put away. Press it to show them |
 | The conversation | Your questions on the right, Praxis's answers on the left |
@@ -245,7 +245,7 @@ Praxis prepares only a change your role may make. When it may not, it says so, a
 - [Help](#gs-help): the Help panel answers "how do I" questions from this guide.
 
 ```shot ai-drawer
-open: /finance
+open: /billing/invoices
 as: serge
 do:
   - desktop click: button "Praxis AI"
@@ -254,9 +254,9 @@ do:
   - wait: textbox "Ask Praxis"
 crop: viewport
 marks:
-  1: text "Viewing: Finance" | The screen your question is about
+  1: text "Viewing: Invoices" | The screen your question is about
   2: textbox "Ask Praxis" | Your question
-  3: button "Scope: Finance" | The Space
+  3: button "Scope: Billing" | The Space
   4: button "Open this conversation in the full page" | To the Praxis AI page
 sources: client/src/components/ai/composer.tsx, client/src/components/ai/context.tsx, client/src/app/layout/icon-rail.tsx, client/src/components/floating-actions.tsx, client/src/components/quick-actions.tsx
 ```
@@ -272,7 +272,7 @@ crop: viewport
 marks:
   1: button "New Conversation" | A new conversation
   2: textbox "Search conversations" | Finds a conversation
-  3: button "Finance" | A Space
+  3: button "Billing" | A Space
   4: link "Open Invoices" | The screen the figures came from
   5: list "Suggested follow-up questions" | Next questions
   6: text "Based on" | What the answer read

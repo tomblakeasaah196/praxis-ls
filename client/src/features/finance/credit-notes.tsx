@@ -10,7 +10,7 @@ import * as React from "react";
 import { ApiError } from "@/lib/api-client";
 import { dateFmt, money as moneyFmt, enumLabel, smartCell } from "@/lib/format";
 import { PageHeader, DataList, type Column } from "@/components/data-list";
-import { HubCrumb } from "@/components/tabbed-hub";
+import { HubCrumb, HubTabs } from "@/components/tabbed-hub";
 import { KpiRow, KpiTile } from "@/components/ui/kpi-tile";
 import { Pill } from "@/components/ui/pill";
 import { Button } from "@/components/ui/button";
@@ -143,13 +143,14 @@ export function CreditNotesPage() {
   return (
     <section className={pageShell.wide}>
       <PageHeader
-        eyebrow={<HubCrumb area="Finance" to="/finance" />}
+        eyebrow={<HubCrumb area="Billing" to="/billing" />}
         title={tr("Credit Notes")}
         description="Reverse a finalised invoice — draft, then post the contra entry."
         action={
           can("create") && <Button onClick={() => setCreateOpen(true)}>New credit note</Button>
         }
       />
+      <HubTabs />
       <KpiRow>
         <KpiTile label={tr("Credit notes")} value={String(list.length)} />
         <KpiTile label={tr("Drafts")} value={String(list.filter(isDraft).length)} />

@@ -118,19 +118,19 @@ describe("the hub breadcrumb", () => {
     // first without the second, and used to be offered a crumb that refused.
     const { unmount } = render(
       <As modules={["MOD-27"]}>
-        <HubCrumb area="Finance & Treasury" to="/finance" />
+        <HubCrumb area="Billing" to="/billing" />
       </As>,
     );
-    expect(screen.getByText(/Finance & Treasury/)).toBeInTheDocument();
-    expect(screen.queryByRole("link", { name: "Finance & Treasury" })).toBeNull();
+    expect(screen.getByText(/Billing/)).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Billing" })).toBeNull();
     unmount();
 
     render(
       <As modules={["MOD-51"]}>
-        <HubCrumb area="Finance & Treasury" to="/finance" />
+        <HubCrumb area="Billing" to="/billing" />
       </As>,
     );
-    expect(screen.getByRole("link", { name: "Finance & Treasury" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Billing" })).toBeInTheDocument();
   });
 });
 

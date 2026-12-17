@@ -46,7 +46,7 @@ const tile = (over: Partial<BandTileMeta> = {}): BandTileMeta => ({
   labelKey: "dash.revenue",
   hintKey: "dash.revenueHint",
   badgeKey: "dash.locked",
-  drillTo: "/finance/invoices",
+  drillTo: "/billing/invoices",
   ...over,
 });
 

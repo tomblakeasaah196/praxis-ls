@@ -15,8 +15,8 @@ import { describe, expect, it } from "vitest";
 import { areaEntries, NAV } from "./nav-model";
 
 describe("NAV", () => {
-  it("covers the fifteen top-level areas left after Security & Access joined Governance", () => {
-    expect(NAV).toHaveLength(15);
+  it("covers the eighteen top-level areas: fifteen, with Finance split in four (17/12/2026)", () => {
+    expect(NAV).toHaveLength(18);
   });
 
   it("has no duplicate headings or destinations", () => {
@@ -52,8 +52,9 @@ describe("areaEntries", () => {
   });
 
   it("keeps a hub to one entry", () => {
-    const finance = areaEntries(NAV).filter((e) => e.to === "/finance");
-    expect(finance).toHaveLength(1);
+    for (const hub of ["/billing", "/payments", "/accounting", "/treasury"]) {
+      expect(areaEntries(NAV).filter((e) => e.to === hub)).toHaveLength(1);
+    }
   });
 
   it("drops an area the tenant cannot see", () => {

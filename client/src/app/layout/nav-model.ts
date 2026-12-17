@@ -57,9 +57,24 @@ export const NAV: NavGroup[] = [
     items: [{ to: "/costing", label: "Costing" }],
   },
   {
-    heading: "Finance",
-    prefix: "/finance",
-    items: [{ to: "/finance", label: "Finance" }],
+    heading: "Billing",
+    prefix: "/billing",
+    items: [{ to: "/billing", label: "Billing" }],
+  },
+  {
+    heading: "Payments",
+    prefix: "/payments",
+    items: [{ to: "/payments", label: "Payments" }],
+  },
+  {
+    heading: "Accounting",
+    prefix: "/accounting",
+    items: [{ to: "/accounting", label: "Accounting" }],
+  },
+  {
+    heading: "Treasury",
+    prefix: "/treasury",
+    items: [{ to: "/treasury", label: "Treasury" }],
   },
   {
     heading: "Warehouse",

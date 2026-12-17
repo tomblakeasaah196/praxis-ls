@@ -130,7 +130,7 @@ function pictureAllowed(guide, slug, file, reader) {
   return Boolean(cut && cut.shots.includes(`${m[1]}.${m[2]}`));
 }
 
-/** `/finance/journals?tab=x` → { path, tab } */
+/** `/accounting/journals?tab=x` → { path, tab } */
 function splitRoute(route) {
   const [path, query = ""] = String(route || "").split("?");
   const tab = new URLSearchParams(query).get("tab");

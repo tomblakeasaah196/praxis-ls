@@ -13,7 +13,7 @@ module.exports = {
   key: "proforma",
   label_en: "Proforma",
   label_fr: "Facture proforma",
-  target: "/finance/proforma/new",
+  target: "/billing/proformas/new",
   appliesTo: (f) => Boolean(f.client_id),
   fields: [
     { field: "client_id", label: "Client", why: "this thread is not bound to a client" },

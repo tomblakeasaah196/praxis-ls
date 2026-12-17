@@ -57,7 +57,7 @@ export function Briefing({
       n: unpostedJournals,
       one: "unposted journal",
       many: "unposted journals",
-      to: "/finance/journals",
+      to: "/accounting/journals",
     },
     // A count from a module the reader cannot open is not shown at all (owner
     // decision 08/12/2026): not as a link, and not as text either.

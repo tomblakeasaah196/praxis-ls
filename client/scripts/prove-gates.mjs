@@ -72,7 +72,7 @@ const CASES = [
     defect: "audit 17 Nov 2026 — New invoice on the Control Tower, for every role",
     cmd: ["npm", ["run", "check:access"]],
     file: "src/features/dashboard/components/tower-hero.tsx",
-    from: '{canOpen("/finance/invoices") && (',
+    from: '{canOpen("/billing/invoices") && (',
     to: "{true && (",
   },
   {

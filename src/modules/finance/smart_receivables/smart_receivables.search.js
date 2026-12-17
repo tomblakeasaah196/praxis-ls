@@ -12,10 +12,10 @@ module.exports = recordProvider({
   type: "receipt",
   module: "MOD-52",
   label: { en: "Receipts", fr: "Encaissements" },
-  route: "/finance/receivables",
+  route: "/billing/invoices?view=ageing",
   from: "payment_receipt r LEFT JOIN client_master c ON c.client_id = r.client_id LEFT JOIN treasury_account t ON t.treasury_account_id = r.treasury_account_id",
   columns: ["c.name", "t.label"],
   select: "r.receipt_id AS id, NULL AS ref, c.name AS title, NULLIF(concat_ws(' · ', t.label, r.method), '') AS sub, r.status AS status, r.amount AS amount, t.currency AS currency, r.received_on AS date",
   order: "r.received_on DESC",
-  url: (r) => `/finance/receivables?focus=${encodeURIComponent(r.id)}`,
+  url: (r) => `/billing/invoices?view=ageing&focus=${encodeURIComponent(r.id)}`,
 });

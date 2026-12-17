@@ -22,7 +22,7 @@
     "/login",
     "/",
     "/operations",
-    "/finance",
+    "/billing",
     "/help"
   ],
   "chapters": [
@@ -611,7 +611,7 @@
       "start": 350.15,
       "end": 356.38,
       "chapter": 7,
-      "route": "/finance",
+      "route": "/billing",
       "fr": "«Transact» contient la finance, avec «Invoices», «Receivables», «Journals» et «Statements».",
       "en": "Transact holds finance, with Invoices, Receivables, Journals and Statements."
     },
@@ -619,7 +619,7 @@
       "start": 357.08,
       "end": 362.85,
       "chapter": 7,
-      "route": "/finance",
+      "route": "/billing",
       "fr": "«Configure» range les données de base, «Empower» les équipes, et «Engage» les ventes.",
       "en": "Configure holds the master data, Empower the people, and Engage the sales."
     },

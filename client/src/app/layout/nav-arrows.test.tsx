@@ -38,7 +38,7 @@ function Harness() {
           <nav>
             <Link to="/operations/files">Files</Link>
             <Link to="/operations/files?focus=abc">Open dossier</Link>
-            <Link to="/finance/invoices">Invoices</Link>
+            <Link to="/billing/invoices">Invoices</Link>
           </nav>
           <Routes>
             <Route path="/operations/files" element={<DossierScreen />} />

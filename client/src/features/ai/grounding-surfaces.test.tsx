@@ -64,14 +64,14 @@ describe("the grounding footer", () => {
     renderTurn(
       turn({
         sources: [
-          { label: "Invoices · 2", href: "/finance/invoices", kind: "record" },
+          { label: "Invoices · 2", href: "/billing/invoices", kind: "record" },
         ],
       }),
     );
 
     expect(screen.getByText("Based on")).toBeInTheDocument();
     const chip = screen.getByRole("link", { name: /Invoices · 2/ });
-    expect(chip).toHaveAttribute("href", "/finance/invoices");
+    expect(chip).toHaveAttribute("href", "/billing/invoices");
   });
 
   it("stays absent when the turn cited nothing, rather than drawing an empty rule", () => {
@@ -80,13 +80,13 @@ describe("the grounding footer", () => {
   });
 
   it("lets a backend source override a link the model happened to write", () => {
-    // Both describe /finance/invoices. The backend's wins because it carries the
+    // Both describe /billing/invoices. The backend's wins because it carries the
     // permission the read was made under; prose only carries what was mentioned.
     renderTurn(
       turn({
-        text: "See [the list](/finance/invoices).",
+        text: "See [the list](/billing/invoices).",
         sources: [
-          { label: "Invoices · 12", href: "/finance/invoices", kind: "record" },
+          { label: "Invoices · 12", href: "/billing/invoices", kind: "record" },
         ],
       }),
     );
@@ -134,12 +134,12 @@ describe("the right pane's Sources and Record tabs", () => {
   const sources = [
     {
       label: "Invoices · 2",
-      href: "/finance/invoices",
+      href: "/billing/invoices",
       kind: "record" as const,
     },
     {
       label: "Receivables",
-      href: "/finance/receivables",
+      href: "/billing/invoices?view=ageing",
       kind: "report" as const,
     },
   ];
@@ -182,11 +182,11 @@ describe("the right pane's Sources and Record tabs", () => {
     expect(screen.getByText("Lives On")).toBeInTheDocument();
     // Neither the raw address nor the registry's developer note is printed
     // (audit A11): a person reads the screen's name and an Open button.
-    expect(screen.queryByText("/finance/invoices")).toBeNull();
+    expect(screen.queryByText("/billing/invoices")).toBeNull();
     expect(screen.queryByText(/What that screen is for/)).toBeNull();
     expect(screen.getByRole("link", { name: /^Open / })).toHaveAttribute(
       "href",
-      "/finance/invoices",
+      "/billing/invoices",
     );
   });
 });

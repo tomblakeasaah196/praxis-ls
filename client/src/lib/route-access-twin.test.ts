@@ -97,7 +97,8 @@ describe("the server twin and the client agree", () => {
       const client = moduleForPath(r.split("?")[0]);
       if (server !== client) differ.push(`${r}: server ${String(server)}, client ${String(client)}`);
       const sg = routeAccess.gatingModulesForPath(model, r);
-      const cg = gatingModulesForPath(r.split("?")[0]);
+      // A `?view=` names a view, and a link to one gates on its module alone.
+      const cg = gatingModulesForPath(r);
       if (JSON.stringify(sg) !== JSON.stringify(cg)) differ.push(`${r}: server [${sg}], client [${cg}]`);
     }
     expect(differ).toEqual([]);
@@ -106,7 +107,7 @@ describe("the server twin and the client agree", () => {
   it.each(Object.keys(ROLES))("on what %s may open", (name) => {
     const access = ROLES[name];
     const differ = ROUTES.filter(
-      (r) => routeAccess.canOpenRoute(access, r, model) !== canOpenRoute(access, r.split("?")[0]),
+      (r) => routeAccess.canOpenRoute(access, r, model) !== canOpenRoute(access, r),
     );
     expect(differ).toEqual([]);
   });

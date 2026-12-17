@@ -33,11 +33,11 @@ const RESERVED_BASES = new Set([
   // outside the ERP's shell
   "login", "reset-password", "sign", "v", "verify", "privacy", "terms",
   // the ERP's sections
-  "ai", "ai-control", "appearance", "approvals", "audit", "commercial", "comms", "control",
-  "costing", "documents", "finance", "fleet", "godmode", "governance", "help",
+  "accounting", "ai", "ai-control", "appearance", "approvals", "audit", "billing", "commercial",
+  "comms", "control", "costing", "documents", "finance", "fleet", "godmode", "governance", "help",
   "hr", "library", "master", "my-appearance", "my-hr", "notifications", "operations",
-  "procurement", "sales", "security", "self-service", "settings", "support",
-  "vault", "wms", "workflows", "workspace",
+  "payments", "procurement", "sales", "security", "self-service", "settings", "support",
+  "treasury", "vault", "wms", "workflows", "workspace",
   // served by the API or the build
   "api", "media", "assets", "public-assets", "icons", "portal",
   "robots.txt", "sitemap.xml", "manifest.webmanifest",

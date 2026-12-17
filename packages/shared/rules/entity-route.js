@@ -82,7 +82,7 @@ const DETAIL = {
   transit_order: { prefix: "/operations/transit-orders/" },
   delivery_note: { prefix: "/operations/delivery-notes/" },
   costing: { prefix: "/costing/costing/" },
-  cash_request: { prefix: "/costing/cash-requests/" },
+  cash_request: { prefix: "/payments/requests/" },
   corporate_entity: { prefix: "/master/corporate-entities/" },
   treasury_account: { prefix: "/master/treasury-accounts/" },
   // A candidate's own page (14760): an @mention, a booked interview and a
@@ -138,22 +138,22 @@ function build(spec, id) {
  */
 const SECTION = {
   // Finance
-  invoice: "/finance/invoices",
-  final_invoice: "/finance/invoices",
-  proforma: "/finance/proformas",
-  payment: "/finance/receivables",
-  credit_note: "/finance/credit-notes",
-  journal_entry: "/finance/journals",
-  accounting_period: "/finance/journals",
-  tax_declaration: "/finance/tax",
-  asset: "/finance/assets",
+  invoice: "/billing/invoices",
+  final_invoice: "/billing/invoices",
+  proforma: "/billing/proformas",
+  payment: "/billing/invoices?view=ageing",
+  credit_note: "/billing/credit-notes",
+  journal_entry: "/accounting/journals",
+  accounting_period: "/accounting/journals",
+  tax_declaration: "/accounting/tax",
+  asset: "/accounting/assets",
   // Sales & CRM
   contact_enquiry: "/sales/enquiries",
   // Procurement
   purchase_request: "/procurement/purchase-requests",
   purchase_order: "/procurement/purchase-orders",
   goods_received: "/procurement/goods-received",
-  supplier_invoice: "/procurement/supplier-invoices",
+  supplier_invoice: "/payments/payables",
   // People & HR
   employee: "/hr/employees",
   payroll: "/hr/payroll",

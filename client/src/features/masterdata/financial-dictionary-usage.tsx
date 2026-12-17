@@ -49,9 +49,9 @@ type Tone = React.ComponentProps<typeof Pill>["tone"];
  * documents", so a costing opens the same way from both.
  */
 export const COSTING_ROUTE = "/costing/costing";
-export const CASH_REQUEST_ROUTE = "/costing/cash-requests";
+export const CASH_REQUEST_ROUTE = "/payments/requests";
 export const PURCHASE_ORDER_ROUTE = "/procurement/purchase-orders";
-const INVOICE_ROUTE = "/finance/invoices";
+const INVOICE_ROUTE = "/billing/invoices";
 const EXPENSE_RATES_ROUTE = "/master/expense-rates";
 
 const recordHref = (base: string, id: string) =>
@@ -63,8 +63,8 @@ const focusHref = (base: string, id: string) =>
  *  rows to focus, so they open the list. A `Map` so a type the server adds later
  *  falls through to the invoices list instead of to `undefined`. */
 const INVOICE_TYPE_ROUTE = new Map<string, string>([
-  ["PROFORMA", "/finance/proformas"],
-  ["CREDIT_NOTE", "/finance/credit-notes"],
+  ["PROFORMA", "/billing/proformas"],
+  ["CREDIT_NOTE", "/billing/credit-notes"],
 ]);
 const invoiceHref = (r: api.DictUsageDoc) =>
   INVOICE_TYPE_ROUTE.get(String(r.doc_type)) ??

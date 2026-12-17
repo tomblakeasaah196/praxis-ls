@@ -27,7 +27,8 @@ import type { RibbonFamily } from "./ribbon-model";
  */
 export const DEFAULT_RAIL_PINS = [
   "operations",
-  "finance",
+  // Finance's place, since Finance split into four (Transact restructure).
+  "billing",
   "comms",
   "workspace",
 ];

@@ -90,11 +90,11 @@ describe("the Chat and Mail drawer (COMMS-02)", () => {
   });
 
   it("an open conversation changes the drawer's address, never the page's", () => {
-    renderAt("/finance/invoices?status=open");
+    renderAt("/billing/invoices?status=open");
     act(() => openCommsDrawer("chat"));
     fireEvent.click(screen.getByRole("button", { name: "Open c42" }));
     expect(screen.getByText("Chat screen c42")).toBeInTheDocument();
-    expect(screen.getByTestId("page")).toHaveTextContent("/finance/invoices?status=open");
+    expect(screen.getByTestId("page")).toHaveTextContent("/billing/invoices?status=open");
     expect(getDrawerState().entries.chat).toBe("/comms?channel=c42");
   });
 

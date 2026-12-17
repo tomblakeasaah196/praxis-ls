@@ -570,15 +570,15 @@ describe("a direct URL into a module you cannot see", () => {
     const mounted = vi.fn();
 
     renderShell(
-      <RouteAccessGate pathname="/finance/invoices">
+      <RouteAccessGate pathname="/billing/invoices">
         <Screen onMount={mounted} />
       </RouteAccessGate>,
-      "/finance/invoices",
+      "/billing/invoices",
     );
 
     // One <h1>, and it names the module's area rather than saying "403".
     const heading = await screen.findByRole("heading", { level: 1 });
-    expect(heading).toHaveTextContent(/Finance is not part of your access/i);
+    expect(heading).toHaveTextContent(/Billing is not part of your access/i);
     expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
   });
 
@@ -592,10 +592,10 @@ describe("a direct URL into a module you cannot see", () => {
     const mounted = vi.fn();
 
     renderShell(
-      <RouteAccessGate pathname="/finance/invoices">
+      <RouteAccessGate pathname="/billing/invoices">
         <Screen onMount={mounted} />
       </RouteAccessGate>,
-      "/finance/invoices",
+      "/billing/invoices",
     );
 
     await screen.findByRole("heading", { level: 1 });
@@ -606,10 +606,10 @@ describe("a direct URL into a module you cannot see", () => {
   it("names the module and explains what it is for, without a figure from it", async () => {
     server.current = WAREHOUSE;
     renderShell(
-      <RouteAccessGate pathname="/finance/invoices">
+      <RouteAccessGate pathname="/billing/invoices">
         <p>screen</p>
       </RouteAccessGate>,
-      "/finance/invoices",
+      "/billing/invoices",
     );
 
     await screen.findByRole("heading", { level: 1 });
@@ -623,10 +623,10 @@ describe("a direct URL into a module you cannot see", () => {
   it("lets the screen through when the grant is there", async () => {
     server.current = grant({ transact: ["MOD-51"] });
     renderShell(
-      <RouteAccessGate pathname="/finance/invoices">
+      <RouteAccessGate pathname="/billing/invoices">
         <p>the finance ledger</p>
       </RouteAccessGate>,
-      "/finance/invoices",
+      "/billing/invoices",
     );
     expect(await screen.findByText("the finance ledger")).toBeInTheDocument();
   });
@@ -636,10 +636,10 @@ describe("a direct URL into a module you cannot see", () => {
     // would collapse the content column.
     server.pending = true;
     const { container } = renderShell(
-      <RouteAccessGate pathname="/finance/invoices">
+      <RouteAccessGate pathname="/billing/invoices">
         <p>the finance ledger</p>
       </RouteAccessGate>,
-      "/finance/invoices",
+      "/billing/invoices",
     );
     expect(screen.queryByText("the finance ledger")).toBeNull();
     expect(container.querySelectorAll(".animate-pulse").length).toBeGreaterThan(
@@ -650,10 +650,10 @@ describe("a direct URL into a module you cannot see", () => {
   it("is axe-clean", async () => {
     server.current = WAREHOUSE;
     const { container } = renderShell(
-      <RouteAccessGate pathname="/finance/invoices">
+      <RouteAccessGate pathname="/billing/invoices">
         <p>screen</p>
       </RouteAccessGate>,
-      "/finance/invoices",
+      "/billing/invoices",
     );
     await screen.findByRole("heading", { level: 1 });
     expect(await axe(container)).toHaveNoViolations();
@@ -680,7 +680,7 @@ describe("being put back somewhere you may not open", () => {
       <RouteAccessGate pathname={location.pathname}>
         <Routes>
           <Route path="/" element={<p>my own home</p>} />
-          <Route path="/finance/invoices" element={<p>the finance ledger</p>} />
+          <Route path="/billing/invoices" element={<p>the finance ledger</p>} />
         </Routes>
       </RouteAccessGate>
     );
@@ -704,7 +704,7 @@ describe("being put back somewhere you may not open", () => {
 
   it("SENDS THEM HOME, WITH NO REFUSAL, when sign-in restored an address that is not theirs", async () => {
     server.current = OPERATIONS; // no MOD-51
-    arriveAt({ pathname: "/finance/invoices", state: { restored: true } });
+    arriveAt({ pathname: "/billing/invoices", state: { restored: true } });
 
     expect(await screen.findByText("my own home")).toBeInTheDocument();
     expect(screen.queryByText(/is not part of your access/i)).not.toBeInTheDocument();
@@ -716,7 +716,7 @@ describe("being put back somewhere you may not open", () => {
     // The restore is the feature: a session that expired mid-task should come
     // back to the task. Only the refusal is what goes.
     server.current = grant({ transact: ["MOD-51"] });
-    arriveAt({ pathname: "/finance/invoices", state: { restored: true } });
+    arriveAt({ pathname: "/billing/invoices", state: { restored: true } });
     expect(await screen.findByText("the finance ledger")).toBeInTheDocument();
   });
 
@@ -724,10 +724,10 @@ describe("being put back somewhere you may not open", () => {
     // No mark: the person asked for this address. Sending them home silently
     // would hide the one screen that says what it is and how to get it.
     server.current = WAREHOUSE;
-    arriveAt({ pathname: "/finance/invoices" });
+    arriveAt({ pathname: "/billing/invoices" });
     expect(
       await screen.findByRole("heading", { level: 1 }),
-    ).toHaveTextContent(/Finance is not part of your access/i);
+    ).toHaveTextContent(/Billing is not part of your access/i);
     expect(screen.queryByText("my own home")).not.toBeInTheDocument();
   });
 });

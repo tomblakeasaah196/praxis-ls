@@ -42,12 +42,12 @@ export type Drill = {
  * drill's ids is a second source of truth waiting for the first divergence.
  */
 export const KPI_ROUTE: Record<string, string> = {
-  revenue: "/finance/invoices",
-  receivables_overdue: "/finance/receivables",
+  revenue: "/billing/invoices",
+  receivables_overdue: "/billing/invoices?view=ageing",
   sla_on_time: "/operations/files",
   fleet_utilisation: "/fleet",
-  proformas_open: "/finance/proformas",
-  journals_unposted: "/finance/journals",
+  proformas_open: "/billing/proformas",
+  journals_unposted: "/accounting/journals",
   files_active: "/operations/files",
   approvals_awaiting: "/control/approvals",
   compliance_open: "/control/compliance-flags",
@@ -68,11 +68,11 @@ export const KPI_ROUTE: Record<string, string> = {
   work_orders_open: "/fleet/work-orders",
   warehouse_occupancy: "/wms",
   // Money and Sales & Procurement (PR-3).
-  cash_collected: "/finance/receivables",
-  payables_overdue: "/finance/debt",
-  cash_requests_awaiting: "/costing/cash-requests",
+  cash_collected: "/billing/invoices?view=ageing",
+  payables_overdue: "/treasury/financing",
+  cash_requests_awaiting: "/payments/requests",
   margin_closed: "/commercial/margin-simulation",
-  dso: "/finance/receivables",
+  dso: "/billing/invoices?view=ageing",
   pipeline_won: "/sales/leads?view=board",
   quote_requests_open: "/sales/leads?view=board",
   pos_in_flight: "/procurement/purchase-orders",

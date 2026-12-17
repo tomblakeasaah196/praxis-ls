@@ -4,7 +4,7 @@
  * THE CASE THAT MATTERS IS THE DETAIL PAGE. The registry lookup the ribbon uses
  * is an exact match, which is correct for it (it only ever asks about routes it
  * built from the registry) and silently wrong here: the URL bar produces
- * `/finance/invoices/8f2c…`, an exact lookup finds no entry, "no entry" means
+ * `/billing/invoices/8f2c…`, an exact lookup finds no entry, "no entry" means
  * ungated, and every detail page in the product becomes a hole in the gate. So
  * the prefix behaviour is not a convenience — it is the reason this function
  * exists rather than a call to `moduleForRoute`.
@@ -37,21 +37,21 @@ const user = (modules: string[], isCeo = false): NavAccess => ({
 
 describe("moduleForPath", () => {
   it("resolves a registered screen to its module", () => {
-    expect(moduleForPath("/finance/invoices")).toBe("MOD-51");
+    expect(moduleForPath("/billing/invoices")).toBe("MOD-51");
   });
 
   it("resolves a DETAIL path under a registered screen", () => {
     expect(
-      moduleForPath("/finance/invoices/8f2c1d40-0000-4000-8000-000000000000"),
+      moduleForPath("/billing/invoices/8f2c1d40-0000-4000-8000-000000000000"),
     ).toBe("MOD-51");
   });
 
   it("prefers the longest registered prefix", () => {
-    // `/finance` and `/finance/journals` are both registered and gate different
+    // `/finance` and `/accounting/journals` are both registered and gate different
     // modules. Matching the shorter one first would hand every Finance screen
     // the hub's grant.
-    expect(moduleForPath("/finance/journals")).toBe("MOD-55");
-    expect(moduleForPath("/finance/journals/new")).toBe("MOD-55");
+    expect(moduleForPath("/accounting/journals")).toBe("MOD-55");
+    expect(moduleForPath("/accounting/journals/new")).toBe("MOD-55");
   });
 
   it("matches `/` exactly and never as a prefix", () => {
@@ -62,9 +62,9 @@ describe("moduleForPath", () => {
   });
 
   it("ignores a query string, a hash and a trailing slash", () => {
-    expect(moduleForPath("/finance/invoices?tab=draft")).toBe("MOD-51");
-    expect(moduleForPath("/finance/invoices#row-3")).toBe("MOD-51");
-    expect(moduleForPath("/finance/invoices/")).toBe("MOD-51");
+    expect(moduleForPath("/billing/invoices?tab=draft")).toBe("MOD-51");
+    expect(moduleForPath("/billing/invoices#row-3")).toBe("MOD-51");
+    expect(moduleForPath("/billing/invoices/")).toBe("MOD-51");
   });
 
   it("does not let one route prefix-match a sibling that merely starts the same way", () => {
@@ -95,28 +95,28 @@ describe("a hub landing page is gated by its sections, not by one module", () =>
    * offering Finance to a warehouse role after this whole change.
    */
   it("resolves an unregistered hub to the modules of its sections", () => {
-    expect(moduleForPath("/finance")).toBeUndefined();
-    const mods = gatingModulesForPath("/finance");
+    expect(moduleForPath("/accounting")).toBeUndefined();
+    const mods = gatingModulesForPath("/accounting");
     expect(mods.length).toBeGreaterThan(1);
-    expect(mods).toContain("MOD-51");
+    expect(mods).toContain("MOD-55");
   });
 
   it("opens the hub for a user who holds ANY of them", () => {
-    // A user with only Journals must still reach Finance — the ribbon already
+    // A user with only Journals must still reach Accounting: the ribbon already
     // shows them that tab, and a hub they cannot open with a section they can
     // read is a contradiction the user experiences as a bug.
-    expect(canOpenRoute(user(["MOD-55"]), "/finance")).toBe(true);
+    expect(canOpenRoute(user(["MOD-55"]), "/accounting")).toBe(true);
   });
 
   it("refuses the hub for a user who holds none", () => {
-    expect(canOpenRoute(user(["MOD-33", "MOD-35"]), "/finance")).toBe(false);
+    expect(canOpenRoute(user(["MOD-33", "MOD-35"]), "/accounting")).toBe(false);
   });
 
   it("still gates the sections individually", () => {
     // Reaching the hub is not reaching everything in it.
-    expect(canOpenRoute(user(["MOD-55"]), "/finance")).toBe(true);
-    expect(canOpenRoute(user(["MOD-55"]), "/finance/invoices")).toBe(false);
-    expect(canOpenRoute(user(["MOD-55"]), "/finance/journals")).toBe(true);
+    expect(canOpenRoute(user(["MOD-55"]), "/accounting")).toBe(true);
+    expect(canOpenRoute(user(["MOD-55"]), "/billing/invoices")).toBe(false);
+    expect(canOpenRoute(user(["MOD-55"]), "/accounting/journals")).toBe(true);
   });
 
   it("applies to every hub, not just the one that was noticed", () => {
@@ -184,31 +184,42 @@ describe("a person's own account page needs no module grant", () => {
  */
 describe("the four Finance screens are gated by their own module", () => {
   it.each([
-    ["/finance/journals", "MOD-55"],
-    ["/finance/receivables", "MOD-52"],
-    ["/finance/chart-of-accounts", "MOD-06"],
-    ["/finance/proformas", "MOD-50"],
+    ["/accounting/journals", "MOD-55"],
+    ["/billing/invoices?view=ageing", "MOD-52"],
+    ["/accounting/chart-of-accounts", "MOD-06"],
+    ["/billing/proformas", "MOD-50"],
   ])("%s is %s", (route, module) => {
-    expect(moduleForPath(route)).toBe(module);
+    expect(gatingModulesForPath(route)).toEqual([module]);
   });
 
+  // Receivables is the Invoices tab's Ageing view since 17/12/2026: a link to
+  // the view gates on the view's module, the page on both.
+  it("gates the Ageing view on MOD-52 alone, and its page on either", () => {
+    expect(canOpenRoute(user(["MOD-52"]), "/billing/invoices?view=ageing")).toBe(true);
+    expect(canOpenRoute(user(["MOD-51"]), "/billing/invoices?view=ageing")).toBe(false);
+    expect(canOpenRoute(user(["MOD-52"]), "/billing/invoices")).toBe(true);
+    expect(canOpenRoute(user(["MOD-51"]), "/billing/invoices")).toBe(true);
+  });
+
+
+
   it("a Journal Entries grant opens Journals, and a Financial Dictionary grant does not", () => {
-    expect(canOpenRoute(user(["MOD-55"]), "/finance/journals")).toBe(true);
-    expect(canOpenRoute(user(["MOD-05"]), "/finance/journals")).toBe(false);
+    expect(canOpenRoute(user(["MOD-55"]), "/accounting/journals")).toBe(true);
+    expect(canOpenRoute(user(["MOD-05"]), "/accounting/journals")).toBe(false);
   });
 });
 
 describe("canOpenRoute", () => {
   it("allows a granted module", () => {
-    expect(canOpenRoute(user(["MOD-51"]), "/finance/invoices")).toBe(true);
+    expect(canOpenRoute(user(["MOD-51"]), "/billing/invoices")).toBe(true);
   });
 
   it("refuses one the user does not hold", () => {
-    expect(canOpenRoute(user(["MOD-33"]), "/finance/invoices")).toBe(false);
+    expect(canOpenRoute(user(["MOD-33"]), "/billing/invoices")).toBe(false);
   });
 
   it("refuses the detail page too, not only the list", () => {
-    expect(canOpenRoute(user(["MOD-33"]), "/finance/invoices/8f2c")).toBe(
+    expect(canOpenRoute(user(["MOD-33"]), "/billing/invoices/8f2c")).toBe(
       false,
     );
   });
@@ -216,7 +227,7 @@ describe("canOpenRoute", () => {
   it("lets a CEO with no grant rows through, because rbac.js does", () => {
     // The shell must agree with the enforcement path. Resolving from grants
     // alone locks a CEO out of an application that permits them everything.
-    expect(canOpenRoute(user([], true), "/finance/invoices")).toBe(true);
+    expect(canOpenRoute(user([], true), "/billing/invoices")).toBe(true);
   });
 
   it("allows an ungated route to anyone", () => {
@@ -231,7 +242,7 @@ describe("canOpenRoute", () => {
   });
 
   it("compares module keys case-insensitively", () => {
-    expect(canOpenRoute(user(["mod-51"]), "/finance/invoices")).toBe(true);
+    expect(canOpenRoute(user(["mod-51"]), "/billing/invoices")).toBe(true);
   });
 });
 
@@ -252,6 +263,15 @@ describe("D4: Treasury needs more than the pickers' view", () => {
 
   it("a reader whose actions are unknown is offered it, as everywhere", () => {
     expect(canOpenRoute(reader(["MOD-09"]), "/master/treasury-accounts")).toBe(true);
+  });
+
+  // Treasury › Accounts shows every balance, so it asks what the Master Data
+  // list asks (TRX-61, 17/12/2026).
+  it("holds Treasury › Accounts to the same rule", () => {
+    const sales = reader(["MOD-09", "MOD-29"], { "MOD-29": ["create"] });
+    expect(canOpenRoute(sales, "/treasury/accounts")).toBe(false);
+    expect(canOpenRoute(reader(["MOD-09"], { "MOD-09": ["edit"] }), "/treasury/accounts")).toBe(true);
+    expect(canOpenRoute(reader(["MOD-09", "MOD-55"], {}), "/treasury/accounts")).toBe(true);
   });
 
   it("other Master Data pages are untouched", () => {

@@ -123,6 +123,33 @@ export const ProcurementIcon = (p: IP) => (
     <path d="M3 4h2l2.4 12h10L20 8H6" />
   </svg>
 );
+/** Billing: a bill with its lines, what a client is asked to pay. */
+export const BillingIcon = (p: IP) => (
+  <svg {...sic(p)}>
+    <path d="M6 3h12v18l-3-2-3 2-3-2-3 2z" />
+    <path d="M9 8h6M9 12h6M9 16h3" />
+  </svg>
+);
+/** Payments: money going out of the company, an arrow leaving a tray. */
+export const PaymentsIcon = (p: IP) => (
+  <svg {...sic(p)}>
+    <path d="M4 14v5h16v-5" />
+    <path d="M12 15V4M8 8l4-4 4 4" />
+  </svg>
+);
+/** Accounting: the ledger, an open book with ruled columns. */
+export const AccountingIcon = (p: IP) => (
+  <svg {...sic(p)}>
+    <rect x="4" y="3" width="16" height="18" rx="2" />
+    <path d="M12 3v18M7 8h2M7 12h2M15 8h2M15 12h2" />
+  </svg>
+);
+/** Treasury: the bank, where the money is held. */
+export const TreasuryIcon = (p: IP) => (
+  <svg {...sic(p)}>
+    <path d="M3 9l9-5 9 5M4 20h16M6 10v8M10 10v8M14 10v8M18 10v8" />
+  </svg>
+);
 export const CostingIcon = (p: IP) => (
   <svg {...sic(p)}>
     <rect x="5" y="3" width="14" height="18" rx="2" />
@@ -195,7 +222,12 @@ export const AREA_ICON: Record<string, (p: IP) => React.JSX.Element> = {
   Operations: OperationsIcon,
   Procurement: ProcurementIcon,
   Costing: CostingIcon,
+  // Transact's own mark; its four areas each have theirs (TRX-20).
   Finance: FinanceIcon,
+  Billing: BillingIcon,
+  Payments: PaymentsIcon,
+  Accounting: AccountingIcon,
+  Treasury: TreasuryIcon,
   Warehouse: WarehouseIcon,
   Fleet: FleetIcon,
   "People & HR": HrIcon,

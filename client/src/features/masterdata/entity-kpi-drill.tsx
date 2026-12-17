@@ -59,7 +59,7 @@ export type EntityKpiKind = "shareholders" | "employees" | "subsidiaries" | "jou
 
 const ENTITY_ROUTE = "/master/corporate-entities";
 const EMPLOYEES_ROUTE = "/hr/employees";
-const JOURNALS_ROUTE = "/finance/journals";
+const JOURNALS_ROUTE = "/accounting/journals";
 
 /** The roster is read in one page; the module's own list takes it from there. */
 const DRILL_LIMIT = 200;

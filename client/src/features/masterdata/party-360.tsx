@@ -80,10 +80,10 @@ import {
 // where a human reference is all that is on hand.
 const MODULE_ROUTE = {
   dossier: "/operations/files",
-  invoice: "/finance/invoices",
-  receipt: "/finance/receivables",
+  invoice: "/billing/invoices",
+  receipt: "/billing/invoices?view=ageing",
   po: "/procurement/purchase-orders",
-  supplier_invoice: "/procurement/supplier-invoices",
+  supplier_invoice: "/payments/payables",
 } as const;
 const focusHref = (route: string, id?: string | null) =>
   id ? `${route}?focus=${encodeURIComponent(id)}` : route;

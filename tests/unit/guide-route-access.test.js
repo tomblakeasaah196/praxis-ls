@@ -25,10 +25,10 @@ const canOpen = (u, p) => ra.canOpenRoute(u, p, model);
 
 describe("moduleForPath (server twin)", () => {
   it("resolves a registered screen, a detail path and the longest prefix", () => {
-    expect(moduleForPath("/finance/invoices")).toBe("MOD-51");
-    expect(moduleForPath("/finance/invoices/8f2c1d40-0000-4000-8000-000000000000")).toBe("MOD-51");
-    expect(moduleForPath("/finance/journals")).toBe("MOD-55");
-    expect(moduleForPath("/finance/journals/new")).toBe("MOD-55");
+    expect(moduleForPath("/billing/invoices")).toBe("MOD-51");
+    expect(moduleForPath("/billing/invoices/8f2c1d40-0000-4000-8000-000000000000")).toBe("MOD-51");
+    expect(moduleForPath("/accounting/journals")).toBe("MOD-55");
+    expect(moduleForPath("/accounting/journals/new")).toBe("MOD-55");
   });
 
   it("matches `/` exactly and never as a prefix", () => {
@@ -37,9 +37,9 @@ describe("moduleForPath (server twin)", () => {
   });
 
   it("ignores a query string, a hash and a trailing slash", () => {
-    expect(moduleForPath("/finance/invoices?tab=draft")).toBe("MOD-51");
-    expect(moduleForPath("/finance/invoices#row-3")).toBe("MOD-51");
-    expect(moduleForPath("/finance/invoices/")).toBe("MOD-51");
+    expect(moduleForPath("/billing/invoices?tab=draft")).toBe("MOD-51");
+    expect(moduleForPath("/billing/invoices#row-3")).toBe("MOD-51");
+    expect(moduleForPath("/billing/invoices/")).toBe("MOD-51");
   });
 
   it("does not let a route prefix-match a sibling that starts the same way", () => {
@@ -56,13 +56,13 @@ describe("moduleForPath (server twin)", () => {
 
 describe("a hub landing page is gated by its sections (server twin)", () => {
   it("resolves an unregistered hub to its sections' modules, disjunctively", () => {
-    expect(moduleForPath("/finance")).toBeUndefined();
-    expect(gating("/finance").length).toBeGreaterThan(1);
-    expect(gating("/finance")).toContain("MOD-51");
-    expect(canOpen(user(["MOD-55"]), "/finance")).toBe(true);
-    expect(canOpen(user(["MOD-33", "MOD-35"]), "/finance")).toBe(false);
-    expect(canOpen(user(["MOD-55"]), "/finance/invoices")).toBe(false);
-    expect(canOpen(user(["MOD-55"]), "/finance/journals")).toBe(true);
+    expect(moduleForPath("/accounting")).toBeUndefined();
+    expect(gating("/accounting").length).toBeGreaterThan(1);
+    expect(gating("/accounting")).toContain("MOD-55");
+    expect(canOpen(user(["MOD-55"]), "/accounting")).toBe(true);
+    expect(canOpen(user(["MOD-33", "MOD-35"]), "/accounting")).toBe(false);
+    expect(canOpen(user(["MOD-55"]), "/billing/invoices")).toBe(false);
+    expect(canOpen(user(["MOD-55"]), "/accounting/journals")).toBe(true);
     expect(canOpen(user(["MOD-51"]), "/wms")).toBe(false);
     expect(canOpen(user(["MOD-35"]), "/wms")).toBe(true);
   });
@@ -82,7 +82,8 @@ describe("a hub landing page is gated by its sections (server twin)", () => {
     const src = stripComments(fs.readFileSync(path.join(ROOT, "client/src/app/layout/areas.ts"), "utf8"));
     const literals = (src.match(/basePath:\s*"/g) || []).length;
     expect(model.areas).toHaveLength(literals);
-    expect(model.areas.find((a) => a.key === "finance").sections.length).toBeGreaterThan(5);
+    expect(model.areas.find((a) => a.key === "accounting").sections.length).toBe(5);
+    expect(model.areas.find((a) => a.key === "finance")).toBeUndefined();
   });
 });
 
@@ -111,24 +112,31 @@ describe("own account and record-granted pages (server twin)", () => {
 
 describe("canOpenRoute (server twin)", () => {
   it.each([
-    ["/finance/journals", "MOD-55"],
-    ["/finance/receivables", "MOD-52"],
-    ["/finance/chart-of-accounts", "MOD-06"],
-    ["/finance/proformas", "MOD-50"],
+    ["/accounting/journals", "MOD-55"],
+    ["/billing/invoices?view=ageing", "MOD-52"],
+    ["/accounting/chart-of-accounts", "MOD-06"],
+    ["/billing/proformas", "MOD-50"],
   ])("%s is gated by %s", (route, module) => {
-    expect(moduleForPath(route)).toBe(module);
+    expect(gating(route)).toEqual([module]);
+  });
+
+  // Receivables is the Invoices tab's Ageing view since 17/12/2026.
+  it("gates a link to the Ageing view on MOD-52, and the Invoices page on either", () => {
+    expect(canOpen(user(["MOD-52"]), "/billing/invoices?view=ageing")).toBe(true);
+    expect(canOpen(user(["MOD-51"]), "/billing/invoices?view=ageing")).toBe(false);
+    expect(gating("/billing/invoices")).toEqual(["MOD-51", "MOD-52"]);
   });
 
   it("allows a granted module and refuses another, detail pages too", () => {
-    expect(canOpen(user(["MOD-51"]), "/finance/invoices")).toBe(true);
-    expect(canOpen(user(["MOD-33"]), "/finance/invoices")).toBe(false);
-    expect(canOpen(user(["MOD-33"]), "/finance/invoices/8f2c")).toBe(false);
-    expect(canOpen(user(["MOD-55"]), "/finance/journals")).toBe(true);
-    expect(canOpen(user(["MOD-05"]), "/finance/journals")).toBe(false);
+    expect(canOpen(user(["MOD-51"]), "/billing/invoices")).toBe(true);
+    expect(canOpen(user(["MOD-33"]), "/billing/invoices")).toBe(false);
+    expect(canOpen(user(["MOD-33"]), "/billing/invoices/8f2c")).toBe(false);
+    expect(canOpen(user(["MOD-55"]), "/accounting/journals")).toBe(true);
+    expect(canOpen(user(["MOD-05"]), "/accounting/journals")).toBe(false);
   });
 
   it("lets a CEO with no grant rows through, as rbac.js does", () => {
-    expect(canOpen(user([], true), "/finance/invoices")).toBe(true);
+    expect(canOpen(user([], true), "/billing/invoices")).toBe(true);
   });
 
   it("opens an ungated and an unregistered route to anyone", () => {
@@ -137,7 +145,7 @@ describe("canOpenRoute (server twin)", () => {
   });
 
   it("compares keys case-insensitively", () => {
-    expect(canOpen(user(["mod-51"]), "/finance/invoices")).toBe(true);
+    expect(canOpen(user(["mod-51"]), "/billing/invoices")).toBe(true);
   });
 });
 

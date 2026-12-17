@@ -157,6 +157,36 @@ export const accountSummary = () =>
   tenant<AccountSummary>("/treasury-accounts/summary");
 
 /**
+ * Transact › Treasury › Accounts, the position board (TRX-61). Read from the
+ * ledger exactly as each account's 360 reads its balance; nothing is stored.
+ */
+export type AccountPosition = {
+  treasury_account_id: string;
+  label: string;
+  kind: "BANK" | "CASH" | "MOMO" | string;
+  category_label: string | null;
+  coa_code: string | null;
+  currency: string;
+  bank_name: string | null;
+  momo_network: string | null;
+  is_primary: boolean;
+  float_limit: number | null;
+  balance: number;
+  /** The latest approved reconciliation, or a cash box's latest attested count. */
+  last_reconciled_on: string | null;
+  /** The gap left at that date; null when never reconciled. */
+  reconciled_gap: number | null;
+};
+export type Positions = {
+  accounts: AccountPosition[];
+  /** Cash handed to people as advances, still the company's (581). */
+  held_in_advances: number;
+  /** Money between two of the company's accounts (585). */
+  in_transit: number;
+};
+export const accountPositions = () => tenant<Positions>("/treasury-accounts/positions");
+
+/**
  * What a governed action answers in LIVE (owner decision D2): Verify, a bank
  * identity change, Set Primary and Deactivate wait for the Treasury chain.
  * `sentForApproval()` in features/masterdata/pending-changes reads it.

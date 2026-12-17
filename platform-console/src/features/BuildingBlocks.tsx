@@ -38,7 +38,7 @@ const WINDOWS = [
 const FAULTS = [
   { msg: "Error: connect ECONNREFUSED 127.0.0.1:5432", where: "Worker, job schedule", level: "error", today: 0, total: 2, people: 0, seen: "26/11/2026 07:39", fixed: true },
   { msg: "ValidationError: MAIL_AUTH_FAILED: password", where: "API, POST /mailbox/connection", level: "form", today: 3, total: 11, people: 2, seen: "03/12/2026 08:12", fixed: false },
-  { msg: "TypeError: Cannot read properties of undefined (reading 'id')", where: "Browser, /finance/invoices", level: "fatal", today: 1, total: 1, people: 1, seen: "03/12/2026 09:02", fixed: false },
+  { msg: "TypeError: Cannot read properties of undefined (reading 'id')", where: "Browser, /billing/invoices", level: "fatal", today: 1, total: 1, people: 1, seen: "03/12/2026 09:02", fixed: false },
 ];
 
 export function BuildingBlocks() {

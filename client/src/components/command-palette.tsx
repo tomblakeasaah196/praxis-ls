@@ -147,7 +147,7 @@ const ClockIcon = (p: IP) => (
 const JUMP: { to: string; label: string; Icon: (p: IP) => React.JSX.Element }[] = [
   { to: "/", label: "Control Tower", Icon: TowerIcon },
   { to: "/operations", label: "Operations", Icon: FolderIcon },
-  { to: "/finance", label: "Finance & Treasury", Icon: CardIcon },
+  { to: "/billing", label: "Billing", Icon: CardIcon },
   { to: "/fleet", label: "Fleet", Icon: FleetIcon },
   { to: "/wms", label: "Warehouse", Icon: BoxIcon },
 ];
@@ -271,8 +271,8 @@ export function CommandPalette({ open, groups, onClose }: { open: boolean; group
   const actions: Row[] = React.useMemo(() => {
     const base = [
       { key: "act:new-dossier", label: tr("New operations file"), Icon: PlusIcon, to: "/operations" },
-      { key: "act:new-invoice", label: tr("New invoice"), Icon: FileTextIcon, to: "/finance" },
-      { key: "act:file-tax", label: tr("File a tax return"), Icon: TaxIcon, to: "/finance/tax" },
+      { key: "act:new-invoice", label: tr("New invoice"), Icon: FileTextIcon, to: "/billing/invoices" },
+      { key: "act:file-tax", label: tr("File a tax return"), Icon: TaxIcon, to: "/accounting/tax" },
       { key: "act:messages", label: tr("Open Messages"), Icon: ChatIcon, to: "/comms" },
     ]
       .filter((a) => canOpen(a.to))

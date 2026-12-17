@@ -26,7 +26,7 @@ TEST ([LIVE and TEST](#gs-live-test)).
 | Your network, live or test | Which data the screen shows. In TEST the word is orange |
 | The line under it | How many operations files are in motion, and how many tasks are awaiting your approval. Each count shows only when you can open what it counts. The approvals are your own: the ones waiting for your role, for you by name, or for a module you approve |
 | **Operations Files** | Opens [Operations · Files](/operations/files), the full list |
-| **Invoices** | Opens [Finance · Invoices](/finance/invoices) |
+| **Invoices** | Opens [Billing · Invoices](/billing/invoices) |
 | **Meeting View** | The tower full screen, for a meeting ([Meeting View](#ct-meeting-view)) |
 
 A card may ask you to add a passkey, a quicker way to sign in. Press **Dismiss** to hide it, or follow it

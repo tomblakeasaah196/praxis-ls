@@ -80,7 +80,7 @@ describe("check:guide", () => {
   });
 
   it("1: a chapter that does not parse, an id used twice, an unknown area, a stranger in the cast", () => {
-    write("finance.md", "---\ntitle: Finance\narea: treasury\nsummary: x.\n---\n\n## Files again {#ops-files}\n\nText.\n");
+    write("finance.md", "---\ntitle: Finance\narea: cashbook\nsummary: x.\n---\n\n## Files again {#ops-files}\n\nText.\n");
     write("broken.md", "no front matter\n");
     const bad = GOOD.replace("as: brice", "as: somebody");
     write("operations.md", bad);
@@ -88,7 +88,7 @@ describe("check:guide", () => {
     const m = msgs(run());
     expect(m).toMatch(/a chapter opens with front matter/);
     expect(m).toMatch(/#ops-files is already used/);
-    expect(m).toMatch(/area "treasury" is not an areas.ts key/);
+    expect(m).toMatch(/area "cashbook" is not an areas.ts key/);
     expect(m).toMatch(/"somebody" is not in scripts\/video\/cast.js/);
   });
 
@@ -237,7 +237,7 @@ describe("check:guide", () => {
   });
 
   it("knows which code draws a route, from app.tsx", () => {
-    expect(src.screenSources("/finance/journals")).toEqual(["client/src/features/finance"]);
+    expect(src.screenSources("/accounting/journals")).toEqual(["client/src/features/finance"]);
     expect(src.screenSources("/operations/files/8f2c")).toEqual(["client/src/features/operations"]);
     expect(src.screenSources("/help")).toEqual(["client/src/features/help"]);
     expect(src.screenSources("/no/such/screen")).toEqual([]);

@@ -31,7 +31,7 @@ const ENTRIES = [
     badgeKey: "dash.locked",
     tone: "orange",
     icon: "revenue",
-    drillTo: "/finance/invoices",
+    drillTo: "/billing/invoices",
     sensitive_field: null,
   },
   {
@@ -46,7 +46,7 @@ const ENTRIES = [
     badgeKey: "dash.pastDueBadge",
     tone: "warn",
     icon: "overdue",
-    drillTo: "/finance/receivables",
+    drillTo: "/billing/invoices?view=ageing",
     sensitive_field: null,
   },
   {
@@ -61,7 +61,7 @@ const ENTRIES = [
     badgeKey: "dash.proformasOpenBadge",
     tone: "blue",
     icon: "proforma",
-    drillTo: "/finance/proformas",
+    drillTo: "/billing/proformas",
     sensitive_field: null,
   },
   {
@@ -76,7 +76,7 @@ const ENTRIES = [
     badgeKey: "dash.journalsUnpostedBadge",
     tone: "mute",
     icon: "journal",
-    drillTo: "/finance/journals",
+    drillTo: "/accounting/journals",
     sensitive_field: null,
   },
   // Declared now, flipped by PR-3 (the guide's parallel-PR split). A hidden
@@ -93,7 +93,7 @@ const ENTRIES = [
     badgeKey: null,
     tone: "ok",
     icon: "receipt",
-    drillTo: "/finance/receivables",
+    drillTo: "/billing/invoices?view=ageing",
     sensitive_field: null,
   },
   {
@@ -108,7 +108,7 @@ const ENTRIES = [
     badgeKey: "dash.payablesOverdueBadge",
     tone: "warn",
     icon: "overdue",
-    drillTo: "/finance/debt",
+    drillTo: "/treasury/financing",
     sensitive_field: null,
   },
   {
@@ -123,7 +123,7 @@ const ENTRIES = [
     badgeKey: "dash.cashRequestsBadge",
     tone: "bad",
     icon: "approvals",
-    drillTo: "/costing/cash-requests",
+    drillTo: "/payments/requests",
     sensitive_field: null,
   },
   {
@@ -177,7 +177,7 @@ const ENTRIES = [
     badgeKey: null,
     tone: "blue",
     icon: "overdue",
-    drillTo: "/finance/receivables",
+    drillTo: "/billing/invoices?view=ageing",
     sensitive_field: null,
   },
 ];
