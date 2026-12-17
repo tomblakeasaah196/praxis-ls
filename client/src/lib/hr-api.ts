@@ -2733,6 +2733,11 @@ export type AiBreakdown = {
    *  problem and says nothing about the candidate's file; `unreadable` is the
    *  file itself. The panel says something different for each. */
   cv_unread_reason?: "no_provider" | "unreadable";
+  /** An open application (no role of its own) is scored against a role the
+   *  recruiter picked: which one, so the score is never read as a match for
+   *  something else (REC-01). Absent for a candidate on a role. */
+  against_vacancy_id?: string;
+  against_title?: string | null;
 };
 export type VacancyCriterion = {
   vacancy_criterion_id: string;
@@ -2972,7 +2977,8 @@ export const transcribeAnswer = (audioDataUrl: string) =>
 
 /** The FULL read — opens the CV and scores it against the JD and criteria.
  *  Seconds, not milliseconds, and it spends the tenant's AI budget: this is
- *  never called on render, only when somebody presses Score. */
+ *  never called on render, only when somebody presses Score. An open
+ *  application (no role) passes the role it is to be scored against. */
 export const scoreApplicant = (vacancyId: string, applicantId: string) =>
   tenant<Applicant>(`/vacancies/${vacancyId}/applicants/${applicantId}/score`, {
     method: "POST",

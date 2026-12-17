@@ -26,13 +26,9 @@ module.exports = {
   }),
   boardCounts: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.boardCounts(c, req.scope_ids ?? null)) })),
   // Department is a scope (0490). Overrides the generic create/update so the
-  // reference is resolved on the identity client — the scope tree is in the live
-  // schema, `vacancy` is not — and so the text snapshot can't drift from it.
-  // The department is resolved BEFORE the tenant callback opens, not inside it.
-  // `withDepartment` reads the identity schema, and both share one connection —
-  // resolving it inside left the connection pointed at LIVE for the rest of the
-  // callback, which under sandbox meant this handler looked for (and wrote) the
-  // row in the wrong schema. See `withPinned` in middleware/tenant-context.
+  // reference is checked against the mode's own departments (15460) and the
+  // text snapshot can't drift from it. Resolved BEFORE the tenant callback
+  // opens, not nested inside it: see `withPinned` in middleware/tenant-context.
   create: asyncHandler(async (req, res) => {
     const data = await withDepartment(req, req.body);
     res.status(201).json({

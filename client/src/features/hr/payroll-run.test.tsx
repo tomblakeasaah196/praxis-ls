@@ -4,7 +4,7 @@
  * returns, through the real hooks, so the pre-flight filter, the deep link and
  * the confirm before posting are tested as a person meets them.
  */
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { screen, within, fireEvent, waitFor } from "@testing-library/react";
 import { Route, Routes, useLocation } from "react-router-dom";
 import { apiClientMock, apiError, authContextMock, renderScreen } from "@/test/screen-harness";
@@ -255,5 +255,33 @@ describe("payroll run page", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Validate and Post" }));
     const ask = await screen.findByRole("dialog", { name: "Validate the November 2026 payroll?" });
     expect(within(ask).getByText(/before your books start on 01\/01\/2027/)).toBeInTheDocument();
+  });
+
+  /* PSL-01 (review of 16/12/2026): TEST withholds every email by design, and
+     Send Payslips still toasted "Sending the payslips by email". The CEO
+     thought a payslip was lost. In TEST the panel says so before and after;
+     LIVE is unchanged. */
+  describe("payslip emails in Test", () => {
+    afterEach(() => localStorage.removeItem("praxis.env"));
+    const kept = { ...books, items: items.map((i) => ({ ...i, payslip_emailed_at: null, payslip_email_error: "SUPPRESSED", has_email: true })) };
+
+    it("says Test mode sends no email, and does not list withheld payslips as failures", async () => {
+      localStorage.setItem("praxis.env", "sandbox");
+      renderRun("DISBURSED", undefined, [], kept, { [`/payroll/${RUN}/payslips/send`]: { queued: true } });
+      expect(await screen.findByText("Test mode sends no email")).toBeInTheDocument();
+      expect(screen.getByText(/kept back because Test mode sends no email/)).toBeInTheDocument();
+      expect(screen.queryByText(/could not be sent/)).not.toBeInTheDocument();
+      fireEvent.click(screen.getByRole("button", { name: "Send Payslips" }));
+      expect(await screen.findByText(/Test mode: no email was sent/)).toBeInTheDocument();
+    });
+
+    it("says nothing of the kind in Live", async () => {
+      renderRun("DISBURSED", undefined, [], { ...books, items: items.map((i) => ({ ...i, payslip_emailed_at: null, has_email: true })) }, {
+        [`/payroll/${RUN}/payslips/send`]: { queued: true },
+      });
+      fireEvent.click(await screen.findByRole("button", { name: "Send Payslips" }));
+      expect(await screen.findByText("Sending the payslips by email")).toBeInTheDocument();
+      expect(screen.queryByText("Test mode sends no email")).not.toBeInTheDocument();
+    });
   });
 });

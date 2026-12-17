@@ -389,6 +389,12 @@ export type PagedList<T> = {
 export function useListPaged<T = Record<string, unknown>>(
   path: string | null,
   params: ListParams = {},
+  /**
+   * `poll`: re-fetch every `poll` ms while the tab is VISIBLE, keeping the
+   * rows on screen while it does, as `useResource`'s `poll` does. For a list
+   * that grows under someone watching it: Attendance › Today (ATT-02).
+   */
+  opts: { poll?: number } = {},
 ): PagedList<T> {
   const qc = useQueryClient();
   const { page: pageNo = 0, pageSize = 25, ...filters } = params;
@@ -413,6 +419,7 @@ export function useListPaged<T = Record<string, unknown>>(
     // Without this the table blanks to the loading skeleton on every page step
     // and every keystroke, which reads as the data vanishing.
     placeholderData: (prev) => prev,
+    ...(opts.poll ? { refetchInterval: opts.poll, refetchIntervalInBackground: false } : {}),
   });
 
   const reload = React.useCallback(() => {

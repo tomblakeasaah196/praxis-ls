@@ -24,10 +24,13 @@ const { withDepartment } = require("../../../shared/rbac/department-scope");
 const { asyncHandler, AppError } = require("../../../utils/errors");
 const actor = (req) => req.user || { user_id: null };
 
-/** The chart's two halves, each on its own connection (employees.orgchart.js). */
+/** The chart: departments and people, both in the mode's own schema since
+ *  15460 (ORG-01), so a department added in TEST is drawn in TEST only. */
 async function readOrgChart(req) {
-  const departments = await req.identityDb((c) => orgchart.departmentRows(c));
-  const people = await req.tenantDb((c) => orgchart.peopleRows(c));
+  const { departments, people } = await req.tenantDb(async (c) => ({
+    departments: await orgchart.departmentRows(c),
+    people: await orgchart.peopleRows(c),
+  }));
   return orgchart.assemble({ departments, people });
 }
 
@@ -120,12 +123,9 @@ module.exports = {
     const { buffer, filename } = await req.tenantDb((c) => orgchart.renderPdf(c, chart, { language: lang }));
     res.type("application/pdf").set("Content-Disposition", `attachment; filename="${filename}"`).send(buffer);
   }),
-  // Department is a scope (0490) — resolved on the identity client, since the
-  // scope tree lives in the live schema while `employee` does not.
-  // Resolved BEFORE the tenant callback opens: `withDepartment` reads the
-  // identity schema on the same connection, and doing it inside left the
-  // connection on LIVE for the rest of the callback — so a sandbox session
-  // wrote employee rows into the live schema. See middleware/tenant-context.
+  // Department is a scope (0490), checked against the mode's own departments
+  // (15460). Resolved BEFORE the tenant callback opens, never nested inside it:
+  // see middleware/tenant-context.
   create: asyncHandler(async (req, res) => {
     const data = await withDepartment(req, req.body);
     // `slug` is the storage prefix the vault writes scans under, so it has to be
@@ -353,8 +353,9 @@ async function recordOwnAccess(req, docId, action) {
 
 const originOf = (req) => (req.get && req.get("host") ? `${req.protocol || "https"}://${req.get("host")}` : null);
 
+/** The departments an import may name: the mode's own (15460). */
 async function importDepartments(req) {
-  return req.identityDb(async (c) => (await c.query("SELECT scope_id, code, name FROM scope ORDER BY name")).rows);
+  return req.tenantDb(async (c) => (await c.query("SELECT scope_id, code, name FROM scope ORDER BY name")).rows);
 }
 
 /** Base64 data URL → Buffer (the vault's and every importer's upload shape). */

@@ -47,6 +47,7 @@ import { num, dateFmt, dateDmy } from "@/lib/format";
 import * as api from "@/lib/hr-api";
 import type { SigningProof } from "@/lib/signing-proof";
 import { useCan } from "@/lib/route-access";
+import { testNoEmailDone, testNoEmailTitle, testSendsNoEmail } from "@/lib/test-mail";
 import { transitionActions } from "@praxis/shared";
 import {
   DEDUCTION_KIND_LABEL,
@@ -717,7 +718,9 @@ export function RunView({
     if (a.key === "paid") {
       const ok = await confirm({
         title: tv("Mark the {{month}} payroll as paid?", { month }),
-        body: tr("Every payslip will show today as the payment date."),
+        body: testSendsNoEmail()
+          ? tr("Every payslip will show today as the payment date. This is Test mode, so the payslips are not emailed to anyone.")
+          : tr("Every payslip will show today as the payment date."),
         confirmLabel: tr("Mark as Paid"),
         cancelLabel: tr("Cancel"),
       });
@@ -742,7 +745,10 @@ export function RunView({
         } else if (sealing && sealing.sealed > 0) {
           toast.success(tv("{{n}} payslips sealed", { n: sealing.sealed }));
         }
-        if (a.to === "DISBURSED") toast.success(tr("Sending the payslips by email"));
+        if (a.to === "DISBURSED") {
+          if (testSendsNoEmail()) toast.info(testNoEmailDone());
+          else toast.success(tr("Sending the payslips by email"));
+        }
       }
       run.reload();
       onChanged?.();
@@ -1059,12 +1065,19 @@ function PayslipEmails({ runId, items, canSend }: { runId: string; items: api.Pa
   const sent = items.filter((i) => i.payslip_emailed_at).length;
   const confirmed = items.filter((i) => i.acknowledged_at).length;
   const noEmail = items.filter((i) => i.has_email === false);
-  const failed = items.filter((i) => !i.payslip_emailed_at && i.has_email !== false && i.payslip_email_error);
+  // Withheld because the run is in TEST (PSL-01): not a failure, and never
+  // listed as one.
+  const withheld = items.filter((i) => !i.payslip_emailed_at && i.payslip_email_error === "SUPPRESSED");
+  const failed = items.filter(
+    (i) => !i.payslip_emailed_at && i.has_email !== false && i.payslip_email_error && i.payslip_email_error !== "SUPPRESSED",
+  );
+  const inTest = testSendsNoEmail();
   async function send() {
     setBusy(true);
     try {
       await api.sendPayslips(runId);
-      toast.success(tr("Sending the payslips by email"));
+      if (inTest) toast.info(testNoEmailDone());
+      else toast.success(tr("Sending the payslips by email"));
     } catch (e) {
       toast.error(errMsg(e));
     } finally {
@@ -1083,9 +1096,19 @@ function PayslipEmails({ runId, items, canSend }: { runId: string; items: api.Pa
       }
     >
       <div className="space-y-3">
+        {inTest && (
+          <Callout tone="info" title={testNoEmailTitle()}>
+            {tr("Send Payslips makes each payslip and keeps it on the run, but in Test nobody receives an email. Open a payslip here to see it. In Live the same button emails them.")}
+          </Callout>
+        )}
         <p className="text-sm">
           {tv("{{sent}} of {{n}} sent, {{confirmed}} confirmed receipt", { sent, n: items.length, confirmed })}
         </p>
+        {withheld.length > 0 && (
+          <p className="text-sm text-muted-foreground">
+            {tv("{{n}} kept back because Test mode sends no email.", { n: withheld.length })}
+          </p>
+        )}
         {noEmail.length > 0 && (
           <Callout tone="warn" title={tv("{{n}} with no email on file", { n: noEmail.length })}>
             <ul className="list-inside list-disc">

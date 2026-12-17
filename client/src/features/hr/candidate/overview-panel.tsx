@@ -165,10 +165,13 @@ export function OverviewPanel({
 
       {/* Readable by anyone with the recruitment grant, as it was in the drawer.
           A mention's fourteen-day view reads the CV and the notes, not the
-          machine's opinion of the person. */}
-      {local.vacancy_id && local.access === "module" && (
+          machine's opinion of the person. Score with AI itself is in the page
+          header (REC-01), so the block carries no button here. An open
+          application shows it once it has been scored against a role. */}
+      {(local.vacancy_id || typeof local.ai_score === "number") && local.access === "module" && (
         <Assessment
           applicant={asApplicant}
+          withButton={false}
           onScored={(next) => {
             setLocal((c) => ({ ...c, ...(next as unknown as Partial<api.Candidate>) }));
             onChanged();

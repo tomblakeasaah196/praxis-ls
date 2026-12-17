@@ -510,10 +510,19 @@ module.exports = {
    *
    * A model that answers unusably leaves the previous score alone rather than
    * blanking it: a provisional estimate is worth more than nothing.
+   *
+   * AN OPEN APPLICATION (talent pool, no role) is scored against the role the
+   * recruiter picks (owner's decision, 17/12/2026, REC-01). The candidate is
+   * not moved onto that role; the score records which role it was measured
+   * against (`ai_breakdown.against_title`), so nobody reads it as a match for
+   * something else. A candidate already on a role is only ever scored against
+   * that role.
    */
   async scoreApplicant(client, { vacancyId, applicantId, actor = {} }) {
     const applicant = await repo.getApplicant(client, applicantId);
-    if (!applicant || applicant.vacancy_id !== vacancyId) return null;
+    if (!applicant) return null;
+    const openApplication = !applicant.vacancy_id;
+    if (!openApplication && applicant.vacancy_id !== vacancyId) return null;
     const vacancy = await repo.findById(client, vacancyId);
     if (!vacancy) return null;
     const criteria = await repo.listCriteria(client, vacancyId);
@@ -525,6 +534,14 @@ module.exports = {
         "The AI didn't return a usable assessment. The previous score has been kept. Try again shortly.",
         502,
       );
+    }
+    if (openApplication) {
+      result.ai_breakdown = {
+        ...(result.ai_breakdown || {}),
+        // One key per line: check-response-contract.js reads jsonb keys by line.
+        against_vacancy_id: vacancy.vacancy_id,
+        against_title: vacancy.title || null,
+      };
     }
     const row = await repo.updateApplicant(client, applicantId, { ...result, ai_scored_at: new Date() });
     const entityRef = `vacancy:${vacancyId}`;
