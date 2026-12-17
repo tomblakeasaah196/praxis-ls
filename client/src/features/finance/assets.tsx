@@ -7,6 +7,7 @@
 import { pageShell } from "@/lib/layout";
 import { tr } from "@/lib/i18n";
 import * as React from "react";
+import { RequestPaymentButton } from "@/features/costing/request-payment-button";
 import { ApiError } from "@/lib/api-client";
 import { dateFmt, money as moneyFmt, enumLabel, smartCell } from "@/lib/format";
 import { PageHeader, DataList, type Column } from "@/components/data-list";
@@ -151,6 +152,12 @@ export function AssetsPage() {
                   Dispose
                 </Button>
               )}
+              {/* Buying the asset is money out: a payment request (TRX-33). */}
+              <RequestPaymentButton
+                sourceKind="ASSET_PURCHASE"
+                sourceId={String(r.asset_id)}
+                label={tr("Request Payment")}
+              />
             </>
           )}
         </RowActions>

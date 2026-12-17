@@ -211,6 +211,11 @@ Appuyez sur **Verify** (« Vérifier ») sur une ligne une fois le scan contrôl
   pourquoi. **Build Reconciliation** (« Établir le rapprochement ») prépare le **Reconciliation Statement**
   (« État de rapprochement ») que demande un auditeur, qui ne peut pas être approuvé tant qu'un écart reste
   inexpliqué.
+- Une ligne du relevé que rien n'explique en comptabilité est l'une de deux choses. Une entrée d'argent, comme
+  des intérêts : **Propose Draft Entry** (« Proposer une écriture brouillon »). Une sortie d'argent, comme des
+  frais bancaires ou un prélèvement : **Record as Payment** (« Enregistrer comme paiement »). L'argent ne sort
+  de la comptabilité que par une demande de paiement : celle-ci est créée déjà payée, datée du relevé, pour
+  approbation par la finance.
 - Pour une caisse, personne n'émet de relevé : vous faites **Count the Cash** (« Compter la caisse ») en
   saisissant le nombre de billets et de pièces de chaque valeur, nommez un **Witness** (« Témoin ») si
   quelqu'un a assisté au comptage, expliquez un éventuel écart, puis appuyez sur **Record This Count**

@@ -453,19 +453,6 @@ export const drawdownDebt = (
   },
 ) =>
   tenant<DebtEngagement>(`/financing/${id}/drawdown`, { method: "POST", body });
-export const repayDebt = (
-  id: string,
-  body: {
-    entity_id?: string;
-    entry_date: string;
-    principal_part?: number;
-    interest_part?: number;
-    treasury_coa?: string;
-    interest_coa?: string;
-    source_doc_ref?: string;
-  },
-) => tenant<DebtEngagement>(`/financing/${id}/repay`, { method: "POST", body });
-
 /* ══════════ Office expenses (MOD-77) — record drafts, post to the GL ══════════ */
 /** Analytics vocabulary — mirrors office_expense.validator.js (app-side enum). */
 export const OFFICE_EXPENSE_CATEGORIES = [
@@ -516,25 +503,10 @@ export const officeExpenseTotals = () =>
   tenant<OfficeExpenseTotals>("/office-expenses/totals");
 export const getOfficeExpense = (id: string) =>
   tenant<OfficeExpense>(`/office-expenses/${id}`);
-export const createOfficeExpense = (body: OfficeExpenseInput) =>
-  tenant<OfficeExpense>("/office-expenses", { method: "POST", body });
 export const updateOfficeExpense = (
   id: string,
   body: Partial<Omit<OfficeExpenseInput, "notes">> & { notes?: string | null },
 ) => tenant<OfficeExpense>(`/office-expenses/${id}`, { method: "PATCH", body });
-export const postOfficeExpense = (
-  id: string,
-  body: {
-    entry_date?: string;
-    paid_via?: "BANK" | "CASH";
-    credit_coa?: string;
-    source_doc_ref?: string;
-  },
-) =>
-  tenant<{ expense: OfficeExpense }>(`/office-expenses/${id}/post`, {
-    method: "POST",
-    body,
-  });
 export const deleteOfficeExpense = (id: string) =>
   tenant<{ deleted: boolean }>(`/office-expenses/${id}`, { method: "DELETE" });
 

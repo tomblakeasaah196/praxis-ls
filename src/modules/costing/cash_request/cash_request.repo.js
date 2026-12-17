@@ -1,6 +1,7 @@
 /** Cash-request repository (MOD-49). Header, lines, payments. All SQL lives here. */
 "use strict";
 const { insertOne, getById, page, updateOne } = require("../../../shared/db/query-helpers");
+const { STAGES } = require("./cash_request.rules");
 
 const insertCR = (client, data) => insertOne(client, "cash_request", data);
 const getCR = (client, id) => getById(client, "cash_request", "cash_request_id", id);
@@ -119,13 +120,34 @@ async function update(client, id, fields) {
   if (!Object.keys(fields).length) return getCR(client, id);
   return updateOne(client, "cash_request", "cash_request_id", id, fields, "*", null, { touch: "updated_at" });
 }
+/**
+ * The WHERE clause list and KPIs share (TRX-37), so a KPI strip always counts
+ * the rows the page shows. `stage` is one of rules.STAGES: the Finance queue's
+ * tabs, each a set of statuses (and, for advances, the cash-advance flag).
+ */
+function filterSql(q = {}, params = [], alias = "") {
+  const col = (c) => (alias ? alias + "." : "") + c;
+  const wh = [];
+  const add = (sql, v) => { params.push(v); wh.push(sql.replace("?", "$" + params.length)); };
+  if (q.status) add(col("status") + " = ?", q.status);
+  if (q.dossier_id) add(col("dossier_id") + " = ?", q.dossier_id);
+  if (q.costing_id) add(col("costing_id") + " = ?", q.costing_id);
+  if (q.source_kind) add(col("source_kind") + " = ?", String(q.source_kind).toUpperCase());
+  if (q.source_id) add(col("source_id") + " = ?", q.source_id);
+  if (q.is_cash_advance === "true" || q.is_cash_advance === true) wh.push(col("is_cash_advance") + " = true");
+  if (q.is_cash_advance === "false" || q.is_cash_advance === false) wh.push(col("is_cash_advance") + " = false");
+  if (q.stage && STAGES[q.stage]) {
+    add(col("status") + " = ANY(?::text[])", STAGES[q.stage].statuses);
+    if (STAGES[q.stage].cashAdvance) wh.push(col("is_cash_advance") + " = true");
+  }
+  return wh;
+}
+
 async function list(client, q = {}) {
   const { limit, offset } = page(q);
   const params = [limit, offset];
-  const wh = [];
-  if (q.status) { params.push(q.status); wh.push("status = $" + params.length); }
-  if (q.dossier_id) { params.push(q.dossier_id); wh.push("dossier_id = $" + params.length); }
-  const where = wh.length ? "WHERE cr." + wh.join(" AND cr.") : "";
+  const wh = filterSql(q, params, "cr");
+  const where = wh.length ? "WHERE " + wh.join(" AND ") : "";
   /*
    * `total_budget` — the sum of this request's lines.
    *
@@ -170,10 +192,7 @@ async function list(client, q = {}) {
  */
 async function kpis(client, q = {}) {
   const params = [];
-  const wh = [];
-  if (q.status) { params.push(q.status); wh.push("status = $" + params.length); }
-  if (q.dossier_id) { params.push(q.dossier_id); wh.push("dossier_id = $" + params.length); }
-  if (q.costing_id) { params.push(q.costing_id); wh.push("costing_id = $" + params.length); }
+  const wh = filterSql(q, params);
   const where = wh.length ? "WHERE " + wh.join(" AND ") : "";
   const { rows } = await client.query(
     "SELECT COUNT(*)::int AS total, " +
@@ -189,7 +208,15 @@ async function kpis(client, q = {}) {
       // Approved but not yet in the holder's hands. Excludes CLOSED_SHORT: a
       // request settled short is owed nothing more.
       "COALESCE(SUM(amount - disbursed_amount) FILTER " +
-      "(WHERE status IN ('APPROVED','PARTIALLY_DISBURSED')), 0) AS outstanding_xaf " +
+      "(WHERE status IN ('APPROVED','PARTIALLY_DISBURSED')), 0) AS outstanding_xaf, " +
+      // TRX-37: the Finance queue's three figures.
+      "COALESCE(SUM(amount_xaf) FILTER (WHERE status IN ('SUBMITTED','VALIDATED')), 0) AS waiting_approval_xaf, " +
+      "COALESCE(SUM((amount - disbursed_amount) * exchange_rate_to_xaf) FILTER " +
+      "(WHERE status IN ('APPROVED','PARTIALLY_DISBURSED')), 0) AS approved_not_paid_xaf, " +
+      "COALESCE((SELECT SUM(p.amount * c2.exchange_rate_to_xaf) FROM cash_request_payment p " +
+      "  JOIN cash_request c2 ON c2.cash_request_id = p.cash_request_id " +
+      "  WHERE p.paid_on >= date_trunc('month', CURRENT_DATE) " +
+      "    AND c2.cash_request_id IN (SELECT cash_request_id FROM cash_request " + where + ")), 0) AS paid_this_month_xaf " +
       "FROM cash_request " + where,
     params,
   );
@@ -202,10 +229,50 @@ async function kpis(client, q = {}) {
     justified: n("justified"), rejected: n("rejected"),
     disbursed_total_xaf: n("disbursed_total_xaf"),
     outstanding_xaf: n("outstanding_xaf"),
+    waiting_approval_xaf: n("waiting_approval_xaf"),
+    approved_not_paid_xaf: n("approved_not_paid_xaf"),
+    paid_this_month_xaf: n("paid_this_month_xaf"),
   };
 }
 
+/**
+ * What has already been asked for one source (TRX-33): every request for it
+ * that is not rejected, at what it will actually pay (a request settled short
+ * pays only what it disbursed). Lets "Request payment" ask for the balance
+ * and never twice for the same money.
+ */
+async function askedForSource(client, kind, sourceId) {
+  const { rows } = await client.query(
+    `SELECT COALESCE(SUM(CASE WHEN status = 'CLOSED_SHORT' THEN disbursed_amount ELSE amount END), 0) AS asked,
+            COALESCE(SUM(disbursed_amount), 0) AS paid,
+            COALESCE(SUM(CASE WHEN status NOT IN ('CLOSED_SHORT','JUSTIFIED') THEN
+              (SELECT COALESCE(SUM(l.budget_amount), 0) FROM cash_request_line l
+                WHERE l.cash_request_id = cash_request.cash_request_id AND l.label = 'Principal') ELSE 0 END), 0) AS principal_pending,
+            (ARRAY_AGG(cash_request_id ORDER BY created_at DESC) FILTER (WHERE status = 'DRAFT'))[1] AS draft_id
+       FROM cash_request
+      WHERE source_kind = $1 AND source_id = $2 AND status <> 'REJECTED'`,
+    [kind, sourceId],
+  );
+  const r = rows[0] || {};
+  return {
+    asked: Number(r.asked || 0), paid: Number(r.paid || 0),
+    principal_pending: Number(r.principal_pending || 0), draft_id: r.draft_id || null,
+  };
+}
+
+/** Σ disbursed by every request for one source: what `onPaid` calls fully paid against. */
+async function paidForSource(client, kind, sourceId) {
+  const { rows } = await client.query(
+    `SELECT COALESCE(SUM(p.amount), 0) AS paid FROM cash_request_payment p
+       JOIN cash_request c ON c.cash_request_id = p.cash_request_id
+      WHERE c.source_kind = $1 AND c.source_id = $2`,
+    [kind, sourceId],
+  );
+  return Number(rows[0].paid || 0);
+}
+
 module.exports = {
+  askedForSource, paidForSource,
   insertCR, getCR, getCRForUpdate, paymentsTotal,
   insertLine, updateLine, deleteLinesExcept, lineIdentities, listLines,
   insertPayment, listPayments, getPayment, updatePayment,

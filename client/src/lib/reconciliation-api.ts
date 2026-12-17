@@ -321,6 +321,22 @@ export const rejectMatch = (matchId: string, reason?: string) =>
 export const ignoreLine = (statementLineId: string, reason?: string) =>
   tenant<StatementLine>(`${base}/lines/${statementLineId}/ignore`, { method: "POST", body: { reason } });
 
+/**
+ * A bank charge, interest or direct debit the bank already took (TRX-35):
+ * raises a payment request marked paid after the fact, against this account
+ * and dated on the statement. Finance approves it and the posting follows
+ * (Dr the charge account, 631 by default / Cr this account). Money leaves the
+ * books only through a payment request, even when the bank moved it first.
+ */
+export const recordLineAsPayment = (
+  statementLineId: string,
+  body: { settle_account?: string; label?: string } = {},
+) =>
+  tenant<{ cash_request_id: string; doc_number?: string | null }>(
+    `${base}/lines/${statementLineId}/record-payment`,
+    { method: "POST", body },
+  );
+
 export const proposeEntry = (
   statementLineId: string,
   body: { offset_account_code?: string | null; description?: string | null } = {},

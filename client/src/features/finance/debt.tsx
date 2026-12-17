@@ -6,6 +6,8 @@
 import { pageShell } from "@/lib/layout";
 import { tr } from "@/lib/i18n";
 import * as React from "react";
+import * as costingApi from "@/lib/costing-api";
+import { useToast } from "@/components/ui/toast";
 import { Button } from "@/components/ui/button";
 import { DateField } from "@/components/ui/date-field";
 import { RowActions } from "@/components/ui/row-actions";
@@ -18,7 +20,7 @@ import { HubCrumb, HubTabs } from "@/components/tabbed-hub";
 import { KpiRow, KpiTile } from "@/components/ui/kpi-tile";
 import { Pill, type Tone } from "@/components/ui/pill";
 import { useList, useResource, errMsg } from "@/lib/use-resource";
-import { money, num, dateFmt, todayISO } from "@/lib/format";
+import { money, num, dateFmt } from "@/lib/format";
 import type { Entity } from "@/lib/masterdata-api";
 import * as api from "@/lib/finance-api";
 import { useCan } from "@/lib/route-access";
@@ -178,6 +180,12 @@ function DebtForm({
 }
 
 /* ── repay ── */
+/**
+ * Ask Finance to pay a loan instalment (TRX-33). Nothing is posted here: the
+ * payment request carries the principal (Dr 162) and interest (Dr 671) lines,
+ * and the repayment is recorded when Finance disburses it from a paying
+ * account (BUILD_CONVENTIONS §1.1).
+ */
 function RepayForm({
   debt,
   onClose,
@@ -187,12 +195,8 @@ function RepayForm({
   onClose: () => void;
   onSaved: () => void;
 }) {
-  const [f, setF] = React.useState({
-    entry_date: todayISO(),
-    principal_part: "",
-    interest_part: "",
-    source_doc_ref: "",
-  });
+  const toast = useToast();
+  const [f, setF] = React.useState({ principal_part: "", interest_part: "" });
   const set = (k: string, v: string) => setF((s) => ({ ...s, [k]: v }));
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
@@ -201,14 +205,13 @@ function RepayForm({
     setBusy(true);
     setError(null);
     try {
-      await api.repayDebt(debt.debt_engagement_id, {
-        entry_date: f.entry_date,
-        principal_part:
-          f.principal_part === "" ? undefined : Number(f.principal_part),
-        interest_part:
-          f.interest_part === "" ? undefined : Number(f.interest_part),
-        source_doc_ref: f.source_doc_ref || undefined,
+      const cr = await costingApi.requestPayment({
+        source_kind: "LOAN_REPAYMENT",
+        source_id: debt.debt_engagement_id,
+        principal_part: f.principal_part === "" ? 0 : Number(f.principal_part),
+        interest_part: f.interest_part === "" ? 0 : Number(f.interest_part),
       });
+      toast.success(`${tr("Payment request")} ${cr.doc_number || ""} ${tr("sent to Finance")}`.replace(/\s+/g, " ").trim());
       onSaved();
       onClose();
     } catch (err) {
@@ -221,24 +224,12 @@ function RepayForm({
     <Modal
       open
       onClose={onClose}
-      title="Record repayment"
-      description="Split principal and interest; posts the cash and interest entries."
+      title={tr("Request repayment")}
+      description={tr("Finance pays the instalment from a paying account; the repayment is recorded when it is paid.")}
     >
       <form className="space-y-4" onSubmit={submit}>
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label={tr("Entry Date")} required>
-            <DateField
-              value={f.entry_date}
-              onChange={(iso) => set("entry_date", iso)}
-            />
-          </Field>
-          <Field label={tr("Source Doc Ref")}>
-            <Input
-              value={f.source_doc_ref}
-              onChange={(e) => set("source_doc_ref", e.target.value)}
-            />
-          </Field>
-          <Field label="Principal Part">
+          <Field label={tr("Principal Part")}>
             <Input
               type="number"
               min="0"
@@ -248,7 +239,7 @@ function RepayForm({
               onChange={(e) => set("principal_part", e.target.value)}
             />
           </Field>
-          <Field label="Interest Part">
+          <Field label={tr("Interest Part")}>
             <Input
               type="number"
               min="0"
@@ -267,7 +258,7 @@ function RepayForm({
             !(Number(f.principal_part) > 0 || Number(f.interest_part) > 0)
           }
           onCancel={onClose}
-          saveLabel="Post repayment"
+          saveLabel={tr("Request Payment")}
         />
       </form>
     </Modal>
@@ -324,11 +315,12 @@ function DebtDrawer({
               </div>
             </div>
           </div>
-          {/* POST /debt/:id/repay is MOD-53 `approve`. */}
-          {x.status === "ACTIVE" && can("approve") && (
+          {/* A repayment is asked for, and paid by Finance (TRX-33):
+              POST /cash-requests/from-source asks MOD-53 `edit`. */}
+          {x.status === "ACTIVE" && can("edit") && (
             <div className="flex justify-end">
               <Button size="sm" onClick={onRepay}>
-                Record repayment
+                {tr("Request Payment")}
               </Button>
             </div>
           )}
@@ -415,10 +407,10 @@ export function DebtPage() {
     {
       key: "_a",
       label: "",
-      // PATCH /debt/:id is MOD-53 `edit`; /:id/repay is `approve`.
+      // PATCH /debt/:id and asking for a repayment are both MOD-53 `edit`.
       render: (r) => {
         const mayEdit = can("edit");
-        const mayRepay = r.status === "ACTIVE" && can("approve");
+        const mayRepay = r.status === "ACTIVE" && can("edit");
         if (!mayEdit && !mayRepay) return null;
         return (
           // <RowActions> rather than the hand-rolled click shield these five
@@ -433,7 +425,7 @@ export function DebtPage() {
             )}
             {mayRepay && (
               <Button size="sm" variant="outline" onClick={() => setRepay(r)}>
-                Repay
+                {tr("Request Payment")}
               </Button>
             )}
           </RowActions>

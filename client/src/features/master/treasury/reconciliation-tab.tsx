@@ -489,7 +489,17 @@ function MatchQueue({
                           </div>
                           {canEdit && (
                           <div className="flex items-center gap-2">
-                            {l.proposed_entry_id ? (
+                            {num(l.amount) < 0 ? (
+                              // Money out: only a payment request may credit
+                              // this account (TRX-35, BUILD_CONVENTIONS §1.1).
+                              <Button
+                                size="sm"
+                                onClick={() => void act(() => recon.recordLineAsPayment(l.statement_line_id))}
+                                disabled={busy}
+                              >
+                                {tr("Record as Payment")}
+                              </Button>
+                            ) : l.proposed_entry_id ? (
                               <Pill tone="blue">{tr("Draft entry proposed")}</Pill>
                             ) : (
                               <Button

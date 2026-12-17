@@ -58,6 +58,10 @@ const RULES = [
   [/^scripts\/ci\/standby-replication\.js$/, ["backend", "database"]],
   [/^src\/(config|services\/platform)\//, ["backend", "database"]],
   [/^ops-server\//, ["backend", "database"]],
+  // The one-exit gate is the code-side copy of the ledger trigger in 15530
+  // (BUILD_CONVENTIONS §1.1): a change to it re-runs the migrations job, whose
+  // integration suite proves the trigger it mirrors.
+  [/^scripts\/check-one-exit\.js$/, ["backend", "database"]],
   [/^tests\//, ["tests"]],
   // Shared Zod schemas: the API, the client and public-web all import them.
   [/^packages\/shared\//, ["backend", "client", "console", "public-web"]],

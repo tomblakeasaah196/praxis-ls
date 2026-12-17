@@ -250,26 +250,6 @@ export const postSupplierInvoice = (
     method: "POST",
     body,
   });
-export const paySupplierInvoice = (
-  id: string,
-  body: {
-    amount?: number;
-    entity_id?: string;
-    entry_date: string;
-    treasury_account_id?: string;
-    note?: string;
-  },
-) =>
-  tenant<{
-    supplier_invoice: SupplierInvoice;
-    payment: { payment_id: string; amount: number };
-    amount_paid: number;
-    status: string;
-    outstanding: number;
-  }>(`/supplier-invoices/${id}/pay`, {
-    method: "POST",
-    body,
-  });
 export const reverseSupplierInvoice = (
   id: string,
   body: { reason?: string; entry_date?: string },

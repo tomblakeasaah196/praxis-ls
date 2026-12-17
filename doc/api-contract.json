@@ -2,12 +2,12 @@
   "generated_by": "scripts/check-api-contract.js",
   "api_version": "v1",
   "modules_mounted": 140,
-  "route_count": 2181,
+  "route_count": 2183,
   "tiers": {
     "public": 96,
-    "self-scoped": 173,
+    "self-scoped": 174,
     "pick-list": 15,
-    "gated": 1897
+    "gated": 1898
   },
   "routes": {
     "DELETE /api/platform/escalation/rules/:id": {
@@ -1966,6 +1966,12 @@
       "validated": false,
       "tier": "gated"
     },
+    "GET /api/tenant/cash-requests/paying-accounts": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
     "GET /api/tenant/catalogue/modules": {
       "auth": true,
       "rbac": true,
@@ -3493,6 +3499,12 @@
       "tier": "gated"
     },
     "GET /api/tenant/mail/connections": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "GET /api/tenant/mail/connections/:id/sync": {
       "auth": true,
       "rbac": true,
       "validated": false,
@@ -5284,6 +5296,12 @@
       "tier": "gated"
     },
     "GET /api/tenant/regie/:id": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "GET /api/tenant/regie/kpis": {
       "auth": true,
       "rbac": true,
       "validated": false,
@@ -8479,6 +8497,12 @@
       "validated": false,
       "tier": "gated"
     },
+    "POST /api/tenant/cash-requests/:id/cash-advance": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
     "POST /api/tenant/cash-requests/:id/close-balance": {
       "auth": true,
       "rbac": true,
@@ -8514,6 +8538,12 @@
       "rbac": true,
       "validated": false,
       "tier": "gated"
+    },
+    "POST /api/tenant/cash-requests/from-source": {
+      "auth": true,
+      "rbac": false,
+      "validated": false,
+      "tier": "self-scoped"
     },
     "POST /api/tenant/chart-of-accounts/": {
       "auth": true,
@@ -9380,12 +9410,6 @@
       "tier": "gated"
     },
     "POST /api/tenant/financing/:id/drawdown": {
-      "auth": true,
-      "rbac": true,
-      "validated": false,
-      "tier": "gated"
-    },
-    "POST /api/tenant/financing/:id/repay": {
       "auth": true,
       "rbac": true,
       "validated": false,
@@ -10315,18 +10339,6 @@
       "validated": false,
       "tier": "self-scoped"
     },
-    "POST /api/tenant/office-expenses/": {
-      "auth": true,
-      "rbac": true,
-      "validated": false,
-      "tier": "gated"
-    },
-    "POST /api/tenant/office-expenses/:id/post": {
-      "auth": true,
-      "rbac": true,
-      "validated": false,
-      "tier": "gated"
-    },
     "POST /api/tenant/onboarding/": {
       "auth": true,
       "rbac": true,
@@ -11251,6 +11263,12 @@
       "validated": false,
       "tier": "gated"
     },
+    "POST /api/tenant/reconciliation/lines/:lineId/record-payment": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
     "POST /api/tenant/reconciliation/matches": {
       "auth": true,
       "rbac": true,
@@ -11305,6 +11323,12 @@
       "validated": false,
       "tier": "gated"
     },
+    "POST /api/tenant/regie/:id/return-cash": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
     "POST /api/tenant/regie/:id/unage": {
       "auth": true,
       "rbac": true,
@@ -11318,12 +11342,6 @@
       "tier": "gated"
     },
     "POST /api/tenant/regie/age-due": {
-      "auth": true,
-      "rbac": true,
-      "validated": false,
-      "tier": "gated"
-    },
-    "POST /api/tenant/regie/issue": {
       "auth": true,
       "rbac": true,
       "validated": false,
@@ -11942,12 +11960,6 @@
       "tier": "gated"
     },
     "POST /api/tenant/supplier-invoices/:id/match": {
-      "auth": true,
-      "rbac": true,
-      "validated": false,
-      "tier": "gated"
-    },
-    "POST /api/tenant/supplier-invoices/:id/pay": {
       "auth": true,
       "rbac": true,
       "validated": false,

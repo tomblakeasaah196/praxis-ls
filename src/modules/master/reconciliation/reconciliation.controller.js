@@ -139,6 +139,21 @@ module.exports = {
       })),
     })),
 
+  /* "Record as payment" (TRX-35): the request it raises is approved like any
+     other, and posts on approval. Lives in the payment request module, which
+     owns the only exit for money (BUILD_CONVENTIONS §1.1). */
+  recordPayment: asyncHandler(async (req, res) => {
+    const cashRequests = require("../../costing/cash_request/cash_request.service");
+    res.status(201).json({
+      data: await req.tenantDb((c) => cashRequests.recordAfterTheFact(c, {
+        statementLineId: req.params.lineId,
+        settleAccount: req.body.settle_account || null,
+        label: req.body.label || null,
+        actor: actor(req),
+      })),
+    });
+  }),
+
   /* ── the etat de rapprochement ─────────────────────────────────────────── */
 
   buildReconciliation: asyncHandler(async (req, res) =>

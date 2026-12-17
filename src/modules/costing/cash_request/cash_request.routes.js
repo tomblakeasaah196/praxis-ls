@@ -12,14 +12,42 @@ const { transitionActions } = require("@praxis/shared");
 const controller = require("./cash_request.controller");
 const validator = require("./cash_request.validator");
 
+const { SOURCES } = require("./cash_request.sources");
+const { AppError } = require("../../../utils/errors");
+
 const MODULE = "MOD-49";
 const router = express.Router();
+
+/** The source kind's own grant, resolved per request body. */
+const SOURCE_GATES = Object.fromEntries(
+  Object.entries(SOURCES).map(([kind, s]) => [kind, requirePermission(s.module, s.action)]),
+);
+function requireSourcePermission(req, res, next) {
+  const gate = SOURCE_GATES[req.body.source_kind];
+  if (!gate) return next(new AppError("BAD_SOURCE_KIND", "Unknown source", 422));
+  return gate(req, res, next);
+}
 router.use(authMiddleware);
 router.get("/", requirePermission(MODULE, "view"), controller.list);
 // Literal segment before "/:id", or "kpis" parses as a cash-request id.
 router.get("/kpis", requirePermission(MODULE, "view"), controller.kpis);
+// The accounts the Disburse form offers, with balance and float (TRX-32).
+// Whoever may disburse must see what they pay from, so `disburse`, not the
+// Treasury reader grant.
+router.get("/paying-accounts", requirePermission(MODULE, "disburse"), controller.payingAccounts);
 router.get("/:id", requirePermission(MODULE, "view"), controller.get);
 router.post("/", requirePermission(MODULE, "create"), validator.create, controller.create);
+/*
+ * "Request payment" (TRX-33) from a source's own screen. Gated by the SOURCE's
+ * grant (sources.js names it: Payables `edit` for an invoice, Payroll
+ * `approve` for a run...), because the person asking is working on that
+ * record. Asking moves no money: the request is then validated, approved and
+ * disbursed under MOD-49's own grants like every other.
+ */
+router.post("/from-source", validator.requestPayment, requireSourcePermission, controller.requestPayment);
+// Finance decides whether a request is a cash advance, before approval only
+// (TRX-31): a validator's call, so the `validate` grant.
+router.post("/:id/cash-advance", requirePermission(MODULE, "validate"), validator.cashAdvance, controller.setCashAdvance);
 router.patch("/:id", requirePermission(MODULE, "edit"), validator.update, controller.update);
 // Importing budget lines from the linked APPROVED_LOCKED costing — a DRAFT
 // edit by the requester, not a decision, so `edit` like the PATCH itself.

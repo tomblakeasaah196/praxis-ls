@@ -15,6 +15,7 @@ router.post("/", requirePermission(MODULE, "create"), validator.create, controll
 router.patch("/:id", requirePermission(MODULE, "edit"), validator.update, controller.update);
 router.delete("/:id", requirePermission(MODULE, "delete"), controller.remove);
 router.post("/:id/drawdown", requirePermission(MODULE, "approve"), validator.drawdown, controller.drawdown);
-router.post("/:id/repay", requirePermission(MODULE, "approve"), validator.repay, controller.repay);
+// No /repay (15530, TRX-34): an instalment is paid by a LOAN_REPAYMENT
+// payment request (POST /cash-requests/from-source), the only exit for money.
 
 module.exports = { basePath: "/financing", feature: "finance.debt", router };

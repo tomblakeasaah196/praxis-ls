@@ -17,6 +17,7 @@ const ADVANCE_WRITABLE = new Set([
 const RETIREMENT_WRITABLE = new Set([
   "regie_advance_id", "kind", "dossier_id", "amount",
   "proof_vault_id", "entry_id", "memo", "retired_on", "created_by",
+  "treasury_account_id",
 ]);
 
 const insertAdvance = (client, data) => insertOne(client, "regie_advance", data, "*", ADVANCE_WRITABLE);
