@@ -1054,6 +1054,8 @@ export type CallCard = {
   draft_status: "PENDING_REVIEW" | "SENT" | "DISCARDED";
   update_available: boolean;
   duration_seconds: number | null;
+  /** When the call was placed (CALL-05); older servers send none. */
+  started_at?: string | null;
   ended_at: string | null;
   call_status: string;
   transcription_state: CallTranscriptState | null;

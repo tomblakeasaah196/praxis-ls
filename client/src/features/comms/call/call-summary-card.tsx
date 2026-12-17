@@ -35,15 +35,7 @@ import * as api from "@/lib/smartcomm-api";
 import type { CallCard, CallTranscriptView } from "@/lib/smartcomm-api";
 import { provenanceLabel } from "./call-provenance";
 import { TranscriptConversation } from "./transcript-conversation";
-import { isConversation } from "./call-labels";
-
-function minutes(seconds?: number | null): string | null {
-  const s = Number(seconds) || 0;
-  if (!s) return null;
-  const m = Math.floor(s / 60);
-  const r = s % 60;
-  return `${m}:${String(r).padStart(2, "0")}`;
-}
+import { callDuration, callStartedAt, isConversation } from "./call-labels";
 
 /** The attributed transcript, opened on demand. */
 function TranscriptPanel({ callId, onClose }: { callId: string; onClose: () => void }) {
@@ -136,8 +128,10 @@ export function CallSummaryCardView({
     );
   }
 
-  const dur = minutes(card.duration_seconds);
-  const when = card.ended_at ? dateDmy(card.ended_at) : null;
+  // CALL-05: the start time and a labelled length. A bare "17:33" beside the
+  // date read as the hour the call happened.
+  const dur = callDuration(card.duration_seconds);
+  const when = callStartedAt(card.started_at) || (card.ended_at ? dateDmy(card.ended_at) : null);
 
   return (
     <div className="rounded-xl border border-border bg-card px-3 py-2">

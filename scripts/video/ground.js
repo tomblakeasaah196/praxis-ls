@@ -1549,15 +1549,19 @@ async function resetMyHrTakes(log = console.warn, { day = WORKSPACE_DAY } = {}) 
  * her own extra access, as a tenant would for the person who runs its mail.
  */
 const TRUCK_CALL_ID = "5c0a11ed-7e1e-4c00-8a11-0000000c0101";
-/** The truck call's summary as the transcription wrote it: what a take that edits and sends it is put back to. */
+/**
+ * The truck call's summary as the transcription wrote it: what a take that edits and sends it is put back to.
+ * Key points are short minutes of what was decided or raised, follow-ups a verb-first action with its owner
+ * (CALL-06, owner 17/12/2026), as the summary model now writes them.
+ */
 const TRUCK_SUMMARY = {
   text: "The telex release for the Kribi container has arrived. A truck is booked for Thursday at 07:00, and the client is to be told the time.",
   keyPoints: [
-    { text: "I have a truck from Transports Wouri for Thursday at seven.", raised_by: "caller" },
-    { text: "Make sure the driver has the delivery order.", raised_by: "callee" },
+    { text: "Truck booked with Transports Wouri for Thursday at 07:00.", raised_by: "caller" },
+    { text: "The driver must carry the delivery order.", raised_by: "callee" },
   ],
   followUps: (day) => [
-    { text: "I will send the client the time this morning.", owner: "caller", due: day },
+    { text: "Send the client the delivery time this morning.", owner: "caller", due: day },
     { text: "Ask Serge to confirm the deposit is in before the truck leaves.", owner: "caller", due: null },
   ],
 };

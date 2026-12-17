@@ -35,7 +35,8 @@ import { pageShell } from "@/lib/layout";
 import { tr, tv } from "@/lib/i18n";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { PencilIcon, SearchIcon, XIcon } from "@/components/ui/icons";
+import { ArrowLeftIcon, PencilIcon, SearchIcon, XIcon } from "@/components/ui/icons";
+import { useCommsSurface } from "../drawer/comms-surface";
 import { useIsDesktop } from "@/lib/use-media-query";
 import { ErrorState } from "@/components/ui/states";
 import { SplitPane } from "@/components/ui/split-pane";
@@ -93,7 +94,10 @@ export function InboxPage() {
     const t = window.setTimeout(() => setApplied(query), SEARCH_PAUSE_MS);
     return () => window.clearTimeout(t);
   }, [query, applied]);
-  const isDesktop = useIsDesktop();
+  // In the drawer (COMMS-02) the phone's layout at any width: dropdowns for the
+  // folders, one pane at a time.
+  const { compact, inDrawer } = useCommsSurface();
+  const isDesktop = useIsDesktop() && !compact;
   /* `?thread=<id>` opens that conversation on arrival. This is what a push
    * notification taps through to (server side: mail-notify.service.js builds
    * `/comms/mail?thread=…`) — without it every mail alert landed on the folder
@@ -102,7 +106,8 @@ export function InboxPage() {
    * a stale query string, and stripped from the URL below so a refresh or a
    * shared link doesn't keep re-opening it. */
   const [openId, setOpenId] = React.useState<string | null>(() => {
-    if (typeof window === "undefined") return null;
+    // The page's address belongs to the page under the drawer, not to it.
+    if (typeof window === "undefined" || inDrawer) return null;
     try {
       return new URLSearchParams(window.location.search).get("thread");
     } catch {
@@ -110,12 +115,12 @@ export function InboxPage() {
     }
   });
   React.useEffect(() => {
-    if (typeof window === "undefined") return;
+    if (typeof window === "undefined" || inDrawer) return;
     const url = new URL(window.location.href);
     if (!url.searchParams.has("thread")) return;
     url.searchParams.delete("thread");
     window.history.replaceState({}, "", `${url.pathname}${url.search}${url.hash}`);
-  }, []);
+  }, [inDrawer]);
   const [composeOpen, setComposeOpen] = React.useState(false);
   /* A draft being continued, from the Drafts list. Separate from `composeOpen`
    * because they are different intents and the dialog is titled differently:
@@ -422,6 +427,71 @@ export function InboxPage() {
     );
   }
 
+  // The two panes, drawn side by side on a page and one at a time in the drawer.
+  const listPane = (
+    <ThreadList
+      threads={rows}
+      loading={threads.loading}
+      error={threads.error}
+      activeId={openId}
+      selected={selected}
+      onSelectedChange={setSelected}
+      onOpen={(t) => open(t.email_thread_id)}
+      onStar={(t, on) => star(t.email_thread_id, on)}
+      onBulk={bulk}
+      folder={sel.folder}
+      filter={
+        <ThreadFilter
+          value={{ view: sel.view }}
+          onChange={(next) => {
+            setSel((cur) => ({ ...cur, view: next.view }));
+            setOpenId(null);
+          }}
+        />
+      }
+      onEmptyFolder={
+        // POST /mail/folders/empty is MOD-72 `delete`.
+        (sel.folder === "TRASH" || sel.folder === "SPAM") && can("delete") && connectionId
+          ? () => emptyFolder(sel.folder as "TRASH" | "SPAM")
+          : undefined
+      }
+      bulkBusy={busy}
+      bulkFailures={bulkFailures}
+      onLoadMore={() => setLimit((n) => n + PAGE)}
+      hasMore={(threads.data || []).length >= limit}
+      emptyHint={emptyHintFor(sel, applied)}
+    />
+  );
+  const viewPane = (
+    <ThreadView
+      thread={thread.data ?? null}
+      loading={thread.loading}
+      error={thread.error}
+      /* The same value the list gets, for the same reason: it decides
+         which of Archive and the "Move to" items are real actions
+         rather than no-ops. */
+      folder={sel.folder}
+      busy={busy}
+      onClose={() => setOpenId(null)}
+      onMove={(folder) =>
+        openId && run(() => api.moveThread(openId, folder))
+      }
+      onStream={(stream) =>
+        openId && run(() => api.setThreadStream(openId, stream))
+      }
+      onToggleRead={(read) =>
+        openId && run(() => api.setThreadRead(openId, read))
+      }
+      onDelete={
+        openId && (sel.folder === "TRASH" || sel.folder === "SPAM")
+          ? () => deleteOne(openId)
+          : undefined
+      }
+      onReplied={reload}
+      onLinked={reload}
+    />
+  );
+
   return (
     /* ── THE HEIGHT CHAIN, AND WHY EVERY CLASS HERE IS `lg:` ────────────────
      *
@@ -444,7 +514,7 @@ export function InboxPage() {
     // `pb-20` below `lg`: the assistant's floating button sits over the bottom
     // right of a phone, and without room under the last conversation its time
     // and preview were unreachable behind it.
-    <div className="flex flex-col gap-3 pb-20 lg:min-h-0 lg:flex-1 lg:pb-0">
+    <div className={compact ? "flex flex-col gap-3" : "flex flex-col gap-3 pb-20 lg:min-h-0 lg:flex-1 lg:pb-0"}>
       {confirmDialog}
       {/* The page's NAME, for anything that navigates by heading: a screen
           reader's heading list, the h1-per-page rule the layout gate asserts
@@ -491,9 +561,9 @@ export function InboxPage() {
           }
           aria-label={tr("Compose")}
           icon={<PencilIcon width={16} height={16} />}
-          className="order-last h-10 w-10 shrink-0 px-0 lg:order-first lg:h-9 lg:w-auto lg:px-3"
+          className={compact ? "order-last h-10 w-10 shrink-0 px-0" : "order-last h-10 w-10 shrink-0 px-0 lg:order-first lg:h-9 lg:w-auto lg:px-3"}
         >
-          <span className="hidden lg:inline">{tr("Compose")}</span>
+          <span className={compact ? "hidden" : "hidden lg:inline"}>{tr("Compose")}</span>
         </Button>
         )}
 
@@ -544,7 +614,7 @@ export function InboxPage() {
         )}
       </div>
 
-      <div className="grid gap-4 lg:min-h-0 lg:flex-1 lg:grid-cols-[220px_1fr]">
+      <div className={compact ? "grid gap-4" : "grid gap-4 lg:min-h-0 lg:flex-1 lg:grid-cols-[220px_1fr]"}>
         {/* The rail scrolls ITSELF now rather than sticking to the top of a
             scrolling page. `lg:sticky lg:top-4` was the workaround for the
             missing height chain: it kept the rail on screen while the page
@@ -582,88 +652,51 @@ export function InboxPage() {
             </div>
           )}
 
-          {!sel.pending && (
+          {!sel.pending && (compact ? (
+            /* The drawer (COMMS-02): one pane at a time, as on a phone, but in
+               place rather than in a full-screen sheet over the page. */
+            <div className="overflow-hidden rounded-xl border border-border">
+              {openId ? (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => setOpenId(null)}
+                    className="flex w-full items-center gap-2 border-b border-border px-3 py-2 text-left text-sm font-medium text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    <ArrowLeftIcon width={16} height={16} />
+                    {tr("Back to Conversations")}
+                  </button>
+                  {viewPane}
+                </>
+              ) : (
+                listPane
+              )}
+            </div>
+          ) : (
           <SplitPane
-            storageKey="comms.inbox"
-            label={tr("Conversation list width")}
-            defaultSize={380}
-            min={280}
-            max={620}
-            className="overflow-hidden rounded-xl border border-border lg:min-h-0 lg:flex-1"
-            activeKind={tr("Conversation")}
-            active={!!openId}
-            /* Below `lg` the conversation opens in a full-screen sheet over the
-               list instead of stacking UNDER it. Without `onClose` the panes
-               stacked, so a phone reader tapped a conversation and then
-               scrolled past every other conversation to reach it — the exact
-               case split-pane.tsx documents `onClose` as existing for. The
-               inbox never auto-opens a row, so the sheet cannot cover the list
-               on arrival; a `?thread=` deep link from a push notification is
-               supposed to open it, and does. */
-            onClose={() => setOpenId(null)}
-            sheetTitle={thread.data?.subject || tr("Conversation")}
-          >
-            <ThreadList
-              threads={rows}
-              loading={threads.loading}
-              error={threads.error}
-              activeId={openId}
-              selected={selected}
-              onSelectedChange={setSelected}
-              onOpen={(t) => open(t.email_thread_id)}
-              onStar={(t, on) => star(t.email_thread_id, on)}
-              onBulk={bulk}
-              folder={sel.folder}
-              filter={
-                <ThreadFilter
-                  value={{ view: sel.view }}
-                  onChange={(next) => {
-                    setSel((cur) => ({ ...cur, view: next.view }));
-                    setOpenId(null);
-                  }}
-                />
-              }
-              onEmptyFolder={
-                // POST /mail/folders/empty is MOD-72 `delete`.
-                (sel.folder === "TRASH" || sel.folder === "SPAM") && can("delete") && connectionId
-                  ? () => emptyFolder(sel.folder as "TRASH" | "SPAM")
-                  : undefined
-              }
-              bulkBusy={busy}
-              bulkFailures={bulkFailures}
-              onLoadMore={() => setLimit((n) => n + PAGE)}
-              hasMore={(threads.data || []).length >= limit}
-              emptyHint={emptyHintFor(sel, applied)}
-            />
-            <ThreadView
-              thread={thread.data ?? null}
-              loading={thread.loading}
-              error={thread.error}
-              /* The same value the list gets, for the same reason: it decides
-                 which of Archive and the "Move to" items are real actions
-                 rather than no-ops. */
-              folder={sel.folder}
-              busy={busy}
+              storageKey="comms.inbox"
+              label={tr("Conversation list width")}
+              defaultSize={380}
+              min={280}
+              max={620}
+              className="overflow-hidden rounded-xl border border-border lg:min-h-0 lg:flex-1"
+              activeKind={tr("Conversation")}
+              active={!!openId}
+              /* Below `lg` the conversation opens in a full-screen sheet over the
+                 list instead of stacking UNDER it. Without `onClose` the panes
+                 stacked, so a phone reader tapped a conversation and then
+                 scrolled past every other conversation to reach it — the exact
+                 case split-pane.tsx documents `onClose` as existing for. The
+                 inbox never auto-opens a row, so the sheet cannot cover the list
+                 on arrival; a `?thread=` deep link from a push notification is
+                 supposed to open it, and does. */
               onClose={() => setOpenId(null)}
-              onMove={(folder) =>
-                openId && run(() => api.moveThread(openId, folder))
-              }
-              onStream={(stream) =>
-                openId && run(() => api.setThreadStream(openId, stream))
-              }
-              onToggleRead={(read) =>
-                openId && run(() => api.setThreadRead(openId, read))
-              }
-              onDelete={
-                openId && (sel.folder === "TRASH" || sel.folder === "SPAM")
-                  ? () => deleteOne(openId)
-                  : undefined
-              }
-              onReplied={reload}
-              onLinked={reload}
-            />
+              sheetTitle={thread.data?.subject || tr("Conversation")}
+          >
+            {listPane}
+            {viewPane}
           </SplitPane>
-          )}
+          ))}
 
           {(composeOpen || resuming) && (
             <NewMessageDialog

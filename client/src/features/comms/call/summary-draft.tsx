@@ -5,8 +5,8 @@
  * Embedded twice: pinned above the composer of the conversation (owner
  * decision O3, pinned-call-summary.tsx) and on the call's own page
  * (call-record.tsx). The caller edits the prose, the key points and the
- * follow-ups, switches EN/FR (which redrafts the prose), then sends or
- * discards. Key points and follow-ups stay in the language spoken. Minutes
+ * follow-ups, switches EN/FR (which redrafts the whole draft), then sends or
+ * discards. Key points are minutes in the draft language (CALL-06). Minutes
  * that could not be transcribed are named. The state machine lives in
  * summary-draft-state.ts.
  */
@@ -262,7 +262,7 @@ export function CallSummaryEditor({
                   two on one line. */}
               <legend className="float-left mr-1 text-xs font-medium text-muted-foreground">{tr("Key Points")}</legend>
               <InfoHint label={tr("About key points")}>
-                {tr("Quoted as spoken: these are never translated.")}
+                {tr("What was decided or raised, in the summary's language. The exact words are in the transcript.")}
               </InfoHint>
               <div className="clear-left space-y-2 pt-2">
                 {state.points.map((p, i) => (

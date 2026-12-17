@@ -13,17 +13,17 @@
  *
  * ── THE LANGUAGE RULE, EXPRESSED AS A SHAPE (§4.10) ────────────────────────
  *
- * `summary` is connective prose and is drafted in the CALLER'S app language
- * (the draft language, switchable with one tap on the regenerate endpoint).
- * `key_points[].text` and `follow_ups[].text` are VERBATIM quotations from a
- * certified, auditable channel: they stay in the language spoken, and nothing
- * in this schema — or anywhere downstream — translates or re-words them.
- * Silently rewriting a business statement is precisely what this codebase's
- * message certification exists to prevent.
+ * Everything is drafted in ONE language, the draft language: the caller's app
+ * language, switchable with one tap on the regenerate endpoint. `summary` is
+ * the short prose, `key_points[].text` the minutes (short statements of what
+ * was decided or raised) and `follow_ups[].text` the commitments, each with
+ * the side that made it. A call that switches between English, French and
+ * German still yields a draft in one language.
  *
- * A consequence worth stating: NOTHING here declares "one language for the
- * document". A code-switched call legitimately produces French key points
- * under an English summary, and that is the contract working, not a bug.
+ * This replaced the first rule (key points as verbatim quotations in the
+ * language spoken) on 17/12/2026, when the owner chose minutes (CALL-06): raw
+ * quotes, filler included, read as a transcript rather than a summary. The
+ * verbatim record is still the certified transcript, one click away.
  *
  * ── LIMITS ARE PART OF THE CONTRACT ────────────────────────────────────────
  *
@@ -70,13 +70,13 @@ const dueDate = z
   .nullable();
 
 const keyPoint = z.object({
-  /** Verbatim, in the language it was spoken. Never translated. */
+  /** A short statement of what was decided or raised, in the draft language. */
   text: z.string().trim().min(1).max(LIMITS.textMax),
   raised_by: speaker,
 });
 
 const followUp = z.object({
-  /** Verbatim, in the language it was spoken. Never translated. */
+  /** One commitment, as an action, in the draft language. */
   text: z.string().trim().min(1).max(LIMITS.textMax),
   owner: speaker,
   due: dueDate,

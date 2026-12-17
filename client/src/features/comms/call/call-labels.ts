@@ -3,6 +3,7 @@
  * record and their tests share one vocabulary.
  */
 import { tr, tv } from "@/lib/i18n";
+import { dateDmy, timeFmt } from "@/lib/format";
 import type { Tone } from "@/components/ui/pill";
 import type { Call, CallListRow, CallTranscriptGap, CallTranscriptState } from "@/lib/smartcomm-api";
 
@@ -11,11 +12,32 @@ export function peerOf(call: Pick<Call, "caller_id" | "caller_name" | "callee_na
   return (call.caller_id === me ? call.callee_name : call.caller_name) || null;
 }
 
-/** "4:05", or null for a call that never connected. */
+/**
+ * A call's length, labelled: "17 min 33 s", "45 s", "1 h 2 min 5 s", or null
+ * for a call that never connected (CALL-05). A bare "17:33" beside a date read
+ * as the time of day, so the units are always written. The same words in
+ * French ("min", "s", "h" are SI symbols), so no translation is needed.
+ */
 export function callDuration(seconds?: number | null): string | null {
   const s = Math.max(0, Math.round(Number(seconds) || 0));
   if (!s) return null;
-  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  const r = s % 60;
+  if (h) return `${h} h ${m} min ${r} s`;
+  if (m) return `${m} min ${r} s`;
+  return `${r} s`;
+}
+
+/**
+ * When a call started, in the reader's own time zone, day-first:
+ * "16/12/2026, 23:11". Null when the row has no start.
+ */
+export function callStartedAt(iso?: string | null): string | null {
+  if (!iso) return null;
+  const when = dateDmy(iso);
+  if (when === "—") return null;
+  return `${when}, ${timeFmt(iso)}`;
 }
 
 /** What happened to the call, in the reader's words. */

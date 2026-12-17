@@ -39,4 +39,17 @@ describe("the call summary card", () => {
     render(<CallSummaryCardView card={{ ...card, callee_name: null }} />);
     expect(screen.getByText(/Confirm the dock · Person Called/)).toBeTruthy();
   });
+
+  it("shows when the call started and how long it lasted, with units (CALL-05)", () => {
+    // Built in the test machine's own zone, so it reads 23:11 wherever it runs.
+    const started = new Date(2026, 11, 16, 23, 11, 0).toISOString();
+    render(<CallSummaryCardView card={{ ...card, started_at: started, duration_seconds: 1053 }} />);
+    expect(screen.getByText("16/12/2026, 23:11 · 17 min 33 s")).toBeTruthy();
+    expect(screen.queryByText(/17:33/)).toBeNull();
+  });
+
+  it("keeps the end day when an older server sends no start time", () => {
+    render(<CallSummaryCardView card={{ ...card, started_at: undefined }} />);
+    expect(screen.getByText(/^\d\d\/\d\d\/2026 · 5 min 12 s$/)).toBeTruthy();
+  });
 });

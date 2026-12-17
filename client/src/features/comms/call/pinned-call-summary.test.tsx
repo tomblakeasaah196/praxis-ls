@@ -61,7 +61,7 @@ describe("the draft pinned above the composer (O3)", () => {
     );
     const region = screen.getByRole("region", { name: "Call Summary: Review & Send" });
     expect(region.textContent).toMatch(/24 Sept? 2026/);
-    expect(region.textContent).toContain("10:12");
+    expect(region.textContent).toContain("10 min 12 s");
     const open = screen.getByRole("button", { name: "Review & Send" });
     expect(open.getAttribute("aria-expanded")).toBe("false");
     fireEvent.click(open);
