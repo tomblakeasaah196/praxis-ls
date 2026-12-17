@@ -184,7 +184,7 @@ export function AddDocumentPanel({
               setFile(picked);
             }}
             accept="image/png,image/jpeg,image/webp,application/pdf"
-            hint={tr("PNG, JPG, WebP or PDF, up to 6 MB. A scan is optional: the paper can be recorded without one.")}
+            hint={tr("PNG, JPG, WebP or PDF, up to 6 MB. A scan is optional.")}
             error={fileTooLarge(file)}
           />
           <Field label={tr("Number")}>
