@@ -556,6 +556,8 @@ async function verifyTransport(client, { purpose = "NOTIFICATIONS" } = {}) {
  *
  * Q17's documented exception: the client has a human to reply to.
  */
+const isDocumentPurpose = (purpose) => ["DOCUMENTS", "BILLING"].includes(String(purpose || "").toUpperCase());
+
 async function attachSystemSignature(client, { html, text, purpose, actorUserId, signature, language, partyLanguage, entityId }) {
   const named = signature && signature !== "auto" && signature !== "none"
     ? signature
@@ -564,7 +566,9 @@ async function attachSystemSignature(client, { html, text, purpose, actorUserId,
   const resolved = await signatures.resolveFor(client, {
     userId: named,
     system: !named,
-    identity: { purpose, entity_id: entityId },
+    // A document (DOCUMENTS or BILLING) sent by a named person signs with the
+    // entity on the document, which the caller passes as `entityId` (E2E-26).
+    identity: { purpose, entity_id: entityId, document: Boolean(named && entityId && isDocumentPurpose(purpose)) },
     language,
     partyLanguage,
   });

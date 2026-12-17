@@ -3,7 +3,14 @@
 /**
  * `GET /api/tenant/public/places` — the quote wizard's place picker.
  *
- * ── NOT PINNED TO LIVE, BECAUSE IT READS NO TENANT DATA ───────────────────
+ * ── PINNED TO LIVE ONLY WHEN IT READS THE CATALOGUE ───────────────────────
+ *
+ * An airport or seaport field (`kind`, E2E-19) reads the tenant's place
+ * catalogue, through `req.tenantDbIn("live", …)` like every public read, and
+ * only its public ports: confirmed AIRPORT or SEAPORT rows. Anything else is
+ * the provider, as below.
+ *
+ * ── OTHERWISE IT READS NO TENANT DATA ─────────────────────────────────────
  *
  * Every other public module in this codebase carries the `req.tenantDbIn("live",
  * …)` note, because `req.tenantDb` takes the environment from a header an
@@ -45,7 +52,16 @@ router.get(
   limit,
   validator.search,
   asyncHandler(async (req, res) => {
-    const { q, country, limit: max } = req.validatedQuery;
+    const { q, country, limit: max, kind } = req.validatedQuery;
+    if (kind) {
+      // An airport or seaport field (E2E-19) reads the place catalogue: the
+      // ports and airports with their codes (PVG, DLA), public geography the
+      // desk confirmed, never a customer's door. Live, as every public read.
+      const found = await req.tenantDbIn("live", (c) => service.searchCatalogue(c, q, { kind, country: country || null, limit: max }));
+      // A seaport the catalogue does not hold may still be a real port; an
+      // airport field never offers a town.
+      if (found.results.length || kind === "AIRPORT") return res.json({ data: found });
+    }
     res.json({ data: await service.search(q, { country: country || null, limit: max }) });
   }),
 );

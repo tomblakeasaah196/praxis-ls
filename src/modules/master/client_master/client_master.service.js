@@ -20,7 +20,12 @@ const { AppError } = require("../../../utils/errors");
 const { atomically } = require("../../../shared/db/tx");
 const discardRepo = require("./client_master.discard.repo");
 
-async function create(client, { data, actor = {} }) {
+// `enforceRequired: false` is for one caller only: a won request that opens
+// its file with a DRAFT client made from what the website gave (E2E-15, owner
+// 17/12/2026). The tenant's "required on create" fields are then not refused
+// but returned on the row as `still_required`, for Finance to complete before
+// the first invoice. Every other create refuses as before.
+async function create(client, { data, actor = {}, enforceRequired = true }) {
   // Country-first form blocks (§2) are written as their own rows, not master
   // columns — pull them out of the flat payload before the master insert.
   // "No NIU" first, so a NIU sent with the tick never reaches either.
@@ -34,7 +39,10 @@ async function create(client, { data, actor = {} }) {
     // Checked against the WHOLE payload (F-05): registrations, the primary
     // contact and the address are rows of their own, and stripping them first
     // made every one of them read as missing.
-    await masterConfig.enforceRequired(client, "CLIENT", { ...masterData, registrations, primary_contact, primary_address });
+    const policyData = { ...masterData, registrations, primary_contact, primary_address };
+    const stillRequired = enforceRequired
+      ? (await masterConfig.enforceRequired(client, "CLIENT", policyData), [])
+      : await masterConfig.missingRequired(client, "CLIENT", policyData);
     // The account manager (14200) is named through its own service whichever
     // door it comes in by — it must be an ACTIVE login, and naming one is
     // audited and tells them — so it is not a plain column of the insert.
@@ -56,8 +64,8 @@ async function create(client, { data, actor = {} }) {
       await accountManager.setAlsoNotify(client, { clientId: row.client_id, userIds: alsoNotifyIds, actor });
     }
     await emitEvent(client, { eventTypeKey: events.CREATED, moduleKey: events.MODULE, entityRef: "client:" + row.client_id, actorUserId: actor.user_id || null });
-    await audit(client, { actorUserId: actor.user_id || null, action: events.CREATED, moduleKey: events.MODULE, entityRef: "client:" + row.client_id, after: row });
-    return row;
+    await audit(client, { actorUserId: actor.user_id || null, action: events.CREATED, moduleKey: events.MODULE, entityRef: "client:" + row.client_id, after: { ...row, ...(stillRequired.length ? { still_required: stillRequired } : {}) } });
+    return stillRequired.length ? { ...row, still_required: stillRequired } : row;
   });
 }
 

@@ -221,6 +221,18 @@ async function capture() {
 }
 
 /**
+ * Online Signing (E2E-04): the signing secret this process mints links and
+ * codes with. Read from this process's own environment, which is the API's,
+ * the one that serves the client pages.
+ */
+async function signing() {
+  const ready = require("../signatures/tokens").signingReady();
+  return ready
+    ? up("clients can sign and accept quotations online")
+    : down("the signing secret is not set: no client can sign or accept a quotation online");
+}
+
+/**
  * The registry, in the order drawn. `open` is the console page to look at
  * next. Adding a check is adding a line here.
  */
@@ -238,6 +250,7 @@ const CHECKS = [
   { key: "backups", name: "Backups", run: backups, open: "/ops/backups" },
   { key: "organisations", name: "Organisations", run: organisations, open: "/ops" },
   { key: "email", name: "Email", run: email, open: "/integrations" },
+  { key: "signing", name: "Online Signing", run: signing },
   { key: "push", name: "Device Alerts", run: push },
   { key: "capture", name: "Error Capture", run: capture, open: "/error-center" },
 ];

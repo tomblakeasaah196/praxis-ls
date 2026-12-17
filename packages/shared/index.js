@@ -297,3 +297,6 @@ exports.numbering = require("./schemas/numbering");
 // reclassify one line. Shared because the screen must offer exactly the pairs
 // the API accepts.
 exports.outflow = require("./schemas/outflow");
+// The client's optional shipment answers on the quotation link (E2E-37,
+// 17/12/2026): the link page and the API take the same shape.
+exports.shipmentStart = require("./schemas/shipment-start");

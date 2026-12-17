@@ -2273,3 +2273,17 @@ export declare namespace outflow {
   const listQuery: z.ZodTypeAny;
   const aiList: z.ZodTypeAny;
 }
+
+/** The client's optional shipment answers on the quotation link (E2E-37). */
+export type ShipmentStartAnswers = {
+  cargo_ready_date?: string;
+  pickup_contact_name?: string;
+  pickup_contact_phone?: string;
+  delivery_contact_name?: string;
+  delivery_contact_phone?: string;
+};
+export declare namespace shipmentStart {
+  const FIELDS: readonly (keyof ShipmentStartAnswers)[];
+  const answers: z.ZodType<ShipmentStartAnswers, ShipmentStartAnswers>;
+  function answeredAny(v: Record<string, unknown> | null | undefined): boolean;
+}

@@ -17,6 +17,8 @@ const schemas = {
     q: z.string().trim().min(1).max(120),
     country: z.string().trim().length(2).regex(/^[A-Za-z]{2}$/).optional(),
     limit: z.coerce.number().int().min(1).max(8).optional(),
+    // An airport or a seaport field asks the place catalogue (E2E-19).
+    kind: z.enum(["AIRPORT", "SEAPORT"]).optional(),
   }).strict(),
 };
 

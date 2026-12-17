@@ -26,7 +26,8 @@
  *   incoterm    Yes: one of the Incoterms 2020 this service offers, filtered by
  *               mode (FAS, FOB, CFR and CIF are for sea and inland waterway
  *               only), or "not sure".
- *   party       No: "Are you buying or selling?"
+ *   party       Implied by the direction: an importer buys, an exporter
+ *               sells. Asked no longer; an answer that names it is honoured.
  *   start       "Where should our work begin?" supplier's premises, port or
  *               airport of loading, port or airport of arrival.
  *   end         "Where should it end?" port or airport of loading, port or
@@ -714,10 +715,15 @@ function evaluate(service, answers, rules) {
     });
   }
 
-  const party = ask("party", PARTIES);
-  if (party === undefined) return result;
-  if (party === "INVALID") return invalid();
-  if (party === NOT_SURE) return unknownTerm(direction);
+  // Buying or selling follows from the direction the visitor just gave (an
+  // importer buys, an exporter sells), so it is not asked again (E2E-35). An
+  // answer that names it is still honoured, for requests filed before.
+  let party = direction === "EXPORT" ? "SELLER" : "BUYER";
+  if (a.party != null && a.party !== "") {
+    party = ask("party", PARTIES);
+    if (party === "INVALID") return invalid();
+    if (party === NOT_SURE) return unknownTerm(direction);
+  }
 
   const start = ask("start", party === "SELLER" ? SELLER_STARTS : STARTS);
   if (start === undefined) return result;

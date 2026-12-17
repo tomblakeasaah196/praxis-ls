@@ -34,7 +34,19 @@
 const requestService = require("../vault/signature_request/signature_request.service");
 const signing = require("../vault/signature_public/signature_public.service");
 const presets = require("../../services/signatures/presets");
+const tokens = require("../../services/signatures/tokens");
 const { AppError } = require("../../utils/errors");
+
+/**
+ * The answer when this server cannot sign at all (the signing secret is not
+ * set, E2E-04). A 503 on purpose: it is our fault, not the client's, and the
+ * fault capture should see it. The page shows its own words for the code.
+ */
+const signingUnavailable = () => new AppError(
+  "SIGNING_UNAVAILABLE",
+  "Online signing is not available right now. Reply to the email this came with and the team will help you accept it.",
+  503,
+);
 
 /** The two cards a signed-in client can complete here: the other one goes to paper. */
 const DIGITAL = ["STAMP", "DRAWN"];
@@ -116,6 +128,9 @@ function signingKit({ docType, refOf, senderOf, namesOf = null }) {
   // not a portal grant: the public quotation link passes the address the
   // quotation was SENT to (`quotation_sent_to:<id>`), which staff typed on Send.
   async function start(c, { row, id, me, grantId = null, lang = "en", tenantName = "", sourceRef = null }) {
+    // E2E-04: without the signing secret the code cannot be sent. Said before
+    // anything is opened, in words the client can act on, never a bare 500.
+    if (!tokens.signingReady()) throw signingUnavailable();
     const cards = await digitalCards(c, langOf(lang));
     if (!cards.length) throw new AppError("ESIGN_UNAVAILABLE", "Online signing is not available for this document", 409);
 
@@ -218,4 +233,5 @@ async function chosenReason(c, reasonCode) {
   return chosen;
 }
 
-module.exports = { signingKit, declineReasons, chosenReason, DIGITAL, langOf };
+module.exports = {
+  signingUnavailable, signingKit, declineReasons, chosenReason, DIGITAL, langOf };

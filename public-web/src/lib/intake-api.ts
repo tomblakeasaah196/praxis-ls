@@ -41,6 +41,7 @@
  * behind one NAT address shares it.
  */
 import { publicApi, PublicApiError, type FieldErrors } from "./api";
+import { getLang } from "./i18n";
 import type { PlacePick } from "./places-api";
 import type { DocumentKind, HinterlandDirection } from "./quote-scope";
 
@@ -69,6 +70,9 @@ export type QuoteRequest = Trap & {
   quote_answers?: Partial<Record<"direction" | "knows" | "incoterm" | "party" | "start" | "end" | "insured" | "member", string>>;
   origin_location?: string;
   destination_location?: string;
+  /** The delivery address, asked when the work ends at the client's premises (E2E-19). */
+  delivery_location?: string;
+  delivery_place?: PlacePick;
   cargo_description?: string;
   incoterm?: string;
   /* ── WS2 (migration 12756 + the grown public schema) ───────────────────── */
@@ -162,6 +166,9 @@ const submit = <T>(
     method: "POST",
     body: cleanIntake(body, startedAt),
     human: HUMAN_ACTION_FOR[path],
+    // The language the visitor reads the site in: their acknowledgement is
+    // written in it (E2E-16). A query, not a body field: the shapes are strict.
+    query: { lang: getLang() },
   });
 
 export const quoteRequests = {

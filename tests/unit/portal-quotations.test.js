@@ -135,6 +135,15 @@ const client = {
   },
 };
 
+// A server that can sign: its signing secret is set (E2E-04 refuses up front
+// without one, before any token is minted).
+const savedPepper = process.env.SIGNATURE_TOKEN_PEPPER;
+beforeAll(() => { process.env.SIGNATURE_TOKEN_PEPPER = "p".repeat(48); });
+afterAll(() => {
+  if (savedPepper === undefined) delete process.env.SIGNATURE_TOKEN_PEPPER;
+  else process.env.SIGNATURE_TOKEN_PEPPER = savedPepper;
+});
+
 beforeEach(() => {
   mockCalls = [];
   mockParty = null;

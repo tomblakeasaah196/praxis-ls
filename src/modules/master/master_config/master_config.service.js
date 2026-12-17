@@ -119,15 +119,31 @@ async function missingActivationFields(client, { appliesTo, kind, party = {} }) 
   }));
 }
 
+async function requiredCheck(client, appliesTo, data) {
+  const a = normApplies(appliesTo);
+  const config = partyConfig.effectiveConfig(a, await repo.loadConfig(client, a));
+  return { config, chk: partyConfig.checkRequired(data || {}, config) };
+}
+
+/**
+ * What the tenant's policy would refuse on create, as the form names it, and
+ * never thrown: a DRAFT client opened by a won website request (E2E-15) is
+ * made without them, and these are what Finance is asked to complete.
+ */
+async function missingRequired(client, appliesTo, data) {
+  const { config, chk } = await requiredCheck(client, appliesTo, data);
+  if (chk.ok) return [];
+  const byKey = new Map(config.map((c) => [c.field_key, c]));
+  return chk.missing.map((k) => partyConfig.labelFor(k, byKey.get(k) && byKey.get(k).label_override));
+}
+
 /**
  * Enforce tenant required-ness on top of the static schema. Called by the
  * client/supplier create services with the parsed payload; throws 422 naming the
  * fields the tenant policy requires that the payload left blank.
  */
 async function enforceRequired(client, appliesTo, data) {
-  const a = normApplies(appliesTo);
-  const config = partyConfig.effectiveConfig(a, await repo.loadConfig(client, a));
-  const chk = partyConfig.checkRequired(data || {}, config);
+  const { config, chk } = await requiredCheck(client, appliesTo, data);
   if (!chk.ok) {
     // Named as the form names them (F-05), never "contacts.billing".
     const byKey = new Map(config.map((c) => [c.field_key, c]));
@@ -141,4 +157,4 @@ async function enforceRequired(client, appliesTo, data) {
   }
 }
 
-module.exports = { getEffective, put, enforceRequired, missingActivationFields };
+module.exports = { getEffective, put, enforceRequired, missingRequired, missingActivationFields };

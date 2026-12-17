@@ -135,6 +135,16 @@ function pepper() {
   return p;
 }
 
+/**
+ * Whether signing tokens can be minted at all: the pepper is set and long
+ * enough. Never throws, so the start-up check, Monitor and the client pages
+ * can ask before a counterparty presses a button that would fail (E2E-04).
+ */
+function signingReady() {
+  const p = process.env.SIGNATURE_TOKEN_PEPPER;
+  return Boolean(p && p.length >= 32);
+}
+
 const hmac = (value, key) => crypto.createHmac("sha256", key).update(String(value)).digest("hex");
 
 /** Mint a signing token. The plaintext is returned ONCE and never stored. */
@@ -165,4 +175,5 @@ module.exports = {
   verifyUrl,
   mintSignToken,
   signTokenCandidates,
+  signingReady,
 };

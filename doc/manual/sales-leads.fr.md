@@ -196,6 +196,13 @@ Quand la demande d'un prospect est gagnée, le bouton principal indique **Make C
 Quand une demande est gagnée, le chiffrage fait par les opérations passe sur le nouveau dossier
 d'opérations : personne ne la chiffre deux fois.
 
+Quand un client accepte un devis en ligne, la société devient client et son dossier d'opérations s'ouvre
+aussitôt, même si sa fiche n'a pas encore les champs exigés par votre société, comme le NIU, le RCCM ou le
+téléphone. Le client est alors enregistré en **Draft** (« Brouillon »), et la Finance reçoit une
+notification qui nomme ce qui reste à compléter avant la première facture. Ce que le client a indiqué en
+acceptant (la date où la marchandise est prête, qui appeler à l'enlèvement et à la livraison) figure déjà
+sur le dossier d'opérations.
+
 ### Archiver ou rouvrir {#sales-lead-archive needs="MOD-20 approve"}
 
 1. Appuyez sur **Company Actions** (« Actions sur la société »), puis sur **Archive** (« Archiver »), et dites

@@ -25,7 +25,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NOT_A_MEMBER` | `PERMISSION_DENIED` | 7× |
 | `NOT_YOURS` | `PERMISSION_DENIED` | 3× |
 
-## All codes (939)
+## All codes (941)
 
 | Code | Status | Raised | Alias of |
 |---|---|---|---|
@@ -741,6 +741,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `QUOTATION_AWAITING_APPROVAL` | 409, 422 | 2× | — |
 | `QUOTATION_EXPIRED` | 409 | 3× | — |
 | `QUOTATION_MAIL_FAILED` | — | 1× | — |
+| `QUOTATION_NOT_ACCEPTED` | 409 | 1× | — |
 | `QUOTATION_NOT_APPROVED` | 422 | 1× | — |
 | `QUOTATION_NOT_AWAITING` | 409 | 1× | — |
 | `QUOTATION_NO_LINES` | 422 | 1× | — |
@@ -852,6 +853,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `SIGNING_PROOF_INVALID` | 400, 403 | 9× | — |
 | `SIGNING_PROOF_REQUIRED` | 428 | 6× | — |
 | `SIGNING_PROOF_STALE` | 409 | 1× | — |
+| `SIGNING_UNAVAILABLE` | 503 | 2× | — |
 | `SLUG_TAKEN` | 422 | 3× | — |
 | `SMTP_AUTH_FAILED` | 502 | 1× | — |
 | `SMTP_SEND_FAILED` | 200, 502 | 4× | — |
