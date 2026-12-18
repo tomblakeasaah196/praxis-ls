@@ -50,7 +50,7 @@ export type CountryRules = {
   eu: boolean;
   register: AoRule;
   tax: AoRule;
-  legal_forms: { key: string; abbreviation: string | null; name: string }[];
+  legal_forms: { key: string; abbreviation: string | null; name: string; common?: boolean }[];
 };
 
 export type AoAddress = { line1: string; line2?: string; postal_code: string; city: string; country_code: string };

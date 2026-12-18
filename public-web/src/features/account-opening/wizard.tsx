@@ -278,12 +278,36 @@ export function Wizard({ config, lang, w, formToken, followToken, initial, exist
 
   const scrollTop = () => top.current?.scrollIntoView({ behavior: "smooth", block: "start" });
   function goTo(i: number) {
+    checked.current = new Set();
     setErrors({});
     setStep(i);
     scrollTop();
   }
+  /*
+   * A marked answer clears the moment it is fixed, not at the next Continue
+   * (QA 18/12/2026: "Required" stayed under Country after one was chosen).
+   * Only the marks this step's own check made are re-checked; a server's
+   * answer stays until the next send, since only the server can lift it.
+   */
+  const checked = React.useRef<Set<string>>(new Set());
+  React.useEffect(() => {
+    if (!checked.current.size) return;
+    const now = check(step);
+    const fixed = [...checked.current].filter((k) => !now[k]);
+    if (!fixed.length) return;
+    for (const k of fixed) checked.current.delete(k);
+    setErrors((prev) => {
+      const out = { ...prev };
+      for (const k of fixed) delete out[k];
+      return out;
+    });
+    // `check` and `step` are read fresh on every change of what they read.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [answers, docs]);
+
   function next() {
     const e = check(step);
+    checked.current = new Set(Object.keys(e));
     setErrors(e);
     if (Object.keys(e).length) {
       scrollTop();
@@ -414,9 +438,14 @@ export function Wizard({ config, lang, w, formToken, followToken, initial, exist
 
         {step < STEP_KEYS.length - 1 ? (
           <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-5">
-            <Button variant="ghost" onClick={() => goTo(Math.max(0, step - 1))} disabled={step === 0}>
-              {w("back")}
-            </Button>
+            {/* Nothing to go back to on the first step: a dead button there read as broken. */}
+            {step > 0 ? (
+              <Button variant="ghost" onClick={() => goTo(step - 1)}>
+                {w("back")}
+              </Button>
+            ) : (
+              <span />
+            )}
             <Button onClick={next}>{w("next")}</Button>
           </div>
         ) : null}
@@ -563,17 +592,9 @@ function CompanyStep({
   setCompany: (patch: Partial<AoAnswers["company"]>) => void;
 }) {
   const c = a.company;
-  // The country's forms with a short name first (SAS, SARL, GmbH), as people
-  // know them; the catalogue's own order is a registry's, not a reader's.
-  const forms = React.useMemo(
-    () =>
-      (rules ? rules.legal_forms : []).slice().sort((x, y) => {
-        const ax = x.abbreviation ? 0 : 1;
-        const ay = y.abbreviation ? 0 : 1;
-        return ax - ay || (x.abbreviation || x.name).localeCompare(y.abbreviation || y.name);
-      }),
-    [rules],
-  );
+  // In the server's order: the forms people use first, under their short
+  // name (SAS, GmbH, SARL), then the country's whole catalogue by name.
+  const forms = rules ? rules.legal_forms : [];
   const known = forms.some((f) => f.key === c.legal_form_key);
   const [typing, setTyping] = React.useState(Boolean(c.legal_form && !c.legal_form_key));
   const phoneCode = config.countries.find((x) => x.code === c.country_code)?.phone;
