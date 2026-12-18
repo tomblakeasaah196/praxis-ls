@@ -1,62 +1,54 @@
 /**
- * Sales & CRM › Quotations › the settings button (SET-08, owner decisions of
- * 10/12/2026: "lean and simple").
+ * Sales & CRM › Quotations › the settings button (owner, 17/12/2026).
  *
- * One setting: the default margin "Create quotation from a costing" applies to
- * our services. ON prices them at the percentage, margin on the price (a
- * service costing 80 at 20 % is quoted 100); débours stay at cost and our own
- * costs are never billed. OFF applies no margin, and the percentage is kept for
- * when it is switched back on.
+ * The standard terms every new quotation starts with, in English and in
+ * French: a quotation takes the one in its own language, and Sales may change
+ * it on that quotation. Lines starting with a dash print as bullets, and lines
+ * starting with 1. print as numbers.
  *
- * It lived in Settings › Commercial until 10/12/2026. Only a person who may
+ * The default margin that lived here (SET-08) is gone: "No default. Let us be
+ * able to set the individual lines ourselves" (E2E-08). Only a person who may
  * APPROVE quotations (MOD-27 `approve`, the grant `PUT /quotations/settings`
  * takes) sees the button. The form refuses exactly what the API refuses:
- * `@praxis/shared` quotation.commercialSettings.
+ * `@praxis/shared` quotation.termsSettings.
  */
 import * as React from "react";
 import { quotation as shared } from "@shared";
-import { tr, tv } from "@/lib/i18n";
+import { tr } from "@/lib/i18n";
 import { errMsg, useResource } from "@/lib/use-resource";
 import { getQuotationSettings, saveQuotationSettings } from "@/lib/quotation-api";
 import { Dialog } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import { Field } from "@/components/ui/modal";
-import { Callout } from "@/components/ui/callout";
 import { ErrorState, LoadingRow } from "@/components/ui/states";
 import { useToast } from "@/components/ui/toast";
-import { Toggle } from "@/components/settings/controls";
 
 export function QuotationSettingsDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
   const toast = useToast();
   // Fresh on every opening: someone else may have changed it since.
   const res = useResource(() => (open ? getQuotationSettings() : Promise.resolve(null)), [open], { fresh: true });
-  const [enabled, setEnabled] = React.useState(false);
-  const [text, setText] = React.useState("");
+  const [en, setEn] = React.useState("");
+  const [fr, setFr] = React.useState("");
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
 
   React.useEffect(() => {
     if (!res.data) return;
-    setEnabled(res.data.enabled);
-    setText(String(res.data.target_margin_percent));
+    setEn(res.data.terms_en || "");
+    setFr(res.data.terms_fr || "");
     setError(null);
   }, [res.data]);
 
-  const typed = text.trim() === "" ? NaN : Number(text.replace(",", "."));
-  // OFF keeps the percentage last saved when what is typed would not parse: the
-  // field is hidden, and a hidden field must not be what refuses the save.
-  const percent = !enabled && !Number.isFinite(typed) ? (res.data?.target_margin_percent ?? 0) : typed;
-  const parsed = shared.commercialSettings.safeParse({ enabled, target_margin_percent: percent });
-  const problem = parsed.success ? null : parsed.error.issues[0]?.message || tr("Enter the margin as a number.");
-  const example = parsed.success && enabled ? Math.round((80 / (1 - parsed.data.target_margin_percent / 100)) * 100) / 100 : null;
+  const parsed = shared.termsSettings.safeParse({ terms_en: en.trim() ? en : null, terms_fr: fr.trim() ? fr : null });
+  const problem = parsed.success ? null : parsed.error.issues[0]?.message || tr("These terms are too long.");
 
   async function save() {
     if (!parsed.success) return;
     setBusy(true);
     setError(null);
     try {
-      await saveQuotationSettings(parsed.data);
+      await saveQuotationSettings({ terms_en: parsed.data.terms_en ?? null, terms_fr: parsed.data.terms_fr ?? null });
       toast.success(tr("Quotation settings saved"));
       res.reload();
       onClose();
@@ -71,8 +63,9 @@ export function QuotationSettingsDialog({ open, onClose }: { open: boolean; onCl
     <Dialog
       open={open}
       onClose={onClose}
+      size="lg"
       title={tr("Quotation Settings")}
-      description={tr("How a quotation created from a costing is priced.")}
+      description={tr("The standard terms every new quotation starts with.")}
       footer={
         <>
           <Button variant="outline" onClick={onClose} disabled={busy}>
@@ -90,33 +83,19 @@ export function QuotationSettingsDialog({ open, onClose }: { open: boolean; onCl
         <LoadingRow label={tr("Loading…")} />
       ) : (
         <div className="space-y-4">
-          <Toggle label={tr("Apply a Default Margin")} checked={enabled} onChange={setEnabled} />
-          {enabled ? (
-            <>
-              <Field
-                label={tr("Margin on the Price (%)")}
-                error={problem || undefined}
-                about={tr(
-                  "Applied to our services when a quotation is created from a costing. Débours are billed at cost and our own costs are never billed. A quotation always shows the margin it was priced at.",
-                )}
-              >
-                <Input
-                  inputMode="decimal"
-                  className="num w-32 text-right"
-                  value={text}
-                  onChange={(e) => setText(e.target.value)}
-                  aria-invalid={problem ? true : undefined}
-                />
-              </Field>
-              {example !== null ? (
-                <Callout tone="info" title={tr("For example:")}>
-                  {tv("a service that costs 80 is quoted {{price}}.", { price: example })}
-                </Callout>
-              ) : null}
-            </>
-          ) : (
-            <Callout tone="info">{tr("No margin is applied: services are quoted at what they cost us.")}</Callout>
-          )}
+          <Field
+            label={tr("Standard Terms in English")}
+            about={tr("A quotation in English starts with these. Start a line with a dash for a bullet, or with 1. for a numbered list.")}
+          >
+            <Textarea rows={8} value={en} onChange={(e) => setEn(e.target.value)} />
+          </Field>
+          <Field
+            label={tr("Standard Terms in French")}
+            about={tr("A quotation in French starts with these. Start a line with a dash for a bullet, or with 1. for a numbered list.")}
+          >
+            <Textarea rows={8} value={fr} onChange={(e) => setFr(e.target.value)} />
+          </Field>
+          {problem ? <ErrorState message={problem} /> : null}
           {error ? <ErrorState message={error} /> : null}
         </div>
       )}

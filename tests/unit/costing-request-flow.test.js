@@ -81,10 +81,19 @@ describe("Send to Sales", () => {
     expect(mockClose).not.toHaveBeenCalled();
   });
 
-  it("sends a costing submitted for approval, and closes the deadline task", async () => {
+  it("is refused while the costing waits for approval (E2E-02: Sales quote only from an approved costing)", async () => {
     mockRepo.lock.mockResolvedValue(live);
     mockRepo.costingLineCount.mockResolvedValue(3);
     mockRepo.costingStatus.mockResolvedValue("SUBMITTED_FOR_APPROVAL");
+    await expect(service.markPriced(client, { id: "cr1", actor: { user_id: "u1" } }))
+      .rejects.toMatchObject({ code: "COSTING_NOT_READY" });
+    expect(mockRepo.update).not.toHaveBeenCalled();
+  });
+
+  it("sends an approved costing, and closes the deadline task", async () => {
+    mockRepo.lock.mockResolvedValue(live);
+    mockRepo.costingLineCount.mockResolvedValue(3);
+    mockRepo.costingStatus.mockResolvedValue("APPROVED_LOCKED");
     await service.markPriced(client, { id: "cr1", actor: { user_id: "u1" } });
     expect(mockClose).toHaveBeenCalledWith(client, { taskId: "t1", status: "DONE", actorId: "u1" });
     expect(mockRepo.update).toHaveBeenCalledWith(client, "cr1", expect.objectContaining({ status: "PRICED", priced_by: "u1" }));

@@ -6,7 +6,7 @@
  * the editor page as `useConfirm()` calls that name what they do.
  */
 import * as React from "react";
-import { quotation as shared, type QuotationOutput } from "@shared";
+import { quotation as shared } from "@shared";
 import { tr, tv } from "@/lib/i18n";
 import i18n from "i18next";
 import { Button } from "@/components/ui/button";
@@ -31,7 +31,6 @@ import {
   type Quotation,
   type SendResult,
 } from "@/lib/quotation-api";
-import { OUTPUT_OPTIONS } from "./quotation-words";
 import { partyName, useCopy } from "./quotation-model";
 
 /* ── Send ─────────────────────────────────────────────────────────────────── */
@@ -39,22 +38,22 @@ import { partyName, useCopy } from "./quotation-model";
 type Lang = "EN" | "FR";
 
 /**
- * Send (§3.4): To (the company's contact by default), Cc, Subject, Message and
- * the output, with the PDF attached. The server issues it, opens the link until
- * the offer lapses, moves the request to Quoted and sets the follow-up.
+ * Send (§3.4): To (the company's contact by default), Cc, Subject and Message,
+ * with the quotation's PDF attached (one document since 17/12/2026). The
+ * server issues it, opens the link until the offer lapses, moves the request
+ * to Quoted and sets the follow-up. The subject names the company; the server
+ * adds the number the send gives a draft (E2E-25).
  */
 export function SendDialog({
   open,
   onClose,
   q,
-  output,
   language,
   onSent,
 }: {
   open: boolean;
   onClose: () => void;
   q: Quotation;
-  output: QuotationOutput;
   language: Lang;
   onSent: (r: SendResult) => void;
 }) {
@@ -62,7 +61,6 @@ export function SendDialog({
   const [cc, setCc] = React.useState("");
   const [subject, setSubject] = React.useState("");
   const [message, setMessage] = React.useState("");
-  const [out, setOut] = React.useState<QuotationOutput>(output);
   const [lang, setLang] = React.useState<Lang>(language);
   const [entityId, setEntityId] = React.useState<string | null>(null);
   const [followUp, setFollowUp] = React.useState(true);
@@ -73,10 +71,14 @@ export function SendDialog({
 
   React.useEffect(() => {
     if (!open) return;
-    setOut(output);
     setLang(language);
     setCc((q.sent_cc || []).join(", "));
-    setSubject(q.sent_subject || `${tr("Quotation")} ${q.doc_number || q.title || ""}`.trim());
+    setSubject(
+      q.sent_subject ||
+        (q.doc_number
+          ? tv("Quotation {{number}} for {{company}}", { number: q.doc_number, company: partyName(q) })
+          : tv("Quotation for {{company}}", { company: partyName(q) })),
+    );
     setMessage("");
     setEntityId(q.entity_id);
     setFollowUp(true);
@@ -107,7 +109,6 @@ export function SendDialog({
       cc: cc.split(/[,;\s]+/).map((x) => x.trim()).filter(Boolean),
       subject: subject.trim(),
       message: message.trim() || null,
-      output: out,
       language: lang,
       entity_id: entityId,
       follow_up: followUp,
@@ -146,18 +147,22 @@ export function SendDialog({
             </Callout>
           ) : (
             <Callout tone="warn" title={tr("The email was not delivered.")}>
-              {done.mail.reason || tr("Test data never leaves by email.")}
+              {done.mail.reason || tr("TEST does not send emails or client links.")}
             </Callout>
           )}
-          <Field label={tr("Link")}>
-            <div className="flex gap-2">
-              <Input readOnly value={done.link.url} onFocus={(e) => e.currentTarget.select()} />
-              <Button variant="outline" onClick={() => void copy(done.link.url)}>
-                {tr("Copy")}
-              </Button>
-            </div>
-          </Field>
-          {done.link.expires_at ? <p className="text-xs text-muted-foreground">{`${tr("Opens until")} ${dateFmt(done.link.expires_at)}`}</p> : null}
+          {done.link ? (
+            <>
+              <Field label={tr("Link")}>
+                <div className="flex gap-2">
+                  <Input readOnly value={done.link.url} onFocus={(e) => e.currentTarget.select()} />
+                  <Button variant="outline" onClick={() => void copy(done.link!.url)}>
+                    {tr("Copy")}
+                  </Button>
+                </div>
+              </Field>
+              {done.link.expires_at ? <p className="text-xs text-muted-foreground">{`${tr("Opens until")} ${dateFmt(done.link.expires_at)}`}</p> : null}
+            </>
+          ) : null}
         </div>
       </Dialog>
     );
@@ -194,12 +199,9 @@ export function SendDialog({
         <Field label={tr("Message")} error={errors.message}>
           <Textarea rows={5} value={message} onChange={(e) => setMessage(e.target.value)} />
         </Field>
-        <div className="flex flex-wrap items-center gap-3">
-          <Segmented label={tr("Output")} value={out} options={OUTPUT_OPTIONS.map((o) => ({ value: o.value, label: tr(o.label) }))} onChange={setOut} />
-          {offered.length > 1 ? (
-            <Segmented label={tr("PDF language")} value={lang} options={offered.map((l) => ({ value: l, label: l }))} onChange={(v) => setLang(v as Lang)} />
-          ) : null}
-        </div>
+        {offered.length > 1 ? (
+          <Segmented label={tr("PDF language")} value={lang} options={offered.map((l) => ({ value: l, label: l }))} onChange={(v) => setLang(v as Lang)} />
+        ) : null}
         {!q.doc_number && !q.entity_id ? (
           <Field label={tr("Entity")} required error={errors.entity_id}>
             <EntityPicker value={entityId} onChange={setEntityId} label={tr("Entity")} allowEmpty={false} />
@@ -320,18 +322,18 @@ export function ViewsDialog({ open, onClose, q }: { open: boolean; onClose: () =
  * prints, sandboxed with nothing allowed. `stamp` changes whenever the stored
  * quotation does, so a save refreshes it.
  */
-export function PreviewFrame({ id, output, language, stamp, className }: { id: string; output: QuotationOutput; language: Lang; stamp: string; className?: string }) {
-  const res = useResource(() => previewQuotation(id, output, language), [id, output, language, stamp]);
+export function PreviewFrame({ id, language, stamp, className }: { id: string; language: Lang; stamp: string; className?: string }) {
+  const res = useResource(() => previewQuotation(id, language), [id, language, stamp]);
   if (res.error) return <ErrorState message={res.error} />;
   if (!res.data) return <LoadingRow label={tr("Rendering the preview…")} />;
   return <iframe title={tr("Quotation preview")} srcDoc={res.data.html} sandbox="" className={className ?? "h-[80vh] w-full rounded border bg-background"} />;
 }
 
 /** On a phone the preview is a button (§3.9): this is what it opens. */
-export function PreviewDialog({ open, onClose, id, output, language, stamp }: { open: boolean; onClose: () => void; id: string; output: QuotationOutput; language: Lang; stamp: string }) {
+export function PreviewDialog({ open, onClose, id, language, stamp }: { open: boolean; onClose: () => void; id: string; language: Lang; stamp: string }) {
   return (
     <Dialog open={open} onClose={onClose} title={tr("Preview")} size="wide">
-      {open ? <PreviewFrame id={id} output={output} language={language} stamp={stamp} className="h-[75vh] w-full rounded border bg-background" /> : null}
+      {open ? <PreviewFrame id={id} language={language} stamp={stamp} className="h-[75vh] w-full rounded border bg-background" /> : null}
     </Dialog>
   );
 }

@@ -39,7 +39,7 @@ import {
   useResource,
   type Row,
 } from "@/lib/use-resource";
-import { cell, dateFmt, money } from "@/lib/format";
+import { cell, dateFmt, money, num } from "@/lib/format";
 import { Stat } from "@/components/ui/stat";
 import { MeterGroup } from "@/components/ui/meter";
 import { Pill, StatusPill, type Tone } from "@/components/ui/pill";
@@ -834,7 +834,7 @@ function SimDetail({
       key: "qty",
       label: "Qty",
       className: "num text-right",
-      render: (l) => cell(l.qty),
+      render: (l) => num(l.qty as number | string | null),
     },
     {
       key: "unit_cost",

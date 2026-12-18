@@ -13,9 +13,10 @@
  *    charges 19.25% VAT on a customs duty. A pass-through line must offer no VAT
  *    control at all, and must say why.
  *
- * 3. DÉBOURS VAT IS BUDGETED, AND MARKED (PT) (12768). The débours net is in HT
- *    and the supplier's VAT is in the VAT total and TTC — a costing is a cash
- *    budget. The (PT) tag and a rate control are what a reader sees on the line.
+ * 3. DÉBOURS VAT IS BUDGETED, AND SAID IN WORDS (12768, E2E-07). The débours
+ *    net is in HT and the supplier's VAT is in the VAT total and TTC: a costing
+ *    is a cash budget. The line says "Supplier VAT TVA_STD 19.25%" and its
+ *    amount; "(PT)" is gone from every screen (owner, 17/12/2026).
  *
  * 4. SUGGEST TOPS UP. A charge already on the sheet is offered as already
  *    present, never re-added — because re-adding it would silently duplicate a
@@ -112,8 +113,18 @@ const SHEET = {
   amendment: null,
 };
 
-const VAT_CODES = {
-  codes: [{ tax_code_id: "tc-std", code: "TVA_STD", rate_percent: 19.25 }],
+/*
+ * The sheet's tax codes come from the jurisdictions (listSalesTaxCodes). The
+ * fixture used to answer "/tax-codes/sales", a path the screen never asks for,
+ * so every test here ran with NO codes. The rate is TEXT, as Postgres sends
+ * it: that is what broke a save straight after Suggest Charges (E2E-01).
+ */
+const TAX_ROUTES = {
+  "/tax-jurisdictions": [{ jurisdiction_id: "j-cm", code: "CM", name: "Cameroon" }],
+  "/tax-jurisdictions/j-cm/codes": [
+    { tax_code_id: "tc-std", code: "TVA_STD", rate_percent: "19.2500", kind: "VAT" },
+    { tax_code_id: "tc-exp", code: "TVA_EXPORT", rate_percent: "0.0000", kind: "VAT" },
+  ],
 };
 
 const renderSheet = (sheet: Record<string, unknown> = SHEET) =>
@@ -122,7 +133,7 @@ const renderSheet = (sheet: Record<string, unknown> = SHEET) =>
     pattern: "/costing/costing/:costingId",
     routes: {
       [`/costings/${ID}`]: sheet,
-      "/tax-codes/sales": VAT_CODES,
+      ...TAX_ROUTES,
       "/users": [
         { user_id: "u-2", full_name: "Jean Mballa" },
         { user_id: "u-3", full_name: "Awa Njoya" },
@@ -156,40 +167,38 @@ describe("the costing worksheet", () => {
     await screen.findByText("CST-2026-0043");
     // The service line gets a VAT-code picker…
     expect(
-      screen.getByLabelText(/VAT code — Ocean Freight/i),
+      screen.getByLabelText(/VAT code, Ocean Freight/i),
     ).toBeInTheDocument();
     // …and the débours gets its own rate picker (default box), where the old
     // "not taxed" label used to sit.
     expect(
-      screen.getByLabelText(/VAT rate — Demurrage/i),
+      screen.getByLabelText(/VAT rate, Demurrage/i),
     ).toBeInTheDocument();
     expect(screen.queryByText(/Pass-through — not taxed/i)).not.toBeInTheDocument();
-    // …marked (PT) so it still reads as a pass-through.
-    expect(screen.getAllByText(/Pass-through \(PT\)/i).length).toBeGreaterThan(0);
+    // …and says in words which VAT it carries, with its amount (E2E-07).
+    expect((await screen.findAllByText(/Supplier VAT TVA_STD 19\.25%: 19,250/)).length).toBeGreaterThan(0);
+    // "(PT)" is on no screen any more (owner, 17/12/2026).
+    expect(document.body.textContent).not.toMatch(/\(PT\)|Pass-through/);
   });
 
-  it("budgets the supplier's VAT into the total, marked (PT)", async () => {
+  it("budgets the supplier's VAT into the total, and names it", async () => {
     renderSheet();
     await screen.findByText("CST-2026-0043");
     // 1,000,000 service + 100,000 débours net = 1,100,000 HT.
     expect(screen.getAllByText(/1,100,000/).length).toBeGreaterThan(0);
     // VAT = 192,500 service + 19,250 débours = 211,750, in the total now.
     expect(screen.getAllByText(/211,750/).length).toBeGreaterThan(0);
-    // …and named as the supplier's own on débours (PT) — the VAT tile's hint
-    // and the memo line beneath the totals both say so.
-    expect(
-      screen.getAllByText(/on débours \(PT\)/i).length,
-    ).toBeGreaterThan(0);
+    // …and named as the suppliers' own in the VAT tile's hint.
+    expect(screen.getAllByText(/of which supplier VAT 19,250/i).length).toBeGreaterThan(0);
   });
 
-  it("groups VAT by rate, and the débours (PT) row shows its budgeted VAT", async () => {
+  it("groups VAT by rate, and the disbursement row shows its budgeted VAT", async () => {
     renderSheet();
     await screen.findByText("CST-2026-0043");
-    expect(screen.getByText("19.25%")).toBeInTheDocument();
-    // The pass-through row now carries a real VAT figure, not a dash.
-    expect(
-      screen.getByText(/Re-billed at cost; the VAT is the supplier's, budgeted into the total/i),
-    ).toBeInTheDocument();
+    // The 19.25% band (the disbursement's own box offers the same rate).
+    expect(screen.getAllByText("19.25%").length).toBeGreaterThan(0);
+    // The disbursement row carries a real VAT figure, in plain words.
+    expect(screen.getByText("Supplier VAT on disbursements")).toBeInTheDocument();
   });
 
   it("locks the sheet once it is approved, and drops the edit controls", async () => {
@@ -373,7 +382,7 @@ describe("Suggest", () => {
       routes: {
         [`/costings/${ID}`]: SHEET,
         "/costings/suggest": SUGGESTION,
-        "/tax-codes/sales": VAT_CODES,
+        ...TAX_ROUTES,
         "/users": [],
       },
     });
@@ -449,12 +458,14 @@ describe("the costing register", () => {
       routes: { "/costings/kpis": KPIS, "/costings": ROWS, "/operations": [] },
     });
     await screen.findAllByText("CST-2026-0043");
-    // 9 matching the filter, 3 to validate — from /costings/kpis. Counting the
-    // one loaded row would print "1", which is what the strip used to do.
+    // 9 matching the filter, from /costings/kpis. Counting the one loaded row
+    // would print "1", which is what the strip used to do.
     await waitFor(() =>
       expect(screen.getByTitle("9")).toBeInTheDocument(),
     );
-    expect(screen.getByTitle("3")).toBeInTheDocument();
+    // "Waiting for approval" is the server's to_approve (there is no "To
+    // validate" tile since the validation step was retired, E2E-02).
+    expect(screen.getByTitle("Waiting for approval")).toBeInTheDocument();
   });
 });
 
@@ -492,7 +503,7 @@ describe("on a phone, a costing opens as a full-screen sheet", () => {
           { costing_id: ID, doc_number: "CST-2026-0043", status: "DRAFT", client_name: "FMA Services", currency: "XAF", total_ttc: 1_311_750 },
         ],
         [`/costings/${ID}`]: SHEET,
-        "/tax-codes/sales": VAT_CODES,
+        ...TAX_ROUTES,
         "/operations": [],
       },
     });
@@ -532,7 +543,7 @@ describe("Print / preview", () => {
         path: `/costing/costing/${ID}`,
         routes: {
           [`/costings/${ID}`]: SHEET,
-          "/tax-codes/sales": VAT_CODES,
+          ...TAX_ROUTES,
           "/users": [{ user_id: "u-2", full_name: "Jean Mballa" }],
         },
       },

@@ -53,6 +53,7 @@ jest.mock("../../src/services/documents/numbering.service", () => ({
 jest.mock("../../src/services/workflow/executor", () => ({ start: jest.fn() }));
 jest.mock("../../src/services/workflow/on-approved", () => ({
   register: jest.fn(),
+  registerReject: jest.fn(),
 }));
 jest.mock("../../src/services/workflow/pending-guard", () => ({
   assertNoPendingChain: jest.fn(),

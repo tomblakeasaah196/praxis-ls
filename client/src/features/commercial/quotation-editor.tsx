@@ -1,34 +1,39 @@
 /**
- * The quotation editor: one page at /sales/quotations/<id>
- * (doc/SALES_CRM_LEAN_REVAMP_GUIDE.md §3.4, §3.9; owner decisions D6, D7).
+ * The quotation: one page at /sales/quotations/<id> (owner, 17/12/2026).
  *
- *   Top bar   the Full Proposal | Commercial Extract switch, the language
- *             (EN, FR, Both), the template, and Send.
- *   Left      the price lines (today's engine), then the sections.
- *   Right     the live preview: the ONE render the public page and the PDF
- *             also show, so the three cannot disagree. On a phone the preview
- *             is a Preview button.
+ *   "We were supposed to get just the quotation worksheet here. And a tab that
+ *    shows the projected/estimated margin. No more Full Proposal. We have just
+ *    the commercial terms."
  *
- * The switch changes which sections print, never a number: it is stored as the
- * quotation's default output and passed to the preview, and nothing else reads
- * it. Only a DRAFT is edited; a sent quotation is revised into a new version.
+ *   Worksheet  the details, the lines by family with cost, price and margin,
+ *              how each family prints, the notes and the terms.
+ *   Margin     the projected margin by family, large totals and bars that move
+ *              as prices are typed.
+ *   Preview    the one render the public page and the PDF also show.
+ *
+ * Approval (owner, 17/12/2026): a draft is sent for approval on the Quotation
+ * chain (Approvals > Chains, the CEO first). While it waits it is locked;
+ * Withdraw unlocks it. Only an approved draft is sent; a change after approval
+ * sends it back for approval. A sent quotation is revised into a new version.
  *
  * Record Acceptance, Revise and Revoke are irreversible, so each goes through a
  * `useConfirm()` whose body says what it does.
  */
 import * as React from "react";
 import { Navigate, useNavigate, useParams } from "react-router-dom";
-import type { QuotationLanguage, QuotationOutput, QuotationSectionInput, QuotationSectionKey } from "@shared";
+import type { QuotationFamilyMode, QuotationLanguage } from "@shared";
 import { transitionActions } from "@praxis/shared";
 import { tr, tv } from "@/lib/i18n";
 import { pageShell } from "@/lib/layout";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import { DateField } from "@/components/ui/date-field";
 import { Field, Select } from "@/components/ui/modal";
 import { Pill } from "@/components/ui/pill";
 import { Callout } from "@/components/ui/callout";
 import { Segmented } from "@/components/ui/segmented";
+import { Tabs } from "@/components/ui/tabs";
 import { MoreMenu } from "@/components/ui/more-menu";
 import { DropdownItem } from "@/components/ui/dropdown-menu";
 import { AccessLink } from "@/components/ui/access-link";
@@ -37,34 +42,35 @@ import { useToast } from "@/components/ui/toast";
 import { ErrorState, LoadingRow } from "@/components/ui/states";
 import { PageHeader } from "@/components/data-list";
 import { HubCrumb } from "@/components/tabbed-hub";
-import { useIsDesktop } from "@/lib/use-media-query";
 import { useCan, useCanMove } from "@/lib/route-access";
-import { dateFmt, money } from "@/lib/format";
-import { errMsg, useResource } from "@/lib/use-resource";
+import { dateFmt } from "@/lib/format";
+import { errMsg } from "@/lib/use-resource";
 import {
   convertQuotation,
   downloadQuotationPdf,
-  draftQuotationSections,
   getQuotation,
-  listTemplates,
   quotationHref,
   recordAcceptance,
   reviseQuotation,
   revokeQuotationLink,
   shareQuotation,
+  submitQuotationForApproval,
   updateQuotation,
+  withdrawQuotationApproval,
   type Quotation,
   type QuotationPatch,
 } from "@/lib/quotation-api";
 import { requestHref } from "@/features/sales/old-links";
-import { ImportCostingDialog, LinesEditor, MarginWarning } from "./quotation-lines";
+import { ImportCostingDialog } from "./quotation-lines";
 import { cleanLines, partyName, toQLine, useCopy, type QLine } from "./quotation-model";
-import { SectionsEditor } from "./quotation-sections";
-import { DeclineDialog, PreviewDialog, PreviewFrame, SendDialog, ViewsDialog } from "./quotation-dialogs";
-import { LANGUAGE_OPTIONS, OUTPUT_OPTIONS, TEMPLATE_TEXT_SECTIONS, statusLabel, statusTone } from "./quotation-words";
+import { DeclineDialog, PreviewFrame, SendDialog, ViewsDialog } from "./quotation-dialogs";
+import { MarginView, Totals, Worksheet } from "./quotation-worksheet";
+import { useSalesTaxCodes } from "./quotation-worksheet-model";
+import { LANGUAGE_OPTIONS, approvalLabel, approvalTone, statusLabel, statusTone } from "./quotation-words";
 
 type Lang = "EN" | "FR";
-type DialogKind = null | "send" | "decline" | "views" | "preview" | "import";
+type DialogKind = null | "send" | "decline" | "views" | "import";
+type Tab = "worksheet" | "margin" | "preview";
 
 /** `/sales/quotations/<id>`. A placeholder id from an old link goes back to the list. */
 export function QuotationEditorPage() {
@@ -74,38 +80,42 @@ export function QuotationEditorPage() {
   return <QuotationEditor key={quotationId} id={quotationId} />;
 }
 
+const billingOf = (q: Quotation): Record<string, QuotationFamilyMode> =>
+  q.family_billing && typeof q.family_billing === "object" ? { ...q.family_billing } : {};
+
 function QuotationEditor({ id }: { id: string }) {
   const navigate = useNavigate();
   const toast = useToast();
-  const isDesktop = useIsDesktop();
   const can = useCan("MOD-27");
   const mayMove = useCanMove("MOD-27", transitionActions.quotationTransition);
   const [confirm, confirmDialog] = useConfirm();
   const copy = useCopy();
-  const templates = useResource(listTemplates, []);
 
   const [q, setQ] = React.useState<Quotation | null>(null);
   const [error, setError] = React.useState<string | null>(null);
   const [lines, setLines] = React.useState<QLine[]>([]);
-  const [linesDirty, setLinesDirty] = React.useState(false);
   const [familyOrder, setFamilyOrder] = React.useState<string[] | null>(null);
-  const [output, setOutput] = React.useState<QuotationOutput>("FULL");
-  const [previewLang, setPreviewLang] = React.useState<Lang>("EN");
+  const [billing, setBilling] = React.useState<Record<string, QuotationFamilyMode>>({});
+  const [dirty, setDirty] = React.useState(false);
+  const [tab, setTab] = React.useState<Tab>("worksheet");
   const [dialog, setDialog] = React.useState<DialogKind>(null);
   const [saving, setSaving] = React.useState<"idle" | "saving" | "saved" | "error">("idle");
   const [saveError, setSaveError] = React.useState<string | null>(null);
   const [busy, setBusy] = React.useState(false);
-  const [drafting, setDrafting] = React.useState<QuotationSectionKey | null>(null);
   const chain = React.useRef<Promise<void>>(Promise.resolve());
 
-  /** Take the stored quotation as the truth: lines, families, switch and language. */
+  const status = q?.status || "DRAFT";
+  const pending = q?.approval_state === "PENDING";
+  const editable = status === "DRAFT" && can("edit") && !pending;
+  const tax = useSalesTaxCodes(Boolean(q));
+
+  /** Take the stored quotation as the truth: lines, families and how each prints. */
   const adopt = React.useCallback((next: Quotation) => {
     setQ(next);
     setLines((next.lines || []).map(toQLine));
-    setLinesDirty(false);
     setFamilyOrder(Array.isArray(next.family_order) && next.family_order.length ? next.family_order : null);
-    setOutput(next.default_output === "EXTRACT" ? "EXTRACT" : "FULL");
-    setPreviewLang((l) => (next.languages?.includes(l) ? l : (next.languages?.[0] as Lang) || "EN"));
+    setBilling(billingOf(next));
+    setDirty(false);
   }, []);
 
   const load = React.useCallback(async () => {
@@ -120,7 +130,7 @@ function QuotationEditor({ id }: { id: string }) {
     void load();
   }, [load]);
 
-  /** One PATCH at a time, in order; lines dirty on screen stay unless this save carries them. */
+  /** One PATCH at a time, in order; a worksheet dirty on screen stays unless this save carries it. */
   const save = React.useCallback(
     (patch: QuotationPatch) => {
       const run = async () => {
@@ -128,11 +138,8 @@ function QuotationEditor({ id }: { id: string }) {
         setSaveError(null);
         try {
           const out = await updateQuotation(id, patch);
-          setQ(out);
-          if (patch.lines) {
-            setLines((out.lines || []).map(toQLine));
-            setLinesDirty(false);
-          }
+          if (patch.lines) adopt(out);
+          else setQ(out);
           setSaving("saved");
         } catch (e) {
           setSaving("error");
@@ -142,7 +149,7 @@ function QuotationEditor({ id }: { id: string }) {
       chain.current = chain.current.then(run, run);
       return chain.current;
     },
-    [id],
+    [id, adopt],
   );
 
   if (error && !q) {
@@ -154,14 +161,12 @@ function QuotationEditor({ id }: { id: string }) {
   }
   if (!q) return <LoadingRow label={tr("Loading quotation…")} />;
 
-  const status = q.status || "DRAFT";
-  const editable = status === "DRAFT" && can("edit");
   const party = partyName(q);
   const ccy = q.currency || "XAF";
+  const language = (q.language === "FR" ? "FR" : "EN") as Lang;
   const stamp = `${q.updated_at || ""}|${q.total_ttc}|${status}`;
   const superseded = Boolean(q.superseded_at);
-  const offered = q.languages && q.languages.length ? q.languages : ([q.language || "EN"] as Lang[]);
-  const servicesTotal = lines.filter((l) => !l.is_disbursement).reduce((a, l) => a + (Number(l.qty) || 0) * (Number(l.unit_price) || 0), 0);
+  const markDirty = () => setDirty(true);
 
   async function act(fn: () => Promise<unknown>, done?: string) {
     setBusy(true);
@@ -176,46 +181,27 @@ function QuotationEditor({ id }: { id: string }) {
     }
   }
 
-  function pickOutput(v: QuotationOutput) {
-    setOutput(v);
-    if (editable) void save({ default_output: v });
-  }
-
-  async function pickTemplate(templateId: string) {
-    const t = (templates.data || []).find((x) => x.template_id === templateId);
-    if (!t || !q) return;
+  async function onSubmitForApproval() {
+    if (!q) return;
+    if (dirty) await save({ lines: cleanLines(lines), family_order: familyOrder, family_billing: billing });
     const ok = await confirm({
-      title: tv("Apply the {{name}} template?", { name: t.name }),
-      body: tr("Its sections are switched on or off as it says, and its words replace those in Our Solution, Scope of Services and Terms. The lines do not change."),
-      confirmLabel: tr("Apply Template"),
-      cancelLabel: tr("Keep These Words"),
+      title: tr("Send this quotation for approval?"),
+      body: tr("It goes to the Quotation approval chain and is locked while it waits. Once approved, you can send it to the client."),
+      confirmLabel: tr("Send for Approval"),
     });
     if (!ok) return;
-    const sections: QuotationSectionInput[] = (Object.keys(t.sections) as QuotationSectionKey[])
-      .filter((k) => k !== "pricing")
-      .map((k) => {
-        const s = t.sections[k];
-        const row: QuotationSectionInput = { section_key: k, enabled: s.enabled !== false };
-        if (TEMPLATE_TEXT_SECTIONS.includes(k)) {
-          row.body_en = s.body_en || null;
-          row.body_fr = s.body_fr || null;
-        }
-        return row;
-      });
-    await save({ template_id: templateId, sections });
+    await act(() => submitQuotationForApproval(id), tr("Sent for approval"));
   }
 
-  async function onDraftAi(key: QuotationSectionKey) {
-    setDrafting(key);
-    try {
-      const out = await draftQuotationSections(id, [key as "needs" | "solution"]);
-      if (out.manual_required) toast.info(tr("The AI could not draft it; the discovery notes are in the box to edit."));
-      await load();
-    } catch (e) {
-      toast.error(errMsg(e));
-    } finally {
-      setDrafting(null);
-    }
+  async function onWithdraw() {
+    const ok = await confirm({
+      title: tr("Withdraw from approval?"),
+      body: tr("The approval request is cancelled and you can change the quotation again. Send it for approval when it is ready."),
+      confirmLabel: tr("Withdraw"),
+      cancelLabel: tr("Keep Waiting"),
+    });
+    if (!ok) return;
+    await act(() => withdrawQuotationApproval(id), tr("Withdrawn from approval"));
   }
 
   async function onAccept() {
@@ -240,7 +226,7 @@ function QuotationEditor({ id }: { id: string }) {
     if (!q) return;
     const ok = await confirm({
       title: tv("Revise {{number}} into version {{next}}?", { number: q.doc_number || tr("this quotation"), next: (q.version || 1) + 1 }),
-      body: tr("A draft copy opens with the same lines and sections. Sending it withdraws this version and its link."),
+      body: tr("A draft copy opens with the same lines, notes and terms, to be approved again. Sending it withdraws this version and its link."),
       confirmLabel: tr("Revise Quotation"),
     });
     if (!ok) return;
@@ -291,20 +277,42 @@ function QuotationEditor({ id }: { id: string }) {
     }
   }
 
-  const canSend = (status === "DRAFT" || status === "SENT") && !superseded && mayMove("SENT");
   const answerable = status === "SENT" && !superseded;
-  const sendButton = canSend ? (
-    <Button size="sm" disabled={linesDirty || busy} title={linesDirty ? tr("Save the lines first") : undefined} onClick={() => setDialog("send")}>
-      {status === "SENT" ? tr("Send Again") : tr("Send")}
-    </Button>
-  ) : null;
+  const approved = q.approval_state === "APPROVED";
+  let primary: React.ReactNode = null;
+  if (status === "DRAFT" && !superseded) {
+    if (pending && can("edit")) {
+      primary = (
+        <Button size="sm" variant="outline" disabled={busy} onClick={() => void onWithdraw()}>
+          {tr("Withdraw")}
+        </Button>
+      );
+    } else if (approved && mayMove("SENT")) {
+      primary = (
+        <Button size="sm" disabled={dirty || busy} title={dirty ? tr("Save the worksheet first") : undefined} onClick={() => setDialog("send")}>
+          {tr("Send")}
+        </Button>
+      );
+    } else if (!approved && can("edit")) {
+      primary = (
+        <Button size="sm" disabled={busy || lines.length === 0} onClick={() => void onSubmitForApproval()}>
+          {tr("Send for Approval")}
+        </Button>
+      );
+    }
+  } else if (status === "SENT" && !superseded && mayMove("SENT")) {
+    primary = (
+      <Button size="sm" disabled={busy} onClick={() => setDialog("send")}>
+        {tr("Send Again")}
+      </Button>
+    );
+  }
 
   const menu = (
     <MoreMenu label={tr("Quotation actions")}>
-      <DropdownItem onSelect={() => void downloadQuotationPdf(id, output, previewLang, q.doc_number || "quotation").catch((e) => toast.error(errMsg(e)))}>
+      <DropdownItem onSelect={() => void downloadQuotationPdf(id, language, q.doc_number || "quotation").catch((e) => toast.error(errMsg(e)))}>
         {tr("Download PDF")}
       </DropdownItem>
-      {!isDesktop ? <DropdownItem onSelect={() => setDialog("preview")}>{tr("Preview")}</DropdownItem> : null}
       {q.sent_at ? <DropdownItem onSelect={() => setDialog("views")}>{tr("Views")}</DropdownItem> : null}
       {status === "SENT" && !superseded && can("edit") ? <DropdownItem onSelect={() => void onCopyLink()}>{tr("Copy Link")}</DropdownItem> : null}
       {answerable && can("approve") ? <DropdownItem onSelect={() => void onAccept()}>{tr("Record Acceptance")}</DropdownItem> : null}
@@ -323,8 +331,8 @@ function QuotationEditor({ id }: { id: string }) {
     </MoreMenu>
   );
 
-  const left = (
-    <div className="min-w-0 space-y-4">
+  const callouts = (
+    <>
       {superseded ? <Callout tone="warn" title={tr("A newer version has been sent.")}>{tr("This version is withdrawn and its link no longer opens.")}</Callout> : null}
       {q.open_revision_id ? (
         <Callout tone="info" title={tr("A revision is being drafted.")}>
@@ -333,21 +341,53 @@ function QuotationEditor({ id }: { id: string }) {
           </AccessLink>
         </Callout>
       ) : null}
+      {status === "DRAFT" && pending ? (
+        <Callout tone="info" title={tr("Waiting for approval.")}>
+          {tr("It is locked while the approver decides. Withdraw it to change it.")}
+        </Callout>
+      ) : null}
+      {status === "DRAFT" && q.approval_state === "REJECTED" ? (
+        <Callout tone="warn" title={tr("Not approved.")}>
+          {q.approval_note || tr("The approver gave no reason.")}
+        </Callout>
+      ) : null}
+      {status === "DRAFT" && approved ? <Callout tone="ok" title={tr("Approved.")}>{tr("Send it to the client when you are ready.")}</Callout> : null}
       {status === "REJECTED" && q.decline_reason ? <Callout tone="warn" title={tr("Declined.")}>{q.decline_reason}</Callout> : null}
       {status === "ACCEPTED" && q.answered_by_name ? (
         <Callout tone="ok" title={tr("Accepted.")}>
           {[q.answered_by_name, q.answered_by_email, dateFmt(q.answered_at)].filter(Boolean).join(" · ")}
         </Callout>
       ) : null}
+    </>
+  );
 
+  const worksheet = (
+    <div className="space-y-4">
       <section className="lux-card space-y-3 p-4" aria-labelledby="q-details">
         <h2 id="q-details" className="text-base font-semibold">{tr("Details")}</h2>
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
           <Field label={tr("Title")}>
             <Input defaultValue={q.title || ""} readOnly={!editable} maxLength={200} onBlur={(e) => editable && e.target.value !== (q.title || "") && void save({ title: e.target.value.trim() || null })} />
           </Field>
           <Field label={tr("Valid Until")}>
             <DateField value={q.valid_until ? String(q.valid_until).slice(0, 10) : ""} disabled={!editable} onChange={(v) => void save({ valid_until: v || null })} />
+          </Field>
+          <Field label={tr("Payment Days")} about={tr("Days the client has to pay after the invoice. Starts with the client's own terms.")}>
+            <Input
+              type="number"
+              min="0"
+              max="365"
+              step="1"
+              defaultValue={q.payment_terms_days ?? ""}
+              readOnly={!editable}
+              onBlur={(e) => {
+                if (!editable) return;
+                const raw = e.target.value.trim();
+                const v = raw === "" ? null : Math.max(0, Math.min(365, Math.round(Number(raw))));
+                if (v !== null && Number.isNaN(v)) return;
+                if (v !== (q.payment_terms_days ?? null)) void save({ payment_terms_days: v });
+              }}
+            />
           </Field>
           <Field label={tr("Currency")}>
             <Input defaultValue={ccy} readOnly={!editable} maxLength={3} onBlur={(e) => editable && e.target.value.trim().toUpperCase() !== ccy && void save({ currency: e.target.value.trim().toUpperCase() })} />
@@ -363,60 +403,62 @@ function QuotationEditor({ id }: { id: string }) {
 
       <section className="lux-card space-y-3 p-4" aria-labelledby="q-lines">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 id="q-lines" className="text-base font-semibold">{tr("Pricing")}</h2>
-          <div className="flex flex-wrap gap-2">
-            {editable ? (
+          <h2 id="q-lines" className="text-base font-semibold">{tr("Worksheet")}</h2>
+          {editable ? (
+            <div className="flex flex-wrap gap-2">
               <Button size="sm" variant="outline" onClick={() => setDialog("import")}>
                 {tr("Import From Costing")}
               </Button>
-            ) : null}
-            {editable ? (
-              <Button size="sm" disabled={!linesDirty} onClick={() => void save({ lines: cleanLines(lines), family_order: familyOrder })}>
-                {tr("Save Lines")}
+              <Button size="sm" disabled={!dirty} onClick={() => void save({ lines: cleanLines(lines), family_order: familyOrder, family_billing: billing })}>
+                {tr("Save Worksheet")}
               </Button>
-            ) : null}
-          </div>
+            </div>
+          ) : null}
         </div>
-        <MarginWarning
-          marginPercent={q.margin_percent === null || q.margin_percent === undefined ? null : Number(q.margin_percent)}
-          ownCostTotal={q.own_cost_total === null || q.own_cost_total === undefined ? null : Number(q.own_cost_total)}
-          servicesTotal={servicesTotal}
-          currency={ccy}
-        />
-        <LinesEditor
+        <Worksheet
           lines={lines}
           onChange={(next) => {
             setLines(next);
-            setLinesDirty(true);
+            markDirty();
           }}
           currency={ccy}
           readOnly={!editable}
           familyOrder={familyOrder}
           onFamilyOrder={(o) => {
             setFamilyOrder(o);
-            setLinesDirty(true);
+            markDirty();
           }}
+          billing={billing}
+          onBilling={(b) => {
+            setBilling(b);
+            markDirty();
+          }}
+          taxCodes={tax.codes}
+          taxCodesDegraded={tax.degraded}
         />
-        <div className="flex flex-col items-end gap-0.5 text-sm">
-          <span className="text-muted-foreground">
-            {tr("Saved Total HT")}: <span className="num">{money(q.total_ht, ccy)}</span>
-          </span>
-          <span className="font-semibold">
-            {tr("Saved Total TTC")}: <span className="num">{money(q.total_ttc, ccy)}</span>
-          </span>
-        </div>
+        <Totals lines={lines} currency={ccy} taxCodes={tax.codes} />
       </section>
 
-      <section className="space-y-2" aria-labelledby="q-sections">
-        <h2 id="q-sections" className="text-base font-semibold">{tr("Sections")}</h2>
-        <SectionsEditor
-          sections={q.sections || []}
-          output={output}
-          readOnly={!editable}
-          onSave={(patch) => void save({ sections: [patch] })}
-          onDraftAi={editable ? (k) => void onDraftAi(k) : null}
-          drafting={drafting}
-        />
+      <section className="lux-card space-y-3 p-4" aria-labelledby="q-notes">
+        <h2 id="q-notes" className="text-base font-semibold">{tr("Notes")}</h2>
+        <Field label={tr("Notes")} about={tr("Start a line with a dash for a bullet, or with 1. for a numbered list. Indent with two spaces to nest. They print as typed.")}>
+          <Textarea
+            rows={6}
+            defaultValue={q.notes || ""}
+            readOnly={!editable}
+            maxLength={8000}
+            onBlur={(e) => editable && e.target.value !== (q.notes || "") && void save({ notes: e.target.value.trim() ? e.target.value : null })}
+          />
+        </Field>
+        <Field label={tr("Terms")} about={tr("Starts with the standard terms from Quotation Settings, in the quotation's language. Changes here apply to this quotation only.")}>
+          <Textarea
+            rows={8}
+            defaultValue={q.terms || ""}
+            key={`terms-${q.language}-${q.updated_at || ""}`}
+            readOnly={!editable}
+            onBlur={(e) => editable && e.target.value !== (q.terms || "") && void save({ terms: e.target.value.trim() ? e.target.value : null })}
+          />
+        </Field>
       </section>
     </div>
   );
@@ -429,30 +471,9 @@ function QuotationEditor({ id }: { id: string }) {
         action={
           <div className="flex flex-wrap items-center gap-2">
             <Pill tone={statusTone(status)}>{statusLabel(status)}</Pill>
-            <Segmented label={tr("Output")} value={output} options={OUTPUT_OPTIONS.map((o) => ({ value: o.value, label: tr(o.label) }))} onChange={pickOutput} />
-            <Segmented
-              label={tr("Language")}
-              value={(q.language || "EN") as QuotationLanguage}
-              options={LANGUAGE_OPTIONS}
-              onChange={(v) => editable && void save({ language: v })}
-            />
-            <Select
-              aria-label={tr("Template")}
-              value={q.template_id || ""}
-              disabled={!editable || !templates.data}
-              onChange={(e) => void pickTemplate(e.target.value)}
-              className="h-9 w-44 py-0 text-sm"
-            >
-              <option value="" disabled>
-                {tr("Template")}
-              </option>
-              {(templates.data || []).map((t) => (
-                <option key={t.template_id} value={t.template_id}>
-                  {t.is_default ? `★ ${t.name}` : t.name}
-                </option>
-              ))}
-            </Select>
-            {sendButton}
+            {status === "DRAFT" && q.approval_state ? <Pill tone={approvalTone(q.approval_state)}>{approvalLabel(q.approval_state)}</Pill> : null}
+            <Segmented label={tr("Language")} value={language as QuotationLanguage} options={LANGUAGE_OPTIONS} onChange={(v) => editable && void save({ language: v })} />
+            {primary}
             {menu}
           </div>
         }
@@ -479,40 +500,34 @@ function QuotationEditor({ id }: { id: string }) {
         {q.valid_until ? <span>{`${tr("Valid until")} ${dateFmt(q.valid_until)}`}</span> : null}
         {q.viewed_at ? <span>{`${tr("Viewed")} ${dateFmt(q.viewed_at)}`}</span> : q.sent_at ? <span>{tr("Not viewed yet")}</span> : null}
         <span className="ml-auto" role="status" aria-live="polite">
-          {saving === "saving" ? tr("Saving…") : saving === "saved" ? tr("Saved") : ""}
+          {saving === "saving" ? tr("Saving…") : saving === "saved" ? tr("Saved") : dirty ? tr("Not saved yet") : ""}
         </span>
       </div>
       {saving === "error" && saveError ? <ErrorState message={saveError} /> : null}
+      <div className="mb-4 space-y-2">{callouts}</div>
 
-      {isDesktop ? (
-        <div className="grid items-start gap-4 lg:grid-cols-2">
-          {left}
-          <aside className="sticky top-4 space-y-2" aria-label={tr("Preview")}>
-            {offered.length > 1 ? (
-              <Segmented label={tr("Preview language")} value={previewLang} options={offered.map((l) => ({ value: l, label: l }))} onChange={(v) => setPreviewLang(v as Lang)} />
-            ) : null}
-            <PreviewFrame id={id} output={output} language={previewLang} stamp={stamp} />
-          </aside>
-        </div>
-      ) : (
-        <>
-          <div className="mb-3">
-            <Button variant="outline" size="sm" onClick={() => setDialog("preview")}>
-              {tr("Preview")}
-            </Button>
-          </div>
-          {left}
-        </>
-      )}
-
-      <SendDialog
-        open={dialog === "send"}
-        onClose={() => setDialog(null)}
-        q={q}
-        output={output}
-        language={previewLang}
-        onSent={(r) => adopt(r.quotation)}
+      <Tabs
+        value={tab}
+        onValueChange={(v) => setTab(v as Tab)}
+        label={tr("Quotation")}
+        tabs={[
+          { value: "worksheet", label: tr("Worksheet"), content: worksheet },
+          { value: "margin", label: tr("Margin"), content: <MarginView lines={lines} currency={ccy} taxCodes={tax.codes} familyOrder={familyOrder} /> },
+          {
+            value: "preview",
+            label: tr("Preview"),
+            content:
+              tab === "preview" ? (
+                <div className="space-y-2">
+                  {dirty ? <p className="text-sm text-muted-foreground">{tr("The preview shows the saved quotation. Save the worksheet to see your changes.")}</p> : null}
+                  <PreviewFrame id={id} language={language} stamp={stamp} />
+                </div>
+              ) : null,
+          },
+        ]}
       />
+
+      <SendDialog open={dialog === "send"} onClose={() => setDialog(null)} q={q} language={language} onSent={(r) => adopt(r.quotation)} />
       <DeclineDialog
         open={dialog === "decline"}
         onClose={() => setDialog(null)}
@@ -524,7 +539,6 @@ function QuotationEditor({ id }: { id: string }) {
         }}
       />
       <ViewsDialog open={dialog === "views"} onClose={() => setDialog(null)} q={q} />
-      <PreviewDialog open={dialog === "preview"} onClose={() => setDialog(null)} id={id} output={output} language={previewLang} stamp={stamp} />
       <ImportCostingDialog
         open={dialog === "import"}
         onClose={() => setDialog(null)}
@@ -533,8 +547,9 @@ function QuotationEditor({ id }: { id: string }) {
           void save({
             lines: cleanLines(p.lines.map(toQLine)),
             costing_id: p.costing.costing_id,
-            margin_percent: p.target_margin_percent,
+            margin_percent: null,
             family_order: familyOrder,
+            family_billing: billing,
           });
         }}
       />

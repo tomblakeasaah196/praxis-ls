@@ -7,7 +7,9 @@
  * with the margin simulator's own rules:
  *
  *   · débours pass through AT COST, with no margin and no VAT;
- *   · our services are priced at the tenant's target margin (priceForMargin);
+ *   · our services start at cost too since 17/12/2026 (E2E-08, owner: "No
+ *     default. Let us be able to set the individual lines ourselves"): each
+ *     line keeps its cost, and Sales types the price on the worksheet;
  *   · own-cost lines (the catalogue's EXPENSE / ASSET siblings) are NOT billed —
  *     they set the floor the services must cover, and are shown as such;
  *   · families, container types, tax codes and quantities cross intact;
@@ -15,7 +17,7 @@
  *
  * The property the owner asked to be pinned: a quotation priced directly
  * EQUALS what the simulator would produce for the same costing at the same
- * margin.
+ * margin (the rules are still exercised at several margins below).
  */
 const {
   computeMargin,
@@ -37,7 +39,11 @@ jest.mock("../../src/shared/events/emit", () => ({
 let mockMarginSetting = { target_margin_percent: 20 };
 jest.mock("../../src/shared/config/settings", () => ({
   getRule: jest.fn(async (_c, _section, _key, _field, fallback) => fallback),
-  getSetting: jest.fn(async (_c, section, key) => (section === "commercial" && key === "quotation" ? mockMarginSetting : null)),
+  getSetting: jest.fn(async (_c, section, key) => {
+    if (section === "commercial" && key === "quotation") return mockMarginSetting;
+    if (section === "commercial" && key === "quotation_terms") return { terms_en: "Standard EN terms", terms_fr: "Conditions FR" };
+    return null;
+  }),
   putSetting: jest.fn(async () => {}),
 }));
 
@@ -209,26 +215,28 @@ describe("createFromCosting — one click", () => {
   beforeEach(() => jest.clearAllMocks());
   const actor = { user_id: UUID(9) };
 
-  it("opens a DRAFT linked to the costing, priced at the target margin, with its workings", async () => {
+  it("opens a DRAFT linked to the costing, every line at its cost and keeping it, with its workings", async () => {
     const db = fakeDb();
     const out = await quotation.createFromCosting(db, { costingId: UUID(1), actor });
     const q = db.store.quotation[0];
-    expect(q).toMatchObject({ status: "DRAFT", costing_id: UUID(1), client_id: UUID(3), entity_id: UUID(4), dossier_id: UUID(2), created_from: "COSTING", margin_percent: 20, own_cost_total: 150000 });
+    expect(q).toMatchObject({ status: "DRAFT", costing_id: UUID(1), client_id: UUID(3), entity_id: UUID(4), dossier_id: UUID(2), created_from: "COSTING", margin_percent: 0, own_cost_total: 150000 });
     expect(JSON.parse(q.family_order)).toEqual(["TRANSPORT", "CUSTOMS"]);
 
     const lines = db.store.quotation_line;
     expect(lines.map((l) => l.label)).toEqual(["Clearance fee", "Customs duties", "Transportation"]);
-    expect(lines.find((l) => l.label === "Customs duties")).toMatchObject({ unit_price: 450000, is_disbursement: true, tax_code_id: null });
-    expect(lines.find((l) => l.label === "Clearance fee")).toMatchObject({ unit_price: 125000, qty: 2, tax_code_id: UUID(90), client_heading: "CUSTOMS", container_type_ref_id: UUID(70) });
+    expect(lines.find((l) => l.label === "Customs duties")).toMatchObject({ unit_price: 450000, unit_cost: 450000, is_disbursement: true, tax_code_id: null });
+    expect(lines.find((l) => l.label === "Clearance fee")).toMatchObject({ unit_price: 100000, unit_cost: 100000, qty: 2, tax_code_id: UUID(90), client_heading: "CUSTOMS", container_type_ref_id: UUID(70) });
 
     // The workings: a simulation marked COSTING_DIRECT, linked both ways,
     // with every costing line — the own cost at price 0.
     const sim = db.store.margin_simulation[0];
-    expect(sim).toMatchObject({ origin: "COSTING_DIRECT", costing_id: UUID(1), quotation_id: q.quotation_id, target_margin_percent: 20 });
+    expect(sim).toMatchObject({ origin: "COSTING_DIRECT", costing_id: UUID(1), quotation_id: q.quotation_id, target_margin_percent: 0 });
     expect(db.store.margin_simulation_line).toHaveLength(4);
     expect(db.store.margin_simulation_line.find((l) => l.label === "Transportation — Own Cost").unit_price).toBe(0);
 
     expect(out.floor).toMatchObject({ own_cost_total: 150000, covered: true });
+    // The standard terms in its language and the client's own payment days start it.
+    expect(q).toMatchObject({ terms: "Standard EN terms", family_billing: "{}" });
     expect(emitEvent).toHaveBeenCalledWith(db, expect.objectContaining({ eventTypeKey: "quotation.created_from_costing" }));
   });
 
@@ -246,12 +254,12 @@ describe("createFromCosting — one click", () => {
     expect(db.store.quotation[0].quote_request_id).toBeNull();
   });
 
-  it.each(["DRAFT", "SUBMITTED_FOR_VALIDATION", "REJECTED"])("refuses a %s costing with the reason", async (status) => {
+  it.each(["DRAFT", "SUBMITTED_FOR_VALIDATION", "SUBMITTED_FOR_APPROVAL", "REJECTED"])("refuses a %s costing with the reason", async (status) => {
     await expect(quotation.createFromCosting(fakeDb({ status }), { costingId: UUID(1), actor }))
       .rejects.toMatchObject({ code: "COSTING_NOT_READY", status: 422 });
   });
 
-  it.each(["SUBMITTED_FOR_APPROVAL", "APPROVED_LOCKED", "UNLOCK_REQUESTED"])("accepts a %s costing", async (status) => {
+  it.each(["APPROVED_LOCKED", "UNLOCK_REQUESTED"])("accepts a %s costing", async (status) => {
     const db = fakeDb({ status });
     await quotation.createFromCosting(db, { costingId: UUID(1), actor });
     expect(db.store.quotation).toHaveLength(1);
@@ -260,47 +268,61 @@ describe("createFromCosting — one click", () => {
   it("the preview writes nothing", async () => {
     const db = fakeDb();
     const p = await quotation.fromCostingPreview(db, { costingId: UUID(1) });
-    expect(p.target_margin_percent).toBe(20);
-    expect(p.margin_enabled).toBe(true);
-    expect(p.totals.total_ht).toBe(900000); // 250 000 + 450 000 + 200 000
+    expect(p.target_margin_percent).toBe(0);
+    expect(p.margin_enabled).toBe(false);
+    expect(p.totals.total_ht).toBe(810000); // 2 × 100 000 + 450 000 + 160 000
     expect(db.store.quotation).toHaveLength(0);
     expect(db.queries.some((q) => /^INSERT/.test(q.sql))).toBe(false);
   });
 });
 
-describe("the default margin switched OFF (SET-08)", () => {
-  const actor = { user_id: UUID(9) };
+describe("no default margin (owner, 17/12/2026, E2E-08)", () => {
   afterEach(() => { mockMarginSetting = { target_margin_percent: 20 }; });
 
-  it("applies no margin: services at cost, débours at cost, the percentage kept for later", async () => {
-    mockMarginSetting = { enabled: false, target_margin_percent: 20 };
-    const p = await quotation.fromCostingPreview(fakeDb(), { costingId: UUID(1) });
-    expect(p.margin_enabled).toBe(false);
-    expect(p.target_margin_percent).toBe(0);
-    expect(p.lines.find((l) => l.label === "Clearance fee").unit_price).toBe(100000);
-    expect(p.lines.find((l) => l.label === "Transportation").unit_price).toBe(160000);
-    expect(p.lines.find((l) => l.label === "Customs duties").unit_price).toBe(450000);
-    expect(p.totals.total_ht).toBe(810000); // 2 × 100 000 + 450 000 + 160 000
-    await expect(quotation.readSettings(fakeDb())).resolves.toEqual({ enabled: false, target_margin_percent: 20 });
-  });
-
-  it("records the quotation as priced at 0 %", async () => {
-    mockMarginSetting = { enabled: false, target_margin_percent: 20 };
-    const db = fakeDb();
-    await quotation.createFromCosting(db, { costingId: UUID(1), actor });
-    expect(Number(db.store.quotation[0].margin_percent)).toBe(0);
-  });
-
-  it("ON prices at the percentage, as before", async () => {
-    mockMarginSetting = { enabled: true, target_margin_percent: 20 };
-    const p = await quotation.fromCostingPreview(fakeDb(), { costingId: UUID(1) });
-    expect(p.target_margin_percent).toBe(20);
-    expect(p.lines.find((l) => l.label === "Clearance fee").unit_price).toBe(125000);
-  });
-
-  it("an unset tenant reads as OFF at 0 %, which prices exactly as 0 % did", async () => {
-    mockMarginSetting = null;
-    await expect(quotation.readSettings(fakeDb())).resolves.toEqual({ enabled: false, target_margin_percent: 0 });
+  it("prices every line at its cost whatever the old setting says", async () => {
+    for (const setting of [{ enabled: true, target_margin_percent: 20 }, { enabled: false, target_margin_percent: 20 }, null]) {
+      mockMarginSetting = setting;
+      const p = await quotation.fromCostingPreview(fakeDb(), { costingId: UUID(1) });
+      expect(p.target_margin_percent).toBe(0);
+      expect(p.lines.find((l) => l.label === "Clearance fee")).toMatchObject({ unit_price: 100000, unit_cost: 100000 });
+      expect(p.lines.find((l) => l.label === "Transportation").unit_price).toBe(160000);
+      expect(p.lines.find((l) => l.label === "Customs duties").unit_price).toBe(450000);
+    }
     await expect(quotation.targetMargin(fakeDb())).resolves.toBe(0);
+  });
+});
+
+describe("the party comes from the request the costing priced (E2E-03)", () => {
+  const actor = { user_id: UUID(9) };
+
+  it("a file-less costing named by its costing request is quoted to that request's prospect, and answers it", async () => {
+    const db = fakeDb();
+    const base = db.query.bind(db);
+    db.query = async (sql, params = []) => {
+      if (/FROM costing WHERE costing_id/.test(sql)) {
+        return { rows: [{ costing_id: UUID(1), doc_number: "CST-2026-0043", dossier_id: null, quote_request_id: null, currency: "XAF", exchange_rate_to_xaf: 1, status: "APPROVED_LOCKED", family_order: null }] };
+      }
+      if (/FROM costing_request WHERE costing_id/.test(sql)) return { rows: [{ quote_request_id: UUID(60) }] };
+      if (/FROM quote_request WHERE quote_request_id/.test(sql)) {
+        return { rows: [{ quote_request_id: UUID(60), public_ref: "SQ-2026-0060", stage: "COSTING", title: "Air import", lead_id: UUID(61), client_id: null, entity_id: UUID(4), service_type_id: UUID(5), created_at: "2026-12-17" }] };
+      }
+      if (/FROM lead WHERE lead_id/.test(sql) || /FROM lead l\b/.test(sql)) {
+        return { rows: [{ lead_id: UUID(61), company_name: "Prospect SARL", client_id: null, entity_id: UUID(4), merged_into_lead_id: null, payment_terms_days: null }] };
+      }
+      return base(sql, params);
+    };
+    await quotation.createFromCosting(db, { costingId: UUID(1), actor });
+    expect(db.store.quotation[0]).toMatchObject({ lead_id: UUID(61), quote_request_id: UUID(60), entity_id: UUID(4) });
+  });
+
+  it("a quotation for nobody says so in plain words, never a field name", () => {
+    const rules = require("../../src/modules/commercial/quotation/quotation.rules");
+    try {
+      rules.assertParty({ client_id: null, lead_id: null });
+      throw new Error("expected a refusal");
+    } catch (e) {
+      expect(e.code).toBe("QUOTATION_PARTY_REQUIRED");
+      expect(JSON.stringify(e.details || {})).not.toMatch(/lead_id|client_id\b.*required/);
+    }
   });
 });

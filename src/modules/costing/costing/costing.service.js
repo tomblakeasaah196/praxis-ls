@@ -181,7 +181,7 @@ async function unlockTransition(client, { id, action, reason = null, actor = {} 
  */
 function debours(l) {
   if (l.is_disbursement !== true) {
-    return { upstream_vat_rate_percent: null, upstream_vat_amount: null };
+    return { upstream_vat_rate_percent: null, upstream_vat_amount: null, upstream_vat_tax_code_id: null };
   }
   const rate = l.upstream_vat_rate_percent;
   if (rate !== undefined && rate !== null && Number.isFinite(Number(rate))) {
@@ -189,12 +189,16 @@ function debours(l) {
     return {
       upstream_vat_rate_percent: Number(rate),
       upstream_vat_amount: Math.round(net * (Number(rate) / 100) * 100) / 100,
+      // E2E-10 (15600): the code the rate was picked as, so the sheet shows
+      // back exactly the code chosen. Null is "No VAT" (rate 0, no code).
+      upstream_vat_tax_code_id: l.upstream_vat_tax_code_id || null,
     };
   }
   const amt = l.upstream_vat_amount;
   return {
     upstream_vat_rate_percent: null,
     upstream_vat_amount: amt !== undefined && amt !== null ? Number(amt) : null,
+    upstream_vat_tax_code_id: null,
   };
 }
 
@@ -585,17 +589,38 @@ async function ensureDocNumber(client, costing) {
  * not one worth refusing the approval over.
  */
 const SEAL_REASON = {
+  // E2E-02 (owner, 17/12/2026): one hand-off now, whichever verb carried it.
+  // REVIEWED_ACCEPTED was the validator's seal, and there is no validator.
   SUBMIT_VALIDATION: "ACKNOWLEDGED",
-  SUBMIT_APPROVAL: "REVIEWED_ACCEPTED",
+  SUBMIT_APPROVAL: "ACKNOWLEDGED",
   APPROVE: "APPROVED_DISPATCH",
 };
 
 /*
  * Which transitions the SIGNER must confirm (owner decision, 28 Sep 2026):
- * validating and approving — a fingerprint or face, or the emailed code on a
- * device without passkeys. Submitting is a hand-off, sealed silently.
+ * approving, with a fingerprint or face, or the emailed code on a device
+ * without passkeys. Submitting is a hand-off, sealed silently. Validating
+ * needed it too until the validation step was retired (E2E-02, 17/12/2026).
  */
-const NEEDS_PROOF = new Set(["SUBMIT_APPROVAL", "APPROVE"]);
+const NEEDS_PROOF = new Set(["APPROVE"]);
+
+/*
+ * SUBMITTING (E2E-02, owner decision of 17/12/2026).
+ *
+ * The end-to-end test found a costing passed by hand twice: the author picked
+ * a validator, the validator pressed Validate (eight seconds, no busy sign),
+ * and only then did the Costing approval chain open. The owner removed the
+ * middle step. Submit now puts the costing straight into the chain bound to
+ * `costing.submitted` (the CEO today; a step before the CEO is added in
+ * Configure > Approval Chains, never here).
+ *
+ * Both SUBMIT_ verbs do this, so an older client or an AI tool still sending
+ * SUBMIT_VALIDATION is not refused. A costing left SUBMITTED_FOR_VALIDATION
+ * by the old flow (LIVE has some) is submitted the same way: its validation
+ * task closes and the chain opens, so nothing is stranded.
+ */
+const SUBMIT = new Set(["SUBMIT_VALIDATION", "SUBMIT_APPROVAL"]);
+const SUBMITTABLE = new Set(["DRAFT", "SUBMITTED_FOR_VALIDATION"]);
 
 async function sealTransition(client, { id, to, doc, actor = {}, settled = null }) {
   const signReason = SEAL_REASON[to];
@@ -637,15 +662,18 @@ async function setStatus(client, { id, to, actor = {}, viaChain = false, proof =
   const before = await repo.get(client, id);
   if (!before) throw new AppError("NOT_FOUND", "Costing not found", 404);
   if (LOCKED.has(before.status)) throw new AppError("LOCKED", "Costing is " + before.status, 422);
-  const flow = { SUBMIT_VALIDATION: "SUBMITTED_FOR_VALIDATION", SUBMIT_APPROVAL: "SUBMITTED_FOR_APPROVAL", APPROVE: "APPROVED_LOCKED", REJECT: "REJECTED" };
+  const flow = { SUBMIT_VALIDATION: "SUBMITTED_FOR_APPROVAL", SUBMIT_APPROVAL: "SUBMITTED_FOR_APPROVAL", APPROVE: "APPROVED_LOCKED", REJECT: "REJECTED" };
   const status = flow[to];
   if (!status) throw new AppError("BAD_ACTION", "unknown transition", 422);
-  // §3.3: legacy save.php names validator_employee_id at submit time. Ours
-  // silently allowed a costing to sit SUBMITTED_FOR_VALIDATION with nobody
-  // named to validate it — a queue with no owner. Submitting for validation
-  // now requires the validator to be picked first.
-  if (to === "SUBMIT_VALIDATION" && !before.validator_id) {
-    throw new AppError("NO_VALIDATOR", "Pick a validator before submitting for validation: a submission with nobody named goes to no one's queue", 422);
+  // A second press, or a second tab, must not open a second chain or re-seal.
+  if (SUBMIT.has(to) && !SUBMITTABLE.has(before.status)) {
+    throw new AppError(
+      "ALREADY_SUBMITTED",
+      before.status === "SUBMITTED_FOR_APPROVAL"
+        ? "This costing is already waiting for approval."
+        : "Only a draft costing can be submitted for approval.",
+      422,
+    );
   }
   // Approving/rejecting directly while a chain is live would skip it (W4).
   if (to === "APPROVE" || to === "REJECT") {
@@ -684,16 +712,12 @@ async function setStatus(client, { id, to, actor = {}, viaChain = false, proof =
   const now = new Date().toISOString();
 
   // The reference, minted once, on the way out of the author's hands.
-  if (to === "SUBMIT_VALIDATION" || to === "SUBMIT_APPROVAL") {
+  if (SUBMIT.has(to)) {
     const number = await ensureDocNumber(client, before);
     if (number && !before.doc_number) patch.doc_number = number;
   }
-  // Who actually validated, as distinct from who it was addressed to. DATA 2.4
-  // — resolved against the schema being written to, same as the unlock loop.
-  if (to === "SUBMIT_APPROVAL") {
-    patch.validated_by = await resolveActorId(client, actor.user_id);
-    patch.validated_at = now;
-  }
+  // `validated_by` / `validated_at` are no longer written (E2E-02): nobody
+  // validates. They stay on the rows the old flow validated.
   if (to === "APPROVE") {
     // DATA 2.4 — as above. `approver_id` has existed since 0320 and was never
     // written, which is why the file 360's People block showed a null approver
@@ -704,22 +728,17 @@ async function setStatus(client, { id, to, actor = {}, viaChain = false, proof =
   }
 
   const row = await repo.update(client, id, patch);
-  // The validation leg is a decision too, by the person named on the sheet: on
-  // the Approvals list and in Awaiting Me (theirs alone), and they are told. It
-  // closes when they pass it on or send it back, before any approval chain
-  // opens, so the next leg is not mistaken for this one.
-  if (status === "SUBMITTED_FOR_VALIDATION") {
-    await decisions.open(client, {
-      entityRef: "costing:" + id, moduleKey: events.MODULE, action: "edit", label: "Costing validation",
-      requestedBy: actor.user_id || null, assignedUserId: before.validator_id || null,
-      amountXaf: Number(row.total_ttc_xaf) || null,
-    });
+  // A costing the old flow left waiting for its validator: that task closes
+  // here, before the chain opens, so the Approvals list does not keep asking
+  // a validator for a step that no longer exists.
+  if (SUBMIT.has(to) && before.status === "SUBMITTED_FOR_VALIDATION") {
+    await decisions.cancel(client, "costing:" + id, "The validation step was retired: the costing went to its approval chain.");
   }
-  if (to === "SUBMIT_APPROVAL" || to === "APPROVE" || to === "REJECT") {
-    // Validating is a step, not the outcome: the requester hears the final
-    // decision, from here or from the chain (which already told them).
+  if (to === "APPROVE" || to === "REJECT") {
+    // The requester hears the decision, from here or from the chain (which
+    // already told them).
     await decisions.settle(client, "costing:" + id, {
-      approved: to !== "REJECT", actor, notifyRequester: to !== "SUBMIT_APPROVAL" && !viaChain,
+      approved: to !== "REJECT", actor, notifyRequester: !viaChain,
     });
   }
   // On submit-for-approval, open the tenant's configurable approval chain (if any
@@ -803,6 +822,31 @@ async function sealDoc(client, row) {
   return rec ? rec.data : null;
 }
 
+/** The statuses a costing waits on somebody in. */
+const AWAITING_STATUSES = new Set(["SUBMITTED_FOR_VALIDATION", "SUBMITTED_FOR_APPROVAL"]);
+
+/**
+ * The open approval task on a costing, as the sheet names it: in a chain or
+ * a decision taken on the sheet itself, and the role or person it waits on.
+ * Null when nothing is open. A failure to read it must not fail the sheet, so
+ * it is logged and the sheet falls back to "Waiting for approval".
+ */
+async function pendingApproval(client, id) {
+  try {
+    const t = await repo.pendingApproval(client, id);
+    if (!t) return null;
+    return {
+      approval_task_id: t.approval_task_id,
+      in_chain: Boolean(t.workflow_id),
+      role_name: t.assigned_role_name || null,
+      user_name: t.assigned_user_name || null,
+    };
+  } catch (err) {
+    logger.warn({ err, costing_id: id }, "[costing] could not read the open approval task; the sheet says only that it waits for approval");
+    return null;
+  }
+}
+
 /** The frozen line set for one approval. Best-effort: the approval itself has
  *  already landed, and losing a diff must not undo it. */
 async function snapshotApproval(client, { costing, actor = {} }) {
@@ -858,6 +902,12 @@ async function get(client, id, { lang = "en" } = {}) {
       ? await repo.costingRequestFor(client, costing.costing_id)
       : null,
   });
+  // E2E-02: who it is waiting on. The sheet says "Waiting for CEO approval"
+  // and links to Approvals rather than drawing an Approve button the chain
+  // would refuse (`assertNoPendingChain`).
+  costing.approval = AWAITING_STATUSES.has(costing.status)
+    ? await pendingApproval(client, id)
+    : null;
   costing.containers = costing.dossier_id
     ? await repo.containerTypesOnFile(client, costing.dossier_id)
     : [];
@@ -1033,6 +1083,10 @@ const priceLine = (client, q = {}) =>
 
 // A cleared approval chain approves+locks the costing (BUILD_CONVENTIONS §2/§5).
 onApproved.register("costing", (client, { id, actor }) => setStatus(client, { id, to: "APPROVE", actor: actor || {}, viaChain: true }));
+// A chain that ends in a refusal rejects it (E2E-02). Without this the sheet
+// sat SUBMITTED_FOR_APPROVAL with no task left, offering an Approve button to
+// a costing the CEO had just refused.
+onApproved.registerReject("costing", (client, { id, actor }) => setStatus(client, { id, to: "REJECT", actor: actor || {}, viaChain: true }));
 
 
 /* ═══════════════════ THE COSTING GATE (12774) ═════════════════════════════
@@ -1075,10 +1129,9 @@ async function gate(client, { dossierId }) {
     // The gate the cash request applies, answered here so the screen can
     // explain itself before the user meets a 403 somewhere else.
     can_fund: row.status === "APPROVED_LOCKED",
-    // Whether the sheet needs a validator named before it can be submitted —
-    // `setStatus` refuses SUBMIT_VALIDATION without one (NO_VALIDATOR), and a
-    // button that fails for a reason the screen could have shown is a bad button.
-    needs_validator: row.status === "DRAFT" && !row.validator_id,
+    // Kept for older screens: nothing needs a validator since the validation
+    // step was retired (E2E-02, 17/12/2026), so this is always false.
+    needs_validator: false,
     stage,
     awaiting: stage
       ? {

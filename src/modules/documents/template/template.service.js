@@ -580,7 +580,6 @@ function costingClientBlock(r) {
     attn: r.attn_name ? [r.attn_name, r.attn_title].filter(Boolean).join(" · ") : null,
   };
 }
-const humanize = (s) => String(s || "").replace(/_/g, " ").replace(/^\w/, (c) => c.toUpperCase());
 const RECEIPT_METHOD = { BANK: "Virement / Bank transfer", CASH: "Espèces / Cash", MOBILE_MONEY: "Mobile money", CHEQUE: "Chèque / Cheque" };
 
 async function records(client, docType) {
@@ -1025,12 +1024,13 @@ async function loadRecord(client, docType, recordId, opts = {}) {
     // row. A client's prints exactly as it always has, so no signed party moves.
     const quotationDoc = require("../../commercial/quotation/quotation.document");
     const party = q.client_id || !q.lead_id
-      ? { name: q.client_name || "—", lines: clientLines(q) }
-      : (await quotationDoc.prospectParty(client, q.lead_id)) || { name: "—", lines: [] };
+      ? { name: q.client_name || "", lines: clientLines(q) }
+      : (await quotationDoc.prospectParty(client, q.lead_id)) || { name: "", lines: [] };
     return {
       entity_id: q.entity_id,
       data: {
-        number: q.doc_number || String(q.quotation_id).slice(0, 8), date: q.created_at, valid_until: q.valid_until,
+        // A draft has no number yet: it prints "Draft", never a slice of its id (E2E-24).
+        number: q.doc_number || null, date: q.created_at, valid_until: q.valid_until,
         party,
         lines: lr.rows.map((l) => ({ label: l.label, qty: Number(l.qty), unit: Number(l.unit_price), tax: 19.25, tax_rate: lineTaxRate(l), amount: Number(l.qty) * Number(l.unit_price), ...headingFields(l) })),
         client_headings: await clientHeadingRegistry(client),
@@ -1038,8 +1038,8 @@ async function loadRecord(client, docType, recordId, opts = {}) {
         family_order: Array.isArray(q.family_order) ? q.family_order : null,
         totals: { service_ht: Number(q.total_ht), vat_total: Number(q.total_ttc) - Number(q.total_ht), total_ttc: Number(q.total_ttc) },
         currency: q.currency,
-        // The one document's own fields (Full or Extract, sections, About Us):
-        // render only, never hashed (canonical.js reads the fields above).
+        // The document's own fields (notes, terms, family billing): render
+        // only, never hashed (canonical.js reads the fields above).
         ...(await quotationDoc.extras(client, q, opts.variant || {})),
       },
     };

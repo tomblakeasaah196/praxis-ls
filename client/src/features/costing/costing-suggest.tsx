@@ -23,6 +23,7 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Pill } from "@/components/ui/pill";
+import { InfoHint } from "@/components/ui/info-hint";
 import { EmptyState } from "@/components/ui/states";
 import { ScreenError } from "@/components/connection/screen-error";
 import { SkeletonTable } from "@/components/ui/skeleton";
@@ -32,7 +33,15 @@ import { amount, dateFmt } from "@/lib/format";
 import { tr } from "@/lib/i18n";
 import { cn } from "@/lib/cn";
 import * as api from "@/lib/costing-api";
-import { suggestionKey as keyOf } from "./costing-model";
+import {
+  suggestionKey as keyOf,
+  defaultVatCode,
+  fromSuggestion,
+  qtyText,
+  vatWords,
+  withVatDefault,
+  type VatCode,
+} from "./costing-model";
 import { dictLabel } from "@/lib/dict-label";
 import { Segmented } from "@/components/ui/segmented";
 import { answerLabel } from "@/lib/dictionary-sibling";
@@ -51,7 +60,7 @@ const BASIS_NOTE: Record<api.SuggestedLine["qty_basis"], string> = {
   VOLUME: "from the file's volume",
   PACKAGES: "from the file's package count",
   DEFAULT: "once per file",
-  TYPED: "nothing on the file can tell us — type it",
+  TYPED: "nothing on the file can tell us, so type it",
 };
 
 /** Where the price came from. A rate scoped to no carrier is the item's
@@ -96,6 +105,7 @@ function LineRow({
   onToggle,
   carrier,
   onSwitch,
+  vatCodes,
 }: {
   line: api.SuggestedLine;
   checked: boolean;
@@ -103,9 +113,18 @@ function LineRow({
   carrier: string | null;
   /** A service in several fulfilment modes: switch the suggestion to another. */
   onSwitch?: (siblingId: string) => void;
+  /** The sheet's tax codes: the VAT shown is what the line WILL carry. */
+  vatCodes: VatCode[];
 }) {
   const note = priceNote(line, carrier);
   const siblings = line.siblings || [];
+  // E2E-07: say the VAT the imported line will actually carry, worked out by
+  // the very function the import uses, so the dialog and the sheet cannot
+  // disagree (it used to say "No VAT" on lines that arrived at 19.25%).
+  const carried = vatWords(
+    withVatDefault(fromSuggestion(line), defaultVatCode(vatCodes)),
+    vatCodes,
+  );
   return (
     <div
       className={cn(
@@ -122,7 +141,7 @@ function LineRow({
         label={
           <span className="sr-only">
             {labelOf(line)}
-            {line.container_type_label ? ` — ${line.container_type_label}` : ""}
+            {line.container_type_label ? `, ${line.container_type_label}` : ""}
           </span>
         }
       />
@@ -137,18 +156,14 @@ function LineRow({
           {line.container_type_label && (
             <Pill tone="blue">{line.container_type_label}</Pill>
           )}
-          {line.is_disbursement ? (
-            <Pill tone="mute">{tr("Débours")}</Pill>
-          ) : line.tax_rate_percent != null ? (
-            <Pill tone="mute">{`${tr("VAT")} ${line.tax_rate_percent}%`}</Pill>
-          ) : (
-            <Pill tone="mute">{tr("No VAT")}</Pill>
-          )}
+          {line.is_disbursement && <Pill tone="mute">{tr("Débours")}</Pill>}
+          {/* A span, so the Pill keeps the code's own capitals (TVA_STD). */}
+          <Pill tone="mute"><span>{carried}</span></Pill>
         </div>
         <p className="micro mt-0.5">
           {line.qty === null
-            ? tr("Quantity: ") + BASIS_NOTE.TYPED
-            : `${tr("Qty")} ${line.qty} — ${BASIS_NOTE[line.qty_basis]}`}
+            ? `${tr("Quantity")}: ${tr(BASIS_NOTE.TYPED)}`
+            : `${tr("Qty")} ${qtyText(line.qty)}, ${tr(BASIS_NOTE[line.qty_basis])}`}
           {note ? ` · ${note}` : ""}
         </p>
         {/* One row per service (meeting 6, F2): the file presets how it is
@@ -190,6 +205,7 @@ export function SuggestDialog({
    *  offered unticked with its state named, never silently re-added and never
    *  overwriting what you typed into it. */
   existingKeys,
+  vatCodes = [],
   onImport,
   onClose,
 }: {
@@ -201,6 +217,8 @@ export function SuggestDialog({
   /** The sheet's one rate (1 <currency> = rate XAF); prices arrive converted. */
   exchangeRate?: number;
   existingKeys: Set<string>;
+  /** The sheet's tax codes, so each line shows the VAT it will arrive with. */
+  vatCodes?: VatCode[];
   onImport: (lines: api.SuggestedLine[]) => void;
   onClose: () => void;
 }) {
@@ -387,7 +405,7 @@ export function SuggestDialog({
       )
     : extras;
 
-  const group = (title: string, lines: api.SuggestedLine[], id: string) => {
+  const group = (title: string, lines: api.SuggestedLine[], id: string, about?: string) => {
     const selectable = lines.filter((l) => !onSheet(l));
     const on = selectable.filter((l) => sel.has(keyOf(l))).length;
     return (
@@ -409,7 +427,8 @@ export function SuggestDialog({
               </span>
             }
           />
-          <span className="micro">
+          {about && <InfoHint label={`${tr("About")} ${title}`}>{about}</InfoHint>}
+          <span className="micro ml-auto">
             {on}/{selectable.length} {tr("selected")}
           </span>
         </div>
@@ -423,7 +442,7 @@ export function SuggestDialog({
               >
                 <span className="text-sm text-muted-foreground">
                   {labelOf(l)}
-                  {l.container_type_label ? ` — ${l.container_type_label}` : ""}
+                  {l.container_type_label ? ` · ${l.container_type_label}` : ""}
                 </span>
                 <Pill tone="ok">{tr("Already on the sheet")}</Pill>
               </div>
@@ -435,6 +454,7 @@ export function SuggestDialog({
                 onToggle={(next) => toggle(k, next)}
                 carrier={d?.file.rate_provider_name ?? null}
                 onSwitch={(id) => switchLine(l, id)}
+                vatCodes={vatCodes}
               />
             );
           })}
@@ -449,7 +469,7 @@ export function SuggestDialog({
       onClose={onClose}
       size="xl"
       // The sheet's one currency, named once — the lines below carry none.
-      title={`${tr("Suggest charges")} · ${currency}`}
+      title={`${tr("Suggest Charges")} · ${currency}`}
       description={
         d
           ? `${d.file.service_name_en || d.file.service_type_key || ""}${
@@ -475,20 +495,17 @@ export function SuggestDialog({
         {d && !allLines.length && (
           <EmptyState
             title={tr("No charges mapped to this service yet")}
-            hint="Map charges to this service type in Settings → Financial Dictionary, and they will be offered here."
+            hint="Map charges to this service type in Configure → Master Data → Financial Dictionary, and they will be offered here."
           />
         )}
 
-        {d && core.length > 0 && (
-          <>
-            <p className="micro">
-              {tr(
-                "The core charges for this service are ticked. Untick what this file does not need.",
-              )}
-            </p>
-            {group(tr("Core charges"), core, "suggest-core")}
-          </>
-        )}
+        {d && core.length > 0 &&
+          group(
+            tr("Core charges"),
+            core,
+            "suggest-core",
+            tr("The core charges for this service are ticked. Untick what this file does not need."),
+          )}
 
         {d && extras.length > 0 && (
           <div className="space-y-2">
@@ -538,15 +555,15 @@ export function SuggestDialog({
                   {tr("line(s) need a quantity only you can know.")}
                 </p>
               )}
-              {/* A franchise-regime entity is offered no VAT at all. Saying so
-                  stops the sheet looking broken. */}
-              {!d.defaults.tax_code_id && (
+              {/* E2E-07: said only when it is TRUE of the lines. The sheet gives
+                  every imported line the standard code when it has one, so "No
+                  VAT offered" beside lines arriving at 19.25% was wrong. Each
+                  line above shows the VAT it will carry. */}
+              {!defaultVatCode(vatCodes) && (
                 <p>
                   {d.defaults.vat_regime
-                    ? `${tr("No VAT offered — this entity is on the")} ${d.defaults.vat_regime} ${tr("regime.")}`
-                    : tr(
-                        "No VAT offered — no sales tax code is effective for this entity.",
-                      )}
+                    ? `${tr("No VAT: this entity is on the")} ${d.defaults.vat_regime} ${tr("regime.")}`
+                    : tr("No VAT: no sales tax code is effective for this entity.")}
                 </p>
               )}
             </div>
@@ -563,8 +580,8 @@ export function SuggestDialog({
                   }}
                 >
                   {chosen.length === 1
-                    ? tr("Import 1 line")
-                    : `${tr("Import")} ${chosen.length} ${tr("lines")}`}
+                    ? tr("Import 1 Line")
+                    : `${tr("Import")} ${chosen.length} ${tr("Lines")}`}
                 </Button>
               )}
             </div>

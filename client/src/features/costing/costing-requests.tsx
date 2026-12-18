@@ -32,6 +32,7 @@ import { reportActionError } from "@/lib/action-error";
 import { useCan } from "@/lib/route-access";
 import { dueTone } from "@/lib/lead-api";
 import { COSTING_BASE } from "./costing-model";
+import { incotermText, withUnit } from "../sales/request-facts";
 import {
   VIEW_LABEL,
   assignCostingRequest,
@@ -51,7 +52,7 @@ type Can = ReturnType<typeof useCan>;
 const VIEWS: CostingRequestView[] = ["open", "mine", "priced", "all"];
 
 /** "SQ-2026-0012 · Solta": what the ask is about, as a person names it. */
-export const requestName = (r: Pick<CostingRequest, "public_ref" | "company_name" | "request_title">) =>
+const requestName = (r: Pick<CostingRequest, "public_ref" | "company_name" | "request_title">) =>
   [r.public_ref, r.company_name || r.request_title].filter(Boolean).join(" · ") || tr("Request");
 
 /** The service in the reader's language. */
@@ -313,11 +314,28 @@ function CostingRequestSheet({
   }
 
   const route = [r.origin_location, r.destination_location].filter(Boolean).join(" to ");
+  // What the request carries since 15610 (E2E-17, E2E-18): the cargo in
+  // numbers and the containers, so Operations price what was asked.
+  const cargo = r as CostingRequest & {
+    estimated_weight?: number | string | null;
+    package_count?: number | null;
+    volume_cbm?: number | string | null;
+    containers_en?: string | null;
+    containers_fr?: string | null;
+    collection_location?: string | null;
+    delivery_location?: string | null;
+  };
   const facts: [string, React.ReactNode][] = [
     [tr("Service"), serviceOf(r, lang)],
     [tr("Route"), route],
-    [tr("Incoterm"), r.incoterm || ""],
+    [tr("Place of Collection"), cargo.collection_location || ""],
+    [tr("Place of Delivery"), cargo.delivery_location || ""],
+    [tr("Incoterm"), incotermText(r.incoterm)],
     [tr("Cargo"), r.cargo_description || ""],
+    [tr("Weight"), withUnit(cargo.estimated_weight, "kg")],
+    [tr("Packages"), cargo.package_count != null ? withUnit(cargo.package_count, "").trim() : ""],
+    [tr("Volume"), withUnit(cargo.volume_cbm, "m³")],
+    [tr("Containers"), (lang === "fr" ? cargo.containers_fr : cargo.containers_en) || cargo.containers_en || ""],
     [tr("Due"), <DueCell key="due" r={r} />],
     [tr("Requested By"), r.requested_by_name || ""],
     [tr("Watchers"), (r.watchers || []).map((w) => w.name).filter(Boolean).join(", ")],

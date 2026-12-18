@@ -5,9 +5,9 @@
  *
  * template.service `loadRecord("QUOTATION")` reads the signed fields (number,
  * date, validity, party, lines, totals: the ones canonical.js hashes) and asks
- * this for the rest: the output, the title, the sections, the case stories and
- * the contact. (About Us, the Company Profile, left with that module: ENG-02.) None of it is hashed, so a quotation
- * signed before the revamp still reads VALID.
+ * this for the rest: the title, the notes, the terms, the payment days, how
+ * each family prints, and the contact. None of it is hashed, so a quotation
+ * signed before the worksheet (15590) still reads VALID.
  *
  * Every renderer goes through `render` below or through template.service with
  * the same `variant`, so the staff preview, the public page and the PDF are
@@ -17,22 +17,8 @@
 
 const repo = require("./quotation.repo");
 const rules = require("./quotation.rules");
-const quotationSections = require("./quotation.sections");
 
 const has = (v) => v !== undefined && v !== null && String(v).trim() !== "";
-
-/** Published stories only, and a client named only with its consent. */
-async function stories(client, ids) {
-  if (!ids.length) return [];
-  const storyRepo = require("../../sales/success_story/success_story.repo");
-  const rows = await storyRepo.publishedStories(client, ids);
-  return rows.map((s) => ({
-    id: s.success_story_id,
-    title: s.title,
-    summary: s.executive_summary || s.headline || null,
-    client: s.client_name || null,
-  }));
-}
 
 /** Who the client talks to: the request's owner, else the company row's, else whoever sent it. */
 async function contact(client, q) {
@@ -51,30 +37,29 @@ async function contact(client, q) {
 }
 
 /**
- * The document fields of one quotation. `variant.output` overrides the
- * quotation's own switch for this render only (the editor previews both, the
- * reader on the link sees the one chosen at send).
+ * The document fields of one quotation (E2E-11, E2E-12): the title, the notes,
+ * the terms, the payment days, how each family prints, and the contact. The
+ * payment days are the quotation's own; one saved before 15590 reads the
+ * client's (or the prospect's) as it always did. `variant` is accepted and
+ * ignored: there is one document since the Full Proposal went.
  */
-async function extras(client, q, variant = {}) {
-  const output = variant.output === "EXTRACT" || variant.output === "FULL" ? variant.output : q.default_output || "FULL";
-  const sections = await quotationSections.read(client, q.quotation_id);
-  const printed = rules.printedKeys(output, sections);
-  const storyRow = sections.find((s) => s.section_key === "case_stories");
-  const [storyList, who, terms] = await Promise.all([
-    printed.includes("case_stories") && storyRow ? stories(client, storyRow.story_ids || []) : [],
+async function extras(client, q, _variant = {}) {
+  const [who, terms] = await Promise.all([
     contact(client, q),
-    q.client_id
-      ? client.query("SELECT payment_terms_days FROM client_master WHERE client_id = $1", [q.client_id])
-      : q.lead_id ? client.query("SELECT payment_terms_days FROM lead WHERE lead_id = $1", [q.lead_id]) : { rows: [] },
+    q.payment_terms_days !== null && q.payment_terms_days !== undefined
+      ? { rows: [{ payment_terms_days: q.payment_terms_days }] }
+      : q.client_id
+        ? client.query("SELECT payment_terms_days FROM client_master WHERE client_id = $1", [q.client_id])
+        : q.lead_id ? client.query("SELECT payment_terms_days FROM lead WHERE lead_id = $1", [q.lead_id]) : { rows: [] },
   ]);
   const days = terms.rows[0] ? terms.rows[0].payment_terms_days : null;
   return {
-    output,
     title: q.title || null,
     record_language: rules.languageOf(q),
     version: q.version || 1,
-    sections,
-    stories: storyList,
+    notes: q.notes || null,
+    terms: q.terms || null,
+    family_billing: q.family_billing && typeof q.family_billing === "object" ? q.family_billing : {},
     contact: who,
     payment_terms_days: days === null || days === undefined ? null : Number(days),
     share_open: rules.linkState(q) === "OPEN",
@@ -113,8 +98,7 @@ async function pdf(client, { id, output = null, language = "EN", origin = null, 
     docType: "QUOTATION", recordId: id, actor, origin, env, language: lang.toLowerCase(), variant: { output },
   });
   const bytes = await vault.fetchBytes(client, made.doc_id);
-  const kind = (output || q.default_output) === "EXTRACT" ? "quotation" : "proposal";
-  return { buffer: bytes.buffer, name: `${q.doc_number || kind}-${lang.toLowerCase()}.pdf`, doc_id: made.doc_id, language: lang };
+  return { buffer: bytes.buffer, name: `${q.doc_number || "quotation"}-${lang.toLowerCase()}.pdf`, doc_id: made.doc_id, language: lang };
 }
 
-module.exports = { extras, prospectParty, render, pdf, stories, contact };
+module.exports = { extras, prospectParty, render, pdf, contact };

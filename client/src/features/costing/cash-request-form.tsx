@@ -43,7 +43,8 @@ import { COSTING_BASE } from "./costing-model";
  *
  *   no costing        → create one (the one deep link, because a costing is a
  *                       worksheet and not something to conjure from a dialog)
- *   DRAFT             → name a validator and submit it, here
+ *   DRAFT             → submit it for approval, here (no validator since
+ *                       E2E-02, owner 17/12/2026)
  *   awaiting someone  → remind them, here — three times a day, no more
  *   APPROVED_LOCKED   → nothing to do; say so and get out of the way
  */
@@ -51,14 +52,14 @@ export function CostingGatePanel({
   dossierId,
   gate,
   busy,
-  users,
   onChanged,
   self = false,
 }: {
   dossierId: string;
   gate: api.CostingGate | null;
   busy: boolean;
-  users: { user_id: string; full_name?: string | null; email?: string }[];
+  /** No longer read: nobody picks a validator (E2E-02). */
+  users?: { user_id: string; full_name?: string | null; email?: string }[];
   onChanged: () => void;
   /** My Requests: say where the budget is, offer none of the costing's own
    *  actions (they need the costing module, which a requester may not hold). */
@@ -66,14 +67,12 @@ export function CostingGatePanel({
 }) {
   const toast = useToast();
   const [working, setWorking] = React.useState(false);
-  const [validatorId, setValidatorId] = React.useState("");
   // Held locally so the count drops the instant a reminder is sent, without
   // waiting for the gate to be re-read.
   const [remaining, setRemaining] = React.useState<number | null>(null);
 
   React.useEffect(() => {
     setRemaining(null);
-    setValidatorId("");
   }, [dossierId]);
 
   if (!dossierId) return null;
@@ -160,45 +159,22 @@ export function CostingGatePanel({
       >
         <p className="mb-2">
           {tr(
-            "It has to be validated and approved before this request can be funded. You can send it on its way from here.",
+            "It has to be approved before this request can be funded. You can submit it for approval from here.",
           )}
         </p>
-        {gate.needs_validator && (
-          <Field label={tr("Validator")} hint={tr("Who the sheet goes to")}>
-            <Select
-              value={validatorId}
-              onChange={(e) => setValidatorId(e.target.value)}
-            >
-              <option value="">—</option>
-              {users.map((u) => (
-                <option key={u.user_id} value={u.user_id}>
-                  {u.full_name || u.email || u.user_id.slice(0, 8)}
-                </option>
-              ))}
-            </Select>
-          </Field>
-        )}
         <Button
           type="button"
           size="sm"
           className="mt-2"
           loading={working}
-          disabled={gate.needs_validator && !validatorId}
           onClick={() =>
-            run(async () => {
-              // Name the validator first when the sheet has none: the server
-              // refuses SUBMIT_VALIDATION without one (NO_VALIDATOR), and a
-              // button that fails for a reason we could have fixed is a bad one.
-              if (gate.needs_validator && validatorId) {
-                await api.updateCosting(c.costing_id, {
-                  validator_id: validatorId,
-                });
-              }
-              await api.setCostingStatus(c.costing_id, "SUBMIT_VALIDATION");
-            }, tr("Costing submitted for validation"))
+            run(
+              () => api.setCostingStatus(c.costing_id, "SUBMIT_APPROVAL"),
+              tr("Submitted for approval"),
+            )
           }
         >
-          {tr("Submit for validation")}
+          {tr("Submit for Approval")}
         </Button>
       </Callout>
     );
@@ -214,7 +190,7 @@ export function CostingGatePanel({
       <p className="mb-2">
         {gate.stage === "VALIDATION"
           ? tr("The costing has been submitted and is waiting to be validated.")
-          : tr("The costing has been validated and is waiting for approval.")}
+          : tr("The costing has been submitted and is waiting for approval.")}
       </p>
       <div className="flex flex-wrap items-center gap-3">
         <Button
@@ -230,7 +206,7 @@ export function CostingGatePanel({
             }, tr("Reminder sent"))
           }
         >
-          {tr("Send a reminder")}
+          {tr("Send a Reminder")}
         </Button>
         {/* The owner's ceiling, stated before the press and not only after it:
             "Show how many more times they have please." */}

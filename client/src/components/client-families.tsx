@@ -360,7 +360,7 @@ export function ClientFamilies<T extends FamilyLine>({
                   />
                 ) : null}
                 <h4 className="truncate text-sm font-semibold text-foreground">{title}</h4>
-                {f.nature === "disbursement" && <Pill tone="mute">{tr("(PT)")}</Pill>}
+                {f.nature === "disbursement" && <Pill tone="mute">{tr("Disbursement")}</Pill>}
                 {f.heading.custom && <Pill tone="blue">{tr("This document only")}</Pill>}
               </div>
               <div className="flex items-center gap-1">

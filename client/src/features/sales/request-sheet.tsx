@@ -25,7 +25,10 @@ import { ErrorState, LoadingRow } from "@/components/ui/states";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { useToast } from "@/components/ui/toast";
 import { AccessLink } from "@/components/ui/access-link";
-import { channelLabel, incotermLabel, serviceNameOf } from "@/lib/quote-request-api";
+import { channelLabel, serviceNameOf } from "@/lib/quote-request-api";
+import { listDictRefs, type DictRef } from "@/lib/masterdata-api";
+import { typeLabel } from "@/lib/container-types";
+import { containersOf, containersText, incotermText, withUnit } from "./request-facts";
 import {
   LOST_REASONS,
   OPEN_STAGES,
@@ -313,8 +316,18 @@ export function RequestSheet({
   }
 
   const service = r ? serviceNameOf({ name_en: r.service_name_en as string, name_fr: r.service_name_fr as string }) || cell(r.service_category) : "";
-  const value = r?.estimated_value != null && r.estimated_value !== "" ? money(r.estimated_value, r.currency || "XAF") : "—";
+  const value = r?.estimated_value != null && r.estimated_value !== "" ? money(r.estimated_value, r.currency || "XAF") : "";
   const route = r ? [r.origin_location, r.destination_location].filter(Boolean).join(" → ") : "";
+  // 15610 (E2E-18): the containers the request asks for, by the company's own type names.
+  const boxes = containersOf(r?.containers);
+  const boxTypes = useResource(
+    () => (boxes.length ? listDictRefs("CONTAINER_TYPE") : Promise.resolve([] as DictRef[])),
+    [boxes.length],
+  );
+  const boxText = containersText(boxes, (id) => {
+    const t = (boxTypes.data || []).find((x) => x.ref_id === id);
+    return t ? typeLabel(t) : null;
+  });
 
   return (
     <Dialog
@@ -374,11 +387,14 @@ export function RequestSheet({
 
           <dl className="grid gap-x-4 gap-y-3 sm:grid-cols-2">
             {r.title ? <Fact label={tr("Title")}>{cell(r.title)}</Fact> : null}
-            <Fact label={tr("Service")}>{service || "—"}</Fact>
-            <Fact label={tr("Incoterm")}>{r.incoterm ? incotermLabel(String(r.incoterm)) : "—"}</Fact>
-            <Fact label={tr("Route")}>{route || "—"}</Fact>
-            <Fact label={tr("Cargo")}>{cell(r.cargo_description)}</Fact>
-            <Fact label={tr("Weight")}>{r.estimated_weight != null ? `${cell(r.estimated_weight)} kg` : "—"}</Fact>
+            <Fact label={tr("Service")}>{service}</Fact>
+            <Fact label={tr("Incoterm")}>{incotermText(r.incoterm ? String(r.incoterm) : null)}</Fact>
+            <Fact label={tr("Route")}>{route}</Fact>
+            <Fact label={tr("Cargo")}>{r.cargo_description ? String(r.cargo_description) : ""}</Fact>
+            <Fact label={tr("Weight")}>{withUnit(r.estimated_weight, "kg")}</Fact>
+            {r.package_count != null ? <Fact label={tr("Packages")}>{withUnit(r.package_count, "").trim()}</Fact> : null}
+            {r.volume_cbm != null ? <Fact label={tr("Volume")}>{withUnit(r.volume_cbm, "m³")}</Fact> : null}
+            {boxText ? <Fact label={tr("Containers")}>{boxText}</Fact> : null}
             <Fact label={tr("Estimated Value")}>{value}</Fact>
             <Fact label={tr("Channel")}>{channelLabel(String(r.intake_channel || ""))}</Fact>
             <Fact label={tr("Reference")}>{cell(r.public_ref)}</Fact>

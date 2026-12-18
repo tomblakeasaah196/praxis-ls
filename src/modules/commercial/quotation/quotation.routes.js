@@ -28,10 +28,10 @@ router.post("/templates", requirePermission(MODULE, "edit"), validator.template,
 router.get("/templates/:templateId", requirePermission(MODULE, "view"), controller.template);
 router.patch("/templates/:templateId", requirePermission(MODULE, "edit"), validator.templatePatch, controller.updateTemplate);
 router.get("/templates/:templateId/preview", requirePermission(MODULE, "view"), validator.renderQuery, controller.previewTemplate);
-// The Quotations page's settings button (SET-08): the default margin "Create
-// quotation from a costing" applies. Declared before "/:id" so "settings" never
-// parses as a quotation id. Anyone who may open quotations reads it (the
-// editor's under-target warning needs it); only an approver changes it.
+// Quotation Settings (owner, 17/12/2026): the standard terms a new quotation
+// starts with, in English and French. Declared before "/:id" so "settings"
+// never parses as a quotation id. Anyone who may open quotations reads them;
+// only an approver changes them.
 router.get("/settings", requirePermission(MODULE, "view"), controller.settings);
 router.put("/settings", requirePermission(MODULE, "approve"), validator.settings, controller.saveSettings);
 // The reasons a client declines for, in both languages (the same list the link offers).
@@ -55,6 +55,10 @@ router.post("/:id/decline", requirePermission(MODULE, TRANSITION_ACTION.REJECTED
 router.post("/:id/send", requirePermission(MODULE, TRANSITION_ACTION.SENT), validator.send, controller.send);
 router.post("/:id/share", requirePermission(MODULE, "edit"), validator.share, controller.share);
 router.post("/:id/share/revoke", requirePermission(MODULE, "edit"), validator.revoke, controller.revokeShare);
+// Send for approval (the Quotation chain, CEO first) and take it back to
+// change it: both are Sales working on their own draft, so `edit`.
+router.post("/:id/submit-for-approval", requirePermission(MODULE, "edit"), validator.approval, controller.submitForApproval);
+router.post("/:id/withdraw-approval", requirePermission(MODULE, "edit"), validator.approval, controller.withdrawApproval);
 // Revise makes a new quotation (version + 1), so it takes `create`.
 router.post("/:id/revise", requirePermission(MODULE, "create"), validator.revise, controller.revise);
 router.post("/:id/draft-sections", requirePermission(MODULE, "edit"), validator.draftSections, controller.draftSections);

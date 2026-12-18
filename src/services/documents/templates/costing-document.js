@@ -23,7 +23,8 @@
  *    (template.service `onePerStep`, and migration 14190 underneath it).
  *
  * 4. ONE REMARK LINE ABOUT PASS-THROUGHS. Not a sentence per débours line: one
- *    line that says what (PT) means, then the pricer's own note if any.
+ *    line about disbursements, then the pricer's own note if any. No "(PT)":
+ *    the owner asked for words (end-to-end test 17/12/2026, E2E-07).
  *
  * The letterhead is untouched: `standardHead`/`standardFoot` compose it from
  * the entity's letterhead tab exactly as every other document does.
@@ -284,9 +285,11 @@ function build(data, cfg, entity, verify) {
       code,
       qty: has(l.qty) ? String(l.qty) : "",
       unit: has(l.unit) ? k.figure(l.unit, ccy, cfg) : "",
-      // A débours shows its supplier VAT marked (PT); one with none shows (PT).
+      // A débours shows its supplier VAT, said in words; one with none says No VAT.
       vat: l.is_disbursement
-        ? (has(l.upstream_vat) && l.upstream_vat > 0 ? `${k.figure(l.upstream_vat, ccy, cfg)} (PT)` : "(PT)")
+        ? (has(l.upstream_vat) && l.upstream_vat > 0
+          ? `${k.figure(l.upstream_vat, ccy, cfg)} ${k.t({ fr: "(fournisseur)", en: "(supplier)" }, lang)}`
+          : k.t({ fr: "Sans TVA", en: "No VAT" }, lang))
         : (vatAmount === null ? "" : k.figure(vatAmount, ccy, cfg)),
       amount: k.figure(amount, ccy, cfg),
     };
@@ -299,7 +302,7 @@ function build(data, cfg, entity, verify) {
       ? [L("dont débours (au coût)", "of which disbursements (at cost)"), k.figure(t.disbursement_total, ccy, cfg), "sub"] : null,
     [L("TVA", "VAT"), k.figure(t.vat_total, ccy, cfg)],
     has(t.upstream_vat_total) && Number(t.upstream_vat_total) > 0
-      ? [L("dont sur débours (PT)", "of which on disbursements (PT)"), k.figure(t.upstream_vat_total, ccy, cfg), "sub"] : null,
+      ? [L("dont TVA fournisseur sur débours", "of which supplier VAT on disbursements"), k.figure(t.upstream_vat_total, ccy, cfg), "sub"] : null,
     [L("Total estimé (TTC)", "Total estimate (incl. VAT)"), k.money(t.total_ttc, ccy, cfg), "g"],
   ].filter(Boolean);
 
@@ -317,8 +320,8 @@ function build(data, cfg, entity, verify) {
   const hasPt = (data.lines || []).some((l) => l.is_disbursement);
   const ptLine = hasPt
     ? k.t(L(
-      "(PT) Débours refacturés au coût ; la TVA indiquée est celle du fournisseur, payée pour le compte du client.",
-      "(PT) Disbursements re-billed at cost; the VAT shown is the supplier's, paid on the client's behalf.",
+      "Débours refacturés au coût ; la TVA indiquée sur eux est celle du fournisseur, payée pour le compte du client.",
+      "Disbursements are re-billed at cost; the VAT shown on them is the supplier's, paid on the client's behalf.",
     ), lang)
     : "";
   const remarkHtml = ptLine || data.remarks

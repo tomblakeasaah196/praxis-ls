@@ -169,7 +169,16 @@ module.exports = {
         moduleKeys: await req.identityDb((c) => identityCache.getApprovableModules(c, u.role_ids || [])),
         grants: await req.identityDb((c) => identityCache.getDecisionGrants(c, u.role_ids || [])),
       };
-    const rows = await req.tenantDb((c) => service.listApprovals(c, req.query, viewer));
+    // Each item by its own number, or "Draft quotation for <company>" before it
+    // has one, never a fragment of its id (end-to-end test 17/12/2026, E2E-24).
+    // The queue is already narrowed to what this caller may decide.
+    const rows = await req.tenantDb(async (c) => {
+      const list = await service.listApprovals(c, req.query, viewer);
+      const labels = list.length
+        ? await require("../dashboard/workspace/workspace.repo").refNumbers(c, list.map((r) => r.entity_ref))
+        : {};
+      return list.map((r) => (r.entity_label || !labels[r.entity_ref] ? r : { ...r, entity_label: labels[r.entity_ref] }));
+    });
     // What the queue needs to ask the right question: is this the caller's own
     // item, and may they decide it anyway (the CEO, APR-01).
     res.json({

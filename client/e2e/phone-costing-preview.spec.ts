@@ -172,7 +172,8 @@ test.describe("a costing on a phone", () => {
 
   test("unsaved edits are saved before the preview opens", async ({ page }) => {
     await openCosting(page);
-    await page.getByLabel("Remarks").fill("Priced the ocean leg.");
+    // exact: the field's ⓘ is named "About Remarks".
+    await page.getByLabel("Remarks", { exact: true }).fill("Priced the ocean leg.");
     await page.getByRole("button", { name: "Print / preview" }).click();
 
     await expect(

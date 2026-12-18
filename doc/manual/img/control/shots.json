@@ -8,7 +8,7 @@
   },
   "ctl-approvals": {
     "spec": "e1599a5d7b544790",
-    "source": "739670b5219e58b5",
+    "source": "90aa13a770ceb3ba",
     "devices": [
       "desktop"
     ]
@@ -50,7 +50,7 @@
   },
   "ctl-flags": {
     "spec": "1037dbf73eff1f09",
-    "source": "7f65ff1c53316e33",
+    "source": "9da6494ebdf3457d",
     "devices": [
       "desktop",
       "phone"
@@ -72,14 +72,14 @@
   },
   "ctl-role-page": {
     "spec": "b51d3bea197a91b7",
-    "source": "c7d7db590501f022",
+    "source": "d878d8e0a4b87e18",
     "devices": [
       "desktop"
     ]
   },
   "ctl-roles": {
     "spec": "44bfa035986fa9c7",
-    "source": "c7d7db590501f022",
+    "source": "d878d8e0a4b87e18",
     "devices": [
       "desktop"
     ]

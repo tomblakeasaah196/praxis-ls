@@ -91,13 +91,40 @@ const REF_NUMBER = Object.freeze({
   invoice: { table: "invoice", pk: "invoice_id", col: "doc_number" },
   final_invoice: { table: "invoice", pk: "invoice_id", col: "doc_number" },
   credit_note: { table: "invoice", pk: "invoice_id", col: "doc_number" },
-  quotation: { table: "quotation", pk: "quotation_id", col: "doc_number" },
+  // A quotation is numbered when it is first sent, so one waiting for approval
+  // has no number yet: "Draft quotation for <company>" (E2E-24).
+  quotation: {
+    table: "quotation",
+    pk: "quotation_id",
+    col: "doc_number",
+    from: `quotation t
+      LEFT JOIN client_master cm ON cm.client_id = t.client_id
+      LEFT JOIN lead ql ON ql.lead_id = t.lead_id`,
+    label: `COALESCE(t.doc_number,
+      'Draft quotation for ' || NULLIF(COALESCE(cm.name, ql.company_name), ''),
+      'Draft quotation')`,
+  },
   purchase_order: { table: "purchase_order", pk: "po_id", col: "doc_number" },
   po: { table: "purchase_order", pk: "po_id", col: "doc_number" },
   purchase_request: { table: "purchase_request", pk: "pr_id", col: "doc_number" },
   supplier_invoice: { table: "supplier_invoice", pk: "supplier_invoice_id", col: "doc_number" },
   cash_request: { table: "cash_request", pk: "cash_request_id", col: "doc_number" },
-  costing: { table: "costing", pk: "costing_id", col: "doc_number" },
+  // A costing is numbered at its first submit, so a draft has no number yet.
+  // It reads "Draft costing for <company>" rather than a fragment of its id
+  // ("Costing b9ed1e9e", end-to-end test of 17/12/2026, E2E-24).
+  costing: {
+    table: "costing",
+    pk: "costing_id",
+    col: "doc_number",
+    from: `costing t
+      LEFT JOIN dossier_visible d ON d.dossier_id = t.dossier_id
+      LEFT JOIN client_master cm ON cm.client_id = d.client_id
+      LEFT JOIN quote_request rq ON rq.quote_request_id = t.quote_request_id
+      LEFT JOIN lead rl ON rl.lead_id = rq.lead_id`,
+    label: `COALESCE(t.doc_number,
+      'Draft costing for ' || NULLIF(COALESCE(cm.name, rl.company_name, rq.requester_company, d.ref, rq.public_ref), ''),
+      'Draft costing')`,
+  },
   dossier: { table: "dossier", pk: "dossier_id", col: "ref" },
 });
 
@@ -119,7 +146,9 @@ async function refNumbers(c, refs) {
     const spec = REF_NUMBER[kind];
     try {
       const { rows } = await c.query(
-        `SELECT ${spec.pk}::text AS id, ${spec.col} AS label FROM ${spec.table} WHERE ${spec.pk}::text = ANY($1)`,
+        spec.from
+          ? `SELECT t.${spec.pk}::text AS id, ${spec.label} AS label FROM ${spec.from} WHERE t.${spec.pk}::text = ANY($1)`
+          : `SELECT ${spec.pk}::text AS id, ${spec.col} AS label FROM ${spec.table} WHERE ${spec.pk}::text = ANY($1)`,
         [[...ids.keys()]],
       );
       for (const row of rows) {

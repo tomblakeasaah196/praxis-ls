@@ -128,9 +128,9 @@ describe("the status is said out loud", () => {
   });
 });
 
-/* ── 3. VAT is an amount; a débours shows it with (PT) ────────────────────── */
+/* ── 3. VAT is an amount; a débours says supplier VAT in words ────────────────────── */
 
-describe("the VAT column is an amount, and a débours is marked (PT)", () => {
+describe("the VAT column is an amount, and a débours says it is the supplier's, never (PT)", () => {
   test("a taxed line shows the VAT amount, not the rate", () => {
     // 2 × 500,000 at 19.25% = 192,500. 12768: just the figure — the "(19.25%)"
     // in brackets was noise on a document (the reader has the amount).
@@ -139,15 +139,16 @@ describe("the VAT column is an amount, and a débours is marked (PT)", () => {
     expect(html).not.toContain("192 500 (19.25%)");
   });
 
-  test("a débours shows its supplier VAT with (PT) after it", () => {
+  test("a débours shows its supplier VAT in words (owner, 17/12/2026: no PT)", () => {
     // 45'HC surestaries: 100,000 net, 19,250 supplier VAT, re-billed at cost.
-    expect(render()).toContain("19 250 (PT)");
+    expect(render()).toContain("19 250 (supplier)");
+    expect(render()).not.toContain("(PT)");
   });
 
-  test("a débours with no VAT shows just (PT), never a rate", () => {
+  test("a débours with no VAT says No VAT, never a rate", () => {
     const html = render();
-    // The customs-duty line carries no supplier VAT — (PT) alone, no 19.25%.
-    expect(html).toContain("(PT)");
+    // The customs-duty line carries no supplier VAT: No VAT, no 19.25%.
+    expect(html).toContain("No VAT");
     expect(html).not.toMatch(/Droits et taxes de douane[\s\S]{0,220}19\.25%/);
   });
 
@@ -198,23 +199,22 @@ describe("débours VAT is in the total, and named", () => {
     expect(render()).toContain(">211 750<");
   });
 
-  test("a memo names how much of the VAT is the supplier's on débours (PT)", () => {
-    expect(render()).toContain("of which on disbursements (PT)");
+  test("a memo names how much of the VAT is the supplier's on débours", () => {
+    expect(render()).toContain("of which supplier VAT on disbursements");
   });
 
   test("a sheet with no débours VAT prints no such memo", () => {
     const html = render({ totals: { ...TPL.sampleData.totals, upstream_vat_total: 0 } });
-    expect(html).not.toContain("of which on disbursements (PT)");
+    expect(html).not.toContain("of which supplier VAT on disbursements");
   });
 
-  test("ONE remark line explains (PT), however many débours — then the pricer's own note", () => {
+  test("ONE remark line explains disbursements, however many — then the pricer's own note", () => {
     // Owner decision, 28 Sep 2026: a sentence per pass-through line was nine
     // near-identical lines on SBX-CST-2026-0001. One line says what (PT) means.
     const html = render();
-    expect(html.match(/\(PT\) Disbursements re-billed at cost/g)).toHaveLength(1);
-    expect(html).not.toMatch(/\(PT\)[^<]*Demurrage/);
+    expect(html.match(/Disbursements are re-billed at cost/g)).toHaveLength(1);
     expect(html).toContain("Carrier rate confirmed on 25/07");
-    expect(html.indexOf("Carrier rate confirmed")).toBeGreaterThan(html.indexOf("(PT) Disbursements"));
+    expect(html.indexOf("Carrier rate confirmed")).toBeGreaterThan(html.indexOf("Disbursements are re-billed"));
   });
 });
 

@@ -65,6 +65,14 @@ function assertValue(section, key, value) {
       throw new AppError("BAD_MARGIN", "commercial.quotation must be { enabled: true or false, target_margin_percent: a number from 0 to below 100 }", 422);
     }
   }
+  // The standard terms a new quotation starts with (Quotation Settings, owner
+  // 17/12/2026). The shared definition, so the dialog refuses what this refuses.
+  if (section === "commercial" && key === "quotation_terms") {
+    const parsed = require("@praxis/shared").quotation.termsSettings.safeParse(value);
+    if (!parsed.success) {
+      throw new AppError("BAD_VALUE", "commercial.quotation_terms must be { terms_en: text or null, terms_fr: text or null }, at most 8,000 characters each", 422);
+    }
+  }
   // The default sales owner (lean revamp PR 2; the Leads page's settings
   // button since SET-09): who owns a website lead no existing company row
   // claims. The shared definition, so the dialog refuses exactly what this

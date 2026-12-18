@@ -34,6 +34,7 @@ const repo = require("./costing.repo");
 const { pickRate } = require("../../master/expense_rate/expense_rate.rules");
 const currencySvc = require("../../master/currency/currency.service");
 const { dictionarySibling } = require("@praxis/shared");
+const requestScope = require("../../sales/quote_request/quote_request.scope");
 const { AppError } = require("../../../utils/errors");
 
 const round2 = (n) => Math.round(n * 100) / 100;
@@ -266,7 +267,7 @@ async function build(client, { dossierId, quoteRequestId = null, tier = "FULL", 
   const date = onDate || new Date().toISOString().slice(0, 10);
 
   // ENG-04: a sheet priced for a request (no file yet) suggests from the
-  // request's service, with no containers on it yet.
+  // request's service, and from the containers the request asks for (15610).
   const file = dossierId
     ? await repo.dossierForCosting(client, dossierId)
     : await repo.requestForCosting(client, quoteRequestId);
@@ -290,8 +291,15 @@ async function build(client, { dossierId, quoteRequestId = null, tier = "FULL", 
 
   const [allItems, containers] = await Promise.all([
     repo.tieredItems(client, { serviceTypeId: file.service_type_id, tier: wanted }),
-    dossierId ? repo.containerTypesOnFile(client, dossierId) : Promise.resolve([]),
+    // E2E-18: a request's sheet reads the containers the request asks for.
+    dossierId ? repo.containerTypesOnFile(client, dossierId) : repo.containerTypesOnRequest(client, quoteRequestId),
   ]);
+
+  // E2E-20: the work the request asks for (its stored scope, else its
+  // Incoterm and direction). A core charge for work outside it is offered
+  // unticked; the freight and clearance lines are ticked when it includes
+  // them. Null when the request does not say: nothing moves.
+  const scoped = requestScope.scopeOf(file);
 
   // ONE line per service, not one per fulfilment mode (meeting 6, F2). 9082
   // maps every sibling of a service to the same service types, so "Gate-Pass
@@ -345,6 +353,9 @@ async function build(client, { dossierId, quoteRequestId = null, tier = "FULL", 
 
   for (const item of items) {
     const rows = rateRows.get(item.dictionary_item_id) || [];
+    const place = requestScope.placeCharge(item, scoped);
+    const placeTier = place.tier;
+    const note = requestScope.scopeNote(place.moved, place.role);
     const isDisbursement = item.is_disbursement === true;
     // Pass-through is never taxed — the DB refuses a disbursement line with a
     // tax code (chk_disbursement_no_tax, 0230:92) — so the default must not
@@ -366,8 +377,12 @@ async function build(client, { dossierId, quoteRequestId = null, tier = "FULL", 
       tax_code_id: taxCodeId,
       tax_code: taxCodeId ? vat.code : null,
       tax_rate_percent: taxCodeId ? num(vat.rate_percent) : null,
-      tier: item.tier,
+      tier: placeTier,
       sort_order: item.sort_order,
+      // E2E-20: why the charge was moved in or out of the core list, if it was.
+      scope_moved: place.moved,
+      scope_note_en: note ? note.en : null,
+      scope_note_fr: note ? note.fr : null,
       // The family a client document will print this charge under (14130).
       client_heading_code: item.client_heading_code || null,
       client_heading_fr: item.client_heading_fr || null,
@@ -393,7 +408,7 @@ async function build(client, { dossierId, quoteRequestId = null, tier = "FULL", 
           rateProviderId: file.rate_provider_id || null,
           containerTypeRefId: box.container_type_ref_id,
         }));
-        bands.get(item.tier).push({
+        bands.get(placeTier).push({
           ...common,
           container_type_ref_id: box.container_type_ref_id,
           container_type_code: box.container_type_code,
@@ -414,7 +429,7 @@ async function build(client, { dossierId, quoteRequestId = null, tier = "FULL", 
       rateProviderId: file.rate_provider_id || null,
       containerTypeRefId: null,
     }));
-    bands.get(item.tier).push({
+    bands.get(placeTier).push({
       ...common,
       container_type_ref_id: null,
       container_type_code: null,
@@ -440,6 +455,9 @@ async function build(client, { dossierId, quoteRequestId = null, tier = "FULL", 
       service_name_fr: file.service_name_fr,
       rate_provider_id: file.rate_provider_id,
       rate_provider_name: file.rate_provider_name,
+      // E2E-20: the scope the core charges were ticked from, or null.
+      scope: scoped ? scoped.scope : null,
+      scope_source: scoped ? scoped.source : null,
       containers: containers.map((b) => ({
         container_type_ref_id: b.container_type_ref_id,
         code: b.container_type_code,

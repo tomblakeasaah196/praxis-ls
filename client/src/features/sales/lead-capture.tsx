@@ -235,6 +235,13 @@ export function CaptureLeadDialog({
           matched_on: [],
           exact: true,
         });
+      } else if (e instanceof ApiError && e.fields && "entity_id" in (e.fields as Record<string, unknown>)) {
+        // E2E-30: the company has several Corporate Entities and none is the
+        // main one. The field lives under More Details, so it is opened and
+        // named, rather than a refusal that points at nothing on screen.
+        setMore(true);
+        setErrors({ entity_id: [tr("Choose the Corporate Entity this company deals with.")] });
+        setError(tr("Choose the Corporate Entity under More Details, then capture the lead again."));
       } else {
         setError(errMsg(e));
       }
@@ -342,7 +349,11 @@ export function CaptureLeadDialog({
                 }}
               />
             </Field>
-            <Field label={tr("Corporate Entity")}>
+            <Field
+              label={tr("Corporate Entity")}
+              error={err("entity_id")}
+              about={tr("Left empty, the lead goes to your main company.")}
+            >
               <EntityPicker value={entityId} onChange={setEntityId} label={tr("Corporate Entity")} />
             </Field>
             <Field label={tr("Client Type")}>

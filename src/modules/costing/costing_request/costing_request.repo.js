@@ -9,11 +9,26 @@
 
 const { identityPrefix } = require("../../../shared/db/identity-schema");
 
+/**
+ * The containers the request asks for (15610, E2E-18), as Operations read
+ * them: "2 × 40' High Cube, 1 × 20' Dry", in each language. A type no longer
+ * in the registry is left out rather than shown as an id.
+ */
+const containersText = (lang) => `(
+  SELECT string_agg((x.item->>'qty') || ' × ' || ${lang === "fr" ? "COALESCE(dr.name_fr, dr.name_en, dr.code)" : "COALESCE(dr.name_en, dr.name_fr, dr.code)"}, ', ' ORDER BY x.n)
+    FROM jsonb_array_elements(CASE WHEN jsonb_typeof(qr.containers) = 'array' THEN qr.containers ELSE '[]'::jsonb END)
+         WITH ORDINALITY AS x(item, n)
+    JOIN dictionary_ref dr ON dr.kind = 'CONTAINER_TYPE' AND dr.ref_id::text = x.item->>'container_type_ref_id'
+)`;
+const CONTAINERS_TEXT = `${containersText("en")} AS containers_en, ${containersText("fr")} AS containers_fr`;
+
 /** The queue's columns: the ask, its request, its company, the people. */
 const COLUMNS = `cr.*,
   qr.public_ref, qr.title AS request_title, qr.stage AS request_stage, qr.service_type_id,
   qr.origin_location, qr.destination_location, qr.cargo_description, qr.estimated_weight,
   qr.incoterm, qr.file_details,
+  qr.package_count, qr.volume_cbm, qr.collection_location, qr.delivery_location,
+  ${CONTAINERS_TEXT},
   st.name_en AS service_name_en, st.name_fr AS service_name_fr,
   l.company_name, l.client_id,
   c.doc_number AS costing_doc_number, c.status AS costing_status`;

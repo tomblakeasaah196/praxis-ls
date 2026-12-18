@@ -118,10 +118,10 @@ function clockOf(timeZone) {
   const WEEKDAY = { Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6, Sun: 7 };
   const parts = (at) => {
     const p = fmt.formatToParts(new Date(at));
-    const get = (t) => p.find((x) => x.type === t).value;
+    const part = (t) => p.find((x) => x.type === t).value;
     return {
-      year: Number(get("year")), month: Number(get("month")), day: Number(get("day")),
-      hour: Number(get("hour")) % 24, minute: Number(get("minute")), weekday: WEEKDAY[get("weekday")],
+      year: Number(part("year")), month: Number(part("month")), day: Number(part("day")),
+      hour: Number(part("hour")) % 24, minute: Number(part("minute")), weekday: WEEKDAY[part("weekday")],
     };
   };
   const instant = (x) => new Date(zonedWallClockToUtc({ year: x.year, month: x.month, day: x.day, hour: x.hour, minute: x.minute }, timeZone));
@@ -447,6 +447,87 @@ async function stepForArrival(client, { leadId, channel, actor = {} }) {
   });
 }
 
+/* ─── the step moves on with the deal (E2E-21) ────────────────────────────── */
+
+/**
+ * What the next step says at each stage of a request, and when it is due
+ * (end-to-end test of 17/12/2026): "Answer website request" or a step typed
+ * at capture stayed on the record through the costing, the quotation and the
+ * win. Each stage now closes the step the row had (Done) and puts the one
+ * the stage calls for on its owner's desk:
+ *
+ *   COSTING_REQUESTED  Follow up the costing        due when Operations owe it
+ *   COSTING_READY      Send the quotation           four working hours
+ *   QUOTED             Follow up the quotation      two working days
+ *   WON                nothing, for a client with nothing else open; a
+ *                      prospect the win could not make a client gets
+ *                      Make the client; anything else open, Work the next
+ *                      request
+ *
+ * A person can still change any of them from the record, as any next step.
+ */
+const STAGE_STEPS = {
+  COSTING_REQUESTED: { action: (what) => `Follow up the costing for ${what}`, hours: 18 },
+  COSTING_READY: { action: (what) => `Send the quotation for ${what}`, hours: 4 },
+  QUOTED: { action: (what) => `Follow up the quotation for ${what}`, hours: 18 },
+};
+
+/** Run `fn` under a savepoint: the next step is a courtesy that must never undo the deal's write. */
+async function quietly(client, name, fn) {
+  await client.query(`SAVEPOINT ${name}`);
+  try {
+    const out = await fn();
+    await client.query(`RELEASE SAVEPOINT ${name}`);
+    return out;
+  } catch (err) {
+    await client.query(`ROLLBACK TO SAVEPOINT ${name}`);
+    logger.warn({ err }, "[lead] the next step could not move on with the deal; the step the row had stays");
+    return null;
+  }
+}
+
+/**
+ * Move a company's next step on to the stage its request reached. Runs on the
+ * caller's transaction (which must be open) and never throws: the costing
+ * request, the quotation or the win it follows has already happened.
+ *
+ *   stage       COSTING_REQUESTED | COSTING_READY | QUOTED | WON
+ *   requestRef  the request's reference, named in the step
+ *   dueAt       when the step is due, when the stage says (a costing's deadline)
+ */
+async function advanceStep(client, { leadId, stage, requestRef = null, dueAt = null, actor = {} }) {
+  if (!leadId) return null;
+  return quietly(client, "lead_next_step_moves_on", async () => {
+    const row = await repo.get(client, leadId);
+    if (!row || row.status !== "OPEN") return null;
+    const actorId = await resolveActorId(client, actor.user_id);
+    const live = await nextSteps.current(client, row.next_step_task_id);
+    if (live) await nextSteps.close(client, { taskId: live.task_id, status: "DONE", actorId });
+    const assignedTo = (live && live.assigned_to) || row.owner_user_id || null;
+    const what = requestRef || "the request";
+    const clock = clockOf(await timezoneOf(client));
+    const within = (hours) => rules.addWorkingHours(new Date(), hours, clock).toISOString();
+
+    if (stage === "WON") {
+      const open = await repo.openRequestCount(client, leadId);
+      if (!rules.owesNextStep(row, open)) {
+        await repo.update(client, leadId, { next_step_task_id: null });
+        return null;
+      }
+      const action = !row.client_id ? `Make the client from ${what}` : "Work the next open request";
+      return pointAt(client, { lead: row, step: { action, due_at: within(4), assigned_to: assignedTo }, actor: { user_id: actorId } });
+    }
+    const plan = STAGE_STEPS[stage];
+    if (!plan) return null;
+    const due = dueAt ? new Date(dueAt).toISOString() : within(plan.hours);
+    return pointAt(client, {
+      lead: row,
+      step: { action: plan.action(what), due_at: due, assigned_to: assignedTo },
+      actor: { user_id: actorId },
+    });
+  });
+}
+
 /* ─── edits ───────────────────────────────────────────────────────────────── */
 
 async function update(client, { id, patch = {}, actor = {} }) {
@@ -705,4 +786,5 @@ module.exports = {
   capture, update, get, list, duplicates, clientRow, findOrCreateForIntake, stepForArrival, ensureStepBy,
   logActivity, setNextStep, completeNextStep, archive, reopen, makeClient, defaultOwner, readSettings, saveSettings,
   answerBy, endOfToday, COMPANY_FIELDS, ANSWER_REQUEST,
+  advanceStep, STAGE_STEPS,
 };

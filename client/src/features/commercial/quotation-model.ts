@@ -13,6 +13,8 @@ export type QLine = {
   label: string;
   qty: string;
   unit_price: string;
+  /** What the line costs us; "" when nobody has said. Never printed. */
+  unit_cost: string;
   is_disbursement: boolean;
   tax_code_id: string | null;
   container_type_ref_id?: string | null;
@@ -29,9 +31,21 @@ export const blankLine = (): QLine => ({
   label: "",
   qty: "1",
   unit_price: "0",
+  unit_cost: "",
   is_disbursement: false,
   tax_code_id: null,
 });
+
+/**
+ * A number the database sent with its full scale ("254866.0000") as the
+ * number typed ("254866"): an input shows it without the trailing zeros
+ * (E2E-41). Text that is not a number is kept as it came.
+ */
+export function plainNumber(v: unknown): string {
+  const text = String(v).trim();
+  const n = Number(text);
+  return text !== "" && Number.isFinite(n) ? String(n) : text;
+}
 
 /** A stored (or costing-priced) line as the editor holds it. */
 export function toQLine(l: Partial<QuotationLine> & { label?: string | null }): QLine {
@@ -39,8 +53,9 @@ export function toQLine(l: Partial<QuotationLine> & { label?: string | null }): 
   return {
     dictionary_item_id: str(l.dictionary_item_id),
     label: l.label ? String(l.label) : "",
-    qty: l.qty != null ? String(l.qty) : "1",
-    unit_price: l.unit_price != null ? String(l.unit_price) : "0",
+    qty: l.qty != null ? plainNumber(l.qty) : "1",
+    unit_price: l.unit_price != null ? plainNumber(l.unit_price) : "0",
+    unit_cost: l.unit_cost != null && l.unit_cost !== "" ? plainNumber(l.unit_cost) : "",
     is_disbursement: l.is_disbursement === true,
     tax_code_id: str(l.tax_code_id),
     container_type_ref_id: str(l.container_type_ref_id),
@@ -60,6 +75,7 @@ export function cleanLines(lines: QLine[]) {
       label: l.label.trim(),
       qty: Number(l.qty) || 1,
       unit_price: Number(l.unit_price) || 0,
+      unit_cost: l.unit_cost.trim() === "" ? null : Number(l.unit_cost) || 0,
       is_disbursement: l.is_disbursement,
       tax_code_id: l.is_disbursement ? null : l.tax_code_id || null,
       container_type_ref_id: l.container_type_ref_id || null,

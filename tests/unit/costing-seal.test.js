@@ -37,8 +37,8 @@
 jest.mock("../../src/services/documents/numbering.service", () => ({
   allocate: jest.fn(async () => ({ number: "CST-2026-0043" })),
 }));
-jest.mock("../../src/services/workflow/executor", () => ({ start: jest.fn() }));
-jest.mock("../../src/services/workflow/on-approved", () => ({ register: jest.fn() }));
+jest.mock("../../src/services/workflow/executor", () => ({ start: jest.fn(), closeForEntity: jest.fn() }));
+jest.mock("../../src/services/workflow/on-approved", () => ({ register: jest.fn(), registerReject: jest.fn() }));
 jest.mock("../../src/services/workflow/pending-guard", () => ({ assertNoPendingChain: jest.fn() }));
 jest.mock("../../src/modules/operations/shipment_details/shipment_details.service", () => ({
   snapshotOnto: jest.fn(),
@@ -117,11 +117,15 @@ beforeEach(() => {
 afterEach(() => jest.restoreAllMocks());
 
 describe("every level is sealed", () => {
+  // E2E-02 (owner, 17/12/2026): two levels now, submitted and approved. Both
+  // submit verbs are the one hand-off; the validator's seal is gone with the
+  // validator.
   test.each([
     ["SUBMIT_VALIDATION", "ACKNOWLEDGED", "DRAFT"],
-    ["SUBMIT_APPROVAL", "REVIEWED_ACCEPTED", "SUBMITTED_FOR_VALIDATION"],
+    ["SUBMIT_APPROVAL", "ACKNOWLEDGED", "DRAFT"],
+    ["SUBMIT_APPROVAL", "ACKNOWLEDGED", "SUBMITTED_FOR_VALIDATION"],
     ["APPROVE", "APPROVED_DISPATCH", "SUBMITTED_FOR_APPROVAL"],
-  ])("%s seals with %s", async (to, reason, from) => {
+  ])("%s seals with %s (from %s)", async (to, reason, from) => {
     const c = stubClient({ status: from });
     await service.setStatus(c, { id: ID, to, actor: ACTOR });
 
@@ -260,10 +264,10 @@ describe("the page prints at most one seal per step", () => {
   });
 });
 
-describe("validating and approving need the signer's own confirmation", () => {
+describe("approving needs the signer's own confirmation", () => {
   const signingProof = require("../../src/modules/vault/document_signature/signing-proof.service");
 
-  test.each([["SUBMIT_APPROVAL", "SUBMITTED_FOR_VALIDATION"], ["APPROVE", "SUBMITTED_FOR_APPROVAL"]])(
+  test.each([["APPROVE", "SUBMITTED_FOR_APPROVAL"]])(
     "%s settles the proof and seals with it",
     async (to, from) => {
       const c = stubClient({ status: from });
@@ -284,10 +288,13 @@ describe("validating and approving need the signer's own confirmation", () => {
     expect(c.updates).toHaveLength(0);
   });
 
-  test("submitting is a hand-off: no proof asked, sealed silently", async () => {
-    const c = stubClient({ status: "DRAFT" });
-    await service.setStatus(c, { id: ID, to: "SUBMIT_VALIDATION", actor: ACTOR });
-    expect(signingProof.settle).not.toHaveBeenCalled();
-    expect(signatures.signInternal.mock.calls[0][1].silent).toBe(true);
-  });
+  test.each(["SUBMIT_VALIDATION", "SUBMIT_APPROVAL"])(
+    "submitting (%s) is a hand-off: no proof asked, sealed silently",
+    async (to) => {
+      const c = stubClient({ status: "DRAFT" });
+      await service.setStatus(c, { id: ID, to, actor: ACTOR });
+      expect(signingProof.settle).not.toHaveBeenCalled();
+      expect(signatures.signInternal.mock.calls[0][1].silent).toBe(true);
+    },
+  );
 });

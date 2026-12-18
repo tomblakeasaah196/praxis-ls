@@ -58,7 +58,13 @@ const langOf = (lang) => (String(lang || "").toLowerCase().startsWith("fr") ? "f
  * @param {(id: string) => string} opts.refOf   id → entity_ref
  * @param {(c, row) => Promise<string>} opts.senderOf   who stands behind the request
  */
-function signingKit({ docType, refOf, senderOf }) {
+function signingKit({ docType, refOf, senderOf, namesOf = null }) {
+  /** What the code email calls the document and the company, when the kit knows better than the request. */
+  async function named(c, id, lang, tenantName) {
+    if (!namesOf) return { tenantName };
+    const n = await namesOf(c, id, lang);
+    return { tenantName: (n && n.company) || tenantName, docLabel: (n && n.docLabel) || null };
+  }
   /** What the tenant lets a signed-in client sign this with, right now. */
   async function digitalCards(c, lang) {
     try {
@@ -162,7 +168,7 @@ function signingKit({ docType, refOf, senderOf }) {
 
     const token = await tokenFor(c, party.party_id);
     const view = await signing.resolve(c, { token, lang: langOf(lang) });
-    const code = await signing.sendOtp(c, { token, lang: langOf(lang), tenantName });
+    const code = await signing.sendOtp(c, { token, lang: langOf(lang), ...(await named(c, id, langOf(lang), tenantName)) });
     return {
       signer: { full_name: view.signer.full_name, email_masked: view.signer.email_masked },
       cards: view.menu.cards.filter((card) => DIGITAL.includes(card.preset_code)).map((card) => ({
@@ -176,7 +182,7 @@ function signingKit({ docType, refOf, senderOf }) {
   async function resend(c, { id, me, lang = "en", tenantName = "" }) {
     const party = await openParty(c, { id, email: me.email });
     if (!party) throw new AppError("SIGNING_NOT_STARTED", "Start signing first", 409);
-    return { otp: await signing.sendOtp(c, { token: await tokenFor(c, party.party_id), lang: langOf(lang), tenantName }) };
+    return { otp: await signing.sendOtp(c, { token: await tokenFor(c, party.party_id), lang: langOf(lang), ...(await named(c, id, langOf(lang), tenantName)) }) };
   }
 
   /**

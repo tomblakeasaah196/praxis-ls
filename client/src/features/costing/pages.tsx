@@ -58,7 +58,8 @@ import { useSigningProof } from "@/components/signing/use-signing-proof";
 import type { SigningProof } from "@/lib/signing-proof";
 import { useRecordOpener, recordPath, recordSheetPath } from "@/lib/record-360";
 import { isDesktopNow } from "@/lib/use-media-query";
-import { useCan } from "@/lib/route-access";
+import { useCan, useCanOpenRoute } from "@/lib/route-access";
+import { costingRequestKpis } from "@/lib/costing-request-api";
 
 const shell = pageShell.wide;
 const TONES: Record<string, Tone> = {
@@ -86,8 +87,9 @@ const tone = (s?: string | null): Tone =>
  * The old dialog asked for the lines too, which is why it was 320 lines long
  * and why a costing could be created and then never edited. Lines belong on the
  * worksheet, where Suggest can fill them and the shipment strip is there to
- * price against. This asks only what the sheet cannot derive: which file, in
- * which currency, and who validates it.
+ * price against. This asks only what the sheet cannot derive: which file, and
+ * in which currency. (It used to ask who validates it: there is no validation
+ * step any more, E2E-02, owner 17/12/2026.)
  */
 /** What the server sends back when the one-live-costing-per-file guard fires
  *  (`assertNoLiveCosting`). Rides on `ApiError.fields` when `code` is
@@ -107,17 +109,9 @@ function CostingForm({
   onCreated: (id: string) => void;
 }) {
   const navigate = useNavigate();
-  // The picked file itself, for the rate-provider hint below — resolved from
-  // the id rather than looked up in a clamped list of fifty (13930).
-  const { rows: users } = useList<{
-    user_id: string;
-    full_name?: string | null;
-    email?: string;
-  }>("/costings/validators");
   const currencies = useResource(() => listCurrencies(), []);
   const [dossierId, setDossierId] = React.useState("");
   const [currency, setCurrency] = React.useState("XAF");
-  const [validatorId, setValidatorId] = React.useState("");
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   /*
@@ -141,7 +135,7 @@ function CostingForm({
       onClose={onClose}
       title={tr("New Costing")}
       description={tr(
-        "What this operations file will cost us. Charges are added on the worksheet — Suggest loads the standard set for the file's service.",
+        "What this operations file will cost us. Charges are added on the worksheet: Suggest Charges loads the standard set for the file's service.",
       )}
     >
       <form
@@ -160,7 +154,6 @@ function CostingForm({
             const made = await api.createCosting({
               dossier_id: dossierId,
               currency,
-              validator_id: validatorId || undefined,
             });
             onCreated(made.costing_id);
           } catch (err) {
@@ -200,7 +193,7 @@ function CostingForm({
           {file && !file.rate_provider_id && (
             <p className="mt-1 micro">
               {tr(
-                "No carrier confirmed on this file yet — suggested charges will fall back to each item's default rate.",
+                "No carrier confirmed on this file yet. Suggested charges fall back to each item's default rate.",
               )}
             </p>
           )}
@@ -208,7 +201,7 @@ function CostingForm({
         <div className="grid gap-4 sm:grid-cols-2">
           <Field
             label={tr("Currency")}
-            hint={tr("The rate to XAF is taken from Currencies.")}
+            about={tr("The rate to XAF is taken from Currencies.")}
           >
             <Select
               value={currency}
@@ -218,25 +211,9 @@ function CostingForm({
                 .filter((c) => c.is_active !== false)
                 .map((c) => (
                   <option key={c.code} value={c.code}>
-                    {c.name ? `${c.code} — ${c.name}` : c.code}
+                    {c.name ? `${c.code} · ${c.name}` : c.code}
                   </option>
                 ))}
-            </Select>
-          </Field>
-          <Field
-            label={tr("Validator")}
-            hint={tr("Who this sheet is submitted to")}
-          >
-            <Select
-              value={validatorId}
-              onChange={(e) => setValidatorId(e.target.value)}
-            >
-              <option value="">—</option>
-              {(users || []).map((u) => (
-                <option key={u.user_id} value={u.user_id}>
-                  {u.full_name || u.email || u.user_id.slice(0, 8)}
-                </option>
-              ))}
             </Select>
           </Field>
         </div>
@@ -246,7 +223,7 @@ function CostingForm({
             title={tr("This file already has a costing")}
             action={
               <Button type="button" variant="outline" onClick={openExisting}>
-                {tr("Open existing costing")}
+                {tr("Open Existing Costing")}
               </Button>
             }
           >
@@ -270,7 +247,7 @@ function CostingForm({
           disabled={!dossierId || busy}
           onCancel={onClose}
           saveLabel={
-            existing ? tr("Open existing costing") : tr("Open worksheet")
+            existing ? tr("Open Existing Costing") : tr("Open Worksheet")
           }
         />
       </form>
@@ -308,8 +285,15 @@ export function CostingPage() {
   const list = useResource(() => api.listCostings(query), [qs]);
   const kpis = useResource(() => api.costingKpis(query), [qs]);
   const rows = list.data;
-
   const navigate = useNavigate();
+  // E2E-23: the requests Sales is waiting on, counted here so they are seen
+  // from the Costing tab too; the tile opens Costing Requests.
+  const canOpen = useCanOpenRoute();
+  const mayOpenRequests = canOpen("/costing/requests");
+  const asks = useResource(
+    () => (mayOpenRequests ? costingRequestKpis() : Promise.resolve(null)),
+    [mayOpenRequests],
+  );
   const [creating, setCreating] = React.useState(false);
 
   /*
@@ -330,7 +314,7 @@ export function CostingPage() {
       label: tr("Reference"),
       render: (r) => (
         <span className="num font-medium text-foreground">
-          {r.doc_number || tr("Draft — unnumbered")}
+          {r.doc_number || tr("Unnumbered draft")}
         </span>
       ),
     },
@@ -338,22 +322,22 @@ export function CostingPage() {
       key: "file",
       label: tr("File"),
       // ENG-04: a sheet priced for a request before any file shows the request.
-      render: (r) => <span className="num">{r.dossier_ref || r.request_ref || "—"}</span>,
+      render: (r) => <span className="num">{r.dossier_ref || r.request_ref || ""}</span>,
     },
     {
       key: "client",
       label: tr("Client"),
-      render: (r) => r.client_name || "—",
+      render: (r) => r.client_name || "",
     },
     {
       key: "service",
       label: tr("Service"),
-      render: (r) => r.service_name_en || r.service_type_key || "—",
+      render: (r) => r.service_name_en || r.service_type_key || "",
     },
     {
       key: "date",
       label: tr("Raised"),
-      render: (r) => (r.created_at ? dateFmt(r.created_at) : "—"),
+      render: (r) => (r.created_at ? dateFmt(r.created_at) : ""),
     },
     {
       key: "total",
@@ -366,7 +350,7 @@ export function CostingPage() {
         r.total_ttc != null ? (
           <span>{money(r.total_ttc, r.currency || "XAF")}</span>
         ) : (
-          "—"
+          ""
         ),
     },
     {
@@ -382,7 +366,7 @@ export function CostingPage() {
         eyebrow={<HubCrumb area="Costing" to="/costing" />}
         title={tr("Costing")}
         description={tr(
-          "What each operations file will cost us — HT / VAT / TTC. Pricing lives in the margin simulator and the quotation.",
+          "What each operations file will cost us: HT, VAT and TTC. Pricing lives in the quotation.",
         )}
         action={
           can("create") && <Button onClick={() => setCreating(true)}>{tr("New costing")}</Button>
@@ -393,12 +377,22 @@ export function CostingPage() {
       {/* Counts and money over the WHOLE filter, not the page. */}
       <KpiRow>
         <KpiTile label={tr("Costings")} value={num(kpis.data?.total ?? 0)} />
+        {mayOpenRequests && (
+          <KpiTile
+            label={tr("Costing Requests Waiting")}
+            value={num(asks.data?.open ?? 0)}
+            tone={(asks.data?.overdue ?? 0) > 0 ? "warn" : "accent"}
+            hint={
+              (asks.data?.overdue ?? 0) > 0
+                ? `${num(asks.data?.overdue ?? 0)} ${tr("overdue")}`
+                : undefined
+            }
+            ariaLabel={tr("Open Costing Requests")}
+            onClick={() => navigate("/costing/requests")}
+          />
+        )}
         <KpiTile
-          label={tr("To validate")}
-          value={num(kpis.data?.to_validate ?? 0)}
-        />
-        <KpiTile
-          label={tr("To approve")}
+          label={tr("Waiting for approval")}
           value={num(kpis.data?.to_approve ?? 0)}
         />
         <KpiTile
@@ -425,8 +419,9 @@ export function CostingPage() {
           options={[
             { value: "", label: tr("All") },
             { value: "DRAFT", label: tr("Draft") },
-            { value: "SUBMITTED_FOR_VALIDATION", label: tr("To validate") },
-            { value: "SUBMITTED_FOR_APPROVAL", label: tr("To approve") },
+            // No validation step since E2E-02: a costing the old flow left
+            // waiting for a validator is still found under All.
+            { value: "SUBMITTED_FOR_APPROVAL", label: tr("Waiting for approval") },
             { value: "APPROVED_LOCKED", label: tr("Approved") },
             { value: "UNLOCK_REQUESTED", label: tr("Unlock requested") },
             { value: "REJECTED", label: tr("Rejected") },
