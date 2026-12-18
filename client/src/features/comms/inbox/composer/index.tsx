@@ -266,7 +266,12 @@ export function Composer({
     // empty dependency list so a keystroke never rebuilds it and loses the
     // caret. Reopening a different draft therefore needs a new component, which
     // is what the `key` on the composer's call sites provides.
-    initial: (draft?.body_json as JSONContent | undefined) || undefined,
+    // A caller's starting body (a filled template, a share link's note) is
+    // the document the editor is BORN with, not one written in afterwards: an
+    // instance rebuilt while the composer's chunk was still settling kept the
+    // empty document and lost the late write (QA 18/12/2026, the first share
+    // of the Account Opening Form opened with an empty body).
+    initial: (draft?.body_json as JSONContent | undefined) || (!draft && initialBodyHtml) || undefined,
     placeholder: tr("Write your message: type / to insert from the system"),
     onChange: (doc) => {
       docRef.current = doc;
@@ -451,16 +456,18 @@ export function Composer({
     if (bodySeeded.current || !editor || (!initialBodyText && !initialBodyHtml)) return;
     bodySeeded.current = true;
     if (initialBodyHtml) {
-      // `emitUpdate: true` so the editor's own onUpdate records the document
-      // the autosave writes, exactly as typing would.
-      editor.commands.setContent(initialBodyHtml, true);
+      // Already in the editor from birth (see `initial` above), unless a draft
+      // came with it; then it is written in here as before. Either way the
+      // autosave records the document, exactly as typing would.
+      if (draft || editor.isEmpty) editor.commands.setContent(initialBodyHtml, true);
+      docRef.current = editor.getJSON();
       editor.commands.focus("start");
     } else if (initialBodyText) {
       setBodyText(initialBodyText);
     }
     dirtyRef.current.body_json = docRef.current;
     touch();
-  }, [editor, initialBodyText, initialBodyHtml, setBodyText, touch]);
+  }, [editor, draft, initialBodyText, initialBodyHtml, setBodyText, touch]);
 
   /** Which attachment is going up, and how far. */
   const [attaching, setAttaching] = React.useState<{

@@ -136,7 +136,7 @@ export function ClientsPage() {
                   count: reviewCount,
                   onSelect: () => {
                     // Open on whichever side has something waiting.
-                    setQueueTab(applicationCount || !showPortalQueue ? "applications" : "portal");
+                    setQueueTab(showPortalQueue && portalCount && !applicationCount ? "portal" : "applications");
                     setQueueOpen(true);
                   },
                 },
