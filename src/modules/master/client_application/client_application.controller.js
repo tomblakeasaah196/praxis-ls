@@ -97,6 +97,20 @@ module.exports = {
     const row = await req.tenantDb((c) => service.rotateLink(c, { entityId: req.params.entityId, actor: actorOf(req) }));
     res.json({ data: { entity_id: row.entity_id, link_url: formUrl(base, row.link_token) } });
   }),
+  /** The email that carries the link, ready for the composer: subject and body in the language picked. */
+  shareMail: asyncHandler(async (req, res) => {
+    const base = await siteBase(req);
+    const out = await req.tenantDb(async (c) => {
+      const row = await service.ensureForm(c, { entityId: req.params.entityId, actor: actorOf(req) });
+      const { rows } = await c.query("SELECT legal_name, trading_name, default_language FROM corporate_entity WHERE entity_id = $1", [req.params.entityId]);
+      return { row, entity: rows[0] || {} };
+    });
+    const url = formUrl(base, out.row.link_token);
+    if (!url) throw new AppError("LINK_UNAVAILABLE", "This workspace has no public website address yet, so the form has no link to send", 409);
+    const language = ["en", "fr", "de"].includes(String(req.query.language)) ? String(req.query.language) : rules.langOf(out.entity.default_language);
+    const supplier = out.entity.trading_name || out.entity.legal_name || "";
+    res.json({ data: { ...require("./client_application.mail").shareEmail({ supplier, url, language }), link_url: url, is_enabled: out.row.is_enabled !== false } });
+  }),
   blankPdf: asyncHandler(async (req, res) => {
     const base = await siteBase(req);
     const lang = ["en", "fr", "de"].includes(String(req.query.lang)) ? String(req.query.lang) : "en";

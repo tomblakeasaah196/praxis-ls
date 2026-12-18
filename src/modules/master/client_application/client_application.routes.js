@@ -9,6 +9,7 @@
 const express = require("express");
 const { authMiddleware } = require("../../../middleware/auth");
 const { requirePermission, requireAnyPermission } = require("../../../middleware/rbac");
+const { AppError } = require("../../../utils/errors");
 const controller = require("./client_application.controller");
 const v = require("./client_application.validator");
 
@@ -16,11 +17,18 @@ const M = "MOD-03";
 const router = express.Router();
 router.use(authMiddleware);
 
+// An id that is not a UUID is a link that does not exist, not a database error.
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+for (const name of ["entityId", "id", "documentId"]) {
+  router.param(name, (req, res, next, value) => (UUID.test(value) ? next() : next(new AppError("NOT_FOUND", "Not found", 404))));
+}
+
 // Static prefixes first, so "forms" and "count" are never read as an id.
 router.get("/forms", requirePermission(M, "view"), controller.forms);
 router.post("/forms/:entityId", requireAnyPermission([[M, "create"], [M, "edit"]]), controller.ensureForm);
 router.put("/forms/:entityId", requirePermission(M, "edit"), v.formSettings, controller.updateForm);
 router.post("/forms/:entityId/rotate", requirePermission(M, "edit"), controller.rotateLink);
+router.get("/forms/:entityId/share", requireAnyPermission([[M, "create"], [M, "edit"]]), controller.shareMail);
 router.get("/forms/:entityId/blank.pdf", requirePermission(M, "view"), controller.blankPdf);
 router.get("/count", requirePermission(M, "view"), controller.count);
 

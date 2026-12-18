@@ -52,7 +52,7 @@ liste.
 | La liste | Tous les clients, par nom, avec leur statut : Draft, Active, Suspended, Deactivated ou Archived. Au-delà d'une page de clients, la pagination se trouve en bas |
 | **New Client** (« Nouveau client ») | Ouvre le formulaire pour ajouter un client ([Ajouter un client](#mdp-client-new)) |
 | La roue dentée | Ouvre **Master Data Settings** (« Paramètres des données de référence ») ([Paramètres de Master Data](#mdp-settings)) |
-| Le ⋮ à côté de la roue dentée | Contient **Import** (« Importation ») ([Importer des clients ou des fournisseurs](#mdp-import)) |
+| Le ⋮ à côté de la roue dentée | Contient **To Review** (« À vérifier ») avec le nombre en attente ([Les demandes d'ouverture de compte](#mdp-applications)), **Import** (« Importation ») ([Importer des clients ou des fournisseurs](#mdp-import)) et **Account Opening Form** (« Fiche d'ouverture de compte ») ([La fiche d'ouverture de compte](#mdp-account-opening)) |
 | La page | La page du client sélectionné ([La page d'un client ou d'un fournisseur](#mdp-party-360)) |
 
 Un lien vers un client depuis un autre endroit, par exemple ⌘K, une notification ou une approbation, ouvre cet
@@ -504,6 +504,92 @@ Spend** (« Dépenses de l'année ») et **Open POs** (« Bons de commande ouver
 | Enter a percentage between 0 and 100. | **Withholding Rate (%)** est hors limites | Corrigez-le |
 | Type the full number: a hidden value cannot be saved. | Un numéro bancaire est resté masqué pendant la modification | Saisissez le numéro complet |
 | Bank account added | Le compte est enregistré (dans TEST), ou attend une approbation (dans LIVE) | Rien |
+
+## La fiche d'ouverture de compte {#mdp-account-opening screen=/master/clients needs="MOD-03 create or MOD-03 edit"}
+
+Une société qui souhaite ouvrir un compte remplit en ligne votre fiche d'ouverture de compte, en anglais, en
+français ou en allemand, et la signe avec un code envoyé à son adresse e-mail. Elle devient un client de la
+société dont elle a utilisé le lien, au statut **Pending Review** (« En attente de vérification »), et attend
+sa décision dans **To Review**. Le signataire reçoit aussitôt la copie signée par e-mail, avec un lien pour
+suivre la demande.
+
+Chacune de vos sociétés a son propre lien. La fiche demande les informations de la société (les numéros
+d'immatriculation de son pays), ses adresses de facturation et de livraison, ses contacts comptabilité et
+opérations, son mode de paiement souhaité et ses pièces : toujours l'extrait du registre et la pièce
+d'identité du signataire, et une procuration quand le signataire n'est pas le représentant légal.
+
+Le délai de paiement indiqué sur la fiche est une demande. Le client est informé qu'il est convenu après
+votre étude de crédit.
+
+### Envoyer la fiche à une société {#mdp-account-opening-share needs="MOD-03 create or MOD-03 edit"}
+
+1. Ouvrez [Master Data · Clients](/master/clients), appuyez sur le ⋮ à côté de la roue dentée puis sur
+   **Account Opening Form**.
+2. Si vous avez plusieurs sociétés, choisissez-la sous **Company** (« Société »). La première fois, appuyez
+   sur **Create Link** (« Créer le lien »).
+3. Choisissez la **Language** (« Langue ») de l'e-mail et appuyez sur **Share by Email** (« Partager par
+   e-mail »). Le message s'ouvre prêt à partir, avec son objet et le lien : choisissez la boîte d'envoi,
+   ajoutez les adresses et envoyez.
+
+**Copy Link** (« Copier le lien ») copie le lien pour le coller ailleurs. La société peut toujours changer la
+langue de la fiche elle-même. La même fiche s'ouvre depuis le lien d'ouverture de compte de votre site web
+et de la page de connexion du portail client.
+
+### Imprimer la fiche vierge {#mdp-account-opening-print}
+
+Pour une société qui préfère le papier, appuyez sur **Print Blank Form** (« Imprimer le formulaire
+vierge ») dans la langue choisie. La fiche s'imprime sur le papier à en-tête de votre société, avec toutes
+ses sections et les cases de signature. Une fois signée, ses informations sont saisies comme un client
+habituel ([Ajouter un client](#mdp-client-new)).
+
+### Les paramètres de la fiche {#mdp-account-opening-settings needs="MOD-03 edit"}
+
+Sous **Settings** (« Paramètres ») dans la même fenêtre :
+
+| Paramètre | Ce qu'il fait |
+|---|---|
+| **Who is told** (« Personnes informées ») | Les adresses qui reçoivent chaque demande signée, en plus des personnes de son circuit d'approbation |
+| **SEPA Creditor ID** (« Identifiant créancier SEPA ») | Avec un identifiant, la fiche propose le prélèvement SEPA et le mandat est signé avec lui |
+| **Terms** (« Conditions ») | La page légale du site qu'ouvrent les conditions de la déclaration |
+| **Payment terms line** (« Ligne sur les délais de paiement ») | La phrase sous le délai de paiement demandé, dans chaque langue |
+| **Declaration, EU companies** et **Declaration, other companies** (« Déclaration ») | Ce que le signataire déclare au-dessus de la signature, dans chaque langue |
+
+Appuyez sur **Save Settings** (« Enregistrer les paramètres »). **Accepting applications** (« Demandes
+acceptées ») met le lien en pause sans le changer. **Replace Link** (« Remplacer le lien ») en crée un
+nouveau : l'ancien cesse aussitôt de fonctionner, et les demandes déjà commencées continuent.
+
+## Les demandes d'ouverture de compte {#mdp-applications screen=/master/clients needs="MOD-03 view"}
+
+Les fiches signées attendent dans **To Review** sur [Master Data · Clients](/master/clients) (le ⋮ à côté de
+la roue dentée). Le circuit d'approbation des ouvertures de compte, dans
+[Control · Approval Chains](/control/approval-chains), désigne qui décide. Par défaut, c'est le CEO, qui voit
+aussi chaque demande dans [Control · Approvals](/control/approvals).
+
+Une demande montre toutes les réponses, un avertissement quand elle **May already be a client** (« Peut-être
+déjà client ») avec les fiches qu'elle rappelle, les pièces à télécharger, et **Open Signed Copy** (« Ouvrir
+la copie signée »).
+
+### Décider une demande {#mdp-applications-decide}
+
+1. Ouvrez **To Review** et appuyez sur la demande, ou ouvrez-la depuis son approbation ou son e-mail.
+2. Lisez-la, ouvrez les pièces et vérifiez tout **May already be a client**.
+3. Appuyez sur l'un de ces boutons :
+   - **Approve** (« Approuver ») : le client devient **Active**, son compte bancaire est enregistré, son
+     contact principal est invité sur le portail client et la société est informée par e-mail.
+   - **Decline** (« Refuser ») : indiquez le motif, conservé pour votre équipe. La société est informée que
+     la demande n'a pas été acceptée, sans le motif.
+   - **Send Back** (« Renvoyer ») : dites ce qui doit être corrigé. La société le reçoit par e-mail avec son
+     lien, corrige la fiche et la signe à nouveau (il faut le droit de modifier les clients).
+
+L'approbation peut demander ce que votre société exige avant qu'un client soit actif ([Activer un client ou un fournisseur](#mdp-activate)).
+
+#### Messages que vous pouvez voir
+
+| Message | Ce qu'il signifie | Que faire |
+|---|---|---|
+| Nothing on this application is waiting for a decision. | Elle a été décidée, renvoyée ou n'est pas encore signée | Fermez-la et actualisez **To Review** |
+| You raised this item. Confirm that you are deciding it as CEO. | Vous avez vous-même lancé la demande | Confirmez en tant que CEO, ou laissez-la à un autre approbateur |
+| This workspace has no public website address yet, so the form has no link to send | Le site web n'est pas configuré | Imprimez la fiche vierge, ou configurez le site |
 
 ## Importer des clients ou des fournisseurs {#mdp-import screen=/master/clients/import needs="MOD-03 create, MOD-03 edit"}
 

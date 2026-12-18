@@ -252,3 +252,21 @@ describe("the emails", () => {
     expect(JSON.stringify(mail.COPY.rejectedLead)).not.toMatch(/\{note\}|\{reason\}/);
   });
 });
+
+describe("the invitation staff send", () => {
+  test("carries the link in each language, escaped, with no dash, ready for the composer", () => {
+    for (const language of shared.LANGUAGES) {
+      const out = mail.shareEmail({ supplier: "Smart & Co", url: "https://smartls.example/open-account/abc", language });
+      expect(out.language).toBe(language);
+      expect(out.subject).toContain("Smart & Co");
+      expect(out.html).toContain('<a href="https://smartls.example/open-account/abc">');
+      expect(out.html).toContain("Smart &amp; Co");
+      expect(out.text).toContain("https://smartls.example/open-account/abc");
+      expect(`${out.subject}${out.text}`).not.toMatch(/\u2014|\u2013|--/);
+    }
+  });
+
+  test("an unknown language falls back to English", () => {
+    expect(mail.shareEmail({ supplier: "S", url: "https://x.example/a", language: "es" }).language).toBe("en");
+  });
+});

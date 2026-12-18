@@ -268,4 +268,48 @@ async function deliver(client, { applicationId, slug = null, invite = false, ten
   return { sent: true };
 }
 
-module.exports = { deliver, COPY, say, teamMail };
+
+/* ── The invitation staff send from the Clients page ──────────────────────── */
+
+const SHARE = {
+  subject: L("Open your client account with {supplier}", "Ouvrez votre compte client chez {supplier}", "Eröffnen Sie Ihr Kundenkonto bei {supplier}"),
+  greeting: L("Hello,", "Bonjour,", "Guten Tag,"),
+  intro: L(
+    "Thank you for your interest in working with {supplier}. To open your client account, please complete our account opening form online:",
+    "Merci de votre intérêt pour {supplier}. Pour ouvrir votre compte client, merci de remplir notre fiche d'ouverture de compte en ligne :",
+    "Vielen Dank für Ihr Interesse an einer Zusammenarbeit mit {supplier}. Um Ihr Kundenkonto zu eröffnen, füllen Sie bitte unser Kundenstammdatenblatt online aus:",
+  ),
+  how: L(
+    "It takes about ten minutes. You sign it online with a code we email you, and you receive your signed copy straight away. Please have your company register extract and the signatory's ID to hand.",
+    "Comptez environ dix minutes. Vous la signez en ligne avec un code envoyé par e-mail et recevez aussitôt votre copie signée. Munissez-vous de l'extrait du registre du commerce et de la pièce d'identité du signataire.",
+    "Das dauert etwa zehn Minuten. Sie unterschreiben online mit einem Code, den wir Ihnen per E-Mail senden, und erhalten sofort Ihre unterschriebene Kopie. Bitte halten Sie Ihren Handelsregisterauszug und den Ausweis des Unterzeichners bereit.",
+  ),
+  after: L(
+    "Once your account is approved, we will invite you to our client portal, where you can follow your shipments.",
+    "Une fois votre compte approuvé, nous vous inviterons sur notre portail client, où vous pourrez suivre vos expéditions.",
+    "Sobald Ihr Konto freigegeben ist, laden wir Sie in unser Kundenportal ein, in dem Sie Ihre Sendungen verfolgen können.",
+  ),
+  reply: L("If you have any question, simply reply to this email.", "Pour toute question, il vous suffit de répondre à cet e-mail.", "Bei Fragen antworten Sie einfach auf diese E-Mail."),
+  thanks: L("Kind regards,", "Cordialement,", "Mit freundlichen Grüßen"),
+};
+
+const escapeHtml = (v) => String(v).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+/**
+ * The email that carries a company's form link, for the composer to open
+ * ready to send: the sender picks a mailbox, adds the addresses and sends.
+ */
+function shareEmail({ supplier, url, language }) {
+  const lang = rules.langOf(language);
+  const w = (key) => fill(SHARE[key][lang], { supplier });
+  const paras = [w("greeting"), w("intro"), null, w("how"), w("after"), w("reply"), w("thanks")];
+  const html = paras
+    .map((p) => (p === null
+      ? `<p><a href="${escapeHtml(url)}">${escapeHtml(url)}</a></p>`
+      : `<p>${escapeHtml(p)}</p>`))
+    .join("\n");
+  const text = paras.map((p) => (p === null ? url : p)).join("\n\n");
+  return { subject: w("subject"), html, text, language: lang };
+}
+
+module.exports = { deliver, COPY, say, teamMail, shareEmail };

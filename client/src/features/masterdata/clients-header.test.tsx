@@ -89,7 +89,40 @@ describe("Clients header", () => {
     expect(items).toContain("Import");
 
     await user.click(screen.getByRole("menuitem", { name: /to review/i }));
-    expect(await screen.findByRole("dialog", { name: /sent by clients/i })).toBeInTheDocument();
+    // No account opening is waiting here, so the queue opens on what clients sent.
+    const dialog = await screen.findByRole("dialog", { name: /to review/i });
+    expect(within(dialog).getByText(/sent through their portal/i)).toBeInTheDocument();
+  });
+
+  it("counts signed account opening forms in To Review and opens on them", async () => {
+    const user = userEvent.setup();
+    renderScreen(<ClientsPage />, {
+      routes: {
+        ...routes,
+        "/client-applications/count": { open: 1 },
+        "/client-applications": [
+          {
+            client_application_id: "a1", ref: "AO-2026-0001", status: "SUBMITTED", language: "fr",
+            company_name: "Massomba Trading SAS", country_code: "FR", signatory_name: "T. Massomba",
+            signatory_email: "t@example.com", entity_id: "e1", entity_name: "Smart LS UG", client_id: "c9",
+            revision: 1, possible_matches: [], signed_at: "2026-12-18T09:00:00Z", submitted_at: "2026-12-18T09:00:00Z",
+            returned_at: null, decided_at: null, created_at: "2026-12-18T08:50:00Z",
+          },
+        ],
+      },
+      path: "/master/clients",
+    });
+
+    const more = await screen.findByRole("button", { name: /more actions, 3 waiting/i });
+    await user.click(more);
+    const items = screen.getAllByRole("menuitem").map((i) => i.textContent);
+    expect(items[0]).toMatch(/^To Review\s*3$/);
+    expect(items).toContain("Account Opening Form");
+
+    await user.click(screen.getByRole("menuitem", { name: /to review/i }));
+    const dialog = await screen.findByRole("dialog", { name: /to review/i });
+    expect(await within(dialog).findByText("Massomba Trading SAS")).toBeInTheDocument();
+    expect(within(dialog).getByText("To Decide")).toBeInTheDocument();
   });
 
   it("opens Settings from the gear, which has no visible word on it", async () => {
