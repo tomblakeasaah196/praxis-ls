@@ -1,5 +1,5 @@
 /**
- * The public Account Opening Form B2B (15590): `/api/tenant/public/account-opening/*`.
+ * The public Account Opening Form B2B (15620): `/api/tenant/public/account-opening/*`.
  *
  * No `authMiddleware` and no `requirePermission`, deliberately: the caller is
  * a company applying to become a client, holding a link. What keeps it safe:

@@ -137,7 +137,7 @@ const FEATURE_DICTS = [
     mount: "legal",
   },
   {
-    // The Account Opening Form `/open-account/<token>` (15590): English,
+    // The Account Opening Form `/open-account/<token>` (15620): English,
     // French, and German as the `de` subtree of both, like the Impressum.
     file: path.join(WEB_SRC, "features", "account-opening", "account-opening-copy.ts"),
     mount: "accountOpening",

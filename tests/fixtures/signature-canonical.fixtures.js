@@ -166,7 +166,7 @@ module.exports = {
   },
 
   /*
-   * An Account Opening Form B2B (15590): a French client of the German
+   * An Account Opening Form B2B (15620): a French client of the German
    * company, as Timothee's paper form was written for. A payment term that is
    * a string from the form ("30"), a delivery address of its own, and two
    * papers, so the digest pins the documents' order and hashes.

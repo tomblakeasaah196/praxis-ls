@@ -1,5 +1,5 @@
 /**
- * The staff side of the Account Opening Form (15590): an adapter over
+ * The staff side of the Account Opening Form (15620): an adapter over
  * `@praxis/shared` clientApplication, so the settings screen refuses exactly
  * what the API refuses.
  */

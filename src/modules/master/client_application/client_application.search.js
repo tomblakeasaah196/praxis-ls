@@ -1,6 +1,6 @@
 /**
  * ⌘K search provider: Account Opening Form applications by company, reference
- * or signatory (MOD-03, 15590). Opens the application on the Clients page.
+ * or signatory (MOD-03, 15620). Opens the application on the Clients page.
  *
  * Gated on the module's `view` grant by the search service, run on the
  * request's LIVE or TEST connection, bounded by the service's limit

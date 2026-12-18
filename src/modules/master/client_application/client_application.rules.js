@@ -1,5 +1,5 @@
 /**
- * The Account Opening Form B2B (15590): the pure rules. No client, no query.
+ * The Account Opening Form B2B (15620): the pure rules. No client, no query.
  *
  * What an application's tokens are, how its words are chosen (the company's
  * own, else the shipped ones), how its answers read on a sheet, and the

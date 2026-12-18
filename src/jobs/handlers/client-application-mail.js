@@ -1,5 +1,5 @@
 /**
- * Worker job: the emails one Account Opening Form application owes (15590).
+ * Worker job: the emails one Account Opening Form application owes (15620).
  *
  * The signed copy and the team's copy after it is signed; the decision after
  * it is approved, sent back or declined; the client portal invitation after it

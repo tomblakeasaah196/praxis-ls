@@ -171,7 +171,7 @@ const RAISED = [
   },
   {
     name: "account-opening-documents",
-    /* POST /api/tenant/public/account-opening/a/:token/documents (15590): one
+    /* POST /api/tenant/public/account-opening/a/:token/documents (15620): one
        paper an applicant attaches to the Account Opening Form, a register
        extract, an ID or a power of attorney, scanned or photographed. The
        DELETE of one carries no body and stays on the global parser. */
@@ -182,7 +182,7 @@ const RAISED = [
   },
   {
     name: "account-opening-signature",
-    /* POST /api/tenant/public/account-opening/a/:token/sign/complete (15590):
+    /* POST /api/tenant/public/account-opening/a/:token/sign/complete (15620):
        the drawn signature and the optional company stamp picture (1 MB) in one
        body, which the 2 MB default could refuse. */
     path: /^\/api\/(v\d+\/)?tenant\/public\/account-opening\/a\/[^/]+\/sign\/complete\/?$/,

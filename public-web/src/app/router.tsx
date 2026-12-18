@@ -120,7 +120,7 @@ const Quotation = lazy(
   () => import("@/features/quotation/quotation-page"),
   "QuotationPage",
 );
-// The Account Opening Form B2B (15590): the chooser, a company's form, and the
+// The Account Opening Form B2B (15620): the chooser, a company's form, and the
 // applicant's own page. One chunk: the three share the wizard and its copy.
 const AccountOpeningIndex = lazy(
   () => import("@/features/account-opening/account-opening-page"),

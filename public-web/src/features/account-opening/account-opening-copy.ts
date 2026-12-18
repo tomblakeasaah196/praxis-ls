@@ -1,5 +1,5 @@
 /**
- * The Account Opening Form's copy (`site.accountOpening.*`, 15590): English,
+ * The Account Opening Form's copy (`site.accountOpening.*`, 15620): English,
  * French, and German.
  *
  * ── GERMAN ────────────────────────────────────────────────────────────────

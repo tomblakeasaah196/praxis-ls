@@ -49,7 +49,7 @@ const PUBLIC_BY_DESIGN = new Map([
   ],
   [
     "master/client_application_public",
-    "The Account Opening Form B2B (15590): a company applying to become a client has no account by definition (the owner's request, 18/12/2026). Two token kinds never confused: a company's general link (one segment) opens the blank form and creates applications; an applicant's follow-up link (under /a/, an HMAC of the application id, stored only as a sha256) opens one application. Every refusal is a uniform 404, every route is pinned to LIVE and rate-limited (the signing code keyed on the follow token), creating one passes the honeypot, the timing trap and Turnstile, and signing runs through the signature programme with a code sent to the signatory's own email.",
+    "The Account Opening Form B2B (15620): a company applying to become a client has no account by definition (the owner's request, 18/12/2026). Two token kinds never confused: a company's general link (one segment) opens the blank form and creates applications; an applicant's follow-up link (under /a/, an HMAC of the application id, stored only as a sha256) opens one application. Every refusal is a uniform 404, every route is pinned to LIVE and rate-limited (the signing code keyed on the follow token), creating one passes the honeypot, the timing trap and Turnstile, and signing runs through the signature programme with a code sent to the signatory's own email.",
   ],
   [
     "sales/public_intake",

@@ -1,6 +1,6 @@
 -- ============================================================================
 -- SEED (per tenant schema): 909916 the approval chain for the Account Opening
--- Form B2B (owner, 18/12/2026; tables in migration 15590).
+-- Form B2B (owner, 18/12/2026; tables in migration 15620).
 --
 -- A company that signs the form becomes a client in PENDING_REVIEW, and this
 -- event decides it: `client.account_opening` on Clients (MOD-03), so each

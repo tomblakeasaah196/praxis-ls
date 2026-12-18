@@ -1,5 +1,5 @@
 /**
- * The Account Opening Form B2B (owner, 18/12/2026; migration 15590).
+ * The Account Opening Form B2B (owner, 18/12/2026; migration 15620).
  *
  * A company applies to become a client through its supplier's link, signs
  * with a code sent to its email, and the Clients approval chain decides.

@@ -1651,7 +1651,7 @@ const TEMPLATES = {
   PAYSLIP: payslipDocument,
   // What an employee signs when they ask for an advance from My HR (14810).
   SALARY_ADVANCE_AGREEMENT: salaryAdvanceAgreement,
-  // The Account Opening Form B2B (15590): the blank form for paper and the
+  // The Account Opening Form B2B (15620): the blank form for paper and the
   // signed application, in English, French or German. Its own file, for the
   // same reason as the two above, and because its words are in three languages.
   ACCOUNT_OPENING: accountOpening.ACCOUNT_OPENING,

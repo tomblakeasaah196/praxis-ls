@@ -66,7 +66,7 @@ export function ClientsPage() {
   );
   // A tenant without the client portal answers FEATURE_DISABLED: no queue then.
   const showPortalQueue = canClientPortal && !toReview.error;
-  // Signed account opening forms wait in the same queue (15590).
+  // Signed account opening forms wait in the same queue (15620).
   const applications = useResource(() => countApplications(), []);
   const showApplications = !applications.error;
   const applicationCount = applications.data?.open ?? 0;

@@ -1,4 +1,4 @@
-/** The Account Opening Form B2B (15590). All its SQL lives here. */
+/** The Account Opening Form B2B (15620). All its SQL lives here. */
 "use strict";
 const { insertOne, updateOne, jsonbFields } = require("../../../shared/db/query-helpers");
 

@@ -1,5 +1,5 @@
 /**
- * The Account Opening Form B2B, staff side: `/client-applications/*` (15590).
+ * The Account Opening Form B2B, staff side: `/client-applications/*` (15620).
  * One form per company (corporate entity), shared by link; what a company
  * fills in arrives here as an application, signed, waiting for its decision.
  */

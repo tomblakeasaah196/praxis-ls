@@ -1,5 +1,5 @@
 /**
- * The staff side of the Account Opening Form B2B (15590): each company's link
+ * The staff side of the Account Opening Form B2B (15620): each company's link
  * and settings, the applications, and their decision.
  *
  * A decision is the chain's: Approve and Decline on the application ask the

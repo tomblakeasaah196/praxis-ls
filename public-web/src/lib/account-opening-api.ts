@@ -1,5 +1,5 @@
 /**
- * The Account Opening Form B2B (15590): `/api/tenant/public/account-opening/*`.
+ * The Account Opening Form B2B (15620): `/api/tenant/public/account-opening/*`.
  *
  * Two tokens, never confused. A company's general link (`/open-account/<t>`)
  * opens a blank form and creates an application; the applicant's own link

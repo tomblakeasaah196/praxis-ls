@@ -1,5 +1,5 @@
 -- ============================================================================
--- TENANT: 15590 the Account Opening Form B2B: a company applies to become a
+-- TENANT: 15620 the Account Opening Form B2B: a company applies to become a
 -- client through a link, signs it with an emailed code, and the Clients
 -- approval chain decides (owner, 18/12/2026).
 --
@@ -53,7 +53,7 @@ CREATE TABLE IF NOT EXISTS client_application_form (
 );
 
 COMMENT ON TABLE client_application_form IS
-  'One Account Opening Form per corporate entity (15590): its public link token and its settings. Created on first use from Clients › Account Opening Form.';
+  'One Account Opening Form per corporate entity (15620): its public link token and its settings. Created on first use from Clients › Account Opening Form.';
 
 CREATE TABLE IF NOT EXISTS client_application (
   client_application_id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -111,7 +111,7 @@ CREATE INDEX IF NOT EXISTS ix_client_application_entity ON client_application (e
 CREATE INDEX IF NOT EXISTS ix_client_application_client ON client_application (client_id) WHERE client_id IS NOT NULL;
 
 COMMENT ON TABLE client_application IS
-  'An Account Opening Form B2B application (15590). AWAITING_SIGNATURE until the applicant enters the emailed code, SUBMITTED while the client.account_opening chain decides, RETURNED to correct, APPROVED (client ACTIVE, portal invited) or REJECTED. Entity ref: account_opening:<id>.';
+  'An Account Opening Form B2B application (15620). AWAITING_SIGNATURE until the applicant enters the emailed code, SUBMITTED while the client.account_opening chain decides, RETURNED to correct, APPROVED (client ACTIVE, portal invited) or REJECTED. Entity ref: account_opening:<id>.';
 
 CREATE TABLE IF NOT EXISTS client_application_document (
   application_document_id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -131,7 +131,7 @@ CREATE INDEX IF NOT EXISTS ix_client_application_document_app
   ON client_application_document (client_application_id, kind) WHERE is_active;
 
 COMMENT ON TABLE client_application_document IS
-  'The papers an applicant sent with an Account Opening Form (15590): register extract, representative ID, power of attorney, SEPA mandate. Filed on the client''s Documents when the application is signed.';
+  'The papers an applicant sent with an Account Opening Form (15620): register extract, representative ID, power of attorney, SEPA mandate. Filed on the client''s Documents when the application is signed.';
 
 -- The emails it sends, so each company chooses the mailbox they leave from
 -- (Settings › Email, send points) like every other email.

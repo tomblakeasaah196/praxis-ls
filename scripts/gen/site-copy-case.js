@@ -615,7 +615,7 @@ const CASES = {
       "sub", "empty", "lanesSub", "files",
     ],
   },
-  // The Account Opening Form (15590). The German subtree is PROSE throughout:
+  // The Account Opening Form (15620). The German subtree is PROSE throughout:
   // it is written in German's own capitalisation, which Title Case would break.
   "site.accountOpening": {
     LABEL: [

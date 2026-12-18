@@ -162,7 +162,7 @@ const REGISTRY = {
     pk: "t.change_request_id",
     label: "t.summary",
   },
-  // An Account Opening Form application (15590): the company that applied.
+  // An Account Opening Form application (15620): the company that applied.
   client_application: {
     noun: "Account opening",
     from: "client_application t",

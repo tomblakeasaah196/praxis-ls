@@ -1,7 +1,7 @@
 "use strict";
 
 /**
- * The Account Opening Form B2B (owner, 18/12/2026; migration 15590).
+ * The Account Opening Form B2B (owner, 18/12/2026; migration 15620).
  *
  * Pins the rules a company applying through the link meets, the words it
  * signs, what its signature covers, and the sheet it gets back. The flow

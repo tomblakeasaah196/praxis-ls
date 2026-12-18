@@ -1,6 +1,6 @@
 "use strict";
 /**
- * The Account Opening Form B2B (15590) for Praxis AI: the assistant can read
+ * The Account Opening Form B2B (15620) for Praxis AI: the assistant can read
  * the applications and send one back to the applicant with what to correct.
  *
  * Approving and declining are deliberately NOT tools: they are the approval

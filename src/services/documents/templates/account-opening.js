@@ -1,5 +1,5 @@
 /**
- * The Account Opening Form B2B (15590), as a sheet: the BLANK form for anyone
+ * The Account Opening Form B2B (15620), as a sheet: the BLANK form for anyone
  * who insists on paper, and the FILLED copy of an application, which carries
  * the applicant's seal once they have signed with their emailed code.
  *

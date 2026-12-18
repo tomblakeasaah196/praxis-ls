@@ -524,7 +524,7 @@ const BUILDER_SOURCE = Object.assign(Object.create(null), {
   }),
 
   /**
-   * The Account Opening Form B2B (15590): what a company attests to when it
+   * The Account Opening Form B2B (15620): what a company attests to when it
    * applies to become a client. Every answer of the form, as filed, and the
    * content hash of each paper it sent, so a paper swapped after signing
    * reads as AMENDED.

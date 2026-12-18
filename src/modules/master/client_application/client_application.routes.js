@@ -1,5 +1,5 @@
 /**
- * The Account Opening Form B2B, staff side (15590): `/api/tenant/client-applications/*`.
+ * The Account Opening Form B2B, staff side (15620): `/api/tenant/client-applications/*`.
  * Under Clients (MOD-03): reading needs `view`, a company's link and settings
  * need `edit` (creating the link also `create`, so Sales can share it), and a
  * decision is checked on the task itself in the handler, as Control ·

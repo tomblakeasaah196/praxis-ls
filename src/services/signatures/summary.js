@@ -451,7 +451,7 @@ const RESOLVERS = new Map(Object.entries({
   }),
 
   /**
-   * The Account Opening Form B2B (15590).
+   * The Account Opening Form B2B (15620).
    *
    * WHO SCANS THIS: the applicant, our own desk, or an auditor checking that a
    * client's file rests on an application the company really signed. Each

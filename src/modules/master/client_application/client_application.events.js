@@ -1,6 +1,6 @@
 "use strict";
 /**
- * The Account Opening Form B2B (15590): what it records.
+ * The Account Opening Form B2B (15620): what it records.
  *
  * `APPROVAL_EVENT` is the approvable event its chain hangs on (seed 909916):
  * Control · Approval Chains shows it as "Account opening", under Clients.

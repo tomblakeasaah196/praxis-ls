@@ -38,7 +38,7 @@ const DOC_TYPES = {
   PAYMENT_RECEIPT:       { label: "Payment receipt",          module: "finance/smart_receivables",     moduleKey: "MOD-52" },
   QUOTATION:             { label: "Quotation",                module: "commercial/quotation",          moduleKey: "MOD-27" },
   /*
-   * The Account Opening Form B2B (15590): the answers a company signed to
+   * The Account Opening Form B2B (15620): the answers a company signed to
    * become a client, and the papers it sent with them. Read under Clients.
    */
   ACCOUNT_OPENING:          { label: "Account opening form",     module: "master/client_application",     moduleKey: "MOD-03" },
@@ -341,7 +341,7 @@ const SIGNATURE_CEILING = Object.assign(Object.create(null), {
    */
   SALARY_ADVANCE_AGREEMENT: { signable: true, allowsWet: false },
   /*
-   * The Account Opening Form B2B (15590), signed by the applicant with a code
+   * The Account Opening Form B2B (15620), signed by the applicant with a code
    * sent to their email.
    *
    * NOT WET. Somebody who insists on paper prints the BLANK form (Clients ›

@@ -130,7 +130,7 @@ describe("the search", () => {
     const c = fakeClient((text) => (/FROM client_master c\b/.test(text) ? [{ id: "c1", ref: "CL-1", title: "Acme Trading" }] : []));
     const out = await service.search(c, { q: "acme", allowed: new Set(["MOD-03"]) });
     const reads = c.sql.filter((s) => /LIMIT \$4/.test(s.text));
-    // Clients, client contacts and account opening applications (15590), all
+    // Clients, client contacts and account opening applications (15620), all
     // MOD-03, and nothing else.
     expect(reads).toHaveLength(3);
     for (const r of reads) expect(r.text).toMatch(/client_(master|contact|application)/);

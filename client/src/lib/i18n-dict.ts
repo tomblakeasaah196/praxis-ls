@@ -10443,7 +10443,7 @@ export const en = {
     "With Finance for checking": "With Finance for checking",
     "You can still declare": "You can still declare",
     "Your justification was submitted": "Your justification was submitted",
-    // Clients, Account Opening Form (15590)
+    // Clients, Account Opening Form (15620)
     "Account Opening Form": "Account Opening Form",
     "Send the link to a company that wants to open an account. What they sign arrives in To Review.": "Send the link to a company that wants to open an account. What they sign arrives in To Review.",
     "No company to open accounts for": "No company to open accounts for",
@@ -20992,7 +20992,7 @@ export const fr: Dict = {
     "With Finance for checking": "En vérification à la Finance",
     "You can still declare": "Vous pouvez encore déclarer",
     "Your justification was submitted": "Votre justification a été soumise le",
-    // Clients, Account Opening Form (15590)
+    // Clients, Account Opening Form (15620)
     "Account Opening Form": "Fiche d'ouverture de compte",
     "Send the link to a company that wants to open an account. What they sign arrives in To Review.": "Envoyez le lien à une entreprise qui souhaite ouvrir un compte. Ce qu'elle signe arrive dans À vérifier.",
     "No company to open accounts for": "Aucune société pour ouvrir des comptes",

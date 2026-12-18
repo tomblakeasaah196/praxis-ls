@@ -406,7 +406,7 @@ module.exports = {
               -- A master-data change names itself (D1, audit A-05):
               -- "Client · Probe SARL · Status: Draft to Active", and opens
               -- the record it changes.
-              -- An account opening (15590) names the company that applied.
+              -- An account opening (15620) names the company that applied.
               COALESCE(pcr.summary, CASE WHEN ca.client_application_id IS NOT NULL
                 THEN 'Account opening · ' || ca.company_name || ' · ' || ca.ref END) AS subject,
               COALESCE(at.open_url, CASE WHEN ca.client_application_id IS NOT NULL
