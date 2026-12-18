@@ -257,9 +257,16 @@ d("Sales lean revamp PR 4: quotations absorb proposals (real Postgres)", () => {
       });
       return { lead: row, quotation: q };
     }
-    const send = (id, extra = {}) => sending.send(c, {
-      id, input: { to: `buyer-${tag()}@prospect.test`, subject: "Your quotation", message: "Here it is.", ...extra }, actor, origin: "https://tenant.test", env: "live",
-    });
+    // Every quotation is approved before its first send (owner, 17/12/2026,
+    // the Quotation chain). The chain itself is tested in
+    // quotation-approval.test.js; here the draft is approved as the chain
+    // would leave it, so the send path is what is under test.
+    const send = async (id, extra = {}) => {
+      await c.query("UPDATE quotation SET approval_state = 'APPROVED' WHERE quotation_id = $1 AND status = 'DRAFT'", [id]);
+      return sending.send(c, {
+        id, input: { to: `buyer-${tag()}@prospect.test`, subject: "Your quotation", message: "Here it is.", ...extra }, actor, origin: "https://tenant.test", env: "live",
+      });
+    };
 
     test("a draft starts from the Standard template, Your Needs and all", async () => {
       const { quotation } = await prospectQuotation(`Template ${tag()}`);
