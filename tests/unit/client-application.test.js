@@ -270,3 +270,23 @@ describe("the invitation staff send", () => {
     expect(mail.shareEmail({ supplier: "S", url: "https://x.example/a", language: "es" }).language).toBe("en");
   });
 });
+
+describe("the printed sheet's letterhead", () => {
+  const lh = require("../../src/modules/master/entity-letterhead.service");
+  const blocks = require("../../src/services/documents/templates/letterhead-blocks");
+
+  test("a register number typed with its kind is not prefixed again, and a German one carries its court", () => {
+    const ids = lh.identifiers({}, [
+      { kind: "HRB", number: "HRB 746268", issuing_authority: "Registergericht Mannheim" },
+      { kind: "RCCM", number: "RC/DLA/2021/B/2060", issuing_authority: "Tribunal de Douala" },
+    ]);
+    expect(lh.identifierText(ids)).toEqual(["HRB 746268, Registergericht Mannheim · RCCM: RC/DLA/2021/B/2060"]);
+  });
+
+  test("a German sheet's letterhead reads its capital in German, and the phone as dialled", () => {
+    const out = blocks.compose({ entity: { legal_name: "Smart LS UG", legal_form: "UG", share_capital: 1000, share_capital_currency: "EUR", phone: "+491799017275", email: "info@example.com" } }, "de");
+    const text = JSON.stringify(out);
+    expect(text).toContain("Stammkapital 1.000 EUR");
+    expect(text).toContain("+49 179 9017275");
+  });
+});

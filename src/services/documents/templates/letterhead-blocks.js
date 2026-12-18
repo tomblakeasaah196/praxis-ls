@@ -31,6 +31,7 @@
 "use strict";
 
 const lh = require("../../../modules/master/entity-letterhead.service");
+const { phoneDisplay } = require("@praxis/shared/text/display");
 
 /* ── zones ─────────────────────────────────────────────────────────────────
  * Two, and only two. A "body" zone was considered and dropped: the body is the
@@ -158,7 +159,8 @@ const CATALOGUE = [
     hint: { fr: "", en: "" },
     source: { tab: "Overview", field: "contact" },
     toggle: ["show_contact"],
-    derive: (b) => text(join([b.entity.phone, b.entity.email, b.entity.website])),
+    // The phone as people dial it ("+49 179 9017275"), not as it is stored.
+    derive: (b) => text(join([phoneDisplay(b.entity.phone), b.entity.email, b.entity.website])),
   },
   {
     id: "header_note",
@@ -332,14 +334,19 @@ const lines = (arr) => (Array.isArray(arr) ? arr.map(clean).filter(Boolean).map(
 function companyQualifier(b) {
   const e = b.entity;
   const c = b.config;
-  const capital = lh.formatAmount(e.share_capital);
+  // German groups thousands with a point ("Stammkapital 1.000 EUR").
+  const capital = b.language === "de" && Number.isFinite(Number(e.share_capital)) && e.share_capital !== null && e.share_capital !== ""
+    ? Number(e.share_capital).toLocaleString("de-DE", { maximumFractionDigits: 2 })
+    : lh.formatAmount(e.share_capital);
   return join([
     c.show_legal_form === false ? null : e.legal_form,
     c.show_share_capital === false || !capital
       ? null
       : (b.language === "fr"
         ? `au capital de ${capital} ${clean(e.share_capital_currency)}`.trim()
-        : `share capital ${capital} ${clean(e.share_capital_currency)}`.trim()),
+        : b.language === "de"
+          ? `Stammkapital ${capital} ${clean(e.share_capital_currency)}`.trim()
+          : `share capital ${capital} ${clean(e.share_capital_currency)}`.trim()),
   ], " ");
 }
 
@@ -362,7 +369,7 @@ const TOKENS = {
   "entity.legal_form": { label: { fr: "Forme juridique", en: "Legal form" }, get: (b) => b.entity.legal_form },
   "entity.share_capital": { label: { fr: "Capital social", en: "Share capital" }, get: (b) => lh.formatAmount(b.entity.share_capital) },
   "entity.share_capital_currency": { label: { fr: "Devise du capital", en: "Capital currency" }, get: (b) => b.entity.share_capital_currency },
-  "entity.phone": { label: { fr: "Téléphone", en: "Phone" }, get: (b) => b.entity.phone },
+  "entity.phone": { label: { fr: "Téléphone", en: "Phone" }, get: (b) => phoneDisplay(b.entity.phone) },
   "entity.email": { label: { fr: "E-mail", en: "Email" }, get: (b) => b.entity.email },
   "entity.website": { label: { fr: "Site web", en: "Website" }, get: (b) => b.entity.website },
   "entity.address": { label: { fr: "Adresse (une ligne)", en: "Address (one line)" }, get: (b) => b.address_line },
@@ -636,12 +643,15 @@ function measure(blocks, zone, { gapMm = 1.2 } = {}) {
  *                                           a tax-registration fact and no longer
  *                                           contributes an identifier (PR-10 / A3).
  * @param {object}   [input.doc]             { number, date, title, page, pages } for tokens
- * @param {string}   [lang]                  'fr' | 'en'
+ * @param {string}   [lang]                  'fr' | 'en' | 'de' (a German sheet)
  */
 function compose(input = {}, lang) {
   const source = input.entity || {};
   const config = { ...lh.DEFAULT_CONFIG, ...(input.config || {}) };
-  const language = lang === "fr" || lang === "en" ? lang : (source.default_language || "en");
+  // German only for a sheet that is itself German (the Account Opening Form,
+  // 15620): its capital and country read in German; every other word here has
+  // an English and a French form, and German takes the English one.
+  const language = lang === "fr" || lang === "en" || lang === "de" ? lang : (source.default_language || "en");
   const addresses = input.addresses || [];
 
   /*

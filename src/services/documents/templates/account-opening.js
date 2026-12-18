@@ -206,7 +206,8 @@ function build(d, cfg, entity, verify) {
   const s3 = k.section(as(w("s3")), [
     `<div class="box">${methodHtml(d, lang, blank)}</div>`,
     k.factsGrid([
-      blank ? [as(w("terms")), `${writeLine}`, { html: true }] : [as(w("terms")), termsValue],
+      // Blank, the line is for a number of days, as on the paper sheet ("____ Tage").
+      blank ? [as(w("terms")), `<div class="muted" style="height:7mm;display:flex;align-items:flex-end;justify-content:flex-end">${k.esc(w("days"))}</div>`, { html: true }] : [as(w("terms")), termsValue],
       row(w("iban"), blank, pay.iban_display),
       row(w("bic"), blank, [pay.bic, pay.bank_name].filter(Boolean).join(", ")),
     ], { language: "en" }),
@@ -253,7 +254,9 @@ function build(d, cfg, entity, verify) {
 
   const html = [
     k.standardHead(entity, cfg, { title: as(title), number: blank ? "" : d.number, meta }),
-    intro, s1, s2, s3, extras, s4,
+    // A section is not cut in two at a page's foot (QA 18/12/2026: the papers
+    // list began on page 1 and ended on page 2); the next page takes it whole.
+    intro, s1, ...[s2, s3, extras, s4].map((x) => (x ? `<div style="break-inside:avoid;page-break-inside:avoid">${x}</div>` : "")),
     // The declaration and the boxes it is signed in stay on one sheet: a
     // heading at the foot of page 1 and its signature on page 2 is the page
     // that gets separated from the rest.
