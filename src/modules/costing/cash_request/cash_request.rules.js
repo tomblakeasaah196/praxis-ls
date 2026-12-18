@@ -377,6 +377,8 @@ const STAGES = {
   "to-approve": { statuses: ["VALIDATED"] },
   "to-disburse": { statuses: ["APPROVED", "PARTIALLY_DISBURSED"] },
   advances: { statuses: ["PARTIALLY_DISBURSED", "DISBURSED", "CLOSED_SHORT"], cashAdvance: true },
+  // 15570: a justification the requester submitted, waiting for Finance.
+  "to-check": { statuses: ["DISBURSED", "CLOSED_SHORT"], submitted: true },
 };
 
 /**

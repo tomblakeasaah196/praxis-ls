@@ -1081,6 +1081,8 @@ export type CashLine = {
   justification_required?: boolean;
   /** 15530: the account a direct payment debits for this line (§2.2). */
   settle_account?: string | null;
+  /** The receipt for what this line spent (a vault document). */
+  proof_vault_id?: string | null;
 };
 export type DisbursementMethod = "CASH" | "BANK" | "CHEQUE" | "MOMO";
 export type CashRequestStatus =
@@ -1090,6 +1092,14 @@ export type CashRequestStatus =
 
 export type CashRequest = {
   cash_request_id: string;
+  /** 15570: the requester submitted what they spent, for Finance to check.
+   *  Nothing posts until Finance confirms; cleared when Finance sends it back. */
+  justification_submitted_at?: string | null;
+  justification_submitted_by?: string | null;
+  justification_returned_at?: string | null;
+  justification_return_reason?: string | null;
+  /** The cash advance this request was paid out as, if it was one. */
+  regie_advance_id?: string | null;
   ref?: string | null;
   doc_number?: string | null;
   dossier_id?: string | null;
@@ -1368,15 +1378,27 @@ export const cashRequestKpis = () =>
     total: number; draft: number; to_validate: number; to_approve: number;
     to_disburse: number; partially_disbursed: number; disbursed: number;
     justified: number; rejected: number;
+    /** 15570: justifications waiting for Finance to check. */
+    to_check?: number;
     disbursed_total_xaf: number; outstanding_xaf: number;
     /** TRX-37: the Finance queue's three figures. */
     waiting_approval_xaf?: number; approved_not_paid_xaf?: number; paid_this_month_xaf?: number;
   }>("/cash-requests/kpis");
 
-/** The Finance queue's stage tabs (TRX-37); `advances` still waits on receipts. */
-export type CashRequestStage = "all" | "to-validate" | "to-approve" | "to-disburse" | "advances";
+/** The Finance queue's stage tabs (TRX-37); `advances` still waits on receipts,
+ *  and `to-check` (15570) holds justifications a requester submitted. */
+export type CashRequestStage = "all" | "to-validate" | "to-approve" | "to-disburse" | "advances" | "to-check";
 /** Every stage, so an address can name one (`?stage=to-disburse`). */
-export const CASH_REQUEST_STAGES: CashRequestStage[] = ["all", "to-validate", "to-approve", "to-disburse", "advances"];
+export const CASH_REQUEST_STAGES: CashRequestStage[] = ["all", "to-validate", "to-approve", "to-disburse", "advances", "to-check"];
+
+/** 15570: Finance confirms a submitted justification, which posts it. The
+ *  server refuses the requester, the submitter and the advance's holder. */
+export const confirmCashRequestJustification = (id: string, body: { entry_date?: string } = {}) =>
+  tenant<CashRequestDetail>(`/cash-requests/${id}/justification/confirm`, { method: "POST", body });
+
+/** 15570: Finance sends a submitted justification back, with the reason. */
+export const returnCashRequestJustification = (id: string, reason: string) =>
+  tenant<CashRequest>(`/cash-requests/${id}/justification/return`, { method: "POST", body: { reason } });
 
 export const justifyCashRequest = (
   id: string,
@@ -1406,7 +1428,35 @@ export type Regie = {
   exchange_rate_to_xaf?: number | null;
   justified_amount?: number | null;
   returned_amount?: number | null;
+  /** 15570: what the holder declared and Finance has not yet checked. */
+  pending_claims?: number | null;
 };
+
+/** 15570: a receipt or returned cash the holder declared. PENDING posts
+ *  nothing; Finance CONFIRMS it (the retirement posts) or RETURNS it. */
+export type RegieClaim = {
+  regie_claim_id: string;
+  regie_advance_id: string;
+  kind: "RECEIPT" | "CASH_RETURN";
+  amount: number;
+  dossier_id?: string | null;
+  proof_vault_id?: string | null;
+  treasury_account_id?: string | null;
+  memo?: string | null;
+  status: "PENDING" | "CONFIRMED" | "RETURNED";
+  submitted_by: string;
+  submitted_by_name?: string | null;
+  submitted_at: string;
+  decided_by?: string | null;
+  decided_by_name?: string | null;
+  decided_at?: string | null;
+  decision_reason?: string | null;
+};
+
+export const confirmRegieClaim = (claimId: string, body: { entry_date?: string } = {}) =>
+  tenant<RegieDetail>(`/regie/claims/${claimId}/confirm`, { method: "POST", body });
+export const returnRegieClaim = (claimId: string, reason: string) =>
+  tenant<RegieDetail>(`/regie/claims/${claimId}/return`, { method: "POST", body: { reason } });
 
 /** One row of the retirement ledger — `regie_retirement` (10717). */
 export type RegieRetirement = {
@@ -1436,6 +1486,7 @@ export type RegieRetirementKind = "RECEIPT" | "CASH_RETURN" | "WRITE_OFF";
  */
 export type RegieDetail = Regie & {
   retirements?: RegieRetirement[];
+  claims?: RegieClaim[];
   open_balance?: number;
   amount_xaf?: number;
   days_to_window?: number;
@@ -1491,6 +1542,8 @@ export type RegieKpis = {
   overdue_count: number;
   due_this_week: number;
   due_this_week_count: number;
+  /** 15570: declarations from holders, waiting for Finance. */
+  claims_to_check?: number;
 };
 export const regieKpis = () => tenant<RegieKpis>("/regie/kpis");
 
@@ -1574,6 +1627,13 @@ export type CashRequestPort = {
   acknowledge: (id: string, paymentId: string) => Promise<CashPayment>;
   justify: typeof justifyCashRequest;
   budget: (request: CashRequest) => Promise<CostingBudget | null>;
+  /** 15570, My Requests only: file a receipt against the request before
+   *  submitting its justification. Finance records justifications directly. */
+  uploadReceipt?: (
+    id: string,
+    file: File,
+    ctx: { onProgress?: (percent: number) => void; signal?: AbortSignal },
+  ) => Promise<{ doc_id: string }>;
 };
 
 export const FINANCE_REQUESTS: CashRequestPort = {
@@ -1605,7 +1665,24 @@ export const MY_REQUESTS: CashRequestPort = {
     }),
   acknowledge: (id, paymentId) =>
     tenant<CashPayment>(`${MINE}/${id}/payments/${paymentId}/receipt`, { method: "POST", body: {} }),
-  justify: (id, body) => tenant<CashRequestDetail>(`${MINE}/${id}/justify`, { method: "POST", body }),
+  // Submits for Finance to check; posts nothing (15570). Only what each line
+  // spent and its receipt: the date and entity are Finance's.
+  justify: (id, body) =>
+    tenant<CashRequestDetail>(`${MINE}/${id}/justify`, {
+      method: "POST",
+      body: {
+        lines: body.lines.map((l) => ({
+          cash_request_line_id: l.cash_request_line_id,
+          spent_amount: Number(l.spent_amount || 0),
+          proof_vault_id: l.proof_vault_id || null,
+        })),
+      },
+    }),
+  uploadReceipt: (id, file, ctx) =>
+    uploadFile<{ doc_id: string }>(`/tenant${MINE}/${id}/receipts`, file, {
+      onProgress: ctx.onProgress,
+      signal: ctx.signal,
+    }),
   budget: (r) =>
     r.costing_id ? tenant<CostingBudget | null>(`${MINE}/${r.cash_request_id}/budget`) : Promise.resolve(null),
 };
@@ -1647,8 +1724,18 @@ export const FINANCE_ADVANCES: RegiePort = {
 export const MY_ADVANCES: RegiePort = {
   self: true,
   get: (id) => tenant<RegieDetail>(`/regie/mine/${id}`),
-  retire: (id, body) => tenant<RegieDetail>(`/regie/mine/${id}/retire`, { method: "POST", body }),
-  returnCash: (id, body) => tenant<RegieDetail>(`/regie/mine/${id}/return-cash`, { method: "POST", body }),
+  // The holder DECLARES (15570): nothing posts until Finance confirms, so no
+  // date or entity of theirs is sent.
+  retire: (id, body) =>
+    tenant<RegieDetail>(`/regie/mine/${id}/claims`, {
+      method: "POST",
+      body: { kind: "RECEIPT", amount: body.amount, dossier_id: body.dossier_id, proof_vault_id: body.proof_vault_id, memo: body.memo },
+    }),
+  returnCash: (id, body) =>
+    tenant<RegieDetail>(`/regie/mine/${id}/claims`, {
+      method: "POST",
+      body: { kind: "CASH_RETURN", amount: body.amount, treasury_account_id: body.treasury_account_id, memo: body.memo },
+    }),
   cashBoxes: () => tenant<CashBox[]>("/regie/mine/cash-boxes"),
   uploadProof: (id, file, fields, ctx) =>
     uploadFile<{ doc_id: string }>(`/tenant/regie/mine/${id}/proof`, file, {

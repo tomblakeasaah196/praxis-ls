@@ -117,6 +117,87 @@ describe("the requester's own worksheet (CashRequest360 with the My Requests por
   });
 });
 
+describe("the requester's own justification (15570)", () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  const DISBURSED = {
+    ...MY_REQUEST,
+    status: "DISBURSED",
+    regie_advance_id: "r-1",
+    dossier_id: null,
+    lines: [
+      { cash_request_line_id: "l-1", label: "Paper", budget_amount: 30000, qty: 1, unit_cost: 30000 },
+      { cash_request_line_id: "l-2", label: "Toner", budget_amount: 15000, qty: 1, unit_cost: 15000 },
+    ],
+  };
+
+  it("submits each line with its receipt for Finance to check, and posts no date", async () => {
+    const user = userEvent.setup();
+    const spy = vi.spyOn(apiClient, "tenant");
+    const uploadFile = apiClient.uploadFile as ReturnType<typeof vi.fn>;
+    renderScreen(<CashRequest360 id="cr-1" port={api.MY_REQUESTS} />, {
+      routes: { "/payment-requests/mine/cr-1": DISBURSED },
+    });
+    await user.click(await screen.findByRole("button", { name: "Justify" }));
+    const dialog = await screen.findByRole("dialog");
+    const submit = await within(dialog).findByRole("button", { name: "Submit for Checking" });
+    // An overhead advance has no file to carry its evidence: every spent line
+    // needs its own receipt before it can go to Finance.
+    expect(submit).toBeDisabled();
+    expect(within(dialog).queryByLabelText(/^date/i)).not.toBeInTheDocument();
+    const pickers = within(dialog).getAllByLabelText(/^Receipt: /);
+    await user.upload(pickers[0], new File([new Uint8Array(512)], "paper.pdf", { type: "application/pdf" }));
+    await user.upload(
+      within(dialog).getByLabelText("Receipt: Toner"),
+      new File([new Uint8Array(512)], "toner.pdf", { type: "application/pdf" }),
+    );
+    await waitFor(() => expect(uploadFile).toHaveBeenCalledTimes(2));
+    expect(String(uploadFile.mock.calls[0][0])).toBe("/tenant/payment-requests/mine/cr-1/receipts");
+    await waitFor(() => expect(submit).toBeEnabled());
+    await user.click(submit);
+    await waitFor(() => {
+      const call = spy.mock.calls.find(
+        ([p, o]) => String(p) === "/payment-requests/mine/cr-1/justify" && (o as { method?: string })?.method === "POST",
+      );
+      expect(call?.[1]).toEqual({
+        method: "POST",
+        body: {
+          lines: [
+            { cash_request_line_id: "l-1", spent_amount: 30000, proof_vault_id: "vault-proof-9" },
+            { cash_request_line_id: "l-2", spent_amount: 15000, proof_vault_id: "vault-proof-9" },
+          ],
+        },
+      });
+    });
+    spy.mockRestore();
+  });
+
+  it("says the justification is with Finance, and offers no second one", async () => {
+    renderScreen(<CashRequest360 id="cr-1" port={api.MY_REQUESTS} />, {
+      routes: {
+        "/payment-requests/mine/cr-1": { ...DISBURSED, justification_submitted_at: "2026-12-12T09:00:00Z" },
+      },
+    });
+    expect(await screen.findByText("With Finance for checking")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Justify" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Confirm Justification" })).not.toBeInTheDocument();
+  });
+
+  it("shows why Finance sent it back, and lets the requester justify again", async () => {
+    renderScreen(<CashRequest360 id="cr-1" port={api.MY_REQUESTS} />, {
+      routes: {
+        "/payment-requests/mine/cr-1": {
+          ...DISBURSED,
+          justification_returned_at: "2026-12-13T09:00:00Z",
+          justification_return_reason: "The toner receipt is for another order",
+        },
+      },
+    });
+    expect(await screen.findByText(/The toner receipt is for another order/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Justify Again" })).toBeInTheDocument();
+  });
+});
+
 describe("a holder's own advance (RegieDetail with the My Requests port)", () => {
   beforeEach(() => vi.clearAllMocks());
 
@@ -134,25 +215,28 @@ describe("a holder's own advance (RegieDetail with the My Requests port)", () =>
     expect(screen.queryByRole("button", { name: "Write off" })).not.toBeInTheDocument();
   });
 
-  it("returns cash to a box from /regie/mine/cash-boxes, through /regie/mine", async () => {
+  it("declares cash returned to a box for Finance to confirm, with no date of its own", async () => {
     const user = userEvent.setup();
     const spy = vi.spyOn(apiClient, "tenant");
     renderScreen(<RegieDetail advanceId="r-1" port={api.MY_ADVANCES} />, { routes });
     await user.click(await screen.findByRole("button", { name: "Return Unspent Cash" }));
     await user.selectOptions(await screen.findByLabelText(/^cash box/i), "box-1");
     await user.type(screen.getByLabelText(/^amount/i), "30000");
-    await user.click(screen.getByRole("button", { name: "Return cash" }));
+    // The holder declares; the posting date is Finance's, on confirmation.
+    expect(screen.queryByLabelText(/^date/i)).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Submit for Checking" }));
     await waitFor(() => {
       const call = spy.mock.calls.find(
-        ([p, o]) => String(p) === "/regie/mine/r-1/return-cash" && (o as { method?: string })?.method === "POST",
+        ([p, o]) => String(p) === "/regie/mine/r-1/claims" && (o as { method?: string })?.method === "POST",
       );
-      expect(call?.[1]).toMatchObject({ body: { amount: 30000, treasury_account_id: "box-1" } });
+      expect(call?.[1]).toMatchObject({ body: { kind: "CASH_RETURN", amount: 30000, treasury_account_id: "box-1" } });
+      expect((call?.[1] as { body: Record<string, unknown> }).body).not.toHaveProperty("entry_date");
     });
     expect(calls(spy).some((p) => p.startsWith("/treasury-accounts"))).toBe(false);
     spy.mockRestore();
   });
 
-  it("files the receipt through the holder's own proof route, on one of their files", async () => {
+  it("declares a receipt filed through the holder's own proof route, on one of their files", async () => {
     const user = userEvent.setup();
     const spy = vi.spyOn(apiClient, "tenant");
     const uploadFile = apiClient.uploadFile as ReturnType<typeof vi.fn>;
@@ -165,18 +249,64 @@ describe("a holder's own advance (RegieDetail with the My Requests port)", () =>
       within(dialog).getByLabelText("Attach the receipt or invoice"),
       new File([new Uint8Array(512)], "taxi.pdf", { type: "application/pdf" }),
     );
-    await user.click(within(dialog).getByRole("button", { name: "Record retirement" }));
+    await user.click(within(dialog).getByRole("button", { name: "Submit for Checking" }));
     await waitFor(() => expect(uploadFile).toHaveBeenCalledTimes(1));
     expect(String(uploadFile.mock.calls[0][0])).toBe("/tenant/regie/mine/r-1/proof");
     await waitFor(() => {
       const call = spy.mock.calls.find(
-        ([p, o]) => String(p) === "/regie/mine/r-1/retire" && (o as { method?: string })?.method === "POST",
+        ([p, o]) => String(p) === "/regie/mine/r-1/claims" && (o as { method?: string })?.method === "POST",
       );
       expect(call?.[1]).toMatchObject({
         body: { kind: "RECEIPT", amount: 20000, dossier_id: "d-7", proof_vault_id: "vault-proof-9" },
       });
     });
     spy.mockRestore();
+  });
+
+  it("will not submit a receipt with no document attached", async () => {
+    const user = userEvent.setup();
+    renderScreen(<RegieDetail advanceId="r-1" port={api.MY_ADVANCES} />, { routes });
+    await user.click(await screen.findByRole("button", { name: "Justify" }));
+    const dialog = await screen.findByRole("dialog");
+    await user.type(within(dialog).getByLabelText(/^amount/i), "20000");
+    await user.selectOptions(within(dialog).getByLabelText(/^operations file/i), "d-7");
+    expect(within(dialog).getByRole("button", { name: "Submit for Checking" })).toBeDisabled();
+  });
+
+  it("shows what is waiting for Finance, and gives the holder no way to confirm it", async () => {
+    renderScreen(<RegieDetail advanceId="r-1" port={api.MY_ADVANCES} />, {
+      routes: {
+        ...routes,
+        "/regie/mine/r-1": {
+          ...ADVANCE,
+          claims: [
+            {
+              regie_claim_id: "c-1",
+              regie_advance_id: "r-1",
+              kind: "CASH_RETURN",
+              amount: 30000,
+              status: "PENDING",
+              submitted_by: "u-1",
+              submitted_at: "2026-12-10T09:00:00Z",
+            },
+            {
+              regie_claim_id: "c-2",
+              regie_advance_id: "r-1",
+              kind: "RECEIPT",
+              amount: 5000,
+              status: "RETURNED",
+              decision_reason: "The receipt is unreadable",
+              submitted_by: "u-1",
+              submitted_at: "2026-12-09T09:00:00Z",
+            },
+          ],
+        },
+      },
+    });
+    expect(await screen.findByText("Waiting for Finance")).toBeInTheDocument();
+    expect(screen.getByText("The receipt is unreadable")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Confirm" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Send Back" })).not.toBeInTheDocument();
   });
 });
 

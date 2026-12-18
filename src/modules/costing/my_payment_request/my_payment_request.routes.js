@@ -16,6 +16,7 @@ const express = require("express");
 const { authMiddleware } = require("../../../middleware/auth");
 const controller = require("./my_payment_request.controller");
 const validator = require("../cash_request/cash_request.validator");
+const { singleFile } = require("../../../shared/http/upload.middleware");
 
 const router = express.Router();
 router.use(authMiddleware);
@@ -32,6 +33,9 @@ router.patch("/:id", validator.mineUpdate, controller.update);
 router.post("/:id/import-costing", validator.importCosting, controller.importCosting);
 router.post("/:id/transition", validator.mineTransition, controller.transition);
 router.post("/:id/payments/:paymentId/receipt", validator.mineAcknowledge, controller.acknowledge);
-router.post("/:id/justify", validator.justify, controller.justify);
+// Justifying from here SUBMITS for Finance to check and posts nothing (15570):
+// the receipts go up first, then what each line spent.
+router.post("/:id/receipts", singleFile("file"), validator.mineReceipt, controller.receipt);
+router.post("/:id/justify", validator.mineJustify, controller.justify);
 
 module.exports = { basePath: "/payment-requests/mine", feature: "costing", router };

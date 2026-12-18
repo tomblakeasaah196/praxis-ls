@@ -142,6 +142,7 @@ function filterSql(q = {}, params = [], alias = "") {
   if (q.stage && STAGES[q.stage]) {
     add(col("status") + " = ANY(?::text[])", STAGES[q.stage].statuses);
     if (STAGES[q.stage].cashAdvance) wh.push(col("is_cash_advance") + " = true");
+    if (STAGES[q.stage].submitted) wh.push(col("justification_submitted_at") + " IS NOT NULL");
   }
   return wh;
 }
@@ -206,6 +207,8 @@ async function kpis(client, q = {}) {
       "COUNT(*) FILTER (WHERE status = 'PARTIALLY_DISBURSED')::int AS partially_disbursed, " +
       "COUNT(*) FILTER (WHERE status = 'DISBURSED')::int AS disbursed, " +
       "COUNT(*) FILTER (WHERE status = 'JUSTIFIED')::int AS justified, " +
+      // 15570: justifications the requester submitted, waiting for Finance.
+      "COUNT(*) FILTER (WHERE status IN ('DISBURSED','CLOSED_SHORT') AND justification_submitted_at IS NOT NULL)::int AS to_check, " +
       "COUNT(*) FILTER (WHERE status = 'REJECTED')::int AS rejected, " +
       "COALESCE(SUM(disbursed_amount), 0) AS disbursed_total_xaf, " +
       // Approved but not yet in the holder's hands. Excludes CLOSED_SHORT: a
@@ -229,7 +232,7 @@ async function kpis(client, q = {}) {
     total: n("total"), draft: n("draft"), to_validate: n("to_validate"),
     to_approve: n("to_approve"), to_disburse: n("to_disburse"),
     partially_disbursed: n("partially_disbursed"), disbursed: n("disbursed"),
-    justified: n("justified"), rejected: n("rejected"),
+    justified: n("justified"), rejected: n("rejected"), to_check: n("to_check"),
     disbursed_total_xaf: n("disbursed_total_xaf"),
     outstanding_xaf: n("outstanding_xaf"),
     waiting_approval_xaf: n("waiting_approval_xaf"),
