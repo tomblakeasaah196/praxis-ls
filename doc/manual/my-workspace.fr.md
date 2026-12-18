@@ -1683,8 +1683,17 @@ dossier d'opérations se justifie plutôt sur le rapprochement budgétaire du do
 
 1. Ouvrez la demande payée et appuyez sur **Justify** (« Justifier »).
 2. Pour chaque ligne, saisissez ce qui a vraiment été dépensé.
-3. Si vous avez dépensé moins que ce que vous avez reçu, rendez d'abord le reste ([Rendre l'argent non dépensé](#ws-my-requests-return)).
-4. Appuyez sur **Justify**.
+3. Pour chaque ligne qui a dépensé de l'argent, appuyez sur **Attach Receipt** (« Joindre le reçu ») et
+   choisissez le reçu : un PDF, une image, un Word ou un Excel, jusqu'à 15 Mo. **Submit for Checking**
+   (« Soumettre pour vérification ») reste grisé tant qu'une de ces lignes n'en a pas.
+4. Si vous avez dépensé moins que ce que vous avez reçu, déclarez d'abord le reste comme rendu
+   ([Rendre l'argent non dépensé](#ws-my-requests-return)).
+5. Appuyez sur **Submit for Checking**. **With Finance for checking** (« En vérification à la Finance »)
+   s'affiche sur la demande.
+
+Rien n'est encore enregistré. Une personne des Finances autre que vous vérifie chaque ligne avec son reçu.
+Quand elle confirme, l'avance est soldée. Si elle la renvoie, son motif s'affiche sous **Justification sent
+back** (« Justification renvoyée ») : corrigez et appuyez sur **Justify Again** (« Justifier à nouveau »).
 
 ## Avances à justifier {#ws-my-requests-advances screen=/workspace/my-requests?view=advances}
 
@@ -1692,6 +1701,11 @@ dossier d'opérations se justifie plutôt sur le rapprochement budgétaire du do
 justifier : sa **Reference** (« Référence »), la date où il a été **Issued** (« Émis »), ce qu'il reste
 **To Justify** (« À justifier »), et la **Window** (« Fenêtre ») avant qu'il soit en retard. Appuyez sur une
 ligne pour ouvrir l'avance : ce qui a été remis, justifié et rendu, et chaque reçu ou retour enregistré.
+
+Un reçu ou un retour que vous déclarez est vérifié par les Finances avant d'être enregistré. En attendant, il
+s'affiche sous **Declarations** (« Déclarations ») comme **Waiting for Finance** (« En attente de la
+Finance »), et vous ne pouvez déclarer que ce qui reste après lui. Les Finances le confirment, et il passe
+dans le **Retirement Ledger**, ou le renvoient comme **Sent Back** (« Renvoyé ») avec leur motif.
 
 ### Enregistrer un reçu {#ws-my-requests-receipt}
 
@@ -1702,7 +1716,9 @@ ligne pour ouvrir l'avance : ce qui a été remis, justifié et rendu, et chaque
    dépensé. La liste contient les dossiers sur lesquels vous travaillez.
 4. Sous **Proof Document**, appuyez sur **Attach the receipt or invoice** et choisissez le fichier : un PDF,
    une image, un Word ou un Excel, jusqu'à 15 Mo.
-5. Appuyez sur **Record retirement**. Le reçu est envoyé, et le solde ouvert de l'avance baisse.
+   Le document est obligatoire.
+5. Appuyez sur **Submit for Checking** (« Soumettre pour vérification »). Le reçu est envoyé aux Finances.
+   Le solde ouvert de l'avance baisse quand elles le confirment.
 
 Une pièce que vous avez classée s'affiche comme **Filed** (« Classée »). Les Finances l'ouvrent depuis leur
 propre registre.
@@ -1712,8 +1728,9 @@ propre registre.
 1. Ouvrez l'avance et appuyez sur **Return Unspent Cash** (« Rendre l'argent non dépensé »).
 2. Dans **Cash Box** (« Caisse »), choisissez où vous rendez l'argent.
 3. Saisissez le **Amount** (« Montant »), ou laissez-le vide pour rendre tout le solde ouvert.
-4. Appuyez sur **Return cash** (« Rendre l'argent »). L'argent revient dans cette caisse dans les comptes,
-   et le solde ouvert de l'avance baisse.
+4. Appuyez sur **Submit for Checking** (« Soumettre pour vérification »). Remettez l'argent à cette
+   caisse. Quand les Finances confirment qu'il est arrivé, il revient dans la caisse dans les comptes et le
+   solde ouvert de l'avance baisse.
 
 Une demande d'explication, une passation en perte et tout ce qui renonce à l'argent relèvent des Finances :
 ils ne vous sont donc pas proposés ici.

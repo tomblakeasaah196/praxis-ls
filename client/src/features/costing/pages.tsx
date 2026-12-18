@@ -1473,6 +1473,7 @@ export function CashRequestsPage() {
           { value: "to-approve", label: `${tr("To Approve")} (${num(kpis.data?.to_approve)})` },
           { value: "to-disburse", label: `${tr("To Disburse")} (${num(Number(kpis.data?.to_disburse || 0) + Number(kpis.data?.partially_disbursed || 0))})` },
           { value: "advances", label: tr("Cash Advances") },
+          { value: "to-check", label: `${tr("To Check")} (${num(kpis.data?.to_check || 0)})` },
         ]}
       />
       <DataList
@@ -1605,7 +1606,15 @@ export function RegiePage() {
       label: "Status",
       render: (r) => {
         const st = r.state ?? r.status;
-        return st ? <Pill tone={regieTone(st)}>{st}</Pill> : "—";
+        // 15570: the holder declared a receipt or returned cash that Finance
+        // has not checked yet; it is posted only once confirmed.
+        const waiting = Number(r.pending_claims) > 0;
+        return (
+          <span className="flex flex-wrap items-center gap-1.5">
+            {st ? <Pill tone={regieTone(st)}>{st}</Pill> : "—"}
+            {waiting && <Pill tone="warn">{tr("To Check")}</Pill>}
+          </span>
+        );
       },
     },
     {
@@ -1709,6 +1718,11 @@ export function RegiePage() {
           label={tr("Due This Week")}
           value={money(advKpis.data?.due_this_week)}
           tone={Number(advKpis.data?.due_this_week_count) > 0 ? "warn" : undefined}
+        />
+        <KpiTile
+          label={tr("To Check")}
+          value={num(advKpis.data?.claims_to_check ?? 0)}
+          tone={Number(advKpis.data?.claims_to_check) > 0 ? "warn" : undefined}
         />
       </KpiRow>
 

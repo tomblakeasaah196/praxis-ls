@@ -30,23 +30,25 @@ module.exports = {
     }));
     res.status(201).json({ data: r });
   }),
-  mineRetire: asyncHandler(async (req, res) => {
+  // A receipt or returned cash the holder declares (15570). Posts nothing.
+  mineClaim: asyncHandler(async (req, res) => {
     const b = req.body;
-    const r = await req.tenantDb((c) => service.mineRetire(c, holder(req), {
-      advanceId: req.params.id, kind: b.kind, dossierId: b.dossier_id, amount: b.amount,
-      proofVaultId: b.proof_vault_id, memo: b.memo, entryDate: b.entry_date,
-      actor: actor(req), ip: req.ip,
+    const r = await req.tenantDb((c) => service.mineClaim(c, holder(req), {
+      advanceId: req.params.id, kind: b.kind, amount: b.amount, dossierId: b.dossier_id || null,
+      proofVaultId: b.proof_vault_id || null, treasuryAccountId: b.treasury_account_id || null,
+      memo: b.memo || null, actor: actor(req), ip: req.ip,
     }));
     res.status(201).json({ data: r });
   }),
-  mineReturnCash: asyncHandler(async (req, res) => {
-    const b = req.body;
-    const r = await req.tenantDb((c) => service.mineReturnCash(c, holder(req), {
-      advanceId: req.params.id, amount: b.amount, treasuryAccountId: b.treasury_account_id,
-      entryDate: b.entry_date, memo: b.memo, actor: actor(req), ip: req.ip,
-    }));
-    res.status(201).json({ data: r });
-  }),
+  // Finance's decision on a declaration (15570).
+  confirmClaim: asyncHandler(async (req, res) =>
+    res.json({ data: await req.tenantDb((c) => service.confirmClaim(c, {
+      claimId: req.params.claimId, entryDate: req.body.entry_date || null, actor: actor(req), ip: req.ip,
+    })) })),
+  returnClaim: asyncHandler(async (req, res) =>
+    res.json({ data: await req.tenantDb((c) => service.returnClaim(c, {
+      claimId: req.params.claimId, reason: req.body.reason, actor: actor(req), ip: req.ip,
+    })) })),
 
   get: asyncHandler(async (req, res) => {
     const row = await req.tenantDb((c) => service.get(c, req.params.id));

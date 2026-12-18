@@ -43,10 +43,12 @@ import { ScreenError } from "@/components/connection/screen-error";
 import { SkeletonTable } from "@/components/ui/skeleton";
 import { Table, THead, TBody, TR, TH, TD } from "@/components/ui/table";
 import { useConfirm } from "@/components/ui/use-confirm";
+import { usePrompt } from "@/components/ui/use-prompt";
+import { VaultPreviewDialog, type VaultPreviewDocument } from "@/components/vault-preview-dialog";
 import { useToast } from "@/components/ui/toast";
 import { DocButton } from "@/components/doc-button";
 import { useResource, errMsg } from "@/lib/use-resource";
-import { money, dateFmt } from "@/lib/format";
+import { money, dateFmt, todayISO } from "@/lib/format";
 import { tr } from "@/lib/i18n";
 import * as api from "@/lib/costing-api";
 import { CashLineGrid, CashTotalsFooter } from "./cash-request-lines";
@@ -464,6 +466,8 @@ export function CashRequest360({
   >(null);
 
   const [confirm, confirmUi] = useConfirm();
+  const [ask, askUi] = usePrompt();
+  const [preview, setPreview] = React.useState<VaultPreviewDocument | null>(null);
   const [confirmSign, signUi] = useSigningProof();
   const toast = useToast();
 
@@ -509,6 +513,38 @@ export function CashRequest360({
   const overBudget = (lines || []).some(isOverBudget);
 
   /** Run one action, surfacing its refusal rather than swallowing it. */
+  const submitted = !!cr?.justification_submitted_at && ["DISBURSED", "CLOSED_SHORT"].includes(cr?.status || "");
+  const receipts = (cr?.lines || []).filter((l) => l.proof_vault_id);
+
+  async function confirmJustification() {
+    const date = await ask({
+      title: tr("Confirm This Justification?"),
+      description: tr("What each line spent is posted and the advance is cleared. You cannot confirm a justification you submitted or an advance you hold."),
+      label: tr("Posting Date"),
+      type: "date",
+      defaultValue: todayISO(),
+      confirmLabel: tr("Confirm and Post"),
+    });
+    if (date === null) return;
+    await act(
+      () => api.confirmCashRequestJustification(id, { entry_date: date || undefined }),
+      tr("Justification confirmed"),
+    );
+  }
+
+  async function sendBack() {
+    const reason = await ask({
+      title: tr("Send This Justification Back?"),
+      description: tr("Nothing is posted. The requester sees your reason and can submit again."),
+      label: tr("Reason"),
+      multiline: true,
+      validate: (v) => (v.trim() ? null : tr("Say why, so the requester can fix it.")),
+      confirmLabel: tr("Send Back"),
+    });
+    if (!reason) return;
+    await act(() => api.returnCashRequestJustification(id, reason), tr("Sent back"));
+  }
+
   async function act(fn: () => Promise<unknown>, success: string) {
     setBusy(true);
     setError(null);
@@ -703,9 +739,9 @@ export function CashRequest360({
       )}
       {/* The holder accounts for an overhead advance (TRX-73). An operations
           file's advance is settled on its Budget Reconciliation instead. */}
-      {self && cr.status === "DISBURSED" && !cr.dossier_id && (
+      {self && cr.status === "DISBURSED" && !cr.dossier_id && !cr.justification_submitted_at && (
         <Button loading={busy} onClick={() => setJustifying(true)}>
-          {tr("Justify")}
+          {cr.justification_returned_at ? tr("Justify Again") : tr("Justify")}
         </Button>
       )}
       {/* Settling short is a decision: POST /:id/close-balance asks `approve`. */}
@@ -735,6 +771,57 @@ export function CashRequest360({
         <Callout tone="bad" title={tr("Rejected")}>
           {cr.rejection_reason}
           {cr.rejected_at ? ` · ${dateFmt(cr.rejected_at)}` : ""}
+        </Callout>
+      )}
+      {/* 15570: the requester submitted what they spent; Finance checks it.
+          Only the confirmation posts, and never by the requester. */}
+      {submitted && self && (
+        <Callout tone="info" title={tr("With Finance for checking")}>
+          {tr("Your justification was submitted")} {dateFmt(cr.justification_submitted_at)}.{" "}
+          {tr("Nothing is recorded until Finance confirms it.")}
+        </Callout>
+      )}
+      {submitted && !self && (
+        <Callout
+          tone="warn"
+          title={tr("Justification to check")}
+          action={
+            can("validate") && (
+              <div className="flex flex-wrap gap-2">
+                <Button size="sm" loading={busy} onClick={() => void confirmJustification()}>
+                  {tr("Confirm Justification")}
+                </Button>
+                <Button size="sm" variant="outline" disabled={busy} onClick={() => void sendBack()}>
+                  {tr("Send Back")}
+                </Button>
+              </div>
+            )
+          }
+        >
+          {tr("Submitted")} {dateFmt(cr.justification_submitted_at)}.{" "}
+          {tr("Check what each line spent against its receipt. Confirming posts it and clears the advance.")}
+          {receipts.length > 0 && (
+            <span className="mt-2 flex flex-wrap gap-x-3 gap-y-1">
+              {receipts.map((l) => (
+                <button
+                  key={l.cash_request_line_id || l.proof_vault_id}
+                  type="button"
+                  className="text-sm text-primary-ink underline underline-offset-2"
+                  onClick={() =>
+                    setPreview({ doc_id: l.proof_vault_id!, title: `${tr("Receipt")}: ${l.label || ""}` })
+                  }
+                >
+                  {`${tr("Receipt")}: ${l.label || ""}`}
+                </button>
+              ))}
+            </span>
+          )}
+        </Callout>
+      )}
+      {!submitted && cr.justification_returned_at && cr.status === "DISBURSED" && (
+        <Callout tone="warn" title={tr("Justification sent back")}>
+          {cr.justification_return_reason}
+          {` · ${dateFmt(cr.justification_returned_at)}`}
         </Callout>
       )}
       {cr.settlement_reason && (
@@ -931,6 +1018,8 @@ export function CashRequest360({
       )}
       {confirmUi}
       {signUi}
+      {askUi}
+      <VaultPreviewDialog document={preview} onClose={() => setPreview(null)} />
     </div>
   );
 

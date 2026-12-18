@@ -155,16 +155,24 @@ async function acknowledge(client, actor, id, paymentId) {
   return crService.acknowledgeReceipt(client, { id, paymentId, ackKind: "IN_APP", actor });
 }
 
-/** I account for what I spent: the same justification Finance records. */
+/**
+ * I account for what I spent. I SUBMIT it, with a receipt per line I spent on,
+ * and Finance checks it before anything posts (15570): the person who spent
+ * the money is never the one who says the spending is justified.
+ */
 async function justify(client, actor, id, b) {
   await own(client, actor && actor.user_id, id);
-  return crService.justify(client, {
-    id, lines: b.lines || [], entityId: b.entity_id || null, entryDate: b.entry_date || null, actor,
-  });
+  return crService.submitJustification(client, { id, lines: b.lines || [], actor });
+}
+
+/** A receipt for my own request, filed before I submit its justification. */
+async function receipt(client, actor, id, { file, slug }) {
+  await own(client, actor && actor.user_id, id);
+  return crService.attachReceipt(client, { id, file, slug, actor });
 }
 
 module.exports = {
-  list, kpis, files, gate, get, budget, create, update, importCosting, transition, acknowledge, justify,
+  list, kpis, files, gate, get, budget, create, update, importCosting, transition, acknowledge, justify, receipt,
   // For the tests: the two rules this file exists for.
   own, assertMyFile,
 };

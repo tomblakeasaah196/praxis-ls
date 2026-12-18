@@ -37,6 +37,8 @@ import { ErrorState, EmptyState } from "@/components/ui/states";
 import { Pill, type Tone } from "@/components/ui/pill";
 import { FilePicker, UploadList } from "@/components/ui/image-upload";
 import { useUpload } from "@/lib/use-upload";
+import { usePrompt } from "@/components/ui/use-prompt";
+import { useCan } from "@/lib/route-access";
 import { useResource, errMsg } from "@/lib/use-resource";
 import { money, num, dateFmt, todayISO } from "@/lib/format";
 import { tr } from "@/lib/i18n";
@@ -206,6 +208,21 @@ export function MyAdvances({
  * has its own `approve`-gated action, because it gives up on money rather than
  * accounting for it.
  */
+/**
+ * What the holder can still declare (15570): the open balance less what they
+ * have already declared and Finance has not yet checked. The server refuses
+ * the rest as OVER_CLAIMED; Finance's own forms post at once and see the
+ * plain open balance.
+ */
+function declarable(advance: api.RegieDetail, self: boolean): number {
+  const open = Number(advance.open_balance ?? 0);
+  if (!self) return open;
+  const waiting = (advance.claims || [])
+    .filter((c) => c.status === "PENDING")
+    .reduce((s, c) => s + Number(c.amount || 0), 0);
+  return Math.max(0, Math.round((open - waiting) * 100) / 100);
+}
+
 function RetireForm({
   advance,
   onClose,
@@ -227,7 +244,7 @@ function RetireForm({
   // module that serves dossiers, and every other call site in the client uses
   // this path. "/dossiers" 404s, which would have left this picker permanently
   // empty and made the RECEIPT path unusable.
-  const open = Number(advance.open_balance ?? 0);
+  const open = declarable(advance, port.self);
   const [f, setF] = React.useState({
     kind: "RECEIPT" as const,
     amount: "",
@@ -277,6 +294,10 @@ function RetireForm({
         { onProgress: ctx.onProgress, signal: ctx.signal },
       ),
   });
+  // The holder's receipt is checked by Finance against its document, so the
+  // holder must attach one (15570). Finance's own entry keeps the tenant's
+  // require_proof_for_receipt setting, decided on the server.
+  const needsProof = port.self && !f.proof_vault_id && upload.items.length === 0;
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -317,7 +338,11 @@ function RetireForm({
       open
       onClose={onClose}
       title={tr("Justify With a Receipt")}
-      description={`Open balance ${money(open, advance.currency)}. A receipt posts Dr 4731 per operations file and credits 581. Unspent cash goes back through Return Unspent Cash.`}
+      description={
+        port.self
+          ? `${tr("You can still declare")} ${money(open, advance.currency)}. ${tr("Finance checks the receipt before anything is recorded.")}`
+          : `Open balance ${money(open, advance.currency)}. A receipt posts Dr 4731 per operations file and credits 581. Unspent cash goes back through Return Unspent Cash.`
+      }
     >
       <form className="space-y-4" onSubmit={submit}>
         <div className="grid gap-4 lg:grid-cols-2">
@@ -368,15 +393,18 @@ function RetireForm({
               )}
             </Field>
           )}
-          <Field label={tr("Date")} required>
-            <DateField
-              value={f.entry_date}
-              onChange={(iso) => set("entry_date", iso)}
-            />
-          </Field>
+          {!port.self && (
+            <Field label={tr("Date")} required>
+              <DateField
+                value={f.entry_date}
+                onChange={(iso) => set("entry_date", iso)}
+              />
+            </Field>
+          )}
           {f.kind === "RECEIPT" && (
             <Field
               label={tr("Proof Document")}
+              required={port.self}
               hint={tr(
                 "The receipt or invoice for this cash. Required unless the tenant has relaxed require_proof_for_receipt — the server decides, not this form.",
               )}
@@ -403,9 +431,9 @@ function RetireForm({
         {error && <ErrorState message={error} />}
         <FormButtons
           busy={busy}
-          disabled={busy || f.amount === "" || amt <= 0 || overRetired || needsDossier}
+          disabled={busy || f.amount === "" || amt <= 0 || overRetired || needsDossier || needsProof}
           onCancel={onClose}
-          saveLabel={tr("Record retirement")}
+          saveLabel={port.self ? tr("Submit for Checking") : tr("Record retirement")}
         />
       </form>
     </Modal>
@@ -430,7 +458,7 @@ function ReturnCashForm({
   onSaved: () => void;
   port: api.RegiePort;
 }) {
-  const open = Number(advance.open_balance ?? 0);
+  const open = declarable(advance, port.self);
   // Finance sees every treasury account with a ledger account, cash boxes
   // first; the holder sees the active cash boxes, by name only.
   const { data: boxes } = useResource(() => port.cashBoxes(), [port]);
@@ -471,7 +499,11 @@ function ReturnCashForm({
       open
       onClose={onClose}
       title={tr("Return Unspent Cash")}
-      description={`Open balance ${money(open, advance.currency)}. The cash box you choose is debited and 581 is credited.`}
+      description={
+        port.self
+          ? `${tr("You can still declare")} ${money(open, advance.currency)}. ${tr("Finance confirms the cash reached the box before anything is recorded.")}`
+          : `Open balance ${money(open, advance.currency)}. The cash box you choose is debited and 581 is credited.`
+      }
     >
       <form className="space-y-4" onSubmit={submit}>
         <div className="grid gap-4 lg:grid-cols-2">
@@ -507,12 +539,14 @@ function ReturnCashForm({
               onChange={(e) => set("amount", e.target.value)}
             />
           </Field>
-          <Field label={tr("Date")} required>
-            <DateField
-              value={f.entry_date}
-              onChange={(iso) => set("entry_date", iso)}
-            />
-          </Field>
+          {!port.self && (
+            <Field label={tr("Date")} required>
+              <DateField
+                value={f.entry_date}
+                onChange={(iso) => set("entry_date", iso)}
+              />
+            </Field>
+          )}
         </div>
         <Field label={tr("Memo")}>
           <Textarea
@@ -526,7 +560,7 @@ function ReturnCashForm({
           busy={busy}
           disabled={busy || !f.treasury_account_id || amt <= 0 || amt > open}
           onCancel={onClose}
-          saveLabel={tr("Return cash")}
+          saveLabel={port.self ? tr("Submit for Checking") : tr("Return cash")}
         />
       </form>
     </Modal>
@@ -765,6 +799,201 @@ function UnageForm({
   );
 }
 
+/* ───────────────────────── Declarations to check (15570) ────────────────── */
+
+const CLAIM_TONE: Record<api.RegieClaim["status"], Tone> = {
+  PENDING: "warn",
+  CONFIRMED: "ok",
+  RETURNED: "bad",
+};
+const CLAIM_LABEL: Record<api.RegieClaim["status"], string> = {
+  PENDING: "Waiting for Finance",
+  CONFIRMED: "Confirmed",
+  RETURNED: "Sent Back",
+};
+
+/**
+ * What the holder declared: a receipt or cash handed back. A declaration posts
+ * nothing; Finance confirms it, which records the retirement and posts it, or
+ * sends it back with a reason. The holder can never confirm their own (the
+ * server refuses NOT_YOURS_TO_CONFIRM), so the buttons are Finance's only.
+ */
+function ClaimsPanel({
+  advance,
+  port,
+  onChanged,
+  onOpenProof,
+}: {
+  advance: api.RegieDetail;
+  port: api.RegiePort;
+  onChanged: () => void;
+  onOpenProof: (doc: VaultPreviewDocument) => void;
+}) {
+  const can = useCan("MOD-49");
+  // Finance's check is MOD-49 `edit`, as POST /regie/claims/:id/* is guarded.
+  const decide = !port.self && can("edit");
+  const [prompt, promptUi] = usePrompt();
+  const [busy, setBusy] = React.useState<string | null>(null);
+  const [error, setError] = React.useState<string | null>(null);
+  const claims = advance.claims || [];
+  if (claims.length === 0) return null;
+
+  async function run(claimId: string, call: () => Promise<unknown>) {
+    setBusy(claimId);
+    setError(null);
+    try {
+      await call();
+      onChanged();
+    } catch (err) {
+      setError(errMsg(err));
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function confirmClaim(c: api.RegieClaim) {
+    const date = await prompt({
+      title: tr("Confirm This Declaration?"),
+      description:
+        c.kind === "RECEIPT"
+          ? tr(
+              "The receipt is recorded and posted: Dr 4731 for its operations file, Cr 581.",
+            )
+          : tr("The cash is recorded as back in the box: Dr the box, Cr 581."),
+      label: tr("Posting Date"),
+      type: "date",
+      defaultValue: todayISO(),
+      confirmLabel: tr("Confirm and Post"),
+    });
+    if (date === null) return;
+    await run(c.regie_claim_id, () =>
+      api.confirmRegieClaim(c.regie_claim_id, {
+        entry_date: date || undefined,
+      }),
+    );
+  }
+
+  async function returnClaim(c: api.RegieClaim) {
+    const reason = await prompt({
+      title: tr("Send This Back?"),
+      description: tr(
+        "Nothing is posted. The holder sees your reason and can declare again.",
+      ),
+      label: tr("Reason"),
+      multiline: true,
+      validate: (v) =>
+        v.trim() ? null : tr("Say why, so the holder can fix it."),
+      confirmLabel: tr("Send Back"),
+    });
+    if (!reason) return;
+    await run(c.regie_claim_id, () =>
+      api.returnRegieClaim(c.regie_claim_id, reason),
+    );
+  }
+
+  return (
+    <Panel
+      title={tr("Declarations")}
+      subtitle={tr(
+        "What the holder declared. Nothing posts until Finance confirms it.",
+      )}
+    >
+      {error && <ErrorState message={error} />}
+      <div className="overflow-x-auto">
+        <table className="w-full text-sm">
+          <thead>
+            <tr className="border-b border-border text-left text-micro uppercase text-muted-foreground">
+              <th className="py-2 pr-3 font-medium">{tr("Declared")}</th>
+              <th className="py-2 pr-3 font-medium">{tr("Kind")}</th>
+              <th className="py-2 pr-3 text-right font-medium">
+                {tr("Amount")}
+              </th>
+              <th className="py-2 pr-3 font-medium">{tr("Status")}</th>
+              <th className="py-2 font-medium" />
+            </tr>
+          </thead>
+          <tbody>
+            {claims.map((c) => (
+              <tr
+                key={c.regie_claim_id}
+                className="border-b border-border/60 align-top last:border-0"
+              >
+                <td className="py-2 pr-3">
+                  <div>{dateFmt(c.submitted_at)}</div>
+                  {c.submitted_by_name && (
+                    <div className="text-xs text-muted-foreground">
+                      {c.submitted_by_name}
+                    </div>
+                  )}
+                </td>
+                <td className="py-2 pr-3">
+                  {c.kind === "RECEIPT" ? tr("Receipt") : tr("Cash Returned")}
+                  {c.memo && (
+                    <div className="text-xs text-muted-foreground">
+                      {c.memo}
+                    </div>
+                  )}
+                </td>
+                <td className="num py-2 pr-3 text-right tabular-nums">
+                  {money(c.amount, advance.currency)}
+                </td>
+                <td className="py-2 pr-3">
+                  <Pill tone={CLAIM_TONE[c.status]}>
+                    {tr(CLAIM_LABEL[c.status])}
+                  </Pill>
+                  {c.status === "RETURNED" && c.decision_reason && (
+                    <div className="mt-1 text-xs text-muted-foreground">
+                      {c.decision_reason}
+                    </div>
+                  )}
+                </td>
+                <td className="py-2">
+                  <div className="flex flex-wrap justify-end gap-2">
+                    {c.proof_vault_id && !port.self && (
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        onClick={() =>
+                          onOpenProof({
+                            doc_id: c.proof_vault_id!,
+                            title: tr("Receipt"),
+                          })
+                        }
+                      >
+                        {tr("Open Receipt")}
+                      </Button>
+                    )}
+                    {decide && c.status === "PENDING" && (
+                      <Button
+                        size="sm"
+                        loading={busy === c.regie_claim_id}
+                        onClick={() => void confirmClaim(c)}
+                      >
+                        {tr("Confirm")}
+                      </Button>
+                    )}
+                    {!port.self && can("edit") && c.status === "PENDING" && (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        disabled={busy === c.regie_claim_id}
+                        onClick={() => void returnClaim(c)}
+                      >
+                        {tr("Send Back")}
+                      </Button>
+                    )}
+                  </div>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {promptUi}
+    </Panel>
+  );
+}
+
 /* ───────────────────────────── The detail view ─────────────────────────── */
 
 type Dialog = "retire" | "return" | "query" | "writeoff" | "unage" | null;
@@ -882,6 +1111,8 @@ export function RegieDetail({
           )}
         </div>
       </Panel>
+
+      <ClaimsPanel advance={a} port={port} onChanged={done} onOpenProof={setPreview} />
 
       <Panel
         title={tr("Retirement Ledger")}

@@ -85,6 +85,11 @@ module.exports = {
     res.json({ data });
   }),
   justify: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.justify(c, { id: req.params.id, lines: req.body.lines || [], entityId: req.body.entity_id || null, entryDate: req.body.entry_date || null, actor: actor(req), ip: req.ip })) })),
+  // 15570: Finance confirms what the requester submitted (which posts), or
+  // sends it back with a reason. Neither may be done by the requester, the
+  // submitter or the holder of the advance (the service refuses them).
+  confirmJustification: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.confirmJustification(c, { id: req.params.id, entityId: req.body.entity_id || null, entryDate: req.body.entry_date || null, actor: actor(req), ip: req.ip })) })),
+  returnJustification: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.returnJustification(c, { id: req.params.id, reason: req.body.reason, actor: actor(req), ip: req.ip })) })),
   // Settle a part-paid request at what actually moved, releasing the rest of the
   // commitment back to the file's budget (12771).
   closeBalance: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.closeBalance(c, { id: req.params.id, reason: req.body.reason, actor: actor(req) })) })),
