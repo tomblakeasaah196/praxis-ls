@@ -657,6 +657,7 @@ export const en = {
       careers: "Careers",
       track: "Track a shipment",
       portal: "Client portal",
+      openAccount: "Open an account",
       quote: "Request a quote",
       /* The verification portal. "Authenticate" rather than "verify" is the
          owner's word and the better one: a reader who has been handed a
@@ -1370,6 +1371,7 @@ export const fr = {
       careers: "Carrières",
       track: "Suivre un envoi",
       portal: "Portail client",
+      openAccount: "Ouvrir un compte",
       quote: "Demander un devis",
       verify: "Authentifier nos documents",
       privacy: "Confidentialité",

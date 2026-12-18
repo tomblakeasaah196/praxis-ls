@@ -45,7 +45,12 @@ const otp = makeLimiter({ name: "account-opening-otp", max: 10, windowMs: 15 * 6
 /* ── An applicant's own application: /a/:token ──────────────────────────────
  * Declared before `/:token`, though nothing collides: these are two segments
  * and more, under the literal `a`, and a company token is one segment. */
+// The companies whose form is open, for the website's "Open an Account".
+// Declared first: "companies" is one segment and would otherwise be read as a token.
+router.get("/companies", read, controller.companies);
+
 router.get("/a/:token", read, controller.view);
+router.get("/a/:token/countries/:country", read, controller.followCountry);
 router.put("/a/:token", write, v.submit, controller.update);
 router.post("/a/:token/documents", write, v.documentUpload, controller.addDocument);
 router.delete("/a/:token/documents/:documentId", write, controller.removeDocument);

@@ -35,6 +35,13 @@ module.exports = {
     res.set("Cache-Control", "no-store");
     res.json({ data: await live(req, (c) => service.publicConfig(c, { token: req.params.token })) });
   }),
+  companies: asyncHandler(async (req, res) => {
+    res.set("Cache-Control", "public, max-age=120");
+    res.json({ data: await live(req, (c) => service.openForms(c)) });
+  }),
+  followCountry: asyncHandler(async (req, res) => {
+    res.json({ data: await live(req, (c) => service.followCountryRules(c, { token: req.params.token, country: req.params.country })) });
+  }),
   country: asyncHandler(async (req, res) => {
     res.set("Cache-Control", "public, max-age=300");
     res.json({ data: await live(req, (c) => service.countryRules(c, { token: req.params.token, country: req.params.country })) });

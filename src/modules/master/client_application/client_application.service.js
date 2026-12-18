@@ -148,7 +148,37 @@ async function openForm(client, token) {
  * form row leaves the server.
  */
 async function publicConfig(client, { token }) {
-  const form = await openForm(client, token);
+  return configOf(await openForm(client, token));
+}
+
+/** The same configuration for an application's own page (a returned one may be corrected even if the link was switched off). */
+async function configForEntity(client, entityId) {
+  const { rows } = await client.query(
+    `SELECT f.*, e.legal_name AS entity_name, e.trading_name AS entity_trading_name, e.country_code AS entity_country,
+            e.default_language AS entity_language
+       FROM corporate_entity e LEFT JOIN client_application_form f ON f.entity_id = e.entity_id
+      WHERE e.entity_id = $1`,
+    [entityId],
+  );
+  return rows[0] ? configOf(rows[0]) : null;
+}
+
+/**
+ * The companies whose form is open, for the website's "Open an Account"
+ * button: their names and their (public) links, nothing else.
+ */
+async function openForms(client) {
+  const { rows } = await client.query(
+    `SELECT f.link_token, e.legal_name, e.trading_name, e.country_code
+       FROM client_application_form f
+       JOIN corporate_entity e ON e.entity_id = f.entity_id
+      WHERE f.is_enabled AND e.is_active IS NOT FALSE
+      ORDER BY e.legal_name`,
+  );
+  return rows.map((r) => ({ token: r.link_token, name: r.trading_name || r.legal_name, legal_name: r.legal_name, country_code: r.country_code }));
+}
+
+function configOf(form) {
   const words = (fn) => Object.fromEntries(rules.LANGS.map((l) => [l, fn(l)]));
   return {
     company: {
@@ -175,6 +205,16 @@ async function publicConfig(client, { token }) {
 /** The register and tax fields for one country, and its legal forms. */
 async function countryRules(client, { token, country }) {
   await openForm(client, token);
+  return rulesFor(country);
+}
+
+/** The same, for an application's own page. */
+async function followCountryRules(client, { token, country }) {
+  await byFollow(client, token);
+  return rulesFor(country);
+}
+
+function rulesFor(country) {
   const code = String(country || "").toUpperCase();
   if (!/^[A-Z]{2}$/.test(code)) throw new AppError("VALIDATION_ERROR", "Choose a country", 422, { country: ["Choose a country"] });
   const r = shared.registerRules(code);
@@ -289,6 +329,8 @@ async function followView(client, { token }) {
     decided_at: app.decided_at,
     can_edit: editable,
     can_download: Boolean(app.signed_at),
+    // What the form needs to be corrected or finished here.
+    config: editable ? await configForEntity(client, app.entity_id) : null,
   };
 }
 
@@ -852,7 +894,7 @@ onApproved.registerReject(rules.REF, (c, { id, actor }) => reject(c, { id, actor
 module.exports = {
   followToken,
   companies, ensureForm, updateForm, rotateLink,
-  publicConfig, countryRules, create, followView, updateAnswers, addDocument, removeDocument,
+  publicConfig, configForEntity, openForms, countryRules, followCountryRules, create, followView, updateAnswers, addDocument, removeDocument,
   signStart, signResend, signComplete, afterSigned, missingPapers, clientData, sepaMandateText,
   approve, reject, returnForCorrections,
   list, get, pdf, blankPdf, followPdf, publicBlankPdf, openCount,

@@ -32,7 +32,7 @@ export const LABEL_KEYS: Readonly<Record<string, true | readonly string[]>> = {
   "portal.setPassword": ["badLinkTitle","confirm","cta","new","title"],
   "portal.share": ["file","more","noShipment","note","other","send","short","title","what","which"],
   "portal.ship": true,
-  "portal.signin": ["back","bio.face","bio.finger","bio.hello","bio.touch","checkEmail","codeLabel","continue","email","emailMeCode","eyebrow","forgot","hidePassword","keep","password","passwordTitle","resend","showPassword","signIn","taglineAccent","taglineMain","title","trackLink","usePassword","welcomeBack","welcomeBackNamed","whatsInside"],
+  "portal.signin": ["back","bio.face","bio.finger","bio.hello","bio.touch","checkEmail","codeLabel","continue","email","emailMeCode","eyebrow","forgot","hidePassword","keep","openAccount","password","passwordTitle","resend","showPassword","signIn","taglineAccent","taglineMain","title","trackLink","usePassword","welcomeBack","welcomeBackNamed","whatsInside"],
   "portal.team": ["access","admin","invite","inviteTitle","invited","makeAdmin","name","remove","removeTitle","scope.ALL","scope.BILLING","scope.OPERATIONS","sendInvite","title","you"],
   "portal.upload": ["chooseFile","complete","remove","takePhoto"],
 };

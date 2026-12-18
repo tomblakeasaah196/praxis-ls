@@ -120,6 +120,20 @@ const Quotation = lazy(
   () => import("@/features/quotation/quotation-page"),
   "QuotationPage",
 );
+// The Account Opening Form B2B (15590): the chooser, a company's form, and the
+// applicant's own page. One chunk: the three share the wizard and its copy.
+const AccountOpeningIndex = lazy(
+  () => import("@/features/account-opening/account-opening-page"),
+  "AccountOpeningIndex",
+);
+const AccountOpening = lazy(
+  () => import("@/features/account-opening/account-opening-page"),
+  "AccountOpeningPage",
+);
+const AccountOpeningStatus = lazy(
+  () => import("@/features/account-opening/account-opening-page"),
+  "ApplicationStatusPage",
+);
 const Careers = lazy(
   () => import("@/features/careers/careers-page"),
   "CareersPage",
@@ -361,6 +375,9 @@ export function AppRouter() {
           element={<Switched on="portfolio"><PortfolioStory /></Switched>}
         />
         <Route path={p("/q/:token")} element={<Quotation />} />
+        <Route path={p("/open-account")} element={<AccountOpeningIndex />} />
+        <Route path={p("/open-account/status/:token")} element={<AccountOpeningStatus />} />
+        <Route path={p("/open-account/:token")} element={<AccountOpening />} />
         <Route path={p("/proposals/:token")} element={<LegacyToken to={p("/q")} />} />
         <Route path={p("/insights")} element={<Insights />} />
         <Route path={p("/insights/:slug")} element={<Insight />} />

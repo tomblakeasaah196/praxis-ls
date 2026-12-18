@@ -100,6 +100,8 @@ export function SiteFooter() {
     clients: [
       { to: "/portal/login", label: t("site.footer.portal") },
       { to: p("/track"), label: t("site.footer.track") },
+      // A company that is not a client yet: the form that makes it one.
+      { to: p("/open-account"), label: t("site.footer.openAccount") },
     ],
     company: [
       // §9.1: About was absent from the footer as well as from the nav, and

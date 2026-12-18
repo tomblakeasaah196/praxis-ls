@@ -261,6 +261,13 @@ export function SignInFrame({ children, info = true }: { children: React.ReactNo
               {t("portal.signin.trackLink")}
               <ArrowRightIcon size={16} className="pt-signin-pill-arrow" />
             </Link>
+            {/* A company with no account yet opens one here; the portal
+                invitation follows once the account is approved. */}
+            <Link to={p("/open-account")} className="pt-signin-pill">
+              <UsersIcon size={18} />
+              {t("portal.signin.openAccount")}
+              <ArrowRightIcon size={16} className="pt-signin-pill-arrow" />
+            </Link>
           </div>
         </div>
 
