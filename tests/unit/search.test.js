@@ -130,9 +130,10 @@ describe("the search", () => {
     const c = fakeClient((text) => (/FROM client_master c\b/.test(text) ? [{ id: "c1", ref: "CL-1", title: "Acme Trading" }] : []));
     const out = await service.search(c, { q: "acme", allowed: new Set(["MOD-03"]) });
     const reads = c.sql.filter((s) => /LIMIT \$4/.test(s.text));
-    // Clients and client contacts — both MOD-03 — and nothing else.
-    expect(reads).toHaveLength(2);
-    for (const r of reads) expect(r.text).toMatch(/client_(master|contact)/);
+    // Clients, client contacts and account opening applications (15590), all
+    // MOD-03, and nothing else.
+    expect(reads).toHaveLength(3);
+    for (const r of reads) expect(r.text).toMatch(/client_(master|contact|application)/);
     expect(out.groups.map((g) => g.type)).toEqual(["client"]);
     expect(out.groups[0].items[0]).toMatchObject({ id: "c1", title: "Acme Trading", url: "/master/clients?focus=c1" });
   });
@@ -174,7 +175,7 @@ describe("the search", () => {
   it("matches folded, and skips the typo pass without pg_trgm or for a short term", async () => {
     const c = fakeClient(() => [], { trigram: false });
     await service.search(c, { q: "Société", allowed: new Set(["MOD-03"]) });
-    const read = c.sql.find((s) => /LIMIT \$4/.test(s.text));
+    const read = c.sql.find((s) => /LIMIT \$4/.test(s.text) && /FROM client_master c\b/.test(s.text));
     expect(read.params[0]).toBe("%societe%");
     expect(read.text).toMatch(/search_fold\(c\.name::text\) LIKE \$1/);
     expect(read.text).not.toMatch(/<%/);

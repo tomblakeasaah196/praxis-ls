@@ -15,6 +15,7 @@ const orgChartDocument = require("./org-chart-document");
 const quotationDocument = require("./quotation-document");
 const payslipDocument = require("./payslip");
 const salaryAdvanceAgreement = require("./salary-advance-agreement");
+const accountOpening = require("./account-opening");
 const employmentContract = require("./employment-contract");
 const documentFacts = require("./document-facts");
 
@@ -1650,6 +1651,10 @@ const TEMPLATES = {
   PAYSLIP: payslipDocument,
   // What an employee signs when they ask for an advance from My HR (14810).
   SALARY_ADVANCE_AGREEMENT: salaryAdvanceAgreement,
+  // The Account Opening Form B2B (15590): the blank form for paper and the
+  // signed application, in English, French or German. Its own file, for the
+  // same reason as the two above, and because its words are in three languages.
+  ACCOUNT_OPENING: accountOpening.ACCOUNT_OPENING,
 
   /**
    * The employment document, in ONE language (14402).

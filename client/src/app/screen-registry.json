@@ -277,7 +277,7 @@
       "route": "/master/clients",
       "area": "master",
       "module_key": "MOD-03",
-      "purpose": "Customer master with a live 360 — terms, credit limit, withholding status, and each client's portal: who at the client can sign in, their onboarding checklist, what clients sent to review (accepting files it on the 360) and \"Request from client\" for KYC documents; who is told about the client (account manager, Also notify, CEO). ⚙ Settings holds what every client shares (invite defaults, onboarding steps).",
+      "purpose": "Customer master with a live 360 — terms, credit limit, withholding status, and each client's portal: who at the client can sign in, their onboarding checklist, what clients sent to review (accepting files it on the 360) and \"Request from client\" for KYC documents; who is told about the client (account manager, Also notify, CEO). The Account Opening Form (menu): each company's link for a company to apply and sign online, its printable blank form, and the applications to approve, send back or decline. ⚙ Settings holds what every client shares (invite defaults, onboarding steps).",
       "actions": [
         "list_clients",
         "get_client",
@@ -302,7 +302,10 @@
         "set_client_invite_defaults",
         "portal_quote_services",
         "get_client_field_config",
-        "set_client_field_config"
+        "set_client_field_config",
+        "list_account_opening_applications",
+        "get_account_opening_application",
+        "return_account_opening_application"
       ],
       "title_fr": "Clients"
     },

@@ -1,0 +1,271 @@
+/**
+ * The emails an Account Opening Form application causes (15590).
+ *
+ *   signed     to the signatory, the moment they sign: their signed copy
+ *              (PDF) and the private link to follow the application.
+ *   notify     to the addresses the company's form names (SmartLS: info@,
+ *              sales@, management@), beside the approval chain's own alerts.
+ *   returned   to the signatory, what to correct, with the link to correct it.
+ *   approved   to the signatory, the account is open; the client portal's own
+ *              invitation (set your password) follows from the portal.
+ *   rejected   to the signatory, a courteous no. The approver's note stays
+ *              inside: it was written for colleagues, not for the applicant.
+ *
+ * ── NEVER TWICE, NEVER LOST ─────────────────────────────────────────────────
+ *
+ * The worker runs `deliver` after the change committed. Each email stamps its
+ * own column as it leaves (`signed_copy_sent_at`, `team_notified_at`,
+ * `decision_mail_sent_at`, `portal_invited_at`), and a retry sends only what
+ * has not left. The application itself is never at risk: it is already in the
+ * database, and the approvers were told in-app by the chain.
+ *
+ * The applicant's emails are in their language (English, French or German);
+ * the team's in the company's own.
+ */
+"use strict";
+
+const repo = require("./client_application.repo");
+const rules = require("./client_application.rules");
+const { systemMailHtml } = require("../../../services/mail-layout");
+const { mailBrand } = require("../../../services/mail-brand");
+const emailService = require("../../../services/email.service");
+const { logger } = require("../../../config/logger");
+
+const L = (en, fr, de) => ({ en, fr, de });
+
+const COPY = {
+  signedSubject: L("Your account opening application {ref}", "Votre demande d'ouverture de compte {ref}", "Ihr Antrag auf Kontoeröffnung {ref}"),
+  signedHeading: L("Thank you, we have your application", "Merci, nous avons bien reçu votre demande", "Vielen Dank, Ihr Antrag ist bei uns eingegangen"),
+  signedLead: L(
+    "{company}'s application to open a client account with {supplier} is signed and with our team. Your signed copy is attached.",
+    "La demande d'ouverture de compte client de {company} auprès de {supplier} est signée et entre les mains de notre équipe. Votre copie signée est jointe.",
+    "Der Antrag von {company} auf Eröffnung eines Kundenkontos bei {supplier} ist unterschrieben und liegt unserem Team vor. Ihre unterschriebene Kopie finden Sie im Anhang.",
+  ),
+  signedNext: L(
+    "We review every application and will write to you as soon as it is decided. You can follow it at any time:",
+    "Nous examinons chaque demande et vous écrirons dès qu'elle sera décidée. Vous pouvez la suivre à tout moment :",
+    "Wir prüfen jeden Antrag und melden uns, sobald er entschieden ist. Sie können ihn jederzeit verfolgen:",
+  ),
+  follow: L("Follow My Application", "Suivre Ma Demande", "Meinen Antrag Verfolgen"),
+  linkIntro: L("If the button does not work, copy this link:", "Si le bouton ne fonctionne pas, copiez ce lien :", "Falls die Schaltfläche nicht funktioniert, kopieren Sie diesen Link:"),
+  keepPrivate: L(
+    "This link is personal to your application. Please do not share it.",
+    "Ce lien est propre à votre demande. Merci de ne pas le partager.",
+    "Dieser Link gehört zu Ihrem Antrag. Bitte geben Sie ihn nicht weiter.",
+  ),
+  returnedSubject: L("Your application {ref} needs a correction", "Votre demande {ref} est à compléter", "Ihr Antrag {ref} muss ergänzt werden"),
+  returnedHeading: L("One more step for your application", "Une dernière étape pour votre demande", "Noch ein Schritt für Ihren Antrag"),
+  returnedLead: L(
+    "Thank you for applying to open a client account with {supplier}. Before we can decide, please correct the following:",
+    "Merci pour votre demande d'ouverture de compte auprès de {supplier}. Avant de pouvoir la décider, merci de corriger ce qui suit :",
+    "Vielen Dank für Ihren Antrag bei {supplier}. Bevor wir entscheiden können, korrigieren Sie bitte Folgendes:",
+  ),
+  returnedNext: L(
+    "Your answers are kept: correct what is asked, then sign again with a new code.",
+    "Vos réponses sont conservées : corrigez ce qui est demandé, puis signez à nouveau avec un nouveau code.",
+    "Ihre Angaben bleiben erhalten: Korrigieren Sie das Genannte und unterschreiben Sie erneut mit einem neuen Code.",
+  ),
+  correct: L("Correct My Application", "Corriger Ma Demande", "Antrag Korrigieren"),
+  approvedSubject: L("Your client account with {supplier} is open", "Votre compte client chez {supplier} est ouvert", "Ihr Kundenkonto bei {supplier} ist eröffnet"),
+  approvedHeading: L("Welcome", "Bienvenue", "Willkommen"),
+  approvedLead: L(
+    "{company}'s client account with {supplier} is open. Thank you for your trust.",
+    "Le compte client de {company} chez {supplier} est ouvert. Merci de votre confiance.",
+    "Das Kundenkonto von {company} bei {supplier} ist eröffnet. Vielen Dank für Ihr Vertrauen.",
+  ),
+  approvedPortal: L(
+    "You will receive a separate email to set your password for our client portal, where you can follow your shipments, documents and invoices.",
+    "Vous recevrez un e-mail séparé pour définir votre mot de passe sur notre portail client, où vous pourrez suivre vos expéditions, documents et factures.",
+    "Sie erhalten eine separate E-Mail, um Ihr Passwort für unser Kundenportal festzulegen. Dort verfolgen Sie Ihre Sendungen, Dokumente und Rechnungen.",
+  ),
+  approvedNoPortal: L(
+    "Your contact at {supplier} will be in touch to start working together.",
+    "Votre interlocuteur chez {supplier} prendra contact avec vous pour démarrer notre collaboration.",
+    "Ihr Ansprechpartner bei {supplier} meldet sich bei Ihnen, um die Zusammenarbeit zu beginnen.",
+  ),
+  rejectedSubject: L("Your account opening application {ref}", "Votre demande d'ouverture de compte {ref}", "Ihr Antrag auf Kontoeröffnung {ref}"),
+  rejectedHeading: L("About your application", "Au sujet de votre demande", "Zu Ihrem Antrag"),
+  rejectedLead: L(
+    "Thank you for your interest in working with {supplier}. After review, we are not able to open a client account for {company} at this time.",
+    "Merci de l'intérêt que vous portez à {supplier}. Après examen, nous ne sommes pas en mesure d'ouvrir un compte client pour {company} pour le moment.",
+    "Vielen Dank für Ihr Interesse an einer Zusammenarbeit mit {supplier}. Nach Prüfung können wir für {company} derzeit kein Kundenkonto eröffnen.",
+  ),
+  rejectedNext: L(
+    "If you have any question, simply reply to this email.",
+    "Pour toute question, il vous suffit de répondre à cet e-mail.",
+    "Bei Fragen antworten Sie einfach auf diese E-Mail.",
+  ),
+};
+
+const fill = (s, vars) => String(s).replace(/\{(\w+)\}/g, (_, k) => (vars[k] === undefined ? "" : String(vars[k])));
+const say = (key, lang, vars = {}) => fill(COPY[key][rules.langOf(lang)], vars);
+
+/** The website the follow-up link lives on: the tenant's public site, as the careers links. */
+async function siteBase(client) {
+  const careers = require("../../hr/careers/careers.link");
+  return careers.careersBase(client, {});
+}
+
+const followUrl = (base, applicationId) => {
+  const { followToken } = require("./client_application.service");
+  return base ? `${base}/open-account/status/${followToken(applicationId)}` : "";
+};
+
+/** Send one email through the tenant's mail chain at a send point. */
+async function send(client, { app, to, subject, html, text, sendPoint, attachments = null, slug = null }) {
+  const out = await emailService.send(client, {
+    to, subject, html, text, attachments,
+    purpose: "SUPPORT", moduleKey: "MOD-03", sendPoint, entityId: app.entity_id,
+    entityRef: rules.entityRef(app.client_application_id), tenantSlug: slug, signature: "none",
+  });
+  // TEST suppresses every real email (PRD §5.5); that is the email's outcome, not a failure to retry.
+  return out || {};
+}
+
+/** The signed copy: rendered and filed once, on the application and on the client's Documents. */
+async function signedCopy(client, app) {
+  const templates = require("../../documents/template/template.service");
+  const vault = require("../../vault/document_vault/document_vault.service");
+  const out = await templates.generate(client, { docType: "ACCOUNT_OPENING", recordId: app.client_application_id, actor: {}, store: true });
+  const { buffer } = await vault.fetchBytes(client, out.doc_id);
+  if (app.client_id) {
+    const typeId = await repo.documentTypeId(client, "CONTRACT");
+    await client.query(
+      `INSERT INTO client_document (client_id, document_type_id, vault_id, scan_status, verification_status, content_hash, document_number)
+       SELECT $1, $2, $3, 'VERIFIED', 'VERIFIED', $4, $5
+        WHERE NOT EXISTS (SELECT 1 FROM client_document WHERE client_id = $1 AND vault_id = $3)`,
+      [app.client_id, typeId, out.doc_id, out.content_hash || null, app.ref],
+    );
+  }
+  return { filename: out.filename || `${app.ref}.pdf`, content: buffer, contentType: "application/pdf" };
+}
+
+function applicantMail(brand, { heading, lead, action = null, linkIntro = "", notes = [] }) {
+  return {
+    html: systemMailHtml({ brand, heading, lead, action, linkIntro, notes }),
+    text: [heading, "", ...lead, action ? `${action.label}: ${action.href}` : "", ...notes].filter((x) => x !== null).join("\n"),
+  };
+}
+
+/** The copy for the team, in the company's language, with the way into Praxis. */
+function teamMail(brand, app, { workspace, lang }) {
+  const fr = lang === "fr";
+  const a = app.answers || {};
+  const matches = Array.isArray(app.possible_matches) ? app.possible_matches : [];
+  const heading = fr ? `Nouvelle demande d'ouverture de compte : ${app.company_name}` : `New account opening: ${app.company_name}`;
+  const lead = [
+    fr ? `${app.company_name} (${rules.countryName(app.country_code, "fr")}) a signé sa demande ${app.ref} pour devenir client de ${app.supplier_name}.`
+      : `${app.company_name} (${rules.countryName(app.country_code, "en")}) signed application ${app.ref} to become a client of ${app.supplier_name}.`,
+    fr ? `Signée par ${app.signatory_name}, ${a.signatory ? a.signatory.role : ""} (${app.signatory_email}).`
+      : `Signed by ${app.signatory_name}, ${a.signatory ? a.signatory.role : ""} (${app.signatory_email}).`,
+    matches.length
+      ? (fr ? `Attention : elle ressemble à ${matches.length} client(s) déjà enregistré(s).` : `Note: it resembles ${matches.length} client(s) already on file.`)
+      : null,
+    fr ? "Le circuit d'approbation est lancé." : "The approval chain has started.",
+  ].filter(Boolean);
+  const action = workspace ? { href: `${workspace}/master/clients?application=${app.client_application_id}`, label: fr ? "Ouvrir la Demande" : "Open the Application" } : null;
+  return {
+    subject: fr ? `Ouverture de compte ${app.ref} : ${app.company_name}` : `Account opening ${app.ref}: ${app.company_name}`,
+    html: systemMailHtml({ brand, heading, lead, action }),
+    text: [heading, "", ...lead, action ? `${action.label}: ${action.href}` : ""].join("\n"),
+  };
+}
+
+/**
+ * Send whatever this application still owes. Throws after recording what did
+ * go out, so the worker retries only the rest.
+ */
+async function deliver(client, { applicationId, slug = null, invite = false, tenantName = "" }) {
+  const app = await repo.get(client, applicationId);
+  if (!app) return { skipped: "gone" };
+  const lang = rules.langOf(app.language);
+  const vars = { ref: app.ref, company: app.company_name, supplier: app.supplier_name };
+  const brand = await mailBrand(client).catch(() => null);
+  const base = await siteBase(client);
+  const link = followUrl(base, app.client_application_id);
+  const errors = [];
+  const attempt = async (what, fn) => {
+    try {
+      await fn();
+    } catch (err) {
+      errors.push(`${what}: ${err && err.message}`);
+      logger.warn({ err: err && err.message, applicationId, what }, "[account-opening] email not sent; the worker retries");
+    }
+  };
+
+  if (app.status === "SUBMITTED" || app.status === "APPROVED" || app.status === "REJECTED") {
+    if (app.signed_at && !app.signed_copy_sent_at) {
+      await attempt("signed copy", async () => {
+        const pdf = await signedCopy(client, app);
+        const m = applicantMail(brand, {
+          heading: say("signedHeading", lang), lead: [say("signedLead", lang, vars), say("signedNext", lang)],
+          action: link ? { href: link, label: say("follow", lang) } : null, linkIntro: say("linkIntro", lang), notes: [say("keepPrivate", lang)],
+        });
+        await send(client, { app, to: String(app.signatory_email), subject: say("signedSubject", lang, vars), ...m, sendPoint: "client.application.signed", attachments: [pdf], slug });
+        await repo.update(client, app.client_application_id, { signed_copy_sent_at: new Date() });
+      });
+    }
+    if (app.signed_at && !app.team_notified_at) {
+      await attempt("team copy", async () => {
+        const form = await repo.form(client, app.entity_id);
+        const to = (form && form.notify_emails) || [];
+        if (to.length) {
+          const registry = require("../../../services/tenant/registry.service");
+          const workspace = await registry.workspaceOrigin(registry.tenantIdOf(client)).catch(() => null);
+          const { rows } = await client.query("SELECT default_language FROM corporate_entity WHERE entity_id = $1", [app.entity_id]);
+          const m = teamMail(brand, app, { workspace, lang: rows[0] && rows[0].default_language === "fr" ? "fr" : "en" });
+          await send(client, { app, to, subject: m.subject, html: m.html, text: m.text, sendPoint: "client.application.notify", slug });
+        }
+        await repo.update(client, app.client_application_id, { team_notified_at: new Date() });
+      });
+    }
+  }
+
+  if (app.status === "RETURNED" && !app.decision_mail_sent_at) {
+    await attempt("returned", async () => {
+      const m = applicantMail(brand, {
+        heading: say("returnedHeading", lang), lead: [say("returnedLead", lang, vars), app.returned_reason || "", say("returnedNext", lang)],
+        action: link ? { href: link, label: say("correct", lang) } : null, linkIntro: say("linkIntro", lang), notes: [say("keepPrivate", lang)],
+      });
+      await send(client, { app, to: String(app.signatory_email), subject: say("returnedSubject", lang, vars), ...m, sendPoint: "client.application.decided", slug });
+      await repo.update(client, app.client_application_id, { decision_mail_sent_at: new Date() });
+    });
+  }
+
+  if (app.status === "APPROVED") {
+    if (invite && !app.portal_invited_at && client[Symbol.for("praxis.conn.env")] !== "sandbox") {
+      await attempt("portal invitation", async () => {
+        const registry = require("../../../services/tenant/registry.service");
+        const tenantId = registry.tenantIdOf(client);
+        const origin = (await registry.publicSurfaceOrigin(tenantId).catch(() => null)) || (await registry.workspaceOrigin(tenantId));
+        const authService = require("../../portal_auth/portal_auth.service");
+        await authService.inviteUser(client, { email: String(app.signatory_email), fullName: app.signatory_name, ip: null, origin, tenantName: tenantName || app.supplier_name });
+        await repo.update(client, app.client_application_id, { portal_invited_at: new Date() });
+      });
+    }
+    if (!app.decision_mail_sent_at) {
+      await attempt("approved", async () => {
+        const m = applicantMail(brand, {
+          heading: say("approvedHeading", lang),
+          lead: [say("approvedLead", lang, vars), invite ? say("approvedPortal", lang) : say("approvedNoPortal", lang, vars)],
+        });
+        await send(client, { app, to: String(app.signatory_email), subject: say("approvedSubject", lang, vars), ...m, sendPoint: "client.application.decided", slug });
+        await repo.update(client, app.client_application_id, { decision_mail_sent_at: new Date() });
+      });
+    }
+  }
+
+  if (app.status === "REJECTED" && !app.decision_mail_sent_at) {
+    await attempt("rejected", async () => {
+      const m = applicantMail(brand, { heading: say("rejectedHeading", lang), lead: [say("rejectedLead", lang, vars), say("rejectedNext", lang)] });
+      await send(client, { app, to: String(app.signatory_email), subject: say("rejectedSubject", lang, vars), ...m, sendPoint: "client.application.decided", slug });
+      await repo.update(client, app.client_application_id, { decision_mail_sent_at: new Date() });
+    });
+  }
+
+  await repo.update(client, app.client_application_id, { mail_error: errors.length ? errors.join("; ").slice(0, 2000) : null });
+  if (errors.length) throw new Error(`account opening ${app.ref}: ${errors.join("; ")}`);
+  return { sent: true };
+}
+
+module.exports = { deliver, COPY, say, teamMail };

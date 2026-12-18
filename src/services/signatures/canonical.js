@@ -522,6 +522,73 @@ const BUILDER_SOURCE = Object.assign(Object.create(null), {
     first_period: str(d.first_period),
     last_period: str(d.last_period),
   }),
+
+  /**
+   * The Account Opening Form B2B (15590): what a company attests to when it
+   * applies to become a client. Every answer of the form, as filed, and the
+   * content hash of each paper it sent, so a paper swapped after signing
+   * reads as AMENDED.
+   *
+   * The IBAN is NOT in the payload: the stored payload is what the
+   * verification portal reads, and a public QR must not turn into an account
+   * lookup. Its digest is (`bank_sha256`), which proves it without saying it.
+   * `revision` is in it: a corrected application is a new attestation.
+   */
+  ACCOUNT_OPENING: (d) => {
+    const c = d.company || {};
+    const pay = d.payment || {};
+    const sig = d.signatory || {};
+    return {
+      v: 1,
+      type: "ACCOUNT_OPENING",
+      number: str(d.number),
+      revision: Number.isFinite(Number(d.revision)) ? Number(d.revision) : 1,
+      language: str(d.language),
+      supplier: str(d.supplier),
+      company: {
+        legal_name: str(c.legal_name),
+        trade_name: str(c.trade_name),
+        legal_form: str(c.legal_form),
+        country: str(c.country),
+        address: str(c.address),
+        register: str(c.register),
+        register_authority: str(c.register_authority),
+        tax: str(c.tax),
+        website: str(c.website),
+        phone: str(c.phone),
+        email: str(c.email),
+        representative: str(c.representative),
+      },
+      billing_address: str(d.billing_address),
+      delivery_address: str(d.delivery_address),
+      invoice_email: str(d.invoice_email),
+      accounting: str(d.accounting),
+      operations: str(d.operations),
+      services: (Array.isArray(d.services) ? d.services : []).map(str),
+      notes: str(d.notes),
+      payment: {
+        method: str(pay.method),
+        method_other: str(pay.method_other),
+        terms_days: Number.isFinite(Number(pay.terms_days)) && pay.terms_days !== null && pay.terms_days !== "" ? Number(pay.terms_days) : null,
+        bank_sha256: str(pay.bank_sha256),
+        bic: str(pay.bic),
+        bank_name: str(pay.bank_name),
+      },
+      signatory: {
+        name: str(sig.name),
+        role: str(sig.role),
+        email: str(sig.email),
+        phone: str(sig.phone),
+        legal_representative: sig.legal_representative === true,
+      },
+      place: str(d.place),
+      declaration: str(d.declaration),
+      documents: (Array.isArray(d.documents) ? d.documents : []).map((x) => ({
+        kind: str(x && x.kind),
+        content_hash: str(x && x.content_hash),
+      })),
+    };
+  },
 });
 
 /** The only thing anything looks a builder up in. Insertion order preserved. */

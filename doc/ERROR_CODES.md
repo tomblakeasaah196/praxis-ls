@@ -25,7 +25,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NOT_A_MEMBER` | `PERMISSION_DENIED` | 7× |
 | `NOT_YOURS` | `PERMISSION_DENIED` | 3× |
 
-## All codes (952)
+## All codes (958)
 
 | Code | Status | Raised | Alias of |
 |---|---|---|---|
@@ -79,6 +79,9 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `ALREADY_SIGNED` | 409 | 5× | — |
 | `ALREADY_SUBMITTED` | 409, 422 | 2× | — |
 | `ALSO_NOTIFY_INACTIVE` | 422 | 1× | — |
+| `APPLICATION_HAS_NO_CLIENT` | 409 | 1× | — |
+| `APPLICATION_LOCKED` | 409 | 7× | — |
+| `APPLICATION_NOT_SUBMITTED` | 409 | 3× | — |
 | `APPROVAL_PENDING` | 422 | 1× | — |
 | `ARCHIVED_RETENTION` | 409 | 1× | — |
 | `ASSET_DISPOSED` | 422 | 1× | — |
@@ -254,6 +257,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `DIAGNOSTICS_RUN_CLOSED` | 409 | 1× | — |
 | `DIRECTION_MISMATCH` | 422 | 1× | — |
 | `DIRECT_CONVERSATION` | 422 | 2× | — |
+| `DOCUMENTS_MISSING` | 422 | 1× | — |
 | `DOCUMENT_AMENDED` | 409 | 3× | — |
 | `DOCUMENT_NOT_YOURS` | 422 | 1× | — |
 | `DOCUMENT_UNREADABLE` | — | 1× | — |
@@ -472,6 +476,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NOTHING_REQUESTED` | 409 | 1× | — |
 | `NOTHING_TO_BILL` | — | 1× | — |
 | `NOTHING_TO_CONFIRM` | 409 | 2× | — |
+| `NOTHING_TO_DECIDE` | 409 | 1× | — |
 | `NOTHING_TO_DISPATCH` | 409 | 1× | — |
 | `NOTHING_TO_DRAFT` | 422 | 1× | — |
 | `NOTHING_TO_PAY` | 422 | 1× | — |
@@ -509,7 +514,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NOT_EDITABLE` | 400 | 1× | — |
 | `NOT_ELIGIBLE` | 403 | 4× | — |
 | `NOT_ENABLED` | 400 | 4× | — |
-| `NOT_FOUND` | 404, 422 | 948× | — |
+| `NOT_FOUND` | 404, 422 | 956× | — |
 | `NOT_GROUP_ADMIN` | 403 | 1× | — |
 | `NOT_GROUP_OWNER` | 403 | 2× | — |
 | `NOT_IN_TRASH` | 409 | 1× | — |
@@ -604,7 +609,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NO_REPLY_ADDRESS` | 422 | 1× | — |
 | `NO_REVENUE_ACCOUNT` | 422 | 1× | — |
 | `NO_SCHEDULE` | 422 | 1× | — |
-| `NO_SENDER` | 409 | 1× | — |
+| `NO_SENDER` | 409 | 2× | — |
 | `NO_SERVICE_TYPE` | 422 | 3× | — |
 | `NO_SIGNATORIES` | 422 | 1× | — |
 | `NO_SIGNATURE_ON_FILE` | — | 2× | — |
@@ -675,7 +680,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `PAY_THROUGH_REQUEST` | — | 1× | — |
 | `PERIOD_CLOSED` | 422 | 1× | — |
 | `PERIOD_NOT_OPEN` | 422 | 1× | — |
-| `PERMISSION_DENIED` | 403 | 18× | — |
+| `PERMISSION_DENIED` | 403 | 19× | — |
 | `PERSONAL_MAILBOX` | — | 1× | — |
 | `PERSONAL_ROLE` | 409 | 5× | — |
 | `PHOTO_NOT_A_PICTURE` | — | 1× | — |
@@ -765,7 +770,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `RATE_NOT_EDITABLE` | 422 | 1× | — |
 | `RATE_REQUIRED` | — | 1× | — |
 | `RATE_STARTED` | — | 1× | — |
-| `REASON_REQUIRED` | 422 | 13× | — |
+| `REASON_REQUIRED` | 422 | 14× | — |
 | `REAUTH_REQUIRED` | 403 | 2× | — |
 | `RECEIPT_NOT_THIS_ADVANCE` | — | 1× | — |
 | `RECEIPT_NOT_THIS_REQUEST` | — | 1× | — |
@@ -843,6 +848,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `SENDER_NOT_AUTHORIZED` | 422 | 2× | — |
 | `SEND_RATE_LIMIT` | — | 2× | — |
 | `SERIES_STARTED` | — | 1× | — |
+| `SERVER_MISCONFIGURED` | 503 | 1× | — |
 | `SERVICE_PAUSED` | 424 | 1× | — |
 | `SERVICE_TYPE_INVALID` | 422 | 2× | — |
 | `SERVICE_TYPE_NOT_FOUND` | 422 | 1× | — |
@@ -872,7 +878,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `SOP_HAS_NO_TEXT` | — | 1× | — |
 | `SOURCE_DOC_REQUIRED` | 422 | 1× | — |
 | `SOURCE_REQUIRED` | 422 | 1× | — |
-| `SPAM_REJECTED` | 422 | 2× | — |
+| `SPAM_REJECTED` | 422 | 3× | — |
 | `SPENT_ON_REQUIRED` | 422 | 1× | — |
 | `SPLIT_MISMATCH` | — | 1× | — |
 | `STATEMENT_DOES_NOT_FOOT` | 409 | 1× | — |
@@ -960,7 +966,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `USE_PAYMENT_REQUEST` | — | 1× | — |
 | `VACANCY_CLOSED` | — | 1× | — |
 | `VACANCY_HAS_APPLICANTS` | — | 1× | — |
-| `VALIDATION_ERROR` | 400, 422 | 380× | — |
+| `VALIDATION_ERROR` | 400, 422 | 383× | — |
 | `VALIDATOR_NOT_LINE_MANAGER` | — | 1× | — |
 | `VARIANCE_UNEXPLAINED` | 422 | 1× | — |
 | `VAULT_DOC_FOREIGN` | 422 | 1× | — |

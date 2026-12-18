@@ -99,6 +99,8 @@ const DETAIL = {
   // ENG-04: a costing request opens on the queue, its row highlighted. Its
   // deadline task and every notice about it link here.
   costing_request: { path: "/costing/requests", query: "focus" },
+  // An Account Opening Form application (15590) opens over the Clients list.
+  client_application: { path: "/master/clients", query: "application" },
   // Treasury (15550): a transfer opens on Transfers with its row open, a cash
   // count on Reconciliation with its sheet open.
   treasury_transfer: { path: "/treasury/transfers", query: "focus" },

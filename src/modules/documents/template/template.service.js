@@ -308,6 +308,10 @@ function resolveDocLanguage(picked, saved, entityDefault, docType = null, record
  * falls through to the ordinary chain, exactly as it does today.
  */
 function recordLanguageFor(docType, data) {
+  // An account opening application prints in the language it was signed in
+  // (15590); its sheet carries its own German words, the kit only English and
+  // French, so German reaches the kit as English and the sheet speaks German.
+  if (docType === "ACCOUNT_OPENING") return data && data.language === "fr" ? "fr" : (data && data.language ? "en" : null);
   if (docType !== "EMPLOYMENT_CONTRACT") return null;
   return (data && data.language) || null;
 }
@@ -966,6 +970,11 @@ async function clientHeadingRegistry(client) {
 }
 
 async function loadRecord(client, docType, recordId, opts = {}) {
+  // The Account Opening Form B2B (15590): its module owns the projection, the
+  // one the signature is hashed over (client_application.document.js).
+  if (docType === "ACCOUNT_OPENING") {
+    return require("../../master/client_application/client_application.document").record(client, recordId);
+  }
   if (INVOICE_TYPE[docType]) {
     const { rows } = await client.query(
       "SELECT i.*, cm.name AS client_name, cm.niu AS client_niu, cm.rccm AS client_rccm " +

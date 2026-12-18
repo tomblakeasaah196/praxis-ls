@@ -406,8 +406,11 @@ module.exports = {
               -- A master-data change names itself (D1, audit A-05):
               -- "Client · Probe SARL · Status: Draft to Active", and opens
               -- the record it changes.
-              pcr.summary   AS subject,
-              COALESCE(at.open_url, CASE pcr.party_kind
+              -- An account opening (15590) names the company that applied.
+              COALESCE(pcr.summary, CASE WHEN ca.client_application_id IS NOT NULL
+                THEN 'Account opening · ' || ca.company_name || ' · ' || ca.ref END) AS subject,
+              COALESCE(at.open_url, CASE WHEN ca.client_application_id IS NOT NULL
+                THEN '/master/clients?application=' || ca.client_application_id::text END, CASE pcr.party_kind
                 WHEN 'client' THEN '/master/clients?focus=' || pcr.party_id::text
                 WHEN 'supplier' THEN '/master/suppliers?focus=' || pcr.party_id::text
                 WHEN 'corporate_entity' THEN '/master/corporate-entities/' || pcr.party_id::text
@@ -421,6 +424,7 @@ module.exports = {
          LEFT JOIN workflow      w  ON w.workflow_id       = at.workflow_id
          LEFT JOIN workflow_step ws ON ws.workflow_step_id = at.workflow_step_id
          LEFT JOIN party_change_request pcr ON at.entity_ref = 'party_change:' || pcr.change_request_id::text
+         LEFT JOIN client_application ca ON at.entity_ref = 'client_application:' || ca.client_application_id::text
          LEFT JOIN leave_request lr ON at.entity_ref = 'leave_allowance:' || lr.leave_request_id::text
          LEFT JOIN employee      e  ON e.employee_id = lr.employee_id
          LEFT JOIN LATERAL (

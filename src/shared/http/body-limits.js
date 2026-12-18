@@ -170,6 +170,27 @@ const RAISED = [
     why: "A website message's attachments: up to ten files, 20 MB in all.",
   },
   {
+    name: "account-opening-documents",
+    /* POST /api/tenant/public/account-opening/a/:token/documents (15590): one
+       paper an applicant attaches to the Account Opening Form, a register
+       extract, an ID or a power of attorney, scanned or photographed. The
+       DELETE of one carries no body and stays on the global parser. */
+    path: /^\/api\/(v\d+\/)?tenant\/public\/account-opening\/a\/[^/]+\/documents\/?$/,
+    limit: "15mb",
+    advertises: 10 * 1024 * 1024,
+    why: "An account opening paper, base64'd in a JSON body, up to 10 MB.",
+  },
+  {
+    name: "account-opening-signature",
+    /* POST /api/tenant/public/account-opening/a/:token/sign/complete (15590):
+       the drawn signature and the optional company stamp picture (1 MB) in one
+       body, which the 2 MB default could refuse. */
+    path: /^\/api\/(v\d+\/)?tenant\/public\/account-opening\/a\/[^/]+\/sign\/complete\/?$/,
+    limit: "4mb",
+    advertises: 1024 * 1024 + 300 * 1024,
+    why: "A drawn signature and a company stamp picture, base64'd together.",
+  },
+  {
     name: "profile-picture",
     /* POST /api/tenant/auth/avatar (My Security, Profile Picture).
 
