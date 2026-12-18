@@ -1,4 +1,5 @@
 import * as React from "react";
+import "./account-opening.css";
 import { cn } from "@/lib/cn";
 import { p } from "@/lib/base-path";
 import { dateFmt } from "@/lib/format";
@@ -564,7 +565,7 @@ function ToggleRow({ checked, onChange, label }: { checked: boolean; onChange: (
   const id = React.useId();
   return (
     <div className="flex items-center gap-3">
-      <Switch id={id} checked={checked} onChange={onChange} label={label} />
+      <Switch id={id} checked={checked} onChange={onChange} label={label} className="ao-switch" />
       <label htmlFor={id} className="cursor-pointer text-sm">
         {label}
       </label>
