@@ -122,7 +122,8 @@ describe("DocumentPage shows the real document", () => {
     pdfOf(1);
     open("EMPLOYMENT_CONTRACT");
     const details = await screen.findByRole("complementary", { name: "Document Details" });
-    expect(within(details).getAllByText("Awa Nkemelu").length).toBeGreaterThan(0);
+    // The panel can show before its facts arrive on a busy runner: wait for them.
+    expect((await within(details).findAllByText("Awa Nkemelu")).length).toBeGreaterThan(0);
     expect(within(details).getByText("Agent de transit")).toBeInTheDocument();
     // Day-first, as every date a person reads.
     expect(within(details).getByText(/^04 Jan\.? 2027$/)).toBeInTheDocument();
@@ -144,7 +145,7 @@ describe("DocumentPage shows the real document", () => {
     pdfOf(1);
     open("EMPLOYMENT_CONTRACT");
     const details = await screen.findByRole("complementary", { name: "Document Details" });
-    expect(within(details).getByText("A. Director, 10 Jun 2021")).toBeInTheDocument();
+    expect(await within(details).findByText("A. Director, 10 Jun 2021")).toBeInTheDocument();
     expect(within(details).getAllByText("On paper")).toHaveLength(2);
     expect(within(details).queryByText("Not yet")).toBeNull();
     expect(within(details).getByText("Signed on paper by Awa Nkemelu")).toBeInTheDocument();
