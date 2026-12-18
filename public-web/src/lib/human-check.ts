@@ -12,7 +12,7 @@
  * reason they cannot see.
  */
 
-export type HumanAction = "message" | "contact" | "quote" | "careers";
+export type HumanAction = "message" | "contact" | "quote" | "careers" | "account-opening";
 
 const tokens = new Map<HumanAction, string>();
 const listeners = new Map<HumanAction, Set<() => void>>();

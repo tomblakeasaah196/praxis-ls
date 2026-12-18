@@ -74,6 +74,10 @@ const PAGE_PATTERNS = [
   /^\/trust\/[^/]+\/?$/,
   /^\/legal\/impressum\/?$/,
   /^\/legal\/privacy\/?$/,
+  // The Account Opening Form (15620): the chooser, a company's form, an application's status.
+  /^\/open-account\/?$/,
+  /^\/open-account\/status\/[^/]+\/?$/,
+  /^\/open-account\/[^/]+\/?$/,
 ];
 
 /** Unprefixed routes the router answers on every host. */

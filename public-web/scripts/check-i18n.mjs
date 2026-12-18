@@ -107,6 +107,12 @@ const FEATURE_DICTS = [
     mount: "site.corridor",
   },
   {
+    // The Account Opening Form `/open-account/<token>` (15620): English,
+    // French, and German as the `de` subtree of both, like the Impressum.
+    file: path.join(SRC, "features/account-opening/account-opening-copy.ts"),
+    mount: "site.accountOpening",
+  },
+  {
     // The public quotation link `/q/<token>`, read only by a link holder.
     file: path.join(SRC, "features/quotation/quotation-copy.ts"),
     mount: "site.quotation",

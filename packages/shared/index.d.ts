@@ -1741,6 +1741,65 @@ export declare namespace costingRequest {
   const aiById: z.ZodTypeAny;
 }
 
+/**
+ * The Account Opening Form B2B (owner, 18/12/2026). See
+ * schemas/client-application.js.
+ */
+export type ClientApplicationLanguage = "en" | "fr" | "de";
+export type ClientApplicationStatus = "AWAITING_SIGNATURE" | "SUBMITTED" | "RETURNED" | "APPROVED" | "REJECTED";
+export type ClientApplicationDocumentKind = "REGISTER_EXTRACT" | "REPRESENTATIVE_ID" | "POWER_OF_ATTORNEY" | "SEPA_MANDATE" | "OTHER";
+export type ClientApplicationPaymentMethod = "TRANSFER" | "SEPA_DEBIT" | "PREPAYMENT" | "OTHER";
+export type ClientApplicationLangText = { en?: string; fr?: string; de?: string };
+export type ClientApplicationRule = {
+  kind: string;
+  label: Required<ClientApplicationLangText>;
+  regex: string | null;
+  placeholder: string;
+  required: boolean;
+  digitsOnly?: boolean;
+  authority?: { label: Required<ClientApplicationLangText>; placeholder: string; required: boolean } | null;
+};
+export type ClientApplicationFormSettings = {
+  is_enabled?: boolean;
+  declaration_eu?: ClientApplicationLangText;
+  declaration_other?: ClientApplicationLangText;
+  payment_note?: ClientApplicationLangText;
+  notify_emails?: string[];
+  sepa_creditor_id?: string | null;
+  terms_doc_key?: string | null;
+};
+
+export declare namespace clientApplication {
+  const LANGUAGES: ReadonlyArray<ClientApplicationLanguage>;
+  const STATUSES: ReadonlyArray<ClientApplicationStatus>;
+  const EDITABLE: ReadonlyArray<ClientApplicationStatus>;
+  const DOCUMENT_KINDS: ReadonlyArray<ClientApplicationDocumentKind>;
+  const PAYMENT_METHODS: ReadonlyArray<ClientApplicationPaymentMethod>;
+  const MAX_TERMS_DAYS: number;
+  const DOCUMENT_MAX_BYTES: number;
+  const DOCUMENT_TYPES: ReadonlyArray<string>;
+  const STAMP_MAX_BYTES: number;
+  const DEFAULT_DECLARATION_EU: Required<ClientApplicationLangText>;
+  const DEFAULT_DECLARATION_OTHER: Required<ClientApplicationLangText>;
+  const DEFAULT_PAYMENT_NOTE: Required<ClientApplicationLangText>;
+  function registerRules(country: string): { country: string; eu: boolean; register: ClientApplicationRule; tax: ClientApplicationRule[] };
+  function isEu(country: string): boolean;
+  function normalizeNumber(value: string, opts?: { digitsOnly?: boolean }): string;
+  function kindOf(rule: ClientApplicationRule, number: string): string | null;
+  function normalizeIban(value: string): string;
+  function ibanValid(value: string): boolean;
+  const formSettings: z.ZodType<ClientApplicationFormSettings, unknown>;
+  const returnForCorrections: z.ZodType<{ reason: string }, unknown>;
+  // Read by the API only.
+  const answers: z.ZodTypeAny;
+  const normalizeAnswers: (v: unknown) => unknown;
+  const submit: z.ZodTypeAny;
+  const documentUpload: z.ZodTypeAny;
+  const signStart: z.ZodTypeAny;
+  const signComplete: z.ZodTypeAny;
+  const listQuery: z.ZodTypeAny;
+}
+
 export type TreasuryTransferStatus =
   | "DRAFT" | "SUBMITTED" | "APPROVED" | "IN_TRANSIT" | "RECEIVED" | "REJECTED" | "CANCELLED";
 export type TreasuryTransferView = "to-approve" | "to-send" | "in-transit" | "all";

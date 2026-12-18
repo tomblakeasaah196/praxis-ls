@@ -50,7 +50,7 @@ Clients lists every company you bill, with the selected one's page beside the li
 | The list | Every client, by name, with its status: Draft, Active, Suspended, Deactivated or Archived. More than a page of clients pages at the bottom |
 | **New Client** | Opens the form to add a client ([Add a Client](#mdp-client-new)) |
 | The gear | Opens **Master Data Settings** ([Master Data Settings](#mdp-settings)) |
-| The ⋮ beside the gear | Holds **Import** ([Import Clients or Suppliers](#mdp-import)) |
+| The ⋮ beside the gear | Holds **To Review** with the number waiting ([Account Opening Applications](#mdp-applications)), **Import** ([Import Clients or Suppliers](#mdp-import)) and **Account Opening Form** ([The Account Opening Form](#mdp-account-opening)) |
 | The page | The selected client's page ([A Client's or Supplier's Page](#mdp-party-360)) |
 
 A link to a client from anywhere else, such as ⌘K, a notification or an approval, opens this screen on
@@ -471,6 +471,84 @@ Spend** and **Open POs**, and its **Overview** adds the **AVL Scorecard** and **
 | Enter a percentage between 0 and 100. | **Withholding Rate (%)** is out of range | Correct it |
 | Type the full number: a hidden value cannot be saved. | A bank number was left hidden while editing | Type the whole number |
 | Bank account added | The account is saved (TEST), or waits for approval (LIVE) | Nothing |
+
+## The Account Opening Form {#mdp-account-opening screen=/master/clients needs="MOD-03 create or MOD-03 edit"}
+
+A company that wants to open an account fills your Account Opening Form online, in English, French or
+German, and signs it with a code sent to its email. It becomes a client of the company whose link it
+used, **Pending Review**, and waits in **To Review** for its decision. The signatory receives the signed
+copy by email at once, with a link to follow the application.
+
+Each of your companies has its own link. The form asks for the company's details (the registration
+numbers its country uses), its billing and delivery addresses, its accounting and operations contacts,
+how it would like to pay, and its papers: always the register extract and the signatory's ID, and a
+power of attorney when the signatory is not the legal representative.
+
+Payment terms on the form are a request. The client is told they are agreed after your credit review.
+
+### Send the Form to a Company {#mdp-account-opening-share needs="MOD-03 create or MOD-03 edit"}
+
+1. Open [Master Data · Clients](/master/clients), press the ⋮ beside the gear and **Account Opening Form**.
+2. If you have more than one company, pick it under **Company**. The first time, press **Create Link**.
+3. Pick the **Language** of the email and press **Share by Email**. The message opens ready to send, with
+   its subject and the link: choose the mailbox to send from, add the addresses and send it.
+
+**Copy Link** copies the link to paste anywhere else. The company can still change the form's language
+itself. The same form opens from the open an account link on your website and on the client portal's sign-in
+page.
+
+### Print the Blank Form {#mdp-account-opening-print}
+
+For a company that wants paper, press **Print Blank Form** in the language picked. The form prints on
+your company's letterhead, with every section and the signature boxes. Once it is signed, its details are
+entered as a client the usual way ([Add a Client](#mdp-client-new)).
+
+### Settings of the Form {#mdp-account-opening-settings needs="MOD-03 edit"}
+
+On **Settings** in the same window:
+
+| Setting | What it does |
+|---|---|
+| **Who Is Told** | The addresses emailed each signed application, beside the people on its approval chain |
+| **SEPA Creditor ID** | With one, the form offers SEPA direct debit and the mandate is signed with it |
+| **Terms** | The website legal page the declaration's terms open |
+| **Payment Terms Line** | The sentence under the payment terms a company asks for, in each language |
+| **Declaration, EU Companies** and **Declaration, Other Companies** | What the signatory declares above the signature, in each language |
+
+Press **Save Settings**. **Accepting applications** pauses the link without changing it. **Replace Link**
+makes a new one: the old link stops working at once, and applications already started carry on.
+
+## Account Opening Applications {#mdp-applications screen=/master/clients needs="MOD-03 view"}
+
+Signed forms wait in **To Review** on [Master Data · Clients](/master/clients) (the ⋮ beside the gear).
+Who decides is set by the account opening approval chain in
+[Control · Approval Chains](/control/approval-chains). By default it is the CEO, who also sees each one in
+[Control · Approvals](/control/approvals).
+
+An application shows every answer, a warning when it **May already be a client** (with the records it
+resembles), the papers to download, and **Open Signed Copy**.
+
+### Decide an Application {#mdp-applications-decide}
+
+1. Open **To Review** and press the application, or open it from its approval or its email.
+2. Read it, open the papers, and check any **May already be a client**.
+3. Press one of:
+   - **Approve**: the client becomes **Active**, its bank account is saved, its main contact is invited
+     to the client portal and the company is told by email.
+   - **Decline**: give the reason, kept for your team. The company is told the application was not
+     accepted, without the reason.
+   - **Send Back**: say what needs correcting. The company is emailed it with its link, corrects the form
+     and signs it again (needs change rights on Clients).
+
+Approval may ask for what your company requires before a client is active ([Activate a Client or Supplier](#mdp-activate)).
+
+#### Messages You May See
+
+| Message | What it means | What to do |
+|---|---|---|
+| Nothing on this application is waiting for a decision. | It was decided, sent back or not signed yet | Close it and refresh **To Review** |
+| You raised this item. Confirm that you are deciding it as CEO. | You started the request yourself | Confirm as CEO, or leave it to another approver |
+| This workspace has no public website address yet, so the form has no link to send | The website is not set up | Print the blank form, or set up the website |
 
 ## Import Clients or Suppliers {#mdp-import screen=/master/clients/import needs="MOD-03 create, MOD-03 edit"}
 

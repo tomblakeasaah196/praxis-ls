@@ -449,6 +449,26 @@ const RESOLVERS = new Map(Object.entries({
       f("first_period", "Première retenue", "First deduction", dash(p.first_period)),
     ],
   }),
+
+  /**
+   * The Account Opening Form B2B (15620).
+   *
+   * WHO SCANS THIS: the applicant, our own desk, or an auditor checking that a
+   * client's file rests on an application the company really signed. Each
+   * needs to recognise the application: whose it is, who signed it, for which
+   * of our companies. The bank details, the contacts and the addresses are
+   * not published; the payload holds only the IBAN's digest anyway.
+   */
+  ACCOUNT_OPENING: (p) => ({
+    title: { fr: "Demande d'ouverture de compte", en: "Account Opening Form" },
+    fields: [
+      f("number", "Référence", "Reference", dash(p.number)),
+      f("company", "Société", "Company", dash(p.company && p.company.legal_name)),
+      f("supplier", "Fournisseur", "Supplier", dash(p.supplier)),
+      f("signatory", "Signataire", "Signatory", dash(p.signatory && [p.signatory.name, p.signatory.role].filter(Boolean).join(", "))),
+      f("revision", "Révision", "Revision", str(p.revision)),
+    ],
+  }),
 }));
 
 /** Doc types with a published summary. */

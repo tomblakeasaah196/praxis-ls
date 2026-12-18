@@ -766,6 +766,8 @@ function robots(origin, servesPublic, base, host) {
     "Disallow: " + paths.joinBase(base, "/proposals/"),
     "Disallow: " + paths.joinBase(base, "/profile/"),
     "Disallow: " + paths.joinBase(base, "/q/"),
+    // A company's form link and an application's own page (15620); the chooser stays open.
+    "Disallow: " + paths.joinBase(base, "/open-account/"),
     "Disallow: /portal/",
     "",
     "Sitemap: " + origin + "/sitemap.xml",

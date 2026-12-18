@@ -164,4 +164,32 @@ module.exports = {
     instalment_amount: 33334, last_instalment_amount: 33332,
     first_period: "2027-01", last_period: "2027-03",
   },
+
+  /*
+   * An Account Opening Form B2B (15620): a French client of the German
+   * company, as Timothee's paper form was written for. A payment term that is
+   * a string from the form ("30"), a delivery address of its own, and two
+   * papers, so the digest pins the documents' order and hashes.
+   */
+  ACCOUNT_OPENING: {
+    number: "AO-2026-0001", revision: 2, language: "fr", supplier: "Smart Logistics & Services UG",
+    company: {
+      legal_name: "Acme Transports SAS", trade_name: "Acme", legal_form: "SAS", country: "FR",
+      address: "12 rue du Port, 13002 Marseille, FR", register: "12345678900012", register_authority: "RCS Marseille",
+      tax: "FR12345678901", website: "www.acme.fr", phone: "+33491000000", email: "contact@acme.fr",
+      representative: "Claire Martin, Présidente",
+    },
+    billing_address: "Same as registered office",
+    delivery_address: "Quai 4, 13002 Marseille, FR",
+    invoice_email: "factures@acme.fr",
+    accounting: "Paul Petit, paul@acme.fr, +33491000001",
+    operations: "Lina Roy, lina@acme.fr",
+    services: ["Sea freight", "Customs clearance"],
+    notes: "",
+    payment: { method: "TRANSFER", method_other: "", terms_days: "30", bank_sha256: "c".repeat(64), bic: "BNPAFRPPXXX", bank_name: "BNP Paribas" },
+    signatory: { name: "Claire Martin", role: "Présidente", email: "claire@acme.fr", phone: "", legal_representative: true },
+    place: "Marseille",
+    declaration: "Le signataire certifie l'exactitude des renseignements fournis.",
+    documents: [{ kind: "REGISTER_EXTRACT", content_hash: "a".repeat(64) }, { kind: "REPRESENTATIVE_ID", content_hash: "b".repeat(64) }],
+  },
 };

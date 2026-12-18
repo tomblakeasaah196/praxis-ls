@@ -82,7 +82,7 @@ describe("the search as a whole is bounded", () => {
     const c = slowClient(1);
     const out = await service.search(c, { q: "people", allowed: new Set(["MOD-03"]), deadline: service.deadlineFrom() });
     expect(out.partial).toBeUndefined();
-    expect(out.groups.map((g) => g.type)).toEqual(["client", "contact"]);
+    expect(out.groups.map((g) => g.type).sort()).toEqual(["client", "client_application", "contact"]);
   });
 
   it("a provider Postgres cancelled at the end of the budget ends the search, partial", async () => {

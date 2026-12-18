@@ -283,8 +283,19 @@ const FIRST_PAINT_BUDGET_KB = 132.2;
  * so what it adds is the staff variant of the page, its two API calls and its
  * copy, about 0.5 kB gzipped. Nothing on the first-paint path moved. Measured
  * 228.1; two tenths over it.
+ *
+ * ── 228.3 → 252.3, FOR THE ACCOUNT OPENING FORM (15620) ─────────────────────
+ *
+ * A new public feature, not growth in an existing one: a company opens a client
+ * account online, in English, French or German, and signs it with an emailed
+ * code. Its route (13.8 kB) is the page, its status timeline and its copy in
+ * three languages, the German written once per tree as `legal-copy.ts` does;
+ * its wizard (10.1 kB) loads after the title has painted and reuses the quote
+ * wizard's stepper and draft, the portal's code entry and signature pad, and
+ * the site's upload row, rather than carrying its own. Nothing a visitor of any
+ * other page downloads moved. Measured 252.1; two tenths over it.
  */
-const DEFERRED_BUDGET_KB = 228.3;
+const DEFERRED_BUDGET_KB = 252.3;
 
 /**
  * What ONE route adds to the first paint: its own lazy chunk, plus everything
@@ -325,8 +336,19 @@ const DEFERRED_BUDGET_KB = 228.3;
  * is not in the entry, which had 0.3 kB of headroom. `quote-page` was already
  * at 15.5 kB, so it alone went 0.1 kB over. Half a kilobyte, so the headroom
  * stays thin and the next route that grows is refused by its own cost.
+ *
+ * ── RAISED AGAIN, 16.5 → 17, FOR CODE TWO WIZARDS SHARE ──────────────────
+ *
+ * The Account Opening Form (15620) reuses the quote wizard's `Stepper` and
+ * `use-wizard-draft` rather than copying them. Shared by two lazy routes, the
+ * two modules left `quote-wizard`'s chunk for one of their own: the same bytes,
+ * one more file, and 0.4 kB of compression the split loses. `quote-page` sat at
+ * exactly 16.5 kB, so it went over by that overhead alone, with nothing added to
+ * what its visitor sees. A copy of each module would have kept the number and
+ * cost the codebase two places to fix every bug. Half a kilobyte again, so the
+ * next route that grows is still refused by its own cost.
  */
-const ROUTE_OWN_BUDGET_KB = 16.5;
+const ROUTE_OWN_BUDGET_KB = 17;
 
 /**
  * Static `import`/`export ... from` specifiers only. A DYNAMIC import() is not an

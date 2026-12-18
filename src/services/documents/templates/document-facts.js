@@ -49,6 +49,7 @@ const TYPE_WORDS = {
   PAYSLIP: { en: "Payslip", fr: "Bulletin de paie" },
   EMPLOYMENT_CONTRACT: { en: "Contract", fr: "Contrat" },
   SALARY_ADVANCE_AGREEMENT: { en: "Salary advance", fr: "Avance sur salaire" },
+  ACCOUNT_OPENING: { en: "Account opening", fr: "Ouverture de compte" },
 };
 
 const asLang = (lang) => (lang === "fr" ? "fr" : "en");
@@ -56,6 +57,11 @@ const asLang = (lang) => (lang === "fr" ? "fr" : "en");
 /** The name of whoever the document is addressed to or about. */
 function partyName(docType, d = {}) {
   if (!d || typeof d !== "object") return null;
+  // An account opening's `supplier` is OUR company; the party is the applicant.
+  if (docType === "ACCOUNT_OPENING") {
+    const n = d.company && typeof d.company.legal_name === "string" ? d.company.legal_name.trim() : "";
+    return n || null;
+  }
   const p = d.parties && !Array.isArray(d.parties) ? d.parties : null;
   const candidates = [
     p && p.employee_name,

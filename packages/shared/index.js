@@ -50,6 +50,7 @@ const systemEmail = require("./rules/system-email");
 const quoteRequest = require("./schemas/quote-request");
 const lead = require("./schemas/lead");
 const costingRequest = require("./schemas/costing-request");
+const clientApplication = require("./schemas/client-application");
 const treasuryTransfer = require("./schemas/treasury-transfer");
 const quotation = require("./schemas/quotation");
 const search = require("./schemas/search");
@@ -241,6 +242,11 @@ exports.quoteRequest = quoteRequest;
 exports.lead = lead;
 // Costing requests (ENG-04): Sales asks Operations to price a request.
 exports.costingRequest = costingRequest;
+// The Account Opening Form B2B (owner, 18/12/2026): the answers a company signs
+// to become a client, the register and tax rules by country, and the staff
+// settings. The API parses with it and serves the rules to the website, which
+// does not depend on this package (public-web D-1).
+exports.clientApplication = clientApplication;
 // Treasury transfers (Transact restructure §7.2): the draft, its moves and the
 // receipt count, one definition for the Transfers screen and the API.
 exports.treasuryTransfer = treasuryTransfer;

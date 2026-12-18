@@ -38,6 +38,12 @@ const DOC_TYPES = {
   PAYMENT_RECEIPT:       { label: "Payment receipt",          module: "finance/smart_receivables",     moduleKey: "MOD-52" },
   QUOTATION:             { label: "Quotation",                module: "commercial/quotation",          moduleKey: "MOD-27" },
   /*
+   * The Account Opening Form B2B (15620): the answers a company signed to
+   * become a client, and the papers it sent with them. Read under Clients.
+   */
+  ACCOUNT_OPENING:          { label: "Account opening form",     module: "master/client_application",     moduleKey: "MOD-03" },
+  ACCOUNT_OPENING_DOCUMENT: { label: "Account opening document", module: "master/client_application",     moduleKey: "MOD-03" },
+  /*
    * Proposals became quotations in the Sales lean revamp (14542) and MOD-23
    * was retired (PR 7). The type stays so a proposal PDF filed or signed
    * before then still renders and verifies, under the quotation's module: a
@@ -334,6 +340,16 @@ const SIGNATURE_CEILING = Object.assign(Object.create(null), {
    * uploaded a scan, which is the one thing art. 75 does not accept.
    */
   SALARY_ADVANCE_AGREEMENT: { signable: true, allowsWet: false },
+  /*
+   * The Account Opening Form B2B (15620), signed by the applicant with a code
+   * sent to their email.
+   *
+   * NOT WET. Somebody who insists on paper prints the BLANK form (Clients ›
+   * Account Opening Form › Print), and the desk enters it; a scan posted back
+   * would record that a scan was uploaded, not that the signatory confirmed
+   * their own email, which is the evidence this form exists to collect.
+   */
+  ACCOUNT_OPENING:      { signable: true, allowsWet: false },
 });
 
 const NOT_SIGNABLE = Object.freeze({ signable: false, allowsWet: false });

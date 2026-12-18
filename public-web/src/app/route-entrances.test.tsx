@@ -52,6 +52,8 @@ const read = (rel: string) => readFileSync(join(SRC, rel), "utf8");
 const DOCUMENT_HEADER: Record<string, string> = {
   "features/quotation/quotation-page.tsx":
     "a priced document addressed to one recipient, reached by a token, answered and often printed. The server's one render is the document, the same HTML the PDF prints, so its own number and title are the entrance; a marketing plate, a badge pill or an accent word above it would be the site advertising over a quotation somebody is deciding whether to sign.",
+  "features/account-opening/account-opening-page.tsx":
+    "a form a company fills, signs with an emailed code and often prints, reached by the link the tenant shares; its follow-up page is that same application's status. Like the quotation, its title and the company it is addressed to are the entrance, under its own header with the language switch and the print button; a marketing plate above a form someone is signing would be the site advertising over a contract.",
   "features/insights/insight-page.tsx":
     "long-form, which §1.5 exempts in as many words — a reader who clicked an article wants an article. It opens with the date, the title and the byline, and §8.6's reading rail is its affordance. A marketing plate on an essay is how a serious piece starts reading as an advertisement.",
 };

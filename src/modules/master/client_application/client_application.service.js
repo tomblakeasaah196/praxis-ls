@@ -1,0 +1,901 @@
+/**
+ * The Account Opening Form B2B (owner, 18/12/2026; migration 15620).
+ *
+ * A company applies to become a client through its supplier's link, signs
+ * with a code sent to its email, and the Clients approval chain decides.
+ *
+ *   form        one per corporate entity: its general link and its settings
+ *               (the declaration and payment line in three languages, who
+ *               else is emailed, the SEPA creditor ID, the terms page).
+ *   create      a stranger saves the answers: AWAITING_SIGNATURE, with a
+ *               private follow-up link only they hold.
+ *   documents   they attach the papers section 4 asks for.
+ *   sign        the signature programme's code and mark (the same as a
+ *               quotation's), over the hash of the answers and the papers.
+ *   submitted   the company becomes a client in PENDING_REVIEW, its papers
+ *               are filed on it, the clients it resembles are noted, and the
+ *               `client.account_opening` chain starts (CEO by default).
+ *   approved    the client is ACTIVE, its papers verified, its IBAN filed,
+ *               and its signatory invited to the client portal.
+ *   returned    back to the applicant with a reason, to correct and sign again.
+ *   rejected    the pending client is removed (or deactivated, if anything
+ *               was already raised against it) and the applicant is told.
+ *
+ * Every email goes out after the change commits, from the worker
+ * (client_application.mail.js), stamped as it leaves so a retry never sends
+ * twice; a mail failure never costs an application.
+ *
+ * THE PUBLIC CALLS ARE PINNED TO LIVE by their routes. Every refusal a
+ * stranger can provoke with a token is the same 404, so nothing can be
+ * enumerated.
+ */
+"use strict";
+
+const crypto = require("crypto");
+const { clientApplication: shared } = require("@praxis/shared");
+const legalForms = require("@praxis/shared/data/legal-forms");
+const countries = require("@praxis/shared/data/countries");
+const repo = require("./client_application.repo");
+const rules = require("./client_application.rules");
+const document = require("./client_application.document");
+const events = require("./client_application.events");
+const { emitEvent, audit, resolveActorId } = require("../../../shared/events/emit");
+const { AppError } = require("../../../utils/errors");
+const { atomically } = require("../../../shared/db/tx");
+const { logger } = require("../../../config/logger");
+const { config } = require("../../../config/env");
+
+const notFound = () => new AppError("NOT_FOUND", "This link is no longer active. Please ask for a new one.", 404);
+
+/* ── The follow-up link ───────────────────────────────────────────────────────
+ *
+ * The applicant's private link is DERIVED, not random: an HMAC of the
+ * application's id under the server's secret. Only its SHA-256 is stored, as
+ * the careers and papers links store theirs, so a database read alone opens
+ * nothing; and the worker can put the same link in every later email (sent
+ * back, approved) without ever having kept the plaintext.
+ */
+function followToken(applicationId) {
+  const secret = String(config.JWT_ACCESS_SECRET || "");
+  if (secret.length < 16) throw new AppError("SERVER_MISCONFIGURED", "The server cannot issue links right now.", 503);
+  return crypto.createHmac("sha256", secret).update(`account-opening:${applicationId}`).digest("base64url");
+}
+
+/* ── The form (staff) ─────────────────────────────────────────────────────── */
+
+/** Every company the form can speak for, with its form's settings when it has one. */
+async function companies(client) {
+  return (await repo.companies(client)).map((r) => ({
+    entity_id: r.entity_id,
+    code: r.code,
+    legal_name: r.legal_name,
+    trading_name: r.trading_name,
+    country_code: r.country_code,
+    default_language: r.default_language,
+    has_form: Boolean(r.link_token),
+    link_token: r.link_token || null,
+    is_enabled: r.link_token ? r.is_enabled !== false : null,
+    settings: r.link_token
+      ? {
+        declaration_eu: r.declaration_eu || {},
+        declaration_other: r.declaration_other || {},
+        payment_note: r.payment_note || {},
+        notify_emails: r.notify_emails || [],
+        sepa_creditor_id: r.sepa_creditor_id || null,
+        terms_doc_key: r.terms_doc_key || null,
+      }
+      : null,
+  }));
+}
+
+/** The company's form, made on first use with a fresh link. */
+async function ensureForm(client, { entityId, actor = {} }) {
+  const existing = await repo.form(client, entityId);
+  if (existing) return existing;
+  const { rows } = await client.query("SELECT entity_id FROM corporate_entity WHERE entity_id = $1", [entityId]);
+  if (!rows[0]) throw new AppError("NOT_FOUND", "Company not found", 404);
+  const row = await repo.insertForm(client, {
+    entity_id: entityId,
+    link_token: rules.newLinkToken(),
+    updated_by: await resolveActorId(client, actor.user_id),
+  });
+  await audit(client, { actorUserId: actor.user_id || null, action: events.FORM_CREATED, moduleKey: events.MODULE, entityRef: `corporate_entity:${entityId}`, after: { link: "created" } });
+  return row;
+}
+
+/** Save a company's settings. The wording is the company's; the defaults fill what it leaves out. */
+async function updateForm(client, { entityId, data, actor = {} }) {
+  return atomically(client, async () => {
+    const before = await ensureForm(client, { entityId, actor });
+    const patch = { updated_by: await resolveActorId(client, actor.user_id) };
+    for (const key of ["is_enabled", "declaration_eu", "declaration_other", "payment_note", "notify_emails", "sepa_creditor_id", "terms_doc_key"]) {
+      if (data[key] !== undefined) patch[key] = data[key];
+    }
+    const row = await repo.updateForm(client, entityId, patch);
+    await audit(client, {
+      actorUserId: actor.user_id || null, action: events.FORM_UPDATED, moduleKey: events.MODULE, entityRef: `corporate_entity:${entityId}`,
+      before: { ...before, link_token: undefined }, after: { ...row, link_token: undefined },
+    });
+    return row;
+  });
+}
+
+/** A new link: every copy of the old one stops working at once. */
+async function rotateLink(client, { entityId, actor = {} }) {
+  return atomically(client, async () => {
+    await ensureForm(client, { entityId, actor });
+    const row = await repo.updateForm(client, entityId, { link_token: rules.newLinkToken(), updated_by: await resolveActorId(client, actor.user_id) });
+    await audit(client, { actorUserId: actor.user_id || null, action: events.LINK_ROTATED, moduleKey: events.MODULE, entityRef: `corporate_entity:${entityId}`, after: { link: "rotated" } });
+    return row;
+  });
+}
+
+/* ── The public form ──────────────────────────────────────────────────────── */
+
+/** The form a public link opens, or the uniform 404 (unknown, switched off, company gone). */
+async function openForm(client, token) {
+  if (!rules.LINK_RE.test(String(token || ""))) throw notFound();
+  const form = await repo.formByToken(client, token);
+  if (!form || form.is_enabled === false || form.entity_active === false) throw notFound();
+  return form;
+}
+
+/**
+ * What the website needs to draw the form: the company it speaks for (its
+ * letterhead is the company's own, fetched by the page), the words in each
+ * language, which payment methods are offered, the countries with their
+ * calling codes, and where the terms are. An allow-list: nothing else of the
+ * form row leaves the server.
+ */
+async function publicConfig(client, { token }) {
+  return configOf(await openForm(client, token));
+}
+
+/** The same configuration for an application's own page (a returned one may be corrected even if the link was switched off). */
+async function configForEntity(client, entityId) {
+  const { rows } = await client.query(
+    `SELECT f.*, e.legal_name AS entity_name, e.trading_name AS entity_trading_name, e.country_code AS entity_country,
+            e.default_language AS entity_language
+       FROM corporate_entity e LEFT JOIN client_application_form f ON f.entity_id = e.entity_id
+      WHERE e.entity_id = $1`,
+    [entityId],
+  );
+  return rows[0] ? configOf(rows[0]) : null;
+}
+
+/**
+ * The companies whose form is open, for the website's "Open an Account"
+ * button: their names and their (public) links, nothing else.
+ */
+async function openForms(client) {
+  const { rows } = await client.query(
+    `SELECT f.link_token, e.legal_name, e.trading_name, e.country_code
+       FROM client_application_form f
+       JOIN corporate_entity e ON e.entity_id = f.entity_id
+      WHERE f.is_enabled AND e.is_active IS NOT FALSE
+      ORDER BY e.legal_name`,
+  );
+  return rows.map((r) => ({ token: r.link_token, name: r.trading_name || r.legal_name, legal_name: r.legal_name, country_code: r.country_code }));
+}
+
+function configOf(form) {
+  const words = (fn) => Object.fromEntries(rules.LANGS.map((l) => [l, fn(l)]));
+  return {
+    company: {
+      name: form.entity_trading_name || form.entity_name,
+      legal_name: form.entity_name,
+      country_code: form.entity_country,
+      default_language: rules.langOf(form.entity_language),
+    },
+    languages: rules.LANGS,
+    payment_methods: rules.methodsFor(form),
+    max_terms_days: shared.MAX_TERMS_DAYS,
+    payment_note: words((l) => rules.paymentNoteFor(form, l)),
+    declaration: {
+      eu: words((l) => rules.pick(form.declaration_eu, shared.DEFAULT_DECLARATION_EU, l)),
+      other: words((l) => rules.pick(form.declaration_other, shared.DEFAULT_DECLARATION_OTHER, l)),
+    },
+    sepa: form.sepa_creditor_id ? { creditor_id: form.sepa_creditor_id, mandate: words((l) => sepaMandateText(form.entity_name, form.sepa_creditor_id, l)) } : null,
+    terms_doc_key: form.terms_doc_key || null,
+    countries: countries.CATALOGUE.map((c) => ({ code: c.code, phone: c.phone, eu: shared.isEu(c.code) })),
+    documents: { max_bytes: shared.DOCUMENT_MAX_BYTES, types: shared.DOCUMENT_TYPES, stamp_max_bytes: shared.STAMP_MAX_BYTES },
+  };
+}
+
+/** The register and tax fields for one country, and its legal forms. */
+async function countryRules(client, { token, country }) {
+  await openForm(client, token);
+  return rulesFor(country);
+}
+
+/** The same, for an application's own page. */
+async function followCountryRules(client, { token, country }) {
+  await byFollow(client, token);
+  return rulesFor(country);
+}
+
+function rulesFor(country) {
+  const code = String(country || "").toUpperCase();
+  if (!/^[A-Z]{2}$/.test(code)) throw new AppError("VALIDATION_ERROR", "Choose a country", 422, { country: ["Choose a country"] });
+  const r = shared.registerRules(code);
+  return {
+    country: code,
+    eu: r.eu,
+    register: r.register,
+    tax: r.tax[0],
+    legal_forms: legalForms.forCountry(code).slice(0, 400).map((f) => ({ key: f.key, abbreviation: f.abbreviation || null, name: f.name })),
+  };
+}
+
+/**
+ * The SEPA Core mandate wording (EPC's), signed with the form when the
+ * applicant chooses direct debit: the mandate section 4 of the paper form
+ * asked them to send separately is part of what they sign here.
+ */
+function sepaMandateText(creditor, creditorId, lang) {
+  const l = rules.langOf(lang);
+  if (l === "fr") {
+    return `En signant ce formulaire de mandat, vous autorisez ${creditor} (identifiant créancier SEPA ${creditorId}) à envoyer des instructions à votre banque pour débiter votre compte, et votre banque à débiter votre compte conformément aux instructions de ${creditor}. Vous bénéficiez du droit d'être remboursé par votre banque selon les conditions décrites dans la convention que vous avez passée avec elle. Une demande de remboursement doit être présentée dans les 8 semaines suivant la date de débit de votre compte.`;
+  }
+  if (l === "de") {
+    return `Ich ermächtige ${creditor} (Gläubiger-Identifikationsnummer ${creditorId}), Zahlungen von meinem Konto mittels Lastschrift einzuziehen. Zugleich weise ich mein Kreditinstitut an, die von ${creditor} auf mein Konto gezogenen Lastschriften einzulösen. Hinweis: Ich kann innerhalb von acht Wochen, beginnend mit dem Belastungsdatum, die Erstattung des belasteten Betrages verlangen. Es gelten dabei die mit meinem Kreditinstitut vereinbarten Bedingungen.`;
+  }
+  return `By signing this mandate form, you authorise ${creditor} (SEPA creditor identifier ${creditorId}) to send instructions to your bank to debit your account, and your bank to debit your account in accordance with the instructions from ${creditor}. As part of your rights, you are entitled to a refund from your bank under the terms and conditions of your agreement with your bank. A refund must be claimed within 8 weeks starting from the date on which your account was debited.`;
+}
+
+/** The wording frozen on an application when its answers are saved. */
+function frozenWords(form, answers) {
+  const lang = answers.language;
+  let declaration = rules.declarationFor(form, answers.company.country_code, lang);
+  if (answers.payment.method === "SEPA_DEBIT" && form.sepa_creditor_id) {
+    declaration = `${declaration}\n\n${sepaMandateText(form.entity_name, form.sepa_creditor_id, lang)}`;
+  }
+  return {
+    supplier_name: form.entity_name,
+    declaration_text: declaration.slice(0, 2000),
+    payment_note_text: rules.paymentNoteFor(form, lang).slice(0, 1000),
+  };
+}
+
+/** The answers as the shared schema files them, with the payment choice checked against the form. */
+function acceptAnswers(form, answers) {
+  const a = shared.normalizeAnswers(answers);
+  if (!rules.methodsFor(form).includes(a.payment.method)) {
+    throw new AppError("VALIDATION_ERROR", "This payment method is not offered", 422, { "payment.method": ["Choose another payment method"] });
+  }
+  return a;
+}
+
+/** A stranger saves the answers: a new application, waiting for its signature. */
+async function create(client, { token, answers }) {
+  const form = await openForm(client, token);
+  const a = acceptAnswers(form, answers);
+  return atomically(client, async () => {
+    const id = crypto.randomUUID();
+    const link = followToken(id);
+    const row = await repo.insert(client, {
+      // The id the follow link is derived from, chosen here so the link and the row agree.
+      client_application_id: id,
+      ref: await repo.nextRef(client),
+      entity_id: form.entity_id,
+      status: "AWAITING_SIGNATURE",
+      language: a.language,
+      answers: a,
+      company_name: a.company.legal_name,
+      country_code: a.company.country_code,
+      signatory_name: a.signatory.full_name,
+      signatory_email: a.signatory.email,
+      follow_token_hash: rules.hashToken(link),
+      ...frozenWords(form, a),
+    });
+    await emitEvent(client, { eventTypeKey: events.STARTED, moduleKey: events.MODULE, entityRef: rules.entityRef(id), actorUserId: null });
+    await audit(client, { actorUserId: null, action: events.STARTED, moduleKey: events.MODULE, entityRef: rules.entityRef(id), after: { ref: row.ref, company: a.company.legal_name, entity_id: form.entity_id } });
+    return { reference: row.ref, follow_token: link, status: "AWAITING_SIGNATURE" };
+  });
+}
+
+/** The application a follow-up link opens, or the uniform 404. */
+async function byFollow(client, token) {
+  if (!rules.FOLLOW_RE.test(String(token || ""))) throw notFound();
+  const app = await repo.byFollowHash(client, rules.hashToken(token));
+  if (!app) throw notFound();
+  return app;
+}
+
+/**
+ * What the applicant's own page shows: an allow-list. Their answers come back
+ * only while they may still change them; after that the page shows where the
+ * application stands, the signed copy, and the portal once approved.
+ */
+async function followView(client, { token }) {
+  const app = await byFollow(client, token);
+  const docs = await repo.documents(client, app.client_application_id);
+  const editable = rules.EDITABLE.has(app.status);
+  return {
+    reference: app.ref,
+    status: app.status,
+    language: app.language,
+    revision: app.revision,
+    company_name: app.company_name,
+    supplier_name: app.supplier_name,
+    signatory_email: app.signatory_email,
+    answers: editable ? app.answers : null,
+    documents: docs.map((d) => ({ id: d.application_document_id, kind: d.kind, name: d.original_name, size: d.byte_size })),
+    returned_reason: app.status === "RETURNED" ? app.returned_reason : null,
+    created_at: app.created_at,
+    signed_at: app.signed_at,
+    submitted_at: app.submitted_at,
+    returned_at: app.returned_at,
+    decided_at: app.decided_at,
+    can_edit: editable,
+    can_download: Boolean(app.signed_at),
+    // What the form needs to be corrected or finished here.
+    config: editable ? await configForEntity(client, app.entity_id) : null,
+  };
+}
+
+/** The applicant corrects their answers (before signing, or after we sent it back). */
+async function updateAnswers(client, { token, answers }) {
+  const app = await byFollow(client, token);
+  if (!rules.EDITABLE.has(app.status)) throw new AppError("APPLICATION_LOCKED", "This application has been signed and can no longer be changed.", 409);
+  // The company's current settings, under the name it had when the application began.
+  const formRow = { ...((await repo.form(client, app.entity_id)) || {}), entity_name: app.supplier_name };
+  const a = acceptAnswers(formRow, answers);
+  const frozen = frozenWords(formRow, a);
+  await repo.update(client, app.client_application_id, {
+    answers: a,
+    language: a.language,
+    company_name: a.company.legal_name,
+    country_code: a.company.country_code,
+    signatory_name: a.signatory.full_name,
+    signatory_email: a.signatory.email,
+    ...frozen,
+  });
+  return followView(client, { token });
+}
+
+/** One paper for section 4. Filed in the vault at once, PENDING until we have looked. */
+async function addDocument(client, { token, kind, filename, dataUrl, slug }) {
+  const app = await byFollow(client, token);
+  if (!rules.EDITABLE.has(app.status)) throw new AppError("APPLICATION_LOCKED", "This application has been signed and can no longer be changed.", 409);
+  const vault = require("../../vault/document_vault/document_vault.service");
+  return atomically(client, async () => {
+    const stored = await vault.createDocument(client, {
+      dataUrl, docType: "ACCOUNT_OPENING_DOCUMENT", entityRef: rules.entityRef(app.client_application_id),
+      originalName: String(filename || "").slice(0, 200) || null, maxBytes: shared.DOCUMENT_MAX_BYTES,
+      allowedTypes: shared.DOCUMENT_TYPES, sniff: true, status: "PENDING", slug, actor: { user_id: null },
+    });
+    const row = await repo.addDocument(client, {
+      applicationId: app.client_application_id, kind, docId: stored.doc_id, originalName: filename,
+      contentType: stored.content_type || null, byteSize: stored.byte_size || null,
+    });
+    return { id: row.application_document_id, kind: row.kind, name: row.original_name };
+  });
+}
+
+async function removeDocument(client, { token, documentId }) {
+  const app = await byFollow(client, token);
+  if (!rules.EDITABLE.has(app.status)) throw new AppError("APPLICATION_LOCKED", "This application has been signed and can no longer be changed.", 409);
+  if (!/^[0-9a-f-]{36}$/i.test(String(documentId || ""))) throw notFound();
+  const removed = await repo.removeDocument(client, { applicationId: app.client_application_id, documentId });
+  if (!removed) throw notFound();
+  return { removed: true };
+}
+
+/** Which papers the answers call for, and which of them are still missing. */
+function missingPapers(answers, docs) {
+  const have = new Set(docs.map((d) => d.kind));
+  const need = ["REGISTER_EXTRACT", "REPRESENTATIVE_ID"];
+  if (answers.signatory && answers.signatory.is_legal_representative === false) need.push("POWER_OF_ATTORNEY");
+  return need.filter((k) => !have.has(k));
+}
+
+/* ── Signing ──────────────────────────────────────────────────────────────── */
+
+let kitOnce = null;
+function kit() {
+  if (!kitOnce) {
+    const { signingKit } = require("../../portal/portal_signing");
+    kitOnce = signingKit({
+      docType: "ACCOUNT_OPENING",
+      refOf: rules.docRef,
+      senderOf: async (c, row) => {
+        const id = await repo.senderFor(c, row.entity_id);
+        if (!id) throw new AppError("NO_SENDER", "Online signing is not available right now. Please contact us by email.", 409);
+        return id;
+      },
+    });
+  }
+  return kitOnce;
+}
+
+/** The signatory as the signature programme sees them: their name, their own email. */
+const signerOf = (app) => ({ email: String(app.signatory_email), full_name: String(app.signatory_name).slice(0, 200), portal_user_id: null });
+
+/** Signing, step 1: every paper the answers call for is attached, then the code goes out. */
+async function signStart(client, { token, tenantName = "" }) {
+  const app = await byFollow(client, token);
+  if (!rules.EDITABLE.has(app.status)) throw new AppError("APPLICATION_LOCKED", "This application is already signed.", 409);
+  const missing = missingPapers(app.answers, await repo.documents(client, app.client_application_id));
+  if (missing.length) {
+    throw new AppError("DOCUMENTS_MISSING", "Attach the documents the form asks for before signing.", 422, { documents: missing });
+  }
+  const out = await kit().start(client, {
+    row: app, id: app.client_application_id, me: signerOf(app), lang: app.language, tenantName,
+    sourceRef: `account_opening_signatory:${app.client_application_id}`,
+  });
+  await audit(client, { actorUserId: null, action: events.SIGN_STARTED, moduleKey: events.MODULE, entityRef: rules.entityRef(app.client_application_id), after: { by: app.signatory_email, revision: app.revision } });
+  return out;
+}
+
+async function signResend(client, { token, tenantName = "" }) {
+  const app = await byFollow(client, token);
+  if (!rules.EDITABLE.has(app.status)) throw new AppError("APPLICATION_LOCKED", "This application is already signed.", 409);
+  return kit().resend(client, { id: app.client_application_id, me: { email: String(app.signatory_email) }, lang: app.language, tenantName });
+}
+
+/**
+ * Signing, step 2: the stamp (optional), the code and the mark. Signed, the
+ * application is SUBMITTED and the client is made (`afterSigned`).
+ */
+async function signComplete(client, opts) {
+  // The signature and the submission are one fact: neither commits without the other.
+  return atomically(client, () => signCompleteIn(client, opts));
+}
+
+async function signCompleteIn(client, { token, code, presetCode, markImageB64 = null, stampImageB64 = null, ip = null, userAgent = null, origin = null, slug = null }) {
+  const app = await byFollow(client, token);
+  if (!rules.EDITABLE.has(app.status)) throw new AppError("APPLICATION_LOCKED", "This application is already signed.", 409);
+  if (stampImageB64) {
+    const vault = require("../../vault/document_vault/document_vault.service");
+    const dataUrl = String(stampImageB64).startsWith("data:") ? stampImageB64 : `data:image/png;base64,${stampImageB64}`;
+    const stored = await vault.createDocument(client, {
+      dataUrl, docType: "ACCOUNT_OPENING_DOCUMENT", entityRef: rules.entityRef(app.client_application_id),
+      originalName: "stamp.png", maxBytes: shared.STAMP_MAX_BYTES, allowedTypes: ["image/png", "image/jpeg", "image/webp"],
+      sniff: true, status: "PENDING", slug, actor: { user_id: null },
+    });
+    await repo.update(client, app.client_application_id, { stamp_doc_id: stored.doc_id });
+  }
+  const signed = await kit().sign(client, {
+    id: app.client_application_id, me: signerOf(app), code, presetCode, fullName: app.signatory_name,
+    partyRole: app.answers && app.answers.signatory ? app.answers.signatory.role : null,
+    markImageB64, ip, userAgent, lang: app.language, origin, slug,
+  });
+  const after = await afterSigned(client, { applicationId: app.client_application_id, verifyCode: signed.verify_code || null });
+  return { signed: true, reference: after.ref, status: after.status };
+}
+
+/* ── After signing: the client, the papers, the chain ─────────────────────── */
+
+/** The client record an application makes, as client_master.create takes it. */
+function clientData(app) {
+  const a = app.answers;
+  const c = a.company;
+  const office = c.registered_address;
+  return {
+    entity_id: app.entity_id,
+    name: c.trade_name || c.legal_name,
+    legal_name: c.legal_name,
+    trading_name: c.trade_name || null,
+    country_code: c.country_code,
+    tax_residency_country: c.country_code,
+    email: c.email || a.invoice_email,
+    phone: c.phone || null,
+    website: c.website || null,
+    address: [office.line1, office.line2].filter(Boolean).join(", "),
+    city: office.city,
+    default_language: a.language === "fr" ? "fr" : "en",
+    notes: rules.clientNotes(app),
+    registration_status: "PENDING_REVIEW",
+    registrations: rules.registrationsOf(a),
+    primary_contact: {
+      name: a.signatory.full_name,
+      title: a.signatory.role,
+      email: a.signatory.email,
+      phone: a.signatory.phone || null,
+      role_tags: ["PORTAL_ADMIN", ...(a.signatory.is_legal_representative ? ["LEGAL"] : [])],
+      language: a.language === "fr" ? "fr" : "en",
+    },
+    primary_address: { line1: office.line1, line2: office.line2 || null, city: office.city, postal_code: office.postal_code, country_code: office.country_code, type: "REGISTERED" },
+  };
+}
+
+/** The contacts and addresses beyond the primary ones, each where the 360 shows it. */
+async function writeExtras(client, clientId, app) {
+  const a = app.answers;
+  const lang = a.language === "fr" ? "fr" : "en";
+  const addContact = (name, title, email, phone, tags) => client.query(
+    `INSERT INTO client_contact (client_id, name, title, email, phone, role_tags, language, is_primary)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, false)`,
+    [clientId, name, title, email || null, phone || null, tags, lang],
+  );
+  const acc = a.contacts.accounting;
+  const ops = a.contacts.operations;
+  await addContact(acc.name, "Accounting", acc.email, acc.phone, ["BILLING", "ACCOUNTS_PAYABLE"]);
+  if (String(ops.email).toLowerCase() !== String(acc.email).toLowerCase() || ops.name !== acc.name) {
+    await addContact(ops.name, "Operations", ops.email, ops.phone, ["OPERATIONS"]);
+  }
+  if (a.invoice_email && ![acc.email, ops.email].map((x) => String(x).toLowerCase()).includes(String(a.invoice_email).toLowerCase())) {
+    await addContact("Invoices", "Invoice mailbox", a.invoice_email, null, ["BILLING"]);
+  }
+  const rep = a.company.legal_representative;
+  const repName = [rep.first_name, rep.last_name].filter(Boolean).join(" ");
+  if (!a.signatory.is_legal_representative && repName) await addContact(repName, rep.role, null, null, ["LEGAL"]);
+  const addAddress = (x, type) => client.query(
+    `INSERT INTO client_address (client_id, line1, line2, city, postal_code, country_code, type, is_primary)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, false)`,
+    [clientId, x.line1, x.line2 || null, x.city, x.postal_code, x.country_code, type],
+  );
+  if (a.billing && !a.billing.same_as_registered && a.billing.address) await addAddress(a.billing.address, "BILLING");
+  if (a.delivery && !a.delivery.same_as_registered && a.delivery.address) await addAddress(a.delivery.address, "DELIVERY");
+}
+
+/** Section 4's papers, filed on the client's Documents, waiting for their check. */
+// The register extract is the client-side "Business Licence / RCCM" (a K-bis,
+// a Handelsregisterauszug, an RCCM): the type the register's activation rule
+// asks for. TRADE_REGISTER is the same paper for one of OUR companies.
+const PAPER_TYPE = { REGISTER_EXTRACT: "BUSINESS_LICENSE", REPRESENTATIVE_ID: "IDENTIFICATION", POWER_OF_ATTORNEY: "POWER_OF_ATTORNEY", SEPA_MANDATE: "OTHER", OTHER: "OTHER" };
+async function filePapers(client, clientId, docs) {
+  for (const d of docs) {
+    const typeId = await repo.documentTypeId(client, PAPER_TYPE[d.kind] || "OTHER");
+    await client.query(
+      `INSERT INTO client_document (client_id, document_type_id, vault_id, scan_status, verification_status, content_hash)
+       VALUES ($1, $2, $3, 'SCANNED', 'PENDING', $4)`,
+      [clientId, typeId, d.doc_id, d.content_hash || null],
+    );
+  }
+}
+
+/**
+ * The pending client of an application that is being signed again: removed
+ * when nothing was raised against it yet (a corrected application makes a
+ * fresh one), otherwise kept and left for the approver to reconcile.
+ */
+async function retirePendingClient(client, clientId) {
+  const discardRepo = require("../client_master/client_master.discard.repo");
+  const counts = await discardRepo.history(client, clientId);
+  const busy = Object.values(counts).some((n) => Number(n) > 0);
+  if (busy) return false;
+  const { rows } = await client.query("SELECT registration_status FROM client_master WHERE client_id = $1", [clientId]);
+  if (!rows[0]) return true;
+  if (rows[0].registration_status !== "PENDING_REVIEW" && rows[0].registration_status !== "DRAFT") return false;
+  // The register's own discard takes DRAFT only, and snapshots everything it removes.
+  await client.query("UPDATE client_master SET registration_status = 'DRAFT' WHERE client_id = $1", [clientId]);
+  await require("../client_master/client_master.service").discard(client, { id: clientId, actor: {} });
+  return true;
+}
+
+async function afterSigned(client, { applicationId, verifyCode = null }) {
+  return atomically(client, async () => {
+    const app = await repo.lock(client, applicationId);
+    if (!app || !rules.canMove(app.status, "SUBMITTED")) throw new AppError("APPLICATION_LOCKED", "This application is already signed.", 409);
+    const docs = await repo.documents(client, applicationId);
+    const data = clientData(app);
+
+    // Who it resembles, before it exists (so it cannot resemble itself).
+    let matches = [];
+    try {
+      const dedup = require("../_shared/dedup.service");
+      const out = await dedup.findDuplicates(client, {
+        kind: "client",
+        input: { name: data.name, legal_name: data.legal_name, email: data.email, phone: data.phone, registrations: data.registrations },
+        excludeId: app.client_id || null,
+      });
+      matches = out.candidates || [];
+    } catch (err) {
+      logger.warn({ err: err && err.message, applicationId }, "[account-opening] duplicate check failed; the approver is not shown matches");
+    }
+
+    let clientId = app.client_id;
+    if (clientId && !(await retirePendingClient(client, clientId))) {
+      // Kept: something was raised against it while it was back with the applicant.
+    } else {
+      const created = await require("../client_master/client_master.service").create(client, { data, actor: {}, enforceRequired: false });
+      clientId = created.client_id;
+      await writeExtras(client, clientId, app);
+      await filePapers(client, clientId, docs);
+    }
+
+    const updated = await repo.update(client, applicationId, {
+      status: "SUBMITTED",
+      signed_at: new Date(),
+      submitted_at: new Date(),
+      client_id: clientId,
+      possible_matches: matches,
+      returned_reason: null,
+      // A new signature is a new set of emails.
+      signed_copy_sent_at: null,
+      team_notified_at: null,
+      decision_mail_sent_at: null,
+    });
+
+    const ref = rules.entityRef(applicationId);
+    await emitEvent(client, { eventTypeKey: events.SUBMITTED, moduleKey: events.MODULE, entityRef: ref, actorUserId: null, payload: { client_id: clientId } });
+    await audit(client, {
+      actorUserId: null, action: events.SUBMITTED, moduleKey: events.MODULE, entityRef: ref,
+      after: { ref: app.ref, client_id: clientId, revision: app.revision, verify_code: verifyCode, possible_matches: matches.length },
+    });
+    await startDecision(client, updated);
+    return updated;
+  });
+}
+
+/**
+ * The decision: the company's `client.account_opening` chain (CEO by
+ * default). A company that turned approval off for it gets the client at
+ * once; one whose chain is gone gets a decision on the record, gated by the
+ * Clients `approve` grant, so it never waits where nobody looks.
+ */
+async function startDecision(client, app) {
+  const ref = rules.entityRef(app.client_application_id);
+  const { rows } = await client.query("SELECT approval_needed FROM event_type WHERE key = $1", [events.APPROVAL_EVENT]);
+  if (rows[0] && rows[0].approval_needed === false) {
+    await approve(client, { id: app.client_application_id, actor: {} });
+    return;
+  }
+  const executor = require("../../../services/workflow/executor");
+  await executor.start(client, {
+    eventTypeKey: events.APPROVAL_EVENT, entityRef: ref, actorUserId: null,
+    fallback: { moduleKey: events.MODULE, action: "approve", label: `Account opening ${app.ref}` },
+  });
+  // Open takes the decider to the application, on its company's Clients page.
+  await client.query(
+    "UPDATE approval_task SET open_url = $2 WHERE entity_ref = $1 AND status = 'PENDING' AND open_url IS NULL",
+    [ref, `/master/clients?application=${app.client_application_id}`],
+  );
+}
+
+/* ── The decisions ────────────────────────────────────────────────────────── */
+
+const isLiveConnection = (client) => client && client[Symbol.for("praxis.conn.env")] !== "sandbox";
+
+/**
+ * Approved: the client is ACTIVE with its papers verified (approving the
+ * application is the check of the papers it carried), its IBAN filed, and its
+ * signatory given the client portal. The register's own activation rule still
+ * applies: a company that requires more before a client is activated is told
+ * what, and the approval waits rather than half-applying.
+ */
+async function approve(client, { id, actor = {} }) {
+  return atomically(client, async () => {
+    const app = await repo.lock(client, id);
+    if (!app) throw new AppError("NOT_FOUND", "Application not found", 404);
+    if (!rules.canMove(app.status, "APPROVED")) throw new AppError("APPLICATION_NOT_SUBMITTED", "Only a signed application waiting for its decision can be approved.", 409);
+    if (!app.client_id) throw new AppError("APPLICATION_HAS_NO_CLIENT", "This application has no client to activate.", 409);
+    const actorId = await resolveActorId(client, actor.user_id);
+    const docs = await repo.documents(client, id);
+    const docIds = docs.map((d) => d.doc_id);
+    if (docIds.length) {
+      await client.query(
+        `UPDATE client_document SET verification_status = 'VERIFIED', scan_status = 'VERIFIED', verified_by = $2, verified_at = now(), updated_at = now()
+          WHERE client_id = $1 AND vault_id = ANY($3::uuid[]) AND verification_status = 'PENDING'`,
+        [app.client_id, actorId, docIds],
+      );
+      await client.query("UPDATE document_vault SET status = 'VERIFIED', verified_by = $2, updated_at = now() WHERE doc_id = ANY($1::uuid[]) AND status = 'PENDING'", [docIds, actorId]);
+    }
+    const lifecycle = require("../party-lifecycle.service");
+    await lifecycle.assertActivatable(client, { kind: "client", partyId: app.client_id });
+    await client.query("UPDATE client_master SET registration_status = 'ACTIVE', is_active = true, updated_at = now() WHERE client_id = $1", [app.client_id]);
+    await lifecycle.onActivate(client, { kind: "client", partyId: app.client_id });
+
+    const p = app.answers.payment || {};
+    if (p.iban) {
+      await client.query(
+        `INSERT INTO client_bank_account (client_id, beneficiary_name, bank_name, iban, swift_bic, is_primary, created_by)
+         VALUES ($1, $2, $3, $4, $5, true, $6)`,
+        [app.client_id, app.answers.company.legal_name, p.bank_name || null, p.iban, p.bic || null, actorId],
+      );
+      await emitEvent(client, { eventTypeKey: "party.bank_account_changed", moduleKey: events.MODULE, entityRef: `client:${app.client_id}`, actorUserId: actorId, priority: "HIGH", payload: { source: "account_opening", application: app.ref } });
+    }
+
+    let portal = "SKIPPED";
+    const { rows: flag } = await client.query("SELECT 1 FROM feature_state WHERE feature_key = 'portal.client' AND state = 'on' LIMIT 1");
+    if (flag[0]) {
+      try {
+        await require("../../portal/portal_admin.service").addPerson(client, {
+          clientId: app.client_id, email: String(app.signatory_email), isClientAdmin: true, actor: { user_id: actorId },
+        });
+        portal = "GRANTED";
+      } catch (err) {
+        if (!err || !["ALREADY_HAS_ACCESS", "OTHER_COMPANY"].includes(err.code)) throw err;
+        portal = err.code;
+      }
+    }
+
+    const row = await repo.update(client, id, { status: "APPROVED", decided_at: new Date(), decided_note: null, decision_mail_sent_at: null });
+    const ref = rules.entityRef(id);
+    await emitEvent(client, { eventTypeKey: events.APPROVED, moduleKey: events.MODULE, entityRef: ref, actorUserId: actorId, payload: { client_id: app.client_id } });
+    await audit(client, { actorUserId: actorId, action: events.APPROVED, moduleKey: events.MODULE, entityRef: ref, after: { client_id: app.client_id, portal, bank: Boolean(p.iban) } });
+    queueMail(client, id, { invite: portal === "GRANTED" && isLiveConnection(client) });
+    return row;
+  });
+}
+
+/**
+ * Declined, with the approver's reason. The pending client goes with it, or
+ * is deactivated when something was raised against it meanwhile.
+ */
+async function reject(client, { id, actor = {}, note = null }) {
+  return atomically(client, async () => {
+    const app = await repo.lock(client, id);
+    if (!app) throw new AppError("NOT_FOUND", "Application not found", 404);
+    if (!rules.canMove(app.status, "REJECTED")) throw new AppError("APPLICATION_NOT_SUBMITTED", "Only a signed application waiting for its decision can be declined.", 409);
+    const ref = rules.entityRef(id);
+    const reason = note || (await repo.lastRejectionNote(client, ref)) || null;
+    let clientOutcome = null;
+    if (app.client_id) {
+      if (await retirePendingClient(client, app.client_id)) clientOutcome = "REMOVED";
+      else {
+        await client.query(
+          "UPDATE client_master SET registration_status = 'DEACTIVATED', is_active = false, deactivation_reason = $2, updated_at = now() WHERE client_id = $1 AND registration_status = 'PENDING_REVIEW'",
+          [app.client_id, `Account opening ${app.ref} declined`],
+        );
+        clientOutcome = "DEACTIVATED";
+      }
+    }
+    const actorId = await resolveActorId(client, actor.user_id);
+    const row = await repo.update(client, id, {
+      status: "REJECTED", decided_at: new Date(), decided_note: reason, decision_mail_sent_at: null,
+      client_id: clientOutcome === "REMOVED" ? null : app.client_id,
+    });
+    await emitEvent(client, { eventTypeKey: events.REJECTED, moduleKey: events.MODULE, entityRef: ref, actorUserId: actorId });
+    await audit(client, { actorUserId: actorId, action: events.REJECTED, moduleKey: events.MODULE, entityRef: ref, after: { reason, client: clientOutcome } });
+    queueMail(client, id);
+    return row;
+  });
+}
+
+/**
+ * Back to the applicant to correct, with what to correct. The pending
+ * approval closes (a corrected application is signed again and decided
+ * again), and the signature on the version sent back is retired.
+ */
+async function returnForCorrections(client, { id, reason, actor = {} }) {
+  return atomically(client, async () => {
+    const app = await repo.lock(client, id);
+    if (!app) throw new AppError("NOT_FOUND", "Application not found", 404);
+    if (!rules.canMove(app.status, "RETURNED")) throw new AppError("APPLICATION_NOT_SUBMITTED", "Only a signed application waiting for its decision can be sent back.", 409);
+    const ref = rules.entityRef(id);
+    const executor = require("../../../services/workflow/executor");
+    await executor.closeForEntity(client, ref, { note: `Sent back to the applicant: ${String(reason).slice(0, 300)}` });
+    const actorId = await resolveActorId(client, actor.user_id);
+    try {
+      const sigRepo = require("../../vault/document_signature/document_signature.repo");
+      await sigRepo.supersedeLive(client, { entityRef: rules.docRef(id), actorUserId: actorId, reason: "Sent back for corrections" });
+    } catch (err) {
+      logger.warn({ err: err && err.message, applicationId: id }, "[account-opening] could not retire the earlier signature");
+    }
+    const row = await repo.update(client, id, {
+      status: "RETURNED", returned_reason: reason, returned_at: new Date(), returned_by: actorId,
+      revision: Number(app.revision) + 1, decision_mail_sent_at: null,
+    });
+    // The event carries no actor on purpose: the approval chain reads the
+    // earliest actor on a record as the person who RAISED it, and the reviewer
+    // who sent it back must stay free to decide it when it comes back signed.
+    // Who sent it back is in the audit line below.
+    await emitEvent(client, { eventTypeKey: events.RETURNED, moduleKey: events.MODULE, entityRef: ref, actorUserId: null });
+    await audit(client, { actorUserId: actorId, action: events.RETURNED, moduleKey: events.MODULE, entityRef: ref, after: { reason, revision: row.revision } });
+    queueMail(client, id);
+    return row;
+  });
+}
+
+/**
+ * Hand the application's emails to the worker. A short delay lets the
+ * decision's transaction commit first; the job reads the status itself, so a
+ * decision that rolled back sends nothing, and each email's stamp keeps a
+ * retry from sending it twice.
+ */
+function queueMail(client, applicationId, { invite = false } = {}) {
+  // Read off the connection NOW: by the time the job is queued it is back in
+  // the pool, and may be lent to another tenant.
+  const registry = require("../../../services/tenant/registry.service");
+  let tenantId = null;
+  try {
+    tenantId = registry.tenantIdOf(client);
+  } catch {
+    // @silent:parse a connection that names no tenant (a test double) queues nothing
+  }
+  const env = client && client[Symbol.for("praxis.conn.env")] === "sandbox" ? "sandbox" : "live";
+  if (!tenantId) return;
+  setImmediate(async () => {
+    try {
+      const tenantMeta = await registry.resolveById(tenantId);
+      if (!tenantMeta) return;
+      const { enqueue } = require("../../../jobs/queue-producer");
+      await enqueue("client-application-mail", "deliver", { tenantMeta, env, applicationId, invite }, {
+        delay: 3000, jobId: `client-application-mail:${tenantMeta.slug}:${applicationId}:${Date.now()}`,
+      });
+    } catch (err) {
+      logger.warn({ err: err && err.message, applicationId }, "[account-opening] could not queue the emails; they go with the next change");
+    }
+  });
+}
+
+/* ── Staff reads ──────────────────────────────────────────────────────────── */
+
+const list = (client, q = {}) => repo.list(client, { status: q.status || null, entityId: q.entity_id || null });
+
+/** One application for the reviewer: the answers, the papers, the matches, the pending decision. */
+async function get(client, { id, viewer = null }) {
+  const app = await repo.get(client, id);
+  if (!app) throw new AppError("NOT_FOUND", "Application not found", 404);
+  const docs = await repo.documents(client, id);
+  const task = await repo.pendingTask(client, rules.entityRef(id));
+  const { follow_token_hash: _hidden, ...rest } = app;
+  const iban = app.answers && app.answers.payment ? app.answers.payment.iban : null;
+  return {
+    ...rest,
+    answers: iban ? { ...app.answers, payment: { ...app.answers.payment, iban: rules.maskIban(iban) } } : app.answers,
+    documents: docs.map((d) => ({ id: d.application_document_id, kind: d.kind, doc_id: d.doc_id, name: d.original_name, size: d.byte_size, content_type: d.content_type })),
+    pending_task: task ? {
+      approval_task_id: task.approval_task_id, on_chain: Boolean(task.workflow_id), assigned_role_id: task.assigned_role_id,
+      assigned_user_id: task.assigned_user_id, created_at: task.created_at,
+    } : null,
+    labels: rules.labelsFor(app.country_code, "en"),
+    viewer_is_ceo: Boolean(viewer && viewer.is_ceo),
+  };
+}
+
+/** The application's sheet: the signed copy when it is signed, else a preview. Never stored here. */
+async function pdf(client, { id, origin = null }) {
+  const templates = require("../../documents/template/template.service");
+  const app = await repo.get(client, id);
+  if (!app) throw new AppError("NOT_FOUND", "Application not found", 404);
+  return templates.generate(client, { docType: "ACCOUNT_OPENING", recordId: id, actor: {}, origin, store: false });
+}
+
+/** The blank form, on the company's letterhead, in the language asked for. */
+async function blankPdf(client, { entityId, language = "en", link = null }) {
+  const form = (await repo.form(client, entityId)) || {};
+  const { rows } = await client.query("SELECT legal_name FROM corporate_entity WHERE entity_id = $1", [entityId]);
+  if (!rows[0]) throw notFound();
+  const lang = rules.langOf(language);
+  const ao = require("../../../services/documents/templates/account-opening");
+  const data = ao.blankData({
+    language: lang, link,
+    paymentNote: rules.paymentNoteFor(form, lang),
+    declaration: rules.pick(form.declaration_eu, shared.DEFAULT_DECLARATION_EU, lang),
+    methods: rules.methodsFor(form),
+  });
+  const templates = require("../../documents/template/template.service");
+  const shown = await templates.preview(client, { docType: "ACCOUNT_OPENING", record: { data, entity_id: entityId }, language: lang === "fr" ? "fr" : "en" });
+  const pdfService = require("../../../services/pdf.service");
+  const buffer = await pdfService.renderHtml(shown.html);
+  const name = { en: "Account Opening Form", fr: "Fiche d'ouverture de compte", de: "Kundenstammdatenblatt" }[lang];
+  return { buffer, filename: `${name} ${rows[0].legal_name}.pdf`.replace(/[\\/:*?"<>|]+/g, " ") };
+}
+
+/** The applicant's own copy of what they signed. */
+async function followPdf(client, { token, origin = null }) {
+  const app = await byFollow(client, token);
+  if (!app.signed_at) throw notFound();
+  return pdf(client, { id: app.client_application_id, origin });
+}
+
+/** The applicant's blank form, from the public link. */
+async function publicBlankPdf(client, { token, language, link = null }) {
+  const form = await openForm(client, token);
+  return blankPdf(client, { entityId: form.entity_id, language, link });
+}
+
+/** Applications waiting for somebody, for the Clients page's To Review count. */
+async function openCount(client) {
+  const { rows } = await client.query("SELECT count(*)::int AS n FROM client_application WHERE status = 'SUBMITTED'");
+  return rows[0] ? rows[0].n : 0;
+}
+
+/* ── The chain's handlers ─────────────────────────────────────────────────── */
+
+const onApproved = require("../../../services/workflow/on-approved");
+onApproved.register(rules.REF, (c, { id, actor }) => approve(c, { id, actor: actor || {} }), { atomic: true });
+onApproved.registerReject(rules.REF, (c, { id, actor }) => reject(c, { id, actor: actor || {} }));
+
+module.exports = {
+  followToken,
+  companies, ensureForm, updateForm, rotateLink,
+  publicConfig, configForEntity, openForms, countryRules, followCountryRules, create, followView, updateAnswers, addDocument, removeDocument,
+  signStart, signResend, signComplete, afterSigned, missingPapers, clientData, sepaMandateText,
+  approve, reject, returnForCorrections,
+  list, get, pdf, blankPdf, followPdf, publicBlankPdf, openCount,
+};

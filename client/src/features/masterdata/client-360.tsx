@@ -36,6 +36,11 @@ import {
   ClientRequestsPanel,
   type StaffRequest,
 } from "@/features/portal/client-portal-staff";
+import { useSearchParams } from "react-router-dom";
+import { SectionTabs } from "@/components/ui/section-tabs";
+import { AccountOpeningFormsModal } from "./account-opening/forms-panel";
+import { ApplicationsList, ApplicationReviewModal } from "./account-opening/applications";
+import { countApplications } from "@/lib/client-applications-api";
 
 const shell = pageShell.wide;
 
@@ -59,9 +64,27 @@ export function ClientsPage() {
         : Promise.resolve([] as StaffRequest[]),
     [canClientPortal],
   );
-  const reviewCount = toReview.data?.length ?? 0;
   // A tenant without the client portal answers FEATURE_DISABLED: no queue then.
-  const showQueue = canClientPortal && !toReview.error;
+  const showPortalQueue = canClientPortal && !toReview.error;
+  // Signed account opening forms wait in the same queue (15620).
+  const applications = useResource(() => countApplications(), []);
+  const showApplications = !applications.error;
+  const applicationCount = applications.data?.open ?? 0;
+  const portalCount = showPortalQueue ? toReview.data?.length ?? 0 : 0;
+  const reviewCount = portalCount + applicationCount;
+  const showQueue = showPortalQueue || showApplications;
+  const [queueTab, setQueueTab] = React.useState<"applications" | "portal">("applications");
+  const [formsOpen, setFormsOpen] = React.useState(false);
+  // One application, by URL: the approval inbox and the team's email link here.
+  const [params, setParams] = useSearchParams();
+  const applicationId = params.get("application");
+  const [listVersion, setListVersion] = React.useState(0);
+  const openApplication = (id: string | null) => {
+    const next = new URLSearchParams(params);
+    if (id) next.set("application", id);
+    else next.delete("application");
+    setParams(next);
+  };
   const importItem = useImportPartiesItem("client");
 
   const rows = clients.rows;
@@ -111,9 +134,18 @@ export function ClientsPage() {
                   key: "review",
                   label: tr("To Review"),
                   count: reviewCount,
-                  onSelect: () => setQueueOpen(true),
+                  onSelect: () => {
+                    // Open on whichever side has something waiting.
+                    setQueueTab(applicationCount || !showPortalQueue ? "applications" : "portal");
+                    setQueueOpen(true);
+                  },
                 },
                 importItem,
+                (can("create") || can("edit")) && {
+                  key: "account-opening",
+                  label: tr("Account Opening Form"),
+                  onSelect: () => setFormsOpen(true),
+                },
               ]}
             />
           </div>
@@ -232,14 +264,46 @@ export function ClientsPage() {
           onClose={() => {
             setQueueOpen(false);
             toReview.reload();
+            applications.reload();
           }}
-          title={tr("Sent by clients")}
-          description={tr("Documents and answers clients sent through their portal. Accept them, or send them back with a reason.")}
+          title={tr("To Review")}
+          description={
+            queueTab === "applications"
+              ? tr("Account opening forms companies signed. Open one to approve it, decline it or send it back.")
+              : tr("Documents and answers clients sent through their portal. Accept them, or send them back with a reason.")
+          }
           size="xl"
         >
-          <ClientRequestsPanel />
+          <div className="space-y-4">
+            {showApplications && showPortalQueue ? (
+              <SectionTabs
+                label={tr("To Review")}
+                value={queueTab}
+                onChange={setQueueTab}
+                tabs={[
+                  { value: "applications", label: tr("Account Openings"), count: applicationCount || undefined },
+                  { value: "portal", label: tr("Sent by Clients"), count: portalCount || undefined },
+                ]}
+              />
+            ) : null}
+            {queueTab === "applications" && showApplications ? (
+              <ApplicationsList onOpen={openApplication} version={listVersion} />
+            ) : (
+              <ClientRequestsPanel />
+            )}
+          </div>
         </Modal>
       ) : null}
+      <AccountOpeningFormsModal open={formsOpen} onClose={() => setFormsOpen(false)} />
+      <ApplicationReviewModal
+        id={applicationId}
+        onClose={() => openApplication(null)}
+        onDecided={() => {
+          setListVersion((n) => n + 1);
+          applications.reload();
+          clients.reload();
+        }}
+      />
     </section>
   );
 }

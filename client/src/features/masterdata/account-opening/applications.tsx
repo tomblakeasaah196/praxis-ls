@@ -1,0 +1,546 @@
+/**
+ * Account opening applications, staff side: the list in Clients › To Review,
+ * and one application for its decision (also opened by `?application=<id>`,
+ * the link the approval inbox and the team's email carry).
+ *
+ * The decision is the approval chain's: Approve and Decline here act on the
+ * same task Control › Approvals shows, with the same checks. Send Back asks the
+ * company to correct something, with the reason it is emailed.
+ */
+import * as React from "react";
+import { tr, tv, currentLocale } from "@/lib/i18n";
+import { Modal } from "@/components/ui/modal";
+import { Button } from "@/components/ui/button";
+import { Pill, type Tone } from "@/components/ui/pill";
+import { Callout } from "@/components/ui/callout";
+import { IndexRow } from "@/components/ui/index-row";
+import { AccessLink } from "@/components/ui/access-link";
+import { ErrorState, LoadingRow, EmptyState } from "@/components/ui/states";
+import { useConfirm } from "@/components/ui/use-confirm";
+import { usePrompt } from "@/components/ui/use-prompt";
+import { useToast } from "@/components/ui/toast";
+import { useResource, errMsg } from "@/lib/use-resource";
+import { useCan } from "@/lib/route-access";
+import { dateFmt, dateTimeFmt } from "@/lib/format";
+import * as api from "@/lib/client-applications-api";
+import { openPdf } from "./open-pdf";
+
+const STATUS: Record<api.ApplicationStatus, { label: string; tone: Tone }> = {
+  AWAITING_SIGNATURE: { label: "Not Signed Yet", tone: "mute" },
+  SUBMITTED: { label: "To Decide", tone: "blue" },
+  RETURNED: { label: "Sent Back", tone: "warn" },
+  APPROVED: { label: "Approved", tone: "ok" },
+  REJECTED: { label: "Declined", tone: "bad" },
+};
+
+export function StatusPill({ status }: { status: api.ApplicationStatus }) {
+  const s = STATUS[status];
+  return <Pill tone={s.tone}>{tr(s.label)}</Pill>;
+}
+
+function countryName(code?: string | null): string {
+  if (!code) return "";
+  try {
+    return (
+      new Intl.DisplayNames([currentLocale()], { type: "region" }).of(code) ||
+      code
+    );
+  } catch {
+    /* @silent:parse — an unknown code is shown as itself */
+    return code;
+  }
+}
+
+/* ── The list (Clients › To Review) ───────────────────────────────────────── */
+
+export function ApplicationsList({
+  onOpen,
+  version = 0,
+}: {
+  onOpen: (id: string) => void;
+  version?: number;
+}) {
+  const rows = useResource(() => api.listApplications("OPEN"), [version]);
+  if (rows.error) return <ErrorState message={rows.error} />;
+  if (rows.loading && !rows.data) return <LoadingRow label={tr("Loading…")} />;
+  const list = (rows.data || [])
+    .slice()
+    .sort((a, b) => order(a.status) - order(b.status));
+  if (!list.length) {
+    return (
+      <EmptyState
+        title={tr("No applications waiting")}
+        hint={tr(
+          "Signed account opening forms appear here for their decision.",
+        )}
+      />
+    );
+  }
+  return (
+    <div className="space-y-1 rounded-lg border p-1">
+      {list.map((a) => (
+        <IndexRow
+          key={a.client_application_id}
+          selected={false}
+          onClick={() => onOpen(a.client_application_id)}
+          className="items-center justify-between gap-3"
+        >
+          <span className="min-w-0">
+            <span className="block truncate font-medium">{a.company_name}</span>
+            <span className="block truncate text-xs text-muted-foreground">
+              {[
+                a.ref,
+                countryName(a.country_code),
+                a.entity_name,
+                a.submitted_at ? dateFmt(a.submitted_at) : null,
+              ]
+                .filter(Boolean)
+                .join(" · ")}
+            </span>
+          </span>
+          <span className="flex shrink-0 items-center gap-2">
+            {a.possible_matches && a.possible_matches.length ? (
+              <Pill tone="warn">{tr("Possible Duplicate")}</Pill>
+            ) : null}
+            <StatusPill status={a.status} />
+          </span>
+        </IndexRow>
+      ))}
+    </div>
+  );
+}
+
+const order = (s: api.ApplicationStatus) =>
+  ({
+    SUBMITTED: 0,
+    RETURNED: 1,
+    AWAITING_SIGNATURE: 2,
+    APPROVED: 3,
+    REJECTED: 4,
+  })[s];
+
+/* ── One application ──────────────────────────────────────────────────────── */
+
+export function ApplicationReviewModal({
+  id,
+  onClose,
+  onDecided,
+}: {
+  id: string | null;
+  onClose: () => void;
+  onDecided: () => void;
+}) {
+  const app = useResource(
+    () => (id ? api.getApplication(id) : Promise.resolve(null)),
+    [id],
+  );
+  const a =
+    app.data && id && app.data.client_application_id === id ? app.data : null;
+  if (id && a) {
+    return (
+      <ApplicationBody
+        app={a}
+        onClose={onClose}
+        onChanged={() => {
+          app.reload();
+          onDecided();
+        }}
+      />
+    );
+  }
+  return (
+    <Modal
+      open={!!id}
+      onClose={onClose}
+      title={tr("Account Opening Application")}
+      size="xl"
+    >
+      {app.error ? (
+        <ErrorState message={app.error} />
+      ) : (
+        <LoadingRow label={tr("Loading…")} />
+      )}
+    </Modal>
+  );
+}
+
+function ApplicationBody({
+  app,
+  onClose,
+  onChanged,
+}: {
+  app: api.Application;
+  onClose: () => void;
+  onChanged: () => void;
+}) {
+  const can = useCan("MOD-03");
+  const toast = useToast();
+  const [confirm, confirmNode] = useConfirm();
+  const [prompt, promptNode] = usePrompt();
+  const [busy, setBusy] = React.useState<string | null>(null);
+  const [error, setError] = React.useState<string | null>(null);
+  const x = app.answers;
+  const deciding = app.status === "SUBMITTED" && !!app.pending_task;
+
+  async function run(key: string, fn: () => Promise<unknown>, done?: string) {
+    setBusy(key);
+    setError(null);
+    try {
+      await fn();
+      if (done) toast.success(done);
+      onChanged();
+    } catch (e) {
+      setError(errMsg(e));
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function approve() {
+    const ok = await confirm({
+      title: tv("Approve {{company}}?", { company: app.company_name }),
+      body: tr(
+        "The client becomes active, its bank details are saved and its main contact is invited to the client portal. The company is told by email.",
+      ),
+      confirmLabel: tr("Approve"),
+      cancelLabel: tr("Cancel"),
+    });
+    if (ok)
+      await run(
+        "approve",
+        () => api.approveApplication(app.client_application_id),
+        tr("Approved"),
+      );
+  }
+
+  async function decline() {
+    const note = await prompt({
+      title: tv("Decline {{company}}?", { company: app.company_name }),
+      description: tr(
+        "The company is told the application was not accepted, without the reason.",
+      ),
+      label: tr("Reason"),
+      hint: tr("Kept on the record for your team."),
+      multiline: true,
+      validate: (v) =>
+        v.trim().length < 3 ? tr("Say why it is declined") : null,
+      confirmLabel: tr("Decline"),
+    });
+    if (note)
+      await run(
+        "decline",
+        () => api.declineApplication(app.client_application_id, note),
+        tr("Declined"),
+      );
+  }
+
+  async function sendBack() {
+    const reason = await prompt({
+      title: tr("Send back for corrections?"),
+      description: tr(
+        "The company is emailed this reason with its link to correct the form and sign it again.",
+      ),
+      label: tr("What Needs Correcting"),
+      multiline: true,
+      validate: (v) =>
+        v.trim().length < 3 ? tr("Say what needs correcting") : null,
+      confirmLabel: tr("Send Back"),
+    });
+    if (reason)
+      await run(
+        "return",
+        () => api.returnApplication(app.client_application_id, reason),
+        tr("Sent back"),
+      );
+  }
+
+  const openSigned = () =>
+    run("pdf", () =>
+      openPdf(
+        () => api.applicationPdfUrl(app.client_application_id),
+        `${app.ref}.pdf`,
+      ),
+    );
+
+  const paper = (d: api.ApplicationDocument) =>
+    run(`doc:${d.id}`, () => api.downloadPaper(app.client_application_id, d));
+
+  const reg = app.labels;
+  const pay = x.payment;
+  const method = {
+    TRANSFER: tr("Bank transfer"),
+    SEPA_DEBIT: tr("SEPA direct debit"),
+    PREPAYMENT: tr("Prepayment"),
+    OTHER: pay.method_other || tr("Other"),
+  }[pay.method];
+  const matches = app.possible_matches || [];
+
+  const footer = (
+    <div className="flex w-full flex-wrap items-center justify-between gap-2">
+      <div className="flex flex-wrap gap-2">
+        <Button
+          variant="outline"
+          onClick={openSigned}
+          disabled={busy === "pdf"}
+        >
+          {app.signed_at ? tr("Open Signed Copy") : tr("Preview Form")}
+        </Button>
+        {app.client_id ? (
+          <AccessLink
+            to={`/master/clients?focus=${app.client_id}`}
+            className="inline-flex h-10 items-center px-3 text-[13px] font-semibold text-primary-ink hover:underline"
+          >
+            {tr("Open Client")}
+          </AccessLink>
+        ) : null}
+      </div>
+      {deciding ? (
+        <div className="flex flex-wrap gap-2">
+          {can("edit") ? (
+            <Button variant="ghost" onClick={sendBack} disabled={!!busy}>
+              {tr("Send Back")}
+            </Button>
+          ) : null}
+          {/* @access:open the decision is checked on the approval task itself (who it is assigned to), as Control, Approvals checks it */}
+          <Button variant="outline" onClick={decline} disabled={!!busy}>
+            {tr("Decline")}
+          </Button>
+          {/* @access:open the decision is checked on the approval task itself, as above */}
+          <Button variant="confirm" onClick={approve} disabled={!!busy}>
+            {tr("Approve")}
+          </Button>
+        </div>
+      ) : null}
+    </div>
+  );
+
+  return (
+    <Modal
+      open
+      onClose={onClose}
+      title={app.company_name}
+      description={`${app.ref} · ${app.entity_name}`}
+      headerRight={<StatusPill status={app.status} />}
+      size="xl"
+      footer={footer}
+    >
+      <div className="space-y-5">
+        {confirmNode}
+        {promptNode}
+        {error ? <Callout tone="bad">{error}</Callout> : null}
+
+        {matches.length ? (
+          <Callout tone="warn" title={tr("May already be a client")}>
+            <ul className="mt-1 space-y-1">
+              {matches.map((m) => (
+                <li key={m.id} className="flex flex-wrap items-center gap-2">
+                  <AccessLink
+                    to={`/master/clients?focus=${m.id}`}
+                    whenDenied="text"
+                    className="font-medium text-primary-ink hover:underline"
+                  >
+                    {m.name || m.ref || m.id.slice(0, 8)}
+                  </AccessLink>
+                  <span className="micro">
+                    {[m.ref, m.reasons.join(", ")].filter(Boolean).join(" · ")}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </Callout>
+        ) : null}
+
+        {app.status === "RETURNED" && app.returned_reason ? (
+          <Callout tone="info" title={tr("Sent back")}>
+            {app.returned_reason}
+          </Callout>
+        ) : null}
+        {app.status === "REJECTED" && app.decided_note ? (
+          <Callout tone="info" title={tr("Declined")}>
+            {app.decided_note}
+          </Callout>
+        ) : null}
+
+        <Section title={tr("Company")}>
+          <Row label={tr("Legal name")}>{x.company.legal_name}</Row>
+          <Row label={tr("Trade name")}>{x.company.trade_name}</Row>
+          <Row label={tr("Legal form")}>{x.company.legal_form}</Row>
+          <Row label={tr("Registered office")}>
+            {addressLine(x.company.registered_address)}
+          </Row>
+          <Row label={reg?.register || tr("Register number")}>
+            {[x.company.register.number, x.company.register.authority]
+              .filter(Boolean)
+              .join(" · ")}
+          </Row>
+          <Row label={reg?.tax || tr("Tax number")}>{x.company.tax.number}</Row>
+          <Row label={tr("Legal representative")}>
+            {`${x.company.legal_representative.first_name} ${x.company.legal_representative.last_name}, ${x.company.legal_representative.role}`}
+          </Row>
+          <Row label={tr("Phone")}>{x.company.phone}</Row>
+          <Row label={tr("Email")}>{x.company.email}</Row>
+          <Row label={tr("Website")}>{x.company.website}</Row>
+        </Section>
+
+        <Section title={tr("Addresses and Contacts")}>
+          <Row label={tr("Billing address")}>
+            {x.billing.same_as_registered
+              ? tr("Same as the registered office")
+              : addressLine(x.billing.address)}
+          </Row>
+          <Row label={tr("Delivery address")}>
+            {x.delivery.same_as_registered
+              ? tr("Same as the registered office")
+              : addressLine(x.delivery.address)}
+          </Row>
+          <Row label={tr("Invoices to")}>{x.invoice_email}</Row>
+          <Row label={tr("Accounting")}>
+            {contactLine(x.contacts.accounting)}
+          </Row>
+          <Row label={tr("Operations")}>
+            {contactLine(x.contacts.operations)}
+          </Row>
+        </Section>
+
+        <Section title={tr("Payment")}>
+          <Row label={tr("Method")}>{method}</Row>
+          <Row label={tr("Terms asked for")}>
+            {pay.terms_days != null
+              ? tv("{{n}} days, a request, not agreed", { n: pay.terms_days })
+              : null}
+          </Row>
+          <Row label={tr("IBAN")}>{pay.iban}</Row>
+          <Row label={tr("BIC")}>{pay.bic}</Row>
+          <Row label={tr("Bank")}>{pay.bank_name}</Row>
+        </Section>
+
+        {x.services.length || x.notes ? (
+          <Section title={tr("Services and Notes")}>
+            <Row label={tr("Services")}>{x.services.join(", ")}</Row>
+            <Row label={tr("Notes")}>{x.notes}</Row>
+          </Section>
+        ) : null}
+
+        <Section title={tr("Signature")}>
+          <Row
+            label={tr("Signed by")}
+          >{`${x.signatory.full_name}, ${x.signatory.role}`}</Row>
+          <Row label={tr("Email")}>{x.signatory.email}</Row>
+          <Row label={tr("Phone")}>{x.signatory.phone}</Row>
+          <Row label={tr("Legal representative")}>
+            {x.signatory.is_legal_representative
+              ? tr("Yes")
+              : tr("No, with a power of attorney")}
+          </Row>
+          <Row label={tr("Place and date")}>
+            {[x.place, app.signed_at ? dateTimeFmt(app.signed_at) : null]
+              .filter(Boolean)
+              .join(", ")}
+          </Row>
+        </Section>
+
+        <Section title={tr("Papers")}>
+          {app.documents.length ? (
+            <ul className="space-y-1">
+              {app.documents.map((d) => (
+                <li
+                  key={d.id}
+                  className="flex items-center justify-between gap-2"
+                >
+                  <span className="min-w-0 truncate text-sm">
+                    <span className="font-medium">{kindLabel(d.kind)}</span>
+                    <span className="text-muted-foreground"> · {d.name}</span>
+                  </span>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => paper(d)}
+                    disabled={busy === `doc:${d.id}`}
+                  >
+                    {tr("Download")}
+                  </Button>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="micro">{tr("No papers yet")}</p>
+          )}
+        </Section>
+      </div>
+    </Modal>
+  );
+}
+
+function Section({
+  title,
+  children,
+}: {
+  title: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <section className="space-y-2">
+      <h3 className="text-sm font-semibold">{title}</h3>
+      <dl className="grid gap-x-6 gap-y-1.5 sm:grid-cols-[12rem_1fr]">
+        {children}
+      </dl>
+    </section>
+  );
+}
+
+function Row({
+  label,
+  children,
+}: {
+  label: string;
+  children: React.ReactNode;
+}) {
+  if (children === null || children === undefined || children === "")
+    return null;
+  return (
+    <>
+      <dt className="micro">{label}</dt>
+      <dd className="text-sm">{children}</dd>
+    </>
+  );
+}
+
+type Addr =
+  | {
+      line1: string;
+      line2?: string;
+      postal_code: string;
+      city: string;
+      country_code: string;
+    }
+  | undefined;
+function addressLine(a: Addr): string {
+  if (!a) return "";
+  return [
+    a.line1,
+    a.line2,
+    `${a.postal_code} ${a.city}`.trim(),
+    countryName(a.country_code),
+  ]
+    .filter(Boolean)
+    .join(", ");
+}
+
+function contactLine(c: {
+  name: string;
+  email: string;
+  phone?: string;
+}): string {
+  return [c.name, c.email, c.phone].filter(Boolean).join(" · ");
+}
+
+function kindLabel(kind: string): string {
+  const k: Record<string, string> = {
+    REGISTER_EXTRACT: "Register extract",
+    REPRESENTATIVE_ID: "Signatory's ID",
+    POWER_OF_ATTORNEY: "Power of attorney",
+    SEPA_MANDATE: "Signed SEPA mandate",
+    OTHER: "Other",
+  };
+  return tr(k[kind] || "Other");
+}
