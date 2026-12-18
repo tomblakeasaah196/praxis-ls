@@ -56,3 +56,10 @@ END $$;
 --     LEFT JOIN live.role r ON r.role_id = ws.role_id
 --    WHERE et.key = 'client.account_opening';
 -- ============================================================================
+
+-- DOWN
+-- DELETE FROM workflow_step WHERE workflow_id IN (SELECT w.workflow_id FROM workflow w
+--   JOIN event_type et ON et.event_type_id = w.event_type_id WHERE et.key = 'client.account_opening');
+-- DELETE FROM workflow WHERE event_type_id IN (SELECT event_type_id FROM event_type WHERE key = 'client.account_opening');
+-- DELETE FROM event_type WHERE key = 'client.account_opening';
+-- Usually nothing to undo by hand: the chain is edited on Control, Approval Chains.

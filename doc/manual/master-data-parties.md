@@ -509,11 +509,11 @@ On **Settings** in the same window:
 
 | Setting | What it does |
 |---|---|
-| **Who is told** | The addresses emailed each signed application, beside the people on its approval chain |
+| **Who Is Told** | The addresses emailed each signed application, beside the people on its approval chain |
 | **SEPA Creditor ID** | With one, the form offers SEPA direct debit and the mandate is signed with it |
 | **Terms** | The website legal page the declaration's terms open |
-| **Payment terms line** | The sentence under the payment terms a company asks for, in each language |
-| **Declaration, EU companies** and **Declaration, other companies** | What the signatory declares above the signature, in each language |
+| **Payment Terms Line** | The sentence under the payment terms a company asks for, in each language |
+| **Declaration, EU Companies** and **Declaration, Other Companies** | What the signatory declares above the signature, in each language |
 
 Press **Save Settings**. **Accepting applications** pauses the link without changing it. **Replace Link**
 makes a new one: the old link stops working at once, and applications already started carry on.

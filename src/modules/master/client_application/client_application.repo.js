@@ -126,7 +126,7 @@ async function nextRef(client, year = new Date().getFullYear()) {
   await client.query("SELECT pg_advisory_xact_lock(hashtext('client_application.ref'))");
   const prefix = `AO-${year}-`;
   const { rows } = await client.query(
-    "SELECT max(substring(ref FROM length($1) + 1)::int) AS n FROM client_application WHERE ref LIKE $1 || '%' AND substring(ref FROM length($1) + 1) ~ '^[0-9]+$'",
+    "SELECT max(substr(ref, length($1) + 1)::int) AS n FROM client_application WHERE ref LIKE $1 || '%' AND substr(ref, length($1) + 1) ~ '^[0-9]+$'",
     [prefix],
   );
   const n = (rows[0] && Number(rows[0].n)) || 0;

@@ -240,7 +240,7 @@ function ApplicationBody({
       description: tr(
         "The company is emailed this reason with its link to correct the form and sign it again.",
       ),
-      label: tr("What needs correcting"),
+      label: tr("What Needs Correcting"),
       multiline: true,
       validate: (v) =>
         v.trim().length < 3 ? tr("Say what needs correcting") : null,

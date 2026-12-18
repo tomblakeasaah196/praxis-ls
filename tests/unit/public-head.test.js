@@ -246,5 +246,6 @@ describe("a quotation link's preview", () => {
   test("robots keeps quotation links out of the index on this host's base", () => {
     expect(head.robots("https://smartls.cm", true, "/public")).toContain("Disallow: /public/q/");
     expect(head.robots("https://smartls.cm", true, "/")).toContain("Disallow: /q/");
+    expect(head.robots("https://smartls.cm", true, "/public")).toContain("Disallow: /public/open-account/");
   });
 });

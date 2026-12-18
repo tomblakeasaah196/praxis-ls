@@ -548,11 +548,11 @@ Sous **Settings** (« Paramètres ») dans la même fenêtre :
 
 | Paramètre | Ce qu'il fait |
 |---|---|
-| **Who is told** (« Personnes informées ») | Les adresses qui reçoivent chaque demande signée, en plus des personnes de son circuit d'approbation |
+| **Who Is Told** (« Personnes informées ») | Les adresses qui reçoivent chaque demande signée, en plus des personnes de son circuit d'approbation |
 | **SEPA Creditor ID** (« Identifiant créancier SEPA ») | Avec un identifiant, la fiche propose le prélèvement SEPA et le mandat est signé avec lui |
 | **Terms** (« Conditions ») | La page légale du site qu'ouvrent les conditions de la déclaration |
-| **Payment terms line** (« Ligne sur les délais de paiement ») | La phrase sous le délai de paiement demandé, dans chaque langue |
-| **Declaration, EU companies** et **Declaration, other companies** (« Déclaration ») | Ce que le signataire déclare au-dessus de la signature, dans chaque langue |
+| **Payment Terms Line** (« Ligne sur les délais de paiement ») | La phrase sous le délai de paiement demandé, dans chaque langue |
+| **Declaration, EU Companies** et **Declaration, Other Companies** (« Déclaration ») | Ce que le signataire déclare au-dessus de la signature, dans chaque langue |
 
 Appuyez sur **Save Settings** (« Enregistrer les paramètres »). **Accepting applications** (« Demandes
 acceptées ») met le lien en pause sans le changer. **Replace Link** (« Remplacer le lien ») en crée un

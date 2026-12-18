@@ -306,7 +306,7 @@ function FormSettingsEditor({ form, onSaved }: { form: api.CompanyForm; onSaved:
     <div className="space-y-4">
       {error ? <Callout tone="bad">{error}</Callout> : null}
       <Field
-        label={tr("Who is told")}
+        label={tr("Who Is Told")}
         error={errors.notify}
         about={tr("Each signed application is emailed to these addresses, beside the people on its approval chain (Control, Approval Chains).")}
       >
@@ -327,7 +327,7 @@ function FormSettingsEditor({ form, onSaved }: { form: api.CompanyForm; onSaved:
       <div className="space-y-3 border-t pt-4">
         <Segmented value={lang} onChange={setLang} options={langOptions} label={tr("Wording language")} />
         <Field
-          label={tr("Payment terms line")}
+          label={tr("Payment Terms Line")}
           about={tr("Shown under the payment terms a company asks for. Emptied, the standard line is used.")}
         >
           <Textarea
@@ -337,12 +337,12 @@ function FormSettingsEditor({ form, onSaved }: { form: api.CompanyForm; onSaved:
           />
         </Field>
         <Field
-          label={tr("Declaration, EU companies")}
+          label={tr("Declaration, EU Companies")}
           about={tr("What the signatory declares above the signature, for a company registered in the EU. Emptied, the standard wording is used.")}
         >
           <Textarea rows={5} value={declEu[lang] || ""} onChange={(e) => setDeclEu({ ...declEu, [lang]: e.target.value })} />
         </Field>
-        <Field label={tr("Declaration, other companies")}>
+        <Field label={tr("Declaration, Other Companies")}>
           <Textarea rows={5} value={declOther[lang] || ""} onChange={(e) => setDeclOther({ ...declOther, [lang]: e.target.value })} />
         </Field>
       </div>
