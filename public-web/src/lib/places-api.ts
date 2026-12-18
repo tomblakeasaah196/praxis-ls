@@ -24,7 +24,10 @@
 import { publicGet } from "./api";
 
 export type PlaceCandidate = {
-  provider_place_id: string;
+  /** Set when the candidate is the provider's; null for a catalogue port. */
+  provider_place_id: string | null;
+  /** Set when the candidate is an airport or seaport from the catalogue (E2E-19). */
+  geo_place_id?: string | null;
   name: string | null;
   formatted: string | null;
   country: string | null;
@@ -46,18 +49,25 @@ export type PlaceSearchResult = {
   results: PlaceCandidate[];
 };
 
-export const searchPlaces = (q: string, opts: { country?: string; signal?: AbortSignal } = {}) =>
+/**
+ * An airport field (`kind: "AIRPORT"`) searches the app's own airport list,
+ * by name or code (PVG, DLA), and never offers a town (E2E-19).
+ */
+export type PlaceKind = "AIRPORT" | "SEAPORT";
+
+export const searchPlaces = (q: string, opts: { country?: string; kind?: PlaceKind; signal?: AbortSignal } = {}) =>
   publicGet<PlaceSearchResult>("/public/places", {
-    query: { q: q.trim(), country: opts.country },
+    query: { q: q.trim(), country: opts.country, kind: opts.kind },
     signal: opts.signal,
   });
 
 /** What travels back to the intake endpoint. Deliberately not the coordinates. */
-export type PlacePick = {
-  provider_place_id: string;
-  query: string;
-  country?: string;
-};
+export type PlacePick =
+  | { provider_place_id: string; query: string; country?: string }
+  | { geo_place_id: string; query?: string };
+
+/** The key a candidate is known by in the list: its catalogue id or the provider's. */
+export const candidateKey = (c: PlaceCandidate): string => c.geo_place_id || c.provider_place_id || "";
 
 /** The line a person reads in the list, and the one that goes in the input. */
 export const placeLabel = (c: PlaceCandidate): string =>

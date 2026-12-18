@@ -304,6 +304,16 @@ describe("named cases", () => {
     expect(seller("PREMISES_DUTY_PAID")).toBe("DDP");
   });
 
+  test("buying or selling follows from the direction and is not asked (E2E-35)", () => {
+    const imp = run(SERVICES.sea, { direction: "IMPORT", knows: "NO" });
+    expect(imp.next).toBe("start");
+    expect(imp.steps.map((x) => x.id)).not.toContain("party");
+    expect(run(SERVICES.sea, { direction: "IMPORT", knows: "NO", start: "SUPPLIER_PREMISES", end: "PREMISES" }))
+      .toMatchObject({ party: "BUYER", incoterm: "EXW" });
+    const exp = run(SERVICES.sea, { direction: "EXPORT", knows: "NO" });
+    expect(exp.steps.find((x) => x.id === "start").options).toEqual(["SUPPLIER_PREMISES", "ORIGIN_PORT"]);
+  });
+
   test("not sure where the type depends on it goes to the desk, with the term to be determined", () => {
     for (const answers of [
       { direction: "NOT_SURE" },

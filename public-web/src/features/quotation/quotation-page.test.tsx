@@ -136,6 +136,7 @@ describe("the public quotation page", () => {
       [`POST ${BASE}/accept/start`]: () => [200, { signer: { full_name: "Marie Nguema", email_masked: "m***@acme.cm" }, cards: READ().signing.cards, otp: null }],
       [`POST ${BASE}/accept/resend`]: () => [200, { otp: null }],
       [`POST ${BASE}/accept/complete`]: () => [200, { accepted: true, signature: ANSWERED.signature }],
+      [`POST ${BASE}/shipment`]: () => [200, { saved: true }],
     });
     renderAt("/public/q/tok123");
     fireEvent.click(await screen.findByRole("button", { name: L(en.accept) }));
@@ -165,7 +166,17 @@ describe("the public quotation page", () => {
       full_name: "Marie Nguema",
       role: "Finance",
     });
+    // E2E-37: the optional shipment questions; the client answers one contact.
+    const ship = screen.getByRole("button", { name: L(en.ship.send) }) as HTMLButtonElement;
+    expect(ship.disabled).toBe(true);
+    fireEvent.change(screen.getAllByLabelText(L(en.ship.name))[0], { target: { value: "Paul Ewane" } });
+    fireEvent.change(screen.getAllByLabelText(L(en.ship.phone))[0], { target: { value: "+237 699 00 11 22" } });
+    fireEvent.click(ship);
     await screen.findByText(L(en.signedBy.replace("{{name}}", "Marie Nguema")));
+    expect(calls.find((c) => c.path.endsWith("/shipment"))?.body).toEqual({
+      pickup_contact_name: "Paul Ewane",
+      pickup_contact_phone: "+237 699 00 11 22",
+    });
     expect(screen.getByText("ABCD-1234")).toBeTruthy();
     expect(screen.getAllByText(L(en.status.ACCEPTED)).length).toBeGreaterThan(0);
     expect(screen.queryByRole("button", { name: L(en.accept) })).toBeNull();
@@ -187,6 +198,14 @@ describe("the public quotation page", () => {
     fireEvent.click(screen.getByRole("button", { name: L(en.sign) }));
     expect((await screen.findByRole("alert")).textContent).toBe(en.otp.OTP_INVALID);
     expect(screen.getByRole("button", { name: L(en.next) })).toBeTruthy();
+  });
+
+  it("says plainly when online signing is down, and offers no Accept that would fail (E2E-04)", async () => {
+    stub({ [`GET ${BASE}`]: [[200, READ({ signing: { available: false, unavailable: true, cards: [] } })]] });
+    renderAt("/public/q/tok123");
+    await screen.findByText(en.signingUnavailable);
+    expect(screen.queryByRole("button", { name: L(en.accept) })).toBeNull();
+    expect(screen.getByRole("button", { name: L(en.decline) })).toBeTruthy();
   });
 
   it("accepts by name where the tenant offers no e-signature: the confirm, never called a signature", async () => {

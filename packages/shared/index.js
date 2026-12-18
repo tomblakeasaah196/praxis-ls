@@ -292,3 +292,11 @@ exports.branding = branding;
 // company's), a series' starting number, and the one formatter. Shared because
 // the screen's preview must be the number the server will issue.
 exports.numbering = require("./schemas/numbering");
+// Outflows (Transact restructure §6, TRX-50 to TRX-56): the four families and
+// their sub-families in English and French, and what Finance sends to
+// reclassify one line. Shared because the screen must offer exactly the pairs
+// the API accepts.
+exports.outflow = require("./schemas/outflow");
+// The client's optional shipment answers on the quotation link (E2E-37,
+// 17/12/2026): the link page and the API take the same shape.
+exports.shipmentStart = require("./schemas/shipment-start");

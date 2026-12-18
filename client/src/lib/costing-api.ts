@@ -1374,6 +1374,8 @@ export const cashRequestKpis = () =>
 /** The Finance queue's stage tabs (TRX-37); `advances` still waits on receipts,
  *  and `to-check` (15570) holds justifications a requester submitted. */
 export type CashRequestStage = "all" | "to-validate" | "to-approve" | "to-disburse" | "advances" | "to-check";
+/** Every stage, so an address can name one (`?stage=to-disburse`). */
+export const CASH_REQUEST_STAGES: CashRequestStage[] = ["all", "to-validate", "to-approve", "to-disburse", "advances", "to-check"];
 
 /** 15570: Finance confirms a submitted justification, which posts it. The
  *  server refuses the requester, the submitter and the advance's holder. */

@@ -98,11 +98,17 @@ async function resolveToken(client, token) {
     candidates = tokens.signTokenCandidates(token);
   } catch (err) {
     // The pepper is missing or too short. That is an operator error, not a
-    // caller error, and it must be loud in the log while staying a 404 on the
-    // wire — telling the internet that our signing secret is unconfigured is
-    // not an improvement.
+    // caller error, and it must be loud in the log. On the wire it is a 503
+    // with a plain sentence (E2E-04): a 404 told a client holding a good link
+    // that it was not valid, and the page offered nothing to do next.
     logger.error({ err: err && err.message }, "signing token pepper is not configured");
-    throw notFound();
+    // E2E-04: the signer is told signing is unavailable, not that their link
+    // is invalid (it may well be valid). Nothing about the secret is said.
+    throw new AppError(
+      "SIGNING_UNAVAILABLE",
+      "Online signing is not available right now. Reply to the email this came with and the team will help.",
+      503,
+    );
   }
 
   const party = await repo.getPartyByTokenHmac(client, candidates);
@@ -263,12 +269,14 @@ async function sendOtp(client, { token, lang = "fr", tenantName = "" }) {
     sentTo: party.email,
   });
 
+  const about = await mail.aboutDocument(client, request.entity_ref);
   const { subject, html, text } = mail.otpEmail({
     party, request, code, tenantName, language: langOf(party.language || language),
+    docNumber: about.number, company: about.company,
   });
   await mail.send(client, {
     to: party.email, subject, html, text,
-    entityRef: request.entity_ref, sendPoint: "signature.otp",
+    entityRef: request.entity_ref, sendPoint: "signature.otp", entityId: about.entityId,
   });
 
   await audit(client, {

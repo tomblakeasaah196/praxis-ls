@@ -112,9 +112,9 @@ export const needsHinterlandDirection = (service: QuoteService | null | undefine
 export const serviceName = (s: Pick<QuoteService, "name_en" | "name_fr"> | null | undefined, lang: string): string =>
   !s ? "" : (lang === "fr" ? s.name_fr || s.name_en : s.name_en || s.name_fr) || "";
 
-/** A term's name in the reader's language: "FOB — Free On Board". */
+/** A term's name in the reader's language: "FOB (Free On Board)". No dash: a tenant reads it (E2E-31). */
 export const incotermLabel = (i: IncotermOption, lang: string): string =>
-  `${i.code} — ${lang === "fr" ? i.name_fr : i.name_en}`;
+  `${i.code} (${lang === "fr" ? i.name_fr : i.name_en})`;
 
 /**
  * The Incoterm a request carries when the step that asks for one is not

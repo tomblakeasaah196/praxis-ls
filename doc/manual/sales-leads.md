@@ -171,6 +171,12 @@ When a prospect's request is won, the main button says **Make Client**.
 When a request is won, the costing Operations priced for it goes onto the new operations file, so
 nobody prices it twice.
 
+When a client accepts a quotation online, the company becomes a client and its operations file opens at
+once, even if its record still lacks fields your company requires, such as the NIU, RCCM or phone. The
+client is then saved as a **Draft**, and Finance gets a notification naming what is still required before
+the first invoice. Anything the client said when accepting (when the cargo is ready, who to call at pickup
+and at delivery) is already on the operations file.
+
 ### Archive or Reopen {#sales-lead-archive needs="MOD-20 approve"}
 
 1. Press **Company Actions**, then **Archive**, and say why. The company leaves the pipeline; find it again

@@ -2242,3 +2242,31 @@ export declare namespace numbering {
   const start: z.ZodTypeAny;
   function formatNumber(cfg: FormatScheme, at: { year: number; seq: number }): string;
 }
+
+/** Outflows (schemas/outflow.js, Transact restructure §6, TRX-50 to TRX-56). */
+export declare namespace outflow {
+  type Family = "OPERATING" | "ADMINISTRATIVE" | "INVESTING" | "FINANCING";
+  type Words = { en: string; fr: string };
+  const FAMILIES: ReadonlyArray<Family>;
+  const SUB_FAMILIES: Record<Family, ReadonlyArray<string>>;
+  const FAMILY_LABEL: Record<Family, Words>;
+  const SUB_FAMILY_LABEL: Record<string, Words>;
+  function isSubFamilyOf(family: string, subFamily: string | null | undefined): boolean;
+  const reclassify: z.ZodTypeAny;
+  const listQuery: z.ZodTypeAny;
+  const aiList: z.ZodTypeAny;
+}
+
+/** The client's optional shipment answers on the quotation link (E2E-37). */
+export type ShipmentStartAnswers = {
+  cargo_ready_date?: string;
+  pickup_contact_name?: string;
+  pickup_contact_phone?: string;
+  delivery_contact_name?: string;
+  delivery_contact_phone?: string;
+};
+export declare namespace shipmentStart {
+  const FIELDS: readonly (keyof ShipmentStartAnswers)[];
+  const answers: z.ZodType<ShipmentStartAnswers, ShipmentStartAnswers>;
+  function answeredAny(v: Record<string, unknown> | null | undefined): boolean;
+}

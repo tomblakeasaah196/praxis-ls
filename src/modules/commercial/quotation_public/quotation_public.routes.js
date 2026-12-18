@@ -16,7 +16,7 @@
  * link cannot be hammered from many addresses.
  */
 const express = require("express");
-const { quotation: shared } = require("@praxis/shared");
+const { quotation: shared, shipmentStart } = require("@praxis/shared");
 const { makeLimiter } = require("../../../shared/http/rate-limit");
 const { asyncHandler } = require("../../../utils/errors");
 const { body } = require("../../../shared/http/validate");
@@ -73,6 +73,11 @@ router.post("/:token/accept/complete", answerLimit, body(shared.linkAcceptComple
 
 router.post("/:token/accept", answerLimit, body(shared.linkAcceptConfirm), asyncHandler(async (req, res) => {
   res.json({ data: await live(req, (c) => s.confirmAccept(c, { token: req.params.token, fullName: req.body.full_name, role: req.body.role || null, ip: req.ip, lang: lang(req) || "EN" })) });
+}));
+
+// The optional shipment answers after accepting (E2E-37).
+router.post("/:token/shipment", answerLimit, body(shipmentStart.answers), asyncHandler(async (req, res) => {
+  res.json({ data: await live(req, (c) => s.shipment(c, { token: req.params.token, answers: req.body })) });
 }));
 
 router.post("/:token/decline", answerLimit, body(shared.decline), asyncHandler(async (req, res) => {

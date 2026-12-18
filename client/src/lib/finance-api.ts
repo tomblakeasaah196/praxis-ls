@@ -487,62 +487,105 @@ export const drawdownDebt = (
   },
 ) =>
   tenant<DebtEngagement>(`/financing/${id}/drawdown`, { method: "POST", body });
-/* ══════════ Office expenses (MOD-77) — record drafts, post to the GL ══════════ */
-/** Analytics vocabulary — mirrors office_expense.validator.js (app-side enum). */
-export const OFFICE_EXPENSE_CATEGORIES = [
-  "RENT",
-  "UTILITIES",
-  "SUPPLIES",
-  "CONNECTIVITY",
-  "MAINTENANCE",
-  "CLEANING",
-  "OTHER",
-] as const;
-export type OfficeExpenseCategory = (typeof OFFICE_EXPENSE_CATEGORIES)[number];
-export type OfficeExpense = {
-  office_expense_id: string;
-  entity_id: string;
-  category: string;
-  label: string;
-  supplier_id?: string | null;
-  expense_date: string;
-  amount: number | string;
-  currency?: string | null;
-  expense_coa: string;
-  status: "DRAFT" | "POSTED";
-  entry_id?: string | null;
-  notes?: string | null;
-  created_at?: string;
-};
-export type OfficeExpenseInput = {
-  entity_id: string;
-  category: OfficeExpenseCategory;
-  label: string;
-  supplier_id?: string;
-  expense_date?: string;
+/* ══════════ Outflows (MOD-77, was Office Expenses; Transact restructure §6) ══════════ */
+/**
+ * Money that left the company for good: each request line paid directly, and
+ * each receipt or write-off that retired a cash advance. Read-only; the one
+ * write is Finance moving a line to another family, with a reason.
+ */
+export type OutflowFamily = "OPERATING" | "ADMINISTRATIVE" | "INVESTING" | "FINANCING";
+export type OutflowRow = {
+  row_id: string;
+  line_key: string;
+  kind: "PAYMENT" | "RECEIPT" | "WRITE_OFF";
+  date: string;
   amount: number;
-  currency?: string;
-  expense_coa: string;
-  notes?: string;
+  entry_id: string;
+  account_code: string | null;
+  source_kind: string | null;
+  origin: string | null;
+  dossier_id: string | null;
+  dossier_ref: string | null;
+  cash_request_id: string | null;
+  doc_number: string | null;
+  payee: string | null;
+  description: string | null;
+  treasury_account_label: string | null;
+  is_recoverable: boolean;
+  passed_through_vat: number;
+  family: OutflowFamily;
+  sub_family: string;
+  derived_family: OutflowFamily;
+  derived_sub_family: string;
+  basis: string;
+  override: { reason: string; set_by_name: string | null; set_at: string } | null;
 };
-export type OfficeExpenseTotals = {
-  mtd: number;
-  ytd: number;
-  draft_count: number;
+export type OutflowQuery = {
+  from?: string;
+  to?: string;
+  family?: OutflowFamily;
+  sub_family?: string;
+  q?: string;
+  limit?: number;
+  offset?: number;
+};
+export type OutflowList = {
+  period: { from: string; to: string };
+  count: number;
+  total: number;
+  rows: OutflowRow[];
+};
+export type OutflowSummary = {
+  period: { from: string; to: string };
+  kpis: {
+    out_this_month: number;
+    out_this_year: number;
+    held_in_advances: number;
+    overdue_advances: number;
+    overdue_advances_count: number;
+    waiting_to_be_paid: number;
+    waiting_to_be_paid_count: number;
+  };
+  total: number;
+  by_family: Array<{
+    family: OutflowFamily;
+    total: number;
+    sub_families: Array<{ sub_family: string; total: number }>;
+  }>;
+  by_month: Array<{ month: string } & Record<OutflowFamily, number>>;
+  top_payees: Array<{ payee: string; amount: number }>;
+};
+export type OutflowReconciliation = {
+  period: { from: string; to: string };
+  sections: Array<{
+    section: "operating" | "investing" | "financing";
+    outflows: number;
+    statement: number;
+    explained: Array<{ reason: "AGED_ADVANCE" | "TRANSFER" | "OUTSIDE_REQUESTS"; amount: number; entries: number }>;
+    unexplained: number;
+  }>;
 };
 
-export const listOfficeExpenses = () =>
-  tenant<OfficeExpense[]>("/office-expenses");
-export const officeExpenseTotals = () =>
-  tenant<OfficeExpenseTotals>("/office-expenses/totals");
-export const getOfficeExpense = (id: string) =>
-  tenant<OfficeExpense>(`/office-expenses/${id}`);
-export const updateOfficeExpense = (
-  id: string,
-  body: Partial<Omit<OfficeExpenseInput, "notes">> & { notes?: string | null },
-) => tenant<OfficeExpense>(`/office-expenses/${id}`, { method: "PATCH", body });
-export const deleteOfficeExpense = (id: string) =>
-  tenant<{ deleted: boolean }>(`/office-expenses/${id}`, { method: "DELETE" });
+const outflowQs = (q: OutflowQuery = {}) => {
+  const p = new URLSearchParams();
+  for (const [k, v] of Object.entries(q)) if (v !== undefined && v !== "" && v !== null) p.set(k, String(v));
+  const s = p.toString();
+  return s ? `?${s}` : "";
+};
+export const listOutflows = (q: OutflowQuery = {}) =>
+  tenant<OutflowList>(`/outflows${outflowQs(q)}`);
+export const outflowSummary = (q: OutflowQuery = {}) =>
+  tenant<OutflowSummary>(`/outflows/summary${outflowQs(q)}`);
+export const outflowReconciliation = (q: OutflowQuery = {}) =>
+  tenant<OutflowReconciliation>(`/outflows/reconciliation${outflowQs({ from: q.from, to: q.to })}`);
+export const reclassifyOutflow = (
+  lineKey: string,
+  body: { family: OutflowFamily | null; sub_family?: string | null; reason: string },
+) =>
+  tenant<{ line_key: string }>(`/outflows/lines/${encodeURIComponent(lineKey)}/reclassify`, {
+    method: "POST",
+    body,
+  });
 
 /* ══════════════ Chart of accounts (MOD-58) — SYSCOHADA/OHADA ══════════════ */
 export type Account = {

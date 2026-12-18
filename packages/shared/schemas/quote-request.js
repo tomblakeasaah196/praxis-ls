@@ -256,11 +256,20 @@ const aiById = z.object({ quote_request_id: z.string().guid() }).strict();
  * re-runs the search and takes the provider's own coordinate (a body that
  * could carry a coordinate could carry any, stored as provider-vouched).
  */
-const publicPlacePick = z.object({
-  provider_place_id: z.string().min(1).max(300),
-  query: z.string().min(1).max(255),
-  country: z.string().length(2).optional(),
-}).strict();
+const publicPlacePick = z.union([
+  z.object({
+    provider_place_id: z.string().min(1).max(300),
+    query: z.string().min(1).max(255),
+    country: z.string().length(2).optional(),
+  }).strict(),
+  // An airport or a seaport from the place catalogue (E2E-19): by its id,
+  // which the server checks is a public port of that catalogue, never a
+  // customer's door.
+  z.object({
+    geo_place_id: z.string().guid(),
+    query: z.string().min(1).max(255).optional(),
+  }).strict(),
+]);
 
 /** The website's documents: up to three, base64 in the body (careers' transport). */
 const PUBLIC_DOCUMENTS_MAX = 3;
@@ -326,6 +335,10 @@ const publicQuote = z.object({
   additional_notes: z.string().max(5000).optional(),
   origin_place: publicPlacePick.optional(),
   destination_place: publicPlacePick.optional(),
+  // Where the goods are delivered when the work ends at the client's premises
+  // (E2E-19): the address they typed, and the pick behind it when they chose one.
+  delivery_location: z.string().max(255).optional(),
+  delivery_place: publicPlacePick.optional(),
   documents: z.array(publicDocument).max(PUBLIC_DOCUMENTS_MAX).optional(),
   // The single-file field the form sent before `documents`; a tab still
   // running the old bundle keeps working until it reloads.

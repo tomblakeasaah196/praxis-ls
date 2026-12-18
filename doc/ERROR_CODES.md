@@ -18,14 +18,14 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 
 | Alias | Prefer | Raised |
 |---|---|---|
-| `BAD_AMOUNT` | `INVALID_AMOUNT` | 19× |
+| `BAD_AMOUNT` | `INVALID_AMOUNT` | 18× |
 | `BAD_STATE` | `BAD_STATUS` | 42× |
 | `EMPLOYEE_NOT_FOUND` | `NOT_FOUND` | 3× |
 | `FORBIDDEN` | `PERMISSION_DENIED` | 11× |
 | `NOT_A_MEMBER` | `PERMISSION_DENIED` | 7× |
 | `NOT_YOURS` | `PERMISSION_DENIED` | 3× |
 
-## All codes (945)
+## All codes (947)
 
 | Code | Status | Raised | Alias of |
 |---|---|---|---|
@@ -64,7 +64,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `ALREADY_IN_TRASH` | 409 | 1× | — |
 | `ALREADY_MATCHED` | 409 | 2× | — |
 | `ALREADY_MERGED` | 409 | 2× | — |
-| `ALREADY_POSTED` | 409 | 5× | — |
+| `ALREADY_POSTED` | 409 | 3× | — |
 | `ALREADY_PROPOSED` | 409 | 1× | — |
 | `ALREADY_QUOTED` | 409 | 1× | — |
 | `ALREADY_RECONCILED` | 409 | 1× | — |
@@ -93,7 +93,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `AUTH_REQUIRED` | 401 | 23× | — |
 | `BACKUP_KEY_NOT_SET` | 503 | 2× | — |
 | `BAD_ACTION` | 422 | 4× | — |
-| `BAD_AMOUNT` | 422 | 19× | `INVALID_AMOUNT` |
+| `BAD_AMOUNT` | 422 | 18× | `INVALID_AMOUNT` |
 | `BAD_APPLIES_TO` | 422 | 1× | — |
 | `BAD_ASSURANCE` | 500 | 1× | — |
 | `BAD_ATTACHMENT` | 422 | 1× | — |
@@ -124,6 +124,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `BAD_LANGUAGE` | 422 | 1× | — |
 | `BAD_LAYOUT` | 422 | 1× | — |
 | `BAD_LEGACY_KIND` | — | 1× | — |
+| `BAD_LINE` | 422 | 1× | — |
 | `BAD_MARGIN` | — | 1× | — |
 | `BAD_METHOD` | 422 | 2× | — |
 | `BAD_MIRROR` | 422 | 1× | — |
@@ -507,7 +508,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NOT_EDITABLE` | 400 | 1× | — |
 | `NOT_ELIGIBLE` | 403 | 4× | — |
 | `NOT_ENABLED` | 400 | 4× | — |
-| `NOT_FOUND` | 404, 422 | 947× | — |
+| `NOT_FOUND` | 404, 422 | 946× | — |
 | `NOT_GROUP_ADMIN` | 403 | 1× | — |
 | `NOT_GROUP_OWNER` | 403 | 2× | — |
 | `NOT_IN_TRASH` | 409 | 1× | — |
@@ -558,7 +559,6 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NO_CONTROL_ACCOUNT` | 500 | 2× | — |
 | `NO_COSTING` | 422 | 2× | — |
 | `NO_COUNTERPART` | 422 | 1× | — |
-| `NO_CREDIT_ACCOUNT` | 422 | 1× | — |
 | `NO_CUSTODIAN` | 422 | 2× | — |
 | `NO_DISBURSEMENT_ACCOUNT` | 422 | 1× | — |
 | `NO_DOCUMENT_LOADER` | — | 1× | — |
@@ -571,7 +571,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NO_EMPLOYEE_RECORD` | 404 | 1× | — |
 | `NO_ENTITY` | 422 | 1× | — |
 | `NO_ENTITY_REF` | 422 | 7× | — |
-| `NO_EXPENSE_ACCOUNT` | 422 | 4× | — |
+| `NO_EXPENSE_ACCOUNT` | 422 | 3× | — |
 | `NO_FIELD_SET` | 422 | 1× | — |
 | `NO_FILE` | 400 | 5× | — |
 | `NO_FINGERPRINT` | 422 | 1× | — |
@@ -747,6 +747,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `QUOTATION_ANSWERED` | 409 | 3× | — |
 | `QUOTATION_EXPIRED` | 409 | 3× | — |
 | `QUOTATION_MAIL_FAILED` | — | 1× | — |
+| `QUOTATION_NOT_ACCEPTED` | 409 | 1× | — |
 | `QUOTATION_PARTY_MISMATCH` | 422 | 1× | — |
 | `QUOTATION_PARTY_REQUIRED` | 422 | 1× | — |
 | `QUOTATION_SUPERSEDED` | 409 | 3× | — |
@@ -858,6 +859,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `SIGNING_PROOF_INVALID` | 400, 403 | 9× | — |
 | `SIGNING_PROOF_REQUIRED` | 428 | 6× | — |
 | `SIGNING_PROOF_STALE` | 409 | 1× | — |
+| `SIGNING_UNAVAILABLE` | 503 | 2× | — |
 | `SLUG_TAKEN` | 422 | 3× | — |
 | `SMTP_AUTH_FAILED` | 502 | 1× | — |
 | `SMTP_SEND_FAILED` | 200, 502 | 4× | — |
@@ -953,7 +955,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `USE_PAYMENT_REQUEST` | — | 1× | — |
 | `VACANCY_CLOSED` | — | 1× | — |
 | `VACANCY_HAS_APPLICANTS` | — | 1× | — |
-| `VALIDATION_ERROR` | 400, 422 | 378× | — |
+| `VALIDATION_ERROR` | 400, 422 | 380× | — |
 | `VALIDATOR_NOT_LINE_MANAGER` | — | 1× | — |
 | `VARIANCE_UNEXPLAINED` | 422 | 1× | — |
 | `VAULT_DOC_FOREIGN` | 422 | 1× | — |

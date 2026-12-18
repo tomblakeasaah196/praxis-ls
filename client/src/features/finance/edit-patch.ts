@@ -37,13 +37,3 @@ export function debtPatch(row: api.DebtEngagement, f: DebtDraft) {
     "due_on",
   ]);
 }
-
-/** Edit Expense on a DRAFT: only the notes are optional; the rest is required. */
-export function officeExpenseNotesPatch(
-  row: api.OfficeExpense | null,
-  notes: string,
-): { notes?: string | null } {
-  const v = notes.trim() || undefined;
-  if (!row) return { notes: v };
-  return withClears({ notes: v } as { notes?: string | null }, row, ["notes"]);
-}

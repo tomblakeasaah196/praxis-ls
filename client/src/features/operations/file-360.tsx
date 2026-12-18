@@ -40,6 +40,7 @@ import { AccessLink } from "@/components/ui/access-link";
 import * as React from "react";
 import { useParams } from "react-router-dom";
 import { tr } from "@/lib/i18n";
+import { shipmentStart } from "@shared";
 import { Dialog } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { DocButton } from "@/components/doc-button";
@@ -300,7 +301,29 @@ function RelatedRail({
           hint={header.vessel_flight || undefined}
           onClick={() => onJump("documents")}
         />
+        <ShipmentStartCard header={header} />
     </Record360Rail>
+  );
+}
+
+/**
+ * What the client told us when accepting the quotation online (E2E-37): when
+ * the cargo is ready, and who to call at pickup and at delivery. Shown only
+ * when they answered; nothing here is asked of the client again.
+ */
+function ShipmentStartCard({ header }: { header: FileHeader }) {
+  const contact = (name?: string | null, phone?: string | null) => [name, phone].filter(Boolean).join(", ");
+  const pickup = contact(header.pickup_contact_name, header.pickup_contact_phone);
+  const delivery = contact(header.delivery_contact_name, header.delivery_contact_phone);
+  // "Answered" means what the API means by it: one shared rule.
+  if (!shipmentStart.answeredAny(header)) return null;
+  const hint = [pickup && `${tr("Pickup")}: ${pickup}`, delivery && `${tr("Delivery")}: ${delivery}`].filter(Boolean).join(" · ");
+  return (
+    <Record360Card
+      label={tr("Cargo Ready")}
+      value={header.cargo_ready_date ? dateFmt(header.cargo_ready_date) : tr("Not given")}
+      hint={hint || undefined}
+    />
   );
 }
 

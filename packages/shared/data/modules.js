@@ -227,7 +227,7 @@ const MODULE_NAMES = {
   "MOD-57": M(["Accounting: Income Statement", "Comptabilité: Compte de résultat"], ["The income statement.", "Le compte de résultat."]),
   "MOD-58": M(["Accounting: Profit & Loss", "Comptabilité: Pertes et profits"], ["The profit and loss view.", "La vue des pertes et profits."]),
   "MOD-59": M(["Accounting: Statements", "Comptabilité: États financiers"], ["The statutory statements and the year-end close.", "Les états financiers et la clôture de l'exercice."]),
-  "MOD-77": M(["Payments: Office Expenses", "Décaissements: Dépenses de bureau"], ["Day-to-day office spending.", "Les dépenses courantes du bureau."]),
+  "MOD-77": M(["Payments: Outflows", "Décaissements: Sorties de fonds"], ["Money that left the company, by family.", "L'argent sorti de l'entreprise, par famille."]),
   // New on 17/12/2026 (platform 0148). Their screens arrive with PR 4 of the
   // Transact restructure; the grants are set now so nobody loses access then.
   "MOD-82": M(

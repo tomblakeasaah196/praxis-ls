@@ -686,6 +686,16 @@ const Schema = z.object({
    */
   SIGNATURE_REMINDER_CRON: z.string().default("20 * * * *"),
   /*
+   * The signing secret (SIGNATURE_ENGINEERING_GUIDE §9.5). Optional here on
+   * purpose: `services/signatures/tokens.js` reads it at the moment a token is
+   * minted, so a worker that never signs boots without it. A server that serves
+   * the client pages says so loudly instead: an error at boot (server.js) and
+   * Online Signing Down on Monitor (E2E-04, 17/12/2026: no client could accept
+   * a quotation because it was never set).
+   */
+  SIGNATURE_TOKEN_PEPPER: z.string().optional(),
+  SIGNATURE_TOKEN_PEPPER_PREVIOUS: z.string().optional(),
+  /*
    * Sandbox auto-wipe (G3, PRD §5.5): daily tick that enqueues a rebuild per
    * tenant honouring each tenant's sandbox_wipe_days.
    *

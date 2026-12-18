@@ -13,54 +13,22 @@
  * NOTHING HERE CREATES OR POSTS ANY MORE (15530, TRX-34). Recording an
  * expense and then posting Dr 6xx / Cr treasury from this page was a door for
  * money with no request behind it. An office cost is now a payment request
- * (MANUAL_ADMIN), and this module keeps the history: the rows already posted,
- * and the drafts, which can still be corrected or deleted.
+ * (MANUAL_ADMIN), and this module keeps the history.
+ *
+ * NOTHING HERE WRITES (15540, Transact restructure §6.3). Every row became a
+ * payment request: a POSTED one a JUSTIFIED request pointing at its entry, a
+ * DRAFT one a DRAFT request, which is where it is corrected now. Payments ›
+ * Outflows reports them.
  */
 "use strict";
 
 const repo = require("./office_expense.repo");
-const events = require("./office_expense.events");
-const { audit } = require("../../../shared/events/emit");
-const { AppError } = require("../../../utils/errors");
-
-const ref = (id) => "office_expense:" + id;
 
 /** The analytics vocabulary. App-side per the 13791 rule; mirrored in the shared zod + the UI. */
 const CATEGORIES = ["RENT", "UTILITIES", "SUPPLIES", "CONNECTIVITY", "MAINTENANCE", "CLEANING", "OTHER"];
-
-async function update(client, { id, patch = {}, actor = {} }) {
-  const row = await repo.get(client, id);
-  if (!row) throw new AppError("NOT_FOUND", "Office expense not found", 404);
-  if (row.status !== "DRAFT") throw new AppError("ALREADY_POSTED", "A posted expense is corrected by reversing its journal entry, not by editing it", 409);
-  await client.query("BEGIN");
-  try {
-    const fields = {};
-    for (const k of ["category", "label", "supplier_id", "expense_date", "amount", "currency", "expense_coa", "notes"]) {
-      if (patch[k] !== undefined) fields[k] = patch[k];
-    }
-    const updated = Object.keys(fields).length ? await repo.update(client, id, fields) : row;
-    await audit(client, { actorUserId: actor.user_id || null, action: events.UPDATED, moduleKey: events.MODULE, entityRef: ref(id), before: row, after: updated });
-    await client.query("COMMIT");
-    return updated;
-  } catch (err) { await client.query("ROLLBACK"); throw err; }
-}
-
-/** Delete a DRAFT recorded in error. A POSTED row is 409 — reverse the entry instead. */
-async function remove(client, { id, actor = {} }) {
-  const row = await repo.get(client, id);
-  if (!row) throw new AppError("NOT_FOUND", "Office expense not found", 404);
-  if (row.status !== "DRAFT") throw new AppError("ALREADY_POSTED", "A posted expense cannot be deleted. Reverse its journal entry instead", 409);
-  await client.query("BEGIN");
-  try {
-    await repo.remove(client, id);
-    await audit(client, { actorUserId: actor.user_id || null, action: events.DELETED, moduleKey: events.MODULE, entityRef: ref(id), before: row });
-    await client.query("COMMIT");
-    return { deleted: true };
-  } catch (err) { await client.query("ROLLBACK"); throw err; }
-}
 
 const get = (client, id) => repo.get(client, id);
 const list = (client, q) => repo.list(client, q);
 const totals = (client, q) => repo.totals(client, q);
 
-module.exports = { update, remove, get, list, totals, CATEGORIES };
+module.exports = { get, list, totals, CATEGORIES };

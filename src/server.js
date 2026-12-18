@@ -1043,6 +1043,12 @@ function start() {
   // Meeting 6, F7: the stronger model the dictionary posting suggestion chose.
   require("./services/ai/dictionary-posting/model.service").logPostingModelAtBoot()
     .catch((err) => logger.debug({ err }, "Dictionary posting model could not be chosen at boot"));
+  // E2E-04: without the signing secret no client can accept a quotation online.
+  // Said at boot, as an error a person reads, and never fatal: the rest of the
+  // app serves, and Monitor's Online Signing check keeps saying it until it is set.
+  if (config.NODE_ENV === "production" && !require("./services/signatures/tokens").signingReady()) {
+    logger.error("SIGNATURE_TOKEN_PEPPER is not set (or is under 32 characters): clients cannot sign or accept quotations online. See .env.example.");
+  }
   checkConnectionBudget().catch((err) => {
     if (err && err.code === "DB_BUDGET_EXCEEDED") {
       // Enforce mode. Exit rather than serve on a budget that cannot be met —

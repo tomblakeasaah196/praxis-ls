@@ -216,7 +216,8 @@ export function Honeypot({
       className="absolute -left-[9999px] top-auto h-px w-px overflow-hidden"
       aria-hidden
     >
-      <label htmlFor={id}>Website</label>
+      {/* No label text: a screen reader that reaches into the hidden box read
+          "Website" aloud to visitors (E2E-35). The field is for robots only. */}
       <input
         id={id}
         name="website_url"

@@ -103,6 +103,11 @@ Vous pouvez aussi utiliser ⌘K depuis n'importe où et taper le nom du client.
    s'ouvre. Sa liste **Required to Activate** (« Requis pour activer ») indique ce qui lui manque encore
    ([Activer un client ou un fournisseur](#mdp-activate)).
 
+Un client qui accepte un devis en ligne est créé pour vous, à partir de ce qu'il a saisi sur le site. S'il
+lui manque un champ exigé par votre société, il est tout de même enregistré en **Draft** pour que son
+dossier d'opérations puisse s'ouvrir, et la Finance reçoit une notification qui nomme ce qu'il faut
+compléter avant la première facture.
+
 Votre entreprise peut rendre d'autres champs obligatoires dans [Master Data Settings](#mdp-settings). Un champ
 obligatoire affiche un `*`.
 

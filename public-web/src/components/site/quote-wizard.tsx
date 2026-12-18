@@ -134,6 +134,7 @@ type Draft = ServicePick & {
   service_category: string;
   origin_location: string;
   destination_location: string;
+  delivery_location: string;
   warehouse_location: string;
   warehouse_duration: string;
   /** A code, or "" for "Not sure". */
@@ -155,6 +156,7 @@ const EMPTY: Draft = {
   service_category: "",
   origin_location: "",
   destination_location: "",
+  delivery_location: "",
   warehouse_location: "",
   warehouse_duration: "",
   incoterm: "",
@@ -220,6 +222,7 @@ export function QuoteWizard({
   const [showErrors, setShowErrors] = React.useState(false);
   const [originPick, setOriginPick] = React.useState<PlacePick | null>(null);
   const [destinationPick, setDestinationPick] = React.useState<PlacePick | null>(null);
+  const [deliveryPick, setDeliveryPick] = React.useState<PlacePick | null>(null);
   const headingRef = React.useRef<HTMLHeadingElement>(null);
   // The bot check on Submit (website v2, PR 2). "off" when the tenant has no keys.
   const [human, setHuman] = React.useState<HumanState>("pending");
@@ -259,6 +262,9 @@ export function QuoteWizard({
   const chosenWeb = websitePath ? rows.find((r) => r.service_type_id === f.websiteServiceId) || null : null;
   const asksTerms = Boolean(chosenWeb && chosenWeb.quote && chosenWeb.quote.asks);
   const termsResult = terms && chosenWeb && terms.id === chosenWeb.service_type_id ? terms.result : null;
+  // The work ends at the client's door (their premises, or a term that
+  // delivers there): the desk needs the address, not only the town (E2E-19).
+  const toDoor = Boolean(termsResult && termsResult.scope && termsResult.scope.final_delivery);
   const onTermsResult = React.useCallback(
     (result: QeResult) => setTerms(chosenWeb ? { id: chosenWeb.service_type_id, result } : null),
     [chosenWeb],
@@ -334,6 +340,7 @@ export function QuoteWizard({
       } else {
         if (f.origin_location.trim().length < 2) out.origin_location = t("site.quote.errOrigin");
         if (f.destination_location.trim().length < 2) out.destination_location = t("site.quote.errDestination");
+        if (toDoor && f.delivery_location.trim().length < 5) out.delivery_location = t("site.quote.errDeliveryAddress");
       }
     }
     if (key === "documents" && docs.busy) out.documents = t("site.quoteSteps.docsPreparing");
@@ -435,6 +442,9 @@ export function QuoteWizard({
               // picker clears these the moment the input is edited.
               origin_place: originPick || undefined,
               destination_place: destinationPick || undefined,
+              ...(toDoor && f.delivery_location.trim()
+                ? { delivery_location: f.delivery_location.trim(), delivery_place: deliveryPick || undefined }
+                : {}),
             }),
       ...(documents ? { documents } : {}),
     };
@@ -450,8 +460,20 @@ export function QuoteWizard({
     }
   }
 
+  // The thank-you replaces a form the visitor finished at its foot: bring it,
+  // and its reference, into view (E2E-35).
+  const doneRef = React.useRef<HTMLDivElement>(null);
+  const submitted = Boolean(intake.result);
+  React.useEffect(() => {
+    if (!submitted || !doneRef.current) return;
+    const reduce = typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    doneRef.current.scrollIntoView?.({ behavior: reduce ? "auto" : "smooth", block: "start" });
+    doneRef.current.focus({ preventScroll: true });
+  }, [submitted]);
+
   if (intake.result) {
     return (
+      <div ref={doneRef} tabIndex={-1} className="scroll-mt-24 outline-none">
       <SuccessState
         title={t("site.quote.sent")}
         hint={
@@ -463,10 +485,15 @@ export function QuoteWizard({
           ) : undefined
         }
       />
+      </div>
     );
   }
 
-  const labels = routeLabelKeys(chosenWeb && chosenWeb.quote ? chosenWeb.quote.card : f.card);
+  const routeCard = chosenWeb && chosenWeb.quote ? chosenWeb.quote.card : f.card;
+  const labels = routeLabelKeys(routeCard);
+  // An air route is airport to airport: both fields search the app's airport
+  // list (PVG, DLA), never towns (E2E-19).
+  const placeKind = routeCard === "AIR" ? ("AIRPORT" as const) : undefined;
 
   return (
     <form onSubmit={onSubmit} className="space-y-6" noValidate>
@@ -560,6 +587,7 @@ export function QuoteWizard({
                 value={f.origin_location}
                 onChange={(v) => set("origin_location", v)}
                 onPick={setOriginPick}
+                kind={placeKind}
                 error={err("origin_location")}
                 hint={t("site.quote.placeHint")}
                 placeholder={t("site.quote.originPlaceholder")}
@@ -571,10 +599,23 @@ export function QuoteWizard({
                 value={f.destination_location}
                 onChange={(v) => set("destination_location", v)}
                 onPick={setDestinationPick}
+                kind={placeKind}
                 error={err("destination_location")}
                 placeholder={t("site.quote.destinationPlaceholder")}
               />
             </div>
+            {toDoor ? (
+              <PlaceInput
+                id="q-delivery"
+                label={t("site.quote.deliveryAddress")}
+                required
+                value={f.delivery_location}
+                onChange={(v) => set("delivery_location", v)}
+                onPick={setDeliveryPick}
+                error={err("delivery_location")}
+                placeholder={t("site.quote.deliveryAddressPlaceholder")}
+              />
+            ) : null}
             {websitePath ? null : (
               <React.Suspense fallback={null}>
                 <IncotermChoice service={chosen} value={f.incoterm} onChange={(code) => set("incoterm", code)} variant="site" idPrefix="quote" />

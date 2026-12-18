@@ -361,6 +361,8 @@ const SPECIALS: Record<string, SpecialText> = {
   "quotation.accepted_on_link": { text: "A client accepted a quotation from its link", kind: "approve" },
   "quotation.created_from_costing": { text: "You created a quotation from a costing", kind: "create" },
   "quotation.declined_by_client": { text: "A client declined a quotation", kind: "reject" },
+  "quotation.shipment_answers": { text: "A client answered the shipment questions on a quotation", kind: "update" },
+  "dossier.shipment_start": { text: "The client's shipment answers were put on an operations file", kind: "update" },
   "reconciliation.matcher_run": { text: "You ran the reconciliation matcher", kind: "update" },
   "reconciliation.settlement_due": { text: "A settlement fell due on a reconciliation", kind: "money" },
   "regie.unaged": { text: "You cleared the ageing on a cash advance", kind: "update" },
@@ -381,6 +383,8 @@ const SPECIALS: Record<string, SpecialText> = {
   "cash_request.partially_disbursed": { text: "You paid out part of a cash request", kind: "money" },
   "payment_request.source_paid": { text: "You paid a record through a payment request", kind: "money" },
   "cash_request.cash_advance_set": { text: "You changed whether a payment request is a cash advance", kind: "money" },
+  // Outflows (TRX-50): a label on the report, never the ledger.
+  "outflow.reclassified": { text: "You moved an outflow to another family", kind: "money" },
   "client.bank_revealed": { text: "You revealed a client's bank details", kind: "security", sensitive: true },
   "supplier.bank_revealed": { text: "You revealed a supplier's bank details", kind: "security", sensitive: true },
   "comms.call_ended": { text: "A call ended", kind: "generic" },
