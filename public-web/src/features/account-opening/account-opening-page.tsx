@@ -24,7 +24,7 @@ import {
   type ApplicationStatus,
   type OpenForm,
 } from "@/lib/account-opening-api";
-import { firstLanguage, useWords, type Words } from "./use-words";
+import { countryName, firstLanguage, useWords, type Words } from "./use-words";
 import type { WizardProps } from "./wizard";
 
 /*
@@ -184,7 +184,10 @@ export function AccountOpeningIndex() {
               <Link key={f.token} to={p(`/open-account/${encodeURIComponent(f.token)}`)} className="lux-card lift flex items-center justify-between gap-3 p-5">
                 <span className="min-w-0">
                   <span className="block truncate font-semibold">{f.name}</span>
-                  <span className="block truncate text-sm text-muted-foreground">{f.legal_name}</span>
+                  {/* Where it is: two companies of one group often share a name. */}
+                  <span className="block truncate text-sm text-muted-foreground">
+                    {[f.legal_name !== f.name ? f.legal_name : null, f.country_code ? countryName(f.country_code, lang) : null].filter(Boolean).join(" · ")}
+                  </span>
                 </span>
                 <ArrowRightIcon size={18} className="shrink-0 text-primary-ink" />
               </Link>
