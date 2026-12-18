@@ -25,7 +25,22 @@ import {
   type OpenForm,
 } from "@/lib/account-opening-api";
 import { firstLanguage, useWords, type Words } from "./use-words";
-import { Wizard } from "./wizard";
+import type { WizardProps } from "./wizard";
+
+/*
+ * The steps load after the page's own header, title and promises have
+ * painted: the wizard (its fields, upload, signing pad and code entry) is the
+ * heaviest part of this route, and a visitor reads the title before touching
+ * the first field (public-web check:bundle, F-18).
+ */
+const LazyWizard = React.lazy(() => import("./wizard").then((m) => ({ default: m.Wizard })));
+function Wizard(props: WizardProps) {
+  return (
+    <React.Suspense fallback={<Skeleton className="h-96" />}>
+      <LazyWizard {...props} />
+    </React.Suspense>
+  );
+}
 
 /**
  * The Account Opening Form B2B on the website (owner, 18/12/2026).

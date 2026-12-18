@@ -519,6 +519,9 @@ function render({ entries, sections }) {
  *   - `public-web/src/features/portal/label-keys.generated.ts` — the rest of
  *     `portal.*`, registered by `portal-i18n.ts`, so it rides the portal's own
  *     chunk and a visitor who never signs in never downloads it.
+ *   - one file per lazily loaded feature dictionary in FEATURE_LABELS (the
+ *     Account Opening Form's, 15620), registered by that feature's i18n module
+ *     for the same reason: its words never weigh on another page's first paint.
  *
  * A section that is LABEL throughout is written `true`, so a key added to it
  * later is cased without a regeneration; a PROSE section is not written at all.
@@ -526,14 +529,20 @@ function render({ entries, sections }) {
 const CASE = require("./site-copy-case");
 const LABELS_SITE = path.join(WEB_SRC, "lib", "label-keys.generated.ts");
 const LABELS_PORTAL = path.join(WEB_SRC, "features", "portal", "label-keys.generated.ts");
+/** Section → the feature's own file, for a `site.*` dictionary that loads with its route. */
+const FEATURE_LABELS = {
+  "site.accountOpening": path.join(WEB_SRC, "features", "account-opening", "label-keys.generated.ts"),
+};
 
 function labelSets() {
   const { en } = readObjectLiterals(DICT);
   const entryPortal = new Set([...leaves(en.portal || {}, "portal").keys()].map((k) => CASE.split(k).join("\u0000")));
   const site = {};
   const portal = {};
+  const features = Object.fromEntries(Object.keys(FEATURE_LABELS).map((k) => [k, {}]));
   for (const [section, entry] of Object.entries(CASE.CASES)) {
-    const target = section.startsWith("site.") ? site : portal;
+    const owner = Object.keys(FEATURE_LABELS).find((k) => section === k || section.startsWith(k + "."));
+    const target = owner ? features[owner] : section.startsWith("site.") ? site : portal;
     if (entry === CASE.LABEL) target[section] = true;
     if (typeof entry !== "object") continue;
     for (const rel of entry.LABEL) {
@@ -541,7 +550,7 @@ function labelSets() {
       (into[section] = into[section] || []).push(rel);
     }
   }
-  return { site, portal };
+  return { site, portal, features };
 }
 
 function renderLabels(map, where) {
@@ -566,11 +575,12 @@ function renderLabels(map, where) {
 
 /** [file, wanted contents] for every file this generator owns. */
 function outputs() {
-  const { site, portal } = labelSets();
+  const { site, portal, features } = labelSets();
   return [
     [OUT, render(build())],
     [LABELS_SITE, renderLabels(site, "the website (and the entry dictionary's portal keys)")],
     [LABELS_PORTAL, renderLabels(portal, "the client portal")],
+    ...Object.entries(FEATURE_LABELS).map(([section, file]) => [file, renderLabels(features[section], `the ${section} feature (its own chunk)`)]),
   ];
 }
 
