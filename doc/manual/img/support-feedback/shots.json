@@ -1,14 +1,29 @@
 {
+  "sf-answer": {
+    "spec": "186cb140d497e9e8",
+    "source": "016d14212fd2fe8f",
+    "devices": [
+      "desktop",
+      "phone"
+    ]
+  },
   "sf-list": {
     "spec": "d47ddc88c9ff6eb6",
-    "source": "162043542b9881b3",
+    "source": "016d14212fd2fe8f",
+    "devices": [
+      "desktop"
+    ]
+  },
+  "sf-questionnaires": {
+    "spec": "2ba08d49915dce07",
+    "source": "016d14212fd2fe8f",
     "devices": [
       "desktop"
     ]
   },
   "sf-rate": {
     "spec": "bbc5941321fb8f51",
-    "source": "162043542b9881b3",
+    "source": "016d14212fd2fe8f",
     "devices": [
       "desktop",
       "phone"
@@ -16,7 +31,7 @@
   },
   "sf-report": {
     "spec": "68953e6fa861b9fc",
-    "source": "162043542b9881b3",
+    "source": "016d14212fd2fe8f",
     "devices": [
       "desktop",
       "phone"
@@ -24,7 +39,7 @@
   },
   "sf-thread": {
     "spec": "4e49c59d427ac2af",
-    "source": "162043542b9881b3",
+    "source": "016d14212fd2fe8f",
     "devices": [
       "desktop"
     ]

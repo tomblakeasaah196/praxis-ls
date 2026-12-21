@@ -109,6 +109,9 @@ const DETAIL = {
   // reads `?ticket=` as its initial selection. The ticket row has no path of
   // its own — the thread is a modal on the list, like the mail inbox.
   support_ticket: { path: "/support", query: "ticket" },
+  // Feature Feedback (platform 0149): a questionnaire Praxis sent opens over
+  // the same list, from `?survey=`, and is then stripped like `?ticket=`.
+  feature_survey: { path: "/support", query: "survey" },
   // My Workspace. The section is the canonical path; the record remains query
   // state because the task/event opens in a panel ON that section. The client
   // still accepts the legacy `?tab=` form through its compatibility adapter so

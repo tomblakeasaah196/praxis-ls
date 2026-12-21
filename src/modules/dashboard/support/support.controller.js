@@ -4,7 +4,8 @@
  *  caller's tenant (req.tenant.tenant_id) and stamped with their email.
  */
 const service = require("./support.service");
-const { asyncHandler } = require("../../../utils/errors");
+const surveys = require("./feature-survey.service");
+const { asyncHandler, AppError } = require("../../../utils/errors");
 
 const tenantId = (req) => req.tenant.tenant_id;
 const email = (req) => (req.user ? req.user.email : null);
@@ -58,7 +59,58 @@ async function namesFor(req, emails) {
 
 const nameOf = (names, address) => (address ? names.get(String(address).toLowerCase()) || null : null);
 
+/**
+ * Feature Feedback (0149). The forward picker and the forward itself are for a
+ * tenant admin only; the read says whether the caller is one, so the screen
+ * offers Forward only where it will work.
+ */
+async function adminOrRefuse(req) {
+  const admin = await req.identityDb((c) => surveys.isAdmin(c, req.user));
+  if (!admin) throw new AppError("PERMISSION_DENIED", "Only an administrator of your organisation can forward a questionnaire.", 403);
+}
+
+const surveyHandlers = {
+  surveyList: asyncHandler(async (req, res) =>
+    res.json({ data: await surveys.list(tenantId(req), email(req)) }),
+  ),
+  surveyGet: asyncHandler(async (req, res) => {
+    const s = await surveys.get(tenantId(req), email(req), req.params.id);
+    const admin = req.identityDb ? await req.identityDb((c) => surveys.isAdmin(c, req.user)) : false;
+    res.json({ data: { ...s, can_forward: admin && s.state === "OPEN" } });
+  }),
+  surveyRespond: asyncHandler(async (req, res) => {
+    const names = await namesFor(req, [email(req)]);
+    res.json({
+      data: await surveys.respond(
+        tenantId(req),
+        { email: email(req), fullName: nameOf(names, email(req)) },
+        req.params.id,
+        { lang: req.body.lang, answers: req.body.answers },
+      ),
+    });
+  }),
+  surveyColleagues: asyncHandler(async (req, res) => {
+    await adminOrRefuse(req);
+    const q = typeof req.query.q === "string" ? req.query.q.slice(0, 80) : "";
+    res.json({
+      data: await req.identityDb((c) => surveys.colleagues(c, tenantId(req), req.user, req.params.id, { q })),
+    });
+  }),
+  surveyForward: asyncHandler(async (req, res) => {
+    await adminOrRefuse(req);
+    const names = await namesFor(req, [email(req)]);
+    res.json({
+      data: await req.identityDb((c) =>
+        surveys.forward(c, tenantId(req), req.user, req.params.id, req.body.user_ids, {
+          forwarderName: nameOf(names, email(req)),
+        }),
+      ),
+    });
+  }),
+};
+
 module.exports = {
+  ...surveyHandlers,
   create: asyncHandler(async (req, res) =>
     res.status(201).json({
       data: await service.create(tenantId(req), email(req), {

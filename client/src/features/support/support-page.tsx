@@ -24,7 +24,7 @@ import { PageHeader, DataList, type Column } from "@/components/data-list";
 import { KpiRow, KpiTile } from "@/components/ui/kpi-tile";
 import { Pill } from "@/components/ui/pill";
 import { RowActions } from "@/components/ui/row-actions";
-import { useList, errMsg } from "@/lib/use-resource";
+import { useList, useResource, errMsg } from "@/lib/use-resource";
 import { num, dateFmt } from "@/lib/format";
 import { fold } from "@/lib/search-match";
 import {
@@ -38,6 +38,9 @@ import {
   type Ticket,
 } from "./support-api";
 import { TicketThreadModal } from "./ticket-thread";
+import { SurveyModal } from "./survey-modal";
+import { SurveyStrip } from "./survey-strip";
+import { listSurveys } from "./survey-api";
 import { openRaiseTicket, SUPPORT_CHANGED_EVENT } from "./raise-ticket-bus";
 
 function CsatModal({
@@ -131,6 +134,10 @@ export function SupportPage() {
   const { rows, error, loading, reload } = useList<Ticket>("/support/tickets");
   const [rating, setRating] = React.useState<Ticket | null>(null);
   const [thread, setThread] = React.useState<string | null>(null);
+  // Feature Feedback (platform 0149): the questionnaires Praxis sent here, and
+  // the one open in its dialog (from its card, the bell or a shared link).
+  const surveys = useResource(() => listSurveys(), []);
+  const [survey, setSurvey] = React.useState<string | null>(null);
   const [searchParams, setSearchParams] = useSearchParams();
   const list = rows || [];
 
@@ -151,12 +158,17 @@ export function SupportPage() {
   // exactly this for ?thread=).
   React.useEffect(() => {
     const id = searchParams.get("ticket");
-    if (!id) return;
-    setThread(id);
+    const asked = searchParams.get("survey");
+    if (!id && !asked) return;
+    if (id) setThread(id);
+    // `?survey=` is the questionnaire's link, the one Praxis shares in a chat
+    // and the bell opens: the same consume-then-strip as `?ticket=`.
+    if (asked) setSurvey(asked);
     setSearchParams(
       (prev) => {
         const next = new URLSearchParams(prev);
         next.delete("ticket");
+        next.delete("survey");
         return next;
       },
       { replace: true },
@@ -253,6 +265,7 @@ export function SupportPage() {
           <Button onClick={() => openRaiseTicket()}>{tr("Report a Problem")}</Button>
         }
       />
+      <SurveyStrip surveys={surveys.data} onOpen={setSurvey} />
       <KpiRow>
         <KpiTile
           label={tr("Total Tickets")}
@@ -334,6 +347,13 @@ export function SupportPage() {
             setThread(null);
             setRating(t);
           }}
+        />
+      )}
+      {survey && (
+        <SurveyModal
+          surveyId={survey}
+          onClose={() => setSurvey(null)}
+          onAnswered={surveys.reload}
         />
       )}
       {rating && (

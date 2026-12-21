@@ -58,6 +58,7 @@ const websiteMessages = require("./schemas/website-messages");
 const transitionActions = require("./rules/transition-actions");
 const hrDiscipline = require("./schemas/hr-discipline");
 const help = require("./schemas/help");
+const featureSurvey = require("./schemas/feature-survey");
 const branding = require("./schemas/branding");
 const routeAccess = require("./guide/access");
 
@@ -283,6 +284,10 @@ exports.moduleNames = moduleNames;
 // and the tree it receives, already cut to the reader. Shared because the
 // panel's search box must refuse exactly what POST /help/search refuses.
 exports.help = help;
+// Feature Feedback (platform 0149): a short questionnaire about one feature,
+// written in the console and answered on Support & Feedback. Shared because the
+// answer form must refuse exactly what POST /support/surveys/:id/responses refuses.
+exports.featureSurvey = featureSurvey;
 // "May this reader open that URL?": the two lists of the shell's route rules
 // that are data (own-account pages, record-granted pages) and the server's twin
 // of canOpenRoute, which cuts the guide to its reader. The client's
