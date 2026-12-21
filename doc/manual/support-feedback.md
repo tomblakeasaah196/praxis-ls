@@ -1,7 +1,7 @@
 ---
 title: Support & Feedback
 area: support
-summary: Report a problem to the Praxis team from any screen, follow its answer, reply and rate the fix.
+summary: Report a problem to the Praxis team from any screen, follow its answer, reply, rate the fix and answer its questionnaires.
 covers: client/src/features/support, client/src/features/help/help-panel.tsx, client/src/features/help/help-page.tsx, src/modules/dashboard/support
 ---
 
@@ -12,6 +12,9 @@ everyone sees every ticket of the company, with who raised it.
 
 Report a problem as soon as you meet it, from the screen where it happens. The sooner Praxis knows, the
 sooner it is fixed.
+
+The Praxis team also asks, from time to time, a few short questions about one feature you use. You answer
+them on the same page ([Questionnaires From Praxis](#sf-questionnaires)).
 
 ## Report a Problem {#sf-report}
 
@@ -155,6 +158,78 @@ two seconds and it tells the team what to do better.
 | Your ticket is resolved | A notification: it is fixed or answered. | Check it, then press **Rate the Fix**. |
 | Your ticket was declined | A notification: Praxis will not do it, and says why in the ticket. | Read the reason. Reply if something is missing. |
 
+## Questionnaires From Praxis {#sf-questionnaires screen=/support}
+
+From time to time the Praxis team asks the people who use a feature a few short questions about it: five
+at most, in English and in French. It takes a minute, and your answers go straight to the team to make that
+feature better.
+
+A questionnaire reaches you in one of three ways:
+
+| How | What you see |
+|---|---|
+| The Praxis team names you | A notification, "Your feedback, please · Votre avis, s'il vous plaît", on your phone too when you chose to be told there, and an email when the team sends one |
+| A link | The Praxis team or a colleague shares the questionnaire's link in a chat or an email. It opens [Support & Feedback](/support) on the questionnaire |
+| An administrator of your company forwards it | A notification, "A colleague shared a questionnaire · Un collègue vous transmet un questionnaire", and an email |
+
+Above the tickets, **Questionnaires From Praxis** shows the questionnaires sent to your company: those
+waiting for you first, then those you answered. Each one shows its title, the feature it is about and how
+many questions it has, with **Open until** and its last day when it has one. When there are none, the
+page shows only the tickets.
+
+![Questionnaires From Praxis](shot:sf-questionnaires)
+
+| On a questionnaire | What it means |
+|---|---|
+| **Answer** | It waits for your answers |
+| **Answered** | You answered it. Press **View** to read your answers |
+| **Closed** | It no longer takes answers. You can still read yours |
+
+### Answer a Questionnaire {#sf-answer}
+
+1. On [Support & Feedback](/support), press **Answer** on the questionnaire, or press its notification or
+   its link. It opens over the page, in the language you use Praxis in.
+   ![Answering a questionnaire](shot:sf-answer)
+2. Answer each question. A question marked **optional** can stay empty:
+
+   | Kind of question | How to answer |
+   |---|---|
+   | A rating | Press a star, from one for poor to five for very good |
+   | Yes or no | Press **Yes** or **No** |
+   | One choice | Pick one of the answers |
+   | Written | Type your answer, in English or in French |
+
+3. Press **Send My Answers**. **Thank you. Your answers went to the Praxis team.** shows for a few seconds.
+
+The Praxis team reads your answers with your name. Your colleagues do not see them, and you do not see
+theirs.
+
+To change your answers while the questionnaire is open, press **View** on it, then **Change My Answers**.
+Change what you need and press **Send My Answers** again.
+
+### Forward a Questionnaire to Colleagues {#sf-forward}
+
+An administrator of your company can send a questionnaire that is still open to colleagues who use the
+feature. **Forward to Colleagues** shows only to an administrator.
+
+1. Open the questionnaire and press **Forward to Colleagues**.
+2. Find each colleague with **Find a colleague**, then tick them. Colleagues who were already asked are not
+   in the list.
+3. Press **Forward to** and the number of colleagues you ticked. Each one is told in their notifications
+   and by email.
+
+#### Messages You May See
+
+| Message | What it means | What to do |
+|---|---|---|
+| Answer this question. | A question that needs an answer has none. | Answer it, then press **Send My Answers** again. |
+| Thank you. Your answers went to the Praxis team. | Your answers reached the Praxis team. | Nothing. |
+| This questionnaire is closed | The Praxis team closed it, or its last day has passed. | Nothing. The answers you sent are kept. |
+| This questionnaire was not sent to your organisation. | The link is for a questionnaire your company did not receive. | Ask whoever shared the link. |
+| Everyone found here has already been asked. | Every colleague the search found was asked already. | Search for someone else. |
+| Your feedback, please · Votre avis, s'il vous plaît | A notification: the Praxis team asks for your answers. | Press it to open the questionnaire. |
+| Reminder: your feedback, please · Rappel : votre avis | A notification: the questionnaire still waits for your answers. | Press it and answer. |
+
 #### Related
 
 - [Help](#gs-help)
@@ -218,4 +293,31 @@ crop: modal
 marks:
   1: button "5 stars" | One to five stars
   2: button "Submit Rating" | Saves it
+```
+
+```shot sf-questionnaires
+open: /support
+as: brice
+device: desktop
+crop: section[aria-label="Questionnaires From Praxis"]
+marks:
+  1: button "Answer" | Waits for your answers
+  2: text "Answered" | You answered it
+  3: button "View" | Read your answers
+```
+
+```shot sf-answer
+open: /support
+as: brice
+do:
+  - click: button "Answer"
+  - wait: dialog "Mail: Your Feedback"
+  - click: radio "4 of 5"
+  - click: radio "Yes"
+crop: modal
+marks:
+  1: radiogroup "1. How useful is Mail in your daily work?" | One to five stars
+  2: radiogroup "2. Do your replies reach your clients on time?" | Yes or no
+  3: radiogroup "3. Which part of Mail do you use most?" | One choice
+  4: button "Send My Answers" | Sends them
 ```

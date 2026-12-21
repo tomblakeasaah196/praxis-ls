@@ -8,6 +8,9 @@ import { fmtDateTime, titleCase } from "@/lib/format";
 import { Button, Empty, Loading, Modal, PageHeader, Pill } from "@/components/ui";
 import { AttachmentPicker, type ConsoleUploadItem } from "@/components/ui/file-upload";
 import { useToast } from "@/components/Toast";
+import { Segmented } from "@/components/blocks";
+import { SupportList } from "./SupportList";
+import { waitingOnPraxis, type SupportListRow } from "@/lib/support-list";
 
 const LANES: TicketStatus[] = ["NEW", "TRIAGED", "IN_PROGRESS", "SHIPPED", "DECLINED"];
 // The nine kinds (0105), in the tenant's dropdown order. The filter drives
@@ -26,8 +29,33 @@ function statusTone(s: TicketStatus): "mute" | "warn" | "info" | "ok" | "bad" {
   return s === "NEW" ? "warn" : s === "TRIAGED" ? "info" : s === "IN_PROGRESS" ? "info" : s === "SHIPPED" ? "ok" : "bad";
 }
 
+/**
+ * Board or list (owner, 21/12/2026). The choice is remembered on this browser,
+ * so a triager who works from the list finds the list next time.
+ */
+type View = "board" | "list";
+const VIEW_KEY = "praxis.console.support.view";
+function savedView(): View {
+  try {
+    return window.localStorage.getItem(VIEW_KEY) === "list" ? "list" : "board";
+  } catch {
+    /* @silent:storage private mode: the board, as before. */
+    return "board";
+  }
+}
+
 export function Support() {
-  const { data, loading, error, reload } = useAsync<SupportTicket[]>(() => platform.supportTickets() as Promise<SupportTicket[]>);
+  const { data, loading, error, reload } = useAsync<SupportListRow[]>(() => platform.supportTickets() as Promise<SupportListRow[]>);
+  const [view, setViewState] = useState<View>(savedView);
+  const setView = (v: View) => {
+    setViewState(v);
+    try {
+      window.localStorage.setItem(VIEW_KEY, v);
+    } catch {
+      /* @silent:storage private mode: the choice lasts until the page closes. */
+    }
+  };
+  const [status, setStatus] = useState<string>("");
   const [kind, setKind] = useState<string>("");
   const [q, setQ] = useState("");
   const [active, setActive] = useState<SupportTicket | null>(null);
@@ -36,7 +64,7 @@ export function Support() {
   const [params, setParams] = useSearchParams();
   const wanted = params.get("id");
 
-  const tickets = data || [];
+  const tickets = useMemo(() => data || [], [data]);
   useEffect(() => {
     if (!wanted || !data) return;
     const hit = data.find((t) => t.ticket_id === wanted);
@@ -59,6 +87,12 @@ export function Support() {
   }, [tickets, kind, q]);
 
   const byLane = (s: TicketStatus) => filtered.filter((t) => t.status === s);
+  // The list has no lanes, so it filters by status itself: a lane, or
+  // "Praxis to answer", the open tickets whose next word is ours.
+  const listed = filtered.filter((t) =>
+    !status ? true : status === "WAITING" ? waitingOnPraxis(t) : t.status === status,
+  );
+  const waiting = filtered.filter(waitingOnPraxis).length;
 
   return (
     <>
@@ -76,11 +110,23 @@ export function Support() {
               <option value="">All kinds</option>
               {KINDS.map((k) => <option key={k} value={k}>{titleCase(k)}</option>)}
             </select>
-            <span className="muted">{filtered.length} of {tickets.length}</span>
+            {view === "list" && (
+              <select value={status} onChange={(e) => setStatus(e.target.value)} style={{ width: "auto" }} aria-label="Status">
+                <option value="">All statuses</option>
+                <option value="WAITING">Praxis to answer ({waiting})</option>
+                {LANES.map((l) => <option key={l} value={l}>{titleCase(l)}</option>)}
+              </select>
+            )}
+            <span className="muted">{(view === "list" ? listed : filtered).length} of {tickets.length}</span>
+            <span style={{ marginLeft: "auto" }}>
+              <Segmented label="View" value={view} options={[["board", "Board"], ["list", "List"]] as const} onChange={setView} />
+            </span>
           </div>
 
           {tickets.length === 0 ? (
             <Empty>No tickets yet. They’ll appear here as organisations raise them from their Support page.</Empty>
+          ) : view === "list" ? (
+            <SupportList tickets={listed} kindTone={kindTone} statusTone={statusTone} onOpen={(t) => setActive(t)} />
           ) : (
             <div className="lanes" style={{ alignItems: "start" }}>
               {LANES.map((lane) => {

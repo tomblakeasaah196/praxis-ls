@@ -2259,6 +2259,48 @@ export declare namespace help {
   function momentHref(slug: string, at: number): string;
 }
 
+/** One question of a Feature Feedback questionnaire, in both languages. */
+export type FeatureSurveyQuestionType = "rating" | "yes_no" | "choice" | "text";
+export type FeatureSurveyOption = { en: string; fr: string };
+export type FeatureSurveyQuestion = {
+  id: string;
+  type: FeatureSurveyQuestionType;
+  en: string;
+  fr: string;
+  options?: FeatureSurveyOption[];
+  required?: boolean;
+};
+/** An answer: a rating (1 to 5), yes or no, a choice's index, or words. */
+export type FeatureSurveyAnswer = number | boolean | string | null;
+export type FeatureSurveyAnswers = Record<string, FeatureSurveyAnswer>;
+
+export declare namespace featureSurvey {
+  const QUESTION_TYPES: ReadonlyArray<FeatureSurveyQuestionType>;
+  const LIMITS: Readonly<{
+    questions: number; options: number; question: number; option: number; title: number; intro: number;
+    focus: number; route: number; text: number; organisations: number; people: number; forward: number;
+  }>;
+  const QUESTION_ID: RegExp;
+  const question: z.ZodType<FeatureSurveyQuestion, unknown>;
+  const questions: z.ZodType<FeatureSurveyQuestion[], unknown>;
+  const draftRequest: z.ZodType<{ feature_route: string; focus: string }, unknown>;
+  const survey: z.ZodType<Record<string, unknown>, unknown>;
+  const surveyPatch: z.ZodType<Record<string, unknown>, unknown>;
+  const send: z.ZodType<{ organisations: { slug: string; user_ids: string[] }[]; email: boolean }, unknown>;
+  const forward: z.ZodType<{ user_ids: string[] }, unknown>;
+  const response: z.ZodType<{ lang: "en" | "fr"; answers: FeatureSurveyAnswers }, unknown>;
+  /** What is wrong with these answers, keyed by question id, in the reader's language. */
+  function answerProblems(
+    questions: FeatureSurveyQuestion[],
+    answers: FeatureSurveyAnswers | null | undefined,
+    lang?: "en" | "fr",
+  ): Record<string, string>;
+  /** Only the answers to these questions, blanks dropped, text trimmed. */
+  function keptAnswers(questions: FeatureSurveyQuestion[], answers: FeatureSurveyAnswers | null | undefined): FeatureSurveyAnswers;
+  /** The words in the reader's language, falling back to English. */
+  function textOf(item: { en: string; fr?: string } | null | undefined, lang: "en" | "fr"): string;
+}
+
 /** `GET /permissions/mine`'s answer, as much of it as the route rules read. */
 export type RouteAccessReader = { modules: string[]; actions?: Record<string, string[]>; isCeo?: boolean; off?: string[] };
 

@@ -29,6 +29,7 @@ import {
   LifeBuoy,
   Layers,
   MailCheck,
+  MessageSquareHeart,
   Phone,
   Plug,
   Server,
@@ -111,6 +112,8 @@ export const AREAS: NavArea[] = [
     pages: [
       { to: "/support", label: "Support", icon: LifeBuoy },
       { to: "/help-videos", label: "Help Videos", icon: Clapperboard, cap: "help.read" },
+      // Feature Feedback (0149): short questionnaires about one feature, answered on Support & Feedback.
+      { to: "/feedback", label: "Feature Feedback", icon: MessageSquareHeart, cap: "support.read" },
     ],
   },
   {

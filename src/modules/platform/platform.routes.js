@@ -67,6 +67,11 @@ router.use("/", require("./deliverability/deliverability.routes"));
 // each behind help.read or help.write (migration 0135).
 router.use("/help-videos", require("../help/help-video.routes").platformRouter);
 
+// Feature Feedback (0149, 21/12/2026): short questionnaires about one feature,
+// drafted with AI, sent to organisations and people, answered on their Support
+// & Feedback page. Under support.read and support.write.
+router.use("/feedback", require("./feedback/feedback.routes"));
+
 // The purge console (PRG-01 to PRG-04, doc/CONFIGURE_REVIEW_ENGINEERING_GUIDE.md
 // §3.5): Praxis deletes a tenant's LIVE records on the tenant CEO's written yes.
 // Its own router: fourteen routes under purge.read and purge.run.

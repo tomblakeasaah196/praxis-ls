@@ -45,6 +45,27 @@ const SELECT =
   "SELECT st.*, t.slug AS tenant_slug, t.display_name AS tenant_name " +
   "FROM platform.support_ticket st JOIN platform.tenant t ON t.tenant_id = st.tenant_id ";
 
+/**
+ * The board and the list read the same rows; the list also shows how the
+ * conversation stands (owner, 21/12/2026: "make the list quite rich"): how many
+ * public replies and internal notes, when the last public word was said and by
+ * which side, and how many screenshots came with it.
+ */
+const LIST_SELECT =
+  "SELECT st.*, t.slug AS tenant_slug, t.display_name AS tenant_name, " +
+  "r.reply_count, r.note_count, r.last_reply_at, r.last_reply_side, a.attachment_count " +
+  "FROM platform.support_ticket st JOIN platform.tenant t ON t.tenant_id = st.tenant_id " +
+  "LEFT JOIN LATERAL (" +
+  "  SELECT count(*) FILTER (WHERE NOT is_internal)::int AS reply_count," +
+  "         count(*) FILTER (WHERE is_internal)::int AS note_count," +
+  "         max(created_at) FILTER (WHERE NOT is_internal) AS last_reply_at," +
+  "         (array_agg(author_side ORDER BY created_at DESC) FILTER (WHERE NOT is_internal))[1] AS last_reply_side" +
+  "    FROM platform.support_ticket_reply WHERE ticket_id = st.ticket_id" +
+  ") r ON true " +
+  "LEFT JOIN LATERAL (" +
+  "  SELECT count(*)::int AS attachment_count FROM platform.support_attachment WHERE ticket_id = st.ticket_id" +
+  ") a ON true ";
+
 async function list({ status, kind, tenant, limit } = {}) {
   const params = [];
   const where = [];
@@ -52,7 +73,7 @@ async function list({ status, kind, tenant, limit } = {}) {
   if (kind) { params.push(kind); where.push(`st.kind = $${params.length}`); }
   if (tenant) { params.push(tenant); where.push(`t.slug = $${params.length}`); }
   const lim = Math.min(Math.max(parseInt(limit, 10) || 300, 1), 1000);
-  const sql = SELECT + (where.length ? "WHERE " + where.join(" AND ") + " " : "") +
+  const sql = LIST_SELECT + (where.length ? "WHERE " + where.join(" AND ") + " " : "") +
     "ORDER BY st.created_at DESC LIMIT " + lim;
   const { rows } = await platformDb.query(sql, params);
   return rows;

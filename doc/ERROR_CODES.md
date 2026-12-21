@@ -25,7 +25,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NOT_A_MEMBER` | `PERMISSION_DENIED` | 7× |
 | `NOT_YOURS` | `PERMISSION_DENIED` | 3× |
 
-## All codes (959)
+## All codes (966)
 
 | Code | Status | Raised | Alias of |
 |---|---|---|---|
@@ -43,7 +43,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `ADVANCE_REQUEST_OPEN` | 409 | 1× | — |
 | `ADVANCE_REQUEST_STALE` | 409 | 1× | — |
 | `AI_ACTION_FORBIDDEN` | 403 | 2× | — |
-| `AI_UNAVAILABLE` | 403, 503 | 7× | — |
+| `AI_UNAVAILABLE` | 403, 503 | 8× | — |
 | `ALLOCATION_EXCEEDS` | 422 | 1× | — |
 | `ALREADY_ACKNOWLEDGED` | 409 | 2× | — |
 | `ALREADY_ACTED` | 422 | 1× | — |
@@ -79,6 +79,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `ALREADY_SIGNED` | 409 | 5× | — |
 | `ALREADY_SUBMITTED` | 409, 422 | 2× | — |
 | `ALSO_NOTIFY_INACTIVE` | 422 | 1× | — |
+| `ANSWERS_INCOMPLETE` | 422 | 1× | — |
 | `APPLICATION_HAS_NO_CLIENT` | 409 | 1× | — |
 | `APPLICATION_LOCKED` | 409 | 7× | — |
 | `APPLICATION_NOT_SUBMITTED` | 409 | 3× | — |
@@ -93,7 +94,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `AUDITOR_ACCESS_ENDED` | — | 1× | — |
 | `AUDITOR_CHAT_LIMITED` | — | 1× | — |
 | `AUDITOR_CONVERSATION` | 422 | 1× | — |
-| `AUTH_REQUIRED` | 401 | 23× | — |
+| `AUTH_REQUIRED` | 401 | 24× | — |
 | `BACKUP_KEY_NOT_SET` | 503 | 2× | — |
 | `BAD_ACTION` | 422 | 4× | — |
 | `BAD_AMOUNT` | 422 | 18× | `INVALID_AMOUNT` |
@@ -515,7 +516,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NOT_EDITABLE` | 400 | 1× | — |
 | `NOT_ELIGIBLE` | 403 | 4× | — |
 | `NOT_ENABLED` | 400 | 4× | — |
-| `NOT_FOUND` | 404, 422 | 957× | — |
+| `NOT_FOUND` | 404, 422 | 962× | — |
 | `NOT_GROUP_ADMIN` | 403 | 1× | — |
 | `NOT_GROUP_OWNER` | 403 | 2× | — |
 | `NOT_IN_TRASH` | 409 | 1× | — |
@@ -554,6 +555,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NO_ACCOUNT` | 500 | 2× | — |
 | `NO_ACTOR` | 401 | 6× | — |
 | `NO_AGING_ENTRY` | 422 | 1× | — |
+| `NO_ANSWERS` | 409 | 1× | — |
 | `NO_APPROVED_COSTING` | — | 1× | — |
 | `NO_ASSET_ACCOUNT` | 422 | 1× | — |
 | `NO_BASE_CURRENCY` | — | 1× | — |
@@ -681,7 +683,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `PAY_THROUGH_REQUEST` | — | 1× | — |
 | `PERIOD_CLOSED` | 422 | 1× | — |
 | `PERIOD_NOT_OPEN` | 422 | 1× | — |
-| `PERMISSION_DENIED` | 403 | 19× | — |
+| `PERMISSION_DENIED` | 403 | 20× | — |
 | `PERSONAL_MAILBOX` | — | 1× | — |
 | `PERSONAL_ROLE` | 409 | 5× | — |
 | `PHOTO_NOT_A_PICTURE` | — | 1× | — |
@@ -897,6 +899,10 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `SUPPLIER_NOT_DRAFT` | 409 | 2× | — |
 | `SUPPLIER_NOT_VERIFIED` | — | 1× | — |
 | `SUPPLIER_REQUIRED` | 422 | 1× | — |
+| `SURVEY_CLOSED` | 409 | 4× | — |
+| `SURVEY_INVALID` | 422 | 1× | — |
+| `SURVEY_NOT_SENT` | 409 | 1× | — |
+| `SURVEY_SENT` | 409 | 2× | — |
 | `SYSTEM_ACCOUNT` | 422 | 1× | — |
 | `SYSTEM_CATEGORY` | 422 | 1× | — |
 | `SYSTEM_RECORD` | 422 | 1× | — |
@@ -943,6 +949,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `UNKNOWN_DOC_TYPE` | 422 | 2× | — |
 | `UNKNOWN_EMPLOYEE` | — | 1× | — |
 | `UNKNOWN_EVENT_TYPE` | 400 | 1× | — |
+| `UNKNOWN_FEATURE` | 422 | 1× | — |
 | `UNKNOWN_FIELD` | 422 | 2× | — |
 | `UNKNOWN_FILTER` | — | 1× | — |
 | `UNKNOWN_JOURNAL` | 422 | 1× | — |
@@ -967,7 +974,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `USE_PAYMENT_REQUEST` | — | 1× | — |
 | `VACANCY_CLOSED` | — | 1× | — |
 | `VACANCY_HAS_APPLICANTS` | — | 1× | — |
-| `VALIDATION_ERROR` | 400, 422 | 383× | — |
+| `VALIDATION_ERROR` | 400, 422 | 387× | — |
 | `VALIDATOR_NOT_LINE_MANAGER` | — | 1× | — |
 | `VARIANCE_UNEXPLAINED` | 422 | 1× | — |
 | `VAULT_DOC_FOREIGN` | 422 | 1× | — |
