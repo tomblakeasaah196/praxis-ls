@@ -30,6 +30,7 @@ const { baseCapabilities } = require("./provider.interface");
 const { config } = require("../../../../config/env");
 const { smtpTimeouts } = require("../../../../shared/mail/smtp-timeouts");
 const { imapTimeouts } = require("../../../../shared/mail/imap-timeouts");
+const { fromParsedMail } = require("../sender");
 
 const SENT_MAILBOX_CANDIDATES = ["Sent", "Sent Items", "Sent Mail", "INBOX.Sent"];
 
@@ -529,14 +530,17 @@ class ImapSmtpProvider {
     const references = parsed.references ? [].concat(parsed.references) : [];
     const externalMessageId = parsed.messageId || (item && `uid:${item.uid}`);
     const threadKey = references[0] || parsed.inReplyTo || externalMessageId;
+    // The sender and the display name their client wrote, so the list reads
+    // "Angela Lau" and not the left half of an address. Absent is null, not "".
+    // Read by sender.js: the first From entry with an address, else Sender,
+    // Reply-To, Return-Path (an unquoted "Last, First" used to lose it).
+    const { from, fromName } = fromParsedMail(parsed);
     return {
       externalMessageId,
       threadKey,
       direction: "IN",
-      from: parsed.from && parsed.from.value && parsed.from.value[0] ? parsed.from.value[0].address : null,
-      // The display name the sender's client wrote, so the list reads "Angela
-      // Lau" and not the left half of an address. Absent is null, not "".
-      fromName: (parsed.from && parsed.from.value && parsed.from.value[0] && String(parsed.from.value[0].name || "").trim()) || null,
+      from,
+      fromName,
       to: addrs(parsed.to),
       cc: addrs(parsed.cc),
       subject: parsed.subject || null,

@@ -54,6 +54,7 @@ import {
   downloadAttachment,
   downloadMessageSource,
   getMessageBody,
+  isUnknownSender,
   listMsgAttachments,
   messageSourceText,
   remoteImageObjectUrl,
@@ -78,6 +79,18 @@ import {
 import { EmailFrame } from "./email-frame";
 import type { Mailto } from "./email-doc";
 import { useEmailPalette, type EmailPalette } from "./email-ink";
+
+/**
+ * A sender as the reader names them: the name their mail carried, else the
+ * name our records have for the address (`from_party_name`, owner 21 Dec
+ * 2026), with the address beside it. A sender the sync could not read is
+ * "Unknown sender", never the placeholder it is stored under.
+ */
+function senderLabel(m: Pick<Message, "from_address" | "from_name" | "from_party_name">): string {
+  if (isUnknownSender(m.from_address)) return m.from_name || tr("Unknown sender");
+  const name = m.from_name || m.from_party_name;
+  return name ? `${name} <${m.from_address}>` : m.from_address;
+}
 
 const Composer = React.lazy(withChunkReload(() => import("./composer")));
 
@@ -441,10 +454,11 @@ function MessageBody({
   const scheme = palette.scheme;
   const who = message.direction === "OUT"
     ? tr("Your message")
-    : `${tr("Message from")} ${message.from_name || message.from_address}`;
+    : `${tr("Message from")} ${senderLabel(message)}`;
   // Offered for a stranger only. Mail we sent needs no trust, and a sender who
-  // failed verification must not be one click from permanent trust.
-  const canTrust = message.direction === "IN" && !held && Boolean(sender);
+  // failed verification must not be one click from permanent trust. Nor one
+  // the sync could not read: there is nobody to trust.
+  const canTrust = message.direction === "IN" && !held && Boolean(sender) && !isUnknownSender(sender);
 
   const trustSender = () => {
     setTrusting("busy");
@@ -638,7 +652,7 @@ function MessageBlock({
   const who =
     message.direction === "OUT"
       ? `${tr("To")} ${to.join(", ") || "—"}`
-      : `${tr("From")} ${message.from_name ? `${message.from_name} <${message.from_address}>` : message.from_address}`;
+      : `${tr("From")} ${senderLabel(message)}`;
 
   // Wanted for the strip AND for inline images, which can exist on a message
   // whose only "attachments" are the pictures in its signature. Read off the
@@ -925,9 +939,13 @@ export function ThreadView({
   const opened = Math.max(1, Math.min(OPEN_UNREAD_MAX, unreadRun === -1 ? newestFirst.length : unreadRun));
 
   // Who a reply goes to: the last INBOUND sender, not simply the last message.
-  // Replying to your own last message would address the mail to yourself.
+  // Replying to your own last message would address the mail to yourself. A
+  // sender the sync could not read leaves To empty for the reader to fill,
+  // rather than addressing the reply to the placeholder.
   const lastInbound = [...messages].reverse().find((m) => m.direction === "IN");
-  const replyTo = lastInbound ? [lastInbound.from_address] : (messages[lastIndex]?.to_address || []);
+  const replyTo = lastInbound
+    ? (isUnknownSender(lastInbound.from_address) ? [] : [lastInbound.from_address])
+    : (messages[lastIndex]?.to_address || []);
 
   /* ── REPLY ALL, and the one address it must never carry ───────────────────
    *
