@@ -65,6 +65,7 @@
 const axios = require("axios");
 const { baseCapabilities } = require("./provider.interface");
 const { logger } = require("../../../../config/logger");
+const { fromRawHeaders } = require("../sender");
 
 const BASE = "https://gmail.googleapis.com/gmail/v1/users/me";
 const ATTACH_MAX_BYTES = 25 * 1024 * 1024;
@@ -157,13 +158,6 @@ function isRateLimit(err) {
 /** Truncated exponential backoff with jitter, as Google's quota guide asks. */
 const backoffMs = (attempt) => Math.min(2 ** attempt * 1000 + Math.floor(Math.random() * 1000), MAX_BACKOFF_MS);
 const realSleep = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
-
-/** `"Angela Lau" <angela@x>` → `Angela Lau`; a bare address has no name. */
-function displayNameOf(header) {
-  const m = /^\s*"?([^"<]*?)"?\s*<[^>]+>\s*$/.exec(String(header || ""));
-  const name = m ? m[1].trim() : "";
-  return name && !name.includes("@") ? name : null;
-}
 
 const b64urlDecode = (data) => Buffer.from(String(data || "").replace(/-/g, "+").replace(/_/g, "/"), "base64");
 const b64urlEncode = (buf) => buf.toString("base64").replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
@@ -596,6 +590,20 @@ class GmailProvider {
   }
 
   /**
+   * `{ from, fromName }` for a stored message, from its headers alone: what the
+   * sender pass (mail.service `repairUnknownSenders`) asks, without fetching
+   * the body or the attachments.
+   */
+  async getSender(externalMessageId) {
+    const r = await this._req("GET", `/messages/${externalMessageId}`, {
+      params: { format: "metadata", metadataHeaders: ["From", "Sender", "Reply-To", "Return-Path"] },
+    });
+    const headers = (r.data && r.data.payload && r.data.payload.headers) || [];
+    const h = (n) => { const f = headers.find((x) => x.name.toLowerCase() === n.toLowerCase()); return f ? f.value : null; };
+    return fromRawHeaders(h);
+  }
+
+  /**
    * The message as Gmail holds it (RFC 822), for View source / Download
    * original. `format=raw` is the whole MIME tree, base64url-encoded. A Gmail
    * id is stable across labels, so no folder is needed.
@@ -697,8 +705,9 @@ class GmailProvider {
       threadKey: m.threadId,
       // The engine decides direction from the folder (Sent and Drafts are ours).
       direction: "IN",
-      from: emailsIn(h("From"))[0] || null,
-      fromName: displayNameOf(h("From")),
+      // `"Angela Lau" <angela@x>` gives both, a bare address no name; a From
+      // with no address falls back to Sender, Reply-To, Return-Path (sender.js).
+      ...fromRawHeaders(h),
       to: emailsIn(h("To")),
       cc: emailsIn(h("Cc")),
       subject: h("Subject"),

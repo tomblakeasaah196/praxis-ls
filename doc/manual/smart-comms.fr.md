@@ -359,7 +359,7 @@ Elle affiche les boîtes mail connectées dans [Email Setup](#sc-setup).
 | **Notices** | Les e-mails automatiques, par exemple les avis d'arrivée et les messages système, tenus à l'écart de votre **Inbox** |
 | **Filter** (« Filtrer ») | Affiche **All Mail** (« Tout le courrier »), ou seulement **Unread** (« Non lu »), **Starred** (« Favori ») ou **With Attachments** |
 | **Select all conversations** (« Tout sélectionner ») | Coche toutes les conversations de la page, pour agir sur elles en une seule fois |
-| Une conversation | Qui a écrit en dernier (**You**, « Vous », quand c'est vous), depuis combien de temps, l'objet, ses premiers mots, et une étoile. Pointez le nom pour voir tous les participants. En gras : non lue |
+| Une conversation | Qui a écrit en dernier (**You**, « Vous », quand c'est vous), depuis combien de temps, l'objet, ses premiers mots, et une étoile. Quelqu'un dont le courrier ne porte pas de nom est affiché sous le nom que Praxis a pour son adresse, par exemple un contact client, sinon sous l'adresse complète. **Unknown sender** (« Expéditeur inconnu ») signifie que le serveur de messagerie n'a pas dit qui l'a envoyé. Pointez le nom pour voir tous les participants. En gras : non lue |
 
 [Vidéo : choisir une boîte mail et ses dossiers](video:sc2-mail-and-setup@00:27)
 
@@ -379,7 +379,7 @@ Elle affiche les boîtes mail connectées dans [Email Setup](#sc-setup).
 
 | Bouton | Ce qu'il fait |
 |---|---|
-| **Reply** (« Répondre ») | Répond à l'expéditeur. **More reply options** (« Autres options de réponse ») propose **Reply All** (« Répondre à tous ») et **Forward** (« Transférer ») |
+| **Reply** (« Répondre ») | Répond à l'expéditeur. Pour un **Unknown sender** (« Expéditeur inconnu »), vous saisissez le destinataire. **More reply options** (« Autres options de réponse ») propose **Reply All** (« Répondre à tous ») et **Forward** (« Transférer ») |
 | **Archive** (« Archiver ») | La sort de la boîte **Inbox** (« Boîte de réception ») pour la ranger dans **Archive** |
 | **Mark Unread** (« Marquer comme non lu ») / **Mark Read** (« Marquer comme lu ») | La marque pour vous, sans rien changer pour vos collègues |
 | **Conversation actions** (« Actions sur la conversation ») | **Move to** (« Déplacer vers ») un dossier, **Move to Notices** (« Déplacer vers les avis ») ou **Not a notice: move to Inbox** (« Pas un avis : déplacer vers la boîte de réception »), **Link to a File or Client** (« Lier à un dossier ou à un client »), **Change the Linked Record** (« Changer l'enregistrement lié »), **Turn Into a Record** (« Transformer en enregistrement »), par exemple en tâche, et **Delete for ever** (« Supprimer définitivement ») dans **Trash** (« Corbeille ») |

@@ -108,8 +108,15 @@ describe("the conversation list", () => {
     render(<ListHarness threads={[thread()]} />);
     // "billing@co.cm" is the mailbox being read; showing it in its own list is
     // noise the user cannot act on, so only the other party is named.
-    expect(screen.getByText("client", { selector: "span" })).toBeInTheDocument();
+    // The whole address, never its left half: "client" names nobody.
+    expect(screen.getByText("client@maersk.cm", { selector: "span" })).toBeInTheDocument();
     expect(screen.queryByText(/billing/)).not.toBeInTheDocument();
+  });
+
+  it("names a sender the sync could not read as Unknown sender, not the placeholder", () => {
+    render(<ListHarness threads={[thread({ last_direction: "IN", last_from: "unknown@unknown" })]} />);
+    expect(screen.getByText("Unknown sender", { selector: "span" })).toBeInTheDocument();
+    expect(screen.queryByText(/^unknown/)).not.toBeInTheDocument();
   });
 
   it("names the other side by the name their mail carried, not the start of their address", () => {
@@ -147,7 +154,7 @@ describe("the conversation list", () => {
       />,
     );
     // An empty cell would read as a bug; the address is better than nothing.
-    expect(screen.getByText("billing")).toBeInTheDocument();
+    expect(screen.getByText("billing@co.cm")).toBeInTheDocument();
   });
 
   it("THE SAME CONVERSATION READS DIFFERENTLY FOR TWO PEOPLE", () => {
@@ -571,6 +578,28 @@ describe("the conversation view", () => {
     d.messages[1].sent_via = "PRAXIS";
     renderView(<ThreadView thread={d} {...props} />);
     expect(screen.queryByText("Sent from another device")).not.toBeInTheDocument();
+  });
+
+  it("names a sender who sent no name by the name our records have, with the address", () => {
+    const d = detail();
+    d.messages = [{ ...d.messages[0], from_address: "log1@cvci-export.com", from_party_name: "CVCI Export" }];
+    renderView(<ThreadView thread={d} {...props} />);
+    expect(screen.getByText("From CVCI Export <log1@cvci-export.com>")).toBeInTheDocument();
+  });
+
+  it("the name the mail carried wins over the name our records have", () => {
+    const d = detail();
+    d.messages = [{ ...d.messages[0], from_name: "Marie", from_party_name: "CVCI Export" }];
+    renderView(<ThreadView thread={d} {...props} />);
+    expect(screen.getByText("From Marie <client@maersk.cm>")).toBeInTheDocument();
+  });
+
+  it("says Unknown sender for a sender the sync could not read, never the placeholder", () => {
+    const d = detail();
+    d.messages = [{ ...d.messages[0], from_address: "unknown@unknown" }];
+    renderView(<ThreadView thread={d} {...props} />);
+    expect(screen.getByText("From Unknown sender")).toBeInTheDocument();
+    expect(screen.queryByText(/unknown@unknown/)).not.toBeInTheDocument();
   });
 
   it("GIVES THE CLASSIFIER'S REASON NEXT TO THE CONTROL THAT OVERRIDES IT", async () => {

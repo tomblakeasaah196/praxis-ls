@@ -329,7 +329,7 @@ message tied to the client or operations file it is about. It shows the mailboxe
 | **Notices** | Automatic mail, such as arrival notices and system messages, kept out of your **Inbox** |
 | **Filter** | Shows **All Mail**, or only **Unread**, **Starred** or **With Attachments** |
 | **Select all conversations** | Ticks every conversation on the page, to act on them together |
-| A conversation | Who wrote last (**You** when it was you), how long ago, the subject, its first words, and a star. Point at the name to see everyone in it. Bold is unread |
+| A conversation | Who wrote last (**You** when it was you), how long ago, the subject, its first words, and a star. Someone whose mail carries no name is shown by the name Praxis has for their address, such as a client contact, or else by the whole address. **Unknown sender** means the mail server did not say who sent it. Point at the name to see everyone in it. Bold is unread |
 
 [Watch: choosing a mailbox and its folders](video:sc2-mail-and-setup@00:27)
 
@@ -346,7 +346,7 @@ message tied to the client or operations file it is about. It shows the mailboxe
 
 | Button | What it does |
 |---|---|
-| **Reply** | Answers the sender. **More reply options** has **Reply All** and **Forward** |
+| **Reply** | Answers the sender. For an **Unknown sender**, you type who it goes to. **More reply options** has **Reply All** and **Forward** |
 | **Archive** | Moves it out of the **Inbox** into **Archive** |
 | **Mark Unread** / **Mark Read** | Marks it for you, without changing it for your colleagues |
 | **Conversation actions** | **Move to** a folder, **Move to Notices** or **Not a notice: move to Inbox**, **Link to a File or Client**, **Change the Linked Record**, **Turn Into a Record** (such as a task), and **Delete for ever** in **Trash** |

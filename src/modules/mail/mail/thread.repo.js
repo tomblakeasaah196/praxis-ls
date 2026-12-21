@@ -37,6 +37,44 @@
 const { updateOne, getById } = require("../../../shared/db/query-helpers");
 const { atomically } = require("../../../shared/db/tx");
 const visibility = require("../triage/visibility");
+const { UNKNOWN_SENDER } = require("./sender");
+
+/**
+ * The name Praxis knows an address by, as a scalar subquery over the SQL
+ * expression `expr`, or NULL.
+ *
+ * For a sender whose mail carries no display name (`log1@cvci-export.com`):
+ * the owner's rule, 21 Dec 2026, is "if the address belongs to anyone in our
+ * system, use the name we have for them; if not, the full address", because a
+ * bare "log1" reads as nobody. The person before the company: a colleague,
+ * then a client's or supplier's contact, then the client or supplier record,
+ * then a lead. Matched case-insensitively, as `knownParty` is, on the
+ * `lower(email)` indexes of 10736 and 15630.
+ */
+const partyNameOf = (expr) => `(
+  SELECT k.n FROM (
+    SELECT e.full_name AS n, 1 AS r FROM employee e
+     WHERE lower(e.email) = lower(${expr}::text) AND e.is_active
+    UNION ALL
+    SELECT au.full_name, 2 FROM app_user au WHERE au.email = ${expr}::citext
+    UNION ALL
+    SELECT cc.name, 3 FROM client_contact cc
+     WHERE lower(cc.email) = lower(${expr}::text) AND cc.is_active
+    UNION ALL
+    SELECT sc.name, 4 FROM supplier_contact sc
+     WHERE lower(sc.email) = lower(${expr}::text) AND sc.is_active
+    UNION ALL
+    SELECT cm.name, 5 FROM client_master cm
+     WHERE lower(cm.email) = lower(${expr}::text) AND cm.is_active
+    UNION ALL
+    SELECT sm.name, 6 FROM supplier_master sm
+     WHERE lower(sm.email) = lower(${expr}::text) AND sm.is_active
+    UNION ALL
+    SELECT COALESCE(NULLIF(btrim(l.contact_name), ''), l.company_name), 7 FROM lead l
+     WHERE lower(l.email) = lower(${expr}::text)
+  ) k
+  WHERE NULLIF(btrim(k.n), '') IS NOT NULL
+  ORDER BY k.r LIMIT 1)`;
 
 /**
  * ── AND THE SECOND PREDICATE: PER-THREAD VISIBILITY (PR-5 §9.5) ─────────────
@@ -231,8 +269,13 @@ async function listThreads(client, userId, q = {}) {
        FROM email_thread t
        JOIN email_connection c ON c.email_connection_id = t.email_connection_id
        LEFT JOIN LATERAL (
+         -- The name their mail carried, else the colleague who sent it from
+         -- Praxis, else the name our records have for the address (owner,
+         -- 21 Dec 2026). COALESCE stops at the first name, so the records are
+         -- only looked up for a sender who sent none.
          SELECT ml.direction AS last_direction, ml.origin_user_id AS last_origin_user_id,
-                COALESCE(NULLIF(btrim(ml.from_name), ''), ul.full_name) AS last_sender_name
+                COALESCE(NULLIF(btrim(ml.from_name), ''), ul.full_name,
+                         CASE WHEN ml.direction = 'IN' THEN ${partyNameOf("ml.from_address")} END) AS last_sender_name
            FROM email_message ml
            LEFT JOIN app_user ul ON ul.user_id = ml.origin_user_id
           WHERE ml.email_thread_id = t.email_thread_id
@@ -273,6 +316,8 @@ async function getThread(client, userId, threadId) {
             -- image-trust rule. Never body_html_original: it is not rendered.
             m.body_policy, m.auth_verdict,
             u.full_name AS origin_user_name,
+            -- What the reader shows beside an address that came with no name.
+            CASE WHEN NULLIF(btrim(m.from_name), '') IS NULL THEN ${partyNameOf("m.from_address")} END AS from_party_name,
             COALESCE(s.is_read, false) AS is_read, COALESCE(s.is_starred, false) AS is_starred
        FROM email_message m
        LEFT JOIN email_message_state s ON s.email_message_id = m.email_message_id AND s.user_id = $1
@@ -307,7 +352,8 @@ async function getThreadUnrestricted(client, threadId) {
     `SELECT m.email_message_id, m.direction, m.folder, m.from_address, m.from_name,
             m.to_address::text[] AS to_address, m.cc_address::text[] AS cc_address,
             m.subject, m.body_html, m.body_text, m.body_preview, m.received_at,
-            m.has_attachment, m.sent_via, m.origin_send_point, m.body_policy
+            m.has_attachment, m.sent_via, m.origin_send_point, m.body_policy,
+            CASE WHEN NULLIF(btrim(m.from_name), '') IS NULL THEN ${partyNameOf("m.from_address")} END AS from_party_name
        FROM email_message m
       WHERE m.email_thread_id = $1
       ORDER BY m.received_at`,
@@ -399,7 +445,7 @@ const insertMessage = (client, row) =>
     [row.email_thread_id, row.email_connection_id, row.email_identity_id || null,
      row.external_message_id || null, row.message_id_header || null,
      row.direction || "IN", row.folder || "INBOX", row.provider_folder || null,
-     row.from_address || "unknown@unknown", row.from_name || null,
+     row.from_address || UNKNOWN_SENDER, row.from_name || null,
      row.to_address || [], row.cc_address || [],
      row.subject || null, row.body_html || null, row.body_text || null,
      String(row.body_text || row.body_preview || "").slice(0, 500),
@@ -1108,6 +1154,47 @@ const setFolderError = (client, folderId, message) =>
     [folderId, String(message || "").slice(0, 500)],
   );
 
+/* ── Senders stored as unknown (the sender pass, 15630) ───────────────────── */
+
+/**
+ * The next messages of one mailbox stored with no sender, after `afterId` in id
+ * order, which is the pass's cursor: each row is asked about once.
+ */
+const unknownSenderBatch = (client, connectionId, afterId, limit) =>
+  client.query(
+    `SELECT email_message_id, email_thread_id, external_message_id, provider_folder, direction
+       FROM email_message
+      WHERE email_connection_id = $1 AND from_address = $2
+        AND ($3::uuid IS NULL OR email_message_id > $3::uuid)
+      ORDER BY email_message_id
+      LIMIT $4`,
+    [connectionId, UNKNOWN_SENDER, afterId || null, limit],
+  ).then((r) => r.rows);
+
+/**
+ * Put the sender the provider named on a message stored without one, and add
+ * them to its conversation's participants. Only over the placeholder: a row a
+ * later sync already corrected is left as it is. The search vector follows by
+ * itself (10733's trigger fires on `from_address`).
+ */
+async function setRecoveredSender(client, messageId, { from, fromName }) {
+  const { rows } = await client.query(
+    `UPDATE email_message
+        SET from_address = $2, from_name = COALESCE(NULLIF(btrim(from_name), ''), $3)
+      WHERE email_message_id = $1 AND from_address = $4
+      RETURNING email_thread_id`,
+    [messageId, from, fromName || null, UNKNOWN_SENDER],
+  );
+  if (!rows[0]) return false;
+  await client.query(
+    `UPDATE email_thread
+        SET participants = ARRAY(SELECT DISTINCT p FROM unnest(participants || ARRAY[$2::citext]) AS p ORDER BY p)
+      WHERE email_thread_id = $1 AND NOT ($2::citext = ANY(participants))`,
+    [rows[0].email_thread_id, String(from).toLowerCase()],
+  );
+  return true;
+}
+
 /* ── Classification inputs ────────────────────────────────────────────────── */
 
 const streamRules = (client) =>
@@ -1353,6 +1440,7 @@ module.exports = {
   threadInConnection, joinConversation,
   conversationCandidates, replyParent, resortSnapshot, applyResort, countConversations,
   streamRules, knownParty, timelineByEntity,
+  unknownSenderBatch, setRecoveredSender, partyNameOf,
   headIfVisible, messageIfVisible, attachmentIfVisible, filterVisibleThreadIds,
   archivedMessageIds, deleteThreadMessages, messagesInFolder,
 };
