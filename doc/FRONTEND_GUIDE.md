@@ -390,8 +390,14 @@ ESLint rule is an **error** in all three frontends and flags a `fixed` panel pin
 `fixed inset-0` column, without `--titlebar-h`; the escape hatch is `eslint-disable-next-line
 praxis/panel-below-titlebar` with a written reason.
 
-**Words beside something that comes and goes sit in an element of their own.** Staff translate pages in Chrome
-and Edge, and a page translator swaps each run of text for `<font>` elements. React still holds the text node it
+**The browser never translates the staff app or the admin console** (owner's decision, 22/12/2026). `client/index.html`
+and `platform-console/index.html` carry `translate="no"` and `class="notranslate"` on `<html>`, and
+`<meta name="google" content="notranslate">`; `tests/unit/no-browser-translation.test.js` fails without them. The tag
+alone is not enough: it stops the browser offering, not a reader who picks Translate from the menu. The public site and
+client portal (`public-web`) may still be translated by a visitor's browser.
+
+**Words beside something that comes and goes sit in an element of their own.** A page translator (a browser's, on
+`public-web`, or an add-on that ignores the marks above) swaps each run of text for `<font>` elements. React still holds the text node it
 made, so the next time it puts something in front of those words, or takes them away, the browser throws
 "Failed to execute 'insertBefore' on 'Node'" and the whole screen comes down. It crashed chat (16/12/2026) and
 then Send on the mail page (22/12/2026). So `{busy && <Spinner />}{label}` is wrong and
