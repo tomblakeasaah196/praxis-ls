@@ -202,10 +202,7 @@ export function FileInput({
           <span className="min-w-0 flex-1 truncate text-sm">
             {value.filename}
             <span className="num ml-2 text-xs text-muted-foreground">
-              {formatBytes(value.bytes)}
-              {value.originalBytes && value.originalBytes > value.bytes ? (
-                <> · {formatBytes(value.originalBytes)} before</>
-              ) : null}
+              {`${formatBytes(value.bytes)}${value.originalBytes && value.originalBytes > value.bytes ? ` · ${formatBytes(value.originalBytes)} before` : ""}`}
             </span>
           </span>
           <button

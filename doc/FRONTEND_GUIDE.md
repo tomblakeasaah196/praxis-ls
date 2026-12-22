@@ -404,8 +404,15 @@ then Send on the mail page (22/12/2026). So `{busy && <Spinner />}{label}` is wr
 `{busy && <Spinner />}<span>{label}</span>` is right; write `` {`${n} ${tr("selected")}`} ``, one string, not
 `{n} {tr("selected")}`, which also keeps showing the old number after a translation. `<Button>` does it for its
 label already. A shared component that draws a caller's `children` beside a sibling of its own uses `textRuns()`
-from `lib/text-runs`. To test a screen, call `translatePage()` from `test/page-translator` and then use the screen
+from `lib/text-runs`. Two versions of one button count too: `{open ? <button><CheckIcon />Accept</button> :
+<button><ChatIcon />Ask</button>}` is ONE button to React, which puts the new icon in front of the words, so both
+labels need their `<span>`. To test a screen, call `translatePage()` from `test/page-translator` and then use the screen
 (`features/comms/inbox/page-translation.test.tsx` is the example).
+
+On `public-web` this is what keeps the page up for a visitor who translates it. It has its own copy of both files, the
+same as the client's (change both), and the busy spinner in `features/portal/ui/kit.tsx` may stand in front of words. Its examples are
+the `page-translation.test.tsx` files under `components/site`, `features/portal`, `features/account-opening` and
+`features/insights`.
 
 **See them all:** `npm run workbench` in `client/` opens the Ladle workbench —
 every primitive, every state, light and dark, with an a11y panel.

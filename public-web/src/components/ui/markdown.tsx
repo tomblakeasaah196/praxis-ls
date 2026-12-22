@@ -1,4 +1,5 @@
 import * as React from "react";
+import { textRuns } from "@/lib/text-runs";
 
 /**
  * Tiny dependency-free markdown renderer for tenant-authored public copy — the
@@ -29,7 +30,7 @@ type Align = "left" | "center" | "right";
 export function renderInline(
   text: string,
   keyPrefix: string,
-): React.ReactNode[] {
+): React.ReactNode {
   const nodes: React.ReactNode[] = [];
   const pattern =
     /(`[^`]+`)|(\*\*[^*]+\*\*)|(\*[^*]+\*|_[^_]+_)|(\[[^\]]+\]\([^)]+\))/;
@@ -77,7 +78,10 @@ export function renderInline(
     }
     rest = rest.slice(m.index + tok.length);
   }
-  return nodes;
+  // The same paragraph is drawn again in the other language when the reader
+  // switches, with other words in bold, so its words cannot be bare text
+  // beside them on a translated page (lib/text-runs.tsx).
+  return textRuns(nodes);
 }
 
 const splitRow = (line: string): string[] =>
