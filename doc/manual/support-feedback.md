@@ -24,7 +24,7 @@ them on the same page ([Questionnaires From Praxis](#sf-questionnaires)).
 |---|---|
 | The rail, on the left | Press **Report a Problem** |
 | Your account menu | Press your name at the top right, then **Report a Problem** |
-| Help | Press **Report a Problem** at the bottom of Help, or at the top of the [Help Center](/help), beside **Watch Videos** |
+| Help | Press **Report a Problem** at the bottom of Help, or at the top of the [Help Center](/help) |
 | On a phone | Press your picture at the top right, then **Report a Problem**. Help, under **Quick actions**, ends with it too |
 | [Support & Feedback](/support) | Press **Report a Problem** at the top of the page |
 

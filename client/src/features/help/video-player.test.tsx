@@ -6,7 +6,7 @@
  * the server sent.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import { apiClientMock, apiError, authContextMock, renderScreen } from "@/test/screen-harness";
@@ -15,7 +15,7 @@ vi.mock("@/lib/api-client", async () => apiClientMock());
 vi.mock("@/app/auth/auth-context", async () => authContextMock());
 
 import { VideoPlayerPage } from "./video-player";
-import { VideoLibrary, VideoLibraryPage } from "./video-library";
+import { VideoLibraryPage } from "./video-library";
 import {
   CAPTIONS_KEY,
   applyCaptions,
@@ -194,25 +194,11 @@ describe("the library", () => {
     await waitFor(() => expect(screen.getByText("No videos for you yet")).toBeInTheDocument());
   });
 
-  it("inside /help draws its heading only when there is something to watch", async () => {
-    const heading = <h2 id="help-videos">Videos Heading</h2>;
-    const { unmount } = renderScreen(<VideoLibrary empty="nothing" heading={heading} headingId="help-videos" />, {
-      routes: { "/help/videos": [] },
-    });
-    await waitFor(() => expect(screen.queryByText("Loading videos")).not.toBeInTheDocument());
-    expect(screen.queryByText("Videos Heading")).not.toBeInTheDocument();
-    expect(screen.queryByText("No videos for you yet")).not.toBeInTheDocument();
-    unmount();
-
-    renderScreen(<VideoLibrary empty="nothing" heading={heading} headingId="help-videos" />, {
-      routes: {
-        "/help/videos": [
-          { slug: "p1-first-steps", title: VIDEO.title, series: "Introduction", part: 1, parts: 2, duration: 134, chapters: VIDEO.chapters, modules: ["start"], poster: VIDEO.media.poster },
-        ],
-      },
-    });
-    expect(await screen.findByRole("region", { name: "Videos Heading" })).toBeInTheDocument();
-    // It opens on the folders (doc/HELP_CENTER.md §7.5): Getting Started holds the introduction.
-    expect(screen.getByRole("link", { name: /Getting Started/ })).toHaveAttribute("href", "/help/videos?family=start");
+  it("leads back from a video to the tab it was opened from", async () => {
+    open();
+    const trail = await screen.findByRole("navigation", { name: "Breadcrumb" });
+    expect(within(trail).getByRole("link", { name: "Help Center" })).toHaveAttribute("href", "/help");
+    // The last step is the tab itself, and it is still a link: this page is a video in it.
+    expect(within(trail).getByRole("link", { name: "Videos" })).toHaveAttribute("href", "/help/videos");
   });
 });

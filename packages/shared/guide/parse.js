@@ -9,7 +9,7 @@
  *
  * The tree it returns:
  *
- *   chapter  { slug, title, summary, area, order, covers, intro: Block[],
+ *   chapter  { slug, title, summary, area, areas, order, covers, intro: Block[],
  *              sections: Section[], shots: { [id]: Shot } }
  *   Section  { kind: "section", id, title, screen, needs, need, line, blocks }
  *   Task     { kind: "task", id, title, needs, need, line, blocks }   (a block of its section)
@@ -30,7 +30,7 @@
 const { parseInline, SLUG_RE } = require("./inline");
 const { parseNeeds } = require("./needs");
 
-const FRONT_KEYS = new Set(["title", "area", "summary", "covers", "order"]);
+const FRONT_KEYS = new Set(["title", "area", "areas", "summary", "covers", "order"]);
 /** A French file's front matter: the rest is its English chapter's. */
 const TRANSLATION_FRONT_KEYS = new Set(["title", "summary"]);
 const SECTION_ATTRS = new Set(["screen", "needs"]);
@@ -487,7 +487,17 @@ function parseChapter(source, opts = {}) {
   }
   if (!front.title) problem("front matter: title is required", 1);
   if (!front.summary) problem("front matter: summary is required", 1);
-  if (!opts.translation && !front.area && front.order === undefined) problem("front matter: an area (an areas.ts key), or order for a chapter with none", 1);
+  // Where it is filed (doc/HELP_CENTER.md §5.5): one module's chapter names its `area`, a topic that
+  // covers several names its `areas`, and Getting Started, which is about none, has an `order`.
+  const list = (text) => String(text || "").split(",").map((s) => s.trim()).filter(Boolean);
+  const areas = [...new Set(list(front.areas))];
+  if (!opts.translation) {
+    if (!front.area && front.areas === undefined && front.order === undefined) {
+      problem("front matter: an area (an areas.ts key), the areas a topic covers, or order for a chapter with neither", 1);
+    }
+    if (front.areas !== undefined && front.area) problem("front matter: area or areas, never both: a chapter about one module names its area, a topic that covers several names its areas", 1);
+    if (front.areas !== undefined && areas.length < 2) problem("front matter: areas names the two or more modules a topic covers. A chapter about one module names its area", 1);
+  }
   if (front.order !== undefined && !/^\d+$/.test(front.order)) problem("front matter: order is a whole number", 1);
 
   const ctx = { problem, shots: {}, legends: opts.translation ? {} : null };
@@ -496,8 +506,9 @@ function parseChapter(source, opts = {}) {
     title: front.title || "",
     summary: front.summary || "",
     area: front.area || null,
+    areas,
     order: front.order !== undefined ? Number(front.order) : null,
-    covers: front.covers ? front.covers.split(",").map((s) => s.trim()).filter(Boolean) : [],
+    covers: list(front.covers),
     intro: [],
     sections: [],
     shots: ctx.shots,

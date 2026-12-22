@@ -38,7 +38,7 @@ Cette page liste tout le personnel. Choisissez une personne à gauche : sa fiche
 
 | Élément | Ce qu'il fait |
 |---|---|
-| **Staff** (« Personnel »), **Contracts** (« Contrats ») | Les deux vues de la page. **Contracts** est présenté [plus bas](#people-contracts) |
+| **Staff** (« Personnel »), **Contracts** (« Contrats ») | Les deux vues de la page. **Contracts** a [sa propre partie](#people-contracts) |
 | Le champ de recherche | Trouve une personne par son nom ou son matricule |
 | **New Employee** (« Nouvel employé ») | Ajoute une personne ([Ajouter un employé](#people-new)) |
 | **Import** (« Importation ») | Ajoute ou met à jour plusieurs personnes à partir d'un fichier Excel ([Importer des employés](#people-import)) |

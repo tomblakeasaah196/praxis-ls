@@ -179,6 +179,20 @@ describe("parseChapter", () => {
     expect(text).toMatch(/10: .*ftp:\/\/x/);
   });
 
+  it("files a chapter under its area, or a topic under the several it covers, never both", () => {
+    const front = (lines) => parseChapter(`---\ntitle: T\n${lines}\nsummary: S.\n---\n\n## S {#s}\n\nText.\n`, { slug: "t" });
+    expect(parsed()).toMatchObject({ area: "finance", areas: [] });
+    const topic = front("areas: hr, master");
+    expect(topic.problems).toEqual([]);
+    expect(topic.chapter).toMatchObject({ area: null, areas: ["hr", "master"], order: null });
+    const msg = (lines) => front(lines).problems.map((p) => p.msg).join("\n");
+    expect(msg("area: hr\nareas: hr, master")).toMatch(/never both/);
+    // One module's chapter names its area; naming the same one twice is still one.
+    expect(msg("areas: hr")).toMatch(/two or more modules/);
+    expect(msg("areas: hr, hr")).toMatch(/two or more modules/);
+    expect(msg("covers: src")).toMatch(/an area .* the areas a topic covers, or order/);
+  });
+
   it("refuses a chapter with no front matter or no section", () => {
     expect(parseChapter("Just words.").problems.map((p) => p.msg)).toEqual(
       expect.arrayContaining(["a chapter opens with front matter (---)", "a chapter has at least one ## section"]),
@@ -337,6 +351,37 @@ describe("buildGuide and the reader's views", () => {
       { areaOrder: ["finance", "hr"] },
     );
     expect(x.chapters.map((c) => c.slug)).toEqual(["getting-started", "finance", "hr"]);
+  });
+
+  it("puts the topics after every module's chapters, and says of each chapter where it is filed", () => {
+    const order = (slug, front) => ({ slug, source: `---\ntitle: ${slug}\n${front}\nsummary: S.\n---\n\n## S {#${slug}-s}\n\nText.\n` });
+    const g = guide.buildGuide(
+      [order("closing", "areas: hr, finance"), order("people", "area: hr"), order("start", "order: 0"), order("bills", "area: finance")],
+      { areaOrder: ["finance", "hr"] },
+    );
+    expect(g.problems).toEqual([]);
+    expect(guide.contentsFor(g, ALL).chapters.map((c) => [c.slug, c.area, c.areas])).toEqual([
+      ["start", null, []],
+      ["bills", "finance", []],
+      ["people", "hr", []],
+      ["closing", null, ["hr", "finance"]],
+    ]);
+  });
+
+  it("opens a short chapter whole and a long one a part at a time, by its English words, the same in French", () => {
+    const { WHOLE_WORDS, wordCount } = require("../../packages/shared/guide/length");
+    const chapter = (n) => `---\ntitle: T\norder: 0\nsummary: S.\n---\n\n## S {#s}\n\n${"word ".repeat(n).trim()}\n`;
+    const french = (n) => `---\ntitle: T\nsummary: S.\n---\n\n## S {#s}\n\n${"mot ".repeat(n).trim()}\n`;
+    const wholeIn = (lang, en, fr) => guide.contentsFor(guide.buildGuide([{ slug: "t", source: chapter(en), fr: french(fr) }], { lang }), ALL).chapters[0].whole;
+    // The section's title is a word of it too.
+    expect(wordCount(parseChapter(chapter(10), { slug: "t" }).chapter)).toBe(11);
+    expect(wholeIn("en", WHOLE_WORDS - 1, 5)).toBe(true);
+    expect(wholeIn("en", WHOLE_WORDS, 5)).toBe(false);
+    // French runs longer: it still opens as its English does.
+    expect(wholeIn("fr", WHOLE_WORDS - 1, WHOLE_WORDS * 2)).toBe(true);
+    expect(wholeIn("fr", WHOLE_WORDS, 5)).toBe(false);
+    // Tables, steps and notes are words as well.
+    expect(wordCount(parsed())).toBeGreaterThan(60);
   });
 
   it("contents lists only what the reader may read", () => {

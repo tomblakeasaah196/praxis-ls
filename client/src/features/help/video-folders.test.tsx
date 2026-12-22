@@ -34,7 +34,7 @@ vi.mock("./video-api", async (importOriginal) => {
   return { ...real, fetchLibrary: vi.fn() };
 });
 import { fetchLibrary } from "./video-api";
-import { VideoLibrary, VideoLibraryPage } from "./video-library";
+import { VideoLibraryPage } from "./video-library";
 
 const model = routeAccess.buildRouteModel({ registry, areas: areasSource });
 /** The areas as the shared rules parse them (the model's own type is opaque to the client). */
@@ -202,7 +202,7 @@ describe("the library on screen", () => {
       "/help/videos/p2-secure-sign-in",
       "/help/videos/ws1-your-day",
     ]);
-    const trail = screen.getByRole("navigation", { name: "Folders" });
+    const trail = screen.getByRole("navigation", { name: "Breadcrumb" });
     expect(within(trail).getByRole("link", { name: "Monitor" })).toHaveAttribute("href", "/help/videos?family=monitor");
     expect(within(trail).getByText("My Workspace")).toHaveAttribute("aria-current", "page");
   });
@@ -218,12 +218,42 @@ describe("the library on screen", () => {
     expect(within(videos).getAllByRole("link")).toHaveLength(2);
   });
 
-  it("searches every folder from the Help Center's home, and Escape clears it", async () => {
+  it("is the Videos tab, beside Articles, and a tile names what is in its folder", async () => {
+    vi.mocked(fetchLibrary).mockResolvedValue(VIDEOS);
+    render(
+      <As at="/help/videos">
+        <VideoLibraryPage />
+      </As>,
+    );
+    const tabs = screen.getByRole("navigation", { name: "Help Center" });
+    expect(within(tabs).getByRole("link", { name: "Videos" })).toHaveAttribute("aria-current", "page");
+    expect(within(tabs).getByRole("link", { name: "Articles" })).toHaveAttribute("href", "/help");
+    const folders = await screen.findByRole("list", { name: "Folders" });
+    expect(within(folders).getByRole("link", { name: /Monitor/ })).toHaveTextContent(
+      "Control Tower · My Workspace · Support & Feedback",
+    );
+    // Getting Started holds its videos directly, so it names them.
+    expect(within(folders).getByRole("link", { name: /Getting Started/ })).toHaveTextContent("First Steps · Secure Sign In");
+  });
+
+  it("opens a family of one module straight on its videos", async () => {
+    vi.mocked(fetchLibrary).mockResolvedValue(VIDEOS);
+    render(
+      <As at="/help/videos?family=configure">
+        <VideoLibraryPage />
+      </As>,
+    );
+    const videos = await screen.findByRole("list", { name: "Videos" });
+    expect(within(videos).getAllByRole("link").map((a) => a.getAttribute("href"))).toEqual(["/help/videos/ctl1-people"]);
+    expect(screen.getByRole("navigation", { name: "Breadcrumb" })).toHaveTextContent("Videos›Configure›Control");
+  });
+
+  it("searches every folder from any of them, and Escape clears it", async () => {
     vi.mocked(fetchLibrary).mockResolvedValue(VIDEOS);
     const user = userEvent.setup();
     render(
-      <As at="/help">
-        <VideoLibrary empty="nothing" />
+      <As at="/help/videos">
+        <VideoLibraryPage />
       </As>,
     );
     const box = await screen.findByRole("searchbox", { name: "Search Videos" });

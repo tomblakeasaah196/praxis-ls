@@ -293,21 +293,30 @@ L'aide reste ouverte pendant que vous travaillez sur un ordinateur. Appuyez sur 
 
 ### Le centre d'aide {#gs-help-center}
 
-Le [Help Center](/help) (« Centre d'aide ») rassemble tous les chapitres : celui-ci d'abord, puis un guide par
-domaine. Chacun ne montre que les écrans que vous pouvez ouvrir, et ses étapes sont numérotées pour vous.
+Le [Help Center](/help) (« Centre d'aide ») a deux onglets : **Articles**, c'est-à-dire ce guide, et **Videos**
+(« Vidéos »), les vidéos de formation. Les deux sont rangés dans les mêmes dossiers : **Getting Started**
+(« Premiers pas ») d'abord, puis chaque famille de la barre du haut (Monitor, Configure et les autres), puis
+ses modules. Vous ne voyez que les dossiers des modules que vous pouvez ouvrir, et les étapes que vous lisez
+sont numérotées pour vous.
+
+![Les dossiers du centre d'aide](shot:gs-help-center)
 
 1. Ouvrez le [Help Center](/help), ou appuyez sur **Open Help Center** dans l'aide.
-2. Tapez dans **Search Help**, ou appuyez sur un chapitre ou l'une de ses sections. **Ask** fonctionne ici
+2. Appuyez sur un dossier. Chacun nomme ce qu'il contient. Le dernier, **Topics** (« Sujets transversaux »),
+   rassemble les articles qui couvrent plusieurs modules. Ils figurent aussi dans le dossier de chacun de ces
+   modules.
+3. Appuyez sur l'article voulu. Un article long s'ouvre une partie à la fois : appuyez sur **Next**
+   (« Suivant ») ou **Previous** (« Précédent ») à la fin pour passer à une autre partie. Sur un ordinateur,
+   les parties sont aussi listées à gauche.
+4. Pour revenir en arrière, appuyez sur le nom d'un dossier dans la ligne au-dessus du titre.
+5. Pour trouver quelque chose sans ouvrir les dossiers, tapez dans **Search Help**. **Ask** fonctionne ici
    aussi.
-3. Appuyez sur **Watch Videos** (« Regarder les vidéos »), en haut à côté de **Report a Problem**, pour
-   ouvrir toutes les vidéos de formation d'un coup. Plus bas, sous **Videos** (« Vidéos »), les vidéos de formation sont rangées en dossiers, comme dans la barre du
-   haut : **Getting Started** (« Premiers pas ») d'abord, puis chaque famille (Monitor, Configure et les
-   autres), puis ses modules. Appuyez sur un dossier pour l'ouvrir. Une vidéo qui explique plusieurs modules
-   se trouve dans chacun d'eux, et vous ne voyez que les dossiers des modules que vous pouvez ouvrir.
-4. Pour trouver une vidéo sans ouvrir les dossiers, tapez dans **Search Videos** (« Rechercher une vidéo ») :
-   un module, le titre d'une vidéo ou le nom de l'un de ses chapitres, en anglais ou en français. Une petite
-   faute de frappe est pardonnée. Les modules viennent d'abord, puis les vidéos, chacune avec le dossier où
-   elle se trouve. Appuyez sur `Esc` pour effacer la recherche.
+6. Appuyez sur **Videos** pour les vidéos de formation. Une vidéo qui explique plusieurs modules se trouve
+   dans le dossier de chacun d'eux.
+7. Pour trouver une vidéo, tapez dans **Search Videos** (« Rechercher une vidéo ») : un module, le titre d'une
+   vidéo ou le nom de l'un de ses chapitres, en anglais ou en français. Une petite faute de frappe est
+   pardonnée. Les modules viennent d'abord, puis les vidéos, chacune avec le dossier où elle se trouve.
+   Appuyez sur `Esc` pour effacer la recherche.
 
 Une vidéo que vous avez ouverte porte **Watched** (« Vue ») sur sa carte, et une vidéo regardée jusqu'au bout
 porte **Finished** (« Terminée »). Votre entreprise peut voir qui a regardé ses vidéos de formation, et pendant
@@ -393,6 +402,13 @@ rien. Sauter à la fin ne compte pas comme l'avoir terminée.
 1: Votre mot de passe
 2: Vous ramène là où vous étiez
 3: Une autre personne se connecte
+```
+
+```legend gs-help-center
+1: Les articles et les vidéos
+2: Chercher dans tout le guide
+3: À lire en premier
+4: Une famille de la barre du haut
 ```
 
 ```legend gs-help

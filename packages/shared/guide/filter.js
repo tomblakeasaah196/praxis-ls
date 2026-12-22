@@ -170,7 +170,7 @@ function cutBlocks(blocks, ctx) {
  * @param {{canOpen?: Function, canDo?: Function, canSeeVideo?: Function}} reader
  * @param {{ids?: Map<string,string>}} [opts]  readableIds() over the whole guide,
  *        so a `#slug` into another chapter resolves; defaults to this chapter's own
- * @returns {null | {slug, title, summary, area, order, lang, intro, sections, shots: string[]}}
+ * @returns {null | {slug, title, summary, area, areas, order, whole, lang, intro, sections, shots: string[]}}
  *          `shots` lists `<shot>.<device>` the reader may fetch (images endpoint)
  */
 function cutChapter(chapter, reader, opts = {}) {
@@ -185,11 +185,7 @@ function cutChapter(chapter, reader, opts = {}) {
   if (!sections.length) return null;
   const intro = cutBlocks(chapter.intro, ctx);
   return {
-    slug: chapter.slug,
-    title: chapter.title,
-    summary: chapter.summary,
-    area: chapter.area,
-    order: chapter.order,
+    ...headOf(chapter),
     // The language its words are in: French where its French file is served.
     lang: chapter.lang === "fr" ? "fr" : "en",
     intro,
@@ -197,6 +193,21 @@ function cutChapter(chapter, reader, opts = {}) {
     shots: [...ctx.shots].sort(),
   };
 }
+
+/**
+ * What a chapter says of itself, the same for every reader: its names, where it
+ * is filed (its `area`, or a topic's `areas`) and whether it opens whole
+ * (length.js; a chapter parsed on its own has not been counted, and opens in parts).
+ */
+const headOf = (chapter) => ({
+  slug: chapter.slug,
+  title: chapter.title,
+  summary: chapter.summary,
+  area: chapter.area,
+  areas: chapter.areas || [],
+  order: chapter.order,
+  whole: Boolean(chapter.whole),
+});
 
 /**
  * A chapter's outline for the contents: its sections and their tasks, cut to the
@@ -211,7 +222,7 @@ function outline(chapter, reader) {
     sections.push({ id: s.id, title: s.title, screen: s.screen || null, tasks });
   }
   if (!sections.length) return null;
-  return { slug: chapter.slug, title: chapter.title, summary: chapter.summary, area: chapter.area, order: chapter.order, sections };
+  return { ...headOf(chapter), sections };
 }
 
 /**

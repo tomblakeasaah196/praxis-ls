@@ -1,6 +1,6 @@
 ---
 title: Updating Rates for a New Finance Law
-order: 90
+areas: hr, master
 summary: When a Finance Law changes a tax or payroll rate, enter the new rate from the day it applies. Earlier months keep the old one.
 covers: client/src/features/hr/payroll-rates.tsx, client/src/features/settings/tax-brackets-editor.tsx, src/services/accounting/payroll-rates.js, src/modules/master/tax_jurisdiction
 ---

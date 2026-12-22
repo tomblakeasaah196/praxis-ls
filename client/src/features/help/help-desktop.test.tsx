@@ -2,10 +2,11 @@
  * The Help Center on a computer (doc/HELP_CENTER.md decisions 29 to 31).
  *
  * jsdom draws no breakpoints, so what is pinned here is what the layout is
- * MADE of: the chapter's two rails and what they hold, the reader's own
- * language asked for, and an order that keeps a phone exactly as it was (the
- * answer, then the sections, then the moments; the rails are extra elements a
- * phone never draws, never a reordering of the text).
+ * MADE of: an article's two rails and what they hold, the reader's own
+ * language asked for, and an order that suits a phone (the answer, then the
+ * sections, then the moments; the rails are extra elements a phone never
+ * draws, never a reordering of the text). The folders and an article read one
+ * part at a time are article-folders.test.tsx.
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, within } from "@testing-library/react";
@@ -38,8 +39,8 @@ import { HelpPage } from "./help-page";
 
 const access: NavAccess = {
   modules: ["MOD-51"],
-  groups: [],
-  byGroup: {},
+  groups: ["transact"],
+  byGroup: { transact: ["MOD-51"] },
   isCeo: false,
   version: "MOD-51",
 };
@@ -73,7 +74,9 @@ const CONTENTS: HelpContents = {
       title: "Getting Started",
       summary: "Your first day.",
       area: null,
+      areas: [],
       order: 0,
+      whole: false,
       sections: [
         { id: "gs-sign-in", title: "Sign In", screen: "/login", tasks: [] },
       ],
@@ -82,8 +85,10 @@ const CONTENTS: HelpContents = {
       slug: "finance",
       title: "Finance",
       summary: "Journals and invoices.",
-      area: "finance",
+      area: "billing",
+      areas: [],
       order: null,
+      whole: true,
       sections: [
         {
           id: "finance-invoices",
@@ -115,8 +120,10 @@ const FINANCE: HelpChapter = {
   slug: "finance",
   title: "Finance",
   summary: "Journals and invoices.",
-  area: "finance",
+  area: "billing",
+  areas: [],
   order: null,
+  whole: true,
   intro: [],
   sections: [
     {
@@ -149,20 +156,18 @@ beforeEach(() => {
   vi.mocked(api.getChapter).mockResolvedValue(FINANCE);
 });
 
-describe("a chapter on a computer: three columns", () => {
-  it("lists every chapter on the left, the one being read open on its sections", async () => {
+describe("an article on a computer: three columns", () => {
+  it("keeps the articles of its module on the left, the one being read marked", async () => {
     render(<At url="/help?chapter=finance" />);
-    const left = await screen.findByRole("navigation", { name: "Chapters" });
+    const left = await screen.findByRole("navigation", { name: "Billing" });
+    expect(within(left).getByRole("link", { name: "Billing" })).toHaveAttribute(
+      "href",
+      "/help?family=transact&module=billing",
+    );
     expect(within(left).getByRole("link", { name: "Finance" })).toHaveAttribute(
       "aria-current",
       "page",
     );
-    expect(
-      within(left).getByRole("link", { name: "Getting Started" }),
-    ).toHaveAttribute("href", "/help?chapter=getting-started");
-    expect(
-      within(left).getByRole("link", { name: "Invoices" }),
-    ).toHaveAttribute("href", "#finance-invoices");
     expect(api.getChapter).toHaveBeenCalledWith(
       "finance",
       "en",
@@ -170,11 +175,11 @@ describe("a chapter on a computer: three columns", () => {
     );
   });
 
-  it("puts On This Page and the chapter's video moments on the right, each moment opening the player", async () => {
+  it("puts On This Page and the article's video moments on the right, each moment opening the player", async () => {
     render(<At url="/help?chapter=finance" />);
-    const right = await screen.findByRole("navigation", {
-      name: "On This Page",
-    });
+    await screen.findByRole("heading", { level: 2, name: "Invoices" });
+    const lists = screen.getAllByRole("navigation", { name: "On This Page" });
+    const right = lists[lists.length - 1];
     expect(
       within(right)
         .getAllByRole("link")
@@ -186,14 +191,11 @@ describe("a chapter on a computer: three columns", () => {
     ).toHaveAttribute("href", "/help/videos/fin-1-invoices?t=74");
   });
 
-  it("keeps the phone's In This Chapter box and the text, unchanged", async () => {
+  it("gives a phone, which has neither, On This Page over the text", async () => {
     render(<At url="/help?chapter=finance" />);
-    expect(
-      await screen.findByRole("navigation", { name: "In This Chapter" }),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByRole("heading", { level: 2, name: "Invoices" }),
-    ).toBeInTheDocument();
+    const text = await screen.findByRole("heading", { level: 2, name: "Invoices" });
+    const [box] = screen.getAllByRole("navigation", { name: "On This Page" });
+    expect(box.compareDocumentPosition(text) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 });
 

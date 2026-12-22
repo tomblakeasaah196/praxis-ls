@@ -92,6 +92,14 @@ describe("check:guide", () => {
     expect(m).toMatch(/"somebody" is not in scripts\/video\/cast.js/);
   });
 
+  it("1: a topic's areas are the app's own, each of them", () => {
+    const topic = (areas) => write("closing-a-month.md", `---\ntitle: Closing a Month\nareas: ${areas}\nsummary: S.\n---\n\n## Close {#closing-close}\n\nText.\n`);
+    topic("hr, operations");
+    expect(msgs(run())).toEqual("");
+    topic("hr, vault");
+    expect(msgs(run())).toMatch(/area "vault" is not an areas\.ts key/);
+  });
+
   it("2: a screen, link or tab the registry does not have, and an old address", () => {
     const bad = GOOD.replace("screen=/operations/files}", "screen=/operations/nowhere}")
       .replace("](/operations/files).", "](/hr/vacancies).")

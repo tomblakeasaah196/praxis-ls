@@ -39,7 +39,7 @@ Employees lists everyone on the staff. Pick a person on the left, and their full
 
 | Part | What it does |
 |---|---|
-| **Staff**, **Contracts** | The two views of the page. **Contracts** is [further down](#people-contracts) |
+| **Staff**, **Contracts** | The two views of the page. **Contracts** has [its own part](#people-contracts) |
 | The search box | Finds a person by name or matricule |
 | **New Employee** | Adds a person ([Add an Employee](#people-new)) |
 | **Import** | Adds or updates many people from an Excel file ([Import Employees](#people-import)) |

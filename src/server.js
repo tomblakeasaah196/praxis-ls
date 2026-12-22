@@ -1113,6 +1113,9 @@ function start() {
     });
   }
 
+  // The Help Center's guide is read and indexed now, not during the first
+  // request for it, which would hold up every other one (help.service.js `warm`).
+  require("./modules/help/help.service").warm();
   const server = app.listen(config.PORT, () =>
     logger.info({ port: config.PORT, env: config.NODE_ENV }, "praxis-ls api listening"),
   );

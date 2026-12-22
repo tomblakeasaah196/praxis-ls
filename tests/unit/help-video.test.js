@@ -586,6 +586,12 @@ describe("folders from the chapters (packages/shared/guide/folders.js)", () => {
     expect(folders.videoLinksOf(chapter)).toEqual(["mt1-control-tower"]);
   });
 
+  it("files a topic's video in each module the topic covers, and not in Getting Started", () => {
+    const { chapter } = parseChapter("---\ntitle: T\nareas: hr, master\nsummary: S.\n---\n\n## A {#a}\n\n[Watch](video:cards@00:05)\n", { slug: "t" });
+    const m = { slug: "cards", cues: [{ route: null }] };
+    expect(folders.videoModules({ chapters: [chapter], manifests: [m], model: gate.routeModel() }).get("cards")).toEqual(["hr", "master"]);
+  });
+
   it("files a video of title cards only, with no chapter, in Getting Started", () => {
     const model = gate.routeModel();
     const m = { slug: "cards", cues: [{ route: null }] };

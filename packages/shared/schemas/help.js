@@ -123,12 +123,25 @@ const section = z.object({
   blocks: z.array(block),
 });
 
-const chapter = z.object({
+/**
+ * What a chapter says of itself (filter.js `headOf`). It is filed under its
+ * `area` (an areas.ts key), or, a topic that covers several modules, under each
+ * of its `areas`; a chapter with neither is Getting Started (doc/HELP_CENTER.md
+ * §5.5). `whole`: it is short and opens on one page; otherwise each section is a
+ * page of its own (length.js).
+ */
+const chapterHead = {
   slug,
   title: z.string(),
   summary: z.string(),
   area: z.string().nullable(),
+  areas: z.array(z.string()),
   order: z.number().int().nullable(),
+  whole: z.boolean(),
+};
+
+const chapter = z.object({
+  ...chapterHead,
   // The language its words are in: "fr" where its French file is served, so the
   // page can say so (the `lang` attribute) when a French reader gets English.
   lang: z.enum(["en", "fr"]).optional(),
@@ -141,11 +154,7 @@ const chapter = z.object({
 const contents = z.object({
   chapters: z.array(
     z.object({
-      slug,
-      title: z.string(),
-      summary: z.string(),
-      area: z.string().nullable(),
-      order: z.number().int().nullable(),
+      ...chapterHead,
       sections: z.array(
         z.object({
           id: slug,

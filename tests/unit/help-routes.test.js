@@ -196,6 +196,42 @@ describe("GET /help: the contents, cut to the reader", () => {
   });
 });
 
+describe("the guide is ready before anyone asks (service.warm)", () => {
+  const { logger } = require("../../src/config/logger");
+  afterEach(() => {
+    jest.restoreAllMocks();
+    service.reset({ dir });
+  });
+
+  it("is read and indexed by server.js before it listens, not by the first reader after a release", () => {
+    const boot = fs.readFileSync(path.join(__dirname, "../../src/server.js"), "utf8");
+    const warmed = boot.indexOf('require("./modules/help/help.service").warm()');
+    expect(warmed).toBeGreaterThan(0);
+    expect(warmed).toBeLessThan(boot.indexOf("app.listen("));
+  });
+
+  it("reads the manual once: the first request finds it done", async () => {
+    service.reset({ dir });
+    const reads = jest.spyOn(fs, "readdirSync");
+    service.warm();
+    const during = reads.mock.calls.filter(([d]) => d === dir).length;
+    expect(during).toBe(1);
+    expect((await as("patrick").get(API)).status).toBe(200);
+    expect(reads.mock.calls.filter(([d]) => d === dir)).toHaveLength(during);
+  });
+
+  it("never stops the API starting: a guide that cannot be read is said, and Help says it when opened", () => {
+    const said = jest.spyOn(logger, "error").mockImplementation(() => {});
+    service.reset({ dir });
+    const engine = require("@praxis/shared/guide");
+    jest.spyOn(engine, "buildGuide").mockImplementation(() => {
+      throw new Error("unreadable");
+    });
+    expect(() => service.warm()).not.toThrow();
+    expect(said).toHaveBeenCalledWith(expect.objectContaining({ err: expect.any(Error) }), expect.stringContaining("[help]"));
+  });
+});
+
 describe("GET /help/chapters/:slug", () => {
   it("renumbers the steps to the reader's own", async () => {
     const ceo = (await as("patrick").get(`${API}/chapters/finance`)).body.data;

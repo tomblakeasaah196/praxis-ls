@@ -1,6 +1,8 @@
-/** Types for folders.js: the help videos' family and module folders (doc/HELP_CENTER.md §7.5). */
+/** Types for folders.js: the Help Center's family and module folders (doc/HELP_CENTER.md §5.5, §7.5). */
 export const START: "start";
 export const START_LABEL: { en: string; fr: string };
+export const TOPICS: "topics";
+export const TOPICS_LABEL: { en: string; fr: string };
 export const FAMILY_LABEL: Readonly<Record<string, string>>;
 export function familyLabel(key: string): string;
 export function videoLinksOf(chapter: unknown): string[];
