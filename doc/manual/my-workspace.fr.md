@@ -1019,9 +1019,9 @@ Cette page n'est visible que par vous et par les RH. Vous pouvez aussi l'ouvrir 
 | **Request an Advance** (« Demander une avance ») | Demande une avance sur salaire aux RH ([Demander une avance](#ws-request-advance)) |
 
 La rangée d'onglets sous le titre contient **Overview**, **Attendance** (« Présences »), **Leave**
-(« Congés »), **Pay** (« Rémunération »), **Reviews** (« Évaluations »), **Contracts** (« Contrats »),
-**Documents** et **Discipline**. Un nombre à côté de **Pay**, **Reviews**, **Documents** ou **Discipline**
-compte ce qui vous y attend. **Reviews** n'est pas affiché quand votre entreprise n'utilise pas les
+(« Congés »), **Pay** (« Rémunération »), **Reviews** (« Évaluations »), **Trainings** (« Formations »),
+**Contracts** (« Contrats »), **Documents** et **Discipline**. Un nombre à côté de **Pay**, **Reviews**,
+**Documents** ou **Discipline** compte ce qui vous y attend. **Reviews** n'est pas affiché quand votre entreprise n'utilise pas les
 évaluations de performance.
 
 Sur un téléphone, les sections de My Workspace sont dans une bande en haut de la page, et les onglets de
@@ -1141,10 +1141,12 @@ congé, et **My Requests** (« Mes demandes »), tous les congés que vous avez 
 
 ![Votre solde de congés](shot:ws-my-hr-leave)
 
-Chaque carte de **Leave Balance** affiche un type de congé, par exemple *Annual leave*, le nombre de jours
-acquis et pris cette année, par exemple *27.5 earned, 5 taken, 2026*, et à droite les jours restants. Les
-jours rendus par un congé annulé sont comptés comme restitués. Un solde nul ou négatif est en rouge. Un type
-pour lequel vous n'avez aucun jour n'est pas affiché.
+Chaque carte de **Leave Balance** affiche un type de congé, par exemple *Annual leave*, l'année et l'origine
+de vos jours, par exemple *2026: 27.5 earned, 5 taken* (« 27,5 acquis, 5 pris »), et à droite les jours
+restants. Les jours rendus par un congé annulé s'affichent comme *returned* (« rendus »), ceux repris quand
+votre entreprise a commencé avec Praxis comme *opening balance* (« solde initial »), et une modification des
+RH comme *corrected by HR* (« corrigés par les RH »). Un solde nul ou négatif est en rouge. Un type pour
+lequel vous n'avez aucun jour n'est pas affiché, ni le congé sans solde, qui n'a pas de nombre de jours fixé.
 
 Comment vous obtenez vos jours :
 
@@ -1171,8 +1173,11 @@ Comment vous obtenez vos jours :
    | **Type** | Le type de congé. Chaque type affiche les jours qui vous y restent | Oui, quand vous avez plus d'un type |
    | **From** (« De ») | Le premier jour de congé, `21/12/2026` | Oui |
    | **To** (« À ») | Le dernier jour de congé, `24/12/2026` | Oui |
+   | **First day is a half day** (« Le premier jour est une demi-journée ») et **Last day is a half day** (« Le dernier jour est une demi-journée ») | Cochez quand vous n'êtes absent que la moitié de ce jour | Non |
    | **Reason** (« Motif ») | Quelques mots pour les RH | Non |
 
+   Sous les dates, Praxis indique ce que le congé utilise, par exemple *This uses 4 days of 2026, 18.5 left.*
+   (« Cette demande utilise 4 jours de 2026, il en restera 18,5. »), et l'origine de vos jours.
 4. Appuyez sur **Send Request** (« Envoyer la demande »). **Leave request sent to HR.** s'affiche, et la
    demande se trouve sous **My Requests** (« Mes demandes ») avec le statut **Requested** (« Demandé »). Les
    RH sont prévenues.
@@ -1211,7 +1216,8 @@ ancien, 25 à la fois.
 | **Search** (« Rechercher ») | Trouve une demande par ses mots |
 | **All Years** (« Toutes les années ») | N'affiche qu'une seule année |
 | Le type | Le type de congé, par exemple *Annual leave* |
-| Le statut | **Requested** (« Demandé ») (les RH n'ont pas répondu), **Approved** (« Approuvé »), **Rejected** (« Rejeté »), **Cancelled** (« Annulé ») ou **Taken** (« Pris »). Une demande annulée indique pourquoi elle l'a été |
+| Le statut | **Requested** (« Demandé ») (personne n'a encore répondu), **Approved** (« Approuvé »), **Rejected** (« Rejeté »), **Cancelled** (« Annulé ») ou **Taken** (« Pris »). Une demande rejetée ou annulée indique pourquoi elle l'a été |
+| À qui le tour | Sur une demande en attente, qui doit répondre, par exemple *Waiting for the line manager* (« En attente du responsable direct ») |
 | Les dates | Le premier et le dernier jour, et les jours ouvrés comptés, par exemple *21 Dec 2026 to 24 Dec 2026, 4 days* |
 | **Withdraw Request** (« Retirer la demande ») | Sur une demande à laquelle les RH n'ont pas encore répondu |
 | **Cancel Leave** (« Annuler le congé ») | Sur un congé approuvé dont le dernier jour n'est pas passé |
@@ -1225,10 +1231,15 @@ ancien, 25 à la fois.
 2. Sur la demande, appuyez sur **Withdraw Request** (« Retirer la demande ») (pas encore de réponse) ou sur
    **Cancel Leave** (« Annuler le congé ») (approuvé).
 3. **Withdraw this request?** (« Retirer cette demande ? ») ou **Cancel this leave?** (« Annuler ce congé ? »)
-   s'ouvre. Tapez la raison dans **Reason for Cancelling** (« Motif de l'annulation »), en quelques mots.
+   s'ouvre et indique combien de jours reviennent dans votre solde. Tapez la raison dans **Reason for
+   Cancelling** (« Motif de l'annulation »), en quelques mots.
 4. Appuyez sur **Withdraw Request** ou **Cancel Leave**. **Request withdrawn** (« Demande retirée ») ou
-   **Leave cancelled** (« Congé annulé ») s'affiche. Les jours d'un congé annulé reviennent dans votre solde,
-   et les RH sont prévenues. Appuyez sur **Keep Leave** (« Garder le congé ») pour ne rien changer.
+   **Leave cancelled** (« Congé annulé ») s'affiche, et les RH sont prévenues. Appuyez sur **Keep Request**
+   (« Garder la demande ») ou **Keep Leave** (« Garder le congé ») pour ne rien changer.
+
+Un congé déjà commencé se termine plus tôt : les jours déjà pris restent pris, et seuls les jours restants
+reviennent, celui d'aujourd'hui compris. La demande affiche alors **Ended early** (« Terminé plus tôt »), avec
+les dates qui avaient été approuvées.
 
 [Vidéo : retirer ou annuler un congé](video:ws2-your-hr@02:48)
 
@@ -1253,7 +1264,7 @@ mois, son PDF, et l'endroit où vous confirmez l'avoir reçue.
 |---|---|
 | **Search** (« Rechercher ») et **All Years** (« Toutes les années ») | Trouver un bulletin de paie, ou afficher une seule année |
 | Le mois | Le mois payé, par exemple *November 2026* |
-| Le statut | **Approved** (« Approuvé »), **Validated** (« Validée ») ou **Paid** (« Payé »), une fois que la finance a payé le mois par une demande de paiement |
+| Le statut | **Validated** (« Validée »), puis **Paid** (« Payé ») une fois que la finance a payé le mois par une demande de paiement. Un bulletin de paie s'affiche ici dès que la paie est validée |
 | **Gross** (« Brut ») et **Net** | Votre paie avant et après retenues, par exemple *850,000 XAF* et *702,400 XAF* |
 | **Confirm Receipt** (« Confirmer la réception ») (l'icône de signature) | Signe votre bulletin de paie comme reçu, une fois qu'il est validé ou payé |
 | **Receipt Confirmed** (« Réception confirmée ») | Vous l'avez déjà confirmé |
@@ -1294,7 +1305,7 @@ signature ») pour confirmer, ou sur **Not Now** (« Plus tard ») pour le faire
 
 | Message | Ce qu'il signifie | Que faire |
 |---|---|---|
-| No payslip yet. | Aucune paie n'a encore été approuvée pour vous. | Attendez votre première paie. |
+| No payslip yet. | Aucune paie n'a encore été validée pour vous. | Attendez votre première paie. |
 | No payslip matches that. | Rien ne correspond à votre recherche ou à l'année choisie. | Videz **Search**, ou choisissez **All Years**. |
 | Add your signature first. | Vous n'avez pas de signature enregistrée, et c'est elle qui confirme la réception. | Appuyez sur **Open My Signature** (« Ouvrir Ma signature »), ajoutez-la, puis revenez. |
 | You have already confirmed receipt of this payslip. | Il est déjà signé. | Rien. |
@@ -1458,6 +1469,21 @@ Votre responsable voit vos notes dès que la notation commence. À partir de là
 | You have already acknowledged this review | Vous y avez déjà répondu. | Rien. |
 | This review has not been released yet | Les notes de votre responsable ne sont pas encore publiées. | Attendez qu'elles le soient. |
 
+## Formations {#ws-my-hr-trainings screen=/workspace/my-hr?tab=trainings}
+
+Trainings liste les séances auxquelles les RH vous ont inscrit. Vous êtes prévenu quand on vous inscrit, et la
+séance est dans votre [Calendrier](#ws-calendar).
+
+| Élément | Ce qu'il affiche |
+|---|---|
+| **Coming Up** (« À venir ») | Chaque séance à venir : son titre, quand elle commence et se termine, où elle a lieu et qui l'anime. **Open the session link** (« Ouvrir le lien de la séance ») permet de rejoindre une séance en ligne |
+| **Past Sessions** (« Séances passées ») | Les séances passées |
+| Le statut | **Booked** (« Inscrit »), **Attended** (« Présent ») une fois que le formateur a coché que vous étiez là, ou **Cancelled** (« Annulée ») |
+| Votre habilitation | Pour une formation exigée par votre poste, jusqu'à quand elle compte, par exemple *Forklift Safety, valid until 14/01/2028*, avec **Current** (« À jour »), **Expiring** (« Expire bientôt ») ou **Expired** (« Expirée ») |
+
+**No trainings yet** (« Aucune formation ») s'affiche quand on ne vous a jamais inscrit. Si une séance
+n'affiche pas **Attended** alors que vous étiez là, demandez aux RH de vous cocher.
+
 ## Contrats {#ws-my-hr-contracts screen=/workspace/my-hr?tab=contracts}
 
 Contracts liste vos contrats avec votre entreprise : votre contrat de travail, ses avenants, des lettres.
@@ -1578,10 +1604,10 @@ côté de **Queries** compte celles qui attendent votre réponse.
 
 | Élément | Ce qu'il affiche |
 |---|---|
-| L'objet | Le sujet de la demande d'explication, et la question des RH en dessous |
+| L'objet | Le sujet de la demande d'explication, et la question des RH en dessous. Une demande **Weekly lateness** (« Retards de la semaine ») liste chaque jour de retard : **Due At** (« Heure prévue »), **Clocked In** (« Arrivée ») et **Late By** (« Retard ») |
 | La gravité | **Information** (« Informations »), **Warning** (« Avertissement ») ou **Serious** (« Grave ») |
 | Le statut | **Awaiting You** (« En attente de vous »), **Answered** (« Répondu ») ou **Closed** (« Clôturé ») |
-| **Your Response** (« Votre réponse ») | Ce que vous avez répondu |
+| **Your Response** (« Votre réponse ») | Ce que vous avez répondu. **Your Response, Written Down by HR** (« Votre réponse, notée par les RH ») quand vous avez répondu sur papier |
 | Les dates | Quand les RH ont posé la question et, tant qu'elle attend, la date limite pour répondre |
 | **Answer** (« Répondre ») | Ouvre le formulaire de réponse |
 
@@ -1615,9 +1641,10 @@ côté de **Queries** compte celles qui attendent votre réponse.
 ## Sanctions {#ws-my-hr-sanctions screen=/workspace/my-hr?tab=sanctions}
 
 **Sanctions** est votre dossier disciplinaire : chaque sanction, par exemple un *Warning* ou une *Suspension*,
-avec **In Force** (« En vigueur ») tant qu'elle s'applique ou **Lifted** (« Levée ») une fois qu'elle ne
-s'applique plus, le montant quand il y en a un, la raison, et ses dates de début et de fin. **Nothing on your
-disciplinary record.** (« Rien dans votre dossier disciplinaire. ») s'affiche quand il n'y en a aucune.
+avec **In Effect** (« En vigueur ») tant qu'elle s'applique, **Ended** (« Terminé ») une fois son dernier jour
+passé ou **Lifted** (« Levée ») quand les RH l'ont retirée, la raison, et ses dates de début et de fin.
+**Nothing on your disciplinary record.** (« Rien dans votre dossier disciplinaire. ») s'affiche quand il n'y
+en a aucune.
 
 #### Voir aussi
 
