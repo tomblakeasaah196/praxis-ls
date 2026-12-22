@@ -470,7 +470,7 @@ crop: viewport
 marks:
   1: navigation "Help Center" | Articles and Videos
   2: searchbox "Search Help" | Search the whole guide
-  3: link "Getting Started" | The first things to read
+  3: ul[aria-label="Folders"] a:has-text("Getting Started") | The first things to read
   4: ul[aria-label="Folders"] a:has-text("Monitor") | A family of the top bar
 ```
 
