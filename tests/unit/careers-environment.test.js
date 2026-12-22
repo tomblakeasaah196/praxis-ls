@@ -201,7 +201,7 @@ describe("vacancy.scoring — reading the CV", () => {
 
   beforeEach(() => {
     jest.spyOn(vault, "fetchBytes").mockResolvedValue({
-      doc: { doc_id: "d1", mime_type: "application/pdf" },
+      doc: { doc_id: "d1", storage_path: "tenant_t/vault/doc_1.pdf" },
       buffer: Buffer.from("%PDF-1.4"),
     });
   });

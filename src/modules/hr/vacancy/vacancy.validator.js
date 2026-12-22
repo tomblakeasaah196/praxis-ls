@@ -164,6 +164,8 @@ const answer = z.object({
   notes: z.string().max(4000).optional(),
 });
 const publish = z.object({ published: z.boolean() });
+/** `background`: answer with the run now and let the worker do the reading. */
+const scoreAll = z.object({ background: z.boolean().optional() });
 
 /**
  * The careers photograph (14720). The same three provenance values the website
@@ -224,7 +226,7 @@ const aiStatus = status.extend({ vacancy_id: z.string().guid() });
 const aiApplicant = applicant.extend({ vacancy_id: z.string().guid() });
 const aiApplicantStatus = applicantStatus.extend({ vacancy_id: z.string().guid(), applicant_id: z.string().guid() });
 const aiDelete = z.object({ vacancy_id: z.string().guid() }).strict();
-const schemas = { create, update, status, applicant, applicantStatus, consider, criterion, question, answer, publish, cover, intake, transcribe, placeSearch, aiUpdate, aiStatus, aiApplicant, aiApplicantStatus, aiDelete };
+const schemas = { create, update, status, applicant, applicantStatus, consider, criterion, question, answer, publish, scoreAll, cover, intake, transcribe, placeSearch, aiUpdate, aiStatus, aiApplicant, aiApplicantStatus, aiDelete };
 
 const mw = (k) => (req, _res, next) => {
   const p = schemas[k].safeParse(req.body);
@@ -253,6 +255,7 @@ module.exports = {
   question: mw("question"),
   answer: mw("answer"),
   publish: mw("publish"),
+  scoreAll: mw("scoreAll"),
   cover: mw("cover"),
   intake: mw("intake"),
   transcribe: mw("transcribe"),

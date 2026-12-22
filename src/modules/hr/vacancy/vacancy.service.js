@@ -36,6 +36,11 @@ const CV_TYPES = [
   "application/msword",
 ];
 
+/** How long a re-scoring run may show no movement before it is called
+ *  interrupted. Longer than any one AI read, and long enough for a run that is
+ *  waiting its turn behind another company's. */
+const SCORE_RUN_STALE_MS = 30 * 60 * 1000;
+
 // Recruitment: vacancy head + applicant pipeline. Vacancy lifecycle
 // DRAFT → OPEN ⇄ PAUSED → CLOSED; applicants move through their own pipeline.
 //
@@ -122,7 +127,7 @@ module.exports = {
     return { deleted: true, vacancy_id: id, applicants_removed: applicants };
   },
 
-  async addApplicant(client, { vacancyId, data, actor }) {
+  async addApplicant(client, { vacancyId, data, slug = null, actor }) {
     const vacancy = await repo.findById(client, vacancyId);
     if (!vacancy) return null;
 
@@ -144,6 +149,7 @@ module.exports = {
         maxBytes: CV_MAX_BYTES,
         allowedTypes: CV_TYPES,
         sniff: true,
+        slug,
         actor,
       });
       fields.cv_vault_id = doc.doc_id;
@@ -559,7 +565,7 @@ module.exports = {
   },
 
   /**
-   * Re-score every applicant on this vacancy.
+   * Re-score everyone still in the running on this vacancy.
    *
    * WHY IT EXISTS. Criteria and the job description are what a score MEANS, and
    * both are edited after applicants have already arrived. Without this, the
@@ -567,50 +573,101 @@ module.exports = {
    * press Score — so in practice nobody does, and the column silently mixes
    * scores taken against three different versions of the role.
    *
-   * ONE AT A TIME, DELIBERATELY. Each assessment is a model call of several
-   * seconds against a 12-connection-per-tenant ceiling, so this does not fan
-   * out: parallelism here would spend the tenant's pool and its AI budget at the
-   * same time. The cap is the other half of that — an unbounded loop over a
-   * popular role is a request that never returns.
-   *
-   * A FAILURE IS COUNTED, NOT THROWN. One unreadable CV must not abandon the
-   * other forty applicants, and the caller is told how many of each so "12
-   * scored, 3 failed" can be said out loud rather than implied by a spinner
-   * that stopped.
+   * A RUN, NOT A REQUEST (15660). Each assessment is a model call of several
+   * seconds, one at a time, so a popular role takes minutes: longer than a
+   * browser or a proxy will hold a request open. This records the run and the
+   * worker does it (`src/jobs/handlers/vacancy-score-all.js`); the page reads
+   * `scoreRun` while it goes. Pressing twice returns the run already going.
    */
-  async scoreAllApplicants(client, { vacancyId, actor = {}, limit = 100 }) {
+  async startScoreAll(client, { vacancyId, actor = {} }) {
     const vacancy = await repo.findById(client, vacancyId);
     if (!vacancy) return null;
-    const applicants = await repo.listApplicants(client, vacancyId);
-    const criteria = await repo.listCriteria(client, vacancyId);
+    const going = await module.exports.scoreRun(client, vacancyId);
+    if (going && going.status === "RUNNING") return { run: going, started: false };
+    const total = (await repo.applicantsToScore(client, vacancyId)).length;
+    if (!total) {
+      throw new AppError("NOTHING_TO_SCORE", "There is nobody left to score on this role: every candidate is hired or rejected.", 422);
+    }
+    const run = await repo.insertScoreRun(client, {
+      vacancyId, total, startedBy: await resolveActorId(client, actor.user_id || null),
+    });
+    // Two people pressed at the same moment: the other one's run is the run.
+    if (!run) return { run: await repo.latestScoreRun(client, vacancyId), started: false };
+    await audit(client, {
+      actorUserId: actor.user_id || null, action: events.APPLICANT_SCORED, moduleKey: events.MODULE,
+      entityRef: `vacancy:${vacancyId}`, after: { vacancy_score_run_id: run.vacancy_score_run_id, total },
+    });
+    return { run, started: true };
+  },
 
-    const queue = applicants.slice(0, limit);
-    let scored = 0;
+  /** Where the last re-scoring got to. A run nothing has touched for a while is
+   *  said to be interrupted rather than left "running" for ever. */
+  async scoreRun(client, vacancyId) {
+    const run = await repo.latestScoreRun(client, vacancyId);
+    if (!run || run.status !== "RUNNING") return run;
+    if (Date.now() - new Date(run.updated_at).getTime() < SCORE_RUN_STALE_MS) return run;
+    return repo.updateScoreRun(client, run.vacancy_score_run_id, {
+      scored: run.scored, failed: run.failed, status: "STOPPED", stopReason: "interrupted",
+    });
+  },
+
+  /**
+   * Do the run. Called by the worker, with `withClient(fn)` lending a
+   * connection for one candidate at a time: the run lasts minutes and must not
+   * sit on one of the tenant's few connections for all of it.
+   *
+   * ONE AT A TIME, DELIBERATELY: parallel model calls would spend the tenant's
+   * pool and its AI budget at the same time.
+   *
+   * A FAILURE IS COUNTED, NOT THROWN. One unreadable CV must not abandon the
+   * other forty applicants, and the page says how many of each. A pause is
+   * different: every call after it would fail the same way, so the run stops
+   * and says so.
+   */
+  async runScoreAll(withClient, { runId, actor = {} }) {
+    const start = await withClient(async (client) => {
+      const run = await repo.getScoreRun(client, runId);
+      if (!run || run.status !== "RUNNING") return null;
+      const vacancy = await repo.findById(client, run.vacancy_id);
+      if (!vacancy) return null;
+      const everyone = await repo.applicantsToScore(client, run.vacancy_id);
+      return { run, vacancy, everyone, criteria: await repo.listCriteria(client, run.vacancy_id) };
+    });
+    if (!start) return null;
+    const { run, vacancy, everyone, criteria } = start;
+    // Scored since the run began: this is the job picking up where a lost
+    // worker left off, and those reads are already paid for.
+    const isDone = (a) => !!a.ai_scored_at && new Date(a.ai_scored_at) >= new Date(run.started_at);
+    let scored = everyone.filter(isDone).length;
     let failed = 0;
-    for (const applicant of queue) {
+    for (const applicant of everyone.filter((a) => !isDone(a))) {
       try {
-        const result = await scoring.assess(client, { vacancy, applicant, criteria });
-        if (!result) {
-          failed += 1;
-          continue;
-        }
-        await repo.updateApplicant(client, applicant.applicant_id, { ...result, ai_scored_at: new Date() });
+        await withClient(async (client) => {
+          const result = await scoring.assess(client, { vacancy, applicant, criteria });
+          if (!result) throw new Error("the AI returned no usable assessment");
+          await repo.updateApplicant(client, applicant.applicant_id, { ...result, ai_scored_at: new Date() });
+        });
         scored += 1;
       } catch (err) {
+        if (err && err.code === "SERVICE_PAUSED") {
+          return withClient((client) => repo.updateScoreRun(client, runId, { scored, failed, status: "STOPPED", stopReason: "ai_paused" }));
+        }
         failed += 1;
-        logger.warn({ err, applicantId: applicant.applicant_id }, "[vacancy] re-score failed for one applicant — continuing");
+        logger.warn({ err, applicantId: applicant.applicant_id }, "[vacancy] re-score failed for one applicant, continuing");
       }
+      await withClient((client) => repo.updateScoreRun(client, runId, { scored, failed }));
     }
-
-    const entityRef = `vacancy:${vacancyId}`;
-    await audit(client, {
-      actorUserId: actor.user_id || null,
-      action: events.APPLICANT_SCORED,
-      moduleKey: events.MODULE,
-      entityRef,
-      after: { scored, failed, total: applicants.length },
+    return withClient(async (client) => {
+      const done = await repo.updateScoreRun(client, runId, { scored, failed, status: "DONE" });
+      await audit(client, {
+        actorUserId: actor.user_id || null,
+        action: events.APPLICANT_SCORED,
+        moduleKey: events.MODULE,
+        entityRef: `vacancy:${run.vacancy_id}`,
+        after: { scored, failed, total: everyone.length },
+      });
+      return done;
     });
-    return { scored, failed, total: applicants.length, skipped: Math.max(0, applicants.length - queue.length) };
   },
 
   /**
@@ -693,8 +750,13 @@ module.exports = {
     return row;
   },
   async removeQuestion(client, { vacancyId, questionId, actor = {} }) {
+    // The ratings go with the question (ON DELETE CASCADE), so the averages of
+    // the people who had one are recounted: a headline figure with nothing
+    // behind it is one a hiring decision gets defended with.
+    const rated = await repo.ratedApplicantIds(client, questionId);
     const row = await repo.deleteQuestion(client, vacancyId, questionId);
     if (!row) return null;
+    for (const applicantId of rated) await repo.recomputeRating(client, applicantId);
     await audit(client, { actorUserId: actor.user_id || null, action: events.QUESTIONS_CHANGED, moduleKey: events.MODULE, entityRef: `vacancy:${vacancyId}`, before: row });
     return row;
   },
@@ -702,11 +764,12 @@ module.exports = {
   /**
    * Draft the interview set.
    *
-   * REPLACES ONLY THE AI-DRAFTED ROWS. A question somebody wrote themselves is
+   * REPLACES ONLY THE AI-DRAFTED ROWS NOBODY HAS RATED. A question somebody wrote themselves is
    * the one thing in the set that carries a human's judgement about this role,
    * and regenerating is an act people repeat while tuning the vacancy — losing
    * hand-written questions to it, silently, once, would be enough for nobody to
-   * trust the button again.
+   * trust the button again. A question already rated for a candidate stays for
+   * the same reason: its stars hang on it. The page asks first and says so.
    */
   async generateQuestions(client, { vacancyId, actor = {} }) {
     const vacancy = await repo.findById(client, vacancyId);
@@ -721,7 +784,7 @@ module.exports = {
       );
     }
     await repo.clearGeneratedQuestions(client, vacancyId);
-    const kept = await repo.listQuestions(client, vacancyId); // the hand-written survivors
+    const kept = await repo.listQuestions(client, vacancyId); // hand-written, or already rated
     const rows = [];
     for (const [i, q] of drafted.entries()) {
       rows.push(await repo.insertQuestion(client, {

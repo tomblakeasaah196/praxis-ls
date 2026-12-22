@@ -99,6 +99,9 @@ const PROCESSORS = [
   { name: "fx-sync", concurrency: 1, handler: require("./handlers/fx-sync") },
   { name: "fx-sync-scheduler", concurrency: 1, handler: require("./handlers/fx-sync-scheduler") },
   { name: "ai-transcribe", concurrency: 2, handler: require("./handlers/ai-transcribe") },
+  // Re-score All on a vacancy (15660): one AI read per candidate, one after
+  // another. Concurrency 2, so one company's long run does not hold up another's.
+  { name: "vacancy-score-all", concurrency: 2, handler: require("./handlers/vacancy-score-all") },
   // `ai-vision` was registered here and enqueued by nothing. It fed a
   // document-scan turn to the assistant — but the assistant has no image entry
   // point: no route, no validator, no upload control, nothing. It was a worker

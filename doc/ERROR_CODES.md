@@ -25,7 +25,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NOT_A_MEMBER` | `PERMISSION_DENIED` | 7× |
 | `NOT_YOURS` | `PERMISSION_DENIED` | 3× |
 
-## All codes (966)
+## All codes (968)
 
 | Code | Status | Raised | Alias of |
 |---|---|---|---|
@@ -484,6 +484,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NOTHING_TO_PAY` | 422 | 1× | — |
 | `NOTHING_TO_POST` | 422 | 1× | — |
 | `NOTHING_TO_REVIEW` | 409 | 2× | — |
+| `NOTHING_TO_SCORE` | 422 | 1× | — |
 | `NOTHING_TO_SUMMARISE` | 422 | 1× | — |
 | `NOTHING_TO_UNDO` | 409 | 1× | — |
 | `NOT_ACTIVE` | 422 | 3× | — |
@@ -887,6 +888,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `STATEMENT_DOES_NOT_FOOT` | 409 | 1× | — |
 | `STEPUP_REQUIRED` | 403 | 1× | — |
 | `STEP_EXISTS` | 409 | 1× | — |
+| `STORAGE_FOLDER_UNKNOWN` | 500 | 1× | — |
 | `STORAGE_LIMIT` | 413 | 2× | — |
 | `STORY_NOT_PUBLISHED` | 422 | 1× | — |
 | `SUBMISSION_BLOCKED` | 422 | 1× | — |

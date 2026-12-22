@@ -275,9 +275,28 @@ module.exports = {
   },
 
   /* ── Interview questions ── */
+  /**
+   * The set, and how much of it has been answered.
+   *
+   * `rated_count` is this question's; `rated_candidates` is the whole set's (the
+   * same figure on every row), because "3 candidates are already rated on these
+   * questions" counts people, and people cannot be added up from the rows.
+   */
   listQuestions(client, vacancyId) {
     return client
-      .query("SELECT * FROM vacancy_question WHERE vacancy_id = $1 ORDER BY position, created_at", [vacancyId])
+      .query(
+        `SELECT q.*,
+                (SELECT count(*)::int FROM applicant_answer a
+                  WHERE a.vacancy_question_id = q.vacancy_question_id AND a.rating IS NOT NULL) AS rated_count,
+                (SELECT count(DISTINCT a.applicant_id)::int
+                   FROM applicant_answer a
+                   JOIN vacancy_question x ON x.vacancy_question_id = a.vacancy_question_id
+                  WHERE x.vacancy_id = q.vacancy_id AND a.rating IS NOT NULL) AS rated_candidates
+           FROM vacancy_question q
+          WHERE q.vacancy_id = $1
+          ORDER BY q.position, q.created_at`,
+        [vacancyId],
+      )
       .then((r) => r.rows);
   },
   insertQuestion: (client, data) => insertOne(client, "vacancy_question", data),
@@ -288,9 +307,78 @@ module.exports = {
       .then((r) => r.rows[0] || null);
   },
   /** Replace the AI-drafted questions only. Hand-written ones survive a
-   *  regenerate — see vacancy.questions.js. */
+   *  regenerate — see vacancy.questions.js — and so does any question an
+   *  interviewer has already answered for somebody: the ratings hang on it
+   *  (ON DELETE CASCADE) and would go with it, for every candidate on the role. */
   clearGeneratedQuestions(client, vacancyId) {
-    return client.query("DELETE FROM vacancy_question WHERE vacancy_id = $1 AND ai_generated = true", [vacancyId]);
+    return client.query(
+      `DELETE FROM vacancy_question q
+        WHERE q.vacancy_id = $1 AND q.ai_generated = true
+          AND NOT EXISTS (
+            SELECT 1 FROM applicant_answer a
+             WHERE a.vacancy_question_id = q.vacancy_question_id
+               AND (a.rating IS NOT NULL OR btrim(COALESCE(a.notes, '')) <> ''))`,
+      [vacancyId],
+    );
+  },
+  /** Who has a rating on this question: their averages are recounted when the
+   *  question goes. */
+  ratedApplicantIds(client, questionId) {
+    return client
+      .query("SELECT applicant_id FROM applicant_answer WHERE vacancy_question_id = $1 AND rating IS NOT NULL", [questionId])
+      .then((r) => r.rows.map((x) => x.applicant_id));
+  },
+
+  /* ── Re-scoring everyone, in the background (15660) ── */
+  /** The run in progress, else the last one. */
+  latestScoreRun(client, vacancyId) {
+    return client
+      .query(
+        `SELECT * FROM vacancy_score_run WHERE vacancy_id = $1
+          ORDER BY (status = 'RUNNING') DESC, started_at DESC LIMIT 1`,
+        [vacancyId],
+      )
+      .then((r) => r.rows[0] || null);
+  },
+  getScoreRun(client, runId) {
+    return client
+      .query("SELECT * FROM vacancy_score_run WHERE vacancy_score_run_id = $1", [runId])
+      .then((r) => r.rows[0] || null);
+  },
+  /** Null when a run is already going: the partial unique index is the lock. */
+  insertScoreRun(client, { vacancyId, total, startedBy }) {
+    return client
+      .query(
+        `INSERT INTO vacancy_score_run (vacancy_id, total, started_by) VALUES ($1, $2, $3)
+         ON CONFLICT (vacancy_id) WHERE status = 'RUNNING' DO NOTHING
+         RETURNING *`,
+        [vacancyId, total, startedBy],
+      )
+      .then((r) => r.rows[0] || null);
+  },
+  updateScoreRun(client, runId, { scored, failed, status = "RUNNING", stopReason = null }) {
+    return client
+      .query(
+        `UPDATE vacancy_score_run
+            SET scored = $2, failed = $3, status = $4, stop_reason = $5, updated_at = now(),
+                finished_at = CASE WHEN $4 = 'RUNNING' THEN NULL ELSE now() END
+          WHERE vacancy_score_run_id = $1
+          RETURNING *`,
+        [runId, scored, failed, status, stopReason],
+      )
+      .then((r) => r.rows[0] || null);
+  },
+  /** Everyone still in the running for the role. A decided application (hired
+   *  or rejected) is not read again: nobody is choosing between them. */
+  applicantsToScore(client, vacancyId) {
+    return client
+      .query(
+        `SELECT * FROM job_applicant
+          WHERE vacancy_id = $1 AND status NOT IN ('HIRED', 'REJECTED')
+          ORDER BY applied_at NULLS LAST, applicant_id`,
+        [vacancyId],
+      )
+      .then((r) => r.rows);
   },
 
   /* ── Interview scorecard ── */
