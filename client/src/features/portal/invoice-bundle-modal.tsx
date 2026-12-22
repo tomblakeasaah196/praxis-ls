@@ -136,7 +136,7 @@ export function InvoiceBundleModal({ invoiceId, onClose }: { invoiceId: string |
         open={!!invoiceId}
         onClose={onClose}
         size="lg"
-        title={tr("Share with client")}
+        title={tr("Share with Client")}
         description={inv ? [inv.doc_number, inv.client_name, inv.dossier_ref].filter(Boolean).join(" · ") : undefined}
         footer={
           <div className="flex w-full flex-wrap items-center justify-between gap-2">
@@ -152,7 +152,7 @@ export function InvoiceBundleModal({ invoiceId, onClose }: { invoiceId: string |
                 {tr("Cancel")}
               </Button>
               <Button loading={busy === "publish"} disabled={!inv || !inv.issued} onClick={() => void publish()}>
-                {view?.published ? tr("Update what is shared") : tr("Share with client")}
+                {view?.published ? tr("Update what is shared") : tr("Share with Client")}
               </Button>
             </div>
           </div>

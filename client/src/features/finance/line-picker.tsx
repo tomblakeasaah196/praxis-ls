@@ -13,6 +13,7 @@
  * document. One pick of a charge priced per container type becomes one line per
  * type, which is `expandInvLines` below.
  */
+import { tr, tv } from "@/lib/i18n";
 import { DictionaryFinder } from "@/components/dictionary-finder";
 import type { EquipmentPick } from "@/components/equipment-step";
 import type { DictSearchHit } from "@/lib/masterdata-api";
@@ -39,8 +40,9 @@ export function DictLineCell({
   return (
     <div className="min-w-0">
       <DictionaryFinder
-        label={`Item, line ${index + 1}`}
-        placeholder="Dictionary item…"
+        label={tv("Charge, line {{n}}", { n: index + 1 })}
+        // A line Sales typed freely has words and no charge: they show until one is picked.
+        placeholder={line.label ? tv("Pick the charge: {{line}}", { line: line.label }) : tr("Pick a charge")}
         value={line.dictionary_item_id}
         valueLabel={line.label || line.dictionary_item_id}
         dossierId={dossierId}

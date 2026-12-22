@@ -115,7 +115,7 @@ async function assertPricedSource(client, { invoice, dossierId, lines, override 
     if (policy.mode === "QUOTATION_REQUIRED" && !overriding) {
       throw new AppError(
         "NO_ACCEPTED_QUOTATION",
-        "This operations file has no accepted quotation, and the tenant requires one before a charge can be billed. Quote and have it accepted first, or supply pricing_override.reason.",
+        "This operations file has no accepted quotation, and your company bills only what a client has accepted. Have a quotation accepted first, or ask someone who approves invoices to save it with a reason.",
         422,
       );
     }
@@ -138,7 +138,7 @@ async function assertPricedSource(client, { invoice, dossierId, lines, override 
       "NOT_PRICED_BY_QUOTATION",
       `These lines do not match the accepted quotation ${quotation.doc_number || quotation.quotation_id}: ` +
         violations.map((v) => v.message).join("; ") +
-        ". Correct the lines, re-quote, or supply pricing_override.reason.",
+        ". Correct them, or ask someone who approves invoices to save them with a reason.",
       422,
       { quotation_id: quotation.quotation_id, doc_number: quotation.doc_number, violations },
     );
