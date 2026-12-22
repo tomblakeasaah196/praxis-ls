@@ -14,7 +14,7 @@
  */
 import * as React from "react";
 import { Link, useLocation, useSearchParams } from "react-router-dom";
-import i18n, { navT, tr, useLang } from "@/lib/i18n";
+import i18n, { navT, tr, tv, useLang } from "@/lib/i18n";
 import { useResource } from "@/lib/use-resource";
 import { useShell } from "@/app/layout/shell-context";
 import { buildRibbon } from "@/app/layout/ribbon-model";
@@ -45,8 +45,8 @@ import { HelpFrame } from "./help-frame";
 const langOf = (): Lang => (i18n.language?.startsWith("fr") ? "fr" : "en");
 const navLabel = (english: string) => navT(i18n.t.bind(i18n), english);
 
-/** "3 Videos", "1 Video". */
-const countOf = (n: number) => `${n} ${n === 1 ? tr("Video") : tr("Videos")}`;
+/** "3 Videos", "1 Video": one phrase, because French counts in lower case ("3 vidéos"). */
+const countOf = (n: number) => (n === 1 ? tv("{{n}} Video", { n }) : tv("{{n}} Videos", { n }));
 
 function VideoCard({ v, lang }: { v: LibraryVideo; lang: Lang }) {
   const series = seriesLine(v, lang);
@@ -80,8 +80,9 @@ function VideoCard({ v, lang }: { v: LibraryVideo; lang: Lang }) {
             {v.title[lang]}
           </div>
           <div className="micro">
-            {v.chapters.length}{" "}
-            {v.chapters.length === 1 ? tr("Chapter") : tr("Chapters")}
+            {v.chapters.length === 1
+              ? tv("{{n}} Chapter", { n: 1 })
+              : tv("{{n}} Chapters", { n: v.chapters.length })}
           </div>
         </div>
       </Link>

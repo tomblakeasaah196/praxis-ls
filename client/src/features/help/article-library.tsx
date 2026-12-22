@@ -12,7 +12,7 @@ import * as React from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { EmptyState } from "@/components/ui/states";
 import { cn } from "@/lib/cn";
-import { tr } from "@/lib/i18n";
+import { tr, tv } from "@/lib/i18n";
 import { chapterHref, helpHref } from "./help-api";
 import { GuideBody } from "./guide-body";
 import { FolderGrid, FolderTile, FolderTrail } from "./folder-browser";
@@ -34,8 +34,8 @@ import {
 import { articleSteps, type Step } from "./article-steps";
 import { useHelpChapter } from "./use-help";
 
-/** "3 Articles", "1 Article". */
-const countOf = (n: number) => `${n} ${n === 1 ? tr("Article") : tr("Articles")}`;
+/** "3 Articles", "1 Article": one phrase, because French counts in lower case ("3 articles"). */
+const countOf = (n: number) => (n === 1 ? tv("{{n}} Article", { n }) : tv("{{n}} Articles", { n }));
 
 export function ArticleLibrary({
   folders,

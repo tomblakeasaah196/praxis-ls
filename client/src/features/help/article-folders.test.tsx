@@ -270,6 +270,8 @@ describe("an article", () => {
     expect(await screen.findByRole("heading", { level: 1, name: "Tasks" })).toBeInTheDocument();
     expect(await screen.findByText("About Tasks.")).toBeInTheDocument();
     expect(screen.queryByText("About Today.")).toBeNull();
+    // The page is the part, so its tasks are the next level of heading down.
+    expect(screen.getByRole("heading", { level: 2, name: "Create a Task" })).toBeInTheDocument();
     expect(trail()).toHaveTextContent("Articles›Monitor›My Workspace›Tasks");
     const turn = screen.getByRole("navigation", { name: "Previous and Next" });
     expect(hrefs(turn)).toEqual(["/help?id=ws-today", "/help?id=ws-calendar"]);
@@ -316,6 +318,7 @@ describe("an article", () => {
     expect(await screen.findByRole("heading", { level: 1, name: "Updating Rates for a New Finance Law" })).toBeInTheDocument();
     expect(await screen.findByText("About Where the Rates Are.")).toBeInTheDocument();
     expect(screen.getByText("About Enter a New Rate.")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 3, name: "Change a Percentage" })).toBeInTheDocument();
     expect(screen.queryByRole("navigation", { name: "Previous and Next" })).toBeNull();
     expect(trail()).toHaveTextContent("Articles›Topics›Updating Rates for a New Finance Law");
     unmount();

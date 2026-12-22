@@ -468,8 +468,8 @@ do:
   - wait: list "Folders"
 crop: viewport
 marks:
-  1: navigation "Help Center" | Articles and Videos
-  2: searchbox "Search Help" | Search the whole guide
+  1: searchbox "Search Help" | Search the whole guide
+  2: link "Videos" | The training videos, in the same folders
   3: ul[aria-label="Folders"] a:has-text("Getting Started") | The first things to read
   4: ul[aria-label="Folders"] a:has-text("Monitor") | A family of the top bar
 ```

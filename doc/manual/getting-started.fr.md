@@ -405,8 +405,8 @@ rien. Sauter à la fin ne compte pas comme l'avoir terminée.
 ```
 
 ```legend gs-help-center
-1: Les articles et les vidéos
-2: Chercher dans tout le guide
+1: Chercher dans tout le guide
+2: Les vidéos de formation, dans les mêmes dossiers
 3: À lire en premier
 4: Une famille de la barre du haut
 ```

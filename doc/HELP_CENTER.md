@@ -371,7 +371,8 @@ something else.
 
 **It never opens on a spinner.** The title, the search and the tabs are drawn at once, at their full width, with
 the folders' places under them. The contents and the chapters read are kept for the visit and checked behind
-the page (`use-help.ts`); what a person types is not (§8.5). And the API reads and indexes the guide before it
+the page (`use-help.ts`), and go when the person signs out, since the next one may open less; what a person
+types is not kept at all (§8.5). And the API reads and indexes the guide before it
 listens (`help.service.js` `warm`): both languages take a second or more of its one thread, which used to be
 spent on the first person to open Help after each release, with everyone else's requests waiting behind them.
 
@@ -1233,7 +1234,8 @@ And while building PR 1, found and not fixed there (each belongs to another PR o
   them Updating Rates for a New Finance Law (`areas: hr, master` in place of `order: 90`, which had put it
   beside Getting Started); a long article one part at a time (§5.5). Asked because the page opened on a title
   over a spinner: the guide is now read before the API listens and kept in the browser for the visit. The top
-  bar keeps an area lit on the pages inside it (Help Center on its Videos, Smart Comms on its Mail). Pictures
+  bar keeps an area lit on the pages inside it (Help Center on its Videos, Smart Comms on its Mail), and
+  signing out forgets what that person's pages had loaded, on every screen. Pictures
   retaken with it: `gs-help`, `gs-find-your-way`, `ws-monitor`, `md-configure`, `hr-empower`, and
   `gs-help-center` is new. The scene of First Steps is brought in step for its next filming; until then the
   film on LIVE still says the videos are "further down" on the page (07:56).

@@ -2151,7 +2151,7 @@
       "route": "/help",
       "area": "support",
       "module_key": null,
-      "purpose": "The product's own guide: chapters with pictures of the real screens and training videos whose every line is a moment, searched by words and meaning, each cut on the server to the screens and grants of the person reading (doc/HELP_CENTER.md). Ungated: every signed-in user reaches it.",
+      "purpose": "The product's own guide, in folders: Getting Started, the families and modules of the top bar, and Topics for the articles that cover several modules. Articles with pictures of the real screens, a long one read a part at a time, searched by words and meaning with the training videos, each cut on the server to the screens and grants of the person reading (doc/HELP_CENTER.md). Ungated: every signed-in user reaches it.",
       "actions": [
         "search_help"
       ],
@@ -2161,6 +2161,7 @@
         "manual",
         "how to",
         "user guide",
+        "articles",
         "manuel",
         "mode d'emploi"
       ]
@@ -2172,7 +2173,7 @@
       "route": "/help/videos",
       "area": "support",
       "module_key": null,
-      "purpose": "The training videos the reader may watch: each is published and gated by the screens it films.",
+      "purpose": "The Help Center's Videos tab: the training videos the reader may watch, in the same folders as the articles, each published and gated by the screens it films.",
       "actions": []
     },
     {

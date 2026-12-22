@@ -69,7 +69,7 @@ export function ArticleReader({
     const target = at ?? (focusId && focusId !== here ? document.getElementById(focusId) : null);
     if (ready && target) target.scrollIntoView({ block: "start" });
     else toTop();
-  }, [ready, here, focusId, step]);
+  }, [ready, chapter.slug, here, focusId, step]);
 
   const at = part ? chapter.sections.findIndex((s) => s.id === part.id) : -1;
   const before = at > 0 ? chapter.sections[at - 1] : null;
@@ -81,7 +81,7 @@ export function ArticleReader({
         <aside className="hidden lg:block">
           <ArticleRail chapter={chapter} part={part} place={place} />
         </aside>
-        <article lang={data?.lang} className="min-w-0">
+        <article className="min-w-0">
           <FolderTrail steps={articleSteps(place, chapter, part)} className="mb-3" />
           <PageHeader title={part ? part.title : chapter.title} description={part ? undefined : chapter.summary} />
           {error ? (
@@ -91,7 +91,7 @@ export function ArticleReader({
           ) : !sections.length ? (
             <EmptyState title={tr("That part of Help is not available to you.")} />
           ) : (
-            <div className="space-y-8">
+            <div lang={data.lang} className="space-y-8">
               {places.length > 1 ? (
                 <div className="rounded-lg border bg-card p-4 xl:hidden">
                   <OnThisPage places={places} headingId="help-on-this-page-top" />
@@ -99,7 +99,7 @@ export function ArticleReader({
               ) : null}
               {part ? (
                 <section id={part.id} aria-label={part.title} className="space-y-3">
-                  <GuideBody blocks={sections[0].blocks} chapter={data.slug} from="page" holder={part.id} focus={focus} />
+                  <GuideBody blocks={sections[0].blocks} chapter={data.slug} from="page" holder={part.id} focus={focus} under={1} />
                 </section>
               ) : (
                 <>
