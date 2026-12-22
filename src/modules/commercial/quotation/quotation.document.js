@@ -77,6 +77,16 @@ async function contact(client, q) {
   return has(out.name) || has(out.email) || has(out.phone) ? out : null;
 }
 
+/** The quotation's own payment days, else its client's, else its prospect's. Null when none says. */
+async function paymentDays(client, q) {
+  if (q.payment_terms_days !== null && q.payment_terms_days !== undefined) return Number(q.payment_terms_days);
+  const { rows } = q.client_id
+    ? await client.query("SELECT payment_terms_days FROM client_master WHERE client_id = $1", [q.client_id])
+    : q.lead_id ? await client.query("SELECT payment_terms_days FROM lead WHERE lead_id = $1", [q.lead_id]) : { rows: [] };
+  const days = rows[0] ? rows[0].payment_terms_days : null;
+  return days === null || days === undefined ? null : Number(days);
+}
+
 /**
  * The document fields of one quotation (E2E-11, E2E-12): the title, the notes,
  * the terms, the payment days, how each family prints, and the contact. The
@@ -85,15 +95,7 @@ async function contact(client, q) {
  * ignored: there is one document since the Full Proposal went.
  */
 async function extras(client, q, _variant = {}) {
-  const [who, terms] = await Promise.all([
-    contact(client, q),
-    q.payment_terms_days !== null && q.payment_terms_days !== undefined
-      ? { rows: [{ payment_terms_days: q.payment_terms_days }] }
-      : q.client_id
-        ? client.query("SELECT payment_terms_days FROM client_master WHERE client_id = $1", [q.client_id])
-        : q.lead_id ? client.query("SELECT payment_terms_days FROM lead WHERE lead_id = $1", [q.lead_id]) : { rows: [] },
-  ]);
-  const days = terms.rows[0] ? terms.rows[0].payment_terms_days : null;
+  const [who, days] = await Promise.all([contact(client, q), paymentDays(client, q)]);
   return {
     title: q.title || null,
     record_language: rules.languageOf(q),
@@ -102,7 +104,7 @@ async function extras(client, q, _variant = {}) {
     terms: q.terms || null,
     family_billing: q.family_billing && typeof q.family_billing === "object" ? q.family_billing : {},
     contact: who,
-    payment_terms_days: days === null || days === undefined ? null : Number(days),
+    payment_terms_days: days,
     share_open: rules.linkState(q) === "OPEN",
   };
 }
@@ -112,6 +114,43 @@ async function prospectParty(client, leadId) {
   const lead = await repo.leadHead(client, leadId);
   if (!lead) return null;
   return { name: lead.company_name || lead.contact_name || "", lines: [lead.contact_name, lead.email].filter(has) };
+}
+
+/**
+ * Who the document is addressed to.
+ *
+ * A quotation that went out keeps the name it went out with
+ * (`party_snapshot`, 15730): a prospect who becomes a client on acceptance, or
+ * whose NIU Finance completes a week later, changes neither the page the
+ * client holds nor the seal on it, which covers this block. A draft reads the
+ * records as they are: the client's name and registrations, or the prospect's
+ * company row.
+ */
+async function partyOf(client, q) {
+  const kept = q.party_snapshot;
+  if (kept && typeof kept === "object") {
+    return { name: String(kept.name || ""), lines: Array.isArray(kept.lines) ? kept.lines.map(String) : [] };
+  }
+  if (!q.client_id && q.lead_id) return (await prospectParty(client, q.lead_id)) || { name: "", lines: [] };
+  const c = await repo.clientParty(client, q.client_id);
+  return {
+    name: (c && c.name) || "",
+    lines: c ? [c.niu && `NIU ${c.niu}`, c.rccm && `RCCM ${c.rccm}`].filter(Boolean) : [],
+  };
+}
+
+/**
+ * What the page takes from the records and must not change once it is out: who
+ * it is addressed to, and the payment days when the quotation has none of its
+ * own (they were the prospect's, and would become the client's).
+ */
+async function asSent(client, q) {
+  const fresh = { ...q, party_snapshot: null };
+  const days = await paymentDays(client, q);
+  return {
+    party_snapshot: JSON.stringify(await partyOf(client, fresh)),
+    ...(days === null ? {} : { payment_terms_days: days }),
+  };
 }
 
 /**
@@ -148,4 +187,4 @@ async function pdf(client, { id, output = null, language = "EN", origin = null, 
   return { buffer: bytes.buffer, name: `${q.doc_number || "quotation"}-${lang.toLowerCase()}.pdf`, doc_id: made.doc_id, language: lang };
 }
 
-module.exports = { extras, prospectParty, render, fields, pdf, contact };
+module.exports = { extras, partyOf, asSent, paymentDays, render, fields, pdf, contact };

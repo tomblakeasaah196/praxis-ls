@@ -83,6 +83,7 @@ const FACT_LABEL: Record<string, string> = {
   valid_until: "Valid Until",
   advance: "Advance",
   original: "Original Invoice",
+  off_quotation: "Difference from the Quotation",
   reason: "Reason",
   received: "Received",
   amount: "Amount",

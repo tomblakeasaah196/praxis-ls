@@ -34,6 +34,12 @@ async function invoiceOwed(client, invoiceId) {
   return rows[0] ? Number(rows[0].owed) : null;
 }
 
+/** Why its lines differ from the accepted quotation, when somebody had to say. For staff only, and never printed. */
+async function offQuotation(client, invoiceId) {
+  const { rows } = await client.query("SELECT pricing_override_reason AS reason FROM invoice WHERE invoice_id = $1", [invoiceId]);
+  return rows[0] ? rows[0].reason : null;
+}
+
 /** Who has signed this document, live signatures only, oldest first. */
 async function signatures(client, ref) {
   const { rows } = await client.query(
@@ -131,7 +137,10 @@ async function summary(client, { docType, recordId, language = null }) {
   const ref = refOf(docType, recordId);
 
   const extras = {};
-  if (docType === "FINAL_INVOICE" && data.status && data.status !== "DRAFT") extras.owed = await invoiceOwed(client, recordId);
+  if (docType === "FINAL_INVOICE") {
+    if (data.status && data.status !== "DRAFT") extras.owed = await invoiceOwed(client, recordId);
+    extras.off_quotation = await offQuotation(client, recordId);
+  }
 
   const sigs = await signatures(client, ref);
   const links = await signingLinks(client, ref);

@@ -31,6 +31,7 @@ const events = require("./quotation.events");
 const rules = require("./quotation.rules");
 const { assertTransition, computeTotals, normaliseFamilyOrder, COSTING_QUOTABLE, assertLanguage, assertOutput, assertParty, marginSettingOf } = rules;
 const quotationSections = require("./quotation.sections");
+const quotationDoc = require("./quotation.document");
 const finalInvoice = require("../../finance/final_invoice/final_invoice.service");
 const numbering = require("../../../services/documents/numbering.service");
 const documents = require("../../../services/documents/document.service");
@@ -40,6 +41,9 @@ const { atomically } = require("../../../shared/db/tx");
 const { AppError } = require("../../../utils/errors");
 
 const ref = (id) => "quotation:" + id;
+
+/** Every invoice is issued in the ledger's currency (`invoice.currency` has no other writer). */
+const INVOICE_CURRENCY = "XAF";
 
 async function vatRate(client) { return getRule(client, "finance", "vat", "rate_percent", 19.25); }
 
@@ -101,15 +105,6 @@ async function saveTerms(client, { data, actor = {} }) {
 }
 
 const termsIn = (std, language) => (language === "FR" ? std.terms_fr : std.terms_en);
-
-/** The payment days a new quotation starts with: its client's, else its prospect's. */
-async function partyPaymentDays(client, { clientId, leadId }) {
-  const { rows } = clientId
-    ? await client.query("SELECT payment_terms_days FROM client_master WHERE client_id = $1", [clientId])
-    : leadId ? await client.query("SELECT payment_terms_days FROM lead WHERE lead_id = $1", [leadId]) : { rows: [] };
-  const d = rows[0] ? rows[0].payment_terms_days : null;
-  return d === null || d === undefined ? null : Number(d);
-}
 
 /**
  * One nature per charge everywhere (E2E-09, owner 17/12/2026): a line that
@@ -259,7 +254,7 @@ async function createDraft(client, { data, actor = {} }) {
       terms: data.terms !== undefined ? data.terms || null : termsIn(await readTerms(client), data.language || rules.DEFAULT_LANGUAGE),
       payment_terms_days: data.payment_terms_days !== undefined && data.payment_terms_days !== null
         ? data.payment_terms_days
-        : await partyPaymentDays(client, { clientId, leadId: lead ? lead.lead_id : null }),
+        : await quotationDoc.paymentDays(client, { client_id: clientId, lead_id: lead ? lead.lead_id : null }),
       family_billing: JSON.stringify(rules.normaliseFamilyBilling(data.family_billing)),
     });
     // The sections: the template's, Your Needs from the request and discovery,
@@ -382,7 +377,10 @@ async function issue(client, { before, entityId = null, actor = {} }) {
   assertParty(before);
   // sent_by is a plain uuid, resolved like every actor write (DATA 2.4): a
   // sandbox send by a live-only user stores nobody rather than a dangling id.
-  const fields = { status: "SENT", sent_at: new Date(), sent_by: await resolveActorId(client, actor.user_id) };
+  const fields = {
+    status: "SENT", sent_at: new Date(), sent_by: await resolveActorId(client, actor.user_id),
+    ...(await quotationDoc.asSent(client, before)),
+  };
   if (!before.doc_number) {
     const eid = entityId || before.entity_id;
     if (!eid) throw new AppError("ENTITY_REQUIRED", "entity_id required to number the quotation", 422);
@@ -471,7 +469,7 @@ async function accept(client, { id, convert: convertNow = false, actor = {}, by 
   if (!before) throw new AppError("NOT_FOUND", "Quotation not found", 404);
   assertTransition(before.status, "ACCEPTED");
   if (before.superseded_at) throw new AppError("QUOTATION_SUPERSEDED", "A newer version of this quotation has been sent", 409);
-  return atomically(client, async () => {
+  const accepted = await atomically(client, async () => {
     // Locked and read again: two answers at once (a double click, a retried
     // request, the link and the portal together) make ONE acceptance and one
     // `quotation.accepted`; the second finds it answered.
@@ -484,7 +482,6 @@ async function accept(client, { id, convert: convertNow = false, actor = {}, by 
       answered_by_name: by && by.name ? String(by.name).slice(0, 200) : null,
       answered_by_email: by && by.email ? String(by.email).slice(0, 320) : null,
     });
-    const invoiceId = convertNow ? await convertToInvoice(client, { ...before, ...linked }, actor) : null;
     // The client and who at the client ride in the payload: an acceptance made
     // in the portal reaches the client's "who is told" list (notify-client-team).
     await emitEvent(client, {
@@ -492,9 +489,12 @@ async function accept(client, { id, convert: convertNow = false, actor = {}, by 
       actorUserId: actor.user_id || null,
       payload: { client_id: before.client_id || null, lead_id: linked.lead_id || null, quote_request_id: linked.quote_request_id || null, doc_number: before.doc_number || null, total_ttc: Number(before.total_ttc) || 0, currency: before.currency, via: viaOf(via), ...(by ? { by } : {}) },
     });
-    await audit(client, { actorUserId: actor.user_id || null, action: events.ACCEPTED, moduleKey: events.MODULE, entityRef: ref(id), after: { invoice_id: invoiceId, via, by } });
-    return { quotation: await get(client, id), invoice_id: invoiceId };
+    await audit(client, { actorUserId: actor.user_id || null, action: events.ACCEPTED, moduleKey: events.MODULE, entityRef: ref(id), after: { via, by } });
+    return { quotation: await get(client, id), invoice_id: null };
   });
+  // The invoice is a second step, after the yes has committed: a refusal there
+  // (nobody to invoice yet) never undoes the client's acceptance.
+  return convertNow ? convert(client, { id, actor }) : accepted;
 }
 
 /**
@@ -527,7 +527,9 @@ async function convertToInvoice(client, quotation, actor = {}) {
     // 14130: the invoice prints the same families the client accepted.
     client_heading: l.client_heading || null,
   }));
-  const inv = await finalInvoice.createDraft(client, { entityId: quotation.entity_id, clientId: quotation.client_id, dossierId: quotation.dossier_id, lines: econLines, actor });
+  // The core, not `createDraft`: that one ends the transaction it is called in,
+  // which left an invoice behind when anything after it failed.
+  const inv = await finalInvoice.createDraftCore(client, { entityId: quotation.entity_id, clientId: quotation.client_id, dossierId: quotation.dossier_id, lines: econLines, actor });
   // G2: and in the order the client accepted them.
   if (quotation.family_order) {
     await client.query("UPDATE invoice SET family_order = $2::jsonb WHERE invoice_id = $1", [inv.invoice_id, JSON.stringify(quotation.family_order)]);
@@ -537,18 +539,57 @@ async function convertToInvoice(client, quotation, actor = {}) {
   return inv.invoice_id;
 }
 
+/** An accepted quotation, once: the second click of two is told what the first did. */
+function assertInvoiceable(q) {
+  if (q.status === "CONVERTED") {
+    throw new AppError("QUOTATION_ALREADY_INVOICED", "An invoice draft has already been created from this quotation.", 409);
+  }
+  assertTransition(q.status, "CONVERTED");
+}
+
 /**
  * ACCEPTED → a final-invoice DRAFT (meeting 6, G4: "Accepted → the team is
  * told and can turn it into an invoice draft"). A client accepting in the
  * portal never converts — that stays a staff decision — so this is the step
  * the team takes afterwards.
+ *
+ * An invoice is addressed to a client and belongs to a file. Both come from the
+ * win, which runs from the outbox a moment after the yes: when it has not run,
+ * or was refused something since settled, it runs here first (it does nothing
+ * for a request already won with its file).
  */
 async function convert(client, { id, actor = {} }) {
-  const before = await repo.get(client, id);
+  let before = await repo.get(client, id);
   if (!before) throw new AppError("NOT_FOUND", "Quotation not found", 404);
-  assertTransition(before.status, "CONVERTED");
+  assertInvoiceable(before);
+  if (before.currency !== INVOICE_CURRENCY) {
+    throw new AppError(
+      "QUOTATION_CURRENCY",
+      `This quotation is in ${before.currency} and invoices are in ${INVOICE_CURRENCY}. Create the invoice from the operations file, with the amounts in ${INVOICE_CURRENCY}.`,
+      422,
+      { currency: before.currency },
+    );
+  }
+  let pending = null;
+  if (before.quote_request_id && (!before.client_id || !before.dossier_id)) {
+    const won = await require("../../sales/quote_request/quote_request.win").win(client, {
+      id: before.quote_request_id, via: "QUOTATION", quotationId: id, actor,
+    });
+    pending = won.client_pending;
+    before = await repo.get(client, id);
+  }
+  if (!before.client_id) {
+    throw new AppError(
+      "QUOTATION_NO_CLIENT",
+      `There is no client to invoice yet.${pending ? ` ${pending.message}` : ""} Make this company a client, then create the invoice draft.`,
+      422,
+    );
+  }
   return atomically(client, async () => {
-    const invoiceId = await convertToInvoice(client, before, actor);
+    // Locked and read again: a double click makes one invoice, not two.
+    const locked = await lockFor(client, id);
+    assertInvoiceable(locked);
+    const invoiceId = await convertToInvoice(client, locked, actor);
     await audit(client, { actorUserId: actor.user_id || null, action: events.CONVERTED, moduleKey: events.MODULE, entityRef: ref(id), after: { invoice_id: invoiceId } });
     return { quotation: await get(client, id), invoice_id: invoiceId };
   });
@@ -721,6 +762,47 @@ async function createFromCosting(client, { costingId, quoteRequestId = undefined
   return { ...(await get(client, id)), floor: preview.floor, unclassified: preview.unclassified };
 }
 
+/* ── the client and the file of an accepted quotation (15730) ───────────────── */
+
+/**
+ * A prospect became a client: its quotations name the client too, so the
+ * client's own pages, statements and invoices find them. One that already went
+ * out keeps the name it went out with. Runs in the caller's transaction
+ * (lead.service `makeClient`).
+ */
+async function adoptClient(client, { leadId, clientId }) {
+  if (!leadId || !clientId) return 0;
+  const open = await repo.withoutClient(client, leadId);
+  for (const q of open) {
+    const kept = q.status === "DRAFT" || q.party_snapshot ? {} : await quotationDoc.asSent(client, q);
+    await repo.update(client, q.quotation_id, { ...kept, client_id: clientId });
+  }
+  return open.length;
+}
+
+/**
+ * The file a request's quotation was priced on, when one was: the quotation
+ * being accepted first, then the latest the client has had. Null when none.
+ */
+const fileOf = (client, { quoteRequestId, quotationId = null }) => repo.fileOfRequest(client, { quoteRequestId, quotationId });
+
+/**
+ * The file the win opened is the accepted quotation's file, as it is its
+ * costing's. Skipped for one that already names a file. Runs in the win's
+ * transaction.
+ */
+async function attachToFile(client, { quoteRequestId, dossierId }) {
+  if (!quoteRequestId || !dossierId) return [];
+  const moved = await repo.attachAccepted(client, { quoteRequestId, dossierId });
+  for (const id of moved) {
+    await audit(client, {
+      actorUserId: null, action: "quotation.updated", moduleKey: events.MODULE, entityRef: ref(id),
+      before: { dossier_id: null }, after: { dossier_id: dossierId, source: "request_won" },
+    });
+  }
+  return moved;
+}
+
 /** Never handed out: the hash of the public token is a credential's fingerprint. */
 function strip(row) {
   if (!row) return row;
@@ -882,4 +964,5 @@ module.exports = {
   createDraft, updateDraft, transition, accept, convert, decline, declineByStaff, declineReasons, fromCostingPreview, createFromCosting, get, list, listPage,
   targetMargin, readSettings, saveSettings, readTerms, saveTerms, catalogueNatures, replaceLines, resolveQuoteRequest, issue, ensureRequest, strip, requestFull,
   submitForApproval, withdrawApproval, approvedByChain, rejectedByChain, APPROVAL_EVENT,
+  adoptClient, fileOf, attachToFile,
 };

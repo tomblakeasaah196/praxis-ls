@@ -25,7 +25,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NOT_A_MEMBER` | `PERMISSION_DENIED` | 7× |
 | `NOT_YOURS` | `PERMISSION_DENIED` | 3× |
 
-## All codes (1021)
+## All codes (1024)
 
 | Code | Status | Raised | Alias of |
 |---|---|---|---|
@@ -791,13 +791,16 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `QUERY_NOT_OPEN` | 409 | 1× | — |
 | `QUEUE_UNAVAILABLE` | 503 | 1× | — |
 | `QUOTATION_ALREADY_APPROVED` | 409 | 1× | — |
+| `QUOTATION_ALREADY_INVOICED` | 409 | 1× | — |
 | `QUOTATION_ANSWERED` | 409 | 3× | — |
 | `QUOTATION_AWAITING_APPROVAL` | 409, 422 | 2× | — |
+| `QUOTATION_CURRENCY` | — | 1× | — |
 | `QUOTATION_EXPIRED` | 409 | 3× | — |
 | `QUOTATION_MAIL_FAILED` | — | 1× | — |
 | `QUOTATION_NOT_ACCEPTED` | 409 | 1× | — |
 | `QUOTATION_NOT_APPROVED` | 422 | 1× | — |
 | `QUOTATION_NOT_AWAITING` | 409 | 1× | — |
+| `QUOTATION_NO_CLIENT` | — | 1× | — |
 | `QUOTATION_NO_LINES` | 422 | 1× | — |
 | `QUOTATION_PARTY_MISMATCH` | 422 | 1× | — |
 | `QUOTATION_PARTY_REQUIRED` | 422 | 1× | — |

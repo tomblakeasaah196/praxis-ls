@@ -1020,10 +1020,7 @@ async function loadRecord(client, docType, recordId, opts = {}) {
   }
 
   if (docType === "QUOTATION") {
-    const { rows } = await client.query(
-      "SELECT q.*, cm.name AS client_name, cm.niu AS client_niu, cm.rccm AS client_rccm FROM quotation q LEFT JOIN client_master cm ON cm.client_id = q.client_id WHERE q.quotation_id = $1",
-      [recordId],
-    );
+    const { rows } = await client.query("SELECT * FROM quotation WHERE quotation_id = $1", [recordId]);
     const q = rows[0];
     if (!q) return null;
     const lr = await client.query(
@@ -1035,12 +1032,10 @@ async function loadRecord(client, docType, recordId, opts = {}) {
         WHERE ql.quotation_id = $1 ORDER BY ql.line_no`,
       [recordId],
     );
-    // A prospect's quotation (lean revamp, PR 4) is addressed to its company
-    // row. A client's prints exactly as it always has, so no signed party moves.
+    // One rule for who it is addressed to: a quotation that went out keeps the
+    // name it went out with, so no signed party moves (15730).
     const quotationDoc = require("../../commercial/quotation/quotation.document");
-    const party = q.client_id || !q.lead_id
-      ? { name: q.client_name || "", lines: clientLines(q) }
-      : (await quotationDoc.prospectParty(client, q.lead_id)) || { name: "", lines: [] };
+    const party = await quotationDoc.partyOf(client, q);
     return {
       entity_id: q.entity_id,
       data: {
@@ -1959,7 +1954,8 @@ async function loadRecord(client, docType, recordId, opts = {}) {
 const RECIPIENT_SQL = {
   FINAL_INVOICE: "SELECT cm.email FROM invoice i JOIN client_master cm ON cm.client_id = i.client_id WHERE i.invoice_id = $1",
   CREDIT_NOTE: "SELECT cm.email FROM invoice i JOIN client_master cm ON cm.client_id = i.client_id WHERE i.invoice_id = $1",
-  QUOTATION: "SELECT cm.email FROM quotation q JOIN client_master cm ON cm.client_id = q.client_id WHERE q.quotation_id = $1",
+  // A prospect's quotation names a company row and no client: it goes to that company's address.
+  QUOTATION: "SELECT CASE WHEN q.client_id IS NULL THEN l.email ELSE cm.email END AS email FROM quotation q LEFT JOIN client_master cm ON cm.client_id = q.client_id LEFT JOIN lead l ON l.lead_id = q.lead_id WHERE q.quotation_id = $1",
   PAYMENT_RECEIPT: "SELECT cm.email FROM payment_receipt r JOIN client_master cm ON cm.client_id = r.client_id WHERE r.receipt_id = $1",
   PROFORMA_ADVANCE: "SELECT cm.email FROM advance a JOIN client_master cm ON cm.client_id = a.client_id WHERE a.advance_id = $1",
   PURCHASE_ORDER: "SELECT sm.email FROM purchase_order po JOIN supplier_master sm ON sm.supplier_id = po.supplier_id WHERE po.po_id = $1",

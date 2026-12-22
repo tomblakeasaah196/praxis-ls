@@ -15,6 +15,8 @@
  */
 import * as React from "react";
 import type { Option } from "@/lib/finance-api";
+import { tr } from "@/lib/i18n";
+import { enumLabel } from "@/lib/format";
 
 /**
  * Load a set of select options once, when `enabled` flips true — i.e. when a
@@ -44,10 +46,23 @@ export function useOptions(loader: () => Promise<Option[]>, enabled: boolean) {
   return { opts, err };
 }
 
-/** "706100 — Sea freight income", when the option carries an account code. */
+/** "706100 · Sea freight income", when the option carries an account code. */
 export function optionLabel(o: Option) {
-  return o.extra ? `${o.extra} — ${o.label}` : o.label;
+  return o.extra ? `${o.extra} · ${o.label}` : o.label;
 }
+
+/** Where an invoice stands, as a person says it: its code would read "Posted locked". */
+const INVOICE_STATUS: Record<string, string> = {
+  DRAFT: "Draft",
+  SUBMITTED_FOR_VALIDATION: "Waiting for approval",
+  SUBMITTED_FOR_APPROVAL: "Waiting for approval",
+  ISSUED_LOCKED: "Issued",
+  APPROVED_LOCKED: "Approved",
+  POSTED_LOCKED: "Posted",
+  CANCELLED: "Cancelled",
+  REVERSED: "Reversed",
+};
+export const invoiceStatus = (s: string) => tr(INVOICE_STATUS[s.toUpperCase()] ?? enumLabel(s));
 
 /**
  * A document line under edit.
@@ -74,6 +89,9 @@ export type InvLine = {
   /** 14130: the family this line prints under, when moved on this document.
    *  Read back and re-sent so a re-save does not strip it. */
   client_heading?: string | null;
+  /** The VAT the client accepted on the quotation, kept the same way. Cleared
+   *  when another charge is picked: that charge brings its own. */
+  tax_code_id?: string | null;
 };
 
 export const blankInvLine = (): InvLine => ({
