@@ -316,7 +316,7 @@ async function moveStatus(client, { id, status, actor = {}, viaChain = false, ma
   const row = await repo.updateRun(client, id, patch);
   // Consume the variable-pay earnings this run paid, so they're paid once.
   if (status === "VALIDATED") {
-    await earningRepo.markAppliedForRun(client, { runId: id, entityId: before.entity_id, periodCode: before.period_code });
+    await earningRepo.markAppliedForRun(client, { runId: id, periodCode: before.period_code });
     // The same rule for advances: PENDING instalments become APPLIED only when
     // the money is real, and any plan they finish settles in the same pass — so
     // a fully-recovered advance stops being taken from the next payslip without

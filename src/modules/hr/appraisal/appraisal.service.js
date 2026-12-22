@@ -12,6 +12,7 @@ const { computeRating, weightedScore } = require("./appraisal.rules");
 const employeeService = require("../../master/employees/employees.service");
 const { emitEvent, audit, resolveActorId } = require("../../../shared/events/emit");
 const { AppError } = require("../../../utils/errors");
+const { assertNotOwn } = require("../../../shared/rbac/own-record");
 
 const ref = (id) => "appraisal:" + id;
 
@@ -23,7 +24,7 @@ module.exports = {
     const rewards = await earningRepo.bySourceRefs(client, rows.map((r) => ref(r.appraisal_id)));
     return rows.map((r) => {
       const rw = rewards[ref(r.appraisal_id)];
-      return { ...r, weighted_score: weightedScore(r.rating, r.weight), reward_amount: rw ? Number(rw.amount) : null, reward_status: rw ? rw.status : null };
+      return { ...r, weighted_score: weightedScore(r.rating, r.weight), reward_amount: rw ? Number(rw.amount) : null, reward_status: rw ? rw.status : null, reward_month: rw ? rw.period_code : null };
     });
   },
   get: (client, id) => repo.findById(client, id),
@@ -36,7 +37,7 @@ module.exports = {
       total: out.total,
       rows: out.rows.map((r) => {
         const rw = rewards[ref(r.appraisal_id)];
-        return { ...r, weighted_score: weightedScore(r.rating, r.weight), reward_amount: rw ? Number(rw.amount) : null, reward_status: rw ? rw.status : null };
+        return { ...r, weighted_score: weightedScore(r.rating, r.weight), reward_amount: rw ? Number(rw.amount) : null, reward_status: rw ? rw.status : null, reward_month: rw ? rw.period_code : null };
       }),
     };
   },
@@ -67,22 +68,53 @@ module.exports = {
    * Recommend a performance reward — creates/updates a PENDING employee_earning
    * (a bonus) tied to this appraisal. Payroll adds it to gross next run; once a
    * validated run pays it, it locks (409 on further changes).
+   *
+   * It is filed under the MONTH that will pay it, the person's next one not yet
+   * validated (PAY-01). It used to carry the round's code, which payroll never
+   * looks for, so no reward was ever paid. `pay_month` tells the screen which.
    */
   async recommendReward(client, { id, amount, label = null, actor = {} }) {
     const a = await repo.findById(client, id);
     if (!a) throw new AppError("NOT_FOUND", "Appraisal not found", 404);
     if (!(Number(amount) >= 0)) throw new AppError("BAD_AMOUNT", "amount must be a non-negative number", 422);
-    const emp = await client.query("SELECT entity_id FROM employee WHERE employee_id = $1", [a.employee_id]);
+    const own = await assertNotOwn(client, {
+      actor, employeeId: a.employee_id, moduleKey: events.MODULE, action: "approve",
+      message: "You cannot give yourself a reward. Ask a colleague who may approve appraisals",
+    });
+    const emp = await client.query("SELECT entity_id, to_char(terminated_on, 'YYYY-MM') AS left_month, to_char(terminated_on, 'DD/MM/YYYY') AS left_on FROM employee WHERE employee_id = $1", [a.employee_id]);
     const entityId = emp.rows[0] ? emp.rows[0].entity_id : null;
+    if (!entityId) {
+      throw new AppError("NO_COMPANY", "This person is not attached to a company, so no payroll would pay the reward. Set their company in Employees first", 422);
+    }
+    const payMonth = await earningRepo.nextPayMonth(client, entityId);
+    const { left_month: leftMonth, left_on: leftOn } = emp.rows[0];
+    if (leftMonth && leftMonth < payMonth) {
+      throw new AppError("NO_PAYROLL_LEFT", `This person left on ${leftOn} and their last payroll is done, so no payroll would pay the reward`, 422);
+    }
     const earning = await earningRepo.upsertFromSource(client, {
-      employee_id: a.employee_id, entity_id: entityId, period_code: a.period_code,
+      employee_id: a.employee_id, entity_id: entityId, period_code: payMonth,
       kind: "BONUS", label: label || `Appraisal reward · ${a.period_code}`, amount: Number(amount),
       source_ref: ref(id), created_by: await resolveActorId(client, actor.user_id),
     });
     if (!earning) throw new AppError("REWARD_LOCKED", "This reward was already paid in a validated payroll run and can't be changed", 409);
     await emitEvent(client, { eventTypeKey: events.UPDATED, moduleKey: events.MODULE, entityRef: ref(id), actorUserId: actor.user_id || null });
-    await audit(client, { actorUserId: actor.user_id || null, action: "appraisal.reward", moduleKey: events.MODULE, entityRef: ref(id), after: earning });
-    return earning;
+    await audit(client, { actorUserId: actor.user_id || null, action: "appraisal.reward", moduleKey: events.MODULE, entityRef: ref(id), after: { ...earning, ...(own ? { own_record: true } : {}) } });
+    return { ...earning, pay_month: payMonth };
+  },
+
+  /** Take a reward back while no validated payroll has paid it. */
+  async withdrawReward(client, { id, actor = {} }) {
+    const a = await repo.findById(client, id);
+    if (!a) throw new AppError("NOT_FOUND", "Appraisal not found", 404);
+    const taken = await earningRepo.withdrawPending(client, ref(id));
+    if (!taken) {
+      const left = (await earningRepo.bySourceRefs(client, [ref(id)]))[ref(id)];
+      if (left) throw new AppError("REWARD_LOCKED", "This reward was already paid in a validated payroll run and can't be changed", 409);
+      throw new AppError("NOT_FOUND", "There is no reward to withdraw on this rating", 404);
+    }
+    await emitEvent(client, { eventTypeKey: events.UPDATED, moduleKey: events.MODULE, entityRef: ref(id), actorUserId: actor.user_id || null });
+    await audit(client, { actorUserId: actor.user_id || null, action: "appraisal.reward_withdrawn", moduleKey: events.MODULE, entityRef: ref(id), before: taken });
+    return { withdrawn: true, appraisal_id: id };
   },
 
   async create(client, { data, actor = {} }) {
@@ -106,6 +138,11 @@ module.exports = {
   async update(client, { id, patch, actor = {} }) {
     const before = await repo.findById(client, id);
     if (!before) return null;
+    // A line of a round is rated on its review, which holds the rules (whose it
+    // is, whether it is still a draft, the reason for differing).
+    if (before.appraisal_cycle_id && ["rating", "actual_value"].some((k) => patch[k] !== undefined)) {
+      throw new AppError("RATE_ON_REVIEW", "This KPI belongs to an appraisal round. Rate it on the person's review", 422);
+    }
     const row = await repo.update(client, id, patch);
     await emitEvent(client, { eventTypeKey: events.UPDATED, moduleKey: events.MODULE, entityRef: ref(id), actorUserId: actor.user_id || null });
     await audit(client, { actorUserId: actor.user_id || null, action: events.UPDATED, moduleKey: events.MODULE, entityRef: ref(id), before, after: row });

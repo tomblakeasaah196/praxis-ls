@@ -183,7 +183,7 @@ function buildInputs({ emp, periodCode, allowances = [], earnings = [], attendan
   }
   for (const e of earnings || []) {
     const amount = round(num(e.amount));
-    if (amount > 0) lines.push({ label: e.label || e.kind || "Bonus", kind: e.kind || "BONUS", code: "VARIABLE", amount, taxable: true, cnps: true, cash: true });
+    if (amount > 0) lines.push({ label: e.label || e.kind || "Bonus", kind: e.kind || "BONUS", code: "VARIABLE", ref: e.earning_id ? `employee_earning:${e.earning_id}` : null, amount, taxable: true, cnps: true, cash: true });
   }
 
   const post = [];

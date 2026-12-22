@@ -487,6 +487,7 @@ describe("setCycleStatus", () => {
   const clientFor = (status, drafts = 0) => fake([
     [/SELECT \* FROM appraisal_cycle WHERE appraisal_cycle_id/, { rows: [cycleRow(status)] }],
     [/count\(\*\)::int AS n FROM appraisal_review/, { rows: [{ n: drafts }] }],
+    [/FROM kpi_target/, { rows: [{ employee_id: "e-1", full_name: "Ama", weight: 100 }] }],
     [/UPDATE appraisal_cycle SET status/, (_s, p) => ({ rows: [cycleRow(p[1])] })],
   ]);
 

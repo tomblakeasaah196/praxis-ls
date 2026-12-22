@@ -395,6 +395,8 @@ function shapeMine(review, lines, trainingSuggestion = null) {
     base.overall_score = review.overall_score;
     base.band = review.band;
     base.manager_comment = review.manager_comment;
+    base.dispute_answer = review.dispute_answer || null;
+    base.dispute_answered_at = review.dispute_answered_at || null;
     base.training = trainingSuggestion;
     if (review.status === "SUBMITTED") base.action = "respond";
   } else if (review.cycle_status === "OPEN" && lines.some((l) => l.self_rating === null || l.self_rating === undefined)) {
@@ -430,6 +432,7 @@ async function minePage(client, employeeId, q = {}) {
   const { rows: found } = await client.query(
     `SELECT r.appraisal_review_id, r.appraisal_cycle_id, r.employee_id, r.status, r.overall_score,
             r.band, r.manager_comment, r.employee_comment, r.responded_at,
+            r.dispute_answer, r.dispute_answered_at,
             c.code AS cycle_code, c.name AS cycle_name, c.status AS cycle_status, c.starts_on, c.ends_on,
             ${TOTAL_COL}
        FROM appraisal_review r

@@ -25,7 +25,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NOT_A_MEMBER` | `PERMISSION_DENIED` | 7× |
 | `NOT_YOURS` | `PERMISSION_DENIED` | 3× |
 
-## All codes (988)
+## All codes (994)
 
 | Code | Status | Raised | Alias of |
 |---|---|---|---|
@@ -411,7 +411,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `INVALID_STATE` | 422 | 1× | — |
 | `INVALID_SUBSCRIPTION` | 422 | 2× | — |
 | `INVALID_TOKEN` | 401 | 10× | — |
-| `INVALID_TRANSITION` | 409, 422 | 33× | — |
+| `INVALID_TRANSITION` | 409, 422 | 40× | — |
 | `INVALID_VALUE` | 409, 422 | 13× | — |
 | `INVITE_FAILED` | 502 | 1× | — |
 | `INVITE_NOT_SENT` | 502 | 1× | — |
@@ -531,7 +531,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NOT_EDITABLE` | 400 | 1× | — |
 | `NOT_ELIGIBLE` | 403 | 4× | — |
 | `NOT_ENABLED` | 400 | 4× | — |
-| `NOT_FOUND` | 404, 422 | 979× | — |
+| `NOT_FOUND` | 404, 422 | 988× | — |
 | `NOT_GROUP_ADMIN` | 403 | 1× | — |
 | `NOT_GROUP_OWNER` | 403 | 2× | — |
 | `NOT_IN_TRASH` | 409 | 1× | — |
@@ -579,6 +579,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NO_CATEGORY` | 422 | 2× | — |
 | `NO_CHANGES` | 400 | 1× | — |
 | `NO_COA` | 422 | 1× | — |
+| `NO_COMPANY` | — | 1× | — |
 | `NO_CONTENT_HASH` | 422 | 1× | — |
 | `NO_CONTROL_ACCOUNT` | 500 | 2× | — |
 | `NO_COSTING` | 422 | 2× | — |
@@ -616,6 +617,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NO_PARENT` | 422 | 1× | — |
 | `NO_PARTIES` | 422 | 1× | — |
 | `NO_PAYING_ACCOUNT` | 422 | 2× | — |
+| `NO_PAYROLL_LEFT` | — | 1× | — |
 | `NO_PERIOD` | 404, 422 | 3× | — |
 | `NO_POSTING_RULE` | — | 1× | — |
 | `NO_RATE` | 404, 422 | 2× | — |
@@ -679,6 +681,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `OVER_SPENT` | — | 1× | — |
 | `OWNER_NOT_ACTIVE` | — | 1× | — |
 | `OWN_EMPLOYMENT` | 422 | 1× | — |
+| `OWN_RECORD` | 403 | 1× | — |
 | `OWN_ROLE` | — | 1× | — |
 | `PARENT_POSTABLE` | 422 | 2× | — |
 | `PARTICIPANT_FORBIDDEN` | 403 | 1× | — |
@@ -788,8 +791,10 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `RATE_IN_FORCE` | 422 | 1× | — |
 | `RATE_LIMITED` | 429 | 1× | — |
 | `RATE_NOT_EDITABLE` | 422 | 1× | — |
+| `RATE_ON_REVIEW` | 422 | 1× | — |
 | `RATE_REQUIRED` | — | 1× | — |
 | `RATE_STARTED` | — | 1× | — |
+| `RATINGS_MISSING` | 422 | 1× | — |
 | `REASON_REQUIRED` | 422 | 14× | — |
 | `REAUTH_REQUIRED` | 403 | 2× | — |
 | `RECEIPT_NOT_THIS_ADVANCE` | — | 1× | — |
@@ -830,12 +835,13 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `RETIRED_FIELD` | 422 | 1× | — |
 | `REVIEWS_INCOMPLETE` | 422 | 1× | — |
 | `REVISION_OPEN` | 409 | 1× | — |
-| `REWARD_LOCKED` | 409 | 1× | — |
+| `REWARD_LOCKED` | 409 | 3× | — |
 | `ROLE_CODE_LOCKED` | 422 | 1× | — |
 | `ROLE_IN_USE` | 409 | 1× | — |
 | `ROLE_NOT_FOUND` | 404, 422 | 3× | — |
 | `ROOT_LOCKED` | 409 | 1× | — |
 | `ROTATION_REJECTED` | 404 | 1× | — |
+| `ROUND_OPEN` | — | 1× | — |
 | `ROUTING_INVALID` | 422 | 2× | — |
 | `RULE_IN_USE` | — | 1× | — |
 | `RULE_KIND_TAKEN` | — | 1× | — |
@@ -849,7 +855,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `SAME_DATE` | 422 | 1× | — |
 | `SAME_LANGUAGE` | 422 | 1× | — |
 | `SAME_PASSWORD` | 422 | 1× | — |
-| `SAME_PERSON` | 422 | 1× | — |
+| `SAME_PERSON` | 422 | 2× | — |
 | `SAME_ROLE` | 422 | 1× | — |
 | `SANCTION_NOT_PENDING` | 409 | 1× | — |
 | `SANCTION_NOT_PREPARED` | 409 | 1× | — |
@@ -996,7 +1002,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `USE_PAYMENT_REQUEST` | — | 1× | — |
 | `VACANCY_CLOSED` | — | 1× | — |
 | `VACANCY_HAS_APPLICANTS` | — | 1× | — |
-| `VALIDATION_ERROR` | 400, 422 | 395× | — |
+| `VALIDATION_ERROR` | 400, 422 | 397× | — |
 | `VALIDATOR_NOT_LINE_MANAGER` | — | 1× | — |
 | `VARIANCE_UNEXPLAINED` | 422 | 1× | — |
 | `VAULT_DOC_FOREIGN` | 422 | 1× | — |
@@ -1011,7 +1017,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `WEAK_PIN` | 422 | 2× | — |
 | `WEBAUTHN_UNAVAILABLE` | 500 | 1× | — |
 | `WEBAUTHN_VERIFICATION_FAILED` | 400 | 8× | — |
-| `WEIGHTS_NOT_100` | — | 1× | — |
+| `WEIGHTS_NOT_100` | 422 | 2× | — |
 | `WRONG_ACTION_FOR_STEP` | 422 | 1× | — |
 | `WRONG_AUDIENCE` | 401 | 1× | — |
 | `WRONG_HOST` | — | 1× | — |

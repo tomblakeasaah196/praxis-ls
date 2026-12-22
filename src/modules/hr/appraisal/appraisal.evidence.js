@@ -34,6 +34,17 @@ const onScale = (fraction, scale = DEFAULT_SCALE) =>
   round2(Math.max(0, Math.min(1, fraction)) * Number(scale || DEFAULT_SCALE));
 
 /**
+ * A share (0..1) against the target the KPI shows, when that target is a
+ * percentage: 95% on time against a target of 95% is full marks, not 4.75.
+ * Without one, the share itself is the score.
+ */
+function againstTarget(share, { target, unit } = {}) {
+  const t = Number(target);
+  if (unit !== "percent" || target === null || target === undefined || !(t > 0) || t > 100) return share;
+  return share / (t / 100);
+}
+
+/**
  * Punctuality: what share of the days somebody worked did they arrive on time?
  *
  * Measured against days ACTUALLY WORKED, not against the calendar — otherwise
@@ -41,7 +52,7 @@ const onScale = (fraction, scale = DEFAULT_SCALE) =>
  * and the people penalised hardest would be the ones who took the leave they
  * are owed.
  */
-function punctuality({ present_days = 0, late_days = 0, scale = DEFAULT_SCALE } = {}) {
+function punctuality({ present_days = 0, late_days = 0, target, unit, scale = DEFAULT_SCALE } = {}) {
   const worked = Number(present_days) || 0;
   if (worked <= 0) {
     return { rating: null, reason: "no_attendance", evidence: { present_days: 0 } };
@@ -49,7 +60,7 @@ function punctuality({ present_days = 0, late_days = 0, scale = DEFAULT_SCALE } 
   const late = Math.min(Number(late_days) || 0, worked);
   const onTime = worked - late;
   return {
-    rating: onScale(onTime / worked, scale),
+    rating: onScale(againstTarget(onTime / worked, { target, unit }), scale),
     evidence: { source: "attendance_punctuality", present_days: worked, late_days: late, on_time_days: onTime },
   };
 }
@@ -60,14 +71,14 @@ function punctuality({ present_days = 0, late_days = 0, scale = DEFAULT_SCALE } 
  * Approved leave is not absence and never appears here — the reconciler
  * distinguishes them (0697), which is the whole reason that table exists.
  */
-function absence({ expected_days = 0, absent_days = 0, scale = DEFAULT_SCALE } = {}) {
+function absence({ expected_days = 0, absent_days = 0, target, unit, scale = DEFAULT_SCALE } = {}) {
   const expected = Number(expected_days) || 0;
   if (expected <= 0) {
     return { rating: null, reason: "no_attendance", evidence: { expected_days: 0 } };
   }
   const absent = Math.min(Number(absent_days) || 0, expected);
   return {
-    rating: onScale((expected - absent) / expected, scale),
+    rating: onScale(againstTarget((expected - absent) / expected, { target, unit }), scale),
     evidence: { source: "attendance_absence", expected_days: expected, absent_days: absent },
   };
 }
@@ -80,16 +91,24 @@ function absence({ expected_days = 0, absent_days = 0, scale = DEFAULT_SCALE } =
  * tolerance is the number of breaches that costs nothing — one late-running
  * morning in six months is not a disciplinary pattern, and a scale that says
  * otherwise trains managers to ignore it.
+ *
+ * Breaches are the unexcused ones Attendance recorded plus the sanctions HR
+ * issued in Discipline for something else. With no attendance and no sanction
+ * nobody was watching, so there is no rating: it used to be full marks.
  */
-function conduct({ breaches = 0, tolerance = 1, scale = DEFAULT_SCALE } = {}) {
-  const n = Number(breaches) || 0;
+function conduct({ breaches = 0, sanctions = 0, expected_days, tolerance = 1, scale = DEFAULT_SCALE } = {}) {
+  const issued = Number(sanctions) || 0;
+  const n = (Number(breaches) || 0) + issued;
+  if (n === 0 && expected_days !== undefined && !(Number(expected_days) > 0)) {
+    return { rating: null, reason: "no_attendance", evidence: { expected_days: 0 } };
+  }
   const free = Number(tolerance) || 0;
   const over = Math.max(0, n - free);
   // Each breach past the tolerance costs a fifth of the scale, floored at zero.
   const rating = round2(Math.max(0, Number(scale) - over * (Number(scale) / 5)));
   return {
     rating,
-    evidence: { source: "rule_breaches", breaches: n, tolerance: free, counted: over },
+    evidence: { source: "rule_breaches", breaches: n, ...(issued ? { sanctions: issued } : {}), tolerance: free, counted: over },
   };
 }
 
@@ -99,14 +118,14 @@ function conduct({ breaches = 0, tolerance = 1, scale = DEFAULT_SCALE } = {}) {
  * Rostered, not offered — somebody who was never put on a course has not failed
  * to attend it.
  */
-function training({ rostered = 0, attended = 0, scale = DEFAULT_SCALE } = {}) {
+function training({ rostered = 0, attended = 0, target, unit, scale = DEFAULT_SCALE } = {}) {
   const total = Number(rostered) || 0;
   if (total <= 0) {
     return { rating: null, reason: "not_rostered", evidence: { rostered: 0 } };
   }
   const went = Math.min(Number(attended) || 0, total);
   return {
-    rating: onScale(went / total, scale),
+    rating: onScale(againstTarget(went / total, { target, unit }), scale),
     evidence: { source: "training_completion", rostered: total, attended: went },
   };
 }
@@ -116,6 +135,11 @@ function training({ rostered = 0, attended = 0, scale = DEFAULT_SCALE } = {}) {
  * source returns the same shape and `no target` stops being a silent null.
  */
 function attainment({ actual, target, scale = DEFAULT_SCALE } = {}) {
+  // Nothing typed is not a zero: Number(null) is 0, which gave everybody 0 out
+  // of 5 on a figure nobody had entered.
+  if (actual === null || actual === undefined || actual === "") {
+    return { rating: null, reason: "no_actual", evidence: { actual: null, target: target ?? null } };
+  }
   const a = Number(actual);
   const t = Number(target);
   if (!Number.isFinite(a) || !Number.isFinite(t) || t <= 0) {
@@ -178,7 +202,7 @@ function scoreTarget(target = {}, facts = {}) {
   if (!source) return { rating: null, reason: "manual", evidence: null };
   const fn = SOURCES[source];
   if (!fn) return { rating: null, reason: "unknown_source", evidence: { source } };
-  return fn({ ...facts, scale: target.scale_max || DEFAULT_SCALE });
+  return fn({ ...facts, target: facts.target ?? target.target_value, unit: target.target_unit, scale: target.scale_max || DEFAULT_SCALE });
 }
 
 /**
@@ -236,10 +260,16 @@ function bandFor(score, scale = DEFAULT_SCALE) {
  * targets is legitimately unbalanced half way through, and refusing the fourth
  * KPI because the first three do not yet total 100 makes the screen unusable.
  * The cycle's own transition to SCORING is where it is insisted on.
+ *
+ * `balanced`: the weights total 100 (three of 33.33 do) and no KPI is left
+ * without one, which would count for nothing. No weights at all is balanced
+ * too: `overall` then takes a plain mean, every KPI the same.
  */
 function weightCheck(targets = []) {
   const total = round2(targets.reduce((n, t) => n + (Number(t.weight) || 0), 0));
-  return { total, target: 100, balanced: total === 100 };
+  const without = targets.filter((t) => !(Number(t.weight) > 0)).length;
+  const none = targets.length > 0 && without === targets.length;
+  return { total, target: 100, balanced: none || (Math.abs(total - 100) <= 0.05 && without === 0), unweighted: without };
 }
 
 module.exports = {

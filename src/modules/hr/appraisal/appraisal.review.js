@@ -35,6 +35,7 @@ const ev = require("./appraisal.evidence");
 const training = require("./appraisal.training");
 const notify = require("./appraisal-notify");
 const llm = require("../../../services/ai/llm.service");
+const { assertNotOwn } = require("../../../shared/rbac/own-record");
 const { logger } = require("../../../config/logger");
 
 const cycleRef = (id) => `appraisal_cycle:${id}`;
@@ -72,6 +73,42 @@ const CYCLE_TRANSITIONS = {
   CLOSED: [],
 };
 
+/** "Ama, Kofi and 3 others" for a message that has to stay one line. */
+function namesOf(list, max = 5) {
+  const names = [...new Set(list.filter(Boolean))];
+  if (names.length <= max) return names.join(", ");
+  const rest = names.length - max;
+  return `${names.slice(0, max).join(", ")} and ${rest} ${rest === 1 ? "other" : "others"}`;
+}
+
+/**
+ * Scoring starts on weights that add up. The screen only mentioned it, so a KPI
+ * with no weight counted for nothing and nobody was told (PAY-17).
+ */
+async function assertWeights(client, cycleId) {
+  const { rows } = await client.query(
+    `SELECT kt.employee_id, e.full_name, kt.weight
+       FROM kpi_target kt LEFT JOIN employee e ON e.employee_id = kt.employee_id
+      WHERE kt.appraisal_cycle_id = $1 ORDER BY e.full_name`,
+    [cycleId],
+  );
+  const people = new Map();
+  for (const r of rows) {
+    const p = people.get(r.employee_id) || { name: r.full_name, lines: [] };
+    p.lines.push(r);
+    people.set(r.employee_id, p);
+  }
+  const wrong = [...people.values()].map((p) => ({ name: p.name, ...ev.weightCheck(p.lines) })).filter((p) => !p.balanced);
+  if (!wrong.length) return;
+  const said = wrong.map((p) => `${p.name || "Someone"} (${p.unweighted ? "a KPI has no weight" : `${p.total}%`})`);
+  throw new AppError(
+    "WEIGHTS_NOT_100",
+    `The KPI weights must add up to 100 before scoring starts. Correct them for ${namesOf(said)}.`,
+    422,
+    { people: wrong.map((p) => p.name).filter(Boolean) },
+  );
+}
+
 async function setCycleStatus(client, { id, status, actor = {} }) {
   const before = await getCycle(client, id);
   if (!before) return null;
@@ -85,6 +122,7 @@ async function setCycleStatus(client, { id, status, actor = {} }) {
       422,
     );
   }
+  if (status === "SCORING") await assertWeights(client, id);
   // Releasing is the moment employees can read their reviews. A review still in
   // DRAFT at that point would be shown half-written, which is worse than being
   // late — so the cycle refuses to release until every review has been
@@ -141,11 +179,26 @@ async function gather(client, { employeeId, from, to }) {
   );
   Object.assign(facts, att[0] || {});
 
+  // Discipline: sanctions HR issued over the period for something Attendance did
+  // not already count. One that came out of a lateness or absence query is the
+  // same breach as the day above, and nobody is marked down twice for a morning.
+  const { rows: disc } = await client.query(
+    `SELECT count(*)::int AS sanctions
+       FROM hr_sanction s
+       LEFT JOIN hr_query q ON q.hr_query_id = s.hr_query_id
+      WHERE s.employee_id = $1 AND s.status = 'ACTIVE'
+        AND s.effective_date BETWEEN $2 AND $3
+        AND coalesce(q.source, 'MANUAL') = 'MANUAL'`,
+    [employeeId, from, to],
+  );
+  Object.assign(facts, disc[0] || {});
+
   const { rows: tr } = await client.query(
     `SELECT count(*)::int AS rostered, count(*) FILTER (WHERE ta.attended)::int AS attended
        FROM training_attendance ta
        JOIN training t ON t.training_id = ta.training_id
       WHERE ta.employee_id = $1
+        AND t.status = 'DONE'
         AND t.scheduled_on BETWEEN $2 AND $3`,
     [employeeId, from, to],
   );
@@ -175,16 +228,31 @@ async function gather(client, { employeeId, from, to }) {
   return facts;
 }
 
+/** The counts behind a score, and why there is none when there is none. */
+const working = (out) => JSON.stringify({ ...(out.evidence || {}), ...(out.reason ? { reason: out.reason } : {}) });
+
 /**
  * Score every auto-sourced target for one employee in a cycle.
  *
  * Writes `ai_rating` and the working onto the appraisal row, creating the row
  * if the target has none yet — a KPI nobody has scored by hand still deserves
  * its evidence gathered, and that is most of them at the start of a round.
+ *
+ * A review already submitted is left alone (PAY-19): its lines used to change
+ * under an overall score that did not, and the employee read figures that do
+ * not give the total.
  */
 async function scoreEmployee(client, { cycleId, employeeId, actor = {} }) {
   const cycle = await getCycle(client, cycleId);
   if (!cycle) throw new AppError("NOT_FOUND", "Cycle not found", 404);
+  if (["RELEASED", "CLOSED"].includes(cycle.status)) {
+    throw new AppError("INVALID_TRANSITION", "This round has been released, so its scores can no longer change", 422);
+  }
+  const { rows: held } = await client.query(
+    "SELECT 1 FROM appraisal_review WHERE appraisal_cycle_id = $1 AND employee_id = $2 AND status <> 'DRAFT'",
+    [cycleId, employeeId],
+  );
+  if (held.length) return { scored: 0, skipped: 0, targets: 0, submitted: true };
 
   const { rows: targets } = await client.query(
     `SELECT * FROM kpi_target
@@ -222,7 +290,7 @@ async function scoreEmployee(client, { cycleId, employeeId, actor = {} }) {
       await client.query(
         `UPDATE appraisal SET ai_rating = $2, ai_evidence = $3, ai_scored_at = now(), appraisal_cycle_id = $4
           WHERE appraisal_id = $1`,
-        [row.appraisal_id, out.rating, JSON.stringify(out.evidence || { reason: out.reason }), cycleId],
+        [row.appraisal_id, out.rating, working(out), cycleId],
       );
     } else {
       await client.query(
@@ -230,7 +298,7 @@ async function scoreEmployee(client, { cycleId, employeeId, actor = {} }) {
                                 ai_rating, ai_evidence, ai_scored_at, rated_by)
          VALUES ($1,$2,$3,$4,$5,$6, now(), $7)`,
         [t.kpi_target_id, employeeId, cycle.code, cycleId, out.rating,
-          JSON.stringify(out.evidence || { reason: out.reason }), actorId],
+          working(out), actorId],
       );
     }
     if (out.rating !== null) scored += 1;
@@ -301,12 +369,29 @@ async function upsertReview(client, { cycleId, employeeId, actor = {} }) {
   return getReview(client, rows[0].appraisal_review_id);
 }
 
+const OWN_REVIEW = "This is your own review. Ask a colleague who may rate appraisals to do it.";
+const mayEdit = (client, review, actor, action = "edit") =>
+  assertNotOwn(client, { actor, employeeId: review.employee_id, moduleKey: events.MODULE, action, message: OWN_REVIEW });
+
+/** A line's figure: the manager's, else the evidence's. Null when neither. */
+const figureOf = (l) => (l.rating === null || l.rating === undefined ? l.ai_rating ?? null : l.rating);
+
+/** The overall score and its band, from a review's lines. */
+function rollUp(lines) {
+  const roll = ev.overall(lines.map((l) => ({ rating: figureOf(l), weight: l.weight })));
+  const scale = lines.reduce((m, l) => Math.max(m, Number(l.scale_max) || ev.DEFAULT_SCALE), ev.DEFAULT_SCALE);
+  return { score: roll.score, band: ev.bandFor(roll.score, scale) };
+}
+
 /**
  * Freeze the figures and send the review up.
  *
  * The roll-up is computed HERE and stored, not derived on read: a score an
  * employee has acknowledged must not change afterwards because somebody edited
  * a KPI weight in the next cycle.
+ *
+ * One press used to freeze an empty review for good (PAY-07). It now waits for
+ * Scoring and for a rating on every KPI, and names the ones missing.
  */
 async function submitReview(client, { id, managerComment = null, actor = {} }) {
   const review = await getReview(client, id);
@@ -314,14 +399,28 @@ async function submitReview(client, { id, managerComment = null, actor = {} }) {
   if (review.status !== "DRAFT") {
     throw new AppError("INVALID_TRANSITION", `This review is already ${review.status.toLowerCase()}`, 422);
   }
+  if (review.cycle_status === "OPEN") {
+    throw new AppError("ROUND_OPEN", "People are still rating themselves. Move the round to Scoring, then submit this review", 422);
+  }
+  const own = await mayEdit(client, review, actor);
+  const missing = review.lines.filter((l) => figureOf(l) === null);
+  if (!review.lines.length || missing.length) {
+    const what = missing.length
+      ? `Rate every KPI before submitting. Still without a rating: ${namesOf(missing.map((l) => l.metric))}`
+      : "This review has no KPI to rate, so there is nothing to submit";
+    throw new AppError("RATINGS_MISSING", what, 422, { lines: missing.map((l) => l.metric) });
+  }
   // The human rating decides; the machine's suggestion is only used where no
-  // human has given one, and never over a calibrated row.
-  const rated = review.lines.map((l) => ({
-    rating: l.rating === null || l.rating === undefined ? l.ai_rating : l.rating,
-    weight: l.weight,
-  }));
-  const roll = ev.overall(rated);
-  const scale = review.lines.reduce((m, l) => Math.max(m, Number(l.scale_max) || ev.DEFAULT_SCALE), ev.DEFAULT_SCALE);
+  // human has given one. It becomes the rating here (PAY-25): left null, the
+  // KPI vanished from the Ratings list and could never carry a reward.
+  // `is_calibrated` stays false, which is how a reader tells the two apart.
+  const roll = rollUp(review.lines);
+  const actorId = await resolveActorId(client, actor.user_id);
+  await client.query(
+    `UPDATE appraisal SET rating = ai_rating, rated_at = now(), rated_by = $3
+      WHERE employee_id = $1 AND appraisal_cycle_id = $2 AND rating IS NULL AND ai_rating IS NOT NULL`,
+    [review.employee_id, review.appraisal_cycle_id, actorId],
+  );
 
   const { rows } = await client.query(
     `UPDATE appraisal_review
@@ -329,11 +428,85 @@ async function submitReview(client, { id, managerComment = null, actor = {} }) {
             manager_comment = coalesce($4, manager_comment),
             submitted_by = $5, submitted_at = now(), updated_at = now()
       WHERE appraisal_review_id = $1 RETURNING *`,
-    [id, roll.score, ev.bandFor(roll.score, scale), managerComment, await resolveActorId(client, actor.user_id)],
+    [id, roll.score, roll.band, managerComment, actorId],
   );
   await emitEvent(client, { eventTypeKey: events.UPDATED, moduleKey: events.MODULE, entityRef: reviewRef(id), actorUserId: actor.user_id || null, payload: { status: "SUBMITTED", score: roll.score } });
-  await audit(client, { actorUserId: actor.user_id || null, action: "appraisal_review.submitted", moduleKey: events.MODULE, entityRef: reviewRef(id), before: review, after: rows[0] });
+  await audit(client, { actorUserId: actor.user_id || null, action: "appraisal_review.submitted", moduleKey: events.MODULE, entityRef: reviewRef(id), before: review, after: { ...rows[0], ...(own ? { own_record: true } : {}) } });
   return getReview(client, id);
+}
+
+/** The manager's comment, kept as it is written: it was lost on Close (PAY-21). */
+async function saveComment(client, { id, managerComment, actor = {} }) {
+  const review = await getReview(client, id);
+  if (!review) return null;
+  if (review.status !== "DRAFT") {
+    throw new AppError("INVALID_TRANSITION", `This review is already ${review.status.toLowerCase()}`, 422);
+  }
+  await mayEdit(client, review, actor);
+  const text = String(managerComment || "").trim() || null;
+  if (text === (review.manager_comment || null)) return review;
+  await client.query("UPDATE appraisal_review SET manager_comment = $2, updated_at = now() WHERE appraisal_review_id = $1", [id, text]);
+  await audit(client, { actorUserId: actor.user_id || null, action: "appraisal_review.commented", moduleKey: events.MODULE, entityRef: reviewRef(id), before: { manager_comment: review.manager_comment }, after: { manager_comment: text } });
+  return getReview(client, id);
+}
+
+/**
+ * Send a submitted review back to Draft, until the round is released.
+ *
+ * Figures the evidence supplied at submission go back to being a suggestion, so
+ * Score From Evidence can refresh them; a person's own ratings stay.
+ */
+async function sendBack(client, { id, actor = {} }) {
+  const review = await getReview(client, id);
+  if (!review) return null;
+  if (review.status !== "SUBMITTED" || !["OPEN", "SCORING"].includes(review.cycle_status)) {
+    const why = review.status === "DRAFT"
+      ? "This review is already a draft"
+      : "The person has been able to read this review since the round was released, so it can no longer go back to draft";
+    throw new AppError("INVALID_TRANSITION", why, 422);
+  }
+  const own = await mayEdit(client, review, actor, "approve");
+  await client.query(
+    `UPDATE appraisal SET rating = NULL, rated_at = NULL, rated_by = NULL
+      WHERE employee_id = $1 AND appraisal_cycle_id = $2 AND NOT is_calibrated`,
+    [review.employee_id, review.appraisal_cycle_id],
+  );
+  const { rows } = await client.query(
+    `UPDATE appraisal_review
+        SET status = 'DRAFT', overall_score = NULL, band = NULL, submitted_by = NULL, submitted_at = NULL, updated_at = now()
+      WHERE appraisal_review_id = $1 RETURNING *`,
+    [id],
+  );
+  await emitEvent(client, { eventTypeKey: events.UPDATED, moduleKey: events.MODULE, entityRef: reviewRef(id), actorUserId: actor.user_id || null, payload: { status: "DRAFT" } });
+  await audit(client, { actorUserId: actor.user_id || null, action: "appraisal_review.sent_back", moduleKey: events.MODULE, entityRef: reviewRef(id), before: review, after: { ...rows[0], ...(own ? { own_record: true } : {}) } });
+  return getReview(client, id);
+}
+
+/**
+ * Take somebody out of a round that has not been released: a leaver, or a
+ * person added by mistake. Their empty review otherwise had to be submitted
+ * before anybody else's could be released.
+ */
+async function removeFromRound(client, { id, actor = {} }) {
+  const review = await getReview(client, id);
+  if (!review) return null;
+  if (!["OPEN", "SCORING"].includes(review.cycle_status)) {
+    throw new AppError("INVALID_TRANSITION", "The round has been released, so this review stays on the person's record", 422);
+  }
+  const refs = review.lines.map((l) => `appraisal:${l.appraisal_id}`);
+  const { rows: paid } = await client.query(
+    "SELECT 1 FROM employee_earning WHERE source_ref = ANY($1) AND status <> 'PENDING' LIMIT 1", [refs],
+  );
+  if (paid.length) {
+    throw new AppError("REWARD_LOCKED", "A reward on this review has already been paid, so the review has to stay", 409);
+  }
+  await client.query("DELETE FROM employee_earning WHERE source_ref = ANY($1) AND status = 'PENDING'", [refs]);
+  await client.query("DELETE FROM appraisal WHERE employee_id = $1 AND appraisal_cycle_id = $2", [review.employee_id, review.appraisal_cycle_id]);
+  await client.query("DELETE FROM kpi_target WHERE employee_id = $1 AND appraisal_cycle_id = $2", [review.employee_id, review.appraisal_cycle_id]);
+  await client.query("DELETE FROM appraisal_review WHERE appraisal_review_id = $1", [id]);
+  await emitEvent(client, { eventTypeKey: events.UPDATED, moduleKey: events.MODULE, entityRef: cycleRef(review.appraisal_cycle_id), actorUserId: actor.user_id || null, payload: { removed_employee_id: review.employee_id } });
+  await audit(client, { actorUserId: actor.user_id || null, action: "appraisal_review.removed", moduleKey: events.MODULE, entityRef: reviewRef(id), before: review });
+  return { removed: true, appraisal_review_id: id, employee_name: review.employee_name };
 }
 
 /**
@@ -384,6 +557,91 @@ async function respond(client, { id, agree, comment = null, employeeId, actor = 
 }
 
 /**
+ * HR or the manager answers a disputed review, once, and it is Finalised
+ * (PAY-22). Until now nobody could: it stayed Disputed for good.
+ *
+ * The dispute stays on the record in the employee's words, with the answer
+ * beside it. Where the employee was right the answer may correct a rating; the
+ * overall score follows, and the audit line keeps both figures.
+ */
+async function answerDispute(client, { id, answer, ratings = [], actor = {} }) {
+  const review = await getReview(client, id);
+  if (!review) return null;
+  if (review.status !== "DISPUTED") {
+    throw new AppError("INVALID_TRANSITION", review.status === "FINALISED" ? "This disagreement has already been answered" : "Nobody has disagreed with this review", 422);
+  }
+  const own = await mayEdit(client, review, actor);
+  const text = String(answer || "").trim();
+  if (text.length < 3) {
+    throw new AppError("VALIDATION_ERROR", "Write an answer. The employee reads it", 422, { answer: ["Write an answer. The employee reads it."] });
+  }
+  const actorId = await resolveActorId(client, actor.user_id);
+  const lines = review.lines.map((l) => ({ ...l }));
+  const changed = [];
+  for (const r of ratings || []) {
+    const line = lines.find((l) => l.appraisal_id === r.appraisal_id);
+    if (!line) throw new AppError("NOT_FOUND", "That KPI is not part of this review", 404);
+    assertOnScale(r.rating, line);
+    if (Math.abs(Number(figureOf(line) ?? -1) - r.rating) < 0.005) continue;
+    changed.push({ appraisal_id: line.appraisal_id, metric: line.metric, from: figureOf(line), to: r.rating });
+    line.rating = r.rating;
+    await client.query(
+      "UPDATE appraisal SET rating = $3, is_calibrated = true, rated_at = now(), rated_by = $4 WHERE appraisal_id = $1 AND employee_id = $2",
+      [line.appraisal_id, review.employee_id, r.rating, actorId],
+    );
+  }
+  const roll = changed.length ? rollUp(lines) : { score: review.overall_score, band: review.band };
+  const { rows } = await client.query(
+    `UPDATE appraisal_review
+        SET status = 'FINALISED', dispute_answer = $2, dispute_answered_by = $3, dispute_answered_at = now(),
+            overall_score = $4, band = $5, updated_at = now()
+      WHERE appraisal_review_id = $1 AND status = 'DISPUTED' RETURNING *`,
+    [id, text, actorId, roll.score, roll.band],
+  );
+  if (!rows[0]) throw new AppError("INVALID_TRANSITION", "This disagreement has already been answered", 409);
+  await notify.tellAnswered(client, { review: { ...review, ...rows[0] }, answer: text, changed: changed.length, actor });
+  await emitEvent(client, { eventTypeKey: events.UPDATED, moduleKey: events.MODULE, entityRef: reviewRef(id), actorUserId: actor.user_id || null, payload: { status: "FINALISED", ratings_changed: changed.length } });
+  await audit(client, { actorUserId: actor.user_id || null, action: "appraisal_review.dispute_answered", moduleKey: events.MODULE, entityRef: reviewRef(id), before: review, after: { ...rows[0], ratings_changed: changed, ...(own ? { own_record: true } : {}) } });
+  return getReview(client, id);
+}
+
+/** A rating has to sit on its KPI's own scale. */
+function assertOnScale(rating, line) {
+  const scale = Number(line.scale_max) || ev.DEFAULT_SCALE;
+  if (typeof rating !== "number" || !Number.isFinite(rating) || rating < 0 || rating > scale) {
+    throw new AppError("VALIDATION_ERROR", `Rating must be between 0 and ${scale}`, 422, {
+      rating: [`A rating between 0 and ${scale}.`],
+    });
+  }
+}
+
+/**
+ * The figure a person reached, for a KPI scored from its target (PAY-18). No
+ * screen let anybody type it, so the source could never score. The suggestion
+ * follows at once; a rating a person gave stays theirs.
+ */
+async function setActual(client, { reviewId, appraisalId, actual, actor = {} }) {
+  const review = await getReview(client, reviewId);
+  if (!review) return null;
+  if (review.status !== "DRAFT") {
+    throw new AppError("INVALID_TRANSITION", `This review is already ${review.status.toLowerCase()}`, 422);
+  }
+  const line = review.lines.find((l) => l.appraisal_id === appraisalId);
+  if (!line) throw new AppError("NOT_FOUND", "That KPI is not part of this review", 404);
+  if (line.auto_source !== "kpi_attainment") {
+    throw new AppError("VALIDATION_ERROR", "This KPI is not scored from a figure you type", 422);
+  }
+  await mayEdit(client, review, actor);
+  const out = ev.scoreTarget(line, { actual, target: line.target_value });
+  await client.query(
+    "UPDATE appraisal SET actual_value = $3, ai_rating = $4, ai_evidence = $5, ai_scored_at = now() WHERE appraisal_id = $1 AND employee_id = $2",
+    [appraisalId, review.employee_id, actual, out.rating, working(out)],
+  );
+  await audit(client, { actorUserId: actor.user_id || null, action: "appraisal_review.actual_set", moduleKey: events.MODULE, entityRef: reviewRef(reviewId), before: { appraisal_id: appraisalId, actual_value: line.actual_value }, after: { appraisal_id: appraisalId, actual_value: actual, ai_rating: out.rating } });
+  return getReview(client, reviewId);
+}
+
+/**
  * The manager's own rating for one KPI line (10708).
  *
  * ── WHY THIS EXISTS SEPARATELY FROM SUBMIT ────────────────────────────────
@@ -414,14 +672,8 @@ async function rateLine(client, { reviewId, appraisalId, rating, comments = null
   const line = (review.lines || []).find((l) => l.appraisal_id === appraisalId);
   if (!line) throw new AppError("NOT_FOUND", "That KPI is not part of this review", 404);
 
-  if (rating !== null) {
-    const scale = Number(line.scale_max) || ev.DEFAULT_SCALE;
-    if (typeof rating !== "number" || !Number.isFinite(rating) || rating < 0 || rating > scale) {
-      throw new AppError("VALIDATION_ERROR", `Rating must be between 0 and ${scale}`, 422, {
-        rating: [`A rating between 0 and ${scale}.`],
-      });
-    }
-  }
+  if (rating !== null) assertOnScale(rating, line);
+  await mayEdit(client, review, actor);
 
   // The manager decides and the evidence is a suggestion, so disagreeing with
   // it needs a reason (owner, 5 Dec 2026). The reason is kept for HR; clearing
@@ -539,6 +791,6 @@ module.exports = {
   listCycles, getCycle, setCycleStatus, CYCLE_TRANSITIONS,
   gather, scoreEmployee,
   listReviews, getReview, upsertReview, submitReview, respond,
-  rateLine,
+  rateLine, setActual, saveComment, sendBack, removeFromRound, answerDispute,
   narrate, saveNarrative,
 };

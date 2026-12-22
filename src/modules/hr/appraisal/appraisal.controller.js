@@ -112,12 +112,13 @@ module.exports = {
       const ids = one
         ? [one]
         : (await c.query("SELECT employee_id FROM employee WHERE is_active ORDER BY employee_id")).rows.map((r) => r.employee_id);
-      const totals = { employees: 0, scored: 0, skipped: 0 };
+      const totals = { employees: 0, scored: 0, skipped: 0, submitted: 0 };
       for (const id of ids) {
         const r = await review.scoreEmployee(c, { cycleId, employeeId: id, actor: actor(req) });
         totals.employees += 1;
         totals.scored += r.scored;
         totals.skipped += r.skipped;
+        if (r.submitted) totals.submitted += 1;
       }
       return totals;
     });
@@ -138,6 +139,37 @@ module.exports = {
     })),
   submitReview: asyncHandler(async (req, res) => {
     const row = await req.tenantDb((c) => review.submitReview(c, { id: req.params.reviewId, managerComment: req.body.manager_comment ?? null, actor: actor(req) }));
+    if (!row) throw new AppError("NOT_FOUND", "Review not found", 404);
+    res.json({ data: row });
+  }),
+
+  /** The manager's comment on a draft review, saved as it is written. */
+  saveComment: asyncHandler(async (req, res) => {
+    const row = await req.tenantDb((c) => review.saveComment(c, { id: req.params.reviewId, managerComment: req.body.manager_comment, actor: actor(req) }));
+    if (!row) throw new AppError("NOT_FOUND", "Review not found", 404);
+    res.json({ data: row });
+  }),
+  /** The figure the person reached, on a KPI scored from its target. */
+  setActual: asyncHandler(async (req, res) => {
+    const row = await req.tenantDb((c) => review.setActual(c, { reviewId: req.params.reviewId, appraisalId: req.params.appraisalId, actual: req.body.actual_value, actor: actor(req) }));
+    if (!row) throw new AppError("NOT_FOUND", "Review not found", 404);
+    res.json({ data: row });
+  }),
+  /** HR or the manager answers a disputed review: once, and it is finalised. */
+  answerDispute: asyncHandler(async (req, res) => {
+    const row = await req.tenantDb((c) => review.answerDispute(c, { id: req.params.reviewId, answer: req.body.answer, ratings: req.body.ratings || [], actor: actor(req) }));
+    if (!row) throw new AppError("NOT_FOUND", "Review not found", 404);
+    res.json({ data: row });
+  }),
+  /** A submitted review goes back to draft, until the round is released. */
+  sendBack: asyncHandler(async (req, res) => {
+    const row = await req.tenantDb((c) => review.sendBack(c, { id: req.params.reviewId, actor: actor(req) }));
+    if (!row) throw new AppError("NOT_FOUND", "Review not found", 404);
+    res.json({ data: row });
+  }),
+  /** Take somebody out of a round that has not been released. */
+  removeFromRound: asyncHandler(async (req, res) => {
+    const row = await req.tenantDb((c) => review.removeFromRound(c, { id: req.params.reviewId, actor: actor(req) }));
     if (!row) throw new AppError("NOT_FOUND", "Review not found", 404);
     res.json({ data: row });
   }),
@@ -204,4 +236,6 @@ module.exports = {
     const row = await req.tenantDb((c) => service.recommendReward(c, { id: req.params.id, amount: req.body.amount, label: req.body.label || null, actor: actor(req) }));
     res.status(201).json({ data: row });
   }),
+  withdrawReward: asyncHandler(async (req, res) =>
+    res.json({ data: await req.tenantDb((c) => service.withdrawReward(c, { id: req.params.id, actor: actor(req) })) })),
 };
