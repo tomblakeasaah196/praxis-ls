@@ -995,6 +995,7 @@
         "list_payroll_deductions",
         "record_payroll_deduction",
         "update_payroll_deduction",
+        "cancel_payroll_deduction",
         "list_salary_advance_requests",
         "approve_salary_advance_request",
         "decline_salary_advance_request"
@@ -1012,6 +1013,8 @@
         "get_payroll_run",
         "compute_payroll",
         "set_payroll_status",
+        "cancel_payroll_run",
+        "correct_paid_payslip",
         "post_payroll_to_ledger"
       ],
       "title_fr": "Paie du mois"

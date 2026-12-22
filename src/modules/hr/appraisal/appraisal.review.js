@@ -105,7 +105,8 @@ async function assertWeights(client, cycleId) {
     "WEIGHTS_NOT_100",
     `The KPI weights must add up to 100 before scoring starts. Correct them for ${namesOf(said)}.`,
     422,
-    { people: wrong.map((p) => p.name).filter(Boolean) },
+    // Objects, not strings: a screen prints strings here as the message.
+    { people: wrong.filter((p) => p.name).map((p) => ({ name: p.name })) },
   );
 }
 
@@ -408,7 +409,7 @@ async function submitReview(client, { id, managerComment = null, actor = {} }) {
     const what = missing.length
       ? `Rate every KPI before submitting. Still without a rating: ${namesOf(missing.map((l) => l.metric))}`
       : "This review has no KPI to rate, so there is nothing to submit";
-    throw new AppError("RATINGS_MISSING", what, 422, { lines: missing.map((l) => l.metric) });
+    throw new AppError("RATINGS_MISSING", what, 422, { lines: missing.map((l) => ({ metric: l.metric })) });
   }
   // The human rating decides; the machine's suggestion is only used where no
   // human has given one. It becomes the rating here (PAY-25): left null, the
@@ -446,7 +447,7 @@ async function saveComment(client, { id, managerComment, actor = {} }) {
   const text = String(managerComment || "").trim() || null;
   if (text === (review.manager_comment || null)) return review;
   await client.query("UPDATE appraisal_review SET manager_comment = $2, updated_at = now() WHERE appraisal_review_id = $1", [id, text]);
-  await audit(client, { actorUserId: actor.user_id || null, action: "appraisal_review.commented", moduleKey: events.MODULE, entityRef: reviewRef(id), before: { manager_comment: review.manager_comment }, after: { manager_comment: text } });
+  await audit(client, { actorUserId: actor.user_id || null, action: "appraisal_review.updated", moduleKey: events.MODULE, entityRef: reviewRef(id), before: { manager_comment: review.manager_comment }, after: { manager_comment: text } });
   return getReview(client, id);
 }
 
@@ -478,7 +479,7 @@ async function sendBack(client, { id, actor = {} }) {
     [id],
   );
   await emitEvent(client, { eventTypeKey: events.UPDATED, moduleKey: events.MODULE, entityRef: reviewRef(id), actorUserId: actor.user_id || null, payload: { status: "DRAFT" } });
-  await audit(client, { actorUserId: actor.user_id || null, action: "appraisal_review.sent_back", moduleKey: events.MODULE, entityRef: reviewRef(id), before: review, after: { ...rows[0], ...(own ? { own_record: true } : {}) } });
+  await audit(client, { actorUserId: actor.user_id || null, action: "appraisal_review.reopened", moduleKey: events.MODULE, entityRef: reviewRef(id), before: review, after: { ...rows[0], ...(own ? { own_record: true } : {}) } });
   return getReview(client, id);
 }
 

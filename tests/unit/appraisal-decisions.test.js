@@ -137,7 +137,7 @@ describe("starting Scoring", () => {
   it("is refused while anybody's weights do not add up to 100, and names them", async () => {
     const client = start([t("e-1", "Ama", 60), t("e-1", "Ama", 40), t("e-2", "Kofi", 70)]);
     await expect(review.setCycleStatus(client, { id: "c-1", status: "SCORING", actor: HR }))
-      .rejects.toMatchObject({ code: "WEIGHTS_NOT_100", message: expect.stringMatching(/Kofi \(70%\)/), details: { people: ["Kofi"] } });
+      .rejects.toMatchObject({ code: "WEIGHTS_NOT_100", message: expect.stringMatching(/Kofi \(70%\)/), details: { people: [{ name: "Kofi" }] } });
     expect(client.asked(/UPDATE appraisal_cycle/)).toHaveLength(0);
   });
 
