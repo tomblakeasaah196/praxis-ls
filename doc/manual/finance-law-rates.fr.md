@@ -19,7 +19,7 @@ regroupés par familles : TVA, retenues, impôt sur les sociétés, paie et autr
 **Payroll & Social** (« Paie & social »), contient CNPS, CFC, FNE, CAC, IRPP, RAV et TDL. La paie les y lit pour le mois
 qu'elle calcule.
 
-Vous pouvez aussi voir les taux de paie depuis [Human Capital · Payroll](/hr/payroll) : appuyez sur
+Vous pouvez aussi voir les taux de paie depuis [People & HR · Payroll](/hr/payroll) : appuyez sur
 **Rates** (« Taux »). La fenêtre liste chaque taux de paie en vigueur, le jour à partir duquel il s'applique
 et sa référence légale. Appuyez sur **History** (« Historique ») sur un taux pour voir ses versions
 précédentes avec leurs dates, par exemple `01/01/2026 to 31/12/2026`.

@@ -19,7 +19,7 @@ Every rate lives on one screen, [Master Data · Tax](/master/tax-jurisdictions),
 VAT, withholding, corporate tax, payroll and other taxes. The payroll family, **Payroll & Social**,
 holds CNPS, CFC, FNE, CAC, IRPP, RAV and TDL. Payroll reads them from there for the month it computes.
 
-You can also see the payroll rates from [Human Capital · Payroll](/hr/payroll): press **Rates**. It lists
+You can also see the payroll rates from [People & HR · Payroll](/hr/payroll): press **Rates**. It lists
 each payroll rate in force, the day it applies from and its legal reference. Press **History** on a rate
 to see its earlier versions with their dates, for example `01/01/2026 to 31/12/2026`.
 

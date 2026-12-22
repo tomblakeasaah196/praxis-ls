@@ -1106,7 +1106,7 @@ Le tableau affiche 25 jours à la fois. Appuyez sur **Next** et **Previous** pou
 
 ### Les rappels de pointage {#ws-my-hr-clock-reminders}
 
-Le produit vous rappelle de pointer au début et à la fin de votre journée de travail, dans le fuseau horaire de votre lieu de travail. Rien n'est envoyé un week-end, un jour férié, un jour de repos ou un jour de congé approuvé.
+Le produit vous rappelle de pointer au début et à la fin de votre propre journée. Les heures sont les vôtres : les heures ouvrées de votre fiche, dans le fuseau horaire de votre lieu de travail. Rien n'est envoyé un week-end, un jour férié, un jour de repos ou un jour de congé approuvé.
 
 1. Au début de votre journée, une notification arrive sur chaque appareil sur lequel vous vous êtes connecté. Touchez-la et l'application s'ouvre, prête à enregistrer votre entrée.
 2. Avec l'application ouverte, une fenêtre couvre l'écran avec un seul bouton, **Clock In**. Elle ne peut pas être fermée : appuyez sur le bouton.
@@ -1221,7 +1221,8 @@ ancien, 25 à la fois.
 | À qui le tour | Sur une demande en attente, qui doit répondre, par exemple *Waiting for the line manager* (« En attente du responsable direct ») |
 | Les dates | Le premier et le dernier jour, et les jours ouvrés comptés, par exemple *21 Dec 2026 to 24 Dec 2026, 4 days* |
 | **Withdraw Request** (« Retirer la demande ») | Sur une demande à laquelle les RH n'ont pas encore répondu |
-| **Cancel Leave** (« Annuler le congé ») | Sur un congé approuvé dont le dernier jour n'est pas passé |
+| **Cancel Leave** (« Annuler le congé ») | Sur un congé approuvé qui n'a pas commencé |
+| **End Early** (« Terminer plus tôt ») | Sur un congé approuvé qui a commencé et n'est pas fini |
 
 [Vidéo : vos demandes de congé](video:ws2-your-hr@02:15)
 
@@ -1238,11 +1239,11 @@ ancien, 25 à la fois.
    **Leave cancelled** (« Congé annulé ») s'affiche, et les RH sont prévenues. Appuyez sur **Keep Request**
    (« Garder la demande ») ou **Keep Leave** (« Garder le congé ») pour ne rien changer.
 
-Un congé déjà commencé se termine plus tôt. Appuyez sur **Cancel Leave** : la fenêtre indique **End this
-leave early?** (« Terminer ce congé plus tôt ? »). Tapez la raison dans **Reason for Ending It** (« Motif de la
-fin anticipée ») et appuyez sur **End Early** (« Terminer plus tôt »). Les jours déjà pris restent pris, et
-seuls les jours restants reviennent, celui d'aujourd'hui compris. La demande affiche alors **Ended early**
-(« Terminé plus tôt »), avec les dates qui avaient été approuvées.
+Sur un congé déjà commencé, le bouton est **End Early** (« Terminer plus tôt »). Appuyez dessus, tapez la
+raison dans **Reason for Ending It** (« Motif de la fin anticipée »), puis appuyez de nouveau sur **End
+Early**. **Leave ended early** (« Congé écourté ») s'affiche. Les jours déjà pris restent pris, et seuls les
+jours restants reviennent, celui d'aujourd'hui compris. La demande affiche alors **Ended early** (« Terminé
+plus tôt »), avec les dates qui avaient été approuvées.
 
 [Vidéo : retirer ou annuler un congé](video:ws2-your-hr@02:48)
 
@@ -1421,7 +1422,7 @@ vous y répondez.
 | Élément | Ce qu'il affiche |
 |---|---|
 | La campagne | Son nom, par exemple *Annual review 2026* |
-| L'étape | **Open** (« Ouvert ») (notez-vous), **Scoring** (votre responsable note, vos notes sont verrouillées), **Released** (« Libéré ») ou **Closed** (« Clôturé »). Une fois publiée : **Needs Your Answer** (« Attend votre réponse ») tant que vous n'avez pas répondu, puis **Acknowledged** ou **Disputed**, et **Finalised** quand les RH la clôturent |
+| L'étape | **Open** (« Ouvert ») (notez-vous), **Scoring** (votre responsable note, vos notes sont verrouillées), **Released** (« Libéré ») ou **Closed** (« Clôturé »). Une fois publiée : **Needs Your Answer** (« Attend votre réponse ») tant que vous n'avez pas répondu, puis **Acknowledged** ou **Disputed**, et **Finalised** une fois que votre désaccord a reçu une réponse |
 | La note | Votre note globale et votre niveau, une fois publiés |
 | **Metric** (« Mesure ») | Chaque indicateur sur lequel vous êtes noté. Un indicateur chiffré affiche sa **Target** (« Objectif ») avec son unité, par exemple *Target 1 hour* (« Objectif 1 heure ») ou *Target 80 %* (« Objectif 80 % »). Un indicateur en texte affiche ce qui est attendu, par exemple *Keeps clients informed of every delay* (« Informe les clients de chaque retard »), et votre responsable le note à la main |
 | **Weight** (« Poids ») | Le poids de l'indicateur dans la note globale |
@@ -1454,7 +1455,9 @@ Votre responsable voit vos notes dès que la notation commence. À partir de là
    pas d'accord.
 4. Appuyez sur **I Acknowledge This** pour accepter l'évaluation, ou sur **I Disagree** pour la contester.
    **I Disagree** ne fonctionne qu'une fois que vous avez tapé la raison.
-5. L'évaluation affiche **Acknowledged** ou **Disputed**, et ce que vous avez dit. Les RH le lisent.
+5. L'évaluation affiche **Acknowledged** ou **Disputed**, et ce que vous avez dit. Si vous n'êtes pas
+   d'accord, les RH et la personne qui a rédigé l'évaluation en sont informés. Leur réponse s'affiche sur l'évaluation, avec les
+   notes éventuellement corrigées.
 
 > **Important:** Vous ne répondez qu'une fois à une évaluation. Votre réponse ne peut pas être modifiée
 > ensuite.
@@ -1467,7 +1470,6 @@ Votre responsable voit vos notes dès que la notation commence. À partir de là
 |---|---|---|
 | Performance reviews are not turned on for your company. | Votre entreprise n'utilise pas les évaluations. | Rien. |
 | Self-assessment is closed for this round | La notation a commencé, vos notes sont donc verrouillées. | Rien. |
-| Rating must be between 0 and 5 | Le nombre est en dehors de l'échelle. | Tapez un nombre compris dans l'échelle. |
 | Say why you disagree | Vous avez contesté l'évaluation sans donner de raison. | Tapez la raison, puis appuyez sur **I Disagree**. |
 | You have already acknowledged this review | Vous y avez déjà répondu. | Rien. |
 | This review has not been released yet | Les notes de votre responsable ne sont pas encore publiées. | Attendez qu'elles le soient. |

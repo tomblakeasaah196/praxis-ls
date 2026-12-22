@@ -371,6 +371,20 @@ describe("the Help Center pictures' ground", () => {
     expect(Object.keys(time.NOVEMBER).filter((k) => !CAST[k])).toEqual([]);
   });
 
+  // The payroll pictures read three companies at three different steps, and the review ones a round being
+  // scored and a disagreement to answer: none of it is in the sandbox seed.
+  it("grounds the payrolls, the deductions and the review rounds before any picture is taken", () => {
+    const src = fs.readFileSync(path.join(__dirname, "../../scripts/guide/shoot.js"), "utf8");
+    const prepare = src.slice(src.indexOf("if (opts.prepare) {"));
+    expect(prepare.slice(0, prepare.indexOf("\n  }\n"))).toMatch(/pay-ground"\)\.ensurePayData\(/);
+    const pay = require("../../scripts/video/pay-ground");
+    expect(Object.keys(pay.SALARIES).filter((k) => !CAST[k])).toEqual([]);
+    expect(pay.REQUESTS.some((r) => r.signed)).toBe(true);
+    expect(pay.REQUESTS.some((r) => !r.signed)).toBe(true);
+    expect(pay.DEDUCTIONS.length).toBeGreaterThan(3);
+    expect(Object.keys(pay.ROUNDS)).toEqual(["scoring", "released"]);
+  });
+
   // The Master Data parties pictures read a complete client and supplier with verified scans, a draft,
   // the company's VAT registration and filing calendar, and a LIVE change waiting for the CEO. None of
   // it is in the sandbox seed, so a copy that skipped this ground shows empty tabs and no approval card.
