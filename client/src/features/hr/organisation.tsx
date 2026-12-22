@@ -713,7 +713,8 @@ function DroppedPersonDialog({
   const toDept = move.onto === "dept" ? chart.departments.find((d) => d.scope_id === move.to) : undefined;
   const head = headToFollow(chart, p, toDept?.scope_id ?? null);
 
-  const title = toBoss
+  // The question in full, both names, where it can wrap: a title is one line.
+  const question = toBoss
     ? tv("Make {{manager}} {{name}}'s manager?", { manager: toBoss.full_name, name: p.full_name })
     : toDept
       ? tv("Move {{name}} to {{department}}?", { name: p.full_name, department: toDept.name })
@@ -737,7 +738,7 @@ function DroppedPersonDialog({
     <Dialog
       open
       onClose={onClose}
-      title={title}
+      title={move.onto === "person" ? tr("Change Manager") : tr("Change Department")}
       footer={
         <>
           <Button variant="outline" onClick={onClose}>
@@ -750,6 +751,7 @@ function DroppedPersonDialog({
       }
     >
       <div className="space-y-3 text-sm">
+        <p className="font-medium text-foreground">{question}</p>
         <p>{now || tr("Their employee record changes too.")}</p>
         {head && <FollowHead head={head} checked={followHead} onChange={setFollowHead} />}
       </div>

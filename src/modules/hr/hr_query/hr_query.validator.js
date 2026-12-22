@@ -26,4 +26,12 @@ const mw = (k) => (req, _res, next) => {
   return next();
 };
 
-module.exports = { create: mw("create"), update: mw("update"), respond: mw("respond"), close: mw("close"), answer: mw("answer"), schemas };
+/** GET /hr/queries/deadline: whose working week to read, or nobody's. */
+const deadlineQuery = hrDiscipline.employeeRef.partial();
+function deadline(req, _res, next) {
+  const p = deadlineQuery.safeParse({ employee_id: req.query.employee_id || undefined });
+  if (!p.success) return next(new AppError("VALIDATION_ERROR", "Invalid query", 422, p.error.flatten().fieldErrors));
+  return next();
+}
+
+module.exports = { deadline, create: mw("create"), update: mw("update"), respond: mw("respond"), close: mw("close"), answer: mw("answer"), schemas };

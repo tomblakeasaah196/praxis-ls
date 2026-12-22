@@ -167,7 +167,7 @@ describe("TemplatesDialog", () => {
     expect(await screen.findByText("Drivers")).toBeInTheDocument();
     expect(screen.getByText("Driver")).toBeInTheDocument();
     expect(screen.getByText("Deliveries (1 hour)")).toBeInTheDocument();
-    expect(screen.getByText("Seeded")).toBeInTheDocument();
+    expect(screen.getByText("Built In")).toBeInTheDocument();
   });
 
   it("will not save a template for nobody or with weights short of 100, and saves one with a job title", async () => {

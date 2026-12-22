@@ -2,12 +2,12 @@
   "generated_by": "scripts/check-api-contract.js",
   "api_version": "v1",
   "modules_mounted": 145,
-  "route_count": 2312,
+  "route_count": 2314,
   "tiers": {
     "public": 111,
     "self-scoped": 206,
     "pick-list": 15,
-    "gated": 1980
+    "gated": 1982
   },
   "routes": {
     "DELETE /api/platform/escalation/rules/:id": {
@@ -3331,6 +3331,12 @@
       "tier": "gated"
     },
     "GET /api/tenant/hr/queries/:id": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "GET /api/tenant/hr/queries/deadline": {
       "auth": true,
       "rbac": true,
       "validated": false,
@@ -12572,6 +12578,12 @@
       "tier": "gated"
     },
     "POST /api/tenant/sops/:id/render": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "POST /api/tenant/sops/:id/versions": {
       "auth": true,
       "rbac": true,
       "validated": false,

@@ -935,6 +935,8 @@ export function RunView({
   const waiting = d.status === "SUBMITTED" && d.pending_approval ? d.pending_approval : null;
   const offered = actionsFor(d.status)
     .filter((a) => !(waiting && (a.to === "APPROVED" || a.to === "REJECTED")))
+    // A company payroll cannot prepare is refused every time: not offered.
+    .filter((a) => !(a.kind === "compute" && d.blocked?.code === "PAYROLL_COUNTRY"))
     .filter((a) =>
       can(a.kind === "compute" ? "edit" : transitionActions.actionFor(transitionActions.payrollStatus, a.to)),
     );

@@ -388,6 +388,18 @@ export function startUpdateWatch(): () => void {
 
 /* ── Applying ───────────────────────────────────────────────────────────── */
 
+/**
+ * Ask the RUNNING worker to drop its background download (public/sw-warm.js).
+ *
+ * A browser hands over to a new worker only once the old one has finished what
+ * it is doing, and the old one could be fetching the rest of its build for
+ * minutes. The hand-over missed the backstop below and the page reloaded into
+ * the version it was leaving: "I press Update and nothing changes".
+ */
+function stopWarming(reg: ServiceWorkerRegistration | undefined): void {
+  reg?.active?.postMessage({ type: "PRAXIS_WARM_STOP" });
+}
+
 /** How long to wait for a PARKED build to take control before reloading anyway. */
 const TAKEOVER_BACKSTOP_MS = 1500;
 
@@ -473,6 +485,7 @@ export function applyPendingUpdate(): void {
         if (parked.state === "activating" || parked.state === "activated")
           reload();
       });
+      stopWarming(reg);
       parked.postMessage({ type: "SKIP_WAITING" });
     })
     .catch(() => reload());
@@ -514,8 +527,10 @@ export function reloadIntoNewestBuild(): void {
     // newest shell, so a plain reload lands on it.
     if (!next) return reload();
     const step = () => {
-      if (next.state === "installed") next.postMessage({ type: "SKIP_WAITING" });
-      else if (next.state === "activating" || next.state === "activated") reload();
+      if (next.state === "installed") {
+        stopWarming(reg);
+        next.postMessage({ type: "SKIP_WAITING" });
+      } else if (next.state === "activating" || next.state === "activated") reload();
       else if (next.state === "redundant") reload();
     };
     next.addEventListener?.("statechange", step);

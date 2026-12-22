@@ -176,6 +176,17 @@ describe("what the record says is coming", () => {
     expect(screen.queryByRole("button", { name: "They Are Staying" })).not.toBeInTheDocument();
   });
 
+  it("promises to close and to end only what there is", async () => {
+    const leaving = { terminated_on: "2026-12-31", termination_reason: "RESIGNATION", leaving_close_login: true, leaving_end_contract: true };
+    const a = note(leaving);
+    expect(await screen.findByText(/ends their contract/)).toBeInTheDocument();
+    a.unmount();
+    getLeavingPreview.mockResolvedValue({ ...PREVIEW, logins: [], contracts: [] });
+    note(leaving);
+    await waitFor(() => expect(screen.queryByText(/ends their contract/)).not.toBeInTheDocument());
+    expect(screen.queryByText(/closes their login/)).not.toBeInTheDocument();
+  });
+
   it("shows nothing for somebody at work", () => {
     note({});
     expect(screen.queryByText(/on \d\d\//)).not.toBeInTheDocument();

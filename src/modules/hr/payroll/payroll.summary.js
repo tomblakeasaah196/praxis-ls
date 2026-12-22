@@ -121,6 +121,7 @@ const day = (d) => (d instanceof Date ? d.toISOString().slice(0, 10) : d ? Strin
 function leftOff(rows, { entityId, to, previous = {} }) {
   return (rows || []).map((e) => {
     const base = { employee_id: e.employee_id, employee_name: e.full_name, staff_no: e.staff_no || null, paid_before: !!previous[e.employee_id] };
+    if (!e.entity_id && e.status === "ACTIVE") return { ...base, reason: "NO_COMPANY", on: null };
     if (e.entity_id !== entityId) return { ...base, reason: "OTHER_COMPANY", on: null };
     if (e.status === "TERMINATED") return { ...base, reason: "LEFT", on: day(e.terminated_on) };
     if (e.status === "SUSPENDED") return { ...base, reason: "SUSPENDED", on: day(e.suspended_on) };

@@ -160,6 +160,16 @@ describe("raising a query", () => {
       expect.objectContaining({ url: "/workspace/my-hr?tab=discipline" }));
   });
 
+  test("never proposes a day the person does not work: a holiday moves it on", async () => {
+    const calendar = require("../../src/modules/hr/leave_allowance/leave.calendar");
+    const { answerBy } = require("../../src/modules/hr/hr_discipline/hr_discipline.deadline");
+    const spy = jest.spyOn(calendar, "workingDayOf").mockResolvedValue((iso) => !["2026-12-25", "2026-12-26", "2026-12-27"].includes(iso));
+    // Asked on the 22nd in the evening: 48 hours lands on Christmas, a Friday.
+    const due = await answerBy(client(), { employeeId: EMP, timeZone: "Africa/Douala", now: new Date("2026-12-22T18:00:00Z") });
+    expect(due).toBe("2026-12-28T16:00:00.000Z");
+    spy.mockRestore();
+  });
+
   test("keeps a deadline the query set itself", async () => {
     const row = await queries.create(client(), {
       data: { employee_id: EMP, subject: "Late", body: "Why?", due_at: "2026-12-05T17:00:00.000Z" }, actor: HR,

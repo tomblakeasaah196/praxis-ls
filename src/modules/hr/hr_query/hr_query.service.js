@@ -22,6 +22,7 @@ const reconcile = require("../attendance/attendance.reconcile");
 const { localDate } = require("../attendance/attendance.rules");
 const { dayFirst } = require("../attendance/attendance.text");
 const prepared = require("../hr_sanction/hr_sanction.prepared");
+const { answerBy } = require("../hr_discipline/hr_discipline.deadline");
 const repo = require("./hr_query.repo");
 const events = require("./hr_query.events");
 
@@ -86,10 +87,15 @@ async function lockForSomeoneElse(client, id, actor, what) {
   return row;
 }
 
+/** The deadline the form proposes, and the one a query raised without one gets. */
+async function deadline(client, { employeeId = null } = {}) {
+  return { due_at: await answerBy(client, { employeeId, timeZone: await reconcile.timezoneOf(client) }) };
+}
+
 /**
  * Raise a query. The issuer is stamped from the caller. The answer deadline, when
  * the form leaves it empty, is the end of the working day that leaves the
- * employee 48 hours (owner, 4 Dec 2026).
+ * employee 48 hours (owner, 4 Dec 2026), holidays included (`deadline`).
  */
 async function create(client, { data, actor }) {
   // DATA 2.4: issued_by is REFERENCES app_user(user_id); a live user id raises
@@ -97,7 +103,7 @@ async function create(client, { data, actor }) {
   const row = await base.create(client, {
     data: {
       ...data,
-      due_at: data.due_at || hrDiscipline.defaultDueAt(new Date(), { timeZone: await reconcile.timezoneOf(client) }).toISOString(),
+      due_at: data.due_at || (await deadline(client, { employeeId: data.employee_id })).due_at,
       issued_by: await resolveActorId(client, actor.user_id),
     },
     actor,

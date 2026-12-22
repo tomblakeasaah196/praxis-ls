@@ -407,7 +407,9 @@ const PAYSLIP = {
 
     const family = [
       e.marital_status ? t(MARITAL[e.marital_status] || { fr: e.marital_status, en: e.marital_status }) : "",
-      Number(e.dependent_children) > 0 ? `${e.dependent_children} ${t(L("enfant(s)", "child(ren)"))}` : "",
+      Number(e.dependent_children) > 0
+        ? `${e.dependent_children} ${t(Number(e.dependent_children) === 1 ? L("enfant", "child") : L("enfants", "children"))}`
+        : "",
     ].filter(Boolean).join(", ");
     const contract = e.contract && typeof e.contract === "object" ? t(e.contract) : e.contract;
     const since = seniority(e.hired_on, to, lang);

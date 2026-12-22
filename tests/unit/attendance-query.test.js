@@ -144,12 +144,14 @@ describe("telling the person they have a question to answer (TIM-12)", () => {
   it("gives until the end of a working day, not three in the morning (TIM-46)", async () => {
     jest.useFakeTimers().setSystemTime(new Date("2026-08-19T02:00:00Z")); // Wednesday, 03:00 Douala
     try {
-      const query = jest.fn(async () => ({ rows: [{ inserted: false }] }));
+      // No calendar on file, so the ordinary Monday to Friday week.
+      const query = jest.fn(async (sql) => ({ rows: /INSERT INTO hr_query/.test(sql) ? [{ inserted: false }] : [] }));
       await upsertAutoQuery({ query }, {
         employeeId: "e1", workDate: "2026-08-18", rule: { ...LATENESS, query_due_days: 3 }, source: "RECONCILE", minutesLate: 90, timeZone: "Africa/Douala",
       });
       // Three days on is Saturday, so Monday at 17:00 in Douala.
-      expect(query.mock.calls[0][1][4]).toBe("2026-08-24T16:00:00.000Z");
+      const [, params] = query.mock.calls.find(([sql]) => /INSERT INTO hr_query/.test(sql));
+      expect(params[4]).toBe("2026-08-24T16:00:00.000Z");
     } finally {
       jest.useRealTimers();
     }

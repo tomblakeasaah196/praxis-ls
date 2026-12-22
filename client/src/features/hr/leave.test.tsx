@@ -244,6 +244,17 @@ describe("the leave queue", () => {
     expect(cancelLeave).toHaveBeenCalledWith("r1", "Plans changed", "UNTAKEN");
   });
 
+  it("ends leave that is under way early, and does not call that cancelling", async () => {
+    listLeave.mockResolvedValue([{ ...REQUEST, status: "APPROVED", starts_on: "2020-08-03", ends_on: "2099-08-07" }]);
+    renderScreen(<LeavePage />, {});
+
+    await userEvent.click((await rowFor("Ada Mbarga")).getByRole("button", { name: /cancel|end/i }));
+    const dialog = await screen.findByRole("dialog", { name: "End leave early for Ada Mbarga?" });
+    await userEvent.type(within(dialog).getByRole("textbox", { name: "Reason for Ending It" }), "Called back");
+    await userEvent.click(within(dialog).getByRole("button", { name: "End Early" }));
+    expect(cancelLeave).toHaveBeenCalledWith("r1", "Called back", "UNTAKEN");
+  });
+
   it("cancels leave that is over only when it was never taken (TIM-07)", async () => {
     listLeave.mockResolvedValue([{ ...REQUEST, status: "APPROVED", starts_on: "2020-08-03", ends_on: "2020-08-07" }]);
     renderScreen(<LeavePage />, {});

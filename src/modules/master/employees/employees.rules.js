@@ -253,7 +253,7 @@ const REQUIRED_DOCUMENT_CODES = [
   { code: "EMP_ID_CARD", label: "ID card / passport", severity: "required" },
   {
     code: DRIVER_LICENCE_CODE,
-    label: "Driving licence (number and validity)",
+    label: "Driving licence (number, issue and expiry dates)",
     severity: "required",
     when: "is_driver",
     needs: DRIVER_LICENCE_FIELDS,

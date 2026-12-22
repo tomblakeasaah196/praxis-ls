@@ -46,12 +46,13 @@ const byName = (a: { full_name: string }, b: { full_name: string }) =>
 
 /**
  * The mark beside somebody who is on the chart and not at work (PEO-25):
- * suspended, or hired with a first day still to come. "" for everybody else.
+ * suspended, or hired with a first day still to come (`not_started`: somebody
+ * already Active can have one too). "" for everybody else.
  * The words are dictionary keys, so the caller passes them through `tr`.
  */
-export function standing(p: Pick<OrgPerson, "status">): "" | "Suspended" | "Not Started" {
+export function standing(p: Pick<OrgPerson, "status" | "not_started">): "" | "Suspended" | "Not Started" {
   if (p.status === "SUSPENDED") return "Suspended";
-  return p.status === "PENDING" ? "Not Started" : "";
+  return p.status === "PENDING" || p.not_started ? "Not Started" : "";
 }
 
 /**

@@ -53,7 +53,7 @@ import { useDebounced } from "@/lib/use-debounced";
 import { Pagination } from "@/components/ui/pagination";
 import { PAGE_SIZE } from "./my-hr-paged-state";
 import { money, dateFmt, enumLabel } from "@/lib/format";
-import { periodLabel } from "./payroll-shared";
+import { countryText, periodLabel } from "./payroll-shared";
 import * as api from "@/lib/hr-api";
 import { EmployeeWizard } from "./employee-wizard";
 import { DepartureNote, EmployeeLifecycleActions } from "./employee-lifecycle";
@@ -321,7 +321,7 @@ export function ProfilePanel({ e }: { e: api.Employee }) {
           <Fact label={tr("Place of birth")} value={e.place_of_birth} />
           <Fact label={tr("Father's name")} value={e.father_name} />
           <Fact label={tr("Mother's name")} value={e.mother_name} />
-          <Fact label={tr("Nationality")} value={e.nationality} />
+          <Fact label={tr("Nationality")} value={e.nationality && countryText(e.nationality)} />
           <Fact
             label={tr("Marital status")}
             value={e.marital_status && tr(enumLabel(e.marital_status))}

@@ -26,6 +26,8 @@ function why(p: LeftOffRun): string {
       return tr("Pending, no start date on file");
     case "STARTS_LATER":
       return tv("Starts on {{date}}", { date: date || "" });
+    case "NO_COMPANY":
+      return tr("No company on their record, so no payroll pays them");
     default:
       return tr("Now under another company");
   }

@@ -28,6 +28,13 @@
  * a tab on it has asked for in the last KEEP_MS, plus the server's newest (so
  * the next version opens offline once the person updates), and deletes the
  * rest. Each later version adds only the files that changed.
+ *
+ * IT GIVES WAY TO AN UPDATE (22/12/2026). A browser lets a new version take
+ * over only when the running worker has nothing left to do, so a download in
+ * progress held the update back and the Update button reloaded into the old
+ * version. The page sends `{ type: "PRAXIS_WARM_STOP" }` before it hands over
+ * (lib/pwa-update.ts): the files under way are dropped, and the next page load
+ * asks for them again.
  */
 (function () {
   var CACHE = "praxis-assets";
@@ -39,9 +46,11 @@
   var BUILD = /^\/assets\/[A-Za-z0-9_-][A-Za-z0-9._-]*\.js$/;
   var running = null;
   var queued = [];
+  /** Aborted by PRAXIS_WARM_STOP; a later request to warm starts a new one. */
+  var halt = new AbortController();
 
-  function fetchList(url) {
-    return fetch(url, { cache: "no-store", credentials: "same-origin" }).then(function (r) {
+  function fetchList(url, signal) {
+    return fetch(url, { cache: "no-store", credentials: "same-origin", signal: signal }).then(function (r) {
       if (!r.ok) throw new Error("asset list " + r.status);
       return r.json();
     }).then(function (list) {
@@ -81,9 +90,9 @@
    * offline) and the server's newest. A page that names no build (a build
    * from before 16/12/2026) gets the newest only, as before.
    */
-  function freshLists(build, stored) {
+  function freshLists(build, stored, signal) {
     var asks = [
-      fetchList("/asset-list.json").then(function (files) {
+      fetchList("/asset-list.json", signal).then(function (files) {
         return { key: NEWEST, files: files };
       }, function () {
         var had = stored.builds[NEWEST];
@@ -91,7 +100,7 @@
       }),
     ];
     if (build && BUILD.test(build)) {
-      asks.push(fetchList(listUrlFor(build)).then(function (files) {
+      asks.push(fetchList(listUrlFor(build), signal).then(function (files) {
         return { key: build, files: files };
       }, function () {
         var had = stored.builds[build];
@@ -102,9 +111,13 @@
   }
 
   function warm(build, now) {
+    var signal = halt.signal;
+    if (signal.aborted) return Promise.resolve();
     return caches.open(CACHE).then(function (cache) {
       return readLists(cache, now).then(function (stored) {
-        return freshLists(build, stored).then(function (fresh) {
+        return freshLists(build, stored, signal).then(function (fresh) {
+          // Stopped before the lists were in: nothing to add, and nothing to judge what to delete by.
+          if (signal.aborted) return undefined;
           var builds = {};
           // What other tabs asked for within the week stays; older goes.
           Object.keys(stored.builds).forEach(function (key) {
@@ -133,11 +146,11 @@
             var todo = Array.from(new Set(warmNow)).filter(function (u) { return !have.has(u); });
             var i = 0;
             function step() {
-              if (i >= todo.length) return Promise.resolve();
+              if (i >= todo.length || signal.aborted) return Promise.resolve();
               var chunk = todo.slice(i, i + BATCH);
               i += BATCH;
               return Promise.all(chunk.map(function (u) {
-                return fetch(u, { credentials: "same-origin" }).then(function (r) {
+                return fetch(u, { credentials: "same-origin", signal: signal }).then(function (r) {
                   if (r.ok) return cache.put(u, r);
                   return undefined;
                 }).catch(function () { return undefined; });
@@ -163,7 +176,13 @@
   }
 
   self.addEventListener("message", function (event) {
+    if (event.data && event.data.type === "PRAXIS_WARM_STOP") {
+      queued = [];
+      halt.abort();
+      return;
+    }
     if (!event.data || event.data.type !== "PRAXIS_WARM") return;
+    if (halt.signal.aborted) halt = new AbortController();
     var build = typeof event.data.build === "string" ? event.data.build : null;
     if (queued.indexOf(build) < 0) queued.push(build);
     var done = next();

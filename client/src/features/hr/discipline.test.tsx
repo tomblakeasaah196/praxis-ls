@@ -254,6 +254,13 @@ describe("a lateness case", () => {
     await user.click(within(form).getByRole("button", { name: "Send Query" }));
     expect(await within(form).findByText("Choose the employee")).toBeInTheDocument();
   });
+
+  it("proposes the deadline the server worked out, holidays included", async () => {
+    const user = openCase("/hr/discipline", { "/hr/queries/deadline": { due_at: "2026-12-28T16:00:00Z" } });
+    await user.click(await screen.findByRole("button", { name: "New Query" }));
+    const form = await screen.findByRole("dialog");
+    expect(await within(form).findByDisplayValue(/28\/12\/2026/)).toBeInTheDocument();
+  });
 });
 
 describe("one tab where there were two", () => {

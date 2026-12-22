@@ -53,7 +53,7 @@ async function assertCountry(client, entityId) {
       "PAYROLL_COUNTRY",
       `Praxis prepares payroll only for companies in Cameroon. ${e.legal_name} is in ${countryName(country)}, where other contributions and taxes apply.`,
       422,
-      { country },
+      { country, company: e.legal_name },
     );
   }
 }

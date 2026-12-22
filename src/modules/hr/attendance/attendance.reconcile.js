@@ -667,7 +667,8 @@ async function daysFor(client, { employeeId = null, employeeIds = null, departme
             ce.legal_name AS entity_name,
             r.name AS rule_name, r.code AS rule_code,
             r.sop_document_id, s.title AS sop_title,
-            lt.name AS leave_type_name,
+            -- A day HR changed to something else is no longer that leave's day.
+            CASE WHEN d.corrected_status IS NULL OR d.corrected_status = 'ON_LEAVE' THEN lt.name END AS leave_type_name,
             al.latitude, al.longitude, al.within_geofence, al.location_source,
             al.geo_label, al.distance_m, al.device_trusted,
             dev.label AS device_label

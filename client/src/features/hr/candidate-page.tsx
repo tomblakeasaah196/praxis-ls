@@ -387,7 +387,10 @@ export function CandidatePage() {
           reloadKey={bump}
           onSchedule={() => setDialog({ kind: "schedule" })}
           onEmailInvite={(interviewId) => setDialog({ kind: "email", key: "interview_invite", interviewId })}
-          onCandidateChanged={res.reload}
+          onCandidateChanged={() => {
+            res.reload();
+            interviews.reload();
+          }}
         />
       )}
       {activeTab === "mail" && (

@@ -724,6 +724,17 @@ function Pipeline({
   }
 
   async function vacStatus(status: string) {
+    // Closed is an ending (no transition leads out of it), so it is asked.
+    if (status === "CLOSED") {
+      const ok = await confirm({
+        title: tv("Close {{role}}?", { role: vacancy.title || tr("this role") }),
+        body: tr("The advert comes down and nobody else can apply or be added. The candidates and their files stay. A closed role cannot be reopened: to stop for a while, pause it."),
+        confirmLabel: tr("Close the Role"),
+        cancelLabel: tr("Keep It Open"),
+        destructive: true,
+      });
+      if (!ok) return;
+    }
     setBusy("vac:" + status);
     setError(null);
     try {
@@ -930,7 +941,7 @@ function Pipeline({
           >
             {tr("Scoring Criteria")}
           </Button>
-          {can("edit") && (
+          {can("edit") && vacancy.status !== "CLOSED" && (
             <Button size="sm" variant="outline" onClick={() => setAdding(true)}>
               {tr("Add Applicant")}
             </Button>

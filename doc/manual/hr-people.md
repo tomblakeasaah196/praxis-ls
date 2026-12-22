@@ -401,11 +401,12 @@ A clause marked **Statutory** follows the Labour Code. Praxis warns you when you
    - By email: press **Send for Signature** and choose the address. They read it and sign from a link, with
      a code sent to the same address. They need no account. The link lasts 7 days, and sending again
      replaces it.
-   - On paper: press **Print**, have it signed, then **Upload Signed Copy**.
+   - On paper: press **Print**, have it signed, then **Upload Signed Copy** and **Mark Signed**.
 4. When both have signed, the contract reads **Signed** and the signed copy is in the
    [Library](/library/documents).
 
-If it was signed on paper and you do not have the scan yet, use **Mark Signed** in **More Actions**.
+If it was signed on paper and you do not have the scan yet, press **Mark Signed** alone, and upload the
+copy later.
 
 ### Renew or Amend a Contract {#people-contract-renew needs="MOD-12 create"}
 

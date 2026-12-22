@@ -230,7 +230,7 @@ function NewRuleForm({ onClose, onSaved }: { onClose: () => void; onSaved: () =>
           </Field>
         </div>
 
-        <Field label={tr("SOP Clause It Enforces")} about={tr("A deduction an employee can trace to the handbook is a rule; one they cannot is a surprise.")}>
+        <Field label={tr("Procedure It Enforces")} about={tr("A deduction an employee can trace to the handbook is a rule; one they cannot is a surprise.")}>
           <Select value={f.sop_document_id} onChange={(e) => set("sop_document_id", e.target.value)}>
             <option value="">{tr("None yet")}</option>
             {(sops || []).map((d) => (
@@ -347,7 +347,7 @@ function RuleEditor({
               employee can trace to a document is a rule, one they cannot is a
               surprise. */}
           <Field
-            label={tr("SOP Clause This Enforces")}
+            label={tr("Procedure This Enforces")}
             className="sm:col-span-2"
             about={tr("Shown beside every charge this rule makes.")}
           >
@@ -594,11 +594,13 @@ export function HouseRulesView() {
           {shown.map((r) => (
             <div
               key={r.hr_rule_id}
-              className={cn("lux-card flex flex-col gap-2 p-4", !r.is_active && "opacity-70")}
+              className="lux-card flex flex-col gap-2 p-4"
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
+                {/* Off is muted by its words, never by dimming the card: a dimmed
+                    Turn On reads as a button that does not work. */}
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-sm font-semibold text-foreground">{r.name}</span>
+                  <span className={cn("text-sm font-semibold", r.is_active ? "text-foreground" : "text-muted-foreground")}>{r.name}</span>
                   <Pill tone={KIND_TONE[r.kind] || "mute"}>{tr(KIND_LABEL[r.kind] || r.kind)}</Pill>
                   <Pill tone={r.is_active ? "ok" : "mute"}>{r.is_active ? tr("On") : tr("Off")}</Pill>
                 </div>
@@ -625,7 +627,7 @@ export function HouseRulesView() {
                 )}
               </div>
               {r.description && <p className="text-xs text-muted-foreground">{r.description}</p>}
-              <p className="text-xs text-foreground">{effectLine(r)}</p>
+              <p className={cn("text-xs", r.is_active ? "text-foreground" : "text-muted-foreground")}>{effectLine(r)}</p>
               <p className="text-[11px] text-muted-foreground">
                 {r.sop_title ? (
                   tv("Enforces: {{title}}", { title: r.sop_title })
@@ -633,7 +635,7 @@ export function HouseRulesView() {
                   // Named as a gap rather than left blank: a rule that charges
                   // money with no document behind it is the one an employee
                   // will successfully contest.
-                  <span className="text-[rgb(var(--warn))]">{tr("No SOP clause linked")}</span>
+                  <span className="text-[rgb(var(--warn))]">{tr("No procedure linked")}</span>
                 )}
                 {r.auto_query && ` · ${tv(r.query_due_days === 1 ? "Asks the employee, {{n}} day to answer" : "Asks the employee, {{n}} days to answer", { n: num(r.query_due_days) })}`}
               </p>

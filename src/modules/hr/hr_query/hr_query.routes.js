@@ -4,7 +4,9 @@
  *   POST /hr/queries/:id/respond
  * HR admin (MOD-71 grant; CEO bypasses):
  *   GET/POST/GET:id/PATCH:id/DELETE:id, POST :id/close, POST :id/answer
- * The literal /mine is registered before /:id so it can't be captured as an id.
+ * GET /hr/queries/deadline is the answer date the New Query form proposes.
+ * The literals /mine and /deadline are registered before /:id so neither can be
+ * captured as an id.
  */
 "use strict";
 const express = require("express");
@@ -24,6 +26,7 @@ router.post("/:id/respond", validator.respond, controller.respond);
 // HR admin.
 router.get("/", requirePermission(M, "view"), controller.list);
 router.post("/", requirePermission(M, "create"), validator.create, controller.create);
+router.get("/deadline", requirePermission(M, "create"), validator.deadline, controller.deadline);
 router.get("/:id", requirePermission(M, "view"), controller.get);
 router.patch("/:id", requirePermission(M, "edit"), validator.update, controller.update);
 // Close with no sanction ("explanation accepted"). Sanctioning closes it too,

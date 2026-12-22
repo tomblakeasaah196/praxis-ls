@@ -32,6 +32,8 @@ export type OrgPerson = {
   /** ACTIVE, SUSPENDED or PENDING (a start date still to come). The chart
    *  marks the last two: see `standing` in organisation-model.ts. */
   status: string;
+  /** Active already, with a first day still to come. */
+  not_started?: boolean;
   /** Whether this person can sign in. Nobody is left off for lacking one. */
   has_account: boolean;
   scope_id: string | null;
