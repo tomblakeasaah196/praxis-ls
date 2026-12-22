@@ -17,19 +17,18 @@
  */
 "use strict";
 
-const { workSchedule } = require("@praxis/shared");
 const calendar = require("./attendance.calendar");
 const rules = require("./attendance.rules");
 
 const DEFAULT_START = "08:00";
 const DEFAULT_END = "17:00";
-const DAY_CODE = ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"];
 /** Arriving this long before a shift that starts after midnight is arriving
  *  for that shift, not for the day that is ending. */
 const EARLY_MINUTES = 3 * 60;
 /** Longer than this from start to end is not a shift: the start is the person's
  *  own and the end is somebody else's (the company closes at 17:00, they start
- *  at 22:00 and nobody typed when they finish). A normal day is assumed. */
+ *  at 22:00 and nobody typed when they finish). A normal day is assumed. Not
+ *  when both are one day of their own week, 06:00 to 21:00: HR wrote that. */
 const LONGEST_SHIFT = 14 * 60;
 const USUAL_SHIFT = 9 * 60;
 
@@ -43,6 +42,10 @@ function addDays(iso, n) {
   return `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}`;
 }
 
+/** This date's row in their own week, or null when their week does not decide it. */
+const ownDayOf = (emp, isoDate) =>
+  calendar.ownDay({ workDays: emp.work_days, schedule: emp.work_schedule, weekday: calendar.weekdayOf(isoDate) });
+
 /**
  * The end of somebody's working day, "HH:MM".
  *
@@ -54,13 +57,8 @@ function addDays(iso, n) {
 function endTimeFor({ emp = {}, isoDate, calendarDay = null }) {
   const own = calendar.hhmm(emp.expected_end_time);
   if (own) return own;
-  const hasDays = Array.isArray(emp.work_days) && emp.work_days.length > 0;
-  const week = hasDays ? null : workSchedule.normalise(emp.work_schedule);
-  const weekday = calendar.weekdayOf(isoDate);
-  if (week && weekday !== null) {
-    const day = week.days.find((d) => d.day === DAY_CODE[weekday]);
-    if (day && day.worked && calendar.hhmm(day.end)) return calendar.hhmm(day.end);
-  }
+  const day = ownDayOf(emp, isoDate);
+  if (day && day.worked && calendar.hhmm(day.end)) return calendar.hhmm(day.end);
   if (calendarDay && calendar.hhmm(calendarDay.closes_at)) return calendar.hhmm(calendarDay.closes_at);
   return DEFAULT_END;
 }
@@ -83,7 +81,11 @@ function shiftOn(ctx, emp, isoDate) {
   let end = endTimeFor({ emp, isoDate, calendarDay });
   const from = rules.parseHHMM(start);
   const length = (rules.parseHHMM(end) - from + 1440) % 1440 || 1440;
-  if (length > LONGEST_SHIFT) {
+  // Both ends from one row of their own week, and the same day: a long day HR
+  // entered. Past midnight it stays suspect (08:00 to 05:00 is a typo for 17:00).
+  const own = ownDayOf(emp, isoDate);
+  const written = !!own && own.worked && own.start === start && own.end === end && end > start;
+  if (length > LONGEST_SHIFT && !written) {
     const usual = (from + USUAL_SHIFT) % 1440;
     end = `${pad(Math.floor(usual / 60))}:${pad(usual % 60)}`;
   }

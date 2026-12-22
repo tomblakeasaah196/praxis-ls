@@ -41,7 +41,7 @@
  * A LATE row is not on its own proof that the day was owed as work: the
  * reconciler writes one against a punch, and PR1's whole point is that whether
  * a Saturday was a working day is the CALENDAR's answer (employee override →
- * entity calendar → tenant weekend), never the status's. A yard that opens on
+ * their own week → entity calendar → tenant weekend), never the status's. A yard that opens on
  * Saturday and an office that does not produce identical `LATE` rows. So every
  * candidate day is put back through `attendance.calendar` before it counts,
  * and a holiday is dropped for the same reason.
