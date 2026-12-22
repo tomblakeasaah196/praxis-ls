@@ -68,7 +68,7 @@ export function Pagination({
 
   return (
     <nav
-      aria-label={tr("Pages")}
+      aria-label="Pagination"
       className={cn("mt-4 flex items-center justify-between gap-4", className)}
     >
       {/* aria-live so the range is announced after a page change — otherwise a
