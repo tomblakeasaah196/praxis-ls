@@ -227,18 +227,39 @@ jobs:
           exit 1
 
       - name: Push arm64 and join both platforms under the commit
+        # Every registry call is tried four times. GHCR sometimes accepts a
+        # layer and, asked for it straight after, answers that it is not there:
+        # docker prints "unknown blob" and gives up, because that is one of the
+        # few errors its own upload retry skips (DoNotRetry in moby's
+        # distribution/errors.go). It failed 3 of the 10 runs of 22/12/2026.
+        # The join meets the same lag as "not found" for the image pushed a
+        # moment before (17/12/2026), so no answer here is taken as final.
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
+          # retry <command...>: 0 as soon as one try works, 1 after four fail.
+          retry() {
+            local try=1 wait
+            for wait in 10 20 30 -; do
+              "$@" && return 0
+              [ "$wait" = - ] && break
+              echo "::warning::try $try of 4 failed, trying again in ${wait}s: $*"
+              sleep "$wait"
+              try=$((try + 1))
+            done
+            echo "::error::failed 4 times: $*"
+            return 1
+          }
+          platforms() { docker buildx imagetools inspect "$1" | grep -E "Platform:"; }
           printf '%s' "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
           docker tag praxis-ls:arm64 "$IMAGE_REPO-runtime:$SHA-arm64"
           docker tag praxis-ls-worker:arm64 "$IMAGE_REPO-worker:$SHA-arm64"
-          docker push -q "$IMAGE_REPO-runtime:$SHA-arm64"
-          docker push -q "$IMAGE_REPO-worker:$SHA-arm64"
+          retry docker push -q "$IMAGE_REPO-runtime:$SHA-arm64"
+          retry docker push -q "$IMAGE_REPO-worker:$SHA-arm64"
           for img in runtime worker; do
-            docker buildx imagetools create -t "$IMAGE_REPO-$img:$SHA" \
+            retry docker buildx imagetools create -t "$IMAGE_REPO-$img:$SHA" \
               "$IMAGE_REPO-$img:$SHA-amd64" "$IMAGE_REPO-$img:$SHA-arm64"
-            docker buildx imagetools inspect "$IMAGE_REPO-$img:$SHA" | grep -E "Platform:"
+            retry platforms "$IMAGE_REPO-$img:$SHA"
           done
           docker logout ghcr.io
