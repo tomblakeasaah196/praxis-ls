@@ -55,7 +55,24 @@ export const SHARED_PACKAGE = "@praxis/shared";
  * dev where it is hardest to attribute. Optimising both makes esbuild hoist Zod
  * into a chunk they share.
  */
-export const SHARED_OPTIMIZE_INCLUDE = [SHARED_PACKAGE, "zod"];
+export const SHARED_OPTIMIZE_INCLUDE = [
+  SHARED_PACKAGE,
+  "zod",
+  // Files imported by their own path. Each is CommonJS too, and `npm run dev`
+  // shows a blank page for any that is not listed: "does not provide an export
+  // named …". The build does not need the list, so nothing else reports it.
+  "@praxis/shared/design/palette",
+  "@praxis/shared/design/site-fonts",
+  "@praxis/shared/design/social",
+  "@praxis/shared/guide/folders",
+  "@praxis/shared/guide/manifest",
+  "@praxis/shared/rules/ai-payload-check",
+  "@praxis/shared/rules/calendar-event-types",
+  "@praxis/shared/rules/verify-code",
+  "@praxis/shared/text/fuzzy-match",
+  "@praxis/shared/text/which-language",
+  "@praxis/shared/zod-messages",
+];
 
 export const SHARED_COMMONJS_INCLUDE = [/node_modules/, /packages[\\/]shared/];
 
