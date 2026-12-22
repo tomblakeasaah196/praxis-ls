@@ -536,7 +536,7 @@ function QuoteSheet({
           ) : null}
           <button type="button" className="pt-btn pt-btn-primary flex-1" disabled={busy || (key === "documents" && docs.busy)} onClick={next}>
             <Busy busy={busy}>{last_ ? <CheckIcon size={20} /> : null}</Busy>
-            {last_ ? t("portal.quote.send") : t("portal.common.next")}
+            <span>{last_ ? t("portal.quote.send") : t("portal.common.next")}</span>
             {!last_ ? <ChevronRightIcon size={20} /> : null}
           </button>
         </div>
@@ -570,7 +570,7 @@ function QuoteSheet({
                 <Busy busy={filling}>
                   <SparkIcon size={20} />
                 </Busy>
-                {filling ? t("portal.quote.filling") : t("portal.quote.fill")}
+                <span>{filling ? t("portal.quote.filling") : t("portal.quote.fill")}</span>
               </button>
             </div>
           ) : (

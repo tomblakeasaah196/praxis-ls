@@ -131,7 +131,7 @@ export function QuoteDocumentsStep({
                       ) : (
                         <span className="text-muted-foreground">{t("site.quoteSteps.docsSending")}</span>
                       )}
-                      <span className="num text-muted-foreground">{d.state === "done" ? 100 : d.pct}%</span>
+                      <span className="num text-muted-foreground">{`${d.state === "done" ? 100 : d.pct}%`}</span>
                     </div>
                     <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-[rgb(var(--ink)/0.08)]">
                       <span

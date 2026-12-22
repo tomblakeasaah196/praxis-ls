@@ -178,15 +178,17 @@ export function QuotationPage() {
           </Busy>
           {t("portal.offer.download")}
         </button>
+        {/* One button to React, whose icon and words both change once the client
+            has answered: the words are in a <span> (lib/text-runs.tsx). */}
         {open ? (
           <button type="button" className="pt-btn pt-btn-primary" onClick={() => (d.signing.available ? setSigning(true) : setConfirming(true))}>
             <CheckIcon size={20} />
-            {d.signing.available ? t("portal.answer.acceptSign") : t("portal.answer.accept")}
+            <span>{d.signing.available ? t("portal.answer.acceptSign") : t("portal.answer.accept")}</span>
           </button>
         ) : (
           <button type="button" className="pt-btn pt-btn-soft" onClick={ask}>
             <ChatIcon size={20} />
-            {t("portal.offer.ask")}
+            <span>{t("portal.offer.ask")}</span>
           </button>
         )}
       </div>

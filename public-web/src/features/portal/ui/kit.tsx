@@ -11,6 +11,7 @@ import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import i18n from "@/lib/i18n";
 import { cn } from "@/lib/cn";
+import { textRuns } from "@/lib/text-runs";
 import { PortalError } from "@/lib/portal-api";
 import { CloseIcon, EyeIcon, EyeOffIcon, InfoIcon, CheckCircleIcon, AlertIcon } from "./icons";
 
@@ -512,9 +513,17 @@ export function PasswordField({
   );
 }
 
-/** In a button: a spinner INSTEAD of the icon while its action runs. */
+/**
+ * In a button: a spinner INSTEAD of the icon while its action runs.
+ *
+ * It is always there, drawing no box of its own (`contents`), and only what is
+ * inside it comes and goes. Nothing is then put in front of the button's words
+ * or taken from beside them, which crashed a page the client's browser had
+ * translated (`lib/text-runs.tsx`). Words that CHANGE beside it still go in a
+ * `<span>`, or the browser's translation of the old ones stays.
+ */
 export function Busy({ busy, children }: { busy: boolean; children?: React.ReactNode }) {
-  return busy ? <span className="pt-spinner animate-spin" aria-hidden="true" /> : <>{children}</>;
+  return <span className="contents">{busy ? <span className="pt-spinner animate-spin" aria-hidden="true" /> : textRuns(children)}</span>;
 }
 
 /** Where a wizard is: one dot per step, the current one stretched. */

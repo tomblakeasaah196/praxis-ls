@@ -1,5 +1,6 @@
 import * as React from "react";
 import { cn } from "@/lib/cn";
+import { textRuns } from "@/lib/text-runs";
 import { tStatic } from "@/lib/i18n";
 import { Spinner } from "@/components/state";
 import { SearchIcon } from "@/components/ui/icons";
@@ -188,7 +189,7 @@ export function PlaceInput({
   return (
     <div className={cn("min-w-0", className)} ref={boxRef}>
       <label className="field-label" htmlFor={id}>
-        {label}
+        {textRuns(label)}
         {required && (
           <span className="ml-1 text-[var(--primary-ink)]" aria-hidden>
             *

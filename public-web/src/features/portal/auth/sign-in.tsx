@@ -567,7 +567,7 @@ export function SignInPage() {
               disabled={!validEmail || !!busy}
             >
               <Busy busy={busy === "code"}>{offerPasskey ? <MailIcon size={20} /> : null}</Busy>
-              {offerPasskey ? t("portal.signin.emailMeCode") : t("portal.signin.continue")}
+              <span>{offerPasskey ? t("portal.signin.emailMeCode") : t("portal.signin.continue")}</span>
               {!offerPasskey && busy !== "code" ? <ArrowRightIcon size={20} /> : null}
             </button>
             <button type="button" className="pt-btn pt-btn-ghost pt-btn-block" onClick={() => setStep("password")} disabled={!validEmail || !!busy}>

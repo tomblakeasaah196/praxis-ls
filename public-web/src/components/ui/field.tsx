@@ -1,5 +1,6 @@
 import * as React from "react";
 import { cn } from "@/lib/cn";
+import { textRuns } from "@/lib/text-runs";
 
 /**
  * Inputs, textareas, selects and their labels, built on the `.field` recipe in
@@ -40,7 +41,7 @@ function Shell({
     <div className={cn("min-w-0", className)}>
       {label && (
         <label className="field-label" htmlFor={id}>
-          {label}
+          {textRuns(label)}
           {required && (
             <span className="ml-1 text-[var(--primary-ink)]" aria-hidden>
               *

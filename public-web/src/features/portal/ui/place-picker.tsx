@@ -49,6 +49,7 @@
 import * as React from "react";
 import { useTranslation } from "react-i18next";
 import { cn } from "@/lib/cn";
+import { textRuns } from "@/lib/text-runs";
 import {
   portalPlaces,
   type PlaceKind,
@@ -257,13 +258,17 @@ function countryName(code: string | null | undefined, lang: string): string | nu
 function Highlight({ text, term }: { text: string; term: string }) {
   const t = term.trim();
   const at = t.length >= 2 ? text.toLowerCase().indexOf(t.toLowerCase()) : -1;
-  if (at < 0) return <>{text}</>;
+  // Each piece in an element of its own: the pieces move with every letter typed,
+  // on a page the client's browser may have translated (lib/text-runs.tsx).
+  if (at < 0) return <span>{text}</span>;
   return (
-    <>
-      {text.slice(0, at)}
-      <mark className="pt-hl">{text.slice(at, at + t.length)}</mark>
-      {text.slice(at + t.length)}
-    </>
+    <span>
+      {textRuns([
+        text.slice(0, at),
+        <mark key="match" className="pt-hl">{text.slice(at, at + t.length)}</mark>,
+        text.slice(at + t.length),
+      ])}
+    </span>
   );
 }
 
