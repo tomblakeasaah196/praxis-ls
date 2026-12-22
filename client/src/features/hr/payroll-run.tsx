@@ -6,6 +6,8 @@
  *
  *   where is it          the lifecycle, OPEN to Paid, and the one or two
  *                        actions this reader may take next
+ *   what is in the way   what changed since it was computed, or why it cannot be
+ *                        computed as things stand
  *   can it go            the pre-flight list: a missing CNPS number, a
  *                        deduction with no legal instrument, a deduction the
  *                        law capped. Each one filters the table to its people.
@@ -22,7 +24,7 @@
  */
 import * as React from "react";
 import { RequestPaymentButton } from "@/features/costing/request-payment-button";
-import { Link, useParams, useSearchParams } from "react-router-dom";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { tr, tv, currentLocale } from "@/lib/i18n";
 import { pageShell } from "@/lib/layout";
 import { cn } from "@/lib/cn";
@@ -38,6 +40,9 @@ import { KpiRow, KpiTile } from "@/components/ui/kpi-tile";
 import { StepBar } from "@/components/ui/workflow";
 import { AccessLink } from "@/components/ui/access-link";
 import { useConfirm } from "@/components/ui/use-confirm";
+import { usePrompt } from "@/components/ui/use-prompt";
+import { MoreMenu } from "@/components/ui/more-menu";
+import { DropdownItem } from "@/components/ui/dropdown-menu";
 import { useToast } from "@/components/ui/toast";
 import { useSigningProof } from "@/components/signing/use-signing-proof";
 import { getApplyOptions } from "@/lib/my-signature-api";
@@ -55,8 +60,14 @@ import {
   RUN_STATUS_LABEL,
   RUN_STATUS_TONE,
   francs,
+  nameList,
+  payrollErrMsg,
   periodLabel,
+  refusalText,
 } from "./payroll-shared";
+import { PayrollPayment } from "./payroll-payment";
+import { PayListButton } from "./payroll-pay-list";
+import { PayslipCorrection } from "./payroll-correction";
 
 /* ── shared bits ──────────────────────────────────────────────────────────── */
 
@@ -124,6 +135,7 @@ const CHECK_CODES: Record<string, string[]> = {
   deductions_taken: ["CAPPED_BY_LAW", "CAPPED_BY_NET"],
   withholding: ["WITHHOLDING_SHORTFALL"],
   one_off_dated: ["ONE_OFF_UNDATED"],
+  advance_paid: ["ADVANCE_NOT_PAID"],
 };
 /** What each check says, passed and failed. Messages, so sentence case. */
 const CHECK_TEXT: Record<string, { ok: string; bad: string }> = {
@@ -135,7 +147,18 @@ const CHECK_TEXT: Record<string, { ok: string; bad: string }> = {
   deductions_taken: { ok: "Every deduction taken in full", bad: "{{n}} with a deduction cut by the legal cap or by the net" },
   withholding: { ok: "Pay covers every withholding", bad: "{{n}} whose pay does not cover the withholding" },
   one_off_dated: { ok: "Every one-off allowance is dated", bad: "{{n}} with an undated one-off allowance" },
+  advance_paid: { ok: "Every advance due was paid out", bad: "{{n}} with an advance nobody has paid out, so nothing is taken back" },
 };
+/** The attendance check counts days once the month's days are known (PAY-44). */
+function checkText(c: api.PayrollSummary["checks"][number]): string {
+  if (c.key === "attendance" && !c.ok && c.days) {
+    return c.days.read === 0
+      ? tv("No attendance for any of the {{n}} days of the month, so no lateness or absence was applied", { n: c.days.expected })
+      : tv("{{n}} of the month's {{of}} days have no attendance. What they show later comes off the next payroll", { n: c.count, of: c.days.expected });
+  }
+  const text = CHECK_TEXT[c.key];
+  return c.ok ? tr(text.ok) : tv(text.bad, { n: c.count });
+}
 /** One line per warning, for the side panel. */
 const WARNING_TEXT: Record<string, string> = {
   NO_BASE_SALARY: "No base salary on the employee record.",
@@ -146,6 +169,7 @@ const WARNING_TEXT: Record<string, string> = {
   CAPPED_BY_NET: "Cut to what the net pay could cover.",
   WITHHOLDING_SHORTFALL: "The pay does not cover the statutory withholding.",
   ONE_OFF_UNDATED: "A one-off allowance with no date, so it was not paid.",
+  ADVANCE_NOT_PAID: "This advance has not been paid out yet, so nothing is taken back for it.",
 };
 
 function Preflight({
@@ -169,8 +193,7 @@ function Preflight({
     >
       <ul className="space-y-1">
         {summary.checks.map((c) => {
-          const text = CHECK_TEXT[c.key];
-          if (!text) return null;
+          if (!CHECK_TEXT[c.key]) return null;
           const clickable = !c.ok && !!CHECK_CODES[c.key];
           const body = (
             <>
@@ -182,7 +205,7 @@ function Preflight({
                 )}
               />
               <span className={cn("text-sm", c.ok ? "text-muted-foreground" : "text-foreground")}>
-                {c.ok ? tr(text.ok) : tv(text.bad, { n: c.count })}
+                {checkText(c)}
               </span>
             </>
           );
@@ -450,6 +473,23 @@ function PayslipBody({ item }: { item: api.PayrollItem }) {
             detail={att ? tv("{{d}} days", { d: att.unpaid_leave_days }) : undefined}
           />
         )}
+        {(s.late_time_off || []).map((l, i) => (
+          <Line
+            key={`l${i}`}
+            label={
+              l.kind === "UNPAID_LEAVE"
+                ? tv("Unpaid Leave, {{month}}", { month: periodLabel(l.period) })
+                : tv("Absence and Lateness, {{month}}", { month: periodLabel(l.period) })
+            }
+            value={-n(l.amount)}
+            detail={[
+              n(l.amount) < 0 ? tr("Given back: that payroll took too much") : tr("Known after that payroll was prepared"),
+              l.days ? tv("{{d}} days", { d: Math.abs(l.days) }) : null,
+            ]
+              .filter(Boolean)
+              .join(" · ")}
+          />
+        ))}
         <Line label={tr("Gross Pay")} value={n(s.gross)} strong />
       </Group>
 
@@ -518,11 +558,14 @@ function PayslipPanel({
   employeeId,
   onOpen,
   onClose,
+  extra,
 }: {
   items: api.PayrollItem[];
   employeeId: string;
   onOpen: (id: string) => void;
   onClose: () => void;
+  /** Under the payslip: how a paid one is put right. */
+  extra?: (item: api.PayrollItem) => React.ReactNode;
 }) {
   const idx = items.findIndex((i) => i.employee_id === employeeId);
   const item = idx >= 0 ? items[idx] : null;
@@ -595,7 +638,10 @@ function PayslipPanel({
         </>
       }
     >
-      <PayslipBody item={item} />
+      <div className="space-y-5">
+        <PayslipBody item={item} />
+        {extra?.(item)}
+      </div>
     </Modal>
   );
 }
@@ -615,7 +661,9 @@ export function RunView({
 }) {
   const can = useCan("MOD-17");
   const toast = useToast();
+  const navigate = useNavigate();
   const [confirm, confirmDialog] = useConfirm();
+  const [prompt, promptDialog] = usePrompt();
   const [confirmSign, signUi] = useSigningProof();
   const [params, setParams] = useSearchParams();
   const run = useResource(() => api.getPayrollRun(runId), [runId]);
@@ -701,7 +749,7 @@ export function RunView({
                 ? tv("{{month}} is before your books start on {{date}}, so it is not posted. Its amounts belong in the opening balances.", { month, date: dateDmy(d.books_start) })
                 : tv("This posts the payroll journal for {{amount}} to the ledger.", { amount: francs(summary?.totals.employer_cost) })}
             </p>
-            <p>{tr("It also settles this month's deduction instalments. Neither can be undone from this page.")}</p>
+            <p>{tr("It also settles this month's deduction instalments. Until the money goes out, somebody who approves payroll can still cancel it.")}</p>
             <p>{tr("Every payslip is sealed in your name.")}</p>
             {seals && !hasSeal && (
               <p className="text-warn">
@@ -740,7 +788,7 @@ export function RunView({
     try {
       if (a.kind === "compute") {
         const out = await api.computePayroll(runId);
-        toast.success(tv("{{n}} payslips computed", { n: out.item_count }));
+        toast.success(out.item_count === 1 ? tr("1 payslip computed") : tv("{{n}} payslips computed", { n: out.item_count }));
       } else {
         const out = await api.setPayrollStatus(runId, a.to!, proof);
         const sealing = out.sealing;
@@ -748,10 +796,12 @@ export function RunView({
           toast.error(
             sealing.reason === "COMPANY_SEAL_REQUIRED"
               ? tr("Validated. The payslips are not sealed: you have not been given this company's seal.")
-              : tv("Validated. {{n}} payslips could not be sealed.", { n: sealing.failed }),
+              : sealing.failed === 1
+                ? tr("Validated. 1 payslip could not be sealed.")
+                : tv("Validated. {{n}} payslips could not be sealed.", { n: sealing.failed }),
           );
         } else if (sealing && sealing.sealed > 0) {
-          toast.success(tv("{{n}} payslips sealed", { n: sealing.sealed }));
+          toast.success(sealing.sealed === 1 ? tr("1 payslip sealed") : tv("{{n}} payslips sealed", { n: sealing.sealed }));
         }
         if (a.to === "DISBURSED") {
           if (testSendsNoEmail()) toast.info(testNoEmailDone());
@@ -762,7 +812,9 @@ export function RunView({
       onChanged?.();
     } catch (e) {
       if (e instanceof ApiError && e.code === "PAYROLL_NOT_POSTED") setNotPosted(errMsg(e));
-      else setError(errMsg(e));
+      else setError(payrollErrMsg(e));
+      // Somebody's record moved while the page was open: show who.
+      if (e instanceof ApiError && e.code === "RUN_OUT_OF_DATE") run.reload();
     } finally {
       setBusy(null);
     }
@@ -793,6 +845,59 @@ export function RunView({
     }
   }
 
+  /** Take back a validated payroll nobody has paid, and open the month again (PAY-04). */
+  async function cancelRun() {
+    const reason = await prompt({
+      title: tv("Cancel the {{month}} payroll?", { month }),
+      description: d?.entry_id
+        ? tr("Its entry is reversed, its payment request is rejected and its payslips are withdrawn. The month opens again, to be computed afresh.")
+        : tr("Its payment request is rejected and its payslips are withdrawn. The month opens again, to be computed afresh."),
+      label: tr("Reason"),
+      hint: tr("It stays on the payroll."),
+      multiline: true,
+      confirmLabel: tr("Cancel This Payroll"),
+      cancelLabel: tr("Keep It"),
+      validate: (v) => (v.trim() ? null : tr("Say why.")),
+    });
+    if (!reason) return;
+    setBusy("cancel");
+    setError(null);
+    try {
+      await api.cancelPayrollRun(runId, reason);
+      toast.success(tv("The {{month}} payroll is cancelled. Compute it again when you are ready.", { month }));
+      run.reload();
+      onChanged?.();
+    } catch (e) {
+      setError(payrollErrMsg(e));
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  /** Remove a month started by mistake (PAY-16). */
+  async function discard() {
+    const ok = await confirm({
+      title: tv("Discard the {{month}} payroll?", { month }),
+      body: tr("The month and its payslips are removed. Nothing was sent for approval or posted, and you can start the month again."),
+      confirmLabel: tr("Discard Payroll"),
+      cancelLabel: tr("Keep It"),
+      destructive: true,
+    });
+    if (!ok) return;
+    setBusy("discard");
+    setError(null);
+    try {
+      await api.discardPayrollRun(runId);
+      toast.success(tv("The {{month}} payroll is discarded", { month }));
+      onChanged?.();
+      if (!embedded) navigate("/hr/payroll");
+    } catch (e) {
+      setError(payrollErrMsg(e));
+    } finally {
+      setBusy(null);
+    }
+  }
+
   async function restart() {
     if (!d?.entity_id) return;
     setBusy("restart");
@@ -802,7 +907,7 @@ export function RunView({
       run.reload();
       onChanged?.();
     } catch (e) {
-      setError(errMsg(e));
+      setError(payrollErrMsg(e));
     } finally {
       setBusy(null);
     }
@@ -830,9 +935,28 @@ export function RunView({
     .filter((a) =>
       can(a.kind === "compute" ? "edit" : transitionActions.actionFor(transitionActions.payrollStatus, a.to)),
     );
+  // A payroll whose figures moved is computed again before anybody is asked to
+  // approve it: the server refuses the rest, so it is not offered (PAY-13).
+  const changed = d.changed || [];
+  const stale = changed.length > 0 || !!d.blocked;
+  const validated = d.status === "VALIDATED" || d.status === "DISBURSED";
+  const payment = d.payment || null;
+  const canCancel = d.status === "VALIDATED" && can("approve") && !(payment && payment.paid > 0);
+  const canDiscard = (d.status === "OPEN" || d.status === "COMPUTED") && !d.cancelled_at && can("edit");
   const Heading = embedded ? "h2" : "h1";
   const t = summary?.totals;
   const change = summary?.change;
+
+  const correctionOf = (item: api.PayrollItem) =>
+    d.status === "DISBURSED" ? (
+      <PayslipCorrection
+        item={item}
+        period={d.period_code}
+        correction={d.corrections?.find((c) => c.payroll_run_item_id === item.payroll_run_item_id)}
+        canCorrect={can("approve")}
+        onChanged={run.reload}
+      />
+    ) : null;
 
   const cols: Column<api.PayrollItem>[] = [
     {
@@ -906,6 +1030,7 @@ export function RunView({
   return (
     <div className="space-y-4">
       {confirmDialog}
+      {promptDialog}
       {signUi}
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0 space-y-2">
@@ -919,20 +1044,21 @@ export function RunView({
           {d.entity_name && <p className="text-sm text-muted-foreground">{d.entity_name}</p>}
           {d.status !== "REJECTED" && <StepBar steps={STEPS.map((k) => ({ key: k, label: tr(RUN_STATUS_LABEL[k]) }))} current={d.status} />}
         </div>
-        {(offered.length > 0 || d.status === "VALIDATED") && (
+        {(offered.length > 0 || validated || canDiscard) && (
           <div className="flex flex-wrap items-center gap-2">
             {offered.map((a) => (
               <Button
                 key={a.key}
                 variant={a.variant || "default"}
                 loading={busy === a.key}
-                disabled={!!busy}
+                disabled={!!busy || (stale && a.key === "submit")}
                 onClick={() => void act(a)}
               >
                 {tr(a.label)}
               </Button>
             ))}
-            {d.status === "VALIDATED" && (
+            {validated && <PayListButton runId={runId} period={d.period_code} />}
+            {d.status === "VALIDATED" && (!payment || payment.left > 0) && (
               <RequestPaymentButton
                 sourceKind="PAYROLL"
                 sourceId={runId}
@@ -940,6 +1066,20 @@ export function RunView({
                 variant="default"
                 onRequested={() => run.reload()}
               />
+            )}
+            {(canCancel || canDiscard) && (
+              <MoreMenu label={tr("Payroll actions")} disabled={!!busy}>
+                {canCancel && (
+                  <DropdownItem destructive onSelect={() => void cancelRun()}>
+                    {tr("Cancel This Payroll")}
+                  </DropdownItem>
+                )}
+                {canDiscard && (
+                  <DropdownItem destructive onSelect={() => void discard()}>
+                    {tr("Discard Payroll")}
+                  </DropdownItem>
+                )}
+              </MoreMenu>
             )}
           </div>
         )}
@@ -957,6 +1097,28 @@ export function RunView({
               {tr("Open Approvals")}
             </AccessLink>
           </div>
+        </Callout>
+      )}
+      {d.blocked && (
+        <Callout tone="bad" title={tr("This payroll cannot be computed again")}>
+          <span className="mt-0.5 block">{refusalText(d.blocked)}</span>
+        </Callout>
+      )}
+      {changed.length > 0 && (
+        <Callout tone="warn" title={tr("Something changed since this payroll was computed")}>
+          <span className="mt-0.5 block">
+            {tv("The pay of {{names}} would be different now. Recompute, then submit.", {
+              names: nameList(changed.map((c) => c.employee_name)),
+            })}
+          </span>
+        </Callout>
+      )}
+      {d.cancelled_at && !validated && (
+        <Callout tone="info" title={tr("This payroll was cancelled once")}>
+          <span className="mt-0.5 block">
+            {tv("Reason: {{note}}", { note: d.cancel_reason || "" })}
+            {d.cancelled_by_name && <> {tv("({{who}}, {{when}})", { who: d.cancelled_by_name, when: dateFmt(d.cancelled_at) })}</>}
+          </span>
         </Callout>
       )}
       {d.status === "COMPUTED" && d.last_rejection && (
@@ -1024,6 +1186,8 @@ export function RunView({
         </KpiRow>
       )}
 
+      <PayrollPayment payment={payment} />
+
       {summary && items.length > 0 && (
         <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,0.8fr)]">
           <Preflight summary={summary} filter={filter} onFilter={setFilter} />
@@ -1067,7 +1231,7 @@ export function RunView({
       )}
 
       {openEmployee && (
-        <PayslipPanel items={rows.some((r) => r.employee_id === openEmployee) ? rows : items} employeeId={openEmployee} onOpen={open} onClose={close} />
+        <PayslipPanel items={rows.some((r) => r.employee_id === openEmployee) ? rows : items} employeeId={openEmployee} onOpen={open} onClose={close} extra={correctionOf} />
       )}
     </div>
   );

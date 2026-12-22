@@ -209,6 +209,9 @@ export function errText(e: unknown): string {
         e.fields as Record<string, string[] | string>,
       )) {
         for (const m of Array.isArray(v) ? v : [v]) {
+          // Details a screen reads (the people a payroll cannot pay) are not
+          // sentences: printed, they were "[object Object]".
+          if (m !== null && typeof m === "object") continue;
           const text = fieldSentence(k, String(m ?? ""));
           if (text && !parts.includes(text)) parts.push(text);
         }

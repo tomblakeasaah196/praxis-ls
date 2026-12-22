@@ -684,7 +684,13 @@ export type PayrollRun = {
   gross_total?: number | string;
   net_total?: number | string;
   employer_total?: number | string;
+  /** Set once a validated payroll was cancelled (PAY-04). It stays on record. */
+  cancelled_at?: string | null;
+  cancel_reason?: string | null;
+  cancelled_by_name?: string | null;
 };
+/** A refusal inside an answer: the same three fields an `ApiError` carries. */
+export type Refusal = { code: string; message: string; fields?: Record<string, unknown> | null };
 /** One pay line as payroll.rules stores it: base salary aside, every cash
  *  allowance, bonus and benefit in kind, each with its own tax treatment. */
 export type SlipLine = {
@@ -734,6 +740,9 @@ export type Slip = {
    */
   absence_deduction?: number;
   unpaid_leave_deduction?: number;
+  /** What a month already paid got wrong, put right on this one (PAY-03):
+   *  taken when `amount` is positive, given back when it is negative. */
+  late_time_off?: { period: string; kind: "ATTENDANCE" | "UNPAID_LEAVE"; days?: number; amount: number }[];
   attendance?: {
     /** false = the month was never reconciled, so a zero here means "nobody
      *  looked", not "nobody was late". */
@@ -810,6 +819,14 @@ export type SalaryAdvance = {
   /** The scan in the vault: GET /payroll/advances/:id/evidence. */
   evidence_document_id?: string | null;
   created_at?: string | null;
+  /** Whether the money went out (PAY-06). NONE for a kind that hands none over. */
+  payment_state?: AdvancePaymentState | null;
+  paid_out?: number | string;
+  /** The newest payment request asking for it. */
+  payment_request?: { cash_request_id: string; doc_number?: string | null; status: string } | null;
+  paid_outside?: boolean;
+  paid_outside_on?: string | null;
+  cancel_reason?: string | null;
   /** Derived, never stored — amount less the APPLIED instalments. */
   recovered: number | string;
   outstanding: number | string;
@@ -821,6 +838,8 @@ export type SalaryAdvance = {
     run_status?: string | null;
   }[];
 };
+
+export type AdvancePaymentState = "NONE" | "NOT_PAID" | "REQUESTED" | "PART_PAID" | "PAID" | "PAID_OUTSIDE";
 
 /** Every kind payroll may take from net pay. No fine: Code du travail art. 30. */
 export const DEDUCTION_KINDS = [
@@ -841,9 +860,15 @@ export const listAdvances = (p?: { employee_id?: string; status?: string; kind?:
 /** The four figures above the Deductions table, over every deduction. */
 export type AdvancesSummary = {
   outstanding: number | string;
+  /** What the next payroll really takes: worked out by the payroll itself (PAY-27). */
   monthly: number | string;
+  next_period?: string | null;
+  /** Why the figure above could not be worked out for a company. */
+  monthly_error?: Refusal | null;
   on_hold: number;
   unbacked: number;
+  /** Recorded, and nobody has paid it out yet. */
+  not_paid_out?: number;
 };
 export const advancesSummary = () => tenant<AdvancesSummary>("/payroll/advances/summary");
 
@@ -911,6 +936,9 @@ export const createAdvance = (body: {
   legal_basis?: LegalBasis;
   legal_ref?: string;
   legal_verified_on?: string;
+  /** The money was handed over without a payment request (PAY-06). */
+  paid_outside?: boolean;
+  paid_outside_on?: string | null;
 }) => tenant<SalaryAdvance>("/payroll/advances", { method: "POST", body });
 export const updateAdvance = (
   id: string,
@@ -925,8 +953,13 @@ export const updateAdvance = (
     legal_basis?: LegalBasis;
     legal_ref?: string | null;
     legal_verified_on?: string | null;
+    paid_outside?: true;
+    paid_outside_on?: string | null;
   },
 ) => tenant<SalaryAdvance>(`/payroll/advances/${id}`, { method: "PATCH", body });
+/** Stop a deduction, with the reason. What was already taken stays taken. */
+export const cancelAdvance = (id: string, reason: string) =>
+  tenant<SalaryAdvance>(`/payroll/advances/${id}/cancel`, { method: "POST", body: { reason } });
 
 /* ── An employee's own advance request (14810) ──────────────────────────────
  * The employee asks and signs from My HR; HR approves or declines on Payroll's
@@ -1020,8 +1053,13 @@ export const downloadAdvanceAgreement = (r: AdvanceRequest, lang: AgreementLangu
   );
 export const listAdvanceRequests = (p?: { status?: string; employee_id?: string }) =>
   tenant<AdvanceRequest[]>("/payroll/advance-requests" + qs(p));
+/** `payment` is the request raised to pay it out, or why there is none (PAY-06). */
 export const approveAdvanceRequest = (id: string) =>
-  tenant<AdvanceRequest>(`/payroll/advance-requests/${id}/approve`, {
+  tenant<
+    AdvanceRequest & {
+      payment?: { cash_request_id?: string | null; doc_number?: string | null; status?: string | null; error?: string | null } | null;
+    }
+  >(`/payroll/advance-requests/${id}/approve`, {
     method: "POST",
     body: {},
   });
@@ -1051,6 +1089,9 @@ export type Appraisal = {
   comments?: string | null;
   reward_amount?: number | null;
   reward_status?: string | null; // PENDING | APPLIED
+  /** The month whose payroll pays it ("2027-01"). */
+  reward_month?: string | null;
+  scale_max?: number | string | null;
 };
 /* ── Appraisal cycles + two-sided reviews (0701) ───────────────────────────
  *
@@ -1205,8 +1246,11 @@ export type AppraisalReview = {
   submitted_at?: string | null;
   employee_comment?: string | null;
   responded_at?: string | null;
+  /** The one answer to a disputed review. Set, the review is Finalised. */
+  dispute_answer?: string | null;
+  dispute_answered_at?: string | null;
   lines?: ReviewLine[];
-  weights?: { total: number; target: number; balanced: boolean };
+  weights?: { total: number; target: number; balanced: boolean; unweighted?: number };
   training?: TrainingSuggestion | null;
 };
 
@@ -1250,6 +1294,8 @@ export type MyReview = {
   overall_score?: number | string | null;
   band?: string | null;
   manager_comment?: string | null;
+  dispute_answer?: string | null;
+  dispute_answered_at?: string | null;
   training?: TrainingSuggestion | null;
 };
 
@@ -1262,6 +1308,11 @@ export const startAppraisalRound = (body: {
   ends_on: string;
   scope: RoundScope;
 }) => tenant<StartedRound>("/appraisals/cycles", { method: "POST", body });
+
+/** Who a round would reach, asked before it starts: the people in it, and how
+ *  many of them have an account to be told on. */
+export const roundReach = (scope: RoundScope) =>
+  tenant<{ people: number; told: number }>("/appraisals/cycles/reach", { method: "POST", body: { scope } });
 
 /** The departments people belong to, with how many active people each has. */
 export const employeeDepartments = () =>
@@ -1312,7 +1363,7 @@ export const setCycleStatus = (id: string, status: string) =>
  *  a human has decided — are never touched, which is what makes this safe to
  *  press twice. */
 export const scoreCycle = (id: string, employee_id?: string) =>
-  tenant<{ employees: number; scored: number; skipped: number }>(
+  tenant<{ employees: number; scored: number; skipped: number; submitted?: number }>(
     `/appraisals/cycles/${id}/score`,
     { method: "POST", body: employee_id ? { employee_id } : {} },
   );
@@ -1324,6 +1375,24 @@ export const listReviews = (params?: { cycle_id?: string; employee_id?: string; 
 export const getReview = (id: string) => tenant<AppraisalReview>(`/appraisals/reviews/${id}`);
 export const submitReview = (id: string, manager_comment?: string) =>
   tenant<AppraisalReview>(`/appraisals/reviews/${id}/submit`, { method: "POST", body: { manager_comment } });
+/** The manager's comment on a draft, kept as it is written. */
+export const saveReviewComment = (id: string, manager_comment: string | null) =>
+  tenant<AppraisalReview>(`/appraisals/reviews/${id}/comment`, { method: "PUT", body: { manager_comment } });
+/** The figure a person reached, on a KPI scored from its target. */
+export const setReviewActual = (reviewId: string, appraisalId: string, actual_value: number | null) =>
+  tenant<AppraisalReview>(`/appraisals/reviews/${reviewId}/lines/${appraisalId}/actual`, {
+    method: "POST",
+    body: { actual_value },
+  });
+/** Answer a disputed review, once, with any rating it corrects: it is Finalised. */
+export const answerDispute = (id: string, body: { answer: string; ratings?: { appraisal_id: string; rating: number }[] }) =>
+  tenant<AppraisalReview>(`/appraisals/reviews/${id}/answer`, { method: "POST", body });
+/** A submitted review goes back to draft, until the round is released. */
+export const sendReviewBack = (id: string) =>
+  tenant<AppraisalReview>(`/appraisals/reviews/${id}/send-back`, { method: "POST", body: {} });
+/** Take somebody out of a round that has not been released. */
+export const removeFromRound = (id: string) =>
+  tenant<{ removed: boolean; employee_name?: string | null }>(`/appraisals/reviews/${id}`, { method: "DELETE" });
 /**
  * The manager's own rating for one KPI line (10708). `rating: null` CLEARS
  * the decision — the line falls back to the evidence suggestion and reopens
@@ -1356,7 +1425,14 @@ export const listAppraisals = (params?: { employee_id?: string }) =>
 export const recommendReward = (
   id: string,
   body: { amount: number; label?: string },
-) => tenant(`/appraisals/${id}/reward`, { method: "POST", body });
+) =>
+  tenant<{ amount: number | string; period_code: string; pay_month: string }>(`/appraisals/${id}/reward`, {
+    method: "POST",
+    body,
+  });
+/** Take a reward back while no validated payroll has paid it. */
+export const withdrawReward = (id: string) =>
+  tenant<{ withdrawn: boolean }>(`/appraisals/${id}/reward`, { method: "DELETE" });
 export type PayrollItem = {
   payroll_run_item_id?: string;
   employee_id: string;
@@ -1392,6 +1468,7 @@ export type PayrollSummary = {
     benefits_in_kind: number;
     absence: number;
     unpaid_leave: number;
+    late_time_off?: number;
     cnps_employee: number;
     irpp: number;
     cac: number;
@@ -1428,7 +1505,8 @@ export type PayrollSummary = {
     leaver_names?: string[];
     moved: number;
   };
-  checks: { key: string; ok: boolean; count: number }[];
+  /** `days` is the attendance check's: how many the month has, and how many were read. */
+  checks: { key: string; ok: boolean; count: number; days?: { read: number; expected: number } }[];
   warnings: (SlipWarning & {
     employee_id: string;
     employee_name?: string | null;
@@ -1457,6 +1535,29 @@ export type PayrollRunDetail = PayrollRun & {
   /** The first day of the company's books (ISO), or null when it has none. A
    *  month ending before it is paid without a ledger entry (PAY-01). */
   books_start?: string | null;
+  /** Who would be paid something else if it were computed again now (PAY-13). */
+  changed?: { employee_id: string; employee_name?: string | null }[];
+  /** Why it cannot be computed again as things stand. */
+  blocked?: Refusal | null;
+  /** The payment requests of a validated run. Null before that. */
+  payment?: RunPayment | null;
+  /** Arrears already promised on a later payslip, per payslip of a paid run. */
+  corrections?: { payroll_run_item_id: string; employee_id: string; amount: number | string; pay_month: string; status: string }[];
+};
+/** What a validated run asked Finance for, and what is still to ask (PAY-09). */
+export type RunPayment = {
+  total: number;
+  asked: number;
+  paid: number;
+  left: number;
+  requests: {
+    cash_request_id: string;
+    doc_number?: string | null;
+    status: string;
+    amount: number | string;
+    disbursed_amount?: number | string | null;
+    created_at?: string | null;
+  }[];
 };
 
 /**
@@ -1505,6 +1606,7 @@ export const computePayroll = (id: string) =>
     /** false = no day in this period was reconciled, so the deductions are zero
      *  because nobody looked — not because nobody was late. */
     attendance_reconciled?: boolean;
+    attendance_days?: { read: number; expected: number };
     totals: {
       gross: number;
       net: number;
@@ -1524,6 +1626,43 @@ export const setPayrollStatus = (id: string, status: string, proof?: SigningProo
 /** Post the ledger entry of a run validated without one (PAY-01). Once only. */
 export const postPayrollToLedger = (id: string) =>
   tenant<PayrollRun>(`/payroll/${id}/post`, { method: "POST", body: {} });
+/** Cancel a validated payroll nobody has paid yet, and open the month again (PAY-04). */
+export const cancelPayrollRun = (id: string, reason: string) =>
+  tenant<PayrollRun>(`/payroll/${id}/cancel`, { method: "POST", body: { reason } });
+/** Remove a run started by mistake, before anybody submitted it (PAY-16). */
+export const discardPayrollRun = (id: string) =>
+  tenant<{ payroll_run_id: string; discarded: boolean }>(`/payroll/${id}`, { method: "DELETE" });
+/** Who to pay, how and how much: the one list with the account numbers in full (PAY-11). */
+export type PayList = {
+  period_code: string;
+  currency: string;
+  rows: {
+    employee_id: string;
+    employee_name?: string | null;
+    staff_no?: string | null;
+    payment_method?: string | null;
+    bank?: string | null;
+    account?: string | null;
+    holder?: string | null;
+    missing: boolean;
+    net_pay: number;
+  }[];
+  /** What was withheld for somebody else: a court attachment, union dues. */
+  others: { label: string; amount: number }[];
+  total: number;
+  others_total: number;
+};
+export const getPayList = (id: string) => tenant<PayList>(`/payroll/${id}/pay-list?format=json`);
+export const downloadPayList = (id: string, format: "xlsx" | "pdf", lang: "en" | "fr", filename: string) =>
+  tenantDownload(`/payroll/${id}/pay-list?format=${format}&lang=${lang}`, filename);
+/** Put a paid payslip right on the next one (PAY-04): owed to the person, or taken back. */
+export const correctPayslip = (
+  runItemId: string,
+  body: { kind: "ARREARS" | "OVERPAYMENT"; amount: number; reason: string; instalments?: number },
+) =>
+  tenant<{ kind: string; pay_month: string }>(`/payroll/payslips/${runItemId}/corrections`, { method: "POST", body });
+export const withdrawArrears = (runItemId: string) =>
+  tenant<unknown>(`/payroll/payslips/${runItemId}/arrears`, { method: "DELETE" });
 /** Email the payslips of a run marked Paid that have not gone yet. */
 export const sendPayslips = (id: string) =>
   tenant<{ queued: boolean }>(`/payroll/${id}/payslips/send`, { method: "POST", body: {} });

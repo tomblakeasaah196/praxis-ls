@@ -118,6 +118,11 @@ describe("errMsg (F12 — the double-wrap defect)", () => {
     ).toBe("Unit price: expected number, received string. Client: invalid uuid.");
   });
 
+  it("never prints details that are not sentences: the server's own words stand", () => {
+    const e = new ApiError("SALARY_CURRENCY", "Payroll is paid in XAF.", 422, { employees: [{ employee_name: "Ada" }] } as never);
+    expect(errMsg(e)).toBe("Payroll is paid in XAF.");
+  });
+
   it("says one repeated message once", () => {
     expect(
       errMsg(

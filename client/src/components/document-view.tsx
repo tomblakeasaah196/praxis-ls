@@ -38,6 +38,7 @@ import { downloadVaultDoc } from "@/lib/vault-file";
 import * as api from "@/lib/document-api";
 import { sendContractToSign } from "@/lib/hr-api";
 import { Button } from "@/components/ui/button";
+import { Callout } from "@/components/ui/callout";
 import { Pill, type Tone } from "@/components/ui/pill";
 import { ErrorState } from "@/components/ui/states";
 import { InfoHint } from "@/components/ui/info-hint";
@@ -303,7 +304,7 @@ export function DocumentPage() {
   const mail = useCan("MOD-72");
   const contracts = useCan("MOD-12");
   const isContract = docType === "EMPLOYMENT_CONTRACT";
-  const canSend = !isContract && SENDABLE.has(docType) && mail("create") && owning("edit");
+  const canSend = !isContract && !!info && !info.draft && SENDABLE.has(docType) && mail("create") && owning("edit");
   const canSign = isContract && contracts("edit") && !!info?.signing && info.signing.blocked !== "SIGNED";
 
   const fr = currentLocale().startsWith("fr");
@@ -474,6 +475,11 @@ export function DocumentPage() {
                   </InfoHint>
                 )}
               </div>
+            )}
+            {info?.draft && (
+              <Callout tone="info" title={tr("Draft")}>
+                {tr("It can be sent once its payroll is validated.")}
+              </Callout>
             )}
             {canSend && (
               <Button icon={<SendIcon width={16} height={16} />} loading={busy === "send"} disabled={!!busy || !info} onClick={() => void send()}>

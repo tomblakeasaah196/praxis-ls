@@ -7,7 +7,10 @@
  * components and fast refresh keeps working on it.
  */
 import type { Tone } from "@/components/ui/pill";
-import { currentLocale } from "@/lib/i18n";
+import { currentLocale, tr, tv } from "@/lib/i18n";
+import { ApiError } from "@/lib/api-client";
+import { addMonths, monthYear } from "@/lib/months";
+import { errMsg } from "@/lib/use-resource";
 import type * as api from "@/lib/hr-api";
 
 const n = (v: unknown) => (v == null || v === "" ? 0 : Number(v));
@@ -68,24 +71,81 @@ export function francs(v: unknown): string {
   return `${Math.round(n(v)).toLocaleString(currentLocale())} XAF`;
 }
 
-/** "December 2026" or "décembre 2026". Month and year only, so no day order to get wrong. */
-export function periodLabel(code?: string | null): string {
-  const [y, m] = String(code || "").split("-").map(Number);
-  if (!y || !m) return String(code || "");
-  const locale = currentLocale() === "fr-FR" ? "fr-FR" : "en-GB";
-  return new Intl.DateTimeFormat(locale, { month: "long", year: "numeric", timeZone: "UTC" }).format(
-    new Date(Date.UTC(y, m - 1, 1)),
-  );
-}
+/** "December 2026" or "décembre 2026". */
+export const periodLabel = monthYear;
 
 /** The month after a YYYY-MM code. */
-export function nextPeriodCode(code: string): string {
-  const [y, m] = code.split("-").map(Number);
-  return m === 12 ? `${y + 1}-01` : `${y}-${String(m + 1).padStart(2, "0")}`;
+export const nextPeriodCode = (code: string) => addMonths(code, 1);
+
+/** "A", "A and B", "A, B and C": how a sentence names people, at most five of them. */
+export function nameList(all: (string | null | undefined)[]): string {
+  const names = all.filter((x): x is string => !!x);
+  const shown = names.length > 5 ? [...names.slice(0, 4), tv("{{n}} others", { n: names.length - 4 })] : names;
+  if (shown.length < 2) return shown[0] || "";
+  return tv("{{first}} and {{last}}", { first: shown.slice(0, -1).join(", "), last: shown[shown.length - 1] });
+}
+
+/** "Germany", or "Allemagne" on a French screen. */
+export function countryText(code: string): string {
+  try {
+    return new Intl.DisplayNames([currentLocale()], { type: "region" }).of(code) || code;
+  } catch {
+    return code; // @silent:parse not a region code: the code itself says enough
+  }
+}
+
+type Named = { employee_name?: string | null; currency?: string | null };
+
+/**
+ * Why payroll refused, in the reader's language. The server answers in English
+ * and names people inside the sentence, so no dictionary can carry it; the code
+ * and the people come beside it, and the sentence is written here from those.
+ */
+export function refusalText(r: { code: string; message: string; fields?: unknown }): string {
+  const f = (r.fields || {}) as { employees?: Named[]; country?: string };
+  const people = Array.isArray(f.employees) ? f.employees : [];
+  if (r.code === "RUN_OUT_OF_DATE" && people.length) {
+    return tv("Something changed since this payroll was computed: {{names}}. Recompute it, then submit.", {
+      names: nameList(people.map((p) => p.employee_name)),
+    });
+  }
+  if (r.code === "SALARY_CURRENCY" && people.length) {
+    return tv("Payroll is paid in XAF, and these salaries are in another currency: {{names}}. Change them on the employee page, then compute again.", {
+      names: nameList(people.map((p) => `${p.employee_name} (${p.currency})`)),
+    });
+  }
+  if (r.code === "PAYROLL_COUNTRY" && f.country) {
+    return tv("Praxis prepares payroll only for companies in Cameroon. This one is in {{country}}, where other contributions and taxes apply.", {
+      country: countryText(f.country),
+    });
+  }
+  return tr(r.message);
+}
+
+/** `errMsg` for a payroll call: the refusals above in the reader's language, and any other as usual. */
+export function payrollErrMsg(e: unknown): string {
+  if (e instanceof ApiError && ["RUN_OUT_OF_DATE", "SALARY_CURRENCY", "PAYROLL_COUNTRY"].includes(e.code)) {
+    return refusalText(e);
+  }
+  return tr(errMsg(e));
+}
+
+/** The first and last month a new schedule may start: from last month, for two years. */
+export const scheduleMonths = () => ({ from: addMonths(thisMonth(), -1), to: addMonths(thisMonth(), 24) });
+
+/** Payroll knows Cameroon's rules only (PAY-41). */
+export const PAYROLL_COUNTRY = "CM";
+
+/** The other country a company's payroll belongs to, or null when Praxis can prepare it. */
+export function foreignPayroll(e: Entity): string | null {
+  const country = String(e.payroll_country || e.country_code || PAYROLL_COUNTRY).toUpperCase();
+  return country === PAYROLL_COUNTRY ? null : country;
 }
 
 export type Entity = {
   entity_id: string;
+  country_code?: string | null;
+  payroll_country?: string | null;
   code?: string | null;
   legal_name?: string | null;
   name?: string | null;

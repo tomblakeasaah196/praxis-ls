@@ -1282,6 +1282,8 @@ export const disburseCashRequest = (
     regie_advance_id: string | null;
     entry_id?: string | null;
     outstanding?: number;
+    /** Set when the payment is dated before the books start: recorded, with no ledger entry (PAY-08). */
+    not_posted?: { books_start: string } | null;
     warning?: { code: string; message: string } | null;
   }>(`/cash-requests/${id}/disburse`, { method: "POST", body });
 

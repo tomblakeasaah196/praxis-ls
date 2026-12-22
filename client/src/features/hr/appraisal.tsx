@@ -9,7 +9,7 @@
  * appraisal to pay link.
  */
 import { pageShell } from "@/lib/layout";
-import { tr, trc } from "@/lib/i18n";
+import { tr, trc, tv } from "@/lib/i18n";
 import * as React from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -17,6 +17,7 @@ import { Modal, Field } from "@/components/ui/modal";
 import { Pill } from "@/components/ui/pill";
 import { ErrorState, EmptyState } from "@/components/ui/states";
 import { useConfirm } from "@/components/ui/use-confirm";
+import { useToast } from "@/components/ui/toast";
 import { PageHeader } from "@/components/data-list";
 import { HubCrumb, HubTabs } from "@/components/tabbed-hub";
 import { AppraisalReviewModal } from "./appraisal-review";
@@ -28,8 +29,10 @@ import { useUrlTab } from "@/lib/use-url-tab";
 import { useCan, useCanUseModule } from "@/lib/route-access";
 import { money, num, dateFmt } from "@/lib/format";
 import * as api from "@/lib/hr-api";
-import { SuccessionPanel } from "./talent-pool";
-import { reviewStatusLabel } from "./appraisal-sources";
+import { SuccessionPanel } from "./succession";
+import { reviewStatusLabel, roundErrMsg } from "./appraisal-sources";
+import { onScale } from "./appraisal-evidence";
+import { monthYear } from "@/lib/months";
 
 /** The sub-tabs. A tab's LABEL is chrome; its VALUE is a URL. */
 export const APPRAISAL_TABS = ["appraisals", "succession"] as const;
@@ -43,14 +46,18 @@ const APPRAISAL_VIEW_LABEL: Record<AppraisalView, string> = {
 const VIEW_PARAM = "view";
 
 const shell = pageShell.wide;
-const rate = (v: string | number | null | undefined) =>
-  v == null ? "" : `${num(v)} / 5`;
 
+/** A reward and the payroll that pays it: one was filed under the round's own
+ *  code for months, and no payroll ever looked for it there. */
 function RewardBadge({ a }: { a: api.Appraisal }) {
+  const amount = money(a.reward_amount);
+  const month = a.reward_month ? monthYear(a.reward_month) : null;
   if (a.reward_status === "APPLIED")
-    return <Pill tone="ok">Paid · {money(a.reward_amount)}</Pill>;
+    return <Pill tone="ok">{month ? tv("Paid {{amount}}, {{month}} payroll", { amount, month }) : tv("Paid {{amount}}", { amount })}</Pill>;
   if (a.reward_status === "PENDING")
-    return <Pill tone="warn">Reward · {money(a.reward_amount)}</Pill>;
+    return (
+      <Pill tone="warn">{month ? tv("Reward {{amount}}, {{month}} payroll", { amount, month }) : tv("Reward {{amount}}", { amount })}</Pill>
+    );
   return null;
 }
 
@@ -69,15 +76,48 @@ function RewardForm({
   const [label, setLabel] = React.useState("");
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
+  const [confirm, confirmDialog] = useConfirm();
+  const toast = useToast();
+  const name = appraisal.employee_name || tr("this employee");
+
+  async function withdraw() {
+    const ok = await confirm({
+      title: tr("Withdraw this reward?"),
+      body: tv("{{amount}} will not be paid to {{name}}.", { amount: money(appraisal.reward_amount), name }),
+      confirmLabel: tr("Withdraw Reward"),
+      destructive: true,
+    });
+    if (!ok) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await api.withdrawReward(appraisal.appraisal_id);
+      toast.success(tr("The reward is withdrawn"));
+      onSaved();
+      onClose();
+    } catch (err) {
+      setError(errMsg(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setBusy(true);
     setError(null);
     try {
-      await api.recommendReward(appraisal.appraisal_id, {
+      const out = await api.recommendReward(appraisal.appraisal_id, {
         amount: Number(amount),
         label: label.trim() || undefined,
       });
+      toast.success(
+        tv("{{amount}} will be paid to {{name}} with the {{month}} payroll", {
+          amount: money(Number(amount)),
+          name,
+          month: monthYear(out.pay_month),
+        }),
+      );
       onSaved();
       onClose();
     } catch (err) {
@@ -93,6 +133,7 @@ function RewardForm({
       title={tr("Recommend Reward")}
       description={`${appraisal.employee_name || tr("Employee")} · ${appraisal.period_code}`}
     >
+      {confirmDialog}
       <form className="space-y-4" onSubmit={submit}>
         <Field
           label={tr("Reward Amount (XAF)")}
@@ -102,7 +143,7 @@ function RewardForm({
         >
           <Input
             type="number"
-            min="0"
+            min="1"
             className="num text-right"
             value={amount}
             onChange={(e) => setAmount(e.target.value)}
@@ -112,11 +153,16 @@ function RewardForm({
           <Input
             value={label}
             onChange={(e) => setLabel(e.target.value)}
-            placeholder={`Performance bonus ${appraisal.period_code}`}
+            placeholder={tv("Performance bonus {{period}}", { period: appraisal.period_code || "" })}
           />
         </Field>
         {error && <ErrorState message={error} />}
-        <div className="flex justify-end gap-2 pt-2">
+        <div className="flex flex-wrap justify-end gap-2 pt-2">
+          {appraisal.reward_status === "PENDING" && (
+            <Button type="button" variant="ghost" className="mr-auto" onClick={() => void withdraw()} disabled={busy}>
+              {tr("Withdraw Reward")}
+            </Button>
+          )}
           <Button
             type="button"
             variant="outline"
@@ -125,7 +171,7 @@ function RewardForm({
           >
             {tr("Cancel")}
           </Button>
-          <Button type="submit" loading={busy} disabled={amount === "" || busy}>
+          <Button type="submit" loading={busy} disabled={!(Number(amount) > 0) || busy}>
             {tr("Recommend Reward")}
           </Button>
         </div>
@@ -149,7 +195,7 @@ const NEXT_STAGE: Partial<
     to: "SCORING",
     label: "Start Scoring",
     title: "Start scoring this round?",
-    body: "Self-assessments close. Managers rate from now on.",
+    body: "Self-assessments close. Managers rate from now on. Every person's KPI weights must add up to 100%.",
   },
   SCORING: {
     to: "RELEASED",
@@ -161,9 +207,12 @@ const NEXT_STAGE: Partial<
     to: "CLOSED",
     label: "Close Round",
     title: "Close this round?",
-    body: "Nothing moves after this.",
+    body: "Ratings are final. Anyone who has not answered still can.",
   },
 };
+
+/** Rounds shown before "Show All": the older ones could not be opened at all. */
+const RECENT = 6;
 
 /**
  * The round, as opposed to the rows.
@@ -176,11 +225,14 @@ const NEXT_STAGE: Partial<
  */
 function RoundsPanel({
   cycles,
+  saved,
   onOpenReview,
   canEdit,
   canApprove,
 }: {
   cycles: ReturnType<typeof useResource<api.AppraisalCycle[]>>;
+  /** Goes up each time a review is saved, so the open list says its new state. */
+  saved: number;
   onOpenReview: (id: string) => void;
   canEdit: boolean;
   canApprove: boolean;
@@ -189,11 +241,12 @@ function RoundsPanel({
   const [busy, setBusy] = React.useState<string | null>(null);
   const [error, setError] = React.useState<string | null>(null);
   const [note, setNote] = React.useState<string | null>(null);
+  const [all, setAll] = React.useState(false);
   const [confirm, confirmDialog] = useConfirm();
 
   const reviews = useResource(
     () => (openId ? api.listReviews({ cycle_id: openId }) : Promise.resolve([])),
-    [openId],
+    [openId, saved],
   );
 
   async function score(id: string) {
@@ -203,11 +256,16 @@ function RoundsPanel({
     try {
       const out = await api.scoreCycle(id);
       // "Skipped" is not a failure: those are the rows a human has decided,
-      // which the scorer will never overwrite. Saying so is what makes the
-      // button safe to press twice.
+      // which the scorer will never overwrite, and the reviews already
+      // submitted. Saying so is what makes the button safe to press twice.
       setNote(
-        `Scored ${out.scored} rating(s) across ${out.employees} employee(s).` +
-          (out.skipped ? ` ${out.skipped} left alone, already set by a person.` : ""),
+        [
+          out.scored === 1 ? tr("1 KPI scored from evidence.") : tv("{{n}} KPIs scored from evidence.", { n: out.scored }),
+          out.skipped ? tv("{{n}} left alone, already rated by a person.", { n: out.skipped }) : "",
+          out.submitted ? tv("{{n}} submitted reviews not touched.", { n: out.submitted }) : "",
+        ]
+          .filter(Boolean)
+          .join(" "),
       );
       reviews.reload();
     } catch (e) {
@@ -232,7 +290,7 @@ function RoundsPanel({
       await api.setCycleStatus(c.appraisal_cycle_id, next.to);
       cycles.reload();
     } catch (e) {
-      setError(errMsg(e));
+      setError(roundErrMsg(e));
     } finally {
       setBusy(null);
     }
@@ -249,7 +307,7 @@ function RoundsPanel({
       {confirmDialog}
       {error && <ErrorState message={error} />}
       {note && <p className="text-xs text-muted-foreground">{note}</p>}
-      {rows.slice(0, 6).map((c) => {
+      {(all ? rows : rows.slice(0, RECENT)).map((c) => {
         const next = NEXT_STAGE[c.status];
         return (
           <div key={c.appraisal_cycle_id} className="lux-card flex flex-col gap-2 p-3">
@@ -310,8 +368,8 @@ function RoundsPanel({
                   >
                     <span className="text-foreground">{r.employee_name || ""}</span>
                     <span className="flex items-center gap-2">
-                      {r.overall_score != null && <span className="num text-muted-foreground">{r.overall_score}</span>}
-                      <Pill tone={r.status === "DISPUTED" ? "bad" : r.status === "ACKNOWLEDGED" ? "ok" : "mute"}>
+                      {r.overall_score != null && <span className="num text-muted-foreground">{num(r.overall_score)}</span>}
+                      <Pill tone={r.status === "DISPUTED" ? "bad" : ["ACKNOWLEDGED", "FINALISED"].includes(r.status) ? "ok" : "mute"}>
                         {reviewStatusLabel(r.status)}
                       </Pill>
                     </span>
@@ -325,6 +383,11 @@ function RoundsPanel({
           </div>
         );
       })}
+      {rows.length > RECENT && (
+        <Button size="sm" variant="ghost" className="self-start" onClick={() => setAll((v) => !v)}>
+          {all ? tr("Show Recent Rounds Only") : tv("Show All {{n}} Rounds", { n: rows.length })}
+        </Button>
+      )}
     </div>
   );
 }
@@ -352,7 +415,7 @@ function RatingsList({ canReward, onReward }: { canReward: boolean; onReward: (a
               <div className="text-xs text-muted-foreground">{a.metric || ""}</div>
             </div>
             <div className="flex flex-wrap items-center gap-3">
-              <span className="num text-sm">{rate(a.rating)}</span>
+              <span className="num text-sm">{onScale(a.rating, a.scale_max)}</span>
               {a.weighted_score != null && (
                 <span className="num text-xs text-muted-foreground">{num(a.weighted_score)}</span>
               )}
@@ -390,6 +453,7 @@ export function AppraisalsPage() {
 
   const [reward, setReward] = React.useState<api.Appraisal | null>(null);
   const [reviewId, setReviewId] = React.useState<string | null>(null);
+  const [saved, setSaved] = React.useState(0);
   const [starting, setStarting] = React.useState(false);
   const [templating, setTemplating] = React.useState(false);
 
@@ -430,6 +494,7 @@ export function AppraisalsPage() {
           </div>
           <RoundsPanel
             cycles={cycles}
+            saved={saved}
             onOpenReview={setReviewId}
             canEdit={can("edit")}
             canApprove={can("approve")}
@@ -449,6 +514,7 @@ export function AppraisalsPage() {
           onClose={() => setReviewId(null)}
           onSaved={() => {
             cycles.reload();
+            setSaved((n) => n + 1);
             refresh("/appraisals");
           }}
         />

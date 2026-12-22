@@ -130,6 +130,16 @@ describe("DocumentPage shows the real document", () => {
     expect(screen.queryByText(/Employee —/)).toBeNull();
   });
 
+  it("a payslip of a payroll not validated yet is a draft that cannot be sent", async () => {
+    getView.mockResolvedValue({ ...INVOICE, doc_type: "PAYSLIP", ref: "payslip:abc", title: { en: "Payslip", fr: "Bulletin de paie" }, status: "COMPUTED", draft: true });
+    pdfOf(1);
+    open("PAYSLIP");
+    const details = await screen.findByRole("complementary", { name: "Document Details" });
+    expect(await within(details).findByText("It can be sent once its payroll is validated.")).toBeInTheDocument();
+    expect(within(details).queryByRole("button", { name: "Send" })).toBeNull();
+    expect(within(details).getByRole("button", { name: "Download" })).toBeInTheDocument();
+  });
+
   it("a contract signed on paper reads as signed on both sides, never 'Not yet'", async () => {
     getView.mockResolvedValue({
       ...CONTRACT,

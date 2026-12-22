@@ -147,8 +147,10 @@ describe("once released", () => {
     show(RELEASED);
     expect(screen.getByText("Manager")).toBeInTheDocument();
     expect(screen.getByText("Evidence")).toBeInTheDocument();
-    expect(screen.getByText("3.5")).toBeInTheDocument();
+    expect(screen.getByText("3.5 / 5")).toBeInTheDocument();
     expect(screen.getByText("2.5")).toBeInTheDocument();
+    // The count behind it has a name, not the one the code uses for it.
+    expect(screen.getByText("Days Late 4")).toBeInTheDocument();
     expect(screen.getByText("3.6")).toBeInTheDocument();
     expect(screen.getByText(/Meets/)).toBeInTheDocument();
     expect(screen.getByText("A steady half.")).toBeInTheDocument();
@@ -179,6 +181,17 @@ describe("once released", () => {
     show({ ...RELEASED, status: "ACKNOWLEDGED", action: null, employee_comment: "Fair." });
     expect(screen.queryByRole("button", { name: "I Disagree" })).not.toBeInTheDocument();
     expect(screen.getByText("Fair.")).toBeInTheDocument();
+  });
+
+  it("shows the answer to a disagreement, and says one is coming until then", () => {
+    show({ ...RELEASED, status: "DISPUTED", action: null, employee_comment: "I covered for Paul" });
+    expect(screen.getByText("Your manager or HR will answer you here.")).toBeInTheDocument();
+    document.body.innerHTML = "";
+    show({ ...RELEASED, status: "FINALISED", action: null, employee_comment: "I covered for Paul", dispute_answer: "You are right: 4 of the 6 days were his." });
+    expect(screen.getByText("The answer to your disagreement")).toBeInTheDocument();
+    expect(screen.getByText("You are right: 4 of the 6 days were his.")).toBeInTheDocument();
+    expect(screen.getByText("I covered for Paul")).toBeInTheDocument();
+    expect(screen.queryByText("Your manager or HR will answer you here.")).not.toBeInTheDocument();
   });
 
   it("will not send a dispute until there is a reason", async () => {
@@ -214,7 +227,7 @@ describe("once released", () => {
     expect(screen.getByText("Target 98")).toBeInTheDocument();
     expect(screen.getByText("30%")).toBeInTheDocument();
     expect(screen.getByText("3")).toBeInTheDocument();
-    expect(screen.getByText("4")).toBeInTheDocument();
+    expect(screen.getByText("4 / 5")).toBeInTheDocument();
     expect(screen.getByText("3.5")).toBeInTheDocument();
     expect(screen.getByText("3.85")).toBeInTheDocument();
     expect(screen.queryByText(/\.0{2}/)).not.toBeInTheDocument();

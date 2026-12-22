@@ -35,6 +35,7 @@ import { tr, tv } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Modal, Field } from "@/components/ui/modal";
+import { MonthSelect } from "@/components/ui/month-select";
 import { Pill, type Tone } from "@/components/ui/pill";
 import { ErrorState, LoadingRow } from "@/components/ui/states";
 import { Callout } from "@/components/ui/callout";
@@ -45,6 +46,7 @@ import { useConfirm } from "@/components/ui/use-confirm";
 import { usePrompt } from "@/components/ui/use-prompt";
 import { useSigningProof } from "@/components/signing/use-signing-proof";
 import { ApiError } from "@/lib/api-client";
+import { addMonths } from "@/lib/months";
 import { errMsg, useResource } from "@/lib/use-resource";
 import { getApplyOptions, getMySignature } from "@/lib/my-signature-api";
 import { money, dateFmt } from "@/lib/format";
@@ -219,11 +221,11 @@ export function RequestAdvanceModal({
               required
               error={pastMonth ? tr("Choose this month or a later one.") : undefined}
             >
-              <Input
-                type="month"
-                min={thisMonth()}
+              <MonthSelect
+                from={thisMonth()}
+                to={addMonths(thisMonth(), 24)}
                 value={f.first_period_code}
-                onChange={(e) => set("first_period_code", e.target.value)}
+                onChange={(m) => set("first_period_code", m)}
               />
             </Field>
             {amount > 0 && (
@@ -472,8 +474,12 @@ export function AdvanceRequestQueue({
     if (!ok) return;
     setBusy(r.salary_advance_request_id);
     try {
-      await hrApi.approveAdvanceRequest(r.salary_advance_request_id);
-      toast.success(tr("Approved. The deduction is on the list below."));
+      const out = await hrApi.approveAdvanceRequest(r.salary_advance_request_id);
+      // Approving also asks Finance to pay it out (PAY-06). Say which happened.
+      const pay = out.payment;
+      if (pay?.error) toast.error(tv("Approved, but the payment was not requested: {{why}}", { why: tr(pay.error) }));
+      else if (pay?.doc_number) toast.success(tv("Approved. Finance is asked to pay it: {{number}}.", { number: pay.doc_number }));
+      else toast.success(tr("Approved. The deduction is on the list below."));
       onChanged();
     } catch (err) {
       toast.error(errMsg(err));

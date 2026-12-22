@@ -6848,6 +6848,355 @@ export const en = {
     "Choose an employee": "Choose an employee",
     "Choose an entity": "Choose an entity",
     "Compute Payslips": "Compute Payslips",
+    "HR just validates.": "HR just validates.",
+    "Could not find a free code for this round": "Could not find a free code for this round",
+    "Say why the advance is declined": "Say why the advance is declined",
+    "Choose a file to attach as evidence": "Choose a file to attach as evidence",
+    "A submitted run goes back to Computed only when its approver sends it back":
+      "A submitted run goes back to Computed only when its approver sends it back",
+    "Say why the payroll is cancelled": "Say why the payroll is cancelled",
+    "Only a validated or paid run can be posted from here. Validating a run posts it.":
+      "Only a validated or paid run can be posted from here. Validating a run posts it.",
+    "This payslip has not been issued yet.": "This payslip has not been issued yet.",
+    "You have already confirmed receipt of this payslip.": "You have already confirmed receipt of this payslip.",
+    "This deduction recovers money already owed. Nothing is paid out for it":
+      "This deduction recovers money already owed. Nothing is paid out for it",
+    "Say why the deduction is cancelled": "Say why the deduction is cancelled",
+    "Spent": "Spent",
+    "Pay instalment": "Pay instalment",
+    "The payment is recorded without a ledger entry: your books start on {{date}}.":
+      "The payment is recorded without a ledger entry: your books start on {{date}}.",
+    "Paid {{amount}}, {{month}} payroll": "Paid {{amount}}, {{month}} payroll",
+    "Paid {{amount}}": "Paid {{amount}}",
+    "Reward {{amount}}, {{month}} payroll": "Reward {{amount}}, {{month}} payroll",
+    "Reward {{amount}}": "Reward {{amount}}",
+    "Withdraw this reward?": "Withdraw this reward?",
+    "{{amount}} will not be paid to {{name}}.": "{{amount}} will not be paid to {{name}}.",
+    "Withdraw Reward": "Withdraw Reward",
+    "The reward is withdrawn": "The reward is withdrawn",
+    "Performance bonus {{period}}": "Performance bonus {{period}}",
+    "1 KPI scored from evidence.": "1 KPI scored from evidence.",
+    "{{n}} KPIs scored from evidence.": "{{n}} KPIs scored from evidence.",
+    "{{n}} left alone, already rated by a person.": "{{n}} left alone, already rated by a person.",
+    "{{n}} submitted reviews not touched.": "{{n}} submitted reviews not touched.",
+    "Show Recent Rounds Only": "Show Recent Rounds Only",
+    "Show All {{n}} Rounds": "Show All {{n}} Rounds",
+    "Start Scoring": "Start Scoring",
+    "Start scoring this round?": "Start scoring this round?",
+    "Self-assessments close. Managers rate from now on. Every person's KPI weights must add up to 100%.":
+      "Self-assessments close. Managers rate from now on. Every person's KPI weights must add up to 100%.",
+    "Release": "Release",
+    "Release this round?": "Release this round?",
+    "Everyone in it sees their result today and is told. Every review must be submitted first.":
+      "Everyone in it sees their result today and is told. Every review must be submitted first.",
+    "Close Round": "Close Round",
+    "Close this round?": "Close this round?",
+    "Ratings are final. Anyone who has not answered still can.":
+      "Ratings are final. Anyone who has not answered still can.",
+    "1 person will be told. Start?": "1 person will be told. Start?",
+    "{{n}} people will be told. Start?": "{{n}} people will be told. Start?",
+    "Each one is asked to rate themselves now.": "Each one is asked to rate themselves now.",
+    "1 person in it has no Praxis account and will not be told.":
+      "1 person in it has no Praxis account and will not be told.",
+    "{{n}} people in it have no Praxis account and will not be told.":
+      "{{n}} people in it have no Praxis account and will not be told.",
+    "No template was added: the role library has none for {{roles}} and Praxis AI could not draft them. Add them with New Template.":
+      "No template was added: the role library has none for {{roles}} and Praxis AI could not draft them. Add them with New Template.",
+    "Close without your comment?": "Close without your comment?",
+    "It could not be saved, so what you typed is lost.": "It could not be saved, so what you typed is lost.",
+    "Close Anyway": "Close Anyway",
+    "Replace what you wrote with the draft?": "Replace what you wrote with the draft?",
+    "Use the Draft": "Use the Draft",
+    "Send this review back to draft?": "Send this review back to draft?",
+    "Its overall score is cleared, and its ratings can be changed again. It has to be submitted before the round is released.":
+      "Its overall score is cleared, and its ratings can be changed again. It has to be submitted before the round is released.",
+    "Send Back to Draft": "Send Back to Draft",
+    "The review is a draft again": "The review is a draft again",
+    "Take {{name}} out of this round?": "Take {{name}} out of this round?",
+    "Their KPIs, their own ratings and this review are deleted, with any reward not paid yet. The rest of the round goes on without them.":
+      "Their KPIs, their own ratings and this review are deleted, with any reward not paid yet. The rest of the round goes on without them.",
+    "Take Out of the Round": "Take Out of the Round",
+    "{{name}} is out of the round": "{{name}} is out of the round",
+    "Answered. The review is finalised.": "Answered. The review is finalised.",
+    "Rate every KPI before submitting. Still without a rating: {{names}}":
+      "Rate every KPI before submitting. Still without a rating: {{names}}",
+    "Submit this review?": "Submit this review?",
+    "Its ratings are fixed. Until the round is released, it can still be sent back to draft.":
+      "Its ratings are fixed. Until the round is released, it can still be sent back to draft.",
+    "A KPI has no weight, so it counts for nothing": "A KPI has no weight, so it counts for nothing",
+    "The employee": "The employee",
+    "Reached": "Reached",
+    "Figure reached for {{metric}}": "Figure reached for {{metric}}",
+    "From the evidence": "From the evidence",
+    "Clear your rating for {{metric}}": "Clear your rating for {{metric}}",
+    "Praxis AI could not write a draft just now. Write your comment, or try again later.":
+      "Praxis AI could not write a draft just now. Write your comment, or try again later.",
+    "Your manager or HR will answer you here.": "Your manager or HR will answer you here.",
+    "You said:": "You said:",
+    "Not measured yet": "Not measured yet",
+    "Scored by hand": "Scored by hand",
+    "No Praxis account to own leads": "No Praxis account to own leads",
+    "No attendance recorded": "No attendance recorded",
+    "Not rostered on any training": "Not rostered on any training",
+    "No target set": "No target set",
+    "No figure typed yet": "No figure typed yet",
+    "Source not understood": "Source not understood",
+    "Days Worked": "Days Worked",
+    "Days Expected": "Days Expected",
+    "Days on Time": "Days on Time",
+    "Days Absent": "Days Absent",
+    "Breaches": "Breaches",
+    "Allowed Without Loss": "Allowed Without Loss",
+    "Counted": "Counted",
+    "Sessions Booked": "Sessions Booked",
+    "Sessions Attended": "Sessions Attended",
+    "Share of the Target": "Share of the Target",
+    "Exceeds expectations": "Exceeds expectations",
+    "Meets expectations": "Meets expectations",
+    "Below expectations": "Below expectations",
+    "Unsatisfactory": "Unsatisfactory",
+    "Send this answer?": "Send this answer?",
+    "{{name}} reads it, and the review becomes Finalised. It is answered once.":
+      "{{name}} reads it, and the review becomes Finalised. It is answered once.",
+    "Send the Answer": "Send the Answer",
+    "You answer once. Where the employee is right, correct the rating in the table first: it goes with your answer, and the overall score follows.":
+      "You answer once. Where the employee is right, correct the rating in the table first: it goes with your answer, and the overall score follows.",
+    "About answering a disagreement": "About answering a disagreement",
+    "1 rating corrected": "1 rating corrected",
+    "{{n}} ratings corrected": "{{n}} ratings corrected",
+    "Answer and Finalise": "Answer and Finalise",
+    "The answer to your disagreement": "The answer to your disagreement",
+    "The employee said: {{said}}": "The employee said: {{said}}",
+    "Edit Succession Plan": "Edit Succession Plan",
+    "Save Plan": "Save Plan",
+    "Remove the plan for {{role}}?": "Remove the plan for {{role}}?",
+    "this role": "this role",
+    "Nobody is told, and the people in it are not affected.":
+      "Nobody is told, and the people in it are not affected.",
+    "Remove Plan": "Remove Plan",
+    "The plan is removed": "The plan is removed",
+    "Ready now": "Ready now",
+    "1 to 2 years": "1 to 2 years",
+    "3+ years": "3+ years",
+    "The weights must add up to 100% before scoring starts. Correct them for {{names}}.":
+      "The weights must add up to 100% before scoring starts. Correct them for {{names}}.",
+    "1 review is still a draft. Submit it, then release the round.":
+      "1 review is still a draft. Submit it, then release the round.",
+    "{{n}} reviews are still drafts. Submit them, then release the round.":
+      "{{n}} reviews are still drafts. Submit them, then release the round.",
+    "This round has been released, so its scores can no longer change":
+      "This round has been released, so its scores can no longer change",
+    "This review is already submitted": "This review is already submitted",
+    "This review is already acknowledged": "This review is already acknowledged",
+    "This review is already disputed": "This review is already disputed",
+    "This review is already finalised": "This review is already finalised",
+    "This review is already a draft": "This review is already a draft",
+    "You have already acknowledged this review": "You have already acknowledged this review",
+    "You have already disputed this review": "You have already disputed this review",
+    "You have already finalised this review": "You have already finalised this review",
+    "People are still rating themselves. Move the round to Scoring, then submit this review":
+      "People are still rating themselves. Move the round to Scoring, then submit this review",
+    "This review has no KPI to rate, so there is nothing to submit":
+      "This review has no KPI to rate, so there is nothing to submit",
+    "The person has been able to read this review since the round was released, so it can no longer go back to draft":
+      "The person has been able to read this review since the round was released, so it can no longer go back to draft",
+    "The round has been released, so this review stays on the person's record":
+      "The round has been released, so this review stays on the person's record",
+    "A reward on this review has already been paid, so the review has to stay":
+      "A reward on this review has already been paid, so the review has to stay",
+    "This review has not been released yet": "This review has not been released yet",
+    "This is your own review. Ask a colleague who may rate appraisals to do it.":
+      "This is your own review. Ask a colleague who may rate appraisals to do it.",
+    "Say why you disagree": "Say why you disagree",
+    "Write an answer. The employee reads it": "Write an answer. The employee reads it",
+    "That KPI is not part of this review": "That KPI is not part of this review",
+    "This disagreement has already been answered": "This disagreement has already been answered",
+    "Nobody has disagreed with this review": "Nobody has disagreed with this review",
+    "This KPI is not scored from a figure you type": "This KPI is not scored from a figure you type",
+    "Say why you differ from the evidence": "Say why you differ from the evidence",
+    "Rating must be between 0 and 5": "Rating must be between 0 and 5",
+    "Rating must be between 0 and 10": "Rating must be between 0 and 10",
+    "No active employee matches who you chose": "No active employee matches who you chose",
+    "Targets can only change while the round is open": "Targets can only change while the round is open",
+    "Self-assessment is closed for this round": "Self-assessment is closed for this round",
+    "This person is not attached to a company, so no payroll would pay the reward. Set their company in Employees first":
+      "This person is not attached to a company, so no payroll would pay the reward. Set their company in Employees first",
+    "You cannot give yourself a reward. Ask a colleague who may approve appraisals":
+      "You cannot give yourself a reward. Ask a colleague who may approve appraisals",
+    "This reward was already paid in a validated payroll run and can't be changed":
+      "This reward was already paid in a validated payroll run and can't be changed",
+    "There is no reward to withdraw on this rating": "There is no reward to withdraw on this rating",
+    "This KPI belongs to an appraisal round. Rate it on the person's review":
+      "This KPI belongs to an appraisal round. Rate it on the person's review",
+    "Name a job title, or make this the default": "Name a job title, or make this the default",
+    "Add at least one KPI": "Add at least one KPI",
+    "The company default stays the default": "The company default stays the default",
+    "The company default cannot be deleted": "The company default cannot be deleted",
+    "Choose a job title first": "Choose a job title first",
+    "Praxis AI could not draft this role just now. Add the KPIs by hand, or try again later.":
+      "Praxis AI could not draft this role just now. Add the KPIs by hand, or try again later.",
+    "The successor is the person already in the role. Choose somebody else":
+      "The successor is the person already in the role. Choose somebody else",
+    "In {{country}}. Praxis prepares payroll only for companies in Cameroon.":
+      "In {{country}}. Praxis prepares payroll only for companies in Cameroon.",
+    "No attendance for any of the {{n}} days of the month, so no lateness or absence was applied":
+      "No attendance for any of the {{n}} days of the month, so no lateness or absence was applied",
+    "{{n}} of the month's {{of}} days have no attendance. What they show later comes off the next payroll":
+      "{{n}} of the month's {{of}} days have no attendance. What they show later comes off the next payroll",
+    "Unpaid Leave, {{month}}": "Unpaid Leave, {{month}}",
+    "Absence and Lateness, {{month}}": "Absence and Lateness, {{month}}",
+    "Given back: that payroll took too much": "Given back: that payroll took too much",
+    "Known after that payroll was prepared": "Known after that payroll was prepared",
+    "It also settles this month's deduction instalments. Until the money goes out, somebody who approves payroll can still cancel it.":
+      "It also settles this month's deduction instalments. Until the money goes out, somebody who approves payroll can still cancel it.",
+    "1 payslip computed": "1 payslip computed",
+    "Validated. 1 payslip could not be sealed.": "Validated. 1 payslip could not be sealed.",
+    "1 payslip sealed": "1 payslip sealed",
+    "Cancel the {{month}} payroll?": "Cancel the {{month}} payroll?",
+    "Its entry is reversed, its payment request is rejected and its payslips are withdrawn. The month opens again, to be computed afresh.":
+      "Its entry is reversed, its payment request is rejected and its payslips are withdrawn. The month opens again, to be computed afresh.",
+    "Its payment request is rejected and its payslips are withdrawn. The month opens again, to be computed afresh.":
+      "Its payment request is rejected and its payslips are withdrawn. The month opens again, to be computed afresh.",
+    "It stays on the payroll.": "It stays on the payroll.",
+    "Cancel This Payroll": "Cancel This Payroll",
+    "The {{month}} payroll is cancelled. Compute it again when you are ready.":
+      "The {{month}} payroll is cancelled. Compute it again when you are ready.",
+    "Discard the {{month}} payroll?": "Discard the {{month}} payroll?",
+    "The month and its payslips are removed. Nothing was sent for approval or posted, and you can start the month again.":
+      "The month and its payslips are removed. Nothing was sent for approval or posted, and you can start the month again.",
+    "Discard Payroll": "Discard Payroll",
+    "The {{month}} payroll is discarded": "The {{month}} payroll is discarded",
+    "Payroll actions": "Payroll actions",
+    "This payroll cannot be computed again": "This payroll cannot be computed again",
+    "Something changed since this payroll was computed": "Something changed since this payroll was computed",
+    "The pay of {{names}} would be different now. Recompute, then submit.":
+      "The pay of {{names}} would be different now. Recompute, then submit.",
+    "This payroll was cancelled once": "This payroll was cancelled once",
+    "Every advance due was paid out": "Every advance due was paid out",
+    "{{n}} with an advance nobody has paid out, so nothing is taken back":
+      "{{n}} with an advance nobody has paid out, so nothing is taken back",
+    "This advance has not been paid out yet, so nothing is taken back for it.":
+      "This advance has not been paid out yet, so nothing is taken back for it.",
+    "{{n}} others": "{{n}} others",
+    "{{first}} and {{last}}": "{{first}} and {{last}}",
+    "Something changed since this payroll was computed: {{names}}. Recompute it, then submit.":
+      "Something changed since this payroll was computed: {{names}}. Recompute it, then submit.",
+    "Payroll is paid in XAF, and these salaries are in another currency: {{names}}. Change them on the employee page, then compute again.":
+      "Payroll is paid in XAF, and these salaries are in another currency: {{names}}. Change them on the employee page, then compute again.",
+    "Praxis prepares payroll only for companies in Cameroon. This one is in {{country}}, where other contributions and taxes apply.":
+      "Praxis prepares payroll only for companies in Cameroon. This one is in {{country}}, where other contributions and taxes apply.",
+    "To Pay": "To Pay",
+    "Asked of Finance": "Asked of Finance",
+    "Not Asked Yet": "Not Asked Yet",
+    "Pay List": "Pay List",
+    "Pay List, {{month}}": "Pay List, {{month}}",
+    "Account or Number": "Account or Number",
+    "Not on the employee page": "Not on the employee page",
+    "1 person has no account on file": "1 person has no account on file",
+    "{{n}} people have no account on file": "{{n}} people have no account on file",
+    "Add it on the employee page: {{names}}.": "Add it on the employee page: {{names}}.",
+    "Withheld for Others": "Withheld for Others",
+    "{{amount}} will be paid to {{name}} with the {{month}} payroll":
+      "{{amount}} will be paid to {{name}} with the {{month}} payroll",
+    "{{amount}} will be taken back from {{name}} from the {{month}} payroll":
+      "{{amount}} will be taken back from {{name}} from the {{month}} payroll",
+    "Correct {{name}}'s {{month}} Pay": "Correct {{name}}'s {{month}} Pay",
+    "What Was Wrong": "What Was Wrong",
+    "The payslip already paid does not change. The next payroll carries a line that names the month it puts right. An overpayment is taken back within the share of pay the law allows (décret 94/197).":
+      "The payslip already paid does not change. The next payroll carries a line that names the month it puts right. An overpayment is taken back within the share of pay the law allows (décret 94/197).",
+    "Paid too little: pay the rest": "Paid too little: pay the rest",
+    "Paid too much: take it back": "Paid too much: take it back",
+    "Gross Amount Owed (XAF)": "Gross Amount Owed (XAF)",
+    "Amount to Take Back (XAF)": "Amount to Take Back (XAF)",
+    "The employee will ask about it, and an inspector will read it.":
+      "The employee will ask about it, and an inspector will read it.",
+    "Correct on the Next Payslip": "Correct on the Next Payslip",
+    "Take back these arrears?": "Take back these arrears?",
+    "{{amount}} will not be paid with the {{month}} payroll.":
+      "{{amount}} will not be paid with the {{month}} payroll.",
+    "Take Back Arrears": "Take Back Arrears",
+    "Corrected on Another Payslip": "Corrected on Another Payslip",
+    "{{amount}} will be paid with the {{month}} payroll.": "{{amount}} will be paid with the {{month}} payroll.",
+    "{{amount}} is on the {{month}} payslip.": "{{amount}} is on the {{month}} payslip.",
+    "Take Back": "Take Back",
+    "Correct This Pay": "Correct This Pay",
+    "Not Paid Out": "Not Paid Out",
+    "Payment Asked": "Payment Asked",
+    "Part Paid Out": "Part Paid Out",
+    "Paid Out": "Paid Out",
+    "Signed Agreement": "Signed Agreement",
+    "The paper the employee signed to agree to these deductions. A PDF or a photograph, up to 15 MB. Without it, the advance is listed as having no signed instrument.":
+      "The paper the employee signed to agree to these deductions. A PDF or a photograph, up to 15 MB. Without it, the advance is listed as having no signed instrument.",
+    "The money was already handed over": "The money was already handed over",
+    "Tick it when the person already has the money. Otherwise ask Finance to pay it from the list: payroll takes nothing back until it is paid out.":
+      "Tick it when the person already has the money. Otherwise ask Finance to pay it from the list: payroll takes nothing back until it is paid out.",
+    "Handed Over On": "Handed Over On",
+    "{{name}} already has the money?": "{{name}} already has the money?",
+    "Payroll takes it back from the first month of the plan, and Finance is not asked to pay it.":
+      "Payroll takes it back from the first month of the plan, and Finance is not asked to pay it.",
+    "Mark as Paid Out": "Mark as Paid Out",
+    "Choose the day.": "Choose the day.",
+    "Choose today or an earlier day.": "Choose today or an earlier day.",
+    "Marked as paid out": "Marked as paid out",
+    "Cancel this deduction for {{name}}?": "Cancel this deduction for {{name}}?",
+    "The money already went out, so {{name}} keeps the {{amount}} not taken back yet. What was already taken stays taken.":
+      "The money already went out, so {{name}} keeps the {{amount}} not taken back yet. What was already taken stays taken.",
+    "Nothing more is taken from their pay. A payment request that has not been paid is rejected.":
+      "Nothing more is taken from their pay. A payment request that has not been paid is rejected.",
+    "Cancel Deduction": "Cancel Deduction",
+    "The deduction is cancelled": "The deduction is cancelled",
+    "Deduction actions": "Deduction actions",
+    "What the next payroll takes is not complete": "What the next payroll takes is not complete",
+    "Approved, but the payment was not requested: {{why}}": "Approved, but the payment was not requested: {{why}}",
+    "Approved. Finance is asked to pay it: {{number}}.": "Approved. Finance is asked to pay it: {{number}}.",
+    "Choose a month": "Choose a month",
+    "It can be sent once its payroll is validated.": "It can be sent once its payroll is validated.",
+    "To validate": "To validate",
+    "To approve": "To approve",
+    "To disburse": "To disburse",
+    "Part paid": "Part paid",
+    "Settled short": "Settled short",
+    "No employee record on this account": "No employee record on this account",
+    "The first deduction cannot be in a month that has passed":
+      "The first deduction cannot be in a month that has passed",
+    "This amount is too small for that many months": "This amount is too small for that many months",
+    "This request has already been signed": "This request has already been signed",
+    "You have not set up your signature yet. Add it on My Signature, then sign again.":
+      "You have not set up your signature yet. Add it on My Signature, then sign again.",
+    "Only a request HR has not decided can be withdrawn": "Only a request HR has not decided can be withdrawn",
+    "HR decided this request while you were withdrawing it":
+      "HR decided this request while you were withdrawing it",
+    "The employee has not signed this request yet": "The employee has not signed this request yet",
+    "This request has already been decided": "This request has already been decided",
+    "The first deduction month on this agreement has passed. Decline it and ask the employee to request again.":
+      "The first deduction month on this agreement has passed. Decline it and ask the employee to request again.",
+    "Payslips are emailed once the run is marked Paid.": "Payslips are emailed once the run is marked Paid.",
+    "No evidence is filed for this deduction": "No evidence is filed for this deduction",
+    "The Pay List is ready once the payroll is validated. Until then the figures can change.":
+      "The Pay List is ready once the payroll is validated. Until then the figures can change.",
+    "A payroll is paid by its payment request. Use Request Payment on the run, then disburse the request.":
+      "A payroll is paid by its payment request. Use Request Payment on the run, then disburse the request.",
+    "This payroll is already paid. Correct it on the employee's next payslip instead.":
+      "This payroll is already paid. Correct it on the employee's next payslip instead.",
+    "Only a validated payroll is cancelled. Before that, reject it or recompute it.":
+      "Only a validated payroll is cancelled. Before that, reject it or recompute it.",
+    "Only a payroll that has not been submitted can be discarded":
+      "Only a payroll that has not been submitted can be discarded",
+    "This payroll was validated once, so it stays on record. Compute it again.":
+      "This payroll was validated once, so it stays on record. Compute it again.",
+    "This payroll is not paid yet. Cancel it and run it again instead.":
+      "This payroll is not paid yet. Cancel it and run it again instead.",
+    "There are no arrears waiting for this payslip": "There are no arrears waiting for this payslip",
+    "This run is already posted to the ledger.": "This run is already posted to the ledger.",
+    "This run has no pay to post.": "This run has no pay to post.",
+    "You cannot correct your own pay. Ask somebody else who approves payroll.":
+      "You cannot correct your own pay. Ask somebody else who approves payroll.",
+    "The instalment must be more than nothing": "The instalment must be more than nothing",
+    "These instalments never clear the advance": "These instalments never clear the advance",
+    "This advance is fully recovered": "This advance is fully recovered",
+    "This deduction is already fully recovered": "This deduction is already fully recovered",
+    "This deduction is already cancelled": "This deduction is already cancelled",
+    "The payment request could not be raised.": "The payment request could not be raised.",
     "Compute the run to work out everybody employed during the month.": "Compute the run to work out everybody employed during the month.",
     "Computed": "Computed",
     "Court Attachment": "Court Attachment",
@@ -17421,6 +17770,360 @@ export const fr: Dict = {
     "Choose an employee": "Choisissez un employé",
     "Choose an entity": "Choisissez une entité",
     "Compute Payslips": "Calculer les bulletins",
+    "HR just validates.": "Les RH n'ont plus qu'à valider.",
+    "Could not find a free code for this round": "Aucun code libre n'a été trouvé pour cette campagne",
+    "Say why the advance is declined": "Dites pourquoi l'avance est refusée",
+    "Choose a file to attach as evidence": "Choisissez un fichier à joindre comme justificatif",
+    "A submitted run goes back to Computed only when its approver sends it back":
+      "Une paie soumise ne redevient Calculée que si son approbateur la renvoie",
+    "Say why the payroll is cancelled": "Dites pourquoi la paie est annulée",
+    "Only a validated or paid run can be posted from here. Validating a run posts it.":
+      "Seule une paie validée ou payée peut être comptabilisée ici. Valider une paie la comptabilise.",
+    "This payslip has not been issued yet.": "Ce bulletin n'a pas encore été émis.",
+    "You have already confirmed receipt of this payslip.": "Vous avez déjà confirmé la réception de ce bulletin.",
+    "This deduction recovers money already owed. Nothing is paid out for it":
+      "Cette retenue récupère une somme déjà due. Rien n'est versé pour elle",
+    "Say why the deduction is cancelled": "Dites pourquoi la retenue est annulée",
+    "Spent": "Dépensé",
+    "Pay instalment": "Payer un acompte",
+    "The payment is recorded without a ledger entry: your books start on {{date}}.":
+      "Le paiement est enregistré sans écriture comptable : votre comptabilité commence le {{date}}.",
+    "Paid {{amount}}, {{month}} payroll": "Payée {{amount}}, paie de {{month}}",
+    "Paid {{amount}}": "Payée {{amount}}",
+    "Reward {{amount}}, {{month}} payroll": "Prime {{amount}}, paie de {{month}}",
+    "Reward {{amount}}": "Prime {{amount}}",
+    "Withdraw this reward?": "Retirer cette prime ?",
+    "{{amount}} will not be paid to {{name}}.": "{{amount}} ne seront pas versés à {{name}}.",
+    "Withdraw Reward": "Retirer la prime",
+    "The reward is withdrawn": "La prime est retirée",
+    "Performance bonus {{period}}": "Prime de performance {{period}}",
+    "1 KPI scored from evidence.": "1 KPI noté d'après les données.",
+    "{{n}} KPIs scored from evidence.": "{{n}} KPI notés d'après les données.",
+    "{{n}} left alone, already rated by a person.": "{{n}} laissés tels quels, déjà notés par une personne.",
+    "{{n}} submitted reviews not touched.": "{{n}} évaluations déjà soumises n'ont pas été modifiées.",
+    "Show Recent Rounds Only": "Afficher seulement les campagnes récentes",
+    "Show All {{n}} Rounds": "Afficher les {{n}} campagnes",
+    "Start Scoring": "Commencer la notation",
+    "Start scoring this round?": "Commencer la notation de cette campagne ?",
+    "Self-assessments close. Managers rate from now on. Every person's KPI weights must add up to 100%.":
+      "Les auto-évaluations sont closes. Les responsables notent à partir de maintenant. Les poids des KPI de chacun doivent totaliser 100 %.",
+    "Release": "Publier",
+    "Release this round?": "Publier cette campagne ?",
+    "Everyone in it sees their result today and is told. Every review must be submitted first.":
+      "Chaque participant voit son résultat dès aujourd'hui et en est averti. Toutes les évaluations doivent d'abord être soumises.",
+    "Close Round": "Clore la campagne",
+    "Close this round?": "Clore cette campagne ?",
+    "Ratings are final. Anyone who has not answered still can.":
+      "Les notes sont définitives. Ceux qui n'ont pas encore répondu peuvent toujours le faire.",
+    "1 person will be told. Start?": "1 personne sera avertie. Lancer ?",
+    "{{n}} people will be told. Start?": "{{n}} personnes seront averties. Lancer ?",
+    "Each one is asked to rate themselves now.": "Chacune est invitée à s'auto-évaluer dès maintenant.",
+    "1 person in it has no Praxis account and will not be told.":
+      "1 personne concernée n'a pas de compte Praxis et ne sera pas avertie.",
+    "{{n}} people in it have no Praxis account and will not be told.":
+      "{{n}} personnes concernées n'ont pas de compte Praxis et ne seront pas averties.",
+    "No template was added: the role library has none for {{roles}} and Praxis AI could not draft them. Add them with New Template.":
+      "Aucun modèle n'a été ajouté : la bibliothèque n'en a pas pour {{roles}} et Praxis AI n'a pas pu les rédiger. Ajoutez-les avec Nouveau modèle.",
+    "Close without your comment?": "Fermer sans votre commentaire ?",
+    "It could not be saved, so what you typed is lost.":
+      "Il n'a pas pu être enregistré : ce que vous avez écrit sera perdu.",
+    "Close Anyway": "Fermer quand même",
+    "Replace what you wrote with the draft?": "Remplacer votre texte par le brouillon ?",
+    "Use the Draft": "Utiliser le brouillon",
+    "Send this review back to draft?": "Remettre cette évaluation en brouillon ?",
+    "Its overall score is cleared, and its ratings can be changed again. It has to be submitted before the round is released.":
+      "Sa note globale est effacée et ses notes peuvent à nouveau être modifiées. Elle doit être soumise avant la publication de la campagne.",
+    "Send Back to Draft": "Remettre en brouillon",
+    "The review is a draft again": "L'évaluation est de nouveau en brouillon",
+    "Take {{name}} out of this round?": "Retirer {{name}} de cette campagne ?",
+    "Their KPIs, their own ratings and this review are deleted, with any reward not paid yet. The rest of the round goes on without them.":
+      "Ses KPI, son auto-évaluation et cette évaluation sont supprimés, avec toute prime non encore payée. La campagne continue sans cette personne.",
+    "Take Out of the Round": "Retirer de la campagne",
+    "{{name}} is out of the round": "{{name}} ne fait plus partie de la campagne",
+    "Answered. The review is finalised.": "Réponse envoyée. L'évaluation est finalisée.",
+    "Rate every KPI before submitting. Still without a rating: {{names}}":
+      "Notez chaque KPI avant de soumettre. Encore sans note : {{names}}",
+    "Submit this review?": "Soumettre cette évaluation ?",
+    "Its ratings are fixed. Until the round is released, it can still be sent back to draft.":
+      "Ses notes sont figées. Tant que la campagne n'est pas publiée, elle peut encore être remise en brouillon.",
+    "A KPI has no weight, so it counts for nothing": "Un KPI n'a pas de poids : il ne compte pas",
+    "The employee": "L'employé",
+    "Reached": "Atteint",
+    "Figure reached for {{metric}}": "Résultat atteint pour {{metric}}",
+    "From the evidence": "D'après les données",
+    "Clear your rating for {{metric}}": "Effacer votre note pour {{metric}}",
+    "Praxis AI could not write a draft just now. Write your comment, or try again later.":
+      "Praxis AI n'a pas pu rédiger de brouillon pour le moment. Écrivez votre commentaire, ou réessayez plus tard.",
+    "Your manager or HR will answer you here.": "Votre responsable ou les RH vous répondront ici.",
+    "You said:": "Vous avez dit :",
+    "Not measured yet": "Pas encore mesuré",
+    "Scored by hand": "Noté à la main",
+    "No Praxis account to own leads": "Pas de compte Praxis pour suivre des prospects",
+    "No attendance recorded": "Aucun pointage enregistré",
+    "Not rostered on any training": "Inscrit à aucune formation",
+    "No target set": "Aucune cible fixée",
+    "No figure typed yet": "Aucun résultat saisi",
+    "Source not understood": "Source non reconnue",
+    "Days Worked": "Jours travaillés",
+    "Days Expected": "Jours attendus",
+    "Days on Time": "Jours à l'heure",
+    "Days Absent": "Jours d'absence",
+    "Breaches": "Manquements",
+    "Allowed Without Loss": "Tolérés",
+    "Counted": "Comptés",
+    "Sessions Booked": "Sessions prévues",
+    "Sessions Attended": "Sessions suivies",
+    "Share of the Target": "Part de la cible",
+    "Exceeds expectations": "Dépasse les attentes",
+    "Meets expectations": "Répond aux attentes",
+    "Below expectations": "En dessous des attentes",
+    "Unsatisfactory": "Insuffisant",
+    "Send this answer?": "Envoyer cette réponse ?",
+    "{{name}} reads it, and the review becomes Finalised. It is answered once.":
+      "{{name}} la lira, et l'évaluation devient Finalisée. On n'y répond qu'une fois.",
+    "Send the Answer": "Envoyer la réponse",
+    "You answer once. Where the employee is right, correct the rating in the table first: it goes with your answer, and the overall score follows.":
+      "Vous répondez une seule fois. Si l'employé a raison, corrigez d'abord la note dans le tableau : elle part avec votre réponse, et la note globale suit.",
+    "About answering a disagreement": "À propos de la réponse à un désaccord",
+    "1 rating corrected": "1 note corrigée",
+    "{{n}} ratings corrected": "{{n}} notes corrigées",
+    "Answer and Finalise": "Répondre et finaliser",
+    "The answer to your disagreement": "La réponse à votre désaccord",
+    "The employee said: {{said}}": "L'employé a dit : {{said}}",
+    "Edit Succession Plan": "Modifier le plan de succession",
+    "Save Plan": "Enregistrer le plan",
+    "Remove the plan for {{role}}?": "Supprimer le plan pour {{role}} ?",
+    "this role": "ce poste",
+    "Nobody is told, and the people in it are not affected.":
+      "Personne n'est averti, et les personnes concernées ne sont pas affectées.",
+    "Remove Plan": "Supprimer le plan",
+    "The plan is removed": "Le plan est supprimé",
+    "Ready now": "Prêt maintenant",
+    "1 to 2 years": "1 à 2 ans",
+    "3+ years": "3 ans et plus",
+    "The weights must add up to 100% before scoring starts. Correct them for {{names}}.":
+      "Les poids doivent totaliser 100 % avant de commencer la notation. Corrigez-les pour {{names}}.",
+    "1 review is still a draft. Submit it, then release the round.":
+      "1 évaluation est encore en brouillon. Soumettez-la, puis publiez la campagne.",
+    "{{n}} reviews are still drafts. Submit them, then release the round.":
+      "{{n}} évaluations sont encore en brouillon. Soumettez-les, puis publiez la campagne.",
+    "This round has been released, so its scores can no longer change":
+      "Cette campagne a été publiée : ses notes ne peuvent plus changer",
+    "This review is already submitted": "Cette évaluation est déjà soumise",
+    "This review is already acknowledged": "L'employé a déjà accepté cette évaluation",
+    "This review is already disputed": "L'employé a déjà contesté cette évaluation",
+    "This review is already finalised": "Cette évaluation est déjà finalisée",
+    "This review is already a draft": "Cette évaluation est déjà en brouillon",
+    "You have already acknowledged this review": "Vous avez déjà accepté cette évaluation",
+    "You have already disputed this review": "Vous avez déjà contesté cette évaluation",
+    "You have already finalised this review": "Votre désaccord a déjà reçu une réponse",
+    "People are still rating themselves. Move the round to Scoring, then submit this review":
+      "Les participants s'auto-évaluent encore. Passez la campagne en notation, puis soumettez cette évaluation",
+    "This review has no KPI to rate, so there is nothing to submit":
+      "Cette évaluation n'a aucun KPI à noter : il n'y a rien à soumettre",
+    "The person has been able to read this review since the round was released, so it can no longer go back to draft":
+      "La personne peut lire cette évaluation depuis la publication de la campagne : elle ne peut plus revenir en brouillon",
+    "The round has been released, so this review stays on the person's record":
+      "La campagne a été publiée : cette évaluation reste au dossier de la personne",
+    "A reward on this review has already been paid, so the review has to stay":
+      "Une prime de cette évaluation a déjà été payée : elle doit rester",
+    "This review has not been released yet": "Cette évaluation n'a pas encore été publiée",
+    "This is your own review. Ask a colleague who may rate appraisals to do it.":
+      "C'est votre propre évaluation. Demandez à un collègue autorisé à noter de le faire.",
+    "Say why you disagree": "Dites pourquoi vous n'êtes pas d'accord",
+    "Write an answer. The employee reads it": "Écrivez une réponse. L'employé la lira",
+    "That KPI is not part of this review": "Ce KPI ne fait pas partie de cette évaluation",
+    "This disagreement has already been answered": "Ce désaccord a déjà reçu une réponse",
+    "Nobody has disagreed with this review": "Personne n'a contesté cette évaluation",
+    "This KPI is not scored from a figure you type": "Ce KPI n'est pas noté d'après un résultat saisi",
+    "Say why you differ from the evidence": "Dites pourquoi vous vous écartez des données",
+    "Rating must be between 0 and 5": "La note doit être comprise entre 0 et 5",
+    "Rating must be between 0 and 10": "La note doit être comprise entre 0 et 10",
+    "No active employee matches who you chose": "Aucun employé actif ne correspond à votre choix",
+    "Targets can only change while the round is open": "Les KPI ne changent que tant que la campagne est ouverte",
+    "Self-assessment is closed for this round": "L'auto-évaluation est close pour cette campagne",
+    "This person is not attached to a company, so no payroll would pay the reward. Set their company in Employees first":
+      "Cette personne n'est rattachée à aucune société : aucune paie ne verserait la prime. Indiquez d'abord sa société dans Employés",
+    "You cannot give yourself a reward. Ask a colleague who may approve appraisals":
+      "Vous ne pouvez pas vous attribuer une prime. Demandez à un collègue autorisé à approuver les évaluations",
+    "This reward was already paid in a validated payroll run and can't be changed":
+      "Cette prime a déjà été payée dans une paie validée et ne peut plus être modifiée",
+    "There is no reward to withdraw on this rating": "Il n'y a aucune prime à retirer sur cette note",
+    "This KPI belongs to an appraisal round. Rate it on the person's review":
+      "Ce KPI fait partie d'une campagne. Notez-le sur l'évaluation de la personne",
+    "Name a job title, or make this the default": "Indiquez un poste, ou faites-en le modèle par défaut",
+    "Add at least one KPI": "Ajoutez au moins un KPI",
+    "The company default stays the default": "Le modèle par défaut de la société le reste",
+    "The company default cannot be deleted": "Le modèle par défaut de la société ne peut pas être supprimé",
+    "Choose a job title first": "Choisissez d'abord un poste",
+    "Praxis AI could not draft this role just now. Add the KPIs by hand, or try again later.":
+      "Praxis AI n'a pas pu rédiger ce poste pour le moment. Ajoutez les KPI à la main, ou réessayez plus tard.",
+    "The successor is the person already in the role. Choose somebody else":
+      "Le successeur est la personne déjà en poste. Choisissez quelqu'un d'autre",
+    "In {{country}}. Praxis prepares payroll only for companies in Cameroon.":
+      "Pays : {{country}}. Praxis prépare la paie uniquement pour les sociétés au Cameroun.",
+    "No attendance for any of the {{n}} days of the month, so no lateness or absence was applied":
+      "Aucun pointage pour les {{n}} jours du mois : aucun retard ni aucune absence n'a été retenu",
+    "{{n}} of the month's {{of}} days have no attendance. What they show later comes off the next payroll":
+      "{{n}} des {{of}} jours du mois n'ont pas de pointage. Ce qu'ils montreront plus tard sera retenu sur la paie suivante",
+    "Unpaid Leave, {{month}}": "Congé sans solde, {{month}}",
+    "Absence and Lateness, {{month}}": "Absences et retards, {{month}}",
+    "Given back: that payroll took too much": "Rendu : cette paie avait trop retenu",
+    "Known after that payroll was prepared": "Connu après la préparation de cette paie",
+    "It also settles this month's deduction instalments. Until the money goes out, somebody who approves payroll can still cancel it.":
+      "Cela règle aussi les échéances de retenues du mois. Tant que l'argent n'est pas parti, une personne qui approuve la paie peut encore l'annuler.",
+    "1 payslip computed": "1 bulletin calculé",
+    "Validated. 1 payslip could not be sealed.": "Validée. 1 bulletin n'a pas pu être scellé.",
+    "1 payslip sealed": "1 bulletin scellé",
+    "Cancel the {{month}} payroll?": "Annuler la paie de {{month}} ?",
+    "Its entry is reversed, its payment request is rejected and its payslips are withdrawn. The month opens again, to be computed afresh.":
+      "Son écriture est contrepassée, sa demande de paiement est rejetée et ses bulletins sont retirés. Le mois est rouvert pour être recalculé.",
+    "Its payment request is rejected and its payslips are withdrawn. The month opens again, to be computed afresh.":
+      "Sa demande de paiement est rejetée et ses bulletins sont retirés. Le mois est rouvert pour être recalculé.",
+    "It stays on the payroll.": "Il reste inscrit sur la paie.",
+    "Cancel This Payroll": "Annuler cette paie",
+    "The {{month}} payroll is cancelled. Compute it again when you are ready.":
+      "La paie de {{month}} est annulée. Recalculez-la quand vous êtes prêt.",
+    "Discard the {{month}} payroll?": "Supprimer la paie de {{month}} ?",
+    "The month and its payslips are removed. Nothing was sent for approval or posted, and you can start the month again.":
+      "Le mois et ses bulletins sont supprimés. Rien n'a été soumis ni comptabilisé, et vous pouvez relancer ce mois.",
+    "Discard Payroll": "Supprimer la paie",
+    "The {{month}} payroll is discarded": "La paie de {{month}} est supprimée",
+    "Payroll actions": "Actions sur la paie",
+    "This payroll cannot be computed again": "Cette paie ne peut pas être recalculée",
+    "Something changed since this payroll was computed": "Quelque chose a changé depuis le calcul de cette paie",
+    "The pay of {{names}} would be different now. Recompute, then submit.":
+      "La paie de {{names}} serait différente maintenant. Recalculez, puis soumettez.",
+    "This payroll was cancelled once": "Cette paie a déjà été annulée une fois",
+    "Every advance due was paid out": "Toutes les avances à récupérer ont été versées",
+    "{{n}} with an advance nobody has paid out, so nothing is taken back":
+      "{{n}} avec une avance non versée : rien n'est récupéré",
+    "This advance has not been paid out yet, so nothing is taken back for it.":
+      "Cette avance n'a pas encore été versée : rien n'est récupéré.",
+    "{{n}} others": "{{n}} autres",
+    "{{first}} and {{last}}": "{{first}} et {{last}}",
+    "Something changed since this payroll was computed: {{names}}. Recompute it, then submit.":
+      "Quelque chose a changé depuis le calcul de cette paie : {{names}}. Recalculez-la, puis soumettez-la.",
+    "Payroll is paid in XAF, and these salaries are in another currency: {{names}}. Change them on the employee page, then compute again.":
+      "La paie est versée en XAF, et ces salaires sont dans une autre devise : {{names}}. Corrigez-les sur la fiche employé, puis recalculez.",
+    "Praxis prepares payroll only for companies in Cameroon. This one is in {{country}}, where other contributions and taxes apply.":
+      "Praxis prépare la paie uniquement pour les sociétés au Cameroun. Celle-ci relève d'un autre pays ({{country}}), où d'autres cotisations et impôts s'appliquent.",
+    "To Pay": "À payer",
+    "Asked of Finance": "Demandé aux Finances",
+    "Not Asked Yet": "Pas encore demandé",
+    "Pay List": "Liste de paie",
+    "Pay List, {{month}}": "Liste de paie, {{month}}",
+    "Account or Number": "Compte ou numéro",
+    "Not on the employee page": "Absent de la fiche employé",
+    "1 person has no account on file": "1 personne n'a pas de compte enregistré",
+    "{{n}} people have no account on file": "{{n}} personnes n'ont pas de compte enregistré",
+    "Add it on the employee page: {{names}}.": "À ajouter sur la fiche employé : {{names}}.",
+    "Withheld for Others": "Retenu pour des tiers",
+    "{{amount}} will be paid to {{name}} with the {{month}} payroll":
+      "{{amount}} seront versés à {{name}} avec la paie de {{month}}",
+    "{{amount}} will be taken back from {{name}} from the {{month}} payroll":
+      "{{amount}} seront repris à {{name}} à partir de la paie de {{month}}",
+    "Correct {{name}}'s {{month}} Pay": "Corriger la paie de {{name}}, {{month}}",
+    "What Was Wrong": "Ce qui était faux",
+    "The payslip already paid does not change. The next payroll carries a line that names the month it puts right. An overpayment is taken back within the share of pay the law allows (décret 94/197).":
+      "Le bulletin déjà payé ne change pas. La paie suivante porte une ligne qui nomme le mois corrigé. Un trop-perçu est repris dans la limite de la quotité cessible (décret 94/197).",
+    "Paid too little: pay the rest": "Payé trop peu : verser le reste",
+    "Paid too much: take it back": "Payé en trop : le reprendre",
+    "Gross Amount Owed (XAF)": "Montant brut dû (XAF)",
+    "Amount to Take Back (XAF)": "Montant à reprendre (XAF)",
+    "The employee will ask about it, and an inspector will read it.":
+      "L'employé posera la question, et un inspecteur le lira.",
+    "Correct on the Next Payslip": "Corriger sur le prochain bulletin",
+    "Take back these arrears?": "Retirer ce rappel de salaire ?",
+    "{{amount}} will not be paid with the {{month}} payroll.":
+      "{{amount}} ne seront pas versés avec la paie de {{month}}.",
+    "Take Back Arrears": "Retirer le rappel",
+    "Corrected on Another Payslip": "Corrigé sur un autre bulletin",
+    "{{amount}} will be paid with the {{month}} payroll.": "{{amount}} seront versés avec la paie de {{month}}.",
+    "{{amount}} is on the {{month}} payslip.": "{{amount}} figurent sur le bulletin de {{month}}.",
+    "Take Back": "Retirer",
+    "Correct This Pay": "Corriger cette paie",
+    "Not Paid Out": "Non versée",
+    "Payment Asked": "Paiement demandé",
+    "Part Paid Out": "Versée en partie",
+    "Paid Out": "Versée",
+    "Signed Agreement": "Accord signé",
+    "The paper the employee signed to agree to these deductions. A PDF or a photograph, up to 15 MB. Without it, the advance is listed as having no signed instrument.":
+      "Le papier que l'employé a signé pour accepter ces retenues. Un PDF ou une photo, 15 Mo au plus. Sans lui, l'avance est signalée comme n'ayant pas d'acte signé.",
+    "The money was already handed over": "L'argent a déjà été remis",
+    "Tick it when the person already has the money. Otherwise ask Finance to pay it from the list: payroll takes nothing back until it is paid out.":
+      "À cocher si la personne a déjà reçu l'argent. Sinon, demandez son paiement aux Finances depuis la liste : la paie ne récupère rien tant qu'elle n'est pas versée.",
+    "Handed Over On": "Remis le",
+    "{{name}} already has the money?": "{{name}} a déjà reçu l'argent ?",
+    "Payroll takes it back from the first month of the plan, and Finance is not asked to pay it.":
+      "La paie le récupère dès le premier mois du plan, et rien n'est demandé aux Finances.",
+    "Mark as Paid Out": "Marquer comme versée",
+    "Choose the day.": "Choisissez le jour.",
+    "Choose today or an earlier day.": "Choisissez aujourd'hui ou un jour antérieur.",
+    "Marked as paid out": "Marquée comme versée",
+    "Cancel this deduction for {{name}}?": "Annuler cette retenue pour {{name}} ?",
+    "The money already went out, so {{name}} keeps the {{amount}} not taken back yet. What was already taken stays taken.":
+      "L'argent est déjà parti : {{name}} garde les {{amount}} non encore repris. Ce qui a déjà été retenu le reste.",
+    "Nothing more is taken from their pay. A payment request that has not been paid is rejected.":
+      "Plus rien n'est retenu sur sa paie. Une demande de paiement non payée est rejetée.",
+    "Cancel Deduction": "Annuler la retenue",
+    "The deduction is cancelled": "La retenue est annulée",
+    "Deduction actions": "Actions sur la retenue",
+    "What the next payroll takes is not complete": "Le montant de la prochaine paie est incomplet",
+    "Approved, but the payment was not requested: {{why}}":
+      "Approuvée, mais le paiement n'a pas été demandé : {{why}}",
+    "Approved. Finance is asked to pay it: {{number}}.":
+      "Approuvée. Les Finances sont chargées de la payer : {{number}}.",
+    "Choose a month": "Choisissez un mois",
+    "It can be sent once its payroll is validated.": "Il pourra être envoyé une fois sa paie validée.",
+    "To validate": "À valider",
+    "To approve": "À approuver",
+    "To disburse": "À décaisser",
+    "Part paid": "Payée en partie",
+    "Settled short": "Soldée à moindre montant",
+    "No employee record on this account": "Aucune fiche employé sur ce compte",
+    "The first deduction cannot be in a month that has passed":
+      "La première retenue ne peut pas tomber dans un mois passé",
+    "This amount is too small for that many months": "Ce montant est trop petit pour autant de mois",
+    "This request has already been signed": "Cette demande a déjà été signée",
+    "You have not set up your signature yet. Add it on My Signature, then sign again.":
+      "Vous n'avez pas encore enregistré votre signature. Ajoutez-la dans Ma signature, puis signez à nouveau.",
+    "Only a request HR has not decided can be withdrawn":
+      "Seule une demande que les RH n'ont pas tranchée peut être retirée",
+    "HR decided this request while you were withdrawing it":
+      "Les RH ont tranché cette demande pendant que vous la retiriez",
+    "The employee has not signed this request yet": "L'employé n'a pas encore signé cette demande",
+    "This request has already been decided": "Cette demande a déjà été tranchée",
+    "The first deduction month on this agreement has passed. Decline it and ask the employee to request again.":
+      "Le premier mois de retenue de cet accord est passé. Refusez-le et demandez à l'employé de refaire sa demande.",
+    "Payslips are emailed once the run is marked Paid.":
+      "Les bulletins sont envoyés par e-mail une fois la paie marquée Payée.",
+    "No evidence is filed for this deduction": "Aucun justificatif n'est classé pour cette retenue",
+    "The Pay List is ready once the payroll is validated. Until then the figures can change.":
+      "La liste de paie est prête une fois la paie validée. D'ici là, les chiffres peuvent changer.",
+    "A payroll is paid by its payment request. Use Request Payment on the run, then disburse the request.":
+      "Une paie est payée par sa demande de paiement. Utilisez Demander le paiement sur la paie, puis décaissez la demande.",
+    "This payroll is already paid. Correct it on the employee's next payslip instead.":
+      "Cette paie est déjà payée. Corrigez-la plutôt sur le prochain bulletin de l'employé.",
+    "Only a validated payroll is cancelled. Before that, reject it or recompute it.":
+      "Seule une paie validée s'annule. Avant cela, rejetez-la ou recalculez-la.",
+    "Only a payroll that has not been submitted can be discarded":
+      "Seule une paie qui n'a pas été soumise peut être supprimée",
+    "This payroll was validated once, so it stays on record. Compute it again.":
+      "Cette paie a été validée une fois : elle reste au dossier. Recalculez-la.",
+    "This payroll is not paid yet. Cancel it and run it again instead.":
+      "Cette paie n'est pas encore payée. Annulez-la et relancez-la plutôt.",
+    "There are no arrears waiting for this payslip": "Aucun rappel n'est en attente pour ce bulletin",
+    "This run is already posted to the ledger.": "Cette paie est déjà comptabilisée.",
+    "This run has no pay to post.": "Cette paie n'a rien à comptabiliser.",
+    "You cannot correct your own pay. Ask somebody else who approves payroll.":
+      "Vous ne pouvez pas corriger votre propre paie. Demandez à une autre personne qui approuve la paie.",
+    "The instalment must be more than nothing": "L'échéance doit être supérieure à zéro",
+    "These instalments never clear the advance": "Ces échéances ne soldent jamais l'avance",
+    "This advance is fully recovered": "Cette avance est entièrement récupérée",
+    "This deduction is already fully recovered": "Cette retenue est déjà entièrement récupérée",
+    "This deduction is already cancelled": "Cette retenue est déjà annulée",
+    "The payment request could not be raised.": "La demande de paiement n'a pas pu être créée.",
     "Compute the run to work out everybody employed during the month.": "Calculez la paie pour établir le bulletin de chaque personne employée pendant le mois.",
     "Computed": "Calculée",
     "Court Attachment": "Saisie-arrêt",
