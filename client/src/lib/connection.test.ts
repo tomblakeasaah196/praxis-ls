@@ -88,15 +88,33 @@ describe("connection state", () => {
     expect(getConnection().attempts).toBe(2);
   });
 
-  it("treats a 5xx from the health endpoint as REACHABLE", async () => {
+  it("treats a 500 from the health endpoint as REACHABLE", async () => {
     // The distinction the whole feature rests on: the server answering "I am
     // broken" proves the network is fine. Reporting that as offline would show
     // the connection screen for a server bug.
     reportUnreachable();
-    fetchMock.mockResolvedValue({ status: 503 } as Response);
+    fetchMock.mockResolvedValue({ status: 500 } as Response);
 
     await probeNow();
     expect(getConnection().status).toBe("online");
+  });
+
+  it("does not take a gateway's answer for the server's", async () => {
+    // nginx's 502 for /api/health means the app did NOT answer. Read as "back",
+    // it flipped the app online every 5 seconds through a real outage and sent
+    // the outbox at a server that was down.
+    const back = vi.fn();
+    onReconnect(back);
+    reportUnreachable(502);
+    for (const status of [502, 503, 504, 521]) {
+      fetchMock.mockResolvedValue({ status } as Response);
+      expect(await probeNow(), String(status)).toBe(false);
+      expect(getConnection().status).toBe("unreachable");
+    }
+    expect(back).not.toHaveBeenCalled();
+    fetchMock.mockResolvedValue({ status: 200 } as Response);
+    expect(await probeNow()).toBe(true);
+    expect(back).toHaveBeenCalledTimes(1);
   });
 
   it("does not probe at all when the interface is down", async () => {

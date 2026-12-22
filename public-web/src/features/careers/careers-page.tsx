@@ -1,4 +1,5 @@
 import * as React from "react";
+import { withChunkReload } from "@/lib/report";
 import { Link, useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import * as api from "@/lib/careers-api";
@@ -483,11 +484,17 @@ function VacancyFacts({
 
 /** The photographs themselves, off the first paint, from the chunk
  *  `PageHero` already loads lazily (see page-hero-art.tsx). */
-const CardArt = React.lazy(() =>
-  import("@/components/site/page-hero-art").then((m) => ({ default: m.CardArt })),
+const CardArt = React.lazy(
+  withChunkReload(() =>
+    import("@/components/site/page-hero-art").then((m) => ({ default: m.CardArt })),
+    2,
+  ),
 );
-const BandArt = React.lazy(() =>
-  import("@/components/site/page-hero-art").then((m) => ({ default: m.PhotoArt })),
+const BandArt = React.lazy(
+  withChunkReload(() =>
+    import("@/components/site/page-hero-art").then((m) => ({ default: m.PhotoArt })),
+    2,
+  ),
 );
 
 /** A role's photograph in the shape the site's picture renderer takes. The

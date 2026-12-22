@@ -74,6 +74,37 @@ describe("a session people can actually get to", () => {
   });
 });
 
+/* ── The window ─────────────────────────────────────────────────────────── */
+
+describe("a session that ends after it starts (fault a0cb1996)", () => {
+  const at = (h) => `2026-12-22T${h}:00:00.000Z`;
+  const refusal = (w) => {
+    try {
+      rules.assertWindow(w);
+      return null;
+    } catch (e) {
+      return e;
+    }
+  };
+
+  it("refuses an end before or at the start, on the End field, in words", () => {
+    for (const w of [{ starts_at: at("10"), ends_at: at("09") }, { starts_at: at("10"), ends_at: at("10") }]) {
+      const e = refusal(w);
+      expect(e).toMatchObject({ code: "VALIDATION_ERROR", status: 422 });
+      expect(e.details.ends_at[0]).toMatch(/must end after it starts/);
+    }
+  });
+
+  it("reads the moment, not the text: another offset, and a saved Date", () => {
+    expect(refusal({ starts_at: "2026-12-22T10:00:00+01:00", ends_at: "2026-12-22T09:30:00Z" })).toBeNull();
+    expect(refusal({ starts_at: new Date(at("10")), ends_at: at("09") })).not.toBeNull();
+  });
+
+  it("leaves a session with one time, or none, alone, as the table does", () => {
+    for (const w of [{}, { starts_at: at("10") }, { ends_at: at("10") }, { starts_at: at("10"), ends_at: null }]) expect(refusal(w)).toBeNull();
+  });
+});
+
 /* ── Duration ───────────────────────────────────────────────────────────── */
 
 describe("planned vs actual duration", () => {

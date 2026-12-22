@@ -1,4 +1,5 @@
 import * as React from "react";
+import { withChunkReload } from "@/lib/report";
 import { useTranslation } from "react-i18next";
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -48,10 +49,12 @@ import "@/components/site/desktop.css";
  * in for a list of a different length. The honest version reserves ONE height,
  * matching the wizard's first step, and says what is coming.
  */
-const QuoteWizard = React.lazy(() =>
-  import("@/components/site/quote-wizard").then((m) => ({
-    default: m.QuoteWizard,
-  })),
+const QuoteWizard = React.lazy(
+  withChunkReload(() =>
+    import("@/components/site/quote-wizard").then((m) => ({
+      default: m.QuoteWizard,
+    })),
+  ),
 );
 
 export function QuoteBand({

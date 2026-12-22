@@ -110,6 +110,21 @@ function assertReachable({ mode, join_url, location }) {
   return { mode: m, join_url: link || null, location: room || null };
 }
 
+/**
+ * A session ends after it starts. The table has said so since 0702
+ * (`ck_training_window`), but only the table: the person who swapped the two
+ * read "A value violates a domain constraint", which names nothing they can
+ * fix, and it was filed as a fault (a0cb1996, 22/12/2026). Either time may be
+ * missing, as the table allows.
+ */
+function assertWindow({ starts_at, ends_at } = {}) {
+  const a = toDate(starts_at);
+  const b = toDate(ends_at);
+  if (!a || !b || b.getTime() > a.getTime()) return;
+  const message = "The session must end after it starts. Check the end date and time.";
+  throw new AppError("VALIDATION_ERROR", message, 422, { ends_at: [message] });
+}
+
 /** Planned length in whole minutes, or null when the session has no window.
  *  Null is not zero: a session with no end time is unbounded, not instant. */
 function plannedMinutes({ starts_at, ends_at } = {}) {
@@ -287,7 +302,7 @@ function requirementApplies(requirement = {}, employee = {}) {
 
 module.exports = {
   MODES, STATUSES, TRANSITIONS, JOIN_LEAD_MINUTES, ATTENDANCE_RATIO, MIN_RATIO_MINUTES,
-  assertMode, assertTransition, assertReachable,
+  assertMode, assertTransition, assertReachable, assertWindow,
   plannedMinutes, actualMinutes, joinState, capacityState, presenceAttendance,
   addMonths, certificateExpiry, complianceStatus, requirementApplies,
 };

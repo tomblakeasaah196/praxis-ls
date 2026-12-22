@@ -1,4 +1,5 @@
 import * as React from "react";
+import { withChunkReload } from "@/lib/report";
 import { useTranslation } from "react-i18next";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useApproaching } from "@/components/ui/reveal";
@@ -41,8 +42,10 @@ import type { CandidateFormProps } from "./candidate-form";
  * reserves roughly the height of the form's first three fields and says what is
  * coming, rather than imitating eleven.
  */
-const CandidateForm = React.lazy(() =>
-  import("./candidate-form").then((m) => ({ default: m.CandidateForm })),
+const CandidateForm = React.lazy(
+  withChunkReload(() =>
+    import("./candidate-form").then((m) => ({ default: m.CandidateForm })),
+  ),
 );
 
 function FormPlaceholder({ label }: { label: string }) {

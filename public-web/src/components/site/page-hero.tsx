@@ -1,8 +1,12 @@
 import * as React from "react";
+import { withChunkReload } from "@/lib/report";
 import "./page-hero.css";
 
-const HeroArt = React.lazy(() =>
-  import("./page-hero-art").then((m) => ({ default: m.PageHeroArt })),
+const HeroArt = React.lazy(
+  withChunkReload(() =>
+    import("./page-hero-art").then((m) => ({ default: m.PageHeroArt })),
+    2,
+  ),
 );
 
 /**

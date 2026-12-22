@@ -1,4 +1,5 @@
 import * as React from "react";
+import { withChunkReload } from "@/lib/report";
 import { Link, NavLink, useLocation } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { getLang, setLang } from "@/lib/i18n";
@@ -33,7 +34,7 @@ import { ThemeToggle } from "./theme-toggle";
  * nav for one frame is worse than a panel that opens a beat after the very
  * first hover and instantly on every one after it.
  */
-const NavServicesPanel = React.lazy(() => import("./nav-services-panel"));
+const NavServicesPanel = React.lazy(withChunkReload(() => import("./nav-services-panel"), 2));
 
 /**
  * The header: a utility strip, then the brand nav.

@@ -236,10 +236,11 @@ describe("map tiles", () => {
     expect(fetch).not.toHaveBeenCalled();
   });
 
-  it("says 502 when the provider has nothing, and caches nothing", async () => {
+  it("says 424, never a gateway status, when the provider has nothing, and caches nothing", async () => {
     jest.spyOn(geoapify, "fetchTile").mockResolvedValue(null);
     const r = await request(app).get(`/api/map-tiles/3/4/3.png?t=${tiles.sign()}`);
-    expect(r.status).toBe(502);
+    // A 502 here was counted by the host as our own app not answering.
+    expect(r.status).toBe(424);
     expect(router._cache.size).toBe(0);
   });
 });

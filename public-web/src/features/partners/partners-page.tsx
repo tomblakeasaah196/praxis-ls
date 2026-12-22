@@ -1,4 +1,5 @@
 import * as React from "react";
+import { withChunkReload } from "@/lib/report";
 import { useTranslation } from "react-i18next";
 import { useShareMeta } from "@/lib/use-share-meta";
 import { PageContainer, PageShell } from "@/components/site/page-shell";
@@ -53,8 +54,10 @@ import { phoneDisplay, phoneHref } from "@/lib/brand-api";
 
 /** The form is the last band and carries the upload engine; it is its own
  *  chunk so the page's first paint is the hero, not the form's code. */
-const ContactForm = React.lazy(() =>
-  import("@/components/site/contact-form").then((m) => ({ default: m.ContactForm })),
+const ContactForm = React.lazy(
+  withChunkReload(() =>
+    import("@/components/site/contact-form").then((m) => ({ default: m.ContactForm })),
+  ),
 );
 
 type Card = { title: string; text: string };

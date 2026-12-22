@@ -217,7 +217,31 @@ The worker keeps them in `perf_sample` (`edge`, `containers`, `planned`) and
 minutes, fatal), `ContainerOutOfMemory`, `ContainerUnhealthy`. Planned work is
 announced with `scripts/ops/planned-work.sh` (deploy roll, rollback, the
 post-deploy watch's restart) or a fleet-wide maintenance window, and stays in
-Monitoring; an OOM kill is a fault even then.
+Monitoring; an OOM kill is a fault even then. `EdgeGatewayErrors` names what was
+being asked for (`asked_for` in its context: the five commonest addresses, with
+no query string and every id as `:id`). A route of ours never answers
+502/503/504 for a provider that let us down: the host reads those as the app not
+answering. Use 424, as the exchange rates and the map tiles do.
+
+**"Could not reach the server", from a browser.** `client/src/lib/connection.ts`
+reports a spell of 30 seconds or more, on recovery, and counts only what is
+PROVEN: from the first failure to the last, on a page that was running and in
+view. A phone put away or a laptop asleep is not an outage. With a gateway
+status it is ours and is filed. With no answer at all,
+`unreachable-spell.service.js` asks `perf_sample` first: if others were being
+answered in every minute of the spell, it was that person's connection, and it
+goes to the app log. Any doubt (a minute not measured, the database not
+answering, three networks in a quarter hour) files the fault.
+
+**A file of the app that does not arrive.** One automatic reload in 10 minutes,
+then a report: a lazy screen (`withChunkReload`, both apps), and the staff app's
+first script (the boot beacon in `client/index.html`). On the public site a
+STYLESHEET is asked for once more and the page is shown either way
+(`recoverStyles`). A PIECE inside a page that still will not load after the
+reload leaves the page standing: `withChunkReload(load)` puts a line and a Reload
+button in its place, `withChunkReload(load, 2)` leaves out an extra the page is
+complete without, and only `withChunkReload(load, 1)`, the router's, ends in the
+crash screen. The crash screen is for a page with nothing to show.
 
 **The ops server.** Faults are for the main server's code; the ops server's
 agents tell by email with the same rules (nothing for 3 minutes, one email, one
