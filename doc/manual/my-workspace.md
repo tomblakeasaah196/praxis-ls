@@ -1160,8 +1160,10 @@ needs no document.
 4. Press **Withdraw Request** or **Cancel Leave**. **Request withdrawn** or **Leave cancelled** shows, and
    HR is told. Press **Keep Request** or **Keep Leave** to change nothing.
 
-Leave that has already started ends early: the days you have taken stay taken, and only the days left go
-back, today included. The request then shows **Ended early**, with the dates that were approved.
+Leave that has already started ends early. Press **Cancel Leave** on it: the window reads **End this leave
+early?**. Type why in **Reason for Ending It** and press **End Early**. The days you have taken stay taken,
+and only the days left go back, today included. The request then shows **Ended early**, with the dates that
+were approved.
 
 [Watch: withdrawing or cancelling leave](video:ws2-your-hr@02:48)
 

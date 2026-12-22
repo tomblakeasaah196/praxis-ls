@@ -200,7 +200,7 @@ aide à décider qui lire en premier. Elle ne rejette personne, et elle n'est pa
    | Bouton | Ce qui se passe |
    |---|---|
    | **Pause** | Le lien de la page carrières n'accepte plus de candidature jusqu'à ce que vous appuyiez de nouveau sur **Open** |
-   | **Close** (« Clôturer ») | Le poste est terminé, pour de bon. Ses candidats restent dans **Candidates** |
+   | **Close** (« Clôturer ») | Praxis demande d'abord : le poste est terminé pour de bon, et plus personne ne peut postuler ni être ajouté. Ses candidats restent dans **Candidates** |
    | **Delete Permanently** (« Supprimer définitivement ») | Pour un brouillon, ou un poste sans candidature. Il disparaît et ne peut pas revenir |
 
 Quand toutes les personnes prévues sont embauchées, une ligne sur le poste indique **All positions are

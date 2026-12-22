@@ -245,6 +245,15 @@ describe("payroll run page", () => {
     expect(screen.queryByRole("button", { name: "Post to the Ledger" })).not.toBeInTheDocument();
   });
 
+  it("names the company payroll cannot prepare, and offers no Compute that would be refused", async () => {
+    renderRun("DRAFT", undefined, [], {
+      items: [],
+      blocked: { code: "PAYROLL_COUNTRY", message: "x", fields: { country: "DE", company: "Acme UG" } },
+    });
+    expect(await screen.findByText(/Acme UG is in Germany/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Compute/ })).not.toBeInTheDocument();
+  });
+
   it("offers Post to the Ledger on a run validated without its entry, and asks first", async () => {
     renderRun("DISBURSED", undefined, [], { ...books, period_code: "2027-01" }, { [`/payroll/${RUN}/post`]: { payroll_run_id: RUN } });
     expect(await screen.findByText("Not Posted")).toBeInTheDocument();

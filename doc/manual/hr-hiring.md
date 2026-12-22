@@ -189,7 +189,7 @@ a way to decide whom to read first. It rejects nobody, and it is not told to the
    | Button | What happens |
    |---|---|
    | **Pause** | The careers link stops taking applications until you press **Open** again |
-   | **Close** | The role is over, for good. Its candidates stay in **Candidates** |
+   | **Close** | Praxis asks first: the role is over for good, and nobody else can apply or be added. Its candidates stay in **Candidates** |
    | **Delete Permanently** | For a draft, or a role nobody applied to. It is gone, and it cannot be brought back |
 
 When everyone you planned to hire is hired, a line on the role says **All positions are filled**. It keeps

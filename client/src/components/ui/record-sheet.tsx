@@ -40,6 +40,7 @@
  */
 import * as React from "react";
 import * as RadixDialog from "@radix-ui/react-dialog";
+import { keepOpenForNotices } from "@/lib/overlay";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { XIcon } from "@/components/ui/icons";
 import { tr } from "@/lib/i18n";
@@ -182,6 +183,7 @@ export function RecordSheet({
           // No Description: the header says what this is, and the body is the
           // record itself. Stated so Radix does not warn about a missing one.
           aria-describedby={undefined}
+          onInteractOutside={keepOpenForNotices}
           onCloseAutoFocus={(e) => {
             e.preventDefault();
             const opener = openerRef.current;

@@ -91,7 +91,7 @@ export function WaiveModal({
 /** What each correction means for pay, said at the moment of choosing. */
 const CORRECTION_EFFECT: Record<api.CorrectableStatus, string> = {
   PRESENT: "Counted as worked. No deduction and no lateness.",
-  ABSENT: "Counted as absent. The absence rule's deduction applies.",
+  ABSENT: "Counted as absent. If the absence rule is on, its deduction applies.",
   ON_LEAVE: "Counted as paid leave. No deduction.",
   OFF: "Not a working day for this person. No deduction.",
 };

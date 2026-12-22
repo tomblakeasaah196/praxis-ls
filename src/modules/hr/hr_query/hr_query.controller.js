@@ -11,6 +11,8 @@ module.exports = {
   ...base,
   mine: asyncHandler(async (req, res) =>
     res.json({ data: await req.tenantDb((c) => service.mine(c, req.user.employee_id)) })),
+  deadline: asyncHandler(async (req, res) =>
+    res.json({ data: await req.tenantDb((c) => service.deadline(c, { employeeId: req.query.employee_id || null })) })),
   respond: asyncHandler(async (req, res) =>
     res.json({ data: await req.tenantDb((c) => service.respond(c, { id: req.params.id, employeeId: req.user.employee_id, response: req.body.response })) })),
   close: asyncHandler(async (req, res) =>

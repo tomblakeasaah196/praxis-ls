@@ -131,7 +131,7 @@ function entityQuestion(entities) {
     key: "entity_id",
     type: "entity",
     question: "Which company is hiring?",
-    hint: "It sets the currency of the salary band and grounds what the AI writes about the employer.",
+    hint: "It sets the currency of the salary band, and tells the AI which company it writes about.",
     options: entities.map((e) => ({
       value: e.entity_id,
       label: e.trading_name || e.legal_name,

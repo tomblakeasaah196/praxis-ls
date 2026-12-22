@@ -102,7 +102,7 @@ type Named = { employee_name?: string | null; currency?: string | null };
  * and the people come beside it, and the sentence is written here from those.
  */
 export function refusalText(r: { code: string; message: string; fields?: unknown }): string {
-  const f = (r.fields || {}) as { employees?: Named[]; country?: string };
+  const f = (r.fields || {}) as { employees?: Named[]; country?: string; company?: string };
   const people = Array.isArray(f.employees) ? f.employees : [];
   if (r.code === "RUN_OUT_OF_DATE" && people.length) {
     return tv("Something changed since this payroll was computed: {{names}}. Recompute it, then submit.", {
@@ -112,6 +112,12 @@ export function refusalText(r: { code: string; message: string; fields?: unknown
   if (r.code === "SALARY_CURRENCY" && people.length) {
     return tv("Payroll is paid in XAF, and these salaries are in another currency: {{names}}. Change them on the employee page, then compute again.", {
       names: nameList(people.map((p) => `${p.employee_name} (${p.currency})`)),
+    });
+  }
+  if (r.code === "PAYROLL_COUNTRY" && f.country && f.company) {
+    return tv("Praxis prepares payroll only for companies in Cameroon. {{company}} is in {{country}}, where other contributions and taxes apply.", {
+      company: f.company,
+      country: countryText(f.country),
     });
   }
   if (r.code === "PAYROLL_COUNTRY" && f.country) {

@@ -214,7 +214,8 @@ describe("OrganisationPage", () => {
     fireEvent.dragStart(boxOf("Joseph Nkou"), drag);
     fireEvent.dragOver(boxOf("Brice Tchana"), drag);
     fireEvent.drop(boxOf("Brice Tchana"), drag);
-    const ask = await screen.findByRole("dialog", { name: "Make Brice Tchana Joseph Nkou's manager?" });
+    const ask = await screen.findByRole("dialog", { name: "Change Manager" });
+    expect(within(ask).getByText("Make Brice Tchana Joseph Nkou's manager?")).toBeInTheDocument();
     expect(setManager).not.toHaveBeenCalled();
     await user.click(within(ask).getByRole("button", { name: "Change Manager" }));
     await waitFor(() => expect(setManager).toHaveBeenCalledWith("p-guard", "p-driver"));
@@ -227,7 +228,8 @@ describe("OrganisationPage", () => {
     await screen.findByRole("button", { name: /Joseph Nkou/ });
     fireEvent.dragStart(boxOf("Joseph Nkou"), drag);
     fireEvent.drop(boxOf("Head Office"), drag);
-    const ask = await screen.findByRole("dialog", { name: "Move Joseph Nkou to Head Office?" });
+    const ask = await screen.findByRole("dialog", { name: "Change Department" });
+    expect(within(ask).getByText("Move Joseph Nkou to Head Office?")).toBeInTheDocument();
     // The head of the department is offered here as in the sheet, ticked.
     expect(within(ask).getByRole("checkbox", { name: /Also Report to Amina Ndongo/ })).toBeChecked();
     await user.click(within(ask).getByRole("button", { name: "Cancel" }));
@@ -240,7 +242,8 @@ describe("OrganisationPage", () => {
     await screen.findByRole("button", { name: /Joseph Nkou/ });
     fireEvent.dragStart(boxOf("Joseph Nkou"), drag);
     fireEvent.drop(boxOf("Head Office"), drag);
-    const ask = await screen.findByRole("dialog", { name: "Move Joseph Nkou to Head Office?" });
+    const ask = await screen.findByRole("dialog", { name: "Change Department" });
+    expect(within(ask).getByText("Move Joseph Nkou to Head Office?")).toBeInTheDocument();
     await user.click(within(ask).getByRole("button", { name: "Change Department" }));
     await waitFor(() => expect(setDepartment).toHaveBeenCalledWith("p-guard", "d-hq", "p-boss"));
   });
@@ -292,7 +295,8 @@ describe("OrganisationPage", () => {
     const finance = boxOf("Finance");
     fireEvent.dragOver(finance, drag);
     fireEvent.drop(finance, drag);
-    const ask = await screen.findByRole("dialog", { name: "Move Joseph Nkou to Finance?" });
+    const ask = await screen.findByRole("dialog", { name: "Change Department" });
+    expect(within(ask).getByText("Move Joseph Nkou to Finance?")).toBeInTheDocument();
     // Finance has no head, so there is no line to offer.
     expect(within(ask).queryByRole("checkbox")).not.toBeInTheDocument();
     await user.click(within(ask).getByRole("button", { name: "Change Department" }));

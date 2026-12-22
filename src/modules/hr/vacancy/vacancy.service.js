@@ -209,6 +209,11 @@ module.exports = {
   async addApplicant(client, { vacancyId, data, slug = null, actor }) {
     const vacancy = await repo.findById(client, vacancyId);
     if (!vacancy) return null;
+    // A closed role is over. Its advert already refuses applications; a person
+    // added by hand landed on a board nobody works any more.
+    if (vacancy.status === "CLOSED") {
+      throw new AppError("VACANCY_CLOSED", "This role is closed. Create a new role, or choose another one.", 422);
+    }
 
     /*
      * A CV attached by hand takes the SAME road as one uploaded to the careers

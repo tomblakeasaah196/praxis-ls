@@ -1238,9 +1238,11 @@ ancien, 25 à la fois.
    **Leave cancelled** (« Congé annulé ») s'affiche, et les RH sont prévenues. Appuyez sur **Keep Request**
    (« Garder la demande ») ou **Keep Leave** (« Garder le congé ») pour ne rien changer.
 
-Un congé déjà commencé se termine plus tôt : les jours déjà pris restent pris, et seuls les jours restants
-reviennent, celui d'aujourd'hui compris. La demande affiche alors **Ended early** (« Terminé plus tôt »), avec
-les dates qui avaient été approuvées.
+Un congé déjà commencé se termine plus tôt. Appuyez sur **Cancel Leave** : la fenêtre indique **End this
+leave early?** (« Terminer ce congé plus tôt ? »). Tapez la raison dans **Reason for Ending It** (« Motif de la
+fin anticipée ») et appuyez sur **End Early** (« Terminer plus tôt »). Les jours déjà pris restent pris, et
+seuls les jours restants reviennent, celui d'aujourd'hui compris. La demande affiche alors **Ended early**
+(« Terminé plus tôt »), avec les dates qui avaient été approuvées.
 
 [Vidéo : retirer ou annuler un congé](video:ws2-your-hr@02:48)
 

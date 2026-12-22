@@ -78,7 +78,7 @@ const REQUIREMENTS = {
     { code: "EMP_ID_CARD", label: "ID card / passport", severity: "required" },
     {
       code: "EMP_DRIVING_LICENCE",
-      label: "Driving licence (number and validity)",
+      label: "Driving licence (number, issue and expiry dates)",
       severity: "required",
       when: "is_driver",
       needs: ["document_number", "issued_on", "expires_on"],

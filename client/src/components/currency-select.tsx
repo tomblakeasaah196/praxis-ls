@@ -34,7 +34,7 @@ export function CurrencySelect({
   value,
   onChange,
   /** Shown as the empty option. Omit `allowEmpty` to make the field required-ish. */
-  placeholder = "—",
+  placeholder = tr("Choose a currency"),
   allowEmpty = true,
   id,
   "aria-label": ariaLabel,
@@ -64,7 +64,7 @@ export function CurrencySelect({
 
   // A value the tenant has since deactivated (or that predates the currency
   // master) must still be shown — a select that silently drops the saved code
-  // renders as "—" and the next save clears a field nobody meant to touch.
+  // renders as empty and the next save clears a field nobody meant to touch.
   const current = (value || "").toUpperCase();
   const orphan = current && !rows.some((c) => c.code === current);
   const failed = !!currencies.error;
@@ -83,7 +83,7 @@ export function CurrencySelect({
         <option value="">{failed ? tr("Couldn't load currencies") : placeholder}</option>
       )}
       {orphan && (
-        <option value={current}>{`${current} — ${tr("not in your currency list")}`}</option>
+        <option value={current}>{`${current} (${tr("not in your currency list")})`}</option>
       )}
       {rows.map((c) => (
         <option key={c.code} value={c.code}>

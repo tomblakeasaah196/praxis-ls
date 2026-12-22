@@ -139,5 +139,7 @@ describe("payroll run summary", () => {
     expect(why({ status: "PENDING", hired_on: "2026-12-01" })).toMatchObject({ reason: "PENDING", on: "2026-12-01" });
     expect(why({ status: "PENDING", hired_on: "2027-01-04" })).toMatchObject({ reason: "STARTS_LATER", on: "2027-01-04" });
     expect(why({ status: "ACTIVE", entity_id: "other" })).toMatchObject({ reason: "OTHER_COMPANY" });
+    // On nobody's payroll at all, and nothing used to say so.
+    expect(why({ status: "ACTIVE", entity_id: null })).toMatchObject({ reason: "NO_COMPANY", on: null });
   });
 });

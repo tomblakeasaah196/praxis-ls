@@ -1119,6 +1119,15 @@ export function EmployeeWizard({
   onSaved: (employee: api.Employee, provision: boolean) => void;
 }) {
   const [step, setStep] = React.useState(0);
+  // Each step starts at its top. The window kept the scroll of the step before,
+  // so Continue opened the next one half way down.
+  const topRef = React.useRef<HTMLDivElement>(null);
+  const shownStep = React.useRef(0);
+  React.useEffect(() => {
+    if (shownStep.current === step) return;
+    shownStep.current = step;
+    topRef.current?.scrollIntoView?.({ block: "start" });
+  }, [step]);
   const [f, setF] = React.useState<EmployeeDraft>(emptyDraft);
   const set = React.useCallback(
     <K extends keyof EmployeeDraft>(k: K, v: EmployeeDraft[K]) =>
@@ -1293,7 +1302,7 @@ export function EmployeeWizard({
         </div>
       }
     >
-      <div className="space-y-5">
+      <div ref={topRef} className="space-y-5">
         <StepProgress step={step} ready={ready} />
         {step === 0 && <IdentityStep f={f} set={set} />}
         {step === 1 && (
