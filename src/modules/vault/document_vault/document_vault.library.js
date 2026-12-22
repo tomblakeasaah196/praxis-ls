@@ -494,10 +494,20 @@ function readable(reach, params, cols = columns()) {
     OR EXISTS (SELECT 1 FROM email_attachment ea
                 WHERE ea.vault_id = dv.doc_id AND ea.email_message_id IS NOT NULL
                   AND ${visibleMessage("ea.email_message_id")}))`;
+  // A contract states the pay, so the HR grant does not open one for a reader
+  // whose role does not see salaries (PEO-07): the generated PDF, and the
+  // signed copy filed on the person. Their own is still theirs.
+  const payInSight = reach.payHidden
+    ? `NOT (r.p IN ('hr_contract', 'employment_contract') OR dv.doc_type = 'EMPLOYMENT_CONTRACT'
+            OR EXISTS (SELECT 1 FROM hr_contract hc WHERE hc.pdf_vault_id = dv.doc_id)
+            OR EXISTS (SELECT 1 FROM employee_document ed
+                         JOIN party_document_type pt ON pt.document_type_id = ed.document_type_id
+                        WHERE ed.vault_id = dv.doc_id AND pt.code = 'EMP_SIGNED_CONTRACT'))`
+    : "TRUE";
   return `(dv.uploaded_by = ${user}
     OR CASE
          WHEN ${cols.category} = 'mail' THEN (${allMail} OR ${mail})
-         WHEN ${cols.personal} THEN (${cols.owners}) && ${modules}
+         WHEN ${cols.personal} THEN (${cols.owners}) && ${modules} AND ${payInSight}
                                    OR (${employee} IS NOT NULL AND ${cols.subject_employee} = ${employee})
          ELSE (${cols.owners}) && ${modules} OR ${admin}
        END)`;
@@ -531,7 +541,11 @@ async function reachFor(identityClient, user, action = "view") {
       allMail = grants.some((g) => g.can_delete === true);
     } else if (grants.some((g) => g[column] === true)) modules.push(module);
   }
-  return { ceo: false, userId: user.user_id || null, employeeId: user.employee_id || null, modules, admin, allMail };
+  const masked = user.user_id ? await identityCache.getMaskedFieldKeys(identityClient, user.user_id) : [];
+  return {
+    ceo: false, userId: user.user_id || null, employeeId: user.employee_id || null, modules, admin, allMail,
+    payHidden: masked.includes("employee.salary"),
+  };
 }
 
 /**

@@ -6,7 +6,7 @@
  * rule against the real schema).
  */
 
-jest.mock("../../src/shared/cache/identity-cache", () => ({ getGrants: jest.fn() }));
+jest.mock("../../src/shared/cache/identity-cache", () => ({ getGrants: jest.fn(), getMaskedFieldKeys: jest.fn(async () => []) }));
 
 const identityCache = require("../../src/shared/cache/identity-cache");
 const library = require("../../src/modules/vault/document_vault/document_vault.library");

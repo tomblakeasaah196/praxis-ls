@@ -506,6 +506,20 @@ async function payrollCodes(client, jurisdictionId) {
   return rows;
 }
 
+/**
+ * The CNPS work injury rates held on staff files, and how many people hold
+ * each. A person's own rate wins over the code's (payroll.rules), so changing
+ * the code changes nothing for them, and the Rates window has to say so.
+ */
+async function ownInjuryRates(client) {
+  const { rows } = await client.query(
+    `SELECT risk_class_rate::float AS rate, count(*)::int AS people
+       FROM employee WHERE status <> 'TERMINATED' AND risk_class_rate > 0
+      GROUP BY risk_class_rate ORDER BY risk_class_rate`,
+  );
+  return rows;
+}
+
 async function listConfig(client, entityId) {
   const { rows } = await client.query(
     "SELECT * FROM payroll_config WHERE entity_id = $1 ORDER BY effective_date DESC",
@@ -515,7 +529,7 @@ async function listConfig(client, entityId) {
 }
 
 module.exports = {
-  createRun, findRun, findRunForUpdate, computedRunsFrom, payrollJurisdiction, payrollCodes, entryForRun, runByPeriod, updateRun, listRuns, listRunsPage, runWithTotals, deleteItems, insertItem, listItems,
+  createRun, findRun, findRunForUpdate, computedRunsFrom, payrollJurisdiction, payrollCodes, ownInjuryRates, entryForRun, runByPeriod, updateRun, listRuns, listRunsPage, runWithTotals, deleteItems, insertItem, listItems,
   payrollRoster, leftOff, allowancesForPeriod, yearToDate, previousItems,
   payslipsForEmployee, payslipsPage, itemBelongsToEmployee, attendanceInputs, periodReconciled,
   configForPeriod, upsertConfig, listConfig,

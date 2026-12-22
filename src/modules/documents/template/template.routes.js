@@ -81,6 +81,19 @@ function requireDocTypePermission(action, { studio = false } = {}) {
   };
 }
 
+/**
+ * A contract states the person's pay, so a real one is refused to a reader who
+ * may not see salaries on Staff (PEO-07, owner decision 22/12/2026), on every
+ * route that shows, prints, sends or attaches it. The Studio's sample is not a
+ * person's and stays open. The person reads their own in My HR.
+ */
+async function requirePayInSight(req, _res, next) {
+  if (req.params.docType !== "EMPLOYMENT_CONTRACT") return next();
+  if (!req.params.id && !(req.body && req.body.record_id)) return next();
+  await require("../../hr/hr_contract/hr_contract.pay").assertSeesPay(req);
+  return next();
+}
+
 /** A record named in the body needs the owning module, whatever let the caller in. */
 function requireRecordAccess(req, _res, next) {
   if (req.body && req.body.record_id && !(req.docAccess && req.docAccess.owning)) {
@@ -99,25 +112,26 @@ router.get("/:docType/config", requirePermission(M, "view"), controller.getConfi
 router.put("/:docType/config", requirePermission(M, "edit"), validator.setConfig, controller.setConfig);
 // The Studio's own PDF: rendered from what the preview shows and never stored
 // (DT-01, DT-09). A sample comes out watermarked SAMPLE.
-router.post("/:docType/studio-pdf", requireDocTypePermission("view", { studio: true }), validator.preview, requireRecordAccess, controller.studioPdf);
+router.post("/:docType/studio-pdf", requireDocTypePermission("view", { studio: true }), validator.preview, requireRecordAccess, requirePayInSight, controller.studioPdf);
 
 // ── Viewer: reading and producing a document of a given type. ────────────────
 // `records` feeds the Studio's preview picker and lists real records, so it
 // answers empty for a caller who holds only the Studio grant.
 router.get("/:docType/records", requireDocTypePermission("view", { studio: true }), controller.records);
-router.post("/:docType/preview", requireDocTypePermission("view", { studio: true }), validator.preview, requireRecordAccess, controller.preview);
-router.post("/:docType/generate", requireDocTypePermission("edit"), validator.preview, controller.generate);
-router.post("/:docType/:id/send", requireDocTypePermission("edit"), validator.sendDoc, controller.send);
+router.post("/:docType/preview", requireDocTypePermission("view", { studio: true }), validator.preview, requireRecordAccess, requirePayInSight, controller.preview);
+router.post("/:docType/generate", requireDocTypePermission("edit"), validator.preview, requirePayInSight, controller.generate);
+router.post("/:docType/:id/send", requireDocTypePermission("edit"), validator.sendDoc, requirePayInSight, controller.send);
 // The document View page: the PDF as it prints (kept nowhere), and what goes
 // beside it. A real record, so the owning module's grant, never the Studio's.
-router.get("/:docType/:id/view", requireDocTypePermission("view"), validator.view, controller.view);
-router.get("/:docType/:id/pdf", requireDocTypePermission("view"), validator.view, controller.pdf);
+router.get("/:docType/:id/view", requireDocTypePermission("view"), validator.view, requirePayInSight, controller.view);
+router.get("/:docType/:id/pdf", requireDocTypePermission("view"), validator.view, requirePayInSight, controller.pdf);
 // Opens the composer on a document: renders and vaults the PDF, then returns the
 // address, subject and body to open on. `edit`, because it produces an artifact.
-router.post("/:docType/:id/compose", requireDocTypePermission("edit"), validator.composePrefill, controller.composePrefill);
+router.post("/:docType/:id/compose", requireDocTypePermission("edit"), validator.composePrefill, requirePayInSight, controller.composePrefill);
 
 // Exported for the test that pins the gate.
 router.requireDocTypePermission = requireDocTypePermission;
 router.requireRecordAccess = requireRecordAccess;
+router.requirePayInSight = requirePayInSight;
 
 module.exports = { basePath: "/document-templates", feature: null, router };

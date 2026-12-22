@@ -25,7 +25,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NOT_A_MEMBER` | `PERMISSION_DENIED` | 7× |
 | `NOT_YOURS` | `PERMISSION_DENIED` | 3× |
 
-## All codes (981)
+## All codes (988)
 
 | Code | Status | Raised | Alias of |
 |---|---|---|---|
@@ -229,8 +229,12 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `CONTAINERS_DISABLED` | 422 | 1× | — |
 | `CONTAINER_TYPE_UNKNOWN` | 422 | 1× | — |
 | `CONTRACT_INCOMPLETE` | 422 | 1× | — |
+| `CONTRACT_NOT_DRAFT` | 422 | 1× | — |
 | `CONTRACT_NOT_ISSUED` | 422 | 1× | — |
 | `CONTRACT_NOT_OPEN` | 422 | 2× | — |
+| `CONTRACT_PAY_HIDDEN` | — | 1× | — |
+| `CONTRACT_START_TOO_FAR` | 422 | 1× | — |
+| `CONTRACT_STATUS_BY_STEP` | — | 2× | — |
 | `CONTRACT_TEXT_FROZEN` | 422 | 3× | — |
 | `COSTING_EMPTY` | 422 | 1× | — |
 | `COSTING_EXISTS` | — | 1× | — |
@@ -257,6 +261,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `DECIDE_ON_RECORD` | 422 | 1× | — |
 | `DEFAULT_OUT_OF_SCOPE` | — | 1× | — |
 | `DEFAULT_TEMPLATE` | 422 | 2× | — |
+| `DEPARTMENT_NOT_EMPTY` | — | 1× | — |
 | `DEVICE_REVOKED` | 422 | 1× | — |
 | `DIAGNOSTICS_BAD_SIGNAL` | 409 | 1× | — |
 | `DIAGNOSTICS_DAILY_CAP` | 429 | 1× | — |
@@ -282,6 +287,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `DUP_TILE` | 422 | 1× | — |
 | `EFFECTIVE_FROM_TOO_EARLY` | 422 | 1× | — |
 | `EMAIL_FAILED` | 502 | 1× | — |
+| `EMAIL_NOT_ON_FILE` | — | 1× | — |
 | `EMAIL_REQUIRED` | 422 | 3× | — |
 | `EMAIL_SEND_FAILED` | 502 | 3× | — |
 | `EMAIL_TAKEN` | 409 | 2× | — |
@@ -317,6 +323,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `EVENT_FORBIDDEN` | 403 | 2× | — |
 | `EVERY_LINE_NEEDS_BUDGET` | — | 1× | — |
 | `EXISTS` | 409 | 3× | — |
+| `EXTERNAL_SIGNING_OFF` | — | 1× | — |
 | `FEATURE_DISABLED` | 403 | 4× | — |
 | `FIELD_NOT_WRITABLE` | — | 2× | — |
 | `FILES_TOO_LARGE` | 413 | 3× | — |
@@ -524,7 +531,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NOT_EDITABLE` | 400 | 1× | — |
 | `NOT_ELIGIBLE` | 403 | 4× | — |
 | `NOT_ENABLED` | 400 | 4× | — |
-| `NOT_FOUND` | 404, 422 | 976× | — |
+| `NOT_FOUND` | 404, 422 | 979× | — |
 | `NOT_GROUP_ADMIN` | 403 | 1× | — |
 | `NOT_GROUP_OWNER` | 403 | 2× | — |
 | `NOT_IN_TRASH` | 409 | 1× | — |

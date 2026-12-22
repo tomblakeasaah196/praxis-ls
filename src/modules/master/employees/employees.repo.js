@@ -518,6 +518,25 @@ async function accountsFor(client, employeeId) {
   return rows;
 }
 
+/**
+ * People on file carrying this ID card or CNPS number, spaces, dashes and case
+ * ignored: the same card typed twice is still the same card.
+ */
+async function samePerson(client, { idNumber = "", cnpsNumber = "", except = null }) {
+  const { rows } = await client.query(
+    `SELECT * FROM (
+       SELECT employee_id, full_name, staff_no, job_title, status,
+              ($1 <> '' AND regexp_replace(upper(COALESCE(id_document_number, '')), '[^A-Z0-9]', '', 'g') = $1) AS same_id,
+              ($2 <> '' AND regexp_replace(upper(COALESCE(cnps_number, '')), '[^A-Z0-9]', '', 'g') = $2) AS same_cnps
+         FROM employee
+        WHERE $3::uuid IS NULL OR employee_id <> $3::uuid) e
+      WHERE same_id OR same_cnps
+      ORDER BY full_name LIMIT 5`,
+    [idNumber, cnpsNumber, except],
+  );
+  return rows;
+}
+
 /* ── The first day, the last one and the suspended days (15640) ─────────────*/
 
 /** Suspended from this day. A second Suspend while one runs changes nothing. */
@@ -586,7 +605,7 @@ async function startsDue(client, today) {
 }
 
 module.exports = {
-  openSuspension, closeSuspension, openContracts, departmentsHeaded, departuresDue, startsDue, inSandbox,
+  samePerson, openSuspension, closeSuspension, openContracts, departmentsHeaded, departuresDue, startsDue, inSandbox,
   insert, get, getBare, update, list, listPage, departments, roster, drivers, countReferences,
   directReports, teamOf, managerChain, wouldCycle,
   allocateStaffNo, staffNoPrefix,

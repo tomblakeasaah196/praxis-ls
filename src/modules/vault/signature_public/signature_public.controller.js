@@ -121,16 +121,18 @@ module.exports = {
    * The VAULTED bytes, never a re-render: a re-render produces different bytes
    * (Puppeteer stamps /CreationDate) and therefore a different artifact hash,
    * so the signer would be looking at a file that will never match the one the
-   * portal verifies (§1.3(e)).
+   * portal verifies (§1.3(e)). A request sent before its document was filed has
+   * it made here, once (`documentFor`).
    */
   document: asyncHandler(async (req, res) => {
     const out = await live(req, async (c) => {
       const { request } = await service.resolveToken(c, token(req));
-      if (!request.document_vault_id) {
-        throw new AppError("NOT_READY", "This document has not been rendered yet.", 409);
+      const vaultId = await service.documentFor(c, { request, origin: origin(req) });
+      if (!vaultId) {
+        throw new AppError("NOT_READY", "The document could not be opened. Reply to the email this came with and the team will send it to you.", 409);
       }
       const vault = require("../document_vault/document_vault.service");
-      const { buffer } = await vault.fetchBytes(c, request.document_vault_id);
+      const { buffer } = await vault.fetchBytes(c, vaultId);
       return { buffer, docType: request.doc_type };
     });
     res

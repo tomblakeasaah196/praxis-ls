@@ -57,7 +57,9 @@ const base = {
   // created_at and this is how a real start date replaces that proxy.
   hired_on: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Use a date in the form YYYY-MM-DD").optional().nullable(),
   base_salary: z.number().nonnegative().optional().nullable(),
-  risk_class_rate: z.number().min(0).max(1).optional(),
+  // The person's own CNPS work injury rate, as a fraction. It wins over the
+  // company's rate in payroll; null means "use the company's" (PAY-28).
+  risk_class_rate: z.number().min(0).max(1).optional().nullable(),
   bank_block: z.record(z.string(), z.union([z.string(), z.number(), z.boolean()])).optional(),
   // How the person signs on paper ("Joel EFALA"), printed under every signature
   // they make (document_signature signInternal). Clearable: null falls back to
@@ -255,8 +257,16 @@ const endEmployment = employeeLeaving.endEmployment;
 const aiEndEmployment = endEmployment.extend({ employee_id: z.string().guid() });
 const aiEmployeeRef = z.object({ employee_id: z.string().guid() }).strict();
 
+/** Two numbers one person has and nobody shares. Either is enough to ask with. */
+const samePerson = z.object({
+  id_document_number: text(60),
+  cnps_number: text(40),
+  /** Whose record is being edited: they are not their own duplicate. */
+  except: z.string().guid().optional().nullable(),
+}).strict();
+
 const schemas = {
-  create, update, setActive, setStatus, updateMine, aiUpdate, aiSetActive, endEmployment, aiEndEmployment, aiEmployeeRef,
+  create, update, setActive, setStatus, updateMine, aiUpdate, aiSetActive, endEmployment, aiEndEmployment, aiEmployeeRef, samePerson,
   document: documentBody, allowance: allowanceBody, allowancePatch,
   importUpload, importCommit, papersSettings, papersRequest, papersReview, papersSend,
 };
@@ -268,7 +278,7 @@ const mw = (k) => (req, _res, next) => {
 };
 module.exports = {
   create: mw("create"), update: mw("update"), setActive: mw("setActive"),
-  setStatus: mw("setStatus"), endEmployment: mw("endEmployment"), updateMine: mw("updateMine"),
+  setStatus: mw("setStatus"), endEmployment: mw("endEmployment"), samePerson: mw("samePerson"), updateMine: mw("updateMine"),
   document: mw("document"), allowance: mw("allowance"), allowancePatch: mw("allowancePatch"),
   importUpload: mw("importUpload"), importCommit: mw("importCommit"),
   papersSettings: mw("papersSettings"), papersRequest: mw("papersRequest"), papersReview: mw("papersReview"),

@@ -174,6 +174,41 @@ describe("who is who", () => {
   });
 });
 
+describe("the same person under another name, or on two rows", () => {
+  const ada = { ...joel, employee_id: "aaaaaaaa-0000-4000-8000-000000000004", staff_no: "SLAS-004", full_name: "ATANGANA Ada Rose", id_document_number: "112 233 445", cnps_number: "555" };
+
+  it("asks who it is when the ID card or CNPS number is already on file (PEO-17)", () => {
+    const p = plan([{ full_name: "ATANGANA Ada", id_document_number: "112233445", cnps_number: "5-5-5" }], [luc, ada]);
+    expect(p.rows[0]).toMatchObject({ action: "review", candidates: [expect.objectContaining({ employee_id: ada.employee_id })] });
+    expect(p.rows[0].warnings.join(" ")).toMatch(/Same ID card number and CNPS number as ATANGANA Ada Rose, already on file/);
+    // Never the number itself: the preview is read by people who may not see it.
+    expect(p.rows[0].warnings.join(" ")).not.toMatch(/112233445/);
+    // The reviewer may still say it is somebody else.
+    const rows = [{ __row: 2, full_name: "ATANGANA Ada", id_document_number: "112233445" }];
+    expect(applyDecisions({ rows, existing: [luc, ada], lookups: LOOKUPS }, { 2: "new" }).rows[0].action).toBe("create");
+  });
+
+  it("stops one new person on two rows, one with a Matricule and one without (PEO-20)", () => {
+    const p = plan([{ staff_no: "SLAS-050", full_name: "NEW Person" }, { full_name: "Person New" }]);
+    expect(p.rows.map((r) => r.action)).toEqual(["blocked", "blocked"]);
+    expect(p.rows[0].errors.join(" ")).toMatch(/rows 2, 3/);
+    // Two people who share a name, each with a Matricule, are two people.
+    expect(plan([{ staff_no: "SLAS-050", full_name: "NEW Person" }, { staff_no: "SLAS-051", full_name: "NEW Person" }]).rows.map((r) => r.action)).toEqual(["create", "create"]);
+  });
+
+  it("warns when two rows carry the same card, without stopping them", () => {
+    const p = plan([{ full_name: "ONE Person", id_document_number: "9" }, { full_name: "TWO People", id_document_number: "9" }]);
+    expect(p.rows.map((r) => r.action)).toEqual(["create", "create"]);
+    expect(p.rows[1].warnings.join(" ")).toMatch(/Rows 2, 3 carry the same ID card number/);
+  });
+
+  it("says when the row is about somebody who has left (PEO-22)", () => {
+    const p = plan([{ staff_no: "SLAS-004", cnps_number: "556" }], [luc, { ...ada, status: "TERMINATED", terminated_on: "2026-11-30" }]);
+    expect(p.rows[0].action).toBe("update");
+    expect(p.rows[0].warnings.join(" ")).toMatch(/left on 30\/11\/2026.*does not bring them back/);
+  });
+});
+
 describe("what an update changes", () => {
   it("changes only the field that differs: a CNPS number only", () => {
     const p = plan([{ staff_no: "SLAS-002", full_name: "TCHEUGOUE NANA Luc Marcel", cnps_number: "222", base_salary: 450000, job_title: "Finance Controller" }]);

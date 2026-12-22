@@ -105,9 +105,47 @@ async function assertHeadOnStaff(tenantClient, employeeId) {
   }
 }
 
+/** `2 people`, `1 person`, or nothing. */
+const counted = (n, one, many) => (Number(n) > 0 ? `${n} ${Number(n) === 1 ? one : many}` : null);
+
+/**
+ * A department is removed only when nothing hangs from it (PEO-23): nobody in
+ * it, no department under it, no open vacancy in it, no approval step that
+ * waits for it and nobody given access through it. Only two of those are
+ * foreign keys, and one of the two cascades: removing a department with members
+ * took their access away without a word, and left its people pointing at a
+ * department that was gone. Somebody who has left does not hold it open.
+ */
+async function assertEmpty(client, id) {
+  const { rows } = await client.query(
+    `SELECT (SELECT count(*)::int FROM employee e WHERE e.scope_id = $1 AND e.status <> 'TERMINATED') AS people,
+            (SELECT count(*)::int FROM scope s WHERE s.parent_scope_id = $1) AS under,
+            (SELECT count(*)::int FROM vacancy v WHERE v.scope_id = $1 AND v.status <> 'CLOSED') AS vacancies,
+            (SELECT count(*)::int FROM workflow_step w WHERE w.scope_id = $1) AS steps,
+            (SELECT count(*)::int FROM user_scope us WHERE us.scope_id = $1) AS members`,
+    [id],
+  );
+  const n = rows[0] || {};
+  const held = [
+    counted(n.people, "person", "people"),
+    counted(n.under, "department under it", "departments under it"),
+    counted(n.vacancies, "open vacancy", "open vacancies"),
+    counted(n.steps, "approval step", "approval steps"),
+    counted(n.members, "user given access through it", "users given access through it"),
+  ].filter(Boolean);
+  if (!held.length) return;
+  throw new AppError(
+    "DEPARTMENT_NOT_EMPTY",
+    `This department still has ${held.join(", ")}. Move them first, then remove it.`,
+    409,
+    { people: n.people, departments: n.under, vacancies: n.vacancies, approval_steps: n.steps, members: n.members },
+  );
+}
+
 module.exports = {
   ...base,
   assertNoCycle,
+  assertEmpty,
   assertEntityResolvable,
   setHead,
   assertHeadOnStaff,
@@ -133,6 +171,7 @@ module.exports = {
     return r;
   },
   async archive(client, args) {
+    await assertEmpty(client, args.id);
     const r = await base.archive(client, args);
     await identityCache.invalidateGrants();
     // PERF S4: the closure cache is keyed on a tree version; any scope or

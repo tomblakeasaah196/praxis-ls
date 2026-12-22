@@ -57,8 +57,9 @@ router.get("/", requirePermission(M, "view"), controller.list);
 router.post("/", requirePermission(M, "create"), validator.create, controller.create);
 router.get("/:id", requirePermission(M, "view"), controller.get);
 // API F-17: `update: create.partial()` makes the lifecycle field patchable, so
-// PATCH was a second, cheaper route to the same state change. It now meets the
-// SAME gate as the endpoint above when — and only when — the body carries it.
+// PATCH was a second, cheaper route to the same state change. The service
+// refuses it now (PEO-19): the gate alone still skipped the freeze and the
+// number. The gate stays, so a caller without the grant learns nothing more.
 router.patch("/:id", requirePermission(M, "edit"), validator.update,
   requireLifecyclePermissionOnPatch(M, TRANSITION_ACTION, { field: "status" }), controller.update);
 // Validator FIRST, so the target state is checked against the enum before it
@@ -96,6 +97,7 @@ router.post("/:id/sign", requirePermission(M, "approve"), validator.sign, contro
 /* The person signs from a link in their email, with no account needed
  * (EMP-04). `edit`: HR sends it from the contract without Signature Requests
  * rights; the company has signed by then (the service refuses otherwise). */
+router.get("/:id/send-to-sign", requirePermission(M, "edit"), controller.sendOptions);
 router.post("/:id/send-to-sign", requirePermission(M, "edit"), validator.sendToSign, controller.sendToSign);
 /* The renewal chain, the employee's other contracts and the signatures, in one
  * read. `view` — it is the page's own furniture. */
@@ -105,6 +107,7 @@ router.get("/:id/dossier", requirePermission(M, "view"), controller.dossier);
  * one. The renewed contract's own lifecycle gates then apply as usual. */
 router.post("/:id/renew", requirePermission(M, "create"), validator.renew, controller.renewFor);
 
+// A draft, and only a draft (the service refuses the rest).
 router.delete("/:id", requirePermission(M, "delete"), controller.archive);
 
 module.exports = { basePath: "/contracts", feature: null, router };
